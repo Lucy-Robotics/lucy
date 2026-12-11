@@ -138,6 +138,8 @@ ros-jazzy-ros2-control = "*"
 ros-jazzy-ros2-controllers = "*"
 ros-jazzy-simulation-interfaces = "*"
 ros-jazzy-backward-ros = "*"
+# Robot descriptions are xacro; Gazebo used to bring it in.
+ros-jazzy-xacro = "*"
 
 # RealSense is not a Pixi dependency — build locally when needed:
 #   ./workspace/scripts/build_local_realsense.sh  (or LUCY_BUILD_REALSENSE=1 python3 workspace/install.py)

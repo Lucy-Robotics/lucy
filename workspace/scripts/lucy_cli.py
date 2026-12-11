@@ -40,6 +40,9 @@ def install_py(*args: str) -> int:
 
 def change_modules(add: list[str], remove: list[str]) -> int:
     """Install the current selection plus `add` minus `remove`."""
+    if "core" in remove:
+        print("lucy: core is always installed", file=sys.stderr)
+        return 2
     cat = module_selection.catalog(ROOT)
     current = module_selection.selected(ROOT, cat)
     try:

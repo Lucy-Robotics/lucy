@@ -62,7 +62,7 @@ def test_remove_drops_a_module_and_refuses_core(clone, capsys):
     assert calls == [["--modules", "core,emulator"]]
     assert lucy_cli.main(["remove", "core"]) == 2
     assert lucy_cli.main(["remove", "nope"]) == 2
-    assert "cannot remove core" in capsys.readouterr().err
+    assert "core is always installed" in capsys.readouterr().err
 
 
 def test_without_a_saved_selection_remove_starts_from_every_module(clone):

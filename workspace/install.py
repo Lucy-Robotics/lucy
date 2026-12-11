@@ -938,6 +938,8 @@ def run_flow(
     if modules is not None:
         log(f"Modules: {', '.join(modules)} (saved to {module_selection.save(root, modules, cat)})")
     modules = module_selection.selected(root, cat)
+    if module_selection.load(root) is not None:
+        module_selection.save(root, modules, cat)  # refresh its environment for Lucy.exe
     env = module_selection.environment(modules, cat)
     load_dotenv(root)
     require_disk_space(root, log)
@@ -976,7 +978,8 @@ def run_flow(
         log("Skipping workspace build (--skip-build).")
     else:
         build_workspace(root, run_command, log, developer=developer, modules=modules)
-        warnings.extend(w for w in [avr_toolchain_warning(root), install_lucy_command(root, log)] if w)
+        avr = avr_toolchain_warning(root) if "hardware" in modules else None
+        warnings.extend(w for w in [avr, install_lucy_command(root, log)] if w)
 
     return {"mode": mode, "developer": developer, "modules": modules, "environment": env,
             "skip_build": skip_build, "warnings": warnings}
