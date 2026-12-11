@@ -152,9 +152,9 @@ def test_a_toggle_warning_survives_redraw_ticks_and_expires_after_three_seconds(
     keys += [("advance", 1), ("advance", 1), ("advance", 1.5), ("advance", 0)]
     screen, _ = run(state, keys + quit(), clock=clock)
     assert all(
-        "One launch mode required" in s for s in screen.seen[start + 1 : start + 4]
+        "One backend required" in s for s in screen.seen[start + 1 : start + 4]
     )
-    assert "One launch mode" not in screen.seen[start + 5]
+    assert "One backend" not in screen.seen[start + 5]
 
 
 def test_the_loop_ticks_while_a_warning_is_showing(state, clock):

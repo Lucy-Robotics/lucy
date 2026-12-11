@@ -188,10 +188,10 @@ After calibration, validate in the full stack:
 ros2 launch lucy_bringup lucy.launch.py robot_package:=inmoov_i2_urdf rviz:=true
 
 # Headless Gazebo (server-only with EGL rendering: camera sensors keep producing frames)
-ros2 launch lucy_bringup lucy.launch.py robot_package:=inmoov_i2_urdf mode:=sim headless:=true
+ros2 launch lucy_bringup lucy.launch.py robot_package:=inmoov_i2_urdf backend:=gazebo headless:=true
 
 # Gazebo with GUI + RViz (X11 required)
-ros2 launch lucy_bringup lucy.launch.py robot_package:=inmoov_i2_urdf mode:=sim rviz:=true
+ros2 launch lucy_bringup lucy.launch.py robot_package:=inmoov_i2_urdf backend:=gazebo rviz:=true
 ```
 
 Hot-reload after editing the URDF:

@@ -233,10 +233,10 @@ After hand or auto-calibration, validate in the full stack:
 ros2 launch lucy_bringup lucy.launch.py rviz:=true
 
 # Headless Gazebo (server-only with EGL rendering: camera sensors keep producing frames)
-ros2 launch lucy_bringup lucy.launch.py mode:=sim headless:=true
+ros2 launch lucy_bringup lucy.launch.py backend:=gazebo headless:=true
 
 # Gazebo with GUI + RViz (X11 required)
-ros2 launch lucy_bringup lucy.launch.py mode:=sim rviz:=true
+ros2 launch lucy_bringup lucy.launch.py backend:=gazebo rviz:=true
 ```
 
 Hot-reload after editing the URDF:

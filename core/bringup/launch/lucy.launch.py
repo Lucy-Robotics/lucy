@@ -22,16 +22,16 @@ combinations raise a ``RuntimeError`` naming the fix before anything starts.
 
 Arguments:
 ---------
-- ``mode`` (default ``mock``): ``mock`` runs ros2_control on mock hardware (no robot,
-  no simulator); ``sim`` runs the robot package's Gazebo stack; ``real`` drives the
-  physical robot through the host firmware its robot package names with ``bridge:`` in
+- ``backend`` (default ``emulator``): ``emulator`` runs ros2_control on mock hardware (no
+  robot, no simulator); ``gazebo`` runs the robot package's Gazebo stack; ``hardware``
+  drives the physical robot through the host firmware its robot package names with ``bridge:`` in
   ``config/control.launch.yaml`` (fork the package to drive it another way): ``linux``
   drives USB-serial Feetech servos from the host (``lucy_linux_bridge``, one per
   ros2_control node); ``mcu_bridge`` relays to the microcontroller boards of the active
   hardware YAML (``lucy_mcu_bridge``, one per board).
   ``lucy_control_supervisor`` starts them with ``ros2 run`` and restarts them with the stack.
-- ``rviz`` (default ``false``): RViz2 with the robot package's config (sim time in ``sim``).
-- ``headless`` (default ``false``, ``mode:=sim`` only): server-only gz-sim with EGL
+- ``rviz`` (default ``false``): RViz2 with the robot package's config (sim time in ``gazebo``).
+- ``headless`` (default ``false``, ``backend:=gazebo`` only): server-only gz-sim with EGL
   rendering, so camera sensors keep producing frames without an X server.
 - ``domain_id`` (default ``$ROS_DOMAIN_ID``, else ``0``): ROS_DOMAIN_ID (0-101) of every
   process this launch starts. Run tools beside it (rqt, ``ros2 topic``, lucy-cli) with
@@ -42,9 +42,9 @@ Arguments:
 Examples::
 
     ros2 launch lucy_bringup lucy.launch.py rviz:=true
-    ros2 launch lucy_bringup lucy.launch.py mode:=sim headless:=true
-    ros2 launch lucy_bringup lucy.launch.py mode:=real robot_package:=so_arm101_urdf
-    ros2 launch lucy_bringup lucy.launch.py mode:=real robot_package:=inmoov_urdf domain_id:=3
+    ros2 launch lucy_bringup lucy.launch.py backend:=gazebo headless:=true
+    ros2 launch lucy_bringup lucy.launch.py backend:=hardware robot_package:=so_arm101_urdf
+    ros2 launch lucy_bringup lucy.launch.py backend:=hardware domain_id:=3
 
 """
 
@@ -75,7 +75,7 @@ from lucy_config_generator.robot_paths import load_robot_launch_defaults
 from lucy_config_generator.robot_paths import robot_description_paths
 from lucy_config_generator.stack_inputs import StackInputs
 
-MODES = ("mock", "sim", "real")
+BACKENDS = ("emulator", "gazebo", "hardware")
 BRIDGES = ("linux", "mcu_bridge")
 # Highest ROS_DOMAIN_ID that stays clear of ephemeral ports on every platform.
 MAX_DOMAIN_ID = 101
@@ -195,13 +195,22 @@ def _flag(context, name: str) -> bool:
 
 def launch_settings(context) -> dict:
     """
-    Read and check the launch settings against mode.
+    Read and check the launch settings against backend.
 
-    headless, domain_id and robot_package are checked against mode, and mode:=real
-    reads the bridge its robot package names. ``mode`` itself is checked by its
-    DeclareLaunchArgument choices.
+    backend, headless, domain_id and robot_package are checked, and
+    backend:=hardware reads the bridge its robot package names.
     """
-    mode = LaunchConfiguration("mode").perform(context)
+    # ros2 launch ignores unknown arguments: the old one would silently run the default.
+    if "mode" in context.launch_configurations:
+        raise RuntimeError(
+            f"lucy.launch.py: mode:={context.launch_configurations['mode']} is no longer "
+            f"an argument. Use backend:={'|'.join(BACKENDS)} instead."
+        )
+    backend = LaunchConfiguration("backend").perform(context)
+    if backend not in BACKENDS:
+        raise RuntimeError(
+            f"lucy.launch.py: backend:={backend!r} must be one of {', '.join(BACKENDS)}."
+        )
     bridge_arg = LaunchConfiguration("bridge", default="").perform(context).strip()
     domain_id = LaunchConfiguration("domain_id").perform(context).strip()
     robot_package = LaunchConfiguration("robot_package").perform(context).strip()
@@ -211,9 +220,10 @@ def launch_settings(context) -> dict:
             f"lucy.launch.py: bridge:={bridge_arg} is no longer an argument: the robot "
             "package names its bridge in config/control.launch.yaml. Drop bridge:=."
         )
-    if _flag(context, "headless") and mode != "sim":
+    if _flag(context, "headless") and backend != "gazebo":
         raise RuntimeError(
-            f"lucy.launch.py: headless:=true only applies to mode:=sim (got mode:={mode})."
+            f"lucy.launch.py: headless:=true only applies to backend:=gazebo "
+            f"(got backend:={backend})."
         )
     if not domain_id.isdigit() or int(domain_id) > MAX_DOMAIN_ID:
         raise RuntimeError(
@@ -228,18 +238,18 @@ def launch_settings(context) -> dict:
             "explicitly with robot_package:=<pkg>."
         )
     bridge = ""
-    if mode == "real":
+    if backend == "hardware":
         declared = load_robot_launch_defaults(_robot_root(robot_package))
         bridge = declared.get("bridge", "").lower()
         if bridge not in BRIDGES:
             raise RuntimeError(
-                f"lucy.launch.py: mode:=real needs {robot_package}/config/"
+                f"lucy.launch.py: backend:=hardware needs {robot_package}/config/"
                 "control.launch.yaml to name its bridge: linux (USB-serial servos "
                 "driven from this host) or mcu_bridge (microcontroller boards)"
                 + (f", not {bridge!r}." if bridge else ".")
             )
     return {
-        "mode": mode,
+        "backend": backend,
         "bridge": bridge,
         "domain_id": str(int(domain_id)),
         "robot_package": robot_package,
@@ -256,18 +266,20 @@ def _apply_launch_settings(context):
     bridge firmwares).
     """
     settings = launch_settings(context)
-    mode = settings["mode"]
+    backend = settings["backend"]
     bridge = settings["bridge"] or "none"
     return [
-        SetLaunchConfiguration("use_gazebo", "true" if mode == "sim" else "false"),
         SetLaunchConfiguration(
-            "use_mock_hardware", "true" if mode == "mock" else "false"
+            "use_gazebo", "true" if backend == "gazebo" else "false"
+        ),
+        SetLaunchConfiguration(
+            "use_mock_hardware", "true" if backend == "emulator" else "false"
         ),
         SetEnvironmentVariable("ROS_DOMAIN_ID", settings["domain_id"]),
         SetEnvironmentVariable("LUCY_BRIDGE", settings["bridge"]),
         LogInfo(
             msg=(
-                f"lucy.launch: robot_package={settings['robot_package']} mode={mode} "
+                f"lucy.launch: robot_package={settings['robot_package']} backend={backend} "
                 f"bridge={bridge} ROS_DOMAIN_ID={settings['domain_id']}"
             )
         ),
@@ -276,13 +288,13 @@ def _apply_launch_settings(context):
 
 def generate_launch_description():
     """Generate launch description for Lucy robot system."""
-    mode_arg = DeclareLaunchArgument(
-        "mode",
-        default_value="mock",
-        choices=list(MODES),
+    backend_arg = DeclareLaunchArgument(
+        "backend",
+        default_value="emulator",
+        choices=list(BACKENDS),
         description=(
-            "mock: mock hardware (no robot, no simulator); sim: Gazebo; "
-            "real: physical robot through the bridge its robot package names"
+            "emulator: mock hardware (no robot, no simulator); gazebo: Gazebo; "
+            "hardware: physical robot through the bridge its robot package names"
         ),
     )
 
@@ -319,14 +331,14 @@ def generate_launch_description():
     rviz_arg = DeclareLaunchArgument(
         "rviz",
         default_value="false",
-        description="If true: RViz with the robot package config (sim time in mode:=sim)",
+        description="If true: RViz with the robot package config (sim time in backend:=gazebo)",
     )
 
     headless_arg = DeclareLaunchArgument(
         "headless",
         default_value="false",
         description=(
-            "mode:=sim only. Server-only gz-sim with EGL rendering "
+            "backend:=gazebo only. Server-only gz-sim with EGL rendering "
             "(-s -r --headless-rendering); cameras still work without an X server."
         ),
     )
@@ -374,13 +386,13 @@ def generate_launch_description():
         launch_arguments=[
             ("robot_package", LaunchConfiguration("robot_package")),
             ("config_dir", LaunchConfiguration("config_dir")),
-            ("mode", LaunchConfiguration("mode")),
+            ("backend", LaunchConfiguration("backend")),
         ],
     )
 
     controllers_yaml = LaunchConfiguration("controllers_yaml")
 
-    # Set by _apply_launch_settings from mode:=.
+    # Set by _apply_launch_settings from backend:=.
     use_gazebo = LaunchConfiguration("use_gazebo")
     use_mock_hardware = LaunchConfiguration("use_mock_hardware")
 
@@ -490,7 +502,7 @@ def generate_launch_description():
 
     return LaunchDescription(
         [
-            mode_arg,
+            backend_arg,
             domain_id_arg,
             robot_package_arg,
             config_dir_arg,

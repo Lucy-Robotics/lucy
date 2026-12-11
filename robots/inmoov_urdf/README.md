@@ -80,7 +80,7 @@ ros2 launch inmoov_urdf gazebo.launch.py start_rviz:=true # spawn RViz too
 
 # Full stack (rosbridge + web panel), from lucy_bringup
 ros2 launch lucy_bringup lucy.launch.py rviz:=true
-ros2 launch lucy_bringup lucy.launch.py mode:=sim
+ros2 launch lucy_bringup lucy.launch.py backend:=gazebo
 ```
 
 Common arguments:

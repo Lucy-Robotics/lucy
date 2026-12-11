@@ -6,10 +6,10 @@ test('a supported robot on real hardware keeps the wizard', () => {
     assert.equal(calibrationTeaser('so101_urdf', true, false), null);
 });
 
-test('a supported robot without real hardware is told to restart in Real hardware mode', () => {
+test('a supported robot without real hardware is told to restart on the Hardware backend', () => {
     assert.deepEqual(calibrationTeaser('so101_urdf', true, true), {
         kind: 'needs-real-hardware',
-        message: 'To calibrate your own so101, restart the stack enabling "Real hardware" mode',
+        message: 'To calibrate your own so101, restart the stack on the Hardware backend',
     });
 });
 

@@ -126,8 +126,8 @@ Mock loops commands back into SHM; Gazebo physics can lag.
 ```bash
 ros2 launch so_arm101_urdf joint_preview.launch.py
 ros2 launch so_arm101_urdf control.launch.py use_mock_hardware:=true
-# Hardware backend (mode:=real): the package's `bridge: linux` starts linux-bridge
-LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run real
+# Hardware backend (backend:=hardware): the package's `bridge: linux` starts linux-bridge
+LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run hardware
 ```
 
 ---

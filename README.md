@@ -70,7 +70,7 @@ Start with **Core + Control Panel**: the panel's 3D view is enough for most work
 Without the Control Center, pick the robot with `LUCY_ROBOT_PACKAGE`:
 
 ```bash
-LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run real
+LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run hardware
 ```
 
 To add a robot, see [docs/adding_robot_packages.md](docs/adding_robot_packages.md).

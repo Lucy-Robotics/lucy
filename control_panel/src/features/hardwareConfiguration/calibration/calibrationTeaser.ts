@@ -20,7 +20,7 @@ export function calibrationTeaser(
     if (mockHardware) {
         return {
             kind: 'needs-real-hardware',
-            message: `To calibrate your own ${robot}, restart the stack enabling "Real hardware" mode`,
+            message: `To calibrate your own ${robot}, restart the stack on the Hardware backend`,
         };
     }
     return null;

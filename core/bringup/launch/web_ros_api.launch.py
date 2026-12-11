@@ -57,8 +57,8 @@ ROSBRIDGE_ADDRESS = LaunchConfiguration(
 )
 # Ports tried from rosbridge_port on: rosbridge_port .. rosbridge_port + span - 1.
 PORT_SEARCH_SPAN = 20
-# Kept in step with lucy.launch.py's own MODES.
-MODES = ("mock", "sim", "real")
+# Kept in step with lucy.launch.py's own BACKENDS.
+BACKENDS = ("emulator", "gazebo", "hardware")
 CONFIG_GET_SERVICE = "/config/get"
 CONFIG_GET_WAIT_S = "120"
 
@@ -137,9 +137,11 @@ def _start_rosbridge_unless_shutting_down(context, rosbridge):
 
 
 def _derive_real(context):
-    """Set ``real`` (plain bool, for lucy_config_pipeline) from ``mode``."""
-    mode = LaunchConfiguration("mode").perform(context)
-    return [SetLaunchConfiguration("real", "true" if mode == "real" else "false")]
+    """Set ``real`` (plain bool, for lucy_config_pipeline) from ``backend``."""
+    backend = LaunchConfiguration("backend").perform(context)
+    return [
+        SetLaunchConfiguration("real", "true" if backend == "hardware" else "false")
+    ]
 
 
 def generate_launch_description():
@@ -169,13 +171,13 @@ def generate_launch_description():
         ),
     )
 
-    mode_arg = DeclareLaunchArgument(
-        "mode",
-        default_value="real",
-        choices=list(MODES),
+    backend_arg = DeclareLaunchArgument(
+        "backend",
+        # No default: neither the physical arm nor the simulated one is picked silently.
+        choices=list(BACKENDS),
         description=(
-            "mock/sim drive the calibration wizard's simulated arm; "
-            "real drives the physical one"
+            "emulator/gazebo drive the calibration wizard's simulated arm; "
+            "hardware drives the physical one"
         ),
     )
 
@@ -250,7 +252,7 @@ def generate_launch_description():
             robot_package_arg,
             rosbridge_port_arg,
             config_dir_arg,
-            mode_arg,
+            backend_arg,
             OpaqueFunction(function=_derive_real),
             start_rosbridge_after_waiter,
             config_get_waiter,

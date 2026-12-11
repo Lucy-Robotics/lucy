@@ -158,10 +158,10 @@ public class CommandMapperTests
     {
         var c = TestData.Configs();
         var core = c.Single(p => p.Id == "core");
-        var mods = c.Where(p => p.Id is "robot_so_arm101" or "rviz" or "real");
+        var mods = c.Where(p => p.Id is "robot_so_arm101" or "rviz" or "hardware");
         var plan = WindowsCommandMapper.ForCore(core, mods, Pixi);
         Assert.Equal(Pixi, plan.FileName);
-        Assert.Equal(new[] { "run", "--", "python", "workspace/scripts/pixi_lucy_launch.py", "rviz:=true", "real:=true" }, plan.Arguments);
+        Assert.Equal(new[] { "run", "--", "python", "workspace/scripts/pixi_lucy_launch.py", "rviz:=true", "backend:=hardware" }, plan.Arguments);
         Assert.Equal("so_arm101_urdf", plan.ExtraEnv["LUCY_ROBOT_PACKAGE"]);
         Assert.Equal(ConsoleMode.Captured, plan.Mode);
     }

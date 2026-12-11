@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""lucy.launch.py argument rules: mode / headless / domain_id and the robot's bridge."""
+"""lucy.launch.py argument rules: backend / headless / domain_id and the robot's bridge."""
 
 from __future__ import annotations
 
@@ -22,10 +22,10 @@ from pathlib import Path
 
 import pytest
 
-_LAUNCH = Path(__file__).resolve().parents[1] / "launch" / "lucy.launch.py"
+_LAUNCH_DIR = Path(__file__).resolve().parents[1] / "launch"
 
 DEFAULTS = {
-    "mode": "mock",
+    "backend": "emulator",
     "headless": "false",
     "rviz": "false",
     "domain_id": "0",
@@ -33,8 +33,10 @@ DEFAULTS = {
 }
 
 
-def _load_launch_module():
-    spec = importlib.util.spec_from_file_location("lucy_bringup_lucy_launch", _LAUNCH)
+def _load_launch_module(file_name):
+    spec = importlib.util.spec_from_file_location(
+        file_name.replace(".", "_"), _LAUNCH_DIR / file_name
+    )
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
     try:
@@ -46,7 +48,12 @@ def _load_launch_module():
 
 @pytest.fixture(scope="module")
 def mod():
-    return _load_launch_module()
+    return _load_launch_module("lucy.launch.py")
+
+
+@pytest.fixture(scope="module")
+def web():
+    return _load_launch_module("web_ros_api.launch.py")
 
 
 @pytest.fixture
@@ -77,12 +84,14 @@ def _applied(mod, **overrides):
 
 
 @pytest.mark.parametrize(
-    "mode, gazebo, mock",
-    [("mock", "false", "true"), ("sim", "true", "false")],
+    "backend, gazebo, mock",
+    [("emulator", "false", "true"), ("gazebo", "true", "false")],
 )
-def test_mode_drives_gazebo_and_mock_without_a_bridge(mod, robot, mode, gazebo, mock):
+def test_backend_drives_gazebo_and_mock_without_a_bridge(
+    mod, robot, backend, gazebo, mock
+):
     robot("bridge: linux\n")
-    configs, env = _applied(mod, mode=mode)
+    configs, env = _applied(mod, backend=backend)
     assert configs["use_gazebo"] == gazebo
     assert configs["use_mock_hardware"] == mock
     assert env["LUCY_BRIDGE"] == ""
@@ -96,7 +105,7 @@ def test_real_hardware_runs_the_bridge_the_robot_package_names(
     mod, robot, declared, bridge
 ):
     robot("urdf_path: description/urdf/robot.urdf.xacro\n" + declared)
-    configs, env = _applied(mod, mode="real")
+    configs, env = _applied(mod, backend="hardware")
     assert configs["use_gazebo"] == "false"
     assert configs["use_mock_hardware"] == "false"
     assert env["LUCY_BRIDGE"] == bridge
@@ -114,20 +123,20 @@ def test_real_hardware_needs_the_robot_package_to_name_a_known_bridge(
 ):
     robot(declared)
     with pytest.raises(RuntimeError, match=message):
-        mod.launch_settings(_context(mode="real"))
+        mod.launch_settings(_context(backend="hardware"))
 
 
 def test_a_robot_package_without_control_launch_yaml_cannot_run_real_hardware(
     mod, robot
 ):
     with pytest.raises(RuntimeError, match="to name its bridge"):
-        mod.launch_settings(_context(mode="real"))
+        mod.launch_settings(_context(backend="hardware"))
 
 
 def test_bridge_argument_is_refused_with_where_it_moved(mod, robot):
     robot("bridge: linux\n")
     with pytest.raises(RuntimeError, match="config/control.launch.yaml"):
-        mod.launch_settings(_context(mode="real", bridge="mcu_bridge"))
+        mod.launch_settings(_context(backend="hardware", bridge="mcu_bridge"))
 
 
 def test_domain_id_is_exported(mod):
@@ -138,8 +147,8 @@ def test_domain_id_is_exported(mod):
 @pytest.mark.parametrize(
     "overrides, message",
     [
-        ({"headless": "true"}, "headless:=true only applies to mode:=sim"),
-        ({"mode": "sim", "headless": "maybe"}, "must be true or false"),
+        ({"headless": "true"}, "headless:=true only applies to backend:=gazebo"),
+        ({"backend": "gazebo", "headless": "maybe"}, "must be true or false"),
         ({"domain_id": "102"}, "from 0 to 101"),
         ({"domain_id": "-1"}, "from 0 to 101"),
         ({"domain_id": "abc"}, "from 0 to 101"),
@@ -151,13 +160,48 @@ def test_invalid_arguments_raise(mod, overrides, message):
         mod.launch_settings(_context(**overrides))
 
 
-def test_mode_is_limited_to_its_choices(mod):
-    """launch_settings trusts mode: its DeclareLaunchArgument rejects anything else."""
+@pytest.mark.parametrize("value", ["mock", "sim", "real", ""])
+def test_the_old_mode_argument_is_refused_with_its_replacement(mod, value):
+    with pytest.raises(RuntimeError, match=r"backend:=emulator\|gazebo\|hardware"):
+        mod._apply_launch_settings(_context(mode=value))
+
+
+@pytest.mark.parametrize("backend", ["", "real", "mock", "Hardware", " hardware"])
+def test_an_unknown_backend_is_refused(mod, backend):
+    with pytest.raises(RuntimeError, match="must be one of emulator, gazebo, hardware"):
+        mod._apply_launch_settings(_context(backend=backend))
+
+
+def _declared(module):
     from launch.actions import DeclareLaunchArgument
 
-    declared = {
+    return {
         entity.name: entity
-        for entity in mod.generate_launch_description().entities
+        for entity in module.generate_launch_description().entities
         if isinstance(entity, DeclareLaunchArgument)
     }
-    assert declared["mode"].choices == list(mod.MODES)
+
+
+def test_backend_defaults_to_the_emulator_and_is_limited_to_its_choices(mod):
+    from launch.utilities import perform_substitutions
+
+    backend = _declared(mod)["backend"]
+    assert backend.choices == ["emulator", "gazebo", "hardware"]
+    assert perform_substitutions(_context(), backend.default_value) == "emulator"
+
+
+def test_web_ros_api_needs_an_explicit_backend(web):
+    backend = _declared(web)["backend"]
+    assert backend.choices == ["emulator", "gazebo", "hardware"]
+    assert backend.default_value is None
+
+
+@pytest.mark.parametrize(
+    "backend, real",
+    [("emulator", "false"), ("gazebo", "false"), ("hardware", "true")],
+)
+def test_only_the_hardware_backend_calibrates_the_physical_arm(web, backend, real):
+    context = _context(backend=backend)
+    for action in web._derive_real(context):
+        action.execute(context)
+    assert context.launch_configurations["real"] == real

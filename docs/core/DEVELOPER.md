@@ -8,7 +8,7 @@ Conventions follow common packaging practice ([REP-149](https://www.ros.org/reps
 
 | Folder | Package | Responsibility |
 |--------|---------|----------------|
-| `core/bringup` | `lucy_bringup` | `lucy.launch.py` (backend via `mode:=mock\|sim\|real`, RViz, domain) and `web_ros_api.launch.py` (rosbridge + config pipeline). |
+| `core/bringup` | `lucy_bringup` | `lucy.launch.py` (backend via `backend:=emulator\|gazebo\|hardware`, RViz, domain) and `web_ros_api.launch.py` (rosbridge + config pipeline). |
 | `core/config_pipeline` | `lucy_config_pipeline` | Config and mesh services, `ConfigurePipeline` (validate, generate, build, flash, reload). |
 | `core/config_generator` | `lucy_config_generator` | Hardware YAML to per-board firmware config, `ros2_control` xacro, `controllers.yaml`. |
 | `core/calibration` | `lucy_calibration` | Config store, seeding, calibration session and `calibration_node`. |

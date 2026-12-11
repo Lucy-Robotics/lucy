@@ -132,7 +132,7 @@ def run(
 
     if not args.dry_run:
         print(
-            "\nRestart the stack with mode:=real: it regenerates ~/.cache/lucy "
+            "\nRestart the stack with backend:=hardware: it regenerates ~/.cache/lucy "
             "(ros2_control, joint limits) from active.yaml (see docs/HARDWARE_SETUP.md)."
         )
     return 0
