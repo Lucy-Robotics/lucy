@@ -11,7 +11,8 @@
     <Product>Lucy</Product>
     <Company>Lucy Robotics</Company>
     <Description>Lucy installer and launcher for Windows</Description>
-    <Version>0.3.2</Version>
+    <!-- The repo's only version: version.txt (v0.4.0-dev -> 0.4.0-dev). -p:Version still overrides it. -->
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../version.txt').Trim().TrimStart('v'))</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>assets\logo.ico</ApplicationIcon>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
