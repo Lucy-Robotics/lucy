@@ -1,10 +1,9 @@
-using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 namespace Lucy.Core;
 
 /// <summary>
-/// Developer mode makes install.py clone with the repos' <c>url_ssh</c>. On a machine without an SSH
+/// Developer mode clones lucy over SSH (<see cref="AppPaths.RepoUrlSsh"/>). On a machine without an SSH
 /// key (or that never connected to the host) that fails with "Host key verification failed" /
 /// "Permission denied (publickey)". This checks SSH access first and can rewrite the SSH URLs to
 /// HTTPS for one process tree only, through git's GIT_CONFIG_* environment variables: nothing is
@@ -15,22 +14,8 @@ public static class GitAccess
     private static readonly Regex ScpLike = new(@"^(?<user>[\w.-]+)@(?<host>[\w.-]+):(?<path>.+)$");
     private static readonly Regex SshScheme = new(@"^ssh://(?<user>[\w.-]+)@(?<host>[\w.-]+)(:\d+)?/(?<path>.+)$");
 
-    /// <summary>The url_ssh entries of the repos config install.py will read (.local first).</summary>
-    public static List<string> SshUrls(Workspace ws)
-    {
-        var text = new ConfigOverride(ws, ConfigKind.Repos).ReadCurrent();
-        try
-        {
-            return (JsonNode.Parse(text)?["repos"] as JsonArray ?? new JsonArray())
-                .OfType<JsonObject>()
-                .Select(r => r["url_ssh"]?.GetValue<string>()?.Trim())
-                .Where(u => !string.IsNullOrEmpty(u) && (ScpLike.IsMatch(u) || SshScheme.IsMatch(u)))
-                .Select(u => u!)
-                .Distinct()
-                .ToList();
-        }
-        catch { return new List<string>(); }
-    }
+    /// <summary>The SSH URL to probe: the lucy repo itself (there are no sub-repos to clone any more).</summary>
+    public static List<string> SshUrls(Workspace ws) => new() { AppPaths.RepoUrlSsh };
 
     public sealed record ProbeResult(bool Ok, string Reason);
 

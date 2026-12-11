@@ -125,7 +125,7 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
     public bool DeveloperMode { get => _developerMode; set => Set(ref _developerMode, value); }
 
     private bool _reviewConfig;
-    /// <summary>Pause after the clone to edit config/repos.json.local and launcher_config.json.local.</summary>
+    /// <summary>Pause after the clone to edit workspace/config/launcher_config.json.local.</summary>
     public bool ReviewConfig { get => _reviewConfig; set => Set(ref _reviewConfig, value); }
 
     private ConfigEditorViewModel? _configEditor;
@@ -301,7 +301,7 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
         var sPixi = AddStep("pixi", "pixi (package manager)", 4);
         var sMsvc = AddStep("msvc", "MSVC Build Tools (C++ compiler)", 8);
         var sClone = AddStep("clone", "Download the Lucy workspace", 6);
-        var sConfig = ReviewConfig ? AddStep("config", "Review repositories & launcher config", 1) : null;
+        var sConfig = ReviewConfig ? AddStep("config", "Review launcher config", 1) : null;
         var sRepos = AddStep("repos", "Fetch source repositories", 8);
         var sEnv = AddStep("env", "Create the pixi environment (ROS 2 Jazzy)", 30);
         var sBuild = AddStep("build", "Build the ROS workspace (colcon)", 24);
@@ -513,7 +513,7 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
                 Advance(sPanel, "Installing control panel dependencies...");
         }
 
-        var args = new List<string> { "install.py" };
+        var args = new List<string> { Workspace.InstallScript };
         if (dev) args.Add("--developer");
         var extra = new Dictionary<string, string>(gitEnv)
         {

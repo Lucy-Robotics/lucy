@@ -16,7 +16,7 @@ public static class FirmwareToolchain
     public const string SkipEnv = "LUCY_SKIP_FIRMWARE_SETUP";
     public const string HelperArgument = "--firmware-rustup";
 
-    public static bool IsUsedBy(Workspace ws) => File.Exists(Path.Combine(ws.Root, "scripts", "firmware_setup.py"));
+    public static bool IsUsedBy(Workspace ws) => File.Exists(Path.Combine(ws.Root, "workspace", "scripts", "firmware_setup.py"));
 
     public static string EnvPrefix(Workspace ws) => Path.Combine(ws.Root, ".pixi", "envs", "default");
     public static string CargoHome(Workspace ws) => Path.Combine(EnvPrefix(ws), "cargo");

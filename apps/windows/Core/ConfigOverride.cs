@@ -5,12 +5,11 @@ using System.Text.Json.Nodes;
 
 namespace Lucy.Core;
 
-public enum ConfigKind { Repos, Launcher }
+public enum ConfigKind { Launcher }
 
 /// <summary>
-/// A gitignored <c>config/&lt;name&gt;.local</c> override of a tracked lucy_ws config file. install.py
-/// reads repos.json.local instead of repos.json when it exists, and the launcher does the same for
-/// launcher_config.json(.local).
+/// A gitignored <c>workspace/config/&lt;name&gt;.local</c> override of a tracked config file: the
+/// launcher reads launcher_config.json.local instead of launcher_config.json when it exists.
 /// </summary>
 public sealed class ConfigOverride
 {
@@ -19,8 +18,7 @@ public sealed class ConfigOverride
     public ConfigOverride(Workspace ws, ConfigKind kind)
     {
         Kind = kind;
-        var name = kind == ConfigKind.Repos ? "repos.json" : "launcher_config.json";
-        BasePath = Path.Combine(ws.Root, "config", name);
+        BasePath = ws.LauncherConfig;
         LocalPath = BasePath + ".local";
         ExamplePath = BasePath + ".local.example";
     }
@@ -58,48 +56,28 @@ public sealed class ConfigOverride
         }
         if (root is not JsonObject obj) return "The file must contain a JSON object { ... }.";
 
-        if (kind == ConfigKind.Repos)
+        if (obj["packages"] is not JsonArray pkgs) return "Missing \"packages\": [ ... ] list.";
+        var ids = new HashSet<string>();
+        var hasCore = false;
+        for (var i = 0; i < pkgs.Count; i++)
         {
-            if (obj["repos"] is not JsonArray repos) return "Missing \"repos\": [ ... ] list.";
-            if (repos.Count == 0) return "\"repos\" is empty: no repository would be fetched.";
-            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            for (var i = 0; i < repos.Count; i++)
-            {
-                if (repos[i] is not JsonObject r) return $"repos[{i}] must be an object.";
-                var name = Str(r, "name");
-                if (name == null) return $"repos[{i}] has no \"name\".";
-                if (!names.Add(name)) return $"Repository \"{name}\" is listed twice.";
-                if (Str(r, "url_https") == null && Str(r, "url") == null && Str(r, "url_ssh") == null)
-                    return $"Repository \"{name}\" needs \"url_https\" (or \"url_ssh\").";
-                if (r["branch"] is JsonNode b && b.GetValueKind() != JsonValueKind.String)
-                    return $"Repository \"{name}\": \"branch\" must be a string.";
-            }
+            if (pkgs[i] is not JsonObject p) return $"packages[{i}] must be an object.";
+            var id = Str(p, "id");
+            if (id == null) return $"packages[{i}] has no \"id\".";
+            if (!ids.Add(id)) return $"Package \"{id}\" is listed twice.";
+            if (Str(p, "name") == null) return $"Package \"{id}\" has no \"name\".";
+            var type = Str(p, "type");
+            if (type is not ("core" or "modifier" or "interface" or "tool"))
+                return $"Package \"{id}\": \"type\" must be core, modifier, interface or tool.";
+            hasCore |= type == "core";
         }
-        else
-        {
-            if (obj["packages"] is not JsonArray pkgs) return "Missing \"packages\": [ ... ] list.";
-            var ids = new HashSet<string>();
-            var hasCore = false;
-            for (var i = 0; i < pkgs.Count; i++)
-            {
-                if (pkgs[i] is not JsonObject p) return $"packages[{i}] must be an object.";
-                var id = Str(p, "id");
-                if (id == null) return $"packages[{i}] has no \"id\".";
-                if (!ids.Add(id)) return $"Package \"{id}\" is listed twice.";
-                if (Str(p, "name") == null) return $"Package \"{id}\" has no \"name\".";
-                var type = Str(p, "type");
-                if (type is not ("core" or "modifier" or "interface" or "tool"))
-                    return $"Package \"{id}\": \"type\" must be core, modifier, interface or tool.";
-                hasCore |= type == "core";
-            }
-            if (!hasCore) return "No package of type \"core\": the robot stack could not be launched.";
-            foreach (var p in pkgs.OfType<JsonObject>())
-                foreach (var key in new[] { "dependencies", "conflicts" })
-                    if (p[key] is JsonArray deps)
-                        foreach (var d in deps)
-                            if (d?.GetValueKind() == JsonValueKind.String && !ids.Contains(d.GetValue<string>()) && key == "dependencies")
-                                return $"Package \"{Str(p, "id")}\" depends on unknown package \"{d.GetValue<string>()}\".";
-        }
+        if (!hasCore) return "No package of type \"core\": the robot stack could not be launched.";
+        foreach (var p in pkgs.OfType<JsonObject>())
+            foreach (var key in new[] { "dependencies", "conflicts" })
+                if (p[key] is JsonArray deps)
+                    foreach (var d in deps)
+                        if (d?.GetValueKind() == JsonValueKind.String && !ids.Contains(d.GetValue<string>()) && key == "dependencies")
+                            return $"Package \"{Str(p, "id")}\" depends on unknown package \"{d.GetValue<string>()}\".";
         return null;
     }
 

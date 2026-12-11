@@ -23,14 +23,11 @@ public class RenderTests
         Directory.CreateDirectory(outDir);
 
         var wsDir = Directory.CreateTempSubdirectory("lucyrender").FullName;
-        Directory.CreateDirectory(Path.Combine(wsDir, "config"));
-        File.WriteAllText(Path.Combine(wsDir, "config", "launcher_config.json"), TestData.LauncherConfig);
+        Directory.CreateDirectory(Path.Combine(wsDir, "workspace", "config"));
+        File.WriteAllText(Path.Combine(wsDir, "workspace", "config", "launcher_config.json"), TestData.LauncherConfig);
         Directory.CreateDirectory(Path.Combine(wsDir, "install", "share", "inmoov_urdf"));
         File.WriteAllText(Path.Combine(wsDir, "install", "setup.bat"), "");
         File.WriteAllText(Path.Combine(wsDir, ".env"), "DEV=true\n");
-        const string realCfg = @"C:\Dev\lucy_ws\config";
-        foreach (var f in new[] { "repos.json", "repos.json.local.example" })
-            if (File.Exists(Path.Combine(realCfg, f))) File.Copy(Path.Combine(realCfg, f), Path.Combine(wsDir, "config", f));
 
         Exception? error = null;
         var t = new Thread(() =>

@@ -4,8 +4,8 @@ public static class AppPaths
 {
     public const string AppName = "Lucy";
     public const string DefaultWorkspace = @"C:\Lucy";
-    public const string RepoUrl = "https://github.com/Lucy-Robotics/lucy_ws.git";
-    public const string RepoUrlSsh = "git@github.com:Lucy-Robotics/lucy_ws.git";
+    public const string RepoUrl = "https://github.com/Lucy-Robotics/lucy.git";
+    public const string RepoUrlSsh = "git@github.com:Lucy-Robotics/lucy.git";
     public const string DefaultBranch = "master";
     public const string WebsiteUrl = "https://lucy-robotics.com";
 

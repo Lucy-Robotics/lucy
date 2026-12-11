@@ -99,7 +99,7 @@
                     <CheckBox IsChecked="{Binding ReviewConfig}" Margin="0,14,0,0">
                         <StackPanel>
                             <TextBlock Text="Review repositories &amp; launcher config" />
-                            <TextBlock Text="Pause after the download to edit repos.json.local / launcher_config.json.local" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock Text="Pause after the download to edit launcher_config.json.local" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
                         </StackPanel>
                     </CheckBox>
 

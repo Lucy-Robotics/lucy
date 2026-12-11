@@ -149,7 +149,7 @@ public class StackGuardTests
         ProcessSnapshot P(string cmd, string exe = "") => new(42, "python", cmd, exe);
         Assert.True(StackGuard.IsLucyOrphan(P(@"C:\Lucy\.pixi\envs\default\python.exe C:\Lucy\.pixi\envs\default\Library\lib\rosbridge_server\rosbridge_websocket"), root, 1));
         Assert.False(StackGuard.IsLucyOrphan(P(@"C:\Other\python.exe rosbridge_websocket"), root, 1));
-        Assert.True(StackGuard.IsLucyOrphan(P(@"node C:\Lucy\src\lucy_control_panel\node_modules\vite\bin\vite.js"), root, 1));
+        Assert.True(StackGuard.IsLucyOrphan(P(@"node C:\Lucy\control_panel\node_modules\vite\bin\vite.js"), root, 1));
         Assert.False(StackGuard.IsLucyOrphan(P(@"node C:\Lucy\docs\vite.js"), root, 1));
         Assert.False(StackGuard.IsLucyOrphan(P(@"C:\Lucy\.pixi\envs\default\python.exe -m launcher"), root, 1));
         Assert.False(StackGuard.IsLucyOrphan(P(@"notepad C:\Lucy\README.md"), root, 1));
@@ -164,8 +164,9 @@ public class UninstallTests
         var dir = Directory.CreateTempSubdirectory("lucyuninst").FullName;
         Assert.False(Integration.IsSafeToDelete(dir));            // plain folder
         File.WriteAllText(Path.Combine(dir, "pixi.toml"), "");
-        File.WriteAllText(Path.Combine(dir, "install.py"), "");
-        Assert.True(Integration.IsSafeToDelete(dir));             // lucy_ws checkout
+        Directory.CreateDirectory(Path.Combine(dir, "workspace"));
+        File.WriteAllText(Path.Combine(dir, "workspace", "install.py"), "");
+        Assert.True(Integration.IsSafeToDelete(dir));             // lucy checkout
         Assert.True(Integration.IsSafeToDelete(dir + "\\"));
         Assert.False(Integration.IsSafeToDelete(@"C:\"));
         Assert.False(Integration.IsSafeToDelete(Path.Combine(dir, "missing")));

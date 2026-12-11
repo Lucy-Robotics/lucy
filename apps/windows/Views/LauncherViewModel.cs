@@ -228,7 +228,7 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
         return true;
     }
 
-    /// <summary>Lucy.py "Update": git pull lucy_ws (when it is a clone), then install.py.</summary>
+    /// <summary>Lucy.py "Update": git pull --ff-only (when it is a clone), then install.py.</summary>
     private async Task UpdateAsync()
     {
         if (!await EnsureStoppedForTask("Update")) return;
@@ -250,7 +250,7 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
         var git = ShellEnv.Which("git");
         if (git != null && Directory.Exists(Path.Combine(Workspace.Root, ".git")))
             steps.Add((git, new[] { "-C", Workspace.Root, "pull", "--ff-only" }, null));
-        steps.Add((python.Path!, new[] { "install.py" }, new Dictionary<string, string>(gitEnv)
+        steps.Add((python.Path!, new[] { Workspace.InstallScript }, new Dictionary<string, string>(gitEnv)
         {
             ["LUCY_PIXI_AUTO_UPGRADE"] = "1",
             ["LUCY_MSVC_AUTO_INSTALL"] = "1",

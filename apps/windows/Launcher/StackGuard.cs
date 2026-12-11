@@ -37,7 +37,7 @@ public static class StackGuard
         var exe = p.ExecutablePath.Replace('\\', '/').ToLowerInvariant();
         var inWorkspace = lower.Contains(root + "/") || exe.StartsWith(root + "/");
         if (!inWorkspace) return false;
-        if (lower.Contains("vite")) return lower.Contains(root + "/src/lucy_control_panel");
+        if (lower.Contains("vite")) return lower.Contains(root + "/control_panel");
         return true;
     }
 

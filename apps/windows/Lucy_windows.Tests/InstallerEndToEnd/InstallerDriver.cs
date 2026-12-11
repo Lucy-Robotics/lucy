@@ -13,8 +13,7 @@ internal static class InstallerDriver
         var install = (InstallViewModel)shell.Page!;
         var branch = Environment.GetEnvironmentVariable("LUCY_INSTALL_E2E_BRANCH");
         if (!string.IsNullOrEmpty(branch)) install.SelectedBranch = branch;
-        var repos = Environment.GetEnvironmentVariable("LUCY_INSTALL_E2E_REPOS");
-        install.ReviewConfig = !string.IsNullOrEmpty(repos);
+        install.ReviewConfig = false;
         win.Show();
         ctx.Shot(win, "1-installer-setup.png");
         Assert.True(install.InstallCommand.CanExecute(null), install.PathError ?? "Install is disabled");
@@ -26,12 +25,6 @@ internal static class InstallerDriver
         ctx.WaitUntil(() =>
         {
             NoteStepChanges(ctx, install, seen, started);
-            if (install.ConfigEditor is { } editor)
-            {
-                editor.Documents[0].Text = File.ReadAllText(repos!);
-                ctx.Shot(win, "2-installer-config.png");
-                editor.SaveCommand.Execute(null);
-            }
             if (!progressSaved && DateTime.Now - started > TimeSpan.FromMinutes(3))
             {
                 ctx.Shot(win, "3-installer-progress.png");

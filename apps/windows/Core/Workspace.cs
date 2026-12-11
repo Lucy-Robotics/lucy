@@ -1,23 +1,26 @@
 namespace Lucy.Core;
 
-/// <summary>A lucy_ws checkout on disk.</summary>
+/// <summary>A lucy checkout on disk (the lucy_ws tooling is under workspace/).</summary>
 public sealed class Workspace
 {
     public Workspace(string root) => Root = Path.GetFullPath(root);
 
     public string Root { get; }
     public string EnvFile => Path.Combine(Root, ".env");
-    public string ConfigDir => Path.Combine(Root, "config");
+    public string ConfigDir => Path.Combine(Root, "workspace", "config");
     public string LauncherConfig => Path.Combine(ConfigDir, "launcher_config.json");
     public string LauncherConfigLocal => Path.Combine(ConfigDir, "launcher_config.json.local");
     public string ModifiersFile => Path.Combine(Root, ".lucy_launcher_modifiers.json");
     public string SelectionFile => Path.Combine(Root, ".lucy_launcher_state.json");
     public string PidFile => Path.Combine(Root, ".lucy_launcher.pid");
     public string InstallProfile => Path.Combine(ConfigDir, "install.profile.json");
-    public string ControlPanelDir => Path.Combine(Root, "src", "lucy_control_panel");
+    public string ControlPanelDir => Path.Combine(Root, "control_panel");
 
-    /// <summary>A lucy_ws clone (pixi.toml + install.py).</summary>
-    public bool IsCheckout => File.Exists(Path.Combine(Root, "pixi.toml")) && File.Exists(Path.Combine(Root, "install.py"));
+    /// <summary>A lucy clone (pixi.toml + workspace/install.py).</summary>
+    public bool IsCheckout => File.Exists(Path.Combine(Root, "pixi.toml")) && File.Exists(Path.Combine(Root, InstallScript));
+
+    /// <summary>install.py relative to Root (the working directory install.py runs from).</summary>
+    public const string InstallScript = "workspace/install.py";
 
     /// <summary>Built: same check as Lucy.py is_installed().</summary>
     public bool IsInstalled =>

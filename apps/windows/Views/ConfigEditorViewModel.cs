@@ -65,8 +65,8 @@ public sealed class ConfigDocument : ObservableObject
 }
 
 /// <summary>
-/// Pause between "clone lucy_ws" and "install.py": lets the user write config/repos.json.local
-/// (forks, branches, extra repos) and config/launcher_config.json.local before anything is fetched.
+/// Pause between "clone lucy" and "install.py": lets the user write
+/// workspace/config/launcher_config.json.local.
 /// </summary>
 public sealed class ConfigEditorViewModel : ObservableObject
 {
@@ -74,9 +74,6 @@ public sealed class ConfigEditorViewModel : ObservableObject
 
     public ConfigEditorViewModel(Workspace ws)
     {
-        Documents.Add(new ConfigDocument(new ConfigOverride(ws, ConfigKind.Repos), "Repositories",
-            "Repositories install.py clones into src/: change a branch, point to a fork, add a repo. " +
-            "\"url_https\" is used normally, \"url_ssh\" in Developer mode."));
         Documents.Add(new ConfigDocument(new ConfigOverride(ws, ConfigKind.Launcher), "Launcher",
             "Packages shown in the launcher: commands, dependencies, conflicts, readiness checks. " +
             "Windows-only keys \"command_win\" and \"readiness_check_win\" are honoured."));

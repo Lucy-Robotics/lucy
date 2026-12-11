@@ -5,23 +5,10 @@ namespace Lucy.Tests;
 public class GitAccessTests
 {
     [Fact]
-    public void SshUrlsComeFromTheOverrideFirst()
+    public void SshUrlsAreTheLucyRepo()
     {
-        var dir = Directory.CreateTempSubdirectory("lucygit").FullName;
-        Directory.CreateDirectory(Path.Combine(dir, "config"));
-        File.WriteAllText(Path.Combine(dir, "config", "repos.json"),
-            """{ "repos": [ { "name": "a", "url_https": "https://github.com/o/a.git", "url_ssh": "git@github.com:o/a.git" } ] }""");
-        var ws = new Workspace(dir);
-        Assert.Equal(new[] { "git@github.com:o/a.git" }, GitAccess.SshUrls(ws));
-
-        File.WriteAllText(Path.Combine(dir, "config", "repos.json.local"), """
-        { "repos": [
-          { "name": "a", "url_ssh": "git@github.com:me/a.git" },
-          { "name": "b", "url_ssh": "ssh://git@gitlab.example.com:2222/team/b.git" },
-          { "name": "c", "url_https": "https://x/c.git" }
-        ] }
-        """);
-        Assert.Equal(new[] { "git@github.com:me/a.git", "ssh://git@gitlab.example.com:2222/team/b.git" }, GitAccess.SshUrls(ws));
+        var ws = new Workspace(Directory.CreateTempSubdirectory("lucygit").FullName);
+        Assert.Equal(new[] { AppPaths.RepoUrlSsh }, GitAccess.SshUrls(ws));
     }
 
     [Fact]
@@ -45,7 +32,7 @@ public class GitAccessTests
     {
         if (Environment.GetEnvironmentVariable("LUCY_NET") != "1") return;
         var git = ShellEnv.Which("git")!;
-        const string url = "git@github.com:Lucy-Robotics/lucy_ws.git";
+        const string url = AppPaths.RepoUrlSsh;
         // An ssh that always fails: proves the clone below never uses SSH.
         var noSsh = new Dictionary<string, string> { ["GIT_SSH_COMMAND"] = "exit 1", ["GIT_TERMINAL_PROMPT"] = "0" };
 
