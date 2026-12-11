@@ -5,9 +5,9 @@
 
 import React from 'react';
 import { Space } from 'antd';
-import { StreamSwitch } from './StreamSwitch';
-import { UI_TEXT_SECONDARY_MUTED } from '../Constants/uiTheme';
-import { setTeleopGhostVisible, useTeleopGhostVisible } from '../hooks/useTeleopGhostVisible';
+import { StreamSwitch } from '@panel/Components/StreamSwitch.tsx';
+import { UI_TEXT_SECONDARY_MUTED } from '@panel/Constants/uiTheme.ts';
+import { setTeleopGhostVisible, useTeleopGhostVisible } from '@panel/hooks/useTeleopGhostVisible.ts';
 
 export const TeleopGhostSwitch: React.FC = () => {
     const isVisible = useTeleopGhostVisible();

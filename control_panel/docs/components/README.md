@@ -12,8 +12,7 @@ Shared UI components under `src/Components/`.
 | `AuthForm` | Login form |
 | `ToggleSwitch` | Reusable boolean toggle |
 | `MovableModal` | Draggable modal container |
-| `MediapipeHandTracker` | Hand-tracking overlay via MediaPipe |
 
 ## Optional features
 
-Each `modules/features/<name>/panel/index.tsx` default-exports a `PanelFeature` (see `src/features/panelFeatures.ts`) and is in the build only when its folder is. It imports panel code as `@panel/...`; `src/` never imports a feature. Tests go in `panel/test/*.test.ts`. First feature: `video_stream`, the camera stream window.
+Each `modules/features/<name>/panel/index.tsx` default-exports a `PanelFeature` (see `src/features/panelFeatures.ts`) and is in the build only when its folder is. It imports panel code as `@panel/...`; `src/` never imports a feature. Tests go in `panel/test/*.test.ts`. Features: `video_stream`, the camera stream window; `teleop`, the HANDS webcam window that moves the joints from your hand.

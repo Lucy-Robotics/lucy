@@ -25,7 +25,8 @@ async function renderControlPage(streamVisible: boolean) {
 test('the control page finds the stream feature: its button waits for a camera', async () => {
     const { ros, page, button } = await renderControlPage(false);
     assert.equal(button('Show stream window')!.disabled, true);
-    assert.ok(page.container.querySelector('[role="group"][aria-label="Hands & stream"]'));
+    // The group also names the other window features that are in the build.
+    assert.match(button('Show stream window')!.closest('[role="group"]')!.getAttribute('aria-label')!, /stream$/i);
     assert.doesNotMatch(document.body.textContent!, /NO CAMERA IN THE ACTIVE/);
     await page.unmount();
     await ros.setConnection('disconnected');

@@ -7,8 +7,8 @@ import { HAND_CONNECTIONS, Hands, type Results, type NormalizedLandmark, type Ha
 import React, { useEffect, useMemo, useRef } from "react";
 import Webcam from "react-webcam";
 import { drawConnectors, drawLandmarks } from "@mediapipe/drawing_utils";
-import { ControlMode, controlModeForRobotPackage, HANDS_MODEL_CONFIG, MEDIAPIPE_HANDS_URL } from "../Constants/MediaPipe";
-import { useActiveHardwareRos } from "../contexts/ActiveHardwareRosContext";
+import { ControlMode, controlModeForRobotPackage, HANDS_MODEL_CONFIG, MEDIAPIPE_HANDS_URL } from "./MediaPipe.ts";
+import { useActiveHardwareRos } from "@panel/contexts/ActiveHardwareRosContext.tsx";
 
 const UPDATE_HZ_S = 5;
 

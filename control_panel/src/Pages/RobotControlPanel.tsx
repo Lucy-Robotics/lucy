@@ -10,8 +10,6 @@ import React, {
     useCallback,
     useContext,
     useMemo,
-    lazy,
-    Suspense,
 } from 'react';
 import { Typography, Space, Button, Alert, Spin, message, Grid } from 'antd';
 import {
@@ -57,7 +55,6 @@ import { takeControlFromCurrentPose } from "../Services/ros/takeControlFromCurre
 import { useServoPower } from "../hooks/useServoPower";
 import { withJointsEncoderFeedback } from "../Utils/jointFeedback.utils";
 import { MovableModal } from '../Components/MovableModal';
-import { TeleopGhostSwitch } from '../Components/TeleopGhostSwitch';
 import { isShowDegreesEnabled } from '../Components/SettingsModal';
 import type { ControllerJointConfig } from '../Constants/rosConfig';
 import {
@@ -69,13 +66,11 @@ import {
     UI_TEXT_PRIMARY_ON_DARK,
     UI_TEXT_SUBTLE,
     UI_WARNING,
-    UI_BORDER_DIM,
-    UI_GRADIENT_MODAL_HEADER,
 } from '../Constants/uiTheme.ts';
 import { getScreenPadding } from '../Constants/theme.ts';
 import { HeaderHeightContext } from '../contexts/HeaderHeightContext.ts';
 import PaginatedJointCategories from '../Components/ControlPage/PaginatedJointCategories.tsx';
-import { CONTROL_OFF_HINT, ReadOnlyTag } from '../Components/ControlPage/ReadOnlyHint.tsx';
+import { CONTROL_OFF_HINT } from '../Components/ControlPage/ReadOnlyHint.tsx';
 import Robot3DViewer from './Robot3DViewer.tsx';
 import ResizablePanels from '../Components/ControlPage/ResizablePanels.tsx';
 import { JoystickOutlined } from '../Components/ControlPage/JoystickIcon.tsx';
@@ -87,11 +82,8 @@ import { StackProgress } from '../Components/ControlPage/StackProgress.tsx';
 import { useMeasuredHeight } from '../hooks/useMeasuredHeight';
 import { CommandRail, COMMAND_RAIL_WIDTH } from '../Components/ControlPage/CommandRail.tsx';
 import { ShuffleOutlined } from '../Components/ControlPage/ShuffleIcon.tsx';
-import { HandOutlined } from '../Components/ControlPage/HandIcon.tsx';
 import { PoseOutlined } from '../Components/ControlPage/PoseIcon.tsx';
 import type { RailGroup } from '../Components/ControlPage/CommandRail.tsx';
-
-const MediapipeHandTracker = lazy(() => import('../Components/MediapipeHandTracker').then(module => ({ default: module.default })));
 
 const { Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -218,10 +210,6 @@ export const RobotControlPanel: React.FC = () => {
 
     const headerHeight = useContext(HeaderHeightContext);
 
-    const featureWindows = useFeatureWindows();
-
-    const [isWebcamActive, setIsWebcamActive] = useState<boolean>(false);
-    const [webcamAspectRatio, setWebcamAspectRatio] = useState<number | null>(null);
     const [isManagePosesVisible, setIsManagePosesVisible] = useState(false);
     const [railRef, railHeight] = useMeasuredHeight<HTMLDivElement>();
 
@@ -235,8 +223,6 @@ export const RobotControlPanel: React.FC = () => {
         return () => { root.style.removeProperty('--mobile-nav-height'); };
     }, [isMobile, railHeight]);
 
-    useCloseOnRosDisconnect(isWebcamActive, () => setIsWebcamActive(false));
-    const isHandsOn = isWebcamActive;
     useCloseOnRosDisconnect(showControlTakenModal, () => {
         retakeCountRef.current = 0;
         setShowControlTakenModal(false);
@@ -496,7 +482,7 @@ export const RobotControlPanel: React.FC = () => {
         JointStateHandler.getInstance().publishJointStates(withJointValue(jointsRef.current, name, value));
     }, [handleJointValueChange]);
 
-    const handleTeleopJoint = (y: number, jointName: string) => {
+    const moveJointFraction = (y: number, jointName: string) => {
         if (!isSendingRef.current) return;
         setJoints((prevJoints) =>
             prevJoints.map((joint) => {
@@ -685,6 +671,8 @@ export const RobotControlPanel: React.FC = () => {
 
     usePublishTargetPose(jointMoveStore, joints, isSending);
 
+    const featureWindows = useFeatureWindows({ isSending, moveJointFraction });
+
     if (switchingTo || !isConnected || stackStatus?.status === 'loading') {
         return (
             <StackProgress
@@ -766,7 +754,7 @@ export const RobotControlPanel: React.FC = () => {
             isControlOn={isSending}
             joints={joints}
             onJointValueChange={handleGizmoJointCommit}
-            isHandsOn={isHandsOn}
+            isHandsOn={featureWindows.some(({ handsOn }) => handsOn)}
             hudLeft={serverRobotPackage
                 ? (
                     <RobotMenuButton
@@ -794,9 +782,7 @@ export const RobotControlPanel: React.FC = () => {
         />
     );
 
-    // Control Robot OFF publishes nothing, so every command control is inert.
-    const readOnlyReason = isSending ? undefined : CONTROL_OFF_HINT;
-
+    const windowsLabel = featureWindows.map(({ railItem }) => railItem.caption.toLowerCase()).join(' & ');
     const railGroups: RailGroup[] = [
         {
             key: 'pose',
@@ -840,20 +826,10 @@ export const RobotControlPanel: React.FC = () => {
         },
         {
             key: 'windows',
-            label: ['Hands', ...featureWindows.map(({ railItem }) => railItem.caption.toLowerCase())].join(' & '),
-            items: [
-                {
-                    key: 'hands',
-                    icon: <HandOutlined />,
-                    label: `Hands: the robot follows your hand through the camera${isSending ? '' : ` (${CONTROL_OFF_HINT})`}`,
-                    caption: 'HANDS',
-                    onClick: () => setIsWebcamActive(v => !v),
-                    active: isWebcamActive,
-                },
-                ...featureWindows.map(({ railItem }) => railItem),
-            ],
+            label: windowsLabel.charAt(0).toUpperCase() + windowsLabel.slice(1),
+            items: featureWindows.map(({ railItem }) => railItem),
         },
-    ];
+    ].filter(({ items }) => items.length > 0);
 
     return (
         <MotorOverheatContext.Provider value={motorOverheat}>
@@ -900,45 +876,9 @@ export const RobotControlPanel: React.FC = () => {
                         />
                     )}
 
-                    {isMobile && isWebcamActive && (
-                        <div
-                            className="chamfer-box"
-                            style={{
-                                position: 'relative',
-                                width: '100%',
-                                height: '33.333vh',
-                                marginBottom: 12,
-                                flexShrink: 0,
-                                '--chamfer': '12px',
-                            } as React.CSSProperties}
-                        >
-                            <div
-                                style={{
-                                    height: 36,
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'space-between',
-                                    padding: '0 8px',
-                                    background: UI_GRADIENT_MODAL_HEADER,
-                                    borderBottom: `1px solid ${UI_BORDER_DIM}`,
-                                }}
-                            >
-                                <Space size={8} align="center">
-                                    <span style={{ color: UI_ACCENT_GREEN, fontFamily: 'monospace', fontSize: 12 }}>
-                                        WEBCAM
-                                    </span>
-                                    <ReadOnlyTag reason={readOnlyReason} />
-                                    <TeleopGhostSwitch />
-                                </Space>
-                                <Button size="small" danger onClick={() => setIsWebcamActive(false)}>
-                                    X
-                                </Button>
-                            </div>
-                            <Suspense fallback={<Spin size="large" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }} />}>
-                                <MediapipeHandTracker moveRobotIndex={handleTeleopJoint} />
-                            </Suspense>
-                        </div>
-                    )}
+                    {isMobile && featureWindows.map(({ railItem, mobilePanel }) => (
+                        <React.Fragment key={railItem.key}>{mobilePanel}</React.Fragment>
+                    ))}
 
                     {isMobile ? (
                         <>
@@ -1008,27 +948,6 @@ export const RobotControlPanel: React.FC = () => {
                         </div>
                     )}
                 </div>
-            )}
-
-            {!isMobile && (
-                <MovableModal
-                    modalName="WEBCAM"
-                    header={<><ReadOnlyTag reason={readOnlyReason} /><TeleopGhostSwitch /></>}
-                    isVisible={isWebcamActive}
-                    onClose={() => setIsWebcamActive(false)}
-                    initialPosition={{ x: 400, y: 150 }}
-                    initialSize={{ w: 480, h: 400 }}
-                    contentPadding={0}
-                    contentAspectRatio={webcamAspectRatio}
-                >
-                    {isWebcamActive && (
-                        <Suspense fallback={<Spin size="large" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }} />}>
-                            <MediapipeHandTracker
-                                moveRobotIndex={handleTeleopJoint}
-                                onAspectRatioChange={setWebcamAspectRatio} />
-                        </Suspense>
-                    )}
-                </MovableModal>
             )}
 
             <ControlTakenModal

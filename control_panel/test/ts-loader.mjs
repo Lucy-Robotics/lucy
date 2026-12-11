@@ -38,7 +38,7 @@ const GLOB = /import\.meta\.glob\(\s*"([^"]+)"[^)]*\)/;
 function expandGlob(code, path) {
     const pattern = code.match(GLOB)?.[1];
     if (!pattern) return code;
-    const files = globSync(pattern, { cwd: dirname(path) })
+    const files = globSync(pattern, { cwd: dirname(path) }).sort() // in order, as Vite does
         .map((file) => pathToFileURL(resolvePath(dirname(path), file)).href);
     const imports = files.map((file, i) => `import glob${i} from ${JSON.stringify(file)};`).join('');
     return imports + code.replace(GLOB, `{${files.map((_, i) => `glob${i}`)}}`);

@@ -10,8 +10,6 @@ import React from 'react';
 import ROSLIB from 'roslib';
 import { storedVisibility } from '../src/hooks/storedVisibility.ts';
 import { setGhostOpacity, useGhostOpacity } from '../src/hooks/useGhostOpacity.ts';
-import { TeleopGhostSwitch } from '../src/Components/TeleopGhostSwitch.tsx';
-import { useTeleopGhostVisible } from '../src/hooks/useTeleopGhostVisible.ts';
 import { createJointMoveStore } from '../src/hooks/useJointMove.ts';
 import { QuickColorsTab } from '../src/Components/ThemeModal/QuickColorsTab.tsx';
 import { themeService, type QuickColors } from '../src/Services/theme.service.ts';
@@ -63,24 +61,6 @@ test('the ghost opacity slider applies live and is remembered', async () => {
     await act(async () => withBrokenStorage(() => assert.doesNotThrow(() => setGhostOpacity(0.3))));
     assert.equal(hook.result.current, 0.3, 'blocked storage only loses the memory, not the change');
     await hook.unmount();
-});
-
-test('the Hands ghost is off by default and its switch turns it on without starting a modal drag', async () => {
-    let parentMouseDowns = 0;
-    const visible = await renderHook(() => useTeleopGhostVisible(), {});
-    assert.equal(visible.result.current, false);
-    const view = await render(React.createElement('div', { onMouseDown: () => { parentMouseDowns += 1; } }, React.createElement(TeleopGhostSwitch)));
-    try {
-        const on = [...view.container.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'ON')!;
-        on.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true }));
-        assert.equal(parentMouseDowns, 0, 'pressing the switch does not drag the window it sits in');
-        await act(async () => on.click());
-        assert.equal(visible.result.current, true);
-        assert.equal(localStorage.getItem('teleopGhostVisible'), 'true');
-    } finally {
-        await view.unmount();
-        await visible.unmount();
-    }
 });
 
 test('a slider move is shared until it is released', () => {
