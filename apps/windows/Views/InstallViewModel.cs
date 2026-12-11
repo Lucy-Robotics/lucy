@@ -32,7 +32,7 @@ public sealed class InstallStep : ObservableObject
 }
 
 /// <summary>
-/// Installer: host prerequisites (Git, Python, pixi, MSVC) → clone lucy_ws → lucy_ws/install.py
+/// Installer: host prerequisites (Git, Python, pixi, MSVC) → clone lucy → workspace/install.py
 /// (repos, pixi install, colcon build, yarn) → Start Menu integration. Every child process runs in
 /// a job object, so cancelling or closing the window kills git / pixi / colcon / yarn trees.
 /// </summary>
@@ -224,7 +224,7 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
             {
                 using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
                 http.DefaultRequestHeaders.UserAgent.ParseAdd("Lucy-windows");
-                var json = await http.GetStringAsync("https://api.github.com/repos/Lucy-Robotics/lucy_ws/branches?per_page=100");
+                var json = await http.GetStringAsync("https://api.github.com/repos/Lucy-Robotics/lucy/branches?per_page=100");
                 using var doc = JsonDocument.Parse(json);
                 branches.AddRange(doc.RootElement.EnumerateArray().Select(b => b.GetProperty("name").GetString()!).Where(n => n != null));
             }
@@ -344,7 +344,7 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
             await EnsureTool(sPixi, pixi, () => Tooling.InstallPixiAsync(LogLine, ct), () => Tooling.FindPixiAsync(ct), ct, winget: false);
             await EnsureTool(sMsvc, msvc, () => Tooling.InstallMsvcAsync(LogLine, ct), () => Tooling.FindMsvcAsync(ct), ct);
 
-            // 2. Clone lucy_ws
+            // 2. Clone lucy
             if (ws.IsCheckout)
             {
                 Complete(sClone, StepState.Skipped, "existing workspace");
@@ -352,7 +352,7 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
             }
             else
             {
-                Begin(sClone, $"Cloning lucy_ws ({branch})...");
+                Begin(sClone, $"Cloning lucy ({branch})...");
                 if (!Directory.Exists(ws.Root) || !Directory.EnumerateFileSystemEntries(ws.Root).Any())
                     _createdFolder = ws.Root; // ours: safe to remove if the install is abandoned
                 Directory.CreateDirectory(ws.Root);
@@ -360,7 +360,7 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
                 var r = await ProcessRunner.RunAsync(gitExe,
                     new[] { "clone", "--progress", "--branch", branch, "--single-branch", AppPaths.RepoUrl, ws.Root },
                     onLine: LogLine, ct: ct);
-                if (!r.Ok) throw new InstallError("Cloning lucy_ws failed.", "Check your internet connection and the selected branch, then retry.");
+                if (!r.Ok) throw new InstallError("Cloning lucy failed.", "Check your internet connection and the selected branch, then retry.");
                 Complete(sClone);
             }
             DotEnv.SetDevMode(ws.EnvFile, dev);
@@ -388,7 +388,7 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
                 Complete(sConfig, StepState.Done, editor.Summary.Any(l => l.StartsWith("wrote")) ? "custom overrides" : "defaults");
             }
 
-            // 3. lucy_ws/install.py — the same installer Linux uses.
+            // 3. workspace/install.py — the same installer Linux uses.
             var gitEnv = new Dictionary<string, string>();
             if (dev)
             {
@@ -545,7 +545,7 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
     {
         if (!FirmwareToolchain.IsUsedBy(ws))
         {
-            Complete(step, StepState.Skipped, "not used by this lucy_ws");
+            Complete(step, StepState.Skipped, "not used by this lucy checkout");
             return;
         }
         Begin(step, "Installing the firmware toolchain (Rust)...");

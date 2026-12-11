@@ -61,7 +61,7 @@
                 <TextBlock Style="{StaticResource MutedText}" FontSize="12" LineHeight="20">
                     <Run Text="&gt; " Foreground="{StaticResource HighlightBrush}" />Git, Python 3 and pixi, if missing<LineBreak />
                     <Run Text="&gt; " Foreground="{StaticResource HighlightBrush}" />MSVC Build Tools (C++ compiler), if missing<LineBreak />
-                    <Run Text="&gt; " Foreground="{StaticResource HighlightBrush}" />The lucy_ws workspace and its repositories<LineBreak />
+                    <Run Text="&gt; " Foreground="{StaticResource HighlightBrush}" />The lucy repository (git clone)<LineBreak />
                     <Run Text="&gt; " Foreground="{StaticResource HighlightBrush}" />ROS 2 Jazzy (RoboStack) in a pixi environment<LineBreak />
                     <Run Text="&gt; " Foreground="{StaticResource HighlightBrush}" />A Start Menu entry, then this window becomes the launcher
                 </TextBlock>
@@ -170,7 +170,7 @@
                                 <Run Text="&gt; " Foreground="{StaticResource HighlightBrush}" /><Run Text="Review configuration" />
                             </TextBlock>
                             <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,4,0,0">
-                                lucy_ws is downloaded. Edit the local overrides now: install.py reads them when it fetches the repositories, and the launcher uses them afterwards. Both files are gitignored.
+                                lucy is downloaded. Edit the local override now: the launcher uses it. It is gitignored.
                             </TextBlock>
                         </StackPanel>
 
@@ -218,7 +218,7 @@
                                             </StackPanel>
                                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
                                                 <Button Content="Defaults" Command="{Binding DefaultCommand}" Margin="0,0,6,0" ToolTip="Replace with the tracked file" />
-                                                <Button Content="Example" Command="{Binding ExampleCommand}" Margin="0,0,6,0" ToolTip="Load the .local.example shipped with lucy_ws" />
+                                                <Button Content="Example" Command="{Binding ExampleCommand}" Margin="0,0,6,0" ToolTip="Load the .local.example shipped with lucy" />
                                                 <Button Content="Format" Command="{Binding FormatCommand}" ToolTip="Re-indent the JSON" />
                                             </StackPanel>
                                         </Grid>
