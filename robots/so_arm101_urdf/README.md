@@ -35,7 +35,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-GNU GPL v3. See [LICENSE](LICENSE).
+GNU GPL v3. See [LICENSE](LICENSE). The meshes and the upstream URDF geometry are Apache-2.0 (SO-ARM100), see [`description/robot_description/LICENSE-ASSETS.md`](description/robot_description/LICENSE-ASSETS.md).
 
 ## Acknowledgments
 

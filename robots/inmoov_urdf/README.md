@@ -158,7 +158,7 @@ CI: `.github/workflows/ci.yml` builds `inmoov_urdf` + `lucy_ros2_control`, runs 
 
 ## License and assets
 
-- **InMoov-derived** meshes and lineage: see `LICENSE` and attribution (CC BY-NC 4.0, Gael Langevin / InMoov). The original STL set + InMoov.urdf + PDF live under `archive/` for reference.
+- **InMoov-derived** meshes: CC BY-NC 4.0 (Gael Langevin / InMoov), see [`description/robot_description/LICENSE-ASSETS.md`](description/robot_description/LICENSE-ASSETS.md).
 - **Package code** (launch, xacro, CMake, scripts): **GPL-3.0** per `package.xml`.
 
 ## Maintainer
