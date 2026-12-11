@@ -21,13 +21,15 @@ The stack targets a **USB UVC webcam** exposed as `/dev/video*`. If you do not p
 
 ## Building
 
-Optional module of the Lucy repo (`modules/features/video_stream`, package `camera_ros`). `python3 workspace/install.py` builds it with the rest; to rebuild only this package, from the repo root:
+Optional module of the Lucy repo (`modules/features/video_stream/ros`, package `camera_ros`). `python3 workspace/install.py` builds it with the rest; to rebuild only this package, from the repo root:
 
 ```bash
 pixi run colcon build --symlink-install --packages-select camera_ros
 ```
 
 Nothing in core launches it: run it yourself as below.
+
+**Intel RealSense D435i:** `realsense.launch.py`, see [REALSENSE.md](REALSENSE.md).
 
 ## Quick start
 
@@ -168,7 +170,7 @@ There is no `set_active()`; use services or `/client_count` / controller node.
 
 ## License
 
-GPL-3.0, see the root [LICENSE](../../../LICENSE).
+GPL-3.0, see the root [LICENSE](../../../../LICENSE).
 
 ## Maintainer
 

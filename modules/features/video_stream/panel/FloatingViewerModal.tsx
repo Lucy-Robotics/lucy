@@ -6,9 +6,9 @@
 import { useContext, type ReactNode } from 'react';
 import { Button } from 'antd';
 import { FullscreenOutlined, FullscreenExitOutlined } from '@ant-design/icons';
-import { MovableModal } from './MovableModal.tsx';
-import { HeaderHeightContext } from '../contexts/HeaderHeightContext.ts';
-import { useFullscreen } from '../hooks/useFullscreen.ts';
+import { MovableModal } from '@panel/Components/MovableModal.tsx';
+import { HeaderHeightContext } from '@panel/contexts/HeaderHeightContext.ts';
+import { useFullscreen } from './useFullscreen.ts';
 
 interface FloatingViewerModalProps {
     modalName: string;

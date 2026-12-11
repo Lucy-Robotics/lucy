@@ -48,13 +48,6 @@ export const AUDIO_TOPICS = {
   MESSAGE_TYPE: 'audio_common_msgs/msg/AudioStamped',
 } as const;
 
-export interface StreamSource {
-  id: string;
-  name: string;
-  topic: string;
-  messageType: string;
-}
-
 /** Per-sensor stream entry derived from hardware YAML (pressure sensors on `sensors/<scope>` topics). */
 export interface SensorSource {
   id: string;

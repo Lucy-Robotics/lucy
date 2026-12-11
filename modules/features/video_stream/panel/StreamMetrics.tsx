@@ -5,7 +5,7 @@
 
 import React from 'react';
 import { Tooltip } from 'antd';
-import { UI_TEXT_SECONDARY_MUTED } from '../Constants/uiTheme.ts';
+import { UI_TEXT_SECONDARY_MUTED } from '@panel/Constants/uiTheme.ts';
 
 interface StreamMetricsProps {
     fps: number;

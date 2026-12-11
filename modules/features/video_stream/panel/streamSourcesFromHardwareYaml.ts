@@ -3,7 +3,12 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import type { StreamSource } from '../Constants/rosConfig';
+export interface StreamSource {
+    id: string;
+    name: string;
+    topic: string;
+    messageType: string;
+}
 
 const CAMERA_META_KEYS = new Set([
     'name',

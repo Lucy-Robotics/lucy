@@ -4,8 +4,8 @@
  */
 
 import React, { useEffect, useRef, useCallback } from 'react';
-import { CameraHandler } from "../Services/ros/handlers/Camera.handler";
-import type { StreamSource } from "../Constants/rosConfig";
+import { CameraHandler } from "./Camera.handler.ts";
+import type { StreamSource } from "./streamSourcesFromHardwareYaml.ts";
 
 interface StreamPlayerProps {
     onFrameDelayChange?: (delay: number) => void;

@@ -114,7 +114,7 @@ For complete specifications, see the [official D435i product page](https://www.i
 
 ### Current Configuration
 
-The RealSense D435i is configured with optimal settings in `lucy_bringup/launch/realsense.launch.py`:
+The RealSense D435i is configured with optimal settings in `camera_ros/launch/realsense.launch.py`:
 
 - **Color Stream**: 1920x1080 @ 30fps (maximum)
 - **Depth Stream**: 1280x720 @ 30fps (maximum)
@@ -137,7 +137,7 @@ Launch only the RealSense camera:
 pixi run shell
 
 # Launch RealSense camera
-ros2 launch lucy_bringup realsense.launch.py
+ros2 launch camera_ros realsense.launch.py
 ```
 
 ### Launch with Custom Serial Number
@@ -145,7 +145,7 @@ ros2 launch lucy_bringup realsense.launch.py
 If you have multiple RealSense cameras:
 
 ```bash
-ros2 launch lucy_bringup realsense.launch.py serial_no:=<CAMERA_SERIAL_NUMBER>
+ros2 launch camera_ros realsense.launch.py serial_no:=<CAMERA_SERIAL_NUMBER>
 ```
 
 ### Launch Full Lucy System
@@ -218,7 +218,7 @@ The RealSense camera is integrated into the main Lucy launch file (`lucy.launch.
 realsense_launch = IncludeLaunchDescription(
     PythonLaunchDescriptionSource([
         PathJoinSubstitution([
-            FindPackageShare('lucy_bringup'),
+            FindPackageShare('camera_ros'),
             'launch',
             'realsense.launch.py'
         ])
@@ -336,7 +336,7 @@ ros2 run resource_monitor resource_monitor
 
 ### Custom Filter Parameters
 
-Edit `lucy_bringup/launch/realsense.launch.py` to customize filters:
+Edit `camera_ros/launch/realsense.launch.py` to customize filters:
 
 ```python
 # Spatial filter - stronger smoothing

@@ -15,6 +15,11 @@
     "noEmit": true,
     "jsx": "react-jsx",
 
+    /* Features are outside this folder: they find packages here through typeRoots */
+    "paths": { "@panel/*": ["./src/*"] },
+    "typeRoots": ["./node_modules", "./node_modules/@types"],
+    "types": ["node"],
+
     /* Linting */
     "strict": true,
     "noUnusedLocals": true,
@@ -23,5 +28,6 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["src"]
+  "include": ["src", "../modules/features/*/panel"],
+  "exclude": ["../modules/features/*/panel/test"]
 }

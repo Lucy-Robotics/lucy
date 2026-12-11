@@ -4,8 +4,8 @@
  */
 
 import ROSLIB from "roslib";
-import { RosBridgeService } from "../ros.service.ts";
-import type { StreamSource } from "../../../Constants/rosConfig.ts";
+import { RosBridgeService } from "@panel/Services/ros/ros.service.ts";
+import type { StreamSource } from "./streamSourcesFromHardwareYaml.ts";
 
 export class CameraHandler {
     private static instance: CameraHandler;

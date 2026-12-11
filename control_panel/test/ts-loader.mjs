@@ -3,13 +3,21 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import { globSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
+import { dirname, resolve as resolvePath } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { transform } from 'esbuild';
 
 const EXTENSIONS = ['.ts', '.tsx', '.js', '/index.ts', '/index.js'];
 
+const SOURCE = new URL('../src/', import.meta.url).href;
+const FEATURES = new URL('../../modules/features/', import.meta.url).href;
+
 export async function resolve(specifier, context, next) {
+    if (specifier.startsWith('@panel/')) specifier = specifier.replace('@panel/', SOURCE);
+    // Features have no node_modules: resolve their packages from the panel.
+    else if (context.parentURL?.startsWith(FEATURES) && !specifier.startsWith('.')) context = { ...context, parentURL: SOURCE };
     try {
         return await next(specifier, context);
     } catch (error) {
@@ -24,7 +32,17 @@ export async function resolve(specifier, context, next) {
     }
 }
 
-const SOURCE = new URL('../src/', import.meta.url).href;
+// Vite's eager `import.meta.glob(..., { import: 'default' })`, the only form src/ uses.
+const GLOB = /import\.meta\.glob\(\s*"([^"]+)"[^)]*\)/;
+
+function expandGlob(code, path) {
+    const pattern = code.match(GLOB)?.[1];
+    if (!pattern) return code;
+    const files = globSync(pattern, { cwd: dirname(path) })
+        .map((file) => pathToFileURL(resolvePath(dirname(path), file)).href);
+    const imports = files.map((file, i) => `import glob${i} from ${JSON.stringify(file)};`).join('');
+    return imports + code.replace(GLOB, `{${files.map((_, i) => `glob${i}`)}}`);
+}
 
 const ASSET = /\.(md|png|jpe?g|gif|svg|webp|ico|glb|stl|dae|urdf|wasm|task)$/;
 
@@ -38,7 +56,7 @@ export async function load(url, context, next) {
     if (ASSET.test(file) || query === 'url') {
         return { format: 'module', source: `export default ${JSON.stringify(file)};`, shortCircuit: true };
     }
-    if (!url.startsWith(SOURCE) || !/\.tsx?$/.test(url)) return next(url, context);
+    if (!(url.startsWith(SOURCE) || url.startsWith(FEATURES)) || !/\.tsx?$/.test(url)) return next(url, context);
     const path = fileURLToPath(url);
     const { code } = await transform(await readFile(path, 'utf8'), {
         loader: url.endsWith('.tsx') ? 'tsx' : 'ts',
@@ -48,5 +66,5 @@ export async function load(url, context, next) {
         sourcemap: 'inline',
         sourcefile: path,
     });
-    return { format: 'module', source: code, shortCircuit: true };
+    return { format: 'module', source: expandGlob(code, path), shortCircuit: true };
 }

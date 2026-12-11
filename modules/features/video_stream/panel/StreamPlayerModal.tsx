@@ -8,15 +8,15 @@ import { Select, Tooltip } from 'antd';
 import { StreamPlayer } from "./StreamPlayer.tsx";
 import { StreamMetrics } from "./StreamMetrics.tsx";
 import { FloatingViewerModal } from './FloatingViewerModal.tsx';
-import { useLiveCameraSources } from '../hooks/useLiveCameraSources.ts';
-import type { StreamSource } from '../Constants/rosConfig';
+import { useLiveCameraSources } from './useLiveCameraSources.ts';
+import type { StreamSource } from './streamSourcesFromHardwareYaml.ts';
 import {
     UI_WARNING,
     UI_BORDER_MUTED,
     UI_CHROME_SURFACE,
     UI_INPUT_SURFACE,
     UI_TEXT_SECONDARY_MUTED,
-} from '../Constants/uiTheme.ts';
+} from '@panel/Constants/uiTheme.ts';
 
 const WARNING_BADGE_STYLE: React.CSSProperties = {
     color: UI_WARNING,
