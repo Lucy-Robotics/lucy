@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Lucy workspace setup: clone sub-repos, install RoboStack deps via Pixi, colcon build.
+"""Lucy setup: install RoboStack deps via Pixi, colcon build, build the control panel.
 
 Single cross-platform implementation behind the Windows launcher and the
 Keep behaviour changes here so no
-platform drifts from the others.
+platform drifts from the others. Run it from a clone of the lucy repo; Update in
+Lucy.py and Lucy.exe runs `git pull --ff-only` first.
 
 Usage:
-    python install.py                  clone/pull repos + pixi install + build
-    python install.py --update         same as above
-    python install.py --repair         wipe build/install/log, re-clone src repos, re-lock Pixi
-    python install.py --build-only     skip git; pixi run build + panel-install
-    python install.py --skip-build     clone/pull only (CI)
+    python workspace/install.py                  pixi install + build
+    python workspace/install.py --update         same as above
+    python workspace/install.py --repair         wipe build/install/log, re-lock Pixi, rebuild
+    python workspace/install.py --build-only     same as above
+    python workspace/install.py --skip-build     pixi install only (CI)
 
-Optional .env: DEV=true uses url_ssh from the repos config.
-Optional config/repos.json.local overrides config/repos.json.
+Optional .env (repo root): DEV=true is developer mode (dev panel, no production panel build).
 
 Pixi must be >= LUCY_PIXI_MIN_VERSION (default 0.78.0); when it is missing or too
 old install.py offers to run the official installer. LUCY_PIXI_AUTO_UPGRADE=1
@@ -30,18 +30,12 @@ LUCY_SKIP_DISK_CHECK=1 skips that check.
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import shutil
 import subprocess
 import sys
-import tempfile
-import urllib.request
-import zipfile
 from pathlib import Path
-from typing import Callable, Iterable, Optional
-
-from install_retry import with_retries
+from typing import Callable, Optional
 
 sys.path.append(str(Path(__file__).resolve().parent / "scripts"))
 from host.avr_toolchain import avr_toolchain_warning  # noqa: E402
@@ -54,7 +48,6 @@ from macos import linker as macos_linker  # noqa: E402
 ROOT = Path(__file__).resolve().parent
 
 MIN_PIXI_VERSION = "0.78.0"
-DEFAULT_REPOS_BRANCH = "master"
 BUILD_ARTIFACT_DIRS = ("build", "install", "log")
 
 PIXI_INSTALL_URL_POSIX = "https://pixi.sh/install.sh"
@@ -174,68 +167,6 @@ def load_dotenv(root: Path, env: Optional[dict] = None) -> dict:
         if key and key not in target:
             target[key] = value
     return target
-
-
-# --- repos manifest ----------------------------------------------------------
-
-
-def repos_config_path(project_root: Path | str) -> Path:
-    root = Path(project_root)
-    local = root / "config" / "repos.json.local"
-    return local if local.exists() else root / "config" / "repos.json"
-
-
-def parse_repos(
-    project_root: Path | str,
-    developer: Optional[bool] = None,
-    repos_branch: Optional[str] = None,
-) -> list[dict]:
-    """Read the manifest into {name, branch, url, optional} rows."""
-    if developer is None:
-        developer = env_flag("DEV")
-
-    with open(repos_config_path(project_root), "r", encoding="utf-8") as f:
-        data = json.load(f)
-
-    repos = []
-    for repo in data.get("repos", []):
-        name = clean_str(repo.get("name"))
-        if not name:
-            continue
-        https = clean_str(repo.get("url_https") or repo.get("url"))
-        ssh = clean_str(repo.get("url_ssh"))
-        url = (ssh or https) if developer else (https or ssh)
-        if url:
-            repos.append({
-                "name": name,
-                "branch": clean_str(repo.get("branch")) or repos_branch or DEFAULT_REPOS_BRANCH,
-                "url": url,
-                "optional": bool(repo.get("optional")),
-            })
-    return repos
-
-
-def mark_optional_colcon_ignore(
-    project_root: Path | str,
-    repos: Optional[Iterable[dict]] = None,
-    log: Log = print,
-) -> list[str]:
-    """COLCON_IGNORE each optional repo so colcon skips it (LUCY_BUILD_OPTIONAL=1 builds them)."""
-    if env_flag("LUCY_BUILD_OPTIONAL"):
-        return []
-
-    root = Path(project_root)
-    repos = parse_repos(root) if repos is None else repos
-
-    ignored = []
-    for repo in repos:
-        repo_dir = root / "src" / repo["name"]
-        if not repo.get("optional") or not repo_dir.is_dir():
-            continue
-        log(f"install: skipping optional repo {repo['name']} (set LUCY_BUILD_OPTIONAL=1 to build)")
-        (repo_dir / "COLCON_IGNORE").touch()
-        ignored.append(repo["name"])
-    return ignored
 
 
 # --- prerequisites -----------------------------------------------------------
@@ -400,10 +331,7 @@ def check_prerequisites(
         if developer:
             issues.append(issue)
         else:
-            warnings.append(
-                f"{issue['name']} not found; sub-repositories will be downloaded as ZIP "
-                f"archives. Install Git for full update support: {issue['url']}"
-            )
+            warnings.append(f"{issue['name']} not found; Update needs it: {issue['url']}")
     elif developer:
         warnings.extend(git_identity_warnings())
 
@@ -655,20 +583,7 @@ def ensure_msvc(run_command: Callable = default_run_command, log: Log = print) -
     log("install: MSVC build tools ready.")
 
 
-# --- repo fetching -----------------------------------------------------------
-
-
-def github_zip_url(url: str, ref: str, ref_type: str = "branch") -> str:
-    slug = url.rstrip("/").removesuffix(".git")
-    if "github.com/" not in slug:
-        raise ValueError(f"Unsupported repository URL (expected GitHub HTTPS): {url}")
-    slug = slug.split("github.com/", 1)[1]
-    kind = "tags" if ref_type == "tag" else "heads"
-    return f"https://github.com/{slug}/archive/refs/{kind}/{ref}.zip"
-
-
-def remove_workspace_src_repo(project_root: Path | str, name: str) -> None:
-    safe_rmtree(Path(project_root) / "src" / name)
+# --- build artifacts --------------------------------------------------------
 
 
 def remove_build_artifacts(project_root: Path | str, log: Log = print) -> None:
@@ -678,123 +593,6 @@ def remove_build_artifacts(project_root: Path | str, log: Log = print) -> None:
         if target.exists():
             log(f"Removing {target}")
             safe_rmtree(target)
-
-
-def extract_single_root_zip(zip_path: str, dest_parent: str, repo_name: str) -> None:
-    """Extract a GitHub archive and rename its single top-level dir to repo_name."""
-    with zipfile.ZipFile(zip_path, "r") as zf:
-        top_levels = {name.split("/")[0] for name in zf.namelist() if name.strip()}
-        zf.extractall(dest_parent)
-    if len(top_levels) != 1:
-        raise RuntimeError(f"Unexpected archive layout for {repo_name}: {top_levels}")
-    final = os.path.join(dest_parent, repo_name)
-    safe_rmtree(final)
-    os.rename(os.path.join(dest_parent, next(iter(top_levels))), final)
-
-
-def fetch_repo_zip(repo_name: str, url: str, branch: str, dest: str, log: Log) -> None:
-    zip_url = github_zip_url(url, branch)
-    log(f"Downloading {repo_name} from {zip_url}")
-    os.makedirs(os.path.dirname(dest), exist_ok=True)
-    with tempfile.TemporaryDirectory() as tmp:
-        zip_path = os.path.join(tmp, f"{repo_name}.zip")
-        urllib.request.urlretrieve(zip_url, zip_path)
-        extract_single_root_zip(zip_path, os.path.dirname(dest), repo_name)
-
-
-def fetch_repo_git(
-    repo_name: str, url: str, branch: str, dest: str,
-    mode: str, run_command: Callable, log: Log,
-) -> None:
-    if mode == "repair" or not os.path.isdir(os.path.join(dest, ".git")):
-        log(f"Cloning {repo_name} (branch {branch}) ...")
-
-        def clone() -> None:
-            safe_rmtree(dest)
-            run_command(["git", "clone", "--filter=blob:none", "-b", branch, url, dest])
-
-        with_retries(f"Cloning {repo_name}", clone, log)
-        return
-
-    log(f"Updating {repo_name} (branch {branch}) ...")
-    git = ["git", "-C", dest]
-    current_url = run_quiet(git + ["remote", "get-url", "origin"]).stdout.strip()
-    if current_url and current_url != url:
-        log(f"install: updating origin remote for {repo_name} -> {url}")
-        run_command(git + ["remote", "set-url", "origin", url])
-    with_retries(f"Fetching {repo_name}", lambda: run_command(git + ["fetch", "origin"]), log)
-    if run_command(git + ["checkout", branch], check=False) != 0:
-        run_command(git + ["checkout", "-b", branch, f"origin/{branch}"])
-    if run_command(git + ["pull", "--ff-only", "origin", branch], check=False) != 0:
-        raise RuntimeError(
-            f"Cannot fast-forward {repo_name} on {branch}. "
-            "Merge/rebase locally or re-run with --repair."
-        )
-
-
-def fetch_repo(
-    repo_name: str, url: str, branch: str, dest: str, *,
-    mode: str, fetch_method: str, developer: bool, run_command: Callable, log: Log,
-) -> str:
-    """Fetch one repo; returns the method actually used ('git' or 'zip')."""
-    use_git = fetch_method == "git" and git_available()
-    if developer and not use_git:
-        fail("git", "Developer install requires Git")
-
-    if use_git:
-        fetch_repo_git(repo_name, url, branch, dest, mode, run_command, log)
-        return "git"
-
-    if mode != "repair" and os.path.isdir(os.path.join(dest, ".git")):
-        log(f"Keeping existing git checkout for {repo_name} (git not available).")
-        return "git"
-
-    safe_rmtree(dest)
-    fetch_repo_zip(repo_name, url, branch, dest, log)
-    return "zip"
-
-
-def install_repos(
-    project_root: Path | str,
-    mode: InstallMode,
-    *,
-    developer: bool,
-    repos_branch: Optional[str] = None,
-    fetch_method: str = "auto",
-    run_command: Callable = default_run_command,
-    log: Log = print,
-) -> str:
-    """Clone/update/repair every repo in the manifest. Returns effective fetch method."""
-    if mode == "build-only":
-        return fetch_method
-
-    root = Path(project_root)
-    repos = parse_repos(root, developer, repos_branch)
-    if not repos:
-        raise RuntimeError(f"No repos with name and url in {repos_config_path(root)}")
-
-    if fetch_method == "auto":
-        fetch_method = "git" if git_available() else "zip"
-    (root / "src").mkdir(parents=True, exist_ok=True)
-
-    effective = fetch_method
-    for repo in repos:
-        if mode == "repair":
-            log(f"Repair: removing src/{repo['name']} ...")
-            remove_workspace_src_repo(root, repo["name"])
-        used = fetch_repo(
-            repo["name"], repo["url"], repo["branch"], str(root / "src" / repo["name"]),
-            mode=mode, fetch_method=effective, developer=developer,
-            run_command=run_command, log=log,
-        )
-        if used == "zip":
-            effective = "zip"
-
-    if effective == "zip" and mode == "update":
-        log("NOTE: ZIP-based install - local changes under src/ were replaced.")
-
-    mark_optional_colcon_ignore(root, repos, log)
-    return effective
 
 
 # --- pixi / build ------------------------------------------------------------
@@ -1044,8 +842,6 @@ def run_flow(
     mode: InstallMode = "install",
     *,
     developer: Optional[bool] = None,
-    repos_branch: Optional[str] = None,
-    fetch_method: str = "auto",
     skip_build: bool = False,
     run_command: Callable = default_run_command,
     log: Log = print,
@@ -1060,9 +856,6 @@ def run_flow(
         log(f"NOTE: {ros_notice}")
     if developer is None:
         developer = env_flag("DEV")
-    if developer:
-        log("DEV=true: using url_ssh from repos config.")
-
     ensure_pixi(run_command, log)
 
     if is_nix_environment():
@@ -1082,11 +875,6 @@ def run_flow(
         log("Repair: removing colcon artifacts (build/, install/, log/) ...")
         remove_build_artifacts(root, log)
 
-    effective = install_repos(
-        root, mode, developer=developer, repos_branch=repos_branch,
-        fetch_method=fetch_method, run_command=run_command, log=log,
-    )
-
     if mode == "repair":
         log("Repair: re-solving Pixi lock (pixi lock) ...")
         pixi_run(root, ["lock"], run_command)
@@ -1099,29 +887,25 @@ def run_flow(
         build_workspace(root, run_command, log, developer=developer)
         warnings.extend(w for w in [avr_toolchain_warning(root)] if w)
 
-    return {"mode": mode, "developer": developer, "fetch_method": effective,
+    return {"mode": mode, "developer": developer,
             "skip_build": skip_build, "warnings": warnings}
 
 
 def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="install.py",
-        description="Lucy workspace setup (clone sub-repos, pixi install, colcon build).",
+        description="Lucy setup (pixi install, colcon build, panel build).",
     )
     parser.add_argument("mode", nargs="?", default=None,
                         choices=["install", "update", "repair", "build-only"],
                         help="Install operation (default: install)")
     parser.add_argument("--update", action="store_true", help="Same as the default install")
     parser.add_argument("--repair", action="store_true",
-                        help="Wipe build/install/log, re-clone src, re-lock")
-    parser.add_argument("--build-only", action="store_true", help="Skip git; pixi install + build")
-    parser.add_argument("--skip-build", action="store_true", help="Clone/pull only (CI)")
+                        help="Wipe build/install/log, re-lock")
+    parser.add_argument("--build-only", action="store_true", help="Same as the default install")
+    parser.add_argument("--skip-build", action="store_true", help="Pixi install only (CI)")
     parser.add_argument("--developer", action="store_true",
-                        help="Developer install (SSH clones, requires git)")
-    parser.add_argument("--repos-branch", default=None,
-                        help="Fallback branch for repos without one set")
-    parser.add_argument("--fetch-method", choices=["git", "zip", "auto"], default="auto",
-                        help="How to fetch repositories (default: auto)")
+                        help="Developer install (requires git; dev panel instead of a production build)")
     args = parser.parse_args(argv)
 
     for flag, mode in (("repair", "repair"), ("build_only", "build-only"), ("update", "update")):
@@ -1138,8 +922,6 @@ def main(argv: Optional[list[str]] = None) -> int:
         summary = run_flow(
             ROOT, args.mode,
             developer=True if args.developer else None,
-            repos_branch=args.repos_branch,
-            fetch_method=args.fetch_method,
             skip_build=args.skip_build,
         )
     except PrerequisiteError as exc:
@@ -1153,12 +935,12 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 1
 
     if args.skip_build:
-        print("Repos ready. Run 'pixi run build' or re-run without --skip-build.")
+        print("Pixi environment ready. Run 'pixi run build' or re-run without --skip-build.")
     elif sys.platform == "win32":
         print("Install complete. Run 'pixi run core', then 'pixi run control-panel'.")
     else:
         print("Install complete. Run 'python3 Lucy.py'")
-    # Repeated here: the first mention scrolled away behind the clone and build.
+    # Repeated here: the first mention scrolled away behind the build.
     for warning in summary.get("warnings", []):
         print(f"\nWARNING: {warning}", file=sys.stderr)
     return 0

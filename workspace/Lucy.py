@@ -177,7 +177,7 @@ def not_installed_screen(stdscr):
         checkbox = "[x]" if is_dev_mode else "[ ]"
         dev_line = f"{checkbox} Developer Mode"
         stdscr.addstr(start + len(lines), max(0, (w - len(dev_line)) // 2), dev_line)
-        hint_line = "(installs over SSH; Launch unchanged)"
+        hint_line = "(dev panel server, no production panel build)"
         stdscr.addstr(start + len(lines) + 1, max(0, (w - len(hint_line)) // 2), hint_line, curses.A_DIM)
 
         footer = [
@@ -261,10 +261,12 @@ def main_tui(stdscr):
                 is_dev_mode = not is_dev_mode
                 set_dev_mode(is_dev_mode)
             elif selected_option == "Update":
+                # Same as Lucy.exe: fast-forward the checkout, then install.py.
                 return {
-                    "cmd": [sys.executable, "install.py"],
+                    "cmd": ["git", "pull", "--ff-only"],
                     "name": "Install",
                     "extra_env": INSTALL_ENV,
+                    "followup": [[sys.executable, "install.py"]],
                 }
             elif selected_option == "Rebuild":
                 return {

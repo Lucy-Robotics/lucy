@@ -24,9 +24,6 @@ __pycache__/
 .env
 .env.local
 
-# Local repo override (forks/branches; takes precedence over config/repos.json)
-workspace/config/repos.json.local
-
 # Local launcher override (package list/toggles; takes precedence over config/launcher_config.json)
 workspace/config/launcher_config.json.local
 
