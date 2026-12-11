@@ -4,5 +4,5 @@ be under the GNU General Public License, as dictated by that
 
 # More information
 
-- [Developer guide](docs/DEVELOPER.md) — workflow, layout, hardware, encoder roadmap
-- [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Developer guide](docs/DEVELOPER.md): workflow, layout, hardware, encoder roadmap
+- [Code of Conduct](../../.github/CODE_OF_CONDUCT.md)

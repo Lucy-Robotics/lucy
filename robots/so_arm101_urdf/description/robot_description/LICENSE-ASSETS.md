@@ -1,4 +1,4 @@
-# Model assets license — Apache-2.0
+# Model assets license: Apache-2.0
 
 The robot model assets in this package are **not** covered by the GPL-3.0
 `LICENSE` at the package root. They come from the SO-ARM100 project by
@@ -9,7 +9,7 @@ TheRobotStudio and are licensed under the
 
 Covered files:
 
-- `meshes/` — all visual and collision meshes (compressed `.glb`, `full/` and
+- `meshes/`: all visual and collision meshes (compressed `.glb`, `full/` and
   `light/` levels of detail)
 - the link geometry, joint origins and inertial values in
   `urdf/robot_description.urdf.xacro`, which come from the upstream
@@ -23,7 +23,7 @@ Everything else in the package (`launch/`, `config/`, `scripts/`,
 
 - **Original design:** Standard Open SO-100 & SO-101 Arms, by TheRobotStudio
   (Rob Knight) with Hugging Face (Pepijn Kooijmans, Remi Cadene, Simon
-  Alibert and others) — <https://github.com/TheRobotStudio/SO-ARM100>.
+  Alibert and others): <https://github.com/TheRobotStudio/SO-ARM100>.
 - **Source files:** `Simulation/SO101/so101_new_calib.urdf` and its STL
   meshes, generated with onshape-to-robot.
 
