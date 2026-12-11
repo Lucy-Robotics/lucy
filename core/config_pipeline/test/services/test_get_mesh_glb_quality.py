@@ -73,7 +73,7 @@ def test_only_the_requested_quality_is_served(env):
 
 
 @pytest.mark.parametrize(
-    "quality", ["", "balanced", "ultra", "FULL", "../x", "full/../light"]
+    "quality", ["balanced", "ultra", "FULL", "../x", "full/../light"]
 )
 def test_unknown_or_empty_quality_serves_the_source(env, quality):
     mesh, get, put_glb = env
@@ -93,9 +93,24 @@ def test_path_outside_description_is_refused_even_with_its_glb(env, tmp_path):
     assert res.success is False and "outside" in res.message and res.data == ""
 
 
-def test_missing_source_is_not_found_even_with_its_glb(env):
+def test_glb_is_served_when_the_source_is_absent(env):
     mesh, get, put_glb = env
     put_glb("full/ghost.stl.glb")
+    res = get(mesh.parent / "ghost.stl", "full")
+    assert res.success and res.encoding == "glb_base64"
+    assert base64.b64decode(res.data) == GLB
+
+
+def test_empty_quality_serves_the_full_glb(env):
+    mesh, get, put_glb = env
+    put_glb("full/part.stl.glb")
+    res = get(mesh, "")
+    assert res.success and res.encoding == "glb_base64"
+
+
+def test_missing_source_without_glb_is_not_found(env):
+    mesh, get, put_glb = env
+    put_glb("light/ghost.stl.glb")
     res = get(mesh.parent / "ghost.stl", "full")
     assert res.success is False and "not found" in res.message
 

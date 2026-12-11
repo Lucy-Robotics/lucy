@@ -198,7 +198,10 @@ class ConfigServicesNode(Node):
                 res.encoding = ""
                 res.data = ""
                 return res
-            if not candidate.is_file():
+            # GLB first: the repo ships only the GLBs, not the original meshes.
+            # A request without quality (older clients) gets the full GLB.
+            glb = glb_beside(candidate, req.quality or "full")
+            if glb is None and not candidate.is_file():
                 res.success = False
                 res.message = f"mesh not found: {candidate}"
                 res.encoding = ""
@@ -207,7 +210,6 @@ class ConfigServicesNode(Node):
             # COLLADA/DAE as UTF-8. Binary STL as zlib+base64 so rosbridge can
             # carry large meshes in a string field without locale corruption.
             suffix = candidate.suffix.lower()
-            glb = glb_beside(candidate, req.quality)
             if glb is not None:
                 res.data = base64.b64encode(glb.read_bytes()).decode("ascii")
                 res.encoding = MESH_ENCODING_GLB_BASE64
