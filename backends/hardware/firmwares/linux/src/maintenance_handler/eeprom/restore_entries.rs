@@ -1,6 +1,6 @@
 //! Converting restore-homing entries into the records the bus write actually needs.
 
-use lucy_embedded_firmware_feetech::feetech::HomingRecord;
+use feetech::feetech::HomingRecord;
 
 use crate::config::FEETECH_0;
 use crate::maintenance::RestoreEntry;

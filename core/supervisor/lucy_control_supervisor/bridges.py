@@ -1,4 +1,4 @@
-"""Host bridge firmwares (lucy_embedded_firmware colcon packages) for mode:=real."""
+"""Host bridge firmwares (colcon packages of backends/hardware) for mode:=real."""
 
 from __future__ import annotations
 
@@ -10,10 +10,10 @@ import yaml
 
 # Robot package `bridge:` value -> (colcon package, executable), as for `ros2 run`.
 BRIDGE_EXECUTABLES = {
-    "linux": ("lucy_embedded_firmware_linux", "lucy-embedded-firmware-linux"),
+    "linux": ("lucy_linux_bridge", "linux-bridge"),
     "mcu_bridge": (
-        "lucy_embedded_firmware_mcu_bridge",
-        "lucy-embedded-firmware-mcu-bridge",
+        "lucy_mcu_bridge",
+        "mcu-bridge",
     ),
 }
 

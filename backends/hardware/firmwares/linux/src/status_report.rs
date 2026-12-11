@@ -1,8 +1,8 @@
 //! JSON formatting for bus status and bus errors. Pure formatting, no control flow.
 
-use lucy_embedded_firmware_core::joint::TorqueStatus;
-use lucy_embedded_firmware_feetech::feetech::{FeetechBusError, HomingRecord};
-use lucy_embedded_firmware_telemetry::loop_timer::LoopTimer;
+use feetech::feetech::{FeetechBusError, HomingRecord};
+use firmware_core::joint::TorqueStatus;
+use telemetry::loop_timer::LoopTimer;
 
 use std::time::Instant;
 

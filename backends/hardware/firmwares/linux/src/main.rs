@@ -1,10 +1,10 @@
 use std::io::Write;
 use std::time::{Duration, Instant};
 
-use lucy_embedded_firmware_core::data::LinkState;
-use lucy_embedded_firmware_host::shm::{Shm, ShmLink, node_name};
-use lucy_embedded_firmware_host::signal::{install_stop_handler, stop_requested};
-use lucy_embedded_firmware_telemetry::loop_timer::Pace;
+use firmware_core::data::LinkState;
+use host::shm::{Shm, ShmLink, node_name};
+use host::signal::{install_stop_handler, stop_requested};
+use telemetry::loop_timer::Pace;
 
 mod resources;
 

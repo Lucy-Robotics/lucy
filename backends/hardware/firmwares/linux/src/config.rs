@@ -1,15 +1,13 @@
-use lucy_embedded_firmware_core::joint::*;
-use lucy_embedded_firmware_core::robot::Robot;
+use firmware_core::joint::*;
+use firmware_core::robot::Robot;
 
-use lucy_embedded_firmware_feetech::feetech::{
-    FeetechBusConfig, FeetechBusDriver, FeetechServoConfig, PositionGains,
-};
-use lucy_embedded_firmware_security::limits::PositionLimitGuard;
-use lucy_embedded_firmware_security::thermal::{ThermalGuard, ThermalLimit};
-use lucy_embedded_firmware_telemetry::loop_timer::LoopTimer;
+use feetech::feetech::{FeetechBusConfig, FeetechBusDriver, FeetechServoConfig, PositionGains};
+use security::limits::PositionLimitGuard;
+use security::thermal::{ThermalGuard, ThermalLimit};
+use telemetry::loop_timer::LoopTimer;
 
 use crate::resources::Resources;
-use lucy_embedded_firmware_host::usb_port::UsbPort;
+use host::usb_port::UsbPort;
 
 use core::f32::consts::{PI, TAU};
 use std::io::Write;

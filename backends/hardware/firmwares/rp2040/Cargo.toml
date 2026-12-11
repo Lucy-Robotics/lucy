@@ -1,10 +1,10 @@
 [[bin]]
-name = "lucy-embedded-firmware-rp2040"
+name = "rp2040"
 test = false
 bench = false
 
 [package]
-name = "lucy-embedded-firmware-rp2040"
+name = "rp2040"
 version = "0.1.0"
 edition = "2024"
 
@@ -15,14 +15,14 @@ panic = "abort"
 panic = "abort"
 
 [dependencies]
-lucy-embedded-firmware-core = { path = "../../crates/core" }
-lucy-embedded-firmware-communication = { path = "../../crates/communication" }
+firmware-core = { path = "../../common/core" }
+communication = { path = "../../common/communication" }
 
-lucy-embedded-firmware-pwm = { path = "../../crates/pwm" }
-lucy-embedded-firmware-feetech = { path = "../../crates/feetech" }
-lucy-embedded-firmware-serial = { path = "../../crates/serial" }
-lucy-embedded-firmware-security = { path = "../../crates/security" }
-lucy-embedded-firmware-telemetry = { path = "../../crates/telemetry" }
+pwm = { path = "../../drivers/pwm" }
+feetech = { path = "../../drivers/feetech" }
+serial = { path = "../../drivers/serial" }
+security = { path = "../../common/security" }
+telemetry = { path = "../../common/telemetry" }
 
 portable-atomic = { version = "1", features = ["critical-section"] }
 cortex-m = "0.7.9"

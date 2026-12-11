@@ -2,14 +2,14 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use lucy_embedded_firmware_communication::{
+use communication::{
     Body, Error as FrameError, Frame, FrameDecoder, JointCommands, JointStates, encode, frame_len,
 };
-use lucy_embedded_firmware_core::data::{LinkState, SharedTable};
-use lucy_embedded_firmware_host::shm::{Shm, node_name};
-use lucy_embedded_firmware_host::signal::{install_stop_handler, stop_requested};
-use lucy_embedded_firmware_host::usb_port::{ClearBuffer, UsbPort, UsbPortConfig};
-use lucy_embedded_firmware_serial::SerialChannel;
+use firmware_core::data::{LinkState, SharedTable};
+use host::shm::{Shm, node_name};
+use host::signal::{install_stop_handler, stop_requested};
+use host::usb_port::{ClearBuffer, UsbPort, UsbPortConfig};
+use serial::SerialChannel;
 
 /// Must match `JOINTS` in `firmwares/rp2040/src/config.rs`.
 const RP2040_JOINTS: usize = 6;
@@ -425,7 +425,7 @@ impl ProblemLog {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lucy_embedded_firmware_core::data::ShmHeader;
+    use firmware_core::data::ShmHeader;
 
     #[test]
     fn shm_round_trip_forwards_only_the_linked_joints() {

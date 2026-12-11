@@ -13,7 +13,7 @@ from .selection import mega_artifact_dir
 from .selection import mega_crate_dir
 from .selection import resolve_firmware_paths
 
-MEGA_ELF = Path("target/avr-none/release/lucy-embedded-firmware-arduino-mega.elf")
+MEGA_ELF = Path("target/avr-none/release/arduino-mega.elf")
 
 
 def run_build_phase(

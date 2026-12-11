@@ -5,7 +5,7 @@
 
 mod eeprom;
 
-use lucy_embedded_firmware_core::joint::TorqueStatus;
+use firmware_core::joint::TorqueStatus;
 
 use crate::config::{LucyRobot, Telemetry};
 use crate::maintenance::{Request, json_error};

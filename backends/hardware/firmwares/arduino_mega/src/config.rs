@@ -1,9 +1,9 @@
-use lucy_embedded_firmware_core::joint::{*};
-use lucy_embedded_firmware_core::robot::Robot;
-use lucy_embedded_firmware_core::actuator::{ActuatorGroup};
+use firmware_core::joint::{*};
+use firmware_core::robot::Robot;
+use firmware_core::actuator::{ActuatorGroup};
 
-use lucy_embedded_firmware_pwm_servo::pwm_servo::{PwmServoConfig, PwmServoDriver};
-use lucy_embedded_firmware_security::limits::PositionLimitGuard;
+use pwm_servo::pwm_servo::{PwmServoConfig, PwmServoDriver};
+use security::limits::PositionLimitGuard;
 
 use crate::board::Resources;
 use crate::servo_pins::PinServo;

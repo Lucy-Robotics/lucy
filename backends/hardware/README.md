@@ -22,10 +22,11 @@ In the Control Panel, **Configuration → ACTIVATE** runs the same build and fla
 
 | Path | Role |
 |------|------|
-| `crates/` | Shared Rust crates: `core`, `communication`, `security`, `telemetry`, `host`, `builder` (YAML to `config.rs` codegen), drivers `feetech` and `pwm-servo`, channel traits `pwm` and `serial` |
-| `firmwares/linux` | Host bridge: USB-serial Feetech servos (colcon package `lucy_embedded_firmware_linux`) |
-| `firmwares/mcu_bridge` | Host bridge to microcontroller boards (`lucy_embedded_firmware_mcu_bridge`) |
-| `firmwares/rp2040` | Bare-metal RP2040 binary (`lucy_embedded_firmware_rp2040`) |
+| `common/` | Shared Rust crates: `core`, `communication`, `security`, `telemetry`, `host`, `builder` (YAML to `config.rs` codegen) |
+| `drivers/` | Motor drivers `feetech` and `pwm-servo`, channel traits `pwm` and `serial` |
+| `firmwares/linux` | Host bridge: USB-serial Feetech servos (colcon package `lucy_linux_bridge`) |
+| `firmwares/mcu_bridge` | Host bridge to microcontroller boards (`lucy_mcu_bridge`) |
+| `firmwares/rp2040` | Bare-metal RP2040 binary (`lucy_rp2040`) |
 | `firmwares/arduino_mega` | Arduino Mega firmware, see its [README](firmwares/arduino_mega/README.md) |
 | `cmake/` | CMake glue that lets colcon build the Cargo packages |
 

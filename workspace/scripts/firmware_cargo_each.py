@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Run ``cargo test`` or ``cargo clean`` on each lucy_embedded_firmware package.
+Run ``cargo test`` or ``cargo clean`` on each backends/hardware package.
 
-The firmware repo has no Cargo workspace: every firmware builds on its own, into its
+There is no Cargo workspace: every firmware builds on its own, into its
 own ``target/``. This walks the packages the former workspace covered.
 
     python scripts/firmware_cargo_each.py test|clean
@@ -34,7 +34,8 @@ CLEAN_ONLY_FIRMWARES = ["rp2040"]
 def packages(command: str) -> list[Path]:
     crates = sorted(
         p.parent
-        for p in (FIRMWARE_ROOT / "crates").glob("*/Cargo.toml")
+        for folder in ("common", "drivers")
+        for p in (FIRMWARE_ROOT / folder).glob("*/Cargo.toml")
         if p.parent.name not in SKIPPED_CRATES
     )
     firmwares = HOST_FIRMWARES + (CLEAN_ONLY_FIRMWARES if command == "clean" else [])

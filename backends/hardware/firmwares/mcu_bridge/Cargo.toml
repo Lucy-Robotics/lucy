@@ -1,14 +1,14 @@
 [[bin]]
-name = "lucy-embedded-firmware-mcu-bridge"
+name = "mcu-bridge"
 path = "src/main.rs"
 
 [package]
-name = "lucy-embedded-firmware-mcu-bridge"
+name = "mcu-bridge"
 version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-lucy-embedded-firmware-core = { path = "../../crates/core" }
-lucy-embedded-firmware-serial = { path = "../../crates/serial" }
-lucy-embedded-firmware-communication = { path = "../../crates/communication" }
-lucy-embedded-firmware-host = { path = "../../crates/host" }
+firmware-core = { path = "../../common/core" }
+serial = { path = "../../drivers/serial" }
+communication = { path = "../../common/communication" }
+host = { path = "../../common/host" }

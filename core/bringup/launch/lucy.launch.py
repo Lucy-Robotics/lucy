@@ -26,9 +26,9 @@ Arguments:
   no simulator); ``sim`` runs the robot package's Gazebo stack; ``real`` drives the
   physical robot through the host firmware its robot package names with ``bridge:`` in
   ``config/control.launch.yaml`` (fork the package to drive it another way): ``linux``
-  drives USB-serial Feetech servos from the host (``lucy_embedded_firmware_linux``, one per
+  drives USB-serial Feetech servos from the host (``lucy_linux_bridge``, one per
   ros2_control node); ``mcu_bridge`` relays to the microcontroller boards of the active
-  hardware YAML (``lucy_embedded_firmware_mcu_bridge``, one per board).
+  hardware YAML (``lucy_mcu_bridge``, one per board).
   ``lucy_control_supervisor`` starts them with ``ros2 run`` and restarts them with the stack.
 - ``rviz`` (default ``false``): RViz2 with the robot package's config (sim time in ``sim``).
 - ``headless`` (default ``false``, ``mode:=sim`` only): server-only gz-sim with EGL
