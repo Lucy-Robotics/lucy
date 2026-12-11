@@ -194,21 +194,9 @@
     {
       "name": "minimal",
       "features": [
-        "core"
-      ]
-    },
-    {
-      "name": "gazebo",
-      "features": [
         "core",
-        "gazebo"
-      ]
-    },
-    {
-      "name": "hardware",
-      "features": [
-        "core",
-        "hardware"
+        "hardware",
+        "video_stream"
       ]
     },
     {

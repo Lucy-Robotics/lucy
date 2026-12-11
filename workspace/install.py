@@ -765,9 +765,10 @@ def build_local_realsense_optional(
 
 
 def ensure_macos_linker(
-    project_root: Path | str, run_command: Callable = default_run_command, log: Log = print
+    project_root: Path | str, run_command: Callable = default_run_command, log: Log = print,
+    env: str = "default",
 ) -> None:
-    if sys.platform != "darwin" or macos_linker.pixi_links_c(project_root):
+    if sys.platform != "darwin" or macos_linker.pixi_links_c(project_root, env):
         return
     sdk = macos_linker.active_sdk()
     log(f"The Pixi linker cannot read the macOS SDK {sdk}.")
@@ -779,7 +780,7 @@ def ensure_macos_linker(
         default=True,
     ):
         run_command(["sudo", "xcode-select", "-s", macos_linker.COMMAND_LINE_TOOLS_DIR], check=False)
-        if macos_linker.pixi_links_c(project_root):
+        if macos_linker.pixi_links_c(project_root, env):
             log("macOS linker OK with the Command Line Tools SDK.")
             return
     fail("macos-sdk", macos_linker.unreadable_sdk_help(sdk))
@@ -795,7 +796,7 @@ def build_workspace(
     """Build the selected modules; `modules` None builds everything."""
     cat = module_selection.catalog()
     env = "default" if modules is None else module_selection.environment(modules, cat)
-    ensure_macos_linker(project_root, run_command, log)
+    ensure_macos_linker(project_root, run_command, log, env)
     # colcon builds the Rust firmwares too, so cargo must exist first.
     if modules is None or "hardware" in modules:
         setup_firmware_toolchain(project_root, run_command, log)

@@ -27,9 +27,9 @@ SKIP_DIRS = {".git", ".pixi", "build", "install", "log", "node_modules"}
 KINDS = ("core", "backend", "feature", "robot")
 # Task-only features every environment carries.
 BASE_FEATURES = ["build", "panel", "dev", "launcher"]
-# Smallest first; install.py takes the first one that holds every selected module's feature.
-# `default` (everything) stays the environment of `pixi run` without -e, as before modules.
-ENVIRONMENTS = {"minimal": ["core"], "gazebo": ["core", "gazebo"], "hardware": ["core", "hardware"]}
+# Each environment adds its packages to pixi.lock for every platform, so only the large Gazebo
+# stack gets one: `minimal` has every other module, `default` (`pixi run` without -e) everything.
+WITHOUT = {"minimal": ["gazebo"]}
 SOLVE_GROUP = "lucy"
 
 
@@ -101,13 +101,12 @@ def feature_block(module: dict) -> str:
 
 
 def environments(modules: list[dict]) -> dict[str, list[str]]:
+    """Smallest first: install.py takes the first one that holds every selected module's feature."""
     with_feature = [m["id"] for m in modules if m["pixi_feature"]]
-    envs = {"default": with_feature, **ENVIRONMENTS}
-    for name, ids in envs.items():
-        missing = set(ids) - set(with_feature)
-        if missing:
-            raise SystemExit(f"environment {name}: no Pixi feature for {sorted(missing)}")
-    return envs
+    for name, ids in WITHOUT.items():
+        if set(ids) - set(with_feature):
+            raise SystemExit(f"environment {name}: no Pixi feature for {sorted(set(ids) - set(with_feature))}")
+    return {**{n: [i for i in with_feature if i not in ids] for n, ids in WITHOUT.items()}, "default": with_feature}
 
 
 def pixi_block(modules: list[dict]) -> str:
@@ -131,12 +130,8 @@ def render_pixi(current: str, modules: list[dict]) -> str:
 
 def render_modules_json(modules: list[dict]) -> str:
     envs = environments(modules)
-    order = ["minimal", "gazebo", "hardware", "default"]
     public = [{k: v for k, v in m.items() if not k.startswith("_")} for m in modules]
-    data = {
-        "modules": public,
-        "environments": [{"name": n, "features": envs[n]} for n in order],
-    }
+    data = {"modules": public, "environments": [{"name": n, "features": f} for n, f in envs.items()]}
     return json.dumps(data, indent=2) + "\n"
 
 

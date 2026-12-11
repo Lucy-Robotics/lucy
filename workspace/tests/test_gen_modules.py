@@ -63,7 +63,8 @@ def test_manifests_become_features_environments_and_modules_json(tmp_path):
     assert pixi["target"]["unix"]["activation"] == {"scripts": []}
     assert "stale" not in out["pixi.toml"] and "# keep me" in out["pixi.toml"]
     envs = pixi["environments"]
-    assert envs["minimal"]["features"][:1] == ["core"]
+    assert list(envs) == ["minimal", "default"]
+    assert envs["minimal"]["features"][:2] == ["core", "hardware"]
     assert envs["default"]["features"][:3] == ["core", "gazebo", "hardware"]
     assert {e["solve-group"] for e in envs.values()} == {"lucy"}
 
@@ -75,7 +76,8 @@ def test_manifests_become_features_environments_and_modules_json(tmp_path):
         "id": "teleop", "name": "Teleop", "description": "t", "kind": "feature",
         "dependencies": ["core"], "default": False, "packages": [], "panel": True, "pixi_feature": False,
     }
-    assert [e["name"] for e in data["environments"]] == ["minimal", "gazebo", "hardware", "default"]
+    assert data["environments"] == [{"name": "minimal", "features": ["core", "hardware"]},
+                                    {"name": "default", "features": ["core", "gazebo", "hardware"]}]
 
 
 def test_a_ros_package_outside_every_module_is_an_error(tmp_path):
