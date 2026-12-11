@@ -98,21 +98,20 @@ function useWindow({ isSending, joints, loadPose, publishPose }: ControlPage) {
 
     return {
         group: 'pose' as const,
-        railItem: {
-            key: 'poses',
-            icon: <PoseOutlined />,
-            label: 'Manage poses & animations',
-            caption: 'POSES',
-            onClick: () => setIsVisible(true),
-        },
-        replacesRandom: isAnimating ? {
+        railItem: isAnimating ? {
             key: 'stop',
             icon: <StopOutlined />,
             label: 'Stop animation',
             caption: 'STOP',
             onClick: handleStopAnimation,
             danger: true,
-        } : undefined,
+        } : {
+            key: 'poses',
+            icon: <PoseOutlined />,
+            label: 'Manage poses & animations',
+            caption: 'POSES',
+            onClick: () => setIsVisible(true),
+        },
         window: (
             <ManagePosesModal
                 joints={joints}

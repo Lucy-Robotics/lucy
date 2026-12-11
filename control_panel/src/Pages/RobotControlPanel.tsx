@@ -75,7 +75,6 @@ import { RobotSwitchConfirmModal } from '../Components/ControlPage/RobotSwitchCo
 import { StackProgress } from '../Components/ControlPage/StackProgress.tsx';
 import { useMeasuredHeight } from '../hooks/useMeasuredHeight';
 import { CommandRail, COMMAND_RAIL_WIDTH } from '../Components/ControlPage/CommandRail.tsx';
-import { ShuffleOutlined } from '../Components/ControlPage/ShuffleIcon.tsx';
 import type { RailGroup } from '../Components/ControlPage/CommandRail.tsx';
 
 const { Text } = Typography;
@@ -526,15 +525,6 @@ export const RobotControlPanel: React.FC = () => {
         );
     }, []);
 
-    const handleRandomPose = useCallback(() => {
-        setJoints((prevJoints) =>
-            prevJoints.map((joint) => {
-                const value = joint.minValue + Math.random() * (joint.maxValue - joint.minValue);
-                return { ...joint, currentValue: value, targetValue: value };
-            })
-        );
-    }, []);
-
     const categorizedJoints = useMemo(() => {
         const categories: { [key: string]: JointControlState[] } = {};
         joints.forEach((joint) => {
@@ -722,15 +712,6 @@ export const RobotControlPanel: React.FC = () => {
                     disabled: !isSending,
                     disabledReason: CONTROL_OFF_HINT,
                 },
-                featureWindows.find(({ replacesRandom }) => replacesRandom)?.replacesRandom ?? {
-                        key: 'random',
-                        icon: <ShuffleOutlined />,
-                        label: 'Random pose',
-                        caption: 'RANDOM',
-                        onClick: handleRandomPose,
-                        disabled: !isSending,
-                        disabledReason: CONTROL_OFF_HINT,
-                    },
                 ...featureWindows.filter(({ group }) => group === 'pose').map(({ railItem }) => railItem),
             ],
         },
