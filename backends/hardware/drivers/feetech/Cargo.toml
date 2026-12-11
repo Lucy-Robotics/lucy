@@ -1,5 +1,5 @@
 [package]
-name = "lucy-embedded-firmware-feetech"
+name = "feetech"
 version = "0.1.0"
 edition = "2024"
 
@@ -8,8 +8,8 @@ default = []
 serde = ["dep:serde"]
 
 [dependencies]
-lucy-embedded-firmware-core = { path = "../../common/core" }
-lucy-embedded-firmware-serial = { path = "../../drivers/serial" }
+firmware-core = { path = "../../common/core" }
+serial = { path = "../../drivers/serial" }
 crc = "3.4.0"
 serde = { version =  "1.0", default-features = false, features = ["derive"], optional = true }
 

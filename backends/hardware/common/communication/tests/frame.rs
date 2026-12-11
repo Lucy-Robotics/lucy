@@ -1,4 +1,4 @@
-use lucy_embedded_firmware_communication::*;
+use communication::*;
 
 const JOINTS: usize = 7;
 const LEN: usize = frame_len(JOINTS);

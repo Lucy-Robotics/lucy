@@ -113,7 +113,7 @@
       "conflicts": [],
       "choice": "launch mode",
       "command": "mode:=real",
-      "readiness_check": "bash scripts/instance_pgrep.sh -f '[l]ucy-embedded-firmware-(linux|mcu-bridge)' >/dev/null 2>&1",
+      "readiness_check": "bash scripts/instance_pgrep.sh -f 'lib/[l]ucy_(linux_bridge/linux-bridge|mcu_bridge/mcu-bridge)' >/dev/null 2>&1",
       "readiness_timeout": 30,
       "default_on": false
     },

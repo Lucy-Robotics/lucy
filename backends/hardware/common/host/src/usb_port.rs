@@ -5,7 +5,7 @@ use serialport::{SerialPort, SerialPortType, UsbPortInfo};
 
 pub use serialport::ClearBuffer;
 
-use lucy_embedded_firmware_serial::SerialChannel;
+use serial::SerialChannel;
 
 const RECONNECT_PERIOD: Duration = Duration::from_millis(500);
 const IO_TIMEOUT: Duration = Duration::from_millis(50);

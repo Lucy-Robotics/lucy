@@ -29,7 +29,7 @@ Both need `avr-gcc` and `avrdude` on the host and find the Mega by its USB seria
 `lucy.launch.py real:=true` starts one bridge per Mega board that has a `serial_id`:
 
 ```sh
-lucy-embedded-firmware-mcu-bridge <node_name> <serial_id>   # e.g. right 1453230323235110C0D0
+mcu-bridge <node_name> <serial_id>   # e.g. right 1453230323235110C0D0
 ```
 
 While a board is flashed, `/tmp/.lucy_mcu_flashing_<serial_id>` exists and its bridge waits.

@@ -8,14 +8,14 @@ pixi run setup-udev
 pixi run firmware-build-rp2040
 
 3. Flash rp2040 (colcon installs the UF2 image)
-sudo picotool load -fx install/lucy_embedded_firmware_rp2040/share/lucy_embedded_firmware_rp2040/firmware/lucy-embedded-firmware-rp2040.uf2
+sudo picotool load -fx install/lucy_rp2040/share/lucy_rp2040/firmware/rp2040.uf2
 
 ## Run
 
 1. Run core on the hardware backend. The robot package names its bridge with `bridge:` in
    `config/control.launch.yaml`: `linux` drives USB-serial servos from the host (SO-ARM101),
    `mcu_bridge` relays to the microcontroller boards. Fork the package to drive it another way.
-   lucy_control_supervisor starts the host firmware (`lucy_embedded_firmware_<bridge>` package) with the stack.
+   lucy_control_supervisor starts the host firmware (`lucy_linux_bridge` or `lucy_mcu_bridge` package) with the stack.
 LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run real
 # or: ros2 launch lucy_bringup lucy.launch.py robot_package:=so_arm101_urdf mode:=real
 
@@ -23,4 +23,4 @@ LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run real
 pixi run panel-dev
 
 3. Run the host firmware by hand (only when debugging it outside the stack)
-ros2 run lucy_embedded_firmware_linux lucy-embedded-firmware-linux so_arm
+ros2 run lucy_linux_bridge linux-bridge so_arm

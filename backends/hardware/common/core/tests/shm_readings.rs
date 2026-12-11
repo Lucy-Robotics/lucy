@@ -1,6 +1,6 @@
-use lucy_embedded_firmware_core::data::{SHM_PAYLOAD_OFFSET, SharedTable, ShmHeader};
-use lucy_embedded_firmware_core::joint::{CommandConfig, State};
-use lucy_embedded_firmware_core::robot::Robot;
+use firmware_core::data::{SHM_PAYLOAD_OFFSET, SharedTable, ShmHeader};
+use firmware_core::joint::{CommandConfig, State};
+use firmware_core::robot::Robot;
 
 static JOINTS_CONFIG: [CommandConfig; 2] = [CommandConfig {
     default: 0.0,

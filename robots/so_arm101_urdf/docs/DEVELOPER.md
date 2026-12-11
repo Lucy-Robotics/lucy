@@ -107,7 +107,7 @@ Gazebo: stock `gz_ros2_control/GazeboSimSystem` ignores Lucy firmware-space `off
 ## 4. Joint-state feedback (blue dots)
 
 On real hardware `/joint_states` carries measured positions: Feetech `Present_Position` →
-`lucy-embedded-firmware-linux` → SHM → `LucySystemHardware::read()`. The `type: encoder`
+`linux-bridge` → SHM → `LucySystemHardware::read()`. The `type: encoder`
 sensor rows in the YAML stay `enabled: false` and are not part of this path.
 
 Mock loops commands back into SHM; Gazebo physics can lag.
@@ -126,7 +126,7 @@ Mock loops commands back into SHM; Gazebo physics can lag.
 ```bash
 ros2 launch so_arm101_urdf joint_preview.launch.py
 ros2 launch so_arm101_urdf control.launch.py use_mock_hardware:=true
-# Hardware backend (mode:=real): the package's `bridge: linux` starts lucy-embedded-firmware-linux
+# Hardware backend (mode:=real): the package's `bridge: linux` starts linux-bridge
 LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run real
 ```
 

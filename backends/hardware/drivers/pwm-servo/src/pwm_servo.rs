@@ -1,9 +1,9 @@
 use core::f32::consts::PI;
 use core::marker::PhantomData;
-use lucy_embedded_firmware_core::actuator::ActuatorGroup;
-use lucy_embedded_firmware_core::joint::{Command, State, TorqueStatus};
-use lucy_embedded_firmware_core::utils::map_range;
-use lucy_embedded_firmware_pwm::PwmChannel;
+use firmware_core::actuator::ActuatorGroup;
+use firmware_core::joint::{Command, State, TorqueStatus};
+use firmware_core::utils::map_range;
+use pwm::PwmChannel;
 
 pub enum PwmServoError {
     CommunicationError,

@@ -1,4 +1,4 @@
-use lucy_embedded_firmware_telemetry::loop_timer::{LoopReport, LoopTimer, Pace};
+use telemetry::loop_timer::{LoopReport, LoopTimer, Pace};
 
 const PERIOD: u32 = 1_000;
 

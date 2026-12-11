@@ -1,7 +1,7 @@
 use core::f32::consts::TAU;
 
-use lucy_embedded_firmware_core::data::ShmHeader;
-use lucy_embedded_firmware_core::utils::map_range;
+use firmware_core::data::ShmHeader;
+use firmware_core::utils::map_range;
 
 /// Mirrored by `kRustElementSize` in `lucy_ros2_control/test/test_shared_memory_channel.cpp`.
 #[test]

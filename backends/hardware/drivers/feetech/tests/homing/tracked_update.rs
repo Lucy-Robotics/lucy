@@ -1,5 +1,5 @@
-use lucy_embedded_firmware_core::joint::Command;
-use lucy_embedded_firmware_core::joint::State;
+use firmware_core::joint::Command;
+use firmware_core::joint::State;
 
 use crate::fake_bus::{FakeBus, REG_CURRENT, REG_LOAD, REG_PRESENT, REG_TEMPERATURE, REG_VOLTAGE};
 use crate::fixtures::driver;

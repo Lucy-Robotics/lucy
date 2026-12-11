@@ -1,9 +1,9 @@
 use super::driver::{FeetechBusDriver, FeetechBusError};
 use super::protocol::{RequestBuilder, SYNC_WRITE};
-use lucy_embedded_firmware_serial::SerialChannel;
+use serial::SerialChannel;
 
-use lucy_embedded_firmware_core::joint::*;
-use lucy_embedded_firmware_core::utils::map_range;
+use firmware_core::joint::*;
+use firmware_core::utils::map_range;
 
 impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
     pub fn set_position(

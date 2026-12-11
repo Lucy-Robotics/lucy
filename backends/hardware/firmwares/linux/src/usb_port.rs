@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use lucy_embedded_firmware_host::usb_port::{Adapter, UsbPortConfig};
+use host::usb_port::{Adapter, UsbPortConfig};
 
 use crate::config::{USB_BAUD_RATE, USB_PID, USB_VID};
 

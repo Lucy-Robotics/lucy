@@ -1,5 +1,5 @@
 use super::driver::{FeetechBusDriver, FeetechBusError};
-use lucy_embedded_firmware_serial::SerialChannel;
+use serial::SerialChannel;
 
 const REG_P_COEFFICIENT: u8 = 0x15;
 const REG_LOCK: u8 = 0x37;

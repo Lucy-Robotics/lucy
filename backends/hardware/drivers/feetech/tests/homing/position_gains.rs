@@ -1,4 +1,4 @@
-use lucy_embedded_firmware_feetech::feetech::PositionGains;
+use feetech::feetech::PositionGains;
 
 use crate::fake_bus::FakeBus;
 use crate::fixtures::driver;

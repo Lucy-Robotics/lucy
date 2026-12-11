@@ -1,5 +1,5 @@
-use lucy_embedded_firmware_core::guard::Guard;
-use lucy_embedded_firmware_core::joint::{Command, CommandConfig, State, TorqueStatus};
+use firmware_core::guard::Guard;
+use firmware_core::joint::{Command, CommandConfig, State, TorqueStatus};
 
 pub struct PositionLimitGuard<const M: usize> {
     limits: &'static [CommandConfig; M],

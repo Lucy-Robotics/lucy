@@ -61,7 +61,7 @@ flowchart TB
   Cfg -->|"HAS_BUS"| UartBus
   Cfg -->|"HAS_I2C_PWM"| I2C
   Cfg -->|"HAS_ADC"| ADC
-  Core["lucy_embedded_firmware_core"]
+  Core["firmware_core"]
   support --> Core
   S2040["rp2040_servo2040"] --> support
   S2040 -.-> Builder

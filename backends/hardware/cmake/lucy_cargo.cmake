@@ -49,7 +49,7 @@ function(lucy_cargo_firmware)
   # One target dir for every firmware package (next to their colcon build dirs):
   # the crates they share (core, host, serialport...) compile once, and cargo's
   # lock on the directory serialises packages colcon builds in parallel.
-  set(target_dir ${CMAKE_BINARY_DIR}/../lucy_embedded_firmware_target)
+  set(target_dir ${CMAKE_BINARY_DIR}/../lucy_firmware_target)
   set(cargo_args build --release
     --manifest-path ${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml
     --target-dir ${target_dir})

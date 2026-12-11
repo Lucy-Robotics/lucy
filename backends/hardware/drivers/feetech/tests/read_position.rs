@@ -1,10 +1,8 @@
 use std::collections::VecDeque;
 
-use lucy_embedded_firmware_core::joint::State;
-use lucy_embedded_firmware_feetech::feetech::{
-    FeetechBusConfig, FeetechBusDriver, FeetechBusError, FeetechServoConfig,
-};
-use lucy_embedded_firmware_serial::SerialChannel;
+use feetech::feetech::{FeetechBusConfig, FeetechBusDriver, FeetechBusError, FeetechServoConfig};
+use firmware_core::joint::State;
+use serial::SerialChannel;
 
 struct MockBus {
     rx: VecDeque<u8>,

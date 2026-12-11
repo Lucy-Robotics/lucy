@@ -1,8 +1,8 @@
-use lucy_embedded_firmware_feetech::feetech::HALF_TURN_TICK;
-use lucy_embedded_firmware_feetech::feetech::MAX_TICK;
-use lucy_embedded_firmware_feetech::feetech::decode_homing_offset;
-use lucy_embedded_firmware_feetech::feetech::encode_homing_offset;
-use lucy_embedded_firmware_feetech::feetech::half_turn_offset;
+use feetech::feetech::HALF_TURN_TICK;
+use feetech::feetech::MAX_TICK;
+use feetech::feetech::decode_homing_offset;
+use feetech::feetech::encode_homing_offset;
+use feetech::feetech::half_turn_offset;
 
 #[test]
 fn encodes_negative_offset_as_sign_magnitude() {

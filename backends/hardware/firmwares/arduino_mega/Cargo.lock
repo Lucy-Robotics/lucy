@@ -31,6 +31,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "arduino-mega"
+version = "0.1.0"
+dependencies = [
+ "arduino-hal",
+ "avr-device",
+ "communication",
+ "embedded-hal 1.0.0",
+ "firmware-core",
+ "panic-halt",
+ "portable-atomic",
+ "pwm",
+ "pwm-servo",
+ "security",
+]
+
+[[package]]
 name = "arraydeque"
 version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -160,6 +176,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "688226b9769bbf11a9d82a94fb4adda15793a6023d33a8ca7695dbafec6f4123"
 
 [[package]]
+name = "communication"
+version = "0.1.0"
+dependencies = [
+ "cobs 0.5.1",
+ "crc",
+ "postcard",
+ "serde",
+ "serde-big-array",
+]
+
+[[package]]
 name = "convert_case"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -252,6 +279,14 @@ name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
+
+[[package]]
+name = "firmware-core"
+version = "0.1.0"
+dependencies = [
+ "crc",
+ "portable-atomic",
+]
 
 [[package]]
 name = "foldhash"
@@ -466,61 +501,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f9f8bd3e56ce4dfc153cf470fffbfa98c7620958b312ca5c3a4b8d5181fd13c6"
 
 [[package]]
-name = "lucy-embedded-firmware-arduino-mega"
-version = "0.1.0"
-dependencies = [
- "arduino-hal",
- "avr-device",
- "embedded-hal 1.0.0",
- "lucy-embedded-firmware-communication",
- "lucy-embedded-firmware-core",
- "lucy-embedded-firmware-pwm",
- "lucy-embedded-firmware-pwm-servo",
- "lucy-embedded-firmware-security",
- "panic-halt",
- "portable-atomic",
-]
-
-[[package]]
-name = "lucy-embedded-firmware-communication"
-version = "0.1.0"
-dependencies = [
- "cobs 0.5.1",
- "crc",
- "postcard",
- "serde",
- "serde-big-array",
-]
-
-[[package]]
-name = "lucy-embedded-firmware-core"
-version = "0.1.0"
-dependencies = [
- "crc",
- "portable-atomic",
-]
-
-[[package]]
-name = "lucy-embedded-firmware-pwm"
-version = "0.1.0"
-
-[[package]]
-name = "lucy-embedded-firmware-pwm-servo"
-version = "0.1.0"
-dependencies = [
- "crc",
- "lucy-embedded-firmware-core",
- "lucy-embedded-firmware-pwm",
-]
-
-[[package]]
-name = "lucy-embedded-firmware-security"
-version = "0.1.0"
-dependencies = [
- "lucy-embedded-firmware-core",
-]
-
-[[package]]
 name = "memchr"
 version = "2.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -664,6 +644,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "pwm"
+version = "0.1.0"
+
+[[package]]
+name = "pwm-servo"
+version = "0.1.0"
+dependencies = [
+ "crc",
+ "firmware-core",
+ "pwm",
+]
+
+[[package]]
 name = "quick-xml"
 version = "0.37.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -731,6 +724,13 @@ name = "roxmltree"
 version = "0.20.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6c20b6793b5c2fa6553b250154b78d6d0db37e72700ae35fad9387a46f487c97"
+
+[[package]]
+name = "security"
+version = "0.1.0"
+dependencies = [
+ "firmware-core",
+]
 
 [[package]]
 name = "serde"

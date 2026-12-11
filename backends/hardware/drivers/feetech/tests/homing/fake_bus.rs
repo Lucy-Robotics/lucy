@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 use std::collections::VecDeque;
 
-use lucy_embedded_firmware_feetech::feetech::MAX_TICK;
-use lucy_embedded_firmware_feetech::feetech::decode_homing_offset;
-use lucy_embedded_firmware_serial::SerialChannel;
+use feetech::feetech::MAX_TICK;
+use feetech::feetech::decode_homing_offset;
+use serial::SerialChannel;
 
 pub(crate) const REG_MIN: u8 = 9;
 pub(crate) const REG_MAX: u8 = 11;

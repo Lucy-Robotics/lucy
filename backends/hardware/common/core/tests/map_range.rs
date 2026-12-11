@@ -1,4 +1,4 @@
-use lucy_embedded_firmware_core::utils::map_range;
+use firmware_core::utils::map_range;
 
 #[test]
 fn map_range_extrapolates_instead_of_clamping() {

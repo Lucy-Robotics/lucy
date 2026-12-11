@@ -1,17 +1,17 @@
 [[bin]]
-name = "lucy-embedded-firmware-linux"
+name = "linux-bridge"
 path = "src/main.rs"
 
 [package]
-name = "lucy-embedded-firmware-linux"
+name = "linux-bridge"
 version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-lucy-embedded-firmware-core = { path = "../../common/core" }
-lucy-embedded-firmware-feetech = { path = "../../drivers/feetech" }
-lucy-embedded-firmware-security = { path = "../../common/security" }
-lucy-embedded-firmware-host = { path = "../../common/host" }
-lucy-embedded-firmware-telemetry = { path = "../../common/telemetry" }
+firmware-core = { path = "../../common/core" }
+feetech = { path = "../../drivers/feetech" }
+security = { path = "../../common/security" }
+host = { path = "../../common/host" }
+telemetry = { path = "../../common/telemetry" }
 crc = "3.4.0"
 libc = "0.2.189"

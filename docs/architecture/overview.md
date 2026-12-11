@@ -71,7 +71,7 @@ flowchart TB
 | `control_panel` (browser) | `core` | rosbridge WebSocket: trajectories, config services/actions, camera subscribe |
 | Robot packages (`robots/*_urdf`) | `core` | URDF + `config/robot_definition.yaml`; calibrated limits in `~/.local/share/lucy/robots/<pkg>/hardware/active.yaml` (radians) |
 | Config pipeline | `backends/hardware` | Per-board YAML → Cargo build → UF2 flash |
-| ros2_control | MCU or servos | `LucySystemHardware` → SHM → host bridge (`lucy_embedded_firmware_mcu_bridge` to the MCU over USB Modbus, or `lucy_embedded_firmware_linux` to USB-serial servos) |
+| ros2_control | MCU or servos | `LucySystemHardware` → SHM → host bridge (`lucy_mcu_bridge` to the MCU over USB Modbus, or `lucy_linux_bridge` to USB-serial servos) |
 | MCU | Actuators | PWM and/or UART bus (plus I2C/ADC when configured) |
 | Cameras | Control panel | ROS image topics through bringup → rosbridge |
 | Gazebo | Robot | `gz_ros2_control`, **no** SHM/Modbus |

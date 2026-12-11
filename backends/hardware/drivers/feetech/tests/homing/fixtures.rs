@@ -1,6 +1,6 @@
-use lucy_embedded_firmware_feetech::feetech::FeetechBusConfig;
-use lucy_embedded_firmware_feetech::feetech::FeetechBusDriver;
-use lucy_embedded_firmware_feetech::feetech::FeetechServoConfig;
+use feetech::feetech::FeetechBusConfig;
+use feetech::feetech::FeetechBusDriver;
+use feetech::feetech::FeetechServoConfig;
 
 use crate::fake_bus::FakeBus;
 

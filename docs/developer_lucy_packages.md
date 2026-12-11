@@ -54,7 +54,7 @@ Pixi installs RoboStack Jazzy, `colcon build --symlink-install` builds every ROS
 
 `--update` and `--build-only` are kept for older callers and do the same as the default install. Updating the code itself is `git pull --ff-only` (the **Update** entry of `Lucy.py` and Lucy.exe does both).
 
-**Firmware.** Before the colcon build, install runs `pixi run firmware-setup` (rustup, `thumbv6m-none-eabi`, `elf2uf2-rs`). Colcon then builds the firmwares under [backends/hardware/firmwares/](../backends/hardware/firmwares) like any other package (`lucy_embedded_firmware_linux`, `lucy_embedded_firmware_mcu_bridge`, `lucy_embedded_firmware_rp2040`), so an update never runs a stale bridge. Without the toolchain they are skipped with a CMake warning. Rebuild one with `pixi run firmware-build-linux`, `firmware-build-mcu-bridge` or `firmware-build-rp2040` (which also builds mcu_bridge; its UF2 lands in `install/lucy_embedded_firmware_rp2040/share/lucy_embedded_firmware_rp2040/firmware/`). `pixi run firmware-test` runs `cargo test` per crate. Skip the toolchain with `LUCY_SKIP_FIRMWARE_SETUP=1`. Flashing an RP2040 needs `picotool` on `PATH`; it is not installed for you.
+**Firmware.** Before the colcon build, install runs `pixi run firmware-setup` (rustup, `thumbv6m-none-eabi`, `elf2uf2-rs`). Colcon then builds the firmwares under [backends/hardware/firmwares/](../backends/hardware/firmwares) like any other package (`lucy_linux_bridge`, `lucy_mcu_bridge`, `lucy_rp2040`), so an update never runs a stale bridge. Without the toolchain they are skipped with a CMake warning. Rebuild one with `pixi run firmware-build-linux`, `firmware-build-mcu-bridge` or `firmware-build-rp2040` (which also builds mcu_bridge; its UF2 lands in `install/lucy_rp2040/share/lucy_rp2040/firmware/`). `pixi run firmware-test` runs `cargo test` per crate. Skip the toolchain with `LUCY_SKIP_FIRMWARE_SETUP=1`. Flashing an RP2040 needs `picotool` on `PATH`; it is not installed for you.
 
 **Dependencies.** Do not use `rosdep`. Add dependencies to `pixi.toml`, see [pixi_setup.md](pixi_setup.md).
 
@@ -138,7 +138,7 @@ ros2 launch lucy_bringup lucy.launch.py mode:=sim
 | Another robot on the same network | `pixi run core -- domain_id:=3` | `domain_id:=3` |
 
 - The hardware backend needs the robot package to name its bridge with `bridge:` in `config/control.launch.yaml`: `linux` for USB-serial servos driven from the host (SO-ARM101), `mcu_bridge` for microcontroller boards. `headless:=true` needs `mode:=sim`. Invalid combinations stop the launch with the command to use.
-- On the hardware backend, `lucy_control_supervisor` starts the host firmware of that bridge (colcon package `lucy_embedded_firmware_<bridge>`) and restarts it with the stack: `linux` once per ros2_control node, `mcu_bridge` once per Mega board of the active hardware YAML.
+- On the hardware backend, `lucy_control_supervisor` starts the host firmware of that bridge (colcon package `lucy_linux_bridge` or `lucy_mcu_bridge`) and restarts it with the stack: `linux` once per ros2_control node, `mcu_bridge` once per Mega board of the active hardware YAML.
 - `domain_id:=` (default `$ROS_DOMAIN_ID`, else `0`) sets `ROS_DOMAIN_ID` for every process of the launch. Give each robot its own domain; tools started beside it (`ros2 topic`, rqt, lucy-cli) need `ROS_DOMAIN_ID=<n>`. In the Control Center, the **ROS domain ID** row does this (see [launcher_packages.md](launcher_packages.md#ros-domain-id)).
 
 ### Control panel: SIMULATION ONLY + RELOAD

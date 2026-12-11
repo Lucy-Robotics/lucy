@@ -1,7 +1,7 @@
 //! Test fixtures shared by the maintenance and status-report test suites.
 
-use lucy_embedded_firmware_core::joint::TorqueStatus;
-use lucy_embedded_firmware_host::usb_port::Adapter;
+use firmware_core::joint::TorqueStatus;
+use host::usb_port::Adapter;
 
 use crate::config::{LucyRobot, get_robot};
 use crate::maintenance::RestoreEntry;

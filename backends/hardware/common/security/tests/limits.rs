@@ -1,8 +1,8 @@
-use lucy_embedded_firmware_core::guard::Guard;
-use lucy_embedded_firmware_core::joint::{Command, CommandConfig, State, TorqueStatus};
-use lucy_embedded_firmware_core::robot::Robot;
-use lucy_embedded_firmware_security::limits::PositionLimitGuard;
-use lucy_embedded_firmware_security::thermal::{ThermalGuard, ThermalLimit};
+use firmware_core::guard::Guard;
+use firmware_core::joint::{Command, CommandConfig, State, TorqueStatus};
+use firmware_core::robot::Robot;
+use security::limits::PositionLimitGuard;
+use security::thermal::{ThermalGuard, ThermalLimit};
 
 static LIMITS: [CommandConfig; 2] = [CommandConfig {
     default: 1.0,

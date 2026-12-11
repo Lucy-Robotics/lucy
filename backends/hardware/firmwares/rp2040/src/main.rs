@@ -1,10 +1,10 @@
 #![no_std]
 #![no_main]
 
-use lucy_embedded_firmware_core::guard::Guard;
-use lucy_embedded_firmware_core::joint::TorqueStatus;
-use lucy_embedded_firmware_core::robot::Robot;
-use lucy_embedded_firmware_telemetry::loop_timer::{LoopTimer, Pace};
+use firmware_core::guard::Guard;
+use firmware_core::joint::TorqueStatus;
+use firmware_core::robot::Robot;
+use telemetry::loop_timer::{LoopTimer, Pace};
 
 use rp2040_hal::fugit::ExtU32;
 use rp2040_hal::fugit::MicrosDurationU64;
@@ -16,9 +16,7 @@ use picotool_reset::PicoToolReset;
 
 use smart_leds::RGB8;
 
-use lucy_embedded_firmware_communication::{
-    Body, Frame, FrameDecoder, JointCommands, JointStates, encode, frame_len,
-};
+use communication::{Body, Frame, FrameDecoder, JointCommands, JointStates, encode, frame_len};
 
 use cortex_m_rt::entry;
 use panic_halt as _;

@@ -1,7 +1,7 @@
-use lucy_embedded_firmware_serial::SerialChannel;
+use serial::SerialChannel;
 
-use lucy_embedded_firmware_core::actuator::ActuatorGroup;
-use lucy_embedded_firmware_core::joint::*;
+use firmware_core::actuator::ActuatorGroup;
+use firmware_core::joint::*;
 
 use core::f32::consts::TAU;
 use core::marker::PhantomData;

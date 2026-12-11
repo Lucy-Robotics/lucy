@@ -252,5 +252,5 @@ def test_bridge_executable_names_the_missing_package(monkeypatch):
     from lucy_control_supervisor import bridges
 
     monkeypatch.setattr(ros2run.api, "get_executable_path", lambda **_k: None)
-    with pytest.raises(LookupError, match="lucy_embedded_firmware_linux is not built"):
+    with pytest.raises(LookupError, match="lucy_linux_bridge is not built"):
         bridges.bridge_executable("linux")

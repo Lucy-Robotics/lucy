@@ -1,5 +1,5 @@
-use lucy_embedded_firmware_core::guard::Guard;
-use lucy_embedded_firmware_core::joint::{Command, State, TorqueStatus};
+use firmware_core::guard::Guard;
+use firmware_core::joint::{Command, State, TorqueStatus};
 
 pub const MEDIAN_READINGS: usize = 30;
 pub const APPLIES_PER_READING: u32 = 20;

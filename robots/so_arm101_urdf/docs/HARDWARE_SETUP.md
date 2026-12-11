@@ -15,7 +15,7 @@ ls -l /dev/ttyACM*
 
 ## 2. Host firmware
 
-`pixi run build` compiles it (colcon package `lucy_embedded_firmware_linux`). To rebuild it alone:
+`pixi run build` compiles it (colcon package `lucy_linux_bridge`). To rebuild it alone:
 
 ```bash
 pixi run firmware-build-linux
@@ -64,5 +64,5 @@ LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run real
 ```
 
 The package names its bridge (`bridge: linux` in `config/control.launch.yaml`), so
-`lucy_control_supervisor` starts `lucy-embedded-firmware-linux so_arm` with the stack.
+`lucy_control_supervisor` starts `linux-bridge so_arm` with the stack.
 Control panel: start the stack → **Control Robot ON** → move joints.

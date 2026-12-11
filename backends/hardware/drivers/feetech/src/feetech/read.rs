@@ -1,9 +1,9 @@
 use super::driver::{FeetechBusDriver, FeetechBusError};
 use super::protocol::{RequestBuilder, SYNC_READ, read_replies, read_replies_tracked};
-use lucy_embedded_firmware_serial::SerialChannel;
+use serial::SerialChannel;
 
-use lucy_embedded_firmware_core::joint::*;
-use lucy_embedded_firmware_core::utils::map_range;
+use firmware_core::joint::*;
+use firmware_core::utils::map_range;
 
 /// Shared with `homing`: `read_position_tracked` and `read_present_ticks` both read it.
 pub(super) const REG_PRESENT_POSITION: u8 = 0x38;

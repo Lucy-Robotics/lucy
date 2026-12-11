@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use memmap2::MmapMut;
 
-use lucy_embedded_firmware_core::data::{SharedTable, ShmHeader};
+use firmware_core::data::{SharedTable, ShmHeader};
 
 const RETRY_PERIOD: Duration = Duration::from_millis(200);
 
@@ -127,7 +127,7 @@ impl DerefMut for Shm {
 mod tests {
     use std::ffi::CString;
 
-    use lucy_embedded_firmware_core::data::ShmHeader;
+    use firmware_core::data::ShmHeader;
 
     use super::{ShmLink, shm_name, shm_name_in_domain};
 

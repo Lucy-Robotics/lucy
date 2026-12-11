@@ -2,8 +2,8 @@
 #![no_main]
 #![feature(abi_avr_interrupt)]
 
-use lucy_embedded_firmware_core::joint::TorqueStatus;
-use lucy_embedded_firmware_communication::{
+use firmware_core::joint::TorqueStatus;
+use communication::{
     encode, frame_len, Body, Error, Frame, FrameDecoder, JointCommands, JointStates,
 };
 

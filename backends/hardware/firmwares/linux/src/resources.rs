@@ -1,6 +1,6 @@
 use std::io::Write;
 
-use lucy_embedded_firmware_host::usb_port::{self, Adapter, UsbPort, UsbPortConfig};
+use host::usb_port::{self, Adapter, UsbPort, UsbPortConfig};
 
 use crate::usb_port::{AdapterChoice, choose_adapter};
 

@@ -1,9 +1,7 @@
-use lucy_embedded_firmware_core::guard::Guard;
-use lucy_embedded_firmware_core::joint::{Command, CommandConfig, State, TorqueStatus};
-use lucy_embedded_firmware_core::robot::Robot;
-use lucy_embedded_firmware_security::thermal::{
-    APPLIES_PER_READING, MEDIAN_READINGS, ThermalGuard, ThermalLimit,
-};
+use firmware_core::guard::Guard;
+use firmware_core::joint::{Command, CommandConfig, State, TorqueStatus};
+use firmware_core::robot::Robot;
+use security::thermal::{APPLIES_PER_READING, MEDIAN_READINGS, ThermalGuard, ThermalLimit};
 
 static LIMITS: [ThermalLimit; 2] = [ThermalLimit::new(70.0, 60.0), ThermalLimit::new(70.0, 60.0)];
 static JOINTS_CONFIG: [CommandConfig; 2] = [CommandConfig {

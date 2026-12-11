@@ -1,10 +1,10 @@
-use lucy_embedded_firmware_feetech::feetech::FeetechBusError;
-use lucy_embedded_firmware_feetech::feetech::HALF_TURN_TICK;
-use lucy_embedded_firmware_feetech::feetech::HomingFault;
-use lucy_embedded_firmware_feetech::feetech::HomingRecord;
-use lucy_embedded_firmware_feetech::feetech::MAX_TICK;
-use lucy_embedded_firmware_feetech::feetech::decode_homing_offset;
-use lucy_embedded_firmware_feetech::feetech::encode_homing_offset;
+use feetech::feetech::FeetechBusError;
+use feetech::feetech::HALF_TURN_TICK;
+use feetech::feetech::HomingFault;
+use feetech::feetech::HomingRecord;
+use feetech::feetech::MAX_TICK;
+use feetech::feetech::decode_homing_offset;
+use feetech::feetech::encode_homing_offset;
 
 use crate::fake_bus::FakeBus;
 use crate::fake_bus::SYNC_READ;

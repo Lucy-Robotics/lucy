@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Run ``cargo test`` or ``cargo clean`` on each lucy_embedded_firmware package.
+Run ``cargo test`` or ``cargo clean`` on each backends/hardware package.
 
-The firmware repo has no Cargo workspace: every firmware builds on its own, into its
+There is no Cargo workspace: every firmware builds on its own, into its
 own ``target/``. This walks the packages the former workspace covered.
 
     python scripts/firmware_cargo_each.py test|clean

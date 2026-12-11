@@ -1,12 +1,10 @@
-use lucy_embedded_firmware_core::actuator::ActuatorGroup;
-use lucy_embedded_firmware_core::joint::*;
-use lucy_embedded_firmware_core::robot::Robot;
+use firmware_core::actuator::ActuatorGroup;
+use firmware_core::joint::*;
+use firmware_core::robot::Robot;
 
-use lucy_embedded_firmware_feetech::feetech::{
-    FeetechBusConfig, FeetechBusDriver, FeetechServoConfig,
-};
-use lucy_embedded_firmware_security::limits::PositionLimitGuard;
-use lucy_embedded_firmware_security::thermal::{ThermalGuard, ThermalLimit};
+use feetech::feetech::{FeetechBusConfig, FeetechBusDriver, FeetechServoConfig};
+use security::limits::PositionLimitGuard;
+use security::thermal::{ThermalGuard, ThermalLimit};
 
 use crate::board::Resources;
 use crate::board::Uart0Channel;
