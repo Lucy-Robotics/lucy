@@ -4,8 +4,8 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import type { SensorSource } from '../Constants/rosConfig';
-import { SensorHandler } from '../Services/ros/handlers/Sensor.handler';
+import type { SensorSource } from './sensorSourcesFromHardwareYaml.ts';
+import { SensorHandler } from './Sensor.handler.ts';
 
 const HISTORY_MS = 60_000;
 

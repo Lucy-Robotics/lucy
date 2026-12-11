@@ -1,9 +1,9 @@
-import '../../../../../control_panel/test/withoutMessageChannel.ts';
-import { act, render, waitFor } from '../../../../../control_panel/test/react-harness.ts';
+import '@panel-test/withoutMessageChannel.ts';
+import { act, render, waitFor } from '@panel-test/react-harness.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
-import { fakeRosBridge } from '../../../../../control_panel/test/fakeRosBridge.ts';
+import { fakeRosBridge } from '@panel-test/fakeRosBridge.ts';
 import { RobotControlPanel } from '@panel/Pages/RobotControlPanel.tsx';
 import { ActiveHardwareRosProvider } from '@panel/contexts/ActiveHardwareRosContext.tsx';
 import { PaginatedCategoriesProvider } from '@panel/contexts/PaginatedCategoriesContext.tsx';
@@ -25,7 +25,8 @@ async function renderControlPage(streamVisible: boolean) {
 test('the control page finds the stream feature: its button waits for a camera', async () => {
     const { ros, page, button } = await renderControlPage(false);
     assert.equal(button('Show stream window')!.disabled, true);
-    assert.ok(page.container.querySelector('[role="group"][aria-label="Hands & stream"]'));
+    // The group also names the other window features that are in the build.
+    assert.match(button('Show stream window')!.closest('[role="group"]')!.getAttribute('aria-label')!, /stream$/i);
     assert.doesNotMatch(document.body.textContent!, /NO CAMERA IN THE ACTIVE/);
     await page.unmount();
     await ros.setConnection('disconnected');

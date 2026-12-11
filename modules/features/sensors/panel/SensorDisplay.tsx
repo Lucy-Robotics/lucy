@@ -5,14 +5,14 @@
 
 import React, { useMemo, useState } from 'react';
 import { Alert, Col, Row, Select, Typography } from 'antd';
-import { RosConnectionAlert } from '../Components/RosConnectionAlert';
-import { FloatGraph } from '../Components/Sensors';
-import { useActiveHardwareRos } from '../contexts/ActiveHardwareRosContext';
-import { useRosConnection } from '../hooks/useRosConnection.hook';
-import { useSensorSources } from '../hooks/useSensorSources';
+import { RosConnectionAlert } from '@panel/Components/RosConnectionAlert.tsx';
+import { FloatGraph } from './FloatGraph.tsx';
+import { useActiveHardwareRos } from '@panel/contexts/ActiveHardwareRosContext.tsx';
+import { useRosConnection } from '@panel/hooks/useRosConnection.hook.ts';
+import { useSensorSources } from './useSensorSources.ts';
 import {
     fonts,
-} from '../Constants/theme';
+} from '@panel/Constants/theme.ts';
 
 const { Option } = Select;
 const { Text } = Typography;

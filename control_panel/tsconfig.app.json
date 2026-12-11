@@ -16,7 +16,7 @@
     "jsx": "react-jsx",
 
     /* Features are outside this folder: they find packages here through typeRoots */
-    "paths": { "@panel/*": ["./src/*"] },
+    "paths": { "@panel/*": ["./src/*"], "@panel-test/*": ["./test/*"] },
     "typeRoots": ["./node_modules", "./node_modules/@types"],
     "types": ["node"],
 

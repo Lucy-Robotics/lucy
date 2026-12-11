@@ -12,10 +12,12 @@ import { transform } from 'esbuild';
 const EXTENSIONS = ['.ts', '.tsx', '.js', '/index.ts', '/index.js'];
 
 const SOURCE = new URL('../src/', import.meta.url).href;
+const TESTS = new URL('../test/', import.meta.url).href;
 const FEATURES = new URL('../../modules/features/', import.meta.url).href;
 
 export async function resolve(specifier, context, next) {
     if (specifier.startsWith('@panel/')) specifier = specifier.replace('@panel/', SOURCE);
+    else if (specifier.startsWith('@panel-test/')) specifier = specifier.replace('@panel-test/', TESTS);
     // Features have no node_modules: resolve their packages from the panel.
     else if (context.parentURL?.startsWith(FEATURES) && !specifier.startsWith('.')) context = { ...context, parentURL: SOURCE };
     try {
@@ -38,7 +40,7 @@ const GLOB = /import\.meta\.glob\(\s*"([^"]+)"[^)]*\)/;
 function expandGlob(code, path) {
     const pattern = code.match(GLOB)?.[1];
     if (!pattern) return code;
-    const files = globSync(pattern, { cwd: dirname(path) })
+    const files = globSync(pattern, { cwd: dirname(path) }).sort() // in order, as Vite does
         .map((file) => pathToFileURL(resolvePath(dirname(path), file)).href);
     const imports = files.map((file, i) => `import glob${i} from ${JSON.stringify(file)};`).join('');
     return imports + code.replace(GLOB, `{${files.map((_, i) => `glob${i}`)}}`);

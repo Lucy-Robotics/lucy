@@ -4,8 +4,8 @@
  */
 
 import ROSLIB from 'roslib';
-import { SENSOR_FLOAT32_ARRAY_MESSAGE_TYPE } from '../../../Constants/rosConfig';
-import { RosBridgeService } from '../ros.service.ts';
+import { SENSOR_FLOAT32_ARRAY_MESSAGE_TYPE } from './sensorSourcesFromHardwareYaml.ts';
+import { RosBridgeService } from '@panel/Services/ros/ros.service.ts';
 
 export type SensorSampleCallback = (value: number, timestampMs: number) => void;
 
