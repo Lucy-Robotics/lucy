@@ -73,6 +73,7 @@ from lucy_config_generator.data_dir import resolve_config_dir
 from lucy_config_generator.ensure import ensure_generated
 from lucy_config_generator.robot_paths import load_robot_launch_defaults
 from lucy_config_generator.robot_paths import robot_description_paths
+from lucy_config_generator.sim_meshes import ensure_sim_meshes
 from lucy_config_generator.stack_inputs import StackInputs
 
 BACKENDS = ("emulator", "gazebo", "hardware")
@@ -157,6 +158,11 @@ def _resolve_robot_paths(context):
         return []
     robot_root = _robot_root(robot_package)
     urdf_path, base_path = robot_description_paths(robot_root)
+    # RViz and gz-sim cannot read the committed meshopt GLBs: point them at plain meshes.
+    if LaunchConfiguration("backend").perform(context) == "gazebo" or _flag(
+        context, "rviz"
+    ):
+        base_path = ensure_sim_meshes(robot_package, robot_root) or base_path
 
     config_dir = resolve_config_dir(
         robot_package, LaunchConfiguration("config_dir").perform(context)

@@ -8,6 +8,7 @@ import zlib
 from ament_index_python.packages import get_package_share_directory
 from lucy_calibration.store import ConfigStore
 from lucy_config_generator.motors import motors_used
+from lucy_config_generator.sim_meshes import description_path
 from lucy_msgs.srv import ActivateConfig
 from lucy_msgs.srv import DeleteConfig
 from lucy_msgs.srv import GetConfig
@@ -192,7 +193,9 @@ class ConfigServicesNode(Node):
         # absolute) so the web viewer can fetch them over ROS instead of the
         # filesystem. Reads are confined to the robot's description tree(s).
         try:
-            candidate = self._mesh_path_from_ref(req.path)
+            candidate = description_path(
+                self._mesh_path_from_ref(req.path), self._base_path
+            )
             if not self._path_allowed(candidate):
                 res.success = False
                 res.message = f"path outside robot description: {candidate}"
