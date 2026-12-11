@@ -1,4 +1,4 @@
-"""Unit tests for the Arduino Mega flash helper's port matching (no hardware required)."""
+"""Unit tests for the Arduino Mega flash helper: port matching and board lookup (no hardware required)."""
 
 from __future__ import annotations
 
@@ -44,3 +44,40 @@ def test_unknown_serial_id_lists_what_is_plugged(monkeypatch):
     _ports(monkeypatch, MEGA_A)
     with pytest.raises(SystemExit, match="ttyACM0=AAA"):
         mega.find_port("ZZZ")
+
+
+ROBOTS = sorted(p.parents[1].name for p in mega.WORKSPACE_ROOT.glob("robots/*/config/robot_definition.yaml"))
+
+
+@pytest.fixture
+def user_data(monkeypatch, tmp_path):
+    """Empty per-user data directory; the generator comes from the sources, built or not."""
+    monkeypatch.syspath_prepend(str(mega.WORKSPACE_ROOT / "core" / "config_generator"))
+    monkeypatch.setenv("LUCY_DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("LUCY_CONFIG_DIR", raising=False)
+    return tmp_path
+
+
+def _write_active(hardware_dir, serial_id):
+    hardware_dir.mkdir(parents=True)
+    (hardware_dir / "active.yaml").write_text(
+        f"boards:\n  mega_right:\n    board_class: i2c_pwm_only\n    serial_id: {serial_id}\n", encoding="utf-8"
+    )
+
+
+@pytest.mark.parametrize("robot", ROBOTS)
+def test_board_comes_from_the_users_active_preset(robot, user_data):
+    _write_active(user_data / "robots" / robot / "hardware", "AAA")
+    assert mega.load_board(robot, "mega_right")[1]["serial_id"] == "AAA"
+
+
+def test_config_dir_override_is_followed_like_a_launch(monkeypatch, user_data):
+    _write_active(user_data / "custom", "BBB")
+    monkeypatch.setenv("LUCY_CONFIG_DIR", str(user_data / "custom"))
+    assert mega.load_board("inmoov_i2_urdf", "mega_right")[1]["serial_id"] == "BBB"
+
+
+@pytest.mark.parametrize("robot", ROBOTS)
+def test_board_lookup_falls_back_to_the_robot_definition(robot, user_data):
+    with pytest.raises(SystemExit, match=rf"robots.{robot}.config.robot_definition\.yaml; Mega boards: none"):
+        mega.load_board(robot, "mega_right")

@@ -43,7 +43,14 @@ MEGA_VID, MEGA_PID = 0x2341, 0x0042
 
 
 def load_board(robot: str, board_id: str) -> tuple[dict, dict]:
-    path = WORKSPACE_ROOT / "robots" / robot / "config" / "hardware" / "active.yaml"
+    try:
+        from lucy_config_generator.data_dir import resolve_config_dir
+    except ImportError:
+        raise SystemExit("lucy_config_generator not found: run `pixi run build` first")
+    # The robot's active preset, seeded from its robot definition by the first launch.
+    path = resolve_config_dir(robot) / "active.yaml"
+    if not path.is_file():
+        path = WORKSPACE_ROOT / "robots" / robot / "config" / "robot_definition.yaml"
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     boards = data.get("boards") or {}
     board = boards.get(board_id)
