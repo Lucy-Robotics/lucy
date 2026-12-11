@@ -21,7 +21,7 @@ import { JointMoveContext, createJointMoveStore } from '../hooks/useJointMove';
 import { ControlModeHandler } from "../Services/ros/handlers/ControlMode.handler";
 
 import { useRosConnection } from "../hooks/useRosConnection.hook";
-import { posePlace, useFeatureWindows } from '../features/panelFeatures.ts';
+import { useFeatureWindows } from '../features/panelFeatures.ts';
 import { useCloseOnRosDisconnect } from '../hooks/useCloseOnRosDisconnect.ts';
 import { useRobotSelection } from '../hooks/useRobotSelection.ts';
 import { useStackStatus } from '../hooks/useStackStatus.ts';
@@ -712,10 +712,7 @@ export const RobotControlPanel: React.FC = () => {
                     disabled: !isSending,
                     disabledReason: CONTROL_OFF_HINT,
                 },
-                ...posePlace(
-                    featureWindows.filter(({ group }) => group === 'pose').map(({ railItem }) => railItem),
-                    featureWindows.find(({ replacesRandom }) => replacesRandom)?.replacesRandom,
-                ),
+                ...featureWindows.filter(({ group }) => group === 'pose').map(({ railItem }) => railItem),
             ],
         },
         {
