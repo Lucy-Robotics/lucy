@@ -87,7 +87,7 @@ def update() -> int:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog="lucy", description="Lucy robot workspace")
+    parser = argparse.ArgumentParser(prog="lucy", description="Lucy robot workspace. Without a command, opens the Control Center.")
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("update", help="git pull, then install and build the installed modules")
     for name, verb in (("install", "add"), ("remove", "remove")):
