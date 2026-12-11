@@ -48,3 +48,10 @@ def write_stack_status(state) -> None:
     except OSError:
         return
     _last_written = status
+
+
+def clear_stack_status() -> None:
+    """Drop the file so a dead launcher's last stage is never relayed."""
+    global _last_written
+    _last_written = None
+    stack_status_file().unlink(missing_ok=True)

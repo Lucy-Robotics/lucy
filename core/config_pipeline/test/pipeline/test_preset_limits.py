@@ -49,7 +49,7 @@ def render(robot, data) -> tuple[list[str], dict]:
 def test_calibrated_preset_gets_its_own_limits(robot):
     stock(robot)
     args, joints = render(robot, {"calibration": {}, "actuators": [ACTUATOR]})
-    assert args == [f"joint_limits_file:={robot.out / 'joint_limits.yaml'}"]
+    assert args == [f"joint_limits_file:={(robot.out / 'joint_limits.yaml').as_posix()}"]
     assert joints == {"Rotation": [-2.14159, 1.85841], "Jaw": [-0.1, 1.7]}
 
 

@@ -67,3 +67,16 @@ def test_failed_core_forwards_status_and_reason(tmp_path, monkeypatch):
     written = json.loads(out.read_text())
     assert written["status"] == "failed" and written["reason"] == "boom"
     assert written["ready"] is False and written["index"] == 7
+
+
+def test_clear_removes_a_stale_file_and_allows_rewrite(tmp_path, monkeypatch):
+    out = tmp_path / "status"
+    monkeypatch.setenv("LUCY_STACK_STATUS_FILE", str(out))
+    monkeypatch.setattr(module, "_last_written", None)
+    state = FakeState(_core(ready=True))
+    module.write_stack_status(state)
+    module.clear_stack_status()
+    assert not out.exists()
+    module.clear_stack_status()
+    module.write_stack_status(state)
+    assert json.loads(out.read_text())["ready"] is True

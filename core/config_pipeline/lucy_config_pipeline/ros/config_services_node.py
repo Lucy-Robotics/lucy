@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 from pathlib import Path
+from urllib.request import url2pathname
 import zlib
 
 from ament_index_python.packages import get_package_share_directory
@@ -232,7 +233,8 @@ class ConfigServicesNode(Node):
     def _mesh_path_from_ref(self, ref: str) -> Path:
         """Resolve a URDF mesh reference to an absolute filesystem path."""
         if ref.startswith("file://"):
-            return Path(ref.removeprefix("file://")).resolve()
+            # url2pathname maps file:///C:/x to C:\x on Windows
+            return Path(url2pathname(ref.removeprefix("file://"))).resolve()
         if ref.startswith("package://"):
             # package://<pkg>/<rel> — prefer ament share, fall back to robot root.
             rest = ref.removeprefix("package://")
