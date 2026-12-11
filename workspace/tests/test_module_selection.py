@@ -1,0 +1,105 @@
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import module_selection as ms  # noqa: E402
+import install  # noqa: E402
+from launcher import package  # noqa: E402
+
+CAT = {
+    "modules": [
+        {"id": "core", "dependencies": [], "packages": ["lucy_msgs"], "pixi_feature": True},
+        {"id": "emulator", "dependencies": ["core"], "packages": [], "pixi_feature": False},
+        {"id": "gazebo", "dependencies": ["core"], "packages": [], "pixi_feature": True},
+        {"id": "hardware", "dependencies": ["core"], "packages": ["lucy_linux_bridge"], "pixi_feature": True},
+        {"id": "teleop", "dependencies": ["core", "emulator"], "packages": [], "pixi_feature": False},
+        {"id": "cli", "dependencies": ["core"], "packages": ["lucy_cli"], "pixi_feature": False},
+    ],
+    "environments": [
+        {"name": "minimal", "features": ["core"]},
+        {"name": "gazebo", "features": ["core", "gazebo"]},
+        {"name": "hardware", "features": ["core", "hardware"]},
+        {"name": "default", "features": ["core", "gazebo", "hardware"]},
+    ],
+}
+
+
+def test_resolve_adds_core_and_dependencies_in_catalog_order():
+    assert ms.resolve(["teleop"], CAT) == ["core", "emulator", "teleop"]
+    assert ms.resolve([], CAT) == ["core"]
+    with pytest.raises(ValueError, match="nope"):
+        ms.resolve(["nope"], CAT)
+
+
+@pytest.mark.parametrize("modules, env", [
+    (["core", "teleop", "cli"], "minimal"),
+    (["core", "gazebo"], "gazebo"),
+    (["core", "hardware", "teleop"], "hardware"),
+    (["core", "gazebo", "hardware"], "default"),
+])
+def test_the_smallest_environment_that_holds_the_selection(modules, env):
+    assert ms.environment(modules, CAT) == env
+
+
+def test_no_saved_selection_means_every_module_and_a_saved_one_is_kept(tmp_path):
+    assert ms.selected(tmp_path, CAT) == ms.module_ids(CAT)
+    ms.save(tmp_path, ["core", "gazebo", "gone"], CAT)
+    saved = json.loads((tmp_path / ms.SELECTION).read_text())
+    assert saved == {"modules": ["core", "gazebo", "gone"], "environment": "gazebo"}
+    assert ms.selected(tmp_path, CAT) == ["core", "gazebo"]
+
+
+def test_unselected_packages_are_skipped_and_their_builds_pruned(tmp_path):
+    (tmp_path / "install" / "lucy_cli").mkdir(parents=True)
+    (tmp_path / "build" / "lucy_msgs").mkdir(parents=True)
+    defaults = ms.write_colcon_defaults(tmp_path, ["core"], CAT)
+    assert json.loads(defaults.read_text()) == {"build": {"packages-skip": ["lucy_cli", "lucy_linux_bridge"]}}
+    assert ms.prune_unselected(tmp_path, ["core"], CAT) == ["install/lucy_cli"]
+    assert (tmp_path / "build" / "lucy_msgs").is_dir()
+
+
+def test_the_tracked_catalog_resolves():
+    cat = ms.catalog()
+    assert ms.environment(ms.resolve([], cat), cat) == "minimal"
+    assert ms.environment(ms.module_ids(cat), cat) == "default"
+
+
+def test_install_modules_flag_resolves_and_rejects_unknown_ids(capsys):
+    assert install.parse_args(["--modules", "teleop, gazebo"]).modules == ["core", "gazebo", "teleop"]
+    assert install.parse_args([]).modules is None
+    with pytest.raises(SystemExit):
+        install.parse_args(["--modules", "nope"])
+    assert "unknown module(s) nope" in capsys.readouterr().err
+
+
+def test_pixi_commands_name_the_environment_unless_default():
+    assert install.pixi_command(["run", "build"], "minimal") == ["pixi", "run", "-e", "minimal", "build"]
+    assert install.pixi_command(["install"], "default") == ["pixi", "install"]
+    assert install.pixi_command(["lock"], "gazebo") == ["pixi", "lock"]
+
+
+def test_minimal_build_skips_firmware_and_writes_colcon_defaults(tmp_path, monkeypatch):
+    calls = []
+    for name in ("ensure_macos_linker", "build_local_realsense_optional", "warm_up_macos_first_launch"):
+        monkeypatch.setattr(install, name, lambda *a, **k: None)
+    monkeypatch.delenv("COLCON_DEFAULTS_FILE", raising=False)
+    install.build_workspace(tmp_path, lambda cmd, **k: calls.append(cmd) or 0, log=lambda m: None,
+                            modules=["core", "emulator"])
+    assert ["pixi", "run", "-e", "minimal", "build"] in calls
+    assert not any("firmware-setup" in c for c in calls)
+    skipped = json.loads(Path(install.os.environ.pop("COLCON_DEFAULTS_FILE")).read_text())["build"]["packages-skip"]
+    assert "lucy_linux_bridge" in skipped and "lucy_msgs" not in skipped
+
+
+def test_launcher_hides_packages_of_unselected_modules(tmp_path, monkeypatch):
+    selection = tmp_path / "modules.json.local"
+    monkeypatch.setattr(package.constants, "MODULE_SELECTION_FILE", selection)
+    gazebo = {"id": "gazebo", "requires_module": "gazebo"}
+    assert package._pkg_visible(gazebo, dev_mode=False)
+    selection.write_text(json.dumps({"modules": ["core"]}))
+    assert not package._pkg_visible(gazebo, dev_mode=False)
+    assert package._pkg_visible({"id": "core"}, dev_mode=False)

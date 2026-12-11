@@ -156,6 +156,10 @@ jobs:
       - run: corepack yarn@4.18.0 lint
       - run: corepack yarn@4.18.0 build
       - run: corepack yarn@4.18.0 coverage
+      - name: Build with one feature selected
+        run: |
+          LUCY_PANEL_FEATURES=poses corepack yarn@4.18.0 quickbuild
+          ! grep -l mediapipe dist/assets/*.js
       - name: Build and test without the optional features
         run: |
           rm -rf ../modules/features/*/panel

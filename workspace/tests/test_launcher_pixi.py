@@ -73,6 +73,14 @@ def test_pixi_workspace_script_preserves_pixi_command():
     assert "pixi run -- pixi" not in body
 
 
+def test_pixi_workspace_script_runs_in_the_launchers_pixi_environment(monkeypatch):
+    monkeypatch.setenv("PIXI_ENVIRONMENT_NAME", "minimal")
+    assert "pixi run -e minimal -- bash -c" in _pixi_workspace_script("ros2 doctor --report")
+    assert "pixi run -e minimal panel-dev" in _pixi_workspace_script("pixi run panel-dev")
+    monkeypatch.setenv("PIXI_ENVIRONMENT_NAME", "default")
+    assert "pixi run panel-dev" in _pixi_workspace_script("pixi run panel-dev")
+
+
 def test_pixi_workspace_script_complex_shell_uses_bash_c():
     body = _pixi_workspace_script("echo hi && ros2 doctor")
     assert "pixi run -- bash -c" in body

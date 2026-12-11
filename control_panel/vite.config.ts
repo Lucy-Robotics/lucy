@@ -31,6 +31,31 @@ function featurePackages(): Plugin {
   };
 }
 
+const FEATURES = fileURLToPath(new URL("../modules/features", import.meta.url));
+const SELECTION = fileURLToPath(new URL("../workspace/config/modules.json.local", import.meta.url));
+const FEATURE_GLOB = "modules/features/*/panel/index.tsx";
+
+/** Panel features to build: LUCY_PANEL_FEATURES (comma list), else the modules install.py saved, else all. */
+export function selectedFeatures(env: Record<string, string | undefined>): string[] | undefined {
+  let ids: string[] | undefined = env.LUCY_PANEL_FEATURES?.split(",").map((id) => id.trim()).filter(Boolean);
+  if (!ids && fs.existsSync(SELECTION)) ids = JSON.parse(fs.readFileSync(SELECTION, "utf8")).modules;
+  return ids?.filter((id) => fs.existsSync(`${FEATURES}/${id}/panel/index.tsx`)).sort();
+}
+
+// Narrows the feature glob in panelFeatures.ts, so unselected features stay out of the bundle.
+export function featureSelection(ids: string[] | undefined): Plugin {
+  const only = !ids ? "*" : ids.length === 0 ? "__none__" : ids.length === 1 ? ids[0] : `{${ids.join(",")}}`;
+  return {
+    name: "feature-selection",
+    enforce: "pre",
+    transform(code, id) {
+      if (!ids || !id.endsWith("/src/features/panelFeatures.ts")) return;
+      if (!code.includes(FEATURE_GLOB)) this.error(`panelFeatures.ts no longer globs "${FEATURE_GLOB}"`);
+      return { code: code.replace(FEATURE_GLOB, `modules/features/${only}/panel/index.tsx`), map: null };
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
 
@@ -66,7 +91,7 @@ export default defineConfig(({ mode }) => {
   const port = parseInt(env.VITE_PORT || "4004");
 
   return {
-    plugins: [react(), roslibGlobalThis(), featurePackages()],
+    plugins: [react(), roslibGlobalThis(), featurePackages(), featureSelection(selectedFeatures(env))],
     resolve: { alias: { "@panel": SRC } },
     server: {
       fs: { allow: [".", "../modules/features"] },

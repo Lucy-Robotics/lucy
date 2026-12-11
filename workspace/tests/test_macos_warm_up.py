@@ -118,7 +118,7 @@ def test_build_warms_up_after_the_panel_build(monkeypatch):
     monkeypatch.setattr(install, "ensure_macos_linker", lambda *a, **k: None)
     monkeypatch.setattr(install, "setup_firmware_toolchain", lambda *a, **k: None)
     monkeypatch.setattr(install, "build_local_realsense_optional", lambda *a, **k: None)
-    monkeypatch.setattr(install, "pixi_run", lambda _root, args, _run: order.append(args[-1]) or 0)
+    monkeypatch.setattr(install, "pixi_run", lambda _root, args, _run, _env="default": order.append(args[-1]) or 0)
     monkeypatch.setattr(install, "warm_up_macos_first_launch", lambda *a, **k: order.append("warm-up"))
     install.build_workspace("/ws", lambda *a, **k: 0, lambda _m: None)
     assert order[-2:] == ["panel-build", "warm-up"]

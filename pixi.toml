@@ -65,6 +65,7 @@ panel-build = { cmd = "yarn build", cwd = "control_panel", inputs = [
   "control_panel/vite.config.ts",
   "control_panel/tsconfig*.json",
   "control_panel/.env*",
+  "workspace/config/modules.json.local",
 ], outputs = ["control_panel/dist"] }
 panel-prod = { cmd = "yarn preview", cwd = "control_panel", depends-on = ["panel-build"] }
 

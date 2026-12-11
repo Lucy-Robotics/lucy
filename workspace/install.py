@@ -12,6 +12,11 @@ Usage:
     python workspace/install.py --repair         wipe build/install/log, re-lock Pixi, rebuild
     python workspace/install.py --build-only     same as above
     python workspace/install.py --skip-build     pixi install only (CI)
+    python workspace/install.py --modules gazebo,teleop
+                                                 install only these modules (and core), no prompt
+
+The selection is saved in workspace/config/modules.json.local and kept by later runs; a
+clone without one has every module (workspace/config/modules.json lists them).
 
 Optional .env (repo root): DEV=true is developer mode (dev panel, no production panel build).
 
@@ -44,6 +49,7 @@ from host.interpreter import UnusablePythonError, use_real_interpreter  # noqa: 
 from host.system_ros import drop_system_ros, system_ros_notice  # noqa: E402
 from host.unlinked_write import write_text_unlinked  # noqa: E402
 from macos import linker as macos_linker  # noqa: E402
+import module_selection  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]  # repo root: pixi.toml, .env, build/install/log
 
@@ -598,8 +604,15 @@ def remove_build_artifacts(project_root: Path | str, log: Log = print) -> None:
 # --- pixi / build ------------------------------------------------------------
 
 
-def pixi_run(project_root: Path | str, args: list[str], run_command: Callable) -> int:
-    return run_command(["pixi", *args], cwd=str(project_root))
+def pixi_command(args: list[str], env: str = "default") -> list[str]:
+    """`pixi <args>` in the environment `env`; `default` (every module) needs no -e."""
+    if env != "default" and args[0] in ("install", "run"):
+        args = [args[0], "-e", env, *args[1:]]
+    return ["pixi", *args]
+
+
+def pixi_run(project_root: Path | str, args: list[str], run_command: Callable, env: str = "default") -> int:
+    return run_command(pixi_command(args, env), cwd=str(project_root))
 
 
 def ensure_windows_libexec_shims(project_root: Path | str, log: Log = print) -> list[str]:
@@ -723,13 +736,14 @@ def patch_windows_rpyutils_dll_lock(project_root: Path | str, log: Log = print) 
 
 
 def pixi_install(
-    project_root: Path | str, run_command: Callable = default_run_command, log: Log = print
+    project_root: Path | str, run_command: Callable = default_run_command, log: Log = print,
+    env: str = "default",
 ) -> None:
     if not (Path(project_root) / "pixi.lock").is_file():
         log("No pixi.lock - running pixi lock (solves every platform in pixi.toml) ...")
         pixi_run(project_root, ["lock"], run_command)
-    log("Pixi install (RoboStack Jazzy, all workspace platforms) ...")
-    pixi_run(project_root, ["install"], run_command)
+    log(f"Pixi install (RoboStack Jazzy, environment {env}) ...")
+    pixi_run(project_root, ["install"], run_command, env)
     ensure_windows_libexec_shims(project_root, log)
     patch_windows_rosbridge_signals(project_root, log)
     patch_windows_rpyutils_dll_lock(project_root, log)
@@ -776,28 +790,43 @@ def build_workspace(
     run_command: Callable = default_run_command,
     log: Log = print,
     developer: bool = False,
+    modules: Optional[list[str]] = None,
 ) -> None:
+    """Build the selected modules; `modules` None builds everything."""
+    cat = module_selection.catalog()
+    env = "default" if modules is None else module_selection.environment(modules, cat)
     ensure_macos_linker(project_root, run_command, log)
     # colcon builds the Rust firmwares too, so cargo must exist first.
-    setup_firmware_toolchain(project_root, run_command, log)
-    log("Building ROS workspace (colcon) ...")
-    pixi_run(project_root, ["run", "build"], run_command)
+    if modules is None or "hardware" in modules:
+        setup_firmware_toolchain(project_root, run_command, log)
+    os.environ.pop("COLCON_DEFAULTS_FILE", None)
+    if modules is not None and module_selection.skipped_packages(modules, cat):
+        removed = module_selection.prune_unselected(project_root, modules, cat)
+        if removed:
+            log(f"Removed the builds of unselected modules: {', '.join(removed)}")
+        defaults = module_selection.write_colcon_defaults(project_root, modules, cat)
+        os.environ["COLCON_DEFAULTS_FILE"] = str(defaults)
+        log(f"Building ROS workspace (colcon), modules: {', '.join(modules)} ...")
+    else:
+        log("Building ROS workspace (colcon) ...")
+    pixi_run(project_root, ["run", "build"], run_command, env)
     log("Installing control panel dependencies (yarn) ...")
-    pixi_run(project_root, ["run", "panel-install"], run_command)
+    pixi_run(project_root, ["run", "panel-install"], run_command, env)
     if not developer:
         log("Building the control panel for production ...")
-        pixi_run(project_root, ["run", "panel-build"], run_command)
+        pixi_run(project_root, ["run", "panel-build"], run_command, env)
     build_local_realsense_optional(project_root, run_command, log)
-    warm_up_macos_first_launch(project_root, run_command, log)
+    warm_up_macos_first_launch(project_root, run_command, log, env)
 
 
 def warm_up_macos_first_launch(
-    project_root: Path | str, run_command: Callable = default_run_command, log: Log = print
+    project_root: Path | str, run_command: Callable = default_run_command, log: Log = print,
+    env: str = "default",
 ) -> None:
     if sys.platform != "darwin" or env_flag("LUCY_SKIP_WARM_UP"):
         return
     log("Warming up the first launch (macOS checks every new library once) ...")
-    run_command(["pixi", "run", "python", "workspace/scripts/macos/warm_up.py"],
+    run_command(pixi_command(["run", "python", "workspace/scripts/macos/warm_up.py"], env),
                 check=False, cwd=str(project_root))
 
 
@@ -843,11 +872,19 @@ def run_flow(
     *,
     developer: Optional[bool] = None,
     skip_build: bool = False,
+    modules: Optional[list[str]] = None,
     run_command: Callable = default_run_command,
     log: Log = print,
 ) -> dict:
-    """Run a full install/update/repair/build-only; returns a summary."""
+    """Run a full install/update/repair/build-only; returns a summary.
+
+    `modules` (already resolved) replaces the saved selection; None keeps it."""
     root = Path(project_root)
+    cat = module_selection.catalog()
+    if modules is not None:
+        log(f"Modules: {', '.join(modules)} (saved to {module_selection.save(root, modules, cat)})")
+    modules = module_selection.selected(root, cat)
+    env = module_selection.environment(modules, cat)
     load_dotenv(root)
     require_disk_space(root, log)
     require_real_python()
@@ -879,15 +916,15 @@ def run_flow(
         log("Repair: re-solving Pixi lock (pixi lock) ...")
         pixi_run(root, ["lock"], run_command)
 
-    pixi_install(root, run_command, log)
+    pixi_install(root, run_command, log, env)
 
     if skip_build:
         log("Skipping workspace build (--skip-build).")
     else:
-        build_workspace(root, run_command, log, developer=developer)
+        build_workspace(root, run_command, log, developer=developer, modules=modules)
         warnings.extend(w for w in [avr_toolchain_warning(root)] if w)
 
-    return {"mode": mode, "developer": developer,
+    return {"mode": mode, "developer": developer, "modules": modules, "environment": env,
             "skip_build": skip_build, "warnings": warnings}
 
 
@@ -906,7 +943,16 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     parser.add_argument("--skip-build", action="store_true", help="Pixi install only (CI)")
     parser.add_argument("--developer", action="store_true",
                         help="Developer install (requires git; dev panel instead of a production build)")
+    parser.add_argument("--modules", metavar="A,B,C",
+                        help="Install only these modules (core and dependencies are added) and save "
+                             "the choice; default: the saved choice, else every module")
     args = parser.parse_args(argv)
+    if args.modules is not None:
+        try:
+            args.modules = module_selection.resolve(module_selection.parse_list(args.modules),
+                                                    module_selection.catalog())
+        except ValueError as exc:
+            parser.error(str(exc))
 
     for flag, mode in (("repair", "repair"), ("build_only", "build-only"), ("update", "update")):
         if getattr(args, flag) and not args.mode:
@@ -923,6 +969,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             ROOT, args.mode,
             developer=True if args.developer else None,
             skip_build=args.skip_build,
+            modules=args.modules,
         )
     except PrerequisiteError as exc:
         print(str(exc), file=sys.stderr)
