@@ -29,7 +29,7 @@ from .sections import (
 from .links import ADD_INTERFACE, ADD_ROBOT, LinkRow, draw_link_row, open_link
 from .instance import claim_domains, other_instance_claims, other_instance_domains
 from .robot_switch import take_robot_request
-from .stack_status import write_stack_status
+from .stack_status import clear_stack_status, write_stack_status
 from .state import (
     LauncherState,
     StatusPoller,
@@ -313,11 +313,13 @@ def main(stdscr):
         )
         status_msg_until = time.time() + 8.0
 
+    clear_stack_status()
     poller = StatusPoller(state)
     try:
         return _event_loop(stdscr, state, poller, status_msg, status_msg_until)
     finally:
         poller.stop()
+        clear_stack_status()
 
 
 def _event_loop(stdscr, state, poller, status_msg=None, status_msg_until=0.0):
