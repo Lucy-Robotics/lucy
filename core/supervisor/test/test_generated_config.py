@@ -49,7 +49,7 @@ def test_a_config_dir_runs_the_stack_on_the_cache(tmp_path, hardware):
     assert cfg.ros2_control_file == "arm_ros2_control.xacro"
     assert cfg.generated_xacro_args == (
         f"ros2_control_dir:={generated}",
-        f"joint_limits_file:={generated / 'joint_limits.yaml'}",
+        f"joint_limits_file:={(generated / 'joint_limits.yaml').as_posix()}",
     )
 
 
