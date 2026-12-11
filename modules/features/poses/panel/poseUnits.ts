@@ -3,6 +3,6 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import type { SavedPose } from '../Services/storage.service.ts';
+import type { SavedPose } from './storage.service.ts';
 
 export const isJointAnglePose = (pose: SavedPose): boolean => pose.unit === 'joint';

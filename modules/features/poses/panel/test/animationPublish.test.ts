@@ -1,15 +1,15 @@
-import './withoutMessageChannel.ts';
-import { act, render, waitFor } from './react-harness.ts';
+import '../../../../../control_panel/test/withoutMessageChannel.ts';
+import { act, render, waitFor } from '../../../../../control_panel/test/react-harness.ts';
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
-import { fakeRosBridge } from './fakeRosBridge.ts';
-import { RobotControlPanel } from '../src/Pages/RobotControlPanel.tsx';
-import { ActiveHardwareRosProvider } from '../src/contexts/ActiveHardwareRosContext.tsx';
-import { PaginatedCategoriesProvider } from '../src/contexts/PaginatedCategoriesContext.tsx';
-import { ControlModeHandler } from '../src/Services/ros/handlers/ControlMode.handler.ts';
-import { JointStateHandler } from '../src/Services/ros/handlers/JointState.handler.ts';
-import { storageService } from '../src/Services/storage.service.ts';
+import { fakeRosBridge } from '../../../../../control_panel/test/fakeRosBridge.ts';
+import { RobotControlPanel } from '@panel/Pages/RobotControlPanel.tsx';
+import { ActiveHardwareRosProvider } from '@panel/contexts/ActiveHardwareRosContext.tsx';
+import { PaginatedCategoriesProvider } from '@panel/contexts/PaginatedCategoriesContext.tsx';
+import { ControlModeHandler } from '@panel/Services/ros/handlers/ControlMode.handler.ts';
+import { JointStateHandler } from '@panel/Services/ros/handlers/JointState.handler.ts';
+import { storageService } from '../storage.service.ts';
 
 const PERIODIC_PUBLISH_MS = 300;
 const NECK_RAD = 0.3;

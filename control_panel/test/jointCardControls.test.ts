@@ -11,7 +11,6 @@ import type { JointControlState } from '../src/Constants/robotTypes.ts';
 import { JointControl } from '../src/Components/ControlPage/JointControl.tsx';
 import { ToggleSwitch } from '../src/Components/ToggleSwitch.tsx';
 import { MovableModal } from '../src/Components/MovableModal.tsx';
-import { storageService } from '../src/Services/storage.service.ts';
 
 const jaw: JointControlState = {
     name: 'jaw', currentValue: 1.2, targetValue: 1.2, actualValue: 1.0,
@@ -73,14 +72,6 @@ test('an enabled toggle switch reports the side that was clicked', async () => {
     } finally {
         await view.unmount();
     }
-});
-
-test('a new pose is saved in joint angles, so it can be loaded after a recalibration', async () => {
-    const pose = await storageService.savePose('wave', [{ ...jaw, currentValue: 0.7 }]);
-    assert.equal(pose.unit, 'joint');
-    const stored = await storageService.loadPose(pose.id);
-    assert.equal(stored?.unit, 'joint');
-    assert.deepEqual(stored?.joints, { jaw: 0.7 });
 });
 
 test('dragging or resizing a modal does not start a text selection in its selectable body', async () => {

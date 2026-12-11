@@ -54,7 +54,6 @@ localStorage.setItem('lucy_animations', JSON.stringify([
 
 const { RosBridgeService } = await import('../src/Services/ros/ros.service.ts');
 const { ControlModeHandler } = await import('../src/Services/ros/handlers/ControlMode.handler.ts');
-const { SERVO_POSE_HINT } = await import('../src/Constants/poses.ts');
 const { message } = await import('antd');
 const errorsShown: string[] = [];
 message.error = ((content: unknown) => { errorsShown.push(String(content)); }) as typeof message.error;
@@ -114,31 +113,36 @@ try {
     await act(async () => fakeRos.emit('/lucy/active_client', { data: ControlModeHandler.getInstance().clientId }));
     assert.ok(await waitFor(() => toggle().getAttribute('aria-pressed') === 'true'), 'control is granted');
 
-    await act(async () => (document.querySelector('button[aria-label="Manage poses & animations"]') as HTMLButtonElement).click());
-    const rowOf = (name: string) => [...document.querySelectorAll('.ant-list-item')]
-        .find((item) => [...item.querySelectorAll('input')].some((input) => input.value === name));
-    assert.ok(await waitFor(() => Boolean(rowOf('old servo pose'))), 'the saved poses are listed');
-    const loadButtons = () => [...document.querySelectorAll('button')].filter((b) => b.textContent?.trim() === 'LOAD');
-    const loadPose = async (name: string) => {
-        const row = rowOf(name)!;
-        const load = loadButtons().find((b) => row.contains(b))!;
-        await act(async () => load.click());
-        await act(() => wait(50));
-    };
+    // Poses is an optional feature (modules/features/poses): check it when it is in the build.
+    const posesButton = document.querySelector('button[aria-label="Manage poses & animations"]') as HTMLButtonElement | null;
+    if (posesButton) {
+        const SERVO_POSE_HINT = 'This pose was saved in servo angles';
+        await act(async () => posesButton.click());
+        const rowOf = (name: string) => [...document.querySelectorAll('.ant-list-item')]
+            .find((item) => [...item.querySelectorAll('input')].some((input) => input.value === name));
+        assert.ok(await waitFor(() => Boolean(rowOf('old servo pose'))), 'the saved poses are listed');
+        const loadButtons = () => [...document.querySelectorAll('button')].filter((b) => b.textContent?.trim() === 'LOAD');
+        const loadPose = async (name: string) => {
+            const row = rowOf(name)!;
+            const load = loadButtons().find((b) => row.contains(b))!;
+            await act(async () => load.click());
+            await act(() => wait(50));
+        };
 
-    await loadPose('old servo pose');
-    assert.ok(await waitFor(() => shownMessages().some((m) => m.includes(SERVO_POSE_HINT))), 'a pose saved in servo angles is refused with the hint');
-    assert.ok(near(rotationDegrees(), 0), 'a refused pose leaves the sliders alone');
+        await loadPose('old servo pose');
+        assert.ok(await waitFor(() => shownMessages().some((m) => m.includes(SERVO_POSE_HINT))), 'a pose saved in servo angles is refused with the hint');
+        assert.ok(near(rotationDegrees(), 0), 'a refused pose leaves the sliders alone');
 
-    await loadPose('reach far');
-    assert.ok(await waitFor(() => near(rotationDegrees(), 106.48)), 'a joint-angle pose past the servo travel is clamped to it (5 - pi rad)');
+        await loadPose('reach far');
+        assert.ok(await waitFor(() => near(rotationDegrees(), 106.48)), 'a joint-angle pose past the servo travel is clamped to it (5 - pi rad)');
 
-    await act(async () => button('PLAY')!.click());
-    assert.ok(
-        await waitFor(() => shownMessages().filter((m) => m.includes(SERVO_POSE_HINT)).length >= 2),
-        'an animation that contains a servo-angle pose is refused before it starts',
-    );
-    assert.ok(near(rotationDegrees(), 106.48), 'the refused animation does not move the sliders');
+        await act(async () => button('PLAY')!.click());
+        assert.ok(
+            await waitFor(() => shownMessages().filter((m) => m.includes(SERVO_POSE_HINT)).length >= 2),
+            'an animation that contains a servo-angle pose is refused before it starts',
+        );
+        assert.ok(near(rotationDegrees(), 106.48), 'the refused animation does not move the sliders');
+    }
 
     await act(async () => (document.querySelector('button[aria-label="Reset all joints"]') as HTMLButtonElement).click());
     assert.ok(await waitFor(() => near(rotationDegrees(), 0)), 'reset brings the joint back to rest');

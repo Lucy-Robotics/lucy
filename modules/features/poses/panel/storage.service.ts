@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import type { JointControlState, JointConfiguration } from '../Constants/robotTypes';
+import type { JointControlState, JointConfiguration } from '@panel/Constants/robotTypes.ts';
 
 export class PoseInUseError extends Error {
   constructor(public animationNames: string[]) {

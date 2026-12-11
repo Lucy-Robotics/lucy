@@ -31,7 +31,7 @@ import {
     SettingOutlined,
     UpOutlined,
 } from '@ant-design/icons';
-import type { JointControlState } from '../Constants/robotTypes';
+import type { JointControlState } from '@panel/Constants/robotTypes.ts';
 import {
     UI_ACCENT_GREEN,
     UI_BORDER_MUTED,
@@ -43,19 +43,19 @@ import {
     UI_TEXT_ON_ACCENT,
     UI_TEXT_PRIMARY_ON_DARK,
     UI_TEXT_SUBTLE,
-} from '../Constants/uiTheme.ts';
+} from '@panel/Constants/uiTheme.ts';
 import {
     PoseInUseError,
     storageService,
     type SavedAnimation,
     type SavedPose,
-} from '../Services/storage.service.ts';
-import { MovableModal } from './MovableModal';
-import { ToggleSwitch } from './ToggleSwitch';
-import { CustomTitle } from './CustomTitle';
-import { CONTROL_OFF_HINT, ReadOnlyHint } from './ControlPage/ReadOnlyHint.tsx';
-import { SERVO_POSE_HINT } from '../Constants/poses.ts';
-import { isJointAnglePose } from '../Utils/poseUnits.ts';
+} from './storage.service.ts';
+import { MovableModal } from '@panel/Components/MovableModal.tsx';
+import { ToggleSwitch } from '@panel/Components/ToggleSwitch.tsx';
+import { CustomTitle } from '@panel/Components/CustomTitle.tsx';
+import { CONTROL_OFF_HINT, ReadOnlyHint } from '@panel/Components/ControlPage/ReadOnlyHint.tsx';
+import { SERVO_POSE_HINT } from './poses.ts';
+import { isJointAnglePose } from './poseUnits.ts';
 
 const { Text } = Typography;
 

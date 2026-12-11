@@ -16,7 +16,6 @@ src/
 │   ├── ros/        ROS Bridge communication layer
 │   │   ├── ros.service.ts          WebSocket lifecycle singleton
 │   │   └── handlers/               Topic-specific publish/subscribe logic
-│   ├── storage.service.ts          LocalStorage persistence
 │   └── axiosClient.service.ts      HTTP client (REST endpoints)
 ├── Constants/      Static config (ROS topics, joint mappings, types)
 ├── hooks/          Custom React hooks
