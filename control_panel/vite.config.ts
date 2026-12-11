@@ -18,14 +18,15 @@ function roslibGlobalThis(): Plugin {
 }
 
 const SRC = fileURLToPath(new URL("./src", import.meta.url));
+const MODULES = fileURLToPath(new URL("../modules/", import.meta.url)).replaceAll("\\", "/");
 
-// Features (../modules/features/*/panel) have no node_modules: resolve their packages from here.
-function featurePackages(): Plugin {
+// Modules (../modules/*/panel) have no node_modules: resolve their packages from here.
+function modulePackages(): Plugin {
   return {
-    name: "feature-packages",
+    name: "module-packages",
     enforce: "pre",
     resolveId(source, importer, options) {
-      if (!importer?.includes("/modules/features/") || /^[./\0]|^\w:/.test(source)) return;
+      if (!importer?.replaceAll("\\", "/").startsWith(MODULES) || /^[./\0]|^\w:/.test(source)) return;
       return this.resolve(source, `${SRC}/main.tsx`, { ...options, skipSelf: true });
     },
   };
@@ -66,10 +67,10 @@ export default defineConfig(({ mode }) => {
   const port = parseInt(env.VITE_PORT || "4004");
 
   return {
-    plugins: [react(), roslibGlobalThis(), featurePackages()],
+    plugins: [react(), roslibGlobalThis(), modulePackages()],
     resolve: { alias: { "@panel": SRC } },
     server: {
-      fs: { allow: [".", "../modules/features"] },
+      fs: { allow: [".", "../modules"] },
       https,
       host: true,
       allowedHosts,

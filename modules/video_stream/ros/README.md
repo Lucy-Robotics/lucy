@@ -21,7 +21,7 @@ The stack targets a **USB UVC webcam** exposed as `/dev/video*`. If you do not p
 
 ## Building
 
-Optional module of the Lucy repo (`modules/features/video_stream/ros`, package `camera_ros`). `python3 workspace/install.py` builds it with the rest; to rebuild only this package, from the repo root:
+Optional module of the Lucy repo (`modules/video_stream/ros`, package `camera_ros`). `python3 workspace/install.py` builds it with the rest; to rebuild only this package, from the repo root:
 
 ```bash
 pixi run colcon build --symlink-install --packages-select camera_ros

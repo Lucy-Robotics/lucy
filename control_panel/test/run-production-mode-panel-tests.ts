@@ -113,7 +113,7 @@ try {
     await act(async () => fakeRos.emit('/lucy/active_client', { data: ControlModeHandler.getInstance().clientId }));
     assert.ok(await waitFor(() => toggle().getAttribute('aria-pressed') === 'true'), 'control is granted');
 
-    // Poses is an optional feature (modules/features/poses): check it when it is in the build.
+    // Poses is an optional feature (modules/poses): check it when it is in the build.
     const posesButton = document.querySelector('button[aria-label="Manage poses & animations"]') as HTMLButtonElement | null;
     if (posesButton) {
         const SERVO_POSE_HINT = 'This pose was saved in servo angles';

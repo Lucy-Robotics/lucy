@@ -5,7 +5,7 @@
 
 import React, { lazy, Suspense, useState } from 'react';
 import { Button, Grid, Space, Spin } from 'antd';
-import type { ControlPage, PanelFeature } from '@panel/features/panelFeatures.ts';
+import type { ControlPage, PanelModule } from '@panel/features/panelModules.ts';
 import { MovableModal } from '@panel/Components/MovableModal.tsx';
 import { CONTROL_OFF_HINT, ReadOnlyTag } from '@panel/Components/ControlPage/ReadOnlyHint.tsx';
 import { useCloseOnRosDisconnect } from '@panel/hooks/useCloseOnRosDisconnect.ts';
@@ -98,4 +98,4 @@ function useWindow({ isSending, moveJointFraction }: ControlPage) {
     };
 }
 
-export default { useWindow } satisfies PanelFeature;
+export default { useWindow } satisfies PanelModule;

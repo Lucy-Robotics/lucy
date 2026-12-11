@@ -1,11 +1,11 @@
 import '@panel-test/react-harness.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FEATURE_PAGES } from '@panel/features/panelFeatures.ts';
+import { MODULE_PAGES } from '@panel/features/panelModules.ts';
 import { sensorSourcesFromHardwareYaml } from '../sensorSourcesFromHardwareYaml.ts';
 
 test('the sensors feature adds its page to the header navigation', () => {
-    assert.deepEqual(FEATURE_PAGES.map(({ path, label }) => [path, label]), [['/sensors', 'SENSORS']]);
+    assert.deepEqual(MODULE_PAGES.map(({ path, label }) => [path, label]), [['/sensors', 'SENSORS']]);
 });
 
 test('pressure sensors are read from the hardware YAML in virtual pin order', () => {

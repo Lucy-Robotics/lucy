@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { message } from 'antd';
 import { StopOutlined } from '@ant-design/icons';
-import type { ControlPage, PanelFeature } from '@panel/features/panelFeatures.ts';
+import type { ControlPage, PanelModule } from '@panel/features/panelModules.ts';
 import { CONTROL_OFF_HINT } from '@panel/Components/ControlPage/ReadOnlyHint.tsx';
 import { ManagePosesModal } from './ManagePosesModal.tsx';
 import { PoseOutlined } from './PoseIcon.tsx';
@@ -128,4 +128,4 @@ function useWindow({ isSending, joints, loadPose, publishPose }: ControlPage) {
     };
 }
 
-export default { useWindow } satisfies PanelFeature;
+export default { useWindow } satisfies PanelModule;

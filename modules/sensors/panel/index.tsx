@@ -5,7 +5,7 @@
 
 import { lazy } from 'react';
 import { FundProjectionScreenOutlined } from '@ant-design/icons';
-import type { PanelFeature } from '@panel/features/panelFeatures.ts';
+import type { PanelModule } from '@panel/features/panelModules.ts';
 
 export default {
     page: {
@@ -17,4 +17,4 @@ export default {
         loadingLabel: 'LOADING SENSORS',
         loadingDetail: 'Preparing the sensor display.',
     },
-} satisfies PanelFeature;
+} satisfies PanelModule;

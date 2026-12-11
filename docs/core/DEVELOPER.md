@@ -16,7 +16,7 @@ Conventions follow common packaging practice ([REP-149](https://www.ros.org/reps
 | `core/ros2_control` | `lucy_ros2_control` | `LucySystemHardware` plugin (f32 rad shared memory, `ActuatorSharedState`). |
 | `core/msgs` | `lucy_msgs` | Messages, services, actions. |
 
-Optional modules: `modules/features/video_stream` (`camera_ros` in `ros/`, its control panel part in `panel/`) and `modules/features/cli` (`lucy_cli`). Robot packages: `robots/`.
+Optional modules: `modules/video_stream` (`camera_ros` in `ros/`, its control panel part in `panel/`) and `modules/cli` (`lucy_cli`). Robot packages: `robots/`.
 
 ## 2. Build and test
 
