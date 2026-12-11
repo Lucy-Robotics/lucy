@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]  # repo root
 JOINT_COMMAND_TOPIC = "/lucy/commanded_joint_states"
 JOINT_STATES_TOPIC = "/joint_states"
 DDS_LOCALHOST_OFF = ("0", "false", "no", "off", "disable")
@@ -159,7 +159,7 @@ def _start_joint_state_fallback():
     model both renders and follows the controls.
     """
     commands = [
-        [sys.executable, str(ROOT / "scripts" / "joint_command_echo.py")],
+        [sys.executable, str(ROOT / "workspace" / "scripts" / "joint_command_echo.py")],
         [
             *node_argv("joint_state_publisher", "joint_state_publisher"),
             "--ros-args", "-p", f"source_list:=['{JOINT_COMMAND_TOPIC}']",

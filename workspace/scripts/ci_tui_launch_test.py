@@ -121,7 +121,7 @@ def main() -> int:
     tmux("kill-server", outer=True)
     subprocess.run(
         ["tmux", "-L", OUTER_SOCKET, "new-session", "-d", "-x", "200", "-y", "50",
-         f"unset TMUX; cd '{ROOT}' && python3 Lucy.py"],
+         f"unset TMUX; cd '{ROOT}' && python3 workspace/Lucy.py"],
         check=True, env=env,
     )
     wait_for("the Lucy.py menu", lambda: "Launch" in tmux("capture-pane", "-p", outer=True), 60.0)

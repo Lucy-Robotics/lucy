@@ -22,7 +22,7 @@ parallel_jobs() {
 }
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-WORKSPACE_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+WORKSPACE_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 PREFIX="${LUCY_REALSENSE_PREFIX:-${WORKSPACE_ROOT}/.local/realsense}"
 LIBRS_TAG="${LUCY_LIBRS_TAG:-v2.56.2}"
 REALSENSE_ROS_BRANCH="${LUCY_REALSENSE_ROS_BRANCH:-ros2-master}"

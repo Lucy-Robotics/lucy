@@ -13,7 +13,7 @@ import pytest
 import yaml
 
 FIXTURES = (
-    Path(__file__).resolve().parents[2] / "lucy_config_generator" / "test" / "fixtures"
+    Path(__file__).resolve().parents[2] / "config_generator" / "test" / "fixtures"
 )
 
 

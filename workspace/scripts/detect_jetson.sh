@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Bash helpers for Jetson detection. Logic lives in launcher/platform.py.
 
-_LUCY_WS_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+_LUCY_WS_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 _lucy_jetson_python() {
   if [[ -x "${_LUCY_WS_ROOT}/.pixi/envs/default/bin/python" ]]; then
@@ -16,7 +16,7 @@ _lucy_jetson_python() {
 _lucy_jetson_py() {
   local py
   py="$(_lucy_jetson_python)"
-  PYTHONPATH="${_LUCY_WS_ROOT}${PYTHONPATH:+:${PYTHONPATH}}" "${py}" "$@"
+  PYTHONPATH="${_LUCY_WS_ROOT}/workspace${PYTHONPATH:+:${PYTHONPATH}}" "${py}" "$@"
 }
 
 lucy_is_jetson() {

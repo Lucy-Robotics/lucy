@@ -33,8 +33,8 @@ from firmware_log import get_logger
 
 log = get_logger()
 
-WORKSPACE_ROOT = Path(__file__).resolve().parents[1]
-MEGA_CRATE = WORKSPACE_ROOT / "src" / "lucy_embedded_firmware" / "firmwares" / "arduino_mega"
+WORKSPACE_ROOT = Path(__file__).resolve().parents[2]  # repo root
+MEGA_CRATE = WORKSPACE_ROOT / "modules" / "backend" / "firmware" / "firmwares" / "arduino_mega"
 MEGA_ELF = MEGA_CRATE / "target" / "avr-none" / "release" / "lucy-embedded-firmware-arduino-mega.elf"
 # Same place the config pipeline keeps generated tables and ELFs.
 MEGA_ARTIFACTS = MEGA_CRATE / "target" / "lucy"
@@ -43,7 +43,7 @@ MEGA_VID, MEGA_PID = 0x2341, 0x0042
 
 
 def load_board(robot: str, board_id: str) -> tuple[dict, dict]:
-    path = WORKSPACE_ROOT / "src" / robot / "config" / "hardware" / "active.yaml"
+    path = WORKSPACE_ROOT / "robots" / robot / "config" / "hardware" / "active.yaml"
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     boards = data.get("boards") or {}
     board = boards.get(board_id)
@@ -109,7 +109,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Build and flash one Arduino Mega board")
     parser.add_argument("board", help="board id in the hardware YAML, e.g. mega_right")
     parser.add_argument("--robot", default=os.environ.get("LUCY_ROBOT_PACKAGE", "inmoov_i2_urdf"),
-                        help="robot package under src/ (default: $LUCY_ROBOT_PACKAGE or inmoov_i2_urdf)")
+                        help="robot package under robots/ (default: $LUCY_ROBOT_PACKAGE or inmoov_i2_urdf)")
     parser.add_argument("--port", help="serial port to flash, instead of matching serial_id")
     parser.add_argument("--build-only", action="store_true", help="build without flashing")
     args = parser.parse_args()

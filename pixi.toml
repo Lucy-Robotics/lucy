@@ -1,5 +1,5 @@
 [workspace]
-name = "lucy_ws"
+name = "lucy"
 description = "Lucy / InMoov ROS 2 Jazzy workspace (RoboStack + Pixi)"
 channels = [
   "https://prefix.dev/robostack-jazzy",
@@ -57,7 +57,7 @@ ros-jazzy-simulation-interfaces = "*"
 ros-jazzy-backward-ros = "*"
 
 # RealSense is not a Pixi dependency — build locally when needed:
-#   ./scripts/build_local_realsense.sh  (or LUCY_BUILD_REALSENSE=1 python3 install.py)
+#   ./workspace/scripts/build_local_realsense.sh  (or LUCY_BUILD_REALSENSE=1 python3 workspace/install.py)
 
 [feature.ros.target.osx-arm64.dependencies]
 pygraphviz = "*"
@@ -70,10 +70,10 @@ lld = "*"
 ros-jazzy-rmw-cyclonedds-cpp = "*"
 
 [feature.ros.target.osx-arm64.activation]
-env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFLAGS", CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER = "$PIXI_PROJECT_ROOT/scripts/macos/lld_cc.sh" }
+env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFLAGS", CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER = "$PIXI_PROJECT_ROOT/workspace/scripts/macos/lld_cc.sh" }
 
 [feature.ros.target.osx-64.activation]
-env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFLAGS", CARGO_TARGET_X86_64_APPLE_DARWIN_LINKER = "$PIXI_PROJECT_ROOT/scripts/macos/lld_cc.sh" }
+env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFLAGS", CARGO_TARGET_X86_64_APPLE_DARWIN_LINKER = "$PIXI_PROJECT_ROOT/workspace/scripts/macos/lld_cc.sh" }
 
 [feature.ros.target.win-64.dependencies]
 # Stands in for joint_state_broadcaster when no controller publishes /joint_states.
@@ -100,70 +100,70 @@ colcon-test-result = ">=0.3.8,<0.4"
 
 # --- colcon build tasks (RoboStack Getting Started pattern) ---
 [feature.build.target.unix.tasks]
-build = { cmd = "(colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev || colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev) && bash scripts/macos_link_workspace_libs.sh", inputs = ["src"] }
-build-release = "colcon build --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev && bash scripts/macos_link_workspace_libs.sh"
-clean = "python scripts/clean.py"
-test = { cmd = "bash scripts/ci_colcon_test.sh", depends-on = ["build"] }
-test-only = "bash scripts/ci_colcon_test.sh"
+build = { cmd = "(colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev || colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev) && bash workspace/scripts/macos_link_workspace_libs.sh", inputs = ["core", "modules", "robots"] }
+build-release = "colcon build --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev && bash workspace/scripts/macos_link_workspace_libs.sh"
+clean = "python workspace/scripts/clean.py"
+test = { cmd = "bash workspace/scripts/ci_colcon_test.sh", depends-on = ["build"] }
+test-only = "bash workspace/scripts/ci_colcon_test.sh"
 
 [feature.build.target.win-64.tasks]
-build = { cmd = "python scripts/pixi_colcon_build.py", inputs = ["src"] }
+build = { cmd = "python workspace/scripts/pixi_colcon_build.py", inputs = ["core", "modules", "robots"] }
 build-release = "colcon build --merge-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev"
-clean = "python scripts/clean.py"
-test = { cmd = "python scripts/ci_colcon_test.py --merge-install", depends-on = ["build"] }
-test-only = "python scripts/ci_colcon_test.py --merge-install"
+clean = "python workspace/scripts/clean.py"
+test = { cmd = "python workspace/scripts/ci_colcon_test.py --merge-install", depends-on = ["build"] }
+test-only = "python workspace/scripts/ci_colcon_test.py --merge-install"
 
 [feature.panel.tasks]
-panel-install = { cmd = "yarn install", cwd = "src/lucy_control_panel" }
+panel-install = { cmd = "yarn install", cwd = "control_panel" }
 robot-glb = { cmd = "npm ci --prefix tools/mesh_tools --no-audit --no-fund && node tools/mesh_tools/src/cli.ts robots/{{ robot }}", args = ["robot"], description = "Write the GLB meshes of a robot in robots/ (needs its original meshes)" }
-panel-dev = { cmd = "yarn dev", cwd = "src/lucy_control_panel" }
-panel-build = { cmd = "yarn build", cwd = "src/lucy_control_panel", inputs = [
-  "src/lucy_control_panel/src",
-  "src/lucy_control_panel/public",
-  "src/lucy_control_panel/index.html",
-  "src/lucy_control_panel/package.json",
-  "src/lucy_control_panel/yarn.lock",
-  "src/lucy_control_panel/vite.config.ts",
-  "src/lucy_control_panel/tsconfig*.json",
-  "src/lucy_control_panel/.env*",
-], outputs = ["src/lucy_control_panel/dist"] }
-panel-prod = { cmd = "yarn preview", cwd = "src/lucy_control_panel", depends-on = ["panel-build"] }
+panel-dev = { cmd = "yarn dev", cwd = "control_panel" }
+panel-build = { cmd = "yarn build", cwd = "control_panel", inputs = [
+  "control_panel/src",
+  "control_panel/public",
+  "control_panel/index.html",
+  "control_panel/package.json",
+  "control_panel/yarn.lock",
+  "control_panel/vite.config.ts",
+  "control_panel/tsconfig*.json",
+  "control_panel/.env*",
+], outputs = ["control_panel/dist"] }
+panel-prod = { cmd = "yarn preview", cwd = "control_panel", depends-on = ["panel-build"] }
 
 [feature.dev.tasks]
-doctor = "python scripts/ros_doctor.py"
-setup-udev = "bash scripts/setup_udev.sh"
-workspace-test = { cmd = "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest tests -q -p pytester -p python -p terminal" }
-core-bringup-test = "bash -c 'source scripts/dds_env.sh 2>/dev/null; python scripts/ci_core_bringup_test.py'"
-panel-e2e-test = "python scripts/ci_panel_e2e_test.py"
-tui-launch-test = "python scripts/ci_tui_launch_test.py"
-shell = "bash scripts/pixi_dev_shell.sh"
+doctor = "python workspace/scripts/ros_doctor.py"
+setup-udev = "bash workspace/scripts/setup_udev.sh"
+workspace-test = { cmd = "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest tests -q -p pytester -p python -p terminal", cwd = "workspace" }
+core-bringup-test = "bash -c 'source workspace/scripts/dds_env.sh 2>/dev/null; python workspace/scripts/ci_core_bringup_test.py'"
+panel-e2e-test = "python workspace/scripts/ci_panel_e2e_test.py"
+tui-launch-test = "python workspace/scripts/ci_tui_launch_test.py"
+shell = "bash workspace/scripts/pixi_dev_shell.sh"
 
 [feature.launcher.target.unix.tasks]
-# lucy_bringup stacks (scripts/pixi_lucy_launch.sh — NixOS GL via scripts/nix_gl_env.sh).
+# lucy_bringup stacks (workspace/scripts/pixi_lucy_launch.sh — NixOS GL via workspace/scripts/nix_gl_env.sh).
 # lucy.launch.py mode:=mock|sim|real; extra args pass through, e.g. `pixi run core -- domain_id:=3`.
-core = { cmd = "bash scripts/pixi_lucy_launch.sh" }
-rviz = { cmd = "bash scripts/pixi_lucy_launch.sh rviz:=true" }
-sim = { cmd = "bash scripts/pixi_lucy_launch.sh mode:=sim" }
-sim-headless = { cmd = "bash scripts/pixi_lucy_launch.sh mode:=sim headless:=true" }
-sim-rviz = { cmd = "bash scripts/pixi_lucy_launch.sh mode:=sim headless:=true rviz:=true" }
+core = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh" }
+rviz = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh rviz:=true" }
+sim = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh mode:=sim" }
+sim-headless = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh mode:=sim headless:=true" }
+sim-rviz = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh mode:=sim headless:=true rviz:=true" }
 # Real robot: host drives USB-serial servos (SO-ARM101) / host relays to microcontroller boards.
-real = { cmd = "bash scripts/pixi_lucy_launch.sh mode:=real" }
+real = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh mode:=real" }
 
 [feature.launcher.target.win-64.tasks]
 rcl = { cmd = "python -c 'import rclpy; print(rclpy.__file__)'" } # TMP task for testing
-core = { cmd = "python scripts/pixi_lucy_launch.py" }
-sim = { cmd = "python scripts/pixi_lucy_launch.py mode:=sim" }
-sim-headless = { cmd = "python scripts/pixi_lucy_launch.py mode:=sim headless:=true" }
-sim-rviz = { cmd = "python scripts/pixi_lucy_launch.py mode:=sim headless:=true rviz:=true" }
-rviz = { cmd = "python scripts/pixi_lucy_launch.py rviz:=true" }
+core = { cmd = "python workspace/scripts/pixi_lucy_launch.py" }
+sim = { cmd = "python workspace/scripts/pixi_lucy_launch.py mode:=sim" }
+sim-headless = { cmd = "python workspace/scripts/pixi_lucy_launch.py mode:=sim headless:=true" }
+sim-rviz = { cmd = "python workspace/scripts/pixi_lucy_launch.py mode:=sim headless:=true rviz:=true" }
+rviz = { cmd = "python workspace/scripts/pixi_lucy_launch.py rviz:=true" }
 # core starts this automatically; here for running it standalone.
 joint-states = "ros2 run joint_state_publisher joint_state_publisher"
 
 [feature.launcher.tasks]
 # Standalone components (run in separate terminals alongside core / sim-*)
-control-panel = { cmd = "yarn dev", cwd = "src/lucy_control_panel" }
-rqt = { cmd = "bash scripts/pixi_gui_launch.sh rqt" }
-lucy-cli = { cmd = "bash scripts/pixi_gui_launch.sh ros2 run lucy_cli tui" }
+control-panel = { cmd = "yarn dev", cwd = "control_panel" }
+rqt = { cmd = "bash workspace/scripts/pixi_gui_launch.sh rqt" }
+lucy-cli = { cmd = "bash workspace/scripts/pixi_gui_launch.sh ros2 run lucy_cli tui" }
 
 # --- embedded firmware development (Rust + RP2040) ---
 [feature.firmware.dependencies]
@@ -176,8 +176,8 @@ requests = "*"                # for rustup automatic download (if needed)
 [feature.firmware.tasks]
 # Zero-touch: installs rustup+elf2uf2 into $CONDA_PREFIX/{cargo,rustup}.
 # firmware_cargo_env.py points cargo/rustc at that layout (multi-platform).
-firmware-setup = "python scripts/firmware_setup.py"
-# Host firmwares and rp2040 are colcon packages (src/lucy_embedded_firmware/firmwares/*), also built by
+firmware-setup = "python workspace/scripts/firmware_setup.py"
+# Host firmwares and rp2040 are colcon packages (modules/backend/firmware/firmwares/*), also built by
 # `pixi run build`. Run them with `ros2 run lucy_embedded_firmware_<linux|mcu_bridge> ...`.
 # Host Feetech SHM consumer (so101) and mcu_bridge need serialport → libudev on Linux.
 firmware-build-linux = { cmd = "colcon build --symlink-install --packages-select lucy_embedded_firmware_linux --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev", depends-on = ["firmware-setup"] }
@@ -185,13 +185,13 @@ firmware-build-mcu-bridge = { cmd = "colcon build --symlink-install --packages-s
 # The RP2040 talks to the host through mcu_bridge, so build both.
 # UF2 lands in install/lucy_embedded_firmware_rp2040/share/lucy_embedded_firmware_rp2040/firmware/.
 firmware-build-rp2040 = { cmd = "colcon build --symlink-install --packages-select lucy_embedded_firmware_rp2040 lucy_embedded_firmware_mcu_bridge --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev", depends-on = ["firmware-setup"] }
-firmware-flash = { cmd = "python scripts/firmware_flash.py", depends-on = ["firmware-build-rp2040"] }
+firmware-flash = { cmd = "python workspace/scripts/firmware_flash.py", depends-on = ["firmware-build-rp2040"] }
 # Arduino Mega boards: `pixi run firmware-flash-mega mega_right [--robot pkg] [--port dev] [--build-only]`.
 # Needs host avr-gcc + avrdude (not on conda-forge).
-firmware-flash-mega = { cmd = "python scripts/firmware_flash_mega.py", depends-on = ["firmware-setup"] }
+firmware-flash-mega = { cmd = "python workspace/scripts/firmware_flash_mega.py", depends-on = ["firmware-setup"] }
 # No Cargo workspace: cargo test/clean walk each crate and firmware package.
-firmware-clean = "python scripts/firmware_cargo_each.py clean"
-firmware-test = { cmd = "python scripts/firmware_cargo_each.py test", depends-on = ["firmware-setup"] }
+firmware-clean = "python workspace/scripts/firmware_cargo_each.py clean"
+firmware-test = { cmd = "python workspace/scripts/firmware_cargo_each.py test", depends-on = ["firmware-setup"] }
 
 # --- platform-specific host packages ---
 [target.linux.dependencies]
@@ -204,12 +204,12 @@ libudev = "*"
 
 # --- activation: colcon overlay + DDS scope + Gazebo plugin path ---
 [target.unix.activation]
-scripts = ["install/setup.bash", "scripts/dds_env.sh"]
+scripts = ["install/setup.bash", "workspace/scripts/dds_env.sh"]
 env = { GZ_SIM_SYSTEM_PLUGIN_PATH = "$CONDA_PREFIX/lib" }
 
 # Linux overrides unix activation (does not merge) — repeat setup.bash here.
 [target.linux.activation]
-scripts = ["install/setup.bash", "scripts/dds_env.sh", "scripts/gz_rendering_env.sh"]
+scripts = ["install/setup.bash", "workspace/scripts/dds_env.sh", "workspace/scripts/gz_rendering_env.sh"]
 env = { GZ_SIM_SYSTEM_PLUGIN_PATH = "$CONDA_PREFIX/lib" }
 
 [target.win.activation]

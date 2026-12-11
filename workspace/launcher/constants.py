@@ -3,7 +3,8 @@
 import os
 from pathlib import Path
 
-WORKSPACE_ROOT = Path(__file__).resolve().parent.parent
+WORKSPACE_ROOT = Path(__file__).resolve().parent.parent  # workspace/: config, scripts
+REPO_ROOT = WORKSPACE_ROOT.parent  # pixi.toml, .pixi, install, .env, control_panel
 CONFIG_DIR = WORKSPACE_ROOT / "config"
 DEFAULT_CONFIG_FILE = CONFIG_DIR / "launcher_config.json"
 LOCAL_CONFIG_FILE = CONFIG_DIR / "launcher_config.json.local"
@@ -43,7 +44,7 @@ STOPPING_TIMEOUT = 30  # seconds to show STOPPING before giving up
 REDRAW_INTERVAL_MS = 250  # TUI repaint tick while any package is live
 ROS_LOG_RETENTION_DAYS = 7  # older ros2 launch log dirs are pruned on exit
 
-LUCY_WS_MARKER = str(WORKSPACE_ROOT)
+LUCY_WS_MARKER = str(REPO_ROOT)
 
 
 def _norm_path(s: str) -> str:
@@ -51,7 +52,7 @@ def _norm_path(s: str) -> str:
 
 
 PIXI_ENV_MARKER = f"{_norm_path(LUCY_WS_MARKER)}/.pixi/"
-CONTROL_PANEL_DIR = f"{_norm_path(LUCY_WS_MARKER)}/src/lucy_control_panel"
+CONTROL_PANEL_DIR = f"{_norm_path(LUCY_WS_MARKER)}/control_panel"
 ORPHAN_CLEANUP_DEBOUNCE = 1.5
 
 NIX_GL_ENV_SCRIPT = WORKSPACE_ROOT / "scripts" / "nix_gl_env.sh"

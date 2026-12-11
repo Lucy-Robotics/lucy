@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Interactive Pixi shell with RoboStack + colcon overlay (for ros2 CLI debugging).
 set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "${ROOT}"
 echo "Lucy dev shell — RoboStack + install/ overlay active."
 echo ""

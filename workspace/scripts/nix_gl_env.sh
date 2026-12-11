@@ -14,11 +14,11 @@
 # Override wrapper (NixOS AMD/NVIDIA): LUCY_NIX_GL_WRAPPER=nixGLIntel
 # Force Jetson mode elsewhere: LUCY_GPU_MODE=jetson
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=scripts/detect_jetson.sh
-source "${ROOT}/scripts/detect_jetson.sh"
+source "${ROOT}/workspace/scripts/detect_jetson.sh"
 # shellcheck source=scripts/gz_rendering_env.sh
-source "${ROOT}/scripts/gz_rendering_env.sh"
+source "${ROOT}/workspace/scripts/gz_rendering_env.sh"
 
 _lucy_on_nixos() {
   [[ -d /run/opengl-driver ]] || [[ -n "${LUCY_NIXOS:-}" ]]

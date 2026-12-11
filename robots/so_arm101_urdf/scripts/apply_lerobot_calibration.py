@@ -28,9 +28,9 @@ tick 2048 (π rad on Lucy's 0–2π ↔ 0–4096 map). That pose is the URDF def
 The hardware interface maps joint commands → servo with the inverse, and
 publishes joint_states in joint space so the 3D view matches the real arm.
 
-Usage (from ``lucy_ws`` root)::
+Usage (from the repo root)::
 
-    src/so_arm101_urdf/scripts/apply_lerobot_calibration.py \\
+    robots/so_arm101_urdf/scripts/apply_lerobot_calibration.py \\
         ~/.cache/huggingface/lerobot/calibration/robots/so_follower/<arm>.json
 
 Writes ``configs/my_custom_so101_config.yaml`` in the hardware config directory
@@ -54,11 +54,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 try:
     from lucy_calibration import rules as _rules
-except ImportError:  # Unsourced workspace: the packages are siblings under src/.
-    for _package in ('lucy_calibration', 'lucy_config_generator'):
-        sys.path.insert(
-            0, str(Path(__file__).resolve().parents[2] / 'lucy_ros_packages' / _package)
-        )
+except ImportError:  # Unsourced checkout: the packages live in the repo's core/.
+    for _folder in ('calibration', 'config_generator'):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'core' / _folder))
     from lucy_calibration import rules as _rules
 from lucy_calibration import seeding as _seeding  # noqa: E402
 from lucy_config_generator import data_dir as _data_dir  # noqa: E402

@@ -3,7 +3,7 @@
 import os
 import subprocess
 
-from .constants import LOADING_TIMEOUT, WORKSPACE_ROOT
+from .constants import LOADING_TIMEOUT, REPO_ROOT
 from .config import save_state
 from .shell import run_shell_command, _pane_exit_status
 from .supervisor_state import SUPERVISOR_STAGE, supervisor_stage
@@ -20,7 +20,7 @@ def _ros_pkg_installed(pkg_name):
     """True when a ROS package is built in the workspace overlay (install/<pkg>)."""
     if not pkg_name:
         return True
-    return (WORKSPACE_ROOT / "install" / pkg_name).is_dir()
+    return (REPO_ROOT / "install" / pkg_name).is_dir()
 
 
 def _readiness_stages(raw):

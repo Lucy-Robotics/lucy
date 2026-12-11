@@ -51,15 +51,15 @@ def test_select_boards_to_process():
 def test_resolve_firmware_paths_relative(tmp_path: Path):
     data = {
         "firmware": {
-            "source_dir": "micro_ros_raspberrypi_pico_sdk",
+            "source_dir": "modules/backend/firmware",
             "build_dir": "build",
         }
     }
     paths = resolve_firmware_paths(data, tmp_path)
-    assert paths.source_dir == (tmp_path / "micro_ros_raspberrypi_pico_sdk").resolve()
+    assert paths.source_dir == (tmp_path / "modules/backend/firmware").resolve()
     assert (
         paths.build_dir
-        == (tmp_path / "micro_ros_raspberrypi_pico_sdk" / "build").resolve()
+        == (tmp_path / "modules/backend/firmware" / "build").resolve()
     )
 
 

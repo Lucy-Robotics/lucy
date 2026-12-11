@@ -104,7 +104,7 @@ def test_windows_receive_the_instance(monkeypatch):
 
 def test_dotenv_does_not_override_the_instance_ports(tmp_path, monkeypatch):
     (tmp_path / ".env").write_text("PORT_ROSBRIDGE=9090\nOTHER_SETTING=1\n")
-    monkeypatch.setattr(launcher, "WORKSPACE_ROOT", tmp_path)
+    monkeypatch.setattr(launcher, "REPO_ROOT", tmp_path)
     monkeypatch.setenv("PORT_ROSBRIDGE", "9091")
     monkeypatch.delenv("OTHER_SETTING", raising=False)
     config.load_workspace_env()

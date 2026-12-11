@@ -3,7 +3,7 @@
 # Exercises the same tmux/pixi paths as launcher apply_changes without the TUI.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
 if ! command -v tmux >/dev/null 2>&1; then
@@ -18,7 +18,7 @@ fi
 
 printf 'DEV=true\n' > .env
 
-export LUCY_WS_ROOT="$ROOT"
+export LUCY_WS_ROOT="$ROOT/workspace"  # import root of the launcher package
 TMUX_SESSION="${LUCY_TMUX_SESSION:-lucy_ws_0}"
 export LUCY_TMUX_SESSION="$TMUX_SESSION"
 

@@ -13,7 +13,7 @@ from lucy_calibration.ros import paths  # noqa: E402,I100
 
 @pytest.fixture
 def workspace(tmp_path, monkeypatch):
-    robot = tmp_path / "ws" / "src" / "arm_urdf"
+    robot = tmp_path / "ws" / "robots" / "arm_urdf"
     robot.mkdir(parents=True)
     share = tmp_path / "ws" / "install" / "arm_urdf" / "share" / "arm_urdf"
     share.mkdir(parents=True)
@@ -30,7 +30,7 @@ def test_robot_root_is_the_source_package_next_to_the_install_tree(workspace):
 def test_robot_root_prefers_the_package_under_the_current_directory(
     tmp_path, workspace
 ):
-    local = tmp_path / "src" / "arm_urdf"
+    local = tmp_path / "robots" / "arm_urdf"
     local.mkdir(parents=True)
     assert paths.resolve_robot_root("arm_urdf") == local
 

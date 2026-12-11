@@ -52,7 +52,7 @@ def status(name: str) -> str | None:
 
 
 def robot_label(robot: str) -> str:
-    packages = json.loads((ROOT / "config" / "launcher_config.json").read_text())["packages"]
+    packages = json.loads((ROOT / "workspace" / "config" / "launcher_config.json").read_text())["packages"]
     return next(p["name"] for p in packages if p.get("command") == f"robot_package:={robot}")
 
 

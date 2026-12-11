@@ -9,12 +9,12 @@ from .constants import (
     LOCAL_CONFIG_FILE,
     SELECTION_FILE,
     STATE_FILE,
-    WORKSPACE_ROOT,
+    REPO_ROOT,
 )
 
 
 def get_dev_mode():
-    env_path = WORKSPACE_ROOT / ".env"
+    env_path = REPO_ROOT / ".env"
     if not os.path.exists(env_path):
         return False
     with open(env_path, "r") as f:
@@ -28,7 +28,7 @@ def load_workspace_env():
     """Load optional .env into os.environ (ports, GUI overrides, DEV=)."""
     import launcher
 
-    env_path = launcher.WORKSPACE_ROOT / ".env"
+    env_path = launcher.REPO_ROOT / ".env"
     if not env_path.exists():
         return
     with open(env_path, "r") as f:

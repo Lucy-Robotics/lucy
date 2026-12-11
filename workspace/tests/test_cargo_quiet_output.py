@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNNER = ROOT / "src" / "lucy_embedded_firmware" / "cmake" / "lucy_cargo_run.cmake"
+RUNNER = ROOT.parent / "modules" / "backend" / "firmware" / "cmake" / "lucy_cargo_run.cmake"
 
 pytestmark = pytest.mark.skipif(
     shutil.which("cmake") is None or not RUNNER.exists(),

@@ -13,6 +13,8 @@ except ImportError:  # Windows: handled by windows_main
     curses = None
 
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "scripts"))
+# Repo root: install/, .env and pixi.toml are relative to it (see __main__).
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 from host.interpreter import UnusablePythonError, require_curses, use_real_interpreter  # noqa: E402
 from host.system_ros import drop_system_ros, system_ros_notice  # noqa: E402
 
@@ -96,7 +98,7 @@ def windows_main():
     """
     if not is_installed():
         print("Lucy is not installed in this workspace. Running install.py")
-        rc = run_command([sys.executable, "install.py"], extra_env=INSTALL_ENV)
+        rc = run_command([sys.executable, "workspace/install.py"], extra_env=INSTALL_ENV)
         if rc != 0:
             print(f"\nInstall failed with exit code {rc}.", file=sys.stderr)
             return rc
@@ -266,7 +268,7 @@ def main_tui(stdscr):
                     "cmd": ["git", "pull", "--ff-only"],
                     "name": "Install",
                     "extra_env": INSTALL_ENV,
-                    "followup": [[sys.executable, "install.py"]],
+                    "followup": [[sys.executable, "workspace/install.py"]],
                 }
             elif selected_option == "Rebuild":
                 return {
@@ -277,12 +279,13 @@ def main_tui(stdscr):
                 }
             elif selected_option == "Launch":
                 # Hands the terminal to the stack; the menu does not come back.
-                return {"cmd": ["./launch_lucy.sh"], "name": "Launch", "exits_menu": True}
+                return {"cmd": ["./workspace/launch_lucy.sh"], "name": "Launch", "exits_menu": True}
             elif selected_option == "Exit":
                 return None
 
 if __name__ == "__main__":
     args = parse_args()
+    os.chdir(REPO_ROOT)
     try:
         use_real_interpreter()
         require_curses(curses)
@@ -326,7 +329,7 @@ if __name__ == "__main__":
             sys.exit(1)
         if not wants_install:
             sys.exit(0)
-        rc = run_command([sys.executable, "install.py"], extra_env=INSTALL_ENV)
+        rc = run_command([sys.executable, "workspace/install.py"], extra_env=INSTALL_ENV)
         if rc != 0:
             print(f"\n--- Install finished with exit code {rc} ---")
             print("Press Enter to exit.")

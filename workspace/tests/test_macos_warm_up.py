@@ -100,7 +100,7 @@ def test_macos_install_warms_up_without_failing_the_install(monkeypatch, command
     recorded, run = commands
     monkeypatch.setattr(install.sys, "platform", "darwin")
     install.warm_up_macos_first_launch("/ws", run, lambda _m: None)
-    assert recorded == [(["pixi", "run", "python", "scripts/macos/warm_up.py"], False)]
+    assert recorded == [(["pixi", "run", "python", "workspace/scripts/macos/warm_up.py"], False)]
 
 
 def test_warm_up_is_skipped_off_macos_and_when_opted_out(monkeypatch, commands):

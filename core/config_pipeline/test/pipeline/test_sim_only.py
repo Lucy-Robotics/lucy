@@ -19,7 +19,7 @@ import yaml
 _FIXTURE = (
     Path(__file__).resolve().parents[2]
     / ".."
-    / "lucy_config_generator"
+    / "config_generator"
     / "test"
     / "fixtures"
     / "test_mapping.yaml"

@@ -10,7 +10,7 @@ except ImportError:
 
 from .config import load_config, load_workspace_env
 from .instance import export_instance_env
-from .constants import STATE_FILE, TMUX_SESSION, WORKSPACE_ROOT
+from .constants import REPO_ROOT, STATE_FILE, TMUX_SESSION
 from .apply import stop_all_packages
 from .process import prune_ros_logs
 from .shell import run_shell_command
@@ -49,7 +49,7 @@ def run():
             file=sys.stderr,
         )
         sys.exit(1)
-    os.chdir(WORKSPACE_ROOT)
+    os.chdir(REPO_ROOT)
 
     # Before curses takes the terminal, so the question is readable and
     # answerable on a plain prompt.

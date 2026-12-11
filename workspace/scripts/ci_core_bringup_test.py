@@ -18,7 +18,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]  # repo root
+WS = ROOT / "workspace"  # import root of the launcher package
 TMUX_SESSION = os.environ.get("LUCY_TMUX_SESSION", "lucy_ws_0")
 
 BRINGUP_TIMEOUT_S = float(os.environ.get("LUCY_CI_BRINGUP_TIMEOUT", "300"))
@@ -44,7 +45,7 @@ def log(msg: str) -> None:
 def start_core() -> None:
     """Launch core through the launcher's own tmux+Pixi wrapper, so the test
     covers the path production uses."""
-    sys.path.insert(0, str(ROOT))
+    sys.path.insert(0, str(WS))
     from launcher import _tmux_new_pixi_window, load_workspace_env, run_shell_command
 
     load_workspace_env()
@@ -60,7 +61,7 @@ def start_core() -> None:
 
 
 def stop_core() -> None:
-    sys.path.insert(0, str(ROOT))
+    sys.path.insert(0, str(WS))
     try:
         from launcher import LauncherState, load_config, load_workspace_env, stop_all_packages
 
@@ -191,7 +192,7 @@ def check_meshes_resolve_locally(urdf: str) -> None:
 
 
 def check_supervisor_ready() -> None:
-    sys.path.insert(0, str(ROOT))
+    sys.path.insert(0, str(WS))
     from launcher.supervisor_state import read_supervisor_state
 
     deadline = time.time() + CONTROLLER_TIMEOUT_S

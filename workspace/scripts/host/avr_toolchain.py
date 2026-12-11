@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from typing import Callable, Optional
 
-FIRMWARE_REPO = Path("src") / "lucy_embedded_firmware"
+FIRMWARE_REPO = Path("modules") / "backend" / "firmware"
 AVR_TOOLS = ("avr-gcc", "avrdude")
 MEGA_STARTUP_FILE = "crtatmega2560.o"
 

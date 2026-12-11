@@ -84,14 +84,14 @@ _FALSE = ("false", "0", "no")
 
 
 def _infer_robot_source_root(robot_package: str, share_dir: str) -> Path:
-    """Prefer workspace src tree (pipeline writes) over install share."""
-    cwd_candidate = Path.cwd() / "src" / robot_package
+    """Prefer the repo's robots/ tree (pipeline writes) over install share."""
+    cwd_candidate = Path.cwd() / "robots" / robot_package
     if cwd_candidate.is_dir():
         return cwd_candidate
     share = Path(share_dir)
     for parent in share.parents:
         if parent.name == "install":
-            src_candidate = parent.parent / "src" / robot_package
+            src_candidate = parent.parent / "robots" / robot_package
             if src_candidate.is_dir():
                 return src_candidate
     return share

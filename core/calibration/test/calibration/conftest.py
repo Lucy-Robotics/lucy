@@ -55,7 +55,7 @@ passive_urdf_joints: []
 ignore_urdf_joints: []
 cameras: []
 firmware:
-  source_dir: lucy_embedded_firmware
+  source_dir: modules/backend/firmware
   build_dir: build/firmware
 controller_manager:
   update_rate: 100

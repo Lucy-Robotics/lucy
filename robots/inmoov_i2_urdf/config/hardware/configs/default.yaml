@@ -60,7 +60,7 @@ cameras:
     external: false
     link: oak_mount_link
 firmware:
-  source_dir: lucy_embedded_firmware
+  source_dir: modules/backend/firmware
   build_dir: build/firmware
 controller_manager:
   update_rate: 100

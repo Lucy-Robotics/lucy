@@ -29,3 +29,6 @@ Cargo.lock
 #.idea/
 
 *.uf2
+
+# firmware.source_dir build_dir (robot configs: build/firmware)
+/build/

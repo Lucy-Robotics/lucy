@@ -113,7 +113,7 @@ def test_windows_subnet_drops_the_loopback_pin(monkeypatch):
 
 
 def test_windows_pins_cyclone_to_loopback_for_every_pixi_process():
-    pixi = (ROOT / "pixi.toml").read_text()
+    pixi = (ROOT.parent / "pixi.toml").read_text()
     windows = pixi[pixi.index("[target.win.activation]"):]
     windows = windows[:windows.index("\n[", 1)]
     assert 'RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp"' in windows

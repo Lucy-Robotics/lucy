@@ -26,7 +26,7 @@ set -euo pipefail
 
 [[ "$(uname -s)" == "Darwin" ]] || exit 0
 
-WS="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+WS="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 LIB_DIR="${CONDA_PREFIX:-${WS}/.pixi/envs/default}/lib"
 
 if [[ ! -d "${LIB_DIR}" ]]; then

@@ -9,6 +9,7 @@ import pytest
 import launcher
 from launcher.constants import LAUNCHER_PIDFILE, state_root
 from launcher import (
+    REPO_ROOT,
     STATE_FILE,
     WORKSPACE_ROOT,
     CORE_TEARDOWN,
@@ -60,7 +61,7 @@ def test_state_root_follows_xdg_state_home(tmp_path):
 
 def test_pixi_workspace_script_wraps_ros2():
     body = _pixi_workspace_script("ros2 doctor --report")
-    assert f"cd {WORKSPACE_ROOT}" in body
+    assert f"cd {REPO_ROOT}" in body
     assert "pixi run -- bash -c" in body
     assert "nix_gl_env.sh" in body
     assert "ros2 doctor --report" in body
@@ -114,7 +115,7 @@ def test_tmux_window_restores_pixi_on_path(monkeypatch):
 def test_load_workspace_env_reads_dotenv(tmp_path, monkeypatch):
     env_file = tmp_path / ".env"
     env_file.write_text("PORT_CONTROL_PANEL=5555\n")
-    monkeypatch.setattr(launcher, "WORKSPACE_ROOT", tmp_path)
+    monkeypatch.setattr(launcher, "REPO_ROOT", tmp_path)
     os.environ.pop("PORT_CONTROL_PANEL", None)
     load_workspace_env()
     assert os.environ.get("PORT_CONTROL_PANEL") == "5555"
@@ -180,7 +181,7 @@ def test_is_lucy_orphan_skips_unrelated_processes(monkeypatch):
 
 
 def test_is_lucy_orphan_vite_short_cmdline_via_cwd(monkeypatch):
-    cp = f"{WORKSPACE_ROOT}/src/lucy_control_panel"
+    cp = f"{REPO_ROOT}/control_panel"
     monkeypatch.setattr(launcher, "_read_proc_cwd", lambda _pid: cp)
     # Workspace membership is probed per platform (/proc on Linux, PowerShell on
     # Windows), so pin it and let this test cover only the vite cwd fallback.
@@ -194,15 +195,15 @@ def test_is_lucy_orphan_vite_rejects_other_app_in_workspace():
 
 
 def test_is_lucy_orphan_cmdline_vite_scoped_to_control_panel():
-    ws = str(WORKSPACE_ROOT)
+    ws = str(REPO_ROOT)
     assert is_lucy_orphan_cmdline(
-        f"node {ws}/src/lucy_control_panel/node_modules/vite/bin/vite.js"
+        f"node {ws}/control_panel/node_modules/vite/bin/vite.js"
     )
     assert not is_lucy_orphan_cmdline(f"node {ws}/other-app/vite.js")
 
 
 def test_find_lucy_orphan_pids_preserves_control_panel_vite(monkeypatch):
-    cp = f"{WORKSPACE_ROOT}/src/lucy_control_panel"
+    cp = f"{REPO_ROOT}/control_panel"
     monkeypatch.setattr(launcher, "_read_proc_cwd", lambda _pid: cp)
     monkeypatch.setattr(launcher, "_process_workspace_markers", lambda _pid: True)
     vite_pid = 999999

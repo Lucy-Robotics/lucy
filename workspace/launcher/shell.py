@@ -12,7 +12,7 @@ from .constants import (
     INSTANCE_ENV_KEYS,
     NIX_GL_ENV_SCRIPT,
     TMUX_SESSION,
-    WORKSPACE_ROOT,
+    REPO_ROOT,
 )
 from .process import _schedule_orphan_cleanup
 
@@ -75,7 +75,7 @@ def _pixi_workspace_script(user_cmd: str) -> str:
         pixi_part = f"pixi run -- bash -c {shlex.quote(prelude + user_cmd)}"
     else:
         pixi_part = f"pixi run -- {user_cmd}"
-    body = f"cd {WORKSPACE_ROOT} && {pixi_part}"
+    body = f"cd {REPO_ROOT} && {pixi_part}"
     exports = _gui_env_exports()
     if exports:
         body = f"{exports}; {body}"

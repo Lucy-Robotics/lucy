@@ -23,7 +23,7 @@ from firmware_log import get_logger
 
 log = get_logger()
 
-FIRMWARE_ROOT = Path(__file__).resolve().parents[1] / "src" / "lucy_embedded_firmware"
+FIRMWARE_ROOT = Path(__file__).resolve().parents[2] / "modules" / "backend" / "firmware"
 # Not compiling yet (see the TODO in firmwares/rp2040/build.rs).
 SKIPPED_CRATES = {"builder"}
 HOST_FIRMWARES = ["linux", "mcu_bridge"]

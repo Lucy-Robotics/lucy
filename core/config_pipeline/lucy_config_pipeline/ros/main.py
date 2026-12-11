@@ -14,23 +14,24 @@ from ..core.pipeline.models import PipelinePaths
 
 
 def _infer_robot_source_root(robot_package: str, share_dir: Path) -> Path:
-    cwd_candidate = Path.cwd() / "src" / robot_package
+    cwd_candidate = Path.cwd() / "robots" / robot_package
     if cwd_candidate.is_dir():
         return cwd_candidate
 
     for p in share_dir.parents:
         if p.name == "install":
-            src_candidate = p.parent / "src" / robot_package
+            src_candidate = p.parent / "robots" / robot_package
             if src_candidate.is_dir():
                 return src_candidate
     return share_dir
 
 
 def _find_workspace_src(robot_root: Path) -> Path:
+    """Repo root (the parent of robots/): firmware.source_dir resolves inside it."""
     for p in robot_root.parents:
-        if p.name == "src":
-            return p
-    raise RuntimeError(f"cannot infer workspace src from {robot_root}")
+        if p.name == "robots":
+            return p.parent
+    raise RuntimeError(f"cannot infer the repo root from {robot_root}")
 
 
 def _resolve_paths(robot_package: str, config_dir: str) -> PipelinePaths:

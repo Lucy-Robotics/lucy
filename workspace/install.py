@@ -45,7 +45,7 @@ from host.system_ros import drop_system_ros, system_ros_notice  # noqa: E402
 from host.unlinked_write import write_text_unlinked  # noqa: E402
 from macos import linker as macos_linker  # noqa: E402
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]  # repo root: pixi.toml, .env, build/install/log
 
 MIN_PIXI_VERSION = "0.78.0"
 BUILD_ARTIFACT_DIRS = ("build", "install", "log")
@@ -746,7 +746,7 @@ def build_local_realsense_optional(
         log("RealSense: LUCY_BUILD_REALSENSE set but the local build is Linux-only; skipping.")
         return
     log("LUCY_BUILD_REALSENSE enabled - building librealsense locally ...")
-    script = Path(project_root) / "scripts" / "build_local_realsense.sh"
+    script = Path(project_root) / "workspace" / "scripts" / "build_local_realsense.sh"
     run_command(["bash", str(script)], cwd=str(project_root))
 
 
@@ -797,7 +797,7 @@ def warm_up_macos_first_launch(
     if sys.platform != "darwin" or env_flag("LUCY_SKIP_WARM_UP"):
         return
     log("Warming up the first launch (macOS checks every new library once) ...")
-    run_command(["pixi", "run", "python", "scripts/macos/warm_up.py"],
+    run_command(["pixi", "run", "python", "workspace/scripts/macos/warm_up.py"],
                 check=False, cwd=str(project_root))
 
 

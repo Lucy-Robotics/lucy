@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Start the Lucy stack (ROS 2 Jazzy + Control Center launcher) via Pixi.
 #
-# Prerequisite: python3 install.py
+# Prerequisite: python3 workspace/install.py
 #
 # Usage:
 #   ./launch_lucy.sh                tmux + Control Center launcher (default)
@@ -12,20 +12,21 @@
 # panel running in background; you launch the ROS stack yourself (handy commands are printed).
 #
 # Ports published on the host: rosbridge 9090, control panel PORT_CONTROL_PANEL (defaults to
-# VITE_PORT from src/lucy_control_panel/.env, else 4004). Vite proxies /rosbridge to the bridge.
+# VITE_PORT from control_panel/.env, else 4004). Vite proxies /rosbridge to the bridge.
 #
 
 set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"  # .env, install/, control_panel/
 cd "$SCRIPT_DIR"
 
 # Prefer user-local Pixi (official installer) over distro/nix packages.
 export PATH="${HOME}/.pixi/bin:${PATH}"
 
-if [ -f "$SCRIPT_DIR/.env" ]; then
+if [ -f "$REPO_ROOT/.env" ]; then
   set -a
   # shellcheck disable=SC1091
-  source "$SCRIPT_DIR/.env"
+  source "$REPO_ROOT/.env"
   set +a
 fi
 
@@ -56,7 +57,7 @@ resolve_host_port() {
 }
 
 vite_listen_port_from_envfile() {
-  local f="$SCRIPT_DIR/src/lucy_control_panel/.env"
+  local f="$REPO_ROOT/control_panel/.env"
   local raw val
   [[ -f "$f" ]] || return 1
   raw=$(grep -E '^[[:space:]]*VITE_PORT[[:space:]]*=' "$f" | tail -1 2>/dev/null || true)
@@ -71,7 +72,7 @@ vite_listen_port_from_envfile() {
 }
 
 vite_scheme_from_envfile() {
-  local f="$SCRIPT_DIR/src/lucy_control_panel/.env"
+  local f="$REPO_ROOT/control_panel/.env"
   local raw val
   [[ -f "$f" ]] || { echo "http"; return; }
   raw=$(grep -E '^[[:space:]]*VITE_HTTPS[[:space:]]*=' "$f" | tail -1 2>/dev/null || true)
@@ -90,14 +91,14 @@ vite_scheme_from_envfile() {
 if ! command -v pixi &>/dev/null; then
   {
     echo "pixi not found (looked in ~/.pixi/bin and PATH)."
-    echo "Run:  python3 install.py   which installs pixi, or install it by hand:"
+    echo "Run:  python3 workspace/install.py   which installs pixi, or install it by hand:"
     echo "      curl -fsSL https://pixi.sh/install.sh | bash"
   } >&2
   exit 1
 fi
 
-if [[ ! -f "$SCRIPT_DIR/install/setup.bash" && ! -f "$SCRIPT_DIR/install/setup.bat" ]]; then
-  echo "Workspace not built. Run python3 install.py or Install in Lucy.py" >&2
+if [[ ! -f "$REPO_ROOT/install/setup.bash" && ! -f "$REPO_ROOT/install/setup.bat" ]]; then
+  echo "Workspace not built. Run python3 workspace/install.py or Install in Lucy.py" >&2
   exit 1
 fi
 
@@ -201,7 +202,7 @@ case "$(uname -s)" in
     {
       echo "tmux not found: the Lucy launcher needs it on Linux/macOS."
       echo "Install it with:  pixi global install tmux"
-      echo "            (or:  python3 install.py, which offers to install it)"
+      echo "            (or:  python3 workspace/install.py, which offers to install it)"
       echo "Without tmux:     ./launch_lucy.sh --shell   or   --headless <cmd>"
     } >&2
     exit 1

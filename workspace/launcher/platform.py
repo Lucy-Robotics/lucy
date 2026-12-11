@@ -8,7 +8,7 @@ from pathlib import Path
 from .constants import (
     LUCY_WS_MARKER,
     PIXI_ENV_MARKER,
-    WORKSPACE_ROOT,
+    REPO_ROOT,
     _norm_path,
 )
 
@@ -174,7 +174,7 @@ def process_workspace_markers(pid: int) -> bool:
     ):
         if path_in_text(env.get(key, "")):
             return True
-    if env.get("PIXI_PROJECT_NAME") == WORKSPACE_ROOT.name:
+    if env.get("PIXI_PROJECT_NAME") == REPO_ROOT.name:
         return True
     return False
 

@@ -14,11 +14,11 @@
 # lucy.launch.py picks the installed robot package itself.
 
 set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=scripts/nix_gl_env.sh
-source "${ROOT}/scripts/nix_gl_env.sh"
+source "${ROOT}/workspace/scripts/nix_gl_env.sh"
 # shellcheck source=scripts/dds_env.sh
-source "${ROOT}/scripts/dds_env.sh"
+source "${ROOT}/workspace/scripts/dds_env.sh"
 ROBOT_ARGS=()
 if [[ -n "${LUCY_ROBOT_PACKAGE:-}" ]]; then
   ROBOT_ARGS=("robot_package:=${LUCY_ROBOT_PACKAGE}")

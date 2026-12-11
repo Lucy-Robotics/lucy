@@ -14,9 +14,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+ROOT = Path(__file__).resolve().parents[2]  # repo root
+WS = ROOT / "workspace"  # import root of install.py
+if str(WS) not in sys.path:
+    sys.path.insert(0, str(WS))
 
 from install import msvc_available, msvc_environment  # noqa: E402
 
