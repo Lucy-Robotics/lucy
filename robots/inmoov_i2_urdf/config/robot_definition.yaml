@@ -1,3 +1,8 @@
+# InMoov i2 robot definition: wiring, servo types and mounting, plus the stock
+# physical limits (offset, limit_min, limit_max, default) that seed
+# ~/.local/share/lucy/robots/inmoov_i2_urdf/hardware/active.yaml, where the LCP edits them.
+# Everything derived from that file is generated in ~/.cache/lucy.
+
 version: 1
 robot_name: inmoov
 generated_files:

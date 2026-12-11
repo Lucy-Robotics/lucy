@@ -1,17 +1,20 @@
 # Hardware mapping (YAML)
 
-`config/hardware/active.yaml` is the **single source of truth** for Lucy hardware: RP2040 boards, actuators, and finger pressure sensors. The **`lucy_config_generator`** package ([`core/config_generator`](../../../core/config_generator/README.md)) reads this file and emits firmware C, `description/ros2_control/inmoov_ros2_control.xacro`, and `config/controllers.yaml`.
+The active hardware preset (`~/.local/share/lucy/robots/inmoov_i2_urdf/hardware/active.yaml`) is the **single source of truth** for Lucy hardware: RP2040 boards, actuators, and finger pressure sensors. The **`lucy_config_generator`** package ([`core/config_generator`](../../../core/config_generator/README.md)) reads this file and emits firmware C, `inmoov_ros2_control.xacro`, `controllers.yaml` and the Gazebo files into `~/.cache/lucy/robots/inmoov_i2_urdf/` (safe to delete: launches regenerate it). This package never gets written to: its `config/robot_definition.yaml` seeds the hardware directory on first start, and again, without merging, when the definition changes. The directory, its overrides and how to start over are in the [config pipeline README](../../../core/config_pipeline/README.md).
 
 For the i2 boards and wiring, see [inmoov_i2.md](inmoov_i2.md).
 
 ## Layout
 
+Under `~/.local/share/lucy/robots/<package>/hardware/`:
+
 | Path | Role |
 |------|------|
-| `config/hardware/active.yaml` | Active mapping used for generation and validation |
-| `config/hardware/active_meta.yaml` | `{ name, activated_at }` for the active slot; optional `{ flashed_name, flashed_at }` after a successful pipeline flash |
-| `config/hardware/configs/*.yaml` | Named presets (e.g. `default.yaml` mirrors the last activated snapshot) |
-| `config/hardware/backups/` | Automatic backups before activation |
+| `active.yaml` | Active mapping used for generation and validation |
+| `active.yaml` → `definition:` | `{ package, hash }` of the robot definition it was seeded from |
+| `active.yaml` → `meta:` | `{ name, activated_at }` for the active slot; optional `{ flashed_name, flashed_at }` after a successful pipeline flash |
+| `configs/*.yaml` | Named presets (`default.yaml` follows this package's `config/robot_definition.yaml`) |
+| `backups/` | Automatic backups before activation |
 
 ## Top-level keys
 
@@ -33,7 +36,7 @@ They are **not** the same as the LCP slider’s joint-space meaning unless `offs
 
 ## URDF `<limit>` (joint-space envelope)
 
-Each `urdf_joint` has `<limit lower="…" upper="…"/>` in the URDF (radians). **`lucy_config_generator`** copies those onto each actuated joint’s ros2_control position **command_interface** as `<param name="min">` / `<param name="max">` in `description/ros2_control/inmoov_ros2_control.xacro`. **LucySystemHardware** (hardware backend and emulator) clamps `hw_commands_` to that envelope before converting to actuator degrees, so MoveIt, teleop, CLI, and the LCP can command past the URDF wall in the UI but the stack stops at the realized angle. `/joint_states` reports the clamped joint position.
+Each `urdf_joint` has `<limit lower="…" upper="…"/>` in the URDF (radians). **`lucy_config_generator`** copies those onto each actuated joint’s ros2_control position **command_interface** as `<param name="min">` / `<param name="max">` in the generated `inmoov_ros2_control.xacro` (`~/.cache/lucy`). **LucySystemHardware** (hardware backend and emulator) clamps `hw_commands_` to that envelope before converting to actuator degrees, so MoveIt, teleop, CLI, and the LCP can command past the URDF wall in the UI but the stack stops at the realized angle. `/joint_states` reports the clamped joint position.
 
 **Gazebo** uses stock **`gz_ros2_control/GazeboSimSystem`**, which does **not** apply those `min`/`max` params in `write()`: only **LucySystemHardware** enforces the ros2_control URDF envelope today. Gazebo may still respect joint limits from the spawned model/physics depending on how the world is built; that is separate from ros2_control clamping. After changing generated limits for the hardware backend or the emulator, reload the control stack; for Gazebo topology changes, **restart Gazebo** so `gz_ros2_control` reloads the URDF.
 
@@ -76,6 +79,6 @@ After generation, `lucy_config_pipeline` calls **`/lucy_control/restart`** so th
 
 ## Editing
 
-1. Edit `config/hardware/active.yaml` (or a copy under `configs/`).
+1. Edit a preset from the control panel, or `hardware/active.yaml` (or a copy under `configs/`) directly.
 2. Run validation (`colcon test --packages-select inmoov_i2_urdf`) and the generator when implemented.
-3. Re-commit generated artifacts (`description/ros2_control/inmoov_ros2_control.xacro`, `config/controllers.yaml`) after regeneration.
+3. To change this package's definition, edit `config/robot_definition.yaml`. Nothing generated is committed; the next launch reseeds `active.yaml` and regenerates `~/.cache/lucy`.

@@ -22,28 +22,25 @@ inmoov_i2_urdf/
 │   ├── rviz.launch.py           # RViz2 only (used by lucy_bringup)
 │   └── rviz_standalone.launch.py # RViz2 only (manual second-terminal use)
 ├── config/
-│   ├── controllers.yaml         # controller_manager + named controllers
 │   ├── control.launch.yaml      # defaults for control.launch.py
-│   ├── inmoov_rviz.rviz         # RViz layout (visual + collision overlay)
-│   └── hardware/
-│       ├── active.yaml          # single source of truth for the live mapping
-│       ├── active_meta.yaml     # which preset is active + flash metadata
-│       └── configs/             # named presets (default / sim / dated snapshots)
+│   ├── robot_definition.yaml    # boards, actuators, sensors, stock limits; seeds active.yaml
+│   └── inmoov_rviz.rviz         # RViz layout (visual + collision overlay)
 ├── description/
 │   ├── urdf/inmoov.urdf.xacro                    # top-level entry
 │   ├── robot_description/
 │   │   ├── urdf/properties.xacro                 # model_scale
 │   │   ├── urdf/robot_description.urdf.xacro     # links, joints, visuals, collisions, materials
 │   │   └── meshes/{full,light}/*.glb              # compressed GLBs of the i2 visual OBJ + collision STL meshes (CC BY-NC, see LICENSE-ASSETS.md)
-│   ├── ros2_control/
-│   │   └── inmoov_ros2_control.xacro             # hardware interfaces (hardware, emulator)
 │   └── gazebo/
-│       ├── inmoov_gazebo_physics.xacro           # static / friction / self_collide (sim only)
-│       ├── gazebo.xacro                          # generated gz_ros2_control plugin + camera sensors (sim only)
-│       └── gazebo_bridge.yaml                    # generated ros_gz_bridge topic map (sim only)
+│       └── inmoov_gazebo_physics.xacro           # static / friction / self_collide (sim only)
 ├── worlds/default.sdf       # minimal world used by gazebo.launch.py
 └── test/                    # pytest suite (xacro smoke, YAML, collisions, joint limits)
 ```
+
+**Per-robot state** lives outside the package: the active preset (single source of truth, limits
+edited in the control panel) in `~/.local/share/lucy/robots/inmoov_i2_urdf/hardware/active.yaml`, and the
+generated ros2_control xacro, controllers, Gazebo plugin and bridge map in
+`~/.cache/lucy/robots/inmoov_i2_urdf/generated/`. Launches regenerate the cache when `active.yaml` changes.
 
 **Install**: `launch/`, `config/`, `description/`, `docs/`, `worlds/` install to `share/inmoov_i2_urdf/`. The combo launches resolve defaults from `get_package_share_directory("inmoov_i2_urdf")`; override only for custom trees.
 
@@ -141,7 +138,7 @@ The repository CI (`.github/workflows/ci.yml`) runs these tests when `robots/` c
 |-----|---------|
 | This file | Package scope, build, launches, integration points |
 | [**`docs/DEVELOPER.md`**](docs/DEVELOPER.md) | **Editing the URDF**, calibration workflow (collisions + joint limits), xacro architecture, scripts, extension checklist |
-| [`docs/hardware_mapping.md`](docs/hardware_mapping.md) | Schema for `config/hardware/active.yaml` (boards, actuators, calibration fields) |
+| [`docs/hardware_mapping.md`](docs/hardware_mapping.md) | Schema for `config/robot_definition.yaml` and the active preset (boards, actuators, calibration fields) |
 | [`docs/inmoov_i2.md`](docs/inmoov_i2.md) | i2 model source, boards and wiring |
 | [`core/README.md`](../../core/README.md) | Lucy bringup, hardware plugin, config pipeline |
 | [Repository README](../../README.md) | Install, launch, robot selection |

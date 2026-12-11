@@ -48,12 +48,11 @@ def _default_paths():
     return (
         str(description / "urdf" / "inmoov.urdf.xacro"),
         str(description),
-        str(root / "config" / "controllers.yaml"),
     )
 
 
 def generate_launch_description():
-    default_urdf, default_base, default_controllers = _default_paths()
+    default_urdf, default_base = _default_paths()
     default_rviz = os.path.join(
         get_package_share_directory("inmoov_i2_urdf"),
         "config",
@@ -70,11 +69,6 @@ def generate_launch_description():
         default_value=default_base,
         description="Description root (meshes, ros2_control paths)",
     )
-    controllers_yaml_arg = DeclareLaunchArgument(
-        "controllers_yaml",
-        default_value=default_controllers,
-        description="controllers.yaml for ros2_control xacro include",
-    )
     rviz_config_arg = DeclareLaunchArgument(
         "rviz_config",
         default_value=default_rviz,
@@ -89,7 +83,6 @@ def generate_launch_description():
 
     urdf_path = LaunchConfiguration("urdf_path")
     base_path = LaunchConfiguration("base_path")
-    controllers_yaml = LaunchConfiguration("controllers_yaml")
 
     # Force value_type=str so ROS 2 launch does not try to YAML-parse
     # the xacro output. The URDF starts with `<?xml ...>`, which the YAML
@@ -102,9 +95,7 @@ def generate_launch_description():
                 " base_path:=",
                 base_path,
                 " use_gazebo_sim:=false",
-                " use_mock_hardware:=true",
-                " controller_config:=",
-                controllers_yaml,
+                # No ros2_control_dir: the bare description, no ros2_control block.
             ]
         ),
         value_type=str,
@@ -139,7 +130,6 @@ def generate_launch_description():
         [
             urdf_path_arg,
             base_path_arg,
-            controllers_yaml_arg,
             rviz_config_arg,
             jsp_gui_arg,
             robot_state_publisher,
