@@ -250,7 +250,9 @@ def mega_flash_lock(serial: str):
     resets), so wait longer than that before avrdude opens it.
     """
     lock = Path(f"/tmp/.lucy_mcu_flashing_{serial}")
-    lock.parent.mkdir(exist_ok=True)  # no /tmp on Windows; the bridge reads the same path
+    lock.parent.mkdir(
+        exist_ok=True
+    )  # no /tmp on Windows; the bridge reads the same path
     lock.touch()
     try:
         time.sleep(3.0)
