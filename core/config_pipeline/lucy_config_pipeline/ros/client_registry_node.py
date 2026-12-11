@@ -303,7 +303,7 @@ def main() -> None:  # pragma: no cover
 
     rclpy.init()
     bootstrap = rclpy.create_node("lucy_client_registry_bootstrap")
-    robot_package = bootstrap.declare_parameter("robot_package", "thais_urdf").value
+    robot_package = bootstrap.declare_parameter("robot_package", "so_arm101_urdf").value
     config_dir = bootstrap.declare_parameter("config_dir", "").value
     bootstrap.destroy_node()
     store = open_store(_resolve_paths(robot_package, config_dir))

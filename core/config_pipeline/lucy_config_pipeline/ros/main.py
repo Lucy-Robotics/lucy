@@ -57,7 +57,7 @@ def main() -> None:
     rclpy.init()
 
     bootstrap = rclpy.create_node("lucy_config_pipeline_bootstrap")
-    bootstrap.declare_parameter("robot_package", "thais_urdf")
+    bootstrap.declare_parameter("robot_package", "so_arm101_urdf")
     bootstrap.declare_parameter("config_dir", "")
     robot_package = (
         bootstrap.get_parameter("robot_package").get_parameter_value().string_value

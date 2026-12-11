@@ -12,7 +12,7 @@ except ImportError:
 
 LinkRow = namedtuple("LinkRow", "name url")
 
-ADD_ROBOT = LinkRow("Add yours", "https://github.com/Lucy-Robotics/lucy_ws")
+ADD_ROBOT = LinkRow("Add yours", "https://github.com/Lucy-Robotics/lucy")
 ADD_INTERFACE = LinkRow(
     "Add yours",
     "https://docs.lucy-robotics.com/share/p1x9ikjkhf/p/"

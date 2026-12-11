@@ -254,7 +254,7 @@ def main() -> None:  # pragma: no cover
     robot_root = Path(".")
     urdf, base = robot_description_paths(robot_root)
     node = ConfigServicesNode(
-        robot_package="thais_urdf",
+        robot_package="so_arm101_urdf",
         config_store=ConfigStore(Path(".")),
         urdf_xacro=urdf,
         base_path=base,

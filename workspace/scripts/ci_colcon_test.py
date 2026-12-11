@@ -4,7 +4,6 @@ CI-friendly colcon test.
 
 Features:
 - Stable package skips.
-- Automatically skips thais_urdf when present.
 - Disables pytest plugin autoloading.
 - Forwards additional arguments to colcon test.
 - Dumps colcon test results on failure.
@@ -51,12 +50,7 @@ def run(command: list[str], *, check: bool = False) -> subprocess.CompletedProce
 
 def get_skipped_packages() -> list[str]:
     """Return packages that should be excluded from testing."""
-    skip = list(BASE_SKIP)
-
-    if (ROOT / "src" / "thais_urdf").is_dir():
-        skip.append("thais_urdf")
-
-    return skip
+    return list(BASE_SKIP)
 
 
 def tail_file(path: Path, lines: int) -> None:

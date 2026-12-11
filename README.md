@@ -1,10 +1,7 @@
 # Lucy ROS 2 workspace (Jazzy)
 
-[![CI: dev](https://github.com/Lucy-Robotics/lucy_ws/actions/workflows/install-and-launch.yml/badge.svg?branch=dev)](https://github.com/Lucy-Robotics/lucy_ws/actions/workflows/install-and-launch.yml?query=branch%3Adev)
-[![CI: master](https://github.com/Lucy-Robotics/lucy_ws/actions/workflows/install-and-launch.yml/badge.svg?branch=master)](https://github.com/Lucy-Robotics/lucy_ws/actions/workflows/install-and-launch.yml?query=branch%3Amaster)
-[![codecov](https://codecov.io/gh/Lucy-Robotics/lucy_ws/branch/master/graph/badge.svg)](https://codecov.io/gh/Lucy-Robotics/lucy_ws)
-[![release](https://img.shields.io/github/v/release/Lucy-Robotics/lucy_ws)](https://github.com/Lucy-Robotics/lucy_ws/releases)
-[![license](https://img.shields.io/github/license/Lucy-Robotics/lucy_ws)](LICENSE)
+[![release](https://img.shields.io/github/v/release/Lucy-Robotics/lucy)](https://github.com/Lucy-Robotics/lucy/releases)
+[![license](https://img.shields.io/github/license/Lucy-Robotics/lucy)](LICENSE)
 [![Discord](https://img.shields.io/discord/1272611839775084564?label=Discord&logo=discord&logoColor=white&color=5865F2)](https://discord.com/invite/g4KNZ3eeBd)
 
 Workspace bringup for the Lucy / InMoov humanoid. ROS 2 Jazzy, Gazebo, RViz, and the web control panel run **natively** via [Pixi](https://pixi.prefix.dev/) and [RoboStack](https://robostack.github.io/).
@@ -27,19 +24,21 @@ GUI apps (RViz, Gazebo, rqt) are native. Platform-specific notes (Wayland, AirPl
 **Clone (recommended):**
 
 ```bash
-git clone https://github.com/Lucy-Robotics/lucy_ws.git
-cd lucy_ws
+git clone https://github.com/Lucy-Robotics/lucy.git
+cd lucy
 ```
 
-**Or** download the ZIP from GitHub (**Code → Download ZIP**), extract, and `cd lucy_ws`.
+**Or** download the ZIP from GitHub (**Code → Download ZIP**), extract, and `cd lucy`. Update (`git pull`) needs a clone.
 
 ## Quickstart
 
 ### Linux / macOS
 
 ```bash
-python3 Lucy.py
+python3 workspace/Lucy.py      # installs on first run, then opens the Control Center
 ```
+
+Or install without the menu: `python3 workspace/install.py`.
 
 **NixOS:** enable [nix-ld](https://github.com/nix-community/nix-ld) so Pixi/RoboStack conda binaries can load the host dynamic linker:
 
@@ -56,7 +55,7 @@ For Gazebo/RViz GL, also see the [NixOS notes](docs/developer_lucy_packages.md#p
 
 ### Windows
 
-`Lucy-Setup.exe` is built from [Lucy-Windows-Installer](https://github.com/Lucy-Robotics/Lucy-Windows-Installer).
+`Lucy-Setup.exe` is built from [apps/windows](apps/windows).
 
 Keep the workspace in a path **without spaces**. Pixi console scripts (colcon, pytest, ROS 2 nodes) embed the interpreter path unquoted and cannot start from one.
 Pixi resolves **`win-64`** on Windows-on-ARM too. `pixi.lock` has no `win-arm64`.

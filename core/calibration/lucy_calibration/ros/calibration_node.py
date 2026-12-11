@@ -58,7 +58,7 @@ class CalibrationNode(Node):
 
     def __init__(self) -> None:
         super().__init__("lucy_calibration")
-        self.declare_parameter("robot_package", "thais_urdf")
+        self.declare_parameter("robot_package", "so_arm101_urdf")
         self.declare_parameter("config_dir", "")
         # Fail-safe default: the simulated arm must be asked for, never fallen into.
         self.declare_parameter("real", True, ParameterDescriptor(dynamic_typing=True))

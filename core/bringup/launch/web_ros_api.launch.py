@@ -145,7 +145,7 @@ def _derive_real(context):
 def generate_launch_description():
     robot_package_arg = DeclareLaunchArgument(
         "robot_package",
-        default_value="thais_urdf",
+        default_value="so_arm101_urdf",
         description=(
             "Robot package share used for hardware YAML paths "
             "in lucy_config_pipeline"
