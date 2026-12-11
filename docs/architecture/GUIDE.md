@@ -1,6 +1,6 @@
 # Architecture documentation guide
 
-Conventions for Lucy architecture docs across **`lucy_ws`** and package repos.
+Conventions for the Lucy architecture docs.
 Follow this guide when **adding or editing** schematics.
 
 **Index (schematics):** [README.md](./README.md)
@@ -9,10 +9,10 @@ Follow this guide when **adding or editing** schematics.
 
 | Choice | Rule |
 |--------|------|
-| Source of truth | Mermaid embedded in Markdown under `docs/architecture/` (or package equivalent) |
+| Source of truth | Mermaid embedded in Markdown under `docs/architecture/` (or a folder's own `docs/architecture/`) |
 | Review | Same PR as the code change |
-| Layers | **System** (`lucy_ws`) → **Package** → **Component** - one concern per diagram |
-| External actors | Always named on system diagrams (`lucy_control_panel` / Browser, `MCU`, `Actuators`, `Cameras`, `Gazebo`) |
+| Layers | **System** (the repo) → **Package** → **Component**, one concern per diagram |
+| External actors | Always named on system diagrams (`control_panel` / Browser, `MCU`, `Actuators`, `Cameras`, `Gazebo`) |
 | Non-canonical | Draw.io / Figma / PNG / slides are exports or sketches only - never the source of truth |
 
 ## UML ↔ Mermaid mapping (required)
@@ -41,7 +41,7 @@ Replace `Component` / the parenthetical with the matching UML kind and a short s
 ## UML-style conventions in Mermaid
 
 - **Actors / external systems:** Outside the system (or package) boundary subgraph; capital noun names (`Browser`, `MCU`).
-- **Components:** Package id or PascalCase (`lucy_ros_packages`); no implementation detail on system diagrams.
+- **Components:** Folder, package id or PascalCase (`core`, `lucy_bringup`); no implementation detail on system diagrams.
 - **Connectors:** Labeled edges with protocol or artifact (`"USB CDC Modbus RTU"`, `"active.yaml"`). Solid `-->` for runtime; dotted `-.->` for generate / build / config.
 - **Boundary:** One subgraph = one UML component (or system) boundary.
 - **Stereotypes:** Optional rare text tags in labels (`«firmware»`, `«robot»`).
@@ -82,13 +82,13 @@ Replace `Component` / the parenthetical with the matching UML kind and a short s
 
 | Layer | Location | Owns |
 |-------|----------|------|
-| Index | [`README.md`](./README.md) | Entry point - schematics + link to this guide |
+| Index | [`README.md`](./README.md) | Entry point: schematics + link to this guide |
 | System | [`overview.md`](overview.md) | Full Lucy schematic (browser, packages, MCU, peripherals) |
 | Conventions | This guide | UML ↔ Mermaid rules |
-| Package | `<repo>/docs/architecture/` | Component-level flows inside that package |
-| Robot schema | `<robot>/docs/hardware_mapping.md` | YAML schema only - **no** system charts |
+| Package | `docs/core/architecture/`, `<folder>/docs/architecture/` | Component-level flows inside that package |
+| Robot schema | `robots/<robot>/docs/hardware_mapping.md` | YAML schema only, **no** system charts |
 
-**One system Mermaid only** - in [`overview.md`](overview.md). Package repos link up; they must not copy the system chart.
+**One system Mermaid only**, in [`overview.md`](overview.md). Package docs link up; they must not copy the system chart.
 
 ## Keep-updated rules
 

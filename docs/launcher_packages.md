@@ -1,14 +1,14 @@
 ### Adding a New Package to the Launcher
 
-The launcher's configuration is entirely driven by the `launcher_config.json` file. To add a new package, tool, or modifier, you just need to add a new JSON object to the `packages` list in this file.
+The launcher's configuration is entirely driven by [workspace/config/launcher_config.json](../workspace/config/launcher_config.json). To add a new package, tool, or modifier, you just need to add a new JSON object to the `packages` list in this file.
 
-### Local launcher overrides (`config/launcher_config.json.local`)
+### Local launcher overrides (`workspace/config/launcher_config.json.local`)
 
-To customize the launcher package list (add experimental tools, tweak commands, or hide entries) without editing the tracked `config/launcher_config.json`, create **`config/launcher_config.json.local`**. When present it is used instead of `launcher_config.json` by the launcher (`python -m launcher` or `python launcher.py`), and it is gitignored so overrides are never committed.
+To customize the launcher package list (add experimental tools, tweak commands, or hide entries) without editing the tracked `workspace/config/launcher_config.json`, create **`workspace/config/launcher_config.json.local`** (start from [launcher_config.json.local.example](../workspace/config/launcher_config.json.local.example)). When present it is used instead of `launcher_config.json` by the launcher and by Lucy.exe, and it is gitignored so overrides are never committed.
 
 Use the same structure as `launcher_config.json` - copy the file and edit as needed, or include only the `packages` entries you want to change if you prefer a full replacement (the local file replaces the tracked file entirely, it is not merged).
 
-Delete the file to fall back to the tracked `config/launcher_config.json`.
+Delete the file to fall back to the tracked `workspace/config/launcher_config.json`.
 
 For example, if you wanted to add an `rqt_graph` tool, you would append this to the `packages` array:
 
@@ -27,7 +27,7 @@ For example, if you wanted to add an `rqt_graph` tool, you would append this to 
 
 ### Configuration Fields Explained
 
-Every package entry in `config/launcher_config.json` uses the following fields to dictate how it behaves in the launcher:
+Every package entry in `workspace/config/launcher_config.json` uses the following fields to dictate how it behaves in the launcher:
 
 | Field | Type | Description |
 | :--- | :--- | :--- |
@@ -38,14 +38,14 @@ Every package entry in `config/launcher_config.json` uses the following fields t
 | `dependencies` | `array` of `strings` | A list of `id`s that must be enabled before this package can be toggled on. The launcher will block you and show a warning if dependencies are missing. |
 | `conflicts` | `array` of `strings` | A list of `id`s that cannot run alongside this package. Toggling this package on will automatically toggle the conflicting packages off. |
 | `command` | `string` or `object` | The shell command to execute. <br> - **For `"core"`**: The base command (e.g. `ros2 launch ...`). <br> - **For `"modifier"`**: The argument string appended to the core command. <br> - **For `"interface"` / `"tool"`**: A simple string executed in a new tmux window, or a complex object containing `"start"`, `"stop"`, and `"is_running"` shell commands for custom background handling (like the web control panel). |
-| `default_on` | `boolean` | If set to `true`, the package will be selected by default when the launcher boots up (currently unused as the launcher loads an empty initial state, but available for future functionality). |
+| `default_on` | `boolean` | If `true`, the entry starts selected (`robot_inmoov` uses it to make InMoov the default robot). |
 | `readiness_check` | `string` | Optional shell command that exits 0 when the package or modifier is ready and running. |
 | `exit_check` | `string` | Optional shell command returning the exit code of an underlying process (e.g. `cat /tmp/.lucy_real_hardware_status 2>/dev/null`), enabling immediate crash detection without a tmux window. |
 | `readiness_timeout` | `integer` | Timeout in seconds before an unready package is considered crashed (default: 30s). |
 
 ### Under the Hood (`launcher` and `launch_lucy.sh`)
 
-When you run `./launch_lucy.sh`:
+When you run `workspace/launch_lucy.sh` (what **Launch** in `Lucy.py` does):
 
 1. It ensures the workspace is built (`install/setup.bash` exists).
 2. On Linux/macOS with **host tmux**, it starts or attaches to a **tmux** session named `lucy_ws_0`.
@@ -67,7 +67,7 @@ The **ROS domain ID** row under the launch targets picks the DDS domain of the s
 
 ### Several Control Centers on one machine
 
-Running `./launch_lucy.sh` while a Control Center is already shown in a terminal starts a **second instance** next to it instead of joining it (a detached one is re-attached, as before):
+Running `workspace/launch_lucy.sh` while a Control Center is already shown in a terminal starts a **second instance** next to it instead of joining it (a detached one is re-attached, as before):
 
 | | first | second | third |
 |---|---|---|---|
@@ -76,13 +76,13 @@ Running `./launch_lucy.sh` while a Control Center is already shown in a terminal
 | rosbridge port | 9090 | 9091 | 9092 |
 | control panel port | 4004 | 4005 | 4006 |
 
-The TUI title shows the instance's session, e.g. *Lucy Launch Screen (lucy_ws_0)*, *Lucy Launch Screen (lucy_ws_1)*; `tmux attach -t lucy_ws_1` gets back to it. Each instance (ws) has its own state in `~/.local/state/lucy/<ws>/` (selection, modifiers), ready markers and `GZ_PARTITION`, and its processes carry `LUCY_TMUX_SESSION=<session>`: readiness checks (`scripts/instance_pgrep.sh`), core teardown and orphan cleanup only look at their own instance, so quitting one leaves the others running. `python3 Lucy.py -ws 2` (or `LUCY_TMUX_SESSION=lucy_ws_2 ./launch_lucy.sh`) pins the instance instead of taking the next free one. Pidfiles are shared by all instances on the host (`~/.local/state/lucy/launcher.<ws>.pid`): each one reads the others' ROS domains from them.
+The TUI title shows the instance's session, e.g. *Lucy Launch Screen (lucy_ws_0)*, *Lucy Launch Screen (lucy_ws_1)*; `tmux attach -t lucy_ws_1` gets back to it. Each instance (ws) has its own state in `~/.local/state/lucy/<ws>/` (selection, modifiers), ready markers and `GZ_PARTITION`, and its processes carry `LUCY_TMUX_SESSION=<session>`: readiness checks (`workspace/scripts/instance_pgrep.sh`), core teardown and orphan cleanup only look at their own instance, so quitting one leaves the others running. `python3 workspace/Lucy.py -ws 2` (or `LUCY_TMUX_SESSION=lucy_ws_2 workspace/launch_lucy.sh`) pins the instance instead of taking the next free one. Pidfiles are shared by all instances on the host (`~/.local/state/lucy/launcher.<ws>.pid`): each one reads the others' ROS domains from them.
 
-Processes started by hand (`pixi run core`) belong to the first instance. Local `launcher_config.json.local` files should use `bash scripts/instance_pgrep.sh` instead of `pgrep` in their readiness checks.
+Processes started by hand (`pixi run core`) belong to the first instance. Local `launcher_config.json.local` files should use `bash scripts/instance_pgrep.sh` instead of `pgrep` in their readiness checks (commands run from `workspace/`).
 
 ### Stopping packages and exiting
 
-On **Linux and macOS**, services run in **tmux** windows. On **Windows** (Git Bash, no tmux), the same launcher TUI runs but process detection uses cross-platform logic; orphan cleanup is scoped to this workspace path so other projects are not affected.
+On **Linux and macOS**, services run in **tmux** windows. On **Windows**, Lucy.exe is the launcher and stops what it started when its window closes (see [apps/windows](../apps/windows/README.md)). The keys below are the TUI's.
 
 - **Q**, **X**, or **Esc** - prompts *Stop all processes and exit?*; on **y**, every running package is torn down, then workspace-scoped orphans are killed in a **single cleanup pass** (including **Gazebo `gz sim`**, which often appears as **ruby** in `top` because Pixi wraps it), then the tmux session ends.
 - Short-lived **`gz sim server`** / **`gz sim gui`** processes often have no workspace path in their command line; cleanup also checks **cwd**, **Pixi/Conda env**, and **`GZ_SIM_*`** variables so they are still reaped safely.

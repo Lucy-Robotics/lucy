@@ -7,10 +7,10 @@ conventions for authors live beside them in the [guide](GUIDE.md).
 
 | Doc | Content |
 |-----|---------|
-| [overview.md](overview.md) | **System** - Lucy workspace packages + external UI (`lucy_control_panel` / browser), MCU, peripherals |
-| [`lucy_ros_packages/docs/architecture/`](../../src/lucy_ros_packages/docs/architecture/) | Package-level charts (pipeline, SHM/Modbus) |
-| [`lucy_embedded_firmware/docs/architecture/`](../../src/lucy_embedded_firmware/docs/architecture/) | Package-level charts (board crates, banks) |
-| [`lucy_control_panel/docs/architecture/overview.md`](../../src/lucy_control_panel/docs/architecture/overview.md) | Package-level charts (UI container) |
+| [overview.md](overview.md) | **System**: repo folders + external UI (`control_panel` in the browser), MCU, peripherals |
+| [docs/core/architecture/](../core/architecture/README.md) | Core charts (pipeline, SHM/Modbus) |
+| [backends/hardware/docs/architecture/](../../backends/hardware/docs/architecture/README.md) | Firmware charts (board crates, banks) |
+| [control_panel/docs/architecture/overview.md](../../control_panel/docs/architecture/overview.md) | Control panel charts (UI container) |
 
 Robot package `docs/hardware_mapping.md` stays **schema-only** (no duplicate system charts).
 

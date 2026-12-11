@@ -1,55 +1,38 @@
-# Adding a robot URDF package to Lucy
+# Adding a robot to Lucy
 
-Guide for contributors who want to add a new robot description package
-(humanoid, arm, end effector, etc.) to the Lucy workspace.
+A robot is a ROS package under `robots/` plus an entry in the Control Center config. Use [so_arm101_urdf](../robots/so_arm101_urdf) as the minimal reference and [inmoov_urdf](../robots/inmoov_urdf) for a full humanoid.
 
-Use **`so_arm101_urdf`** as the newest minimal reference, and **`inmoov_urdf`** /
-**`thais_urdf`** for full humanoid examples.
+Related: [developer_lucy_packages.md](developer_lucy_packages.md), [launcher_packages.md](launcher_packages.md), [pixi_setup.md](pixi_setup.md).
 
-Related docs:
+## 1. What Lucy expects
 
-- [developer_lucy_packages.md](developer_lucy_packages.md) - workspace / Pixi / launch
-- [launcher_packages.md](launcher_packages.md) - Control Center package entries
-- [pixi_setup.md](pixi_setup.md) - dependencies
-- Package-level: `src/<robot>_urdf/docs/DEVELOPER.md`
+Bringup lists every installed package with a `launch/control.launch.py` and a `description/` folder as a robot package, selectable with `robot_package:=…`.
 
----
+| File | Purpose |
+|------|---------|
+| `launch/control.launch.py` | Starts the control stack through `lucy_control_supervisor` |
+| `description/` | Xacro tree and meshes |
+| `config/control.launch.yaml` | `urdf_path`, `base_path` and, for the hardware backend, `bridge` (`linux` or `mcu_bridge`) |
+| `config/robot_definition.yaml` | Boards, actuators, sensors, cameras and firmware: the robot's wiring, without calibration |
 
-## 1. What Lucy expects from a “robot package”
+Recommended: `gazebo.launch.py`, `joint_preview.launch.py`, `rviz.launch.py`, an RViz config, `worlds/default.sdf`, a xacro smoke test and `docs/DEVELOPER.md`.
 
-A package is selectable as `robot_package:=…` when it provides:
+Nothing generated is committed. At launch, Lucy seeds `~/.local/share/lucy/robots/<package>/hardware/active.yaml` from `robot_definition.yaml` (calibration then writes the limits there) and generates the ros2_control xacro, `controllers.yaml` and the Gazebo files into `~/.cache/lucy/robots/<package>/generated/`.
 
-| Required | Purpose |
-|----------|---------|
-| `launch/control.launch.py` | Real / mock control via `lucy_control_supervisor` |
-| `description/` | Xacro tree + meshes |
-| `config/control.launch.yaml` | Default `urdf_path`, `base_path`, `controllers_yaml` |
-| `config/hardware/active.yaml` | Boards, actuators, sensors for the config pipeline |
-| `config/controllers.yaml` | Controller manager params (usually **generated**) |
-
-Recommended extras: `gazebo.launch.py`, `joint_preview.launch.py`, RViz configs,
-`worlds/default.sdf`, xacro smoke tests, `docs/DEVELOPER.md`.
-
----
-
-## 2. Package layout (canonical)
+## 2. Layout
 
 ```text
-my_robot_urdf/
+robots/my_robot_urdf/
 ├── package.xml
 ├── CMakeLists.txt
-├── version.txt
 ├── description/
-│   ├── urdf/<entry>.urdf.xacro          # sole entry point
+│   ├── urdf/<entry>.urdf.xacro                 # sole entry point
 │   ├── robot_description/
+│   │   ├── LICENSE-ASSETS.md                   # mesh license
 │   │   ├── urdf/properties.xacro
 │   │   ├── urdf/robot_description.urdf.xacro
-│   │   └── meshes/{stl|dae}/
-│   ├── ros2_control/<name>_ros2_control.xacro   # generated
-│   └── gazebo/
-│       ├── <name>_gazebo_physics.xacro          # hand-written
-│       ├── gazebo.xacro                         # generated
-│       └── gazebo_bridge.yaml                   # generated
+│   │   └── meshes/<format>/{full,light}/*.glb
+│   └── gazebo/<name>_gazebo_physics.xacro       # hand-written
 ├── launch/
 │   ├── control.launch.py
 │   ├── gazebo.launch.py
@@ -58,131 +41,63 @@ my_robot_urdf/
 │   └── rviz_standalone.launch.py
 ├── config/
 │   ├── control.launch.yaml
-│   ├── controllers.yaml
-│   ├── <name>_rviz.rviz
-│   └── hardware/
-│       ├── active.yaml
-│       ├── active_meta.yaml
-│       └── configs/default.yaml
+│   ├── robot_definition.yaml
+│   └── <name>_rviz.rviz
 ├── worlds/default.sdf
 ├── docs/DEVELOPER.md
 └── test/test_xacro_smoke.py
 ```
 
-**CMake:** install `launch`, `config`, `description`, `docs`, `worlds` to
-`share/<package>/`.
+**CMake:** install `launch`, `config`, `description`, `docs` and `worlds` to `share/<package>/`.
 
-**package.xml:** mirror `thais_urdf` / `so_arm101_urdf`. Do **not** add an
-`exec_depend` on `lucy_ros2_control` (dependency cycle). Keep
-`lucy_control_supervisor` as an exec depend for control launches.
+**package.xml:** copy `so_arm101_urdf`'s. Keep `lucy_control_supervisor`, `lucy_calibration` and `lucy_config_generator` as `exec_depend`. Do **not** add `lucy_ros2_control` (dependency cycle).
 
----
+## 3. Steps
 
-## 3. Step-by-step
+### 3.1 Description
 
-### 3.1 Repository + workspace wiring
-
-1. Create a GitHub repo (or clone the org template).
-2. Add an entry under `src/` and list it in `config/repos.json` (upstream) or
-   `config/repos.json.local` (local / WIP):
-
-```json
-{
-  "name": "my_robot_urdf",
-  "branch": "dev",
-  "url_https": "https://github.com/Lucy-Robotics/my_robot_urdf.git",
-  "url_ssh": "git@github.com:Lucy-Robotics/my_robot_urdf.git"
-}
-```
-
-3. Run `python3 install.py` (or clone manually into `src/`).
-
-### 3.2 Description (URDF → xacro)
-
-1. Pick an **entry** xacro (e.g. `description/urdf/my_robot.urdf.xacro`).
-2. Follow the InMoov include pattern:
-   - `properties.xacro` (scale / constants)
-   - `robot_description.urdf.xacro` (links / joints / materials)
-   - Unless `use_gazebo_sim`: include generated ros2_control xacro
-   - If `use_gazebo_sim`: include physics + generated `gazebo.xacro`
-3. Resolve meshes with `file://$(arg base_path)/robot_description/meshes/...`
-   (launch files pass absolute `base_path`).
+1. Pick an entry xacro (for example `description/urdf/my_robot.urdf.xacro`) and set `urdf_path` in `config/control.launch.yaml` to it.
+2. Follow the include pattern of the reference packages: `properties.xacro`, `robot_description.urdf.xacro`, then the generated ros2_control xacro, or the physics and generated Gazebo xacro when `use_gazebo_sim` is set.
+3. Resolve meshes with `file://$(arg base_path)/robot_description/meshes/...` (launch files pass an absolute `base_path`).
 4. Drop ROS 1 `<transmission>` blocks; ros2_control replaces them.
-5. Keep joint names stable - they must match hardware YAML and controllers.
-6. Declare the robot's capabilities with a `<lucy_capabilities>` child of
-   `<robot>` in the entry xacro (ROS tools ignore unknown elements):
+5. Keep joint names stable: they must match `robot_definition.yaml`.
+6. Declare capabilities with a `<lucy_capabilities>` child of `<robot>` in the entry xacro:
    ```xml
    <lucy_capabilities effort_feedback="false"/>
    ```
-   - `effort_feedback`: whether the servos report effort/load. When `false`,
-     the control panel hides the effort HEATMAP and ARROWS view options.
-     Defaults to `true` when the element or attribute is missing.
+   With `effort_feedback="false"` the control panel hides the effort HEATMAP and ARROWS views. It defaults to `true`.
 
-**Bringup / pipeline note:** both `lucy_bringup` and `lucy_config_pipeline`
-read `config/control.launch.yaml` for `urdf_path` / `base_path` /
-`controllers_yaml`. Older packages that omit that file still fall back to
-`description/urdf/inmoov.urdf.xacro`. Always set `urdf_path` in
-`control.launch.yaml` when your entry filename differs.
+### 3.2 Meshes
 
-### 3.3 Hardware YAML
+The repo holds compressed GLBs only: `full/` and `light/` variants per mesh, served to the control panel. Convert your originals with [tools/mesh_tools](../tools/mesh_tools/README.md) where they live, and commit only the GLBs. Put the mesh license in `description/robot_description/LICENSE-ASSETS.md`.
 
-Create `config/hardware/active.yaml` (`version: 1`) with:
+RViz and the Gazebo backend show no meshes for now: the URDFs reference the original files, which are not in the repo.
 
-- `robot_name`, `generated_files` basenames
-- `boards:` (topics, controller type, `board_class`, slot counts)
-- `actuators:` one row per controlled URDF joint
-- `sensors:` list (may be empty; schema still requires the key)
+### 3.3 Robot definition
 
-**`servo_type`** must be `"180"`, `"270"`, or `"300"` today (PWM hobby schema).
-Smart bus servos (e.g. STS3215 on SO-ARM101) still use a PWM type as a stand-in
-until bus-servo support lands. Document the real hardware in `DEVELOPER.md`.
+Write `config/robot_definition.yaml` (`version: 1`) from `so_arm101_urdf`'s:
 
-Sensor rows need `id`, `type`, `associated_actuator`, `board`, `virtual_pin`,
-`physical_pin`, `min_value`, `max_value`, `enabled`. Encoder placeholders can use
-`type: encoder` with `enabled: false` (see `so_arm101_urdf`).
+- `robot_name`, `generated_files` basenames, `firmware` (`source_dir: backends/hardware`);
+- `boards:` topics, controller, `board_class`, slot counts;
+- `actuators:` one row per controlled URDF joint. `servo_type` must be `"180"`, `"270"` or `"300"`;
+- `sensors:` and `cameras:` lists (may be empty).
 
-Copy the preset to `config/hardware/configs/default.yaml` and set
-`active_meta.yaml`.
-
-### 3.4 Generate ros2_control / controllers / Gazebo
+Check it without launching:
 
 ```bash
-generate_config \
-  --input src/my_robot_urdf/config/hardware/active.yaml \
-  --urdf src/my_robot_urdf/description/urdf/my_robot.urdf.xacro \
-  --base-path src/my_robot_urdf/description \
-  --controller-config src/my_robot_urdf/config/controllers.yaml \
-  --output-dir /tmp/my_robot_gen \
-  --targets all
-
-cp /tmp/my_robot_gen/<ros2_control_xacro> \
-  src/my_robot_urdf/description/ros2_control/
-cp /tmp/my_robot_gen/controllers.yaml src/my_robot_urdf/config/
-cp /tmp/my_robot_gen/gazebo.xacro /tmp/my_robot_gen/gazebo_bridge.yaml \
-  src/my_robot_urdf/description/gazebo/
+pixi run shell
+generate_config --help
 ```
 
-Or use Control Panel **VALIDATE → ACTIVATE → RELOAD** with the new
-`robot_package`.
+or use Control Panel **VALIDATE → ACTIVATE → RELOAD** with the new robot selected.
 
-Do not hand-edit generated files; regenerate after YAML / URDF limit changes.
+### 3.4 Launch files
 
-### 3.5 Launch files
+Copy them from `so_arm101_urdf` and replace the package name, the entry xacro, the RViz config and the Gazebo entity name. `control.launch.py` forwards `urdf_path`, `base_path`, `controllers_yaml`, `use_mock_hardware` and `ros2_control_file` to `lucy_control_supervisor`.
 
-Copy from `thais_urdf` or `so_arm101_urdf` and replace:
+### 3.5 Control Center entry
 
-- Package name in `get_package_share_directory(...)`
-- Entry xacro filename
-- RViz config filename
-- Default `generated_files` basenames
-- Gazebo spawn entity name (optional)
-
-`control.launch.py` must forward `urdf_path`, `base_path`, `controllers_yaml`,
-`use_mock_hardware`, and `ros2_control_file` into `lucy_control_supervisor`.
-
-### 3.6 Launcher modifier
-
-Add a modifier (usually in `config/launcher_config.json.local` while iterating):
+Add a modifier to [workspace/config/launcher_config.json](../workspace/config/launcher_config.json) (or to `launcher_config.json.local` while you iterate):
 
 ```json
 {
@@ -191,104 +106,45 @@ Add a modifier (usually in `config/launcher_config.json.local` while iterating):
   "description": "(robot_package:=my_robot_urdf)",
   "type": "modifier",
   "dependencies": ["core"],
-  "conflicts": ["robot_inmoov", "robot_thais", "robot_so_arm101", "robot_inmoov_i2"],
+  "conflicts": ["robot_inmoov", "robot_so_arm101", "robot_inmoov_i2"],
   "command": "robot_package:=my_robot_urdf",
   "requires_pkg": "my_robot_urdf",
   "default_on": false
 }
 ```
 
-Update `conflicts` on existing robot modifiers so only one robot is selected.
-See [launcher_packages.md](launcher_packages.md).
+Add `robot_my_robot` to the `conflicts` of the other robot entries so only one robot is selected.
 
-### 3.7 Build and verify
+### 3.6 Build and check
 
 ```bash
-colcon build --symlink-install --packages-select my_robot_urdf
-source install/setup.bash
-
-ros2 run xacro xacro $(ros2 pkg prefix my_robot_urdf)/share/my_robot_urdf/description/urdf/my_robot.urdf.xacro \
-  base_path:=$(ros2 pkg prefix my_robot_urdf)/share/my_robot_urdf/description \
-  use_mock_hardware:=true
-
-ros2 launch my_robot_urdf joint_preview.launch.py
+pixi run build
 LUCY_ROBOT_PACKAGE=my_robot_urdf pixi run core
+pixi run shell              # then: ros2 launch my_robot_urdf joint_preview.launch.py
 ```
 
----
+## 4. Joint-state feedback
 
-## 4. Joint-state feedback (control panel blue dots)
+`LucySystemHardware` is **open-loop** on PWM hardware: `read()` echoes the last command into `/joint_states`, so the control panel's blue dots follow the commands. Encoder feedback (bus read → `sensors/<board>` → `LucySystemHardware::read()`) is separate firmware and plugin work.
 
-Lucy’s `LucySystemHardware` is **open-loop** on real PWM hardware today:
-`read()` echoes the last command into `/joint_states`. Blue dots therefore track
-commands unless you are in Gazebo (physics can lag) or you implement encoder
-feedback.
+## 5. Checklist
 
-If your robot has encoders (e.g. STS3215 magnetic encoders):
+- [ ] `package.xml` and `CMakeLists.txt` install the right folders
+- [ ] The entry xacro expands for the emulator and Gazebo backends
+- [ ] Joint names match across URDF and `robot_definition.yaml`
+- [ ] Only GLB meshes, with `LICENSE-ASSETS.md`
+- [ ] `joint_preview` and `pixi run core` work with the new robot
+- [ ] Control Center entry and `conflicts` updated
+- [ ] Xacro smoke test passes (`pixi run test`)
+- [ ] No dependency on `lucy_ros2_control`
 
-1. Document the capability and add disabled sensor placeholders.
-2. Plan firmware + hardware-plugin work separately (bus read → `sensors/<board>`
-   → `LucySystemHardware::read()`).
-
----
-
-## 5. Reference implementations
-
-| Package | Role | Notes |
-|---------|------|-------|
-| `inmoov_urdf` | Full humanoid | DAE meshes, many joints, cameras, plugins |
-| `inmoov_i2_urdf` | Full humanoid (i2) | Fork of `inmoov_urdf` with the InMoov i2 model and expression joints |
-| `thais_urdf` | Humanoid fork | Same contract as InMoov with renamed package |
-| `so_arm101_urdf` | 6-DOF arm | STL meshes, single board/controller, encoder placeholders |
-
----
-
-## 6. Checklist before opening a PR
-
-- [ ] `package.xml` / `CMakeLists.txt` install the right directories
-- [ ] Entry xacro expands for mock and Gazebo modes
-- [ ] All meshes resolve (`file://` + `base_path`)
-- [ ] Joint names match across URDF ↔ `active.yaml` ↔ controllers
-- [ ] `generate_config` succeeds; generated files committed
-- [ ] `joint_preview` and mock `control` launches work
-- [ ] Optional: Gazebo launch + RViz
-- [ ] `docs/DEVELOPER.md` explains joints, hardware, regeneration
-- [ ] Workspace `repos.json(.local)` entry + launcher modifier
-- [ ] Tests (at least xacro smoke) pass in CI / colcon test
-- [ ] No dependency cycle with `lucy_ros2_control`
-
----
-
-## 7. PR strategy (recommended)
-
-1. **Robot repo PR** - package contents (description, launch, config, docs, tests).
-2. **`lucy_ws` PR** - workspace docs / `repos.json` / launcher defaults when ready
-   for everyone (local overrides can stay in `*.local` during development).
-
-Use Conventional Commits (`feat:`, `docs:`, `build:`, `test:`) with one logical
-change per commit when practical.
-
----
-
-## 8. Troubleshooting
+## 6. Troubleshooting
 
 | Symptom | Likely cause |
 |---------|--------------|
-| `xacro` fails on missing include | Wrong relative path from entry xacro |
-| Meshes invisible | Bad `base_path` or wrong `mesh_dir` |
-| Controller won’t load | Joint name mismatch / stale `controllers.yaml` |
-| Schema error on `servo_type` | Must be `180`/`270`/`300` |
-| Bringup loads wrong URDF | Missing/incorrect `config/control.launch.yaml` `urdf_path`, or stale bringup that ignored it |
-| Gazebo + real HW | One `mode:=` at a time (`mock`, `sim` or `real`) |
-| Blue dots stuck on slider | Expected open-loop command echo |
-
----
-
-## 9. Maintenance
-
-Update this guide when:
-
-- The robot-package discovery contract changes
-- Hardware YAML schema gains new servo / sensor types
-- Launch or config-generator patterns change
-- A new reference robot lands in the workspace
+| `xacro` fails on a missing include | Wrong relative path from the entry xacro |
+| Controller won't load | Joint name mismatch between URDF and `robot_definition.yaml` |
+| Schema error on `servo_type` | Must be `180`, `270` or `300` |
+| Bringup loads the wrong URDF | `urdf_path` missing or wrong in `config/control.launch.yaml` |
+| "no robot definition to seed it from" | `config/robot_definition.yaml` missing, or the package not rebuilt |
+| Blue dots stuck on the slider | Expected: open-loop command echo |
