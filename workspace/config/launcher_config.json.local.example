@@ -48,24 +48,24 @@
     },
     {
       "id": "simulator",
-      "name": "Simulator",
-      "description": "(mock hardware: mode:=mock)",
+      "name": "Emulator",
+      "description": "(mock hardware: backend:=emulator)",
       "type": "modifier",
       "dependencies": ["core"],
       "conflicts": [],
-      "choice": "launch mode",
-      "command": "mode:=mock",
+      "choice": "backend",
+      "command": "backend:=emulator",
       "default_on": false
     },
     {
       "id": "gazebo",
-      "name": "Physics Simulator (Gazebo)",
-      "description": "(mode:=sim)",
+      "name": "Gazebo",
+      "description": "(backend:=gazebo)",
       "type": "modifier",
       "dependencies": ["core"],
       "conflicts": [],
-      "choice": "launch mode",
-      "command": "mode:=sim",
+      "choice": "backend",
+      "command": "backend:=gazebo",
       "readiness_check": "bash scripts/instance_pgrep.sh -f '[g]z sim' >/dev/null 2>&1",
       "readiness_timeout": 120,
       "default_on": false
@@ -84,12 +84,12 @@
     {
       "id": "hardware",
       "name": "Hardware",
-      "description": "(physical robot: mode:=real)",
+      "description": "(physical robot: backend:=hardware)",
       "type": "modifier",
       "dependencies": ["core"],
       "conflicts": [],
-      "choice": "launch mode",
-      "command": "mode:=real",
+      "choice": "backend",
+      "command": "backend:=hardware",
       "default_on": false
     },
     {

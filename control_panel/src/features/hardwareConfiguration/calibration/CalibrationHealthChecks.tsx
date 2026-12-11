@@ -8,7 +8,7 @@ import { CheckCircleFilled, CloseCircleFilled, WarningFilled } from '@ant-design
 import type { HealthCheck } from './calibrationModel.ts';
 
 const FIX_HINTS: Record<string, string> = {
-    firmware: 'Start Lucy with Real Hardware selected.',
+    firmware: 'Start Lucy on the Hardware backend.',
     adapter: 'Plug in the arm\'s USB adapter. If several are connected, choose one below.',
     serial: 'This adapter has no usable serial number, so the arm can\'t be identified.',
     servos: 'Check the arm\'s power supply and the servo cables.',

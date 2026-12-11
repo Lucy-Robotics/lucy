@@ -18,7 +18,7 @@ public sealed record LaunchPlan(
 public static class WindowsCommandMapper
 {
     public const string CoreLaunchScript = "workspace/scripts/pixi_lucy_launch.py";
-    private static readonly string[] GazeboArgs = { "gazebo:=true", "gazebo:=1", "gazebo:=yes" };
+    private static readonly string[] GazeboArgs = { "backend:=gazebo" };
 
     /// <summary>Reason a package cannot run on Windows, or null.</summary>
     public static string? UnsupportedReason(PackageConfig p)

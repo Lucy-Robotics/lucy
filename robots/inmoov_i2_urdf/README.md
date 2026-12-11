@@ -81,7 +81,7 @@ ros2 launch inmoov_i2_urdf gazebo.launch.py headless:=true   # server-only, EGL 
 
 # Full stack (rosbridge + web panel), from lucy_bringup: emulator, then Gazebo backend
 ros2 launch lucy_bringup lucy.launch.py robot_package:=inmoov_i2_urdf rviz:=true
-ros2 launch lucy_bringup lucy.launch.py robot_package:=inmoov_i2_urdf mode:=sim
+ros2 launch lucy_bringup lucy.launch.py robot_package:=inmoov_i2_urdf backend:=gazebo
 ```
 
 Common arguments:

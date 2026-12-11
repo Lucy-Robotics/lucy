@@ -16,8 +16,8 @@ sudo picotool load -fx install/lucy_rp2040/share/lucy_rp2040/firmware/rp2040.uf2
    `config/control.launch.yaml`: `linux` drives USB-serial servos from the host (SO-ARM101),
    `mcu_bridge` relays to the microcontroller boards. Fork the package to drive it another way.
    lucy_control_supervisor starts the host firmware (`lucy_linux_bridge` or `lucy_mcu_bridge` package) with the stack.
-LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run real
-# or: ros2 launch lucy_bringup lucy.launch.py robot_package:=so_arm101_urdf mode:=real
+LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run hardware
+# or: ros2 launch lucy_bringup lucy.launch.py robot_package:=so_arm101_urdf backend:=hardware
 
 2. Run control panel
 pixi run panel-dev

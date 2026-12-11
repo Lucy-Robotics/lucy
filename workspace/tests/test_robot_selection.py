@@ -41,7 +41,7 @@ CONFIG = {
             "type": "modifier",
             "dependencies": ["core"],
             "conflicts": [],
-            "command": "mode:=sim",
+            "command": "backend:=gazebo",
         },
     ]
 }

@@ -25,8 +25,8 @@ def free_port() -> int:
         return sock.getsockname()[1]
 
 
-def mock_launch_command(robot: str) -> list[str]:
-    return ["ros2", "launch", "lucy_bringup", "lucy.launch.py", f"robot_package:={robot}", "mode:=mock"]
+def emulator_launch_command(robot: str) -> list[str]:
+    return ["ros2", "launch", "lucy_bringup", "lucy.launch.py", f"robot_package:={robot}", "backend:=emulator"]
 
 
 def warm_up_environment(ready_file: Path, port: int) -> dict[str, str]:
@@ -68,13 +68,13 @@ def main(project_root: Path) -> int:
     if robot is None:
         print("Warm-up skipped: no robot package installed.", flush=True)
         return 0
-    print(f"Starting Lucy once in mock mode ({robot}) so macOS runs its first-load security "
+    print(f"Starting Lucy once on the emulator ({robot}) so macOS runs its first-load security "
           "checks now, not at your first launch ...", flush=True)
     started = time.monotonic()
     with tempfile.TemporaryDirectory() as tmp:
         ready_file = Path(tmp) / "control_ready"
         process = subprocess.Popen(
-            mock_launch_command(robot), cwd=str(project_root),
+            emulator_launch_command(robot), cwd=str(project_root),
             env=warm_up_environment(ready_file, free_port()),
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
         )

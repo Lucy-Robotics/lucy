@@ -23,7 +23,7 @@ pixi run firmware-build-linux
 
 ## 3. Calibrate in the control panel
 
-Start the stack on the hardware backend (`robot_package:=so_arm101_urdf mode:=real`), then open
+Start the stack on the hardware backend (`robot_package:=so_arm101_urdf backend:=hardware`), then open
 **Robot Configuration → Calibrate** and follow the wizard. It takes a few minutes:
 
 1. **Health checks**: adapter, servos, torque off.
@@ -59,8 +59,8 @@ run the script again to add it.
 ## 4. Run
 
 ```bash
-LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run real
-# = ros2 launch lucy_bringup lucy.launch.py robot_package:=so_arm101_urdf mode:=real
+LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run hardware
+# = ros2 launch lucy_bringup lucy.launch.py robot_package:=so_arm101_urdf backend:=hardware
 ```
 
 The package names its bridge (`bridge: linux` in `config/control.launch.yaml`), so

@@ -1,4 +1,4 @@
-"""scripts/pixi_lucy_launch.py reads lucy.launch.py's mode:= and domain_id:= args."""
+"""scripts/pixi_lucy_launch.py reads lucy.launch.py's backend:= and domain_id:= args."""
 import importlib.util
 from pathlib import Path
 
@@ -20,24 +20,24 @@ def launcher():
 @pytest.mark.parametrize(
     "args, sim",
     [
-        (["mode:=sim", "headless:=true"], True),
-        (["mode:=SIM"], True),
-        (["mode:=real"], False),
+        (["backend:=gazebo", "headless:=true"], True),
+        (["backend:=GAZEBO"], True),
+        (["backend:=hardware"], False),
         (["rviz:=true"], False),
-        (["mode:=sim", "mode:=mock"], False),
+        (["backend:=gazebo", "backend:=emulator"], False),
     ],
 )
-def test_gazebo_requested_follows_mode(launcher, args, sim):
+def test_gazebo_requested_follows_backend(launcher, args, sim):
     assert launcher.gazebo_requested(args) is sim
 
 
 def test_domain_id_arg_is_exported(launcher, monkeypatch):
     monkeypatch.setenv("ROS_DOMAIN_ID", "0")
-    launcher.apply_domain_id(["mode:=sim", "domain_id:=7"])
+    launcher.apply_domain_id(["backend:=gazebo", "domain_id:=7"])
     assert launcher.os.environ["ROS_DOMAIN_ID"] == "7"
 
 
 def test_no_domain_id_arg_keeps_the_environment(launcher, monkeypatch):
     monkeypatch.setenv("ROS_DOMAIN_ID", "4")
-    launcher.apply_domain_id(["mode:=sim"])
+    launcher.apply_domain_id(["backend:=gazebo"])
     assert launcher.os.environ["ROS_DOMAIN_ID"] == "4"

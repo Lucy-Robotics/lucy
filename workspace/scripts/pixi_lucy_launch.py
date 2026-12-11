@@ -221,7 +221,7 @@ def launch_arg(args, name: str) -> str | None:
 
 
 def gazebo_requested(args) -> bool:
-    return (launch_arg(args, "mode") or "").lower() == "sim"
+    return (launch_arg(args, "backend") or "").lower() == "gazebo"
 
 
 def apply_domain_id(args) -> None:

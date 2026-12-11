@@ -140,27 +140,27 @@ shell = "bash workspace/scripts/pixi_dev_shell.sh"
 
 [feature.launcher.target.unix.tasks]
 # lucy_bringup stacks (workspace/scripts/pixi_lucy_launch.sh — NixOS GL via workspace/scripts/nix_gl_env.sh).
-# lucy.launch.py mode:=mock|sim|real; extra args pass through, e.g. `pixi run core -- domain_id:=3`.
+# lucy.launch.py backend:=emulator|gazebo|hardware; extra args pass through, e.g. `pixi run core -- domain_id:=3`.
 core = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh" }
 rviz = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh rviz:=true" }
-sim = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh mode:=sim" }
-sim-headless = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh mode:=sim headless:=true" }
-sim-rviz = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh mode:=sim headless:=true rviz:=true" }
+gazebo = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh backend:=gazebo" }
+gazebo-headless = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh backend:=gazebo headless:=true" }
+gazebo-rviz = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh backend:=gazebo headless:=true rviz:=true" }
 # Real robot: host drives USB-serial servos (SO-ARM101) / host relays to microcontroller boards.
-real = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh mode:=real" }
+hardware = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh backend:=hardware" }
 
 [feature.launcher.target.win-64.tasks]
 rcl = { cmd = "python -c 'import rclpy; print(rclpy.__file__)'" } # TMP task for testing
 core = { cmd = "python workspace/scripts/pixi_lucy_launch.py" }
-sim = { cmd = "python workspace/scripts/pixi_lucy_launch.py mode:=sim" }
-sim-headless = { cmd = "python workspace/scripts/pixi_lucy_launch.py mode:=sim headless:=true" }
-sim-rviz = { cmd = "python workspace/scripts/pixi_lucy_launch.py mode:=sim headless:=true rviz:=true" }
+gazebo = { cmd = "python workspace/scripts/pixi_lucy_launch.py backend:=gazebo" }
+gazebo-headless = { cmd = "python workspace/scripts/pixi_lucy_launch.py backend:=gazebo headless:=true" }
+gazebo-rviz = { cmd = "python workspace/scripts/pixi_lucy_launch.py backend:=gazebo headless:=true rviz:=true" }
 rviz = { cmd = "python workspace/scripts/pixi_lucy_launch.py rviz:=true" }
 # core starts this automatically; here for running it standalone.
 joint-states = "ros2 run joint_state_publisher joint_state_publisher"
 
 [feature.launcher.tasks]
-# Standalone components (run in separate terminals alongside core / sim-*)
+# Standalone components (run in separate terminals alongside core / gazebo-*)
 control-panel = { cmd = "yarn dev", cwd = "control_panel" }
 rqt = { cmd = "bash workspace/scripts/pixi_gui_launch.sh rqt" }
 lucy-cli = { cmd = "bash workspace/scripts/pixi_gui_launch.sh ros2 run lucy_cli tui" }

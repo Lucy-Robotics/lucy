@@ -34,8 +34,8 @@ def test_warm_up_runs_on_its_own_domain_port_and_ready_file(tmp_path, monkeypatc
     assert env["LUCY_TMUX_SESSION"] != install.os.environ.get("LUCY_TMUX_SESSION", "lucy_ws_0")
 
 
-def test_mock_launch_command_never_drives_hardware():
-    assert "mode:=mock" in warm_up.mock_launch_command("inmoov_urdf")
+def test_emulator_launch_command_never_drives_hardware():
+    assert "backend:=emulator" in warm_up.emulator_launch_command("inmoov_urdf")
 
 
 class FakeProcess:

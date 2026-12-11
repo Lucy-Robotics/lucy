@@ -403,7 +403,7 @@ def test_apply_changes_modifier_restart_calls_finish_teardown(monkeypatch):
         True,
         "ros2 launch lucy_bringup lucy.launch.py",
     )
-    gazebo = FakePkg("gazebo", "modifier", True, False, "mode:=sim")
+    gazebo = FakePkg("gazebo", "modifier", True, False, "backend:=gazebo")
 
     class FakeState(_SteadyDomain):
         packages = [core, gazebo]
@@ -457,7 +457,7 @@ def test_apply_changes_modifier_restart_preserves_control_panel(monkeypatch):
         True,
         "ros2 launch lucy_bringup lucy.launch.py",
     )
-    gazebo = FakePkg("gazebo", "modifier", True, False, "mode:=sim")
+    gazebo = FakePkg("gazebo", "modifier", True, False, "backend:=gazebo")
     control_panel = FakePkg(
         "control_panel",
         "interface",
@@ -614,7 +614,7 @@ def test_modifier_with_exit_check_reports_crash_when_exit_code_present(tmp_path)
             "id": "real",
             "name": "... with Real Hardware",
             "type": "modifier",
-            "command": "mode:=real",
+            "command": "backend:=hardware",
             "readiness_check": "false",
             "exit_check": (
                 f'"{sys.executable}" -c "import pathlib, sys; '
@@ -655,7 +655,7 @@ def test_intended_running_package_crashes_immediately_when_not_running():
             "id": "real",
             "name": "... with Real Hardware",
             "type": "modifier",
-            "command": "mode:=real",
+            "command": "backend:=hardware",
         },
         running_modifiers=[],
     )
@@ -680,7 +680,7 @@ def test_real_hardware_stays_loading_until_microcontroller_ready_file_exists(tmp
             "id": "real",
             "name": "... with Real Hardware",
             "type": "modifier",
-            "command": "mode:=real",
+            "command": "backend:=hardware",
             "readiness_check": (
                 f'"{sys.executable}" -c "import pathlib, sys; '
                 f'sys.exit(0 if pathlib.Path(sys.argv[1]).is_file() else 1)" '

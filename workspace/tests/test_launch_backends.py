@@ -36,7 +36,7 @@ def test_ticking_hardware_replaces_the_emulator(state):
 
 def test_unticking_default_emulator_is_refused(state):
     state.toggle("core")
-    assert state.toggle("emulator") == "One launch mode required"
+    assert state.toggle("emulator") == "One backend required"
     assert state.get_by_id("emulator").selected
 
 
@@ -78,7 +78,7 @@ def _core_off_with_hardware(state):
     state.toggle("core")
 
 
-def test_unticking_core_keeps_mode_and_rviz_ticked(state):
+def test_unticking_core_keeps_backend_and_rviz_ticked(state):
     _core_off_with_hardware(state)
     assert "core" not in _on(state)
     assert {"hardware", "rviz"} <= _on(state)
@@ -100,7 +100,7 @@ def test_unticking_core_still_unticks_interfaces_and_tools_that_need_it(state):
     assert not _on(state) & {"lucy_cli", "rqt"}
 
 
-def test_reticking_core_restores_the_previous_mode(state):
+def test_reticking_core_restores_the_previous_backend(state):
     _core_off_with_hardware(state)
     state.toggle("core")
     assert {"core", "hardware", "rviz"} <= _on(state)
@@ -118,19 +118,19 @@ def test_settle_still_drops_headless_without_gazebo_while_core_is_off(state):
 def test_hardware_launch_arguments_leave_the_bridge_to_the_robot_package(state):
     state.toggle("core")
     state.toggle("hardware")
-    assert _launch_args(state) == "mode:=real"
+    assert _launch_args(state) == "backend:=hardware"
 
 
 def test_default_launch_arguments(state):
     state.toggle("core")
-    assert _launch_args(state) == "mode:=mock"
+    assert _launch_args(state) == "backend:=emulator"
 
 
 def test_physics_headless_launch_arguments(state):
     state.toggle("core")
     state.toggle("gazebo")
     state.toggle("headless")
-    assert _launch_args(state) == "mode:=sim headless:=true"
+    assert _launch_args(state) == "backend:=gazebo headless:=true"
 
 
 def test_enabling_hardware_unticks_headless_without_settling(state):

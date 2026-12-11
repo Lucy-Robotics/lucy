@@ -24,9 +24,9 @@ Toggle **Developer Mode** in `workspace/Lucy.py`, set `DEV=true` in `.env` at th
 
 **Wayland:** RViz and Gazebo may need `xhost +local:` or an X11 session.
 
-**Jetson (Orin, AGX, Nano, Thor):** Pixi ships conda Mesa/GLVND ahead of the Tegra driver, which breaks Gazebo ogre2. [workspace/scripts/nix_gl_env.sh](../workspace/scripts/nix_gl_env.sh) detects Jetson, prepends `/usr/lib/aarch64-linux-gnu/nvidia` and `tegra` and sets the NVIDIA EGL vendor. [workspace/scripts/gz_rendering_env.sh](../workspace/scripts/gz_rendering_env.sh) finds the ogre2 plugin paths. Use `pixi run sim-headless` (or Gazebo + Headless in the Control Center) without a display. Do not set `LUCY_NIX_GL=0` on Jetson. Override: `LUCY_GPU_MODE=jetson`.
+**Jetson (Orin, AGX, Nano, Thor):** Pixi ships conda Mesa/GLVND ahead of the Tegra driver, which breaks Gazebo ogre2. [workspace/scripts/nix_gl_env.sh](../workspace/scripts/nix_gl_env.sh) detects Jetson, prepends `/usr/lib/aarch64-linux-gnu/nvidia` and `tegra` and sets the NVIDIA EGL vendor. [workspace/scripts/gz_rendering_env.sh](../workspace/scripts/gz_rendering_env.sh) finds the ogre2 plugin paths. Use `pixi run gazebo-headless` (or Gazebo + Headless in the Control Center) without a display. Do not set `LUCY_NIX_GL=0` on Jetson. Override: `LUCY_GPU_MODE=jetson`.
 
-**NixOS:** Pixi needs the host GL libraries prepended **and** Mesa EGL. `nix_gl_env.sh` does both (launcher and `pixi run sim*`). Put `nixGLIntel` (or another nixGL wrapper) on PATH, or rely on the `/run/opengl-driver/lib` fallback. **Do not set `LUCY_NIX_GL=0`**: Gazebo hangs on "requesting world names". Optional overrides (`LUCY_NIX_GL_WRAPPER`, `__EGL_VENDOR_LIBRARY_FILENAMES`, `GZ_IP`) are in `workspace/.env.example`.
+**NixOS:** Pixi needs the host GL libraries prepended **and** Mesa EGL. `nix_gl_env.sh` does both (launcher and `pixi run gazebo*`). Put `nixGLIntel` (or another nixGL wrapper) on PATH, or rely on the `/run/opengl-driver/lib` fallback. **Do not set `LUCY_NIX_GL=0`**: Gazebo hangs on "requesting world names". Optional overrides (`LUCY_NIX_GL_WRAPPER`, `__EGL_VENDOR_LIBRARY_FILENAMES`, `GZ_IP`) are in `workspace/.env.example`.
 
 ### macOS
 
@@ -85,11 +85,11 @@ Run in **separate terminals**. ROS tasks go through [workspace/scripts/pixi_lucy
 | Task | What it starts |
 |------|----------------|
 | `pixi run core` | `lucy_bringup` on the emulator backend (rosbridge, config pipeline) |
-| `pixi run sim` | Core on the Gazebo backend, with the Gazebo window |
-| `pixi run sim-headless` | Core on the Gazebo backend, server only |
-| `pixi run sim-rviz` | Headless Gazebo + RViz |
+| `pixi run gazebo` | Core on the Gazebo backend, with the Gazebo window |
+| `pixi run gazebo-headless` | Core on the Gazebo backend, server only |
+| `pixi run gazebo-rviz` | Headless Gazebo + RViz |
 | `pixi run rviz` | Core + RViz |
-| `pixi run real` | Core on the hardware backend (Linux and macOS) |
+| `pixi run hardware` | Core on the hardware backend (Linux and macOS) |
 | `pixi run control-panel` | Control panel (Vite dev server) |
 | `pixi run rqt` | rqt (needs core) |
 | `pixi run lucy-cli` | `ros2 run lucy_cli tui` (needs core) |
@@ -97,7 +97,7 @@ Run in **separate terminals**. ROS tasks go through [workspace/scripts/pixi_lucy
 The robot is `LUCY_ROBOT_PACKAGE` when set. Otherwise bringup takes the only robot package installed, or `inmoov_urdf` when there are several:
 
 ```bash
-LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run sim-headless
+LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run gazebo-headless
 ```
 
 ### Debug shell
@@ -108,11 +108,11 @@ ros2 topic list
 ros2 launch lucy_bringup lucy.launch.py rviz:=true
 ```
 
-For a manual Gazebo launch outside `pixi run sim*`, source the GL setup first when needed (NixOS, Jetson):
+For a manual Gazebo launch outside `pixi run gazebo*`, source the GL setup first when needed (NixOS, Jetson):
 
 ```bash
 source workspace/scripts/nix_gl_env.sh
-ros2 launch lucy_bringup lucy.launch.py mode:=sim
+ros2 launch lucy_bringup lucy.launch.py backend:=gazebo
 ```
 
 ### Other tasks
@@ -127,17 +127,17 @@ ros2 launch lucy_bringup lucy.launch.py mode:=sim
 
 ### `ros2 launch` arguments
 
-`lucy_bringup` brings up rosbridge and the `/config/*` services. The backend is picked with the `mode:=` argument:
+`lucy_bringup` brings up rosbridge and the `/config/*` services. The backend is picked with the `backend:=` argument (`mode:=` is refused):
 
 | Backend | Pixi | `ros2 launch lucy_bringup lucy.launch.py …` |
 |---------|------|------|
-| Emulator (default) | `pixi run core` | *(nothing)* or `mode:=mock` |
+| Emulator (default) | `pixi run core` | *(nothing)* or `backend:=emulator` |
 | Emulator + RViz | `pixi run rviz` | `rviz:=true` |
-| Gazebo, headless | `pixi run sim-headless` | `mode:=sim headless:=true` |
-| Hardware, through the bridge the robot package names | `pixi run real` | `mode:=real` |
+| Gazebo, headless | `pixi run gazebo-headless` | `backend:=gazebo headless:=true` |
+| Hardware, through the bridge the robot package names | `pixi run hardware` | `backend:=hardware` |
 | Another robot on the same network | `pixi run core -- domain_id:=3` | `domain_id:=3` |
 
-- The hardware backend needs the robot package to name its bridge with `bridge:` in `config/control.launch.yaml`: `linux` for USB-serial servos driven from the host (SO-ARM101), `mcu_bridge` for microcontroller boards. `headless:=true` needs `mode:=sim`. Invalid combinations stop the launch with the command to use.
+- The hardware backend needs the robot package to name its bridge with `bridge:` in `config/control.launch.yaml`: `linux` for USB-serial servos driven from the host (SO-ARM101), `mcu_bridge` for microcontroller boards. `headless:=true` needs `backend:=gazebo`. Invalid combinations stop the launch with the command to use.
 - On the hardware backend, `lucy_control_supervisor` starts the host firmware of that bridge (colcon package `lucy_linux_bridge` or `lucy_mcu_bridge`) and restarts it with the stack: `linux` once per ros2_control node, `mcu_bridge` once per Mega board of the active hardware YAML.
 - `domain_id:=` (default `$ROS_DOMAIN_ID`, else `0`) sets `ROS_DOMAIN_ID` for every process of the launch. Give each robot its own domain; tools started beside it (`ros2 topic`, rqt, lucy-cli) need `ROS_DOMAIN_ID=<n>`. In the Control Center, the **ROS domain ID** row does this (see [launcher_packages.md](launcher_packages.md#ros-domain-id)).
 

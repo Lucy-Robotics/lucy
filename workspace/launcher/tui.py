@@ -154,7 +154,7 @@ def draw_too_small_message(stdscr, min_height):
     stdscr.refresh()
 
 
-def _is_mode(p):
+def _is_backend(p):
     return p.type == "modifier" and not p.requires_pkg and p.section != "tools"
 
 
@@ -163,11 +163,11 @@ def launch_sections(state):
         ADD_ROBOT
     ]
     cores = [p for p in state.packages if p.type == "core"]
-    modes = [p for p in state.packages if _is_mode(p)]
+    backends = [p for p in state.packages if _is_backend(p)]
     interfaces = [p for p in state.packages if p.type == "interface"] + [ADD_INTERFACE]
     tools = [p for p in state.packages if p.type == "tool" or p.section == "tools"]
     return [
-        (SectionRow("Stack", 1), cores + modes),
+        (SectionRow("Stack", 1), cores + backends),
         (SectionRow("Robot", 1), robots),
         (SectionRow("Control Interfaces", 3), interfaces),
         (SectionRow("Tools", 3), tools),
@@ -240,7 +240,7 @@ def draw_tui(
                 attr |= curses.A_BOLD
             if p.subitem:
                 indent = "        "
-            elif _is_mode(p):
+            elif _is_backend(p):
                 indent = "    "
             else:
                 indent = ""

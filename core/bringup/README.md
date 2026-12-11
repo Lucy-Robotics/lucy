@@ -4,14 +4,14 @@ System launch files of Lucy (package `lucy_bringup`). The tmux helpers and the R
 
 ## Overview
 
-**`lucy.launch.py`** is the **single main entry**: it **always** includes **`web_ros_api.launch.py`** (rosbridge + **lucy_config_pipeline** for the control panel), then the robot package's ros2_control stack on the chosen backend (`mode:=`). Invalid combinations stop the launch with a **`RuntimeError`** that names the fix.
+**`lucy.launch.py`** is the **single main entry**: it **always** includes **`web_ros_api.launch.py`** (rosbridge + **lucy_config_pipeline** for the control panel), then the robot package's ros2_control stack on the chosen backend (`backend:=`). Invalid combinations stop the launch with a **`RuntimeError`** that names the fix.
 
 | Argument | Default | Meaning |
 |----------|---------|---------|
-| **`mode`** | `mock` | The backend. **`mock`**: emulator, ros2_control on mock hardware (no robot, no simulator). **`sim`**: Gazebo, the robot package's **`gazebo.launch.py`**. **`real`**: hardware, the physical robot through the bridge its robot package names. |
-| *robot package* `bridge:` | *(none)* | Set in the robot package's **`config/control.launch.yaml`**, required for **`mode:=real`**; fork the package to drive the robot another way. **`linux`**: the host drives USB-serial servos (`lucy_linux_bridge` from [backends/hardware](../../backends/hardware/), one per ros2_control node, e.g. SO-ARM101). **`mcu_bridge`**: the host relays to the microcontroller boards of the active hardware YAML (`lucy_mcu_bridge`, one per board). **`lucy_control_supervisor`** starts them (resolved like `ros2 run`) and restarts them with the stack. |
-| **`rviz`** | `false` | RViz2 with the **`robot_package`** RViz config (sim time in **`mode:=sim`**). |
-| **`headless`** | `false` | **`mode:=sim`** only: server-only gz-sim with EGL rendering, cameras still work without an X server. |
+| **`backend`** | `emulator` | **`emulator`**: ros2_control on mock hardware (no robot, no simulator). **`gazebo`**: the robot package's **`gazebo.launch.py`**. **`hardware`**: the physical robot through the bridge its robot package names. |
+| *robot package* `bridge:` | *(none)* | Set in the robot package's **`config/control.launch.yaml`**, required for **`backend:=hardware`**; fork the package to drive the robot another way. **`linux`**: the host drives USB-serial servos (`lucy_linux_bridge` from [backends/hardware](../../backends/hardware/), one per ros2_control node, e.g. SO-ARM101). **`mcu_bridge`**: the host relays to the microcontroller boards of the active hardware YAML (`lucy_mcu_bridge`, one per board). **`lucy_control_supervisor`** starts them (resolved like `ros2 run`) and restarts them with the stack. |
+| **`rviz`** | `false` | RViz2 with the **`robot_package`** RViz config (sim time in **`backend:=gazebo`**). |
+| **`headless`** | `false` | **`backend:=gazebo`** only: server-only gz-sim with EGL rendering, cameras still work without an X server. |
 | **`domain_id`** | `$ROS_DOMAIN_ID`, else `0` | **`ROS_DOMAIN_ID`** (0-101) for every process of the launch. One domain per robot on a shared network; tools run beside it (`ros2 topic`, rqt, lucy-cli) need the same `ROS_DOMAIN_ID`. |
 | **`robot_package`** | sole installed robot package, else `inmoov_urdf` | **`control.launch.py`**, config paths, RViz config share |
 | **`config_dir`** | *(empty)* | Override hardware YAML dir for **lucy_config_pipeline** |
@@ -31,14 +31,14 @@ ros2 launch lucy_bringup lucy.launch.py
 ros2 launch lucy_bringup lucy.launch.py rviz:=true
 
 # Gazebo backend, server only
-ros2 launch lucy_bringup lucy.launch.py mode:=sim headless:=true
+ros2 launch lucy_bringup lucy.launch.py backend:=gazebo headless:=true
 
 # Hardware backend: host-driven USB servos, or microcontroller boards
-ros2 launch lucy_bringup lucy.launch.py mode:=real robot_package:=so_arm101_urdf
-ros2 launch lucy_bringup lucy.launch.py mode:=real robot_package:=inmoov_urdf
+ros2 launch lucy_bringup lucy.launch.py backend:=hardware robot_package:=so_arm101_urdf
+ros2 launch lucy_bringup lucy.launch.py backend:=hardware robot_package:=inmoov_urdf
 
 # Second robot on the same network
-ros2 launch lucy_bringup lucy.launch.py mode:=real domain_id:=3
+ros2 launch lucy_bringup lucy.launch.py backend:=hardware domain_id:=3
 ```
 
 ### Jetson tmux helpers (`system_scripts/`)
@@ -47,7 +47,7 @@ ros2 launch lucy_bringup lucy.launch.py mode:=real domain_id:=3
 
 ## Launch Arguments
 
-**`lucy.launch.py`:** **`mode`**, **`rviz`**, **`headless`**, **`domain_id`**, `robot_package`, `config_dir`, `urdf_path`, `base_path`, `controllers_yaml` (see **Overview** table, or `ros2 launch lucy_bringup lucy.launch.py --show-args`).
+**`lucy.launch.py`:** **`backend`**, **`rviz`**, **`headless`**, **`domain_id`**, `robot_package`, `config_dir`, `urdf_path`, `base_path`, `controllers_yaml` (see **Overview** table, or `ros2 launch lucy_bringup lucy.launch.py --show-args`).
 
 **`realsense.launch.py`** is a standalone launch file; it is not included by **`lucy.launch.py`**.
 
@@ -88,8 +88,8 @@ These are informational warnings, not errors. The system continues to function n
 ```
 core/bringup/          # package lucy_bringup
 ├── launch/
-│   ├── lucy.launch.py                    # Main entry (mode, rviz, domain_id, …)
-│   ├── web_ros_api.launch.py             # rosbridge + lucy_config_pipeline only
+│   ├── lucy.launch.py                    # Main entry (backend, rviz, domain_id, …)
+│   ├── web_ros_api.launch.py             # rosbridge + lucy_config_pipeline only (backend:= required)
 │   └── realsense.launch.py               # RealSense D435i camera launch file
 ├── system_scripts/
 │   ├── launch_lucy.sh          # Jetson tmux helper (old layout)

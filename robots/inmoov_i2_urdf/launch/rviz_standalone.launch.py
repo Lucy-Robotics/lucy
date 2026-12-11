@@ -27,7 +27,7 @@ Terminal 2:
   ros2 launch inmoov_i2_urdf rviz_standalone.launch.py
 
 For a single machine that starts control, RViz, and the **web panel** together, use
-``lucy_bringup`` ``lucy.launch.py`` with ``real:=false`` and ``rviz:=true`` (includes
+``lucy_bringup`` ``lucy.launch.py`` with ``backend:=emulator`` and ``rviz:=true`` (includes
 ``web_ros_api``).
 """
 
