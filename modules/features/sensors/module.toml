@@ -1,0 +1,5 @@
+[module]
+name = "Sensors"
+description = "Live sensor graphs and the firmware terminal"
+kind = "feature"
+default = true

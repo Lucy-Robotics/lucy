@@ -1,0 +1,5 @@
+[module]
+name = "InMoov"
+description = "InMoov humanoid"
+kind = "robot"
+default = false

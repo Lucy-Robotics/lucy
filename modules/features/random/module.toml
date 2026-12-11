@@ -1,0 +1,5 @@
+[module]
+name = "Random pose"
+description = "Moves the robot to a random pose within its limits"
+kind = "feature"
+default = true

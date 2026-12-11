@@ -1,0 +1,224 @@
+{
+  "modules": [
+    {
+      "id": "core",
+      "name": "Core",
+      "description": "ROS 2 robot stack: bringup, ros2_control, config services, calibration, the control panel",
+      "kind": "core",
+      "dependencies": [],
+      "default": true,
+      "packages": [
+        "lucy_bringup",
+        "lucy_calibration",
+        "lucy_config_generator",
+        "lucy_config_pipeline",
+        "lucy_control_supervisor",
+        "lucy_msgs",
+        "lucy_ros2_control"
+      ],
+      "panel": false,
+      "pixi_feature": true
+    },
+    {
+      "id": "emulator",
+      "name": "Emulator",
+      "description": "Runs the robot without hardware (ros2_control mock); needs nothing beyond Core",
+      "kind": "backend",
+      "dependencies": [
+        "core"
+      ],
+      "default": true,
+      "packages": [],
+      "panel": false,
+      "pixi_feature": false
+    },
+    {
+      "id": "gazebo",
+      "name": "Gazebo",
+      "description": "Physics simulation with Gazebo Harmonic",
+      "kind": "backend",
+      "dependencies": [
+        "core"
+      ],
+      "default": false,
+      "packages": [],
+      "panel": false,
+      "pixi_feature": true
+    },
+    {
+      "id": "hardware",
+      "name": "Hardware",
+      "description": "Drives a real robot: host bridges, Feetech servos, RP2040 and Arduino Mega firmware",
+      "kind": "backend",
+      "dependencies": [
+        "core"
+      ],
+      "default": false,
+      "packages": [
+        "lucy_linux_bridge",
+        "lucy_mcu_bridge",
+        "lucy_rp2040"
+      ],
+      "panel": false,
+      "pixi_feature": true
+    },
+    {
+      "id": "cli",
+      "name": "Lucy CLI",
+      "description": "Terminal client: ros2 run lucy_cli tui",
+      "kind": "feature",
+      "dependencies": [
+        "core"
+      ],
+      "default": true,
+      "packages": [
+        "lucy_cli"
+      ],
+      "panel": false,
+      "pixi_feature": false
+    },
+    {
+      "id": "poses",
+      "name": "Poses",
+      "description": "Save, load and manage robot poses",
+      "kind": "feature",
+      "dependencies": [
+        "core"
+      ],
+      "default": true,
+      "packages": [],
+      "panel": true,
+      "pixi_feature": false
+    },
+    {
+      "id": "random",
+      "name": "Random pose",
+      "description": "Moves the robot to a random pose within its limits",
+      "kind": "feature",
+      "dependencies": [
+        "core"
+      ],
+      "default": true,
+      "packages": [],
+      "panel": true,
+      "pixi_feature": false
+    },
+    {
+      "id": "sensors",
+      "name": "Sensors",
+      "description": "Live sensor graphs and the firmware terminal",
+      "kind": "feature",
+      "dependencies": [
+        "core"
+      ],
+      "default": true,
+      "packages": [],
+      "panel": true,
+      "pixi_feature": false
+    },
+    {
+      "id": "teleop",
+      "name": "Teleoperation",
+      "description": "Hand tracking teleoperation from the webcam (MediaPipe)",
+      "kind": "feature",
+      "dependencies": [
+        "core"
+      ],
+      "default": true,
+      "packages": [],
+      "panel": true,
+      "pixi_feature": false
+    },
+    {
+      "id": "video_stream",
+      "name": "Video stream",
+      "description": "Camera streams in the panel and the Jetson MJPEG camera publisher (camera_ros)",
+      "kind": "feature",
+      "dependencies": [
+        "core"
+      ],
+      "default": false,
+      "packages": [
+        "camera_ros"
+      ],
+      "panel": true,
+      "pixi_feature": true
+    },
+    {
+      "id": "inmoov_i2_urdf",
+      "name": "InMoov i2",
+      "description": "InMoov i2 humanoid",
+      "kind": "robot",
+      "dependencies": [
+        "core"
+      ],
+      "default": false,
+      "packages": [
+        "inmoov_i2_urdf"
+      ],
+      "panel": false,
+      "pixi_feature": false
+    },
+    {
+      "id": "inmoov_urdf",
+      "name": "InMoov",
+      "description": "InMoov humanoid",
+      "kind": "robot",
+      "dependencies": [
+        "core"
+      ],
+      "default": false,
+      "packages": [
+        "inmoov_urdf"
+      ],
+      "panel": false,
+      "pixi_feature": false
+    },
+    {
+      "id": "so_arm101_urdf",
+      "name": "SO-101",
+      "description": "SO-ARM101 arm",
+      "kind": "robot",
+      "dependencies": [
+        "core"
+      ],
+      "default": true,
+      "packages": [
+        "so_arm101_urdf"
+      ],
+      "panel": false,
+      "pixi_feature": false
+    }
+  ],
+  "environments": [
+    {
+      "name": "minimal",
+      "features": [
+        "core"
+      ]
+    },
+    {
+      "name": "gazebo",
+      "features": [
+        "core",
+        "gazebo"
+      ]
+    },
+    {
+      "name": "hardware",
+      "features": [
+        "core",
+        "hardware"
+      ]
+    },
+    {
+      "name": "default",
+      "features": [
+        "core",
+        "gazebo",
+        "hardware",
+        "video_stream"
+      ]
+    }
+  ]
+}

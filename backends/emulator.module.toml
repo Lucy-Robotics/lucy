@@ -1,0 +1,6 @@
+# Backends without a folder of their own keep their manifest here, as <id>.module.toml.
+[module]
+name = "Emulator"
+description = "Runs the robot without hardware (ros2_control mock); needs nothing beyond Core"
+kind = "backend"
+default = true

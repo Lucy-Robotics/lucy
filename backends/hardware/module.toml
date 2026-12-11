@@ -1,0 +1,36 @@
+[module]
+name = "Hardware"
+description = "Drives a real robot: host bridges, Feetech servos, RP2040 and Arduino Mega firmware"
+kind = "backend"
+default = false
+
+[feature.dependencies]
+# rustup supplies the toolchain; conda-forge has no thumbv6m-none-eabi rust-std (checked 2026-09-09).
+python = ">=3.10"             # for setup/flash scripts
+pyserial = "*"                # serial port detection and communication
+requests = "*"                # for rustup automatic download (if needed)
+# No boost-cpp here (conflicts with RoboStack libboost).
+
+[feature.tasks]
+# Zero-touch: installs rustup+elf2uf2 into $CONDA_PREFIX/{cargo,rustup}.
+# firmware_cargo_env.py points cargo/rustc at that layout (multi-platform).
+firmware-setup = "python workspace/scripts/firmware_setup.py"
+# Host firmwares and rp2040 are colcon packages (backends/hardware/firmwares/*), also built by
+# `pixi run build`. Run them with `ros2 run lucy_<linux_bridge|mcu_bridge> ...`.
+# Host Feetech SHM consumer (so101) and mcu_bridge need serialport → libudev on Linux.
+firmware-build-linux = { cmd = "colcon build --symlink-install --packages-select lucy_linux_bridge --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev", depends-on = ["firmware-setup"] }
+firmware-build-mcu-bridge = { cmd = "colcon build --symlink-install --packages-select lucy_mcu_bridge --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev", depends-on = ["firmware-setup"] }
+# The RP2040 talks to the host through mcu_bridge, so build both.
+# UF2 lands in install/lucy_rp2040/share/lucy_rp2040/firmware/.
+firmware-build-rp2040 = { cmd = "colcon build --symlink-install --packages-select lucy_rp2040 lucy_mcu_bridge --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev", depends-on = ["firmware-setup"] }
+firmware-flash = { cmd = "python workspace/scripts/firmware_flash.py", depends-on = ["firmware-build-rp2040"] }
+# Arduino Mega boards: `pixi run firmware-flash-mega mega_right [--robot pkg] [--port dev] [--build-only]`.
+# Needs host avr-gcc + avrdude (not on conda-forge).
+firmware-flash-mega = { cmd = "python workspace/scripts/firmware_flash_mega.py", depends-on = ["firmware-setup"] }
+# No Cargo workspace: cargo test/clean walk each crate and firmware package.
+firmware-clean = "python workspace/scripts/firmware_cargo_each.py clean"
+firmware-test = { cmd = "python workspace/scripts/firmware_cargo_each.py test", depends-on = ["firmware-setup"] }
+
+[feature.target.linux.dependencies]
+# serialport (firmwares/linux + mcu_bridge) links libudev via pkg-config.
+libudev = "*"

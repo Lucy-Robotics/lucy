@@ -1,0 +1,5 @@
+[module]
+name = "Poses"
+description = "Save, load and manage robot poses"
+kind = "feature"
+default = true
