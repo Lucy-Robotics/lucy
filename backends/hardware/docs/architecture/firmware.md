@@ -1,10 +1,9 @@
 # Firmware architecture (one binary per board)
 
-Detail for **`lucy_embedded_firmware`**.
+Detail for **`backends/hardware/`**.
 
-**Workspace overview (when checked out under `lucy_ws/src/`):**  
-[`lucy_control_panel/docs/architecture/overview.md`](../../../lucy_control_panel/docs/architecture/overview.md)  
-**ROS pipeline / SHM:** [`lucy_ros_packages/docs/architecture/pipeline_shm.md`](../../../lucy_ros_packages/docs/architecture/pipeline_shm.md)  
+**System overview:** [`docs/architecture/overview.md`](../../../../docs/architecture/overview.md)  
+**ROS pipeline / SHM:** [`docs/core/architecture/pipeline_shm.md`](../../../../docs/core/architecture/pipeline_shm.md)  
 **Index:** [README.md](README.md)
 
 ## Control path
@@ -35,13 +34,13 @@ flowchart TB
 | **SO-ARM101** | Prefer `firmwares/linux` mmaps SHM → **USB serial** Feetech. Alternate: Servo2040 `bus_servo_only` → UART0 Feetech behind the host↔MCU bridge. |
 | **InMoov** | Servo2040 PWM / I2C-PCA / ADC profiles (`board_class`) behind the host↔MCU bridge. |
 
-Feetech on Servo2040 is **UART half-duplex** (GPIO0 TX, GPIO1 RX, GPIO2 DIR @ 1 Mbaud) — not “Bus” as a protocol name beyond the bank type.
+Feetech on Servo2040 is **UART half-duplex** (GPIO0 TX, GPIO1 RX, GPIO2 DIR @ 1 Mbaud), not “Bus” as a protocol name beyond the bank type.
 
-**ABI:** ros [`ActuatorSharedState`](https://github.com/Lucy-Robotics/lucy_ros_packages/pull/63) uses flat `double[MAX_ACTUATORS]` (`MAX_ACTUATORS=32`). Firmware `JointTable<N>` nests `CommandBlock` / `StateBlock` / `HeartbeatBlock`. Field sets match for the same `N`; agree `N` before overlaying host and MCU consumers.
+**ABI:** ros `ActuatorSharedState` (`core/ros2_control/src/include/shared_memory_channel.hpp`) uses flat `double[MAX_ACTUATORS]` (`MAX_ACTUATORS=32`). Firmware `JointTable<N>` nests `CommandBlock` / `StateBlock` / `HeartbeatBlock`. Field sets match for the same `N`; agree `N` before overlaying host and MCU consumers.
 
 ## Crate layout
 
-**UML Component** — YAML codegen into shared banks and thin board mains.
+**UML Component**: YAML codegen into shared banks and thin board mains.
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"darkMode": true, "background": "#0d1117", "mainBkg": "#21262d", "primaryColor": "#21262d", "primaryTextColor": "#f0f6fc", "primaryBorderColor": "#00FF41", "secondaryColor": "#161b22", "secondaryTextColor": "#f0f6fc", "secondaryBorderColor": "#00FF41", "tertiaryColor": "#161b22", "tertiaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#00FF41", "lineColor": "#00FF41", "textColor": "#f0f6fc", "nodeTextColor": "#f0f6fc", "edgeLabelBackground": "#161b22", "clusterBkg": "#0d1117", "clusterBorder": "#00FF41", "titleColor": "#f0f6fc"}}}%%
@@ -125,5 +124,5 @@ Rust names: `BusBank` = UART0 Feetech/STS; `I2cPwmBank` = PCA9685 over **I2C**. 
 ## Related
 
 - Firmware README: [`../../README.md`](../../README.md)
-- Control-panel overview: [`../../../lucy_control_panel/docs/architecture/overview.md`](../../../lucy_control_panel/docs/architecture/overview.md)
-- ROS pipeline / SHM: [`../../../lucy_ros_packages/docs/architecture/pipeline_shm.md`](../../../lucy_ros_packages/docs/architecture/pipeline_shm.md)
+- Control-panel overview: [`control_panel/docs/architecture/overview.md`](../../../../control_panel/docs/architecture/overview.md)
+- ROS pipeline / SHM: [`docs/core/architecture/pipeline_shm.md`](../../../../docs/core/architecture/pipeline_shm.md)

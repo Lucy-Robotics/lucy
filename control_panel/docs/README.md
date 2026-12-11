@@ -11,8 +11,8 @@ Technical reference for the Lucy Control Panel frontend application.
 | Document | Description |
 |---|---|
 | [UI architecture](./architecture/overview.md) | Control Panel module map and UI-container diagrams |
-| [Architecture index](../../../docs/architecture/README.md) | Schematics index + conventions guide |
-| [System overview](../../../docs/architecture/overview.md) | Full Lucy schematic (packages, MCU, peripherals) |
+| [Architecture index](../../docs/architecture/README.md) | Schematics index + conventions guide |
+| [System overview](../../docs/architecture/overview.md) | Full Lucy schematic (packages, MCU, peripherals) |
 
 ### Services
 
@@ -41,6 +41,6 @@ Route-level views and their responsibilities.
 ## Conventions
 
 - Each module doc follows the template: **Purpose → API → Data flow → Dependencies → Notes**.
-- Architecture schematics follow the workspace [GUIDE](../../../docs/architecture/GUIDE.md) (UML caption + Mermaid).
+- Architecture schematics follow the repo [GUIDE](../../docs/architecture/GUIDE.md) (UML caption + Mermaid).
 - Code snippets use TypeScript.
 - ROS topic names and message types are written in `monospace`.

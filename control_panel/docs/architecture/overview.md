@@ -1,10 +1,10 @@
-# Architecture Overview - lucy_control_panel
+# Architecture Overview: control panel
 
 Browser-side Control Panel only.  
-**Index:** [`lucy_ws/docs/architecture/README.md`](../../../../docs/architecture/README.md)  
-**System schematic** (workspace + MCU + peripherals):  
-[`lucy_ws/docs/architecture/overview.md`](../../../../docs/architecture/overview.md)  
-**Conventions:** [`lucy_ws/docs/architecture/GUIDE.md`](../../../../docs/architecture/GUIDE.md)
+**Index:** [`docs/architecture/README.md`](../../../docs/architecture/README.md)  
+**System schematic** (packages + MCU + peripherals):  
+[`docs/architecture/overview.md`](../../../docs/architecture/overview.md)  
+**Conventions:** [`docs/architecture/GUIDE.md`](../../../docs/architecture/GUIDE.md)
 
 ## Module map
 
@@ -57,7 +57,7 @@ flowchart TB
 ```
 
 Downstream ROS / hardware / MCU path is documented only in the
-[workspace overview](../../../../docs/architecture/overview.md) - do not duplicate it here.
+[system overview](../../../docs/architecture/overview.md). Do not duplicate it here.
 
 ## Joint control data flow
 

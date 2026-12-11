@@ -8,7 +8,7 @@ Welcome to the **Lucy Control Panel** theming guide. This document explains how 
 
 The Lucy Control Panel features a modular, runtime CSS theme engine:
 - **Zero-Compile Theming**: Users can drop a `.css` file directly into the application, input a direct URL, or write live CSS in the in-app Quick CSS editor.
-- **Single Source of Truth**: All colors, fonts, weights, spacings, and borders are defined once in [`src/Constants/theme.ts`](file:///c:/Dev/lucy_control_panel/src/Constants/theme.ts).
+- **Single Source of Truth**: All colors, fonts, weights, spacings, and borders are defined once in [`src/Constants/theme.ts`](../src/Constants/theme.ts).
 - **CSS Custom Properties**: The entire app is bound to CSS variables (`var(--color-main)`, `var(--color-secondary)`, `var(--color-highlight)`, etc.). Overriding `:root` in a custom stylesheet instantly updates every component, card, button, slider, and modal.
 - **Persistence**: Your chosen theme or custom CSS is saved in your browser's local storage and survives page reloads.
 
@@ -25,8 +25,8 @@ The default theme provided with Lucy Control Panel adheres strictly to the follo
 | **Main Dominant** | **75%** | `#141414` | The dark obsidian canvas, surfaces, card backgrounds, modal bodies, and panels. |
 | **Secondary** | **10%** | `#2B3E50` | Steel navy framing. **Used strictly for borders, subtle dividers, outlines, and small structural elements.** |
 | **Highlight** | **15%** | `#00FF41` | Terminal phosphor green. The **identifying factor of the Lucy brand**, active states, focus glows, primary action buttons, and telemetry markers. |
-| **Text Primary** | — | `#F7F1E5` | Warm parchment. **All readable text is rendered in `#F7F1E5`, not pure harsh white.** |
-| **Text Secondary**| — | `#6C7D8E` | Muted slate for secondary labels, timestamps, and captions. |
+| **Text Primary** | n/a | `#F7F1E5` | Warm parchment. **All readable text is rendered in `#F7F1E5`, not pure harsh white.** |
+| **Text Secondary**| n/a | `#6C7D8E` | Muted slate for secondary labels, timestamps, and captions. |
 
 ### B. Title & Branding Signature
 - **Title Prefix**: Always prefixed with `>` in `#00FF41` (e.g., `> LUCY`).

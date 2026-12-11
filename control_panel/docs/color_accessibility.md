@@ -251,12 +251,12 @@ The first strict pass reached full WCAG compliance with dark-slate frames everyw
 | `--color-accent-2` | `#2F5D84` | 6.18 | 6.95 | 6.95 | 5.86 |
 | `--color-line-strong` (control frame) | `#6D8DB0` | 3.07 | 3.45 | 3.45 | 2.91 |
 | `--color-line` (container frame, decorative) | `rgba(109, 141, 176, 0.5)` | 1.67 | 1.74 | 1.74 | 1.63 |
-| `--color-status-active` (on its tint) | `#006C2E` | 5.07 | 5.66 | 5.66 | — |
-| `--color-status-error` (on its tint) | `#B42424` | 4.96 | 5.54 | 5.54 | — |
-| `--color-status-warning` (on its tint) | `#895200` | 4.96 | 5.56 | 5.56 | — |
-| `--color-status-info` (on its tint) | `#00629E` | 4.98 | 5.56 | 5.56 | — |
-| `--color-accent-2` (on its tint) | `#2F5D84` | 5.35 | 6.01 | 6.01 | — |
-| `--color-highlight` (on its tint) | `#006C2E` | 5.43 | 5.99 | 5.99 | — |
+| `--color-status-active` (on its tint) | `#006C2E` | 5.07 | 5.66 | 5.66 | n/a |
+| `--color-status-error` (on its tint) | `#B42424` | 4.96 | 5.54 | 5.54 | n/a |
+| `--color-status-warning` (on its tint) | `#895200` | 4.96 | 5.56 | 5.56 | n/a |
+| `--color-status-info` (on its tint) | `#00629E` | 4.98 | 5.56 | 5.56 | n/a |
+| `--color-accent-2` (on its tint) | `#2F5D84` | 5.35 | 6.01 | 6.01 | n/a |
+| `--color-highlight` (on its tint) | `#006C2E` | 5.43 | 5.99 | 5.99 | n/a |
 
 `--color-text-on-highlight` on `--color-highlight-fill`: **13.49:1** · `--color-text-on-highlight` on `--color-highlight-fill-hover`: **10.28:1** · `--color-text-on-error` on `--color-error-fill`: **5.38:1**
 

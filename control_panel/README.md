@@ -1,89 +1,28 @@
 # Lucy Control Panel
 <!-- Advanced web-based control interface for InMoov humanoid robots with real-time 3D visualization -->
 
-[![CI: dev](https://github.com/Lucy-Robotics/lucy_control_panel/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Lucy-Robotics/lucy_control_panel/actions/workflows/ci.yml?query=branch%3Adev)
-[![CI: master](https://github.com/Lucy-Robotics/lucy_control_panel/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Lucy-Robotics/lucy_control_panel/actions/workflows/ci.yml?query=branch%3Amaster)
-[![codecov](https://codecov.io/gh/Lucy-Robotics/lucy_control_panel/branch/master/graph/badge.svg)](https://codecov.io/gh/Lucy-Robotics/lucy_control_panel)
-[![release](https://img.shields.io/github/v/release/Lucy-Robotics/lucy_control_panel)](https://github.com/Lucy-Robotics/lucy_control_panel/releases)
-[![license](https://img.shields.io/github/license/Lucy-Robotics/lucy_control_panel)](LICENSE)
 [![Discord](https://img.shields.io/discord/1272611839775084564?label=Discord&logo=discord&logoColor=white&color=5865F2)](https://discord.com/invite/g4KNZ3eeBd)
 
-The default interface shipped with [Lucy](https://github.com/Lucy-Robotics/lucy_ws/).
+The default web interface of Lucy. Technical docs: [docs/README.md](docs/README.md).
 
 ---
 
-## Prerequisites
+## Install and run
 
-| Tool | Required version | Notes |
-|---|---|---|
-| Node.js | **≥ 22.0.0** | `camera-controls` requires Node 22+ |
-| Yarn | 1.x (classic) | `npm install -g yarn` |
+The panel is part of the Lucy repo (`control_panel/`, ignored by colcon). `python3 workspace/install.py` installs its dependencies with yarn and builds it; `python3 workspace/Lucy.py` serves it when you enable **Control Panel** (default port 4004). Node.js and Yarn come from the Pixi environment.
 
-> **Quick Node upgrade with nvm**
->
-> If you have Node < 22 (e.g. the Ubuntu 24.04 Noble default 18.x), install nvm and switch:
-> ```sh
-> # Install nvm (skip if already installed)
-> curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.2/install.sh | bash
-> source ~/.bashrc   # or ~/.zshrc
->
-> # Install and activate Node 22
-> nvm install 22
-> nvm use 22         # or: nvm use  (auto-reads .nvmrc)
->
-> # Verify
-> node --version     # should print v22.x.x
-> ```
->
-> A `.nvmrc` file at the project root pins the version — running `nvm use` from the directory is sufficient on future sessions.
+From the repo root:
 
----
+| Task | Command |
+|---|---|
+| Install dependencies | `pixi run panel-install` |
+| Dev server (hot reload) | `pixi run panel-dev` (or `pixi run control-panel`) |
+| Production build | `pixi run panel-build` |
+| Build and serve the production bundle | `pixi run panel-prod` |
 
-## Installation
+The yarn scripts also run from `control_panel/` through Pixi: `pixi run yarn build` (tsc + Vite), `pixi run yarn quickbuild` (Vite only), `pixi run yarn lint`, `pixi run yarn test`.
 
-```sh
-# 1. Clone the repository
-git clone https://github.com/lucy-robotics/lucy_control_panel.git
-cd lucy_control_panel
-
-# 2. Switch to the required Node version (requires nvm)
-nvm use
-
-# 3. Install dependencies
-yarn install
-
-# 4. Copy the example environment file and fill in your values
-cp .env.example .env
-```
-
-See the [Configuration](#️-configuration) section below for all available environment variables.
-
----
-
-## Run
-
-### Development
-
-Starts the Vite dev server with hot-module replacement.
-
-```sh
-yarn run dev
-```
-
-The app is available at `http://localhost:3000` by default (or the port set in `VITE_PORT`).
-
-### Production build
-
-```sh
-# Full build (TypeScript type-check + Vite bundle)
-yarn build
-
-# Quick build (Vite only, skips tsc)
-yarn quickbuild
-
-# Preview the production bundle locally
-yarn preview
-```
+The app listens on `VITE_PORT` (default 4004). Vite proxies `/rosbridge` to `ws://127.0.0.1:9090` (`PORT_ROSBRIDGE`).
 
 ### HTTPS (self-signed certificates)
 
@@ -107,15 +46,15 @@ VITE_SSL_KEY_PATH=./certs/key.pem
 
 ### Environment Variables
 
-Create a `.env` file in the project root to configure the application:
+Copy `control_panel/.env.example` to `control_panel/.env` to configure the application:
 
 ```env
 # Authentication (both required for password protection)
 VITE_LOCAL_USERNAME=admin
 VITE_LOCAL_PASSWORD=5d41402abc4b2a76b9719d911017c592
 
-VITE_PORT=3000
-VITE_OVERRIDE_ROS_BRIDGE_SERVER_URL=https://100.100.100.100:5000/rosbridge
+VITE_PORT=4004
+VITE_OVERRIDE_ROS_BRIDGE_SERVER_URL=
 
 VITE_ENABLE_LOGS=true
 
@@ -136,8 +75,10 @@ VITE_ENABLE_LOGS=true
 ## Tests
 
 ```bash
-yarn test
+cd control_panel && pixi run yarn test
 ```
+
+CI runs the panel checks in `.github/workflows/ci.yml`.
 
 ---
 
@@ -147,23 +88,9 @@ For more details on creation processes, troubleshooting, and other guidance, vis
 
 ---
 
-## Code of Conduct
+## Contributing
 
-We value the participation of each member of our community and are committed to ensuring that every interaction is respectful and productive. To foster a positive environment, we ask you to read and adhere to our [Code of Conduct](CODE_OF_CONDUCT.md).
-
-By participating in this project, you agree to uphold this code in all your interactions, both online and offline. Let's work together to maintain a welcoming and inclusive community for everyone.
-
-If you encounter any issues or have questions regarding the Code of Conduct, please contact us at [contact@lucy-robotics.com](mailto:contact@lucy-robotics.com).
-
-Thank you for being a part of our community!
-
----
-
-## Contributing 
-
-[![Contributor Covenant](https://img.shields.io/badge/Contributor%20Covenant-2.0-4baaaa.svg)](code_of_conduct.md)
-
-To find out more on how you can contribute to the project, please check our [CONTRIBUTING.md](CONTRIBUTING.md)
+See [CONTRIBUTING.md](../.github/CONTRIBUTING.md) and the [Code of Conduct](../.github/CODE_OF_CONDUCT.md).
 
 ---
 
@@ -177,10 +104,10 @@ See the [LICENSE](LICENSE) file for details.
 
 ## Acknowledgments
 
-- 🎉 [InMoov Project](https://inmoov.fr/) – Original design by Gael Langevin<br>
+- 🎉 [InMoov Project](https://inmoov.fr/): original design by Gael Langevin<br>
 - 🎉 **All contributors** to the InMoov community<br>
-- 🎉 [React Three Fiber](https://docs.pmnd.rs/react-three-fiber) – 3D rendering capabilities<br>
-- 🎉 [Three.js](https://threejs.org/) – WebGL 3D graphics library<br>
+- 🎉 [React Three Fiber](https://docs.pmnd.rs/react-three-fiber): 3D rendering capabilities<br>
+- 🎉 [Three.js](https://threejs.org/): WebGL 3D graphics library<br>
 
 ---
 

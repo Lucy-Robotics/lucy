@@ -83,7 +83,7 @@ Using the drop-down menu, you can select every sensors you want to watch.
 ---
 
 > We currently support direct data display & temperatures, with a graph.
-> If you have sensors whose data cannot be displayed, feel free to create an [issue](https://github.com/Lucy-Robotics/lucy_control_panel/issues) or to [contact us](https://discord.gg/g4KNZ3eeBd) directly.
+> If you have sensors whose data cannot be displayed, feel free to create an [issue](https://github.com/Lucy-Robotics/lucy/issues) or to [contact us](https://discord.gg/g4KNZ3eeBd) directly.
 
 <-- Themes & Customization -->
 

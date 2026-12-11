@@ -1,22 +1,25 @@
 # mesh_tools
 
-Converts robot meshes (DAE, STL, OBJ) into the compressed GLBs the [Lucy control panel](https://github.com/Lucy-Robotics/lucy_control_panel) loads.
+Converts robot meshes (DAE, STL, OBJ) into the compressed GLBs the [control panel](../../control_panel/) loads.
 
 Each mesh gets `full/<mesh>.glb` and `light/<mesh>.glb` in folders beside it.
 
-## In a robot repo's CI
+## Use
 
-```yaml
-- uses: Lucy-Robotics/mesh_tools@master
-  with:
-    commit: true
+From the repo root:
+
+```bash
+pixi run robot-glb <robot>     # <robot> is a folder of robots/, e.g. so_arm101_urdf
 ```
 
-## Locally
+or by hand, in `tools/mesh_tools/`:
 
 ```bash
 npm ci
-node src/cli.ts <robot repo>
+node src/cli.ts <path to a robot folder>
+npm test
 ```
 
-From a Lucy workspace: `pixi run robot-glb <robot repo in src/>`.
+## Limitation
+
+The repo keeps only the GLBs: the original DAE, STL and OBJ meshes are not committed under `robots/`. So `robot-glb` cannot regenerate a robot's GLBs from this repo. Convert where the original meshes live, then commit only the resulting `full/` and `light/` GLBs.

@@ -244,7 +244,7 @@ Output Generation
 
 ## Dependencies
 
-- **None** — Built entirely with standard Web APIs (`URL`, `fetch`, `AbortController`, `Blob`, `FileReader`) and pure TypeScript. Zero external npm dependencies.
+- **None**. Built entirely with standard Web APIs (`URL`, `fetch`, `AbortController`, `Blob`, `FileReader`) and pure TypeScript. Zero external npm dependencies.
 
 ---
 
@@ -253,4 +253,4 @@ Output Generation
 - **De-obfuscation First**: Attackers frequently use CSS Unicode hex escapes (e.g. `jav\61 script:`) to bypass naive regexes. De-obfuscating before rule evaluation eliminates this bypass.
 - **Defense in Depth**: Even if a stylesheet bypasses initial checks during typing, `ThemeService.applyActiveTheme()` always runs `sanitizeCss()` immediately before DOM insertion.
 - **Fail-Safe Sanitization**: Rather than rejecting entire stylesheets for small issues, non-strict mode neutralizes only the hazardous rules, allowing legitimate styling to load safely.
-- **Automated Verification**: Accompanied by an automated test suite in [`test/`](file:///c:/Dev/lucy_control_panel/test/) containing 3 safe stylesheets and 8 real-world exploit stylesheets (`npm test`).
+- **Automated Verification**: Accompanied by an automated test suite in [`test/`](../../test/) containing 3 safe stylesheets and 8 real-world exploit stylesheets (`yarn test`).

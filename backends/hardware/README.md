@@ -1,57 +1,42 @@
-# Lucy Embedded Firmware
+# Hardware backend (firmware)
 
-[![CI: dev](https://github.com/Lucy-Robotics/lucy_embedded_firmware/actions/workflows/build.yml/badge.svg?branch=dev)](https://github.com/Lucy-Robotics/lucy_embedded_firmware/actions/workflows/build.yml?query=branch%3Adev)
-[![CI: master](https://github.com/Lucy-Robotics/lucy_embedded_firmware/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/Lucy-Robotics/lucy_embedded_firmware/actions/workflows/build.yml?query=branch%3Amaster)
-[![codecov](https://codecov.io/gh/Lucy-Robotics/lucy_embedded_firmware/branch/master/graph/badge.svg)](https://codecov.io/gh/Lucy-Robotics/lucy_embedded_firmware)
-[![license](https://img.shields.io/github/license/Lucy-Robotics/lucy_embedded_firmware)](LICENSE)
-[![Discord](https://img.shields.io/discord/1272611839775084564?label=Discord&logo=discord&logoColor=white&color=5865F2)](https://discord.com/invite/g4KNZ3eeBd)
-
-Rust firmware for Lucy RP2040 boards using **Modbus RTU over USB CDC**.
+Rust firmware and host bridges for the hardware backend of Lucy (`mode:=real`): the host bridges read the `f32` radian commands that `LucySystemHardware` writes to shared memory and drive the servos, directly over USB serial or through a microcontroller board. Architecture: [docs/architecture/firmware.md](docs/architecture/firmware.md).
 
 ## Quick start (Pixi)
 
-From the `lucy_ws` root:
+`python3 workspace/install.py` runs `pixi run firmware-setup` and colcon builds the firmwares with the rest of the repo. From the repo root:
 
 ```bash
-pixi run firmware-setup   # installs rustup (if needed), thumbv6m target, elf2uf2-rs
-pixi run firmware-build
-pixi run firmware-test
-pixi run firmware-flash
+pixi run firmware-setup              # rustup, thumbv6m target, elf2uf2-rs, udev rules (Linux)
+pixi run firmware-build-linux        # host bridge for USB-serial servos (SO-ARM101)
+pixi run firmware-build-mcu-bridge   # host bridge to microcontroller boards
+pixi run firmware-build-rp2040       # RP2040 UF2 (also builds mcu_bridge)
+pixi run firmware-flash              # build and flash the RP2040
+pixi run firmware-flash-mega <board> # Arduino Mega boards
+pixi run firmware-test               # cargo test per crate
 ```
+
+In the Control Panel, **Configuration → ACTIVATE** runs the same build and flash through `lucy_config_pipeline`.
 
 ## Layout
 
 | Path | Role |
 |------|------|
-| `crates/lucy_embedded_firmware_core` | `no_std` Modbus + PWM servo drivers |
-| `crates/builder` | YAML → `config.rs` codegen |
-| `crates/telemetry` | `no_std` board telemetry: loop pacing and jitter |
-| `firmwares/rp2040` | Bare-metal RP2040 binary |
-| `firmwares/sim` | Host-side Modbus client (dev) |
+| `crates/` | Shared Rust crates: `core`, `communication`, `security`, `telemetry`, `host`, `builder` (YAML to `config.rs` codegen), drivers `feetech` and `pwm-servo`, channel traits `pwm` and `serial` |
+| `firmwares/linux` | Host bridge: USB-serial Feetech servos (colcon package `lucy_embedded_firmware_linux`) |
+| `firmwares/mcu_bridge` | Host bridge to microcontroller boards (`lucy_embedded_firmware_mcu_bridge`) |
+| `firmwares/rp2040` | Bare-metal RP2040 binary (`lucy_embedded_firmware_rp2040`) |
+| `firmwares/arduino_mega` | Arduino Mega firmware, see its [README](firmwares/arduino_mega/README.md) |
+| `cmake/` | CMake glue that lets colcon build the Cargo packages |
+
+There is no Cargo workspace: each crate and firmware builds on its own. `lucy_control_supervisor` starts the bridge that the robot package names in `config/control.launch.yaml` (`bridge: linux` or `bridge: mcu_bridge`).
 
 ## Config
 
-Place `firmwares/rp2040/config.yaml` (or let the Lucy config pipeline install
-`config_<board>.yaml` under `config/`). `build.rs` calls `builder::build_config`.
-
-## Register map
-
-Per actuator at `virtual_pin * 2`:
-
-| Offset | Meaning |
-|--------|---------|
-| 0 | cmd (`1` = move, `2` = reset) |
-| 1 | angle **milliradians** (`rad × 1000`) |
-
-Config `default_angle` / `min_angle` / `max_angle` remain in **degrees**; the driver converts on reset and when mapping pulses.
-
-## PWM notes
-
-Milliradian→pulse uses rounded mapping into duty counts (default 1250–2500 ≈ 1–2 ms at 50 Hz).
-Unit tests cover 180° / 270° / 300° midpoints and half-step rounding.
+`lucy_config_generator` writes the per-board config from the robot's hardware YAML. For a manual RP2040 build, place `firmwares/rp2040/config.yaml`; `build.rs` calls `builder::build_config`.
 
 ## Troubleshooting
 
-- `cargo not found` → `pixi run firmware-setup`
-- Linux serial permission → `sudo usermod -aG dialout $USER` then re-login
-- Flash verify fails → check USB cable / BOOTSEL / Modbus slave address
+- `cargo not found`: run `pixi run firmware-setup`.
+- Linux serial permission: `sudo usermod -aG dialout $USER`, then log in again (`firmware-setup` also installs the udev rules).
+- Flash verify fails: check the USB cable, BOOTSEL and the Modbus slave address.
