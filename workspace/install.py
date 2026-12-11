@@ -799,7 +799,7 @@ def build_workspace(
     ensure_macos_linker(project_root, run_command, log, env)
     # colcon builds the Rust firmwares too, so cargo must exist first.
     if modules is None or "hardware" in modules:
-        setup_firmware_toolchain(project_root, run_command, log)
+        setup_firmware_toolchain(project_root, run_command, log, env)
     os.environ.pop("COLCON_DEFAULTS_FILE", None)
     if modules is not None and module_selection.skipped_packages(modules, cat):
         removed = module_selection.prune_unselected(project_root, modules, cat)
@@ -832,7 +832,8 @@ def warm_up_macos_first_launch(
 
 
 def setup_firmware_toolchain(
-    project_root: Path | str, run_command: Callable = default_run_command, log: Log = print
+    project_root: Path | str, run_command: Callable = default_run_command, log: Log = print,
+    env: str = "default",
 ) -> None:
     """Install the Rust/RP2040 toolchain into the Pixi env (idempotent).
 
@@ -845,7 +846,7 @@ def setup_firmware_toolchain(
         log("Firmware toolchain: LUCY_SKIP_FIRMWARE_SETUP set — skipping")
         return
     log("Firmware toolchain (pixi run firmware-setup) ...")
-    pixi_run(project_root, ["run", "firmware-setup"], run_command)
+    pixi_run(project_root, ["run", "firmware-setup"], run_command, env)
 
 
 # --- lucy command -------------------------------------------------------------

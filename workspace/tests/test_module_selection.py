@@ -103,3 +103,14 @@ def test_launcher_hides_packages_of_unselected_modules(tmp_path, monkeypatch):
     selection.write_text(json.dumps({"modules": ["core"]}))
     assert not package._pkg_visible(gazebo, dev_mode=False)
     assert package._pkg_visible({"id": "core"}, dev_mode=False)
+
+
+def test_hardware_sets_up_the_firmware_toolchain_in_the_selected_environment(tmp_path, monkeypatch):
+    calls = []
+    for name in ("ensure_macos_linker", "build_local_realsense_optional", "warm_up_macos_first_launch"):
+        monkeypatch.setattr(install, name, lambda *a, **k: None)
+    monkeypatch.delenv("LUCY_SKIP_FIRMWARE_SETUP", raising=False)
+    install.build_workspace(tmp_path, lambda cmd, **k: calls.append(cmd) or 0, log=lambda m: None,
+                            modules=["core", "hardware"])
+    install.os.environ.pop("COLCON_DEFAULTS_FILE", None)
+    assert calls[0] == ["pixi", "run", "-e", "minimal", "firmware-setup"]
