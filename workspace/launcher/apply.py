@@ -269,6 +269,6 @@ def default_robot_selection(state):
     if len(robots) == 1:
         robots[0].selected = True
         return
-    inmoov = state.get_by_id("robot_inmoov")
-    if inmoov:
-        inmoov.selected = True
+    so101 = state.get_by_id("robot_so_arm101")
+    if so101:
+        so101.selected = True

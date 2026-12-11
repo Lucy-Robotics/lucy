@@ -22,7 +22,7 @@
       "conflicts": ["robot_thais", "robot_so_arm101", "robot_inmoov_i2"],
       "command": "robot_package:=inmoov_urdf",
       "requires_pkg": "inmoov_urdf",
-      "default_on": true
+      "default_on": false
     },
     {
       "id": "robot_thais",
@@ -44,7 +44,7 @@
       "conflicts": ["robot_inmoov", "robot_thais", "robot_inmoov_i2"],
       "command": "robot_package:=so_arm101_urdf",
       "requires_pkg": "so_arm101_urdf",
-      "default_on": false
+      "default_on": true
     },
     {
       "id": "simulator",

@@ -38,7 +38,7 @@ Every package entry in `workspace/config/launcher_config.json` uses the followin
 | `dependencies` | `array` of `strings` | A list of `id`s that must be enabled before this package can be toggled on. The launcher will block you and show a warning if dependencies are missing. |
 | `conflicts` | `array` of `strings` | A list of `id`s that cannot run alongside this package. Toggling this package on will automatically toggle the conflicting packages off. |
 | `command` | `string` or `object` | The shell command to execute. <br> - **For `"core"`**: The base command (e.g. `ros2 launch ...`). <br> - **For `"modifier"`**: The argument string appended to the core command. <br> - **For `"interface"` / `"tool"`**: A simple string executed in a new tmux window, or a complex object containing `"start"`, `"stop"`, and `"is_running"` shell commands for custom background handling (like the web control panel). |
-| `default_on` | `boolean` | If `true`, the entry starts selected (`robot_inmoov` uses it to make InMoov the default robot). |
+| `default_on` | `boolean` | If `true`, the entry starts selected (`robot_so_arm101` uses it to make SO-101 the default robot). |
 | `readiness_check` | `string` | Optional shell command that exits 0 when the package or modifier is ready and running. |
 | `exit_check` | `string` | Optional shell command returning the exit code of an underlying process (e.g. `cat /tmp/.lucy_real_hardware_status 2>/dev/null`), enabling immediate crash detection without a tmux window. |
 | `readiness_timeout` | `integer` | Timeout in seconds before an unready package is considered crashed (default: 30s). |

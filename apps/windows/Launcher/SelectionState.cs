@@ -122,7 +122,7 @@ public sealed class SelectionState
         if (robots.Count == 0 || core is not { Selected: true }) return;
         if (robots.Any(r => r.Selected)) return;
         if (robots.Count == 1) robots[0].Selected = true;
-        else if (Get("robot_inmoov") is { } inmoov) inmoov.Selected = true;
+        else if (Get("robot_so_arm101") is { } so101) so101.Selected = true;
         RefreshCanEnable();
     }
 

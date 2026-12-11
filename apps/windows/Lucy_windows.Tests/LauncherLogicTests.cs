@@ -70,10 +70,10 @@ public class SelectionTests
     public void EnablingClearsConflicts()
     {
         var s = TestData.State();
-        Assert.True(s.Get("robot_inmoov")!.Selected); // default_on
-        s.Toggle("robot_so_arm101");
-        Assert.True(s.Get("robot_so_arm101")!.Selected);
-        Assert.False(s.Get("robot_inmoov")!.Selected);
+        Assert.True(s.Get("robot_so_arm101")!.Selected); // default_on
+        s.Toggle("robot_inmoov");
+        Assert.True(s.Get("robot_inmoov")!.Selected);
+        Assert.False(s.Get("robot_so_arm101")!.Selected);
     }
 
     [Fact]
@@ -93,8 +93,8 @@ public class SelectionTests
     {
         var s = TestData.State();
         s.Toggle("core");
-        Assert.Equal("One robot package required", s.Toggle("robot_inmoov"));
-        Assert.True(s.Get("robot_inmoov")!.Selected);
+        Assert.Equal("One robot package required", s.Toggle("robot_so_arm101"));
+        Assert.True(s.Get("robot_so_arm101")!.Selected);
     }
 
     [Fact]
@@ -128,13 +128,13 @@ public class SelectionTests
     }
 
     [Fact]
-    public void DefaultRobotIsInMoov()
+    public void DefaultRobotIsSo101()
     {
         var s = TestData.State();
-        s.Get("robot_inmoov")!.Selected = false;
+        s.Get("robot_so_arm101")!.Selected = false;
         s.Get("core")!.Selected = true;
         s.DefaultRobotSelection();
-        Assert.True(s.Get("robot_inmoov")!.Selected);
+        Assert.True(s.Get("robot_so_arm101")!.Selected);
     }
 
     [Fact]

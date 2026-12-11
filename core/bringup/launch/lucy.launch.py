@@ -118,7 +118,7 @@ def _discover_robot_packages():
 
 def _default_robot_package():
     """
-    Auto-pick the sole robot package; prefer inmoov_urdf when several are built.
+    Auto-pick the sole robot package; prefer so_arm101_urdf when several are built.
 
     Returns an empty string when none is discovered, leaving ``robot_package``
     unset so ``_validate_lucy_launch`` can fail with a clear message instead of
@@ -127,8 +127,8 @@ def _default_robot_package():
     pkgs = _discover_robot_packages()
     if len(pkgs) == 1:
         return pkgs[0]
-    if "inmoov_urdf" in pkgs:
-        return "inmoov_urdf"
+    if "so_arm101_urdf" in pkgs:
+        return "so_arm101_urdf"
     if pkgs:
         return pkgs[0]
     return ""
@@ -224,7 +224,7 @@ def launch_settings(context) -> dict:
         raise RuntimeError(
             "lucy.launch.py: no robot-description package found in the workspace "
             "(expected one with launch/control.launch.py + description/, e.g. "
-            "inmoov_urdf). Clone/build a robot package, or pass one "
+            "so_arm101_urdf). Clone/build a robot package, or pass one "
             "explicitly with robot_package:=<pkg>."
         )
     bridge = ""
@@ -301,7 +301,7 @@ def generate_launch_description():
         description=(
             "Robot package: control.launch.py + config paths + RViz config + URDF. "
             "Defaults to the only installed robot package when just one is present, "
-            "else inmoov_urdf."
+            "else so_arm101_urdf."
         ),
     )
 
