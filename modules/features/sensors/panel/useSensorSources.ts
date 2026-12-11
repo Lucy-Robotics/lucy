@@ -4,9 +4,9 @@
  */
 
 import { useMemo } from 'react';
-import { useActiveHardwareRos } from '../contexts/ActiveHardwareRosContext';
-import { sensorSourcesFromHardwareYaml } from '../Utils/sensorSourcesFromHardwareYaml';
-import type { SensorSource } from '../Constants/rosConfig';
+import { useActiveHardwareRos } from '@panel/contexts/ActiveHardwareRosContext.tsx';
+import { sensorSourcesFromHardwareYaml } from './sensorSourcesFromHardwareYaml.ts';
+import type { SensorSource } from './sensorSourcesFromHardwareYaml.ts';
 
 /** Pressure sensor stream entries from the active hardware config. */
 export function useSensorSources(): SensorSource[] {

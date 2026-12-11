@@ -5,11 +5,11 @@
 
 import React, { useRef } from 'react';
 import { Button } from 'antd';
-import type { SensorSource } from '../../Constants/rosConfig';
+import type { SensorSource } from './sensorSourcesFromHardwareYaml.ts';
 import {
     fonts,
-} from '../../Constants/theme';
-import { useSensorStream } from '../../hooks/useSensorStream';
+} from '@panel/Constants/theme.ts';
+import { useSensorStream } from './useSensorStream.ts';
 
 interface FloatGraphProps {
     source: SensorSource;

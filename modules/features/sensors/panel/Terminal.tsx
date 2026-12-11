@@ -7,7 +7,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Button } from 'antd';
 import {
   fonts,
-} from '../../Constants/theme';
+} from '@panel/Constants/theme.ts';
 
 export interface TerminalProps {
   dataSourceId?: string;

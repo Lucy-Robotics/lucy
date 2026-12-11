@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import type { RailItem } from '../Components/ControlPage/CommandRail.tsx';
 import type { JointControlState } from '../Constants/robotTypes.ts';
 
@@ -34,13 +34,26 @@ export interface FeatureWindow {
     handsOn?: boolean;
 }
 
+/** A page of its own: a route and its header navigation button, after CONTROL. */
+export interface FeaturePage {
+    path: string;
+    label: string;
+    icon: ReactNode;
+    /** Lazy, so the page loads only when opened. */
+    component: ComponentType;
+    removeScrollbars: boolean;
+    loadingLabel: string;
+    loadingDetail: string;
+}
+
 /** Default export of `modules/features/<name>/panel/index.tsx`. */
 export interface PanelFeature {
     /**
      * Hook for the control page: a command rail button and the window it toggles.
      * Runs on every render of the page, also while the robot is disconnected or loading.
      */
-    useWindow: (page: ControlPage) => FeatureWindow;
+    useWindow?: (page: ControlPage) => FeatureWindow;
+    page?: FeaturePage;
 }
 
 // A missing feature folder is simply not in the build. Core never imports a feature any other way.
@@ -49,6 +62,10 @@ const FEATURES = Object.values(import.meta.glob<PanelFeature>(
     { eager: true, import: 'default' },
 ));
 
+const WINDOW_FEATURES = FEATURES.filter((feature): feature is Required<Pick<PanelFeature, 'useWindow'>> => !!feature.useWindow);
+
+export const FEATURE_PAGES = FEATURES.flatMap(({ page }) => page ?? []);
+
 export function useFeatureWindows(page: ControlPage) {
-    return FEATURES.map((feature) => feature.useWindow(page));
+    return WINDOW_FEATURES.map((feature) => feature.useWindow(page));
 }

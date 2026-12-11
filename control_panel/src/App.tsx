@@ -13,7 +13,6 @@ import type { ComponentType } from 'react';
 /* Pages */
 import { RobotControlPanel } from './Pages/RobotControlPanel';
 const Configuration = lazy(() => import('./Pages/Configuration').then(module => ({ default: module.default })));
-const SensorDisplay = lazy(() => import('./Pages/SensorDisplay').then(module => ({ default: module.default })));
 import { NotFound } from './Pages/NotFound';
 
 /* Contexts */
@@ -30,6 +29,7 @@ import { RemoteControlBorder } from './Components/RemoteControlBorder';
 
 /* Constants */
 import { ROUTES } from './Constants/routes.ts';
+import { FEATURE_PAGES } from './features/panelFeatures.ts';
 
 const { useBreakpoint } = Grid;
 
@@ -51,12 +51,7 @@ const PAGE_CONFIG: Record<string, {
         loadingLabel: 'LOADING ROBOT CONFIGURATION',
         loadingDetail: 'Preparing the robot configuration page.',
     },
-    [ROUTES.sensors]: {
-        component: SensorDisplay,
-        removeScrollbars: false,
-        loadingLabel: 'LOADING SENSORS',
-        loadingDetail: 'Preparing the sensor display.',
-    },
+    ...Object.fromEntries(FEATURE_PAGES.map((page) => [page.path, page])),
 };
 
 const RoutedPage = () => {

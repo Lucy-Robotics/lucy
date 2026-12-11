@@ -6,14 +6,15 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Button, Space, Grid, Tooltip } from 'antd';
-import { ControlOutlined, EditOutlined, FundProjectionScreenOutlined } from '@ant-design/icons';
+import { ControlOutlined, EditOutlined } from '@ant-design/icons';
 import { ROUTES } from '../Constants/routes.ts';
+import { FEATURE_PAGES } from '../features/panelFeatures.ts';
 
 const { useBreakpoint } = Grid;
 
 const navigationItems = [
     { to: ROUTES.control, label: 'CONTROL', icon: <ControlOutlined /> },
-    { to: ROUTES.sensors, label: 'SENSORS', icon: <FundProjectionScreenOutlined /> },
+    ...FEATURE_PAGES.map(({ path, label, icon }) => ({ to: path, label, icon })),
     { to: ROUTES.robotConfiguration, label: 'CONFIGURATION', icon: <EditOutlined /> },
 ];
 
