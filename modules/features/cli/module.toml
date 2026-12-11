@@ -1,5 +1,0 @@
-[module]
-name = "Lucy CLI"
-description = "Terminal client: ros2 run lucy_cli tui"
-kind = "feature"
-default = true

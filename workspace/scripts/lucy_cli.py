@@ -68,7 +68,7 @@ def list_modules() -> int:
     cat = module_selection.catalog(ROOT)
     chosen = set(module_selection.selected(ROOT, cat))
     for m in cat["modules"]:
-        print(f"[{'x' if m['id'] in chosen else ' '}] {m['id']:<16} {m['kind']:<8} {m['description']}")
+        print(f"[{'x' if m['id'] in chosen else ' '}] {m['id']:<16} {m['module_type']:<8} {m['description']}")
     print(f"\nPixi environment: {module_selection.environment(chosen, cat)}")
     return 0
 

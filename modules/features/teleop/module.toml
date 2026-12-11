@@ -1,5 +1,0 @@
-[module]
-name = "Teleoperation"
-description = "Hand tracking teleoperation from the webcam (MediaPipe)"
-kind = "feature"
-default = true

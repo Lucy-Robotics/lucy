@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { featureSelection, selectedFeatures } from '../vite.config.ts';
 
 const PANEL_FEATURES = '/x/control_panel/src/features/panelFeatures.ts';
@@ -11,7 +12,9 @@ function narrowed(ids: string[] | undefined) {
 }
 
 test('LUCY_PANEL_FEATURES keeps the listed features that have a panel, sorted', () => {
-    assert.deepEqual(selectedFeatures({ LUCY_PANEL_FEATURES: 'teleop, core,poses,nope' }), ['poses', 'teleop']);
+    // CI also runs the tests with every feature folder removed.
+    const present = ['poses', 'teleop'].filter((id) => existsSync(new URL(`../../modules/features/${id}/panel/index.tsx`, import.meta.url)));
+    assert.deepEqual(selectedFeatures({ LUCY_PANEL_FEATURES: 'teleop, core,poses,nope' }), present);
     assert.deepEqual(selectedFeatures({ LUCY_PANEL_FEATURES: '' }), []);
 });
 

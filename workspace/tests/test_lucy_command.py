@@ -50,16 +50,16 @@ def _select(root, modules):
 
 def test_install_adds_to_the_saved_selection(clone):
     root, calls = clone
-    _select(root, ["core", "emulator"])
+    _select(root, ["core", "so_arm101_urdf"])
     assert lucy_cli.main(["install", "teleop"]) == 0
-    assert calls == [["--modules", "core,emulator,teleop"]]
+    assert calls == [["--modules", "core,teleop,so_arm101_urdf"]]
 
 
 def test_remove_drops_a_module_and_refuses_core(clone, capsys):
     root, calls = clone
-    _select(root, ["core", "emulator", "teleop"])
+    _select(root, ["core", "teleop", "so_arm101_urdf"])
     assert lucy_cli.main(["remove", "teleop"]) == 0
-    assert calls == [["--modules", "core,emulator"]]
+    assert calls == [["--modules", "core,so_arm101_urdf"]]
     assert lucy_cli.main(["remove", "core"]) == 2
     assert lucy_cli.main(["remove", "nope"]) == 2
     assert "core is always installed" in capsys.readouterr().err

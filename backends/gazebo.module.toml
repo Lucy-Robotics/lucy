@@ -1,9 +1,3 @@
-[module]
-name = "Gazebo"
-description = "Physics simulation with Gazebo Harmonic"
-kind = "backend"
-default = false
-
 [feature.dependencies]
 ros-jazzy-ros-gz = "*"
 ros-jazzy-gz-ros2-control = "*"

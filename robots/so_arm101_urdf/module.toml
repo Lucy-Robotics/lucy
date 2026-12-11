@@ -1,5 +1,0 @@
-[module]
-name = "SO-101"
-description = "SO-ARM101 arm"
-kind = "robot"
-default = true

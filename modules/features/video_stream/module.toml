@@ -1,8 +1,2 @@
-[module]
-name = "Video stream"
-description = "Camera streams in the panel and the Jetson MJPEG camera publisher (camera_ros)"
-kind = "feature"
-default = false
-
 [feature.target.linux.dependencies]
 gstreamer = "*"

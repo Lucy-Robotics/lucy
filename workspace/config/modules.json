@@ -2,9 +2,9 @@
   "modules": [
     {
       "id": "core",
-      "name": "Core",
-      "description": "ROS 2 robot stack: bringup, ros2_control, config services, calibration, the control panel",
-      "kind": "core",
+      "name": "core",
+      "description": "The essential ROS 2 Jazzy packages of Lucy. Each folder is one ament package; the package names keep their `lucy_` prefix.",
+      "module_type": "core",
       "dependencies": [],
       "default": true,
       "packages": [
@@ -20,23 +20,10 @@
       "pixi_feature": true
     },
     {
-      "id": "emulator",
-      "name": "Emulator",
-      "description": "Runs the robot without hardware (ros2_control mock); needs nothing beyond Core",
-      "kind": "backend",
-      "dependencies": [
-        "core"
-      ],
-      "default": true,
-      "packages": [],
-      "panel": false,
-      "pixi_feature": false
-    },
-    {
       "id": "gazebo",
-      "name": "Gazebo",
-      "description": "Physics simulation with Gazebo Harmonic",
-      "kind": "backend",
+      "name": "gazebo",
+      "description": "",
+      "module_type": "backend",
       "dependencies": [
         "core"
       ],
@@ -47,9 +34,9 @@
     },
     {
       "id": "hardware",
-      "name": "Hardware",
-      "description": "Drives a real robot: host bridges, Feetech servos, RP2040 and Arduino Mega firmware",
-      "kind": "backend",
+      "name": "hardware",
+      "description": "Rust firmware and host bridges for the hardware backend of Lucy (`backend:=hardware`): the host bridges read the `f32` radian commands that `LucySystemHardware` writes to shared memory and drive the servos, directly over USB serial or through a microcontroller board. Architecture: [docs/architecture/firmware.md](docs/architecture/firmware.md).",
+      "module_type": "backend",
       "dependencies": [
         "core"
       ],
@@ -64,9 +51,9 @@
     },
     {
       "id": "cli",
-      "name": "Lucy CLI",
-      "description": "Terminal client: ros2 run lucy_cli tui",
-      "kind": "feature",
+      "name": "cli",
+      "description": "CLI package for Lucy",
+      "module_type": "feature",
       "dependencies": [
         "core"
       ],
@@ -79,9 +66,9 @@
     },
     {
       "id": "poses",
-      "name": "Poses",
-      "description": "Save, load and manage robot poses",
-      "kind": "feature",
+      "name": "poses",
+      "description": "",
+      "module_type": "feature",
       "dependencies": [
         "core"
       ],
@@ -92,9 +79,9 @@
     },
     {
       "id": "random",
-      "name": "Random pose",
-      "description": "Moves the robot to a random pose within its limits",
-      "kind": "feature",
+      "name": "random",
+      "description": "",
+      "module_type": "feature",
       "dependencies": [
         "core"
       ],
@@ -105,9 +92,9 @@
     },
     {
       "id": "sensors",
-      "name": "Sensors",
-      "description": "Live sensor graphs and the firmware terminal",
-      "kind": "feature",
+      "name": "sensors",
+      "description": "",
+      "module_type": "feature",
       "dependencies": [
         "core"
       ],
@@ -118,9 +105,9 @@
     },
     {
       "id": "teleop",
-      "name": "Teleoperation",
-      "description": "Hand tracking teleoperation from the webcam (MediaPipe)",
-      "kind": "feature",
+      "name": "teleop",
+      "description": "",
+      "module_type": "feature",
       "dependencies": [
         "core"
       ],
@@ -131,9 +118,9 @@
     },
     {
       "id": "video_stream",
-      "name": "Video stream",
-      "description": "Camera streams in the panel and the Jetson MJPEG camera publisher (camera_ros)",
-      "kind": "feature",
+      "name": "video_stream",
+      "description": "Zero-copy MJPEG camera publisher optimized for NVIDIA Jetson AGX Orin",
+      "module_type": "feature",
       "dependencies": [
         "core"
       ],
@@ -146,9 +133,9 @@
     },
     {
       "id": "inmoov_i2_urdf",
-      "name": "InMoov i2",
-      "description": "InMoov i2 humanoid",
-      "kind": "robot",
+      "name": "inmoov_i2_urdf",
+      "description": "InMoov i2 robot description and sim/visualization launches (URDF, Gazebo, RViz, ros2_control).",
+      "module_type": "robot",
       "dependencies": [
         "core"
       ],
@@ -161,9 +148,9 @@
     },
     {
       "id": "inmoov_urdf",
-      "name": "InMoov",
-      "description": "InMoov humanoid",
-      "kind": "robot",
+      "name": "inmoov_urdf",
+      "description": "InMoov robot description and sim/visualization launches (URDF, Gazebo, RViz, ros2_control).",
+      "module_type": "robot",
       "dependencies": [
         "core"
       ],
@@ -176,9 +163,9 @@
     },
     {
       "id": "so_arm101_urdf",
-      "name": "SO-101",
-      "description": "SO-ARM101 arm",
-      "kind": "robot",
+      "name": "so_arm101_urdf",
+      "description": "SO-ARM101 6-DOF follower arm description and sim/visualization launches (URDF, Gazebo, RViz, ros2_control).",
+      "module_type": "robot",
       "dependencies": [
         "core"
       ],

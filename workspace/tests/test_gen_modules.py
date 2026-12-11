@@ -33,19 +33,22 @@ scripts = []
 def _repo(tmp_path):
     (tmp_path / "pixi.toml").write_text(PIXI)
     (tmp_path / "workspace" / "config").mkdir(parents=True)
+    (tmp_path / "workspace" / "config" / "default_modules.json").write_text('["core", "teleop"]')
     (tmp_path / "core" / "msgs").mkdir(parents=True)
+    (tmp_path / "core" / "README.md").write_text("# core\n\nThe essential packages.\nMore.\n")
     (tmp_path / "core" / "msgs" / "package.xml").write_text("<package><name>lucy_msgs</name></package>")
     (tmp_path / "core" / "module.toml").write_text(
-        '[module]\nname = "Core"\ndescription = "c"\nkind = "core"\ndefault = true\n\n'
         '[feature.dependencies]\nros = "*"\n\n# keep me\n[feature.target.linux.dependencies]\nlibgl = "*"\n')
+    (tmp_path / "backends").mkdir()
     for mid in ("gazebo", "hardware"):
-        (tmp_path / "backends").mkdir(exist_ok=True)
-        (tmp_path / "backends" / f"{mid}.module.toml").write_text(
-            f'[module]\nname = "{mid}"\ndescription = "d"\nkind = "backend"\n\n[feature.dependencies]\n{mid} = "*"\n')
+        (tmp_path / "backends" / f"{mid}.module.toml").write_text(f'[feature.dependencies]\n{mid} = "*"\n')
     feature = tmp_path / "modules" / "features" / "teleop"
     (feature / "panel").mkdir(parents=True)
     (feature / "panel" / "index.tsx").write_text("")
-    (feature / "module.toml").write_text('[module]\nname = "Teleop"\ndescription = "t"\nkind = "feature"\n')
+    (feature / "module.toml").write_text('modules = ["gazebo"]\n')
+    robot = tmp_path / "robots" / "arm"
+    robot.mkdir(parents=True)
+    (robot / "package.xml").write_text("<package><name>arm</name><description>\n  An\n  arm.</description></package>")
     ignored = tmp_path / "control_panel" / "x"
     ignored.mkdir(parents=True)
     (tmp_path / "control_panel" / "COLCON_IGNORE").write_text("")
@@ -70,12 +73,15 @@ def test_manifests_become_features_environments_and_modules_json(tmp_path):
 
     data = json.loads(out["modules.json"])
     by_id = {m["id"]: m for m in data["modules"]}
-    assert list(by_id) == ["core", "gazebo", "hardware", "teleop"]
+    assert list(by_id) == ["core", "gazebo", "hardware", "teleop", "arm"]
     assert by_id["core"]["packages"] == ["lucy_msgs"] and by_id["core"]["dependencies"] == []
+    assert by_id["core"]["description"] == "The essential packages." and by_id["core"]["module_type"] == "core"
     assert by_id["teleop"] == {
-        "id": "teleop", "name": "Teleop", "description": "t", "kind": "feature",
-        "dependencies": ["core"], "default": False, "packages": [], "panel": True, "pixi_feature": False,
+        "id": "teleop", "name": "teleop", "description": "", "module_type": "feature",
+        "dependencies": ["core", "gazebo"], "default": True, "packages": [], "panel": True, "pixi_feature": False,
     }
+    assert by_id["arm"]["description"] == "An arm." and by_id["arm"]["module_type"] == "robot"
+    assert by_id["gazebo"]["module_type"] == "backend" and not by_id["gazebo"]["default"]
     assert data["environments"] == [{"name": "minimal", "features": ["core", "hardware"]},
                                     {"name": "default", "features": ["core", "gazebo", "hardware"]}]
 
@@ -89,12 +95,11 @@ def test_a_ros_package_outside_every_module_is_an_error(tmp_path):
         gen.outputs(repo)
 
 
-def test_bad_kind_is_an_error(tmp_path):
+def test_a_manifest_holds_only_dependencies(tmp_path):
     gen = _module()
     repo = _repo(tmp_path)
-    (repo / "modules" / "features" / "teleop" / "module.toml").write_text(
-        '[module]\nname = "T"\ndescription = "t"\nkind = "plugin"\n')
-    with pytest.raises(SystemExit, match="kind"):
+    (repo / "modules" / "features" / "teleop" / "module.toml").write_text('name = "Teleop"\n')
+    with pytest.raises(SystemExit, match="only"):
         gen.outputs(repo)
 
 

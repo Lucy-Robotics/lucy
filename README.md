@@ -31,7 +31,7 @@ lucy
 To install only some modules, list them; Core is always included:
 
 ```bash
-python3 workspace/install.py --modules emulator,so_arm101_urdf,teleop
+python3 workspace/install.py --modules so_arm101_urdf,teleop
 ```
 
 | Command | What it does |
