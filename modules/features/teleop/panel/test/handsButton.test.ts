@@ -1,9 +1,9 @@
-import '../../../../../control_panel/test/withoutMessageChannel.ts';
-import { render, waitFor } from '../../../../../control_panel/test/react-harness.ts';
+import '@panel-test/withoutMessageChannel.ts';
+import { render, waitFor } from '@panel-test/react-harness.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
-import { fakeRosBridge } from '../../../../../control_panel/test/fakeRosBridge.ts';
+import { fakeRosBridge } from '@panel-test/fakeRosBridge.ts';
 import { RobotControlPanel } from '@panel/Pages/RobotControlPanel.tsx';
 import { ActiveHardwareRosProvider } from '@panel/contexts/ActiveHardwareRosContext.tsx';
 import { PaginatedCategoriesProvider } from '@panel/contexts/PaginatedCategoriesContext.tsx';

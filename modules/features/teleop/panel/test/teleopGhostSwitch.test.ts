@@ -1,4 +1,4 @@
-import { act, render, renderHook } from '../../../../../control_panel/test/react-harness.ts';
+import { act, render, renderHook } from '@panel-test/react-harness.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';

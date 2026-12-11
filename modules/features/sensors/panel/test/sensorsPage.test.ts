@@ -1,4 +1,4 @@
-import '../../../../../control_panel/test/react-harness.ts';
+import '@panel-test/react-harness.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FEATURE_PAGES } from '@panel/features/panelFeatures.ts';
