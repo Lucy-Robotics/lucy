@@ -13,12 +13,12 @@ const EXTENSIONS = ['.ts', '.tsx', '.js', '/index.ts', '/index.js'];
 
 const SOURCE = new URL('../src/', import.meta.url).href;
 const TESTS = new URL('../test/', import.meta.url).href;
-const FEATURES = new URL('../../modules/features/', import.meta.url).href;
+const FEATURES = new URL('../../modules/', import.meta.url).href;
 
 export async function resolve(specifier, context, next) {
     if (specifier.startsWith('@panel/')) specifier = specifier.replace('@panel/', SOURCE);
     else if (specifier.startsWith('@panel-test/')) specifier = specifier.replace('@panel-test/', TESTS);
-    // Features have no node_modules: resolve their packages from the panel.
+    // Modules have no node_modules: resolve their packages from the panel.
     else if (context.parentURL?.startsWith(FEATURES) && !specifier.startsWith('.')) context = { ...context, parentURL: SOURCE };
     try {
         return await next(specifier, context);

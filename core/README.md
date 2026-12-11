@@ -12,7 +12,7 @@ The essential ROS 2 Jazzy packages of Lucy. Each folder is one ament package; th
 | [ros2_control](ros2_control/) | `lucy_ros2_control` | `LucySystemHardware` plugin (f32 shared memory), loaded on the emulator and hardware backends. |
 | [msgs](msgs/) | `lucy_msgs` | Messages, services and actions. |
 
-Optional packages (camera, CLI) are modules under [modules/features](../modules/features/). Robot packages are under [robots](../robots/).
+Optional packages (camera, CLI) are modules under [modules](../modules/). Robot packages are under [robots](../robots/).
 
 ## Build and test
 

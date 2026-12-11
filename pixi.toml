@@ -57,7 +57,7 @@ robot-glb = { cmd = "npm ci --prefix tools/mesh_tools --no-audit --no-fund && no
 panel-dev = { cmd = "yarn dev", cwd = "control_panel" }
 panel-build = { cmd = "yarn build", cwd = "control_panel", inputs = [
   "control_panel/src",
-  "modules/features/*/panel/**",
+  "modules/*/panel/**",
   "control_panel/public",
   "control_panel/index.html",
   "control_panel/package.json",
@@ -219,7 +219,7 @@ firmware-test = { cmd = "python workspace/scripts/firmware_cargo_each.py test", 
 # serialport (firmwares/linux + mcu_bridge) links libudev via pkg-config.
 libudev = "*"
 
-# --- video_stream (modules/features/video_stream/module.toml) ---
+# --- video_stream (modules/video_stream/module.toml) ---
 [feature.video_stream.target.linux.dependencies]
 gstreamer = "*"
 

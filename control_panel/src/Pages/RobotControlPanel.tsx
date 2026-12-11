@@ -21,7 +21,7 @@ import { JointMoveContext, createJointMoveStore } from '../hooks/useJointMove';
 import { ControlModeHandler } from "../Services/ros/handlers/ControlMode.handler";
 
 import { useRosConnection } from "../hooks/useRosConnection.hook";
-import { useFeatureWindows } from '../features/panelFeatures.ts';
+import { useModuleWindows } from '../features/panelModules.ts';
 import { useCloseOnRosDisconnect } from '../hooks/useCloseOnRosDisconnect.ts';
 import { useRobotSelection } from '../hooks/useRobotSelection.ts';
 import { useStackStatus } from '../hooks/useStackStatus.ts';
@@ -579,14 +579,14 @@ export const RobotControlPanel: React.FC = () => {
 
     usePublishTargetPose(jointMoveStore, joints, isSending);
 
-    const featureWindows = useFeatureWindows({
+    const moduleWindows = useModuleWindows({
         isSending,
         joints: poseJoints,
         loadPose: handleLoadPose,
         publishPose,
         moveJointFraction,
     });
-    const windows = featureWindows.filter(({ group }) => group !== 'pose');
+    const windows = moduleWindows.filter(({ group }) => group !== 'pose');
 
     if (switchingTo || !isConnected || stackStatus?.status === 'loading') {
         return (
@@ -669,7 +669,7 @@ export const RobotControlPanel: React.FC = () => {
             isControlOn={isSending}
             joints={joints}
             onJointValueChange={handleGizmoJointCommit}
-            isHandsOn={featureWindows.some(({ handsOn }) => handsOn)}
+            isHandsOn={moduleWindows.some(({ handsOn }) => handsOn)}
             hudLeft={serverRobotPackage
                 ? (
                     <RobotMenuButton
@@ -712,7 +712,7 @@ export const RobotControlPanel: React.FC = () => {
                     disabled: !isSending,
                     disabledReason: CONTROL_OFF_HINT,
                 },
-                ...featureWindows.filter(({ group }) => group === 'pose').map(({ railItem }) => railItem),
+                ...moduleWindows.filter(({ group }) => group === 'pose').map(({ railItem }) => railItem),
             ],
         },
         {
@@ -726,7 +726,7 @@ export const RobotControlPanel: React.FC = () => {
         <MotorOverheatContext.Provider value={motorOverheat}>
         <JointMoveContext.Provider value={jointMoveStore}>
             <MotorOverheatAlert />
-            {featureWindows.map(({ railItem, window }) => (
+            {moduleWindows.map(({ railItem, window }) => (
                 <React.Fragment key={railItem.key}>{window}</React.Fragment>
             ))}
 
@@ -755,7 +755,7 @@ export const RobotControlPanel: React.FC = () => {
                         />
                     )}
 
-                    {isMobile && featureWindows.map(({ railItem, mobilePanel }) => (
+                    {isMobile && moduleWindows.map(({ railItem, mobilePanel }) => (
                         <React.Fragment key={railItem.key}>{mobilePanel}</React.Fragment>
                     ))}
 

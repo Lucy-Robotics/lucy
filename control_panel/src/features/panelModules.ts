@@ -7,7 +7,7 @@ import type { ComponentType, ReactNode } from 'react';
 import type { RailItem } from '../Components/ControlPage/CommandRail.tsx';
 import type { JointControlState } from '../Constants/robotTypes.ts';
 
-/** What the control page lends to a feature's window. Joint limits and arbitration stay in the page. */
+/** What the control page lends to a module's window. Joint limits and arbitration stay in the page. */
 export interface ControlPage {
     /** Control Robot is ON: this client drives the robot. */
     isSending: boolean;
@@ -21,7 +21,7 @@ export interface ControlPage {
     moveJointFraction: (fraction: number, jointName: string) => void;
 }
 
-export interface FeatureWindow {
+export interface ModuleWindow {
     railItem: RailItem;
     window: ReactNode;
     /** Rail group of the button: the window group unless 'pose'. */
@@ -33,7 +33,7 @@ export interface FeatureWindow {
 }
 
 /** A page of its own: a route and its header navigation button, after CONTROL. */
-export interface FeaturePage {
+export interface ModulePage {
     path: string;
     label: string;
     icon: ReactNode;
@@ -44,27 +44,27 @@ export interface FeaturePage {
     loadingDetail: string;
 }
 
-/** Default export of `modules/features/<name>/panel/index.tsx`. */
-export interface PanelFeature {
+/** Default export of `modules/<name>/panel/index.tsx`. */
+export interface PanelModule {
     /**
      * Hook for the control page: a command rail button and the window it toggles.
      * Runs on every render of the page, also while the robot is disconnected or loading.
      */
-    useWindow?: (page: ControlPage) => FeatureWindow;
-    page?: FeaturePage;
+    useWindow?: (page: ControlPage) => ModuleWindow;
+    page?: ModulePage;
 }
 
-// A missing feature folder is simply not in the build. Core never imports a feature any other way.
-const FEATURES = Object.values(import.meta.glob<PanelFeature>(
-    '../../../modules/features/*/panel/index.tsx',
+// A missing module folder is simply not in the build. Core never imports a module any other way.
+const MODULES = Object.values(import.meta.glob<PanelModule>(
+    '../../../modules/*/panel/index.tsx',
     { eager: true, import: 'default' },
 ));
 
-const WINDOW_FEATURES = FEATURES.filter((feature): feature is Required<Pick<PanelFeature, 'useWindow'>> => !!feature.useWindow);
+const WINDOW_MODULES = MODULES.filter((module): module is Required<Pick<PanelModule, 'useWindow'>> => !!module.useWindow);
 
-export const FEATURE_PAGES = FEATURES.flatMap(({ page }) => page ?? []);
+export const MODULE_PAGES = MODULES.flatMap(({ page }) => page ?? []);
 
-export function useFeatureWindows(page: ControlPage) {
-    return WINDOW_FEATURES.map((feature) => feature.useWindow(page));
+export function useModuleWindows(page: ControlPage) {
+    return WINDOW_MODULES.map((module) => module.useWindow(page));
 }
 

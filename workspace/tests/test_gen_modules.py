@@ -42,7 +42,7 @@ def _repo(tmp_path):
     (tmp_path / "backends").mkdir()
     for mid in ("gazebo", "hardware"):
         (tmp_path / "backends" / f"{mid}.module.toml").write_text(f'[feature.dependencies]\n{mid} = "*"\n')
-    feature = tmp_path / "modules" / "features" / "teleop"
+    feature = tmp_path / "modules" / "teleop"
     (feature / "panel").mkdir(parents=True)
     (feature / "panel" / "index.tsx").write_text("")
     (feature / "module.toml").write_text('modules = ["gazebo"]\n')
@@ -98,7 +98,7 @@ def test_a_ros_package_outside_every_module_is_an_error(tmp_path):
 def test_a_manifest_holds_only_dependencies(tmp_path):
     gen = _module()
     repo = _repo(tmp_path)
-    (repo / "modules" / "features" / "teleop" / "module.toml").write_text('name = "Teleop"\n')
+    (repo / "modules" / "teleop" / "module.toml").write_text('name = "Teleop"\n')
     with pytest.raises(SystemExit, match="only"):
         gen.outputs(repo)
 

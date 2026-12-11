@@ -29,7 +29,7 @@ import { RemoteControlBorder } from './Components/RemoteControlBorder';
 
 /* Constants */
 import { ROUTES } from './Constants/routes.ts';
-import { FEATURE_PAGES } from './features/panelFeatures.ts';
+import { MODULE_PAGES } from './features/panelModules.ts';
 
 const { useBreakpoint } = Grid;
 
@@ -51,7 +51,7 @@ const PAGE_CONFIG: Record<string, {
         loadingLabel: 'LOADING ROBOT CONFIGURATION',
         loadingDetail: 'Preparing the robot configuration page.',
     },
-    ...Object.fromEntries(FEATURE_PAGES.map((page) => [page.path, page])),
+    ...Object.fromEntries(MODULE_PAGES.map((page) => [page.path, page])),
 };
 
 const RoutedPage = () => {

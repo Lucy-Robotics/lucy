@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import type { ControlPage, PanelFeature } from '@panel/features/panelFeatures.ts';
+import type { ControlPage, PanelModule } from '@panel/features/panelModules.ts';
 import { CONTROL_OFF_HINT } from '@panel/Components/ControlPage/ReadOnlyHint.tsx';
 import { ShuffleOutlined } from './ShuffleIcon.tsx';
 
@@ -24,5 +24,5 @@ function useWindow({ isSending, joints, moveJointFraction }: ControlPage) {
     };
 }
 
-const random: PanelFeature = { useWindow };
+const random: PanelModule = { useWindow };
 export default random;

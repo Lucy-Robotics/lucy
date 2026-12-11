@@ -2,7 +2,7 @@
 """Generate the Pixi features and environments in pixi.toml, and workspace/config/modules.json,
 from the module manifests.
 
-A module is core/, or a folder of backends/, modules/features/ or robots/; its name, type and
+A module is core/, or a folder of backends/, modules/ or robots/; its name, type and
 description come from there. Only a module with dependencies has a manifest, `<folder>/module.toml`
 (`backends/<id>.module.toml` for a backend with no folder): `modules = [...]` lists the modules it
 needs besides core, and its `[feature...]` tables (system packages, tasks, activation) are copied
@@ -52,10 +52,10 @@ def package_name(package_xml: Path) -> str:
 
 
 def module_folders(root: Path) -> dict[str, tuple[str, Path | None]]:
-    """{id: (module type, folder)}: core/, every folder of backends/, modules/features/ and robots/,
+    """{id: (module type, folder)}: core/, every folder of backends/, modules/ and robots/,
     and backends/<id>.module.toml for a backend with no folder of its own."""
     found = {"core": ("core", root / "core")} if (root / "core").is_dir() else {}
-    for parent, module_type in (("backends", "backend"), ("modules/features", "feature"), ("robots", "robot")):
+    for parent, module_type in (("backends", "backend"), ("modules", "feature"), ("robots", "robot")):
         for folder in sorted(p for p in (root / parent).glob("*") if p.is_dir()):
             found[folder.name] = (module_type, folder)
     for manifest in sorted((root / "backends").glob("*.module.toml")):
