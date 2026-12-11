@@ -128,7 +128,7 @@ echo -n "  Repository on disk:      "
 if [[ -d "${CONTROL_PANEL_DIR}" ]]; then
     echo -e "${GREEN}✅ ${CONTROL_PANEL_DIR}${NC}"
 else
-    echo -e "${RED}❌ Missing (expected under src/lucy_control_panel)${NC}"
+    echo -e "${RED}❌ Missing (expected under control_panel/)${NC}"
 fi
 
 # Match vite.config default (VITE_PORT or 5000)
