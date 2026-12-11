@@ -14,9 +14,10 @@ public class ConfigTests
         Assert.True(core.IsCore);
         Assert.Equal(4, core.ReadinessStages.Count);
         Assert.Equal(150, core.ReadinessTimeout);
-        var robot = c.Single(p => p.Id == "robot_inmoov");
-        Assert.Equal("inmoov_urdf", robot.RequiresPkg);
+        var robot = c.Single(p => p.Id == "robot_so_arm101");
+        Assert.Equal("so_arm101_urdf", robot.RequiresPkg);
         Assert.True(robot.DefaultOn);
+        Assert.False(c.Single(p => p.Id == "robot_inmoov").DefaultOn);
         Assert.True(c.Single(p => p.Id == "headless").Subitem);
         Assert.Equal("Ctrl-B W", c.Single(p => p.Id == "lucy_cli").NavHint);
         Assert.Equal(30, c.Single(p => p.Id == "rviz").ReadinessTimeout);
