@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]  # repo root
 ROSBRIDGE_PORT = int(os.environ.get("PORT_ROSBRIDGE", "9090"))
-PANEL_PORT = int(os.environ.get("VITE_PORT", "4004"))
+PANEL_PORT = int(os.environ.get("PORT_CONTROL_PANEL") or os.environ.get("VITE_PORT", "4004"))  # as launch_lucy.sh
 MOVE_TIMEOUT_S = 20.0
 IDENTITY_TIMEOUT_S = 60.0
 CLEANUP_TIMEOUT_S = 60.0

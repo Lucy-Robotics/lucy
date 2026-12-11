@@ -2,9 +2,13 @@
 
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
+
+# launcher.constants reads this at import: keep the tests out of the user's ~/.local/state/lucy.
+os.environ["XDG_STATE_HOME"] = tempfile.mkdtemp(prefix="lucy-tests-state-")
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:

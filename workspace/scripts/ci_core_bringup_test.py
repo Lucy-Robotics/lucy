@@ -173,7 +173,9 @@ def check_meshes_resolve_locally(urdf: str) -> None:
         if ref.startswith("package://"):
             continue  # resolved by the consumer's package lookup, not a path
         path = Path(unquote(urlparse(ref).path)) if ref.startswith("file://") else Path(ref)
-        if not path.is_absolute() or not path.exists():
+        # Only the GLBs ship; same lookup as lucy_config_pipeline's glb_beside.
+        glb = path.parent / "full" / f"{path.name}.glb"
+        if not path.is_absolute() or not (path.exists() or glb.is_file()):
             missing.append(ref)
             continue
         if workspace not in path.resolve().parents:
