@@ -32,7 +32,7 @@ python3 workspace/Lucy.py
 
 ### Windows
 
-Download `Lucy.exe` from the [releases](https://github.com/Lucy-Robotics/lucy/releases) (from v0.4.0; until then, clone the repo and run `python workspace/Lucy.py`) and run it. It clones the repo, installs everything and then becomes the launcher. See [apps/windows](apps/windows/README.md).
+Download `Lucy.exe` from the [releases](https://github.com/Lucy-Robotics/lucy/releases) and run it. It clones the repo, installs everything and then becomes the launcher. See [apps/windows](apps/windows/README.md).
 
 Keep the clone in a path **without spaces**: Pixi console scripts (colcon, pytest, ROS 2 nodes) cannot start from one.
 
