@@ -24,8 +24,8 @@ env:
   # Every crate except builder (not compiling yet), plus the host firmwares.
   # arduino_mega (pinned AVR nightly) and rp2040 (thumbv6m) build separately.
   FIRMWARE_HOST_PACKAGES: >-
-    crates/communication crates/core crates/feetech crates/host crates/pwm
-    crates/pwm-servo crates/security crates/serial crates/telemetry
+    common/communication common/core drivers/feetech common/host drivers/pwm
+    drivers/pwm-servo common/security drivers/serial common/telemetry
     firmwares/linux firmwares/mcu_bridge
 
 jobs:
@@ -175,7 +175,7 @@ jobs:
       - name: cargo fmt
         run: |
           set -e
-          for pkg in crates/builder $FIRMWARE_HOST_PACKAGES firmwares/rp2040; do
+          for pkg in common/builder $FIRMWARE_HOST_PACKAGES firmwares/rp2040; do
             cargo fmt --manifest-path "$pkg/Cargo.toml" -- --check
           done
       - name: cargo clippy (host)

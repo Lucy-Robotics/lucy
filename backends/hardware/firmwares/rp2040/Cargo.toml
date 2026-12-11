@@ -15,14 +15,14 @@ panic = "abort"
 panic = "abort"
 
 [dependencies]
-lucy-embedded-firmware-core = { path = "../../crates/core" }
-lucy-embedded-firmware-communication = { path = "../../crates/communication" }
+lucy-embedded-firmware-core = { path = "../../common/core" }
+lucy-embedded-firmware-communication = { path = "../../common/communication" }
 
-lucy-embedded-firmware-pwm = { path = "../../crates/pwm" }
-lucy-embedded-firmware-feetech = { path = "../../crates/feetech" }
-lucy-embedded-firmware-serial = { path = "../../crates/serial" }
-lucy-embedded-firmware-security = { path = "../../crates/security" }
-lucy-embedded-firmware-telemetry = { path = "../../crates/telemetry" }
+lucy-embedded-firmware-pwm = { path = "../../drivers/pwm" }
+lucy-embedded-firmware-feetech = { path = "../../drivers/feetech" }
+lucy-embedded-firmware-serial = { path = "../../drivers/serial" }
+lucy-embedded-firmware-security = { path = "../../common/security" }
+lucy-embedded-firmware-telemetry = { path = "../../common/telemetry" }
 
 portable-atomic = { version = "1", features = ["critical-section"] }
 cortex-m = "0.7.9"

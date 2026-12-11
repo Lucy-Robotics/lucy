@@ -31,7 +31,7 @@ fn main() {
         && contents.contains("actuators:")
         && contents.contains("virtual_pin:")
     {
-        // TODO: re-enable once crates/builder compiles and is a build-dependency.
+        // TODO: re-enable once common/builder compiles and is a build-dependency.
         // build_config(config_path.to_string_lossy().into_owned());
     }
 }

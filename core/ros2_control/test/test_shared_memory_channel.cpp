@@ -16,7 +16,7 @@
 /// @file test_shared_memory_channel.cpp
 /// @brief Unit tests for the ActuatorSharedState layout and SharedMemoryChannel.
 ///
-/// The layout is the ABI shared with embed-rs (``crates/core/src/data.rs``):
+/// The layout is the ABI shared with the firmware (``backends/hardware/common/core/src/data.rs``):
 /// a 144-byte header followed by ``kArrays`` arrays of ``max_actuators`` floats,
 /// in the order commands, velocities, accelerations, torque_enabled, positions,
 /// temperatures, efforts, currents, loads. These tests pin that contract so a
@@ -38,7 +38,7 @@
 
 namespace
 {
-/// Mirrors ``SHM_PAYLOAD_OFFSET`` / ``SHM_ARRAYS`` in embed-rs ``crates/core/src/data.rs``.
+/// Mirrors ``SHM_PAYLOAD_OFFSET`` / ``SHM_ARRAYS`` in the firmware ``backends/hardware/common/core/src/data.rs``.
 constexpr std::size_t kRustPayloadOffset = 144;
 constexpr std::size_t kRustArrays = 10;
 /// ``size_of::<f32>()``: stride of the payload arrays.
@@ -344,7 +344,7 @@ private:
   std::optional<std::string> saved_;
 };
 
-// The firmware side builds the same name: crates/host/src/shm.rs in lucy_embedded_firmware.
+// The firmware side builds the same name: backends/hardware/common/host/src/shm.rs.
 TEST(LucyShmName, CarriesTheRosDomain)
 {
   {

@@ -1,5 +1,5 @@
 [package]
-name = "lucy-embedded-firmware-feetech"
+name = "lucy-embedded-firmware-pwm-servo"
 version = "0.1.0"
 edition = "2024"
 
@@ -8,9 +8,12 @@ default = []
 serde = ["dep:serde"]
 
 [dependencies]
-lucy-embedded-firmware-core = { path = "../../crates/core" }
-lucy-embedded-firmware-serial = { path = "../../crates/serial" }
+lucy-embedded-firmware-core = { path = "../../common/core" }
+lucy-embedded-firmware-pwm = { path = "../../drivers/pwm" }
 crc = "3.4.0"
 serde = { version =  "1.0", default-features = false, features = ["derive"], optional = true }
+
+[dev-dependencies]
+crc = "3.4.0"
 
 [build-dependencies]
