@@ -26,7 +26,7 @@ export interface FeatureWindow {
     window: ReactNode;
     /** Rail group of the button: the window group unless 'pose'. */
     group?: 'pose';
-    /** Takes the place of the RANDOM button while set, as STOP does during an animation. */
+    /** Takes the place of the RANDOM button while set (shown alone without the random feature), as STOP does during an animation. */
     replacesRandom?: RailItem;
     /** Mobile layout: a panel above the 3D viewer. */
     mobilePanel?: ReactNode;
@@ -68,4 +68,11 @@ export const FEATURE_PAGES = FEATURES.flatMap(({ page }) => page ?? []);
 
 export function useFeatureWindows(page: ControlPage) {
     return WINDOW_FEATURES.map((feature) => feature.useWindow(page));
+}
+
+/** Pose rail items with RANDOM first, as before it was a feature, and `stop` in its place while set. */
+export function posePlace(items: RailItem[], stop?: RailItem): RailItem[] {
+    const random = items.filter(({ key }) => key === 'random');
+    const rest = items.filter(({ key }) => key !== 'random');
+    return [...(stop ? [stop] : random), ...rest];
 }
