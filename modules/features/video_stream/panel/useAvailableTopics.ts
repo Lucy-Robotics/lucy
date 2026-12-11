@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { RosBridgeService } from '../Services/ros/ros.service.ts';
+import { RosBridgeService } from '@panel/Services/ros/ros.service.ts';
 
 const DEFAULT_POLL_INTERVAL_MS = 5000;
 

@@ -17,7 +17,6 @@ import { Typography, Space, Button, Alert, Spin, message, Grid } from 'antd';
 import {
     ReloadOutlined,
     StopOutlined,
-    VideoCameraOutlined,
 } from '@ant-design/icons';
 
 import { JointStateHandler } from "../Services/ros/handlers/JointState.handler";
@@ -27,8 +26,7 @@ import { storageService } from '../Services/storage.service';
 import type { SavedAnimation, SavedPose } from '../Services/storage.service';
 
 import { useRosConnection } from "../hooks/useRosConnection.hook";
-import { useLiveCameraSources } from '../hooks/useLiveCameraSources.ts';
-import { usePersistentBoolean } from '../hooks/usePersistentBoolean.ts';
+import { useFeatureWindows } from '../features/panelFeatures.ts';
 import { SERVO_POSE_HINT } from '../Constants/poses.ts';
 import { isJointAnglePose } from '../Utils/poseUnits.ts';
 import { useCloseOnRosDisconnect } from '../hooks/useCloseOnRosDisconnect.ts';
@@ -52,7 +50,6 @@ import {
 } from '../Constants/hardwareConfigDefaults';
 
 import { ManagePosesModal } from '../Components/ManagePosesModal';
-import { StreamPlayerModal } from "../Components/StreamPlayerModal";
 import { MotorOverheatAlert } from "../Components/MotorOverheatAlert";
 import { MotorOverheatContext } from "../contexts/MotorOverheatContext";
 import { useMotorOverheatGuard } from "../hooks/useMotorOverheatGuard";
@@ -221,9 +218,7 @@ export const RobotControlPanel: React.FC = () => {
 
     const headerHeight = useContext(HeaderHeightContext);
 
-    const [isStreamVisible, setIsStreamVisible] = usePersistentBoolean('lucy_stream_visible');
-
-    const { hasLiveCamera } = useLiveCameraSources();
+    const featureWindows = useFeatureWindows();
 
     const [isWebcamActive, setIsWebcamActive] = useState<boolean>(false);
     const [webcamAspectRatio, setWebcamAspectRatio] = useState<number | null>(null);
@@ -240,7 +235,6 @@ export const RobotControlPanel: React.FC = () => {
         return () => { root.style.removeProperty('--mobile-nav-height'); };
     }, [isMobile, railHeight]);
 
-    useCloseOnRosDisconnect(isStreamVisible, () => setIsStreamVisible(false));
     useCloseOnRosDisconnect(isWebcamActive, () => setIsWebcamActive(false));
     const isHandsOn = isWebcamActive;
     useCloseOnRosDisconnect(showControlTakenModal, () => {
@@ -762,8 +756,6 @@ export const RobotControlPanel: React.FC = () => {
         );
     }
 
-    const isStreamDisabled = !hasLiveCamera && !isStreamVisible;
-
     const robotSwitchBlocked = switchBlockedReason(
         activeControllerId === '' ? 'none' : isSending ? 'self' : 'other',
         switchingTo,
@@ -848,7 +840,7 @@ export const RobotControlPanel: React.FC = () => {
         },
         {
             key: 'windows',
-            label: 'Hands & stream',
+            label: ['Hands', ...featureWindows.map(({ railItem }) => railItem.caption.toLowerCase())].join(' & '),
             items: [
                 {
                     key: 'hands',
@@ -858,16 +850,7 @@ export const RobotControlPanel: React.FC = () => {
                     onClick: () => setIsWebcamActive(v => !v),
                     active: isWebcamActive,
                 },
-                {
-                    key: 'stream',
-                    icon: <VideoCameraOutlined />,
-                    label: isStreamVisible ? 'Hide stream window' : 'Show stream window',
-                    caption: 'STREAM',
-                    onClick: () => setIsStreamVisible(v => !v),
-                    active: isStreamVisible,
-                    disabled: isStreamDisabled,
-                    disabledReason: 'No camera is publishing',
-                },
+                ...featureWindows.map(({ railItem }) => railItem),
             ],
         },
     ];
@@ -876,10 +859,9 @@ export const RobotControlPanel: React.FC = () => {
         <MotorOverheatContext.Provider value={motorOverheat}>
         <JointMoveContext.Provider value={jointMoveStore}>
             <MotorOverheatAlert />
-            <StreamPlayerModal
-                isVisible={isStreamVisible}
-                onClose={() => setIsStreamVisible(false)}
-            />
+            {featureWindows.map(({ railItem, window }) => (
+                <React.Fragment key={railItem.key}>{window}</React.Fragment>
+            ))}
 
             <ManagePosesModal
                 joints={poseJoints}

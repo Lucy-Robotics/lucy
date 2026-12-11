@@ -119,6 +119,7 @@ robot-glb = { cmd = "npm ci --prefix tools/mesh_tools --no-audit --no-fund && no
 panel-dev = { cmd = "yarn dev", cwd = "control_panel" }
 panel-build = { cmd = "yarn build", cwd = "control_panel", inputs = [
   "control_panel/src",
+  "modules/features/*/panel/**",
   "control_panel/public",
   "control_panel/index.html",
   "control_panel/package.json",

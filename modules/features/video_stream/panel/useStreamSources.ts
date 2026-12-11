@@ -4,9 +4,9 @@
  */
 
 import { useMemo } from 'react';
-import type { StreamSource } from '../Constants/rosConfig';
-import { useActiveHardwareRos } from '../contexts/ActiveHardwareRosContext';
-import { streamSourcesFromHardwareYaml } from '../Utils/streamSourcesFromHardwareYaml';
+import type { StreamSource } from './streamSourcesFromHardwareYaml.ts';
+import { useActiveHardwareRos } from '@panel/contexts/ActiveHardwareRosContext';
+import { streamSourcesFromHardwareYaml } from './streamSourcesFromHardwareYaml.ts';
 
 /** Stream picker entries: cameras declared by the active hardware config. */
 export function useStreamSources(): StreamSource[] {

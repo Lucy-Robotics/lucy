@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import fs from "fs";
+import { fileURLToPath } from "url";
 
 const ROSLIB_THIS = "var ROSLIB = this.ROSLIB ||";
 
@@ -12,6 +13,20 @@ function roslibGlobalThis(): Plugin {
       if (!id.endsWith("/roslib/src/RosLib.js")) return;
       if (!code.includes(ROSLIB_THIS)) this.error(`roslib no longer starts with "${ROSLIB_THIS}"`);
       return { code: code.replace(ROSLIB_THIS, "var ROSLIB = globalThis.ROSLIB ||"), map: null };
+    },
+  };
+}
+
+const SRC = fileURLToPath(new URL("./src", import.meta.url));
+
+// Features (../modules/features/*/panel) have no node_modules: resolve their packages from here.
+function featurePackages(): Plugin {
+  return {
+    name: "feature-packages",
+    enforce: "pre",
+    resolveId(source, importer, options) {
+      if (!importer?.includes("/modules/features/") || /^[./\0]|^\w:/.test(source)) return;
+      return this.resolve(source, `${SRC}/main.tsx`, { ...options, skipSelf: true });
     },
   };
 }
@@ -51,8 +66,10 @@ export default defineConfig(({ mode }) => {
   const port = parseInt(env.VITE_PORT || "4004");
 
   return {
-    plugins: [react(), roslibGlobalThis()],
+    plugins: [react(), roslibGlobalThis(), featurePackages()],
+    resolve: { alias: { "@panel": SRC } },
     server: {
+      fs: { allow: [".", "../modules/features"] },
       https,
       host: true,
       allowedHosts,

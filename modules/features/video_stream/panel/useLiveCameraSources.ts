@@ -4,9 +4,9 @@
  */
 
 import { useMemo } from 'react';
-import type { StreamSource } from '../Constants/rosConfig';
+import type { StreamSource } from './streamSourcesFromHardwareYaml.ts';
 import { useAvailableTopics } from './useAvailableTopics.ts';
-import { useRosConnection } from './useRosConnection.hook.ts';
+import { useRosConnection } from '@panel/hooks/useRosConnection.hook.ts';
 import { useStreamSources } from './useStreamSources.ts';
 
 export interface LiveCameraSources {

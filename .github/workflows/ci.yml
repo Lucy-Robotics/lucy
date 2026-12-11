@@ -72,6 +72,7 @@ jobs:
             panel:
               - *shared
               - control_panel/**
+              - modules/features/*/panel/**
             firmware:
               - *shared
               - backends/hardware/**
@@ -154,6 +155,11 @@ jobs:
       - run: corepack yarn@4.18.0 lint
       - run: corepack yarn@4.18.0 build
       - run: corepack yarn@4.18.0 coverage
+      - name: Build and test without the optional features
+        run: |
+          rm -rf ../modules/features/*/panel
+          corepack yarn@4.18.0 build
+          corepack yarn@4.18.0 test
 
   firmware:
     name: Firmware (fmt, clippy, test, rp2040, arduino_mega)
