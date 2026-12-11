@@ -186,6 +186,12 @@ jobs:
           archive: false
           if-no-files-found: ignore
 
+      - name: "Linux: control panel E2E on headless Gazebo (SO101)"
+        if: runner.os == 'Linux'
+        timeout-minutes: 15
+        shell: bash
+        run: pixi run panel-e2e-test so_arm101_urdf backend:=gazebo headless:=true
+
       - name: Upload the ROS logs of a failed run
         if: failure()
         uses: actions/upload-artifact@v7
