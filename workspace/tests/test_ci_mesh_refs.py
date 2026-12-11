@@ -9,7 +9,7 @@ import ci_core_bringup_test as bringup  # noqa: E402
 
 
 def _urdf(*paths):
-    meshes = "".join(f'<link name="l{i}"><visual><geometry><mesh filename="file://{p}"/>'
+    meshes = "".join(f'<link name="l{i}"><visual><geometry><mesh filename="{p}"/>'
                      f"</geometry></visual></link>" for i, p in enumerate(paths))
     return f'<robot name="r">{meshes}</robot>'
 

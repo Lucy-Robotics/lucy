@@ -3,6 +3,7 @@
 import shutil
 import stat
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -11,8 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 RUNNER = ROOT.parent / "backends" / "hardware" / "cmake" / "lucy_cargo_run.cmake"
 
 pytestmark = pytest.mark.skipif(
-    shutil.which("cmake") is None or not RUNNER.exists(),
-    reason="needs cmake and the firmware repo's cargo runner",
+    shutil.which("cmake") is None or not RUNNER.exists() or sys.platform == "win32",
+    reason="needs cmake, the firmware cargo runner and a /bin/sh fake cargo (not on Windows)",
 )
 
 
