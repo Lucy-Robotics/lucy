@@ -66,7 +66,8 @@ class Harness:
 
 
 @pytest.fixture
-def make_node(ros, tmp_path):
+def make_node(ros, tmp_path, monkeypatch):
+    monkeypatch.setenv("LUCY_CONTROL_READY_FILE", str(tmp_path / "ready"))
     made = []
 
     def factory(runner, **params):

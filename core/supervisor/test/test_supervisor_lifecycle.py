@@ -23,11 +23,13 @@ def test_autostart_schedules_a_first_restart(ros, tmp_path):
         node.destroy_node()
 
 
-def test_cleanup_files_removes_the_state_file(make_node):
+def test_cleanup_files_removes_the_state_file_and_ready_marker(make_node):
     h = make_node(FakeRunner())
+    h.node.ready_file.write_text("1 1\n")
     assert h.state_path.exists()
     h.node.cleanup_files()
     assert not h.state_path.exists()
+    assert not h.node.ready_file.exists()
 
 
 class Recorder:

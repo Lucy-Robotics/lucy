@@ -23,6 +23,10 @@ def control_state_file() -> Path:
     return _default_path("LUCY_CONTROL_STATE_FILE", "lucy_control_state")
 
 
+def control_ready_file() -> Path:
+    return _default_path("LUCY_CONTROL_READY_FILE", "lucy_control_ready")
+
+
 def write_state(path: Path, payload: dict) -> bool:
     path = Path(path)
     tmp = None

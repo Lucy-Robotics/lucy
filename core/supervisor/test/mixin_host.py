@@ -66,6 +66,7 @@ class Host(
         self.params = {"auto_recover": False, "auto_recover_max": 3}
         self.params.update(params or {})
         self.state_file = state_file
+        self.ready_file = state_file.parent / "ready"
         self.published = []
         self._state_pub = SimpleNamespace(publish=self.published.append)
         self._runner = Runner()

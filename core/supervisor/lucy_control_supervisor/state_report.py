@@ -60,9 +60,21 @@ class StateReport:
         )
         return payload
 
+    def _mark_ready(self, payload: dict) -> None:
+        # "<cm pid> <active controllers>" while controllers run; the macOS warm-up waits for it.
+        ready = payload["state"] == State.READY.value and not payload["degraded"]
+        if not ready or payload["cm_pid"] is None:
+            state_file.remove_state(self.ready_file)
+            return
+        try:
+            self.ready_file.write_text(f"{payload['cm_pid']} {payload['active']}\n")
+        except OSError:
+            pass
+
     def _publish_state(self) -> None:
         payload = self._payload()
         state_file.write_state(self.state_file, payload)
+        self._mark_ready(payload)
         msg = String()
         msg.data = json.dumps(payload)
         try:

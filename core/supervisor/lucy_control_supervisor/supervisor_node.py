@@ -79,6 +79,7 @@ class ControlSupervisorNode(
         self.state_file = (
             Path(state_path) if state_path else state_file.control_state_file()
         )
+        self.ready_file = state_file.control_ready_file()
         self._runner = runner or StackRunner(self.get_logger(), graph=self)
         self._run = _Run()
         self._ctx: Optional[_Ctx] = None
@@ -162,6 +163,7 @@ class ControlSupervisorNode(
 
     def cleanup_files(self) -> None:
         state_file.remove_state(self.state_file)
+        state_file.remove_state(self.ready_file)
 
     def _terminate_children(self) -> None:
         self._runner.terminate_children()
