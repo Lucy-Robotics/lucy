@@ -57,10 +57,7 @@ def test_resolve_firmware_paths_relative(tmp_path: Path):
     }
     paths = resolve_firmware_paths(data, tmp_path)
     assert paths.source_dir == (tmp_path / "backends/hardware").resolve()
-    assert (
-        paths.build_dir
-        == (tmp_path / "backends/hardware" / "build").resolve()
-    )
+    assert paths.build_dir == (tmp_path / "backends/hardware" / "build").resolve()
 
 
 def test_resolve_firmware_paths_requires_source_dir(tmp_path: Path):

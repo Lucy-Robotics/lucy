@@ -1,0 +1,257 @@
+name: CI
+
+# Fast checks. PRs run only the jobs whose paths changed; pushes run all of them.
+# `ci-ok` is the only required check: it passes when every job passed or was skipped.
+# The end-to-end tests are in e2e.yml.
+
+on:
+  pull_request:
+  push:
+    branches:
+      - dev
+      - master
+      # TEMPORARY: remove before the migration PR is merged into dev (PLAN 2f).
+      - migration/monorepo
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Every crate except builder (not compiling yet), plus the host firmwares.
+  # arduino_mega (pinned AVR nightly) and rp2040 (thumbv6m) build separately.
+  FIRMWARE_HOST_PACKAGES: >-
+    crates/communication crates/core crates/feetech crates/host crates/pwm
+    crates/pwm-servo crates/security crates/serial crates/telemetry
+    firmwares/linux firmwares/mcu_bridge
+
+jobs:
+  changes:
+    name: Changed paths
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      ros: ${{ github.event_name != 'pull_request' || steps.filter.outputs.ros }}
+      workspace: ${{ github.event_name != 'pull_request' || steps.filter.outputs.workspace }}
+      lint: ${{ github.event_name != 'pull_request' || steps.filter.outputs.lint }}
+      panel: ${{ github.event_name != 'pull_request' || steps.filter.outputs.panel }}
+      firmware: ${{ github.event_name != 'pull_request' || steps.filter.outputs.firmware }}
+      mesh_tools: ${{ github.event_name != 'pull_request' || steps.filter.outputs.mesh_tools }}
+      windows_app: ${{ github.event_name != 'pull_request' || steps.filter.outputs.windows_app }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dorny/paths-filter@v3
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          filters: |
+            shared: &shared
+              - .github/workflows/ci.yml
+            pixi: &pixi
+              - *shared
+              - pixi.toml
+              - pixi.lock
+            ros:
+              - *pixi
+              - core/**
+              - modules/**
+              - backends/**
+              - robots/**
+              - workspace/scripts/**
+            workspace:
+              - *pixi
+              - workspace/**
+              - robots/**
+            lint:
+              - *shared
+              - core/**
+              - modules/**
+            panel:
+              - *shared
+              - control_panel/**
+            firmware:
+              - *shared
+              - backends/hardware/**
+            mesh_tools:
+              - *shared
+              - tools/mesh_tools/**
+            windows_app:
+              - *shared
+              - apps/windows/**
+              - version.txt
+
+  ros:
+    name: ROS packages (build + colcon test)
+    needs: changes
+    if: needs.changes.outputs.ros == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: latest
+          cache: true
+          locked: true
+      # colcon builds the Rust firmwares, so the toolchain goes first (as install.py does).
+      - run: pixi run firmware-setup
+      - run: pixi run build
+      - name: colcon test (workspace subset)
+        run: pixi run test-only
+      # ci_colcon_test.sh skips these; the old lucy_ros_packages CI tested them (lucy_cli has no tests).
+      - name: colcon test (packages the workspace subset skips)
+        run: |
+          pixi run colcon test --return-code-on-test-failure \
+            --packages-select lucy_config_pipeline lucy_control_supervisor camera_ros \
+            --event-handlers console_direct+ || { pixi run colcon test-result --verbose; exit 1; }
+
+  workspace:
+    name: Workspace unit tests
+    needs: changes
+    if: needs.changes.outputs.workspace == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: latest
+          cache: true
+          locked: true
+      - run: pixi run workspace-test
+
+  lint:
+    name: Lint (black)
+    needs: changes
+    if: needs.changes.outputs.lint == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install black==24.10.0
+      - run: black --check --diff core modules
+
+  panel:
+    name: Control panel (lint, build, coverage)
+    needs: changes
+    if: needs.changes.outputs.panel == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: control_panel
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: corepack yarn@4.18.0 install --immutable
+      - run: corepack yarn@4.18.0 lint
+      - run: corepack yarn@4.18.0 build
+      - run: corepack yarn@4.18.0 coverage
+
+  firmware:
+    name: Firmware (fmt, clippy, test, rp2040, arduino_mega)
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: backends/hardware
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update && sudo apt-get install -y libudev-dev gcc-avr avr-libc
+      - run: rustup component add rustfmt clippy && rustup target add thumbv6m-none-eabi
+      - name: cargo fmt
+        run: |
+          set -e
+          for pkg in crates/builder $FIRMWARE_HOST_PACKAGES firmwares/rp2040; do
+            cargo fmt --manifest-path "$pkg/Cargo.toml" -- --check
+          done
+      - name: cargo clippy (host)
+        run: |
+          set -e
+          for pkg in $FIRMWARE_HOST_PACKAGES; do
+            cargo clippy --manifest-path "$pkg/Cargo.toml" --all-targets -- -D warnings
+          done
+      - run: cargo clippy --manifest-path firmwares/rp2040/Cargo.toml --release -- -D warnings
+      - name: cargo test (host)
+        run: |
+          set -e
+          for pkg in $FIRMWARE_HOST_PACKAGES; do
+            cargo test --manifest-path "$pkg/Cargo.toml"
+          done
+      - name: rp2040 build
+        working-directory: backends/hardware/firmwares/rp2040
+        run: cargo build --release
+      - name: arduino_mega build
+        working-directory: backends/hardware/firmwares/arduino_mega
+        env:
+          LUCY_MEGA_BOARD_CONFIG: ${{ github.workspace }}/backends/hardware/firmwares/arduino_mega/ci/config_ci.rs
+        run: cargo build --release
+
+  mesh-tools:
+    name: mesh_tools (npm test)
+    needs: changes
+    if: needs.changes.outputs.mesh_tools == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/mesh_tools
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+
+  windows-app:
+    name: Windows app (dotnet test, Lucy.exe)
+    needs: changes
+    if: needs.changes.outputs.windows_app == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/windows
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      # InstallerEndToEnd returns at once without LUCY_INSTALL_E2E; e2e.yml runs it.
+      - run: dotnet test Lucy_windows.Tests/Lucy_windows.Tests.csproj --configuration Release
+      - run: dotnet publish Lucy_windows.csproj --configuration Release --output publish
+      - name: Lucy.exe carries the version in version.txt
+        shell: pwsh
+        run: |
+          $want = (Get-Content ../../version.txt -Raw).Trim().TrimStart('v')
+          $got = (Get-Item publish/Lucy.exe).VersionInfo.ProductVersion
+          Write-Host "Lucy.exe $got, version.txt $want"
+          if (-not $got.StartsWith($want)) { throw "Lucy.exe version $got does not match version.txt $want" }
+
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [changes, ros, workspace, lint, panel, firmware, mesh-tools, windows-app]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for r in $RESULTS; do
+            case "$r" in success|skipped) ;; *) exit 1 ;; esac
+          done

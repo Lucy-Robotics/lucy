@@ -1,0 +1,264 @@
+name: E2E
+
+# Full workspace on 4 platforms (install, build, colcon test, launch, TUI and panel E2E
+# with the emulator backend) and the Windows installer end to end. Not run on PRs.
+#
+# `schedule` and `workflow_dispatch` only fire for workflows on the default branch (master).
+# master gets this file at the v0.4.0 release, so until then E2E runs on push only.
+
+on:
+  schedule:
+    - cron: "0 2 * * *"  # nightly; tests dev (see the checkout ref below)
+  push:
+    branches:
+      - dev
+      - master
+      # TEMPORARY: remove before the migration PR is merged into dev (PLAN 2f).
+      - migration/monorepo
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The nightly tests dev; every other trigger tests the ref it fired on.
+  TEST_REF: ${{ github.event_name == 'schedule' && 'dev' || github.sha }}
+
+jobs:
+  workspace:
+    name: Workspace (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            pixi_platform: linux-64
+          - runner: ubuntu-24.04-arm
+            pixi_platform: linux-aarch64
+          - runner: macos-latest
+            pixi_platform: osx-arm64
+          - runner: windows-latest
+            pixi_platform: win-64
+    env:
+      DEV: "false"
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TEST_REF }}
+
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: latest
+          cache: ${{ matrix.pixi_platform != 'win-64' }}
+          run-install: ${{ matrix.pixi_platform != 'win-64' }}
+          post-cleanup: false
+
+      - name: "Windows: install the Pixi environment, retrying dropped downloads"
+        if: matrix.pixi_platform == 'win-64'
+        shell: bash
+        run: for i in 1 2 3; do pixi install --locked && exit 0; sleep 30; done; exit 1
+
+      - name: Workspace unit tests
+        shell: bash
+        run: pixi run workspace-test
+
+      - name: Drop workspace .env if present
+        shell: bash
+        run: rm -f .env .env.local || true
+
+      - name: install.py (Pixi environment only)
+        shell: bash
+        run: python3 workspace/install.py --skip-build
+
+      # colcon builds the Rust firmwares, so the toolchain goes first (as install.py does).
+      - name: "Linux/macOS: firmware toolchain"
+        if: runner.os != 'Windows'
+        shell: bash
+        run: pixi run firmware-setup
+
+      - name: Build workspace (colcon)
+        shell: bash
+        run: pixi run build
+
+      - name: Install control panel (yarn)
+        shell: bash
+        run: pixi run panel-install
+
+      - name: Run colcon tests
+        shell: bash
+        run: pixi run test-only
+
+      - name: ROS doctor
+        shell: bash
+        run: pixi run doctor
+
+      # launch_lucy.sh runs from workspace/, so the script path is relative to it.
+      - name: Launch smoke test (headless)
+        shell: bash
+        run: bash workspace/launch_lucy.sh --headless python scripts/ros_doctor.py
+
+      # What install.py runs last on macOS. It waits for the supervisor's ready marker,
+      # so it takes about a minute; the cap keeps a regression from costing 10.
+      - name: "macOS: install warm-up"
+        if: runner.os == 'macOS'
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          pixi run python workspace/scripts/macos/warm_up.py | tee warm_up.log
+          grep -q 'Warm-up done' warm_up.log
+
+      - name: "Linux/macOS: install tmux"
+        if: runner.os != 'Windows'
+        shell: bash
+        run: command -v tmux || { [ "$RUNNER_OS" = macOS ] && brew install tmux || sudo apt-get install -y tmux; }
+
+      - name: "Linux/macOS: launcher tmux smoke"
+        if: runner.os != 'Windows'
+        shell: bash
+        run: bash workspace/scripts/ci_tmux_launcher_smoke.sh
+
+      # The smoke above answers "did the processes start". This asks whether the
+      # graph they formed is one the control panel and RViz can actually use.
+      - name: "Linux/macOS: core bringup graph checks"
+        if: runner.os != 'Windows'
+        shell: bash
+        run: pixi run core-bringup-test
+
+      - name: Install the E2E browser
+        shell: bash
+        run: for i in 1 2 3; do pixi run python -m playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium && exit 0; sleep 30; done; exit 1
+
+      - name: "Windows: control panel E2E through the launcher commands (SO101, emulator)"
+        id: e2e_so101
+        if: runner.os == 'Windows'
+        timeout-minutes: 15
+        env:
+          PYTHONFAULTHANDLER: "1"
+        shell: bash
+        run: pixi run panel-e2e-test so_arm101_urdf
+
+      - name: "Windows: control panel E2E through the launcher commands (InMoov, emulator)"
+        if: runner.os == 'Windows' && (success() || steps.e2e_so101.outcome == 'failure')
+        timeout-minutes: 15
+        env:
+          PYTHONFAULTHANDLER: "1"
+        shell: bash
+        run: pixi run panel-e2e-test inmoov_urdf
+
+      - name: "Linux/macOS: Lucy.py TUI, InMoov then SO101, panel E2E on each (emulator)"
+        if: runner.os != 'Windows'
+        timeout-minutes: 25
+        shell: bash
+        run: |
+          rm -f .env
+          rm -rf "${XDG_STATE_HOME:-$HOME/.local/state}/lucy"
+          pixi run tui-launch-test inmoov_urdf so_arm101_urdf
+
+      - name: Name the E2E screenshots after their platform
+        if: always()
+        shell: bash
+        run: |
+          for robot in inmoov_urdf so_arm101_urdf; do
+            [ -f "log/panel_e2e_${robot}.png" ] && mv "log/panel_e2e_${robot}.png" "log/${robot}-${{ matrix.pixi_platform }}.png"
+          done
+          true
+
+      - name: Upload the InMoov screenshot
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          path: log/inmoov_urdf-${{ matrix.pixi_platform }}.png
+          archive: false
+          if-no-files-found: ignore
+
+      - name: Upload the SO101 screenshot
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          path: log/so_arm101_urdf-${{ matrix.pixi_platform }}.png
+          archive: false
+          if-no-files-found: ignore
+
+      - name: Upload the ROS logs of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ros-logs-${{ matrix.pixi_platform }}
+          path: ~/.ros/log
+          if-no-files-found: ignore
+
+      - name: Verify Pixi platform
+        shell: bash
+        run: |
+          got=$(pixi info --json | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('platform', ''))")
+          echo "pixi platform -> ${got} (expected ${{ matrix.pixi_platform }})"
+          if [ "${got}" != "${{ matrix.pixi_platform }}" ]; then
+            echo "::error::Pixi platform mismatch on ${{ matrix.runner }}"
+            exit 1
+          fi
+
+  windows-installer:
+    name: "Windows: install Lucy from scratch with Lucy.exe, then drive the control panel"
+    runs-on: windows-latest
+    timeout-minutes: 150
+    env:
+      LUCY_INSTALL_E2E: D:\Lucy
+      PIXI_CACHE_DIR: D:\pixi-cache
+      LUCY_INSTALL_E2E_SHOTS: C:\lucy-installer-e2e
+      # Lucy.exe clones lucy at a branch it finds with `git ls-remote --heads`, so a tag
+      # cannot be selected: tags are cut from master, which is what it installs then.
+      LUCY_INSTALL_E2E_BRANCH: ${{ github.event_name == 'schedule' && 'dev' || (startsWith(github.ref, 'refs/tags/') && 'master' || github.ref_name) }}
+    defaults:
+      run:
+        working-directory: apps/windows
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TEST_REF }}
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build the tests (and Lucy.exe, versioned from version.txt)
+        run: dotnet build Lucy_windows.Tests/Lucy_windows.Tests.csproj --configuration Release
+
+      - name: Install the E2E browser
+        shell: pwsh
+        run: |
+          for ($i = 1; $i -le 3; $i++) {
+            pwsh Lucy_windows.Tests/bin/Release/net8.0-windows/win-x64/playwright.ps1 install chromium
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            Start-Sleep 30
+          }
+          exit 1
+
+      - name: Install from scratch, start core and the control panel, move the robot from the panel
+        run: >
+          dotnet test Lucy_windows.Tests/Lucy_windows.Tests.csproj --configuration Release --no-build
+          --filter InstallerEndToEnd --logger "console;verbosity=detailed"
+
+      - name: Collect the installer logs
+        if: always()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force $env:LUCY_INSTALL_E2E_SHOTS | Out-Null
+          if (Test-Path "$env:LOCALAPPDATA\Lucy\logs") { Copy-Item -Recurse "$env:LOCALAPPDATA\Lucy\logs" "$env:LUCY_INSTALL_E2E_SHOTS\lucy-logs" }
+          if (Test-Path "$env:USERPROFILE\.ros\log") { Copy-Item -Recurse "$env:USERPROFILE\.ros\log" "$env:LUCY_INSTALL_E2E_SHOTS\ros-logs" }
+
+      - name: Upload the screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: installer-e2e-${{ github.run_attempt }}
+          path: C:\lucy-installer-e2e
+          if-no-files-found: ignore

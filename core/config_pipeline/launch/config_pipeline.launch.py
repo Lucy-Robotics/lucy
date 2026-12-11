@@ -5,7 +5,9 @@ from launch_ros.actions import Node
 
 
 def generate_launch_description() -> LaunchDescription:
-    robot_pkg_arg = DeclareLaunchArgument("robot_package", default_value="so_arm101_urdf")
+    robot_pkg_arg = DeclareLaunchArgument(
+        "robot_package", default_value="so_arm101_urdf"
+    )
     config_dir_arg = DeclareLaunchArgument("config_dir", default_value="")
     real_arg = DeclareLaunchArgument("real", default_value="true")
 
