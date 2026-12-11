@@ -26,7 +26,7 @@ export interface FeatureWindow {
     window: ReactNode;
     /** Rail group of the button: the window group unless 'pose'. */
     group?: 'pose';
-    /** Takes the place of the RANDOM button while set (shown alone without the random feature), as STOP does during an animation. */
+    /** Takes the place of the RANDOM button while set, as STOP does during an animation. */
     replacesRandom?: RailItem;
     /** Mobile layout: a panel above the 3D viewer. */
     mobilePanel?: ReactNode;
