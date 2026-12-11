@@ -1,11 +1,11 @@
 # lucy_config_generator
 
-> Package charts: [`docs/architecture/pipeline_shm.md`](../docs/architecture/pipeline_shm.md).  
-> Workspace overview (under `lucy_ws/src/`): [`lucy_control_panel/docs/architecture/overview.md`](../../lucy_control_panel/docs/architecture/overview.md).
+> Package charts: [`docs/core/architecture/pipeline_shm.md`](../../docs/core/architecture/pipeline_shm.md).  
+> System overview: [`docs/architecture/overview.md`](../../docs/architecture/overview.md).
 
 Python tool that reads the hardware mapping YAML (`config/hardware/active.yaml`) and generates:
 
-1. **Firmware**: per-board firmware config for `lucy_embedded_firmware`. Actuator angles are **radians** end-to-end (YAML, hardware interface, f32 shared memory). Sensors (e.g. pressure) are included when the selected firmware template emits them. Set `boards.*.firmware_target` to the Cargo package to build (for example `rp2040`).
+1. **Firmware**: per-board firmware config for [backends/hardware](../../backends/hardware/). Actuator angles are **radians** end-to-end (YAML, hardware interface, f32 shared memory). Sensors (e.g. pressure) are included when the selected firmware template emits them. Set `boards.*.firmware_target` to the Cargo package to build (for example `rp2040`).
 2. **ros2_control**: `inmoov_ros2_control.xacro` with one `<ros2_control>` block per board in **`boards:`** document order. `hardware_name` / `node_name` / `publisher_topic` are derived and validated from each board id and YAML fields (see `schema.py`). Shoulder Y joints stay on whichever board the YAML assigns them to (typically `rp2040_torso_head`). Each actuated joint also gets `<command_interface name="torque_enable"/>` and `<command_interface name="position"><param name="min/max"/></command_interface>` from the URDF `<limit lower upper>` (radians); `LucySystemHardware` clamps position to those bounds in `write()` and copies `torque_enable` into shared memory. Calibration params on each joint are `offset` / `limit_min` / `limit_max` / `default` in **radians**.
 3. **Controllers**: `controllers.yaml` with `joint_state_broadcaster`, one trajectory controller per board, and a `forward_command_controller/ForwardCommandController` bound to `interface_name: torque_enable` (same joints). **`extra_joints`** are URDF joints that are not any YAML actuator (passive / unmapped only; all actuator rows are trajectory-controlled regardless of `enabled`). Gazebo does not export `torque_enable`; its spawners skip those controllers.
 
@@ -15,7 +15,7 @@ Schema validation lives in `lucy_config_generator/schema.py` for reuse by **`luc
 
 ## Generated filenames (`generated_files`)
 
-The ros2_control xacro and `controllers.yaml` basenames are centralized in the hardware YAML so the generator, **`lucy_config_pipeline`**, `inmoov.urdf.xacro`, and the **`thais_urdf`** launches all agree. The section is **optional**; omitting it (or any key) falls back to `schema.GENERATED_FILES_DEFAULTS`.
+The ros2_control xacro and `controllers.yaml` basenames are centralized in the hardware YAML so the generator, **`lucy_config_pipeline`**, `inmoov.urdf.xacro`, and the robot package launches all agree. The section is **optional**; omitting it (or any key) falls back to `schema.GENERATED_FILES_DEFAULTS`.
 
 ```yaml
 generated_files:
@@ -34,13 +34,11 @@ URDF expansion picks the first of: `xacro` on `PATH`; `python -m xacro` when the
 ## CLI
 
 ```bash
-source /opt/ros/jazzy/setup.bash
-source install/setup.bash
-
+# from the repo root, in pixi run shell
 generate_config \
-  --input ~/.local/share/lucy/robots/thais_urdf/hardware/active.yaml \
-  --urdf src/thais_urdf/description/urdf/inmoov.urdf.xacro \
-  --base-path src/thais_urdf/description \
+  --input ~/.local/share/lucy/robots/inmoov_urdf/hardware/active.yaml \
+  --urdf robots/inmoov_urdf/description/urdf/inmoov.urdf.xacro \
+  --base-path robots/inmoov_urdf/description \
   --output-dir /tmp/gen_out \
   --targets all
 ```
@@ -86,7 +84,7 @@ Jinja2 sources live under `lucy_config_generator/lucy_config_generator/templates
 | `internal_servo_i2c_pwm` | `config_internal_i2c_board.c.j2` |
 | `bus_servo_only` | `config_bus_servo_board.rs.j2` |
 
-The Cargo package to build and flash is `boards.*.firmware_target` in the hardware YAML (for example `rp2040` under `lucy_embedded_firmware/firmwares/`).
+The Cargo package to build and flash is `boards.*.firmware_target` in the hardware YAML (for example `rp2040` under `backends/hardware/firmwares/`).
 
 **Disabled actuators** (`enabled: false`): omitted from firmware device tables only (no device row on the MCU for that joint). They remain in **ros2_control** and in the per-board trajectory controller joint list so the stack stays uniform; firmware ignores commands at indices it does not own. **`extra_joints`** lists only URDF joints that are not any actuator row (typically passive links).
 

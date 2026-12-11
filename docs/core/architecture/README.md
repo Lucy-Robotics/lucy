@@ -1,12 +1,10 @@
-# Architecture - lucy_ros_packages
+# Architecture: core packages
 
-**Component-level** docs for this repo only.
+**Component-level** docs for the packages under `core/`. System view: [docs/architecture/overview.md](../../architecture/overview.md).
 
 | Doc | Content |
 |-----|---------|
 | [pipeline_shm.md](pipeline_shm.md) | Pipeline phases; f32 JointTable SHM; host Feetech / MCU bridge |
 | [../ROS2_CONTROL.md](../ROS2_CONTROL.md) | Plugin behavior + dataflow |
 
-**Workspace (under `lucy_ws/src/`):** [control-panel overview](../../../lucy_control_panel/docs/architecture/overview.md) · [firmware architecture](../../../lucy_embedded_firmware/docs/architecture/firmware.md)
-
-Do not assume a top-level `lucy_ws/docs/architecture/` tree exists in every checkout.
+Other components: [control panel](../../../control_panel/docs/architecture/overview.md), [firmware](../../../backends/hardware/docs/architecture/firmware.md).

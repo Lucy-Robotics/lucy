@@ -4,6 +4,8 @@
 **Last Updated:** December 2024  
 **Platform:** NVIDIA Jetson AGX Orin, Ubuntu 24.04 LTS, ROS 2 Jazzy
 
+> **Status:** `lucy.launch.py` does not start the audio nodes today, and `audio_common` is not in `pixi.toml`. This page documents the Jetson audio setup; commands below run from the repo root in `pixi run shell`.
+
 ---
 
 ## Table of Contents
@@ -163,18 +165,17 @@ sudo apt install -y \
 
 ### 2. Clone Audio Packages
 
-```bash
-cd ~/lucy_ws/src
+`audio_common` is not on RoboStack and is not part of this repo. colcon builds every package under the repo root, so clone it anywhere there (git lists it as untracked), for example:
 
-# Clone audio_common (ROS2 compatible)
-git clone https://github.com/mgonzs13/audio_common.git
+```bash
+# from the repo root
+git clone https://github.com/mgonzs13/audio_common.git ext/audio_common
 ```
 
 ### 3. Build Packages
 
 ```bash
-cd ~/lucy_ws
-
+# from the repo root, in pixi run shell
 # Build audio packages first
 colcon build --packages-select audio_common_msgs
 
@@ -188,7 +189,7 @@ colcon build --packages-select lucy_bringup
 ### 4. Source Workspace
 
 ```bash
-source ~/lucy_ws/install/setup.zsh
+pixi run shell   # sources install/setup.bash
 ```
 
 ### 5. Verify Installation
@@ -289,7 +290,7 @@ aplay -D hw:1,0 test.wav         # Play to card 1, device 0
 Launch the entire Lucy system (includes audio):
 
 ```bash
-source ~/lucy_ws/install/setup.zsh
+pixi run shell
 ros2 launch lucy_bringup lucy.launch.py
 ```
 
@@ -574,8 +575,7 @@ sudo jetson_clocks
 # Check if audio_common is built
 ros2 pkg list | grep audio_common
 
-# Rebuild if needed
-cd ~/lucy_ws
+# Rebuild if needed (repo root)
 colcon build --packages-select audio_common
 
 # Check node executables
@@ -583,7 +583,7 @@ ros2 run audio_common audio_capturer_node --help
 ros2 run audio_common audio_player_node --help
 
 # Check launch file syntax
-python3 -m py_compile ~/lucy_ws/src/lucy_ros_packages/lucy_bringup/launch/lucy.launch.py
+python3 -m py_compile core/bringup/launch/lucy.launch.py
 ```
 
 ### Debug Commands
@@ -785,7 +785,6 @@ This documentation is part of the Lucy Robot project and is licensed under **GPL
 
 For issues, questions, or contributions:
 - **Email:** contact@lucy-robotics.com
-- **Repository:** [Lucy ROS Packages](https://github.com/Lucy-Robotics/lucy_ros_packages)
 
 ---
 

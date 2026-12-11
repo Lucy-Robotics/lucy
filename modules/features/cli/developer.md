@@ -6,20 +6,20 @@ The core of the Lucy control system is a set of ROS 2 topics and services. By in
 
 The recommended way to interface with Lucy is to use the `lucy_cli.ros_interface.LucyROSInterface` class as a reference. It provides a high-level, well-documented Python API that handles all the underlying ROS 2 complexity. This guide will walk through the key concepts and provide code snippets based on that reference implementation.
 
-> Please note that the LucyROSInterface class is a simple example. You will find that more topics & services are available if needed, with for example a complete configuration workflow. If you need more feature or want to write your interface in another language, please check the differents packages available in this repository. The [Lucy Control Panel](https://github.com/Lucy-Robotics/lucy_control_panel/tree/master/) is a good example of a more in-depth implementation.
+> Please note that the LucyROSInterface class is a simple example. You will find that more topics & services are available if needed, with for example a complete configuration workflow. If you need more feature or want to write your interface in another language, please check the other packages of this repository. The [Lucy Control Panel](../../../control_panel/) is a good example of a more in-depth implementation.
 
 ## 1. Core Concepts
 
 ### Presence and Control Arbitration (the client registry)
 
 Presence (the connected-client count) and control arbitration are owned by a single transport-agnostic node, `lucy_client_registry`.
-Every interface — the web control panel over rosbridge, the native CLI directly over DDS, your own script — participates in exactly the same way, and **nothing here depends on a rosbridge connection**.
+Every interface (the web control panel over rosbridge, the native CLI directly over DDS, your own script) participates in exactly the same way, and **nothing here depends on a rosbridge connection**.
 The registry is the only writer of the count and the active controller; clients register by heartbeat and change control through a service.
 
 A good client ID is one that is both unique and descriptive, for example: `my_app_1678886400_a3f7`.
 
 **Registering presence (heartbeat).** Pulse your client ID on `/lucy/client_heartbeat` (`std_msgs/msg/String`, volatile) roughly once per second.
-The registry counts you as connected while your heartbeats keep arriving and prunes you automatically about ten seconds after they stop (ten missed beats at the 1 Hz cadence) — so a crash or a closed tab is handled for free, with no explicit "disconnect" step.
+The registry counts you as connected while your heartbeats keep arriving and prunes you automatically about ten seconds after they stop (ten missed beats at the 1 Hz cadence), so a crash or a closed tab is handled for free, with no explicit "disconnect" step.
 To leave at once instead, publish your client ID on `/lucy/client_goodbye` (`std_msgs/msg/String`, volatile): the registry drops you and releases control if you held it.
 
 A browser can lose that message while its tab closes. When rosbridge's own `/client_count` drops, the registry drops within 1.5 s every client that stops heart-beating, so a closed tab leaves quickly either way.
@@ -147,7 +147,7 @@ def publish_joint_trajectory(self, controller_topic: str, joint_names: list[str]
 ### Monitoring Connected Clients
 
 You can monitor how many clients are connected to the control system.
-This is the universal count maintained by the registry from live heartbeats — it includes *every* interface (web and native alike), not just rosbridge WebSocket clients.
+This is the universal count maintained by the registry from live heartbeats. It includes *every* interface (web and native alike), not just rosbridge WebSocket clients.
 
 - **Topic:** `/lucy/client_count`
 - **Message Type:** `std_msgs/msg/Int32`

@@ -2,29 +2,23 @@
 
 This package provides a command-line interface for interacting with Lucy.
 
+It is an optional module of the Lucy repo (`modules/features/cli`, package `lucy_cli`).
+
 ## Installation
 
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/Lucy-Robotics/lucy_ros_packages
-   ```
-2. **Build the package:**
-   Navigate to your ROS 2 workspace and build the package using `colcon`:
-   ```bash
-   colcon build --packages-select lucy_cli
-   ```
-3. **Source the workspace:**
-   ```bash
-   source install/setup.bash
-   ```
+`python3 workspace/install.py` builds it with the rest of the repo. To rebuild only this package, from the repo root:
+
+```bash
+pixi run colcon build --symlink-install --packages-select lucy_cli
+```
 
 ## Usage
 
 The main command provided by this package is `tui`, which launches a textual user interface.
 
-To run the TUI, use the following command:
+To run the TUI, with core running: enable **Lucy CLI** in the launcher (`python3 workspace/Lucy.py`), or from the repo root:
 ```bash
-ros2 run lucy_cli tui
+pixi run lucy-cli          # same as: ros2 run lucy_cli tui
 ```
 
 ## For Developers
@@ -33,4 +27,4 @@ For more information on the development of this package, please see the [develop
 
 ## License
 
-This project is licensed under the GPL-3.0 License. See the `LICENSE` file for more details.
+This project is licensed under the GPL-3.0 License. See the root [LICENSE](../../../LICENSE).

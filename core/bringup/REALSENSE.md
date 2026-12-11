@@ -133,8 +133,8 @@ For complete parameter documentation, see the [official realsense-ros parameters
 Launch only the RealSense camera:
 
 ```bash
-# Source workspace
-source ~/lucy_ws/install/setup.zsh
+# From the repo root
+pixi run shell
 
 # Launch RealSense camera
 ros2 launch lucy_bringup realsense.launch.py

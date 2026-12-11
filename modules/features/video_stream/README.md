@@ -1,4 +1,4 @@
-# camera_ros — USB MJPEG camera publisher
+# camera_ros: USB MJPEG camera publisher
 
 Zero-copy **MJPEG** → `sensor_msgs/CompressedImage` for **ROS 2 Jazzy**, aimed at **NVIDIA Jetson** (AGX Orin) setups. Uses a **GStreamer** `v4l2src` pipeline and OpenCV with `CAP_GSTREAMER` (no software JPEG re-encode on the hot path when the camera outputs MJPEG).
 
@@ -21,17 +21,17 @@ The stack targets a **USB UVC webcam** exposed as `/dev/video*`. If you do not p
 
 ## Building
 
-From your colcon workspace (e.g. `src/lucy_ros_packages/camera_ros`):
+Optional module of the Lucy repo (`modules/features/video_stream`, package `camera_ros`). `python3 workspace/install.py` builds it with the rest; to rebuild only this package, from the repo root:
 
 ```bash
-source /opt/ros/jazzy/setup.bash
-colcon build --symlink-install --packages-select camera_ros
-source install/setup.bash
+pixi run colcon build --symlink-install --packages-select camera_ros
 ```
+
+Nothing in core launches it: run it yourself as below.
 
 ## Quick start
 
-**Prerequisites:** source `/opt/ros/jazzy/setup.*` then `install/setup.*`.
+**Prerequisites:** a shell with the ROS overlay (`pixi run shell` from the repo root).
 
 Starts **`camera_publisher`** and **`camera_stream_controller`**:
 
@@ -71,7 +71,7 @@ Publishing is active only while **`is_streaming`** is true (driven by `/client_c
 |---------|------|
 | `/camera_publisher/start_streaming` | `std_srvs/srv/SetBool` |
 | `/camera_publisher/stop_streaming` | `std_srvs/srv/SetBool` |
-| `/camera_publisher/get_client_count` | `camera_ros/srv/GetInt` — returns current cached client count |
+| `/camera_publisher/get_client_count` | `camera_ros/srv/GetInt`, returns current cached client count |
 
 Stop streaming before killing the node if you want a clean shutdown path:
 
@@ -156,7 +156,7 @@ USB V4L2 device (e.g. /dev/videoN)
 **`CameraPublisher`** (`scripts/camera_publisher.py`):
 
 - ROS parameters: `fps`, `device`, `vendor_id`, `product_id`, `serial_number`
-- **`set_fps(fps)`** — clamps to \[1.0, 30.0\]
+- **`set_fps(fps)`**: clamps to \[1.0, 30.0\]
 
 There is no `set_active()`; use services or `/client_count` / controller node.
 
@@ -168,8 +168,8 @@ There is no `set_active()`; use services or `/client_count` / controller node.
 
 ## License
 
-GPL-3.0 — see LICENSE in the repository.
+GPL-3.0, see the root [LICENSE](../../../LICENSE).
 
 ## Maintainer
 
-**Lucy Robotics** — [contact@lucy-robotics.com](mailto:contact@lucy-robotics.com)
+**Lucy Robotics**, [contact@lucy-robotics.com](mailto:contact@lucy-robotics.com)

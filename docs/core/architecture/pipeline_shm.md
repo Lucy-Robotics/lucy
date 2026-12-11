@@ -1,10 +1,9 @@
 # Config pipeline and SHM
 
-Package-level detail for **`lucy_ros_packages`**.
+Package-level detail for the packages under `core/`.
 
-**Workspace overview (under `lucy_ws/src/`):**  
-[`lucy_control_panel/docs/architecture/overview.md`](../../../lucy_control_panel/docs/architecture/overview.md)  
-**Firmware paths:** [`lucy_embedded_firmware/docs/architecture/firmware.md`](../../../lucy_embedded_firmware/docs/architecture/firmware.md)  
+**System overview:** [`docs/architecture/overview.md`](../../architecture/overview.md)  
+**Firmware paths:** [`backends/hardware/docs/architecture/firmware.md`](../../../backends/hardware/docs/architecture/firmware.md)  
 **Index:** [README.md](README.md)
 
 ## Pipeline phases
@@ -92,12 +91,12 @@ ActuatorSharedState / JointTable  (alignas 64; N = MAX_ACTUATORS or const N)
 | Angle encoding | **`f32` radians** in SHM; YAML / HI joint space also radians |
 | Host Feetech | `firmwares/linux` mmaps SHM → USB serial STS (SO-ARM101) |
 | Servo2040 | Host↔MCU bridge carries commands; **UF2 never mmaps POSIX SHM** |
-| ABI | Nested Rust `JointTable<N>` vs flat C++ `ActuatorSharedState` — agree `N` |
+| ABI | Nested Rust `JointTable<N>` vs flat C++ `ActuatorSharedState`: agree `N` |
 
 ## Related
 
-- Control-panel overview: [`../../../lucy_control_panel/docs/architecture/overview.md`](../../../lucy_control_panel/docs/architecture/overview.md)
-- Firmware: [`../../../lucy_embedded_firmware/docs/architecture/firmware.md`](../../../lucy_embedded_firmware/docs/architecture/firmware.md)
-- Package README: [`../../lucy_config_pipeline/README.md`](../../lucy_config_pipeline/README.md)
-- Calibration README: [`../../lucy_calibration/README.md`](../../lucy_calibration/README.md)
-- Generator README: [`../../lucy_config_generator/README.md`](../../lucy_config_generator/README.md)
+- Control-panel overview: [`control_panel/docs/architecture/overview.md`](../../../control_panel/docs/architecture/overview.md)
+- Firmware: [`backends/hardware/docs/architecture/firmware.md`](../../../backends/hardware/docs/architecture/firmware.md)
+- Pipeline README: [`core/config_pipeline/README.md`](../../../core/config_pipeline/README.md)
+- Calibration README: [`core/calibration/README.md`](../../../core/calibration/README.md)
+- Generator README: [`core/config_generator/README.md`](../../../core/config_generator/README.md)

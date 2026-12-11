@@ -1,11 +1,12 @@
-# ros2_control on Lucy (`lucy_ros_packages` + robot URDF)
+# ros2_control on Lucy (core packages + robot URDF)
 
-ROS 2 **Jazzy**. Hardware plugin, f32 SHM contract, YAML, and launch. URDF / xacro blocks live in the active robot package (`thais_urdf` / `inmoov_urdf` / `so_arm101_urdf`); plugin binary in **`lucy_ros2_control`**.
+ROS 2 **Jazzy**. Hardware plugin, f32 SHM contract, YAML, and launch. URDF / xacro blocks live in the active robot package (`inmoov_urdf` / `inmoov_i2_urdf` / `so_arm101_urdf` under `robots/`); plugin binary in **`lucy_ros2_control`**.
 
 **Related:**
 - Pipeline / SHM: [`architecture/pipeline_shm.md`](architecture/pipeline_shm.md)
-- Firmware paths: [`../../lucy_embedded_firmware/docs/architecture/firmware.md`](../../lucy_embedded_firmware/docs/architecture/firmware.md)
-- Workspace overview: [`../../lucy_control_panel/docs/architecture/overview.md`](../../lucy_control_panel/docs/architecture/overview.md)
+- Firmware paths: [`backends/hardware/docs/architecture/firmware.md`](../../backends/hardware/docs/architecture/firmware.md)
+- Control panel: [`control_panel/docs/architecture/overview.md`](../../control_panel/docs/architecture/overview.md)
+- System overview: [`docs/architecture/overview.md`](../architecture/overview.md)
 - [`DEVELOPER.md`](DEVELOPER.md)
 
 ---
@@ -24,8 +25,8 @@ Clients talk to **controllers**, not microcontrollers. On Lucy, the plugin write
 |--------|---------|--------|
 | **`LucySystemHardware`** | `lucy_ros2_control` | SHM writer for real hardware (`f32` rad + seq). |
 | **`SharedMemoryChannel` / `ActuatorSharedState`** | `lucy_ros2_control` | HI ↔ host consumers layout. |
-| **`firmwares/linux`** | `lucy_embedded_firmware` | Host USB Feetech consumer of f32 SHM (SO-ARM101). |
-| **`rp2040_servo2040`** | `lucy_embedded_firmware` | InMoov + SO-ARM101 UART Feetech / PWM / I2C via host↔MCU bridge. |
+| **`firmwares/linux`** | `backends/hardware` | Host USB Feetech consumer of f32 SHM (SO-ARM101). |
+| **`firmwares/rp2040`** | `backends/hardware` | InMoov + SO-ARM101 UART Feetech / PWM / I2C via host↔MCU bridge. |
 | Controllers YAML / xacro | robot package | From `lucy_config_generator` / pipeline. |
 
 ---
@@ -100,12 +101,12 @@ Needs active controllers, `ros2_control_node` with `LucySystemHardware` (or Gaze
 
 ## 7. Operational pitfalls
 
-1. Controllers inactive — `ros2 control list_controllers`.
-2. Sim URDF on hardware — `use_gazebo_sim:=false`.
+1. Controllers inactive: `ros2 control list_controllers`.
+2. Sim URDF on hardware: `use_gazebo_sim:=false`.
 3. SHM `node_name` mismatch between HI and consumers.
 4. **Encoding:** radians in YAML, HI (`double`, imposed by ros2_control), and SHM (`f32`, narrowed by the plugin). Driver edges map to Feetech ticks / PWM pulse.
 5. Run GENERATE so URDF min/max land in xacro.
-6. SO-ARM101: host `firmwares/linux` vs Servo2040 UART — pick matching board profile.
+6. SO-ARM101: host `firmwares/linux` vs Servo2040 UART: pick the matching board profile.
 7. Agree `MAX_ACTUATORS` / `JointTable<N>` between HI and firmware consumers.
 
 ---
@@ -114,10 +115,10 @@ Needs active controllers, `ros2_control_node` with `LucySystemHardware` (or Gaze
 
 | Path | Purpose |
 |------|---------|
-| `lucy_ros2_control/src/lucy_system.cpp` | HI plugin |
-| `lucy_ros2_control/src/include/shared_memory_channel.hpp` | f32 SHM layout |
+| `core/ros2_control/src/lucy_system.cpp` | HI plugin |
+| `core/ros2_control/src/include/shared_memory_channel.hpp` | f32 SHM layout |
 | Generator templates | xacro / board YAML / controllers |
-| `lucy_embedded_firmware/` | RP2040 Servo2040 + host Feetech |
+| `backends/hardware/` | RP2040 Servo2040 + host Feetech |
 
 ---
 

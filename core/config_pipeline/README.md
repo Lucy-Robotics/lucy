@@ -1,7 +1,7 @@
 # lucy_config_pipeline
 
-> Architecture (system): [`docs/architecture/overview.md`](../../../docs/architecture/overview.md).  
-> Package charts: [`docs/architecture/pipeline_shm.md`](../docs/architecture/pipeline_shm.md).
+> Architecture (system): [`docs/architecture/overview.md`](../../docs/architecture/overview.md).  
+> Package charts: [`docs/core/architecture/pipeline_shm.md`](../../docs/core/architecture/pipeline_shm.md).
 
 Service/action layer for the hardware config workflow.
 
@@ -62,8 +62,8 @@ Run once (prompts for your password during setup only):
 
 ```bash
 pixi run firmware-setup
-# or explicitly:
-python scripts/install_pico_usb_access.py
+# or explicitly, from the repo root:
+python workspace/scripts/firmware_usb_access.py
 ```
 
 That installs (Linux):
@@ -89,7 +89,7 @@ ls /dev/serial/by-id/
 
 NixOS / read-only `/etc`: the installer writes the same rules to
 **`/run/udev/rules.d/99-lucy-pico.rules`** (tmpfs - lasts until reboot). No
-`configuration.nix` change required; re-run `python scripts/install_pico_usb_access.py`
+`configuration.nix` change required; re-run `python workspace/scripts/firmware_usb_access.py`
 after reboot (one sudo). Optional persistent Nix snippet is printed by the script
 if you later want `services.udev.extraRules`.
 
@@ -112,7 +112,7 @@ Env: `LUCY_PIPELINE_FLASH_TIMEOUT_SEC` (default **120**) caps each `picotool …
 ## Launch
 
 ```bash
-ros2 launch lucy_config_pipeline config_pipeline.launch.py robot_package:=thais_urdf
+ros2 launch lucy_config_pipeline config_pipeline.launch.py robot_package:=inmoov_urdf
 ```
 
 Optional: pass `config_dir:=/abs/path/to/hardware` to use another hardware directory.
