@@ -1,0 +1,42 @@
+# Pixi
+.pixi/
+
+# Colcon
+/install/
+/build/
+/log/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+
+# IDE / OS
+.idea/
+.vscode/
+.vs/
+.DS_Store
+*~
+
+# Local overrides (optional)
+.env
+.env.local
+
+# Local repo override (forks/branches; takes precedence over config/repos.json)
+workspace/config/repos.json.local
+
+# Local launcher override (package list/toggles; takes precedence over config/launcher_config.json)
+workspace/config/launcher_config.json.local
+
+# End-user install profile (written by the Windows installer)
+workspace/config/install.profile.json
+
+# Windows executable files
+/dist/
+*.spec
+
+*.local
+.local/
+
