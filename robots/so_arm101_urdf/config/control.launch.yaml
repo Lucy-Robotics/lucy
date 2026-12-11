@@ -1,0 +1,3 @@
+urdf_path: description/urdf/robot.urdf.xacro
+base_path: description
+bridge: linux

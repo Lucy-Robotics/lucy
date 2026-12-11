@@ -1,0 +1,178 @@
+# Lucy developer guide
+
+Developer install, platform notes and launch workflows. Install and the Control Center basics are in the top-level [README](../README.md).
+
+## Developer install
+
+Toggle **Developer Mode** in `workspace/Lucy.py`, set `DEV=true` in `.env` at the repo root (template: [workspace/.env.example](../workspace/.env.example)), or run `python3 workspace/install.py --developer`.
+
+| Effect | |
+|--------|--|
+| Control panel | Vite dev server instead of a production build |
+| Control Center | Core and Control Panel are not started on Launch; your saved selection is |
+
+### Local overrides (gitignored)
+
+| File | Purpose |
+|------|---------|
+| `workspace/config/launcher_config.json.local` | Replaces [launcher_config.json](../workspace/config/launcher_config.json), for example to add a robot while you work on it. Start from [launcher_config.json.local.example](../workspace/config/launcher_config.json.local.example). |
+| `.env` (repo root) | Ports, GUI overrides, `DEV=` |
+
+## Platform setup
+
+### Linux
+
+**Wayland:** RViz and Gazebo may need `xhost +local:` or an X11 session.
+
+**Jetson (Orin, AGX, Nano, Thor):** Pixi ships conda Mesa/GLVND ahead of the Tegra driver, which breaks Gazebo ogre2. [workspace/scripts/nix_gl_env.sh](../workspace/scripts/nix_gl_env.sh) detects Jetson, prepends `/usr/lib/aarch64-linux-gnu/nvidia` and `tegra` and sets the NVIDIA EGL vendor. [workspace/scripts/gz_rendering_env.sh](../workspace/scripts/gz_rendering_env.sh) finds the ogre2 plugin paths. Use `pixi run sim-headless` (or Gazebo + Headless in the Control Center) without a display. Do not set `LUCY_NIX_GL=0` on Jetson. Override: `LUCY_GPU_MODE=jetson`.
+
+**NixOS:** Pixi needs the host GL libraries prepended **and** Mesa EGL. `nix_gl_env.sh` does both (launcher and `pixi run sim*`). Put `nixGLIntel` (or another nixGL wrapper) on PATH, or rely on the `/run/opengl-driver/lib` fallback. **Do not set `LUCY_NIX_GL=0`**: Gazebo hangs on "requesting world names". Optional overrides (`LUCY_NIX_GL_WRAPPER`, `__EGL_VENDOR_LIBRARY_FILENAMES`, `GZ_IP`) are in `workspace/.env.example`.
+
+### macOS
+
+- `install.py` installs tmux with `pixi global install tmux` if it is missing.
+- Pixi uses Cyclone DDS on macOS (`RMW_IMPLEMENTATION=rmw_cyclonedds_cpp` in `pixi.toml`).
+
+### Windows
+
+Lucy.exe installs and launches, see [apps/windows](../apps/windows/README.md). `python workspace/Lucy.py` also works: it runs `install.py` when nothing is built, then lists the `pixi run` tasks. There is no TUI on Windows (no curses, no tmux).
+
+Pixi resolves `win-64` on Intel/AMD and on Windows-on-ARM; `pixi.lock` has no `win-arm64`. Colcon uses `--merge-install` there.
+
+Pixi runs Cyclone DDS on Windows too, pinned to loopback by `CYCLONEDDS_URI` in `pixi.toml`: Fast DDS took down every node at once there, and Cyclone's own localhost setting discovers nothing on Windows. `LUCY_DDS_LOCALHOST=0` drops the pin.
+
+## Install (`workspace/install.py`)
+
+Pixi installs RoboStack Jazzy, `colcon build --symlink-install` builds every ROS package of the repo (`core/`, `modules/`, `backends/`, `robots/`; `apps/`, `tools/` and `control_panel/` carry a `COLCON_IGNORE`), and yarn sets up the control panel.
+
+| Command | What it does |
+|---------|--------------|
+| `python3 workspace/install.py` | `pixi install`, colcon build, control panel |
+| `python3 workspace/install.py --repair` | Wipe `build/`, `install/` and `log/`, re-lock Pixi, rebuild |
+| `python3 workspace/install.py --skip-build` | `pixi install` only (CI) |
+| `python3 workspace/install.py --developer` | Developer install (see above) |
+
+`--update` and `--build-only` are kept for older callers and do the same as the default install. Updating the code itself is `git pull --ff-only` (the **Update** entry of `Lucy.py` and Lucy.exe does both).
+
+**Firmware.** Before the colcon build, install runs `pixi run firmware-setup` (rustup, `thumbv6m-none-eabi`, `elf2uf2-rs`). Colcon then builds the firmwares under [backends/hardware/firmwares/](../backends/hardware/firmwares) like any other package (`lucy_embedded_firmware_linux`, `lucy_embedded_firmware_mcu_bridge`, `lucy_embedded_firmware_rp2040`), so an update never runs a stale bridge. Without the toolchain they are skipped with a CMake warning. Rebuild one with `pixi run firmware-build-linux`, `firmware-build-mcu-bridge` or `firmware-build-rp2040` (which also builds mcu_bridge; its UF2 lands in `install/lucy_embedded_firmware_rp2040/share/lucy_embedded_firmware_rp2040/firmware/`). `pixi run firmware-test` runs `cargo test` per crate. Skip the toolchain with `LUCY_SKIP_FIRMWARE_SETUP=1`. Flashing an RP2040 needs `picotool` on `PATH`; it is not installed for you.
+
+**Dependencies.** Do not use `rosdep`. Add dependencies to `pixi.toml`, see [pixi_setup.md](pixi_setup.md).
+
+**RealSense** (optional, Linux only, not in Pixi): after a normal build, run `workspace/scripts/build_local_realsense.sh` or `LUCY_BUILD_REALSENSE=1 python3 workspace/install.py`.
+
+## Launch
+
+### 1. Control Center (recommended)
+
+| Entry | Command |
+|-------|---------|
+| Menu | `python3 workspace/Lucy.py` → **Launch** |
+| Direct | `workspace/launch_lucy.sh` |
+| Windows | Lucy.exe |
+
+| `launch_lucy.sh` flag | Purpose |
+|-----------------------|---------|
+| *(none)* | tmux + Control Center |
+| `--headless <cmd>` | One-shot command (default: `ros2 doctor --report`) |
+| `--shell` | Interactive dev shell (`pixi run shell`) |
+
+The launcher wraps each pane in `pixi run`, forwards display and GL settings from `.env`, and sources `nix_gl_env.sh` for `ros2 launch`. Entries and options: [launcher_packages.md](launcher_packages.md).
+
+### 2. Pixi tasks
+
+Run in **separate terminals**. ROS tasks go through [workspace/scripts/pixi_lucy_launch.sh](../workspace/scripts/pixi_lucy_launch.sh).
+
+| Task | What it starts |
+|------|----------------|
+| `pixi run core` | `lucy_bringup` on the emulator backend (rosbridge, config pipeline) |
+| `pixi run sim` | Core on the Gazebo backend, with the Gazebo window |
+| `pixi run sim-headless` | Core on the Gazebo backend, server only |
+| `pixi run sim-rviz` | Headless Gazebo + RViz |
+| `pixi run rviz` | Core + RViz |
+| `pixi run real` | Core on the hardware backend (Linux and macOS) |
+| `pixi run control-panel` | Control panel (Vite dev server) |
+| `pixi run rqt` | rqt (needs core) |
+| `pixi run lucy-cli` | `ros2 run lucy_cli tui` (needs core) |
+
+The robot is `LUCY_ROBOT_PACKAGE` when set. Otherwise bringup takes the only robot package installed, or `inmoov_urdf` when there are several:
+
+```bash
+LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run sim-headless
+```
+
+### Debug shell
+
+```bash
+pixi run shell          # or: workspace/launch_lucy.sh --shell
+ros2 topic list
+ros2 launch lucy_bringup lucy.launch.py rviz:=true
+```
+
+For a manual Gazebo launch outside `pixi run sim*`, source the GL setup first when needed (NixOS, Jetson):
+
+```bash
+source workspace/scripts/nix_gl_env.sh
+ros2 launch lucy_bringup lucy.launch.py mode:=sim
+```
+
+### Other tasks
+
+| Action | Command |
+|--------|---------|
+| Rebuild | `pixi run build`, then `pixi run panel-install` |
+| Clean build folders | `pixi run clean` |
+| ROS package tests | `pixi run test` |
+| Workspace tests | `pixi run workspace-test` |
+| ROS doctor | `pixi run doctor` |
+
+### `ros2 launch` arguments
+
+`lucy_bringup` brings up rosbridge and the `/config/*` services. The backend is picked with the `mode:=` argument:
+
+| Backend | Pixi | `ros2 launch lucy_bringup lucy.launch.py …` |
+|---------|------|------|
+| Emulator (default) | `pixi run core` | *(nothing)* or `mode:=mock` |
+| Emulator + RViz | `pixi run rviz` | `rviz:=true` |
+| Gazebo, headless | `pixi run sim-headless` | `mode:=sim headless:=true` |
+| Hardware, through the bridge the robot package names | `pixi run real` | `mode:=real` |
+| Another robot on the same network | `pixi run core -- domain_id:=3` | `domain_id:=3` |
+
+- The hardware backend needs the robot package to name its bridge with `bridge:` in `config/control.launch.yaml`: `linux` for USB-serial servos driven from the host (SO-ARM101), `mcu_bridge` for microcontroller boards. `headless:=true` needs `mode:=sim`. Invalid combinations stop the launch with the command to use.
+- On the hardware backend, `lucy_control_supervisor` starts the host firmware of that bridge (colcon package `lucy_embedded_firmware_<bridge>`) and restarts it with the stack: `linux` once per ros2_control node, `mcu_bridge` once per Mega board of the active hardware YAML.
+- `domain_id:=` (default `$ROS_DOMAIN_ID`, else `0`) sets `ROS_DOMAIN_ID` for every process of the launch. Give each robot its own domain; tools started beside it (`ros2 topic`, rqt, lucy-cli) need `ROS_DOMAIN_ID=<n>`. In the Control Center, the **ROS domain ID** row does this (see [launcher_packages.md](launcher_packages.md#ros-domain-id)).
+
+### Control panel: SIMULATION ONLY + RELOAD
+
+In **Configuration → ACTIVATE**, enable **SIMULATION ONLY** to run **VALIDATE → ACTIVATE → RELOAD** without BUILD/FLASH. The pipeline writes the emulator's ros2_control files and calls `/lucy_control/restart`. The hardware backend runs the same **RELOAD** after BUILD/FLASH.
+
+**Gazebo:** joint changes in the URDF hardware blocks may need a full Gazebo restart.
+
+### Calibration and robot settings
+
+Calibration and the active hardware config live in `~/.local/share/lucy/robots/<package>/hardware/`, shared by every install on the machine. Generated files go to `~/.cache/lucy`.
+
+## Ports and environment
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `DEV` | unset | `true`: developer install |
+| `PORT_CONTROL_PANEL` | `4004` (+ instance number) | Host port of the control panel |
+| `PORT_ROSBRIDGE` | `9090` | rosbridge WebSocket |
+| `LUCY_ROBOT_PACKAGE` | see above | Robot package for the `pixi run` tasks |
+| `LUCY_NIX_GL` | `auto` | `0` skips the host GL prepend (**breaks Gazebo on NixOS**) |
+| `LUCY_NIX_GL_WRAPPER` | auto | `nixGLIntel`, `nixGLDefault` or `nixGL` |
+
+Vite proxies `/rosbridge` to `ws://127.0.0.1:9090`. The launcher sets the `LUCY_LCP_*` variables for the panel URL, see [workspace/launch_lucy.sh](../workspace/launch_lucy.sh).
+
+## More
+
+| Document | Contents |
+|----------|----------|
+| [architecture/README.md](architecture/README.md) | Architecture index and diagrams |
+| [adding_robot_packages.md](adding_robot_packages.md) | Add a robot |
+| [launcher_packages.md](launcher_packages.md) | Control Center entries |
+| [pixi_setup.md](pixi_setup.md) | Pixi and RoboStack dependencies, lock workflow |
+| [HARDWARE_CHEATSHEET.md](HARDWARE_CHEATSHEET.md) | Flashing and running the bridges by hand |
+| [core/DEVELOPER.md](core/DEVELOPER.md) | Core packages: bringup, ros2_control, tests |
+| [core/ROS2_CONTROL.md](core/ROS2_CONTROL.md) | ros2_control in Lucy |
+| [robots/inmoov_urdf](../robots/inmoov_urdf/docs/DEVELOPER.md), [robots/inmoov_i2_urdf](../robots/inmoov_i2_urdf/docs/DEVELOPER.md), [robots/so_arm101_urdf](../robots/so_arm101_urdf/docs/DEVELOPER.md) | Robot packages |

@@ -1,0 +1,121 @@
+name: Release
+
+# Releases are done by hand (PLAN 2f):
+# 1. Run this workflow with the version (e.g. v0.4.0). It branches release/<version> off dev
+#    and writes version.txt. A person then opens the PRs to master and dev (PRs opened with
+#    GITHUB_TOKEN would not trigger ci.yml, so the required ci-ok would never report).
+# 2. After the master PR merges: gh release create <version> --target master
+#    The tag push runs the lucy-exe job, which attaches Lucy.exe to that release.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, vX.Y.Z
+        required: true
+        type: string
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  release-branch:
+    name: Create release/<version>
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Check the version format
+        run: |
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must look like v1.2.3, got '$VERSION'"; exit 1; }
+
+      - uses: actions/checkout@v5
+        with:
+          ref: dev
+          fetch-depth: 0
+
+      - name: Push release/<version> with version.txt set
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout -b "release/$VERSION"
+          echo "$VERSION" > version.txt
+          git add version.txt
+          git commit -m "chore(release): $VERSION"
+          git push origin "release/$VERSION"
+          {
+            echo "Pushed release/$VERSION. Open the PRs by hand:"
+            echo '```'
+            echo "gh pr create --base master --head release/$VERSION --title \"Release $VERSION -> master\""
+            echo "gh pr create --base dev --head release/$VERSION --title \"Release $VERSION -> dev\""
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  lucy-exe:
+    name: Build Lucy.exe and attach it to the release
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: apps/windows
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: The tag matches version.txt
+        shell: pwsh
+        run: |
+          $want = (Get-Content ../../version.txt -Raw).Trim()
+          if ("${{ github.ref_name }}" -ne $want) { throw "tag ${{ github.ref_name }} but version.txt says $want" }
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Run tests
+        run: dotnet test Lucy_windows.Tests/Lucy_windows.Tests.csproj --configuration Release
+
+      # The csproj reads its version from version.txt, which the step above matched to the tag.
+      - name: Publish Lucy.exe
+        run: >
+          dotnet publish Lucy_windows.csproj
+          --configuration Release
+          --runtime win-x64
+          --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true
+          --output publish
+
+      - name: Verify executable
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "publish\Lucy.exe")) { throw "Lucy.exe was not found after publishing." }
+          $size = [math]::Round((Get-Item "publish\Lucy.exe").Length / 1MB, 1)
+          Write-Host "Lucy.exe: $size MB, version $((Get-Item 'publish\Lucy.exe').VersionInfo.ProductVersion)"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Lucy
+          path: apps/windows/publish/Lucy.exe
+
+      - name: Create or update the GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --title "Lucy $tag" --generate-notes
+            if ($LASTEXITCODE -ne 0) { throw "Could not create the GitHub release." }
+          }
+          gh release upload $tag publish\Lucy.exe --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Could not upload Lucy.exe to the GitHub release." }

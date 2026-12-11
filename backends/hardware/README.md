@@ -1,0 +1,42 @@
+# Hardware backend (firmware)
+
+Rust firmware and host bridges for the hardware backend of Lucy (`mode:=real`): the host bridges read the `f32` radian commands that `LucySystemHardware` writes to shared memory and drive the servos, directly over USB serial or through a microcontroller board. Architecture: [docs/architecture/firmware.md](docs/architecture/firmware.md).
+
+## Quick start (Pixi)
+
+`python3 workspace/install.py` runs `pixi run firmware-setup` and colcon builds the firmwares with the rest of the repo. From the repo root:
+
+```bash
+pixi run firmware-setup              # rustup, thumbv6m target, elf2uf2-rs, udev rules (Linux)
+pixi run firmware-build-linux        # host bridge for USB-serial servos (SO-ARM101)
+pixi run firmware-build-mcu-bridge   # host bridge to microcontroller boards
+pixi run firmware-build-rp2040       # RP2040 UF2 (also builds mcu_bridge)
+pixi run firmware-flash              # build and flash the RP2040
+pixi run firmware-flash-mega <board> # Arduino Mega boards
+pixi run firmware-test               # cargo test per crate
+```
+
+In the Control Panel, **Configuration → ACTIVATE** runs the same build and flash through `lucy_config_pipeline`.
+
+## Layout
+
+| Path | Role |
+|------|------|
+| `crates/` | Shared Rust crates: `core`, `communication`, `security`, `telemetry`, `host`, `builder` (YAML to `config.rs` codegen), drivers `feetech` and `pwm-servo`, channel traits `pwm` and `serial` |
+| `firmwares/linux` | Host bridge: USB-serial Feetech servos (colcon package `lucy_embedded_firmware_linux`) |
+| `firmwares/mcu_bridge` | Host bridge to microcontroller boards (`lucy_embedded_firmware_mcu_bridge`) |
+| `firmwares/rp2040` | Bare-metal RP2040 binary (`lucy_embedded_firmware_rp2040`) |
+| `firmwares/arduino_mega` | Arduino Mega firmware, see its [README](firmwares/arduino_mega/README.md) |
+| `cmake/` | CMake glue that lets colcon build the Cargo packages |
+
+There is no Cargo workspace: each crate and firmware builds on its own. `lucy_control_supervisor` starts the bridge that the robot package names in `config/control.launch.yaml` (`bridge: linux` or `bridge: mcu_bridge`).
+
+## Config
+
+`lucy_config_generator` writes the per-board config from the robot's hardware YAML. For a manual RP2040 build, place `firmwares/rp2040/config.yaml`; `build.rs` calls `builder::build_config`.
+
+## Troubleshooting
+
+- `cargo not found`: run `pixi run firmware-setup`.
+- Linux serial permission: `sudo usermod -aG dialout $USER`, then log in again (`firmware-setup` also installs the udev rules).
+- Flash verify fails: check the USB cable, BOOTSEL and the Modbus slave address.

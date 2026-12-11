@@ -1,0 +1,66 @@
+# Developer guide: core packages
+
+ROS 2 **Jazzy**. For contributors who change the packages under [`core/`](../../core/) (launch files, nodes, `ros2_control` plugin, config pipeline). Install, launch and platform setup are in the [developer guide](../developer_lucy_packages.md).
+
+Conventions follow common packaging practice ([REP-149](https://www.ros.org/reps/rep-0149.html): accurate `package.xml`, install rules, documented launch entry points).
+
+## 1. Packages
+
+| Folder | Package | Responsibility |
+|--------|---------|----------------|
+| `core/bringup` | `lucy_bringup` | `lucy.launch.py` (backend via `mode:=mock\|sim\|real`, RViz, domain) and `web_ros_api.launch.py` (rosbridge + config pipeline). |
+| `core/config_pipeline` | `lucy_config_pipeline` | Config and mesh services, `ConfigurePipeline` (validate, generate, build, flash, reload). |
+| `core/config_generator` | `lucy_config_generator` | Hardware YAML to per-board firmware config, `ros2_control` xacro, `controllers.yaml`. |
+| `core/calibration` | `lucy_calibration` | Config store, seeding, calibration session and `calibration_node`. |
+| `core/supervisor` | `lucy_control_supervisor` | Owns `robot_state_publisher`, `ros2_control_node`, host bridges and spawners; restarts them. |
+| `core/ros2_control` | `lucy_ros2_control` | `LucySystemHardware` plugin (f32 rad shared memory, `ActuatorSharedState`). |
+| `core/msgs` | `lucy_msgs` | Messages, services, actions. |
+
+Optional modules: `modules/features/video_stream` (`camera_ros`) and `modules/features/cli` (`lucy_cli`). Robot packages: `robots/`.
+
+## 2. Build and test
+
+From the repo root:
+
+```bash
+pixi run build                                   # colcon build (all packages)
+pixi run colcon build --symlink-install --packages-select lucy_bringup   # one package
+pixi run test                                    # build + colcon test (CI subset)
+pixi run colcon test --packages-select lucy_config_pipeline --event-handlers console_direct+
+```
+
+`pixi run test` runs `workspace/scripts/ci_colcon_test.sh`, which skips `lucy_cli`, `lucy_config_pipeline`, `lucy_control_supervisor` and `camera_ros`. The `ros` job of `.github/workflows/ci.yml` tests those three (lucy_cli has no tests) in a second step.
+
+Do not use `rosdep`: add dependencies to `pixi.toml` ([pixi_setup.md](../pixi_setup.md)).
+
+**Hygiene**
+
+- **`package.xml`**: `exec_depend` for anything launched at runtime; `depend` / `buildtool_depend` for build-time Python/C++.
+- **`CMakeLists.txt`** / `setup.py`: install everything consumers need under `share/${PROJECT_NAME}/` (or `lib/`) so `ros2 pkg prefix <pkg>` is sufficient.
+- **Tests**: extend `ament_lint` / pytest / gtest when behaviour changes.
+- **Version**: the only version is the root `version.txt`.
+
+## 3. Package notes
+
+### `lucy_bringup`
+
+- Launch: `ros2 launch lucy_bringup lucy.launch.py --show-args`. Arguments are listed in [core/bringup/README.md](../../core/bringup/README.md).
+- `realsense.launch.py` is standalone, not included by `lucy.launch.py`. See `REALSENSE.md` and `AUDIO.md` in the package.
+
+### `lucy_ros2_control`
+
+- Plugin `lucy_ros2_control/LucySystemHardware` (`lucy_ros2_control.xml`), C++ under `src/`, gtests under `test/`.
+- Robot packages do not install controller YAML any more: `lucy_config_generator` writes `controllers.yaml` and the ros2_control xacro into the cache (`~/.cache/lucy/robots/<robot_package>/generated/`).
+- Details: [ROS2_CONTROL.md](ROS2_CONTROL.md).
+
+### `lucy_config_generator`
+
+- CLI: `generate_config` (see the package [README](../../core/config_generator/README.md)).
+- Tests: golden outputs for firmware config, xacro and controllers.
+
+## 4. Extension checklist
+
+1. New **runtime** dependency: `package.xml` of the affected package, and `pixi.toml` if RoboStack provides it.
+2. New **launch or config** file: install rule in that package.
+3. New **topic/service**: document it in the package `README.md`.
+4. **Joints or controllers**: change the robot package under `robots/` in the same PR (URDF, `config/robot_definition.yaml`).
