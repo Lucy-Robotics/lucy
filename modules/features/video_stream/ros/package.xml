@@ -22,6 +22,7 @@
   <exec_depend>python3-opencv</exec_depend>
   <exec_depend>gstreamer1.0-tools</exec_depend>
   <exec_depend>gstreamer1.0-plugins-good</exec_depend>
+  <exec_depend>realsense2_camera</exec_depend>
   
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>ament_lint_common</test_depend>

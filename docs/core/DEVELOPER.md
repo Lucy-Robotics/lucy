@@ -16,7 +16,7 @@ Conventions follow common packaging practice ([REP-149](https://www.ros.org/reps
 | `core/ros2_control` | `lucy_ros2_control` | `LucySystemHardware` plugin (f32 rad shared memory, `ActuatorSharedState`). |
 | `core/msgs` | `lucy_msgs` | Messages, services, actions. |
 
-Optional modules: `modules/features/video_stream` (`camera_ros`) and `modules/features/cli` (`lucy_cli`). Robot packages: `robots/`.
+Optional modules: `modules/features/video_stream` (`camera_ros` in `ros/`, its control panel part in `panel/`) and `modules/features/cli` (`lucy_cli`). Robot packages: `robots/`.
 
 ## 2. Build and test
 
@@ -45,7 +45,7 @@ Do not use `rosdep`: add dependencies to `pixi.toml` ([pixi_setup.md](../pixi_se
 ### `lucy_bringup`
 
 - Launch: `ros2 launch lucy_bringup lucy.launch.py --show-args`. Arguments are listed in [core/bringup/README.md](../../core/bringup/README.md).
-- `realsense.launch.py` is standalone, not included by `lucy.launch.py`. See `REALSENSE.md` and `AUDIO.md` in the package.
+- See `AUDIO.md` in the package. `realsense.launch.py` is in `camera_ros`, not included by `lucy.launch.py`.
 
 ### `lucy_ros2_control`
 

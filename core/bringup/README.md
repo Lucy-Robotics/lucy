@@ -49,14 +49,12 @@ ros2 launch lucy_bringup lucy.launch.py backend:=hardware domain_id:=3
 
 **`lucy.launch.py`:** **`backend`**, **`rviz`**, **`headless`**, **`domain_id`**, `robot_package`, `config_dir`, `urdf_path`, `base_path`, `controllers_yaml` (see **Overview** table, or `ros2 launch lucy_bringup lucy.launch.py --show-args`).
 
-**`realsense.launch.py`** is a standalone launch file; it is not included by **`lucy.launch.py`**.
-
 ## Jetson requirements
 
 - Ubuntu 24.04 on NVIDIA Jetson AGX Orin
 - tmux
 - Two RP2040 controllers connected via USB
-- Intel RealSense D435i camera (see [REALSENSE.md](REALSENSE.md) for details)
+- Intel RealSense D435i camera (see [REALSENSE.md](../../modules/features/video_stream/ros/REALSENSE.md) for details)
 
 ## Troubleshooting
 
@@ -89,8 +87,7 @@ These are informational warnings, not errors. The system continues to function n
 core/bringup/          # package lucy_bringup
 ├── launch/
 │   ├── lucy.launch.py                    # Main entry (backend, rviz, domain_id, …)
-│   ├── web_ros_api.launch.py             # rosbridge + lucy_config_pipeline only (backend:= required)
-│   └── realsense.launch.py               # RealSense D435i camera launch file
+│   └── web_ros_api.launch.py             # rosbridge + lucy_config_pipeline only (backend:= required)
 ├── system_scripts/
 │   ├── launch_lucy.sh          # Jetson tmux helper (old layout)
 │   ├── stop_lucy.sh            # Graceful shutdown
@@ -98,8 +95,7 @@ core/bringup/          # package lucy_bringup
 │   └── lucy_workspace.zsh.inc  # Shared workspace path resolution (sourced by scripts)
 ├── CMakeLists.txt
 ├── package.xml
-├── README.md                    # This file
-└── REALSENSE.md                # RealSense D435i integration documentation
+└── README.md                    # This file
 ```
 
 ## Camera System
@@ -115,7 +111,7 @@ The Lucy robot uses an **Intel RealSense D435i** stereo depth camera for vision 
 
 **Topics:** All camera topics are published under `/realsense/` namespace.
 
-For complete documentation, installation instructions, troubleshooting, and usage examples, see **[REALSENSE.md](REALSENSE.md)**.
+For complete documentation, installation instructions, troubleshooting, and usage examples, see **[REALSENSE.md](../../modules/features/video_stream/ros/REALSENSE.md)**.
 
 ## License
 
