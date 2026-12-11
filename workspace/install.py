@@ -939,7 +939,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     elif sys.platform == "win32":
         print("Install complete. Run 'pixi run core', then 'pixi run control-panel'.")
     else:
-        print("Install complete. Run 'python3 Lucy.py'")
+        print("Install complete. Run 'python3 workspace/Lucy.py'")
     # Repeated here: the first mention scrolled away behind the build.
     for warning in summary.get("warnings", []):
         print(f"\nWARNING: {warning}", file=sys.stderr)
