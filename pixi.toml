@@ -100,14 +100,14 @@ colcon-test-result = ">=0.3.8,<0.4"
 
 # --- colcon build tasks (RoboStack Getting Started pattern) ---
 [feature.build.target.unix.tasks]
-build = { cmd = "(colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev || colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev) && bash workspace/scripts/macos_link_workspace_libs.sh", inputs = ["core", "modules", "robots"] }
+build = { cmd = "(colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev || colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev) && bash workspace/scripts/macos_link_workspace_libs.sh", inputs = ["core", "modules", "backends", "robots"] }
 build-release = "colcon build --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev && bash workspace/scripts/macos_link_workspace_libs.sh"
 clean = "python workspace/scripts/clean.py"
 test = { cmd = "bash workspace/scripts/ci_colcon_test.sh", depends-on = ["build"] }
 test-only = "bash workspace/scripts/ci_colcon_test.sh"
 
 [feature.build.target.win-64.tasks]
-build = { cmd = "python workspace/scripts/pixi_colcon_build.py", inputs = ["core", "modules", "robots"] }
+build = { cmd = "python workspace/scripts/pixi_colcon_build.py", inputs = ["core", "modules", "backends", "robots"] }
 build-release = "colcon build --merge-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev"
 clean = "python workspace/scripts/clean.py"
 test = { cmd = "python workspace/scripts/ci_colcon_test.py --merge-install", depends-on = ["build"] }
@@ -177,7 +177,7 @@ requests = "*"                # for rustup automatic download (if needed)
 # Zero-touch: installs rustup+elf2uf2 into $CONDA_PREFIX/{cargo,rustup}.
 # firmware_cargo_env.py points cargo/rustc at that layout (multi-platform).
 firmware-setup = "python workspace/scripts/firmware_setup.py"
-# Host firmwares and rp2040 are colcon packages (modules/backend/firmware/firmwares/*), also built by
+# Host firmwares and rp2040 are colcon packages (backends/hardware/firmwares/*), also built by
 # `pixi run build`. Run them with `ros2 run lucy_embedded_firmware_<linux|mcu_bridge> ...`.
 # Host Feetech SHM consumer (so101) and mcu_bridge need serialport → libudev on Linux.
 firmware-build-linux = { cmd = "colcon build --symlink-install --packages-select lucy_embedded_firmware_linux --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev", depends-on = ["firmware-setup"] }

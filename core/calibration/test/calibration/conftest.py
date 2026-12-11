@@ -55,7 +55,7 @@ passive_urdf_joints: []
 ignore_urdf_joints: []
 cameras: []
 firmware:
-  source_dir: modules/backend/firmware
+  source_dir: backends/hardware
   build_dir: build/firmware
 controller_manager:
   update_rate: 100
