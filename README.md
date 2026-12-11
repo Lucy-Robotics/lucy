@@ -32,7 +32,7 @@ python3 workspace/Lucy.py
 
 ### Windows
 
-Download `Lucy.exe` from the [releases](https://github.com/Lucy-Robotics/lucy/releases) and run it. It clones the repo, installs everything and then becomes the launcher. See [apps/windows](apps/windows/README.md).
+Download `Lucy.exe` from the [releases](https://github.com/Lucy-Robotics/lucy/releases) (from v0.4.0; until then, use the latest Lucy_windows release) and run it. It clones the repo, installs everything and then becomes the launcher. See [apps/windows](apps/windows/README.md).
 
 Keep the clone in a path **without spaces**: Pixi console scripts (colcon, pytest, ROS 2 nodes) cannot start from one.
 
@@ -52,7 +52,7 @@ Windows is **visualisation only** for now: nothing reaches the hardware, and the
 Entries:
 
 - **Core**: the robot stack (`lucy_bringup`).
-- **Robot**: InMoov (default), SO-ARM101 or InMoov i2.
+- **Robot**: SO-ARM101 (default), InMoov or InMoov i2.
 - **Backend**, one at a time: Emulator, Gazebo (optional **Headless**) or Hardware.
 - **Control interfaces**: Control Panel (web UI), Lucy CLI.
 - **Tools**: RViz, Console, rqt.
@@ -81,7 +81,7 @@ To add a robot, see [docs/adding_robot_packages.md](docs/adding_robot_packages.m
 |--------|----------|
 | [core/](core/README.md) | Essential ROS 2 packages: bringup, config pipeline and generator, calibration, supervisor, ros2_control plugin, messages |
 | [backends/hardware/](backends/hardware/README.md) | Embedded firmware for the hardware backend |
-| [modules/features/](modules/features) | Optional modules: `video_stream` (camera_ros), `cli` (lucy_cli) |
+| [modules/features/](modules/features) | Optional modules: `video_stream` (camera_ros), `teleop`, `poses`, `sensors`, `random`, `cli` (lucy_cli) |
 | [robots/](robots) | Robot description packages |
 | [control_panel/](control_panel/README.md) | Web control panel |
 | [apps/windows/](apps/windows/README.md) | Lucy.exe, the Windows installer and launcher |
