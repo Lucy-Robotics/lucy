@@ -1,12 +1,61 @@
 version: 2
 updates:
   - package-ecosystem: github-actions
-    directory: /
+    directories: ["/"]
+    target-branch: dev
     schedule:
       interval: weekly
     groups:
       actions:
         patterns: ["*"]
+    commit-message:
+      prefix: "evol"
+      include: scope
+
+  - package-ecosystem: npm
+    directories: ["/control_panel", "/tools/mesh_tools"]
+    target-branch: dev
+    schedule:
+      interval: weekly
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "evol"
+      include: scope
+
+  - package-ecosystem: cargo
+    directories: ["/backends/hardware/firmwares/*"]
+    target-branch: dev
+    schedule:
+      interval: weekly
+    groups:
+      cargo-minor-and-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "evol"
+      include: scope
+
+  - package-ecosystem: pip
+    directories: ["/core", "/core/config_generator", "/core/calibration", "/robots/inmoov_urdf/scripts"]
+    target-branch: dev
+    schedule:
+      interval: weekly
+    groups:
+      pip-minor-and-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "evol"
+      include: scope
+
+  - package-ecosystem: nuget
+    directories: ["/apps/windows", "/apps/windows/Lucy_windows.Tests"]
+    target-branch: dev
+    schedule:
+      interval: weekly
+    groups:
+      nuget-minor-and-patch:
+        update-types: [minor, patch]
     commit-message:
       prefix: "evol"
       include: scope

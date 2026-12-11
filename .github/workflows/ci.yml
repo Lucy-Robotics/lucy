@@ -10,8 +10,6 @@ on:
     branches:
       - dev
       - master
-      # TEMPORARY: remove before the migration PR is merged into dev (PLAN 2f).
-      - migration/monorepo
 
 permissions:
   contents: read
