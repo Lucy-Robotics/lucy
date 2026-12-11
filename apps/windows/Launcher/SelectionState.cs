@@ -67,6 +67,9 @@ public sealed class SelectionState
             var c = Get(cid);
             if (c is { Selected: true }) c.Selected = false;
         }
+        if (!string.IsNullOrEmpty(pkg.Config.Choice))
+            foreach (var other in Packages.Where(p => p != pkg && p.Selected && p.Config.Choice == pkg.Config.Choice))
+                DisableWithDependents(other);
         pkg.Selected = true;
     }
 
@@ -107,6 +110,10 @@ public sealed class SelectionState
         var chosen = robots.FirstOrDefault(r => saved.Contains(r.Id));
         if (chosen != null)
             foreach (var r in robots) r.Selected = ReferenceEquals(r, chosen);
+        // Older versions saved several backends at once: keep the first (the config lists Hardware last).
+        foreach (var group in Packages.Where(p => p.Selected && !string.IsNullOrEmpty(p.Config.Choice)).GroupBy(p => p.Config.Choice).ToList())
+            foreach (var extra in group.Skip(1))
+                DisableWithDependents(extra);
         // A dependency may have been dropped (unsupported on Windows): untick what needed it.
         foreach (var p in Packages.Where(p => p.Selected).ToList())
             if (p.Config.Dependencies.Any(d => Get(d) is { Selected: false }))

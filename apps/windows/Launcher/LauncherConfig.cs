@@ -14,6 +14,8 @@ public sealed class PackageConfig
     public string Description { get; init; } = "";
     public IReadOnlyList<string> Dependencies { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> Conflicts { get; init; } = Array.Empty<string>();
+    /// <summary>Entries with the same choice are exclusive (launcher/choices.py).</summary>
+    public string? Choice { get; init; }
     /// <summary>Plain command string ("" when the legacy {start,stop,is_running} form is used).</summary>
     public string Command { get; init; } = "";
     public string? ComplexStart { get; init; }
@@ -111,6 +113,7 @@ public static class LauncherConfigLoader
                 Description = Str(p, "description") ?? "",
                 Dependencies = StrList(p, "dependencies"),
                 Conflicts = StrList(p, "conflicts"),
+                Choice = Str(p, "choice"),
                 Command = command,
                 ComplexStart = complexStart,
                 ComplexStop = complexStop,

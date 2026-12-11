@@ -77,6 +77,34 @@ public class SelectionTests
         Assert.False(s.Get("robot_so_arm101")!.Selected);
     }
 
+    private static SelectionState BackendState() => new(LauncherConfigLoader.Parse("""
+        {"packages":[
+          {"id":"emulator","name":"E","type":"modifier","choice":"backend"},
+          {"id":"hardware","name":"H","type":"modifier","choice":"backend"},
+          {"id":"other","name":"O","type":"tool"}]}
+        """).Select(c => new PackageItem(c, null)));
+
+    [Fact]
+    public void EnablingABackendClearsTheOtherOne()
+    {
+        var s = BackendState();
+        s.Toggle("other");
+        s.Toggle("hardware");
+        s.Toggle("emulator");
+        Assert.True(s.Get("emulator")!.Selected);
+        Assert.False(s.Get("hardware")!.Selected);
+        Assert.True(s.Get("other")!.Selected);
+    }
+
+    [Fact]
+    public void RestoringTwoBackendsDropsHardware()
+    {
+        var s = BackendState();
+        s.RestoreSelection(new HashSet<string> { "hardware", "emulator" });
+        Assert.True(s.Get("emulator")!.Selected);
+        Assert.False(s.Get("hardware")!.Selected);
+    }
+
     [Fact]
     public void DisablingCascadesToDependents()
     {
