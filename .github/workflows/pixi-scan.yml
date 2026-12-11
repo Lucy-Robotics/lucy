@@ -1,0 +1,128 @@
+name: Pixi SBOM and vulnerability scan
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: pixi environment to install and scan
+        required: false
+        type: string
+        default: default
+      fail_build:
+        description: fail the job on findings at or above severity_cutoff
+        required: false
+        type: boolean
+        default: false
+      severity_cutoff:
+        description: lowest severity that counts as a failure
+        required: false
+        type: string
+        default: high
+      only_fixed:
+        description: report only vulnerabilities that have a fix
+        required: false
+        type: boolean
+        default: true
+      upload_sarif:
+        description: send findings to code scanning
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-64
+            runner: ubuntu-latest
+          - platform: linux-aarch64
+            runner: ubuntu-24.04-arm
+          - platform: osx-64
+            runner: macos-15-intel
+          - platform: osx-arm64
+            runner: macos-latest
+          - platform: win-64
+            runner: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
+        with:
+          environments: ${{ inputs.environment }}
+          locked: true
+          cache: false
+
+      - name: Download syft
+        id: syft
+        uses: anchore/sbom-action/download-syft@e22c389904149dbc22b58101806040fa8d37a610 # v0
+
+      - name: Download grype
+        id: grype
+        uses: anchore/scan-action/download-grype@e1165082ffb1fe366ebaf02d8526e7c4989ea9d2 # v7
+
+      - name: Generate SBOM
+        env:
+          SYFT: ${{ steps.syft.outputs.cmd }}
+        run: >-
+          "$SYFT" ".pixi/envs/${{ inputs.environment }}"
+          --select-catalogers=+conda-meta-cataloger,+cargo-auditable-binary-cataloger
+          --output "syft-json=pixi-${{ matrix.platform }}.syft.json"
+
+      - name: Check every locked package was catalogued
+        run: |
+          locked=$(sed -n -E "/^  ${{ inputs.environment }}:\$/,/^(  [^ ]|packages:)/p" pixi.lock \
+            | sed -n -E "/^      ${{ matrix.platform }}(-macos-[0-9-]+)?:\$/,/^      [a-z0-9_-]+:\$/p" \
+            | grep -c '^      - conda:' || true)
+          found=$(jq '[.artifacts[] | select(.type == "conda")] | length' "pixi-${{ matrix.platform }}.syft.json")
+          echo "locked=$locked catalogued=$found"
+          test "$locked" -gt 0
+          test "$locked" -eq "$found"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: pixi-sbom-${{ matrix.platform }}
+          path: pixi-${{ matrix.platform }}.syft.json
+
+      - name: Scan SBOM
+        env:
+          GRYPE: ${{ steps.grype.outputs.cmd }}
+          FAIL_BUILD: ${{ inputs.fail_build }}
+          SEVERITY_CUTOFF: ${{ inputs.severity_cutoff }}
+          ONLY_FIXED: ${{ inputs.only_fixed }}
+        run: |
+          args=(--output sarif --file grype.sarif)
+          if [ "$ONLY_FIXED" = "true" ]; then args+=(--only-fixed); fi
+          if [ "$FAIL_BUILD" = "true" ]; then args+=(--fail-on "$SEVERITY_CUTOFF"); fi
+          "$GRYPE" "sbom:pixi-${{ matrix.platform }}.syft.json" "${args[@]}"
+
+      - name: Upload findings
+        if: ${{ !cancelled() && inputs.upload_sarif }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          sarif_file: grype.sarif
+          category: pixi-${{ matrix.platform }}
+
+  all-platforms:
+    name: All platforms scanned
+    if: ${{ always() }}
+    needs: scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every platform job to succeed
+        env:
+          RESULT: ${{ needs.scan.result }}
+        run: test "$RESULT" = "success"

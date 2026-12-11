@@ -6,6 +6,7 @@ on:
       - pixi.toml
       - pixi.lock
       - .github/workflows/security.yml
+      - .github/workflows/pixi-scan.yml
   push:
     branches: [dev, master]
   schedule:
@@ -22,7 +23,7 @@ permissions:
 jobs:
   pixi:
     name: Pixi SBOM and vulnerability scan
-    uses: Lucy-Robotics/.github/.github/workflows/pixi-scan.yaml@ae5e16f9fcba6c78e772f5ab758d23e0520b7e74 # master
+    uses: ./.github/workflows/pixi-scan.yml
     permissions:
       contents: read
       security-events: write
@@ -32,7 +33,7 @@ jobs:
   scorecard:
     name: OpenSSF Scorecard
     if: ${{ github.ref == 'refs/heads/master' }}
-    uses: Lucy-Robotics/.github/.github/workflows/scorecard.yaml@ae5e16f9fcba6c78e772f5ab758d23e0520b7e74 # master
+    uses: ./.github/workflows/scorecard.yml
     permissions:
       contents: read
       actions: read
