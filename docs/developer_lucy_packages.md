@@ -51,6 +51,9 @@ Pixi installs RoboStack Jazzy, `colcon build --symlink-install` builds every ROS
 | `python3 workspace/install.py --repair` | Wipe `build/`, `install/` and `log/`, re-lock Pixi, rebuild |
 | `python3 workspace/install.py --skip-build` | `pixi install` only (CI) |
 | `python3 workspace/install.py --developer` | Developer install (see above) |
+| `python3 workspace/install.py --modules a,b` | Install only these modules (Core and dependencies are added) and save the choice |
+
+**Modules.** Each module folder has a `module.toml` (`backends/<id>.module.toml` for a backend without a folder): its name, kind and Pixi dependencies. `python workspace/scripts/gen_modules.py` turns them into the Pixi features and environments of `pixi.toml` and into [workspace/config/modules.json](../workspace/config/modules.json); a workspace test fails when either is stale. `--modules` saves the choice in `workspace/config/modules.json.local`, installs the `minimal` Pixi environment unless Gazebo is chosen, and builds only the chosen modules: colcon skips the other packages, and the panel bundle leaves out unselected features (`LUCY_PANEL_FEATURES=a,b yarn build` does the same by hand). Later runs keep the choice; a clone without one has every module. The `lucy` command (`workspace/scripts/lucy_cli.py`, put in `~/.local/bin` by `install.py`) changes it with `lucy install <module>` and `lucy remove <module>`.
 
 `--update` and `--build-only` are kept for older callers and do the same as the default install. Updating the code itself is `git pull --ff-only` (the **Update** entry of `Lucy.py` and Lucy.exe does both).
 

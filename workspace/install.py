@@ -848,6 +848,59 @@ def setup_firmware_toolchain(
     pixi_run(project_root, ["run", "firmware-setup"], run_command)
 
 
+# --- lucy command -------------------------------------------------------------
+
+
+def lucy_bin_dir() -> Path:
+    """Where the `lucy` launcher goes: ~/.local/bin, like other per-user CLIs (LUCY_BIN_DIR overrides)."""
+    return Path(os.environ.get("LUCY_BIN_DIR") or Path.home() / ".local" / "bin")
+
+
+def install_lucy_command(project_root: Path | str, log: Log = print) -> Optional[str]:
+    """Write the `lucy` launcher for this clone; returns a warning when its folder is not on PATH."""
+    bin_dir = lucy_bin_dir()
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    cli = Path(project_root).resolve() / "workspace" / "scripts" / "lucy_cli.py"
+    if sys.platform == "win32":
+        shim = bin_dir / "lucy.cmd"
+        shim.write_bytes(f'@"{sys.executable}" "{cli}" %*\r\n'.encode())
+    else:
+        shim = bin_dir / "lucy"
+        shim.write_bytes(f'#!/bin/sh\nexec "{sys.executable}" "{cli}" "$@"\n'.encode())
+        shim.chmod(0o755)
+    log(f"lucy command: {shim} -> {cli}")
+    on_path = any(Path(p).expanduser() == bin_dir for p in os.environ.get("PATH", "").split(os.pathsep) if p)
+    if on_path:
+        return None
+    if sys.platform == "win32" and add_to_user_path(bin_dir):
+        return f"{bin_dir} was added to your PATH: open a new terminal to use 'lucy'."
+    return (f"{bin_dir} is not on your PATH. Add it to use 'lucy', e.g. in ~/.bashrc or ~/.zshrc:\n"
+            f'    export PATH="{bin_dir}:$PATH"')
+
+
+def add_to_user_path(directory: Path) -> bool:
+    """Append a folder to the user PATH (HKCU, no admin) and tell running programs. Windows only."""
+    import ctypes
+    import winreg
+
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment", 0,
+                            winreg.KEY_READ | winreg.KEY_WRITE) as key:
+            try:
+                current, kind = winreg.QueryValueEx(key, "Path")
+            except FileNotFoundError:
+                current, kind = "", winreg.REG_EXPAND_SZ
+            if str(directory).lower() in (p.lower() for p in current.split(";")):
+                return True
+            winreg.SetValueEx(key, "Path", 0, kind, f"{current.rstrip(';')};{directory}".lstrip(";"))
+    except OSError:
+        return False
+    HWND_BROADCAST, WM_SETTINGCHANGE, SMTO_ABORTIFHUNG = 0xFFFF, 0x1A, 0x2
+    ctypes.windll.user32.SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, 0, "Environment",
+                                             SMTO_ABORTIFHUNG, 5000, None)
+    return True
+
+
 # --- flow --------------------------------------------------------------------
 
 
@@ -923,7 +976,7 @@ def run_flow(
         log("Skipping workspace build (--skip-build).")
     else:
         build_workspace(root, run_command, log, developer=developer, modules=modules)
-        warnings.extend(w for w in [avr_toolchain_warning(root)] if w)
+        warnings.extend(w for w in [avr_toolchain_warning(root), install_lucy_command(root, log)] if w)
 
     return {"mode": mode, "developer": developer, "modules": modules, "environment": env,
             "skip_build": skip_build, "warnings": warnings}
@@ -984,10 +1037,10 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     if args.skip_build:
         print("Pixi environment ready. Run 'pixi run build' or re-run without --skip-build.")
-    elif sys.platform == "win32":
-        print("Install complete. Run 'pixi run core', then 'pixi run control-panel'.")
     else:
-        print("Install complete. Run 'python3 workspace/Lucy.py'")
+        print(f"Install complete ({', '.join(summary['modules'])}).\n"
+              "Run 'lucy' for the Control Center; 'lucy modules', 'lucy install <module>', "
+              "'lucy remove <module>', 'lucy update', 'lucy doctor'.")
     # Repeated here: the first mention scrolled away behind the build.
     for warning in summary.get("warnings", []):
         print(f"\nWARNING: {warning}", file=sys.stderr)

@@ -23,16 +23,31 @@ ROS packages are installed by Pixi into `.pixi/`. Do not use `rosdep` (see [docs
 
 ```bash
 git clone https://github.com/Lucy-Robotics/lucy && cd lucy && python3 workspace/install.py
-python3 workspace/Lucy.py
+lucy
 ```
 
-`Lucy.py` also installs on first run if you skip `install.py`. To update, use **Update** in `Lucy.py` (it runs `git pull --ff-only`, then `install.py`).
+`install.py` installs every module and puts the `lucy` command on your PATH. `lucy` opens the Control Center.
+
+To install only some modules, list them; Core is always included:
+
+```bash
+python3 workspace/install.py --modules emulator,so_arm101_urdf,teleop
+```
+
+| Command | What it does |
+|---------|--------------|
+| `lucy` | Opens the Control Center |
+| `lucy modules` | Lists the modules, installed ones ticked |
+| `lucy install <module>` | Adds a module and builds it |
+| `lucy remove <module>` | Removes a module and its build |
+| `lucy update` | Pulls the latest code and rebuilds the installed modules |
+| `lucy doctor` | Checks ROS 2 and the workspace |
 
 **NixOS:** enable [nix-ld](https://github.com/nix-community/nix-ld) so the Pixi binaries can load the host dynamic linker (`programs.nix-ld.enable = true;`). For Gazebo and RViz, see the [platform notes](docs/developer_lucy_packages.md#platform-setup).
 
 ### Windows
 
-Download `Lucy.exe` from the [releases](https://github.com/Lucy-Robotics/lucy/releases) and run it. It clones the repo, installs everything and then becomes the launcher. See [apps/windows](apps/windows/README.md).
+Download `Lucy.exe` from the [releases](https://github.com/Lucy-Robotics/lucy/releases) and run it. It clones the repo, installs everything and then becomes the launcher. See [apps/windows](apps/windows/README.md). The `lucy` command works in a new terminal after the install.
 
 Keep the clone in a path **without spaces**: Pixi console scripts (colcon, pytest, ROS 2 nodes) cannot start from one.
 

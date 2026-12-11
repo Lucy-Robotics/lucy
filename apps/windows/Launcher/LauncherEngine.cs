@@ -192,7 +192,8 @@ public sealed class LauncherEngine : ObservableObject
                 if (pkg.Config.IsCore)
                 {
                     var selectedMods = modifiers.Where(m => m.Selected).ToList();
-                    var plan = WindowsCommandMapper.ForCore(pkg.Config, selectedMods.Select(m => m.Config), _pixi);
+                    var plan = WindowsCommandMapper.InEnvironment(
+                        WindowsCommandMapper.ForCore(pkg.Config, selectedMods.Select(m => m.Config), _pixi), Ws.PixiEnvironment);
                     StartSession(pkg, plan);
                     _runningModifiers.Clear();
                     foreach (var m in selectedMods) _runningModifiers.Add(m.Id);
@@ -202,7 +203,7 @@ public sealed class LauncherEngine : ObservableObject
                 }
                 else if (pkg.Config.IsInterface || pkg.Config.IsTool)
                 {
-                    StartSession(pkg, WindowsCommandMapper.ForPackage(pkg.Config, _pixi));
+                    StartSession(pkg, WindowsCommandMapper.InEnvironment(WindowsCommandMapper.ForPackage(pkg.Config, _pixi), Ws.PixiEnvironment));
                     MarkStarted(pkg);
                 }
                 pkg.IsRunning = true;
