@@ -3,6 +3,9 @@ ros-jazzy-rviz2 = "*"
 ros-jazzy-joint-state-publisher-gui = "*"
 ros-jazzy-rqt-common-plugins = "*"
 
+[pixi.target.linux.dependencies]
+libgl-devel = "*"
+
 [pixi.tasks]
 rqt = { cmd = "bash workspace/scripts/pixi_gui_launch.sh rqt" }
 

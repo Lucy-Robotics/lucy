@@ -91,6 +91,7 @@ def test_manifests_become_features_environments_and_modules_json(tmp_path):
     assert envs["minimal"]["features"][:2] == ["core", "build"]
     assert envs["default"]["features"][:3] == ["core", "hardware", "video_stream"]
     assert envs["full"]["features"][:3] == ["core", "gazebo", "hardware"]
+    assert "e2e" in envs["full"]["features"] and "e2e" not in envs["default"]["features"]
     assert {e["solve-group"] for e in envs.values()} == {"lucy"}
 
     data = json.loads(out["modules.json"])

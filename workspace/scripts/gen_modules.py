@@ -29,6 +29,7 @@ END = "# <<< generated"
 SKIP_DIRS = {".git", ".pixi", "build", "install", "log", "node_modules"}
 DEFAULT_MODULES = Path("workspace/config/default_modules.json")
 BASE_FEATURES = ["build", "panel", "dev", "launcher"]
+FULL_ONLY_FEATURES = ["e2e"]
 ENVIRONMENTS = {"minimal": ["cli"], "default": ["cli", "hardware", "video_stream"]}
 SOLVE_GROUP = "lucy"
 TYPES = {"backends": "backend", "firmwares": "firmware", "drivers": "driver", "addons": "addon", "robots": "robot"}
@@ -154,7 +155,7 @@ def pixi_block(modules: list[dict]) -> str:
     parts = [feature_block(m) for m in modules if m["pixi_feature"]]
     env_lines = ["[environments]"]
     for name, ids in environments(modules).items():
-        features = ", ".join(f'"{f}"' for f in [*ids, *BASE_FEATURES])
+        features = ", ".join(f'"{f}"' for f in [*ids, *(FULL_ONLY_FEATURES if name == "full" else []), *BASE_FEATURES])
         env_lines.append(f'{name} = {{ features = [{features}], solve-group = "{SOLVE_GROUP}" }}')
     return "\n".join([BEGIN, *parts, "\n".join(env_lines), END]) + "\n"
 

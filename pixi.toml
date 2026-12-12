@@ -17,11 +17,10 @@ requires-pixi = ">=0.78.0"
 # --- shared build / tooling (default feature) ---
 [dependencies]
 python = "*"
-compilers = "*"
-binutils = "*"
+c-compiler = "*"
+cxx-compiler = "*"
 cmake = ">=3.28,<4"
 ninja = "*"
-pkg-config = "*"
 
 colcon-common-extensions = "*"
 
@@ -32,8 +31,6 @@ pytest = "*"
 pytest-cov = "*"
 pytest-mock = "*"
 ros-jazzy-rclpy = ">=7.1.11,<8"
-playwright-python = "1.61.*"
-playwright = "1.61.*"
 
 
 # --- colcon build tasks (RoboStack Getting Started pattern) ---
@@ -69,6 +66,10 @@ panel-build = { cmd = "yarn build", cwd = "control_panel", inputs = [
 ], outputs = ["control_panel/dist"] }
 panel-prod = { cmd = "yarn preview", cwd = "control_panel", depends-on = ["panel-build"] }
 
+[feature.e2e.dependencies]
+playwright-python = "1.61.*"
+playwright = "1.61.*"
+
 [feature.dev.tasks]
 doctor = "python workspace/scripts/ros_doctor.py"
 setup-udev = "bash workspace/scripts/setup_udev.sh"
@@ -102,7 +103,7 @@ lucy-cli = { cmd = "bash workspace/scripts/pixi_gui_launch.sh ros2 run lucy_cli 
 
 # --- platform-specific host packages ---
 [target.linux.dependencies]
-libgl-devel = "*"
+binutils = "*"
 
 # tmux is a host tool (see README). Not bundled in Pixi so `pixi run` does not shadow it.
 
@@ -159,6 +160,7 @@ env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFL
 env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFLAGS", CARGO_TARGET_X86_64_APPLE_DARWIN_LINKER = "$PIXI_PROJECT_ROOT/workspace/scripts/macos/lld_cc.sh" }
 
 [feature.core.target.win-64.dependencies]
+libblas = { version = "*", build = "*openblas" }
 # Stands in for joint_state_broadcaster when no controller publishes /joint_states.
 # joint_state_publisher supplies it from the URDF (viewer only, not driveable).
 ros-jazzy-joint-state-publisher = "*"
@@ -185,12 +187,15 @@ colcon-test-result = ">=0.3.8,<0.4"
 ros-jazzy-ros-gz = "*"
 ros-jazzy-gz-ros2-control = "*"
 
+[feature.gazebo.target.linux.dependencies]
+libgl-devel = "*"
+
 # --- hardware (backends/hardware/module.toml) ---
 [feature.hardware.dependencies]
 # rustup supplies the toolchain; conda-forge has no thumbv6m-none-eabi rust-std (checked 2026-09-09).
 python = ">=3.10"             # for setup/flash scripts
 pyserial = "*"                # serial port detection and communication
-requests = "*"                # for rustup automatic download (if needed)
+pkg-config = "*"
 # No boost-cpp here (conflicts with RoboStack libboost).
 
 [feature.hardware.tasks]
@@ -227,6 +232,9 @@ ros-jazzy-rviz2 = "*"
 ros-jazzy-joint-state-publisher-gui = "*"
 ros-jazzy-rqt-common-plugins = "*"
 
+[feature.ros_gui.target.linux.dependencies]
+libgl-devel = "*"
+
 [feature.ros_gui.tasks]
 rqt = { cmd = "bash workspace/scripts/pixi_gui_launch.sh rqt" }
 
@@ -249,5 +257,5 @@ gstreamer = "*"
 [environments]
 minimal = { features = ["core", "cli", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 default = { features = ["core", "hardware", "cli", "video_stream", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
-full = { features = ["core", "gazebo", "hardware", "cli", "ros_gui", "video_stream", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
+full = { features = ["core", "gazebo", "hardware", "cli", "ros_gui", "video_stream", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 # <<< generated
