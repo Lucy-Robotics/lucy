@@ -230,6 +230,20 @@
       "pixi_feature": false
     },
     {
+      "id": "ros_gui",
+      "name": "ros_gui",
+      "description": "The ROS desktop tools: RViz, rqt and the joint-state publisher GUI.",
+      "module_type": "addon",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [],
+      "panel": false,
+      "pixi_feature": true
+    },
+    {
       "id": "sensors",
       "name": "sensors",
       "description": "",
@@ -355,6 +369,7 @@
         "core",
         "gazebo",
         "hardware",
+        "ros_gui",
         "video_stream"
       ]
     }

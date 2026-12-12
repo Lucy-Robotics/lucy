@@ -100,11 +100,11 @@ Run in **separate terminals**. ROS tasks go through [workspace/scripts/pixi_lucy
 | `pixi run core` | `lucy_bringup` on the emulator backend (rosbridge, config pipeline) |
 | `pixi run gazebo` | Core on the Gazebo backend, with the Gazebo window |
 | `pixi run gazebo-headless` | Core on the Gazebo backend, server only |
-| `pixi run gazebo-rviz` | Headless Gazebo + RViz |
-| `pixi run rviz` | Core + RViz |
+| `pixi run gazebo-rviz` | Headless Gazebo + RViz (`ros_gui` module) |
+| `pixi run rviz` | Core + RViz (`ros_gui` module) |
 | `pixi run hardware` | Core on the hardware backend (Linux and macOS) |
 | `pixi run control-panel` | Control panel (Vite dev server) |
-| `pixi run rqt` | rqt (needs core) |
+| `pixi run rqt` | rqt (`ros_gui` module, needs core) |
 | `pixi run lucy-cli` | `ros2 run lucy_cli tui` (needs core) |
 
 The robot is `LUCY_ROBOT_PACKAGE` when set. Otherwise bringup takes the only robot package installed, or `inmoov_urdf` when there are several:

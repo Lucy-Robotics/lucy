@@ -160,6 +160,15 @@ def test_invalid_arguments_raise(mod, overrides, message):
         mod.launch_settings(_context(**overrides))
 
 
+def test_rviz_without_the_ros_gui_module_names_the_module_to_add(mod, monkeypatch):
+    def missing(package):
+        raise mod.PackageNotFoundError(package)
+
+    monkeypatch.setattr(mod, "get_package_share_directory", missing)
+    with pytest.raises(RuntimeError, match="lucy add ros_gui"):
+        mod.launch_settings(_context(rviz="true"))
+
+
 @pytest.mark.parametrize("value", ["mock", "sim", "real", ""])
 def test_the_old_mode_argument_is_refused_with_its_replacement(mod, value):
     with pytest.raises(RuntimeError, match=r"backend:=emulator\|gazebo\|hardware"):

@@ -82,10 +82,8 @@ shell = "bash workspace/scripts/pixi_dev_shell.sh"
 # lucy_bringup stacks (workspace/scripts/pixi_lucy_launch.sh — NixOS GL via workspace/scripts/nix_gl_env.sh).
 # lucy.launch.py backend:=emulator|gazebo|hardware; extra args pass through, e.g. `pixi run core -- domain_id:=3`.
 core = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh" }
-rviz = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh rviz:=true" }
 gazebo = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh backend:=gazebo" }
 gazebo-headless = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh backend:=gazebo headless:=true" }
-gazebo-rviz = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh backend:=gazebo headless:=true rviz:=true" }
 # Real robot: host drives USB-serial servos (SO-ARM101) / host relays to microcontroller boards.
 hardware = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh backend:=hardware" }
 
@@ -94,15 +92,12 @@ rcl = { cmd = "python -c 'import rclpy; print(rclpy.__file__)'" } # TMP task for
 core = { cmd = "python workspace/scripts/pixi_lucy_launch.py" }
 gazebo = { cmd = "python workspace/scripts/pixi_lucy_launch.py backend:=gazebo" }
 gazebo-headless = { cmd = "python workspace/scripts/pixi_lucy_launch.py backend:=gazebo headless:=true" }
-gazebo-rviz = { cmd = "python workspace/scripts/pixi_lucy_launch.py backend:=gazebo headless:=true rviz:=true" }
-rviz = { cmd = "python workspace/scripts/pixi_lucy_launch.py rviz:=true" }
 # core starts this automatically; here for running it standalone.
 joint-states = "ros2 run joint_state_publisher joint_state_publisher"
 
 [feature.launcher.tasks]
 # Standalone components (run in separate terminals alongside core / gazebo-*)
 control-panel = { cmd = "yarn dev", cwd = "control_panel" }
-rqt = { cmd = "bash workspace/scripts/pixi_gui_launch.sh rqt" }
 lucy-cli = { cmd = "bash workspace/scripts/pixi_gui_launch.sh ros2 run lucy_cli tui" }
 
 # --- platform-specific host packages ---
@@ -219,6 +214,23 @@ firmware-test = { cmd = "python workspace/scripts/firmware_cargo_each.py test", 
 # serialport (firmwares/host + mcu_bridge) links libudev via pkg-config.
 libudev = "*"
 
+# --- ros_gui (addons/ros_gui/module.toml) ---
+[feature.ros_gui.dependencies]
+ros-jazzy-rviz2 = "*"
+ros-jazzy-joint-state-publisher-gui = "*"
+ros-jazzy-rqt-common-plugins = "*"
+
+[feature.ros_gui.tasks]
+rqt = { cmd = "bash workspace/scripts/pixi_gui_launch.sh rqt" }
+
+[feature.ros_gui.target.unix.tasks]
+rviz = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh rviz:=true" }
+gazebo-rviz = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh backend:=gazebo headless:=true rviz:=true" }
+
+[feature.ros_gui.target.win-64.tasks]
+rviz = { cmd = "python workspace/scripts/pixi_lucy_launch.py rviz:=true" }
+gazebo-rviz = { cmd = "python workspace/scripts/pixi_lucy_launch.py backend:=gazebo headless:=true rviz:=true" }
+
 # --- video_stream (addons/video_stream/module.toml) ---
 [feature.video_stream.target.linux.dependencies]
 gstreamer = "*"
@@ -226,5 +238,5 @@ gstreamer = "*"
 [environments]
 minimal = { features = ["core", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 default = { features = ["core", "hardware", "video_stream", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
-full = { features = ["core", "gazebo", "hardware", "video_stream", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
+full = { features = ["core", "gazebo", "hardware", "ros_gui", "video_stream", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 # <<< generated

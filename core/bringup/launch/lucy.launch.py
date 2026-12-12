@@ -50,7 +50,10 @@ Examples::
 
 from pathlib import Path
 
-from ament_index_python.packages import get_package_share_directory
+from ament_index_python.packages import (
+    get_package_share_directory,
+    PackageNotFoundError,
+)
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.actions import GroupAction
@@ -243,6 +246,13 @@ def launch_settings(context) -> dict:
             "so_arm101_urdf). Clone/build a robot package, or pass one "
             "explicitly with robot_package:=<pkg>."
         )
+    if _flag(context, "rviz"):
+        try:
+            get_package_share_directory("rviz2")
+        except PackageNotFoundError:
+            raise RuntimeError(
+                "lucy.launch.py: rviz:=true needs RViz, run `lucy add ros_gui`."
+            ) from None
     bridge = ""
     if backend == "hardware":
         declared = load_robot_launch_defaults(_robot_root(robot_package))
