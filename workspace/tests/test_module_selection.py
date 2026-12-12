@@ -69,9 +69,13 @@ def test_the_tracked_catalog_resolves():
     assert ms.environment(ms.resolve(["hardware", "video_stream"], cat), cat) == "default"
 
 
-def test_install_modules_flag_resolves_and_rejects_unknown_ids(capsys):
+def test_install_modules_flag_resolves_and_rejects_unknown_ids(capsys, monkeypatch):
     assert install.parse_args(["--modules", "teleop, gazebo"]).modules == ["core", "gazebo", "teleop"]
+    monkeypatch.setattr(install.module_selection, "load", lambda _root: ["core"])
     assert install.parse_args([]).modules is None
+    monkeypatch.setattr(install.module_selection, "load", lambda _root: None)
+    monkeypatch.setattr(install, "ROOT", Path("/nonexistent"))
+    assert install.parse_args([]).modules == install.parse_args(["--profile", "default"]).modules
     with pytest.raises(SystemExit):
         install.parse_args(["--modules", "nope"])
     assert "unknown module(s) nope" in capsys.readouterr().err
@@ -115,3 +119,12 @@ def test_hardware_sets_up_the_firmware_toolchain_in_the_selected_environment(tmp
                             modules=["core", "hardware"])
     install.os.environ.pop("COLCON_DEFAULTS_FILE", None)
     assert calls[0] == ["pixi", "run", "-e", "default", "firmware-setup"]
+
+
+def test_a_profile_is_the_portal_defaults_plus_its_environment():
+    cat = {**CAT, "modules": [{**m, "default": m["id"] == "cli"} for m in CAT["modules"]]}
+    assert ms.profile("minimal", cat) == ["core", "cli"]
+    assert ms.profile("hardware", cat) == ["core", "hardware", "cli"]
+    assert ms.profile("default", cat) == ms.module_ids(cat)
+    with pytest.raises(ValueError):
+        ms.profile("nope", cat)
