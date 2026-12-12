@@ -249,7 +249,7 @@ def main() -> None:
         log.info("   Tools live inside the Pixi env. No shell config needed.")
         log.info("\nNext:")
         log.info("  pixi run build                      # whole workspace, firmwares included")
-        log.info("  pixi run firmware-build-linux       # host linux only (Feetech SHM consumer)")
+        log.info("  pixi run firmware-build-host       # host firmware (Feetech over USB-serial)")
         log.info("  pixi run firmware-build-mcu-bridge  # host mcu_bridge only")
         log.info("  pixi run firmware-build-rp2040      # RP2040 UF2 + host mcu_bridge")
         log.info("  pixi run firmware-flash")

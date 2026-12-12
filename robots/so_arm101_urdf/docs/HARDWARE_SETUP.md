@@ -15,10 +15,10 @@ ls -l /dev/ttyACM*
 
 ## 2. Host firmware
 
-`pixi run build` compiles it (colcon package `lucy_linux_bridge`). To rebuild it alone:
+`pixi run build` compiles it (colcon package `lucy_host`). To rebuild it alone:
 
 ```bash
-pixi run firmware-build-linux
+pixi run firmware-build-host
 ```
 
 ## 3. Calibrate in the control panel
@@ -63,6 +63,6 @@ LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run hardware
 # = ros2 launch lucy_bringup lucy.launch.py robot_package:=so_arm101_urdf backend:=hardware
 ```
 
-The package names its bridge (`bridge: linux` in `config/control.launch.yaml`), so
-`lucy_control_supervisor` starts `linux-bridge so_arm` with the stack.
+The package names its bridge (`bridge: host` in `config/control.launch.yaml`), so
+`lucy_control_supervisor` starts `host-firmware so_arm` with the stack.
 Control panel: start the stack → **Control Robot ON** → move joints.

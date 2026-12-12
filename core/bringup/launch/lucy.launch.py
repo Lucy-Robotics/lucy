@@ -25,8 +25,8 @@ Arguments:
 - ``backend`` (default ``emulator``): ``emulator`` runs ros2_control on mock hardware (no
   robot, no simulator); ``gazebo`` runs the robot package's Gazebo stack; ``hardware``
   drives the physical robot through the host firmware its robot package names with ``bridge:`` in
-  ``config/control.launch.yaml`` (fork the package to drive it another way): ``linux``
-  drives USB-serial Feetech servos from the host (``lucy_linux_bridge``, one per
+  ``config/control.launch.yaml`` (fork the package to drive it another way): ``host``
+  drives USB-serial Feetech servos from the host (``lucy_host``, one per
   ros2_control node); ``mcu_bridge`` relays to the microcontroller boards of the active
   hardware YAML (``lucy_mcu_bridge``, one per board).
   ``lucy_control_supervisor`` starts them with ``ros2 run`` and restarts them with the stack.
@@ -77,7 +77,7 @@ from lucy_config_generator.sim_meshes import ensure_sim_meshes
 from lucy_config_generator.stack_inputs import StackInputs
 
 BACKENDS = ("emulator", "gazebo", "hardware")
-BRIDGES = ("linux", "mcu_bridge")
+BRIDGES = ("host", "mcu_bridge")
 # Highest ROS_DOMAIN_ID that stays clear of ephemeral ports on every platform.
 MAX_DOMAIN_ID = 101
 _TRUE = ("true", "1", "yes")
@@ -250,7 +250,7 @@ def launch_settings(context) -> dict:
         if bridge not in BRIDGES:
             raise RuntimeError(
                 f"lucy.launch.py: backend:=hardware needs {robot_package}/config/"
-                "control.launch.yaml to name its bridge: linux (USB-serial servos "
+                "control.launch.yaml to name its bridge: host (USB-serial servos "
                 "driven from this host) or mcu_bridge (microcontroller boards)"
                 + (f", not {bridge!r}." if bridge else ".")
             )

@@ -15,11 +15,11 @@ Host `LucySystemHardware` exchanges **`f32` radians** with POSIX SHM (`ActuatorS
 flowchart TB
   HI["LucySystemHardware"]
   SHM["POSIX_SHM_f32_JointTable"]
-  LinuxFW["firmwares_linux_bridge"]
+  HostFW["firmwares_host"]
   Bridge["host_to_MCU_bridge"]
   S2040["rp2040_servo2040"]
   HI <-->|"f32 rad + seq"| SHM
-  SHM <-->|"SO101_host_USB_Feetech"| LinuxFW
+  SHM <-->|"SO101_host_USB_Feetech"| HostFW
   SHM <-->|"not_on_MCU"| Bridge
   Bridge <-->|"CDC_or_serial"| S2040
   S2040 -->|"HAS_PWM"| PWM["PwmBank"]
@@ -31,7 +31,7 @@ flowchart TB
 
 | Robot / profile | Path |
 |-----------------|------|
-| **SO-ARM101** | Prefer `firmwares/linux_bridge` mmaps SHM → **USB serial** Feetech. Alternate: Servo2040 `bus_servo_only` → UART0 Feetech behind the host↔MCU bridge. |
+| **SO-ARM101** | Prefer `firmwares/host` mmaps SHM → **USB serial** Feetech. Alternate: Servo2040 `bus_servo_only` → UART0 Feetech behind the host↔MCU bridge. |
 | **InMoov** | Servo2040 PWM / I2C-PCA / ADC profiles (`board_class`) behind the host↔MCU bridge. |
 
 Feetech on Servo2040 is **UART half-duplex** (GPIO0 TX, GPIO1 RX, GPIO2 DIR @ 1 Mbaud), not “Bus” as a protocol name beyond the bank type.
@@ -65,11 +65,11 @@ flowchart TB
   support --> Core
   S2040["rp2040_servo2040"] --> support
   S2040 -.-> Builder
-  Linux["firmwares_linux_bridge"] --> Core
+  HostFW["firmwares_host"] --> Core
   linkStyle default stroke:#00FF41,stroke-width:2px
 ```
 
-Cargo reality: **`rp2040_support` depends on `core`**; **`builder` is a build-dependency of the board firmware**, not of `core`. Host Feetech lives under `firmwares/linux_bridge` and mmaps the same SHM contract.
+Cargo reality: **`rp2040_support` depends on `core`**; **`builder` is a build-dependency of the board firmware**, not of `core`. Host Feetech lives under `firmwares/host` and mmaps the same SHM contract.
 
 **UML Class (support banks)**
 
@@ -100,7 +100,7 @@ Rust names: `BusBank` = UART0 Feetech/STS; `I2cPwmBank` = PCA9685 over **I2C**. 
 | Physical board | Package | Enabled banks (from robot YAML `board_class`) |
 |----------------|---------|------------------------------------------------|
 | Pimoroni Servo2040 | `rp2040_servo2040` | `internal_servo_only` → PWM<br>`internal_servo_i2c_pwm` → PWM + I2C PCA9685<br>`bus_servo_only` → UART0 Feetech (`HAS_BUS`) |
-| Host (SO-ARM101) | `firmwares/linux_bridge` | USB serial Feetech from f32 SHM |
+| Host (SO-ARM101) | `firmwares/host` | USB serial Feetech from f32 SHM |
 
 `board_class` is a **profile**; banks initialize only when `GENERATED_HAS_*` is true. PWM + UART0 can coexist only if PWM uses pads **outside** GPIO0–2 (builder-enforced).
 

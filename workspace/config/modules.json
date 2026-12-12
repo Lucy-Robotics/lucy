@@ -67,9 +67,9 @@
       "pixi_feature": false
     },
     {
-      "id": "linux_bridge",
-      "name": "linux_bridge",
-      "description": "Linux firmware driving Feetech servos over a USB-serial adapter from the ros2_control shared memory.",
+      "id": "host",
+      "name": "host",
+      "description": "Host firmware driving Feetech servos over a USB-serial adapter from the ros2_control shared memory.",
       "module_type": "firmware",
       "requires": [
         "core",
@@ -79,7 +79,7 @@
       "when": {},
       "default": false,
       "packages": [
-        "lucy_linux_bridge"
+        "lucy_host"
       ],
       "panel": false,
       "pixi_feature": false
@@ -87,7 +87,7 @@
     {
       "id": "mcu_bridge",
       "name": "mcu_bridge",
-      "description": "Linux bridge relaying the ros2_control shared memory to an rp2040 board over USB-serial.",
+      "description": "Host bridge relaying the ros2_control shared memory to an rp2040 or Arduino Mega board over USB-serial.",
       "module_type": "firmware",
       "requires": [
         "core",
@@ -323,7 +323,7 @@
       ],
       "when": {
         "hardware": [
-          "linux_bridge"
+          "host"
         ]
       },
       "default": true,

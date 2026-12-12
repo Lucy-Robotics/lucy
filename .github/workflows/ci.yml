@@ -24,7 +24,7 @@ env:
   FIRMWARE_HOST_PACKAGES: >-
     common/communication common/core drivers/feetech common/host drivers/pwm
     drivers/pwm-servo common/security drivers/serial common/telemetry
-    firmwares/linux_bridge firmwares/mcu_bridge
+    firmwares/host firmwares/mcu_bridge
 
 jobs:
   changes:

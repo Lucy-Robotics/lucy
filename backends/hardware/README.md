@@ -8,7 +8,7 @@ Rust firmware and host bridges for the hardware backend of Lucy (`backend:=hardw
 
 ```bash
 pixi run firmware-setup              # rustup, thumbv6m target, elf2uf2-rs, udev rules (Linux)
-pixi run firmware-build-linux        # host bridge for USB-serial servos (SO-ARM101)
+pixi run firmware-build-host        # host firmware for USB-serial servos (SO-ARM101)
 pixi run firmware-build-mcu-bridge   # host bridge to microcontroller boards
 pixi run firmware-build-rp2040       # RP2040 UF2 (also builds mcu_bridge)
 pixi run firmware-flash              # build and flash the RP2040
@@ -24,13 +24,13 @@ In the Control Panel, **Configuration → ACTIVATE** runs the same build and fla
 |------|------|
 | `common/` | Shared Rust crates: `core`, `communication`, `security`, `telemetry`, `host`, `builder` (YAML to `config.rs` codegen) |
 | `drivers/` | Motor drivers `feetech` and `pwm-servo`, channel traits `pwm` and `serial` |
-| `firmwares/linux_bridge` | Host bridge: USB-serial Feetech servos (colcon package `lucy_linux_bridge`) |
+| `firmwares/host` | Host firmware: USB-serial Feetech servos (colcon package `lucy_host`) |
 | `firmwares/mcu_bridge` | Host bridge to microcontroller boards (`lucy_mcu_bridge`) |
 | `firmwares/rp2040` | Bare-metal RP2040 binary (`lucy_rp2040`) |
 | `firmwares/arduino_mega` | Arduino Mega firmware, see its [README](firmwares/arduino_mega/README.md) |
 | `cmake/` | CMake glue that lets colcon build the Cargo packages |
 
-There is no Cargo workspace: each crate and firmware builds on its own. `lucy_control_supervisor` starts the bridge that the robot package names in `config/control.launch.yaml` (`bridge: linux` or `bridge: mcu_bridge`).
+There is no Cargo workspace: each crate and firmware builds on its own. `lucy_control_supervisor` starts the bridge that the robot package names in `config/control.launch.yaml` (`bridge: host` or `bridge: mcu_bridge`).
 
 ## Config
 

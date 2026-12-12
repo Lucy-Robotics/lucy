@@ -10,7 +10,7 @@ import yaml
 
 # Robot package `bridge:` value -> (colcon package, executable), as for `ros2 run`.
 BRIDGE_EXECUTABLES = {
-    "linux": ("lucy_linux_bridge", "linux-bridge"),
+    "host": ("lucy_host", "host-firmware"),
     "mcu_bridge": (
         "lucy_mcu_bridge",
         "mcu-bridge",
@@ -45,14 +45,14 @@ def bridge_processes(
 ) -> list[tuple[str, list[str]]]:
     """Return ``(node_name, argv tail)`` for each bridge process to start.
 
-    ``linux``: one per ros2_control node of the URDF (it maps that node's shared memory).
+    ``host``: one per ros2_control node of the URDF (it maps that node's shared memory).
     ``mcu_bridge``: one per board of the active YAML that the URDF drives, RP2040 or Mega.
     The bridge finds its board by ``serial_id``, or takes the first RP2040/Mega it sees
     when none is given: fine for a robot with one board (SO-ARM101), ambiguous with
     several, where boards without a ``serial_id`` are left out.
     """
     nodes = ros2_control_nodes(urdf_xml)
-    if bridge == "linux":
+    if bridge == "host":
         return [(node, [node]) for node in sorted(nodes)]
     if bridge == "mcu_bridge":
         boards = [

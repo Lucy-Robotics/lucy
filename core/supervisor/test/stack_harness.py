@@ -92,7 +92,7 @@ def build_stack_harness(tmp_path, monkeypatch, make_node):
         bridge_launch, "bridge_processes", lambda b, y, u: [("left", ["left"])]
     )
     monkeypatch.setattr(bridge_launch, "bridge_executable", lambda b: "bridge_exe")
-    monkeypatch.setenv("LUCY_BRIDGE", "linux")
+    monkeypatch.setenv("LUCY_BRIDGE", "host")
     runner = StackRunner(
         SimpleNamespace(
             info=lambda *_: None,

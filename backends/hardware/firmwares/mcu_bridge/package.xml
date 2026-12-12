@@ -3,7 +3,7 @@
 <package format="3">
   <name>lucy_mcu_bridge</name>
   <version>0.1.0</version>
-  <description>Linux bridge relaying the ros2_control shared memory to an rp2040 board over USB-serial.</description>
+  <description>Host bridge relaying the ros2_control shared memory to an rp2040 or Arduino Mega board over USB-serial.</description>
   <maintainer email="contact@lucy-robotics.com">Lucy Robotics Team</maintainer>
   <license>GPL-3.0</license>
 

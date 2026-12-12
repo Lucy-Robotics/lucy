@@ -15,7 +15,7 @@ CAT = {
         {"id": "core", "requires": [], "packages": ["lucy_msgs"], "pixi_feature": True},
         {"id": "emulator", "requires": ["core"], "packages": [], "pixi_feature": False},
         {"id": "gazebo", "requires": ["core"], "packages": [], "pixi_feature": True},
-        {"id": "hardware", "requires": ["core"], "packages": ["lucy_linux_bridge"], "pixi_feature": True},
+        {"id": "hardware", "requires": ["core"], "packages": ["lucy_host"], "pixi_feature": True},
         {"id": "teleop", "requires": ["core", "emulator"], "packages": [], "pixi_feature": False},
         {"id": "cli", "requires": ["core"], "packages": ["lucy_cli"], "pixi_feature": False},
     ],
@@ -74,7 +74,7 @@ def test_unselected_packages_are_skipped_and_their_builds_pruned(tmp_path):
     (tmp_path / "install" / "lucy_cli").mkdir(parents=True)
     (tmp_path / "build" / "lucy_msgs").mkdir(parents=True)
     defaults = ms.write_colcon_defaults(tmp_path, ["core"], CAT)
-    assert json.loads(defaults.read_text()) == {"build": {"packages-skip": ["lucy_cli", "lucy_linux_bridge"]}}
+    assert json.loads(defaults.read_text()) == {"build": {"packages-skip": ["lucy_cli", "lucy_host"]}}
     assert ms.prune_unselected(tmp_path, ["core"], CAT) == ["install/lucy_cli"]
     assert (tmp_path / "build" / "lucy_msgs").is_dir()
 
@@ -114,7 +114,7 @@ def test_minimal_build_skips_firmware_and_writes_colcon_defaults(tmp_path, monke
     assert ["pixi", "run", "-e", "minimal", "build"] in calls
     assert not any("firmware-setup" in c for c in calls)
     skipped = json.loads(Path(install.os.environ.pop("COLCON_DEFAULTS_FILE")).read_text())["build"]["packages-skip"]
-    assert "lucy_linux_bridge" in skipped and "lucy_msgs" not in skipped
+    assert "lucy_host" in skipped and "lucy_msgs" not in skipped
 
 
 def test_launcher_hides_packages_of_unselected_modules(tmp_path, monkeypatch):
@@ -163,4 +163,4 @@ def test_a_robot_brings_its_firmware_and_drivers_only_with_hardware():
     cat = ms.catalog()
     assert ms.resolve(["so_arm101_urdf"], cat) == ["core", "so_arm101_urdf"]
     assert ms.resolve(["so_arm101_urdf", "hardware"], cat) == [
-        "core", "hardware", "linux_bridge", "feetech", "serial", "so_arm101_urdf"]
+        "core", "hardware", "host", "feetech", "serial", "so_arm101_urdf"]

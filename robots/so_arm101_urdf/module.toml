@@ -1,2 +1,2 @@
 [when.hardware]
-requires = ["linux_bridge"]
+requires = ["host"]

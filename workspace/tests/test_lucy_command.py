@@ -95,10 +95,10 @@ def test_removing_hardware_drops_the_firmwares_and_drivers_it_brought(clone, cap
     root, calls = clone
     _select(root, ["hardware", "so_arm101_urdf"])
     assert lucy_cli.main(["remove", "feetech"]) == 2
-    assert "cannot remove feetech: needed by linux_bridge" in capsys.readouterr().err
+    assert "cannot remove feetech: needed by host" in capsys.readouterr().err
     assert lucy_cli.main(["remove", "hardware"]) == 0
     assert calls == [["--modules", "so_arm101_urdf"]]
-    assert "- hardware, linux_bridge, feetech, serial" in capsys.readouterr().out
+    assert "- hardware, host, feetech, serial" in capsys.readouterr().out
 
 
 def test_adding_a_module_already_picked_reinstalls_after_a_failed_install(clone):
@@ -121,6 +121,6 @@ def test_a_selection_saved_without_picks_picks_all_but_firmwares_and_drivers(clo
     root, calls = clone
     (root / ".lucy").mkdir()
     (root / ".lucy" / "installed.json").write_text(json.dumps(
-        {"modules": ["core", "hardware", "linux_bridge", "feetech", "serial", "so_arm101_urdf"]}))
+        {"modules": ["core", "hardware", "host", "feetech", "serial", "so_arm101_urdf"]}))
     assert lucy_cli.main(["remove", "hardware"]) == 0
     assert calls == [["--modules", "core,so_arm101_urdf"]]
