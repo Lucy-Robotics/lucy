@@ -1,0 +1,199 @@
+{
+  "modules": [
+    {
+      "id": "core",
+      "name": "core",
+      "description": "The essential ROS 2 Jazzy packages of Lucy. Each folder is one ament package; the package names keep their `lucy_` prefix.",
+      "module_type": "core",
+      "dependencies": [],
+      "default": true,
+      "packages": [
+        "lucy_bringup",
+        "lucy_calibration",
+        "lucy_config_generator",
+        "lucy_config_pipeline",
+        "lucy_control_supervisor",
+        "lucy_msgs",
+        "lucy_ros2_control"
+      ],
+      "panel": false,
+      "pixi_feature": true
+    },
+    {
+      "id": "gazebo",
+      "name": "gazebo",
+      "description": "",
+      "module_type": "backend",
+      "dependencies": [
+        "core"
+      ],
+      "default": false,
+      "packages": [],
+      "panel": false,
+      "pixi_feature": true
+    },
+    {
+      "id": "hardware",
+      "name": "hardware",
+      "description": "Rust firmware and host bridges for the hardware backend of Lucy (`backend:=hardware`): the host bridges read the `f32` radian commands that `LucySystemHardware` writes to shared memory and drive the servos, directly over USB serial or through a microcontroller board. Architecture: [docs/architecture/firmware.md](docs/architecture/firmware.md).",
+      "module_type": "backend",
+      "dependencies": [
+        "core"
+      ],
+      "default": false,
+      "packages": [
+        "lucy_linux_bridge",
+        "lucy_mcu_bridge",
+        "lucy_rp2040"
+      ],
+      "panel": false,
+      "pixi_feature": true
+    },
+    {
+      "id": "cli",
+      "name": "cli",
+      "description": "CLI package for Lucy",
+      "module_type": "feature",
+      "dependencies": [
+        "core"
+      ],
+      "default": true,
+      "packages": [
+        "lucy_cli"
+      ],
+      "panel": false,
+      "pixi_feature": false
+    },
+    {
+      "id": "poses",
+      "name": "poses",
+      "description": "",
+      "module_type": "feature",
+      "dependencies": [
+        "core"
+      ],
+      "default": true,
+      "packages": [],
+      "panel": true,
+      "pixi_feature": false
+    },
+    {
+      "id": "random",
+      "name": "random",
+      "description": "",
+      "module_type": "feature",
+      "dependencies": [
+        "core"
+      ],
+      "default": true,
+      "packages": [],
+      "panel": true,
+      "pixi_feature": false
+    },
+    {
+      "id": "sensors",
+      "name": "sensors",
+      "description": "",
+      "module_type": "feature",
+      "dependencies": [
+        "core"
+      ],
+      "default": true,
+      "packages": [],
+      "panel": true,
+      "pixi_feature": false
+    },
+    {
+      "id": "teleop",
+      "name": "teleop",
+      "description": "",
+      "module_type": "feature",
+      "dependencies": [
+        "core"
+      ],
+      "default": true,
+      "packages": [],
+      "panel": true,
+      "pixi_feature": false
+    },
+    {
+      "id": "video_stream",
+      "name": "video_stream",
+      "description": "Zero-copy MJPEG camera publisher optimized for NVIDIA Jetson AGX Orin",
+      "module_type": "feature",
+      "dependencies": [
+        "core"
+      ],
+      "default": false,
+      "packages": [
+        "camera_ros"
+      ],
+      "panel": true,
+      "pixi_feature": true
+    },
+    {
+      "id": "inmoov_i2_urdf",
+      "name": "inmoov_i2_urdf",
+      "description": "InMoov i2 robot description and sim/visualization launches (URDF, Gazebo, RViz, ros2_control).",
+      "module_type": "robot",
+      "dependencies": [
+        "core"
+      ],
+      "default": false,
+      "packages": [
+        "inmoov_i2_urdf"
+      ],
+      "panel": false,
+      "pixi_feature": false
+    },
+    {
+      "id": "inmoov_urdf",
+      "name": "inmoov_urdf",
+      "description": "InMoov robot description and sim/visualization launches (URDF, Gazebo, RViz, ros2_control).",
+      "module_type": "robot",
+      "dependencies": [
+        "core"
+      ],
+      "default": false,
+      "packages": [
+        "inmoov_urdf"
+      ],
+      "panel": false,
+      "pixi_feature": false
+    },
+    {
+      "id": "so_arm101_urdf",
+      "name": "so_arm101_urdf",
+      "description": "SO-ARM101 6-DOF follower arm description and sim/visualization launches (URDF, Gazebo, RViz, ros2_control).",
+      "module_type": "robot",
+      "dependencies": [
+        "core"
+      ],
+      "default": true,
+      "packages": [
+        "so_arm101_urdf"
+      ],
+      "panel": false,
+      "pixi_feature": false
+    }
+  ],
+  "environments": [
+    {
+      "name": "minimal",
+      "features": [
+        "core",
+        "hardware",
+        "video_stream"
+      ]
+    },
+    {
+      "name": "default",
+      "features": [
+        "core",
+        "gazebo",
+        "hardware",
+        "video_stream"
+      ]
+    }
+  ]
+}

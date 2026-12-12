@@ -1,8 +1,10 @@
 """Package model and visibility helpers."""
 
+import json
 import os
 import subprocess
 
+from . import constants
 from .constants import LOADING_TIMEOUT, REPO_ROOT
 from .config import save_state
 from .shell import run_shell_command, _pane_exit_status
@@ -21,6 +23,17 @@ def _ros_pkg_installed(pkg_name):
     if not pkg_name:
         return True
     return (REPO_ROOT / "install" / pkg_name).is_dir()
+
+
+def _module_selected(module_id):
+    """True unless the clone saved a module selection that leaves `module_id` out."""
+    if not module_id:
+        return True
+    try:
+        modules = json.loads(constants.MODULE_SELECTION_FILE.read_text(encoding="utf-8"))["modules"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return True
+    return module_id in modules
 
 
 def _readiness_stages(raw):
@@ -50,6 +63,8 @@ def _pkg_visible(pkg_config, dev_mode):
     if pkg_config.get("dev_only") and not dev_mode:
         return False
     if not _ros_pkg_installed(pkg_config.get("requires_pkg")):
+        return False
+    if not _module_selected(pkg_config.get("requires_module")):
         return False
     return _env_enabled(pkg_config.get("requires_env"))
 

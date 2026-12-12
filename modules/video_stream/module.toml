@@ -1,0 +1,2 @@
+[feature.target.linux.dependencies]
+gstreamer = "*"

@@ -195,6 +195,14 @@ public class CommandMapperTests
     }
 
     [Fact]
+    public void PlansRunInTheInstalledPixiEnvironment()
+    {
+        var plan = WindowsCommandMapper.ForPackage(TestData.Configs().Single(p => p.Id == "control_panel"), Pixi);
+        Assert.Equal(new[] { "run", "-e", "minimal", "panel-dev" }, WindowsCommandMapper.InEnvironment(plan, "minimal").Arguments);
+        Assert.Same(plan, WindowsCommandMapper.InEnvironment(plan, "default"));
+    }
+
+    [Fact]
     public void PixiCommandsRunAsIs()
     {
         var plan = WindowsCommandMapper.ForPackage(TestData.Configs().Single(p => p.Id == "control_panel"), Pixi);

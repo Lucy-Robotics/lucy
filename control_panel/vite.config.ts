@@ -32,6 +32,30 @@ function modulePackages(): Plugin {
   };
 }
 
+const SELECTION = fileURLToPath(new URL("../workspace/config/modules.json.local", import.meta.url));
+const MODULE_GLOB = "modules/*/panel/index.tsx";
+
+/** Modules whose panel to build: LUCY_PANEL_MODULES (comma list), else the modules install.py saved, else all. */
+export function selectedModules(env: Record<string, string | undefined>): string[] | undefined {
+  let ids: string[] | undefined = env.LUCY_PANEL_MODULES?.split(",").map((id) => id.trim()).filter(Boolean);
+  if (!ids && fs.existsSync(SELECTION)) ids = JSON.parse(fs.readFileSync(SELECTION, "utf8")).modules;
+  return ids?.filter((id) => fs.existsSync(`${MODULES}${id}/panel/index.tsx`)).sort();
+}
+
+// Narrows the module glob in panelModules.ts, so unselected modules stay out of the bundle.
+export function moduleSelection(ids: string[] | undefined): Plugin {
+  const only = !ids ? "*" : ids.length === 0 ? "__none__" : ids.length === 1 ? ids[0] : `{${ids.join(",")}}`;
+  return {
+    name: "module-selection",
+    enforce: "pre",
+    transform(code, id) {
+      if (!ids || !id.endsWith("/src/features/panelModules.ts")) return;
+      if (!code.includes(MODULE_GLOB)) this.error(`panelModules.ts no longer globs "${MODULE_GLOB}"`);
+      return { code: code.replace(MODULE_GLOB, `modules/${only}/panel/index.tsx`), map: null };
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
 
@@ -67,7 +91,7 @@ export default defineConfig(({ mode }) => {
   const port = parseInt(env.VITE_PORT || "4004");
 
   return {
-    plugins: [react(), roslibGlobalThis(), modulePackages()],
+    plugins: [react(), roslibGlobalThis(), modulePackages(), moduleSelection(selectedModules(env))],
     resolve: { alias: { "@panel": SRC } },
     server: {
       fs: { allow: [".", "../modules"] },

@@ -23,6 +23,9 @@ cd "$SCRIPT_DIR"
 # Prefer user-local Pixi (official installer) over distro/nix packages.
 export PATH="${HOME}/.pixi/bin:${PATH}"
 
+# The Pixi environment holding the modules install.py built (scripts/module_selection.py).
+PIXI_ENV="$(python3 "${SCRIPT_DIR}/scripts/module_selection.py" env 2>/dev/null || echo default)"
+
 if [ -f "$REPO_ROOT/.env" ]; then
   set -a
   # shellcheck disable=SC1091
@@ -164,10 +167,10 @@ case "${1:-}" in
     if [ $# -eq 0 ]; then
       set -- ros2 doctor --report
     fi
-    exec pixi run -- "$@"
+    exec pixi run -e "$PIXI_ENV" -- "$@"
     ;;
   --shell)
-    exec bash "${SCRIPT_DIR}/scripts/pixi_dev_shell.sh"
+    exec bash "${SCRIPT_DIR}/scripts/pixi_dev_shell.sh" -e "$PIXI_ENV"
     ;;
 esac
 
@@ -183,7 +186,7 @@ case "$(uname -s)" in
       INSTANCE_ENV="LUCY_TMUX_SESSION=${TMUX_SESSION} PORT_ROSBRIDGE=${PORT_ROSBRIDGE}"
       INSTANCE_ENV+=" LUCY_LCP_PUBLISHED_HOST_PORT=${LUCY_LCP_PUBLISHED_HOST_PORT}"
       INSTANCE_ENV+=" LUCY_LCP_CONTAINER_PORT=${LUCY_LCP_CONTAINER_PORT} LUCY_LCP_SCHEME=${LUCY_LCP_SCHEME}"
-      LAUNCH_CMD="cd \"${SCRIPT_DIR}\" && env ${INSTANCE_ENV} pixi run -- python -m launcher"
+      LAUNCH_CMD="cd \"${SCRIPT_DIR}\" && env ${INSTANCE_ENV} pixi run -e ${PIXI_ENV} -- python -m launcher"
       # Package windows keep the session alive after the Control Center exits, so
       # "session exists" does not imply "Lucy window exists".
       exec bash -c "
@@ -210,4 +213,4 @@ case "$(uname -s)" in
 esac
 
 # Git Bash / MSYS on Windows: no tmux — run the Control Center launcher directly.
-exec pixi run -- python -m launcher
+exec pixi run -e "$PIXI_ENV" -- python -m launcher
