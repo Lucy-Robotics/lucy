@@ -1,4 +1,5 @@
 import json
+import os
 
 from lucy_config_pipeline.ros.robot_select_node import RobotSelectNode
 import pytest
@@ -62,5 +63,16 @@ def test_an_empty_stack_status_file_is_not_relayed(node, tmp_path):
     status = []
     node._status_pub.publish = lambda m: status.append(m.data)
     (tmp_path / "status").write_text("")
+    node._republish()
+    assert status == []
+
+
+def test_a_stack_status_file_left_by_a_dead_launcher_is_not_relayed(node, tmp_path):
+    status = []
+    node._status_pub.publish = lambda m: status.append(m.data)
+    path = tmp_path / "status"
+    path.write_text('{"ready": false, "index": 2}')
+    old = path.stat().st_mtime - 60
+    os.utime(path, (old, old))
     node._republish()
     assert status == []

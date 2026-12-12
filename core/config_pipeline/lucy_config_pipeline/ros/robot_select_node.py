@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import time
 
 from ament_index_python.packages import get_packages_with_prefixes
 import rclpy
@@ -27,6 +28,7 @@ ROBOTS_TOPIC = "/lucy/robots"
 SELECT_TOPIC = "/lucy/select_robot"
 STACK_STATUS_TOPIC = "/lucy/stack_status"
 STATUS_POLL_S = 0.5
+STATUS_STALE_S = 15.0
 
 _LATCHED_QOS = QoSProfile(
     history=QoSHistoryPolicy.KEEP_LAST,
@@ -88,8 +90,11 @@ class RobotSelectNode(Node):
     def _republish(self) -> None:
         # rosbridge subscribes VOLATILE when it cannot see this publisher yet
         self._robots_pub.publish(self._robots_msg)
+        path = stack_status_file()
         try:
-            status = stack_status_file().read_text(encoding="utf-8")
+            if time.time() - path.stat().st_mtime > STATUS_STALE_S:
+                return
+            status = path.read_text(encoding="utf-8")
         except OSError:
             return
         if status:
