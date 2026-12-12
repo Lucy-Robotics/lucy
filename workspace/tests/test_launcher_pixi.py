@@ -42,6 +42,7 @@ class _SteadyDomain:
 def _restore_ros_domain_id(monkeypatch):
     """apply_changes exports ROS_DOMAIN_ID; keep it from leaking into other tests."""
     monkeypatch.setenv("ROS_DOMAIN_ID", "0")
+    monkeypatch.delenv("PIXI_ENVIRONMENT_NAME", raising=False)  # set when the tests run under pixi run -e
 
 
 def test_state_is_kept_per_ws_outside_the_repo():
@@ -62,14 +63,14 @@ def test_state_root_follows_xdg_state_home(tmp_path):
 def test_pixi_workspace_script_wraps_ros2():
     body = _pixi_workspace_script("ros2 doctor --report")
     assert f"cd {REPO_ROOT}" in body
-    assert "pixi run -- bash -c" in body
+    assert "pixi run -e full -- bash -c" in body
     assert "nix_gl_env.sh" in body
     assert "ros2 doctor --report" in body
 
 
 def test_pixi_workspace_script_preserves_pixi_command():
     body = _pixi_workspace_script("pixi run panel-dev")
-    assert "pixi run panel-dev" in body
+    assert "pixi run -e full panel-dev" in body
     assert "pixi run -- pixi" not in body
 
 
@@ -77,13 +78,13 @@ def test_pixi_workspace_script_runs_in_the_launchers_pixi_environment(monkeypatc
     monkeypatch.setenv("PIXI_ENVIRONMENT_NAME", "minimal")
     assert "pixi run -e minimal -- bash -c" in _pixi_workspace_script("ros2 doctor --report")
     assert "pixi run -e minimal panel-dev" in _pixi_workspace_script("pixi run panel-dev")
-    monkeypatch.setenv("PIXI_ENVIRONMENT_NAME", "default")
-    assert "pixi run panel-dev" in _pixi_workspace_script("pixi run panel-dev")
+    monkeypatch.delenv("PIXI_ENVIRONMENT_NAME")
+    assert "pixi run -e full panel-dev" in _pixi_workspace_script("pixi run panel-dev")
 
 
 def test_pixi_workspace_script_complex_shell_uses_bash_c():
     body = _pixi_workspace_script("echo hi && ros2 doctor")
-    assert "pixi run -- bash -c" in body
+    assert "pixi run -e full -- bash -c" in body
 
 
 def test_pixi_workspace_script_inner_shell_is_not_a_login_shell():

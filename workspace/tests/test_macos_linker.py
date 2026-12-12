@@ -26,7 +26,7 @@ def mac(monkeypatch):
 
 def linker_results(monkeypatch, results):
     values = iter(results)
-    monkeypatch.setattr(macos_linker, "pixi_links_c", lambda _root, _env="default": next(values))
+    monkeypatch.setattr(macos_linker, "pixi_links_c", lambda _root, _env="full": next(values))
 
 
 def recorder():
@@ -78,7 +78,7 @@ def test_missing_command_line_tools_skips_the_switch(mac):
 
 def test_linux_skips_the_probe(monkeypatch):
     monkeypatch.setattr(install.sys, "platform", "linux")
-    monkeypatch.setattr(macos_linker, "pixi_links_c", lambda _root, _env="default": pytest.fail("probed on Linux"))
+    monkeypatch.setattr(macos_linker, "pixi_links_c", lambda _root, _env="full": pytest.fail("probed on Linux"))
     install.ensure_macos_linker("/ws", lambda *a, **k: 0, lambda _m: None)
 
 

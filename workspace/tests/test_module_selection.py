@@ -65,7 +65,8 @@ def test_unselected_packages_are_skipped_and_their_builds_pruned(tmp_path):
 def test_the_tracked_catalog_resolves():
     cat = ms.catalog()
     assert ms.environment(ms.resolve([], cat), cat) == "minimal"
-    assert ms.environment(ms.module_ids(cat), cat) == "default"
+    assert ms.environment(ms.module_ids(cat), cat) == "full"
+    assert ms.environment(ms.resolve(["hardware", "video_stream"], cat), cat) == "default"
 
 
 def test_install_modules_flag_resolves_and_rejects_unknown_ids(capsys):
@@ -76,9 +77,9 @@ def test_install_modules_flag_resolves_and_rejects_unknown_ids(capsys):
     assert "unknown module(s) nope" in capsys.readouterr().err
 
 
-def test_pixi_commands_name_the_environment_unless_default():
+def test_pixi_commands_always_name_the_environment():
     assert install.pixi_command(["run", "build"], "minimal") == ["pixi", "run", "-e", "minimal", "build"]
-    assert install.pixi_command(["install"], "default") == ["pixi", "install"]
+    assert install.pixi_command(["install"], "default") == ["pixi", "install", "-e", "default"]
     assert install.pixi_command(["lock"], "gazebo") == ["pixi", "lock"]
 
 
@@ -113,4 +114,4 @@ def test_hardware_sets_up_the_firmware_toolchain_in_the_selected_environment(tmp
     install.build_workspace(tmp_path, lambda cmd, **k: calls.append(cmd) or 0, log=lambda m: None,
                             modules=["core", "hardware"])
     install.os.environ.pop("COLCON_DEFAULTS_FILE", None)
-    assert calls[0] == ["pixi", "run", "-e", "minimal-hardware", "firmware-setup"]
+    assert calls[0] == ["pixi", "run", "-e", "default", "firmware-setup"]

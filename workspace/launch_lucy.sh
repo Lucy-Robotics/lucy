@@ -24,7 +24,7 @@ cd "$SCRIPT_DIR"
 export PATH="${HOME}/.pixi/bin:${PATH}"
 
 # The Pixi environment holding the modules install.py built (scripts/module_selection.py).
-PIXI_ENV="$(python3 "${SCRIPT_DIR}/scripts/module_selection.py" env 2>/dev/null || echo default)"
+PIXI_ENV="$(python3 "${SCRIPT_DIR}/scripts/module_selection.py" env 2>/dev/null || echo full)"
 
 if [ -f "$REPO_ROOT/.env" ]; then
   set -a

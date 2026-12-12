@@ -604,14 +604,14 @@ def remove_build_artifacts(project_root: Path | str, log: Log = print) -> None:
 # --- pixi / build ------------------------------------------------------------
 
 
-def pixi_command(args: list[str], env: str = "default") -> list[str]:
-    """`pixi <args>` in the environment `env`; `default` (every module) needs no -e."""
-    if env != "default" and args[0] in ("install", "run"):
+def pixi_command(args: list[str], env: str = "full") -> list[str]:
+    """`pixi <args>` in the environment `env`."""
+    if args[0] in ("install", "run"):
         args = [args[0], "-e", env, *args[1:]]
     return ["pixi", *args]
 
 
-def pixi_run(project_root: Path | str, args: list[str], run_command: Callable, env: str = "default") -> int:
+def pixi_run(project_root: Path | str, args: list[str], run_command: Callable, env: str = "full") -> int:
     return run_command(pixi_command(args, env), cwd=str(project_root))
 
 
@@ -737,7 +737,7 @@ def patch_windows_rpyutils_dll_lock(project_root: Path | str, log: Log = print) 
 
 def pixi_install(
     project_root: Path | str, run_command: Callable = default_run_command, log: Log = print,
-    env: str = "default",
+    env: str = "full",
 ) -> None:
     if not (Path(project_root) / "pixi.lock").is_file():
         log("No pixi.lock - running pixi lock (solves every platform in pixi.toml) ...")
@@ -766,7 +766,7 @@ def build_local_realsense_optional(
 
 def ensure_macos_linker(
     project_root: Path | str, run_command: Callable = default_run_command, log: Log = print,
-    env: str = "default",
+    env: str = "full",
 ) -> None:
     if sys.platform != "darwin" or macos_linker.pixi_links_c(project_root, env):
         return
@@ -795,7 +795,7 @@ def build_workspace(
 ) -> None:
     """Build the selected modules; `modules` None builds everything."""
     cat = module_selection.catalog()
-    env = "default" if modules is None else module_selection.environment(modules, cat)
+    env = module_selection.environment(module_selection.module_ids(cat) if modules is None else modules, cat)
     ensure_macos_linker(project_root, run_command, log, env)
     # colcon builds the Rust firmwares too, so cargo must exist first.
     if modules is None or "hardware" in modules:
@@ -822,7 +822,7 @@ def build_workspace(
 
 def warm_up_macos_first_launch(
     project_root: Path | str, run_command: Callable = default_run_command, log: Log = print,
-    env: str = "default",
+    env: str = "full",
 ) -> None:
     if sys.platform != "darwin" or env_flag("LUCY_SKIP_WARM_UP"):
         return
@@ -833,7 +833,7 @@ def warm_up_macos_first_launch(
 
 def setup_firmware_toolchain(
     project_root: Path | str, run_command: Callable = default_run_command, log: Log = print,
-    env: str = "default",
+    env: str = "full",
 ) -> None:
     """Install the Rust/RP2040 toolchain into the Pixi env (idempotent).
 
@@ -939,8 +939,7 @@ def run_flow(
     if modules is not None:
         log(f"Modules: {', '.join(modules)} (saved to {module_selection.save(root, modules, cat)})")
     modules = module_selection.selected(root, cat)
-    if module_selection.load(root) is not None:
-        module_selection.save(root, modules, cat)  # refresh its environment for Lucy.exe
+    module_selection.save(root, modules, cat)  # installs made before modules get every module, in `full`
     env = module_selection.environment(modules, cat)
     load_dotenv(root)
     require_disk_space(root, log)

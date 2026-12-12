@@ -98,17 +98,18 @@ jobs:
           pixi-version: latest
           cache: true
           locked: true
+          environments: full
       # colcon builds the Rust firmwares, so the toolchain goes first (as install.py does).
-      - run: pixi run firmware-setup
-      - run: pixi run build
+      - run: pixi run -e full firmware-setup
+      - run: pixi run -e full build
       - name: colcon test (workspace subset)
-        run: pixi run test-only
+        run: pixi run -e full test-only
       # ci_colcon_test.sh skips these; the old lucy_ros_packages CI tested them (lucy_cli has no tests).
       - name: colcon test (packages the workspace subset skips)
         run: |
-          pixi run colcon test --return-code-on-test-failure \
+          pixi run -e full colcon test --return-code-on-test-failure \
             --packages-select lucy_config_pipeline lucy_control_supervisor camera_ros \
-            --event-handlers console_direct+ || { pixi run colcon test-result --verbose; exit 1; }
+            --event-handlers console_direct+ || { pixi run -e full colcon test-result --verbose; exit 1; }
 
   workspace:
     name: Workspace unit tests
@@ -123,7 +124,8 @@ jobs:
           pixi-version: latest
           cache: true
           locked: true
-      - run: pixi run workspace-test
+          environments: minimal
+      - run: pixi run -e minimal workspace-test
 
   lint:
     name: Lint (black)

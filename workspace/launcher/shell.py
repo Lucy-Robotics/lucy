@@ -52,8 +52,7 @@ def _env_prelude() -> str:
 
 def _pixi_run() -> str:
     """`pixi run` in the environment this launcher runs in (launch_lucy.sh picks it)."""
-    env = os.environ.get("PIXI_ENVIRONMENT_NAME", "default")
-    return "pixi run" if env == "default" else f"pixi run -e {shlex.quote(env)}"
+    return f"pixi run -e {shlex.quote(os.environ.get('PIXI_ENVIRONMENT_NAME', 'full'))}"
 
 
 def _pixi_workspace_script(user_cmd: str) -> str:
