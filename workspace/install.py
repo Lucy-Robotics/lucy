@@ -1000,14 +1000,20 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     parser.add_argument("--skip-build", action="store_true", help="Pixi install only (CI)")
     parser.add_argument("--developer", action="store_true",
                         help="Developer install (requires git; dev panel instead of a production build)")
+    parser.add_argument("--profile", choices=["minimal", "default", "full"],
+                        help="Start from this set of modules (a new clone gets default)")
     parser.add_argument("--modules", metavar="A,B,C",
                         help="Install only these modules (core and dependencies are added) and save "
                              "the choice; default: the saved choice, else every module")
     args = parser.parse_args(argv)
-    if args.modules is not None:
+    cat = module_selection.catalog()
+    fresh = module_selection.load(ROOT) is None and not (ROOT / "install").is_dir()
+    profile = args.profile or ("default" if fresh and args.modules is None else None)
+    if profile is not None or args.modules is not None:
         try:
-            args.modules = module_selection.resolve(module_selection.parse_list(args.modules),
-                                                    module_selection.catalog())
+            base = module_selection.profile(profile, cat) if profile else []
+            extra = module_selection.parse_list(args.modules) if args.modules else []
+            args.modules = module_selection.resolve([*base, *extra], cat)
         except ValueError as exc:
             parser.error(str(exc))
 

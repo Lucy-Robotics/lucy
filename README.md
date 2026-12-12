@@ -22,11 +22,11 @@ ROS packages are installed by Pixi into `.pixi/`. Do not use `rosdep` (see [docs
 ### Linux and macOS
 
 ```bash
-git clone https://github.com/Lucy-Robotics/lucy && cd lucy && python3 workspace/install.py
+git clone https://github.com/Lucy-Robotics/lucy && cd lucy && python3 workspace/install.py --profile default
 lucy
 ```
 
-`install.py` installs every module and puts the `lucy` command on your PATH. `lucy` opens the Control Center.
+`--profile` picks what to install: `minimal`, `default` (adds the hardware backend and the camera) or `full` (adds Gazebo). `install.py` also puts the `lucy` command on your PATH. `lucy` opens the Control Center.
 
 To install only some modules, list them; Core is always included:
 

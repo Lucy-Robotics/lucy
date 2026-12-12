@@ -54,6 +54,17 @@ def environment(selected: Iterable[str], cat: dict) -> str:
     return next(e["name"] for e in cat["environments"] if needed <= set(e["features"]))
 
 
+def profile(name: str, cat: dict) -> List[str]:
+    """The portal's default modules plus every module the Pixi environment `name` holds."""
+    env = next((e for e in cat["environments"] if e["name"] == name), None)
+    if env is None:
+        raise ValueError(f"unknown profile {name}; known: {', '.join(e['name'] for e in cat['environments'])}")
+    if name == cat["environments"][-1]["name"]:
+        return module_ids(cat)
+    picked = [m["id"] for m in cat["modules"] if m.get("default") or (m["pixi_feature"] and m["id"] in env["features"])]
+    return resolve(picked, cat)
+
+
 def load(root: Path = ROOT) -> Optional[List[str]]:
     """The saved selection, or None when this clone never saved one."""
     try:
