@@ -41,7 +41,8 @@ def _repo(tmp_path):
         '[feature.dependencies]\nros = "*"\n\n# keep me\n[feature.target.linux.dependencies]\nlibgl = "*"\n')
     (tmp_path / "backends").mkdir()
     for mid in ("gazebo", "hardware"):
-        (tmp_path / "backends" / f"{mid}.module.toml").write_text(f'[feature.dependencies]\n{mid} = "*"\n')
+        (tmp_path / "backends" / mid).mkdir()
+        (tmp_path / "backends" / mid / "module.toml").write_text(f'[feature.dependencies]\n{mid} = "*"\n')
     feature = tmp_path / "modules" / "teleop"
     (feature / "panel").mkdir(parents=True)
     (feature / "panel" / "index.tsx").write_text("")
@@ -80,7 +81,7 @@ def test_manifests_become_features_environments_and_modules_json(tmp_path):
     assert by_id["core"]["packages"] == ["lucy_msgs"] and by_id["core"]["dependencies"] == []
     assert by_id["core"]["description"] == "The essential packages." and by_id["core"]["module_type"] == "core"
     assert by_id["teleop"] == {
-        "id": "teleop", "name": "teleop", "description": "", "module_type": "feature",
+        "id": "teleop", "name": "teleop", "description": "", "module_type": "module",
         "dependencies": ["core", "gazebo"], "default": True, "packages": [], "panel": True, "pixi_feature": False,
     }
     assert by_id["arm"]["description"] == "An arm." and by_id["arm"]["module_type"] == "robot"
