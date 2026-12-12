@@ -103,18 +103,25 @@ def load(root: Path = ROOT) -> Optional[List[str]]:
 def picked(root: Path = ROOT, cat: Optional[dict] = None) -> List[str]:
     """What was chosen on this clone. Without a saved choice: every module but firmwares and drivers."""
     cat = cat or catalog(root)
-    chosen = (_read(root, CONFIG) or {}).get("modules")
-    if not isinstance(chosen, list):
+    config = Path(root) / CONFIG
+    if config.exists():
+        chosen = (_read(root, CONFIG) or {}).get("modules")
+        if not isinstance(chosen, list) or not all(isinstance(m, str) for m in chosen):
+            raise ValueError(f'{config} is not {{"modules": ["<module>", ...]}}')
+    else:
         saved = load(root)
         chosen = choosable(cat) if saved is None else [m for m in saved if m in choosable(cat)]
     # A module that left the repo drops out of the selection instead of failing every update.
-    return [mid for mid in chosen if mid in module_ids(cat)]
+    unknown = [mid for mid in chosen if mid not in module_ids(cat)]
+    if unknown:
+        print(f"lucy: {CONFIG.as_posix()}: unknown module(s) {', '.join(unknown)} ignored", file=sys.stderr)
+    return [mid for mid in chosen if mid not in unknown]
 
 
 def selected(root: Path = ROOT, cat: Optional[dict] = None) -> List[str]:
     """The installed modules: what was picked, resolved against the current catalog; every module when nothing is saved."""
     cat = cat or catalog(root)
-    if load(root) is None and _read(root, CONFIG) is None:
+    if load(root) is None and not (Path(root) / CONFIG).exists():
         return module_ids(cat)
     return resolve(picked(root, cat), cat)
 
@@ -164,6 +171,10 @@ def prune_unselected(root: Path, modules: Iterable[str], cat: dict) -> List[str]
 
 
 def current_environment(root: Path = ROOT) -> str:
+    """The environment install.py built, else the one the selection needs."""
+    installed = (_read(root, INSTALLED) or {}).get("environment")
+    if isinstance(installed, str):
+        return installed
     cat = catalog(root)
     return environment(selected(root, cat), cat)
 

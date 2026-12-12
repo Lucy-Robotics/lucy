@@ -47,7 +47,8 @@ def clone(tmp_path, monkeypatch):
 def _select(root, picks):
     (root / ".lucy").mkdir(exist_ok=True)
     (root / ".lucy" / "config.json").write_text(json.dumps({"modules": picks}))
-    (root / ".lucy" / "installed.json").write_text(json.dumps({"modules": picks}))
+    installed = lucy_cli.module_selection.resolve(picks, lucy_cli.module_selection.catalog(root))
+    (root / ".lucy" / "installed.json").write_text(json.dumps({"modules": installed}))
 
 
 def test_add_picks_a_module_and_install_installs_the_selection(clone):
@@ -98,6 +99,22 @@ def test_removing_hardware_drops_the_firmwares_and_drivers_it_brought(clone, cap
     assert lucy_cli.main(["remove", "hardware"]) == 0
     assert calls == [["--modules", "so_arm101_urdf"]]
     assert "- hardware, linux_bridge, feetech, serial" in capsys.readouterr().out
+
+
+def test_adding_a_module_already_picked_reinstalls_after_a_failed_install(clone):
+    root, calls = clone
+    _select(root, ["teleop"])
+    assert lucy_cli.main(["add", "teleop"]) == 0
+    assert calls == [["--modules", "teleop"]]
+
+
+def test_a_malformed_config_is_reported_not_overwritten(clone, capsys):
+    root, calls = clone
+    _select(root, ["teleop"])
+    (root / ".lucy" / "config.json").write_text('{"modules": [teleop]}')
+    assert lucy_cli.main(["add", "poses"]) == 2
+    assert "config.json" in capsys.readouterr().err and not calls
+    assert (root / ".lucy" / "config.json").read_text() == '{"modules": [teleop]}'
 
 
 def test_a_selection_saved_without_picks_picks_all_but_firmwares_and_drivers(clone):

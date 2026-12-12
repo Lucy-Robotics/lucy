@@ -56,6 +56,20 @@ def test_no_saved_selection_means_every_module_and_a_saved_one_is_kept(tmp_path)
     assert ms.picked(tmp_path, CAT) == ["gazebo"] and ms.selected(tmp_path, CAT) == ["core", "gazebo"]
 
 
+@pytest.mark.parametrize("text", ['{"modules": "teleop"}', '{"modules": ["teleop",]}', "[]"])
+def test_a_hand_edited_config_that_is_not_a_module_list_is_refused(tmp_path, text):
+    (tmp_path / ".lucy").mkdir()
+    (tmp_path / ms.CONFIG).write_text(text)
+    with pytest.raises(ValueError, match="config.json"):
+        ms.selected(tmp_path, CAT)
+
+
+def test_the_launch_environment_is_the_one_install_built(tmp_path):
+    ms.save(tmp_path, ["teleop"], CAT)
+    (tmp_path / ms.CONFIG).write_text(json.dumps({"modules": ["gazebo", "hardware"]}))
+    assert ms.current_environment(tmp_path) == "minimal"
+
+
 def test_unselected_packages_are_skipped_and_their_builds_pruned(tmp_path):
     (tmp_path / "install" / "lucy_cli").mkdir(parents=True)
     (tmp_path / "build" / "lucy_msgs").mkdir(parents=True)

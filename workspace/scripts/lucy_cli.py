@@ -46,24 +46,17 @@ def change_modules(add: list[str], remove: list[str]) -> int:
         print("lucy: core is always installed", file=sys.stderr)
         return 2
     cat = module_selection.catalog(ROOT)
-    current = module_selection.selected(ROOT, cat)
+    current = module_selection.load(ROOT) or module_selection.selected(ROOT, cat)
     picks = module_selection.picked(ROOT, cat)
     new_picks = [m for m in picks if m not in remove] + [m for m in add if m not in picks]
-    try:
-        module_selection.resolve(add + remove, cat)
-        wanted = module_selection.resolve(new_picks, cat)
-    except ValueError as exc:
-        print(f"lucy: {exc}", file=sys.stderr)
-        return 2
+    module_selection.resolve(add + remove, cat)
+    wanted = module_selection.resolve(new_picks, cat)
     kept = [m for m in remove if m in wanted]
     if kept:
         needed_by = sorted({n for k in kept for n in module_selection.required_by(k, wanted, cat)})
         print(f"lucy: cannot remove {', '.join(kept)}: needed by {', '.join(needed_by) or 'Lucy'}",
               file=sys.stderr)
         return 2
-    if new_picks == picks and wanted == current and module_selection.load(ROOT) is not None:
-        print("lucy: nothing to change")
-        return 0
     for sign, ids in (("+", [m for m in wanted if m not in current]), ("-", [m for m in current if m not in wanted])):
         if ids:
             print(f"  {sign} {', '.join(ids)}")
@@ -113,6 +106,14 @@ def main(argv: list[str] | None = None) -> int:
     if not argv or argv[0].startswith("-") and argv[0] not in ("-h", "--help"):
         return run([sys.executable, str(WORKSPACE / "Lucy.py"), *argv])
     args = parse_args(argv)
+    try:
+        return command(args)
+    except ValueError as exc:
+        print(f"lucy: {exc}", file=sys.stderr)
+        return 2
+
+
+def command(args: argparse.Namespace) -> int:
     if args.command == "add":
         return change_modules(args.modules, [])
     if args.command == "remove":
