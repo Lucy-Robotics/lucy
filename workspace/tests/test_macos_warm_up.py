@@ -100,7 +100,7 @@ def test_macos_install_warms_up_without_failing_the_install(monkeypatch, command
     recorded, run = commands
     monkeypatch.setattr(install.sys, "platform", "darwin")
     install.warm_up_macos_first_launch("/ws", run, lambda _m: None)
-    assert recorded == [(["pixi", "run", "python", "workspace/scripts/macos/warm_up.py"], False)]
+    assert recorded == [(["pixi", "run", "-e", "full", "python", "workspace/scripts/macos/warm_up.py"], False)]
 
 
 def test_warm_up_is_skipped_off_macos_and_when_opted_out(monkeypatch, commands):
@@ -118,7 +118,7 @@ def test_build_warms_up_after_the_panel_build(monkeypatch):
     monkeypatch.setattr(install, "ensure_macos_linker", lambda *a, **k: None)
     monkeypatch.setattr(install, "setup_firmware_toolchain", lambda *a, **k: None)
     monkeypatch.setattr(install, "build_local_realsense_optional", lambda *a, **k: None)
-    monkeypatch.setattr(install, "pixi_run", lambda _root, args, _run: order.append(args[-1]) or 0)
+    monkeypatch.setattr(install, "pixi_run", lambda _root, args, _run, _env="full": order.append(args[-1]) or 0)
     monkeypatch.setattr(install, "warm_up_macos_first_launch", lambda *a, **k: order.append("warm-up"))
     install.build_workspace("/ws", lambda *a, **k: 0, lambda _m: None)
     assert order[-2:] == ["panel-build", "warm-up"]

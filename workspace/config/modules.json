@@ -1,0 +1,362 @@
+{
+  "modules": [
+    {
+      "id": "core",
+      "name": "core",
+      "description": "The essential ROS 2 Jazzy packages of Lucy. Each folder is one ament package; the package names keep their `lucy_` prefix.",
+      "module_type": "core",
+      "requires": [],
+      "when": {},
+      "default": true,
+      "packages": [
+        "lucy_bringup",
+        "lucy_calibration",
+        "lucy_config_generator",
+        "lucy_config_pipeline",
+        "lucy_control_supervisor",
+        "lucy_msgs",
+        "lucy_ros2_control"
+      ],
+      "panel": false,
+      "pixi_feature": true
+    },
+    {
+      "id": "gazebo",
+      "name": "gazebo",
+      "description": "",
+      "module_type": "backend",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [],
+      "panel": false,
+      "pixi_feature": true
+    },
+    {
+      "id": "hardware",
+      "name": "hardware",
+      "description": "Rust firmware and host bridges for the hardware backend of Lucy (`backend:=hardware`): the host bridges read the `f32` radian commands that `LucySystemHardware` writes to shared memory and drive the servos, directly over USB serial or through a microcontroller board. Architecture: [docs/architecture/firmware.md](docs/architecture/firmware.md).",
+      "module_type": "backend",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [],
+      "panel": false,
+      "pixi_feature": true
+    },
+    {
+      "id": "arduino_mega",
+      "name": "arduino_mega",
+      "description": "One Mega per `i2c_pwm_only` board of the robot hardware YAML. Servos hang off the PCA9685s",
+      "module_type": "firmware",
+      "requires": [
+        "core",
+        "hardware",
+        "mcu_bridge",
+        "pwm",
+        "pwm-servo"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [],
+      "panel": false,
+      "pixi_feature": false
+    },
+    {
+      "id": "linux_bridge",
+      "name": "linux_bridge",
+      "description": "Linux firmware driving Feetech servos over a USB-serial adapter from the ros2_control shared memory.",
+      "module_type": "firmware",
+      "requires": [
+        "core",
+        "feetech",
+        "hardware"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_linux_bridge"
+      ],
+      "panel": false,
+      "pixi_feature": false
+    },
+    {
+      "id": "mcu_bridge",
+      "name": "mcu_bridge",
+      "description": "Linux bridge relaying the ros2_control shared memory to an rp2040 board over USB-serial.",
+      "module_type": "firmware",
+      "requires": [
+        "core",
+        "hardware",
+        "serial"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_mcu_bridge"
+      ],
+      "panel": false,
+      "pixi_feature": false
+    },
+    {
+      "id": "rp2040",
+      "name": "rp2040",
+      "description": "Bare-metal rp2040 firmware driving Feetech servos, installed as ELF and UF2 images.",
+      "module_type": "firmware",
+      "requires": [
+        "core",
+        "feetech",
+        "hardware",
+        "mcu_bridge",
+        "pwm",
+        "serial"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_rp2040"
+      ],
+      "panel": false,
+      "pixi_feature": false
+    },
+    {
+      "id": "feetech",
+      "name": "feetech",
+      "description": "Feetech bus servos over a serial channel, with EEPROM homing.",
+      "module_type": "driver",
+      "requires": [
+        "core",
+        "hardware",
+        "serial"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [],
+      "panel": false,
+      "pixi_feature": false
+    },
+    {
+      "id": "pwm",
+      "name": "pwm",
+      "description": "The PWM channel a servo driver writes its pulses to.",
+      "module_type": "driver",
+      "requires": [
+        "core",
+        "hardware"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [],
+      "panel": false,
+      "pixi_feature": false
+    },
+    {
+      "id": "pwm-servo",
+      "name": "pwm-servo",
+      "description": "PWM hobby servos: joint commands to pulse widths.",
+      "module_type": "driver",
+      "requires": [
+        "core",
+        "hardware",
+        "pwm"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [],
+      "panel": false,
+      "pixi_feature": false
+    },
+    {
+      "id": "serial",
+      "name": "serial",
+      "description": "The serial channel bus servo drivers read and write through.",
+      "module_type": "driver",
+      "requires": [
+        "core",
+        "hardware"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [],
+      "panel": false,
+      "pixi_feature": false
+    },
+    {
+      "id": "cli",
+      "name": "cli",
+      "description": "CLI package for Lucy",
+      "module_type": "addon",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": true,
+      "packages": [
+        "lucy_cli"
+      ],
+      "panel": false,
+      "pixi_feature": false
+    },
+    {
+      "id": "poses",
+      "name": "poses",
+      "description": "",
+      "module_type": "addon",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": true,
+      "packages": [],
+      "panel": true,
+      "pixi_feature": false
+    },
+    {
+      "id": "random",
+      "name": "random",
+      "description": "",
+      "module_type": "addon",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": true,
+      "packages": [],
+      "panel": true,
+      "pixi_feature": false
+    },
+    {
+      "id": "sensors",
+      "name": "sensors",
+      "description": "",
+      "module_type": "addon",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": true,
+      "packages": [],
+      "panel": true,
+      "pixi_feature": false
+    },
+    {
+      "id": "teleop",
+      "name": "teleop",
+      "description": "",
+      "module_type": "addon",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": true,
+      "packages": [],
+      "panel": true,
+      "pixi_feature": false
+    },
+    {
+      "id": "video_stream",
+      "name": "video_stream",
+      "description": "Zero-copy MJPEG camera publisher optimized for NVIDIA Jetson AGX Orin",
+      "module_type": "addon",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "camera_ros"
+      ],
+      "panel": true,
+      "pixi_feature": true
+    },
+    {
+      "id": "inmoov_i2_urdf",
+      "name": "inmoov_i2_urdf",
+      "description": "InMoov i2 robot description and sim/visualization launches (URDF, Gazebo, RViz, ros2_control).",
+      "module_type": "robot",
+      "requires": [
+        "core"
+      ],
+      "when": {
+        "hardware": [
+          "rp2040"
+        ]
+      },
+      "default": false,
+      "packages": [
+        "inmoov_i2_urdf"
+      ],
+      "panel": false,
+      "pixi_feature": false
+    },
+    {
+      "id": "inmoov_urdf",
+      "name": "inmoov_urdf",
+      "description": "InMoov robot description and sim/visualization launches (URDF, Gazebo, RViz, ros2_control).",
+      "module_type": "robot",
+      "requires": [
+        "core"
+      ],
+      "when": {
+        "hardware": [
+          "rp2040"
+        ]
+      },
+      "default": false,
+      "packages": [
+        "inmoov_urdf"
+      ],
+      "panel": false,
+      "pixi_feature": false
+    },
+    {
+      "id": "so_arm101_urdf",
+      "name": "so_arm101_urdf",
+      "description": "SO-ARM101 6-DOF follower arm description and sim/visualization launches (URDF, Gazebo, RViz, ros2_control).",
+      "module_type": "robot",
+      "requires": [
+        "core"
+      ],
+      "when": {
+        "hardware": [
+          "linux_bridge"
+        ]
+      },
+      "default": true,
+      "packages": [
+        "so_arm101_urdf"
+      ],
+      "panel": false,
+      "pixi_feature": false
+    }
+  ],
+  "environments": [
+    {
+      "name": "minimal",
+      "features": [
+        "core"
+      ]
+    },
+    {
+      "name": "default",
+      "features": [
+        "core",
+        "hardware",
+        "video_stream"
+      ]
+    },
+    {
+      "name": "full",
+      "features": [
+        "core",
+        "gazebo",
+        "hardware",
+        "video_stream"
+      ]
+    }
+  ]
+}

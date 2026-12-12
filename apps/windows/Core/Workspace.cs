@@ -14,6 +14,8 @@ public sealed class Workspace
     public string SelectionFile => Path.Combine(Root, ".lucy_launcher_state.json");
     public string PidFile => Path.Combine(Root, ".lucy_launcher.pid");
     public string InstallProfile => Path.Combine(ConfigDir, "install.profile.json");
+    /// <summary>The modules install.py built (workspace/scripts/module_selection.py); missing means all.</summary>
+    public string ModuleSelection => Path.Combine(ConfigDir, "module_selection.json");
     public string ControlPanelDir => Path.Combine(Root, "control_panel");
 
     /// <summary>A lucy clone (pixi.toml + workspace/install.py).</summary>
@@ -34,6 +36,23 @@ public sealed class Workspace
         Directory.Exists(Path.Combine(Root, "install", pkg)) || Directory.Exists(Path.Combine(Root, "install", "share", pkg));
 
     public bool DevMode => DotEnv.GetDevMode(EnvFile);
+
+    /// <summary>The Pixi environment holding the installed modules: `pixi run -e` it, as launch_lucy.sh does.</summary>
+    public string PixiEnvironment => ReadModuleSelection("environment") is { ValueKind: System.Text.Json.JsonValueKind.String } e
+        ? e.GetString()! : "full";
+
+    public bool HasModule(string id) => ReadModuleSelection("modules") is not { ValueKind: System.Text.Json.JsonValueKind.Array } m
+        || m.EnumerateArray().Any(e => e.ValueKind == System.Text.Json.JsonValueKind.String && e.GetString() == id);
+
+    private System.Text.Json.JsonElement? ReadModuleSelection(string key)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(ModuleSelection));
+            return doc.RootElement.TryGetProperty(key, out var value) ? value.Clone() : null;
+        }
+        catch { return null; }
+    }
 
     /// <summary>Child environment: fresh PATH + workspace .env (overrides, as launcher/config.py does).</summary>
     public Dictionary<string, string> CreateEnvironment(IDictionary<string, string>? extra = null)

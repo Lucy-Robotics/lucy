@@ -2,6 +2,7 @@
 name = "feetech"
 version = "0.1.0"
 edition = "2024"
+description = "Feetech bus servos over a serial channel, with EEPROM homing."
 
 [features]
 default = []

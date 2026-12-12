@@ -43,7 +43,7 @@ Pixi runs Cyclone DDS on Windows too, pinned to loopback by `CYCLONEDDS_URI` in 
 
 ## Install (`workspace/install.py`)
 
-Pixi installs RoboStack Jazzy, `colcon build --symlink-install` builds every ROS package of the repo (`core/`, `modules/`, `backends/`, `robots/`; `apps/`, `tools/` and `control_panel/` carry a `COLCON_IGNORE`), and yarn sets up the control panel.
+Pixi installs RoboStack Jazzy, `colcon build --symlink-install` builds every ROS package of the repo (`core/`, `addons/`, `backends/`, `robots/`; `apps/`, `tools/` and `control_panel/` carry a `COLCON_IGNORE`), and yarn sets up the control panel.
 
 | Command | What it does |
 |---------|--------------|
@@ -51,6 +51,19 @@ Pixi installs RoboStack Jazzy, `colcon build --symlink-install` builds every ROS
 | `python3 workspace/install.py --repair` | Wipe `build/`, `install/` and `log/`, re-lock Pixi, rebuild |
 | `python3 workspace/install.py --skip-build` | `pixi install` only (CI) |
 | `python3 workspace/install.py --developer` | Developer install (see above) |
+| `python3 workspace/install.py --modules a,b` | Install only these modules (Core and dependencies are added) and save the choice |
+
+**Modules.** A module is anything you can install and remove: a folder holding a `module.toml`. The folder names it and the folder above gives its type: `core/`, then `backends/`, `backends/hardware/firmwares/`, `backends/hardware/drivers/`, `addons/` and `robots/`. A module inside another one's folder requires it. `module.toml` may be empty, or hold:
+
+```toml
+requires = ["mcu_bridge", "pwm"]   # modules it needs besides core
+[when.hardware]                    # what it needs once the hardware backend is installed too
+requires = ["rp2040"]
+[pixi.dependencies]                # Pixi tables (packages, tasks, activation) for pixi.toml
+libudev = "*"
+```
+
+You pick backends, robots and addons; firmwares and drivers follow the robots that need them on the hardware backend, so `lucy remove hardware` drops them too. `workspace/config/default_modules.json` lists what the portal ticks by default. `python workspace/scripts/gen_modules.py` turns them into the Pixi features and environments of `pixi.toml` and into [workspace/config/modules.json](../workspace/config/modules.json); a workspace test fails when either is stale. `--modules` saves the choice in `workspace/config/module_selection.json`, installs the smallest Pixi environment that holds it (`minimal`: core only; `default`: plus hardware and video_stream; `full`: everything, as for installs made without a choice), and builds only the chosen modules: colcon skips the other packages, and the panel bundle leaves out unselected addons (`LUCY_PANEL_MODULES=a,b yarn build` does the same by hand). Later runs keep the choice; a clone without one has every module. The `lucy` command (`workspace/scripts/lucy_cli.py`, put in `~/.local/bin` by `install.py`) changes it with `lucy add <module>` and `lucy remove <module>`, which print what they install and remove. The file keeps `picked`, what you chose, and `modules`, what that resolves to.
 
 `--update` and `--build-only` are kept for older callers and do the same as the default install. Updating the code itself is `git pull --ff-only` (the **Update** entry of `Lucy.py` and Lucy.exe does both).
 

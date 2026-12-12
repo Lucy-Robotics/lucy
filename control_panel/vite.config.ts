@@ -18,16 +18,40 @@ function roslibGlobalThis(): Plugin {
 }
 
 const SRC = fileURLToPath(new URL("./src", import.meta.url));
-const MODULES = fileURLToPath(new URL("../modules/", import.meta.url)).replaceAll("\\", "/");
+const ADDONS = fileURLToPath(new URL("../addons/", import.meta.url)).replaceAll("\\", "/");
 
-// Modules (../modules/*/panel) have no node_modules: resolve their packages from here.
-function modulePackages(): Plugin {
+// Addons (../addons/*/panel) have no node_modules: resolve their packages from here.
+function addonPackages(): Plugin {
   return {
-    name: "module-packages",
+    name: "addon-packages",
     enforce: "pre",
     resolveId(source, importer, options) {
-      if (!importer?.replaceAll("\\", "/").startsWith(MODULES) || /^[./\0]|^\w:/.test(source)) return;
+      if (!importer?.replaceAll("\\", "/").startsWith(ADDONS) || /^[./\0]|^\w:/.test(source)) return;
       return this.resolve(source, `${SRC}/main.tsx`, { ...options, skipSelf: true });
+    },
+  };
+}
+
+const SELECTION = fileURLToPath(new URL("../workspace/config/module_selection.json", import.meta.url));
+const MODULE_GLOB = "addons/*/panel/index.tsx";
+
+/** Modules whose panel to build: LUCY_PANEL_MODULES (comma list), else the modules install.py saved, else all. */
+export function selectedModules(env: Record<string, string | undefined>): string[] | undefined {
+  let ids: string[] | undefined = env.LUCY_PANEL_MODULES?.split(",").map((id) => id.trim()).filter(Boolean);
+  if (!ids && fs.existsSync(SELECTION)) ids = JSON.parse(fs.readFileSync(SELECTION, "utf8")).modules;
+  return ids?.filter((id) => fs.existsSync(`${ADDONS}${id}/panel/index.tsx`)).sort();
+}
+
+// Narrows the module glob in panelModules.ts, so unselected modules stay out of the bundle.
+export function moduleSelection(ids: string[] | undefined): Plugin {
+  const only = !ids ? "*" : ids.length === 0 ? "__none__" : ids.length === 1 ? ids[0] : `{${ids.join(",")}}`;
+  return {
+    name: "module-selection",
+    enforce: "pre",
+    transform(code, id) {
+      if (!ids || !id.endsWith("/src/features/panelModules.ts")) return;
+      if (!code.includes(MODULE_GLOB)) this.error(`panelModules.ts no longer globs "${MODULE_GLOB}"`);
+      return { code: code.replace(MODULE_GLOB, `addons/${only}/panel/index.tsx`), map: null };
     },
   };
 }
@@ -67,7 +91,7 @@ export default defineConfig(({ mode }) => {
   const port = parseInt(env.VITE_PORT || "4004");
 
   return {
-    plugins: [react(), roslibGlobalThis(), modulePackages()],
+    plugins: [react(), roslibGlobalThis(), addonPackages(), moduleSelection(selectedModules(env))],
     resolve: { alias: { "@panel": SRC } },
     server: {
       fs: { allow: [".", "../modules"] },

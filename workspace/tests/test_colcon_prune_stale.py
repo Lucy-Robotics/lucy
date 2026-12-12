@@ -20,7 +20,7 @@ def _cmake_build(ws, name, source):
 def test_moved_renamed_and_removed_packages_are_stale_and_current_ones_kept(tmp_path):
     module = _module()
     ws = tmp_path
-    kept, moved = ws / "core" / "kept", ws / "modules" / "camera_ros"
+    kept, moved = ws / "core" / "kept", ws / "addons" / "camera_ros"
     _cmake_build(ws, "kept", kept)
     _cmake_build(ws, "camera_ros", ws / "old" / "camera_ros")
     _cmake_build(ws, "old_name", ws / "old" / "old_name")

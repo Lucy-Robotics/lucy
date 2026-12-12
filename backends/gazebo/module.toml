@@ -1,0 +1,3 @@
+[pixi.dependencies]
+ros-jazzy-ros-gz = "*"
+ros-jazzy-gz-ros2-control = "*"

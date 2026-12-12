@@ -1,0 +1,106 @@
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import install  # noqa: E402
+import lucy_cli  # noqa: E402
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX shim")
+def test_the_unix_shim_runs_lucy_cli_of_this_clone_with_its_arguments(tmp_path, monkeypatch):
+    monkeypatch.setenv("LUCY_BIN_DIR", str(tmp_path))
+    monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
+    assert install.install_lucy_command(ROOT.parent, log=lambda m: None) is None
+    out = subprocess.run([str(tmp_path / "lucy"), "list"], capture_output=True, text=True, check=True).stdout
+    assert "core" in out and "Pixi environment:" in out
+
+
+def test_the_windows_shim_and_the_path_hint(tmp_path, monkeypatch):
+    monkeypatch.setenv("LUCY_BIN_DIR", str(tmp_path / "bin"))
+    monkeypatch.setenv("PATH", "/usr/bin")
+    monkeypatch.setattr(install.sys, "platform", "win32")
+    monkeypatch.setattr(install, "add_to_user_path", lambda d: True)
+    warning = install.install_lucy_command(tmp_path / "clone", log=lambda m: None)
+    shim = (tmp_path / "bin" / "lucy.cmd").read_bytes().decode()
+    assert shim.startswith(f'@"{sys.executable}" "') and shim.endswith('lucy_cli.py" %*\r\n')
+    assert "added to your PATH" in warning
+    monkeypatch.setattr(install.sys, "platform", "linux")
+    assert 'export PATH="' in install.install_lucy_command(tmp_path / "clone", log=lambda m: None)
+
+
+@pytest.fixture
+def clone(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(lucy_cli, "ROOT", tmp_path)
+    monkeypatch.setattr(lucy_cli, "install_py", lambda *a: calls.append(list(a)) or 0)
+    (tmp_path / "workspace" / "config").mkdir(parents=True)
+    (tmp_path / "workspace" / "config" / "modules.json").write_text((ROOT / "config" / "modules.json").read_text())
+    return tmp_path, calls
+
+
+def _select(root, picks):
+    (root / "workspace" / "config" / "module_selection.json").write_text(json.dumps({"picked": picks, "modules": picks}))
+
+
+def test_add_picks_a_module_and_install_installs_the_selection(clone):
+    root, calls = clone
+    _select(root, ["so_arm101_urdf"])
+    assert lucy_cli.main(["add", "teleop"]) == 0
+    assert lucy_cli.main(["install"]) == 0
+    assert calls == [["--modules", "so_arm101_urdf,teleop"], []]
+
+
+def test_remove_drops_a_module_and_refuses_core(clone, capsys):
+    root, calls = clone
+    _select(root, ["teleop", "so_arm101_urdf"])
+    assert lucy_cli.main(["remove", "teleop"]) == 0
+    assert calls == [["--modules", "so_arm101_urdf"]]
+    assert lucy_cli.main(["remove", "core"]) == 2
+    assert lucy_cli.main(["remove", "nope"]) == 2
+    assert "core is always installed" in capsys.readouterr().err
+
+
+def test_without_a_saved_selection_remove_starts_from_every_module(clone):
+    root, calls = clone
+    assert lucy_cli.main(["remove", "gazebo"]) == 0
+    assert "gazebo" not in calls[0][1].split(",") and "hardware" in calls[0][1].split(",")
+
+
+def test_update_pulls_then_installs(clone, monkeypatch):
+    root, calls = clone
+    (root / ".git").mkdir()
+    ran = []
+    monkeypatch.setattr(lucy_cli, "run", lambda cmd, env=None: ran.append(cmd) or 0)
+    assert lucy_cli.main(["update"]) == 0
+    assert ran == [["git", "pull", "--ff-only"]] and calls == [[]]
+
+
+def test_no_command_opens_the_control_center(monkeypatch):
+    ran = []
+    monkeypatch.setattr(lucy_cli, "run", lambda cmd, env=None: ran.append(cmd) or 0)
+    assert lucy_cli.main([]) == 0 and lucy_cli.main(["-ws", "1"]) == 0
+    assert ran[0][-1].endswith("Lucy.py") and ran[1][-2:] == ["-ws", "1"]
+
+
+def test_removing_hardware_drops_the_firmwares_and_drivers_it_brought(clone, capsys):
+    root, calls = clone
+    _select(root, ["hardware", "so_arm101_urdf"])
+    assert lucy_cli.main(["remove", "feetech"]) == 2
+    assert "cannot remove feetech: needed by linux_bridge" in capsys.readouterr().err
+    assert lucy_cli.main(["remove", "hardware"]) == 0
+    assert calls == [["--modules", "so_arm101_urdf"]]
+    assert "- hardware, linux_bridge, feetech, serial" in capsys.readouterr().out
+
+
+def test_a_selection_saved_without_picks_picks_all_but_firmwares_and_drivers(clone):
+    root, calls = clone
+    (root / "workspace" / "config" / "module_selection.json").write_text(json.dumps(
+        {"modules": ["core", "hardware", "linux_bridge", "feetech", "serial", "so_arm101_urdf"]}))
+    assert lucy_cli.main(["remove", "hardware"]) == 0
+    assert calls == [["--modules", "core,so_arm101_urdf"]]

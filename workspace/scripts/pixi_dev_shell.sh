@@ -17,4 +17,4 @@ echo "    LUCY_ROBOT_PACKAGE=thais_urdf pixi run gazebo-headless"
 echo "  Another robot on the network: pixi run core -- domain_id:=3"
 echo "    then ROS_DOMAIN_ID=3 for ros2 / rqt in this shell"
 echo ""
-exec pixi shell
+exec pixi shell "$@"

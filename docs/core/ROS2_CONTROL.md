@@ -15,7 +15,7 @@ ROS 2 **Jazzy**. Hardware plugin, f32 SHM contract, YAML, and launch. URDF / xac
 
 Layer between high-level motion and hardware (or sim): controller manager, controllers, broadcasters, and a hardware interface plugin (`read()` / `write()`).
 
-Clients talk to **controllers**, not microcontrollers. On Lucy, the plugin writes **`f32` radians** into POSIX SHM (`ActuatorSharedState` / `JointTable`). Host consumers (`firmwares/linux` for USB Feetech, or a host↔MCU bridge into Servo2040) read that SHM. The MCU does **not** mmap host SHM.
+Clients talk to **controllers**, not microcontrollers. On Lucy, the plugin writes **`f32` radians** into POSIX SHM (`ActuatorSharedState` / `JointTable`). Host consumers (`firmwares/linux_bridge` for USB Feetech, or a host↔MCU bridge into Servo2040) read that SHM. The MCU does **not** mmap host SHM.
 
 ---
 
@@ -25,7 +25,7 @@ Clients talk to **controllers**, not microcontrollers. On Lucy, the plugin write
 |--------|---------|--------|
 | **`LucySystemHardware`** | `lucy_ros2_control` | SHM writer for real hardware (`f32` rad + seq). |
 | **`SharedMemoryChannel` / `ActuatorSharedState`** | `lucy_ros2_control` | HI ↔ host consumers layout. |
-| **`firmwares/linux`** | `backends/hardware` | Host USB Feetech consumer of f32 SHM (SO-ARM101). |
+| **`firmwares/linux_bridge`** | `backends/hardware` | Host USB Feetech consumer of f32 SHM (SO-ARM101). |
 | **`firmwares/rp2040`** | `backends/hardware` | InMoov + SO-ARM101 UART Feetech / PWM / I2C via host↔MCU bridge. |
 | Controllers YAML / xacro | robot package | From `lucy_config_generator` / pipeline. |
 
@@ -95,7 +95,7 @@ flowchart TB
 
 ## 6. Web control panel
 
-Needs active controllers, `ros2_control_node` with `LucySystemHardware` (or Gazebo), and the selected SHM consumer (`firmwares/linux` and/or host↔MCU bridge).
+Needs active controllers, `ros2_control_node` with `LucySystemHardware` (or Gazebo), and the selected SHM consumer (`firmwares/linux_bridge` and/or host↔MCU bridge).
 
 ---
 
@@ -106,7 +106,7 @@ Needs active controllers, `ros2_control_node` with `LucySystemHardware` (or Gaze
 3. SHM `node_name` mismatch between HI and consumers.
 4. **Encoding:** radians in YAML, HI (`double`, imposed by ros2_control), and SHM (`f32`, narrowed by the plugin). Driver edges map to Feetech ticks / PWM pulse.
 5. Run GENERATE so URDF min/max land in xacro.
-6. SO-ARM101: host `firmwares/linux` vs Servo2040 UART: pick the matching board profile.
+6. SO-ARM101: host `firmwares/linux_bridge` vs Servo2040 UART: pick the matching board profile.
 7. Agree `MAX_ACTUATORS` / `JointTable<N>` between HI and firmware consumers.
 
 ---

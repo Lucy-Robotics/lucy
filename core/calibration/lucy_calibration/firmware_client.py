@@ -13,7 +13,7 @@ REPLY_TIMEOUT_S = 10.0
 
 
 def socket_path(node: str) -> Path:
-    """Return where the firmware listens, as in firmwares/linux/src/maintenance.rs."""
+    """Return where the firmware listens, as in firmwares/linux_bridge/src/maintenance.rs."""
     runtime = os.environ.get("XDG_RUNTIME_DIR")
     if runtime:
         return Path(runtime) / "lucy" / f"{node}.sock"

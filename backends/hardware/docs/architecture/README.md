@@ -4,6 +4,6 @@
 
 | Doc | Content |
 |-----|---------|
-| [firmware.md](firmware.md) | f32 SHM contract, Servo2040 banks, host Feetech (`firmwares/linux`) |
+| [firmware.md](firmware.md) | f32 SHM contract, Servo2040 banks, host Feetech (`firmwares/linux_bridge`) |
 
 Other components: [control panel](../../../../control_panel/docs/architecture/overview.md), [ROS pipeline/SHM](../../../../docs/core/architecture/pipeline_shm.md).

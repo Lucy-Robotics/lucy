@@ -24,7 +24,7 @@ env:
   FIRMWARE_HOST_PACKAGES: >-
     common/communication common/core drivers/feetech common/host drivers/pwm
     drivers/pwm-servo common/security drivers/serial common/telemetry
-    firmwares/linux firmwares/mcu_bridge
+    firmwares/linux_bridge firmwares/mcu_bridge
 
 jobs:
   changes:
@@ -54,10 +54,11 @@ jobs:
               - *shared
               - pixi.toml
               - pixi.lock
+              - '**/module.toml'
             ros:
               - *pixi
               - core/**
-              - modules/**
+              - addons/**
               - backends/**
               - robots/**
               - workspace/scripts/**
@@ -68,11 +69,11 @@ jobs:
             lint:
               - *shared
               - core/**
-              - modules/**
+              - addons/**
             panel:
               - *shared
               - control_panel/**
-              - modules/*/panel/**
+              - addons/*/panel/**
             firmware:
               - *shared
               - backends/hardware/**
@@ -97,17 +98,18 @@ jobs:
           pixi-version: latest
           cache: true
           locked: true
+          environments: full
       # colcon builds the Rust firmwares, so the toolchain goes first (as install.py does).
-      - run: pixi run firmware-setup
-      - run: pixi run build
+      - run: pixi run -e full firmware-setup
+      - run: pixi run -e full build
       - name: colcon test (workspace subset)
-        run: pixi run test-only
+        run: pixi run -e full test-only
       # ci_colcon_test.sh skips these; the old lucy_ros_packages CI tested them (lucy_cli has no tests).
       - name: colcon test (packages the workspace subset skips)
         run: |
-          pixi run colcon test --return-code-on-test-failure \
+          pixi run -e full colcon test --return-code-on-test-failure \
             --packages-select lucy_config_pipeline lucy_control_supervisor camera_ros \
-            --event-handlers console_direct+ || { pixi run colcon test-result --verbose; exit 1; }
+            --event-handlers console_direct+ || { pixi run -e full colcon test-result --verbose; exit 1; }
 
   workspace:
     name: Workspace unit tests
@@ -122,7 +124,8 @@ jobs:
           pixi-version: latest
           cache: true
           locked: true
-      - run: pixi run workspace-test
+          environments: default
+      - run: pixi run -e default workspace-test
 
   lint:
     name: Lint (black)
@@ -135,7 +138,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install black==24.10.0
-      - run: black --check --diff core modules
+      - run: black --check --diff core addons
 
   panel:
     name: Control panel (lint, build, coverage)
@@ -155,9 +158,13 @@ jobs:
       - run: corepack yarn@4.18.0 lint
       - run: corepack yarn@4.18.0 build
       - run: corepack yarn@4.18.0 coverage
-      - name: Build and test without the optional modules
+      - name: Build with one module selected
         run: |
-          rm -rf ../modules/*/panel
+          LUCY_PANEL_MODULES=poses corepack yarn@4.18.0 quickbuild
+          ! grep -l mediapipe dist/assets/*.js
+      - name: Build and test without the addons
+        run: |
+          rm -rf ../addons/*/panel
           corepack yarn@4.18.0 build
           corepack yarn@4.18.0 test
 

@@ -41,7 +41,7 @@ def test_run_command_announcement_is_flushed(capfd):
 def test_setup_firmware_toolchain_skips_when_env_set(monkeypatch):
     calls = []
 
-    def record(project_root, args, run_command):
+    def record(project_root, args, run_command, env="full"):
         calls.append(args)
         return 0
 
@@ -54,7 +54,7 @@ def test_setup_firmware_toolchain_skips_when_env_set(monkeypatch):
 def test_setup_firmware_toolchain_runs_pixi_task(monkeypatch):
     calls = []
 
-    def record(project_root, args, run_command):
+    def record(project_root, args, run_command, env="full"):
         calls.append(args)
         return 0
 
@@ -67,7 +67,7 @@ def test_setup_firmware_toolchain_runs_pixi_task(monkeypatch):
 def test_build_workspace_sets_up_firmware_toolchain_before_colcon(monkeypatch):
     calls = []
 
-    def record(project_root, args, run_command):
+    def record(project_root, args, run_command, env="full"):
         calls.append(args)
         return 0
 

@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""The `lucy` command: the Control Center, updates and the modules of this clone.
+
+    lucy                    Control Center (workspace/Lucy.py)
+    lucy add <module>       pick modules, then install and build what they need
+    lucy remove <module>    unpick modules, then remove what nothing needs any more
+    lucy install            install and build this clone's selection (also repairs it)
+    lucy update             git pull, then lucy install
+    lucy list               list the modules: picked, required by a pick, or not installed
+    lucy doctor             ROS 2 and workspace checks (pixi run doctor)
+
+install.py puts a `lucy` launcher for this clone on PATH; Lucy.exe runs the same commands.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+WORKSPACE = Path(__file__).resolve().parents[1]
+ROOT = WORKSPACE.parent
+import module_selection  # noqa: E402
+
+INSTALL_ENV = {"LUCY_PIXI_AUTO_UPGRADE": "1"}
+
+
+def run(command: list[str], extra_env: dict | None = None) -> int:
+    sys.stdout.flush()
+    try:
+        return subprocess.call(command, cwd=ROOT, env={**os.environ, **(extra_env or {})})
+    except FileNotFoundError:
+        print(f"lucy: {command[0]} not found", file=sys.stderr)
+        return 127
+
+
+def install_py(*args: str) -> int:
+    return run([sys.executable, str(WORKSPACE / "install.py"), *args], INSTALL_ENV)
+
+
+def change_modules(add: list[str], remove: list[str]) -> int:
+    """Pick `add`, unpick `remove`, print what that installs and removes, then install."""
+    if "core" in remove:
+        print("lucy: core is always installed", file=sys.stderr)
+        return 2
+    cat = module_selection.catalog(ROOT)
+    current = module_selection.selected(ROOT, cat)
+    picks = module_selection.picked(ROOT, cat)
+    new_picks = [m for m in picks if m not in remove] + [m for m in add if m not in picks]
+    try:
+        module_selection.resolve(add + remove, cat)
+        wanted = module_selection.resolve(new_picks, cat)
+    except ValueError as exc:
+        print(f"lucy: {exc}", file=sys.stderr)
+        return 2
+    kept = [m for m in remove if m in wanted]
+    if kept:
+        needed_by = sorted({n for k in kept for n in module_selection.required_by(k, wanted, cat)})
+        print(f"lucy: cannot remove {', '.join(kept)}: needed by {', '.join(needed_by) or 'Lucy'}",
+              file=sys.stderr)
+        return 2
+    if new_picks == picks and wanted == current and module_selection.load(ROOT) is not None:
+        print("lucy: nothing to change")
+        return 0
+    for sign, ids in (("+", [m for m in wanted if m not in current]), ("-", [m for m in current if m not in wanted])):
+        if ids:
+            print(f"  {sign} {', '.join(ids)}")
+    return install_py("--modules", ",".join(new_picks))
+
+
+def list_modules() -> int:
+    cat = module_selection.catalog(ROOT)
+    picks = set(module_selection.picked(ROOT, cat))
+    installed = set(module_selection.selected(ROOT, cat))
+    for m in cat["modules"]:
+        mark = "x" if m["id"] in picks else "+" if m["id"] in installed else " "
+        print(f"[{mark}] {m['id']:<16} {m['module_type']:<8} {m['description']}")
+    print(f"\n[x] picked  [+] required by a pick\nPixi environment: {module_selection.environment(installed, cat)}")
+    return 0
+
+
+def doctor() -> int:
+    env = module_selection.current_environment(ROOT)
+    return run(["pixi", "run", "-e", env, "doctor"])
+
+
+def update() -> int:
+    if (ROOT / ".git").exists():
+        rc = run(["git", "pull", "--ff-only"])
+        if rc != 0:
+            return rc
+    return install_py()
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog="lucy", description="Lucy robot workspace. Without a command, opens the Control Center.")
+    sub = parser.add_subparsers(dest="command")
+    for name, verb in (("add", "pick"), ("remove", "unpick")):
+        p = sub.add_parser(name, help=f"{verb} modules (see `lucy list`), then install")
+        p.add_argument("modules", nargs="+", metavar="module")
+    sub.add_parser("install", help="install and build this clone's selection")
+    sub.add_parser("update", help="git pull, then install")
+    sub.add_parser("list", help="list the modules")
+    sub.add_parser("doctor", help="check ROS 2 and the workspace")
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    # Options before any command go to the Control Center, e.g. `lucy -ws 1`.
+    if not argv or argv[0].startswith("-") and argv[0] not in ("-h", "--help"):
+        return run([sys.executable, str(WORKSPACE / "Lucy.py"), *argv])
+    args = parse_args(argv)
+    if args.command == "add":
+        return change_modules(args.modules, [])
+    if args.command == "remove":
+        return change_modules([], args.modules)
+    if args.command == "install":
+        return install_py()
+    if args.command == "update":
+        return update()
+    if args.command == "list":
+        return list_modules()
+    return doctor()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

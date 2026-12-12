@@ -8,13 +8,13 @@ COMMAND_LINE_TOOLS_DIR = "/Library/Developer/CommandLineTools"
 PROBE_SOURCE = '#include <unistd.h>\nint main(void) { return (int)write(1, "", 0); }\n'
 
 
-def pixi_links_c(project_root: Path | str) -> bool:
+def pixi_links_c(project_root: Path | str, env: str = "full") -> bool:
     with tempfile.TemporaryDirectory() as tmp:
         source = Path(tmp) / "probe.c"
         source.write_text(PROBE_SOURCE)
         try:
             result = subprocess.run(
-                ["pixi", "run", "sh", "-c", 'cc $LDFLAGS "$0" -o "$1"', str(source), str(Path(tmp) / "probe")],
+                ["pixi", "run", "-e", env, "sh", "-c", 'cc $LDFLAGS "$0" -o "$1"', str(source), str(Path(tmp) / "probe")],
                 cwd=str(project_root), capture_output=True, text=True, timeout=300, check=False,
             )
         except (OSError, subprocess.TimeoutExpired):
