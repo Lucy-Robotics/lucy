@@ -80,7 +80,7 @@ def test_invalid_hardware_config_is_reported(started, monkeypatch):
     assert r._logger.at("error") == ["LUCY_BRIDGE: board left has no serial_id"]
 
 
-@pytest.mark.parametrize("bridge, hint", [("mcu_bridge", True), ("linux", False)])
+@pytest.mark.parametrize("bridge, hint", [("mcu_bridge", True), ("host", False)])
 def test_nothing_to_drive_warns_with_a_board_hint_for_mcu(
     started, monkeypatch, bridge, hint
 ):

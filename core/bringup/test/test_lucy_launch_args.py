@@ -90,7 +90,7 @@ def _applied(mod, **overrides):
 def test_backend_drives_gazebo_and_mock_without_a_bridge(
     mod, robot, backend, gazebo, mock
 ):
-    robot("bridge: linux\n")
+    robot("bridge: host\n")
     configs, env = _applied(mod, backend=backend)
     assert configs["use_gazebo"] == gazebo
     assert configs["use_mock_hardware"] == mock
@@ -99,7 +99,7 @@ def test_backend_drives_gazebo_and_mock_without_a_bridge(
 
 @pytest.mark.parametrize(
     "declared, bridge",
-    [("bridge: linux\n", "linux"), ("bridge: MCU_BRIDGE\n", "mcu_bridge")],
+    [("bridge: host\n", "host"), ("bridge: MCU_BRIDGE\n", "mcu_bridge")],
 )
 def test_real_hardware_runs_the_bridge_the_robot_package_names(
     mod, robot, declared, bridge
@@ -134,7 +134,7 @@ def test_a_robot_package_without_control_launch_yaml_cannot_run_real_hardware(
 
 
 def test_bridge_argument_is_refused_with_where_it_moved(mod, robot):
-    robot("bridge: linux\n")
+    robot("bridge: host\n")
     with pytest.raises(RuntimeError, match="config/control.launch.yaml"):
         mod.launch_settings(_context(backend="hardware", bridge="mcu_bridge"))
 

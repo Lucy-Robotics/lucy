@@ -8,6 +8,7 @@ REPO_ROOT = WORKSPACE_ROOT.parent  # pixi.toml, .pixi, install, .env, control_pa
 CONFIG_DIR = WORKSPACE_ROOT / "config"
 DEFAULT_CONFIG_FILE = CONFIG_DIR / "launcher_config.json"
 LOCAL_CONFIG_FILE = CONFIG_DIR / "launcher_config.json.local"
+INSTALLED_MODULES_FILE = REPO_ROOT / ".lucy" / "installed.json"
 DEFAULT_TMUX_SESSION = "lucy_ws_0"
 # One Control Center per tmux session. launch_lucy.sh starts the first one in
 # lucy_ws_0 and the next in lucy_ws_<n> when the previous ones are in use: an

@@ -115,7 +115,7 @@
       "conflicts": [],
       "choice": "hardware type",
       "command": "bridge:=linux",
-      "readiness_check": "bash scripts/instance_pgrep.sh -f 'lib/[l]ucy_linux_bridge/linux-bridge' >/dev/null 2>&1",
+      "readiness_check": "bash scripts/instance_pgrep.sh -f 'lib/[l]ucy_host/host-firmware' >/dev/null 2>&1",
       "readiness_timeout": 30,
       "subitem": true,
       "default_on": false

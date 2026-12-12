@@ -26,7 +26,7 @@ def mac(monkeypatch):
 
 def linker_results(monkeypatch, results):
     values = iter(results)
-    monkeypatch.setattr(macos_linker, "pixi_links_c", lambda _root: next(values))
+    monkeypatch.setattr(macos_linker, "pixi_links_c", lambda _root, _env="full": next(values))
 
 
 def recorder():
@@ -78,15 +78,16 @@ def test_missing_command_line_tools_skips_the_switch(mac):
 
 def test_linux_skips_the_probe(monkeypatch):
     monkeypatch.setattr(install.sys, "platform", "linux")
-    monkeypatch.setattr(macos_linker, "pixi_links_c", lambda _root: pytest.fail("probed on Linux"))
+    monkeypatch.setattr(macos_linker, "pixi_links_c", lambda _root, _env="full": pytest.fail("probed on Linux"))
     install.ensure_macos_linker("/ws", lambda *a, **k: 0, lambda _m: None)
 
 
-def test_build_checks_the_linker_before_the_firmware_toolchain(monkeypatch):
+def test_build_checks_the_linker_before_the_firmware_toolchain(monkeypatch, tmp_path):
     order = []
+    monkeypatch.setenv("COLCON_DEFAULTS_FILE", "")
     monkeypatch.setattr(install, "ensure_macos_linker", lambda *a, **k: order.append("linker"))
     monkeypatch.setattr(install, "setup_firmware_toolchain", lambda *a, **k: order.append("firmware"))
     monkeypatch.setattr(install, "pixi_run", lambda *a, **k: 0)
     monkeypatch.setattr(install, "build_local_realsense_optional", lambda *a, **k: None)
-    install.build_workspace("/ws", lambda *a, **k: 0, lambda _m: None)
+    install.build_workspace(tmp_path, lambda *a, **k: 0, lambda _m: None)
     assert order[:2] == ["linker", "firmware"]

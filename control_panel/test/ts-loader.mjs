@@ -13,13 +13,13 @@ const EXTENSIONS = ['.ts', '.tsx', '.js', '/index.ts', '/index.js'];
 
 const SOURCE = new URL('../src/', import.meta.url).href;
 const TESTS = new URL('../test/', import.meta.url).href;
-const FEATURES = new URL('../../modules/', import.meta.url).href;
+const ADDONS = new URL('../../addons/', import.meta.url).href;
 
 export async function resolve(specifier, context, next) {
     if (specifier.startsWith('@panel/')) specifier = specifier.replace('@panel/', SOURCE);
     else if (specifier.startsWith('@panel-test/')) specifier = specifier.replace('@panel-test/', TESTS);
     // Modules have no node_modules: resolve their packages from the panel.
-    else if (context.parentURL?.startsWith(FEATURES) && !specifier.startsWith('.')) context = { ...context, parentURL: SOURCE };
+    else if (context.parentURL?.startsWith(ADDONS) && !specifier.startsWith('.')) context = { ...context, parentURL: SOURCE };
     try {
         return await next(specifier, context);
     } catch (error) {
@@ -58,7 +58,7 @@ export async function load(url, context, next) {
     if (ASSET.test(file) || query === 'url') {
         return { format: 'module', source: `export default ${JSON.stringify(file)};`, shortCircuit: true };
     }
-    if (!(url.startsWith(SOURCE) || url.startsWith(FEATURES)) || !/\.tsx?$/.test(url)) return next(url, context);
+    if (!(url.startsWith(SOURCE) || url.startsWith(ADDONS)) || !/\.tsx?$/.test(url)) return next(url, context);
     const path = fileURLToPath(url);
     const { code } = await transform(await readFile(path, 'utf8'), {
         loader: url.endsWith('.tsx') ? 'tsx' : 'ts',

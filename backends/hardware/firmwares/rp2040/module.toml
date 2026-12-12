@@ -1,0 +1,1 @@
+requires = ["mcu_bridge", "pwm", "feetech", "serial"]

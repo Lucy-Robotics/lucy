@@ -181,10 +181,10 @@ _TWO_NODE_URDF = (
 )
 
 
-def test_linux_bridge_runs_one_firmware_per_ros2_control_node(tmp_path: Path):
+def test_the_host_firmware_runs_once_per_ros2_control_node(tmp_path: Path):
     from lucy_control_supervisor.bridges import bridge_processes
 
-    assert bridge_processes("linux", tmp_path / "missing.yaml", _TWO_NODE_URDF) == [
+    assert bridge_processes("host", tmp_path / "missing.yaml", _TWO_NODE_URDF) == [
         ("left", ["left"]),
         ("so_arm", ["so_arm"]),
     ]
@@ -252,5 +252,5 @@ def test_bridge_executable_names_the_missing_package(monkeypatch):
     from lucy_control_supervisor import bridges
 
     monkeypatch.setattr(ros2run.api, "get_executable_path", lambda **_k: None)
-    with pytest.raises(LookupError, match="lucy_linux_bridge is not built"):
-        bridges.bridge_executable("linux")
+    with pytest.raises(LookupError, match="lucy_host is not built"):
+        bridges.bridge_executable("host")

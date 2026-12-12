@@ -50,6 +50,11 @@ def _env_prelude() -> str:
     return _dds_source() + _nix_gl_source()
 
 
+def _pixi_run() -> str:
+    """`pixi run` in the environment this launcher runs in (launch_lucy.sh picks it)."""
+    return f"pixi run -e {shlex.quote(os.environ.get('PIXI_ENVIRONMENT_NAME', 'full'))}"
+
+
 def _pixi_workspace_script(user_cmd: str) -> str:
     """Shell script body: workspace root + Pixi env (RoboStack + colcon overlay).
 
@@ -67,14 +72,17 @@ def _pixi_workspace_script(user_cmd: str) -> str:
     happens to match Pixi's. `bash -c` keeps Pixi's PATH ordering intact."""
     user_cmd = user_cmd.strip()
     prelude = _env_prelude()
-    if user_cmd.startswith("pixi "):
+    pixi_run = _pixi_run()
+    if user_cmd.startswith("pixi run "):
+        pixi_part = pixi_run + user_cmd.removeprefix("pixi run")
+    elif user_cmd.startswith("pixi "):
         pixi_part = user_cmd
     elif prelude or any(op in user_cmd for op in (";", "&&", "||", "|", "&")):
-        pixi_part = f"pixi run -- bash -c {shlex.quote(prelude + user_cmd)}"
+        pixi_part = f"{pixi_run} -- bash -c {shlex.quote(prelude + user_cmd)}"
     elif user_cmd.startswith("ros2 "):
-        pixi_part = f"pixi run -- bash -c {shlex.quote(prelude + user_cmd)}"
+        pixi_part = f"{pixi_run} -- bash -c {shlex.quote(prelude + user_cmd)}"
     else:
-        pixi_part = f"pixi run -- {user_cmd}"
+        pixi_part = f"{pixi_run} -- {user_cmd}"
     body = f"cd {REPO_ROOT} && {pixi_part}"
     exports = _gui_env_exports()
     if exports:

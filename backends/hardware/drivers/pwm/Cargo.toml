@@ -2,5 +2,6 @@
 name = "pwm"
 version = "0.1.0"
 edition = "2024"
+description = "The PWM channel a servo driver writes its pulses to."
 
 [dependencies]

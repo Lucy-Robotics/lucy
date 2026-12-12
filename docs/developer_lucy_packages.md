@@ -43,7 +43,7 @@ Pixi runs Cyclone DDS on Windows too, pinned to loopback by `CYCLONEDDS_URI` in 
 
 ## Install (`workspace/install.py`)
 
-Pixi installs RoboStack Jazzy, `colcon build --symlink-install` builds every ROS package of the repo (`core/`, `modules/`, `backends/`, `robots/`; `apps/`, `tools/` and `control_panel/` carry a `COLCON_IGNORE`), and yarn sets up the control panel.
+Pixi installs RoboStack Jazzy, `colcon build --symlink-install` builds every ROS package of the repo (`core/`, `addons/`, `backends/`, `robots/`; `apps/`, `tools/` and `control_panel/` carry a `COLCON_IGNORE`), and yarn sets up the control panel.
 
 | Command | What it does |
 |---------|--------------|
@@ -51,10 +51,23 @@ Pixi installs RoboStack Jazzy, `colcon build --symlink-install` builds every ROS
 | `python3 workspace/install.py --repair` | Wipe `build/`, `install/` and `log/`, re-lock Pixi, rebuild |
 | `python3 workspace/install.py --skip-build` | `pixi install` only (CI) |
 | `python3 workspace/install.py --developer` | Developer install (see above) |
+| `python3 workspace/install.py --modules a,b` | Install only these modules (Core and dependencies are added) and save the choice |
+
+**Modules.** A module is anything you can install and remove: a folder holding a `module.toml`. The folder names it and the folder above gives its type: `core/`, then `backends/`, `backends/hardware/firmwares/`, `backends/hardware/drivers/`, `addons/` and `robots/`. A module inside another one's folder requires it. `module.toml` may be empty, or hold:
+
+```toml
+requires = ["mcu_bridge", "pwm"]   # modules it needs besides core
+[when.hardware]                    # what it needs once the hardware backend is installed too
+requires = ["rp2040"]
+[pixi.dependencies]                # Pixi tables (packages, tasks, activation) for pixi.toml
+libudev = "*"
+```
+
+You pick backends, robots and addons; firmwares and drivers follow the robots that need them on the hardware backend, so `lucy remove hardware` drops them too. `workspace/config/default_modules.json` lists what the portal ticks by default. `python workspace/scripts/gen_modules.py` turns them into the Pixi features and environments of `pixi.toml` and into [workspace/config/modules.json](../workspace/config/modules.json); a workspace test fails when either is stale. `--modules` saves the choice in `.lucy/config.json` and what it resolves to in `.lucy/installed.json` (both ignored by git), installs the smallest Pixi environment that holds it (`minimal`: core only; `default`: plus hardware and video_stream; `full`: everything, as for installs made without a choice), and builds only the chosen modules: colcon skips the other packages, and the panel bundle leaves out unselected addons (`LUCY_PANEL_MODULES=a,b yarn build` does the same by hand). Later runs keep the choice; a clone without one has every module. The `lucy` command (`workspace/scripts/lucy_cli.py`, put in `~/.local/bin` by `install.py`) changes it with `lucy add <module>` and `lucy remove <module>`, which print what they install and remove. `.lucy/config.json` can also be edited by hand: `{"modules": ["so_arm101_urdf", "teleop"]}`, then `lucy install`.
 
 `--update` and `--build-only` are kept for older callers and do the same as the default install. Updating the code itself is `git pull --ff-only` (the **Update** entry of `Lucy.py` and Lucy.exe does both).
 
-**Firmware.** Before the colcon build, install runs `pixi run firmware-setup` (rustup, `thumbv6m-none-eabi`, `elf2uf2-rs`). Colcon then builds the firmwares under [backends/hardware/firmwares/](../backends/hardware/firmwares) like any other package (`lucy_linux_bridge`, `lucy_mcu_bridge`, `lucy_rp2040`), so an update never runs a stale bridge. Without the toolchain they are skipped with a CMake warning. Rebuild one with `pixi run firmware-build-linux`, `firmware-build-mcu-bridge` or `firmware-build-rp2040` (which also builds mcu_bridge; its UF2 lands in `install/lucy_rp2040/share/lucy_rp2040/firmware/`). `pixi run firmware-test` runs `cargo test` per crate. Skip the toolchain with `LUCY_SKIP_FIRMWARE_SETUP=1`. Flashing an RP2040 needs `picotool` on `PATH`; it is not installed for you.
+**Firmware.** Before the colcon build, install runs `pixi run firmware-setup` (rustup, `thumbv6m-none-eabi`, `elf2uf2-rs`). Colcon then builds the firmwares under [backends/hardware/firmwares/](../backends/hardware/firmwares) like any other package (`lucy_host`, `lucy_mcu_bridge`, `lucy_rp2040`), so an update never runs a stale bridge. Without the toolchain they are skipped with a CMake warning. Rebuild one with `pixi run firmware-build-host`, `firmware-build-mcu-bridge` or `firmware-build-rp2040` (which also builds mcu_bridge; its UF2 lands in `install/lucy_rp2040/share/lucy_rp2040/firmware/`). `pixi run firmware-test` runs `cargo test` per crate. Skip the toolchain with `LUCY_SKIP_FIRMWARE_SETUP=1`. Flashing an RP2040 needs `picotool` on `PATH`; it is not installed for you.
 
 **Dependencies.** Do not use `rosdep`. Add dependencies to `pixi.toml`, see [pixi_setup.md](pixi_setup.md).
 
@@ -138,7 +151,7 @@ ros2 launch lucy_bringup lucy.launch.py backend:=gazebo
 | Another robot on the same network | `pixi run core -- domain_id:=3` | `domain_id:=3` |
 
 - The hardware backend needs the robot package to name its bridge with `bridge:` in `config/control.launch.yaml`: `linux` for USB-serial servos driven from the host (SO-ARM101), `mcu_bridge` for microcontroller boards. `headless:=true` needs `backend:=gazebo`. Invalid combinations stop the launch with the command to use.
-- On the hardware backend, `lucy_control_supervisor` starts the host firmware of that bridge (colcon package `lucy_linux_bridge` or `lucy_mcu_bridge`) and restarts it with the stack: `linux` once per ros2_control node, `mcu_bridge` once per Mega board of the active hardware YAML.
+- On the hardware backend, `lucy_control_supervisor` starts the host firmware of that bridge (colcon package `lucy_host` or `lucy_mcu_bridge`) and restarts it with the stack: `linux` once per ros2_control node, `mcu_bridge` once per Mega board of the active hardware YAML.
 - `domain_id:=` (default `$ROS_DOMAIN_ID`, else `0`) sets `ROS_DOMAIN_ID` for every process of the launch. Give each robot its own domain; tools started beside it (`ros2 topic`, rqt, lucy-cli) need `ROS_DOMAIN_ID=<n>`. In the Control Center, the **ROS domain ID** row does this (see [launcher_packages.md](launcher_packages.md#ros-domain-id)).
 
 ### Control panel: SIMULATION ONLY + RELOAD

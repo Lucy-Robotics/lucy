@@ -271,12 +271,8 @@ def main_tui(stdscr):
                     "followup": [[sys.executable, "workspace/install.py"]],
                 }
             elif selected_option == "Rebuild":
-                return {
-                    "cmd": ["pixi", "run", "build"],
-                    "name": "Rebuild",
-                    "followup": [["pixi", "run", "panel-install"]]
-                    + ([] if is_dev_mode else [["pixi", "run", "panel-build"]]),
-                }
+                return {"cmd": [sys.executable, "workspace/install.py", "build-only"], "name": "Rebuild",
+                        "extra_env": INSTALL_ENV}
             elif selected_option == "Launch":
                 # Hands the terminal to the stack; the menu does not come back.
                 return {"cmd": ["./workspace/launch_lucy.sh"], "name": "Launch", "exits_menu": True}

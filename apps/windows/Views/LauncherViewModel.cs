@@ -261,27 +261,30 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
         {
             // rustup with a correctly named installer, then the rest of upstream's firmware-setup.
             steps.Add((lucyExe, new[] { FirmwareToolchain.HelperArgument, Workspace.Root }, null));
-            steps.Add((Tooling.PixiPath() ?? "pixi", new[] { "run", "firmware-setup" }, null));
+            steps.Add((Tooling.PixiPath() ?? "pixi", new[] { "run", "-e", Workspace.PixiEnvironment, "firmware-setup" }, null));
         }
         var ok = await Engine.RunTaskAsync("update", "Update", steps);
         ShowMessage(ok ? "Update complete." : "Update failed — see the Update tab.", !ok);
         if (ok) Reload();
     }
 
-    /// <summary>Lucy.py "Rebuild": pixi run build, then pixi run panel-install.</summary>
+    /// <summary>Lucy.py "Rebuild": install.py build-only, which builds the installed modules.</summary>
     private async Task RebuildAsync()
     {
         if (!await EnsureStoppedForTask("Rebuild")) return;
-        var pixi = Tooling.PixiPath();
-        if (pixi == null)
+        var python = await Tooling.FindPythonAsync();
+        if (!python.Found)
         {
-            Dialogs.Error("pixi not found", "Run Update to reinstall pixi.");
+            Dialogs.Error("Python not found", "Python 3 is needed to run install.py. Reinstall it, or run the installer again (Lucy.exe --install).");
             return;
         }
         var ok = await Engine.RunTaskAsync("rebuild", "Rebuild", new (string, string[], IDictionary<string, string>?)[]
         {
-            (pixi, new[] { "run", "build" }, null),
-            (pixi, new[] { "run", "panel-install" }, null),
+            (python.Path!, new[] { Workspace.InstallScript, "build-only" }, new Dictionary<string, string>
+            {
+                ["LUCY_PIXI_AUTO_UPGRADE"] = "1",
+                [FirmwareToolchain.SkipEnv] = "1",
+            }),
         });
         ShowMessage(ok ? "Rebuild complete." : "Rebuild failed — see the Rebuild tab.", !ok);
         if (ok) Reload();

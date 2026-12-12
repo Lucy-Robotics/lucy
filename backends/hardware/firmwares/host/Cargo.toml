@@ -1,9 +1,9 @@
 [[bin]]
-name = "linux-bridge"
+name = "host-firmware"
 path = "src/main.rs"
 
 [package]
-name = "linux-bridge"
+name = "host-firmware"
 version = "0.1.0"
 edition = "2024"
 
