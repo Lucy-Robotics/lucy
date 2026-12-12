@@ -32,7 +32,7 @@ function addonPackages(): Plugin {
   };
 }
 
-const SELECTION = fileURLToPath(new URL("../workspace/config/modules.json.local", import.meta.url));
+const SELECTION = fileURLToPath(new URL("../workspace/config/module_selection.json", import.meta.url));
 const MODULE_GLOB = "addons/*/panel/index.tsx";
 
 /** Modules whose panel to build: LUCY_PANEL_MODULES (comma list), else the modules install.py saved, else all. */

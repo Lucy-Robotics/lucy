@@ -103,7 +103,7 @@ def test_minimal_build_skips_firmware_and_writes_colcon_defaults(tmp_path, monke
 
 
 def test_launcher_hides_packages_of_unselected_modules(tmp_path, monkeypatch):
-    selection = tmp_path / "modules.json.local"
+    selection = tmp_path / "module_selection.json"
     monkeypatch.setattr(package.constants, "MODULE_SELECTION_FILE", selection)
     gazebo = {"id": "gazebo", "requires_module": "gazebo"}
     assert package._pkg_visible(gazebo, dev_mode=False)

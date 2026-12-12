@@ -15,7 +15,7 @@ public sealed class Workspace
     public string PidFile => Path.Combine(Root, ".lucy_launcher.pid");
     public string InstallProfile => Path.Combine(ConfigDir, "install.profile.json");
     /// <summary>The modules install.py built (workspace/scripts/module_selection.py); missing means all.</summary>
-    public string ModuleSelection => Path.Combine(ConfigDir, "modules.json.local");
+    public string ModuleSelection => Path.Combine(ConfigDir, "module_selection.json");
     public string ControlPanelDir => Path.Combine(Root, "control_panel");
 
     /// <summary>A lucy clone (pixi.toml + workspace/install.py).</summary>
