@@ -116,7 +116,7 @@ libgl-devel = "*"
 scripts = ["install/setup.bash", "workspace/scripts/dds_env.sh"]
 env = { GZ_SIM_SYSTEM_PLUGIN_PATH = "$CONDA_PREFIX/lib" }
 
-# Linux overrides unix activation (does not merge) — repeat setup.bash here.
+# Linux overrides unix activation (does not merge), so repeat setup.bash here.
 [target.linux.activation]
 scripts = ["install/setup.bash", "workspace/scripts/dds_env.sh", "workspace/scripts/gz_rendering_env.sh"]
 env = { GZ_SIM_SYSTEM_PLUGIN_PATH = "$CONDA_PREFIX/lib" }
@@ -141,7 +141,7 @@ ros-jazzy-backward-ros = "*"
 # Robot descriptions are xacro; Gazebo used to bring it in.
 ros-jazzy-xacro = "*"
 
-# RealSense is not a Pixi dependency — build locally when needed:
+# RealSense is not a Pixi dependency. Build it locally when needed:
 #   ./workspace/scripts/build_local_realsense.sh  (or LUCY_BUILD_REALSENSE=1 python3 workspace/install.py)
 
 [feature.core.target.osx-arm64.dependencies]
