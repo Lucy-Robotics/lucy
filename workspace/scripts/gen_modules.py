@@ -29,7 +29,7 @@ END = "# <<< generated"
 SKIP_DIRS = {".git", ".pixi", "build", "install", "log", "node_modules"}
 DEFAULT_MODULES = Path("workspace/config/default_modules.json")
 BASE_FEATURES = ["build", "panel", "dev", "launcher"]
-ENVIRONMENTS = {"minimal": [], "default": ["hardware", "video_stream"]}
+ENVIRONMENTS = {"minimal": ["cli"], "default": ["cli", "hardware", "video_stream"]}
 SOLVE_GROUP = "lucy"
 TYPES = {"backends": "backend", "firmwares": "firmware", "drivers": "driver", "addons": "addon", "robots": "robot"}
 

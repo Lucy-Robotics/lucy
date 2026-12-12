@@ -199,7 +199,7 @@
         "lucy_cli"
       ],
       "panel": false,
-      "pixi_feature": false
+      "pixi_feature": true
     },
     {
       "id": "poses",
@@ -352,7 +352,8 @@
     {
       "name": "minimal",
       "features": [
-        "core"
+        "core",
+        "cli"
       ]
     },
     {
@@ -360,6 +361,7 @@
       "features": [
         "core",
         "hardware",
+        "cli",
         "video_stream"
       ]
     },
@@ -369,6 +371,7 @@
         "core",
         "gazebo",
         "hardware",
+        "cli",
         "ros_gui",
         "video_stream"
       ]
