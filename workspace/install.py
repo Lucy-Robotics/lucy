@@ -838,7 +838,7 @@ def setup_firmware_toolchain(
     """Install the Rust/RP2040 toolchain into the Pixi env (idempotent).
 
     Runs ``pixi run firmware-setup`` before the colcon build, which compiles the host
-    firmwares (linux, mcu_bridge) and the rp2040 image, so an update never leaves a stale
+    firmwares (linux_bridge, mcu_bridge) and the rp2040 image, so an update never leaves a stale
     bridge talking an old protocol to freshly flashed boards. Without the toolchain colcon
     skips those packages with a warning. Skip with ``LUCY_SKIP_FIRMWARE_SETUP=1``.
     """

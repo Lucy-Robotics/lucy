@@ -36,7 +36,7 @@ Joints without `virtual_pin` are treated as passive/unmapped for actuator output
 
 Internal command/state interface uses joint-space **radians**. On `write()`, the
 plugin updates POSIX SHM (`ActuatorSharedState` / `JointTable`) with **`f32`
-radians** and bumps `command_seq` for host consumers (`firmwares/linux`,
+radians** and bumps `command_seq` for host consumers (`firmwares/linux_bridge`,
 host↔MCU bridge in [backends/hardware](../../backends/hardware/)), not ROS topics or micro-ROS.
 
 - default initialization from calibration / `default`

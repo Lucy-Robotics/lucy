@@ -12,12 +12,12 @@ from launcher import package  # noqa: E402
 
 CAT = {
     "modules": [
-        {"id": "core", "dependencies": [], "packages": ["lucy_msgs"], "pixi_feature": True},
-        {"id": "emulator", "dependencies": ["core"], "packages": [], "pixi_feature": False},
-        {"id": "gazebo", "dependencies": ["core"], "packages": [], "pixi_feature": True},
-        {"id": "hardware", "dependencies": ["core"], "packages": ["lucy_linux_bridge"], "pixi_feature": True},
-        {"id": "teleop", "dependencies": ["core", "emulator"], "packages": [], "pixi_feature": False},
-        {"id": "cli", "dependencies": ["core"], "packages": ["lucy_cli"], "pixi_feature": False},
+        {"id": "core", "requires": [], "packages": ["lucy_msgs"], "pixi_feature": True},
+        {"id": "emulator", "requires": ["core"], "packages": [], "pixi_feature": False},
+        {"id": "gazebo", "requires": ["core"], "packages": [], "pixi_feature": True},
+        {"id": "hardware", "requires": ["core"], "packages": ["lucy_linux_bridge"], "pixi_feature": True},
+        {"id": "teleop", "requires": ["core", "emulator"], "packages": [], "pixi_feature": False},
+        {"id": "cli", "requires": ["core"], "packages": ["lucy_cli"], "pixi_feature": False},
     ],
     "environments": [
         {"name": "minimal", "features": ["core"]},
@@ -128,3 +128,22 @@ def test_a_profile_is_the_portal_defaults_plus_its_environment():
     assert ms.profile("default", cat) == ms.module_ids(cat)
     with pytest.raises(ValueError):
         ms.profile("nope", cat)
+
+
+def test_a_when_requirement_comes_once_its_module_is_in():
+    cat = {"modules": [
+        {"id": "core", "requires": []},
+        {"id": "hardware", "requires": ["core"]},
+        {"id": "bridge", "requires": ["core", "hardware"]},
+        {"id": "arm", "requires": ["core"], "when": {"hardware": ["bridge"]}},
+    ]}
+    assert ms.resolve(["arm"], cat) == ["core", "arm"]
+    assert ms.resolve(["arm", "hardware"], cat) == ["core", "hardware", "bridge", "arm"]
+    assert ms.required_by("bridge", ["core", "hardware", "bridge", "arm"], cat) == ["arm"]
+
+
+def test_a_robot_brings_its_firmware_and_drivers_only_with_hardware():
+    cat = ms.catalog()
+    assert ms.resolve(["so_arm101_urdf"], cat) == ["core", "so_arm101_urdf"]
+    assert ms.resolve(["so_arm101_urdf", "hardware"], cat) == [
+        "core", "hardware", "linux_bridge", "feetech", "serial", "so_arm101_urdf"]

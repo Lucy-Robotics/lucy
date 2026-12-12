@@ -26,7 +26,7 @@ log = get_logger()
 FIRMWARE_ROOT = Path(__file__).resolve().parents[2] / "backends" / "hardware"
 # Not compiling yet (see the TODO in firmwares/rp2040/build.rs).
 SKIPPED_CRATES = {"builder"}
-HOST_FIRMWARES = ["linux", "mcu_bridge"]
+HOST_FIRMWARES = ["linux_bridge", "mcu_bridge"]
 # arduino_mega stays out: its target/lucy holds the config pipeline's generated tables.
 CLEAN_ONLY_FIRMWARES = ["rp2040"]
 

@@ -6,7 +6,7 @@ Designed to be zero-touch under Pixi:
 
     pixi run firmware-setup
 
-Installs rustup + thumbv6m-none-eabi + elf2uf2-rs into the **active Pixi env**
+Installs rustup, and for the rp2040 firmware module thumbv6m-none-eabi + elf2uf2-rs, into the **active Pixi env**
 (``$CONDA_PREFIX/cargo`` + ``$CONDA_PREFIX/rustup``). No sudo for the toolchain.
 ``. "$HOME/.cargo/env"`` is not required. elf2uf2 is built without serial.
 
@@ -28,6 +28,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
+import module_selection
 from firmware_cargo_env import configure_cargo_homes
 from firmware_cargo_env import is_windows
 from firmware_cargo_env import require_pixi_env
@@ -181,33 +182,41 @@ def main() -> None:
 
     subprocess.run(["rustup", "default", "stable"], check=False, capture_output=True)
 
+    rp2040 = "rp2040" in module_selection.selected()
     log.step(2, 4, "Installing thumbv6m-none-eabi target...")
-    try:
-        subprocess.run(
-            ["rustup", "target", "add", "thumbv6m-none-eabi"],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-        log.ok("ARM Cortex-M0+ target installed")
-    except subprocess.CalledProcessError as e:
-        log.error(f"Failed to install target: {e.stderr}")
-        sys.exit(1)
+    if not rp2040:
+        log.info("   rp2040 firmware not installed: skipped")
+    else:
+        try:
+            subprocess.run(
+                ["rustup", "target", "add", "thumbv6m-none-eabi"],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            log.ok("ARM Cortex-M0+ target installed")
+        except subprocess.CalledProcessError as e:
+            log.error(f"Failed to install target: {e.stderr}")
+            sys.exit(1)
 
     log.step(3, 4, "Installing elf2uf2-rs...")
-    try:
-        install_elf2uf2()
-    except subprocess.CalledProcessError as e:
-        log.error(f"Failed to install elf2uf2-rs: {e}")
-        sys.exit(1)
+    if not rp2040:
+        log.info("   rp2040 firmware not installed: skipped")
+    else:
+        try:
+            install_elf2uf2()
+        except subprocess.CalledProcessError as e:
+            log.error(f"Failed to install elf2uf2-rs: {e}")
+            sys.exit(1)
 
     log.step(4, 4, "Verifying installation...")
     checks: list[tuple[str, list[str] | None]] = [
         ("rustc", ["rustc", "--version"]),
         ("cargo", ["cargo", "--version"]),
-        # elf2uf2-rs 2.x has no --version flag; presence + --help is enough.
-        ("elf2uf2-rs", None),
     ]
+    if rp2040:
+        # elf2uf2-rs 2.x has no --version flag; presence + --help is enough.
+        checks.append(("elf2uf2-rs", None))
     all_ok = True
     for name, cmd in checks:
         binary = cargo_bin / (f"{name}.exe" if is_windows() else name)

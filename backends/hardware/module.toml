@@ -1,11 +1,11 @@
-[feature.dependencies]
+[pixi.dependencies]
 # rustup supplies the toolchain; conda-forge has no thumbv6m-none-eabi rust-std (checked 2026-09-09).
 python = ">=3.10"             # for setup/flash scripts
 pyserial = "*"                # serial port detection and communication
 requests = "*"                # for rustup automatic download (if needed)
 # No boost-cpp here (conflicts with RoboStack libboost).
 
-[feature.tasks]
+[pixi.tasks]
 # Zero-touch: installs rustup+elf2uf2 into $CONDA_PREFIX/{cargo,rustup}.
 # firmware_cargo_env.py points cargo/rustc at that layout (multi-platform).
 firmware-setup = "python workspace/scripts/firmware_setup.py"
@@ -25,6 +25,6 @@ firmware-flash-mega = { cmd = "python workspace/scripts/firmware_flash_mega.py",
 firmware-clean = "python workspace/scripts/firmware_cargo_each.py clean"
 firmware-test = { cmd = "python workspace/scripts/firmware_cargo_each.py test", depends-on = ["firmware-setup"] }
 
-[feature.target.linux.dependencies]
-# serialport (firmwares/linux + mcu_bridge) links libudev via pkg-config.
+[pixi.target.linux.dependencies]
+# serialport (firmwares/linux_bridge + mcu_bridge) links libudev via pkg-config.
 libudev = "*"

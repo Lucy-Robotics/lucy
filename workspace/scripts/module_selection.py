@@ -29,19 +29,34 @@ def module_ids(cat: dict) -> List[str]:
     return [m["id"] for m in cat["modules"]]
 
 
+# Firmwares and drivers are not chosen: they follow the robots and backends that require them.
+FOLLOWERS = {"firmware", "driver"}
+
+
 def resolve(requested: Iterable[str], cat: dict) -> List[str]:
-    """The requested modules, core and their dependencies, in catalog order."""
+    """The requested modules, core and what they require, in catalog order."""
     by_id = {m["id"]: m for m in cat["modules"]}
     unknown = sorted(set(requested) - set(by_id))
     if unknown:
         raise ValueError(f"unknown module(s) {', '.join(unknown)}; known: {', '.join(by_id)}")
     chosen, todo = set(), ["core", *requested]
     while todo:
-        mid = todo.pop()
-        if mid not in chosen:
-            chosen.add(mid)
-            todo.extend(by_id[mid]["dependencies"])
+        while todo:
+            mid = todo.pop()
+            if mid not in chosen:
+                chosen.add(mid)
+                todo.extend(by_id[mid]["requires"])
+        todo = [t for mid in chosen for cond, targets in by_id[mid].get("when", {}).items()
+                if cond in chosen for t in targets if t not in chosen]
     return [mid for mid in by_id if mid in chosen]
+
+
+def required_by(module: str, selection: Iterable[str], cat: dict) -> List[str]:
+    """The modules of `selection` that require `module`, directly or once their [when] module is in."""
+    by_id = {m["id"]: m for m in cat["modules"]}
+    picked = set(selection)
+    return [mid for mid in by_id if mid in picked and (module in by_id[mid]["requires"] or any(
+        cond in picked and module in targets for cond, targets in by_id[mid].get("when", {}).items()))]
 
 
 def parse_list(text: str) -> List[str]:

@@ -45,16 +45,18 @@ def change_modules(add: list[str], remove: list[str]) -> int:
         return 2
     cat = module_selection.catalog(ROOT)
     current = module_selection.selected(ROOT, cat)
+    types = {m["id"]: m["module_type"] for m in cat["modules"]}
     try:
-        wanted = module_selection.resolve([m for m in current + add if m not in remove], cat)
-        module_selection.resolve(remove, cat)
+        module_selection.resolve(add + remove, cat)
+        # Firmwares and drivers come back through what requires them, so removing hardware drops them.
+        chosen = [m for m in current if types[m] not in module_selection.FOLLOWERS] + add
+        wanted = module_selection.resolve([m for m in chosen if m not in remove], cat)
     except ValueError as exc:
         print(f"lucy: {exc}", file=sys.stderr)
         return 2
     kept = [m for m in remove if m in wanted]
     if kept:
-        by_id = {m["id"]: m for m in cat["modules"]}
-        needed_by = sorted(m for m in wanted if set(kept) & set(by_id[m]["dependencies"]))
+        needed_by = sorted({n for k in kept for n in module_selection.required_by(k, wanted, cat)})
         print(f"lucy: cannot remove {', '.join(kept)}: needed by {', '.join(needed_by) or 'Lucy'}",
               file=sys.stderr)
         return 2

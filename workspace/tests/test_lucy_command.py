@@ -85,3 +85,12 @@ def test_no_command_opens_the_control_center(monkeypatch):
     monkeypatch.setattr(lucy_cli, "run", lambda cmd, env=None: ran.append(cmd) or 0)
     assert lucy_cli.main([]) == 0 and lucy_cli.main(["-ws", "1"]) == 0
     assert ran[0][-1].endswith("Lucy.py") and ran[1][-2:] == ["-ws", "1"]
+
+
+def test_removing_hardware_drops_the_firmwares_and_drivers_it_brought(clone, capsys):
+    root, calls = clone
+    _select(root, ["core", "hardware", "linux_bridge", "feetech", "serial", "so_arm101_urdf"])
+    assert lucy_cli.main(["remove", "feetech"]) == 2
+    assert "cannot remove feetech: needed by linux_bridge" in capsys.readouterr().err
+    assert lucy_cli.main(["remove", "hardware"]) == 0
+    assert calls == [["--modules", "core,so_arm101_urdf"]]
