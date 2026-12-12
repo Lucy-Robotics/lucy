@@ -45,7 +45,7 @@ def clone(tmp_path, monkeypatch):
 
 
 def _select(root, picks):
-    (root / "workspace" / "config" / "modules.json.local").write_text(json.dumps({"picked": picks, "modules": picks}))
+    (root / "workspace" / "config" / "module_selection.json").write_text(json.dumps({"picked": picks, "modules": picks}))
 
 
 def test_add_picks_a_module_and_install_installs_the_selection(clone):
@@ -100,7 +100,7 @@ def test_removing_hardware_drops_the_firmwares_and_drivers_it_brought(clone, cap
 
 def test_a_selection_saved_without_picks_picks_all_but_firmwares_and_drivers(clone):
     root, calls = clone
-    (root / "workspace" / "config" / "modules.json.local").write_text(json.dumps(
+    (root / "workspace" / "config" / "module_selection.json").write_text(json.dumps(
         {"modules": ["core", "hardware", "linux_bridge", "feetech", "serial", "so_arm101_urdf"]}))
     assert lucy_cli.main(["remove", "hardware"]) == 0
     assert calls == [["--modules", "core,so_arm101_urdf"]]
