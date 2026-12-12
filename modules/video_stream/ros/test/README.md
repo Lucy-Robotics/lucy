@@ -29,13 +29,13 @@ pixi run colcon test-result --verbose
 **Single file:**
 
 ```bash
-python3 -m pytest modules/features/video_stream/test/test_camera_publisher.py -v
+python3 -m pytest modules/video_stream/ros/test/test_camera_publisher.py -v
 ```
 
 **Single test case:**
 
 ```bash
-python3 -m pytest modules/features/video_stream/test/test_camera_publisher.py::TestCameraPublisher::test_camera_detection_webcamproduct -v
+python3 -m pytest modules/video_stream/ros/test/test_camera_publisher.py::TestCameraPublisher::test_camera_detection_webcamproduct -v
 ```
 
 Run them in `pixi run shell` so `install/setup.bash` is sourced.

@@ -2,7 +2,7 @@
 
 This package provides a command-line interface for interacting with Lucy.
 
-It is an optional module of the Lucy repo (`modules/features/cli`, package `lucy_cli`).
+It is an optional module of the Lucy repo (`modules/cli/ros`, package `lucy_cli`).
 
 ## Installation
 

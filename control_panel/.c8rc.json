@@ -1,8 +1,8 @@
 {
   "all": true,
   "allowExternal": true,
-  "src": [".", "../modules/features"],
-  "include": ["**/control_panel/src/**/*.ts", "**/control_panel/src/**/*.tsx", "**/modules/features/*/panel/*.ts", "**/modules/features/*/panel/*.tsx"],
+  "src": [".", "../modules"],
+  "include": ["**/control_panel/src/**/*.ts", "**/control_panel/src/**/*.tsx", "**/modules/*/panel/*.ts", "**/modules/*/panel/*.tsx"],
   "exclude": ["**/control_panel/src/**/*.d.ts", "**/control_panel/src/Constants/*Types.ts", "**/test/**"],
   "reporter": ["lcov", "text"]
 }

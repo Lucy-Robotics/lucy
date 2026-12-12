@@ -54,7 +54,7 @@ ros2 launch lucy_bringup lucy.launch.py backend:=hardware domain_id:=3
 - Ubuntu 24.04 on NVIDIA Jetson AGX Orin
 - tmux
 - Two RP2040 controllers connected via USB
-- Intel RealSense D435i camera (see [REALSENSE.md](../../modules/features/video_stream/ros/REALSENSE.md) for details)
+- Intel RealSense D435i camera (see [REALSENSE.md](../../modules/video_stream/ros/REALSENSE.md) for details)
 
 ## Troubleshooting
 
@@ -111,7 +111,7 @@ The Lucy robot uses an **Intel RealSense D435i** stereo depth camera for vision 
 
 **Topics:** All camera topics are published under `/realsense/` namespace.
 
-For complete documentation, installation instructions, troubleshooting, and usage examples, see **[REALSENSE.md](../../modules/features/video_stream/ros/REALSENSE.md)**.
+For complete documentation, installation instructions, troubleshooting, and usage examples, see **[REALSENSE.md](../../modules/video_stream/ros/REALSENSE.md)**.
 
 ## License
 

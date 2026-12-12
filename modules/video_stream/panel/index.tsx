@@ -4,7 +4,7 @@
  */
 
 import { VideoCameraOutlined } from '@ant-design/icons';
-import type { PanelFeature } from '@panel/features/panelFeatures.ts';
+import type { PanelModule } from '@panel/features/panelModules.ts';
 import { useCloseOnRosDisconnect } from '@panel/hooks/useCloseOnRosDisconnect.ts';
 import { usePersistentBoolean } from '@panel/hooks/usePersistentBoolean.ts';
 import { StreamPlayerModal } from './StreamPlayerModal.tsx';
@@ -30,4 +30,4 @@ function useWindow() {
     };
 }
 
-export default { useWindow } satisfies PanelFeature;
+export default { useWindow } satisfies PanelModule;

@@ -72,7 +72,7 @@ jobs:
             panel:
               - *shared
               - control_panel/**
-              - modules/features/*/panel/**
+              - modules/*/panel/**
             firmware:
               - *shared
               - backends/hardware/**
@@ -155,9 +155,9 @@ jobs:
       - run: corepack yarn@4.18.0 lint
       - run: corepack yarn@4.18.0 build
       - run: corepack yarn@4.18.0 coverage
-      - name: Build and test without the optional features
+      - name: Build and test without the optional modules
         run: |
-          rm -rf ../modules/features/*/panel
+          rm -rf ../modules/*/panel
           corepack yarn@4.18.0 build
           corepack yarn@4.18.0 test
 
