@@ -93,14 +93,15 @@ def wait_for_previous_stack(ros: Ros) -> None:
 
 def main() -> int:
     robot = sys.argv[1] if len(sys.argv) > 1 else "inmoov_urdf"
+    launch_args = " ".join([f"robot_package:={robot}", *sys.argv[2:]])
     ros = Ros()
     procs: dict[str, subprocess.Popen] = {}
     try:
         wait_for_previous_stack(ros)
-        procs = {"core": start(f"core robot_package:={robot}")}
+        procs = {"core": start(f"core {launch_args}")}
         wait_for_port(ROSBRIDGE_PORT, procs)
         procs["control-panel"] = start("control-panel")
-        log(f"started pixi run core robot_package:={robot}, then pixi run control-panel")
+        log(f"started pixi run core {launch_args}, then pixi run control-panel")
         wait_for_stack(ros, procs)
         check_robot_identity(ros, robot)
         exercise_panel(ros, robot)
