@@ -58,7 +58,7 @@ jobs:
             ros:
               - *pixi
               - core/**
-              - modules/**
+              - addons/**
               - backends/**
               - robots/**
               - workspace/scripts/**
@@ -69,11 +69,11 @@ jobs:
             lint:
               - *shared
               - core/**
-              - modules/**
+              - addons/**
             panel:
               - *shared
               - control_panel/**
-              - modules/*/panel/**
+              - addons/*/panel/**
             firmware:
               - *shared
               - backends/hardware/**
@@ -162,9 +162,9 @@ jobs:
         run: |
           LUCY_PANEL_MODULES=poses corepack yarn@4.18.0 quickbuild
           ! grep -l mediapipe dist/assets/*.js
-      - name: Build and test without the optional modules
+      - name: Build and test without the addons
         run: |
-          rm -rf ../modules/*/panel
+          rm -rf ../addons/*/panel
           corepack yarn@4.18.0 build
           corepack yarn@4.18.0 test
 

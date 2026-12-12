@@ -2,7 +2,7 @@
   "all": true,
   "allowExternal": true,
   "src": [".", "../modules"],
-  "include": ["**/control_panel/src/**/*.ts", "**/control_panel/src/**/*.tsx", "**/modules/*/panel/*.ts", "**/modules/*/panel/*.tsx"],
+  "include": ["**/control_panel/src/**/*.ts", "**/control_panel/src/**/*.tsx", "**/addons/*/panel/*.ts", "**/addons/*/panel/*.tsx"],
   "exclude": ["**/control_panel/src/**/*.d.ts", "**/control_panel/src/Constants/*Types.ts", "**/test/**"],
   "reporter": ["lcov", "text"]
 }

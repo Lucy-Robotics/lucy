@@ -2,7 +2,7 @@
 """Generate the Pixi features and environments in pixi.toml, and workspace/config/modules.json,
 from the module manifests.
 
-A module is core/, or a folder of backends/, modules/ or robots/; its name, type and
+A module is core/, or a folder of backends/, addons/ or robots/; its name, type and
 description come from there. Only a module with dependencies has a manifest, `<folder>/lucy.toml`:
 `modules = [...]` lists the modules it
 needs besides core, and its `[feature...]` tables (system packages, tasks, activation) are copied
@@ -52,9 +52,9 @@ def package_name(package_xml: Path) -> str:
 
 
 def module_folders(root: Path) -> dict[str, tuple[str, Path | None]]:
-    """{id: (module type, folder)}: core/ and every folder of backends/, modules/ and robots/."""
+    """{id: (module type, folder)}: core/ and every folder of backends/, addons/ and robots/."""
     found = {"core": ("core", root / "core")} if (root / "core").is_dir() else {}
-    for parent, module_type in (("backends", "backend"), ("modules", "module"), ("robots", "robot")):
+    for parent, module_type in (("backends", "backend"), ("addons", "addon"), ("robots", "robot")):
         for folder in sorted(p for p in (root / parent).glob("*") if p.is_dir()):
             found[folder.name] = (module_type, folder)
     return found
@@ -108,7 +108,7 @@ def load_manifests(root: Path) -> list[dict]:
     orphans = sorted(set(packages.values()) - owned)
     if orphans:
         raise SystemExit(f"ROS packages outside every module: {orphans}. Move them into a module folder.")
-    order = ["core", "backend", "module", "robot"]
+    order = ["core", "backend", "addon", "robot"]
     return sorted(modules, key=lambda m: (order.index(m["module_type"]), m["id"]))
 
 

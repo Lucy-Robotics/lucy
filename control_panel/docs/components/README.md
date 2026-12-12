@@ -13,6 +13,6 @@ Shared UI components under `src/Components/`.
 | `ToggleSwitch` | Reusable boolean toggle |
 | `MovableModal` | Draggable modal container |
 
-## Optional modules
+## Addons
 
-Each `modules/<name>/panel/index.tsx` default-exports a `PanelModule` (see `src/features/panelModules.ts`) and is in the build only when its folder is. It imports panel code as `@panel/...` and the panel test helpers as `@panel-test/...`; `src/` never imports a feature. Tests go in `panel/test/*.test.ts`. Features: `video_stream`, the camera stream window; `teleop`, the HANDS webcam window that moves the joints from your hand; `poses`, saved poses and animations (POSES becomes STOP while one plays); `random`, the RANDOM pose button; `sensors`, the SENSORS page.
+Each `addons/<name>/panel/index.tsx` default-exports a `PanelModule` (see `src/features/panelModules.ts`) and is in the build only when its folder is. It imports panel code as `@panel/...` and the panel test helpers as `@panel-test/...`; `src/` never imports an addon. Tests go in `panel/test/*.test.ts`. Addons: `video_stream`, the camera stream window; `teleop`, the HANDS webcam window that moves the joints from your hand; `poses`, saved poses and animations (POSES becomes STOP while one plays); `random`, the RANDOM pose button; `sensors`, the SENSORS page.

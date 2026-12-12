@@ -43,12 +43,12 @@ def _repo(tmp_path):
     for mid in ("gazebo", "hardware"):
         (tmp_path / "backends" / mid).mkdir()
         (tmp_path / "backends" / mid / "lucy.toml").write_text(f'[feature.dependencies]\n{mid} = "*"\n')
-    feature = tmp_path / "modules" / "teleop"
-    (feature / "panel").mkdir(parents=True)
-    (feature / "panel" / "index.tsx").write_text("")
-    (feature / "lucy.toml").write_text('modules = ["gazebo"]\n')
-    (tmp_path / "modules" / "video_stream").mkdir()
-    (tmp_path / "modules" / "video_stream" / "lucy.toml").write_text('[feature.dependencies]\ngst = "*"\n')
+    addon = tmp_path / "addons" / "teleop"
+    (addon / "panel").mkdir(parents=True)
+    (addon / "panel" / "index.tsx").write_text("")
+    (addon / "lucy.toml").write_text('modules = ["gazebo"]\n')
+    (tmp_path / "addons" / "video_stream").mkdir()
+    (tmp_path / "addons" / "video_stream" / "lucy.toml").write_text('[feature.dependencies]\ngst = "*"\n')
     robot = tmp_path / "robots" / "arm"
     robot.mkdir(parents=True)
     (robot / "package.xml").write_text("<package><name>arm</name><description>\n  An\n  arm.</description></package>")
@@ -81,7 +81,7 @@ def test_manifests_become_features_environments_and_modules_json(tmp_path):
     assert by_id["core"]["packages"] == ["lucy_msgs"] and by_id["core"]["dependencies"] == []
     assert by_id["core"]["description"] == "The essential packages." and by_id["core"]["module_type"] == "core"
     assert by_id["teleop"] == {
-        "id": "teleop", "name": "teleop", "description": "", "module_type": "module",
+        "id": "teleop", "name": "teleop", "description": "", "module_type": "addon",
         "dependencies": ["core", "gazebo"], "default": True, "packages": [], "panel": True, "pixi_feature": False,
     }
     assert by_id["arm"]["description"] == "An arm." and by_id["arm"]["module_type"] == "robot"
@@ -103,7 +103,7 @@ def test_a_ros_package_outside_every_module_is_an_error(tmp_path):
 def test_a_manifest_holds_only_dependencies(tmp_path):
     gen = _module()
     repo = _repo(tmp_path)
-    (repo / "modules" / "teleop" / "lucy.toml").write_text('name = "Teleop"\n')
+    (repo / "addons" / "teleop" / "lucy.toml").write_text('name = "Teleop"\n')
     with pytest.raises(SystemExit, match="only"):
         gen.outputs(repo)
 
