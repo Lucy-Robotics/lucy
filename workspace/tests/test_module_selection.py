@@ -113,4 +113,4 @@ def test_hardware_sets_up_the_firmware_toolchain_in_the_selected_environment(tmp
     install.build_workspace(tmp_path, lambda cmd, **k: calls.append(cmd) or 0, log=lambda m: None,
                             modules=["core", "hardware"])
     install.os.environ.pop("COLCON_DEFAULTS_FILE", None)
-    assert calls[0] == ["pixi", "run", "-e", "minimal", "firmware-setup"]
+    assert calls[0] == ["pixi", "run", "-e", "minimal-hardware", "firmware-setup"]
