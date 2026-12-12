@@ -46,8 +46,8 @@ public class FirmwareToolchainTests
     public void PathsMatchFirmwareCargoEnv()
     {
         var ws = new Workspace(@"C:\Lucy");
-        Assert.Equal(@"C:\Lucy\.pixi\envs\default\cargo", FirmwareToolchain.CargoHome(ws));
-        Assert.Equal(@"C:\Lucy\.pixi\envs\default\rustup", FirmwareToolchain.RustupHome(ws));
+        Assert.Equal(@"C:\Lucy\.pixi\envs\full\cargo", FirmwareToolchain.CargoHome(ws));
+        Assert.Equal(@"C:\Lucy\.pixi\envs\full\rustup", FirmwareToolchain.RustupHome(ws));
     }
 
     [Fact]
