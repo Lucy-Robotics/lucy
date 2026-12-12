@@ -68,10 +68,10 @@ def test_manifests_become_features_environments_and_modules_json(tmp_path):
     assert pixi["target"]["unix"]["activation"] == {"scripts": []}
     assert "stale" not in out["pixi.toml"] and "# keep me" in out["pixi.toml"]
     envs = pixi["environments"]
-    assert list(envs) == ["minimal", "minimal-hardware", "default"]
+    assert list(envs) == ["minimal", "default", "full"]
     assert envs["minimal"]["features"][:2] == ["core", "build"]
-    assert envs["minimal-hardware"]["features"][:3] == ["core", "hardware", "video_stream"]
-    assert envs["default"]["features"][:3] == ["core", "gazebo", "hardware"]
+    assert envs["default"]["features"][:3] == ["core", "hardware", "video_stream"]
+    assert envs["full"]["features"][:3] == ["core", "gazebo", "hardware"]
     assert {e["solve-group"] for e in envs.values()} == {"lucy"}
 
     data = json.loads(out["modules.json"])
@@ -86,8 +86,8 @@ def test_manifests_become_features_environments_and_modules_json(tmp_path):
     assert by_id["arm"]["description"] == "An arm." and by_id["arm"]["module_type"] == "robot"
     assert by_id["gazebo"]["module_type"] == "backend" and not by_id["gazebo"]["default"]
     assert data["environments"] == [{"name": "minimal", "features": ["core"]},
-                                    {"name": "minimal-hardware", "features": ["core", "hardware", "video_stream"]},
-                                    {"name": "default", "features": ["core", "gazebo", "hardware", "video_stream"]}]
+                                    {"name": "default", "features": ["core", "hardware", "video_stream"]},
+                                    {"name": "full", "features": ["core", "gazebo", "hardware", "video_stream"]}]
 
 
 def test_a_ros_package_outside_every_module_is_an_error(tmp_path):

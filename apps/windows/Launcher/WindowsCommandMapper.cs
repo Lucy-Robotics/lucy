@@ -79,10 +79,10 @@ public static class WindowsCommandMapper
         return p.IsTool && mode == ConsoleMode.NewWindow ? PauseOnExit(plan) : plan;
     }
 
-    /// <summary>`pixi run|shell` in the workspace's Pixi environment; `default` needs no -e.</summary>
+    /// <summary>`pixi run|shell` in the workspace's Pixi environment.</summary>
     public static LaunchPlan InEnvironment(LaunchPlan plan, string env)
     {
-        if (env == "default" || plan.Arguments.Count == 0 || plan.Arguments[0] is not ("run" or "shell")) return plan;
+        if (plan.Arguments.Count == 0 || plan.Arguments[0] is not ("run" or "shell")) return plan;
         var args = plan.Arguments.Take(1).Concat(new[] { "-e", env }).Concat(plan.Arguments.Skip(1)).ToList();
         return plan with { Arguments = args, Display = plan.Display.Replace("pixi " + plan.Arguments[0], "pixi " + CommandLine.Join(args.Take(3))) };
     }

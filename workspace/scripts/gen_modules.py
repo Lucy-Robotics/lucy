@@ -30,9 +30,9 @@ SKIP_DIRS = {".git", ".pixi", "build", "install", "log", "node_modules"}
 DEFAULT_MODULES = Path("workspace/config/default_modules.json")
 # Task-only features every environment carries.
 BASE_FEATURES = ["build", "panel", "dev", "launcher"]
-# Module features of each environment besides core, smallest first. `default` (`pixi run`
-# without -e, what installs made before modules use) is the full one, with every module.
-ENVIRONMENTS = {"minimal": [], "minimal-hardware": ["hardware", "video_stream"]}
+# Module features of each environment besides core, smallest first; `full` holds every module.
+# Cameras come with real robots, so `default` has video_stream next to hardware.
+ENVIRONMENTS = {"minimal": [], "default": ["hardware", "video_stream"]}
 SOLVE_GROUP = "lucy"
 
 
@@ -130,7 +130,7 @@ def environments(modules: list[dict]) -> dict[str, list[str]]:
         if set(ids) - set(with_feature):
             raise SystemExit(f"environment {name}: no Pixi feature for {sorted(set(ids) - set(with_feature))}")
     envs = {n: [i for i in with_feature if i == "core" or i in ids] for n, ids in ENVIRONMENTS.items()}
-    return {**envs, "default": with_feature}
+    return {**envs, "full": with_feature}
 
 
 def pixi_block(modules: list[dict]) -> str:

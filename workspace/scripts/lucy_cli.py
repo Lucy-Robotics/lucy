@@ -75,7 +75,7 @@ def list_modules() -> int:
 
 def doctor() -> int:
     env = module_selection.current_environment(ROOT)
-    return run(["pixi", "run", *([] if env == "default" else ["-e", env]), "doctor"])
+    return run(["pixi", "run", "-e", env, "doctor"])
 
 
 def update() -> int:

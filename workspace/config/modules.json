@@ -185,7 +185,7 @@
       ]
     },
     {
-      "name": "minimal-hardware",
+      "name": "default",
       "features": [
         "core",
         "hardware",
@@ -193,7 +193,7 @@
       ]
     },
     {
-      "name": "default",
+      "name": "full",
       "features": [
         "core",
         "gazebo",

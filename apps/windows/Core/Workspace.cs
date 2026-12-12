@@ -39,7 +39,7 @@ public sealed class Workspace
 
     /// <summary>The Pixi environment holding the installed modules: `pixi run -e` it, as launch_lucy.sh does.</summary>
     public string PixiEnvironment => ReadModuleSelection("environment") is { ValueKind: System.Text.Json.JsonValueKind.String } e
-        ? e.GetString()! : "default";
+        ? e.GetString()! : "full";
 
     public bool HasModule(string id) => ReadModuleSelection("modules") is not { ValueKind: System.Text.Json.JsonValueKind.Array } m
         || m.EnumerateArray().Any(e => e.ValueKind == System.Text.Json.JsonValueKind.String && e.GetString() == id);

@@ -225,6 +225,6 @@ gstreamer = "*"
 
 [environments]
 minimal = { features = ["core", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
-minimal-hardware = { features = ["core", "hardware", "video_stream", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
-default = { features = ["core", "gazebo", "hardware", "video_stream", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
+default = { features = ["core", "hardware", "video_stream", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
+full = { features = ["core", "gazebo", "hardware", "video_stream", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 # <<< generated

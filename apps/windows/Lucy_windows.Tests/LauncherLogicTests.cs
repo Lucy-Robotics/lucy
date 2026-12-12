@@ -199,7 +199,7 @@ public class CommandMapperTests
     {
         var plan = WindowsCommandMapper.ForPackage(TestData.Configs().Single(p => p.Id == "control_panel"), Pixi);
         Assert.Equal(new[] { "run", "-e", "minimal", "panel-dev" }, WindowsCommandMapper.InEnvironment(plan, "minimal").Arguments);
-        Assert.Same(plan, WindowsCommandMapper.InEnvironment(plan, "default"));
+        Assert.Equal(new[] { "run", "-e", "full", "panel-dev" }, WindowsCommandMapper.InEnvironment(plan, "full").Arguments);
     }
 
     [Fact]
