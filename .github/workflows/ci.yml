@@ -54,7 +54,7 @@ jobs:
               - *shared
               - pixi.toml
               - pixi.lock
-              - '**/module.toml'
+              - '**/lucy.toml'
             ros:
               - *pixi
               - core/**
