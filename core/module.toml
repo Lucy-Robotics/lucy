@@ -1,4 +1,4 @@
-[feature.dependencies]
+[pixi.dependencies]
 # Pin distro mutex so all RoboStack packages come from the same rebuild cycle.
 # See: https://github.com/RoboStack/ros-jazzy/issues/125
 ros2-distro-mutex = ">=0.21,<0.22"
@@ -14,23 +14,23 @@ ros-jazzy-xacro = "*"
 # RealSense is not a Pixi dependency — build locally when needed:
 #   ./workspace/scripts/build_local_realsense.sh  (or LUCY_BUILD_REALSENSE=1 python3 workspace/install.py)
 
-[feature.target.osx-arm64.dependencies]
+[pixi.target.osx-arm64.dependencies]
 pygraphviz = "*"
 lld = "*"
 ros-jazzy-rmw-cyclonedds-cpp = "*"
 
-[feature.target.osx-64.dependencies]
+[pixi.target.osx-64.dependencies]
 pygraphviz = "*"
 lld = "*"
 ros-jazzy-rmw-cyclonedds-cpp = "*"
 
-[feature.target.osx-arm64.activation]
+[pixi.target.osx-arm64.activation]
 env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFLAGS", CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER = "$PIXI_PROJECT_ROOT/workspace/scripts/macos/lld_cc.sh" }
 
-[feature.target.osx-64.activation]
+[pixi.target.osx-64.activation]
 env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFLAGS", CARGO_TARGET_X86_64_APPLE_DARWIN_LINKER = "$PIXI_PROJECT_ROOT/workspace/scripts/macos/lld_cc.sh" }
 
-[feature.target.win-64.dependencies]
+[pixi.target.win-64.dependencies]
 # Stands in for joint_state_broadcaster when no controller publishes /joint_states.
 # joint_state_publisher supplies it from the URDF (viewer only, not driveable).
 ros-jazzy-joint-state-publisher = "*"

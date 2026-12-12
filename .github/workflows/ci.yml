@@ -24,7 +24,7 @@ env:
   FIRMWARE_HOST_PACKAGES: >-
     common/communication common/core drivers/feetech common/host drivers/pwm
     drivers/pwm-servo common/security drivers/serial common/telemetry
-    firmwares/linux firmwares/mcu_bridge
+    firmwares/linux_bridge firmwares/mcu_bridge
 
 jobs:
   changes:
@@ -54,7 +54,7 @@ jobs:
               - *shared
               - pixi.toml
               - pixi.lock
-              - '**/lucy.toml'
+              - '**/module.toml'
             ros:
               - *pixi
               - core/**
@@ -138,7 +138,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install black==24.10.0
-      - run: black --check --diff core modules
+      - run: black --check --diff core addons
 
   panel:
     name: Control panel (lint, build, coverage)

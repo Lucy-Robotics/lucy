@@ -2,5 +2,6 @@
 name = "serial"
 version = "0.1.0"
 edition = "2024"
+description = "The serial channel bus servo drivers read and write through."
 
 [dependencies]

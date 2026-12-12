@@ -1,0 +1,2 @@
+[when.hardware]
+requires = ["linux_bridge"]

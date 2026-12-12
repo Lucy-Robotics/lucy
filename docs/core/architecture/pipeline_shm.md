@@ -22,7 +22,7 @@ flowchart LR
 |-------|---------|--------|
 | VALIDATE | yes | schema + URDF cross-check |
 | GENERATE | yes (incl. sim-only) | ros2_control xacro, `controllers.yaml`, per-board firmware YAML |
-| BUILD | skipped in sim-only | UF2 for Servo2040 and/or host `firmwares/linux` when that package exists |
+| BUILD | skipped in sim-only | UF2 for Servo2040 and/or host `firmwares/linux_bridge` when that package exists |
 | FLASH | skipped in sim-only / build_only | `picotool load` by `serial_id` (RP2040 only) |
 | RELOAD | yes | restart control so URDF + controllers reload |
 
@@ -89,7 +89,7 @@ ActuatorSharedState / JointTable  (alignas 64; N = MAX_ACTUATORS or const N)
 |------|--------|
 | Segment | `/{node_name}` (sanitised HI `node_name`) |
 | Angle encoding | **`f32` radians** in SHM; YAML / HI joint space also radians |
-| Host Feetech | `firmwares/linux` mmaps SHM → USB serial STS (SO-ARM101) |
+| Host Feetech | `firmwares/linux_bridge` mmaps SHM → USB serial STS (SO-ARM101) |
 | Servo2040 | Host↔MCU bridge carries commands; **UF2 never mmaps POSIX SHM** |
 | ABI | Nested Rust `JointTable<N>` vs flat C++ `ActuatorSharedState`: agree `N` |
 
