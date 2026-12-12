@@ -15,8 +15,8 @@ Usage:
     python workspace/install.py --modules gazebo,teleop
                                                  install only these modules (and core), no prompt
 
-The selection is saved in workspace/config/module_selection.json and kept by later runs; a
-clone without one has every module (workspace/config/modules.json lists them).
+The choice is saved in .lucy/config.json, what it resolves to in .lucy/installed.json, and
+later runs keep it; a clone without them has every module (workspace/config/modules.json lists them).
 
 Optional .env (repo root): DEV=true is developer mode (dev panel, no production panel build).
 

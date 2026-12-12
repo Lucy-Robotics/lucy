@@ -48,10 +48,11 @@ def test_the_smallest_environment_that_holds_the_selection(modules, env):
 def test_no_saved_selection_means_every_module_and_a_saved_one_is_kept(tmp_path):
     assert ms.selected(tmp_path, CAT) == ms.module_ids(CAT)
     ms.save(tmp_path, ["teleop", "core"], CAT)
-    saved = json.loads((tmp_path / ms.SELECTION).read_text())
-    assert saved == {"picked": ["teleop"], "modules": ["core", "emulator", "teleop"], "environment": "minimal"}
+    assert json.loads((tmp_path / ms.CONFIG).read_text()) == {"modules": ["teleop"]}
+    installed = json.loads((tmp_path / ms.INSTALLED).read_text())
+    assert installed == {"modules": ["core", "emulator", "teleop"], "environment": "minimal"}
     # A picked module that left the repo drops out.
-    (tmp_path / ms.SELECTION).write_text(json.dumps({**saved, "picked": ["gazebo", "gone"]}))
+    (tmp_path / ms.CONFIG).write_text(json.dumps({"modules": ["gazebo", "gone"]}))
     assert ms.picked(tmp_path, CAT) == ["gazebo"] and ms.selected(tmp_path, CAT) == ["core", "gazebo"]
 
 
@@ -103,8 +104,8 @@ def test_minimal_build_skips_firmware_and_writes_colcon_defaults(tmp_path, monke
 
 
 def test_launcher_hides_packages_of_unselected_modules(tmp_path, monkeypatch):
-    selection = tmp_path / "module_selection.json"
-    monkeypatch.setattr(package.constants, "MODULE_SELECTION_FILE", selection)
+    selection = tmp_path / "installed.json"
+    monkeypatch.setattr(package.constants, "INSTALLED_MODULES_FILE", selection)
     gazebo = {"id": "gazebo", "requires_module": "gazebo"}
     assert package._pkg_visible(gazebo, dev_mode=False)
     selection.write_text(json.dumps({"modules": ["core"]}))

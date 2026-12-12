@@ -30,7 +30,7 @@ def _module_selected(module_id):
     if not module_id:
         return True
     try:
-        modules = json.loads(constants.MODULE_SELECTION_FILE.read_text(encoding="utf-8"))["modules"]
+        modules = json.loads(constants.INSTALLED_MODULES_FILE.read_text(encoding="utf-8"))["modules"]
     except (OSError, ValueError, KeyError, TypeError):
         return True
     return module_id in modules

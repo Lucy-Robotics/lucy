@@ -26,7 +26,9 @@ __pycache__/
 
 # Local launcher override (package list/toggles; takes precedence over config/launcher_config.json)
 workspace/config/launcher_config.json.local
-workspace/config/module_selection.json
+
+# Modules chosen on this clone (config.json) and what they resolve to (installed.json)
+/.lucy/
 
 # End-user install profile (written by the Windows installer)
 workspace/config/install.profile.json
