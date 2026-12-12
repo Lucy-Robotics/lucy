@@ -31,7 +31,6 @@ def module_ids(cat: dict) -> List[str]:
     return [m["id"] for m in cat["modules"]]
 
 
-# Firmwares and drivers are not chosen: they follow the robots and backends that require them.
 FOLLOWERS = {"firmware", "driver"}
 
 
@@ -111,7 +110,6 @@ def picked(root: Path = ROOT, cat: Optional[dict] = None) -> List[str]:
     else:
         saved = load(root)
         chosen = choosable(cat) if saved is None else [m for m in saved if m in choosable(cat)]
-    # A module that left the repo drops out of the selection instead of failing every update.
     unknown = [mid for mid in chosen if mid not in module_ids(cat)]
     if unknown:
         print(f"lucy: {CONFIG.as_posix()}: unknown module(s) {', '.join(unknown)} ignored", file=sys.stderr)

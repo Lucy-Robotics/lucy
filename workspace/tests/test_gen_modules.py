@@ -98,7 +98,6 @@ def test_manifests_become_features_environments_and_modules_json(tmp_path):
     }
     assert by_id["arm"]["description"] == "An arm." and by_id["arm"]["module_type"] == "robot"
     assert by_id["arm"]["when"] == {"hardware": ["bridge"]}
-    # A module inside another one's folder requires it, and owns its packages.
     assert by_id["bridge"]["module_type"] == "firmware" and by_id["bridge"]["requires"] == ["bus", "core", "hardware"]
     assert by_id["bridge"]["packages"] == ["lucy_bridge"] and by_id["hardware"]["packages"] == []
     assert by_id["bus"]["module_type"] == "driver" and by_id["bus"]["description"] == "A bus."
@@ -163,7 +162,6 @@ def test_a_crate_requires_the_modules_its_cargo_path_dependencies_are():
         assert {by_folder[p] for p in paths if p in by_folder} <= set(cat[mid]["requires"]), mid
 
 
-# Firmware module flashed on each board class of a robot's hardware YAML (bus servos hang off the host bridge).
 BOARD_FIRMWARE = {"bus_servo_only": None, "internal_servo_only": "rp2040", "internal_servo_i2c_pwm": "rp2040",
                   "i2c_pwm_only": "arduino_mega"}
 

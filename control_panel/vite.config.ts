@@ -42,7 +42,6 @@ export function selectedModules(env: Record<string, string | undefined>): string
   return ids?.filter((id) => fs.existsSync(`${ADDONS}${id}/panel/index.tsx`)).sort();
 }
 
-// Narrows the module glob in panelModules.ts, so unselected modules stay out of the bundle.
 export function moduleSelection(ids: string[] | undefined): Plugin {
   const only = !ids ? "*" : ids.length === 0 ? "__none__" : ids.length === 1 ? ids[0] : `{${ids.join(",")}}`;
   return {

@@ -594,7 +594,6 @@ def ensure_msvc(run_command: Callable = default_run_command, log: Log = print) -
 
 def remove_build_artifacts(project_root: Path | str, log: Log = print) -> None:
     """Remove colcon build/install/log trees (also used by scripts/clean.py)."""
-    # Pixi skips a task whose inputs did not change, even once build/ and install/ are gone.
     caches = sorted((Path(project_root) / ".pixi").glob("task-cache-*"))
     for target in [Path(project_root) / name for name in BUILD_ARTIFACT_DIRS] + caches:
         if target.exists():
@@ -805,7 +804,6 @@ def build_workspace(
     removed = module_selection.prune_unselected(project_root, selected, cat)
     if removed:
         log(f"Removed the builds of unselected modules: {', '.join(removed)}")
-    # The Pixi build task is keyed on this file: a module without ROS packages leaves it, and colcon, alone.
     defaults = module_selection.write_colcon_defaults(project_root, selected, cat)
     os.environ["COLCON_DEFAULTS_FILE"] = str(defaults)
     log(f"Building ROS workspace (colcon), modules: {', '.join(selected)} ...")
@@ -935,7 +933,6 @@ def run_flow(
     `modules`, the picked modules, replaces the saved selection; None keeps it."""
     root = Path(project_root)
     cat = module_selection.catalog()
-    # Installs made before modules pick every module.
     path = module_selection.save(root, module_selection.picked(root, cat) if modules is None else modules, cat)
     modules = module_selection.selected(root, cat)
     log(f"Modules: {', '.join(modules)} (saved to {path})")

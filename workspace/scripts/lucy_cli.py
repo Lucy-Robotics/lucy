@@ -102,7 +102,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    # Options before any command go to the Control Center, e.g. `lucy -ws 1`.
     if not argv or argv[0].startswith("-") and argv[0] not in ("-h", "--help"):
         return run([sys.executable, str(WORKSPACE / "Lucy.py"), *argv])
     args = parse_args(argv)

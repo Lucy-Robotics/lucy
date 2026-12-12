@@ -23,7 +23,6 @@ cd "$SCRIPT_DIR"
 # Prefer user-local Pixi (official installer) over distro/nix packages.
 export PATH="${HOME}/.pixi/bin:${PATH}"
 
-# The Pixi environment holding the modules install.py built (scripts/module_selection.py).
 PIXI_ENV="$(python3 "${SCRIPT_DIR}/scripts/module_selection.py" env 2>/dev/null || echo full)"
 
 if [ -f "$REPO_ROOT/.env" ]; then

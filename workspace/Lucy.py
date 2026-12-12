@@ -271,7 +271,6 @@ def main_tui(stdscr):
                     "followup": [[sys.executable, "workspace/install.py"]],
                 }
             elif selected_option == "Rebuild":
-                # install.py builds only the selected modules, in their Pixi environment.
                 return {"cmd": [sys.executable, "workspace/install.py", "build-only"], "name": "Rebuild",
                         "extra_env": INSTALL_ENV}
             elif selected_option == "Launch":

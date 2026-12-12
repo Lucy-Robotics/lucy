@@ -51,7 +51,6 @@ def test_no_saved_selection_means_every_module_and_a_saved_one_is_kept(tmp_path)
     assert json.loads((tmp_path / ms.CONFIG).read_text()) == {"modules": ["teleop"]}
     installed = json.loads((tmp_path / ms.INSTALLED).read_text())
     assert installed == {"modules": ["core", "emulator", "teleop"], "environment": "minimal"}
-    # A picked module that left the repo drops out.
     (tmp_path / ms.CONFIG).write_text(json.dumps({"modules": ["gazebo", "gone"]}))
     assert ms.picked(tmp_path, CAT) == ["gazebo"] and ms.selected(tmp_path, CAT) == ["core", "gazebo"]
 
