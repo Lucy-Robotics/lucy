@@ -28,7 +28,6 @@ ROBOTS_TOPIC = "/lucy/robots"
 SELECT_TOPIC = "/lucy/select_robot"
 STACK_STATUS_TOPIC = "/lucy/stack_status"
 STATUS_POLL_S = 0.5
-# The launcher rewrites the file every 5 s while it runs.
 STATUS_STALE_S = 15.0
 
 _LATCHED_QOS = QoSProfile(
