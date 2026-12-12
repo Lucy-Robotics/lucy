@@ -1,6 +1,6 @@
 # Pixi + RoboStack setup
 
-Lucy uses [Pixi](https://pixi.prefix.dev/) with the [RoboStack Jazzy](https://robostack.github.io/) channel for ROS 2 Jazzy dependencies. The ROS packages of the repo (`core/`, `modules/`, `backends/`, `robots/`) are built with **colcon** into `install/`; Pixi provides the base ROS environment and activation scripts.
+Lucy uses [Pixi](https://pixi.prefix.dev/) with the [RoboStack Jazzy](https://robostack.github.io/) channel for ROS 2 Jazzy dependencies. The ROS packages of the repo (`core/`, `addons/`, `backends/`, `robots/`) are built with **colcon** into `install/`; Pixi provides the base ROS environment and activation scripts.
 
 ## Do not use rosdep
 

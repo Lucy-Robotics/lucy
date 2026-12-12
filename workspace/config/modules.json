@@ -53,7 +53,7 @@
       "id": "cli",
       "name": "cli",
       "description": "CLI package for Lucy",
-      "module_type": "module",
+      "module_type": "addon",
       "dependencies": [
         "core"
       ],
@@ -68,7 +68,7 @@
       "id": "poses",
       "name": "poses",
       "description": "",
-      "module_type": "module",
+      "module_type": "addon",
       "dependencies": [
         "core"
       ],
@@ -81,7 +81,7 @@
       "id": "random",
       "name": "random",
       "description": "",
-      "module_type": "module",
+      "module_type": "addon",
       "dependencies": [
         "core"
       ],
@@ -94,7 +94,7 @@
       "id": "sensors",
       "name": "sensors",
       "description": "",
-      "module_type": "module",
+      "module_type": "addon",
       "dependencies": [
         "core"
       ],
@@ -107,7 +107,7 @@
       "id": "teleop",
       "name": "teleop",
       "description": "",
-      "module_type": "module",
+      "module_type": "addon",
       "dependencies": [
         "core"
       ],
@@ -120,7 +120,7 @@
       "id": "video_stream",
       "name": "video_stream",
       "description": "Zero-copy MJPEG camera publisher optimized for NVIDIA Jetson AGX Orin",
-      "module_type": "module",
+      "module_type": "addon",
       "dependencies": [
         "core"
       ],

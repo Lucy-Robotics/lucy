@@ -12,14 +12,14 @@ The essential ROS 2 Jazzy packages of Lucy. Each folder is one ament package; th
 | [ros2_control](ros2_control/) | `lucy_ros2_control` | `LucySystemHardware` plugin (f32 shared memory), loaded on the emulator and hardware backends. |
 | [msgs](msgs/) | `lucy_msgs` | Messages, services and actions. |
 
-Optional packages (camera, CLI) are modules under [modules](../modules/). Robot packages are under [robots](../robots/).
+Optional packages (camera, CLI) are addons under [addons](../addons/). Robot packages are under [robots](../robots/).
 
 ## Build and test
 
 Install and build the whole repo with `python3 workspace/install.py` (see the [root README](../README.md)). Then, from the repo root:
 
 ```bash
-pixi run build        # colcon build of core, modules, backends and robots
+pixi run build        # colcon build of core, addons, backends and robots
 pixi run test         # build, then colcon test
 pixi run shell        # shell with the ROS overlay, for ros2 launch / ros2 topic
 ```

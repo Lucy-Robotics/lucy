@@ -9,7 +9,7 @@
     "quickbuild": "vite build",
     "lint": "cd .. && eslint -c control_panel/eslint.config.js --no-error-on-unmatched-pattern control_panel modules",
     "preview": "vite preview",
-    "test": "node --import ./test/ts-loader-register.mjs --experimental-strip-types --test 'test/run-*-tests.ts' 'test/*.test.ts' '../modules/*/panel/test/*.test.ts'",
+    "test": "node --import ./test/ts-loader-register.mjs --experimental-strip-types --test 'test/run-*-tests.ts' 'test/*.test.ts' '../addons/*/panel/test/*.test.ts'",
     "coverage": "c8 --reporter=lcov --reporter=text yarn test"
   },
   "dependencies": {
