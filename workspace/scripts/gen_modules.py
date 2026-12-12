@@ -30,9 +30,9 @@ SKIP_DIRS = {".git", ".pixi", "build", "install", "log", "node_modules"}
 DEFAULT_MODULES = Path("workspace/config/default_modules.json")
 # Task-only features every environment carries.
 BASE_FEATURES = ["build", "panel", "dev", "launcher"]
-# Each environment adds its packages to pixi.lock for every platform, so only the large Gazebo
-# stack gets one: `minimal` has every other module, `default` (`pixi run` without -e) everything.
-WITHOUT = {"minimal": ["gazebo"]}
+# Module features of each environment besides core, smallest first. `default` (`pixi run`
+# without -e, what installs made before modules use) is the full one, with every module.
+ENVIRONMENTS = {"minimal": [], "minimal-hardware": ["hardware", "video_stream"]}
 SOLVE_GROUP = "lucy"
 
 
@@ -126,10 +126,11 @@ def feature_block(module: dict) -> str:
 def environments(modules: list[dict]) -> dict[str, list[str]]:
     """Smallest first: install.py takes the first one that holds every selected module's feature."""
     with_feature = [m["id"] for m in modules if m["pixi_feature"]]
-    for name, ids in WITHOUT.items():
+    for name, ids in ENVIRONMENTS.items():
         if set(ids) - set(with_feature):
             raise SystemExit(f"environment {name}: no Pixi feature for {sorted(set(ids) - set(with_feature))}")
-    return {**{n: [i for i in with_feature if i not in ids] for n, ids in WITHOUT.items()}, "default": with_feature}
+    envs = {n: [i for i in with_feature if i == "core" or i in ids] for n, ids in ENVIRONMENTS.items()}
+    return {**envs, "default": with_feature}
 
 
 def pixi_block(modules: list[dict]) -> str:
