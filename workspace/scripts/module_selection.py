@@ -76,13 +76,9 @@ def choosable(cat: dict) -> List[str]:
 
 
 def profile(name: str, cat: dict) -> List[str]:
-    """The picks of a profile: the portal's default modules plus the modules of the Pixi environment `name`."""
-    env = next((e for e in cat["environments"] if e["name"] == name), None)
-    if env is None:
-        raise ValueError(f"unknown profile {name}; known: {', '.join(e['name'] for e in cat['environments'])}")
-    if name == cat["environments"][-1]["name"]:
-        return choosable(cat)
-    return [m["id"] for m in cat["modules"] if m.get("default") or (m["pixi_feature"] and m["id"] in env["features"])]
+    if name not in cat["profiles"]:
+        raise ValueError(f"unknown profile {name}; known: {', '.join(cat['profiles'])}")
+    return cat["profiles"][name]
 
 
 def _read(root: Path, name: Path) -> Optional[dict]:

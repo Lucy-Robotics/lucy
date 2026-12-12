@@ -20,6 +20,7 @@ def _module():
 def _fixture_module():
     module = _module()
     module.ENVIRONMENTS = {"minimal": [], "default": ["hardware", "video_stream"]}
+    module.PROFILES = {"minimal": ["arm"], "default": ["hardware"]}
     return module
 
 
@@ -112,6 +113,15 @@ def test_manifests_become_features_environments_and_modules_json(tmp_path):
     assert data["environments"] == [{"name": "minimal", "features": ["core"]},
                                     {"name": "default", "features": ["core", "hardware", "video_stream"]},
                                     {"name": "full", "features": ["core", "gazebo", "hardware", "video_stream"]}]
+    assert data["profiles"] == {"minimal": ["core", "arm"], "default": ["core", "teleop", "hardware"],
+                                "full": ["core", "gazebo", "hardware", "teleop", "video_stream", "arm"]}
+
+
+def test_a_profile_naming_an_unknown_module_is_an_error(tmp_path):
+    gen = _fixture_module()
+    gen.PROFILES = {"minimal": ["nope"]}
+    with pytest.raises(SystemExit, match="profile minimal"):
+        gen.outputs(_repo(tmp_path))
 
 
 def test_a_ros_package_outside_every_module_is_an_error(tmp_path):

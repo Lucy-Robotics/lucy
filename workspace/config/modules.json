@@ -361,8 +361,7 @@
       "features": [
         "core",
         "hardware",
-        "cli",
-        "video_stream"
+        "cli"
       ]
     },
     {
@@ -376,5 +375,41 @@
         "video_stream"
       ]
     }
-  ]
+  ],
+  "profiles": {
+    "minimal": [
+      "core",
+      "so_arm101_urdf"
+    ],
+    "default": [
+      "core",
+      "cli",
+      "poses",
+      "random",
+      "sensors",
+      "teleop",
+      "so_arm101_urdf",
+      "hardware"
+    ],
+    "default_inmoov": [
+      "core",
+      "inmoov_urdf",
+      "hardware"
+    ],
+    "full": [
+      "core",
+      "gazebo",
+      "hardware",
+      "cli",
+      "poses",
+      "random",
+      "ros_gui",
+      "sensors",
+      "teleop",
+      "video_stream",
+      "inmoov_i2_urdf",
+      "inmoov_urdf",
+      "so_arm101_urdf"
+    ]
+  }
 }
