@@ -80,3 +80,26 @@ def test_clear_removes_a_stale_file_and_allows_rewrite(tmp_path, monkeypatch):
     module.clear_stack_status()
     module.write_stack_status(state)
     assert json.loads(out.read_text())["ready"] is True
+
+
+def test_an_unchanged_status_is_rewritten_so_the_relay_sees_the_launcher_alive(
+    tmp_path, monkeypatch
+):
+    out = tmp_path / "status"
+    monkeypatch.setenv("LUCY_STACK_STATUS_FILE", str(out))
+    monkeypatch.setattr(module, "_last_written", None)
+    clock = [100.0]
+    monkeypatch.setattr(module.time, "monotonic", lambda: clock[0])
+    core = _core(ready=True)
+    _intended_running.add("core")
+    try:
+        module.write_stack_status(FakeState(core))
+        out.unlink()
+        module.write_stack_status(FakeState(core))
+        assert not out.exists()
+        clock[0] += module.REFRESH_S
+        module.write_stack_status(FakeState(core))
+    finally:
+        _intended_running.discard("core")
+        _pkg_start_times.pop("core", None)
+    assert out.exists()

@@ -3,11 +3,15 @@
 import json
 import os
 import tempfile
+import time
 from pathlib import Path
 
 from .state import get_pkg_status
 
 _last_written = None
+_written_at = 0.0
+# The relay ignores an older file, so a launcher killed without cleanup is never relayed.
+REFRESH_S = 5.0
 
 
 def stack_status_file() -> Path:
@@ -39,15 +43,16 @@ def stack_status(state) -> dict | None:
 
 
 def write_stack_status(state) -> None:
-    global _last_written
+    global _last_written, _written_at
     status = stack_status(state)
-    if status is None or status == _last_written:
+    now = time.monotonic()
+    if status is None or (status == _last_written and now - _written_at < REFRESH_S):
         return
     try:
         stack_status_file().write_text(json.dumps(status), encoding="utf-8")
     except OSError:
         return
-    _last_written = status
+    _last_written, _written_at = status, now
 
 
 def clear_stack_status() -> None:
