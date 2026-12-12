@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.22)
+cmake_minimum_required(VERSION 3.28)
 project(lucy_rp2040 NONE)
 
 find_package(ament_cmake REQUIRED)
