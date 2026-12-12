@@ -3,8 +3,8 @@
 from the module manifests.
 
 A module is core/, or a folder of backends/, modules/ or robots/; its name, type and
-description come from there. Only a module with dependencies has a manifest, `<folder>/module.toml`
-(`backends/<id>.module.toml` for a backend with no folder): `modules = [...]` lists the modules it
+description come from there. Only a module with dependencies has a manifest, `<folder>/module.toml`:
+`modules = [...]` lists the modules it
 needs besides core, and its `[feature...]` tables (system packages, tasks, activation) are copied
 into pixi.toml as the Pixi feature `[feature.<id>...]`.
 
@@ -52,14 +52,11 @@ def package_name(package_xml: Path) -> str:
 
 
 def module_folders(root: Path) -> dict[str, tuple[str, Path | None]]:
-    """{id: (module type, folder)}: core/, every folder of backends/, modules/ and robots/,
-    and backends/<id>.module.toml for a backend with no folder of its own."""
+    """{id: (module type, folder)}: core/ and every folder of backends/, modules/ and robots/."""
     found = {"core": ("core", root / "core")} if (root / "core").is_dir() else {}
-    for parent, module_type in (("backends", "backend"), ("modules", "feature"), ("robots", "robot")):
+    for parent, module_type in (("backends", "backend"), ("modules", "module"), ("robots", "robot")):
         for folder in sorted(p for p in (root / parent).glob("*") if p.is_dir()):
             found[folder.name] = (module_type, folder)
-    for manifest in sorted((root / "backends").glob("*.module.toml")):
-        found.setdefault(manifest.name.removesuffix(".module.toml"), ("backend", None))
     return found
 
 
@@ -81,7 +78,7 @@ def load_manifests(root: Path) -> list[dict]:
     defaults = json.loads((root / DEFAULT_MODULES).read_text(encoding="utf-8"))
     modules, owned = [], set()
     for mid, (module_type, folder) in module_folders(root).items():
-        path = folder / "module.toml" if folder else root / "backends" / f"{mid}.module.toml"
+        path = folder / "module.toml"
         text = path.read_text(encoding="utf-8") if path.is_file() else ""
         data = tomllib.loads(text)
         if set(data) - {"modules", "feature"}:
@@ -111,7 +108,7 @@ def load_manifests(root: Path) -> list[dict]:
     orphans = sorted(set(packages.values()) - owned)
     if orphans:
         raise SystemExit(f"ROS packages outside every module: {orphans}. Move them into a module folder.")
-    order = ["core", "backend", "feature", "robot"]
+    order = ["core", "backend", "module", "robot"]
     return sorted(modules, key=lambda m: (order.index(m["module_type"]), m["id"]))
 
 
