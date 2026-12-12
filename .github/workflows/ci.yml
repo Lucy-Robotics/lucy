@@ -124,8 +124,8 @@ jobs:
           pixi-version: latest
           cache: true
           locked: true
-          environments: minimal
-      - run: pixi run -e minimal workspace-test
+          environments: default
+      - run: pixi run -e default workspace-test
 
   lint:
     name: Lint (black)
