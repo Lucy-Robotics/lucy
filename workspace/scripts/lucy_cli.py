@@ -28,6 +28,7 @@ INSTALL_ENV = {"LUCY_PIXI_AUTO_UPGRADE": "1"}
 
 
 def run(command: list[str], extra_env: dict | None = None) -> int:
+    sys.stdout.flush()
     try:
         return subprocess.call(command, cwd=ROOT, env={**os.environ, **(extra_env or {})})
     except FileNotFoundError:

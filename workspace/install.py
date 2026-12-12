@@ -978,7 +978,7 @@ def run_flow(
         log("Skipping workspace build (--skip-build).")
     else:
         build_workspace(root, run_command, log, developer=developer, modules=modules)
-        avr = avr_toolchain_warning(root) if "hardware" in modules else None
+        avr = avr_toolchain_warning(root) if "arduino_mega" in modules else None
         warnings.extend(w for w in [avr, install_lucy_command(root, log)] if w)
 
     return {"mode": mode, "developer": developer, "modules": modules, "environment": env,
