@@ -1,0 +1,4 @@
+# Plain meshes for RViz and Gazebo, unpacked into ~/.cache/lucy/meshes/so_arm101_urdf/ on first use.
+url: https://github.com/Lucy-Robotics/lucy/releases/download/meshes-v1/meshes-so_arm101_urdf.tar.zst
+sha256: 11e2ea9afbc3c4ce2bc9e3b4604ccde74a414921126ef7e24ec86ba17672921b
+size: 4724371
