@@ -181,6 +181,12 @@
     {
       "name": "minimal",
       "features": [
+        "core"
+      ]
+    },
+    {
+      "name": "minimal-hardware",
+      "features": [
         "core",
         "hardware",
         "video_stream"

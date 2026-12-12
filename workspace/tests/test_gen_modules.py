@@ -46,6 +46,8 @@ def _repo(tmp_path):
     (feature / "panel").mkdir(parents=True)
     (feature / "panel" / "index.tsx").write_text("")
     (feature / "module.toml").write_text('modules = ["gazebo"]\n')
+    (tmp_path / "modules" / "video_stream").mkdir()
+    (tmp_path / "modules" / "video_stream" / "module.toml").write_text('[feature.dependencies]\ngst = "*"\n')
     robot = tmp_path / "robots" / "arm"
     robot.mkdir(parents=True)
     (robot / "package.xml").write_text("<package><name>arm</name><description>\n  An\n  arm.</description></package>")
@@ -66,14 +68,15 @@ def test_manifests_become_features_environments_and_modules_json(tmp_path):
     assert pixi["target"]["unix"]["activation"] == {"scripts": []}
     assert "stale" not in out["pixi.toml"] and "# keep me" in out["pixi.toml"]
     envs = pixi["environments"]
-    assert list(envs) == ["minimal", "default"]
-    assert envs["minimal"]["features"][:2] == ["core", "hardware"]
+    assert list(envs) == ["minimal", "minimal-hardware", "default"]
+    assert envs["minimal"]["features"][:2] == ["core", "build"]
+    assert envs["minimal-hardware"]["features"][:3] == ["core", "hardware", "video_stream"]
     assert envs["default"]["features"][:3] == ["core", "gazebo", "hardware"]
     assert {e["solve-group"] for e in envs.values()} == {"lucy"}
 
     data = json.loads(out["modules.json"])
     by_id = {m["id"]: m for m in data["modules"]}
-    assert list(by_id) == ["core", "gazebo", "hardware", "teleop", "arm"]
+    assert list(by_id) == ["core", "gazebo", "hardware", "teleop", "video_stream", "arm"]
     assert by_id["core"]["packages"] == ["lucy_msgs"] and by_id["core"]["dependencies"] == []
     assert by_id["core"]["description"] == "The essential packages." and by_id["core"]["module_type"] == "core"
     assert by_id["teleop"] == {
@@ -82,8 +85,9 @@ def test_manifests_become_features_environments_and_modules_json(tmp_path):
     }
     assert by_id["arm"]["description"] == "An arm." and by_id["arm"]["module_type"] == "robot"
     assert by_id["gazebo"]["module_type"] == "backend" and not by_id["gazebo"]["default"]
-    assert data["environments"] == [{"name": "minimal", "features": ["core", "hardware"]},
-                                    {"name": "default", "features": ["core", "gazebo", "hardware"]}]
+    assert data["environments"] == [{"name": "minimal", "features": ["core"]},
+                                    {"name": "minimal-hardware", "features": ["core", "hardware", "video_stream"]},
+                                    {"name": "default", "features": ["core", "gazebo", "hardware", "video_stream"]}]
 
 
 def test_a_ros_package_outside_every_module_is_an_error(tmp_path):
