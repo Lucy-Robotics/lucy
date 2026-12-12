@@ -164,3 +164,39 @@ def test_a_robot_brings_its_firmware_and_drivers_only_with_hardware():
     assert ms.resolve(["so_arm101_urdf"], cat) == ["core", "so_arm101_urdf"]
     assert ms.resolve(["so_arm101_urdf", "hardware"], cat) == [
         "core", "hardware", "host", "feetech", "serial", "so_arm101_urdf"]
+
+
+def test_adding_an_addon_without_ros_packages_leaves_the_colcon_build_cached(tmp_path):
+    cat = ms.catalog()
+    addon = next(m["id"] for m in cat["modules"] if m["module_type"] == "addon" and not m["packages"])
+    before = ms.write_colcon_defaults(tmp_path, ms.resolve(["so_arm101_urdf"], cat), cat).read_bytes()
+    after = ms.write_colcon_defaults(tmp_path, ms.resolve(["so_arm101_urdf", addon], cat), cat).read_bytes()
+    assert before == after
+
+
+def test_the_pixi_build_is_keyed_on_the_colcon_skip_list_and_the_panel_on_the_selection(tmp_path):
+    import tomllib
+
+    pixi = tomllib.loads((ROOT.parent / "pixi.toml").read_text())
+    defaults = ms.write_colcon_defaults(tmp_path, [], ms.catalog()).relative_to(tmp_path).as_posix()
+    for target in ("unix", "win-64"):
+        inputs = pixi["feature"]["build"]["target"][target]["tasks"]["build"]["inputs"]
+        assert defaults in inputs and ms.INSTALLED.as_posix() not in inputs, target
+    assert ms.INSTALLED.as_posix() in pixi["feature"]["panel"]["tasks"]["panel-build"]["inputs"]
+
+
+def test_a_full_build_writes_an_empty_skip_list(tmp_path, monkeypatch):
+    for name in ("ensure_macos_linker", "build_local_realsense_optional", "warm_up_macos_first_launch",
+                 "setup_firmware_toolchain"):
+        monkeypatch.setattr(install, name, lambda *a, **k: None)
+    monkeypatch.setenv("COLCON_DEFAULTS_FILE", "")
+    install.build_workspace(tmp_path, lambda cmd, **k: 0, log=lambda m: None)
+    defaults = Path(install.os.environ["COLCON_DEFAULTS_FILE"])
+    assert json.loads(defaults.read_text()) == {"build": {"packages-skip": []}}
+
+
+def test_a_repair_clears_the_pixi_task_cache_so_the_build_runs_again(tmp_path):
+    for folder in ("build", "install", ".pixi/task-cache-v0", ".pixi/envs"):
+        (tmp_path / folder).mkdir(parents=True)
+    install.remove_build_artifacts(tmp_path, log=lambda m: None)
+    assert sorted(p.name for p in tmp_path.rglob("*")) == [".pixi", "envs"]

@@ -82,11 +82,12 @@ def test_linux_skips_the_probe(monkeypatch):
     install.ensure_macos_linker("/ws", lambda *a, **k: 0, lambda _m: None)
 
 
-def test_build_checks_the_linker_before_the_firmware_toolchain(monkeypatch):
+def test_build_checks_the_linker_before_the_firmware_toolchain(monkeypatch, tmp_path):
     order = []
+    monkeypatch.setenv("COLCON_DEFAULTS_FILE", "")
     monkeypatch.setattr(install, "ensure_macos_linker", lambda *a, **k: order.append("linker"))
     monkeypatch.setattr(install, "setup_firmware_toolchain", lambda *a, **k: order.append("firmware"))
     monkeypatch.setattr(install, "pixi_run", lambda *a, **k: 0)
     monkeypatch.setattr(install, "build_local_realsense_optional", lambda *a, **k: None)
-    install.build_workspace("/ws", lambda *a, **k: 0, lambda _m: None)
+    install.build_workspace(tmp_path, lambda *a, **k: 0, lambda _m: None)
     assert order[:2] == ["linker", "firmware"]

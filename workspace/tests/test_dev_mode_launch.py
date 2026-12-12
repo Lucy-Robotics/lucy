@@ -82,13 +82,14 @@ def test_production_panel_survives_restarts(monkeypatch):
 
 
 @pytest.mark.parametrize("developer, builds_panel", [(True, False), (False, True)])
-def test_install_builds_the_panel_outside_developer_mode(monkeypatch, developer, builds_panel):
+def test_install_builds_the_panel_outside_developer_mode(monkeypatch, tmp_path, developer, builds_panel):
     commands = []
+    monkeypatch.setenv("COLCON_DEFAULTS_FILE", "")
     monkeypatch.setattr(install, "build_local_realsense_optional", lambda *a, **k: None)
     monkeypatch.setattr(install, "ensure_macos_linker", lambda *a, **k: None)
     monkeypatch.setattr(install, "setup_firmware_toolchain", lambda *a, **k: None)
 
-    install.build_workspace("/ws", lambda cmd, **_k: commands.append(cmd) or 0,
+    install.build_workspace(tmp_path, lambda cmd, **_k: commands.append(cmd) or 0,
                             lambda _m: None, developer=developer)
 
     assert any(cmd[-1] == "panel-build" for cmd in commands) == builds_panel

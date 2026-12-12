@@ -594,8 +594,9 @@ def ensure_msvc(run_command: Callable = default_run_command, log: Log = print) -
 
 def remove_build_artifacts(project_root: Path | str, log: Log = print) -> None:
     """Remove colcon build/install/log trees (also used by scripts/clean.py)."""
-    for name in BUILD_ARTIFACT_DIRS:
-        target = Path(project_root) / name
+    # Pixi skips a task whose inputs did not change, even once build/ and install/ are gone.
+    caches = sorted((Path(project_root) / ".pixi").glob("task-cache-*"))
+    for target in [Path(project_root) / name for name in BUILD_ARTIFACT_DIRS] + caches:
         if target.exists():
             log(f"Removing {target}")
             safe_rmtree(target)
@@ -800,16 +801,14 @@ def build_workspace(
     # colcon builds the Rust firmwares too, so cargo must exist first.
     if modules is None or "hardware" in modules:
         setup_firmware_toolchain(project_root, run_command, log, env)
-    os.environ.pop("COLCON_DEFAULTS_FILE", None)
-    if modules is not None and module_selection.skipped_packages(modules, cat):
-        removed = module_selection.prune_unselected(project_root, modules, cat)
-        if removed:
-            log(f"Removed the builds of unselected modules: {', '.join(removed)}")
-        defaults = module_selection.write_colcon_defaults(project_root, modules, cat)
-        os.environ["COLCON_DEFAULTS_FILE"] = str(defaults)
-        log(f"Building ROS workspace (colcon), modules: {', '.join(modules)} ...")
-    else:
-        log("Building ROS workspace (colcon) ...")
+    selected = module_selection.module_ids(cat) if modules is None else modules
+    removed = module_selection.prune_unselected(project_root, selected, cat)
+    if removed:
+        log(f"Removed the builds of unselected modules: {', '.join(removed)}")
+    # The Pixi build task is keyed on this file: a module without ROS packages leaves it, and colcon, alone.
+    defaults = module_selection.write_colcon_defaults(project_root, selected, cat)
+    os.environ["COLCON_DEFAULTS_FILE"] = str(defaults)
+    log(f"Building ROS workspace (colcon), modules: {', '.join(selected)} ...")
     pixi_run(project_root, ["run", "build"], run_command, env)
     log("Installing control panel dependencies (yarn) ...")
     pixi_run(project_root, ["run", "panel-install"], run_command, env)
