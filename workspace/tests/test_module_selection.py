@@ -47,10 +47,12 @@ def test_the_smallest_environment_that_holds_the_selection(modules, env):
 
 def test_no_saved_selection_means_every_module_and_a_saved_one_is_kept(tmp_path):
     assert ms.selected(tmp_path, CAT) == ms.module_ids(CAT)
-    ms.save(tmp_path, ["core", "gazebo", "gone"], CAT)
+    ms.save(tmp_path, ["teleop", "core"], CAT)
     saved = json.loads((tmp_path / ms.SELECTION).read_text())
-    assert saved == {"modules": ["core", "gazebo", "gone"], "environment": "gazebo"}
-    assert ms.selected(tmp_path, CAT) == ["core", "gazebo"]
+    assert saved == {"picked": ["teleop"], "modules": ["core", "emulator", "teleop"], "environment": "minimal"}
+    # A picked module that left the repo drops out.
+    (tmp_path / ms.SELECTION).write_text(json.dumps({**saved, "picked": ["gazebo", "gone"]}))
+    assert ms.picked(tmp_path, CAT) == ["gazebo"] and ms.selected(tmp_path, CAT) == ["core", "gazebo"]
 
 
 def test_unselected_packages_are_skipped_and_their_builds_pruned(tmp_path):
@@ -70,7 +72,7 @@ def test_the_tracked_catalog_resolves():
 
 
 def test_install_modules_flag_resolves_and_rejects_unknown_ids(capsys, monkeypatch):
-    assert install.parse_args(["--modules", "teleop, gazebo"]).modules == ["core", "gazebo", "teleop"]
+    assert install.parse_args(["--modules", "teleop, gazebo"]).modules == ["teleop", "gazebo"]
     monkeypatch.setattr(install.module_selection, "load", lambda _root: ["core"])
     assert install.parse_args([]).modules is None
     monkeypatch.setattr(install.module_selection, "load", lambda _root: None)

@@ -37,10 +37,11 @@ python3 workspace/install.py --modules so_arm101_urdf,teleop
 | Command | What it does |
 |---------|--------------|
 | `lucy` | Opens the Control Center |
-| `lucy modules` | Lists the modules, installed ones ticked |
-| `lucy install <module>` | Adds a module and builds it |
-| `lucy remove <module>` | Removes a module and its build |
-| `lucy update` | Pulls the latest code and rebuilds the installed modules |
+| `lucy list` | Lists the modules: the ones you picked and the ones they need |
+| `lucy add <module>` | Adds a module and builds what it needs |
+| `lucy remove <module>` | Removes a module and what nothing else needs |
+| `lucy install` | Installs and builds your modules again, which also repairs them |
+| `lucy update` | Pulls the latest code, then runs `lucy install` |
 | `lucy doctor` | Checks ROS 2 and the workspace |
 
 **NixOS:** enable [nix-ld](https://github.com/nix-community/nix-ld) so the Pixi binaries can load the host dynamic linker (`programs.nix-ld.enable = true;`). For Gazebo and RViz, see the [platform notes](docs/developer_lucy_packages.md#platform-setup).

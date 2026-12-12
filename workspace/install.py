@@ -933,13 +933,13 @@ def run_flow(
 ) -> dict:
     """Run a full install/update/repair/build-only; returns a summary.
 
-    `modules` (already resolved) replaces the saved selection; None keeps it."""
+    `modules`, the picked modules, replaces the saved selection; None keeps it."""
     root = Path(project_root)
     cat = module_selection.catalog()
-    if modules is not None:
-        log(f"Modules: {', '.join(modules)} (saved to {module_selection.save(root, modules, cat)})")
+    # Installs made before modules pick every module.
+    path = module_selection.save(root, module_selection.picked(root, cat) if modules is None else modules, cat)
     modules = module_selection.selected(root, cat)
-    module_selection.save(root, modules, cat)  # installs made before modules get every module, in `full`
+    log(f"Modules: {', '.join(modules)} (saved to {path})")
     env = module_selection.environment(modules, cat)
     load_dotenv(root)
     require_disk_space(root, log)
@@ -1013,7 +1013,8 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
         try:
             base = module_selection.profile(profile, cat) if profile else []
             extra = module_selection.parse_list(args.modules) if args.modules else []
-            args.modules = module_selection.resolve([*base, *extra], cat)
+            module_selection.resolve([*base, *extra], cat)
+            args.modules = list(dict.fromkeys([*base, *extra]))
         except ValueError as exc:
             parser.error(str(exc))
 
@@ -1048,7 +1049,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         print("Pixi environment ready. Run 'pixi run build' or re-run without --skip-build.")
     else:
         print(f"Install complete ({', '.join(summary['modules'])}).\n"
-              "Run 'lucy' for the Control Center; 'lucy modules', 'lucy install <module>', "
+              "Run 'lucy' for the Control Center; 'lucy list', 'lucy add <module>', "
               "'lucy remove <module>', 'lucy update', 'lucy doctor'.")
     # Repeated here: the first mention scrolled away behind the build.
     for warning in summary.get("warnings", []):

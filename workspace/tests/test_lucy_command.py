@@ -17,7 +17,7 @@ def test_the_unix_shim_runs_lucy_cli_of_this_clone_with_its_arguments(tmp_path, 
     monkeypatch.setenv("LUCY_BIN_DIR", str(tmp_path))
     monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
     assert install.install_lucy_command(ROOT.parent, log=lambda m: None) is None
-    out = subprocess.run([str(tmp_path / "lucy"), "modules"], capture_output=True, text=True, check=True).stdout
+    out = subprocess.run([str(tmp_path / "lucy"), "list"], capture_output=True, text=True, check=True).stdout
     assert "core" in out and "Pixi environment:" in out
 
 
@@ -44,22 +44,23 @@ def clone(tmp_path, monkeypatch):
     return tmp_path, calls
 
 
-def _select(root, modules):
-    (root / "workspace" / "config" / "modules.json.local").write_text(json.dumps({"modules": modules}))
+def _select(root, picks):
+    (root / "workspace" / "config" / "modules.json.local").write_text(json.dumps({"picked": picks, "modules": picks}))
 
 
-def test_install_adds_to_the_saved_selection(clone):
+def test_add_picks_a_module_and_install_installs_the_selection(clone):
     root, calls = clone
-    _select(root, ["core", "so_arm101_urdf"])
-    assert lucy_cli.main(["install", "teleop"]) == 0
-    assert calls == [["--modules", "core,teleop,so_arm101_urdf"]]
+    _select(root, ["so_arm101_urdf"])
+    assert lucy_cli.main(["add", "teleop"]) == 0
+    assert lucy_cli.main(["install"]) == 0
+    assert calls == [["--modules", "so_arm101_urdf,teleop"], []]
 
 
 def test_remove_drops_a_module_and_refuses_core(clone, capsys):
     root, calls = clone
-    _select(root, ["core", "teleop", "so_arm101_urdf"])
+    _select(root, ["teleop", "so_arm101_urdf"])
     assert lucy_cli.main(["remove", "teleop"]) == 0
-    assert calls == [["--modules", "core,so_arm101_urdf"]]
+    assert calls == [["--modules", "so_arm101_urdf"]]
     assert lucy_cli.main(["remove", "core"]) == 2
     assert lucy_cli.main(["remove", "nope"]) == 2
     assert "core is always installed" in capsys.readouterr().err
@@ -89,8 +90,17 @@ def test_no_command_opens_the_control_center(monkeypatch):
 
 def test_removing_hardware_drops_the_firmwares_and_drivers_it_brought(clone, capsys):
     root, calls = clone
-    _select(root, ["core", "hardware", "linux_bridge", "feetech", "serial", "so_arm101_urdf"])
+    _select(root, ["hardware", "so_arm101_urdf"])
     assert lucy_cli.main(["remove", "feetech"]) == 2
     assert "cannot remove feetech: needed by linux_bridge" in capsys.readouterr().err
+    assert lucy_cli.main(["remove", "hardware"]) == 0
+    assert calls == [["--modules", "so_arm101_urdf"]]
+    assert "- hardware, linux_bridge, feetech, serial" in capsys.readouterr().out
+
+
+def test_a_selection_saved_without_picks_picks_all_but_firmwares_and_drivers(clone):
+    root, calls = clone
+    (root / "workspace" / "config" / "modules.json.local").write_text(json.dumps(
+        {"modules": ["core", "hardware", "linux_bridge", "feetech", "serial", "so_arm101_urdf"]}))
     assert lucy_cli.main(["remove", "hardware"]) == 0
     assert calls == [["--modules", "core,so_arm101_urdf"]]
