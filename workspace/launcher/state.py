@@ -144,6 +144,16 @@ class LauncherState:
             return None
         if pkg_id in _pkg_stop_times and not pkg.selected:
             return "Still stopping…"
+        core = self.get_by_id("core")
+        if pkg.choice and core and "core" in pkg.dependencies:
+            if not core.selected and core.id in _pkg_stop_times:
+                return "Still stopping…"
+            if core.selected and pkg.selected:
+                self._disable_with_dependents(core)
+            else:
+                self._enable_with_deps(pkg)
+            settle_selection(self)
+            return None
         if not pkg.selected:
             self._enable_with_deps(pkg)
         else:

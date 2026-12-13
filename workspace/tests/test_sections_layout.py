@@ -11,7 +11,7 @@ from sections_support import (
     state,
 )
 
-TITLES = ["Stack", "Robot", "Control Interfaces", "Tools", "Options"]
+TITLES = ["Backend", "Robot", "Control Interfaces", "Tools", "Options"]
 
 
 def test_each_titled_section_has_a_header_before_its_items(state):
@@ -22,15 +22,15 @@ def test_each_titled_section_has_a_header_before_its_items(state):
     assert display[-1] is domain_field.DOMAIN_ROW
 
 
-def test_the_stack_header_comes_first_with_core_under_it(state):
+def test_the_backend_header_comes_first_with_the_backends_under_it(state):
     _, display = draw(state)
-    assert display[0] == SectionRow("Stack", 1)
-    assert display[1].type == "core"
+    assert display[0] == SectionRow("Backend", 1)
+    assert display[1].id == "emulator"
 
 
 def test_the_stack_header_is_on_row_three_with_no_blank_row_before_it(state):
     screen, _ = draw(state)
-    assert header_row(screen, "Stack") == 3
+    assert header_row(screen, "Backend") == 3
 
 
 def test_one_blank_row_separates_two_sections(state):
@@ -40,11 +40,10 @@ def test_one_blank_row_separates_two_sections(state):
 
 
 def test_the_folded_stack_summary_lists_the_ticked_names(state):
-    state.toggle("core")
     state.toggle("hardware")
-    screen, _ = draw(state, folded={"Stack"})
-    text = row_text(screen, header_row(screen, "Stack"))
-    assert text.endswith("  Core, Hardware")
+    screen, _ = draw(state, folded={"Backend"})
+    text = row_text(screen, header_row(screen, "Backend"))
+    assert text.endswith("  Hardware")
 
 
 def test_an_open_section_shows_a_down_chevron_in_column_two(state):
@@ -101,11 +100,11 @@ def test_an_open_section_shows_no_summary(state):
 @pytest.mark.parametrize(
     "height, folded",
     [
-        (30, []),
-        (29, ["Options"]),
-        (26, ["Tools", "Options"]),
-        (23, ["Control Interfaces", "Tools", "Options"]),
-        (19, ["Robot", "Control Interfaces", "Tools", "Options"]),
+        (29, []),
+        (28, ["Options"]),
+        (25, ["Tools", "Options"]),
+        (22, ["Control Interfaces", "Tools", "Options"]),
+        (18, ["Robot", "Control Interfaces", "Tools", "Options"]),
         (14, TITLES),
     ],
 )

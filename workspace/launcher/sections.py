@@ -5,6 +5,7 @@ try:
 except ImportError:
     curses = None
 
+from .choices import is_active
 from .domain_field import DOMAIN_ROW
 
 SectionRow = namedtuple("SectionRow", "title color")
@@ -39,7 +40,12 @@ def fold_to_fit(titled, folded, height):
 def section_summary(items, state):
     if DOMAIN_ROW in items:
         return f"ROS domain {state.domain_id}"
-    return ", ".join(p.name for p in items if getattr(p, "selected", False))
+    def on(p):
+        if getattr(p, "type", "") == "modifier" and not p.requires_pkg:
+            return is_active(state, p)
+        return getattr(p, "selected", False)
+
+    return ", ".join(p.name for p in items if on(p))
 
 
 def draw_section_header(stdscr, y, section, current, folded, summary, fit):
