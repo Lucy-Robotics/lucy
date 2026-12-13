@@ -20,7 +20,7 @@ pub(crate) const REG_PROTECTION_CURRENT: u8 = 0x1C;
 pub(crate) const REG_OVERLOAD_TORQUE: u8 = 0x24;
 pub(crate) const REG_TORQUE_LIMIT: u8 = 0x30;
 
-const REG_GOAL_POSITION: u8 = 0x2A;
+const REG_ACCELERATION: u8 = 0x29;
 pub(crate) const SYNC_READ: u8 = 0x82;
 pub(crate) const SYNC_WRITE: u8 = 0x83;
 
@@ -38,6 +38,7 @@ pub(crate) struct FakeServo {
     pub(crate) homing_writes_left: usize,
     pub(crate) gains: [u8; 3],
     pub(crate) goal_speed: u16,
+    pub(crate) acceleration: u8,
     pub(crate) max_torque: u16,
     pub(crate) protection_current: u16,
     pub(crate) overload_torque: u8,
@@ -57,6 +58,7 @@ impl FakeServo {
             homing_writes_left: usize::MAX,
             gains: [32, 32, 0],
             goal_speed: 0,
+            acceleration: 0,
             max_torque: 1000,
             protection_current: 500,
             overload_torque: 80,
@@ -70,8 +72,9 @@ impl FakeServo {
     }
 
     fn write(&mut self, register: u8, data: &[u8]) {
-        if register == REG_GOAL_POSITION {
-            self.goal_speed = u16::from_le_bytes([data[4], data[5]]);
+        if register == REG_ACCELERATION {
+            self.acceleration = data[0];
+            self.goal_speed = u16::from_le_bytes([data[5], data[6]]);
             return;
         }
         if register == REG_LOCK {
