@@ -57,26 +57,26 @@ jobs:
               - '**/module.toml'
             ros:
               - *pixi
-              - core/**
-              - addons/**
-              - backends/**
-              - robots/**
+              - modules/core/**
+              - modules/addons/**
+              - modules/backends/**
+              - modules/robots/**
               - workspace/scripts/**
             workspace:
               - *pixi
               - workspace/**
-              - robots/**
+              - modules/robots/**
             lint:
               - *shared
-              - core/**
-              - addons/**
+              - modules/core/**
+              - modules/addons/**
             panel:
               - *shared
               - control_panel/**
-              - addons/*/panel/**
+              - modules/addons/*/panel/**
             firmware:
               - *shared
-              - backends/hardware/**
+              - modules/backends/hardware/**
             mesh_tools:
               - *shared
               - tools/mesh_tools/**
@@ -160,7 +160,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install black==24.10.0
-      - run: black --check --diff core addons
+      - run: black --check --diff modules/core modules/addons
 
   panel:
     name: Control panel (lint, build, coverage)
@@ -191,7 +191,7 @@ jobs:
           ! grep -l mediapipe dist/assets/*.js
       - name: Build and test without the addons
         run: |
-          rm -rf ../addons/*/panel
+          rm -rf ../modules/addons/*/panel
           corepack yarn@4.18.0 build
           corepack yarn@4.18.0 test
 
@@ -213,7 +213,7 @@ jobs:
     timeout-minutes: 60
     defaults:
       run:
-        working-directory: backends/hardware
+        working-directory: modules/backends/hardware
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
     steps:
@@ -248,12 +248,12 @@ jobs:
           path: coverage/*.xml
           if-no-files-found: error
       - name: rp2040 build
-        working-directory: backends/hardware/firmwares/rp2040
+        working-directory: modules/backends/hardware/firmwares/rp2040
         run: cargo build --release
       - name: arduino_mega build
-        working-directory: backends/hardware/firmwares/arduino_mega
+        working-directory: modules/backends/hardware/firmwares/arduino_mega
         env:
-          LUCY_MEGA_BOARD_CONFIG: ${{ github.workspace }}/backends/hardware/firmwares/arduino_mega/ci/config_ci.rs
+          LUCY_MEGA_BOARD_CONFIG: ${{ github.workspace }}/modules/backends/hardware/firmwares/arduino_mega/ci/config_ci.rs
         run: cargo build --release
 
   firmware-coverage:

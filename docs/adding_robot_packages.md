@@ -1,6 +1,6 @@
 # Adding a robot to Lucy
 
-A robot is a ROS package under `robots/` plus an entry in the Control Center config. Use [so_arm101_urdf](../robots/so_arm101_urdf) as the minimal reference and [inmoov_urdf](../robots/inmoov_urdf) for a full humanoid.
+A robot is a ROS package under `modules/robots/` plus an entry in the Control Center config. Use [so_arm101_urdf](../modules/robots/so_arm101_urdf) as the minimal reference and [inmoov_urdf](../modules/robots/inmoov_urdf) for a full humanoid.
 
 Related: [developer_lucy_packages.md](developer_lucy_packages.md), [launcher_packages.md](launcher_packages.md), [pixi_setup.md](pixi_setup.md).
 
@@ -22,7 +22,7 @@ Nothing generated is committed. At launch, Lucy seeds `~/.local/share/lucy/robot
 ## 2. Layout
 
 ```text
-robots/my_robot_urdf/
+modules/robots/my_robot_urdf/
 ├── package.xml
 ├── CMakeLists.txt
 ├── description/

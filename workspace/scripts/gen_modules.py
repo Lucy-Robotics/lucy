@@ -3,7 +3,7 @@
 from the module manifests.
 
 A folder holding a module.toml is a module: the folder names it, the folder above gives its type
-(core/ is the one module at the root), and its package.xml, README or Cargo.toml describes it.
+(modules/core/ is the one module without a type folder), and its package.xml, README or Cargo.toml describes it.
 A module inside another module's folder requires it. In module.toml, `requires = [...]` lists the
 modules it needs besides core, `[when.<module>] requires = [...]` what it needs once that module
 is installed too, and the `[pixi...]` tables (system packages, tasks, activation) are copied into
@@ -59,10 +59,10 @@ def module_folders(root: Path) -> dict[str, tuple[str, Path]]:
         if "module.toml" not in filenames:
             continue
         folder = Path(dirpath)
-        module_type = "core" if folder == root / "core" else TYPES.get(folder.parent.name)
+        module_type = "core" if folder == root / "modules" / "core" else TYPES.get(folder.parent.name)
         where = folder.relative_to(root).as_posix()
         if module_type is None or folder == root:
-            raise SystemExit(f"{where}/module.toml: a module is core/ or sits in a folder named {', '.join(TYPES)}")
+            raise SystemExit(f"{where}/module.toml: a module is modules/core/ or sits in a folder named {', '.join(TYPES)}")
         if folder.name in found:
             raise SystemExit(f"{where}: another module is already named {folder.name}")
         found[folder.name] = (module_type, folder)

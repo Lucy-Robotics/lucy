@@ -18,9 +18,9 @@ function roslibGlobalThis(): Plugin {
 }
 
 const SRC = fileURLToPath(new URL("./src", import.meta.url));
-const ADDONS = fileURLToPath(new URL("../addons/", import.meta.url)).replaceAll("\\", "/");
+const ADDONS = fileURLToPath(new URL("../modules/addons/", import.meta.url)).replaceAll("\\", "/");
 
-// Addons (../addons/*/panel) have no node_modules: resolve their packages from here.
+// Addons (../modules/addons/*/panel) have no node_modules: resolve their packages from here.
 function addonPackages(): Plugin {
   return {
     name: "addon-packages",
@@ -33,7 +33,7 @@ function addonPackages(): Plugin {
 }
 
 const SELECTION = fileURLToPath(new URL("../.lucy/installed.json", import.meta.url));
-const MODULE_GLOB = "addons/*/panel/index.tsx";
+const MODULE_GLOB = "modules/addons/*/panel/index.tsx";
 
 /** Modules whose panel to build: LUCY_PANEL_MODULES (comma list), else the modules install.py saved, else all. */
 export function selectedModules(env: Record<string, string | undefined>): string[] | undefined {
@@ -50,7 +50,7 @@ export function moduleSelection(ids: string[] | undefined): Plugin {
     transform(code, id) {
       if (!ids || !id.endsWith("/src/features/panelModules.ts")) return;
       if (!code.includes(MODULE_GLOB)) this.error(`panelModules.ts no longer globs "${MODULE_GLOB}"`);
-      return { code: code.replace(MODULE_GLOB, `addons/${only}/panel/index.tsx`), map: null };
+      return { code: code.replace(MODULE_GLOB, `modules/addons/${only}/panel/index.tsx`), map: null };
     },
   };
 }

@@ -84,9 +84,9 @@ Start with **Core + Control Panel**: the panel's 3D view is enough for most work
 
 | Robot | Package | Docs |
 |-------|---------|------|
-| SO-ARM101 | `so_arm101_urdf` | [Hardware setup](robots/so_arm101_urdf/docs/HARDWARE_SETUP.md) |
-| InMoov | `inmoov_urdf` | [robots/inmoov_urdf](robots/inmoov_urdf/README.md) |
-| InMoov i2 | `inmoov_i2_urdf` | [robots/inmoov_i2_urdf](robots/inmoov_i2_urdf/README.md) |
+| SO-ARM101 | `so_arm101_urdf` | [Hardware setup](modules/robots/so_arm101_urdf/docs/HARDWARE_SETUP.md) |
+| InMoov | `inmoov_urdf` | [modules/robots/inmoov_urdf](modules/robots/inmoov_urdf/README.md) |
+| InMoov i2 | `inmoov_i2_urdf` | [modules/robots/inmoov_i2_urdf](modules/robots/inmoov_i2_urdf/README.md) |
 
 Without the Control Center, pick the robot with `LUCY_ROBOT_PACKAGE`:
 
@@ -100,10 +100,10 @@ To add a robot, see [docs/adding_robot_packages.md](docs/adding_robot_packages.m
 
 | Folder | Contents |
 |--------|----------|
-| [core/](core/README.md) | Essential ROS 2 packages: bringup, config pipeline and generator, calibration, supervisor, ros2_control plugin, messages |
-| [backends/hardware/](backends/hardware/README.md) | Embedded firmware for the hardware backend |
-| [addons/](addons) | Addons: `video_stream` (camera_ros), `teleop_hand` (hand tracking), `poses`, `sensors`, `random`, `cli` (lucy_cli) |
-| [robots/](robots) | Robot description packages |
+| [modules/core/](modules/core/README.md) | Essential ROS 2 packages: bringup, config pipeline and generator, calibration, supervisor, ros2_control plugin, messages |
+| [modules/backends/hardware/](modules/backends/hardware/README.md) | Embedded firmware for the hardware backend |
+| [modules/addons/](modules/addons) | Addons: `video_stream` (camera_ros), `teleop_hand` (hand tracking), `poses`, `sensors`, `random`, `cli` (lucy_cli) |
+| [modules/robots/](modules/robots) | Robot description packages |
 | [control_panel/](control_panel/README.md) | Web control panel |
 | [apps/windows/](apps/windows/README.md) | Lucy.exe, the Windows installer and launcher |
 | [tools/mesh_tools/](tools/mesh_tools/README.md) | Mesh to compressed GLB converter |

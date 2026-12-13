@@ -43,31 +43,31 @@ def _repo(tmp_path):
     (tmp_path / "pixi.toml").write_text(PIXI)
     (tmp_path / "workspace" / "config").mkdir(parents=True)
     (tmp_path / "workspace" / "config" / "default_modules.json").write_text('["core", "teleop"]')
-    (tmp_path / "core" / "msgs").mkdir(parents=True)
-    (tmp_path / "core" / "README.md").write_text("# core\n\nThe essential packages.\nMore.\n")
-    (tmp_path / "core" / "msgs" / "package.xml").write_text("<package><name>lucy_msgs</name></package>")
-    (tmp_path / "core" / "module.toml").write_text(
+    (tmp_path / "modules" / "core" / "msgs").mkdir(parents=True)
+    (tmp_path / "modules" / "core" / "README.md").write_text("# core\n\nThe essential packages.\nMore.\n")
+    (tmp_path / "modules" / "core" / "msgs" / "package.xml").write_text("<package><name>lucy_msgs</name></package>")
+    (tmp_path / "modules" / "core" / "module.toml").write_text(
         '[pixi.dependencies]\nros = "*"\n\n# keep me\n[pixi.target.linux.dependencies]\nlibgl = "*"\n')
-    (tmp_path / "backends").mkdir()
+    (tmp_path / "modules" / "backends").mkdir()
     for mid in ("gazebo", "hardware"):
-        (tmp_path / "backends" / mid).mkdir()
-        (tmp_path / "backends" / mid / "module.toml").write_text(f'[pixi.dependencies]\n{mid} = "*"\n')
-    firmware = tmp_path / "backends" / "hardware" / "firmwares" / "bridge"
+        (tmp_path / "modules" / "backends" / mid).mkdir()
+        (tmp_path / "modules" / "backends" / mid / "module.toml").write_text(f'[pixi.dependencies]\n{mid} = "*"\n')
+    firmware = tmp_path / "modules" / "backends" / "hardware" / "firmwares" / "bridge"
     firmware.mkdir(parents=True)
     (firmware / "package.xml").write_text("<package><name>lucy_bridge</name></package>")
     (firmware / "module.toml").write_text('requires = ["bus"]\n')
-    driver = tmp_path / "backends" / "hardware" / "drivers" / "bus"
+    driver = tmp_path / "modules" / "backends" / "hardware" / "drivers" / "bus"
     driver.mkdir(parents=True)
     (driver / "COLCON_IGNORE").write_text("")
     (driver / "Cargo.toml").write_text('[package]\nname = "bus"\ndescription = "A bus."\n')
     (driver / "module.toml").write_text("")
-    addon = tmp_path / "addons" / "teleop"
+    addon = tmp_path / "modules" / "addons" / "teleop"
     (addon / "panel").mkdir(parents=True)
     (addon / "panel" / "index.tsx").write_text("")
     (addon / "module.toml").write_text('requires = ["gazebo"]\n')
-    (tmp_path / "addons" / "video_stream").mkdir()
-    (tmp_path / "addons" / "video_stream" / "module.toml").write_text('[pixi.dependencies]\ngst = "*"\n')
-    robot = tmp_path / "robots" / "arm"
+    (tmp_path / "modules" / "addons" / "video_stream").mkdir()
+    (tmp_path / "modules" / "addons" / "video_stream" / "module.toml").write_text('[pixi.dependencies]\ngst = "*"\n')
+    robot = tmp_path / "modules" / "robots" / "arm"
     robot.mkdir(parents=True)
     (robot / "package.xml").write_text("<package><name>arm</name><description>\n  An\n  arm.</description></package>")
     (robot / "module.toml").write_text('[when.hardware]\nrequires = ["bridge"]\n')
@@ -137,7 +137,7 @@ def test_a_ros_package_outside_every_module_is_an_error(tmp_path):
 def test_a_manifest_holds_only_requires_when_and_pixi_tables(tmp_path, manifest):
     gen = _fixture_module()
     repo = _repo(tmp_path)
-    (repo / "addons" / "teleop" / "module.toml").write_text(manifest)
+    (repo / "modules" / "addons" / "teleop" / "module.toml").write_text(manifest)
     with pytest.raises(SystemExit, match="only"):
         gen.outputs(repo)
 
@@ -147,10 +147,10 @@ def test_a_module_sits_in_a_folder_named_after_its_type_and_names_known_modules(
     repo = _repo(tmp_path)
     (repo / "tools" / "x").mkdir(parents=True)
     (repo / "tools" / "x" / "module.toml").write_text("")
-    with pytest.raises(SystemExit, match="a module is core/ or sits in a folder named"):
+    with pytest.raises(SystemExit, match="a module is modules/core/ or sits in a folder named"):
         gen.outputs(repo)
     (repo / "tools" / "x" / "module.toml").unlink()
-    (repo / "robots" / "arm" / "module.toml").write_text('[when.hardware]\nrequires = ["nope"]\n')
+    (repo / "modules" / "robots" / "arm" / "module.toml").write_text('[when.hardware]\nrequires = ["nope"]\n')
     with pytest.raises(SystemExit, match="nope"):
         gen.outputs(repo)
 
@@ -190,9 +190,9 @@ def test_a_robot_requires_with_hardware_the_bridge_and_board_firmwares_of_its_co
     catalog = module_selection.catalog()
     owner = {p: m["id"] for m in catalog["modules"] for p in m["packages"]}
     bridges = dict(re.findall(r'"(\w+)": \(\s*"(lucy_\w+)"',
-                              (ROOT.parent / "core/supervisor/lucy_control_supervisor/bridges.py").read_text()))
+                              (ROOT.parent / "modules/core/supervisor/lucy_control_supervisor/bridges.py").read_text()))
     for robot in (m["id"] for m in catalog["modules"] if m["module_type"] == "robot"):
-        config = ROOT.parent / "robots" / robot / "config"
+        config = ROOT.parent / "modules" / "robots" / robot / "config"
         bridge = re.search(r"^bridge:\s*(\w+)", (config / "control.launch.yaml").read_text(), re.M)
         needed = {owner[bridges[bridge.group(1).lower()]]} if bridge else set()
         for yaml in config.rglob("*.yaml"):

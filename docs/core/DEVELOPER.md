@@ -1,6 +1,6 @@
 # Developer guide: core packages
 
-ROS 2 **Jazzy**. For contributors who change the packages under [`core/`](../../core/) (launch files, nodes, `ros2_control` plugin, config pipeline). Install, launch and platform setup are in the [developer guide](../developer_lucy_packages.md).
+ROS 2 **Jazzy**. For contributors who change the packages under [`modules/core/`](../../modules/core/) (launch files, nodes, `ros2_control` plugin, config pipeline). Install, launch and platform setup are in the [developer guide](../developer_lucy_packages.md).
 
 Conventions follow common packaging practice ([REP-149](https://www.ros.org/reps/rep-0149.html): accurate `package.xml`, install rules, documented launch entry points).
 
@@ -8,15 +8,15 @@ Conventions follow common packaging practice ([REP-149](https://www.ros.org/reps
 
 | Folder | Package | Responsibility |
 |--------|---------|----------------|
-| `core/bringup` | `lucy_bringup` | `lucy.launch.py` (backend via `backend:=emulator\|gazebo\|hardware`, RViz, domain) and `web_ros_api.launch.py` (rosbridge + config pipeline). |
-| `core/config_pipeline` | `lucy_config_pipeline` | Config and mesh services, `ConfigurePipeline` (validate, generate, build, flash, reload). |
-| `core/config_generator` | `lucy_config_generator` | Hardware YAML to per-board firmware config, `ros2_control` xacro, `controllers.yaml`. |
-| `core/calibration` | `lucy_calibration` | Config store, seeding, calibration session and `calibration_node`. |
-| `core/supervisor` | `lucy_control_supervisor` | Owns `robot_state_publisher`, `ros2_control_node`, host bridges and spawners; restarts them. |
-| `core/ros2_control` | `lucy_ros2_control` | `LucySystemHardware` plugin (f32 rad shared memory, `ActuatorSharedState`). |
-| `core/msgs` | `lucy_msgs` | Messages, services, actions. |
+| `modules/core/bringup` | `lucy_bringup` | `lucy.launch.py` (backend via `backend:=emulator\|gazebo\|hardware`, RViz, domain) and `web_ros_api.launch.py` (rosbridge + config pipeline). |
+| `modules/core/config_pipeline` | `lucy_config_pipeline` | Config and mesh services, `ConfigurePipeline` (validate, generate, build, flash, reload). |
+| `modules/core/config_generator` | `lucy_config_generator` | Hardware YAML to per-board firmware config, `ros2_control` xacro, `controllers.yaml`. |
+| `modules/core/calibration` | `lucy_calibration` | Config store, seeding, calibration session and `calibration_node`. |
+| `modules/core/supervisor` | `lucy_control_supervisor` | Owns `robot_state_publisher`, `ros2_control_node`, host bridges and spawners; restarts them. |
+| `modules/core/ros2_control` | `lucy_ros2_control` | `LucySystemHardware` plugin (f32 rad shared memory, `ActuatorSharedState`). |
+| `modules/core/msgs` | `lucy_msgs` | Messages, services, actions. |
 
-Addons: `addons/video_stream` (`camera_ros` in `ros/`, its control panel part in `panel/`) and `addons/cli` (`lucy_cli`). Robot packages: `robots/`.
+Addons: `modules/addons/video_stream` (`camera_ros` in `ros/`, its control panel part in `panel/`) and `modules/addons/cli` (`lucy_cli`). Robot packages: `modules/robots/`.
 
 ## 2. Build and test
 
@@ -44,7 +44,7 @@ Do not use `rosdep`: add dependencies to `pixi.toml` ([pixi_setup.md](../pixi_se
 
 ### `lucy_bringup`
 
-- Launch: `ros2 launch lucy_bringup lucy.launch.py --show-args`. Arguments are listed in [core/bringup/README.md](../../core/bringup/README.md).
+- Launch: `ros2 launch lucy_bringup lucy.launch.py --show-args`. Arguments are listed in [modules/core/bringup/README.md](../../modules/core/bringup/README.md).
 - See `AUDIO.md` in the package. `realsense.launch.py` is in `camera_ros`, not included by `lucy.launch.py`.
 
 ### `lucy_ros2_control`
@@ -55,7 +55,7 @@ Do not use `rosdep`: add dependencies to `pixi.toml` ([pixi_setup.md](../pixi_se
 
 ### `lucy_config_generator`
 
-- CLI: `generate_config` (see the package [README](../../core/config_generator/README.md)).
+- CLI: `generate_config` (see the package [README](../../modules/core/config_generator/README.md)).
 - Tests: golden outputs for firmware config, xacro and controllers.
 
 ## 4. Extension checklist
@@ -63,4 +63,4 @@ Do not use `rosdep`: add dependencies to `pixi.toml` ([pixi_setup.md](../pixi_se
 1. New **runtime** dependency: `package.xml` of the affected package, and `pixi.toml` if RoboStack provides it.
 2. New **launch or config** file: install rule in that package.
 3. New **topic/service**: document it in the package `README.md`.
-4. **Joints or controllers**: change the robot package under `robots/` in the same PR (URDF, `config/robot_definition.yaml`).
+4. **Joints or controllers**: change the robot package under `modules/robots/` in the same PR (URDF, `config/robot_definition.yaml`).

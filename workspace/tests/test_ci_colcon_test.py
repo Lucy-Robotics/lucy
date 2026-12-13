@@ -37,7 +37,7 @@ def test_ros_coverage_script_covers_every_package_that_has_python_tests():
     repo = ROOT.parent
     tested = {
         test_dir.parent.relative_to(repo).as_posix()
-        for pattern in ("core/*/test", "addons/*/ros/test")
+        for pattern in ("modules/core/*/test", "modules/addons/*/ros/test")
         for test_dir in repo.glob(pattern)
         if any(test_dir.glob("test_*.py"))
     }

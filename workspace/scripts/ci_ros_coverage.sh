@@ -7,12 +7,12 @@ cd "$ROOT"
 export PYTEST_DISABLE_PLUGIN_AUTOLOAD=1
 
 packages=(
-  "supervisor core/supervisor lucy_control_supervisor launch"
-  "config_pipeline core/config_pipeline lucy_config_pipeline launch"
-  "config_generator core/config_generator lucy_config_generator"
-  "calibration core/calibration lucy_calibration"
-  "bringup core/bringup launch"
-  "video_stream addons/video_stream/ros launch scripts"
+  "supervisor modules/core/supervisor lucy_control_supervisor launch"
+  "config_pipeline modules/core/config_pipeline lucy_config_pipeline launch"
+  "config_generator modules/core/config_generator lucy_config_generator"
+  "calibration modules/core/calibration lucy_calibration"
+  "bringup modules/core/bringup launch"
+  "video_stream modules/addons/video_stream/ros launch scripts"
 )
 
 reports="$ROOT/build/coverage_reports"
@@ -25,7 +25,7 @@ for entry in "${packages[@]}"; do
   cov_args=()
   extra_args=()
   if [ "$name" = "bringup" ]; then
-    extra_args+=(--ignore=core/bringup/test/test_lucy_launch_paths.py)
+    extra_args+=(--ignore=modules/core/bringup/test/test_lucy_launch_paths.py)
   fi
   for source in $sources; do
     cov_args+=(--cov="$dir/$source")

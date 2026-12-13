@@ -28,6 +28,6 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["src", "../addons/*/panel"],
-  "exclude": ["../addons/*/panel/test"]
+  "include": ["src", "../modules/addons/*/panel"],
+  "exclude": ["../modules/addons/*/panel/test"]
 }

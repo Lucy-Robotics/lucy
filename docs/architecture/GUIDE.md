@@ -86,7 +86,7 @@ Replace `Component` / the parenthetical with the matching UML kind and a short s
 | System | [`overview.md`](overview.md) | Full Lucy schematic (browser, packages, MCU, peripherals) |
 | Conventions | This guide | UML ↔ Mermaid rules |
 | Package | `docs/core/architecture/`, `<folder>/docs/architecture/` | Component-level flows inside that package |
-| Robot schema | `robots/<robot>/docs/hardware_mapping.md` | YAML schema only, **no** system charts |
+| Robot schema | `modules/robots/<robot>/docs/hardware_mapping.md` | YAML schema only, **no** system charts |
 
 **One system Mermaid only**, in [`overview.md`](overview.md). Package docs link up; they must not copy the system chart.
 

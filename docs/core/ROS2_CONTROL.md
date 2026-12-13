@@ -1,10 +1,10 @@
 # ros2_control on Lucy (core packages + robot URDF)
 
-ROS 2 **Jazzy**. Hardware plugin, f32 SHM contract, YAML, and launch. URDF / xacro blocks live in the active robot package (`inmoov_urdf` / `inmoov_i2_urdf` / `so_arm101_urdf` under `robots/`); plugin binary in **`lucy_ros2_control`**.
+ROS 2 **Jazzy**. Hardware plugin, f32 SHM contract, YAML, and launch. URDF / xacro blocks live in the active robot package (`inmoov_urdf` / `inmoov_i2_urdf` / `so_arm101_urdf` under `modules/robots/`); plugin binary in **`lucy_ros2_control`**.
 
 **Related:**
 - Pipeline / SHM: [`architecture/pipeline_shm.md`](architecture/pipeline_shm.md)
-- Firmware paths: [`backends/hardware/docs/architecture/firmware.md`](../../backends/hardware/docs/architecture/firmware.md)
+- Firmware paths: [`modules/backends/hardware/docs/architecture/firmware.md`](../../modules/backends/hardware/docs/architecture/firmware.md)
 - Control panel: [`control_panel/docs/architecture/overview.md`](../../control_panel/docs/architecture/overview.md)
 - System overview: [`docs/architecture/overview.md`](../architecture/overview.md)
 - [`DEVELOPER.md`](DEVELOPER.md)
@@ -25,8 +25,8 @@ Clients talk to **controllers**, not microcontrollers. On Lucy, the plugin write
 |--------|---------|--------|
 | **`LucySystemHardware`** | `lucy_ros2_control` | SHM writer for real hardware (`f32` rad + seq). |
 | **`SharedMemoryChannel` / `ActuatorSharedState`** | `lucy_ros2_control` | HI ↔ host consumers layout. |
-| **`firmwares/host`** | `backends/hardware` | Host USB Feetech consumer of f32 SHM (SO-ARM101). |
-| **`firmwares/rp2040`** | `backends/hardware` | InMoov + SO-ARM101 UART Feetech / PWM / I2C via host↔MCU bridge. |
+| **`firmwares/host`** | `modules/backends/hardware` | Host USB Feetech consumer of f32 SHM (SO-ARM101). |
+| **`firmwares/rp2040`** | `modules/backends/hardware` | InMoov + SO-ARM101 UART Feetech / PWM / I2C via host↔MCU bridge. |
 | Controllers YAML / xacro | robot package | From `lucy_config_generator` / pipeline. |
 
 ---
@@ -115,10 +115,10 @@ Needs active controllers, `ros2_control_node` with `LucySystemHardware` (or Gaze
 
 | Path | Purpose |
 |------|---------|
-| `core/ros2_control/src/lucy_system.cpp` | HI plugin |
-| `core/ros2_control/src/include/shared_memory_channel.hpp` | f32 SHM layout |
+| `modules/core/ros2_control/src/lucy_system.cpp` | HI plugin |
+| `modules/core/ros2_control/src/include/shared_memory_channel.hpp` | f32 SHM layout |
 | Generator templates | xacro / board YAML / controllers |
-| `backends/hardware/` | RP2040 Servo2040 + host Feetech |
+| `modules/backends/hardware/` | RP2040 Servo2040 + host Feetech |
 
 ---
 

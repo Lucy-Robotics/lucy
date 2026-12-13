@@ -13,7 +13,7 @@ const EXTENSIONS = ['.ts', '.tsx', '.js', '/index.ts', '/index.js'];
 
 const SOURCE = new URL('../src/', import.meta.url).href;
 const TESTS = new URL('../test/', import.meta.url).href;
-const ADDONS = new URL('../../addons/', import.meta.url).href;
+const ADDONS = new URL('../../modules/addons/', import.meta.url).href;
 
 export async function resolve(specifier, context, next) {
     if (specifier.startsWith('@panel/')) specifier = specifier.replace('@panel/', SOURCE);

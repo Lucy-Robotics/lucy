@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from typing import Callable, Optional
 
-FIRMWARE_REPO = Path("backends") / "hardware"
+FIRMWARE_REPO = Path("modules") / "backends" / "hardware"
 AVR_TOOLS = ("avr-gcc", "avrdude")
 MEGA_STARTUP_FILE = "crtatmega2560.o"
 
