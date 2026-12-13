@@ -1,7 +1,8 @@
 name: E2E
 
 # Full workspace on 4 platforms (install, build, colcon test, launch, TUI and panel E2E
-# with the emulator backend) and the Windows installer end to end. Not run on PRs.
+# with the emulator backend) and the Windows installer end to end. Not run on PR pushes;
+# e2e-nightly-prs.yml runs it each night on the open PRs to dev.
 #
 # `schedule` and `workflow_dispatch` only fire for workflows on the default branch (master).
 # master gets this file at the v0.4.0 release, so until then E2E runs on push only.
