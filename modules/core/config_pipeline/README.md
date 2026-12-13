@@ -63,7 +63,7 @@ Run once (prompts for your password during setup only):
 ```bash
 pixi run firmware-setup
 # or explicitly, from the repo root:
-python workspace/scripts/firmware_usb_access.py
+python modules/backends/hardware/scripts/firmware_usb_access.py
 ```
 
 That installs (Linux):
@@ -89,7 +89,7 @@ ls /dev/serial/by-id/
 
 NixOS / read-only `/etc`: the installer writes the same rules to
 **`/run/udev/rules.d/99-lucy-pico.rules`** (tmpfs - lasts until reboot). No
-`configuration.nix` change required; re-run `python workspace/scripts/firmware_usb_access.py`
+`configuration.nix` change required; re-run `python modules/backends/hardware/scripts/firmware_usb_access.py`
 after reboot (one sudo). Optional persistent Nix snippet is printed by the script
 if you later want `services.udev.extraRules`.
 

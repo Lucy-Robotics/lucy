@@ -33,7 +33,7 @@ if(BUILD_TESTING)
   find_package(ament_cmake_pytest REQUIRED)
   set(AMENT_LINT_AUTO_EXCLUDE "")
   # uncrustify/cppcheck are often missing or flaky on RoboStack macOS/Windows;
-  # Linux CI (lucy_ws scripts/ci_colcon_test.sh) runs the remaining linters.
+  # Linux CI (.github/scripts/ci_colcon_test.sh) runs the remaining linters.
   if(APPLE OR WIN32)
     list(APPEND AMENT_LINT_AUTO_EXCLUDE
       ament_cmake_uncrustify

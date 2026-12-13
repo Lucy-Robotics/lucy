@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import scripts.firmware_usb_access as usb  # noqa: E402
+import firmware_usb_access as usb  # noqa: E402
 
 
 def test_lucy_usb_ids_cover_pico_and_feetech():

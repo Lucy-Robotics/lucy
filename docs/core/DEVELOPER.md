@@ -29,7 +29,7 @@ pixi run test                                    # build + colcon test (CI subse
 pixi run colcon test --packages-select lucy_config_pipeline --event-handlers console_direct+
 ```
 
-`pixi run test` runs `workspace/scripts/ci_colcon_test.sh`, which skips `lucy_cli`, `lucy_config_pipeline`, `lucy_control_supervisor` and `camera_ros`. The `ros` job of `.github/workflows/ci.yml` tests those three (lucy_cli has no tests) in a second step.
+`pixi run test` runs `.github/scripts/ci_colcon_test.sh`, which skips `lucy_cli`, `lucy_config_pipeline`, `lucy_control_supervisor` and `camera_ros`. The `ros` job of `.github/workflows/ci.yml` tests those three (lucy_cli has no tests) in a second step.
 
 Do not use `rosdep`: add dependencies to `pixi.toml` ([pixi_setup.md](../pixi_setup.md)).
 

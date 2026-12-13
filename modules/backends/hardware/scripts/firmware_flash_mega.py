@@ -33,7 +33,7 @@ from firmware_log import get_logger
 
 log = get_logger()
 
-WORKSPACE_ROOT = Path(__file__).resolve().parents[2]  # repo root
+WORKSPACE_ROOT = Path(__file__).resolve().parents[4]  # repo root
 MEGA_CRATE = WORKSPACE_ROOT / "modules" / "backends" / "hardware" / "firmwares" / "arduino_mega"
 MEGA_ELF = MEGA_CRATE / "target" / "avr-none" / "release" / "arduino-mega.elf"
 # Same place the config pipeline keeps generated tables and ELFs.

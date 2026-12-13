@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def _module():
-    spec = importlib.util.spec_from_file_location("ci_colcon_test", ROOT / "scripts" / "ci_colcon_test.py")
+    spec = importlib.util.spec_from_file_location("ci_colcon_test", ROOT / "ci_colcon_test.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -33,8 +33,8 @@ def test_failure_dump_prints_the_failing_test_log(monkeypatch, tmp_path, capsys)
 
 
 def test_ros_coverage_script_covers_every_package_that_has_python_tests():
-    script = (ROOT / "scripts" / "ci_ros_coverage.sh").read_text()
-    repo = ROOT.parent
+    script = (ROOT / "ci_ros_coverage.sh").read_text()
+    repo = ROOT.parents[1]
     tested = {
         test_dir.parent.relative_to(repo).as_posix()
         for pattern in ("modules/core/*/test", "modules/addons/*/ros/test")
