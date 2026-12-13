@@ -6,6 +6,7 @@ subfolder and silently misses install/, .env, .pixi/.
 """
 
 import importlib.util
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -69,3 +70,8 @@ def test_shell_repo_roots_hold_pixi_toml(script, var):
     out = subprocess.run(["bash", "-c", f'SCRIPT_DIR="{script.parent}"; {line}; printf %s "${var}"'],
                          capture_output=True, text=True, check=True).stdout
     assert (Path(out) / "pixi.toml").is_file(), f"{script.name} {var} = {out}"
+
+
+def test_the_root_lucy_wrapper_runs_an_existing_script():
+    script = re.search(r'"\$\(dirname "\$0"\)/([^"]+)"', (REPO / "lucy").read_text()).group(1)
+    assert (REPO / script).is_file(), script

@@ -1,2 +1,2 @@
 #!/bin/sh
-exec python3 "$(dirname "$0")/workspace/scripts/lucy_cli.py" "$@"
+exec python3 "$(dirname "$0")/installer/lucy_cli.py" "$@"
