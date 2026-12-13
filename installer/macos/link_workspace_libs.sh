@@ -26,11 +26,11 @@ set -euo pipefail
 
 [[ "$(uname -s)" == "Darwin" ]] || exit 0
 
-WS="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+WS="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 LIB_DIR="${CONDA_PREFIX:-${WS}/.pixi/envs/default}/lib"
 
 if [[ ! -d "${LIB_DIR}" ]]; then
-  echo "macos_link_workspace_libs.sh: ${LIB_DIR} not found — skipping." >&2
+  echo "link_workspace_libs.sh: ${LIB_DIR} not found, skipping." >&2
   exit 0
 fi
 
@@ -84,4 +84,4 @@ for dst in "${LIB_DIR}"/*.dylib; do
   esac
 done
 
-echo "macos_link_workspace_libs.sh: ${linked} linked, ${refreshed} refreshed, ${pruned} pruned in ${LIB_DIR}"
+echo "link_workspace_libs.sh: ${linked} linked, ${refreshed} refreshed, ${pruned} pruned in ${LIB_DIR}"

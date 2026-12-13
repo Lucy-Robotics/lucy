@@ -37,8 +37,8 @@ ros-jazzy-rclpy = ">=7.1.11,<8"
 
 # --- colcon build tasks (RoboStack Getting Started pattern) ---
 [feature.build.target.unix.tasks]
-build = { cmd = "python installer/colcon_prune_stale.py && (colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev || colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev) && bash installer/macos_link_workspace_libs.sh", inputs = ["modules", "build/lucy_colcon_defaults.yaml"] }
-build-release = "colcon build --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev && bash installer/macos_link_workspace_libs.sh"
+build = { cmd = "python installer/colcon_prune_stale.py && (colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev || colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev) && bash installer/macos/link_workspace_libs.sh", inputs = ["modules", "build/lucy_colcon_defaults.yaml"] }
+build-release = "colcon build --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev && bash installer/macos/link_workspace_libs.sh"
 clean = "python installer/clean.py"
 test = { cmd = "bash workspace/scripts/ci_colcon_test.sh", depends-on = ["build"] }
 test-only = "bash workspace/scripts/ci_colcon_test.sh"
