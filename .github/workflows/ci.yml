@@ -110,6 +110,22 @@ jobs:
           pixi run -e full colcon test --return-code-on-test-failure \
             --packages-select lucy_config_pipeline lucy_control_supervisor camera_ros \
             --event-handlers console_direct+ || { pixi run -e full colcon test-result --verbose; exit 1; }
+      - run: pixi run -e full ros-coverage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-ros
+          path: build/coverage_reports/*.xml
+          if-no-files-found: error
+
+  ros-coverage:
+    name: ROS packages (upload coverage)
+    needs: ros
+    uses: Lucy-Robotics/.github/.github/workflows/codecov-upload.yaml@master
+    with:
+      artifact_name: coverage-ros
+      flags: ros
+      name: ros
+    secrets: inherit
 
   workspace:
     name: Workspace unit tests
@@ -255,7 +271,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, ros, workspace, lint, panel, firmware, mesh-tools, windows-app]
+    needs: [changes, ros, ros-coverage, workspace, lint, panel, firmware, mesh-tools, windows-app]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed or was skipped

@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$ROOT"
+
+export PYTEST_DISABLE_PLUGIN_AUTOLOAD=1
+
+packages=(
+  "supervisor core/supervisor lucy_control_supervisor launch"
+  "config_pipeline core/config_pipeline lucy_config_pipeline launch"
+  "config_generator core/config_generator lucy_config_generator"
+  "calibration core/calibration lucy_calibration"
+  "bringup core/bringup launch"
+  "video_stream addons/video_stream/ros launch scripts"
+)
+
+reports="$ROOT/build/coverage_reports"
+mkdir -p "$reports"
+export COVERAGE_FILE="$reports/.coverage"
+status=0
+
+for entry in "${packages[@]}"; do
+  read -r name dir sources <<<"$entry"
+  cov_args=()
+  for source in $sources; do
+    cov_args+=(--cov="$dir/$source")
+  done
+  python -m pytest "$dir/test" -p pytest_cov "${cov_args[@]}" --cov-branch \
+    --cov-report="xml:$reports/$name.xml" --cov-report=term || status=1
+done
+
+exit "$status"
