@@ -3,7 +3,7 @@
 # Exercises the same tmux/pixi paths as launcher apply_changes without the TUI.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+ROOT="$(d="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; until [[ -f "$d/pixi.toml" || "$d" == / ]]; do d="$(dirname "$d")"; done; printf %s "$d")"
 cd "$ROOT"
 
 if ! command -v tmux >/dev/null 2>&1; then

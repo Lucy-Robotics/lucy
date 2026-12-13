@@ -22,12 +22,12 @@ parallel_jobs() {
 }
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-WORKSPACE_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-PREFIX="${LUCY_REALSENSE_PREFIX:-${WORKSPACE_ROOT}/.local/realsense}"
+ROOT="$(d="$SCRIPT_DIR"; until [[ -f "$d/pixi.toml" || "$d" == / ]]; do d="$(dirname "$d")"; done; printf %s "$d")"
+PREFIX="${LUCY_REALSENSE_PREFIX:-${ROOT}/.local/realsense}"
 LIBRS_TAG="${LUCY_LIBRS_TAG:-v2.56.2}"
 REALSENSE_ROS_BRANCH="${LUCY_REALSENSE_ROS_BRANCH:-ros2-master}"
-BUILD_DIR="${WORKSPACE_ROOT}/.local/build/realsense"
-SRC_DIR="${WORKSPACE_ROOT}/.local/src"
+BUILD_DIR="${ROOT}/.local/build/realsense"
+SRC_DIR="${ROOT}/.local/src"
 
 mkdir -p "$BUILD_DIR" "$SRC_DIR" "$PREFIX"
 
@@ -64,9 +64,9 @@ build_realsense_ros() {
   export LD_LIBRARY_PATH="${PREFIX}/lib:${LD_LIBRARY_PATH:-}"
 
   # Build into workspace overlay (requires ROS env from pixi shell / install/setup.bash).
-  if [ -f "${WORKSPACE_ROOT}/install/setup.bash" ]; then
+  if [ -f "${ROOT}/install/setup.bash" ]; then
   # shellcheck disable=SC1091
-    source "${WORKSPACE_ROOT}/install/setup.bash"
+    source "${ROOT}/install/setup.bash"
   elif [ -n "${ROS_DISTRO:-}" ]; then
     # shellcheck disable=SC1091
     source "/opt/ros/${ROS_DISTRO}/setup.bash"

@@ -40,7 +40,7 @@ def _python_roots():
                  CI_SCRIPTS / "ci_colcon_test.py", CI_SCRIPTS / "ci_stack.py",
                  CI_SCRIPTS / "ci_core_bringup_test.py"):
         yield f"{path.name} ROOT", _script(path).ROOT
-    yield "firmware_flash_mega.WORKSPACE_ROOT", _script(HW_SCRIPTS / "firmware_flash_mega.py").WORKSPACE_ROOT
+    yield "firmware_flash_mega.ROOT", _script(HW_SCRIPTS / "firmware_flash_mega.py").ROOT
     yield "firmware_flash.UF2_DIR", _script(HW_SCRIPTS / "firmware_flash.py").UF2_DIR.parents[4]
     yield "macos.warm_up root", (INSTALLER / "macos" / "warm_up.py").resolve().parents[2]
 
@@ -52,7 +52,7 @@ def test_python_repo_roots_hold_pixi_toml(name, root):
 
 def test_launcher_root_holds_its_config_and_sits_in_the_repo_root():
     assert (constants.LAUNCHER_ROOT / "config" / "launcher_config.json").is_file()
-    assert constants.REPO_ROOT == constants.LAUNCHER_ROOT.parent
+    assert constants.REPO_ROOT == constants.LAUNCHER_ROOT.parent == REPO
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="bash scripts")
@@ -60,8 +60,8 @@ def test_launcher_root_holds_its_config_and_sits_in_the_repo_root():
     (CI_SCRIPTS / "ci_colcon_test.sh", "ROOT"), (CI_SCRIPTS / "ci_tmux_launcher_smoke.sh", "ROOT"),
     (LAUNCH_SCRIPTS / "nix_gl_env.sh", "ROOT"), (LAUNCH_SCRIPTS / "pixi_dev_shell.sh", "ROOT"),
     (LAUNCH_SCRIPTS / "pixi_gui_launch.sh", "ROOT"), (LAUNCH_SCRIPTS / "pixi_lucy_launch.sh", "ROOT"),
-    (INSTALLER / "macos" / "link_workspace_libs.sh", "WS"), (LAUNCH_SCRIPTS / "detect_jetson.sh", "_LUCY_WS_ROOT"),
-    (INSTALLER / "build_local_realsense.sh", "WORKSPACE_ROOT"), (REPO / "launch_lucy.sh", "REPO_ROOT"),
+    (INSTALLER / "macos" / "link_workspace_libs.sh", "ROOT"), (LAUNCH_SCRIPTS / "detect_jetson.sh", "_LUCY_WS_ROOT"),
+    (INSTALLER / "build_local_realsense.sh", "ROOT"), (REPO / "launch_lucy.sh", "REPO_ROOT"),
 ], ids=lambda v: v.name if isinstance(v, Path) else v)
 def test_shell_repo_roots_hold_pixi_toml(script, var):
     # Evaluate only the root assignment line, not the whole script.

@@ -88,4 +88,4 @@ def main(project_root: Path) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(Path(__file__).resolve().parents[2]))
+    sys.exit(main(next(p for p in Path(__file__).resolve().parents if (p / "pixi.toml").is_file())))
