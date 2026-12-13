@@ -19,7 +19,7 @@ System launch files of Lucy (package `lucy_bringup`). The tmux helpers and the R
 
 ## Running
 
-From the repo root, after `python3 workspace/install.py`. `python3 workspace/Lucy.py` starts this launch for you; to run it by hand:
+From the repo root, after `python3 install.py`. `python3 Lucy.py` starts this launch for you; to run it by hand:
 
 ```bash
 pixi run shell     # ROS overlay of the repo
@@ -43,7 +43,7 @@ ros2 launch lucy_bringup lucy.launch.py backend:=hardware domain_id:=3
 
 ### Jetson tmux helpers (`system_scripts/`)
 
-`launch_lucy.sh`, `check_lucy.sh` and `stop_lucy.sh` are older Jetson helpers, installed to `install/lib/lucy_bringup/`. They predate this repo layout: they look for the control panel under `src/lucy_control_panel` and fall back to `~/lucy_ws` when `LUCY_WS` is unset. The launcher (`workspace/Lucy.py`) does not use them.
+`launch_lucy.sh`, `check_lucy.sh` and `stop_lucy.sh` are older Jetson helpers, installed to `install/lib/lucy_bringup/`. They predate this repo layout: they look for the control panel under `src/lucy_control_panel` and fall back to `~/lucy_ws` when `LUCY_WS` is unset. The launcher (`Lucy.py`) does not use them.
 
 ## Launch Arguments
 

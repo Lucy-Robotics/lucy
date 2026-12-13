@@ -17,7 +17,7 @@ pyyaml = "*"
 jinja2 = "*"
 
 # RealSense is not a Pixi dependency. Build it locally when needed:
-#   ./workspace/scripts/build_local_realsense.sh  (or LUCY_BUILD_REALSENSE=1 python3 workspace/install.py)
+#   ./installer/build_local_realsense.sh  (or LUCY_BUILD_REALSENSE=1 python3 install.py)
 
 [pixi.target.osx-arm64.dependencies]
 lld = "*"
@@ -28,10 +28,10 @@ lld = "*"
 ros-jazzy-rmw-cyclonedds-cpp = "*"
 
 [pixi.target.osx-arm64.activation]
-env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFLAGS", CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER = "$PIXI_PROJECT_ROOT/workspace/scripts/macos/lld_cc.sh" }
+env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFLAGS", CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER = "$PIXI_PROJECT_ROOT/installer/macos/lld_cc.sh" }
 
 [pixi.target.osx-64.activation]
-env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFLAGS", CARGO_TARGET_X86_64_APPLE_DARWIN_LINKER = "$PIXI_PROJECT_ROOT/workspace/scripts/macos/lld_cc.sh" }
+env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFLAGS", CARGO_TARGET_X86_64_APPLE_DARWIN_LINKER = "$PIXI_PROJECT_ROOT/installer/macos/lld_cc.sh" }
 
 [pixi.target.win-64.dependencies]
 libblas = { version = "*", build = "*openblas" }

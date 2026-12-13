@@ -32,7 +32,7 @@ public sealed class InstallStep : ObservableObject
 }
 
 /// <summary>
-/// Installer: host prerequisites (Git, Python, pixi, MSVC) → clone lucy → workspace/install.py
+/// Installer: host prerequisites (Git, Python, pixi, MSVC) → clone lucy → install.py
 /// (repos, pixi install, colcon build, yarn) → Start Menu integration. Every child process runs in
 /// a job object, so cancelling or closing the window kills git / pixi / colcon / yarn trees.
 /// </summary>
@@ -125,7 +125,7 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
     public bool DeveloperMode { get => _developerMode; set => Set(ref _developerMode, value); }
 
     private bool _reviewConfig;
-    /// <summary>Pause after the clone to edit workspace/config/launcher_config.json.local.</summary>
+    /// <summary>Pause after the clone to edit launcher/config/launcher_config.json.local.</summary>
     public bool ReviewConfig { get => _reviewConfig; set => Set(ref _reviewConfig, value); }
 
     private ConfigEditorViewModel? _configEditor;
@@ -388,7 +388,7 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
                 Complete(sConfig, StepState.Done, editor.Summary.Any(l => l.StartsWith("wrote")) ? "custom overrides" : "defaults");
             }
 
-            // 3. workspace/install.py — the same installer Linux uses.
+            // 3. install.py, the same installer Linux uses.
             var gitEnv = new Dictionary<string, string>();
             if (dev)
             {

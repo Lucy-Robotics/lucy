@@ -97,7 +97,7 @@ Copy them from `so_arm101_urdf` and replace the package name, the entry xacro, t
 
 ### 3.5 Control Center entry
 
-Add a modifier to [workspace/config/launcher_config.json](../workspace/config/launcher_config.json) (or to `launcher_config.json.local` while you iterate):
+Add a modifier to [launcher/config/launcher_config.json](../launcher/config/launcher_config.json) (or to `launcher_config.json.local` while you iterate):
 
 ```json
 {

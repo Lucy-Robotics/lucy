@@ -8,7 +8,7 @@ namespace Lucy.Core;
 public enum ConfigKind { Launcher }
 
 /// <summary>
-/// A gitignored <c>workspace/config/&lt;name&gt;.local</c> override of a tracked config file: the
+/// A gitignored <c>launcher/config/&lt;name&gt;.local</c> override of a tracked config file: the
 /// launcher reads launcher_config.json.local instead of launcher_config.json when it exists.
 /// </summary>
 public sealed class ConfigOverride

@@ -25,7 +25,7 @@ When adding or changing workspace packages:
 pixi install          # updates pixi.lock for every platform in pixi.toml
 ```
 
-`workspace/install.py` runs `pixi lock` automatically if `pixi.lock` is missing, then `pixi install`.
+`install.py` runs `pixi lock` automatically if `pixi.lock` is missing, then `pixi install`.
 
 **Pixi ≥ 0.78** is recommended for multi-platform lock resolution (`curl -fsSL https://pixi.sh/install.sh | bash`).
 
@@ -54,7 +54,7 @@ Use Pixi target tables in `pixi.toml`:
 
 ### Launch component tasks
 
-Run in **separate terminals** (or use the Control Center, `python3 workspace/Lucy.py`). ROS stacks use [`workspace/scripts/pixi_lucy_launch.sh`](../workspace/scripts/pixi_lucy_launch.sh).
+Run in **separate terminals** (or use the Control Center, `python3 Lucy.py`). ROS stacks use [`launcher/scripts/pixi_lucy_launch.sh`](../launcher/scripts/pixi_lucy_launch.sh).
 
 | Task | Command |
 |------|---------|
@@ -74,9 +74,9 @@ See [`docs/developer_lucy_packages.md`](developer_lucy_packages.md#launch) for C
 
 Colcon uses `--symlink-install` on Linux/macOS and `--merge-install` on Windows (`pixi.toml` `[feature.build]` tasks).
 
-Activation scripts (`install/setup.bash` or `install/setup.bat`) are wired via `[target.unix.activation]` / `[target.win.activation]` in `pixi.toml`, so `pixi run` and `pixi shell` automatically overlay the workspace. `GZ_SIM_SYSTEM_PLUGIN_PATH` points at conda Gazebo plugins. On **Linux**, `workspace/scripts/gz_rendering_env.sh` discovers ogre2 plugin/resource paths (version-agnostic).
+Activation scripts (`install/setup.bash` or `install/setup.bat`) are wired via `[target.unix.activation]` / `[target.win.activation]` in `pixi.toml`, so `pixi run` and `pixi shell` automatically overlay the workspace. `GZ_SIM_SYSTEM_PLUGIN_PATH` points at conda Gazebo plugins. On **Linux**, `launcher/scripts/gz_rendering_env.sh` discovers ogre2 plugin/resource paths (version-agnostic).
 
-On **Jetson**, also source [`workspace/scripts/nix_gl_env.sh`](../workspace/scripts/nix_gl_env.sh) (automatic for `pixi run gazebo*`, `rqt`, `lucy-cli`, and the launcher) so Tegra/NVIDIA GL libraries precede conda Mesa. Jetson detection is implemented in [`workspace/launcher/platform.py`](../workspace/launcher/platform.py); bash scripts source [`workspace/scripts/detect_jetson.sh`](../workspace/scripts/detect_jetson.sh).
+On **Jetson**, also source [`launcher/scripts/nix_gl_env.sh`](../launcher/scripts/nix_gl_env.sh) (automatic for `pixi run gazebo*`, `rqt`, `lucy-cli`, and the launcher) so Tegra/NVIDIA GL libraries precede conda Mesa. Jetson detection is implemented in [`launcher/platform.py`](../launcher/platform.py); bash scripts source [`launcher/scripts/detect_jetson.sh`](../launcher/scripts/detect_jetson.sh).
 
 ## Lock refresh checklist
 
