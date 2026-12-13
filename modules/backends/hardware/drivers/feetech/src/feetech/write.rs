@@ -111,12 +111,38 @@ impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
             payload[i * chunk + 1..(i + 1) * chunk].copy_from_slice(value);
         }
 
+        self.send_sync_write(bus, register, D, &payload[..N * chunk])
+    }
+
+    pub(super) fn sync_write_one<const D: usize>(
+        &self,
+        bus: &mut S,
+        id: u8,
+        register: u8,
+        value: [u8; D],
+    ) -> Result<(), FeetechBusError> {
+        let mut payload = [0u8; 16];
+        if D + 1 > payload.len() {
+            return Err(FeetechBusError::OutOfLimits);
+        }
+        payload[0] = id;
+        payload[1..=D].copy_from_slice(&value);
+        self.send_sync_write(bus, register, D, &payload[..D + 1])
+    }
+
+    fn send_sync_write(
+        &self,
+        bus: &mut S,
+        register: u8,
+        data_len: usize,
+        payload: &[u8],
+    ) -> Result<(), FeetechBusError> {
         let (frame, size) = RequestBuilder::<80>::new()
             .set_id(0xFE)
             .set_instruction(SYNC_WRITE)
             .set_register(register)
-            .set_sync_length(D as u8)
-            .build(&payload[..N * chunk])
+            .set_sync_length(data_len as u8)
+            .build(payload)
             .map_err(|_| FeetechBusError::OutOfLimits)?;
 
         bus.clear()
