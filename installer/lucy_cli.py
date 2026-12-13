@@ -20,7 +20,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = next(p for p in Path(__file__).resolve().parents if (p / "pixi.toml").is_file())  # repo root
 import module_selection  # noqa: E402
 
 INSTALL_ENV = {"LUCY_PIXI_AUTO_UPGRADE": "1"}

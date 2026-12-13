@@ -11,7 +11,7 @@ import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]  # repo root
+ROOT = next(p for p in Path(__file__).resolve().parents if (p / "pixi.toml").is_file())  # repo root
 ROSBRIDGE_PORT = int(os.environ.get("PORT_ROSBRIDGE", "9090"))
 PANEL_PORT = int(os.environ.get("PORT_CONTROL_PANEL") or os.environ.get("VITE_PORT", "4004"))  # as launch_lucy.sh
 MOVE_TIMEOUT_S = 20.0

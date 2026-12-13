@@ -33,8 +33,8 @@ from firmware_log import get_logger
 
 log = get_logger()
 
-WORKSPACE_ROOT = Path(__file__).resolve().parents[4]  # repo root
-MEGA_CRATE = WORKSPACE_ROOT / "modules" / "backends" / "hardware" / "firmwares" / "arduino_mega"
+ROOT = next(p for p in Path(__file__).resolve().parents if (p / "pixi.toml").is_file())  # repo root
+MEGA_CRATE = ROOT / "modules" / "backends" / "hardware" / "firmwares" / "arduino_mega"
 MEGA_ELF = MEGA_CRATE / "target" / "avr-none" / "release" / "arduino-mega.elf"
 # Same place the config pipeline keeps generated tables and ELFs.
 MEGA_ARTIFACTS = MEGA_CRATE / "target" / "lucy"
@@ -43,7 +43,7 @@ MEGA_VID, MEGA_PID = 0x2341, 0x0042
 
 
 def load_board(robot: str, board_id: str) -> tuple[dict, dict]:
-    path = WORKSPACE_ROOT / "modules" / "robots" / robot / "config" / "hardware" / "active.yaml"
+    path = ROOT / "modules" / "robots" / robot / "config" / "hardware" / "active.yaml"
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     boards = data.get("boards") or {}
     board = boards.get(board_id)
