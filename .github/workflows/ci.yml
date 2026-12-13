@@ -213,7 +213,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: sudo apt-get update && sudo apt-get install -y libudev-dev gcc-avr avr-libc
-      - run: rustup component add rustfmt clippy && rustup target add thumbv6m-none-eabi
+      - run: rustup component add rustfmt clippy llvm-tools-preview && rustup target add thumbv6m-none-eabi
+      - uses: taiki-e/install-action@cargo-llvm-cov
       - name: cargo fmt
         run: |
           set -e
@@ -227,12 +228,19 @@ jobs:
             cargo clippy --manifest-path "$pkg/Cargo.toml" --all-targets -- -D warnings
           done
       - run: cargo clippy --manifest-path firmwares/rp2040/Cargo.toml --release -- -D warnings
-      - name: cargo test (host)
+      - name: cargo test with coverage (host)
         run: |
           set -e
+          mkdir -p "$GITHUB_WORKSPACE/coverage"
           for pkg in $FIRMWARE_HOST_PACKAGES; do
-            cargo test --manifest-path "$pkg/Cargo.toml"
+            cargo llvm-cov --manifest-path "$pkg/Cargo.toml" --cobertura \
+              --output-path "$GITHUB_WORKSPACE/coverage/${pkg//\//_}.xml"
           done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-firmware
+          path: coverage/*.xml
+          if-no-files-found: error
       - name: rp2040 build
         working-directory: backends/hardware/firmwares/rp2040
         run: cargo build --release
@@ -241,6 +249,16 @@ jobs:
         env:
           LUCY_MEGA_BOARD_CONFIG: ${{ github.workspace }}/backends/hardware/firmwares/arduino_mega/ci/config_ci.rs
         run: cargo build --release
+
+  firmware-coverage:
+    name: Firmware (upload coverage)
+    needs: firmware
+    uses: Lucy-Robotics/.github/.github/workflows/codecov-upload.yaml@master
+    with:
+      artifact_name: coverage-firmware
+      flags: firmware
+      name: firmware
+    secrets: inherit
 
   mesh-tools:
     name: mesh_tools (npm test)
@@ -286,7 +304,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, ros, ros-coverage, workspace, lint, panel, panel-coverage, firmware, mesh-tools, windows-app]
+    needs: [changes, ros, ros-coverage, workspace, lint, panel, panel-coverage, firmware, firmware-coverage, mesh-tools, windows-app]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed or was skipped
