@@ -23,6 +23,8 @@ cmake = ">=3.28,<4"
 ninja = "*"
 
 colcon-common-extensions = "*"
+# setuptools 80+ drops `setup.py develop --editable`, which colcon --symlink-install runs.
+setuptools = ">=70,<80"
 
 nodejs = ">=20"
 yarn = "*"
