@@ -29,6 +29,7 @@ FEEDBACK_LAG_S = 30.0
 DISCOVERY_LAG_S = 5.0
 STEADY_S = 20.0
 MAX_LAUNCHER_CPU_S = 5.0
+BACKEND = "Emulator"
 CORE_PATTERN = "bin/[r]os2 launch lucy_bringup"
 STACK_PATTERNS = (CORE_PATTERN, "[r]osbridge_websocket", "[r]obot_state_publisher", "[r]os2_control_node", "[v]ite/bin/vite")
 
@@ -45,7 +46,7 @@ def check_feedback_matches(ros: Ros) -> None:
     up_since: float | None = None
     deadline = time.time() + UP_TIMEOUT_S
     while time.time() < deadline:
-        core, panel = status("Core"), status("Control Panel")
+        core, panel = status(BACKEND), status("Control Panel")
         is_core_up, is_panel_up = core_up(ros), panel_serves()
         if core == "RUNNING" and not is_core_up:
             if not rosbridge_up():
@@ -83,7 +84,7 @@ def check_steady() -> None:
     cpu0 = cpu_seconds(launcher)
     end = time.time() + STEADY_S
     while time.time() < end:
-        if (status("Core"), status("Control Panel")) != ("RUNNING", "RUNNING"):
+        if (status(BACKEND), status("Control Panel")) != ("RUNNING", "RUNNING"):
             raise CheckFailed(f"status flapped while steady:\n{screen()}")
         if pids(CORE_PATTERN) != core:
             raise CheckFailed(f"core restarted while steady ({core} -> {pids(CORE_PATTERN)})")
@@ -98,8 +99,8 @@ def check_crash_reported() -> None:
     for pid in pids("[r]osbridge_websocket"):
         os.kill(pid, signal.SIGKILL)
     wait_for("the TUI to stop calling Core RUNNING after rosbridge died",
-             lambda: status("Core") not in ("RUNNING", None), FEEDBACK_LAG_S)
-    log(f"rosbridge killed, TUI shows Core {status('Core')}")
+             lambda: status(BACKEND) not in ("RUNNING", None), FEEDBACK_LAG_S)
+    log(f"rosbridge killed, TUI shows Core {status(BACKEND)}")
 
 
 def check_exit_cleans_up() -> None:
@@ -130,7 +131,7 @@ def main() -> int:
 
     ros = Ros()
     try:
-        wait_for("the launcher window", lambda: status("Core") is not None, 120.0)
+        wait_for("the launcher window", lambda: status(BACKEND) is not None, 120.0)
         for robot in robots:
             run_robot(ros, robot)
         check_steady()
