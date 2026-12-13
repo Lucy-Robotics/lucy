@@ -547,11 +547,11 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
 
     const [showGrid, setShowGrid] = useState(true);
     const [wireframe, setWireframe] = useState(false);
-    const [showHeatMap, setShowHeatMap] = useState(false);
+    const [showHeatMap, setShowHeatMap] = useState(true);
     const [showArrows, setShowArrows] = useState(false);
     const [debugMode, setDebugMode] = useState(false);
     const effortSupported = useMemo(() => hasEffortFeedback(robot?.urdfRobotNode), [robot]);
-    const heatMapOn = showHeatMap && effortSupported;
+    const heatMapOn = showHeatMap && effortSupported && !loading;
     const arrowsOn = showArrows && effortSupported;
     const showEffort = heatMapOn || arrowsOn;
     const efforts = useChangedJointReadings(subscribeToJointLoads, isConnected && showEffort);

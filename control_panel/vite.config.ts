@@ -93,7 +93,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), roslibGlobalThis(), addonPackages(), moduleSelection(selectedModules(env))],
     resolve: { alias: { "@panel": SRC } },
     server: {
-      fs: { allow: [".", "../modules"] },
+      fs: { allow: [".", "../addons"] },
       https,
       host: true,
       allowedHosts,

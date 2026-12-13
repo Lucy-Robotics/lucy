@@ -11,6 +11,7 @@ import {
     type HardwareIdentity,
 } from '../../../features/hardwareConfiguration/calibration/calibrationModel.ts';
 import { RosBridgeService } from '../ros.service.ts';
+import { subscribeTopic } from '../subscribeTopic.ts';
 
 const COMMAND_SERVICE = '/lucy/calibration/command';
 const IDENTITY_SERVICE = '/lucy/hardware_identity';
@@ -57,18 +58,10 @@ export class CalibrationHandler {
     }
 
     static subscribeStatus(callback: (status: CalibrationStatus) => void): () => void {
-        const ros = RosBridgeService.getInstance().rosConnection;
-        if (!ros) return () => {};
-        const topic = new ROSLIB.Topic({
-            ros,
-            name: STATUS_TOPIC,
-            messageType: 'std_msgs/msg/String',
-        });
-        topic.subscribe((message: ROSLIB.Message) => {
-            const status = parseStatus((message as unknown as { data: string }).data);
+        return subscribeTopic<{ data: string }>(STATUS_TOPIC, 'std_msgs/msg/String', (message) => {
+            const status = parseStatus(message.data);
             if (status) callback(status);
-        });
-        return () => topic.unsubscribe();
+        }, { latched: true });
     }
 
     /** Command these joints to `positions` (URDF radians), taking `seconds` to get there. */

@@ -54,6 +54,7 @@ from ament_index_python.packages import (
     get_package_share_directory,
     PackageNotFoundError,
 )
+from ament_index_python.resources import get_resource, get_resources
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.actions import GroupAction
@@ -78,6 +79,8 @@ from lucy_config_generator.robot_paths import load_robot_launch_defaults
 from lucy_config_generator.robot_paths import robot_description_paths
 from lucy_config_generator.sim_meshes import ensure_sim_meshes
 from lucy_config_generator.stack_inputs import StackInputs
+
+CORE_NODES = "lucy_core_nodes"
 
 BACKENDS = ("emulator", "gazebo", "hardware")
 BRIDGES = ("host", "mcu_bridge")
@@ -432,6 +435,15 @@ def generate_launch_description():
     )
     robot_description_dict = {"robot_description": robot_description}
 
+    def _module_nodes(_context):
+        return [
+            Node(package=package, executable=executable, output="screen")
+            for package in sorted(get_resources(CORE_NODES))
+            for executable in get_resource(CORE_NODES, package)[0].split()
+        ]
+
+    module_nodes = OpaqueFunction(function=_module_nodes)
+
     robot_state_publisher = Node(
         condition=IfCondition(use_gazebo),
         package="robot_state_publisher",
@@ -537,6 +549,7 @@ def generate_launch_description():
             LogInfo(msg="Starting lucy_bringup lucy.launch.py"),
             LogInfo(msg="========================================"),
             web_ros_api_launch,
+            module_nodes,
             robot_state_publisher,
             ros2_control_launch,
             rviz,
