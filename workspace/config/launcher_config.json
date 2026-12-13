@@ -156,6 +156,7 @@
       "dependencies": ["core"],
       "conflicts": [],
       "section": "tools",
+      "requires_module": "ros_gui",
       "command": "rviz:=true",
       "readiness_check": "bash scripts/instance_pgrep.sh -x rviz2 >/dev/null 2>&1",
       "readiness_timeout": 60,
@@ -178,6 +179,7 @@
       "type": "tool",
       "dependencies": ["core"],
       "conflicts": [],
+      "requires_module": "ros_gui",
       "command": "rqt",
       "default_on": false
     }

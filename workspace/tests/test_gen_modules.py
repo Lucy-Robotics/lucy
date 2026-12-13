@@ -17,6 +17,13 @@ def _module():
     return module
 
 
+def _fixture_module():
+    module = _module()
+    module.ENVIRONMENTS = {"minimal": [], "default": ["hardware", "video_stream"]}
+    module.PROFILES = {"minimal": ["arm"], "default": ["hardware"]}
+    return module
+
+
 PIXI = """[workspace]
 name = "t"
 
@@ -72,7 +79,7 @@ def _repo(tmp_path):
 
 
 def test_manifests_become_features_environments_and_modules_json(tmp_path):
-    gen = _module()
+    gen = _fixture_module()
     out = {p.name: text for p, text in gen.outputs(_repo(tmp_path)).items()}
     pixi = tomllib.loads(out["pixi.toml"])
     assert pixi["feature"]["core"]["target"]["linux"]["dependencies"] == {"libgl": "*"}
@@ -85,6 +92,7 @@ def test_manifests_become_features_environments_and_modules_json(tmp_path):
     assert envs["minimal"]["features"][:2] == ["core", "build"]
     assert envs["default"]["features"][:3] == ["core", "hardware", "video_stream"]
     assert envs["full"]["features"][:3] == ["core", "gazebo", "hardware"]
+    assert "e2e" in envs["full"]["features"] and "e2e" not in envs["default"]["features"]
     assert {e["solve-group"] for e in envs.values()} == {"lucy"}
 
     data = json.loads(out["modules.json"])
@@ -105,10 +113,19 @@ def test_manifests_become_features_environments_and_modules_json(tmp_path):
     assert data["environments"] == [{"name": "minimal", "features": ["core"]},
                                     {"name": "default", "features": ["core", "hardware", "video_stream"]},
                                     {"name": "full", "features": ["core", "gazebo", "hardware", "video_stream"]}]
+    assert data["profiles"] == {"minimal": ["core", "arm"], "default": ["core", "teleop", "hardware"],
+                                "full": ["core", "gazebo", "hardware", "teleop", "video_stream", "arm"]}
+
+
+def test_a_profile_naming_an_unknown_module_is_an_error(tmp_path):
+    gen = _fixture_module()
+    gen.PROFILES = {"minimal": ["nope"]}
+    with pytest.raises(SystemExit, match="profile minimal"):
+        gen.outputs(_repo(tmp_path))
 
 
 def test_a_ros_package_outside_every_module_is_an_error(tmp_path):
-    gen = _module()
+    gen = _fixture_module()
     repo = _repo(tmp_path)
     (repo / "tools" / "stray").mkdir(parents=True)
     (repo / "tools" / "stray" / "package.xml").write_text("<package><name>stray</name></package>")
@@ -118,7 +135,7 @@ def test_a_ros_package_outside_every_module_is_an_error(tmp_path):
 
 @pytest.mark.parametrize("manifest", ['name = "Teleop"\n', '[when.gazebo]\nname = "x"\n'])
 def test_a_manifest_holds_only_requires_when_and_pixi_tables(tmp_path, manifest):
-    gen = _module()
+    gen = _fixture_module()
     repo = _repo(tmp_path)
     (repo / "addons" / "teleop" / "module.toml").write_text(manifest)
     with pytest.raises(SystemExit, match="only"):
@@ -126,7 +143,7 @@ def test_a_manifest_holds_only_requires_when_and_pixi_tables(tmp_path, manifest)
 
 
 def test_a_module_sits_in_a_folder_named_after_its_type_and_names_known_modules(tmp_path):
-    gen = _module()
+    gen = _fixture_module()
     repo = _repo(tmp_path)
     (repo / "tools" / "x").mkdir(parents=True)
     (repo / "tools" / "x" / "module.toml").write_text("")

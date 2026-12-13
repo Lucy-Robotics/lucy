@@ -29,7 +29,9 @@ END = "# <<< generated"
 SKIP_DIRS = {".git", ".pixi", "build", "install", "log", "node_modules"}
 DEFAULT_MODULES = Path("workspace/config/default_modules.json")
 BASE_FEATURES = ["build", "panel", "dev", "launcher"]
-ENVIRONMENTS = {"minimal": [], "default": ["hardware", "video_stream"]}
+FULL_ONLY_FEATURES = ["e2e"]
+ENVIRONMENTS = {"minimal": ["cli"], "default": ["cli", "hardware"]}
+PROFILES = {"minimal": ["so_arm101_urdf"], "default": ["hardware"], "default_inmoov": ["inmoov_urdf", "hardware"]}
 SOLVE_GROUP = "lucy"
 TYPES = {"backends": "backend", "firmwares": "firmware", "drivers": "driver", "addons": "addon", "robots": "robot"}
 
@@ -154,7 +156,7 @@ def pixi_block(modules: list[dict]) -> str:
     parts = [feature_block(m) for m in modules if m["pixi_feature"]]
     env_lines = ["[environments]"]
     for name, ids in environments(modules).items():
-        features = ", ".join(f'"{f}"' for f in [*ids, *BASE_FEATURES])
+        features = ", ".join(f'"{f}"' for f in [*ids, *(FULL_ONLY_FEATURES if name == "full" else []), *BASE_FEATURES])
         env_lines.append(f'{name} = {{ features = [{features}], solve-group = "{SOLVE_GROUP}" }}')
     return "\n".join([BEGIN, *parts, "\n".join(env_lines), END]) + "\n"
 
@@ -169,10 +171,22 @@ def render_pixi(current: str, modules: list[dict]) -> str:
     return text
 
 
+def profiles(modules: list[dict]) -> dict[str, list[str]]:
+    """The modules each profile picks: `default` adds the portal's, `full` every module a user chooses."""
+    ids = [m["id"] for m in modules]
+    for name, picks in PROFILES.items():
+        if set(picks) - set(ids):
+            raise SystemExit(f"profile {name}: unknown modules {sorted(set(picks) - set(ids))}")
+    ticked = [m["id"] for m in modules if m["default"]]
+    picked = {n: list(dict.fromkeys([*(ticked if n == "default" else ["core"]), *p])) for n, p in PROFILES.items()}
+    return {**picked, "full": [m["id"] for m in modules if m["module_type"] not in ("firmware", "driver")]}
+
+
 def render_modules_json(modules: list[dict]) -> str:
     envs = environments(modules)
     public = [{k: v for k, v in m.items() if not k.startswith("_")} for m in modules]
-    data = {"modules": public, "environments": [{"name": n, "features": f} for n, f in envs.items()]}
+    data = {"modules": public, "environments": [{"name": n, "features": f} for n, f in envs.items()],
+            "profiles": profiles(modules)}
     return json.dumps(data, indent=2) + "\n"
 
 

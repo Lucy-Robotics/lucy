@@ -996,7 +996,7 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     parser.add_argument("--skip-build", action="store_true", help="Pixi install only (CI)")
     parser.add_argument("--developer", action="store_true",
                         help="Developer install (requires git; dev panel instead of a production build)")
-    parser.add_argument("--profile", choices=["minimal", "default", "full"],
+    parser.add_argument("--profile", choices=list(module_selection.catalog()["profiles"]),
                         help="Start from this set of modules (a new clone gets default)")
     parser.add_argument("--modules", metavar="A,B,C",
                         help="Install only these modules (core and dependencies are added) and save "

@@ -26,7 +26,7 @@ git clone https://github.com/Lucy-Robotics/lucy && cd lucy && python3 workspace/
 lucy
 ```
 
-`--profile` picks what to install: `minimal`, `default` (adds the hardware backend and the camera) or `full` (adds Gazebo). `install.py` also puts the `lucy` command on your PATH. `lucy` opens the Control Center.
+`--profile` picks what to install: `minimal` (the SO-101 on the emulator), `default` (adds the hardware backend and the usual addons), `default_inmoov` (an InMoov on the hardware backend) or `full` (every module). RViz and rqt come with `lucy add ros_gui`. `install.py` also puts the `lucy` command on your PATH. `lucy` opens the Control Center.
 
 To install only some modules, list them; Core is always included:
 

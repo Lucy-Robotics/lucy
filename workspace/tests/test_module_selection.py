@@ -82,7 +82,9 @@ def test_the_tracked_catalog_resolves():
     cat = ms.catalog()
     assert ms.environment(ms.resolve([], cat), cat) == "minimal"
     assert ms.environment(ms.module_ids(cat), cat) == "full"
-    assert ms.environment(ms.resolve(["hardware", "video_stream"], cat), cat) == "default"
+    assert ms.environment(ms.resolve(["hardware"], cat), cat) == "default"
+    envs = {name: ms.environment(ms.resolve(ms.profile(name, cat), cat), cat) for name in cat["profiles"]}
+    assert envs == {"minimal": "minimal", "default": "default", "default_inmoov": "default", "full": "full"}
 
 
 def test_install_modules_flag_resolves_and_rejects_unknown_ids(capsys, monkeypatch):
@@ -137,12 +139,10 @@ def test_hardware_sets_up_the_firmware_toolchain_in_the_selected_environment(tmp
     assert calls[0] == ["pixi", "run", "-e", "default", "firmware-setup"]
 
 
-def test_a_profile_is_the_portal_defaults_plus_its_environment():
-    cat = {**CAT, "modules": [{**m, "default": m["id"] == "cli"} for m in CAT["modules"]]}
+def test_a_profile_is_the_module_list_the_catalog_gives_it():
+    cat = {**CAT, "profiles": {"minimal": ["core", "cli"]}}
     assert ms.profile("minimal", cat) == ["core", "cli"]
-    assert ms.profile("hardware", cat) == ["core", "hardware", "cli"]
-    assert ms.profile("default", cat) == ms.module_ids(cat)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="known: minimal"):
         ms.profile("nope", cat)
 
 

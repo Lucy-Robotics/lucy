@@ -124,6 +124,16 @@ def install_rustup(cargo_bin: Path) -> None:
         sys.exit(1)
 
 
+def use_minimal_toolchain() -> None:
+    # A rustup found on the user's PATH installs the default profile and its 900 MB of docs.
+    for args in (
+        ["set", "profile", "minimal"],
+        ["default", "stable"],
+        ["component", "remove", "rust-docs"],
+    ):
+        subprocess.run(["rustup", *args], check=False, capture_output=True)
+
+
 def install_elf2uf2() -> None:
     """ELF→UF2 only — skip default serial feature (needs libudev on Linux)."""
     result = subprocess.run(
@@ -180,7 +190,7 @@ def main() -> None:
     log.step(1, 4, "Checking for rustup...")
     install_rustup(cargo_bin)
 
-    subprocess.run(["rustup", "default", "stable"], check=False, capture_output=True)
+    use_minimal_toolchain()
 
     rp2040 = "rp2040" in module_selection.selected()
     log.step(2, 4, "Installing thumbv6m-none-eabi target...")

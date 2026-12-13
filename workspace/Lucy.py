@@ -57,7 +57,7 @@ def set_dev_mode(is_enabled):
 PIXI_TASKS = (
     ("pixi run core", "robot stack + rosbridge on 9090"),
     ("pixi run control-panel", "web UI on http://localhost:4004"),
-    ("pixi run rviz", "optional viewer"),
+    ("pixi run rviz", "optional viewer, lucy add ros_gui"),
 )
 
 

@@ -199,7 +199,7 @@
         "lucy_cli"
       ],
       "panel": false,
-      "pixi_feature": false
+      "pixi_feature": true
     },
     {
       "id": "poses",
@@ -228,6 +228,20 @@
       "packages": [],
       "panel": true,
       "pixi_feature": false
+    },
+    {
+      "id": "ros_gui",
+      "name": "ros_gui",
+      "description": "The ROS desktop tools: RViz, rqt and the joint-state publisher GUI.",
+      "module_type": "addon",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [],
+      "panel": false,
+      "pixi_feature": true
     },
     {
       "id": "sensors",
@@ -338,7 +352,8 @@
     {
       "name": "minimal",
       "features": [
-        "core"
+        "core",
+        "cli"
       ]
     },
     {
@@ -346,7 +361,7 @@
       "features": [
         "core",
         "hardware",
-        "video_stream"
+        "cli"
       ]
     },
     {
@@ -355,8 +370,46 @@
         "core",
         "gazebo",
         "hardware",
+        "cli",
+        "ros_gui",
         "video_stream"
       ]
     }
-  ]
+  ],
+  "profiles": {
+    "minimal": [
+      "core",
+      "so_arm101_urdf"
+    ],
+    "default": [
+      "core",
+      "cli",
+      "poses",
+      "random",
+      "sensors",
+      "teleop",
+      "so_arm101_urdf",
+      "hardware"
+    ],
+    "default_inmoov": [
+      "core",
+      "inmoov_urdf",
+      "hardware"
+    ],
+    "full": [
+      "core",
+      "gazebo",
+      "hardware",
+      "cli",
+      "poses",
+      "random",
+      "ros_gui",
+      "sensors",
+      "teleop",
+      "video_stream",
+      "inmoov_i2_urdf",
+      "inmoov_urdf",
+      "so_arm101_urdf"
+    ]
+  }
 }

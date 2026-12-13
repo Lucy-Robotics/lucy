@@ -1,0 +1,2 @@
+[pixi.dependencies]
+ros-jazzy-ros-gz-interfaces = "*"

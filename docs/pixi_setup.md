@@ -62,10 +62,10 @@ Run in **separate terminals** (or use the Control Center, `python3 workspace/Luc
 | Hardware backend | `pixi run hardware` |
 | Gazebo GUI | `pixi run gazebo` |
 | Gazebo headless | `pixi run gazebo-headless` |
-| Gazebo + RViz | `pixi run gazebo-rviz` |
-| RViz | `pixi run rviz` |
+| Gazebo + RViz (`ros_gui` module) | `pixi run gazebo-rviz` |
+| RViz (`ros_gui` module) | `pixi run rviz` |
 | Control panel | `pixi run control-panel` |
-| rqt | `pixi run rqt` |
+| rqt (`ros_gui` module) | `pixi run rqt` |
 | Lucy CLI | `pixi run lucy-cli` |
 
 Robot package: `LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run gazebo-headless` (default: the only robot package installed, else `inmoov_urdf`).

@@ -2,25 +2,28 @@
 # Pin distro mutex so all RoboStack packages come from the same rebuild cycle.
 # See: https://github.com/RoboStack/ros-jazzy/issues/125
 ros2-distro-mutex = ">=0.21,<0.22"
-ros-jazzy-desktop = "*"
+ros-jazzy-ros-core = "*"
+ros-jazzy-robot-state-publisher = "*"
 ros-jazzy-rosbridge-suite = "*"
 ros-jazzy-ros2-control = "*"
-ros-jazzy-ros2-controllers = "*"
+ros-jazzy-joint-trajectory-controller = "*"
+ros-jazzy-joint-state-broadcaster = "*"
+ros-jazzy-forward-command-controller = "*"
 ros-jazzy-simulation-interfaces = "*"
 ros-jazzy-backward-ros = "*"
 # Robot descriptions are xacro; Gazebo used to bring it in.
 ros-jazzy-xacro = "*"
+pyyaml = "*"
+jinja2 = "*"
 
 # RealSense is not a Pixi dependency. Build it locally when needed:
 #   ./workspace/scripts/build_local_realsense.sh  (or LUCY_BUILD_REALSENSE=1 python3 workspace/install.py)
 
 [pixi.target.osx-arm64.dependencies]
-pygraphviz = "*"
 lld = "*"
 ros-jazzy-rmw-cyclonedds-cpp = "*"
 
 [pixi.target.osx-64.dependencies]
-pygraphviz = "*"
 lld = "*"
 ros-jazzy-rmw-cyclonedds-cpp = "*"
 
@@ -31,6 +34,7 @@ env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFL
 env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFLAGS", CARGO_TARGET_X86_64_APPLE_DARWIN_LINKER = "$PIXI_PROJECT_ROOT/workspace/scripts/macos/lld_cc.sh" }
 
 [pixi.target.win-64.dependencies]
+libblas = { version = "*", build = "*openblas" }
 # Stands in for joint_state_broadcaster when no controller publishes /joint_states.
 # joint_state_publisher supplies it from the URDF (viewer only, not driveable).
 ros-jazzy-joint-state-publisher = "*"
