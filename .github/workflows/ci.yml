@@ -18,8 +18,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # Every crate except builder (not compiling yet), plus the host firmwares.
@@ -34,6 +34,7 @@ jobs:
     name: Changed paths
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: read
@@ -50,8 +51,10 @@ jobs:
       windows_app: ${{ github.event_name != 'pull_request' || steps.filter.outputs.windows_app }}
       lucyd: ${{ github.event_name != 'pull_request' || steps.filter.outputs.lucyd }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: dorny/paths-filter@v3
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3
         id: filter
         if: github.event_name == 'pull_request'
         with:
@@ -134,8 +137,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v5
-      - uses: prefix-dev/setup-pixi@v0.11.3
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.86.0
           cache: true
@@ -156,7 +161,7 @@ jobs:
           CI_COLCON_ONLY: lucy_config_pipeline lucy_control_supervisor camera_ros
         run: pixi run -e full test-only --event-handlers console_direct+
       - run: pixi run -e full ros-coverage
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: coverage-ros
           path: build/coverage_reports/*.xml
@@ -184,8 +189,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
-      - uses: prefix-dev/setup-pixi@v0.11.3
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.86.0
           cache: true
@@ -200,9 +207,12 @@ jobs:
     needs: changes
     if: needs.changes.outputs.lint == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
       - run: pip install black==24.10.0
@@ -213,12 +223,15 @@ jobs:
     needs: changes
     if: needs.changes.outputs.panel == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: control_panel
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
       - run: corepack enable
@@ -231,7 +244,7 @@ jobs:
       - run: corepack yarn@4.18.0 lint
       - run: corepack yarn@4.18.0 build
       - run: corepack yarn@4.18.0 coverage
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: coverage-control_panel
           path: control_panel/coverage/cobertura-coverage.xml
@@ -249,12 +262,13 @@ jobs:
   panel-coverage:
     name: Control panel (upload coverage)
     needs: panel
-    uses: Lucy-Robotics/.github/.github/workflows/codecov-upload.yaml@master
+    uses: Lucy-Robotics/.github/.github/workflows/codecov-upload.yaml@e1059de4ad8dabbbddaad8be7602aab5cb3bb12f # master
     with:
       artifact_name: coverage-control_panel
       flags: control_panel
       name: control_panel
-    secrets: inherit
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   firmware:
     name: Firmware (fmt, clippy, test, rp2040, arduino_mega)
@@ -268,7 +282,9 @@ jobs:
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y libudev-dev gcc-avr avr-libc
       - run: rustup component add rustfmt clippy llvm-tools-preview && rustup target add thumbv6m-none-eabi
       - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
@@ -305,7 +321,7 @@ jobs:
             cargo llvm-cov --manifest-path "$pkg/Cargo.toml" --cobertura \
               --output-path "$GITHUB_WORKSPACE/coverage/${pkg//\//_}.xml"
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: coverage-firmware
           path: coverage/*.xml
@@ -336,7 +352,7 @@ jobs:
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
     steps: &firmware_host_steps
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libudev-dev
       - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
@@ -377,7 +393,7 @@ jobs:
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - run: rustup component add clippy
       - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
         with:
@@ -420,12 +436,15 @@ jobs:
     needs: changes
     if: needs.changes.outputs.mesh_tools == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: tools/mesh_tools
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
           cache: npm
@@ -440,7 +459,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: ./tools/mesh_tools
         with:
           path: modules/robots
@@ -455,8 +474,10 @@ jobs:
       run:
         working-directory: apps/windows
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: 8.0.x
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
@@ -469,7 +490,7 @@ jobs:
       - name: Pack the Lucy installer
         shell: pwsh
         run: ../../.github/scripts/ci_pack_lucy_exe.ps1 -Channel dev -Output releases
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Lucy-Setup
           path: apps/windows/releases/*-Setup.exe
@@ -485,7 +506,7 @@ jobs:
       run:
         working-directory: modules/core/api
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - run: rustup component add rustfmt clippy
       - run: cargo fmt -- --check
       - run: cargo clippy --all-targets -- -D warnings
@@ -499,8 +520,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
-      - uses: prefix-dev/setup-pixi@v0.11.3
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.86.0
           cache: true
@@ -525,18 +546,25 @@ jobs:
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - run: rustup component add rustfmt clippy
       # Same as `pixi run lucyd-test`.
       - run: cargo fmt --all --manifest-path apps/lucyd/Cargo.toml -- --check
       - run: cargo clippy --manifest-path apps/lucyd/Cargo.toml --workspace --all-targets -- -D warnings
       - run: cargo test --manifest-path apps/lucyd/Cargo.toml --workspace
 
+  workflow-lint:
+    name: Workflow lint
+    permissions:
+      contents: read
+    uses: Lucy-Robotics/.github/.github/workflows/workflow-lint.yaml@e1059de4ad8dabbbddaad8be7602aab5cb3bb12f # master
+
   ci-ok:
     name: ci-ok
     if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     needs: [changes, ros, ros-coverage, workspace, lint, panel, panel-coverage, firmware, firmware-coverage, firmware-host-os, firmware-windows, mesh-tools, meshes, api, windows-app, lucyd]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Every job passed, or was skipped on a pull request
         env:
