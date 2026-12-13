@@ -12,13 +12,11 @@ const LeaderView = lazy(() => import('./LeaderView.tsx'));
 export interface LeaderHeaderProps {
     status: LeaderStatus | null;
     isSending: boolean;
-    following: boolean;
-    onFollow: (on: boolean) => void;
 }
 
 const WARNING = 'var(--color-status-warning)';
 
-export function LeaderHeader({ status, isSending, following, onFollow }: LeaderHeaderProps) {
+export function LeaderHeader({ status, isSending }: LeaderHeaderProps) {
     const issues = leaderIssues(status);
     const blocker = followBlocker(status, isSending);
     const act = (issue: LeaderIssue) => {
@@ -28,7 +26,11 @@ export function LeaderHeader({ status, isSending, following, onFollow }: LeaderH
     };
     return (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            {issues.length === 0 && <span style={{ color: 'var(--color-status-active)', fontSize: 12 }}>Ready</span>}
+            {issues.length === 0 && (
+                <span style={{ color: blocker ? 'var(--color-text-secondary)' : 'var(--color-status-active)', fontSize: 12 }}>
+                    {blocker ?? 'Following'}
+                </span>
+            )}
             {issues.map((issue) => (
                 <Tooltip key={issue.text} title={issue.hint}>
                     <Button
@@ -41,17 +43,6 @@ export function LeaderHeader({ status, isSending, following, onFollow }: LeaderH
                     </Button>
                 </Tooltip>
             ))}
-            <Tooltip title={blocker}>
-                <Button
-                    size="small"
-                    type={following ? 'default' : 'primary'}
-                    danger={following}
-                    disabled={!following && blocker !== null}
-                    onClick={() => onFollow(!following)}
-                >
-                    {following ? 'Stop' : 'Follow'}
-                </Button>
-            </Tooltip>
         </div>
     );
 }

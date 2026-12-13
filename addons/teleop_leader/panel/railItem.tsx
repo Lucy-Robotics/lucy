@@ -42,7 +42,7 @@ export function railItem(status: LeaderStatus | null, open: boolean, toggle: () 
 
 export function followBlocker(status: LeaderStatus | null, isSending: boolean): string | null {
     if (!status?.reading) return 'Connect a calibrated leader arm first';
-    if (!isSending) return 'Take control first';
+    if (!isSending) return 'Take control to follow';
     return null;
 }
 
