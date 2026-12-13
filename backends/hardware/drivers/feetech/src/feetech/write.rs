@@ -1,9 +1,17 @@
-use super::driver::{FeetechBusDriver, FeetechBusError};
+use super::driver::{FeetechBusDriver, FeetechBusError, FeetechServoConfig};
 use super::protocol::{RequestBuilder, SYNC_WRITE};
 use serial::SerialChannel;
 
 use firmware_core::joint::*;
 use firmware_core::utils::map_range;
+
+fn goal_speed(velocity: f32, cfg: &FeetechServoConfig) -> u16 {
+    if velocity.is_nan() || velocity <= 0.0 {
+        return 0;
+    }
+    let steps = velocity * cfg.max_pulse.abs_diff(cfg.min_pulse) as f32 / cfg.amplitude;
+    (steps + 0.5).clamp(1.0, i16::MAX as f32) as u16
+}
 
 impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
     pub fn set_position(
@@ -28,7 +36,7 @@ impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
             }
 
             let time: u16 = 0;
-            let velocity = cmd.velocity as u16;
+            let velocity = goal_speed(cmd.velocity, &cfg);
             let pulse = (map_range(
                 cmd.position,
                 0 as f32,
@@ -115,5 +123,22 @@ impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
             .map_err(|_| FeetechBusError::CommunicationError)?;
         bus.write(&frame[..size])
             .map_err(|_| FeetechBusError::CommunicationError)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use core::f32::consts::TAU;
+
+    #[test]
+    fn goal_speed_is_the_limit_in_steps_per_second() {
+        let cfg = FeetechServoConfig::default();
+        assert_eq!(goal_speed(0.0, &cfg), 0);
+        assert_eq!(goal_speed(f32::NAN, &cfg), 0);
+        assert_eq!(goal_speed(-1.0, &cfg), 0);
+        assert_eq!(goal_speed(TAU, &cfg), 4095);
+        assert_eq!(goal_speed(1e-6, &cfg), 1);
+        assert_eq!(goal_speed(1e6, &cfg), i16::MAX as u16);
     }
 }

@@ -315,7 +315,7 @@
     <parent link="base"/>
     <child link="shoulder"/>
     <axis xyz="0 0 1"/>
-    <limit effort="10" velocity="10" lower="${joint_limits['Rotation'][0]}" upper="${joint_limits['Rotation'][1]}"/>
+    <limit effort="10" velocity="4.19" lower="${joint_limits['Rotation'][0]}" upper="${joint_limits['Rotation'][1]}"/>
   </joint>
 
   <joint name="Pitch" type="revolute">
@@ -323,7 +323,7 @@
     <parent link="shoulder"/>
     <child link="upper_arm"/>
     <axis xyz="0 0 1"/>
-    <limit effort="10" velocity="10" lower="${joint_limits['Pitch'][0]}" upper="${joint_limits['Pitch'][1]}"/>
+    <limit effort="10" velocity="4.19" lower="${joint_limits['Pitch'][0]}" upper="${joint_limits['Pitch'][1]}"/>
   </joint>
 
   <joint name="Elbow" type="revolute">
@@ -331,7 +331,7 @@
     <parent link="upper_arm"/>
     <child link="lower_arm"/>
     <axis xyz="0 0 1"/>
-    <limit effort="10" velocity="10" lower="${joint_limits['Elbow'][0]}" upper="${joint_limits['Elbow'][1]}"/>
+    <limit effort="10" velocity="4.19" lower="${joint_limits['Elbow'][0]}" upper="${joint_limits['Elbow'][1]}"/>
   </joint>
 
   <joint name="Wrist_Pitch" type="revolute">
@@ -339,7 +339,7 @@
     <parent link="lower_arm"/>
     <child link="wrist"/>
     <axis xyz="0 0 1"/>
-    <limit effort="10" velocity="10" lower="${joint_limits['Wrist_Pitch'][0]}" upper="${joint_limits['Wrist_Pitch'][1]}"/>
+    <limit effort="10" velocity="4.19" lower="${joint_limits['Wrist_Pitch'][0]}" upper="${joint_limits['Wrist_Pitch'][1]}"/>
   </joint>
 
   <joint name="Wrist_Roll" type="revolute">
@@ -347,7 +347,7 @@
     <parent link="wrist"/>
     <child link="gripper"/>
     <axis xyz="0 0 1"/>
-    <limit effort="10" velocity="10" lower="${joint_limits['Wrist_Roll'][0]}" upper="${joint_limits['Wrist_Roll'][1]}"/>
+    <limit effort="10" velocity="4.19" lower="${joint_limits['Wrist_Roll'][0]}" upper="${joint_limits['Wrist_Roll'][1]}"/>
   </joint>
 
   <joint name="Jaw" type="revolute">
@@ -355,7 +355,7 @@
     <parent link="gripper"/>
     <child link="jaw"/>
     <axis xyz="0 0 1"/>
-    <limit effort="10" velocity="10" lower="${joint_limits['Jaw'][0]}" upper="${joint_limits['Jaw'][1]}"/>
+    <limit effort="10" velocity="4.19" lower="${joint_limits['Jaw'][0]}" upper="${joint_limits['Jaw'][1]}"/>
   </joint>
 
 </robot>
