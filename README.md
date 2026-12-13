@@ -46,6 +46,10 @@ python3 workspace/install.py --modules so_arm101_urdf,teleop
 
 **NixOS:** enable [nix-ld](https://github.com/nix-community/nix-ld) so the Pixi binaries can load the host dynamic linker (`programs.nix-ld.enable = true;`). For Gazebo and RViz, see the [platform notes](docs/developer_lucy_packages.md#platform-setup).
 
+### Android
+
+Experimental: see [Lucy on an Android phone](docs/INSTALL_ANDROID.md).
+
 ### Windows
 
 Download `Lucy.exe` from the [releases](https://github.com/Lucy-Robotics/lucy/releases) and run it. It clones the repo, installs everything and then becomes the launcher. See [apps/windows](apps/windows/README.md). The `lucy` command works in a new terminal after the install.
