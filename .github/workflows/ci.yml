@@ -158,6 +158,11 @@ jobs:
       - run: corepack yarn@4.18.0 lint
       - run: corepack yarn@4.18.0 build
       - run: corepack yarn@4.18.0 coverage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-control_panel
+          path: control_panel/coverage/cobertura-coverage.xml
+          if-no-files-found: error
       - name: Build with one module selected
         run: |
           LUCY_PANEL_MODULES=poses corepack yarn@4.18.0 quickbuild
@@ -167,6 +172,16 @@ jobs:
           rm -rf ../addons/*/panel
           corepack yarn@4.18.0 build
           corepack yarn@4.18.0 test
+
+  panel-coverage:
+    name: Control panel (upload coverage)
+    needs: panel
+    uses: Lucy-Robotics/.github/.github/workflows/codecov-upload.yaml@master
+    with:
+      artifact_name: coverage-control_panel
+      flags: control_panel
+      name: control_panel
+    secrets: inherit
 
   firmware:
     name: Firmware (fmt, clippy, test, rp2040, arduino_mega)
@@ -255,7 +270,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, ros, workspace, lint, panel, firmware, mesh-tools, windows-app]
+    needs: [changes, ros, workspace, lint, panel, panel-coverage, firmware, mesh-tools, windows-app]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed or was skipped
