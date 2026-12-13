@@ -16,6 +16,7 @@ pub(crate) const REG_TEMPERATURE: u8 = 0x3F;
 pub(crate) const REG_VOLTAGE: u8 = 0x3E;
 pub(crate) const REG_CURRENT: u8 = 0x45;
 
+const REG_GOAL_POSITION: u8 = 0x2A;
 pub(crate) const SYNC_READ: u8 = 0x82;
 pub(crate) const SYNC_WRITE: u8 = 0x83;
 
@@ -32,6 +33,7 @@ pub(crate) struct FakeServo {
     /// Homing writes this servo still accepts; later ones are silently lost.
     pub(crate) homing_writes_left: usize,
     pub(crate) gains: [u8; 3],
+    pub(crate) goal_speed: u16,
 }
 
 impl FakeServo {
@@ -46,6 +48,7 @@ impl FakeServo {
             stale_reads: 0,
             homing_writes_left: usize::MAX,
             gains: [32, 32, 0],
+            goal_speed: 0,
         }
     }
 
@@ -55,6 +58,10 @@ impl FakeServo {
     }
 
     fn write(&mut self, register: u8, data: &[u8]) {
+        if register == REG_GOAL_POSITION {
+            self.goal_speed = u16::from_le_bytes([data[4], data[5]]);
+            return;
+        }
         if register == REG_LOCK {
             self.locked = data[0] != 0;
             return;
