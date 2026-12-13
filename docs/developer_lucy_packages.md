@@ -132,8 +132,8 @@ ros2 launch lucy_bringup lucy.launch.py backend:=gazebo
 
 | Action | Command |
 |--------|---------|
-| Rebuild the installed modules | `python3 install.py --build-only` |
-| Rebuild every package | `pixi run build` (needs the `full` environment: `camera_ros` needs `cv_bridge`) |
+| Rebuild the installed modules | `pixi run build` (`python3 install.py --build-only` also rebuilds the panel) |
+| Rebuild every package | `pixi run -e full build` |
 | Clean build folders | `pixi run clean` |
 | ROS doctor | `pixi run doctor` |
 

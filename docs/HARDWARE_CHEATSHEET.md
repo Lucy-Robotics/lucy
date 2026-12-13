@@ -4,7 +4,7 @@
 1. Linux Serial Port Access (one-time setup)
 pixi run setup-udev
 
-2. Build firmware (colcon package, also builds the host mcu_bridge; `pixi run build` builds every firmware)
+2. Build firmware (colcon package, also builds the host mcu_bridge; `pixi run build` builds every firmware of the installed modules)
 pixi run firmware-build-rp2040
 
 3. Flash rp2040 (colcon installs the UF2 image)
