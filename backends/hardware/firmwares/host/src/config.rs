@@ -1,7 +1,9 @@
 use firmware_core::joint::*;
 use firmware_core::robot::Robot;
 
-use feetech::feetech::{FeetechBusConfig, FeetechBusDriver, FeetechServoConfig, PositionGains};
+use feetech::feetech::{
+    FeetechBusConfig, FeetechBusDriver, FeetechServoConfig, PositionGains, ServoProtection,
+};
 use security::limits::PositionLimitGuard;
 use security::thermal::{ThermalGuard, ThermalLimit};
 use telemetry::loop_timer::LoopTimer;
@@ -208,6 +210,25 @@ pub fn set_position_gains(resources: &mut Resources) -> bool {
         let _ = writeln!(
             std::io::stderr(),
             "Warning: position gains not sent, retrying"
+        );
+    }
+    sent
+}
+
+const GRIPPER_ID: u8 = 6;
+
+pub fn set_gripper_protection(resources: &mut Resources) -> bool {
+    let Some(usb) = resources.usb0.as_mut() else {
+        return false;
+    };
+    let sleep = &mut || std::thread::sleep(EEPROM_WRITE_DELAY);
+    let sent = driver()
+        .set_servo_protection(usb, GRIPPER_ID, ServoProtection::SO101_GRIPPER, sleep)
+        .is_ok();
+    if !sent {
+        let _ = writeln!(
+            std::io::stderr(),
+            "Warning: gripper protection not sent, retrying"
         );
     }
     sent
