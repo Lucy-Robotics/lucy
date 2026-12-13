@@ -58,7 +58,7 @@ def test_launcher_root_holds_its_config_and_sits_in_the_repo_root():
     (WORKSPACE_SCRIPTS / "ci_colcon_test.sh", "ROOT"), (WORKSPACE_SCRIPTS / "ci_tmux_launcher_smoke.sh", "ROOT"),
     (LAUNCH_SCRIPTS / "nix_gl_env.sh", "ROOT"), (LAUNCH_SCRIPTS / "pixi_dev_shell.sh", "ROOT"),
     (LAUNCH_SCRIPTS / "pixi_gui_launch.sh", "ROOT"), (LAUNCH_SCRIPTS / "pixi_lucy_launch.sh", "ROOT"),
-    (INSTALLER / "macos_link_workspace_libs.sh", "WS"), (LAUNCH_SCRIPTS / "detect_jetson.sh", "_LUCY_WS_ROOT"),
+    (INSTALLER / "macos" / "link_workspace_libs.sh", "WS"), (LAUNCH_SCRIPTS / "detect_jetson.sh", "_LUCY_WS_ROOT"),
     (INSTALLER / "build_local_realsense.sh", "WORKSPACE_ROOT"), (REPO / "launch_lucy.sh", "REPO_ROOT"),
 ], ids=lambda v: v.name if isinstance(v, Path) else v)
 def test_shell_repo_roots_hold_pixi_toml(script, var):
