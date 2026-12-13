@@ -82,7 +82,7 @@ function useWindow({ isSending, publishPose }: ControlPage) {
         railItem: railItem(status, open, () => setOpen((v) => !v)),
         window: (
             <MovableModal
-                modalName={following ? 'LEADER: FOLLOWING' : 'LEADER'}
+                modalName="LEADER"
                 header={(
                     <LeaderHeader
                         status={status}
