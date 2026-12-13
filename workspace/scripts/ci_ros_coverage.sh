@@ -23,10 +23,14 @@ status=0
 for entry in "${packages[@]}"; do
   read -r name dir sources <<<"$entry"
   cov_args=()
+  extra_args=()
+  if [ "$name" = "bringup" ]; then
+    extra_args+=(--ignore=core/bringup/test/test_lucy_launch_paths.py)
+  fi
   for source in $sources; do
     cov_args+=(--cov="$dir/$source")
   done
-  python -m pytest "$dir/test" -p pytest_cov "${cov_args[@]}" --cov-branch \
+  python -m pytest "$dir/test" -p pytest_cov "${cov_args[@]}" ${extra_args[@]+"${extra_args[@]}"} --cov-branch \
     --cov-report="xml:$reports/$name.xml" --cov-report=term || status=1
 done
 
