@@ -76,4 +76,4 @@ def test_build_workspace_sets_up_firmware_toolchain_before_colcon(monkeypatch):
     monkeypatch.setattr(install, "ensure_macos_linker", lambda *a, **k: None)
     monkeypatch.setattr(install, "build_local_realsense_optional", lambda *a, **k: None)
     install.build_workspace("/tmp/ws", lambda *a, **k: 0, log=lambda m: None)
-    assert calls.index(["run", "firmware-setup"]) < calls.index(["run", "build"])
+    assert calls.index(["run", "firmware-setup"]) < calls.index(["run", "ros-build"])
