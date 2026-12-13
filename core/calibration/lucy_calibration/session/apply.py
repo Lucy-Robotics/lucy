@@ -27,11 +27,36 @@ class SessionApplyMixin:
 
     def _apply(self, argument: str) -> None:
         self._need_phase(REVIEW)
+        calibration = self.lerobot_calibration()
+        self._write_limits(calibration)
+        self._write_preset(calibration, argument)
+
+    def _write_limits(self, calibration: dict) -> None:
+        records = [
+            {
+                "id": c["id"],
+                "homing_offset": c["homing_offset"],
+                "min_limit": c["range_min"],
+                "max_limit": c["range_max"],
+            }
+            for c in calibration.values()
+        ]
+        self._call(
+            self._call_firmware(
+                self._backend.restore_homing,
+                self._serial,
+                records,
+                message="The host firmware is not answering: try again.",
+            )
+        )
+        self._new = records
+        self._journal()
+
+    def _write_preset(self, calibration: dict, argument: str) -> None:
         name = argument.strip() or f"{self._prefix}_{self._serial}"
         if not PRESET_NAME.fullmatch(name) or name == TEMPLATE_PRESET:
             raise SessionError("bad_preset_name", f"Not a usable preset name: {name}")
 
-        calibration = self.lerobot_calibration()
         try:
             validate_calibration(calibration)
             text, _limits, _warnings = apply_to_text(

@@ -3,6 +3,7 @@ import { act, render, waitFor } from '@panel-test/react-harness.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { fakeRosBridge } from '@panel-test/fakeRosBridge.ts';
 import { RobotControlPanel } from '@panel/Pages/RobotControlPanel.tsx';
 import { ActiveHardwareRosProvider } from '@panel/contexts/ActiveHardwareRosContext.tsx';
@@ -14,8 +15,8 @@ async function renderControlPage(streamVisible: boolean) {
     localStorage.setItem('lucy_stream_visible', String(streamVisible));
     const ros = fakeRosBridge();
     await ros.setConnection('connected');
-    const page = await render(React.createElement(PaginatedCategoriesProvider, null,
-        React.createElement(ActiveHardwareRosProvider, null, React.createElement(RobotControlPanel))));
+    const page = await render(React.createElement(MemoryRouter, null, React.createElement(PaginatedCategoriesProvider, null,
+        React.createElement(ActiveHardwareRosProvider, null, React.createElement(RobotControlPanel)))));
     await ros.receive('/lucy/stack_status', RUNNING);
     const button = (label: string) => page.container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
     await waitFor(() => !!button('Reset all joints'));

@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { useEffect } from 'react';
-import { message } from 'antd';
+import { createElement, useEffect } from 'react';
+import { Button, message, notification } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '../../../Constants/routes.ts';
 import { useRosConnection } from '../../../hooks/useRosConnection.hook.ts';
@@ -29,6 +29,25 @@ async function activateBoundPreset(identity: HardwareIdentity): Promise<void> {
         build_only: false,
     }).promise;
     if (!result.success) throw new Error(result.message);
+}
+
+const CALIBRATE_NOTICE = 'lucy-calibrate-notice';
+
+function offerCalibration(text: string, open: () => void): void {
+    notification.warning({
+        key: CALIBRATE_NOTICE,
+        message: 'The robot needs calibration',
+        description: text,
+        duration: 0,
+        btn: createElement(Button, {
+            type: 'primary',
+            size: 'small',
+            onClick: () => {
+                notification.destroy(CALIBRATE_NOTICE);
+                open();
+            },
+        }, 'Open Calibrate'),
+    });
 }
 
 /** On connecting, act on which arm is plugged in. Mock and simulation route nowhere. */
@@ -56,16 +75,17 @@ export function useBootRouting(): void {
                     timer = window.setTimeout(() => void check(attempt + 1), RETRY_MS);
                     return;
                 }
-                message.warning(identity.message);
-                navigate(ROUTES.robotConfiguration);
+                return;
             } else if (route === 'activate') {
                 const done = message.loading(`Activating ${identity.matched_config} for this arm…`, 0);
                 try {
                     await activateBoundPreset(identity);
                     message.success(`${identity.matched_config} is active.`);
                 } catch (e) {
-                    message.error(`Could not activate the arm's preset: ${String(e)}`);
-                    navigate(ROUTES.robotConfiguration);
+                    offerCalibration(
+                        `Could not activate the arm's preset: ${String(e)}`,
+                        () => navigate(ROUTES.robotConfiguration),
+                    );
                 } finally {
                     done();
                 }

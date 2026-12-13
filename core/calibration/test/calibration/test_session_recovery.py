@@ -52,6 +52,7 @@ def test_failed_restore_keeps_the_journal_and_can_be_retried(session, arm, store
 def test_cancel_after_activation_keeps_the_new_calibration(session, arm, store):
     apply_all(session, arm)
     store.activate(session.status()["preset"])
+    arm.restores.clear()
 
     session.command("cancel")
 
@@ -61,6 +62,7 @@ def test_cancel_after_activation_keeps_the_new_calibration(session, arm, store):
 
 def test_cancel_after_apply_without_activation_restores(session, arm):
     apply_all(session, arm)
+    arm.restores.clear()
     session.command("cancel")
     assert len(arm.restores) == 1
 

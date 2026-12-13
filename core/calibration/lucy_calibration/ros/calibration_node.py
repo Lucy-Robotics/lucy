@@ -7,6 +7,7 @@ client registry.
 
 from __future__ import annotations
 
+from dataclasses import asdict
 import json
 import threading
 
@@ -77,6 +78,7 @@ class CalibrationNode(Node):
         self._polls = 0
         self._session: Session | None = None
         self._backend: FirmwareBackend | SimBackend | None = None
+        self._last_identity = Identity("unreachable")
 
         reentrant = ReentrantCallbackGroup()
         # Requests and polling in separate groups, serialized by self._mutex instead: the
@@ -136,6 +138,7 @@ class CalibrationNode(Node):
     def _publish(self, status: dict | None = None) -> None:
         if status is None:
             status = self._session.status()
+        status["identity"] = asdict(self._last_identity)
         self._status_pub.publish(String(data=json.dumps(status)))
 
     def _on_timer(self) -> None:
@@ -170,12 +173,13 @@ class CalibrationNode(Node):
         return res
 
     def _identity(self) -> Identity:
-        return resolve_identity(
+        self._last_identity = resolve_identity(
             profile=self._profile,
             real=self._real,
             backend=self._backend,
             store=self._store,
         )
+        return self._last_identity
 
     def _on_identity(
         self, _req: GetHardwareIdentity.Request, res: GetHardwareIdentity.Response
