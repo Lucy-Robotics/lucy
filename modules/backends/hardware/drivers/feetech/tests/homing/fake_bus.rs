@@ -15,6 +15,10 @@ pub(crate) const REG_LOAD: u8 = 0x3C;
 pub(crate) const REG_TEMPERATURE: u8 = 0x3F;
 pub(crate) const REG_VOLTAGE: u8 = 0x3E;
 pub(crate) const REG_CURRENT: u8 = 0x45;
+pub(crate) const REG_MAX_TORQUE_LIMIT: u8 = 0x10;
+pub(crate) const REG_PROTECTION_CURRENT: u8 = 0x1C;
+pub(crate) const REG_OVERLOAD_TORQUE: u8 = 0x24;
+pub(crate) const REG_TORQUE_LIMIT: u8 = 0x30;
 
 const REG_GOAL_POSITION: u8 = 0x2A;
 pub(crate) const SYNC_READ: u8 = 0x82;
@@ -34,6 +38,10 @@ pub(crate) struct FakeServo {
     pub(crate) homing_writes_left: usize,
     pub(crate) gains: [u8; 3],
     pub(crate) goal_speed: u16,
+    pub(crate) max_torque: u16,
+    pub(crate) protection_current: u16,
+    pub(crate) overload_torque: u8,
+    pub(crate) torque_limit: u16,
 }
 
 impl FakeServo {
@@ -49,6 +57,10 @@ impl FakeServo {
             homing_writes_left: usize::MAX,
             gains: [32, 32, 0],
             goal_speed: 0,
+            max_torque: 1000,
+            protection_current: 500,
+            overload_torque: 80,
+            torque_limit: 1000,
         }
     }
 
@@ -66,7 +78,15 @@ impl FakeServo {
             self.locked = data[0] != 0;
             return;
         }
+        if register == REG_TORQUE_LIMIT {
+            self.torque_limit = u16::from_le_bytes([data[0], data[1]]);
+            return;
+        }
         if self.locked {
+            return;
+        }
+        if register == REG_OVERLOAD_TORQUE {
+            self.overload_torque = data[0];
             return;
         }
         if register == REG_P_COEFFICIENT {
@@ -77,6 +97,8 @@ impl FakeServo {
         match register {
             REG_MIN => self.min = value,
             REG_MAX => self.max = value,
+            REG_MAX_TORQUE_LIMIT => self.max_torque = value,
+            REG_PROTECTION_CURRENT => self.protection_current = value,
             REG_HOMING if self.homing_writes_left > 0 => {
                 self.homing_writes_left -= 1;
                 self.homing = value;
