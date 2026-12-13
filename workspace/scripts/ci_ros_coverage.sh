@@ -13,6 +13,7 @@ packages=(
   "calibration core/calibration lucy_calibration"
   "bringup core/bringup launch"
   "video_stream addons/video_stream/ros launch scripts"
+  "teleop_leader addons/teleop_leader/ros lucy_teleop"
 )
 
 reports="$ROOT/build/coverage_reports"
