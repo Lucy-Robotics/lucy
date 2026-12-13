@@ -81,6 +81,8 @@ const { Text } = Typography;
 const { useBreakpoint } = Grid;
 
 const REFRESH_RATE = 300;
+const STREAM_QUIET_MS = 500;
+const SLIDER_RENDER_MS = 100;
 const TAKE_CONTROL_TIMEOUT_MS = 3000;
 
 const withJointValue = (joints: JointControlState[], name: string, value: number): JointControlState[] =>
@@ -344,6 +346,8 @@ export const RobotControlPanel: React.FC = () => {
     useEffect(() => {
         jointsRef.current = joints;
     }, [joints]);
+    const lastStreamedRef = useRef(0);
+    const lastSliderRenderRef = useRef(0);
 
     useEffect(() => {
         isSendingRef.current = isSending;
@@ -418,6 +422,7 @@ export const RobotControlPanel: React.FC = () => {
         }
 
         const interval = setInterval(() => {
+            if (performance.now() - lastStreamedRef.current < STREAM_QUIET_MS) return;
             JointStateHandler.getInstance().publishJointStates(jointsRef.current);
         }, REFRESH_RATE);
 
@@ -571,10 +576,17 @@ export const RobotControlPanel: React.FC = () => {
         [withPose]
     );
 
-    const publishPose = useCallback((poseJoints: Record<string, number>) => {
-        if (isSendingRef.current) {
-            JointStateHandler.getInstance().publishJointStates(withPose(jointsRef.current, poseJoints));
+    const publishPose = useCallback((poseJoints: Record<string, number>, durationMs?: number) => {
+        if (!isSendingRef.current) return;
+        const next = withPose(jointsRef.current, poseJoints);
+        jointsRef.current = next;
+        const now = performance.now();
+        if (durationMs === undefined || now - lastSliderRenderRef.current >= SLIDER_RENDER_MS) {
+            lastSliderRenderRef.current = now;
+            setJoints(next);
         }
+        if (durationMs !== undefined) lastStreamedRef.current = performance.now() + durationMs;
+        JointStateHandler.getInstance().publishJointStates(next, durationMs);
     }, [withPose]);
 
     usePublishTargetPose(jointMoveStore, joints, isSending);

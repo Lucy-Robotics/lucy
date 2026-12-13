@@ -90,13 +90,21 @@ try {
     check('CalibrationHandler.subscribeStatus is a harmless no-op with no ROS connection', unsubscribeCalledWithNoRos);
 
     rosServiceMod.RosBridgeService.getInstance().ros = fakeRos;
+    (rosServiceMod.RosBridgeService.getInstance() as unknown as { _connectionStatus: string })._connectionStatus = 'connected';
+    const subscribes: FakeCall[] = [];
+    onCall = (call) => {
+        if (call.op === 'subscribe') subscribes.push(call);
+    };
     let receivedStatus: CalibrationStatus | null = null;
     const unsubscribe = calibMod.CalibrationHandler.subscribeStatus((status: CalibrationStatus) => {
         receivedStatus = status;
     });
     fakeRos.emit(STATUS_TOPIC, { data: '{"phase":"review"}' });
     check('CalibrationHandler.subscribeStatus delivers parsed status updates', receivedStatus?.phase === 'review');
+    const qos = (subscribes[0] as FakeCall & { qos?: { durability?: string } } | undefined)?.qos;
+    check('CalibrationHandler.subscribeStatus asks rosbridge for the latched status', qos?.durability === 'transient_local');
     unsubscribe();
+    (rosServiceMod.RosBridgeService.getInstance() as unknown as { _connectionStatus: string })._connectionStatus = 'disconnected';
 
     receivedStatus = null;
     fakeRos.emit(STATUS_TOPIC, { data: 'not json' });
