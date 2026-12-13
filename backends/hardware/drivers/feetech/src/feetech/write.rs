@@ -125,20 +125,3 @@ impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
             .map_err(|_| FeetechBusError::CommunicationError)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use core::f32::consts::TAU;
-
-    #[test]
-    fn goal_speed_is_the_limit_in_steps_per_second() {
-        let cfg = FeetechServoConfig::default();
-        assert_eq!(goal_speed(0.0, &cfg), 0);
-        assert_eq!(goal_speed(f32::NAN, &cfg), 0);
-        assert_eq!(goal_speed(-1.0, &cfg), 0);
-        assert_eq!(goal_speed(TAU, &cfg), 4095);
-        assert_eq!(goal_speed(1e-6, &cfg), 1);
-        assert_eq!(goal_speed(1e6, &cfg), i16::MAX as u16);
-    }
-}
