@@ -27,7 +27,7 @@ def _infer_robot_source_root(robot_package: str, share_dir: Path) -> Path:
 
 
 def _find_workspace_src(robot_root: Path) -> Path:
-    """The modules/ folder (the parent of robots/): firmware.source_dir resolves inside it."""
+    """Return the modules/ folder, parent of robots/, where firmware.source_dir resolves."""
     for p in robot_root.parents:
         if p.name == "robots":
             return p.parent
