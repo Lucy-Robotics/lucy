@@ -24,4 +24,9 @@ setup(
     entry_points={
         "console_scripts": ["leader = lucy_teleop.leader_node:main"],
     },
+    extras_require={
+        "test": [
+            "pytest",
+        ],
+    },
 )
