@@ -43,9 +43,17 @@ try {
         ...emptyStatus,
         phase: 'idle',
         link: 'ambiguous',
-        adapters: [{ port: '/dev/ttyACM0', serial: 'ABC123' }],
+        adapters: [{ port: '/dev/ttyACM0', serial: 'ABC123' }, { port: '/dev/ttyACM1', serial: 'DEF456' }],
+        arms: [
+            { serial: 'ABC123', port: '/dev/ttyACM0', open: false, preset: '', state: 'unknown' },
+            { serial: 'DEF456', port: '/dev/ttyACM1', open: false, preset: 'so101_DEF456', state: 'known' },
+        ],
     });
-    check('Idle phase with several adapters asks which arm', idleAmbiguousMarkup.includes('Which arm?'));
+    check(
+        'Idle phase with several arms asks to choose the follower',
+        idleAmbiguousMarkup.includes('choose the follower to calibrate') && idleAmbiguousMarkup.includes('Calibrate this arm instead'),
+    );
+    check('The page says it calibrates the follower', idleMarkup.includes('Follower calibration'));
 
     const midPoseMarkup = renderWizard({
         ...emptyStatus,
