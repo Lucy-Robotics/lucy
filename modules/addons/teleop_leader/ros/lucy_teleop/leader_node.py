@@ -1,0 +1,226 @@
+# Copyright 2026 Lucy Robotics Team
+#
+# SPDX-License-Identifier: GPL-3.0-only
+
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+
+from ament_index_python.packages import get_package_share_directory
+from lucy_calibration.store import ConfigStore
+from lucy_config_generator.data_dir import resolve_config_dir
+from lucy_teleop.leader_arm import find_leader
+from lucy_teleop.leader_arm import follower_serials
+from lucy_teleop.leader_arm import LeaderArm
+from lucy_teleop.leader_arm import ticks_to_joint
+from lucy_teleop.leader_arm import to_follower_ticks
+import rclpy
+from rclpy.node import Node
+from rclpy.qos import QoSDurabilityPolicy
+from rclpy.qos import QoSProfile
+from rclpy.signals import SignalHandlerOptions
+from sensor_msgs.msg import JointState
+import serial
+from serial.tools import list_ports
+from std_msgs.msg import String
+from std_srvs.srv import SetBool
+import yaml
+
+ENABLE_SERVICE = "/lucy/teleop_leader/enable"
+STATUS_TOPIC = "/lucy/teleop_leader/status"
+JOINTS_TOPIC = "/lucy/teleop_leader/joints"
+RATE_HZ = 60
+MAX_MISSED_READS = RATE_HZ
+OFF_MESSAGE = "off"
+
+VOLATILE = QoSProfile(depth=1)
+LATCHED = QoSProfile(depth=1, durability=QoSDurabilityPolicy.TRANSIENT_LOCAL)
+
+
+class LeaderTeleop(Node):
+    def __init__(self) -> None:
+        super().__init__("lucy_teleop_leader")
+        robot = self.declare_parameter(
+            "robot_package", os.environ.get("LUCY_ROBOT_PACKAGE", "so_arm101_urdf")
+        ).value
+        profile_path = (
+            Path(get_package_share_directory(robot))
+            / "config/hardware/calibration_profile.yaml"
+        )
+        profile = yaml.safe_load(profile_path.read_text(encoding="utf-8"))
+        self._joints = {int(j["id"]): str(j["name"]) for j in profile["joints"]}
+        self._gripper = {
+            int(j["id"]) for j in profile["joints"] if j.get("motor") == "gripper"
+        }
+        self._store = ConfigStore(resolve_config_dir(robot))
+        self._bindings = self._store.bindings_yaml
+        self._ranges: dict[int, tuple[tuple[int, int], tuple[int, int]]] = {}
+
+        self._enabled = False
+        self._arm: LeaderArm | None = None
+        self._device = ""
+        self._calibrated: bool | None = None
+        self._missed = 0
+        self._message = ""
+
+        self._status = self.create_publisher(String, STATUS_TOPIC, LATCHED)
+        self._pose = self.create_publisher(JointState, JOINTS_TOPIC, VOLATILE)
+        self.create_service(SetBool, ENABLE_SERVICE, self._on_enable)
+        self.create_timer(1.0, self._tick)
+        self.create_timer(1.0 / RATE_HZ, self._step)
+        self._say(OFF_MESSAGE)
+
+    def _say(self, message: str, problem: bool = False) -> None:
+        if message != self._message:
+            self._message = message
+            self.get_logger().info(message)
+        status = {
+            "enabled": self._enabled,
+            "device": self._device,
+            "calibrated": self._calibrated,
+            "reading": self._arm is not None,
+            "problem": problem,
+            "message": message,
+        }
+        self._status.publish(String(data=json.dumps(status)))
+
+    def _on_enable(self, request, response):
+        if request.data and not self._enabled:
+            self._enabled = True
+            self._say("waiting for a SO-101 leader arm on USB")
+            self._detect()
+        elif not request.data:
+            self._switch_off(OFF_MESSAGE)
+        response.success = True
+        response.message = self._message
+        return response
+
+    def _switch_off(self, message: str, problem: bool = False) -> None:
+        self._enabled = False
+        self.close_arm()
+        self._say(message, problem)
+
+    def _tick(self) -> None:
+        if self._enabled and self._arm is None:
+            self._detect()
+
+    def _detect(self) -> None:
+        try:
+            bindings = yaml.safe_load(self._bindings.read_text(encoding="utf-8")) or {}
+        except FileNotFoundError:
+            bindings = {}
+        except (OSError, yaml.YAMLError) as e:
+            self._switch_off(f"cannot read {self._bindings}: {e}", problem=True)
+            return
+        device, reason = find_leader(list_ports.comports(), follower_serials(bindings))
+        if device is None:
+            self._device, self._calibrated = "", None
+            if "plugged in:" in reason:
+                self._switch_off(reason, problem=True)
+            else:
+                self._say(reason)
+            return
+        try:
+            arm = LeaderArm(device, self._joints)
+            ready = len(arm.read_ticks()) == len(self._joints)
+            calibrated = ready and arm.calibrated()
+        except serial.SerialException as e:
+            self._switch_off(
+                f"cannot open the leader arm on {device}: {e}", problem=True
+            )
+            return
+        self._device = device
+        self._calibrated = calibrated if ready else None
+        if not calibrated:
+            arm.close()
+            self._switch_off(
+                (
+                    f"the leader arm on {device} does not answer: check its power supply"
+                    if not ready
+                    else f"the leader arm on {device} is not calibrated: run "
+                    "lerobot-calibrate --teleop.type=so101_leader on it once"
+                ),
+                problem=True,
+            )
+            return
+        self._arm = arm
+        self._ranges = self._both_ranges(arm, bindings)
+        mapped = (
+            ""
+            if self._ranges
+            else " (no follower calibration found: mapped tick to tick)"
+        )
+        self._say(f"reading the leader arm on {device}{mapped}")
+
+    def _both_ranges(self, arm: LeaderArm, bindings: dict) -> dict:
+        serial_no = bindings.get("selected_adapter")
+        preset = ((bindings.get("adapters") or {}).get(serial_no) or {}).get(
+            "config_name"
+        )
+        try:
+            path = self._store.lerobot_json_path(str(preset or ""))
+            follower = {
+                int(m["id"]): (int(m["range_min"]), int(m["range_max"]))
+                for m in json.loads(path.read_text(encoding="utf-8")).values()
+            }
+            leader = arm.ranges()
+        except (OSError, ValueError, KeyError, TypeError, serial.SerialException):
+            return {}
+        if not set(self._joints) <= set(leader) & set(follower):
+            return {}
+        return {i: (leader[i], follower[i]) for i in self._joints}
+
+    def _to_follower(self, servo_id: int, ticks: int) -> float:
+        if servo_id not in self._ranges:
+            return ticks
+        leader, follower = self._ranges[servo_id]
+        return to_follower_ticks(ticks, leader, follower, servo_id in self._gripper)
+
+    def _step(self) -> None:
+        if self._arm is None:
+            return
+        try:
+            ticks = self._arm.read_ticks()
+        except serial.SerialException:
+            ticks = {}
+        if len(ticks) < len(self._joints):
+            self._missed += 1
+            if self._missed >= MAX_MISSED_READS:
+                self._device, self._calibrated = "", None
+                self._switch_off("leader arm lost: plug it back in", problem=True)
+            return
+        self._missed = 0
+        msg = JointState(
+            name=list(self._joints.values()),
+            position=[
+                ticks_to_joint(self._to_follower(i, ticks[i])) for i in self._joints
+            ],
+        )
+        msg.header.stamp = self.get_clock().now().to_msg()
+        self._pose.publish(msg)
+
+    def close_arm(self) -> None:
+        self._missed = 0
+        if self._arm is not None:
+            self._arm.close()
+            self._arm = None
+
+
+def main() -> None:
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+    node = LeaderTeleop()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.close_arm()
+        node.destroy_node()
+        rclpy.try_shutdown()
+
+
+if __name__ == "__main__":
+    main()

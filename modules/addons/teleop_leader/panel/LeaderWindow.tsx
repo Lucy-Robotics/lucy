@@ -1,0 +1,75 @@
+/*
+ * Copyright 2026 Lucy Robotics Team
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+import { lazy, Suspense } from 'react';
+import { Button, message, Tooltip } from 'antd';
+import { followBlocker, leaderIssues, LEADER_CALIBRATE_COMMAND, type LeaderIssue, type LeaderStatus, type PoseStore } from './railItem.tsx';
+
+const LeaderView = lazy(() => import('./LeaderView.tsx'));
+
+export interface LeaderHeaderProps {
+    status: LeaderStatus | null;
+    isSending: boolean;
+    following: boolean;
+    onFollow: (on: boolean) => void;
+}
+
+const WARNING = 'var(--color-status-warning)';
+
+export function LeaderHeader({ status, isSending, following, onFollow }: LeaderHeaderProps) {
+    const issues = leaderIssues(status);
+    const blocker = followBlocker(status, isSending);
+    const act = (issue: LeaderIssue) => {
+        if (issue.action === 'copy') {
+            void navigator.clipboard.writeText(LEADER_CALIBRATE_COMMAND).then(() => message.success('Command copied'));
+        }
+    };
+    return (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {issues.length === 0 && <span style={{ color: 'var(--color-status-active)', fontSize: 12 }}>Ready</span>}
+            {issues.map((issue) => (
+                <Tooltip key={issue.text} title={issue.hint}>
+                    <Button
+                        size="small"
+                        type="link"
+                        style={{ padding: 0, color: WARNING, cursor: issue.action === 'none' ? 'default' : 'pointer' }}
+                        onClick={() => act(issue)}
+                    >
+                        {issue.text}
+                    </Button>
+                </Tooltip>
+            ))}
+            <Tooltip title={blocker}>
+                <Button
+                    size="small"
+                    type={following ? 'default' : 'primary'}
+                    danger={following}
+                    disabled={!following && blocker !== null}
+                    onClick={() => onFollow(!following)}
+                >
+                    {following ? 'Stop' : 'Follow'}
+                </Button>
+            </Tooltip>
+        </div>
+    );
+}
+
+export function LeaderBody({ status, store }: { status: LeaderStatus | null; store: PoseStore | null }) {
+    if (!status?.reading || !store) {
+        return (
+            <div style={{
+                height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                color: 'var(--color-text-secondary)', fontSize: 12, background: 'var(--color-main)',
+            }}>
+                Leader not read
+            </div>
+        );
+    }
+    return (
+        <Suspense fallback={null}>
+            <LeaderView store={store} />
+        </Suspense>
+    );
+}
