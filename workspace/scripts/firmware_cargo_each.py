@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Run ``cargo test`` or ``cargo clean`` on each backends/hardware package.
+Run ``cargo test`` or ``cargo clean`` on each modules/backends/hardware package.
 
 There is no Cargo workspace: every firmware builds on its own, into its
 own ``target/``. This walks the packages the former workspace covered.
@@ -23,7 +23,7 @@ from firmware_log import get_logger
 
 log = get_logger()
 
-FIRMWARE_ROOT = Path(__file__).resolve().parents[2] / "backends" / "hardware"
+FIRMWARE_ROOT = Path(__file__).resolve().parents[2] / "modules" / "backends" / "hardware"
 # Not compiling yet (see the TODO in firmwares/rp2040/build.rs).
 SKIPPED_CRATES = {"builder"}
 HOST_FIRMWARES = ["host", "mcu_bridge"]

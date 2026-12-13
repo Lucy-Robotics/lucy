@@ -1,9 +1,9 @@
 # Config pipeline and SHM
 
-Package-level detail for the packages under `core/`.
+Package-level detail for the packages under `modules/core/`.
 
 **System overview:** [`docs/architecture/overview.md`](../../architecture/overview.md)  
-**Firmware paths:** [`backends/hardware/docs/architecture/firmware.md`](../../../backends/hardware/docs/architecture/firmware.md)  
+**Firmware paths:** [`modules/backends/hardware/docs/architecture/firmware.md`](../../../modules/backends/hardware/docs/architecture/firmware.md)  
 **Index:** [README.md](README.md)
 
 ## Pipeline phases
@@ -32,7 +32,7 @@ flowchart LR
 |---------|------|
 | `lucy_config_generator` | pure Python; reads the truth dir (`~/.local/share/lucy`) or `robot_definition.yaml`, writes only the cache (`~/.cache/lucy`) |
 | `lucy_calibration` | owns the truth dir: `ConfigStore` seeds it from `robot_definition.yaml` (and reseeds when the definition changes) when a node opens the store; also the calibration rules, session and `calibration_node` |
-| `lucy_config_pipeline` | `core/` (pure, `run_pipeline`) and `ros/` (nodes, action server); uses the store from `lucy_calibration` |
+| `lucy_config_pipeline` | `modules/core/` (pure, `run_pipeline`) and `ros/` (nodes, action server); uses the store from `lucy_calibration` |
 
 Dependency direction: `lucy_config_pipeline` -> `lucy_calibration` -> `lucy_config_generator`. The generator never writes the share dir.
 
@@ -96,7 +96,7 @@ ActuatorSharedState / JointTable  (alignas 64; N = MAX_ACTUATORS or const N)
 ## Related
 
 - Control-panel overview: [`control_panel/docs/architecture/overview.md`](../../../control_panel/docs/architecture/overview.md)
-- Firmware: [`backends/hardware/docs/architecture/firmware.md`](../../../backends/hardware/docs/architecture/firmware.md)
-- Pipeline README: [`core/config_pipeline/README.md`](../../../core/config_pipeline/README.md)
-- Calibration README: [`core/calibration/README.md`](../../../core/calibration/README.md)
-- Generator README: [`core/config_generator/README.md`](../../../core/config_generator/README.md)
+- Firmware: [`modules/backends/hardware/docs/architecture/firmware.md`](../../../modules/backends/hardware/docs/architecture/firmware.md)
+- Pipeline README: [`modules/core/config_pipeline/README.md`](../../../modules/core/config_pipeline/README.md)
+- Calibration README: [`modules/core/calibration/README.md`](../../../modules/core/calibration/README.md)
+- Generator README: [`modules/core/config_generator/README.md`](../../../modules/core/config_generator/README.md)
