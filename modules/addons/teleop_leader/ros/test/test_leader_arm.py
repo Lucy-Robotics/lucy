@@ -3,16 +3,19 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 import math
+import termios
 from types import SimpleNamespace
 
 from lucy_teleop.leader_arm import checksum
 from lucy_teleop.leader_arm import find_leader
 from lucy_teleop.leader_arm import follower_serials
+from lucy_teleop.leader_arm import LeaderArm
 from lucy_teleop.leader_arm import parse_words
 from lucy_teleop.leader_arm import sync_read_request
 from lucy_teleop.leader_arm import ticks_to_joint
 from lucy_teleop.leader_arm import to_follower_ticks
 import pytest
+import serial
 
 
 def status(servo_id: int, value: int) -> bytes:
@@ -98,3 +101,15 @@ def test_the_gripper_maps_by_share_of_each_range():
         2731, abs=1
     )
     assert to_follower_ticks(4000, leader, follower, gripper=True) == 3482
+
+
+def test_an_unplugged_leader_is_a_serial_error_not_a_crash():
+    def unplugged(*_args):
+        raise termios.error(6, "Device not configured")
+
+    arm = LeaderArm.__new__(LeaderArm)
+    arm._ids = [1, 2]
+    arm._port = SimpleNamespace(reset_input_buffer=unplugged, close=unplugged)
+    with pytest.raises(serial.SerialException):
+        arm.read_ticks()
+    arm.close()

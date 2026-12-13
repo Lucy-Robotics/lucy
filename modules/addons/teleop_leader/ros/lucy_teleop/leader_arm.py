@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import math
+import termios
 
 from lucy_calibration.rules.ticks import CENTRE_TICKS
 from lucy_calibration.rules.ticks import TICKS_PER_TURN
@@ -98,9 +99,13 @@ class LeaderArm:
         self._port.write(frame(BROADCAST_ID, WRITE, [REG_TORQUE_ENABLE, 0]))
 
     def _read(self, register: int) -> dict[int, int]:
-        self._port.reset_input_buffer()
-        self._port.write(sync_read_request(register, self._ids))
-        return parse_words(self._port.read(STATUS_LEN * len(self._ids)), self._ids)
+        try:
+            self._port.reset_input_buffer()
+            self._port.write(sync_read_request(register, self._ids))
+            data = self._port.read(STATUS_LEN * len(self._ids))
+        except (OSError, termios.error) as e:
+            raise serial.SerialException(str(e)) from e
+        return parse_words(data, self._ids)
 
     def calibrated(self) -> bool:
         offsets = self._read(REG_HOMING_OFFSET)
@@ -115,4 +120,7 @@ class LeaderArm:
         return {i: -(v & 0x7FFF) if v & 0x8000 else v for i, v in raw.items()}
 
     def close(self) -> None:
-        self._port.close()
+        try:
+            self._port.close()
+        except (OSError, termios.error, serial.SerialException):
+            pass
