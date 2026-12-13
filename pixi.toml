@@ -37,7 +37,7 @@ ros-jazzy-rclpy = ">=7.1.11,<8"
 
 # --- colcon build tasks (RoboStack Getting Started pattern) ---
 [feature.build.target.unix.tasks]
-build = { cmd = "python installer/colcon_prune_stale.py && (colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev || colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev) && bash installer/macos/link_workspace_libs.sh", inputs = ["modules", "build/lucy_colcon_defaults.yaml"] }
+build = { cmd = "python installer/colcon_prune_stale.py && python installer/module_selection.py colcon-defaults && (colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev || colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev) && bash installer/macos/link_workspace_libs.sh", inputs = ["modules", "build/lucy_colcon_defaults.yaml"], env = { COLCON_DEFAULTS_FILE = "build/lucy_colcon_defaults.yaml" } }
 build-release = "colcon build --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev && bash installer/macos/link_workspace_libs.sh"
 clean = "python installer/clean.py"
 test = { cmd = "bash .github/scripts/ci_colcon_test.sh", depends-on = ["build"] }
@@ -45,7 +45,7 @@ test-only = "bash .github/scripts/ci_colcon_test.sh"
 ros-coverage = "bash .github/scripts/ci_ros_coverage.sh"
 
 [feature.build.target.win-64.tasks]
-build = { cmd = "python installer/colcon_prune_stale.py && python installer/pixi_colcon_build.py", inputs = ["modules", "build/lucy_colcon_defaults.yaml"] }
+build = { cmd = "python installer/colcon_prune_stale.py && python installer/module_selection.py colcon-defaults && python installer/pixi_colcon_build.py", inputs = ["modules", "build/lucy_colcon_defaults.yaml"], env = { COLCON_DEFAULTS_FILE = "build/lucy_colcon_defaults.yaml" } }
 build-release = "colcon build --merge-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev"
 clean = "python installer/clean.py"
 test = { cmd = "python .github/scripts/ci_colcon_test.py --merge-install", depends-on = ["build"] }

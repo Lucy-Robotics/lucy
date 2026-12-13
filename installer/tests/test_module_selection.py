@@ -207,3 +207,13 @@ def test_a_repair_clears_the_pixi_task_cache_so_the_build_runs_again(tmp_path):
         (tmp_path / folder).mkdir(parents=True)
     install.remove_build_artifacts(tmp_path, log=lambda m: None)
     assert sorted(p.name for p in tmp_path.rglob("*")) == [".pixi", "envs"]
+
+
+def test_pixi_run_build_skips_unselected_packages_except_in_the_full_env(tmp_path, monkeypatch):
+    monkeypatch.setattr(ms, "catalog", lambda root=None: CAT)
+    ms.save(tmp_path, ["teleop_hand"], CAT)
+    skipped = lambda: json.loads(ms.build_defaults(tmp_path).read_text())["build"]["packages-skip"]  # noqa: E731
+    monkeypatch.setenv("PIXI_ENVIRONMENT_NAME", "default")
+    assert skipped() == ["lucy_cli", "lucy_host"]
+    monkeypatch.setenv("PIXI_ENVIRONMENT_NAME", "full")
+    assert skipped() == []
