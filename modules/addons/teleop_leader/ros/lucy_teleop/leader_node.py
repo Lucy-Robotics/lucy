@@ -32,7 +32,7 @@ import yaml
 ENABLE_SERVICE = "/lucy/teleop_leader/enable"
 STATUS_TOPIC = "/lucy/teleop_leader/status"
 JOINTS_TOPIC = "/lucy/teleop_leader/joints"
-RATE_HZ = 60
+RATE_HZ = 30
 MAX_MISSED_READS = RATE_HZ
 OFF_MESSAGE = "off"
 
