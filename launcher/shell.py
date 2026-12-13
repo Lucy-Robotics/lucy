@@ -13,6 +13,7 @@ from .constants import (
     NIX_GL_ENV_SCRIPT,
     TMUX_SESSION,
     REPO_ROOT,
+    LAUNCHER_ROOT,
 )
 from .process import _schedule_orphan_cleanup
 
@@ -113,12 +114,13 @@ def _complex_package_start(pkg) -> str:
 
 
 def run_shell_command(cmd, capture_output=False):
+    # launcher_config.json commands (`bash scripts/...`) are relative to launcher/, whatever the caller's cwd.
     if capture_output:
         return (
-            subprocess.run(cmd, shell=True, capture_output=True, text=True).returncode
+            subprocess.run(cmd, shell=True, capture_output=True, text=True, cwd=LAUNCHER_ROOT).returncode
             == 0
         )
-    subprocess.run(cmd, shell=True)
+    subprocess.run(cmd, shell=True, cwd=LAUNCHER_ROOT)
 
 
 def run_shell_command_async(cmd, *, schedule_cleanup=False):
@@ -130,7 +132,7 @@ def run_shell_command_async(cmd, *, schedule_cleanup=False):
     def _target():
         try:
             if cmd:
-                subprocess.run(cmd, shell=True, check=False)
+                subprocess.run(cmd, shell=True, check=False, cwd=LAUNCHER_ROOT)
         except Exception:
             pass
         if schedule_cleanup:
