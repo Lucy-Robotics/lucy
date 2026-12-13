@@ -37,6 +37,7 @@ python3 workspace/install.py --modules so_arm101_urdf,teleop_hand
 | Command | What it does |
 |---------|--------------|
 | `lucy` | Opens the Control Center |
+| `./lucy` | Same, from the repo root: runs this checkout, not the installed one |
 | `lucy list` | Lists the modules: the ones you picked and the ones they need |
 | `lucy add <module>` | Adds a module and builds what it needs |
 | `lucy remove <module>` | Removes a module and what nothing else needs |
