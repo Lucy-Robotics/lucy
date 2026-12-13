@@ -807,8 +807,9 @@ def build_workspace(
         log(f"Removed the builds of unselected modules: {', '.join(removed)}")
     defaults = module_selection.write_colcon_defaults(project_root, selected, cat)
     os.environ["COLCON_DEFAULTS_FILE"] = str(defaults)
+    os.environ["LUCY_COLCON_DEFAULTS_WRITTEN"] = "1"  # the colcon-defaults task keeps this list
     log(f"Building ROS workspace (colcon), modules: {', '.join(selected)} ...")
-    pixi_run(project_root, ["run", "build"], run_command, env)
+    pixi_run(project_root, ["run", "ros-build"], run_command, env)
     log("Installing control panel dependencies (yarn) ...")
     pixi_run(project_root, ["run", "panel-install"], run_command, env)
     if not developer:

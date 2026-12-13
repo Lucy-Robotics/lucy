@@ -120,7 +120,7 @@ def test_minimal_build_skips_firmware_and_writes_colcon_defaults(tmp_path, monke
     monkeypatch.delenv("COLCON_DEFAULTS_FILE", raising=False)
     install.build_workspace(tmp_path, lambda cmd, **k: calls.append(cmd) or 0, log=lambda m: None,
                             modules=["core", "emulator"])
-    assert ["pixi", "run", "-e", "minimal", "build"] in calls
+    assert ["pixi", "run", "-e", "minimal", "ros-build"] in calls
     assert not any("firmware-setup" in c for c in calls)
     skipped = json.loads(Path(install.os.environ.pop("COLCON_DEFAULTS_FILE")).read_text())["build"]["packages-skip"]
     assert "lucy_host" in skipped and "lucy_msgs" not in skipped
@@ -187,7 +187,7 @@ def test_the_pixi_build_is_keyed_on_the_colcon_skip_list_and_the_panel_on_the_se
     pixi = tomllib.loads((ROOT.parent / "pixi.toml").read_text())
     defaults = ms.write_colcon_defaults(tmp_path, [], ms.catalog()).relative_to(tmp_path).as_posix()
     for target in ("unix", "win-64"):
-        inputs = pixi["feature"]["build"]["target"][target]["tasks"]["build"]["inputs"]
+        inputs = pixi["feature"]["build"]["target"][target]["tasks"]["ros-build"]["inputs"]
         assert defaults in inputs and ms.INSTALLED.as_posix() not in inputs, target
     assert ms.INSTALLED.as_posix() in pixi["feature"]["panel"]["tasks"]["panel-build"]["inputs"]
 
@@ -210,6 +210,7 @@ def test_a_repair_clears_the_pixi_task_cache_so_the_build_runs_again(tmp_path):
 
 
 def test_pixi_run_build_skips_unselected_packages_except_in_the_full_env(tmp_path, monkeypatch):
+    monkeypatch.delenv("LUCY_COLCON_DEFAULTS_WRITTEN", raising=False)
     monkeypatch.setattr(ms, "catalog", lambda root=None: CAT)
     ms.save(tmp_path, ["teleop_hand"], CAT)
     skipped = lambda: json.loads(ms.build_defaults(tmp_path).read_text())["build"]["packages-skip"]  # noqa: E731
@@ -217,3 +218,12 @@ def test_pixi_run_build_skips_unselected_packages_except_in_the_full_env(tmp_pat
     assert skipped() == ["lucy_cli", "lucy_host"]
     monkeypatch.setenv("PIXI_ENVIRONMENT_NAME", "full")
     assert skipped() == []
+
+
+def test_the_list_install_py_wrote_is_kept_by_the_build_task(tmp_path, monkeypatch):
+    monkeypatch.setattr(ms, "catalog", lambda root=None: CAT)
+    written = ms.write_colcon_defaults(tmp_path, ["core", "cli"], CAT)
+    monkeypatch.setenv("PIXI_ENVIRONMENT_NAME", "full")
+    monkeypatch.setenv("LUCY_COLCON_DEFAULTS_WRITTEN", "1")
+    assert ms.build_defaults(tmp_path) == written
+    assert json.loads(written.read_text())["build"]["packages-skip"] == ["lucy_host"]

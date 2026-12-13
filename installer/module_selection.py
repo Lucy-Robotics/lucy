@@ -159,7 +159,11 @@ def write_colcon_defaults(root: Path, modules: Iterable[str], cat: dict) -> Path
 
 
 def build_defaults(root: Path = ROOT) -> Path:
-    """The colcon defaults for `pixi run build`: the installed modules, or every package in the `full` env."""
+    """The colcon defaults for `pixi run build`: the installed modules, or every package in the `full` env.
+
+    install.py writes its own list first (LUCY_COLCON_DEFAULTS_WRITTEN), which is kept as is."""
+    if os.environ.get("LUCY_COLCON_DEFAULTS_WRITTEN"):
+        return Path(root) / "build" / "lucy_colcon_defaults.yaml"
     cat = catalog(root)
     full = os.environ.get("PIXI_ENVIRONMENT_NAME") == "full"
     return write_colcon_defaults(root, module_ids(cat) if full else selected(root, cat), cat)

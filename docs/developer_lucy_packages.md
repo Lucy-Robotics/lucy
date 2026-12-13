@@ -132,8 +132,10 @@ ros2 launch lucy_bringup lucy.launch.py backend:=gazebo
 
 | Action | Command |
 |--------|---------|
-| Rebuild the installed modules | `pixi run build` (`python3 install.py --build-only` also rebuilds the panel) |
+| Rebuild what changed (installed modules and panel) | `pixi run build` |
+| Rebuild the ROS packages only | `pixi run ros-build` |
 | Rebuild every package | `pixi run -e full build` |
+| Rebuild from scratch | `pixi run clean && pixi run build` |
 | Clean build folders | `pixi run clean` |
 | ROS doctor | `pixi run doctor` |
 

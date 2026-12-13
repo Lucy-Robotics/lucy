@@ -23,7 +23,7 @@ Addons: `modules/addons/video_stream` (`camera_ros` in `ros/`, its control panel
 From the repo root:
 
 ```bash
-pixi run build                                   # colcon build of the installed modules (-e full: every package)
+pixi run build                                   # installed modules and panel, only what changed (-e full: every package)
 pixi run colcon build --symlink-install --packages-select lucy_bringup   # one package
 pixi run test                                    # build + colcon test (CI subset)
 pixi run colcon test --packages-select lucy_config_pipeline --event-handlers console_direct+

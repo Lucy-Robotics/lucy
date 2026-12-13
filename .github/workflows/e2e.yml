@@ -86,7 +86,7 @@ jobs:
 
       - name: Build workspace (colcon)
         shell: bash
-        run: pixi run -e full build
+        run: pixi run -e full ros-build
 
       - name: Install control panel (yarn)
         shell: bash
