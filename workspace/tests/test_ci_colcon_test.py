@@ -30,3 +30,17 @@ def test_failure_dump_prints_the_failing_test_log(monkeypatch, tmp_path, capsys)
     monkeypatch.setattr(module.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0))
     module.dump_failure_logs()
     assert "test_x.py::test_y - AssertionError" in capsys.readouterr().out
+
+
+def test_ros_coverage_script_covers_every_package_that_has_python_tests():
+    script = (ROOT / "scripts" / "ci_ros_coverage.sh").read_text()
+    repo = ROOT.parent
+    tested = {
+        str(test_dir.parent.relative_to(repo))
+        for pattern in ("core/*/test", "addons/*/ros/test")
+        for test_dir in repo.glob(pattern)
+        if any(test_dir.glob("test_*.py"))
+    }
+    assert tested
+    for package_dir in tested:
+        assert f" {package_dir} " in script or f" {package_dir}\"" in script, package_dir

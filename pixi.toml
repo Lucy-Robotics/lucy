@@ -42,6 +42,7 @@ build-release = "colcon build --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -W
 clean = "python workspace/scripts/clean.py"
 test = { cmd = "bash workspace/scripts/ci_colcon_test.sh", depends-on = ["build"] }
 test-only = "bash workspace/scripts/ci_colcon_test.sh"
+ros-coverage = "bash workspace/scripts/ci_ros_coverage.sh"
 
 [feature.build.target.win-64.tasks]
 build = { cmd = "python workspace/scripts/colcon_prune_stale.py && python workspace/scripts/pixi_colcon_build.py", inputs = ["core", "addons", "backends", "robots", "build/lucy_colcon_defaults.yaml"] }
