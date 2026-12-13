@@ -258,8 +258,8 @@
       "pixi_feature": false
     },
     {
-      "id": "teleop",
-      "name": "teleop",
+      "id": "teleop_hand",
+      "name": "teleop_hand",
       "description": "",
       "module_type": "addon",
       "requires": [
@@ -387,7 +387,7 @@
       "poses",
       "random",
       "sensors",
-      "teleop",
+      "teleop_hand",
       "so_arm101_urdf",
       "hardware"
     ],
@@ -405,7 +405,7 @@
       "random",
       "ros_gui",
       "sensors",
-      "teleop",
+      "teleop_hand",
       "video_stream",
       "inmoov_i2_urdf",
       "inmoov_urdf",

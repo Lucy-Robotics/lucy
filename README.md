@@ -31,7 +31,7 @@ lucy
 To install only some modules, list them; Core is always included:
 
 ```bash
-python3 workspace/install.py --modules so_arm101_urdf,teleop
+python3 workspace/install.py --modules so_arm101_urdf,teleop_hand
 ```
 
 | Command | What it does |
@@ -101,7 +101,7 @@ To add a robot, see [docs/adding_robot_packages.md](docs/adding_robot_packages.m
 |--------|----------|
 | [core/](core/README.md) | Essential ROS 2 packages: bringup, config pipeline and generator, calibration, supervisor, ros2_control plugin, messages |
 | [backends/hardware/](backends/hardware/README.md) | Embedded firmware for the hardware backend |
-| [addons/](addons) | Addons: `video_stream` (camera_ros), `teleop`, `poses`, `sensors`, `random`, `cli` (lucy_cli) |
+| [addons/](addons) | Addons: `video_stream` (camera_ros), `teleop_hand` (hand tracking), `poses`, `sensors`, `random`, `cli` (lucy_cli) |
 | [robots/](robots) | Robot description packages |
 | [control_panel/](control_panel/README.md) | Web control panel |
 | [apps/windows/](apps/windows/README.md) | Lucy.exe, the Windows installer and launcher |

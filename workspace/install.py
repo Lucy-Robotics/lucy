@@ -12,7 +12,7 @@ Usage:
     python workspace/install.py --repair         wipe build/install/log, re-lock Pixi, rebuild
     python workspace/install.py --build-only     same as above
     python workspace/install.py --skip-build     pixi install only (CI)
-    python workspace/install.py --modules gazebo,teleop
+    python workspace/install.py --modules gazebo,teleop_hand
                                                  install only these modules (and core), no prompt
 
 The choice is saved in .lucy/config.json, what it resolves to in .lucy/installed.json, and
