@@ -2,6 +2,8 @@
 
 Run Lucy on the emulator on a phone, inside an Ubuntu container in Termux. Tested on a Pixel 7.
 
+Android support is experimental and not a priority for now.
+
 You need a 64-bit ARM phone, Android 12 or later, and about 8 GB of free storage.
 
 ## 1. Prepare the phone

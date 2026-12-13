@@ -48,7 +48,7 @@ python3 workspace/install.py --modules so_arm101_urdf,teleop
 
 ### Android
 
-See [Lucy on an Android phone](docs/INSTALL_ANDROID.md).
+Experimental: see [Lucy on an Android phone](docs/INSTALL_ANDROID.md).
 
 ### Windows
 
