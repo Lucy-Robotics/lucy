@@ -62,10 +62,11 @@ jobs:
               - modules/backends/**
               - modules/robots/**
               - installer/**
-              - workspace/scripts/**
+              - .github/scripts/**
             workspace:
               - *pixi
-              - workspace/**
+              - .github/scripts/**
+              - modules/backends/hardware/scripts/**
               - installer/**
               - launcher/**
               - install.py

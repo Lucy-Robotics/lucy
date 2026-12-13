@@ -109,7 +109,6 @@ To add a robot, see [docs/adding_robot_packages.md](docs/adding_robot_packages.m
 | [tools/mesh_tools/](tools/mesh_tools/README.md) | Mesh to compressed GLB converter |
 | [installer/](installer) | `install.py` helpers, module catalog, the `lucy` command |
 | [launcher/](launcher) | Control Center launcher, its config and launch scripts |
-| `workspace/` | Firmware and CI scripts |
 | [docs/](docs) | Developer docs |
 
 ## Documentation

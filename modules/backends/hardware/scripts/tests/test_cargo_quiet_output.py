@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNNER = ROOT.parent / "modules" / "backends" / "hardware" / "cmake" / "lucy_cargo_run.cmake"
+RUNNER = ROOT.parent / "cmake" / "lucy_cargo_run.cmake"
 
 pytestmark = pytest.mark.skipif(
     shutil.which("cmake") is None or not RUNNER.exists() or sys.platform == "win32",
