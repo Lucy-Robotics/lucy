@@ -272,6 +272,22 @@
       "pixi_feature": false
     },
     {
+      "id": "teleop_leader",
+      "name": "teleop_leader",
+      "description": "Leader-arm teleoperation: the robot follows a SO-101 leader arm plugged in by USB, as in LeRobot.",
+      "module_type": "addon",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_teleop"
+      ],
+      "panel": true,
+      "pixi_feature": false
+    },
+    {
       "id": "video_stream",
       "name": "video_stream",
       "description": "Zero-copy MJPEG camera publisher optimized for NVIDIA Jetson AGX Orin",
@@ -406,6 +422,7 @@
       "ros_gui",
       "sensors",
       "teleop_hand",
+      "teleop_leader",
       "video_stream",
       "inmoov_i2_urdf",
       "inmoov_urdf",
