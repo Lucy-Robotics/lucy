@@ -13,3 +13,4 @@ pub use homing::{
     encode_homing_offset, half_turn_offset,
 };
 pub use protection::ServoProtection;
+pub use write::GOAL_ACCELERATION;
