@@ -46,6 +46,7 @@ export interface CalibrationStatus {
     range: [number, number] | null;
     accepted: Record<string, [number, number]>;
     joints: CalibrationJoint[];
+    identity: HardwareIdentity | null;
 }
 
 export const EMPTY_STATUS: CalibrationStatus = {
@@ -62,6 +63,7 @@ export const EMPTY_STATUS: CalibrationStatus = {
     range: null,
     accepted: {},
     joints: [],
+    identity: null,
 };
 
 export function parseStatus(json: string): CalibrationStatus | null {

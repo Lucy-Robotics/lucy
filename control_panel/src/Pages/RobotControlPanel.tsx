@@ -11,7 +11,8 @@ import React, {
     useContext,
     useMemo,
 } from 'react';
-import { Typography, Space, Button, Alert, Spin, Grid } from 'antd';
+import { FollowerCalibrationBadge } from '../features/hardwareConfiguration/calibration/FollowerCalibrationBadge.tsx';
+import { Typography, Space, Button, Alert, Spin, Grid, message } from 'antd';
 import {
     ReloadOutlined,
 } from '@ant-design/icons';
@@ -365,7 +366,12 @@ export const RobotControlPanel: React.FC = () => {
         });
     }, []);
 
-    useEffect(() => ControlModeHandler.getInstance().onControlRefused(() => setIsTakingControl(false)), []);
+    useEffect(() => ControlModeHandler.getInstance().onControlRefused((reason) => {
+        setIsTakingControl(false);
+        message.warning(reason.includes('calibration')
+            ? 'Take control refused: the follower needs calibration (Robot Configuration → Calibrate).'
+            : `Take control refused: ${reason}`);
+    }), []);
 
     useEffect(() => {
         if (!isTakingControl) return;
@@ -693,10 +699,15 @@ export const RobotControlPanel: React.FC = () => {
                     />
                 )
                 : null}
-            hudCenter={servoPower === 'off' && (
-                <div className="chamfer-box no-servo-power" role="alert">
-                    No power supply
-                </div>
+            hudCenter={(
+                <>
+                    {servoPower === 'off' && (
+                        <div className="chamfer-box no-servo-power" role="alert">
+                            No power supply
+                        </div>
+                    )}
+                    {serverRobotPackage && <FollowerCalibrationBadge robotPackage={serverRobotPackage} />}
+                </>
             )}
             hudRight={(
                 <ControlToggleButton

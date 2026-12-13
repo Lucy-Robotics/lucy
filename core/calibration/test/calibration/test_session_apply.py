@@ -109,3 +109,73 @@ def test_adopting_binds_the_active_preset_to_this_adapter(session, store):
 def test_the_stock_preset_cannot_be_adopted(session, store):
     assert code_of(session, "adopt") == "not_calibrated"
     assert store.bound_config(SIM_SERIAL) == ""
+
+
+def _store_in_servos(arm, low: int = 800, high: int = 3300) -> None:
+    for sid in arm._ids:
+        arm._records[sid] = {
+            "id": sid,
+            "homing_offset": 100 + sid,
+            "min_limit": low,
+            "max_limit": high,
+        }
+
+
+def test_the_calibration_stored_in_the_servos_becomes_the_preset(session, arm, store):
+    _store_in_servos(arm)
+    session.command("from_arm")
+    status = session.status()
+    assert status["phase"] == "idle"
+    assert status["preset"] == f"so101_{SIM_SERIAL}"
+    assert store.read_journal() == {}
+    assert arm.halves == 0 and arm.restores == []
+
+
+def test_servos_without_a_stored_calibration_are_refused(session, arm):
+    for sid in arm._ids:
+        arm._records[sid] = {
+            "id": sid,
+            "homing_offset": 0,
+            "min_limit": 0,
+            "max_limit": 4095,
+        }
+    assert code_of(session, "from_arm") == "no_stored_calibration"
+    assert session.status()["phase"] != APPLIED
+
+
+def test_a_stored_range_that_missed_a_stop_is_refused(session, arm):
+    _store_in_servos(arm, low=1500, high=2500)
+    assert code_of(session, "from_arm") == "no_stored_calibration"
+
+
+def test_applying_stores_the_recorded_ranges_in_the_servos(session, arm):
+    apply_all(session, arm)
+    calibration = session.lerobot_calibration()
+    stored = {r["id"]: r for r in arm.read_homing()["homing"]}
+    for c in calibration.values():
+        assert stored[c["id"]]["min_limit"] == c["range_min"]
+        assert stored[c["id"]]["max_limit"] == c["range_max"]
+        assert stored[c["id"]]["homing_offset"] == c["homing_offset"]
+
+
+def test_an_arm_calibrated_by_lucy_can_be_read_back(session, arm, store):
+    apply_all(session, arm)
+    applied = session.lerobot_calibration()
+    session.command("cancel")
+    store.clear_journal()
+    arm.restores.clear()
+    arm.restore_homing(
+        SIM_SERIAL,
+        [
+            {
+                "id": c["id"],
+                "homing_offset": c["homing_offset"],
+                "min_limit": c["range_min"],
+                "max_limit": c["range_max"],
+            }
+            for c in applied.values()
+        ],
+    )
+    session.poll()
+    session.command("from_arm")
+    assert session.status()["phase"] == "idle"

@@ -97,6 +97,7 @@ class Session(
             "finish": self._finish,
             "select_adapter": self._select_adapter,
             "adopt": self._adopt,
+            "from_arm": self._from_arm,
         }.get(name)
         if handler is None:
             raise SessionError("unknown_command", f"Unknown command: {name}")
