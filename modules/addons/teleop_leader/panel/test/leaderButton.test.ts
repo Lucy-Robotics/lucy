@@ -20,7 +20,7 @@ test('LEADER is red, not green, when the node reports a problem', () => {
     assert.match(broken.label, /cannot open/);
 });
 
-test('Follow needs the leader read and Take control ON', () => {
+test('the follower follows only with the leader read and Take control ON', () => {
     assert.match(followBlocker(status({ reading: false }), true)!, /leader/);
     assert.match(followBlocker(status(), false)!, /Take control/);
     assert.equal(followBlocker(status(), true), null);

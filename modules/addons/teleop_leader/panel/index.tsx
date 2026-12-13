@@ -44,7 +44,6 @@ function setNodeEnabled(enabled: boolean) {
 function useWindow({ isSending, publishPose }: ControlPage) {
     const [status, setStatus] = useState<LeaderStatus | null>(null);
     const [open, setOpen] = useState(false);
-    const [following, setFollowing] = useState(false);
     const streamFrom = useRef(0);
     const poseStore = useMemo(createPoseStore, []);
     const [hasPose, setHasPose] = useState(false);
@@ -56,6 +55,8 @@ function useWindow({ isSending, publishPose }: ControlPage) {
             setStatus(null);
         }
     }, true);
+
+    const following = open && isSending && !!status?.reading;
 
     useTopic<{ name: string[]; position: number[] }>(JOINTS_TOPIC, 'sensor_msgs/msg/JointState', open, (msg) => {
         const next = Object.fromEntries(msg.name.map((name, i) => [name, msg.position[i]]));
@@ -76,10 +77,6 @@ function useWindow({ isSending, publishPose }: ControlPage) {
 
     useEffect(() => setNodeEnabled(open), [open]);
     useEffect(() => () => setNodeEnabled(false), []);
-    useEffect(() => {
-        if (following && (!open || !isSending || !status?.reading)) setFollowing(false);
-    }, [following, open, isSending, status?.reading]);
-
 
     return {
         railItem: railItem(status, open, () => setOpen((v) => !v)),
@@ -90,8 +87,6 @@ function useWindow({ isSending, publishPose }: ControlPage) {
                     <LeaderHeader
                         status={status}
                         isSending={isSending}
-                        following={following}
-                        onFollow={setFollowing}
                     />
                 )}
                 isVisible={open}
