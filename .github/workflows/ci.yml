@@ -147,6 +147,7 @@ jobs:
           locked: true
           environments: default
       - run: pixi run -e default workspace-test
+        shell: bash  # as in e2e.yml; Windows defaults to pwsh
 
   lint:
     name: Lint (black)
