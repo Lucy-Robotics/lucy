@@ -61,10 +61,16 @@ jobs:
               - modules/addons/**
               - modules/backends/**
               - modules/robots/**
+              - installer/**
               - workspace/scripts/**
             workspace:
               - *pixi
               - workspace/**
+              - installer/**
+              - launcher/**
+              - install.py
+              - Lucy.py
+              - launch_lucy.sh
               - modules/robots/**
             lint:
               - *shared

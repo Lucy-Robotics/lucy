@@ -37,17 +37,17 @@ ros-jazzy-rclpy = ">=7.1.11,<8"
 
 # --- colcon build tasks (RoboStack Getting Started pattern) ---
 [feature.build.target.unix.tasks]
-build = { cmd = "python workspace/scripts/colcon_prune_stale.py && (colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev || colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev) && bash workspace/scripts/macos_link_workspace_libs.sh", inputs = ["modules", "build/lucy_colcon_defaults.yaml"] }
-build-release = "colcon build --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev && bash workspace/scripts/macos_link_workspace_libs.sh"
-clean = "python workspace/scripts/clean.py"
+build = { cmd = "python installer/colcon_prune_stale.py && (colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev || colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev) && bash installer/macos_link_workspace_libs.sh", inputs = ["modules", "build/lucy_colcon_defaults.yaml"] }
+build-release = "colcon build --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev && bash installer/macos_link_workspace_libs.sh"
+clean = "python installer/clean.py"
 test = { cmd = "bash workspace/scripts/ci_colcon_test.sh", depends-on = ["build"] }
 test-only = "bash workspace/scripts/ci_colcon_test.sh"
 ros-coverage = "bash workspace/scripts/ci_ros_coverage.sh"
 
 [feature.build.target.win-64.tasks]
-build = { cmd = "python workspace/scripts/colcon_prune_stale.py && python workspace/scripts/pixi_colcon_build.py", inputs = ["modules", "build/lucy_colcon_defaults.yaml"] }
+build = { cmd = "python installer/colcon_prune_stale.py && python installer/pixi_colcon_build.py", inputs = ["modules", "build/lucy_colcon_defaults.yaml"] }
 build-release = "colcon build --merge-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev"
-clean = "python workspace/scripts/clean.py"
+clean = "python installer/clean.py"
 test = { cmd = "python workspace/scripts/ci_colcon_test.py --merge-install", depends-on = ["build"] }
 test-only = "python workspace/scripts/ci_colcon_test.py --merge-install"
 
@@ -74,35 +74,35 @@ playwright-python = "1.61.*"
 playwright = "1.61.*"
 
 [feature.dev.tasks]
-doctor = "python workspace/scripts/ros_doctor.py"
+doctor = "python launcher/scripts/ros_doctor.py"
 setup-udev = "bash workspace/scripts/setup_udev.sh"
-workspace-test = { cmd = "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest tests -q -p pytester -p python -p terminal", cwd = "workspace" }
-core-bringup-test = "bash -c 'source workspace/scripts/dds_env.sh 2>/dev/null; python workspace/scripts/ci_core_bringup_test.py'"
+workspace-test = "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest installer/tests -q -p pytester -p python -p terminal && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest launcher/tests -q -p pytester -p python -p terminal && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest workspace/tests -q -p pytester -p python -p terminal"
+core-bringup-test = "bash -c 'source launcher/scripts/dds_env.sh 2>/dev/null; python workspace/scripts/ci_core_bringup_test.py'"
 panel-e2e-test = "python workspace/scripts/ci_panel_e2e_test.py"
 tui-launch-test = "python workspace/scripts/ci_tui_launch_test.py"
-shell = "bash workspace/scripts/pixi_dev_shell.sh"
+shell = "bash launcher/scripts/pixi_dev_shell.sh"
 
 [feature.launcher.target.unix.tasks]
-# lucy_bringup stacks (workspace/scripts/pixi_lucy_launch.sh — NixOS GL via workspace/scripts/nix_gl_env.sh).
+# lucy_bringup stacks (launcher/scripts/pixi_lucy_launch.sh; NixOS GL via launcher/scripts/nix_gl_env.sh).
 # lucy.launch.py backend:=emulator|gazebo|hardware; extra args pass through, e.g. `pixi run core -- domain_id:=3`.
-core = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh" }
-gazebo = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh backend:=gazebo" }
-gazebo-headless = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh backend:=gazebo headless:=true" }
+core = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh" }
+gazebo = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh backend:=gazebo" }
+gazebo-headless = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh backend:=gazebo headless:=true" }
 # Real robot: host drives USB-serial servos (SO-ARM101) / host relays to microcontroller boards.
-hardware = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh backend:=hardware" }
+hardware = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh backend:=hardware" }
 
 [feature.launcher.target.win-64.tasks]
 rcl = { cmd = "python -c 'import rclpy; print(rclpy.__file__)'" } # TMP task for testing
-core = { cmd = "python workspace/scripts/pixi_lucy_launch.py" }
-gazebo = { cmd = "python workspace/scripts/pixi_lucy_launch.py backend:=gazebo" }
-gazebo-headless = { cmd = "python workspace/scripts/pixi_lucy_launch.py backend:=gazebo headless:=true" }
+core = { cmd = "python launcher/scripts/pixi_lucy_launch.py" }
+gazebo = { cmd = "python launcher/scripts/pixi_lucy_launch.py backend:=gazebo" }
+gazebo-headless = { cmd = "python launcher/scripts/pixi_lucy_launch.py backend:=gazebo headless:=true" }
 # core starts this automatically; here for running it standalone.
 joint-states = "ros2 run joint_state_publisher joint_state_publisher"
 
 [feature.launcher.tasks]
 # Standalone components (run in separate terminals alongside core / gazebo-*)
 control-panel = { cmd = "yarn dev", cwd = "control_panel" }
-lucy-cli = { cmd = "bash workspace/scripts/pixi_gui_launch.sh ros2 run lucy_cli tui" }
+lucy-cli = { cmd = "bash launcher/scripts/pixi_gui_launch.sh ros2 run lucy_cli tui" }
 
 # --- platform-specific host packages ---
 [target.linux.dependencies]
@@ -112,12 +112,12 @@ binutils = "*"
 
 # --- activation: colcon overlay + DDS scope + Gazebo plugin path ---
 [target.unix.activation]
-scripts = ["install/setup.bash", "workspace/scripts/dds_env.sh"]
+scripts = ["install/setup.bash", "launcher/scripts/dds_env.sh"]
 env = { GZ_SIM_SYSTEM_PLUGIN_PATH = "$CONDA_PREFIX/lib" }
 
 # Linux overrides unix activation (does not merge), so repeat setup.bash here.
 [target.linux.activation]
-scripts = ["install/setup.bash", "workspace/scripts/dds_env.sh", "workspace/scripts/gz_rendering_env.sh"]
+scripts = ["install/setup.bash", "launcher/scripts/dds_env.sh", "launcher/scripts/gz_rendering_env.sh"]
 env = { GZ_SIM_SYSTEM_PLUGIN_PATH = "$CONDA_PREFIX/lib" }
 
 [target.win.activation]
@@ -125,7 +125,7 @@ scripts = ["install/setup.bat"]
 env = { GZ_SIM_SYSTEM_PLUGIN_PATH = "%CONDA_PREFIX%/Library/bin", RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", CYCLONEDDS_URI = '<CycloneDDS><Domain id="any"><General><Interfaces><NetworkInterface address="127.0.0.1" multicast="true"/></Interfaces><AllowMulticast>true</AllowMulticast></General></Domain></CycloneDDS>' }
 
 # --- modules: features and environments ---
-# >>> generated by workspace/scripts/gen_modules.py from the module.toml manifests: do not edit
+# >>> generated by installer/gen_modules.py from the module.toml manifests: do not edit
 # --- core (modules/core/module.toml) ---
 [feature.core.dependencies]
 # Pin distro mutex so all RoboStack packages come from the same rebuild cycle.
@@ -146,7 +146,7 @@ pyyaml = "*"
 jinja2 = "*"
 
 # RealSense is not a Pixi dependency. Build it locally when needed:
-#   ./workspace/scripts/build_local_realsense.sh  (or LUCY_BUILD_REALSENSE=1 python3 workspace/install.py)
+#   ./installer/build_local_realsense.sh  (or LUCY_BUILD_REALSENSE=1 python3 install.py)
 
 [feature.core.target.osx-arm64.dependencies]
 lld = "*"
@@ -157,10 +157,10 @@ lld = "*"
 ros-jazzy-rmw-cyclonedds-cpp = "*"
 
 [feature.core.target.osx-arm64.activation]
-env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFLAGS", CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER = "$PIXI_PROJECT_ROOT/workspace/scripts/macos/lld_cc.sh" }
+env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFLAGS", CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER = "$PIXI_PROJECT_ROOT/installer/macos/lld_cc.sh" }
 
 [feature.core.target.osx-64.activation]
-env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFLAGS", CARGO_TARGET_X86_64_APPLE_DARWIN_LINKER = "$PIXI_PROJECT_ROOT/workspace/scripts/macos/lld_cc.sh" }
+env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFLAGS", CARGO_TARGET_X86_64_APPLE_DARWIN_LINKER = "$PIXI_PROJECT_ROOT/installer/macos/lld_cc.sh" }
 
 [feature.core.target.win-64.dependencies]
 libblas = { version = "*", build = "*openblas" }
@@ -239,15 +239,15 @@ ros-jazzy-rqt-common-plugins = "*"
 libgl-devel = "*"
 
 [feature.ros_gui.tasks]
-rqt = { cmd = "bash workspace/scripts/pixi_gui_launch.sh rqt" }
+rqt = { cmd = "bash launcher/scripts/pixi_gui_launch.sh rqt" }
 
 [feature.ros_gui.target.unix.tasks]
-rviz = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh rviz:=true" }
-gazebo-rviz = { cmd = "bash workspace/scripts/pixi_lucy_launch.sh backend:=gazebo headless:=true rviz:=true" }
+rviz = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh rviz:=true" }
+gazebo-rviz = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh backend:=gazebo headless:=true rviz:=true" }
 
 [feature.ros_gui.target.win-64.tasks]
-rviz = { cmd = "python workspace/scripts/pixi_lucy_launch.py rviz:=true" }
-gazebo-rviz = { cmd = "python workspace/scripts/pixi_lucy_launch.py backend:=gazebo headless:=true rviz:=true" }
+rviz = { cmd = "python launcher/scripts/pixi_lucy_launch.py rviz:=true" }
+gazebo-rviz = { cmd = "python launcher/scripts/pixi_lucy_launch.py backend:=gazebo headless:=true rviz:=true" }
 
 # --- video_stream (modules/addons/video_stream/module.toml) ---
 [feature.video_stream.dependencies]

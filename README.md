@@ -22,7 +22,7 @@ ROS packages are installed by Pixi into `.pixi/`. Do not use `rosdep` (see [docs
 ### Linux and macOS
 
 ```bash
-git clone https://github.com/Lucy-Robotics/lucy && cd lucy && python3 workspace/install.py --profile default
+git clone https://github.com/Lucy-Robotics/lucy && cd lucy && python3 install.py --profile default
 lucy
 ```
 
@@ -31,7 +31,7 @@ lucy
 To install only some modules, list them; Core is always included:
 
 ```bash
-python3 workspace/install.py --modules so_arm101_urdf,teleop_hand
+python3 install.py --modules so_arm101_urdf,teleop_hand
 ```
 
 | Command | What it does |
@@ -57,7 +57,7 @@ Download `Lucy.exe` from the [releases](https://github.com/Lucy-Robotics/lucy/re
 
 Keep the clone in a path **without spaces**: Pixi console scripts (colcon, pytest, ROS 2 nodes) cannot start from one.
 
-Windows is **visualisation only** for now: nothing reaches the hardware, and the Gazebo backend refuses to start, because ros2_control crashes on Windows ([pal_statistics#27](https://github.com/pal-robotics/pal_statistics/issues/27)). Without Lucy.exe, `python workspace/Lucy.py` installs and then lists the `pixi run` tasks to start in separate terminals.
+Windows is **visualisation only** for now: nothing reaches the hardware, and the Gazebo backend refuses to start, because ros2_control crashes on Windows ([pal_statistics#27](https://github.com/pal-robotics/pal_statistics/issues/27)). Without Lucy.exe, `python Lucy.py` installs and then lists the `pixi run` tasks to start in separate terminals.
 
 ## The Control Center
 
@@ -107,7 +107,9 @@ To add a robot, see [docs/adding_robot_packages.md](docs/adding_robot_packages.m
 | [control_panel/](control_panel/README.md) | Web control panel |
 | [apps/windows/](apps/windows/README.md) | Lucy.exe, the Windows installer and launcher |
 | [tools/mesh_tools/](tools/mesh_tools/README.md) | Mesh to compressed GLB converter |
-| `workspace/` | `install.py`, `Lucy.py`, the launcher, Pixi task scripts, launcher config, tests |
+| [installer/](installer) | `install.py` helpers, module catalog, the `lucy` command |
+| [launcher/](launcher) | Control Center launcher, its config and launch scripts |
+| `workspace/` | Firmware and CI scripts |
 | [docs/](docs) | Developer docs |
 
 ## Documentation

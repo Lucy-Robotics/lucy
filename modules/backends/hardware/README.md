@@ -4,7 +4,7 @@ Rust firmware and host bridges for the hardware backend of Lucy (`backend:=hardw
 
 ## Quick start (Pixi)
 
-`python3 workspace/install.py` runs `pixi run firmware-setup` and colcon builds the firmwares with the rest of the repo. From the repo root:
+`python3 install.py` runs `pixi run firmware-setup` and colcon builds the firmwares with the rest of the repo. From the repo root:
 
 ```bash
 pixi run firmware-setup              # rustup, thumbv6m target, elf2uf2-rs, udev rules (Linux)

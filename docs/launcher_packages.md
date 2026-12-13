@@ -1,14 +1,14 @@
 ### Adding a New Package to the Launcher
 
-The launcher's configuration is entirely driven by [workspace/config/launcher_config.json](../workspace/config/launcher_config.json). To add a new package, tool, or modifier, you just need to add a new JSON object to the `packages` list in this file.
+The launcher's configuration is entirely driven by [launcher/config/launcher_config.json](../launcher/config/launcher_config.json). To add a new package, tool, or modifier, you just need to add a new JSON object to the `packages` list in this file.
 
-### Local launcher overrides (`workspace/config/launcher_config.json.local`)
+### Local launcher overrides (`launcher/config/launcher_config.json.local`)
 
-To customize the launcher package list (add experimental tools, tweak commands, or hide entries) without editing the tracked `workspace/config/launcher_config.json`, create **`workspace/config/launcher_config.json.local`** (start from [launcher_config.json.local.example](../workspace/config/launcher_config.json.local.example)). When present it is used instead of `launcher_config.json` by the launcher and by Lucy.exe, and it is gitignored so overrides are never committed.
+To customize the launcher package list (add experimental tools, tweak commands, or hide entries) without editing the tracked `launcher/config/launcher_config.json`, create **`launcher/config/launcher_config.json.local`** (start from [launcher_config.json.local.example](../launcher/config/launcher_config.json.local.example)). When present it is used instead of `launcher_config.json` by the launcher and by Lucy.exe, and it is gitignored so overrides are never committed.
 
 Use the same structure as `launcher_config.json` - copy the file and edit as needed, or include only the `packages` entries you want to change if you prefer a full replacement (the local file replaces the tracked file entirely, it is not merged).
 
-Delete the file to fall back to the tracked `workspace/config/launcher_config.json`.
+Delete the file to fall back to the tracked `launcher/config/launcher_config.json`.
 
 For example, if you wanted to add an `rqt_graph` tool, you would append this to the `packages` array:
 
@@ -27,7 +27,7 @@ For example, if you wanted to add an `rqt_graph` tool, you would append this to 
 
 ### Configuration Fields Explained
 
-Every package entry in `workspace/config/launcher_config.json` uses the following fields to dictate how it behaves in the launcher:
+Every package entry in `launcher/config/launcher_config.json` uses the following fields to dictate how it behaves in the launcher:
 
 | Field | Type | Description |
 | :--- | :--- | :--- |
@@ -45,7 +45,7 @@ Every package entry in `workspace/config/launcher_config.json` uses the followin
 
 ### Under the Hood (`launcher` and `launch_lucy.sh`)
 
-When you run `workspace/launch_lucy.sh` (what **Launch** in `Lucy.py` does):
+When you run `launch_lucy.sh` (what **Launch** in `Lucy.py` does):
 
 1. It ensures the workspace is built (`install/setup.bash` exists).
 2. On Linux/macOS with **host tmux**, it starts or attaches to a **tmux** session named `lucy_ws_0`.
@@ -67,7 +67,7 @@ The **ROS domain ID** row under the launch targets picks the DDS domain of the s
 
 ### Several Control Centers on one machine
 
-Running `workspace/launch_lucy.sh` while a Control Center is already shown in a terminal starts a **second instance** next to it instead of joining it (a detached one is re-attached, as before):
+Running `launch_lucy.sh` while a Control Center is already shown in a terminal starts a **second instance** next to it instead of joining it (a detached one is re-attached, as before):
 
 | | first | second | third |
 |---|---|---|---|
@@ -76,9 +76,9 @@ Running `workspace/launch_lucy.sh` while a Control Center is already shown in a 
 | rosbridge port | 9090 | 9091 | 9092 |
 | control panel port | 4004 | 4005 | 4006 |
 
-The TUI title shows the instance's session, e.g. *Lucy Launch Screen (lucy_ws_0)*, *Lucy Launch Screen (lucy_ws_1)*; `tmux attach -t lucy_ws_1` gets back to it. Each instance (ws) has its own state in `~/.local/state/lucy/<ws>/` (selection, modifiers), ready markers and `GZ_PARTITION`, and its processes carry `LUCY_TMUX_SESSION=<session>`: readiness checks (`workspace/scripts/instance_pgrep.sh`), core teardown and orphan cleanup only look at their own instance, so quitting one leaves the others running. `python3 workspace/Lucy.py -ws 2` (or `LUCY_TMUX_SESSION=lucy_ws_2 workspace/launch_lucy.sh`) pins the instance instead of taking the next free one. Pidfiles are shared by all instances on the host (`~/.local/state/lucy/launcher.<ws>.pid`): each one reads the others' ROS domains from them.
+The TUI title shows the instance's session, e.g. *Lucy Launch Screen (lucy_ws_0)*, *Lucy Launch Screen (lucy_ws_1)*; `tmux attach -t lucy_ws_1` gets back to it. Each instance (ws) has its own state in `~/.local/state/lucy/<ws>/` (selection, modifiers), ready markers and `GZ_PARTITION`, and its processes carry `LUCY_TMUX_SESSION=<session>`: readiness checks (`launcher/scripts/instance_pgrep.sh`), core teardown and orphan cleanup only look at their own instance, so quitting one leaves the others running. `python3 Lucy.py -ws 2` (or `LUCY_TMUX_SESSION=lucy_ws_2 launch_lucy.sh`) pins the instance instead of taking the next free one. Pidfiles are shared by all instances on the host (`~/.local/state/lucy/launcher.<ws>.pid`): each one reads the others' ROS domains from them.
 
-Processes started by hand (`pixi run core`) belong to the first instance. Local `launcher_config.json.local` files should use `bash scripts/instance_pgrep.sh` instead of `pgrep` in their readiness checks (commands run from `workspace/`).
+Processes started by hand (`pixi run core`) belong to the first instance. Local `launcher_config.json.local` files should use `bash scripts/instance_pgrep.sh` instead of `pgrep` in their readiness checks (commands run from `launcher/`).
 
 ### Stopping packages and exiting
 

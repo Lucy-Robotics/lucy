@@ -16,7 +16,7 @@ Optional packages (camera, CLI) are addons under [addons](../addons/). Robot pac
 
 ## Build and test
 
-Install and build the whole repo with `python3 workspace/install.py` (see the [root README](../../README.md)). Then, from the repo root:
+Install and build the whole repo with `python3 install.py` (see the [root README](../../README.md)). Then, from the repo root:
 
 ```bash
 pixi run build        # colcon build of core, addons, backends and robots

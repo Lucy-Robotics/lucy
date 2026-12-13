@@ -164,8 +164,10 @@ public class UninstallTests
         var dir = Directory.CreateTempSubdirectory("lucyuninst").FullName;
         Assert.False(Integration.IsSafeToDelete(dir));            // plain folder
         File.WriteAllText(Path.Combine(dir, "pixi.toml"), "");
-        Directory.CreateDirectory(Path.Combine(dir, "workspace"));
-        File.WriteAllText(Path.Combine(dir, "workspace", "install.py"), "");
+        File.WriteAllText(Path.Combine(dir, "install.py"), "");
+        Assert.False(Integration.IsSafeToDelete(dir));            // pixi.toml + install.py is not enough
+        Directory.CreateDirectory(Path.Combine(dir, "launcher", "config"));
+        File.WriteAllText(Path.Combine(dir, "launcher", "config", "launcher_config.json"), "");
         Assert.True(Integration.IsSafeToDelete(dir));             // lucy checkout
         Assert.True(Integration.IsSafeToDelete(dir + "\\"));
         Assert.False(Integration.IsSafeToDelete(@"C:\"));

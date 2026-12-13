@@ -56,7 +56,7 @@ flowchart TB
 | Node | Meaning |
 |------|---------|
 | `control_panel` | External UI: React app in the browser (rosbridge client) |
-| `workspace` | Pixi env, `install.py`, Control Center / launch |
+| `installer`, `launcher` | Pixi env, `install.py`, Control Center / launch |
 | `core` | Bringup, ros2_control, config pipeline and generator, calibration, supervisor, msgs |
 | `modules/backends/hardware` | Firmwares and host bridges of the hardware backend |
 | `robots` | `*_urdf` packages (`inmoov_urdf`, `inmoov_i2_urdf`, `so_arm101_urdf`) |
