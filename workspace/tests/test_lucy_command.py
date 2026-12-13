@@ -54,15 +54,15 @@ def _select(root, picks):
 def test_add_picks_a_module_and_install_installs_the_selection(clone):
     root, calls = clone
     _select(root, ["so_arm101_urdf"])
-    assert lucy_cli.main(["add", "teleop"]) == 0
+    assert lucy_cli.main(["add", "teleop_hand"]) == 0
     assert lucy_cli.main(["install"]) == 0
-    assert calls == [["--modules", "so_arm101_urdf,teleop"], []]
+    assert calls == [["--modules", "so_arm101_urdf,teleop_hand"], []]
 
 
 def test_remove_drops_a_module_and_refuses_core(clone, capsys):
     root, calls = clone
-    _select(root, ["teleop", "so_arm101_urdf"])
-    assert lucy_cli.main(["remove", "teleop"]) == 0
+    _select(root, ["teleop_hand", "so_arm101_urdf"])
+    assert lucy_cli.main(["remove", "teleop_hand"]) == 0
     assert calls == [["--modules", "so_arm101_urdf"]]
     assert lucy_cli.main(["remove", "core"]) == 2
     assert lucy_cli.main(["remove", "nope"]) == 2
@@ -103,18 +103,18 @@ def test_removing_hardware_drops_the_firmwares_and_drivers_it_brought(clone, cap
 
 def test_adding_a_module_already_picked_reinstalls_after_a_failed_install(clone):
     root, calls = clone
-    _select(root, ["teleop"])
-    assert lucy_cli.main(["add", "teleop"]) == 0
-    assert calls == [["--modules", "teleop"]]
+    _select(root, ["teleop_hand"])
+    assert lucy_cli.main(["add", "teleop_hand"]) == 0
+    assert calls == [["--modules", "teleop_hand"]]
 
 
 def test_a_malformed_config_is_reported_not_overwritten(clone, capsys):
     root, calls = clone
-    _select(root, ["teleop"])
-    (root / ".lucy" / "config.json").write_text('{"modules": [teleop]}')
+    _select(root, ["teleop_hand"])
+    (root / ".lucy" / "config.json").write_text('{"modules": [teleop_hand]}')
     assert lucy_cli.main(["add", "poses"]) == 2
     assert "config.json" in capsys.readouterr().err and not calls
-    assert (root / ".lucy" / "config.json").read_text() == '{"modules": [teleop]}'
+    assert (root / ".lucy" / "config.json").read_text() == '{"modules": [teleop_hand]}'
 
 
 def test_a_selection_saved_without_picks_picks_all_but_firmwares_and_drivers(clone):

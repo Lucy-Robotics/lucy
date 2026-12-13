@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CATALOG = Path("workspace") / "config" / "modules.json"
 CONFIG = Path(".lucy") / "config.json"
 INSTALLED = Path(".lucy") / "installed.json"
+RENAMED = {"teleop": "teleop_hand"}
 
 
 def catalog(root: Path = ROOT) -> dict:
@@ -89,10 +90,14 @@ def _read(root: Path, name: Path) -> Optional[dict]:
     return data if isinstance(data, dict) else None
 
 
+def _current_names(modules: List[str]) -> List[str]:
+    return [RENAMED.get(m, m) for m in modules]
+
+
 def load(root: Path = ROOT) -> Optional[List[str]]:
     """The saved selection, or None when this clone never saved one."""
     modules = (_read(root, INSTALLED) or {}).get("modules")
-    return modules if isinstance(modules, list) else None
+    return _current_names(modules) if isinstance(modules, list) else None
 
 
 def picked(root: Path = ROOT, cat: Optional[dict] = None) -> List[str]:
@@ -103,6 +108,7 @@ def picked(root: Path = ROOT, cat: Optional[dict] = None) -> List[str]:
         chosen = (_read(root, CONFIG) or {}).get("modules")
         if not isinstance(chosen, list) or not all(isinstance(m, str) for m in chosen):
             raise ValueError(f'{config} is not {{"modules": ["<module>", ...]}}')
+        chosen = _current_names(chosen)
     else:
         saved = load(root)
         chosen = choosable(cat) if saved is None else [m for m in saved if m in choosable(cat)]
