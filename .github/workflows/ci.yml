@@ -65,6 +65,7 @@ jobs:
               - .github/scripts/**
             workspace:
               - *pixi
+              - '**/*.md'
               - .github/scripts/**
               - modules/backends/hardware/scripts/**
               - installer/**
