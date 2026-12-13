@@ -116,3 +116,27 @@ def test_interrupted_session_comes_first(calibrated):
 )
 def test_serial_validation(serial, ok):
     assert valid_serial(serial) is ok
+
+
+def test_plugged_arms_lists_each_arm_once_with_what_it_needs(store):
+    from lucy_calibration.identity import Identity
+    from lucy_calibration.identity import plugged_arms
+
+    store.bind_adapter("OTHER", "so101_OTHER")
+    status = {
+        "open_serial": SERIAL,
+        "adapters": [
+            {"port": "/dev/cu.usbmodemA", "serial": SERIAL},
+            {"port": "/dev/tty.usbmodemA", "serial": SERIAL},
+            {"port": "/dev/cu.usbmodemB", "serial": "OTHER"},
+            {"port": "/dev/cu.usbmodemC", "serial": "NEW"},
+            {"port": "/dev/cu.usbmodemD", "serial": None},
+        ],
+    }
+    arms = plugged_arms(status, store, Identity("offsets_differ"))
+    assert [(a["serial"], a["open"], a["state"]) for a in arms] == [
+        (SERIAL, True, "offsets_differ"),
+        ("OTHER", False, "known"),
+        ("NEW", False, "unknown"),
+    ]
+    assert arms[0]["port"] == "/dev/cu.usbmodemA"

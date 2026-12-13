@@ -115,6 +115,24 @@ def decide(
     )
 
 
+def plugged_arms(status: dict, store: ConfigStore, identity: Identity) -> list[dict]:
+    arms: dict[str, dict] = {}
+    for adapter in status.get("adapters") or []:
+        serial = adapter.get("serial")
+        if not serial or serial in arms:
+            continue
+        is_open = serial == status.get("open_serial")
+        preset = store.bound_config(serial)
+        arms[serial] = {
+            "serial": serial,
+            "port": adapter.get("port"),
+            "open": is_open,
+            "preset": preset,
+            "state": identity.state if is_open else ("known" if preset else "unknown"),
+        }
+    return list(arms.values())
+
+
 def resolve_identity(
     *, profile: dict | None, real: bool, backend, store: ConfigStore
 ) -> Identity:

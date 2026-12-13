@@ -31,6 +31,7 @@ from .registry_lock import RegistryLock
 from ..firmware_client import FirmwareBackend
 from ..gate import ControlGate
 from ..identity import Identity
+from ..identity import plugged_arms
 from ..identity import resolve_identity
 from ..session import IDLE
 from ..session import load_profile
@@ -138,6 +139,7 @@ class CalibrationNode(Node):
     def _publish(self, status: dict | None = None) -> None:
         if status is None:
             status = self._session.status()
+        status["arms"] = plugged_arms(status, self._store, self._last_identity)
         status["identity"] = asdict(self._last_identity)
         self._status_pub.publish(String(data=json.dumps(status)))
 

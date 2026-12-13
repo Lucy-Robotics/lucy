@@ -12,6 +12,7 @@ import { CalibrationHandler } from '../../../Services/ros/handlers/Calibration.h
 import { startConfigurePipeline } from '../../../Services/ros/handlers/ConfigurePipeline.handler.ts';
 import { HardwareConfigHandler } from '../../../Services/ros/handlers/HardwareConfig.handler.ts';
 import { bootRoute, readableError, type HardwareIdentity } from './calibrationModel.ts';
+import { FindFollowerModal } from './FindFollowerModal.tsx';
 
 async function applyFromArm(robotPackage: string): Promise<void> {
     const read = await CalibrationHandler.command('from_arm');
@@ -34,6 +35,7 @@ export const FollowerCalibrationBadge: React.FC<{ robotPackage: string }> = ({ r
     const [identity, setIdentity] = useState<HardwareIdentity | null>(null);
     const [applying, setApplying] = useState(false);
     const [phase, setPhase] = useState('');
+    const [finding, setFinding] = useState(false);
     const [failure, setFailure] = useState('');
 
     const check = useCallback(
@@ -92,6 +94,17 @@ export const FollowerCalibrationBadge: React.FC<{ robotPackage: string }> = ({ r
                 </Popconfirm>
                 {recalibrate}
                 {failure && <div data-testid="follower-calibration-failure">Not applied: {failure}</div>}
+            </div>
+        );
+    }
+    if (identity.state === 'ambiguous') {
+        return (
+            <div className="chamfer-box no-servo-power" role="alert" data-testid="follower-calibration-badge">
+                Several arms plugged in
+                <Button size="small" type="link" onClick={() => setFinding(true)}>
+                    Find the follower
+                </Button>
+                <FindFollowerModal open={finding} onClose={() => setFinding(false)} />
             </div>
         );
     }

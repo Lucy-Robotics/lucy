@@ -141,6 +141,7 @@ class SessionStatusMixin:
             "health": self.health(),
             "link": (self._firmware or {}).get("link"),
             "adapters": (self._firmware or {}).get("adapters") or [],
+            "open_serial": (self._firmware or {}).get("open_serial"),
             "serial": self._serial,
             "preset": self._preset,
             "controller_topic": self._controller_topic,

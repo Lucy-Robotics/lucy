@@ -7,12 +7,20 @@ from lucy_calibration.session import IDLE
 class FakeBackend:
     def __init__(self, unreachable: bool = False) -> None:
         self.unreachable = unreachable
+        self.link = "ambiguous"
+        self.plugged = ["FT1234", "LEADER"]
         self.selected: list[str] = []
+
+    def status(self) -> dict:
+        if self.unreachable:
+            raise FirmwareUnreachable("offline")
+        return {"link": self.link, "adapters": [{"serial": s} for s in self.plugged]}
 
     def select(self, serial: str) -> None:
         if self.unreachable:
             raise FirmwareUnreachable("offline")
         self.selected.append(serial)
+        self.link = "open"
 
 
 class FakeLock:
@@ -47,7 +55,7 @@ def make_gate(*, real=True, backend=None, lock=None, store=None, control_allowed
     )
 
 
-def test_restore_selection_sends_the_stored_adapter_once():
+def test_restore_selection_sends_the_stored_adapter_once_the_bus_is_open():
     backend = FakeBackend()
     gate = make_gate(backend=backend, store=FakeStore(selected="FT1234"))
 
@@ -55,6 +63,27 @@ def test_restore_selection_sends_the_stored_adapter_once():
     gate.restore_selection()
 
     assert backend.selected == ["FT1234"]
+
+
+def test_restore_selection_sends_it_again_to_a_restarted_firmware():
+    backend = FakeBackend()
+    gate = make_gate(backend=backend, store=FakeStore(selected="FT1234"))
+
+    gate.restore_selection()
+    backend.link = "ambiguous"
+    gate.restore_selection()
+
+    assert backend.selected == ["FT1234", "FT1234"]
+
+
+def test_restore_selection_skips_a_stored_adapter_that_is_unplugged():
+    backend = FakeBackend()
+    backend.plugged = ["OTHER", "LEADER"]
+    gate = make_gate(backend=backend, store=FakeStore(selected="FT1234"))
+
+    gate.restore_selection()
+
+    assert backend.selected == []
 
 
 def test_restore_selection_with_no_stored_adapter_does_nothing():
