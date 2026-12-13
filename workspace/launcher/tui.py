@@ -9,7 +9,7 @@ except ImportError:
 
 from .apply import apply_changes, default_robot_selection, restore_selection
 from .autostart import autostart
-from .choices import settle_selection
+from .choices import is_active, settle_selection
 from .config import get_dev_mode, load_config, save_selection
 from .constants import (
     MIN_TERM_WIDTH,
@@ -162,12 +162,11 @@ def launch_sections(state):
     robots = [p for p in state.packages if p.type == "modifier" and p.requires_pkg] + [
         ADD_ROBOT
     ]
-    cores = [p for p in state.packages if p.type == "core"]
     backends = [p for p in state.packages if _is_backend(p)]
     interfaces = [p for p in state.packages if p.type == "interface"] + [ADD_INTERFACE]
     tools = [p for p in state.packages if p.type == "tool" or p.section == "tools"]
     return [
-        (SectionRow("Stack", 1), cores + backends),
+        (SectionRow("Backend", 1), backends),
         (SectionRow("Robot", 1), robots),
         (SectionRow("Control Interfaces", 3), interfaces),
         (SectionRow("Tools", 3), tools),
@@ -233,20 +232,25 @@ def draw_tui(
                 )
                 continue
             prefix = "> " if current_idx == list_idx else "  "
-            checkbox = "[x]" if p.selected else "[ ]"
-            can_enable = all(state.get_by_id(dep).selected for dep in p.dependencies)
-            attr = curses.A_NORMAL if can_enable else curses.A_DIM
-            if p.type == "core":
-                attr |= curses.A_BOLD
-            if p.subitem:
-                indent = "        "
-            elif _is_backend(p):
-                indent = "    "
+            on = is_active(state, p) if _is_backend(p) else p.selected
+            checkbox = "[x]" if on else "[ ]"
+            if _is_backend(p):
+                can_enable = all(
+                    dep == "core" or is_active(state, state.get_by_id(dep))
+                    for dep in p.dependencies
+                )
             else:
-                indent = ""
-            status = get_pkg_status(p)
-            shows_stopped = p.type == "core" or p.selected
-            label = status if shows_stopped or status != "stopped" else None
+                can_enable = all(state.get_by_id(dep).selected for dep in p.dependencies)
+            attr = curses.A_NORMAL if can_enable else curses.A_DIM
+            indent = "    " if p.subitem else ""
+            core = state.get_by_id("core")
+            starts_core = bool(p.choice) and core is not None and "core" in p.dependencies
+            if starts_core:
+                status = get_pkg_status(core) if p.is_running else "stopped"
+                label = status if p.is_running else None
+            else:
+                status = get_pkg_status(p)
+                label = status if on or status != "stopped" else None
             hint = _nav_hint(p)
             _draw_pkg_row(
                 stdscr,
@@ -260,7 +264,7 @@ def draw_tui(
                 label,
                 hint,
                 _status_url(p),
-                _stage_hint(p, status),
+                _stage_hint(core if starts_core else p, status),
             )
         row += len(items)
 

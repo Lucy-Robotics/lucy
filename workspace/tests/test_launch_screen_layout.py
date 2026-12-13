@@ -126,9 +126,9 @@ def _col(screen, name, mark="["):
     return x + text.index(mark)
 
 
-def test_core_checkbox_is_in_column_six_like_other_items(state):
+def test_there_is_no_core_row(state):
     screen, _ = _draw(state)
-    assert _col(screen, "Core") == _col(screen, "Visualizer") == 6
+    assert not any(c[2].endswith("Core") or "] Core " in c[2] for c in screen.cols)
 
 
 @pytest.mark.parametrize("name", ["InMoov i2", "Control Panel"])
@@ -138,9 +138,9 @@ def test_robot_and_interface_checkboxes_share_column_six(state, name):
 
 
 @pytest.mark.parametrize("name", ["Emulator", "Hardware"])
-def test_mode_checkboxes_are_indented_to_column_ten(state, name):
+def test_backend_checkboxes_share_column_six(state, name):
     screen, _ = _draw(state)
-    assert _col(screen, name) == 10
+    assert _col(screen, name) == 6
 
 
 @pytest.mark.parametrize("name", ["Visualizer", "rqt GUI"])
@@ -155,16 +155,16 @@ def test_domain_label_starts_in_column_six(state):
 
 
 @pytest.mark.parametrize("name", ["Headless"])
-def test_subitem_checkboxes_are_in_column_fourteen(state, name):
+def test_subitem_checkboxes_are_in_column_ten(state, name):
     screen, _ = _draw(state)
-    assert _col(screen, name) == 14
+    assert _col(screen, name) == 10
 
 
 def test_stack_header_follows_two_blank_rows_under_the_title(state):
     screen, _ = _draw(state)
     assert _row(screen, "Lucy Launch Screen") == 0
-    assert _row(screen, "Stack") == 3
-    assert _row(screen, "Core") == 4
+    assert _row(screen, "Backend") == 3
+    assert _row(screen, "Emulator") == 4
     assert not any(y in (1, 2) for y, _, _ in screen.rows)
 
 

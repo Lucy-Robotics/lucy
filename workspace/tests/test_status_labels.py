@@ -56,17 +56,16 @@ def test_a_stopped_non_core_row_ends_right_after_its_name(state, monkeypatch):
     assert _text(_row(state, "rqt")).endswith("rqt GUI")
 
 
-@pytest.mark.parametrize("selected", [True, False])
-def test_a_stopped_core_row_keeps_its_stopped_label(state, monkeypatch, selected):
-    _statuses(monkeypatch)
-    state.get_by_id("core").selected = selected
-    box = "[x]" if selected else "[ ]"
-    assert _text(_row(state, "core", current=1)) == f"> {box} Core [STOPPED]"
+def test_the_chosen_backend_shows_cores_status(state, monkeypatch):
+    _statuses(monkeypatch, core="crashed")
+    state.toggle("emulator")
+    state.get_by_id("emulator").is_running = True
+    assert _text(_row(state, "emulator")) == "  [x] Emulator [CRASHED]"
 
 
-def test_the_stopped_label_of_core_is_dim(state, monkeypatch):
+def test_with_core_off_no_backend_is_ticked(state, monkeypatch):
     _statuses(monkeypatch)
-    assert _row(state, "core")[-1] == (" [STOPPED]", _Curses.A_DIM)
+    assert _text(_row(state, "emulator")).startswith("  [ ] Emulator")
 
 
 def test_a_running_non_core_row_still_shows_running(state, monkeypatch):
@@ -77,3 +76,11 @@ def test_a_running_non_core_row_still_shows_running(state, monkeypatch):
 def test_a_crashed_non_core_row_still_shows_crashed(state, monkeypatch):
     _statuses(monkeypatch, rqt="crashed")
     assert _text(_row(state, "rqt")) == "  [ ] rqt GUI [CRASHED]"
+
+
+def test_a_backend_core_is_not_running_on_shows_no_status(state, monkeypatch):
+    _statuses(monkeypatch, core="running", hardware="running")
+    state.toggle("emulator")
+    state.get_by_id("hardware").is_running = True
+    assert _text(_row(state, "emulator")) == "  [x] Emulator"
+    assert _text(_row(state, "hardware")) == "  [ ] Hardware [RUNNING]"

@@ -34,29 +34,34 @@ def test_ticking_hardware_replaces_the_emulator(state):
 
 
 
-def test_unticking_default_emulator_is_refused(state):
-    state.toggle("core")
-    assert state.toggle("emulator") == "One backend required"
-    assert state.get_by_id("emulator").selected
+def test_unticking_the_running_backend_stops_core(state):
+    state.toggle("emulator")
+    assert "core" in _on(state)
+    assert state.toggle("emulator") is None
+    assert "core" not in _on(state)
 
 
+def test_ticking_a_backend_starts_core(state):
+    state.toggle("hardware")
+    assert {"core", "hardware"} <= _on(state)
+    assert "emulator" not in _on(state)
 
-def test_unticking_physics_simulator_ticks_emulator_and_clears_headless(state):
-    state.toggle("core")
+
+def test_unticking_the_physics_simulator_stops_core_and_headless_with_it(state):
+    from launcher.choices import is_active
+
     state.toggle("gazebo")
     state.toggle("headless")
     assert state.toggle("gazebo") is None
-    assert "emulator" in _on(state)
-    assert not _on(state) & {"gazebo", "headless"}
+    assert "core" not in _on(state)
+    assert not is_active(state, state.get_by_id("headless"))
 
 
-def test_unticking_hardware_ticks_emulator(state):
-    state.toggle("core")
+def test_ticking_it_again_restarts_core_on_the_same_backend(state):
     state.toggle("hardware")
-    assert state.toggle("hardware") is None
-    assert "emulator" in _on(state)
-    assert "hardware" not in _on(state)
-
+    state.toggle("hardware")
+    state.toggle("hardware")
+    assert {"core", "hardware"} <= _on(state)
 
 
 def test_switching_to_hardware_unticks_headless(state):
