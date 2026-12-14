@@ -17,11 +17,14 @@ export const PowerDrawBadge: React.FC<{ robotPackage: string; isConnected: boole
     const [shown, setShown] = useState<number | null>(null);
 
     useEffect(() => {
-        if (total === null) return;
-        setShown((peak) => Math.max(peak ?? 0, total));
+        if (total !== null) setShown((peak) => Math.max(peak ?? 0, total));
+    }, [total]);
+    // Counted from the last peak, whatever the readings do meanwhile.
+    useEffect(() => {
+        if (shown === null) return;
         const timer = setTimeout(() => setShown(null), SHOWN_FOR_MS);
         return () => clearTimeout(timer);
-    }, [total]);
+    }, [shown]);
 
     if (shown === null || maxAmps === null) return null;
     return (
