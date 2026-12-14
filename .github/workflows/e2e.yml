@@ -57,8 +57,7 @@ jobs:
 
       - uses: prefix-dev/setup-pixi@v0.11.3
         with:
-          # Latest on purpose: the installer gives new users the latest pixi.
-          pixi-version: latest
+          pixi-version: v0.86.0
           cache: ${{ matrix.pixi_platform != 'win-64' }}
           run-install: ${{ matrix.pixi_platform != 'win-64' }}
           environments: ${{ matrix.pixi_platform != 'win-64' && 'full' || '' }}
