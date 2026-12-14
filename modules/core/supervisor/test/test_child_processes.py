@@ -2,6 +2,9 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
+import signal
+
+from lucy_control_supervisor import child_processes
 from lucy_control_supervisor.child_processes import _ManagedProc
 from lucy_control_supervisor.stack_steps import StackRunner
 from runner_fakes import BrokenPopen
@@ -59,6 +62,16 @@ def test_child_ignoring_terminate_is_killed():
     r.stop_children([_ManagedProc("cm", stubborn, "cm")])
     assert stubborn.calls == ["terminate", "kill"]
     assert r._logger.at("warning") == ["cm ignored terminate; killing"]
+
+
+def test_windows_stops_a_bridge_with_ctrl_break_so_it_drops_torque(monkeypatch):
+    monkeypatch.setattr(child_processes.sys, "platform", "win32")
+    monkeypatch.setattr(signal, "CTRL_BREAK_EVENT", 1, raising=False)
+    r, _ = runner()
+    bridge, node = FakePopen(), FakePopen()
+    r.stop_children([_ManagedProc("host", bridge, "bridge"), _ManagedProc("cm", node, "cm")])
+    assert bridge.calls == ["signal 1"]
+    assert node.calls == ["terminate"]
 
 
 def test_stop_tolerates_children_that_already_vanished():

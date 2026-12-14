@@ -65,5 +65,9 @@ class BridgeLauncher:
                 env=os.environ.copy(),
                 start_new_session=True,
                 preexec_fn=die_with_parent if sys.platform == "linux" else None,
+                # Its own group, so the Ctrl+Break that stops it reaches only the bridge.
+                creationflags=(
+                    subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0
+                ),
             )
             self.track(f"{bridge}_{node_name}", popen, "bridge")

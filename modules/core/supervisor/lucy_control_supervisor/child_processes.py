@@ -8,7 +8,9 @@ from collections import deque
 from dataclasses import dataclass
 from dataclasses import field
 import os
+import signal
 import subprocess
+import sys
 import threading
 import time
 from typing import List
@@ -118,7 +120,12 @@ class ChildProcesses:
             child.stopping = True
             if child.popen.poll() is None:
                 try:
-                    child.popen.terminate()
+                    if child.kind == "bridge" and sys.platform == "win32":
+                        # terminate() is TerminateProcess there: the bridge would die with
+                        # torque on. Ctrl+Break reaches its stop handler, which drops it.
+                        child.popen.send_signal(signal.CTRL_BREAK_EVENT)
+                    else:
+                        child.popen.terminate()
                 except OSError:
                     pass
         deadline = time.monotonic() + self.TERMINATE_TIMEOUT_S

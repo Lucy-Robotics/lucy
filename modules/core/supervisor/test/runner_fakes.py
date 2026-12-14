@@ -38,6 +38,10 @@ class FakePopen:
         self.calls.append("kill")
         self.code = -9
 
+    def send_signal(self, sig):
+        self.calls.append(f"signal {sig}")
+        self.code = -sig
+
 
 class BrokenPopen(FakePopen):
 
