@@ -159,6 +159,33 @@ def test_a_usable_calibration_from_elsewhere_is_offered(calibrated):
     assert identity.state == "offsets_differ"
 
 
+def test_a_usable_calibration_on_an_unknown_arm_is_offered(store):
+    identity = decide(
+        status=firmware(),
+        store=store,
+        homing=stored(rotation=(999, 800, 3300)),
+        joint_ids_by_actuator=IDS,
+        joints=JOINTS,
+    )
+    assert identity.state == "offsets_differ"
+    assert not identity.control_allowed
+
+
+@pytest.mark.parametrize(
+    "records",
+    [stored(rotation=(999, 0, 4095)), stored()[:1]],
+)
+def test_an_unknown_arm_without_a_full_calibration_needs_calibrating(store, records):
+    identity = decide(
+        status=firmware(),
+        store=store,
+        homing=records,
+        joint_ids_by_actuator=IDS,
+        joints=JOINTS,
+    )
+    assert identity.state == "no_binding"
+
+
 @pytest.mark.parametrize(
     "serial,ok",
     [
