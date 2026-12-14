@@ -43,11 +43,11 @@ from launch.substitutions import (
     PythonExpression,
 )
 from launch_ros.actions import Node
+from lucy_config_generator.controller_names import controllers_to_spawn
 from lucy_config_generator.data_dir import resolve_config_dir
 from lucy_config_generator.definition import generation_source
 from lucy_config_generator.ensure import ensure_generated
 from lucy_config_generator.generated_files import GeneratedFiles
-from lucy_control_supervisor.controllers_spawn import controllers_to_spawn
 import yaml
 
 
