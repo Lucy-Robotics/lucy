@@ -14,6 +14,7 @@ packages=(
   "bringup modules/core/bringup launch"
   "video_stream modules/addons/video_stream/ros launch scripts"
   "teleop_leader modules/addons/teleop_leader/ros lucy_teleop"
+  "teleop_gamepad modules/addons/teleop_gamepad/ros lucy_teleop_gamepad"
 )
 
 reports="$ROOT/build/coverage_reports"
