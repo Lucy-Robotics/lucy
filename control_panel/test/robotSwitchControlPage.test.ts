@@ -3,6 +3,7 @@ import { act, render, waitFor } from './react-harness.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { fakeRosBridge } from './fakeRosBridge.ts';
 import { RobotControlPanel } from '../src/Pages/RobotControlPanel.tsx';
 import { ActiveHardwareRosProvider } from '../src/contexts/ActiveHardwareRosContext.tsx';
@@ -14,8 +15,8 @@ const TWO_ROBOTS = { active: 'inmoov_urdf', available: ['inmoov_urdf', 'marty_ur
 async function renderRunningControlPage() {
     const ros = fakeRosBridge();
     await ros.setConnection('connected');
-    const page = await render(React.createElement(PaginatedCategoriesProvider, null,
-        React.createElement(ActiveHardwareRosProvider, null, React.createElement(RobotControlPanel))));
+    const page = await render(React.createElement(MemoryRouter, null, React.createElement(PaginatedCategoriesProvider, null,
+        React.createElement(ActiveHardwareRosProvider, null, React.createElement(RobotControlPanel)))));
     await ros.receive('/lucy/stack_status', RUNNING);
     await ros.receive('/lucy/robots', TWO_ROBOTS);
     const switcher = () => page.container.querySelector<HTMLButtonElement>('.robot-menu-btn');

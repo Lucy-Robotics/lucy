@@ -3,6 +3,7 @@ import { act, render, waitFor } from '@panel-test/react-harness.ts';
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { fakeRosBridge } from '@panel-test/fakeRosBridge.ts';
 import { RobotControlPanel } from '@panel/Pages/RobotControlPanel.tsx';
 import { ActiveHardwareRosProvider } from '@panel/contexts/ActiveHardwareRosContext.tsx';
@@ -23,8 +24,8 @@ test('an animation pose reaches the robot even when the page freezes before the 
         realSetInterval(ms === PERIODIC_PUBLISH_MS ? () => {} : run, ms));
     const ros = fakeRosBridge();
     await ros.setConnection('connected');
-    const page = await render(React.createElement(PaginatedCategoriesProvider, null,
-        React.createElement(ActiveHardwareRosProvider, null, React.createElement(RobotControlPanel))));
+    const page = await render(React.createElement(MemoryRouter, null, React.createElement(PaginatedCategoriesProvider, null,
+        React.createElement(ActiveHardwareRosProvider, null, React.createElement(RobotControlPanel)))));
     try {
         await ros.receive('/lucy/stack_status', { robot: 'inmoov_urdf', status: 'running', ready: true, index: 8, total: 8, label: 'Running' });
         await ros.receive('/lucy/active_client', ControlModeHandler.getInstance().clientId);
