@@ -202,6 +202,54 @@
       "pixi_feature": true
     },
     {
+      "id": "eye_leds",
+      "name": "eye_leds",
+      "description": "Keep the last eye LED colours for clients that connect later.",
+      "module_type": "addon",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_eye_leds"
+      ],
+      "panel": false,
+      "pixi_feature": false
+    },
+    {
+      "id": "hardware_discovery",
+      "name": "hardware_discovery",
+      "description": "Enumerate USB serial, V4L2 cameras, and RealSense devices for Lucy hardware binding.",
+      "module_type": "addon",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_hardware_discovery"
+      ],
+      "panel": false,
+      "pixi_feature": false
+    },
+    {
+      "id": "kinematics",
+      "name": "kinematics",
+      "description": "End-effector position and inverse kinematics with Pinocchio.",
+      "module_type": "addon",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_kinematics"
+      ],
+      "panel": false,
+      "pixi_feature": true
+    },
+    {
       "id": "poses",
       "name": "poses",
       "description": "",
@@ -227,6 +275,22 @@
       "default": true,
       "packages": [],
       "panel": true,
+      "pixi_feature": false
+    },
+    {
+      "id": "ros_api",
+      "name": "ros_api",
+      "description": "LUCY ROS interface: API specification and optional bridge for external clients (AI models, controllers, applications)",
+      "module_type": "addon",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_ros_api"
+      ],
+      "panel": false,
       "pixi_feature": false
     },
     {
@@ -313,6 +377,7 @@
       ],
       "when": {
         "hardware": [
+          "arduino_mega",
           "rp2040"
         ]
       },
@@ -344,6 +409,46 @@
       "pixi_feature": false
     },
     {
+      "id": "marty_urdf",
+      "name": "marty_urdf",
+      "description": "Robotical Marty v2 description and sim/visualization launches (URDF, Gazebo, RViz, ros2_control).",
+      "module_type": "robot",
+      "requires": [
+        "core"
+      ],
+      "when": {
+        "hardware": [
+          "rp2040"
+        ]
+      },
+      "default": false,
+      "packages": [
+        "marty_urdf"
+      ],
+      "panel": false,
+      "pixi_feature": false
+    },
+    {
+      "id": "reachy_mini_so101_humanoid_urdf",
+      "name": "reachy_mini_so101_humanoid_urdf",
+      "description": "Reachy Mini SO101 humanoid description and sim/visualization launches (URDF, Gazebo, RViz, ros2_control).",
+      "module_type": "robot",
+      "requires": [
+        "core"
+      ],
+      "when": {
+        "hardware": [
+          "rp2040"
+        ]
+      },
+      "default": false,
+      "packages": [
+        "reachy_mini_so101_humanoid_urdf"
+      ],
+      "panel": false,
+      "pixi_feature": false
+    },
+    {
       "id": "so_arm101_urdf",
       "name": "so_arm101_urdf",
       "description": "SO-ARM101 6-DOF follower arm description and sim/visualization launches (URDF, Gazebo, RViz, ros2_control).",
@@ -359,6 +464,54 @@
       "default": true,
       "packages": [
         "so_arm101_urdf"
+      ],
+      "panel": false,
+      "pixi_feature": false
+    },
+    {
+      "id": "unitree_g1_urdf",
+      "name": "unitree_g1_urdf",
+      "description": "Unitree G1 29-DoF humanoid description and sim/visualization launches (URDF, Gazebo, RViz, ros2_control).",
+      "module_type": "robot",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "unitree_g1_urdf"
+      ],
+      "panel": false,
+      "pixi_feature": false
+    },
+    {
+      "id": "unitree_r1_urdf",
+      "name": "unitree_r1_urdf",
+      "description": "Unitree R1 26-DoF humanoid description and sim/visualization launches (URDF, Gazebo, RViz, ros2_control).",
+      "module_type": "robot",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "unitree_r1_urdf"
+      ],
+      "panel": false,
+      "pixi_feature": false
+    },
+    {
+      "id": "zeroth_bridge_urdf",
+      "name": "zeroth_bridge_urdf",
+      "description": "Zeroth BRIDGE 21-DoF humanoid description with mock ros2_control (URDF, RViz).",
+      "module_type": "robot",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "zeroth_bridge_urdf"
       ],
       "panel": false,
       "pixi_feature": false
@@ -387,6 +540,7 @@
         "gazebo",
         "hardware",
         "cli",
+        "kinematics",
         "ros_gui",
         "video_stream"
       ]
@@ -423,8 +577,12 @@
       "gazebo",
       "hardware",
       "cli",
+      "eye_leds",
+      "hardware_discovery",
+      "kinematics",
       "poses",
       "random",
+      "ros_api",
       "ros_gui",
       "sensors",
       "teleop_hand",
@@ -432,7 +590,12 @@
       "video_stream",
       "inmoov_i2_urdf",
       "inmoov_urdf",
-      "so_arm101_urdf"
+      "marty_urdf",
+      "reachy_mini_so101_humanoid_urdf",
+      "so_arm101_urdf",
+      "unitree_g1_urdf",
+      "unitree_r1_urdf",
+      "zeroth_bridge_urdf"
     ]
   }
 }
