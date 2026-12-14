@@ -55,6 +55,7 @@ import module_selection  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]  # repo root: pixi.toml, .env, build/install/log
 
 MIN_PIXI_VERSION = "0.78.0"
+PIXI_VERSION = "0.86.0"
 BUILD_ARTIFACT_DIRS = ("build", "install", "log")
 
 PIXI_INSTALL_URL_POSIX = "https://pixi.sh/install.sh"
@@ -405,11 +406,11 @@ def prepend_pixi_to_path() -> None:
 def pixi_install_command() -> list[str]:
     if sys.platform == "win32":
         return ["powershell", "-NoProfile", "-ExecutionPolicy", "ByPass",
-                "-Command", f"irm -useb {PIXI_INSTALL_URL_WINDOWS} | iex"]
+                "-Command", f"$env:PIXI_VERSION='{PIXI_VERSION}'; irm -useb {PIXI_INSTALL_URL_WINDOWS} | iex"]
     if shutil.which("curl") is None:
         fail("pixi", f"curl is required to install pixi. Install curl, or install pixi "
                      f"manually: {REQUIREMENT_DOCS['pixi'][1]}")
-    return ["sh", "-c", f"curl -fsSL {PIXI_INSTALL_URL_POSIX} | bash"]
+    return ["sh", "-c", f"curl -fsSL {PIXI_INSTALL_URL_POSIX} | PIXI_VERSION={PIXI_VERSION} bash"]
 
 
 def confirm_install(
@@ -477,7 +478,7 @@ def ensure_pixi(run_command: Callable = default_run_command, log: Log = print) -
     if env_flag("LUCY_SKIP_PIXI_UPGRADE"):
         fail("pixi", f"pixi {current} is older than required {minimum}" if current else "pixi not found")
 
-    log(f"install: pixi {current} is older than {minimum} - installing latest ..." if current
+    log(f"install: pixi {current} is older than {minimum} - installing {PIXI_VERSION} ..." if current
         else "install: pixi not found - installing via pixi.sh ...")
     log("install: (LUCY_SKIP_PIXI_UPGRADE=1 to abort; LUCY_PIXI_AUTO_UPGRADE=1 to skip prompt)")
 
