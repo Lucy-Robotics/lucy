@@ -67,12 +67,9 @@ function useWindow({ isSending, publishPose }: ControlPage) {
             return;
         }
         const now = performance.now();
-        if (streamFrom.current === 0) {
-            streamFrom.current = now + SOFT_START_MS;
-            publishPose(next, SOFT_START_MS);
-        } else if (now >= streamFrom.current) {
-            publishPose(next, FOLLOW_STEP_MS);
-        }
+        if (streamFrom.current === 0) streamFrom.current = now + SOFT_START_MS;
+        // The soft start aims at the leader's live pose, arriving by its end: no jump if it moved meanwhile.
+        publishPose(next, Math.max(FOLLOW_STEP_MS, streamFrom.current - now));
     });
 
     // Open once, when Lucy finds a leader arm plugged in; closing it afterwards stays closed.
