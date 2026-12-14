@@ -36,7 +36,7 @@ def test_ros_coverage_script_covers_every_package_that_has_python_tests():
     script = (ROOT / "scripts" / "ci_ros_coverage.sh").read_text()
     repo = ROOT.parent
     tested = {
-        str(test_dir.parent.relative_to(repo))
+        test_dir.parent.relative_to(repo).as_posix()
         for pattern in ("core/*/test", "addons/*/ros/test")
         for test_dir in repo.glob(pattern)
         if any(test_dir.glob("test_*.py"))

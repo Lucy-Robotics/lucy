@@ -128,10 +128,15 @@ jobs:
     secrets: inherit
 
   workspace:
-    name: Workspace unit tests
+    name: Workspace unit tests (${{ matrix.os }})
     needs: changes
     if: needs.changes.outputs.workspace == 'true'
-    runs-on: ubuntu-latest
+    # Windows too: the installer and Lucy.exe run these scripts there.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -142,6 +147,7 @@ jobs:
           locked: true
           environments: default
       - run: pixi run -e default workspace-test
+        shell: bash  # as in e2e.yml; Windows defaults to pwsh
 
   lint:
     name: Lint (black)
