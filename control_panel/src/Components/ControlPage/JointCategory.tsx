@@ -21,6 +21,7 @@ interface JointCategoryProps {
     onResetJoint?: (name: string) => void;
     showDegrees: boolean;
     disabled?: boolean;
+    disabledReason?: string;
 }
 
 export const JointCategory: React.FC<JointCategoryProps> = React.memo(({
@@ -31,12 +32,13 @@ export const JointCategory: React.FC<JointCategoryProps> = React.memo(({
     onResetJoint,
     showDegrees,
     disabled = false,
+    disabledReason = CONTROL_OFF_HINT,
 }) => {
     const handleResetCategory = useCallback(() => {
         onResetCategory(category);
     }, [onResetCategory, category]);
 
-    const readOnlyReason = disabled ? CONTROL_OFF_HINT : undefined;
+    const readOnlyReason = disabled ? disabledReason : undefined;
 
     if (joints.length === 0) {
         return null;
@@ -125,6 +127,7 @@ export const JointCategory: React.FC<JointCategoryProps> = React.memo(({
                             onReset={onResetJoint}
                             showDegrees={showDegrees}
                             disabled={disabled}
+                            disabledReason={disabledReason}
                         />
                     ))}
                 </div>
