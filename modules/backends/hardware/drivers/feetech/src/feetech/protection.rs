@@ -14,14 +14,6 @@ pub struct ServoProtection {
     pub overload_torque: u8,
 }
 
-impl ServoProtection {
-    pub const SO101_GRIPPER: Self = Self {
-        max_torque: 500,
-        protection_current: 250,
-        overload_torque: 25,
-    };
-}
-
 impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
     pub fn set_servo_protection(
         &mut self,
