@@ -58,6 +58,31 @@ def ticks_to_joint(ticks: float) -> float:
     return (ticks - CENTRE_TICKS) * 2.0 * math.pi / TICKS_PER_TURN
 
 
+def actuator_mappings(active: dict) -> dict[int, tuple[float, float, float]]:
+    """Each follower servo's (offset, direction, scale) from active.yaml, by servo id."""
+    mappings = {}
+    for actuator in active.get("actuators") or []:
+        try:
+            mappings[int(actuator["physical_pin"])] = (
+                float(actuator.get("offset", math.pi)),
+                float(actuator.get("direction", 1)),
+                float(actuator.get("scale", 1)),
+            )
+        except (KeyError, TypeError, ValueError):
+            continue
+    return mappings
+
+
+def follower_ticks_to_joint(
+    ticks: float, mapping: tuple[float, float, float] | None
+) -> float:
+    """URDF joint radians, with the follower's own offset trim, as the control panel maps it."""
+    if mapping is None:
+        return ticks_to_joint(ticks)
+    offset, direction, scale = mapping
+    return (ticks * 2.0 * math.pi / TICKS_PER_TURN - offset) * direction * scale
+
+
 def to_follower_ticks(
     ticks: int, leader: tuple[int, int], follower: tuple[int, int], gripper: bool
 ) -> float:
