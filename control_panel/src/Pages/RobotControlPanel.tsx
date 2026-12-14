@@ -26,6 +26,7 @@ import { useModuleWindows } from '../features/panelModules.ts';
 import { useCloseOnRosDisconnect } from '../hooks/useCloseOnRosDisconnect.ts';
 import { useRobotSelection } from '../hooks/useRobotSelection.ts';
 import { useStackStatus } from '../hooks/useStackStatus.ts';
+import { useControlRequest } from '../hooks/useControlRequest.ts';
 import { usePublishTargetPose } from '../hooks/usePublishTargetPose.ts';
 import { useActiveHardwareRos } from '../hooks/useActiveHardwareRos.ts';
 
@@ -377,12 +378,15 @@ export const RobotControlPanel: React.FC = () => {
         });
     }, []);
 
+    const { start: startControlRequest, cancel: cancelControlRequest } = useControlRequest();
+
     useEffect(() => ControlModeHandler.getInstance().onControlRefused((reason) => {
         setIsTakingControl(false);
+        cancelControlRequest();
         message.warning(reason.includes('calibration')
             ? 'Take control refused: the follower needs calibration (Robot Configuration → Calibrate).'
             : `Take control refused: ${reason}`);
-    }), []);
+    }), [cancelControlRequest]);
 
     useEffect(() => ControlModeHandler.getInstance().onBlockedChanged((reason) => {
         setBlockedReason(reason);
@@ -468,14 +472,17 @@ export const RobotControlPanel: React.FC = () => {
         cancelPendingTakeControlRef.current();
         setIsTakingControl(shouldControl);
         if (shouldControl) {
+            // Only for the timeout message: the button follows isTakingControl.
+            startControlRequest();
             cancelPendingTakeControlRef.current = takeControlFromCurrentPose(() => jointsRef.current.map((joint) => ({
                 ...joint,
                 currentValue: actualPositionsRef.current.get(joint.name) ?? joint.currentValue,
             })));
         } else {
+            cancelControlRequest();
             ControlModeHandler.getInstance().releaseControl();
         }
-    }, []);
+    }, [startControlRequest, cancelControlRequest]);
 
     const handleControlRobotToggle = useCallback((shouldControl: boolean) => {
         const handler = ControlModeHandler.getInstance();
