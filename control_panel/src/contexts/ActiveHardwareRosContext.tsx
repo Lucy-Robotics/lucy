@@ -13,6 +13,7 @@ import type { ControllerJointConfig } from '../Constants/rosConfig';
 import { useRosConnection } from '../hooks/useRosConnection.hook';
 import { ActiveHardwareRosContext, type ActiveHardwareFetchResult, type ActiveHardwareRosContextValue } from '../hooks/useActiveHardwareRos';
 import { HardwareConfigHandler } from '../Services/ros/handlers/HardwareConfig.handler';
+import { callOnceServiceIsUp } from '../Utils/serviceStartup';
 import { Diagnostics } from '../Services/diagnostics.service';
 import { parseHardwareConfigYaml } from '../Utils/hardwareConfigYaml';
 import { parseActuatorSpecs, type ActuatorSpecs } from '../Utils/actuatorSpecs';
@@ -71,7 +72,7 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
         setActiveHardwareLoading(true);
         setActiveHardwareError(null);
         try {
-            const res = await HardwareConfigHandler.getConfig('');
+            const res = await callOnceServiceIsUp(() => HardwareConfigHandler.getConfig(''));
             if (!res.success) {
                 const msg = res.message || 'Failed to load active hardware config';
                 Diagnostics.record('connection', 'hardware', 'error', msg);
