@@ -19,7 +19,7 @@
 
   <xacro:property name="ros2_control_dir" value="$(arg ros2_control_dir)"/>
 
-  <!-- Real/mock hardware: LucySystemHardware. Gazebo uses the generated gazebo.xacro. -->
+  <!-- Hardware: LucySystemHardware, emulator: EmulatorSystem. Gazebo uses the generated gazebo.xacro. -->
   <xacro:if value="${ros2_control_dir != '' and not use_gazebo_sim}">
     <xacro:include filename="$(arg ros2_control_dir)/$(arg ros2_control_file)" />
   </xacro:if>

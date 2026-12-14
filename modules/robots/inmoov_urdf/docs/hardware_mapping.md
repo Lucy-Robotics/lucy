@@ -36,11 +36,11 @@ They are **not** the same as the LCP slider’s joint-space meaning unless `offs
 
 ## URDF `<limit>` (joint-space envelope)
 
-Each `urdf_joint` has `<limit lower="…" upper="…"/>` in the URDF (radians). **`lucy_config_generator`** copies those onto each actuated joint’s ros2_control position **command_interface** as `<param name="min">` / `<param name="max">` in the generated `inmoov_ros2_control.xacro` (`~/.cache/lucy`). **LucySystemHardware** (hardware backend and emulator) clamps `hw_commands_` to that envelope before converting to actuator degrees, so MoveIt, teleop, CLI, and the LCP can command past the URDF wall in the UI but the stack stops at the realized angle. `/joint_states` reports the clamped joint position.
+Each `urdf_joint` has `<limit lower="…" upper="…"/>` in the URDF (radians). **`lucy_config_generator`** copies those onto each actuated joint’s ros2_control position **command_interface** as `<param name="min">` / `<param name="max">` in the generated `inmoov_ros2_control.xacro` (`~/.cache/lucy`). **LucySystemHardware** (hardware backend) clamps `hw_commands_` to that envelope before converting to actuator degrees, and **EmulatorSystem** (emulator backend) reports the clamped command as the position, so MoveIt, teleop, CLI, and the LCP can command past the URDF wall in the UI but the stack stops at the realized angle. `/joint_states` reports the clamped joint position.
 
-**Gazebo** uses stock **`gz_ros2_control/GazeboSimSystem`**, which does **not** apply those `min`/`max` params in `write()`: only **LucySystemHardware** enforces the ros2_control URDF envelope today. Gazebo may still respect joint limits from the spawned model/physics depending on how the world is built; that is separate from ros2_control clamping. After changing generated limits for the hardware backend or the emulator, reload the control stack; for Gazebo topology changes, **restart Gazebo** so `gz_ros2_control` reloads the URDF.
+**Gazebo** uses stock **`gz_ros2_control/GazeboSimSystem`**, which does **not** apply those `min`/`max` params in `write()`: only **LucySystemHardware** and **EmulatorSystem** enforce the ros2_control URDF envelope today. Gazebo may still respect joint limits from the spawned model/physics depending on how the world is built; that is separate from ros2_control clamping. After changing generated limits for the hardware backend or the emulator, reload the control stack; for Gazebo topology changes, **restart Gazebo** so `gz_ros2_control` reloads the URDF.
 
-The emulator uses **`lucy_ros2_control_hardware/LucySystemHardware`** with `publish_actuators:=false` so URDF limits are enforced the same way as on real hardware, without micro-ROS topics.
+The emulator uses **`lucy_emulator_control/EmulatorSystem`**: the position follows the command, clamped to the same URDF limits as on real hardware.
 
 ## `offset_deg`, `direction`, and `scale` (URDF command ↔ servo)
 
@@ -72,7 +72,7 @@ Extra head DOFs (eyelids, cheeks, separate eyeball drivers, and so on) are **not
 
 With **SIMULATION ONLY** enabled in the activate workflow, `lucy_config_generator` emits:
 
-- One `<ros2_control>` block per board (`gz_ros2_control/GazeboSimSystem` when `use_gazebo_sim:=true`, otherwise `lucy_ros2_control_hardware/LucySystemHardware` with `publish_actuators:=false` for the emulator). URDF `min`/`max` on the command interface are enforced by **LucySystemHardware** only (hardware backend and emulator), not by the stock Gazebo plugin.
+- One `<ros2_control>` block per board (`gz_ros2_control/GazeboSimSystem` when `use_gazebo_sim:=true`, `lucy_emulator_control/EmulatorSystem` for the emulator, otherwise `lucy_ros2_control_hardware/LucySystemHardware`). URDF `min`/`max` on the command interface are enforced by **LucySystemHardware** and **EmulatorSystem**, not by the stock Gazebo plugin.
 - `controllers.yaml` with `joint_state_broadcaster` + a single `lucy_sim_controller` listing every actuator `urdf_joint`.
 
 After generation, `lucy_config_pipeline` calls **`/lucy_control/restart`** so the running stack reloads without a full `lucy.launch.py` restart. Structural joint changes still require that restart (ROS 2 does not hot-swap URDF hardware topology).

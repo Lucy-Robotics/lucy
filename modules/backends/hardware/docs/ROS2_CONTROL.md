@@ -68,11 +68,11 @@ flowchart TB
 
 ## 4. Hardware plugin behavior (`LucySystemHardware`)
 
-| `use_gazebo_sim` | `use_mock_hardware` | Plugin | `publish_actuators` |
-|------------------|---------------------|--------|---------------------|
-| `false` | `false` | `lucy_ros2_control_hardware/LucySystemHardware` | `true` (optional debug topic) |
-| `false` | `true`  | `lucy_ros2_control_hardware/LucySystemHardware` | `false` |
-| `true`  | *any*   | `gz_ros2_control/GazeboSimSystem` | n/a |
+| `use_gazebo_sim` | `use_mock_hardware` | Plugin |
+|------------------|---------------------|--------|
+| `false` | `false` | `lucy_ros2_control_hardware/LucySystemHardware` |
+| `false` | `true`  | `lucy_emulator_control/EmulatorSystem` (emulator backend) |
+| `true`  | *any*   | `gz_ros2_control/GazeboSimSystem` |
 
 - `node_name` must match the SHM segment consumers use.
 - `write()`: URDF clamp → joint→servo mapping as needed → write `hw_commands[]` radians and bump `command_seq`.

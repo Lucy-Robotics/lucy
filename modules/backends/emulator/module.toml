@@ -1,0 +1,3 @@
+summary = "Robot joints that follow the commands, without hardware."
+
+requires = ["core"]

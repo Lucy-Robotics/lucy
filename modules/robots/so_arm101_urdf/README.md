@@ -8,7 +8,7 @@ ROS 2 **Jazzy** description package for the **SO-ARM101** 6-DOF follower arm
 Standalone robot package (selected via `robot_package:=so_arm101_urdf`) with:
 
 - Calibrated kinematics from `so101_new_calib.urdf`
-- ros2_control + `LucySystemHardware` (emulator or hardware backend)
+- ros2_control + `EmulatorSystem` (emulator backend) or `LucySystemHardware` (hardware backend)
 - Gazebo Harmonic backend
 - Measured joint positions from the servos, and guided calibration in the control panel
 

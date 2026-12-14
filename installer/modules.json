@@ -204,6 +204,25 @@
       "path": "modules/core"
     },
     {
+      "id": "emulator",
+      "name": "emulator",
+      "description": "Robot joints that follow the commands, without hardware.",
+      "module_type": "backend",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": true,
+      "packages": [
+        "lucy_emulator_control"
+      ],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {},
+      "path": "modules/backends/emulator"
+    },
+    {
       "id": "gazebo",
       "name": "gazebo",
       "description": "Physics simulation of the robot.",
@@ -885,6 +904,7 @@
     ],
     "default": [
       "core",
+      "emulator",
       "cli",
       "poses",
       "random",
@@ -908,6 +928,7 @@
     ],
     "full": [
       "core",
+      "emulator",
       "gazebo",
       "hardware",
       "cli",
