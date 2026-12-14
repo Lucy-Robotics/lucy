@@ -26,7 +26,7 @@ class SessionRecoveryMixin:
         self._accepted = {}
         self._preset = ""
         self._recording = None
-        self._range = None
+        self._clear_sweep()
         self._message = message
 
     def _cancel(self, _argument: str) -> None:
