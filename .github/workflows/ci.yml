@@ -239,6 +239,8 @@ jobs:
           set -e
           mkdir -p "$GITHUB_WORKSPACE/coverage"
           for pkg in $FIRMWARE_HOST_PACKAGES; do
+            # llvm-cov fails on a crate with no tests, it has no coverage data to load
+            grep -rqs '#\[test\]' "$pkg" || continue
             cargo llvm-cov --manifest-path "$pkg/Cargo.toml" --cobertura \
               --output-path "$GITHUB_WORKSPACE/coverage/${pkg//\//_}.xml"
           done
