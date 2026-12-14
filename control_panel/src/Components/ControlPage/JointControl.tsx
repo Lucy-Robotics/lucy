@@ -9,6 +9,10 @@ import { ReloadOutlined } from '@ant-design/icons';
 import type { JointControlState } from '../../Constants/robotTypes.ts';
 import { CONTROL_OFF_HINT, ReadOnlyHint } from './ReadOnlyHint.tsx';
 import { JointMoveContext, useMovingValue } from '../../hooks/useJointMove.ts';
+import { setJointTorqueEnabled, useDisabledJoints } from '../../hooks/useDisabledJoints.ts';
+import { useGazeboRunning } from '../../hooks/useGazeboRunning.hook.ts';
+import { useActiveHardwareRos } from '../../hooks/useActiveHardwareRos.ts';
+import { ControlModeHandler } from '../../Services/ros/handlers/ControlMode.handler.ts';
 
 import { radianToDegree, degreeToRadian } from "../../Utils/math.utils.ts";
 import {
@@ -186,6 +190,13 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
   }, [showDegrees, actuatorValue]);
 
   const { minDisplay, maxDisplay, currentDisplay } = displayValues;
+  const torqueOn = !useDisabledJoints().has(joint.name);
+  const gazeboRunning = useGazeboRunning();
+  const { mockHardware } = useActiveHardwareRos();
+  const onRealHardware = mockHardware === false && gazeboRunning !== true;
+  // The supervisor only enables torque while some client holds Control Robot.
+  const [robotControlled, setRobotControlled] = useState(() => ControlModeHandler.getInstance().isControlled);
+  useEffect(() => ControlModeHandler.getInstance().onControllerChanged((id) => setRobotControlled(id !== '')), []);
 
   const actualBarPercent = useMemo(() => {
     if (joint.actualValue === undefined) return undefined;
@@ -255,9 +266,27 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
     >
       <Space direction="vertical" style={{ width: '100%' }} size="small">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text strong style={{ color: UI_TEXT_PRIMARY_ON_DARK, fontSize: '12px' }}>
-            {joint.displayName ?? joint.name}
-          </Text>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            {onRealHardware && (
+              <Tooltip title={!robotControlled
+                ? `Control Robot is OFF: every joint is limp. This joint will be ${torqueOn ? 'driven' : 'kept limp'} once it is ON.`
+                : torqueOn
+                  ? 'Torque on: driven while Control Robot is ON. Turn off to keep this joint limp.'
+                  : 'Torque off: stays limp even while Control Robot is ON.'}>
+                <button
+                  type="button"
+                  className="chamfer-box joint-torque-box"
+                  aria-pressed={torqueOn}
+                  style={robotControlled ? undefined : { opacity: 0.45 }}
+                  onClick={() => setJointTorqueEnabled(joint.name, !torqueOn)}
+                  aria-label={`Torque on ${joint.displayName ?? joint.name}`}
+                />
+              </Tooltip>
+            )}
+            <Text strong style={{ color: UI_TEXT_PRIMARY_ON_DARK, fontSize: '12px' }}>
+              {joint.displayName ?? joint.name}
+            </Text>
+          </span>
           {joint.inverted && (
             <span
               style={{

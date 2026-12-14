@@ -36,6 +36,8 @@ export interface ActiveHardwareRosContextValue {
     productionMode: boolean;
     /** False on mock hardware (no robot, no simulator): there is no servo to drive, so URDF only. */
     servoControlAvailable: boolean;
+    /** True without a robot or simulator, false when one runs, null until the URDF arrives. */
+    mockHardware: boolean | null;
     activeHardwareLoading: boolean;
     activeHardwareError: string | null;
     /** Increments on each successful `config/get` active fetch: editors may gate hydration on this. */

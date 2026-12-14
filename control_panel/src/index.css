@@ -708,6 +708,36 @@ h6 {
   --frame: var(--color-highlight) !important;
 }
 
+.joint-torque-box {
+  --chamfer: var(--chamfer-xs);
+  --frame: var(--color-text-secondary);
+  --fill: transparent;
+
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  cursor: pointer;
+}
+
+.joint-torque-box::before {
+  display: none;
+}
+
+.joint-torque-box:hover {
+  --frame: var(--color-highlight);
+}
+
+.joint-torque-box[aria-pressed="true"] {
+  --frame: var(--color-highlight);
+  --fill: color-mix(in srgb, var(--color-highlight) 25%, transparent);
+}
+
+.joint-torque-box:focus-visible {
+  --frame: var(--color-highlight);
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--color-highlight);
+}
+
 /* Theme Modal Preset Card */
 .preset-card {
   --chamfer: 8px;
