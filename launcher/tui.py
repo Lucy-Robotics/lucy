@@ -8,6 +8,7 @@ try:
 except ImportError:
     curses = None
 
+from .access_urls import access_urls
 from .added_modules import switch_to_added, take_switch_request
 from .apply import apply_changes, default_robot_selection, restore_selection
 from .background_apply import BackgroundApply
@@ -33,7 +34,6 @@ from .sections import (
 from .row_bar import init_row_bar, lit_row
 from .links import ADD_INTERFACE, ADD_ROBOT, LinkRow, draw_link_row, open_link
 from .instance import claim_domains, other_instance_claims, other_instance_domains
-from .access_urls import access_urls
 from .options import with_focused_options
 from .robot_switch import (
     take_backend_request,
@@ -141,7 +141,8 @@ def _draw_pkg_row(
             except curses.error:
                 pass
     if urls and status == "running":
-        text = _fit(f" ({'  '.join(urls)})", stdscr.getmaxyx()[1] - col - 1)
+        room = stdscr.getmaxyx()[1] - col - 1
+        text = _fit(f" ({'  '.join(urls)})", room) if room > 1 else ""
         try:
             stdscr.addstr(y, col, text, curses.color_pair(3))
             col += len(text)
@@ -350,7 +351,7 @@ def draw_tui(
                 attr,
                 label,
                 hint,
-                access_urls(p),
+                access_urls(p, state),
                 _stage_hint(core if starts_core else p, status),
                 _crash_hint(p, status),
             )

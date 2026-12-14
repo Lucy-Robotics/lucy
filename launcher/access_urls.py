@@ -2,6 +2,7 @@ import functools
 import ipaddress
 import socket
 
+from .options import options_of
 from .state import _status_url
 
 CONTAINER_BRIDGES = ipaddress.ip_network("172.16.0.0/12")
@@ -34,10 +35,10 @@ def network_ips():
     return [ip for ip in dict.fromkeys(_default_route_ip() + _hostname_ips()) if reachable(ip)]
 
 
-def access_urls(pkg):
+def access_urls(pkg, state):
     url = _status_url(pkg)
     if not url:
         return []
-    if pkg.id != "control_panel":
+    if not any("0.0.0.0" in o.command and o.is_running for o in options_of(state, pkg)):
         return [url]
     return [url, *(url.replace("localhost", ip) for ip in network_ips())]
