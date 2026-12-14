@@ -37,6 +37,11 @@ import { usePhoneOrientation } from '../hooks/usePhoneOrientation.ts';
 import { useJogTeleop } from '../hooks/useJogTeleop.ts';
 import { jogTeleopRailItem } from '../Components/ControlPage/jogTeleopRailItem.tsx';
 import { JogPad } from '../Components/ControlPage/JogPad.tsx';
+import { useGamepadTeleop } from '../hooks/useGamepadTeleop.ts';
+import { useGamepadConnected } from '../hooks/useGamepadConnected.ts';
+import { gamepadTeleopRailItem } from '../Components/ControlPage/gamepadTeleopRailItem.tsx';
+import { GamepadLegend } from '../Components/ControlPage/GamepadLegend.tsx';
+import { atOpenness, jointOpenness } from '../Utils/jointOpenness.ts';
 import { phoneTeleopRailItem } from '../Components/ControlPage/phoneTeleopRailItem.tsx';
 import { TeleopCalibrationModal } from '../Components/ControlPage/TeleopCalibrationModal.tsx';
 import type { JointPositions } from '../Utils/jointStateMessage.ts';
@@ -699,7 +704,36 @@ export const RobotControlPanel: React.FC = () => {
     const handleIkSolution = useCallback((positions: JointPositions) => publishPose(positions, IK_STREAM_DURATION_MS), [publishPose]);
     const phoneTeleop = usePhoneTeleop(isSending && !drivingReason && endEffector !== null && hasMotionSensors, endEffector, handleIkSolution);
     const jogTeleop = useJogTeleop(isSending && !drivingReason && endEffector !== null && !phoneTeleop.isOn, endEffector, handleIkSolution);
-    const teleopTarget = phoneTeleop.target ?? jogTeleop.target;
+    const mappingOf = (name: string) => actuatorMappingByJointRef.current.get(name) ?? DEFAULT_ACTUATOR_MAPPING;
+    const isGamepadConnected = useGamepadConnected();
+    const gamepadTeleop = useGamepadTeleop(
+        isSending && !drivingReason && endEffector !== null && isGamepadConnected && !phoneTeleop.isOn,
+        endEffector,
+        {
+            onSolution: handleIkSolution,
+            setOpenness: (name, openness) => {
+                const joint = jointsRef.current.find((candidate) => candidate.name === name);
+                if (!joint) return;
+                const servo = atOpenness(joint, openness, mappingOf(name)).currentValue;
+                publishPose({ [name]: servoRadToJointRad(servo, mappingOf(name)) }, IK_STREAM_DURATION_MS);
+            },
+            opennessOf: (name) => {
+                const joint = jointsRef.current.find((candidate) => candidate.name === name);
+                return joint ? jointOpenness(joint, mappingOf(joint.name)) : 0;
+            },
+            overheated: motorOverheat.trippedJoints,
+        },
+    );
+    // Jog and the controller share the end effector: turning one on turns the other off.
+    const toggleJogTeleop = () => {
+        if (gamepadTeleop.isOn) gamepadTeleop.toggle();
+        jogTeleop.toggle();
+    };
+    const toggleGamepadTeleop = () => {
+        if (jogTeleop.isOn) jogTeleop.toggle();
+        gamepadTeleop.toggle();
+    };
+    const teleopTarget = phoneTeleop.target ?? jogTeleop.target ?? gamepadTeleop.target;
     const phoneOrientation = usePhoneOrientation(phoneTeleop.isOn);
 
     if (switchingTo || switchingBackend || (!isConnected && !noRobot) || stackStatus?.status === 'loading') {
@@ -856,10 +890,18 @@ export const RobotControlPanel: React.FC = () => {
                 }),
                 jogTeleopRailItem({
                     isOn: jogTeleop.isOn,
-                    onToggle: jogTeleop.toggle,
+                    onToggle: toggleJogTeleop,
                     isSending,
                     hasEndEffector: endEffector !== null,
                     isPhoneTeleopOn: phoneTeleop.isOn,
+                }),
+                gamepadTeleopRailItem({
+                    isOn: gamepadTeleop.isOn,
+                    onToggle: toggleGamepadTeleop,
+                    isConnected: isGamepadConnected,
+                    isSending,
+                    hasEndEffector: endEffector !== null,
+                    otherTeleop: phoneTeleop.isOn ? 'phone Teleop' : null,
                 }),
             ],
         },
@@ -885,6 +927,13 @@ export const RobotControlPanel: React.FC = () => {
                 <JogPad
                     onPress={jogTeleop.press}
                     onRelease={jogTeleop.release}
+                    mobileRailHeight={isMobile ? railHeight : null}
+                />
+            )}
+            {gamepadTeleop.isOn && (
+                <GamepadLegend
+                    isHeld={gamepadTeleop.isHeld}
+                    isFine={gamepadTeleop.isFine}
                     mobileRailHeight={isMobile ? railHeight : null}
                 />
             )}
