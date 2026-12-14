@@ -37,6 +37,7 @@ pub(crate) struct FakeServo {
     /// Homing writes this servo still accepts; later ones are silently lost.
     pub(crate) homing_writes_left: usize,
     pub(crate) gains: [u8; 3],
+    pub(crate) maximum_acceleration: u8,
     pub(crate) goal_speed: u16,
     pub(crate) acceleration: u8,
     pub(crate) max_torque: u16,
@@ -57,6 +58,7 @@ impl FakeServo {
             stale_reads: 0,
             homing_writes_left: usize::MAX,
             gains: [32, 32, 0],
+            maximum_acceleration: 50,
             goal_speed: 0,
             acceleration: 0,
             max_torque: 1000,
@@ -90,6 +92,10 @@ impl FakeServo {
         }
         if register == REG_OVERLOAD_TORQUE {
             self.overload_torque = data[0];
+            return;
+        }
+        if register == 0x55 {
+            self.maximum_acceleration = data[0];
             return;
         }
         if register == REG_P_COEFFICIENT {
