@@ -136,6 +136,7 @@ More addons, such as poses, sensors and video streaming, are in [modules/addons]
 | [Unitree G1](modules/robots/unitree_g1_urdf/README.md) | WIP, emulator and Gazebo only |
 | [Unitree R1](modules/robots/unitree_r1_urdf/README.md) | WIP, emulator and Gazebo only |
 | [Reachy Mini SO-101](modules/robots/reachy_mini_so101_humanoid_urdf/README.md) | WIP, emulator and Gazebo only |
+| [Robotical Marty v2](modules/robots/marty_urdf/README.md) | WIP, emulator and Gazebo only |
 
 Your robot is not in the list? [Add it](docs/adding_robot_packages.md).
 
