@@ -169,6 +169,43 @@ def test_rviz_without_the_ros_gui_module_names_the_module_to_add(mod, monkeypatc
         mod.launch_settings(_context(rviz="true"))
 
 
+@pytest.fixture
+def linux_egl(mod, monkeypatch, tmp_path):
+    monkeypatch.setattr(mod.sys, "platform", "linux")
+    monkeypatch.delenv("__EGL_VENDOR_LIBRARY_FILENAMES", raising=False)
+    vendors = tmp_path / "egl_vendor.d"
+    vendors.mkdir()
+    monkeypatch.setattr(mod, "EGL_VENDOR_DIRS", (str(vendors),))
+    return vendors
+
+
+def test_headless_gazebo_without_an_egl_driver_names_the_mesa_packages(mod, linux_egl):
+    with pytest.raises(
+        RuntimeError, match="sudo apt install libegl-mesa0 libgl1-mesa-dri"
+    ):
+        mod.launch_settings(_context(backend="gazebo", headless="true"))
+
+
+def test_headless_gazebo_starts_with_a_system_egl_driver(mod, linux_egl):
+    (linux_egl / "50_mesa.json").write_text("{}")
+
+    assert (
+        mod.launch_settings(_context(backend="gazebo", headless="true"))["backend"]
+        == "gazebo"
+    )
+
+
+def test_a_forced_egl_vendor_skips_the_driver_check(mod, linux_egl, monkeypatch):
+    monkeypatch.setenv(
+        "__EGL_VENDOR_LIBRARY_FILENAMES", "/usr/share/glvnd/egl_vendor.d/10_nvidia.json"
+    )
+
+    assert (
+        mod.launch_settings(_context(backend="gazebo", headless="true"))["backend"]
+        == "gazebo"
+    )
+
+
 @pytest.mark.parametrize("value", ["mock", "sim", "real", ""])
 def test_the_old_mode_argument_is_refused_with_its_replacement(mod, value):
     with pytest.raises(RuntimeError, match=r"backend:=emulator\|gazebo\|hardware"):
