@@ -23,6 +23,7 @@ packages=(
   "inmoov_i2_urdf modules/robots/inmoov_i2_urdf launch"
   "teleop_gamepad modules/addons/teleop_gamepad/ros lucy_teleop_gamepad launch"
   "robocar_urdf modules/robots/robocar_urdf launch scripts"
+  "unitree_r1_urdf modules/robots/unitree_r1_urdf launch"
   "unitree_g1_urdf modules/robots/unitree_g1_urdf launch"
   "zeroth_bridge_urdf modules/robots/zeroth_bridge_urdf launch"
   "navigation modules/addons/navigation/ros lucy_navigation"

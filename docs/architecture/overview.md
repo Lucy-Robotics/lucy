@@ -60,7 +60,7 @@ flowchart TB
 | `core` | Bringup, ros2_control, config pipeline and generator, calibration, supervisor, msgs |
 | `modules/backends/hardware` | Firmwares and host bridges of the hardware backend |
 | `modules/backends/gazebo` | `lucy_gazebo`: the Gazebo launch shared by the robot packages |
-| `robots` | `*_urdf` packages (`inmoov_urdf`, `inmoov_i2_urdf`, `so_arm101_urdf`, `zeroth_bridge_urdf`, `unitree_g1_urdf`) |
+| `robots` | `*_urdf` packages (`inmoov_urdf`, `inmoov_i2_urdf`, `so_arm101_urdf`, `zeroth_bridge_urdf`, `unitree_g1_urdf`, `unitree_r1_urdf`) |
 | `MCU` | Microcontrollers |
 | `Actuators` | PWM and/or UART bus motors (and related I2C/ADC devices when configured) |
 | `Gazebo_RViz` | Gazebo backend and viewer; no Modbus |
