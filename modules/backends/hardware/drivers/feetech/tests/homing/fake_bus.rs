@@ -14,6 +14,7 @@ pub(crate) const REG_P_COEFFICIENT: u8 = 21;
 pub(crate) const REG_LOAD: u8 = 0x3C;
 pub(crate) const REG_TEMPERATURE: u8 = 0x3F;
 pub(crate) const REG_VOLTAGE: u8 = 0x3E;
+pub(crate) const REG_STATUS: u8 = 0x41;
 pub(crate) const REG_CURRENT: u8 = 0x45;
 pub(crate) const REG_MAX_TORQUE_LIMIT: u8 = 0x10;
 pub(crate) const REG_PROTECTION_CURRENT: u8 = 0x1C;
@@ -122,7 +123,7 @@ impl FakeServo {
             REG_MAX => self.max,
             REG_HOMING => self.homing,
             REG_PRESENT => self.present(),
-            REG_LOAD | REG_TEMPERATURE | REG_VOLTAGE | REG_CURRENT => 0,
+            REG_LOAD | REG_TEMPERATURE | REG_VOLTAGE | REG_CURRENT | REG_STATUS => 0,
             _ => panic!("unexpected read of register {register}"),
         }
     }

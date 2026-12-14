@@ -99,10 +99,11 @@ impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
         let torque = self.set_torque(bus, command);
         let position = self.set_position(bus, command);
         let feedback = self.read_position_tracked(bus, state, seen);
-        // Current on every tick but the two the slow readings take: a current guard needs it fresh.
+        // Current on every tick but the three the slow readings take: a current guard needs it fresh.
         let extra = match tick % 10 {
             0 => self.read_temperature(bus, state),
             2 => self.read_voltage(bus, state),
+            6 => self.read_status(bus, state),
             _ => self.read_effort(bus, state),
         };
         torque.and(position).and(feedback).and(extra)
