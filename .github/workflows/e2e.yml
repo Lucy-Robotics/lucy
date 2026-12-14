@@ -48,6 +48,8 @@ jobs:
     env:
       DEV: "false"
       CI: "true"
+      # Windows ROS processes intermittently die with an access violation: print where.
+      PYTHONFAULTHANDLER: "1"
     steps:
       - uses: actions/checkout@v5
         with:
@@ -156,16 +158,12 @@ jobs:
         id: e2e_so101
         if: runner.os == 'Windows'
         timeout-minutes: 15
-        env:
-          PYTHONFAULTHANDLER: "1"
         shell: bash
         run: pixi run -e full panel-e2e-test so_arm101_urdf
 
       - name: "Windows: control panel E2E through the launcher commands (InMoov, emulator)"
         if: runner.os == 'Windows' && (success() || steps.e2e_so101.outcome == 'failure')
         timeout-minutes: 15
-        env:
-          PYTHONFAULTHANDLER: "1"
         shell: bash
         run: pixi run -e full panel-e2e-test inmoov_urdf
 
@@ -218,6 +216,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 150
     env:
+      PYTHONFAULTHANDLER: "1"
       LUCY_INSTALL_E2E: D:\Lucy
       PIXI_CACHE_DIR: D:\pixi-cache
       LUCY_INSTALL_E2E_SHOTS: C:\lucy-installer-e2e
