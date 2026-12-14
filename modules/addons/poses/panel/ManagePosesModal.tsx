@@ -57,7 +57,7 @@ import { CONTROL_OFF_HINT, ReadOnlyHint } from '@panel/Components/ControlPage/Re
 import { SERVO_POSE_HINT } from './poses.ts';
 import { isJointAnglePose } from './poseUnits.ts';
 import { isPoseOfRobot, usesAnyPose } from './poseRobot.ts';
-import { useActiveHardwareRos } from '@panel/contexts/ActiveHardwareRosContext.tsx';
+import { useActiveHardwareRos } from '@panel/hooks/useActiveHardwareRos.ts';
 
 const { Text } = Typography;
 

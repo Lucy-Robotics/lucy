@@ -31,7 +31,7 @@ import { useLucydRobotSelection } from '../hooks/useLucydRobotSelection.ts';
 import { backendModule } from '../Services/lucyd/launch.ts';
 import { useStackStatus } from '../hooks/useStackStatus.ts';
 import { usePublishTargetPose } from '../hooks/usePublishTargetPose.ts';
-import { useActiveHardwareRos } from '../contexts/ActiveHardwareRosContext';
+import { useActiveHardwareRos } from '../hooks/useActiveHardwareRos.ts';
 
 import type { JointControlState } from '../Constants/robotTypes';
 import {

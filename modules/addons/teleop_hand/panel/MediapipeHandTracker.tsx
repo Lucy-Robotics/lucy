@@ -8,7 +8,7 @@ import React, { useEffect, useMemo, useRef } from "react";
 import Webcam from "react-webcam";
 import { drawConnectors, drawLandmarks } from "@mediapipe/drawing_utils";
 import { ControlMode, controlModeForRobotPackage, HANDS_MODEL_CONFIG, MEDIAPIPE_HANDS_URL } from "./MediaPipe.ts";
-import { useActiveHardwareRos } from "@panel/contexts/ActiveHardwareRosContext.tsx";
+import { useActiveHardwareRos } from "@panel/hooks/useActiveHardwareRos.ts";
 
 const UPDATE_HZ_S = 5;
 
