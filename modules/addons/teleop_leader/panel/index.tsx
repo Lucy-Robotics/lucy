@@ -75,11 +75,21 @@ function useWindow({ isSending, publishPose }: ControlPage) {
         }
     });
 
+    // Open once, when Lucy finds a leader arm plugged in; closing it afterwards stays closed.
+    const autoOpened = useRef(false);
+    useEffect(() => {
+        if (status?.available && !autoOpened.current) {
+            autoOpened.current = true;
+            setOpen(true);
+        }
+    }, [status?.available]);
+
     useEffect(() => setNodeEnabled(open), [open]);
     useEffect(() => () => setNodeEnabled(false), []);
 
     return {
         railItem: railItem(status, open, () => setOpen((v) => !v)),
+        drivingReason: following ? 'The leader arm is moving the robot: close Leader to use the sliders' : undefined,
         window: (
             <MovableModal
                 modalName="LEADER"
