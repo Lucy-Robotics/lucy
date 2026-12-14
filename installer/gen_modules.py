@@ -233,6 +233,7 @@ def render_modules_json(modules: list[dict]) -> str:
     envs = environments(modules)
     public = [{k: v for k, v in m.items() if not k.startswith("_")} for m in modules]
     data = {"modules": public, "environments": [{"name": n, "features": f} for n, f in envs.items()],
+            "base_features": BASE_FEATURES,
             "profiles": profiles(modules)}
     return json.dumps(data, indent=2) + "\n"
 

@@ -932,6 +932,12 @@
       ]
     }
   ],
+  "base_features": [
+    "build",
+    "panel",
+    "dev",
+    "launcher"
+  ],
   "profiles": {
     "minimal": [
       "core",

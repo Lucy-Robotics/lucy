@@ -59,6 +59,7 @@ from workspace_overlay import drop_foreign_overlay  # noqa: E402
 from lanes import Lanes, io_task, shared_io  # noqa: E402
 from progress import Progress  # noqa: E402
 from tasks import Task, run_graph  # noqa: E402
+import local_environment  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent  # repo root: pixi.toml, .env, build/install/log
 
@@ -1043,7 +1044,7 @@ def flow_tasks(root: Path, mode: InstallMode, developer: bool, skip_build: bool,
     """Every task of an install, declared in the order they always ran in.
 
         disk_check, real_python, system_ros
-          └ ensure_pixi ─ nix_ld ─ tmux, egl, msvc ─ prerequisites ─ [repair_clean ─ repair_lock] ─ pixi_install
+          └ ensure_pixi ─ nix_ld ─ tmux, egl, msvc ─ prerequisites ─ [repair_clean ─ repair_lock] ─ [local_environment] ─ pixi_install
               └ (build_tasks: linker, colcon_prepare, then firmware + ROS and the panel together)
                   └ lucy_command
 
@@ -1056,6 +1057,11 @@ def flow_tasks(root: Path, mode: InstallMode, developer: bool, skip_build: bool,
         notice = system_ros_notice(drop_system_ros())
         if notice:
             log(f"NOTE: {notice}")
+
+    def local_lock(run_command, log):
+        if local_environment.ensure(root, module_selection.local_features(modules, module_selection.catalog())):
+            log("Pixi lock (environment local: the selected modules' features) ...")
+            pixi_run(root, ["lock"], run_command)
 
     def lucy_command(run_command, log):
         avr = avr_toolchain_warning(root) if "arduino_mega" in modules else None
@@ -1087,8 +1093,10 @@ def flow_tasks(root: Path, mode: InstallMode, developer: bool, skip_build: bool,
                 lambda rc, log: (log("Repair: re-solving Pixi lock (pixi lock) ..."),
                                  pixi_run(root, ["lock"], rc)),
                 io, needs=("repair_clean",), when=lambda: repair),
+        io_task("local_environment", local_lock, io,
+                needs=("repair_lock",), when=lambda: not rebuild and env == module_selection.LOCAL, steps=0),
         io_task("pixi_install", lambda rc, log: pixi_install(root, rc, log, env), io,
-                needs=("repair_lock",), when=lambda: not rebuild),
+                needs=("local_environment",), when=lambda: not rebuild),
     ]
     if skip_build:
         tasks.append(io_task("skip_build", lambda rc, log: log("Skipping workspace build (--skip-build)."),
