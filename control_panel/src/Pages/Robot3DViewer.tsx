@@ -722,11 +722,13 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
             onPointerLeave={() => { isPointerInsideRef.current = false; }}
         >
             {loading && <LoadingBar progress={progress} />}
-            <div className="viewer-hud">
-                <div className="viewer-hud-slot">{hudLeft}</div>
-                <div className="viewer-hud-slot">{hudCenter}</div>
-                <div className="viewer-hud-slot">{hudRight}</div>
-            </div>
+            {(hudLeft || hudRight || hudCenter) && (
+                <div className="viewer-hud">
+                    <div className="viewer-hud-slot">{hudLeft}</div>
+                    <div className="viewer-hud-slot">{hudCenter}</div>
+                    <div className="viewer-hud-slot">{hudRight}</div>
+                </div>
+            )}
             <Canvas
                 frameloop="demand"
                 style={{ width: '100%', height: '100%', background: 'var(--color-main)', flex: 1 }}
