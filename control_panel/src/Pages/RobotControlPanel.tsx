@@ -550,13 +550,14 @@ export const RobotControlPanel: React.FC = () => {
     }, [joints]);
 
     const poseJoints = useMemo(
-        () => joints.map((joint) => ({
-            ...joint,
-            currentValue: servoRadToJointRad(
-                joint.currentValue,
-                actuatorMappingByJointRef.current.get(joint.name) ?? DEFAULT_ACTUATOR_MAPPING,
-            ),
-        })),
+        () => joints.map((joint) => {
+            const mapping = actuatorMappingByJointRef.current.get(joint.name) ?? DEFAULT_ACTUATOR_MAPPING;
+            return {
+                ...joint,
+                currentValue: servoRadToJointRad(joint.currentValue, mapping),
+                actualValue: joint.actualValue === undefined ? undefined : servoRadToJointRad(joint.actualValue, mapping),
+            };
+        }),
         [joints],
     );
 
