@@ -154,6 +154,8 @@ pub struct Telemetry {
     pub loop_timer: LoopTimer,
     /// Tick until which the goals are sent with a gentle acceleration, after too much current.
     pub gentle_until: u64,
+    /// Last error flags each servo reported, to log only the changes.
+    pub status: [u8; 6],
 }
 
 impl Default for Telemetry {
@@ -161,6 +163,7 @@ impl Default for Telemetry {
         Self {
             last_seen: [None; 6],
             gentle_until: 0,
+            status: [0; 6],
             loop_timer: LoopTimer::new(TICK_PERIOD_US, TIMING_WINDOW_TICKS),
         }
     }
@@ -188,6 +191,24 @@ fn goal_acceleration(tick: u64, state: &[State], gentle_until: &mut u64) -> u8 {
     }
 }
 
+/// Logs a servo's error flags when they change, for finding which servo protects itself when the arm drops.
+fn log_status_changes(state: &[State], last: &mut [u8; 6]) {
+    for (servo, (s, last)) in state.iter().zip(last.iter_mut()).enumerate() {
+        if s.status != *last {
+            let _ = writeln!(
+                std::io::stderr(),
+                "servo {} status {:#04x} -> {:#04x} (bits: 0 voltage, 1 sensor, 2 temperature, 3 current, 4 angle, 5 load), {:.1} V {:.2} A",
+                servo + 1,
+                *last,
+                s.status,
+                s.voltage,
+                s.current
+            );
+            *last = s.status;
+        }
+    }
+}
+
 pub fn robot_tick(
     tick: u64,
     robot: &mut LucyRobot,
@@ -198,11 +219,13 @@ pub fn robot_tick(
         return;
     };
     let gentle_until = &mut telemetry.gentle_until;
+    let last_status = &mut telemetry.status;
     let seen = robot.tick(|command, state| {
         let mut seen = [false; 6];
         let mut driver = driver();
         driver.goal_acceleration = goal_acceleration(tick, &state[0..6], gentle_until);
         let _ = driver.update_tracked(tick, usb, &mut command[0..6], &mut state[0..6], &mut seen);
+        log_status_changes(&state[0..6], last_status);
         seen
     });
     let now = Instant::now();
