@@ -31,8 +31,8 @@ assert.equal(temperatures[0].size, 0, 'temperatures wait for a full median windo
 unsubscribe();
 
 const description = RobotDescriptionHandler.getInstance() as unknown as { setUrdf: (urdf: string | null) => void };
-const MOCK_URDF = '<robot><ros2_control><hardware><param name="publish_actuators">false</param></hardware></ros2_control></robot>';
-const HARDWARE_URDF = '<robot><ros2_control><hardware><param name="publish_actuators">true</param></hardware></ros2_control></robot>';
+const MOCK_URDF = '<robot><ros2_control><hardware><plugin>lucy_emulator_control/EmulatorSystem</plugin></hardware></ros2_control></robot>';
+const HARDWARE_URDF = '<robot><ros2_control><hardware><plugin>lucy_ros2_control/LucySystemHardware</plugin></hardware></ros2_control></robot>';
 const heard: Map<string, number>[] = [];
 const emitTemperature = () => fakeRos.emit('/dynamic_joint_states', {
     joint_names: ['Pitch'],

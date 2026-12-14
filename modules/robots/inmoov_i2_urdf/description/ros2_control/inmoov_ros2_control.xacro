@@ -5,13 +5,13 @@
 
   <ros2_control name="LucyHardwareLeftArm" type="system">
     <hardware>
-      <plugin>lucy_ros2_control/LucySystemHardware</plugin>
       <xacro:if value="$(arg use_mock_hardware)">
-        <param name="publish_actuators">false</param>
+        <plugin>lucy_emulator_control/EmulatorSystem</plugin>
       </xacro:if>
       <xacro:unless value="$(arg use_mock_hardware)">
-        <param name="publisher_topic">actuators/left_arm</param>
+        <plugin>lucy_ros2_control/LucySystemHardware</plugin>
         <param name="node_name">left_arm</param>
+        <param name="publisher_topic">actuators/left_arm</param>
       </xacro:unless>
     </hardware>
       <joint name="left_shoulder_z_joint">
@@ -197,13 +197,13 @@
   </ros2_control>
   <ros2_control name="LucyHardwareRightArm" type="system">
     <hardware>
-      <plugin>lucy_ros2_control/LucySystemHardware</plugin>
       <xacro:if value="$(arg use_mock_hardware)">
-        <param name="publish_actuators">false</param>
+        <plugin>lucy_emulator_control/EmulatorSystem</plugin>
       </xacro:if>
       <xacro:unless value="$(arg use_mock_hardware)">
-        <param name="publisher_topic">actuators/right_arm</param>
+        <plugin>lucy_ros2_control/LucySystemHardware</plugin>
         <param name="node_name">right_arm</param>
+        <param name="publisher_topic">actuators/right_arm</param>
       </xacro:unless>
     </hardware>
       <joint name="right_shoulder_z_joint">
@@ -389,13 +389,13 @@
   </ros2_control>
   <ros2_control name="LucyHardwareTorsoHead" type="system">
     <hardware>
-      <plugin>lucy_ros2_control/LucySystemHardware</plugin>
       <xacro:if value="$(arg use_mock_hardware)">
-        <param name="publish_actuators">false</param>
+        <plugin>lucy_emulator_control/EmulatorSystem</plugin>
       </xacro:if>
       <xacro:unless value="$(arg use_mock_hardware)">
-        <param name="publisher_topic">actuators/torso</param>
+        <plugin>lucy_ros2_control/LucySystemHardware</plugin>
         <param name="node_name">torso_head</param>
+        <param name="publisher_topic">actuators/torso</param>
       </xacro:unless>
     </hardware>
       <joint name="left_shoulder_y_joint">

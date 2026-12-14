@@ -36,10 +36,10 @@ actuators:
     default: 3.14159
     enabled: true
 `;
-const urdf = (publishActuators: boolean) => `<robot name="so_arm101">
+const urdf = (realHardware: boolean) => `<robot name="so_arm101">
   <joint name="Rotation" type="revolute"><limit lower="-1.5" upper="1.5" effort="1" velocity="1"/></joint>
   <ros2_control name="so_arm" type="system"><hardware>
-    <param name="publish_actuators">${publishActuators}</param>
+    <plugin>${realHardware ? 'lucy_ros2_control/LucySystemHardware' : 'lucy_emulator_control/EmulatorSystem'}</plugin>
   </hardware></ros2_control>
 </robot>`;
 
@@ -91,8 +91,8 @@ const page = await render(React.createElement(MemoryRouter, null, React.createEl
             React.createElement(RobotControlPanel),
             React.createElement(SettingsModal, { visible: true, onClose: () => {} }))))));
 
-const describe = (publishActuators: boolean) => act(async () => {
-    fakeRos.emit('/robot_description', { data: urdf(publishActuators) });
+const describe = (realHardware: boolean) => act(async () => {
+    fakeRos.emit('/robot_description', { data: urdf(realHardware) });
 });
 const rotationDegrees = () => {
     const input = document.querySelector('.joint-control-card .ant-input-number-input') as HTMLInputElement | null;

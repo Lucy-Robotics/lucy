@@ -9,7 +9,6 @@ The essential ROS 2 Jazzy packages of Lucy. Each folder is one ament package; th
 | [config_generator](config_generator/) | `lucy_config_generator` | Hardware YAML to firmware config, `ros2_control` xacro and `controllers.yaml`. |
 | [calibration](calibration/) | `lucy_calibration` | Config store, seeding, calibration rules and `calibration_node`. |
 | [supervisor](supervisor/) | `lucy_control_supervisor` | Starts and restarts `robot_state_publisher`, `ros2_control_node`, the host bridges and the spawners. |
-| [ros2_control](ros2_control/) | `lucy_ros2_control` | `LucySystemHardware` plugin (f32 shared memory), loaded on the emulator and hardware backends. |
 | [msgs](msgs/) | `lucy_msgs` | Messages, services and actions. |
 
 Optional packages (camera, CLI) are addons under [addons](../addons/). Robot packages are under [robots](../robots/).

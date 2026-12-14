@@ -98,8 +98,8 @@ def generate_launch_description():
         "use_mock_hardware",
         default_value="false",
         description=(
-            "Forwarded to xacro: LucySystemHardware with publish_actuators:=false "
-            "(URDF clamping still applied, no micro-ROS publish)"
+            "Forwarded to xacro: EmulatorSystem from the emulator backend "
+            "(position follows the command, clamped to the URDF limits)"
         ),
     )
     ros2_control_file_arg = DeclareLaunchArgument(

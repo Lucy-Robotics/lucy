@@ -22,6 +22,24 @@
       "path": "modules/core"
     },
     {
+      "id": "emulator",
+      "name": "emulator",
+      "description": "Emulator backend of Lucy: a ros2_control hardware plugin whose joints report the position they are commanded, within their URDF limits.",
+      "module_type": "backend",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": true,
+      "packages": [
+        "lucy_emulator_control"
+      ],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "path": "modules/backends/emulator"
+    },
+    {
       "id": "gazebo",
       "name": "gazebo",
       "description": "",
@@ -450,6 +468,7 @@
     ],
     "default": [
       "core",
+      "emulator",
       "cli",
       "poses",
       "random",
@@ -465,6 +484,7 @@
     ],
     "full": [
       "core",
+      "emulator",
       "gazebo",
       "hardware",
       "cli",
