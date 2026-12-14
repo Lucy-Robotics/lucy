@@ -12,10 +12,11 @@ from pathlib import Path
 from ament_index_python.packages import get_package_share_directory
 from lucy_calibration.store import ConfigStore
 from lucy_config_generator.data_dir import resolve_config_dir
+from lucy_teleop.leader_arm import actuator_mappings
 from lucy_teleop.leader_arm import find_leader
 from lucy_teleop.leader_arm import follower_serials
+from lucy_teleop.leader_arm import follower_ticks_to_joint
 from lucy_teleop.leader_arm import LeaderArm
-from lucy_teleop.leader_arm import ticks_to_joint
 from lucy_teleop.leader_arm import to_follower_ticks
 import rclpy
 from rclpy.node import Node
@@ -58,6 +59,7 @@ class LeaderTeleop(Node):
         self._store = ConfigStore(resolve_config_dir(robot))
         self._bindings = self._store.bindings_yaml
         self._ranges: dict[int, tuple[tuple[int, int], tuple[int, int]]] = {}
+        self._mappings: dict[int, tuple[float, float, float]] = {}
 
         self._enabled = False
         self._arm: LeaderArm | None = None
@@ -163,6 +165,12 @@ class LeaderTeleop(Node):
             return
         self._arm = arm
         self._ranges = self._both_ranges(arm, bindings)
+        try:
+            self._mappings = actuator_mappings(
+                yaml.safe_load(self._store.read_active_yaml()) or {}
+            )
+        except (OSError, yaml.YAMLError, AttributeError):
+            self._mappings = {}
         mapped = (
             ""
             if self._ranges
@@ -211,7 +219,10 @@ class LeaderTeleop(Node):
         msg = JointState(
             name=list(self._joints.values()),
             position=[
-                ticks_to_joint(self._to_follower(i, ticks[i])) for i in self._joints
+                follower_ticks_to_joint(
+                    self._to_follower(i, ticks[i]), self._mappings.get(i)
+                )
+                for i in self._joints
             ],
         )
         msg.header.stamp = self.get_clock().now().to_msg()
