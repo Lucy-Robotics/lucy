@@ -51,6 +51,25 @@ class SessionApplyMixin:
         )
         self._new = records
         self._journal()
+        self._write_protection()
+
+    def _write_protection(self) -> None:
+        """Write the current and torque protection the robot's profile sets for its joints."""
+        entries = [
+            {"id": j["id"], **j["protection"]}
+            for j in self._joints
+            if j.get("protection")
+        ]
+        if not entries:
+            return
+        self._call(
+            self._call_firmware(
+                self._backend.set_protection,
+                self._serial,
+                entries,
+                message="The host firmware is not answering: try again.",
+            )
+        )
 
     def _write_preset(self, calibration: dict, argument: str) -> None:
         name = argument.strip() or f"{self._prefix}_{self._serial}"
