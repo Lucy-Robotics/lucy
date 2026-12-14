@@ -88,6 +88,7 @@ Start with **Core + Control Panel**: the panel's 3D view is enough for most work
 | InMoov | `inmoov_urdf` | [modules/robots/inmoov_urdf](modules/robots/inmoov_urdf/README.md) |
 | InMoov i2 | `inmoov_i2_urdf` | [modules/robots/inmoov_i2_urdf](modules/robots/inmoov_i2_urdf/README.md) |
 | Zeroth BRIDGE | `zeroth_bridge_urdf` | [modules/robots/zeroth_bridge_urdf](modules/robots/zeroth_bridge_urdf/README.md), mock only |
+| Unitree G1 | `unitree_g1_urdf` | [modules/robots/unitree_g1_urdf](modules/robots/unitree_g1_urdf/README.md), mock and Gazebo only |
 
 Without the Control Center, pick the robot with `LUCY_ROBOT_PACKAGE`:
 
