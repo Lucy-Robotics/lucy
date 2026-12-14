@@ -65,6 +65,7 @@ class LeaderTeleop(Node):
         self._calibrated: bool | None = None
         self._missed = 0
         self._message = ""
+        self._available = False
 
         self._status = self.create_publisher(String, STATUS_TOPIC, LATCHED)
         self._pose = self.create_publisher(JointState, JOINTS_TOPIC, VOLATILE)
@@ -82,6 +83,7 @@ class LeaderTeleop(Node):
             "device": self._device,
             "calibrated": self._calibrated,
             "reading": self._arm is not None,
+            "available": self._available,
             "problem": problem,
             "message": message,
         }
@@ -106,6 +108,19 @@ class LeaderTeleop(Node):
     def _tick(self) -> None:
         if self._enabled and self._arm is None:
             self._detect()
+        elif not self._enabled:
+            self._probe()
+
+    def _probe(self) -> None:
+        """Say whether a leader arm is plugged in, without opening it, for the panel."""
+        try:
+            bindings = yaml.safe_load(self._bindings.read_text(encoding="utf-8")) or {}
+        except (OSError, yaml.YAMLError):
+            bindings = {}
+        device, _ = find_leader(list_ports.comports(), follower_serials(bindings))
+        if (device is not None) != self._available:
+            self._available = device is not None
+            self._say(self._message)
 
     def _detect(self) -> None:
         try:

@@ -12,6 +12,8 @@ export interface LeaderStatus {
     device: string;
     calibrated: boolean | null;
     reading: boolean;
+    /** A leader arm is plugged in, found while the node was off. */
+    available?: boolean;
     problem: boolean;
     message: string;
 }
