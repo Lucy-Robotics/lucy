@@ -33,6 +33,7 @@ from .sections import (
 )
 from .links import ADD_INTERFACE, ADD_ROBOT, LinkRow, draw_link_row, open_link
 from .instance import claim_domains, other_instance_claims, other_instance_domains
+from .options import with_focused_options
 from .robot_switch import take_robot_request
 from .stack_status import clear_stack_status, write_stack_status
 from .state import (
@@ -174,12 +175,15 @@ def _is_backend(p):
     return p.type == "modifier" and not p.requires_pkg and p.section != "tools"
 
 
-def launch_sections(state):
+def launch_sections(state, focused_id=None):
+    """Sections and their rows; a package's options show while it or one of them has the cursor."""
     robots = [p for p in state.packages if p.type == "modifier" and p.requires_pkg] + [
         ADD_ROBOT
     ]
     backends = [p for p in state.packages if _is_backend(p)]
-    interfaces = [p for p in state.packages if p.type == "interface"] + [ADD_INTERFACE]
+    interfaces = with_focused_options(
+        [p for p in state.packages if p.type == "interface"], state.packages, focused_id
+    ) + [ADD_INTERFACE]
     tools = [p for p in state.packages if p.type == "tool" or p.section == "tools"]
     return [
         (SectionRow("Backend", 1), backends),
@@ -188,6 +192,27 @@ def launch_sections(state):
         (SectionRow("Tools", 3), tools),
         (SectionRow("Options", 3), [DOMAIN_ROW]),
     ]
+
+
+def display_rows(titled, folded):
+    rows = []
+    for section, items in titled:
+        rows += [section] + ([] if section.title in folded else items)
+    return rows
+
+
+def resolve_focus(state, focused, current_idx, folded, height):
+    """``(focused row, its index, folded)``. Option rows come and go with the cursor, so
+    the cursor follows its row rather than an index; a row that left (folded away) hands
+    the cursor to the one now at its index. Folds fit the rows without options: the
+    cursor passing over a package must not fold a section for good."""
+    folded = fold_to_fit(launch_sections(state), folded, height)
+    for _ in range(2):
+        rows = display_rows(launch_sections(state, getattr(focused, "id", None)), folded)
+        if focused in rows:
+            break
+        focused = rows[min(current_idx, len(rows) - 1)]
+    return focused, rows.index(focused), folded
 
 
 def draw_tui(
@@ -200,15 +225,16 @@ def draw_tui(
     confirm_exit=False,
     folded=frozenset(),
     domain_claims=None,
+    focused_id=None,
 ):
-    titled = launch_sections(state)
+    titled = launch_sections(state, focused_id)
     h, w = stdscr.getmaxyx()
-    all_folded = {section.title for section, _ in titled}
-    min_height = rows_needed(titled, all_folded)
-    folded = fold_to_fit(titled, folded, h)
-    display_list = []
-    for section, items in titled:
-        display_list += [section] + ([] if section.title in folded else items)
+    # Fit without the options under the cursor; rows they push past the screen are clipped.
+    fitted = launch_sections(state)
+    all_folded = {section.title for section, _ in fitted}
+    min_height = rows_needed(fitted, all_folded)
+    folded = fold_to_fit(fitted, folded, h)
+    display_list = display_rows(titled, folded)
     if h < min_height or w < MIN_TERM_WIDTH:
         draw_too_small_message(stdscr, min_height)
         return None
@@ -239,6 +265,8 @@ def draw_tui(
         nonlocal row
         for i, p in enumerate(items):
             list_idx = offset + i
+            if row + i >= h - 2:
+                continue
             if isinstance(p, LinkRow):
                 draw_link_row(stdscr, row + i, x, p, current_idx == list_idx)
                 continue
@@ -258,14 +286,14 @@ def draw_tui(
             else:
                 can_enable = all(state.get_by_id(dep).selected for dep in p.dependencies)
             attr = curses.A_NORMAL if can_enable else curses.A_DIM
-            indent = "    " if p.subitem else ""
+            indent = "    " if p.subitem or p.type == "option" else ""
             core = state.get_by_id("core")
             starts_core = bool(p.choice) and core is not None and "core" in p.dependencies
             if starts_core:
                 status = get_pkg_status(core) if p.is_running else "stopped"
                 label = status if p.is_running else None
             else:
-                status = get_pkg_status(p)
+                status = None if p.type == "option" else get_pkg_status(p)
                 label = status if on or status != "stopped" else None
             hint = _nav_hint(p)
             _draw_pkg_row(
@@ -291,9 +319,10 @@ def draw_tui(
         row += 1
         is_folded = section.title in folded
         summary = section_summary(items, state)
-        draw_section_header(
-            stdscr, row, section, current_idx == offset, is_folded, summary, _fit
-        )
+        if row < h - 2:
+            draw_section_header(
+                stdscr, row, section, current_idx == offset, is_folded, summary, _fit
+            )
         row += 1
         offset += 1
         if not is_folded:
@@ -415,6 +444,7 @@ def _event_loop(stdscr, state, poller, status_msg=None, status_msg_until=0.0):
     """Draw/input loop. Package status arrives from `poller` as finished
     snapshots so no keystroke ever waits on a readiness probe."""
     current_idx = 0
+    focused = None
     error_msg = None
     error_until = 0.0
     confirm_exit = False
@@ -443,7 +473,9 @@ def _event_loop(stdscr, state, poller, status_msg=None, status_msg_until=0.0):
             if status_msg and time.time() >= status_msg_until:
                 status_msg = None
             height = stdscr.getmaxyx()[0]
-            folded = fold_to_fit(launch_sections(state), folded, height)
+            focused, current_idx, folded = resolve_focus(
+                state, focused, current_idx, folded, height
+            )
             display_list = draw_tui(
                 stdscr,
                 state,
@@ -454,6 +486,7 @@ def _event_loop(stdscr, state, poller, status_msg=None, status_msg_until=0.0):
                 confirm_exit,
                 folded,
                 other_instance_claims(),
+                getattr(focused, "id", None),
             )
             if error_msg and time.time() >= error_until:
                 error_msg = None
@@ -516,8 +549,10 @@ def _event_loop(stdscr, state, poller, status_msg=None, status_msg_until=0.0):
                     continue
             if key == curses.KEY_UP:
                 current_idx = (current_idx - 1) % len(display_list)
+                focused = display_list[current_idx]
             elif key == curses.KEY_DOWN:
                 current_idx = (current_idx + 1) % len(display_list)
+                focused = display_list[current_idx]
             elif isinstance(current, LinkRow) and key in (ord(" "), ord("\n")):
                 status_msg = open_link(current)
                 status_msg_until = time.time() + 5.0
