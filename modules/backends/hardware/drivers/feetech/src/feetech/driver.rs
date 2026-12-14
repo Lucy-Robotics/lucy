@@ -57,6 +57,8 @@ pub struct FeetechBusDriver<S: SerialChannel, const N: usize> {
     _state: PhantomData<fn() -> S>,
     pub config: &'static FeetechBusConfig<N>,
     pub(super) voltage_missed: [bool; N],
+    /// Sent with every goal; lower it to soften the current peaks.
+    pub goal_acceleration: u8,
 }
 
 impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
@@ -65,6 +67,7 @@ impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
             _state: PhantomData,
             config,
             voltage_missed: [false; N],
+            goal_acceleration: super::write::GOAL_ACCELERATION,
         }
     }
 }
@@ -98,11 +101,11 @@ impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
         let torque = self.set_torque(bus, command);
         let position = self.set_position(bus, command);
         let feedback = self.read_position_tracked(bus, state, seen);
-        let extra = match (tick % 2, tick % 10) {
-            (1, _) => self.read_effort(bus, state),
-            (_, 0) => self.read_temperature(bus, state),
-            (_, 2) => self.read_voltage(bus, state),
-            _ => Ok(()),
+        // Current on every tick but the two the slow readings take: a current guard needs it fresh.
+        let extra = match tick % 10 {
+            0 => self.read_temperature(bus, state),
+            2 => self.read_voltage(bus, state),
+            _ => self.read_effort(bus, state),
         };
         torque.and(position).and(feedback).and(extra)
     }
