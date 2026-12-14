@@ -91,6 +91,7 @@ Start with **Core + Control Panel**: the panel's 3D view is enough for most work
 | Unitree G1 | `unitree_g1_urdf` | [modules/robots/unitree_g1_urdf](modules/robots/unitree_g1_urdf/README.md), mock and Gazebo only |
 | Unitree R1 | `unitree_r1_urdf` | [modules/robots/unitree_r1_urdf](modules/robots/unitree_r1_urdf/README.md), mock and Gazebo only |
 | Reachy Humanoid | `reachy_mini_so101_humanoid_urdf` | [modules/robots/reachy_mini_so101_humanoid_urdf](modules/robots/reachy_mini_so101_humanoid_urdf/README.md), mock and Gazebo only |
+| Marty | `marty_urdf` | [modules/robots/marty_urdf](modules/robots/marty_urdf/README.md), mock and Gazebo only |
 
 Without the Control Center, pick the robot with `LUCY_ROBOT_PACKAGE`:
 
