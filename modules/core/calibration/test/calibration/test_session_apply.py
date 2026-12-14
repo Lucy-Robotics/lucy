@@ -10,6 +10,7 @@ from lucy_calibration.firmware_client import FirmwareUnreachable
 from lucy_calibration.session import APPLIED
 from lucy_calibration.session import HALF_TURN_TICK
 from lucy_calibration.session import REVIEW
+from lucy_calibration.session import SessionError
 from lucy_calibration.sim_backend import SIM_SERIAL
 import pytest
 from session_support import apply_all
@@ -141,6 +142,14 @@ def test_servos_without_a_stored_calibration_are_refused(session, arm):
         }
     assert code_of(session, "from_arm") == "no_stored_calibration"
     assert session.status()["phase"] != APPLIED
+
+
+def test_one_replaced_servo_voids_the_stored_calibration(session, arm):
+    _store_in_servos(arm)
+    arm._records[3] = {"id": 3, "homing_offset": 0, "min_limit": 0, "max_limit": 4095}
+    with pytest.raises(SessionError, match="Wrist_Roll has its factory settings") as e:
+        session.command("from_arm")
+    assert e.value.code == "no_stored_calibration"
 
 
 def test_a_stored_range_that_missed_a_stop_is_refused(session, arm):
