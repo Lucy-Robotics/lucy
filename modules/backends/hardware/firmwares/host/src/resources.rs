@@ -49,6 +49,12 @@ impl Resources {
         }
     }
 
+    /// Update the adapters the panel lists, never touching the open port: a failed
+    /// listing comes back empty and must not cut an arm that is moving.
+    pub fn relist(&mut self) {
+        self.adapters = usb_port::list_adapters(self.config.target_vid, self.config.target_pid);
+    }
+
     /// Follow plugged and unplugged adapters: close a port that is gone, open the chosen one.
     pub fn refresh(&mut self) {
         self.adapters = usb_port::list_adapters(self.config.target_vid, self.config.target_pid);
