@@ -1,0 +1,133 @@
+# lucyd: module daemon
+
+`lucyd` runs the programs of the installed modules as **units**, the way systemd runs services.
+It is a ROS-agnostic, non-interactive Rust daemon (`apps/lucyd/`) for Linux, Windows and macOS.
+Clients talk to it over TCP. Status: proof of concept, next to `lucy_bringup` and the supervisor.
+
+**UML Component (package context)** - lucyd, its clients and the processes it runs.
+
+```mermaid
+%%{init: {"theme": "base", "darkMode": true, "themeVariables": {"primaryColor": "#21262d", "mainBkg": "#21262d", "primaryTextColor": "#f0f6fc", "nodeTextColor": "#f0f6fc", "lineColor": "#00FF41", "primaryBorderColor": "#00FF41", "clusterBorder": "#00FF41"}}}%%
+flowchart LR
+  subgraph clients [Clients]
+    tui[lucy-tui]
+    ctl[lucyctl]
+  end
+  subgraph daemon [lucyd]
+    registry[Registry]
+    engine[Engine]
+    server[Server]
+  end
+  manifests["module.toml units"]
+  catalog["modules.json + installed.json"]
+  procs["Unit processes (ros2 run, xacro, ...)"]
+  tui -->|"JSON lines, 127.0.0.1:7420"| server
+  ctl -->|"JSON lines, 127.0.0.1:7420"| server
+  server --> engine
+  engine --> registry
+  catalog -.-> registry
+  manifests -.-> registry
+  engine -->|"spawn, stop, kill group"| procs
+  linkStyle default stroke:#00FF41
+```
+
+## Units
+
+Each module declares its units in its own `module.toml`, under `[units.<name>]`.
+A unit is named `<module>.<name>`, for example `core.api`.
+
+| Field | Meaning |
+|-------|---------|
+| `type` | `service` (long-running process), `oneshot` (active once it exits 0) or `target` (groups units, no process) |
+| `exec` | Command line, a list of strings |
+| `requires` | Hard dependencies: started with the unit; when one fails or stops, the unit stops |
+| `wants` | Soft dependencies: started with the unit, their failure is tolerated |
+| `after`, `before` | Start order only, between units of the same job; `requires` and `wants` imply `after` |
+| `env`, `cwd` | Environment added to lucyd's own, working directory (default `%m`) |
+| `restart`, `restart_sec` | `no`, `on-failure` or `always`; delay in seconds (default 1) |
+| `stop_timeout` | Seconds between the terminate signal and the kill (default 10) |
+| `ready` | `{ tcp = <port> }` or `{ exec = [...] }`, plus `timeout` (default 30 s): the service stays `activating` until the probe passes |
+| `description` | Shown by the clients |
+
+A name ending in `@` is a **template**. Starting `core.rsp@so_arm101_urdf` instantiates it with
+`%i = so_arm101_urdf`, and `%i` carries over into its dependencies.
+
+| Specifier | Value |
+|-----------|-------|
+| `%i` | Instance (templates only) |
+| `%n` | Full unit name |
+| `%m` | Module folder |
+| `%w` | Workspace root |
+| `%t` | Runtime folder, `.lucy/run` |
+| `%%` | A literal `%` |
+
+`lucyd check` (`pixi run lucyd-check`) validates every manifest: unknown keys and references,
+bad specifiers, dependency or ordering cycles.
+
+## Unit states
+
+**UML State machine (one unit)** - `fsm.rs`, a pure function from (state, event) to (state, actions).
+
+```mermaid
+stateDiagram-v2
+  [*] --> Inactive
+  Inactive --> Activating: start
+  Failed --> Activating: start
+  Activating --> Active: spawned, ready probe passed, or oneshot exited 0
+  Activating --> Failed: spawn failed, exited, ready timeout
+  Active --> Deactivating: stop
+  Activating --> Deactivating: stop
+  Deactivating --> Inactive: exited
+  Deactivating --> Failed: exited after a dependency failed
+  Active --> AutoRestart: exited, restart policy matches
+  Activating --> AutoRestart: exited, restart policy matches
+  AutoRestart --> Activating: restart_sec elapsed
+  AutoRestart --> Inactive: stop
+  Failed --> Inactive: stop
+```
+
+Jobs (a start waiting for its dependencies) are kept apart from the unit states, in the scheduler.
+The daemon itself only has `loading`, `running` and `shutting down`.
+
+On Unix every service runs in its own process group: stop sends `SIGTERM` to the group, then
+`SIGKILL` after `stop_timeout`. On Windows each service gets a Job Object, terminated as a whole.
+Output goes to `.lucy/run/logs/<unit>.log`; `get` returns the last lines.
+
+## Protocol
+
+One JSON object per line. A request carries an `id`, echoed by its response.
+
+| Command | Reply |
+|---------|-------|
+| `hello {proto}` | Daemon version, protocol, workspace, phase |
+| `list` | Modules with their units, state and job |
+| `get {unit}` | Definition, pid, exit code, dependencies and dependents, log tail |
+| `tree {unit}` | Recursive dependency tree |
+| `start`, `stop`, `restart {unit}` | Done once the job is queued |
+| `reload` | Reread the manifests |
+| `subscribe` | Done; then `state`, `reloaded` and `shutting_down` events on the same connection |
+| `shutdown` | Done once every unit has stopped |
+
+Events only carry changes: a client subscribes, then lists.
+The daemon writes its address to `.lucy/run/lucyd.addr`, where clients look for it,
+and refuses to start when another lucyd answers on that address.
+
+## Running it
+
+| Task | Purpose |
+|------|---------|
+| `pixi run lucyd` | Daemon in the foreground; Ctrl-C stops every unit |
+| `pixi run lucy-tui` | Terminal interface |
+| `pixi run lucyctl -- start core.emulator@so_arm101_urdf --wait` | Command line |
+| `pixi run lucyd-test` | fmt, clippy and the Rust tests |
+
+`LUCYD_LISTEN` (or `lucyd run --listen`) changes the address, `LUCYD_LOG` the log filter.
+
+## Limits of the POC
+
+- A lucyd killed with `SIGKILL` leaves its units running.
+- Only `core` declares units: `urdf@`, `rsp@`, `jsp@`, `api` (lucy_api) and the `emulator@` target, which publishes the
+  robot description and joint states with no controller. The URDF still names the real ros2_control hardware plugin,
+  so a future `control@` unit must not load it as is.
+- `core.api` binds 9180 with no port search: do not run it next to `pixi run core`.
+- The Windows build is compiled and linted, not run yet.

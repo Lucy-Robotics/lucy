@@ -1,0 +1,196 @@
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use lucyd_proto::UnitKind;
+use thiserror::Error;
+
+use crate::manifest::ModuleManifest;
+use crate::name::{NameError, UnitName};
+use crate::spec::{ReadySpec, RestartPolicy, UnitSpec};
+use crate::specifier::{SpecifierError, Specifiers};
+
+const DEFAULT_STOP_TIMEOUT: f64 = 10.0;
+const DEFAULT_RESTART_SEC: f64 = 1.0;
+const DEFAULT_READY_TIMEOUT: f64 = 30.0;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Probe {
+    Tcp(u16),
+    Exec(Vec<String>),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Readiness {
+    pub probe: Probe,
+    pub timeout: Duration,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct UnitDef {
+    pub name: UnitName,
+    pub kind: UnitKind,
+    pub description: Option<String>,
+    pub exec: Vec<String>,
+    pub env: BTreeMap<String, String>,
+    pub cwd: PathBuf,
+    pub requires: Vec<UnitName>,
+    pub wants: Vec<UnitName>,
+    pub after: Vec<UnitName>,
+    pub before: Vec<UnitName>,
+    pub restart: RestartPolicy,
+    pub restart_sec: Duration,
+    pub stop_timeout: Duration,
+    pub ready: Option<Readiness>,
+}
+
+#[derive(Debug, Error, PartialEq, Eq)]
+pub enum UnitError {
+    #[error(transparent)]
+    Name(#[from] NameError),
+    #[error("no module `{0}` is installed")]
+    UnknownModule(String),
+    #[error("module `{module}` declares no unit `{key}`")]
+    UnknownUnit { module: String, key: String },
+    #[error("`{0}` is a template: give an instance, as in `{0}<robot>`")]
+    NeedsInstance(String),
+    #[error("`{0}` is not a template and takes no instance")]
+    NotATemplate(String),
+    #[error("{unit}: {source}")]
+    Specifier {
+        unit: String,
+        source: SpecifierError,
+    },
+    #[error("{unit}: {message}")]
+    Invalid { unit: String, message: String },
+    #[error("{unit} refers to {reference}: {source}")]
+    Reference {
+        unit: String,
+        reference: String,
+        source: Box<UnitError>,
+    },
+}
+
+pub struct Paths<'a> {
+    pub workspace: &'a Path,
+    pub runtime: &'a Path,
+}
+
+impl UnitDef {
+    pub fn build(
+        name: &UnitName,
+        module: &ModuleManifest,
+        spec: &UnitSpec,
+        paths: &Paths<'_>,
+    ) -> Result<UnitDef, UnitError> {
+        let display = name.to_string();
+        let specifiers = Specifiers {
+            instance: name.instance.as_deref(),
+            name: &display,
+            module_dir: &module.dir,
+            workspace: paths.workspace,
+            runtime: paths.runtime,
+        };
+        let expand = |text: &str| {
+            specifiers
+                .expand(text)
+                .map_err(|source| UnitError::Specifier {
+                    unit: display.clone(),
+                    source,
+                })
+        };
+        let expand_all = |items: &[String]| {
+            items
+                .iter()
+                .map(|item| expand(item))
+                .collect::<Result<Vec<_>, _>>()
+        };
+        let names = |items: &[String]| -> Result<Vec<UnitName>, UnitError> {
+            expand_all(items)?
+                .iter()
+                .map(|text| UnitName::parse(text).map_err(UnitError::from))
+                .collect()
+        };
+        let invalid = |message: &str| UnitError::Invalid {
+            unit: display.clone(),
+            message: message.to_string(),
+        };
+
+        let exec = expand_all(&spec.exec)?;
+        match (spec.kind, exec.is_empty()) {
+            (UnitKind::Target, false) => return Err(invalid("a target runs no `exec`")),
+            (UnitKind::Service | UnitKind::Oneshot, true) => {
+                return Err(invalid("`exec` is empty"))
+            }
+            _ => {}
+        }
+        let env = spec
+            .env
+            .iter()
+            .map(|(key, value)| Ok((key.clone(), expand(value)?)))
+            .collect::<Result<_, UnitError>>()?;
+        let cwd = match &spec.cwd {
+            Some(cwd) => PathBuf::from(expand(cwd)?),
+            None => module.dir.clone(),
+        };
+        let requires = names(&spec.requires)?;
+        let wants = names(&spec.wants)?;
+        let mut after = names(&spec.after)?;
+        if spec.kind == UnitKind::Target {
+            after.extend(requires.iter().chain(&wants).cloned());
+        }
+        let ready = spec
+            .ready
+            .as_ref()
+            .map(|ready| readiness(ready, &expand_all).map_err(|message| invalid(&message)))
+            .transpose()?;
+        Ok(UnitDef {
+            name: name.clone(),
+            kind: spec.kind,
+            description: spec.description.clone(),
+            exec,
+            env,
+            cwd,
+            requires,
+            wants,
+            after,
+            before: names(&spec.before)?,
+            restart: spec.restart,
+            restart_sec: seconds(spec.restart_sec, DEFAULT_RESTART_SEC),
+            stop_timeout: seconds(spec.stop_timeout, DEFAULT_STOP_TIMEOUT),
+            ready,
+        })
+    }
+
+    pub fn references(&self) -> impl Iterator<Item = &UnitName> {
+        self.requires
+            .iter()
+            .chain(&self.wants)
+            .chain(&self.after)
+            .chain(&self.before)
+    }
+}
+
+type Expander<'a> = dyn Fn(&[String]) -> Result<Vec<String>, UnitError> + 'a;
+
+fn readiness(ready: &ReadySpec, expand_all: &Expander) -> Result<Readiness, String> {
+    let probe = match (ready.tcp, &ready.exec) {
+        (Some(port), None) => Probe::Tcp(port),
+        (None, Some(exec)) if !exec.is_empty() => {
+            Probe::Exec(expand_all(exec).map_err(|error| error.to_string())?)
+        }
+        _ => return Err("`ready` takes exactly one of `tcp` or a non-empty `exec`".into()),
+    };
+    Ok(Readiness {
+        probe,
+        timeout: seconds(ready.timeout, DEFAULT_READY_TIMEOUT),
+    })
+}
+
+fn seconds(value: Option<f64>, default: f64) -> Duration {
+    Duration::from_secs_f64(
+        value
+            .filter(|v| v.is_finite() && *v >= 0.0)
+            .unwrap_or(default),
+    )
+}
