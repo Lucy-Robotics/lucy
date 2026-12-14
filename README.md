@@ -52,6 +52,8 @@ lucy
 <summary>NixOS</summary>
 
 You need to enable [nix-ld](https://github.com/nix-community/nix-ld) so the Pixi binaries can load the host dynamic linker (`programs.nix-ld.enable = true;`). For Gazebo and RViz, see the [platform notes](docs/developer_lucy_packages.md#platform-setup).
+
+For the USB boards, `/etc/udev` is read-only on NixOS: run `pixi run setup-udev` and paste the snippet it prints into your NixOS configuration.
 </details>
 
 #### Windows

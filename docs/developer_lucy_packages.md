@@ -41,7 +41,7 @@ Set `DEV=true` in `.env` at the repo root (template: [.env.example](../.env.exam
 
 **Jetson (Orin, AGX, Nano, Thor):** Pixi ships conda Mesa/GLVND ahead of the Tegra driver, which breaks Gazebo ogre2. [launcher/scripts/nix_gl_env.sh](../launcher/scripts/nix_gl_env.sh) detects Jetson, prepends `/usr/lib/aarch64-linux-gnu/nvidia` and `tegra` and sets the NVIDIA EGL vendor. [launcher/scripts/gz_rendering_env.sh](../launcher/scripts/gz_rendering_env.sh) finds the ogre2 plugin paths. Use `pixi run gazebo-headless` (or Gazebo + Headless in the Control Center) without a display. Do not set `LUCY_NIX_GL=0` on Jetson. Override: `LUCY_GPU_MODE=jetson`.
 
-**NixOS:** Pixi needs the host GL libraries prepended **and** Mesa EGL. `nix_gl_env.sh` does both (launcher and `pixi run gazebo*`). Put `nixGLIntel` (or another nixGL wrapper) on PATH, or rely on the `/run/opengl-driver/lib` fallback. **Do not set `LUCY_NIX_GL=0`**: Gazebo hangs on "requesting world names". Optional overrides (`LUCY_NIX_GL_WRAPPER`, `__EGL_VENDOR_LIBRARY_FILENAMES`, `GZ_IP`) are in `.env.example`.
+**NixOS:** Pixi needs the host GL libraries prepended **and** Mesa EGL. `nix_gl_env.sh` does both (launcher and `pixi run gazebo*`). Put `nixGLIntel` (or another nixGL wrapper) on PATH, or rely on the `/run/opengl-driver/lib` fallback. **Do not set `LUCY_NIX_GL=0`**: Gazebo hangs on "requesting world names". Optional overrides (`LUCY_NIX_GL_WRAPPER`, `__EGL_VENDOR_LIBRARY_FILENAMES`, `GZ_IP`) are in `.env.example`. For USB access, see the NixOS note in the [README](../README.md#linux-and-macos).
 
 ### macOS
 
