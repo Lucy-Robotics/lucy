@@ -26,7 +26,7 @@ export const PowerDrawBadge: React.FC<{ robotPackage: string; isConnected: boole
     if (shown === null || maxAmps === null) return null;
     return (
         <div className="chamfer-box power-draw-warning" role="alert">
-            Drawing {shown.toFixed(1)} A, over the {maxAmps} A supply
+            Trying to draw {shown.toFixed(1)} A, over the {maxAmps} A supply
         </div>
     );
 };
