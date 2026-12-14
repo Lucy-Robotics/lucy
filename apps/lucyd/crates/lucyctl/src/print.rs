@@ -38,6 +38,11 @@ pub fn detail(unit: &UnitDetail) {
     if let Some(reason) = &unit.reason {
         field("reason", reason);
     }
+    if let Some(timer) = &unit.timer {
+        for (label, value) in timer.fields(now_ms()) {
+            field(label, &value);
+        }
+    }
     let deps = &unit.dependencies;
     for (label, names) in [
         ("requires", &deps.requires),
@@ -91,6 +96,12 @@ fn print_node(node: &DepNode, prefix: &str, last: bool, root: bool) {
             false,
         );
     }
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
 }
 
 fn field(label: &str, value: &str) {

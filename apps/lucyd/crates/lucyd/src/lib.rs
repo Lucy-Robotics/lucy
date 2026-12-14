@@ -16,4 +16,5 @@ pub mod spec;
 pub mod specifier;
 #[cfg(test)]
 mod testing;
+pub mod timer;
 pub mod unit;

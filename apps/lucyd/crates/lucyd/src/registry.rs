@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use lucyd_proto::address::runtime_dir;
+use lucyd_proto::UnitKind;
 
 use crate::graph::{closure, start_order};
 use crate::manifest::{load_modules, ManifestError, ModuleManifest};
@@ -62,6 +63,15 @@ impl Registry {
                     reference: reference.to_string(),
                     source: Box::new(source),
                 })?;
+        }
+        if let Some(timer) = &def.timer {
+            let (_, target) = self.resolve(&timer.unit)?;
+            if target.kind == UnitKind::Timer {
+                return Err(UnitError::Invalid {
+                    unit: name.to_string(),
+                    message: format!("`{}` is a timer: a timer starts no timer", timer.unit),
+                });
+            }
         }
         Ok(def)
     }

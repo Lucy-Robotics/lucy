@@ -32,6 +32,7 @@ pub fn unit(name: &str, kind: UnitKind) -> UnitBuilder {
         restart_sec: Duration::ZERO,
         stop_timeout: Duration::ZERO,
         ready: None,
+        timer: None,
     })
 }
 

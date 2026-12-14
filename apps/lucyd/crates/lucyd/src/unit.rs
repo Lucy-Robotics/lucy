@@ -13,6 +13,8 @@ use crate::specifier::{SpecifierError, Specifiers};
 const DEFAULT_STOP_TIMEOUT: f64 = 10.0;
 const DEFAULT_RESTART_SEC: f64 = 1.0;
 const DEFAULT_READY_TIMEOUT: f64 = 30.0;
+const MIN_REPEAT_SEC: f64 = 0.1;
+const MAX_TIMER_SEC: f64 = 31_536_000.0;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Probe {
@@ -24,6 +26,14 @@ pub enum Probe {
 pub struct Readiness {
     pub probe: Probe,
     pub timeout: Duration,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TimerDef {
+    pub unit: UnitName,
+    pub on_active: Option<Duration>,
+    pub on_unit_active: Option<Duration>,
+    pub on_unit_inactive: Option<Duration>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -42,6 +52,7 @@ pub struct UnitDef {
     pub restart_sec: Duration,
     pub stop_timeout: Duration,
     pub ready: Option<Readiness>,
+    pub timer: Option<TimerDef>,
 }
 
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -119,6 +130,7 @@ impl UnitDef {
         let exec = expand_all(&spec.exec)?;
         match (spec.kind, exec.is_empty()) {
             (UnitKind::Target, false) => return Err(invalid("a target runs no `exec`")),
+            (UnitKind::Timer, false) => return Err(invalid("a timer runs no `exec`")),
             (UnitKind::Service | UnitKind::Oneshot, true) => {
                 return Err(invalid("`exec` is empty"))
             }
@@ -144,6 +156,7 @@ impl UnitDef {
             .as_ref()
             .map(|ready| readiness(ready, &expand_all).map_err(|message| invalid(&message)))
             .transpose()?;
+        let timer = timer(spec, &names, &display)?;
         Ok(UnitDef {
             name: name.clone(),
             kind: spec.kind,
@@ -159,6 +172,7 @@ impl UnitDef {
             restart_sec: seconds(spec.restart_sec, DEFAULT_RESTART_SEC),
             stop_timeout: seconds(spec.stop_timeout, DEFAULT_STOP_TIMEOUT),
             ready,
+            timer,
         })
     }
 
@@ -168,7 +182,69 @@ impl UnitDef {
             .chain(&self.wants)
             .chain(&self.after)
             .chain(&self.before)
+            .chain(self.timer.iter().map(|timer| &timer.unit))
     }
+}
+
+type Names<'a> = dyn Fn(&[String]) -> Result<Vec<UnitName>, UnitError> + 'a;
+
+fn timer(spec: &UnitSpec, names: &Names, unit: &str) -> Result<Option<TimerDef>, UnitError> {
+    let invalid = |message: String| UnitError::Invalid {
+        unit: unit.to_string(),
+        message,
+    };
+    let given = [
+        ("unit", spec.unit.is_some()),
+        ("on_active_sec", spec.on_active_sec.is_some()),
+        ("on_unit_active_sec", spec.on_unit_active_sec.is_some()),
+        ("on_unit_inactive_sec", spec.on_unit_inactive_sec.is_some()),
+    ];
+    if spec.kind != UnitKind::Timer {
+        return match given.iter().find(|(_, set)| *set) {
+            Some((key, _)) => Err(invalid(format!("`{key}` is only for a timer"))),
+            None => Ok(None),
+        };
+    }
+    let target = spec
+        .unit
+        .as_ref()
+        .ok_or_else(|| invalid("a timer needs `unit`, the unit it starts".into()))?;
+    let target = names(std::slice::from_ref(target))?.remove(0);
+    if target.to_string() == unit {
+        return Err(invalid("a timer cannot start itself".into()));
+    }
+    let interval = |key: &str, value: Option<f64>, min: f64| match value {
+        None => Ok(None),
+        Some(secs) if secs.is_finite() && secs >= min && secs <= MAX_TIMER_SEC => {
+            Ok(Some(Duration::from_secs_f64(secs)))
+        }
+        Some(secs) => Err(invalid(format!(
+            "`{key}` is {secs}: expected a number of seconds from {min} to {MAX_TIMER_SEC}"
+        ))),
+    };
+    let timer = TimerDef {
+        unit: target,
+        on_active: interval("on_active_sec", spec.on_active_sec, 0.0)?,
+        on_unit_active: interval(
+            "on_unit_active_sec",
+            spec.on_unit_active_sec,
+            MIN_REPEAT_SEC,
+        )?,
+        on_unit_inactive: interval(
+            "on_unit_inactive_sec",
+            spec.on_unit_inactive_sec,
+            MIN_REPEAT_SEC,
+        )?,
+    };
+    if timer.on_active.is_none()
+        && timer.on_unit_active.is_none()
+        && timer.on_unit_inactive.is_none()
+    {
+        return Err(invalid(
+            "a timer needs `on_active_sec`, `on_unit_active_sec` or `on_unit_inactive_sec`".into(),
+        ));
+    }
+    Ok(Some(timer))
 }
 
 type Expander<'a> = dyn Fn(&[String]) -> Result<Vec<String>, UnitError> + 'a;
