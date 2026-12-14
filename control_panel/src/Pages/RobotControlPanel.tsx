@@ -32,6 +32,7 @@ import { backendModule } from '../Services/lucyd/launch.ts';
 import { useStackStatus } from '../hooks/useStackStatus.ts';
 import { usePublishTargetPose } from '../hooks/usePublishTargetPose.ts';
 import { useActiveHardwareRos } from '../hooks/useActiveHardwareRos.ts';
+import { useSyncDisabledJoints } from '../hooks/useDisabledJoints';
 
 import type { JointControlState } from '../Constants/robotTypes';
 import {
@@ -186,6 +187,7 @@ export const RobotControlPanel: React.FC = () => {
         activeHardwareDoc,
     } = useActiveHardwareRos();
 
+    useSyncDisabledJoints(isConnected);
     const actuatorMappingByJointRef = useRef<Map<string, ActuatorMapping>>(new Map());
     const slidersProductionModeRef = useRef(productionMode);
 
