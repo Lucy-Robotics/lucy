@@ -15,8 +15,7 @@
         "lucy_config_generator",
         "lucy_config_pipeline",
         "lucy_control_supervisor",
-        "lucy_msgs",
-        "lucy_ros2_control"
+        "lucy_msgs"
       ],
       "panel": false,
       "pixi_feature": true,
@@ -237,7 +236,9 @@
       ],
       "when": {},
       "default": false,
-      "packages": [],
+      "packages": [
+        "lucy_ros2_control"
+      ],
       "panel": false,
       "pixi_feature": true,
       "e2e": null,
