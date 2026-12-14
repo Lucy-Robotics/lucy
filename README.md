@@ -107,7 +107,7 @@ To add a robot, see [docs/adding_robot_packages.md](docs/adding_robot_packages.m
 |--------|----------|
 | [modules/core/](modules/core/README.md) | Essential ROS 2 packages: bringup, config pipeline and generator, calibration, supervisor, ros2_control plugin, messages |
 | [modules/backends/hardware/](modules/backends/hardware/README.md) | Embedded firmware for the hardware backend |
-| [modules/addons/](modules/addons) | Addons: `video_stream` (camera_ros), `teleop_hand` (hand tracking), [`teleop_leader`](modules/addons/teleop_leader/ros/README.md) (SO-101 leader arm), `poses`, `sensors`, `random`, `cli` (lucy_cli), `eye_leds` (eye LED colours latched for late clients), `kinematics` (end-effector position and IK, Pinocchio), `hardware_discovery` (USB serial, camera and RealSense listing) |
+| [modules/addons/](modules/addons) | Addons: `video_stream` (camera_ros), `teleop_hand` (hand tracking), [`teleop_leader`](modules/addons/teleop_leader/ros/README.md) (SO-101 leader arm), `poses`, `sensors`, `random`, `cli` (lucy_cli), `eye_leds` (eye LED colours latched for late clients), `kinematics` (end-effector position and IK, Pinocchio), `hardware_discovery` (USB serial, camera and RealSense listing), [`ros_api`](modules/addons/ros_api/ros/README.md) (ROS interface for external clients) |
 | [modules/robots/](modules/robots) | Robot description packages |
 | [control_panel/](control_panel/README.md) | Web control panel |
 | [apps/windows/](apps/windows/README.md) | Lucy.exe, the Windows installer and launcher |

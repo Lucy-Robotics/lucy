@@ -17,6 +17,7 @@ packages=(
   "eye_leds modules/addons/eye_leds/ros lucy_eye_leds"
   "kinematics modules/addons/kinematics/ros lucy_kinematics"
   "hardware_discovery modules/addons/hardware_discovery/ros lucy_hardware_discovery"
+  "ros_api modules/addons/ros_api/ros lucy_ros_api"
 )
 
 reports="$ROOT/build/coverage_reports"
