@@ -45,6 +45,7 @@ from typing import Callable, Optional
 sys.path.append(str(Path(__file__).resolve().parent / "installer"))
 from host.avr_toolchain import avr_toolchain_warning  # noqa: E402
 from host.disk_space import disk_space_help, disk_space_shortfalls  # noqa: E402
+from host.egl_driver import MESA_EGL_HINT, has_egl_driver, mesa_egl_install_command  # noqa: E402
 from host.interpreter import UnusablePythonError, use_real_interpreter  # noqa: E402
 from host.system_ros import drop_system_ros, system_ros_notice  # noqa: E402
 from host.unlinked_write import write_text_unlinked  # noqa: E402
@@ -55,6 +56,7 @@ import module_selection  # noqa: E402
 ROOT = Path(__file__).resolve().parent  # repo root: pixi.toml, .env, build/install/log
 
 MIN_PIXI_VERSION = "0.78.0"
+PIXI_VERSION = "0.86.0"
 BUILD_ARTIFACT_DIRS = ("build", "install", "log")
 
 PIXI_INSTALL_URL_POSIX = "https://pixi.sh/install.sh"
@@ -65,6 +67,7 @@ REQUIREMENT_DOCS = {
     "git": ("Git", "https://git-scm.com/downloads"),
     "pixi": ("Pixi", "https://pixi.prefix.dev/latest/installation/"),
     "tmux": ("tmux", "https://github.com/tmux/tmux/wiki/Installing"),
+    "mesa": ("Mesa EGL driver", "https://docs.mesa3d.org/install.html"),
     "msvc": ("Visual Studio Build Tools (Desktop development with C++)",
              "https://visualstudio.microsoft.com/downloads/#build-tools-for-visual-studio-2022"),
     "workspace-path": ("Workspace path without spaces", ""),
@@ -404,11 +407,11 @@ def prepend_pixi_to_path() -> None:
 def pixi_install_command() -> list[str]:
     if sys.platform == "win32":
         return ["powershell", "-NoProfile", "-ExecutionPolicy", "ByPass",
-                "-Command", f"irm -useb {PIXI_INSTALL_URL_WINDOWS} | iex"]
+                "-Command", f"$env:PIXI_VERSION='{PIXI_VERSION}'; irm -useb {PIXI_INSTALL_URL_WINDOWS} | iex"]
     if shutil.which("curl") is None:
         fail("pixi", f"curl is required to install pixi. Install curl, or install pixi "
                      f"manually: {REQUIREMENT_DOCS['pixi'][1]}")
-    return ["sh", "-c", f"curl -fsSL {PIXI_INSTALL_URL_POSIX} | bash"]
+    return ["sh", "-c", f"curl -fsSL {PIXI_INSTALL_URL_POSIX} | PIXI_VERSION={PIXI_VERSION} bash"]
 
 
 def confirm_install(
@@ -476,7 +479,7 @@ def ensure_pixi(run_command: Callable = default_run_command, log: Log = print) -
     if env_flag("LUCY_SKIP_PIXI_UPGRADE"):
         fail("pixi", f"pixi {current} is older than required {minimum}" if current else "pixi not found")
 
-    log(f"install: pixi {current} is older than {minimum} - installing latest ..." if current
+    log(f"install: pixi {current} is older than {minimum} - installing {PIXI_VERSION} ..." if current
         else "install: pixi not found - installing via pixi.sh ...")
     log("install: (LUCY_SKIP_PIXI_UPGRADE=1 to abort; LUCY_PIXI_AUTO_UPGRADE=1 to skip prompt)")
 
@@ -550,6 +553,38 @@ def ensure_tmux(run_command: Callable = default_run_command, log: Log = print) -
                     "(is PIXI_HOME set to somewhere other than ~/.pixi?).")
     log(f"install: tmux ready ({tmux_path}).")
     return None
+
+
+def ensure_egl_driver(
+    modules: list[str], run_command: Callable = default_run_command, log: Log = print
+) -> Optional[str]:
+    if not sys.platform.startswith("linux") or "gazebo" not in modules or has_egl_driver():
+        return None
+
+    def warn(reason: str) -> str:
+        message = (f"{reason} Headless Gazebo cannot render without an EGL driver. "
+                   f"Install it with: {MESA_EGL_HINT}")
+        log(f"WARNING: {message}")
+        return message
+
+    command = mesa_egl_install_command()
+    if command is None:
+        return warn("No EGL driver found and no apt-get, dnf or pacman to install Mesa.")
+    if os.geteuid() != 0:
+        if shutil.which("sudo") is None:
+            return warn("No EGL driver found and sudo is missing.")
+        command = ["sudo", *command]
+    log(f"install: no EGL driver found - installing Mesa with '{' '.join(command)}' ...")
+    try:
+        if not confirm_install("mesa", "Install Mesa EGL (needs sudo)?", "LUCY_MESA_AUTO_INSTALL",
+                               default=True):
+            return warn("Mesa EGL install declined.")
+        run_command(command)
+    except PrerequisiteError as exc:
+        return warn(f"Mesa EGL not installed: {exc.issues[0]['detail']}")
+    except subprocess.CalledProcessError as exc:
+        return warn(f"'{' '.join(command)}' failed (exit code {exc.returncode}).")
+    return None if has_egl_driver() else warn("Mesa was installed but no EGL driver is registered.")
 
 
 MSVC_WINGET_ID = "Microsoft.VisualStudio.2022.BuildTools"
@@ -956,7 +991,7 @@ def run_flow(
             raise NixLdError("Please enable `programs.nix-ld.enable = true;` in your NixOS configuration and rebuild your system before continuing. See README.md for details.")
 
     # After the nix-ld check: pixi global binaries need it on NixOS.
-    warnings = [w for w in [ensure_tmux(run_command, log)] if w]
+    warnings = [w for w in [ensure_tmux(run_command, log), ensure_egl_driver(modules, run_command, log)] if w]
 
     if not skip_build:
         ensure_msvc(run_command, log)

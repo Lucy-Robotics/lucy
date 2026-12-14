@@ -1,12 +1,17 @@
-name: E2E
+name: E2E full
 
-# Full workspace on 4 platforms (install, build, colcon test, launch, TUI and panel E2E
-# with the emulator backend) and the Windows installer end to end. Not run on PRs.
+# Everything: the full Pixi environment on 4 platforms (install, build, colcon test, launch, TUI and panel E2E
+# with the emulator backend), headless Gazebo on Linux and the Windows installer end to end.
+# Runs on PRs only when they change the Pixi environment, since a relock changes every package at once.
 #
 # `schedule` and `workflow_dispatch` only fire for workflows on the default branch (master).
 # master gets this file at the v0.4.0 release, so until then E2E runs on push only.
 
 on:
+  pull_request:
+    paths:
+      - pixi.lock
+      - pixi.toml
   schedule:
     - cron: "0 2 * * *"  # nightly; tests dev (see the checkout ref below)
   push:
@@ -48,6 +53,8 @@ jobs:
     env:
       DEV: "false"
       CI: "true"
+      # Windows ROS processes intermittently die with an access violation: print where.
+      PYTHONFAULTHANDLER: "1"
     steps:
       - uses: actions/checkout@v5
         with:
@@ -55,7 +62,7 @@ jobs:
 
       - uses: prefix-dev/setup-pixi@v0.11.3
         with:
-          pixi-version: latest
+          pixi-version: v0.86.0
           cache: ${{ matrix.pixi_platform != 'win-64' }}
           run-install: ${{ matrix.pixi_platform != 'win-64' }}
           environments: ${{ matrix.pixi_platform != 'win-64' && 'full' || '' }}
@@ -63,10 +70,22 @@ jobs:
 
       - name: "Windows: install the Pixi environment, retrying dropped downloads"
         if: matrix.pixi_platform == 'win-64'
+        timeout-minutes: 20
         shell: bash
         run: for i in 1 2 3; do pixi install --locked -e full && exit 0; sleep 30; done; exit 1
 
+      - name: Verify Pixi platform
+        shell: bash
+        run: |
+          got=$(pixi info --json | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('platform', ''))")
+          echo "pixi platform -> ${got} (expected ${{ matrix.pixi_platform }})"
+          if [ "${got}" != "${{ matrix.pixi_platform }}" ]; then
+            echo "::error::Pixi platform mismatch on ${{ matrix.runner }}"
+            exit 1
+          fi
+
       - name: Workspace unit tests
+        timeout-minutes: 10
         shell: bash
         run: pixi run -e full workspace-test
 
@@ -85,18 +104,22 @@ jobs:
         run: pixi run -e full firmware-setup
 
       - name: Build workspace (colcon)
+        timeout-minutes: 30
         shell: bash
         run: pixi run -e full ros-build
 
       - name: Install control panel (yarn)
+        timeout-minutes: 10
         shell: bash
         run: pixi run -e full panel-install
 
       - name: Run colcon tests
+        timeout-minutes: 15
         shell: bash
         run: pixi run -e full test-only
 
       - name: ROS doctor
+        timeout-minutes: 5
         shell: bash
         run: pixi run -e full doctor
 
@@ -140,16 +163,12 @@ jobs:
         id: e2e_so101
         if: runner.os == 'Windows'
         timeout-minutes: 15
-        env:
-          PYTHONFAULTHANDLER: "1"
         shell: bash
         run: pixi run -e full panel-e2e-test so_arm101_urdf
 
       - name: "Windows: control panel E2E through the launcher commands (InMoov, emulator)"
         if: runner.os == 'Windows' && (success() || steps.e2e_so101.outcome == 'failure')
         timeout-minutes: 15
-        env:
-          PYTHONFAULTHANDLER: "1"
         shell: bash
         run: pixi run -e full panel-e2e-test inmoov_urdf
 
@@ -167,9 +186,10 @@ jobs:
         shell: bash
         run: |
           for robot in inmoov_urdf so_arm101_urdf; do
-            [ -f "log/panel_e2e_${robot}.png" ] && mv "log/panel_e2e_${robot}.png" "log/${robot}-${{ matrix.pixi_platform }}.png"
+            if [ -f "log/panel_e2e_${robot}.png" ]; then
+              mv "log/panel_e2e_${robot}.png" "log/${robot}-${{ matrix.pixi_platform }}.png"
+            fi
           done
-          true
 
       - name: Upload the InMoov screenshot
         if: always()
@@ -187,12 +207,6 @@ jobs:
           archive: false
           if-no-files-found: ignore
 
-      - name: "Linux: control panel E2E on headless Gazebo (SO101)"
-        if: runner.os == 'Linux'
-        timeout-minutes: 15
-        shell: bash
-        run: pixi run panel-e2e-test so_arm101_urdf backend:=gazebo headless:=true
-
       - name: Upload the ROS logs of a failed run
         if: failure()
         uses: actions/upload-artifact@v7
@@ -201,27 +215,19 @@ jobs:
           path: ~/.ros/log
           if-no-files-found: ignore
 
-      - name: Verify Pixi platform
-        shell: bash
-        run: |
-          got=$(pixi info --json | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('platform', ''))")
-          echo "pixi platform -> ${got} (expected ${{ matrix.pixi_platform }})"
-          if [ "${got}" != "${{ matrix.pixi_platform }}" ]; then
-            echo "::error::Pixi platform mismatch on ${{ matrix.runner }}"
-            exit 1
-          fi
 
   windows-installer:
     name: "Windows: install Lucy from scratch with Lucy.exe, then drive the control panel"
     runs-on: windows-latest
     timeout-minutes: 150
     env:
+      PYTHONFAULTHANDLER: "1"
       LUCY_INSTALL_E2E: D:\Lucy
       PIXI_CACHE_DIR: D:\pixi-cache
       LUCY_INSTALL_E2E_SHOTS: C:\lucy-installer-e2e
       # Lucy.exe clones lucy at a branch it finds with `git ls-remote --heads`, so a tag
       # cannot be selected: tags are cut from master, which is what it installs then.
-      LUCY_INSTALL_E2E_BRANCH: ${{ github.event_name == 'schedule' && 'dev' || (startsWith(github.ref, 'refs/tags/') && 'master' || github.ref_name) }}
+      LUCY_INSTALL_E2E_BRANCH: ${{ github.event_name == 'schedule' && 'dev' || github.head_ref || (startsWith(github.ref, 'refs/tags/') && 'master' || github.ref_name) }}
     defaults:
       run:
         working-directory: apps/windows
@@ -266,4 +272,57 @@ jobs:
         with:
           name: installer-e2e-${{ github.run_attempt }}
           path: C:\lucy-installer-e2e
+          if-no-files-found: ignore
+
+  gazebo:
+    name: "Linux: control panel E2E on headless Gazebo (SO101)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      DEV: "false"
+      CI: "true"
+      PYTHONFAULTHANDLER: "1"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TEST_REF }}
+
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: v0.86.0
+          cache: true
+          environments: full
+          post-cleanup: false
+
+      # A GPU-less runner has no EGL vendor, so OGRE segfaults on the camera sensor without it.
+      - name: Mesa EGL for headless rendering
+        run: sudo apt-get update -qq && sudo apt-get install -y libegl-mesa0 libgl1-mesa-dri
+
+      - name: install.py (Pixi environment only)
+        run: python3 install.py --skip-build
+
+      - name: Firmware toolchain
+        run: pixi run -e full firmware-setup
+
+      - name: Build workspace (colcon)
+        timeout-minutes: 30
+        run: pixi run -e full build
+
+      - name: Install control panel (yarn)
+        timeout-minutes: 10
+        run: pixi run -e full panel-install
+
+      - name: Install the E2E browser
+        run: for i in 1 2 3; do pixi run -e full python -m playwright install --with-deps chromium && exit 0; sleep 30; done; exit 1
+
+      - name: Control panel E2E on headless Gazebo (SO101)
+        timeout-minutes: 15
+        run: pixi run -e full panel-e2e-test so_arm101_urdf backend:=gazebo headless:=true
+
+      - name: Upload the ROS logs of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ros-logs-gazebo
+          path: ~/.ros/log
           if-no-files-found: ignore

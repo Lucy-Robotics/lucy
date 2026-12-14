@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CI smoke: tmux + pixi-wrapped core (headless sim) and control panel.
+# CI smoke: tmux + pixi-wrapped core (emulator) and control panel.
 # Exercises the same tmux/pixi paths as launcher apply_changes without the TUI.
 set -euo pipefail
 
@@ -26,7 +26,7 @@ tmux start-server
 tmux kill-session -t "$TMUX_SESSION" 2>/dev/null || true
 tmux new-session -d -s "$TMUX_SESSION" -n Lucy 'sleep 300'
 
-pixi run -- python3 <<'PY'
+pixi run -e "$(python3 installer/module_selection.py env)" -- python3 <<'PY'
 import os
 
 os.chdir(os.environ["LUCY_WS_ROOT"])
@@ -40,11 +40,13 @@ load_workspace_env()
 
 core_cmd = (
     "ros2 launch lucy_bringup lucy.launch.py "
-    "robot_package:=inmoov_urdf backend:=gazebo headless:=true"
+    "robot_package:=inmoov_urdf backend:=emulator"
 )
 run_shell_command(_tmux_new_pixi_window("core", core_cmd, remain_on_exit=True))
 run_shell_command(
-    _tmux_new_pixi_window("control_panel", "pixi run panel-dev", remain_on_exit=True)
+    _tmux_new_pixi_window(
+        "control_panel", f"pixi run -e {os.environ['PIXI_ENVIRONMENT_NAME']} panel-dev", remain_on_exit=True
+    )
 )
 PY
 
@@ -68,7 +70,7 @@ wait_for() {
 wait_for '[r]osbridge_websocket' 'rosbridge' 180
 wait_for '[v]ite' 'control panel (vite)' 180
 
-pixi run -- python3 <<'PY'
+pixi run -e "$(python3 installer/module_selection.py env)" -- python3 <<'PY'
 import os
 
 os.chdir(os.environ["LUCY_WS_ROOT"])

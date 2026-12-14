@@ -94,7 +94,7 @@ if ! command -v pixi &>/dev/null; then
   {
     echo "pixi not found (looked in ~/.pixi/bin and PATH)."
     echo "Run:  python3 install.py   which installs pixi, or install it by hand:"
-    echo "      curl -fsSL https://pixi.sh/install.sh | bash"
+    echo "      curl -fsSL https://pixi.sh/install.sh | PIXI_VERSION=0.86.0 bash"
   } >&2
   exit 1
 fi

@@ -48,7 +48,9 @@ Examples::
 
 """
 
+import os
 from pathlib import Path
+import sys
 
 from ament_index_python.packages import (
     get_package_share_directory,
@@ -86,6 +88,11 @@ BACKENDS = ("emulator", "gazebo", "hardware")
 BRIDGES = ("host", "mcu_bridge")
 # Highest ROS_DOMAIN_ID that stays clear of ephemeral ports on every platform.
 MAX_DOMAIN_ID = 101
+EGL_VENDOR_DIRS = (
+    "/etc/glvnd/egl_vendor.d",
+    "/usr/share/glvnd/egl_vendor.d",
+    "/run/opengl-driver/share/glvnd/egl_vendor.d",
+)
 _TRUE = ("true", "1", "yes")
 _FALSE = ("false", "0", "no")
 
@@ -196,6 +203,17 @@ def _resolve_robot_paths(context):
     return actions
 
 
+def _has_egl_driver() -> bool:
+    if not sys.platform.startswith("linux") or os.environ.get(
+        "__EGL_VENDOR_LIBRARY_FILENAMES"
+    ):
+        return True
+    return any(
+        Path(directory).is_dir() and any(Path(directory).glob("*.json"))
+        for directory in EGL_VENDOR_DIRS
+    )
+
+
 def _flag(context, name: str) -> bool:
     value = LaunchConfiguration(name).perform(context).strip().lower()
     if value in _TRUE:
@@ -256,6 +274,13 @@ def launch_settings(context) -> dict:
             raise RuntimeError(
                 "lucy.launch.py: rviz:=true needs RViz, run `lucy add ros_gui`."
             ) from None
+    if _flag(context, "headless") and not _has_egl_driver():
+        raise RuntimeError(
+            "lucy.launch.py: headless:=true Gazebo renders through a system EGL "
+            "driver and none is installed. Install Mesa: sudo apt install "
+            "libegl-mesa0 libgl1-mesa-dri (or: sudo dnf install mesa-libEGL "
+            "mesa-dri-drivers / sudo pacman -S mesa)."
+        )
     bridge = ""
     if backend == "hardware":
         declared = load_robot_launch_defaults(_robot_root(robot_package))
