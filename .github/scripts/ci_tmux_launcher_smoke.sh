@@ -44,9 +44,7 @@ core_cmd = (
 )
 run_shell_command(_tmux_new_pixi_window("core", core_cmd, remain_on_exit=True))
 run_shell_command(
-    _tmux_new_pixi_window(
-        "control_panel", f"pixi run -e {os.environ['PIXI_ENVIRONMENT_NAME']} panel-dev", remain_on_exit=True
-    )
+    _tmux_new_pixi_window("control_panel", "pixi run panel-dev", remain_on_exit=True)
 )
 PY
 
