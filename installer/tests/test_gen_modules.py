@@ -104,8 +104,9 @@ def test_manifests_become_features_environments_and_modules_json(tmp_path):
     assert by_id["core"]["description"] == "The essential packages." and by_id["core"]["module_type"] == "core"
     assert by_id["teleop"] == {
         "id": "teleop", "name": "teleop", "description": "", "module_type": "addon", "requires": ["core", "gazebo"],
-        "when": {}, "default": True, "packages": [], "panel": True, "pixi_feature": False, "e2e": None,
+        "when": {}, "default": True, "packages": [], "panel": True, "pixi_feature": False, "e2e": None, "path": "modules/addons/teleop",
     }
+    assert by_id["core"]["path"] == "modules/core" and by_id["bridge"]["path"] == "modules/backends/hardware/firmwares/bridge"
     assert by_id["arm"]["description"] == "An arm." and by_id["arm"]["module_type"] == "robot"
     assert by_id["arm"]["when"] == {"hardware": ["bridge"]}
     assert by_id["bridge"]["module_type"] == "firmware" and by_id["bridge"]["requires"] == ["bus", "core", "hardware"]
@@ -226,3 +227,14 @@ def test_a_robot_requires_with_hardware_the_bridge_and_board_firmwares_of_its_co
                 needed |= {BOARD_FIRMWARE[c] for c in re.findall(r"^\s*board_class:\s*(\w+)", yaml.read_text(), re.M)}
         needed.discard(None)
         assert needed <= set(module_selection.resolve([robot, "hardware"], catalog)), robot
+
+
+def test_units_tables_are_allowed_and_stay_out_of_pixi_toml(tmp_path):
+    gen = _fixture_module()
+    repo = _repo(tmp_path)
+    (repo / "modules" / "addons" / "video_stream" / "module.toml").write_text(
+        '[pixi.dependencies]\ngst = "*"\n\n[units.camera]\ntype = "service"\nexec = ["camera"]\n')
+    out = {p.name: text for p, text in gen.outputs(repo).items()}
+    pixi = tomllib.loads(out["pixi.toml"])
+    assert pixi["feature"]["video_stream"] == {"dependencies": {"gst": "*"}}
+    assert "units" not in out["pixi.toml"]

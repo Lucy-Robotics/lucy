@@ -43,6 +43,7 @@ jobs:
       mesh_tools: ${{ github.event_name != 'pull_request' || steps.filter.outputs.mesh_tools }}
       meshes: ${{ github.event_name != 'pull_request' || steps.filter.outputs.meshes }}
       windows_app: ${{ github.event_name != 'pull_request' || steps.filter.outputs.windows_app }}
+      lucyd: ${{ github.event_name != 'pull_request' || steps.filter.outputs.lucyd }}
     steps:
       - uses: actions/checkout@v5
       - uses: dorny/paths-filter@v3
@@ -114,6 +115,9 @@ jobs:
               - apps/windows/**
               - version.txt
               - .github/scripts/ci_pack_lucy_exe.ps1
+            lucyd:
+              - *shared
+              - apps/lucyd/**
 
   ros:
     name: ROS packages (build + colcon test)
@@ -443,10 +447,34 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  lucyd:
+    name: lucyd (fmt, clippy, test, ${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.lucyd == 'true'
+    # Both OSes: process/unix.rs and process/windows.rs each build on one only.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash  # Windows defaults to pwsh
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup component add rustfmt clippy
+      # Same as `pixi run lucyd-test`.
+      - run: cargo fmt --all --manifest-path apps/lucyd/Cargo.toml -- --check
+      - run: cargo clippy --manifest-path apps/lucyd/Cargo.toml --workspace --all-targets -- -D warnings
+      - run: cargo test --manifest-path apps/lucyd/Cargo.toml --workspace
+
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, ros, ros-coverage, workspace, lint, panel, panel-coverage, firmware, firmware-coverage, firmware-host-os, firmware-windows, mesh-tools, meshes, windows-app]
+    needs: [changes, ros, ros-coverage, workspace, lint, panel, panel-coverage, firmware, firmware-coverage, firmware-host-os, firmware-windows, mesh-tools, meshes, windows-app, lucyd]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed or was skipped

@@ -13,6 +13,7 @@ ros-jazzy-simulation-interfaces = "*"
 ros-jazzy-backward-ros = "*"
 # Robot descriptions are xacro; Gazebo used to bring it in.
 ros-jazzy-xacro = "*"
+ros-jazzy-joint-state-publisher = "*"
 pyyaml = "*"
 jinja2 = "*"
 
@@ -35,9 +36,6 @@ env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFL
 
 [pixi.target.win-64.dependencies]
 libblas = { version = "*", build = "*openblas" }
-# Stands in for joint_state_broadcaster when no controller publishes /joint_states.
-# joint_state_publisher supplies it from the URDF (viewer only, not driveable).
-ros-jazzy-joint-state-publisher = "*"
 # 0.17.x imports em.OVERRIDE_OPT and cannot load extensions against empy 4.
 colcon-core = ">=0.19"
 colcon-defaults = ">=0.2.8,<0.3"
@@ -55,3 +53,41 @@ colcon-recursive-crawl = ">=0.2.3,<0.3"
 colcon-ros = ">=0.5.0,<0.6"
 colcon-ros-domain-id-coordinator = ">=0.2.1,<0.3"
 colcon-test-result = ">=0.3.8,<0.4"
+
+[units."urdf@"]
+type = "oneshot"
+description = "Expand the robot xacro into a URDF file (keeps its ros2_control hardware plugin)"
+exec = ["python", "-m", "lucy_config_generator.robot_urdf", "%w/robots/%i", "%t/%i/robot.urdf", "--backend", "mock"]
+before = ["core.rsp@%i", "core.jsp@%i"]
+
+[units."rsp@"]
+type = "service"
+description = "robot_state_publisher on the expanded URDF"
+exec = ["ros2", "run", "robot_state_publisher", "robot_state_publisher", "%t/%i/robot.urdf"]
+restart = "on-failure"
+restart_sec = 2
+
+[units."jsp@"]
+type = "service"
+description = "joint_state_publisher, /joint_states from the URDF (viewer only)"
+exec = ["ros2", "run", "joint_state_publisher", "joint_state_publisher", "%t/%i/robot.urdf"]
+after = ["core.rsp@%i"]
+restart = "on-failure"
+restart_sec = 2
+
+[units.rosbridge]
+type = "service"
+description = "rosbridge WebSocket for the panel"
+exec = ["ros2", "launch", "rosbridge_server", "rosbridge_websocket_launch.xml",
+        "address:=127.0.0.1", "port:=9090", "default_call_service_timeout:=60.0",
+        "max_message_size:=50000000", "call_services_in_new_thread:=true",
+        "send_action_goals_in_new_thread:=true"]
+ready = { tcp = 9090, timeout = 60 }
+restart = "on-failure"
+restart_sec = 2
+
+[units."emulator@"]
+type = "target"
+description = "Robot description and joint states without hardware"
+requires = ["core.urdf@%i", "core.rsp@%i", "core.jsp@%i"]
+wants = ["core.rosbridge"]
