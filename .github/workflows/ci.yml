@@ -25,6 +25,8 @@ env:
     common/communication common/core drivers/feetech common/host drivers/pwm
     drivers/pwm-servo common/security drivers/serial common/telemetry
     firmwares/host firmwares/mcu_bridge
+  # Crates with no code to instrument: llvm-cov fails on them, cargo test runs.
+  FIRMWARE_UNCOVERED_PACKAGES: drivers/pwm
 
 jobs:
   changes:
@@ -239,6 +241,12 @@ jobs:
           set -e
           mkdir -p "$GITHUB_WORKSPACE/coverage"
           for pkg in $FIRMWARE_HOST_PACKAGES; do
+            case " $FIRMWARE_UNCOVERED_PACKAGES " in
+              *" $pkg "*)
+                cargo test --manifest-path "$pkg/Cargo.toml"
+                continue
+                ;;
+            esac
             cargo llvm-cov --manifest-path "$pkg/Cargo.toml" --cobertura \
               --output-path "$GITHUB_WORKSPACE/coverage/${pkg//\//_}.xml"
           done
