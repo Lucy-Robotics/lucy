@@ -61,26 +61,28 @@ class SessionStatusMixin:
             )
 
     def _record(self) -> None:
+        """Record every joint's travel while one is swept: moving the arm explores them all."""
         if self._recording is None:
             return
-        joint = self._joint(self._recording)
+        for joint in self._joints:
+            self._record_joint(joint)
+
+    def _record_joint(self, joint: dict) -> None:
+        name = joint["name"]
         tick = self._ticks(joint["id"])
         if tick is None:
             return
-        jumped = (
-            self._last_tick is not None
-            and abs(tick - self._last_tick) > WRAP_JUMP_TICKS
-        )
-        if jumped:
-            self._range = None
-            if not joint.get("full_turn"):
+        last = self._last_ticks.get(name)
+        if last is not None and abs(tick - last) > WRAP_JUMP_TICKS:
+            self._ranges.pop(name, None)
+            if name == self._recording and not joint.get("full_turn"):
                 self._warnings.append(
-                    f"{joint['name']} passed the encoder's wrap point, more than half a turn "
+                    f"{name} passed the encoder's wrap point, more than half a turn "
                     "from the mid pose. Return it to the mid pose and sweep again."
                 )
-        self._last_tick = tick
-        lo, hi = self._range or (tick, tick)
-        self._range = [min(lo, tick), max(hi, tick)]
+        self._last_ticks[name] = tick
+        lo, hi = self._ranges.get(name) or (tick, tick)
+        self._ranges[name] = [min(lo, tick), max(hi, tick)]
 
     def health(self) -> list[dict]:
         """Every check, so the panel can show what to fix."""

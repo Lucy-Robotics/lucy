@@ -66,6 +66,7 @@ class SessionLifecycleMixin:
         self._new = reply["new"]
         self._mid_check_in = MID_CHECK_POLLS
         self._phase = JOINTS
+        self._clear_sweep()  # ticks before homing were in the old frame
         self._record_next()
         self._journal()
 

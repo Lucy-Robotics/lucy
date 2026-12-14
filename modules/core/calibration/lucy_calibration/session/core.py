@@ -61,8 +61,9 @@ class Session(
         self._accepted: dict[str, list[int]] = {}
         self._preset = ""
         self._recording: str | None = None
-        self._range: list[int] | None = None
-        self._last_tick: int | None = None
+        # Every joint's travel so far, recorded while any one of them is swept.
+        self._ranges: dict[str, list[int]] = {}
+        self._last_ticks: dict[str, int] = {}
         self._mid_check_in = 0
         self._polls = 0
 
