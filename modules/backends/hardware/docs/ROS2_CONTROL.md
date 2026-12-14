@@ -3,11 +3,11 @@
 ROS 2 **Jazzy**. Hardware plugin, f32 SHM contract, YAML, and launch. URDF / xacro blocks live in the active robot package (`inmoov_urdf` / `inmoov_i2_urdf` / `so_arm101_urdf` under `modules/robots/`); plugin binary in **`lucy_ros2_control`**.
 
 **Related:**
-- Pipeline / SHM: [`architecture/pipeline_shm.md`](architecture/pipeline_shm.md)
-- Firmware paths: [`modules/backends/hardware/docs/architecture/firmware.md`](../../modules/backends/hardware/docs/architecture/firmware.md)
-- Control panel: [`control_panel/docs/architecture/overview.md`](../../control_panel/docs/architecture/overview.md)
-- System overview: [`docs/architecture/overview.md`](../architecture/overview.md)
-- [`DEVELOPER.md`](DEVELOPER.md)
+- Pipeline / SHM: [`docs/core/architecture/pipeline_shm.md`](../../../../docs/core/architecture/pipeline_shm.md)
+- Firmware paths: [`modules/backends/hardware/docs/architecture/firmware.md`](architecture/firmware.md)
+- Control panel: [`control_panel/docs/architecture/overview.md`](../../../../control_panel/docs/architecture/overview.md)
+- System overview: [`docs/architecture/overview.md`](../../../../docs/architecture/overview.md)
+- [`DEVELOPER.md`](../../../../docs/core/DEVELOPER.md)
 
 ---
 
@@ -33,7 +33,7 @@ Clients talk to **controllers**, not microcontrollers. On Lucy, the plugin write
 
 ## 3. Data flow
 
-No micro-ROS; no `/actuators/*` command topics for actuation. Detail in [`architecture/pipeline_shm.md`](architecture/pipeline_shm.md).
+No micro-ROS; no `/actuators/*` command topics for actuation. Detail in [`architecture/pipeline_shm.md`](../../../docs/core/architecture/pipeline_shm.md).
 
 `joint_state_broadcaster` is a **controller** under `controller_manager` (not a child of the HI). It publishes `/joint_states` from HI **state interfaces**.
 
@@ -115,8 +115,8 @@ Needs active controllers, `ros2_control_node` with `LucySystemHardware` (or Gaze
 
 | Path | Purpose |
 |------|---------|
-| `modules/core/ros2_control/src/lucy_system.cpp` | HI plugin |
-| `modules/core/ros2_control/src/include/shared_memory_channel.hpp` | f32 SHM layout |
+| `modules/backends/hardware/ros2_control/src/lucy_system.cpp` | HI plugin |
+| `modules/backends/hardware/ros2_control/src/include/shared_memory_channel.hpp` | f32 SHM layout |
 | Generator templates | xacro / board YAML / controllers |
 | `modules/backends/hardware/` | RP2040 Servo2040 + host Feetech |
 
@@ -124,4 +124,4 @@ Needs active controllers, `ros2_control_node` with `LucySystemHardware` (or Gaze
 
 ## 9. Config pipeline
 
-VALIDATE → GENERATE (always) → optional BUILD/FLASH → RELOAD. See [`architecture/pipeline_shm.md`](architecture/pipeline_shm.md).
+VALIDATE → GENERATE (always) → optional BUILD/FLASH → RELOAD. See [`architecture/pipeline_shm.md`](../../../docs/core/architecture/pipeline_shm.md).

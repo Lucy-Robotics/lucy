@@ -33,7 +33,7 @@ The flash phase of `lucy_config_pipeline` needs USB access to the Pico: see [con
 | Doc | Contents |
 |-----|----------|
 | [docs/core/DEVELOPER.md](../../docs/core/DEVELOPER.md) | Package internals and extension checklist |
-| [docs/core/ROS2_CONTROL.md](../../docs/core/ROS2_CONTROL.md) | ros2_control on Lucy (`LucySystemHardware`, topics, launches) |
+| [modules/backends/hardware/docs/ROS2_CONTROL.md](../backends/hardware/docs/ROS2_CONTROL.md) | ros2_control on Lucy (`LucySystemHardware`, topics, launches) |
 | [docs/core/architecture/](../../docs/core/architecture/) | Config pipeline and shared-memory charts |
 | [bringup/README.md](bringup/README.md) | Launch arguments, devices, tmux helpers |
 | Each package README | Package details |

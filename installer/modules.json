@@ -14,8 +14,7 @@
         "lucy_config_generator",
         "lucy_config_pipeline",
         "lucy_control_supervisor",
-        "lucy_msgs",
-        "lucy_ros2_control"
+        "lucy_msgs"
       ],
       "panel": false,
       "pixi_feature": true,
@@ -45,14 +44,16 @@
     {
       "id": "hardware",
       "name": "hardware",
-      "description": "Rust firmware and host bridges for the hardware backend of Lucy (`backend:=hardware`): the host bridges read the `f32` radian commands that `LucySystemHardware` writes to shared memory and drive the servos, directly over USB serial or through a microcontroller board. Architecture: [docs/architecture/firmware.md](docs/architecture/firmware.md).",
+      "description": "Robot-agnostic ros2_control hardware plugin for Lucy micro-ROS actuator boards.",
       "module_type": "backend",
       "requires": [
         "core"
       ],
       "when": {},
       "default": false,
-      "packages": [],
+      "packages": [
+        "lucy_ros2_control"
+      ],
       "panel": false,
       "pixi_feature": true,
       "e2e": null
