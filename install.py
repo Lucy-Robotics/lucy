@@ -52,6 +52,7 @@ from host.unlinked_write import write_text_unlinked  # noqa: E402
 from macos import linker as macos_linker  # noqa: E402
 from legacy_config import move_legacy_config  # noqa: E402
 import module_selection  # noqa: E402
+import local_environment  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent  # repo root: pixi.toml, .env, build/install/log
 
@@ -1012,6 +1013,10 @@ def run_flow(
 
     if mode == "repair":
         log("Repair: re-solving Pixi lock (pixi lock) ...")
+        pixi_run(root, ["lock"], run_command)
+
+    if env == module_selection.LOCAL and local_environment.ensure(root, module_selection.local_features(modules, cat)):
+        log("Pixi lock (environment local: the selected modules' features) ...")
         pixi_run(root, ["lock"], run_command)
 
     pixi_install(root, run_command, log, env)

@@ -67,12 +67,32 @@ def parse_list(text: str) -> List[str]:
     return [part.strip() for part in text.split(",") if part.strip()]
 
 
+FULL = "full"
+LOCAL = "local"
+
+
+def _needed_features(selected: Iterable[str], cat: dict) -> set:
+    return {m["id"] for m in cat["modules"] if m["pixi_feature"] and m["id"] in set(selected)}
+
+
 def environment(selected: Iterable[str], cat: dict) -> str:
-    """The smallest Pixi environment holding the Pixi feature of every selected module."""
+    """The smallest Pixi environment holding the Pixi feature of every selected module.
+
+    `local` (see local_environment.py) when only `full` holds them but the selection needs less."""
     if os.environ.get("LUCY_PIXI_ENV"):
         return os.environ["LUCY_PIXI_ENV"]
-    needed = {m["id"] for m in cat["modules"] if m["pixi_feature"] and m["id"] in set(selected)}
-    return next(e["name"] for e in cat["environments"] if needed <= set(e["features"]))
+    needed = _needed_features(selected, cat)
+    env = next(e for e in cat["environments"] if needed <= set(e["features"]))
+    if env["name"] == FULL and needed != _needed_features(module_ids(cat), cat):
+        return LOCAL
+    return env["name"]
+
+
+def local_features(selected: Iterable[str], cat: dict) -> List[str]:
+    """`minimal`'s module features and the selection's, in `full`'s order, then the base features."""
+    features = {e["name"]: e["features"] for e in cat["environments"]}
+    wanted = set(features["minimal"]) | _needed_features(selected, cat)
+    return [f for f in features[FULL] if f in wanted] + cat.get("base_features", [])
 
 
 def choosable(cat: dict) -> List[str]:
