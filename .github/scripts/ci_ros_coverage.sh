@@ -33,6 +33,7 @@ packages=(
   "device_camera modules/addons/device_camera/ros launch"
   "eye_leds modules/addons/eye_leds/ros lucy_eye_leds"
   "kinematics modules/addons/kinematics/ros lucy_kinematics"
+  "hardware_discovery modules/addons/hardware_discovery/ros lucy_hardware_discovery"
 )
 
 reports="$ROOT/build/coverage_reports"
