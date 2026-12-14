@@ -88,7 +88,9 @@ def test_manifests_become_features_environments_and_modules_json(tmp_path):
     assert pixi["target"]["unix"]["activation"] == {"scripts": []}
     assert "stale" not in out["pixi.toml"] and "# keep me" in out["pixi.toml"]
     envs = pixi["environments"]
-    assert list(envs) == ["minimal", "default", "full"]
+    assert list(envs) == ["minimal", "default", "full", "minimal-e2e"]
+    minimal = envs["minimal"]["features"]
+    assert envs["minimal-e2e"]["features"] == [minimal[0], "e2e", *minimal[1:]]
     assert envs["minimal"]["features"][:2] == ["core", "build"]
     assert envs["default"]["features"][:3] == ["core", "hardware", "video_stream"]
     assert envs["full"]["features"][:3] == ["core", "gazebo", "hardware"]

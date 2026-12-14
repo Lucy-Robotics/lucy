@@ -30,6 +30,7 @@ SKIP_DIRS = {".git", ".pixi", "build", "install", "log", "node_modules"}
 DEFAULT_MODULES = Path("workspace/config/default_modules.json")
 BASE_FEATURES = ["build", "panel", "dev", "launcher"]
 FULL_ONLY_FEATURES = ["e2e"]
+TEST_ENVIRONMENTS = {"minimal-e2e": "minimal"}
 ENVIRONMENTS = {"minimal": ["cli"], "default": ["cli", "hardware"]}
 PROFILES = {"minimal": ["so_arm101_urdf"], "default": ["hardware"], "default_inmoov": ["inmoov_urdf", "hardware"]}
 SOLVE_GROUP = "lucy"
@@ -155,8 +156,12 @@ def environments(modules: list[dict]) -> dict[str, list[str]]:
 def pixi_block(modules: list[dict]) -> str:
     parts = [feature_block(m) for m in modules if m["pixi_feature"]]
     env_lines = ["[environments]"]
-    for name, ids in environments(modules).items():
+    envs = environments(modules)
+    for name, ids in envs.items():
         features = ", ".join(f'"{f}"' for f in [*ids, *(FULL_ONLY_FEATURES if name == "full" else []), *BASE_FEATURES])
+        env_lines.append(f'{name} = {{ features = [{features}], solve-group = "{SOLVE_GROUP}" }}')
+    for name, base in TEST_ENVIRONMENTS.items():
+        features = ", ".join(f'"{f}"' for f in [*envs[base], *FULL_ONLY_FEATURES, *BASE_FEATURES])
         env_lines.append(f'{name} = {{ features = [{features}], solve-group = "{SOLVE_GROUP}" }}')
     return "\n".join([BEGIN, *parts, "\n".join(env_lines), END]) + "\n"
 

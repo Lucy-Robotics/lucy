@@ -261,4 +261,5 @@ gstreamer = "*"
 minimal = { features = ["core", "cli", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 default = { features = ["core", "hardware", "cli", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 full = { features = ["core", "gazebo", "hardware", "cli", "ros_gui", "video_stream", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
+minimal-e2e = { features = ["core", "cli", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 # <<< generated
