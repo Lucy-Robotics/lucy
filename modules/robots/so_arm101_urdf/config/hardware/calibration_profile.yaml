@@ -14,6 +14,5 @@ joints:
     motor: gripper
     id: 6
     min_span: 1050
-    # Written with the limits on apply, as LeRobot does: the gripper must not burn out squeezing.
-    # Torque in 0.1 % of stall, current in 6.5 mA steps, overload in %.
+    # Keeps the gripper from burning out when it squeezes, as in LeRobot.
     protection: {max_torque: 500, protection_current: 250, overload_torque: 25}
