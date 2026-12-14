@@ -23,8 +23,10 @@ def declares_controller_manager(controllers_yaml_path: Path) -> bool:
     return isinstance(_load(controllers_yaml_path).get("controller_manager"), dict)
 
 
-def torque_enable_controllers(controllers_yaml_path: Path) -> list[tuple[str, int]]:
-    found: list[tuple[str, int]] = []
+def torque_enable_controllers(
+    controllers_yaml_path: Path,
+) -> list[tuple[str, list[str]]]:
+    found: list[tuple[str, list[str]]] = []
     for name, body in _load(controllers_yaml_path).items():
         if not isinstance(body, dict):
             continue
@@ -34,7 +36,7 @@ def torque_enable_controllers(controllers_yaml_path: Path) -> list[tuple[str, in
         if params.get("interface_name") != TORQUE_ENABLE_INTERFACE:
             continue
         joints = params.get("joints") or []
-        found.append((str(name), len(joints)))
+        found.append((str(name), [str(j) for j in joints]))
     return found
 
 
@@ -50,7 +52,7 @@ def controllers_to_spawn(
     names = [name for name in cm_params.keys() if name != "update_rate"]
     if not include_torque_enable:
         torque_names = {
-            name for name, _count in torque_enable_controllers(controllers_yaml_path)
+            name for name, _joints in torque_enable_controllers(controllers_yaml_path)
         }
         names = [name for name in names if name not in torque_names]
     if JOINT_STATE_BROADCASTER in names:

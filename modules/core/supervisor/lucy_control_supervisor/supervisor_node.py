@@ -147,11 +147,15 @@ class ControlSupervisorNode(
             StackRunner.LIST_CONTROLLERS_SERVICE,
             callback_group=self._service_group,
         )
-        # name -> (publisher, joint count). Filled after the torque controllers spawn.
+        # name -> (publisher, joint names). Filled after the torque controllers spawn.
         self._torque_pubs: dict[str, tuple] = {}
         self._torque_enabled = False
+        self._disabled_joints: frozenset[str] = frozenset()
         self.create_subscription(
             String, self.ACTIVE_CLIENT_TOPIC, self._on_active_client, latched_qos
+        )
+        self.create_subscription(
+            String, self.DISABLED_JOINTS_TOPIC, self._on_disabled_joints, latched_qos
         )
         self._publish_state()
         self._tick_timer = self.create_timer(
