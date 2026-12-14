@@ -19,7 +19,7 @@ export const robotLabel = (robotPackage: string): string => ROBOT_LABELS[robotPa
 
 // shortcut: the supply limit lives here until we decide where robot power limits belong.
 const ROBOT_MAX_CURRENT_A: Record<string, number> = {
-    so_arm101_urdf: 5,
+    so_arm101_urdf: 3,
 };
 
 /** Current the robot's supply can give, in A, or null when the robot sets none. */
