@@ -98,7 +98,7 @@ export default defineConfig(({ mode }) => {
     server: {
       fs: { allow: [".", "../addons"] },
       https,
-      host: true,
+      host: "127.0.0.1",
       allowedHosts,
       port,
       hmr: https
