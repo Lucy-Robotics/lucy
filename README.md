@@ -133,6 +133,7 @@ More addons, such as poses, sensors and video streaming, are in [modules/addons]
 | [InMoov](modules/robots/inmoov_urdf/README.md) | Experimental |
 | [InMoov i2](modules/robots/inmoov_i2_urdf/README.md) | Experimental |
 | [Zeroth BRIDGE](modules/robots/zeroth_bridge_urdf/README.md) | WIP, emulator only |
+| [Unitree G1](modules/robots/unitree_g1_urdf/README.md) | WIP, emulator and Gazebo only |
 
 Your robot is not in the list? [Add it](docs/adding_robot_packages.md).
 

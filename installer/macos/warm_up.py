@@ -9,7 +9,7 @@ import tempfile
 import time
 from pathlib import Path
 
-ROBOT_PACKAGES = ("so_arm101_urdf", "inmoov_urdf", "inmoov_i2_urdf", "zeroth_bridge_urdf")
+ROBOT_PACKAGES = ("so_arm101_urdf", "inmoov_urdf", "inmoov_i2_urdf", "zeroth_bridge_urdf", "unitree_g1_urdf")
 WARM_UP_DOMAIN_ID = "101"
 READY_TIMEOUT_S = 600
 STOP_TIMEOUT_S = 30
