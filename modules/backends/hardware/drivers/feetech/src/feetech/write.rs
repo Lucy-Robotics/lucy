@@ -46,7 +46,7 @@ impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
             let offset = count * SYNC_WRITE_CHUNK_LEN;
             payload[offset..offset + SYNC_WRITE_CHUNK_LEN].copy_from_slice(&[
                 cfg.id,
-                GOAL_ACCELERATION,
+                self.goal_acceleration,
                 pos_l,
                 pos_h,
                 time_l,

@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { overCurrent, robotMaxCurrent } from '../src/Utils/robotPackages.ts';
 
-test('the SO-101 supply limit is 5 A, other robots set none', () => {
-    assert.equal(robotMaxCurrent('so_arm101_urdf'), 5);
+test('the SO-101 supply limit is 3 A, other robots set none', () => {
+    assert.equal(robotMaxCurrent('so_arm101_urdf'), 3);
     assert.equal(robotMaxCurrent('inmoov_urdf'), null);
 });
 
