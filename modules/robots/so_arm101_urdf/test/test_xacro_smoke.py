@@ -95,3 +95,14 @@ def test_xacro_gazebo_mode(generated):
     )
     assert r.returncode == 0, r.stderr + r.stdout
     assert "gz_ros2_control" in r.stdout or "GazeboSimSystem" in r.stdout
+
+
+def test_end_effector_is_fixed_to_the_gripper():
+    import xml.etree.ElementTree as ET
+
+    r = _xacro(_package_root(), "use_gazebo_sim:=false")
+    assert r.returncode == 0, r.stderr + r.stdout
+    joint = ET.fromstring(r.stdout).find("joint[@name='end_effector_joint']")
+    assert joint is not None and joint.get("type") == "fixed"
+    assert joint.find("parent").get("link") == "gripper"
+    assert joint.find("child").get("link") == "end_effector"
