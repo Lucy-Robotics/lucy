@@ -106,3 +106,25 @@ def test_save_selection_replaces_unwritable_file(monkeypatch, tmp_path):
     config.save_selection({"core", "robot_b"}, 0)
 
     assert config.load_selection() == {"core", "robot_b"}
+
+
+def test_without_so_arm101_the_first_robot_is_picked(monkeypatch):
+    from launcher.apply import default_robot_selection
+
+    state = _state(monkeypatch)
+    state.get_by_id("core").selected = True
+    default_robot_selection(state)
+    assert [p.id for p in state.packages if p.requires_pkg and p.selected] == ["robot_a"]
+
+
+def test_so_arm101_stays_the_default_when_installed(monkeypatch):
+    from launcher.apply import default_robot_selection
+
+    monkeypatch.setitem(CONFIG, "packages", CONFIG["packages"] + [
+        {"id": "robot_so_arm101", "name": "SO-ARM101", "type": "modifier", "dependencies": ["core"],
+         "conflicts": [], "command": "robot_package:=so_arm101_urdf", "requires_pkg": "so_arm101_urdf"},
+    ])
+    state = _state(monkeypatch)
+    state.get_by_id("core").selected = True
+    default_robot_selection(state)
+    assert [p.id for p in state.packages if p.requires_pkg and p.selected] == ["robot_so_arm101"]
