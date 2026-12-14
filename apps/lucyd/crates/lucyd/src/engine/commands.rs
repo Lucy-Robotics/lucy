@@ -115,7 +115,7 @@ impl Engine {
         }
     }
 
-    fn accepting(&self) -> Result<(), String> {
+    pub(super) fn accepting(&self) -> Result<(), String> {
         match self.phase {
             DaemonPhase::ShuttingDown => Err("lucyd is shutting down".into()),
             _ => Ok(()),
