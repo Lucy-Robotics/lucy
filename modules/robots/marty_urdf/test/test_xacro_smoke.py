@@ -15,6 +15,7 @@
 
 """Generate URDF with xacro (no Gazebo / ROS nodes). Uses install share when available."""
 from pathlib import Path
+import xml.etree.ElementTree as ET
 
 import pytest
 import yaml
@@ -23,6 +24,18 @@ from xacro_helper import run_xacro
 
 _PKG = "marty_urdf"
 _ENTRY = "marty.urdf.xacro"
+TAGGED_FIXED_LINKS = {
+    "side_panel_left": "arm_servo_gear_left_joint",
+    "side_panel_right": "arm_servo_gear_right_joint",
+    "hip_left": "leg_left_thigh_joint",
+    "hip_right": "leg_right_thigh_joint",
+    "leg_left_twist_upper": "leg_left_twist_joint",
+    "leg_right_twist_upper": "leg_right_twist_joint",
+    "leg_left_knee_lower": "leg_left_shin_joint",
+    "leg_right_knee_lower": "leg_right_shin_joint",
+    "hand_left": "arm_servo_gear_left_joint",
+    "hand_right": "arm_servo_gear_right_joint",
+}
 
 
 def _package_root() -> Path:
@@ -105,3 +118,24 @@ def test_xacro_gazebo_mode(generated):
     )
     assert r.returncode == 0, r.stderr + r.stdout
     assert "gz_ros2_control" in r.stdout or "GazeboSimSystem" in r.stdout
+
+
+def _expanded_urdf() -> str:
+    r = _xacro(_package_root(), "use_gazebo_sim:=false")
+    assert r.returncode == 0, r.stderr + r.stdout
+    return r.stdout
+
+
+def test_housings_and_mimic_links_tag_their_visual_with_the_moving_joint():
+    robot = ET.fromstring(_expanded_urdf())
+    expected = dict(TAGGED_FIXED_LINKS)
+    for joint in robot.findall("joint"):
+        mimic = joint.find("mimic")
+        if mimic is not None:
+            expected[joint.find("child").get("link")] = mimic.get("joint")
+    tagged = {
+        link.get("name"): link.find("visual").get("joint")
+        for link in robot.findall("link")
+        if link.find("visual") is not None and link.find("visual").get("joint")
+    }
+    assert tagged == expected
