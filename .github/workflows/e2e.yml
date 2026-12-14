@@ -187,6 +187,11 @@ jobs:
           archive: false
           if-no-files-found: ignore
 
+      - name: "Linux: Mesa EGL for headless Gazebo rendering"
+        if: runner.os == 'Linux'
+        # The Pixi glvnd finds no EGL vendor on a GPU-less runner, so OGRE segfaults on the camera sensor.
+        run: sudo apt-get update -qq && sudo apt-get install -y libegl-mesa0 libgl1-mesa-dri
+
       - name: "Linux: control panel E2E on headless Gazebo (SO101)"
         if: runner.os == 'Linux'
         timeout-minutes: 15
