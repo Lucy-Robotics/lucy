@@ -19,9 +19,7 @@ mod status_report;
 #[cfg(test)]
 mod test_support;
 mod usb_port;
-use config::{
-    Telemetry, get_robot, robot_release, robot_tick, set_gripper_protection, set_position_gains,
-};
+use config::{Telemetry, get_robot, robot_release, robot_tick, set_position_gains};
 use maintenance_handler::handle_maintenance;
 
 const ADAPTER_REFRESH_TICKS: u64 = 100;
@@ -90,7 +88,7 @@ fn main() {
         if !board.connected() {
             gains_set = false;
         } else if !gains_set && tick_count.is_multiple_of(ADAPTER_REFRESH_TICKS) {
-            gains_set = set_position_gains(&mut board) && set_gripper_protection(&mut board);
+            gains_set = set_position_gains(&mut board);
         }
 
         if let Some(ass) = ass.as_mut() {

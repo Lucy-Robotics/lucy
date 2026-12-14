@@ -4,12 +4,18 @@ use crate::fake_bus::FakeBus;
 use crate::fixtures::driver;
 use crate::fixtures::no_delay;
 
+const GRIPPER: ServoProtection = ServoProtection {
+    max_torque: 500,
+    protection_current: 250,
+    overload_torque: 25,
+};
+
 #[test]
 fn gripper_protection_reaches_only_that_servo_and_leaves_the_eeprom_locked() {
     let mut bus = FakeBus::with_positions(&[(1, 2048), (2, 2048)]);
 
     driver()
-        .set_servo_protection(&mut bus, 2, ServoProtection::SO101_GRIPPER, &mut no_delay())
+        .set_servo_protection(&mut bus, 2, GRIPPER, &mut no_delay())
         .unwrap();
 
     let gripper = bus.servo(2);

@@ -94,6 +94,12 @@ class SimBackend:
             self._records[record["id"]] = dict(record)
         return {"ok": True}
 
+    def set_protection(self, serial: str, entries: list[dict]) -> dict:
+        if serial != SIM_SERIAL:
+            return {"ok": False, "error": "serial_mismatch"}
+        self.protections = {e["id"]: dict(e) for e in entries}
+        return {"ok": True}
+
     def begin_joint(self, joint_id: int) -> None:
         self._sweeping = joint_id
         self._sweep_start = self._clock()

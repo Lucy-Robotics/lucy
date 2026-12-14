@@ -11,7 +11,9 @@ use crate::config::{LucyRobot, Telemetry};
 use crate::maintenance::{Request, json_error};
 use crate::resources::Resources;
 use crate::status_report::status_json;
-use eeprom::{handle_read_homing, handle_restore_homing, handle_set_half_turn};
+use eeprom::{
+    handle_read_homing, handle_restore_homing, handle_set_half_turn, handle_set_protection,
+};
 
 pub fn handle_maintenance(
     request: Result<Request, String>,
@@ -36,6 +38,9 @@ pub fn handle_maintenance(
         Request::SetHalfTurn { serial } => handle_set_half_turn(serial, robot, resources),
         Request::RestoreHoming { serial, entries } => {
             handle_restore_homing(serial, entries, robot, resources)
+        }
+        Request::SetProtection { serial, entries } => {
+            handle_set_protection(serial, entries, robot, resources)
         }
     }
 }
