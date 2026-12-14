@@ -3,7 +3,7 @@
 High-level view of the **Lucy repo folders** as black boxes, plus
 **external actors** (control panel in the browser, MCU boards, actuators,
 cameras, Gazebo). Internals are in [docs/core/architecture/](../core/architecture/README.md),
-[backends/hardware/docs/architecture/](../../backends/hardware/docs/architecture/README.md)
+[modules/backends/hardware/docs/architecture/](../../modules/backends/hardware/docs/architecture/README.md)
 and [control_panel/docs/architecture/](../../control_panel/docs/architecture/overview.md).
 Index: [README.md](./README.md). Conventions for authors: [GUIDE.md](./GUIDE.md).
 
@@ -21,7 +21,7 @@ flowchart TB
   subgraph lucyRepo ["lucy"]
     Pixi["workspace\nPixi_launcher"]
     ROS["core"]
-    FW["backends/hardware"]
+    FW["modules/backends/hardware"]
     Robots["robots"]
   end
 
@@ -56,9 +56,9 @@ flowchart TB
 | Node | Meaning |
 |------|---------|
 | `control_panel` | External UI: React app in the browser (rosbridge client) |
-| `workspace` | Pixi env, `install.py`, Control Center / launch |
+| `installer`, `launcher` | Pixi env, `install.py`, Control Center / launch |
 | `core` | Bringup, ros2_control, config pipeline and generator, calibration, supervisor, msgs |
-| `backends/hardware` | Firmwares and host bridges of the hardware backend |
+| `modules/backends/hardware` | Firmwares and host bridges of the hardware backend |
 | `robots` | `*_urdf` packages (`inmoov_urdf`, `inmoov_i2_urdf`, `so_arm101_urdf`) |
 | `MCU` | Microcontrollers |
 | `Actuators` | PWM and/or UART bus motors (and related I2C/ADC devices when configured) |
@@ -69,8 +69,8 @@ flowchart TB
 | From | To | Path |
 |------|-----|------|
 | `control_panel` (browser) | `core` | rosbridge WebSocket: trajectories, config services/actions, camera subscribe |
-| Robot packages (`robots/*_urdf`) | `core` | URDF + `config/robot_definition.yaml`; calibrated limits in `~/.local/share/lucy/robots/<pkg>/hardware/active.yaml` (radians) |
-| Config pipeline | `backends/hardware` | Per-board YAML → Cargo build → UF2 flash |
+| Robot packages (`modules/robots/*_urdf`) | `core` | URDF + `config/robot_definition.yaml`; calibrated limits in `~/.local/share/lucy/robots/<pkg>/hardware/active.yaml` (radians) |
+| Config pipeline | `modules/backends/hardware` | Per-board YAML → Cargo build → UF2 flash |
 | ros2_control | MCU or servos | `LucySystemHardware` → SHM → host bridge (`lucy_mcu_bridge` to the MCU over USB Modbus, or `lucy_host` to USB-serial servos) |
 | MCU | Actuators | PWM and/or UART bus (plus I2C/ADC when configured) |
 | Cameras | Control panel | ROS image topics through bringup → rosbridge |
@@ -95,4 +95,4 @@ hardware config the stack uses. `domain_id:=` keeps several robots apart on one 
 - [Architecture guide](GUIDE.md)
 - [ros2_control notes](../core/ROS2_CONTROL.md)
 - [Pipeline / SHM](../core/architecture/pipeline_shm.md)
-- [Firmware](../../backends/hardware/docs/architecture/firmware.md)
+- [Firmware](../../modules/backends/hardware/docs/architecture/firmware.md)

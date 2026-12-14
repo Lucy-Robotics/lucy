@@ -9,7 +9,7 @@ Each mesh gets `full/<mesh>.glb` and `light/<mesh>.glb` in folders beside it.
 From the repo root:
 
 ```bash
-pixi run robot-glb <robot>     # <robot> is a folder of robots/, e.g. so_arm101_urdf
+pixi run robot-glb <robot>     # <robot> is a folder of modules/robots/, e.g. so_arm101_urdf
 ```
 
 or by hand, in `tools/mesh_tools/`:
@@ -22,4 +22,4 @@ npm test
 
 ## Limitation
 
-The repo keeps only the GLBs: the original DAE, STL and OBJ meshes are not committed under `robots/`. So `robot-glb` cannot regenerate a robot's GLBs from this repo. Convert where the original meshes live, then commit only the resulting `full/` and `light/` GLBs.
+The repo keeps only the GLBs: the original DAE, STL and OBJ meshes are not committed under `modules/robots/`. So `robot-glb` cannot regenerate a robot's GLBs from this repo. Convert where the original meshes live, then commit only the resulting `full/` and `light/` GLBs.

@@ -3,7 +3,7 @@ using System.Net.Http;
 namespace Lucy.Core;
 
 /// <summary>
-/// Workaround for lucy_ws scripts/firmware_setup.py on Windows: it downloads rustup-init as
+/// Workaround for modules/backends/hardware/scripts/firmware_setup.py on Windows: it downloads rustup-init as
 /// "lucy-rustup-init.exe", but rustup picks its mode from its own file name, so it runs as a proxy
 /// and fails ("unknown proxy name: 'lucy-rustup-init'"). Lucy runs install.py with
 /// LUCY_SKIP_FIRMWARE_SETUP=1, installs rustup itself (correctly named, same location and options),
@@ -17,7 +17,7 @@ public static class FirmwareToolchain
     public const string HelperArgument = "--firmware-rustup";
 
     public static bool IsUsedBy(Workspace ws) =>
-        File.Exists(Path.Combine(ws.Root, "workspace", "scripts", "firmware_setup.py")) && ws.HasModule("hardware");
+        File.Exists(Path.Combine(ws.Root, "modules", "backends", "hardware", "scripts", "firmware_setup.py")) && ws.HasModule("hardware");
 
     public static string EnvPrefix(Workspace ws) => Path.Combine(ws.Root, ".pixi", "envs", ws.PixiEnvironment);
     public static string CargoHome(Workspace ws) => Path.Combine(EnvPrefix(ws), "cargo");

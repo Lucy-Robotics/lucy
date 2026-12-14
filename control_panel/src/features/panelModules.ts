@@ -44,7 +44,7 @@ export interface ModulePage {
     loadingDetail: string;
 }
 
-/** Default export of `addons/<name>/panel/index.tsx`. */
+/** Default export of `modules/addons/<name>/panel/index.tsx`. */
 export interface PanelModule {
     /**
      * Hook for the control page: a command rail button and the window it toggles.
@@ -56,7 +56,7 @@ export interface PanelModule {
 
 // A missing module folder is simply not in the build. Core never imports a module any other way.
 const MODULES = Object.values(import.meta.glob<PanelModule>(
-    '../../../addons/*/panel/index.tsx',
+    '../../../modules/addons/*/panel/index.tsx',
     { eager: true, import: 'default' },
 ));
 

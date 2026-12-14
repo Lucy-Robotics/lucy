@@ -11,8 +11,8 @@ public class ConfigOverrideTests
     private static Workspace NewWorkspace()
     {
         var dir = Directory.CreateTempSubdirectory("lucycfg").FullName;
-        Directory.CreateDirectory(Path.Combine(dir, "workspace", "config"));
-        File.WriteAllText(Path.Combine(dir, "workspace", "config", "launcher_config.json"), Launcher);
+        Directory.CreateDirectory(Path.Combine(dir, "launcher", "config"));
+        File.WriteAllText(Path.Combine(dir, "launcher", "config", "launcher_config.json"), Launcher);
         return new Workspace(dir);
     }
 

@@ -46,7 +46,7 @@ public class ConfigTests
     public void LocalConfigOverridesTrackedFile()
     {
         var dir = Directory.CreateTempSubdirectory("lucytest").FullName;
-        var cfg = Path.Combine(dir, "workspace", "config");
+        var cfg = Path.Combine(dir, "launcher", "config");
         Directory.CreateDirectory(cfg);
         File.WriteAllText(Path.Combine(cfg, "launcher_config.json"), """{"packages":[{"id":"a","name":"A","type":"tool"}]}""");
         var ws = new Workspace(dir);
@@ -189,7 +189,7 @@ public class CommandMapperTests
         var mods = c.Where(p => p.Id is "robot_so_arm101" or "rviz" or "hardware");
         var plan = WindowsCommandMapper.ForCore(core, mods, Pixi);
         Assert.Equal(Pixi, plan.FileName);
-        Assert.Equal(new[] { "run", "--", "python", "workspace/scripts/pixi_lucy_launch.py", "rviz:=true", "backend:=hardware" }, plan.Arguments);
+        Assert.Equal(new[] { "run", "--", "python", "launcher/scripts/pixi_lucy_launch.py", "rviz:=true", "backend:=hardware" }, plan.Arguments);
         Assert.Equal("so_arm101_urdf", plan.ExtraEnv["LUCY_ROBOT_PACKAGE"]);
         Assert.Equal(ConsoleMode.Captured, plan.Mode);
     }

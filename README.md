@@ -22,7 +22,7 @@ ROS packages are installed by Pixi into `.pixi/`. Do not use `rosdep` (see [docs
 ### Linux and macOS
 
 ```bash
-git clone https://github.com/Lucy-Robotics/lucy && cd lucy && python3 workspace/install.py --profile default
+git clone https://github.com/Lucy-Robotics/lucy && cd lucy && python3 install.py --profile default
 lucy
 ```
 
@@ -31,7 +31,7 @@ lucy
 To install only some modules, list them; Core is always included:
 
 ```bash
-python3 workspace/install.py --modules so_arm101_urdf,teleop_hand
+python3 install.py --modules so_arm101_urdf,teleop_hand
 ```
 
 | Command | What it does |
@@ -57,7 +57,7 @@ Download `Lucy.exe` from the [releases](https://github.com/Lucy-Robotics/lucy/re
 
 Keep the clone in a path **without spaces**: Pixi console scripts (colcon, pytest, ROS 2 nodes) cannot start from one.
 
-Windows is **visualisation only** for now: nothing reaches the hardware, and the Gazebo backend refuses to start, because ros2_control crashes on Windows ([pal_statistics#27](https://github.com/pal-robotics/pal_statistics/issues/27)). Without Lucy.exe, `python workspace/Lucy.py` installs and then lists the `pixi run` tasks to start in separate terminals.
+Windows is **visualisation only** for now: nothing reaches the hardware, and the Gazebo backend refuses to start, because ros2_control crashes on Windows ([pal_statistics#27](https://github.com/pal-robotics/pal_statistics/issues/27)). Without Lucy.exe, `python Lucy.py` installs and then lists the `pixi run` tasks to start in separate terminals.
 
 ## The Control Center
 
@@ -84,9 +84,9 @@ Start with **Core + Control Panel**: the panel's 3D view is enough for most work
 
 | Robot | Package | Docs |
 |-------|---------|------|
-| SO-ARM101 | `so_arm101_urdf` | [Hardware setup](robots/so_arm101_urdf/docs/HARDWARE_SETUP.md) |
-| InMoov | `inmoov_urdf` | [robots/inmoov_urdf](robots/inmoov_urdf/README.md) |
-| InMoov i2 | `inmoov_i2_urdf` | [robots/inmoov_i2_urdf](robots/inmoov_i2_urdf/README.md) |
+| SO-ARM101 | `so_arm101_urdf` | [Hardware setup](modules/robots/so_arm101_urdf/docs/HARDWARE_SETUP.md) |
+| InMoov | `inmoov_urdf` | [modules/robots/inmoov_urdf](modules/robots/inmoov_urdf/README.md) |
+| InMoov i2 | `inmoov_i2_urdf` | [modules/robots/inmoov_i2_urdf](modules/robots/inmoov_i2_urdf/README.md) |
 
 Without the Control Center, pick the robot with `LUCY_ROBOT_PACKAGE`:
 
@@ -100,14 +100,15 @@ To add a robot, see [docs/adding_robot_packages.md](docs/adding_robot_packages.m
 
 | Folder | Contents |
 |--------|----------|
-| [core/](core/README.md) | Essential ROS 2 packages: bringup, config pipeline and generator, calibration, supervisor, ros2_control plugin, messages |
-| [backends/hardware/](backends/hardware/README.md) | Embedded firmware for the hardware backend |
-| [addons/](addons) | Addons: `video_stream` (camera_ros), `teleop_hand` (hand tracking), [`teleop_leader`](addons/teleop_leader/ros/README.md) (SO-101 leader arm), `poses`, `sensors`, `random`, `cli` (lucy_cli) |
-| [robots/](robots) | Robot description packages |
+| [modules/core/](modules/core/README.md) | Essential ROS 2 packages: bringup, config pipeline and generator, calibration, supervisor, ros2_control plugin, messages |
+| [modules/backends/hardware/](modules/backends/hardware/README.md) | Embedded firmware for the hardware backend |
+| [modules/addons/](modules/addons) | Addons: `video_stream` (camera_ros), `teleop_hand` (hand tracking), [`teleop_leader`](modules/addons/teleop_leader/ros/README.md) (SO-101 leader arm), `poses`, `sensors`, `random`, `cli` (lucy_cli) |
+| [modules/robots/](modules/robots) | Robot description packages |
 | [control_panel/](control_panel/README.md) | Web control panel |
 | [apps/windows/](apps/windows/README.md) | Lucy.exe, the Windows installer and launcher |
 | [tools/mesh_tools/](tools/mesh_tools/README.md) | Mesh to compressed GLB converter |
-| `workspace/` | `install.py`, `Lucy.py`, the launcher, Pixi task scripts, launcher config, tests |
+| [installer/](installer) | `install.py` helpers, module catalog, the `lucy` command |
+| [launcher/](launcher) | Control Center launcher, its config and launch scripts |
 | [docs/](docs) | Developer docs |
 
 ## Documentation

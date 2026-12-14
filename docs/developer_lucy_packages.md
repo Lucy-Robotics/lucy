@@ -4,7 +4,7 @@ Developer install, platform notes and launch workflows. Install and the Control 
 
 ## Developer install
 
-Toggle **Developer Mode** in `workspace/Lucy.py`, set `DEV=true` in `.env` at the repo root (template: [workspace/.env.example](../workspace/.env.example)), or run `python3 workspace/install.py --developer`.
+Toggle **Developer Mode** in `Lucy.py`, set `DEV=true` in `.env` at the repo root (template: [.env.example](../.env.example)), or run `python3 install.py --developer`.
 
 | Effect | |
 |--------|--|
@@ -15,7 +15,7 @@ Toggle **Developer Mode** in `workspace/Lucy.py`, set `DEV=true` in `.env` at th
 
 | File | Purpose |
 |------|---------|
-| `workspace/config/launcher_config.json.local` | Replaces [launcher_config.json](../workspace/config/launcher_config.json), for example to add a robot while you work on it. Start from [launcher_config.json.local.example](../workspace/config/launcher_config.json.local.example). |
+| `launcher/config/launcher_config.json.local` | Replaces [launcher_config.json](../launcher/config/launcher_config.json), for example to add a robot while you work on it. Start from [launcher_config.json.local.example](../launcher/config/launcher_config.json.local.example). |
 | `.env` (repo root) | Ports, GUI overrides, `DEV=` |
 
 ## Platform setup
@@ -24,9 +24,9 @@ Toggle **Developer Mode** in `workspace/Lucy.py`, set `DEV=true` in `.env` at th
 
 **Wayland:** RViz and Gazebo may need `xhost +local:` or an X11 session.
 
-**Jetson (Orin, AGX, Nano, Thor):** Pixi ships conda Mesa/GLVND ahead of the Tegra driver, which breaks Gazebo ogre2. [workspace/scripts/nix_gl_env.sh](../workspace/scripts/nix_gl_env.sh) detects Jetson, prepends `/usr/lib/aarch64-linux-gnu/nvidia` and `tegra` and sets the NVIDIA EGL vendor. [workspace/scripts/gz_rendering_env.sh](../workspace/scripts/gz_rendering_env.sh) finds the ogre2 plugin paths. Use `pixi run gazebo-headless` (or Gazebo + Headless in the Control Center) without a display. Do not set `LUCY_NIX_GL=0` on Jetson. Override: `LUCY_GPU_MODE=jetson`.
+**Jetson (Orin, AGX, Nano, Thor):** Pixi ships conda Mesa/GLVND ahead of the Tegra driver, which breaks Gazebo ogre2. [launcher/scripts/nix_gl_env.sh](../launcher/scripts/nix_gl_env.sh) detects Jetson, prepends `/usr/lib/aarch64-linux-gnu/nvidia` and `tegra` and sets the NVIDIA EGL vendor. [launcher/scripts/gz_rendering_env.sh](../launcher/scripts/gz_rendering_env.sh) finds the ogre2 plugin paths. Use `pixi run gazebo-headless` (or Gazebo + Headless in the Control Center) without a display. Do not set `LUCY_NIX_GL=0` on Jetson. Override: `LUCY_GPU_MODE=jetson`.
 
-**NixOS:** Pixi needs the host GL libraries prepended **and** Mesa EGL. `nix_gl_env.sh` does both (launcher and `pixi run gazebo*`). Put `nixGLIntel` (or another nixGL wrapper) on PATH, or rely on the `/run/opengl-driver/lib` fallback. **Do not set `LUCY_NIX_GL=0`**: Gazebo hangs on "requesting world names". Optional overrides (`LUCY_NIX_GL_WRAPPER`, `__EGL_VENDOR_LIBRARY_FILENAMES`, `GZ_IP`) are in `workspace/.env.example`.
+**NixOS:** Pixi needs the host GL libraries prepended **and** Mesa EGL. `nix_gl_env.sh` does both (launcher and `pixi run gazebo*`). Put `nixGLIntel` (or another nixGL wrapper) on PATH, or rely on the `/run/opengl-driver/lib` fallback. **Do not set `LUCY_NIX_GL=0`**: Gazebo hangs on "requesting world names". Optional overrides (`LUCY_NIX_GL_WRAPPER`, `__EGL_VENDOR_LIBRARY_FILENAMES`, `GZ_IP`) are in `.env.example`.
 
 ### macOS
 
@@ -35,25 +35,25 @@ Toggle **Developer Mode** in `workspace/Lucy.py`, set `DEV=true` in `.env` at th
 
 ### Windows
 
-Lucy.exe installs and launches, see [apps/windows](../apps/windows/README.md). `python workspace/Lucy.py` also works: it runs `install.py` when nothing is built, then lists the `pixi run` tasks. There is no TUI on Windows (no curses, no tmux).
+Lucy.exe installs and launches, see [apps/windows](../apps/windows/README.md). `python Lucy.py` also works: it runs `install.py` when nothing is built, then lists the `pixi run` tasks. There is no TUI on Windows (no curses, no tmux).
 
 Pixi resolves `win-64` on Intel/AMD and on Windows-on-ARM; `pixi.lock` has no `win-arm64`. Colcon uses `--merge-install` there.
 
 Pixi runs Cyclone DDS on Windows too, pinned to loopback by `CYCLONEDDS_URI` in `pixi.toml`: Fast DDS took down every node at once there, and Cyclone's own localhost setting discovers nothing on Windows. `LUCY_DDS_LOCALHOST=0` drops the pin.
 
-## Install (`workspace/install.py`)
+## Install (`install.py`)
 
-Pixi installs RoboStack Jazzy, `colcon build --symlink-install` builds every ROS package of the repo (`core/`, `addons/`, `backends/`, `robots/`; `apps/`, `tools/` and `control_panel/` carry a `COLCON_IGNORE`), and yarn sets up the control panel.
+Pixi installs RoboStack Jazzy, `colcon build --symlink-install` builds every ROS package of the repo (`modules/core/`, `modules/addons/`, `modules/backends/`, `modules/robots/`; `apps/`, `tools/` and `control_panel/` carry a `COLCON_IGNORE`), and yarn sets up the control panel.
 
 | Command | What it does |
 |---------|--------------|
-| `python3 workspace/install.py` | `pixi install`, colcon build, control panel |
-| `python3 workspace/install.py --repair` | Wipe `build/`, `install/` and `log/`, re-lock Pixi, rebuild |
-| `python3 workspace/install.py --skip-build` | `pixi install` only (CI) |
-| `python3 workspace/install.py --developer` | Developer install (see above) |
-| `python3 workspace/install.py --modules a,b` | Install only these modules (Core and dependencies are added) and save the choice |
+| `python3 install.py` | `pixi install`, colcon build, control panel |
+| `python3 install.py --repair` | Wipe `build/`, `install/` and `log/`, re-lock Pixi, rebuild |
+| `python3 install.py --skip-build` | `pixi install` only (CI) |
+| `python3 install.py --developer` | Developer install (see above) |
+| `python3 install.py --modules a,b` | Install only these modules (Core and dependencies are added) and save the choice |
 
-**Modules.** A module is anything you can install and remove: a folder holding a `module.toml`. The folder names it and the folder above gives its type: `core/`, then `backends/`, `backends/hardware/firmwares/`, `backends/hardware/drivers/`, `addons/` and `robots/`. A module inside another one's folder requires it. `module.toml` may be empty, or hold:
+**Modules.** A module is anything you can install and remove: a folder holding a `module.toml`. The folder names it and the folder above gives its type: `modules/core/`, then `modules/backends/`, `modules/backends/hardware/firmwares/`, `modules/backends/hardware/drivers/`, `modules/addons/` and `modules/robots/`. A module inside another one's folder requires it. `module.toml` may be empty, or hold:
 
 ```toml
 requires = ["mcu_bridge", "pwm"]   # modules it needs besides core
@@ -63,15 +63,15 @@ requires = ["rp2040"]
 libudev = "*"
 ```
 
-You pick backends, robots and addons; firmwares and drivers follow the robots that need them on the hardware backend, so `lucy remove hardware` drops them too. `workspace/config/default_modules.json` lists what the portal ticks by default. `python workspace/scripts/gen_modules.py` turns them into the Pixi features and environments of `pixi.toml` and into [workspace/config/modules.json](../workspace/config/modules.json); a workspace test fails when either is stale. `--modules` saves the choice in `.lucy/config.json` and what it resolves to in `.lucy/installed.json` (both ignored by git), installs the smallest Pixi environment that holds it (`minimal`: core only; `default`: plus hardware and video_stream; `full`: everything, as for installs made without a choice), and builds only the chosen modules: colcon skips the other packages, and the panel bundle leaves out unselected addons (`LUCY_PANEL_MODULES=a,b yarn build` does the same by hand). Later runs keep the choice; a clone without one has every module. The `lucy` command (`workspace/scripts/lucy_cli.py`, put in `~/.local/bin` by `install.py`) changes it with `lucy add <module>` and `lucy remove <module>`, which print what they install and remove. `.lucy/config.json` can also be edited by hand: `{"modules": ["so_arm101_urdf", "teleop_hand"]}`, then `lucy install`.
+You pick backends, robots and addons; firmwares and drivers follow the robots that need them on the hardware backend, so `lucy remove hardware` drops them too. `installer/default_modules.json` lists what the portal ticks by default. `python installer/gen_modules.py` turns them into the Pixi features and environments of `pixi.toml` and into [installer/modules.json](../installer/modules.json); a workspace test fails when either is stale. `--modules` saves the choice in `.lucy/config.json` and what it resolves to in `.lucy/installed.json` (both ignored by git), installs the smallest Pixi environment that holds it (`minimal`: core only; `default`: plus hardware and video_stream; `full`: everything, as for installs made without a choice), and builds only the chosen modules: colcon skips the other packages, and the panel bundle leaves out unselected addons (`LUCY_PANEL_MODULES=a,b yarn build` does the same by hand). Later runs keep the choice; a clone without one has every module. The `lucy` command (`installer/lucy_cli.py`, put in `~/.local/bin` by `install.py`) changes it with `lucy add <module>` and `lucy remove <module>`, which print what they install and remove. `.lucy/config.json` can also be edited by hand: `{"modules": ["so_arm101_urdf", "teleop_hand"]}`, then `lucy install`.
 
 `--update` and `--build-only` are kept for older callers and do the same as the default install. Updating the code itself is `git pull --ff-only` (the **Update** entry of `Lucy.py` and Lucy.exe does both).
 
-**Firmware.** Before the colcon build, install runs `pixi run firmware-setup` (rustup, `thumbv6m-none-eabi`, `elf2uf2-rs`). Colcon then builds the firmwares under [backends/hardware/firmwares/](../backends/hardware/firmwares) like any other package (`lucy_host`, `lucy_mcu_bridge`, `lucy_rp2040`), so an update never runs a stale bridge. Without the toolchain they are skipped with a CMake warning. Rebuild one with `pixi run firmware-build-host`, `firmware-build-mcu-bridge` or `firmware-build-rp2040` (which also builds mcu_bridge; its UF2 lands in `install/lucy_rp2040/share/lucy_rp2040/firmware/`). `pixi run firmware-test` runs `cargo test` per crate. Skip the toolchain with `LUCY_SKIP_FIRMWARE_SETUP=1`. Flashing an RP2040 needs `picotool` on `PATH`; it is not installed for you.
+**Firmware.** Before the colcon build, install runs `pixi run firmware-setup` (rustup, `thumbv6m-none-eabi`, `elf2uf2-rs`). Colcon then builds the firmwares under [modules/backends/hardware/firmwares/](../modules/backends/hardware/firmwares) like any other package (`lucy_host`, `lucy_mcu_bridge`, `lucy_rp2040`), so an update never runs a stale bridge. Without the toolchain they are skipped with a CMake warning. Rebuild one with `pixi run firmware-build-host`, `firmware-build-mcu-bridge` or `firmware-build-rp2040` (which also builds mcu_bridge; its UF2 lands in `install/lucy_rp2040/share/lucy_rp2040/firmware/`). `pixi run firmware-test` runs `cargo test` per crate. Skip the toolchain with `LUCY_SKIP_FIRMWARE_SETUP=1`. Flashing an RP2040 needs `picotool` on `PATH`; it is not installed for you.
 
 **Dependencies.** Do not use `rosdep`. Add dependencies to `pixi.toml`, see [pixi_setup.md](pixi_setup.md).
 
-**RealSense** (optional, Linux only, not in Pixi): after a normal build, run `workspace/scripts/build_local_realsense.sh` or `LUCY_BUILD_REALSENSE=1 python3 workspace/install.py`.
+**RealSense** (optional, Linux only, not in Pixi): after a normal build, run `installer/build_local_realsense.sh` or `LUCY_BUILD_REALSENSE=1 python3 install.py`.
 
 ## Launch
 
@@ -79,8 +79,8 @@ You pick backends, robots and addons; firmwares and drivers follow the robots th
 
 | Entry | Command |
 |-------|---------|
-| Menu | `python3 workspace/Lucy.py` → **Launch** |
-| Direct | `workspace/launch_lucy.sh` |
+| Menu | `python3 Lucy.py` → **Launch** |
+| Direct | `launch_lucy.sh` |
 | Windows | Lucy.exe |
 
 | `launch_lucy.sh` flag | Purpose |
@@ -93,7 +93,7 @@ The launcher wraps each pane in `pixi run`, forwards display and GL settings fro
 
 ### 2. Pixi tasks
 
-Run in **separate terminals**. ROS tasks go through [workspace/scripts/pixi_lucy_launch.sh](../workspace/scripts/pixi_lucy_launch.sh).
+Run in **separate terminals**. ROS tasks go through [launcher/scripts/pixi_lucy_launch.sh](../launcher/scripts/pixi_lucy_launch.sh).
 
 | Task | What it starts |
 |------|----------------|
@@ -116,7 +116,7 @@ LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run gazebo-headless
 ### Debug shell
 
 ```bash
-pixi run shell          # or: workspace/launch_lucy.sh --shell
+pixi run shell          # or: launch_lucy.sh --shell
 ros2 topic list
 ros2 launch lucy_bringup lucy.launch.py rviz:=true
 ```
@@ -124,7 +124,7 @@ ros2 launch lucy_bringup lucy.launch.py rviz:=true
 For a manual Gazebo launch outside `pixi run gazebo*`, source the GL setup first when needed (NixOS, Jetson):
 
 ```bash
-source workspace/scripts/nix_gl_env.sh
+source launcher/scripts/nix_gl_env.sh
 ros2 launch lucy_bringup lucy.launch.py backend:=gazebo
 ```
 
@@ -132,11 +132,29 @@ ros2 launch lucy_bringup lucy.launch.py backend:=gazebo
 
 | Action | Command |
 |--------|---------|
-| Rebuild | `pixi run build`, then `pixi run panel-install` |
+| Rebuild what changed (installed modules and panel) | `pixi run build` |
+| Rebuild the ROS packages only | `pixi run ros-build` |
+| Rebuild every package | `pixi run -e full build` |
+| Rebuild from scratch | `pixi run clean && pixi run build` |
 | Clean build folders | `pixi run clean` |
-| ROS package tests | `pixi run test` |
-| Workspace tests | `pixi run workspace-test` |
 | ROS doctor | `pixi run doctor` |
+
+## Test
+
+| What | Command | Tests live in |
+|------|---------|---------------|
+| Installer, launcher, CI and firmware scripts, doc links | `pixi run workspace-test` | `installer/tests`, `launcher/tests`, `.github/scripts/tests`, `modules/backends/hardware/scripts/tests` |
+| ROS packages | `pixi run test` | each package's `test/` |
+| Firmware crates | `pixi run firmware-test` | each crate's `tests/` |
+| Control panel | `yarn lint && yarn test` in `control_panel/` | `control_panel/test` |
+| Generated module files are fresh | `pixi run python installer/gen_modules.py --check` | |
+
+Pitfalls:
+
+- Each Python test folder has its own `pytest.ini`: the RoboStack pytest plugins break plain pytest, and a root `pytest.ini` would also apply to the colcon packages. Run one folder with `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pixi run pytest <folder> -p pytester -p python -p terminal`.
+- After editing a `module.toml`, run `pixi run python installer/gen_modules.py` to regenerate `pixi.toml` and `installer/modules.json`.
+- Scripts find the repo root as the first parent folder holding `pixi.toml`; keep that idiom when adding one, `installer/tests/test_repo_root.py` checks each.
+- `install.py` points the `lucy` command at the clone it runs in, so a test install in another clone takes it over.
 
 ### `ros2 launch` arguments
 
@@ -175,7 +193,7 @@ Calibration and the active hardware config live in `~/.local/share/lucy/robots/<
 | `LUCY_NIX_GL` | `auto` | `0` skips the host GL prepend (**breaks Gazebo on NixOS**) |
 | `LUCY_NIX_GL_WRAPPER` | auto | `nixGLIntel`, `nixGLDefault` or `nixGL` |
 
-Vite proxies `/rosbridge` to `ws://127.0.0.1:9090`. The launcher sets the `LUCY_LCP_*` variables for the panel URL, see [workspace/launch_lucy.sh](../workspace/launch_lucy.sh).
+Vite proxies `/rosbridge` to `ws://127.0.0.1:9090`. The launcher sets the `LUCY_LCP_*` variables for the panel URL, see [launch_lucy.sh](../launch_lucy.sh).
 
 ## More
 
@@ -186,6 +204,6 @@ Vite proxies `/rosbridge` to `ws://127.0.0.1:9090`. The launcher sets the `LUCY_
 | [launcher_packages.md](launcher_packages.md) | Control Center entries |
 | [pixi_setup.md](pixi_setup.md) | Pixi and RoboStack dependencies, lock workflow |
 | [HARDWARE_CHEATSHEET.md](HARDWARE_CHEATSHEET.md) | Flashing and running the bridges by hand |
-| [core/DEVELOPER.md](core/DEVELOPER.md) | Core packages: bringup, ros2_control, tests |
-| [core/ROS2_CONTROL.md](core/ROS2_CONTROL.md) | ros2_control in Lucy |
-| [robots/inmoov_urdf](../robots/inmoov_urdf/docs/DEVELOPER.md), [robots/inmoov_i2_urdf](../robots/inmoov_i2_urdf/docs/DEVELOPER.md), [robots/so_arm101_urdf](../robots/so_arm101_urdf/docs/DEVELOPER.md) | Robot packages |
+| [modules/core/DEVELOPER.md](core/DEVELOPER.md) | Core packages: bringup, ros2_control, tests |
+| [modules/core/ROS2_CONTROL.md](core/ROS2_CONTROL.md) | ros2_control in Lucy |
+| [modules/robots/inmoov_urdf](../modules/robots/inmoov_urdf/docs/DEVELOPER.md), [modules/robots/inmoov_i2_urdf](../modules/robots/inmoov_i2_urdf/docs/DEVELOPER.md), [modules/robots/so_arm101_urdf](../modules/robots/so_arm101_urdf/docs/DEVELOPER.md) | Robot packages |

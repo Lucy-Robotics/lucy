@@ -1,6 +1,6 @@
 # Lucy for Windows
 
-One self-contained `Lucy.exe` that **installs** Lucy and then becomes its **launcher**, the Windows counterpart of `workspace/Lucy.py` and its Control Center TUI.
+One self-contained `Lucy.exe` that **installs** Lucy and then becomes its **launcher**, the Windows counterpart of `Lucy.py` and its Control Center TUI.
 
 ## Usage
 
@@ -13,8 +13,8 @@ Download `Lucy.exe` from the releases page and run it. No admin account is neede
    - **Python 3.9+** (`winget Python.Python.3.12`, user scope; the Microsoft Store alias is ignored)
    - **pixi ≥ 0.78** (official `install.ps1`)
    - **MSVC Build Tools** (VS 2022 BuildTools, C++ workload)
-3. It clones `https://github.com/Lucy-Robotics/lucy` and runs `workspace/install.py`, streaming the output. `install.py` creates the pixi environment (ROS 2 Jazzy), builds with colcon and builds the control panel.
-   - With **Review repositories & launcher config** ticked, the install pauses after the clone and before `install.py` runs. An editor opens on `workspace/config/launcher_config.json.local`, prefilled with the current override or a copy of the tracked file and validated as you type.
+3. It clones `https://github.com/Lucy-Robotics/lucy` and runs `install.py`, streaming the output. `install.py` creates the pixi environment (ROS 2 Jazzy), builds with colcon and builds the control panel.
+   - With **Review repositories & launcher config** ticked, the install pauses after the clone and before `install.py` runs. An editor opens on `launcher/config/launcher_config.json.local`, prefilled with the current override or a copy of the tracked file and validated as you type.
    - Content identical to the tracked file writes no override, and an existing `.local` matching the defaults is removed. Skip keeps the files as they are on disk.
 4. It copies itself to `%LOCALAPPDATA%\Programs\Lucy\Lucy.exe`, then adds a Start Menu shortcut and an entry in *Apps & features*.
 
@@ -22,7 +22,7 @@ If an install is interrupted, the next start offers to **resume** it. Cancelling
 
 ### Afterwards: launcher
 This is the same Control Center as the Linux TUI, driven by the workspace's own files:
-- `workspace/config/launcher_config.json` (or `.json.local`): packages, dependencies, conflicts, readiness stages
+- `launcher/config/launcher_config.json` (or `.json.local`): packages, dependencies, conflicts, readiness stages
 - `.lucy_launcher_state.json` / `.lucy_launcher_modifiers.json`: the selection is shared with the TUI
 - `.env` at the repo root: `DEV=` (developer install) plus variables passed to every process
 
@@ -41,8 +41,8 @@ Closing the window by any route (✕, Alt+F4, Exit, logoff) stops everything Luc
 Every child runs inside a Windows Job Object with *kill on close*, so even if Lucy.exe crashes or is killed, Windows ends the whole tree.
 
 ## Windows differences from Linux
-- **The Gazebo backend (`gazebo`, `headless`) is unavailable.** `workspace/scripts/pixi_lucy_launch.py` does not support it on Windows.
-- Core runs through `pixi run python workspace/scripts/pixi_lucy_launch.py`. The robot modifier is passed as `LUCY_ROBOT_PACKAGE`.
+- **The Gazebo backend (`gazebo`, `headless`) is unavailable.** `launcher/scripts/pixi_lucy_launch.py` does not support it on Windows.
+- Core runs through `pixi run python launcher/scripts/pixi_lucy_launch.py`. The robot modifier is passed as `LUCY_ROBOT_PACKAGE`.
 - POSIX readiness checks are translated:
 
   | Check | On Windows |
@@ -67,7 +67,7 @@ You can uninstall from:
 
 Lucy first stops everything it runs. It then removes the app, its Start Menu shortcut, the *Apps & features* entry and its settings.
 
-**Remove all** also deletes the workspace. That option is only offered when the folder really is a Lucy clone (`pixi.toml` and `workspace/install.py`). The folders are deleted once Lucy.exe has exited.
+**Remove all** also deletes the workspace. That option is only offered when the folder really is a Lucy clone (`pixi.toml`, `install.py` and `launcher/config/launcher_config.json`). The folders are deleted once Lucy.exe has exited.
 
 ## Development
 From `apps/windows/`:

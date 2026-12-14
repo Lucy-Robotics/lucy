@@ -9,7 +9,7 @@ The default web interface of Lucy. Technical docs: [docs/README.md](docs/README.
 
 ## Install and run
 
-The panel is part of the Lucy repo (`control_panel/`, ignored by colcon). `python3 workspace/install.py` installs its dependencies with yarn and builds it; `python3 workspace/Lucy.py` serves it when you enable **Control Panel** (default port 4004). Node.js and Yarn come from the Pixi environment.
+The panel is part of the Lucy repo (`control_panel/`, ignored by colcon). `python3 install.py` installs its dependencies with yarn and builds it; `python3 Lucy.py` serves it when you enable **Control Panel** (default port 4004). Node.js and Yarn come from the Pixi environment.
 
 From the repo root:
 
