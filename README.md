@@ -132,6 +132,7 @@ More addons, such as poses, sensors and video streaming, are in [modules/addons]
 | [SO-ARM101](modules/robots/so_arm101_urdf/docs/HARDWARE_SETUP.md) | Stable |
 | [InMoov](modules/robots/inmoov_urdf/README.md) | Experimental |
 | [InMoov i2](modules/robots/inmoov_i2_urdf/README.md) | Experimental |
+| [Zeroth BRIDGE](modules/robots/zeroth_bridge_urdf/README.md) | WIP, emulator only |
 
 Your robot is not in the list? [Add it](docs/adding_robot_packages.md).
 

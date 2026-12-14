@@ -135,3 +135,9 @@ def go_to(state, title, height=80):
     return [KEY_DOWN] * rows.index(
         next(s for s in rows if isinstance(s, SectionRow) and s.title == title)
     )
+
+
+def robot_rows(state):
+    return next(
+        len(items) for s, items in tui.launch_sections(state) if s.title == "Robot"
+    )

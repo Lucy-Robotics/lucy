@@ -15,6 +15,7 @@ from sections_support import (
     go_to,
     header_row,
     quit,
+    robot_rows,
     run,
     state,
 )
@@ -79,11 +80,12 @@ def test_the_cursor_is_clamped_after_the_screen_shrinks(state):
     assert (row, 0, "> ") in [(y, x, t) for y, x, t, _ in screen.writes]
 
 
-@pytest.mark.parametrize("height", [16, 21, 24])
+@pytest.mark.parametrize("height, robot_open", [(16, False), (16, True), (19, True)])
 @pytest.mark.parametrize("key", [ord(" "), KEY_RIGHT])
 def test_opening_a_section_with_no_room_warns_and_leaves_it_folded(
-    state, clock, height, key
+    state, clock, height, robot_open, key
 ):
+    height += robot_rows(state) if robot_open else 0
     keys = go_to(state, "Tools", height) + [key] + quit()
     screen, _ = run(state, keys, size=(height, 120), clock=clock)
     assert any("Terminal too small to open Tools" in s for s in screen.seen)
@@ -153,7 +155,11 @@ def test_a_taller_terminal_does_not_reopen_sections_folded_for_lack_of_room(
 def test_shrinking_folds_bottom_up_and_growing_back_keeps_them_folded(state, clock):
     keys = [KEY_RESIZE, KEY_RESIZE] + quit()
     screen, _ = run(
-        state, keys, size=(40, 120), shrink=[(24, 120), (40, 120)], clock=clock
+        state,
+        keys,
+        size=(40, 120),
+        shrink=[(19 + robot_rows(state), 120), (40, 120)],
+        clock=clock,
     )
     assert sorted(folded_titles(screen)) == ["Options", "Tools"]
 

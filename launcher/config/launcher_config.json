@@ -42,7 +42,7 @@
       "description": "(robot_package:=inmoov_urdf)",
       "type": "modifier",
       "dependencies": ["core"],
-      "conflicts": ["robot_so_arm101", "robot_inmoov_i2", "robot_robocar"],
+      "conflicts": ["robot_so_arm101", "robot_inmoov_i2", "robot_robocar", "robot_zeroth_bridge"],
       "command": "robot_package:=inmoov_urdf",
       "requires_pkg": "inmoov_urdf",
       "default_on": false
@@ -53,7 +53,7 @@
       "description": "(robot_package:=so_arm101_urdf)",
       "type": "modifier",
       "dependencies": ["core"],
-      "conflicts": ["robot_inmoov", "robot_inmoov_i2", "robot_robocar"],
+      "conflicts": ["robot_inmoov", "robot_inmoov_i2", "robot_robocar", "robot_zeroth_bridge"],
       "command": "robot_package:=so_arm101_urdf",
       "requires_pkg": "so_arm101_urdf",
       "default_on": true
@@ -64,7 +64,7 @@
       "description": "(robot_package:=inmoov_i2_urdf)",
       "type": "modifier",
       "dependencies": ["core"],
-      "conflicts": ["robot_inmoov", "robot_so_arm101", "robot_robocar"],
+      "conflicts": ["robot_inmoov", "robot_so_arm101", "robot_robocar", "robot_zeroth_bridge"],
       "command": "robot_package:=inmoov_i2_urdf",
       "requires_pkg": "inmoov_i2_urdf",
       "default_on": false
@@ -75,9 +75,20 @@
       "description": "(robot_package:=robocar_urdf)",
       "type": "modifier",
       "dependencies": ["core"],
-      "conflicts": ["robot_inmoov", "robot_so_arm101", "robot_inmoov_i2"],
+      "conflicts": ["robot_inmoov", "robot_so_arm101", "robot_inmoov_i2", "robot_zeroth_bridge"],
       "command": "robot_package:=robocar_urdf",
       "requires_pkg": "robocar_urdf",
+      "default_on": false
+    },
+    {
+      "id": "robot_zeroth_bridge",
+      "name": "Zeroth BRIDGE",
+      "description": "(robot_package:=zeroth_bridge_urdf)",
+      "type": "modifier",
+      "dependencies": ["core"],
+      "conflicts": ["robot_inmoov", "robot_so_arm101", "robot_inmoov_i2", "robot_robocar"],
+      "command": "robot_package:=zeroth_bridge_urdf",
+      "requires_pkg": "zeroth_bridge_urdf",
       "default_on": false
     },
     {

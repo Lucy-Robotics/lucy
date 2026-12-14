@@ -1,0 +1,93 @@
+<?xml version="1.0"?>
+<!-- Zeroth BRIDGE: joint names and limits from OpenBridge-Robot-Hub, torque and speed from the BRIDGE paper (Table 3). -->
+<!-- shortcut: primitive shapes and guessed link masses (12.5 kg total), swap in the vendor STEP meshes for Gazebo. -->
+<robot xmlns:xacro="http://wiki.ros.org/xacro" name="bridge">
+  <material name="shell"><color rgba="0.85 0.85 0.85 1"/></material>
+  <material name="joint"><color rgba="0.25 0.25 0.25 1"/></material>
+  <material name="accent"><color rgba="0.2 0.7 0.9 1"/></material>
+
+  <xacro:macro name="inertia_box" params="mass x y z">
+    <inertial>
+      <mass value="${mass}"/>
+      <inertia ixx="${mass * (y*y + z*z) / 12}" ixy="0" ixz="0"
+               iyy="${mass * (x*x + z*z) / 12}" iyz="0" izz="${mass * (x*x + y*y) / 12}"/>
+    </inertial>
+  </xacro:macro>
+
+  <xacro:macro name="box_link" params="name mass x y z oz material">
+    <link name="${name}">
+      <visual>
+        <origin xyz="0 0 ${oz}"/>
+        <geometry><box size="${x} ${y} ${z}"/></geometry>
+        <material name="${material}"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 ${oz}"/>
+        <geometry><box size="${x} ${y} ${z}"/></geometry>
+      </collision>
+      <xacro:inertia_box mass="${mass}" x="${x}" y="${y}" z="${z}"/>
+    </link>
+  </xacro:macro>
+
+  <xacro:macro name="revolute" params="name parent child xyz axis lower upper effort velocity">
+    <joint name="${name}" type="revolute">
+      <parent link="${parent}"/>
+      <child link="${child}"/>
+      <origin xyz="${xyz}"/>
+      <axis xyz="${axis}"/>
+      <limit lower="${lower}" upper="${upper}" effort="${effort}" velocity="${velocity}"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:macro name="arm" params="side s roll_lower roll_upper">
+    <xacro:revolute name="${side}_shoulder_pitch" parent="torso_link" child="${side}_shoulder_pitch_link"
+                    xyz="0 ${s * 0.065} 0.18" axis="0 1 0" lower="-3.6652" upper="1.5708" effort="10" velocity="24.6091"/>
+    <xacro:box_link name="${side}_shoulder_pitch_link" mass="0.17" x="0.04" y="0.04" z="0.04" oz="0" material="joint"/>
+    <xacro:revolute name="${side}_shoulder_roll" parent="${side}_shoulder_pitch_link" child="${side}_shoulder_roll_link"
+                    xyz="0 ${s * 0.03} 0" axis="1 0 0" lower="${roll_lower}" upper="${roll_upper}" effort="10" velocity="24.6091"/>
+    <xacro:box_link name="${side}_shoulder_roll_link" mass="0.17" x="0.04" y="0.04" z="0.04" oz="-0.015" material="joint"/>
+    <xacro:revolute name="${side}_shoulder_yaw" parent="${side}_shoulder_roll_link" child="${side}_upper_arm_link"
+                    xyz="0 0 -0.03" axis="0 0 1" lower="-1.5708" upper="1.5708" effort="10" velocity="24.6091"/>
+    <xacro:box_link name="${side}_upper_arm_link" mass="0.35" x="0.045" y="0.045" z="0.13" oz="-0.065" material="shell"/>
+    <xacro:revolute name="${side}_elbow_pitch" parent="${side}_upper_arm_link" child="${side}_forearm_link"
+                    xyz="0 0 -0.13" axis="0 1 0" lower="-0.7854" upper="3.927" effort="10" velocity="24.6091"/>
+    <xacro:box_link name="${side}_forearm_link" mass="0.3" x="0.04" y="0.04" z="0.17" oz="-0.085" material="shell"/>
+  </xacro:macro>
+
+  <xacro:macro name="leg" params="side s roll_lower roll_upper">
+    <xacro:revolute name="${side}_hip_pitch" parent="base_link" child="${side}_hip_pitch_link"
+                    xyz="0 ${s * 0.06} 0" axis="0 1 0" lower="-2.7925" upper="2.7925" effort="55" velocity="18.8496"/>
+    <xacro:box_link name="${side}_hip_pitch_link" mass="0.45" x="0.05" y="0.05" z="0.05" oz="-0.02" material="joint"/>
+    <xacro:revolute name="${side}_hip_roll" parent="${side}_hip_pitch_link" child="${side}_hip_roll_link"
+                    xyz="0 0 -0.04" axis="1 0 0" lower="${roll_lower}" upper="${roll_upper}" effort="25" velocity="17.8024"/>
+    <xacro:box_link name="${side}_hip_roll_link" mass="0.37" x="0.05" y="0.05" z="0.04" oz="-0.02" material="joint"/>
+    <xacro:revolute name="${side}_hip_yaw" parent="${side}_hip_roll_link" child="${side}_thigh_link"
+                    xyz="0 0 -0.04" axis="0 0 1" lower="-2.7925" upper="2.7925" effort="25" velocity="17.8024"/>
+    <xacro:box_link name="${side}_thigh_link" mass="0.8" x="0.07" y="0.07" z="0.16" oz="-0.08" material="shell"/>
+    <xacro:revolute name="${side}_knee_pitch" parent="${side}_thigh_link" child="${side}_shank_link"
+                    xyz="0 0 -0.16" axis="0 1 0" lower="-1.7453" upper="2.0944" effort="55" velocity="18.8496"/>
+    <xacro:box_link name="${side}_shank_link" mass="0.6" x="0.06" y="0.06" z="0.21" oz="-0.105" material="shell"/>
+    <xacro:revolute name="${side}_ankle_pitch" parent="${side}_shank_link" child="${side}_ankle_pitch_link"
+                    xyz="0 0 -0.21" axis="0 1 0" lower="-0.6981" upper="0.6981" effort="25" velocity="17.8024"/>
+    <xacro:box_link name="${side}_ankle_pitch_link" mass="0.1" x="0.03" y="0.03" z="0.02" oz="0" material="joint"/>
+    <xacro:revolute name="${side}_ankle_roll" parent="${side}_ankle_pitch_link" child="${side}_foot_link"
+                    xyz="0 0 -0.01" axis="1 0 0" lower="-0.4887" upper="0.4887" effort="25" velocity="17.8024"/>
+    <xacro:box_link name="${side}_foot_link" mass="0.33" x="0.16" y="0.07" z="0.03" oz="-0.015" material="joint"/>
+  </xacro:macro>
+
+  <xacro:box_link name="base_link" mass="1.5" x="0.1" y="0.18" z="0.08" oz="0.01" material="shell"/>
+  <xacro:revolute name="waist_yaw" parent="base_link" child="torso_link"
+                  xyz="0 0 0.05" axis="0 0 1" lower="-2.7053" upper="2.7053" effort="25" velocity="17.8024"/>
+  <xacro:box_link name="torso_link" mass="3.2" x="0.1" y="0.16" z="0.21" oz="0.105" material="shell"/>
+  <joint name="head_joint" type="fixed">
+    <parent link="torso_link"/>
+    <child link="head_link"/>
+    <origin xyz="0 0 0.25"/>
+  </joint>
+  <xacro:box_link name="head_link" mass="0.5" x="0.09" y="0.1" z="0.09" oz="0" material="accent"/>
+
+  <xacro:arm side="right" s="-1" roll_lower="-3.1416" roll_upper="0.1745"/>
+  <xacro:arm side="left" s="1" roll_lower="-0.1745" roll_upper="3.1416"/>
+  <xacro:leg side="right" s="-1" roll_lower="-1.3963" roll_upper="1.5708"/>
+  <xacro:leg side="left" s="1" roll_lower="-1.5708" roll_upper="1.3963"/>
+</robot>
