@@ -99,13 +99,20 @@ def test_mcu_boards_follow_the_active_yaml(tmp_path: Path):
     hw = tmp_path / "active.yaml"
     hw.write_text(
         "boards:\n"
-        '  mega_left: {board_class: i2c_pwm_only, serial_id: "AAA"}\n'
+        '  mega_left: {board_class: i2c_pwm_only, serial_id: "AAA", pca_addresses: [65, 64]}\n'
         '  mega_right: {board_class: i2c_pwm_only, serial_id: ""}\n'
         '  rp2040_torso_head: {board_class: internal_servo_only, serial_id: "BBB"}\n',
         encoding="utf-8",
     )
     assert mcu_boards(hw) == [("left", "AAA"), ("right", ""), ("torso_head", "BBB")]
     assert mcu_boards(tmp_path / "missing.yaml") == []
+    from lucy_control_supervisor.bridges import board_entries
+
+    assert board_entries(hw) == [
+        ("mega_left", "left", "AAA", "0x41,0x40"),
+        ("mega_right", "right", "", ""),
+        ("rp2040_torso_head", "torso_head", "BBB", ""),
+    ]
 
 
 def test_ros2_control_nodes_reads_the_hardware_blocks():
@@ -122,6 +129,40 @@ def test_ros2_control_nodes_reads_the_hardware_blocks():
         "</robot>"
     )
     assert ros2_control_nodes(urdf) == {"left"}
+
+
+def test_pca_warning_tracks_bridge_lines():
+    from lucy_control_supervisor.bridges import pca_warning
+
+    msg = "left Mega: PCA9685 0x40 not answering, its servos cannot move"
+    assert pca_warning("left", "PCA9685 0x40 not answering: its servos can't move") == (
+        msg,
+        True,
+    )
+    assert pca_warning("left", "PCA9685 0x40 answering") == (msg, False)
+    assert pca_warning("left", "Board X connected") is None
+
+
+def test_board_unreachable_tracks_bridge_lines():
+    from lucy_control_supervisor.bridges import board_unreachable
+
+    assert board_unreachable("Board AAA not found, waiting").startswith("not found")
+    assert board_unreachable(
+        "Board AAA cannot be opened (Device or resource busy), waiting"
+    ) == ("cannot be opened (Device or resource busy)")
+    assert (
+        board_unreachable("Board AAA is being flashed: releasing the port")
+        == "being flashed"
+    )
+    assert board_unreachable("Board AAA not answering").startswith(
+        "on USB but not answering"
+    )
+    assert board_unreachable("Board AAA stopped answering: reconnecting").startswith(
+        "stopped"
+    )
+    assert board_unreachable("Board AAA connected") is None
+    assert board_unreachable("Board AAA answering") == ""
+    assert board_unreachable("PCA9685 0x40 answering") is None
 
 
 _TWO_NODE_URDF = (
@@ -167,6 +208,22 @@ def test_mcu_bridge_runs_one_bridge_per_board_the_urdf_drives(tmp_path: Path):
     assert (
         bridge_processes("mcu_bridge", tmp_path / "missing.yaml", _TWO_NODE_URDF) == []
     )
+
+
+def test_mcu_bridge_names_the_pca9685s_of_a_mega(tmp_path: Path):
+    from lucy_control_supervisor.bridges import bridge_processes
+
+    hw = tmp_path / "active.yaml"
+    hw.write_text(
+        "boards:\n"
+        '  mega_left: {board_class: i2c_pwm_only, serial_id: "AAA", pca_addresses: [65, 64]}\n'
+        '  mega_so_arm: {board_class: i2c_pwm_only, serial_id: "BBB"}\n',
+        encoding="utf-8",
+    )
+    assert bridge_processes("mcu_bridge", hw, _TWO_NODE_URDF) == [
+        ("left", ["left", "AAA", "0x41,0x40"]),
+        ("so_arm", ["so_arm", "BBB"]),
+    ]
 
 
 def test_mcu_bridge_finds_a_single_board_without_serial(tmp_path: Path):

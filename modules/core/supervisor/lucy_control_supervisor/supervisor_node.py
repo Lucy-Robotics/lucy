@@ -14,6 +14,7 @@ from typing import Optional
 from controller_manager_msgs.srv import ListControllers
 from lucy_control_supervisor import state_file
 from lucy_control_supervisor.control_rate import FastService
+from lucy_control_supervisor.hardware_warnings import HardwareWarnings
 from lucy_control_supervisor.health_watch import HealthWatch
 from lucy_control_supervisor.restart_service import RestartService
 from lucy_control_supervisor.run_context import _Ctx
@@ -56,6 +57,10 @@ class ControlSupervisorNode(
     FAST_SERVICE = "/lucy_control/fast"
     GAZEBO_RUNNING_TOPIC = "/lucy/gazebo_running"
     STATE_TOPIC = "/lucy_control/state"
+    # Latched JSON list of hardware problems the bridges report (e.g. a PCA9685 not answering).
+    HARDWARE_WARNINGS_TOPIC = "/lucy/hardware_warnings"
+    # Latched JSON {board_id: reason} of the Mega boards their bridge cannot reach.
+    UNREACHABLE_BOARDS_TOPIC = "/lucy/unreachable_boards"
     # Latched by lucy_client_registry. Non-empty means Control Robot is ON.
     ACTIVE_CLIENT_TOPIC = "/lucy/active_client"
     TICK_PERIOD_S = 0.1
@@ -85,7 +90,10 @@ class ControlSupervisorNode(
             Path(state_path) if state_path else state_file.control_state_file()
         )
         self.ready_file = state_file.control_ready_file()
-        self._runner = runner or StackRunner(self.get_logger(), graph=self)
+        self._hardware = HardwareWarnings(self._publish_hardware_warnings)
+        self._runner = runner or StackRunner(
+            self.get_logger(), graph=self, hardware=self._hardware
+        )
         self._run = _Run()
         self._fast = False
         self._ctx: Optional[_Ctx] = None
@@ -142,6 +150,13 @@ class ControlSupervisorNode(
         )
         self._state_pub = self.create_publisher(String, self.STATE_TOPIC, latched_qos)
         self._publish_gazebo_running()
+        self._hardware_warnings_pub = self.create_publisher(
+            String, self.HARDWARE_WARNINGS_TOPIC, latched_qos
+        )
+        self._unreachable_pub = self.create_publisher(
+            String, self.UNREACHABLE_BOARDS_TOPIC, latched_qos
+        )
+        self._hardware.publish()
         self._list_client = self.create_client(
             ListControllers,
             StackRunner.LIST_CONTROLLERS_SERVICE,
@@ -166,6 +181,10 @@ class ControlSupervisorNode(
             self._autostart_timer = self.create_timer(
                 self.TICK_PERIOD_S, self._autostart, callback_group=self._tick_group
             )
+
+    def _publish_hardware_warnings(self, warnings: str, unreachable: str) -> None:
+        self._hardware_warnings_pub.publish(String(data=warnings))
+        self._unreachable_pub.publish(String(data=unreachable))
 
     def _publish_gazebo_running(self) -> None:
         msg = Bool()

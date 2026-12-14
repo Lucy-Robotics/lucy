@@ -112,6 +112,21 @@ type = "std_msgs/msg/Bool"
 access = "subscribe"
 
 [[api.topic]]
+name = "/lucy/hardware_warnings"
+type = "std_msgs/msg/String"
+access = "subscribe"
+
+[[api.topic]]
+name = "/lucy/unreachable_boards"
+type = "std_msgs/msg/String"
+access = "subscribe"
+
+[[api.topic]]
+name = "/lucy/disabled_joints"
+type = "std_msgs/msg/String"
+access = "both"
+
+[[api.topic]]
 name = "/lucy/stack_status"
 type = "std_msgs/msg/String"
 access = "subscribe"
