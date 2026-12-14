@@ -27,6 +27,7 @@ interface JointControlProps {
   onReset?: (name: string) => void;
   showDegrees?: boolean;
   disabled?: boolean;
+  disabledReason?: string;
 }
 
 interface TrackMarkerProps {
@@ -102,6 +103,7 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
   onReset,
   showDegrees = true,
   disabled = false,
+  disabledReason = CONTROL_OFF_HINT,
 }) => {
   const [localValue, setLocalValue] = useState(joint.currentValue);
   const movingValue = useMovingValue(joint.name);
@@ -240,7 +242,7 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
 
   const handleTrackMouseLeave = useCallback(() => setRestMarkerHovered(false), []);
 
-  const readOnlyReason = disabled ? CONTROL_OFF_HINT : undefined;
+  const readOnlyReason = disabled ? disabledReason : undefined;
 
   return (
     <Card

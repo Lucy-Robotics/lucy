@@ -30,6 +30,8 @@ export interface ModuleWindow {
     mobilePanel?: ReactNode;
     /** The 3D viewer shows the Hands ghost setting instead of the usual one. */
     handsOn?: boolean;
+    /** Set while this module moves the robot: why the joint sliders are locked meanwhile. */
+    drivingReason?: string;
 }
 
 /** A page of its own: a route and its header navigation button, after CONTROL. */
