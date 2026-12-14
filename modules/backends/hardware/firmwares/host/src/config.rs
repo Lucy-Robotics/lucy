@@ -182,6 +182,12 @@ fn goal_acceleration(tick: u64, state: &[State], gentle_until: &mut u64) -> u8 {
         .filter(|a| a.is_finite())
         .sum();
     if total > CURRENT_BUDGET_A {
+        if tick >= *gentle_until {
+            let _ = writeln!(
+                std::io::stderr(),
+                "servos draw {total:.1} A, over {CURRENT_BUDGET_A} A: gentle goals"
+            );
+        }
         *gentle_until = tick + GENTLE_TICKS;
     }
     if tick < *gentle_until {
@@ -232,6 +238,10 @@ pub fn robot_tick(
     if back_after_outage(&telemetry.last_seen, &seen, now) {
         // Six servos rushing back to their goals at full acceleration trip the supply again.
         telemetry.gentle_until = tick + RECOVERY_TICKS;
+        let _ = writeln!(
+            std::io::stderr(),
+            "servos back after a silence: gentle goals for 1.5 s"
+        );
     }
     for (last, seen) in telemetry.last_seen.iter_mut().zip(seen) {
         if seen {
