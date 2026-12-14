@@ -1557,6 +1557,17 @@ h6 {
   letter-spacing: 1px;
 }
 
+.power-draw-warning {
+  --frame: var(--color-status-warning);
+  --fill: color-mix(in srgb, var(--color-status-warning) 14%, var(--color-surface-1));
+  padding: 8px 14px;
+  color: var(--color-status-warning);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
 .control-toggle,
 .robot-menu-btn {
   --chamfer: 6px;

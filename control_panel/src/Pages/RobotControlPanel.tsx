@@ -44,6 +44,7 @@ import {
 } from '../Constants/hardwareConfigDefaults';
 
 import { MotorOverheatAlert } from "../Components/MotorOverheatAlert";
+import { PowerDrawBadge } from "../Components/PowerDrawBadge";
 import { MotorOverheatContext } from "../contexts/MotorOverheatContext";
 import { useMotorOverheatGuard } from "../hooks/useMotorOverheatGuard";
 import { takeControlFromCurrentPose } from "../Services/ros/takeControlFromCurrentPose";
@@ -707,6 +708,7 @@ export const RobotControlPanel: React.FC = () => {
                         </div>
                     )}
                     {serverRobotPackage && <FollowerCalibrationBadge robotPackage={serverRobotPackage} />}
+                    {serverRobotPackage && <PowerDrawBadge robotPackage={serverRobotPackage} isConnected={isConnected} />}
                 </>
             )}
             hudRight={(
