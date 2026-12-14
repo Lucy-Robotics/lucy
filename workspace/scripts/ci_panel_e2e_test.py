@@ -31,6 +31,7 @@ PREVIOUS_STACK_TIMEOUT_S = 30.0
 
 
 def start(pixi_args: str) -> subprocess.Popen:
+    pixi_args = f"-e {os.environ.get('PIXI_ENVIRONMENT_NAME', 'full')} {pixi_args}"
     if os.name == "nt":
         return subprocess.Popen(
             f'cmd.exe /d /s /c "pixi run {pixi_args}"', cwd=ROOT,

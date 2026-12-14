@@ -191,7 +191,7 @@ jobs:
         if: runner.os == 'Linux'
         timeout-minutes: 15
         shell: bash
-        run: pixi run panel-e2e-test so_arm101_urdf backend:=gazebo headless:=true
+        run: pixi run -e full panel-e2e-test so_arm101_urdf backend:=gazebo headless:=true
 
       - name: Upload the ROS logs of a failed run
         if: failure()
