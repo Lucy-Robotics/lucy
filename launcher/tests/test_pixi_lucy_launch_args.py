@@ -31,6 +31,16 @@ def test_gazebo_requested_follows_backend(launcher, args, sim):
     assert launcher.gazebo_requested(args) is sim
 
 
+@pytest.mark.parametrize(
+    "args, fallback",
+    [([], True), (["backend:=emulator"], True), (["backend:=hardware"], False)],
+)
+def test_no_joint_states_stand_in_on_real_hardware(launcher, monkeypatch, args, fallback):
+    monkeypatch.setattr(launcher.os, "name", "nt")
+    monkeypatch.delenv("LUCY_JOINT_STATE_FALLBACK", raising=False)
+    assert launcher._joint_state_fallback_enabled(args) is fallback
+
+
 def test_domain_id_arg_is_exported(launcher, monkeypatch):
     monkeypatch.setenv("ROS_DOMAIN_ID", "0")
     launcher.apply_domain_id(["backend:=gazebo", "domain_id:=7"])
