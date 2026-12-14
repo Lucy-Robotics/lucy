@@ -1,0 +1,95 @@
+<?xml version="1.0"?>
+<!-- Traxxas Slash 4x4 robocar kinematic and visual tree (REP-103: base_link at the rear axle, ground level). -->
+<robot xmlns:xacro="http://wiki.ros.org/xacro" name="robocar">
+
+  <link name="base_link"/>
+
+  <link name="chassis">
+    <inertial>
+      <origin xyz="${wheelbase/2} 0 ${chassis_z}" rpy="0 0 0"/>
+      <mass value="2.0"/>
+      <inertia ixx="${2.0/12*(chassis_width**2 + chassis_height**2)}" ixy="0" ixz="0"
+               iyy="${2.0/12*(chassis_length**2 + chassis_height**2)}" iyz="0"
+               izz="${2.0/12*(chassis_length**2 + chassis_width**2)}"/>
+    </inertial>
+    <visual>
+      <origin xyz="${wheelbase/2} 0 ${chassis_z}" rpy="0 0 0"/>
+      <geometry>
+        <box size="${chassis_length} ${chassis_width} ${chassis_height}"/>
+      </geometry>
+    </visual>
+    <collision>
+      <origin xyz="${wheelbase/2} 0 ${chassis_z}" rpy="0 0 0"/>
+      <geometry>
+        <box size="${chassis_length} ${chassis_width} ${chassis_height}"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="base_link_to_chassis" type="fixed">
+    <parent link="base_link"/>
+    <child link="chassis"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <xacro:macro name="wheel" params="name x y">
+    <link name="${name}">
+      <inertial>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <mass value="0.3"/>
+        <inertia ixx="${0.3/12*(3*wheel_radius**2 + wheel_width**2)}" ixy="0" ixz="0"
+                 iyy="${0.3/2*wheel_radius**2}" iyz="0"
+                 izz="${0.3/12*(3*wheel_radius**2 + wheel_width**2)}"/>
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+        <geometry>
+          <cylinder radius="${wheel_radius}" length="${wheel_width}"/>
+        </geometry>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+        <geometry>
+          <cylinder radius="${wheel_radius}" length="${wheel_width}"/>
+        </geometry>
+      </collision>
+    </link>
+    <joint name="base_link_to_${name}" type="fixed">
+      <parent link="base_link"/>
+      <child link="${name}"/>
+      <origin xyz="${x} ${y} ${wheel_radius}" rpy="0 0 0"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:wheel name="front_left" x="${wheelbase}" y="${track/2}"/>
+  <xacro:wheel name="front_right" x="${wheelbase}" y="${-track/2}"/>
+  <xacro:wheel name="rear_left" x="0" y="${track/2}"/>
+  <xacro:wheel name="rear_right" x="0" y="${-track/2}"/>
+
+  <link name="laser"/>
+  <joint name="base_link_to_laser" type="fixed">
+    <parent link="base_link"/>
+    <child link="laser"/>
+    <origin xyz="0.3625 0 0.24" rpy="0 0 -1.5708"/>
+  </joint>
+
+  <link name="oak-d-base-frame"/>
+  <joint name="base_link_to_oak-d-base-frame" type="fixed">
+    <parent link="base_link"/>
+    <child link="oak-d-base-frame"/>
+    <origin xyz="0.30 0 0.12" rpy="0 0 0"/>
+  </joint>
+
+  <link name="camera_link"/>
+  <joint name="base_link_to_camera_link" type="fixed">
+    <parent link="base_link"/>
+    <child link="camera_link"/>
+    <origin xyz="0.30 0 0.16" rpy="0 0 0"/>
+  </joint>
+
+  <link name="gps"/>
+  <joint name="base_link_to_gps" type="fixed">
+    <parent link="base_link"/>
+    <child link="gps"/>
+    <origin xyz="0.10 0 0.20" rpy="0 0 0"/>
+  </joint>
+</robot>

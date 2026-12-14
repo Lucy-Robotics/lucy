@@ -694,8 +694,8 @@ def validate_hardware_yaml(data: dict[str, Any]) -> None:
                 raise ValueError(f"{passive_key}[{i}] must be a non-empty string")
 
     boards: dict[str, Any] = data["boards"]
-    if not isinstance(boards, dict) or not boards:
-        raise ValueError("boards must be a non-empty map")
+    if not isinstance(boards, dict):
+        raise ValueError("boards must be a map")
 
     errors: list[str] = []
     _validate_boards(boards, errors)
