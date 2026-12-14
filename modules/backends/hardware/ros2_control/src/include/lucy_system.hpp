@@ -104,14 +104,13 @@ private:
   hardware_interface::CallbackReturn init_actuator_mappings();
   /// Last SHM write of torque off, then release the channel (error / deactivate).
   void drop_torque_and_release_shm();
-  /// Read the firmware liveness fields and log state changes (no-op in loopback).
+  /// Read the firmware liveness fields and log state changes.
   void update_link_health();
   void refresh_link_lost();
 
   rclcpp::Node::SharedPtr node_;
 
   std::string node_name_;
-  bool loopback_encoders_{false};
 
   // Objects for logging
   std::shared_ptr<rclcpp::Logger> logger_;
