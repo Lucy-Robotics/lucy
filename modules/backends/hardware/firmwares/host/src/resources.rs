@@ -51,6 +51,7 @@ impl Resources {
 
     /// Update the adapters the panel lists, never touching the open port: a failed
     /// listing comes back empty and must not cut an arm that is moving.
+    /// Listing the USB ports costs a few ms of the 10 ms tick: only while no joint is driven.
     pub fn relist(&mut self) {
         self.adapters = usb_port::list_adapters(self.config.target_vid, self.config.target_pid);
     }
