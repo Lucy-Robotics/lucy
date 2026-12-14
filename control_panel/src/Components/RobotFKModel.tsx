@@ -34,6 +34,8 @@ import { useMotorTemperatureMaterials } from '../hooks/useMotorTemperatureMateri
 import { useHoverGlow } from '../hooks/useHoverGlow';
 import { useRobotHover } from '../hooks/useRobotHover';
 import { applyStyle, type PartStyle } from '../Utils/robotMaterialStyle';
+
+const NO_TEMPERATURES: ReadonlyMap<string, number> = new Map();
 import { getMaterialState, robotMaterialStates } from '../Utils/robotMaterialState';
 
 
@@ -78,7 +80,7 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
 }) => {
     const { gl } = useThree();
     const displayedAnglesRef = useRef<Map<string, number>>(new Map());
-    const motorMaterialByMesh = useMotorTemperatureMaterials(robot, heatMaterial ? motorTemperatures : undefined, wireframe);
+    const motorMaterialByMesh = useMotorTemperatureMaterials(robot, heatMaterial ? motorTemperatures ?? NO_TEMPERATURES : undefined, wireframe);
     const partNameOf = useMemo(() => robotPartNames(robot, actuatedJointNames), [robot, actuatedJointNames]);
 
     useEffect(() => {

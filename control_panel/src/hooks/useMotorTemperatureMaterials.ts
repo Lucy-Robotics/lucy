@@ -26,7 +26,7 @@ export function useMotorTemperatureMaterials(
     wireframe: boolean,
 ): ReadonlyMap<THREE.Object3D, THREE.Material> {
     const materialsRef = useRef<Map<string, MotorMaterial>>(new Map());
-    const jointsKey = temperatures ? [...temperatures.keys()].sort().join(',') : '';
+    const jointsKey = temperatures ? Object.keys(robot.joints).sort().join(',') : '';
 
     useEffect(() => () => {
         materialsRef.current.forEach(({ material }) => material.dispose());
