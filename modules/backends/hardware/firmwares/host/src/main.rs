@@ -23,8 +23,6 @@ use config::{Telemetry, get_robot, robot_release, robot_tick, set_position_gains
 use maintenance_handler::handle_maintenance;
 
 const ADAPTER_REFRESH_TICKS: u64 = 100;
-// Listing the USB ports costs a few ms of the 10 ms tick, so seldom while an arm is driven.
-const ADAPTER_LIST_TICKS_CONNECTED: u64 = 300;
 const SHM_RETRY_TICKS: u64 = 20;
 
 fn main() {
@@ -83,8 +81,6 @@ fn main() {
 
         if !board.connected() && tick_count.is_multiple_of(ADAPTER_REFRESH_TICKS) {
             board.refresh();
-        } else if board.connected() && tick_count.is_multiple_of(ADAPTER_LIST_TICKS_CONNECTED) {
-            board.relist(); // an arm unplugged meanwhile leaves the panel's list
         }
 
         robot_tick(tick_count, &mut robot, &mut board, &mut telemetry);
