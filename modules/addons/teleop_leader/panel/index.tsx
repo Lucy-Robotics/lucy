@@ -11,13 +11,12 @@ import { RosBridgeService } from '@panel/Services/ros/ros.service.ts';
 import { subscribeTopic } from '@panel/Services/ros/subscribeTopic.ts';
 import { LeaderBody, LeaderHeader } from './LeaderWindow.tsx';
 import { createPoseStore, railItem, type LeaderStatus } from './railItem.tsx';
+import { FOLLOW_STEP_MS, poseGap, softStartStepMs } from './softStart.ts';
 
 const STATUS_TOPIC = '/lucy/teleop_leader/status';
 const JOINTS_TOPIC = '/lucy/teleop_leader/joints';
 const ENABLE_SERVICE = '/lucy/teleop_leader/enable';
 
-const FOLLOW_STEP_MS = 50;
-const SOFT_START_MS = 1500;
 
 function useTopic<T>(
     name: string,
@@ -41,10 +40,11 @@ function setNodeEnabled(enabled: boolean) {
         .callService(new ROSLIB.ServiceRequest({ data: enabled }), () => {}, () => {});
 }
 
-function useWindow({ isSending, publishPose }: ControlPage) {
+function useWindow({ isSending, joints, publishPose }: ControlPage) {
     const [status, setStatus] = useState<LeaderStatus | null>(null);
     const [open, setOpen] = useState(false);
     const streamFrom = useRef(0);
+    const softStarting = useRef(true);
     const poseStore = useMemo(createPoseStore, []);
     const [hasPose, setHasPose] = useState(false);
 
@@ -64,12 +64,20 @@ function useWindow({ isSending, publishPose }: ControlPage) {
         if (!hasPose) setHasPose(true);
         if (!following) {
             streamFrom.current = 0;
+            softStarting.current = true;
             return;
         }
         const now = performance.now();
-        if (streamFrom.current === 0) streamFrom.current = now + SOFT_START_MS;
-        // The soft start aims at the leader's live pose, arriving by its end: no jump if it moved meanwhile.
-        publishPose(next, Math.max(FOLLOW_STEP_MS, streamFrom.current - now));
+        if (streamFrom.current === 0) streamFrom.current = now;
+        if (softStarting.current) {
+            // Aim at the leader's live pose at a capped speed, so a leader that moved meanwhile never makes a jump.
+            const measured = Object.fromEntries(joints.map((j) => [j.name, j.actualValue]));
+            const stepMs = softStartStepMs(now - streamFrom.current, poseGap(next, measured));
+            softStarting.current = stepMs > FOLLOW_STEP_MS;
+            publishPose(next, stepMs);
+        } else {
+            publishPose(next, FOLLOW_STEP_MS);
+        }
     });
 
     // Open once, when Lucy finds a leader arm plugged in; closing it afterwards stays closed.
