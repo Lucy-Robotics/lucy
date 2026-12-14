@@ -14,6 +14,7 @@ const ROBOT_LABELS: Record<string, string> = {
     marty_urdf: 'Marty',
     so_arm101_urdf: 'SO-ARM101',
     unitree_g1_urdf: 'Unitree G1',
+    unitree_r1_urdf: 'Unitree R1',
     zeroth_bridge_urdf: 'Zeroth BRIDGE',
 };
 
