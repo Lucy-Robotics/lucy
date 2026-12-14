@@ -26,7 +26,7 @@ tmux start-server
 tmux kill-session -t "$TMUX_SESSION" 2>/dev/null || true
 tmux new-session -d -s "$TMUX_SESSION" -n Lucy 'sleep 300'
 
-pixi run -- python3 <<'PY'
+pixi run -e "$(python3 workspace/scripts/module_selection.py env)" -- python3 <<'PY'
 import os
 
 os.chdir(os.environ["LUCY_WS_ROOT"])
@@ -44,7 +44,9 @@ core_cmd = (
 )
 run_shell_command(_tmux_new_pixi_window("core", core_cmd, remain_on_exit=True))
 run_shell_command(
-    _tmux_new_pixi_window("control_panel", "pixi run panel-dev", remain_on_exit=True)
+    _tmux_new_pixi_window(
+        "control_panel", f"pixi run -e {os.environ['PIXI_ENVIRONMENT_NAME']} panel-dev", remain_on_exit=True
+    )
 )
 PY
 
@@ -68,7 +70,7 @@ wait_for() {
 wait_for '[r]osbridge_websocket' 'rosbridge' 180
 wait_for '[v]ite' 'control panel (vite)' 180
 
-pixi run -- python3 <<'PY'
+pixi run -e "$(python3 workspace/scripts/module_selection.py env)" -- python3 <<'PY'
 import os
 
 os.chdir(os.environ["LUCY_WS_ROOT"])
