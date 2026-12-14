@@ -20,6 +20,7 @@ pub struct UnitRuntime {
     pub since: SystemTime,
     pub exit_code: Option<i32>,
     pub log: Arc<UnitLog>,
+    pub next_fire: Option<SystemTime>,
     pub published: Option<(ActiveState, Option<JobKind>, Option<String>)>,
 }
 
@@ -33,6 +34,7 @@ impl UnitRuntime {
             since: SystemTime::now(),
             exit_code: None,
             log: Arc::default(),
+            next_fire: None,
             published: None,
         }
     }
@@ -74,6 +76,7 @@ impl Engine {
         unit.state = state;
         if changed {
             self.publish(name);
+            self.notify_timers(name);
         }
         for action in actions {
             self.perform(name, action);
@@ -97,6 +100,16 @@ impl Engine {
     }
 
     fn perform(&mut self, name: &str, action: Action) {
+        if matches!(
+            action,
+            Action::ArmInitial
+                | Action::ArmAfterActive
+                | Action::ArmAfterInactive
+                | Action::Disarm
+                | Action::Fire
+        ) {
+            return self.perform_timer(name, action);
+        }
         let log_dir = self.registry.runtime.join("logs");
         let inputs = self.inputs.clone();
         let Some(unit) = self.units.get_mut(name) else {
@@ -169,11 +182,16 @@ impl Engine {
                 unit.def.restart_sec,
                 Event::RestartTimer,
             ),
+            Action::ArmInitial
+            | Action::ArmAfterActive
+            | Action::ArmAfterInactive
+            | Action::Disarm
+            | Action::Fire => unreachable!("timer actions are handled above"),
         }
     }
 }
 
-fn arm(
+pub(super) fn arm(
     inputs: tokio::sync::mpsc::UnboundedSender<Input>,
     name: &str,
     generation: u64,

@@ -32,6 +32,7 @@ labelled!(UnitKind {
     Service => "service",
     Oneshot => "oneshot",
     Target => "target",
+    Timer => "timer",
 });
 
 labelled!(JobKind {

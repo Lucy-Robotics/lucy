@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::time::UNIX_EPOCH;
 
 use lucyd_proto::{
-    ActiveState, DepNode, Dependencies, ModuleInfo, Relation, UnitDetail, UnitSummary,
+    ActiveState, DepNode, Dependencies, ModuleInfo, Relation, TimerDetail, UnitDetail, UnitSummary,
 };
 
 use super::Engine;
@@ -57,6 +57,16 @@ impl Engine {
                 .map(|d| d.as_millis() as u64),
             exit_code: runtime.and_then(|u| u.exit_code),
             reason: runtime.and_then(|u| u.state.reason().map(str::to_string)),
+            timer: def.timer.as_ref().map(|timer| TimerDetail {
+                unit: timer.unit.to_string(),
+                on_active_ms: millis(timer.on_active),
+                on_unit_active_ms: millis(timer.on_unit_active),
+                on_unit_inactive_ms: millis(timer.on_unit_inactive),
+                next_unix_ms: runtime
+                    .and_then(|u| u.next_fire)
+                    .and_then(|at| at.duration_since(UNIX_EPOCH).ok())
+                    .map(|d| d.as_millis() as u64),
+            }),
             dependencies: Dependencies {
                 requires: strings(&def.requires),
                 wants: strings(&def.wants),
@@ -186,6 +196,7 @@ fn template_detail(name: &UnitName, module: &ModuleManifest, spec: &UnitSpec) ->
         since_unix_ms: None,
         exit_code: None,
         reason: None,
+        timer: None,
         dependencies: Dependencies {
             requires: spec.requires.clone(),
             wants: spec.wants.clone(),
@@ -196,6 +207,10 @@ fn template_detail(name: &UnitName, module: &ModuleManifest, spec: &UnitSpec) ->
         },
         logs: vec![],
     }
+}
+
+fn millis(duration: Option<std::time::Duration>) -> Option<u64> {
+    duration.map(|d| d.as_millis() as u64)
 }
 
 fn strings(names: &[UnitName]) -> Vec<String> {
