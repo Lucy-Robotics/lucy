@@ -1,1 +1,29 @@
 requires = ["core"]
+
+[units."urdf@"]
+type = "oneshot"
+description = "Write the emulator URDF and controllers.yaml"
+exec = ["python", "-m", "lucy_config_generator.backend_stack", "%w/modules/robots/%i", "%t/%i", "--backend", "emulator"]
+before = ["core.rsp@%i", "emulator.control@%i"]
+
+[units."control@"]
+type = "service"
+description = "ros2_control_node on the emulator hardware interface"
+exec = ["ros2", "run", "controller_manager", "ros2_control_node", "--ros-args",
+        "--params-file", "%t/%i/controllers.yaml", "-r", "~/robot_description:=/robot_description"]
+after = ["core.rsp@%i"]
+restart = "on-failure"
+restart_sec = 2
+
+[units."controllers@"]
+type = "oneshot"
+description = "Load and activate the controllers of controllers.yaml"
+exec = ["python", "-m", "lucy_config_generator.spawn_controllers", "%t/%i/controllers.yaml"]
+requires = ["emulator.control@%i"]
+after = ["emulator.control@%i"]
+
+[units."robot@"]
+type = "target"
+description = "Robot driven by its controllers, joints echo the command"
+requires = ["emulator.urdf@%i", "core.rsp@%i", "emulator.control@%i", "emulator.controllers@%i"]
+wants = ["core.rosbridge"]

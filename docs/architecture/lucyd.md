@@ -42,7 +42,7 @@ A unit is named `<module>.<name>`, for example `core.rosbridge`.
 | `exec` | Command line, a list of strings |
 | `requires` | Hard dependencies: started with the unit; when one fails or stops, the unit stops |
 | `wants` | Soft dependencies: started with the unit, their failure is tolerated |
-| `after`, `before` | Start order only, between units of the same job; `requires` and `wants` imply `after` |
+| `after`, `before` | Start order only, between units of the same job; in a `target`, `requires` and `wants` imply `after` |
 | `env`, `cwd` | Environment added to lucyd's own, working directory (default `%m`) |
 | `restart`, `restart_sec` | `no`, `on-failure` or `always`; delay in seconds (default 1) |
 | `stop_timeout` | Seconds between the terminate signal and the kill (default 10) |
@@ -118,7 +118,7 @@ and refuses to start when another lucyd answers on that address.
 |------|---------|
 | `pixi run lucyd` | Daemon in the foreground; Ctrl-C stops every unit |
 | `pixi run lucy-tui` | Terminal interface |
-| `pixi run lucyctl -- start core.emulator@so_arm101_urdf --wait` | Command line |
+| `pixi run lucyctl -- start emulator.robot@so_arm101_urdf --wait` | Command line |
 | `pixi run lucyd-test` | fmt, clippy and the Rust tests |
 
 `LUCYD_LISTEN` (or `lucyd run --listen`) changes the address, `LUCYD_LOG` the log filter.
@@ -126,8 +126,10 @@ and refuses to start when another lucyd answers on that address.
 ## Limits of the POC
 
 - A lucyd killed with `SIGKILL` leaves its units running.
-- Only `core` declares units: `urdf@`, `rsp@`, `jsp@`, `rosbridge` and the `emulator@` target, which publishes the
-  robot description and joint states with no controller. The URDF still names the real ros2_control hardware plugin,
-  so a future `control@` unit must not load it as is.
+- Only `core` (`rsp@`, `rosbridge`) and the `emulator` backend declare units. `emulator.robot@` starts
+  `emulator.urdf@` (URDF and `controllers.yaml` in `%t/%i`), `core.rsp@`, `emulator.control@` (`ros2_control_node` on
+  `lucy_emulator_control/EmulatorSystem`, whose joints echo the clamped command) and `emulator.controllers@`.
+  The `gazebo` and `hardware` backends declare none yet.
+- A restart of `emulator.control@` does not run `emulator.controllers@` again: restart `emulator.robot@` instead.
 - `core.rosbridge` binds 9090 with no port search: do not run it next to `pixi run core`.
 - The Windows build is compiled and linted, not run yet.
