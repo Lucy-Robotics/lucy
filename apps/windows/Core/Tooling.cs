@@ -116,10 +116,12 @@ public static class Tooling
     public static Task<RunResult> InstallPythonAsync(Action<string> log, CancellationToken ct) =>
         Winget(new[] { "install", "--id", "Python.Python.3.12", "--scope", "user" }, log, ct);
 
+    public const string PixiVersion = "0.86.0";
+
     /// <summary>Same command as install.py's pixi bootstrap on Windows.</summary>
     public static Task<RunResult> InstallPixiAsync(Action<string> log, CancellationToken ct) =>
         ProcessRunner.RunAsync("powershell.exe",
-            new[] { "-NoProfile", "-ExecutionPolicy", "ByPass", "-Command", "irm -useb https://pixi.sh/install.ps1 | iex" },
+            new[] { "-NoProfile", "-ExecutionPolicy", "ByPass", "-Command", $"$env:PIXI_VERSION='{PixiVersion}'; irm -useb https://pixi.sh/install.ps1 | iex" },
             onLine: log, ct: ct);
 
     /// <summary>Same winget call as install.py ensure_msvc (~1.5 GB, raises a UAC prompt).</summary>

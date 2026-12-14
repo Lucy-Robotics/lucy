@@ -27,7 +27,7 @@ pixi install          # updates pixi.lock for every platform in pixi.toml
 
 `workspace/install.py` runs `pixi lock` automatically if `pixi.lock` is missing, then `pixi install`.
 
-**Pixi ≥ 0.78** is recommended for multi-platform lock resolution (`curl -fsSL https://pixi.sh/install.sh | bash`).
+**Pixi 0.86.0** is the version CI tests and the installer installs (`curl -fsSL https://pixi.sh/install.sh | PIXI_VERSION=0.86.0 bash`); 0.78 is the minimum.
 
 ### Mutex pin
 
