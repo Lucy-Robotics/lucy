@@ -39,7 +39,11 @@ add_library(
   src/shared_memory_channel.cpp
   src/shared_memory_segment.cpp
   ${LUCY_PLATFORM_SRC}/shared_memory_segment.cpp
+  src/timer_resolution.cpp
 )
+if(WIN32)
+  target_link_libraries(lucy_ros2_control PRIVATE winmm)
+endif()
 set_target_properties(lucy_ros2_control PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
 
 target_compile_features(lucy_ros2_control PUBLIC cxx_std_17)
@@ -132,6 +136,17 @@ if(BUILD_TESTING)
     target_include_directories(test_position_limit_clamp PRIVATE
       ${PROJECT_SOURCE_DIR}/src/include
     )
+
+    ament_add_gtest(test_timer_resolution
+      test/test_timer_resolution.cpp
+      src/timer_resolution.cpp
+    )
+    target_include_directories(test_timer_resolution PRIVATE
+      ${PROJECT_SOURCE_DIR}/src/include
+    )
+    if(WIN32)
+      target_link_libraries(test_timer_resolution winmm)
+    endif()
 
     # Header-only liveness and torque-gating logic, driven with a fake time.
     ament_add_gtest(test_link_monitor test/test_link_monitor.cpp)
