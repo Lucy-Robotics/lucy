@@ -186,7 +186,7 @@ impl App {
             Key::Char('s') => match selected {
                 Some(unit) if unit.template => self.open_picker(unit.name),
                 Some(unit) => vec![Command::Start { unit: unit.name }],
-                None => vec![],
+                None => self.explain_no_unit(),
             },
             Key::Char('x') => self.on_runnable(selected, |unit| Command::Stop { unit }),
             Key::Char('r') => self.on_runnable(selected, |unit| Command::Restart { unit }),
@@ -244,8 +244,22 @@ impl App {
                 vec![]
             }
             Some(unit) => vec![command(unit.name)],
-            None => vec![],
+            None => self.explain_no_unit(),
         }
+    }
+
+    fn explain_no_unit(&mut self) -> Vec<Command> {
+        let notice = match self.rows().get(self.cursor) {
+            Some(Row::Module { module, .. }) if module.units.is_empty() => {
+                Some(format!("module {} declares no unit", module.id))
+            }
+            Some(Row::Module { module, .. }) => {
+                Some(format!("pick a unit of module {}", module.id))
+            }
+            _ => None,
+        };
+        self.notice = notice;
+        vec![]
     }
 
     fn move_to(&mut self, cursor: usize) -> Vec<Command> {

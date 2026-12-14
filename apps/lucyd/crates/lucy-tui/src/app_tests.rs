@@ -3,6 +3,7 @@ use std::net::SocketAddr;
 use lucyd_proto::{ActiveState, Command, ModuleInfo, UnitKind, UnitSummary};
 
 use super::{App, Input, Key, Link, Panel};
+use crate::rows::Row;
 
 fn unit(name: &str, template: bool, instance_of: Option<&str>) -> UnitSummary {
     UnitSummary {
@@ -134,6 +135,33 @@ fn start_on_a_template_picks_a_robot_instance() {
         }]
     );
     assert!(app.picker.is_none());
+}
+
+fn select_module(app: &mut App, id: &str) {
+    app.cursor = app
+        .rows()
+        .iter()
+        .position(|row| matches!(row, Row::Module { module, .. } if module.id == id))
+        .unwrap();
+}
+
+#[test]
+fn start_on_a_module_without_units_says_it_declares_none() {
+    let mut app = loaded();
+    select_module(&mut app, "so_arm101_urdf");
+    assert!(app.update(Input::Key(Key::Char('s'))).is_empty());
+    assert_eq!(
+        app.notice.as_deref(),
+        Some("module so_arm101_urdf declares no unit")
+    );
+}
+
+#[test]
+fn stop_on_a_module_with_units_asks_for_one_of_them() {
+    let mut app = loaded();
+    select_module(&mut app, "core");
+    assert!(app.update(Input::Key(Key::Char('x'))).is_empty());
+    assert_eq!(app.notice.as_deref(), Some("pick a unit of module core"));
 }
 
 #[test]
