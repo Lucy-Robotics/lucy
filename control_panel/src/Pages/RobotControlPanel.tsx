@@ -30,6 +30,7 @@ import { useControlRequest } from '../hooks/useControlRequest.ts';
 import { usePublishTargetPose } from '../hooks/usePublishTargetPose.ts';
 import { useActiveHardwareRos } from '../hooks/useActiveHardwareRos.ts';
 import { useSyncDisabledJoints } from '../hooks/useDisabledJoints';
+import { useHardwareWarnings } from '../hooks/useHardwareWarnings';
 
 import type { JointControlState } from '../Constants/robotTypes';
 import {
@@ -177,6 +178,7 @@ export const RobotControlPanel: React.FC = () => {
     } = useActiveHardwareRos();
 
     useSyncDisabledJoints(isConnected);
+    const hardwareWarnings = useHardwareWarnings(isConnected);
     const actuatorMappingByJointRef = useRef<Map<string, ActuatorMapping>>(new Map());
     const slidersProductionModeRef = useRef(productionMode);
 
@@ -809,6 +811,10 @@ export const RobotControlPanel: React.FC = () => {
                             className="command-rail-bottom"
                         />
                     )}
+
+                    {hardwareWarnings.map((warning) => (
+                        <Alert key={warning} type="warning" showIcon message={warning} style={{ marginBottom: 8 }} />
+                    ))}
 
                     {isMobile && moduleWindows.map(({ railItem, mobilePanel }) => (
                         <React.Fragment key={railItem.key}>{mobilePanel}</React.Fragment>
