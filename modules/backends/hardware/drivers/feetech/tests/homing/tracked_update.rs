@@ -20,7 +20,7 @@ fn tracked_update_reports_which_servos_answered() {
 }
 
 #[test]
-fn update_reads_effort_every_other_tick_temperature_and_voltage_every_tenth() {
+fn update_reads_effort_on_every_tick_but_the_temperature_and_voltage_ones() {
     let mut bus = FakeBus::with_positions(&[(1, 100), (2, 200)]);
     let mut command = [Command::default(); 2];
     let mut state = [State::default(); 2];
@@ -43,8 +43,7 @@ fn update_reads_effort_every_other_tick_temperature_and_voltage_every_tenth() {
         .map(|tick| match tick {
             0 => vec![REG_TEMPERATURE],
             2 => vec![REG_VOLTAGE],
-            t if t % 2 == 1 => effort.clone(),
-            _ => vec![],
+            _ => effort.clone(),
         })
         .collect();
     assert_eq!(extra_reads, expected);
