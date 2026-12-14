@@ -1,6 +1,7 @@
 import pytest
 
 from launcher import domain_field
+from launcher import tui
 from launcher.sections import SectionRow
 from sections_support import (
     Curses,
@@ -12,6 +13,12 @@ from sections_support import (
 )
 
 TITLES = ["Backend", "Robot", "Control Interfaces", "Tools", "Options"]
+
+
+def robot_rows(state):
+    return next(
+        len(items) for s, items in tui.launch_sections(state) if s.title == "Robot"
+    )
 
 
 def test_each_titled_section_has_a_header_before_its_items(state):
@@ -36,7 +43,7 @@ def test_the_stack_header_is_on_row_three_with_no_blank_row_before_it(state):
 def test_one_blank_row_separates_two_sections(state):
     screen, _ = draw(state)
     gap = header_row(screen, "Control Interfaces") - header_row(screen, "Robot")
-    assert gap == 1 + 5 + 1
+    assert gap == 1 + robot_rows(state) + 1
 
 
 def test_the_folded_stack_summary_lists_the_ticked_names(state):
@@ -98,17 +105,20 @@ def test_an_open_section_shows_no_summary(state):
 
 
 @pytest.mark.parametrize(
-    "height, folded",
+    "height, robot_open, folded",
     [
-        (32, []),
-        (31, ["Options"]),
-        (28, ["Tools", "Options"]),
-        (25, ["Control Interfaces", "Tools", "Options"]),
-        (21, ["Robot", "Control Interfaces", "Tools", "Options"]),
-        (14, TITLES),
+        (27, True, []),
+        (26, True, ["Options"]),
+        (23, True, ["Tools", "Options"]),
+        (20, True, ["Control Interfaces", "Tools", "Options"]),
+        (19, False, ["Robot", "Control Interfaces", "Tools", "Options"]),
+        (14, False, TITLES),
     ],
 )
-def test_sections_fold_from_the_bottom_up_as_the_screen_shrinks(state, height, folded):
+def test_sections_fold_from_the_bottom_up_as_the_screen_shrinks(
+    state, height, robot_open, folded
+):
+    height += robot_rows(state) if robot_open else 0
     screen, display = draw(state, height=height)
     assert display is not None
     assert sorted(folded_titles(screen)) == sorted(folded)
