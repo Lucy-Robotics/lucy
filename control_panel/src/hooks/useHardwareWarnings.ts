@@ -4,8 +4,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import ROSLIB from 'roslib';
-import { RosBridgeService } from '../Services/ros/ros.service';
+import { subscribeTopic } from '../Services/ros/subscribeTopic.ts';
 
 /**
  * Hardware problems lucy_control_supervisor reports, e.g. a Mega's PCA9685 that stopped
@@ -21,20 +20,17 @@ const NO_BOARDS: Record<string, string> = {};
 function useLatchedJson<T>(isConnected: boolean, name: string, empty: T, parse: (v: unknown) => T): T {
     const [value, setValue] = useState<T>(empty);
     useEffect(() => {
-        const ros = RosBridgeService.getInstance().rosConnection;
-        if (!isConnected || !ros) {
+        if (!isConnected) {
             setValue(empty);
             return;
         }
-        const topic = new ROSLIB.Topic({ ros, name, messageType: 'std_msgs/msg/String' });
-        topic.subscribe((msg: ROSLIB.Message) => {
+        return subscribeTopic<{ data?: string }>(name, 'std_msgs/msg/String', (msg) => {
             try {
-                setValue(parse(JSON.parse((msg as unknown as { data?: string }).data ?? '')));
+                setValue(parse(JSON.parse(msg.data ?? '')));
             } catch {
                 setValue(empty);
             }
-        });
-        return () => topic.unsubscribe();
+        }, { latched: true });
     }, [isConnected, name, empty, parse]);
     return value;
 }

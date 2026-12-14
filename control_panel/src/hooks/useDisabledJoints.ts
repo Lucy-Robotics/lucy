@@ -6,6 +6,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import ROSLIB from 'roslib';
 import { RosBridgeService } from '../Services/ros/ros.service';
+import { subscribeTopic } from '../Services/ros/subscribeTopic.ts';
 
 /**
  * Joints kept limp (torque off) while Control Robot is ON, e.g. to drive one finger at a time
@@ -60,16 +61,13 @@ export function useSyncDisabledJoints(isConnected: boolean): void {
             };
         }
         setDisabled(new Set());
-        const t = topic.topic;
-        const onMessage = (msg: ROSLIB.Message) => {
+        return subscribeTopic<{ data?: string }>(DISABLED_JOINTS_TOPIC, 'std_msgs/msg/String', (msg) => {
             try {
-                const v: unknown = JSON.parse((msg as unknown as { data?: string }).data ?? '[]');
+                const v: unknown = JSON.parse(msg.data ?? '[]');
                 setDisabled(new Set(Array.isArray(v) ? v.filter((n): n is string => typeof n === 'string') : []));
             } catch {
                 setDisabled(new Set());
             }
-        };
-        t.subscribe(onMessage);
-        return () => t.unsubscribe(onMessage);
+        }, { latched: true });
     }, [isConnected]);
 }
