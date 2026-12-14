@@ -129,6 +129,9 @@ def _expanded_urdf() -> str:
 def test_housings_and_mimic_links_tag_their_visual_with_the_moving_joint():
     robot = ET.fromstring(_expanded_urdf())
     expected = dict(TAGGED_FIXED_LINKS)
+    for eye in ("eye_left", "eye_right"):
+        for index in range(12):
+            expected[f"{eye}_led_{index}"] = "eye_left_joint"
     for joint in robot.findall("joint"):
         mimic = joint.find("mimic")
         if mimic is not None:
@@ -139,3 +142,23 @@ def test_housings_and_mimic_links_tag_their_visual_with_the_moving_joint():
         if link.find("visual") is not None and link.find("visual").get("joint")
     }
     assert tagged == expected
+
+
+def test_each_eye_has_twelve_leds_with_own_material():
+    urdf = _expanded_urdf()
+    for eye in ("eye_left", "eye_right"):
+        for index in range(12):
+            led = f"{eye}_led_{index}"
+            assert f'<link name="{led}">' in urdf
+            assert f'<parent link="{eye}"/>' in urdf
+            assert f'<material name="{led}_off">' in urdf
+    assert '<link name="eye_left_led_12">' not in urdf
+
+
+def test_unlit_leds_are_flat_and_invisible():
+    robot = ET.fromstring(_expanded_urdf())
+    led = next(link for link in robot.findall("link") if link.get("name") == "eye_left_led_0")
+    visual = led.find("visual")
+    assert visual.find("geometry/cylinder") is not None
+    assert float(visual.find("geometry/cylinder").get("length")) < 0.001
+    assert visual.find("material/color").get("rgba").split()[3] == "0"
