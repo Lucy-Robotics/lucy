@@ -4,7 +4,8 @@
  */
 
 import ROSLIB from 'roslib';
-import { RosBridgeService } from '../ros.service.ts';
+import { RosService } from '../ros.service.ts';
+import { subscribeTopic } from '../subscribeTopic.ts';
 
 const EYE_LEDS_TOPIC = '/eye_leds';
 const EYE_LEDS_STATE_TOPIC = '/eye_leds/state';
@@ -16,23 +17,21 @@ export class EyeLedsHandler {
     private static _instance: EyeLedsHandler | null = null;
 
     private topic: ROSLIB.Topic | null = null;
-    private state: ROSLIB.Topic | null = null;
+    private stopState: (() => void) | null = null;
     private unsubscribeStatus: (() => void) | null = null;
     private listeners: Set<Listener> = new Set();
     private colors: readonly number[] = [];
 
     private constructor() {
-        this.unsubscribeStatus = RosBridgeService.getInstance().onStatusChange((status) => {
+        this.unsubscribeStatus = RosService.getInstance().onStatusChange((status) => {
             if (status === 'connected') {
                 this.initTopic();
             } else if (status === 'disconnected') {
-                this.state?.unsubscribe();
-                this.state = null;
                 this.topic = null;
                 this.setColors([]);
             }
         });
-        if (RosBridgeService.getInstance().isConnected) {
+        if (RosService.getInstance().isConnected) {
             this.initTopic();
         }
     }
@@ -62,20 +61,18 @@ export class EyeLedsHandler {
     }
 
     private initTopic() {
-        const ros = RosBridgeService.getInstance().rosConnection;
+        const ros = RosService.getInstance().rosConnection;
         if (!ros) return;
-        this.state?.unsubscribe();
         this.topic = new ROSLIB.Topic({ ros, name: EYE_LEDS_TOPIC, messageType: EYE_LEDS_TYPE });
-        this.state = new ROSLIB.Topic({ ros, name: EYE_LEDS_STATE_TOPIC, messageType: EYE_LEDS_TYPE });
-        this.state.subscribe((msg: ROSLIB.Message) => {
-            const data = (msg as unknown as { data?: number[] }).data;
+        // subscribeTopic follows reconnections itself, so this subscribes once.
+        this.stopState ??= subscribeTopic<{ data?: number[] }>(EYE_LEDS_STATE_TOPIC, EYE_LEDS_TYPE, ({ data }) => {
             this.setColors(Array.isArray(data) ? data : []);
-        });
+        }, { latched: true });
     }
 
     static cleanup() {
         if (EyeLedsHandler._instance) {
-            EyeLedsHandler._instance.state?.unsubscribe();
+            EyeLedsHandler._instance.stopState?.();
             EyeLedsHandler._instance.unsubscribeStatus?.();
             EyeLedsHandler._instance = null;
         }
