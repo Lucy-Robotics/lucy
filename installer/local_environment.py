@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""The clone's `local` Pixi environment: exactly the selected modules' features.
+
+Pixi only reads environments from pixi.toml, so install.py adds a `local` line to this clone's
+pixi.toml (and relocks) when no generated environment fits the selection. An update puts the
+tracked pixi.toml and pixi.lock back first, so `git pull --ff-only` works, then install.py
+adds the line again. Runs on the host Python, stdlib only.
+
+    python installer/local_environment.py restore    put back the tracked pixi.toml and pixi.lock
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+from typing import Callable, List
+
+ROOT = Path(__file__).resolve().parents[1]
+MANIFEST = "pixi.toml"
+END = "# <<< generated"
+LOCAL_LINE = re.compile(r"^local = .*\n", re.MULTILINE)
+
+
+def manifest_line(features: List[str]) -> str:
+    return f'local = {{ features = {json.dumps(features)}, solve-group = "lucy" }}\n'
+
+
+def ensure(root: Path, features: List[str]) -> bool:
+    """Write the `local` line for `features`; True when pixi.toml changed and needs a relock."""
+    path = Path(root) / MANIFEST
+    text = path.read_text(encoding="utf-8")
+    line = manifest_line(features)
+    if line in text:
+        return False
+    path.write_text(LOCAL_LINE.sub("", text).replace(END, line + END, 1), encoding="utf-8")
+    return True
+
+
+def restore(root: Path, run: Callable = subprocess.call) -> bool:
+    """Put back the tracked pixi.toml and pixi.lock of a git clone that holds a `local` line."""
+    root = Path(root)
+    manifest = root / MANIFEST
+    if not (root / ".git").exists() or not manifest.is_file() or not LOCAL_LINE.search(manifest.read_text(encoding="utf-8")):
+        return False
+    run(["git", "checkout", "--", MANIFEST, "pixi.lock"], cwd=str(root))
+    return True
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] != ["restore"]:
+        sys.exit(__doc__)
+    restore(ROOT)

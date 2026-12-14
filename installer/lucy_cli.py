@@ -22,6 +22,7 @@ import sys
 from pathlib import Path
 
 ROOT = next(p for p in Path(__file__).resolve().parents if (p / "pixi.toml").is_file())  # repo root
+import local_environment  # noqa: E402
 import module_selection  # noqa: E402
 
 DEMO_ROBOT = "so_arm101_urdf"
@@ -103,6 +104,7 @@ def demo() -> int:
 
 def update() -> int:
     if (ROOT / ".git").exists():
+        local_environment.restore(ROOT)
         rc = run(["git", "pull", "--ff-only"])
         if rc != 0:
             return rc
