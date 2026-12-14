@@ -102,8 +102,8 @@ def load_manifests(root: Path) -> list[dict]:
         text = path.read_text(encoding="utf-8")
         data = tomllib.loads(text)
         when = data.get("when", {})
-        if set(data) - {"requires", "when", "pixi", "e2e"} or any(set(t) - {"requires"} for t in when.values()):
-            raise SystemExit(f"{path}: a manifest holds only `requires = [...]`, [when.<module>], [e2e] and [pixi...] tables")
+        if set(data) - {"requires", "when", "pixi", "e2e", "units"} or any(set(t) - {"requires"} for t in when.values()):
+            raise SystemExit(f"{path}: a manifest holds only `requires = [...]`, [when.<module>], [e2e], [pixi...] and [units...] tables")
         parent = innermost(folder, folders)
         mine = sorted(d for d, m in owner.items() if m == mid)
         modules.append({
@@ -118,6 +118,7 @@ def load_manifests(root: Path) -> list[dict]:
             "panel": (folder / "panel" / "index.tsx").is_file(),
             "pixi_feature": "pixi" in data,
             "e2e": e2e_entry(root, folder, data.get("e2e")),
+            "path": folder.relative_to(root).as_posix(),
             "_path": path.relative_to(root).as_posix(),
             "_text": text,
         })
