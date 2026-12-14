@@ -26,7 +26,7 @@ env:
     drivers/pwm-servo common/security drivers/serial common/telemetry
     firmwares/host firmwares/mcu_bridge
   # Crates with no code to instrument: llvm-cov fails on them, cargo test runs.
-  FIRMWARE_UNCOVERED_PACKAGES: drivers/pwm
+  FIRMWARE_UNCOVERED_PACKAGES: drivers/pwm drivers/serial
 
 jobs:
   changes:
