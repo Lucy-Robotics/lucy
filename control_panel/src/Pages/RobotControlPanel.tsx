@@ -298,7 +298,10 @@ export const RobotControlPanel: React.FC = () => {
 
         const ctrls = controllerConfigsFromActive;
         if (!ctrls || ctrls.length === 0) {
-            setError('Active hardware config has no joint controllers (check boards / actuators).');
+            setError(null);
+            JointStateHandler.getInstance([]);
+            setJoints([]);
+            setCategoryOrder([]);
             return;
         }
 

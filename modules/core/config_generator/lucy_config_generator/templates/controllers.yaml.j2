@@ -2,8 +2,10 @@
 controller_manager:
   ros__parameters:
     update_rate: {{ update_rate }}
+{% if controllers %}
     joint_state_broadcaster:
       type: joint_state_broadcaster/JointStateBroadcaster
+{% endif %}
 {% for c in controllers %}
     {{ c.name }}:
       type: {{ c.type }}
@@ -11,14 +13,14 @@ controller_manager:
       type: forward_command_controller/ForwardCommandController
 {% endfor %}
 
-{% if extra_joints %}
+{% if controllers and extra_joints %}
 joint_state_broadcaster:
   ros__parameters:
     extra_joints:
 {% for name in extra_joints %}
       - {{ name }}
 {% endfor %}
-{% else %}
+{% elif controllers %}
 joint_state_broadcaster:
   ros__parameters: {}
 {% endif %}

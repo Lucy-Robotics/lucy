@@ -3,6 +3,8 @@ from __future__ import annotations
 import copy
 from pathlib import Path
 
+from lucy_config_generator.generate import generate_from_xacro_string_for_tests
+from lucy_config_generator.generated_files import resolve_generated_files
 from lucy_config_generator.schema import validate_hardware_yaml
 
 import pytest
@@ -36,3 +38,17 @@ def test_actuator_on_a_missing_board_is_rejected():
     data["actuators"] = copy.deepcopy(_MAPPING["actuators"][:1])
     with pytest.raises(ValueError):
         validate_hardware_yaml(data)
+
+
+def test_a_robot_without_lucy_boards_gets_an_empty_mock_system_and_no_broadcaster():
+    data = _robot_without_lucy_boards()
+    out = generate_from_xacro_string_for_tests(
+        data,
+        '<robot name="r"><link name="base_link"/><link name="laser"/>'
+        '<joint name="base_link_to_laser" type="fixed"><parent link="base_link"/>'
+        '<child link="laser"/></joint></robot>',
+        {"ros2_control", "controllers"},
+    )
+    names = resolve_generated_files(data)
+    assert "mock_components/GenericSystem" in out[names["ros2_control_xacro"]]
+    assert "joint_state_broadcaster" not in out[names["controllers_yaml"]]
