@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import socket
+import sys
 import tempfile
 import threading
 
@@ -76,9 +77,10 @@ def test_no_firmware_is_a_clean_error(monkeypatch, tmp_path):
         FirmwareBackend("absent").status()
 
 
-def test_windows_without_unix_sockets_is_a_clean_error(monkeypatch):
-    monkeypatch.delenv("XDG_RUNTIME_DIR", raising=False)
-    monkeypatch.delattr(socket, "AF_UNIX", raising=False)
+def test_windows_uses_the_firmware_named_pipe(monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.delattr(os, "geteuid", raising=False)
+    assert str(socket_path("so_arm")) == r"\\.\pipe\lucy-so_arm"
+    # No firmware listening: a clean error, not a crash.
     with pytest.raises(FirmwareUnreachable):
-        FirmwareBackend("node").status()
+        FirmwareBackend("absent").status()

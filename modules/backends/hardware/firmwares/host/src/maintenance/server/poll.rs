@@ -1,33 +1,25 @@
-//! The read-a-line, answer-a-line loop: accepting clients and serving each complete request.
+//! The read-a-line, answer-a-line loop both transports share.
 
-use std::io::{ErrorKind, Read, Write};
-use std::os::unix::net::UnixStream;
+use std::io::{ErrorKind, Read};
 use std::time::Duration;
 
-use super::{Client, Server};
+use super::Client;
 use crate::maintenance::protocol::{Request, parse_request};
 
 const MAX_LINE: usize = 4096;
-const MAX_CLIENTS: usize = 8;
-const REPLY_TIMEOUT: Duration = Duration::from_millis(100);
+pub(super) const REPLY_TIMEOUT: Duration = Duration::from_millis(100);
 
-impl Server {
-    /// Accept clients and answer every complete request. Never blocks on a silent client.
-    pub fn poll(&mut self, mut handle: impl FnMut(Result<Request, String>) -> String) {
-        while let Ok((stream, _)) = self.listener.accept() {
-            if self.clients.len() < MAX_CLIENTS && stream.set_nonblocking(true).is_ok() {
-                self.clients.push(Client {
-                    stream,
-                    pending: Vec::new(),
-                });
-            }
-        }
-        self.clients.retain_mut(|client| serve(client, &mut handle));
-    }
+/// A client connection: reads never block, a reply is written whole or the client dropped.
+pub(super) trait Stream: Read {
+    /// Write the whole reply, waiting at most [`REPLY_TIMEOUT`] for a slow reader.
+    fn send(&mut self, bytes: &[u8]) -> bool;
 }
 
 /// Returns whether to keep this client.
-fn serve(client: &mut Client, handle: &mut impl FnMut(Result<Request, String>) -> String) -> bool {
+pub(super) fn serve<S: Stream>(
+    client: &mut Client<S>,
+    handle: &mut impl FnMut(Result<Request, String>) -> String,
+) -> bool {
     let mut chunk = [0u8; 512];
     loop {
         match client.stream.read(&mut chunk) {
@@ -49,27 +41,22 @@ fn serve(client: &mut Client, handle: &mut impl FnMut(Result<Request, String>) -
             .and_then(parse_request);
         let mut reply = handle(request);
         reply.push('\n');
-        if !send(&client.stream, reply.as_bytes()) {
+        if !client.stream.send(reply.as_bytes()) {
             return false;
         }
     }
     true
 }
 
-fn send(mut stream: &UnixStream, bytes: &[u8]) -> bool {
-    stream.set_nonblocking(false).is_ok()
-        && stream.set_write_timeout(Some(REPLY_TIMEOUT)).is_ok()
-        && stream.write_all(bytes).is_ok()
-        && stream.set_nonblocking(true).is_ok()
-}
-
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
+    use super::super::Server;
     use super::*;
     use crate::maintenance::json_error;
     use crate::test_support::temp_socket;
-    use std::io::{BufRead, BufReader};
+    use std::io::{BufRead, BufReader, Write};
     use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::net::UnixStream;
 
     #[test]
     fn server_answers_over_a_private_socket_and_cleans_up() {

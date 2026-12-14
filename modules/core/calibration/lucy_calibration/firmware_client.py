@@ -6,14 +6,18 @@ import json
 import os
 from pathlib import Path
 import socket
+import sys
 import tempfile
+import time
 
 # set_half_turn verifies EEPROM writes on six servos, with a delay after each one.
 REPLY_TIMEOUT_S = 10.0
 
 
 def socket_path(node: str) -> Path:
-    """Return where the firmware listens, as in firmwares/host/src/maintenance.rs."""
+    """Return where the firmware listens, as in firmwares/host/src/maintenance/server/."""
+    if sys.platform == "win32":
+        return Path(rf"\\.\pipe\lucy-{node}")
     runtime = os.environ.get("XDG_RUNTIME_DIR")
     if runtime:
         return Path(runtime) / "lucy" / f"{node}.sock"
@@ -40,12 +44,45 @@ class FirmwareUnreachable(RuntimeError):
     """The firmware process is not running, or stopped answering."""
 
 
+class _Pipe:
+    # The firmware's named pipe on Windows, where Python has no Unix sockets: it plays both
+    # the socket and its line reader for FirmwareBackend.
+
+    def __init__(self, path: Path) -> None:
+        self._file = open(str(path), "r+b", buffering=0)  # noqa: SIM115, closed by close()
+        self._pending = b""
+
+    def sendall(self, data: bytes) -> None:
+        self._file.write(data)
+
+    def readline(self) -> str:
+        import _winapi
+        import msvcrt
+
+        handle = msvcrt.get_osfhandle(self._file.fileno())
+        deadline = time.monotonic() + REPLY_TIMEOUT_S
+        while b"\n" not in self._pending:
+            # A plain read would wait forever on a firmware that stopped answering.
+            available = _winapi.PeekNamedPipe(handle, 0)[0]
+            if available:
+                self._pending += self._file.read(available)
+            elif time.monotonic() > deadline:
+                raise TimeoutError("the firmware did not answer")
+            else:
+                time.sleep(0.005)
+        line, _, self._pending = self._pending.partition(b"\n")
+        return line.decode("utf-8") + "\n"
+
+    def close(self) -> None:
+        self._file.close()
+
+
 class FirmwareBackend:
     """One connection to the firmware, reopened as needed. Not thread-safe."""
 
     def __init__(self, node: str) -> None:
         self._node = node
-        self._sock: socket.socket | None = None
+        self._sock: socket.socket | _Pipe | None = None
         self._reader = None
 
     def close(self) -> None:
@@ -57,10 +94,10 @@ class FirmwareBackend:
         self._reader = None
 
     def _ask(self, line: str) -> dict:
-        if not hasattr(socket, "AF_UNIX"):
-            raise FirmwareUnreachable("this platform has no Unix sockets")
         try:
-            if self._sock is None:
+            if self._sock is None and sys.platform == "win32":
+                self._sock = self._reader = _Pipe(socket_path(self._node))
+            elif self._sock is None:
                 self._sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
                 self._sock.settimeout(REPLY_TIMEOUT_S)
                 self._sock.connect(str(socket_path(self._node)))
