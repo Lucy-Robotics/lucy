@@ -26,6 +26,7 @@ packages=(
   "navigation modules/addons/navigation/ros lucy_navigation"
   "oak_camera modules/addons/oak_camera/ros scripts"
   "device_camera modules/addons/device_camera/ros launch"
+  "eye_leds modules/addons/eye_leds/ros lucy_eye_leds"
 )
 
 reports="$ROOT/build/coverage_reports"
