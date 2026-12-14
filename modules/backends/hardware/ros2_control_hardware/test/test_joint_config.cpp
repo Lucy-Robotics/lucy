@@ -401,15 +401,3 @@ TEST(JointConfigDuplicates, EmptyListHasNoDuplicate)
     lucy_ros2_control_hardware::sort_and_find_duplicate_virtual_pin(
       mappings).has_value());
 }
-
-TEST(JointConfigMath, ServoVelocityLimitIsTheUrdfLimitInServoUnits)
-{
-  ActuatedJointMapping m;
-  m.scale = -2.0;
-  const double nan = std::numeric_limits<double>::quiet_NaN();
-  EXPECT_DOUBLE_EQ(lucy_ros2_control_hardware::servo_velocity_limit(m, 0.0, 4.0), 2.0);
-  EXPECT_DOUBLE_EQ(lucy_ros2_control_hardware::servo_velocity_limit(m, -1.0, 4.0), 0.5);
-  EXPECT_DOUBLE_EQ(lucy_ros2_control_hardware::servo_velocity_limit(m, 6.0, 4.0), 2.0);
-  EXPECT_DOUBLE_EQ(lucy_ros2_control_hardware::servo_velocity_limit(m, 0.0, nan), 0.0);
-  EXPECT_DOUBLE_EQ(lucy_ros2_control_hardware::servo_velocity_limit(m, 3.0, nan), 1.5);
-}

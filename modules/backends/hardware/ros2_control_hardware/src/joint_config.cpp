@@ -149,18 +149,6 @@ double actuator_command_to_servo_rad(const ActuatedJointMapping & m, double cmd)
   return cmd;
 }
 
-double servo_velocity_limit(
-  const ActuatedJointMapping & m, double commanded, double max_joint_velocity)
-{
-  const bool has_max = std::isfinite(max_joint_velocity) && max_joint_velocity > 0.0;
-  const bool has_cmd = std::isfinite(commanded) && commanded != 0.0;
-  double joint = has_cmd ? std::abs(commanded) : 0.0;
-  if (has_max) {
-    joint = has_cmd ? std::min(joint, max_joint_velocity) : max_joint_velocity;
-  }
-  return joint / std::abs(m.scale);
-}
-
 double servo_rad_to_joint_position(const ActuatedJointMapping & m, double servo_rad)
 {
   return (servo_rad - m.offset) * m.direction * m.scale;
