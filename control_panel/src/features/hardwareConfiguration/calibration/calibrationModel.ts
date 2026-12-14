@@ -143,6 +143,25 @@ export function rangeBar(
 }
 
 /** Radians for the coaching animation: the whole joint range and back, `t` in seconds. */
+export interface AcceptBlocker {
+    reason: string;
+    /** A short sweep can still be accepted on purpose; a range missing the middle can't. */
+    overridable: boolean;
+}
+
+/** Why the joint being swept can't be accepted yet, as the session would refuse it, or null. */
+export function acceptBlocker(range: [number, number] | null, joint: CalibrationJoint): AcceptBlocker | null {
+    if (!range) return { reason: 'Move the joint first', overridable: false };
+    const [low, high] = range;
+    if (!joint.full_turn && (low > HALF_TURN_TICK || high < HALF_TURN_TICK)) {
+        return { reason: 'Pass through the middle', overridable: false };
+    }
+    if (high - low < joint.min_span) {
+        return { reason: `Reach both stops (${high - low}/${joint.min_span} ticks)`, overridable: true };
+    }
+    return null;
+}
+
 export function demoAngle(t: number, lower: number, upper: number, periodS = 4): number {
     const middle = (lower + upper) / 2;
     return middle + ((upper - lower) / 2) * Math.sin((2 * Math.PI * t) / periodS);

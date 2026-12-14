@@ -72,6 +72,21 @@ function testRangeBar(): void {
     check('rangeBar stays on the track for an out-of-range tick', barClamped.left === 0 && barClamped.width === 100 && barClamped.tick === 100);
 }
 
+function testAcceptBlocker(): void {
+    const joint = { name: 'Rotation', min_span: 1700, full_turn: false, ticks: 2047 };
+    check('acceptBlocker: nothing recorded yet', model.acceptBlocker(null, joint)?.overridable === false);
+    check('acceptBlocker: a range missing the middle is never overridable',
+        model.acceptBlocker([2100, 3900], joint)?.reason === 'Pass through the middle'
+        && model.acceptBlocker([2100, 3900], joint)?.overridable === false);
+    check('acceptBlocker: a short sweep says how far it got and may be overridden', deepEqual(
+        model.acceptBlocker([1500, 2500], joint),
+        { reason: 'Reach both stops (1000/1700 ticks)', overridable: true },
+    ));
+    check('acceptBlocker: a full sweep through the middle is accepted', model.acceptBlocker([500, 3500], joint) === null);
+    check('acceptBlocker: a full-turn joint needs no middle',
+        model.acceptBlocker([2100, 2700], { ...joint, full_turn: true, min_span: 500 }) === null);
+}
+
 function testDemoAngle(): void {
     check('demoAngle starts at the midpoint at t=0', Math.abs(model.demoAngle(0, -1, 1) - 0) < 1e-9);
     check('demoAngle is periodic', Math.abs(model.demoAngle(0, -1, 1, 4) - model.demoAngle(4, -1, 1, 4)) < 1e-9);
@@ -127,6 +142,7 @@ testWizardStepIndex();
 testRequiredHealthOk();
 testNextJoint();
 testRangeBar();
+testAcceptBlocker();
 testDemoAngle();
 testBootRoute();
 testReadableError();
