@@ -209,5 +209,5 @@ Vite proxies `/rosbridge` to `ws://127.0.0.1:9090`. The launcher sets the `LUCY_
 | [pixi_setup.md](pixi_setup.md) | Pixi and RoboStack dependencies, lock workflow |
 | [HARDWARE_CHEATSHEET.md](HARDWARE_CHEATSHEET.md) | Flashing and running the bridges by hand |
 | [modules/core/DEVELOPER.md](core/DEVELOPER.md) | Core packages: bringup, ros2_control, tests |
-| [modules/core/ROS2_CONTROL.md](core/ROS2_CONTROL.md) | ros2_control in Lucy |
+| [modules/backends/hardware/docs/ROS2_CONTROL.md](../modules/backends/hardware/docs/ROS2_CONTROL.md) | ros2_control in Lucy |
 | [modules/robots/inmoov_urdf](../modules/robots/inmoov_urdf/docs/DEVELOPER.md), [modules/robots/inmoov_i2_urdf](../modules/robots/inmoov_i2_urdf/docs/DEVELOPER.md), [modules/robots/so_arm101_urdf](../modules/robots/so_arm101_urdf/docs/DEVELOPER.md) | Robot packages |

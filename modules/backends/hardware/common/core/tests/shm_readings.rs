@@ -8,7 +8,7 @@ static JOINTS_CONFIG: [CommandConfig; 2] = [CommandConfig {
     limit_max: 1.0,
 }; 2];
 
-/// Mirrored by `VoltagesSitAtSlot9` in `lucy_ros2_control/test/test_shared_memory_channel.cpp`.
+/// Mirrored by `VoltagesSitAtSlot9` in `backends/hardware/ros2_control/test/test_shared_memory_channel.cpp`.
 #[test]
 fn servo_voltages_reach_shared_memory_slot_9() {
     let mut buffer = vec![0u64; ShmHeader::size_for(2).div_ceil(8)];

@@ -120,7 +120,7 @@ To add a robot, see [docs/adding_robot_packages.md](docs/adding_robot_packages.m
 
 - [Developer guide](docs/developer_lucy_packages.md): developer install, platform notes, launch arguments, Pixi tasks.
 - [Architecture](docs/architecture/README.md): system overview and diagrams.
-- [Core packages](docs/core/DEVELOPER.md) and [ros2_control](docs/core/ROS2_CONTROL.md).
+- [Core packages](docs/core/DEVELOPER.md) and [ros2_control](modules/backends/hardware/docs/ROS2_CONTROL.md).
 
 ## Contributing
 
