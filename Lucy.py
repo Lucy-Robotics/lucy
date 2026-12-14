@@ -263,12 +263,12 @@ def main_tui(stdscr):
                 is_dev_mode = not is_dev_mode
                 set_dev_mode(is_dev_mode)
             elif selected_option == "Update":
-                # Same as Lucy.exe: fast-forward the checkout, then install.py.
+                # Same as Lucy.exe: put back the tracked pixi.toml, fast-forward the checkout, then install.py.
                 return {
-                    "cmd": ["git", "pull", "--ff-only"],
+                    "cmd": [sys.executable, "installer/local_environment.py", "restore"],
                     "name": "Install",
                     "extra_env": INSTALL_ENV,
-                    "followup": [[sys.executable, "install.py"]],
+                    "followup": [["git", "pull", "--ff-only"], [sys.executable, "install.py"]],
                 }
             elif selected_option == "Rebuild":
                 return {"cmd": [sys.executable, "install.py", "build-only"], "name": "Rebuild",
