@@ -3013,6 +3013,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/noarch/wayland-protocols-1.49-hd8ed1ab_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/yarn-4.18.0-hb645390_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/zipp-4.1.0-pyhcf101f3_0.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-ackermann-msgs-2.0.2-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-backward-ros-1.0.8-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-cv-bridge-4.1.0-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-forward-command-controller-4.43.1-hb0f4dca_31.conda
@@ -3030,6 +3031,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-rviz2-14.1.24-hb0f4dca_32.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-simulation-interfaces-1.5.1-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-xacro-2.1.1-hb0f4dca_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-ackermann-msgs-2.0.2-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-action-msgs-2.0.4-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-actionlib-msgs-5.3.8-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-actuator-msgs-0.0.1-np2py314h53a0733_31.conda
@@ -3863,6 +3865,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/noarch/tzdata-2026c-h151e31d_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/yarn-4.18.0-hb645390_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/zipp-4.1.0-pyhcf101f3_0.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-ackermann-msgs-2.0.2-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-backward-ros-1.0.8-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-cv-bridge-4.1.0-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-forward-command-controller-4.43.1-he8cfe8b_31.conda
@@ -3880,6 +3883,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-rviz2-14.1.24-he8cfe8b_32.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-simulation-interfaces-1.5.1-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-xacro-2.1.1-he8cfe8b_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-ackermann-msgs-2.0.2-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-action-msgs-2.0.4-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-actionlib-msgs-5.3.8-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-actuator-msgs-0.0.1-np2py314h36e155a_31.conda
@@ -4657,6 +4661,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/osx-64/zlib-ng-2.3.3-h646e873_1.conda
       - conda: https://prefix.dev/conda-forge/osx-64/zstd-1.5.7-hbc1a06c_7.conda
       - conda: https://prefix.dev/conda-forge/osx-64/zziplib-0.13.69-h97fe558_2.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-ackermann-msgs-2.0.2-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-backward-ros-1.0.8-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-cv-bridge-4.1.0-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-forward-command-controller-4.43.1-h0dc7051_31.conda
@@ -4675,6 +4680,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-rviz2-14.1.24-h0dc7051_32.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-simulation-interfaces-1.5.1-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-xacro-2.1.1-h0dc7051_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-ackermann-msgs-2.0.2-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-action-msgs-2.0.4-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-actionlib-msgs-5.3.8-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-actuator-msgs-0.0.1-np2py314h811b0f3_31.conda
@@ -5464,6 +5470,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/osx-arm64/zlib-ng-2.3.3-h31dac16_1.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/zstd-1.5.7-hf451053_7.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/zziplib-0.13.69-h57f5043_2.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-ackermann-msgs-2.0.2-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-backward-ros-1.0.8-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-cv-bridge-4.1.0-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-forward-command-controller-4.43.1-h60d57d3_31.conda
@@ -5482,6 +5489,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-rviz2-14.1.24-h60d57d3_32.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-simulation-interfaces-1.5.1-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-xacro-2.1.1-h60d57d3_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-ackermann-msgs-2.0.2-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-action-msgs-2.0.4-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-actionlib-msgs-5.3.8-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-actuator-msgs-0.0.1-np2py314h40712d6_31.conda
@@ -6215,6 +6223,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/win-64/zlib-ng-2.3.3-h0261ad2_1.conda
       - conda: https://prefix.dev/conda-forge/win-64/zstd-1.5.7-h534d264_7.conda
       - conda: https://prefix.dev/conda-forge/win-64/zziplib-0.13.69-h3ca93ac_2.conda
+      - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-ackermann-msgs-2.0.2-h9490d1a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-backward-ros-1.0.8-h9490d1a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-cv-bridge-4.1.0-h9490d1a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-forward-command-controller-4.43.1-h9490d1a_31.conda
@@ -6233,6 +6242,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-rviz2-14.1.24-h9490d1a_32.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-simulation-interfaces-1.5.1-h9490d1a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-xacro-2.1.1-h9490d1a_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-ackermann-msgs-2.0.2-np2py314hf807026_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-action-msgs-2.0.4-np2py314hf807026_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-actionlib-msgs-5.3.8-np2py314hf807026_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-actuator-msgs-0.0.1-np2py314hf807026_31.conda
@@ -45015,6 +45025,15 @@ packages:
     - zziplib >=0.13.69,<0.14.0a0
   size: 65791
   timestamp: 1719242575938
+- conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-ackermann-msgs-2.0.2-hb0f4dca_31.conda
+  sha256: cdc2fe79689fd32074b835459c6c170b78b44efdaa7067b6d133f5c8f339bc40
+  md5: 54e4171cdbfa1edeecbda51e0e2d9ba3
+  depends:
+  - ros2-ackermann-msgs ==2.0.2
+  - ros2-distro-mutex 0.21.* jazzy_*
+  run_exports: {}
+  size: 2082
+  timestamp: 1795174521014
 - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-backward-ros-1.0.8-hb0f4dca_31.conda
   sha256: ecf55c9b9a05baa6ab03f6ac7e5d36bf3e7b3e4d79232575d594fdfdcdcf02c4
   md5: 2047fe133defc190b56daa2099f51ab1
@@ -45168,6 +45187,25 @@ packages:
   run_exports: {}
   size: 2041
   timestamp: 1795171107015
+- conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-ackermann-msgs-2.0.2-np2py314h53a0733_31.conda
+  sha256: e8e53865d51eab6264280eb08b6b8130c857023d12bf1ce5f2a511cca1dbd216
+  md5: 4b037b7bef2f5fe1cc94ef60f4617465
+  depends:
+  - python
+  - ros2-distro-mutex 0.21.* jazzy_*
+  - ros2-ros-workspace
+  - ros2-rosidl-default-runtime
+  - ros2-std-msgs
+  - libstdcxx >=15
+  - libgcc >=15
+  - __glibc >=2.28,<3.0.a0
+  - numpy >=1.25,<3
+  - ros2-distro-mutex >=0.21.0,<0.22.0a0
+  - python_abi 3.14.* *_cp314
+  license: BSD-3-Clause
+  run_exports: {}
+  size: 94326
+  timestamp: 1795174521009
 - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-action-msgs-2.0.4-np2py314h53a0733_31.conda
   sha256: 396c039aef5ab391d3fa04bfee4814ff25f017ef42baa95437ea5ad7b143f09d
   md5: f40ca8cd03d1ccc31bca3fbc7d3da5f6
@@ -52203,6 +52241,15 @@ packages:
   run_exports: {}
   size: 25319
   timestamp: 1795171103082
+- conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-ackermann-msgs-2.0.2-he8cfe8b_31.conda
+  sha256: 9c11f776825d9a2f1510408bb8411620066c0372aad73d9e3054ba6eeb67c86d
+  md5: 43a7f379ec05b90cb9b253efb2363c78
+  depends:
+  - ros2-ackermann-msgs ==2.0.2
+  - ros2-distro-mutex 0.21.* jazzy_*
+  run_exports: {}
+  size: 2086
+  timestamp: 1795173883685
 - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-backward-ros-1.0.8-he8cfe8b_31.conda
   sha256: ab7cf0cc7cdaa04ad5f8b64744202c2512926881ba1d47c1d0e0512f67ab7385
   md5: 00c2f3533d6650702682ed99a19f62bc
@@ -52356,6 +52403,25 @@ packages:
   run_exports: {}
   size: 2042
   timestamp: 1795170979298
+- conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-ackermann-msgs-2.0.2-np2py314h36e155a_31.conda
+  sha256: 2ce198a82b5d6e495a91036d78185b7a8094325ae9248ab85974797d5cc7ddcd
+  md5: 2969db2df56d22c2744e773a3264e47c
+  depends:
+  - python
+  - ros2-distro-mutex 0.21.* jazzy_*
+  - ros2-ros-workspace
+  - ros2-rosidl-default-runtime
+  - ros2-std-msgs
+  - libstdcxx >=15
+  - libgcc >=15
+  - __glibc >=2.28,<3.0.a0
+  - ros2-distro-mutex >=0.21.0,<0.22.0a0
+  - python_abi 3.14.* *_cp314
+  - numpy >=1.25,<3
+  license: BSD-3-Clause
+  run_exports: {}
+  size: 98091
+  timestamp: 1795173883680
 - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-action-msgs-2.0.4-np2py314h36e155a_31.conda
   sha256: bc677d58d0739b8ae7599c77fd1a98fedeaa86b51f4b0bb0e97475c6f6d7e256
   md5: 6528d0944e00d295d0dad1efc6f9f3b6
@@ -59391,6 +59457,15 @@ packages:
   run_exports: {}
   size: 25366
   timestamp: 1795170979261
+- conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-ackermann-msgs-2.0.2-h0dc7051_31.conda
+  sha256: 5bdca2c7e909f038df716519f96a1cc40d564f301f9f609baf7077223c1ef944
+  md5: 1bda2f805489b1b31be3c297ecb016d9
+  depends:
+  - ros2-ackermann-msgs ==2.0.2
+  - ros2-distro-mutex 0.21.* jazzy_*
+  run_exports: {}
+  size: 2068
+  timestamp: 1795191908027
 - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-backward-ros-1.0.8-h0dc7051_31.conda
   sha256: 41996aa77e9152b6bb924db63a8c94af579ca278b1c5bdbedc133c7b8ede7d8a
   md5: a1664ec299a47eb23967e0c247c1100e
@@ -59553,6 +59628,24 @@ packages:
   run_exports: {}
   size: 2027
   timestamp: 1795174491689
+- conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-ackermann-msgs-2.0.2-np2py314h811b0f3_31.conda
+  sha256: 709a4dcc91bd31d759d7055816524e53b67e1dbc9d7eedbf5be4e7956cda9587
+  md5: ba44191960db5d9d380457306cf6671c
+  depends:
+  - python
+  - ros2-distro-mutex 0.21.* jazzy_*
+  - ros2-ros-workspace
+  - ros2-rosidl-default-runtime
+  - ros2-std-msgs
+  - __osx >=14.0
+  - libcxx >=21
+  - ros2-distro-mutex >=0.21.0,<0.22.0a0
+  - python_abi 3.14.* *_cp314
+  - numpy >=1.25,<3
+  license: BSD-3-Clause
+  run_exports: {}
+  size: 91473
+  timestamp: 1795191908013
 - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-action-msgs-2.0.4-np2py314h811b0f3_31.conda
   sha256: b2a7f2664b39355057e0b3f51e489cf5259643b8338bc33235c018f97eaa9bba
   md5: acd143ffffc29158bbc3026d8cc6b58d
@@ -66203,6 +66296,15 @@ packages:
   run_exports: {}
   size: 27451
   timestamp: 1795174473990
+- conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-ackermann-msgs-2.0.2-h60d57d3_31.conda
+  sha256: b3e78cdd82cb939459166acef76f16e511f8bf3ae43db995d7222374bb594dd5
+  md5: da11345a02eb9f32ff63aa18a56715f8
+  depends:
+  - ros2-ackermann-msgs ==2.0.2
+  - ros2-distro-mutex 0.21.* jazzy_*
+  run_exports: {}
+  size: 2067
+  timestamp: 1795210835809
 - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-backward-ros-1.0.8-h60d57d3_31.conda
   sha256: e4bc4409e6b9ed569b0ac80912461d9368905374481ee7fc7bc3ffb52890beb7
   md5: e8a2982085af51248b6d463151e657f4
@@ -66365,6 +66467,24 @@ packages:
   run_exports: {}
   size: 2028
   timestamp: 1795173077798
+- conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-ackermann-msgs-2.0.2-np2py314h40712d6_31.conda
+  sha256: 63fd46e7cdf16c6225f26e18a6f2b821d0d7ea9b6deaf3d22bfe7d9776126967
+  md5: fda4d8552b874f21244b4401cc9e17d4
+  depends:
+  - python
+  - ros2-distro-mutex 0.21.* jazzy_*
+  - ros2-ros-workspace
+  - ros2-rosidl-default-runtime
+  - ros2-std-msgs
+  - libcxx >=21
+  - __osx >=14.0
+  - python_abi 3.14.* *_cp314
+  - numpy >=1.25,<3
+  - ros2-distro-mutex >=0.21.0,<0.22.0a0
+  license: BSD-3-Clause
+  run_exports: {}
+  size: 91318
+  timestamp: 1795210835804
 - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-action-msgs-2.0.4-np2py314h40712d6_31.conda
   sha256: 7ac66d2ce4a11da1afffd947e1487ce30630167bbeaf202660c50045f6ebac04
   md5: d0c96e37c823bd489a9dfa881cc5a946
@@ -73015,6 +73135,15 @@ packages:
   run_exports: {}
   size: 27459
   timestamp: 1795173077761
+- conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-ackermann-msgs-2.0.2-h9490d1a_31.conda
+  sha256: 0faf16785c4de5373d91f0a793370671c20d4cd69485662728387a0d669cb41d
+  md5: b93c7b353d4b21da370f16b36fcf3d46
+  depends:
+  - ros2-ackermann-msgs ==2.0.2
+  - ros2-distro-mutex 0.21.* jazzy_*
+  run_exports: {}
+  size: 2076
+  timestamp: 1795183859377
 - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-backward-ros-1.0.8-h9490d1a_31.conda
   sha256: c059e839afd698b7c59cc3026907946e32711cdf20aaee9c5a6607622b124da8
   md5: 5fafd542de8586e746a639c6007dfc1b
@@ -73177,6 +73306,25 @@ packages:
   run_exports: {}
   size: 2026
   timestamp: 1795172727306
+- conda: https://prefix.dev/robostack-jazzy/win-64/ros2-ackermann-msgs-2.0.2-np2py314hf807026_31.conda
+  sha256: 8b24496aa44f6fb3cd3fae2378a86a48829c77c57e8a8609dc781d618214c82a
+  md5: 9111a2c3eba7b3ffe3f9370a1aeca770
+  depends:
+  - python
+  - ros2-distro-mutex 0.21.* jazzy_*
+  - ros2-ros-workspace
+  - ros2-rosidl-default-runtime
+  - ros2-std-msgs
+  - vc >=14.3,<15
+  - vc14_runtime >=14.44.35208
+  - ucrt >=10.0.20348.0
+  - numpy >=1.25,<3
+  - python_abi 3.14.* *_cp314
+  - ros2-distro-mutex >=0.21.0,<0.22.0a0
+  license: BSD-3-Clause
+  run_exports: {}
+  size: 99554
+  timestamp: 1795183859370
 - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-action-msgs-2.0.4-np2py314hf807026_31.conda
   sha256: 58ce9baebb6cf095991c59cf09a4b274101821a6aacf8e6ff80eadaf39ab2445
   md5: 47aa1ace47aeee0f077e325a770d13a7
