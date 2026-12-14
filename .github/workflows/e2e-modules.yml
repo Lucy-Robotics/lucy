@@ -51,7 +51,7 @@ jobs:
         if: runner.os == 'Windows'
         timeout-minutes: 20
         shell: bash
-        run: for i in 1 2 3; do pixi install --locked -e "$PIXI_ENV" && exit 0; sleep 30; done; exit 1
+        run: for _ in 1 2 3; do pixi install --locked -e "$PIXI_ENV" && exit 0; sleep 30; done; exit 1
 
       - name: install.py with the module and what it needs
         timeout-minutes: 40
@@ -64,7 +64,7 @@ jobs:
 
       - name: Install the E2E browser
         shell: bash
-        run: for i in 1 2 3; do pixi run -e "$PIXI_ENV" python -m playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium && exit 0; sleep 30; done; exit 1
+        run: for _ in 1 2 3; do pixi run -e "$PIXI_ENV" python -m playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium && exit 0; sleep 30; done; exit 1
 
       - name: The module's E2E
         timeout-minutes: 20
