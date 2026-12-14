@@ -125,8 +125,11 @@ def stored(rotation=(11, 800, 3300), pitch=(22, 800, 3300)) -> list[dict]:
 )
 def test_a_servo_without_a_usable_calibration_means_not_calibrated(calibrated, records):
     identity = decide(
-        status=firmware(), store=calibrated, homing=records,
-        joint_ids_by_actuator=IDS, joints=JOINTS,
+        status=firmware(),
+        store=calibrated,
+        homing=records,
+        joint_ids_by_actuator=IDS,
+        joints=JOINTS,
     )
     assert identity.state == "no_binding"
     assert not identity.control_allowed
@@ -135,8 +138,11 @@ def test_a_servo_without_a_usable_calibration_means_not_calibrated(calibrated, r
 def test_an_arm_calibrated_before_limits_were_stored_is_still_recognised(calibrated):
     records = stored(rotation=(11, 0, 4095), pitch=(22, 0, 4095))
     identity = decide(
-        status=firmware(), store=calibrated, homing=records,
-        joint_ids_by_actuator=IDS, joints=JOINTS,
+        status=firmware(),
+        store=calibrated,
+        homing=records,
+        joint_ids_by_actuator=IDS,
+        joints=JOINTS,
     )
     assert identity.state == "match"
     assert identity.control_allowed
@@ -144,8 +150,11 @@ def test_an_arm_calibrated_before_limits_were_stored_is_still_recognised(calibra
 
 def test_a_usable_calibration_from_elsewhere_is_offered(calibrated):
     identity = decide(
-        status=firmware(), store=calibrated, homing=stored(rotation=(999, 800, 3300)),
-        joint_ids_by_actuator=IDS, joints=JOINTS,
+        status=firmware(),
+        store=calibrated,
+        homing=stored(rotation=(999, 800, 3300)),
+        joint_ids_by_actuator=IDS,
+        joints=JOINTS,
     )
     assert identity.state == "offsets_differ"
 

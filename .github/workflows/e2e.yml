@@ -2,7 +2,8 @@ name: E2E full
 
 # Everything: the full Pixi environment on 4 platforms (install, build, colcon test, launch, TUI and panel E2E
 # with the emulator backend), headless Gazebo on Linux and the Windows installer end to end.
-# Runs on PRs only when they change the Pixi environment, since a relock changes every package at once.
+# Runs on PRs only when they change the Pixi environment, since a relock changes every package at once;
+# e2e-nightly-prs.yml runs it each night on the open PRs to dev.
 #
 # `schedule` and `workflow_dispatch` only fire for workflows on the default branch (master).
 # master gets this file at the v0.4.0 release, so until then E2E runs on push only.
@@ -285,11 +286,12 @@ jobs:
       CI: "true"
       PYTHONFAULTHANDLER: "1"
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          persist-credentials: false
           ref: ${{ env.TEST_REF }}
 
-      - uses: prefix-dev/setup-pixi@v0.11.3
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           pixi-version: v0.86.0
           cache: true
@@ -315,7 +317,7 @@ jobs:
         run: pixi run -e full panel-install
 
       - name: Install the E2E browser
-        run: for i in 1 2 3; do pixi run -e full python -m playwright install --with-deps chromium && exit 0; sleep 30; done; exit 1
+        run: for _ in 1 2 3; do pixi run -e full python -m playwright install --with-deps chromium && exit 0; sleep 30; done; exit 1
 
       - name: Control panel E2E on headless Gazebo (SO101)
         timeout-minutes: 15
@@ -323,7 +325,7 @@ jobs:
 
       - name: Upload the ROS logs of a failed run
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ros-logs-gazebo
           path: ~/.ros/log
