@@ -97,12 +97,17 @@ def test_xacro_gazebo_mode(generated):
     assert "gz_ros2_control" in r.stdout or "GazeboSimSystem" in r.stdout
 
 
-def test_end_effector_is_fixed_to_the_gripper():
+def test_end_effector_sits_on_the_wrist_pitch_motor():
     import xml.etree.ElementTree as ET
 
     r = _xacro(_package_root(), "use_gazebo_sim:=false")
     assert r.returncode == 0, r.stderr + r.stdout
-    joint = ET.fromstring(r.stdout).find("joint[@name='end_effector_joint']")
+    robot = ET.fromstring(r.stdout)
+    joint = robot.find("joint[@name='end_effector_joint']")
+    wrist = robot.find("joint[@name='Wrist_Pitch']")
     assert joint is not None and joint.get("type") == "fixed"
-    assert joint.find("parent").get("link") == "gripper"
+    assert joint.find("parent").get("link") == wrist.find("parent").get("link")
     assert joint.find("child").get("link") == "end_effector"
+    at = [float(v) for v in joint.find("origin").get("xyz").split()]
+    motor = [float(v) for v in wrist.find("origin").get("xyz").split()]
+    assert all(abs(a - m) < 1e-6 for a, m in zip(at, motor))
