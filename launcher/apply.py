@@ -277,9 +277,4 @@ def default_robot_selection(state):
         return
     if any(p.selected for p in robots):
         return
-    if len(robots) == 1:
-        robots[0].selected = True
-        return
-    so101 = state.get_by_id("robot_so_arm101")
-    if so101:
-        so101.selected = True
+    (state.get_by_id("robot_so_arm101") or robots[0]).selected = True
