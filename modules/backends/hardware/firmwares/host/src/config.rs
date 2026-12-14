@@ -229,11 +229,26 @@ pub fn robot_tick(
         seen
     });
     let now = Instant::now();
+    if back_after_outage(&telemetry.last_seen, &seen, now) {
+        // Six servos rushing back to their goals at full acceleration trip the supply again.
+        telemetry.gentle_until = tick + RECOVERY_TICKS;
+    }
     for (last, seen) in telemetry.last_seen.iter_mut().zip(seen) {
         if seen {
             *last = Some(now);
         }
     }
+}
+
+const OUTAGE: std::time::Duration = std::time::Duration::from_millis(200);
+const RECOVERY_TICKS: u64 = 150;
+
+/// A servo answers again after a silence: the supply came back, or the servo rebooted.
+fn back_after_outage(last_seen: &[Option<Instant>; 6], seen: &[bool; 6], now: Instant) -> bool {
+    last_seen
+        .iter()
+        .zip(seen)
+        .any(|(last, &seen)| seen && last.is_some_and(|t| now.duration_since(t) > OUTAGE))
 }
 
 pub fn robot_release(resources: &mut Resources) {
@@ -297,6 +312,22 @@ mod current_budget_tests {
         let mut state = [State::default(); 6];
         state[1].current = -amps; // a joint pulling the other way still counts
         state
+    }
+
+    #[test]
+    fn a_servo_back_after_a_silence_is_an_outage_recovery() {
+        let now = Instant::now();
+        let long_ago = now - OUTAGE * 2;
+        let mut last = [Some(now); 6];
+        assert!(!back_after_outage(&last, &[true; 6], now));
+        last[2] = Some(long_ago);
+        assert!(back_after_outage(&last, &[true; 6], now));
+        assert!(!back_after_outage(
+            &last,
+            &[true, true, false, true, true, true],
+            now
+        ));
+        assert!(!back_after_outage(&[None; 6], &[true; 6], now)); // first contact is no outage
     }
 
     #[test]
