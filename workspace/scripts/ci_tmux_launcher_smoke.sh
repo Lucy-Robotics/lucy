@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CI smoke: tmux + pixi-wrapped core (headless sim) and control panel.
+# CI smoke: tmux + pixi-wrapped core (emulator) and control panel.
 # Exercises the same tmux/pixi paths as launcher apply_changes without the TUI.
 set -euo pipefail
 
@@ -40,7 +40,7 @@ load_workspace_env()
 
 core_cmd = (
     "ros2 launch lucy_bringup lucy.launch.py "
-    "robot_package:=inmoov_urdf backend:=gazebo headless:=true"
+    "robot_package:=inmoov_urdf backend:=emulator"
 )
 run_shell_command(_tmux_new_pixi_window("core", core_cmd, remain_on_exit=True))
 run_shell_command(
