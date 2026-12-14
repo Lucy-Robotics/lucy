@@ -12,6 +12,7 @@ installs made before modules have. Runs on the host Python, stdlib only.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -67,6 +68,8 @@ def parse_list(text: str) -> List[str]:
 
 def environment(selected: Iterable[str], cat: dict) -> str:
     """The smallest Pixi environment holding the Pixi feature of every selected module."""
+    if os.environ.get("LUCY_PIXI_ENV"):
+        return os.environ["LUCY_PIXI_ENV"]
     needed = {m["id"] for m in cat["modules"] if m["pixi_feature"] and m["id"] in set(selected)}
     return next(e["name"] for e in cat["environments"] if needed <= set(e["features"]))
 

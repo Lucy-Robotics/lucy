@@ -77,6 +77,13 @@ def test_the_launch_environment_is_the_one_install_built(tmp_path):
     assert ms.current_environment(tmp_path) == "minimal"
 
 
+def test_lucy_pixi_env_forces_the_environment_install_builds_and_records(tmp_path, monkeypatch):
+    monkeypatch.setenv("LUCY_PIXI_ENV", "minimal-e2e")
+    ms.save(tmp_path, ["teleop_hand"], CAT)
+    assert ms.environment(["core", "gazebo"], CAT) == "minimal-e2e"
+    assert ms.current_environment(tmp_path) == "minimal-e2e"
+
+
 def test_unselected_packages_are_skipped_and_their_builds_pruned(tmp_path):
     (tmp_path / "install" / "lucy_cli").mkdir(parents=True)
     (tmp_path / "build" / "lucy_msgs").mkdir(parents=True)
