@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://wiki.ros.org/xacro" name="robocar">
+  <!-- base_path: set by launch file (host-independent). When running xacro standalone, use . or pass base_path. -->
+  <xacro:arg name="base_path" default="."/>
+  <!-- Generated in ~/.cache/lucy by the launch files. Empty: the bare description,
+       without ros2_control (rviz, tests). -->
+  <xacro:arg name="ros2_control_dir" default=""/>
+  <xacro:arg name="ros2_control_file" default="robocar_ros2_control.xacro"/>
+
+  <lucy_capabilities effort_feedback="false"/>
+
+  <xacro:include filename="../robot_description/urdf/properties.xacro"/>
+  <xacro:include filename="../robot_description/urdf/robot_description.urdf.xacro"/>
+
+  <xacro:property name="ros2_control_dir" value="$(arg ros2_control_dir)"/>
+
+  <xacro:if value="${ros2_control_dir != ''}">
+    <xacro:include filename="$(arg ros2_control_dir)/$(arg ros2_control_file)" />
+  </xacro:if>
+</robot>

@@ -371,6 +371,26 @@
       "e2e": null
     },
     {
+      "id": "robocar_urdf",
+      "name": "robocar_urdf",
+      "description": "Traxxas Slash 4x4 robocar description for Lucy (no Lucy-driven actuators).",
+      "module_type": "robot",
+      "requires": [
+        "core"
+      ],
+      "when": {
+        "hardware": [
+          "host"
+        ]
+      },
+      "default": false,
+      "packages": [
+        "robocar_urdf"
+      ],
+      "panel": false,
+      "pixi_feature": false
+    },
+    {
       "id": "so_arm101_urdf",
       "name": "so_arm101_urdf",
       "description": "SO-ARM101 6-DOF follower arm description and sim/visualization launches (URDF, Gazebo, RViz, ros2_control).",
@@ -460,6 +480,7 @@
       "video_stream",
       "inmoov_i2_urdf",
       "inmoov_urdf",
+      "robocar_urdf",
       "so_arm101_urdf"
     ]
   }
