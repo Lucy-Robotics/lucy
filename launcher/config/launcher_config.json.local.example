@@ -90,6 +90,7 @@
       "conflicts": [],
       "choice": "backend",
       "command": "backend:=hardware",
+      "crash_log_window": "core",
       "default_on": false
     },
     {
