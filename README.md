@@ -47,6 +47,13 @@ python3 install.py --modules so_arm101_urdf,teleop_hand
 
 **NixOS:** enable [nix-ld](https://github.com/nix-community/nix-ld) so the Pixi binaries can load the host dynamic linker (`programs.nix-ld.enable = true;`). For Gazebo and RViz, see the [platform notes](docs/developer_lucy_packages.md#platform-setup).
 
+<details>
+<summary>NixOS USB access</summary>
+
+`/etc/udev` is read-only on NixOS, so `pixi run setup-udev` (and `pixi run firmware-setup`) prints a snippet for this machine instead: nix-ld, `services.udev.extraRules` reading `modules/backends/hardware/udev/99-lucy-usb-serial.rules` by absolute path, and your user in `dialout`. Paste it into `configuration.nix` or a flake module, run `sudo nixos-rebuild switch`, log in again and replug the boards. Until then, hold BOOTSEL while plugging for a one-shot UF2 flash.
+
+</details>
+
 ### Android
 
 Experimental: see [Lucy on an Android phone](docs/INSTALL_ANDROID.md).
