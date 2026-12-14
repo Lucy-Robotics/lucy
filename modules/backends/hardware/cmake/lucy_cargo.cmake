@@ -10,11 +10,11 @@ function(lucy_cargo_firmware)
   if(NOT ARG_BIN)
     message(FATAL_ERROR "lucy_cargo_firmware: BIN is required")
   endif()
-  if(WIN32)
-    # The host firmwares use POSIX shared memory; real hardware is not
-    # supported on Windows. Skipping here keeps colcon's package lists alike
-    # on every platform.
-    message(STATUS "${PROJECT_NAME} not built: firmwares are not built on Windows.")
+  if(WIN32 AND ARG_TARGET)
+    # Only the host bridges are built on Windows; microcontroller firmwares are
+    # flashed from Linux or macOS. Skipping here keeps colcon's package lists
+    # alike on every platform.
+    message(STATUS "${PROJECT_NAME} not built: microcontroller firmwares are not built on Windows.")
     return()
   endif()
 
@@ -58,6 +58,9 @@ function(lucy_cargo_firmware)
     set(binary ${target_dir}/${ARG_TARGET}/release/${ARG_BIN})
   else()
     set(binary ${target_dir}/release/${ARG_BIN})
+    if(WIN32)
+      string(APPEND binary .exe)
+    endif()
   endif()
 
   string(REPLACE ";" "|" cargo_arg "${cargo_env};${CARGO_EXECUTABLE};${cargo_args}")
