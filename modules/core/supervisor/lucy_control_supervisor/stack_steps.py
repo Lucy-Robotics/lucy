@@ -17,6 +17,7 @@ from lucy_control_supervisor.child_processes import ChildProcesses
 from lucy_control_supervisor.controller_spawner import ControllerSpawner
 from lucy_control_supervisor.node_exec import node_argv
 from lucy_control_supervisor.stack_config import _StackConfig
+from lucy_control_supervisor.thread_priority import controller_manager_priority_args
 import yaml
 
 
@@ -103,6 +104,7 @@ class StackRunner(ChildProcesses, BridgeLauncher, ControllerSpawner):
             str(cfg.controllers_yaml),
             "-r",
             "~/robot_description:=/robot_description",
+            *controller_manager_priority_args(),
         ]
         popen = self._popen(
             cmd,
