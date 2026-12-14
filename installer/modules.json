@@ -472,6 +472,24 @@
       }
     },
     {
+      "id": "teleop_gamepad",
+      "name": "teleop_gamepad",
+      "description": "Gamepad teleoperation: drives a car-like robot on /drive from a gamepad on /joy.",
+      "module_type": "addon",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_teleop_gamepad"
+      ],
+      "panel": false,
+      "pixi_feature": true,
+      "e2e": null,
+      "api": {}
+    },
+    {
       "id": "teleop_hand",
       "name": "teleop_hand",
       "description": "",
@@ -673,6 +691,7 @@
         "hardware",
         "cli",
         "ros_gui",
+        "teleop_gamepad",
         "video_stream"
       ]
     }
@@ -706,6 +725,7 @@
       "random",
       "ros_gui",
       "sensors",
+      "teleop_gamepad",
       "teleop_hand",
       "teleop_leader",
       "video_stream",
