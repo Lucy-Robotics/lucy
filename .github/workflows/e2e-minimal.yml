@@ -1,0 +1,144 @@
+name: E2E minimal
+
+# Every PR, on 4 platforms: install.py with core, the addons and the InMoov and SO101
+# robots (the minimal Pixi environment plus Playwright), then the TUI and panel E2E on the
+# emulator. No hardware, Gazebo, ros_gui or video_stream: e2e.yml tests everything.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-minimal-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  workspace:
+    name: Minimal (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            pixi_platform: linux-64
+          - runner: ubuntu-24.04-arm
+            pixi_platform: linux-aarch64
+          - runner: macos-latest
+            pixi_platform: osx-arm64
+          - runner: windows-latest
+            pixi_platform: win-64
+    env:
+      DEV: "false"
+      CI: "true"
+      PYTHONFAULTHANDLER: "1"
+      PIXI_ENV: minimal-e2e
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: v0.86.0
+          cache: ${{ matrix.pixi_platform != 'win-64' }}
+          run-install: ${{ matrix.pixi_platform != 'win-64' }}
+          environments: ${{ matrix.pixi_platform != 'win-64' && 'minimal-e2e' || '' }}
+          post-cleanup: false
+
+      - name: "Windows: install the Pixi environment, retrying dropped downloads"
+        if: matrix.pixi_platform == 'win-64'
+        timeout-minutes: 20
+        shell: bash
+        run: for i in 1 2 3; do pixi install --locked -e "$PIXI_ENV" && exit 0; sleep 30; done; exit 1
+
+      - name: Verify Pixi platform
+        shell: bash
+        run: |
+          got=$(pixi info --json | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('platform', ''))")
+          echo "pixi platform -> ${got} (expected ${{ matrix.pixi_platform }})"
+          if [ "${got}" != "${{ matrix.pixi_platform }}" ]; then
+            echo "::error::Pixi platform mismatch on ${{ matrix.runner }}"
+            exit 1
+          fi
+
+      - name: Workspace unit tests
+        timeout-minutes: 10
+        shell: bash
+        run: pixi run -e "$PIXI_ENV" workspace-test
+
+      - name: install.py with core, the addons, InMoov and SO101
+        timeout-minutes: 30
+        shell: bash
+        env:
+          LUCY_PIXI_ENV: minimal-e2e
+        run: |
+          rm -f .env .env.local
+          python3 workspace/install.py --developer \
+            --modules core,cli,poses,random,sensors,teleop_hand,inmoov_urdf,so_arm101_urdf
+
+      - name: The install recorded the minimal-e2e environment
+        shell: bash
+        run: test "$(python3 workspace/scripts/module_selection.py env)" = "$PIXI_ENV"
+
+      - name: ROS doctor
+        timeout-minutes: 5
+        shell: bash
+        run: pixi run -e "$PIXI_ENV" doctor
+
+      - name: Launch smoke test (headless)
+        shell: bash
+        run: bash workspace/launch_lucy.sh --headless python scripts/ros_doctor.py
+
+      - name: "Linux/macOS: install tmux"
+        if: runner.os != 'Windows'
+        shell: bash
+        run: command -v tmux || { [ "$RUNNER_OS" = macOS ] && brew install tmux || sudo apt-get install -y tmux; }
+
+      - name: "Linux/macOS: launcher tmux smoke"
+        if: runner.os != 'Windows'
+        timeout-minutes: 10
+        shell: bash
+        run: bash workspace/scripts/ci_tmux_launcher_smoke.sh
+
+      - name: "Linux/macOS: core bringup graph checks"
+        if: runner.os != 'Windows'
+        timeout-minutes: 10
+        shell: bash
+        run: pixi run -e "$PIXI_ENV" core-bringup-test
+
+      - name: Install the E2E browser
+        shell: bash
+        run: for i in 1 2 3; do pixi run -e "$PIXI_ENV" python -m playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium && exit 0; sleep 30; done; exit 1
+
+      - name: "Windows: control panel E2E through the launcher commands (SO101, emulator)"
+        id: e2e_so101
+        if: runner.os == 'Windows'
+        timeout-minutes: 15
+        shell: bash
+        run: pixi run -e "$PIXI_ENV" panel-e2e-test so_arm101_urdf
+
+      - name: "Windows: control panel E2E through the launcher commands (InMoov, emulator)"
+        if: runner.os == 'Windows' && (success() || steps.e2e_so101.outcome == 'failure')
+        timeout-minutes: 15
+        shell: bash
+        run: pixi run -e "$PIXI_ENV" panel-e2e-test inmoov_urdf
+
+      - name: "Linux/macOS: Lucy.py TUI, InMoov then SO101, panel E2E on each (emulator)"
+        if: runner.os != 'Windows'
+        timeout-minutes: 25
+        shell: bash
+        run: |
+          rm -f .env
+          rm -rf "${XDG_STATE_HOME:-$HOME/.local/state}/lucy"
+          pixi run -e "$PIXI_ENV" tui-launch-test inmoov_urdf so_arm101_urdf
+
+      - name: Upload the ROS logs of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ros-logs-minimal-${{ matrix.pixi_platform }}
+          path: ~/.ros/log
+          if-no-files-found: ignore
