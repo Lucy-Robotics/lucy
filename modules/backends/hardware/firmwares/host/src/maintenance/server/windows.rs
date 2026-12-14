@@ -66,11 +66,15 @@ impl Pipe {
         Ok(Self(handle))
     }
 
-    /// Whether a client has connected to this listening instance.
-    fn connected(&self) -> bool {
-        // In PIPE_NOWAIT mode this never waits: ERROR_PIPE_CONNECTED means a client is there.
+    /// What `ConnectNamedPipe` reports for this listening instance: in PIPE_NOWAIT mode it
+    /// never waits, and `ERROR_PIPE_CONNECTED` means a client is there.
+    fn connect_state(&self) -> u32 {
         let returned = unsafe { ConnectNamedPipe(self.0, std::ptr::null_mut()) };
-        returned == 0 && unsafe { GetLastError() } == ERROR_PIPE_CONNECTED
+        if returned != 0 {
+            0
+        } else {
+            unsafe { GetLastError() }
+        }
     }
 }
 
@@ -154,12 +158,18 @@ impl Server {
 
     /// Accept clients and answer every complete request. Never blocks on a silent client.
     pub fn poll(&mut self, mut handle: impl FnMut(Result<Request, String>) -> String) {
-        while self.listening.connected() {
+        loop {
+            let state = self.listening.connect_state();
+            // ERROR_NO_DATA: a client came and left before it was accepted, which leaves the
+            // instance unusable, so it is replaced like an accepted one.
+            if state != ERROR_PIPE_CONNECTED && state != ERROR_NO_DATA {
+                break;
+            }
             let Ok(next) = Pipe::create(&self.name, false) else {
                 break;
             };
             let client = std::mem::replace(&mut self.listening, next);
-            if self.clients.len() < MAX_CLIENTS {
+            if state == ERROR_PIPE_CONNECTED && self.clients.len() < MAX_CLIENTS {
                 self.clients.push(Client::new(client));
             }
         }
