@@ -94,6 +94,19 @@ try {
         /<button[^>]*>Accept and continue<span[^>]*data-testid="enter-key-hint"/.test(jointsMarkup),
     );
 
+    const shortSweepMarkup = renderWizard({
+        ...emptyStatus,
+        phase: 'joints',
+        recording: 'shoulder_pan',
+        range: [2000, 2100],
+        joints: [{ name: 'shoulder_pan', min_span: 1700, full_turn: false, ticks: 2050 }],
+    });
+    check(
+        'A sweep too short greys Accept and continue and says why on hover',
+        /data-tooltip="Reach both stops \(100\/1700 ticks\)"><span><button[^>]*disabled=""[^>]*>Accept and continue/.test(shortSweepMarkup),
+    );
+    check('A sweep too short may still be accepted anyway', shortSweepMarkup.includes('Accept anyway'));
+
     const reviewMarkup = renderWizard({
         ...emptyStatus,
         phase: 'review',
