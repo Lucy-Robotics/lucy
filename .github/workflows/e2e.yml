@@ -1,6 +1,6 @@
-name: E2E
+name: E2E full
 
-# Full workspace on 4 platforms (install, build, colcon test, launch, TUI and panel E2E
+# Everything: the full Pixi environment on 4 platforms (install, build, colcon test, launch, TUI and panel E2E
 # with the emulator backend), headless Gazebo on Linux and the Windows installer end to end.
 # Runs on PRs only when they change the Pixi environment, since a relock changes every package at once.
 #
