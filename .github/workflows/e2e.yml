@@ -2,7 +2,8 @@ name: E2E full
 
 # Everything: the full Pixi environment on 4 platforms (install, build, colcon test, launch, TUI and panel E2E
 # with the emulator backend), headless Gazebo on Linux and the Windows installer end to end.
-# Runs on PRs only when they change the Pixi environment, since a relock changes every package at once.
+# Runs on PRs only when they change the Pixi environment, since a relock changes every package at once;
+# e2e-nightly-prs.yml runs it each night on the open PRs to dev.
 #
 # `schedule` and `workflow_dispatch` only fire for workflows on the default branch (master).
 # master gets this file at the v0.4.0 release, so until then E2E runs on push only.
