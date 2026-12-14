@@ -7,7 +7,7 @@ import React, { useMemo, useState } from 'react';
 import { Alert, Col, Row, Select, Typography } from 'antd';
 import { RosConnectionAlert } from '@panel/Components/RosConnectionAlert.tsx';
 import { FloatGraph } from './FloatGraph.tsx';
-import { useActiveHardwareRos } from '@panel/contexts/ActiveHardwareRosContext.tsx';
+import { useActiveHardwareRos } from '@panel/hooks/useActiveHardwareRos.ts';
 import { useRosConnection } from '@panel/hooks/useRosConnection.hook.ts';
 import { useSensorSources } from './useSensorSources.ts';
 import {
