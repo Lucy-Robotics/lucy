@@ -1,6 +1,6 @@
 # SO-101 servos: what we measured
 
-Findings from a debugging session on 2026-12-14, on an SO-101 follower with STS3215 C018 servos (12 V, 1/345) and a 12 V 10 A supply. Register numbers are decimal, from the STS3215 table in [rustypot](https://github.com/pollen-robotics/rustypot).
+Findings from a debugging session on 2026-12-14, on an SO-101 follower with STS3215 C018 servos (12 V, 1/345) and a 12 V 10 A supply. Register numbers are decimal, from the STS3215 table in [rustypot](https://github.com/pollen-robotics/rustypot). The raw recordings and scripts sit next to this page in `so101_servo_findings_data/`, on the machine that recorded them only (git ignores it).
 
 ## The arm drops: the supply protects itself
 
