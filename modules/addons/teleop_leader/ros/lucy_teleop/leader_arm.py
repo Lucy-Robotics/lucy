@@ -6,7 +6,11 @@
 from __future__ import annotations
 
 import math
-import termios
+
+try:
+    from termios import error as TermiosError
+except ImportError:  # Windows has no termios, its serial errors are OSError
+    TermiosError = OSError
 
 from lucy_calibration.rules.ticks import CENTRE_TICKS
 from lucy_calibration.rules.ticks import TICKS_PER_TURN
@@ -128,7 +132,7 @@ class LeaderArm:
             self._port.reset_input_buffer()
             self._port.write(sync_read_request(register, self._ids))
             data = self._port.read(STATUS_LEN * len(self._ids))
-        except (OSError, termios.error) as e:
+        except (OSError, TermiosError) as e:
             raise serial.SerialException(str(e)) from e
         return parse_words(data, self._ids)
 
@@ -147,5 +151,5 @@ class LeaderArm:
     def close(self) -> None:
         try:
             self._port.close()
-        except (OSError, termios.error, serial.SerialException):
+        except (OSError, TermiosError, serial.SerialException):
             pass
