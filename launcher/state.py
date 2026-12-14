@@ -157,6 +157,8 @@ class LauncherState:
         if not pkg.selected:
             self._enable_with_deps(pkg)
         else:
+            if pkg.parent:
+                return "Pick another option instead"
             if is_last_choice(self, pkg) and is_choice_default(self, pkg):
                 return f"One {pkg.choice} required"
             self._disable_with_dependents(pkg)
@@ -274,6 +276,9 @@ def _has_unapplied_changes(state):
         return True
     for pkg in state.packages:
         if pkg.id in _pkg_start_times or pkg.id in _pkg_stop_times:
+            continue
+        parent = state.get_by_id(pkg.parent) if pkg.parent else None
+        if pkg.parent and not (parent and parent.is_running):
             continue
         if is_active(state, pkg) != pkg.is_running:
             return True
