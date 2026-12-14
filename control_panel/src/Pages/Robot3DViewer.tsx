@@ -23,6 +23,7 @@ import { EndEffectorReadout } from '../Components/EndEffectorReadout';
 import type { Quat } from '../Utils/phoneOrientation';
 import { useEndEffector } from '../hooks/useEndEffector';
 import { useEndEffectorVisible } from '../hooks/useEndEffectorVisible';
+import { isEditableTarget } from '../Utils/isEditableTarget';
 import { useGhostRobot } from '../hooks/useGhostRobot';
 import { setGhostVisible, useGhostVisible } from '../hooks/useGhostVisible';
 import { useTeleopGhostVisible } from '../hooks/useTeleopGhostVisible';
@@ -117,10 +118,6 @@ const savedCamera: { position: Vec3; target: Vec3; zoom?: number } = {
     target: [...DEFAULT_CAMERA.target],
 };
 let framedRobot: URDFRobot | null = null;
-
-const isEditableTarget = (target: EventTarget | null): boolean =>
-    target instanceof HTMLElement
-    && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 
 /** Shared chrome for the floating overlay panels (each adds its own position). */
 const OVERLAY_BOX: React.CSSProperties = {

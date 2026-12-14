@@ -34,6 +34,9 @@ import { useEndEffector } from '../hooks/useEndEffector.ts';
 import { useDeviceMotionAvailable } from '../hooks/useDeviceMotionAvailable.ts';
 import { usePhoneTeleop } from '../hooks/usePhoneTeleop.ts';
 import { usePhoneOrientation } from '../hooks/usePhoneOrientation.ts';
+import { useJogTeleop } from '../hooks/useJogTeleop.ts';
+import { jogTeleopRailItem } from '../Components/ControlPage/jogTeleopRailItem.tsx';
+import { JogPad } from '../Components/ControlPage/JogPad.tsx';
 import { phoneTeleopRailItem } from '../Components/ControlPage/phoneTeleopRailItem.tsx';
 import { TeleopCalibrationModal } from '../Components/ControlPage/TeleopCalibrationModal.tsx';
 import type { JointPositions } from '../Utils/jointStateMessage.ts';
@@ -695,7 +698,8 @@ export const RobotControlPanel: React.FC = () => {
     const hasMotionSensors = useDeviceMotionAvailable();
     const handleIkSolution = useCallback((positions: JointPositions) => publishPose(positions, IK_STREAM_DURATION_MS), [publishPose]);
     const phoneTeleop = usePhoneTeleop(isSending && !drivingReason && endEffector !== null && hasMotionSensors, endEffector, handleIkSolution);
-    const teleopTarget = phoneTeleop.target;
+    const jogTeleop = useJogTeleop(isSending && !drivingReason && endEffector !== null && !phoneTeleop.isOn, endEffector, handleIkSolution);
+    const teleopTarget = phoneTeleop.target ?? jogTeleop.target;
     const phoneOrientation = usePhoneOrientation(phoneTeleop.isOn);
 
     if (switchingTo || switchingBackend || (!isConnected && !noRobot) || stackStatus?.status === 'loading') {
@@ -850,6 +854,13 @@ export const RobotControlPanel: React.FC = () => {
                     hasMotionSensors,
                     hasEndEffector: endEffector !== null,
                 }),
+                jogTeleopRailItem({
+                    isOn: jogTeleop.isOn,
+                    onToggle: jogTeleop.toggle,
+                    isSending,
+                    hasEndEffector: endEffector !== null,
+                    isPhoneTeleopOn: phoneTeleop.isOn,
+                }),
             ],
         },
         {
@@ -870,6 +881,13 @@ export const RobotControlPanel: React.FC = () => {
                 <React.Fragment key={railItem.key}>{window}</React.Fragment>
             ))}
             <TeleopCalibrationModal calibration={phoneTeleop.calibration} />
+            {jogTeleop.isOn && (
+                <JogPad
+                    onPress={jogTeleop.press}
+                    onRelease={jogTeleop.release}
+                    mobileRailHeight={isMobile ? railHeight : null}
+                />
+            )}
 
             {(
                 <div
