@@ -54,6 +54,7 @@ import {
 } from '../Utils/camera.utils';
 import { StreamSwitch } from '../Components/StreamSwitch';
 import { useRobotModel } from '../hooks/useRobotModel';
+import { useEyeLeds } from '../hooks/useEyeLeds';
 import { useRosConnection } from '../hooks/useRosConnection.hook';
 import { useThrottledJointAngles } from '../hooks/useThrottledJointAngles';
 import { useChangedJointReadings } from '../hooks/useThrottledJointReadings';
@@ -554,6 +555,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     const error = noRobot ? null : model.error;
     const { arm: followerArm, missing: isFollowerMissing } = useFollowerArm();
     const followerSerial = followerArm?.serial;
+    useEyeLeds(robot);
     const { isConnected } = useRosConnection();
     const realArmConnected = isConnected && isRealArmSerial(followerSerial);
     const jointAngles = useThrottledJointAngles(isConnected);

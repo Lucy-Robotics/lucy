@@ -31,6 +31,7 @@ import { smoothJointAngles } from '../Utils/smoothJointAngles';
 import { motorMeshesOf } from '../Utils/motorMeshes';
 import { robotPartNames } from '../Utils/robotParts';
 import { useMotorTemperatureMaterials } from '../hooks/useMotorTemperatureMaterials';
+import { isEyeLed } from '../Utils/eyeLedGlow';
 import { useHoverGlow } from '../hooks/useHoverGlow';
 import { useOdomPose } from '../hooks/useOdomPose';
 import { useRobotHover } from '../hooks/useRobotHover';
@@ -119,7 +120,7 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
 
         robot.traverse(child => {
             const mesh = child as THREE.Mesh;
-            if (!mesh.isMesh) return;
+            if (!mesh.isMesh || isEyeLed(mesh)) return;
 
             if (!originals.has(mesh)) {
                 originals.set(mesh, mesh.material);
