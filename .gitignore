@@ -40,3 +40,4 @@ launcher/config/install.profile.json
 *.local
 .local/
 
+/modules/backends/hardware/docs/so101_servo_findings_data/
