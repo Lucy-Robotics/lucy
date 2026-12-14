@@ -22,13 +22,10 @@ fn sent_goal_speed(velocity: f32) -> u16 {
 }
 
 #[test]
-fn goal_speed_is_the_limit_in_steps_per_second() {
-    assert_eq!(sent_goal_speed(0.0), 0);
-    assert_eq!(sent_goal_speed(f32::NAN), 0);
-    assert_eq!(sent_goal_speed(-1.0), 0);
-    assert_eq!(sent_goal_speed(TAU), 4096);
-    assert_eq!(sent_goal_speed(1e-6), 1);
-    assert_eq!(sent_goal_speed(1e6), i16::MAX as u16);
+fn goals_never_cap_the_servo_speed() {
+    for velocity in [0.0, f32::NAN, -1.0, TAU, 1e6] {
+        assert_eq!(sent_goal_speed(velocity), 0);
+    }
 }
 
 #[test]

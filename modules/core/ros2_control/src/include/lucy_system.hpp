@@ -138,7 +138,6 @@ private:
   /** Per-joint URDF limits from command_interface min/max (rad); ±inf when unset. */
   std::vector<double> joint_min_rad_;
   std::vector<double> joint_max_rad_;
-  std::vector<double> joint_max_velocity_;
 
   std::vector<ActuatedJointMapping> mappings_;
 
