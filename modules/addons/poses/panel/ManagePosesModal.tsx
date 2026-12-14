@@ -53,7 +53,7 @@ import {
 import { MovableModal } from '@panel/Components/MovableModal.tsx';
 import { ToggleSwitch } from '@panel/Components/ToggleSwitch.tsx';
 import { CustomTitle } from '@panel/Components/CustomTitle.tsx';
-import { CONTROL_OFF_HINT, ReadOnlyHint } from '@panel/Components/ControlPage/ReadOnlyHint.tsx';
+import { CONTROL_OFF_HINT, ReadOnlyHint, ReadOnlyTag } from '@panel/Components/ControlPage/ReadOnlyHint.tsx';
 import { SERVO_POSE_HINT } from './poses.ts';
 import { isJointAnglePose } from './poseUnits.ts';
 import { isPoseOfRobot, usesAnyPose } from './poseRobot.ts';
@@ -454,7 +454,7 @@ export const ManagePosesModal: React.FC<ManagePosesModalProps> = ({
                 onClose={() => setVisible(false)}
                 initialPosition={{ x: 120, y: 100 }}
                 initialSize={{ w: 720, h: 500 }}
-                header={<SettingOutlined style={{ color: UI_ACCENT_GREEN }} />}
+                header={<><SettingOutlined style={{ color: UI_ACCENT_GREEN }} /><ReadOnlyTag reason={readOnlyReason} /></>}
                 footer={<Button onClick={() => setVisible(false)}>CLOSE</Button>}
             >
                 <Space direction="vertical" size="large" style={{ width: '100%' }}>
