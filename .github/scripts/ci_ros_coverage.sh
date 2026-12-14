@@ -15,6 +15,7 @@ packages=(
   "video_stream modules/addons/video_stream/ros launch scripts"
   "teleop_leader modules/addons/teleop_leader/ros lucy_teleop"
   "eye_leds modules/addons/eye_leds/ros lucy_eye_leds"
+  "kinematics modules/addons/kinematics/ros lucy_kinematics"
 )
 
 reports="$ROOT/build/coverage_reports"
