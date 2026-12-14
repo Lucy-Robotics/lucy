@@ -16,6 +16,12 @@ import { Diagnostics } from '../../diagnostics.service.ts';
 
 export const COMMAND_DURATION_MS = 800;
 
+/** A ROS Duration: whole seconds plus nanoseconds under 1e9, both integers (rosbridge rejects a float). */
+export function durationMsg(ms: number): { sec: number; nanosec: number } {
+  const whole = Math.max(0, Math.round(ms));
+  return { sec: Math.floor(whole / 1000), nanosec: (whole % 1000) * 1e6 };
+}
+
 export class JointStateHandler {
   private static instance: JointStateHandler;
   private topicByTopicName: Map<string, ROSLIB.Topic> = new Map();
@@ -215,7 +221,7 @@ export class JointStateHandler {
       const message = new ROSLIB.Message({
         header: { stamp: { sec: 0, nanosec: 0 }, frame_id: '' },
         joint_names: names,
-        points: [{ positions, time_from_start: { sec: 0, nanosec: (seedDurationMs ?? COMMAND_DURATION_MS) * 1e6 } }],
+        points: [{ positions, time_from_start: durationMsg(seedDurationMs ?? COMMAND_DURATION_MS) }],
       });
       topic.publish(message);
       Diagnostics.record('command', 'published', 'ok', `${names.length} joint(s) -> ${cfg.topic}`);
