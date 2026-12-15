@@ -24,6 +24,7 @@ on_active_sec = 0.3
     daemon
         .send(Command::Start {
             unit: "demo.later".into(),
+            arg: None,
         })
         .await
         .unwrap();
@@ -56,6 +57,7 @@ on_unit_active_sec = 0.3
     daemon
         .send(Command::Start {
             unit: "demo.every".into(),
+            arg: None,
         })
         .await
         .unwrap();
@@ -85,6 +87,7 @@ on_active_sec = 0.5
     daemon
         .send(Command::Start {
             unit: "demo.later".into(),
+            arg: None,
         })
         .await
         .unwrap();

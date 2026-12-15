@@ -26,9 +26,10 @@ impl Engine {
         }
     }
 
-    pub(super) fn start(&mut self, unit: &str) -> Result<(), String> {
+    pub(super) fn start(&mut self, unit: &str, arg: Option<String>) -> Result<(), String> {
         self.accepting()?;
         let name = UnitName::parse(unit).map_err(|e| e.to_string())?;
+        self.record_argument(&name, arg)?;
         let defs = self.closure_of(&name)?;
         start_order(&defs).map_err(|e| e.to_string())?;
         for (key, def) in defs {
@@ -36,6 +37,59 @@ impl Engine {
             self.scheduler.start(&key);
         }
         Ok(())
+    }
+
+    /// Records the instance argument (`%a`) and validates it against the template
+    /// declaration. `arg = None` reuses the recorded argument, so `restart` and
+    /// timers (which rebuild from the bare name) keep it. A *different* argument on
+    /// a running instance is refused.
+    fn record_argument(&mut self, name: &UnitName, arg: Option<String>) -> Result<(), String> {
+        let Some(instance) = name.instance.clone() else {
+            return match arg {
+                Some(_) => Err(format!("`{name}` is not a template and takes no argument")),
+                None => Ok(()),
+            };
+        };
+        if let Some(arg) = &arg {
+            let (_, spec) = self.registry.lookup(name).map_err(|e| e.to_string())?;
+            if let Some(decl) = &spec.arg {
+                self.registry
+                    .validate_argument(&name.to_string(), decl, arg)
+                    .map_err(|e| e.to_string())?;
+            }
+        }
+        let recorded = self.instances.get(&instance).cloned().flatten();
+        let effective = match (recorded, arg) {
+            (Some(recorded), Some(arg)) if recorded != arg => {
+                return Err(format!(
+                    "instance `{instance}` is already running with argument `{recorded}`"
+                ));
+            }
+            (recorded, arg) => arg.or(recorded),
+        };
+        self.instances.insert(instance.clone(), effective.clone());
+        self.registry.set_instance_argument(&instance, effective);
+        Ok(())
+    }
+
+    /// Frees the instance entry once every unit `@<instance>` is down.
+    pub(super) fn release_instances(&mut self) {
+        let busy: Vec<String> = self
+            .units
+            .iter()
+            .filter(|(_, unit)| !unit.state.is_down())
+            .filter_map(|(key, _)| UnitName::parse(key).ok().and_then(|n| n.instance))
+            .collect();
+        let released: Vec<String> = self
+            .instances
+            .keys()
+            .filter(|instance| !busy.contains(instance))
+            .cloned()
+            .collect();
+        for instance in released {
+            self.instances.remove(&instance);
+            self.registry.set_instance_argument(&instance, None);
+        }
     }
 
     pub(super) fn stop(&mut self, unit: &str) -> Result<(), String> {
@@ -50,7 +104,7 @@ impl Engine {
         self.accepting()?;
         let key = self.loaded(unit)?;
         if self.units[&key].state.is_down() {
-            return self.start(&key);
+            return self.start(&key, None);
         }
         for name in running_dependents(&key, &world(&self.units)) {
             self.scheduler.restart(&name);
@@ -62,6 +116,12 @@ impl Engine {
         self.accepting()?;
         let registry = Registry::load(&self.registry.workspace).map_err(|e| e.to_string())?;
         self.registry = registry;
+        // The fresh registry lost the instance arguments: put them back so active
+        // instances keep their `%a` when their units are rebuilt from the bare name.
+        let args = self.instances.clone();
+        for (instance, arg) in args {
+            self.registry.set_instance_argument(&instance, arg);
+        }
         let idle: Vec<String> = self
             .units
             .iter()
