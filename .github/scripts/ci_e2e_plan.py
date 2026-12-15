@@ -16,7 +16,12 @@ from module_selection import ROOT, catalog, resolve
 MINIMAL_E2E = ["core", "cli", "poses", "random", "sensors", "teleop_hand", "inmoov_urdf", "so_arm101_urdf"]
 DEFAULT_ROBOT = "so_arm101_urdf"
 IGNORED_DIRS = ("docs/", "apps/")
-RUNNERS = {"linux": "ubuntu-latest", "macos": "macos-latest", "windows": "windows-latest"}
+RUNNERS = {
+    "linux": "ubuntu-latest",
+    "linux-arm": "ubuntu-24.04-arm",
+    "macos": "macos-latest",
+    "windows": "windows-latest",
+}
 
 
 def touched_modules(paths: Iterable[str], root: Path = ROOT) -> Optional[Set[str]]:

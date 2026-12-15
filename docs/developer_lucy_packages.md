@@ -61,7 +61,7 @@ requires = ["mcu_bridge", "pwm"]   # modules it needs besides core
 requires = ["rp2040"]
 [pixi.dependencies]                # Pixi tables (packages, tasks, activation) for pixi.toml
 libudev = "*"
-[e2e]                              # its E2E is the e2e.sh next to module.toml, run on these platforms
+[e2e]                              # its E2E is the e2e.sh next to module.toml, on linux, linux-arm, macos, windows
 platforms = ["linux"]
 ```
 

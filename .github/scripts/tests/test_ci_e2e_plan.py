@@ -31,7 +31,7 @@ def test_core_runs_every_minimal_module_and_every_module_e2e():
     result = plan(["core/bringup/launch/lucy.launch.py"], CAT)
     assert result["modules"] == MINIMAL_E2E
     assert result["robots"] == ["inmoov_urdf", "so_arm101_urdf"]
-    assert [job["module"] for job in result["module_e2e"]] == ["gazebo"]
+    assert {job["module"] for job in result["module_e2e"]} == {"gazebo"}
 
 
 def test_a_file_outside_the_modules_tests_everything():
@@ -48,11 +48,12 @@ def test_hardware_runs_no_minimal_e2e():
 def test_gazebo_runs_only_its_own_e2e_declared_in_its_folder():
     result = plan(["backends/gazebo/e2e.sh"], CAT)
     assert result["run"] is False
-    assert result["module_e2e"] == [{
+    assert result["module_e2e"][0] == {
         "name": "gazebo (linux)",
         "module": "gazebo",
         "runner": "ubuntu-latest",
         "pixi_env": "full",
         "modules": "core,gazebo,so_arm101_urdf",
         "script": "backends/gazebo/e2e.sh",
-    }]
+    }
+    assert [job["runner"] for job in result["module_e2e"]] == ["ubuntu-latest", "ubuntu-24.04-arm", "macos-latest"]
