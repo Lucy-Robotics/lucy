@@ -158,7 +158,7 @@ export const UnitsPage: React.FC = () => {
     // Multi-robot: running instances and the robot form. The selected instance
     // drives the ROS bridge connection (see useRobotInstances).
     const client = clientRef.current;
-    const robots = useRobotInstances(client, view.modules);
+    const robots = useRobotInstances(client, view.status === 'connected', view.modules);
     const robotsRefreshRef = useRef(robots.refresh);
     robotsRefreshRef.current = robots.refresh;
     const [robotForm] = Form.useForm();

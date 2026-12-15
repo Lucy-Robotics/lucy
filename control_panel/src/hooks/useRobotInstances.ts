@@ -25,7 +25,7 @@ export interface RobotInstances {
  * instance's rosbridge (`ws://<host>:<port>`); with no selection the panel
  * keeps its legacy default rosbridge URL.
  */
-export function useRobotInstances(client: LucydClient | null, modules: ModuleInfo[]): RobotInstances {
+export function useRobotInstances(client: LucydClient | null, connected: boolean, modules: ModuleInfo[]): RobotInstances {
     const [instances, setInstances] = useState<InstanceInfo[]>([]);
     const [selected, setSelected] = useState<string | undefined>(undefined);
     const [error, setError] = useState<string | undefined>(undefined);
@@ -40,9 +40,11 @@ export function useRobotInstances(client: LucydClient | null, modules: ModuleInf
         }
     }, [client]);
 
+    // lucyd rejects requests until the handshake is done, so load the list once
+    // connected, and again after every reconnection.
     useEffect(() => {
-        void refresh();
-    }, [refresh]);
+        if (connected) void refresh();
+    }, [refresh, connected]);
 
     // Keep the selection valid: an instance that disappeared is dropped.
     useEffect(() => {
