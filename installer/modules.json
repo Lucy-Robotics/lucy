@@ -203,6 +203,26 @@
       "e2e": null
     },
     {
+      "id": "vesc",
+      "name": "vesc",
+      "description": "",
+      "module_type": "driver",
+      "requires": [
+        "core",
+        "hardware"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "ackermann_mux",
+        "vesc_ackermann",
+        "vesc_driver",
+        "vesc_msgs"
+      ],
+      "panel": false,
+      "pixi_feature": true
+    },
+    {
       "id": "cli",
       "name": "cli",
       "description": "CLI package for Lucy",
@@ -396,7 +416,8 @@
       ],
       "when": {
         "hardware": [
-          "host"
+          "host",
+          "vesc"
         ]
       },
       "default": false,
@@ -404,7 +425,7 @@
         "robocar_urdf"
       ],
       "panel": false,
-      "pixi_feature": false
+      "pixi_feature": true
     },
     {
       "id": "so_arm101_urdf",
@@ -450,10 +471,12 @@
         "core",
         "gazebo",
         "hardware",
+        "vesc",
         "cli",
         "ros_gui",
         "teleop_gamepad",
-        "video_stream"
+        "video_stream",
+        "robocar_urdf"
       ]
     }
   ],

@@ -1,0 +1,18 @@
+ackermann_mux:
+  ros__parameters:
+    topics:
+      drive:
+        topic: drive
+        timeout: 0.2
+        priority: 10
+      teleop:
+        topic: teleop
+        timeout: 0.2
+        priority: 100
+    locks:
+      # Unlocked only while joy_teleop publishes false (RB held). Expired or never
+      # received means locked: /drive (priority 10) is masked, /teleop is not.
+      drive_enable:
+        topic: drive_enable
+        timeout: 0.1
+        priority: 100
