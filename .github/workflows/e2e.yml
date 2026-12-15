@@ -34,8 +34,63 @@ env:
   TEST_REF: ${{ github.event_name == 'schedule' && 'dev' || github.sha }}
 
 jobs:
+  changes:
+    name: Skip the nightly when dev's commit already passed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+      sha: ${{ steps.sha.outputs.sha }}
+      module_e2e: ${{ steps.plan.outputs.module_e2e }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TEST_REF }}
+
+      - name: Every module's E2E
+        id: plan
+        run: python3 workspace/scripts/ci_e2e_plan.py --all
+
+      - name: Dev's commit
+        id: sha
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "sha=$(gh api "repos/${GITHUB_REPOSITORY}/commits/dev" --jq .sha)" >> "$GITHUB_OUTPUT"
+
+      # shortcut: GitHub evicts a cache unused for 7 days, so an idle dev reruns at most once a week.
+      - name: Marker of a nightly that passed on it
+        id: marker
+        if: github.event_name == 'schedule'
+        uses: actions/cache/restore@v4
+        with:
+          path: .nightly-e2e-passed
+          key: nightly-e2e-passed-${{ steps.sha.outputs.sha }}
+          lookup-only: true
+
+      - name: Run unless a nightly or a push run passed on it
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.sha.outputs.sha }}
+          MARKED: ${{ steps.marker.outputs.cache-hit }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != schedule ]; then echo run=true >> "$GITHUB_OUTPUT"; exit 0; fi
+          passed=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/e2e.yml/runs?branch=dev&status=success&head_sha=${SHA}" --jq .total_count)
+          if [ "$MARKED" = true ] || [ "$passed" -gt 0 ]; then
+            echo "dev ${SHA} already passed the E2E"
+            echo run=false >> "$GITHUB_OUTPUT"
+          else
+            echo run=true >> "$GITHUB_OUTPUT"
+          fi
+
   workspace:
     name: Workspace (${{ matrix.runner }})
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     strategy:
@@ -218,6 +273,8 @@ jobs:
 
   windows-installer:
     name: "Windows: install Lucy from scratch with Lucy.exe, then drive the control panel"
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: windows-latest
     timeout-minutes: 150
     env:
@@ -274,25 +331,26 @@ jobs:
           path: C:\lucy-installer-e2e
           if-no-files-found: ignore
 
-  plan:
-    name: Every module's E2E
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      module_e2e: ${{ steps.plan.outputs.module_e2e }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ env.TEST_REF }}
-
-      - name: Plan every module's E2E
-        id: plan
-        run: python3 workspace/scripts/ci_e2e_plan.py --all
-
   modules:
-    needs: plan
-    if: needs.plan.outputs.module_e2e != '[]'
+    needs: changes
+    if: needs.changes.outputs.run == 'true' && needs.changes.outputs.module_e2e != '[]'
     uses: ./.github/workflows/e2e-modules.yml
     with:
-      plan: ${{ needs.plan.outputs.module_e2e }}
+      plan: ${{ needs.changes.outputs.module_e2e }}
       ref: ${{ github.event_name == 'schedule' && 'dev' || github.sha }}
+
+  mark-tested:
+    name: Mark dev's commit as passed by the nightly
+    needs: [changes, workspace, windows-installer, modules]
+    if: >-
+      always() && github.event_name == 'schedule' && needs.changes.outputs.run == 'true'
+      && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: touch .nightly-e2e-passed
+
+      - uses: actions/cache/save@v4
+        with:
+          path: .nightly-e2e-passed
+          key: nightly-e2e-passed-${{ needs.changes.outputs.sha }}
