@@ -9,6 +9,7 @@
 
   <lucy_capabilities effort_feedback="false"/>
 
+  <xacro:property name="mesh_dir" value="file://$(arg base_path)/robot_description/meshes/obj"/>
   <xacro:include filename="../robot_description/urdf/properties.xacro"/>
   <xacro:include filename="../robot_description/urdf/robot_description.urdf.xacro"/>
 
