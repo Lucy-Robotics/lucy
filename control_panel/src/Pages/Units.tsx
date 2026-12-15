@@ -4,7 +4,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Badge, Button, Card, Descriptions, Space, Tree, Typography } from 'antd';
+import { Alert, Badge, Button, Card, Descriptions, Popconfirm, Space, Tree, Typography } from 'antd';
 import type { TreeProps } from 'antd';
 import {
     CaretRightOutlined,
@@ -64,6 +64,7 @@ export const UnitsPage: React.FC = () => {
     const [view, setView] = useState<UnitsView>(initialUnitsView);
     const [selected, setSelected] = useState<string | undefined>(undefined);
     const [detail, setDetail] = useState<UnitDetail | undefined>(undefined);
+    const [detailError, setDetailError] = useState<string | undefined>(undefined);
     const [busy, setBusy] = useState(false);
     const [actionError, setActionError] = useState<string | undefined>(undefined);
 
@@ -79,9 +80,14 @@ export const UnitsPage: React.FC = () => {
     const refreshDetail = useCallback(async (client: LucydClient, unit: string) => {
         try {
             const reply = await client.request({ cmd: 'get', unit });
-            if (reply.kind === 'unit') setDetail(reply.unit);
-        } catch {
-            // The detail is best effort: the list stays usable without it.
+            if (reply.kind === 'unit') {
+                setDetail(reply.unit);
+                setDetailError(undefined);
+            }
+        } catch (error) {
+            // The list stays usable, but say why the detail is missing.
+            setDetail(undefined);
+            setDetailError(error instanceof Error ? error.message : String(error));
         }
     }, []);
 
@@ -109,9 +115,18 @@ export const UnitsPage: React.FC = () => {
     useEffect(() => {
         selectedRef.current = selected;
         const client = clientRef.current;
+        setDetailError(undefined);
         if (selected && client) void refreshDetail(client, selected);
         else setDetail(undefined);
     }, [selected, refreshDetail]);
+
+    // A reload can remove the selected unit: drop the selection instead of
+    // showing a stale detail.
+    useEffect(() => {
+        if (selected && view.status === 'connected' && view.modules.length > 0 && !findUnit(view, selected)) {
+            setSelected(undefined);
+        }
+    }, [view, selected]);
 
     const runAction = async (action: 'start' | 'stop' | 'restart' | 'reload') => {
         const client = clientRef.current;
@@ -178,22 +193,26 @@ export const UnitsPage: React.FC = () => {
                 >
                     Start
                 </Button>
-                <Button
-                    icon={<PauseOutlined />}
+                <Popconfirm
+                    title={`Stop ${selected}?`}
+                    description="Units that depend on it may stop too."
                     disabled={!canAct}
-                    loading={busy}
-                    onClick={() => void runAction('stop')}
+                    onConfirm={() => void runAction('stop')}
                 >
-                    Stop
-                </Button>
-                <Button
-                    icon={<SyncOutlined />}
+                    <Button icon={<PauseOutlined />} disabled={!canAct} loading={busy}>
+                        Stop
+                    </Button>
+                </Popconfirm>
+                <Popconfirm
+                    title={`Restart ${selected}?`}
+                    description="Units that depend on it may stop too."
                     disabled={!canAct}
-                    loading={busy}
-                    onClick={() => void runAction('restart')}
+                    onConfirm={() => void runAction('restart')}
                 >
-                    Restart
-                </Button>
+                    <Button icon={<SyncOutlined />} disabled={!canAct} loading={busy}>
+                        Restart
+                    </Button>
+                </Popconfirm>
                 <Button
                     icon={<ReloadOutlined />}
                     disabled={view.status !== 'connected' || busy}
@@ -220,7 +239,8 @@ export const UnitsPage: React.FC = () => {
 
                 <Card title={selected ?? 'Unit detail'} style={{ flex: 1, minWidth: 340 }}>
                     {!selected && <Text type="secondary">Select a unit to see its exec, pid, logs, dependencies and timer.</Text>}
-                    {selected && !detail && <Text type="secondary">Loading…</Text>}
+                    {selected && !detail && !detailError && <Text type="secondary">Loading…</Text>}
+                    {selected && detailError && <Alert type="error" showIcon message={detailError} />}
                     {detail && (
                         <Space direction="vertical" size={12} style={{ width: '100%' }}>
                             <Descriptions column={2} size="small" bordered>
