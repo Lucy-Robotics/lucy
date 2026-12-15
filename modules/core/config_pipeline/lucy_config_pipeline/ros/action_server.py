@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
 import threading
 
 from lucy_calibration.store import ConfigStore
@@ -65,21 +64,14 @@ class PipelineActionServer(Node):
         )
 
     def _connect_lucyd(self) -> LucydClient | None:
-        address = os.environ.get("LUCY_LUCYD_ADDRESS")
-        if address:
-            host, _, port = address.rpartition(":")
-            client = LucydClient.connect((host, int(port)))
-        else:
-            workspace = os.environ.get("LUCY_WORKSPACE", ".")
-            client = LucydClient.from_address_file(
-                Path(workspace) / ".lucy" / "run" / "address"
-            )
+        client = LucydClient.from_environment(os.environ.get("LUCY_WORKSPACE", "."))
         if self._lucyd_unit == "auto":
             instance = os.environ.get("LUCY_INSTANCE", "")
-            unit = client.find_robot_unit(instance)
-            if unit is None:
-                raise LucydError(f"no running *.robot@{instance} known to lucyd")
-            self._lucyd_unit = unit
+            try:
+                self._lucyd_unit = client.find_stack_unit(instance)
+            except LucydError:
+                client.close()
+                raise
         self.get_logger().info(f"reload via lucyd: restart {self._lucyd_unit}")
         return client
 
