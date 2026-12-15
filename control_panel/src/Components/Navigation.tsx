@@ -6,7 +6,7 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Button, Space, Grid, Tooltip } from 'antd';
-import { ControlOutlined, EditOutlined } from '@ant-design/icons';
+import { ClusterOutlined, ControlOutlined, EditOutlined } from '@ant-design/icons';
 import { ROUTES } from '../Constants/routes.ts';
 import { MODULE_PAGES } from '../features/panelModules.ts';
 
@@ -14,6 +14,7 @@ const { useBreakpoint } = Grid;
 
 const navigationItems = [
     { to: ROUTES.control, label: 'CONTROL', icon: <ControlOutlined /> },
+    { to: ROUTES.units, label: 'UNITS', icon: <ClusterOutlined /> },
     ...MODULE_PAGES.map(({ path, label, icon }) => ({ to: path, label, icon })),
     { to: ROUTES.robotConfiguration, label: 'CONFIGURATION', icon: <EditOutlined /> },
 ];

@@ -5,5 +5,6 @@
 
 export const ROUTES = {
     control: '/',
+    units: '/units',
     robotConfiguration: '/robot-configuration',
 } as const;
