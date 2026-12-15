@@ -29,16 +29,57 @@ def _die_with_parent() -> None:
     ctypes.CDLL(None, use_errno=True).prctl(PR_SET_PDEATHSIG, signal.SIGTERM)
 
 
-def repin(pid: int, cores: set[int]) -> None:
-    try:
-        tids = os.listdir(f"/proc/{pid}/task")
-    except OSError:
-        return
-    for tid in tids:
+def descendants(pid: int) -> list[int]:
+    """Every process below ``pid``: lucy_control_supervisor starts the control processes."""
+    children: dict[int, list[int]] = {}
+    for stat in os.listdir("/proc"):
+        if not stat.isdigit():
+            continue
         try:
-            os.sched_setaffinity(int(tid), cores)
+            with open(f"/proc/{stat}/stat") as f:
+                ppid = int(f.read().rsplit(")", 1)[1].split()[1])
+        except (OSError, IndexError, ValueError):
+            continue
+        children.setdefault(ppid, []).append(int(stat))
+    found, todo = [], [pid]
+    while todo:
+        for child in children.get(todo.pop(), []):
+            found.append(child)
+            todo.append(child)
+    return found
+
+
+def tracer(pid: int) -> int:
+    """The proot that traces ``pid`` (0 outside proot)."""
+    try:
+        with open(f"/proc/{pid}/status") as f:
+            return tracer_pid(f.read())
+    except OSError:
+        return 0
+
+
+def tracer_pid(status: str) -> int:
+    for line in status.splitlines():
+        if line.startswith("TracerPid:"):
+            return int(line.split()[1])
+    return 0
+
+
+def repin(pid: int, cores: set[int]) -> None:
+    processes = [pid, *descendants(pid)]
+    # proot serves every system call of the container from one thread: pinning the
+    # processes alone leaves them waiting on a proot that Android keeps on slow cores.
+    processes += {t for t in map(tracer, processes) if t}
+    for process in processes:
+        try:
+            tids = os.listdir(f"/proc/{process}/task")
         except OSError:
             continue
+        for tid in tids:
+            try:
+                os.sched_setaffinity(int(tid), cores)
+            except OSError:
+                continue
 
 
 def run(cores: set[int], command: list[str], period_s: float = REPIN_PERIOD_S) -> int:

@@ -16,6 +16,8 @@
 
 import os
 from pathlib import Path
+import shlex
+import sys
 
 CPU_ROOT = Path("/sys/devices/system/cpu")
 
@@ -45,3 +47,18 @@ def android_fast_cores(
     cores = fast_cores(max_freq_khz(cpu_root))
     allowed = os.sched_getaffinity(0) if allowed is None else allowed
     return cores if set(cores) & allowed else []
+
+
+def pinned_on_android(action, cores: list[int] | None = None):
+    """``action`` with its processes, and every process they start, kept on the fast cores."""
+    from launch.actions import GroupAction
+    from launch.actions import SetLaunchConfiguration
+
+    cores = android_fast_cores() if cores is None else cores
+    if not cores:
+        return action
+    keep_on_cores = Path(__file__).resolve().parent / "keep_on_cores.py"
+    prefix = shlex.join([sys.executable, str(keep_on_cores), ",".join(map(str, cores))])
+    return GroupAction(
+        [SetLaunchConfiguration("launch-prefix", prefix), action], scoped=True
+    )

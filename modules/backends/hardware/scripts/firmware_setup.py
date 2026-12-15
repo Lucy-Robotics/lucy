@@ -31,6 +31,7 @@ from pathlib import Path
 sys.path.insert(0, str(next(p for p in Path(__file__).resolve().parents if (p / "pixi.toml").is_file()) / "installer"))
 import module_selection  # noqa: E402
 from firmware_cargo_env import configure_cargo_homes
+from firmware_cargo_env import is_android
 from firmware_cargo_env import is_windows
 from firmware_cargo_env import require_pixi_env
 from firmware_log import enable_ansi
@@ -42,7 +43,8 @@ log = get_logger()
 def refuse_if_root() -> None:
     if is_windows():
         return
-    if hasattr(os, "geteuid") and os.geteuid() == 0:
+    # proot-distro on Android logs in as a fake root that cannot reach the system.
+    if hasattr(os, "geteuid") and os.geteuid() == 0 and not is_android():
         log.error("Do not run firmware-setup as root / with sudo.")
         log.info("   Re-run as your user:  pixi run firmware-setup")
         sys.exit(1)

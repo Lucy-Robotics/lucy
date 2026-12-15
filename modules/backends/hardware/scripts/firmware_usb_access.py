@@ -24,6 +24,7 @@ _SCRIPTS = Path(__file__).resolve().parent
 if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 
+from firmware_cargo_env import is_android
 from firmware_log import enable_ansi
 from firmware_log import get_logger
 
@@ -189,6 +190,9 @@ def ensure_usb_access(*, allow_prompt: bool | None = None) -> None:
         return
     if platform.system() != "Linux":
         log.info("USB access: not Linux — skipping udev/chmod")
+        return
+    if is_android():
+        log.info("USB access: Android reaches USB through termux-usb, skipping udev and chmod")
         return
 
     if allow_prompt is None:

@@ -1,11 +1,13 @@
 use std::io::{self, Read, Write};
 use std::time::{Duration, Instant};
 
-use serialport::{SerialPort, SerialPortType, UsbPortInfo};
+use serialport::{SerialPort, SerialPortInfo, SerialPortType, UsbPortInfo};
 
 pub use serialport::ClearBuffer;
 
 use serial::SerialChannel;
+
+mod android;
 
 const RECONNECT_PERIOD: Duration = Duration::from_millis(500);
 const IO_TIMEOUT: Duration = Duration::from_millis(50);
@@ -54,8 +56,8 @@ impl UsbPortConfig {
         self.find().is_ok()
     }
 
-    fn find(&self) -> io::Result<serialport::SerialPortInfo> {
-        serialport::available_ports()
+    fn find(&self) -> io::Result<SerialPortInfo> {
+        available_ports(self.target_vid, self.target_pid)
             .map_err(io::Error::other)?
             .into_iter()
             .find(|p| match &p.port_type {
@@ -80,9 +82,13 @@ impl UsbPortConfig {
     fn open(&self) -> io::Result<(String, Box<dyn SerialPort>)> {
         let port_info = self.find()?;
 
-        let port = serialport::new(&port_info.port_name, self.baud_rate)
-            .timeout(self.io_timeout)
-            .open()?;
+        let port = if android::active() {
+            android::open(&port_info.port_name, self.io_timeout)?
+        } else {
+            serialport::new(&port_info.port_name, self.baud_rate)
+                .timeout(self.io_timeout)
+                .open()?
+        };
         port.clear(ClearBuffer::All)?;
         Ok((port_info.port_name, port))
     }
@@ -99,7 +105,7 @@ pub struct Adapter {
 /// Every currently connected device matching `target_vid`/`target_pid`. Empty if the ports
 /// cannot be listed.
 pub fn list_adapters(target_vid: u16, target_pid: u16) -> Vec<Adapter> {
-    serialport::available_ports()
+    available_ports(target_vid, target_pid)
         .unwrap_or_default()
         .into_iter()
         .filter_map(|port| match port.port_type {
@@ -115,6 +121,13 @@ pub fn list_adapters(target_vid: u16, target_pid: u16) -> Vec<Adapter> {
             _ => None,
         })
         .collect()
+}
+
+fn available_ports(vid: u16, pid: u16) -> serialport::Result<Vec<SerialPortInfo>> {
+    if android::active() {
+        return Ok(android::ports(vid, pid));
+    }
+    serialport::available_ports()
 }
 
 pub struct UsbPort {
