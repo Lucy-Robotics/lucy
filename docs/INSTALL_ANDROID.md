@@ -22,7 +22,7 @@ proot-distro install ubuntu:24.04
 proot-distro login ubuntu
 ```
 
-`termux-wake-lock` keeps Lucy running when the screen is off.
+`termux-wake-lock` keeps Lucy running when the screen is off. The `lucy` command of section 5 takes it again at each launch.
 
 ## 3. Install Lucy (in Ubuntu)
 
