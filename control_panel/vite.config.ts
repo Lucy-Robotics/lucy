@@ -1,4 +1,4 @@
-import { defineConfig, loadEnv, type Plugin } from "vite";
+import { defineConfig, loadEnv, type Plugin, type ProxyOptions } from "vite";
 import react from "@vitejs/plugin-react";
 import fs from "fs";
 import { fileURLToPath } from "url";
@@ -54,11 +54,28 @@ export function lucydWsTarget(
   return `ws://127.0.0.1:${port}`;
 }
 
+const INSTANCE_PORTS = { min: 21000, max: 21999 } as const;
+
 /** Port of a `/rosbridge-port/<port>` request, only inside lucyd's 21000-21999 range. */
 export function instancePort(url: string | undefined): number | undefined {
   const match = /^\/rosbridge-port\/(\d+)(?:[/?]|$)/.exec(url ?? "");
   const port = match ? Number(match[1]) : NaN;
-  return port >= 21000 && port <= 21999 ? port : undefined;
+  return port >= INSTANCE_PORTS.min && port <= INSTANCE_PORTS.max ? port : undefined;
+}
+
+/** Proxy entries forwarding `/rosbridge-port/<port>` to 127.0.0.1:<port>, for every lucyd instance port. */
+export function instanceProxies(): Record<string, ProxyOptions> {
+  const entries: Record<string, ProxyOptions> = {};
+  for (let port = INSTANCE_PORTS.min; port <= INSTANCE_PORTS.max; port++) {
+    entries[`^/rosbridge-port/${port}(/|\\?|$)`] = {
+      target: `ws://127.0.0.1:${port}`,
+      ws: true,
+      changeOrigin: true,
+      secure: false,
+      rewrite: (path) => path.replace(/^\/rosbridge-port\/\d+/, ""),
+    };
+  }
+  return entries;
 }
 
 /** Modules whose panel to build: LUCY_PANEL_MODULES (comma list), else the modules install.py saved, else all. */
@@ -128,20 +145,10 @@ export default defineConfig(({ mode }) => {
         ? { protocol: "wss", clientPort: port }
         : undefined,
       proxy: {
-        // Per-instance rosbridge (lucyd allocates 21000-21999). Must come before ^/rosbridge,
-        // which would also match this prefix.
-        "^/rosbridge-port/\\d+": {
-          target: "ws://127.0.0.1:21000",
-          ws: true,
-          changeOrigin: true,
-          secure: false,
-          router: (req) => {
-            const port = instancePort(req.url);
-            // Out of range: aim at a port nothing listens on, so the request fails.
-            return `ws://127.0.0.1:${port ?? 1}`;
-          },
-          rewrite: (path) => path.replace(/^\/rosbridge-port\/\d+/, ""),
-        },
+        // Per-instance rosbridge (lucyd allocates 21000-21999). One entry per port: Vite's
+        // proxy is plain http-proxy, which has no `router` to pick the target per request.
+        // Must come before ^/rosbridge, which would also match this prefix.
+        ...instanceProxies(),
         "^/rosbridge": {
           target: `ws://127.0.0.1:${env.PORT_ROSBRIDGE || process.env.PORT_ROSBRIDGE || "9090"}`,
           ws: true,

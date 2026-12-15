@@ -22,7 +22,7 @@ import {
     type UnitsView,
 } from '../Services/lucyd/store.ts';
 import { robotTemplateOf, startRobot, stopRobot } from '../Services/lucyd/instances.ts';
-import { useRobotInstances } from '../hooks/useRobotInstances.ts';
+import { useRobotInstancesContext } from '../contexts/RobotInstancesContext.tsx';
 import type { ActiveState, TimerDetail, UnitDetail } from '../Services/lucyd/types.ts';
 
 const { Text, Paragraph } = Typography;
@@ -156,9 +156,9 @@ export const UnitsPage: React.FC = () => {
     const selectedUnit = selected ? findUnit(view, selected) : undefined;
 
     // Multi-robot: running instances and the robot form. The selected instance
-    // drives the ROS bridge connection (see useRobotInstances).
-    const client = clientRef.current;
-    const robots = useRobotInstances(client, view.status === 'connected', view.modules);
+    // drives the ROS bridge connection (see RobotInstancesProvider).
+    const robots = useRobotInstancesContext();
+    const client = robots.client;
     const robotsRefreshRef = useRef(robots.refresh);
     robotsRefreshRef.current = robots.refresh;
     const [robotForm] = Form.useForm();

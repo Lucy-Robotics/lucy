@@ -88,7 +88,12 @@ class RosBridgeService {
             url: this.url
         });
 
+        // A replaced socket still emits `close`/`error` later: it must not touch the
+        // status or the timeout of the connection that superseded it.
+        const isCurrent = () => this.ros === ros;
+
         ros.on('connection', () => {
+            if (!isCurrent()) return;
             logger('Connected to ROS bridge.');
             Diagnostics.record('connection', 'socket', 'ok', `open to ${this.url}`);
             this.clearConnectionTimeout();
@@ -96,6 +101,7 @@ class RosBridgeService {
         });
 
         ros.on('error', (error: any) => {
+            if (!isCurrent()) return;
             logger(`Error connecting to ROS bridge: ${error}`);
             Diagnostics.record('connection', 'socket', 'error', describeRosBridgeFailure(error, this.url));
             this.clearConnectionTimeout();
@@ -103,12 +109,13 @@ class RosBridgeService {
         });
 
         ros.on('close', () => {
+            if (!isCurrent()) return;
             logger('ROS bridge connection closed.');
             Diagnostics.resetConnection();
             Diagnostics.record('connection', 'socket', 'error', 'connection closed');
             this.clearConnectionTimeout();
             this.setConnectionStatus('disconnected');
-            if (this.ros === ros) this.pendingConnectReject?.(new Error(describeRosBridgeFailure('connection closed', this.url)));
+            this.pendingConnectReject?.(new Error(describeRosBridgeFailure('connection closed', this.url)));
         });
 
         return ros;

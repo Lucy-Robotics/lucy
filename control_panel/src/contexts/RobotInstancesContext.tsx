@@ -1,0 +1,98 @@
+/*
+ * Copyright 2026 Lucy Robotics Team
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { LucydClient } from '../Services/lucyd/client.ts';
+import { applyEvent, initialUnitsView } from '../Services/lucyd/store.ts';
+import type { LucydConnectionStatus } from '../Services/lucyd/client.ts';
+import type { ModuleInfo } from '../Services/lucyd/types.ts';
+import { useRobotInstances, type RobotInstances } from '../hooks/useRobotInstances.ts';
+
+interface RobotInstancesValue extends RobotInstances {
+    /** The provider's lucyd client; null before the first mount. */
+    client: LucydClient | null;
+    status: LucydConnectionStatus;
+    modules: ModuleInfo[];
+}
+
+/** Without a provider (isolated renders) there is no instance: pages keep the legacy rosbridge path. */
+const NO_INSTANCES: RobotInstancesValue = {
+    instances: [],
+    templates: [],
+    robots: [],
+    refresh: async () => undefined,
+    select: () => undefined,
+    client: null,
+    status: 'unreachable',
+    modules: [],
+};
+
+const RobotInstancesContext = createContext<RobotInstancesValue>(NO_INSTANCES);
+
+/**
+ * Owns the multi-robot state for the whole panel, so the active instance picked
+ * on one page (Units, Control) is the one every page sees. It keeps its own lucyd
+ * client, separate from the Units page's one, and refreshes the instance list on
+ * lucyd state changes.
+ */
+export const RobotInstancesProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+    const [client, setClient] = useState<LucydClient | null>(null);
+    const [status, setStatus] = useState<LucydConnectionStatus>('connecting');
+    const [modules, setModules] = useState<ModuleInfo[]>([]);
+    const refreshRef = useRef<() => Promise<void>>(async () => undefined);
+
+    useEffect(() => {
+        const next = new LucydClient();
+        const loadModules = async () => {
+            try {
+                const reply = await next.request({ cmd: 'list' });
+                if (reply.kind === 'modules') setModules(reply.modules);
+            } catch {
+                // Surfaced by useRobotInstances through the instances request.
+            }
+        };
+        next.onStatusChange((value) => {
+            setStatus(value);
+            if (value === 'connected') void loadModules();
+        });
+        next.onEvent((event) => {
+            if (event.event === 'reloaded') void loadModules();
+            // Keep unit states live: the control page's start-up screen reads them.
+            if (event.event === 'state') {
+                setModules((current) => applyEvent({ ...initialUnitsView, modules: current }, event).modules);
+            }
+            if (event.event === 'state' || event.event === 'reloaded') void refreshRef.current();
+        });
+        setClient(next);
+        void next.start().catch(() => undefined);
+        return () => {
+            next.stop();
+            setClient(null);
+        };
+    }, []);
+
+    const robots = useRobotInstances(client, status === 'connected', modules);
+    refreshRef.current = robots.refresh;
+
+    // The first time instances show up, work on one of them rather than on a
+    // legacy rosbridge that may not exist. Clearing the choice afterwards sticks.
+    const autoSelected = useRef(false);
+    const { instances, selected, select } = robots;
+    useEffect(() => {
+        if (autoSelected.current || instances.length === 0) return;
+        autoSelected.current = true;
+        if (!selected) select(instances[0].instance);
+    }, [instances, selected, select]);
+
+    return (
+        <RobotInstancesContext.Provider value={{ ...robots, client, status, modules }}>
+            {children}
+        </RobotInstancesContext.Provider>
+    );
+};
+
+export function useRobotInstancesContext(): RobotInstancesValue {
+    return useContext(RobotInstancesContext);
+}

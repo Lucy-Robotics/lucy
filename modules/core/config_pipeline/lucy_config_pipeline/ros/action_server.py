@@ -51,8 +51,11 @@ class PipelineActionServer(Node):
         # Multi-robot (plan phase 5): when LUCY_LUCYD_UNIT is set, reload means
         # "lucyd restarts <backend>.robot@<instance>" instead of the legacy
         # Trigger service. "auto" finds the running *.robot@<LUCY_INSTANCE>.
+        # Connected on the first reload, not here: config@ starts alongside the
+        # robot target, so lucyd may not list the *.robot unit yet. Failing here
+        # killed the node and with it /config/get.
         self._lucyd_unit = os.environ.get("LUCY_LUCYD_UNIT", "")
-        self._lucyd = self._connect_lucyd() if self._lucyd_unit else None
+        self._lucyd: LucydClient | None = None
         self._action_server = ActionServer(
             self,
             ConfigurePipeline,
@@ -63,7 +66,15 @@ class PipelineActionServer(Node):
             callback_group=self._action_cb_group,
         )
 
-    def _connect_lucyd(self) -> LucydClient | None:
+    def _lucyd_client(self) -> LucydClient | None:
+        """Return the lucyd client for reloads, connected on first use; None in legacy mode."""
+        if not self._lucyd_unit:
+            return None
+        if self._lucyd is None:
+            self._lucyd = self._connect_lucyd()
+        return self._lucyd
+
+    def _connect_lucyd(self) -> LucydClient:
         client = LucydClient.from_environment(os.environ.get("LUCY_WORKSPACE", "."))
         if self._lucyd_unit == "auto":
             instance = os.environ.get("LUCY_INSTANCE", "")
@@ -93,6 +104,7 @@ class PipelineActionServer(Node):
     def _execute(self, goal_handle):
         try:
             progress = feedback_publisher(goal_handle)
+            lucyd = self._lucyd_client()
             result = run_pipeline(
                 request_from_goal(goal_handle.request),
                 paths=self._paths,
@@ -100,12 +112,12 @@ class PipelineActionServer(Node):
                 progress=progress,
                 reload=(
                     make_lucyd_reload(
-                        self._lucyd,
+                        lucyd,
                         unit=self._lucyd_unit,
                         progress=progress,
                         cancelled=lambda: goal_handle.is_cancel_requested,
                     )
-                    if self._lucyd is not None
+                    if lucyd is not None
                     else make_reload(
                         self._reload_client,
                         service=self._RELOAD_SERVICE,

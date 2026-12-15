@@ -11,6 +11,7 @@ import { ConnectedClientsHandler } from '../Services/ros/handlers/ConnectedClien
 import {
     fonts,
 } from '../Constants/theme';
+import { InstanceSelect } from './InstanceSelect';
 import { SettingsModal, isAutoConnectEnabled } from './SettingsModal';
 
 const { Text } = Typography;
@@ -138,6 +139,7 @@ export const AppHeader: React.FC = () => {
                 gap: isMobile ? 8 : 12,
             }}
         >
+            <InstanceSelect />
             {documentationButton}
             {statusIndicators}
             {headerActions}

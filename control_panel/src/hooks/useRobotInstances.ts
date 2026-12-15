@@ -9,6 +9,9 @@ import { fetchInstances, robotModules, robotTemplates, rosbridgePort, rosbridgeW
 import type { InstanceInfo, ModuleInfo } from '../Services/lucyd/types.ts';
 import { getDefaultRosUrl, RosBridgeService } from '../Services/ros/ros.service.ts';
 
+/** Delay between attempts while the instance's rosbridge is not up yet. */
+const CONNECT_RETRY_MS = 2000;
+
 export interface RobotInstances {
     instances: InstanceInfo[];
     selected?: string;
@@ -67,15 +70,31 @@ export function useRobotInstances(client: LucydClient | null, connected: boolean
         const report = (err: unknown) => {
             if (!cancelled) setError(err instanceof Error ? err.message : String(err));
         };
+        let retry: ReturnType<typeof setTimeout> | undefined;
         if (port !== undefined) {
             onInstance.current = true;
-            bridge.connect(rosbridgeWsUrl(port), { persist: false }).catch(report);
+            const url = rosbridgeWsUrl(port);
+            // The instance's rosbridge may still be starting: keep trying until the
+            // first connection, then leave drops to the panel's auto-connect setting.
+            const attempt = () => {
+                bridge.connect(url, { persist: false }).then(
+                    () => {
+                        if (!cancelled) setError(undefined);
+                    },
+                    (err: unknown) => {
+                        report(err);
+                        if (!cancelled) retry = setTimeout(attempt, CONNECT_RETRY_MS);
+                    },
+                );
+            };
+            attempt();
         } else if (onInstance.current) {
             onInstance.current = false;
             bridge.connect(getDefaultRosUrl()).catch(report);
         }
         return () => {
             cancelled = true;
+            clearTimeout(retry);
         };
     }, [port]);
 

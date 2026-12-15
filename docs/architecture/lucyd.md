@@ -39,7 +39,7 @@ flowchart LR
 ## Units
 
 Each module declares its units in its own `module.toml`, under `[units.<name>]`.
-A unit is named `<module>.<name>`, for example `core.rosbridge`.
+A unit is named `<module>.<name>`, for example `core.rsp@`.
 
 | Field | Meaning |
 |-------|---------|
@@ -202,10 +202,9 @@ while the daemon is unreachable.
 ## Limits of the POC
 
 - A lucyd killed with `SIGKILL` leaves its units running.
-- Only `core` (`rsp@`, `rosbridge`) and the `emulator` backend declare units. `emulator.robot@` starts
+- Only `core` (`rsp@`, `rosbridge@`, `config@`, `zenohd@`) and the `emulator` backend declare units. `emulator.robot@` starts
   `emulator.urdf@` (URDF and `controllers.yaml` in `%t/%i`), `core.rsp@`, `emulator.control@` (`ros2_control_node` on
   `lucy_emulator_control/EmulatorSystem`, whose joints echo the clamped command) and `emulator.controllers@`.
   The `gazebo` and `hardware` backends declare none yet.
 - A restart of `emulator.control@` does not run `emulator.controllers@` again: restart `emulator.robot@` instead.
-- `core.rosbridge` binds 9090 with no port search: do not run it next to `pixi run core`.
 - The Windows build is compiled and linted, not run yet.
