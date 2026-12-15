@@ -13,6 +13,7 @@ import type { ComponentType } from 'react';
 /* Pages */
 import { RobotControlPanel } from './Pages/RobotControlPanel';
 const Configuration = lazy(() => import('./Pages/Configuration').then(module => ({ default: module.default })));
+const Units = lazy(() => import('./Pages/Units').then(module => ({ default: module.UnitsPage })));
 import { NotFound } from './Pages/NotFound';
 
 /* Contexts */
@@ -44,6 +45,12 @@ const PAGE_CONFIG: Record<string, {
         removeScrollbars: true,
         loadingLabel: 'LOADING CONTROL PANEL',
         loadingDetail: 'Preparing the robot control panel.',
+    },
+    [ROUTES.units]: {
+        component: Units,
+        removeScrollbars: false,
+        loadingLabel: 'LOADING UNITS',
+        loadingDetail: 'Connecting to lucyd.',
     },
     [ROUTES.robotConfiguration]: {
         component: Configuration,

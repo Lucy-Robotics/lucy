@@ -1,0 +1,109 @@
+/*
+ * Copyright 2026 Lucy Robotics Team
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+/**
+ * Mirrors of lucyd-proto (apps/lucyd/crates/lucyd-proto/src/types.rs and
+ * message.rs). Keep the wire names identical: lucyd serializes enums in
+ * snake_case and tags replies/events/outer messages.
+ */
+
+export const PROTO_VERSION = 1;
+
+export type UnitKind = 'service' | 'oneshot' | 'target' | 'timer';
+export type ActiveState = 'inactive' | 'activating' | 'active' | 'deactivating' | 'failed';
+export type JobKind = 'start' | 'stop' | 'restart';
+export type DaemonPhase = 'loading' | 'running' | 'shutting_down';
+export type Relation = 'requires' | 'wants';
+
+export interface UnitSummary {
+    name: string;
+    module: string;
+    kind: UnitKind;
+    state: ActiveState;
+    template: boolean;
+    instance_of?: string;
+    job?: JobKind;
+    description?: string;
+}
+
+export interface ModuleInfo {
+    id: string;
+    module_type: string;
+    path: string;
+    units: UnitSummary[];
+}
+
+export interface Dependencies {
+    requires: string[];
+    wants: string[];
+    after: string[];
+    before: string[];
+    required_by: string[];
+    wanted_by: string[];
+}
+
+export interface TimerDetail {
+    unit: string;
+    on_active_ms?: number;
+    on_unit_active_ms?: number;
+    on_unit_inactive_ms?: number;
+    next_unix_ms?: number;
+}
+
+export interface UnitDetail {
+    summary: UnitSummary;
+    exec: string[];
+    cwd?: string;
+    pid?: number;
+    since_unix_ms?: number;
+    exit_code?: number;
+    reason?: string;
+    timer?: TimerDetail;
+    dependencies: Dependencies;
+    logs: string[];
+}
+
+export interface DepNode {
+    name: string;
+    relation?: Relation;
+    state: ActiveState;
+    repeated: boolean;
+    children: DepNode[];
+}
+
+/** A client request: `id` plus the flattened command, e.g. {"id":1,"cmd":"start","unit":"core.rosbridge"}. */
+export type Command =
+    | { cmd: 'hello'; proto: number }
+    | { cmd: 'list' }
+    | { cmd: 'get'; unit: string }
+    | { cmd: 'tree'; unit: string }
+    | { cmd: 'start'; unit: string }
+    | { cmd: 'stop'; unit: string }
+    | { cmd: 'restart'; unit: string }
+    | { cmd: 'reload' }
+    | { cmd: 'subscribe' }
+    | { cmd: 'shutdown' };
+
+export type ClientRequest = { id: number } & Command;
+
+export type Reply =
+    | { kind: 'hello'; daemon_version: string; proto: number; workspace: string; phase: DaemonPhase }
+    | { kind: 'modules'; modules: ModuleInfo[] }
+    | { kind: 'unit'; unit: UnitDetail }
+    | { kind: 'tree'; root: DepNode }
+    | { kind: 'done' };
+
+export type LucydEvent =
+    | { event: 'state'; unit: string; state: ActiveState; job?: JobKind; reason?: string }
+    | { event: 'reloaded' }
+    | { event: 'shutting_down' };
+
+export type ServerMessage =
+    | { type: 'response'; id: number; reply?: Reply; error?: string }
+    | ({ type: 'event' } & LucydEvent);
+
+export function parseServerMessage(text: string): ServerMessage {
+    return JSON.parse(text) as ServerMessage;
+}
