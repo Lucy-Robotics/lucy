@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import importlib.util
 from pathlib import Path
+import shlex
 
 import pytest
 
@@ -93,7 +94,9 @@ def test_pinned_on_android_runs_the_action_under_keep_on_cores(mod):
     assert isinstance(pinned, GroupAction)
     entities = pinned.get_sub_entities()
     prefix = next(e for e in entities if isinstance(e, SetLaunchConfiguration))
-    assert "keep_on_cores.py 4,5" in prefix.value[0].text
+    command = shlex.split(prefix.value[0].text)
+    assert Path(command[1]).name == "keep_on_cores.py"
+    assert command[2] == "4,5"
     assert action in entities
 
 
