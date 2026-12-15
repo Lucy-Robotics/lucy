@@ -2,9 +2,10 @@
 <!-- Traxxas Slash 4x4 LCG 1/10 robocar dimensions, in metres. -->
 <robot xmlns:xacro="http://wiki.ros.org/xacro" name="robocar">
   <xacro:property name="wheelbase" value="0.325"/>
-  <xacro:property name="track" value="0.25"/>
-  <xacro:property name="wheel_radius" value="0.055"/>
-  <xacro:property name="wheel_width" value="0.045"/>
+  <xacro:property name="track" value="0.2366"/>
+  <xacro:property name="wheel_radius" value="0.0462"/>
+  <xacro:property name="wheel_width" value="0.055"/>
+  <xacro:property name="max_steering" value="0.34"/>
   <xacro:property name="chassis_length" value="0.45"/>
   <xacro:property name="chassis_width" value="0.2"/>
   <xacro:property name="chassis_height" value="0.08"/>
