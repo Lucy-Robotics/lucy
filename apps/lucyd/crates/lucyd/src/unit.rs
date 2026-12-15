@@ -7,7 +7,14 @@ use thiserror::Error;
 
 use crate::manifest::ModuleManifest;
 use crate::name::{NameError, UnitName};
-use crate::spec::{ReadySpec, RestartPolicy, UnitSpec};
+use crate::spec::{ReadySpec, RestartPolicy, TcpSpec, UnitSpec};
+
+/// Resources a unit asks lucyd to allocate for its instance (from `[resources]`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Resources {
+    pub tcp_ports: u32,
+    pub exclusive: Vec<String>,
+}
 
 /// `%a` in a relation field would make two instances of one template share units.
 fn uses_argument_specifier(text: &str) -> bool {
@@ -64,6 +71,7 @@ pub struct UnitDef {
     pub stop_timeout: Duration,
     pub ready: Option<Readiness>,
     pub timer: Option<TimerDef>,
+    pub resources: Resources,
 }
 
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -105,11 +113,13 @@ impl UnitDef {
         spec: &UnitSpec,
         paths: &Paths<'_>,
         argument: Option<&str>,
+        port: Option<u16>,
     ) -> Result<UnitDef, UnitError> {
         let display = name.to_string();
         let specifiers = Specifiers {
             instance: name.instance.as_deref(),
             argument,
+            port,
             name: &display,
             module_dir: &module.dir,
             workspace: paths.workspace,
@@ -182,8 +192,20 @@ impl UnitDef {
         let ready = spec
             .ready
             .as_ref()
-            .map(|ready| readiness(ready, &expand_all).map_err(|message| invalid(&message)))
+            .map(|ready| readiness(ready, &expand).map_err(|message| invalid(&message)))
             .transpose()?;
+        let resources = match (&spec.resources, name.instance.is_some()) {
+            (Some(resources), true) => Resources {
+                tcp_ports: resources.tcp_ports.unwrap_or(0),
+                exclusive: expand_all(&resources.exclusive)?,
+            },
+            (Some(_), false) => {
+                return Err(invalid(
+                    "`resources` are only for template units with an instance",
+                ))
+            }
+            (None, _) => Resources::default(),
+        };
         let timer = timer(spec, &names, &display)?;
         Ok(UnitDef {
             name: name.clone(),
@@ -201,6 +223,7 @@ impl UnitDef {
             stop_timeout: seconds(spec.stop_timeout, DEFAULT_STOP_TIMEOUT),
             ready,
             timer,
+            resources,
         })
     }
 
@@ -275,14 +298,23 @@ fn timer(spec: &UnitSpec, names: &Names, unit: &str) -> Result<Option<TimerDef>,
     Ok(Some(timer))
 }
 
-type Expander<'a> = dyn Fn(&[String]) -> Result<Vec<String>, UnitError> + 'a;
+type Expander<'a> = dyn Fn(&str) -> Result<String, UnitError> + 'a;
 
-fn readiness(ready: &ReadySpec, expand_all: &Expander) -> Result<Readiness, String> {
-    let probe = match (ready.tcp, &ready.exec) {
-        (Some(port), None) => Probe::Tcp(port),
-        (None, Some(exec)) if !exec.is_empty() => {
-            Probe::Exec(expand_all(exec).map_err(|error| error.to_string())?)
+fn readiness(ready: &ReadySpec, expand: &Expander) -> Result<Readiness, String> {
+    let probe = match (&ready.tcp, &ready.exec) {
+        (Some(TcpSpec::Port(port)), None) => Probe::Tcp(*port),
+        (Some(TcpSpec::Template(template)), None) => {
+            let text = expand(template).map_err(|error| error.to_string())?;
+            let port: u16 = text.trim().parse().map_err(|_| {
+                format!("`ready.tcp` template `{template}` expanded to `{text}`, not a port")
+            })?;
+            Probe::Tcp(port)
         }
+        (None, Some(exec)) if !exec.is_empty() => Probe::Exec(
+            exec.iter()
+                .map(|item| expand(item).map_err(|error| error.to_string()))
+                .collect::<Result<Vec<_>, _>>()?,
+        ),
         _ => return Err("`ready` takes exactly one of `tcp` or a non-empty `exec`".into()),
     };
     Ok(Readiness {

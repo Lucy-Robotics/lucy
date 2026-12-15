@@ -1,6 +1,7 @@
 mod commands;
 mod report;
 mod runtime;
+mod snapshot;
 mod timers;
 
 use std::collections::BTreeMap;
@@ -20,6 +21,15 @@ const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
 const EVENT_BACKLOG: usize = 1024;
 
 type ReplySender = oneshot::Sender<Result<Reply, String>>;
+
+/// Runtime state of one instance: argument (`%a`), allocated resources. Released
+/// when every unit `@<instance>` is down.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct InstanceEntry {
+    pub arg: Option<String>,
+    pub ports: Vec<u16>,
+    pub exclusive: Vec<String>,
+}
 
 pub enum Input {
     Request {
@@ -69,10 +79,9 @@ pub struct Engine {
     registry: Registry,
     units: BTreeMap<String, UnitRuntime>,
     invalid: BTreeMap<String, String>,
-    /// Instance name → argument (`%a`) of running instances. Consulted by
-    /// `Registry::instantiate` so rebuilds from a bare name keep the argument.
-    /// Released when every unit `@<instance>` is down.
-    instances: BTreeMap<String, Option<String>>,
+    /// Instance name → runtime entry. Mirrored into `Registry::instance_params` so
+    /// rebuilds from a bare name keep the argument and the allocated port.
+    instances: BTreeMap<String, InstanceEntry>,
     scheduler: Scheduler,
     phase: DaemonPhase,
     inputs: mpsc::UnboundedSender<Input>,
@@ -95,6 +104,7 @@ pub fn spawn(registry: Registry) -> (EngineHandle, JoinHandle<()>) {
         shutdown_waiters: Vec::new(),
     };
     engine.load_plain_units();
+    engine.restore_snapshot();
     engine.phase = DaemonPhase::Running;
     let task = tokio::spawn(engine.run(receiver));
     (EngineHandle { inputs, events }, task)
@@ -106,8 +116,10 @@ impl Engine {
             self.handle(input);
             self.settle();
             self.release_instances();
+            self.write_snapshot();
             self.publish_changes();
             if self.finished_shutdown() {
+                snapshot::clear(&self.registry.runtime);
                 for waiter in self.shutdown_waiters.drain(..) {
                     let _ = waiter.send(Ok(Reply::Done));
                 }

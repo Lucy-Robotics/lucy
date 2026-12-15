@@ -262,7 +262,10 @@ requires = ["demo.worker@%a"]
         })
         .await
         .unwrap_err();
-    assert!(error.contains("`%a` is not allowed in `requires`"), "{error}");
+    assert!(
+        error.contains("`%a` is not allowed in `requires`"),
+        "{error}"
+    );
     daemon.shutdown().await;
 }
 

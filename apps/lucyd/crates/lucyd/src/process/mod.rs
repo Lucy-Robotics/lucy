@@ -37,6 +37,20 @@ impl Supervised {
     }
 }
 
+/// SIGKILL a whole process group by its pgid (unix; no-op on Windows, where the
+/// job object already kills the children when the daemon dies).
+#[cfg(unix)]
+pub fn kill_group(pgid: u32) {
+    if pgid > 0 {
+        unsafe {
+            libc::killpg(pgid as libc::pid_t, libc::SIGKILL);
+        }
+    }
+}
+
+#[cfg(windows)]
+pub fn kill_group(_pid: u32) {}
+
 pub fn spawn(
     def: &UnitDef,
     log: Arc<UnitLog>,

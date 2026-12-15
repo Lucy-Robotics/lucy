@@ -12,12 +12,34 @@ pub enum RestartPolicy {
     Always,
 }
 
+/// `ready.tcp`: a fixed port, or a template expanded per instance (e.g. `"%p"`
+/// for a port allocated by lucyd).
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+#[serde(untagged)]
+pub enum TcpSpec {
+    Port(u16),
+    Template(String),
+}
+
 #[derive(Deserialize, Clone, Debug, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct ReadySpec {
-    pub tcp: Option<u16>,
+    pub tcp: Option<TcpSpec>,
     pub exec: Option<Vec<String>>,
     pub timeout: Option<f64>,
+}
+
+/// Per-instance resources declared by a template unit. Allocated when the
+/// instance starts, released when every unit `@<instance>` is down.
+#[derive(Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ResourcesSpec {
+    /// How many TCP ports lucyd allocates for the instance. The first is `%p`.
+    pub tcp_ports: Option<u32>,
+    /// Exclusive resource values (e.g. a serial device): two running instances
+    /// may not hold the same value.
+    #[serde(default)]
+    pub exclusive: Vec<String>,
 }
 
 /// What a template unit (`robot@`) expects as instance argument (`%a`).
@@ -63,6 +85,7 @@ pub struct UnitSpec {
     pub stop_timeout: Option<f64>,
     pub ready: Option<ReadySpec>,
     pub arg: Option<ArgSpec>,
+    pub resources: Option<ResourcesSpec>,
     pub unit: Option<String>,
     pub on_active_sec: Option<f64>,
     pub on_unit_active_sec: Option<f64>,
