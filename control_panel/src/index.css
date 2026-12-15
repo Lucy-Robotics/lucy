@@ -1380,7 +1380,7 @@ h6 {
 .command-rail[data-orientation="horizontal"] {
   --chamfer: var(--chamfer-sm);
   flex-direction: row;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: center;
   gap: 3px;
   padding: 4px;
@@ -1676,15 +1676,15 @@ h6 {
 }
 
 .command-rail[data-orientation="horizontal"] .rail-btn {
-  width: 35px;
-  min-height: 40px;
-  padding: 4px 1px;
-  gap: 3px;
-  font-size: 14px;
+  width: 52px;
+  min-height: 52px;
+  padding: 6px 2px;
+  gap: 4px;
+  font-size: 20px;
 }
 
 .command-rail[data-orientation="horizontal"] .rail-caption {
-  font-size: 7px;
+  font-size: 9px;
   letter-spacing: 0;
 }
 
