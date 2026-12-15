@@ -96,6 +96,10 @@ impl Daemon {
         }
     }
 
+    pub fn pid(&self) -> u32 {
+        self.process.id()
+    }
+
     pub async fn send(&self, command: Request) -> Result<(), String> {
         self.client
             .request(command)
