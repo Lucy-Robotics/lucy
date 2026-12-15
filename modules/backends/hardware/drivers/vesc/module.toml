@@ -1,0 +1,7 @@
+[pixi.dependencies]
+ros-jazzy-serial-driver = "*"
+ros-jazzy-io-context = "*"
+ros-jazzy-diagnostic-updater = "*"
+ros-jazzy-ackermann-msgs = "*"
+ros-jazzy-asio-cmake-module = "*"
+asio = "*"
