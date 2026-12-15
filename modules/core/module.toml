@@ -110,14 +110,3 @@ requires = ["core.zenohd@%i"]
 after = ["core.zenohd@%i"]
 restart = "on-failure"
 restart_sec = 2
-
-[units.rosbridge]
-type = "service"
-description = "rosbridge WebSocket for the panel"
-exec = ["ros2", "launch", "rosbridge_server", "rosbridge_websocket_launch.xml",
-        "address:=127.0.0.1", "port:=9090", "default_call_service_timeout:=60.0",
-        "max_message_size:=50000000", "call_services_in_new_thread:=true",
-        "send_action_goals_in_new_thread:=true"]
-ready = { tcp = 9090, timeout = 60 }
-restart = "on-failure"
-restart_sec = 2

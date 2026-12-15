@@ -4,6 +4,5 @@ requires = ["core"]
 type = "service"
 description = "Vite dev server of the control panel"
 exec = ["yarn", "dev"]
-wants = ["core.rosbridge"]
 restart = "on-failure"
 restart_sec = 2

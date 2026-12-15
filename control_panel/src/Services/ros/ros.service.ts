@@ -60,6 +60,19 @@ export function getDefaultRosUrl(): string {
     return getOriginRosUrl();
 }
 
+/** A connect() dropped on purpose (disconnect() or a newer target): callers must not report it or retry. */
+export class ConnectionCancelledError extends Error {
+    readonly code = 'cancelled';
+    constructor(message = 'Connection cancelled') {
+        super(message);
+        this.name = 'ConnectionCancelledError';
+    }
+}
+
+export function isConnectionCancelled(error: unknown): boolean {
+    return error instanceof ConnectionCancelledError;
+}
+
 class RosBridgeService {
     private static instance: RosBridgeService;
     private ros: ROSLIB.Ros | null = null;
@@ -67,8 +80,13 @@ class RosBridgeService {
     private url: string;
     private connectionTimeout: NodeJS.Timeout | null = null;
     private statusListeners: ((status: ConnectionStatus) => void)[] = [];
+    private urlListeners: ((url: string) => void)[] = [];
     private pendingConnectReject: ((reason: Error) => void) | null = null;
     private pendingProbes = new Map<string, Promise<boolean>>();
+    /** Bumped by every connect() and disconnect(): a connect that awaited a probe only goes on if still the latest. */
+    private connectGeneration = 0;
+    /** The connect() currently probing: a second request for the same URL joins it. */
+    private probing: { url: string; generation: number; promise: Promise<void> } | null = null;
     static readonly CONNECTION_TIMEOUT_MS = 10000; // 10 seconds
 
     private constructor() {
@@ -88,7 +106,12 @@ class RosBridgeService {
             url: this.url
         });
 
+        // A replaced socket still emits `close`/`error` later: it must not touch the
+        // status or the timeout of the connection that superseded it.
+        const isCurrent = () => this.ros === ros;
+
         ros.on('connection', () => {
+            if (!isCurrent()) return;
             logger('Connected to ROS bridge.');
             Diagnostics.record('connection', 'socket', 'ok', `open to ${this.url}`);
             this.clearConnectionTimeout();
@@ -96,6 +119,7 @@ class RosBridgeService {
         });
 
         ros.on('error', (error: any) => {
+            if (!isCurrent()) return;
             logger(`Error connecting to ROS bridge: ${error}`);
             Diagnostics.record('connection', 'socket', 'error', describeRosBridgeFailure(error, this.url));
             this.clearConnectionTimeout();
@@ -103,12 +127,13 @@ class RosBridgeService {
         });
 
         ros.on('close', () => {
+            if (!isCurrent()) return;
             logger('ROS bridge connection closed.');
             Diagnostics.resetConnection();
             Diagnostics.record('connection', 'socket', 'error', 'connection closed');
             this.clearConnectionTimeout();
             this.setConnectionStatus('disconnected');
-            if (this.ros === ros) this.pendingConnectReject?.(new Error(describeRosBridgeFailure('connection closed', this.url)));
+            this.pendingConnectReject?.(new Error(describeRosBridgeFailure('connection closed', this.url)));
         });
 
         return ros;
@@ -160,6 +185,20 @@ class RosBridgeService {
 
     get currentUrl(): string {
         return this.url;
+    }
+
+    /** Notified when the target URL changes, even while the status stays 'disconnected'. */
+    onUrlChange(callback: (url: string) => void): () => void {
+        this.urlListeners.push(callback);
+        return () => {
+            this.urlListeners = this.urlListeners.filter(listener => listener !== callback);
+        };
+    }
+
+    private setUrl(url: string) {
+        if (this.url === url) return;
+        this.url = url;
+        this.urlListeners.forEach(listener => listener(url));
     }
 
     onStatusChange(callback: (status: ConnectionStatus) => void): () => void {
@@ -226,10 +265,39 @@ class RosBridgeService {
     }
 
     /**
-     * `persist: false` keeps the URL out of localStorage: an instance rosbridge is a
-     * transient choice, only a URL the user typed is remembered across reloads.
+     * `persist` is per caller. `persist: false` keeps the URL out of localStorage: an
+     * instance rosbridge is a transient choice, only a URL the user typed is remembered
+     * across reloads. Reconnect loops (auto-connect tick, retry buttons) pass false too:
+     * they only retry the current target and never choose a new default.
      */
-    async connect(url: string, options: { persist?: boolean } = {}): Promise<void> {
+    connect(url: string, options: { persist?: boolean } = {}): Promise<void> {
+        if (this._connectionStatus !== 'disconnected') {
+            return this.dial(url, options, ++this.connectGeneration);
+        }
+        // Auto-connect loops call connect(currentUrl) every second: a request for the
+        // URL already being probed joins it instead of superseding it.
+        const current = this.probing;
+        if (current && current.url === url && current.generation === this.connectGeneration) {
+            // A joiner keeps its own persist choice: it writes the URL once the shared
+            // attempt succeeds, and a persist:false joiner never writes.
+            if (options.persist ?? true) {
+                return current.promise.then(() => { localStorage.setItem(ROS_URL_KEY, url); });
+            }
+            return current.promise;
+        }
+        const generation = ++this.connectGeneration;
+        // The latest request is the target from now on, so currentUrl follows it
+        // while the probe runs (only persisted once the dial starts).
+        this.setUrl(url);
+        const promise = this.dial(url, options, generation);
+        const entry = { url, generation, promise };
+        this.probing = entry;
+        const clear = () => { if (this.probing === entry) this.probing = null; };
+        promise.then(clear, clear);
+        return promise;
+    }
+
+    private async dial(url: string, options: { persist?: boolean }, generation: number): Promise<void> {
         const persist = options.persist ?? true;
         if (this._connectionStatus === 'disconnected') {
             // Probes are per URL: a probe of another rosbridge must not answer for this one.
@@ -238,7 +306,12 @@ class RosBridgeService {
                 probe = rosBridgeReachable(url).finally(() => { this.pendingProbes.delete(url); });
                 this.pendingProbes.set(url, probe);
             }
-            if (!(await probe)) {
+            const reachable = await probe;
+            // A newer connect() or a disconnect() ran while probing: this request is stale.
+            if (generation !== this.connectGeneration) {
+                throw new ConnectionCancelledError('Connection request superseded by a newer one');
+            }
+            if (!reachable) {
                 Diagnostics.record('connection', 'socket', 'pending', 'waiting for the ROS bridge');
                 throw new Error(describeRosBridgeFailure('not reachable yet', url));
             }
@@ -254,7 +327,7 @@ class RosBridgeService {
                 this.disconnect();
             }
 
-            this.url = url;
+            this.setUrl(url);
             if (persist) localStorage.setItem(ROS_URL_KEY, url);
             Diagnostics.record('connection', 'url', 'ok', url);
             Diagnostics.record('connection', 'socket', 'pending', 'dialling...');
@@ -300,12 +373,16 @@ class RosBridgeService {
     }
 
     disconnect(): void {
+        // Invalidate connects still probing, and settle one already dialling.
+        this.connectGeneration++;
         this.clearConnectionTimeout();
+        const rejectPending = this.pendingConnectReject;
+        this.pendingConnectReject = null;
         if (this.ros) {
             this.ros.close();
             this.ros = null;
         }
-        this.pendingConnectReject = null;
+        rejectPending?.(new ConnectionCancelledError());
         this.setConnectionStatus('disconnected');
     }
 }

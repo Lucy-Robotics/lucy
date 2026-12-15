@@ -19,7 +19,7 @@ import {
 } from '@ant-design/icons';
 import { ThemeModal } from './ThemeModal';
 import { useRosConnection } from '../hooks/useRosConnection.hook';
-import { getOriginRosUrl } from '../Services/ros/ros.service';
+import { getOriginRosUrl, ROS_URL_KEY } from '../Services/ros/ros.service';
 import { useActiveHardwareRos } from '../contexts/ActiveHardwareRosContext';
 import {
     UI_ACCENT_BLUE,
@@ -130,7 +130,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             setAutoConnect(false);
             disconnect();
         } else {
-            connect(rosUrl).catch(() => { });
+            connect(rosUrl, { persist: false }).then(() => localStorage.setItem(ROS_URL_KEY, rosUrl), () => { });
         }
     };
 

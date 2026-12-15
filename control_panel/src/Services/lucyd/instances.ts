@@ -4,7 +4,7 @@
  */
 
 import type { LucydClient } from './client.ts';
-import type { InstanceInfo, ModuleInfo } from './types.ts';
+import type { ActiveState, InstanceInfo, JobKind, ModuleInfo } from './types.ts';
 
 /** A `*.robot@` template found in the module list, e.g. `emulator.robot@`. */
 export interface RobotTemplate {
@@ -71,6 +71,42 @@ export function robotTemplateOf(modules: ModuleInfo[], instance: string): string
         }
     }
     return undefined;
+}
+
+export interface InstanceUnit {
+    name: string;
+    state: ActiveState;
+    job?: JobKind;
+}
+
+/** Where an instance's units stand, as the control page's start-up screen shows it. */
+export interface InstanceStack {
+    units: InstanceUnit[];
+    /** The `*.robot@<instance>` target is active and nothing of the instance is still starting or stopping. */
+    ready: boolean;
+    /** Units that failed: a target stays active when a `wants` member fails, so they must be shown. */
+    failed: string[];
+}
+
+/** The concrete units of `instance` (`<module>.<unit>@<instance>`) and whether the robot is up. */
+export function instanceStack(modules: ModuleInfo[], instance: string): InstanceStack {
+    const suffix = `@${instance}`;
+    const units: InstanceUnit[] = [];
+    for (const module of modules) {
+        for (const unit of module.units) {
+            if (!unit.template && unit.name.endsWith(suffix)) {
+                units.push({ name: unit.name, state: unit.state, job: unit.job });
+            }
+        }
+    }
+    const target = modules
+        .flatMap((module) => module.units)
+        .find((unit) => !unit.template && unit.kind === 'target' && unit.name.endsWith(`.robot${suffix}`));
+    return {
+        units,
+        ready: target?.state === 'active' && units.every((unit) => !unit.job),
+        failed: units.filter((unit) => unit.state === 'failed').map((unit) => unit.name),
+    };
 }
 
 /** Fetch the running instances from lucyd. */

@@ -64,7 +64,7 @@ export function useRobotSelection(isConnected: boolean, stackStatus: StackStatus
         if (!switchingTo || isConnected) return;
         const service = RosBridgeService.getInstance();
         const timer = setInterval(() => {
-            if (service.connectionStatus === 'disconnected') service.connect(service.currentUrl).catch(() => undefined);
+            if (service.connectionStatus === 'disconnected') service.connect(service.currentUrl, { persist: false }).catch(() => undefined);
         }, RECONNECT_INTERVAL_MS);
         return () => clearInterval(timer);
     }, [switchingTo, isConnected]);

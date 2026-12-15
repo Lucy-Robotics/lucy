@@ -76,6 +76,9 @@ import { RobotMenuButton } from '../Components/ControlPage/RobotMenuButton.tsx';
 import { switchBlockedReason } from '../Utils/robotSwitchRules.ts';
 import { RobotSwitchConfirmModal } from '../Components/ControlPage/RobotSwitchConfirmModal.tsx';
 import { StackProgress } from '../Components/ControlPage/StackProgress.tsx';
+import { InstanceProgress } from '../Components/ControlPage/InstanceProgress.tsx';
+import { useRobotInstancesContext } from '../contexts/RobotInstancesContext.tsx';
+import { instanceStack } from '../Services/lucyd/instances.ts';
 import { useMeasuredHeight } from '../hooks/useMeasuredHeight';
 import { ANGLE_NOISE_RAD, withinNoise } from '../Utils/servoNoise.ts';
 import { CommandRail, COMMAND_RAIL_WIDTH } from '../Components/ControlPage/CommandRail.tsx';
@@ -163,6 +166,10 @@ function warnControlReleased(reason: string) {
 export const RobotControlPanel: React.FC = () => {
     const { isConnected, isConnecting } = useRosConnection();
     const stackStatus = useStackStatus(isConnected);
+    // With a lucyd instance selected, lucyd drives start-up and robot choice; the
+    // launcher's stack status and robot menu only serve the legacy rosbridge.
+    const lucyd = useRobotInstancesContext();
+    const stack = lucyd.selected ? instanceStack(lucyd.modules, lucyd.selected) : null;
     const { robots, switchingTo, switchTimedOut, selectRobot, dismissSwitch } = useRobotSelection(isConnected, stackStatus);
     const [robotToConfirm, setRobotToConfirm] = useState<string | null>(null);
     useCloseOnRosDisconnect(robotToConfirm !== null, () => setRobotToConfirm(null));
@@ -636,7 +643,11 @@ export const RobotControlPanel: React.FC = () => {
     const windows = moduleWindows.filter(({ group }) => group !== 'pose');
     const drivingReason = moduleWindows.find((m) => m.drivingReason)?.drivingReason;
 
-    if (switchingTo || !isConnected || stackStatus?.status === 'loading') {
+    if (lucyd.selected && stack) {
+        if (!stack.ready || !isConnected) {
+            return <InstanceProgress instance={lucyd.selected} stack={stack} isConnected={isConnected} />;
+        }
+    } else if (switchingTo || !isConnected || stackStatus?.status === 'loading') {
         return (
             <StackProgress
                 target={switchingTo}
@@ -718,7 +729,7 @@ export const RobotControlPanel: React.FC = () => {
             joints={joints}
             onJointValueChange={handleGizmoJointCommit}
             isHandsOn={moduleWindows.some(({ handsOn }) => handsOn)}
-            hudLeft={serverRobotPackage
+            hudLeft={serverRobotPackage && !stack
                 ? (
                     <RobotMenuButton
                         robotPackage={serverRobotPackage}

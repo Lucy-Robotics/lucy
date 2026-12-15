@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { type ConnectionStatus, RosBridgeService } from "../Services/ros/ros.service.ts";
+import { type ConnectionStatus, isConnectionCancelled, RosBridgeService } from "../Services/ros/ros.service.ts";
 
 interface UseRosConnectionReturn {
     connectionStatus: ConnectionStatus;
@@ -12,13 +12,19 @@ interface UseRosConnectionReturn {
     isConnecting: boolean;
     isDisconnected: boolean;
     currentUrl: string;
-    connect: (url: string) => Promise<void>;
+    connect: (url: string, options?: { persist?: boolean }) => Promise<void>;
     disconnect: () => void;
 }
 
 export function useRosConnection(): UseRosConnectionReturn {
     const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('disconnected');
     const rosService = RosBridgeService.getInstance();
+    const [currentUrl, setCurrentUrl] = useState<string>(rosService.currentUrl);
+
+    useEffect(() => {
+        setCurrentUrl(rosService.currentUrl);
+        return rosService.onUrlChange(setCurrentUrl);
+    }, [rosService]);
 
     useEffect(() => {
         setConnectionStatus(rosService.connectionStatus);
@@ -28,11 +34,11 @@ export function useRosConnection(): UseRosConnectionReturn {
         });
     }, [rosService]);
 
-    const connect = useCallback(async (url: string) => {
+    const connect = useCallback(async (url: string, options?: { persist?: boolean }) => {
         try {
-            await rosService.connect(url);
+            await rosService.connect(url, options);
         } catch (error) {
-            console.error('Failed to connect:', error);
+            if (!isConnectionCancelled(error)) console.error('Failed to connect:', error);
             throw error;
         }
     }, [rosService]);
@@ -46,7 +52,7 @@ export function useRosConnection(): UseRosConnectionReturn {
         isConnected: connectionStatus === 'connected',
         isConnecting: connectionStatus === 'connecting',
         isDisconnected: connectionStatus === 'disconnected',
-        currentUrl: rosService.currentUrl,
+        currentUrl,
         connect,
         disconnect
     };
