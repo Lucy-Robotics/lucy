@@ -437,7 +437,6 @@ export const RobotControlPanel: React.FC = () => {
         const interval = setInterval(() => {
             setJoints((prev) => withJointsEncoderFeedback(prev, actualPositionsRef.current, {
                 nobodyControls: ControlModeHandler.getInstance().currentControllerId === '',
-                holdsControl: isSendingRef.current,
                 tripped: trippedJointsRef.current,
             }));
         }, 100);
@@ -451,6 +450,7 @@ export const RobotControlPanel: React.FC = () => {
 
         const interval = setInterval(() => {
             if (performance.now() - lastStreamedRef.current < STREAM_QUIET_MS) return;
+            if (jointsRef.current.every((joint) => joint.actualValue === undefined)) return;
             JointStateHandler.getInstance().publishJointStates(jointsRef.current);
         }, REFRESH_RATE);
 
