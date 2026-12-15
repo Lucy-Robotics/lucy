@@ -8,13 +8,8 @@ use serialport::{SerialPort, SerialPortInfo, SerialPortType, UsbPortInfo};
 
 const BRIDGE_PORT: &str = "/tmp/lucy_serial";
 
-/// proot-distro passes Android's environment through to Ubuntu.
-pub(super) fn active() -> bool {
-    cfg!(unix) && std::env::var_os("ANDROID_ROOT").is_some()
-}
-
-pub(super) fn ports(vid: u16, pid: u16) -> Vec<SerialPortInfo> {
-    bridge_port(BRIDGE_PORT, vid, pid)
+pub(super) fn available_ports(vid: u16, pid: u16) -> serialport::Result<Vec<SerialPortInfo>> {
+    Ok(bridge_port(BRIDGE_PORT, vid, pid))
 }
 
 /// Absent while `path` does not exist, so that a bridge that stops reads as an unplugged
@@ -42,8 +37,11 @@ fn bridge_port(path: &str, vid: u16, pid: u16) -> Vec<SerialPortInfo> {
 
 /// The pty without the TIOCEXCL and flock that `serialport` takes on open: Android's SELinux
 /// denies both on a pty. The bridge already made it raw and set the real baud rate.
-#[cfg(unix)]
-pub(super) fn open(path: &str, timeout: Duration) -> io::Result<Box<dyn SerialPort>> {
+pub(super) fn open(
+    path: &str,
+    _baud_rate: u32,
+    timeout: Duration,
+) -> io::Result<Box<dyn SerialPort>> {
     use std::os::fd::{FromRawFd, IntoRawFd};
     use std::os::unix::fs::OpenOptionsExt;
 
@@ -56,11 +54,6 @@ pub(super) fn open(path: &str, timeout: Duration) -> io::Result<Box<dyn SerialPo
     let mut port = unsafe { serialport::TTYPort::from_raw_fd(file.into_raw_fd()) };
     port.set_timeout(timeout)?;
     Ok(Box::new(port))
-}
-
-#[cfg(not(unix))]
-pub(super) fn open(_: &str, _: Duration) -> io::Result<Box<dyn SerialPort>> {
-    unreachable!("active() is false off unix")
 }
 
 #[cfg(test)]
