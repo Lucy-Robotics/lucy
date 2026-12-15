@@ -46,6 +46,10 @@ ament_auto_add_executable(
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
+  # Vendored from F1TENTH: keep upstream's style so updates stay diffable.
+  set(ament_cmake_cpplint_FOUND TRUE)
+  set(ament_cmake_flake8_FOUND TRUE)
+  set(ament_cmake_uncrustify_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
 endif()
 
