@@ -158,4 +158,30 @@ public class UninstallScriptTests
         Assert.False(Directory.Exists(dir));
         Assert.False(File.Exists(script));
     }
+
+    [Fact]
+    public async Task AWaitingUninstallScriptMeansAnUninstallIsInProgress()
+    {
+        using var target = ManagedProcess.Start(new ProcessSpec
+        {
+            FileName = Path.Combine(Environment.SystemDirectory, "PING.EXE"),
+            Arguments = new[] { "-n", "60", "127.0.0.1" },
+        });
+        var dir = Directory.CreateTempSubdirectory("lucyuninstall").FullName;
+        var script = Path.Combine(Path.GetTempPath(), $"{Integration.CleanupScriptPrefix}test-{target.Id}.cmd");
+        File.WriteAllLines(script, Integration.CleanupScript(target.Id, new[] { dir }));
+        Assert.False(Integration.UninstallInProgress());
+
+        using var cleaner = ManagedProcess.Start(new ProcessSpec
+        {
+            FileName = Path.Combine(Environment.SystemDirectory, "cmd.exe"),
+            RawArguments = $"/d /c \"\"{script}\"\"",
+        });
+        await Task.Delay(1500);
+        Assert.True(Integration.UninstallInProgress());
+
+        target.Kill();
+        await cleaner.Completion.WaitAsync(TimeSpan.FromSeconds(15));
+        Assert.False(Integration.UninstallInProgress());
+    }
 }

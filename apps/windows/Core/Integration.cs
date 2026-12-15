@@ -74,6 +74,12 @@ public static class Integration
     }
 
     /// <summary>Remove the shortcut, registry entry and app copy. The workspace is only deleted on request.</summary>
+    internal const string CleanupScriptPrefix = "lucy-uninstall-";
+
+    public static bool UninstallInProgress() =>
+        Process.GetProcessesByName("cmd").Any(p =>
+            ProcessInspector.GetCommandLine(p.Id)?.Contains(CleanupScriptPrefix, StringComparison.OrdinalIgnoreCase) == true);
+
     public static void Uninstall(string? workspaceToDelete)
     {
         try { File.Delete(AppPaths.StartMenuShortcut); } catch (Exception ex) { Log.Warn(ex.Message); }
@@ -90,7 +96,7 @@ public static class Integration
         // The running exe cannot delete itself (nor a folder it runs from): a detached script waits
         // for this process to exit, removes the folders, then deletes itself.
         var pid = System.Environment.ProcessId;
-        var script = Path.Combine(Path.GetTempPath(), $"lucy-uninstall-{pid}.cmd");
+        var script = Path.Combine(Path.GetTempPath(), $"{CleanupScriptPrefix}{pid}.cmd");
         File.WriteAllLines(script, CleanupScript(pid, dirs));
         Log.Info($"uninstall: removing {string.Join(", ", dirs)} after exit");
         Process.Start(new ProcessStartInfo("cmd.exe", $"/d /c \"\"{script}\"\"")
