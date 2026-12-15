@@ -105,6 +105,17 @@ def decide(
         )
 
     config = store.bound_config(serial)
+    if not config and homing is not None and joints:
+        stored = {r["id"]: r for r in homing}
+        if all(
+            j["id"] in stored and not stored_calibration_problem(j, stored[j["id"]])
+            for j in joints
+        ):
+            return Identity(
+                "offsets_differ",
+                adapter_serial=serial,
+                message="A calibration is stored on the arm: apply it, or calibrate here.",
+            )
     if not config:
         return Identity(
             "no_binding",
