@@ -1,12 +1,3 @@
-// USB serial bridge for Android: exposes a CDC-ACM adapter (the SO-101's CH343) as a pty.
-//
-// Android only lets apps reach a USB device through a file descriptor that `termux-usb`
-// hands over, never through /dev/ttyACM*. This bridge drives the adapter over libusb from
-// that descriptor and copies the bytes to and from a pty, which lucy_host finds at
-// /tmp/lucy_serial. Build and run it in Termux, see docs/INSTALL_ANDROID.md.
-//
-//   termux-usb -r -e "usb_serial_bridge <link> <baud>" /dev/bus/usb/BBB/DDD
-
 #include <errno.h>
 #include <libusb-1.0/libusb.h>
 #include <pthread.h>
@@ -27,9 +18,8 @@ static libusb_device_handle *usb;
 static int pty_master;
 static unsigned char ep_in, ep_out;
 static const char *link_path;
-static char serial_path[512];  // <link>.serial: the adapter's USB iSerial, for Lucy
+static char serial_path[512];
 
-// The pty goes away with this process: lucy_host sees the adapter as unplugged.
 static void die(const char *what, const char *why) {
     fprintf(stderr, "%s: %s\n", what, why);
     unlink(link_path);
@@ -85,14 +75,13 @@ static int find_interfaces(int *comm, int *data) {
 }
 
 static int claim(int iface) {
-    libusb_detach_kernel_driver(usb, iface);  // Android's cdc_acm may hold it; failure is fine.
+    libusb_detach_kernel_driver(usb, iface);
     int r = libusb_claim_interface(usb, iface);
     if (r != 0) fprintf(stderr, "claim interface %d: %s\n", iface, libusb_error_name(r));
     return r;
 }
 
 int main(int argc, char **argv) {
-    // termux-usb appends the device descriptor as the last argument.
     if (argc != 4) {
         fprintf(stderr, "usage: %s <pty link> <baud> <usb fd>\n", argv[0]);
         return 2;
@@ -114,7 +103,7 @@ int main(int argc, char **argv) {
     }
     if (claim(comm) != 0 || claim(data) != 0) return 1;
 
-    unsigned char coding[7] = {baud, baud >> 8, baud >> 16, baud >> 24, 0, 0, 8};  // 8N1
+    unsigned char coding[7] = {baud, baud >> 8, baud >> 16, baud >> 24, 0, 0, 8};
     if (libusb_control_transfer(usb, 0x21, SET_LINE_CODING, 0, comm, coding, sizeof coding,
                                 USB_TIMEOUT_MS) < 0 ||
         libusb_control_transfer(usb, 0x21, SET_CONTROL_LINE_STATE, 0x03, comm, NULL, 0,
@@ -134,7 +123,6 @@ int main(int argc, char **argv) {
     cfmakeraw(&raw);
     tcsetattr(slave, TCSANOW, &raw);
 
-    // The pty has no USB descriptor: hand Lucy the adapter's serial number beside the link.
     unsigned char serial[128] = "";
     struct libusb_device_descriptor desc;
     if (libusb_get_device_descriptor(libusb_get_device(usb), &desc) == 0 && desc.iSerialNumber)

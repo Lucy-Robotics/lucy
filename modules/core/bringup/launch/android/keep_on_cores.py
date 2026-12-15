@@ -30,7 +30,6 @@ def _die_with_parent() -> None:
 
 
 def descendants(pid: int) -> list[int]:
-    """Every process below ``pid``: lucy_control_supervisor starts the control processes."""
     children: dict[int, list[int]] = {}
     for stat in os.listdir("/proc"):
         if not stat.isdigit():
@@ -50,7 +49,6 @@ def descendants(pid: int) -> list[int]:
 
 
 def tracer(pid: int) -> int:
-    """Return the proot that traces ``pid`` (0 outside proot)."""
     try:
         with open(f"/proc/{pid}/status") as f:
             return tracer_pid(f.read())
@@ -67,8 +65,7 @@ def tracer_pid(status: str) -> int:
 
 def repin(pid: int, cores: set[int]) -> None:
     processes = [pid, *descendants(pid)]
-    # proot serves every system call of the container from one thread: pinning the
-    # processes alone leaves them waiting on a proot that Android keeps on slow cores.
+    # proot serves every system call from one thread: pin it too, or it stays on slow cores.
     processes += {t for t in map(tracer, processes) if t}
     for process in processes:
         try:

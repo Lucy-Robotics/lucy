@@ -1,6 +1,3 @@
-//! Android gives apps no /dev/ttyACM*: `android/usb_serial_bridge.c` drives the adapter through
-//! termux-usb and exposes it as a pty linked at `BRIDGE_PORT`, see docs/INSTALL_ANDROID.md.
-
 use std::io;
 use std::time::Duration;
 
@@ -12,9 +9,6 @@ pub(super) fn available_ports(vid: u16, pid: u16) -> serialport::Result<Vec<Seri
     Ok(bridge_port(BRIDGE_PORT, vid, pid))
 }
 
-/// Absent while `path` does not exist, so that a bridge that stops reads as an unplugged
-/// adapter. The bridge writes the adapter's USB serial number, which calibration binds the
-/// arm to, in `<path>.serial`: a pty has no USB descriptor.
 fn bridge_port(path: &str, vid: u16, pid: u16) -> Vec<SerialPortInfo> {
     if !std::path::Path::new(path).exists() {
         return Vec::new();
@@ -35,8 +29,7 @@ fn bridge_port(path: &str, vid: u16, pid: u16) -> Vec<SerialPortInfo> {
     }]
 }
 
-/// The pty without the TIOCEXCL and flock that `serialport` takes on open: Android's SELinux
-/// denies both on a pty. The bridge already made it raw and set the real baud rate.
+// Android's SELinux denies the TIOCEXCL and flock that serialport takes when it opens a pty.
 pub(super) fn open(
     path: &str,
     _baud_rate: u32,
@@ -50,7 +43,6 @@ pub(super) fn open(
         .write(true)
         .custom_flags(libc::O_NOCTTY)
         .open(path)?;
-    // from_raw_fd tries the same locks but ignores their failure.
     let mut port = unsafe { serialport::TTYPort::from_raw_fd(file.into_raw_fd()) };
     port.set_timeout(timeout)?;
     Ok(Box::new(port))

@@ -7,8 +7,7 @@ use firmware_core::utils::map_range;
 
 /// Shared with `homing`: `read_position_tracked` and `read_present_ticks` both read it.
 pub(super) const REG_PRESENT_POSITION: u8 = 0x38;
-/// Present_Position and Present_Speed: no other read is 4 bytes long, so a late reply to
-/// another request can never be parsed as a position (replies carry no register).
+// Replies carry no register: only a 4-byte read can be taken for a position reply.
 pub(super) const POSITION_READ_LEN: u8 = 4;
 
 impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {

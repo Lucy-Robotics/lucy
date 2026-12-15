@@ -173,7 +173,6 @@ fn accepts_out_of_order_replies() {
 
 #[test]
 fn late_replies_to_another_read_are_never_taken_as_positions() {
-    // A stalled bridge delivers the previous 2-byte load replies ahead of the position ones.
     let rx = [
         status(1, 7),
         status(2, 8),

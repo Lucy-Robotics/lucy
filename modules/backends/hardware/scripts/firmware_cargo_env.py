@@ -29,7 +29,6 @@ def is_windows() -> bool:
 
 
 def is_android() -> bool:
-    """Ubuntu under proot-distro in Termux: proot passes Android's environment through."""
     return bool(os.environ.get("ANDROID_ROOT"))
 
 
