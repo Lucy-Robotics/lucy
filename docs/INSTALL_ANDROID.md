@@ -43,7 +43,7 @@ lucy
 
 Start **Core**, **Emulator** and **Control Panel**, then open http://localhost:4004 in the phone's browser.
 
-Next time, open Termux and run `proot-distro login ubuntu`, then `lucy`.
+Next time, open Termux and run `proot-distro login ubuntu`, then `lucy`. After section 5, `lucy` in Termux does both.
 
 ## 5. Drive a real SO-101 (optional)
 
@@ -51,7 +51,7 @@ Android gives apps no `/dev/ttyACM0`: the arm's USB adapter is only reachable th
 
 You need a USB-C OTG adapter or cable, and the arm on its own power supply.
 
-1. Install the Termux:API app from its [GitHub releases](https://github.com/termux/termux-api/releases) (the `+github` APK). It must come from the same place as Termux, otherwise Android refuses to pair them.
+1. Install the Termux:API app from its [GitHub releases](https://github.com/termux/termux-api/releases) (the `+github` APK). It must come from the same place as Termux, otherwise Android refuses to pair them. If Play Protect says **App blocked to protect your device**, tap **More details**, then **Install anyway**.
 2. Install Lucy with the hardware backend (in Ubuntu):
 
    ```sh
@@ -71,4 +71,6 @@ You need a USB-C OTG adapter or cable, and the arm on its own power supply.
 
 4. Plug the arm in, then run `lucy` in Termux. It starts the bridge, which follows the arm when you unplug and plug it back, then opens Lucy in Ubuntu. Accept the USB permission prompt the first time, with **Always allow**.
 
-5. Start **Core**, **Hardware** and **Control Panel**.
+5. Start **Core**, **Hardware** and **Control Panel**, then open http://localhost:4004 in the phone's browser and take control.
+
+Next time: plug the arm in, open Termux and run `lucy`.
