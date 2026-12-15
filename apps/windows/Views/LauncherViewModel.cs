@@ -48,6 +48,8 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
         OpenLogsCommand = new RelayCommand(() => Integration.OpenFolder(Log.Directory));
         ExitCommand = new RelayCommand(() => Application.Current.MainWindow?.Close());
         UninstallCommand = new AsyncCommand(UninstallAsync, () => !IsBusy);
+        Profiles = InstallProfiles.Of(ws);
+        _profile = InstallProfiles.Installed(ws);
 
         Application.Current.Dispatcher.BeginInvoke(new Action(async () => await InitializeAsync()), DispatcherPriority.Loaded);
     }
@@ -114,6 +116,20 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
     }
 
     public string WorkspacePath => Workspace.Root;
+
+    public IReadOnlyList<string> Profiles { get; }
+    private string _profile;
+    public string SelectedProfile
+    {
+        get => _profile;
+        set
+        {
+            if (value == null || value == _profile) return;
+            var previous = _profile;
+            Set(ref _profile, value);
+            Application.Current.Dispatcher.InvokeAsync(() => ChangeProfileAsync(previous, value));
+        }
+    }
     public string ControlPanelUrl => Engine.State.Get("control_panel")?.Url ?? "";
 
     // ---- startup -------------------------------------------------------
@@ -268,6 +284,43 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
         var ok = await Engine.RunTaskAsync("update", "Update", steps);
         ShowMessage(ok ? "Update complete." : "Update failed — see the Update tab.", !ok);
         if (ok) Reload();
+    }
+
+    private async Task ChangeProfileAsync(string previous, string next)
+    {
+        var ok = Dialogs.Confirm("Change profile", $"Install the {next} profile?", "Install", "Cancel",
+                     detail: "install.py adds or removes modules to match it, then rebuilds. This can take a while.")
+                 && await EnsureStoppedForTask("Changing the profile")
+                 && await RunInstallWithProfileAsync(next);
+        if (ok)
+        {
+            InstallProfiles.Save(Workspace, next);
+            Reload();
+            return;
+        }
+        _profile = previous;
+        OnPropertyChanged(nameof(SelectedProfile));
+    }
+
+    private async Task<bool> RunInstallWithProfileAsync(string profile)
+    {
+        var python = await Tooling.FindPythonAsync();
+        if (!python.Found)
+        {
+            Dialogs.Error("Python not found", "Python 3 is needed to run install.py. Reinstall it, or run the installer again (Lucy.exe --install).");
+            return false;
+        }
+        var ok = await Engine.RunTaskAsync("profile", "Profile", new (string, string[], IDictionary<string, string>?)[]
+        {
+            (python.Path!, new[] { Workspace.InstallScript, "--profile", profile }, new Dictionary<string, string>
+            {
+                ["LUCY_PIXI_AUTO_UPGRADE"] = "1",
+                ["LUCY_MSVC_AUTO_INSTALL"] = "1",
+                ["GIT_TERMINAL_PROMPT"] = "0",
+            }),
+        });
+        ShowMessage(ok ? $"Profile {profile} installed." : "Profile change failed — see the Profile tab.", !ok);
+        return ok;
     }
 
     /// <summary>Lucy.py "Rebuild": install.py build-only, which builds the installed modules.</summary>
