@@ -154,6 +154,10 @@ const ControlTakenModal: React.FC<ControlTakenModalProps> = ({
     </MovableModal>
 );
 
+function warnControlReleased(reason: string) {
+    message.warning({ content: `Control released: ${reason}`, key: 'control-released' });
+}
+
 export const RobotControlPanel: React.FC = () => {
     const { isConnected, isConnecting } = useRosConnection();
     const stackStatus = useStackStatus(isConnected);
@@ -185,6 +189,9 @@ export const RobotControlPanel: React.FC = () => {
         () => ControlModeHandler.getInstance().currentControllerId
     );
     const isSending = activeControllerId === ControlModeHandler.getInstance().clientId;
+    const [blockedReason, setBlockedReason] = useState(
+        () => ControlModeHandler.getInstance().blockedReason
+    );
     const motorOverheat = useMotorOverheatGuard(isConnected, isSending, controllerConfigsFromActive);
     const trippedJointsRef = useRef(motorOverheat.trippedJoints);
     trippedJointsRef.current = motorOverheat.trippedJoints;
@@ -362,6 +369,9 @@ export const RobotControlPanel: React.FC = () => {
             if (isSendingRef.current && controllerId !== '' && controllerId !== handler.clientId) {
                 setShowControlTakenModal(true);
             }
+            if (isSendingRef.current && controllerId === '' && handler.blockedReason !== '') {
+                warnControlReleased(handler.blockedReason);
+            }
             setActiveControllerId(controllerId);
             setIsTakingControl(false);
         });
@@ -372,6 +382,13 @@ export const RobotControlPanel: React.FC = () => {
         message.warning(reason.includes('calibration')
             ? 'Take control refused: the follower needs calibration (Robot Configuration → Calibrate).'
             : `Take control refused: ${reason}`);
+    }), []);
+
+    useEffect(() => ControlModeHandler.getInstance().onBlockedChanged((reason) => {
+        setBlockedReason(reason);
+        if (reason !== '' && isSendingRef.current) {
+            warnControlReleased(reason);
+        }
     }), []);
 
     useEffect(() => {
@@ -718,7 +735,9 @@ export const RobotControlPanel: React.FC = () => {
                     isOn={isSending}
                     isLoading={isTakingControl}
                     onToggle={() => handleControlRobotToggle(!isSending)}
-                    hint={`Control Robot: ${isSending ? 'ON' : 'OFF'}. If another connected client turns Control Robot ON, yours will be automatically turned OFF`}
+                    hint={blockedReason !== ''
+                        ? `Control unavailable: ${blockedReason}`
+                        : `Control Robot: ${isSending ? 'ON' : 'OFF'}. If another connected client turns Control Robot ON, yours will be automatically turned OFF`}
                 />
             )}
         />

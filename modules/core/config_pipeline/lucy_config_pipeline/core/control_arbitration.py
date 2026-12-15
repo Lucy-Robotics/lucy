@@ -2,6 +2,17 @@
 
 from __future__ import annotations
 
+ARM_NOT_ANSWERING = "the arm is not answering, check its USB cable"
+NO_SERVO_POWER = "servos are not powered, connect the power supply"
+
+
+def blocked_reason(*, arm_answering: bool, servo_powered: bool) -> str:
+    if not arm_answering:
+        return ARM_NOT_ANSWERING
+    if not servo_powered:
+        return NO_SERVO_POWER
+    return ""
+
 
 def decide_control(
     *,
@@ -9,20 +20,20 @@ def decide_control(
     acquire: bool,
     active_client: str,
     lock_owner: str,
-    servo_powered: bool,
-) -> tuple[str, bool, str]:
+    blocked: str,
+) -> tuple[str, str, str]:
     """
     Decide the next active client for `_on_control`.
 
-    Returns (new_active_client, refused, locked_by).
+    Returns (new_active_client, refusal, locked_by).
     """
-    refused = acquire and not servo_powered
+    refusal = blocked if acquire else ""
     locked_by = lock_owner if acquire else ""
-    if acquire and not refused and not locked_by:
+    if acquire and not refusal and not locked_by:
         active_client = client_id
     elif not acquire and active_client == client_id:
         active_client = ""
-    return active_client, refused, locked_by
+    return active_client, refusal, locked_by
 
 
 def decide_control_lock(
