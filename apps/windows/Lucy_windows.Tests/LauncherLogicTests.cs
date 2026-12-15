@@ -9,7 +9,7 @@ public class ConfigTests
     public void ParsesEveryPackageAndField()
     {
         var c = TestData.Configs();
-        Assert.Equal(11, c.Count);
+        Assert.Equal(12, c.Count);
         var core = c.Single(p => p.Id == "core");
         Assert.True(core.IsCore);
         Assert.Equal(4, core.ReadinessStages.Count);
@@ -106,15 +106,60 @@ public class SelectionTests
     }
 
     [Fact]
-    public void DisablingCascadesToDependents()
+    public void StoppingCoreDropsItsInterfacesButKeepsItsOptionsOff()
     {
         var s = TestData.State();
         s.Toggle("rviz");
         s.Toggle("lucy_cli");
         s.Toggle("core");
         Assert.False(s.Get("core")!.Selected);
-        Assert.False(s.Get("rviz")!.Selected);
+        Assert.True(s.Get("rviz")!.Selected);
+        Assert.False(s.Get("rviz")!.On);
         Assert.False(s.Get("lucy_cli")!.Selected);
+    }
+
+    [Fact]
+    public void ClickingABackendStartsCoreWithIt()
+    {
+        var s = TestData.State();
+        Assert.True(s.Get("hardware")!.CanEnable);
+        s.Toggle("hardware");
+        Assert.True(s.Get("core")!.Selected);
+        Assert.True(s.Get("hardware")!.On);
+        Assert.False(s.Get("emulator")!.On);
+    }
+
+    [Fact]
+    public void ClickingTheRunningBackendStopsCoreAndKeepsTheChoice()
+    {
+        var s = TestData.State();
+        s.Toggle("hardware");
+        s.Toggle("hardware");
+        Assert.False(s.Get("core")!.Selected);
+        Assert.True(s.Get("hardware")!.Selected);
+        Assert.False(s.Get("hardware")!.On);
+        Assert.False(s.Get("emulator")!.Selected);
+        Assert.True(s.Get("robot_so_arm101")!.Selected);
+    }
+
+    [Fact]
+    public void ABackendWaitsForCoreToFinishStopping()
+    {
+        var s = TestData.State();
+        s.Get("core")!.StopRequestedAt = DateTime.Now;
+        Assert.Equal("Still stopping…", s.Toggle("hardware"));
+        Assert.False(s.Get("core")!.Selected);
+    }
+
+    [Fact]
+    public void StartingCoreAloneTicksTheFirstBackend()
+    {
+        var s = TestData.State();
+        s.Get("emulator")!.Selected = false;
+        s.Toggle("core");
+        s.Settle();
+        s.RefreshCanEnable();
+        Assert.True(s.Get("emulator")!.On);
     }
 
     [Fact]
@@ -170,10 +215,10 @@ public class SelectionTests
     public void SectionsFollowTuiOrder()
     {
         var sections = TestData.State().Sections();
-        Assert.Equal(new[] { "Primary Launch Targets", "Robot", "Interfaces", "Tools" }, sections.Select(x => x.Section));
-        Assert.Equal("core", sections[0].Items[0].Id);
-        Assert.Equal(2, sections[0].Items.Single(i => i.Id == "headless").IndentLevel);
-        Assert.Equal(1, sections[0].Items.Single(i => i.Id == "rviz").IndentLevel);
+        Assert.Equal(new[] { "Backend", "Robot", "Interfaces", "Tools" }, sections.Select(x => x.Section));
+        Assert.Equal(new[] { "emulator", "gazebo", "headless", "hardware" }, sections[0].Items.Select(i => i.Id));
+        Assert.Equal(1, sections[0].Items.Single(i => i.Id == "headless").IndentLevel);
+        Assert.Contains(sections[3].Items, i => i.Id == "rviz");
     }
 }
 
