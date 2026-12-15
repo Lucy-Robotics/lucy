@@ -13,6 +13,15 @@ from .identity import Identity
 from .session import IDLE
 from .sim_backend import SimBackend
 
+GATE_POLLS = 50  # Polls between deciding whether this arm may be driven (0.2 Hz).
+BLOCKED_GATE_POLLS = (
+    10  # 1 Hz while it may not, so a replugged arm is seen within a second.
+)
+
+
+def gate_due(polls: int, control_allowed: bool) -> bool:
+    return polls % (GATE_POLLS if control_allowed else BLOCKED_GATE_POLLS) == 1
+
 
 class ControlGate:
     def __init__(
