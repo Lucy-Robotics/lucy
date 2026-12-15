@@ -6,7 +6,7 @@
 
 use super::driver::{FeetechBusDriver, FeetechBusError};
 use super::protocol::read_replies;
-use super::read::REG_PRESENT_POSITION;
+use super::read::{POSITION_READ_LEN, REG_PRESENT_POSITION};
 use serial::SerialChannel;
 
 const REG_MIN_POSITION_LIMIT: u8 = 0x09;
@@ -106,7 +106,12 @@ impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
 
     /// Raw `Present_Position` of every servo. Fails unless all of them answer.
     pub fn read_present_ticks(&mut self, bus: &mut S) -> Result<[u16; N], FeetechBusError> {
-        self.read_u16_all(bus, REG_PRESENT_POSITION)
+        let mut ticks = [0u16; N];
+        self.request_sync_read(bus, REG_PRESENT_POSITION, POSITION_READ_LEN)?;
+        read_replies(bus, self.config, |i, params: &[u8; 4]| {
+            ticks[i] = u16::from_le_bytes([params[0], params[1]]);
+        })?;
+        Ok(ticks)
     }
 
     /// The EEPROM values of every servo. Fails unless all of them answer.
