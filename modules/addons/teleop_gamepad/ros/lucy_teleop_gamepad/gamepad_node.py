@@ -9,6 +9,7 @@ import json
 
 from ackermann_msgs.msg import AckermannDriveStamped
 from lucy_teleop_gamepad.gamepad_mapping import command_from_axes
+from lucy_teleop_gamepad.gamepad_mapping import deadman_held
 from lucy_teleop_gamepad.gamepad_mapping import DriveCommand
 from lucy_teleop_gamepad.gamepad_mapping import DriveLimits
 from lucy_teleop_gamepad.gamepad_mapping import STOP
@@ -39,6 +40,7 @@ class GamepadTeleop(Node):
             }
         )
         self._enabled = False
+        self._driving = False
         self._drive = self.create_publisher(AckermannDriveStamped, DRIVE_TOPIC, 1)
         self._status = self.create_publisher(String, STATUS_TOPIC, LATCHED)
         self.create_subscription(Joy, JOY_TOPIC, self._on_joy, 1)
@@ -57,14 +59,19 @@ class GamepadTeleop(Node):
         self._drive.publish(message)
 
     def _on_joy(self, joy: Joy) -> None:
-        if self._enabled:
+        driving = self._enabled and deadman_held(joy.buttons, self._limits)
+        if driving:
             self._send(command_from_axes(joy.axes, self._limits))
+        elif self._driving:
+            self._send(STOP)
+        self._driving = driving
 
     def _on_enable(self, request, response):
         was_enabled = self._enabled
         self._enabled = bool(request.data)
         if was_enabled and not self._enabled:
             self._send(STOP)
+            self._driving = False
         self._publish_status()
         response.success = True
         response.message = "enabled" if self._enabled else "disabled"

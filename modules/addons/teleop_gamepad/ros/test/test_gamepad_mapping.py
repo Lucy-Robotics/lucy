@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 from lucy_teleop_gamepad.gamepad_mapping import command_from_axes
+from lucy_teleop_gamepad.gamepad_mapping import deadman_held
 from lucy_teleop_gamepad.gamepad_mapping import DriveLimits
 from lucy_teleop_gamepad.gamepad_mapping import STOP
 import pytest
@@ -44,3 +45,13 @@ def test_triggers_resting_at_one_do_not_move_the_car():
 
 def test_missing_axes_give_a_stopped_car():
     assert command_from_axes([], LIMITS) == STOP
+
+
+def test_the_deadman_is_held_only_while_rb_is_pressed():
+    limits = DriveLimits()
+    assert deadman_held([0, 0, 0, 0, 0, 1], limits)
+    assert not deadman_held([0, 0, 0, 0, 1, 0], limits)
+
+
+def test_a_gamepad_without_the_deadman_button_never_drives():
+    assert not deadman_held([1, 1, 1], DriveLimits())
