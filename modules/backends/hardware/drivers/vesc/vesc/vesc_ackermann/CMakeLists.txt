@@ -22,6 +22,7 @@ ament_auto_add_library(${PROJECT_NAME} SHARED
   src/ackermann_to_vesc.cpp
   src/vesc_to_odom.cpp
 )
+set_target_properties(${PROJECT_NAME} PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
 
 # register nodes as components
 rclcpp_components_register_node(${PROJECT_NAME}
