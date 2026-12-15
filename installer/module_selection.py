@@ -6,12 +6,14 @@ in .lucy/config.json (`modules`), what it resolves to in .lucy/installed.json (`
 `environment`), both ignored by git. Without them the clone has every module, which is what
 installs made before modules have. Runs on the host Python, stdlib only.
 
-    python installer/module_selection.py env    Pixi environment of the selection
+    python installer/module_selection.py env              Pixi environment of the selection
+    python installer/module_selection.py colcon-defaults  write the colcon skip list for `pixi run build`
 """
 
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -156,6 +158,17 @@ def write_colcon_defaults(root: Path, modules: Iterable[str], cat: dict) -> Path
     return path
 
 
+def build_defaults(root: Path = ROOT) -> Path:
+    """The colcon defaults for `pixi run build`: the installed modules, or every package in the `full` env.
+
+    install.py writes its own list first (LUCY_COLCON_DEFAULTS_WRITTEN), which is kept as is."""
+    if os.environ.get("LUCY_COLCON_DEFAULTS_WRITTEN"):
+        return Path(root) / "build" / "lucy_colcon_defaults.yaml"
+    cat = catalog(root)
+    full = os.environ.get("PIXI_ENVIRONMENT_NAME") == "full"
+    return write_colcon_defaults(root, module_ids(cat) if full else selected(root, cat), cat)
+
+
 def prune_unselected(root: Path, modules: Iterable[str], cat: dict) -> List[str]:
     """Remove the build and install trees of packages no longer selected.
 
@@ -180,6 +193,9 @@ def current_environment(root: Path = ROOT) -> str:
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] != ["env"]:
+    if sys.argv[1:] == ["env"]:
+        print(current_environment())
+    elif sys.argv[1:] == ["colcon-defaults"]:
+        print(build_defaults())
+    else:
         sys.exit(__doc__)
-    print(current_environment())

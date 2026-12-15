@@ -36,26 +36,32 @@ ros-jazzy-rclpy = ">=7.1.11,<8"
 
 
 # --- colcon build tasks (RoboStack Getting Started pattern) ---
+[feature.build.tasks]
+# The installed modules and the panel; each step skips what is already up to date.
+build = { depends-on = ["ros-build", "panel-build"] }
+# Written before ros-build so its cache sees the current module selection.
+colcon-defaults = "python installer/module_selection.py colcon-defaults"
+
 [feature.build.target.unix.tasks]
-build = { cmd = "python installer/colcon_prune_stale.py && (colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev || colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev) && bash installer/macos/link_workspace_libs.sh", inputs = ["modules", "build/lucy_colcon_defaults.yaml"] }
+ros-build = { cmd = "python installer/colcon_prune_stale.py && (colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev || colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev) && bash installer/macos/link_workspace_libs.sh", inputs = ["modules", "build/lucy_colcon_defaults.yaml"], env = { COLCON_DEFAULTS_FILE = "build/lucy_colcon_defaults.yaml" }, depends-on = ["colcon-defaults"] }
 build-release = "colcon build --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev && bash installer/macos/link_workspace_libs.sh"
 clean = "python installer/clean.py"
-test = { cmd = "bash .github/scripts/ci_colcon_test.sh", depends-on = ["build"] }
+test = { cmd = "bash .github/scripts/ci_colcon_test.sh", depends-on = ["ros-build"] }
 test-only = "bash .github/scripts/ci_colcon_test.sh"
 ros-coverage = "bash .github/scripts/ci_ros_coverage.sh"
 
 [feature.build.target.win-64.tasks]
-build = { cmd = "python installer/colcon_prune_stale.py && python installer/pixi_colcon_build.py", inputs = ["modules", "build/lucy_colcon_defaults.yaml"] }
+ros-build = { cmd = "python installer/colcon_prune_stale.py && python installer/pixi_colcon_build.py", inputs = ["modules", "build/lucy_colcon_defaults.yaml"], env = { COLCON_DEFAULTS_FILE = "build/lucy_colcon_defaults.yaml" }, depends-on = ["colcon-defaults"] }
 build-release = "colcon build --merge-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev"
 clean = "python installer/clean.py"
-test = { cmd = "python .github/scripts/ci_colcon_test.py --merge-install", depends-on = ["build"] }
+test = { cmd = "python .github/scripts/ci_colcon_test.py --merge-install", depends-on = ["ros-build"] }
 test-only = "python .github/scripts/ci_colcon_test.py --merge-install"
 
 [feature.panel.tasks]
 panel-install = { cmd = "yarn install", cwd = "control_panel" }
 robot-glb = { cmd = "npm ci --prefix tools/mesh_tools --no-audit --no-fund && node tools/mesh_tools/src/cli.ts modules/robots/{{ robot }}", args = ["robot"], description = "Write the GLB meshes of a robot in modules/robots/ (needs its original meshes)" }
 panel-dev = { cmd = "yarn dev", cwd = "control_panel" }
-panel-build = { cmd = "yarn build", cwd = "control_panel", inputs = [
+panel-build = { cmd = "yarn build", cwd = "control_panel", depends-on = ["panel-install"], inputs = [
   "control_panel/src",
   "modules/addons/*/panel/**",
   "control_panel/public",

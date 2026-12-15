@@ -19,7 +19,7 @@ Optional packages (camera, CLI) are addons under [addons](../addons/). Robot pac
 Install and build the whole repo with `python3 install.py` (see the [root README](../../README.md)). Then, from the repo root:
 
 ```bash
-pixi run build        # colcon build of core, addons, backends and robots
+pixi run build        # installed modules and panel, only what changed (-e full: every package)
 pixi run test         # build, then colcon test
 pixi run shell        # shell with the ROS overlay, for ros2 launch / ros2 topic
 ```
