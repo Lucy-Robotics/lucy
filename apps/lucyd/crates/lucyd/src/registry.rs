@@ -257,10 +257,24 @@ impl Registry {
     }
 
     fn check_unit(&self, name: &UnitName) -> Result<(), String> {
-        let units = closure(std::slice::from_ref(name), |unit| self.instantiate(unit))
-            .map_err(|error| error.to_string())?;
+        // `lucyd check` has no allocated ports: give every checked unit of the
+        // check instance a placeholder port so `%p` expands.
+        let units = closure(std::slice::from_ref(name), |unit| {
+            self.instantiate_for_check(unit)
+        })
+        .map_err(|error| error.to_string())?;
         start_order(&units).map_err(|error| error.to_string())?;
         Ok(())
+    }
+
+    fn instantiate_for_check(&self, name: &UnitName) -> Result<UnitDef, UnitError> {
+        if name.instance.as_deref() == Some(CHECK_INSTANCE) {
+            // A read-only view with a placeholder port for the check instance.
+            let mut probe = self.clone();
+            probe.set_instance_port(&name.to_string(), Some(21000));
+            return probe.instantiate(name);
+        }
+        self.instantiate(name)
     }
 
     fn resolve(&self, name: &UnitName) -> Result<(&ModuleManifest, &UnitSpec), UnitError> {

@@ -34,6 +34,7 @@
       "packages": [],
       "panel": false,
       "pixi_feature": false,
+      "e2e": null,
       "path": "control_panel"
     },
     {
