@@ -16,15 +16,10 @@ You need a 64-bit ARM phone, Android 12 or later, and about 8 GB of free storage
 ## 2. Install Lucy (in Termux)
 
 ```sh
-pkg update && pkg install -y proot-distro
-termux-wake-lock
-proot-distro install ubuntu:24.04
-proot-distro login ubuntu -- bash -c "apt update && apt install -y git curl python3 && git clone https://github.com/Lucy-Robotics/lucy ~/lucy && cd ~/lucy && python3 install.py --profile minimal"
-proot-distro login ubuntu -- bash -c 'echo "export PATH=\$HOME/.local/bin:\$PATH" >> ~/.bashrc'
-install -m755 $PREFIX/var/lib/proot-distro/containers/ubuntu/rootfs/root/lucy/modules/backends/hardware/android/lucy.sh $PREFIX/bin/lucy
+sh -c "$(curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer/android/install.sh)"
 ```
 
-Lucy runs in an Ubuntu container that Termux starts for it. The first install takes 10 to 30 minutes; `termux-wake-lock` keeps it going when the screen is off.
+[`installer/android/install.sh`](../installer/android/install.sh) installs an Ubuntu container in Termux, Lucy inside it, and the `lucy` command in Termux. It takes 10 to 30 minutes; it keeps the phone awake meanwhile.
 
 ## 3. Run
 
@@ -43,24 +38,14 @@ Android gives apps no `/dev/ttyACM0`: the arm's USB adapter is only reachable th
 You need a USB-C OTG adapter or cable, and the arm on its own power supply.
 
 1. Install the Termux:API app from its [GitHub releases](https://github.com/termux/termux-api/releases) (the `+github` APK). It must come from the same place as Termux, otherwise Android refuses to pair them. If Play Protect says **App blocked to protect your device**, tap **More details**, then **Install anyway**.
-2. Install Lucy with the hardware backend:
+2. Install Lucy with the hardware backend and the USB bridge:
 
    ```sh
-   proot-distro login ubuntu -- bash -c "cd ~/lucy && python3 install.py --profile default"
+   sh -c "$(curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer/android/install.sh)" lucy --hardware
    ```
 
-3. Build the USB bridge:
+3. Plug the arm in, then run `lucy`. The USB bridge follows the arm when you unplug and plug it back. Accept the USB permission prompt the first time, with **Always allow**.
 
-   ```sh
-   pkg install -y termux-api libusb clang
-   UBUNTU=$PREFIX/var/lib/proot-distro/containers/ubuntu/rootfs
-   ANDROID_DIR=$UBUNTU/root/lucy/modules/backends/hardware/android
-   clang -O2 -o $PREFIX/bin/usb_serial_bridge $ANDROID_DIR/usb_serial_bridge.c -lusb-1.0
-   install -m755 $ANDROID_DIR/lucy_usb_bridge.sh $PREFIX/bin/lucy_usb_bridge
-   ```
-
-4. Plug the arm in, then run `lucy`. It now also starts the bridge, which follows the arm when you unplug and plug it back, then opens Lucy in Ubuntu. Accept the USB permission prompt the first time, with **Always allow**.
-
-5. Start **Core**, **Hardware** and **Control Panel**, then open http://localhost:4004 in the phone's browser and take control.
+4. Start **Core**, **Hardware** and **Control Panel**, then open http://localhost:4004 in the phone's browser and take control.
 
 Next time: plug the arm in, open Termux and run `lucy`.

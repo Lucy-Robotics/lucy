@@ -1,0 +1,28 @@
+#!/data/data/com.termux/files/usr/bin/sh
+set -e
+profile=minimal
+[ "$1" = "--hardware" ] && profile=default
+branch=${LUCY_BRANCH:+-b $LUCY_BRANCH}
+rootfs=$PREFIX/var/lib/proot-distro/containers/ubuntu/rootfs
+android=$rootfs/root/lucy/modules/backends/hardware/android
+
+pkg update -y
+pkg install -y proot-distro
+termux-wake-lock
+[ -d "$rootfs" ] || proot-distro install ubuntu:24.04
+proot-distro login ubuntu -- bash -c "
+  set -e
+  apt update && apt install -y git curl python3
+  [ -d ~/lucy ] || git clone $branch https://github.com/Lucy-Robotics/lucy ~/lucy
+  cd ~/lucy && python3 install.py --profile $profile
+  grep -qs '.local/bin' ~/.bashrc || echo 'export PATH=\$HOME/.local/bin:\$PATH' >> ~/.bashrc
+"
+install -m755 "$android/lucy.sh" "$PREFIX/bin/lucy"
+
+if [ "$profile" = default ]; then
+  pkg install -y termux-api libusb clang
+  clang -O2 -o "$PREFIX/bin/usb_serial_bridge" "$android/usb_serial_bridge.c" -lusb-1.0
+  install -m755 "$android/lucy_usb_bridge.sh" "$PREFIX/bin/lucy_usb_bridge"
+fi
+
+echo "Lucy is installed. Run: lucy"
