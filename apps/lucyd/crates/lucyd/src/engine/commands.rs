@@ -9,7 +9,7 @@ use super::{Engine, InstanceEntry};
 use crate::graph::{closure, start_order};
 use crate::name::UnitName;
 use crate::plan::{running_dependents, stop_set};
-use crate::registry::{InstanceParams, Registry};
+use crate::registry::Registry;
 use crate::unit::UnitDef;
 
 /// Dedicated range for per-instance TCP ports allocated by lucyd (`%p`).
@@ -74,21 +74,22 @@ impl Engine {
             }
             (recorded, arg) => arg.or(recorded),
         };
-        // Gather the resources from the specs (the argument is known, the port is not
-        // allocated yet: `%p` in exec/ready must not be expanded at this point).
-        self.registry.set_instance_params(
-            &instance,
-            InstanceParams {
-                arg: effective_arg.clone(),
-                port: recorded.ports.first().copied(),
-            },
-        );
+        // Gather the resources from the specs, per unit (the argument is known, the
+        // ports are not allocated yet: `%p` in exec/ready must not expand here).
+        self.registry
+            .set_instance_arg(&instance, effective_arg.clone());
         let gathered = self
             .registry
             .resources_of(name)
             .map_err(|e| e.to_string())?;
-        let tcp_ports = gathered.tcp_ports;
-        let exclusive = gathered.exclusive;
+        let mut exclusive: Vec<String> = Vec::new();
+        for resources in gathered.values() {
+            for value in &resources.exclusive {
+                if !exclusive.contains(value) {
+                    exclusive.push(value.clone());
+                }
+            }
+        }
         for (other, entry) in &self.instances {
             if other == &instance {
                 continue;
@@ -101,33 +102,39 @@ impl Engine {
                 }
             }
         }
-        let ports = self.allocate_ports(&instance, tcp_ports, &recorded.ports)?;
+        // One port set per declaring unit; recorded ports are reused on relaunch.
+        let mut port_of = recorded.port_of.clone();
+        for (unit_key, resources) in &gathered {
+            let count = resources.tcp_ports as usize;
+            if count == 0 {
+                continue;
+            }
+            let ports = self.allocate_ports(&instance, count, port_of.get(unit_key).copied())?;
+            port_of.insert(unit_key.clone(), ports[0]);
+            for port in &ports {
+                self.registry.set_instance_port(unit_key, Some(*port));
+            }
+        }
         self.instances.insert(
             instance.clone(),
             InstanceEntry {
                 arg: effective_arg.clone(),
-                ports: ports.clone(),
+                port_of,
                 exclusive,
             },
         );
-        self.registry.set_instance_params(
-            &instance,
-            InstanceParams {
-                arg: effective_arg,
-                port: ports.first().copied(),
-            },
-        );
+        self.registry.set_instance_arg(&instance, effective_arg);
         Ok(())
     }
 
-    /// Allocates `count` tcp ports for the instance, preferring the recorded ones.
-    /// The bind check is best effort: the unit's own bind (and its `ready`) is the
-    /// source of truth.
+    /// Allocates `count` tcp ports for one unit of the instance, preferring the
+    /// recorded one. The bind check is best effort: the unit's own bind (and its
+    /// `ready`) is the source of truth.
     fn allocate_ports(
         &self,
         instance: &str,
-        count: u32,
-        preferred: &[u16],
+        count: usize,
+        preferred: Option<u16>,
     ) -> Result<Vec<u16>, String> {
         if count == 0 {
             return Ok(Vec::new());
@@ -136,28 +143,25 @@ impl Engine {
             .instances
             .iter()
             .filter(|(other, _)| *other != instance)
-            .flat_map(|(_, entry)| entry.ports.iter().copied())
+            .flat_map(|(_, entry)| entry.ports())
             .collect();
         let mut ports: Vec<u16> = Vec::new();
-        // Recorded ports are trusted (they were ours; on relaunch the leftover
+        // The recorded port is trusted (it was ours; on relaunch the leftover
         // process was just reaped). Fresh ports are probed before being handed out.
-        for port in preferred {
-            if ports.len() == count as usize {
-                break;
-            }
-            if PORT_RANGE.contains(port) && !taken.contains(port) && !ports.contains(port) {
-                ports.push(*port);
+        if let Some(port) = preferred {
+            if PORT_RANGE.contains(&port) && !taken.contains(&port) {
+                ports.push(port);
             }
         }
         for port in PORT_RANGE {
-            if ports.len() == count as usize {
+            if ports.len() == count {
                 break;
             }
             if !taken.contains(&port) && !ports.contains(&port) && port_free(port) {
                 ports.push(port);
             }
         }
-        if ports.len() < count as usize {
+        if ports.len() < count {
             return Err(format!(
                 "no free tcp port in {PORT_RANGE:?} for instance `{instance}`"
             ));
@@ -180,9 +184,11 @@ impl Engine {
             .cloned()
             .collect();
         for instance in released {
-            self.instances.remove(&instance);
-            self.registry
-                .set_instance_params(&instance, InstanceParams::default());
+            let entry = self.instances.remove(&instance).unwrap_or_default();
+            self.registry.set_instance_arg(&instance, None);
+            for unit_key in entry.port_of.keys() {
+                self.registry.set_instance_port(unit_key, None);
+            }
         }
     }
 
@@ -211,7 +217,7 @@ impl Engine {
                 Some(InstanceSnapshot {
                     instance: instance.clone(),
                     arg: entry.arg.clone(),
-                    ports: entry.ports.clone(),
+                    port_of: entry.port_of.clone(),
                     exclusive: entry.exclusive.clone(),
                     units,
                 })
@@ -240,17 +246,15 @@ impl Engine {
                 entry.instance.clone(),
                 InstanceEntry {
                     arg: entry.arg.clone(),
-                    ports: entry.ports.clone(),
+                    port_of: entry.port_of.clone(),
                     exclusive: entry.exclusive.clone(),
                 },
             );
-            self.registry.set_instance_params(
-                &entry.instance,
-                InstanceParams {
-                    arg: entry.arg.clone(),
-                    port: entry.ports.first().copied(),
-                },
-            );
+            self.registry
+                .set_instance_arg(&entry.instance, entry.arg.clone());
+            for (unit_key, port) in &entry.port_of {
+                self.registry.set_instance_port(unit_key, Some(*port));
+            }
             for unit in &entry.units {
                 if let Err(error) = self.start(&unit.name, entry.arg.clone()) {
                     tracing::warn!("cannot relaunch `{}`: {error}", unit.name);
@@ -287,13 +291,10 @@ impl Engine {
         // instances keep their `%a` and `%p` when units are rebuilt from the bare name.
         let entries = self.instances.clone();
         for (instance, entry) in entries {
-            self.registry.set_instance_params(
-                &instance,
-                InstanceParams {
-                    arg: entry.arg,
-                    port: entry.ports.first().copied(),
-                },
-            );
+            self.registry.set_instance_arg(&instance, entry.arg);
+            for (unit_key, port) in entry.port_of {
+                self.registry.set_instance_port(&unit_key, Some(port));
+            }
         }
         let idle: Vec<String> = self
             .units
