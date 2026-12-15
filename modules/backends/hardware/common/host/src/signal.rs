@@ -8,20 +8,18 @@ extern "C" fn request_stop(sig: libc::c_int) {
     unsafe { libc::signal(sig, request_stop as *const () as libc::sighandler_t) };
 }
 
+#[cfg(unix)]
+mod posix;
+#[cfg(unix)]
+use posix::{STOP_SIGNALS, prepare};
 #[cfg(windows)]
-const SIGBREAK: libc::c_int = 21;
+mod windows;
+#[cfg(windows)]
+use windows::{STOP_SIGNALS, prepare};
 
 pub fn install_stop_handler() {
-    #[cfg(unix)]
-    let signals = [libc::SIGINT, libc::SIGTERM, libc::SIGHUP, libc::SIGQUIT];
-    #[cfg(windows)]
-    let signals = [libc::SIGINT, libc::SIGTERM, SIGBREAK];
-    // Its own process group turns Ctrl+C off, and Lucy.exe stops the stack with Ctrl+C.
-    #[cfg(windows)]
-    unsafe {
-        windows_sys::Win32::System::Console::SetConsoleCtrlHandler(None, 0);
-    }
-    for sig in signals {
+    prepare();
+    for &sig in STOP_SIGNALS {
         let prev = unsafe { libc::signal(sig, request_stop as *const () as libc::sighandler_t) };
         if prev == libc::SIG_IGN {
             unsafe { libc::signal(sig, libc::SIG_IGN) };
