@@ -112,7 +112,7 @@ if(BUILD_TESTING)
     ament_cmake_cpplint
   )
   # uncrustify/cppcheck are often missing or flaky on RoboStack macOS/Windows;
-  # Linux CI (lucy_ws scripts/ci_colcon_test.sh) runs the remaining linters.
+  # Linux CI (.github/scripts/ci_colcon_test.sh) runs the remaining linters.
   if(APPLE OR WIN32)
     list(APPEND AMENT_LINT_AUTO_EXCLUDE
       ament_cmake_uncrustify
@@ -124,7 +124,7 @@ if(BUILD_TESTING)
 
   # RoboStack macOS: gtest_vendor sources pick up mismatched gtest headers from
   # $CONDA_PREFIX/include (TestInfo API drift). GTests are enabled on Linux only;
-  # lucy_ws CI (scripts/ci_colcon_test.sh on linux-64) runs them. Re-enable on
+  # CI (.github/scripts/ci_colcon_test.sh on linux-64) runs them. Re-enable on
   # APPLE when RoboStack ships consistent gtest headers across platforms.
   if(NOT APPLE)
     find_package(ament_cmake_gtest REQUIRED)

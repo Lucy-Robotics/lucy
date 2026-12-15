@@ -9,8 +9,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-WORKSPACE_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-SOURCE_DIR="${WORKSPACE_ROOT}/config/udev"
+SOURCE_DIR="$(cd "$SCRIPT_DIR/../udev" && pwd)"
 TARGET_DIR="/etc/udev/rules.d"
 
 if [[ "$(uname -s)" != "Linux" ]]; then

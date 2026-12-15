@@ -1,8 +1,8 @@
 # Build a firmware crate with cargo from colcon (ament_cmake).
 #
 # cargo comes from the Pixi env (`pixi run firmware-setup` installs rustup under
-# $CONDA_PREFIX/cargo and $CONDA_PREFIX/rustup, the layout lucy_ws's
-# scripts/firmware_cargo_env.py defines) or from CARGO_HOME / PATH.
+# $CONDA_PREFIX/cargo and $CONDA_PREFIX/rustup, the layout
+# hardware scripts/firmware_cargo_env.py defines) or from CARGO_HOME / PATH.
 # Without cargo the package is skipped with a warning so the rest of the
 # workspace still builds; it installs nothing, so `ros2 run` reports it missing.
 function(lucy_cargo_firmware)

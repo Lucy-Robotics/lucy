@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import scripts.firmware_flash_mega as mega  # noqa: E402
+import firmware_flash_mega as mega  # noqa: E402
 
 
 def _ports(monkeypatch, *ports):

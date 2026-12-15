@@ -146,7 +146,7 @@ jobs:
       - name: "Linux/macOS: launcher tmux smoke"
         if: runner.os != 'Windows'
         shell: bash
-        run: bash workspace/scripts/ci_tmux_launcher_smoke.sh
+        run: bash .github/scripts/ci_tmux_launcher_smoke.sh
 
       # The smoke above answers "did the processes start". This asks whether the
       # graph they formed is one the control panel and RViz can actually use.

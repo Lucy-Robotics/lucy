@@ -17,7 +17,7 @@ log = get_logger()
 
 RP2040_PACKAGE = "lucy_rp2040"
 UF2_DIR = (
-    Path(__file__).resolve().parents[2]
+    Path(__file__).resolve().parents[4]
     / "install"
     / RP2040_PACKAGE
     / "share"

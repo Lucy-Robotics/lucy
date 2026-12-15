@@ -1,8 +1,8 @@
 """Every repo-root constant must point at the directory holding pixi.toml.
 
-Scripts sit one or two levels below the repo root (installer/, launcher/scripts/,
-workspace/scripts/), so a root computed with one parent too few lands in a
-subfolder and silently misses install/, .env, .pixi/.
+Scripts sit one to four levels below the repo root (installer/, launcher/scripts/,
+.github/scripts/, modules/backends/hardware/scripts/), so a root computed with one parent
+too few lands in a subfolder and silently misses install/, .env, .pixi/.
 """
 
 import importlib.util
@@ -16,8 +16,9 @@ import pytest
 REPO = Path(__file__).resolve().parents[2]
 INSTALLER = REPO / "installer"
 LAUNCH_SCRIPTS = REPO / "launcher" / "scripts"
-WORKSPACE_SCRIPTS = REPO / "workspace" / "scripts"
-for p in (str(REPO), str(INSTALLER), str(WORKSPACE_SCRIPTS)):
+CI_SCRIPTS = REPO / ".github" / "scripts"
+HW_SCRIPTS = REPO / "modules" / "backends" / "hardware" / "scripts"
+for p in (str(REPO), str(INSTALLER), str(CI_SCRIPTS), str(HW_SCRIPTS)):
     if p not in sys.path:
         sys.path.insert(0, p)
 
@@ -36,11 +37,11 @@ def _python_roots():
     yield "install.ROOT", install.ROOT
     yield "launcher.constants.REPO_ROOT", constants.REPO_ROOT
     for path in (INSTALLER / "clean.py", INSTALLER / "pixi_colcon_build.py", LAUNCH_SCRIPTS / "pixi_lucy_launch.py",
-                 WORKSPACE_SCRIPTS / "ci_colcon_test.py", WORKSPACE_SCRIPTS / "ci_stack.py",
-                 WORKSPACE_SCRIPTS / "ci_core_bringup_test.py"):
+                 CI_SCRIPTS / "ci_colcon_test.py", CI_SCRIPTS / "ci_stack.py",
+                 CI_SCRIPTS / "ci_core_bringup_test.py"):
         yield f"{path.name} ROOT", _script(path).ROOT
-    yield "firmware_flash_mega.WORKSPACE_ROOT", _script(WORKSPACE_SCRIPTS / "firmware_flash_mega.py").WORKSPACE_ROOT
-    yield "firmware_flash.UF2_DIR", _script(WORKSPACE_SCRIPTS / "firmware_flash.py").UF2_DIR.parents[4]
+    yield "firmware_flash_mega.WORKSPACE_ROOT", _script(HW_SCRIPTS / "firmware_flash_mega.py").WORKSPACE_ROOT
+    yield "firmware_flash.UF2_DIR", _script(HW_SCRIPTS / "firmware_flash.py").UF2_DIR.parents[4]
     yield "macos.warm_up root", (INSTALLER / "macos" / "warm_up.py").resolve().parents[2]
 
 
@@ -56,7 +57,7 @@ def test_launcher_root_holds_its_config_and_sits_in_the_repo_root():
 
 @pytest.mark.skipif(sys.platform == "win32", reason="bash scripts")
 @pytest.mark.parametrize("script,var", [
-    (WORKSPACE_SCRIPTS / "ci_colcon_test.sh", "ROOT"), (WORKSPACE_SCRIPTS / "ci_tmux_launcher_smoke.sh", "ROOT"),
+    (CI_SCRIPTS / "ci_colcon_test.sh", "ROOT"), (CI_SCRIPTS / "ci_tmux_launcher_smoke.sh", "ROOT"),
     (LAUNCH_SCRIPTS / "nix_gl_env.sh", "ROOT"), (LAUNCH_SCRIPTS / "pixi_dev_shell.sh", "ROOT"),
     (LAUNCH_SCRIPTS / "pixi_gui_launch.sh", "ROOT"), (LAUNCH_SCRIPTS / "pixi_lucy_launch.sh", "ROOT"),
     (INSTALLER / "macos" / "link_workspace_libs.sh", "WS"), (LAUNCH_SCRIPTS / "detect_jetson.sh", "_LUCY_WS_ROOT"),

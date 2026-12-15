@@ -36,8 +36,7 @@ LUCY_USB_IDS: tuple[tuple[str, str, str], ...] = (
     ("2341", "0042", "Arduino Mega 2560"),
 )
 
-WORKSPACE_ROOT = Path(__file__).resolve().parents[1]
-UDEV_SOURCE_DIR = WORKSPACE_ROOT / "config" / "udev"
+UDEV_SOURCE_DIR = Path(__file__).resolve().parents[1] / "udev"  # the hardware module folder
 UDEV_TARGET_DIR = Path("/etc/udev/rules.d")
 OBSOLETE_RULE = UDEV_TARGET_DIR / "99-lucy-rp2040.rules"
 
