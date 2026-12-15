@@ -4,8 +4,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parent
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(ROOT))
 
 import install  # noqa: E402
 
@@ -26,7 +27,7 @@ def test_lucy_exe_installs_the_same_pixi_version():
 
 
 def test_the_manual_install_hints_name_the_same_pixi_version():
-    for hint in ("workspace/launch_lucy.sh", "docs/pixi_setup.md"):
+    for hint in ("launch_lucy.sh", "docs/pixi_setup.md"):
         assert f"PIXI_VERSION={install.PIXI_VERSION} bash" in (REPO / hint).read_text(), hint
 
 

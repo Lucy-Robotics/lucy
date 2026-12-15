@@ -299,7 +299,7 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y libegl-mesa0 libgl1-mesa-dri
 
       - name: install.py (Pixi environment only)
-        run: python3 workspace/install.py --skip-build
+        run: python3 install.py --skip-build
 
       - name: Firmware toolchain
         run: pixi run -e full firmware-setup
