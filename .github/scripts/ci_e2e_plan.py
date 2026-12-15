@@ -15,6 +15,7 @@ from module_selection import ROOT, catalog, resolve
 
 MINIMAL_E2E = ["core", "cli", "poses", "random", "sensors", "teleop_hand", "inmoov_urdf", "so_arm101_urdf"]
 DEFAULT_ROBOT = "so_arm101_urdf"
+PANEL_E2E_ADDONS = ["poses"]
 IGNORED_DIRS = ("docs/", "apps/")
 RUNNERS = {
     "linux": "ubuntu-latest",
@@ -49,7 +50,7 @@ def module_jobs(tested: Iterable[str], cat: dict, root: Path = ROOT) -> list:
     for m in cat["modules"]:
         if m["id"] not in set(tested) or not m.get("e2e"):
             continue
-        modules = resolve([m["id"], DEFAULT_ROBOT], cat)
+        modules = resolve([m["id"], *PANEL_E2E_ADDONS, DEFAULT_ROBOT], cat)
         for platform in m["e2e"]["platforms"]:
             jobs.append({
                 "name": f"{m['id']} ({platform})",
@@ -71,7 +72,7 @@ def plan(paths: Iterable[str], cat: dict, root: Path = ROOT) -> dict:
     robots = [mid for mid in e2e if mid in robot_ids] or [DEFAULT_ROBOT]
     return {
         "run": bool(e2e),
-        "modules": resolve(e2e + robots, cat) if e2e else [],
+        "modules": resolve(e2e + PANEL_E2E_ADDONS + robots, cat) if e2e else [],
         "robots": robots if e2e else [],
         "module_e2e": module_jobs(tested, cat, root),
     }
