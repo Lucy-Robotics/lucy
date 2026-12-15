@@ -41,6 +41,7 @@ Closing the window by any route (✕, Alt+F4, Exit, logoff) stops everything Luc
 Every child runs inside a Windows Job Object with *kill on close*, so even if Lucy.exe crashes or is killed, Windows ends the whole tree.
 
 ## Windows differences from Linux
+- **The hardware backend drives USB servo arms (SO-101) only.** The host bridge shares memory with ros2_control through a named file mapping, and calibration reaches it through the `\\.\pipe\lucy-<node>` named pipe. Microcontroller firmwares (`rp2040`, Arduino Mega) are not built on Windows.
 - **The Gazebo backend (`gazebo`, `headless`) is unavailable.** `launcher/scripts/pixi_lucy_launch.py` does not support it on Windows.
 - Core runs through `pixi run python launcher/scripts/pixi_lucy_launch.py`. The robot modifier is passed as `LUCY_ROBOT_PACKAGE`.
 - POSIX readiness checks are translated:

@@ -57,7 +57,7 @@ Download `Lucy.exe` from the [releases](https://github.com/Lucy-Robotics/lucy/re
 
 Keep the clone in a path **without spaces**: Pixi console scripts (colcon, pytest, ROS 2 nodes) cannot start from one.
 
-Windows is **visualisation only** for now: nothing reaches the hardware, and the Gazebo backend refuses to start, because ros2_control crashes on Windows ([pal_statistics#27](https://github.com/pal-robotics/pal_statistics/issues/27)). Without Lucy.exe, `python Lucy.py` installs and then lists the `pixi run` tasks to start in separate terminals.
+On Windows the hardware backend drives a USB SO-101 (calibration included); the Gazebo backend refuses to start there ([pal_statistics#27](https://github.com/pal-robotics/pal_statistics/issues/27)), and microcontroller firmwares are built and flashed from Linux or macOS. Without Lucy.exe, `python Lucy.py` installs and then lists the `pixi run` tasks to start in separate terminals.
 
 ## The Control Center
 
