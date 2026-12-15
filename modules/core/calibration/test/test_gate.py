@@ -1,5 +1,6 @@
 from lucy_calibration.firmware_client import FirmwareUnreachable
 from lucy_calibration.gate import ControlGate
+from lucy_calibration.gate import gate_due
 from lucy_calibration.identity import Identity
 from lucy_calibration.session import IDLE
 
@@ -144,3 +145,18 @@ def test_update_acquires_the_lock_when_control_is_not_allowed():
 
     assert lock.acquired == 1
     assert lock.released == 0
+
+
+def test_gate_checks_every_second_while_the_arm_is_blocked():
+    assert [p for p in range(1, 61) if gate_due(p, control_allowed=False)] == [
+        1,
+        11,
+        21,
+        31,
+        41,
+        51,
+    ]
+
+
+def test_gate_checks_every_five_seconds_while_the_arm_may_be_driven():
+    assert [p for p in range(1, 61) if gate_due(p, control_allowed=True)] == [1, 51]
