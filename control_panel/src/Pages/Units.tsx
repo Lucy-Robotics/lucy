@@ -21,7 +21,7 @@ import {
     initialUnitsView,
     type UnitsView,
 } from '../Services/lucyd/store.ts';
-import { startRobot, stopRobot } from '../Services/lucyd/instances.ts';
+import { robotTemplateOf, startRobot, stopRobot } from '../Services/lucyd/instances.ts';
 import { useRobotInstances } from '../hooks/useRobotInstances.ts';
 import type { ActiveState, TimerDetail, UnitDetail } from '../Services/lucyd/types.ts';
 
@@ -274,11 +274,15 @@ export const UnitsPage: React.FC = () => {
                     />
                     <Button
                         size="small"
-                        disabled={!robots.selected || !client}
+                        disabled={!robots.selected || !client || !robotTemplateOf(view.modules, robots.selected)}
                         onClick={async () => {
                             const instance = robots.selected!;
-                            const template = robots.templates[0]?.template;
-                            if (!client || !template) return;
+                            const template = robotTemplateOf(view.modules, instance);
+                            if (!client) return;
+                            if (!template) {
+                                setRobotError(`no *.robot@${instance} unit found for this instance`);
+                                return;
+                            }
                             try {
                                 await stopRobot(client, template, instance);
                                 await robots.refresh();

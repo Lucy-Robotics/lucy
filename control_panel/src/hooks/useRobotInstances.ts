@@ -3,11 +3,11 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LucydClient } from '../Services/lucyd/client.ts';
 import { fetchInstances, robotModules, robotTemplates, rosbridgePort, rosbridgeWsUrl } from '../Services/lucyd/instances.ts';
 import type { InstanceInfo, ModuleInfo } from '../Services/lucyd/types.ts';
-import { RosBridgeService } from '../Services/ros/ros.service.ts';
+import { getDefaultRosUrl, RosBridgeService } from '../Services/ros/ros.service.ts';
 
 export interface RobotInstances {
     instances: InstanceInfo[];
@@ -22,8 +22,9 @@ export interface RobotInstances {
 /**
  * Multi-robot state for the panel: the running lucyd instances and the
  * selected one. Selecting an instance points the ROS bridge service at that
- * instance's rosbridge (`ws://<host>:<port>`); with no selection the panel
- * keeps its legacy default rosbridge URL.
+ * instance's rosbridge (through the `/rosbridge-port/<port>` proxy), without
+ * remembering it; with no selection (or once the instance is gone) the panel goes
+ * back to its default rosbridge URL.
  */
 export function useRobotInstances(client: LucydClient | null, connected: boolean, modules: ModuleInfo[]): RobotInstances {
     const [instances, setInstances] = useState<InstanceInfo[]>([]);
@@ -53,14 +54,30 @@ export function useRobotInstances(client: LucydClient | null, connected: boolean
         }
     }, [instances, selected]);
 
-    // Point the ROS bridge at the selected instance's rosbridge.
+    // Depend on the port, not on the whole list: refreshing the instances must not
+    // reconnect the bridge when nothing changed.
+    const port = useMemo(() => (selected ? rosbridgePort(instances, selected) : undefined), [instances, selected]);
+    const onInstance = useRef(false);
+
+    // Point the ROS bridge at the selected instance's rosbridge, and back to the
+    // default one when there is none any more.
     useEffect(() => {
-        if (!selected) return;
-        const port = rosbridgePort(instances, selected);
+        let cancelled = false;
+        const bridge = RosBridgeService.getInstance();
+        const report = (err: unknown) => {
+            if (!cancelled) setError(err instanceof Error ? err.message : String(err));
+        };
         if (port !== undefined) {
-            void RosBridgeService.getInstance().connect(rosbridgeWsUrl(port)).catch(() => undefined);
+            onInstance.current = true;
+            bridge.connect(rosbridgeWsUrl(port), { persist: false }).catch(report);
+        } else if (onInstance.current) {
+            onInstance.current = false;
+            bridge.connect(getDefaultRosUrl()).catch(report);
         }
-    }, [selected, instances]);
+        return () => {
+            cancelled = true;
+        };
+    }, [port]);
 
     return {
         instances,
