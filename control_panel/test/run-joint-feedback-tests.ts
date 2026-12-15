@@ -19,9 +19,9 @@ const joint = (overrides: Partial<JointControlState> = {}): JointControlState =>
     ...overrides,
 });
 
-const NOBODY = { nobodyControls: true, holdsControl: false };
-const SOMEONE_ELSE = { nobodyControls: false, holdsControl: false };
-const ME = { nobodyControls: false, holdsControl: true };
+const NOBODY = { nobodyControls: true };
+const SOMEONE_ELSE = { nobodyControls: false };
+const ME = { nobodyControls: false };
 
 function sliderFollowsTheEncoderWhenNobodyControls() {
     const moved = withEncoderFeedback(joint(), 2, NOBODY);
@@ -42,9 +42,9 @@ function sliderIsLeftToTheCommandStreamWhenAnotherClientControls() {
     assert.equal(moved.actualValue, 2);
 }
 
-function firstFeedbackSeedsTheSliderUnlessThisPanelControls() {
+function firstFeedbackSeedsTheSliderEvenWhileThisPanelControls() {
     assert.equal(withEncoderFeedback(joint({ actualValue: undefined }), 2, SOMEONE_ELSE).currentValue, 2);
-    assert.equal(withEncoderFeedback(joint({ actualValue: undefined }), 2, ME).currentValue, 1);
+    assert.equal(withEncoderFeedback(joint({ actualValue: undefined }), 2, ME).currentValue, 2, 'a page opened while I hold control must not send its rest pose');
 }
 
 function sliderCatchesUpWhenControlEndsOnAStillArm() {
@@ -86,7 +86,7 @@ const checks = [
     sliderFollowsTheEncoderWhenNobodyControls,
     sliderKeepsItsTargetWhileThisPanelControls,
     sliderIsLeftToTheCommandStreamWhenAnotherClientControls,
-    firstFeedbackSeedsTheSliderUnlessThisPanelControls,
+    firstFeedbackSeedsTheSliderEvenWhileThisPanelControls,
     sliderCatchesUpWhenControlEndsOnAStillArm,
     encoderNoiseKeepsTheSameJoint,
     oneServoTickOfNoiseKeepsTheSameJoint,
