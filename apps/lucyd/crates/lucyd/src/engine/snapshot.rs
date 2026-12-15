@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -18,8 +19,9 @@ pub struct InstanceSnapshot {
     pub instance: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub arg: Option<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub ports: Vec<u16>,
+    /// unit key (`module.unit@instance`) → allocated tcp port.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub port_of: BTreeMap<String, u16>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub exclusive: Vec<String>,
     pub units: Vec<SnapshotUnit>,

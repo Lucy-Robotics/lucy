@@ -27,8 +27,15 @@ type ReplySender = oneshot::Sender<Result<Reply, String>>;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InstanceEntry {
     pub arg: Option<String>,
-    pub ports: Vec<u16>,
+    /// unit key (`module.unit@instance`) → allocated tcp port (`%p` of that unit).
+    pub port_of: BTreeMap<String, u16>,
     pub exclusive: Vec<String>,
+}
+
+impl InstanceEntry {
+    pub fn ports(&self) -> Vec<u16> {
+        self.port_of.values().copied().collect()
+    }
 }
 
 pub enum Input {
