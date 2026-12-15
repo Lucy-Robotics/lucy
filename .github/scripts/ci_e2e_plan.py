@@ -19,6 +19,7 @@ from module_selection import ROOT, catalog, resolve
 MINIMAL_E2E = ["core", "cli", "poses", "random", "reset", "sensors", "teleop_hand", "inmoov_urdf", "so_arm101_urdf"]
 DEFAULT_ROBOT = "so_arm101_urdf"
 PANEL_E2E_ADDONS = ["poses", "reset"]
+PANEL = "control_panel"
 MINIMAL_BACKEND = "emulator"
 IGNORED_DIRS = ("docs/", "apps/")
 IGNORED_NAMES = (".gitignore", "LICENSE", "codecov.yml", "dependabot.yml")
@@ -77,6 +78,8 @@ def plan(paths: Iterable[str], cat: dict, root: Path = ROOT, everything: bool = 
     ids = [m["id"] for m in cat["modules"]]
     touched = None if everything else touched_modules(paths, root)
     tested = set(ids) if touched is None else {mid for mid in ids if touched & set(resolve([mid], cat))}
+    if touched is not None and PANEL in touched:
+        tested = set(ids)
     if touched is not None and MINIMAL_BACKEND in touched:
         tested |= set(MINIMAL_E2E)
     e2e = [mid for mid in MINIMAL_E2E if mid in tested]

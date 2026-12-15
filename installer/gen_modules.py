@@ -3,7 +3,7 @@
 from the module manifests.
 
 A folder holding a module.toml is a module: the folder names it, the folder above gives its type
-(modules/core/ is the one module without a type folder), and its package.xml, README or Cargo.toml describes it.
+(modules/core/ and control_panel/ are the modules without a type folder), and its package.xml, README or Cargo.toml describes it.
 A module inside another module's folder requires it. In module.toml, `requires = [...]` lists the
 modules it needs besides core, `[when.<module>] requires = [...]` what it needs once that module
 is installed too, and the `[pixi...]` tables (system packages, tasks, activation) are copied into
@@ -39,6 +39,7 @@ SOLVE_GROUP = "lucy"
 API_FIELDS = {"topic": {"name", "type", "access", "control"}, "service": {"name", "type"},
               "action": {"name", "type"}, "stream": {"kind", "name", "type"}}
 TOPIC_ACCESS = {"subscribe", "publish", "both"}
+SINGLETONS = {"modules/core": "core", "control_panel": "panel"}  # modules with no type folder
 TYPES = {"backends": "backend", "firmwares": "firmware", "drivers": "driver", "addons": "addon", "robots": "robot"}
 
 
@@ -65,10 +66,10 @@ def module_folders(root: Path) -> dict[str, tuple[str, Path]]:
         if "module.toml" not in filenames:
             continue
         folder = Path(dirpath)
-        module_type = "core" if folder == root / "modules" / "core" else TYPES.get(folder.parent.name)
+        module_type = SINGLETONS.get(folder.relative_to(root).as_posix()) or TYPES.get(folder.parent.name)
         where = folder.relative_to(root).as_posix()
         if module_type is None or folder == root:
-            raise SystemExit(f"{where}/module.toml: a module is modules/core/ or sits in a folder named {', '.join(TYPES)}")
+            raise SystemExit(f"{where}/module.toml: a module is modules/core/ or control_panel/ or sits in a folder named {', '.join(TYPES)}")
         if folder.name in found:
             raise SystemExit(f"{where}: another module is already named {folder.name}")
         found[folder.name] = (module_type, folder)
@@ -89,7 +90,7 @@ def description(folder: Path, mine: list[Path]) -> str:
             return " ".join(found.group(1).split())
     for readme in sorted(folder.glob("[Rr][Ee][Aa][Dd][Mm][Ee].md")):
         lines = [line.strip() for line in readme.read_text(encoding="utf-8").splitlines()]
-        return next((line for line in lines if line and not line.startswith("#")), "")
+        return next((line for line in lines if line and not line.startswith(("#", "<!--", "[!["))), "")
     cargo = folder / "Cargo.toml"
     return tomllib.loads(cargo.read_text(encoding="utf-8")).get("package", {}).get("description", "") if cargo.is_file() else ""
 
@@ -136,7 +137,7 @@ def load_manifests(root: Path) -> list[dict]:
     orphans = sorted(name for d, name in packages.items() if owner[d] is None)
     if orphans:
         raise SystemExit(f"ROS packages outside every module: {orphans}. Move them into a module folder.")
-    order = ["core", *TYPES.values()]
+    order = ["core", "panel", *TYPES.values()]
     return sorted(modules, key=lambda m: (order.index(m["module_type"]), m["id"]))
 
 

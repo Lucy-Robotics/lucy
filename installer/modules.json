@@ -204,6 +204,23 @@
       "path": "modules/core"
     },
     {
+      "id": "control_panel",
+      "name": "control_panel",
+      "description": "Control panel of the robot, in the browser.",
+      "module_type": "panel",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {},
+      "path": "control_panel"
+    },
+    {
       "id": "emulator",
       "name": "emulator",
       "description": "Robot joints that follow the commands, without hardware.",
@@ -928,6 +945,7 @@
     ],
     "full": [
       "core",
+      "control_panel",
       "emulator",
       "gazebo",
       "hardware",
