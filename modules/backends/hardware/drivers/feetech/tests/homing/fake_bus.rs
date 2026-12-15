@@ -152,9 +152,12 @@ impl FakeBus {
         self.servos.get_mut(&id).unwrap()
     }
 
-    fn reply(&mut self, id: u8, value: u16) {
-        let [l, h] = value.to_le_bytes();
-        let body = [id, 4, 0, l, h];
+    fn reply(&mut self, id: u8, value: u16, length: usize) {
+        let mut params = vec![0u8; length];
+        let n = length.min(2);
+        params[..n].copy_from_slice(&value.to_le_bytes()[..n]);
+        let mut body = vec![id, length as u8 + 2, 0];
+        body.extend(params);
         let sum = body.iter().fold(0u8, |acc, &x| acc.wrapping_add(x));
         self.rx.extend([0xFF, 0xFF]);
         self.rx.extend(body);
@@ -201,7 +204,7 @@ impl SerialChannel for FakeBus {
                     } else {
                         value
                     };
-                    self.reply(id, value);
+                    self.reply(id, value, length);
                 }
             }
             other => panic!("unexpected instruction {other:#x}"),

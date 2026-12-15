@@ -7,6 +7,9 @@ use firmware_core::utils::map_range;
 
 /// Shared with `homing`: `read_position_tracked` and `read_present_ticks` both read it.
 pub(super) const REG_PRESENT_POSITION: u8 = 0x38;
+/// Present_Position and Present_Speed: no other read is 4 bytes long, so a late reply to
+/// another request can never be parsed as a position (replies carry no register).
+pub(super) const POSITION_READ_LEN: u8 = 4;
 
 impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
     pub fn read_temperature(
@@ -161,13 +164,13 @@ impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
             return Err(FeetechBusError::OutOfLimits);
         }
 
-        self.request_sync_read(bus, REG_PRESENT_POSITION, 2)?;
+        self.request_sync_read(bus, REG_PRESENT_POSITION, POSITION_READ_LEN)?;
 
         let servos = &self.config.servos;
-        read_replies_tracked(bus, self.config, seen, |i, params: &[u8; 2]| {
+        read_replies_tracked(bus, self.config, seen, |i, params: &[u8; 4]| {
             let cfg = &servos[i];
             state[i].position = map_range(
-                u16::from_le_bytes(*params) as f32,
+                u16::from_le_bytes([params[0], params[1]]) as f32,
                 cfg.min_pulse as f32,
                 cfg.max_pulse as f32,
                 0f32,
