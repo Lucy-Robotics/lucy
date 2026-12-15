@@ -159,6 +159,11 @@ ros-jazzy-xacro = "*"
 ros-jazzy-joint-state-publisher = "*"
 pyyaml = "*"
 jinja2 = "*"
+# Multi-robot (plan-multi-robot.md, phase 0.1): per-instance rmw_zenoh router.
+# Installed but NOT the default RMW: lucyd units select it per instance via env
+# RMW_IMPLEMENTATION=rmw_zenoh_cpp. Pinned to the latest robostack-jazzy build (0.2.13,
+# linux-64/linux-aarch64/osx-64/osx-arm64/win-64); ships the rmw_zenohd router binary.
+ros-jazzy-rmw-zenoh-cpp = "0.2.13"
 
 # RealSense is not a Pixi dependency. Build it locally when needed:
 #   ./installer/build_local_realsense.sh  (or LUCY_BUILD_REALSENSE=1 python3 install.py)
