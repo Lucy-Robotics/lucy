@@ -197,8 +197,10 @@ impl Registry {
                     })
             };
             if let Some(declared) = &spec.resources {
-                let mut resources = Resources::default();
-                resources.tcp_ports = declared.tcp_ports.unwrap_or(0);
+                let mut resources = Resources {
+                    tcp_ports: declared.tcp_ports.unwrap_or(0),
+                    ..Resources::default()
+                };
                 for value in &declared.exclusive {
                     let expanded = expand(value)?;
                     if !resources.exclusive.contains(&expanded) {
