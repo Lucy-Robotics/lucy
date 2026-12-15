@@ -25,9 +25,16 @@ export function lucydWebSocketUrl(): string {
 /** The only transport in production: a WebSocket through the Vite proxy. */
 export class WebSocketTransport implements LucydTransport {
     private socket: WebSocket;
+    /** Messages sent while the socket is still CONNECTING, flushed on open. */
+    private queue: string[] = [];
 
     constructor(url: string = lucydWebSocketUrl()) {
         this.socket = new WebSocket(url);
+        this.socket.onopen = () => {
+            const queued = this.queue;
+            this.queue = [];
+            for (const text of queued) this.socket.send(text);
+        };
         this.socket.onmessage = (event: MessageEvent) => {
             for (const callback of this.messageCallbacks) {
                 let message: ServerMessage;
@@ -48,9 +55,13 @@ export class WebSocketTransport implements LucydTransport {
     private closeCallbacks: (() => void)[] = [];
 
     send(message: ClientRequest): void {
+        const text = JSON.stringify(message);
         if (this.socket.readyState === WebSocket.OPEN) {
-            this.socket.send(JSON.stringify(message));
+            this.socket.send(text);
+        } else if (this.socket.readyState === WebSocket.CONNECTING) {
+            this.queue.push(text);
         }
+        // CLOSING/CLOSED: drop, the close handler drives the reconnection.
     }
 
     onMessage(callback: (message: ServerMessage) => void): void {
