@@ -520,7 +520,6 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
             ["LUCY_PIXI_AUTO_UPGRADE"] = "1",
             ["LUCY_MSVC_AUTO_INSTALL"] = "1",
             ["GIT_TERMINAL_PROMPT"] = "0", // stdin is closed: never wait for a password
-            [FirmwareToolchain.SkipEnv] = "1", // done afterwards by SetupFirmwareAsync
         };
         var env = ws.CreateEnvironment(extra);
         LogLine($"> {python.Path} {string.Join(" ", args)}");

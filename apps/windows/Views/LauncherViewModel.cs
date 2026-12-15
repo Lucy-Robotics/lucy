@@ -258,7 +258,6 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
             ["LUCY_PIXI_AUTO_UPGRADE"] = "1",
             ["LUCY_MSVC_AUTO_INSTALL"] = "1",
             ["GIT_TERMINAL_PROMPT"] = "0",
-            [FirmwareToolchain.SkipEnv] = "1",
         }));
         if (FirmwareToolchain.IsUsedBy(Workspace) && ManagedProcess.CtrlCHelper is string lucyExe)
         {
@@ -286,7 +285,6 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
             (python.Path!, new[] { Workspace.InstallScript, "build-only" }, new Dictionary<string, string>
             {
                 ["LUCY_PIXI_AUTO_UPGRADE"] = "1",
-                [FirmwareToolchain.SkipEnv] = "1",
             }),
         });
         ShowMessage(ok ? "Rebuild complete." : "Rebuild failed — see the Rebuild tab.", !ok);
