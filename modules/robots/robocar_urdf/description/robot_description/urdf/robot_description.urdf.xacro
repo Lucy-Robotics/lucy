@@ -13,9 +13,8 @@
                izz="${2.0/12*(chassis_length**2 + chassis_width**2)}"/>
     </inertial>
     <visual>
-      <origin xyz="${wheelbase/2} 0 ${chassis_z}" rpy="0 0 0"/>
       <geometry>
-        <box size="${chassis_length} ${chassis_width} ${chassis_height}"/>
+        <mesh filename="${mesh_dir}/chassis.obj"/>
       </geometry>
     </visual>
     <collision>
@@ -31,7 +30,7 @@
     <origin xyz="0 0 0" rpy="0 0 0"/>
   </joint>
 
-  <xacro:macro name="wheel" params="name x y">
+  <xacro:macro name="wheel" params="name parent">
     <link name="${name}">
       <inertial>
         <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -41,9 +40,8 @@
                  izz="${0.3/12*(3*wheel_radius**2 + wheel_width**2)}"/>
       </inertial>
       <visual>
-        <origin xyz="0 0 0" rpy="1.5708 0 0"/>
         <geometry>
-          <cylinder radius="${wheel_radius}" length="${wheel_width}"/>
+          <mesh filename="${mesh_dir}/wheel_${name}.obj"/>
         </geometry>
       </visual>
       <collision>
@@ -53,18 +51,33 @@
         </geometry>
       </collision>
     </link>
-    <joint name="base_link_to_${name}" type="fixed">
-      <parent link="base_link"/>
+    <joint name="${name}_wheel" type="continuous">
+      <parent link="${parent}"/>
       <child link="${name}"/>
-      <origin xyz="${x} ${y} ${wheel_radius}" rpy="0 0 0"/>
+      <origin xyz="${xyz}" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
     </joint>
   </xacro:macro>
-
-  <xacro:wheel name="front_left" x="${wheelbase}" y="${track/2}"/>
-  <xacro:wheel name="front_right" x="${wheelbase}" y="${-track/2}"/>
-  <xacro:wheel name="rear_left" x="0" y="${track/2}"/>
-  <xacro:wheel name="rear_right" x="0" y="${-track/2}"/>
-
+  <xacro:macro name="rear_wheel" params="name y">
+    <xacro:property name="xyz" value="0 ${y} ${wheel_radius}"/>
+    <xacro:wheel name="${name}" parent="base_link"/>
+  </xacro:macro>
+  <xacro:macro name="front_wheel" params="name y">
+    <link name="${name}_steering_link"/>
+    <joint name="${name}_steering" type="revolute">
+      <parent link="base_link"/>
+      <child link="${name}_steering_link"/>
+      <origin xyz="${wheelbase} ${y} ${wheel_radius}" rpy="0 0 0"/>
+      <axis xyz="0 0 1"/>
+      <limit lower="${-max_steering}" upper="${max_steering}" effort="1" velocity="5"/>
+    </joint>
+    <xacro:property name="xyz" value="0 0 0"/>
+    <xacro:wheel name="${name}" parent="${name}_steering_link"/>
+  </xacro:macro>
+  <xacro:front_wheel name="front_left" y="${track/2}"/>
+  <xacro:front_wheel name="front_right" y="${-track/2}"/>
+  <xacro:rear_wheel name="rear_left" y="${track/2}"/>
+  <xacro:rear_wheel name="rear_right" y="${-track/2}"/>
   <link name="laser"/>
   <joint name="base_link_to_laser" type="fixed">
     <parent link="base_link"/>
