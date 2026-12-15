@@ -22,6 +22,8 @@ from pathlib import Path
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.conditions import UnlessCondition
+from launch_ros.actions import Node
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from lucy_config_generator.data_dir import resolve_config_dir
@@ -117,5 +119,17 @@ def generate_launch_description():
             use_mock_hardware_arg,
             ros2_control_file_arg,
             supervisor_launch,
+            Node(
+                package="joy",
+                executable="joy_node",
+                output="screen",
+                parameters=[str(package_root / "config" / "joy.yaml")],
+            ),
+            IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(
+                    str(package_root / "launch" / "vesc.launch.py")
+                ),
+                condition=UnlessCondition(LaunchConfiguration("use_mock_hardware")),
+            ),
         ]
     )

@@ -1,2 +1,6 @@
+[pixi.dependencies]
+ros-jazzy-joy = "*"
+ros-jazzy-joy-teleop = "*"
+
 [when.hardware]
-requires = ["host"]
+requires = ["host", "vesc"]

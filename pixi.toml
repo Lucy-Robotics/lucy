@@ -231,6 +231,15 @@ firmware-test = { cmd = "python modules/backends/hardware/scripts/firmware_cargo
 # serialport (firmwares/host + mcu_bridge) links libudev via pkg-config.
 libudev = "*"
 
+# --- vesc (modules/backends/hardware/drivers/vesc/module.toml) ---
+[feature.vesc.dependencies]
+ros-jazzy-serial-driver = "*"
+ros-jazzy-io-context = "*"
+ros-jazzy-diagnostic-updater = "*"
+ros-jazzy-ackermann-msgs = "*"
+ros-jazzy-asio-cmake-module = "*"
+asio = "*"
+
 # --- cli (modules/addons/cli/module.toml) ---
 [feature.cli.dependencies]
 ros-jazzy-ros-gz-interfaces = "*"
@@ -267,9 +276,14 @@ py-opencv = "*"
 [feature.video_stream.target.linux.dependencies]
 gstreamer = "*"
 
+# --- robocar_urdf (modules/robots/robocar_urdf/module.toml) ---
+[feature.robocar_urdf.dependencies]
+ros-jazzy-joy = "*"
+ros-jazzy-joy-teleop = "*"
+
 [environments]
 minimal = { features = ["core", "cli", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 default = { features = ["core", "hardware", "cli", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
-full = { features = ["core", "gazebo", "hardware", "cli", "ros_gui", "teleop_gamepad", "video_stream", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
+full = { features = ["core", "gazebo", "hardware", "vesc", "cli", "ros_gui", "teleop_gamepad", "video_stream", "robocar_urdf", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 minimal-e2e = { features = ["core", "cli", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 # <<< generated
