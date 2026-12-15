@@ -1,0 +1,7 @@
+joy_node:
+  ros__parameters:
+    device_id: 0
+    deadzone: 0.05
+    # /joy at 50 Hz while a button is held, faster than the 0.1 s VESC watchdog
+    autorepeat_rate: 50.0
+    coalesce_interval: 0.01
