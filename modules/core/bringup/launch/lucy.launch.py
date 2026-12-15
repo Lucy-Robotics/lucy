@@ -579,7 +579,8 @@ def generate_launch_description():
             web_ros_api_launch,
             module_nodes,
             robot_state_publisher,
-            # The supervisor starts ros2_control_node and the bridge: on Android, all on the fast cores.
+            # The supervisor starts ros2_control_node and the bridge:
+            # on Android, all on the fast cores.
             pinned_on_android(ros2_control_launch),
             rviz,
             gazebo,
