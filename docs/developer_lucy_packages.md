@@ -43,7 +43,7 @@ Pixi runs Cyclone DDS on Windows too, pinned to loopback by `CYCLONEDDS_URI` in 
 
 ## Install (`workspace/install.py`)
 
-Pixi installs RoboStack Jazzy, `colcon build --symlink-install` builds every ROS package of the repo (`core/`, `addons/`, `backends/`, `robots/`; `apps/`, `tools/` and `control_panel/` carry a `COLCON_IGNORE`), and yarn sets up the control panel.
+Pixi installs RoboStack Jazzy, `colcon build --symlink-install` builds every ROS package of the repo (`modules/core/`, `modules/addons/`, `modules/backends/`, `modules/robots/`; `apps/`, `tools/` and `control_panel/` carry a `COLCON_IGNORE`), and yarn sets up the control panel.
 
 | Command | What it does |
 |---------|--------------|
@@ -53,7 +53,7 @@ Pixi installs RoboStack Jazzy, `colcon build --symlink-install` builds every ROS
 | `python3 workspace/install.py --developer` | Developer install (see above) |
 | `python3 workspace/install.py --modules a,b` | Install only these modules (Core and dependencies are added) and save the choice |
 
-**Modules.** A module is anything you can install and remove: a folder holding a `module.toml`. The folder names it and the folder above gives its type: `core/`, then `backends/`, `backends/hardware/firmwares/`, `backends/hardware/drivers/`, `addons/` and `robots/`. A module inside another one's folder requires it. `module.toml` may be empty, or hold:
+**Modules.** A module is anything you can install and remove: a folder holding a `module.toml`. The folder names it and the folder above gives its type: `modules/core/`, then `modules/backends/`, `modules/backends/hardware/firmwares/`, `modules/backends/hardware/drivers/`, `modules/addons/` and `modules/robots/`. A module inside another one's folder requires it. `module.toml` may be empty, or hold:
 
 ```toml
 requires = ["mcu_bridge", "pwm"]   # modules it needs besides core
@@ -67,7 +67,7 @@ You pick backends, robots and addons; firmwares and drivers follow the robots th
 
 `--update` and `--build-only` are kept for older callers and do the same as the default install. Updating the code itself is `git pull --ff-only` (the **Update** entry of `Lucy.py` and Lucy.exe does both).
 
-**Firmware.** Before the colcon build, install runs `pixi run firmware-setup` (rustup, `thumbv6m-none-eabi`, `elf2uf2-rs`). Colcon then builds the firmwares under [backends/hardware/firmwares/](../backends/hardware/firmwares) like any other package (`lucy_host`, `lucy_mcu_bridge`, `lucy_rp2040`), so an update never runs a stale bridge. Without the toolchain they are skipped with a CMake warning. Rebuild one with `pixi run firmware-build-host`, `firmware-build-mcu-bridge` or `firmware-build-rp2040` (which also builds mcu_bridge; its UF2 lands in `install/lucy_rp2040/share/lucy_rp2040/firmware/`). `pixi run firmware-test` runs `cargo test` per crate. Skip the toolchain with `LUCY_SKIP_FIRMWARE_SETUP=1`. Flashing an RP2040 needs `picotool` on `PATH`; it is not installed for you.
+**Firmware.** Before the colcon build, install runs `pixi run firmware-setup` (rustup, `thumbv6m-none-eabi`, `elf2uf2-rs`). Colcon then builds the firmwares under [modules/backends/hardware/firmwares/](../modules/backends/hardware/firmwares) like any other package (`lucy_host`, `lucy_mcu_bridge`, `lucy_rp2040`), so an update never runs a stale bridge. Without the toolchain they are skipped with a CMake warning. Rebuild one with `pixi run firmware-build-host`, `firmware-build-mcu-bridge` or `firmware-build-rp2040` (which also builds mcu_bridge; its UF2 lands in `install/lucy_rp2040/share/lucy_rp2040/firmware/`). `pixi run firmware-test` runs `cargo test` per crate. Skip the toolchain with `LUCY_SKIP_FIRMWARE_SETUP=1`. Flashing an RP2040 needs `picotool` on `PATH`; it is not installed for you.
 
 **Dependencies.** Do not use `rosdep`. Add dependencies to `pixi.toml`, see [pixi_setup.md](pixi_setup.md).
 
@@ -186,6 +186,6 @@ Vite proxies `/rosbridge` to `ws://127.0.0.1:9090`. The launcher sets the `LUCY_
 | [launcher_packages.md](launcher_packages.md) | Control Center entries |
 | [pixi_setup.md](pixi_setup.md) | Pixi and RoboStack dependencies, lock workflow |
 | [HARDWARE_CHEATSHEET.md](HARDWARE_CHEATSHEET.md) | Flashing and running the bridges by hand |
-| [core/DEVELOPER.md](core/DEVELOPER.md) | Core packages: bringup, ros2_control, tests |
-| [core/ROS2_CONTROL.md](core/ROS2_CONTROL.md) | ros2_control in Lucy |
-| [robots/inmoov_urdf](../robots/inmoov_urdf/docs/DEVELOPER.md), [robots/inmoov_i2_urdf](../robots/inmoov_i2_urdf/docs/DEVELOPER.md), [robots/so_arm101_urdf](../robots/so_arm101_urdf/docs/DEVELOPER.md) | Robot packages |
+| [modules/core/DEVELOPER.md](core/DEVELOPER.md) | Core packages: bringup, ros2_control, tests |
+| [modules/core/ROS2_CONTROL.md](core/ROS2_CONTROL.md) | ros2_control in Lucy |
+| [modules/robots/inmoov_urdf](../modules/robots/inmoov_urdf/docs/DEVELOPER.md), [modules/robots/inmoov_i2_urdf](../modules/robots/inmoov_i2_urdf/docs/DEVELOPER.md), [modules/robots/so_arm101_urdf](../modules/robots/so_arm101_urdf/docs/DEVELOPER.md) | Robot packages |
