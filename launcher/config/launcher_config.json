@@ -107,20 +107,6 @@
       "default_on": false
     },
     {
-      "id": "hardware",
-      "name": "Hardware",
-      "description": "(physical robot, through the bridge its package names: backend:=hardware)",
-      "type": "modifier",
-      "requires_module": "hardware",
-      "dependencies": ["core"],
-      "conflicts": [],
-      "choice": "backend",
-      "command": "backend:=hardware",
-      "readiness_check": "bash scripts/instance_pgrep.sh -f 'lib/[l]ucy_(host/host-firmware|mcu_bridge/mcu-bridge)' >/dev/null 2>&1",
-      "readiness_timeout": 30,
-      "default_on": false
-    },
-    {
       "id": "control_panel",
       "name": "Control Panel",
       "description": "Web-based UI",

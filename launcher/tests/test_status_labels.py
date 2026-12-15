@@ -79,8 +79,8 @@ def test_a_crashed_non_core_row_still_shows_crashed(state, monkeypatch):
 
 
 def test_a_backend_core_is_not_running_on_shows_no_status(state, monkeypatch):
-    _statuses(monkeypatch, core="running", hardware="running")
+    _statuses(monkeypatch, core="running", gazebo="running")
     state.toggle("emulator")
-    state.get_by_id("hardware").is_running = True
+    state.get_by_id("gazebo").is_running = True
     assert _text(_row(state, "emulator")) == "  [x] Emulator"
-    assert _text(_row(state, "hardware")) == "  [ ] Hardware [RUNNING]"
+    assert _text(_row(state, "gazebo")) == "  [ ] Gazebo [RUNNING]"

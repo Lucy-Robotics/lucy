@@ -192,13 +192,11 @@ def plugged_arms(status: dict, store: ConfigStore, identity: Identity) -> list[d
 
 
 def resolve_identity(
-    *, profile: dict | None, real: bool, backend, store: ConfigStore
+    *, profile: dict | None, backend, store: ConfigStore
 ) -> Identity:
     """Resolve what the calibration node's identity service and control gate both need."""
     if profile is None:
         return Identity("unsupported", control_allowed=True)
-    if not real:
-        return Identity("simulated", control_allowed=True, config_active=True)
     try:
         status = backend.status()
     except FirmwareUnreachable:

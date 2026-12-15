@@ -23,15 +23,14 @@ def _launch_args(state):
 def test_ticking_core_ticks_emulator(state):
     state.toggle("core")
     assert "emulator" in _on(state)
-    assert not _on(state) & {"gazebo", "hardware"}
+    assert not _on(state) & {"gazebo"}
 
 
-def test_ticking_hardware_replaces_the_emulator(state):
+def test_ticking_gazebo_replaces_the_emulator(state):
     state.toggle("core")
-    state.toggle("hardware")
-    assert "hardware" in _on(state)
+    state.toggle("gazebo")
+    assert "gazebo" in _on(state)
     assert "emulator" not in _on(state)
-
 
 
 def test_unticking_the_running_backend_stops_core(state):
@@ -42,8 +41,8 @@ def test_unticking_the_running_backend_stops_core(state):
 
 
 def test_ticking_a_backend_starts_core(state):
-    state.toggle("hardware")
-    assert {"core", "hardware"} <= _on(state)
+    state.toggle("gazebo")
+    assert {"core", "gazebo"} <= _on(state)
     assert "emulator" not in _on(state)
 
 
@@ -58,35 +57,33 @@ def test_unticking_the_physics_simulator_stops_core_and_headless_with_it(state):
 
 
 def test_ticking_it_again_restarts_core_on_the_same_backend(state):
-    state.toggle("hardware")
-    state.toggle("hardware")
-    state.toggle("hardware")
-    assert {"core", "hardware"} <= _on(state)
+    state.toggle("gazebo")
+    state.toggle("gazebo")
+    state.toggle("gazebo")
+    assert {"core", "gazebo"} <= _on(state)
 
 
-def test_switching_to_hardware_unticks_headless(state):
+def test_switching_to_the_emulator_unticks_headless(state):
     state.toggle("core")
     state.toggle("gazebo")
     state.toggle("headless")
     assert "headless" in _on(state)
-    state.toggle("hardware")
+    state.toggle("emulator")
     assert not _on(state) & {"gazebo", "headless"}
 
 
-
-
-def _core_off_with_hardware(state):
+def _core_off_with_gazebo(state):
     state.toggle("core")
-    state.toggle("hardware")
+    state.toggle("gazebo")
     state.toggle("rviz")
     state.toggle("lucy_cli")
     state.toggle("core")
 
 
 def test_unticking_core_keeps_backend_and_rviz_ticked(state):
-    _core_off_with_hardware(state)
+    _core_off_with_gazebo(state)
     assert "core" not in _on(state)
-    assert {"hardware", "rviz"} <= _on(state)
+    assert {"gazebo", "rviz"} <= _on(state)
 
 
 def test_unticking_core_keeps_the_ticked_robot(state):
@@ -106,9 +103,9 @@ def test_unticking_core_still_unticks_interfaces_and_tools_that_need_it(state):
 
 
 def test_reticking_core_restores_the_previous_backend(state):
-    _core_off_with_hardware(state)
+    _core_off_with_gazebo(state)
     state.toggle("core")
-    assert {"core", "hardware", "rviz"} <= _on(state)
+    assert {"core", "gazebo", "rviz"} <= _on(state)
     assert "emulator" not in _on(state)
 
 
@@ -118,12 +115,6 @@ def test_settle_still_drops_headless_without_gazebo_while_core_is_off(state):
     state.get_by_id("headless").selected = True
     settle_selection(state)
     assert "headless" not in _on(state)
-
-
-def test_hardware_launch_arguments_leave_the_bridge_to_the_robot_package(state):
-    state.toggle("core")
-    state.toggle("hardware")
-    assert _launch_args(state) == "backend:=hardware"
 
 
 def test_default_launch_arguments(state):
@@ -138,8 +129,8 @@ def test_physics_headless_launch_arguments(state):
     assert _launch_args(state) == "backend:=gazebo headless:=true"
 
 
-def test_enabling_hardware_unticks_headless_without_settling(state):
+def test_enabling_the_emulator_unticks_headless_without_settling(state):
     for pkg_id in ("core", "gazebo", "headless"):
         state.get_by_id(pkg_id).selected = True
-    state._enable(state.get_by_id("hardware"))
+    state._enable(state.get_by_id("emulator"))
     assert not state.get_by_id("headless").selected

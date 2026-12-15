@@ -40,10 +40,10 @@ def test_one_blank_row_separates_two_sections(state):
 
 
 def test_the_folded_stack_summary_lists_the_ticked_names(state):
-    state.toggle("hardware")
+    state.toggle("gazebo")
     screen, _ = draw(state, folded={"Backend"})
     text = row_text(screen, header_row(screen, "Backend"))
-    assert text.endswith("  Hardware")
+    assert text.endswith("  Gazebo")
 
 
 def test_an_open_section_shows_a_down_chevron_in_column_two(state):
@@ -100,8 +100,8 @@ def test_an_open_section_shows_no_summary(state):
 @pytest.mark.parametrize(
     "height, folded",
     [
-        (29, []),
-        (28, ["Options"]),
+        (28, []),
+        (27, ["Options"]),
         (25, ["Tools", "Options"]),
         (22, ["Control Interfaces", "Tools", "Options"]),
         (18, ["Robot", "Control Interfaces", "Tools", "Options"]),

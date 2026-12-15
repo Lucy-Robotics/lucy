@@ -1,4 +1,4 @@
-"""Keeps real hardware gated until the arm is known to fit the active preset."""
+"""Keeps the arm gated until it is known to fit the active preset."""
 
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ from .firmware_client import FirmwareBackend
 from .firmware_client import FirmwareUnreachable
 from .identity import Identity
 from .session import IDLE
-from .sim_backend import SimBackend
 
 GATE_POLLS = 50  # Polls between deciding whether this arm may be driven (0.2 Hz).
 BLOCKED_GATE_POLLS = (
@@ -27,13 +26,11 @@ class ControlGate:
     def __init__(
         self,
         *,
-        real: bool,
-        backend: FirmwareBackend | SimBackend,
+        backend: FirmwareBackend,
         lock: ControlLock,
         store: ConfigStore,
         identity_fn: Callable[[], Identity],
     ) -> None:
-        self._real = real
         self._backend = backend
         self._lock = lock
         self._store = store
@@ -66,7 +63,7 @@ class ControlGate:
             pass
 
     def update(self, phase: str) -> None:
-        if not self._real or phase != IDLE:
+        if phase != IDLE:
             return
         if self._identity_fn().control_allowed:
             self._lock.release()

@@ -93,10 +93,10 @@ Start with **Core + Control Panel**: the panel's 3D view is enough for most work
 | InMoov | `inmoov_urdf` | [modules/robots/inmoov_urdf](modules/robots/inmoov_urdf/README.md) |
 | InMoov i2 | `inmoov_i2_urdf` | [modules/robots/inmoov_i2_urdf](modules/robots/inmoov_i2_urdf/README.md) |
 
-Without the Control Center, pick the robot with `LUCY_ROBOT_PACKAGE`:
+Without the Control Center, start a hardware robot with lucyd:
 
 ```bash
-LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run hardware
+pixi run lucyctl -- start so_arm101_urdf.robot@so1 --arg so_arm101_urdf
 ```
 
 To add a robot, see [docs/adding_robot_packages.md](docs/adding_robot_packages.md).

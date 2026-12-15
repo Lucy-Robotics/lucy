@@ -1,4 +1,4 @@
-"""Host bridge firmwares (colcon packages of modules/backends/hardware) for backend:=hardware."""
+"""Host bridge firmwares (colcon packages of modules/backends/hardware) of the hardware backend."""
 
 from __future__ import annotations
 

@@ -8,8 +8,8 @@ System launch files of Lucy (package `lucy_bringup`). The tmux helpers and the R
 
 | Argument | Default | Meaning |
 |----------|---------|---------|
-| **`backend`** | `emulator` | **`emulator`**: ros2_control on mock hardware (no robot, no simulator). **`gazebo`**: the robot package's **`gazebo.launch.py`**. **`hardware`**: the physical robot through the bridge its robot package names. |
-| *robot package* `bridge:` | *(none)* | Set in the robot package's **`config/control.launch.yaml`**, required for **`backend:=hardware`**; fork the package to drive the robot another way. **`linux`**: the host drives USB-serial servos (`lucy_host` from [modules/backends/hardware](../../backends/hardware/), one per ros2_control node, e.g. SO-ARM101). **`mcu_bridge`**: the host relays to the microcontroller boards of the active hardware YAML (`lucy_mcu_bridge`, one per board). **`lucy_control_supervisor`** starts them (resolved like `ros2 run`) and restarts them with the stack. |
+| **`backend`** | `emulator` | **`emulator`**: ros2_control on mock hardware (no robot, no simulator). **`gazebo`**: the robot package's **`gazebo.launch.py`**. **`hardware`**: the physical robot. Refused: hardware is not a lucy_bringup backend. Calibration and the `require_calibrated` gate are lucyd units, so start the robot's unit: `pixi run lucyctl -- start <robot_package>.robot@<instance> --arg <robot_package>`. |
+| *robot package* `bridge:` | *(none)* | Set in the robot package's **`config/control.launch.yaml`**. **`host`**: the host drives USB-serial servos (`lucy_host`, e.g. SO-ARM101). **`mcu_bridge`**: the host relays to the microcontroller boards of the active hardware YAML (`lucy_mcu_bridge`). Under lucyd the bridges are units of the robot module, not started by this launch. |
 | **`rviz`** | `false` | RViz2 with the **`robot_package`** RViz config (sim time in **`backend:=gazebo`**). |
 | **`headless`** | `false` | **`backend:=gazebo`** only: server-only gz-sim with EGL rendering, cameras still work without an X server. |
 | **`domain_id`** | `$ROS_DOMAIN_ID`, else `0` | **`ROS_DOMAIN_ID`** (0-101) for every process of the launch. One domain per robot on a shared network; tools run beside it (`ros2 topic`, rqt, lucy-cli) need the same `ROS_DOMAIN_ID`. |
@@ -33,17 +33,16 @@ ros2 launch lucy_bringup lucy.launch.py rviz:=true
 # Gazebo backend, server only
 ros2 launch lucy_bringup lucy.launch.py backend:=gazebo headless:=true
 
-# Hardware backend: host-driven USB servos, or microcontroller boards
-ros2 launch lucy_bringup lucy.launch.py backend:=hardware robot_package:=so_arm101_urdf
-ros2 launch lucy_bringup lucy.launch.py backend:=hardware robot_package:=inmoov_urdf
-
 # Second robot on the same network
-ros2 launch lucy_bringup lucy.launch.py backend:=hardware domain_id:=3
+ros2 launch lucy_bringup lucy.launch.py backend:=gazebo domain_id:=3
+
+# Hardware backend: not a lucy_bringup backend, start the robot's lucyd unit
+pixi run lucyctl -- start so_arm101_urdf.robot@so1 --arg so_arm101_urdf
 ```
 
 ### Jetson tmux helpers (`system_scripts/`)
 
-`launch_lucy.sh`, `check_lucy.sh` and `stop_lucy.sh` are older Jetson helpers, installed to `install/lib/lucy_bringup/`. They predate this repo layout: they look for the control panel under `src/lucy_control_panel` and fall back to `~/lucy_ws` when `LUCY_WS` is unset. The launcher (`Lucy.py`) does not use them.
+`launch_lucy.sh`, `check_lucy.sh` and `stop_lucy.sh` are older Jetson helpers, installed to `install/lib/lucy_bringup/`. They predate this repo layout: they look for the control panel under `src/lucy_control_panel` and fall back to `~/lucy_ws` when `LUCY_WS` is unset. The launcher (`Lucy.py`) does not use them. `launch_lucy.sh` runs `pixi run lucyd` in the top pane and starts `${LUCY_ROBOT_PACKAGE:-so_arm101_urdf}.robot@${LUCY_INSTANCE:-robot1} --arg <robot_package>` from the debug pane, from the repo root (`LUCY_WS`).
 
 ## Launch Arguments
 
@@ -119,3 +118,4 @@ GPL-3.0, see the root [LICENSE](../../../LICENSE).
 
 Copyright 2026 Lucy Robotics Team
 
+Known gap: `lucy_control_supervisor`'s `control_supervisor.launch.py` and `<robot> control.launch.py use_mock_hardware:=false` are not guarded against hardware; the supervisor has its own uncalibrated gate.
