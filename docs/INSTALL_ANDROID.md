@@ -2,7 +2,7 @@
 
 Run Lucy on a phone, inside an Ubuntu container in Termux: on the emulator, or driving a real SO-101 plugged into the phone's USB port. Tested on a Pixel 7.
 
-Android support is experimental and not a priority for now.
+Android support is experimental and not a priority for now. Where it is heading: [ANDROID_ROADMAP.md](ANDROID_ROADMAP.md).
 
 You need a 64-bit ARM phone, Android 12 or later, and about 8 GB of free storage.
 
@@ -58,21 +58,17 @@ You need a USB-C OTG adapter or cable, and the arm on its own power supply.
    cd ~/lucy && python3 install.py --profile default
    ```
 
-3. Build the bridge (in Termux, outside Ubuntu):
+3. Build the bridge and install the `lucy` command (in Termux, outside Ubuntu):
 
    ```sh
    pkg install -y termux-api libusb clang
    UBUNTU=$PREFIX/var/lib/proot-distro/containers/ubuntu/rootfs
-   clang -O2 -o $PREFIX/bin/usb_serial_bridge $UBUNTU/root/lucy/modules/backends/hardware/android/usb_serial_bridge.c -lusb-1.0
+   ANDROID_DIR=$UBUNTU/root/lucy/modules/backends/hardware/android
+   clang -O2 -o $PREFIX/bin/usb_serial_bridge $ANDROID_DIR/usb_serial_bridge.c -lusb-1.0
+   install -m755 $ANDROID_DIR/lucy_usb_bridge.sh $PREFIX/bin/lucy_usb_bridge
+   install -m755 $ANDROID_DIR/lucy.sh $PREFIX/bin/lucy
    ```
 
-4. Plug the arm in, then start the bridge (in Termux) and accept the USB permission prompt:
+4. Plug the arm in, then run `lucy` in Termux. It starts the bridge, which follows the arm when you unplug and plug it back, then opens Lucy in Ubuntu. Accept the USB permission prompt the first time, with **Always allow**.
 
-   ```sh
-   termux-usb -l    # the adapter, e.g. ["/dev/bus/usb/002/003"]
-   termux-usb -r -e "usb_serial_bridge $UBUNTU/tmp/lucy_serial 1000000" /dev/bus/usb/002/003
-   ```
-
-   Leave it running. It stops when the arm is unplugged: run it again after plugging it back.
-
-5. In a second Termux session, `proot-distro login ubuntu`, then `lucy`, and start **Core**, **Hardware** and **Control Panel**.
+5. Start **Core**, **Hardware** and **Control Panel**.
