@@ -22,6 +22,21 @@
       "path": "modules/core"
     },
     {
+      "id": "control_panel",
+      "name": "control_panel",
+      "description": "The default web interface of Lucy. Technical docs: [docs/README.md](docs/README.md).",
+      "module_type": "panel",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [],
+      "panel": false,
+      "pixi_feature": false,
+      "path": "control_panel"
+    },
+    {
       "id": "emulator",
       "name": "emulator",
       "description": "Emulator backend of Lucy: a ros2_control hardware plugin whose joints report the position they are commanded, within their URDF limits.",
@@ -484,6 +499,7 @@
     ],
     "full": [
       "core",
+      "control_panel",
       "emulator",
       "gazebo",
       "hardware",
