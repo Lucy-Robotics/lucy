@@ -29,17 +29,17 @@ class ControlGate:
         self._lock = lock
         self._store = store
         self._identity_fn = identity_fn
-        self._selected_sent = False
 
     def restore_selection(self) -> None:
-        """Tell a firmware that just started which of several adapters was chosen."""
-        if self._selected_sent:
-            return
+        """Tell a firmware that cannot choose between several adapters which one was chosen."""
         selected = self._store.selected_adapter()
+        if not selected:
+            return
         try:
-            if selected:
+            status = self._backend.status()
+            plugged = {a.get("serial") for a in status.get("adapters") or []}
+            if status.get("link") == "ambiguous" and selected in plugged:
                 self._backend.select(selected)
-            self._selected_sent = True
         except FirmwareUnreachable:
             pass
 
