@@ -17,20 +17,29 @@
 
 #include <utility>
 
-SharedMemorySegment::SharedMemorySegment(void * data, std::size_t size, void * handle)
-: data_(data), size_(size), handle_(handle)
+SharedMemorySegment::SharedMemorySegment(
+  void * data, std::size_t size, void * handle, std::string name, bool created)
+: data_(data), size_(size), handle_(handle), name_(std::move(name)), created_(created)
 {
 }
 
 SharedMemorySegment::~SharedMemorySegment()
 {
   unmap();
+  // Only the exclusive creator unlinks: an opener (firmware side) must never
+  // remove a name another process still owns. POSIX only; Windows has no unlink
+  // for named mappings, so remove() is a no-op there.
+  if (created_ && !name_.empty()) {
+    remove(name_);
+  }
 }
 
 SharedMemorySegment::SharedMemorySegment(SharedMemorySegment && other) noexcept
 : data_(std::exchange(other.data_, nullptr)),
   size_(other.size_),
-  handle_(std::exchange(other.handle_, nullptr))
+  handle_(std::exchange(other.handle_, nullptr)),
+  name_(std::move(other.name_)),
+  created_(std::exchange(other.created_, false))
 {
 }
 
@@ -38,9 +47,14 @@ SharedMemorySegment & SharedMemorySegment::operator=(SharedMemorySegment && othe
 {
   if (this != &other) {
     unmap();
+    if (created_ && !name_.empty()) {
+      remove(name_);
+    }
     data_ = std::exchange(other.data_, nullptr);
     size_ = other.size_;
     handle_ = std::exchange(other.handle_, nullptr);
+    name_ = std::move(other.name_);
+    created_ = std::exchange(other.created_, false);
   }
   return *this;
 }

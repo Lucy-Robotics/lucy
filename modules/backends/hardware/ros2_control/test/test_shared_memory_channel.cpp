@@ -262,12 +262,30 @@ TEST_F(SharedMemoryChannelTest, CreateClearsStaleCurrentsAndLoads)
     (*access).hw_currents()[1] = 4.2f;
     (*access).hw_loads()[1] = 0.7f;
   }
-  // The segment is not unlinked on release: a restart must not report stale data.
+  // Release unlinks the name, so the restart gets a fresh, zeroed segment:
+  // stale data from the previous run must not leak into the new one.
   auto second = SharedMemoryChannel::create(name_, kN);
   ASSERT_TRUE(second.has_value());
   auto access = SharedMemoryChannel::Access(second.value());
   EXPECT_EQ((*access).hw_currents()[1], 0.0);
   EXPECT_EQ((*access).hw_loads()[1], 0.0);
+}
+
+TEST_F(SharedMemoryChannelTest, SecondCreateWhileFirstIsAliveFails)
+{
+  constexpr std::size_t kN = 2;
+  auto first = SharedMemoryChannel::create(name_, kN);
+  ASSERT_TRUE(first.has_value());
+  // Exclusive creation: a second creator on the same name must fail franchement
+  // instead of re-zeroing the live segment (heartbeat included).
+  auto second = SharedMemoryChannel::create(name_, kN);
+  EXPECT_FALSE(second.has_value());
+  // The live channel is untouched.
+  auto access = SharedMemoryChannel::Access(first.value());
+  (*access).hw_currents()[0] = 1.5f;
+  ExternalMapping ext(name_, ActuatorSharedState::size_for(kN));
+  ASSERT_TRUE(ext.ok());
+  EXPECT_FLOAT_EQ(ext.read(raw_offset(kCurrents, kN, 0)), 1.5f);
 }
 
 TEST_F(SharedMemoryChannelTest, FirmwareWritesAreVisibleThroughCurrentsAndLoads)
@@ -365,3 +383,138 @@ TEST(LucyShmName, MissingOrInvalidDomainIsZero)
     EXPECT_EQ(lucy_shm_name("so_arm"), "/so_arm.domain0") << (value ? value : "(unset)");
   }
 }
+
+/// Restores LUCY_SHM on scope exit.
+class ShmOverrideEnv
+{
+public:
+  explicit ShmOverrideEnv(const char * value)
+  {
+    if (const char * old = std::getenv("LUCY_SHM")) {
+      saved_ = old;
+    }
+    if (value == nullptr) {
+      unset_env_var("LUCY_SHM");
+    } else {
+      set_env_var("LUCY_SHM", value);
+    }
+  }
+  ~ShmOverrideEnv()
+  {
+    if (saved_) {
+      set_env_var("LUCY_SHM", saved_->c_str());
+    } else {
+      unset_env_var("LUCY_SHM");
+    }
+  }
+
+private:
+  std::optional<std::string> saved_;
+};
+
+// The firmware side reads the same variable: modules/backends/hardware/common/host/src/shm.rs.
+TEST(LucyShmName, ShmOverrideWinsOverTheDerivedName)
+{
+  {
+    DomainEnv domain("3");
+    ShmOverrideEnv shm_env("/so_arm.robot1");
+    EXPECT_EQ(lucy_shm_name("so_arm"), "/so_arm.robot1");
+    EXPECT_EQ(lucy_shm_name("other_node"), "/so_arm.robot1");
+  }
+  {
+    DomainEnv domain("3");
+    ShmOverrideEnv shm_env("so_arm.robot2");  // bare name gets the leading slash
+    EXPECT_EQ(lucy_shm_name("so_arm"), "/so_arm.robot2");
+  }
+  {
+    DomainEnv domain("3");
+    ShmOverrideEnv shm_env("");  // empty means unset
+    EXPECT_EQ(lucy_shm_name("so_arm"), "/so_arm.domain3");
+  }
+}
+
+#ifndef _WIN32
+// ---------------------------------------------------------------------------
+// Crash leftover vs live owner (POSIX shm)
+// ---------------------------------------------------------------------------
+
+#include <atomic>
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <thread>
+#include <unistd.h>
+
+namespace
+{
+/// Raw segment that survives its creator object, standing in for a crashed process.
+class CrashLeftover
+{
+public:
+  CrashLeftover(const std::string & name, std::size_t size)
+  : name_(name)
+  {
+    fd_ = shm_open(name.c_str(), O_CREAT | O_RDWR, 0600);
+    EXPECT_NE(fd_, -1);
+    EXPECT_EQ(ftruncate(fd_, static_cast<off_t>(size)), 0);
+    addr_ = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd_, 0);
+    EXPECT_NE(addr_, MAP_FAILED);
+  }
+  ~CrashLeftover()
+  {
+    if (addr_ != nullptr && addr_ != MAP_FAILED) {
+      munmap(addr_, ActuatorSharedState::size_for(kN_));
+    }
+    if (fd_ != -1) {
+      close(fd_);
+    }
+    shm_unlink(name_.c_str());
+  }
+  ActuatorSharedState * state() {return static_cast<ActuatorSharedState *>(addr_);}
+  static constexpr std::size_t kN_ = 2;
+
+private:
+  std::string name_;
+  int fd_ = -1;
+  void * addr_ = nullptr;
+};
+}  // namespace
+
+TEST_F(SharedMemoryChannelTest, CrashLeftoverWithoutLivenessIsRecovered)
+{
+  constexpr std::size_t kN = CrashLeftover::kN_;
+  const std::size_t size = ActuatorSharedState::size_for(kN);
+  {
+    // Simulate a crashed creator: the name exists, the header is dirty, and no
+    // counter moves (no firmware, no control loop alive).
+    CrashLeftover leftover(name_, size);
+    leftover.state()->max_actuators = kN;
+    leftover.state()->payload[0] = 9.9f;
+    // Keep the name alive past the object: unlink in ~CrashLeftover is the cleanup.
+    auto channel = SharedMemoryChannel::create(name_, kN);
+    ASSERT_TRUE(channel.has_value()) << "stale leftover must be unlinked and recreated";
+    auto access = SharedMemoryChannel::Access(channel.value());
+    EXPECT_EQ((*access).hw_commands()[0], 0.0f);
+    EXPECT_EQ((*access).heartbeat.load(), 0u);
+  }
+}
+
+TEST_F(SharedMemoryChannelTest, LiveOwnerWithBeatingHeartbeatIsNotStolen)
+{
+  constexpr std::size_t kN = CrashLeftover::kN_;
+  const std::size_t size = ActuatorSharedState::size_for(kN);
+  CrashLeftover leftover(name_, size);
+  std::atomic<bool> stop{false};
+  std::thread heartbeat([&] {
+      while (!stop.load()) {
+        leftover.state()->heartbeat.fetch_add(1, std::memory_order_release);
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+      }
+    });
+  // A live firmware owns the segment: creation must fail, not reset it.
+  auto channel = SharedMemoryChannel::create(name_, kN);
+  EXPECT_FALSE(channel.has_value());
+  stop.store(true);
+  heartbeat.join();
+}
+#endif  // !_WIN32
