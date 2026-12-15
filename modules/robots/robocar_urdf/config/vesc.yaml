@@ -6,6 +6,9 @@
     # servo (0 to 1) = steering_angle_to_servo_gain * angle (rad) + steering_angle_to_servo_offset
     steering_angle_to_servo_gain: -0.88
     steering_angle_to_servo_offset: 0.50
+    # robocar_joint_states: same values as properties.xacro
+    max_steering: 0.34
+    wheel_radius: 0.0462
     port: /dev/vesc
     duty_cycle_min: 0.0
     duty_cycle_max: 0.0

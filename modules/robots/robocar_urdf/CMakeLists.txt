@@ -8,6 +8,11 @@ install(
   DESTINATION share/${PROJECT_NAME}/
 )
 
+install(
+  PROGRAMS scripts/robocar_joint_states.py scripts/wheel_kinematics.py
+  DESTINATION lib/${PROJECT_NAME}
+)
+
 if(BUILD_TESTING)
   set(ament_cmake_flake8_CONFIG_FILE "${CMAKE_CURRENT_SOURCE_DIR}/ament_flake8.ini")
   find_package(ament_cmake_pytest REQUIRED)
@@ -23,6 +28,11 @@ if(BUILD_TESTING)
     TIMEOUT 180
     ENV
       "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1"
+  )
+  ament_add_pytest_test(wheel_kinematics test/test_wheel_kinematics.py
+    ENV
+      "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1"
+      "PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR}/scripts:$ENV{PYTHONPATH}"
   )
 endif()
 
