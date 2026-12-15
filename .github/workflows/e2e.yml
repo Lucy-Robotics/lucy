@@ -1,8 +1,8 @@
 name: E2E
 
 # Full workspace on 4 platforms (install, build, colcon test, launch, TUI and panel E2E
-# with the emulator backend) and the Windows installer end to end. Runs on PRs only
-# when they change the Pixi environment, since a relock changes every package at once.
+# with the emulator backend), headless Gazebo on Linux and the Windows installer end to end.
+# Runs on PRs only when they change the Pixi environment, since a relock changes every package at once.
 #
 # `schedule` and `workflow_dispatch` only fire for workflows on the default branch (master).
 # master gets this file at the v0.4.0 release, so until then E2E runs on push only.
@@ -272,4 +272,57 @@ jobs:
         with:
           name: installer-e2e-${{ github.run_attempt }}
           path: C:\lucy-installer-e2e
+          if-no-files-found: ignore
+
+  gazebo:
+    name: "Linux: control panel E2E on headless Gazebo (SO101)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      DEV: "false"
+      CI: "true"
+      PYTHONFAULTHANDLER: "1"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TEST_REF }}
+
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: v0.86.0
+          cache: true
+          environments: full
+          post-cleanup: false
+
+      # A GPU-less runner has no EGL vendor, so OGRE segfaults on the camera sensor without it.
+      - name: Mesa EGL for headless rendering
+        run: sudo apt-get update -qq && sudo apt-get install -y libegl-mesa0 libgl1-mesa-dri
+
+      - name: install.py (Pixi environment only)
+        run: python3 workspace/install.py --skip-build
+
+      - name: Firmware toolchain
+        run: pixi run -e full firmware-setup
+
+      - name: Build workspace (colcon)
+        timeout-minutes: 30
+        run: pixi run -e full build
+
+      - name: Install control panel (yarn)
+        timeout-minutes: 10
+        run: pixi run -e full panel-install
+
+      - name: Install the E2E browser
+        run: for i in 1 2 3; do pixi run -e full python -m playwright install --with-deps chromium && exit 0; sleep 30; done; exit 1
+
+      - name: Control panel E2E on headless Gazebo (SO101)
+        timeout-minutes: 15
+        run: pixi run -e full panel-e2e-test so_arm101_urdf backend:=gazebo headless:=true
+
+      - name: Upload the ROS logs of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ros-logs-gazebo
+          path: ~/.ros/log
           if-no-files-found: ignore
