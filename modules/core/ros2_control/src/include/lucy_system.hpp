@@ -106,6 +106,7 @@ private:
   void drop_torque_and_release_shm();
   /// Read the firmware liveness fields and log state changes (no-op in loopback).
   void update_link_health();
+  void refresh_link_lost();
 
   rclcpp::Node::SharedPtr node_;
 
@@ -134,6 +135,7 @@ private:
   std::vector<double> hw_currents_;
   std::vector<double> hw_loads_;
   std::vector<double> hw_voltages_;
+  std::vector<double> hw_link_lost_;
 
   /** Per-joint URDF limits from command_interface min/max (rad); ±inf when unset. */
   std::vector<double> joint_min_rad_;
