@@ -5,6 +5,8 @@ use serial::SerialChannel;
 use firmware_core::joint::*;
 use firmware_core::utils::map_range;
 
+pub const GOAL_ACCELERATION: u8 = 254;
+
 fn goal_speed(velocity: f32, cfg: &FeetechServoConfig) -> u16 {
     if velocity.is_nan() || velocity <= 0.0 {
         return 0;
@@ -19,10 +21,10 @@ impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
         bus: &mut S,
         command: &[Command],
     ) -> Result<(), FeetechBusError> {
-        const SYNC_WRITE_CHUNK_LEN: usize = 7;
-        const SYNC_WRITE_DATA_LEN: u8 = 6;
+        const SYNC_WRITE_CHUNK_LEN: usize = 8;
+        const SYNC_WRITE_DATA_LEN: u8 = 7;
 
-        let mut payload = [0u8; 64];
+        let mut payload = [0u8; 128];
 
         let max_payload_len = N * SYNC_WRITE_CHUNK_LEN;
         if max_payload_len > payload.len() {
@@ -50,8 +52,16 @@ impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
             let [spd_l, spd_h] = velocity.to_le_bytes();
 
             let offset = count * SYNC_WRITE_CHUNK_LEN;
-            payload[offset..offset + SYNC_WRITE_CHUNK_LEN]
-                .copy_from_slice(&[cfg.id, pos_l, pos_h, time_l, time_h, spd_l, spd_h]);
+            payload[offset..offset + SYNC_WRITE_CHUNK_LEN].copy_from_slice(&[
+                cfg.id,
+                GOAL_ACCELERATION,
+                pos_l,
+                pos_h,
+                time_l,
+                time_h,
+                spd_l,
+                spd_h,
+            ]);
             count += 1;
         }
 
@@ -61,12 +71,12 @@ impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
 
         let payload = &payload[..count * SYNC_WRITE_CHUNK_LEN];
 
-        const REG_TARGET_POSITION: u8 = 0x2A;
+        const REG_ACCELERATION: u8 = 0x29;
 
-        let (frame, size) = RequestBuilder::<64>::new()
+        let (frame, size) = RequestBuilder::<144>::new()
             .set_id(0xFE)
             .set_instruction(SYNC_WRITE)
-            .set_register(REG_TARGET_POSITION)
+            .set_register(REG_ACCELERATION)
             .set_sync_length(SYNC_WRITE_DATA_LEN)
             .build(payload)
             .map_err(|_| FeetechBusError::OutOfLimits)?;
@@ -111,12 +121,38 @@ impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
             payload[i * chunk + 1..(i + 1) * chunk].copy_from_slice(value);
         }
 
+        self.send_sync_write(bus, register, D, &payload[..N * chunk])
+    }
+
+    pub(super) fn sync_write_one<const D: usize>(
+        &self,
+        bus: &mut S,
+        id: u8,
+        register: u8,
+        value: [u8; D],
+    ) -> Result<(), FeetechBusError> {
+        let mut payload = [0u8; 16];
+        if D + 1 > payload.len() {
+            return Err(FeetechBusError::OutOfLimits);
+        }
+        payload[0] = id;
+        payload[1..=D].copy_from_slice(&value);
+        self.send_sync_write(bus, register, D, &payload[..D + 1])
+    }
+
+    fn send_sync_write(
+        &self,
+        bus: &mut S,
+        register: u8,
+        data_len: usize,
+        payload: &[u8],
+    ) -> Result<(), FeetechBusError> {
         let (frame, size) = RequestBuilder::<80>::new()
             .set_id(0xFE)
             .set_instruction(SYNC_WRITE)
             .set_register(register)
-            .set_sync_length(D as u8)
-            .build(&payload[..N * chunk])
+            .set_sync_length(data_len as u8)
+            .build(payload)
             .map_err(|_| FeetechBusError::OutOfLimits)?;
 
         bus.clear()

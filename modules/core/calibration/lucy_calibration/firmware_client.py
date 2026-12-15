@@ -28,6 +28,14 @@ def records_argument(records: list[dict]) -> str:
     )
 
 
+def protection_argument(entries: list[dict]) -> str:
+    """Encode servo protections as ``id:max_torque:protection_current:overload_torque``."""
+    return ",".join(
+        f"{e['id']}:{e['max_torque']}:{e['protection_current']}:{e['overload_torque']}"
+        for e in entries
+    )
+
+
 class FirmwareUnreachable(RuntimeError):
     """The firmware process is not running, or stopped answering."""
 
@@ -80,6 +88,9 @@ class FirmwareBackend:
 
     def restore_homing(self, serial: str, records: list[dict]) -> dict:
         return self._ask(f"restore_homing {serial} {records_argument(records)}")
+
+    def set_protection(self, serial: str, entries: list[dict]) -> dict:
+        return self._ask(f"set_protection {serial} {protection_argument(entries)}")
 
     def begin_joint(self, _joint_id: int) -> None:
         """Nothing to do: a person moves the real arm."""

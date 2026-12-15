@@ -23,7 +23,17 @@ PROFILE = {
             "min_span": 500,
             "full_turn": True,
         },
-        {"name": "Jaw", "motor": "gripper", "id": 4, "min_span": 1050},
+        {
+            "name": "Jaw",
+            "motor": "gripper",
+            "id": 4,
+            "min_span": 1050,
+            "protection": {
+                "max_torque": 500,
+                "protection_current": 250,
+                "overload_torque": 25,
+            },
+        },
     ],
 }
 

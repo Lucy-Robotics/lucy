@@ -10,4 +10,9 @@ joints:
   - {name: Elbow, motor: elbow_flex, id: 3, min_span: 1550}
   - {name: Wrist_Pitch, motor: wrist_flex, id: 4, min_span: 1650}
   - {name: Wrist_Roll, motor: wrist_roll, id: 5, min_span: 500, full_turn: true}
-  - {name: Jaw, motor: gripper, id: 6, min_span: 1050}
+  - name: Jaw
+    motor: gripper
+    id: 6
+    min_span: 1050
+    # Keeps the gripper from burning out when it squeezes, as in LeRobot.
+    protection: {max_torque: 500, protection_current: 250, overload_torque: 25}
