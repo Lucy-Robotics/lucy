@@ -7,7 +7,11 @@ extern "C" fn request_stop(_: libc::c_int) {
 }
 
 pub fn install_stop_handler() {
-    for sig in [libc::SIGINT, libc::SIGTERM, libc::SIGHUP, libc::SIGQUIT] {
+    #[cfg(unix)]
+    let signals = [libc::SIGINT, libc::SIGTERM, libc::SIGHUP, libc::SIGQUIT];
+    #[cfg(windows)]
+    let signals = [libc::SIGINT, libc::SIGTERM];
+    for sig in signals {
         let prev = unsafe { libc::signal(sig, request_stop as *const () as libc::sighandler_t) };
         if prev == libc::SIG_IGN {
             unsafe { libc::signal(sig, libc::SIG_IGN) };

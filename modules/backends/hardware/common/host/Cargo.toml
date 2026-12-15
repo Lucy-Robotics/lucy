@@ -7,5 +7,10 @@ edition = "2024"
 firmware-core = { path = "../../common/core" }
 serial = { path = "../../drivers/serial" }
 serialport = "4.10.0"
-memmap2 = "0.9.11"
 libc = "0.2.189"
+
+[target.'cfg(unix)'.dependencies]
+memmap2 = "0.9.11"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.52", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Memory"] }
