@@ -27,7 +27,7 @@ termux-usb ─► usb_serial_bridge ─► pty ─► /tmp/lucy_serial ─► lu
 ### What we measured
 
 - **Android gives the best cores to the app on screen.** With Termux on screen, the stack runs on all 8 cores and about 16% of the 10 ms control cycles overrun. With Chrome on screen (the panel), Termux drops to cores 0 to 5 and loses the two 2.85 GHz cores: about 80% overrun, plus freezes of 2 to 65 s. Each freeze cuts torque.
-- **proot serves every system call from one thread.** Pinning it on the fast cores, now automatic, brought the mean cycle from 25 to 63 ms down to 11 ms.
+- **proot serves every system call from one thread.** Lucy pins it on the fast cores, which takes the mean cycle from 25 to 63 ms down to 11 ms.
 - **Watching the panel on the same phone therefore slows the robot down.** Watching it from another device over Tailscale does not.
 
 ## The Lucy app
