@@ -138,14 +138,14 @@ def validate_windows_ros_runtime() -> None:
         ) from exc
 
 
-def _joint_state_fallback_enabled() -> bool:
+def _joint_state_fallback_enabled(args) -> bool:
     """Whether to stand in for joint_state_broadcaster.
 
     Without a running joint_state_broadcaster nothing publishes /joint_states,
     leaving the control panel with no pose to draw. Set
     LUCY_JOINT_STATE_FALLBACK=0 to turn it off.
     """
-    if os.name != "nt":
+    if os.name != "nt" or (launch_arg(args, "backend") or "").lower() == "hardware":
         return False
     value = os.environ.get("LUCY_JOINT_STATE_FALLBACK", "1").strip().lower()
     return value not in ("0", "false", "no", "off")
@@ -308,7 +308,7 @@ def main() -> int:
     fallback: list = []
     waiter = (
         _start_joint_state_fallback_when_needed(fallback)
-        if _joint_state_fallback_enabled()
+        if _joint_state_fallback_enabled(sys.argv[1:])
         else None
     )
     try:
