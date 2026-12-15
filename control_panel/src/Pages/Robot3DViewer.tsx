@@ -536,11 +536,13 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
         const handler = ControlModeHandler.getInstance();
         return handler.currentControllerId !== '' && handler.currentControllerId === handler.clientId;
     });
+    const [anyoneHasControl, setAnyoneHasControl] = useState<boolean>(() => ControlModeHandler.getInstance().currentControllerId !== '');
 
     useEffect(() => {
         const handler = ControlModeHandler.getInstance();
         return handler.onControllerChanged((activeClientId) => {
             setHasRosControl(activeClientId !== '' && activeClientId === handler.clientId);
+            setAnyoneHasControl(activeClientId !== '');
         });
     }, []);
 
@@ -552,7 +554,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     const [showArrows, setShowArrows] = useState(false);
     const [debugMode, setDebugMode] = useState(false);
     const effortSupported = useMemo(() => hasEffortFeedback(robot?.urdfRobotNode), [robot]);
-    const heatMapOn = showHeatMap && effortSupported && !loading;
+    const heatMapOn = showHeatMap && effortSupported && !loading && anyoneHasControl;
     const arrowsOn = showArrows && effortSupported;
     const showEffort = heatMapOn || arrowsOn;
     const efforts = useChangedJointReadings(subscribeToJointLoads, isConnected && showEffort, 10, LOAD_NOISE);
