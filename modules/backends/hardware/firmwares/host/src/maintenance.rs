@@ -2,7 +2,7 @@
 //!
 //! One request per line, one JSON reply per line. This firmware owns the serial port, so anything
 //! that needs the bus outside the control loop has to come through here. [`protocol`] defines the
-//! wire format; [`server`] carries it over a Unix socket.
+//! wire format; [`server`] carries it over a Unix socket, or a named pipe on Windows.
 
 mod protocol;
 mod server;
