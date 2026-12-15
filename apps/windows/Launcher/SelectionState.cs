@@ -109,7 +109,6 @@ public sealed class SelectionState
     public bool IsActive(PackageItem pkg) =>
         pkg.Selected && pkg.Config.Dependencies.All(d => Get(d) is { } dep && IsActive(dep));
 
-    /// <summary>choices.py settle_selection.</summary>
     public void Settle()
     {
         foreach (var p in Packages)
@@ -166,7 +165,6 @@ public sealed class SelectionState
         RefreshCanEnable();
     }
 
-    /// <summary>tui.py launch_sections: backends (they start Core, which has no row), robots, interfaces, tools.</summary>
     public IReadOnlyList<(string Section, List<PackageItem> Items)> Sections()
     {
         var backends = Packages.Where(p => p.Config.IsBackend).ToList();

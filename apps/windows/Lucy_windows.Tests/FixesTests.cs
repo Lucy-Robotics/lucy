@@ -40,53 +40,6 @@ public class LineSplitterTests
         Assert.Equal(new[] { "a", "", "b" }, Split("a\r\n\r\nb\r\n"));
 }
 
-public class FirmwareToolchainTests
-{
-    [Fact]
-    public void PathsMatchFirmwareCargoEnv()
-    {
-        var ws = new Workspace(Directory.CreateTempSubdirectory("lucyfirmware").FullName);
-        Directory.CreateDirectory(Path.Combine(ws.Root, ".lucy"));
-        File.WriteAllText(ws.InstalledModules, """{"modules": ["core", "hardware"], "environment": "default"}""");
-        Assert.Equal(Path.Combine(ws.Root, ".pixi", "envs", "default", "cargo"), FirmwareToolchain.CargoHome(ws));
-        Assert.Equal(Path.Combine(ws.Root, ".pixi", "envs", "default", "rustup"), FirmwareToolchain.RustupHome(ws));
-    }
-
-    [Fact]
-    public async Task HelperModePrintsToTheCapturedConsole()
-    {
-        // Lucy.exe is a GUI-subsystem app: its helper output must still reach the Update tab.
-        var exe = ManagedProcess.CtrlCHelper;
-        Assert.NotNull(exe);
-        var missing = Path.Combine(Path.GetTempPath(), "lucy-no-such-ws-" + Guid.NewGuid().ToString("N"));
-        var r = await ProcessRunner.RunAsync(exe!, new[] { FirmwareToolchain.HelperArgument, missing });
-        Assert.Equal(1, r.ExitCode);
-        Assert.Contains("pixi environment", r.Output);
-    }
-
-    /// <summary>
-    /// Opt-in, heavy (~100 MB, a few minutes): real rustup install into a throwaway workspace.
-    ///   set LUCY_NET_HEAVY=1 && dotnet test --filter Rustup_Real
-    /// </summary>
-    [Fact]
-    public async Task Rustup_RealInstallWithCorrectlyNamedInstaller()
-    {
-        if (Environment.GetEnvironmentVariable("LUCY_NET_HEAVY") != "1") return;
-        var root = Directory.CreateTempSubdirectory("lucyrust").FullName;
-        var ws = new Workspace(root);
-        Directory.CreateDirectory(FirmwareToolchain.EnvPrefix(ws));
-        var log = new List<string>();
-        try
-        {
-            Assert.True(await FirmwareToolchain.InstallRustupAsync(ws, l => { lock (log) log.Add(l); }), string.Join("\n", log));
-            Assert.True(FirmwareToolchain.HasRustup(ws));
-            Assert.DoesNotContain(log, l => l.Contains("unknown proxy name"));
-            Assert.True(File.Exists(Path.Combine(FirmwareToolchain.CargoHome(ws), "bin", "cargo.exe")));
-        }
-        finally { await Integration.DeleteTreeAsync(root); }
-    }
-}
-
 public class ColconLogsTests
 {
     [Fact]

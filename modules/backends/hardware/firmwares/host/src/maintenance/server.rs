@@ -3,12 +3,12 @@
 
 mod poll;
 #[cfg(unix)]
-mod unix;
+mod posix;
 #[cfg(windows)]
 mod windows;
 
 #[cfg(unix)]
-pub use unix::{Server, socket_path};
+pub use posix::{Server, socket_path};
 #[cfg(windows)]
 pub use windows::{Server, socket_path};
 

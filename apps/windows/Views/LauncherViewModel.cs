@@ -275,12 +275,6 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
             ["LUCY_MSVC_AUTO_INSTALL"] = "1",
             ["GIT_TERMINAL_PROMPT"] = "0",
         }));
-        if (FirmwareToolchain.IsUsedBy(Workspace) && ManagedProcess.CtrlCHelper is string lucyExe)
-        {
-            // rustup with a correctly named installer, then the rest of upstream's firmware-setup.
-            steps.Add((lucyExe, new[] { FirmwareToolchain.HelperArgument, Workspace.Root }, null));
-            steps.Add((Tooling.PixiPath() ?? "pixi", new[] { "run", "-e", Workspace.PixiEnvironment, "firmware-setup" }, null));
-        }
         var ok = await Engine.RunTaskAsync("update", "Update", steps);
         ShowMessage(ok ? "Update complete." : "Update failed — see the Update tab.", !ok);
         if (ok) Reload();
@@ -319,7 +313,7 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
                 ["GIT_TERMINAL_PROMPT"] = "0",
             }),
         });
-        ShowMessage(ok ? $"Profile {profile} installed." : "Profile change failed — see the Profile tab.", !ok);
+        ShowMessage(ok ? $"Profile {profile} installed." : "Profile change failed, see the Profile tab.", !ok);
         return ok;
     }
 

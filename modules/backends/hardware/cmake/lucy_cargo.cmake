@@ -11,9 +11,6 @@ function(lucy_cargo_firmware)
     message(FATAL_ERROR "lucy_cargo_firmware: BIN is required")
   endif()
   if(WIN32 AND ARG_TARGET)
-    # Only the host bridges are built on Windows; microcontroller firmwares are
-    # flashed from Linux or macOS. Skipping here keeps colcon's package lists
-    # alike on every platform.
     message(STATUS "${PROJECT_NAME} not built: microcontroller firmwares are not built on Windows.")
     return()
   endif()

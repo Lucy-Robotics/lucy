@@ -8,12 +8,12 @@ from collections import deque
 from dataclasses import dataclass
 from dataclasses import field
 import os
-import signal
 import subprocess
-import sys
 import threading
 import time
 from typing import List
+
+from lucy_control_supervisor import bridge_process
 
 
 @dataclass
@@ -120,14 +120,15 @@ class ChildProcesses:
             child.stopping = True
             if child.popen.poll() is None:
                 try:
-                    if child.kind == "bridge" and sys.platform == "win32":
-                        # terminate() is TerminateProcess there: the bridge would die with
-                        # torque on. Ctrl+Break reaches its stop handler, which drops it.
-                        child.popen.send_signal(signal.CTRL_BREAK_EVENT)
+                    if child.kind == "bridge":
+                        bridge_process.request_stop(child.popen)
                     else:
                         child.popen.terminate()
-                except OSError:
-                    pass
+                except OSError as exc:
+                    if child.kind == "bridge":
+                        self._logger.warning(
+                            f"{child.name}: stop request failed ({exc}), torque may stay on"
+                        )
         deadline = time.monotonic() + self.TERMINATE_TIMEOUT_S
         for child in children:
             while child.popen.poll() is None and time.monotonic() < deadline:

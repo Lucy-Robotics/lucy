@@ -2,8 +2,6 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
-import signal
-
 from lucy_control_supervisor import child_processes
 from lucy_control_supervisor.child_processes import _ManagedProc
 from lucy_control_supervisor.stack_steps import StackRunner
@@ -64,16 +62,6 @@ def test_child_ignoring_terminate_is_killed():
     assert r._logger.at("warning") == ["cm ignored terminate; killing"]
 
 
-def test_windows_stops_a_bridge_with_ctrl_break_so_it_drops_torque(monkeypatch):
-    monkeypatch.setattr(child_processes.sys, "platform", "win32")
-    monkeypatch.setattr(signal, "CTRL_BREAK_EVENT", 1, raising=False)
-    r, _ = runner()
-    bridge, node = FakePopen(), FakePopen()
-    r.stop_children([_ManagedProc("host", bridge, "bridge"), _ManagedProc("cm", node, "cm")])
-    assert bridge.calls == ["signal 1"]
-    assert node.calls == ["terminate"]
-
-
 def test_stop_tolerates_children_that_already_vanished():
     r, _ = runner()
     gone = BrokenPopen()
@@ -124,3 +112,25 @@ def test_cm_pid_and_running_follow_the_controller_manager():
     r.children.append(_ManagedProc("cm", cm, "cm"))
     assert r.cm_pid() == 77 and r.cm_running()
     assert [c.name for c in r.children_alive()] == ["cm"]
+
+
+def test_bridge_is_stopped_through_its_platform_and_the_stack_by_terminate(monkeypatch):
+    stopped = []
+    monkeypatch.setattr(child_processes.bridge_process, "request_stop", stopped.append)
+    r, _ = runner()
+    bridge, node = FakePopen(), FakePopen()
+    r.stop_children(
+        [_ManagedProc("host", bridge, "bridge"), _ManagedProc("cm", node, "cm")]
+    )
+    assert stopped == [bridge]
+    assert node.calls == ["terminate"]
+
+
+def test_failed_bridge_stop_request_is_reported(monkeypatch):
+    def refuse(popen):
+        raise OSError("no console")
+
+    monkeypatch.setattr(child_processes.bridge_process, "request_stop", refuse)
+    r, _ = runner()
+    r.stop_children([_ManagedProc("host", FakePopen(), "bridge")])
+    assert any("torque may stay on" in line for line in r._logger.at("warning"))

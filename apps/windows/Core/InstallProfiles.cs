@@ -3,12 +3,10 @@ using System.Text.Json.Nodes;
 
 namespace Lucy.Core;
 
-/// <summary>The install.py --profile sets (installer/modules.json "profiles") and the one this workspace was installed with.</summary>
 public static class InstallProfiles
 {
     public const string Default = "default";
 
-    // shortcut: fixed list before the clone exists; once cloned, Of() reads installer/modules.json.
     public static readonly IReadOnlyList<string> BeforeClone = new[] { "default", "minimal", "default_inmoov", "full" };
 
     public static IReadOnlyList<string> Of(Workspace ws)

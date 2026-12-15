@@ -57,7 +57,7 @@ Download `Lucy.exe` from the [releases](https://github.com/Lucy-Robotics/lucy/re
 
 Keep the clone in a path **without spaces**: Pixi console scripts (colcon, pytest, ROS 2 nodes) cannot start from one.
 
-On Windows the hardware backend drives a USB SO-101 (calibration included); the Gazebo backend refuses to start there ([pal_statistics#27](https://github.com/pal-robotics/pal_statistics/issues/27)), and microcontroller firmwares are built and flashed from Linux or macOS. Without Lucy.exe, `python Lucy.py` installs and then lists the `pixi run` tasks to start in separate terminals.
+On Windows the hardware backend drives a USB SO-101; the Gazebo backend refuses to start there ([pal_statistics#27](https://github.com/pal-robotics/pal_statistics/issues/27)), and microcontroller firmwares are built and flashed from Linux or macOS. Without Lucy.exe, `python Lucy.py` installs and then lists the `pixi run` tasks to start in separate terminals.
 
 ## The Control Center
 
@@ -102,7 +102,7 @@ To add a robot, see [docs/adding_robot_packages.md](docs/adding_robot_packages.m
 |--------|----------|
 | [modules/core/](modules/core/README.md) | Essential ROS 2 packages: bringup, config pipeline and generator, calibration, supervisor, ros2_control plugin, messages |
 | [modules/backends/hardware/](modules/backends/hardware/README.md) | Embedded firmware for the hardware backend |
-| [modules/addons/](modules/addons) | Addons: `video_stream` (camera_ros), `teleop_hand` (hand tracking), `poses`, `sensors`, `random`, `cli` (lucy_cli) |
+| [modules/addons/](modules/addons) | Addons: `video_stream` (camera_ros), `teleop_hand` (hand tracking), [`teleop_leader`](modules/addons/teleop_leader/ros/README.md) (SO-101 leader arm), `poses`, `sensors`, `random`, `cli` (lucy_cli) |
 | [modules/robots/](modules/robots) | Robot description packages |
 | [control_panel/](control_panel/README.md) | Web control panel |
 | [apps/windows/](apps/windows/README.md) | Lucy.exe, the Windows installer and launcher |

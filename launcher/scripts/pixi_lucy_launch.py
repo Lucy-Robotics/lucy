@@ -142,9 +142,7 @@ def _joint_state_fallback_enabled(args) -> bool:
     """Whether to stand in for joint_state_broadcaster.
 
     Without a running joint_state_broadcaster nothing publishes /joint_states,
-    leaving the control panel with no pose to draw. Never on real hardware:
-    ros2_control starts there once a calibration is applied, and a stand-in
-    started before it would draw a pose the arm is not in. Set
+    leaving the control panel with no pose to draw. Set
     LUCY_JOINT_STATE_FALLBACK=0 to turn it off.
     """
     if os.name != "nt" or (launch_arg(args, "backend") or "").lower() == "hardware":

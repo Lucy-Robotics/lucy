@@ -3,22 +3,15 @@
 from __future__ import annotations
 
 import json
-import os
 import socket
-import sys
 import tempfile
 import threading
 
 from lucy_calibration.firmware_client import FirmwareBackend
 from lucy_calibration.firmware_client import FirmwareUnreachable
 from lucy_calibration.firmware_client import records_argument
-from lucy_calibration.firmware_client import socket_path
+from lucy_calibration.firmware_link import channel_path
 import pytest
-
-
-def test_socket_path_follows_the_firmware(monkeypatch, tmp_path):
-    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
-    assert socket_path("so_arm") == tmp_path / "lucy" / "so_arm.sock"
 
 
 def test_records_are_encoded_for_restore():
@@ -38,7 +31,7 @@ def short_runtime_dir(monkeypatch):
 
 @pytest.fixture
 def firmware(short_runtime_dir):
-    path = socket_path("node")
+    path = channel_path("node")
     path.parent.mkdir()
     server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     server.bind(str(path))
@@ -73,14 +66,5 @@ def test_eeprom_requests_name_the_adapter(firmware):
 
 def test_no_firmware_is_a_clean_error(monkeypatch, tmp_path):
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
-    with pytest.raises(FirmwareUnreachable):
-        FirmwareBackend("absent").status()
-
-
-def test_windows_uses_the_firmware_named_pipe(monkeypatch):
-    monkeypatch.setattr(sys, "platform", "win32")
-    monkeypatch.delattr(os, "geteuid", raising=False)
-    assert str(socket_path("so_arm")) == r"\\.\pipe\lucy-so_arm"
-    # No firmware listening: a clean error, not a crash.
     with pytest.raises(FirmwareUnreachable):
         FirmwareBackend("absent").status()

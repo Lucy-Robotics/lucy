@@ -1,4 +1,3 @@
-use std::ffi::CString;
 use std::ops::{Deref, DerefMut};
 use std::time::Duration;
 
@@ -51,24 +50,20 @@ impl Shm {
 
 pub struct ShmLink {
     name: String,
-    c_name: CString,
     last_error: String,
 }
 
 impl ShmLink {
     pub fn new(node: &str) -> Self {
-        let name = shm_name(node);
-        let c_name = CString::new(name.as_str()).expect("shm name contains a NUL byte");
         Self {
-            name,
-            c_name,
+            name: shm_name(node),
             last_error: String::new(),
         }
     }
 
     pub fn try_attach(&mut self) -> Option<Shm> {
         let name = &self.name;
-        match try_attach(name, &self.c_name) {
+        match try_attach(name) {
             Ok(shm) => {
                 println!("Attached to shared memory {name}");
                 Some(shm)
@@ -87,82 +82,13 @@ impl ShmLink {
 }
 
 #[cfg(unix)]
-type Mapping = memmap2::MmapMut;
-
+mod posix;
 #[cfg(unix)]
-fn try_attach(name: &str, c_name: &CString) -> Result<Shm, String> {
-    use std::fs::File;
-    use std::os::fd::FromRawFd;
-
-    use firmware_core::data::ShmHeader;
-
-    let fd = unsafe { libc::shm_open(c_name.as_ptr(), libc::O_RDWR, 0) };
-    if fd == -1 {
-        return Err(std::io::Error::last_os_error().to_string());
-    }
-    let file = unsafe { File::from_raw_fd(fd) };
-
-    let len = file.metadata().map_err(|e| e.to_string())?.len() as usize;
-    if len < size_of::<ShmHeader>() {
-        return Err(format!("{name} is {len} bytes, not initialized yet"));
-    }
-
-    let mut map = unsafe { memmap2::MmapMut::map_mut(&file) }.map_err(|e| e.to_string())?;
-    let table =
-        unsafe { SharedTable::from_raw(map.as_mut_ptr(), map.len()) }.map_err(str::to_string)?;
-
-    Ok(Shm { table, _map: map })
-}
-
-/// The named file mapping that lucy_ros2_control creates on Windows
-/// (`windows/shared_memory_segment.cpp`): `Local\<name without the leading />`.
+use posix::{Mapping, try_attach};
 #[cfg(windows)]
-struct Mapping {
-    handle: windows_sys::Win32::Foundation::HANDLE,
-    view: windows_sys::Win32::System::Memory::MEMORY_MAPPED_VIEW_ADDRESS,
-}
-
+mod windows;
 #[cfg(windows)]
-impl Drop for Mapping {
-    fn drop(&mut self) {
-        unsafe {
-            windows_sys::Win32::System::Memory::UnmapViewOfFile(self.view);
-            windows_sys::Win32::Foundation::CloseHandle(self.handle);
-        }
-    }
-}
-
-#[cfg(windows)]
-fn try_attach(name: &str, _: &CString) -> Result<Shm, String> {
-    use windows_sys::Win32::Foundation::CloseHandle;
-    use windows_sys::Win32::System::Memory::{
-        FILE_MAP_ALL_ACCESS, MEMORY_BASIC_INFORMATION, MapViewOfFile, OpenFileMappingA,
-        VirtualQuery,
-    };
-
-    let mapping_name = CString::new(format!("Local\\{}", name.trim_start_matches('/')))
-        .map_err(|e| e.to_string())?;
-    let handle = unsafe { OpenFileMappingA(FILE_MAP_ALL_ACCESS, 0, mapping_name.as_ptr().cast()) };
-    if handle == 0 {
-        return Err(std::io::Error::last_os_error().to_string());
-    }
-    let view = unsafe { MapViewOfFile(handle, FILE_MAP_ALL_ACCESS, 0, 0, 0) };
-    if view.Value.is_null() {
-        let error = std::io::Error::last_os_error().to_string();
-        unsafe { CloseHandle(handle) };
-        return Err(error);
-    }
-    let map = Mapping { handle, view };
-    // Windows keeps no segment size: the view spans the mapping rounded up to a page.
-    let mut info: MEMORY_BASIC_INFORMATION = unsafe { std::mem::zeroed() };
-    if unsafe { VirtualQuery(view.Value, &mut info, size_of::<MEMORY_BASIC_INFORMATION>()) } == 0 {
-        return Err(std::io::Error::last_os_error().to_string());
-    }
-    let table = unsafe { SharedTable::from_raw(view.Value.cast(), info.RegionSize) }
-        .map_err(str::to_string)?;
-
-    Ok(Shm { table, _map: map })
-}
+use windows::{Mapping, try_attach};
 
 impl Deref for Shm {
     type Target = SharedTable;
@@ -180,40 +106,16 @@ impl DerefMut for Shm {
 
 #[cfg(test)]
 mod tests {
-    use std::ffi::CString;
-
-    use firmware_core::data::ShmHeader;
-
+    #[cfg(unix)]
+    use super::posix::Segment;
+    #[cfg(windows)]
+    use super::windows::Segment;
     use super::{ShmLink, shm_name, shm_name_in_domain};
-
-    #[cfg(unix)]
-    struct Segment(CString);
-
-    #[cfg(unix)]
-    impl Segment {
-        fn create(node: &str) -> Self {
-            let name = CString::new(shm_name(node)).unwrap();
-            let fd = unsafe { libc::shm_open(name.as_ptr(), libc::O_CREAT | libc::O_RDWR, 0o600) };
-            assert_ne!(fd, -1, "{}", std::io::Error::last_os_error());
-            let size = ShmHeader::size_for(0) as libc::off_t;
-            assert_eq!(unsafe { libc::ftruncate(fd, size) }, 0);
-            unsafe { libc::close(fd) };
-            Self(name)
-        }
-    }
-
-    #[cfg(unix)]
-    impl Drop for Segment {
-        fn drop(&mut self) {
-            unsafe { libc::shm_unlink(self.0.as_ptr()) };
-        }
-    }
 
     fn test_node(case: &str) -> String {
         format!("lt{}{case}", std::process::id())
     }
 
-    #[cfg(unix)]
     #[test]
     fn missing_segment_is_not_attached() {
         let mut link = ShmLink::new(&test_node("m"));
@@ -221,13 +123,12 @@ mod tests {
         assert!(link.try_attach().is_none());
     }
 
-    #[cfg(unix)]
     #[test]
     fn segment_created_later_gets_attached() {
         let node = test_node("c");
         let mut link = ShmLink::new(&node);
         assert!(link.try_attach().is_none());
-        let _segment = Segment::create(&node);
+        let _segment = Segment::create(&shm_name(&node));
         assert!(link.try_attach().is_some());
     }
 

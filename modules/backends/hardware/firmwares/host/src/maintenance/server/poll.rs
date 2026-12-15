@@ -9,9 +9,7 @@ use crate::maintenance::protocol::{Request, parse_request};
 const MAX_LINE: usize = 4096;
 pub(super) const REPLY_TIMEOUT: Duration = Duration::from_millis(100);
 
-/// A client connection: reads never block, a reply is written whole or the client dropped.
 pub(super) trait Stream: Read {
-    /// Write the whole reply, waiting at most [`REPLY_TIMEOUT`] for a slow reader.
     fn send(&mut self, bytes: &[u8]) -> bool;
 }
 

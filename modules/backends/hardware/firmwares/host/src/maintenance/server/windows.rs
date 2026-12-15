@@ -1,9 +1,3 @@
-//! Named-pipe transport. Rust's std has no Unix sockets on Windows, nor does Python's.
-//!
-//! The pipe runs in `PIPE_NOWAIT` mode so the control loop polls it like the Unix socket: connect,
-//! read and write all return at once. Its default security only lets this user, SYSTEM and the
-//! administrators write to it, and remote clients are refused.
-
 use std::io::{ErrorKind, Read};
 use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
@@ -28,17 +22,13 @@ use crate::maintenance::protocol::Request;
 const OUT_BUFFER: u32 = 64 * 1024;
 const IN_BUFFER: u32 = 4096;
 
-/// `\\.\pipe\lucy-<node>`; firmware_client.py builds the same name.
 pub fn socket_path(node: &str) -> PathBuf {
     PathBuf::from(format!(r"\\.\pipe\lucy-{node}"))
 }
 
-/// One pipe instance; closing it disconnects its client.
 pub struct Pipe(HANDLE);
 
 impl Pipe {
-    /// The first instance fails if another process already owns the name, so nobody can sit
-    /// on it and receive what calibration sends.
     fn create(name: &[u16], first: bool) -> std::io::Result<Self> {
         let open_mode = PIPE_ACCESS_DUPLEX
             | if first {
@@ -66,8 +56,6 @@ impl Pipe {
         Ok(Self(handle))
     }
 
-    /// What `ConnectNamedPipe` reports for this listening instance: in PIPE_NOWAIT mode it
-    /// never waits, and `ERROR_PIPE_CONNECTED` means a client is there.
     fn connect_state(&self) -> u32 {
         let returned = unsafe { ConnectNamedPipe(self.0, std::ptr::null_mut()) };
         if returned != 0 {
@@ -140,7 +128,6 @@ impl Stream for Pipe {
 
 pub struct Server {
     name: Vec<u16>,
-    /// The instance waiting for the next client.
     listening: Pipe,
     pub(super) clients: Vec<Client<Pipe>>,
 }
@@ -156,12 +143,9 @@ impl Server {
         })
     }
 
-    /// Accept clients and answer every complete request. Never blocks on a silent client.
     pub fn poll(&mut self, mut handle: impl FnMut(Result<Request, String>) -> String) {
         loop {
             let state = self.listening.connect_state();
-            // ERROR_NO_DATA: a client came and left before it was accepted, which leaves the
-            // instance unusable, so it is replaced like an accepted one.
             if state != ERROR_PIPE_CONNECTED && state != ERROR_NO_DATA {
                 break;
             }
@@ -174,5 +158,69 @@ impl Server {
             }
         }
         self.clients.retain_mut(|client| serve(client, &mut handle));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs::{File, OpenOptions};
+    use std::io::{BufRead, BufReader, Write};
+
+    use super::*;
+
+    fn pipe_path(case: &str) -> PathBuf {
+        socket_path(&format!("test-{}-{case}", std::process::id()))
+    }
+
+    fn open_client(path: &Path) -> File {
+        OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(path)
+            .unwrap()
+    }
+
+    fn answer_status(server: &mut Server) {
+        server.poll(|request| match request {
+            Ok(Request::Status) => "{\"ok\":true}".to_string(),
+            _ => "{\"error\":\"bad_request\"}".to_string(),
+        });
+    }
+
+    #[test]
+    fn request_over_the_pipe_gets_its_reply() {
+        let path = pipe_path("reply");
+        let mut server = Server::bind(&path).unwrap();
+        let mut client = open_client(&path);
+        client.write_all(b"status\n").unwrap();
+
+        answer_status(&mut server);
+
+        let mut reply = String::new();
+        BufReader::new(client).read_line(&mut reply).unwrap();
+        assert_eq!(reply, "{\"ok\":true}\n");
+    }
+
+    #[test]
+    fn client_leaving_before_it_is_accepted_leaves_the_pipe_usable() {
+        let path = pipe_path("gone");
+        let mut server = Server::bind(&path).unwrap();
+        drop(open_client(&path));
+        answer_status(&mut server);
+
+        let mut client = open_client(&path);
+        client.write_all(b"status\n").unwrap();
+        answer_status(&mut server);
+
+        let mut reply = String::new();
+        BufReader::new(client).read_line(&mut reply).unwrap();
+        assert_eq!(reply, "{\"ok\":true}\n");
+    }
+
+    #[test]
+    fn second_server_on_the_same_name_is_refused() {
+        let path = pipe_path("taken");
+        let _server = Server::bind(&path).unwrap();
+        assert!(Server::bind(&path).is_err());
     }
 }

@@ -311,7 +311,6 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
         var sEnv = AddStep("env", "Create the pixi environment (ROS 2 Jazzy)", 30);
         var sBuild = AddStep("build", "Build the ROS workspace (colcon)", 24);
         var sPanel = AddStep("panel", "Install control panel dependencies", 6);
-        var sFirmware = AddStep("firmware", "Firmware toolchain (Rust)", 4);
         var sFinal = AddStep("final", "Create Start Menu shortcut", 2);
 
         try
@@ -404,9 +403,6 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
             await RunInstallPy(ws, python, dev, profile, sRepos, sEnv, sBuild, sPanel, gitEnv, ct);
             if (!ws.IsInstalled)
                 throw new InstallError("install.py finished but the workspace is not built (install\\setup.bat missing).", "See the log above.");
-
-            // 3b. Firmware toolchain (see FirmwareToolchain for why Lucy runs it itself).
-            await SetupFirmwareAsync(ws, sFirmware, ct);
 
             // 4. Finalize
             Begin(sFinal);
@@ -541,36 +537,6 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
             foreach (var s in new[] { sRepos, sEnv, sBuild, sPanel })
                 if (s.State is StepState.Pending or StepState.Running) Complete(s);
         });
-    }
-
-    /// <summary>
-    /// rustup (correctly named installer) + `pixi run firmware-setup`. Only needed to build/flash the
-    /// robot's firmware, so a failure is reported but does not fail the whole install.
-    /// </summary>
-    private async Task SetupFirmwareAsync(Workspace ws, InstallStep step, CancellationToken ct)
-    {
-        if (!FirmwareToolchain.IsUsedBy(ws))
-        {
-            Complete(step, StepState.Skipped, "not used by this lucy checkout");
-            return;
-        }
-        Begin(step, "Installing the firmware toolchain (Rust)...");
-        var ok = await FirmwareToolchain.InstallRustupAsync(ws, LogLine, ct);
-        if (ok)
-        {
-            var pixi = Tooling.PixiPath() ?? "pixi";
-            LogLine("> pixi run firmware-setup");
-            var r = await ProcessRunner.RunAsync(pixi, new[] { "run", "firmware-setup" }, ws.Root, ws.CreateEnvironment(), LogLine, ct);
-            ok = r.Ok;
-        }
-        if (ok)
-        {
-            Complete(step);
-            return;
-        }
-        LogLine("warning: the firmware toolchain could not be installed. Lucy works without it; it is only needed to build or flash the robot firmware.");
-        LogLine("         Retry later from a terminal in the workspace:  pixi run firmware-setup");
-        Complete(step, StepState.Failed, "optional — retry with: pixi run firmware-setup");
     }
 
     private async Task CancelAsync()
