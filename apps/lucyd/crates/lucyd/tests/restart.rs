@@ -106,3 +106,62 @@ restart_sec = 0.5
     );
     daemon.shutdown().await;
 }
+
+#[tokio::test]
+async fn restarting_a_target_restarts_its_own_members_only() {
+    let workspace = Workspace::with_module(&format!(
+        r#"
+[units.shared]
+type = "service"
+exec = {sleep}
+
+[units."svc@"]
+type = "service"
+exec = {sleep}
+requires = ["demo.shared"]
+after = ["demo.shared"]
+
+[units."robot@"]
+type = "target"
+requires = ["demo.svc@%i"]
+"#,
+        sleep = exec(&["sleep"]),
+    ));
+    let mut daemon = Daemon::start(&workspace).await;
+    for instance in ["x", "y"] {
+        daemon
+            .send(Command::Start {
+                unit: format!("demo.robot@{instance}"),
+                arg: None,
+            })
+            .await
+            .unwrap();
+        daemon
+            .wait_for(&format!("demo.svc@{instance}"), ActiveState::Active)
+            .await;
+    }
+    let shared = daemon.detail("demo.shared").await.pid.unwrap();
+    let svc_x = daemon.detail("demo.svc@x").await.pid.unwrap();
+    let svc_y = daemon.detail("demo.svc@y").await.pid.unwrap();
+    daemon
+        .send(Command::Restart {
+            unit: "demo.robot@x".into(),
+        })
+        .await
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        let now = daemon.detail("demo.svc@x").await;
+        if now.pid.is_some_and(|pid| pid != svc_x) && now.summary.state == ActiveState::Active {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "member of the restarted target was not relaunched"
+        );
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(daemon.detail("demo.svc@y").await.pid.unwrap(), svc_y);
+    assert_eq!(daemon.detail("demo.shared").await.pid.unwrap(), shared);
+    daemon.shutdown().await;
+}

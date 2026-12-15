@@ -40,6 +40,21 @@ pub fn stop_set(root: &str, world: &World) -> BTreeSet<String> {
     set
 }
 
+/// What `restart <root>` relaunches: the running dependents of `root` and, for a
+/// target, its members that nothing outside the set needs (the same set `stop`
+/// takes down). Running members are restarted; oneshots are replayed, so the
+/// generated config is rebuilt. Members that were left down on purpose stay down.
+pub fn restart_set(root: &str, world: &World) -> BTreeSet<String> {
+    stop_set(root, world)
+        .into_iter()
+        .filter(|name| {
+            world.get(name).is_some_and(|status| {
+                !status.state.is_down() || status.def.kind == UnitKind::Oneshot
+            })
+        })
+        .collect()
+}
+
 fn members(root: &str, world: &World) -> BTreeSet<String> {
     let mut found = BTreeSet::new();
     let mut frontier = vec![root.to_string()];

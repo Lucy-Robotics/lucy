@@ -8,7 +8,7 @@ use super::snapshot::{self, InstanceSnapshot, SnapshotUnit};
 use super::{Engine, InstanceEntry};
 use crate::graph::{closure, start_order};
 use crate::name::UnitName;
-use crate::plan::{running_dependents, stop_set};
+use crate::plan::{restart_set, stop_set};
 use crate::registry::Registry;
 use crate::unit::UnitDef;
 
@@ -104,16 +104,24 @@ impl Engine {
         }
         // One port set per declaring unit; recorded ports are reused on relaunch.
         let mut port_of = recorded.port_of.clone();
+        // Ports of the other instances, plus the ones handed out in this loop, so two
+        // units of one instance never share a port (even from a stale snapshot).
+        let mut reserved: HashSet<u16> = self
+            .instances
+            .iter()
+            .filter(|(other, _)| **other != instance)
+            .flat_map(|(_, entry)| entry.ports())
+            .collect();
         for (unit_key, resources) in &gathered {
             let count = resources.tcp_ports as usize;
             if count == 0 {
                 continue;
             }
-            let ports = self.allocate_ports(&instance, count, port_of.get(unit_key).copied())?;
+            let ports =
+                self.allocate_ports(&instance, count, port_of.get(unit_key).copied(), &reserved)?;
             port_of.insert(unit_key.clone(), ports[0]);
-            for port in &ports {
-                self.registry.set_instance_port(unit_key, Some(*port));
-            }
+            reserved.extend(ports.iter().copied());
+            self.registry.set_instance_port(unit_key, Some(ports[0]));
         }
         self.instances.insert(
             instance.clone(),
@@ -178,16 +186,11 @@ impl Engine {
         instance: &str,
         count: usize,
         preferred: Option<u16>,
+        taken: &HashSet<u16>,
     ) -> Result<Vec<u16>, String> {
         if count == 0 {
             return Ok(Vec::new());
         }
-        let taken: HashSet<u16> = self
-            .instances
-            .iter()
-            .filter(|(other, _)| *other != instance)
-            .flat_map(|(_, entry)| entry.ports())
-            .collect();
         let mut ports: Vec<u16> = Vec::new();
         // The recorded port is trusted (it was ours; on relaunch the leftover
         // process was just reaped). Fresh ports are probed before being handed out.
@@ -217,7 +220,7 @@ impl Engine {
         let busy: Vec<String> = self
             .units
             .iter()
-            .filter(|(_, unit)| !unit.state.is_down())
+            .filter(|(key, unit)| !unit.state.is_down() || self.scheduler.job(key).is_some())
             .filter_map(|(key, _)| UnitName::parse(key).ok().and_then(|n| n.instance))
             .collect();
         let released: Vec<String> = self
@@ -275,6 +278,10 @@ impl Engine {
                     .map(|(key, unit)| SnapshotUnit {
                         name: key.clone(),
                         pid: unit.process.as_ref().map(|process| process.pid()),
+                        started: unit
+                            .process
+                            .as_ref()
+                            .and_then(|process| snapshot::start_time(process.pid())),
                     })
                     .collect();
                 if units.is_empty() {
@@ -285,6 +292,18 @@ impl Engine {
                     arg: entry.arg.clone(),
                     port_of: entry.port_of.clone(),
                     exclusive: entry.exclusive.clone(),
+                    boot_id: snapshot::boot_id(),
+                    relaunch: self
+                        .units
+                        .iter()
+                        .filter(|(key, _)| {
+                            UnitName::parse(key)
+                                .ok()
+                                .and_then(|n| n.instance)
+                                .as_deref()
+                                == Some(instance.as_str())
+                        })
+                        .all(|(_, unit)| unit.def.relaunch),
                     units,
                 })
             })
@@ -303,11 +322,19 @@ impl Engine {
             "lucyd restarted: reaping {} recorded instance(s)",
             entries.len()
         );
-        snapshot::kill_leftovers(&entries);
-        // SIGKILL is asynchronous: give the reaped groups a moment to release their
-        // ports before relaunching on the recorded ones.
-        std::thread::sleep(std::time::Duration::from_millis(100));
+        if !snapshot::kill_leftovers(&entries) {
+            tracing::warn!("snapshot is from another boot: nothing reaped, nothing relaunched");
+            snapshot::clear(&self.registry.runtime);
+            return;
+        }
         for entry in entries {
+            if !entry.relaunch {
+                tracing::warn!(
+                    "instance `{}` does not relaunch after a crash: left stopped",
+                    entry.instance
+                );
+                continue;
+            }
             self.instances.insert(
                 entry.instance.clone(),
                 InstanceEntry {
@@ -341,9 +368,25 @@ impl Engine {
         self.accepting()?;
         let key = self.loaded(unit)?;
         if self.units[&key].state.is_down() {
+            // A stopped instance forgot its argument: restarting would expand `%a` to the
+            // instance name. Make the caller say which argument to start it with.
+            if let Ok(name) = UnitName::parse(&key) {
+                if let Some(instance) = &name.instance {
+                    let needs_arg = self
+                        .registry
+                        .lookup(&name)
+                        .map(|(_, spec)| spec.arg.is_some())
+                        .unwrap_or(false);
+                    if needs_arg && !self.instances.contains_key(instance) {
+                        return Err(format!(
+                            "instance `{instance}` is stopped: start it again with its argument"
+                        ));
+                    }
+                }
+            }
             return self.start(&key, None);
         }
-        for name in running_dependents(&key, &world(&self.units)) {
+        for name in restart_set(&key, &world(&self.units)) {
             self.scheduler.restart(&name);
         }
         Ok(())
