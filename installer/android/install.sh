@@ -3,7 +3,13 @@ set -e
 
 main() {
   profile=minimal
-  [ "$1" = "--hardware" ] && profile=default
+  if [ "$1" = "--hardware" ]; then
+    profile=default
+  elif [ -z "$1" ]; then
+    printf "Drive a real SO-101 plugged into this phone? [y/N] "
+    read -r answer
+    case $answer in [yY]*) profile=default ;; esac
+  fi
   branch=${LUCY_BRANCH:+-b $LUCY_BRANCH}
   rootfs=$PREFIX/var/lib/proot-distro/containers/ubuntu/rootfs
   android=$rootfs/root/lucy/modules/backends/hardware/android

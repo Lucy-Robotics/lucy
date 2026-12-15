@@ -16,10 +16,10 @@ You need a 64-bit ARM phone, Android 12 or later, and about 8 GB of free storage
 ## 2. Install Lucy (in Termux)
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer/android/install.sh | sh
+curl -fsSL lucy-robotics.com/android | sh
 ```
 
-[`installer/android/install.sh`](../installer/android/install.sh) installs an Ubuntu container in Termux, Lucy inside it, and the `lucy` command in Termux. It takes 10 to 30 minutes; it keeps the phone awake meanwhile.
+[`installer/android/install.sh`](../installer/android/install.sh) installs an Ubuntu container in Termux, Lucy inside it, and the `lucy` command in Termux. It asks whether you drive a real SO-101: answer `y` to also install the hardware backend and the USB bridge of section 4. It takes 10 to 30 minutes and keeps the phone awake meanwhile.
 
 ## 3. Run
 
@@ -38,10 +38,10 @@ Android gives apps no `/dev/ttyACM0`: the arm's USB adapter is only reachable th
 You need a USB-C OTG adapter or cable, and the arm on its own power supply.
 
 1. Install the Termux:API app from its [GitHub releases](https://github.com/termux/termux-api/releases) (the `+github` APK). It must come from the same place as Termux, otherwise Android refuses to pair them. If Play Protect says **App blocked to protect your device**, tap **More details**, then **Install anyway**.
-2. Install Lucy with the hardware backend and the USB bridge:
+2. If you answered `n` during the install, add the hardware backend and the USB bridge:
 
    ```sh
-   curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer/android/install.sh | sh -s -- --hardware
+   curl -fsSL lucy-robotics.com/android | sh -s -- --hardware
    ```
 
 3. Plug the arm in, then run `lucy`. The USB bridge follows the arm when you unplug and plug it back. Accept the USB permission prompt the first time, with **Always allow**.
