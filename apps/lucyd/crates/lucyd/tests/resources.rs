@@ -240,3 +240,30 @@ async fn clean_shutdown_leaves_no_snapshot_to_restore() {
     );
     daemon.shutdown().await;
 }
+
+#[tokio::test]
+async fn instances_command_reports_running_instances_with_ports() {
+    let _guard = PORT_LOCK.lock().await;
+    let workspace = port_workspace();
+    let mut daemon = Daemon::start(&workspace).await;
+    daemon
+        .send(Command::Start {
+            unit: "demo.listener@one".into(),
+            arg: None,
+        })
+        .await
+        .unwrap();
+    daemon
+        .wait_for("demo.listener@one", ActiveState::Active)
+        .await;
+    let reply = daemon.client.request(Command::Instances).await.unwrap();
+    let lucyd_proto::Reply::Instances { instances } = reply else {
+        panic!("expected instances, got {reply:?}");
+    };
+    assert_eq!(instances.len(), 1);
+    assert_eq!(instances[0].instance, "one");
+    assert_eq!(instances[0].ports.len(), 1);
+    assert_eq!(instances[0].ports[0].unit, "demo.listener@one");
+    assert!((21000..=21999).contains(&instances[0].ports[0].port));
+    daemon.shutdown().await;
+}

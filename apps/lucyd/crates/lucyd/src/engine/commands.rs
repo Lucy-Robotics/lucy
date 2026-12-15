@@ -227,6 +227,29 @@ impl Engine {
         }
     }
 
+    /// What the panel shows for multi-robot: running instances with arg and ports.
+    pub(super) fn instances_report(&self) -> Vec<lucyd_proto::InstanceInfo> {
+        use lucyd_proto::{InstanceInfo, InstancePort};
+        let mut instances: Vec<InstanceInfo> = self
+            .instances
+            .iter()
+            .map(|(instance, entry)| InstanceInfo {
+                instance: instance.clone(),
+                arg: entry.arg.clone(),
+                ports: entry
+                    .port_of
+                    .iter()
+                    .map(|(unit, port)| InstancePort {
+                        unit: unit.clone(),
+                        port: *port,
+                    })
+                    .collect(),
+            })
+            .collect();
+        instances.sort_by(|a, b| a.instance.cmp(&b.instance));
+        instances
+    }
+
     /// Writes `.lucy/run/instances.json` so a daemon restart can relaunch instances.
     pub(super) fn write_snapshot(&self) {
         let instances: Vec<InstanceSnapshot> = self

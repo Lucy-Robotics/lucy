@@ -84,15 +84,30 @@ export type Command =
     | { cmd: 'restart'; unit: string }
     | { cmd: 'reload' }
     | { cmd: 'subscribe' }
+    /** Running instances with their argument and allocated ports (multi-robot). */
+    | { cmd: 'instances' }
     | { cmd: 'shutdown' };
 
 export type ClientRequest = { id: number } & Command;
+
+export interface InstancePort {
+    /** Declaring unit, e.g. `core.rosbridge@<instance>`. */
+    unit: string;
+    port: number;
+}
+
+export interface InstanceInfo {
+    instance: string;
+    arg?: string;
+    ports: InstancePort[];
+}
 
 export type Reply =
     | { kind: 'hello'; daemon_version: string; proto: number; workspace: string; phase: DaemonPhase }
     | { kind: 'modules'; modules: ModuleInfo[] }
     | { kind: 'unit'; unit: UnitDetail }
     | { kind: 'tree'; root: DepNode }
+    | { kind: 'instances'; instances: InstanceInfo[] }
     | { kind: 'done' };
 
 export type LucydEvent =

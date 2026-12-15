@@ -128,6 +128,24 @@ pub struct UnitDetail {
     pub logs: Vec<String>,
 }
 
+/// One allocated tcp port of an instance: `unit` is the declaring unit
+/// (`core.rosbridge@<instance>`), `port` its `%p`.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct InstancePort {
+    pub unit: String,
+    pub port: u16,
+}
+
+/// A running instance: name, argument (`%a`), allocated ports.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct InstanceInfo {
+    pub instance: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arg: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ports: Vec<InstancePort>,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct DepNode {
     pub name: String,
