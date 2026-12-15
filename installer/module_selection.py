@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 from typing import Iterable, List, Optional
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = next(p for p in Path(__file__).resolve().parents if (p / "pixi.toml").is_file())  # repo root
 CATALOG = Path("installer") / "modules.json"
 CONFIG = Path(".lucy") / "config.json"
 INSTALLED = Path(".lucy") / "installed.json"

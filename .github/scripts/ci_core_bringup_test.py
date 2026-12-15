@@ -18,7 +18,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
-ROOT = Path(__file__).resolve().parents[2]  # repo root
+ROOT = next(p for p in Path(__file__).resolve().parents if (p / "pixi.toml").is_file())  # repo root
 WS = ROOT  # import root of the launcher package
 TMUX_SESSION = os.environ.get("LUCY_TMUX_SESSION", "lucy_ws_0")
 

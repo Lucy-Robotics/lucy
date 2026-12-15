@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 
-ROOT = Path(__file__).resolve().parents[2]  # repo root
+ROOT = next(p for p in Path(__file__).resolve().parents if (p / "pixi.toml").is_file())  # repo root
 
 BASE_SKIP = [
     "lucy_cli",

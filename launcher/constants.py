@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 LAUNCHER_ROOT = Path(__file__).resolve().parent  # launcher/: config, scripts
-REPO_ROOT = LAUNCHER_ROOT.parent  # pixi.toml, .pixi, install, .env, control_panel
+REPO_ROOT = next(p for p in LAUNCHER_ROOT.parents if (p / "pixi.toml").is_file())  # pixi.toml, .pixi, install, .env, control_panel
 CONFIG_DIR = LAUNCHER_ROOT / "config"
 DEFAULT_CONFIG_FILE = CONFIG_DIR / "launcher_config.json"
 LOCAL_CONFIG_FILE = CONFIG_DIR / "launcher_config.json.local"

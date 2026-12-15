@@ -14,7 +14,7 @@
 # Override wrapper (NixOS AMD/NVIDIA): LUCY_NIX_GL_WRAPPER=nixGLIntel
 # Force Jetson mode elsewhere: LUCY_GPU_MODE=jetson
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+ROOT="$(d="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; until [[ -f "$d/pixi.toml" || "$d" == / ]]; do d="$(dirname "$d")"; done; printf %s "$d")"
 # shellcheck source=scripts/detect_jetson.sh
 source "${ROOT}/launcher/scripts/detect_jetson.sh"
 # shellcheck source=scripts/gz_rendering_env.sh

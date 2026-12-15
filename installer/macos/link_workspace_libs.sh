@@ -26,8 +26,8 @@ set -euo pipefail
 
 [[ "$(uname -s)" == "Darwin" ]] || exit 0
 
-WS="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-LIB_DIR="${CONDA_PREFIX:-${WS}/.pixi/envs/default}/lib"
+ROOT="$(d="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; until [[ -f "$d/pixi.toml" || "$d" == / ]]; do d="$(dirname "$d")"; done; printf %s "$d")"
+LIB_DIR="${CONDA_PREFIX:-${ROOT}/.pixi/envs/default}/lib"
 
 if [[ ! -d "${LIB_DIR}" ]]; then
   echo "link_workspace_libs.sh: ${LIB_DIR} not found, skipping." >&2
@@ -52,14 +52,14 @@ _lucy_wants_link() {
 
 linked=0
 refreshed=0
-for src in "${WS}"/install/*/lib/*.dylib; do
+for src in "${ROOT}"/install/*/lib/*.dylib; do
   [[ -f "${src}" ]] || continue
   _lucy_wants_link "$(basename "${src}")" || continue
   dst="${LIB_DIR}/$(basename "${src}")"
   if [[ -L "${dst}" ]]; then
     # Only refresh links pointing back into this workspace's install tree.
     case "$(readlink "${dst}")" in
-      "${WS}/install/"*) ln -sfn "${src}" "${dst}"; refreshed=$((refreshed + 1)) ;;
+      "${ROOT}/install/"*) ln -sfn "${src}" "${dst}"; refreshed=$((refreshed + 1)) ;;
     esac
   elif [[ -e "${dst}" ]]; then
     continue  # real file shipped by the conda env — leave it alone
@@ -75,7 +75,7 @@ pruned=0
 for dst in "${LIB_DIR}"/*.dylib; do
   [[ -L "${dst}" ]] || continue
   case "$(readlink "${dst}")" in
-    "${WS}/install/"*)
+    "${ROOT}/install/"*)
       if [[ ! -e "${dst}" ]] || ! _lucy_wants_link "$(basename "${dst}")"; then
         rm -f "${dst}"
         pruned=$((pruned + 1))

@@ -28,7 +28,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "installer"))
+sys.path.insert(0, str(next(p for p in Path(__file__).resolve().parents if (p / "pixi.toml").is_file()) / "installer"))
 import module_selection  # noqa: E402
 from firmware_cargo_env import configure_cargo_homes
 from firmware_cargo_env import is_windows

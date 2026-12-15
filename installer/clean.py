@@ -14,7 +14,7 @@ Works natively on Windows, Linux, and macOS.
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]  # repo root
+ROOT = next(p for p in Path(__file__).resolve().parents if (p / "pixi.toml").is_file())  # repo root
 if str(ROOT) not in sys.path:  # import root of install.py
     sys.path.insert(0, str(ROOT))
 
