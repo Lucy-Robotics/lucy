@@ -50,11 +50,20 @@ std::optional<SharedMemorySegment> SharedMemorySegment::create(
     INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE,
     static_cast<DWORD>(wide_size >> 32), static_cast<DWORD>(wide_size & 0xFFFFFFFFu),
     windows_mapping_name(name).c_str());
+  if (mapping == nullptr) {
+    return std::nullopt;
+  }
+  // Exclusive creation: an already-existing mapping belongs to a live creator and
+  // must not be re-zeroed.
+  if (GetLastError() == ERROR_ALREADY_EXISTS) {
+    CloseHandle(mapping);
+    return std::nullopt;
+  }
   void * addr = map_view_or_close(mapping, size);
   if (addr == nullptr) {
     return std::nullopt;
   }
-  return SharedMemorySegment(addr, size, mapping);
+  return SharedMemorySegment(addr, size, mapping, name, true);
 }
 
 std::optional<SharedMemorySegment> SharedMemorySegment::open(
@@ -66,11 +75,31 @@ std::optional<SharedMemorySegment> SharedMemorySegment::open(
   if (addr == nullptr) {
     return std::nullopt;
   }
-  return SharedMemorySegment(addr, size, mapping);
+  return SharedMemorySegment(addr, size, mapping, name, false);
 }
 
+// Named file mappings have no unlink: the name disappears when the last handle
+// closes, so a creator-side unlink does not exist on Windows.
 void SharedMemorySegment::remove(const std::string &)
 {
+}
+
+bool SharedMemorySegment::exists(const std::string & name)
+{
+  HANDLE mapping = OpenFileMappingA(
+    FILE_MAP_ALL_ACCESS, FALSE, windows_mapping_name(name).c_str());
+  if (mapping == nullptr) {
+    return false;
+  }
+  CloseHandle(mapping);
+  return true;
+}
+
+// No owner sidecar on Windows: crash recovery there is manual, liveness of an
+// existing mapping is decided by the caller's heartbeat probe.
+bool SharedMemorySegment::has_live_owner(const std::string &)
+{
+  return false;
 }
 
 void SharedMemorySegment::unmap()
