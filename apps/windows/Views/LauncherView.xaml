@@ -113,7 +113,7 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <CheckBox Style="{StaticResource TuiToggle}" IsChecked="{Binding Selected, Mode=OneWay}" IsHitTestVisible="False" Focusable="False"
+                    <CheckBox Style="{StaticResource TuiToggle}" IsChecked="{Binding On, Mode=OneWay}" IsHitTestVisible="False" Focusable="False"
                               VerticalAlignment="Center" Width="74" />
                     <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center">
                         <TextBlock x:Name="Name" Text="{Binding Name}" FontSize="13" TextTrimming="CharacterEllipsis" />
