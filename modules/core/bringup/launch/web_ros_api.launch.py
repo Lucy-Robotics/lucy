@@ -41,7 +41,6 @@ from launch.actions import DeclareLaunchArgument
 from launch.actions import ExecuteProcess
 from launch.actions import IncludeLaunchDescription
 from launch.actions import LogInfo
-from launch.actions import OpaqueFunction
 from launch.actions import RegisterEventHandler
 from launch.actions import SetLaunchConfiguration
 from launch.event_handlers import OnProcessExit
@@ -140,14 +139,6 @@ def _start_rosbridge_unless_shutting_down(context, rosbridge):
     return [*_select_rosbridge_port(context), rosbridge]
 
 
-def _derive_real(context):
-    """Set ``real`` (plain bool, for lucy_config_pipeline) from ``backend``."""
-    backend = LaunchConfiguration("backend").perform(context)
-    return [
-        SetLaunchConfiguration("real", "true" if backend == "hardware" else "false")
-    ]
-
-
 def generate_launch_description():
     robot_package_arg = DeclareLaunchArgument(
         "robot_package",
@@ -177,12 +168,9 @@ def generate_launch_description():
 
     backend_arg = DeclareLaunchArgument(
         "backend",
-        # No default: neither the physical arm nor the simulated one is picked silently.
+        # No default: a backend is never picked silently.
         choices=list(BACKENDS),
-        description=(
-            "emulator/gazebo drive the calibration wizard's simulated arm; "
-            "hardware drives the physical one"
-        ),
+        description="Backend the stack runs on: emulator, gazebo or hardware",
     )
 
     # Included rather than run through `ros2 launch`: that shelled out via
@@ -226,7 +214,6 @@ def generate_launch_description():
         launch_arguments=[
             ("robot_package", LaunchConfiguration("robot_package")),
             ("config_dir", LaunchConfiguration("config_dir")),
-            ("real", LaunchConfiguration("real")),
         ],
     )
 
@@ -257,7 +244,6 @@ def generate_launch_description():
             rosbridge_port_arg,
             config_dir_arg,
             backend_arg,
-            OpaqueFunction(function=_derive_real),
             start_rosbridge_after_waiter,
             config_get_waiter,
             config_pipeline_launch,

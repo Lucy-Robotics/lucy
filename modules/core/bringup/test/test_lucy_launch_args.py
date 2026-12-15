@@ -240,14 +240,3 @@ def test_web_ros_api_needs_an_explicit_backend(web):
     backend = _declared(web)["backend"]
     assert backend.choices == ["emulator", "gazebo", "hardware"]
     assert backend.default_value is None
-
-
-@pytest.mark.parametrize(
-    "backend, real",
-    [("emulator", "false"), ("gazebo", "false"), ("hardware", "true")],
-)
-def test_only_the_hardware_backend_calibrates_the_physical_arm(web, backend, real):
-    context = _context(backend=backend)
-    for action in web._derive_real(context):
-        action.execute(context)
-    assert context.launch_configurations["real"] == real
