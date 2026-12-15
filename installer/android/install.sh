@@ -21,7 +21,12 @@ main() {
   proot-distro login ubuntu -- bash -c "
     set -e
     apt update && apt install -y git curl python3
-    [ -d ~/lucy ] || git clone $branch https://github.com/Lucy-Robotics/lucy ~/lucy
+    export PATH=\$HOME/.local/bin:\$PATH
+    if [ -d ~/lucy ]; then
+      git -C ~/lucy pull --ff-only || echo 'Could not update ~/lucy, installing it as it is.'
+    else
+      git clone $branch https://github.com/Lucy-Robotics/lucy ~/lucy
+    fi
     cd ~/lucy && python3 install.py --profile $profile
     grep -qs '.local/bin' ~/.bashrc || echo 'export PATH=\$HOME/.local/bin:\$PATH' >> ~/.bashrc
   "
