@@ -5,10 +5,19 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-use lucyd_proto::address::address_file;
-use lucyd_proto::{ActiveState, Client, Command as Request, Event, Reply, UnitDetail};
+use futures_util::stream::{SplitSink, SplitStream};
+use futures_util::{SinkExt, StreamExt};
+use lucyd_proto::address::{address_file, ws_address_file};
+use lucyd_proto::{
+    ActiveState, Client, Command as Request, Event, Reply, ServerMessage, UnitDetail,
+};
 use tempfile::TempDir;
+use tokio::net::TcpStream;
 use tokio::sync::mpsc::UnboundedReceiver;
+use tokio_tungstenite::connect_async;
+use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::WebSocketStream;
 
 pub const TEST_UNIT: &str = env!("CARGO_BIN_EXE_lucyd-test-unit");
 const LUCYD: &str = env!("CARGO_BIN_EXE_lucyd");
@@ -51,6 +60,7 @@ pub fn exec(arguments: &[&str]) -> String {
 pub struct Daemon {
     process: Child,
     pub client: Client,
+    pub ws_address: std::net::SocketAddr,
     events: UnboundedReceiver<Event>,
     pub states: BTreeMap<String, ActiveState>,
     pub history: Vec<(String, ActiveState)>,
@@ -61,17 +71,25 @@ impl Daemon {
         let process = Command::new(LUCYD)
             .arg("--workspace")
             .arg(workspace.path())
-            .args(["run", "--listen", "127.0.0.1:0"])
+            .args([
+                "run",
+                "--listen",
+                "127.0.0.1:0",
+                "--ws-listen",
+                "127.0.0.1:0",
+            ])
             .stdin(Stdio::null())
             .spawn()
             .unwrap();
-        let address = wait_for_address(workspace.path()).await;
+        let address = wait_for_address_file(&address_file(workspace.path())).await;
+        let ws_address = wait_for_address_file(&ws_address_file(workspace.path())).await;
         let (client, events) = Client::connect(address).await.unwrap();
         client.hello().await.unwrap();
         client.request(Request::Subscribe).await.unwrap();
         Daemon {
             process,
             client,
+            ws_address,
             events,
             states: BTreeMap::new(),
             history: Vec::new(),
@@ -204,17 +222,119 @@ fn terminate(process: &Child) {
 #[cfg(windows)]
 fn terminate(_process: &Child) {}
 
-async fn wait_for_address(workspace: &Path) -> std::net::SocketAddr {
+async fn wait_for_address_file(path: &Path) -> std::net::SocketAddr {
     let deadline = Instant::now() + PATIENCE;
     loop {
-        if let Some(address) = std::fs::read_to_string(address_file(workspace))
+        if let Some(address) = std::fs::read_to_string(path)
             .ok()
             .and_then(|text| text.trim().parse().ok())
         {
             return address;
         }
-        assert!(Instant::now() < deadline, "lucyd never wrote its address");
+        assert!(
+            Instant::now() < deadline,
+            "lucyd never wrote {}",
+            path.display()
+        );
         tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+type ClientStream = tokio_tungstenite::MaybeTlsStream<TcpStream>;
+
+/// A WebSocket client speaking the lucyd protocol, for integration tests.
+pub struct WsClient {
+    write: SplitSink<WebSocketStream<ClientStream>, Message>,
+    read: SplitStream<WebSocketStream<ClientStream>>,
+    next_id: u64,
+}
+
+impl WsClient {
+    pub async fn connect(address: std::net::SocketAddr) -> Result<WsClient, String> {
+        Self::connect_with_origin(address, None).await
+    }
+
+    pub async fn connect_with_origin(
+        address: std::net::SocketAddr,
+        origin: Option<&str>,
+    ) -> Result<WsClient, String> {
+        let url = format!("ws://{address}/");
+        let mut request = url
+            .into_client_request()
+            .map_err(|error| error.to_string())?;
+        if let Some(origin) = origin {
+            request.headers_mut().insert(
+                "Origin",
+                origin
+                    .parse()
+                    .map_err(|_| "bad origin header".to_string())?,
+            );
+        }
+        let connected = connect_async(request).await;
+        let (ws, _response) = connected.map_err(|error| error.to_string())?;
+        let (write, read) = ws.split();
+        Ok(WsClient {
+            write,
+            read,
+            next_id: 0,
+        })
+    }
+
+    pub async fn send_text(&mut self, text: &str) -> Result<(), String> {
+        self.write
+            .send(Message::text(text))
+            .await
+            .map_err(|error| error.to_string())
+    }
+
+    /// Send a command and wait for its response, skipping interleaved events.
+    pub async fn request(&mut self, command: Request) -> Result<Reply, String> {
+        self.next_id += 1;
+        let id = self.next_id;
+        let line = serde_json::to_string(&lucyd_proto::Request { id, command }).unwrap();
+        self.send_text(&line).await?;
+        loop {
+            match self.recv().await? {
+                ServerMessage::Response {
+                    id: got,
+                    reply,
+                    error,
+                } if got == id => {
+                    return match (reply, error) {
+                        (Some(reply), None) => Ok(reply),
+                        (_, Some(error)) => Err(error),
+                        _ => Err("malformed response".into()),
+                    };
+                }
+                _ => continue,
+            }
+        }
+    }
+
+    pub async fn recv(&mut self) -> Result<ServerMessage, String> {
+        loop {
+            match self.read.next().await {
+                None => return Err("websocket closed".into()),
+                Some(Err(error)) => return Err(error.to_string()),
+                Some(Ok(Message::Text(text))) => {
+                    return serde_json::from_str(&text).map_err(|error| error.to_string());
+                }
+                Some(Ok(Message::Close(_))) => return Err("websocket closed".into()),
+                Some(Ok(_)) => continue,
+            }
+        }
+    }
+
+    pub async fn wait_for_event(&mut self, wanted: impl Fn(&Event) -> bool) -> Event {
+        let deadline = Instant::now() + PATIENCE;
+        loop {
+            assert!(Instant::now() < deadline, "timed out waiting for an event");
+            match self.recv().await {
+                Ok(ServerMessage::Event { event }) if wanted(&event) => return event,
+                Ok(_) => continue,
+                Err(error) => panic!("websocket error while waiting for an event: {error}"),
+            }
+        }
     }
 }
 
