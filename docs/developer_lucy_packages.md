@@ -132,11 +132,27 @@ ros2 launch lucy_bringup lucy.launch.py backend:=gazebo
 
 | Action | Command |
 |--------|---------|
-| Rebuild | `pixi run build`, then `pixi run panel-install` |
+| Rebuild the installed modules | `python3 install.py --build-only` |
+| Rebuild every package | `pixi run build` (needs the `full` environment: `camera_ros` needs `cv_bridge`) |
 | Clean build folders | `pixi run clean` |
-| ROS package tests | `pixi run test` |
-| Workspace tests | `pixi run workspace-test` |
 | ROS doctor | `pixi run doctor` |
+
+## Test
+
+| What | Command | Tests live in |
+|------|---------|---------------|
+| Installer, launcher, CI and firmware scripts, doc links | `pixi run workspace-test` | `installer/tests`, `launcher/tests`, `.github/scripts/tests`, `modules/backends/hardware/scripts/tests` |
+| ROS packages | `pixi run test` | each package's `test/` |
+| Firmware crates | `pixi run firmware-test` | each crate's `tests/` |
+| Control panel | `yarn lint && yarn test` in `control_panel/` | `control_panel/test` |
+| Generated module files are fresh | `pixi run python installer/gen_modules.py --check` | |
+
+Pitfalls:
+
+- Each Python test folder has its own `pytest.ini`: the RoboStack pytest plugins break plain pytest, and a root `pytest.ini` would also apply to the colcon packages. Run one folder with `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pixi run pytest <folder> -p pytester -p python -p terminal`.
+- After editing a `module.toml`, run `pixi run python installer/gen_modules.py` to regenerate `pixi.toml` and `installer/modules.json`.
+- Scripts find the repo root as the first parent folder holding `pixi.toml`; keep that idiom when adding one, `installer/tests/test_repo_root.py` checks each.
+- `install.py` points the `lucy` command at the clone it runs in, so a test install in another clone takes it over.
 
 ### `ros2 launch` arguments
 
