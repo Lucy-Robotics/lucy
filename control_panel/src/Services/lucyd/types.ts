@@ -99,7 +99,8 @@ export interface InstancePort {
 export interface InstanceInfo {
     instance: string;
     arg?: string;
-    ports: InstancePort[];
+    /** Omitted by lucyd when the instance holds no port. */
+    ports?: InstancePort[];
 }
 
 export type Reply =
