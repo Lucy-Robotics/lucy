@@ -23,8 +23,8 @@ public class RenderTests
         Directory.CreateDirectory(outDir);
 
         var wsDir = Directory.CreateTempSubdirectory("lucyrender").FullName;
-        Directory.CreateDirectory(Path.Combine(wsDir, "workspace", "config"));
-        File.WriteAllText(Path.Combine(wsDir, "workspace", "config", "launcher_config.json"), TestData.LauncherConfig);
+        Directory.CreateDirectory(Path.Combine(wsDir, "launcher", "config"));
+        File.WriteAllText(Path.Combine(wsDir, "launcher", "config", "launcher_config.json"), TestData.LauncherConfig);
         Directory.CreateDirectory(Path.Combine(wsDir, "install", "share", "inmoov_urdf"));
         File.WriteAllText(Path.Combine(wsDir, "install", "setup.bat"), "");
         File.WriteAllText(Path.Combine(wsDir, ".env"), "DEV=true\n");

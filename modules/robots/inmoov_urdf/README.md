@@ -54,7 +54,7 @@ This package is the robot description and its entry launches (no rosbridge). Bri
 Dependencies come from Pixi (do not use `rosdep`). From the repository root:
 
 ```bash
-python3 workspace/install.py     # first time: Pixi env and full build
+python3 install.py     # first time: Pixi env and full build
 pixi run shell                   # ROS shell with the workspace overlay
 colcon build --symlink-install --packages-select inmoov_urdf lucy_ros2_control
 ```

@@ -95,7 +95,7 @@ jobs:
 
       - name: install.py (Pixi environment only)
         shell: bash
-        run: python3 workspace/install.py --skip-build
+        run: python3 install.py --skip-build
 
       # colcon builds the Rust firmwares, so the toolchain goes first (as install.py does).
       - name: "Linux/macOS: firmware toolchain"
@@ -123,10 +123,10 @@ jobs:
         shell: bash
         run: pixi run -e full doctor
 
-      # launch_lucy.sh runs from workspace/, so the script path is relative to it.
+      # launch_lucy.sh runs from the repo root, so the script path is relative to it.
       - name: Launch smoke test (headless)
         shell: bash
-        run: bash workspace/launch_lucy.sh --headless python scripts/ros_doctor.py
+        run: bash launch_lucy.sh --headless python launcher/scripts/ros_doctor.py
 
       # What install.py runs last on macOS. It waits for the supervisor's ready marker,
       # so it takes about a minute; the cap keeps a regression from costing 10.
@@ -135,7 +135,7 @@ jobs:
         timeout-minutes: 5
         shell: bash
         run: |
-          pixi run -e full python workspace/scripts/macos/warm_up.py | tee warm_up.log
+          pixi run -e full python installer/macos/warm_up.py | tee warm_up.log
           grep -q 'Warm-up done' warm_up.log
 
       - name: "Linux/macOS: install tmux"
@@ -299,7 +299,7 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y libegl-mesa0 libgl1-mesa-dri
 
       - name: install.py (Pixi environment only)
-        run: python3 workspace/install.py --skip-build
+        run: python3 install.py --skip-build
 
       - name: Firmware toolchain
         run: pixi run -e full firmware-setup

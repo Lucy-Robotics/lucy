@@ -28,7 +28,8 @@ import sys
 import urllib.request
 from pathlib import Path
 
-import module_selection
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "installer"))
+import module_selection  # noqa: E402
 from firmware_cargo_env import configure_cargo_homes
 from firmware_cargo_env import is_windows
 from firmware_cargo_env import require_pixi_env

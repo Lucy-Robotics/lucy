@@ -29,7 +29,7 @@ proot-distro login ubuntu
 ```sh
 apt update && apt install -y git curl python3
 git clone https://github.com/Lucy-Robotics/lucy && cd lucy
-python3 workspace/install.py --profile minimal
+python3 install.py --profile minimal
 echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc && exec bash
 ```
 

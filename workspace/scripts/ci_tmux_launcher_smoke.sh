@@ -18,7 +18,7 @@ fi
 
 printf 'DEV=true\n' > .env
 
-export LUCY_WS_ROOT="$ROOT/workspace"  # import root of the launcher package
+export LUCY_WS_ROOT="$ROOT"  # import root of the launcher package
 TMUX_SESSION="${LUCY_TMUX_SESSION:-lucy_ws_0}"
 export LUCY_TMUX_SESSION="$TMUX_SESSION"
 

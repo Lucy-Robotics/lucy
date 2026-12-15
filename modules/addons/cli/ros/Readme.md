@@ -6,7 +6,7 @@ It is an addon of the Lucy repo (`modules/addons/cli/ros`, package `lucy_cli`).
 
 ## Installation
 
-`python3 workspace/install.py` builds it with the rest of the repo. To rebuild only this package, from the repo root:
+`python3 install.py` builds it with the rest of the repo. To rebuild only this package, from the repo root:
 
 ```bash
 pixi run colcon build --symlink-install --packages-select lucy_cli
@@ -16,7 +16,7 @@ pixi run colcon build --symlink-install --packages-select lucy_cli
 
 The main command provided by this package is `tui`, which launches a textual user interface.
 
-To run the TUI, with core running: enable **Lucy CLI** in the launcher (`python3 workspace/Lucy.py`), or from the repo root:
+To run the TUI, with core running: enable **Lucy CLI** in the launcher (`python3 Lucy.py`), or from the repo root:
 ```bash
 pixi run lucy-cli          # same as: ros2 run lucy_cli tui
 ```

@@ -1,6 +1,6 @@
 # SO-ARM101 hardware setup
 
-Commands run from the repository root, after `python3 workspace/install.py`.
+Commands run from the repository root, after `python3 install.py`.
 
 Do this once per physical arm **before** Control Robot ON. Skipping calibration can damage the servos.
 

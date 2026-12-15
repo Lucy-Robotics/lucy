@@ -66,7 +66,7 @@ public sealed class ConfigDocument : ObservableObject
 
 /// <summary>
 /// Pause between "clone lucy" and "install.py": lets the user write
-/// workspace/config/launcher_config.json.local.
+/// launcher/config/launcher_config.json.local.
 /// </summary>
 public sealed class ConfigEditorViewModel : ObservableObject
 {
