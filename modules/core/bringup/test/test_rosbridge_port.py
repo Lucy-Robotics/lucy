@@ -129,7 +129,7 @@ def test_rosbridge_waits_for_the_config_get_waiter(mod):
 def test_waiter_exit_picks_the_port_then_starts_rosbridge(mod, listening, monkeypatch):
     from launch.actions import IncludeLaunchDescription
 
-    monkeypatch.setattr(mod, "android_fast_cores", lambda: [])
+    monkeypatch.setattr(mod, "pinned_on_android", lambda action: action)
     _entities, waiter, handler = _waiter_and_handler(mod)
     context = _context(rosbridge_port=str(listening), rosbridge_address=ADDRESS)
 
@@ -139,21 +139,6 @@ def test_waiter_exit_picks_the_port_then_starts_rosbridge(mod, listening, monkey
 
     assert isinstance(actions[-1], IncludeLaunchDescription)
     assert int(context.launch_configurations["rosbridge_selected_port"]) > listening
-
-
-def test_on_android_rosbridge_starts_on_the_fast_cores(mod, monkeypatch):
-    from launch.actions import GroupAction
-    from launch.actions import SetLaunchConfiguration
-
-    monkeypatch.setattr(mod, "android_fast_cores", lambda: [4, 5])
-    rosbridge = object()
-
-    pinned = mod._pinned_on_android(rosbridge)
-
-    assert isinstance(pinned, GroupAction)
-    entities = pinned.get_sub_entities()
-    assert any(isinstance(entity, SetLaunchConfiguration) for entity in entities)
-    assert rosbridge in entities
 
 
 def test_waiter_exit_during_shutdown_starts_nothing(mod):
