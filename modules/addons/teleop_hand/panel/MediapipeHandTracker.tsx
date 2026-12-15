@@ -198,7 +198,8 @@ const MediapipeHandTracker: React.FC<MediapipeHandTrackerProps> = ({
 
     // Returns 0 (pinched/closed) to 1 (fully open) from a normalized thumb-to-fingers distance
     function clawPercentage(normalizedDistance: number): number {
-        const pinchedLowerLimit = 0.15; // calibrate: value when thumb touches fingers
+        // A closed fist reads about 0.42 (a pinch about 0.15): both must close the claw.
+        const pinchedLowerLimit = 0.45;
         const openHigherLimit = 0.9;    // calibrate: value when hand is fully spread
 
         const clamp = (value: number, min: number, max: number): number =>
