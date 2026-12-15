@@ -549,13 +549,14 @@ export const RobotControlPanel: React.FC = () => {
     }, [joints]);
 
     const poseJoints = useMemo(
-        () => joints.map((joint) => ({
-            ...joint,
-            currentValue: servoRadToJointRad(
-                joint.currentValue,
-                actuatorMappingByJointRef.current.get(joint.name) ?? DEFAULT_ACTUATOR_MAPPING,
-            ),
-        })),
+        () => joints.map((joint) => {
+            const mapping = actuatorMappingByJointRef.current.get(joint.name) ?? DEFAULT_ACTUATOR_MAPPING;
+            return {
+                ...joint,
+                currentValue: servoRadToJointRad(joint.currentValue, mapping),
+                actualValue: joint.actualValue === undefined ? undefined : servoRadToJointRad(joint.actualValue, mapping),
+            };
+        }),
         [joints],
     );
 
@@ -605,6 +606,7 @@ export const RobotControlPanel: React.FC = () => {
         moveJointFraction,
     });
     const windows = moduleWindows.filter(({ group }) => group !== 'pose');
+    const drivingReason = moduleWindows.find((m) => m.drivingReason)?.drivingReason;
 
     if (switchingTo || !isConnected || stackStatus?.status === 'loading') {
         return (
@@ -732,8 +734,8 @@ export const RobotControlPanel: React.FC = () => {
                     label: 'Reset all joints',
                     caption: 'RESET',
                     onClick: handleResetAll,
-                    disabled: !isSending,
-                    disabledReason: CONTROL_OFF_HINT,
+                    disabled: !isSending || !!drivingReason,
+                    disabledReason: drivingReason ?? CONTROL_OFF_HINT,
                 },
                 ...moduleWindows.filter(({ group }) => group === 'pose').map(({ railItem }) => railItem),
             ],
@@ -808,7 +810,8 @@ export const RobotControlPanel: React.FC = () => {
                                     onResetCategory={handleResetCategory}
                                     onResetJoint={handleResetJoint}
                                     showDegrees={showDegrees}
-                                    disabled={!isSending}
+                                    disabled={!isSending || !!drivingReason}
+                                    disabledReason={drivingReason ?? CONTROL_OFF_HINT}
                                 />
                             </div>
                         </>
@@ -841,7 +844,8 @@ export const RobotControlPanel: React.FC = () => {
                                         onResetCategory={handleResetCategory}
                                         onResetJoint={handleResetJoint}
                                         showDegrees={showDegrees}
-                                        disabled={!isSending}
+                                        disabled={!isSending || !!drivingReason}
+                                        disabledReason={drivingReason ?? CONTROL_OFF_HINT}
                                     />
 
                                     {viewer}

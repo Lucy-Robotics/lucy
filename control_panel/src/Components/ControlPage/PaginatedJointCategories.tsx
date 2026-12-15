@@ -21,6 +21,8 @@ export interface PaginatedJointCategoriesProps {
     onResetJoint?: (name: string) => void;
     showDegrees: boolean;
     disabled: boolean;
+    /** Why the joints are read-only, shown on hover; Control Robot OFF when omitted. */
+    disabledReason?: string;
 }
 
 const { useBreakpoint } = Grid;
@@ -33,6 +35,7 @@ const PaginatedJointCategories = ({
     onResetJoint,
     showDegrees,
     disabled,
+    disabledReason,
 }: PaginatedJointCategoriesProps) => {
     const [categoryPage, setCategoryPage] = useState<number>(1);
     const { categoriesPerPage } = usePaginatedCategories();
@@ -123,6 +126,7 @@ const PaginatedJointCategories = ({
                             onResetJoint={onResetJoint}
                             showDegrees={showDegrees}
                             disabled={disabled}
+                            disabledReason={disabledReason}
                         />
                     </div>
                 ))}
