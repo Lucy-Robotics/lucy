@@ -20,6 +20,24 @@ pub struct ReadySpec {
     pub timeout: Option<f64>,
 }
 
+/// What a template unit (`robot@`) expects as instance argument (`%a`).
+/// The argument is validated against this declaration at `start`, never
+/// interpreted: no shell, no path built from it beyond `%a` expansion.
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ArgSpec {
+    pub kind: ArgKind,
+    /// With `kind = "module"`, the argument must be the id of an installed module
+    /// of this type (e.g. `module_type = "robot"`).
+    pub module_type: Option<String>,
+}
+
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum ArgKind {
+    Module,
+}
+
 #[derive(Deserialize, Clone, Debug, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct UnitSpec {
@@ -44,6 +62,7 @@ pub struct UnitSpec {
     pub restart_sec: Option<f64>,
     pub stop_timeout: Option<f64>,
     pub ready: Option<ReadySpec>,
+    pub arg: Option<ArgSpec>,
     pub unit: Option<String>,
     pub on_active_sec: Option<f64>,
     pub on_unit_active_sec: Option<f64>,

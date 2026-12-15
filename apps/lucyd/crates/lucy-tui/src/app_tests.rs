@@ -117,7 +117,8 @@ fn start_on_a_plain_unit_sends_start() {
     assert_eq!(
         app.update(Input::Key(Key::Char('s'))),
         [Command::Start {
-            unit: "core.rosbridge".into()
+            unit: "core.rosbridge".into(),
+            arg: None
         }]
     );
 }
@@ -131,7 +132,8 @@ fn start_on_a_template_picks_a_robot_instance() {
     assert_eq!(
         app.update(Input::Key(Key::Enter)),
         [Command::Start {
-            unit: "core.rsp@so_arm101_urdf".into()
+            unit: "core.rsp@so_arm101_urdf".into(),
+            arg: None
         }]
     );
     assert!(app.picker.is_none());

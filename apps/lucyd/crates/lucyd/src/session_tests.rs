@@ -98,7 +98,10 @@ fn the_full_policy_allows_every_command() {
     for command in [
         Command::Shutdown,
         Command::Reload,
-        Command::Start { unit: "m.u".into() },
+        Command::Start {
+            unit: "m.u".into(),
+            arg: None,
+        },
     ] {
         assert!(CommandPolicy::Full.allows(&command));
     }
