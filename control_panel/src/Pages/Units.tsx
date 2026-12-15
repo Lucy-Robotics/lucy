@@ -4,7 +4,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Badge, Button, Card, Descriptions, Popconfirm, Space, Tree, Typography } from 'antd';
+import { Alert, Badge, Button, Card, Descriptions, Form, Input, Popconfirm, Select, Space, Tree, Typography } from 'antd';
 import type { TreeProps } from 'antd';
 import {
     CaretRightOutlined,
@@ -21,6 +21,8 @@ import {
     initialUnitsView,
     type UnitsView,
 } from '../Services/lucyd/store.ts';
+import { startRobot, stopRobot } from '../Services/lucyd/instances.ts';
+import { useRobotInstances } from '../hooks/useRobotInstances.ts';
 import type { ActiveState, TimerDetail, UnitDetail } from '../Services/lucyd/types.ts';
 
 const { Text, Paragraph } = Typography;
@@ -101,6 +103,7 @@ export const UnitsPage: React.FC = () => {
         client.onEvent((event) => {
             setView((current) => applyEvent(current, event));
             if (event.event === 'reloaded') void refreshList(client);
+            if (event.event === 'state' || event.event === 'reloaded') void robotsRefreshRef.current();
             if (event.event === 'state' && selectedRef.current) {
                 void refreshDetail(client, selectedRef.current);
             }
@@ -151,6 +154,31 @@ export const UnitsPage: React.FC = () => {
 
     const canAct = view.status === 'connected' && Boolean(selected) && !busy;
     const selectedUnit = selected ? findUnit(view, selected) : undefined;
+
+    // Multi-robot: running instances and the robot form. The selected instance
+    // drives the ROS bridge connection (see useRobotInstances).
+    const client = clientRef.current;
+    const robots = useRobotInstances(client, view.status === 'connected', view.modules);
+    const robotsRefreshRef = useRef(robots.refresh);
+    robotsRefreshRef.current = robots.refresh;
+    const [robotForm] = Form.useForm();
+    const [addingRobot, setAddingRobot] = useState(false);
+    const [robotError, setRobotError] = useState<string | undefined>(undefined);
+
+    const submitRobot = async () => {
+        const values = robotForm.getFieldsValue(true) as { template?: string; instance?: string; robot?: string };
+        if (!client || !values.template || !values.instance || !values.robot) return;
+        setRobotError(undefined);
+        try {
+            await startRobot(client, values.template, values.instance, values.robot);
+            robotForm.resetFields();
+            setAddingRobot(false);
+            await robots.refresh();
+            robots.select(values.instance);
+        } catch (error) {
+            setRobotError(error instanceof Error ? error.message : String(error));
+        }
+    };
 
     const treeData: DataNode[] = view.modules.map((module) => ({
         key: module.id,
@@ -222,6 +250,75 @@ export const UnitsPage: React.FC = () => {
                     Reload all
                 </Button>
             </Space>
+
+            <Card
+                title="Robots (instances)"
+                extra={
+                    <Button size="small" onClick={() => setAddingRobot((open) => !open)}>
+                        {addingRobot ? 'Close' : 'Add robot'}
+                    </Button>
+                }
+            >
+                <Space wrap>
+                    <Text type="secondary">Active instance:</Text>
+                    <Select
+                        style={{ minWidth: 160 }}
+                        placeholder="legacy rosbridge"
+                        allowClear
+                        value={robots.selected}
+                        onChange={(value) => robots.select(value)}
+                        options={robots.instances.map((entry) => ({
+                            value: entry.instance,
+                            label: `${entry.instance}${entry.arg ? ` (${entry.arg})` : ''}`,
+                        }))}
+                    />
+                    <Button
+                        size="small"
+                        disabled={!robots.selected || !client}
+                        onClick={async () => {
+                            const instance = robots.selected!;
+                            const template = robots.templates[0]?.template;
+                            if (!client || !template) return;
+                            try {
+                                await stopRobot(client, template, instance);
+                                await robots.refresh();
+                            } catch (error) {
+                                setRobotError(error instanceof Error ? error.message : String(error));
+                            }
+                        }}
+                    >
+                        Stop instance
+                    </Button>
+                    {robots.error && <Text type="danger">{robots.error}</Text>}
+                    {robotError && <Text type="danger">{robotError}</Text>}
+                </Space>
+                {addingRobot && (
+                    <Form form={robotForm} layout="inline" style={{ marginTop: 12 }}>
+                        <Form.Item name="template" label="Backend">
+                            <Select
+                                style={{ minWidth: 180 }}
+                                placeholder="robot@ template"
+                                options={robots.templates.map((entry) => ({ value: entry.template, label: entry.template }))}
+                            />
+                        </Form.Item>
+                        <Form.Item name="instance" label="Instance" rules={[{ required: true, pattern: /^[A-Za-z0-9_-]+$/ }]}>
+                            <Input placeholder="arm" style={{ width: 140 }} />
+                        </Form.Item>
+                        <Form.Item name="robot" label="Robot" rules={[{ required: true }]}>
+                            <Select
+                                style={{ minWidth: 180 }}
+                                placeholder="robot module"
+                                options={robots.robots.map((id) => ({ value: id, label: id }))}
+                            />
+                        </Form.Item>
+                        <Form.Item>
+                            <Button type="primary" onClick={() => void submitRobot()}>
+                                Start
+                            </Button>
+                        </Form.Item>
+                    </Form>
+                )}
+            </Card>
 
             <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
                 <Card title="Modules" style={{ minWidth: 340, maxWidth: 480 }}>
