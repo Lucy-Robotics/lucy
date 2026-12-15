@@ -1,8 +1,8 @@
 name: E2E minimal
 
-# Every PR, on 4 platforms: install.py with core, the addons and the InMoov and SO101
-# robots (the minimal Pixi environment plus Playwright), then the TUI and panel E2E on the
-# emulator. No hardware, Gazebo, ros_gui or video_stream: e2e.yml tests everything.
+# Every PR, on 4 platforms: install.py with the modules the PR can break, from core, the addons and the
+# InMoov and SO101 robots (ci_e2e_plan.py), then the TUI and panel E2E on the emulator, and the E2E each
+# module it can break declares (e2e-modules.yml). The e2e.yml nightly tests everything.
 
 on:
   pull_request:
@@ -16,8 +16,36 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  plan:
+    name: Modules the PR can break
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+      modules: ${{ steps.plan.outputs.modules }}
+      robots: ${{ steps.plan.outputs.robots }}
+      module_e2e: ${{ steps.plan.outputs.module_e2e }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Plan the E2E from the changed files
+        id: plan
+        shell: bash
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git diff --no-renames --name-only "origin/${BASE_REF}...HEAD" | python3 workspace/scripts/ci_e2e_plan.py
+          else
+            python3 workspace/scripts/ci_e2e_plan.py --all
+          fi
+
   workspace:
     name: Minimal (${{ matrix.runner }})
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     strategy:
@@ -37,6 +65,8 @@ jobs:
       CI: "true"
       PYTHONFAULTHANDLER: "1"
       PIXI_ENV: minimal-e2e
+      MODULES: ${{ needs.plan.outputs.modules }}
+      ROBOTS: ${{ needs.plan.outputs.robots }}
     steps:
       - uses: actions/checkout@v5
 
@@ -64,7 +94,7 @@ jobs:
             exit 1
           fi
 
-      - name: install.py with core, the addons, InMoov and SO101
+      - name: install.py with the planned modules
         timeout-minutes: 30
         shell: bash
         env:
@@ -72,7 +102,7 @@ jobs:
         run: |
           rm -f .env .env.local
           python3 workspace/install.py --developer \
-            --modules core,cli,poses,random,sensors,teleop_hand,inmoov_urdf,so_arm101_urdf
+            --modules "$MODULES"
 
       - name: The install recorded the minimal-e2e environment
         shell: bash
@@ -96,39 +126,35 @@ jobs:
         if: runner.os != 'Windows'
         timeout-minutes: 10
         shell: bash
-        run: bash workspace/scripts/ci_tmux_launcher_smoke.sh
+        run: LUCY_CI_ROBOT="${ROBOTS%% *}" bash workspace/scripts/ci_tmux_launcher_smoke.sh
 
       - name: "Linux/macOS: core bringup graph checks"
         if: runner.os != 'Windows'
         timeout-minutes: 10
         shell: bash
-        run: pixi run -e "$PIXI_ENV" core-bringup-test
+        run: LUCY_CI_ROBOT="${ROBOTS%% *}" pixi run -e "$PIXI_ENV" core-bringup-test
 
       - name: Install the E2E browser
         shell: bash
         run: for i in 1 2 3; do pixi run -e "$PIXI_ENV" python -m playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium && exit 0; sleep 30; done; exit 1
 
-      - name: "Windows: control panel E2E through the launcher commands (SO101, emulator)"
-        id: e2e_so101
+      - name: "Windows: control panel E2E through the launcher commands, each planned robot (emulator)"
         if: runner.os == 'Windows'
-        timeout-minutes: 15
+        timeout-minutes: 30
         shell: bash
-        run: pixi run -e "$PIXI_ENV" panel-e2e-test so_arm101_urdf
+        run: |
+          status=0
+          for robot in $ROBOTS; do pixi run -e "$PIXI_ENV" panel-e2e-test "$robot" || status=1; done
+          exit $status
 
-      - name: "Windows: control panel E2E through the launcher commands (InMoov, emulator)"
-        if: runner.os == 'Windows' && (success() || steps.e2e_so101.outcome == 'failure')
-        timeout-minutes: 15
-        shell: bash
-        run: pixi run -e "$PIXI_ENV" panel-e2e-test inmoov_urdf
-
-      - name: "Linux/macOS: Lucy.py TUI, InMoov then SO101, panel E2E on each (emulator)"
+      - name: "Linux/macOS: Lucy.py TUI, panel E2E on each planned robot (emulator)"
         if: runner.os != 'Windows'
         timeout-minutes: 25
         shell: bash
         run: |
           rm -f .env
           rm -rf "${XDG_STATE_HOME:-$HOME/.local/state}/lucy"
-          pixi run -e "$PIXI_ENV" tui-launch-test inmoov_urdf so_arm101_urdf
+          pixi run -e "$PIXI_ENV" tui-launch-test $ROBOTS
 
       - name: Upload the ROS logs of a failed run
         if: failure()
@@ -137,3 +163,11 @@ jobs:
           name: ros-logs-minimal-${{ matrix.pixi_platform }}
           path: ~/.ros/log
           if-no-files-found: ignore
+
+  modules:
+    needs: plan
+    if: needs.plan.outputs.module_e2e != '[]'
+    uses: ./.github/workflows/e2e-modules.yml
+    with:
+      plan: ${{ needs.plan.outputs.module_e2e }}
+      ref: ${{ github.sha }}

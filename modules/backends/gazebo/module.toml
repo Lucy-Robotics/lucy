@@ -4,3 +4,6 @@ ros-jazzy-gz-ros2-control = "*"
 
 [pixi.target.linux.dependencies]
 libgl-devel = "*"
+
+[e2e]
+platforms = ["linux"]

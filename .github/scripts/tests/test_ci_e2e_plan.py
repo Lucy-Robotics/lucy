@@ -1,0 +1,58 @@
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+
+from ci_e2e_plan import MINIMAL_E2E, plan
+from module_selection import catalog
+
+CAT = catalog()
+
+
+def test_docs_and_the_windows_app_alone_run_no_e2e():
+    result = plan(["docs/INSTALL.md", "addons/poses/README.md", "apps/windows/App.xaml.cs"], CAT)
+    assert result == {"run": False, "modules": [], "robots": [], "module_e2e": []}
+
+
+def test_an_addon_is_tested_alone_on_the_so101():
+    result = plan(["addons/teleop_hand/panel/MediapipeHandTracker.tsx"], CAT)
+    assert result["modules"] == ["core", "teleop_hand", "so_arm101_urdf"]
+    assert result["robots"] == ["so_arm101_urdf"]
+    assert result["module_e2e"] == []
+
+
+def test_a_robot_is_tested_on_itself_only():
+    result = plan(["robots/inmoov_urdf/urdf/inmoov.urdf.xacro"], CAT)
+    assert result["modules"] == ["core", "inmoov_urdf"]
+    assert result["robots"] == ["inmoov_urdf"]
+
+
+def test_core_runs_every_minimal_module_and_every_module_e2e():
+    result = plan(["core/bringup/launch/lucy.launch.py"], CAT)
+    assert result["modules"] == MINIMAL_E2E
+    assert result["robots"] == ["inmoov_urdf", "so_arm101_urdf"]
+    assert [job["module"] for job in result["module_e2e"]] == ["gazebo"]
+
+
+def test_a_file_outside_the_modules_tests_everything():
+    assert plan(["workspace/install.py"], CAT) == plan(["core/x"], CAT)
+    assert plan(["pixi.lock"], CAT) == plan(["core/x"], CAT)
+
+
+def test_hardware_runs_no_minimal_e2e():
+    result = plan(["backends/hardware/drivers/feetech/src/read.rs", "backends/hardware/module.toml"], CAT)
+    assert result["run"] is False
+    assert result["module_e2e"] == []
+
+
+def test_gazebo_runs_only_its_own_e2e_declared_in_its_folder():
+    result = plan(["backends/gazebo/e2e.sh"], CAT)
+    assert result["run"] is False
+    assert result["module_e2e"] == [{
+        "name": "gazebo (linux)",
+        "module": "gazebo",
+        "runner": "ubuntu-latest",
+        "pixi_env": "full",
+        "modules": "core,gazebo,so_arm101_urdf",
+        "script": "backends/gazebo/e2e.sh",
+    }]

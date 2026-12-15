@@ -40,7 +40,7 @@ load_workspace_env()
 
 core_cmd = (
     "ros2 launch lucy_bringup lucy.launch.py "
-    "robot_package:=inmoov_urdf backend:=emulator"
+    f"robot_package:={os.environ.get('LUCY_CI_ROBOT', 'inmoov_urdf')} backend:=emulator"
 )
 run_shell_command(_tmux_new_pixi_window("core", core_cmd, remain_on_exit=True))
 run_shell_command(
