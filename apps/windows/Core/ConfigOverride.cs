@@ -67,8 +67,8 @@ public sealed class ConfigOverride
             if (!ids.Add(id)) return $"Package \"{id}\" is listed twice.";
             if (Str(p, "name") == null) return $"Package \"{id}\" has no \"name\".";
             var type = Str(p, "type");
-            if (type is not ("core" or "modifier" or "interface" or "tool"))
-                return $"Package \"{id}\": \"type\" must be core, modifier, interface or tool.";
+            if (type is not ("core" or "modifier" or "interface" or "tool" or "option"))
+                return $"Package \"{id}\": \"type\" must be core, modifier, interface, tool or option.";
             hasCore |= type == "core";
         }
         if (!hasCore) return "No package of type \"core\": the robot stack could not be launched.";

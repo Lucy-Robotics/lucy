@@ -1,0 +1,4 @@
+# Plain meshes for RViz and Gazebo, unpacked into ~/.cache/lucy/meshes/marty_urdf/ on first use.
+url: https://github.com/Lucy-Robotics/lucy/releases/download/meshes-v1/meshes-marty_urdf.tar.zst
+sha256: 5ee2f62bb565d3130dccc2f76914fdd0b7df935e2c1eab69018456da09cc27dc
+size: 1999682

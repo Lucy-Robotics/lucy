@@ -42,7 +42,7 @@ flowchart TB
   Pixi --> Robots
   Robots -->|"URDF robot_definition.yaml"| ROS
   ROS -.->|"generate build flash"| FW
-  ROS -->|"USB CDC Modbus RTU"| MCU
+  ROS -->|"USB CDC f32 frames"| MCU
   FW -.->|"UF2"| MCU
   MCU --> Actuators
   Cams -->|"image topics"| ROS
@@ -59,10 +59,10 @@ flowchart TB
 | `installer`, `launcher` | Pixi env, `install.py`, Control Center / launch |
 | `core` | Bringup, ros2_control, config pipeline and generator, calibration, supervisor, msgs |
 | `modules/backends/hardware` | Firmwares and host bridges of the hardware backend |
-| `robots` | `*_urdf` packages (`inmoov_urdf`, `inmoov_i2_urdf`, `so_arm101_urdf`) |
+| `robots` | `*_urdf` packages (`inmoov_urdf`, `inmoov_i2_urdf`, `so_arm101_urdf`, `zeroth_bridge_urdf`, `unitree_g1_urdf`, `unitree_r1_urdf`, `reachy_mini_so101_humanoid_urdf`, `marty_urdf`) |
 | `MCU` | Microcontrollers |
 | `Actuators` | PWM and/or UART bus motors (and related I2C/ADC devices when configured) |
-| `Gazebo_RViz` | Gazebo backend and viewer; no Modbus |
+| `Gazebo_RViz` | Gazebo backend and viewer; no SHM and no USB CDC to an MCU |
 
 ## How the pieces connect (hardware backend)
 
@@ -71,10 +71,10 @@ flowchart TB
 | `control_panel` (browser) | `core` | rosbridge WebSocket: trajectories, config services/actions, camera subscribe |
 | Robot packages (`modules/robots/*_urdf`) | `core` | URDF + `config/robot_definition.yaml`; calibrated limits in `~/.local/share/lucy/robots/<pkg>/hardware/active.yaml` (radians) |
 | Config pipeline | `modules/backends/hardware` | Per-board YAML → Cargo build → UF2 flash |
-| ros2_control | MCU or servos | `LucySystemHardware` → SHM → host bridge (`lucy_mcu_bridge` to the MCU over USB Modbus, or `lucy_host` to USB-serial servos) |
+| ros2_control | MCU or servos | `LucySystemHardware` → SHM → host bridge (`lucy_mcu_bridge` to the MCU over the USB CDC `f32` frames, or `lucy_host` to USB-serial servos) |
 | MCU | Actuators | PWM and/or UART bus (plus I2C/ADC when configured) |
 | Cameras | Control panel | ROS image topics through bringup → rosbridge |
-| Gazebo | Robot | `gz_ros2_control`, **no** SHM/Modbus |
+| Gazebo | Robot | `gz_ros2_control`, **no** SHM and no USB CDC |
 
 ## Units (cross-cutting)
 
@@ -82,7 +82,7 @@ flowchart TB
 |-------|------|
 | Robot hardware YAML | radians |
 | Control panel editors | degrees (UI only) |
-| SHM + Modbus registers | milliradians |
+| Host SHM and the USB CDC frames | `f32` radians |
 
 ## Multi-robot
 

@@ -26,8 +26,26 @@ import { useModuleWindows } from '../features/panelModules.ts';
 import { useCloseOnRosDisconnect } from '../hooks/useCloseOnRosDisconnect.ts';
 import { useRobotSelection } from '../hooks/useRobotSelection.ts';
 import { useStackStatus } from '../hooks/useStackStatus.ts';
+import { useControlRequest } from '../hooks/useControlRequest.ts';
+import { useEndEffector } from '../hooks/useEndEffector.ts';
+import { useDeviceMotionAvailable } from '../hooks/useDeviceMotionAvailable.ts';
+import { usePhoneTeleop } from '../hooks/usePhoneTeleop.ts';
+import { usePhoneOrientation } from '../hooks/usePhoneOrientation.ts';
+import { useJogTeleop } from '../hooks/useJogTeleop.ts';
+import { jogTeleopRailItem } from '../Components/ControlPage/jogTeleopRailItem.tsx';
+import { JogPad } from '../Components/ControlPage/JogPad.tsx';
+import { useGamepadTeleop } from '../hooks/useGamepadTeleop.ts';
+import { useGamepadConnected } from '../hooks/useGamepadConnected.ts';
+import { gamepadTeleopRailItem } from '../Components/ControlPage/gamepadTeleopRailItem.tsx';
+import { GamepadLegend } from '../Components/ControlPage/GamepadLegend.tsx';
+import { atOpenness, jointOpenness } from '../Utils/jointOpenness.ts';
+import { phoneTeleopRailItem } from '../Components/ControlPage/phoneTeleopRailItem.tsx';
+import { TeleopCalibrationModal } from '../Components/ControlPage/TeleopCalibrationModal.tsx';
+import type { JointPositions } from '../Utils/jointStateMessage.ts';
 import { usePublishTargetPose } from '../hooks/usePublishTargetPose.ts';
-import { useActiveHardwareRos } from '../contexts/ActiveHardwareRosContext';
+import { useActiveHardwareRos } from '../hooks/useActiveHardwareRos.ts';
+import { useSyncDisabledJoints } from '../hooks/useDisabledJoints';
+import { useHardwareWarnings, useUnreachableBoards } from '../hooks/useHardwareWarnings';
 
 import type { JointControlState } from '../Constants/robotTypes';
 import {
@@ -85,6 +103,8 @@ const { useBreakpoint } = Grid;
 const REFRESH_RATE = 300;
 const STREAM_QUIET_MS = 500;
 const SLIDER_RENDER_MS = 100;
+/** IK solutions stream in: each command reaches ros2_control in 150 ms, not the 800 ms of a slider move. */
+const IK_STREAM_DURATION_MS = 150;
 const TAKE_CONTROL_TIMEOUT_MS = 3000;
 
 const withJointValue = (joints: JointControlState[], name: string, value: number): JointControlState[] =>
@@ -174,6 +194,9 @@ export const RobotControlPanel: React.FC = () => {
         serverRobotPackage,
     } = useActiveHardwareRos();
 
+    useSyncDisabledJoints(isConnected);
+    const hardwareWarnings = useHardwareWarnings(isConnected);
+    const unreachableBoards = useUnreachableBoards(isConnected);
     const actuatorMappingByJointRef = useRef<Map<string, ActuatorMapping>>(new Map());
     const slidersProductionModeRef = useRef(productionMode);
 
@@ -264,6 +287,7 @@ export const RobotControlPanel: React.FC = () => {
                     maxValue,
                     type: 'revolute',
                     category: c.defaultCategory,
+                    board: c.boardId,
                     inverted,
                     ...(restValue !== undefined && { restValue }),
                 });
@@ -377,12 +401,15 @@ export const RobotControlPanel: React.FC = () => {
         });
     }, []);
 
+    const { start: startControlRequest, cancel: cancelControlRequest } = useControlRequest();
+
     useEffect(() => ControlModeHandler.getInstance().onControlRefused((reason) => {
         setIsTakingControl(false);
+        cancelControlRequest();
         message.warning(reason.includes('calibration')
             ? 'Take control refused: the follower needs calibration (Robot Configuration → Calibrate).'
             : `Take control refused: ${reason}`);
-    }), []);
+    }), [cancelControlRequest]);
 
     useEffect(() => ControlModeHandler.getInstance().onBlockedChanged((reason) => {
         setBlockedReason(reason);
@@ -468,14 +495,17 @@ export const RobotControlPanel: React.FC = () => {
         cancelPendingTakeControlRef.current();
         setIsTakingControl(shouldControl);
         if (shouldControl) {
+            // Only for the timeout message: the button follows isTakingControl.
+            startControlRequest();
             cancelPendingTakeControlRef.current = takeControlFromCurrentPose(() => jointsRef.current.map((joint) => ({
                 ...joint,
                 currentValue: actualPositionsRef.current.get(joint.name) ?? joint.currentValue,
             })));
         } else {
+            cancelControlRequest();
             ControlModeHandler.getInstance().releaseControl();
         }
-    }, []);
+    }, [startControlRequest, cancelControlRequest]);
 
     const handleControlRobotToggle = useCallback((shouldControl: boolean) => {
         const handler = ControlModeHandler.getInstance();
@@ -561,10 +591,11 @@ export const RobotControlPanel: React.FC = () => {
             if (!categories[key]) {
                 categories[key] = [];
             }
-            categories[key].push(joint);
+            const reason = joint.board && unreachableBoards[joint.board];
+            categories[key].push(reason ? { ...joint, unreachable: `${joint.board} ${reason}` } : joint);
         });
         return categories;
-    }, [joints]);
+    }, [joints, unreachableBoards]);
 
     const poseJoints = useMemo(
         () => joints.map((joint) => {
@@ -625,6 +656,44 @@ export const RobotControlPanel: React.FC = () => {
     });
     const windows = moduleWindows.filter(({ group }) => group !== 'pose');
     const drivingReason = moduleWindows.find((m) => m.drivingReason)?.drivingReason;
+
+    // The end effector and its IK come from the kinematics module; without it these stay unavailable.
+    const endEffector = useEndEffector(isConnected);
+    const hasMotionSensors = useDeviceMotionAvailable();
+    const handleIkSolution = useCallback((positions: JointPositions) => publishPose(positions, IK_STREAM_DURATION_MS), [publishPose]);
+    const phoneTeleop = usePhoneTeleop(isSending && !drivingReason && endEffector !== null && hasMotionSensors, endEffector, handleIkSolution);
+    const jogTeleop = useJogTeleop(isSending && !drivingReason && endEffector !== null && !phoneTeleop.isOn, endEffector, handleIkSolution);
+    const mappingOf = (name: string) => actuatorMappingByJointRef.current.get(name) ?? DEFAULT_ACTUATOR_MAPPING;
+    const isGamepadConnected = useGamepadConnected();
+    const gamepadTeleop = useGamepadTeleop(
+        isSending && !drivingReason && endEffector !== null && isGamepadConnected && !phoneTeleop.isOn,
+        endEffector,
+        {
+            onSolution: handleIkSolution,
+            setOpenness: (name, openness) => {
+                const joint = jointsRef.current.find((candidate) => candidate.name === name);
+                if (!joint) return;
+                const servo = atOpenness(joint, openness, mappingOf(name)).currentValue;
+                publishPose({ [name]: servoRadToJointRad(servo, mappingOf(name)) }, IK_STREAM_DURATION_MS);
+            },
+            opennessOf: (name) => {
+                const joint = jointsRef.current.find((candidate) => candidate.name === name);
+                return joint ? jointOpenness(joint, mappingOf(joint.name)) : 0;
+            },
+            overheated: motorOverheat.trippedJoints,
+        },
+    );
+    // Jog and the controller share the end effector: turning one on turns the other off.
+    const toggleJogTeleop = () => {
+        if (gamepadTeleop.isOn) gamepadTeleop.toggle();
+        jogTeleop.toggle();
+    };
+    const toggleGamepadTeleop = () => {
+        if (jogTeleop.isOn) jogTeleop.toggle();
+        gamepadTeleop.toggle();
+    };
+    const teleopTarget = phoneTeleop.target ?? jogTeleop.target ?? gamepadTeleop.target;
+    const phoneOrientation = usePhoneOrientation(phoneTeleop.isOn);
 
     if (switchingTo || !isConnected || stackStatus?.status === 'loading') {
         return (
@@ -708,6 +777,8 @@ export const RobotControlPanel: React.FC = () => {
             joints={joints}
             onJointValueChange={handleGizmoJointCommit}
             isHandsOn={moduleWindows.some(({ handsOn }) => handsOn)}
+            teleopTarget={teleopTarget}
+            phoneOrientation={phoneOrientation}
             hudLeft={serverRobotPackage
                 ? (
                     <RobotMenuButton
@@ -764,7 +835,31 @@ export const RobotControlPanel: React.FC = () => {
         {
             key: 'windows',
             label: windowsLabel.charAt(0).toUpperCase() + windowsLabel.slice(1),
-            items: windows.map(({ railItem }) => railItem),
+            items: [
+                ...windows.map(({ railItem }) => railItem),
+                phoneTeleopRailItem({
+                    isOn: phoneTeleop.isOn,
+                    onToggle: phoneTeleop.toggle,
+                    isSending,
+                    hasMotionSensors,
+                    hasEndEffector: endEffector !== null,
+                }),
+                jogTeleopRailItem({
+                    isOn: jogTeleop.isOn,
+                    onToggle: toggleJogTeleop,
+                    isSending,
+                    hasEndEffector: endEffector !== null,
+                    isPhoneTeleopOn: phoneTeleop.isOn,
+                }),
+                gamepadTeleopRailItem({
+                    isOn: gamepadTeleop.isOn,
+                    onToggle: toggleGamepadTeleop,
+                    isConnected: isGamepadConnected,
+                    isSending,
+                    hasEndEffector: endEffector !== null,
+                    otherTeleop: phoneTeleop.isOn ? 'phone Teleop' : null,
+                }),
+            ],
         },
     ].filter(({ items }) => items.length > 0);
 
@@ -775,6 +870,21 @@ export const RobotControlPanel: React.FC = () => {
             {moduleWindows.map(({ railItem, window }) => (
                 <React.Fragment key={railItem.key}>{window}</React.Fragment>
             ))}
+            <TeleopCalibrationModal calibration={phoneTeleop.calibration} />
+            {jogTeleop.isOn && (
+                <JogPad
+                    onPress={jogTeleop.press}
+                    onRelease={jogTeleop.release}
+                    mobileRailHeight={isMobile ? railHeight : null}
+                />
+            )}
+            {gamepadTeleop.isOn && (
+                <GamepadLegend
+                    isHeld={gamepadTeleop.isHeld}
+                    isFine={gamepadTeleop.isFine}
+                    mobileRailHeight={isMobile ? railHeight : null}
+                />
+            )}
 
             {(
                 <div
@@ -800,6 +910,10 @@ export const RobotControlPanel: React.FC = () => {
                             className="command-rail-bottom"
                         />
                     )}
+
+                    {hardwareWarnings.map((warning) => (
+                        <Alert key={warning} type="warning" showIcon message={warning} style={{ marginBottom: 8 }} />
+                    ))}
 
                     {isMobile && moduleWindows.map(({ railItem, mobilePanel }) => (
                         <React.Fragment key={railItem.key}>{mobilePanel}</React.Fragment>

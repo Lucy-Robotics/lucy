@@ -26,7 +26,7 @@ Toggle **Developer Mode** in `Lucy.py`, set `DEV=true` in `.env` at the repo roo
 
 **Jetson (Orin, AGX, Nano, Thor):** Pixi ships conda Mesa/GLVND ahead of the Tegra driver, which breaks Gazebo ogre2. [launcher/scripts/nix_gl_env.sh](../launcher/scripts/nix_gl_env.sh) detects Jetson, prepends `/usr/lib/aarch64-linux-gnu/nvidia` and `tegra` and sets the NVIDIA EGL vendor. [launcher/scripts/gz_rendering_env.sh](../launcher/scripts/gz_rendering_env.sh) finds the ogre2 plugin paths. Use `pixi run gazebo-headless` (or Gazebo + Headless in the Control Center) without a display. Do not set `LUCY_NIX_GL=0` on Jetson. Override: `LUCY_GPU_MODE=jetson`.
 
-**NixOS:** Pixi needs the host GL libraries prepended **and** Mesa EGL. `nix_gl_env.sh` does both (launcher and `pixi run gazebo*`). Put `nixGLIntel` (or another nixGL wrapper) on PATH, or rely on the `/run/opengl-driver/lib` fallback. **Do not set `LUCY_NIX_GL=0`**: Gazebo hangs on "requesting world names". Optional overrides (`LUCY_NIX_GL_WRAPPER`, `__EGL_VENDOR_LIBRARY_FILENAMES`, `GZ_IP`) are in `.env.example`.
+**NixOS:** Pixi needs the host GL libraries prepended **and** Mesa EGL. `nix_gl_env.sh` does both (launcher and `pixi run gazebo*`). Put `nixGLIntel` (or another nixGL wrapper) on PATH, or rely on the `/run/opengl-driver/lib` fallback. **Do not set `LUCY_NIX_GL=0`**: Gazebo hangs on "requesting world names". Optional overrides (`LUCY_NIX_GL_WRAPPER`, `__EGL_VENDOR_LIBRARY_FILENAMES`, `GZ_IP`) are in `.env.example`. For USB access, see the NixOS note in the [README](../README.md#linux-and-macos).
 
 ### macOS
 
@@ -206,4 +206,4 @@ Vite proxies `/rosbridge` to `ws://127.0.0.1:9090`. The launcher sets the `LUCY_
 | [HARDWARE_CHEATSHEET.md](HARDWARE_CHEATSHEET.md) | Flashing and running the bridges by hand |
 | [modules/core/DEVELOPER.md](core/DEVELOPER.md) | Core packages: bringup, ros2_control, tests |
 | [modules/core/ROS2_CONTROL.md](core/ROS2_CONTROL.md) | ros2_control in Lucy |
-| [modules/robots/inmoov_urdf](../modules/robots/inmoov_urdf/docs/DEVELOPER.md), [modules/robots/inmoov_i2_urdf](../modules/robots/inmoov_i2_urdf/docs/DEVELOPER.md), [modules/robots/so_arm101_urdf](../modules/robots/so_arm101_urdf/docs/DEVELOPER.md) | Robot packages |
+| [modules/robots/inmoov_urdf](../modules/robots/inmoov_urdf/docs/DEVELOPER.md), [modules/robots/inmoov_i2_urdf](../modules/robots/inmoov_i2_urdf/docs/DEVELOPER.md), [modules/robots/so_arm101_urdf](../modules/robots/so_arm101_urdf/docs/DEVELOPER.md), [modules/robots/zeroth_bridge_urdf](../modules/robots/zeroth_bridge_urdf/docs/DEVELOPER.md), [modules/robots/unitree_g1_urdf](../modules/robots/unitree_g1_urdf/docs/DEVELOPER.md), [modules/robots/unitree_r1_urdf](../modules/robots/unitree_r1_urdf/docs/DEVELOPER.md), [modules/robots/reachy_mini_so101_humanoid_urdf](../modules/robots/reachy_mini_so101_humanoid_urdf/docs/DEVELOPER.md), [modules/robots/marty_urdf](../modules/robots/marty_urdf/docs/DEVELOPER.md) | Robot packages |

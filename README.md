@@ -47,6 +47,13 @@ python3 install.py --modules so_arm101_urdf,teleop_hand
 
 **NixOS:** enable [nix-ld](https://github.com/nix-community/nix-ld) so the Pixi binaries can load the host dynamic linker (`programs.nix-ld.enable = true;`). For Gazebo and RViz, see the [platform notes](docs/developer_lucy_packages.md#platform-setup).
 
+<details>
+<summary>NixOS USB access</summary>
+
+`/etc/udev` is read-only on NixOS, so `pixi run setup-udev` (and `pixi run firmware-setup`) prints a snippet for this machine instead: nix-ld, `services.udev.extraRules` reading `modules/backends/hardware/udev/99-lucy-usb-serial.rules` by absolute path, and your user in `dialout`. Paste it into `configuration.nix` or a flake module, run `sudo nixos-rebuild switch`, log in again and replug the boards. Until then, hold BOOTSEL while plugging for a one-shot UF2 flash.
+
+</details>
+
 ### Android
 
 Experimental: see [Lucy on an Android phone](docs/INSTALL_ANDROID.md).
@@ -87,6 +94,11 @@ Start with **Core + Control Panel**: the panel's 3D view is enough for most work
 | SO-ARM101 | `so_arm101_urdf` | [Hardware setup](modules/robots/so_arm101_urdf/docs/HARDWARE_SETUP.md) |
 | InMoov | `inmoov_urdf` | [modules/robots/inmoov_urdf](modules/robots/inmoov_urdf/README.md) |
 | InMoov i2 | `inmoov_i2_urdf` | [modules/robots/inmoov_i2_urdf](modules/robots/inmoov_i2_urdf/README.md) |
+| Zeroth BRIDGE | `zeroth_bridge_urdf` | [modules/robots/zeroth_bridge_urdf](modules/robots/zeroth_bridge_urdf/README.md), mock only |
+| Unitree G1 | `unitree_g1_urdf` | [modules/robots/unitree_g1_urdf](modules/robots/unitree_g1_urdf/README.md), mock and Gazebo only |
+| Unitree R1 | `unitree_r1_urdf` | [modules/robots/unitree_r1_urdf](modules/robots/unitree_r1_urdf/README.md), mock and Gazebo only |
+| Reachy Humanoid | `reachy_mini_so101_humanoid_urdf` | [modules/robots/reachy_mini_so101_humanoid_urdf](modules/robots/reachy_mini_so101_humanoid_urdf/README.md), mock and Gazebo only |
+| Marty | `marty_urdf` | [modules/robots/marty_urdf](modules/robots/marty_urdf/README.md), mock and Gazebo only |
 
 Without the Control Center, pick the robot with `LUCY_ROBOT_PACKAGE`:
 
@@ -102,7 +114,7 @@ To add a robot, see [docs/adding_robot_packages.md](docs/adding_robot_packages.m
 |--------|----------|
 | [modules/core/](modules/core/README.md) | Essential ROS 2 packages: bringup, config pipeline and generator, calibration, supervisor, ros2_control plugin, messages |
 | [modules/backends/hardware/](modules/backends/hardware/README.md) | Embedded firmware for the hardware backend |
-| [modules/addons/](modules/addons) | Addons: `video_stream` (camera_ros), `teleop_hand` (hand tracking), [`teleop_leader`](modules/addons/teleop_leader/ros/README.md) (SO-101 leader arm), `poses`, `sensors`, `random`, `cli` (lucy_cli) |
+| [modules/addons/](modules/addons) | Addons: `video_stream` (camera_ros), `teleop_hand` (hand tracking), [`teleop_leader`](modules/addons/teleop_leader/ros/README.md) (SO-101 leader arm), `poses`, `sensors`, `random`, `cli` (lucy_cli), `eye_leds` (eye LED colours latched for late clients), `kinematics` (end-effector position and IK, Pinocchio), `hardware_discovery` (USB serial, camera and RealSense listing), [`ros_api`](modules/addons/ros_api/ros/README.md) (ROS interface for external clients) |
 | [modules/robots/](modules/robots) | Robot description packages |
 | [control_panel/](control_panel/README.md) | Web control panel |
 | [apps/windows/](apps/windows/README.md) | Lucy.exe, the Windows installer and launcher |

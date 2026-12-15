@@ -1,2 +1,2 @@
 [when.hardware]
-requires = ["rp2040"]
+requires = ["rp2040", "arduino_mega"]

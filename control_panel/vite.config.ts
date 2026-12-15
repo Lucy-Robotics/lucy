@@ -55,6 +55,9 @@ export function moduleSelection(ids: string[] | undefined): Plugin {
   };
 }
 
+// The title shows the Lucy version; a launcher may set another (a git describe) before starting vite.
+process.env.VITE_LUCY_VERSION ??= fs.readFileSync(new URL("../version.txt", import.meta.url), "utf8").trim();
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
 
@@ -95,7 +98,7 @@ export default defineConfig(({ mode }) => {
     server: {
       fs: { allow: [".", "../addons"] },
       https,
-      host: true,
+      host: "127.0.0.1",
       allowedHosts,
       port,
       hmr: https

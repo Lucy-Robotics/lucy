@@ -358,4 +358,12 @@
     <limit effort="10" velocity="10" lower="${joint_limits['Jaw'][0]}" upper="${joint_limits['Jaw'][1]}"/>
   </joint>
 
+  <link name="end_effector"/>
+
+  <joint name="end_effector_joint" type="fixed">
+    <origin xyz="-0.1349 0.0052 0" rpy="0 0 0"/>
+    <parent link="lower_arm"/>
+    <child link="end_effector"/>
+  </joint>
+
 </robot>

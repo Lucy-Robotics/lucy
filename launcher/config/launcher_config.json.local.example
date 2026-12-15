@@ -19,7 +19,7 @@
       "description": "(robot_package:=inmoov_urdf)",
       "type": "modifier",
       "dependencies": ["core"],
-      "conflicts": ["robot_thais", "robot_so_arm101", "robot_inmoov_i2"],
+      "conflicts": ["robot_thais", "robot_so_arm101", "robot_inmoov_i2", "robot_zeroth_bridge", "robot_unitree_g1", "robot_unitree_r1", "robot_reachy_mini_so101_humanoid", "robot_marty"],
       "command": "robot_package:=inmoov_urdf",
       "requires_pkg": "inmoov_urdf",
       "default_on": false
@@ -30,7 +30,7 @@
       "description": "(robot_package:=thais_urdf)",
       "type": "modifier",
       "dependencies": ["core"],
-      "conflicts": ["robot_inmoov", "robot_so_arm101", "robot_inmoov_i2"],
+      "conflicts": ["robot_inmoov", "robot_so_arm101", "robot_inmoov_i2", "robot_zeroth_bridge", "robot_unitree_g1", "robot_unitree_r1", "robot_reachy_mini_so101_humanoid", "robot_marty"],
       "command": "robot_package:=thais_urdf",
       "requires_pkg": "thais_urdf",
       "default_on": false
@@ -41,10 +41,65 @@
       "description": "(robot_package:=so_arm101_urdf)",
       "type": "modifier",
       "dependencies": ["core"],
-      "conflicts": ["robot_inmoov", "robot_thais", "robot_inmoov_i2"],
+      "conflicts": ["robot_inmoov", "robot_thais", "robot_inmoov_i2", "robot_zeroth_bridge", "robot_unitree_g1", "robot_unitree_r1", "robot_reachy_mini_so101_humanoid", "robot_marty"],
       "command": "robot_package:=so_arm101_urdf",
       "requires_pkg": "so_arm101_urdf",
       "default_on": true
+    },
+    {
+      "id": "robot_zeroth_bridge",
+      "name": "Zeroth BRIDGE",
+      "description": "(robot_package:=zeroth_bridge_urdf)",
+      "type": "modifier",
+      "dependencies": ["core"],
+      "conflicts": ["robot_inmoov", "robot_thais", "robot_so_arm101", "robot_unitree_g1", "robot_unitree_r1", "robot_reachy_mini_so101_humanoid", "robot_marty"],
+      "command": "robot_package:=zeroth_bridge_urdf",
+      "requires_pkg": "zeroth_bridge_urdf",
+      "default_on": false
+    },
+    {
+      "id": "robot_unitree_g1",
+      "name": "Unitree G1",
+      "description": "(robot_package:=unitree_g1_urdf)",
+      "type": "modifier",
+      "dependencies": ["core"],
+      "conflicts": ["robot_inmoov", "robot_thais", "robot_so_arm101", "robot_zeroth_bridge", "robot_unitree_r1", "robot_reachy_mini_so101_humanoid", "robot_marty"],
+      "command": "robot_package:=unitree_g1_urdf",
+      "requires_pkg": "unitree_g1_urdf",
+      "default_on": false
+    },
+    {
+      "id": "robot_unitree_r1",
+      "name": "Unitree R1",
+      "description": "(robot_package:=unitree_r1_urdf)",
+      "type": "modifier",
+      "dependencies": ["core"],
+      "conflicts": ["robot_inmoov", "robot_thais", "robot_so_arm101", "robot_zeroth_bridge", "robot_unitree_g1", "robot_reachy_mini_so101_humanoid", "robot_marty"],
+      "command": "robot_package:=unitree_r1_urdf",
+      "requires_pkg": "unitree_r1_urdf",
+      "default_on": false
+    },
+    {
+      "id": "robot_reachy_mini_so101_humanoid",
+      "name": "Reachy Humanoid",
+      "description": "(robot_package:=reachy_mini_so101_humanoid_urdf)",
+      "type": "modifier",
+      "dependencies": ["core"],
+      "conflicts": ["robot_inmoov", "robot_thais", "robot_so_arm101", "robot_zeroth_bridge", "robot_unitree_g1", "robot_unitree_r1", "robot_marty"],
+      "command": "robot_package:=reachy_mini_so101_humanoid_urdf",
+      "requires_pkg": "reachy_mini_so101_humanoid_urdf",
+      "default_on": false
+    },
+    {
+      "id": "robot_marty",
+      "name": "Marty",
+      "description": "(robot_package:=marty_urdf)",
+      "type": "modifier",
+      "dependencies": ["core"],
+      "conflicts": ["robot_inmoov", "robot_thais", "robot_so_arm101", "robot_zeroth_bridge", "robot_unitree_g1", "robot_unitree_r1", "robot_reachy_mini_so101_humanoid"],
+      "command": "robot_package:=marty_urdf",
+      "requires_pkg": "marty_urdf",
+      "default_on": false
     },
     {
       "id": "simulator",
@@ -90,6 +145,7 @@
       "conflicts": [],
       "choice": "backend",
       "command": "backend:=hardware",
+      "crash_log_window": "core",
       "default_on": false
     },
     {

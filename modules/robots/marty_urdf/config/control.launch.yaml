@@ -1,0 +1,2 @@
+urdf_path: description/urdf/marty.urdf.xacro
+base_path: description
