@@ -16,7 +16,7 @@ You need a 64-bit ARM phone, Android 12 or later, and about 8 GB of free storage
 ## 2. Install Lucy (in Termux)
 
 ```sh
-sh -c "$(curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer/android/install.sh)"
+curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer/android/install.sh | sh
 ```
 
 [`installer/android/install.sh`](../installer/android/install.sh) installs an Ubuntu container in Termux, Lucy inside it, and the `lucy` command in Termux. It takes 10 to 30 minutes; it keeps the phone awake meanwhile.
@@ -41,7 +41,7 @@ You need a USB-C OTG adapter or cable, and the arm on its own power supply.
 2. Install Lucy with the hardware backend and the USB bridge:
 
    ```sh
-   sh -c "$(curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer/android/install.sh)" lucy --hardware
+   curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer/android/install.sh | sh -s -- --hardware
    ```
 
 3. Plug the arm in, then run `lucy`. The USB bridge follows the arm when you unplug and plug it back. Accept the USB permission prompt the first time, with **Always allow**.
