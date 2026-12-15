@@ -50,7 +50,7 @@ def android_fast_cores(
 
 
 def pinned_on_android(action, cores: list[int] | None = None):
-    """``action`` with its processes, and every process they start, kept on the fast cores."""
+    """Keep ``action``, its processes and every process they start on the fast cores."""
     from launch.actions import GroupAction
     from launch.actions import SetLaunchConfiguration
 

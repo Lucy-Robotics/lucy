@@ -50,7 +50,7 @@ def descendants(pid: int) -> list[int]:
 
 
 def tracer(pid: int) -> int:
-    """The proot that traces ``pid`` (0 outside proot)."""
+    """Return the proot that traces ``pid`` (0 outside proot)."""
     try:
         with open(f"/proc/{pid}/status") as f:
             return tracer_pid(f.read())
