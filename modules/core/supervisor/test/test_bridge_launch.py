@@ -5,6 +5,7 @@
 from pathlib import Path
 
 from lucy_control_supervisor import bridge_launch
+from lucy_control_supervisor import bridge_process
 from lucy_control_supervisor.stack_config import _StackConfig
 from lucy_control_supervisor.stack_steps import StackRunner
 import pytest
@@ -49,7 +50,7 @@ def test_bridge_runs_once_per_board_and_is_tracked(started):
     r, launched, tmp_path = started
     r.start_bridges(config(tmp_path), "<robot/>")
     assert [argv for argv, _ in launched] == [["/bin/mcu", "--board", "left"]]
-    assert launched[0][1]["start_new_session"] is True
+    assert bridge_process.popen_kwargs().items() <= launched[0][1].items()
     assert [(c.name, c.kind) for c in r.children] == [("mcu_bridge_left", "bridge")]
 
 

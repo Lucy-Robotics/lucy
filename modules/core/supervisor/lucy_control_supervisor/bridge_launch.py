@@ -6,13 +6,12 @@ from __future__ import annotations
 
 import os
 import subprocess
-import sys
 
 from lucy_config_generator.data_dir import CONFIG_DIR_ENV
+from lucy_control_supervisor import bridge_process
 from lucy_control_supervisor.bridges import bridge_executable
 from lucy_control_supervisor.bridges import BRIDGE_EXECUTABLES
 from lucy_control_supervisor.bridges import bridge_processes
-from lucy_control_supervisor.node_exec import die_with_parent
 from lucy_control_supervisor.stack_config import _StackConfig
 
 
@@ -63,7 +62,6 @@ class BridgeLauncher:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 env=os.environ.copy(),
-                start_new_session=True,
-                preexec_fn=die_with_parent if sys.platform == "linux" else None,
+                **bridge_process.popen_kwargs(),
             )
             self.track(f"{bridge}_{node_name}", popen, "bridge")
