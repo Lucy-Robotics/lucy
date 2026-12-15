@@ -119,7 +119,11 @@ def test_an_unplugged_leader_is_a_serial_error_not_a_crash():
 
 def test_the_follower_offset_trim_moves_the_joint_zero():
     trimmed = actuator_mappings(
-        {"actuators": [{"physical_pin": 6, "offset": 3.344, "direction": 1, "scale": 1}]}
+        {
+            "actuators": [
+                {"physical_pin": 6, "offset": 3.344, "direction": 1, "scale": 1}
+            ]
+        }
     )[6]
     closed = 2048 * 3.344 / math.pi  # the follower servo where the trimmed jaw reads 0
     assert math.isclose(follower_ticks_to_joint(closed, trimmed), 0.0, abs_tol=1e-9)
