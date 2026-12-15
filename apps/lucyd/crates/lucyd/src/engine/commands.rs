@@ -141,15 +141,23 @@ impl Engine {
             return;
         };
         let dir = self.registry.runtime.join(instance);
+        // rmw_zenoh publishes with a sequenced cache (transient_local topics, ros2_control's
+        // introspection) and zenoh refuses to create it unless timestamping is on. A custom
+        // session config replaces rmw_zenoh's default one, so it must repeat the setting.
+        let timestamping = serde_json::json!({
+            "enabled": { "router": true, "peer": true, "client": true }
+        });
         let router = serde_json::json!({
             "mode": "router",
             "listen": { "endpoints": [format!("tcp/127.0.0.1:{port}")] },
-            "scouting": { "multicast": { "enabled": false } }
+            "scouting": { "multicast": { "enabled": false } },
+            "timestamping": timestamping
         });
         let client = serde_json::json!({
             "mode": "peer",
             "connect": { "endpoints": [format!("tcp/127.0.0.1:{port}")] },
-            "scouting": { "multicast": { "enabled": false } }
+            "scouting": { "multicast": { "enabled": false } },
+            "timestamping": timestamping
         });
         let write = |name: &str, config: &serde_json::Value| {
             std::fs::write(dir.join(name), config.to_string())
