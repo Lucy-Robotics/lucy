@@ -47,7 +47,7 @@ What is left to unlock: unknown sources (once), and the Termux settings below wh
 
 1. **One command in Termux.** It needs no app, takes a few days, and is a prerequisite for phase 2.
    - Done: `lucy` in Termux starts the USB bridge, restarts it on replug, opens Ubuntu, then the launcher.
-   - An install script replaces the commands of sections 2 to 5.
+   - Done: Lucy installs and runs from Termux, without entering Ubuntu. Next, one install script for sections 2 and 4.
    - Measure split screen (Termux and Chrome side by side). If Android keeps Termux on the fast cores there, the WebView matters less.
 2. **The Lucy app on top of Termux.** About 1 to 2 weeks.
    - USB, WebView, foreground service and first-launch install, as above.
