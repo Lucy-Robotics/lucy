@@ -7,13 +7,15 @@ pyserial = "*"                # serial port detection and communication
 pkg-config = "*"
 
 # Multi-robot hardware target: one instance per robot, isolated by its own zenoh
-# router (core.zenohd@%i) and its own SHM segment (LUCY_SHM=/%i, see phase 3).
+# router (core.zenohd@%i) and its own SHM segment (LUCY_SHM=%i, a name suffix; see phase 3).
 # Additive: the launcher keeps its own bringup path.
 [units."robot@"]
 type = "target"
 description = "Real robot: ros2_control on the Lucy hardware interface"
 requires = ["core.zenohd@%i", "hardware.control@%i"]
-wants = ["core.rosbridge@%i"]
+wants = ["core.rosbridge@%i", "core.config@%i"]
+# A crashed lucyd must not restart a robot that may move: the operator relaunches it.
+relaunch = false
 
 [units."robot@".arg]
 kind = "module"
@@ -24,7 +26,9 @@ type = "service"
 description = "lucy_bringup on the hardware backend for one robot instance"
 exec = ["ros2", "launch", "lucy_bringup", "lucy.launch.py",
         "backend:=hardware", "robot_package:=%a"]
-env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json", LUCY_SHM = "/%i" }
+env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json", LUCY_SHM = "%i" }
+requires = ["core.zenohd@%i"]
+after = ["core.zenohd@%i"]
 restart = "on-failure"
 restart_sec = 2
 # No boost-cpp here (conflicts with RoboStack libboost).

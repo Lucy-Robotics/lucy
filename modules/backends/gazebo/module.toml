@@ -17,7 +17,7 @@ platforms = ["linux", "linux-arm"]
 type = "target"
 description = "Gazebo simulation of one robot instance"
 requires = ["core.zenohd@%i", "gazebo.sim@%i"]
-wants = ["core.rosbridge@%i"]
+wants = ["core.rosbridge@%i", "core.config@%i"]
 
 [units."robot@".arg]
 kind = "module"
@@ -29,5 +29,7 @@ description = "Gazebo + ros_gz bridge for one robot instance"
 exec = ["ros2", "launch", "lucy_bringup", "lucy.launch.py",
         "backend:=gazebo", "headless:=true", "robot_package:=%a"]
 env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json", GZ_PARTITION = "%i" }
+requires = ["core.zenohd@%i"]
+after = ["core.zenohd@%i"]
 restart = "on-failure"
 restart_sec = 2
