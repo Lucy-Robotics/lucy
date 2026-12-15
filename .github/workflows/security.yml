@@ -29,6 +29,7 @@ jobs:
       security-events: write
     with:
       upload_sarif: ${{ github.event_name != 'pull_request' }}
+      all_platforms: ${{ github.event_name != 'pull_request' }}
 
   scorecard:
     name: OpenSSF Scorecard

@@ -28,6 +28,11 @@ on:
         required: false
         type: boolean
         default: false
+      all_platforms:
+        description: scan every platform, not only linux-64
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -43,17 +48,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: linux-64
-            runner: ubuntu-latest
-          - platform: linux-aarch64
-            runner: ubuntu-24.04-arm
-          - platform: osx-64
-            runner: macos-15-intel
-          - platform: osx-arm64
-            runner: macos-latest
-          - platform: win-64
-            runner: windows-latest
+        include: >-
+          ${{ fromJSON(inputs.all_platforms && '[
+          {"platform": "linux-64", "runner": "ubuntu-latest"},
+          {"platform": "linux-aarch64", "runner": "ubuntu-24.04-arm"},
+          {"platform": "osx-64", "runner": "macos-15-intel"},
+          {"platform": "osx-arm64", "runner": "macos-latest"},
+          {"platform": "win-64", "runner": "windows-latest"}
+          ]' || '[{"platform": "linux-64", "runner": "ubuntu-latest"}]') }}
     defaults:
       run:
         shell: bash
