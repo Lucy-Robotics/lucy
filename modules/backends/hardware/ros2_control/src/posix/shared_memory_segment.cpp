@@ -15,24 +15,64 @@
 
 #include "shared_memory_segment.hpp"
 
+#include <cerrno>
+#include <charconv>
 #include <fcntl.h>
+#include <signal.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
+namespace
+{
+/// Sidecar shm object holding the creator pid, so a crash leftover (dead pid) can be
+/// told from a live owner. Best effort: on filesystems with a short shm name limit
+/// (macOS caps names at 31 chars) creation may fail and liveness then relies on the
+/// caller's heartbeat probe alone.
+std::string owner_name(const std::string & name)
+{
+  return name + ".owner";
+}
+
+bool write_owner(const std::string & name)
+{
+  const std::string owner = owner_name(name);
+  shm_unlink(owner.c_str());  // stale sidecar of a dead creator; we hold the shm exclusively
+  const int fd = shm_open(owner.c_str(), O_CREAT | O_EXCL | O_RDWR, 0600);
+  if (fd == -1) {
+    return false;
+  }
+  const std::string pid = std::to_string(static_cast<long>(getpid()));
+  const bool ok = write(fd, pid.data(), pid.size()) == static_cast<ssize_t>(pid.size());
+  close(fd);
+  return ok;
+}
+
+bool pid_alive(long pid)
+{
+  if (pid <= 0) {
+    return false;
+  }
+  if (kill(pid, 0) == 0 || errno == EPERM) {
+    return true;  // exists (EPERM: exists but not ours)
+  }
+  return false;  // ESRCH: dead
+}
+}  // namespace
+
 std::optional<SharedMemorySegment> SharedMemorySegment::create(
   const std::string & name, std::size_t size)
 {
-  int fd = shm_open(name.c_str(), O_CREAT | O_RDWR, 0600);
+  // O_EXCL: a second creator must fail instead of re-zeroing a live segment.
+  // The shm_unlink calls below only run after a successful exclusive create,
+  // so they can never delete a name owned by another process.
+  int fd = shm_open(name.c_str(), O_CREAT | O_EXCL | O_RDWR, 0600);
   if (fd == -1) {
-    shm_unlink(name.c_str());
     return std::nullopt;
   }
 
   struct stat st {};
-  if (fstat(fd, &st) == -1 ||
-    (static_cast<std::size_t>(st.st_size) < size && ftruncate(fd, size) == -1))
-  {
+  if (fstat(fd, &st) == -1 || ftruncate(fd, static_cast<off_t>(size)) == -1) {
     close(fd);
     shm_unlink(name.c_str());
     return std::nullopt;
@@ -44,7 +84,8 @@ std::optional<SharedMemorySegment> SharedMemorySegment::create(
     shm_unlink(name.c_str());
     return std::nullopt;
   }
-  return SharedMemorySegment(addr, size, nullptr);
+  write_owner(name);
+  return SharedMemorySegment(addr, size, nullptr, name, true);
 }
 
 std::optional<SharedMemorySegment> SharedMemorySegment::open(
@@ -59,12 +100,44 @@ std::optional<SharedMemorySegment> SharedMemorySegment::open(
   if (addr == MAP_FAILED) {
     return std::nullopt;
   }
-  return SharedMemorySegment(addr, size, nullptr);
+  return SharedMemorySegment(addr, size, nullptr, name, false);
 }
 
 void SharedMemorySegment::remove(const std::string & name)
 {
   shm_unlink(name.c_str());
+  shm_unlink(owner_name(name).c_str());
+}
+
+bool SharedMemorySegment::exists(const std::string & name)
+{
+  const int fd = shm_open(name.c_str(), O_RDWR, 0);
+  if (fd == -1) {
+    return false;
+  }
+  close(fd);
+  return true;
+}
+
+bool SharedMemorySegment::has_live_owner(const std::string & name)
+{
+  const std::string owner = owner_name(name);
+  const int fd = shm_open(owner.c_str(), O_RDWR, 0);
+  if (fd == -1) {
+    return false;
+  }
+  char text[32] {};
+  const ssize_t n = read(fd, text, sizeof(text) - 1);
+  close(fd);
+  if (n <= 0) {
+    return false;
+  }
+  long pid = 0;
+  const auto [end, error] = std::from_chars(text, text + n, pid);
+  if (error != std::errc() || end != text + n) {
+    return false;
+  }
+  return pid_alive(pid);
 }
 
 void SharedMemorySegment::unmap()

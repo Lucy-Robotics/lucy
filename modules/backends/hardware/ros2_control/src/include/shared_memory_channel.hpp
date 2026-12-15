@@ -95,8 +95,10 @@ static_assert(std::atomic<uint32_t>::is_always_lock_free, "uint32_t must be lock
 /// POSIX shm name of a ros2_control node: ``/<node_name>.domain<ROS_DOMAIN_ID>``.
 ///
 /// The domain keeps robots on separate ROS domains of one host on separate segments.
-/// ROS_DOMAIN_ID unset or not a plain number counts as 0. The embed-rs firmwares build
-/// the same name (modules/backends/hardware/common/host/src/shm.rs): keep both in step.
+/// ROS_DOMAIN_ID unset or not a plain number counts as 0. When ``LUCY_SHM`` is set
+/// (multi-instance setups driven by lucyd) it wins verbatim and the derivation is
+/// skipped. The embed-rs firmwares build the same name
+/// (modules/backends/hardware/common/host/src/shm.rs): keep both in step.
 std::string lucy_shm_name(const std::string & node_name);
 
 class SharedMemoryChannel
