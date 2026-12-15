@@ -6,7 +6,7 @@ use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use lucyd::daemon;
 use lucyd::registry::Registry;
-use lucyd_proto::address::{default_address, find_workspace};
+use lucyd_proto::address::{default_address, default_ws_address, find_workspace};
 use tracing_subscriber::EnvFilter;
 
 #[derive(Parser)]
@@ -23,6 +23,9 @@ enum Action {
     Run {
         #[arg(long, env = "LUCYD_LISTEN")]
         listen: Option<SocketAddr>,
+        /// WebSocket address for browsers, e.g. the control panel.
+        #[arg(long, env = "LUCYD_WS_LISTEN")]
+        ws_listen: Option<SocketAddr>,
     },
     Check,
 }
@@ -50,11 +53,12 @@ fn execute(cli: Cli) -> Result<ExitCode> {
             .context("no Lucy workspace found, pass --workspace")?,
     };
     match cli.command {
-        Action::Run { listen } => {
+        Action::Run { listen, ws_listen } => {
             let runtime = tokio::runtime::Runtime::new()?;
             runtime.block_on(daemon::run(
                 &workspace,
                 listen.unwrap_or_else(default_address),
+                Some(ws_listen.unwrap_or_else(default_ws_address)),
             ))?;
             Ok(ExitCode::SUCCESS)
         }
