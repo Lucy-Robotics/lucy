@@ -8,7 +8,8 @@ import tomllib
 from pathlib import Path
 from typing import Iterable, Optional, Set
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+ROOT_DIR = next(p for p in Path(__file__).resolve().parents if (p / "pixi.toml").is_file())  # repo root
+sys.path.insert(0, str(ROOT_DIR / "installer"))
 
 from gen_modules import innermost, module_folders
 from module_selection import ROOT, catalog, resolve
@@ -80,7 +81,7 @@ def plan(paths: Iterable[str], cat: dict, root: Path = ROOT) -> dict:
 
 def main() -> None:
     args = sys.argv[1:]
-    paths = ["workspace/"] if args == ["--all"] else args or sys.stdin.read().split()
+    paths = ["install.py"] if args == ["--all"] else args or sys.stdin.read().split()
     result = plan(paths, catalog())
     lines = [
         f"run={str(result['run']).lower()}",

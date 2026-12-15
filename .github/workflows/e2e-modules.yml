@@ -1,6 +1,6 @@
 name: E2E of the modules
 
-# Runs the e2e.sh each module declares in its module.toml, as planned by workspace/scripts/ci_e2e_plan.py.
+# Runs the e2e.sh each module declares in its module.toml, as planned by .github/scripts/ci_e2e_plan.py.
 
 on:
   workflow_call:
@@ -59,7 +59,7 @@ jobs:
           LUCY_PIXI_ENV: ${{ matrix.pixi_env }}
         run: |
           rm -f .env .env.local
-          python3 workspace/install.py --developer --modules "$MODULES"
+          python3 install.py --developer --modules "$MODULES"
 
       - name: Install the E2E browser
         shell: bash

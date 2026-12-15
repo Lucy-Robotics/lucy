@@ -52,7 +52,7 @@ jobs:
 
       - name: Every module's E2E
         id: plan
-        run: python3 workspace/scripts/ci_e2e_plan.py --all
+        run: python3 .github/scripts/ci_e2e_plan.py --all
 
       - name: Dev's commit
         id: sha

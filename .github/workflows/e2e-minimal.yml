@@ -37,9 +37,9 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            git diff --no-renames --name-only "origin/${BASE_REF}...HEAD" | python3 workspace/scripts/ci_e2e_plan.py
+            git diff --no-renames --name-only "origin/${BASE_REF}...HEAD" | python3 .github/scripts/ci_e2e_plan.py
           else
-            python3 workspace/scripts/ci_e2e_plan.py --all
+            python3 .github/scripts/ci_e2e_plan.py --all
           fi
 
   workspace:
@@ -101,12 +101,12 @@ jobs:
           LUCY_PIXI_ENV: minimal-e2e
         run: |
           rm -f .env .env.local
-          python3 workspace/install.py --developer \
+          python3 install.py --developer \
             --modules "$MODULES"
 
       - name: The install recorded the minimal-e2e environment
         shell: bash
-        run: test "$(python3 workspace/scripts/module_selection.py env)" = "$PIXI_ENV"
+        run: test "$(python3 installer/module_selection.py env)" = "$PIXI_ENV"
 
       - name: ROS doctor
         timeout-minutes: 5
@@ -115,7 +115,7 @@ jobs:
 
       - name: Launch smoke test (headless)
         shell: bash
-        run: bash workspace/launch_lucy.sh --headless python scripts/ros_doctor.py
+        run: bash launch_lucy.sh --headless python launcher/scripts/ros_doctor.py
 
       - name: "Linux/macOS: install tmux"
         if: runner.os != 'Windows'
@@ -126,7 +126,7 @@ jobs:
         if: runner.os != 'Windows'
         timeout-minutes: 10
         shell: bash
-        run: LUCY_CI_ROBOT="${ROBOTS%% *}" bash workspace/scripts/ci_tmux_launcher_smoke.sh
+        run: LUCY_CI_ROBOT="${ROBOTS%% *}" bash .github/scripts/ci_tmux_launcher_smoke.sh
 
       - name: "Linux/macOS: core bringup graph checks"
         if: runner.os != 'Windows'

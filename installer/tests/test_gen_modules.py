@@ -147,21 +147,21 @@ def test_a_manifest_holds_only_requires_when_and_pixi_tables(tmp_path, manifest)
 def test_a_module_e2e_is_the_script_next_to_its_manifest(tmp_path):
     gen = _fixture_module()
     repo = _repo(tmp_path)
-    (repo / "backends" / "gazebo" / "module.toml").write_text('[e2e]\nplatforms = ["linux"]\n')
+    (repo / "modules" / "backends" / "gazebo" / "module.toml").write_text('[e2e]\nplatforms = ["linux"]\n')
     with pytest.raises(SystemExit, match="e2e.sh"):
         gen.outputs(repo)
-    (repo / "backends" / "gazebo" / "e2e.sh").write_text("true\n")
+    (repo / "modules" / "backends" / "gazebo" / "e2e.sh").write_text("true\n")
     data = json.loads(gen.outputs(repo)[repo / gen.MODULES_JSON])
     gazebo = next(m for m in data["modules"] if m["id"] == "gazebo")
-    assert gazebo["e2e"] == {"script": "backends/gazebo/e2e.sh", "platforms": ["linux"]}
+    assert gazebo["e2e"] == {"script": "modules/backends/gazebo/e2e.sh", "platforms": ["linux"]}
 
 
 @pytest.mark.parametrize("table", ["[e2e]\n", '[e2e]\nplatforms = ["beos"]\n', '[e2e]\nplatforms = ["linux"]\nrun = "x"\n'])
 def test_an_e2e_table_names_known_platforms_only(tmp_path, table):
     gen = _fixture_module()
     repo = _repo(tmp_path)
-    (repo / "backends" / "gazebo" / "e2e.sh").write_text("true\n")
-    (repo / "backends" / "gazebo" / "module.toml").write_text(table)
+    (repo / "modules" / "backends" / "gazebo" / "e2e.sh").write_text("true\n")
+    (repo / "modules" / "backends" / "gazebo" / "module.toml").write_text(table)
     with pytest.raises(SystemExit, match="platforms"):
         gen.outputs(repo)
 
