@@ -27,6 +27,7 @@ after = ["demo.base"]
     daemon
         .send(Command::Start {
             unit: "demo.top".into(),
+            arg: None,
         })
         .await
         .unwrap();
@@ -80,6 +81,7 @@ restart_sec = 0.5
     daemon
         .send(Command::Start {
             unit: "demo.flaky".into(),
+            arg: None,
         })
         .await
         .unwrap();

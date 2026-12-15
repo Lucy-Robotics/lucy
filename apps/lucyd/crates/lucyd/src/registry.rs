@@ -3,10 +3,12 @@ use std::path::{Path, PathBuf};
 use lucyd_proto::address::runtime_dir;
 use lucyd_proto::UnitKind;
 
+use std::collections::BTreeMap;
+
 use crate::graph::{closure, start_order};
 use crate::manifest::{load_modules, ManifestError, ModuleManifest};
 use crate::name::UnitName;
-use crate::spec::UnitSpec;
+use crate::spec::{ArgKind, ArgSpec, UnitSpec};
 use crate::unit::{Paths, UnitDef, UnitError};
 
 const CHECK_INSTANCE: &str = "check";
@@ -16,6 +18,10 @@ pub struct Registry {
     pub workspace: PathBuf,
     pub runtime: PathBuf,
     pub modules: Vec<ModuleManifest>,
+    /// Instance name → argument (`%a`) recorded by the engine for running instances.
+    /// `Registry::instantiate` reads it so `reload`/`restart`/timers, which rebuild
+    /// units from their name alone, keep the argument.
+    instance_args: BTreeMap<String, String>,
 }
 
 impl Registry {
@@ -28,6 +34,56 @@ impl Registry {
             workspace: workspace.to_path_buf(),
             runtime: runtime_dir(workspace),
             modules,
+            instance_args: BTreeMap::new(),
+        }
+    }
+
+    pub fn set_instance_argument(&mut self, instance: &str, arg: Option<String>) {
+        match arg {
+            Some(arg) => {
+                self.instance_args.insert(instance.to_string(), arg);
+            }
+            None => {
+                self.instance_args.remove(instance);
+            }
+        }
+    }
+
+    pub fn instance_argument(&self, instance: &str) -> Option<&str> {
+        self.instance_args.get(instance).map(String::as_str)
+    }
+
+    /// Validates an instance argument against the template's `[units."x@".arg]`
+    /// declaration. The argument is matched against a list, never interpreted.
+    pub fn validate_argument(
+        &self,
+        unit: &str,
+        decl: &ArgSpec,
+        arg: &str,
+    ) -> Result<(), UnitError> {
+        let invalid = |message: String| UnitError::Invalid {
+            unit: unit.to_string(),
+            message,
+        };
+        match decl.kind {
+            ArgKind::Module => {
+                let module = self
+                    .modules
+                    .iter()
+                    .find(|module| module.id == arg)
+                    .ok_or_else(|| {
+                        invalid(format!("argument `{arg}` is not an installed module"))
+                    })?;
+                if let Some(module_type) = &decl.module_type {
+                    if &module.module_type != module_type {
+                        return Err(invalid(format!(
+                            "argument `{arg}` is module `{}` of type `{}`, expected type `{module_type}`",
+                            module.id, module.module_type
+                        )));
+                    }
+                }
+                Ok(())
+            }
         }
     }
 
@@ -51,11 +107,20 @@ impl Registry {
 
     pub fn instantiate(&self, name: &UnitName) -> Result<UnitDef, UnitError> {
         let (module, spec) = self.resolve(name)?;
+        let argument = name
+            .instance
+            .as_deref()
+            .and_then(|instance| self.instance_args.get(instance))
+            .map(String::as_str);
+        // `argument` is only ever set for an instanced name.
+        if let (Some(arg), Some(decl)) = (argument, &spec.arg) {
+            self.validate_argument(&name.to_string(), decl, arg)?;
+        }
         let paths = Paths {
             workspace: &self.workspace,
             runtime: &self.runtime,
         };
-        let def = UnitDef::build(name, module, spec, &paths)?;
+        let def = UnitDef::build(name, module, spec, &paths, argument)?;
         for reference in def.references() {
             self.resolve(reference)
                 .map_err(|source| UnitError::Reference {

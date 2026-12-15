@@ -8,6 +8,17 @@ use thiserror::Error;
 use crate::manifest::ModuleManifest;
 use crate::name::{NameError, UnitName};
 use crate::spec::{ReadySpec, RestartPolicy, UnitSpec};
+
+/// `%a` in a relation field would make two instances of one template share units.
+fn uses_argument_specifier(text: &str) -> bool {
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c == '%' && chars.next() == Some('a') {
+            return true;
+        }
+    }
+    false
+}
 use crate::specifier::{SpecifierError, Specifiers};
 
 const DEFAULT_STOP_TIMEOUT: f64 = 10.0;
@@ -93,10 +104,12 @@ impl UnitDef {
         module: &ModuleManifest,
         spec: &UnitSpec,
         paths: &Paths<'_>,
+        argument: Option<&str>,
     ) -> Result<UnitDef, UnitError> {
         let display = name.to_string();
         let specifiers = Specifiers {
             instance: name.instance.as_deref(),
+            argument,
             name: &display,
             module_dir: &module.dir,
             workspace: paths.workspace,
@@ -126,6 +139,21 @@ impl UnitDef {
             unit: display.clone(),
             message: message.to_string(),
         };
+
+        // `%a` in a relation would make two instances of the template share units.
+        for (field, values) in [
+            ("requires", &spec.requires),
+            ("wants", &spec.wants),
+            ("after", &spec.after),
+            ("before", &spec.before),
+            ("unit", &spec.unit.iter().cloned().collect::<Vec<_>>()),
+        ] {
+            if values.iter().any(|value| uses_argument_specifier(value)) {
+                return Err(invalid(&format!(
+                    "`%a` is not allowed in `{field}`: only `%i` may vary per instance"
+                )));
+            }
+        }
 
         let exec = expand_all(&spec.exec)?;
         match (spec.kind, exec.is_empty()) {

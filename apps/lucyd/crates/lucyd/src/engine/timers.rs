@@ -83,7 +83,7 @@ impl Engine {
             timer::trigger(unit.def.kind, &unit.state)
         });
         let outcome = match decision {
-            Trigger::Start => self.start(&target),
+            Trigger::Start => self.start(&target, None),
             Trigger::Restart => self.accepting().map(|_| self.scheduler.restart(&target)),
             Trigger::Skip => Ok(()),
         };

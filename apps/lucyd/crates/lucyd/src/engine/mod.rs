@@ -69,6 +69,10 @@ pub struct Engine {
     registry: Registry,
     units: BTreeMap<String, UnitRuntime>,
     invalid: BTreeMap<String, String>,
+    /// Instance name → argument (`%a`) of running instances. Consulted by
+    /// `Registry::instantiate` so rebuilds from a bare name keep the argument.
+    /// Released when every unit `@<instance>` is down.
+    instances: BTreeMap<String, Option<String>>,
     scheduler: Scheduler,
     phase: DaemonPhase,
     inputs: mpsc::UnboundedSender<Input>,
@@ -83,6 +87,7 @@ pub fn spawn(registry: Registry) -> (EngineHandle, JoinHandle<()>) {
         registry,
         units: BTreeMap::new(),
         invalid: BTreeMap::new(),
+        instances: BTreeMap::new(),
         scheduler: Scheduler::default(),
         phase: DaemonPhase::Loading,
         inputs: inputs.clone(),
@@ -100,6 +105,7 @@ impl Engine {
         while let Some(input) = receiver.recv().await {
             self.handle(input);
             self.settle();
+            self.release_instances();
             self.publish_changes();
             if self.finished_shutdown() {
                 for waiter in self.shutdown_waiters.drain(..) {
@@ -156,7 +162,7 @@ impl Engine {
                 unit: Box::new(unit),
             }),
             Command::Tree { unit } => self.tree_report(&unit).map(|root| Reply::Tree { root }),
-            Command::Start { unit } => self.start(&unit).map(|_| Reply::Done),
+            Command::Start { unit, arg } => self.start(&unit, arg).map(|_| Reply::Done),
             Command::Stop { unit } => self.stop(&unit).map(|_| Reply::Done),
             Command::Restart { unit } => self.restart(&unit).map(|_| Reply::Done),
             Command::Reload => self.reload().map(|_| Reply::Done),
