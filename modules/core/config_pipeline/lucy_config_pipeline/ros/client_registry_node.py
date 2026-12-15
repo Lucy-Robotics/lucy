@@ -27,8 +27,10 @@ from rclpy.qos import QoSReliabilityPolicy
 from std_msgs.msg import Int32
 from std_msgs.msg import String
 
+from .link_health import arm_answering
 from .power_monitor import extract_voltages
 from .power_monitor import load_min_volts
+from ..core.control_arbitration import blocked_reason
 from ..core.control_arbitration import decide_control
 from ..core.control_arbitration import decide_control_lock
 
@@ -37,10 +39,10 @@ GOODBYE_TOPIC = "/lucy/client_goodbye"
 BRIDGE_CLIENT_COUNT_TOPIC = "/client_count"
 CLIENT_COUNT_TOPIC = "/lucy/client_count"
 ACTIVE_CLIENT_TOPIC = "/lucy/active_client"
+CONTROL_BLOCKED_TOPIC = "/lucy/control_blocked"
 GET_CLIENT_COUNT_SERVICE = "/lucy/get_client_count"
 CONTROL_SERVICE = "/lucy/control"
 DYNAMIC_JOINT_STATES_TOPIC = "/dynamic_joint_states"
-NO_SERVO_POWER = "servos are not powered, connect the power supply"
 CONTROL_LOCK_SERVICE = "/lucy/control_lock"
 
 TICK_PERIOD_S = 1.0
@@ -82,6 +84,8 @@ class ClientRegistryNode(Node):
         self._lock_owner: str = ""
         self._bridge_clients: int | None = None
         self._servo_powered = True
+        self._arm_answering = True
+        self._blocked_reason = ""
         self._read_active_config = read_active_config
         self._min_volts: dict[str, float] = {}
         self._motor_specs_error = ""
@@ -91,6 +95,9 @@ class ClientRegistryNode(Node):
         self._count_pub = self.create_publisher(Int32, CLIENT_COUNT_TOPIC, _LATCHED_QOS)
         self._active_pub = self.create_publisher(
             String, ACTIVE_CLIENT_TOPIC, _LATCHED_QOS
+        )
+        self._blocked_pub = self.create_publisher(
+            String, CONTROL_BLOCKED_TOPIC, _LATCHED_QOS
         )
 
         self.create_subscription(
@@ -116,6 +123,7 @@ class ClientRegistryNode(Node):
         self._tick_timer = self.create_timer(TICK_PERIOD_S, self._on_tick)
 
         self._publish_count()
+        self._publish_blocked()
         self._publish_active()
         self.get_logger().info("Client registry started")
 
@@ -195,19 +203,28 @@ class ClientRegistryNode(Node):
             self._min_volts = min_volts
 
     def _on_dynamic_joint_states(self, msg: DynamicJointState) -> None:
+        answering = arm_answering(msg)
         volts = extract_voltages(msg)
         with self._state_lock:
+            if answering is not None:
+                self._arm_answering = answering
             checked = [joint for joint in volts if joint in self._min_volts]
-            if not checked:
-                return
-            self._servo_powered = all(
-                volts[joint] >= self._min_volts[joint] for joint in checked
+            if checked:
+                self._servo_powered = all(
+                    volts[joint] >= self._min_volts[joint] for joint in checked
+                )
+            reason = blocked_reason(
+                arm_answering=self._arm_answering, servo_powered=self._servo_powered
             )
-            controller_lost = not self._servo_powered and bool(self._active_client)
+            reason_changed = reason != self._blocked_reason
+            self._blocked_reason = reason
+            controller_lost = bool(reason) and bool(self._active_client)
             if controller_lost:
                 self._active_client = ""
+        if reason_changed:
+            self._publish_blocked()
         if controller_lost:
-            self.get_logger().warning("Servo power lost; control released")
+            self.get_logger().warning(f"Control released: {reason}")
             self._publish_active()
 
     def _on_tick(self) -> None:
@@ -216,6 +233,7 @@ class ClientRegistryNode(Node):
         # Republish so volatile subscribers (web via rosbridge) converge without a
         # dedicated query; subscribers dedupe by value.
         self._publish_count()
+        self._publish_blocked()
         self._publish_active()
 
     def _on_get_client_count(
@@ -239,19 +257,19 @@ class ClientRegistryNode(Node):
                 req.client_id not in self._last_seen
             )  # a request also proves liveness
             self._last_seen[req.client_id] = time.monotonic()
-            self._active_client, refused, locked_by = decide_control(
+            self._active_client, refusal, locked_by = decide_control(
                 client_id=req.client_id,
                 acquire=req.acquire,
                 active_client=self._active_client,
                 lock_owner=self._lock_owner,
-                servo_powered=self._servo_powered,
+                blocked=self._blocked_reason,
             )
             res.active_client = self._active_client
         if is_new:
             self._publish_count()
-        if refused:
+        if refusal:
             res.success = False
-            res.message = NO_SERVO_POWER
+            res.message = refusal
             return res
         if locked_by:
             self.get_logger().warning(
@@ -290,6 +308,11 @@ class ClientRegistryNode(Node):
         with self._state_lock:
             count = len(self._last_seen)
         self._count_pub.publish(Int32(data=count))
+
+    def _publish_blocked(self) -> None:
+        with self._state_lock:
+            reason = self._blocked_reason
+        self._blocked_pub.publish(String(data=reason))
 
     def _publish_active(self) -> None:
         with self._state_lock:
