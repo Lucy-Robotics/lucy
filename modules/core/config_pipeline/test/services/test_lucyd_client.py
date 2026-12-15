@@ -137,6 +137,11 @@ def test_protocol_mismatch_is_refused():
     daemon.close()
 
 
+def _unit(name, state):
+    template = name.partition("@")[0] + "@"
+    return {"name": name, "instance_of": template, "state": state}
+
+
 def test_find_robot_unit_matches_the_running_instance():
     list_reply = (
         {
@@ -147,8 +152,10 @@ def test_find_robot_unit_matches_the_running_instance():
                     "module_type": "backend",
                     "path": "modules/backends/emulator",
                     "units": [
-                        {"name": "emulator.robot@arm", "instance_of": "arm", "state": "active"},
-                        {"name": "emulator.robot@leg", "instance_of": "leg", "state": "active"},
+                        {"name": "emulator.robot@", "state": "inactive", "template": True},
+                        _unit("emulator.robot@arm", "active"),
+                        _unit("gazebo.robot@leg", "active"),
+                        _unit("emulator.robot@old", "failed"),
                     ],
                 }
             ],
@@ -158,14 +165,50 @@ def test_find_robot_unit_matches_the_running_instance():
     daemon = FakeDaemon([HELLO, list_reply, list_reply, list_reply])
     client = LucydClient.connect(("127.0.0.1", daemon.port))
     assert client.find_robot_unit("arm") == "emulator.robot@arm"
-    assert client.find_robot_unit("leg") == "emulator.robot@leg"
-    assert client.find_robot_unit("nowhere") is None
+    assert client.find_robot_unit("leg") == "gazebo.robot@leg"
+    assert client.find_robot_unit("old") is None  # failed: a stale entry
     client.close()
     daemon.close()
 
 
-def test_lucyd_reload_success_and_failure():
-    daemon = FakeDaemon([HELLO, DONE])
+def units_reply(*units):
+    return (
+        {
+            "kind": "modules",
+            "modules": [{"id": "m", "module_type": "backend", "path": "m", "units": list(units)}],
+        },
+        None,
+    )
+
+
+def robot(state, job=None, name="emulator.robot@arm"):
+    unit = {"name": name, "instance_of": "emulator.robot@", "state": state}
+    if job:
+        unit["job"] = job
+    return unit
+
+
+def reloader(client, **kwargs):
+    return make_lucyd_reload(
+        client,
+        unit="emulator.robot@arm",
+        progress=lambda **kw: None,
+        cancelled=lambda: False,
+        poll_seconds=0.01,
+        **kwargs,
+    )
+
+
+def test_lucyd_reload_waits_until_the_target_is_active_without_job():
+    daemon = FakeDaemon(
+        [
+            HELLO,
+            DONE,
+            units_reply(robot("active", job="restart")),
+            units_reply(robot("activating", job="start")),
+            units_reply(robot("active")),
+        ]
+    )
     client = LucydClient.connect(("127.0.0.1", daemon.port))
     progress = []
     reload = make_lucyd_reload(
@@ -173,19 +216,39 @@ def test_lucyd_reload_success_and_failure():
         unit="emulator.robot@arm",
         progress=lambda **kw: progress.append(kw),
         cancelled=lambda: False,
+        poll_seconds=0.01,
     )
     assert reload() == (True, "restart complete")
-    assert daemon.requests[1]["cmd"] == "restart"
-    assert daemon.requests[1]["unit"] == "emulator.robot@arm"
+    assert [r["cmd"] for r in daemon.requests] == ["hello", "restart", "list", "list", "list"]
+    assert progress[-1]["progress"] == 1.0
     client.close()
     daemon.close()
 
+
+def test_lucyd_reload_fails_when_the_restart_ends_failed():
+    daemon = FakeDaemon(
+        [HELLO, DONE, units_reply(robot("active"), robot("failed", name="emulator.control@arm"))]
+    )
+    client = LucydClient.connect(("127.0.0.1", daemon.port))
+    ok, message = reloader(client)()
+    assert not ok and "emulator.control@arm failed" in message
+    client.close()
+    daemon.close()
+
+
+def test_lucyd_reload_times_out():
+    daemon = FakeDaemon([HELLO, DONE] + [units_reply(robot("activating", job="start"))] * 200)
+    client = LucydClient.connect(("127.0.0.1", daemon.port))
+    ok, message = reloader(client, timeout_seconds=0.1)()
+    assert not ok and "not complete" in message
+    client.close()
+    daemon.close()
+
+
+def test_lucyd_reload_reports_a_lucyd_error():
     daemon = FakeDaemon([HELLO, (None, "not loaded")])
     client = LucydClient.connect(("127.0.0.1", daemon.port))
-    reload = make_lucyd_reload(
-        client, unit="emulator.robot@arm", progress=lambda **kw: None, cancelled=lambda: False
-    )
-    ok, message = reload()
+    ok, message = reloader(client)()
     assert not ok and "not loaded" in message
     client.close()
     daemon.close()
@@ -200,5 +263,109 @@ def test_lucyd_reload_cancelled():
     ok, message = reload()
     assert not ok and message == "reload cancelled"
     assert len(daemon.requests) == 1  # only hello: never sent the restart
+    client.close()
+    daemon.close()
+
+
+def test_address_is_read_from_lucyd_addr(tmp_path, monkeypatch):
+    daemon = FakeDaemon([HELLO])
+    monkeypatch.delenv("LUCYD_ADDR", raising=False)
+    run = tmp_path / ".lucy" / "run"
+    run.mkdir(parents=True)
+    (run / "lucyd.addr").write_text(f"127.0.0.1:{daemon.port}\n")
+    LucydClient.from_environment(tmp_path).close()
+    daemon.close()
+
+
+def test_lucyd_addr_environment_wins(tmp_path, monkeypatch):
+    daemon = FakeDaemon([HELLO])
+    monkeypatch.setenv("LUCYD_ADDR", f"127.0.0.1:{daemon.port}")
+    LucydClient.from_environment(tmp_path).close()  # no address file in tmp_path
+    daemon.close()
+
+
+def test_missing_address_file_is_a_lucyd_error(tmp_path, monkeypatch):
+    monkeypatch.delenv("LUCYD_ADDR", raising=False)
+    with pytest.raises(LucydError, match="cannot read"):
+        LucydClient.from_environment(tmp_path)
+
+
+class ReconnectingDaemon:
+    """Serves hello+restart, drops the first connection after hello, then serves again."""
+
+    def __init__(self):
+        self._server = socket.socket()
+        self._server.bind(("127.0.0.1", 0))
+        self._server.listen(2)
+        self.port = self._server.getsockname()[1]
+        self.restarts = 0
+        threading.Thread(target=self._serve, daemon=True).start()
+
+    def _serve(self):
+        for attempt in range(2):
+            conn, _ = self._server.accept()
+            with conn, conn.makefile("rw", encoding="utf-8") as stream:
+                for line in stream:
+                    request = json.loads(line)
+                    if request["cmd"] == "hello":
+                        reply = HELLO[0]
+                    elif attempt == 0:
+                        break  # cut the socket before answering
+                    else:
+                        self.restarts += 1
+                        reply = DONE[0]
+                    message = {"type": "response", "id": request["id"], "reply": reply}
+                    stream.write(json.dumps(message) + "\n")
+                    stream.flush()
+
+
+def test_a_cut_socket_is_retried_once_after_reconnecting():
+    daemon = ReconnectingDaemon()
+    client = LucydClient.connect(("127.0.0.1", daemon.port))
+    assert client.restart("emulator.robot@arm") == DONE[0]
+    assert daemon.restarts == 1
+    client.close()
+
+
+def test_a_dead_daemon_gives_lucyd_error_not_oserror():
+    daemon = FakeDaemon([HELLO])
+    client = LucydClient.connect(("127.0.0.1", daemon.port))
+    daemon._server.close()
+    client._sock.shutdown(socket.SHUT_RDWR)
+    with pytest.raises(LucydError):
+        client.list_units()
+    daemon.close()
+
+
+def test_concurrent_requests_do_not_interleave():
+    class EchoDaemon(FakeDaemon):
+        def __init__(self):
+            super().__init__([])
+
+        def _serve(self):
+            conn, _ = self._server.accept()
+            with conn, conn.makefile("rw", encoding="utf-8") as stream:
+                for line in stream:
+                    request = json.loads(line)
+                    reply = HELLO[0] if request["cmd"] == "hello" else {"unit": request["unit"]}
+                    message = {"type": "response", "id": request["id"], "reply": reply}
+                    stream.write(json.dumps(message) + "\n")
+                    stream.flush()
+
+    daemon = EchoDaemon()
+    client = LucydClient.connect(("127.0.0.1", daemon.port))
+    results = {}
+
+    def call(index):
+        for _ in range(50):
+            assert client.restart(f"u{index}") == {"unit": f"u{index}"}
+        results[index] = True
+
+    threads = [threading.Thread(target=call, args=(i,)) for i in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=10)
+    assert len(results) == 4
     client.close()
     daemon.close()
