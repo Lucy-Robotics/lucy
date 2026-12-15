@@ -15,6 +15,7 @@ class DriveLimits:
     speed_axis: int = 1
     steering_axis: int = 3
     deadzone: float = 0.05
+    deadman_button: int = 5
 
 
 @dataclass(frozen=True)
@@ -39,3 +40,7 @@ def command_from_axes(axes: Sequence[float], limits: DriveLimits) -> DriveComman
         steering_angle=_stick(axes, limits.steering_axis, limits.deadzone)
         * limits.max_steering,
     )
+
+
+def deadman_held(buttons: Sequence[int], limits: DriveLimits) -> bool:
+    return limits.deadman_button < len(buttons) and bool(buttons[limits.deadman_button])
