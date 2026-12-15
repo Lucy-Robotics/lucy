@@ -45,6 +45,7 @@ from typing import Callable, Optional
 sys.path.append(str(Path(__file__).resolve().parent / "scripts"))
 from host.avr_toolchain import avr_toolchain_warning  # noqa: E402
 from host.disk_space import disk_space_help, disk_space_shortfalls  # noqa: E402
+from host.egl_driver import MESA_EGL_HINT, has_egl_driver, mesa_egl_install_command  # noqa: E402
 from host.interpreter import UnusablePythonError, use_real_interpreter  # noqa: E402
 from host.system_ros import drop_system_ros, system_ros_notice  # noqa: E402
 from host.unlinked_write import write_text_unlinked  # noqa: E402
@@ -64,6 +65,7 @@ REQUIREMENT_DOCS = {
     "git": ("Git", "https://git-scm.com/downloads"),
     "pixi": ("Pixi", "https://pixi.prefix.dev/latest/installation/"),
     "tmux": ("tmux", "https://github.com/tmux/tmux/wiki/Installing"),
+    "mesa": ("Mesa EGL driver", "https://docs.mesa3d.org/install.html"),
     "msvc": ("Visual Studio Build Tools (Desktop development with C++)",
              "https://visualstudio.microsoft.com/downloads/#build-tools-for-visual-studio-2022"),
     "workspace-path": ("Workspace path without spaces", ""),
@@ -551,6 +553,38 @@ def ensure_tmux(run_command: Callable = default_run_command, log: Log = print) -
     return None
 
 
+def ensure_egl_driver(
+    modules: list[str], run_command: Callable = default_run_command, log: Log = print
+) -> Optional[str]:
+    if not sys.platform.startswith("linux") or "gazebo" not in modules or has_egl_driver():
+        return None
+
+    def warn(reason: str) -> str:
+        message = (f"{reason} Headless Gazebo cannot render without an EGL driver. "
+                   f"Install it with: {MESA_EGL_HINT}")
+        log(f"WARNING: {message}")
+        return message
+
+    command = mesa_egl_install_command()
+    if command is None:
+        return warn("No EGL driver found and no apt-get, dnf or pacman to install Mesa.")
+    if os.geteuid() != 0:
+        if shutil.which("sudo") is None:
+            return warn("No EGL driver found and sudo is missing.")
+        command = ["sudo", *command]
+    log(f"install: no EGL driver found - installing Mesa with '{' '.join(command)}' ...")
+    try:
+        if not confirm_install("mesa", "Install Mesa EGL (needs sudo)?", "LUCY_MESA_AUTO_INSTALL",
+                               default=True):
+            return warn("Mesa EGL install declined.")
+        run_command(command)
+    except PrerequisiteError as exc:
+        return warn(f"Mesa EGL not installed: {exc.issues[0]['detail']}")
+    except subprocess.CalledProcessError as exc:
+        return warn(f"'{' '.join(command)}' failed (exit code {exc.returncode}).")
+    return None if has_egl_driver() else warn("Mesa was installed but no EGL driver is registered.")
+
+
 MSVC_WINGET_ID = "Microsoft.VisualStudio.2022.BuildTools"
 MSVC_WINGET_OVERRIDE = f"--quiet --wait --norestart --add {VC_TOOLS_COMPONENT}"
 
@@ -952,7 +986,7 @@ def run_flow(
             raise NixLdError("Please enable `programs.nix-ld.enable = true;` in your NixOS configuration and rebuild your system before continuing. See README.md for details.")
 
     # After the nix-ld check: pixi global binaries need it on NixOS.
-    warnings = [w for w in [ensure_tmux(run_command, log)] if w]
+    warnings = [w for w in [ensure_tmux(run_command, log), ensure_egl_driver(modules, run_command, log)] if w]
 
     if not skip_build:
         ensure_msvc(run_command, log)
