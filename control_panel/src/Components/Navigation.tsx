@@ -22,12 +22,10 @@ export const Navigation: React.FC = () => {
     const location = useLocation();
     const screens = useBreakpoint();
 
-    if (!screens.md) return null;
-
     const compact = !screens.xl;
 
     return (
-        <nav style={{ display: 'flex', justifyContent: 'center', gridColumn: 2 }}>
+        <nav style={{ display: 'flex', justifyContent: screens.md ? 'center' : 'flex-start', gridColumn: 2 }}>
             <Space size={8}>
                 {navigationItems.map(item => {
                     const isActive = location.pathname === item.to;

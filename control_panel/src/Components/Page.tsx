@@ -126,10 +126,19 @@ export const Page: React.FC<PageProps> = ({
                   />
                 </div>
               )}
-              <Navigation />
-              <div style={{ gridColumn: 3, minWidth: 0, display: 'flex', justifyContent: 'flex-end' }}>
-                <AppHeader />
-              </div>
+              {screens.md ? (
+                <>
+                  <Navigation />
+                  <div style={{ gridColumn: 3, minWidth: 0, display: 'flex', justifyContent: 'flex-end' }}>
+                    <AppHeader />
+                  </div>
+                </>
+              ) : (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <Navigation />
+                  <AppHeader />
+                </div>
+              )}
             </div>
           </Header>
         )}
