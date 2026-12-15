@@ -8,13 +8,21 @@ use super::snapshot::{self, InstanceSnapshot, SnapshotUnit};
 use super::{Engine, InstanceEntry};
 use crate::graph::{closure, start_order};
 use crate::name::UnitName;
-use crate::plan::{running_dependents, stop_set};
+use crate::plan::{restart_set, stop_set};
 use crate::registry::Registry;
 use crate::unit::UnitDef;
 
 /// Dedicated range for per-instance TCP ports allocated by lucyd (`%p`).
 /// The real bind happens in the unit's process; `ready` stays the source of truth.
 const PORT_RANGE: RangeInclusive<u16> = 21000..=21999;
+
+/// What `record_instance` will record once every check passed.
+struct InstancePlan {
+    exclusive: Vec<String>,
+    port_of: BTreeMap<String, u16>,
+    /// Ports to write into the registry, per declaring unit.
+    assigned: Vec<(String, u16)>,
+}
 
 impl Engine {
     pub(super) fn load_plain_units(&mut self) {
@@ -75,9 +83,44 @@ impl Engine {
             (recorded, arg) => arg.or(recorded),
         };
         // Gather the resources from the specs, per unit (the argument is known, the
-        // ports are not allocated yet: `%p` in exec/ready must not expand here).
+        // ports are not allocated yet: `%p` in exec/ready must not expand here). The
+        // argument has to be in the registry for the expansion, so it is put back if
+        // any check refuses the start: nothing stays recorded after a refusal.
+        let previous_arg = self.registry.instance_arg(&instance).map(str::to_string);
         self.registry
             .set_instance_arg(&instance, effective_arg.clone());
+        let plan = match self.plan_instance(name, &instance, &recorded) {
+            Ok(plan) => plan,
+            Err(error) => {
+                self.registry.set_instance_arg(&instance, previous_arg);
+                return Err(error);
+            }
+        };
+        for (unit_key, port) in plan.assigned {
+            self.registry.set_instance_port(&unit_key, Some(port));
+        }
+        let (exclusive, port_of) = (plan.exclusive, plan.port_of);
+        self.instances.insert(
+            instance.clone(),
+            InstanceEntry {
+                arg: effective_arg,
+                port_of: port_of.clone(),
+                exclusive,
+            },
+        );
+        self.write_zenoh_client_config(&instance, &port_of);
+        Ok(())
+    }
+
+    /// Runs every check that can refuse the start of `name` (resources, exclusive
+    /// conflicts, port allocation) and returns the exclusive resources, the port of
+    /// each declaring unit and the ports to record, without recording anything.
+    fn plan_instance(
+        &self,
+        name: &UnitName,
+        instance: &str,
+        recorded: &InstanceEntry,
+    ) -> Result<InstancePlan, String> {
         let gathered = self
             .registry
             .resources_of(name)
@@ -91,7 +134,7 @@ impl Engine {
             }
         }
         for (other, entry) in &self.instances {
-            if other == &instance {
+            if other == instance {
                 continue;
             }
             for value in &exclusive {
@@ -104,28 +147,31 @@ impl Engine {
         }
         // One port set per declaring unit; recorded ports are reused on relaunch.
         let mut port_of = recorded.port_of.clone();
+        // Ports of the other instances, plus the ones handed out in this loop, so two
+        // units of one instance never share a port (even from a stale snapshot).
+        let mut reserved: HashSet<u16> = self
+            .instances
+            .iter()
+            .filter(|(other, _)| other.as_str() != instance)
+            .flat_map(|(_, entry)| entry.ports())
+            .collect();
+        let mut assigned = Vec::new();
         for (unit_key, resources) in &gathered {
             let count = resources.tcp_ports as usize;
             if count == 0 {
                 continue;
             }
-            let ports = self.allocate_ports(&instance, count, port_of.get(unit_key).copied())?;
+            let ports =
+                self.allocate_ports(instance, count, port_of.get(unit_key).copied(), &reserved)?;
             port_of.insert(unit_key.clone(), ports[0]);
-            for port in &ports {
-                self.registry.set_instance_port(unit_key, Some(*port));
-            }
+            reserved.extend(ports.iter().copied());
+            assigned.push((unit_key.clone(), ports[0]));
         }
-        self.instances.insert(
-            instance.clone(),
-            InstanceEntry {
-                arg: effective_arg.clone(),
-                port_of: port_of.clone(),
-                exclusive,
-            },
-        );
-        self.registry.set_instance_arg(&instance, effective_arg);
-        self.write_zenoh_client_config(&instance, &port_of);
-        Ok(())
+        Ok(InstancePlan {
+            exclusive,
+            port_of,
+            assigned,
+        })
     }
 
     /// When the instance runs a zenoh router (`*.zenohd@<instance>`), write the
@@ -178,16 +224,11 @@ impl Engine {
         instance: &str,
         count: usize,
         preferred: Option<u16>,
+        taken: &HashSet<u16>,
     ) -> Result<Vec<u16>, String> {
         if count == 0 {
             return Ok(Vec::new());
         }
-        let taken: HashSet<u16> = self
-            .instances
-            .iter()
-            .filter(|(other, _)| *other != instance)
-            .flat_map(|(_, entry)| entry.ports())
-            .collect();
         let mut ports: Vec<u16> = Vec::new();
         // The recorded port is trusted (it was ours; on relaunch the leftover
         // process was just reaped). Fresh ports are probed before being handed out.
@@ -217,7 +258,7 @@ impl Engine {
         let busy: Vec<String> = self
             .units
             .iter()
-            .filter(|(_, unit)| !unit.state.is_down())
+            .filter(|(key, unit)| !unit.state.is_down() || self.scheduler.job(key).is_some())
             .filter_map(|(key, _)| UnitName::parse(key).ok().and_then(|n| n.instance))
             .collect();
         let released: Vec<String> = self
@@ -275,6 +316,10 @@ impl Engine {
                     .map(|(key, unit)| SnapshotUnit {
                         name: key.clone(),
                         pid: unit.process.as_ref().map(|process| process.pid()),
+                        started: unit
+                            .process
+                            .as_ref()
+                            .and_then(|process| snapshot::start_time(process.pid())),
                     })
                     .collect();
                 if units.is_empty() {
@@ -285,6 +330,18 @@ impl Engine {
                     arg: entry.arg.clone(),
                     port_of: entry.port_of.clone(),
                     exclusive: entry.exclusive.clone(),
+                    boot_id: snapshot::boot_id(),
+                    relaunch: self
+                        .units
+                        .iter()
+                        .filter(|(key, _)| {
+                            UnitName::parse(key)
+                                .ok()
+                                .and_then(|n| n.instance)
+                                .as_deref()
+                                == Some(instance.as_str())
+                        })
+                        .all(|(_, unit)| unit.def.relaunch),
                     units,
                 })
             })
@@ -303,11 +360,19 @@ impl Engine {
             "lucyd restarted: reaping {} recorded instance(s)",
             entries.len()
         );
-        snapshot::kill_leftovers(&entries);
-        // SIGKILL is asynchronous: give the reaped groups a moment to release their
-        // ports before relaunching on the recorded ones.
-        std::thread::sleep(std::time::Duration::from_millis(100));
+        if !snapshot::kill_leftovers(&entries) {
+            tracing::warn!("snapshot is from another boot: nothing reaped, nothing relaunched");
+            snapshot::clear(&self.registry.runtime);
+            return;
+        }
         for entry in entries {
+            if !entry.relaunch {
+                tracing::warn!(
+                    "instance `{}` does not relaunch after a crash: left stopped",
+                    entry.instance
+                );
+                continue;
+            }
             self.instances.insert(
                 entry.instance.clone(),
                 InstanceEntry {
@@ -341,9 +406,25 @@ impl Engine {
         self.accepting()?;
         let key = self.loaded(unit)?;
         if self.units[&key].state.is_down() {
+            // A stopped instance forgot its argument: restarting would expand `%a` to the
+            // instance name. Make the caller say which argument to start it with.
+            if let Ok(name) = UnitName::parse(&key) {
+                if let Some(instance) = &name.instance {
+                    let needs_arg = self
+                        .registry
+                        .lookup(&name)
+                        .map(|(_, spec)| spec.arg.is_some())
+                        .unwrap_or(false);
+                    if needs_arg && !self.instances.contains_key(instance) {
+                        return Err(format!(
+                            "instance `{instance}` is stopped: start it again with its argument"
+                        ));
+                    }
+                }
+            }
             return self.start(&key, None);
         }
-        for name in running_dependents(&key, &world(&self.units)) {
+        for name in restart_set(&key, &world(&self.units)) {
             self.scheduler.restart(&name);
         }
         Ok(())
