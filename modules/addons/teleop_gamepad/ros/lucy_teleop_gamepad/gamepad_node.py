@@ -7,9 +7,11 @@ from __future__ import annotations
 from dataclasses import fields
 from dataclasses import replace
 import json
+import time
 
 from ackermann_msgs.msg import AckermannDriveStamped
 from lucy_teleop_gamepad.control_handover import should_disable
+from lucy_teleop_gamepad.controls import held
 from lucy_teleop_gamepad.controls import load_settings
 from lucy_teleop_gamepad.controls import parse_controls
 from lucy_teleop_gamepad.controls import PROFILE_DEFAULTS
@@ -19,6 +21,11 @@ from lucy_teleop_gamepad.drive_session import DriveSession
 from lucy_teleop_gamepad.gamepad_mapping import DriveCommand
 from lucy_teleop_gamepad.gamepad_mapping import DriveLimits
 from lucy_teleop_gamepad.gamepad_mapping import speed_scale_valid
+from lucy_teleop_gamepad.joy_sources import active_source
+from lucy_teleop_gamepad.joy_sources import CAR
+from lucy_teleop_gamepad.joy_sources import JoySample
+from lucy_teleop_gamepad.joy_sources import lock_open
+from lucy_teleop_gamepad.joy_sources import PANEL
 from rcl_interfaces.msg import SetParametersResult
 import rclpy
 from rclpy.node import Node
@@ -33,6 +40,10 @@ from std_srvs.srv import SetBool
 ENABLE_SERVICE = "/lucy/teleop_gamepad/enable"
 STATUS_TOPIC = "/lucy/teleop_gamepad/status"
 JOY_TOPIC = "/joy"
+# The control panel's gamepad, drive pad and keyboard, as Joy messages in joy_node order.
+PANEL_JOY_TOPIC = "/lucy/teleop_gamepad/panel_joy"
+# Refreshes the 0.1 s mux lock between panel messages that arrive late over Wi-Fi.
+TICK_PERIOD = 0.02
 DRIVE_TOPIC = "/drive"
 ACTIVE_CLIENT_TOPIC = "/lucy/active_client"
 # The mux lock: false unlocks every drive input for 0.1 s, so it follows the deadman binding.
@@ -61,12 +72,18 @@ class GamepadTeleop(Node):
         self._session = DriveSession(controls, limits)
         self._navigation_enabled = False
         self._active_client: str | None = None
+        self._samples: dict[str, JoySample] = {}
+        self._source: str | None = None
         self._drive = self.create_publisher(AckermannDriveStamped, DRIVE_TOPIC, 1)
         self._drive_enable = self.create_publisher(Bool, DRIVE_ENABLE_TOPIC, 1)
         self._status = self.create_publisher(String, STATUS_TOPIC, LATCHED)
         self._navigation = self.create_client(SetBool, NAVIGATION_ENABLE_SERVICE)
         self.add_on_set_parameters_callback(self._on_set_parameters)
-        self.create_subscription(Joy, JOY_TOPIC, self._on_joy, 1)
+        self.create_subscription(Joy, JOY_TOPIC, lambda joy: self._on_joy(CAR, joy), 1)
+        self.create_subscription(
+            Joy, PANEL_JOY_TOPIC, lambda joy: self._on_joy(PANEL, joy), 1
+        )
+        self.create_timer(TICK_PERIOD, self._on_tick)
         self.create_subscription(
             String, ACTIVE_CLIENT_TOPIC, self._on_active_client, LATCHED
         )
@@ -89,8 +106,10 @@ class GamepadTeleop(Node):
         status = {
             "enabled": session.enabled,
             "max_speed": session.limits.max_speed,
+            "max_steering": session.limits.max_steering,
             "speed_scale": session.limits.speed_scale,
             "deadman": session.deadman,
+            "source": self._source,
             "controller": self._controller,
             "controls": session.controls.to_dict(),
         }
@@ -151,16 +170,34 @@ class GamepadTeleop(Node):
         message.drive.steering_angle = command.steering_angle
         self._drive.publish(message)
 
-    def _on_joy(self, joy: Joy) -> None:
-        outcome = self._session.on_joy(joy.buttons, joy.axes, self._navigation_enabled)
+    def _on_joy(self, source: str, joy: Joy) -> None:
+        now = time.monotonic()
+        deadman = held(joy.buttons, self._session.controls.deadman)
+        self._samples[source] = JoySample(now, deadman)
+        active = active_source(now, self._samples)
+        outcome = self._session.on_joy(
+            joy.buttons, joy.axes, self._navigation_enabled, source, source == active
+        )
         if outcome.unlock:
             self._drive_enable.publish(Bool(data=False))
         self._send(outcome.drive)
-        if outcome.status_changed:
+        if outcome.status_changed or active != self._source:
+            self._source = active
             self._publish_status()
         request = outcome.navigation_request
         if request is not None and self._navigation.service_is_ready():
             self._navigation.call_async(SetBool.Request(data=request))
+
+    def _on_tick(self) -> None:
+        now = time.monotonic()
+        if lock_open(now, self._samples):
+            self._drive_enable.publish(Bool(data=False))
+        active = active_source(now, self._samples)
+        deadman = self._session.deadman
+        self._send(self._session.tick(active))
+        if active != self._source or deadman != self._session.deadman:
+            self._source = active
+            self._publish_status()
 
     def _on_enable(self, request, response):
         if self._session.enabled and not request.data:

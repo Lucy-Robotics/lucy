@@ -8,6 +8,8 @@ from lucy_teleop_gamepad.controls import XBOX_DEFAULTS
 from lucy_teleop_gamepad.drive_session import DriveSession
 from lucy_teleop_gamepad.gamepad_mapping import DriveLimits
 from lucy_teleop_gamepad.gamepad_mapping import STOP
+from lucy_teleop_gamepad.joy_sources import CAR
+from lucy_teleop_gamepad.joy_sources import PANEL
 import pytest
 
 RB = 5
@@ -98,3 +100,40 @@ def test_navigation_toggle_asks_for_the_opposite_state():
     assert session.on_joy(_buttons(7), REST, True).navigation_request is False
     session.on_joy(_buttons(), REST, False)
     assert session.on_joy(_buttons(7), REST, False).navigation_request is True
+
+
+def test_the_timer_repeats_the_command_while_its_source_is_active():
+    session = _session()
+    command = session.on_joy(_buttons(RB), FORWARD, False, PANEL).drive
+    assert session.tick(PANEL) == command
+    assert session.tick(None) == STOP
+    assert session.tick(None) is None and not session.deadman
+
+
+def test_a_source_taking_over_stops_the_repeat_of_the_other():
+    session = _session()
+    session.on_joy(_buttons(RB), FORWARD, False, PANEL)
+    assert session.tick(CAR) == STOP
+
+
+def test_an_inactive_source_never_drives_but_its_stop_button_works():
+    session = _session()
+    outcome = session.on_joy(_buttons(RB), FORWARD, False, CAR, active=False)
+    assert outcome.drive is None and outcome.unlock
+    session.on_joy(_buttons(), REST, False, CAR, active=False)
+    assert session.on_joy(_buttons(B), REST, False, CAR, active=False).drive == STOP
+    assert not session.enabled
+
+
+def test_button_edges_are_tracked_per_source():
+    session = _session()
+    session.limits = DriveLimits(speed_scale=0.5)
+    session.on_joy(_buttons(Y), REST, False, CAR)
+    session.on_joy(_buttons(Y), REST, False, PANEL)
+    assert session.limits.speed_scale == pytest.approx(0.7)
+
+
+def test_a_disabled_session_never_drives_from_the_panel():
+    session = _session(enabled=False)
+    assert session.on_joy(_buttons(RB), FORWARD, False, PANEL).drive is None
+    assert session.tick(PANEL) is None
