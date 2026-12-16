@@ -50,7 +50,7 @@ modules/robots/my_robot_urdf/
 
 **CMake:** install `launch`, `config`, `description`, `docs` and `worlds` to `share/<package>/`.
 
-**package.xml:** copy `so_arm101_urdf`'s. Keep `lucy_control_supervisor`, `lucy_calibration` and `lucy_config_generator` as `exec_depend`. Do **not** add `lucy_ros2_control` (dependency cycle).
+**package.xml:** copy `so_arm101_urdf`'s. Keep `lucy_control_supervisor`, `lucy_calibration`, `lucy_config_generator` and `lucy_config_store` as `exec_depend`. Do **not** add `lucy_ros2_control` (dependency cycle).
 
 ## 3. Steps
 

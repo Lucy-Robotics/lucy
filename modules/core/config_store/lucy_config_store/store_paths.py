@@ -6,8 +6,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from lucy_calibration.seeding import prepare_config_dir
-from lucy_calibration.store import ConfigStore
+from lucy_config_store.seeding import prepare_config_dir
+from lucy_config_store.store import ConfigStore
 
 
 def open_robot_store(

@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 import threading
 
-from lucy_calibration.store import ConfigStore
+from lucy_config_store.store import ConfigStore
 from lucy_msgs.action import ConfigurePipeline
 from rclpy.action import ActionServer
 from rclpy.action import CancelResponse

@@ -26,6 +26,7 @@
   <!-- No exec_depend on lucy_ros2_control: would cycle (lucy_ros2_control may depend on robot URDFs for share). -->
   <exec_depend>lucy_control_supervisor</exec_depend>
   <exec_depend>lucy_calibration</exec_depend>
+  <exec_depend>lucy_config_store</exec_depend>
   <exec_depend>lucy_config_generator</exec_depend>
   <exec_depend>python3-yaml</exec_depend>
 

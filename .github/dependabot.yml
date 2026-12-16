@@ -37,7 +37,7 @@ updates:
       include: scope
 
   - package-ecosystem: pip
-    directories: ["/modules/core", "/modules/core/config_generator", "/modules/core/calibration", "/modules/robots/inmoov_urdf/scripts"]
+    directories: ["/modules/core", "/modules/core/config_generator", "/modules/core/calibration", "/modules/core/config_store", "/modules/robots/inmoov_urdf/scripts"]
     target-branch: dev
     schedule:
       interval: weekly
