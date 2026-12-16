@@ -24,7 +24,8 @@ import { JointMoveContext, createJointMoveStore } from '../hooks/useJointMove';
 import { ControlModeHandler } from "../Services/ros/handlers/ControlMode.handler";
 
 import { useRosConnection } from "../hooks/useRosConnection.hook";
-import { useModuleWindows } from '../features/panelModules.ts';
+import { robotComponents, useModuleWindows, type ControlPage } from '../features/panelModules.ts';
+import { RobotComponentStack } from '../Components/ControlPage/RobotComponentStack.tsx';
 import { useCloseOnRosDisconnect } from '../hooks/useCloseOnRosDisconnect.ts';
 import { useRobotSelection } from '../hooks/useRobotSelection.ts';
 import { useStackStatus } from '../hooks/useStackStatus.ts';
@@ -174,6 +175,7 @@ export const RobotControlPanel: React.FC = () => {
         activeHardwareError,
         refetchActiveHardware,
         serverRobotPackage,
+        activeHardwareDoc,
     } = useActiveHardwareRos();
 
     const actuatorMappingByJointRef = useRef<Map<string, ActuatorMapping>>(new Map());
@@ -629,15 +631,31 @@ export const RobotControlPanel: React.FC = () => {
 
     usePublishTargetPose(jointMoveStore, joints, isSending);
 
-    const moduleWindows = useModuleWindows({
+    const controlPage: ControlPage = {
         isSending,
         joints: poseJoints,
         loadPose: handleLoadPose,
         publishPose,
         moveJointFraction,
-    });
+    };
+    const moduleWindows = useModuleWindows(controlPage);
     const windows = moduleWindows.filter(({ group }) => group !== 'pose');
     const drivingReason = moduleWindows.find((m) => m.drivingReason)?.drivingReason;
+    const sliders = (
+        <PaginatedJointCategories
+            categoryOrder={categoryOrder}
+            categorizedJoints={categorizedJoints}
+            onJointValueChange={handleJointValueChange}
+            onResetCategory={handleResetCategory}
+            onResetJoint={handleResetJoint}
+            showDegrees={showDegrees}
+            disabled={!isSending || !!drivingReason}
+            disabledReason={drivingReason ?? CONTROL_OFF_HINT}
+        />
+    );
+    const componentStack = (
+        <RobotComponentStack components={robotComponents(activeHardwareDoc)} sliders={sliders} page={controlPage} />
+    );
 
     if (switchingTo || !isConnected || stackStatus?.status === 'loading') {
         return (
@@ -838,16 +856,7 @@ export const RobotControlPanel: React.FC = () => {
                                 {viewer}
                             </div>
                             <div style={{ width: '100%', minHeight: 0 }}>
-                                <PaginatedJointCategories
-                                    categoryOrder={categoryOrder}
-                                    categorizedJoints={categorizedJoints}
-                                    onJointValueChange={handleJointValueChange}
-                                    onResetCategory={handleResetCategory}
-                                    onResetJoint={handleResetJoint}
-                                    showDegrees={showDegrees}
-                                    disabled={!isSending || !!drivingReason}
-                                    disabledReason={drivingReason ?? CONTROL_OFF_HINT}
-                                />
+                                {componentStack}
                             </div>
                         </>
                     ) : (
@@ -872,16 +881,7 @@ export const RobotControlPanel: React.FC = () => {
                                     minSize={25}
                                     gap={20}
                                 >
-                                    <PaginatedJointCategories
-                                        categoryOrder={categoryOrder}
-                                        categorizedJoints={categorizedJoints}
-                                        onJointValueChange={handleJointValueChange}
-                                        onResetCategory={handleResetCategory}
-                                        onResetJoint={handleResetJoint}
-                                        showDegrees={showDegrees}
-                                        disabled={!isSending || !!drivingReason}
-                                        disabledReason={drivingReason ?? CONTROL_OFF_HINT}
-                                    />
+                                    {componentStack}
 
                                     {viewer}
                                 </ResizablePanels>

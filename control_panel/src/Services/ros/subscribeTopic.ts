@@ -16,7 +16,7 @@ export function subscribeTopic<T>(
     name: string,
     messageType: string,
     onMessage: (msg: T) => void,
-    { latched = false }: { latched?: boolean } = {},
+    { latched = false, throttleMs = 0 }: { latched?: boolean; throttleMs?: number } = {},
 ): () => void {
     const rosService = RosService.getInstance();
     let stop: (() => void) | null = null;
@@ -33,6 +33,7 @@ export function subscribeTopic<T>(
             id,
             topic: name,
             type: messageType,
+            throttle_rate: throttleMs,
             ...(latched && { qos: { durability: 'transient_local', reliability: 'reliable', depth: 1 } }),
         });
         stop = () => {

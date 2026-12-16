@@ -670,11 +670,26 @@ def _validate_calibration_block(block: Any) -> None:
         raise ValueError("calibration.homing_offsets must map actuator ids to integers")
 
 
+def _validate_panel_components(components: Any) -> None:
+    if not isinstance(components, list):
+        raise ValueError("panel_components must be a list")
+    for i, component in enumerate(components):
+        if not isinstance(component, dict):
+            raise ValueError(f"panel_components[{i}] must be a map")
+        kind = component.get("type")
+        if not isinstance(kind, str) or not kind.strip():
+            raise ValueError(f"panel_components[{i}].type must be a non-empty string")
+        if not isinstance(component.get("params", {}), dict):
+            raise ValueError(f"panel_components[{i}].params must be a map")
+
+
 def validate_hardware_yaml(data: dict[str, Any]) -> None:
     """Raise ValueError if the mapping is structurally invalid."""
     check_safe_strings(data)
     if "calibration" in data:
         _validate_calibration_block(data["calibration"])
+    if "panel_components" in data:
+        _validate_panel_components(data["panel_components"])
     for key in REQUIRED_ROOT:
         if key not in data:
             raise ValueError(f"missing root key: {key}")
