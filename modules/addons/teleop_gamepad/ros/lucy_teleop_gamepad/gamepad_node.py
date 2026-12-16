@@ -110,9 +110,11 @@ class GamepadTeleop(Node):
         if deadman != self._deadman:
             self._deadman = deadman
             self._publish_status()
-        driving = self._enabled and deadman
+        command = command_from_axes(joy.axes, self._limits)
+        # Sticks at rest publish nothing, so navigation drives under the same RB lock.
+        driving = self._enabled and deadman and command != STOP
         if driving:
-            self._send(command_from_axes(joy.axes, self._limits))
+            self._send(command)
         elif self._driving:
             self._send(STOP)
         self._driving = driving
