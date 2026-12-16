@@ -15,3 +15,4 @@ Releasing the button stops the car: the mux lock times out after 0.1 s and `acke
 - Put `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp` in `.env`: with Fast DDS on the Jetson, the C++ nodes never received the Python nodes' messages.
 - The distrobox user needs the host `input` group id (104 on the robocar) to read the gamepad: `sudo usermod -aG 104 $USER` inside the box.
 - Stop the robocar repository's `control` container before launching Lucy: both open `/dev/vesc`.
+- On the hardware backend, `launch/lidar.launch.py` publishes `/scan` from `/dev/lidar`: stop the robocar repository's `lidar` container first, since both open the same serial port.
