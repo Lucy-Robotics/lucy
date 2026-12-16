@@ -1,12 +1,7 @@
-use std::ffi::CString;
-use std::fs::File;
 use std::ops::{Deref, DerefMut};
-use std::os::fd::FromRawFd;
 use std::time::Duration;
 
-use memmap2::MmapMut;
-
-use firmware_core::data::{SharedTable, ShmHeader};
+use firmware_core::data::SharedTable;
 
 const RETRY_PERIOD: Duration = Duration::from_millis(200);
 
@@ -38,7 +33,7 @@ fn shm_name_in_domain(node: &str, domain: Option<&str>) -> String {
 
 pub struct Shm {
     table: SharedTable,
-    _map: MmapMut,
+    _map: Mapping,
 }
 
 impl Shm {
@@ -55,24 +50,20 @@ impl Shm {
 
 pub struct ShmLink {
     name: String,
-    c_name: CString,
     last_error: String,
 }
 
 impl ShmLink {
     pub fn new(node: &str) -> Self {
-        let name = shm_name(node);
-        let c_name = CString::new(name.as_str()).expect("shm name contains a NUL byte");
         Self {
-            name,
-            c_name,
+            name: shm_name(node),
             last_error: String::new(),
         }
     }
 
     pub fn try_attach(&mut self) -> Option<Shm> {
         let name = &self.name;
-        match try_attach(name, &self.c_name) {
+        match try_attach(name) {
             Ok(shm) => {
                 println!("Attached to shared memory {name}");
                 Some(shm)
@@ -90,24 +81,14 @@ impl ShmLink {
     }
 }
 
-fn try_attach(name: &str, c_name: &CString) -> Result<Shm, String> {
-    let fd = unsafe { libc::shm_open(c_name.as_ptr(), libc::O_RDWR, 0) };
-    if fd == -1 {
-        return Err(std::io::Error::last_os_error().to_string());
-    }
-    let file = unsafe { File::from_raw_fd(fd) };
-
-    let len = file.metadata().map_err(|e| e.to_string())?.len() as usize;
-    if len < size_of::<ShmHeader>() {
-        return Err(format!("{name} is {len} bytes, not initialized yet"));
-    }
-
-    let mut map = unsafe { MmapMut::map_mut(&file) }.map_err(|e| e.to_string())?;
-    let table =
-        unsafe { SharedTable::from_raw(map.as_mut_ptr(), map.len()) }.map_err(str::to_string)?;
-
-    Ok(Shm { table, _map: map })
-}
+#[cfg(unix)]
+mod posix;
+#[cfg(unix)]
+use posix::{Mapping, try_attach};
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+use windows::{Mapping, try_attach};
 
 impl Deref for Shm {
     type Target = SharedTable;
@@ -125,31 +106,11 @@ impl DerefMut for Shm {
 
 #[cfg(test)]
 mod tests {
-    use std::ffi::CString;
-
-    use firmware_core::data::ShmHeader;
-
+    #[cfg(unix)]
+    use super::posix::Segment;
+    #[cfg(windows)]
+    use super::windows::Segment;
     use super::{ShmLink, shm_name, shm_name_in_domain};
-
-    struct Segment(CString);
-
-    impl Segment {
-        fn create(node: &str) -> Self {
-            let name = CString::new(shm_name(node)).unwrap();
-            let fd = unsafe { libc::shm_open(name.as_ptr(), libc::O_CREAT | libc::O_RDWR, 0o600) };
-            assert_ne!(fd, -1, "{}", std::io::Error::last_os_error());
-            let size = ShmHeader::size_for(0) as libc::off_t;
-            assert_eq!(unsafe { libc::ftruncate(fd, size) }, 0);
-            unsafe { libc::close(fd) };
-            Self(name)
-        }
-    }
-
-    impl Drop for Segment {
-        fn drop(&mut self) {
-            unsafe { libc::shm_unlink(self.0.as_ptr()) };
-        }
-    }
 
     fn test_node(case: &str) -> String {
         format!("lt{}{case}", std::process::id())
@@ -167,7 +128,7 @@ mod tests {
         let node = test_node("c");
         let mut link = ShmLink::new(&node);
         assert!(link.try_attach().is_none());
-        let _segment = Segment::create(&node);
+        let _segment = Segment::create(&shm_name(&node));
         assert!(link.try_attach().is_some());
     }
 

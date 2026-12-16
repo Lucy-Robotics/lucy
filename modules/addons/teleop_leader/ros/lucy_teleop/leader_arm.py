@@ -6,11 +6,18 @@
 from __future__ import annotations
 
 import math
-import termios
+import sys
 
 from lucy_calibration.rules.ticks import CENTRE_TICKS
 from lucy_calibration.rules.ticks import TICKS_PER_TURN
 import serial
+
+if sys.platform == "win32":
+    PORT_ERRORS: tuple[type[Exception], ...] = (OSError,)
+else:
+    import termios
+
+    PORT_ERRORS = (OSError, termios.error)
 
 USB_VID = 0x1A86
 USB_PID = 0x55D3
@@ -128,7 +135,7 @@ class LeaderArm:
             self._port.reset_input_buffer()
             self._port.write(sync_read_request(register, self._ids))
             data = self._port.read(STATUS_LEN * len(self._ids))
-        except (OSError, termios.error) as e:
+        except PORT_ERRORS as e:
             raise serial.SerialException(str(e)) from e
         return parse_words(data, self._ids)
 
@@ -147,5 +154,5 @@ class LeaderArm:
     def close(self) -> None:
         try:
             self._port.close()
-        except (OSError, termios.error, serial.SerialException):
+        except (*PORT_ERRORS, serial.SerialException):
             pass

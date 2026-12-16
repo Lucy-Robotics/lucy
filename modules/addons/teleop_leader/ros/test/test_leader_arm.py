@@ -3,7 +3,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 import math
-import termios
 from types import SimpleNamespace
 
 from lucy_teleop.leader_arm import actuator_mappings
@@ -13,6 +12,7 @@ from lucy_teleop.leader_arm import follower_serials
 from lucy_teleop.leader_arm import follower_ticks_to_joint
 from lucy_teleop.leader_arm import LeaderArm
 from lucy_teleop.leader_arm import parse_words
+from lucy_teleop.leader_arm import PORT_ERRORS
 from lucy_teleop.leader_arm import sync_read_request
 from lucy_teleop.leader_arm import ticks_to_joint
 from lucy_teleop.leader_arm import to_follower_ticks
@@ -107,7 +107,7 @@ def test_the_gripper_maps_by_share_of_each_range():
 
 def test_an_unplugged_leader_is_a_serial_error_not_a_crash():
     def unplugged(*_args):
-        raise termios.error(6, "Device not configured")
+        raise PORT_ERRORS[-1](6, "Device not configured")
 
     arm = LeaderArm.__new__(LeaderArm)
     arm._ids = [1, 2]

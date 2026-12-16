@@ -13,6 +13,8 @@ import threading
 import time
 from typing import List
 
+from lucy_control_supervisor import bridge_process
+
 
 @dataclass
 class _ManagedProc:
@@ -118,9 +120,15 @@ class ChildProcesses:
             child.stopping = True
             if child.popen.poll() is None:
                 try:
-                    child.popen.terminate()
-                except OSError:
-                    pass
+                    if child.kind == "bridge":
+                        bridge_process.request_stop(child.popen)
+                    else:
+                        child.popen.terminate()
+                except OSError as exc:
+                    if child.kind == "bridge":
+                        self._logger.warning(
+                            f"{child.name}: stop request failed ({exc}), torque may stay on"
+                        )
         deadline = time.monotonic() + self.TERMINATE_TIMEOUT_S
         for child in children:
             while child.popen.poll() is None and time.monotonic() < deadline:

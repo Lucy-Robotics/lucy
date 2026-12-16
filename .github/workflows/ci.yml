@@ -39,6 +39,7 @@ jobs:
       lint: ${{ github.event_name != 'pull_request' || steps.filter.outputs.lint }}
       panel: ${{ github.event_name != 'pull_request' || steps.filter.outputs.panel }}
       firmware: ${{ github.event_name != 'pull_request' || steps.filter.outputs.firmware }}
+      firmware_windows: ${{ github.event_name != 'pull_request' || steps.filter.outputs.firmware_windows }}
       mesh_tools: ${{ github.event_name != 'pull_request' || steps.filter.outputs.mesh_tools }}
       windows_app: ${{ github.event_name != 'pull_request' || steps.filter.outputs.windows_app }}
     steps:
@@ -85,6 +86,13 @@ jobs:
             firmware:
               - *shared
               - modules/backends/hardware/**
+            firmware_windows:
+              - *shared
+              - modules/backends/hardware/**
+              - modules/core/calibration/lucy_calibration/firmware_link/**
+              - modules/core/calibration/test/firmware_link/**
+              - modules/core/supervisor/lucy_control_supervisor/bridge_process/**
+              - modules/core/supervisor/test/test_bridge_process.py
             mesh_tools:
               - *shared
               - tools/mesh_tools/**
@@ -266,6 +274,36 @@ jobs:
           LUCY_MEGA_BOARD_CONFIG: ${{ github.workspace }}/modules/backends/hardware/firmwares/arduino_mega/ci/config_ci.rs
         run: cargo build --release
 
+  firmware-windows:
+    name: "Windows: host bridges, pipe client and bridge stop"
+    needs: changes
+    if: needs.changes.outputs.firmware_windows == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup component add clippy
+      - name: cargo clippy and test (host bridges)
+        working-directory: modules/backends/hardware
+        run: |
+          set -e
+          for pkg in common/host firmwares/host firmwares/mcu_bridge; do
+            cargo clippy --manifest-path "$pkg/Cargo.toml" --all-targets -- -D warnings
+            cargo test --manifest-path "$pkg/Cargo.toml"
+          done
+      - run: python -m pip install pytest
+      - name: pytest (pipe client)
+        working-directory: modules/core/calibration
+        run: python -m pytest -q -p no:cacheprovider test/firmware_link
+      - name: pytest (bridge stop)
+        working-directory: modules/core/supervisor
+        run: python -m pytest -q -p no:cacheprovider --noconftest test/test_bridge_process.py
+
   firmware-coverage:
     name: Firmware (upload coverage)
     needs: firmware
@@ -320,7 +358,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, ros, ros-coverage, workspace, lint, panel, panel-coverage, firmware, firmware-coverage, mesh-tools, windows-app]
+    needs: [changes, ros, ros-coverage, workspace, lint, panel, panel-coverage, firmware, firmware-coverage, firmware-windows, mesh-tools, windows-app]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed or was skipped
