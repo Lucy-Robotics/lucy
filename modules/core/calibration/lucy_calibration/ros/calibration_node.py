@@ -30,6 +30,7 @@ from .paths import resolve_robot_root
 from .registry_lock import RegistryLock
 from ..firmware_client import FirmwareBackend
 from ..gate import ControlGate
+from ..gate import gate_due
 from ..identity import Identity
 from ..identity import plugged_arms
 from ..identity import resolve_identity
@@ -52,7 +53,6 @@ _LATCHED_QOS = QoSProfile(
 # The firmware answers its socket once per 50 ms control tick, so a poll takes up to that long.
 ACTIVE_PERIOD_S = 0.1
 IDLE_POLLS = 10  # Polls between status refreshes when no session is running (1 Hz).
-GATE_POLLS = 50  # Polls between deciding whether this arm may be driven (0.2 Hz).
 
 
 class CalibrationNode(Node):
@@ -145,7 +145,7 @@ class CalibrationNode(Node):
 
     def _on_timer(self) -> None:
         self._polls += 1
-        gate = self._polls % GATE_POLLS == 1
+        gate = gate_due(self._polls, self._last_identity.control_allowed)
         if self._session.phase == IDLE and self._polls % IDLE_POLLS and not gate:
             return
         with self._mutex:

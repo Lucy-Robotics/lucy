@@ -82,6 +82,9 @@ from lucy_config_generator.robot_paths import robot_description_paths
 from lucy_config_generator.sim_meshes import ensure_sim_meshes
 from lucy_config_generator.stack_inputs import StackInputs
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from android.fast_cores import pinned_on_android  # noqa: E402, I100
+
 CORE_NODES = "lucy_core_nodes"
 
 BACKENDS = ("emulator", "gazebo", "hardware")
@@ -576,7 +579,7 @@ def generate_launch_description():
             web_ros_api_launch,
             module_nodes,
             robot_state_publisher,
-            ros2_control_launch,
+            pinned_on_android(ros2_control_launch),
             rviz,
             gazebo,
             LogInfo(msg="========================================"),

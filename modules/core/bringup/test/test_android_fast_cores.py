@@ -18,10 +18,11 @@ from __future__ import annotations
 
 import importlib.util
 from pathlib import Path
+import shlex
 
 import pytest
 
-_MODULE = Path(__file__).resolve().parents[1] / "launch" / "android_fast_cores.py"
+_MODULE = Path(__file__).resolve().parents[1] / "launch" / "android" / "fast_cores.py"
 PIXEL_7_KHZ = {
     0: 1803000,
     1: 1803000,
@@ -81,3 +82,24 @@ def test_other_systems_are_left_alone(mod, pixel_7_cpus):
 
 def test_no_fast_cores_when_android_allows_only_slow_ones(mod, pixel_7_cpus):
     assert mod.android_fast_cores(ANDROID, pixel_7_cpus, allowed={0, 1, 2, 3}) == []
+
+
+def test_pinned_on_android_runs_the_action_under_keep_on_cores(mod):
+    from launch.actions import GroupAction
+    from launch.actions import SetLaunchConfiguration
+
+    action = object()
+    pinned = mod.pinned_on_android(action, cores=[4, 5])
+
+    assert isinstance(pinned, GroupAction)
+    entities = pinned.get_sub_entities()
+    prefix = next(e for e in entities if isinstance(e, SetLaunchConfiguration))
+    command = shlex.split(prefix.value[0].text)
+    assert Path(command[1]).name == "keep_on_cores.py"
+    assert command[2] == "4,5"
+    assert action in entities
+
+
+def test_pinned_on_android_leaves_the_action_alone_elsewhere(mod):
+    action = object()
+    assert mod.pinned_on_android(action, cores=[]) is action

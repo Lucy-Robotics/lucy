@@ -68,6 +68,16 @@ fn status(id: u8, pulse: u16) -> Vec<u8> {
     packet
 }
 
+fn position_status(id: u8, pulse: u16) -> Vec<u8> {
+    let [l, h] = pulse.to_le_bytes();
+    let body = [id, 6, 0, l, h, 0, 0];
+    let sum = body.iter().fold(0u8, |acc, &x| acc.wrapping_add(x));
+    let mut packet = vec![0xFF, 0xFF];
+    packet.extend_from_slice(&body);
+    packet.push(!sum);
+    packet
+}
+
 /// Replies for `read_effort`: the Present Current sync-read, then the Present Load one.
 fn effort_replies(currents: Vec<u8>, loads: Vec<u8>) -> Vec<u8> {
     [currents, loads].concat()
@@ -102,7 +112,12 @@ fn read(rx: Vec<u8>) -> (bool, Vec<f32>) {
 
 #[test]
 fn reads_all_servos() {
-    let rx = [status(1, 100), status(2, 200), status(3, 300)].concat();
+    let rx = [
+        position_status(1, 100),
+        position_status(2, 200),
+        position_status(3, 300),
+    ]
+    .concat();
     assert_eq!(read(rx), (true, vec![100.0, 200.0, 300.0]));
 }
 
@@ -115,9 +130,9 @@ fn skips_echo_and_garbage() {
     let rx = [
         echo,
         vec![0x42],
-        status(1, 100),
-        status(2, 200),
-        status(3, 300),
+        position_status(1, 100),
+        position_status(2, 200),
+        position_status(3, 300),
     ]
     .concat();
     assert_eq!(read(rx), (true, vec![100.0, 200.0, 300.0]));
@@ -125,15 +140,21 @@ fn skips_echo_and_garbage() {
 
 #[test]
 fn skips_corrupt_packet() {
-    let mut bad = status(1, 999);
+    let mut bad = position_status(1, 999);
     *bad.last_mut().unwrap() ^= 0xFF;
-    let rx = [bad, status(1, 100), status(2, 200), status(3, 300)].concat();
+    let rx = [
+        bad,
+        position_status(1, 100),
+        position_status(2, 200),
+        position_status(3, 300),
+    ]
+    .concat();
     assert_eq!(read(rx), (true, vec![100.0, 200.0, 300.0]));
 }
 
 #[test]
 fn missing_servo_does_not_block_others() {
-    let rx = [status(1, 100), status(3, 300)].concat();
+    let rx = [position_status(1, 100), position_status(3, 300)].concat();
     let (ok, positions) = read(rx);
     assert!(!ok);
     assert_eq!(positions, vec![100.0, 0.0, 300.0]);
@@ -141,7 +162,26 @@ fn missing_servo_does_not_block_others() {
 
 #[test]
 fn accepts_out_of_order_replies() {
-    let rx = [status(3, 300), status(1, 100), status(2, 200)].concat();
+    let rx = [
+        position_status(3, 300),
+        position_status(1, 100),
+        position_status(2, 200),
+    ]
+    .concat();
+    assert_eq!(read(rx), (true, vec![100.0, 200.0, 300.0]));
+}
+
+#[test]
+fn late_replies_to_another_read_are_never_taken_as_positions() {
+    let rx = [
+        status(1, 7),
+        status(2, 8),
+        status(3, 9),
+        position_status(1, 100),
+        position_status(2, 200),
+        position_status(3, 300),
+    ]
+    .concat();
     assert_eq!(read(rx), (true, vec![100.0, 200.0, 300.0]));
 }
 

@@ -28,6 +28,10 @@ def is_windows() -> bool:
     return platform.system() == "Windows"
 
 
+def is_android() -> bool:
+    return bool(os.environ.get("ANDROID_ROOT"))
+
+
 def require_pixi_env() -> Path:
     """Firmware tools live in the Pixi env; refuse bare python runs."""
     prefix = os.environ.get("CONDA_PREFIX", "").strip()

@@ -1,11 +1,22 @@
 use std::io::{self, Read, Write};
 use std::time::{Duration, Instant};
 
-use serialport::{SerialPort, SerialPortType, UsbPortInfo};
+use serialport::{SerialPort, SerialPortInfo, SerialPortType, UsbPortInfo};
 
 pub use serialport::ClearBuffer;
 
 use serial::SerialChannel;
+
+#[cfg_attr(not(android_bridge), allow(dead_code))]
+#[cfg(any(android_bridge, all(test, unix)))]
+mod android;
+#[cfg(not(android_bridge))]
+mod native;
+
+#[cfg(android_bridge)]
+use android as platform;
+#[cfg(not(android_bridge))]
+use native as platform;
 
 const RECONNECT_PERIOD: Duration = Duration::from_millis(500);
 const IO_TIMEOUT: Duration = Duration::from_millis(50);
@@ -54,8 +65,8 @@ impl UsbPortConfig {
         self.find().is_ok()
     }
 
-    fn find(&self) -> io::Result<serialport::SerialPortInfo> {
-        serialport::available_ports()
+    fn find(&self) -> io::Result<SerialPortInfo> {
+        platform::available_ports(self.target_vid, self.target_pid)
             .map_err(io::Error::other)?
             .into_iter()
             .find(|p| match &p.port_type {
@@ -80,9 +91,7 @@ impl UsbPortConfig {
     fn open(&self) -> io::Result<(String, Box<dyn SerialPort>)> {
         let port_info = self.find()?;
 
-        let port = serialport::new(&port_info.port_name, self.baud_rate)
-            .timeout(self.io_timeout)
-            .open()?;
+        let port = platform::open(&port_info.port_name, self.baud_rate, self.io_timeout)?;
         port.clear(ClearBuffer::All)?;
         Ok((port_info.port_name, port))
     }
@@ -99,7 +108,7 @@ pub struct Adapter {
 /// Every currently connected device matching `target_vid`/`target_pid`. Empty if the ports
 /// cannot be listed.
 pub fn list_adapters(target_vid: u16, target_pid: u16) -> Vec<Adapter> {
-    serialport::available_ports()
+    platform::available_ports(target_vid, target_pid)
         .unwrap_or_default()
         .into_iter()
         .filter_map(|port| match port.port_type {
