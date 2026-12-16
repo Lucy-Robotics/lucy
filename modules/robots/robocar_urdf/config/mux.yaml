@@ -11,8 +11,8 @@ ackermann_mux:
         timeout: 0.2
         priority: 5
     locks:
-      # Unlocked only while joy_teleop publishes false (RB held). Expired or never
-      # received means locked: drive and nav_drive (priority below 100) are masked.
+      # Unlocked only while lucy_teleop_gamepad publishes false (its deadman held). Expired
+      # or never received means locked: drive and nav_drive (priority below 100) are masked.
       drive_enable:
         topic: drive_enable
         timeout: 0.1
