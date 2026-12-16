@@ -22,6 +22,7 @@ interface SentMessage {
     topic?: string;
     service?: string;
     msg?: { data: string };
+    args?: Record<string, unknown>;
 }
 
 type BridgeInternals = {
@@ -50,6 +51,9 @@ export function fakeRosConnection() {
         published: (topic: string) => sent
             .filter((message) => message.op === 'publish' && message.topic === topic)
             .map((message) => message.msg!.data),
+        serviceCalls: (service: string) => sent
+            .filter((message) => message.op === 'call_service' && message.service === service)
+            .map((message) => message.args),
         receive: (topic: string, data: unknown) => act(async () => {
             ros.emit(topic, { data: typeof data === 'string' ? data : JSON.stringify(data) });
         }),

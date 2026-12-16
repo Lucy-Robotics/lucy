@@ -506,7 +506,7 @@
       "packages": [
         "lucy_teleop_gamepad"
       ],
-      "panel": false,
+      "panel": true,
       "pixi_feature": true,
       "e2e": null,
       "api": {}
@@ -650,7 +650,8 @@
       "description": "Traxxas Slash 4x4 robocar description for Lucy (no Lucy-driven actuators).",
       "module_type": "robot",
       "requires": [
-        "core"
+        "core",
+        "teleop_gamepad"
       ],
       "when": {
         "hardware": [
