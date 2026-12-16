@@ -8,15 +8,15 @@ import type { GamepadStatus } from './gamepadNode.ts';
 import { commandFromJoy, joyFromFractions, releasedJoy, type DriveFractions } from './panelJoy.ts';
 import { useBrowserGamepad } from './useBrowserGamepad.ts';
 import { useKeyboardDrive } from './useKeyboardDrive.ts';
-import { usePageActive } from './usePageActive.ts';
+import { usePageVisible } from './usePageVisible.ts';
 import { usePanelJoyPublisher } from './usePanelJoyPublisher.ts';
 
 const NO_JOY = { axes: [], buttons: [] };
 
 /** The drive pad or the keyboard while held, else this computer's gamepad, published while driving is allowed. */
 export function usePanelDrive(status: GamepadStatus | null, allowed: boolean, keyboardOn: boolean) {
-    const pageActive = usePageActive();
-    const live = allowed && pageActive && !!status?.controls;
+    const pageVisible = usePageVisible();
+    const live = allowed && pageVisible && !!status?.controls;
     const [pad, setPad] = useState<DriveFractions | null>(null);
     const keys = useKeyboardDrive(live && keyboardOn);
     const gamepad = useBrowserGamepad(status?.controller ?? 'xbox');
