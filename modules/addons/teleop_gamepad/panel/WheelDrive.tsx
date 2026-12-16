@@ -4,10 +4,12 @@
  */
 
 import { useEffect, useState } from 'react';
-import { Alert, Card, Slider, Switch, Typography } from 'antd';
+import { Alert, Button, Card, Slider, Switch, Typography } from 'antd';
 import type { RobotComponentProps } from '@panel/features/panelModules.ts';
 import { CONTROL_OFF_HINT, ReadOnlyHint } from '@panel/Components/ControlPage/ReadOnlyHint.tsx';
 import { useTopic } from '@panel/hooks/useTopic.ts';
+import type { Rgb } from './dualsenseReport.ts';
+import { useDualSenseLightbar } from './useDualSenseLightbar.ts';
 import { buttonName, controllerProfile } from './controllers.ts';
 import { DrivePad } from './DrivePad.tsx';
 import { DriveReading } from './DriveReading.tsx';
@@ -18,6 +20,8 @@ import { batteryPercent, degrees, numberParam } from './wheelDriveReadout.ts';
 
 const { Text } = Typography;
 const SOURCE_NAMES = { car: 'Gamepad on the car', panel: 'This panel' };
+const IN_CONTROL: Rgb = [0, 255, 0];
+const NOT_IN_CONTROL: Rgb = [0, 0, 255];
 
 function SwitchRow({ label, reason, ...props }: {
     label: string; reason?: string; checked: boolean; disabled: boolean; onChange: (on: boolean) => void;
@@ -46,6 +50,7 @@ export function WheelDrive({ params, page: { isSending } }: RobotComponentProps)
         }
     }, true);
     const { speed, volts, angle } = useWheelReadouts(params);
+    const lightbar = useDualSenseLightbar(isSending ? IN_CONTROL : NOT_IN_CONTROL);
     const allowed = isSending && !!status?.enabled;
     const { pad, setPad, gamepad, command } = usePanelDrive(status, allowed, keyboardOn);
 
@@ -119,6 +124,9 @@ export function WheelDrive({ params, page: { isSending } }: RobotComponentProps)
                     value={volts === null ? '-' : `${volts.toFixed(1)} V, ${batteryPercent(volts, cells)} %`}
                 />
                 <DriveReading label="Computer gamepad" value={gamepad ? gamepad.id : 'none, press a button to wake it'} />
+                {lightbar.supported && !lightbar.connected && (
+                    <Button size="small" onClick={lightbar.connect}>DualSense light bar: green while in control</Button>
+                )}
                 <DriveReading label="Following" value={status?.source ? SOURCE_NAMES[status.source] : '-'} />
                 <DriveReading label="Deadman" value={deadman} />
             </div>
