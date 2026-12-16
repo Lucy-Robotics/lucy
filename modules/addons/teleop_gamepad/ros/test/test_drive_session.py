@@ -1,0 +1,100 @@
+# Copyright 2026 Lucy Robotics Team
+#
+# SPDX-License-Identifier: GPL-3.0-only
+
+from dataclasses import replace
+
+from lucy_teleop_gamepad.controls import XBOX_DEFAULTS
+from lucy_teleop_gamepad.drive_session import DriveSession
+from lucy_teleop_gamepad.gamepad_mapping import DriveLimits
+from lucy_teleop_gamepad.gamepad_mapping import STOP
+import pytest
+
+RB = 5
+LB = 4
+B = 1
+Y = 3
+FORWARD = [0.0, 0.5, 1.0, 0.0, 0.0, 1.0]
+REST = [0.0, 0.0, 1.0, 0.0, 0.0, 1.0]
+
+
+def _buttons(*held: int) -> list[int]:
+    return [1 if index in held else 0 for index in range(11)]
+
+
+def _session(enabled: bool = True, controls=XBOX_DEFAULTS) -> DriveSession:
+    session = DriveSession(controls, DriveLimits())
+    session.enabled = enabled
+    return session
+
+
+def test_a_new_session_is_disabled_and_never_drives():
+    session = DriveSession(XBOX_DEFAULTS, DriveLimits())
+    assert session.on_joy(_buttons(RB), FORWARD, False).drive is None
+
+
+def test_the_deadman_drives_and_its_release_sends_one_stop():
+    session = _session()
+    assert session.on_joy(_buttons(RB), FORWARD, False).drive.speed == (
+        pytest.approx(0.5)
+    )
+    assert session.on_joy(_buttons(), FORWARD, False).drive == STOP
+    assert session.on_joy(_buttons(), FORWARD, False).drive is None
+
+
+def test_sticks_at_rest_publish_nothing():
+    assert _session().on_joy(_buttons(RB), REST, False).drive is None
+
+
+def test_the_mux_unlock_follows_a_rebound_deadman():
+    session = _session(controls=replace(XBOX_DEFAULTS, deadman=LB))
+    assert not session.on_joy(_buttons(RB), FORWARD, False).unlock
+    outcome = session.on_joy(_buttons(LB), FORWARD, False)
+    assert outcome.unlock and outcome.drive.speed == pytest.approx(0.5)
+
+
+def test_the_deadman_unlocks_the_mux_even_while_disabled_for_navigation():
+    outcome = _session(enabled=False).on_joy(_buttons(RB), REST, False)
+    assert outcome.unlock and outcome.drive is None
+
+
+def test_a_mapping_change_while_enabled_disables_and_stops():
+    session = _session()
+    assert session.set_controls(replace(XBOX_DEFAULTS, deadman=LB)) == STOP
+    assert not session.enabled
+    assert session.on_joy(_buttons(LB), FORWARD, False).drive is None
+
+
+def test_a_mapping_change_while_disabled_sends_nothing():
+    assert _session(enabled=False).set_controls(XBOX_DEFAULTS) is None
+
+
+def test_the_stop_button_disables_and_stops_navigation_too():
+    session = _session()
+    session.on_joy(_buttons(RB), FORWARD, False)
+    outcome = session.on_joy(_buttons(RB, B), FORWARD, True)
+    assert outcome.drive == STOP and outcome.navigation_request is False
+    assert not session.enabled
+    assert session.on_joy(_buttons(RB), FORWARD, False).drive is None
+
+
+def test_speed_up_acts_once_per_press():
+    session = _session()
+    session.limits = DriveLimits(speed_scale=0.5)
+    assert session.on_joy(_buttons(Y), REST, False).status_changed
+    session.on_joy(_buttons(Y), REST, False)
+    assert session.limits.speed_scale == pytest.approx(0.6)
+
+
+def test_press_actions_other_than_stop_need_the_gamepad_enabled():
+    session = _session(enabled=False)
+    session.limits = DriveLimits(speed_scale=0.5)
+    session.on_joy(_buttons(Y), REST, False)
+    assert session.limits.speed_scale == pytest.approx(0.5)
+
+
+def test_navigation_toggle_asks_for_the_opposite_state():
+    session = _session(controls=replace(XBOX_DEFAULTS, navigation_toggle=7))
+    assert session.on_joy(_buttons(7), REST, True).navigation_request is False
+    session.on_joy(_buttons(), REST, False)
+    assert session.on_joy(_buttons(7), REST, False).navigation_request is True
