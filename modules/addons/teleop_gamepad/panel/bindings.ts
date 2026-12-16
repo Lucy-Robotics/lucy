@@ -31,7 +31,7 @@ export interface ActionInfo {
 
 export const BUTTON_ACTIONS: ActionInfo[] = [
     { action: 'deadman', label: 'Deadman', hint: 'Hold to drive. Required.' },
-    { action: 'stop', label: 'Stop', hint: 'Stops the car and switches gamepad drive and navigation off.' },
+    { action: 'stop', label: 'Stop', hint: 'Stops the car and switches Drive and navigation off.' },
     { action: 'speed_up', label: 'Speed up', hint: 'Max speed +10 %.' },
     { action: 'speed_down', label: 'Speed down', hint: 'Max speed -10 %.' },
     { action: 'navigation_toggle', label: 'Navigation on/off', hint: 'Needs the navigation addon.' },

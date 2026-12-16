@@ -1,6 +1,6 @@
 # teleop_gamepad
 
-Drives a car-like robot on `/drive` from a gamepad on `/joy`, while Control Robot is ON and gamepad drive is switched on in the wheel drive card.
+Drives a car-like robot on `/drive` from a gamepad on `/joy` or from the control panel, while Control Robot is ON and Drive is switched on in the wheel drive card.
 
 ## Controllers and rebinding
 
@@ -10,14 +10,24 @@ To rebind an action, click Rebind and press the button, or move the axis, within
 A button already used by another action is swapped with it, like in games, and the deadman can never be left unbound.
 Throttle and steering each have an invert switch and a deadzone.
 Save applies the mapping on the robot and keeps it in `~/.local/state/lucy/teleop_gamepad.json` across restarts, and Reset to defaults restores the controller's defaults.
-Saving switches gamepad drive off while it is on, so switch it on again in the wheel drive card.
+Saving switches Drive off while it is on, so switch it on again in the wheel drive card.
+
+## Driving from the control panel
+
+The panel publishes `sensor_msgs/Joy` on `/lucy/teleop_gamepad/panel_joy` at 20 Hz, in joy_node order, so the same mapping and safety rules apply.
+A gamepad paired to the computer running the panel is read with the browser Gamepad API: press a button once so the browser shows it.
+The drive pad in the wheel drive card drives while pressed: up is forward, left steers left, and releasing it stops.
+With Keyboard drive on, W or Up and S or Down drive, A or Left and D or Right steer, and Space stops; keys typed in a text field are ignored.
+The gamepad on the car wins while its deadman is held, otherwise the panel does.
+A source silent for 0.2 s is ignored and stops the car, so a frozen tab or a dropped Wi-Fi link stops it too.
+The panel sends one released message when the tab is hidden, the window loses focus or the computer's gamepad disconnects.
 
 ## Actions
 
 - Deadman (RB by default): hold it to drive. It also publishes the mux lock `drive_enable`, so nothing else on `/drive` or `/nav_drive` moves the robot while it is released.
 - Throttle and steering (left stick vertical and right stick horizontal by default).
-- Stop (B by default): stops the car and switches gamepad drive and navigation off.
+- Stop (B by default): stops the car and switches Drive and navigation off.
 - Speed up and speed down (Y and X by default): change the max speed by 10 %.
 - Navigation on/off (unbound by default): switches the `navigation` addon's bridge on or off.
 
-Every action but the deadman and stop works only while gamepad drive is on.
+Every action but the deadman and stop works only while Drive is on.

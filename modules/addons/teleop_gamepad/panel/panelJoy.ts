@@ -1,0 +1,55 @@
+/*
+ * Copyright 2026 Lucy Robotics Team
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+import type { AxisBinding, Controls, JoyState } from './bindings.ts';
+
+export interface DriveFractions {
+    /** Forward positive, -1 to 1. */
+    throttle: number;
+    /** Left positive, like the car's steering angle, -1 to 1. */
+    steering: number;
+}
+
+// Rest values in joy_node order: triggers rest at 1.
+const REST_AXES = [0, 0, 1, 0, 0, 1, 0, 0];
+
+function emptyJoy(controls: Controls): JoyState {
+    const axes = [...REST_AXES];
+    while (axes.length <= Math.max(controls.throttle.axis, controls.steering.axis)) axes.push(0);
+    return { axes, buttons: Array(Math.max(11, controls.deadman + 1)).fill(0) };
+}
+
+/** A Joy message the node reads as the deadman held with these fractions, whatever the mapping. */
+export function joyFromFractions(controls: Controls, { throttle, steering }: DriveFractions): JoyState {
+    const joy = emptyJoy(controls);
+    joy.buttons[controls.deadman] = 1;
+    joy.axes[controls.throttle.axis] = controls.throttle.invert ? -throttle : throttle;
+    joy.axes[controls.steering.axis] = controls.steering.invert ? -steering : steering;
+    return joy;
+}
+
+export const releasedJoy = (controls: Controls): JoyState => emptyJoy(controls);
+
+export interface DriveLimits {
+    max_speed: number;
+    max_steering: number;
+    speed_scale: number;
+}
+
+const clamp = (value: number, low: number) => Math.max(low, Math.min(1, value));
+
+/** What the node drives for this Joy message, as its command_from_axes. */
+export function commandFromJoy(joy: JoyState, controls: Controls, limits: DriveLimits) {
+    if (!joy.buttons[controls.deadman]) return { speed: 0, steering: 0 };
+    const stick = (binding: AxisBinding) => {
+        const value = clamp(joy.axes[binding.axis] ?? 0, -1);
+        if (Math.abs(value) < binding.deadzone) return 0;
+        return binding.invert ? -value : value;
+    };
+    return {
+        speed: stick(controls.throttle) * limits.max_speed * clamp(limits.speed_scale, 0),
+        steering: stick(controls.steering) * limits.max_steering,
+    };
+}

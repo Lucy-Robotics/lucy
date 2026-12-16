@@ -18,8 +18,11 @@ const PARAMETER_STRING = 4;
 export interface GamepadStatus {
     enabled: boolean;
     max_speed: number;
+    max_steering: number;
     speed_scale: number;
     deadman: boolean;
+    /** The Joy source the node follows: the gamepad on the car or this panel. */
+    source: 'car' | 'panel' | null;
     controller: string;
     controls: Controls;
 }
