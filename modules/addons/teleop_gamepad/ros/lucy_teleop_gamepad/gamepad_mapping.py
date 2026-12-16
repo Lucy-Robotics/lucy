@@ -16,6 +16,7 @@ class DriveLimits:
     steering_axis: int = 3
     deadzone: float = 0.05
     deadman_button: int = 5
+    speed_scale: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -34,9 +35,16 @@ def _stick(axes: Sequence[float], index: int, deadzone: float) -> float:
     return 0.0 if abs(value) < deadzone else value
 
 
+def speed_scale_valid(value: float) -> bool:
+    return 0.0 <= value <= 1.0
+
+
 def command_from_axes(axes: Sequence[float], limits: DriveLimits) -> DriveCommand:
+    scale = max(0.0, min(1.0, limits.speed_scale))
     return DriveCommand(
-        speed=_stick(axes, limits.speed_axis, limits.deadzone) * limits.max_speed,
+        speed=_stick(axes, limits.speed_axis, limits.deadzone)
+        * limits.max_speed
+        * scale,
         steering_angle=_stick(axes, limits.steering_axis, limits.deadzone)
         * limits.max_steering,
     )
