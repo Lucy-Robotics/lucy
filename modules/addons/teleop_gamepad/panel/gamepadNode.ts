@@ -5,24 +5,36 @@
 
 import ROSLIB from 'roslib';
 import { RosBridgeService } from '@panel/Services/ros/ros.service.ts';
+import type { Controls } from './bindings.ts';
 
 export const STATUS_TOPIC = '/lucy/teleop_gamepad/status';
+export const JOY_TOPIC = '/joy';
 const ENABLE_SERVICE = '/lucy/teleop_gamepad/enable';
 const SET_PARAMETERS_SERVICE = '/lucy_teleop_gamepad/set_parameters';
+export const SET_PARAMETERS_ATOMICALLY_SERVICE = '/lucy_teleop_gamepad/set_parameters_atomically';
 const PARAMETER_DOUBLE = 3;
+const PARAMETER_STRING = 4;
 
 export interface GamepadStatus {
     enabled: boolean;
     max_speed: number;
     speed_scale: number;
     deadman: boolean;
+    controller: string;
+    controls: Controls;
 }
 
-function call(name: string, serviceType: string, request: Record<string, unknown>) {
+function call<T>(
+    name: string,
+    serviceType: string,
+    request: Record<string, unknown>,
+    onResult: (response: T) => void = () => {},
+    onError: (error: string) => void = () => {},
+) {
     const ros = RosBridgeService.getInstance().rosConnection;
-    if (!ros) return;
+    if (!ros) return onError('Not connected to the robot.');
     new ROSLIB.Service({ ros, name, serviceType })
-        .callService(new ROSLIB.ServiceRequest(request), () => {}, () => {});
+        .callService(new ROSLIB.ServiceRequest(request), onResult, onError);
 }
 
 export function setGamepadEnabled(enabled: boolean) {
@@ -33,4 +45,23 @@ export function setSpeedScale(scale: number) {
     call(SET_PARAMETERS_SERVICE, 'rcl_interfaces/srv/SetParameters', {
         parameters: [{ name: 'speed_scale', value: { type: PARAMETER_DOUBLE, double_value: scale } }],
     });
+}
+
+const stringParameter = (name: string, value: string) =>
+    ({ name, value: { type: PARAMETER_STRING, string_value: value } });
+
+/** Empty `controls` asks the node for the controller's defaults. Resolves to the rejection reason, if any. */
+export function setControls(controller: string, controls: Controls | null): Promise<string | null> {
+    return new Promise((resolve) => call<{ result: { successful: boolean; reason: string } }>(
+        SET_PARAMETERS_ATOMICALLY_SERVICE,
+        'rcl_interfaces/srv/SetParametersAtomically',
+        {
+            parameters: [
+                stringParameter('controller', controller),
+                stringParameter('controls', controls ? JSON.stringify(controls) : ''),
+            ],
+        },
+        ({ result }) => resolve(result.successful ? null : result.reason || 'Rejected by the gamepad node.'),
+        resolve,
+    ));
 }

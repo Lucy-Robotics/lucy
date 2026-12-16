@@ -8,6 +8,7 @@ import { Card, Slider, Switch, Typography } from 'antd';
 import type { RobotComponentProps } from '@panel/features/panelModules.ts';
 import { CONTROL_OFF_HINT, ReadOnlyHint } from '@panel/Components/ControlPage/ReadOnlyHint.tsx';
 import { useTopic } from '@panel/hooks/useTopic.ts';
+import { buttonName, controllerProfile } from './controllers.ts';
 import { setGamepadEnabled, setSpeedScale, STATUS_TOPIC, type GamepadStatus } from './gamepadNode.ts';
 import { batteryPercent, numberParam, steeringAngle, stringParam } from './wheelDriveReadout.ts';
 
@@ -63,6 +64,9 @@ export function WheelDrive({ params, page: { isSending } }: RobotComponentProps)
     const percent = scalePercent ?? Math.round((status?.speed_scale ?? 1) * 100);
     const maxSpeed = status ? `${((status.max_speed * percent) / 100).toFixed(2)} m/s` : '-';
     const reason = isSending ? undefined : CONTROL_OFF_HINT;
+    const deadman = status?.controls
+        ? `${buttonName(controllerProfile(status.controller), status.controls.deadman)} ${status.deadman ? 'held' : 'released'}`
+        : '-';
 
     return (
         <Card size="small" title="Wheel drive">
@@ -96,7 +100,7 @@ export function WheelDrive({ params, page: { isSending } }: RobotComponentProps)
                     label="Battery"
                     value={volts === null ? '-' : `${volts.toFixed(1)} V, ${batteryPercent(volts, cells)} %`}
                 />
-                <Reading label="RB" value={status?.deadman ? 'held' : 'released'} />
+                <Reading label="Deadman" value={deadman} />
             </div>
         </Card>
     );

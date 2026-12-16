@@ -1,0 +1,97 @@
+/*
+ * Copyright 2026 Lucy Robotics Team
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+export interface AxisBinding {
+    axis: number;
+    invert: boolean;
+    deadzone: number;
+}
+
+export interface Controls {
+    deadman: number;
+    throttle: AxisBinding;
+    steering: AxisBinding;
+    speed_up: number | null;
+    speed_down: number | null;
+    stop: number | null;
+    navigation_toggle: number | null;
+}
+
+export type ButtonAction = 'deadman' | 'speed_up' | 'speed_down' | 'stop' | 'navigation_toggle';
+export type AxisAction = 'throttle' | 'steering';
+export type Action = ButtonAction | AxisAction;
+
+export interface ActionInfo {
+    action: Action;
+    label: string;
+    hint: string;
+}
+
+export const BUTTON_ACTIONS: ActionInfo[] = [
+    { action: 'deadman', label: 'Deadman', hint: 'Hold to drive. Required.' },
+    { action: 'stop', label: 'Stop', hint: 'Stops the car and switches gamepad drive and navigation off.' },
+    { action: 'speed_up', label: 'Speed up', hint: 'Max speed +10 %.' },
+    { action: 'speed_down', label: 'Speed down', hint: 'Max speed -10 %.' },
+    { action: 'navigation_toggle', label: 'Navigation on/off', hint: 'Needs the navigation addon.' },
+];
+
+export const AXIS_ACTIONS: ActionInfo[] = [
+    { action: 'throttle', label: 'Throttle', hint: 'Forward and backward.' },
+    { action: 'steering', label: 'Steering', hint: 'Left and right.' },
+];
+
+export const isAxisAction = (action: Action): action is AxisAction => action === 'throttle' || action === 'steering';
+
+const actionLabel = (action: Action) =>
+    [...BUTTON_ACTIONS, ...AXIS_ACTIONS].find((info) => info.action === action)!.label;
+
+export interface BindResult {
+    controls: Controls;
+    /** Shown to the user: what was swapped or why nothing changed. */
+    message?: string;
+}
+
+export function bindButton(controls: Controls, action: ButtonAction, index: number): BindResult {
+    const other = BUTTON_ACTIONS.map(({ action: a }) => a as ButtonAction)
+        .find((a) => a !== action && controls[a] === index);
+    if (!other) return { controls: { ...controls, [action]: index } };
+    const freed = controls[action];
+    if (other === 'deadman' && freed === null) {
+        return { controls, message: `That button is the deadman: rebind the deadman first.` };
+    }
+    return {
+        controls: { ...controls, [action]: index, [other]: freed },
+        message: `${actionLabel(other)} ${freed === null ? 'is now unbound' : 'took the previous button'}.`,
+    };
+}
+
+export function unbindButton(controls: Controls, action: ButtonAction): Controls {
+    return action === 'deadman' ? controls : { ...controls, [action]: null };
+}
+
+export function bindAxis(controls: Controls, action: AxisAction, axis: number): BindResult {
+    const other: AxisAction = action === 'throttle' ? 'steering' : 'throttle';
+    const next = { ...controls, [action]: { ...controls[action], axis } };
+    if (controls[other].axis !== axis) return { controls: next };
+    return {
+        controls: { ...next, [other]: { ...controls[other], axis: controls[action].axis } },
+        message: `${actionLabel(other)} took the previous axis.`,
+    };
+}
+
+export interface JoyState {
+    axes: number[];
+    buttons: number[];
+}
+
+const AXIS_MOVED = 0.6;
+
+/** The input pressed or moved since `baseline`, lowest index first. */
+export function capturedInput(kind: 'button' | 'axis', baseline: JoyState, joy: JoyState): number | null {
+    const index = kind === 'button'
+        ? joy.buttons.findIndex((value, i) => value && !baseline.buttons[i])
+        : joy.axes.findIndex((value, i) => Math.abs(value - (baseline.axes[i] ?? 0)) > AXIS_MOVED);
+    return index < 0 ? null : index;
+}
