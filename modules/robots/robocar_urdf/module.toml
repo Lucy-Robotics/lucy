@@ -1,3 +1,5 @@
+requires = ["teleop_gamepad"]
+
 [pixi.dependencies]
 ros-jazzy-joy = "*"
 ros-jazzy-joy-teleop = "*"
