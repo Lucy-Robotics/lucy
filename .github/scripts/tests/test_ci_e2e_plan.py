@@ -47,7 +47,7 @@ def test_hardware_runs_no_minimal_e2e():
 
 
 def test_gazebo_runs_only_its_own_e2e_declared_in_its_folder():
-    result = plan(["modules/backends/gazebo/e2e.sh"], CAT)
+    result = plan(["modules/backends/gazebo/ci/e2e.sh"], CAT)
     assert result["run"] is False
     assert result["module_e2e"][0] == {
         "name": "gazebo (linux)",
@@ -55,6 +55,6 @@ def test_gazebo_runs_only_its_own_e2e_declared_in_its_folder():
         "runner": "ubuntu-latest",
         "pixi_env": "full",
         "modules": "core,gazebo,poses,so_arm101_urdf",
-        "script": "modules/backends/gazebo/e2e.sh",
+        "script": "modules/backends/gazebo/ci/e2e.sh",
     }
     assert [job["runner"] for job in result["module_e2e"]] == ["ubuntu-latest", "ubuntu-24.04-arm", "macos-latest"]

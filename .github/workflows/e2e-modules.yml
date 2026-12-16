@@ -1,6 +1,6 @@
 name: E2E of the modules
 
-# Runs the e2e.sh each module declares in its module.toml, as planned by .github/scripts/ci_e2e_plan.py.
+# Runs the ci/e2e.sh each module declares in its module.toml, as planned by .github/scripts/ci_e2e_plan.py.
 
 on:
   workflow_call:

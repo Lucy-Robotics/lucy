@@ -141,7 +141,7 @@ def e2e_entry(root: Path, folder: Path, e2e: dict | None) -> dict | None:
     platforms = e2e.get("platforms")
     if set(e2e) != {"platforms"} or not platforms or set(platforms) - E2E_PLATFORMS:
         raise SystemExit(f"{where}: [e2e] holds only `platforms`, a non-empty list of {sorted(E2E_PLATFORMS)}")
-    script = folder / "e2e.sh"
+    script = folder / "ci" / "e2e.sh"
     if not script.is_file():
         raise SystemExit(f"{where}: [e2e] needs the script {script.relative_to(root).as_posix()}")
     return {"script": script.relative_to(root).as_posix(), "platforms": sorted(platforms)}
