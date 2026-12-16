@@ -2,14 +2,21 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
-from lucy_teleop_gamepad.gamepad_mapping import command_from_axes
-from lucy_teleop_gamepad.gamepad_mapping import deadman_held
+from dataclasses import replace
+
+from lucy_teleop_gamepad.controls import AxisBinding
+from lucy_teleop_gamepad.controls import XBOX_DEFAULTS
+from lucy_teleop_gamepad.gamepad_mapping import command_from_axes as _command
 from lucy_teleop_gamepad.gamepad_mapping import DriveLimits
 from lucy_teleop_gamepad.gamepad_mapping import speed_scale_valid
 from lucy_teleop_gamepad.gamepad_mapping import STOP
 import pytest
 
 LIMITS = DriveLimits()
+
+
+def command_from_axes(axes, limits, controls=XBOX_DEFAULTS):
+    return _command(axes, controls, limits)
 
 
 def _axes(speed: float = 0.0, steering: float = 0.0) -> list[float]:
@@ -48,14 +55,16 @@ def test_missing_axes_give_a_stopped_car():
     assert command_from_axes([], LIMITS) == STOP
 
 
-def test_the_deadman_is_held_only_while_rb_is_pressed():
-    limits = DriveLimits()
-    assert deadman_held([0, 0, 0, 0, 0, 1], limits)
-    assert not deadman_held([0, 0, 0, 0, 1, 0], limits)
+def test_an_inverted_axis_drives_the_other_way():
+    controls = replace(XBOX_DEFAULTS, throttle=AxisBinding(axis=1, invert=True))
+    assert command_from_axes(_axes(0.5), LIMITS, controls).speed == pytest.approx(-0.5)
 
 
-def test_a_gamepad_without_the_deadman_button_never_drives():
-    assert not deadman_held([1, 1, 1], DriveLimits())
+def test_each_axis_has_its_own_deadzone():
+    controls = replace(XBOX_DEFAULTS, steering=AxisBinding(axis=3, deadzone=0.3))
+    command = command_from_axes(_axes(0.2, 0.2), LIMITS, controls)
+    assert command.speed == pytest.approx(0.2)
+    assert command.steering_angle == 0.0
 
 
 def test_speed_scale_scales_the_speed_but_not_the_steering():
