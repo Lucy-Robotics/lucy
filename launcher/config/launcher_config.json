@@ -239,6 +239,17 @@
       "requires_module": "ros_gui",
       "command": "rqt",
       "default_on": false
+    },
+    {
+      "id": "navigation",
+      "name": "Navigation",
+      "description": "(Nav2 with SLAM mapping, see the navigation addon README)",
+      "type": "tool",
+      "dependencies": ["core"],
+      "conflicts": [],
+      "requires_module": "navigation",
+      "command": "ros2 launch lucy_navigation navigation.launch.py",
+      "default_on": false
     }
   ]
 }
