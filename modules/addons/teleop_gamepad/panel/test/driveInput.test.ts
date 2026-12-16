@@ -5,6 +5,7 @@ import { rampDrive, REST, type DriveKey } from '../driveKeys.ts';
 import { padFractions } from '../drivePad.ts';
 import { joyFromGamepad, type GamepadSnapshot } from '../joyFromGamepad.ts';
 import { commandFromJoy, joyFromFractions, releasedJoy } from '../panelJoy.ts';
+import { crc32, lightbarReport } from '../dualsenseReport.ts';
 
 const CONTROLS: Controls = {
     deadman: 5,
@@ -79,4 +80,22 @@ test('fractions become a Joy message the node reads back as the same command', (
 
 test('a released Joy message drives nothing', () => {
     assert.deepEqual(commandFromJoy(releasedJoy(CONTROLS), CONTROLS, LIMITS), { speed: 0, steering: 0 });
+});
+
+test('the DualSense light bar report sets the colour, over USB and over Bluetooth with its CRC', () => {
+    const usb = lightbarReport([0, 255, 0], false);
+    assert.equal(usb.reportId, 0x02);
+    assert.equal(usb.data.length, 47);
+    assert.deepEqual([...usb.data.subarray(44, 47)], [0, 255, 0]);
+    const bluetooth = lightbarReport([0, 255, 0], true, 3);
+    assert.equal(bluetooth.reportId, 0x31);
+    assert.equal(bluetooth.data.length, 77);
+    assert.equal(bluetooth.data[0], 0x30);
+    assert.deepEqual([...bluetooth.data.subarray(46, 49)], [0, 255, 0]);
+    const signed = new Uint8Array([0xa2, 0x31, ...bluetooth.data.subarray(0, 73)]);
+    assert.equal(new DataView(bluetooth.data.buffer).getUint32(73, true), crc32(signed));
+});
+
+test('crc32 matches the standard check value', () => {
+    assert.equal(crc32(new TextEncoder().encode('123456789')), 0xcbf43926);
 });
