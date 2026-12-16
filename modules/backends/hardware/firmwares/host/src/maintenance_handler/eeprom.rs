@@ -8,10 +8,11 @@ mod restore_entries;
 use std::time::Duration;
 
 use super::torque_on;
-use crate::config::{LucyRobot, driver};
-use crate::maintenance::{RestoreEntry, json_error};
+use crate::config::{FEETECH_0, LucyRobot, driver};
+use crate::maintenance::{ProtectionEntry, RestoreEntry, json_error};
 use crate::resources::Resources;
 use crate::status_report::{bus_error_fields, bus_error_json, records_json};
+use feetech::feetech::ServoProtection;
 use restore_entries::records_from_entries;
 
 const EEPROM_DELAY: Duration = Duration::from_millis(20);
@@ -78,6 +79,46 @@ pub(super) fn handle_restore_homing(
     }
 }
 
+/// Write each listed servo's protection, as the calibration profile defines it.
+pub(super) fn handle_set_protection(
+    serial: String,
+    entries: Vec<ProtectionEntry>,
+    robot: &LucyRobot,
+    resources: &mut Resources,
+) -> String {
+    if torque_on(robot) {
+        return json_error("torque_on");
+    }
+    if !entries.iter().all(protection_is_valid) {
+        return json_error("bad_protection_values");
+    }
+    if let Err(refusal) = check_open_serial(resources, &serial) {
+        return refusal;
+    }
+    let Some(usb) = resources.usb0.as_mut() else {
+        return json_error("no_adapter");
+    };
+    let mut driver = driver();
+    for entry in &entries {
+        let protection = ServoProtection {
+            max_torque: entry.max_torque,
+            protection_current: entry.protection_current,
+            overload_torque: entry.overload_torque,
+        };
+        if let Err(e) = driver.set_servo_protection(usb, entry.id, protection, &mut eeprom_delay) {
+            return bus_error_json(e);
+        }
+    }
+    "{\"ok\":true}".to_string()
+}
+
+/// A configured servo, torque in 0.1 % of the stall torque, overload in %.
+fn protection_is_valid(entry: &ProtectionEntry) -> bool {
+    FEETECH_0.servos.iter().any(|s| s.id == entry.id)
+        && entry.max_torque <= 1000
+        && entry.overload_torque <= 100
+}
+
 /// An EEPROM write must name the adapter that is actually open.
 fn check_open_serial(resources: &Resources, serial: &str) -> Result<(), String> {
     match &resources.open_adapter {
@@ -114,6 +155,10 @@ mod tests {
             Request::RestoreHoming {
                 serial: "A".to_string(),
                 entries: entries(),
+            },
+            Request::SetProtection {
+                serial: "A".to_string(),
+                entries: vec![gripper(6, 500)],
             },
         ] {
             let reply =
@@ -180,5 +225,45 @@ mod tests {
             &Telemetry::default(),
         );
         assert_eq!(reply, json_error("bad_restore_values"));
+    }
+
+    fn gripper(id: u8, max_torque: u16) -> ProtectionEntry {
+        ProtectionEntry {
+            id,
+            max_torque,
+            protection_current: 250,
+            overload_torque: 25,
+        }
+    }
+
+    #[test]
+    fn protection_rejects_unknown_servos_and_out_of_range_values() {
+        let robot = get_robot();
+        for bad in [gripper(9, 500), gripper(6, 1001)] {
+            let reply = handle_maintenance(
+                Ok(Request::SetProtection {
+                    serial: "A".to_string(),
+                    entries: vec![bad],
+                }),
+                &robot,
+                &mut offline(),
+                &Telemetry::default(),
+            );
+            assert_eq!(reply, json_error("bad_protection_values"));
+        }
+    }
+
+    #[test]
+    fn protection_names_the_open_adapter() {
+        let reply = handle_maintenance(
+            Ok(Request::SetProtection {
+                serial: "A".to_string(),
+                entries: vec![gripper(6, 500)],
+            }),
+            &get_robot(),
+            &mut offline(),
+            &Telemetry::default(),
+        );
+        assert_eq!(reply, json_error("no_adapter"));
     }
 }

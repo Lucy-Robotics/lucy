@@ -32,6 +32,14 @@ export interface CalibrationJoint {
     ticks: number | null;
 }
 
+export interface PluggedArm {
+    serial: string;
+    port: string;
+    open: boolean;
+    preset: string;
+    state: string;
+}
+
 export interface CalibrationStatus {
     phase: CalibrationPhase;
     message: string;
@@ -39,6 +47,7 @@ export interface CalibrationStatus {
     health: HealthCheck[];
     link: string | null;
     adapters: { port: string; serial: string | null }[];
+    arms: PluggedArm[];
     serial: string;
     preset: string;
     controller_topic: string;
@@ -56,6 +65,7 @@ export const EMPTY_STATUS: CalibrationStatus = {
     health: [],
     link: null,
     adapters: [],
+    arms: [],
     serial: '',
     preset: '',
     controller_topic: '',

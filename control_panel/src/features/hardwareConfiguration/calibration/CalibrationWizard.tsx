@@ -5,13 +5,14 @@
 
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Alert, Button, Card, ConfigProvider, Select, Space, Steps, Table, theme, Typography } from 'antd';
+import { Alert, Button, Card, ConfigProvider, Steps, Table, theme, Typography } from 'antd';
 import { LucyLoader } from '../../../Components/LucyLoader.tsx';
 import { ROUTES } from '../../../Constants/routes.ts';
 import { UI_CARD_SURFACE_STYLE } from '../../../Constants/uiTheme.ts';
 import { useRobotModel } from '../../../hooks/useRobotModel.ts';
 import { nextJoint, WIZARD_STEPS, wizardStepIndex } from './calibrationModel.ts';
 import { blockingChecks, calibrationBlocked } from './calibrationGate.ts';
+import { ArmCards } from './ArmCards.tsx';
 import { CalibrationBlockedNotice } from './CalibrationBlockedNotice.tsx';
 import { CalibrationHealthChecks } from './CalibrationHealthChecks.tsx';
 import { CalibrationRobotPreview } from './CalibrationRobotPreview.tsx';
@@ -57,7 +58,6 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
         await send('back_to_review');
     };
 
-    const needsAdapterChoice = status.link === 'ambiguous' || status.link === 'selected_missing';
     const recording = status.phase === 'joints' && joint !== null && status.recording === joint.name;
     const blocked = calibrationBlocked(status.phase, status.health);
     const canAccept = recording && !busy && !blocked && Boolean(status.range);
@@ -112,6 +112,9 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
             data-testid="calibration-wizard"
             data-phase={status.phase}
         >
+            <Title level={5} style={{ textAlign: 'center', margin: '0 0 12px' }} data-testid="calibration-role">
+                Follower calibration
+            </Title>
             <div style={{ width: '100%', maxWidth: 760, margin: '0 auto 20px' }}>
                 {/* Lines in the grey of the waiting steps; titles below so every line is as long. */}
                 <ConfigProvider theme={{ components: { Steps: { colorSplit: token.colorFillContent } } }}>
@@ -184,19 +187,12 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
                                 <CalibrationHealthChecks
                                     health={status.health.filter((c) => c.id !== 'control_lock')}
                                 />
-                                {needsAdapterChoice && (
-                                    <Space style={{ margin: '12px 0' }} wrap>
-                                        <Text>Which arm?</Text>
-                                        <Select
-                                            style={{ minWidth: 220 }}
-                                            placeholder="USB adapter"
-                                            options={status.adapters
-                                                .filter((a) => a.serial)
-                                                .map((a) => ({ value: a.serial as string, label: `${a.serial} (${a.port})` }))}
-                                            onChange={(serial: string) => void send('select_adapter', serial)}
-                                        />
-                                    </Space>
-                                )}
+                                <ArmCards
+                                    arms={status.arms}
+                                    joints={status.joints}
+                                    busy={busy}
+                                    onSelect={(serial) => void send('select_adapter', serial)}
+                                />
                             </div>
                             <CalibrationRobotPreview robot={robot} loading={robotLoading} />
                         </div>
@@ -226,8 +222,14 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
                                     type="warning"
                                     showIcon
                                     style={{ marginBottom: 12 }}
-                                    message="The arm is unpowered and can drop"
+                                    message="Torque is off: the arm is limp and can drop"
                                     description="Support it, and hold it in the middle of each joint's travel, like the 3D view."
+                                />
+                                <ArmCards
+                                    arms={status.arms.filter((arm) => arm.open)}
+                                    joints={status.joints}
+                                    busy={busy}
+                                    onSelect={() => {}}
                                 />
                             </div>
                             <CalibrationRobotPreview robot={robot} loading={robotLoading} />

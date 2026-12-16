@@ -78,6 +78,18 @@ def test_activating_the_preset_binds_the_adapter(session, arm, store):
     assert store.bound_config(SIM_SERIAL) == preset
 
 
+def test_applying_writes_the_gripper_protection_the_profile_sets(session, arm):
+    apply_all(session, arm)
+    assert arm.protections == {
+        4: {
+            "id": 4,
+            "max_torque": 500,
+            "protection_current": 250,
+            "overload_torque": 25,
+        }
+    }
+
+
 @pytest.mark.parametrize("name", ["default", "../evil", "has space", "a/b"])
 def test_bad_preset_names_are_refused(session, arm, name):
     calibrate_all(session, arm)
