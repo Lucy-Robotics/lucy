@@ -18,11 +18,10 @@ controller_manager:
 boards: {}
 actuators: []
 
-# battery_cells: cell count unknown on this car, 3 is the Traxxas LiPo 3S default.
 panel_components:
   - type: wheel_drive
     params:
       state_topic: /sensors/core
       odom_topic: /odom
       steering_topic: /sensors/servo_position_command
-      battery_cells: 3
+      battery_cells: 4
