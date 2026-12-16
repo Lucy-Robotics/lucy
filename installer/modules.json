@@ -154,6 +154,23 @@
       "e2e": null
     },
     {
+      "id": "ldlidar",
+      "name": "ldlidar",
+      "description": "The ldlidar ROS2 package",
+      "module_type": "driver",
+      "requires": [
+        "core",
+        "hardware"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "ldlidar_stl_ros2"
+      ],
+      "panel": false,
+      "pixi_feature": false
+    },
+    {
       "id": "pwm",
       "name": "pwm",
       "description": "The PWM channel a servo driver writes its pulses to.",
@@ -418,6 +435,7 @@
       "when": {
         "hardware": [
           "host",
+          "ldlidar",
           "vesc"
         ]
       },

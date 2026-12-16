@@ -5,4 +5,4 @@ ros-jazzy-joy = "*"
 ros-jazzy-joy-teleop = "*"
 
 [when.hardware]
-requires = ["host", "vesc"]
+requires = ["host", "ldlidar", "vesc"]
