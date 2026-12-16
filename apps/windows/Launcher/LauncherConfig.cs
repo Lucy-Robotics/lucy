@@ -37,12 +37,15 @@ public sealed class PackageConfig
     public string? CommandWin { get; init; }
     public string? ReadinessCheckWin { get; init; }
     public bool? WindowsSupported { get; init; }
+    public string? Section { get; init; }
 
     public bool IsCore => Type == "core";
     public bool IsModifier => Type == "modifier";
     public bool IsInterface => Type == "interface";
     public bool IsTool => Type == "tool";
     public bool IsComplex => ComplexStart != null;
+    public bool IsBackend => IsModifier && string.IsNullOrEmpty(RequiresPkg) && Section != "tools";
+    public bool StartsCore => !string.IsNullOrEmpty(Choice) && Dependencies.Contains("core");
 }
 
 public static class LauncherConstants
@@ -114,6 +117,7 @@ public static class LauncherConfigLoader
                 Dependencies = StrList(p, "dependencies"),
                 Conflicts = StrList(p, "conflicts"),
                 Choice = Str(p, "choice"),
+                Section = Str(p, "section"),
                 Command = command,
                 ComplexStart = complexStart,
                 ComplexStop = complexStop,

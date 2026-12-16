@@ -52,7 +52,7 @@ public sealed class LauncherEngine : ObservableObject
     public bool AnyRunning => _pkgSessions.Values.Any(s => s.IsAlive || s.TreeAlive) || _pendingStops.Count > 0;
 
     public bool HasUnappliedChanges => State.Packages.Any(p =>
-        p.StartedAt == null && p.StopRequestedAt == null && p.Selected != p.IsRunning && p.IsSupported);
+        p.StartedAt == null && p.StopRequestedAt == null && p.On != p.IsRunning && p.IsSupported);
 
     // ---- loading ---------------------------------------------------------
 
@@ -109,6 +109,7 @@ public sealed class LauncherEngine : ObservableObject
         if (State.Get("core") is { IsSupported: true } core) core.Selected = true;
         if (State.Get("control_panel") is { } lcp) lcp.Selected = true;
         State.DefaultRobotSelection();
+        State.Settle();
         State.RefreshCanEnable();
         await ApplyAsync();
         Message?.Invoke("Starting default services for production mode...", false);
@@ -534,6 +535,7 @@ public sealed class LauncherEngine : ObservableObject
     public void UpdateStatuses()
     {
         var now = DateTime.Now;
+        State.RefreshCanEnable();
         var coreDead = _pkgSessions.TryGetValue("core", out var cs) && !cs.IsAlive && cs.ExitCode is not null and not 0;
         foreach (var pkg in State.Packages)
         {
@@ -547,6 +549,12 @@ public sealed class LauncherEngine : ObservableObject
             pkg.Status = ComputeStatus(pkg, now, exited, exitCode);
             if (pkg.Status != PackageStatus.Loading) pkg.StageText = "";
         }
+        if (State.Get("core") is { } core)
+            foreach (var backend in State.Packages.Where(p => p.Config.StartsCore))
+            {
+                backend.Status = backend.On ? core.Status : PackageStatus.Stopped;
+                backend.StageText = backend.On ? core.StageText : "";
+            }
         StatusChanged?.Invoke();
     }
 

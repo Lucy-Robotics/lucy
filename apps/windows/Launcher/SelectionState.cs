@@ -26,6 +26,19 @@ public sealed class SelectionState
         var pkg = Get(id);
         if (pkg == null) return null;
         if (pkg.StopRequestedAt != null && !pkg.Selected) return "Still stopping…";
+        if (pkg.Config.StartsCore && Get("core") is { } core)
+        {
+            if (!core.Selected && core.StopRequestedAt != null) return "Still stopping…";
+            if (core.Selected && pkg.Selected)
+                DisableWithDependents(core);
+            else if (!pkg.IsSupported)
+                return pkg.UnsupportedReason;
+            else
+                EnableWithDeps(pkg);
+            Settle();
+            RefreshCanEnable();
+            return null;
+        }
         if (!pkg.Selected)
         {
             if (!pkg.IsSupported) return pkg.UnsupportedReason;
@@ -86,15 +99,37 @@ public sealed class SelectionState
     private void DisableWithDependents(PackageItem pkg)
     {
         foreach (var other in Packages)
-            if (other.Config.Dependencies.Contains(pkg.Id) && other.Selected)
+            if (other.Config.Dependencies.Contains(pkg.Id) && other.Selected && !KeepsWhenCoreOff(other, pkg))
                 DisableWithDependents(other);
         pkg.Selected = false;
+    }
+
+    private static bool KeepsWhenCoreOff(PackageItem pkg, PackageItem parent) => parent.Config.IsCore && pkg.Config.IsModifier;
+
+    public bool IsActive(PackageItem pkg) =>
+        pkg.Selected && pkg.Config.Dependencies.All(d => Get(d) is { } dep && IsActive(dep));
+
+    public void Settle()
+    {
+        foreach (var p in Packages)
+            if (p.Selected && !p.Config.Dependencies.All(d => Get(d) is { } parent && (parent.Selected || KeepsWhenCoreOff(p, parent))))
+                p.Selected = false;
+        foreach (var group in Packages.Where(p => !string.IsNullOrEmpty(p.Config.Choice)).GroupBy(p => p.Config.Choice))
+        {
+            if (group.Any(p => p.Selected)) continue;
+            var ready = group.FirstOrDefault(p => p.IsSupported && p.Config.Dependencies.All(d => Get(d) is { Selected: true }));
+            if (ready != null) ready.Selected = true;
+        }
     }
 
     public void RefreshCanEnable()
     {
         foreach (var p in Packages)
-            p.CanEnable = p.IsSupported && p.Config.Dependencies.All(d => Get(d)?.Selected ?? false);
+        {
+            p.CanEnable = p.IsSupported && p.Config.Dependencies.All(d =>
+                p.Config.IsBackend ? d == "core" || Get(d) is { } dep && IsActive(dep) : Get(d)?.Selected ?? false);
+            p.On = p.Config.IsModifier ? IsActive(p) : p.Selected;
+        }
     }
 
     /// <summary>apply.py restore_selection: pre-tick from the last applied selection.</summary>
@@ -114,10 +149,7 @@ public sealed class SelectionState
         foreach (var group in Packages.Where(p => p.Selected && !string.IsNullOrEmpty(p.Config.Choice)).GroupBy(p => p.Config.Choice).ToList())
             foreach (var extra in group.Skip(1))
                 DisableWithDependents(extra);
-        // A dependency may have been dropped (unsupported on Windows): untick what needed it.
-        foreach (var p in Packages.Where(p => p.Selected).ToList())
-            if (p.Config.Dependencies.Any(d => Get(d) is { Selected: false }))
-                DisableWithDependents(p);
+        Settle();
         RefreshCanEnable();
     }
 
@@ -133,17 +165,16 @@ public sealed class SelectionState
         RefreshCanEnable();
     }
 
-    /// <summary>tui.py ordering: primary (core + modifiers w/o requires_pkg), robots, interfaces, tools.</summary>
     public IReadOnlyList<(string Section, List<PackageItem> Items)> Sections()
     {
-        var primary = Packages.Where(p => (p.Config.IsCore || p.Config.IsModifier) && string.IsNullOrEmpty(p.Config.RequiresPkg)).ToList();
+        var backends = Packages.Where(p => p.Config.IsBackend).ToList();
         var robots = Robots.Where(p => p.Config.IsModifier).ToList();
         var interfaces = Packages.Where(p => p.Config.IsInterface).ToList();
-        var tools = Packages.Where(p => p.Config.IsTool).ToList();
-        foreach (var p in primary) p.IndentLevel = p.Config.Subitem ? 2 : p.Config.IsModifier ? 1 : 0;
+        var tools = Packages.Where(p => p.Config.IsTool || p.Config.Section == "tools").ToList();
+        foreach (var p in backends) p.IndentLevel = p.Config.Subitem ? 1 : 0;
         foreach (var p in robots) p.IndentLevel = p.Config.Subitem ? 2 : 1;
         foreach (var p in interfaces.Concat(tools)) p.IndentLevel = p.Config.Subitem ? 2 : 0;
-        var result = new List<(string, List<PackageItem>)> { ("Primary Launch Targets", primary) };
+        var result = new List<(string, List<PackageItem>)> { ("Backend", backends) };
         if (robots.Count > 0) result.Add(("Robot", robots));
         result.Add(("Interfaces", interfaces));
         result.Add(("Tools", tools));

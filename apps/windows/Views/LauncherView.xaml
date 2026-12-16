@@ -113,7 +113,7 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <CheckBox Style="{StaticResource TuiToggle}" IsChecked="{Binding Selected, Mode=OneWay}" IsHitTestVisible="False" Focusable="False"
+                    <CheckBox Style="{StaticResource TuiToggle}" IsChecked="{Binding On, Mode=OneWay}" IsHitTestVisible="False" Focusable="False"
                               VerticalAlignment="Center" Width="74" />
                     <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center">
                         <TextBlock x:Name="Name" Text="{Binding Name}" FontSize="13" TextTrimming="CharacterEllipsis" />
@@ -211,6 +211,9 @@
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <CheckBox IsChecked="{Binding DevMode}" Content="Developer mode" Margin="0,0,18,0" VerticalAlignment="Center"
                           ToolTip="DEV=true in .env — nothing starts automatically; SSH remotes on update" />
+                <TextBlock Text="PROFILE " FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" MinWidth="120" Margin="4,0,14,0" VerticalAlignment="Center"
+                          ToolTip="Modules installed: changing it stops Lucy, then install.py adds or removes modules and rebuilds" />
                 <Button Content="Update" Command="{Binding UpdateCommand}" Margin="0,0,8,0" ToolTip="git pull + install.py (repositories, pixi environment, build)" />
                 <Button Content="Rebuild" Command="{Binding RebuildCommand}" Margin="0,0,8,0" ToolTip="pixi run build, then pixi run panel-install" />
                 <Button Content="Logs" Style="{StaticResource GhostButton}" Command="{Binding OpenLogsCommand}" ToolTip="Open Lucy's log folder" />

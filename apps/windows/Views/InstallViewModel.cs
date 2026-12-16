@@ -121,6 +121,10 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
     private string _pathNote = "";
     public string PathNote { get => _pathNote; private set => Set(ref _pathNote, value); }
 
+    public IReadOnlyList<string> Profiles => InstallProfiles.BeforeClone;
+    private string _selectedProfile = InstallProfiles.Default;
+    public string SelectedProfile { get => _selectedProfile; set => Set(ref _selectedProfile, value ?? InstallProfiles.Default); }
+
     private bool _developerMode;
     public bool DeveloperMode { get => _developerMode; set => Set(ref _developerMode, value); }
 
@@ -294,6 +298,7 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
         var ws = new Workspace(Path.GetFullPath(InstallPath));
         var branch = SelectedBranch;
         var dev = DeveloperMode;
+        var profile = SelectedProfile;
 
         var sPrereq = AddStep("prereq", "Check prerequisites", 4);
         var sGit = AddStep("git", "Git", 4);
@@ -395,7 +400,7 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
                          ?? throw new InstallError("Installation cancelled: SSH access is required in developer mode.",
                              "Add an SSH key, choose \"Clone over HTTPS\", or untick Developer mode.");
             }
-            await RunInstallPy(ws, python, dev, sRepos, sEnv, sBuild, sPanel, gitEnv, ct);
+            await RunInstallPy(ws, python, dev, profile, sRepos, sEnv, sBuild, sPanel, gitEnv, ct);
             if (!ws.IsInstalled)
                 throw new InstallError("install.py finished but the workspace is not built (install\\setup.bat missing).", "See the log above.");
 
@@ -407,6 +412,7 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
                 Integration.CreateStartMenuShortcut(exe, ws.Root);
                 Integration.RegisterUninstall(exe, ws.Root);
                 Integration.WriteInstallProfile(ws, branch, dev);
+                InstallProfiles.Save(ws, profile);
             }
             catch (Exception ex)
             {
@@ -481,7 +487,7 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
         return after;
     }
 
-    private async Task RunInstallPy(Workspace ws, ToolStatus python, bool dev, InstallStep sRepos, InstallStep sEnv,
+    private async Task RunInstallPy(Workspace ws, ToolStatus python, bool dev, string profile, InstallStep sRepos, InstallStep sEnv,
         InstallStep sBuild, InstallStep sPanel, IDictionary<string, string> gitEnv, CancellationToken ct)
     {
         var current = sRepos;
@@ -511,6 +517,7 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
 
         var args = new List<string> { Workspace.InstallScript };
         if (dev) args.Add("--developer");
+        if (profile != InstallProfiles.Default) args.AddRange(new[] { "--profile", profile });
         var extra = new Dictionary<string, string>(gitEnv)
         {
             ["LUCY_PIXI_AUTO_UPGRADE"] = "1",

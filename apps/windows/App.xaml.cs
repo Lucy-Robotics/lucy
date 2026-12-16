@@ -30,6 +30,14 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        if (Integration.UninstallInProgress())
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            Dialogs.Info("Lucy", "Lucy is being removed.", "Start Lucy again once the removal has finished.");
+            Shutdown();
+            return;
+        }
+
         if (args.Contains("--uninstall"))
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown; // the dialogs must not end the app

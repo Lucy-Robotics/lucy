@@ -89,6 +89,10 @@
                                Visibility="{Binding HasPathError, Converter={StaticResource BoolToVis}}" />
                     <TextBlock Text="{Binding PathNote}" Style="{StaticResource MutedText}" FontSize="11" Margin="0,8,0,0" />
 
+                    <TextBlock Style="{StaticResource SectionLabel}" Margin="0,22,0,0"><Run Text="// " Foreground="{StaticResource HighlightBrush}" />PROFILE</TextBlock>
+                    <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}"
+                              ToolTip="Modules to install: default (SO-101 with its hardware), minimal, default_inmoov, full (everything, Gazebo included)" />
+
                     <CheckBox IsChecked="{Binding DeveloperMode}" Margin="0,22,0,0">
                         <StackPanel>
                             <TextBlock Text="Developer mode" />

@@ -86,5 +86,12 @@ public sealed class PackageItem : ObservableObject
     public string Hint { get => _hint; set => Set(ref _hint, value); }
 
     /// <summary>Selection differs from what is running (tui.py "Unapplied changes").</summary>
-    public bool IsDirty => StartedAt == null && StopRequestedAt == null && Selected != IsRunning;
+    private bool _on;
+    public bool On
+    {
+        get => _on;
+        set { if (Set(ref _on, value)) OnPropertyChanged(nameof(IsDirty)); }
+    }
+
+    public bool IsDirty => StartedAt == null && StopRequestedAt == null && On != IsRunning;
 }
