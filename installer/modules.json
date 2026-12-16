@@ -359,7 +359,9 @@
         "ldlidar_stl_ros2"
       ],
       "panel": false,
-      "pixi_feature": false
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {}
     },
     {
       "id": "pwm",
@@ -484,6 +486,25 @@
           }
         ]
       }
+    },
+    {
+      "id": "navigation",
+      "name": "navigation",
+      "description": "Autonomous navigation of a car-like robot: SLAM or AMCL localization, Nav2 goals driven through the Ackermann mux.",
+      "module_type": "addon",
+      "requires": [
+        "core",
+        "teleop_gamepad"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_navigation"
+      ],
+      "panel": false,
+      "pixi_feature": true,
+      "e2e": null,
+      "api": {}
     },
     {
       "id": "poses",
@@ -844,6 +865,7 @@
         "mujoco",
         "vesc",
         "cli",
+        "navigation",
         "ros_gui",
         "teleop_gamepad",
         "video_stream",
@@ -884,6 +906,7 @@
       "mujoco",
       "cli",
       "dataset_recorder",
+      "navigation",
       "poses",
       "random",
       "ros_gui",
