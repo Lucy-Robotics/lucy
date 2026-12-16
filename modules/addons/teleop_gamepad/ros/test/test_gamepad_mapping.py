@@ -5,6 +5,7 @@
 from lucy_teleop_gamepad.gamepad_mapping import command_from_axes
 from lucy_teleop_gamepad.gamepad_mapping import deadman_held
 from lucy_teleop_gamepad.gamepad_mapping import DriveLimits
+from lucy_teleop_gamepad.gamepad_mapping import speed_scale_valid
 from lucy_teleop_gamepad.gamepad_mapping import STOP
 import pytest
 
@@ -55,3 +56,21 @@ def test_the_deadman_is_held_only_while_rb_is_pressed():
 
 def test_a_gamepad_without_the_deadman_button_never_drives():
     assert not deadman_held([1, 1, 1], DriveLimits())
+
+
+def test_speed_scale_scales_the_speed_but_not_the_steering():
+    command = command_from_axes(_axes(1.0, 1.0), DriveLimits(speed_scale=0.25))
+    assert command.speed == pytest.approx(0.25)
+    assert command.steering_angle == pytest.approx(0.34)
+
+
+def test_a_speed_scale_outside_zero_to_one_is_clamped():
+    assert command_from_axes(_axes(1.0), DriveLimits(speed_scale=4.0)).speed == (
+        pytest.approx(1.0)
+    )
+    assert command_from_axes(_axes(1.0), DriveLimits(speed_scale=-1.0)) == STOP
+
+
+def test_only_a_speed_scale_from_zero_to_one_is_accepted():
+    assert speed_scale_valid(0.0) and speed_scale_valid(1.0)
+    assert not speed_scale_valid(-0.1) and not speed_scale_valid(1.1)
