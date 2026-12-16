@@ -22,6 +22,9 @@ panel_components:
   - type: wheel_drive
     params:
       state_topic: /sensors/core
-      odom_topic: /odom
+      # Same values as vesc.yaml.
+      speed_to_erpm_gain: 4614.0
+      servo_gain: -0.88
+      servo_offset: 0.5
       steering_topic: /sensors/servo_position_command
       battery_cells: 4

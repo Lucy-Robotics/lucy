@@ -4,7 +4,7 @@
  */
 
 import { useState } from 'react';
-import { Alert, Button, Card, Divider, Space, Typography, theme } from 'antd';
+import { Alert, Button, Card, Divider, Radio, Space, Typography, theme } from 'antd';
 import { RosConnectionAlert } from '@panel/Components/RosConnectionAlert.tsx';
 import { useTopic } from '@panel/hooks/useTopic.ts';
 import {
@@ -16,9 +16,13 @@ import { ControllerDrawing } from './ControllerDrawing.tsx';
 import { axisName, buttonName, controllerProfile, CONTROLLERS } from './controllers.ts';
 import { JOY_TOPIC, setControls, STATUS_TOPIC, type GamepadStatus } from './gamepadNode.ts';
 import { useBindingCapture } from './useBindingCapture.ts';
+import { useBrowserGamepad } from './useBrowserGamepad.ts';
 
 const { Title, Text } = Typography;
 const JOY_THROTTLE_MS = 50;
+const SOURCES = { car: 'Car gamepad (/joy)', browser: "This computer's gamepad" };
+const FOLLOWED = { car: 'the car gamepad', panel: 'the control panel' };
+type Source = keyof typeof SOURCES;
 
 interface Mapping {
     controller: string;
@@ -33,7 +37,8 @@ interface Notice {
 export default function GamepadPage() {
     const { token } = theme.useToken();
     const [status, setStatus] = useState<GamepadStatus | null>(null);
-    const [joy, setJoy] = useState<JoyState | null>(null);
+    const [carJoy, setCarJoy] = useState<JoyState | null>(null);
+    const [source, setSource] = useState<Source>('car');
     const [draft, setDraft] = useState<Mapping | null>(null);
     const [notice, setNotice] = useState<Notice | null>(null);
     const [saving, setSaving] = useState(false);
@@ -45,12 +50,17 @@ export default function GamepadPage() {
             setStatus(null);
         }
     }, true);
-    useTopic<JoyState>(JOY_TOPIC, 'sensor_msgs/msg/Joy', true, ({ axes, buttons }) => setJoy({ axes, buttons }),
+    useTopic<JoyState>(JOY_TOPIC, 'sensor_msgs/msg/Joy', true, ({ axes, buttons }) => setCarJoy({ axes, buttons }),
         false, JOY_THROTTLE_MS);
 
     const saved: Mapping | null = status?.controls ? { controller: status.controller, controls: status.controls } : null;
     const mapping = draft ?? saved;
     const profile = controllerProfile(mapping?.controller ?? 'xbox');
+    const browser = useBrowserGamepad(profile.id, source === 'browser');
+    const joy = source === 'car' ? carJoy : browser?.joy ?? null;
+    const noInput = source === 'car'
+        ? 'No /joy messages yet: plug the gamepad into the robot and press a button.'
+        : 'No gamepad on this computer yet: pair it, then press a button so the browser shows it.';
 
     const edit = (controls: Controls, message?: string) => {
         if (!mapping) return;
@@ -74,7 +84,7 @@ export default function GamepadPage() {
             return;
         }
         setDraft(null);
-        const switchedOff = status?.enabled ? ' Gamepad drive was switched off: switch it on again in the wheel drive card.' : '';
+        const switchedOff = status?.enabled ? ' Drive was switched off: switch it on again in the wheel drive card.' : '';
         setNotice({ type: 'success', text: `${next ? 'Saved.' : 'Defaults restored.'}${switchedOff}` });
     };
 
@@ -96,7 +106,7 @@ export default function GamepadPage() {
         <div style={{ height: '100%', overflowY: 'auto', padding: 16, boxSizing: 'border-box' }}>
             <RosConnectionAlert message="Connect to the ROS bridge to set up the gamepad." />
             <Title level={4}>Gamepad</Title>
-            <Text type="secondary">Editing never moves the robot. Saving switches gamepad drive off while it is on.</Text>
+            <Text type="secondary">Editing never moves the robot. Saving switches Drive off while it is on.</Text>
 
             <Divider orientation="left">Controller</Divider>
             <div role="radiogroup" aria-label="Controller" style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
@@ -120,10 +130,25 @@ export default function GamepadPage() {
             </div>
 
             <Divider orientation="left">Live</Divider>
+            <Radio.Group
+                aria-label="Gamepad source"
+                value={source}
+                onChange={(event) => setSource(event.target.value as Source)}
+                options={Object.entries(SOURCES).map(([value, label]) => ({ value, label }))}
+                style={{ marginBottom: 8 }}
+            />
+            <div>
+                <Text type="secondary">
+                    {status?.source ? `The robot follows ${FOLLOWED[status.source]}.` : 'No gamepad input reaches the robot.'}
+                </Text>
+            </div>
+            {source === 'browser' && browser && !browser.standard && (
+                <Alert type="warning" showIcon message={`${browser.id}: unknown layout, its raw indices are shown and bound.`} />
+            )}
             <div style={{ maxWidth: 420 }}>
                 <ControllerDrawing profile={profile} joy={joy} />
             </div>
-            {!joy && <Text type="secondary">No /joy messages yet: plug the gamepad into the robot and press a button.</Text>}
+            {!joy && <Text type="secondary">{noInput}</Text>}
 
             <Divider orientation="left">Bindings</Divider>
             {notice && <Alert type={notice.type} showIcon message={notice.text} style={{ marginBottom: 12 }} />}

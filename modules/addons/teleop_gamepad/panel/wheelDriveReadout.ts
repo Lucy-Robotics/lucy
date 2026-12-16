@@ -25,3 +25,5 @@ export function stringParam(params: Record<string, unknown>, key: string, fallba
     const value = params[key];
     return typeof value === 'string' && value ? value : fallback;
 }
+
+export const degrees = (radians: number) => `${((radians * 180) / Math.PI).toFixed(1)}°`;

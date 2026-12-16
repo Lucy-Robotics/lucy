@@ -4,31 +4,38 @@
  */
 
 import { useEffect, useState } from 'react';
-import { Card, Slider, Switch, Typography } from 'antd';
+import { Alert, Card, Slider, Switch, Typography } from 'antd';
 import type { RobotComponentProps } from '@panel/features/panelModules.ts';
 import { CONTROL_OFF_HINT, ReadOnlyHint } from '@panel/Components/ControlPage/ReadOnlyHint.tsx';
 import { useTopic } from '@panel/hooks/useTopic.ts';
 import { buttonName, controllerProfile } from './controllers.ts';
+import { DrivePad } from './DrivePad.tsx';
+import { DriveReading } from './DriveReading.tsx';
 import { setGamepadEnabled, setSpeedScale, STATUS_TOPIC, type GamepadStatus } from './gamepadNode.ts';
-import { batteryPercent, numberParam, steeringAngle, stringParam } from './wheelDriveReadout.ts';
+import { usePanelDrive } from './usePanelDrive.ts';
+import { useWheelReadouts } from './useWheelReadouts.ts';
+import { batteryPercent, degrees, numberParam } from './wheelDriveReadout.ts';
 
 const { Text } = Typography;
+const SOURCE_NAMES = { car: 'Gamepad on the car', panel: 'This panel' };
 
-function Reading({ label, value }: { label: string; value: string }) {
+function SwitchRow({ label, reason, ...props }: {
+    label: string; reason?: string; checked: boolean; disabled: boolean; onChange: (on: boolean) => void;
+}) {
     return (
-        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <Text type="secondary">{label}</Text>
-            <Text>{value}</Text>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text>{label}</Text>
+            <ReadOnlyHint reason={reason}>
+                <Switch aria-label={label} {...props} />
+            </ReadOnlyHint>
         </div>
     );
 }
 
 export function WheelDrive({ params, page: { isSending } }: RobotComponentProps) {
     const [status, setStatus] = useState<GamepadStatus | null>(null);
-    const [speed, setSpeed] = useState<number | null>(null);
-    const [servo, setServo] = useState<number | null>(null);
-    const [volts, setVolts] = useState<number | null>(null);
     const [scalePercent, setScalePercent] = useState<number | null>(null);
+    const [keyboardOn, setKeyboardOn] = useState(false);
 
     useTopic<{ data: string }>(STATUS_TOPIC, 'std_msgs/msg/String', true, (msg) => {
         try {
@@ -38,50 +45,41 @@ export function WheelDrive({ params, page: { isSending } }: RobotComponentProps)
             setStatus(null);
         }
     }, true);
-    useTopic<{ twist: { twist: { linear: { x: number } } } }>(
-        stringParam(params, 'odom_topic', '/odom'), 'nav_msgs/msg/Odometry', true,
-        (msg) => setSpeed(msg.twist.twist.linear.x),
-    );
-    useTopic<{ data: number }>(
-        stringParam(params, 'steering_topic', '/sensors/servo_position_command'), 'std_msgs/msg/Float64', true,
-        (msg) => setServo(msg.data),
-    );
-    useTopic<{ state: { voltage_input: number } }>(
-        stringParam(params, 'state_topic', '/sensors/core'), 'vesc_msgs/msg/VescStateStamped', true,
-        (msg) => setVolts(msg.state.voltage_input),
-    );
+    const { speed, volts, angle } = useWheelReadouts(params);
+    const allowed = isSending && !!status?.enabled;
+    const { pad, setPad, gamepad, command } = usePanelDrive(status, allowed, keyboardOn);
 
-    // Releasing control or leaving the page turns the gamepad off; another client's session is left alone.
+    // Releasing control or leaving the page turns drive off; another client's session is left alone.
     useEffect(() => {
         if (!isSending) return;
         return () => setGamepadEnabled(false);
     }, [isSending]);
 
-    const cells = numberParam(params, 'battery_cells', 3);
-    const angle = servo === null
-        ? null
-        : steeringAngle(servo, numberParam(params, 'servo_gain', -0.88), numberParam(params, 'servo_offset', 0.5));
     const percent = scalePercent ?? Math.round((status?.speed_scale ?? 1) * 100);
     const maxSpeed = status ? `${((status.max_speed * percent) / 100).toFixed(2)} m/s` : '-';
     const reason = isSending ? undefined : CONTROL_OFF_HINT;
     const deadman = status?.controls
         ? `${buttonName(controllerProfile(status.controller), status.controls.deadman)} ${status.deadman ? 'held' : 'released'}`
         : '-';
+    const cells = numberParam(params, 'battery_cells', 3);
 
     return (
         <Card size="small" title="Wheel drive">
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text>Gamepad</Text>
-                    <ReadOnlyHint reason={reason}>
-                        <Switch
-                            aria-label="Gamepad drive"
-                            checked={!!status?.enabled}
-                            disabled={!isSending || !status}
-                            onChange={setGamepadEnabled}
-                        />
-                    </ReadOnlyHint>
-                </div>
+                <SwitchRow
+                    label="Drive"
+                    reason={reason}
+                    checked={!!status?.enabled}
+                    disabled={!isSending || !status}
+                    onChange={setGamepadEnabled}
+                />
+                <SwitchRow
+                    label="Keyboard drive"
+                    reason={reason}
+                    checked={keyboardOn}
+                    disabled={!allowed}
+                    onChange={setKeyboardOn}
+                />
                 <Text>Max speed {percent} % ({maxSpeed})</Text>
                 <ReadOnlyHint reason={reason} block>
                     <Slider
@@ -94,13 +92,35 @@ export function WheelDrive({ params, page: { isSending } }: RobotComponentProps)
                         onChangeComplete={(value) => setSpeedScale(value / 100)}
                     />
                 </ReadOnlyHint>
-                <Reading label="Speed" value={speed === null ? '-' : `${speed.toFixed(2)} m/s`} />
-                <Reading label="Steering" value={angle === null ? '-' : `${((angle * 180) / Math.PI).toFixed(1)}°`} />
-                <Reading
+                <ReadOnlyHint reason={reason} block>
+                    <DrivePad disabled={!allowed} value={pad} onChange={setPad} />
+                </ReadOnlyHint>
+                <Text type="secondary" style={{ textAlign: 'center' }}>
+                    {allowed
+                        ? 'Drag the pad, or hold W A S D or the arrows with Keyboard drive on. Space stops.'
+                        : 'Switch Drive on to drive from here.'}
+                </Text>
+                {command && (
+                    <Text style={{ textAlign: 'center' }} aria-label="Command">
+                        Command {command.speed.toFixed(2)} m/s, {degrees(command.steering)}
+                    </Text>
+                )}
+                {gamepad && !gamepad.standard && (
+                    <Alert
+                        type="warning"
+                        showIcon
+                        message={`${gamepad.id}: unknown layout, its raw buttons are used. Check the bindings on the GAMEPAD page.`}
+                    />
+                )}
+                <DriveReading label="Speed" value={speed === null ? '-' : `${speed.toFixed(2)} m/s`} />
+                <DriveReading label="Steering" value={angle === null ? 'no command yet' : degrees(angle)} />
+                <DriveReading
                     label="Battery"
                     value={volts === null ? '-' : `${volts.toFixed(1)} V, ${batteryPercent(volts, cells)} %`}
                 />
-                <Reading label="Deadman" value={deadman} />
+                <DriveReading label="Computer gamepad" value={gamepad ? gamepad.id : 'none, press a button to wake it'} />
+                <DriveReading label="Following" value={status?.source ? SOURCE_NAMES[status.source] : '-'} />
+                <DriveReading label="Deadman" value={deadman} />
             </div>
         </Card>
     );

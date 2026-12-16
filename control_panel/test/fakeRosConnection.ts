@@ -52,6 +52,9 @@ export function fakeRosConnection() {
         published: (topic: string) => sent
             .filter((message) => message.op === 'publish' && message.topic === topic)
             .map((message) => message.msg!.data),
+        publishedMessages: (topic: string) => sent
+            .filter((message) => message.op === 'publish' && message.topic === topic)
+            .map((message) => message.msg as unknown),
         subscribeRequest: (topic: string) => sent.find((message) => message.op === 'subscribe' && message.topic === topic),
         serviceCalls: (service: string) => sent
             .filter((message) => message.op === 'call_service' && message.service === service)
