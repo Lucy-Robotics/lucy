@@ -3,8 +3,20 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import { lazy } from 'react';
+import { ControlOutlined } from '@ant-design/icons';
 import type { PanelModule } from '@panel/features/panelModules.ts';
 import { WheelDrive } from './WheelDrive.tsx';
 
-const teleopGamepad: PanelModule = { components: { wheel_drive: WheelDrive } };
-export default teleopGamepad;
+export default {
+    components: { wheel_drive: WheelDrive },
+    page: {
+        path: '/gamepad',
+        label: 'GAMEPAD',
+        icon: <ControlOutlined />,
+        component: lazy(() => import('./GamepadPage.tsx')),
+        removeScrollbars: false,
+        loadingLabel: 'LOADING GAMEPAD',
+        loadingDetail: 'Preparing the gamepad settings.',
+    },
+} satisfies PanelModule;

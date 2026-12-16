@@ -23,6 +23,7 @@ interface SentMessage {
     service?: string;
     msg?: { data: string };
     args?: Record<string, unknown>;
+    throttle_rate?: number;
 }
 
 type BridgeInternals = {
@@ -51,11 +52,15 @@ export function fakeRosConnection() {
         published: (topic: string) => sent
             .filter((message) => message.op === 'publish' && message.topic === topic)
             .map((message) => message.msg!.data),
+        subscribeRequest: (topic: string) => sent.find((message) => message.op === 'subscribe' && message.topic === topic),
         serviceCalls: (service: string) => sent
             .filter((message) => message.op === 'call_service' && message.service === service)
             .map((message) => message.args),
         receive: (topic: string, data: unknown) => act(async () => {
             ros.emit(topic, { data: typeof data === 'string' ? data : JSON.stringify(data) });
+        }),
+        receiveMessage: (topic: string, message: unknown) => act(async () => {
+            ros.emit(topic, message);
         }),
         setConnection: (status: ConnectionStatus) => act(async () => internals.setConnectionStatus(status)),
     };
