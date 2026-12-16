@@ -33,7 +33,6 @@ def _node(package: str, executable: str, config: str) -> Node:
 def generate_launch_description():
     return LaunchDescription(
         [
-            _node("joy_teleop", "joy_teleop", "joy_teleop.yaml"),
             _node("ackermann_mux", "ackermann_mux", "mux.yaml"),
             _node("vesc_ackermann", "ackermann_to_vesc_node", "vesc.yaml"),
             _node("vesc_driver", "vesc_driver_node", "vesc.yaml"),
