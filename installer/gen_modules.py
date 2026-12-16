@@ -29,7 +29,9 @@ END = "# <<< generated"
 SKIP_DIRS = {".git", ".pixi", "build", "install", "log", "node_modules"}
 DEFAULT_MODULES = Path("installer/default_modules.json")
 BASE_FEATURES = ["build", "panel", "dev", "launcher"]
+E2E_PLATFORMS = {"linux", "linux-arm", "macos", "windows"}
 FULL_ONLY_FEATURES = ["e2e"]
+TEST_ENVIRONMENTS = {"minimal-e2e": "minimal"}
 ENVIRONMENTS = {"minimal": ["cli"], "default": ["cli", "hardware"]}
 PROFILES = {"minimal": ["so_arm101_urdf"], "default": ["hardware"], "default_inmoov": ["inmoov_urdf", "hardware"]}
 SOLVE_GROUP = "lucy"
@@ -100,8 +102,8 @@ def load_manifests(root: Path) -> list[dict]:
         text = path.read_text(encoding="utf-8")
         data = tomllib.loads(text)
         when = data.get("when", {})
-        if set(data) - {"requires", "when", "pixi"} or any(set(t) - {"requires"} for t in when.values()):
-            raise SystemExit(f"{path}: a manifest holds only `requires = [...]`, [when.<module>] and [pixi...] tables")
+        if set(data) - {"requires", "when", "pixi", "e2e"} or any(set(t) - {"requires"} for t in when.values()):
+            raise SystemExit(f"{path}: a manifest holds only `requires = [...]`, [when.<module>], [e2e] and [pixi...] tables")
         parent = innermost(folder, folders)
         mine = sorted(d for d, m in owner.items() if m == mid)
         modules.append({
@@ -115,6 +117,7 @@ def load_manifests(root: Path) -> list[dict]:
             "packages": sorted(packages[d] for d in mine),
             "panel": (folder / "panel" / "index.tsx").is_file(),
             "pixi_feature": "pixi" in data,
+            "e2e": e2e_entry(root, folder, data.get("e2e")),
             "_path": path.relative_to(root).as_posix(),
             "_text": text,
         })
@@ -129,6 +132,19 @@ def load_manifests(root: Path) -> list[dict]:
         raise SystemExit(f"ROS packages outside every module: {orphans}. Move them into a module folder.")
     order = ["core", *TYPES.values()]
     return sorted(modules, key=lambda m: (order.index(m["module_type"]), m["id"]))
+
+
+def e2e_entry(root: Path, folder: Path, e2e: dict | None) -> dict | None:
+    if e2e is None:
+        return None
+    where = (folder / "module.toml").relative_to(root).as_posix()
+    platforms = e2e.get("platforms")
+    if set(e2e) != {"platforms"} or not platforms or set(platforms) - E2E_PLATFORMS:
+        raise SystemExit(f"{where}: [e2e] holds only `platforms`, a non-empty list of {sorted(E2E_PLATFORMS)}")
+    script = folder / "ci" / "e2e.sh"
+    if not script.is_file():
+        raise SystemExit(f"{where}: [e2e] needs the script {script.relative_to(root).as_posix()}")
+    return {"script": script.relative_to(root).as_posix(), "platforms": sorted(platforms)}
 
 
 def feature_block(module: dict) -> str:
@@ -155,8 +171,12 @@ def environments(modules: list[dict]) -> dict[str, list[str]]:
 def pixi_block(modules: list[dict]) -> str:
     parts = [feature_block(m) for m in modules if m["pixi_feature"]]
     env_lines = ["[environments]"]
-    for name, ids in environments(modules).items():
+    envs = environments(modules)
+    for name, ids in envs.items():
         features = ", ".join(f'"{f}"' for f in [*ids, *(FULL_ONLY_FEATURES if name == "full" else []), *BASE_FEATURES])
+        env_lines.append(f'{name} = {{ features = [{features}], solve-group = "{SOLVE_GROUP}" }}')
+    for name, base in TEST_ENVIRONMENTS.items():
+        features = ", ".join(f'"{f}"' for f in [*envs[base], *FULL_ONLY_FEATURES, *BASE_FEATURES])
         env_lines.append(f'{name} = {{ features = [{features}], solve-group = "{SOLVE_GROUP}" }}')
     return "\n".join([BEGIN, *parts, "\n".join(env_lines), END]) + "\n"
 

@@ -18,7 +18,8 @@
         "lucy_ros2_control"
       ],
       "panel": false,
-      "pixi_feature": true
+      "pixi_feature": true,
+      "e2e": null
     },
     {
       "id": "gazebo",
@@ -32,7 +33,15 @@
       "default": false,
       "packages": [],
       "panel": false,
-      "pixi_feature": true
+      "pixi_feature": true,
+      "e2e": {
+        "script": "modules/backends/gazebo/ci/e2e.sh",
+        "platforms": [
+          "linux",
+          "linux-arm",
+          "macos"
+        ]
+      }
     },
     {
       "id": "hardware",
@@ -46,7 +55,8 @@
       "default": false,
       "packages": [],
       "panel": false,
-      "pixi_feature": true
+      "pixi_feature": true,
+      "e2e": null
     },
     {
       "id": "arduino_mega",
@@ -64,7 +74,8 @@
       "default": false,
       "packages": [],
       "panel": false,
-      "pixi_feature": false
+      "pixi_feature": false,
+      "e2e": null
     },
     {
       "id": "host",
@@ -82,7 +93,8 @@
         "lucy_host"
       ],
       "panel": false,
-      "pixi_feature": false
+      "pixi_feature": false,
+      "e2e": null
     },
     {
       "id": "mcu_bridge",
@@ -100,7 +112,8 @@
         "lucy_mcu_bridge"
       ],
       "panel": false,
-      "pixi_feature": false
+      "pixi_feature": false,
+      "e2e": null
     },
     {
       "id": "rp2040",
@@ -121,7 +134,8 @@
         "lucy_rp2040"
       ],
       "panel": false,
-      "pixi_feature": false
+      "pixi_feature": false,
+      "e2e": null
     },
     {
       "id": "feetech",
@@ -137,7 +151,8 @@
       "default": false,
       "packages": [],
       "panel": false,
-      "pixi_feature": false
+      "pixi_feature": false,
+      "e2e": null
     },
     {
       "id": "pwm",
@@ -152,7 +167,8 @@
       "default": false,
       "packages": [],
       "panel": false,
-      "pixi_feature": false
+      "pixi_feature": false,
+      "e2e": null
     },
     {
       "id": "pwm-servo",
@@ -168,7 +184,8 @@
       "default": false,
       "packages": [],
       "panel": false,
-      "pixi_feature": false
+      "pixi_feature": false,
+      "e2e": null
     },
     {
       "id": "serial",
@@ -183,7 +200,8 @@
       "default": false,
       "packages": [],
       "panel": false,
-      "pixi_feature": false
+      "pixi_feature": false,
+      "e2e": null
     },
     {
       "id": "cli",
@@ -199,7 +217,8 @@
         "lucy_cli"
       ],
       "panel": false,
-      "pixi_feature": true
+      "pixi_feature": true,
+      "e2e": null
     },
     {
       "id": "poses",
@@ -213,7 +232,8 @@
       "default": true,
       "packages": [],
       "panel": true,
-      "pixi_feature": false
+      "pixi_feature": false,
+      "e2e": null
     },
     {
       "id": "random",
@@ -227,7 +247,8 @@
       "default": true,
       "packages": [],
       "panel": true,
-      "pixi_feature": false
+      "pixi_feature": false,
+      "e2e": null
     },
     {
       "id": "ros_gui",
@@ -241,7 +262,8 @@
       "default": false,
       "packages": [],
       "panel": false,
-      "pixi_feature": true
+      "pixi_feature": true,
+      "e2e": null
     },
     {
       "id": "sensors",
@@ -255,7 +277,8 @@
       "default": true,
       "packages": [],
       "panel": true,
-      "pixi_feature": false
+      "pixi_feature": false,
+      "e2e": null
     },
     {
       "id": "teleop_hand",
@@ -269,7 +292,8 @@
       "default": true,
       "packages": [],
       "panel": true,
-      "pixi_feature": false
+      "pixi_feature": false,
+      "e2e": null
     },
     {
       "id": "teleop_leader",
@@ -285,7 +309,8 @@
         "lucy_teleop"
       ],
       "panel": true,
-      "pixi_feature": false
+      "pixi_feature": false,
+      "e2e": null
     },
     {
       "id": "video_stream",
@@ -301,7 +326,8 @@
         "camera_ros"
       ],
       "panel": true,
-      "pixi_feature": true
+      "pixi_feature": true,
+      "e2e": null
     },
     {
       "id": "inmoov_i2_urdf",
@@ -321,7 +347,8 @@
         "inmoov_i2_urdf"
       ],
       "panel": false,
-      "pixi_feature": false
+      "pixi_feature": false,
+      "e2e": null
     },
     {
       "id": "inmoov_urdf",
@@ -341,7 +368,8 @@
         "inmoov_urdf"
       ],
       "panel": false,
-      "pixi_feature": false
+      "pixi_feature": false,
+      "e2e": null
     },
     {
       "id": "so_arm101_urdf",
@@ -361,7 +389,8 @@
         "so_arm101_urdf"
       ],
       "panel": false,
-      "pixi_feature": false
+      "pixi_feature": false,
+      "e2e": null
     }
   ],
   "environments": [

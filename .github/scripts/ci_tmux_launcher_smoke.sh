@@ -26,7 +26,7 @@ tmux start-server
 tmux kill-session -t "$TMUX_SESSION" 2>/dev/null || true
 tmux new-session -d -s "$TMUX_SESSION" -n Lucy 'sleep 300'
 
-pixi run -- python3 <<'PY'
+pixi run -e "$(python3 installer/module_selection.py env)" -- python3 <<'PY'
 import os
 
 os.chdir(os.environ["LUCY_WS_ROOT"])
@@ -40,7 +40,7 @@ load_workspace_env()
 
 core_cmd = (
     "ros2 launch lucy_bringup lucy.launch.py "
-    "robot_package:=inmoov_urdf backend:=emulator"
+    f"robot_package:={os.environ.get('LUCY_CI_ROBOT', 'inmoov_urdf')} backend:=emulator"
 )
 run_shell_command(_tmux_new_pixi_window("core", core_cmd, remain_on_exit=True))
 run_shell_command(
@@ -68,7 +68,7 @@ wait_for() {
 wait_for '[r]osbridge_websocket' 'rosbridge' 180
 wait_for '[v]ite' 'control panel (vite)' 180
 
-pixi run -- python3 <<'PY'
+pixi run -e "$(python3 installer/module_selection.py env)" -- python3 <<'PY'
 import os
 
 os.chdir(os.environ["LUCY_WS_ROOT"])

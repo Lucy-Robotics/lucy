@@ -88,7 +88,9 @@ def test_manifests_become_features_environments_and_modules_json(tmp_path):
     assert pixi["target"]["unix"]["activation"] == {"scripts": []}
     assert "stale" not in out["pixi.toml"] and "# keep me" in out["pixi.toml"]
     envs = pixi["environments"]
-    assert list(envs) == ["minimal", "default", "full"]
+    assert list(envs) == ["minimal", "default", "full", "minimal-e2e"]
+    minimal = envs["minimal"]["features"]
+    assert envs["minimal-e2e"]["features"] == [minimal[0], "e2e", *minimal[1:]]
     assert envs["minimal"]["features"][:2] == ["core", "build"]
     assert envs["default"]["features"][:3] == ["core", "hardware", "video_stream"]
     assert envs["full"]["features"][:3] == ["core", "gazebo", "hardware"]
@@ -102,7 +104,7 @@ def test_manifests_become_features_environments_and_modules_json(tmp_path):
     assert by_id["core"]["description"] == "The essential packages." and by_id["core"]["module_type"] == "core"
     assert by_id["teleop"] == {
         "id": "teleop", "name": "teleop", "description": "", "module_type": "addon", "requires": ["core", "gazebo"],
-        "when": {}, "default": True, "packages": [], "panel": True, "pixi_feature": False,
+        "when": {}, "default": True, "packages": [], "panel": True, "pixi_feature": False, "e2e": None,
     }
     assert by_id["arm"]["description"] == "An arm." and by_id["arm"]["module_type"] == "robot"
     assert by_id["arm"]["when"] == {"hardware": ["bridge"]}
@@ -139,6 +141,30 @@ def test_a_manifest_holds_only_requires_when_and_pixi_tables(tmp_path, manifest)
     repo = _repo(tmp_path)
     (repo / "modules" / "addons" / "teleop" / "module.toml").write_text(manifest)
     with pytest.raises(SystemExit, match="only"):
+        gen.outputs(repo)
+
+
+def test_a_module_e2e_is_the_script_in_its_ci_folder(tmp_path):
+    gen = _fixture_module()
+    repo = _repo(tmp_path)
+    (repo / "modules" / "backends" / "gazebo" / "module.toml").write_text('[e2e]\nplatforms = ["linux"]\n')
+    with pytest.raises(SystemExit, match="e2e.sh"):
+        gen.outputs(repo)
+    (repo / "modules" / "backends" / "gazebo" / "ci").mkdir()
+    (repo / "modules" / "backends" / "gazebo" / "ci" / "e2e.sh").write_text("true\n")
+    data = json.loads(gen.outputs(repo)[repo / gen.MODULES_JSON])
+    gazebo = next(m for m in data["modules"] if m["id"] == "gazebo")
+    assert gazebo["e2e"] == {"script": "modules/backends/gazebo/ci/e2e.sh", "platforms": ["linux"]}
+
+
+@pytest.mark.parametrize("table", ["[e2e]\n", '[e2e]\nplatforms = ["beos"]\n', '[e2e]\nplatforms = ["linux"]\nrun = "x"\n'])
+def test_an_e2e_table_names_known_platforms_only(tmp_path, table):
+    gen = _fixture_module()
+    repo = _repo(tmp_path)
+    (repo / "modules" / "backends" / "gazebo" / "ci").mkdir()
+    (repo / "modules" / "backends" / "gazebo" / "ci" / "e2e.sh").write_text("true\n")
+    (repo / "modules" / "backends" / "gazebo" / "module.toml").write_text(table)
+    with pytest.raises(SystemExit, match="platforms"):
         gen.outputs(repo)
 
 

@@ -1,6 +1,6 @@
-name: E2E
+name: E2E full
 
-# Full workspace on 4 platforms (install, build, colcon test, launch, TUI and panel E2E
+# Everything: the full Pixi environment on 4 platforms (install, build, colcon test, launch, TUI and panel E2E
 # with the emulator backend), headless Gazebo on Linux and the Windows installer end to end.
 # Runs on PRs only when they change the Pixi environment, since a relock changes every package at once;
 # e2e-nightly-prs.yml runs it each night on the open PRs to dev.
@@ -35,8 +35,63 @@ env:
   TEST_REF: ${{ github.event_name == 'schedule' && 'dev' || github.sha }}
 
 jobs:
+  changes:
+    name: Skip the nightly when dev's commit already passed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+      sha: ${{ steps.sha.outputs.sha }}
+      module_e2e: ${{ steps.plan.outputs.module_e2e }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TEST_REF }}
+
+      - name: Every module's E2E
+        id: plan
+        run: python3 .github/scripts/ci_e2e_plan.py --all
+
+      - name: Dev's commit
+        id: sha
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "sha=$(gh api "repos/${GITHUB_REPOSITORY}/commits/dev" --jq .sha)" >> "$GITHUB_OUTPUT"
+
+      # shortcut: GitHub evicts a cache unused for 7 days, so an idle dev reruns at most once a week.
+      - name: Marker of a nightly that passed on it
+        id: marker
+        if: github.event_name == 'schedule'
+        uses: actions/cache/restore@v4
+        with:
+          path: .nightly-e2e-passed
+          key: nightly-e2e-passed-${{ steps.sha.outputs.sha }}
+          lookup-only: true
+
+      - name: Run unless a nightly or a push run passed on it
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.sha.outputs.sha }}
+          MARKED: ${{ steps.marker.outputs.cache-hit }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != schedule ]; then echo run=true >> "$GITHUB_OUTPUT"; exit 0; fi
+          passed=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/e2e.yml/runs?branch=dev&status=success&head_sha=${SHA}" --jq .total_count)
+          if [ "$MARKED" = true ] || [ "$passed" -gt 0 ]; then
+            echo "dev ${SHA} already passed the E2E"
+            echo run=false >> "$GITHUB_OUTPUT"
+          else
+            echo run=true >> "$GITHUB_OUTPUT"
+          fi
+
   workspace:
     name: Workspace (${{ matrix.runner }})
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     strategy:
@@ -219,6 +274,8 @@ jobs:
 
   windows-installer:
     name: "Windows: install Lucy from scratch with Lucy.exe, then drive the control panel"
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: windows-latest
     timeout-minutes: 150
     env:
@@ -275,55 +332,26 @@ jobs:
           path: C:\lucy-installer-e2e
           if-no-files-found: ignore
 
-  gazebo:
-    name: "Linux: control panel E2E on headless Gazebo (SO101)"
+  modules:
+    needs: changes
+    if: needs.changes.outputs.run == 'true' && needs.changes.outputs.module_e2e != '[]'
+    uses: ./.github/workflows/e2e-modules.yml
+    with:
+      plan: ${{ needs.changes.outputs.module_e2e }}
+      ref: ${{ github.event_name == 'schedule' && 'dev' || github.sha }}
+
+  mark-tested:
+    name: Mark dev's commit as passed by the nightly
+    needs: [changes, workspace, windows-installer, modules]
+    if: >-
+      always() && github.event_name == 'schedule' && needs.changes.outputs.run == 'true'
+      && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      DEV: "false"
-      CI: "true"
-      PYTHONFAULTHANDLER: "1"
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5
+      - run: touch .nightly-e2e-passed
+
+      - uses: actions/cache/save@v4
         with:
-          ref: ${{ env.TEST_REF }}
-
-      - uses: prefix-dev/setup-pixi@v0.11.3
-        with:
-          pixi-version: v0.86.0
-          cache: true
-          environments: full
-          post-cleanup: false
-
-      # A GPU-less runner has no EGL vendor, so OGRE segfaults on the camera sensor without it.
-      - name: Mesa EGL for headless rendering
-        run: sudo apt-get update -qq && sudo apt-get install -y libegl-mesa0 libgl1-mesa-dri
-
-      - name: install.py (Pixi environment only)
-        run: python3 install.py --skip-build
-
-      - name: Firmware toolchain
-        run: pixi run -e full firmware-setup
-
-      - name: Build workspace (colcon)
-        timeout-minutes: 30
-        run: pixi run -e full build
-
-      - name: Install control panel (yarn)
-        timeout-minutes: 10
-        run: pixi run -e full panel-install
-
-      - name: Install the E2E browser
-        run: for i in 1 2 3; do pixi run -e full python -m playwright install --with-deps chromium && exit 0; sleep 30; done; exit 1
-
-      - name: Control panel E2E on headless Gazebo (SO101)
-        timeout-minutes: 15
-        run: pixi run -e full panel-e2e-test so_arm101_urdf backend:=gazebo headless:=true
-
-      - name: Upload the ROS logs of a failed run
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: ros-logs-gazebo
-          path: ~/.ros/log
-          if-no-files-found: ignore
+          path: .nightly-e2e-passed
+          key: nightly-e2e-passed-${{ needs.changes.outputs.sha }}

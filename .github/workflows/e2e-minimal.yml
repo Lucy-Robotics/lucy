@@ -1,0 +1,173 @@
+name: E2E minimal
+
+# Every PR, on 4 platforms: install.py with the modules the PR can break, from core, the addons and the
+# InMoov and SO101 robots (ci_e2e_plan.py), then the TUI and panel E2E on the emulator, and the E2E each
+# module it can break declares (e2e-modules.yml). The e2e.yml nightly tests everything.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-minimal-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: Modules the PR can break
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+      modules: ${{ steps.plan.outputs.modules }}
+      robots: ${{ steps.plan.outputs.robots }}
+      module_e2e: ${{ steps.plan.outputs.module_e2e }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Plan the E2E from the changed files
+        id: plan
+        shell: bash
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git diff --no-renames --name-only "origin/${BASE_REF}...HEAD" | python3 .github/scripts/ci_e2e_plan.py
+          else
+            python3 .github/scripts/ci_e2e_plan.py --all
+          fi
+
+  workspace:
+    name: Minimal (${{ matrix.runner }})
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            pixi_platform: linux-64
+          - runner: ubuntu-24.04-arm
+            pixi_platform: linux-aarch64
+          - runner: macos-latest
+            pixi_platform: osx-arm64
+          - runner: windows-latest
+            pixi_platform: win-64
+    env:
+      DEV: "false"
+      CI: "true"
+      PYTHONFAULTHANDLER: "1"
+      PIXI_ENV: minimal-e2e
+      MODULES: ${{ needs.plan.outputs.modules }}
+      ROBOTS: ${{ needs.plan.outputs.robots }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: v0.86.0
+          cache: ${{ matrix.pixi_platform != 'win-64' }}
+          run-install: ${{ matrix.pixi_platform != 'win-64' }}
+          environments: ${{ matrix.pixi_platform != 'win-64' && 'minimal-e2e' || '' }}
+          post-cleanup: false
+
+      - name: "Windows: install the Pixi environment, retrying dropped downloads"
+        if: matrix.pixi_platform == 'win-64'
+        timeout-minutes: 20
+        shell: bash
+        run: for i in 1 2 3; do pixi install --locked -e "$PIXI_ENV" && exit 0; sleep 30; done; exit 1
+
+      - name: Verify Pixi platform
+        shell: bash
+        run: |
+          got=$(pixi info --json | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('platform', ''))")
+          echo "pixi platform -> ${got} (expected ${{ matrix.pixi_platform }})"
+          if [ "${got}" != "${{ matrix.pixi_platform }}" ]; then
+            echo "::error::Pixi platform mismatch on ${{ matrix.runner }}"
+            exit 1
+          fi
+
+      - name: install.py with the planned modules
+        timeout-minutes: 30
+        shell: bash
+        env:
+          LUCY_PIXI_ENV: minimal-e2e
+        run: |
+          rm -f .env .env.local
+          python3 install.py --developer \
+            --modules "$MODULES"
+
+      - name: The install recorded the minimal-e2e environment
+        shell: bash
+        run: test "$(python3 installer/module_selection.py env)" = "$PIXI_ENV"
+
+      - name: ROS doctor
+        timeout-minutes: 5
+        shell: bash
+        run: pixi run -e "$PIXI_ENV" doctor
+
+      - name: Launch smoke test (headless)
+        shell: bash
+        run: bash launch_lucy.sh --headless python launcher/scripts/ros_doctor.py
+
+      - name: "Linux/macOS: install tmux"
+        if: runner.os != 'Windows'
+        shell: bash
+        run: command -v tmux || { [ "$RUNNER_OS" = macOS ] && brew install tmux || sudo apt-get install -y tmux; }
+
+      - name: "Linux/macOS: launcher tmux smoke"
+        if: runner.os != 'Windows'
+        timeout-minutes: 10
+        shell: bash
+        run: LUCY_CI_ROBOT="${ROBOTS%% *}" bash .github/scripts/ci_tmux_launcher_smoke.sh
+
+      - name: "Linux/macOS: core bringup graph checks"
+        if: runner.os != 'Windows'
+        timeout-minutes: 10
+        shell: bash
+        run: LUCY_CI_ROBOT="${ROBOTS%% *}" pixi run -e "$PIXI_ENV" core-bringup-test
+
+      - name: Install the E2E browser
+        shell: bash
+        run: for i in 1 2 3; do pixi run -e "$PIXI_ENV" python -m playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium && exit 0; sleep 30; done; exit 1
+
+      - name: "Windows: control panel E2E through the launcher commands, each planned robot (emulator)"
+        if: runner.os == 'Windows'
+        timeout-minutes: 30
+        shell: bash
+        run: |
+          status=0
+          for robot in $ROBOTS; do pixi run -e "$PIXI_ENV" panel-e2e-test "$robot" || status=1; done
+          exit $status
+
+      - name: "Linux/macOS: Lucy.py TUI, panel E2E on each planned robot (emulator)"
+        if: runner.os != 'Windows'
+        timeout-minutes: 25
+        shell: bash
+        run: |
+          rm -f .env
+          rm -rf "${XDG_STATE_HOME:-$HOME/.local/state}/lucy"
+          pixi run -e "$PIXI_ENV" tui-launch-test $ROBOTS
+
+      - name: Upload the ROS logs of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ros-logs-minimal-${{ matrix.pixi_platform }}
+          path: ~/.ros/log
+          if-no-files-found: ignore
+
+  modules:
+    needs: plan
+    if: needs.plan.outputs.module_e2e != '[]'
+    uses: ./.github/workflows/e2e-modules.yml
+    with:
+      plan: ${{ needs.plan.outputs.module_e2e }}
+      ref: ${{ github.sha }}

@@ -29,7 +29,7 @@ CONTROLLER_TIMEOUT_S = 180.0
 
 CORE_CMD = (
     "ros2 launch lucy_bringup lucy.launch.py "
-    "robot_package:=inmoov_urdf backend:=emulator"
+    f"robot_package:={os.environ.get('LUCY_CI_ROBOT', 'inmoov_urdf')} backend:=emulator"
 )
 
 
