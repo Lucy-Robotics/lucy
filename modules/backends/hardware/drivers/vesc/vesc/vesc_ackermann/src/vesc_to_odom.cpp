@@ -74,6 +74,9 @@ VescToOdom::VescToOdom(const rclcpp::NodeOptions & options)
     steering_to_servo_gain_ = get_parameter("steering_angle_to_servo_gain").get_value<double>();
     steering_to_servo_offset_ = get_parameter("steering_angle_to_servo_offset").get_value<double>();
     wheelbase_ = get_parameter("wheelbase").get_value<double>();
+    // [robocar] wheels taken as centred until the first servo command, so odometry and its TF start at boot.
+    last_servo_cmd_ = std::make_shared<Float64>();
+    last_servo_cmd_->data = steering_to_servo_offset_;
   }
 
   publish_tf_ = declare_parameter("publish_tf", publish_tf_);
