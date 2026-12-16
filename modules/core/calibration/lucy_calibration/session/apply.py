@@ -9,9 +9,9 @@ from lucy_calibration.rules import CalibrationError
 from lucy_calibration.rules import homing_offsets_by_actuator
 from lucy_calibration.rules import set_calibration_block
 from lucy_calibration.rules import validate_calibration
-from lucy_calibration.store.yaml_io import atomic_write_text
 from lucy_config_generator.limits import urdf_limits_from_config
 from lucy_config_generator.schema import validate_hardware_yaml
+from lucy_config_store.store.yaml_io import atomic_write_text
 import yaml
 
 from .constants import APPLIED

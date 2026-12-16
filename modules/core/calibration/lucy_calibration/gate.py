@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from lucy_calibration.store import ConfigStore
+from lucy_config_store.store import ConfigStore
 
 from .control_lock import ControlLock
 from .firmware_client import FirmwareBackend

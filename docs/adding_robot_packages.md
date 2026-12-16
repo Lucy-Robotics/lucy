@@ -12,7 +12,7 @@ Bringup lists every installed package with a `launch/control.launch.py` and a `d
 |------|---------|
 | `launch/control.launch.py` | Starts the control stack through `lucy_control_supervisor` |
 | `description/` | Xacro tree and meshes |
-| `config/control.launch.yaml` | `urdf_path`, `base_path` and, for the hardware backend, `bridge` (`linux` or `mcu_bridge`) |
+| `config/control.launch.yaml` | `urdf_path`, `base_path` and, for the hardware backend, `bridge` (`host` or `mcu_bridge`) |
 | `config/robot_definition.yaml` | Boards, actuators, sensors, cameras and firmware: the robot's wiring, without calibration |
 
 Recommended: `gazebo.launch.py`, `joint_preview.launch.py`, `rviz.launch.py`, an RViz config, `worlds/default.sdf`, a xacro smoke test and `docs/DEVELOPER.md`.
@@ -50,7 +50,7 @@ modules/robots/my_robot_urdf/
 
 **CMake:** install `launch`, `config`, `description`, `docs` and `worlds` to `share/<package>/`.
 
-**package.xml:** copy `so_arm101_urdf`'s. Keep `lucy_control_supervisor`, `lucy_calibration` and `lucy_config_generator` as `exec_depend`. Do **not** add `lucy_ros2_control` (dependency cycle).
+**package.xml:** copy `so_arm101_urdf`'s. Keep `lucy_control_supervisor`, `lucy_calibration`, `lucy_config_generator` and `lucy_config_store` as `exec_depend`. Do **not** add `lucy_ros2_control` (dependency cycle).
 
 ## 3. Steps
 

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from lucy_calibration.store import ConfigStore
+from lucy_config_store.store import ConfigStore
 
 
 def test_save_list_activate_delete(tmp_path: Path):

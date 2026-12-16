@@ -6,10 +6,10 @@ import json
 
 from conftest import Arm
 from lucy_calibration.identity import decide
-from lucy_calibration.sim_backend import SIM_SERIAL
 import pytest
 from session_support import code_of
 from session_support import sweep
+from sim_backend import SIM_SERIAL
 
 FOLLOWER = "FOLLOW1"
 
