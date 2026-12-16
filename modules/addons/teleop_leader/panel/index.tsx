@@ -11,6 +11,7 @@ import { MovableModal } from '@panel/Components/MovableModal.tsx';
 import { RobotStream } from '@panel/Services/api/robotStream.ts';
 import { RosService } from '@panel/Services/ros/ros.service.ts';
 import { subscribeTopic } from '@panel/Services/ros/subscribeTopic.ts';
+import { useTopic } from '@panel/hooks/useTopic.ts';
 import { LeaderBody, LeaderHeader } from './LeaderWindow.tsx';
 import { buildLeaderLook } from './leaderLook.ts';
 import { createPoseStore, railItem, type LeaderStatus } from './railItem.tsx';
@@ -24,22 +25,6 @@ const DELEGATION = 'teleop_leader';
 const DISPLAY_PERIOD_MS = 33;
 const FOLLOW_STEP_MS = 20;
 const REACHED_RAD = 0.3;
-
-
-function useTopic<T>(
-    name: string,
-    messageType: string,
-    active: boolean,
-    onMessage: (msg: T) => void,
-    { latched = false, throttleMs = 0 }: { latched?: boolean; throttleMs?: number } = {},
-) {
-    const handler = useRef(onMessage);
-    handler.current = onMessage;
-    useEffect(() => {
-        if (!active) return;
-        return subscribeTopic<T>(name, messageType, (msg) => handler.current(msg), { latched, throttleMs });
-    }, [name, messageType, active, latched, throttleMs]);
-}
 
 function setBool(name: string, data: boolean, onReply: (error: string) => void = () => {}) {
     const ros = RosService.getInstance().rosConnection;
