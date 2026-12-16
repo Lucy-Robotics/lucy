@@ -253,6 +253,13 @@ asio = "*"
 [feature.cli.dependencies]
 ros-jazzy-ros-gz-interfaces = "*"
 
+# --- navigation (modules/addons/navigation/module.toml) ---
+[feature.navigation.dependencies]
+ros-jazzy-nav2-bringup = "*"
+ros-jazzy-nav2-smac-planner = "*"
+ros-jazzy-nav2-regulated-pure-pursuit-controller = "*"
+ros-jazzy-slam-toolbox = "*"
+
 # --- ros_gui (modules/addons/ros_gui/module.toml) ---
 [feature.ros_gui.dependencies]
 ros-jazzy-rviz2 = "*"
@@ -293,6 +300,6 @@ ros-jazzy-joy-teleop = "*"
 [environments]
 minimal = { features = ["core", "cli", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 default = { features = ["core", "hardware", "cli", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
-full = { features = ["core", "gazebo", "hardware", "vesc", "cli", "ros_gui", "teleop_gamepad", "video_stream", "robocar_urdf", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
+full = { features = ["core", "gazebo", "hardware", "vesc", "cli", "navigation", "ros_gui", "teleop_gamepad", "video_stream", "robocar_urdf", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 minimal-e2e = { features = ["core", "cli", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 # <<< generated
