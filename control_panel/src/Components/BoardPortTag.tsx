@@ -8,14 +8,14 @@ import { Html } from '@react-three/drei';
 import { message } from 'antd';
 import * as THREE from 'three';
 
-export function copyPort(port: string): void {
+export function copyPort(port: string, onCopied: () => void): void {
     navigator.clipboard.writeText(port).then(
-        () => message.success({ content: `Copied ${port}`, key: 'board-port' }),
+        onCopied,
         () => message.error({ content: 'Could not copy the USB port', key: 'board-port' }),
     );
 }
 
-export const BoardPortTag: React.FC<{ board: THREE.Mesh; space: THREE.Object3D; port: string }> = ({ board, space, port }) => {
+export const BoardPortTag: React.FC<{ board: THREE.Mesh; space: THREE.Object3D; port: string; copied: boolean }> = ({ board, space, port, copied }) => {
     const position = useMemo(
         () => space.worldToLocal(new THREE.Box3().setFromObject(board).getCenter(new THREE.Vector3())),
         [board, space],
@@ -24,7 +24,7 @@ export const BoardPortTag: React.FC<{ board: THREE.Mesh; space: THREE.Object3D; 
         <Html position={position} center style={{ pointerEvents: 'none' }}>
             <div className="board-port-tag">
                 {port}
-                <span>click to copy</span>
+                <span>{copied ? 'copied!' : 'click to copy'}</span>
             </div>
         </Html>
     );
