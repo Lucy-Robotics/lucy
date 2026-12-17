@@ -70,6 +70,26 @@ export const Select: React.FC<SelectProps> = ({ options = [], onChange, ...rest 
     </select>
 );
 
+interface SegmentedProps {
+    options?: { value: string; label: React.ReactNode }[];
+    value?: string;
+    [key: string]: unknown;
+}
+
+export const Segmented = ({ options = [], value }: SegmentedProps) => (
+    <div>
+        {options.map((o) => (
+            <button key={o.value} data-selected={o.value === value}>
+                {o.label}
+            </button>
+        ))}
+    </div>
+);
+
+export const Modal: React.FC<PassthroughProps & { open?: boolean; title?: React.ReactNode }> = ({ open, title, children }) =>
+    open ? <div>{title}{children}</div> : null;
+export const Spin: React.FC = () => <span />;
+
 interface TableColumn {
     key?: string;
     dataIndex?: string;
