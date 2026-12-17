@@ -7,7 +7,7 @@ import React, { useState } from 'react';
 import { Button, Select, Typography, message } from 'antd';
 import type { PluggedArm } from './calibrationModel.ts';
 import { portChoices, type ArmRole } from './armCards.ts';
-import { armColor } from './armColor.ts';
+import { armColor } from '../../../Utils/armIdentity.ts';
 import { FindFollowerModal } from './FindFollowerModal.tsx';
 
 const { Text } = Typography;

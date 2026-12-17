@@ -61,7 +61,7 @@ import { createEffortHeatMap } from '../Utils/effortHeatMap';
 import { hasEffortFeedback } from '../Utils/robotCapabilities';
 import { LOAD_NOISE } from '../Utils/servoNoise';
 import { ControlModeHandler } from '../Services/ros/handlers/ControlMode.handler';
-import { armColor, isRealArmSerial } from '../features/hardwareConfiguration/calibration/armColor';
+import { isRealArmSerial } from '../Utils/armIdentity';
 import { useFollowerArm } from '../features/hardwareConfiguration/calibration/useFollowerArm';
 import type { JointControlState } from '../Constants/robotTypes';
 import {
@@ -525,7 +525,6 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     const { robot, loading, progress, error, reload } = useRobotModel();
     const followerArm = useFollowerArm();
     const followerSerial = followerArm?.serial;
-    const boardColor = armColor(followerSerial);
     const { isConnected } = useRosConnection();
     const realArmConnected = isConnected && isRealArmSerial(followerSerial);
     const jointAngles = useThrottledJointAngles(isConnected);
@@ -769,8 +768,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                     <RobotFKModel
                         robot={robot}
                         jointAngles={jointAngles}
-                        boardColor={boardColor}
-                        boardPort={realArmConnected ? followerArm?.port : undefined}
+                        arm={isConnected ? followerArm : undefined}
                         wireframe={wireframe}
                         selectedPartName={selectedPartName}
                         unselectedOpacity={unselectedOpacity}

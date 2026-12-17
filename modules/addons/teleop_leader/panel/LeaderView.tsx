@@ -12,7 +12,6 @@ import { isURDFJoint, isURDFLink, isURDFVisual } from '@panel/Utils/robotModel.u
 import { getMaterialState } from '@panel/Utils/robotMaterialState.ts';
 import { RobotFKModel } from '@panel/Components/RobotFKModel.tsx';
 import { useThemeColors3D } from '@panel/hooks/useThemeColors3D.ts';
-import { armColor } from '@panel/features/hardwareConfiguration/calibration/armColor.ts';
 import { parseMeshGlb } from '@panel/Services/meshes/parseMeshGlb.ts';
 import { ANGLE_NOISE_RAD, withinNoise } from '@panel/Utils/servoNoise.ts';
 import type { PoseStore } from './railItem.tsx';
@@ -129,8 +128,7 @@ function LeaderRobot({ store, serial, device }: { store: PoseStore; serial?: str
             jointAngles={NO_ANGLES}
             focusColor={focusColor}
             partsClickable={false}
-            boardColor={armColor(serial)}
-            boardPort={device || undefined}
+            arm={serial ? { serial, port: device ?? '' } : null}
         />
     );
 }

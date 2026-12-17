@@ -38,6 +38,7 @@ import { applyStyle, type PartStyle } from '../Utils/robotMaterialStyle';
 const NO_TEMPERATURES: ReadonlyMap<string, number> = new Map();
 import { getMaterialState, robotMaterialStates } from '../Utils/robotMaterialState';
 import { isBoard, isBoardMesh, paintBoard } from '../Utils/paintBoard';
+import { armColor, copyablePort, type ArmIdentity } from '../Utils/armIdentity';
 import { BoardPortTag, copyPort } from './BoardPortTag';
 
 
@@ -61,8 +62,7 @@ export interface RobotFKModelProps {
     motorTemperatures?: ReadonlyMap<string, number>;
     hoveredPartName?: string | null;
     partsClickable?: boolean;
-    boardColor?: string | null;
-    boardPort?: string;
+    arm?: ArmIdentity | null;
 }
 
 export const RobotFKModel: React.FC<RobotFKModelProps> = ({
@@ -81,9 +81,10 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
     motorTemperatures,
     hoveredPartName = null,
     partsClickable = true,
-    boardColor = null,
-    boardPort,
+    arm = null,
 }) => {
+    const boardColor = armColor(arm?.serial);
+    const boardPort = copyablePort(arm);
     const { gl, invalidate } = useThree();
     const displayedAnglesRef = useRef<Map<string, number>>(new Map());
     const motorMaterialByMesh = useMotorTemperatureMaterials(robot, heatMaterial ? motorTemperatures ?? NO_TEMPERATURES : undefined, wireframe);
