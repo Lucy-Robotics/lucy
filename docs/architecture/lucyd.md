@@ -202,9 +202,16 @@ while the daemon is unreachable.
 ## Limits of the POC
 
 - A lucyd killed with `SIGKILL` leaves its units running.
-- Only `core` (`rsp@`, `rosbridge@`, `config@`, `zenohd@`) and the `emulator` backend declare units. `emulator.robot@` starts
+- Only `core` (`rsp@`, `rosbridge@`, `config@`, `zenohd@`), the `emulator` and `hardware` backends and the robot modules declare units. `emulator.robot@` starts
   `emulator.urdf@` (URDF and `controllers.yaml` in `%t/%i`), `core.rsp@`, `emulator.control@` (`ros2_control_node` on
   `lucy_emulator_control/EmulatorSystem`, whose joints echo the clamped command) and `emulator.controllers@`.
-  The `gazebo` and `hardware` backends declare none yet.
+  The `gazebo` backend declares none yet.
+- `hardware.robot@<instance> <robot>` has the same shape as the emulator: `hardware.urdf@`, `core.rsp@`, `hardware.control@` (`ros2_control_node`, `LUCY_SHM_DIR` set) `hardware.controllers@` and `hardware.torque@` (`scripts/torque_gate.py`: Control Robot ON/OFF from `/lucy/active_client` writes 1.0/0.0 on the `torque_enable` controllers, on each change and each time a controller starts listening; off by default), no `lucy_bringup` or supervisor. `hardware.calibrated@` (`lucy_config_generator.require_calibrated`) fails while an enabled actuator has no physical limits, and `hardware.control@` requires it: while waiting for calibration `ros2_control` stays off, and the target stays up with the bridge and `hardware.calibration@` (control and controllers are `wants`). Applying a calibration restarts the robot target, which replays the oneshot. The firmware bridges are units of the robot module, one per board
+  (`so_arm101_urdf.bridge_linux_so_arm@`, `inmoov_urdf.bridge_rp2040_*@`), which `bridge_exec.py` resolves (serial from the
+  active hardware config) and execs. Start a robot through its own target, always with the robot argument:
+  `lucyctl start so_arm101_urdf.robot@so1 so_arm101_urdf`. `inmoov_i2_urdf` declares none yet: under lucyd its stack has no bridge.
+- The SHM segment of each ros2_control node is the file `%t/%i/shm/<node>.shm` (`LUCY_SHM_DIR`), not a `/dev/shm` object:
+  nodes of one instance never share a segment, and `.lucy/run` is on disk, not tmpfs. Without `LUCY_SHM_DIR` (launcher,
+  `lucy_bringup`) the POSIX name `/<node>.domain<ROS_DOMAIN_ID>` is unchanged.
 - A restart of `emulator.control@` does not run `emulator.controllers@` again: restart `emulator.robot@` instead.
 - The Windows build is compiled and linted, not run yet.

@@ -1,0 +1,124 @@
+# Copyright 2026 Lucy Robotics Team
+#
+# SPDX-License-Identifier: GPL-3.0-only
+
+"""
+Torque gate of the hardware backend, for a lucyd unit.
+
+``torque_gate.py <controllers.yaml>``: Control Robot ON (a client holds the control
+lock, published latched on ``/lucy/active_client``) writes 1.0 on every joint of each
+``torque_enable`` forward controller, OFF writes 0.0. Torque is off until a client
+takes control. The commands are published when the active client changes and each time
+a controller (re)starts listening, so a respawned controller gets the current state.
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+import sys
+from typing import Callable, Sequence
+
+from lucy_config_generator.controller_names import torque_enable_controllers
+
+ACTIVE_CLIENT_TOPIC = "/lucy/active_client"
+POLL_PERIOD_S = 0.5
+
+
+def torque_values(enabled: bool, joint_count: int) -> list[float]:
+    """Return one ``torque_enable`` command per joint: 1.0 when Control Robot is ON."""
+    return [1.0 if enabled else 0.0] * joint_count
+
+
+class TorqueGate:
+    """Decide when to write the torque commands, independent of ROS."""
+
+    def __init__(
+        self,
+        controllers: Sequence[tuple[str, int]],
+        publish: Callable[[str, list[float]], None],
+    ) -> None:
+        self._joints = dict(controllers)
+        self._publish = publish
+        self._listening = {name: False for name in self._joints}
+        self.enabled = False
+
+    def on_active_client(self, client_id: str) -> None:
+        """Follow the control lock: a non-empty client id means Control Robot ON."""
+        self.enabled = bool(client_id)
+        for name in self._joints:
+            self._write(name)
+
+    def on_subscribers(self, counts: dict[str, int]) -> None:
+        """Write the current state to each controller that just started listening."""
+        for name in self._joints:
+            listening = counts.get(name, 0) > 0
+            if listening and not self._listening[name]:
+                self._write(name)
+            self._listening[name] = listening
+
+    def _write(self, name: str) -> None:
+        self._publish(name, torque_values(self.enabled, self._joints[name]))
+
+
+def run(controllers_yaml: Path) -> int:
+    import rclpy
+    from rclpy.node import Node
+    from rclpy.qos import DurabilityPolicy
+    from rclpy.qos import QoSProfile
+    from rclpy.qos import ReliabilityPolicy
+    from std_msgs.msg import Float64MultiArray
+    from std_msgs.msg import String
+
+    controllers = torque_enable_controllers(controllers_yaml)
+    if not controllers:
+        print(f"no torque_enable controller in {controllers_yaml}", file=sys.stderr)
+        return 1
+
+    rclpy.init()
+    node = Node("lucy_torque_gate")
+    pubs = {
+        name: node.create_publisher(Float64MultiArray, f"/{name}/commands", 10)
+        for name, _count in controllers
+    }
+
+    def publish(name: str, values: list[float]) -> None:
+        msg = Float64MultiArray()
+        msg.data = values
+        pubs[name].publish(msg)
+        node.get_logger().info(f"{name}: torque {'ON' if values and values[0] else 'OFF'}")
+
+    gate = TorqueGate(controllers, publish)
+    latched = QoSProfile(
+        depth=1,
+        reliability=ReliabilityPolicy.RELIABLE,
+        durability=DurabilityPolicy.TRANSIENT_LOCAL,
+    )
+    node.create_subscription(
+        String, ACTIVE_CLIENT_TOPIC, lambda msg: gate.on_active_client(msg.data), latched
+    )
+    node.create_timer(
+        POLL_PERIOD_S,
+        lambda: gate.on_subscribers(
+            {name: pub.get_subscription_count() for name, pub in pubs.items()}
+        ),
+    )
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+    return 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("controllers_yaml", type=Path)
+    return run(parser.parse_args(argv).controllers_yaml)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
