@@ -12,6 +12,7 @@ import { LucyLoader } from '../../Components/LucyLoader.tsx';
 import { RosConnectionAlert } from '../../Components/RosConnectionAlert.tsx';
 import { CustomTitle } from '../../Components/CustomTitle.tsx';
 import { UNPARSED_VALIDATION_KEY, GENERAL_VALIDATION_KEY } from '../../Utils/hardwareConfigServerErrors.ts';
+import { rosBridgeWaitLabel } from '../../Utils/rosBridgeWaitLabel.ts';
 import { UI_CARD_SURFACE_STYLE, UI_PRIMARY_GREEN_BUTTON_STYLE } from '../../Constants/uiTheme.ts';
 import { HeaderHeightContext } from '../../contexts/HeaderHeightContext.ts';
 import { useRosConnection } from '../../hooks/useRosConnection.hook.ts';
@@ -165,9 +166,7 @@ const ConfigurationPage = () => {
                     label={
                         hw.loading
                             ? 'LOADING ROBOT CONFIGURATION'
-                            : isConnecting
-                              ? 'CONNECTING TO ROS BRIDGE'
-                              : 'WAITING FOR ROS BRIDGE'
+                            : rosBridgeWaitLabel(isConnecting)
                     }
                     connectButton={!hw.loading}
                     detail={
