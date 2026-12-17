@@ -17,7 +17,7 @@ const ROBOT_LABELS: Record<string, string> = {
 
 export const robotLabel = (robotPackage: string): string => ROBOT_LABELS[robotPackage] ?? robotPackage;
 
-// shortcut: the supply limit lives here until we decide where robot power limits belong.
+// shortcut: 5 A is the stock SO-101 supply, not the user's; derive it from the hardware the user declares once Lucy has its catalogue of supported hardware.
 const ROBOT_MAX_CURRENT_A: Record<string, number> = {
     so_arm101_urdf: 5,
 };
