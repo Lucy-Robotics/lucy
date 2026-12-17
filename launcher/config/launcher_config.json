@@ -134,7 +134,7 @@
       "readiness_stages": [
         {
           "label": "Building the panel",
-          "check": "bash scripts/instance_pgrep.sh -f '[v]ite (preview )?--port' >/dev/null 2>&1"
+          "check": "bash scripts/instance_pgrep.sh -f '[v]ite(/bin/vite\\.js)? (preview )?--port' >/dev/null 2>&1"
         },
         {
           "label": "Opening the panel port",
