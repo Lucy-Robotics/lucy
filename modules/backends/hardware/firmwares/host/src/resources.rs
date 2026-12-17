@@ -49,6 +49,10 @@ impl Resources {
         }
     }
 
+    pub fn update_adapter_list(&mut self) {
+        self.adapters = usb_port::list_adapters(self.config.target_vid, self.config.target_pid);
+    }
+
     /// Follow plugged and unplugged adapters: close a port that is gone, open the chosen one.
     pub fn refresh(&mut self) {
         self.adapters = usb_port::list_adapters(self.config.target_vid, self.config.target_pid);
