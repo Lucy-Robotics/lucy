@@ -266,7 +266,8 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
         var git = ShellEnv.Which("git");
         if (git != null && Directory.Exists(Path.Combine(Workspace.Root, ".git")))
         {
-            steps.Add((python.Path!, new[] { Path.Combine(Workspace.Root, "installer", "local_environment.py"), "restore" }, null));
+            var restore = Path.Combine(Workspace.Root, "installer", "local_environment.py");
+            if (File.Exists(restore)) steps.Add((python.Path!, new[] { restore, "restore" }, null));
             steps.Add((git, new[] { "-C", Workspace.Root, "pull", "--ff-only" }, null));
         }
         steps.Add((python.Path!, new[] { Workspace.InstallScript }, new Dictionary<string, string>(gitEnv)
