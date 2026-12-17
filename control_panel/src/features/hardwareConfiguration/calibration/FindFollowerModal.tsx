@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Button, Modal, Spin, Typography } from 'antd';
+import { Button, Modal, Spin, Typography, message } from 'antd';
 import { CalibrationHandler } from '../../../Services/ros/handlers/Calibration.handler.ts';
 import { nextFindStep, pluggedSerials, type FindStep } from './findFollower.ts';
 import type { ArmRole } from './armCards.ts';
@@ -21,6 +21,7 @@ export const FindFollowerModal: React.FC<{ open: boolean; onClose: () => void; r
     const [selecting, setSelecting] = useState(false);
     const [error, setError] = useState('');
     const before = useRef<string[] | null>(null);
+    const ports = useRef(new Map<string, string>());
     const findRef = useRef(find);
     findRef.current = find;
 
@@ -31,6 +32,7 @@ export const FindFollowerModal: React.FC<{ open: boolean; onClose: () => void; r
         setError('');
         return CalibrationHandler.subscribeStatus((status) => {
             const now = pluggedSerials(status);
+            status.adapters.forEach((a) => a.serial && ports.current.set(a.serial, a.port));
             if (before.current === null) {
                 before.current = now;
                 return;
@@ -50,6 +52,7 @@ export const FindFollowerModal: React.FC<{ open: boolean; onClose: () => void; r
         try {
             const result = await CalibrationHandler.command(role === 'leader' ? 'assign_leader' : 'select_adapter', serial);
             if (!result.success) throw new Error(result.message || result.error);
+            message.success({ content: `Saved ${ports.current.get(serial) ?? serial} as the ${role} port`, key: 'arm-port' });
             onClose();
         } catch (e) {
             setError(e instanceof Error ? e.message : String(e));
@@ -78,7 +81,7 @@ export const FindFollowerModal: React.FC<{ open: boolean; onClose: () => void; r
                 </>
             ) : find.step === 'replug' ? (
                 <Text>
-                    <Spin size="small" /> Found it. Plug the {role} back in.
+                    <Spin size="small" /> Found it: <Text code>{ports.current.get(find.serial) ?? find.serial}</Text>. Plug the {role} back in.
                 </Text>
             ) : (
                 <Text>
