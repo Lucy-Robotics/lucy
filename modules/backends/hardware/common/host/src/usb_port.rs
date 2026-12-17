@@ -108,7 +108,7 @@ pub struct Adapter {
 /// Every currently connected device matching `target_vid`/`target_pid`. Empty if the ports
 /// cannot be listed.
 pub fn list_adapters(target_vid: u16, target_pid: u16) -> Vec<Adapter> {
-    platform::available_ports(target_vid, target_pid)
+    let adapters = platform::available_ports(target_vid, target_pid)
         .unwrap_or_default()
         .into_iter()
         .filter_map(|port| match port.port_type {
@@ -122,6 +122,22 @@ pub fn list_adapters(target_vid: u16, target_pid: u16) -> Vec<Adapter> {
                 serial: serial_number,
             }),
             _ => None,
+        })
+        .collect();
+    without_dial_in_twins(adapters)
+}
+
+fn without_dial_in_twins(adapters: Vec<Adapter>) -> Vec<Adapter> {
+    let callouts: Vec<String> = adapters
+        .iter()
+        .filter_map(|a| a.port_name.strip_prefix("/dev/cu.").map(str::to_owned))
+        .collect();
+    adapters
+        .into_iter()
+        .filter(|a| {
+            !a.port_name
+                .strip_prefix("/dev/tty.")
+                .is_some_and(|name| callouts.iter().any(|c| c == name))
         })
         .collect()
 }
@@ -227,5 +243,39 @@ impl SerialChannel for UsbPort {
         let clear_buffer = self.config.clear_buffer;
         let result = self.port()?.clear(clear_buffer).map_err(io::Error::from);
         self.check(result)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn adapter(port: &str) -> Adapter {
+        Adapter {
+            port_name: port.to_string(),
+            serial: Some("5A46084034".to_string()),
+        }
+    }
+
+    #[test]
+    fn one_arm_on_macos_is_one_adapter_not_its_cu_and_tty_twins() {
+        let listed = vec![
+            adapter("/dev/cu.usbmodem5A460840341"),
+            adapter("/dev/tty.usbmodem5A460840341"),
+        ];
+        assert_eq!(
+            without_dial_in_twins(listed),
+            vec![adapter("/dev/cu.usbmodem5A460840341")]
+        );
+    }
+
+    #[test]
+    fn ports_without_a_twin_are_kept() {
+        let listed = vec![
+            adapter("/dev/ttyACM0"),
+            adapter("/dev/tty.usbmodem1"),
+            adapter("COM5"),
+        ];
+        assert_eq!(without_dial_in_twins(listed.clone()), listed);
     }
 }
