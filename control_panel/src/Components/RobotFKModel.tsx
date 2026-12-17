@@ -196,7 +196,7 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
         if (e.nativeEvent.detail > 1) return;
         e.stopPropagation();
         if (boardPort && isBoardMesh(robot, e.intersections[0]?.object)) {
-            copyPort(boardPort);
+            copyPort(boardPort, () => setBoardCopied(true));
             return;
         }
         const name = partNameOf(e.object);
@@ -213,6 +213,8 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
     useHoverGlow(robot, hoveredPartName, partNameOf, focusColor, gizmoUnderPointer);
     const groupRef = useRef<THREE.Group>(null);
     const [hoveredBoard, setHoveredBoard] = useState<THREE.Mesh | null>(null);
+    const [boardCopied, setBoardCopied] = useState(false);
+    useEffect(() => setBoardCopied(false), [hoveredBoard]);
     const handleMove = (e: ThreeEvent<PointerEvent>) => {
         handlePointerMove(e);
         const first = e.intersections[0]?.object;
@@ -237,7 +239,7 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
                 onPointerOut={handleOut}
             />
             {hoveredBoard && boardPort && groupRef.current && (
-                <BoardPortTag board={hoveredBoard} space={groupRef.current} port={boardPort} />
+                <BoardPortTag board={hoveredBoard} space={groupRef.current} port={boardPort} copied={boardCopied} />
             )}
         </group>
     );
