@@ -4,7 +4,7 @@ import tempfile
 
 
 SUPERVISOR_STAGE = "__supervisor__"
-_SUPERVISOR_DEFAULT_STEPS = 4
+SUPERVISOR_DEFAULT_STEPS = 4
 _WIN_PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 _WIN_STILL_ACTIVE = 259
 _WIN_ERROR_ACCESS_DENIED = 5
@@ -65,12 +65,12 @@ def read_supervisor_state(path_template):
     return data
 
 
-def supervisor_stage(base, path_template):
+def supervisor_stage(base, path_template, expected_steps=SUPERVISOR_DEFAULT_STEPS):
     data = read_supervisor_state(path_template)
     if data is None:
         return False, {
             "index": base,
-            "total": base + _SUPERVISOR_DEFAULT_STEPS,
+            "total": base + expected_steps,
             "label": _SUPERVISOR_WAITING,
         }
     state = data["state"]
@@ -81,7 +81,7 @@ def supervisor_stage(base, path_template):
         value = data.get(key)
         return value if isinstance(value, int) and value >= 0 else 0
 
-    total = _int("total") or _SUPERVISOR_DEFAULT_STEPS
+    total = _int("total") or expected_steps
     stage = {
         "index": base + min(_int("index"), total),
         "total": base + total,

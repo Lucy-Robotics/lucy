@@ -131,7 +131,16 @@
       "command": "pixi run panel-prod --port ${LUCY_LCP_PUBLISHED_HOST_PORT:-4004} --strictPort",
       "dev_command": "pixi run panel-dev --port ${LUCY_LCP_PUBLISHED_HOST_PORT:-4004} --strictPort",
       "command_win": "pixi run panel-prod --port 4004 --strictPort",
-      "readiness_check": "bash scripts/port_open.sh ${LUCY_LCP_PUBLISHED_HOST_PORT:-4004}",
+      "readiness_stages": [
+        {
+          "label": "Building the panel",
+          "check": "bash scripts/instance_pgrep.sh -f '[v]ite (preview )?--port' >/dev/null 2>&1"
+        },
+        {
+          "label": "Opening the panel port",
+          "check": "bash scripts/port_open.sh ${LUCY_LCP_PUBLISHED_HOST_PORT:-4004}"
+        }
+      ],
       "readiness_timeout": 300,
       "default_on": false
     },

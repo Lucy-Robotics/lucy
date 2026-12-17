@@ -8,7 +8,7 @@ from . import constants
 from .constants import LOADING_TIMEOUT, REPO_ROOT
 from .config import save_state
 from .shell import run_shell_command, _pane_exit_status
-from .supervisor_state import SUPERVISOR_STAGE, supervisor_stage
+from .supervisor_state import SUPERVISOR_DEFAULT_STEPS, SUPERVISOR_STAGE, supervisor_stage
 
 
 def _env_enabled(var_name):
@@ -94,6 +94,7 @@ class Package:
         self.readiness_check = data.get("readiness_check")
         self.exit_check = data.get("exit_check")
         self.readiness_stages = _readiness_stages(data.get("readiness_stages"))
+        self._supervisor_steps = SUPERVISOR_DEFAULT_STEPS
         self.readiness_timeout = data.get("readiness_timeout", LOADING_TIMEOUT)
         self.runs_on_vnc = data.get("runs_on_vnc", False)
         self.display_switch = data.get("display_switch", False)
@@ -182,15 +183,18 @@ class Package:
         than the single `&&` chain it replaces — the costly probes sit late in
         the list precisely because nothing reaches them until the cheap ones
         pass."""
+        labels = [label for label, _check in self.readiness_stages]
+        total = len(labels)
+        if SUPERVISOR_STAGE in labels:
+            total += self._supervisor_steps - 1
         for index, (label, check) in enumerate(self.readiness_stages):
             if label == SUPERVISOR_STAGE:
-                return supervisor_stage(index, check)
+                ready, stage = supervisor_stage(index, check, self._supervisor_steps)
+                if stage:
+                    self._supervisor_steps = stage["total"] - index
+                return ready, stage
             if not run_shell_command(check, capture_output=True):
-                return False, {
-                    "index": index + 1,
-                    "total": len(self.readiness_stages),
-                    "label": label,
-                }
+                return False, {"index": index + 1, "total": total, "label": label}
         return True, None
 
     def apply_status(self, status):
