@@ -307,3 +307,18 @@ def test_no_stage_matches_a_process_name_pgrep_cannot_see():
                 f"{stage['label']!r} greps {name!r} ({len(name)} chars) without -f; "
                 "pgrep can never match it"
             )
+
+
+def test_the_panel_server_stage_matches_vite_however_it_is_started():
+    panel = next(
+        p
+        for p in json.loads(DEFAULT_CONFIG_FILE.read_text())["packages"]
+        if p["id"] == "control_panel"
+    )
+    pattern = re.search(r"-f '([^']+)'", panel["readiness_stages"][0]["check"]).group(1)
+    serving = [
+        "node /repo/control_panel/node_modules/.bin/vite --port 4004 --strictPort",
+        "node /repo/control_panel/node_modules/vite/bin/vite.js preview --port 4004 --strictPort",
+    ]
+    assert all(re.search(pattern, cmd) for cmd in serving)
+    assert not re.search(pattern, "node /repo/node_modules/vite/bin/vite.js build")
