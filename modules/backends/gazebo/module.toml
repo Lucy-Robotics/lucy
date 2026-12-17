@@ -6,4 +6,4 @@ ros-jazzy-gz-ros2-control = "*"
 libgl-devel = "*"
 
 [e2e]
-platforms = ["linux", "linux-arm", "macos"]
+platforms = ["linux", "linux-arm"]

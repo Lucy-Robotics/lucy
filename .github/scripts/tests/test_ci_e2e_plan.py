@@ -57,4 +57,4 @@ def test_gazebo_runs_only_its_own_e2e_declared_in_its_folder():
         "modules": "core,gazebo,poses,so_arm101_urdf",
         "script": "modules/backends/gazebo/ci/e2e.sh",
     }
-    assert [job["runner"] for job in result["module_e2e"]] == ["ubuntu-latest", "ubuntu-24.04-arm", "macos-latest"]
+    assert [job["runner"] for job in result["module_e2e"]] == ["ubuntu-latest", "ubuntu-24.04-arm"]
