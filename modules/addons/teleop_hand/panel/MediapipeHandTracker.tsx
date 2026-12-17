@@ -3,20 +3,31 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { HAND_CONNECTIONS, Hands, type Results, type NormalizedLandmark, type Handedness } from "@mediapipe/hands";
+import { HAND_CONNECTIONS, Hands, type Results, type Handedness } from "@mediapipe/hands";
 import React, { useEffect, useMemo, useRef } from "react";
 import Webcam from "react-webcam";
 import { drawConnectors, drawLandmarks } from "@mediapipe/drawing_utils";
 import { ControlMode, controlModeForRobotPackage, HANDS_MODEL_CONFIG, MEDIAPIPE_HANDS_URL } from "./MediaPipe.ts";
 import { useActiveHardwareRos } from "@panel/contexts/ActiveHardwareRosContext.tsx";
+import { toPixelSpace, type Point3D } from "./geometry.ts";
+import { FINGER_JOINT_LIMITS, fingerFlex, THUMB_JOINT_LIMITS, type JointLimits } from "./fingerFlex.ts";
+import { clawOpenness } from "./clawPinch.ts";
 
 const UPDATE_HZ_S = 5;
 
-/** Claw control reads a single pinch; finger control tracks both hands. */
 function maxNumHandsFor(mode: ControlMode): number {
     return mode === ControlMode.Claw ? 1 : 2;
 }
 
+type FingerLandmarks = { names: string[], tip: number, dip: number, pip: number, mcp: number, limits: readonly JointLimits[] };
+
+const FINGERS: readonly FingerLandmarks[] = [
+    { names: ["i01.side.thumb_link_joint", "i02_side_ThumbMid_joint"], tip: 4, dip: 3, pip: 2, mcp: 1, limits: THUMB_JOINT_LIMITS },
+    { names: ["i01.side.index_link_joint", "i02_side_indexPhal_joint"], tip: 8, dip: 7, pip: 6, mcp: 5, limits: FINGER_JOINT_LIMITS },
+    { names: ["i01.side.majeure_link_joint", "i02_side_majeurePhal_joint"], tip: 12, dip: 11, pip: 10, mcp: 9, limits: FINGER_JOINT_LIMITS },
+    { names: ["i01.side.ringFinger_link_joint", "i02_side_ringFingerPhal_joint"], tip: 16, dip: 15, pip: 14, mcp: 13, limits: FINGER_JOINT_LIMITS },
+    { names: ["i01.side.pinky_link_joint", "i02_side_pinkyPhal_joint"], tip: 20, dip: 19, pip: 18, mcp: 17, limits: FINGER_JOINT_LIMITS },
+];
 
 interface MediapipeHandTrackerProps {
     width?: number;
@@ -31,56 +42,6 @@ const MediapipeHandTracker: React.FC<MediapipeHandTrackerProps> = ({
     moveRobotIndex,
     onAspectRatioChange
 }) => {
-    type Point3D = { x: number; y: number; z: number };
-    type Finger3D = { tip: Point3D, dip: Point3D, pip: Point3D, mcp: Point3D, wrist: Point3D, jointNames: string[] };
-    type Finger3DSample = { point1: Point3D, point2: Point3D, point3: Point3D };
-    type Finger3DIndex = { TIP: number, DIP: number, PIP: number, MCP: number }
-    // i1 (inmoov_urdf) and i2 (inmoov_i2_urdf) joint per finger; only the loaded robot has one, the other is a no-op.
-    type FingerIndex = { names: string[], idx: Finger3DIndex }
-
-    const Fingers: Array<FingerIndex> = [
-        {
-            names: ["i01.side.thumb_link_joint", "i02_side_ThumbMid_joint"], idx: {
-                TIP: 4,
-                DIP: 3,
-                PIP: 2,
-                MCP: 1
-            }
-        },
-        {
-            names: ["i01.side.index_link_joint", "i02_side_indexPhal_joint"], idx: {
-                TIP: 8,
-                DIP: 7,
-                PIP: 6,
-                MCP: 5
-            }
-        },
-        {
-            names: ["i01.side.majeure_link_joint", "i02_side_majeurePhal_joint"], idx: {
-                TIP: 12,
-                DIP: 11,
-                PIP: 10,
-                MCP: 9
-            }
-        },
-        {
-            names: ["i01.side.ringFinger_link_joint", "i02_side_ringFingerPhal_joint"], idx: {
-                TIP: 16,
-                DIP: 15,
-                PIP: 14,
-                MCP: 13
-            }
-        },
-        {
-            names: ["i01.side.pinky_link_joint", "i02_side_pinkyPhal_joint"], idx: {
-                TIP: 20,
-                DIP: 19,
-                PIP: 18,
-                MCP: 17
-            }
-        },
-    ]
-
     const videoConstraints = useMemo(
         () => (width || height ? { width, height } : undefined),
         [width, height]
@@ -134,141 +95,35 @@ const MediapipeHandTracker: React.FC<MediapipeHandTrackerProps> = ({
                 drawLandmarks(ctx, landmarks, { color: "#FF0000", lineWidth: 2 });
             }
         }
-        processHands(results.multiHandLandmarks, results.multiHandedness);
+
+        const pixelHands = (results.multiHandLandmarks ?? []).map((hand) => toPixelSpace(hand, videoWidth, videoHeight));
+        processHands(pixelHands, results.multiHandedness);
 
         ctx.restore();
     };
 
-    function processHands(hands: NormalizedLandmark[][], handedness: Handedness[]) {
+    function processHands(hands: Point3D[][], handedness: Handedness[]) {
+        if (hands.length === 0) return;
+
+        if (controlModeRef.current === ControlMode.Claw) {
+            moveRobotIndex(clawOpenness(hands[0]), "Jaw");
+            return;
+        }
+
         hands.forEach((hand, handIndex) => {
-            for (let i = 0; i < 5; i++) {
-
-                const label: string =
-                    handedness[handIndex].label === "Left"
-                        ? "leftHand"
-                        : "rightHand";
-
-                if (controlModeRef.current === ControlMode.Claw) {
-                    processClaw(hand);
-                    return;
-                }
-
-                processFinger({
-                    tip: hand[Fingers[i].idx.TIP],
-                    dip: hand[Fingers[i].idx.DIP],
-                    pip: hand[Fingers[i].idx.PIP],
-                    mcp: hand[Fingers[i].idx.MCP],
+            const side = handedness[handIndex]?.label === "Left" ? "leftHand" : "rightHand";
+            for (const finger of FINGERS) {
+                const flex = fingerFlex({
+                    tip: hand[finger.tip],
+                    dip: hand[finger.dip],
+                    pip: hand[finger.pip],
+                    mcp: hand[finger.mcp],
                     wrist: hand[0],
-                    jointNames: Fingers[i].names.map((name) => name.replace("side", label))
-                });
+                }, finger.limits);
+                finger.names.forEach((name) => moveRobotIndex(flex, name.replace("side", side)));
             }
         });
-    };
-
-    function processClaw(hand: NormalizedLandmark[]) {
-        const thumbTip = hand[4];
-        const fingerTips = [hand[8], hand[12], hand[16], hand[20]]; // index, middle, ring, pinky
-
-        const avgTip: Point3D = {
-            x: fingerTips.reduce((sum, p) => sum + p.x, 0) / fingerTips.length,
-            y: fingerTips.reduce((sum, p) => sum + p.y, 0) / fingerTips.length,
-            z: fingerTips.reduce((sum, p) => sum + p.z, 0) / fingerTips.length,
-        };
-
-        const pinchDistance = distance3D(thumbTip, avgTip);
-
-        // Normalize by hand size (wrist to middle-finger MCP) so pinch detection
-        // doesn't depend on how close the hand is to the camera
-        const handScale = distance3D(hand[0], hand[9]);
-        const normalizedDistance = handScale > 0 ? pinchDistance / handScale : 0;
-
-        const clawOpenness = clawPercentage(normalizedDistance);
-
-        moveRobotIndex(clawOpenness, `Jaw`);
     }
-
-    function distance3D(a: Point3D, b: Point3D): number {
-        return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
-    }
-
-    // Returns 0 (pinched/closed) to 1 (fully open) from a normalized thumb-to-fingers distance
-    function clawPercentage(normalizedDistance: number): number {
-        const pinchedLowerLimit = 0.15; // calibrate: value when thumb touches fingers
-        const openHigherLimit = 0.9;    // calibrate: value when hand is fully spread
-
-        const clamp = (value: number, min: number, max: number): number =>
-            Math.min(Math.max(value, min), max);
-
-        const clamped = clamp(normalizedDistance, pinchedLowerLimit, openHigherLimit);
-        return (clamped - pinchedLowerLimit) / (openHigherLimit - pinchedLowerLimit);
-    }
-
-    function processFinger(finger: Finger3D) {
-        const sample1: Finger3DSample = { point1: finger.tip, point2: finger.dip, point3: finger.pip };
-        const sample2: Finger3DSample = { point1: finger.dip, point2: finger.pip, point3: finger.mcp };
-        const sample3: Finger3DSample = { point1: finger.pip, point2: finger.mcp, point3: finger.wrist };
-
-        const angle1: number = angleBetweenPoints3D(sample1);
-        const angle2: number = angleBetweenPoints3D(sample2);
-        const angle3: number = angleBetweenPoints3D(sample3);
-        const flex: number = flexingPercentage(angle1, angle2, angle3);
-
-        finger.jointNames.forEach((name) => moveRobotIndex(flex, name));
-    };
-
-    // Returns a value between O (fully relaxed) and 1 (fully flexed) using the 3 joint angles in a finger
-    function flexingPercentage(angle1: number, angle2: number, angle3: number): number {
-        const fullRelaxedLowerLimit = 0.3;
-        const fullFlexedHigherLimit = 0.9;
-
-        const clamp = (value: number, min: number, max: number): number =>
-            Math.min(Math.max(value, min), max);
-
-        const toPercentage = (angle: number): number => {
-            const clamped = clamp(angle, fullRelaxedLowerLimit, fullFlexedHigherLimit);
-            return (clamped - fullRelaxedLowerLimit) /
-                (fullFlexedHigherLimit - fullRelaxedLowerLimit);
-        };
-
-        const percentage1 = toPercentage(angle1);
-        const percentage2 = toPercentage(angle2);
-        const percentage3 = toPercentage(angle3);
-
-        return (percentage1 + percentage2 + percentage3) / 3;
-    }
-
-    // Returns the angle of flexion (in radians) of a joint (= 3 3D points)
-    function angleBetweenPoints3D(
-        // a: Point3D,
-        // b: Point3D,
-        // c: Point3D
-        sample: Finger3DSample
-    ): number {
-        // Build vectors "BA" and "BC" for the math formula
-        const v1x = sample.point1.x - sample.point2.x;
-        const v1y = sample.point1.y - sample.point2.y;
-        const v1z = sample.point1.z - sample.point2.z;
-
-        const v2x = sample.point3.x - sample.point2.x;
-        const v2y = sample.point3.y - sample.point2.y;
-        const v2z = sample.point3.z - sample.point2.z;
-
-        // Dot product
-        const dot = v1x * v2x + v1y * v2y + v1z * v2z;
-
-        // Vector magnitudes
-        const mag1 = Math.hypot(v1x, v1y, v1z);
-        const mag2 = Math.hypot(v2x, v2y, v2z);
-
-        // Avoid division by zero
-        if (mag1 === 0 || mag2 === 0) return 0;
-
-        // Clamp for numerical stability
-        const cosTheta = Math.min(1, Math.max(-1, dot / (mag1 * mag2)));
-
-        // Angle in radians, substracted to PI to get the internal angle of the joint bending
-        return Math.PI - Math.acos(cosTheta);
-    };
 
     useEffect(() => {
         let cancelled = false;
