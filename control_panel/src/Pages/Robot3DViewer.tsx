@@ -567,6 +567,9 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     const efforts = useChangedJointReadings(subscribeToJointLoads, isConnected && readEfforts, 10, LOAD_NOISE);
     const heatMap = useMemo(createEffortHeatMap, []);
     useEffect(() => () => heatMap.material.dispose(), [heatMap]);
+    const unfoundMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.7, metalness: 0 }), []);
+    useEffect(() => () => unfoundMaterial.dispose(), [unfoundMaterial]);
+    const showUnfound = !loading && followerArm === undefined;
     const [orthographic, setOrthographic] = usePersistentBoolean(STORAGE_KEY_ORTHOGRAPHIC);
     const [viewRequest, setViewRequest] = useState<ViewRequest | null>(null);
     const [settingsRef, settingsHeight] = useMeasuredHeight<HTMLDivElement>(isFullyCollapsed);
@@ -779,7 +782,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                         partsClickable={effectiveControlOn}
                         actuatedJointNames={actuatedJointNames}
                         overheatedJointNames={motorOverheat?.trippedJoints}
-                        heatMaterial={heatMapOn ? heatMap.material : undefined}
+                        heatMaterial={heatMapOn ? heatMap.material : showUnfound ? unfoundMaterial : undefined}
                         motorTemperatures={heatMapOn ? motorOverheat?.temperatures : undefined}
                     />
                 )}
