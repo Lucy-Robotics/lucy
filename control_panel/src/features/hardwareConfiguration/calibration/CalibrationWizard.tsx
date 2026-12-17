@@ -217,7 +217,7 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
                                 )}
                                 <ArmCards arms={status.arms} joints={status.joints} />
                             </div>
-                            <CalibrationRobotPreview robot={robot} loading={robotLoading} />
+                            <CalibrationRobotPreview robot={robot} loading={robotLoading} role={leader ? 'leader' : 'follower'} />
                         </div>
                     </div>
                     <WizardFooter
@@ -257,7 +257,7 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
                                 />
                                 <ArmCards arms={status.arms.filter((arm) => arm.open)} joints={status.joints} />
                             </div>
-                            <CalibrationRobotPreview robot={robot} loading={robotLoading} />
+                            <CalibrationRobotPreview robot={robot} loading={robotLoading} role={leader ? 'leader' : 'follower'} />
                         </div>
                     </div>
                     <WizardFooter
@@ -304,7 +304,7 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
                                     </>
                                 )}
                             </div>
-                            <CalibrationRobotPreview robot={robot} loading={robotLoading} demoJoint={joint.name} />
+                            <CalibrationRobotPreview robot={robot} loading={robotLoading} role={leader ? 'leader' : 'follower'} demoJoint={joint.name} />
                         </div>
                     </div>
                     <WizardFooter
