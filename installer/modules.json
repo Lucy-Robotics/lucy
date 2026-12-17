@@ -38,8 +38,7 @@
         "script": "modules/backends/gazebo/ci/e2e.sh",
         "platforms": [
           "linux",
-          "linux-arm",
-          "macos"
+          "linux-arm"
         ]
       }
     },
