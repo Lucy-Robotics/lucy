@@ -28,6 +28,16 @@ on:
         required: false
         type: boolean
         default: false
+      all_platforms:
+        description: scan every platform, not only linux-64
+        required: false
+        type: boolean
+        default: true
+      ref:
+        description: branch to scan, the triggering ref when empty
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -43,22 +53,25 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: linux-64
-            runner: ubuntu-latest
-          - platform: linux-aarch64
-            runner: ubuntu-24.04-arm
-          - platform: osx-64
-            runner: macos-15-intel
-          - platform: osx-arm64
-            runner: macos-latest
-          - platform: win-64
-            runner: windows-latest
+        include: >-
+          ${{ fromJSON(inputs.all_platforms && '[
+          {"platform": "linux-64", "runner": "ubuntu-latest"},
+          {"platform": "linux-aarch64", "runner": "ubuntu-24.04-arm"},
+          {"platform": "osx-64", "runner": "macos-15-intel"},
+          {"platform": "osx-arm64", "runner": "macos-latest"},
+          {"platform": "win-64", "runner": "windows-latest"}
+          ]' || '[{"platform": "linux-64", "runner": "ubuntu-latest"}]') }}
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Scanned commit
+        id: head
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
@@ -115,6 +128,8 @@ jobs:
         with:
           sarif_file: grype.sarif
           category: pixi-${{ matrix.platform }}
+          ref: ${{ inputs.ref && format('refs/heads/{0}', inputs.ref) || github.ref }}
+          sha: ${{ steps.head.outputs.sha }}
 
   all-platforms:
     name: All platforms scanned
