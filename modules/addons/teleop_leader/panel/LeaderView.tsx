@@ -10,6 +10,8 @@ import { OrbitControls } from '@react-three/drei';
 import { useRobotModel } from '@panel/hooks/useRobotModel.ts';
 import { isURDFJoint, isURDFLink, isURDFVisual } from '@panel/Utils/robotModel.utils';
 import { getMaterialState } from '@panel/Utils/robotMaterialState.ts';
+import { paintBoard } from '@panel/Utils/paintBoard.ts';
+import { armColor } from '@panel/features/hardwareConfiguration/calibration/armColor.ts';
 import { parseMeshGlb } from '@panel/Services/meshes/parseMeshGlb.ts';
 import { ANGLE_NOISE_RAD, withinNoise } from '@panel/Utils/servoNoise.ts';
 import type { PoseStore } from './railItem.tsx';
@@ -68,7 +70,7 @@ function dressAsLeader(robot: THREE.Object3D, meshes: LeaderMeshes): string | nu
     return triggerJoint;
 }
 
-function LeaderRobot({ store }: { store: PoseStore }) {
+function LeaderRobot({ store, serial }: { store: PoseStore; serial?: string }) {
     const { robot, loading } = useRobotModel();
     const invalidate = useThree((state) => state.invalidate);
     const [meshes, setMeshes] = useState<LeaderMeshes | null | undefined>(undefined);
@@ -117,10 +119,15 @@ function LeaderRobot({ store }: { store: PoseStore }) {
         if (latest) show(latest);
         return store.subscribe(show);
     }, [leader, store, invalidate]);
+    useEffect(() => {
+        if (!leader) return;
+        paintBoard(leader.model, armColor(serial));
+        invalidate();
+    }, [leader, serial, invalidate]);
     return leader && <primitive object={leader.model} rotation={[-Math.PI / 2, 0, 0]} />;
 }
 
-export default function LeaderView({ store }: { store: PoseStore }) {
+export default function LeaderView({ store, serial }: { store: PoseStore; serial?: string }) {
     return (
         <Canvas
             frameloop="demand"
@@ -129,7 +136,7 @@ export default function LeaderView({ store }: { store: PoseStore }) {
         >
             <ambientLight intensity={0.8} />
             <directionalLight position={[3, 4, 2]} intensity={1} />
-            <LeaderRobot store={store} />
+            <LeaderRobot store={store} serial={serial} />
             <OrbitControls makeDefault target={[0, 0.15, 0]} />
         </Canvas>
     );

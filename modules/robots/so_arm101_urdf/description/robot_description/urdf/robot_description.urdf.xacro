@@ -17,6 +17,9 @@
   <material name="sts3215">
     <color rgba="0.1 0.1 0.1 1.0"/>
   </material>
+  <material name="board">
+    <color rgba="0.35 0.35 0.35 1.0"/>
+  </material>
 
   <link name="base_link"/>
   <joint name="base_link_to_base" type="fixed">
@@ -76,7 +79,7 @@
       <geometry>
         <mesh filename="${mesh_dir}/waveshare_mounting_plate_so101_v2.stl"/>
       </geometry>
-      <material name="3d_printed"/>
+      <material name="board"/>
     </visual>
     <collision>
       <origin xyz="0.0205915 0.0467435 0.0798817" rpy="1.5708 -1.21716e-14 2.33147e-15"/>

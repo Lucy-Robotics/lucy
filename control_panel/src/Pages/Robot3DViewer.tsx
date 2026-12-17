@@ -61,6 +61,8 @@ import { createEffortHeatMap } from '../Utils/effortHeatMap';
 import { hasEffortFeedback } from '../Utils/robotCapabilities';
 import { LOAD_NOISE } from '../Utils/servoNoise';
 import { ControlModeHandler } from '../Services/ros/handlers/ControlMode.handler';
+import { armColor } from '../features/hardwareConfiguration/calibration/armColor';
+import { useFollowerSerial } from '../features/hardwareConfiguration/calibration/useFollowerSerial';
 import type { JointControlState } from '../Constants/robotTypes';
 import {
     UI_TEXT_PRIMARY_ON_DARK,
@@ -521,6 +523,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     isHandsOn = false,
 }) => {
     const { robot, loading, progress, error, reload } = useRobotModel();
+    const boardColor = armColor(useFollowerSerial());
     const { isConnected } = useRosConnection();
     const jointAngles = useThrottledJointAngles(isConnected);
     const themeColors = useThemeColors3D();
@@ -759,6 +762,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                     <RobotFKModel
                         robot={robot}
                         jointAngles={jointAngles}
+                        boardColor={boardColor}
                         wireframe={wireframe}
                         selectedPartName={selectedPartName}
                         unselectedOpacity={unselectedOpacity}
