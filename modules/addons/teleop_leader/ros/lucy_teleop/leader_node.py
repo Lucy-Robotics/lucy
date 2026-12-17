@@ -64,6 +64,7 @@ class LeaderTeleop(Node):
         self._enabled = False
         self._arm: LeaderArm | None = None
         self._device = ""
+        self._serial = ""
         self._calibrated: bool | None = None
         self._missed = 0
         self._message = ""
@@ -83,6 +84,7 @@ class LeaderTeleop(Node):
         status = {
             "enabled": self._enabled,
             "device": self._device,
+            "serial": self._serial,
             "calibrated": self._calibrated,
             "reading": self._arm is not None,
             "available": self._available,
@@ -132,9 +134,10 @@ class LeaderTeleop(Node):
         except (OSError, yaml.YAMLError) as e:
             self._switch_off(f"cannot read {self._bindings}: {e}", problem=True)
             return
-        device, reason = find_leader(list_ports.comports(), follower_serials(bindings))
+        ports = list_ports.comports()
+        device, reason = find_leader(ports, follower_serials(bindings))
         if device is None:
-            self._device, self._calibrated = "", None
+            self._device, self._serial, self._calibrated = "", "", None
             self._say(reason, problem="plugged in:" in reason)
             return
         try:
@@ -147,6 +150,9 @@ class LeaderTeleop(Node):
             )
             return
         self._device = device
+        self._serial = next(
+            (p.serial_number or "" for p in ports if p.device == device), ""
+        )
         self._calibrated = calibrated if ready else None
         if not calibrated:
             arm.close()
@@ -209,7 +215,7 @@ class LeaderTeleop(Node):
         if len(ticks) < len(self._joints):
             self._missed += 1
             if self._missed >= MAX_MISSED_READS:
-                self._device, self._calibrated = "", None
+                self._device, self._serial, self._calibrated = "", "", None
                 self._switch_off("leader arm lost: plug it back in", problem=True)
             return
         self._missed = 0

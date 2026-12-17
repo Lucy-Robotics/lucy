@@ -10,6 +10,7 @@ export const NOT_RUNNING_HINT = 'The leader node is not running: start Core';
 export interface LeaderStatus {
     enabled: boolean;
     device: string;
+    serial?: string;
     calibrated: boolean | null;
     reading: boolean;
     /** A leader arm is plugged in, found while the node was off. */
