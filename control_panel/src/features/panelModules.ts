@@ -4,6 +4,7 @@
  */
 
 import type { ComponentType, ReactNode } from 'react';
+import type { URDFRobot } from 'urdf-loader';
 import type { RailItem } from '../Components/ControlPage/CommandRail.tsx';
 import type { JointControlState } from '../Constants/robotTypes.ts';
 
@@ -46,6 +47,13 @@ export interface ModulePage {
     loadingDetail: string;
 }
 
+export type ArmLookRole = 'leader';
+
+export interface ArmLook {
+    model: URDFRobot;
+    triggerJoint: string | null;
+}
+
 /** Default export of `modules/addons/<name>/panel/index.tsx`. */
 export interface PanelModule {
     /**
@@ -54,6 +62,8 @@ export interface PanelModule {
      */
     useWindow?: (page: ControlPage) => ModuleWindow;
     page?: ModulePage;
+    /** How an arm with this role looks: a copy of the robot model with its own parts. */
+    armLooks?: Partial<Record<ArmLookRole, (robot: URDFRobot) => Promise<ArmLook | null>>>;
 }
 
 // A missing module folder is simply not in the build. Core never imports a module any other way.
@@ -65,6 +75,10 @@ const MODULES = Object.values(import.meta.glob<PanelModule>(
 const WINDOW_MODULES = MODULES.filter((module): module is Required<Pick<PanelModule, 'useWindow'>> => !!module.useWindow);
 
 export const MODULE_PAGES = MODULES.flatMap(({ page }) => page ?? []);
+
+export function armLookBuilder(role: ArmLookRole) {
+    return MODULES.find((module) => module.armLooks?.[role])?.armLooks?.[role];
+}
 
 export function useModuleWindows(page: ControlPage) {
     return WINDOW_MODULES.map((module) => module.useWindow(page));
