@@ -1,5 +1,10 @@
 # Lucy
 
+[![CI: dev](https://github.com/Lucy-Robotics/lucy/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Lucy-Robotics/lucy/actions/workflows/ci.yml?query=branch%3Adev)
+[![CI: master](https://github.com/Lucy-Robotics/lucy/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Lucy-Robotics/lucy/actions/workflows/ci.yml?query=branch%3Amaster)
+[![E2E](https://github.com/Lucy-Robotics/lucy/actions/workflows/e2e.yml/badge.svg?branch=dev)](https://github.com/Lucy-Robotics/lucy/actions/workflows/e2e.yml?query=branch%3Adev)
+[![Security](https://github.com/Lucy-Robotics/lucy/actions/workflows/security.yml/badge.svg?branch=dev)](https://github.com/Lucy-Robotics/lucy/actions/workflows/security.yml?query=branch%3Adev)
+[![codecov](https://codecov.io/gh/Lucy-Robotics/lucy/branch/master/graph/badge.svg)](https://codecov.io/gh/Lucy-Robotics/lucy)
 [![release](https://img.shields.io/github/v/release/Lucy-Robotics/lucy)](https://github.com/Lucy-Robotics/lucy/releases)
 [![license](https://img.shields.io/github/license/Lucy-Robotics/lucy)](LICENSE)
 [![Discord](https://img.shields.io/discord/1272611839775084564?label=Discord&logo=discord&logoColor=white&color=5865F2)](https://discord.com/invite/g4KNZ3eeBd)
@@ -12,7 +17,7 @@ Robot control for the InMoov humanoid and the SO-ARM101 arm, on ROS 2 Jazzy. ROS
 |-------------|-------|-------|---------|
 | [Git](https://git-scm.com/downloads) | ✓ | ✓ | ✓ (installed by Lucy.exe) |
 | [Python 3](https://www.python.org/downloads/) | ✓ | ✓ | ✓ (installed by Lucy.exe) |
-| [Pixi](https://pixi.prefix.dev/latest/installation/) **≥ 0.78** (installed by `install.py` if missing) | ✓ | ✓ | ✓ |
+| [Pixi](https://pixi.prefix.dev/latest/installation/) **≥ 0.85** (installed by `install.py` if missing) | ✓ | ✓ | ✓ |
 | **tmux** (installed by `install.py` with `pixi global install tmux` if missing) | ✓ | ✓ | not used |
 
 ROS packages are installed by Pixi into `.pixi/`. Do not use `rosdep` (see [docs/pixi_setup.md](docs/pixi_setup.md)).

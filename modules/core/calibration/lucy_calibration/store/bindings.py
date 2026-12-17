@@ -33,6 +33,9 @@ class ConfigStoreBindingsMixin:
         }
         self._write_bindings(bindings)
 
+    def bound_adapters(self) -> list[str]:
+        return list(self.read_bindings().get("adapters") or {})
+
     def selected_adapter(self) -> str:
         """Return the adapter chosen when several are connected, or ''."""
         return str(self.read_bindings().get("selected_adapter") or "")

@@ -5,8 +5,8 @@ from __future__ import annotations
 from .constants import IDLE
 from .constants import SessionError
 from .constants import TEMPLATE_PRESET
+from ..identity import stored_calibration_problem
 from ..identity import valid_serial
-from ..rules import TICKS_PER_TURN
 
 
 class SessionIdleCommandsMixin:
@@ -42,18 +42,10 @@ class SessionIdleCommandsMixin:
             record = stored.get(joint["id"])
             if record is None:
                 raise SessionError("servos", f"{joint['name']} did not answer.")
-            span = record["max_limit"] - record["min_limit"]
-            partial = span < joint["min_span"] or span >= TICKS_PER_TURN - 1
-            if not joint.get("full_turn") and partial:
-                low, high = record["min_limit"], record["max_limit"]
-                why = (
-                    "the factory limits, no calibration"
-                    if span >= TICKS_PER_TURN - 1
-                    else f"a range of {span} ticks, short of a full sweep ({joint['min_span']})"
-                )
+            problem = stored_calibration_problem(joint, record)
+            if problem:
                 raise SessionError(
-                    "no_stored_calibration",
-                    f"{joint['name']} stores limits {low}-{high}: {why}. Calibrate the arm.",
+                    "no_stored_calibration", f"{problem}. Calibrate the arm."
                 )
             calibration[joint["motor"]] = {
                 "id": joint["id"],
@@ -62,10 +54,6 @@ class SessionIdleCommandsMixin:
                 "range_min": record["min_limit"],
                 "range_max": record["max_limit"],
             }
-        if not any(c["homing_offset"] for c in calibration.values()):
-            raise SessionError(
-                "no_stored_calibration", "The arm holds no calibration: calibrate it."
-            )
         self._serial = serial
         try:
             self._write_preset(calibration, argument)

@@ -20,9 +20,24 @@
 #include <windows.h>
 #include <timeapi.h>
 
-OneMillisecondTimerResolution::OneMillisecondTimerResolution()
-: granted_(timeBeginPeriod(1) == TIMERR_NOERROR)
+namespace
 {
+
+void keep_timer_resolution_without_a_visible_window()
+{
+  PROCESS_POWER_THROTTLING_STATE state{};
+  state.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
+  state.ControlMask = PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION;
+  state.StateMask = 0;
+  SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &state, sizeof(state));
+}
+
+}  // namespace
+
+OneMillisecondTimerResolution::OneMillisecondTimerResolution()
+{
+  keep_timer_resolution_without_a_visible_window();
+  granted_ = timeBeginPeriod(1) == TIMERR_NOERROR;
 }
 
 OneMillisecondTimerResolution::~OneMillisecondTimerResolution()

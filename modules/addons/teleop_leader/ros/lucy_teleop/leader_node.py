@@ -135,10 +135,7 @@ class LeaderTeleop(Node):
         device, reason = find_leader(list_ports.comports(), follower_serials(bindings))
         if device is None:
             self._device, self._calibrated = "", None
-            if "plugged in:" in reason:
-                self._switch_off(reason, problem=True)
-            else:
-                self._say(reason)
+            self._say(reason, problem="plugged in:" in reason)
             return
         try:
             arm = LeaderArm(device, self._joints)

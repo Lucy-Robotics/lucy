@@ -59,6 +59,7 @@ import { useChangedJointReadings } from '../hooks/useThrottledJointReadings';
 import { subscribeToJointLoads } from '../Services/ros/handlers/DynamicJointState.handler';
 import { createEffortHeatMap } from '../Utils/effortHeatMap';
 import { hasEffortFeedback } from '../Utils/robotCapabilities';
+import { LOAD_NOISE } from '../Utils/servoNoise';
 import { ControlModeHandler } from '../Services/ros/handlers/ControlMode.handler';
 import type { JointControlState } from '../Constants/robotTypes';
 import {
@@ -554,7 +555,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     const heatMapOn = showHeatMap && effortSupported && !loading;
     const arrowsOn = showArrows && effortSupported;
     const showEffort = heatMapOn || arrowsOn;
-    const efforts = useChangedJointReadings(subscribeToJointLoads, isConnected && showEffort);
+    const efforts = useChangedJointReadings(subscribeToJointLoads, isConnected && showEffort, 10, LOAD_NOISE);
     const heatMap = useMemo(createEffortHeatMap, []);
     useEffect(() => () => heatMap.material.dispose(), [heatMap]);
     const [orthographic, setOrthographic] = usePersistentBoolean(STORAGE_KEY_ORTHOGRAPHIC);

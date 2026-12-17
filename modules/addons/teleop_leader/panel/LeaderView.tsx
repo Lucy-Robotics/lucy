@@ -11,6 +11,7 @@ import { useRobotModel } from '@panel/hooks/useRobotModel.ts';
 import { isURDFJoint, isURDFLink, isURDFVisual } from '@panel/Utils/robotModel.utils';
 import { getMaterialState } from '@panel/Utils/robotMaterialState.ts';
 import { parseMeshGlb } from '@panel/Services/meshes/parseMeshGlb.ts';
+import { ANGLE_NOISE_RAD, withinNoise } from '@panel/Utils/servoNoise.ts';
 import type { PoseStore } from './railItem.tsx';
 import handleUrl from './meshes/Handle_SO101.stl.glb?url';
 import triggerUrl from './meshes/Trigger_SO101.stl.glb?url';
@@ -68,12 +69,12 @@ function dressAsLeader(robot: THREE.Object3D, meshes: LeaderMeshes): string | nu
 }
 
 function LeaderRobot({ store }: { store: PoseStore }) {
-    const { robot } = useRobotModel();
+    const { robot, loading } = useRobotModel();
     const invalidate = useThree((state) => state.invalidate);
     const [meshes, setMeshes] = useState<LeaderMeshes | null | undefined>(undefined);
     useEffect(() => { void loadLeaderMeshes().then(setMeshes); }, []);
     const leader = useMemo(() => {
-        if (!robot || meshes === undefined) return null;
+        if (!robot || loading || meshes === undefined) return null;
         const copy = robot.clone();
         const { originals } = getMaterialState(robot);
         const sourceMeshes: THREE.Mesh[] = [];
@@ -91,12 +92,15 @@ function LeaderRobot({ store }: { store: PoseStore }) {
         });
         overlays.forEach((obj) => obj.removeFromParent());
         return { model: copy, triggerJoint: meshes ? dressAsLeader(copy, meshes) : null };
-    }, [robot, meshes]);
+    }, [robot, loading, meshes]);
     useEffect(() => {
         if (!leader) return;
         const { model, triggerJoint } = leader;
+        const shown = new Map<string, number>();
         const show = (pose: Record<string, number>) => {
+            if (Object.entries(pose).every(([name, value]) => withinNoise(shown.get(name), value, ANGLE_NOISE_RAD))) return;
             for (const [name, value] of Object.entries(pose)) {
+                shown.set(name, value);
                 const joint = model.joints[name];
                 if (!joint) continue;
                 if (name === triggerJoint) {

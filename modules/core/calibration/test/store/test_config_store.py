@@ -95,6 +95,15 @@ def test_bindings_survive_selecting_an_adapter(tmp_path: Path):
     assert store.selected_adapter() == "A"
 
 
+def test_bound_adapters_lists_every_calibrated_adapter(tmp_path: Path):
+    store = ConfigStore(tmp_path / "hardware")
+    store.ensure_layout()
+    assert store.bound_adapters() == []
+    store.bind_adapter("A", "x")
+    store.bind_adapter("B", "y")
+    assert sorted(store.bound_adapters()) == ["A", "B"]
+
+
 def test_journal_round_trip(tmp_path: Path):
     store = ConfigStore(tmp_path / "hardware")
     assert store.read_journal() == {}

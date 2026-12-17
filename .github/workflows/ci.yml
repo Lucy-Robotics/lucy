@@ -41,6 +41,7 @@ jobs:
       firmware: ${{ github.event_name != 'pull_request' || steps.filter.outputs.firmware }}
       firmware_windows: ${{ github.event_name != 'pull_request' || steps.filter.outputs.firmware_windows }}
       mesh_tools: ${{ github.event_name != 'pull_request' || steps.filter.outputs.mesh_tools }}
+      meshes: ${{ github.event_name != 'pull_request' || steps.filter.outputs.meshes }}
       windows_app: ${{ github.event_name != 'pull_request' || steps.filter.outputs.windows_app }}
     steps:
       - uses: actions/checkout@v5
@@ -97,6 +98,17 @@ jobs:
               - *shared
               - tools/mesh_tools/**
               - control_panel/test/fixtures/meshes/**
+            meshes:
+              - *shared
+              - tools/mesh_tools/**
+              - 'modules/robots/**/*.dae'
+              - 'modules/robots/**/*.DAE'
+              - 'modules/robots/**/*.stl'
+              - 'modules/robots/**/*.STL'
+              - 'modules/robots/**/*.obj'
+              - 'modules/robots/**/*.OBJ'
+              - 'modules/robots/**/*.mtl'
+              - 'modules/robots/**/*.MTL'
             windows_app:
               - *shared
               - apps/windows/**
@@ -277,6 +289,33 @@ jobs:
           LUCY_MEGA_BOARD_CONFIG: ${{ github.workspace }}/modules/backends/hardware/firmwares/arduino_mega/ci/config_ci.rs
         run: cargo build --release
 
+  firmware-host-os:
+    name: Firmware host tests (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true'
+    # The serial and udev code differs per OS; the firmware job above covers ubuntu-latest.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: modules/backends/hardware
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps:
+      - uses: actions/checkout@v5
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libudev-dev
+      - name: cargo test (host)
+        run: |
+          set -e
+          for pkg in $FIRMWARE_HOST_PACKAGES; do
+            cargo test --manifest-path "$pkg/Cargo.toml"
+          done
+
   firmware-windows:
     name: "Windows: host bridges, pipe client and bridge stop"
     needs: changes
@@ -333,6 +372,18 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm test
 
+  meshes:
+    name: Robot GLB meshes are up to date
+    needs: changes
+    if: needs.changes.outputs.meshes == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./tools/mesh_tools
+        with:
+          path: modules/robots
+
   windows-app:
     name: Windows app (dotnet test, Lucy.exe)
     needs: changes
@@ -361,7 +412,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, ros, ros-coverage, workspace, lint, panel, panel-coverage, firmware, firmware-coverage, firmware-windows, mesh-tools, windows-app]
+    needs: [changes, ros, ros-coverage, workspace, lint, panel, panel-coverage, firmware, firmware-coverage, firmware-host-os, firmware-windows, mesh-tools, meshes, windows-app]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed or was skipped

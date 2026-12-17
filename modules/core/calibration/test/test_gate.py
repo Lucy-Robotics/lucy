@@ -39,11 +39,15 @@ class FakeLock:
 
 
 class FakeStore:
-    def __init__(self, selected: str = "") -> None:
+    def __init__(self, selected: str = "", bound: tuple[str, ...] = ()) -> None:
         self._selected = selected
+        self._bound = list(bound)
 
     def selected_adapter(self) -> str:
         return self._selected
+
+    def bound_adapters(self) -> list[str]:
+        return self._bound
 
 
 def make_gate(*, real=True, backend=None, lock=None, store=None, control_allowed=True):
@@ -105,6 +109,35 @@ def test_restore_selection_retries_after_firmware_unreachable():
     gate.restore_selection()
 
     assert backend.selected == ["FT1234"]
+
+
+def test_restore_selection_picks_the_only_calibrated_adapter_next_to_a_leader():
+    backend = FakeBackend()
+    gate = make_gate(backend=backend, store=FakeStore(bound=("FT1234",)))
+
+    gate.restore_selection()
+
+    assert backend.selected == ["FT1234"]
+
+
+def test_restore_selection_does_not_guess_between_two_calibrated_adapters():
+    backend = FakeBackend()
+    gate = make_gate(backend=backend, store=FakeStore(bound=("FT1234", "LEADER")))
+
+    gate.restore_selection()
+
+    assert backend.selected == []
+
+
+def test_restore_selection_prefers_the_chosen_adapter_over_the_calibrated_one():
+    backend = FakeBackend()
+    gate = make_gate(
+        backend=backend, store=FakeStore(selected="LEADER", bound=("FT1234",))
+    )
+
+    gate.restore_selection()
+
+    assert backend.selected == ["LEADER"]
 
 
 def test_update_does_nothing_in_simulation():
