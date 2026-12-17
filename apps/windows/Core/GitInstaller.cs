@@ -114,7 +114,7 @@ public static class GitInstaller
         return null;
     }
 
-    private static async Task DownloadAsync(HttpClient http, string url, string path, Action<string> log, CancellationToken ct)
+    internal static async Task DownloadAsync(HttpClient http, string url, string path, Action<string> log, CancellationToken ct)
     {
         using var resp = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
         resp.EnsureSuccessStatusCode();
@@ -136,7 +136,7 @@ public static class GitInstaller
         }
     }
 
-    private static async Task<string> Sha256Async(string path, CancellationToken ct)
+    internal static async Task<string> Sha256Async(string path, CancellationToken ct)
     {
         await using var f = File.OpenRead(path);
         return Convert.ToHexString(await SHA256.HashDataAsync(f, ct));

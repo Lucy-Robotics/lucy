@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.Net.Http;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
@@ -275,6 +277,21 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
         var ok = await Engine.RunTaskAsync("update", "Update", steps);
         ShowMessage(ok ? "Update complete." : "Update failed — see the Update tab.", !ok);
         if (ok) Reload();
+        if (ok && !Workspace.DevMode) await UpdateExeAsync();
+    }
+
+    private async Task UpdateExeAsync()
+    {
+        try
+        {
+            var version = await ExeUpdate.ReplaceIfNewerAsync(Log.Info, CancellationToken.None);
+            if (version != null) ShowMessage($"Update complete. Lucy.exe {version} opens the next time you start Lucy.", false);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or InvalidOperationException or TaskCanceledException or JsonException)
+        {
+            Log.Error("Lucy.exe update failed", ex);
+            ShowMessage($"Update complete, but Lucy.exe could not be updated: {ex.Message}", true);
+        }
     }
 
     private async Task ChangeProfileAsync(string previous, string next)

@@ -21,6 +21,7 @@ public partial class App : System.Windows.Application
 
         var args = e.Args.Select(a => a.ToLowerInvariant()).ToHashSet();
         Log.Info($"Lucy {Integration.Version} starting ({string.Join(' ', e.Args)})");
+        ExeUpdate.RemoveOld();
 
         _mutex = new Mutex(true, MutexName, out var first);
         if (!first)
