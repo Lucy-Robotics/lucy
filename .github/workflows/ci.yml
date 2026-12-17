@@ -96,6 +96,7 @@ jobs:
             mesh_tools:
               - *shared
               - tools/mesh_tools/**
+              - control_panel/test/fixtures/meshes/**
             windows_app:
               - *shared
               - apps/windows/**

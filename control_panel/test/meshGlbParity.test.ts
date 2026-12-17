@@ -10,7 +10,7 @@ import * as THREE from 'three';
 
 const { parseMeshGlb } = await import('../src/Services/meshes/parseMeshGlb.ts');
 
-// Fixtures come from https://github.com/Lucy-Robotics/mesh_tools test fixtures (20x10x30 box at [50,-40,25]).
+// Fixtures are tools/mesh_tools output, checked by its panelFixtures test (20x10x30 box at [50,-40,25]).
 const expected = {
     dae: { single: false, color: 0x00ff00, shininess: 40 },
     stl: { single: true, color: 0xb0b0b0, shininess: 30 },
