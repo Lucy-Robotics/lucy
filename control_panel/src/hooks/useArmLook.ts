@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from 'react';
 import type { URDFRobot } from 'urdf-loader';
-import { armLookBuilder, type ArmLook, type ArmLookRole } from '../features/panelModules.ts';
+import type { ArmLook, ArmLookRole } from '../features/panelModules.ts';
 
 const looks = new WeakMap<URDFRobot, Map<ArmLookRole, Promise<ArmLook | null>>>();
 
@@ -14,8 +14,9 @@ function lookOf(robot: URDFRobot, role: ArmLookRole): Promise<ArmLook | null> {
     looks.set(robot, byRole);
     let look = byRole.get(role);
     if (!look) {
-        const build = armLookBuilder(role);
-        look = build ? build(robot).catch(() => null) : Promise.resolve(null);
+        look = import('../features/panelModules.ts')
+            .then(({ armLookBuilder }) => armLookBuilder(role)?.(robot) ?? null)
+            .catch(() => null);
         byRole.set(role, look);
     }
     return look;
