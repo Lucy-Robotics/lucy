@@ -741,6 +741,7 @@ export const RobotControlPanel: React.FC = () => {
                 <ControlToggleButton
                     isOn={isSending}
                     isLoading={isTakingControl}
+                    unavailable={!isSending && blockedReason !== ''}
                     onToggle={() => handleControlRobotToggle(!isSending)}
                     hint={blockedReason !== ''
                         ? `Control unavailable: ${blockedReason}`
