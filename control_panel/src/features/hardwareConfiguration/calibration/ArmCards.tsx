@@ -7,7 +7,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Typography } from 'antd';
 import type { CalibrationJoint, PluggedArm } from './calibrationModel.ts';
 import { armMoved, describeArm, type ArmTone } from './armCards.ts';
-import { armColor } from './armColor.ts';
+import { armColor } from '../../../Utils/armIdentity.ts';
 
 const { Text } = Typography;
 

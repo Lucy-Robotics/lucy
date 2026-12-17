@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
 import type { URDFRobot } from 'urdf-loader';
-import { armColor, isRealArmSerial } from '../src/features/hardwareConfiguration/calibration/armColor.ts';
+import { armColor, copyablePort, isRealArmSerial } from '../src/Utils/armIdentity.ts';
 import { BOARD_MATERIAL, isBoardMesh, paintBoard } from '../src/Utils/paintBoard.ts';
 
 function arm(): { robot: URDFRobot; board: THREE.Mesh; body: THREE.Mesh } {
@@ -62,4 +62,11 @@ test('a copy of the robot paints its own board, so the leader and the follower d
     assert.equal(colorOf(copyBoard), '30a46c');
     paintBoard(copy, null);
     assert.equal(colorOf(copyBoard), '595959');
+});
+
+test('only a real arm with a known port offers its port to copy', () => {
+    assert.equal(copyablePort({ serial: '5A7A016372', port: '/dev/cu.usbmodem1' }), '/dev/cu.usbmodem1');
+    assert.equal(copyablePort({ serial: 'SIMULATED', port: '/dev/null' }), undefined);
+    assert.equal(copyablePort({ serial: '5A7A016372', port: '' }), undefined);
+    assert.equal(copyablePort(null), undefined);
 });
