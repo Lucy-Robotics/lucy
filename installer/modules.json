@@ -168,7 +168,8 @@
         "ldlidar_stl_ros2"
       ],
       "panel": false,
-      "pixi_feature": false
+      "pixi_feature": false,
+      "e2e": null
     },
     {
       "id": "pwm",
@@ -237,7 +238,8 @@
         "vesc_msgs"
       ],
       "panel": false,
-      "pixi_feature": true
+      "pixi_feature": true,
+      "e2e": null
     },
     {
       "id": "cli",
@@ -271,7 +273,8 @@
         "lucy_navigation"
       ],
       "panel": false,
-      "pixi_feature": true
+      "pixi_feature": true,
+      "e2e": null
     },
     {
       "id": "poses",
@@ -347,7 +350,8 @@
         "lucy_teleop_gamepad"
       ],
       "panel": true,
-      "pixi_feature": true
+      "pixi_feature": true,
+      "e2e": null
     },
     {
       "id": "teleop_hand",
@@ -461,7 +465,8 @@
         "robocar_urdf"
       ],
       "panel": false,
-      "pixi_feature": true
+      "pixi_feature": true,
+      "e2e": null
     },
     {
       "id": "so_arm101_urdf",
