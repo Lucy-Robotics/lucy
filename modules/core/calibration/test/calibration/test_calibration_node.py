@@ -11,8 +11,8 @@ import pytest
 rclpy = pytest.importorskip("rclpy")
 
 from lucy_calibration.ros import calibration_node  # noqa: E402,I100
-from lucy_calibration.sim_backend import SimBackend  # noqa: E402
 from rclpy.executors import MultiThreadedExecutor  # noqa: E402
+from sim_backend import SimBackend  # noqa: E402
 
 # The real firmware answers its socket once per 50 ms control tick.
 FIRMWARE_TICK_S = 0.05
