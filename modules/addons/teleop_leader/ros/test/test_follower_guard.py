@@ -4,22 +4,25 @@
 
 import json
 
-from lucy_teleop.follower_guard import open_follower_serial
+from lucy_teleop.follower_guard import firmware_arms
 from lucy_teleop.follower_guard import SettledLeader
 
 
-def status(*arms):
-    return json.dumps({"arms": [{"serial": s, "open": o} for s, o in arms]})
+def status(*arms, selected=None):
+    return json.dumps(
+        {"arms": [{"serial": s, "open": o} for s, o in arms], "selected": selected}
+    )
 
 
-def test_the_arm_the_firmware_opened_is_the_follower():
-    assert open_follower_serial(status(("L1", False), ("NEW", True))) == "NEW"
+def test_the_firmware_holds_the_arm_it_opened_and_the_one_it_was_asked_for():
+    assert firmware_arms(status(("L1", False), ("NEW", True))) == ("NEW", {"NEW"})
+    assert firmware_arms(status(("L1", False), selected="L1")) == ("", {"L1"})
 
 
-def test_no_open_arm_or_a_broken_status_names_no_follower():
-    assert open_follower_serial(status(("L1", False))) == ""
-    assert open_follower_serial("not json") == ""
-    assert open_follower_serial("[]") == ""
+def test_no_open_arm_or_a_broken_status_holds_nothing():
+    assert firmware_arms(status(("L1", False))) == ("", set())
+    assert firmware_arms("not json") == ("", set())
+    assert firmware_arms("[]") == ("", set())
 
 
 def test_a_new_arm_is_a_leader_only_once_it_stayed_unclaimed():

@@ -103,12 +103,35 @@ def to_follower_ticks(
 
 def follower_serials(bindings: dict) -> set[str]:
     known = [bindings.get("selected_adapter"), *(bindings.get("adapters") or {})]
-    return {str(s) for s in known if s}
+    return {str(s) for s in known if s} - {str(bindings.get("leader_adapter") or "")}
 
 
-def find_leader(ports, followers: set[str]) -> tuple[str | None, str]:
+def find_leader(
+    ports,
+    followers: set[str],
+    *,
+    assigned: str = "",
+    held: set[str] = frozenset(),
+    open_serial: str = "",
+) -> tuple[str | None, str]:
     arms = [p for p in ports if p.vid == USB_VID and p.pid == USB_PID]
-    leaders = [p for p in arms if p.serial_number not in followers]
+    if assigned:
+        mine = [p for p in arms if p.serial_number == assigned]
+        if not mine:
+            return None, f"waiting for the leader arm (USB {assigned})"
+        if assigned in held:
+            return None, "the leader arm is being calibrated"
+        return mine[0].device, ""
+    if not open_serial or not any(p.serial_number == open_serial for p in arms):
+        if not arms:
+            return None, "waiting for a SO-101 leader arm on USB"
+        return None, (
+            "no follower arm is open: choose the follower and the leader in the "
+            "control panel's Calibrate tab"
+        )
+    leaders = [
+        p for p in arms if p.serial_number not in followers | held | {open_serial}
+    ]
     if len(leaders) == 1:
         return leaders[0].device, ""
     if leaders:
