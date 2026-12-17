@@ -27,8 +27,13 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <optional>
 #include <string>
+
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 
 #include <gtest/gtest.h>
 
@@ -434,6 +439,75 @@ TEST(LucyShmName, ShmOverrideWinsOverTheDerivedName)
 }
 
 #ifndef _WIN32
+/// Restores LUCY_SHM_DIR on scope exit.
+class ShmDirEnv
+{
+public:
+  explicit ShmDirEnv(const char * value)
+  {
+    if (const char * old = std::getenv("LUCY_SHM_DIR")) {
+      saved_ = old;
+    }
+    if (value == nullptr) {
+      unset_env_var("LUCY_SHM_DIR");
+    } else {
+      set_env_var("LUCY_SHM_DIR", value);
+    }
+  }
+  ~ShmDirEnv()
+  {
+    if (saved_) {
+      set_env_var("LUCY_SHM_DIR", saved_->c_str());
+    } else {
+      unset_env_var("LUCY_SHM_DIR");
+    }
+  }
+
+private:
+  std::optional<std::string> saved_;
+};
+
+// The firmware side builds the same name: modules/backends/hardware/common/host/src/shm.rs.
+TEST(LucyShmName, ShmDirGivesOneFilePerNode)
+{
+  DomainEnv domain("3");
+  ShmOverrideEnv shm_env("/so_arm.robot1");  // the directory wins over the override
+  ShmDirEnv dir("/run/so1/shm");
+  EXPECT_EQ(lucy_shm_name("arm"), "/run/so1/shm/arm.shm");
+  EXPECT_EQ(lucy_shm_name("/head"), "/run/so1/shm/head.shm");
+  {
+    ShmDirEnv trailing("/run/so1/shm/");
+    EXPECT_EQ(lucy_shm_name("arm"), "/run/so1/shm/arm.shm");
+  }
+  {
+    ShmDirEnv empty("");  // empty means unset: the override applies again
+    EXPECT_EQ(lucy_shm_name("arm"), "/so_arm.robot1");
+  }
+}
+
+TEST(SharedMemoryFile, NodesOfOneInstanceGetOwnSegmentsInsideTheDirectory)
+{
+  const std::filesystem::path dir =
+    std::filesystem::temp_directory_path() / ("lucy_shm_" + std::to_string(getpid()));
+  std::filesystem::remove_all(dir);
+  {
+    ShmDirEnv env(dir.c_str());
+    const std::string arm = lucy_shm_name("arm");
+    const std::string head = lucy_shm_name("head");
+
+    auto first = SharedMemoryChannel::create(arm, 2);
+    auto second = SharedMemoryChannel::create(head, 2);
+    ASSERT_TRUE(first.has_value());
+    ASSERT_TRUE(second.has_value()) << "two nodes must not share a segment";
+    EXPECT_TRUE(std::filesystem::exists(dir / "arm.shm"));
+    EXPECT_TRUE(std::filesystem::exists(dir / "head.shm"));
+    EXPECT_TRUE(SharedMemorySegment::has_live_owner(arm));
+    // A live creator keeps its own file: a second one for the same node is refused.
+    EXPECT_FALSE(SharedMemoryChannel::create(arm, 2).has_value());
+  }
+  std::filesystem::remove_all(dir);
+}
+
 // ---------------------------------------------------------------------------
 // Crash leftover vs live owner (POSIX shm)
 // ---------------------------------------------------------------------------

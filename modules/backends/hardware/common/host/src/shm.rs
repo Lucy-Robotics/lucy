@@ -13,22 +13,38 @@ pub fn node_name() -> String {
         .unwrap_or_else(|| "lucy".to_string())
 }
 
-/// POSIX shm name of a ros2_control node: `/<node>.domain<ROS_DOMAIN_ID>`.
+/// Segment of a ros2_control node: a POSIX shm name, or a file path.
 ///
-/// The domain keeps robots on separate ROS domains of one host on separate segments.
-/// ROS_DOMAIN_ID unset or not a plain number counts as 0. When `LUCY_SHM` is set
-/// (multi-instance setups driven by lucyd) it wins verbatim and the derivation is
-/// skipped. lucy_ros2_control builds the same name (`lucy_shm_name` in
-/// shared_memory_channel.cpp): keep both in step.
+/// `LUCY_SHM_DIR` (set per instance by lucyd, `%t/%i/shm`) makes it the file
+/// `<dir>/<node>.shm`: one file per node, inside the instance's runtime directory.
+/// Otherwise it is the POSIX shm name `/<node>.domain<ROS_DOMAIN_ID>` (unset or not a
+/// plain number counts as 0), or `LUCY_SHM` verbatim when set. lucy_ros2_control
+/// builds the same name (`lucy_shm_name` in shared_memory_channel.cpp): keep both in
+/// step.
 pub fn shm_name(node: &str) -> String {
     shm_name_with_override(
         node,
         std::env::var("ROS_DOMAIN_ID").ok().as_deref(),
         std::env::var("LUCY_SHM").ok().as_deref(),
+        std::env::var("LUCY_SHM_DIR").ok().as_deref(),
     )
 }
 
-fn shm_name_with_override(node: &str, domain: Option<&str>, shm_override: Option<&str>) -> String {
+/// A name with a `/` past its first character is a file path, not a POSIX shm name.
+#[cfg(unix)]
+fn is_file_path(name: &str) -> bool {
+    name.get(1..).is_some_and(|rest| rest.contains('/'))
+}
+
+fn shm_name_with_override(
+    node: &str,
+    domain: Option<&str>,
+    shm_override: Option<&str>,
+    shm_dir: Option<&str>,
+) -> String {
+    if let Some(dir) = shm_dir.filter(|s| !s.is_empty()) {
+        return format!("{}/{}.shm", dir.trim_end_matches('/'), node.trim_start_matches('/'));
+    }
     if let Some(name) = shm_override.filter(|s| !s.is_empty()) {
         return if name.starts_with('/') {
             name.to_string()
@@ -126,6 +142,8 @@ mod tests {
     use super::posix::Segment;
     #[cfg(windows)]
     use super::windows::Segment;
+    use firmware_core::data::ShmHeader;
+
     use super::{ShmLink, shm_name, shm_name_in_domain, shm_name_with_override};
 
     fn test_node(case: &str) -> String {
@@ -161,27 +179,56 @@ mod tests {
     #[test]
     fn shm_override_wins_over_the_derived_name() {
         assert_eq!(
-            shm_name_with_override("so_arm", Some("3"), Some("/so_arm.robot1")),
+            shm_name_with_override("so_arm", Some("3"), Some("/so_arm.robot1"), None),
             "/so_arm.robot1"
         );
         assert_eq!(
-            shm_name_with_override("other_node", Some("3"), Some("/so_arm.robot1")),
+            shm_name_with_override("other_node", Some("3"), Some("/so_arm.robot1"), None),
             "/so_arm.robot1"
         );
         // A bare override gets the leading slash.
         assert_eq!(
-            shm_name_with_override("so_arm", Some("3"), Some("so_arm.robot2")),
+            shm_name_with_override("so_arm", Some("3"), Some("so_arm.robot2"), None),
             "/so_arm.robot2"
         );
         // Empty override means unset.
         assert_eq!(
-            shm_name_with_override("so_arm", Some("3"), Some("")),
+            shm_name_with_override("so_arm", Some("3"), Some(""), None),
             "/so_arm.domain3"
         );
         assert_eq!(
-            shm_name_with_override("so_arm", Some("3"), None),
+            shm_name_with_override("so_arm", Some("3"), None, None),
             "/so_arm.domain3"
         );
+    }
+
+    // lucy_ros2_control's test_shared_memory_channel.cpp (LucyShmName::ShmDirGivesOneFilePerNode)
+    // checks the same cases.
+    #[test]
+    fn shm_dir_gives_one_file_per_node() {
+        let name = |node, dir| shm_name_with_override(node, Some("3"), Some("/x"), dir);
+        assert_eq!(name("arm", Some("/run/so1/shm")), "/run/so1/shm/arm.shm");
+        assert_eq!(name("/head", Some("/run/so1/shm/")), "/run/so1/shm/head.shm");
+        assert_ne!(name("arm", Some("/run/so1/shm")), name("head", Some("/run/so1/shm")));
+        // Empty means unset: the override applies again.
+        assert_eq!(name("arm", Some("")), "/x");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_segment_file_is_attached_by_path() {
+        let dir = std::env::temp_dir().join(format!("lucy_shm_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("arm.shm");
+        let mut link = ShmLink {
+            name: path.to_str().unwrap().to_string(),
+            last_error: String::new(),
+        };
+        assert!(link.try_attach().is_none(), "no file yet");
+        let file = std::fs::File::create(&path).unwrap();
+        file.set_len(ShmHeader::size_for(0) as u64).unwrap();
+        assert!(link.try_attach().is_some());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
