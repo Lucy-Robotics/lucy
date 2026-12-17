@@ -400,7 +400,7 @@ jobs:
           dotnet-version: 8.0.x
       # InstallerEndToEnd returns at once without LUCY_INSTALL_E2E; e2e.yml runs it.
       - run: dotnet test Lucy_windows.Tests/Lucy_windows.Tests.csproj --configuration Release
-      - run: dotnet publish Lucy_windows.csproj --configuration Release --output publish
+      - run: dotnet publish Lucy_windows.csproj --configuration Release --self-contained true --output publish
       - name: Lucy.exe carries the version in version.txt
         shell: pwsh
         run: |
@@ -408,6 +408,12 @@ jobs:
           $got = (Get-Item publish/Lucy.exe).VersionInfo.ProductVersion
           Write-Host "Lucy.exe $got, version.txt $want"
           if (-not $got.StartsWith($want)) { throw "Lucy.exe version $got does not match version.txt $want" }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Lucy
+          path: apps/windows/publish/Lucy.exe
+          if-no-files-found: error
+          retention-days: 14
 
   ci-ok:
     name: ci-ok
