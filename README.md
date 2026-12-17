@@ -12,7 +12,7 @@ Robot control for the InMoov humanoid and the SO-ARM101 arm, on ROS 2 Jazzy. ROS
 |-------------|-------|-------|---------|
 | [Git](https://git-scm.com/downloads) | ✓ | ✓ | ✓ (installed by Lucy.exe) |
 | [Python 3](https://www.python.org/downloads/) | ✓ | ✓ | ✓ (installed by Lucy.exe) |
-| [Pixi](https://pixi.prefix.dev/latest/installation/) **≥ 0.78** (installed by `install.py` if missing) | ✓ | ✓ | ✓ |
+| [Pixi](https://pixi.prefix.dev/latest/installation/) **≥ 0.85** (installed by `install.py` if missing) | ✓ | ✓ | ✓ |
 | **tmux** (installed by `install.py` with `pixi global install tmux` if missing) | ✓ | ✓ | not used |
 
 ROS packages are installed by Pixi into `.pixi/`. Do not use `rosdep` (see [docs/pixi_setup.md](docs/pixi_setup.md)).

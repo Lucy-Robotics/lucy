@@ -17,6 +17,7 @@ sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "instal
 REPO_ROOT = os.path.dirname(os.path.abspath(__file__))
 from host.interpreter import UnusablePythonError, require_curses, use_real_interpreter  # noqa: E402
 from host.system_ros import drop_system_ros, system_ros_notice  # noqa: E402
+import install  # noqa: E402
 
 ESCAPE_DELAY_MS = 50
 
@@ -109,21 +110,14 @@ def windows_main():
     return 0
 
 
-def prepend_pixi_to_path():
-    """Prefer ~/.pixi/bin over system/nix pixi (official installer is usually newer)."""
-    pixi_bin = os.path.join(os.path.expanduser("~"), ".pixi", "bin")
-    if os.path.isdir(pixi_bin):
-        path = os.environ.get("PATH", "")
-        parts = path.split(os.pathsep) if path else []
-        if pixi_bin not in parts:
-            os.environ["PATH"] = pixi_bin + os.pathsep + path
-
 def check_prereqs():
-    prepend_pixi_to_path()
-    if shutil.which("pixi") is None:
-        print("Missing pixi. Install: https://pixi.prefix.dev/latest/installation/")
+    try:
+        install.ensure_pixi()
+    except (install.PrerequisiteError, subprocess.CalledProcessError) as exc:
+        print(exc, file=sys.stderr)
         return False
     return True
+
 
 def run_command(command, extra_env=None):
     """Runs a command with standard IO inherited.
