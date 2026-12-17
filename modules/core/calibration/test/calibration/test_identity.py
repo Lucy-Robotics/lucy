@@ -102,6 +102,90 @@ def test_interrupted_session_comes_first(calibrated):
     assert run(calibrated).state == "recovery"
 
 
+JOINTS = [
+    {"name": "Rotation", "id": 1, "min_span": 1700},
+    {"name": "Pitch", "id": 2, "min_span": 1700},
+]
+
+
+def stored(rotation=(11, 800, 3300), pitch=(22, 800, 3300)) -> list[dict]:
+    return [
+        {"id": i, "homing_offset": o, "min_limit": lo, "max_limit": hi}
+        for i, (o, lo, hi) in ((1, rotation), (2, pitch))
+    ]
+
+
+@pytest.mark.parametrize(
+    "records",
+    [
+        stored(pitch=(0, 800, 3300)),
+        stored(rotation=(999, 0, 4095)),
+        stored(rotation=(999, 1500, 2500)),
+    ],
+)
+def test_a_servo_without_a_usable_calibration_means_not_calibrated(calibrated, records):
+    identity = decide(
+        status=firmware(),
+        store=calibrated,
+        homing=records,
+        joint_ids_by_actuator=IDS,
+        joints=JOINTS,
+    )
+    assert identity.state == "no_binding"
+    assert not identity.control_allowed
+
+
+def test_an_arm_calibrated_before_limits_were_stored_is_still_recognised(calibrated):
+    records = stored(rotation=(11, 0, 4095), pitch=(22, 0, 4095))
+    identity = decide(
+        status=firmware(),
+        store=calibrated,
+        homing=records,
+        joint_ids_by_actuator=IDS,
+        joints=JOINTS,
+    )
+    assert identity.state == "match"
+    assert identity.control_allowed
+
+
+def test_a_usable_calibration_from_elsewhere_is_offered(calibrated):
+    identity = decide(
+        status=firmware(),
+        store=calibrated,
+        homing=stored(rotation=(999, 800, 3300)),
+        joint_ids_by_actuator=IDS,
+        joints=JOINTS,
+    )
+    assert identity.state == "offsets_differ"
+
+
+def test_a_usable_calibration_on_an_unknown_arm_is_offered(store):
+    identity = decide(
+        status=firmware(),
+        store=store,
+        homing=stored(rotation=(999, 800, 3300)),
+        joint_ids_by_actuator=IDS,
+        joints=JOINTS,
+    )
+    assert identity.state == "offsets_differ"
+    assert not identity.control_allowed
+
+
+@pytest.mark.parametrize(
+    "records",
+    [stored(rotation=(999, 0, 4095)), stored()[:1]],
+)
+def test_an_unknown_arm_without_a_full_calibration_needs_calibrating(store, records):
+    identity = decide(
+        status=firmware(),
+        store=store,
+        homing=records,
+        joint_ids_by_actuator=IDS,
+        joints=JOINTS,
+    )
+    assert identity.state == "no_binding"
+
+
 @pytest.mark.parametrize(
     "serial,ok",
     [

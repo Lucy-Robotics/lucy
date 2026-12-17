@@ -9,6 +9,7 @@ from lucy_config_generator.safe_strings import SAFE_STRING
 import yaml
 
 from .firmware_client import FirmwareUnreachable
+from .rules.ticks import TICKS_PER_TURN
 
 # A servo that has not answered for this long is not on the bus any more.
 FRESH_READ_MS = 500
@@ -43,6 +44,24 @@ def servos_fresh(status: dict) -> bool:
     )
 
 
+def stored_calibration_problem(joint: dict, record: dict) -> str:
+    """Why the calibration a servo stores can't be trusted, or '' when it can."""
+    if record["homing_offset"] == 0:
+        return f"{joint['name']} has its factory settings, it was replaced or reset"
+    low, high = record["min_limit"], record["max_limit"]
+    span = high - low
+    if joint.get("full_turn"):
+        return ""
+    if span >= TICKS_PER_TURN - 1:
+        return f"{joint['name']} stores limits {low}-{high}: the factory limits, no calibration"
+    if span < joint["min_span"]:
+        return (
+            f"{joint['name']} stores limits {low}-{high}: a range of {span} ticks,"
+            f" short of a full sweep ({joint['min_span']})"
+        )
+    return ""
+
+
 _LINK_STATES = {
     "no_adapter": "No USB adapter is connected.",
     "ambiguous": "Several USB adapters are connected: choose which arm to use.",
@@ -57,6 +76,7 @@ def decide(
     store: ConfigStore,
     homing: list[dict] | None,
     joint_ids_by_actuator: dict[str, int],
+    joints: list[dict] | None = None,
 ) -> Identity:
     """Apply the boot routing table to what the firmware reports."""
     if store.read_journal():
@@ -85,6 +105,17 @@ def decide(
         )
 
     config = store.bound_config(serial)
+    if not config and homing is not None and joints:
+        stored = {r["id"]: r for r in homing}
+        if all(
+            j["id"] in stored and not stored_calibration_problem(j, stored[j["id"]])
+            for j in joints
+        ):
+            return Identity(
+                "offsets_differ",
+                adapter_serial=serial,
+                message="A calibration is stored on the arm: apply it, or calibrate here.",
+            )
     if not config:
         return Identity(
             "no_binding",
@@ -96,15 +127,29 @@ def decide(
     expected = store.read_calibration_block(config).get("homing_offsets") or {}
     if homing is not None and expected:
         found = {r["id"]: r["homing_offset"] for r in homing}
-        for actuator, offset in expected.items():
-            if found.get(joint_ids_by_actuator.get(actuator)) != offset:
+        if any(
+            found.get(joint_ids_by_actuator.get(actuator)) != offset
+            for actuator, offset in expected.items()
+        ):
+            # Limits alone prove nothing: presets before #46 left 0-4095 in the servos.
+            stored = {r["id"]: r for r in homing}
+            if any(
+                stored_calibration_problem(j, stored[j["id"]])
+                for j in joints or []
+                if j["id"] in stored
+            ):  # e.g. a replaced servo: the whole arm needs calibrating
                 return Identity(
-                    "offsets_differ",
+                    "no_binding",
                     adapter_serial=serial,
-                    matched_config=config,
-                    config_active=active,
-                    message="This arm was recalibrated elsewhere: its preset no longer applies.",
+                    message="No calibration found on the arm: calibrate it.",
                 )
+            return Identity(
+                "offsets_differ",
+                adapter_serial=serial,
+                matched_config=config,
+                config_active=active,
+                message="This arm was recalibrated elsewhere: its preset no longer applies.",
+            )
     return Identity(
         "match",
         adapter_serial=serial,
@@ -157,6 +202,7 @@ def resolve_identity(
         store=store,
         homing=homing,
         joint_ids_by_actuator=_actuator_ids(store),
+        joints=profile["joints"],
     )
 
 

@@ -30,8 +30,8 @@ export function describeArm(arm: PluggedArm): ArmDescription {
             return { title: 'Follower', note: 'Calibrated: nothing to do.', tone: 'ok' };
         case 'offsets_differ':
             return {
-                title: 'Follower: calibrate again',
-                note: 'It was recalibrated outside Lucy (LeRobot, LeLab), so Lucy no longer trusts its limits and won\'t drive it until it is calibrated here again.',
+                title: 'Follower: calibration found on the arm',
+                note: 'It carries a calibration from outside this Lucy (LeRobot, LeLab, another computer): apply it from the banner, or calibrate here.',
                 tone: 'todo',
             };
         case 'no_binding':
