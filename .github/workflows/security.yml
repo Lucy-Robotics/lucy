@@ -15,7 +15,7 @@ on:
       - .github/workflows/security.yml
       - .github/workflows/pixi-scan.yml
   schedule:
-    - cron: "17 4 * * *"  # nightly; scans dev
+    - cron: "17 4 * * *"
   workflow_dispatch:
 
 concurrency:
