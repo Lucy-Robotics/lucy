@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blockingChecks, calibrationBlocked } from '../src/features/hardwareConfiguration/calibration/calibrationGate.ts';
+import { blockingChecks, calibrationBlocked, controlUnavailableReason } from '../src/features/hardwareConfiguration/calibration/calibrationGate.ts';
 import type { HealthCheck } from '../src/features/hardwareConfiguration/calibration/calibrationModel.ts';
 
 const check = (id: string, ok: boolean, required = true): HealthCheck => ({ id, required, ok, label: id });
@@ -41,4 +41,16 @@ test('activating and the recovery screen are never gated on the arm', () => {
         assert.equal(calibrationBlocked(phase, dead), false, phase);
         assert.deepEqual(blockingChecks(phase, dead), [], phase);
     }
+});
+
+test('Take control is unavailable while the calibration refuses the follower', () => {
+    const identity = (state: string, control_allowed: boolean) => ({
+        state, adapter_serial: 'S', matched_config: '', config_active: false, control_allowed,
+        message: 'New calibration found on the robot',
+    });
+    assert.equal(controlUnavailableReason('', identity('offsets_differ', false)), 'New calibration found on the robot');
+    assert.equal(controlUnavailableReason('arm silent', identity('offsets_differ', false)), 'arm silent');
+    assert.equal(controlUnavailableReason('', identity('simulated', true)), '');
+    assert.equal(controlUnavailableReason('', identity('unsupported', false)), '');
+    assert.equal(controlUnavailableReason('', null), '');
 });

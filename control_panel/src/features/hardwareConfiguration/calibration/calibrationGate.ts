@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import type { CalibrationPhase, HealthCheck } from './calibrationModel.ts';
+import type { CalibrationPhase, HardwareIdentity, HealthCheck } from './calibrationModel.ts';
 
 /** Phases where the arm's health decides whether the wizard may move on. */
 const GATED_PHASES: ReadonlySet<CalibrationPhase> = new Set(['idle', 'mid_pose', 'joints', 'review']);
@@ -18,4 +18,10 @@ export function blockingChecks(phase: CalibrationPhase, health: HealthCheck[]): 
 export function calibrationBlocked(phase: CalibrationPhase, health: HealthCheck[]): boolean {
     if (!GATED_PHASES.has(phase)) return false;
     return health.length === 0 || blockingChecks(phase, health).length > 0;
+}
+
+export function controlUnavailableReason(blockedReason: string, identity: HardwareIdentity | null): string {
+    if (blockedReason) return blockedReason;
+    if (identity && !identity.control_allowed && identity.state !== 'unsupported') return identity.message || identity.state;
+    return '';
 }
