@@ -128,7 +128,7 @@ def main() -> int:
         log(f"started pixi run core {launch_args}, then pixi run control-panel")
         wait_for_stack(ros, procs)
         check_robot_identity(ros, robot)
-        exercise_panel(ros, robot)
+        exercise_panel(ros, robot, gpu="backend:=gazebo" not in launch_args)
     except Exception as exc:
         log(f"FAIL: {exc}")
         return 1

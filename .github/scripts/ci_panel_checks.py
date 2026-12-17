@@ -91,14 +91,14 @@ def drive_panel(page, ros: Ros) -> None:
     check_viewer_follows(page, ros)
 
 
-def exercise_panel(ros: Ros, robot: str) -> None:
+def exercise_panel(ros: Ros, robot: str, gpu: bool = True) -> None:
     from playwright.sync_api import sync_playwright
 
     shot = ROOT / "log" / f"panel_e2e_{robot}.png"
     with sync_playwright() as pw:
         browser = pw.chromium.launch(
             executable_path=os.environ.get("LUCY_E2E_BROWSER") or None,
-            args=["--use-angle=metal"] if sys.platform == "darwin" else [],
+            args=["--use-angle=metal"] if gpu and sys.platform == "darwin" else [],
         )
         page = browser.new_page(viewport={"width": 1600, "height": 1000})
         page.on("console", lambda m: m.type == "error" and log(f"browser: {m.text}"))
