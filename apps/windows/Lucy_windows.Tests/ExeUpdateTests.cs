@@ -7,9 +7,12 @@ public class ExeUpdateTests
 {
     private const string Sha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
-    private static string ReleaseJson(string tag, string asset, string? digest) =>
-        $$"""{"tag_name": "{{tag}}", "assets": [{"name": "notes.txt", "browser_download_url": "https://x/notes.txt"},
-        {"name": "{{asset}}", "browser_download_url": "https://x/{{asset}}"{{(digest == null ? "" : $", \"digest\": \"{digest}\"")}}}]}""";
+    private static string ReleaseJson(string tag, string asset, string? digest)
+    {
+        var digestField = digest == null ? "" : $", \"digest\": \"{digest}\"";
+        return $"{{\"tag_name\": \"{tag}\", \"assets\": [{{\"name\": \"notes.txt\", \"browser_download_url\": \"https://x/notes.txt\"}}, "
+             + $"{{\"name\": \"{asset}\", \"browser_download_url\": \"https://x/{asset}\"{digestField}}}]}}";
+    }
 
     [Fact]
     public void TheLatestReleaseGivesItsVersionLucyExeUrlAndSha256()
