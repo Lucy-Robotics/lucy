@@ -14,6 +14,8 @@ packages=(
   "bringup modules/core/bringup launch"
   "video_stream modules/addons/video_stream/ros launch scripts"
   "teleop_leader modules/addons/teleop_leader/ros lucy_teleop"
+  "so_arm101_urdf modules/robots/so_arm101_urdf launch scripts"
+  "inmoov_urdf modules/robots/inmoov_urdf launch scripts"
 )
 
 reports="$ROOT/build/coverage_reports"
