@@ -98,12 +98,10 @@ shell = "bash launcher/scripts/pixi_dev_shell.sh"
 
 [feature.launcher.target.unix.tasks]
 # lucy_bringup stacks (launcher/scripts/pixi_lucy_launch.sh; NixOS GL via launcher/scripts/nix_gl_env.sh).
-# lucy.launch.py backend:=emulator|gazebo|hardware; extra args pass through, e.g. `pixi run core -- domain_id:=3`.
+# lucy.launch.py backend:=emulator|gazebo (hardware runs under lucyd, see `hardware` below); extra args pass through, e.g. `pixi run core -- domain_id:=3`.
 core = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh" }
 gazebo = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh backend:=gazebo" }
 gazebo-headless = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh backend:=gazebo headless:=true" }
-# Real robot: host drives USB-serial servos (SO-ARM101) / host relays to microcontroller boards.
-hardware = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh backend:=hardware" }
 
 [feature.launcher.target.win-64.tasks]
 rcl = { cmd = "python -c 'import rclpy; print(rclpy.__file__)'" } # TMP task for testing
@@ -114,6 +112,8 @@ gazebo-headless = { cmd = "python launcher/scripts/pixi_lucy_launch.py backend:=
 joint-states = "ros2 run joint_state_publisher joint_state_publisher"
 
 [feature.launcher.tasks]
+# Not a lucy_bringup backend: the task prints the lucyd command and exits non-zero.
+hardware = { cmd = "python -c \"import sys; print('hardware is not a lucy_bringup backend. Start the robot with lucyd: pixi run lucyctl -- start <robot_package>.robot@<instance> --arg <robot_package>', file=sys.stderr); sys.exit(1)\"" }
 # Standalone components (run in separate terminals alongside core / gazebo-*)
 control-panel = { cmd = "yarn dev", cwd = "control_panel" }
 lucy-cli = { cmd = "bash launcher/scripts/pixi_gui_launch.sh ros2 run lucy_cli tui" }
@@ -218,8 +218,11 @@ pyserial = "*"                # serial port detection and communication
 pkg-config = "*"
 
 # Multi-robot hardware target: one instance per robot, isolated by its own zenoh
-# router (core.zenohd@%i) and its own SHM segment (LUCY_SHM=%i, a name suffix; see phase 3).
-# Additive: the launcher keeps its own bringup path.
+# router (core.zenohd@%i) and its own SHM segments: LUCY_SHM_DIR is the instance's
+# runtime directory, one file `<node>.shm` per ros2_control node (nothing in /dev/shm).
+# The firmware bridges are units of the robot module (`<robot>.robot@`, which requires
+# this target); start a robot through that one.
+# Plain units only: no lucy_bringup, no lucy_supervisor (both deprecated).
 [feature.hardware.tasks]
 # Zero-touch: installs rustup+elf2uf2 into $CONDA_PREFIX/{cargo,rustup}.
 # firmware_cargo_env.py points cargo/rustc at that layout (multi-platform).

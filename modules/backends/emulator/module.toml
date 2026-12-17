@@ -31,7 +31,6 @@ description = "Robot driven by its controllers, joints echo the command"
 requires = ["core.zenohd@%i", "emulator.stack@%i"]
 wants = ["core.rosbridge@%i", "core.config@%i"]
 
-# The argument names the robot module (modules/robots/<arg>), expanded as %a.
 [units."robot@".arg]
 kind = "module"
 module_type = "robot"

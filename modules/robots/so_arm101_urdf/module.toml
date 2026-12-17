@@ -1,2 +1,26 @@
 [when.hardware]
 requires = ["host"]
+
+# Firmware bridges of the hardware backend, one unit per board (the boards are fixed
+# per robot). `bridge_exec.py` resolves the board's serial from the active hardware
+# config and execs the bridge. Start the robot with its argument:
+#   lucyctl start so_arm101_urdf.robot@<instance> --arg so_arm101_urdf
+[units."bridge_linux_so_arm@"]
+type = "service"
+description = "Host firmware of the linux_so_arm board (Feetech servos over USB-serial)"
+exec = ["python", "%w/modules/backends/hardware/scripts/bridge_exec.py", "%m", "linux_so_arm"]
+env = { LUCY_SHM_DIR = "%t/%i/shm" }
+after = ["hardware.control@%i"]
+restart = "on-failure"
+restart_sec = 2
+
+[units."robot@"]
+type = "target"
+description = "Real SO-ARM101: hardware stack and its host firmware"
+requires = ["hardware.robot@%i", "so_arm101_urdf.bridge_linux_so_arm@%i"]
+# A crashed lucyd must not restart a robot that may move: the operator relaunches it.
+relaunch = false
+
+[units."robot@".arg]
+kind = "module"
+module_type = "robot"
