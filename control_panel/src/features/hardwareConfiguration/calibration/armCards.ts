@@ -9,6 +9,13 @@ export const MOVED_TICKS = 40;
 
 export type ArmTone = 'ok' | 'todo' | 'idle';
 
+export type ArmRole = 'follower' | 'leader';
+
+export function portChoices(arms: PluggedArm[], role: ArmRole): PluggedArm[] {
+    const other: ArmRole = role === 'leader' ? 'follower' : 'leader';
+    return arms.filter((arm) => arm.role !== other);
+}
+
 export interface ArmDescription {
     title: string;
     note: string;
@@ -16,14 +23,11 @@ export interface ArmDescription {
 }
 
 export function describeArm(arm: PluggedArm): ArmDescription {
+    if (arm.role === 'leader') return { title: 'Leader arm', note: 'Drives the follower in teleoperation.', tone: 'idle' };
     if (!arm.open) {
         return arm.state === 'known'
             ? { title: 'Another follower', note: `Calibrated as ${arm.preset}, not in use now.`, tone: 'idle' }
-            : {
-                title: 'Leader arm, or a new arm',
-                note: 'Lucy does not know this arm. The leader needs no calibration in Lucy.',
-                tone: 'idle',
-            };
+            : { title: 'A new arm', note: 'Choose it as the follower or the leader above.', tone: 'idle' };
     }
     switch (arm.state) {
         case 'match':

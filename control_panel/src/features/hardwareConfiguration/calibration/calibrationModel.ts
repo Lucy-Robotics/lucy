@@ -36,6 +36,7 @@ export interface PluggedArm {
     serial: string;
     port: string;
     open: boolean;
+    role: string;
     preset: string;
     state: string;
 }
@@ -49,6 +50,8 @@ export interface CalibrationStatus {
     adapters: { port: string; serial: string | null }[];
     arms: PluggedArm[];
     serial: string;
+    role: string;
+    selected: string | null;
     preset: string;
     controller_topic: string;
     recording: string | null;
@@ -67,6 +70,8 @@ export const EMPTY_STATUS: CalibrationStatus = {
     adapters: [],
     arms: [],
     serial: '',
+    role: 'follower',
+    selected: null,
     preset: '',
     controller_topic: '',
     recording: null,

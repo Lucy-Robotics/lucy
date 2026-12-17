@@ -45,13 +45,20 @@ try {
         link: 'ambiguous',
         adapters: [{ port: '/dev/ttyACM0', serial: 'ABC123' }, { port: '/dev/ttyACM1', serial: 'DEF456' }],
         arms: [
-            { serial: 'ABC123', port: '/dev/ttyACM0', open: false, preset: '', state: 'unknown' },
-            { serial: 'DEF456', port: '/dev/ttyACM1', open: false, preset: 'so101_DEF456', state: 'known' },
+            { serial: 'ABC123', port: '/dev/ttyACM0', open: false, role: 'leader', preset: '', state: 'unknown' },
+            { serial: 'DEF456', port: '/dev/ttyACM1', open: false, role: '', preset: 'so101_DEF456', state: 'known' },
         ],
     });
     check(
-        'Idle phase with several arms asks to choose the follower',
-        idleAmbiguousMarkup.includes('choose the follower to calibrate') && idleAmbiguousMarkup.includes('Calibrate this arm instead'),
+        'Idle phase with several arms asks to choose the follower and the leader',
+        idleAmbiguousMarkup.includes('choose the follower and the leader above')
+            && idleAmbiguousMarkup.includes('Follower port')
+            && idleAmbiguousMarkup.includes('Leader port')
+            && idleAmbiguousMarkup.includes('Find port'),
+    );
+    check(
+        'The leader port is not offered as the follower port',
+        (idleAmbiguousMarkup.match(/\/dev\/ttyACM0/g) ?? []).length === 1,
     );
     check('The page says it calibrates the follower', idleMarkup.includes('Follower calibration'));
 
@@ -114,6 +121,17 @@ try {
         accepted: { shoulder_pan: [120, 3800] },
     });
     check('Review phase lists the accepted joints', reviewMarkup.includes('shoulder_pan') && reviewMarkup.includes('Save preset'));
+    const leaderReviewMarkup = renderWizard({
+        ...emptyStatus,
+        phase: 'review',
+        role: 'leader',
+        joints: [{ name: 'shoulder_pan', min_span: 100, full_turn: false, ticks: 10 }],
+        accepted: { shoulder_pan: [120, 3800] },
+    });
+    check(
+        'A leader review saves to the leader, not to a preset',
+        leaderReviewMarkup.includes('Save to the leader') && leaderReviewMarkup.includes('Leader calibration'),
+    );
 
     const appliedMarkup = renderWizard(
         { ...emptyStatus, phase: 'applied', preset: 'default' },

@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Button, Typography } from 'antd';
+import { Typography } from 'antd';
 import type { CalibrationJoint, PluggedArm } from './calibrationModel.ts';
 import { armMoved, describeArm, type ArmTone } from './armCards.ts';
 import { armColor } from './armColor.ts';
@@ -38,11 +38,9 @@ function useOpenArmMoving(joints: CalibrationJoint[]): boolean {
 export interface ArmCardsProps {
     arms: PluggedArm[];
     joints: CalibrationJoint[];
-    busy: boolean;
-    onSelect: (serial: string) => void;
 }
 
-export const ArmCards: React.FC<ArmCardsProps> = ({ arms, joints, busy, onSelect }) => {
+export const ArmCards: React.FC<ArmCardsProps> = ({ arms, joints }) => {
     const moving = useOpenArmMoving(joints);
     const anyOpen = arms.some((a) => a.open);
     if (arms.length <= 1) return null;
@@ -51,7 +49,7 @@ export const ArmCards: React.FC<ArmCardsProps> = ({ arms, joints, busy, onSelect
             <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
                 {anyOpen
                     ? 'This is the arm being calibrated. Move an arm by hand: if it is this one, its card lights up.'
-                    : 'Several arms are plugged in: choose the follower to calibrate.'}
+                    : 'Several arms are plugged in: choose the follower and the leader above.'}
             </Text>
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
                 {arms.map((arm) => {
@@ -85,13 +83,6 @@ export const ArmCards: React.FC<ArmCardsProps> = ({ arms, joints, busy, onSelect
                                 )}
                                 USB {arm.serial}
                             </Text>
-                            {!arm.open && (
-                                <div style={{ marginTop: 8 }}>
-                                    <Button size="small" disabled={busy} onClick={() => onSelect(arm.serial)}>
-                                        Calibrate this arm instead
-                                    </Button>
-                                </div>
-                            )}
                         </div>
                     );
                 })}

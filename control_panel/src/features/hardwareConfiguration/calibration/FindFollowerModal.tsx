@@ -7,10 +7,16 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Button, Modal, Spin, Typography } from 'antd';
 import { CalibrationHandler } from '../../../Services/ros/handlers/Calibration.handler.ts';
 import { nextFindStep, pluggedSerials, type FindStep } from './findFollower.ts';
+import type { ArmRole } from './armCards.ts';
 
 const { Text } = Typography;
 
-export const FindFollowerModal: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
+export const FindFollowerModal: React.FC<{ open: boolean; onClose: () => void; role?: ArmRole }> = ({
+    open,
+    onClose,
+    role = 'follower',
+}) => {
+    const other = role === 'leader' ? 'follower' : 'leader';
     const [find, setFind] = useState<FindStep>({ step: 'unplug' });
     const [selecting, setSelecting] = useState(false);
     const [error, setError] = useState('');
@@ -42,7 +48,7 @@ export const FindFollowerModal: React.FC<{ open: boolean; onClose: () => void }>
         if (selecting) return;
         setSelecting(true);
         try {
-            const result = await CalibrationHandler.command('select_adapter', serial);
+            const result = await CalibrationHandler.command(role === 'leader' ? 'assign_leader' : 'select_adapter', serial);
             if (!result.success) throw new Error(result.message || result.error);
             onClose();
         } catch (e) {
@@ -59,7 +65,7 @@ export const FindFollowerModal: React.FC<{ open: boolean; onClose: () => void }>
     };
 
     return (
-        <Modal open={open} title="Find the follower" onCancel={onClose} footer={null} destroyOnHidden>
+        <Modal open={open} title={`Find the ${role}`} onCancel={onClose} footer={null} destroyOnHidden>
             {error ? (
                 <>
                     <Text type="danger">Not selected: {error}</Text>
@@ -67,16 +73,16 @@ export const FindFollowerModal: React.FC<{ open: boolean; onClose: () => void }>
                 </>
             ) : find.step === 'too_many' ? (
                 <>
-                    <Text>Several arms were unplugged. Plug them all back in, then unplug only the follower.</Text>
+                    <Text>Several arms were unplugged. Plug them all back in, then unplug only the {role}.</Text>
                     <div><Button onClick={retry}>Try again</Button></div>
                 </>
             ) : find.step === 'replug' ? (
                 <Text>
-                    <Spin size="small" /> Found it. Plug the follower back in.
+                    <Spin size="small" /> Found it. Plug the {role} back in.
                 </Text>
             ) : (
                 <Text>
-                    <Spin size="small" /> Unplug the follower's USB cable. Leave the leader plugged in.
+                    <Spin size="small" /> Unplug the {role}&apos;s USB cable. Leave the {other} plugged in.
                 </Text>
             )}
         </Modal>
