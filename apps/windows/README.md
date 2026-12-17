@@ -11,7 +11,7 @@ Download `Lucy.exe` from the releases page and run it. No admin account is neede
 2. Lucy checks for, and installs if missing:
    - **Git**, installed for the current user. Lucy uses `winget Git.Git --scope user`; without winget, or if that fails, it downloads the official portable MinGit from the git-for-windows release (SHA-256 checked) into `%LOCALAPPDATA%\Programs\MinGit` and adds it to the user PATH.
    - **Python 3.9+** (`winget Python.Python.3.12`, user scope; the Microsoft Store alias is ignored)
-   - **pixi ≥ 0.78** (official `install.ps1`)
+   - **pixi ≥ 0.85** (official `install.ps1`)
    - **MSVC Build Tools** (VS 2022 BuildTools, C++ workload)
 3. It clones `https://github.com/Lucy-Robotics/lucy` and runs `install.py`, streaming the output. `install.py` creates the pixi environment (ROS 2 Jazzy), builds with colcon and builds the control panel.
    - With **Review repositories & launcher config** ticked, the install pauses after the clone and before `install.py` runs. An editor opens on `launcher/config/launcher_config.json.local`, prefilled with the current override or a copy of the tracked file and validated as you type.

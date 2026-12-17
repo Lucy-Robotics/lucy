@@ -20,7 +20,7 @@ later runs keep it; a clone without them has every module (installer/modules.jso
 
 Optional .env (repo root): DEV=true is developer mode (dev panel, no production panel build).
 
-Pixi must be >= LUCY_PIXI_MIN_VERSION (default 0.78.0); when it is missing or too
+Pixi must be >= LUCY_PIXI_MIN_VERSION (default 0.85.0); when it is missing or too
 old install.py offers to run the official installer. LUCY_PIXI_AUTO_UPGRADE=1
 skips the prompt, LUCY_SKIP_PIXI_UPGRADE=1 fails instead.
 
@@ -55,7 +55,7 @@ import module_selection  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent  # repo root: pixi.toml, .env, build/install/log
 
-MIN_PIXI_VERSION = "0.78.0"
+MIN_PIXI_VERSION = "0.85.0"
 PIXI_VERSION = "0.86.0"
 BUILD_ARTIFACT_DIRS = ("build", "install", "log")
 
@@ -105,6 +105,8 @@ def requirement_issue(req_id: str, detail: str) -> dict:
 
 def format_issue(issue: dict) -> str:
     if issue.get("url"):
+        if issue.get("detail"):
+            return f"{issue['name']}: {issue['detail']} ({issue['url']})"
         return f"Missing {issue['name']}. Install it: {issue['url']}"
     return f"{issue['name']}: {issue.get('detail', '')}"
 
@@ -468,6 +470,11 @@ def is_nix_ld_enabled() -> bool:
     return False
 
 
+def pixi_upgrade_hint(current: Optional[str], minimum: str) -> str:
+    state = f"pixi {current} is older than {minimum}, the version Lucy needs" if current else "pixi is not installed"
+    return f"{state}. Install pixi {PIXI_VERSION} with: {pixi_install_command()[-1]}"
+
+
 def ensure_pixi(run_command: Callable = default_run_command, log: Log = print) -> None:
     """Make a new-enough pixi available, installing or upgrading it when allowed."""
     prepend_pixi_to_path()
@@ -477,7 +484,7 @@ def ensure_pixi(run_command: Callable = default_run_command, log: Log = print) -
         return
 
     if env_flag("LUCY_SKIP_PIXI_UPGRADE"):
-        fail("pixi", f"pixi {current} is older than required {minimum}" if current else "pixi not found")
+        fail("pixi", pixi_upgrade_hint(current, minimum))
 
     log(f"install: pixi {current} is older than {minimum} - installing {PIXI_VERSION} ..." if current
         else "install: pixi not found - installing via pixi.sh ...")
@@ -486,7 +493,7 @@ def ensure_pixi(run_command: Callable = default_run_command, log: Log = print) -
     if confirm_install("pixi", "Install/upgrade pixi via https://pixi.sh?", "LUCY_PIXI_AUTO_UPGRADE", default=True):
         run_command(pixi_install_command())
     else:
-        fail("pixi", "pixi install/upgrade cancelled by user")
+        fail("pixi", pixi_upgrade_hint(current, minimum))
     prepend_pixi_to_path()
 
     current = pixi_version()

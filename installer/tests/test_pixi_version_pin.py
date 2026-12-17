@@ -36,3 +36,15 @@ def test_the_pixi_install_command_asks_for_the_pinned_version(monkeypatch):
     for platform in ("linux", "darwin", "win32"):
         monkeypatch.setattr(install.sys, "platform", platform)
         assert f"PIXI_VERSION={install.PIXI_VERSION}" in install.pixi_install_command()[-1].replace("'", ""), platform
+
+
+def test_the_workspace_requires_the_pixi_version_the_installer_checks():
+    assert f'requires-pixi = ">={install.MIN_PIXI_VERSION}"' in (REPO / "pixi.toml").read_text()
+
+
+def test_a_too_old_pixi_is_told_its_version_and_the_install_command(monkeypatch):
+    monkeypatch.setattr(install.shutil, "which", lambda _name: "/usr/bin/curl")
+    monkeypatch.setattr(install.sys, "platform", "linux")
+    message = install.format_issue(install.requirement_issue("pixi", install.pixi_upgrade_hint("0.80.0", "0.85.0")))
+    assert "pixi 0.80.0 is older than 0.85.0" in message
+    assert f"PIXI_VERSION={install.PIXI_VERSION} bash" in message
