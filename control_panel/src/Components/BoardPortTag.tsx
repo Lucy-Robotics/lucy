@@ -24,7 +24,7 @@ export const BoardPortTag: React.FC<{ board: THREE.Mesh; space: THREE.Object3D; 
         <Html position={position} center style={{ pointerEvents: 'none' }}>
             <div className="board-port-tag">
                 {port}
-                <span>{copied ? 'copied!' : 'click to copy'}</span>
+                <span>{copied ? 'copied!' : 'click to copy port'}</span>
             </div>
         </Html>
     );
