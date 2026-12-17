@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import type ROSLIB from 'roslib';
 import { RosBridgeService } from '../Services/ros/ros.service';
 import { targetPoseTopic } from '../Services/ros/targetPoseTopic';
+import { samePoseWithinNoise } from '../Utils/servoNoise';
 import { jointPositionsOf, type JointPositions, type JointStateMessage } from '../Utils/jointStateMessage';
 
 const STALE_MS = 1500;
@@ -27,7 +28,8 @@ export function useTargetPose(isConnected: boolean): JointPositions | null {
                 setPose(null);
                 return;
             }
-            setPose(jointPositionsOf(message));
+            const next = jointPositionsOf(message);
+            setPose((shown) => (shown && samePoseWithinNoise(shown, next) ? shown : next));
             staleTimer = window.setTimeout(() => setPose(null), STALE_MS);
         });
         return () => {

@@ -166,3 +166,12 @@ test('joint readings within the given noise keep the very same map', async () =>
     await act(() => wait(TICK_MS));
     assert.notEqual(hook.result.current, shown);
 });
+
+test('a target pose within servo noise counts as the same pose', async () => {
+    const { samePoseWithinNoise } = await import('../src/Utils/servoNoise.ts');
+    const shown = { elbow: 1, wrist: 0.5 };
+    assert.equal(samePoseWithinNoise(shown, { elbow: 1 + ANGLE_NOISE_RAD / 2, wrist: 0.5 }), true);
+    assert.equal(samePoseWithinNoise(shown, { elbow: 1 + 2 * ANGLE_NOISE_RAD, wrist: 0.5 }), false);
+    assert.equal(samePoseWithinNoise(shown, { elbow: 1 }), false);
+    assert.equal(samePoseWithinNoise(shown, { elbow: 1, gripper: 0.5 }), false);
+});
