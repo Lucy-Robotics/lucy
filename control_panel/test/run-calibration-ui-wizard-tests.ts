@@ -50,15 +50,11 @@ try {
         ],
     });
     check(
-        'Idle phase with several arms asks to choose the follower and the leader',
-        idleAmbiguousMarkup.includes('choose the follower and the leader above')
-            && idleAmbiguousMarkup.includes('Follower port')
-            && idleAmbiguousMarkup.includes('Leader port')
+        'Idle phase with several arms shows one port choice, for the role chosen above',
+        idleAmbiguousMarkup.includes('choose the port of each arm above')
+            && idleAmbiguousMarkup.includes('data-testid="follower-port"')
+            && !idleAmbiguousMarkup.includes('data-testid="leader-port"')
             && idleAmbiguousMarkup.includes('Find port'),
-    );
-    check(
-        'The leader port is not offered as the follower port',
-        (idleAmbiguousMarkup.match(/\/dev\/ttyACM0/g) ?? []).length === 1,
     );
     check('The page says it calibrates the follower', idleMarkup.includes('Follower calibration'));
 
@@ -121,6 +117,11 @@ try {
         accepted: { shoulder_pan: [120, 3800] },
     });
     check('Review phase lists the accepted joints', reviewMarkup.includes('shoulder_pan') && reviewMarkup.includes('Save preset'));
+    check(
+        'Every button Enter presses shows the Enter key',
+        [[idleMarkup, 'Start calibration'], [midPoseMarkup, 'The arm is in this pose'], [reviewMarkup, 'Save preset']]
+            .every(([markup, label]) => new RegExp(`<button[^>]*>(<span>)?${label}(</span>)?<span[^>]*data-testid="enter-key-hint"`).test(markup)),
+    );
     const leaderReviewMarkup = renderWizard({
         ...emptyStatus,
         phase: 'review',

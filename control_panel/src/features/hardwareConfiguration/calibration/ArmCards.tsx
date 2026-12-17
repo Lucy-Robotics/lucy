@@ -49,7 +49,7 @@ export const ArmCards: React.FC<ArmCardsProps> = ({ arms, joints }) => {
             <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
                 {anyOpen
                     ? 'This is the arm being calibrated. Move an arm by hand: if it is this one, its card lights up.'
-                    : 'Several arms are plugged in: choose the follower and the leader above.'}
+                    : 'Several arms are plugged in: choose the port of each arm above.'}
             </Text>
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
                 {arms.map((arm) => {

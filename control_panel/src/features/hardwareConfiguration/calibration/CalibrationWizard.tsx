@@ -13,7 +13,7 @@ import { useRobotModel } from '../../../hooks/useRobotModel.ts';
 import { acceptBlocker, nextJoint, WIZARD_STEPS, wizardStepIndex } from './calibrationModel.ts';
 import { blockingChecks, calibrationBlocked } from './calibrationGate.ts';
 import { ArmCards } from './ArmCards.tsx';
-import { ArmPortRows } from './ArmPortRows.tsx';
+import { ArmPortRow } from './ArmPortRow.tsx';
 import type { ArmRole } from './armCards.ts';
 import { CalibrationBlockedNotice } from './CalibrationBlockedNotice.tsx';
 import { CalibrationHealthChecks } from './CalibrationHealthChecks.tsx';
@@ -196,10 +196,12 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
                                         { label: 'Leader', value: 'leader' },
                                     ]}
                                 />
-                                <ArmPortRows
+                                <ArmPortRow
+                                    key={target}
+                                    role={target}
                                     arms={status.arms}
                                     busy={busy}
-                                    onAssign={(command, serial) => void send(command, serial)}
+                                    onAssign={send}
                                 />
                                 <Title level={4}>Calibrate this arm</Title>
                                 <Paragraph>
@@ -232,6 +234,7 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
                                     onClick={() => void send('start', leader ? 'leader' : '')}
                                 >
                                     Start calibration
+                                    <EnterKeyHint />
                                 </Button>
                             </>
                         )}
@@ -267,6 +270,7 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
                                 onClick={() => void send('capture_mid')}
                             >
                                 The arm is in this pose
+                                <EnterKeyHint />
                             </Button>
                         )}
                     />
@@ -372,6 +376,7 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
                         right={(
                             <Button type="primary" disabled={busy || blocked} onClick={() => void send('apply')}>
                                 {leader ? 'Save to the leader' : 'Save preset'}
+                                <EnterKeyHint />
                             </Button>
                         )}
                     />
@@ -400,10 +405,12 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
                                 {onlyFinish ? (
                                     <Button type="primary" loading={busy} onClick={() => void finishAndOpenControl()}>
                                         Finish and open the control page
+                                        <EnterKeyHint />
                                     </Button>
                                 ) : (
                                     <Button type="primary" loading={busy} onClick={() => void activateAndReload()}>
                                         Activate and reload
+                                        <EnterKeyHint />
                                     </Button>
                                 )}
                             </>
