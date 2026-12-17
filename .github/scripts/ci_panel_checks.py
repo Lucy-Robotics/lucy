@@ -40,7 +40,7 @@ def drive_panel(page, ros: Ros) -> None:
     from playwright.sync_api import expect
 
     model = watch_model(page)
-    page.add_init_script("localStorage.setItem('gettingStartedCompleted', 'true')")
+    page.add_init_script("localStorage.setItem('gettingStartedCompleted', 'true'); localStorage.setItem('meshQuality', 'light')")
     opened_at = time.time()
     page.goto(f"http://127.0.0.1:{PANEL_PORT}/")
     page.locator(".ant-slider").first.wait_for(timeout=120_000)
