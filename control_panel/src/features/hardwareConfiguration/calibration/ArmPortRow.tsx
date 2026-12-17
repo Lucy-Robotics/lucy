@@ -4,7 +4,7 @@
  */
 
 import React, { useState } from 'react';
-import { Button, Select, Typography } from 'antd';
+import { Button, Select, Typography, message } from 'antd';
 import type { PluggedArm } from './calibrationModel.ts';
 import { portChoices, type ArmRole } from './armCards.ts';
 import { armColor } from './armColor.ts';
@@ -25,17 +25,17 @@ const Swatch: React.FC<{ serial: string }> = ({ serial }) => {
     );
 };
 
-const PortRow: React.FC<{
+export const ArmPortRow: React.FC<{
     role: ArmRole;
     arms: PluggedArm[];
     busy: boolean;
-    onAssign: (command: string, serial: string) => void;
+    onAssign: (command: string, serial: string) => Promise<boolean>;
 }> = ({ role, arms, busy, onAssign }) => {
     const [finding, setFinding] = useState(false);
     const current = arms.find((arm) => arm.role === role)?.serial;
     return (
-        <div data-testid={`${role}-port`} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-            <Text style={{ width: 96, flex: 'none' }}>{role === 'leader' ? 'Leader port' : 'Follower port'}</Text>
+        <div data-testid={`${role}-port`} style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '12px 0' }}>
+            <Text style={{ flex: 'none' }}>Port</Text>
             <Select
                 showSearch
                 style={{ flex: 1, minWidth: 0 }}
@@ -53,21 +53,14 @@ const PortRow: React.FC<{
                         </>
                     ),
                 }))}
-                onChange={(serial: string) => onAssign(ASSIGN_COMMAND[role], serial)}
+                onChange={async (serial: string) => {
+                    if (await onAssign(ASSIGN_COMMAND[role], serial)) {
+                        message.success({ content: `Saved as the ${role} port`, key: 'arm-port' });
+                    }
+                }}
             />
             <Button disabled={busy} onClick={() => setFinding(true)}>Find port</Button>
             <FindFollowerModal role={role} open={finding} onClose={() => setFinding(false)} />
         </div>
     );
 };
-
-export const ArmPortRows: React.FC<{
-    arms: PluggedArm[];
-    busy: boolean;
-    onAssign: (command: string, serial: string) => void;
-}> = (props) => (
-    <div style={{ margin: '12px 0' }}>
-        <PortRow role="follower" {...props} />
-        <PortRow role="leader" {...props} />
-    </div>
-);
