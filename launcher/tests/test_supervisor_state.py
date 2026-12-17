@@ -218,3 +218,41 @@ def test_pid_alive_picks_the_windows_helper_on_nt(monkeypatch):
     )
     monkeypatch.setattr(supervisor_state.os, "name", "posix")
     assert supervisor_state.pid_alive(os.getpid()) is True
+
+
+def test_the_total_holds_from_the_first_stage_to_the_supervisor_steps(
+    monkeypatch, tmp_path
+):
+    pkg = _supervisor_pkg(monkeypatch, tmp_path)
+    monkeypatch.setattr(
+        "launcher.package.run_shell_command", lambda cmd, **k: cmd != "check-a"
+    )
+    pkg.update_running_status([])
+    first = pkg.stage
+    monkeypatch.setattr("launcher.package.run_shell_command", lambda *a, **k: True)
+    pkg.update_running_status([])
+    waiting = pkg.stage
+
+    assert first == {"index": 1, "total": 6, "label": "A"}
+    assert waiting["total"] == 6
+
+
+def test_the_total_keeps_the_supervisor_plan_seen_last(monkeypatch, tmp_path):
+    pkg = _supervisor_pkg(
+        monkeypatch,
+        tmp_path,
+        {
+            "state": "STARTING_RSP",
+            "index": 1,
+            "total": 5,
+            "label": "Building robot model",
+        },
+    )
+    pkg.update_running_status([])
+    (tmp_path / "state.json").unlink()
+    monkeypatch.setattr(
+        "launcher.package.run_shell_command", lambda cmd, **k: cmd != "check-a"
+    )
+    pkg.update_running_status([])
+
+    assert pkg.stage == {"index": 1, "total": 7, "label": "A"}
