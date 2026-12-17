@@ -119,7 +119,7 @@ jobs:
       - uses: prefix-dev/setup-pixi@v0.11.3
         with:
           pixi-version: v0.86.0
-          cache: ${{ matrix.pixi_platform != 'win-64' }}
+          cache: ${{ matrix.pixi_platform != 'win-64' && !contains(fromJSON('["schedule","workflow_dispatch"]'), github.event_name) }}
           run-install: ${{ matrix.pixi_platform != 'win-64' }}
           environments: ${{ matrix.pixi_platform != 'win-64' && 'full' || '' }}
           post-cleanup: false
@@ -297,7 +297,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - if: ${{ !contains(fromJSON('["schedule","workflow_dispatch"]'), github.event_name) }}
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('apps/windows/**/*.csproj') }}
