@@ -60,7 +60,7 @@ export function LeaderBody({ status, store }: { status: LeaderStatus | null; sto
     }
     return (
         <Suspense fallback={null}>
-            <LeaderView store={store} serial={status.serial} />
+            <LeaderView store={store} serial={status.serial} device={status.device} />
         </Suspense>
     );
 }
