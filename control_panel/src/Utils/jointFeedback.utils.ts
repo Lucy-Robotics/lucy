@@ -4,8 +4,9 @@
  */
 
 import type { JointControlState } from '../Constants/robotTypes.ts';
+import { ANGLE_NOISE_RAD } from './servoNoise.ts';
 
-const FEEDBACK_EPSILON_RAD = 0.0005;
+const FEEDBACK_EPSILON_RAD = ANGLE_NOISE_RAD;
 
 export function withEncoderFeedback(
     joint: JointControlState,
