@@ -60,11 +60,16 @@ def test_gazebo_runs_only_its_own_e2e_declared_in_its_folder():
     assert [job["runner"] for job in result["module_e2e"]] == ["ubuntu-latest", "ubuntu-24.04-arm"]
 
 
-def test_panel_code_alone_runs_one_minimal_e2e_on_linux_and_no_module_e2e():
+def test_panel_code_alone_runs_one_minimal_e2e_on_linux_and_keeps_the_gazebo_e2e():
     result = plan(["control_panel/src/hooks/useThrottledJointAngles.ts", "modules/addons/teleop_leader/panel/LeaderView.tsx"], CAT)
     assert result["run"] is True
     assert [p["runner"] for p in result["platforms"]] == ["ubuntu-latest"]
-    assert result["module_e2e"] == []
+    assert {job["module"] for job in result["module_e2e"]} == {"gazebo"}
+
+
+def test_a_panel_build_config_change_keeps_every_platform():
+    for build_file in ("control_panel/vite.config.ts", "control_panel/package.json", "control_panel/yarn.lock"):
+        assert plan(["control_panel/src/App.tsx", build_file], CAT)["platforms"] == MINIMAL_PLATFORMS
 
 
 def test_panel_code_with_ros_code_keeps_every_platform_and_module_e2e():

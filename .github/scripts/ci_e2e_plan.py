@@ -18,6 +18,7 @@ MINIMAL_E2E = ["core", "cli", "poses", "random", "sensors", "teleop_hand", "inmo
 DEFAULT_ROBOT = "so_arm101_urdf"
 PANEL_E2E_ADDONS = ["poses"]
 IGNORED_DIRS = ("docs/", "apps/")
+PANEL_BUILD_FILES = ("control_panel/package.json", "control_panel/vite.config.ts", "control_panel/yarn.lock")
 MINIMAL_PLATFORMS = [
     {"runner": "ubuntu-latest", "pixi_platform": "linux-64"},
     {"runner": "ubuntu-24.04-arm", "pixi_platform": "linux-aarch64"},
@@ -47,7 +48,7 @@ def touched_modules(paths: Iterable[str], root: Path = ROOT) -> Optional[Set[str
 
 def panel_only(paths: Iterable[str]) -> bool:
     code = [p for p in paths if not p.startswith(IGNORED_DIRS) and not p.endswith(".md")]
-    return bool(code) and all(p.startswith("control_panel/") or "/panel/" in p for p in code)
+    return bool(code) and all((p.startswith("control_panel/") or "/panel/" in p) and p not in PANEL_BUILD_FILES for p in code)
 
 
 def e2e_environment(modules: Iterable[str], cat: dict, root: Path = ROOT) -> str:
@@ -82,13 +83,12 @@ def plan(paths: Iterable[str], cat: dict, root: Path = ROOT) -> dict:
     e2e = [mid for mid in MINIMAL_E2E if mid in tested]
     robot_ids = {m["id"] for m in cat["modules"] if m["module_type"] == "robot"}
     robots = [mid for mid in e2e if mid in robot_ids] or [DEFAULT_ROBOT]
-    panel = panel_only(paths)
     return {
         "run": bool(e2e),
         "modules": resolve(e2e + PANEL_E2E_ADDONS + robots, cat) if e2e else [],
         "robots": robots if e2e else [],
-        "platforms": MINIMAL_PLATFORMS[:1] if panel else MINIMAL_PLATFORMS,
-        "module_e2e": [] if panel else module_jobs(tested, cat, root),
+        "platforms": MINIMAL_PLATFORMS[:1] if panel_only(paths) else MINIMAL_PLATFORMS,
+        "module_e2e": module_jobs(tested, cat, root),
     }
 
 
