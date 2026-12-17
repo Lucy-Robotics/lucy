@@ -14,7 +14,7 @@ import { RobotFKModel } from '../../../Components/RobotFKModel.tsx';
 import { RenderOnChange } from '../../../Components/RenderOnChange.tsx';
 import { useThemeColors3D } from '../../../hooks/useThemeColors3D.ts';
 import { CAMERA_FOV, getRobotBoundingBox } from '../../../Utils/camera.utils.ts';
-import { armColor } from './armColor.ts';
+import { armColor, isRealArmSerial } from './armColor.ts';
 import { demoAngle } from './calibrationModel.ts';
 import { useFollowerArm } from './useFollowerArm.ts';
 
@@ -66,7 +66,8 @@ export const CalibrationRobotPreview: React.FC<CalibrationRobotPreviewProps> = (
     focusJoint = null,
 }) => {
     const colors = useThemeColors3D();
-    const boardColor = armColor(useFollowerArm()?.serial);
+    const arm = useFollowerArm();
+    const boardColor = armColor(arm?.serial);
     const [demoValue, setDemoValue] = useState(0);
     const controlsRef = useRef<OrbitControlsImpl | null>(null);
     const [viewRequest, setViewRequest] = useState<ViewRequest | null>(null);
@@ -132,6 +133,7 @@ export const CalibrationRobotPreview: React.FC<CalibrationRobotPreviewProps> = (
                         robot={robot}
                         jointAngles={jointAngles}
                         boardColor={boardColor}
+                        boardPort={isRealArmSerial(arm?.serial) ? arm?.port : undefined}
                         selectedPartName={selected}
                         unselectedOpacity={selected ? 0.55 : 1}
                         focusColor={colors.accent}
