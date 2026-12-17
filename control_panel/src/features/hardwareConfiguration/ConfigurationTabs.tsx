@@ -5,12 +5,14 @@
 
 import { useContext, useEffect, useState } from 'react';
 import { Grid, Tabs } from 'antd';
+import { LucyLoader } from '../../Components/LucyLoader.tsx';
 import { getScreenPadding } from '../../Constants/theme.ts';
 import { HeaderHeightContext } from '../../contexts/HeaderHeightContext.ts';
 import './configurationTabs.css';
 import { HardwareConfigHandler } from '../../Services/ros/handlers/HardwareConfig.handler.ts';
 import { RosBridgeService } from '../../Services/ros/ros.service.ts';
 import { useActiveHardwareRos } from '../../contexts/ActiveHardwareRosContext.tsx';
+import { useRosConnection } from '../../hooks/useRosConnection.hook.ts';
 import { calibrationTeaser } from './calibration/calibrationTeaser.ts';
 import { CalibrationTeaserPage } from './calibration/CalibrationTeaserPage.tsx';
 import { CalibrationWizard } from './calibration/CalibrationWizard.tsx';
@@ -36,7 +38,11 @@ function useRobotPackage(): string {
     return robotPackage;
 }
 
-/** The Calibrate tab leads: the wizard on real hardware, the teaser page otherwise. */
+/**
+ * The Calibrate tab leads: the wizard on real hardware, the teaser page otherwise.
+ * Until the first calibration status arrives it shows a loader, so the page opens on
+ * Calibrate straight away instead of flashing the manual configuration first.
+ */
 const ConfigurationTabs = () => {
     const robotPackage = useRobotPackage();
     const session = useCalibrationSession(robotPackage);
@@ -44,12 +50,25 @@ const ConfigurationTabs = () => {
     const headerHeight = useContext(HeaderHeightContext);
     const screenPadding = getScreenPadding(Grid.useBreakpoint());
     const { servoControlAvailable } = useActiveHardwareRos();
+    const { isConnected, isConnecting } = useRosConnection();
 
-    if (session.supported === null) return <ConfigurationPage />;
+    // A backend without a calibration node never answers: keep the manual configuration alone.
+    if (session.supported === null && session.statusTimedOut) return <ConfigurationPage />;
 
     const withoutRealHardware = !servoControlAvailable || isSimulatedArm(session.status);
-    const teaser = calibrationTeaser(robotPackage, session.supported, withoutRealHardware);
-    const wizard = <CalibrationWizard session={session} />;
+    const teaser =
+        session.supported === null ? null : calibrationTeaser(robotPackage, session.supported, withoutRealHardware);
+    const calibrate =
+        session.supported === null ? (
+            <LucyLoader
+                label={isConnected ? 'CHECKING CALIBRATION' : isConnecting ? 'CONNECTING TO ROS BRIDGE' : 'WAITING FOR ROS BRIDGE'}
+                connectButton={!isConnected && !isConnecting}
+            />
+        ) : teaser ? (
+            <CalibrationTeaserPage teaser={teaser} onManualConfiguration={() => setTab('yaml')} />
+        ) : (
+            <CalibrationWizard session={session} />
+        );
 
     return (
         <Tabs
@@ -64,11 +83,7 @@ const ConfigurationTabs = () => {
                 {
                     key: 'calibrate',
                     label: 'Calibrate',
-                    children: teaser ? (
-                        <CalibrationTeaserPage teaser={teaser} onManualConfiguration={() => setTab('yaml')} />
-                    ) : (
-                        wizard
-                    ),
+                    children: calibrate,
                 },
                 { key: 'offsets', label: 'Offsets', children: <OffsetTrimTab /> },
                 { key: 'yaml', label: 'Manual Configuration', children: <ConfigurationPage /> },

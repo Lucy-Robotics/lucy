@@ -17,8 +17,9 @@ interface UseRosConnectionReturn {
 }
 
 export function useRosConnection(): UseRosConnectionReturn {
-    const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('disconnected');
     const rosService = RosBridgeService.getInstance();
+    // Start from the live status: a 'disconnected' first frame makes pages flash their offline state.
+    const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>(() => rosService.connectionStatus);
 
     useEffect(() => {
         setConnectionStatus(rosService.connectionStatus);

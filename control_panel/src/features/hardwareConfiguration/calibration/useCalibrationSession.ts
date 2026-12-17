@@ -15,6 +15,9 @@ import {
     type CalibrationStatus,
 } from './calibrationModel.ts';
 
+/** The status topic is latched, so it answers right after subscribing: silence this long means no calibration node. */
+const STATUS_TIMEOUT_MS = 5000;
+
 export interface CalibrationError {
     code: string;
     message: string;
@@ -24,6 +27,7 @@ export interface CalibrationError {
 export function useCalibrationSession(robotPackage: string) {
     const [status, setStatus] = useState<CalibrationStatus>(EMPTY_STATUS);
     const [supported, setSupported] = useState<boolean | null>(null);
+    const [statusTimedOut, setStatusTimedOut] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<CalibrationError | null>(null);
     const [activated, setActivated] = useState(false);
@@ -40,10 +44,17 @@ export function useCalibrationSession(robotPackage: string) {
 
     useEffect(() => {
         if (!isConnected) return;
-        return CalibrationHandler.subscribeStatus((next) => {
+        const timer = window.setTimeout(() => setStatusTimedOut(true), STATUS_TIMEOUT_MS);
+        const unsubscribe = CalibrationHandler.subscribeStatus((next) => {
+            window.clearTimeout(timer);
+            setStatusTimedOut(false);
             setSupported(next.phase !== 'unsupported');
             setStatus(next);
         });
+        return () => {
+            window.clearTimeout(timer);
+            unsubscribe();
+        };
     }, [isConnected]);
 
     const send = useCallback(async (command: string, argument = ''): Promise<boolean> => {
@@ -111,6 +122,7 @@ export function useCalibrationSession(robotPackage: string) {
     return {
         status,
         supported,
+        statusTimedOut,
         busy,
         error,
         activated,
