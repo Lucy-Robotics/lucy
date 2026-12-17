@@ -30,6 +30,7 @@ from std_msgs.msg import String
 from .link_health import arm_answering
 from .power_monitor import extract_voltages
 from .power_monitor import load_min_volts
+from .power_monitor import supply_present
 from ..core.control_arbitration import blocked_reason
 from ..core.control_arbitration import decide_control
 from ..core.control_arbitration import decide_control_lock
@@ -208,11 +209,8 @@ class ClientRegistryNode(Node):
         with self._state_lock:
             if answering is not None:
                 self._arm_answering = answering
-            checked = [joint for joint in volts if joint in self._min_volts]
-            if checked:
-                self._servo_powered = all(
-                    volts[joint] >= self._min_volts[joint] for joint in checked
-                )
+            if volts:
+                self._servo_powered = supply_present(volts, self._min_volts)
             reason = blocked_reason(
                 arm_answering=self._arm_answering, servo_powered=self._servo_powered
             )
