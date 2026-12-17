@@ -48,7 +48,6 @@ import { PowerDrawBadge } from "../Components/PowerDrawBadge";
 import { MotorOverheatContext } from "../contexts/MotorOverheatContext";
 import { useMotorOverheatGuard } from "../hooks/useMotorOverheatGuard";
 import { takeControlFromCurrentPose } from "../Services/ros/takeControlFromCurrentPose";
-import { useServoPower } from "../hooks/useServoPower";
 import { withJointsEncoderFeedback } from "../Utils/jointFeedback.utils";
 import { MovableModal } from '../Components/MovableModal';
 import { isShowDegreesEnabled } from '../Components/SettingsModal';
@@ -199,7 +198,6 @@ export const RobotControlPanel: React.FC = () => {
     const isSendingRef = useRef(false);
     const cancelPendingTakeControlRef = useRef<() => void>(() => { });
     const [isTakingControl, setIsTakingControl] = useState(false);
-    const servoPower = useServoPower(isConnected);
     const [showControlTakenModal, setShowControlTakenModal] = useState(false);
     const retakeCountRef = useRef(0);
     const [controllerToPreempt, setControllerToPreempt] = useState('');
@@ -728,9 +726,9 @@ export const RobotControlPanel: React.FC = () => {
                 : null}
             hudCenter={(
                 <>
-                    {servoPower === 'off' && (
+                    {blockedReason !== '' && (
                         <div className="chamfer-box no-servo-power" role="alert">
-                            No power supply
+                            {blockedReason.charAt(0).toUpperCase() + blockedReason.slice(1)}
                         </div>
                     )}
                     {serverRobotPackage && <FollowerCalibrationBadge robotPackage={serverRobotPackage} />}

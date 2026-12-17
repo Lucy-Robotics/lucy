@@ -220,19 +220,36 @@ class TestServoPower:
 
         assert node._active_client == ""
 
-    def test_no_motor_specs_means_no_power_check(self, node):
-        _supply(node, 0.0, 0.0)
+    def test_without_motor_specs_any_voltage_counts_as_powered(self, node):
+        _supply(node, 4.0, 12.0)
 
         assert _control(node, "cp_1", True).active_client == "cp_1"
 
-    def test_unreadable_config_turns_the_power_check_off(self, rclpy_init_shutdown):
+    def test_every_servo_at_zero_volts_releases_control_without_motor_specs(self, node):
+        _supply(node, 12.2, 12.2)
+        _control(node, "cp_1", True)
+
+        _supply(node, 0.0, 0.0)
+
+        assert node._active_client == ""
+        assert node._blocked_reason == NO_SERVO_POWER
+
+    def test_one_silent_servo_alone_keeps_control_without_motor_specs(self, node):
+        _supply(node, 12.2, 12.2)
+        _control(node, "cp_1", True)
+
+        _supply(node, 12.2, 0.0)
+
+        assert node._active_client == "cp_1"
+
+    def test_unreadable_config_still_sees_a_supply_unplugged(self, rclpy_init_shutdown):
         def missing():
             raise FileNotFoundError("active.yaml")
 
         node = ClientRegistryNode(read_active_config=missing)
         try:
             _supply(node, 0.0, 0.0)
-            assert _control(node, "cp_1", True).active_client == "cp_1"
+            assert _control(node, "cp_1", True).success is False
         finally:
             node.destroy_node()
 
