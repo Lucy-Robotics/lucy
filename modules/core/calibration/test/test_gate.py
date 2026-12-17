@@ -39,9 +39,15 @@ class FakeLock:
 
 
 class FakeStore:
-    def __init__(self, selected: str = "", bound: tuple[str, ...] = ()) -> None:
+    def __init__(
+        self, selected: str = "", bound: tuple[str, ...] = (), leader: str = ""
+    ) -> None:
         self._selected = selected
         self._bound = list(bound)
+        self._leader = leader
+
+    def leader_adapter(self) -> str:
+        return self._leader
 
     def selected_adapter(self) -> str:
         return self._selected
@@ -125,6 +131,44 @@ def test_restore_selection_does_not_guess_between_two_calibrated_adapters():
     gate = make_gate(backend=backend, store=FakeStore(bound=("FT1234", "LEADER")))
 
     gate.restore_selection()
+
+    assert backend.selected == []
+
+
+def test_restore_selection_never_opens_the_leader_on_its_own():
+    backend = FakeBackend()
+    store = FakeStore(bound=("FT1234", "LEADER"), leader="LEADER")
+    gate = make_gate(backend=backend, store=store)
+
+    gate.restore_selection()
+
+    assert backend.selected == ["FT1234"]
+
+
+def test_a_missing_chosen_arm_gives_way_to_the_only_other_plugged_arm():
+    backend = FakeBackend()
+    backend.link = "selected_missing"
+    backend.plugged = ["NEW"]
+    store = FakeStore(selected="GONE")
+    gate = make_gate(backend=backend, store=store)
+
+    gate.restore_selection()
+
+    assert backend.selected == ["NEW"]
+    assert store.selected_adapter() == "GONE"
+
+
+def test_a_missing_chosen_arm_never_gives_way_to_the_leader_or_mid_session():
+    backend = FakeBackend()
+    backend.link = "selected_missing"
+    backend.plugged = ["LEADER"]
+    make_gate(
+        backend=backend, store=FakeStore(selected="GONE", leader="LEADER")
+    ).restore_selection()
+    backend.plugged = ["NEW"]
+    make_gate(backend=backend, store=FakeStore(selected="GONE")).restore_selection(
+        "joints"
+    )
 
     assert backend.selected == []
 

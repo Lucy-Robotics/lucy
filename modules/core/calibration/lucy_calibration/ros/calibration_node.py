@@ -149,7 +149,7 @@ class CalibrationNode(Node):
         if self._session.phase == IDLE and self._polls % IDLE_POLLS and not gate:
             return
         with self._mutex:
-            self._gate.restore_selection()
+            self._gate.restore_selection(self._session.phase)
             self._session.poll()
             if gate:
                 self._gate.update(self._session.phase)

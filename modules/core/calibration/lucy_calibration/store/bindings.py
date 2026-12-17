@@ -43,4 +43,16 @@ class ConfigStoreBindingsMixin:
     def select_adapter(self, adapter_serial: str) -> None:
         bindings = self.read_bindings()
         bindings["selected_adapter"] = adapter_serial
+        if bindings.get("leader_adapter") == adapter_serial:
+            del bindings["leader_adapter"]
+        self._write_bindings(bindings)
+
+    def leader_adapter(self) -> str:
+        return str(self.read_bindings().get("leader_adapter") or "")
+
+    def assign_leader(self, adapter_serial: str) -> None:
+        bindings = self.read_bindings()
+        bindings["leader_adapter"] = adapter_serial
+        if bindings.get("selected_adapter") == adapter_serial:
+            del bindings["selected_adapter"]
         self._write_bindings(bindings)
