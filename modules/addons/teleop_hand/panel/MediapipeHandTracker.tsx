@@ -88,7 +88,6 @@ const MediapipeHandTracker: React.FC<MediapipeHandTrackerProps> = ({
 
     const webcamRef = useRef<Webcam>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
-    const lastProcessTimeRef = useRef<number>(0);
     const reportedRatioRef = useRef<number | null>(null);
     const aspectRatioCallbackRef = useRef(onAspectRatioChange);
     aspectRatioCallbackRef.current = onAspectRatioChange;
@@ -107,8 +106,10 @@ const MediapipeHandTracker: React.FC<MediapipeHandTrackerProps> = ({
 
         const videoWidth = webcamRef.current.video.videoWidth;
         const videoHeight = webcamRef.current.video.videoHeight;
-        canvasRef.current.width = videoWidth;
-        canvasRef.current.height = videoHeight;
+        if (canvasRef.current.width !== videoWidth || canvasRef.current.height !== videoHeight) {
+            canvasRef.current.width = videoWidth;
+            canvasRef.current.height = videoHeight;
+        }
 
         if (videoWidth && videoHeight) {
             const ratio = videoWidth / videoHeight;
@@ -123,7 +124,6 @@ const MediapipeHandTracker: React.FC<MediapipeHandTrackerProps> = ({
 
         ctx.save();
         ctx.clearRect(0, 0, videoWidth, videoHeight);
-        ctx.drawImage(results.image, 0, 0, videoWidth, videoHeight);
 
         if (results.multiHandLandmarks) {
             for (const landmarks of results.multiHandLandmarks) {
@@ -134,12 +134,7 @@ const MediapipeHandTracker: React.FC<MediapipeHandTrackerProps> = ({
                 drawLandmarks(ctx, landmarks, { color: "#FF0000", lineWidth: 2 });
             }
         }
-        // calls the processHands() function once a second
-        const now = Date.now();
-        if (now - lastProcessTimeRef.current >= 1000 / UPDATE_HZ_S) {
-            lastProcessTimeRef.current = now;
-            processHands(results.multiHandLandmarks, results.multiHandedness);
-        }
+        processHands(results.multiHandLandmarks, results.multiHandedness);
 
         ctx.restore();
     };
@@ -279,6 +274,8 @@ const MediapipeHandTracker: React.FC<MediapipeHandTrackerProps> = ({
         let cancelled = false;
         let frameRequest = 0;
         let lastFrameTime = -1;
+        const minSendIntervalMs = 1000 / UPDATE_HZ_S;
+        let lastSendTime = -Infinity;
         let pendingSend: Promise<void> = Promise.resolve();
 
         const hands = new Hands({
@@ -295,17 +292,19 @@ const MediapipeHandTracker: React.FC<MediapipeHandTrackerProps> = ({
             if (cancelled) { return; }
 
             const video = webcamRef.current?.video;
+            const now = performance.now();
             const hasNewFrame =
                 video &&
                 video.readyState === 4 &&
                 !video.paused &&
                 video.currentTime !== lastFrameTime;
 
-            if (!hasNewFrame) {
+            if (!hasNewFrame || now - lastSendTime < minSendIntervalMs) {
                 frameRequest = requestAnimationFrame(pump);
                 return;
             }
 
+            lastSendTime = now;
             lastFrameTime = video.currentTime;
             pendingSend = hands.send({ image: video }).catch(() => undefined);
             pendingSend.then(() => {
@@ -346,7 +345,7 @@ const MediapipeHandTracker: React.FC<MediapipeHandTrackerProps> = ({
                     position: "absolute",
                     inset: 0,
                     textAlign: "center",
-                    zIndex: -1,
+                    zIndex: 0,
                     width: width ?? "100%",
                     height: height ?? "100%",
                     objectFit: "contain",
@@ -359,7 +358,7 @@ const MediapipeHandTracker: React.FC<MediapipeHandTrackerProps> = ({
                     position: "absolute",
                     inset: 0,
                     textAlign: "center",
-                    zIndex: 0,
+                    zIndex: 1,
                     width: width ?? "100%",
                     height: height ?? "100%",
                     objectFit: "contain",
