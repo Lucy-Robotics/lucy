@@ -1,0 +1,12 @@
+# F710 in X mode: RB = 5.
+joy_teleop:
+  ros__parameters:
+    # RB held: unlocks /drive, published on every /joy message
+    drive_enable:
+      type: topic
+      interface_type: std_msgs/msg/Bool
+      topic_name: drive_enable
+      deadman_buttons: [5]
+      axis_mappings:
+        data:
+          value: false

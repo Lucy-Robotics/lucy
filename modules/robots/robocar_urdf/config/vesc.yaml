@@ -1,0 +1,38 @@
+/**:
+  ros__parameters:
+    # erpm = speed_to_erpm_gain * speed (m/s) + speed_to_erpm_offset
+    speed_to_erpm_gain: 4614.0
+    speed_to_erpm_offset: 0.0
+    # servo (0 to 1) = steering_angle_to_servo_gain * angle (rad) + steering_angle_to_servo_offset
+    steering_angle_to_servo_gain: -0.88
+    steering_angle_to_servo_offset: 0.50
+    # robocar_joint_states: same values as properties.xacro
+    max_steering: 0.34
+    wheel_radius: 0.0462
+    port: /dev/vesc
+    duty_cycle_min: 0.0
+    duty_cycle_max: 0.0
+    current_min: 0.0
+    current_max: 100.0
+    brake_min: -20000.0
+    brake_max: 200000.0
+    # ERPM, +-5000 is about +-1 m/s
+    speed_min: -5000.0
+    speed_max: 5000.0
+    position_min: 0.0
+    position_max: 0.0
+    servo_min: 0.20
+    servo_max: 0.80
+
+ackermann_to_vesc_node:
+  ros__parameters:
+    # zero speed when nothing arrives on ackermann_cmd for this long (s)
+    cmd_timeout: 0.1
+
+vesc_to_odom_node:
+  ros__parameters:
+    odom_frame: odom
+    base_frame: base_link
+    publish_tf: true
+    use_servo_cmd_to_calc_angular_velocity: true
+    wheelbase: 0.325

@@ -42,7 +42,7 @@
       "description": "(robot_package:=inmoov_urdf)",
       "type": "modifier",
       "dependencies": ["core"],
-      "conflicts": ["robot_so_arm101", "robot_inmoov_i2"],
+      "conflicts": ["robot_so_arm101", "robot_inmoov_i2", "robot_robocar"],
       "command": "robot_package:=inmoov_urdf",
       "requires_pkg": "inmoov_urdf",
       "default_on": false
@@ -53,7 +53,7 @@
       "description": "(robot_package:=so_arm101_urdf)",
       "type": "modifier",
       "dependencies": ["core"],
-      "conflicts": ["robot_inmoov", "robot_inmoov_i2"],
+      "conflicts": ["robot_inmoov", "robot_inmoov_i2", "robot_robocar"],
       "command": "robot_package:=so_arm101_urdf",
       "requires_pkg": "so_arm101_urdf",
       "default_on": true
@@ -64,9 +64,20 @@
       "description": "(robot_package:=inmoov_i2_urdf)",
       "type": "modifier",
       "dependencies": ["core"],
-      "conflicts": ["robot_inmoov", "robot_so_arm101"],
+      "conflicts": ["robot_inmoov", "robot_so_arm101", "robot_robocar"],
       "command": "robot_package:=inmoov_i2_urdf",
       "requires_pkg": "inmoov_i2_urdf",
+      "default_on": false
+    },
+    {
+      "id": "robot_robocar",
+      "name": "Robocar",
+      "description": "(robot_package:=robocar_urdf)",
+      "type": "modifier",
+      "dependencies": ["core"],
+      "conflicts": ["robot_inmoov", "robot_so_arm101", "robot_inmoov_i2"],
+      "command": "robot_package:=robocar_urdf",
+      "requires_pkg": "robocar_urdf",
       "default_on": false
     },
     {
@@ -181,6 +192,17 @@
       "conflicts": [],
       "requires_module": "ros_gui",
       "command": "rqt",
+      "default_on": false
+    },
+    {
+      "id": "navigation",
+      "name": "Navigation",
+      "description": "(Nav2 with SLAM mapping, see the navigation addon README)",
+      "type": "tool",
+      "dependencies": ["core"],
+      "conflicts": [],
+      "requires_module": "navigation",
+      "command": "ros2 launch lucy_navigation navigation.launch.py",
       "default_on": false
     }
   ]

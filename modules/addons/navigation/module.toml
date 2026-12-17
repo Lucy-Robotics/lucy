@@ -1,0 +1,7 @@
+requires = ["teleop_gamepad"]
+
+[pixi.dependencies]
+ros-jazzy-nav2-bringup = "*"
+ros-jazzy-nav2-smac-planner = "*"
+ros-jazzy-nav2-regulated-pure-pursuit-controller = "*"
+ros-jazzy-slam-toolbox = "*"

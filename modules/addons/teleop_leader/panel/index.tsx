@@ -8,7 +8,7 @@ import ROSLIB from 'roslib';
 import type { ControlPage, PanelModule } from '@panel/features/panelModules.ts';
 import { MovableModal } from '@panel/Components/MovableModal.tsx';
 import { RosBridgeService } from '@panel/Services/ros/ros.service.ts';
-import { subscribeTopic } from '@panel/Services/ros/subscribeTopic.ts';
+import { useTopic } from '@panel/hooks/useTopic.ts';
 import { LeaderBody, LeaderHeader } from './LeaderWindow.tsx';
 import { createPoseStore, railItem, type LeaderStatus } from './railItem.tsx';
 import { FOLLOW_STEP_MS, poseGap, softStartStepMs } from './softStart.ts';
@@ -16,22 +16,6 @@ import { FOLLOW_STEP_MS, poseGap, softStartStepMs } from './softStart.ts';
 const STATUS_TOPIC = '/lucy/teleop_leader/status';
 const JOINTS_TOPIC = '/lucy/teleop_leader/joints';
 const ENABLE_SERVICE = '/lucy/teleop_leader/enable';
-
-
-function useTopic<T>(
-    name: string,
-    messageType: string,
-    active: boolean,
-    onMessage: (msg: T) => void,
-    latched = false,
-) {
-    const handler = useRef(onMessage);
-    handler.current = onMessage;
-    useEffect(() => {
-        if (!active) return;
-        return subscribeTopic<T>(name, messageType, (msg) => handler.current(msg), { latched });
-    }, [name, messageType, active, latched]);
-}
 
 function setNodeEnabled(enabled: boolean) {
     const ros = RosBridgeService.getInstance().rosConnection;
