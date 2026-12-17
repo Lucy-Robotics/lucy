@@ -104,6 +104,12 @@ def decide(
             message="Some servos are not answering: check power and wiring.",
         )
 
+    if serial == store.leader_adapter():
+        return Identity(
+            "leader",
+            adapter_serial=serial,
+            message="This is the leader arm: plug in the follower, or choose it in Calibrate.",
+        )
     config = store.bound_config(serial)
     if not config and homing is not None and joints:
         stored = {r["id"]: r for r in homing}
@@ -160,6 +166,12 @@ def decide(
     )
 
 
+def arm_role(store: ConfigStore, serial: str) -> str:
+    if serial == store.leader_adapter():
+        return "leader"
+    return "follower" if serial == store.selected_adapter() else ""
+
+
 def plugged_arms(status: dict, store: ConfigStore, identity: Identity) -> list[dict]:
     arms: dict[str, dict] = {}
     for adapter in status.get("adapters") or []:
@@ -172,6 +184,7 @@ def plugged_arms(status: dict, store: ConfigStore, identity: Identity) -> list[d
             "serial": serial,
             "port": adapter.get("port"),
             "open": is_open,
+            "role": arm_role(store, serial),
             "preset": preset,
             "state": identity.state if is_open else ("known" if preset else "unknown"),
         }

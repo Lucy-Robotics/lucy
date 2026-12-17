@@ -10,11 +10,13 @@ from __future__ import annotations
 from lucy_calibration.store import ConfigStore
 
 from .apply import SessionApplyMixin
+from .constants import FOLLOWER
 from .constants import IDLE
 from .constants import RECOVERY
 from .constants import SessionError
 from .constants import utc_now
 from .idle_commands import SessionIdleCommandsMixin
+from .leader import SessionLeaderMixin
 from .lifecycle import SessionLifecycleMixin
 from .recording import SessionRecordingMixin
 from .recovery import SessionRecoveryMixin
@@ -30,6 +32,7 @@ class Session(
     SessionRecoveryMixin,
     SessionIdleCommandsMixin,
     SessionApplyMixin,
+    SessionLeaderMixin,
 ):
     """One arm being calibrated. Callers serialize `command` and `poll`."""
 
@@ -60,6 +63,7 @@ class Session(
         self._new: list[dict] = []
         self._accepted: dict[str, list[int]] = {}
         self._preset = ""
+        self._role = FOLLOWER
         self._recording: str | None = None
         self._ranges: dict[str, list[int]] = {}
         self._last_ticks: dict[str, int] = {}
@@ -74,6 +78,7 @@ class Session(
             self._new = list(journal.get("new") or [])
             self._accepted = dict(journal.get("accepted") or {})
             self._preset = str(journal.get("preset") or "")
+            self._role = str(journal.get("role") or FOLLOWER)
             self._message = "A calibration was interrupted: resume or restore it."
 
     @property
@@ -96,6 +101,7 @@ class Session(
             "back_to_review": self._back_to_review,
             "finish": self._finish,
             "select_adapter": self._select_adapter,
+            "assign_leader": self._assign_leader,
             "adopt": self._adopt,
             "from_arm": self._from_arm,
         }.get(name)

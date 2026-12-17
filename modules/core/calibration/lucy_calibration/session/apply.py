@@ -15,6 +15,7 @@ from lucy_config_generator.schema import validate_hardware_yaml
 import yaml
 
 from .constants import APPLIED
+from .constants import LEADER
 from .constants import MARGIN_RAD
 from .constants import PRESET_NAME
 from .constants import REVIEW
@@ -28,10 +29,14 @@ class SessionApplyMixin:
     def _apply(self, argument: str) -> None:
         self._need_phase(REVIEW)
         calibration = self.lerobot_calibration()
+        if self._role == LEADER:
+            self._write_limits(calibration, protect=False)
+            self._save_leader(calibration)
+            return
         self._write_limits(calibration)
         self._write_preset(calibration, argument)
 
-    def _write_limits(self, calibration: dict) -> None:
+    def _write_limits(self, calibration: dict, protect: bool = True) -> None:
         records = [
             {
                 "id": c["id"],
@@ -51,7 +56,8 @@ class SessionApplyMixin:
         )
         self._new = records
         self._journal()
-        self._write_protection()
+        if protect:
+            self._write_protection()
 
     def _write_protection(self) -> None:
         """Write the current and torque protection the robot's profile sets for its joints."""
