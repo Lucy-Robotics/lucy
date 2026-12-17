@@ -61,7 +61,7 @@ import { createEffortHeatMap } from '../Utils/effortHeatMap';
 import { hasEffortFeedback } from '../Utils/robotCapabilities';
 import { LOAD_NOISE } from '../Utils/servoNoise';
 import { ControlModeHandler } from '../Services/ros/handlers/ControlMode.handler';
-import { armColor } from '../features/hardwareConfiguration/calibration/armColor';
+import { armColor, isRealArmSerial } from '../features/hardwareConfiguration/calibration/armColor';
 import { useFollowerSerial } from '../features/hardwareConfiguration/calibration/useFollowerSerial';
 import type { JointControlState } from '../Constants/robotTypes';
 import {
@@ -523,8 +523,10 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     isHandsOn = false,
 }) => {
     const { robot, loading, progress, error, reload } = useRobotModel();
-    const boardColor = armColor(useFollowerSerial());
+    const followerSerial = useFollowerSerial();
+    const boardColor = armColor(followerSerial);
     const { isConnected } = useRosConnection();
+    const realArmConnected = isConnected && isRealArmSerial(followerSerial);
     const jointAngles = useThrottledJointAngles(isConnected);
     const themeColors = useThemeColors3D();
     const motorOverheat = useContext(MotorOverheatContext);
@@ -539,11 +541,13 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
         const handler = ControlModeHandler.getInstance();
         return handler.currentControllerId !== '' && handler.currentControllerId === handler.clientId;
     });
+    const [anyoneHasControl, setAnyoneHasControl] = useState<boolean>(() => ControlModeHandler.getInstance().currentControllerId !== '');
 
     useEffect(() => {
         const handler = ControlModeHandler.getInstance();
         return handler.onControllerChanged((activeClientId) => {
             setHasRosControl(activeClientId !== '' && activeClientId === handler.clientId);
+            setAnyoneHasControl(activeClientId !== '');
         });
     }, []);
 
@@ -555,10 +559,11 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     const [showArrows, setShowArrows] = useState(false);
     const [debugMode, setDebugMode] = useState(false);
     const effortSupported = useMemo(() => hasEffortFeedback(robot?.urdfRobotNode), [robot]);
-    const heatMapOn = showHeatMap && effortSupported && !loading;
+    const heatMapOn = showHeatMap && effortSupported && !loading && realArmConnected;
     const arrowsOn = showArrows && effortSupported;
     const showEffort = heatMapOn || arrowsOn;
-    const efforts = useChangedJointReadings(subscribeToJointLoads, isConnected && showEffort, 10, LOAD_NOISE);
+    const readEfforts = arrowsOn || (heatMapOn && anyoneHasControl);
+    const efforts = useChangedJointReadings(subscribeToJointLoads, isConnected && readEfforts, 10, LOAD_NOISE);
     const heatMap = useMemo(createEffortHeatMap, []);
     useEffect(() => () => heatMap.material.dispose(), [heatMap]);
     const [orthographic, setOrthographic] = usePersistentBoolean(STORAGE_KEY_ORTHOGRAPHIC);
