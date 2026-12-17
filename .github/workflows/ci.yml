@@ -59,7 +59,7 @@ jobs:
             ros:
               - *pixi
               - modules/core/**
-              - modules/addons/**
+              - modules/addons/*/ros/**
               - modules/backends/**
               - modules/robots/**
               - installer/**
@@ -78,7 +78,7 @@ jobs:
             lint:
               - *shared
               - modules/core/**
-              - modules/addons/**
+              - modules/addons/*/ros/**
             panel:
               - *shared
               - control_panel/**

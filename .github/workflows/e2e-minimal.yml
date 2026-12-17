@@ -1,6 +1,6 @@
 name: E2E minimal
 
-# Every PR, on 4 platforms: install.py with the modules the PR can break, from core, the addons and the
+# Every PR, on 4 platforms (Linux only when it changes panel code alone): install.py with the modules the PR can break, from core, the addons and the
 # InMoov and SO101 robots (ci_e2e_plan.py), then the TUI and panel E2E on the emulator, and the E2E each
 # module it can break declares (e2e-modules.yml). The e2e.yml nightly tests everything.
 
@@ -24,6 +24,7 @@ jobs:
       run: ${{ steps.plan.outputs.run }}
       modules: ${{ steps.plan.outputs.modules }}
       robots: ${{ steps.plan.outputs.robots }}
+      platforms: ${{ steps.plan.outputs.platforms }}
       module_e2e: ${{ steps.plan.outputs.module_e2e }}
     steps:
       - uses: actions/checkout@v5
@@ -51,15 +52,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - runner: ubuntu-latest
-            pixi_platform: linux-64
-          - runner: ubuntu-24.04-arm
-            pixi_platform: linux-aarch64
-          - runner: macos-latest
-            pixi_platform: osx-arm64
-          - runner: windows-latest
-            pixi_platform: win-64
+        include: ${{ fromJSON(needs.plan.outputs.platforms) }}
     env:
       DEV: "false"
       CI: "true"

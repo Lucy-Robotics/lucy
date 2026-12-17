@@ -4,7 +4,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "installer"))
 
-from ci_e2e_plan import MINIMAL_E2E, plan
+from ci_e2e_plan import MINIMAL_E2E, MINIMAL_PLATFORMS, plan
 from module_selection import catalog
 
 CAT = catalog()
@@ -12,7 +12,7 @@ CAT = catalog()
 
 def test_docs_and_the_windows_app_alone_run_no_e2e():
     result = plan(["docs/INSTALL.md", "modules/addons/poses/README.md", "apps/windows/App.xaml.cs"], CAT)
-    assert result == {"run": False, "modules": [], "robots": [], "module_e2e": []}
+    assert result == {"run": False, "modules": [], "robots": [], "platforms": MINIMAL_PLATFORMS, "module_e2e": []}
 
 
 def test_an_addon_is_tested_on_the_so101_with_the_poses_the_panel_e2e_drives():
@@ -58,3 +58,16 @@ def test_gazebo_runs_only_its_own_e2e_declared_in_its_folder():
         "script": "modules/backends/gazebo/ci/e2e.sh",
     }
     assert [job["runner"] for job in result["module_e2e"]] == ["ubuntu-latest", "ubuntu-24.04-arm"]
+
+
+def test_panel_code_alone_runs_one_minimal_e2e_on_linux_and_no_module_e2e():
+    result = plan(["control_panel/src/hooks/useThrottledJointAngles.ts", "modules/addons/teleop_leader/panel/LeaderView.tsx"], CAT)
+    assert result["run"] is True
+    assert [p["runner"] for p in result["platforms"]] == ["ubuntu-latest"]
+    assert result["module_e2e"] == []
+
+
+def test_panel_code_with_ros_code_keeps_every_platform_and_module_e2e():
+    result = plan(["control_panel/src/App.tsx", "modules/core/bringup/launch/lucy.launch.py"], CAT)
+    assert result["platforms"] == MINIMAL_PLATFORMS
+    assert {job["module"] for job in result["module_e2e"]} == {"gazebo"}
