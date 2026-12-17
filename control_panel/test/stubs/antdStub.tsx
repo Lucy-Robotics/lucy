@@ -21,6 +21,9 @@ interface PassthroughProps {
 export const Button: React.FC<PassthroughProps> = ({ children, ...rest }) => (
     <button {...rest}>{children}</button>
 );
+export const Tooltip: React.FC<PassthroughProps & { title?: React.ReactNode }> = ({ children, title }) => (
+    <span data-tooltip={typeof title === 'string' ? title : undefined}>{children}</span>
+);
 export const Card: React.FC<PassthroughProps> = ({ children, ...rest }) => <div {...rest}>{children}</div>;
 export const Space: React.FC<PassthroughProps> = ({ children, ...rest }) => <div {...rest}>{children}</div>;
 export const ConfigProvider: React.FC<PassthroughProps> = ({ children }) => <>{children}</>;

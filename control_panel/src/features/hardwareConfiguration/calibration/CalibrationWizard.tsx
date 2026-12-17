@@ -5,12 +5,12 @@
 
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Alert, Button, Card, ConfigProvider, Steps, Table, theme, Typography } from 'antd';
+import { Alert, Button, Card, ConfigProvider, Steps, Table, theme, Tooltip, Typography } from 'antd';
 import { LucyLoader } from '../../../Components/LucyLoader.tsx';
 import { ROUTES } from '../../../Constants/routes.ts';
 import { UI_CARD_SURFACE_STYLE } from '../../../Constants/uiTheme.ts';
 import { useRobotModel } from '../../../hooks/useRobotModel.ts';
-import { nextJoint, WIZARD_STEPS, wizardStepIndex } from './calibrationModel.ts';
+import { acceptBlocker, nextJoint, WIZARD_STEPS, wizardStepIndex } from './calibrationModel.ts';
 import { blockingChecks, calibrationBlocked } from './calibrationGate.ts';
 import { ArmCards } from './ArmCards.tsx';
 import { CalibrationBlockedNotice } from './CalibrationBlockedNotice.tsx';
@@ -60,7 +60,8 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
 
     const recording = status.phase === 'joints' && joint !== null && status.recording === joint.name;
     const blocked = calibrationBlocked(status.phase, status.health);
-    const canAccept = recording && !busy && !blocked && Boolean(status.range);
+    const notYet = recording && joint ? acceptBlocker(status.range, joint) : null;
+    const canAccept = recording && !busy && !blocked && !notYet;
 
     const primaryEnabled = (() => {
         switch (status.phase) {
@@ -285,7 +286,7 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
                         left={cancelButton}
                         right={(
                             <>
-                                {error?.code === 'span_too_small' && (
+                                {(notYet?.overridable || error?.code === 'span_too_small') && (
                                     <Button disabled={busy || blocked} onClick={() => void send('accept_joint', 'override')}>
                                         Accept anyway
                                     </Button>
@@ -293,15 +294,19 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
                                 <Button disabled={busy || blocked} onClick={() => void send('begin_joint', joint.name)}>
                                     Start over
                                 </Button>
-                                <Button
-                                    type="primary"
-                                    disabled={!canAccept}
-                                    title="Enter"
-                                    onClick={() => void send('accept_joint')}
-                                >
-                                    Accept and continue
-                                    <EnterKeyHint />
-                                </Button>
+                                <Tooltip title={notYet?.reason}>
+                                    <span>
+                                        <Button
+                                            type="primary"
+                                            disabled={!canAccept}
+                                            title={notYet ? undefined : 'Enter'}
+                                            onClick={() => void send('accept_joint')}
+                                        >
+                                            Accept and continue
+                                            <EnterKeyHint />
+                                        </Button>
+                                    </span>
+                                </Tooltip>
                             </>
                         )}
                     />
