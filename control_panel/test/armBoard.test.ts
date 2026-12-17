@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import * as THREE from 'three';
 import type { URDFRobot } from 'urdf-loader';
 import { armColor, isRealArmSerial } from '../src/features/hardwareConfiguration/calibration/armColor.ts';
-import { BOARD_MATERIAL, paintBoard } from '../src/Utils/paintBoard.ts';
+import { BOARD_MATERIAL, isBoardMesh, paintBoard } from '../src/Utils/paintBoard.ts';
 
 function arm(): { robot: URDFRobot; board: THREE.Mesh; body: THREE.Mesh } {
     const robot = new THREE.Group() as unknown as URDFRobot;
@@ -26,6 +26,15 @@ test('an arm keeps its colour on every port and Lucy run, and the simulated arm 
     assert.equal(armColor(''), null);
     const colors = new Set(['5A7A016372', '5A7A016373', '58FA083324', '58FA083325', 'B4E62D3C9A01'].map(armColor));
     assert.ok(colors.size >= 3, `${[...colors]}`);
+});
+
+test('only the board plate is the board under the pointer, painted or not', () => {
+    const { robot, board, body } = arm();
+    assert.equal(isBoardMesh(robot, board), true);
+    assert.equal(isBoardMesh(robot, body), false);
+    assert.equal(isBoardMesh(robot, undefined), false);
+    paintBoard(robot, '#e5484d');
+    assert.equal(isBoardMesh(robot, board), true);
 });
 
 test('only a plugged arm with a USB serial counts as a real arm, not the emulator', () => {

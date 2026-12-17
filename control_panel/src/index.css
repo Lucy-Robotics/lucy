@@ -1797,3 +1797,18 @@ h6 {
     transform: none !important;
   }
 }
+
+.board-port-tag {
+    transform: translateY(-24px);
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.75);
+    color: #fff;
+    font: 11px monospace;
+    white-space: nowrap;
+}
+
+.board-port-tag span {
+    margin-left: 6px;
+    opacity: 0.6;
+}

@@ -16,7 +16,7 @@ import { useThemeColors3D } from '../../../hooks/useThemeColors3D.ts';
 import { CAMERA_FOV, getRobotBoundingBox } from '../../../Utils/camera.utils.ts';
 import { armColor } from './armColor.ts';
 import { demoAngle } from './calibrationModel.ts';
-import { useFollowerSerial } from './useFollowerSerial.ts';
+import { useFollowerArm } from './useFollowerArm.ts';
 
 /**
  * The wizard's own view angle: 45° off the arm's rest-pose reach axis (+Z, after the
@@ -66,7 +66,7 @@ export const CalibrationRobotPreview: React.FC<CalibrationRobotPreviewProps> = (
     focusJoint = null,
 }) => {
     const colors = useThemeColors3D();
-    const boardColor = armColor(useFollowerSerial());
+    const boardColor = armColor(useFollowerArm()?.serial);
     const [demoValue, setDemoValue] = useState(0);
     const controlsRef = useRef<OrbitControlsImpl | null>(null);
     const [viewRequest, setViewRequest] = useState<ViewRequest | null>(null);

@@ -12,6 +12,11 @@ export const BOARD_MATERIAL = 'board';
 export const isBoard = (material: THREE.Material | THREE.Material[]): boolean =>
     !Array.isArray(material) && material.name === BOARD_MATERIAL;
 
+export function isBoardMesh(robot: URDFRobot, object: THREE.Object3D | undefined): object is THREE.Mesh {
+    const mesh = object as THREE.Mesh | undefined;
+    return Boolean(mesh?.isMesh) && isBoard(getMaterialState(robot).originals.get(mesh!) ?? mesh!.material);
+}
+
 const painted = new WeakMap<THREE.Mesh, THREE.MeshPhongMaterial>();
 
 export function paintBoard(robot: URDFRobot, color: string | null): void {

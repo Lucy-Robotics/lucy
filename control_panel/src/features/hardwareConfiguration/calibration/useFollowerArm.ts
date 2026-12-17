@@ -6,13 +6,14 @@
 import { useEffect, useState } from 'react';
 import { useRosConnection } from '../../../hooks/useRosConnection.hook.ts';
 import { CalibrationHandler } from '../../../Services/ros/handlers/Calibration.handler.ts';
+import type { PluggedArm } from './calibrationModel.ts';
 
-export function useFollowerSerial(): string {
+export function useFollowerArm(): PluggedArm | undefined {
     const { isConnected } = useRosConnection();
-    const [serial, setSerial] = useState('');
+    const [arm, setArm] = useState<PluggedArm | undefined>();
     useEffect(() => {
         if (!isConnected) return undefined;
-        return CalibrationHandler.subscribeStatus((status) => setSerial(status.arms.find((arm) => arm.open)?.serial ?? ''));
+        return CalibrationHandler.subscribeStatus((status) => setArm(status.arms.find((plugged) => plugged.open)));
     }, [isConnected]);
-    return serial;
+    return arm;
 }

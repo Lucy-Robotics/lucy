@@ -62,7 +62,7 @@ import { hasEffortFeedback } from '../Utils/robotCapabilities';
 import { LOAD_NOISE } from '../Utils/servoNoise';
 import { ControlModeHandler } from '../Services/ros/handlers/ControlMode.handler';
 import { armColor, isRealArmSerial } from '../features/hardwareConfiguration/calibration/armColor';
-import { useFollowerSerial } from '../features/hardwareConfiguration/calibration/useFollowerSerial';
+import { useFollowerArm } from '../features/hardwareConfiguration/calibration/useFollowerArm';
 import type { JointControlState } from '../Constants/robotTypes';
 import {
     UI_TEXT_PRIMARY_ON_DARK,
@@ -523,7 +523,8 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     isHandsOn = false,
 }) => {
     const { robot, loading, progress, error, reload } = useRobotModel();
-    const followerSerial = useFollowerSerial();
+    const followerArm = useFollowerArm();
+    const followerSerial = followerArm?.serial;
     const boardColor = armColor(followerSerial);
     const { isConnected } = useRosConnection();
     const realArmConnected = isConnected && isRealArmSerial(followerSerial);
@@ -766,6 +767,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                         robot={robot}
                         jointAngles={jointAngles}
                         boardColor={boardColor}
+                        boardPort={realArmConnected ? followerArm?.port : undefined}
                         wireframe={wireframe}
                         selectedPartName={selectedPartName}
                         unselectedOpacity={unselectedOpacity}
