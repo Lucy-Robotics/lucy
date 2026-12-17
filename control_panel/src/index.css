@@ -1627,6 +1627,15 @@ h6 {
   cursor: wait;
 }
 
+.control-toggle-anchor {
+  display: inline-flex;
+}
+
+.control-toggle.is-unavailable {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
 .control-toggle-label {
   display: grid;
 }
