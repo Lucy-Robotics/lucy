@@ -90,6 +90,10 @@ function useWindow({ isSending, joints, publishPose }: ControlPage) {
     }, [status?.available]);
 
     useEffect(() => setNodeEnabled(open), [open]);
+    const nodeOffQuietly = !!status && !status.enabled && !status.problem;
+    useEffect(() => {
+        if (open && nodeOffQuietly) setNodeEnabled(true);
+    }, [open, nodeOffQuietly]);
     useEffect(() => () => setNodeEnabled(false), []);
 
     return {

@@ -40,15 +40,22 @@ class ControlGate:
         self._identity_fn = identity_fn
 
     def restore_selection(self) -> None:
-        """Tell a firmware that cannot choose between several adapters which one was chosen."""
+        """Tell a firmware with several adapters the chosen one, else the only calibrated one."""
         selected = self._store.selected_adapter()
-        if not selected:
+        bound = self._store.bound_adapters()
+        if not selected and not bound:
             return
         try:
             status = self._backend.status()
+            if status.get("link") != "ambiguous":
+                return
             plugged = {a.get("serial") for a in status.get("adapters") or []}
-            if status.get("link") == "ambiguous" and selected in plugged:
-                self._backend.select(selected)
+            if selected not in plugged:
+                bound_plugged = [serial for serial in bound if serial in plugged]
+                if len(bound_plugged) != 1:
+                    return
+                selected = bound_plugged[0]
+            self._backend.select(selected)
         except FirmwareUnreachable:
             pass
 
