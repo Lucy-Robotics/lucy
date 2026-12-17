@@ -13,7 +13,7 @@ import time
 from ament_index_python.packages import get_package_share_directory
 from lucy_calibration.store import ConfigStore
 from lucy_config_generator.data_dir import resolve_config_dir
-from lucy_teleop.follower_guard import open_follower_serial
+from lucy_teleop.follower_guard import firmware_arms
 from lucy_teleop.follower_guard import SettledLeader
 from lucy_teleop.leader_arm import actuator_mappings
 from lucy_teleop.leader_arm import find_leader
@@ -73,7 +73,8 @@ class LeaderTeleop(Node):
         self._missed = 0
         self._message = ""
         self._available = False
-        self._follower = ""
+        self._open_serial = ""
+        self._held: set[str] = set()
         self._settle = SettledLeader()
 
         self._status = self.create_publisher(String, STATUS_TOPIC, LATCHED)
@@ -119,16 +120,20 @@ class LeaderTeleop(Node):
         self._say(message, problem)
 
     def _on_calibration_status(self, msg: String) -> None:
-        self._follower = open_follower_serial(msg.data)
-        if self._arm is not None and self._serial and self._serial == self._follower:
+        self._open_serial, self._held = firmware_arms(msg.data)
+        if self._arm is not None and self._serial in self._held:
             self._switch_off(
-                f"the arm on {self._device} is the follower, not a leader",
-                problem=True,
+                f"the firmware is using the arm on {self._device}", problem=True
             )
 
     def _leader(self, ports, bindings: dict) -> tuple[str | None, str]:
-        followers = follower_serials(bindings) | ({self._follower} - {""})
-        device, reason = find_leader(ports, followers)
+        device, reason = find_leader(
+            ports,
+            follower_serials(bindings),
+            assigned=str(bindings.get("leader_adapter") or ""),
+            held=self._held,
+            open_serial=self._open_serial,
+        )
         return self._settle.update(device, time.monotonic()), reason
 
     def _tick(self) -> None:

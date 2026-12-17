@@ -10,19 +10,22 @@ import json
 SETTLE_S = 3.0
 
 
-def open_follower_serial(status_json: str) -> str:
+def firmware_arms(status_json: str) -> tuple[str, set[str]]:
     try:
-        arms = json.loads(status_json).get("arms") or []
-    except (ValueError, AttributeError):
-        return ""
-    return next(
+        status = json.loads(status_json)
+    except ValueError:
+        return "", set()
+    if not isinstance(status, dict):
+        return "", set()
+    open_serial = next(
         (
             str(arm.get("serial") or "")
-            for arm in arms
+            for arm in status.get("arms") or []
             if isinstance(arm, dict) and arm.get("open")
         ),
         "",
     )
+    return open_serial, {open_serial, str(status.get("selected") or "")} - {""}
 
 
 class SettledLeader:
