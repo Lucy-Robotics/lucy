@@ -58,6 +58,14 @@ function encoderNoiseKeepsTheSameJoint() {
     assert.equal(withEncoderFeedback(steady, 1.0001, NOBODY), steady);
 }
 
+function oneServoTickOfNoiseKeepsTheSameJoint() {
+    const steady = joint();
+    const oneTick = (2 * Math.PI) / 4096;
+    assert.equal(withEncoderFeedback(steady, 1 + oneTick, NOBODY), steady);
+    assert.equal(withEncoderFeedback(steady, 1 - oneTick, ME), steady);
+    assert.notEqual(withEncoderFeedback(steady, 1 + 3 * oneTick, NOBODY), steady);
+}
+
 function aTrippedJointFollowsTheEncoderWhileIHoldControl() {
     const joints = [joint({ name: 'elbow' }), joint({ name: 'wrist' })];
     const actuals = new Map([['elbow', 0.4], ['wrist', 0.4]]);
@@ -81,6 +89,7 @@ const checks = [
     firstFeedbackSeedsTheSliderUnlessThisPanelControls,
     sliderCatchesUpWhenControlEndsOnAStillArm,
     encoderNoiseKeepsTheSameJoint,
+    oneServoTickOfNoiseKeepsTheSameJoint,
 ];
 
 for (const check of checks) check();

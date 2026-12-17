@@ -33,8 +33,8 @@ public sealed class Spinner : Grid
             var circumference = Math.PI * d / 3;
             arc.StrokeDashArray = new DoubleCollection { circumference / 4, circumference };
         };
-        Loaded += (_, _) => rotate.BeginAnimation(RotateTransform.AngleProperty,
-            new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1)) { RepeatBehavior = RepeatBehavior.Forever });
-        Unloaded += (_, _) => rotate.BeginAnimation(RotateTransform.AngleProperty, null);
+        IsVisibleChanged += (_, _) => rotate.BeginAnimation(RotateTransform.AngleProperty, IsVisible
+            ? new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1)) { RepeatBehavior = RepeatBehavior.Forever }
+            : null);
     }
 }

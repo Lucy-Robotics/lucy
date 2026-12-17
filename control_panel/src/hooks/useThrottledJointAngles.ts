@@ -14,10 +14,12 @@
 import { useState, useRef, useEffect } from 'react';
 import { JointStateHandler } from '../Services/ros/handlers/JointState.handler';
 import { Diagnostics } from '../Services/diagnostics.service';
+import { ANGLE_NOISE_RAD, withinNoise } from '../Utils/servoNoise';
 
 export function useThrottledJointAngles(isConnected: boolean, hz = 10): Map<string, number> {
     const [jointAngles, setJointAngles] = useState<Map<string, number>>(new Map());
     const latestRef = useRef<Map<string, number>>(new Map());
+    const shownRef = useRef<Map<string, number>>(new Map());
     const dirtyRef = useRef(false);
     const loggedOnceRef = useRef(false);
     const renderedCountRef = useRef(-1);
@@ -26,6 +28,7 @@ export function useThrottledJointAngles(isConnected: boolean, hz = 10): Map<stri
     useEffect(() => {
         if (!isConnected) {
             latestRef.current.clear();
+            shownRef.current = new Map();
             dirtyRef.current = false;
             loggedOnceRef.current = false;
             setJointAngles(new Map());
@@ -35,7 +38,7 @@ export function useThrottledJointAngles(isConnected: boolean, hz = 10): Map<stri
             for (const { name, value } of positions) {
                 if (latestRef.current.get(name) === value) continue;
                 latestRef.current.set(name, value);
-                dirtyRef.current = true;
+                if (!withinNoise(shownRef.current.get(name), value, ANGLE_NOISE_RAD)) dirtyRef.current = true;
             }
 
             // Log joint names received from ROS once per connection (debug only).
@@ -55,7 +58,8 @@ export function useThrottledJointAngles(isConnected: boolean, hz = 10): Map<stri
         const interval = setInterval(() => {
             if (!dirtyRef.current) return;
             dirtyRef.current = false;
-            setJointAngles(new Map(latestRef.current));
+            shownRef.current = new Map(latestRef.current);
+            setJointAngles(shownRef.current);
             if (latestRef.current.size !== renderedCountRef.current) {
                 renderedCountRef.current = latestRef.current.size;
                 Diagnostics.record(

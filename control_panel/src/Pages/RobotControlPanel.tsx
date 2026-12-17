@@ -75,6 +75,7 @@ import { switchBlockedReason } from '../Utils/robotSwitchRules.ts';
 import { RobotSwitchConfirmModal } from '../Components/ControlPage/RobotSwitchConfirmModal.tsx';
 import { StackProgress } from '../Components/ControlPage/StackProgress.tsx';
 import { useMeasuredHeight } from '../hooks/useMeasuredHeight';
+import { ANGLE_NOISE_RAD, withinNoise } from '../Utils/servoNoise.ts';
 import { CommandRail, COMMAND_RAIL_WIDTH } from '../Components/ControlPage/CommandRail.tsx';
 import type { RailGroup } from '../Components/ControlPage/CommandRail.tsx';
 
@@ -349,6 +350,7 @@ export const RobotControlPanel: React.FC = () => {
     }, [joints]);
     const lastStreamedRef = useRef(0);
     const lastSliderRenderRef = useRef(0);
+    const renderedJointsRef = useRef<JointControlState[]>([]);
 
     useEffect(() => {
         isSendingRef.current = isSending;
@@ -382,15 +384,17 @@ export const RobotControlPanel: React.FC = () => {
     useEffect(() => {
         if (isSending || !isConnected || joints.length === 0) return;
         const unsubscribe = JointStateHandler.getInstance().subscribeToPositions((updates) => {
-            setJoints((prev) =>
-                prev.map((j) => {
+            setJoints((prev) => {
+                const next = prev.map((j) => {
                     const u = updates.find((x) => x.name === j.name);
                     if (!u) return j;
                     const mapping = actuatorMappingByJointRef.current.get(j.name) ?? DEFAULT_ACTUATOR_MAPPING;
                     const servoRad = jointRadToServoRad(u.value, mapping);
+                    if (withinNoise(j.currentValue, servoRad, ANGLE_NOISE_RAD)) return j;
                     return { ...j, currentValue: servoRad, targetValue: servoRad };
-                })
-            );
+                });
+                return next.some((j, i) => j !== prev[i]) ? next : prev;
+            });
         });
         return unsubscribe;
     }, [isSending, isConnected, joints.length]);
@@ -588,8 +592,11 @@ export const RobotControlPanel: React.FC = () => {
         const next = withPose(jointsRef.current, poseJoints);
         jointsRef.current = next;
         const now = performance.now();
-        if (durationMs === undefined || now - lastSliderRenderRef.current >= SLIDER_RENDER_MS) {
+        const rendered = renderedJointsRef.current;
+        const moved = next.some((j, i) => !withinNoise(rendered[i]?.currentValue, j.currentValue, ANGLE_NOISE_RAD));
+        if (durationMs === undefined || (moved && now - lastSliderRenderRef.current >= SLIDER_RENDER_MS)) {
             lastSliderRenderRef.current = now;
+            renderedJointsRef.current = next;
             setJoints(next);
         }
         if (durationMs !== undefined) lastStreamedRef.current = performance.now() + durationMs;

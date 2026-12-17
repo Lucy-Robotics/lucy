@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import type { URDFRobot } from 'urdf-loader';
 import { CameraViewTween, type ViewRequest } from '../../../Components/CameraViewTween.tsx';
 import { RobotFKModel } from '../../../Components/RobotFKModel.tsx';
+import { RenderOnChange } from '../../../Components/RenderOnChange.tsx';
 import { useThemeColors3D } from '../../../hooks/useThemeColors3D.ts';
 import { CAMERA_FOV, getRobotBoundingBox } from '../../../Utils/camera.utils.ts';
 import { demoAngle } from './calibrationModel.ts';
@@ -116,6 +117,7 @@ export const CalibrationRobotPreview: React.FC<CalibrationRobotPreviewProps> = (
             }}
         >
             <Canvas
+                frameloop="demand"
                 style={{ width: '100%', height: '100%', background: 'var(--color-main)' }}
                 camera={{ position: [0.5, 0.45, 0.5], near: 0.01, far: 50, fov: CAMERA_FOV }}
             >
@@ -132,6 +134,7 @@ export const CalibrationRobotPreview: React.FC<CalibrationRobotPreviewProps> = (
                     />
                 )}
                 <OrbitControls ref={controlsRef} makeDefault />
+                <RenderOnChange />
                 <CameraViewTween
                     request={viewRequest}
                     controlsRef={controlsRef}

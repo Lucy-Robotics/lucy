@@ -3,15 +3,18 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { withinNoise } from '../Utils/servoNoise';
 
 type JointReadings = ReadonlyMap<string, number>;
 type Subscribe<T> = (callback: (readings: T) => void) => () => void;
 
 const NO_READINGS: JointReadings = new Map();
 
-export const sameReadings = (a: JointReadings, b: JointReadings) =>
-    a.size === b.size && [...a].every(([name, value]) => b.get(name) === value);
+export const closeReadings = (noise: number) => (a: JointReadings, b: JointReadings) =>
+    a.size === b.size && [...a].every(([name, value]) => withinNoise(b.get(name), value, noise));
+
+export const sameReadings = closeReadings(0);
 
 export function useThrottledReadings<T>(
     subscribe: Subscribe<T>,
@@ -51,5 +54,7 @@ export const useThrottledJointReadings = (
     same: (a: JointReadings, b: JointReadings) => boolean = Object.is,
 ) => useThrottledReadings(subscribe, isConnected, NO_READINGS, hz, same);
 
-export const useChangedJointReadings = (subscribe: Subscribe<JointReadings>, isConnected: boolean, hz = 10) =>
-    useThrottledReadings(subscribe, isConnected, NO_READINGS, hz, sameReadings);
+export function useChangedJointReadings(subscribe: Subscribe<JointReadings>, isConnected: boolean, hz = 10, noise = 0) {
+    const same = useMemo(() => closeReadings(noise), [noise]);
+    return useThrottledReadings(subscribe, isConnected, NO_READINGS, hz, same);
+}
