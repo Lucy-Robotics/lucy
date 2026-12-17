@@ -4,57 +4,44 @@ using Microsoft.Win32;
 
 namespace Lucy.Core;
 
-/// <summary>Start Menu shortcut, "Apps &amp; features" entry, self-copy and uninstall.</summary>
+/// <summary>Uninstall.</summary>
 public static class Integration
 {
-    private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Lucy";
-
-    /// <summary>True for the published single-file Lucy.exe (dev builds have Lucy.dll beside them).</summary>
-    public static bool IsSingleFile => !File.Exists(Path.Combine(AppContext.BaseDirectory, "Lucy.dll"));
+    private const string LegacyUninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Lucy";
 
     public static string Version =>
         typeof(Integration).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
 
-    /// <summary>Copy the running exe to %LOCALAPPDATA%\Programs\Lucy and return the path to launch from.</summary>
-    public static string InstallSelf()
+    public static void RemoveLegacyInstall()
     {
-        if (!IsSingleFile) return AppPaths.CurrentExe;
-        var target = AppPaths.InstalledExe;
-        if (string.Equals(Path.GetFullPath(AppPaths.CurrentExe), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase))
-            return target;
-        Directory.CreateDirectory(AppPaths.InstalledExeDir);
-        File.Copy(AppPaths.CurrentExe, target, overwrite: true);
-        return target;
+        RemoveLegacyEntries();
+        try { if (Directory.Exists(AppPaths.LegacyExeDir)) Directory.Delete(AppPaths.LegacyExeDir, recursive: true); }
+        catch (Exception ex) { Log.Warn(ex.Message); }
     }
 
-    public static void CreateStartMenuShortcut(string exe, string workspace)
+    private static void RemoveLegacyEntries()
     {
-        var type = Type.GetTypeFromProgID("WScript.Shell") ?? throw new InvalidOperationException("WScript.Shell unavailable");
+        try { if (PointsToLegacyExe(AppPaths.StartMenuShortcut)) File.Delete(AppPaths.StartMenuShortcut); }
+        catch (Exception ex) { Log.Warn(ex.Message); }
+        try { Registry.CurrentUser.DeleteSubKeyTree(LegacyUninstallKey, throwOnMissingSubKey: false); }
+        catch (Exception ex) { Log.Warn(ex.Message); }
+    }
+
+    private static bool PointsToLegacyExe(string shortcut)
+    {
+        if (!File.Exists(shortcut) || Type.GetTypeFromProgID("WScript.Shell") is not { } type) return false;
         dynamic shell = Activator.CreateInstance(type)!;
         try
         {
-            dynamic lnk = shell.CreateShortcut(AppPaths.StartMenuShortcut);
-            lnk.TargetPath = exe;
-            lnk.WorkingDirectory = workspace;
-            lnk.IconLocation = exe + ",0";
-            lnk.Description = "Lucy — install, update and launch the Lucy robotics stack";
-            lnk.Save();
+            string target = shell.CreateShortcut(shortcut).TargetPath;
+            return string.Equals(Path.GetFullPath(target), Path.GetFullPath(AppPaths.LegacyExe), StringComparison.OrdinalIgnoreCase);
         }
         finally { System.Runtime.InteropServices.Marshal.FinalReleaseComObject(shell); }
     }
 
-    public static void RegisterUninstall(string exe, string workspace)
+    public static void ForgetSettings()
     {
-        using var key = Registry.CurrentUser.CreateSubKey(UninstallKey);
-        key.SetValue("DisplayName", "Lucy");
-        key.SetValue("DisplayVersion", Version);
-        key.SetValue("Publisher", "Lucy Robotics");
-        key.SetValue("DisplayIcon", exe + ",0");
-        key.SetValue("InstallLocation", workspace);
-        key.SetValue("UninstallString", $"\"{exe}\" --uninstall");
-        key.SetValue("URLInfoAbout", AppPaths.WebsiteUrl);
-        key.SetValue("NoModify", 1, RegistryValueKind.DWord);
-        key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
+        try { File.Delete(AppPaths.SettingsFile); } catch (Exception ex) { Log.Warn(ex.Message); }
     }
 
     /// <summary>config/install.profile.json — written by the previous installer too; kept for tooling.</summary>
@@ -73,7 +60,7 @@ public static class Integration
         File.WriteAllText(ws.InstallProfile, JsonSerializer.Serialize(profile, new JsonSerializerOptions { WriteIndented = true }));
     }
 
-    /// <summary>Remove the shortcut, registry entry and app copy. The workspace is only deleted on request.</summary>
+    /// <summary>The workspace is only deleted on request.</summary>
     internal const string CleanupScriptPrefix = "lucy-uninstall-";
 
     public static bool UninstallInProgress() =>
@@ -82,22 +69,22 @@ public static class Integration
 
     public static void Uninstall(string? workspaceToDelete)
     {
-        try { File.Delete(AppPaths.StartMenuShortcut); } catch (Exception ex) { Log.Warn(ex.Message); }
-        try { Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, throwOnMissingSubKey: false); } catch (Exception ex) { Log.Warn(ex.Message); }
-        try { File.Delete(AppPaths.SettingsFile); } catch (Exception ex) { Log.Warn(ex.Message); }
+        RemoveLegacyEntries();
+        ForgetSettings();
 
         var dirs = new List<string>();
         if (!string.IsNullOrEmpty(workspaceToDelete) && IsSafeToDelete(workspaceToDelete))
             dirs.Add(Path.GetFullPath(workspaceToDelete));
-        if (Directory.Exists(AppPaths.InstalledExeDir))
-            dirs.Add(AppPaths.InstalledExeDir);
-        if (dirs.Count == 0) return;
+        if (Directory.Exists(AppPaths.LegacyExeDir))
+            dirs.Add(AppPaths.LegacyExeDir);
+        var updateExe = AppUpdate.UpdateExePath;
+        if (dirs.Count == 0 && updateExe == null) return;
 
         // The running exe cannot delete itself (nor a folder it runs from): a detached script waits
         // for this process to exit, removes the folders, then deletes itself.
         var pid = System.Environment.ProcessId;
         var script = Path.Combine(Path.GetTempPath(), $"{CleanupScriptPrefix}{pid}.cmd");
-        File.WriteAllLines(script, CleanupScript(pid, dirs));
+        File.WriteAllLines(script, CleanupScript(pid, dirs, updateExe));
         Log.Info($"uninstall: removing {string.Join(", ", dirs)} after exit");
         Process.Start(new ProcessStartInfo("cmd.exe", $"/d /c \"\"{script}\"\"")
         {
@@ -108,7 +95,7 @@ public static class Integration
     }
 
     /// <summary>Batch script: wait for <paramref name="pid"/> to exit, remove <paramref name="dirs"/>, delete itself.</summary>
-    internal static List<string> CleanupScript(int pid, IEnumerable<string> dirs)
+    internal static List<string> CleanupScript(int pid, IEnumerable<string> dirs, string? updateExe = null)
     {
         var lines = new List<string>
         {
@@ -117,6 +104,7 @@ public static class Integration
             // Full System32 paths: a PATH containing Git's usr\bin would otherwise pick up Unix find.
             $@"""%SystemRoot%\System32\tasklist.exe"" /FI ""PID eq {pid}"" /NH 2>nul | ""%SystemRoot%\System32\find.exe"" "" {pid} "" >nul && (""%SystemRoot%\System32\PING.EXE"" -n 2 127.0.0.1 >nul & goto wait)",
         };
+        if (updateExe != null) lines.Add($"\"{updateExe}\" --uninstall --silent");
         lines.AddRange(dirs.Select(d => $"rmdir /s /q \"{d}\""));
         lines.Add("(goto) 2>nul & del \"%~f0\"");
         return lines;

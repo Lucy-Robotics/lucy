@@ -1,6 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Net.Http;
-using System.Text.Json;
 using System.Windows.Input;
 using Lucy.Core;
 using Lucy.Mvvm;
@@ -213,26 +211,7 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
         LoadingBranches = true;
         try
         {
-            var branches = new List<string>();
-            var git = ShellEnv.Which("git");
-            if (git != null)
-            {
-                var r = await ProcessRunner.CaptureAsync(git, new[] { "ls-remote", "--heads", AppPaths.RepoUrl }, timeout: TimeSpan.FromSeconds(30));
-                foreach (var line in r.Output.Split('\n'))
-                {
-                    var idx = line.IndexOf("refs/heads/", StringComparison.Ordinal);
-                    if (idx >= 0) branches.Add(line[(idx + 11)..].Trim());
-                }
-            }
-            if (branches.Count == 0)
-            {
-                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
-                http.DefaultRequestHeaders.UserAgent.ParseAdd("Lucy-windows");
-                var json = await http.GetStringAsync("https://api.github.com/repos/Lucy-Robotics/lucy/branches?per_page=100");
-                using var doc = JsonDocument.Parse(json);
-                branches.AddRange(doc.RootElement.EnumerateArray().Select(b => b.GetProperty("name").GetString()!).Where(n => n != null));
-            }
-            var ordered = branches.Distinct().OrderBy(b => b == "master" ? 0 : b == "dev" ? 1 : 2).ThenBy(b => b).ToList();
+            var ordered = await GitBranches.ListAsync();
             if (ordered.Count == 0) return;
             var keep = SelectedBranch;
             Branches.Clear();
@@ -408,16 +387,13 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
             Begin(sFinal);
             try
             {
-                var exe = Integration.InstallSelf();
-                Integration.CreateStartMenuShortcut(exe, ws.Root);
-                Integration.RegisterUninstall(exe, ws.Root);
                 Integration.WriteInstallProfile(ws, branch, dev);
                 InstallProfiles.Save(ws, profile);
             }
             catch (Exception ex)
             {
                 Core.Log.Error("finalize failed", ex);
-                LogLine($"warning: Start Menu integration failed: {ex.Message}");
+                LogLine($"warning: could not save the install profile: {ex.Message}");
             }
             settings.InstalledAt = DateTime.Now;
             settings.Save();

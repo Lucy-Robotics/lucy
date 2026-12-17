@@ -5,6 +5,7 @@ using System.Windows.Threading;
 using Lucy.Core;
 using Lucy.Launcher;
 using Lucy.Mvvm;
+using Velopack;
 
 namespace Lucy.Views;
 
@@ -39,7 +40,7 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
         ToggleCommand = new RelayCommand(p => Toggle(p as PackageItem), _ => !IsBusy);
         ApplyCommand = new AsyncCommand(ApplyAsync, () => Loaded && !IsBusy);
         StopAllCommand = new AsyncCommand(StopAllAsync, () => Loaded && Engine.AnyRunning);
-        UpdateCommand = new AsyncCommand(UpdateAsync, () => !IsBusy);
+        UpdateCommand = new AsyncCommand(() => UpdateAsync(null), () => !IsBusy);
         RebuildCommand = new AsyncCommand(RebuildAsync, () => !IsBusy);
         StopSessionCommand = new AsyncCommand(p => StopSessionAsync(p as Session), p => p is Session { IsAlive: true });
         CloseTabCommand = new RelayCommand(p => { if (p is Session s) Engine.RemoveSessionTab(s); }, p => p is Session s && !s.TreeAlive);
@@ -132,6 +133,25 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
     }
     public string ControlPanelUrl => Engine.State.Get("control_panel")?.Url ?? "";
 
+    public ObservableCollection<string> Branches { get; } = new();
+    public bool CanChangeBranch => Directory.Exists(Path.Combine(Workspace.Root, ".git"));
+    private string? _branch;
+    public string? SelectedBranch
+    {
+        get => _branch;
+        set
+        {
+            if (value == null || value == _branch) return;
+            var previous = _branch;
+            Set(ref _branch, value);
+            Application.Current.Dispatcher.InvokeAsync(() => ChangeBranchAsync(previous, value));
+        }
+    }
+
+    private UpdateInfo? _appUpdate;
+    public string? AppUpdateVersion => _appUpdate?.TargetFullRelease.Version.ToString();
+    public bool HasAppUpdate => _appUpdate != null;
+
     // ---- startup -------------------------------------------------------
 
     private async Task InitializeAsync()
@@ -166,6 +186,33 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
         if (!Reload()) return;
         await Engine.AutoStartProductionAsync();
         SelectedSession ??= Sessions.FirstOrDefault();
+        await LoadBranchesAsync();
+        await CheckAppUpdateAsync();
+    }
+
+    private async Task LoadBranchesAsync()
+    {
+        var current = await GitBranches.CurrentAsync(Workspace.Root) ?? AppSettings.Load().Branch;
+        try
+        {
+            foreach (var b in await GitBranches.ListAsync()) Branches.Add(b);
+        }
+        catch (Exception ex) { Log.Warn($"branch listing failed: {ex.Message}"); }
+        if (current != null && !Branches.Contains(current)) Branches.Insert(0, current);
+        _branch = current;
+        OnPropertyChanged(nameof(SelectedBranch));
+    }
+
+    private async Task CheckAppUpdateAsync()
+    {
+        try { _appUpdate = await AppUpdate.CheckAsync(_branch); }
+        catch (Exception ex)
+        {
+            Log.Warn($"Lucy.exe update check failed: {ex.Message}");
+            _appUpdate = null;
+        }
+        OnPropertyChanged(nameof(HasAppUpdate));
+        OnPropertyChanged(nameof(AppUpdateVersion));
     }
 
     private bool Reload()
@@ -245,27 +292,31 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
     }
 
     /// <summary>Lucy.py "Update": git pull --ff-only (when it is a clone), then install.py.</summary>
-    private async Task UpdateAsync()
+    private async Task<bool> UpdateAsync(string? switchTo)
     {
-        if (!await EnsureStoppedForTask("Update")) return;
+        if (!await EnsureStoppedForTask(switchTo == null ? "Update" : "Changing the branch")) return false;
         var python = await Tooling.FindPythonAsync();
         if (!python.Found)
         {
             Dialogs.Error("Python not found", "Python 3 is needed to run install.py. Reinstall it, or run the installer again (Lucy.exe --install).");
-            return;
+            return false;
         }
         var gitEnv = new Dictionary<string, string>();
         if (Workspace.DevMode)
         {
             var log = new List<string>();
             var env = await GitAccessPrompt.EnsureAsync(Workspace, log.Add);
-            if (env == null) return;
+            if (env == null) return false;
             gitEnv = env;
         }
         var steps = new List<(string, string[], IDictionary<string, string>?)>();
         var git = ShellEnv.Which("git");
-        if (git != null && Directory.Exists(Path.Combine(Workspace.Root, ".git")))
+        if (git != null && CanChangeBranch)
+        {
+            if (switchTo != null)
+                steps.AddRange(GitBranches.SwitchArgs(Workspace.Root, switchTo).Select(args => (git, args, (IDictionary<string, string>?)null)));
             steps.Add((git, new[] { "-C", Workspace.Root, "pull", "--ff-only" }, null));
+        }
         steps.Add((python.Path!, new[] { Workspace.InstallScript }, new Dictionary<string, string>(gitEnv)
         {
             ["LUCY_PIXI_AUTO_UPGRADE"] = "1",
@@ -274,7 +325,47 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
         }));
         var ok = await Engine.RunTaskAsync("update", "Update", steps);
         ShowMessage(ok ? "Update complete." : "Update failed — see the Update tab.", !ok);
-        if (ok) Reload();
+        if (!ok) return false;
+        Reload();
+        if (switchTo != null)
+        {
+            var settings = AppSettings.Load();
+            settings.Branch = switchTo;
+            settings.Save();
+        }
+        await InstallAppUpdateAsync();
+        return true;
+    }
+
+    private async Task InstallAppUpdateAsync()
+    {
+        await CheckAppUpdateAsync();
+        if (_appUpdate is not { } update) return;
+        var version = AppUpdateVersion;
+        _shell.Overlay = $"Downloading Lucy.exe {version}...";
+        try { await AppUpdate.DownloadAsync(_branch, update); }
+        catch (Exception ex)
+        {
+            Log.Warn($"Lucy.exe {version} download failed: {ex.Message}");
+            ShowMessage($"Could not download Lucy.exe {version}: {ex.Message}", true);
+            return;
+        }
+        finally { _shell.Overlay = null; }
+        if (!Dialogs.Confirm("Update Lucy", $"Lucy.exe {version} is ready.", "Restart now", "Later",
+                detail: "Later installs it the next time Lucy starts."))
+            return;
+        Engine.FinishTeardown();
+        AppUpdate.ApplyAndRestart(_branch, update);
+    }
+
+    private async Task ChangeBranchAsync(string? previous, string next)
+    {
+        var ok = Dialogs.Confirm("Change branch", $"Switch Lucy to the {next} branch?", "Switch", "Cancel",
+                     detail: $"Lucy stops, switches the workspace to {next}, then updates it. Lucy.exe follows the {AppUpdate.ChannelFor(next)} releases.")
+                 && await UpdateAsync(next);
+        if (ok) return;
+        _branch = await GitBranches.CurrentAsync(Workspace.Root) ?? previous;
+        OnPropertyChanged(nameof(SelectedBranch));
     }
 
     private async Task ChangeProfileAsync(string previous, string next)
