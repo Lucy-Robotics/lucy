@@ -26,7 +26,12 @@ pub fn handle_maintenance(
     };
 
     match request {
-        Request::Status => status_json(robot, resources, telemetry),
+        Request::Status => {
+            if !torque_on(robot) {
+                resources.update_adapter_list();
+            }
+            status_json(robot, resources, telemetry)
+        }
         Request::Select(serial) => {
             if torque_on(robot) {
                 return json_error("torque_on");
