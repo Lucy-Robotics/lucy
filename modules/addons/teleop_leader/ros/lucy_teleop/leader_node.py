@@ -8,10 +8,13 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import time
 
 from ament_index_python.packages import get_package_share_directory
 from lucy_calibration.store import ConfigStore
 from lucy_config_generator.data_dir import resolve_config_dir
+from lucy_teleop.follower_guard import open_follower_serial
+from lucy_teleop.follower_guard import SettledLeader
 from lucy_teleop.leader_arm import actuator_mappings
 from lucy_teleop.leader_arm import find_leader
 from lucy_teleop.leader_arm import follower_serials
@@ -33,6 +36,7 @@ import yaml
 ENABLE_SERVICE = "/lucy/teleop_leader/enable"
 STATUS_TOPIC = "/lucy/teleop_leader/status"
 JOINTS_TOPIC = "/lucy/teleop_leader/joints"
+CALIBRATION_STATUS_TOPIC = "/lucy/calibration/status"
 RATE_HZ = 30
 MAX_MISSED_READS = RATE_HZ
 OFF_MESSAGE = "off"
@@ -69,10 +73,15 @@ class LeaderTeleop(Node):
         self._missed = 0
         self._message = ""
         self._available = False
+        self._follower = ""
+        self._settle = SettledLeader()
 
         self._status = self.create_publisher(String, STATUS_TOPIC, LATCHED)
         self._pose = self.create_publisher(JointState, JOINTS_TOPIC, VOLATILE)
         self.create_service(SetBool, ENABLE_SERVICE, self._on_enable)
+        self.create_subscription(
+            String, CALIBRATION_STATUS_TOPIC, self._on_calibration_status, LATCHED
+        )
         self.create_timer(1.0, self._tick)
         self.create_timer(1.0 / RATE_HZ, self._step)
         self._say(OFF_MESSAGE)
@@ -109,6 +118,19 @@ class LeaderTeleop(Node):
         self.close_arm()
         self._say(message, problem)
 
+    def _on_calibration_status(self, msg: String) -> None:
+        self._follower = open_follower_serial(msg.data)
+        if self._arm is not None and self._serial and self._serial == self._follower:
+            self._switch_off(
+                f"the arm on {self._device} is the follower, not a leader",
+                problem=True,
+            )
+
+    def _leader(self, ports, bindings: dict) -> tuple[str | None, str]:
+        followers = follower_serials(bindings) | ({self._follower} - {""})
+        device, reason = find_leader(ports, followers)
+        return self._settle.update(device, time.monotonic()), reason
+
     def _tick(self) -> None:
         if self._enabled and self._arm is None:
             self._detect()
@@ -121,7 +143,7 @@ class LeaderTeleop(Node):
             bindings = yaml.safe_load(self._bindings.read_text(encoding="utf-8")) or {}
         except (OSError, yaml.YAMLError):
             bindings = {}
-        device, _ = find_leader(list_ports.comports(), follower_serials(bindings))
+        device, _ = self._leader(list_ports.comports(), bindings)
         if (device is not None) != self._available:
             self._available = device is not None
             self._say(self._message)
@@ -135,10 +157,13 @@ class LeaderTeleop(Node):
             self._switch_off(f"cannot read {self._bindings}: {e}", problem=True)
             return
         ports = list_ports.comports()
-        device, reason = find_leader(ports, follower_serials(bindings))
+        device, reason = self._leader(ports, bindings)
         if device is None:
             self._device, self._serial, self._calibrated = "", "", None
-            self._say(reason, problem="plugged in:" in reason)
+            self._say(
+                reason or "checking the arm just plugged in",
+                problem="plugged in:" in reason,
+            )
             return
         try:
             arm = LeaderArm(device, self._joints)
