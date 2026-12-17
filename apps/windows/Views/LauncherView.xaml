@@ -207,6 +207,12 @@
                     <TextBlock Text="WORKSPACE " FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
                     <Button Style="{StaticResource LinkButton}" Content="{Binding WorkspacePath}" FontSize="11" Command="{Binding OpenWorkspaceCommand}" ToolTip="Open the workspace folder" />
                 </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,4,0,0" Visibility="{Binding HasAppUpdate, Converter={StaticResource BoolToVis}}">
+                    <TextBlock FontSize="11" Foreground="{StaticResource HighlightBrush}" VerticalAlignment="Center">
+                        <Run Text="Lucy.exe " /><Run Text="{Binding AppUpdateVersion, Mode=OneWay}" /><Run Text=" is available · " />
+                    </TextBlock>
+                    <Button Style="{StaticResource LinkButton}" Content="Update" FontSize="11" Command="{Binding UpdateCommand}" ToolTip="Update the workspace, then install the new Lucy.exe" />
+                </StackPanel>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <CheckBox IsChecked="{Binding DevMode}" Content="Developer mode" Margin="0,0,18,0" VerticalAlignment="Center"
@@ -214,7 +220,10 @@
                 <TextBlock Text="PROFILE " FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
                 <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" MinWidth="120" Margin="4,0,14,0" VerticalAlignment="Center"
                           ToolTip="Modules installed: changing it stops Lucy, then install.py adds or removes modules and rebuilds" />
-                <Button Content="Update" Command="{Binding UpdateCommand}" Margin="0,0,8,0" ToolTip="git pull + install.py (repositories, pixi environment, build)" />
+                <TextBlock Text="BRANCH " FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                <ComboBox ItemsSource="{Binding Branches}" SelectedItem="{Binding SelectedBranch}" IsEnabled="{Binding CanChangeBranch}" MinWidth="120" Margin="4,0,14,0" VerticalAlignment="Center"
+                          ToolTip="Workspace branch: changing it stops Lucy, switches the branch, then runs Update. Lucy.exe follows the stable releases on master, the dev builds on any other branch" />
+                <Button Content="Update" Command="{Binding UpdateCommand}" Margin="0,0,8,0" ToolTip="git pull + install.py (repositories, pixi environment, build), then the new Lucy.exe if there is one" />
                 <Button Content="Rebuild" Command="{Binding RebuildCommand}" Margin="0,0,8,0" ToolTip="pixi run build, then pixi run panel-install" />
                 <Button Content="Logs" Style="{StaticResource GhostButton}" Command="{Binding OpenLogsCommand}" ToolTip="Open Lucy's log folder" />
                 <Button Content="Uninstall" Style="{StaticResource GhostButton}" Foreground="{StaticResource ErrorBrush}" Command="{Binding UninstallCommand}"

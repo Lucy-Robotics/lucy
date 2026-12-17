@@ -5,7 +5,7 @@ name: Release
 #    and writes version.txt. A person then opens the PRs to master and dev (PRs opened with
 #    GITHUB_TOKEN would not trigger ci.yml, so the required ci-ok would never report).
 # 2. After the master PR merges: gh release create <version> --target master
-#    The tag push runs the lucy-exe job, which attaches Lucy.exe to that release.
+#    The tag push runs the lucy-exe job, which attaches the Lucy installer to that release.
 
 on:
   workflow_dispatch:
@@ -58,7 +58,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   lucy-exe:
-    name: Build Lucy.exe and attach it to the release
+    name: Build the Lucy installer and attach it to the release
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: windows-latest
     permissions:
@@ -82,29 +82,14 @@ jobs:
       - name: Run tests
         run: dotnet test Lucy_windows.Tests/Lucy_windows.Tests.csproj --configuration Release
 
-      # The csproj reads its version from version.txt, which the step above matched to the tag.
-      - name: Publish Lucy.exe
-        run: >
-          dotnet publish Lucy_windows.csproj
-          --configuration Release
-          --runtime win-x64
-          --self-contained true
-          -p:PublishSingleFile=true
-          -p:IncludeNativeLibrariesForSelfExtract=true
-          -p:EnableCompressionInSingleFile=true
-          --output publish
-
-      - name: Verify executable
+      - name: Pack the Lucy installer
         shell: pwsh
-        run: |
-          if (-not (Test-Path "publish\Lucy.exe")) { throw "Lucy.exe was not found after publishing." }
-          $size = [math]::Round((Get-Item "publish\Lucy.exe").Length / 1MB, 1)
-          Write-Host "Lucy.exe: $size MB, version $((Get-Item 'publish\Lucy.exe').VersionInfo.ProductVersion)"
+        run: ../../.github/scripts/ci_pack_lucy_exe.ps1 -Channel stable -Output releases
 
       - uses: actions/upload-artifact@v7
         with:
           name: Lucy
-          path: apps/windows/publish/Lucy.exe
+          path: apps/windows/releases
 
       - name: Create or update the GitHub release
         shell: pwsh
@@ -117,5 +102,6 @@ jobs:
             gh release create $tag --title "Lucy $tag" --generate-notes
             if ($LASTEXITCODE -ne 0) { throw "Could not create the GitHub release." }
           }
-          gh release upload $tag publish\Lucy.exe --clobber
-          if ($LASTEXITCODE -ne 0) { throw "Could not upload Lucy.exe to the GitHub release." }
+          vpk upload github --repoUrl "${{ github.server_url }}/${{ github.repository }}" --token $env:GH_TOKEN `
+            --tag $tag --merge --publish --channel stable --outputDir releases
+          if ($LASTEXITCODE -ne 0) { throw "Could not upload the Lucy installer to the GitHub release." }
