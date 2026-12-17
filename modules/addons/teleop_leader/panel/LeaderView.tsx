@@ -69,12 +69,12 @@ function dressAsLeader(robot: THREE.Object3D, meshes: LeaderMeshes): string | nu
 }
 
 function LeaderRobot({ store }: { store: PoseStore }) {
-    const { robot } = useRobotModel();
+    const { robot, loading } = useRobotModel();
     const invalidate = useThree((state) => state.invalidate);
     const [meshes, setMeshes] = useState<LeaderMeshes | null | undefined>(undefined);
     useEffect(() => { void loadLeaderMeshes().then(setMeshes); }, []);
     const leader = useMemo(() => {
-        if (!robot || meshes === undefined) return null;
+        if (!robot || loading || meshes === undefined) return null;
         const copy = robot.clone();
         const { originals } = getMaterialState(robot);
         const sourceMeshes: THREE.Mesh[] = [];
@@ -92,7 +92,7 @@ function LeaderRobot({ store }: { store: PoseStore }) {
         });
         overlays.forEach((obj) => obj.removeFromParent());
         return { model: copy, triggerJoint: meshes ? dressAsLeader(copy, meshes) : null };
-    }, [robot, meshes]);
+    }, [robot, loading, meshes]);
     useEffect(() => {
         if (!leader) return;
         const { model, triggerJoint } = leader;
