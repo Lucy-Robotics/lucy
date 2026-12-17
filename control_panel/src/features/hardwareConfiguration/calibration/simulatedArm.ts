@@ -5,7 +5,7 @@
 
 import type { CalibrationStatus } from './calibrationModel.ts';
 
-const SIMULATED_ADAPTER_SERIAL = 'SIMULATED';
+export const SIMULATED_ADAPTER_SERIAL = 'SIMULATED';
 
 /** True when the calibration node drives its simulated arm (mock or Gazebo stack), not real servos. */
 export function isSimulatedArm(status: Pick<CalibrationStatus, 'adapters'>): boolean {

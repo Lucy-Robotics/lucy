@@ -7,6 +7,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Button, Typography } from 'antd';
 import type { CalibrationJoint, PluggedArm } from './calibrationModel.ts';
 import { armMoved, describeArm, type ArmTone } from './armCards.ts';
+import { armColor } from './armColor.ts';
 
 const { Text } = Typography;
 
@@ -56,6 +57,7 @@ export const ArmCards: React.FC<ArmCardsProps> = ({ arms, joints, busy, onSelect
                 {arms.map((arm) => {
                     const { title, note, tone } = describeArm(arm);
                     const lit = arm.open && moving;
+                    const color = armColor(arm.serial);
                     return (
                         <div
                             key={arm.serial}
@@ -74,7 +76,15 @@ export const ArmCards: React.FC<ArmCardsProps> = ({ arms, joints, busy, onSelect
                             <Text strong style={{ color: TONE_COLOR[tone] }}>{title}</Text>
                             {lit && <Text style={{ marginLeft: 8, color: 'var(--color-status-active)' }}>● moving</Text>}
                             <div style={{ fontSize: 12, margin: '4px 0' }}>{note}</div>
-                            <Text type="secondary" style={{ fontSize: 11 }}>USB {arm.serial}</Text>
+                            <Text type="secondary" style={{ fontSize: 11 }}>
+                                {color && (
+                                    <span
+                                        data-arm-color={color}
+                                        style={{ display: 'inline-block', width: 10, height: 10, marginRight: 6, verticalAlign: 'middle', background: color, border: '1px solid var(--color-border)' }}
+                                    />
+                                )}
+                                USB {arm.serial}
+                            </Text>
                             {!arm.open && (
                                 <div style={{ marginTop: 8 }}>
                                     <Button size="small" disabled={busy} onClick={() => onSelect(arm.serial)}>

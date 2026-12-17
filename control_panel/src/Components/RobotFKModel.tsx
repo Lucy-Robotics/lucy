@@ -37,6 +37,7 @@ import { applyStyle, type PartStyle } from '../Utils/robotMaterialStyle';
 
 const NO_TEMPERATURES: ReadonlyMap<string, number> = new Map();
 import { getMaterialState, robotMaterialStates } from '../Utils/robotMaterialState';
+import { isBoard, paintBoard } from '../Utils/paintBoard';
 
 
 const ANGLE_SMOOTHING_RATE = 12;
@@ -59,6 +60,7 @@ export interface RobotFKModelProps {
     motorTemperatures?: ReadonlyMap<string, number>;
     hoveredPartName?: string | null;
     partsClickable?: boolean;
+    boardColor?: string | null;
 }
 
 export const RobotFKModel: React.FC<RobotFKModelProps> = ({
@@ -77,8 +79,9 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
     motorTemperatures,
     hoveredPartName = null,
     partsClickable = true,
+    boardColor = null,
 }) => {
-    const { gl } = useThree();
+    const { gl, invalidate } = useThree();
     const displayedAnglesRef = useRef<Map<string, number>>(new Map());
     const motorMaterialByMesh = useMotorTemperatureMaterials(robot, heatMaterial ? motorTemperatures ?? NO_TEMPERATURES : undefined, wireframe);
     const partNameOf = useMemo(() => robotPartNames(robot, actuatedJointNames), [robot, actuatedJointNames]);
@@ -109,6 +112,7 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
             return joint ? [...motorMeshesOf(joint)] : [];
         }));
         if (heatMaterial && 'wireframe' in heatMaterial) heatMaterial.wireframe = wireframe;
+        paintBoard(robot, boardColor);
 
         robot.traverse(child => {
             const mesh = child as THREE.Mesh;
@@ -129,7 +133,7 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
             const isSelected = isAnySelected && (part ?? (link && urdfNameOf(link))) === selectedPartName;
             const selectionStyle: PartStyle = isSelected ? 'selected' : isAnySelected ? 'unselected' : 'normal';
             const style: PartStyle = !hasOverheat ? selectionStyle : overheatedMeshes.has(mesh) ? 'overheated' : 'unselected';
-            if (heatMaterial && style === 'normal') {
+            if (heatMaterial && style === 'normal' && !isBoard(origMat)) {
                 mesh.material = motorMaterialByMesh.get(mesh) ?? heatMaterial;
                 return;
             }
@@ -148,7 +152,8 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
                 ? origMat.map(restyle)
                 : restyle(origMat, 0);
         });
-    }, [robot, wireframe, selectedPartName, partNameOf, overheatedJointNames, heatMaterial, focusColor, unselectedOpacity, motorMaterialByMesh]);
+        invalidate();
+    }, [robot, wireframe, selectedPartName, partNameOf, overheatedJointNames, heatMaterial, focusColor, unselectedOpacity, motorMaterialByMesh, boardColor, invalidate]);
 
     useFrame(({ invalidate }, delta) => {
         if (jointAngles.size === 0) return;
