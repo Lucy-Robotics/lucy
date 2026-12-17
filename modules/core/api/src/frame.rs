@@ -39,8 +39,10 @@ impl JointFrame {
             t_us: u64::from_le_bytes(header[4..12].try_into().unwrap()),
             duration_ms: u16::from_le_bytes([header[12], header[13]]),
             joints: body
-                .chunks_exact(4)
-                .map(|c| f32::from_le_bytes(c.try_into().unwrap()))
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|c| f32::from_le_bytes(*c))
                 .collect(),
         })
     }
