@@ -33,7 +33,7 @@ Clients talk to **controllers**, not microcontrollers. On Lucy, the plugin write
 
 ## 3. Data flow
 
-No micro-ROS; no `/actuators/*` command topics for actuation. Detail in [`architecture/pipeline_shm.md`](../../../docs/core/architecture/pipeline_shm.md).
+No micro-ROS; no `/actuators/*` command topics for actuation. Detail in [`architecture/pipeline_shm.md`](../../../../docs/core/architecture/pipeline_shm.md).
 
 `joint_state_broadcaster` is a **controller** under `controller_manager` (not a child of the HI). It publishes `/joint_states` from HI **state interfaces**.
 
@@ -130,4 +130,4 @@ Needs active controllers, `ros2_control_node` with `LucySystemHardware` (or Gaze
 
 ## 9. Config pipeline
 
-VALIDATE → GENERATE (always) → optional BUILD/FLASH → RELOAD. See [`architecture/pipeline_shm.md`](../../../docs/core/architecture/pipeline_shm.md).
+VALIDATE → GENERATE (always) → optional BUILD/FLASH → RELOAD. See [`architecture/pipeline_shm.md`](../../../../docs/core/architecture/pipeline_shm.md).
