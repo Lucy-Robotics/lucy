@@ -54,7 +54,7 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
         Application.Current.Dispatcher.BeginInvoke(new Action(async () => await InitializeAsync()), DispatcherPriority.Loaded);
     }
 
-    public string Subtitle => "LAUNCH SCREEN";
+    public string Subtitle => "";
     public Workspace Workspace { get; }
     public LauncherEngine Engine { get; }
     public ObservableCollection<PackageSection> Sections { get; } = new();
