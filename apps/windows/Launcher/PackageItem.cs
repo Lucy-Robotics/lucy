@@ -23,7 +23,7 @@ public sealed class PackageItem : ObservableObject
     public string? UnsupportedReason { get; }
     public bool IsSupported => UnsupportedReason == null;
 
-    /// <summary>Indentation level as drawn by tui.py: subitems 2, modifiers/robots 1.</summary>
+    /// <summary>Indentation level: backend and robot subitems 1, interface and tool subitems 2.</summary>
     public int IndentLevel { get; set; }
 
     private bool _selected;

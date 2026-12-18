@@ -172,7 +172,7 @@ public sealed class SelectionState
         var interfaces = Packages.Where(p => p.Config.IsInterface).ToList();
         var tools = Packages.Where(p => p.Config.IsTool || p.Config.Section == "tools").ToList();
         foreach (var p in backends) p.IndentLevel = p.Config.Subitem ? 1 : 0;
-        foreach (var p in robots) p.IndentLevel = p.Config.Subitem ? 2 : 1;
+        foreach (var p in robots) p.IndentLevel = p.Config.Subitem ? 1 : 0;
         foreach (var p in interfaces.Concat(tools)) p.IndentLevel = p.Config.Subitem ? 2 : 0;
         var result = new List<(string, List<PackageItem>)> { ("Backend", backends) };
         if (robots.Count > 0) result.Add(("Robot", robots));
