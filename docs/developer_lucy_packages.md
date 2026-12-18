@@ -101,7 +101,7 @@ Run in **separate terminals**. ROS tasks go through [launcher/scripts/pixi_lucy_
 
 | Task | What it starts |
 |------|----------------|
-| `pixi run core` | `lucy_bringup` on the emulator backend (rosbridge, config pipeline) |
+| `pixi run core` | `lucy_bringup` on the emulator backend (lucy_api, config pipeline) |
 | `pixi run gazebo` | Core on the Gazebo backend, with the Gazebo window |
 | `pixi run gazebo-headless` | Core on the Gazebo backend, server only |
 | `pixi run gazebo-rviz` | Headless Gazebo + RViz (`ros_gui` module) |
@@ -162,7 +162,7 @@ Pitfalls:
 
 ### `ros2 launch` arguments
 
-`lucy_bringup` brings up rosbridge and the `/config/*` services. The backend is picked with the `backend:=` argument (`mode:=` is refused):
+`lucy_bringup` brings up lucy_api and the `/config/*` services. The backend is picked with the `backend:=` argument (`mode:=` is refused):
 
 | Backend | Pixi | `ros2 launch lucy_bringup lucy.launch.py …` |
 |---------|------|------|
@@ -192,12 +192,12 @@ Calibration and the active hardware config live in `~/.local/share/lucy/robots/<
 |----------|---------|---------|
 | `DEV` | unset | `true`: developer install |
 | `PORT_CONTROL_PANEL` | `4004` (+ instance number) | Host port of the control panel |
-| `PORT_ROSBRIDGE` | `9090` | rosbridge WebSocket |
+| `PORT_API` | `9180` (+ instance number) | Universal API (lucy_api), proxied by Vite at `/api` |
 | `LUCY_ROBOT_PACKAGE` | see above | Robot package for the `pixi run` tasks |
 | `LUCY_NIX_GL` | `auto` | `0` skips the host GL prepend (**breaks Gazebo on NixOS**) |
 | `LUCY_NIX_GL_WRAPPER` | auto | `nixGLIntel`, `nixGLDefault` or `nixGL` |
 
-Vite proxies `/rosbridge` to `ws://127.0.0.1:9090`. The launcher sets the `LUCY_LCP_*` variables for the panel URL, see [launch_lucy.sh](../launch_lucy.sh).
+Vite proxies `/api` to lucy_api on `127.0.0.1:9180`. The launcher sets the `LUCY_LCP_*` variables for the panel URL, see [launch_lucy.sh](../launch_lucy.sh).
 
 ## More
 

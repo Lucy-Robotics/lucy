@@ -1,18 +1,17 @@
 # Universal API
 
-`modules/core/api` (`lucy-api`, Rust) is the first step of the Universal API that replaces rosbridge
-([wp/114](https://projects.lucy-robotics.com/wp/114)). `web_ros_api.launch.py` starts it beside rosbridge on
-`127.0.0.1`, port `LUCY_API_PORT`, else `PORT_ROSBRIDGE + 90` (9180), so each instance has its own. The control panel's
+`modules/core/api` (`lucy-api`, Rust) is the Universal API, the stack's web gateway to ROS 2
+([wp/114](https://projects.lucy-robotics.com/wp/114)). `web_ros_api.launch.py` starts it once `/config/get` exists, on
+`127.0.0.1`, port `PORT_API` (9180, plus the instance number), so each instance has its own. The control panel's
 Vite server proxies it at `/api`, for instance `ws://<panel>/api/robot/stream`.
 
-When the API answers, the control panel takes control and streams its joint targets through it; otherwise it falls
-back to rosbridge as before.
+The control panel takes control and streams its joint targets through it.
 There are no accounts yet: any client may take control ([wp/603](https://projects.lucy-robotics.com/wp/603)).
 
 | Route | What it does |
 |---|---|
 | `GET /health` | `ok` |
-| `WS /ros` | rosbridge v2 on the declared routes: topics, `call_service`, `send_action_goal`, `cancel_action_goal`; `?client_id=` names the client |
+| `WS /ros` | The roslib JSON protocol on the declared routes: topics, `call_service`, `send_action_goal`, `cancel_action_goal`; `?client_id=` names the client |
 | `GET /routes` | The routes the installed modules expose (see Module routes) |
 | `GET /robot/joints` | Joint names, in the order of every frame |
 | `GET /robot/mesh?path=...&quality=...` | A URDF mesh as raw bytes from `/mesh/get`; `x-lucy-mesh-encoding` is `glb`, `zlib` or `utf8` |
@@ -50,15 +49,18 @@ name = "*"
 type = "sensor_msgs/msg/CompressedImage"
 ```
 
-Topics, services and actions travel as JSON on `WS /ros`, in the rosbridge v2 protocol, so ROSLIB works unchanged.
+Topics, services and actions travel as JSON on `WS /ros`, in the JSON protocol roslib speaks, so ROSLIB works unchanged.
 An undeclared topic is refused with a `status` message, and a `control = true` topic takes messages only from the
 client in control. A subscription takes the `qos` it asks for, else the QoS of the topic's publishers. Image `data`
-(`uint8[]`) travels base64, as rosbridge sends it.
+(`uint8[]`) travels base64, as roslib expects it.
 
-Service calls answer `service_response` and goals `action_feedback` then `action_result`, in rosbridge's shapes; a
+Service calls answer `service_response` and goals `action_feedback` then `action_result`, in the shapes roslib expects; a
 refused call answers at once with `result: false`. A call waits for its `timeout` (seconds), 120 s by default, and a
-goal 10 s to be accepted. `/rosapi/nodes` and `/rosapi/publishers` come from the ROS graph, without the rosapi node. A stream is for the hot paths: its kind names the
-binary transport that carries it, such as `joints` for `WS /robot/stream`.
+goal 10 s to be accepted. `/rosapi/nodes` and `/rosapi/publishers` come from the ROS graph, without the rosapi node.
+
+The panel dials `/api/ros` of its own origin.
+
+A stream is for the hot paths: its kind names the binary transport that carries it, such as `joints` for `WS /robot/stream`.
 
 ## Control
 
@@ -73,7 +75,9 @@ Targets go to every active `JointTrajectoryController` listed by `/controller_ma
 
 ## Build
 
-colcon builds `lucy_api` with the `ros` feature (r2r), except on Windows for now. A plain `cargo build` uses a loopback robot
+colcon builds `lucy_api` with the `ros` feature (r2r), with the cargo that `pixi run rust-setup` installs in the Pixi env (install.py runs it);
+a failed build fails the install. On Windows bindgen loads conda-forge's `libclang.dll`. `/lucy/socket_count` (latched) counts
+the open `/ros` sockets, so the client registry drops a closed tab within 1.5 s. A plain `cargo build` uses a loopback robot
 instead, which echoes the active client's targets as joint states.
 
 ```bash
@@ -84,7 +88,7 @@ pixi run bash -c 'source install/setup.bash && cd modules/core/api && cargo test
 ## Joint frame
 
 Little endian: `seq u32`, `t_us u64`, `duration_ms u16`, `count u16`, then `count` × `f32` positions.
-Six joints take 40 bytes, against about 300 for the same JointTrajectory through rosbridge.
+Six joints take 40 bytes, against about 300 for the same JointTrajectory as JSON on `/ros`.
 
 ## Transport benchmark
 
@@ -93,25 +97,24 @@ cd modules/core/api
 cargo run --release --example transport_bench -- ../../robots/so_arm101_urdf
 ```
 
-Both ends run in Rust on loopback, so the table compares formats only. The 6 to 8 ms seen today come from
-rosbridge's Python and from the browser, which this benchmark leaves out. MacBook, 2026-12-18:
+Both ends run in Rust on loopback, so the table compares formats only. MacBook, 2026-12-18:
 
 | Path | p50 ms | p99 ms | max ms | KiB per message |
 |---|---|---|---|---|
 | Joints 100 Hz, binary (lucy-api) | 0.157 | 0.281 | 0.338 | 0.0 |
-| Joints 100 Hz, rosbridge JSON | 0.160 | 0.302 | 0.491 | 0.3 |
+| Joints 100 Hz, JSON | 0.160 | 0.302 | 0.491 | 0.3 |
 | 26 GLB meshes, binary | 0.100 | 0.160 | 0.209 | 39.6 |
 | 26 GLB meshes, base64 JSON | 0.175 | 0.387 | 0.627 | 52.9 |
 | Camera 60 KB JPEG at 30 fps, binary | 0.206 | 0.336 | 0.461 | 58.6 |
 | Camera 60 KB JPEG at 30 fps, base64 JSON | 0.382 | 0.522 | 0.654 | 78.2 |
 
-## Bridge against rosbridge
+## Bridge against the Python bridge it replaced
 
 The same JSON messages from a ROS publisher to a WebSocket client, on one Mac M-series, release build, two runs
-(`cargo run --release --features ros --example bridge_bench <rosbridge url> <lucy_api url>/ros`, both servers
+(`cargo run --release --features ros --example bridge_bench <reference url> <lucy_api url>/ros`, both servers
 running on their own ports):
 
-| Topic | rosbridge p50 / p99 | `WS /ros` p50 / p99 |
+| Topic | Python bridge p50 / p99 | `WS /ros` p50 / p99 |
 |---|---|---|
 | JointState, 6 joints, 100 Hz | 0.55 / 0.84 ms (one run) | 0.21 to 0.29 / 0.34 to 0.73 ms |
 | CompressedImage, 60 KB, 30 Hz | 2.37 / 2.79 to 5.49 ms | 0.59 to 0.61 / 0.74 to 0.76 ms |

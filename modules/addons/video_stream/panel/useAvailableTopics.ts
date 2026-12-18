@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { RosBridgeService } from '@panel/Services/ros/ros.service.ts';
+import { RosService } from '@panel/Services/ros/ros.service.ts';
 
 const DEFAULT_POLL_INTERVAL_MS = 5000;
 
@@ -20,7 +20,7 @@ const DEFAULT_POLL_INTERVAL_MS = 5000;
  * absent). Treat `null` as "assume available" so a working stream is never
  * wrongly blocked.
  *
- * See RosBridgeService.getPublishers for why we check publishers, not mere
+ * See RosService.getPublishers for why we check publishers, not mere
  * topic existence.
  */
 export function useAvailableTopics(
@@ -38,7 +38,7 @@ export function useAvailableTopics(
         }
 
         let cancelled = false;
-        const service = RosBridgeService.getInstance();
+        const service = RosService.getInstance();
 
         const refresh = () => {
             Promise.all(topics.map(topic => service.getPublishers(topic)))

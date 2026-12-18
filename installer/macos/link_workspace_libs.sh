@@ -10,9 +10,8 @@
 #     /bin/sh -c     STRIPPED      python.org     SURVIVES
 #     /bin/bash -c   STRIPPED
 #
-# rosbridge is reached through both /bin/sh (ExecuteProcess shell=True) and
-# /usr/bin/env (its `#!/usr/bin/env python3` shebang), so it always loses the
-# variable and fails with "failed to create client: type_support is null" for
+# A node reached through /bin/sh (ExecuteProcess shell=True) or /usr/bin/env
+# (a `#!/usr/bin/env python3` shebang) always loses the variable and fails with "failed to create client: type_support is null" for
 # workspace messages — while nodes launched with an absolute shebang keep it.
 #
 # The Pixi env lib dir is already on the loader's rpath search (it appears in

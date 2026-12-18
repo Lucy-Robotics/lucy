@@ -17,7 +17,7 @@
 """
 Single entry bringup for Lucy: web panel APIs, ros2_control stack, optional RViz / Gazebo.
 
-Always starts ``web_ros_api`` (rosbridge + lucy_config_pipeline). Invalid argument
+Always starts ``web_ros_api`` (lucy_api + lucy_config_pipeline). Invalid argument
 combinations raise a ``RuntimeError`` naming the fix before anything starts.
 
 Arguments:

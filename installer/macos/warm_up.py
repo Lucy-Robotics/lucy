@@ -29,11 +29,11 @@ def emulator_launch_command(robot: str) -> list[str]:
     return ["ros2", "launch", "lucy_bringup", "lucy.launch.py", f"robot_package:={robot}", "backend:=emulator"]
 
 
-def warm_up_environment(ready_file: Path, port: int) -> dict[str, str]:
+def warm_up_environment(ready_file: Path, api_port: int) -> dict[str, str]:
     return {
         **os.environ,
         "ROS_DOMAIN_ID": WARM_UP_DOMAIN_ID,
-        "PORT_ROSBRIDGE": str(port),
+        "PORT_API": str(api_port),
         "LUCY_CONTROL_READY_FILE": str(ready_file),
         "LUCY_TMUX_SESSION": "lucy_warm_up",
     }

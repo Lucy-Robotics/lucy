@@ -11,14 +11,14 @@ import {
   type JointConfigMeta,
 } from '../../../Utils/jointConfigLookup.ts';
 import { servoRadToJointRad } from '../../../Utils/actuatorJointMapping.ts';
-import { RosBridgeService } from '../ros.service.ts';
+import { RosService } from '../ros.service.ts';
 import { Diagnostics } from '../../diagnostics.service.ts';
 import { RobotStream } from '../../api/robotStream.ts';
 import { ControlModeHandler } from './ControlMode.handler.ts';
 
 export const COMMAND_DURATION_MS = 800;
 
-/** A ROS Duration: whole seconds plus nanoseconds under 1e9, both integers (rosbridge rejects a float). */
+/** A ROS Duration: whole seconds plus nanoseconds under 1e9, both integers (the bridge rejects a float). */
 export function durationMsg(ms: number): { sec: number; nanosec: number } {
   const whole = Math.max(0, Math.round(ms));
   return { sec: Math.floor(whole / 1000), nanosec: (whole % 1000) * 1e6 };
@@ -34,7 +34,7 @@ export class JointStateHandler {
   private constructor(controllerConfigs: ControllerJointConfig[]) {
     this.controllerConfigs = controllerConfigs;
     this.jointMetaByName = jointConfigMetaFromControllers(controllerConfigs);
-    this.unsubscribeFromStatus = RosBridgeService.getInstance().onStatusChange((status) => {
+    this.unsubscribeFromStatus = RosService.getInstance().onStatusChange((status) => {
       if (status === 'connected') {
         this.initializeTopics();
       } else if (status === 'disconnected') {
@@ -46,7 +46,7 @@ export class JointStateHandler {
   }
 
   private initializeTopics() {
-    const ros = RosBridgeService.getInstance().rosConnection;
+    const ros = RosService.getInstance().rosConnection;
     if (!ros) return;
     this.topicByTopicName.forEach((t) => t.unsubscribe());
     this.topicByTopicName.clear();
@@ -119,14 +119,14 @@ export class JointStateHandler {
   subscribeToJointStates(
     callback: (positions: { name: string; value: number }[]) => void
   ): () => void {
-    const ros = RosBridgeService.getInstance().rosConnection;
+    const ros = RosService.getInstance().rosConnection;
     if (!ros) return () => { };
 
     const sub = new ROSLIB.Topic({
       ros,
       name: '/joint_states',
       messageType: 'sensor_msgs/msg/JointState',
-      // Raise once meshes no longer share the rosbridge websocket.
+      // Raise once meshes no longer share the ROS bridge websocket.
       throttle_rate: 33,
       queue_length: 1,
     });
@@ -156,7 +156,7 @@ export class JointStateHandler {
   subscribeToPositions(
     callback: (updates: { name: string; value: number }[]) => void
   ): () => void {
-    const ros = RosBridgeService.getInstance().rosConnection;
+    const ros = RosService.getInstance().rosConnection;
     if (!ros || this.controllerConfigs.length === 0) return () => { };
 
     const subs: ROSLIB.Topic[] = [];
@@ -191,7 +191,7 @@ export class JointStateHandler {
    */
   publishJointStates(joints: JointControlState[], seedDurationMs?: number) {
     if (this.publishThroughApi(joints, seedDurationMs ?? COMMAND_DURATION_MS)) return;
-    const ros = RosBridgeService.getInstance().rosConnection;
+    const ros = RosService.getInstance().rosConnection;
     if (!ros) {
       console.warn('Cannot publish joint states: ROS connection not available');
       return;

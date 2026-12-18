@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import ROSLIB from 'roslib';
 import type { ControlPage, PanelModule } from '@panel/features/panelModules.ts';
 import { MovableModal } from '@panel/Components/MovableModal.tsx';
-import { RosBridgeService } from '@panel/Services/ros/ros.service.ts';
+import { RosService } from '@panel/Services/ros/ros.service.ts';
 import { subscribeTopic } from '@panel/Services/ros/subscribeTopic.ts';
 import { LeaderBody, LeaderHeader } from './LeaderWindow.tsx';
 import { buildLeaderLook } from './leaderLook.ts';
@@ -35,7 +35,7 @@ function useTopic<T>(
 }
 
 function setNodeEnabled(enabled: boolean) {
-    const ros = RosBridgeService.getInstance().rosConnection;
+    const ros = RosService.getInstance().rosConnection;
     if (!ros) return;
     new ROSLIB.Service({ ros, name: ENABLE_SERVICE, serviceType: 'std_srvs/srv/SetBool' })
         .callService(new ROSLIB.ServiceRequest({ data: enabled }), () => {}, () => {});

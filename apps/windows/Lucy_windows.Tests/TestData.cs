@@ -12,8 +12,8 @@ internal static class TestData
           "dependencies": [], "conflicts": [], "command": "ros2 launch lucy_bringup lucy.launch.py",
           "readiness_stages": [
             { "label": "Activating environment", "check": "pgrep -f 'bin/[r]os2 launch lucy_bringup' >/dev/null 2>&1" },
-            { "label": "Starting Rosbridge", "check": "pgrep -f '[r]osbridge_websocket' >/dev/null 2>&1" },
-            { "label": "Opening Rosbridge port", "check": "bash scripts/port_open.sh ${PORT_ROSBRIDGE:-9090}" },
+            { "label": "Starting the Universal API", "check": "pgrep -f 'lucy_api/[l]ucy-api' >/dev/null 2>&1" },
+            { "label": "Opening the API port", "check": "bash scripts/port_open.sh ${PORT_API:-9180}" },
             { "label": "Activating controllers", "check": "bash scripts/controllers_active.sh 1" }
           ],
           "readiness_timeout": 150, "default_on": false },

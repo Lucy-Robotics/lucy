@@ -4,7 +4,7 @@ System launch files of Lucy (package `lucy_bringup`). The tmux helpers and the R
 
 ## Overview
 
-**`lucy.launch.py`** is the **single main entry**: it **always** includes **`web_ros_api.launch.py`** (rosbridge + **lucy_config_pipeline** for the control panel), then the robot package's ros2_control stack on the chosen backend (`backend:=`). Invalid combinations stop the launch with a **`RuntimeError`** that names the fix.
+**`lucy.launch.py`** is the **single main entry**: it **always** includes **`web_ros_api.launch.py`** (**lucy_api** + **lucy_config_pipeline** for the control panel), then the robot package's ros2_control stack on the chosen backend (`backend:=`). Invalid combinations stop the launch with a **`RuntimeError`** that names the fix.
 
 | Argument | Default | Meaning |
 |----------|---------|---------|
@@ -87,7 +87,7 @@ These are informational warnings, not errors. The system continues to function n
 modules/core/bringup/          # package lucy_bringup
 ├── launch/
 │   ├── lucy.launch.py                    # Main entry (backend, rviz, domain_id, …)
-│   └── web_ros_api.launch.py             # rosbridge + lucy_config_pipeline only (backend:= required)
+│   └── web_ros_api.launch.py             # lucy_api + lucy_config_pipeline only (backend:= required)
 ├── system_scripts/
 │   ├── launch_lucy.sh          # Jetson tmux helper (old layout)
 │   ├── stop_lucy.sh            # Graceful shutdown

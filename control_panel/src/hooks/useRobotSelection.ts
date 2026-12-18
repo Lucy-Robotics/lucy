@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ROSLIB from 'roslib';
-import { RosBridgeService } from '../Services/ros/ros.service';
+import { RosService } from '../Services/ros/ros.service';
 import { parseRobotList } from '../Utils/robotPackages';
 import type { RobotList } from '../Utils/robotPackages';
 import type { StackStatus } from '../Utils/stackStatus';
@@ -27,7 +27,7 @@ export function useRobotSelection(isConnected: boolean, stackStatus: StackStatus
             setRobots(null);
             return;
         }
-        const ros = RosBridgeService.getInstance().rosConnection;
+        const ros = RosService.getInstance().rosConnection;
         if (!ros) return;
 
         const robotsTopic = new ROSLIB.Topic({ ros, name: ROBOTS_TOPIC, messageType: 'std_msgs/msg/String' });
@@ -62,7 +62,7 @@ export function useRobotSelection(isConnected: boolean, stackStatus: StackStatus
 
     useEffect(() => {
         if (!switchingTo || isConnected) return;
-        const service = RosBridgeService.getInstance();
+        const service = RosService.getInstance();
         const timer = setInterval(() => {
             if (service.connectionStatus === 'disconnected') service.connect(service.currentUrl).catch(() => undefined);
         }, RECONNECT_INTERVAL_MS);
