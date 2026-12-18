@@ -8,7 +8,7 @@
 import ROSLIB from 'roslib';
 import { logger } from "../../Utils/logger.utils.ts";
 import { Diagnostics } from "../diagnostics.service.ts";
-import { rosBridgeReachable } from './rosBridgeProbe.ts';
+import { apiRosUrl, reachableUrl, withoutLegacyOrigin } from './rosEndpoint.ts';
 
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected';
 
@@ -40,7 +40,7 @@ export function getOriginRosUrl(): string {
     if (typeof window === 'undefined') {
         throw new Error('Window is undefined');
     }
-    return `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/rosbridge`;
+    return apiRosUrl(window.location);
 }
 
 export function getDefaultRosUrl(): string {
@@ -54,7 +54,7 @@ export function getDefaultRosUrl(): string {
 
     const stored = localStorage.getItem(ROS_URL_KEY);
     if (stored) {
-        return stored;
+        return withoutLegacyOrigin(stored, window.location);
     }
 
     return getOriginRosUrl();
@@ -65,14 +65,16 @@ class RosBridgeService {
     private ros: ROSLIB.Ros | null = null;
     private _connectionStatus: ConnectionStatus = 'disconnected';
     private url: string;
+    private requestedUrl: string;
     private connectionTimeout: NodeJS.Timeout | null = null;
     private statusListeners: ((status: ConnectionStatus) => void)[] = [];
     private pendingConnectReject: ((reason: Error) => void) | null = null;
-    private pendingProbe: Promise<boolean> | null = null;
+    private pendingProbe: Promise<string | null> | null = null;
     static readonly CONNECTION_TIMEOUT_MS = 10000; // 10 seconds
 
     private constructor() {
         this.url = getDefaultRosUrl();
+        this.requestedUrl = this.url;
     }
 
     private setConnectionStatus(status: ConnectionStatus) {
@@ -225,18 +227,21 @@ class RosBridgeService {
         });
     }
 
-    async connect(url: string): Promise<void> {
+    async connect(requested: string): Promise<void> {
+        let url = requested;
         if (this._connectionStatus === 'disconnected') {
-            this.pendingProbe ??= rosBridgeReachable(url).finally(() => { this.pendingProbe = null; });
-            if (!(await this.pendingProbe)) {
+            this.pendingProbe ??= reachableUrl(requested, window.location).finally(() => { this.pendingProbe = null; });
+            const reachable = await this.pendingProbe;
+            if (!reachable) {
                 Diagnostics.record('connection', 'socket', 'pending', 'waiting for the ROS bridge');
                 throw new Error(describeRosBridgeFailure('not reachable yet', url));
             }
+            url = reachable;
         }
         return new Promise((resolve, reject) => {
             logger(`Attempting to connect to ROS Bridge at ${url}...`);
             if (this._connectionStatus === 'connecting' || this._connectionStatus === 'connected') {
-                if (this.url === url) {
+                if (this.requestedUrl === requested) {
                     resolve();
                     return;
                 }
@@ -244,8 +249,9 @@ class RosBridgeService {
                 this.disconnect();
             }
 
+            this.requestedUrl = requested;
             this.url = url;
-            localStorage.setItem(ROS_URL_KEY, url);
+            localStorage.setItem(ROS_URL_KEY, requested);
             Diagnostics.record('connection', 'url', 'ok', url);
             Diagnostics.record('connection', 'socket', 'pending', 'dialling...');
 
