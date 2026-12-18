@@ -11,6 +11,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(feature = "ros")]
     let app = {
         let ros = lucy_api::ros_link::start()?;
+        if let Some(home) = std::env::home_dir() {
+            let path = lucy_api::journal::default_path(|name| std::env::var(name).ok(), &home);
+            ros.link.journal.open(path);
+        }
         lucy_api::ros_delegation::start(
             ros.node.clone(),
             ros.link.clone(),
