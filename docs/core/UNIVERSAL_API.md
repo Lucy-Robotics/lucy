@@ -101,6 +101,20 @@ rosbridge's Python and from the browser, which this benchmark leaves out. MacBoo
 | Camera 60 KB JPEG at 30 fps, binary | 0.206 | 0.336 | 0.461 | 58.6 |
 | Camera 60 KB JPEG at 30 fps, base64 JSON | 0.382 | 0.522 | 0.654 | 78.2 |
 
+## Bridge against rosbridge
+
+The same JSON messages from a ROS publisher to a WebSocket client, on one Mac M-series, release build, two runs
+(`cargo run --release --features ros --example bridge_bench <rosbridge url> <lucy_api url>/ros`, both servers
+running on their own ports):
+
+| Topic | rosbridge p50 / p99 | `WS /ros` p50 / p99 |
+|---|---|---|
+| JointState, 6 joints, 100 Hz | 0.55 / 0.84 ms (one run) | 0.21 to 0.29 / 0.34 to 0.73 ms |
+| CompressedImage, 60 KB, 30 Hz | 2.37 / 2.79 to 5.49 ms | 0.59 to 0.61 / 0.74 to 0.76 ms |
+
+The bridge halves the joint state latency and cuts the image latency by four, with a much shorter tail. Both still
+send JSON: the `joints` and `video` streams stay the hot paths.
+
 ## Transport per data kind
 
 | Data | Transport | Why |
