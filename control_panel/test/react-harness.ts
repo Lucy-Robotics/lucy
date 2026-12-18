@@ -16,6 +16,16 @@ for (const key of Object.getOwnPropertyNames(dom.window)) {
 globals.localStorage = dom.window.localStorage;
 globals.sessionStorage = dom.window.sessionStorage;
 globals.window = dom.window;
+class OfflineWebSocket {
+    static OPEN = 1;
+    readyState = 3;
+    binaryType = 'blob';
+    onmessage = null;
+    onclose = null;
+    send() {}
+    close() {}
+}
+globals.WebSocket = OfflineWebSocket;
 dom.window.matchMedia ??= () => ({ matches: false, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList;
 (dom.window as unknown as Record<string, unknown>).ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 globals.ResizeObserver = (dom.window as unknown as Record<string, unknown>).ResizeObserver;

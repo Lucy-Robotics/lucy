@@ -4,20 +4,69 @@
 ([wp/114](https://projects.lucy-robotics.com/wp/114)). `web_ros_api.launch.py` starts it beside rosbridge on
 `127.0.0.1`, port `LUCY_API_PORT`, else `PORT_ROSBRIDGE + 90` (9180), so each instance has its own. The control panel's
 Vite server proxies it at `/api`, for instance `ws://<panel>/api/robot/stream`.
+
+When the API answers, the control panel takes control and streams its joint targets through it; otherwise it falls
+back to rosbridge as before.
 There are no accounts yet: any client may take control ([wp/603](https://projects.lucy-robotics.com/wp/603)).
 
 | Route | What it does |
 |---|---|
 | `GET /health` | `ok` |
+| `WS /ros` | rosbridge v2 on the declared routes: topics, `call_service`, `send_action_goal`, `cancel_action_goal`; `?client_id=` names the client |
+| `GET /routes` | The routes the installed modules expose (see Module routes) |
 | `GET /robot/joints` | Joint names, in the order of every frame |
+| `GET /robot/mesh?path=...&quality=...` | A URDF mesh as raw bytes from `/mesh/get`; `x-lucy-mesh-encoding` is `glb`, `zlib` or `utf8` |
 | `WS /robot/stream` | Binary joint targets up, joint states down. Only the latest target counts. |
+
+## Module routes
+
+Each module declares what the API may open to clients in an `[api]` table of its `module.toml`. `gen_modules.py`
+checks the tables and copies them into `installer/modules.json`; at startup `lucy_api` keeps the routes of the
+modules in `.lucy/installed.json` (the default modules without it), found under `LUCY_ROOT` or `PIXI_PROJECT_ROOT`.
+
+```toml
+[[api.topic]]
+name = "/lucy/teleop_leader/joints"
+type = "sensor_msgs/msg/JointState"
+access = "subscribe"          # subscribe, publish or both
+
+[[api.topic]]
+name = "/*/commands"          # * matches any run of characters, for names from the hardware YAML
+type = "std_msgs/msg/Float64MultiArray"
+access = "publish"
+control = true                # it moves the robot: only the client in control may publish
+
+[[api.service]]
+name = "/lucy/teleop_leader/enable"
+type = "std_srvs/srv/SetBool"
+
+[[api.action]]
+name = "/configure_pipeline"
+type = "lucy_msgs/action/ConfigurePipeline"
+
+[[api.stream]]
+kind = "video"                # a binary transport lucy_api implements: joints, video
+name = "*"
+type = "sensor_msgs/msg/CompressedImage"
+```
+
+Topics, services and actions travel as JSON on `WS /ros`, in the rosbridge v2 protocol, so ROSLIB works unchanged.
+An undeclared topic is refused with a `status` message, and a `control = true` topic takes messages only from the
+client in control. A subscription takes the `qos` it asks for, else the QoS of the topic's publishers. Image `data`
+(`uint8[]`) travels base64, as rosbridge sends it.
+
+Service calls answer `service_response` and goals `action_feedback` then `action_result`, in rosbridge's shapes; a
+refused call answers at once with `result: false`. A call waits for its `timeout` (seconds), 120 s by default, and a
+goal 10 s to be accepted. `/rosapi/nodes` and `/rosapi/publishers` come from the ROS graph, without the rosapi node. A stream is for the hot paths: its kind names the
+binary transport that carries it, such as `joints` for `WS /robot/stream`.
 
 ## Control
 
 Each WebSocket is a client of `client_registry_node`: the API sends its heartbeat and, when the socket closes, its goodbye.
 
 1. The server's first message names the client: `{"client_id": "lucy_api_1"}`.
-2. The text message `acquire` (or `release`) goes through `/lucy/control`; the reply is `{"active_client": "..."}`.
+2. The text message `acquire` (or `release`) goes through `/lucy/control`; the reply is
+   `{"active_client": "...", "refused": "<reason, empty when granted>"}`.
 3. Targets reach ROS only from the active client. The others are dropped, as are frames holding NaN or infinity.
 
 Targets go to every active `JointTrajectoryController` listed by `/controller_manager/list_controllers`, one `JointTrajectory` point each.
@@ -56,12 +105,26 @@ rosbridge's Python and from the browser, which this benchmark leaves out. MacBoo
 | Camera 60 KB JPEG at 30 fps, binary | 0.206 | 0.336 | 0.461 | 58.6 |
 | Camera 60 KB JPEG at 30 fps, base64 JSON | 0.382 | 0.522 | 0.654 | 78.2 |
 
+## Bridge against rosbridge
+
+The same JSON messages from a ROS publisher to a WebSocket client, on one Mac M-series, release build, two runs
+(`cargo run --release --features ros --example bridge_bench <rosbridge url> <lucy_api url>/ros`, both servers
+running on their own ports):
+
+| Topic | rosbridge p50 / p99 | `WS /ros` p50 / p99 |
+|---|---|---|
+| JointState, 6 joints, 100 Hz | 0.55 / 0.84 ms (one run) | 0.21 to 0.29 / 0.34 to 0.73 ms |
+| CompressedImage, 60 KB, 30 Hz | 2.37 / 2.79 to 5.49 ms | 0.59 to 0.61 / 0.74 to 0.76 ms |
+
+The bridge halves the joint state latency and cuts the image latency by four, with a much shorter tail. Both still
+send JSON: the `joints` and `video` streams stay the hot paths.
+
 ## Transport per data kind
 
 | Data | Transport | Why |
 |---|---|---|
 | Joint targets and states | Binary WebSocket, latest only | Works in every browser. Small frames, no JSON on the hot path. |
 | Leader to follower teleop | None, it stays in ROS | The API only authorizes the leader. |
-| GLB meshes | HTTP `GET`, binary, cached | Already meshopt compressed. Base64 adds a third and doubles the time. |
+| GLB meshes | HTTP `GET`, binary | Already meshopt compressed. Base64 adds a third and doubles the time. |
 | Camera | WebRTC | Most of the latency is the camera and USB. Binary WebSocket JPEG is the simple fallback. |
 | Later | WebTransport datagrams | No head-of-line blocking on a lossy Wi-Fi. Safari since 26.4, IETF draft. |

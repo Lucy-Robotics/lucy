@@ -1,10 +1,10 @@
 use tokio::sync::mpsc;
 
-use crate::robot::{Request, RobotLink};
+use crate::robot::{ControlReply, Request, RobotLink};
 
 pub fn loopback() -> RobotLink {
     let (link, requests) = RobotLink::new();
-    tokio::spawn(run_loopback(link.clone(), requests));
+    tokio::spawn(run_loopback(link.clone(), requests.control));
     link
 }
 
@@ -30,7 +30,8 @@ async fn run_loopback(link: RobotLink, mut requests: mpsc::UnboundedReceiver<Req
                             active.clear();
                         }
                     });
-                    let _ = reply.send(link.active_client.borrow().clone());
+                    let active_client = link.active_client.borrow().clone();
+                    let _ = reply.send(ControlReply { active_client, refused: String::new() });
                 }
                 Some(Request::Goodbye(client_id)) => {
                     link.active_client.send_if_modified(|active| {

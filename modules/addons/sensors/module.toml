@@ -1,0 +1,4 @@
+[[api.topic]]
+name = "*"
+type = "ros_gz_interfaces/msg/Float32Array"
+access = "subscribe"
