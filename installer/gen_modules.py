@@ -38,7 +38,8 @@ PROFILES = {"minimal": ["emulator", "so_arm101_urdf"], "default": ["hardware"],
             "default_car": ["lucy", "control_panel", "emulator", "robocar_urdf", "teleop_gamepad", "video_stream"]}
 SOLVE_GROUP = "lucy"
 API_FIELDS = {"topic": {"name", "type", "access", "control"}, "service": {"name", "type"},
-              "action": {"name", "type"}, "stream": {"kind", "name", "type"}}
+              "action": {"name", "type"}, "stream": {"kind", "name", "type"},
+              "delegate": {"name", "targets", "follow"}}
 TOPIC_ACCESS = {"subscribe", "publish", "both"}
 SINGLETONS = {"modules/core": "core", "modules/lucy": "core", "control_panel": "panel"}  # modules with no type folder
 TYPES = {"backends": "backend", "firmwares": "firmware", "drivers": "driver", "addons": "addon", "robots": "robot"}

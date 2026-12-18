@@ -9,7 +9,7 @@ use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::oneshot;
 
 use crate::frame::JointFrame;
-use crate::robot::{ControlReply, Request, RobotLink, Target};
+use crate::robot::{ControlReply, DelegationRequest, Request, RobotLink, Target};
 
 static NEXT_CLIENT: AtomicU32 = AtomicU32::new(1);
 const NO_ROBOT: &str = "the robot link is not running";
@@ -41,6 +41,7 @@ async fn serve(mut socket: WebSocket, link: RobotLink, client_id: String) {
     if !link.socket_closed(&client_id) {
         return;
     }
+    let _ = request_delegation(&link, &client_id, None).await;
     let _ = link.requests.send(Request::Goodbye(client_id));
 }
 
@@ -55,10 +56,19 @@ async fn relay(socket: &mut WebSocket, link: &RobotLink, client_id: &str) {
                     }
                 }
                 Some(Ok(Message::Text(text))) => {
-                    let Some(acquire) = control_command(&text) else { continue };
-                    let answer = request_control(link, client_id, acquire).await;
-                    let reply = json!({ "active_client": answer.active_client, "refused": answer.refused }).to_string();
-                    if socket.send(Message::Text(reply.into())).await.is_err() {
+                    let reply = match command(&text) {
+                        Some(Command::Control(acquire)) => {
+                            let answer = request_control(link, client_id, acquire).await;
+                            json!({ "active_client": answer.active_client, "refused": answer.refused })
+                        }
+                        Some(Command::Delegate(name)) => {
+                            let refused = request_delegation(link, client_id, name.clone()).await;
+                            let delegate = if refused.is_empty() { name.unwrap_or_default() } else { String::new() };
+                            json!({ "delegate": delegate, "refused": refused })
+                        }
+                        None => continue,
+                    };
+                    if socket.send(Message::Text(reply.to_string().into())).await.is_err() {
                         return;
                     }
                 }
@@ -78,12 +88,33 @@ async fn relay(socket: &mut WebSocket, link: &RobotLink, client_id: &str) {
     }
 }
 
-fn control_command(text: &str) -> Option<bool> {
+enum Command {
+    Control(bool),
+    Delegate(Option<String>),
+}
+
+fn command(text: &str) -> Option<Command> {
     match text {
-        "acquire" => Some(true),
-        "release" => Some(false),
-        _ => None,
+        "acquire" => Some(Command::Control(true)),
+        "release" => Some(Command::Control(false)),
+        "undelegate" => Some(Command::Delegate(None)),
+        _ => text
+            .strip_prefix("delegate ")
+            .map(|name| Command::Delegate(Some(name.trim().to_owned()))),
     }
+}
+
+async fn request_delegation(link: &RobotLink, client_id: &str, name: Option<String>) -> String {
+    let (reply, answer) = oneshot::channel();
+    let request = DelegationRequest {
+        client_id: client_id.to_owned(),
+        name,
+        reply,
+    };
+    if link.delegations.send(request).is_err() {
+        return NO_ROBOT.into();
+    }
+    answer.await.unwrap_or_else(|_| NO_ROBOT.into())
 }
 
 async fn request_control(link: &RobotLink, client_id: &str, acquire: bool) -> ControlReply {
