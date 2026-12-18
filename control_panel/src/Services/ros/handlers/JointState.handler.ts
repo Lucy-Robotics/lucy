@@ -13,6 +13,8 @@ import {
 import { servoRadToJointRad } from '../../../Utils/actuatorJointMapping.ts';
 import { RosBridgeService } from '../ros.service.ts';
 import { Diagnostics } from '../../diagnostics.service.ts';
+import { RobotStream } from '../../api/robotStream.ts';
+import { ControlModeHandler } from './ControlMode.handler.ts';
 
 export const COMMAND_DURATION_MS = 800;
 
@@ -188,6 +190,7 @@ export class JointStateHandler {
    * Uses a small non-zero time_from_start (0.2s) so the controller accepts the goal (some drop points with t=0).
    */
   publishJointStates(joints: JointControlState[], seedDurationMs?: number) {
+    if (this.publishThroughApi(joints, seedDurationMs ?? COMMAND_DURATION_MS)) return;
     const ros = RosBridgeService.getInstance().rosConnection;
     if (!ros) {
       console.warn('Cannot publish joint states: ROS connection not available');
@@ -207,11 +210,7 @@ export class JointStateHandler {
         const j = jointByName.get(name);
         if (j == null) continue;
         names.push(name);
-        const meta = this.jointMetaByName.get(name);
-        const jointRad = meta
-          ? servoRadToJointRad(j.currentValue, meta.mapping)
-          : j.currentValue;
-        positions.push(jointRad);
+        positions.push(this.jointRad(j));
       }
       if (names.length === 0) continue;
       const topic = this.topicByTopicName.get(cfg.topic);
@@ -226,5 +225,19 @@ export class JointStateHandler {
       topic.publish(message);
       Diagnostics.record('command', 'published', 'ok', `${names.length} joint(s) -> ${cfg.topic}`);
     }
+  }
+
+  private jointRad(joint: JointControlState): number {
+    const meta = this.jointMetaByName.get(joint.name);
+    return meta ? servoRadToJointRad(joint.currentValue, meta.mapping) : joint.currentValue;
+  }
+
+  private publishThroughApi(joints: JointControlState[], durationMs: number): boolean {
+    const stream = RobotStream.getInstance();
+    if (!stream.isOpen || ControlModeHandler.getInstance().currentControllerId !== stream.clientId) return false;
+    const positions = new Map(joints.map((joint) => [joint.name, this.jointRad(joint)]));
+    if (!stream.sendTarget(positions, durationMs)) return false;
+    Diagnostics.record('command', 'published', 'ok', `${positions.size} joint(s) -> /api/robot/stream`);
+    return true;
   }
 }

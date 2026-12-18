@@ -5,6 +5,7 @@
 
 import ROSLIB from 'roslib';
 import { RosBridgeService } from '../ros.service.ts';
+import { RobotStream } from '../../api/robotStream.ts';
 
 const HEARTBEAT_TOPIC = '/lucy/client_heartbeat';
 const ACTIVE_CLIENT_TOPIC = '/lucy/active_client';
@@ -40,7 +41,7 @@ export class ControlModeHandler {
   private _blockedReason: string = '';
 
   private readonly sayGoodbye = () => {
-    this.goodbyeTopic?.publish(new ROSLIB.Message({ data: CLIENT_ID }));
+    this.goodbyeTopic?.publish(new ROSLIB.Message({ data: this.clientId }));
   };
 
   private constructor() {
@@ -74,7 +75,7 @@ export class ControlModeHandler {
   }
 
   get clientId(): string {
-    return CLIENT_ID;
+    return RobotStream.getInstance().clientId || CLIENT_ID;
   }
 
   private init() {
@@ -82,6 +83,7 @@ export class ControlModeHandler {
     if (!ros) return;
 
     this.teardown();
+    RobotStream.getInstance().connect();
 
     this.activeTopic = new ROSLIB.Topic({
       ros,
@@ -115,7 +117,7 @@ export class ControlModeHandler {
       name: HEARTBEAT_TOPIC,
       messageType: 'std_msgs/msg/String',
     });
-    const beat = () => this.heartbeatTopic?.publish(new ROSLIB.Message({ data: CLIENT_ID }));
+    const beat = () => this.heartbeatTopic?.publish(new ROSLIB.Message({ data: this.clientId }));
     beat(); // register immediately rather than after the first interval
     this.heartbeatTimer = setInterval(beat, HEARTBEAT_PERIOD_MS);
 
@@ -185,6 +187,13 @@ export class ControlModeHandler {
   }
 
   private callControl(acquire: boolean) {
+    const stream = RobotStream.getInstance();
+    if (stream.isOpen) {
+      void stream.requestControl(acquire).then((reply) => {
+        if (acquire && reply?.refused) this.controlRefusedCallbacks.forEach((cb) => cb(reply.refused));
+      });
+      return;
+    }
     const ros = RosBridgeService.getInstance().rosConnection;
     if (!ros) return;
     const service = new ROSLIB.Service({
