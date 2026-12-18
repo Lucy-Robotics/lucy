@@ -5,6 +5,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from torque_gate import LOCK_TIMEOUT_S  # noqa: E402
 from torque_gate import TorqueGate  # noqa: E402
 from torque_gate import torque_values  # noqa: E402
 
@@ -124,3 +125,70 @@ def test_a_fresh_off_then_on_after_a_held_lock_turns_torque_on():
     sent.clear()
     gate.on_active_client("cp_1")
     assert sent == [("arm_torque", [1.0] * 3), ("jaw_torque", [1.0])]
+
+
+class FakeClock:
+    def __init__(self):
+        self.now = 100.0
+
+    def __call__(self):
+        return self.now
+
+
+def make_clocked_gate():
+    clock = FakeClock()
+    sent, warnings = [], []
+    gate = TorqueGate(
+        [("arm_torque", 3)], lambda n, v: sent.append((n, v)), warnings.append, clock
+    )
+    gate.on_active_client("")
+    gate.on_active_client("cp_1")
+    sent.clear()
+    return gate, sent, warnings, clock
+
+
+def test_a_lock_republished_in_time_keeps_torque_on():
+    gate, sent, _warnings, clock = make_clocked_gate()
+    for _ in range(10):
+        clock.now += 1.0
+        gate.on_active_client("cp_1")
+        gate.check_lock_fresh()
+    assert gate.enabled and sent == []
+
+
+def test_a_silent_registry_turns_torque_off_and_warns():
+    gate, sent, warnings, clock = make_clocked_gate()
+    clock.now += LOCK_TIMEOUT_S
+    gate.check_lock_fresh()
+    assert not gate.enabled
+    assert sent == [("arm_torque", [0.0] * 3)]
+    assert len(warnings) == 1
+
+
+def test_a_lock_still_held_after_the_registry_returns_keeps_torque_off():
+    gate, sent, _warnings, clock = make_clocked_gate()
+    clock.now += LOCK_TIMEOUT_S
+    gate.check_lock_fresh()
+    sent.clear()
+    gate.on_active_client("cp_1")
+    assert not gate.enabled and sent == []
+
+
+def test_a_fresh_off_then_on_after_a_silent_registry_turns_torque_on():
+    gate, sent, _warnings, clock = make_clocked_gate()
+    clock.now += LOCK_TIMEOUT_S
+    gate.check_lock_fresh()
+    gate.on_active_client("")
+    sent.clear()
+    gate.on_active_client("cp_1")
+    assert gate.enabled
+    assert sent == [("arm_torque", [1.0] * 3)]
+
+
+def test_no_lock_ever_seen_writes_nothing_on_poll():
+    clock = FakeClock()
+    sent = []
+    gate = TorqueGate([("arm_torque", 3)], lambda n, v: sent.append((n, v)), clock=clock)
+    clock.now += 60.0
+    gate.check_lock_fresh()
+    assert sent == []
