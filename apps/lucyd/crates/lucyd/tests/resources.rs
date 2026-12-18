@@ -525,3 +525,107 @@ exclusive = ["/dev/ttyUSB0"]
     assert_eq!(again, instances, "no instance or port may appear");
     daemon.shutdown().await;
 }
+
+#[tokio::test]
+async fn a_later_unit_keeps_the_exclusive_resources_of_its_instance() {
+    let _guard = PORT_LOCK.lock().await;
+    let workspace = port_workspace();
+    let mut daemon = Daemon::start(&workspace).await;
+    daemon
+        .send(Command::Start {
+            unit: "demo.serial@a".into(),
+            arg: None,
+        })
+        .await
+        .unwrap();
+    daemon.wait_for("demo.serial@a", ActiveState::Active).await;
+
+    daemon
+        .send(Command::Start {
+            unit: "demo.listener@a".into(),
+            arg: None,
+        })
+        .await
+        .unwrap();
+    daemon
+        .wait_for("demo.listener@a", ActiveState::Active)
+        .await;
+
+    let error = daemon
+        .send(Command::Start {
+            unit: "demo.serial@b".into(),
+            arg: None,
+        })
+        .await
+        .unwrap_err();
+    assert!(error.contains("already held by instance `a`"), "{error}");
+    daemon.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_stopped_unit_of_an_earlier_use_does_not_decide_relaunch() {
+    let _guard = PORT_LOCK.lock().await;
+    let workspace = Workspace::with_module(&format!(
+        r#"
+[units."robot@"]
+type = "service"
+exec = {sleep}
+relaunch = false
+
+[units."sim@"]
+type = "service"
+exec = {sleep}
+"#,
+        sleep = exec(&["sleep"]),
+    ));
+    let mut daemon = Daemon::start(&workspace).await;
+    daemon
+        .send(Command::Start {
+            unit: "demo.robot@arm".into(),
+            arg: None,
+        })
+        .await
+        .unwrap();
+    daemon.wait_for("demo.robot@arm", ActiveState::Active).await;
+    daemon
+        .send(Command::Stop {
+            unit: "demo.robot@arm".into(),
+        })
+        .await
+        .unwrap();
+    daemon
+        .wait_for("demo.robot@arm", ActiveState::Inactive)
+        .await;
+
+    daemon
+        .send(Command::Start {
+            unit: "demo.sim@arm".into(),
+            arg: None,
+        })
+        .await
+        .unwrap();
+    daemon.wait_for("demo.sim@arm", ActiveState::Active).await;
+
+    let path = workspace.file(".lucy/run/instances.json");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    let (snapshot, arm) = loop {
+        let snapshot: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let arm = snapshot
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|entry| entry["instance"] == "arm")
+            .cloned();
+        if let Some(arm) = arm {
+            break (snapshot, arm);
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "arm never in the snapshot: {snapshot}"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    };
+    assert_eq!(arm["relaunch"], true, "snapshot: {snapshot}");
+    daemon.shutdown().await;
+}
