@@ -4,7 +4,7 @@ import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { fakeRosBridge } from '@panel-test/fakeRosBridge.ts';
+import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
 import { RobotControlPanel } from '@panel/Pages/RobotControlPanel.tsx';
 import { ActiveHardwareRosProvider } from '@panel/contexts/ActiveHardwareRosContext.tsx';
 import { PaginatedCategoriesProvider } from '@panel/contexts/PaginatedCategoriesContext.tsx';
@@ -22,7 +22,7 @@ test('an animation pose reaches the robot even when the page freezes before the 
     const realSetInterval = globalThis.setInterval;
     mock.method(globalThis, 'setInterval', (run: () => void, ms: number) =>
         realSetInterval(ms === PERIODIC_PUBLISH_MS ? () => {} : run, ms));
-    const ros = fakeRosBridge();
+    const ros = fakeRosConnection();
     await ros.setConnection('connected');
     const page = await render(React.createElement(MemoryRouter, null, React.createElement(PaginatedCategoriesProvider, null,
         React.createElement(ActiveHardwareRosProvider, null, React.createElement(RobotControlPanel)))));

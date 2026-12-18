@@ -206,7 +206,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         </Text>
                     }
                     tooltip={{
-                        title: 'WebSocket address of the rosbridge server (e.g. ws://host:port/rosbridge). Saved locally and reused on next launch.',
+                        title: 'WebSocket address of the ROS bridge (e.g. ws://host:port/api/ros). Saved locally and reused on next launch.',
                         icon: (
                             <InfoCircleOutlined
                                 style={{

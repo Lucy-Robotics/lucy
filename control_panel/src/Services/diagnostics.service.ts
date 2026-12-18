@@ -9,7 +9,7 @@
  * Services and handlers report what they observe; nothing here changes their
  * behaviour, so instrumentation cannot break the paths it is meant to explain.
  *
- * connection: Connect button -> rosbridge -> ROS graph -> robot configuration.
+ * connection: Connect button -> ROS bridge -> ROS graph -> robot configuration.
  * command:    slider -> JointTrajectory -> /joint_states -> rendered pose.
  */
 
@@ -35,8 +35,8 @@ export interface Stage {
 type StageDef = Pick<Stage, 'id' | 'label' | 'short' | 'hint'>;
 
 const CONNECTION_STAGES: StageDef[] = [
-    { id: 'url', label: 'Endpoint resolved', short: 'Endpoint', hint: 'Which rosbridge URL the panel will dial' },
-    { id: 'socket', label: 'WebSocket open', short: 'WebSocket', hint: 'TCP + upgrade to the rosbridge server' },
+    { id: 'url', label: 'Endpoint resolved', short: 'Endpoint', hint: 'Which ROS bridge URL the panel will dial' },
+    { id: 'socket', label: 'WebSocket open', short: 'WebSocket', hint: 'TCP + upgrade to the ROS bridge' },
     { id: 'rosapi', label: 'Attached to a live robot', short: 'Live robot', hint: 'Which nodes publish /joint_states, via rosapi' },
     { id: 'description', label: 'Robot description', short: 'URDF', hint: '/robot_description from robot_state_publisher (the URDF)' },
     { id: 'hardware', label: 'Robot configuration', short: 'Hardware', hint: 'Hardware YAML: joints, limits, calibration' },

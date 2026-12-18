@@ -5,12 +5,12 @@
 
 const PROBE_TIMEOUT_MS = 2000;
 
-export function rosBridgeHttpUrl(url: string): string {
+export function rosHttpUrl(url: string): string {
     return url.replace(/^ws/i, 'http');
 }
 
-export async function rosBridgeReachable(url: string, origin = window.location.origin): Promise<boolean> {
-    const httpUrl = rosBridgeHttpUrl(url);
+export async function rosReachable(url: string, origin = window.location.origin): Promise<boolean> {
+    const httpUrl = rosHttpUrl(url);
     const sameOrigin = new URL(httpUrl).origin === origin;
     try {
         const response = await fetch(httpUrl, {
