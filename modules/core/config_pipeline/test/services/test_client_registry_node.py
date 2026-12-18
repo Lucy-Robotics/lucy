@@ -339,13 +339,28 @@ def _listens_to_dynamic_joint_states(node):
     return any(s.topic_name == DYNAMIC_JOINT_STATES_TOPIC for s in node.subscriptions)
 
 
-def test_mock_skips_the_dynamic_joint_states_stream(rclpy_init_shutdown):
-    node = ClientRegistryNode(hardware=False)
-    try:
-        assert not _listens_to_dynamic_joint_states(node)
-    finally:
-        node.destroy_node()
-
-
-def test_hardware_reads_the_dynamic_joint_states_stream(node):
+def test_reads_the_dynamic_joint_states_stream_whatever_the_backend(node):
     assert _listens_to_dynamic_joint_states(node)
+
+
+def test_simulated_joint_states_without_link_or_voltage_never_block(node):
+    from control_msgs.msg import DynamicJointState
+    from control_msgs.msg import InterfaceValue
+
+    published = []
+    node._blocked_pub.publish = lambda msg: published.append(msg.data)
+    node._active_client = "panel"
+
+    node._on_dynamic_joint_states(
+        DynamicJointState(
+            joint_names=["j0"],
+            interface_values=[
+                InterfaceValue(
+                    interface_names=["position", "velocity"], values=[0.1, 0.0]
+                )
+            ],
+        )
+    )
+
+    assert published == []
+    assert node._active_client == "panel"
