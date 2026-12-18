@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { fakeRosBridge } from '@panel-test/fakeRosBridge.ts';
+import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
 import { RobotControlPanel } from '@panel/Pages/RobotControlPanel.tsx';
 import { ActiveHardwareRosProvider } from '@panel/contexts/ActiveHardwareRosContext.tsx';
 import { PaginatedCategoriesProvider } from '@panel/contexts/PaginatedCategoriesContext.tsx';
@@ -13,7 +13,7 @@ const RUNNING = { robot: 'inmoov_urdf', status: 'running', ready: true, index: 8
 
 async function renderControlPage(streamVisible: boolean) {
     localStorage.setItem('lucy_stream_visible', String(streamVisible));
-    const ros = fakeRosBridge();
+    const ros = fakeRosConnection();
     await ros.setConnection('connected');
     const page = await render(React.createElement(MemoryRouter, null, React.createElement(PaginatedCategoriesProvider, null,
         React.createElement(ActiveHardwareRosProvider, null, React.createElement(RobotControlPanel)))));

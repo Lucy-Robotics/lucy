@@ -13,12 +13,12 @@ globalThis.localStorage ??= { getItem: () => null, setItem: () => {} } as unknow
 import assert from 'node:assert/strict';
 import ROSLIB from 'roslib';
 
-const { RosBridgeService } = await import('../src/Services/ros/ros.service.ts');
+const { RosService } = await import('../src/Services/ros/ros.service.ts');
 const { ControlModeHandler } = await import('../src/Services/ros/handlers/ControlMode.handler.ts');
 
 const fakeRos = new ROSLIB.Ros({});
 fakeRos.callOnConnection = () => {};
-const bridge = RosBridgeService.getInstance() as unknown as {
+const bridge = RosService.getInstance() as unknown as {
     ros: ROSLIB.Ros | null;
     setConnectionStatus: (status: 'connected') => void;
 };

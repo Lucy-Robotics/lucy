@@ -10,7 +10,7 @@
  */
 
 import ROSLIB from 'roslib';
-import { RosBridgeService } from '../ros.service';
+import { RosService } from '../ros.service';
 import { AUDIO_TOPICS } from '../../../Constants/rosConfig';
 
 const SAMPLE_RATE = 16000;
@@ -47,7 +47,7 @@ export class AudioBridgeHandler {
     private contextKeepaliveId: ReturnType<typeof setInterval> | null = null;
 
     private constructor() {
-        this.unsubscribeFromStatus = RosBridgeService.getInstance().onStatusChange((status) => {
+        this.unsubscribeFromStatus = RosService.getInstance().onStatusChange((status) => {
             if (status === 'disconnected') {
                 this.disconnectDebounceId = setTimeout(() => {
                     this.disconnectDebounceId = null;
@@ -75,7 +75,7 @@ export class AudioBridgeHandler {
     }
 
     private getRos(): ROSLIB.Ros | null {
-        return RosBridgeService.getInstance().rosConnection;
+        return RosService.getInstance().rosConnection;
     }
 
     private buildMicMessage(int16Samples: number[]): ROSLIB.Message {

@@ -1,7 +1,7 @@
 import { act, renderHook } from './react-harness.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fakeRosBridge } from './fakeRosBridge.ts';
+import { fakeRosConnection } from './fakeRosConnection.ts';
 import { useRobotSelection } from '../src/hooks/useRobotSelection.ts';
 import type { StackStatus } from '../src/Utils/stackStatus.ts';
 
@@ -16,7 +16,7 @@ const readyOn = (robot: string): StackStatus => (
 interface Props { isConnected: boolean; status: StackStatus | null }
 
 async function renderSelection(props: Props = { isConnected: true, status: null }) {
-    const ros = fakeRosBridge();
+    const ros = fakeRosConnection();
     const hook = await renderHook(({ isConnected, status }: Props) => useRobotSelection(isConnected, status), props);
     const select = (robot: string) => act(async () => hook.result.current.selectRobot(robot));
     return { ros, hook, select };

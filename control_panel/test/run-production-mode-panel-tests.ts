@@ -52,7 +52,7 @@ localStorage.setItem('lucy_animations', JSON.stringify([
     { id: 'anim', name: 'mixed units', timestamp: 3, poseIds: ['joint', 'servo'], speed: 1, loop: false, loopCount: 0 },
 ]));
 
-const { RosBridgeService } = await import('../src/Services/ros/ros.service.ts');
+const { RosService } = await import('../src/Services/ros/ros.service.ts');
 const { ControlModeHandler } = await import('../src/Services/ros/handlers/ControlMode.handler.ts');
 const { message } = await import('antd');
 const errorsShown: string[] = [];
@@ -74,7 +74,7 @@ fakeRos.callOnConnection = (call: FakeCall) => {
         }));
     }
 };
-const bridge = RosBridgeService.getInstance();
+const bridge = RosService.getInstance();
 bridge.ros = fakeRos;
 (bridge as unknown as { setConnectionStatus(status: string): void }).setConnectionStatus('connected');
 

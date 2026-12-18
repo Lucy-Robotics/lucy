@@ -44,7 +44,7 @@ test('a mesh the API does not find fails with its reason', async () => {
     await assert.rejects(fetchApiMesh('base.glb'), /mesh not found: base\.glb \(base\.glb\)/);
 });
 
-test('an API without the ROS link leaves the mesh to rosbridge', async () => {
+test('an API without the ROS link leaves the mesh to the ROS bridge', async () => {
     answer(503, 'meshes need the ROS link');
     assert.equal(await fetchApiMesh('base.glb'), null);
 });

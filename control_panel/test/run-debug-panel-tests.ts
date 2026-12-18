@@ -8,14 +8,14 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import ROSLIB from 'roslib';
 
-const { RosBridgeService } = await import('../src/Services/ros/ros.service.ts');
+const { RosService } = await import('../src/Services/ros/ros.service.ts');
 const { JointEffortDebug } = await import('../src/Components/JointEffortDebug.tsx');
 const { MotorOverheatContext } = await import('../src/contexts/MotorOverheatContext.ts');
 const { overheatMock } = await import('../src/Services/overheatMock.ts');
 
 const fakeRos = new ROSLIB.Ros({});
 fakeRos.callOnConnection = () => {};
-RosBridgeService.getInstance().ros = fakeRos;
+RosService.getInstance().ros = fakeRos;
 
 const overheat = { temperatures: new Map([['Pitch', 44], ['Elbow', 31]]), trippedJoints: new Set<string>(), canContinue: false, continueWithOverheat: () => {} };
 const panel = await render(React.createElement(MotorOverheatContext.Provider, { value: overheat }, React.createElement(JointEffortDebug, { isConnected: true })));

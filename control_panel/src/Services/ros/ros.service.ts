@@ -8,20 +8,21 @@
 import ROSLIB from 'roslib';
 import { logger } from "../../Utils/logger.utils.ts";
 import { Diagnostics } from "../diagnostics.service.ts";
-import { apiRosUrl, reachableUrl, withoutLegacyOrigin } from './rosEndpoint.ts';
+import { apiRosUrl } from './rosEndpoint.ts';
+import { rosReachable } from './rosProbe.ts';
 
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected';
 
-export const ROS_URL_KEY = 'rosBridgeUrl';
+export const ROS_URL_KEY = 'rosUrl';
 
 /**
  * roslib forwards the raw websocket `error` Event when the bridge is
  * unreachable, which stringifies as "[object Event]" — useless for users.
  * Turn it into actionable guidance that points at the Lucy bringup launch.
  */
-function describeRosBridgeFailure(error: unknown, url: string, opts?: { timeout?: boolean }): string {
+function describeRosFailure(error: unknown, url: string, opts?: { timeout?: boolean }): string {
     const detail = (() => {
-        if (opts?.timeout) return `timed out after ${RosBridgeService.CONNECTION_TIMEOUT_MS / 1000}s`;
+        if (opts?.timeout) return `timed out after ${RosService.CONNECTION_TIMEOUT_MS / 1000}s`;
         if (error instanceof Error) return error.message;
         if (typeof error === 'string') return error;
         if (error && typeof error === 'object' && 'type' in error) {
@@ -54,27 +55,25 @@ export function getDefaultRosUrl(): string {
 
     const stored = localStorage.getItem(ROS_URL_KEY);
     if (stored) {
-        return withoutLegacyOrigin(stored, window.location);
+        return stored;
     }
 
     return getOriginRosUrl();
 }
 
-class RosBridgeService {
-    private static instance: RosBridgeService;
+class RosService {
+    private static instance: RosService;
     private ros: ROSLIB.Ros | null = null;
     private _connectionStatus: ConnectionStatus = 'disconnected';
     private url: string;
-    private requestedUrl: string;
     private connectionTimeout: NodeJS.Timeout | null = null;
     private statusListeners: ((status: ConnectionStatus) => void)[] = [];
     private pendingConnectReject: ((reason: Error) => void) | null = null;
-    private pendingProbe: Promise<string | null> | null = null;
+    private pendingProbe: Promise<boolean> | null = null;
     static readonly CONNECTION_TIMEOUT_MS = 10000; // 10 seconds
 
     private constructor() {
         this.url = getDefaultRosUrl();
-        this.requestedUrl = this.url;
     }
 
     private setConnectionStatus(status: ConnectionStatus) {
@@ -99,7 +98,7 @@ class RosBridgeService {
 
         ros.on('error', (error: any) => {
             logger(`Error connecting to ROS bridge: ${error}`);
-            Diagnostics.record('connection', 'socket', 'error', describeRosBridgeFailure(error, this.url));
+            Diagnostics.record('connection', 'socket', 'error', describeRosFailure(error, this.url));
             this.clearConnectionTimeout();
             this.setConnectionStatus('disconnected');
         });
@@ -110,7 +109,7 @@ class RosBridgeService {
             Diagnostics.record('connection', 'socket', 'error', 'connection closed');
             this.clearConnectionTimeout();
             this.setConnectionStatus('disconnected');
-            if (this.ros === ros) this.pendingConnectReject?.(new Error(describeRosBridgeFailure('connection closed', this.url)));
+            if (this.ros === ros) this.pendingConnectReject?.(new Error(describeRosFailure('connection closed', this.url)));
         });
 
         return ros;
@@ -134,18 +133,18 @@ class RosBridgeService {
             }
             if (this.pendingConnectReject) {
                 this.pendingConnectReject(
-                    new Error(describeRosBridgeFailure(null, this.url, { timeout: true })),
+                    new Error(describeRosFailure(null, this.url, { timeout: true })),
                 );
                 this.pendingConnectReject = null;
             }
-        }, RosBridgeService.CONNECTION_TIMEOUT_MS);
+        }, RosService.CONNECTION_TIMEOUT_MS);
     }
 
-    static getInstance(): RosBridgeService {
-        if (!RosBridgeService.instance) {
-            RosBridgeService.instance = new RosBridgeService();
+    static getInstance(): RosService {
+        if (!RosService.instance) {
+            RosService.instance = new RosService();
         }
-        return RosBridgeService.instance;
+        return RosService.instance;
     }
 
     get rosConnection(): ROSLIB.Ros | null {
@@ -174,7 +173,7 @@ class RosBridgeService {
     /**
      * Node names currently publishing `topic`, via the `rosapi/publishers`
      * service. We check publishers (not topic existence) because our own
-     * viewer subscribes through rosbridge, which makes a topic appear even
+     * viewer subscribes through the bridge, which makes a topic appear even
      * when nothing publishes it — a subscription is not a publisher.
      *
      * roslib service calls never time out, so we bound it ourselves and reject
@@ -227,21 +226,18 @@ class RosBridgeService {
         });
     }
 
-    async connect(requested: string): Promise<void> {
-        let url = requested;
+    async connect(url: string): Promise<void> {
         if (this._connectionStatus === 'disconnected') {
-            this.pendingProbe ??= reachableUrl(requested, window.location).finally(() => { this.pendingProbe = null; });
-            const reachable = await this.pendingProbe;
-            if (!reachable) {
+            this.pendingProbe ??= rosReachable(url).finally(() => { this.pendingProbe = null; });
+            if (!(await this.pendingProbe)) {
                 Diagnostics.record('connection', 'socket', 'pending', 'waiting for the ROS bridge');
-                throw new Error(describeRosBridgeFailure('not reachable yet', url));
+                throw new Error(describeRosFailure('not reachable yet', url));
             }
-            url = reachable;
         }
         return new Promise((resolve, reject) => {
             logger(`Attempting to connect to ROS Bridge at ${url}...`);
             if (this._connectionStatus === 'connecting' || this._connectionStatus === 'connected') {
-                if (this.requestedUrl === requested) {
+                if (this.url === url) {
                     resolve();
                     return;
                 }
@@ -249,9 +245,8 @@ class RosBridgeService {
                 this.disconnect();
             }
 
-            this.requestedUrl = requested;
             this.url = url;
-            localStorage.setItem(ROS_URL_KEY, requested);
+            localStorage.setItem(ROS_URL_KEY, url);
             Diagnostics.record('connection', 'url', 'ok', url);
             Diagnostics.record('connection', 'socket', 'pending', 'dialling...');
 
@@ -277,7 +272,7 @@ class RosBridgeService {
                 };
                 const onError = (error: any) => {
                     cleanup();
-                    reject(new Error(describeRosBridgeFailure(error, this.url)));
+                    reject(new Error(describeRosFailure(error, this.url)));
                 };
                 this.pendingConnectReject = (reason: Error) => {
                     cleanup();
@@ -290,7 +285,7 @@ class RosBridgeService {
                 this.clearConnectionTimeout();
                 this.setConnectionStatus('disconnected');
                 this.pendingConnectReject = null;
-                reject(error instanceof Error ? error : new Error(describeRosBridgeFailure(error, this.url)));
+                reject(error instanceof Error ? error : new Error(describeRosFailure(error, this.url)));
             }
         });
     }
@@ -307,5 +302,5 @@ class RosBridgeService {
 }
 
 export {
-    RosBridgeService
+    RosService
 }

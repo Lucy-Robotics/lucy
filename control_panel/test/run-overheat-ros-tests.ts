@@ -15,10 +15,10 @@ import ROSLIB from 'roslib';
 
 type FakeCall = { op: string; topic?: string; msg?: Record<string, unknown> };
 
-const { RosBridgeService } = await import('../src/Services/ros/ros.service.ts');
+const { RosService } = await import('../src/Services/ros/ros.service.ts');
 const { publishJointTorque } = await import('../src/Services/ros/handlers/JointTorque.handler.ts');
 
-const bridge = RosBridgeService.getInstance();
+const bridge = RosService.getInstance();
 const calls: FakeCall[] = [];
 const fakeRos = new ROSLIB.Ros({});
 fakeRos.callOnConnection = (call: FakeCall) => calls.push(call);

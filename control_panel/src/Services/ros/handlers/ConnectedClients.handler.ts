@@ -4,7 +4,7 @@
  */
 
 import ROSLIB from "roslib";
-import { RosBridgeService } from "../ros.service.ts";
+import { RosService } from "../ros.service.ts";
 import { ControlModeHandler } from "./ControlMode.handler.ts";
 
 export class ConnectedClientsHandler {
@@ -17,9 +17,9 @@ export class ConnectedClientsHandler {
     public constructor(callback: (count: number) => void) {
         // ControlModeHandler owns our heartbeat; without it we wouldn't be counted.
         ControlModeHandler.getInstance();
-        this.unsubscribeFromStatus = RosBridgeService.getInstance().onStatusChange((status) => {
+        this.unsubscribeFromStatus = RosService.getInstance().onStatusChange((status) => {
             if (status === 'connected') {
-                this.ros = RosBridgeService.getInstance().rosConnection;
+                this.ros = RosService.getInstance().rosConnection;
                 if (!this.connectedClientsTopic) {
                     this.initializeTopic(callback);
                 }
@@ -35,9 +35,9 @@ export class ConnectedClientsHandler {
             }
         });
 
-        this.ros = RosBridgeService.getInstance().rosConnection;
+        this.ros = RosService.getInstance().rosConnection;
 
-        if (RosBridgeService.getInstance().connectionStatus === 'connected') {
+        if (RosService.getInstance().connectionStatus === 'connected') {
             if (!this.connectedClientsTopic) {
                 this.initializeTopic(callback);
             }
@@ -64,7 +64,7 @@ export class ConnectedClientsHandler {
                     callback(value);
                 }
             },
-            // Without this callback roslib drops rosbridge's error, so a client
+            // Without this callback roslib drops the bridge's error, so a client
             // registry that never advertised looks identical to one still starting.
             (error: string) => {
                 console.warn(`Cannot read client count: ${error}`);
