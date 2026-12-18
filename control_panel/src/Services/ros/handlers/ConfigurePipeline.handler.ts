@@ -5,9 +5,9 @@
 
 /**
  * ROS transport only: streams `ConfigurePipeline` action feedback/results from
- * `lucy_config_pipeline` through rosbridge.
+ * `lucy_config_pipeline` through the ROS bridge.
  *
- * Uses rosbridge ROS 2 `send_action_goal` / `action_feedback` / `action_result` ops.
+ * Uses the bridge's ROS 2 `send_action_goal` / `action_feedback` / `action_result` ops.
  * The stock `ROSLIB.ActionClient` is ROS 1–style (topics + `*Goal` message types) and
  * does not match ROS 2 generated types (`lucy_msgs.action.ConfigurePipeline.Goal`).
  */
@@ -21,7 +21,7 @@ import type {
     ConfigurePipelineGoalInput,
     ConfigurePipelineResultNormalized,
 } from '../../../Constants/hardwareConfigTypes.ts';
-import { RosBridgeService } from '../ros.service.ts';
+import { RosService } from '../ros.service.ts';
 
 const DEFAULT_GOAL_TIMEOUT_MS = 720_000; // firmware build + flash can be slow
 
@@ -30,7 +30,7 @@ type RosWithConnection = ROSLIB.Ros & {
 };
 
 function getRos(): RosWithConnection | null {
-    const r = RosBridgeService.getInstance().rosConnection;
+    const r = RosService.getInstance().rosConnection;
     return r as RosWithConnection | null;
 }
 
@@ -105,8 +105,8 @@ export interface ConfigurePipelineRunHandle {
 
 type WebSocketWithPrev = WebSocket & { __lucyPrevOnMessage?: ((ev: MessageEvent) => void) | null };
 
-/** Rosbridge JSON ops are not forwarded by roslib's SocketAdapter; tap the socket after roslib runs. */
-function tapRosbridgeJson(
+/** Bridge JSON ops are not forwarded by roslib's SocketAdapter; tap the socket after roslib runs. */
+function tapRosJson(
     ros: RosWithConnection,
     onJson: (msg: Record<string, unknown>) => void,
 ): () => void {
@@ -224,7 +224,7 @@ export function startConfigurePipeline(
             }
         };
 
-        untap = tapRosbridgeJson(ros, onJson);
+        untap = tapRosJson(ros, onJson);
 
         timeoutHandle = setTimeout(() => {
             fail(new Error(`ConfigurePipeline timed out after ${timeoutMs}ms`));

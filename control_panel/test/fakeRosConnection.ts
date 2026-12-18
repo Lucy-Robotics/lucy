@@ -5,7 +5,7 @@
 
 import { act } from './react-harness.ts';
 import ROSLIB from 'roslib';
-import { RosBridgeService } from '../src/Services/ros/ros.service.ts';
+import { RosService } from '../src/Services/ros/ros.service.ts';
 import type { ConnectionStatus } from '../src/Services/ros/ros.service.ts';
 
 export const HARDWARE_YAML = `
@@ -29,8 +29,8 @@ type BridgeInternals = {
     setConnectionStatus: (status: ConnectionStatus) => void;
 };
 
-export function fakeRosBridge() {
-    const bridge = RosBridgeService.getInstance();
+export function fakeRosConnection() {
+    const bridge = RosService.getInstance();
     const internals = bridge as unknown as BridgeInternals;
     const ros = new ROSLIB.Ros({});
     const sent: SentMessage[] = [];

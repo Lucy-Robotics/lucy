@@ -4,7 +4,7 @@
  */
 
 import ROSLIB from "roslib";
-import { RosBridgeService } from "@panel/Services/ros/ros.service.ts";
+import { RosService } from "@panel/Services/ros/ros.service.ts";
 import type { StreamSource } from "./streamSourcesFromHardwareYaml.ts";
 
 export class CameraHandler {
@@ -23,9 +23,9 @@ export class CameraHandler {
     private emptyDataWarningCallback: ((hasWarning: boolean) => void) | null = null;
 
     private constructor() {
-        this.unsubscribeFromStatus = RosBridgeService.getInstance().onStatusChange((status) => {
+        this.unsubscribeFromStatus = RosService.getInstance().onStatusChange((status) => {
             if (status === 'connected') {
-                this.ros = RosBridgeService.getInstance().rosConnection;
+                this.ros = RosService.getInstance().rosConnection;
                 if (this.subscribers.length > 0 && !this.imageTopic) {
                     this.initializeTopic();
                 }
@@ -38,7 +38,7 @@ export class CameraHandler {
             }
         });
 
-        this.ros = RosBridgeService.getInstance().rosConnection;
+        this.ros = RosService.getInstance().rosConnection;
     }
 
     static getInstance(): CameraHandler {

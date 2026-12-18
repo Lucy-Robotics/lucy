@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { RosBridgeService } from './ros.service.ts';
+import { RosService } from './ros.service.ts';
 
 interface RawRos {
     idCounter: number;
@@ -18,7 +18,7 @@ export function subscribeTopic<T>(
     onMessage: (msg: T) => void,
     { latched = false }: { latched?: boolean } = {},
 ): () => void {
-    const rosService = RosBridgeService.getInstance();
+    const rosService = RosService.getInstance();
     let stop: (() => void) | null = null;
     const connect = () => {
         stop?.();

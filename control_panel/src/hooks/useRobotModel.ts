@@ -329,7 +329,7 @@ export function useRobotModel(): UseRobotModelReturn {
     }, [parseAndLoad, reloadToken, quality]);
 
     const reload = useCallback(() => {
-        // Re-running the hook alone would not touch the rosbridge subscription.
+        // Re-running the hook alone would not touch the bridge subscription.
         RobotDescriptionHandler.getInstance().resubscribe();
         globalCache = { ready: false };
         loadedUrdfRef.current = null;
