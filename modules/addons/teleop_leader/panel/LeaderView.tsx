@@ -10,6 +10,9 @@ import { OrbitControls } from '@react-three/drei';
 import { useRobotModel } from '@panel/hooks/useRobotModel.ts';
 import { isURDFJoint, isURDFLink, isURDFVisual } from '@panel/Utils/robotModel.utils';
 import { getMaterialState } from '@panel/Utils/robotMaterialState.ts';
+import { RobotFKModel } from '@panel/Components/RobotFKModel.tsx';
+import { useThemeColors3D } from '@panel/hooks/useThemeColors3D.ts';
+import { armColor } from '@panel/features/hardwareConfiguration/calibration/armColor.ts';
 import { parseMeshGlb } from '@panel/Services/meshes/parseMeshGlb.ts';
 import { ANGLE_NOISE_RAD, withinNoise } from '@panel/Utils/servoNoise.ts';
 import type { PoseStore } from './railItem.tsx';
@@ -68,8 +71,11 @@ function dressAsLeader(robot: THREE.Object3D, meshes: LeaderMeshes): string | nu
     return triggerJoint;
 }
 
-function LeaderRobot({ store }: { store: PoseStore }) {
+const NO_ANGLES = new Map<string, number>();
+
+function LeaderRobot({ store, serial, device }: { store: PoseStore; serial?: string; device?: string }) {
     const { robot, loading } = useRobotModel();
+    const focusColor = useThemeColors3D().accent;
     const invalidate = useThree((state) => state.invalidate);
     const [meshes, setMeshes] = useState<LeaderMeshes | null | undefined>(undefined);
     useEffect(() => { void loadLeaderMeshes().then(setMeshes); }, []);
@@ -117,10 +123,19 @@ function LeaderRobot({ store }: { store: PoseStore }) {
         if (latest) show(latest);
         return store.subscribe(show);
     }, [leader, store, invalidate]);
-    return leader && <primitive object={leader.model} rotation={[-Math.PI / 2, 0, 0]} />;
+    return leader && (
+        <RobotFKModel
+            robot={leader.model}
+            jointAngles={NO_ANGLES}
+            focusColor={focusColor}
+            partsClickable={false}
+            boardColor={armColor(serial)}
+            boardPort={device || undefined}
+        />
+    );
 }
 
-export default function LeaderView({ store }: { store: PoseStore }) {
+export default function LeaderView({ store, serial, device }: { store: PoseStore; serial?: string; device?: string }) {
     return (
         <Canvas
             frameloop="demand"
@@ -129,7 +144,7 @@ export default function LeaderView({ store }: { store: PoseStore }) {
         >
             <ambientLight intensity={0.8} />
             <directionalLight position={[3, 4, 2]} intensity={1} />
-            <LeaderRobot store={store} />
+            <LeaderRobot store={store} serial={serial} device={device} />
             <OrbitControls makeDefault target={[0, 0.15, 0]} />
         </Canvas>
     );

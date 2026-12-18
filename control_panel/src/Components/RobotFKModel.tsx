@@ -17,7 +17,7 @@
  *   rotated Rx(-π/2) — exactly what robot_viewer does with its world object.
  */
 
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { URDFRobot } from 'urdf-loader';
@@ -37,6 +37,8 @@ import { applyStyle, type PartStyle } from '../Utils/robotMaterialStyle';
 
 const NO_TEMPERATURES: ReadonlyMap<string, number> = new Map();
 import { getMaterialState, robotMaterialStates } from '../Utils/robotMaterialState';
+import { isBoard, isBoardMesh, paintBoard } from '../Utils/paintBoard';
+import { BoardPortTag, copyPort } from './BoardPortTag';
 
 
 const ANGLE_SMOOTHING_RATE = 12;
@@ -59,6 +61,8 @@ export interface RobotFKModelProps {
     motorTemperatures?: ReadonlyMap<string, number>;
     hoveredPartName?: string | null;
     partsClickable?: boolean;
+    boardColor?: string | null;
+    boardPort?: string;
 }
 
 export const RobotFKModel: React.FC<RobotFKModelProps> = ({
@@ -77,8 +81,10 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
     motorTemperatures,
     hoveredPartName = null,
     partsClickable = true,
+    boardColor = null,
+    boardPort,
 }) => {
-    const { gl } = useThree();
+    const { gl, invalidate } = useThree();
     const displayedAnglesRef = useRef<Map<string, number>>(new Map());
     const motorMaterialByMesh = useMotorTemperatureMaterials(robot, heatMaterial ? motorTemperatures ?? NO_TEMPERATURES : undefined, wireframe);
     const partNameOf = useMemo(() => robotPartNames(robot, actuatedJointNames), [robot, actuatedJointNames]);
@@ -109,6 +115,7 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
             return joint ? [...motorMeshesOf(joint)] : [];
         }));
         if (heatMaterial && 'wireframe' in heatMaterial) heatMaterial.wireframe = wireframe;
+        paintBoard(robot, boardColor);
 
         robot.traverse(child => {
             const mesh = child as THREE.Mesh;
@@ -129,7 +136,7 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
             const isSelected = isAnySelected && (part ?? (link && urdfNameOf(link))) === selectedPartName;
             const selectionStyle: PartStyle = isSelected ? 'selected' : isAnySelected ? 'unselected' : 'normal';
             const style: PartStyle = !hasOverheat ? selectionStyle : overheatedMeshes.has(mesh) ? 'overheated' : 'unselected';
-            if (heatMaterial && style === 'normal') {
+            if (heatMaterial && style === 'normal' && !isBoard(origMat)) {
                 mesh.material = motorMaterialByMesh.get(mesh) ?? heatMaterial;
                 return;
             }
@@ -148,7 +155,15 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
                 ? origMat.map(restyle)
                 : restyle(origMat, 0);
         });
-    }, [robot, wireframe, selectedPartName, partNameOf, overheatedJointNames, heatMaterial, focusColor, unselectedOpacity, motorMaterialByMesh]);
+        invalidate();
+    }, [robot, wireframe, selectedPartName, partNameOf, overheatedJointNames, heatMaterial, focusColor, unselectedOpacity, motorMaterialByMesh, boardColor, invalidate]);
+
+    useEffect(() => {
+        if (jointAngles.size > 0) return;
+        displayedAnglesRef.current.clear();
+        robot.setJointValues(Object.fromEntries(Object.keys(robot.joints).map((name) => [name, 0])));
+        invalidate();
+    }, [robot, jointAngles, invalidate]);
 
     useFrame(({ invalidate }, delta) => {
         if (jointAngles.size === 0) return;
@@ -187,6 +202,10 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
         // Second click of a double-click: the dblclick handler owns it
         if (e.nativeEvent.detail > 1) return;
         e.stopPropagation();
+        if (boardPort && isBoardMesh(robot, e.intersections[0]?.object)) {
+            copyPort(boardPort, () => setBoardCopied(true));
+            return;
+        }
         const name = partNameOf(e.object);
         if (name) onPartClick?.(name);
     };
@@ -199,18 +218,36 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
 
     const { handlePointerMove, handlePointerOut, gizmoUnderPointer } = useRobotHover(gl.domElement, robot, partNameOf, onPartHover, partsClickable);
     useHoverGlow(robot, hoveredPartName, partNameOf, focusColor, gizmoUnderPointer);
+    const groupRef = useRef<THREE.Group>(null);
+    const [hoveredBoard, setHoveredBoard] = useState<THREE.Mesh | null>(null);
+    const [boardCopied, setBoardCopied] = useState(false);
+    useEffect(() => setBoardCopied(false), [hoveredBoard]);
+    const handleMove = (e: ThreeEvent<PointerEvent>) => {
+        handlePointerMove(e);
+        const first = e.intersections[0]?.object;
+        const board = boardPort && isBoardMesh(robot, first) ? first : null;
+        if (board) gl.domElement.style.cursor = 'pointer';
+        setHoveredBoard(board);
+    };
+    const handleOut = (e: ThreeEvent<PointerEvent>) => {
+        handlePointerOut(e);
+        if (!e.intersections.some((i) => isBoardMesh(robot, i.object))) setHoveredBoard(null);
+    };
 
     // urdf-loader emits geometry in URDF/ROS Z-up space.
     // Rx(-π/2) converts to Three.js Y-up — matching robot_viewer's world rotation.
     return (
-        <group rotation={[-Math.PI / 2, 0, 0]}>
+        <group ref={groupRef} rotation={[-Math.PI / 2, 0, 0]}>
             <primitive
                 object={robot}
                 onClick={handleClick}
                 onDoubleClick={handleDoubleClick}
-                onPointerMove={handlePointerMove}
-                onPointerOut={handlePointerOut}
+                onPointerMove={handleMove}
+                onPointerOut={handleOut}
             />
+            {hoveredBoard && boardPort && groupRef.current && (
+                <BoardPortTag board={hoveredBoard} space={groupRef.current} port={boardPort} copied={boardCopied} />
+            )}
         </group>
     );
 };

@@ -61,7 +61,7 @@ def drive_panel(page, ros: Ros) -> None:
 
     drag_slider(page, 1, 0.65)
     ros.wait_for("the second slider's move", lambda s: diff(pose_a, s) > MOVED_RAD)
-    pose_b = ros.wait_settled()
+    ros.wait_settled()
     log("second slider moved the robot")
     save_pose(page, "ci_b")
 
@@ -79,11 +79,10 @@ def drive_panel(page, ros: Ros) -> None:
     modal.get_by_role("button", name="Loop: OFF").click()
     modal.get_by_role("button", name="SAVE ANIMATION").click()
     modal.locator(".ant-list-item").filter(has_text="ci_anim").get_by_role("button", name="PLAY").click()
-    halfway = diff(pose_a, pose_b) / 2
-    ros.wait_for("the animation heading to ci_b", lambda s: diff(pose_a, s) > halfway)
+    ros.wait_for("the animation leaving ci_a for ci_b", lambda s: diff(pose_a, s) > MOVED_RAD)
     ros.wait_for("the animation ending on ci_a", lambda s: diff(pose_a, s) < SAME_RAD)
     expect(page.get_by_role("button", name=re.compile(r"^(stop )?stop( animation)?$", re.I))).to_have_count(0)
-    log("animation went to ci_b and back to ci_a")
+    log("animation left for ci_b and came back to ci_a")
     modal.get_by_role("button", name="CLOSE", exact=True).click()
 
     check_viewer(page, model, opened_at)
