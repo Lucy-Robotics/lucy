@@ -6,6 +6,7 @@ use std::time::Duration;
 use futures_util::{SinkExt, StreamExt};
 use lucy_api::bridge::BridgeState;
 use lucy_api::robot::RobotLink;
+use lucy_api::ros_node::NodeHandle;
 use lucy_api::routes::RouteTable;
 use r2r::sensor_msgs::msg::CompressedImage;
 use r2r::std_msgs::msg::String as RosString;
@@ -25,6 +26,7 @@ const PREFIX: &str = "/bridge_test";
 struct FakeRobot {
     selected: mpsc::UnboundedReceiver<String>,
     trajectories: mpsc::UnboundedReceiver<JointTrajectory>,
+    node: NodeHandle,
 }
 
 fn spawn_fake_robot(prefix: &str) -> FakeRobot {
@@ -76,14 +78,10 @@ fn spawn_fake_robot(prefix: &str) -> FakeRobot {
             let _ = camera.publish(&image);
         }
     });
-    std::thread::spawn(move || {
-        loop {
-            node.spin_once(Duration::from_millis(5));
-        }
-    });
     FakeRobot {
         selected,
         trajectories,
+        node: NodeHandle::spin(node),
     }
 }
 
@@ -100,9 +98,9 @@ fn routes(prefix: &str) -> RouteTable {
     .unwrap()
 }
 
-async fn spawn_bridge(prefix: &str) -> (String, RobotLink) {
+async fn spawn_bridge(prefix: &str) -> (String, RobotLink, NodeHandle) {
     let ros = lucy_api::ros_link::start().unwrap();
-    let state = BridgeState::new(ros.node, Arc::new(routes(prefix)), ros.link.clone());
+    let state = BridgeState::new(ros.node.clone(), Arc::new(routes(prefix)), ros.link.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     tokio::spawn(async move {
@@ -110,7 +108,7 @@ async fn spawn_bridge(prefix: &str) -> (String, RobotLink) {
             .await
             .unwrap()
     });
-    (format!("ws://{address}/ros"), ros.link)
+    (format!("ws://{address}/ros"), ros.link, ros.node)
 }
 
 async fn connect(url: &str) -> Socket {
@@ -274,11 +272,13 @@ async fn image_data_reaches_the_client_as_base64(url: &str) {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_bridge_opens_the_declared_topics_and_gates_motion() {
     let mut robot = spawn_fake_robot(PREFIX);
-    let (url, link) = spawn_bridge(PREFIX).await;
+    let (url, link, api) = spawn_bridge(PREFIX).await;
     tokio::time::sleep(Duration::from_millis(500)).await;
     a_latched_topic_published_before_the_client_reaches_it(&url).await;
     an_undeclared_topic_is_refused_with_a_status(&url).await;
     a_declared_topic_relays_what_the_client_publishes(&url, &mut robot).await;
     image_data_reaches_the_client_as_base64(&url).await;
     a_motion_topic_takes_messages_only_from_the_client_in_control(&url, &link, &mut robot).await;
+    api.stop().await;
+    robot.node.stop().await;
 }
