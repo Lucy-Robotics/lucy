@@ -10,6 +10,7 @@ import { MovableModal } from '@panel/Components/MovableModal.tsx';
 import { RosBridgeService } from '@panel/Services/ros/ros.service.ts';
 import { subscribeTopic } from '@panel/Services/ros/subscribeTopic.ts';
 import { LeaderBody, LeaderHeader } from './LeaderWindow.tsx';
+import { buildLeaderLook } from './leaderLook.ts';
 import { createPoseStore, railItem, type LeaderStatus } from './railItem.tsx';
 import { FOLLOW_STEP_MS, poseGap, softStartStepMs } from './softStart.ts';
 
@@ -120,5 +121,5 @@ function useWindow({ isSending, joints, publishPose }: ControlPage) {
     };
 }
 
-const leaderTeleop: PanelModule = { useWindow };
+const leaderTeleop: PanelModule = { useWindow, armLooks: { leader: buildLeaderLook } };
 export default leaderTeleop;

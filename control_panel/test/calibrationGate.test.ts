@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blockingChecks, calibrationBlocked } from '../src/features/hardwareConfiguration/calibration/calibrationGate.ts';
+import { armUnreachable, blockingChecks, calibrationBlocked, controlUnavailableReason, portLost } from '../src/features/hardwareConfiguration/calibration/calibrationGate.ts';
 import type { HealthCheck } from '../src/features/hardwareConfiguration/calibration/calibrationModel.ts';
 
 const check = (id: string, ok: boolean, required = true): HealthCheck => ({ id, required, ok, label: id });
@@ -41,4 +41,32 @@ test('activating and the recovery screen are never gated on the arm', () => {
         assert.equal(calibrationBlocked(phase, dead), false, phase);
         assert.deepEqual(blockingChecks(phase, dead), [], phase);
     }
+});
+
+test('Take control is unavailable while the calibration refuses the follower', () => {
+    const identity = (state: string, control_allowed: boolean) => ({
+        state, adapter_serial: 'S', matched_config: '', config_active: false, control_allowed,
+        message: 'New calibration found on the robot',
+    });
+    assert.equal(controlUnavailableReason('', identity('offsets_differ', false)), 'New calibration found on the robot');
+    assert.equal(controlUnavailableReason('arm silent', identity('offsets_differ', false)), 'arm silent');
+    assert.equal(controlUnavailableReason('', identity('simulated', true)), '');
+    assert.equal(controlUnavailableReason('', identity('unsupported', false)), '');
+    assert.equal(controlUnavailableReason('', null), '');
+});
+
+test('a lost USB port is offered Find port, a dead bus is unreachable but keeps its port', () => {
+    const identity = (state: string) => ({
+        state, adapter_serial: '', matched_config: '', config_active: false, control_allowed: false, message: '',
+    });
+    for (const state of ['no_adapter', 'selected_missing', 'open_failed', 'unreachable']) {
+        assert.equal(portLost(identity(state)), true, state);
+        assert.equal(armUnreachable(identity(state)), true, state);
+    }
+    assert.equal(portLost(identity('bus_dead')), false);
+    assert.equal(armUnreachable(identity('bus_dead')), true);
+    for (const state of ['ambiguous', 'no_binding', 'offsets_differ', 'match']) {
+        assert.equal(armUnreachable(identity(state)), false, state);
+    }
+    assert.equal(armUnreachable(null), false);
 });

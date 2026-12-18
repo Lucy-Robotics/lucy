@@ -21,6 +21,9 @@ interface PassthroughProps {
 export const Button: React.FC<PassthroughProps> = ({ children, ...rest }) => (
     <button {...rest}>{children}</button>
 );
+export const Tooltip: React.FC<PassthroughProps & { title?: React.ReactNode }> = ({ children, title }) => (
+    <span data-tooltip={typeof title === 'string' ? title : undefined}>{children}</span>
+);
 export const Card: React.FC<PassthroughProps> = ({ children, ...rest }) => <div {...rest}>{children}</div>;
 export const Space: React.FC<PassthroughProps> = ({ children, ...rest }) => <div {...rest}>{children}</div>;
 export const ConfigProvider: React.FC<PassthroughProps> = ({ children }) => <>{children}</>;
@@ -66,6 +69,26 @@ export const Select: React.FC<SelectProps> = ({ options = [], onChange, ...rest 
         ))}
     </select>
 );
+
+interface SegmentedProps {
+    options?: { value: string; label: React.ReactNode }[];
+    value?: string;
+    [key: string]: unknown;
+}
+
+export const Segmented = ({ options = [], value }: SegmentedProps) => (
+    <div>
+        {options.map((o) => (
+            <button key={o.value} data-selected={o.value === value}>
+                {o.label}
+            </button>
+        ))}
+    </div>
+);
+
+export const Modal: React.FC<PassthroughProps & { open?: boolean; title?: React.ReactNode }> = ({ open, title, children }) =>
+    open ? <div>{title}{children}</div> : null;
+export const Spin: React.FC = () => <span />;
 
 interface TableColumn {
     key?: string;

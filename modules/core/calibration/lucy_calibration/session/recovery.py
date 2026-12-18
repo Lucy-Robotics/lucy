@@ -5,6 +5,7 @@ from __future__ import annotations
 from .constants import APPLIED
 from .constants import IDLE
 from .constants import JOINTS
+from .constants import LEADER
 from .constants import MID_POSE
 from .constants import RECOVERY
 from .constants import REVIEW
@@ -17,6 +18,7 @@ class SessionRecoveryMixin:
 
     def _end(self, message: str) -> None:
         self._store.clear_journal()
+        self._leave_role()
         self._lock.release()
         self._lock_held = False
         self._phase = IDLE
@@ -26,7 +28,7 @@ class SessionRecoveryMixin:
         self._accepted = {}
         self._preset = ""
         self._recording = None
-        self._range = None
+        self._forget_travel()
         self._message = message
 
     def _cancel(self, _argument: str) -> None:
@@ -44,6 +46,8 @@ class SessionRecoveryMixin:
 
     def _restore(self, _argument: str) -> None:
         self._need_phase(RECOVERY)
+        if self._role == LEADER:
+            self._open_leader()
         self._restore_previous()
         self._end("The previous calibration was restored.")
 

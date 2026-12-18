@@ -20,15 +20,23 @@ class SessionRecordingMixin:
         self._mid_check_in = (
             0  # Moving on: positions no longer say anything about homing.
         )
-        self._start_recording(joint)
+        self._start_recording(joint, fresh=True)
 
-    def _clear_sweep(self) -> None:
-        self._range = None
-        self._last_tick = None
+    @property
+    def _range(self) -> list[int] | None:
+        return self._ranges.get(self._recording) if self._recording else None
 
-    def _start_recording(self, joint: dict) -> None:
+    def _forget_travel(self, name: str | None = None) -> None:
+        if name is None:
+            self._ranges, self._last_ticks = {}, {}
+        else:
+            self._ranges.pop(name, None)
+            self._last_ticks.pop(name, None)
+
+    def _start_recording(self, joint: dict, fresh: bool = False) -> None:
         self._recording = joint["name"]
-        self._clear_sweep()
+        if fresh:
+            self._forget_travel(joint["name"])
         self._backend.begin_joint(joint["id"])
 
     def _record_next(self) -> None:
@@ -38,7 +46,6 @@ class SessionRecordingMixin:
             self._start_recording(pending[0])
             return
         self._recording = None
-        self._clear_sweep()
         self._backend.begin_joint(-1)
         self._phase = REVIEW
 

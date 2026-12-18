@@ -3,9 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import { SIMULATED_ADAPTER_SERIAL } from '../../../Utils/armIdentity.ts';
 import type { CalibrationStatus } from './calibrationModel.ts';
-
-export const SIMULATED_ADAPTER_SERIAL = 'SIMULATED';
 
 /** True when the calibration node drives its simulated arm (mock or Gazebo stack), not real servos. */
 export function isSimulatedArm(status: Pick<CalibrationStatus, 'adapters'>): boolean {

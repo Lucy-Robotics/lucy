@@ -19,6 +19,9 @@ REVIEW = "review"  # Every joint accepted.
 APPLIED = "applied"  # Preset written. The panel activates it.
 VERIFY_DRIVE = "verify_drive"  # Control lock released so the panel can drive the arm.
 
+FOLLOWER = "follower"
+LEADER = "leader"
+
 MAX_TICK = 4095
 HALF_TURN_TICK = 2047
 # Between two samples, a jump past this can only be the encoder wrapping round.

@@ -5,6 +5,7 @@ from __future__ import annotations
 from .constants import APPLIED
 from .constants import IDLE
 from .constants import JOINTS
+from .constants import LEADER
 from .constants import MID_CHECK_POLLS
 from .constants import MID_POSE
 from .constants import RECOVERY
@@ -17,12 +18,20 @@ from ..firmware_client import FirmwareUnreachable
 class SessionLifecycleMixin:
     """Acquire and release the control lock as the wizard moves through its phases."""
 
-    def _start(self, _argument: str) -> None:
+    def _start(self, argument: str) -> None:
         self._need_phase(IDLE)
         if not self._lock.acquire():
             self._lock_held = False
             raise SessionError("control_active", "Turn Control Robot off first.")
         self._lock_held = True
+        if argument == LEADER:
+            try:
+                self._open_leader()
+            except SessionError:
+                self._lock.release()
+                self._lock_held = False
+                raise
+            self._role = LEADER
         self._phase = MID_POSE
         self._accepted = {}
         self._preset = ""
@@ -35,6 +44,10 @@ class SessionLifecycleMixin:
             raise SessionError("unhealthy", f"Not ready: {'; '.join(failing)}")
 
         serial = self._firmware["open_serial"]
+        if self._role == LEADER and serial != self._store.leader_adapter():
+            raise SessionError(
+                "leader_not_open", "The leader arm's port is not open yet."
+            )
         old = self._call(self._call_firmware(self._backend.read_homing))["homing"]
 
         # Written first: from the next call on, this is the only copy of these values.
@@ -66,6 +79,7 @@ class SessionLifecycleMixin:
         self._new = reply["new"]
         self._mid_check_in = MID_CHECK_POLLS
         self._phase = JOINTS
+        self._forget_travel()
         self._record_next()
         self._journal()
 
@@ -84,6 +98,7 @@ class SessionLifecycleMixin:
                 "new": self._new,
                 "accepted": self._accepted,
                 "preset": self._preset,
+                "role": self._role,
             }
         )
 

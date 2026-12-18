@@ -12,6 +12,8 @@ import React, {
     useMemo,
 } from 'react';
 import { FollowerCalibrationBadge } from '../features/hardwareConfiguration/calibration/FollowerCalibrationBadge.tsx';
+import { armUnreachable, controlUnavailableReason } from '../features/hardwareConfiguration/calibration/calibrationGate.ts';
+import { useCalibrationIdentity } from '../features/hardwareConfiguration/calibration/useFollowerArm.ts';
 import { Typography, Space, Button, Alert, Spin, Grid, message } from 'antd';
 import {
     ReloadOutlined,
@@ -192,6 +194,9 @@ export const RobotControlPanel: React.FC = () => {
     const [blockedReason, setBlockedReason] = useState(
         () => ControlModeHandler.getInstance().blockedReason
     );
+    const calibrationIdentity = useCalibrationIdentity();
+    const unavailableReason = controlUnavailableReason(blockedReason, calibrationIdentity);
+    const hudBlockedReason = serverRobotPackage && armUnreachable(calibrationIdentity) ? '' : blockedReason;
     const motorOverheat = useMotorOverheatGuard(isConnected, isSending, controllerConfigsFromActive);
     const trippedJointsRef = useRef(motorOverheat.trippedJoints);
     trippedJointsRef.current = motorOverheat.trippedJoints;
@@ -726,9 +731,9 @@ export const RobotControlPanel: React.FC = () => {
                 : null}
             hudCenter={(
                 <>
-                    {blockedReason !== '' && (
+                    {hudBlockedReason !== '' && (
                         <div className="chamfer-box no-servo-power" role="alert">
-                            {blockedReason.charAt(0).toUpperCase() + blockedReason.slice(1)}
+                            {hudBlockedReason.charAt(0).toUpperCase() + hudBlockedReason.slice(1)}
                         </div>
                     )}
                     {serverRobotPackage && <FollowerCalibrationBadge robotPackage={serverRobotPackage} />}
@@ -739,10 +744,10 @@ export const RobotControlPanel: React.FC = () => {
                 <ControlToggleButton
                     isOn={isSending}
                     isLoading={isTakingControl}
-                    unavailable={!isSending && blockedReason !== ''}
+                    unavailable={!isSending && unavailableReason !== ''}
                     onToggle={() => handleControlRobotToggle(!isSending)}
-                    hint={blockedReason !== ''
-                        ? `Control unavailable: ${blockedReason}`
+                    hint={unavailableReason !== ''
+                        ? `Control unavailable: ${unavailableReason}`
                         : `Control Robot: ${isSending ? 'ON' : 'OFF'}. If another connected client turns Control Robot ON, yours will be automatically turned OFF`}
                 />
             )}

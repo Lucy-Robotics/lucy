@@ -45,13 +45,16 @@ try {
         link: 'ambiguous',
         adapters: [{ port: '/dev/ttyACM0', serial: 'ABC123' }, { port: '/dev/ttyACM1', serial: 'DEF456' }],
         arms: [
-            { serial: 'ABC123', port: '/dev/ttyACM0', open: false, preset: '', state: 'unknown' },
-            { serial: 'DEF456', port: '/dev/ttyACM1', open: false, preset: 'so101_DEF456', state: 'known' },
+            { serial: 'ABC123', port: '/dev/ttyACM0', open: false, role: 'leader', preset: '', state: 'unknown' },
+            { serial: 'DEF456', port: '/dev/ttyACM1', open: false, role: '', preset: 'so101_DEF456', state: 'known' },
         ],
     });
     check(
-        'Idle phase with several arms asks to choose the follower',
-        idleAmbiguousMarkup.includes('choose the follower to calibrate') && idleAmbiguousMarkup.includes('Calibrate this arm instead'),
+        'Idle phase with several arms shows one port choice, for the role chosen above',
+        idleAmbiguousMarkup.includes('choose the port of each arm above')
+            && idleAmbiguousMarkup.includes('data-testid="follower-port"')
+            && !idleAmbiguousMarkup.includes('data-testid="leader-port"')
+            && idleAmbiguousMarkup.includes('Find port'),
     );
     check('The page says it calibrates the follower', idleMarkup.includes('Follower calibration'));
 
@@ -94,6 +97,19 @@ try {
         /<button[^>]*>Accept and continue<span[^>]*data-testid="enter-key-hint"/.test(jointsMarkup),
     );
 
+    const shortRangeMarkup = renderWizard({
+        ...emptyStatus,
+        phase: 'joints',
+        recording: 'shoulder_pan',
+        range: [2000, 2100],
+        joints: [{ name: 'shoulder_pan', min_span: 1700, full_turn: false, ticks: 2050 }],
+    });
+    check(
+        'A joint short of both stops greys Accept and continue and says why on hover',
+        /data-tooltip="Reach both stops \(100\/1700 ticks\)"><span><button[^>]*disabled=""[^>]*>Accept and continue/.test(shortRangeMarkup),
+    );
+    check('A joint short of both stops may still be accepted anyway', shortRangeMarkup.includes('Accept anyway'));
+
     const reviewMarkup = renderWizard({
         ...emptyStatus,
         phase: 'review',
@@ -101,6 +117,22 @@ try {
         accepted: { shoulder_pan: [120, 3800] },
     });
     check('Review phase lists the accepted joints', reviewMarkup.includes('shoulder_pan') && reviewMarkup.includes('Save preset'));
+    check(
+        'Every button Enter presses shows the Enter key',
+        [[idleMarkup, 'Start calibration'], [midPoseMarkup, 'The arm is in this pose'], [reviewMarkup, 'Save preset']]
+            .every(([markup, label]) => new RegExp(`<button[^>]*>(<span>)?${label}(</span>)?<span[^>]*data-testid="enter-key-hint"`).test(markup)),
+    );
+    const leaderReviewMarkup = renderWizard({
+        ...emptyStatus,
+        phase: 'review',
+        role: 'leader',
+        joints: [{ name: 'shoulder_pan', min_span: 100, full_turn: false, ticks: 10 }],
+        accepted: { shoulder_pan: [120, 3800] },
+    });
+    check(
+        'A leader review saves to the leader, not to a preset',
+        leaderReviewMarkup.includes('Save to the leader') && leaderReviewMarkup.includes('Leader calibration'),
+    );
 
     const appliedMarkup = renderWizard(
         { ...emptyStatus, phase: 'applied', preset: 'default' },

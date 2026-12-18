@@ -70,6 +70,7 @@ def test_follower_serials_come_from_the_bindings():
         "adapters": {"F2": {"config_name": "so101_F2"}},
     }
     assert follower_serials(bindings) == {"F1", "F2"}
+    assert follower_serials({**bindings, "leader_adapter": "F2"}) == {"F1"}
     assert follower_serials({}) == set()
 
 
@@ -79,15 +80,30 @@ def test_find_leader_takes_the_one_arm_that_is_not_the_follower():
         port("L1", "/dev/b"),
         port("X", "/dev/c", vid=0x2341),
     ]
-    assert find_leader(ports, {"F1"}) == ("/dev/b", "")
+    assert find_leader(ports, {"F1"}, open_serial="F1") == ("/dev/b", "")
 
 
 def test_find_leader_refuses_to_guess():
-    device, why = find_leader([port("A", "/dev/a"), port("B", "/dev/b")], set())
+    arms = [port("F1", "/dev/f"), port("A", "/dev/a"), port("B", "/dev/b")]
+    device, why = find_leader(arms, set(), open_serial="F1")
     assert device is None and "2 SO-101 arms" in why
-    device, why = find_leader([port("F1")], {"F1"})
+    device, why = find_leader([port("F1")], {"F1"}, open_serial="F1")
     assert device is None and "only the follower" in why
     assert find_leader([], set())[0] is None
+
+
+def test_an_arm_is_never_taken_for_the_leader_while_no_follower_is_open():
+    device, why = find_leader([port("NEW", "/dev/n")], set(), held={"GONE"})
+    assert device is None and "no follower arm is open" in why
+
+
+def test_the_assigned_leader_is_the_leader_unless_the_firmware_holds_it():
+    arms = [port("F1", "/dev/f"), port("L1", "/dev/l")]
+    assert find_leader(arms, {"F1"}, assigned="L1") == ("/dev/l", "")
+    device, why = find_leader(arms, {"F1"}, assigned="L1", held={"L1"})
+    assert device is None and "being calibrated" in why
+    device, why = find_leader([port("F1")], {"F1"}, assigned="L1")
+    assert device is None and "L1" in why
 
 
 def test_body_joints_meet_at_the_middle_of_each_arms_range():

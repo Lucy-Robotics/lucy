@@ -14,9 +14,10 @@ import { RobotFKModel } from '../../../Components/RobotFKModel.tsx';
 import { RenderOnChange } from '../../../Components/RenderOnChange.tsx';
 import { useThemeColors3D } from '../../../hooks/useThemeColors3D.ts';
 import { CAMERA_FOV, getRobotBoundingBox } from '../../../Utils/camera.utils.ts';
-import { armColor } from './armColor.ts';
 import { demoAngle } from './calibrationModel.ts';
 import { useFollowerArm } from './useFollowerArm.ts';
+import { useArmLook } from '../../../hooks/useArmLook.ts';
+import type { ArmRole } from './armCards.ts';
 
 /**
  * The wizard's own view angle: 45° off the arm's rest-pose reach axis (+Z, after the
@@ -35,6 +36,7 @@ export interface CalibrationRobotPreviewProps {
     demoJoint?: string | null;
     pose?: Map<string, number>;
     focusJoint?: string | null;
+    role?: ArmRole;
 }
 
 const DEMO_FRAME_MS = 40;
@@ -64,9 +66,12 @@ export const CalibrationRobotPreview: React.FC<CalibrationRobotPreviewProps> = (
     demoJoint = null,
     pose,
     focusJoint = null,
+    role = 'follower',
 }) => {
+    const leaderLook = useArmLook(loading ? null : robot, role === 'leader' ? 'leader' : null);
+    const shown = (role === 'leader' && leaderLook?.model) || robot;
     const colors = useThemeColors3D();
-    const boardColor = armColor(useFollowerArm()?.serial);
+    const arm = useFollowerArm();
     const [demoValue, setDemoValue] = useState(0);
     const controlsRef = useRef<OrbitControlsImpl | null>(null);
     const [viewRequest, setViewRequest] = useState<ViewRequest | null>(null);
@@ -127,11 +132,11 @@ export const CalibrationRobotPreview: React.FC<CalibrationRobotPreviewProps> = (
                 <ambientLight intensity={0.7} />
                 <directionalLight position={[3, 4, 2]} intensity={1} />
                 <pointLight position={[-3, -2, -2]} intensity={0.4} color={colors.accent} />
-                {robot && (
+                {shown && (
                     <RobotFKModel
-                        robot={robot}
+                        robot={shown}
                         jointAngles={jointAngles}
-                        boardColor={boardColor}
+                        arm={arm}
                         selectedPartName={selected}
                         unselectedOpacity={selected ? 0.55 : 1}
                         focusColor={colors.accent}

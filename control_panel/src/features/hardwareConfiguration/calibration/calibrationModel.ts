@@ -36,6 +36,7 @@ export interface PluggedArm {
     serial: string;
     port: string;
     open: boolean;
+    role: string;
     preset: string;
     state: string;
 }
@@ -49,6 +50,8 @@ export interface CalibrationStatus {
     adapters: { port: string; serial: string | null }[];
     arms: PluggedArm[];
     serial: string;
+    role: string;
+    selected: string | null;
     preset: string;
     controller_topic: string;
     recording: string | null;
@@ -67,6 +70,8 @@ export const EMPTY_STATUS: CalibrationStatus = {
     adapters: [],
     arms: [],
     serial: '',
+    role: 'follower',
+    selected: null,
     preset: '',
     controller_topic: '',
     recording: null,
@@ -140,6 +145,23 @@ export function rangeBar(
         span,
         enough: span >= minSpan,
     };
+}
+
+export interface AcceptBlocker {
+    reason: string;
+    overridable: boolean;
+}
+
+export function acceptBlocker(range: [number, number] | null, joint: CalibrationJoint): AcceptBlocker | null {
+    if (!range) return { reason: 'Move the joint first', overridable: false };
+    const [low, high] = range;
+    if (!joint.full_turn && (low > HALF_TURN_TICK || high < HALF_TURN_TICK)) {
+        return { reason: 'Pass through the middle', overridable: false };
+    }
+    if (high - low < joint.min_span) {
+        return { reason: `Reach both stops (${high - low}/${joint.min_span} ticks)`, overridable: true };
+    }
+    return null;
 }
 
 /** Radians for the coaching animation: the whole joint range and back, `t` in seconds. */

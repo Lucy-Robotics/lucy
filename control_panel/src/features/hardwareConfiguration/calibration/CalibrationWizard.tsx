@@ -3,16 +3,18 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Alert, Button, Card, ConfigProvider, Steps, Table, theme, Typography } from 'antd';
+import { Alert, Button, Card, ConfigProvider, Segmented, Steps, Table, theme, Tooltip, Typography } from 'antd';
 import { LucyLoader } from '../../../Components/LucyLoader.tsx';
 import { ROUTES } from '../../../Constants/routes.ts';
 import { UI_CARD_SURFACE_STYLE } from '../../../Constants/uiTheme.ts';
 import { useRobotModel } from '../../../hooks/useRobotModel.ts';
-import { nextJoint, WIZARD_STEPS, wizardStepIndex } from './calibrationModel.ts';
+import { acceptBlocker, nextJoint, WIZARD_STEPS, wizardStepIndex } from './calibrationModel.ts';
 import { blockingChecks, calibrationBlocked } from './calibrationGate.ts';
 import { ArmCards } from './ArmCards.tsx';
+import { ArmPortRow } from './ArmPortRow.tsx';
+import type { ArmRole } from './armCards.ts';
 import { CalibrationBlockedNotice } from './CalibrationBlockedNotice.tsx';
 import { CalibrationHealthChecks } from './CalibrationHealthChecks.tsx';
 import { CalibrationRobotPreview } from './CalibrationRobotPreview.tsx';
@@ -35,6 +37,10 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
     const { robot, loading: robotLoading, reload } = useRobotModel();
     const navigate = useNavigate();
     const { token } = theme.useToken();
+    const [target, setTarget] = useState<ArmRole>('follower');
+    const role = status.phase === 'idle' ? target : status.role;
+    const leader = role === 'leader';
+    const leaderMissing = leader && !status.arms.some((arm) => arm.role === 'leader');
     const joint = status.recording
         ? status.joints.find((j) => j.name === status.recording) ?? null
         : nextJoint(status);
@@ -59,8 +65,9 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
     };
 
     const recording = status.phase === 'joints' && joint !== null && status.recording === joint.name;
-    const blocked = calibrationBlocked(status.phase, status.health);
-    const canAccept = recording && !busy && !blocked && Boolean(status.range);
+    const blocked = status.phase === 'idle' && leader ? leaderMissing : calibrationBlocked(status.phase, status.health);
+    const notYet = recording && joint ? acceptBlocker(status.range, joint) : null;
+    const canAccept = recording && !busy && !blocked && !notYet;
 
     const primaryEnabled = (() => {
         switch (status.phase) {
@@ -82,7 +89,7 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
     const runPrimaryAction = () => {
         switch (status.phase) {
             case 'idle':
-                void send('start');
+                void send('start', leader ? 'leader' : '');
                 break;
             case 'mid_pose':
                 void send('capture_mid');
@@ -113,7 +120,7 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
             data-phase={status.phase}
         >
             <Title level={5} style={{ textAlign: 'center', margin: '0 0 12px' }} data-testid="calibration-role">
-                Follower calibration
+                {leader ? 'Leader calibration' : 'Follower calibration'}
             </Title>
             <div style={{ width: '100%', maxWidth: 760, margin: '0 auto 20px' }}>
                 {/* Lines in the grey of the waiting steps; titles below so every line is as long. */}
@@ -179,32 +186,55 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
                     <div style={stepBody}>
                         <div style={twoColumns}>
                             <div style={textColumn}>
+                                <Segmented<ArmRole>
+                                    data-testid="calibration-target"
+                                    value={target}
+                                    disabled={busy}
+                                    onChange={setTarget}
+                                    options={[
+                                        { label: 'Follower', value: 'follower' },
+                                        { label: 'Leader', value: 'leader' },
+                                    ]}
+                                />
+                                <ArmPortRow
+                                    key={target}
+                                    role={target}
+                                    arms={status.arms}
+                                    busy={busy}
+                                    onAssign={send}
+                                />
                                 <Title level={4}>Calibrate this arm</Title>
                                 <Paragraph>
-                                    Teaches Lucy where each joint&apos;s middle and limits are, one joint at a time. It
-                                    takes a few minutes, and the servos stay unpowered until the final check.
+                                    {leader
+                                        ? 'Teaches Lucy where each of the leader\'s joints has its middle and limits, one joint at a time, like the follower. Teleoperation reads it; no preset is made.'
+                                        : 'Teaches Lucy where each joint\'s middle and limits are, one joint at a time. It takes a few minutes, and the servos stay unpowered until the final check.'}
                                 </Paragraph>
-                                <CalibrationHealthChecks
-                                    health={status.health.filter((c) => c.id !== 'control_lock')}
-                                />
-                                <ArmCards
-                                    arms={status.arms}
-                                    joints={status.joints}
-                                    busy={busy}
-                                    onSelect={(serial) => void send('select_adapter', serial)}
-                                />
+                                {leaderMissing && <Text type="secondary">Choose the leader port first.</Text>}
+                                {!leader && (
+                                    <CalibrationHealthChecks
+                                        health={status.health.filter((c) => c.id !== 'control_lock')}
+                                    />
+                                )}
+                                <ArmCards arms={status.arms} joints={status.joints} />
                             </div>
-                            <CalibrationRobotPreview robot={robot} loading={robotLoading} />
+                            <CalibrationRobotPreview robot={robot} loading={robotLoading} role={leader ? 'leader' : 'follower'} />
                         </div>
                     </div>
                     <WizardFooter
                         right={(
                             <>
-                                <Button disabled={busy} onClick={() => void send('adopt')}>
-                                    Already calibrated: use the active preset
-                                </Button>
-                                <Button type="primary" disabled={busy || blocked} onClick={() => void send('start')}>
+                                {!leader && (
+                                    <Button disabled={busy} onClick={() => void send('adopt')}>
+                                        Already calibrated: use the active preset
+                                    </Button>
+                                )}
+                                <Button
+                                    type="primary"
+                                    disabled={busy || blocked}
+                                    onClick={() => void send('start', leader ? 'leader' : '')}
+                                >
                                     Start calibration
+                                    <EnterKeyHint />
                                 </Button>
                             </>
                         )}
@@ -225,14 +255,9 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
                                     message="Torque is off: the arm is limp and can drop"
                                     description="Support it, and hold it in the middle of each joint's travel, like the 3D view."
                                 />
-                                <ArmCards
-                                    arms={status.arms.filter((arm) => arm.open)}
-                                    joints={status.joints}
-                                    busy={busy}
-                                    onSelect={() => {}}
-                                />
+                                <ArmCards arms={status.arms.filter((arm) => arm.open)} joints={status.joints} />
                             </div>
-                            <CalibrationRobotPreview robot={robot} loading={robotLoading} />
+                            <CalibrationRobotPreview robot={robot} loading={robotLoading} role={leader ? 'leader' : 'follower'} />
                         </div>
                     </div>
                     <WizardFooter
@@ -245,6 +270,7 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
                                 onClick={() => void send('capture_mid')}
                             >
                                 The arm is in this pose
+                                <EnterKeyHint />
                             </Button>
                         )}
                     />
@@ -278,14 +304,14 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
                                     </>
                                 )}
                             </div>
-                            <CalibrationRobotPreview robot={robot} loading={robotLoading} demoJoint={joint.name} />
+                            <CalibrationRobotPreview robot={robot} loading={robotLoading} role={leader ? 'leader' : 'follower'} demoJoint={joint.name} />
                         </div>
                     </div>
                     <WizardFooter
                         left={cancelButton}
                         right={(
                             <>
-                                {error?.code === 'span_too_small' && (
+                                {(notYet?.overridable || error?.code === 'span_too_small') && (
                                     <Button disabled={busy || blocked} onClick={() => void send('accept_joint', 'override')}>
                                         Accept anyway
                                     </Button>
@@ -293,15 +319,19 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
                                 <Button disabled={busy || blocked} onClick={() => void send('begin_joint', joint.name)}>
                                     Start over
                                 </Button>
-                                <Button
-                                    type="primary"
-                                    disabled={!canAccept}
-                                    title="Enter"
-                                    onClick={() => void send('accept_joint')}
-                                >
-                                    Accept and continue
-                                    <EnterKeyHint />
-                                </Button>
+                                <Tooltip title={notYet?.reason}>
+                                    <span>
+                                        <Button
+                                            type="primary"
+                                            disabled={!canAccept}
+                                            title={notYet ? undefined : 'Enter'}
+                                            onClick={() => void send('accept_joint')}
+                                        >
+                                            Accept and continue
+                                            <EnterKeyHint />
+                                        </Button>
+                                    </span>
+                                </Tooltip>
                             </>
                         )}
                     />
@@ -344,7 +374,10 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
                     <WizardFooter
                         left={cancelButton}
                         right={(
-                            <Button type="primary" disabled={busy || blocked} onClick={() => void send('apply')}>Save preset</Button>
+                            <Button type="primary" disabled={busy || blocked} onClick={() => void send('apply')}>
+                                {leader ? 'Save to the leader' : 'Save preset'}
+                                <EnterKeyHint />
+                            </Button>
                         )}
                     />
                 </>
@@ -372,10 +405,12 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
                                 {onlyFinish ? (
                                     <Button type="primary" loading={busy} onClick={() => void finishAndOpenControl()}>
                                         Finish and open the control page
+                                        <EnterKeyHint />
                                     </Button>
                                 ) : (
                                     <Button type="primary" loading={busy} onClick={() => void activateAndReload()}>
                                         Activate and reload
+                                        <EnterKeyHint />
                                     </Button>
                                 )}
                             </>
