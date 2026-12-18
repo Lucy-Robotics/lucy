@@ -1,0 +1,38 @@
+requires = ["core"]
+
+[tags.robot]
+exclusive = true
+
+[units."emulator@"]
+type = "target"
+tags = ["robot"]
+description = "Robot on the emulator backend, with the control panel"
+requires = ["emulator.robot@%i"]
+wants = ["?control_panel.dev"]
+
+[units."emulator@".arg]
+kind = "module"
+module_type = "robot"
+
+[units."simulation@"]
+type = "target"
+tags = ["robot"]
+description = "Robot in Gazebo, with the control panel"
+requires = ["gazebo.robot@%i"]
+wants = ["?control_panel.dev"]
+
+[units."simulation@".arg]
+kind = "module"
+module_type = "robot"
+
+[units."hardware@"]
+type = "target"
+tags = ["robot"]
+description = "Real robot with its firmware bridges, with the control panel"
+requires = ["hardware.robot@%i", "?%a.robot@%i"]
+wants = ["?control_panel.dev"]
+relaunch = false
+
+[units."hardware@".arg]
+kind = "module"
+module_type = "robot"

@@ -175,9 +175,9 @@ def test_a_when_requirement_comes_once_its_module_is_in():
 
 def test_a_robot_brings_its_firmware_and_drivers_only_with_hardware():
     cat = ms.catalog()
-    assert ms.resolve(["so_arm101_urdf"], cat) == ["core", "so_arm101_urdf"]
+    assert ms.resolve(["so_arm101_urdf"], cat) == ["core", "lucy", "so_arm101_urdf"]
     assert ms.resolve(["so_arm101_urdf", "hardware"], cat) == [
-        "core", "hardware", "host", "feetech", "serial", "so_arm101_urdf"]
+        "core", "lucy", "hardware", "host", "feetech", "serial", "so_arm101_urdf"]
 
 
 def test_adding_an_addon_without_ros_packages_leaves_the_colcon_build_cached(tmp_path):

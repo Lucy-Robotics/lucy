@@ -23,6 +23,22 @@
       "path": "modules/core"
     },
     {
+      "id": "lucy",
+      "name": "lucy",
+      "description": "Whole-robot targets: a robot on one backend plus the control panel, in one go.",
+      "module_type": "core",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": true,
+      "packages": [],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "path": "modules/lucy"
+    },
+    {
       "id": "control_panel",
       "name": "control_panel",
       "description": "The default web interface of Lucy. Technical docs: [docs/README.md](docs/README.md).",
@@ -485,6 +501,7 @@
     ],
     "default": [
       "core",
+      "lucy",
       "emulator",
       "cli",
       "poses",
@@ -501,6 +518,7 @@
     ],
     "full": [
       "core",
+      "lucy",
       "control_panel",
       "emulator",
       "gazebo",

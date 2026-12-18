@@ -35,7 +35,7 @@ TEST_ENVIRONMENTS = {"minimal-e2e": "minimal"}
 ENVIRONMENTS = {"minimal": ["cli"], "default": ["cli", "hardware"]}
 PROFILES = {"minimal": ["so_arm101_urdf"], "default": ["hardware"], "default_inmoov": ["inmoov_urdf", "hardware"]}
 SOLVE_GROUP = "lucy"
-SINGLETONS = {"modules/core": "core", "control_panel": "panel"}  # modules with no type folder
+SINGLETONS = {"modules/core": "core", "modules/lucy": "core", "control_panel": "panel"}  # modules with no type folder
 TYPES = {"backends": "backend", "firmwares": "firmware", "drivers": "driver", "addons": "addon", "robots": "robot"}
 
 
@@ -65,7 +65,7 @@ def module_folders(root: Path) -> dict[str, tuple[str, Path]]:
         module_type = SINGLETONS.get(folder.relative_to(root).as_posix()) or TYPES.get(folder.parent.name)
         where = folder.relative_to(root).as_posix()
         if module_type is None or folder == root:
-            raise SystemExit(f"{where}/module.toml: a module is modules/core/ or control_panel/ or sits in a folder named {', '.join(TYPES)}")
+            raise SystemExit(f"{where}/module.toml: a module is modules/core/, modules/lucy/ or control_panel/ or sits in a folder named {', '.join(TYPES)}")
         if folder.name in found:
             raise SystemExit(f"{where}: another module is already named {folder.name}")
         found[folder.name] = (module_type, folder)
@@ -103,8 +103,8 @@ def load_manifests(root: Path) -> list[dict]:
         text = path.read_text(encoding="utf-8")
         data = tomllib.loads(text)
         when = data.get("when", {})
-        if set(data) - {"requires", "when", "pixi", "e2e", "units"} or any(set(t) - {"requires"} for t in when.values()):
-            raise SystemExit(f"{path}: a manifest holds only `requires = [...]`, [when.<module>], [e2e], [pixi...] and [units...] tables")
+        if set(data) - {"requires", "when", "pixi", "e2e", "units", "tags"} or any(set(t) - {"requires"} for t in when.values()):
+            raise SystemExit(f"{path}: a manifest holds only `requires = [...]`, [when.<module>], [e2e], [pixi...], [units...] and [tags...] tables")
         parent = innermost(folder, folders)
         mine = sorted(d for d, m in owner.items() if m == mid)
         modules.append({
