@@ -47,7 +47,7 @@
         "core"
       ],
       "when": {},
-      "default": false,
+      "default": true,
       "packages": [],
       "panel": false,
       "pixi_feature": false,
@@ -497,11 +497,13 @@
   "profiles": {
     "minimal": [
       "core",
+      "emulator",
       "so_arm101_urdf"
     ],
     "default": [
       "core",
       "lucy",
+      "control_panel",
       "emulator",
       "cli",
       "poses",
