@@ -29,6 +29,19 @@ impl NodeHandle {
         Self { tasks }
     }
 
+    pub async fn stop(&self) {
+        let (stopped, wait) = oneshot::channel();
+        let task: NodeTask = Box::new(move |_| {
+            let _ = stopped.send(());
+            loop {
+                std::thread::park();
+            }
+        });
+        if self.tasks.send(task).is_ok() {
+            let _ = wait.await;
+        }
+    }
+
     pub async fn run<R: Send + 'static>(
         &self,
         task: impl FnOnce(&mut Node) -> R + Send + 'static,
