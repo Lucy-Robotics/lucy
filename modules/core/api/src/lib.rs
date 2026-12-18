@@ -1,10 +1,13 @@
+pub mod controllers;
 pub mod frame;
 pub mod loopback;
 pub mod robot;
+#[cfg(feature = "ros")]
+pub mod ros_link;
 mod stream;
 
-use axum::Router;
 use axum::routing::get;
+use axum::{Json, Router};
 use tokio::net::TcpListener;
 
 use robot::RobotLink;
@@ -12,8 +15,15 @@ use robot::RobotLink;
 pub fn router(link: RobotLink) -> Router {
     Router::new()
         .route("/health", get(|| async { "ok" }))
+        .route("/robot/joints", get(joint_names))
         .route("/robot/stream", get(stream::robot_stream))
         .with_state(link)
+}
+
+async fn joint_names(
+    axum::extract::State(link): axum::extract::State<RobotLink>,
+) -> Json<Vec<String>> {
+    Json(link.joint_names.borrow().clone())
 }
 
 pub async fn serve(listener: TcpListener, link: RobotLink) -> std::io::Result<()> {

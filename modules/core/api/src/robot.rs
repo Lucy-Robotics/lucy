@@ -1,3 +1,6 @@
+use std::collections::BTreeSet;
+use std::sync::{Arc, Mutex};
+
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
 
 use crate::frame::JointFrame;
@@ -20,7 +23,9 @@ pub enum Request {
 pub struct RobotLink {
     pub targets: watch::Sender<Option<Target>>,
     pub states: broadcast::Sender<JointFrame>,
+    pub joint_names: watch::Sender<Vec<String>>,
     pub active_client: watch::Sender<String>,
+    pub clients: Arc<Mutex<BTreeSet<String>>>,
     pub requests: mpsc::UnboundedSender<Request>,
 }
 
@@ -30,7 +35,9 @@ impl RobotLink {
         let link = Self {
             targets: watch::channel(None).0,
             states: broadcast::channel(16).0,
+            joint_names: watch::channel(Vec::new()).0,
             active_client: watch::channel(String::new()).0,
+            clients: Arc::default(),
             requests,
         };
         (link, receiver)
