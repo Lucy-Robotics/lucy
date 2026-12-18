@@ -1,11 +1,13 @@
 use std::collections::BTreeSet;
 use std::net::SocketAddr;
 
-use lucyd_proto::{ActiveState, Command, DepNode, JobKind, ModuleInfo, UnitDetail, UnitSummary};
+use lucyd_proto::{
+    ActiveState, Command, DepNode, InstanceInfo, JobKind, ModuleInfo, UnitDetail, UnitKind,
+    UnitSummary,
+};
 
-use crate::rows::{rows, Row};
-
-const ROBOT_MODULE_TYPE: &str = "robot";
+use crate::launch::Focus;
+use crate::rows::{rows, shown, Row};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Link {
@@ -20,16 +22,26 @@ pub enum Link {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tab {
+    Launch,
+    Units,
+}
+
+impl Tab {
+    pub const ALL: [Tab; 2] = [Tab::Launch, Tab::Units];
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Tab::Launch => "Launch",
+            Tab::Units => "Units",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Panel {
     Detail,
     Dependencies,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Picker {
-    pub template: String,
-    pub choices: Vec<String>,
-    pub cursor: usize,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,6 +52,8 @@ pub enum Key {
     Right,
     Enter,
     Escape,
+    Tab,
+    BackTab,
     Char(char),
 }
 
@@ -56,6 +70,7 @@ pub enum Input {
     },
     Disconnected,
     Modules(Vec<ModuleInfo>),
+    Instances(Vec<InstanceInfo>),
     Detail(Box<UnitDetail>),
     Tree(DepNode),
     State {
@@ -69,37 +84,53 @@ pub enum Input {
 
 pub struct App {
     pub link: Link,
+    pub tab: Tab,
     pub modules: Vec<ModuleInfo>,
+    pub instances: Vec<InstanceInfo>,
+    pub focus: Focus,
+    pub robot_cursor: usize,
+    pub item_cursor: usize,
     pub expanded: BTreeSet<String>,
+    pub seeded: bool,
     pub cursor: usize,
     pub panel: Panel,
     pub detail: Option<UnitDetail>,
     pub tree: Option<DepNode>,
-    pub picker: Option<Picker>,
     pub notice: Option<String>,
     pub running: bool,
-    seeded: bool,
 }
 
 impl Default for App {
     fn default() -> App {
         App {
             link: Link::Connecting { address: None },
+            tab: Tab::Launch,
             modules: Vec::new(),
+            instances: Vec::new(),
+            focus: Focus::Robots,
+            robot_cursor: 0,
+            item_cursor: 0,
             expanded: BTreeSet::new(),
+            seeded: false,
             cursor: 0,
             panel: Panel::Detail,
             detail: None,
             tree: None,
-            picker: None,
             notice: None,
             running: true,
-            seeded: false,
         }
     }
 }
 
 impl App {
+    pub(crate) fn units(&self) -> impl Iterator<Item = &UnitSummary> {
+        self.modules.iter().flat_map(|module| &module.units)
+    }
+
+    pub fn unit(&self, name: &str) -> Option<&UnitSummary> {
+        self.units().find(|unit| unit.name == name)
+    }
+
     pub fn rows(&self) -> Vec<Row<'_>> {
         rows(&self.modules, &self.expanded)
     }
@@ -110,7 +141,6 @@ impl App {
 
     pub fn update(&mut self, input: Input) -> Vec<Command> {
         match input {
-            Input::Key(key) if self.picker.is_some() => self.pick(key),
             Input::Key(key) => self.press(key),
             Input::Connecting { address } => {
                 self.link = Link::Connecting {
@@ -129,7 +159,7 @@ impl App {
                     workspace,
                 };
                 self.notice = None;
-                vec![Command::Subscribe, Command::List]
+                vec![Command::Subscribe, Command::List, Command::Instances]
             }
             Input::Disconnected => {
                 if let Link::Connected { address, .. } = self.link {
@@ -140,6 +170,10 @@ impl App {
                 vec![]
             }
             Input::Modules(modules) => self.load(modules),
+            Input::Instances(instances) => {
+                self.instances = instances;
+                vec![]
+            }
             Input::Detail(detail) => {
                 if self
                     .selected_unit()
@@ -154,7 +188,7 @@ impl App {
                 vec![]
             }
             Input::State { unit, state, job } => self.track(&unit, state, job),
-            Input::Reloaded => vec![Command::List],
+            Input::Reloaded => vec![Command::List, Command::Instances],
             Input::Failed(error) => {
                 self.notice = Some(error);
                 vec![]
@@ -164,12 +198,29 @@ impl App {
 
     fn press(&mut self, key: Key) -> Vec<Command> {
         self.notice = None;
-        let selected = self.selected_unit();
         match key {
             Key::Char('q') => {
                 self.running = false;
                 vec![]
             }
+            Key::Tab | Key::BackTab => {
+                self.tab = match self.tab {
+                    Tab::Launch => Tab::Units,
+                    Tab::Units => Tab::Launch,
+                };
+                self.refresh()
+            }
+            Key::Char('R') => vec![Command::Reload],
+            key => match self.tab {
+                Tab::Launch => self.press_launch(key),
+                Tab::Units => self.press_units(key),
+            },
+        }
+    }
+
+    fn press_units(&mut self, key: Key) -> Vec<Command> {
+        let selected = self.selected_unit();
+        match key {
             Key::Up | Key::Char('k') => self.move_to(self.cursor.saturating_sub(1)),
             Key::Down | Key::Char('j') => self.move_to(self.cursor + 1),
             Key::Enter | Key::Char(' ') => self.fold(None),
@@ -182,9 +233,8 @@ impl App {
                 };
                 self.refresh()
             }
-            Key::Char('R') => vec![Command::Reload],
             Key::Char('s') => match selected {
-                Some(unit) if unit.template => self.open_picker(unit.name),
+                Some(unit) if unit.template => self.start_template(unit.name),
                 Some(unit) => vec![Command::Start {
                     unit: unit.name,
                     arg: None,
@@ -197,43 +247,17 @@ impl App {
         }
     }
 
-    fn pick(&mut self, key: Key) -> Vec<Command> {
-        let Some(picker) = self.picker.as_mut() else {
-            return vec![];
-        };
-        match key {
-            Key::Up | Key::Char('k') => picker.cursor = picker.cursor.saturating_sub(1),
-            Key::Down | Key::Char('j') => {
-                picker.cursor = (picker.cursor + 1).min(picker.choices.len() - 1)
+    fn start_template(&mut self, template: String) -> Vec<Command> {
+        match self.selected_robot().map(String::from) {
+            Some(robot) => vec![Command::Start {
+                unit: format!("{template}{robot}"),
+                arg: Some(robot),
+            }],
+            None => {
+                self.notice = Some("no robot module is installed to instantiate it".into());
+                vec![]
             }
-            Key::Escape | Key::Char('q') => self.picker = None,
-            Key::Enter | Key::Char('s') => {
-                let unit = format!("{}{}", picker.template, picker.choices[picker.cursor]);
-                self.picker = None;
-                return vec![Command::Start { unit, arg: None }];
-            }
-            _ => {}
         }
-        vec![]
-    }
-
-    fn open_picker(&mut self, template: String) -> Vec<Command> {
-        let choices: Vec<String> = self
-            .modules
-            .iter()
-            .filter(|module| module.module_type == ROBOT_MODULE_TYPE)
-            .map(|module| module.id.clone())
-            .collect();
-        if choices.is_empty() {
-            self.notice = Some("no robot module is installed to instantiate this template".into());
-        } else {
-            self.picker = Some(Picker {
-                template,
-                choices,
-                cursor: 0,
-            });
-        }
-        vec![]
     }
 
     fn on_runnable(
@@ -252,16 +276,9 @@ impl App {
     }
 
     fn explain_no_unit(&mut self) -> Vec<Command> {
-        let notice = match self.rows().get(self.cursor) {
-            Some(Row::Module { module, .. }) if module.units.is_empty() => {
-                Some(format!("module {} declares no unit", module.id))
-            }
-            Some(Row::Module { module, .. }) => {
-                Some(format!("pick a unit of module {}", module.id))
-            }
-            _ => None,
-        };
-        self.notice = notice;
+        if let Some(Row::Module { module, .. }) = self.rows().get(self.cursor) {
+            self.notice = Some(format!("pick a unit of module {}", module.id));
+        }
         vec![]
     }
 
@@ -278,8 +295,7 @@ impl App {
     }
 
     fn fold(&mut self, open: Option<bool>) -> Vec<Command> {
-        let rows = self.rows();
-        let module = match rows.get(self.cursor) {
+        let module = match self.rows().get(self.cursor) {
             Some(Row::Module { module, .. }) => module.id.clone(),
             Some(Row::Unit { unit }) if open == Some(false) => unit.module.clone(),
             _ => return vec![],
@@ -299,6 +315,9 @@ impl App {
     }
 
     fn refresh(&self) -> Vec<Command> {
+        if self.tab != Tab::Units {
+            return vec![];
+        }
         let Some(unit) = self.selected_unit() else {
             return vec![];
         };
@@ -319,7 +338,7 @@ impl App {
             self.expanded = self
                 .modules
                 .iter()
-                .filter(|module| !module.units.is_empty())
+                .filter(|module| shown(module).next().is_some())
                 .map(|module| module.id.clone())
                 .collect();
         }
@@ -333,6 +352,10 @@ impl App {
             }
         }
         self.cursor = self.cursor.min(self.rows().len().saturating_sub(1));
+        self.robot_cursor = self.robot_cursor.min(self.robots().len().saturating_sub(1));
+        self.item_cursor = self
+            .item_cursor
+            .min(self.launch_items().len().saturating_sub(1));
         self.refresh()
     }
 
@@ -343,17 +366,22 @@ impl App {
             .flat_map(|module| module.units.iter_mut())
             .find(|unit| unit.name == name);
         let Some(unit) = known else {
-            return vec![Command::List];
+            return vec![Command::List, Command::Instances];
         };
         unit.state = state;
         unit.job = job;
-        if self.selected_unit().is_some_and(|unit| unit.name == name) {
-            return self.refresh();
+        let mut commands = if unit.kind == UnitKind::Target {
+            vec![Command::Instances]
+        } else {
+            vec![]
+        };
+        let shown = self.selected_unit().is_some_and(|unit| unit.name == name)
+            || (self.panel == Panel::Dependencies
+                && self.tree.as_ref().is_some_and(|tree| contains(tree, name)));
+        if shown {
+            commands.extend(self.refresh());
         }
-        match (&self.tree, self.panel) {
-            (Some(tree), Panel::Dependencies) if contains(tree, name) => self.refresh(),
-            _ => vec![],
-        }
+        commands
     }
 }
 

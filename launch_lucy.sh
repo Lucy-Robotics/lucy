@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Start the Lucy stack (ROS 2 Jazzy + Control Center launcher) via Pixi.
+# Start the Lucy stack (ROS 2 Jazzy) via Pixi.
 #
 # Prerequisite: python3 install.py
 #
 # Usage:
-#   ./launch_lucy.sh                tmux + Control Center launcher (default)
+#   ./launch_lucy.sh                lucyd (started if not running) + lucy-tui (default)
+#   ./launch_lucy.sh --legacy       tmux + Control Center launcher (Python, being replaced; no backend:=hardware)
 #   ./launch_lucy.sh --headless <cmd>  run a single command, e.g. ros2 doctor --report
 #   ./launch_lucy.sh --shell          interactive pixi shell (ros2 launch hints)
 #
@@ -104,7 +105,26 @@ if [[ ! -f "$REPO_ROOT/install/setup.bash" && ! -f "$REPO_ROOT/install/setup.bat
   exit 1
 fi
 
-# Control Center instance. A launcher already shown in a terminal belongs to
+lucyd_reachable() {
+  local address
+  address="$(cat "$REPO_ROOT/.lucy/run/lucyd.addr" 2>/dev/null || echo 127.0.0.1:7420)"
+  host_port_in_use "${address##*:}"
+}
+
+case "${1:-}" in
+  --legacy) shift ;;
+  --headless|--shell) ;;
+  *)
+    if ! lucyd_reachable; then
+      mkdir -p "$REPO_ROOT/.lucy"
+      echo "Starting lucyd (log: .lucy/lucyd.log)"
+      nohup pixi run -e "$PIXI_ENV" lucyd >"$REPO_ROOT/.lucy/lucyd.log" 2>&1 &
+    fi
+    exec pixi run -e "$PIXI_ENV" lucy-tui
+    ;;
+esac
+
+# Control Center instance (--legacy). A launcher already shown in a terminal belongs to
 # someone: another ./launch_lucy.sh starts a second instance beside it instead of
 # joining it, in tmux session lucy_ws_<n>, with rosbridge and control panel ports
 # shifted by <n> and the next free ROS domain (picked by the launcher, see
