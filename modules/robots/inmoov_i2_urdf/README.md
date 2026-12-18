@@ -2,7 +2,7 @@
 
 ROS 2 **Jazzy** package with the **InMoov-derived** robot description used by Lucy: **URDF/xacro**, **GLB meshes** (InMoov i2 model, converted from OBJ/STL), **ros2_control** blocks, **Gazebo (gz-sim) physics**, an **RViz** layout, and **launch files** for ros2_control + RViz / Gazebo.
 
-The web control panel (rosbridge + `/config/*` services) is **not** started from here: use `lucy_bringup` (`lucy.launch.py` or `web_ros_api.launch.py`, in [`modules/core/bringup`](../../core/bringup/README.md)).
+The web control panel (lucy_api + `/config/*` services) is **not** started from here: use `lucy_bringup` (`lucy.launch.py` or `web_ros_api.launch.py`, in [`modules/core/bringup`](../../core/bringup/README.md)).
 
 > Forked from [`inmoov_urdf`](../inmoov_urdf/README.md) (InMoov i1) to carry the i2 model as its own robot package (`robot_package:=inmoov_i2_urdf`).
 >
@@ -51,7 +51,7 @@ inmoov_i2_urdf/
 
 ## Relationship to `modules/core/`
 
-This package is the robot description and its entry launches (no rosbridge). Bringup, the `LucySystemHardware` plugin and the config pipeline are in [`modules/core/`](../../core/README.md). There is **no** `package.xml` dependency on `lucy_ros2_control` (it would create a colcon cycle); both are built from this repository.
+This package is the robot description and its entry launches (no lucy_api). Bringup, the `LucySystemHardware` plugin and the config pipeline are in [`modules/core/`](../../core/README.md). There is **no** `package.xml` dependency on `lucy_ros2_control` (it would create a colcon cycle); both are built from this repository.
 
 ## Build
 
@@ -79,7 +79,7 @@ ros2 launch inmoov_i2_urdf rviz_standalone.launch.py
 ros2 launch inmoov_i2_urdf gazebo.launch.py                  # GUI
 ros2 launch inmoov_i2_urdf gazebo.launch.py headless:=true   # server-only, EGL render
 
-# Full stack (rosbridge + web panel), from lucy_bringup: emulator, then Gazebo backend
+# Full stack (lucy_api + web panel), from lucy_bringup: emulator, then Gazebo backend
 ros2 launch lucy_bringup lucy.launch.py robot_package:=inmoov_i2_urdf rviz:=true
 ros2 launch lucy_bringup lucy.launch.py robot_package:=inmoov_i2_urdf backend:=gazebo
 ```
