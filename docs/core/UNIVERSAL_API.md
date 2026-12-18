@@ -4,6 +4,9 @@
 ([wp/114](https://projects.lucy-robotics.com/wp/114)). `web_ros_api.launch.py` starts it beside rosbridge on
 `127.0.0.1`, port `LUCY_API_PORT`, else `PORT_ROSBRIDGE + 90` (9180), so each instance has its own. The control panel's
 Vite server proxies it at `/api`, for instance `ws://<panel>/api/robot/stream`.
+
+When the API answers, the control panel takes control and streams its joint targets through it; otherwise it falls
+back to rosbridge as before.
 There are no accounts yet: any client may take control ([wp/603](https://projects.lucy-robotics.com/wp/603)).
 
 | Route | What it does |
@@ -17,7 +20,8 @@ There are no accounts yet: any client may take control ([wp/603](https://project
 Each WebSocket is a client of `client_registry_node`: the API sends its heartbeat and, when the socket closes, its goodbye.
 
 1. The server's first message names the client: `{"client_id": "lucy_api_1"}`.
-2. The text message `acquire` (or `release`) goes through `/lucy/control`; the reply is `{"active_client": "..."}`.
+2. The text message `acquire` (or `release`) goes through `/lucy/control`; the reply is
+   `{"active_client": "...", "refused": "<reason, empty when granted>"}`.
 3. Targets reach ROS only from the active client. The others are dropped, as are frames holding NaN or infinity.
 
 Targets go to every active `JointTrajectoryController` listed by `/controller_manager/list_controllers`, one `JointTrajectory` point each.
