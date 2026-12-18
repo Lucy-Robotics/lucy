@@ -158,6 +158,13 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
         invalidate();
     }, [robot, wireframe, selectedPartName, partNameOf, overheatedJointNames, heatMaterial, focusColor, unselectedOpacity, motorMaterialByMesh, boardColor, invalidate]);
 
+    useEffect(() => {
+        if (jointAngles.size > 0) return;
+        displayedAnglesRef.current.clear();
+        robot.setJointValues(Object.fromEntries(Object.keys(robot.joints).map((name) => [name, 0])));
+        invalidate();
+    }, [robot, jointAngles, invalidate]);
+
     useFrame(({ invalidate }, delta) => {
         if (jointAngles.size === 0) return;
         const displayed = displayedAnglesRef.current;
