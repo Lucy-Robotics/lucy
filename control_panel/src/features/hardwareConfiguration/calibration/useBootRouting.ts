@@ -11,6 +11,7 @@ import { useRosConnection } from '../../../hooks/useRosConnection.hook.ts';
 import { CalibrationHandler } from '../../../Services/ros/handlers/Calibration.handler.ts';
 import { startConfigurePipeline } from '../../../Services/ros/handlers/ConfigurePipeline.handler.ts';
 import { HardwareConfigHandler } from '../../../Services/ros/handlers/HardwareConfig.handler.ts';
+import { retryWhileServiceMissing } from '../../../Services/ros/serviceStartup.ts';
 import { bootRoute, type HardwareIdentity } from './calibrationModel.ts';
 
 /** The firmware starts with the stack, so a first "not ready" answer proves nothing. */
@@ -63,7 +64,9 @@ export function useBootRouting(): void {
         const check = async (attempt: number) => {
             let identity: HardwareIdentity;
             try {
-                identity = await CalibrationHandler.identity();
+                identity = await retryWhileServiceMissing(() => CalibrationHandler.identity(), {
+                    stillWanted: () => !cancelled,
+                });
             } catch {
                 return; // A backend without calibration: nothing to route on.
             }
