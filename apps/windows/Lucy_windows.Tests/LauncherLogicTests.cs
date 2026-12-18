@@ -218,6 +218,7 @@ public class SelectionTests
         Assert.Equal(new[] { "Backend", "Robot", "Interfaces", "Tools" }, sections.Select(x => x.Section));
         Assert.Equal(new[] { "emulator", "gazebo", "headless", "hardware" }, sections[0].Items.Select(i => i.Id));
         Assert.Equal(1, sections[0].Items.Single(i => i.Id == "headless").IndentLevel);
+        Assert.Equal(0, sections[1].Items.Single(i => i.Id == "robot_so_arm101").IndentLevel);
         Assert.Contains(sections[3].Items, i => i.Id == "rviz");
     }
 }
