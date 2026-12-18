@@ -36,7 +36,7 @@ def test_the_api_listens_on_9180_by_default(mod):
 
 
 def test_port_api_moves_the_api(mod):
-    assert mod.lucy_api_port({"PORT_API": "9181", "PORT_ROSBRIDGE": "9091"}) == 9181
+    assert mod.lucy_api_port({"PORT_API": "9181"}) == 9181
 
 
 def test_the_api_stays_off_when_lucy_api_is_not_installed(mod, monkeypatch):

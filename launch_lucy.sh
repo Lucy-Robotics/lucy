@@ -11,8 +11,8 @@
 # Dev mode (DEV=true in env or .env): drop into an interactive Jazzy shell with the control
 # panel running in background; you launch the ROS stack yourself (handy commands are printed).
 #
-# Ports published on the host: rosbridge 9090, control panel PORT_CONTROL_PANEL (defaults to
-# VITE_PORT from control_panel/.env, else 4004). Vite proxies /rosbridge to the bridge.
+# Ports published on the host: lucy_api PORT_API (9180), control panel PORT_CONTROL_PANEL (defaults
+# to VITE_PORT from control_panel/.env, else 4004). Vite proxies /api to lucy_api.
 #
 
 set -e
@@ -106,7 +106,7 @@ fi
 
 # Control Center instance. A launcher already shown in a terminal belongs to
 # someone: another ./launch_lucy.sh starts a second instance beside it instead of
-# joining it, in tmux session lucy_ws_<n>, with rosbridge and control panel ports
+# joining it, in tmux session lucy_ws_<n>, with API and control panel ports
 # shifted by <n> and the next free ROS domain (picked by the launcher, see
 # launcher/instance.py). A detached instance is re-attached. LUCY_TMUX_SESSION
 # pins the session.
@@ -146,15 +146,13 @@ if [[ -z "$PORT_CONTROL_PANEL_CONTAINER" ]]; then
   fi
 fi
 PORT_CONTROL_PANEL="$(resolve_host_port 'control panel' "$(( ${PORT_CONTROL_PANEL:-$PORT_CONTROL_PANEL_CONTAINER} + INSTANCE ))")"
-# rosbridge falls back to a free port itself; this keeps instances off each other's.
-PORT_ROSBRIDGE="$(( ${PORT_ROSBRIDGE:-9090} + INSTANCE ))"
 PORT_API="$(( ${PORT_API:-9180} + INSTANCE ))"
 LCP_SCHEME="${LUCY_LCP_SCHEME:-$(vite_scheme_from_envfile)}"
 
 export LUCY_LCP_PUBLISHED_HOST_PORT="$PORT_CONTROL_PANEL"
 export LUCY_LCP_CONTAINER_PORT="$PORT_CONTROL_PANEL_CONTAINER"
 export LUCY_LCP_SCHEME="$LCP_SCHEME"
-export PORT_ROSBRIDGE PORT_API
+export PORT_API
 
 if (( INSTANCE > 0 )); then
   echo "Lucy instance ${INSTANCE}: tmux session ${TMUX_SESSION}, API port ${PORT_API}"
@@ -183,7 +181,7 @@ case "$(uname -s)" in
       export LUCY_TMUX_SESSION="$TMUX_SESSION"
       # Passed on the command line: a session created on a running tmux server
       # starts from the server's environment, i.e. the first instance's.
-      INSTANCE_ENV="LUCY_TMUX_SESSION=${TMUX_SESSION} PORT_ROSBRIDGE=${PORT_ROSBRIDGE} PORT_API=${PORT_API}"
+      INSTANCE_ENV="LUCY_TMUX_SESSION=${TMUX_SESSION} PORT_API=${PORT_API}"
       INSTANCE_ENV+=" LUCY_LCP_PUBLISHED_HOST_PORT=${LUCY_LCP_PUBLISHED_HOST_PORT}"
       INSTANCE_ENV+=" LUCY_LCP_CONTAINER_PORT=${LUCY_LCP_CONTAINER_PORT} LUCY_LCP_SCHEME=${LUCY_LCP_SCHEME}"
       LAUNCH_CMD="cd \"${SCRIPT_DIR}\" && env ${INSTANCE_ENV} pixi run -e ${PIXI_ENV} -- python -m launcher"

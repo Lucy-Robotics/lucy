@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Start the Universal API (lucy_api) beside rosbridge, on a port each instance owns."""
+"""Start the Universal API (lucy_api), the stack's web gateway, on a port each instance owns."""
 
 from __future__ import annotations
 
@@ -48,7 +48,7 @@ def lucy_api_executable() -> Path | None:
 def start_lucy_api(_context):
     executable = lucy_api_executable()
     if executable is None:
-        return [LogInfo(msg="lucy_api: not installed, the Universal API is off")]
+        return [LogInfo(msg="lucy_api: not installed, rebuild with pixi run ros-build")]
     port = lucy_api_port(os.environ)
     return [
         LogInfo(msg=f"lucy_api: listening on 127.0.0.1:{port}"),
