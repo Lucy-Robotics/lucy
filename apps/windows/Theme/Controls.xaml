@@ -287,11 +287,8 @@
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
                     <StackPanel Orientation="Horizontal" Background="Transparent">
-                        <Border x:Name="Box" Width="16" Height="16" BorderThickness="1" BorderBrush="{StaticResource LineStrongBrush}"
-                                Background="{StaticResource DeepBrush}" VerticalAlignment="Center">
-                            <Path x:Name="Mark" Data="M 3,8 L 6.5,11.5 L 13,4.5" Stroke="{StaticResource TextOnHighlightBrush}" StrokeThickness="2"
-                                  Visibility="Collapsed" />
-                        </Border>
+                        <c:ChamferBorder x:Name="Box" Width="16" Height="16" Chamfer="{StaticResource ChamferXs}" BorderThickness="1"
+                                         BorderBrush="{StaticResource LineStrongBrush}" Background="{StaticResource DeepBrush}" VerticalAlignment="Center" />
                         <ContentPresenter Margin="10,0,0,0" VerticalAlignment="Center" />
                     </StackPanel>
                     <ControlTemplate.Triggers>
@@ -304,60 +301,9 @@
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Box" Property="Background" Value="{StaticResource HighlightBrush}" />
                             <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource HighlightBrush}" />
-                            <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.45" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
-    <!-- ============================================================ OFF | ON toggle (.tui-toggle) -->
-    <Style x:Key="TuiToggle" TargetType="CheckBox">
-        <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-        <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
-        <Setter Property="FontSize" Value="{StaticResource FontXs}" />
-        <Setter Property="FontWeight" Value="Bold" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="CheckBox">
-                    <c:ChamferBorder x:Name="Frame" Chamfer="{StaticResource ChamferSm}" BorderBrush="{StaticResource LineStrongBrush}"
-                                     Background="{StaticResource DeepBrush}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="1" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Border x:Name="Off" Padding="8,4" Background="{StaticResource ErrorBrush}">
-                                <TextBlock x:Name="OffText" Text="OFF" Foreground="{StaticResource TextBrush}" HorizontalAlignment="Center" />
-                            </Border>
-                            <Rectangle Grid.Column="1" Fill="{StaticResource LineBrush}" />
-                            <Border x:Name="On" Grid.Column="2" Padding="8,4" Background="Transparent">
-                                <TextBlock x:Name="OnText" Text="ON" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center" />
-                            </Border>
-                        </Grid>
-                    </c:ChamferBorder>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Off" Property="Background" Value="Transparent" />
-                            <Setter TargetName="OffText" Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
-                            <Setter TargetName="On" Property="Background" Value="{StaticResource HighlightBrush}" />
-                            <Setter TargetName="OnText" Property="Foreground" Value="{StaticResource TextOnHighlightBrush}" />
-                        </Trigger>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource HighlightBrush}" />
-                        </Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource HighlightBrush}" />
-                        </Trigger>
-                        <Trigger Property="IsEnabled" Value="False">
-                            <Setter Property="Opacity" Value="0.4" />
-                            <Setter Property="Cursor" Value="No" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
