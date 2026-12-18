@@ -10,10 +10,10 @@ internal sealed class JointStates : IDisposable
     private readonly CancellationTokenSource _stop = new();
     private volatile IReadOnlyDictionary<string, double> _latest = new Dictionary<string, double>();
 
-    public static async Task<JointStates> ConnectAsync(Uri rosbridge)
+    public static async Task<JointStates> ConnectAsync(Uri api)
     {
         var j = new JointStates();
-        await j._ws.ConnectAsync(rosbridge, CancellationToken.None);
+        await j._ws.ConnectAsync(api, CancellationToken.None);
         var subscribe = """{"op":"subscribe","topic":"/joint_states","type":"sensor_msgs/msg/JointState","throttle_rate":100}""";
         await j._ws.SendAsync(Encoding.UTF8.GetBytes(subscribe), WebSocketMessageType.Text, true, CancellationToken.None);
         _ = j.ReceiveAsync();

@@ -35,7 +35,7 @@ def test_joint_states_that_never_come_fail_by_name(running_stack, monkeypatch):
         launch_test.check_feedback_matches(ros_seeing(0))
 
 
-def test_running_with_rosbridge_down_fails_at_once(running_stack, monkeypatch):
+def test_running_with_the_api_down_fails_at_once(running_stack, monkeypatch):
     monkeypatch.setattr(launch_test, "port_open", lambda port: False)
-    with pytest.raises(CheckFailed, match="rosbridge is down"):
+    with pytest.raises(CheckFailed, match="lucy_api is down"):
         launch_test.check_feedback_matches(ros_seeing(1))

@@ -17,7 +17,7 @@ from launcher import tui
 
 
 STAGES = [
-    {"label": "Starting Rosbridge", "check": "check-a"},
+    {"label": "Starting lucy_api", "check": "check-a"},
     {"label": "Starting config services", "check": "check-b"},
     {"label": "Activating controllers", "check": "check-c"},
 ]
@@ -65,7 +65,7 @@ def test_stage_reports_the_milestone_being_waited_on(monkeypatch):
 
 def test_first_stage_is_reported_before_anything_has_come_up(monkeypatch):
     pkg, _ = _package(monkeypatch, passing=set())
-    assert pkg.stage == {"index": 1, "total": 3, "label": "Starting Rosbridge"}
+    assert pkg.stage == {"index": 1, "total": 3, "label": "Starting lucy_api"}
 
 
 def test_all_stages_passing_is_ready_and_leaves_no_stage(monkeypatch):
@@ -96,11 +96,11 @@ def test_malformed_stage_entries_are_dropped(monkeypatch):
             "not-a-dict",
             {"label": "No check"},
             {"check": "check-a"},
-            {"label": "Starting Rosbridge", "check": "check-a"},
+            {"label": "Starting lucy_api", "check": "check-a"},
         ],
     )
-    assert pkg.readiness_stages == [("Starting Rosbridge", "check-a")]
-    assert pkg.stage == {"index": 1, "total": 1, "label": "Starting Rosbridge"}
+    assert pkg.readiness_stages == [("Starting lucy_api", "check-a")]
+    assert pkg.stage == {"index": 1, "total": 1, "label": "Starting lucy_api"}
 
 
 def test_a_package_without_stages_keeps_its_plain_readiness_check(monkeypatch):
@@ -126,15 +126,15 @@ def test_a_package_without_stages_keeps_its_plain_readiness_check(monkeypatch):
     assert "check-port" in calls
 
 
-def _staged_pkg(index=1, total=5, label="Starting Rosbridge"):
+def _staged_pkg(index=1, total=5, label="Starting lucy_api"):
     return types.SimpleNamespace(
         id="core", stage={"index": index, "total": total, "label": label}
     )
 
 
 def test_stage_hint_is_numbered_out_of_the_total():
-    assert _stage_hint(_staged_pkg(1, 8, "Starting Rosbridge"), "loading") == (
-        "1/8 Starting Rosbridge..."
+    assert _stage_hint(_staged_pkg(1, 8, "Starting lucy_api"), "loading") == (
+        "1/8 Starting lucy_api..."
     )
 
 
@@ -198,9 +198,9 @@ def test_row_shows_the_stage_after_the_loading_label(fake_curses):
         "Core",
         0,
         "loading",
-        stage="1/8 Starting Rosbridge...",
+        stage="1/8 Starting lucy_api...",
     )
-    assert _row_text(screen) == ("> [x] Core [LOADING] 1/8 Starting Rosbridge...")
+    assert _row_text(screen) == ("> [x] Core [LOADING] 1/8 Starting lucy_api...")
 
 
 def test_the_stage_is_greyed_out(fake_curses):
@@ -216,9 +216,9 @@ def test_the_stage_is_greyed_out(fake_curses):
         "Core",
         0,
         "loading",
-        stage="1/8 Starting Rosbridge...",
+        stage="1/8 Starting lucy_api...",
     )
-    stage_write = next(w for w in screen.writes if "Rosbridge" in w[2])
+    stage_write = next(w for w in screen.writes if "lucy_api" in w[2])
     assert stage_write[3] == fake_curses.A_DIM
 
 
@@ -244,9 +244,9 @@ def test_a_long_stage_is_truncated_rather_than_dropped(fake_curses):
 
 def test_the_trailing_dots_are_dropped_before_the_label_is_cut():
     """The "n/N" already says it is in progress, so the dots go first."""
-    assert tui._fit(" 1/8 Starting Rosbridge...", 26) == " 1/8 Starting Rosbridge..."
-    assert tui._fit(" 1/8 Starting Rosbridge...", 23) == " 1/8 Starting Rosbridge"
-    assert tui._fit(" 1/8 Starting Rosbridge...", 18) == " 1/8 Starting R..."
+    assert tui._fit(" 1/8 Starting lucy_api...", 25) == " 1/8 Starting lucy_api..."
+    assert tui._fit(" 1/8 Starting lucy_api...", 22) == " 1/8 Starting lucy_api"
+    assert tui._fit(" 1/8 Starting lucy_api...", 18) == " 1/8 Starting l..."
 
 
 def test_a_cut_label_never_doubles_the_marker():
@@ -285,7 +285,8 @@ def test_core_config_declares_the_stages_of_its_old_composite_probe():
     checks = [s["check"] for s in stages if "check" in s]
     assert all(s["label"] for s in stages if "check" in s)
     joined = " ".join(checks)
-    assert "port_open.sh ${PORT_ROSBRIDGE:-9090}" in joined
+    assert "port_open.sh ${PORT_API:-9180}" in joined
+    assert "[l]ucy-api" in joined
     # `[c]onfig_pipeline_node` — the bracket keeps pgrep from matching itself.
     assert "onfig_pipeline_node" in joined
     assert stages[-1] == {"supervisor_state": "${LUCY_CONTROL_STATE_FILE}"}

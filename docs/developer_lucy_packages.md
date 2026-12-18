@@ -208,6 +208,7 @@ Calibration and the active hardware config live in `~/.local/share/lucy/robots/<
 | `DEV` | unset | `true`: developer install |
 | `PORT_CONTROL_PANEL` | `4004` (+ instance number) | Host port of the control panel |
 | `PORT_ROSBRIDGE` | `9090` | rosbridge WebSocket |
+| `PORT_API` | `9180` (+ instance number) | Universal API (lucy_api), proxied by Vite at `/api` |
 | `LUCY_ROBOT_PACKAGE` | see above | Robot package for the `pixi run` tasks |
 | `LUCY_NIX_GL` | `auto` | `0` skips the host GL prepend (**breaks Gazebo on NixOS**) |
 | `LUCY_NIX_GL_WRAPPER` | auto | `nixGLIntel`, `nixGLDefault` or `nixGL` |
