@@ -7,11 +7,20 @@ use lucy_api::routes::RouteTable;
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let port = std::env::var("LUCY_API_PORT").unwrap_or_else(|_| "9180".into());
     let listener = tokio::net::TcpListener::bind(format!("127.0.0.1:{port}")).await?;
+    let routes = Arc::new(route_table());
     #[cfg(feature = "ros")]
-    let link = lucy_api::ros_link::start()?;
+    let app = {
+        let ros = lucy_api::ros_link::start()?;
+        let bridge = lucy_api::bridge::BridgeState {
+            node: ros.node,
+            routes: routes.clone(),
+            link: ros.link.clone(),
+        };
+        lucy_api::router(ros.link).merge(lucy_api::bridge::router(bridge))
+    };
     #[cfg(not(feature = "ros"))]
-    let link = lucy_api::loopback::loopback();
-    let app = lucy_api::router(link).merge(lucy_api::routes::router(Arc::new(route_table())));
+    let app = lucy_api::router(lucy_api::loopback::loopback());
+    let app = app.merge(lucy_api::routes::router(routes));
     Ok(axum::serve(listener, app).await?)
 }
 
