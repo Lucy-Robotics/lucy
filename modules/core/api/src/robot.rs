@@ -5,6 +5,7 @@ use parking_lot::Mutex;
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
 
 use crate::frame::JointFrame;
+use crate::mesh::MeshRequest;
 
 pub struct Target {
     pub client_id: String,
@@ -33,11 +34,18 @@ pub struct RobotLink {
     pub active_client: watch::Sender<String>,
     pub clients: Arc<Mutex<BTreeSet<String>>>,
     pub requests: mpsc::UnboundedSender<Request>,
+    pub meshes: mpsc::UnboundedSender<MeshRequest>,
+}
+
+pub struct LinkRequests {
+    pub control: mpsc::UnboundedReceiver<Request>,
+    pub meshes: mpsc::UnboundedReceiver<MeshRequest>,
 }
 
 impl RobotLink {
-    pub fn new() -> (Self, mpsc::UnboundedReceiver<Request>) {
-        let (requests, receiver) = mpsc::unbounded_channel();
+    pub fn new() -> (Self, LinkRequests) {
+        let (requests, control) = mpsc::unbounded_channel();
+        let (meshes, mesh_requests) = mpsc::unbounded_channel();
         let link = Self {
             targets: watch::channel(None).0,
             states: broadcast::channel(16).0,
@@ -45,8 +53,13 @@ impl RobotLink {
             active_client: watch::channel(String::new()).0,
             clients: Arc::default(),
             requests,
+            meshes,
         };
-        (link, receiver)
+        let pending = LinkRequests {
+            control,
+            meshes: mesh_requests,
+        };
+        (link, pending)
     }
 
     pub fn is_active(&self, client_id: &str) -> bool {
