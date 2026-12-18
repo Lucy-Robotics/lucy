@@ -6,6 +6,7 @@ pub mod mesh_route;
 pub mod robot;
 #[cfg(feature = "ros")]
 pub mod ros_link;
+pub mod routes;
 mod stream;
 
 use axum::routing::get;
