@@ -7,16 +7,17 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import ROSLIB from 'roslib';
 import type { ControlPage, PanelModule } from '@panel/features/panelModules.ts';
 import { MovableModal } from '@panel/Components/MovableModal.tsx';
+import { RobotStream } from '@panel/Services/api/robotStream.ts';
 import { RosService } from '@panel/Services/ros/ros.service.ts';
 import { subscribeTopic } from '@panel/Services/ros/subscribeTopic.ts';
 import { LeaderBody, LeaderHeader } from './LeaderWindow.tsx';
 import { buildLeaderLook } from './leaderLook.ts';
 import { createPoseStore, railItem, type LeaderStatus } from './railItem.tsx';
-import { FOLLOW_STEP_MS, poseGap, softStartStepMs } from './softStart.ts';
 
 const STATUS_TOPIC = '/lucy/teleop_leader/status';
 const JOINTS_TOPIC = '/lucy/teleop_leader/joints';
 const ENABLE_SERVICE = '/lucy/teleop_leader/enable';
+const DELEGATION = 'teleop_leader';
 
 
 function useTopic<T>(
@@ -41,11 +42,9 @@ function setNodeEnabled(enabled: boolean) {
         .callService(new ROSLIB.ServiceRequest({ data: enabled }), () => {}, () => {});
 }
 
-function useWindow({ isSending, joints, publishPose }: ControlPage) {
+function useWindow({ isSending }: ControlPage) {
     const [status, setStatus] = useState<LeaderStatus | null>(null);
     const [open, setOpen] = useState(false);
-    const streamFrom = useRef(0);
-    const softStarting = useRef(true);
     const poseStore = useMemo(createPoseStore, []);
     const [hasPose, setHasPose] = useState(false);
 
@@ -58,28 +57,26 @@ function useWindow({ isSending, joints, publishPose }: ControlPage) {
     }, true);
 
     const following = open && isSending && !!status?.reading;
+    const [delegated, setDelegated] = useState(false);
 
     useTopic<{ name: string[]; position: number[] }>(JOINTS_TOPIC, 'sensor_msgs/msg/JointState', open, (msg) => {
-        const next = Object.fromEntries(msg.name.map((name, i) => [name, msg.position[i]]));
-        poseStore.set(next);
+        poseStore.set(Object.fromEntries(msg.name.map((name, i) => [name, msg.position[i]])));
         if (!hasPose) setHasPose(true);
-        if (!following) {
-            streamFrom.current = 0;
-            softStarting.current = true;
-            return;
-        }
-        const now = performance.now();
-        if (streamFrom.current === 0) streamFrom.current = now;
-        if (softStarting.current) {
-            // Aim at the leader's live pose at a capped speed, so a leader that moved meanwhile never makes a jump.
-            const measured = Object.fromEntries(joints.map((j) => [j.name, j.actualValue]));
-            const stepMs = softStartStepMs(now - streamFrom.current, poseGap(next, measured));
-            softStarting.current = stepMs > FOLLOW_STEP_MS;
-            publishPose(next, stepMs);
-        } else {
-            publishPose(next, FOLLOW_STEP_MS);
-        }
     });
+
+    useEffect(() => {
+        if (!following) return;
+        const stream = RobotStream.getInstance();
+        let active = true;
+        void stream.delegate(DELEGATION).then((reply) => {
+            if (active) setDelegated(reply?.delegate === DELEGATION);
+        });
+        return () => {
+            active = false;
+            setDelegated(false);
+            void stream.delegate(null);
+        };
+    }, [following]);
 
     // Open once, when Lucy finds a leader arm plugged in; closing it afterwards stays closed.
     const autoOpened = useRef(false);
@@ -99,7 +96,7 @@ function useWindow({ isSending, joints, publishPose }: ControlPage) {
 
     return {
         railItem: railItem(status, open, () => setOpen((v) => !v)),
-        drivingReason: following ? 'The leader arm is moving the robot: close Leader to use the sliders' : undefined,
+        drivingReason: delegated ? 'The leader arm is moving the robot: close Leader to use the sliders' : undefined,
         window: (
             <MovableModal
                 modalName="LEADER"

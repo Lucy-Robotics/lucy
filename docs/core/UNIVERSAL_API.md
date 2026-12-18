@@ -47,6 +47,11 @@ type = "lucy_msgs/action/ConfigurePipeline"
 kind = "video"                # a binary transport lucy_api implements: joints, video
 name = "*"
 type = "sensor_msgs/msg/CompressedImage"
+
+[[api.delegate]]
+name = "teleop_leader"        # the client in control can hand its targets to this node
+targets = "/lucy/teleop_leader/targets"
+follow = "/lucy/teleop_leader/follow"
 ```
 
 Topics, services and actions travel as JSON on `WS /ros`, in the JSON protocol roslib speaks, so ROSLIB works unchanged.
@@ -70,6 +75,11 @@ Each WebSocket is a client of `client_registry_node`: the API sends its heartbea
 2. The text message `acquire` (or `release`) goes through `/lucy/control`; the reply is
    `{"active_client": "...", "refused": "<reason, empty when granted>"}`.
 3. Targets reach ROS only from the active client. The others are dropped, as are frames holding NaN or infinity.
+4. `delegate <name>` hands the client's targets to a node a module declares in `[[api.delegate]]`, and `undelegate`
+   takes them back; the reply is `{"delegate": "<name, empty when refused>", "refused": "..."}`. Only the client in
+   control can delegate. `lucy_api` calls the node's `follow` service (`std_srvs/srv/SetBool`) with `true`, then
+   forwards each `JointTrajectory` the node publishes on `targets` as that client's target. A release, a lost control
+   or a closed socket ends the delegation: the forwarding stops first, then `follow` is called with `false`.
 
 Targets go to every active `JointTrajectoryController` listed by `/controller_manager/list_controllers`, one `JointTrajectory` point each.
 

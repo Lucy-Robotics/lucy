@@ -164,6 +164,11 @@ type = "std_srvs/srv/SetBool"
 kind = "video"
 name = "*"
 type = "sensor_msgs/msg/CompressedImage"
+
+[[api.delegate]]
+name = "teleop"
+targets = "/teleop/targets"
+follow = "/teleop/follow"
 """
 
 
@@ -179,6 +184,7 @@ def test_a_module_api_routes_reach_modules_json(tmp_path):
     ]
     assert api["service"] == [{"name": "/teleop/enable", "type": "std_srvs/srv/SetBool"}]
     assert api["stream"] == [{"kind": "video", "name": "*", "type": "sensor_msgs/msg/CompressedImage"}]
+    assert api["delegate"] == [{"name": "teleop", "targets": "/teleop/targets", "follow": "/teleop/follow"}]
 
 
 @pytest.mark.parametrize(("route", "message"), [
@@ -188,6 +194,7 @@ def test_a_module_api_routes_reach_modules_json(tmp_path):
     ('[[api.topic]]\nname = "/a"\ntype = "x/msg/Y"\naccess = "publish"\ncontrol = "yes"\n', "has"),
     ('[[api.parameter]]\nname = "/a"\n', "holds only"),
     ('[api]\ntopic = ["/a"]\n', "is a table"),
+    ('[[api.delegate]]\nname = "a"\ntargets = "/a/targets"\n', "has"),
 ])
 def test_a_malformed_api_route_names_its_manifest(tmp_path, route, message):
     gen = _fixture_module()
