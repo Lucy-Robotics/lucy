@@ -60,10 +60,9 @@ fn target(seq: u32) -> Message {
 #[tokio::test]
 async fn acquiring_control_makes_the_client_active() {
     let (mut socket, client_id) = connect(&spawn_api().await).await;
-    assert_eq!(
-        acquire(&mut socket).await["active_client"],
-        client_id.as_str()
-    );
+    let reply = acquire(&mut socket).await;
+    assert_eq!(reply["active_client"], client_id.as_str());
+    assert_eq!(reply["refused"], "");
 }
 
 #[tokio::test]

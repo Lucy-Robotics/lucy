@@ -8,9 +8,10 @@ use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::oneshot;
 
 use crate::frame::JointFrame;
-use crate::robot::{Request, RobotLink, Target};
+use crate::robot::{ControlReply, Request, RobotLink, Target};
 
 static NEXT_CLIENT: AtomicU32 = AtomicU32::new(1);
+const NO_ROBOT: &str = "the robot link is not running";
 
 pub async fn robot_stream(ws: WebSocketUpgrade, State(link): State<RobotLink>) -> Response {
     ws.on_upgrade(move |socket| serve(socket, link))
@@ -39,8 +40,8 @@ async fn relay(socket: &mut WebSocket, link: &RobotLink, client_id: &str) {
                 }
                 Some(Ok(Message::Text(text))) => {
                     let Some(acquire) = control_command(&text) else { continue };
-                    let active = request_control(link, client_id, acquire).await;
-                    let reply = json!({ "active_client": active }).to_string();
+                    let answer = request_control(link, client_id, acquire).await;
+                    let reply = json!({ "active_client": answer.active_client, "refused": answer.refused }).to_string();
                     if socket.send(Message::Text(reply.into())).await.is_err() {
                         return;
                     }
@@ -69,15 +70,19 @@ fn control_command(text: &str) -> Option<bool> {
     }
 }
 
-async fn request_control(link: &RobotLink, client_id: &str, acquire: bool) -> String {
+async fn request_control(link: &RobotLink, client_id: &str, acquire: bool) -> ControlReply {
     let (reply, answer) = oneshot::channel();
     let request = Request::Control {
         client_id: client_id.to_owned(),
         acquire,
         reply,
     };
+    let unanswered = || ControlReply {
+        active_client: String::new(),
+        refused: NO_ROBOT.into(),
+    };
     if link.requests.send(request).is_err() {
-        return String::new();
+        return unanswered();
     }
-    answer.await.unwrap_or_default()
+    answer.await.unwrap_or_else(|_| unanswered())
 }
