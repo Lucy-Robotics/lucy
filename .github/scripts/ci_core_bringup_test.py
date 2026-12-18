@@ -23,7 +23,7 @@ WS = ROOT  # import root of the launcher package
 TMUX_SESSION = os.environ.get("LUCY_TMUX_SESSION", "lucy_ws_0")
 
 BRINGUP_TIMEOUT_S = float(os.environ.get("LUCY_CI_BRINGUP_TIMEOUT", "300"))
-ROSBRIDGE_PORT = int(os.environ.get("PORT_ROSBRIDGE", "9090"))
+API_PORT = int(os.environ.get("PORT_API", "9180"))
 GRAPH_SETTLE_S = 20.0
 CONTROLLER_TIMEOUT_S = 180.0
 
@@ -98,16 +98,16 @@ def wait_for_bringup(node) -> None:
     deadline = time.time() + BRINGUP_TIMEOUT_S
     saw_port = False
     while time.time() < deadline:
-        if not saw_port and port_open(ROSBRIDGE_PORT):
+        if not saw_port and port_open(API_PORT):
             saw_port = True
-            log(f"rosbridge listening on {ROSBRIDGE_PORT}")
+            log(f"lucy_api listening on {API_PORT}")
         if saw_port and node.count_publishers("/robot_description") > 0:
             log("/robot_description has a publisher")
             return
         time.sleep(2.0)
     raise CheckFailed(
         f"core did not come up within {BRINGUP_TIMEOUT_S:.0f}s "
-        f"(rosbridge port open={saw_port})"
+        f"(lucy_api port open={saw_port})"
     )
 
 
@@ -256,13 +256,13 @@ def check_controllers_active() -> None:
 
 
 def check_urdf_reaches_a_websocket_client() -> None:
-    """The control panel's own path: rosbridge, not DDS."""
+    """The control panel's own path: lucy_api's /ros, not DDS."""
     import asyncio
 
     from tornado.websocket import websocket_connect
 
     async def fetch() -> str | None:
-        conn = await websocket_connect(f"ws://127.0.0.1:{ROSBRIDGE_PORT}")
+        conn = await websocket_connect(f"ws://127.0.0.1:{API_PORT}/ros")
         await conn.write_message(json.dumps({
             "op": "subscribe",
             "topic": "/robot_description",
@@ -284,10 +284,10 @@ def check_urdf_reaches_a_websocket_client() -> None:
     data = asyncio.run(fetch())
     if not data:
         raise CheckFailed(
-            "rosbridge accepted the /robot_description subscription but delivered "
+            "lucy_api accepted the /robot_description subscription but delivered "
             "no URDF -- this is what the 3D viewer sees as 'No URDF received'"
         )
-    log(f"URDF reached a websocket client through rosbridge ({len(data)} bytes)")
+    log(f"URDF reached a websocket client through lucy_api ({len(data)} bytes)")
 
 
 def main() -> int:
