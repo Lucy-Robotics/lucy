@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blockingChecks, calibrationBlocked, controlUnavailableReason } from '../src/features/hardwareConfiguration/calibration/calibrationGate.ts';
+import { armUnreachable, blockingChecks, calibrationBlocked, controlUnavailableReason, portLost } from '../src/features/hardwareConfiguration/calibration/calibrationGate.ts';
 import type { HealthCheck } from '../src/features/hardwareConfiguration/calibration/calibrationModel.ts';
 
 const check = (id: string, ok: boolean, required = true): HealthCheck => ({ id, required, ok, label: id });
@@ -53,4 +53,20 @@ test('Take control is unavailable while the calibration refuses the follower', (
     assert.equal(controlUnavailableReason('', identity('simulated', true)), '');
     assert.equal(controlUnavailableReason('', identity('unsupported', false)), '');
     assert.equal(controlUnavailableReason('', null), '');
+});
+
+test('a lost USB port is offered Find port, a dead bus is unreachable but keeps its port', () => {
+    const identity = (state: string) => ({
+        state, adapter_serial: '', matched_config: '', config_active: false, control_allowed: false, message: '',
+    });
+    for (const state of ['no_adapter', 'selected_missing', 'open_failed', 'unreachable']) {
+        assert.equal(portLost(identity(state)), true, state);
+        assert.equal(armUnreachable(identity(state)), true, state);
+    }
+    assert.equal(portLost(identity('bus_dead')), false);
+    assert.equal(armUnreachable(identity('bus_dead')), true);
+    for (const state of ['ambiguous', 'no_binding', 'offsets_differ', 'match']) {
+        assert.equal(armUnreachable(identity(state)), false, state);
+    }
+    assert.equal(armUnreachable(null), false);
 });

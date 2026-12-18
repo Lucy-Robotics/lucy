@@ -12,7 +12,7 @@ import React, {
     useMemo,
 } from 'react';
 import { FollowerCalibrationBadge } from '../features/hardwareConfiguration/calibration/FollowerCalibrationBadge.tsx';
-import { controlUnavailableReason } from '../features/hardwareConfiguration/calibration/calibrationGate.ts';
+import { armUnreachable, controlUnavailableReason } from '../features/hardwareConfiguration/calibration/calibrationGate.ts';
 import { useCalibrationIdentity } from '../features/hardwareConfiguration/calibration/useFollowerArm.ts';
 import { Typography, Space, Button, Alert, Spin, Grid, message } from 'antd';
 import {
@@ -196,6 +196,7 @@ export const RobotControlPanel: React.FC = () => {
     );
     const calibrationIdentity = useCalibrationIdentity();
     const unavailableReason = controlUnavailableReason(blockedReason, calibrationIdentity);
+    const hudBlockedReason = serverRobotPackage && armUnreachable(calibrationIdentity) ? '' : blockedReason;
     const motorOverheat = useMotorOverheatGuard(isConnected, isSending, controllerConfigsFromActive);
     const trippedJointsRef = useRef(motorOverheat.trippedJoints);
     trippedJointsRef.current = motorOverheat.trippedJoints;
@@ -730,9 +731,9 @@ export const RobotControlPanel: React.FC = () => {
                 : null}
             hudCenter={(
                 <>
-                    {blockedReason !== '' && (
+                    {hudBlockedReason !== '' && (
                         <div className="chamfer-box no-servo-power" role="alert">
-                            {blockedReason.charAt(0).toUpperCase() + blockedReason.slice(1)}
+                            {hudBlockedReason.charAt(0).toUpperCase() + hudBlockedReason.slice(1)}
                         </div>
                     )}
                     {serverRobotPackage && <FollowerCalibrationBadge robotPackage={serverRobotPackage} />}

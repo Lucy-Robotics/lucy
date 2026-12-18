@@ -20,6 +20,16 @@ export function calibrationBlocked(phase: CalibrationPhase, health: HealthCheck[
     return health.length === 0 || blockingChecks(phase, health).length > 0;
 }
 
+const PORT_LOST_STATES: ReadonlySet<string> = new Set(['no_adapter', 'selected_missing', 'open_failed', 'unreachable']);
+
+export function portLost(identity: HardwareIdentity | null): boolean {
+    return identity !== null && PORT_LOST_STATES.has(identity.state);
+}
+
+export function armUnreachable(identity: HardwareIdentity | null): boolean {
+    return portLost(identity) || identity?.state === 'bus_dead';
+}
+
 export function controlUnavailableReason(blockedReason: string, identity: HardwareIdentity | null): string {
     if (blockedReason) return blockedReason;
     if (identity && !identity.control_allowed && identity.state !== 'unsupported') return identity.message || identity.state;
