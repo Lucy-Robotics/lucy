@@ -41,6 +41,8 @@ ros-jazzy-rclpy = ">=7.1.11,<8"
 build = { depends-on = ["ros-build", "panel-build"] }
 # Written before ros-build so its cache sees the current module selection.
 colcon-defaults = "python installer/module_selection.py colcon-defaults"
+# Cargo for lucy_api and the host firmwares, in the Pixi env.
+rust-setup = "python installer/rust_toolchain.py"
 
 [feature.build.target.unix.tasks]
 ros-build = { cmd = "python installer/colcon_prune_stale.py && (colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev || colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev) && bash installer/macos/link_workspace_libs.sh", inputs = ["modules", "build/lucy_colcon_defaults.yaml"], env = { COLCON_DEFAULTS_FILE = "build/lucy_colcon_defaults.yaml" }, depends-on = ["colcon-defaults"] }

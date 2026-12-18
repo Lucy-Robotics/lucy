@@ -17,9 +17,7 @@ if(WIN32 AND DEFINED ENV{CONDA_PREFIX} AND EXISTS "$ENV{CONDA_PREFIX}/Library/bi
 endif()
 find_program(CARGO_EXECUTABLE cargo HINTS ${hints})
 if(NOT CARGO_EXECUTABLE)
-  message(WARNING "lucy_api not built: cargo not found. Run 'pixi run firmware-setup', then rebuild.")
-  ament_package()
-  return()
+  message(FATAL_ERROR "lucy_api needs cargo: run 'pixi run rust-setup', then rebuild.")
 endif()
 
 set(target_dir ${CMAKE_BINARY_DIR}/cargo)
@@ -33,6 +31,6 @@ if(WIN32)
 else()
   set(executable lucy-api)
 endif()
-install(PROGRAMS ${target_dir}/release/${executable} DESTINATION lib/${PROJECT_NAME} OPTIONAL)
+install(PROGRAMS ${target_dir}/release/${executable} DESTINATION lib/${PROJECT_NAME})
 
 ament_package()

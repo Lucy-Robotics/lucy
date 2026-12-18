@@ -2,6 +2,8 @@ import time
 
 from lucy_config_pipeline.core.control_arbitration import ARM_NOT_ANSWERING
 from lucy_config_pipeline.core.control_arbitration import NO_SERVO_POWER
+from lucy_config_pipeline.ros.client_registry_node import API_SOCKET_COUNT_TOPIC
+from lucy_config_pipeline.ros.client_registry_node import BRIDGE_CLIENT_COUNT_TOPIC
 from lucy_config_pipeline.ros.client_registry_node import ClientRegistryNode
 from lucy_config_pipeline.ros.client_registry_node import DYNAMIC_JOINT_STATES_TOPIC
 from lucy_config_pipeline.ros.client_registry_node import SOCKET_DROP_GRACE_S
@@ -136,15 +138,22 @@ class TestClientRegistryNode:
     def test_socket_drop_removes_only_the_client_that_stopped_beating(self, node):
         node._on_heartbeat(String(data="cp_closed"))
         node._on_heartbeat(String(data="cp_open"))
-        node._on_bridge_client_count(Int32(data=2))
-        node._on_bridge_client_count(Int32(data=1))
+        node._on_socket_count(API_SOCKET_COUNT_TOPIC, Int32(data=2))
+        node._on_socket_count(API_SOCKET_COUNT_TOPIC, Int32(data=1))
         self._spin_past_grace(node, ["cp_open"])
         assert "cp_closed" not in node._last_seen
         assert "cp_open" in node._last_seen
 
-    def test_first_bridge_count_is_not_a_drop(self, node):
+    def test_each_socket_count_source_is_compared_with_itself(self, node):
         node._on_heartbeat(String(data="cp_quiet"))
-        node._on_bridge_client_count(Int32(data=0))
+        node._on_socket_count(BRIDGE_CLIENT_COUNT_TOPIC, Int32(data=3))
+        node._on_socket_count(API_SOCKET_COUNT_TOPIC, Int32(data=1))
+        self._spin_past_grace(node, [])
+        assert "cp_quiet" in node._last_seen
+
+    def test_first_socket_count_is_not_a_drop(self, node):
+        node._on_heartbeat(String(data="cp_quiet"))
+        node._on_socket_count(API_SOCKET_COUNT_TOPIC, Int32(data=0))
         self._spin_past_grace(node, [])
         assert "cp_quiet" in node._last_seen
 
