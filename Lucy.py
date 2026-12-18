@@ -56,7 +56,7 @@ def set_dev_mode(is_enabled):
             f.write(f"DEV={str(is_enabled).lower()}\n")
 
 PIXI_TASKS = (
-    ("pixi run core", "robot stack + rosbridge on 9090"),
+    ("pixi run core", "robot stack + Universal API on 9180"),
     ("pixi run control-panel", "web UI on http://localhost:4004"),
     ("pixi run rviz", "optional viewer, lucy add ros_gui"),
 )

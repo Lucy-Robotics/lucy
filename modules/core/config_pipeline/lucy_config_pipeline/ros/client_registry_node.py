@@ -3,7 +3,7 @@ Transport-agnostic client presence and control arbitration.
 
 See lucy_cli/developer.md for the protocol. Clients register by heart-beating
 their id; this node is the single writer of the connected-client count and the
-active controller, so the web panel (rosbridge) and the CLI (DDS) behave alike.
+active controller, so the web panel (lucy_api) and the CLI (DDS) behave alike.
 """
 
 from __future__ import annotations
@@ -37,7 +37,6 @@ from ..core.control_arbitration import decide_control_lock
 
 HEARTBEAT_TOPIC = "/lucy/client_heartbeat"
 GOODBYE_TOPIC = "/lucy/client_goodbye"
-BRIDGE_CLIENT_COUNT_TOPIC = "/client_count"
 API_SOCKET_COUNT_TOPIC = "/lucy/socket_count"
 CLIENT_COUNT_TOPIC = "/lucy/client_count"
 ACTIVE_CLIENT_TOPIC = "/lucy/active_client"
@@ -57,7 +56,7 @@ _LATCHED_QOS = QoSProfile(
     reliability=QoSReliabilityPolicy.RELIABLE,
     durability=QoSDurabilityPolicy.TRANSIENT_LOCAL,
 )
-# Volatile keeps us compatible with rosbridge's default publisher QoS.
+# Volatile keeps us compatible with the web bridge's default publisher QoS.
 _HEARTBEAT_QOS = QoSProfile(
     history=QoSHistoryPolicy.KEEP_LAST,
     depth=10,
@@ -84,7 +83,7 @@ class ClientRegistryNode(Node):
         # While set, nobody can take control: torque must stay off, e.g. with the
         # arm in someone's hands during calibration.
         self._lock_owner: str = ""
-        self._socket_counts: dict[str, int] = {}
+        self._socket_count: int | None = None
         self._servo_powered = True
         self._arm_answering = True
         self._blocked_reason = ""
@@ -108,13 +107,9 @@ class ClientRegistryNode(Node):
         self.create_subscription(
             String, GOODBYE_TOPIC, self._on_goodbye, _HEARTBEAT_QOS
         )
-        for topic in (BRIDGE_CLIENT_COUNT_TOPIC, API_SOCKET_COUNT_TOPIC):
-            self.create_subscription(
-                Int32,
-                topic,
-                lambda msg, source=topic: self._on_socket_count(source, msg),
-                _LATCHED_QOS,
-            )
+        self.create_subscription(
+            Int32, API_SOCKET_COUNT_TOPIC, self._on_socket_count, _LATCHED_QOS
+        )
         if hardware:
             self.create_subscription(
                 DynamicJointState,
@@ -162,10 +157,9 @@ class ClientRegistryNode(Node):
         self._publish_count()
         self._publish_active()
 
-    def _on_socket_count(self, source: str, msg: Int32) -> None:
-        previous = self._socket_counts.get(source)
-        dropped = previous is not None and msg.data < previous
-        self._socket_counts[source] = msg.data
+    def _on_socket_count(self, msg: Int32) -> None:
+        dropped = self._socket_count is not None and msg.data < self._socket_count
+        self._socket_count = msg.data
         if not dropped:
             return
         dropped_at = time.monotonic()
@@ -234,7 +228,7 @@ class ClientRegistryNode(Node):
     def _on_tick(self) -> None:
         self._reload_min_volts()
         self._drop_silent_since(time.monotonic() - CLIENT_TTL_S, "expired")
-        # Republish so volatile subscribers (web via rosbridge) converge without a
+        # Republish so volatile subscribers (web via lucy_api) converge without a
         # dedicated query; subscribers dedupe by value.
         self._publish_count()
         self._publish_blocked()

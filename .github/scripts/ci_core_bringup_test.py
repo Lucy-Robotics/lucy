@@ -257,31 +257,27 @@ def check_controllers_active() -> None:
 
 def check_urdf_reaches_a_websocket_client() -> None:
     """The control panel's own path: lucy_api's /ros, not DDS."""
-    import asyncio
+    from ci_websocket import WebSocket
 
-    from tornado.websocket import websocket_connect
-
-    async def fetch() -> str | None:
-        conn = await websocket_connect(f"ws://127.0.0.1:{API_PORT}/ros")
-        await conn.write_message(json.dumps({
+    def fetch() -> str | None:
+        conn = WebSocket("127.0.0.1", API_PORT, "/ros", timeout=30.0)
+        conn.send_text(json.dumps({
             "op": "subscribe",
             "topic": "/robot_description",
             "type": "std_msgs/msg/String",
         }))
         try:
-            while True:
-                raw = await asyncio.wait_for(conn.read_message(), timeout=30.0)
-                if raw is None:
-                    return None
+            while (raw := conn.receive_text()) is not None:
                 msg = json.loads(raw)
                 if msg.get("topic") == "/robot_description":
                     return msg.get("msg", {}).get("data")
-        except asyncio.TimeoutError:
+            return None
+        except (TimeoutError, ConnectionError):
             return None
         finally:
             conn.close()
 
-    data = asyncio.run(fetch())
+    data = fetch()
     if not data:
         raise CheckFailed(
             "lucy_api accepted the /robot_description subscription but delivered "

@@ -28,7 +28,7 @@ def run():
             "The launcher TUI is not supported on Windows yet.\n"
             "\n"
             "Run the workspace with Pixi instead:\n"
-            "  pixi run core            robot stack (rosbridge on port 9090)\n"
+            "  pixi run core            robot stack (Universal API on port 9180)\n"
             "  pixi run control-panel   web UI on http://localhost:4004\n"
             "  pixi run gazebo          stack with Gazebo\n"
             "  pixi run rviz            stack with RViz\n",

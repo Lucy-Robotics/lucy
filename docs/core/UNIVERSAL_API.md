@@ -1,7 +1,7 @@
 # Universal API
 
 `modules/core/api` (`lucy-api`, Rust) is the first step of the Universal API that replaces rosbridge
-([wp/114](https://projects.lucy-robotics.com/wp/114)). `web_ros_api.launch.py` starts it beside rosbridge on
+([wp/114](https://projects.lucy-robotics.com/wp/114)). `web_ros_api.launch.py` starts it once `/config/get` exists, on
 `127.0.0.1`, port `PORT_API` (9180, plus the instance number), so each instance has its own. The control panel's
 Vite server proxies it at `/api`, for instance `ws://<panel>/api/robot/stream`.
 

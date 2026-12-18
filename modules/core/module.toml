@@ -4,7 +4,6 @@
 ros2-distro-mutex = ">=0.21,<0.22"
 ros-jazzy-ros-core = "*"
 ros-jazzy-robot-state-publisher = "*"
-ros-jazzy-rosbridge-suite = "*"
 ros-jazzy-ros2-control = "*"
 ros-jazzy-joint-trajectory-controller = "*"
 ros-jazzy-joint-state-broadcaster = "*"
