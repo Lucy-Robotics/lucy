@@ -19,6 +19,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 from ament_index_python.packages import get_package_prefix
@@ -43,19 +44,21 @@ def lucy_api_executable() -> Path | None:
         prefix = Path(get_package_prefix("lucy_api"))
     except PackageNotFoundError:
         return None
-    executable = prefix / "lib" / "lucy_api" / "lucy-api"
+    name = "lucy-api.exe" if sys.platform == "win32" else "lucy-api"
+    executable = prefix / "lib" / "lucy_api" / name
     return executable if executable.exists() else None
 
 
 def start_lucy_api(_context):
-    if lucy_api_executable() is None:
+    executable = lucy_api_executable()
+    if executable is None:
         return [LogInfo(msg="lucy_api: not installed, the Universal API is off")]
     port = lucy_api_port(os.environ)
     return [
         LogInfo(msg=f"lucy_api: listening on 127.0.0.1:{port}"),
         Node(
             package="lucy_api",
-            executable="lucy-api",
+            executable=executable.name,
             output="screen",
             additional_env={"LUCY_API_PORT": str(port)},
         ),

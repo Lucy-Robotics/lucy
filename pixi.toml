@@ -170,6 +170,8 @@ env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFL
 
 [feature.core.target.win-64.dependencies]
 libblas = { version = "*", build = "*openblas" }
+# r2r (lucy_api) generates its bindings with bindgen, which loads libclang.dll.
+libclang = "22.*"
 # Stands in for joint_state_broadcaster when no controller publishes /joint_states.
 # joint_state_publisher supplies it from the URDF (viewer only, not driveable).
 ros-jazzy-joint-state-publisher = "*"
