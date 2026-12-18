@@ -49,3 +49,18 @@ def test_the_api_stays_off_when_lucy_api_is_not_installed(mod, monkeypatch):
     monkeypatch.setattr(mod, "lucy_api_executable", lambda: None)
     actions = mod.start_lucy_api(None)
     assert [type(a).__name__ for a in actions] == ["LogInfo"]
+
+
+@pytest.mark.parametrize(
+    "platform, name", [("win32", "lucy-api.exe"), ("linux", "lucy-api")]
+)
+def test_the_api_starts_the_executable_of_the_platform(
+    mod, monkeypatch, tmp_path, platform, name
+):
+    (tmp_path / "lib" / "lucy_api").mkdir(parents=True)
+    (tmp_path / "lib" / "lucy_api" / name).touch()
+    monkeypatch.setattr(mod.sys, "platform", platform)
+    monkeypatch.setattr(mod, "get_package_prefix", lambda _package: str(tmp_path))
+    assert mod.lucy_api_executable() == tmp_path / "lib" / "lucy_api" / name
+    node = mod.start_lucy_api(None)[1]
+    assert node.node_executable == name
