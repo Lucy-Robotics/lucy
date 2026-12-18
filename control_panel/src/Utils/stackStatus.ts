@@ -18,8 +18,8 @@ export interface StackStatus {
 
 export const CORE_STAGES = [
     'Activating environment',
-    'Starting Rosbridge',
-    'Opening Rosbridge port',
+    'Starting the Universal API',
+    'Opening the API port',
     'Starting config services',
     'Starting control supervisor',
     'Building robot model',
@@ -46,7 +46,7 @@ export function parseStackStatus(json: unknown): StackStatus | null {
     }
 }
 
-export const STAGES_BEFORE_BRIDGE = CORE_STAGES.indexOf('Opening Rosbridge port') + 1;
+export const STAGES_BEFORE_BRIDGE = CORE_STAGES.indexOf('Opening the API port') + 1;
 
 export interface PanelProgress {
     titles: string[];

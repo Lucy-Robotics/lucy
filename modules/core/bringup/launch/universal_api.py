@@ -27,16 +27,12 @@ from ament_index_python.packages import PackageNotFoundError
 from launch.actions import LogInfo
 from launch_ros.actions import Node
 
-API_PORT_OFFSET = 90
-DEFAULT_ROSBRIDGE_PORT = 9090
+DEFAULT_API_PORT = 9180
 
 
 def lucy_api_port(environ) -> int:
-    explicit = environ.get("LUCY_API_PORT", "").strip()
-    if explicit:
-        return int(explicit)
-    rosbridge = environ.get("PORT_ROSBRIDGE", "").strip()
-    return (int(rosbridge) if rosbridge else DEFAULT_ROSBRIDGE_PORT) + API_PORT_OFFSET
+    explicit = environ.get("PORT_API", "").strip()
+    return int(explicit) if explicit else DEFAULT_API_PORT
 
 
 def lucy_api_executable() -> Path | None:
@@ -60,6 +56,6 @@ def start_lucy_api(_context):
             package="lucy_api",
             executable=executable.name,
             output="screen",
-            additional_env={"LUCY_API_PORT": str(port)},
+            additional_env={"PORT_API": str(port)},
         ),
     ]
