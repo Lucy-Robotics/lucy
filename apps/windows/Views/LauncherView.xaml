@@ -200,7 +200,7 @@
             </Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Center">
                 <TextBlock Style="{StaticResource TitleText}" FontSize="22">
-                    <Run Text="&gt; " Foreground="{StaticResource HighlightBrush}" /><Run Text="Lucy Control Center" />
+                    <Run Text="&gt; " Foreground="{StaticResource HighlightBrush}" /><Run Text="Lucy Launch Screen" />
                 </TextBlock>
                 <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
                     <TextBlock Text="WORKSPACE " FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />

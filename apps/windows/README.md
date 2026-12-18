@@ -1,6 +1,6 @@
 # Lucy for Windows
 
-`Lucy.exe` **installs** Lucy and then becomes its **launcher**, the Windows counterpart of `Lucy.py` and its Control Center TUI. [Velopack](https://velopack.io) installs and updates Lucy.exe itself.
+`Lucy.exe` **installs** Lucy and then becomes its **launcher**, the Windows counterpart of `Lucy.py` and its Launch Screen TUI. [Velopack](https://velopack.io) installs and updates Lucy.exe itself.
 
 ## Usage
 
@@ -20,7 +20,7 @@ The `lucy-exe-dev` pre-release holds `LucyRobotics.Lucy-dev-Setup.exe`, rebuilt 
 If an install is interrupted, the next start offers to **resume** it. Cancelling stops every process the installer started.
 
 ### Afterwards: launcher
-This is the same Control Center as the Linux TUI, driven by the workspace's own files:
+This is the same Launch Screen as the Linux TUI, driven by the workspace's own files:
 - `launcher/config/launcher_config.json` (or `.json.local`): packages, dependencies, conflicts, readiness stages
 - `.lucy_launcher_state.json` / `.lucy_launcher_modifiers.json`: the selection is shared with the TUI
 - `.env` at the repo root: `DEV=` (developer install) plus variables passed to every process
