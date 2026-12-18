@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -16,15 +16,25 @@ pub struct Resources {
     pub exclusive: Vec<String>,
 }
 
-/// `%a` in a relation field would make two instances of one template share units.
-fn uses_argument_specifier(text: &str) -> bool {
-    let mut chars = text.chars();
+pub const OPTIONAL_MARK: char = '?';
+
+pub fn relation(text: &str) -> (bool, &str) {
+    match text.strip_prefix(OPTIONAL_MARK) {
+        Some(rest) => (true, rest),
+        None => (false, text),
+    }
+}
+
+fn shares_units_across_instances(text: &str) -> bool {
+    let (_, reference) = relation(text);
+    let mut chars = reference.chars();
+    let mut uses_argument = false;
     while let Some(c) = chars.next() {
         if c == '%' && chars.next() == Some('a') {
-            return true;
+            uses_argument = true;
         }
     }
-    false
+    uses_argument && !reference.ends_with("@%i")
 }
 use crate::specifier::{SpecifierError, Specifiers};
 
@@ -66,6 +76,7 @@ pub struct UnitDef {
     pub wants: Vec<UnitName>,
     pub after: Vec<UnitName>,
     pub before: Vec<UnitName>,
+    pub optional: BTreeSet<UnitName>,
     pub restart: RestartPolicy,
     pub restart_sec: Duration,
     pub relaunch: bool,
@@ -94,6 +105,8 @@ pub enum UnitError {
     },
     #[error("{unit}: {message}")]
     Invalid { unit: String, message: String },
+    #[error("{unit} needs module `{module}`, which is not installed")]
+    Unavailable { unit: String, module: String },
     #[error("{unit} refers to {reference}: {source}")]
     Reference {
         unit: String,
@@ -140,10 +153,18 @@ impl UnitDef {
                 .map(|item| expand(item))
                 .collect::<Result<Vec<_>, _>>()
         };
+        let optional = std::cell::RefCell::new(BTreeSet::new());
         let names = |items: &[String]| -> Result<Vec<UnitName>, UnitError> {
-            expand_all(items)?
+            items
                 .iter()
-                .map(|text| UnitName::parse(text).map_err(UnitError::from))
+                .map(|item| {
+                    let (is_optional, reference) = relation(item);
+                    let name = UnitName::parse(&expand(reference)?)?;
+                    if is_optional {
+                        optional.borrow_mut().insert(name.clone());
+                    }
+                    Ok(name)
+                })
                 .collect()
         };
         let invalid = |message: &str| UnitError::Invalid {
@@ -159,9 +180,12 @@ impl UnitDef {
             ("before", &spec.before),
             ("unit", &spec.unit.iter().cloned().collect::<Vec<_>>()),
         ] {
-            if values.iter().any(|value| uses_argument_specifier(value)) {
+            if values
+                .iter()
+                .any(|value| shares_units_across_instances(value))
+            {
                 return Err(invalid(&format!(
-                    "`%a` is not allowed in `{field}`: only `%i` may vary per instance"
+                    "`%a` is not allowed in `{field}` outside a `<...>@%i` reference: only `%i` may vary per instance"
                 )));
             }
         }
@@ -212,6 +236,7 @@ impl UnitDef {
             }
             (None, _) => Resources::default(),
         };
+        let before = names(&spec.before)?;
         let timer = timer(spec, &names, &display)?;
         Ok(UnitDef {
             name: name.clone(),
@@ -223,7 +248,8 @@ impl UnitDef {
             requires,
             wants,
             after,
-            before: names(&spec.before)?,
+            before,
+            optional: optional.take(),
             restart: spec.restart,
             restart_sec: seconds(spec.restart_sec, DEFAULT_RESTART_SEC),
             relaunch: spec.relaunch.unwrap_or(true),

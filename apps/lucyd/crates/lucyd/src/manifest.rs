@@ -1,11 +1,11 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use lucyd_proto::address::catalog_file;
 use serde::Deserialize;
 use thiserror::Error;
 
-use crate::spec::{ManifestUnits, UnitSpec};
+use crate::spec::{ManifestUnits, TagSpec, UnitSpec};
 
 #[derive(Debug, Clone)]
 pub struct ModuleManifest {
@@ -14,6 +14,7 @@ pub struct ModuleManifest {
     pub rel_path: String,
     pub dir: PathBuf,
     pub units: BTreeMap<String, UnitSpec>,
+    pub tags: BTreeMap<String, TagSpec>,
 }
 
 #[derive(Debug, Error)]
@@ -69,6 +70,19 @@ pub fn load_modules(workspace: &Path) -> Result<Vec<ModuleManifest>, ManifestErr
         .collect()
 }
 
+pub fn absent_modules(workspace: &Path) -> Result<BTreeSet<String>, ManifestError> {
+    let catalog: Catalog = read_json(&catalog_file(workspace))?;
+    let Some(installed) = installed_ids(workspace)? else {
+        return Ok(BTreeSet::new());
+    };
+    Ok(catalog
+        .modules
+        .into_iter()
+        .map(|entry| entry.id)
+        .filter(|id| !installed.contains(id))
+        .collect())
+}
+
 fn installed_ids(workspace: &Path) -> Result<Option<Vec<String>>, ManifestError> {
     let path = installed_file(workspace);
     if !path.is_file() {
@@ -95,6 +109,7 @@ fn load_module(workspace: &Path, entry: CatalogEntry) -> Result<ModuleManifest, 
         rel_path,
         dir,
         units: parsed.units,
+        tags: parsed.tags,
     })
 }
 

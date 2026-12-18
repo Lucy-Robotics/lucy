@@ -88,6 +88,8 @@ pub struct UnitSpec {
     pub stop_timeout: Option<f64>,
     pub ready: Option<ReadySpec>,
     pub arg: Option<ArgSpec>,
+    #[serde(default)]
+    pub tags: Vec<String>,
     pub resources: Option<ResourcesSpec>,
     pub unit: Option<String>,
     pub on_active_sec: Option<f64>,
@@ -95,8 +97,26 @@ pub struct UnitSpec {
     pub on_unit_inactive_sec: Option<f64>,
 }
 
+#[derive(Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct TagSpec {
+    #[serde(default)]
+    pub exclusive: bool,
+}
+
+impl UnitSpec {
+    pub fn arg_module_type(&self) -> Option<String> {
+        self.arg
+            .as_ref()
+            .filter(|arg| arg.kind == ArgKind::Module)
+            .and_then(|arg| arg.module_type.clone())
+    }
+}
+
 #[derive(Deserialize, Debug, Default)]
 pub struct ManifestUnits {
     #[serde(default)]
     pub units: BTreeMap<String, UnitSpec>,
+    #[serde(default)]
+    pub tags: BTreeMap<String, TagSpec>,
 }
