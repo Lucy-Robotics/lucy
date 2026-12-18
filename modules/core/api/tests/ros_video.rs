@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
-use futures_util::StreamExt;
+use futures_util::{SinkExt, StreamExt};
 use lucy_api::ros_node::NodeHandle;
 use lucy_api::routes::{RouteTable, StreamRoute};
 use r2r::sensor_msgs::msg::CompressedImage;
@@ -14,7 +14,7 @@ use tokio_tungstenite::tungstenite::{Error, Message};
 
 const CAMERA: &str = "/video_test/camera";
 const FRAME_BYTES: usize = 100_000;
-const BACKLOG_IF_QUEUED: u32 = 50;
+const MAX_IN_FLIGHT: usize = 2;
 
 fn frame(seq: u32) -> Vec<u8> {
     let mut data = vec![0xAB; FRAME_BYTES];
@@ -93,20 +93,24 @@ async fn a_declared_camera_streams_its_latest_frames_as_raw_bytes() {
     let (mut socket, _) = tokio_tungstenite::connect_async(format!("{url}?topic={CAMERA}"))
         .await
         .unwrap();
-    let data = next_frame(&mut socket).await;
-    assert_eq!(data.len(), FRAME_BYTES);
-    assert_eq!(data[4..], frame(0)[4..]);
-
-    tokio::time::sleep(Duration::from_secs(1)).await;
-    let behind = published.load(Ordering::SeqCst);
-    let mut read = 0;
-    while seq_of(&next_frame(&mut socket).await) + 2 < behind {
-        read += 1;
-        assert!(
-            read < BACKLOG_IF_QUEUED / 2,
-            "the stream queued {read} old frames"
-        );
+    for _ in 0..MAX_IN_FLIGHT {
+        let data = next_frame(&mut socket).await;
+        assert_eq!(data.len(), FRAME_BYTES);
+        assert_eq!(data[4..], frame(0)[4..]);
     }
+    let unconfirmed = timeout(Duration::from_secs(1), next_frame(&mut socket)).await;
+    assert!(
+        unconfirmed.is_err(),
+        "a frame came before the others were confirmed"
+    );
+
+    let published_by_now = published.load(Ordering::SeqCst);
+    socket.send(Message::Text("".into())).await.unwrap();
+    let next = seq_of(&next_frame(&mut socket).await);
+    assert!(
+        next + 2 >= published_by_now,
+        "frame {next} came instead of the newest, {published_by_now}"
+    );
 
     api.stop().await;
     camera.stop().await;
