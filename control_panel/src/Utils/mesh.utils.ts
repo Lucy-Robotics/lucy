@@ -33,11 +33,15 @@ export function looksLikeStl(buf: ArrayBuffer): boolean {
  * `zlib_base64` is required for current servers; raw base64 only accepted if
  * the bytes already look like an STL (legacy / mislabeled payloads).
  */
+export function payloadBytes(payload: MeshPayload): Uint8Array {
+    return payload.bytes ?? base64ToUint8Array(payload.data);
+}
+
 export async function decodeStlPayload(payload: MeshPayload): Promise<ArrayBuffer> {
-    const bytes = base64ToUint8Array(payload.data);
+    const bytes = payloadBytes(payload);
     const copy = bytes.slice().buffer;
 
-    if (payload.encoding === 'zlib_base64' || payload.encoding === 'zlib+base64') {
+    if (payload.encoding === 'zlib_base64' || payload.encoding === 'zlib+base64' || payload.encoding === 'zlib') {
         if (typeof DecompressionStream === 'undefined') {
             throw new Error('DecompressionStream is required to decode zlib_base64 STL meshes');
         }

@@ -4,7 +4,7 @@ use crate::robot::{ControlReply, Request, RobotLink};
 
 pub fn loopback() -> RobotLink {
     let (link, requests) = RobotLink::new();
-    tokio::spawn(run_loopback(link.clone(), requests));
+    tokio::spawn(run_loopback(link.clone(), requests.control));
     link
 }
 
