@@ -1,4 +1,4 @@
-"""Robot modifiers must stay a required exclusive group in the launcher TUI."""
+"""Robot modifiers are an exclusive group that starts and stops Lucy, like the backends."""
 
 import sys
 
@@ -55,15 +55,25 @@ def _state(monkeypatch):
     return LauncherState(CONFIG)
 
 
-def test_cannot_untick_the_last_robot(monkeypatch):
+def test_clicking_the_running_robot_stops_lucy_and_keeps_the_robot(monkeypatch):
     state = _state(monkeypatch)
     state.toggle("robot_a")
-    assert state.get_by_id("robot_a").selected
+    assert state.get_by_id("core").selected
 
-    err = state.toggle("robot_a")
-    assert err == "One robot package required"
+    assert state.toggle("robot_a") is None
+    assert not state.get_by_id("core").selected
     assert state.get_by_id("robot_a").selected
     assert not state.get_by_id("robot_b").selected
+
+
+def test_clicking_the_robot_while_lucy_is_off_starts_lucy_with_it(monkeypatch):
+    state = _state(monkeypatch)
+    state.toggle("robot_a")
+    state.toggle("robot_a")
+
+    assert state.toggle("robot_a") is None
+    assert state.get_by_id("core").selected
+    assert state.get_by_id("robot_a").selected
 
 
 def test_switching_robots_keeps_exactly_one(monkeypatch):
@@ -72,10 +82,6 @@ def test_switching_robots_keeps_exactly_one(monkeypatch):
     state.toggle("robot_b")
 
     assert not state.get_by_id("robot_a").selected
-    assert state.get_by_id("robot_b").selected
-
-    err = state.toggle("robot_b")
-    assert err == "One robot package required"
     assert state.get_by_id("robot_b").selected
 
 

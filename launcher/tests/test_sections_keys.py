@@ -139,7 +139,7 @@ def test_shrinking_folds_bottom_up_and_growing_back_keeps_them_folded(state, clo
 
 
 def _toggle_warning_keys(state):
-    state.toggle("robot_so_arm101")
+    state.toggle = lambda _pkg_id: "Toggle refused"
     _, display = draw(state)
     return [KEY_DOWN] * display.index(state.get_by_id("robot_so_arm101")) + [ord(" ")]
 
@@ -152,9 +152,9 @@ def test_a_toggle_warning_survives_redraw_ticks_and_expires_after_three_seconds(
     keys += [("advance", 1), ("advance", 1), ("advance", 1.5), ("advance", 0)]
     screen, _ = run(state, keys + quit(), clock=clock)
     assert all(
-        "One robot package required" in s for s in screen.seen[start + 1 : start + 4]
+        "Toggle refused" in s for s in screen.seen[start + 1 : start + 4]
     )
-    assert "One robot package" not in screen.seen[start + 5]
+    assert "Toggle refused" not in screen.seen[start + 5]
 
 
 def test_the_loop_ticks_while_a_warning_is_showing(state, clock):

@@ -178,12 +178,19 @@ public class SelectionTests
     }
 
     [Fact]
-    public void LastRobotCannotBeUnticked()
+    public void ClickingTheRunningRobotStopsCoreAndClickingItAgainStartsIt()
     {
         var s = TestData.State();
         s.Toggle("core");
-        Assert.Equal("One robot package required", s.Toggle("robot_so_arm101"));
+        s.Settle();
+        Assert.Null(s.Toggle("robot_so_arm101"));
+        Assert.False(s.Get("core")!.Selected);
         Assert.True(s.Get("robot_so_arm101")!.Selected);
+        Assert.False(s.Get("robot_so_arm101")!.On);
+        Assert.True(s.Get("robot_so_arm101")!.CanEnable);
+        Assert.Null(s.Toggle("robot_so_arm101"));
+        Assert.True(s.Get("core")!.Selected);
+        Assert.True(s.Get("robot_so_arm101")!.On);
     }
 
     [Fact]

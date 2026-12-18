@@ -145,7 +145,7 @@ class LauncherState:
         if pkg_id in _pkg_stop_times and not pkg.selected:
             return "Still stopping…"
         core = self.get_by_id("core")
-        if pkg.choice and core and "core" in pkg.dependencies:
+        if (pkg.choice or pkg.requires_pkg) and core and "core" in pkg.dependencies:
             if not core.selected and core.id in _pkg_stop_times:
                 return "Still stopping…"
             if core.selected and pkg.selected:
@@ -157,10 +157,6 @@ class LauncherState:
         if not pkg.selected:
             self._enable_with_deps(pkg)
         else:
-            if pkg.requires_pkg:
-                selected_robots = [r for r in self._robot_packages() if r.selected]
-                if len(selected_robots) <= 1:
-                    return "One robot package required"
             if is_last_choice(self, pkg) and is_choice_default(self, pkg):
                 return f"One {pkg.choice} required"
             self._disable_with_dependents(pkg)
