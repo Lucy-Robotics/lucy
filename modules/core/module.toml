@@ -55,3 +55,140 @@ colcon-recursive-crawl = ">=0.2.3,<0.3"
 colcon-ros = ">=0.5.0,<0.6"
 colcon-ros-domain-id-coordinator = ">=0.2.1,<0.3"
 colcon-test-result = ">=0.3.8,<0.4"
+
+[[api.topic]]
+name = "/joint_states"
+type = "sensor_msgs/msg/JointState"
+access = "subscribe"
+
+[[api.topic]]
+name = "/dynamic_joint_states"
+type = "control_msgs/msg/DynamicJointState"
+access = "subscribe"
+
+[[api.topic]]
+name = "/robot_description"
+type = "std_msgs/msg/String"
+access = "subscribe"
+
+[[api.topic]]
+name = "/lucy/active_client"
+type = "std_msgs/msg/String"
+access = "subscribe"
+
+[[api.topic]]
+name = "/lucy/control_blocked"
+type = "std_msgs/msg/String"
+access = "subscribe"
+
+[[api.topic]]
+name = "/lucy/client_heartbeat"
+type = "std_msgs/msg/String"
+access = "publish"
+
+[[api.topic]]
+name = "/lucy/client_goodbye"
+type = "std_msgs/msg/String"
+access = "publish"
+
+[[api.topic]]
+name = "/lucy/client_count"
+type = "std_msgs/msg/Int32"
+access = "subscribe"
+
+[[api.topic]]
+name = "/lucy/gazebo_running"
+type = "std_msgs/msg/Bool"
+access = "subscribe"
+
+[[api.topic]]
+name = "/lucy/stack_status"
+type = "std_msgs/msg/String"
+access = "subscribe"
+
+[[api.topic]]
+name = "/lucy/robots"
+type = "std_msgs/msg/String"
+access = "subscribe"
+
+[[api.topic]]
+name = "/lucy/select_robot"
+type = "std_msgs/msg/String"
+access = "publish"
+
+[[api.topic]]
+name = "/lucy/target_pose"
+type = "sensor_msgs/msg/JointState"
+access = "publish"
+
+[[api.topic]]
+name = "/lucy/calibration/status"
+type = "std_msgs/msg/String"
+access = "subscribe"
+
+[[api.topic]]
+name = "/mic_audio"
+type = "audio_common_msgs/msg/AudioStamped"
+access = "publish"
+
+[[api.topic]]
+name = "/audio"
+type = "audio_common_msgs/msg/AudioStamped"
+access = "subscribe"
+
+[[api.topic]]
+name = "/*/joint_trajectory"
+type = "trajectory_msgs/msg/JointTrajectory"
+access = "publish"
+control = true
+
+[[api.topic]]
+name = "/*/commands"
+type = "std_msgs/msg/Float64MultiArray"
+access = "publish"
+control = true
+
+[[api.service]]
+name = "/lucy/control"
+type = "lucy_msgs/srv/ClientControl"
+
+[[api.service]]
+name = "/lucy/get_client_count"
+type = "lucy_msgs/srv/GetInt"
+
+[[api.service]]
+name = "/lucy/calibration/command"
+type = "lucy_msgs/srv/CalibrationCommand"
+
+[[api.service]]
+name = "/lucy/hardware_identity"
+type = "lucy_msgs/srv/GetHardwareIdentity"
+
+[[api.service]]
+name = "/mesh/get"
+type = "lucy_msgs/srv/GetMesh"
+
+[[api.service]]
+name = "/robot_state_publisher/get_parameters"
+type = "rcl_interfaces/srv/GetParameters"
+
+[[api.service]]
+name = "/config/*"
+type = "lucy_msgs/srv/*Config*"
+
+[[api.service]]
+name = "/rosapi/nodes"
+type = "rosapi_msgs/srv/Nodes"
+
+[[api.service]]
+name = "/rosapi/publishers"
+type = "rosapi_msgs/srv/Publishers"
+
+[[api.action]]
+name = "/configure_pipeline"
+type = "lucy_msgs/action/ConfigurePipeline"
+
+[[api.stream]]
+kind = "joints"
+name = "/joint_states"
+type = "sensor_msgs/msg/JointState"

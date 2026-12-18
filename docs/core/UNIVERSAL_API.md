@@ -12,9 +12,45 @@ There are no accounts yet: any client may take control ([wp/603](https://project
 | Route | What it does |
 |---|---|
 | `GET /health` | `ok` |
+| `GET /routes` | The routes the installed modules expose (see Module routes) |
 | `GET /robot/joints` | Joint names, in the order of every frame |
 | `GET /robot/mesh?path=...&quality=...` | A URDF mesh as raw bytes from `/mesh/get`; `x-lucy-mesh-encoding` is `glb`, `zlib` or `utf8` |
 | `WS /robot/stream` | Binary joint targets up, joint states down. Only the latest target counts. |
+
+## Module routes
+
+Each module declares what the API may open to clients in an `[api]` table of its `module.toml`. `gen_modules.py`
+checks the tables and copies them into `installer/modules.json`; at startup `lucy_api` keeps the routes of the
+modules in `.lucy/installed.json` (the default modules without it), found under `LUCY_ROOT` or `PIXI_PROJECT_ROOT`.
+
+```toml
+[[api.topic]]
+name = "/lucy/teleop_leader/joints"
+type = "sensor_msgs/msg/JointState"
+access = "subscribe"          # subscribe, publish or both
+
+[[api.topic]]
+name = "/*/commands"          # * matches any run of characters, for names from the hardware YAML
+type = "std_msgs/msg/Float64MultiArray"
+access = "publish"
+control = true                # it moves the robot: only the client in control may publish
+
+[[api.service]]
+name = "/lucy/teleop_leader/enable"
+type = "std_srvs/srv/SetBool"
+
+[[api.action]]
+name = "/configure_pipeline"
+type = "lucy_msgs/action/ConfigurePipeline"
+
+[[api.stream]]
+kind = "video"                # a binary transport lucy_api implements: joints, video
+name = "*"
+type = "sensor_msgs/msg/CompressedImage"
+```
+
+Topics, services and actions travel as JSON on one WebSocket. A stream is for the hot paths: its kind names the
+binary transport that carries it, such as `joints` for `WS /robot/stream`.
 
 ## Control
 
