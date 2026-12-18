@@ -16,3 +16,7 @@ export function apiRosUrl(location: OriginLocation): string {
 export function apiVideoUrl(topic: string, location: OriginLocation): string {
     return originUrl(`/api/stream/video?topic=${encodeURIComponent(topic)}`, location);
 }
+
+export function apiWebRtcUrl(topic: string): string {
+    return `/api/stream/webrtc?topic=${encodeURIComponent(topic)}`;
+}

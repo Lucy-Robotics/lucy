@@ -98,6 +98,7 @@ jobs:
             api:
               - *shared
               - modules/core/api/**
+              - modules/addons/webrtc/**
             mesh_tools:
               - *shared
               - tools/mesh_tools/**
@@ -419,13 +420,17 @@ jobs:
           retention-days: 14
 
   api:
-    name: Universal API (fmt, clippy, test)
+    name: Universal API (fmt, clippy, test, ${{ matrix.crate }})
     needs: changes
     if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        crate: [modules/core/api, modules/addons/webrtc/ros]
     defaults:
       run:
-        working-directory: modules/core/api
+        working-directory: ${{ matrix.crate }}
     steps:
       - uses: actions/checkout@v5
       - run: rustup component add rustfmt clippy
