@@ -13,7 +13,7 @@ const TORQUE_TOPIC = '/so_arm_torque_enable_controller/commands';
 const controllers = [{ topic: '/so_arm_controller/joint_trajectory', joints: ['Pitch', 'Elbow'], defaultCategory: 'Arm' }];
 
 {
-    const { RosBridgeService } = await import('../src/Services/ros/ros.service.ts');
+    const { RosService } = await import('../src/Services/ros/ros.service.ts');
     const { useMotorOverheatGuard } = await import('../src/hooks/useMotorOverheatGuard.ts');
     const { MotorOverheatAlert } = await import('../src/Components/MotorOverheatAlert.tsx');
     const { MotorOverheatContext } = await import('../src/contexts/MotorOverheatContext.ts');
@@ -21,7 +21,7 @@ const controllers = [{ topic: '/so_arm_controller/joint_trajectory', joints: ['P
     const calls: FakeCall[] = [];
     const fakeRos = new ROSLIB.Ros({});
     fakeRos.callOnConnection = (call: FakeCall) => calls.push(call);
-    RosBridgeService.getInstance().ros = fakeRos;
+    RosService.getInstance().ros = fakeRos;
     const torqueSent = () => calls.filter((c) => c.op === 'publish' && c.topic === TORQUE_TOPIC).map((c) => c.msg?.data);
 
     let nowMs = 0;

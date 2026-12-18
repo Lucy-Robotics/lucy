@@ -4,13 +4,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { fakeRosBridge } from '@panel-test/fakeRosBridge.ts';
+import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
 import { RobotControlPanel } from '@panel/Pages/RobotControlPanel.tsx';
 import { ActiveHardwareRosProvider } from '@panel/contexts/ActiveHardwareRosContext.tsx';
 import { PaginatedCategoriesProvider } from '@panel/contexts/PaginatedCategoriesContext.tsx';
 
 test('the control page finds the teleop feature: HANDS leads the windows group', async () => {
-    const ros = fakeRosBridge();
+    const ros = fakeRosConnection();
     await ros.setConnection('connected');
     const page = await render(React.createElement(MemoryRouter, null, React.createElement(PaginatedCategoriesProvider, null,
         React.createElement(ActiveHardwareRosProvider, null, React.createElement(RobotControlPanel)))));

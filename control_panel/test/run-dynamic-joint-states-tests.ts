@@ -7,13 +7,13 @@ import { act, renderHook, wait } from './react-harness.ts';
 import assert from 'node:assert/strict';
 import ROSLIB from 'roslib';
 
-const { RosBridgeService } = await import('../src/Services/ros/ros.service.ts');
+const { RosService } = await import('../src/Services/ros/ros.service.ts');
 const { subscribeToJointTemperatures } = await import('../src/Services/ros/handlers/DynamicJointState.handler.ts');
 const { RobotDescriptionHandler } = await import('../src/Services/ros/handlers/RobotDescription.handler.ts');
 const { interfaceValuesByJoint } = await import('../src/Utils/dynamicJointState.utils.ts');
 const { useThrottledJointReadings } = await import('../src/hooks/useThrottledJointReadings.ts');
 
-const bridge = RosBridgeService.getInstance();
+const bridge = RosService.getInstance();
 bridge.ros = null;
 assert.doesNotThrow(() => subscribeToJointTemperatures(() => {})(), 'the subscription is a no-op without ROS');
 

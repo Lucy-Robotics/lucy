@@ -6,7 +6,7 @@ const loading = (index: number): StackStatus => ({
     robot: 'inmoov_urdf', status: 'loading', ready: false, index, total: CORE_STAGES.length, label: CORE_STAGES[index - 1],
 });
 
-test('the panel lists only the stages it can hear about, after the rosbridge port opens', () => {
+test('the panel lists only the stages it can hear about, after the API port opens', () => {
     const { titles } = panelProgress(loading(5), true);
     assert.deepEqual(titles, ['Connecting to the ROS bridge', ...CORE_STAGES.slice(3)]);
 });

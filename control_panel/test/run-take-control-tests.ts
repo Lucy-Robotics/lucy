@@ -16,7 +16,7 @@ import ROSLIB from 'roslib';
 type FakeCall = { op: string; topic?: string; msg?: Record<string, unknown> };
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const { RosBridgeService } = await import('../src/Services/ros/ros.service.ts');
+const { RosService } = await import('../src/Services/ros/ros.service.ts');
 const { JointStateHandler, COMMAND_DURATION_MS } = await import('../src/Services/ros/handlers/JointState.handler.ts');
 const { ControlModeHandler } = await import('../src/Services/ros/handlers/ControlMode.handler.ts');
 const { takeControlFromCurrentPose } = await import('../src/Services/ros/takeControlFromCurrentPose.ts');
@@ -24,7 +24,7 @@ const { takeControlFromCurrentPose } = await import('../src/Services/ros/takeCon
 const calls: FakeCall[] = [];
 const fakeRos = new ROSLIB.Ros({});
 fakeRos.callOnConnection = (call: FakeCall) => calls.push(call);
-RosBridgeService.getInstance().ros = fakeRos;
+RosService.getInstance().ros = fakeRos;
 const published = (topic: string) => calls.filter((c) => c.op === 'publish' && c.topic === topic);
 
 const handler = JointStateHandler.getInstance();
