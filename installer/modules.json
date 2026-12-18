@@ -570,6 +570,33 @@
       }
     },
     {
+      "id": "webrtc",
+      "name": "webrtc",
+      "description": "WebRTC video: sends a camera to the panel as H.264 that adapts to the network.",
+      "module_type": "addon",
+      "requires": [
+        "core",
+        "video_stream"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_webrtc"
+      ],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {
+        "stream": [
+          {
+            "kind": "webrtc",
+            "name": "*",
+            "type": "sensor_msgs/msg/CompressedImage"
+          }
+        ]
+      }
+    },
+    {
       "id": "inmoov_i2_urdf",
       "name": "inmoov_i2_urdf",
       "description": "InMoov i2 robot description and sim/visualization launches (URDF, Gazebo, RViz, ros2_control).",
@@ -696,6 +723,7 @@
       "teleop_hand",
       "teleop_leader",
       "video_stream",
+      "webrtc",
       "inmoov_i2_urdf",
       "inmoov_urdf",
       "so_arm101_urdf"
