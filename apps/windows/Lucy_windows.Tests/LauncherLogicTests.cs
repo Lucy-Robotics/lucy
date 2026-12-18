@@ -54,6 +54,21 @@ public class ConfigTests
         File.WriteAllText(Path.Combine(cfg, "launcher_config.json.local"), """{"packages":[{"id":"b","name":"B","type":"tool"}]}""");
         Assert.Equal("b", LauncherConfigLoader.Load(ws).Single().Id);
     }
+
+    [Fact]
+    public void PackagesOfModulesNotInstalledAreHidden()
+    {
+        var dir = Directory.CreateTempSubdirectory("lucytest").FullName;
+        var ws = new Workspace(dir);
+        var gazebo = new PackageConfig { Id = "gazebo", Name = "Gazebo", Type = "modifier", RequiresModule = "gazebo" };
+        var env = new Dictionary<string, string>();
+        Assert.True(LauncherConfigLoader.IsVisible(gazebo, false, ws, env));
+        Directory.CreateDirectory(Path.Combine(dir, ".lucy"));
+        File.WriteAllText(ws.InstalledModules, """{"modules":["core","hardware"]}""");
+        Assert.False(LauncherConfigLoader.IsVisible(gazebo, false, ws, env));
+        File.WriteAllText(ws.InstalledModules, """{"modules":["core","gazebo"]}""");
+        Assert.True(LauncherConfigLoader.IsVisible(gazebo, false, ws, env));
+    }
 }
 
 public class SelectionTests
