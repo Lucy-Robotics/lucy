@@ -1,5 +1,8 @@
 #![cfg(feature = "ros")]
 
+mod support;
+
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -71,7 +74,7 @@ fn spawn_fake_servers() -> NodeHandle {
     NodeHandle::spin(node)
 }
 
-async fn spawn_bridge() -> (String, NodeHandle) {
+async fn spawn_bridge(journal: &Path) -> (String, NodeHandle) {
     let routes: RouteTable = serde_json::from_value(json!({
         "service": [
             {"name": COUNT, "type": "lucy_msgs/srv/GetInt"},
@@ -81,6 +84,7 @@ async fn spawn_bridge() -> (String, NodeHandle) {
     }))
     .unwrap();
     let ros = lucy_api::ros_link::start().unwrap();
+    ros.link.journal.open(journal.to_owned());
     let state = BridgeState::new(ros.node.clone(), Arc::new(routes), ros.link);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
@@ -196,10 +200,29 @@ async fn a_cancel_stops_a_running_goal(socket: &mut Socket) {
     assert_eq!(result["status"], 5);
 }
 
+fn calls_and_goals_are_in_the_journal_but_not_rosapi(path: &Path) {
+    let lines = support::journal_lines(path, |lines| {
+        lines.iter().any(|line| line["action"] == "cancel")
+    });
+    let recorded = |action: &str, target: &str, error: &str| {
+        lines.iter().any(|line| {
+            line["action"] == action && line["target"] == target && line["error"] == error
+        })
+    };
+    assert!(recorded("call", COUNT, ""));
+    assert!(recorded("call", "/secret", "/secret is not open"));
+    assert!(recorded("goal", CONFIGURE, ""));
+    assert!(recorded("cancel", "g2", ""));
+    let targets = lines.iter().filter_map(|line| line["target"].as_str());
+    assert_eq!(targets.filter(|t| t.starts_with("/rosapi")).count(), 0);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn the_bridge_answers_declared_services_actions_and_rosapi() {
     let servers = spawn_fake_servers();
-    let (url, api) = spawn_bridge().await;
+    let folder = support::journal_folder("calls");
+    let journal = folder.join("api.jsonl");
+    let (url, api) = spawn_bridge(&journal).await;
     tokio::time::sleep(Duration::from_millis(500)).await;
     let (mut socket, _) = tokio_tungstenite::connect_async(&url).await.unwrap();
     a_declared_service_answers_with_its_values(&mut socket).await;
@@ -207,6 +230,8 @@ async fn the_bridge_answers_declared_services_actions_and_rosapi() {
     rosapi_lists_the_publishers_of_a_topic(&mut socket).await;
     an_action_goal_streams_feedback_then_its_result(&mut socket).await;
     a_cancel_stops_a_running_goal(&mut socket).await;
+    calls_and_goals_are_in_the_journal_but_not_rosapi(&journal);
+    std::fs::remove_dir_all(folder).unwrap();
     api.stop().await;
     servers.stop().await;
 }
