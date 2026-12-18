@@ -68,9 +68,9 @@ else
     echo -e "${RED}❌ Not found${NC}"
 fi
 
-# Check rosbridge
-echo -n "  ROSBridge Server:        "
-if ros2 node list 2>/dev/null | grep -q "rosbridge"; then
+# Check the Universal API
+echo -n "  Universal API:           "
+if ros2 node list 2>/dev/null | grep -q "lucy_api"; then
     echo -e "${GREEN}✅ Active${NC}"
 else
     echo -e "${RED}❌ Not found${NC}"
