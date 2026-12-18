@@ -1,0 +1,31 @@
+[package]
+name = "lucy-webrtc"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0"
+
+[features]
+ros = ["dep:futures-util", "dep:lucy-api", "dep:r2r"]
+
+[dependencies]
+futures-util = { version = "0.3", optional = true }
+if-addrs = "0.13"
+lucy-api = { path = "../../../core/api", features = ["ros"], optional = true }
+openh264 = "0.9"
+openh264-sys2 = "0.9"
+r2r = { version = "0.9", optional = true }
+str0m = { version = "0.26", default-features = false, features = ["rust-crypto"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time"] }
+zune-jpeg = "0.5"
+
+[[bin]]
+name = "lucy-webrtc"
+required-features = ["ros"]
+
+[dev-dependencies]
+axum = { version = "0.8", features = ["ws"] }
+lucy-api = { path = "../../../core/api" }
+serde_json = "1"
+
+[[example]]
+name = "compare"

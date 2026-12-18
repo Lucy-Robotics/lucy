@@ -44,7 +44,7 @@ name = "/configure_pipeline"
 type = "lucy_msgs/action/ConfigurePipeline"
 
 [[api.stream]]
-kind = "video"                # a binary transport lucy_api implements: joints, video
+kind = "video"                # a transport lucy_api implements: joints, video, webrtc
 name = "*"
 type = "sensor_msgs/msg/CompressedImage"
 
@@ -69,6 +69,24 @@ A stream is for the hot paths: its kind names the binary transport that carries 
 `WS /stream/video?topic=<name>` serves a declared `video` stream: each binary message is the `CompressedImage` `data`
 as is. The client answers each frame with an empty text message: at most 2 frames wait for that answer, so a slow network
 skips to the newest frame instead of queueing old ones. An undeclared topic answers 404.
+
+## WebRTC video
+
+The optional `webrtc` addon (`modules/addons/webrtc`, Rust) sends a camera as H.264, which adapts to the network, instead of
+whole JPEG images. Without it nothing more is built and the panel keeps `/stream/video`.
+
+1. The panel posts its SDP offer to `POST /stream/webrtc?topic=<name>` and gets the SDP answer. The topic must be declared
+   as both a `video` and a `webrtc` stream, else 404; 503 when the addon does not answer within 2 s.
+2. `lucy_api` passes the offer to the addon through `/lucy/webrtc/offer` (`lucy_msgs/srv/WebRtcOffer`).
+3. The video then goes straight from the addon to the browser over UDP, encrypted, on a port the system picks.
+
+The panel chooses once, when the camera opens: WebRTC, or `/stream/video` if it is refused or not connected within 5 s.
+A lost connection reopens by itself. Each viewer has its own encoder, whose bitrate (150 kbit/s to 4 Mbit/s) and picture size
+(full, half, quarter) follow the network. After a sharp drop it pauses 0.3 s and restarts from a whole picture, rather than
+let late packets freeze the image.
+
+Only the robot's own addresses are offered: it works on a local network or a VPN, not across the Internet (no STUN or TURN).
+It has no audio.
 
 ## Control
 
@@ -172,3 +190,25 @@ A browser also skips the base64 decode the viewer ran on every frame.
 | GLB meshes | HTTP `GET`, binary | Already meshopt compressed. Base64 adds a third and doubles the time. |
 | Camera | WebRTC | Most of the latency is the camera and USB. Binary WebSocket JPEG is the simple fallback. |
 | Later | WebTransport datagrams | No head-of-line blocking on a lossy Wi-Fi. Safari since 26.4, IETF draft. |
+
+## WebRTC or WebSocket
+
+`modules/addons/webrtc/ros/examples/compare` shows the same 720p camera at 30 images/s in Chromium over a simulated network
+(`tc netem`), the image number read back from the screen. Median of 3 runs on a Linux server, 2026-12-18:
+
+| Network (one-way delay, loss, rate) | Video | Delay p50 / p95 ms | Images/s | Frozen | Mbit/s |
+|---|---|---|---|---|---|
+| Wired (1 ms, 0 %, 1 Gbit/s) | WebSocket | 14 / 22 | 30.0 | 0 % | 29.1 |
+| | WebRTC | 41 / 56 | 29.8 | 0 % | 4.2 |
+| Busy Wi-Fi (5 ms, 1 %, 30 Mbit/s) | WebSocket | 133 / 221 | 16.9 | 0 % | 16.0 |
+| | WebRTC | 47 / 63 | 29.4 | 0 % | 4.1 |
+| Internet (40 ms, 1 %, 10 Mbit/s) | WebSocket | 818 / 1358 | 2.3 | 88 % | 2.3 |
+| | WebRTC | 98 / 179 | 25.7 | 0 % | 4.2 |
+| Weak 4G (80 ms, 3 %, 5 Mbit/s) | WebSocket | 2826 / 4171 | 0.7 | 100 % | 0.7 |
+| | WebRTC | 210 / 366 | 19.6 | 6.9 % | 2.3 |
+| Walking away (30 down to 1 Mbit/s, then back) | WebSocket | 129 / 739 | 9.0 | 43 % | 9.8 |
+| | WebRTC | 55 / 145 | 26.8 | 3.0 % | 2.3 |
+
+Switching between the two while watching was measured too and dropped: it went back and forth every 2 to 15 s on a limited
+network, and froze 19 % of the time when walking away, against 3 % for WebRTC alone. WebRTC costs about 40 % of one server
+core per viewer; the WebSocket costs about 1 %.
