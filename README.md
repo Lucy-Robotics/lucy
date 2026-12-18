@@ -22,7 +22,7 @@ Robot control for the InMoov humanoid and the SO-ARM101 arm, on ROS 2 Jazzy. ROS
 
 ROS packages are installed by Pixi into `.pixi/`. Do not use `rosdep` (see [docs/pixi_setup.md](docs/pixi_setup.md)).
 
-## Install and run
+## Install
 
 ### Linux and macOS
 
@@ -31,7 +31,7 @@ git clone https://github.com/Lucy-Robotics/lucy && cd lucy && python3 install.py
 lucy
 ```
 
-`--profile` picks what to install: `minimal` (the SO-101 on the emulator), `default` (adds the hardware backend and the usual addons), `default_inmoov` (an InMoov on the hardware backend) or `full` (every module). RViz and rqt come with `lucy add ros_gui`. `install.py` also puts the `lucy` command on your PATH. `lucy` opens the Control Center.
+`--profile` picks what to install: `minimal` (the SO-101 on the emulator), `default` (adds the hardware backend and the usual addons), `default_inmoov` (an InMoov on the hardware backend) or `full` (every module). RViz and rqt come with `lucy add ros_gui`. `install.py` also puts the `lucy` command on your PATH. `lucy` starts Lucy: see [Start Lucy](#start-lucy).
 
 To install only some modules, list them; Core is always included:
 
@@ -41,7 +41,7 @@ python3 install.py --modules so_arm101_urdf,teleop_hand
 
 | Command | What it does |
 |---------|--------------|
-| `lucy` | Opens the Control Center |
+| `lucy` | Opens the Lucy Workspace Manager |
 | `./lucy` | Same, from the repo root: runs this checkout, not the installed one |
 | `lucy list` | Lists the modules: the ones you picked and the ones they need |
 | `lucy add <module>` | Adds a module and builds what it needs |
@@ -64,9 +64,20 @@ Keep the clone in a path **without spaces**: Pixi console scripts (colcon, pytes
 
 On Windows the hardware backend drives a USB SO-101; the Gazebo backend refuses to start there ([pal_statistics#27](https://github.com/pal-robotics/pal_statistics/issues/27)), and microcontroller firmwares are built and flashed from Linux or macOS. Without Lucy.exe, `python Lucy.py` installs and then lists the `pixi run` tasks to start in separate terminals.
 
-## The Control Center
+## Start Lucy
 
-`Lucy.py` → **Launch** opens a tmux session with the Control Center TUI.
+1. Run `lucy`, or `python3 Lucy.py` from the clone. The **Lucy Workspace Manager** menu opens. On a first run it offers to install Lucy: press **Enter**.
+2. Select **Launch** and press **Enter**. A tmux session opens on the **Lucy Launch Screen**.
+3. Wait for **Core** and **Control Panel** to start by themselves: the first time with the SO-ARM101 on the Emulator, then with the robot and backend you last applied. In Developer Mode, only your last applied selection starts.
+4. Open the Control Panel at [http://localhost:4004](http://localhost:4004). Its 3D view is enough for most work.
+5. To change the robot, backend or tools, toggle entries with **Space**, then press **Enter** to apply.
+6. To stop, press **Q**: it stops every process and closes the session.
+
+On Windows, Lucy.exe shows the same Launch Screen in its own window and starts Core and the Control Panel the same way. Closing the window stops everything.
+
+The other menu items: **Update** pulls the latest code and installs it again, **Rebuild** rebuilds the workspace, **Developer Mode** serves the panel from its dev server.
+
+### The Launch Screen
 
 | Key | Action |
 |-----|--------|
@@ -83,7 +94,7 @@ Entries:
 - **Control interfaces**: Control Panel (web UI), Lucy CLI.
 - **Tools**: RViz, Console, rqt.
 
-Start with **Core + Control Panel**: the panel's 3D view is enough for most work. In tmux, **`Ctrl+B` then `W`** lists the windows.
+Core, the Control Panel and each tool run in their own tmux window: **`Ctrl+B` then `W`** lists them.
 
 ## Robots
 
@@ -93,7 +104,7 @@ Start with **Core + Control Panel**: the panel's 3D view is enough for most work
 | InMoov | `inmoov_urdf` | [modules/robots/inmoov_urdf](modules/robots/inmoov_urdf/README.md) |
 | InMoov i2 | `inmoov_i2_urdf` | [modules/robots/inmoov_i2_urdf](modules/robots/inmoov_i2_urdf/README.md) |
 
-Without the Control Center, pick the robot with `LUCY_ROBOT_PACKAGE`:
+Without the Launch Screen, pick the robot with `LUCY_ROBOT_PACKAGE`:
 
 ```bash
 LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run hardware
@@ -113,7 +124,7 @@ To add a robot, see [docs/adding_robot_packages.md](docs/adding_robot_packages.m
 | [apps/windows/](apps/windows/README.md) | Lucy.exe, the Windows installer and launcher |
 | [tools/mesh_tools/](tools/mesh_tools/README.md) | Mesh to compressed GLB converter |
 | [installer/](installer) | `install.py` helpers, module catalog, the `lucy` command |
-| [launcher/](launcher) | Control Center launcher, its config and launch scripts |
+| [launcher/](launcher) | Launch Screen, its config and launch scripts |
 | [docs/](docs) | Developer docs |
 
 ## Documentation
