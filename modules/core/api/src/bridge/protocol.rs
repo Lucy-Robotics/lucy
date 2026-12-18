@@ -34,6 +34,31 @@ pub enum ClientOp {
         topic: String,
         msg: Value,
     },
+    CallService {
+        #[serde(default)]
+        id: Option<String>,
+        service: String,
+        #[serde(rename = "type", default)]
+        srv_type: String,
+        #[serde(default)]
+        args: Value,
+        #[serde(default)]
+        timeout: Option<f64>,
+    },
+    SendActionGoal {
+        #[serde(default)]
+        id: Option<String>,
+        action: String,
+        action_type: String,
+        #[serde(default)]
+        args: Value,
+        #[serde(default)]
+        feedback: bool,
+    },
+    CancelActionGoal {
+        id: String,
+        action: String,
+    },
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Deserialize)]
@@ -59,6 +84,47 @@ pub fn full_type(name: &str, kind: &str) -> String {
 
 pub fn publish(topic: &str, msg: Value) -> String {
     json!({ "op": "publish", "topic": topic, "msg": msg }).to_string()
+}
+
+pub fn service_response(id: Option<&str>, service: &str, answer: Result<Value, String>) -> String {
+    let (result, values) = outcome(answer);
+    let reply =
+        json!({ "op": "service_response", "service": service, "values": values, "result": result });
+    with_id(reply, id)
+}
+
+pub fn action_feedback(id: Option<&str>, action: &str, values: Value) -> String {
+    with_id(
+        json!({ "op": "action_feedback", "action": action, "values": values }),
+        id,
+    )
+}
+
+pub fn action_result(
+    id: Option<&str>,
+    action: &str,
+    status: i8,
+    answer: Result<Value, String>,
+) -> String {
+    let (result, values) = outcome(answer);
+    let reply = json!({
+        "op": "action_result", "action": action, "values": values, "status": status, "result": result
+    });
+    with_id(reply, id)
+}
+
+fn outcome(answer: Result<Value, String>) -> (bool, Value) {
+    match answer {
+        Ok(values) => (true, values),
+        Err(message) => (false, Value::String(message)),
+    }
+}
+
+fn with_id(mut reply: Value, id: Option<&str>) -> String {
+    if let Some(id) = id {
+        reply["id"] = json!(id);
+    }
+    reply.to_string()
 }
 
 pub fn error(message: &str) -> String {

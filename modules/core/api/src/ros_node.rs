@@ -8,6 +8,8 @@ const SPIN_TIMEOUT: Duration = Duration::from_millis(5);
 
 type NodeTask = Box<dyn FnOnce(&mut Node) + Send>;
 
+pub const NODE_GONE: &str = "the ROS node of lucy_api stopped";
+
 #[derive(Clone)]
 pub struct NodeHandle {
     tasks: mpsc::Sender<NodeTask>,

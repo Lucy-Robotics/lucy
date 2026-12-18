@@ -140,7 +140,7 @@ jobs:
       - run: pixi run -e full ros-build
       - name: Universal API ROS link test
         working-directory: modules/core/api
-        run: pixi run -e full bash -c 'source ../../../install/setup.bash && ROS_DOMAIN_ID=87 cargo test --features ros --test ros_link --test ros_mesh --test ros_bridge'
+        run: pixi run -e full bash -c 'source ../../../install/setup.bash && ROS_DOMAIN_ID=87 cargo test --features ros --test ros_link --test ros_mesh --test ros_bridge --test ros_bridge_calls'
       - name: colcon test (workspace subset)
         run: pixi run -e full test-only
       # ci_colcon_test.sh skips these; the old lucy_ros_packages CI tested them (lucy_cli has no tests).
