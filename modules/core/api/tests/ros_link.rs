@@ -88,7 +88,7 @@ async fn spawn_api() -> String {
     let address = listener.local_addr().unwrap();
     tokio::spawn(lucy_api::serve(
         listener,
-        lucy_api::ros_link::start().unwrap(),
+        lucy_api::ros_link::start().unwrap().link,
     ));
     format!("ws://{address}/robot/stream")
 }
