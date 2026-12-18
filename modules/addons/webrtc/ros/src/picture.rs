@@ -39,10 +39,10 @@ impl Picture {
         for pair in pixels.chunks_exact(stride * 2).take(even_height / 2) {
             let (top, bottom) = pair.split_at(stride);
             for row in [top, bottom] {
-                let pixels = row.chunks_exact(3).take(even_width);
+                let pixels = row.as_chunks::<3>().0.iter().take(even_width);
                 y.extend(pixels.map(|pixel| luma[usize::from(pixel[0])]));
             }
-            for (a, b) in top.chunks_exact(6).zip(bottom.chunks_exact(6)) {
+            for (a, b) in top.as_chunks::<6>().0.iter().zip(bottom.as_chunks::<6>().0) {
                 let mean = |i: usize| {
                     let sum = [a[i], a[i + 3], b[i], b[i + 3]].map(usize::from);
                     chroma[(sum.iter().sum::<usize>() + 2) / 4]
