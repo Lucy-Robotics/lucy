@@ -35,6 +35,12 @@ impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
         })
     }
 
+    /// Present status (0x41): the error flags a servo raises before it drops its torque.
+    pub fn read_status(&mut self, bus: &mut S, state: &mut [State]) -> Result<(), FeetechBusError> {
+        const REG_STATUS: u8 = 0x41;
+        self.read_byte_register(bus, state, REG_STATUS, |state, raw| state.status = raw)
+    }
+
     fn read_byte_register(
         &mut self,
         bus: &mut S,

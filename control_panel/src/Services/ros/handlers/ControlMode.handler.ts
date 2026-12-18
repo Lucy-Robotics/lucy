@@ -8,6 +8,7 @@ import { RosBridgeService } from '../ros.service.ts';
 
 const HEARTBEAT_TOPIC = '/lucy/client_heartbeat';
 const ACTIVE_CLIENT_TOPIC = '/lucy/active_client';
+const CONTROL_BLOCKED_TOPIC = '/lucy/control_blocked';
 const GOODBYE_TOPIC = '/lucy/client_goodbye';
 const CONTROL_SERVICE = '/lucy/control';
 const HEARTBEAT_PERIOD_MS = 1000;
@@ -17,6 +18,7 @@ const CLIENT_ID = `cp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
 type ControllerChangedCallback = (activeClientId: string) => void;
 type ControlRefusedCallback = (reason: string) => void;
+type ControlBlockedCallback = (reason: string) => void;
 
 /**
  * Presence + "who has control" across every client (web, CLI, etc.) via the
@@ -26,13 +28,16 @@ export class ControlModeHandler {
   private static _instance: ControlModeHandler | null = null;
 
   private activeTopic: ROSLIB.Topic | null = null;
+  private blockedTopic: ROSLIB.Topic | null = null;
   private heartbeatTopic: ROSLIB.Topic | null = null;
   private goodbyeTopic: ROSLIB.Topic | null = null;
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   private unsubscribeStatus: (() => void) | null = null;
   private controllerChangedCallbacks: Set<ControllerChangedCallback> = new Set();
   private controlRefusedCallbacks: Set<ControlRefusedCallback> = new Set();
+  private controlBlockedCallbacks: Set<ControlBlockedCallback> = new Set();
   private _activeClientId: string = '';
+  private _blockedReason: string = '';
 
   private readonly sayGoodbye = () => {
     this.goodbyeTopic?.publish(new ROSLIB.Message({ data: CLIENT_ID }));
@@ -48,6 +53,10 @@ export class ControlModeHandler {
         if (this._activeClientId !== '') {
           this._activeClientId = '';
           this.controllerChangedCallbacks.forEach((cb) => cb(''));
+        }
+        if (this._blockedReason !== '') {
+          this._blockedReason = '';
+          this.controlBlockedCallbacks.forEach((cb) => cb(''));
         }
       }
     });
@@ -88,6 +97,19 @@ export class ControlModeHandler {
       }
     });
 
+    this.blockedTopic = new ROSLIB.Topic({
+      ros,
+      name: CONTROL_BLOCKED_TOPIC,
+      messageType: 'std_msgs/msg/String',
+    });
+    this.blockedTopic.subscribe((msg: ROSLIB.Message) => {
+      const reason = (msg as unknown as { data: string }).data ?? '';
+      if (reason !== this._blockedReason) {
+        this._blockedReason = reason;
+        this.controlBlockedCallbacks.forEach((cb) => cb(reason));
+      }
+    });
+
     this.heartbeatTopic = new ROSLIB.Topic({
       ros,
       name: HEARTBEAT_TOPIC,
@@ -114,6 +136,8 @@ export class ControlModeHandler {
     this.goodbyeTopic = null;
     this.activeTopic?.unsubscribe();
     this.activeTopic = null;
+    this.blockedTopic?.unsubscribe();
+    this.blockedTopic = null;
   }
 
   /** Claim exclusive control. The registry notifies all clients to step down. */
@@ -136,6 +160,10 @@ export class ControlModeHandler {
     return this._activeClientId;
   }
 
+  get blockedReason(): string {
+    return this._blockedReason;
+  }
+
   /**
    * Register a callback fired whenever the active controller changes
    * (including when control is released — activeClientId will be '').
@@ -149,6 +177,11 @@ export class ControlModeHandler {
   onControlRefused(cb: ControlRefusedCallback): () => void {
     this.controlRefusedCallbacks.add(cb);
     return () => this.controlRefusedCallbacks.delete(cb);
+  }
+
+  onBlockedChanged(cb: ControlBlockedCallback): () => void {
+    this.controlBlockedCallbacks.add(cb);
+    return () => this.controlBlockedCallbacks.delete(cb);
   }
 
   private callControl(acquire: boolean) {

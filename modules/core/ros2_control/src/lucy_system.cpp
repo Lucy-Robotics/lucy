@@ -80,6 +80,7 @@ hardware_interface::CallbackReturn LucySystemHardware::on_init(
   hw_currents_.resize(info_.joints.size(), 0);
   hw_loads_.resize(info_.joints.size(), 0);
   hw_voltages_.resize(info_.joints.size(), 0);
+  hw_link_lost_.resize(info_.joints.size(), 1.0);
   // torque_enable is claimed by a forward_command_controller. Stay off until it writes.
   hw_torque_enabled_.resize(info_.joints.size(), 0.0);
 
@@ -97,17 +98,12 @@ hardware_interface::CallbackReturn LucySystemHardware::init_joint_limits()
 {
   joint_min_rad_.assign(info_.joints.size(), -std::numeric_limits<double>::infinity());
   joint_max_rad_.assign(info_.joints.size(), std::numeric_limits<double>::infinity());
-  joint_max_velocity_.assign(info_.joints.size(), std::numeric_limits<double>::quiet_NaN());
 
   for (std::size_t i = 0; i < info_.joints.size(); ++i) {
     try {
       const JointLimits limits = parse_joint_limits(info_.joints[i]);
       joint_min_rad_[i] = limits.min_rad;
       joint_max_rad_[i] = limits.max_rad;
-      const auto urdf = info_.limits.find(info_.joints[i].name);
-      if (urdf != info_.limits.end() && urdf->second.has_velocity_limits) {
-        joint_max_velocity_[i] = urdf->second.max_velocity;
-      }
     } catch (const std::exception & e) {
       RCLCPP_FATAL(
         get_logger(),
@@ -191,6 +187,9 @@ std::vector<hardware_interface::StateInterface> LucySystemHardware::export_state
     state_interfaces.emplace_back(
       hardware_interface::StateInterface(
         info_.joints[i].name, "voltage", &hw_voltages_[i]));
+    state_interfaces.emplace_back(
+      hardware_interface::StateInterface(
+        info_.joints[i].name, "link_lost", &hw_link_lost_[i]));
     state_interfaces.emplace_back(
       hardware_interface::StateInterface(
         info_.joints[i].name, hardware_interface::HW_IF_EFFORT, &hw_efforts_[i]));
@@ -320,6 +319,13 @@ void LucySystemHardware::update_link_health()
   }
 }
 
+void LucySystemHardware::refresh_link_lost()
+{
+  const bool lost = !loopback_encoders_ &&
+    (link_monitor_.health() != LinkHealth::Healthy || link_monitor_.rearm_required());
+  std::fill(hw_link_lost_.begin(), hw_link_lost_.end(), lost ? 1.0 : 0.0);
+}
+
 hardware_interface::return_type LucySystemHardware::read(
   const rclcpp::Time &, const rclcpp::Duration &)
 {
@@ -333,6 +339,7 @@ hardware_interface::return_type LucySystemHardware::read(
   // A lost link is not an ERROR: on_error would release the shm, and the firmware
   // could then never reconnect without a restart.
   update_link_health();
+  refresh_link_lost();
 
   // Passive/unmapped joints have no feedback: echo their last command.
   for (std::size_t i = 0; i < hw_commands_.size(); ++i) {
@@ -373,14 +380,14 @@ hardware_interface::return_type lucy_ros2_control::LucySystemHardware::write(
     mappings_.begin(), mappings_.end(),
     [this](const ActuatedJointMapping & m) {return hw_torque_enabled_[m.joint_index] >= 0.5;});
   const bool torque_allowed = loopback_encoders_ || link_monitor_.torque_allowed(torque_requested);
+  refresh_link_lost();
 
   auto access = SharedMemoryChannel::Access(shared_memory_channel_.value());
   for (const auto & m : mappings_) {
     const std::size_t i = m.joint_index;
     (*access).hw_commands()[i] =
       static_cast<float>(actuator_command_to_servo_rad(m, hw_commands_[i]));
-    (*access).hw_velocities()[i] =
-      static_cast<float>(servo_velocity_limit(m, hw_velocities_[i], joint_max_velocity_[i]));
+    (*access).hw_velocities()[i] = static_cast<float>(hw_velocities_[i]);
     (*access).hw_accelerations()[i] = static_cast<float>(hw_accelerations_[i]);
     (*access).hw_torque_enabled()[i] =
       torque_allowed ? static_cast<float>(hw_torque_enabled_[i]) : 0.0f;

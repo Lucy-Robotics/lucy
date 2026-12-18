@@ -1,8 +1,9 @@
 import time
 
+from lucy_config_pipeline.core.control_arbitration import ARM_NOT_ANSWERING
+from lucy_config_pipeline.core.control_arbitration import NO_SERVO_POWER
 from lucy_config_pipeline.ros.client_registry_node import ClientRegistryNode
 from lucy_config_pipeline.ros.client_registry_node import DYNAMIC_JOINT_STATES_TOPIC
-from lucy_config_pipeline.ros.client_registry_node import NO_SERVO_POWER
 from lucy_config_pipeline.ros.client_registry_node import SOCKET_DROP_GRACE_S
 import pytest
 import rclpy
@@ -251,6 +252,70 @@ class TestServoPower:
         )
 
         assert node._active_client == "cp_1"
+
+
+def _report(node, volts, link_lost):
+    from control_msgs.msg import DynamicJointState
+    from control_msgs.msg import InterfaceValue
+
+    node._on_dynamic_joint_states(
+        DynamicJointState(
+            joint_names=[f"j{i}" for i in range(len(link_lost))],
+            interface_values=[
+                InterfaceValue(
+                    interface_names=["voltage", "link_lost"], values=[v, lost]
+                )
+                for v, lost in zip(volts, link_lost)
+            ],
+        )
+    )
+
+
+class TestArmAnswering:
+    def test_arm_not_answering_releases_control(self, node):
+        _report(node, [12.0, 12.0], [0.0, 0.0])
+        assert _control(node, "cp_1", True).active_client == "cp_1"
+
+        _report(node, [12.0, 12.0], [0.0, 1.0])
+
+        assert node._active_client == ""
+        assert node._blocked_reason == ARM_NOT_ANSWERING
+
+    def test_acquire_refused_until_the_arm_answers(self, node):
+        _report(node, [12.0], [1.0])
+        res = _control(node, "cp_1", True)
+        assert res.success is False
+        assert res.message == ARM_NOT_ANSWERING
+
+        _report(node, [12.0], [0.0])
+
+        assert _control(node, "cp_1", True).active_client == "cp_1"
+
+    def test_states_without_link_lost_leave_control_alone(self, node):
+        _report(node, [12.0], [1.0])
+        _supply(node, 12.0)
+
+        assert node._blocked_reason == ARM_NOT_ANSWERING
+
+    def test_not_answering_wins_over_no_power(self, powered_node):
+        _report(powered_node, [0.0, 0.0], [1.0, 1.0])
+
+        assert _control(powered_node, "cp_1", True).message == ARM_NOT_ANSWERING
+
+    def test_power_loss_is_reported_as_the_reason(self, powered_node):
+        _report(powered_node, [12.0, 0.0], [0.0, 0.0])
+
+        assert powered_node._blocked_reason == NO_SERVO_POWER
+
+    def test_blocked_reason_is_published_and_cleared(self, node):
+        published = []
+        node._blocked_pub.publish = lambda msg: published.append(msg.data)
+
+        _report(node, [12.0], [1.0])
+        _report(node, [12.0], [1.0])
+        _report(node, [12.0], [0.0])
+
+        assert published == [ARM_NOT_ANSWERING, ""]
 
 
 def _listens_to_dynamic_joint_states(node):

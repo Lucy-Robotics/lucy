@@ -44,7 +44,8 @@ export interface ArmCardsProps {
 export const ArmCards: React.FC<ArmCardsProps> = ({ arms, joints, busy, onSelect }) => {
     const moving = useOpenArmMoving(joints);
     const anyOpen = arms.some((a) => a.open);
-    if (arms.length === 0) return null;
+    // One arm plugged in needs no choosing: no multi-arm talk then.
+    if (arms.length <= 1) return null;
     return (
         <div data-testid="arm-cards" style={{ margin: '12px 0' }}>
             <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>

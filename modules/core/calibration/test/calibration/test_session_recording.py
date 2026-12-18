@@ -136,3 +136,29 @@ def test_arm_moved_during_homing_warns_only_once_positions_are_current(session, 
     for _ in range(MID_CHECK_POLLS):
         session.poll()
     assert any("Pitch" in w for w in session.status()["warnings"])
+
+
+def test_moving_the_arm_explores_the_joints_still_to_come(session, arm):
+    session.command("start")
+    session.command("capture_mid")
+    pitch = iter([HALF_TURN_TICK - 300, HALF_TURN_TICK + 500])
+
+    def pitch_moved_too(status):
+        status["servos"][1]["ticks"] = next(pitch, HALF_TURN_TICK)
+
+    patch_status(arm, pitch_moved_too)
+    session.poll()
+    session.poll()
+    run_sweep(session, arm)
+    session.command("accept_joint")
+
+    state = session.status()
+    assert state["recording"] == "Pitch"
+    assert state["range"] == [HALF_TURN_TICK - 300, HALF_TURN_TICK + 500]
+
+
+def test_redoing_a_joint_starts_its_range_over(session, arm):
+    calibrate_all(session, arm)
+    session.command("begin_joint", "Pitch")
+    low, high = session.status()["range"] or (0, 0)
+    assert high - low == 0  # only where Pitch is now, the earlier sweep is gone

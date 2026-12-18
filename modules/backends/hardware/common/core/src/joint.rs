@@ -39,4 +39,6 @@ pub struct State {
     pub current: f32,
     pub load: f32,
     pub voltage: f32,
+    /// The servo's own error flags (Feetech: voltage, sensor, temperature, current, angle, load).
+    pub status: u8,
 }

@@ -144,13 +144,65 @@ pub fn get_robot() -> LucyRobot {
 pub struct Telemetry {
     pub last_seen: [Option<Instant>; 6],
     pub loop_timer: LoopTimer,
+    /// Tick until which the goals are sent with a gentle acceleration, after too much current.
+    pub gentle_until: u64,
+    /// Last error flags each servo reported, to log only the changes.
+    pub status: [u8; 6],
 }
 
 impl Default for Telemetry {
     fn default() -> Self {
         Self {
             last_seen: [None; 6],
+            gentle_until: 0,
+            status: [0; 6],
             loop_timer: LoopTimer::new(TICK_PERIOD_US, TIMING_WINDOW_TICKS),
+        }
+    }
+}
+
+// shortcut: the SO-101's supply budget, here until robot power limits get a home of their own.
+const CURRENT_BUDGET_A: f32 = 3.0;
+const GENTLE_ACCELERATION: u8 = 30;
+const GENTLE_TICKS: u64 = 50;
+
+/// The acceleration to send this tick: gentle for a while once the servos drew over the budget.
+fn goal_acceleration(tick: u64, state: &[State], gentle_until: &mut u64) -> u8 {
+    let total: f32 = state
+        .iter()
+        .map(|s| s.current.abs())
+        .filter(|a| a.is_finite())
+        .sum();
+    if total > CURRENT_BUDGET_A {
+        if tick >= *gentle_until {
+            let _ = writeln!(
+                std::io::stderr(),
+                "servos draw {total:.1} A, over {CURRENT_BUDGET_A} A: gentle goals"
+            );
+        }
+        *gentle_until = tick + GENTLE_TICKS;
+    }
+    if tick < *gentle_until {
+        GENTLE_ACCELERATION
+    } else {
+        feetech::feetech::GOAL_ACCELERATION
+    }
+}
+
+/// Logs a servo's error flags when they change, for finding which servo protects itself when the arm drops.
+fn log_status_changes(state: &[State], last: &mut [u8; 6]) {
+    for (servo, (s, last)) in state.iter().zip(last.iter_mut()).enumerate() {
+        if s.status != *last {
+            let _ = writeln!(
+                std::io::stderr(),
+                "servo {} status {:#04x} -> {:#04x} (bits: 0 voltage, 1 sensor, 2 temperature, 3 current, 4 angle, 5 load), {:.1} V {:.2} A",
+                servo + 1,
+                *last,
+                s.status,
+                s.voltage,
+                s.current
+            );
+            *last = s.status;
         }
     }
 }
@@ -164,9 +216,14 @@ pub fn robot_tick(
     let Some(usb) = resources.usb0.as_mut() else {
         return;
     };
+    let gentle_until = &mut telemetry.gentle_until;
+    let last_status = &mut telemetry.status;
     let seen = robot.tick(|command, state| {
         let mut seen = [false; 6];
-        let _ = driver().update_tracked(tick, usb, &mut command[0..6], &mut state[0..6], &mut seen);
+        let mut driver = driver();
+        driver.goal_acceleration = goal_acceleration(tick, &state[0..6], gentle_until);
+        let _ = driver.update_tracked(tick, usb, &mut command[0..6], &mut state[0..6], &mut seen);
+        log_status_changes(&state[0..6], last_status);
         seen
     });
     let now = Instant::now();
@@ -215,4 +272,36 @@ pub fn set_position_gains(resources: &mut Resources) -> bool {
 
 pub(crate) fn driver() -> FeetechBusDriver<UsbPort, 6> {
     FeetechBusDriver::new(&FEETECH_0)
+}
+
+#[cfg(test)]
+mod current_budget_tests {
+    use super::*;
+
+    fn drawing(amps: f32) -> [State; 6] {
+        let mut state = [State::default(); 6];
+        state[1].current = -amps; // a joint pulling the other way still counts
+        state
+    }
+
+    #[test]
+    fn over_the_budget_the_goals_stay_gentle_for_a_while() {
+        let mut until = 0;
+        assert_eq!(
+            goal_acceleration(10, &drawing(1.0), &mut until),
+            feetech::feetech::GOAL_ACCELERATION
+        );
+        assert_eq!(
+            goal_acceleration(11, &drawing(3.5), &mut until),
+            GENTLE_ACCELERATION
+        );
+        assert_eq!(
+            goal_acceleration(11 + GENTLE_TICKS - 1, &drawing(0.0), &mut until),
+            GENTLE_ACCELERATION
+        );
+        assert_eq!(
+            goal_acceleration(11 + GENTLE_TICKS, &drawing(0.0), &mut until),
+            feetech::feetech::GOAL_ACCELERATION
+        );
+    }
 }

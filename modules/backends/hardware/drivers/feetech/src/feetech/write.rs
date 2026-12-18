@@ -1,4 +1,4 @@
-use super::driver::{FeetechBusDriver, FeetechBusError, FeetechServoConfig};
+use super::driver::{FeetechBusDriver, FeetechBusError};
 use super::protocol::{RequestBuilder, SYNC_WRITE};
 use serial::SerialChannel;
 
@@ -6,14 +6,6 @@ use firmware_core::joint::*;
 use firmware_core::utils::map_range;
 
 pub const GOAL_ACCELERATION: u8 = 254;
-
-fn goal_speed(velocity: f32, cfg: &FeetechServoConfig) -> u16 {
-    if velocity.is_nan() || velocity <= 0.0 {
-        return 0;
-    }
-    let steps = velocity * cfg.max_pulse.abs_diff(cfg.min_pulse) as f32 / cfg.amplitude;
-    (steps + 0.5).clamp(1.0, i16::MAX as f32) as u16
-}
 
 impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
     pub fn set_position(
@@ -38,7 +30,7 @@ impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
             }
 
             let time: u16 = 0;
-            let velocity = goal_speed(cmd.velocity, &cfg);
+            let velocity: u16 = 0; // the servo's top speed: teleop wants no cap
             let pulse = (map_range(
                 cmd.position,
                 0 as f32,
@@ -54,7 +46,7 @@ impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
             let offset = count * SYNC_WRITE_CHUNK_LEN;
             payload[offset..offset + SYNC_WRITE_CHUNK_LEN].copy_from_slice(&[
                 cfg.id,
-                GOAL_ACCELERATION,
+                self.goal_acceleration,
                 pos_l,
                 pos_h,
                 time_l,

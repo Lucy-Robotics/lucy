@@ -106,9 +106,6 @@ double default_joint_position(const ActuatedJointMapping & m);
 /// ``command`` limits, maps joint→servo units, then clamps to ``[limit_min, limit_max]``.
 double actuator_command_to_servo_rad(const ActuatedJointMapping & m, double cmd_rad);
 
-double servo_velocity_limit(
-  const ActuatedJointMapping & m, double commanded, double max_joint_velocity);
-
 /// Joint-space position for a servo angle read back from firmware: inverse of
 /// ``actuator_command_to_servo_rad`` (without clamping, so feedback stays truthful).
 double servo_rad_to_joint_position(const ActuatedJointMapping & m, double servo_rad);
