@@ -28,6 +28,7 @@ DEFAULTS = {
     "backend": "emulator",
     "headless": "false",
     "rviz": "false",
+    "web_ros_api": "true",
     "domain_id": "0",
     "robot_package": "inmoov_urdf",
 }
@@ -198,6 +199,29 @@ def test_backend_defaults_to_the_emulator_and_is_limited_to_its_choices(mod):
     backend = _declared(mod)["backend"]
     assert backend.choices == ["emulator", "gazebo", "hardware"]
     assert perform_substitutions(_context(), backend.default_value) == "emulator"
+
+
+def _web_ros_api_include(module):
+    from launch.actions import IncludeLaunchDescription
+
+    return next(
+        entity
+        for entity in module.generate_launch_description().entities
+        if isinstance(entity, IncludeLaunchDescription)
+        and "web_ros_api" in str(entity.launch_description_source.location)
+    )
+
+
+def test_web_ros_api_runs_by_default(mod):
+    assert _declared(mod)["web_ros_api"].choices == ["true", "false"]
+    assert _web_ros_api_include(mod).condition.evaluate(_context()) is True
+
+
+def test_web_ros_api_false_leaves_rosbridge_and_the_config_pipeline_to_lucyd(mod):
+    assert (
+        _web_ros_api_include(mod).condition.evaluate(_context(web_ros_api="false"))
+        is False
+    )
 
 
 def test_web_ros_api_needs_an_explicit_backend(web):
