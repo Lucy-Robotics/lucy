@@ -129,19 +129,13 @@ try {
     assert.equal(toggle().getAttribute('aria-pressed'), 'false', 'a refused request leaves control off');
 
     const banner = () => page.container.querySelector('.no-servo-power');
-    assert.equal(banner(), null, 'no power banner without voltage readings');
-    const supply = (pitchVolts: number) => act(async () => fakeRos.emit('/dynamic_joint_states', {
-        joint_names: ['Rotation', 'Pitch'],
-        interface_values: [
-            { interface_names: ['voltage'], values: [12.2] },
-            { interface_names: ['voltage'], values: [pitchVolts] },
-        ],
-    }));
-    await supply(0);
-    assert.ok(await waitFor(() => banner() !== null), 'a servo without power shows the banner');
-    assert.match(banner()!.textContent ?? '', /No power supply/, 'the banner says the power supply is off');
-    await supply(12.1);
-    assert.ok(await waitFor(() => banner() === null), 'the banner goes once every servo is powered');
+    assert.equal(banner(), null, 'no banner while the registry blocks nothing');
+    const blocked = (reason: string) => act(async () => fakeRos.emit('/lucy/control_blocked', { data: reason }));
+    await blocked('servos are not powered, connect the power supply');
+    assert.ok(await waitFor(() => banner() !== null), 'the registry blocking control shows the banner');
+    assert.match(banner()!.textContent ?? '', /^Servos are not powered/, 'the banner says why, as the registry does');
+    await blocked('');
+    assert.ok(await waitFor(() => banner() === null), 'the banner goes once the registry unblocks control');
 } finally {
     Date.now = realNow;
     await page.unmount();

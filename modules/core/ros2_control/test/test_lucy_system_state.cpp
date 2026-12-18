@@ -61,7 +61,7 @@ using hardware_interface::StateInterface;
 
 const std::vector<std::string> kExpectedStateInterfaces = {
   hardware_interface::HW_IF_POSITION, "temperature", "current", "load", "voltage",
-  hardware_interface::HW_IF_EFFORT};
+  "link_lost", hardware_interface::HW_IF_EFFORT};
 
 InterfaceInfo interface(const std::string & name)
 {
@@ -284,7 +284,7 @@ protected:
 // export_state_interfaces
 // ---------------------------------------------------------------------------
 
-TEST_F(LucySystemStateTest, ExportsFiveStateInterfacesPerJoint)
+TEST_F(LucySystemStateTest, ExportsEveryStateInterfacePerJoint)
 {
   ASSERT_TRUE(bring_up({actuated_joint("j0", 0), passive_joint("j1")}));
   ASSERT_EQ(states_.size(), kExpectedStateInterfaces.size() * joint_count_);
@@ -572,4 +572,64 @@ TEST_F(LucySystemStateTest, LoopbackModeIgnoresTheFirmwareLink)
   ASSERT_EQ(do_write(), hardware_interface::return_type::OK);
   EXPECT_EQ((*fw).hw_torque_enabled()[0], 1.0f);
   EXPECT_EQ(logs.count(RCUTILS_LOG_SEVERITY_WARN, "firmware"), 0);
+}
+
+TEST_F(LucySystemStateTest, LinkLostIsRaisedUntilTheFirmwareFirstBeats)
+{
+  ASSERT_TRUE(bring_up({actuated_joint("j0", 0), passive_joint("j1")}));
+  FirmwareMapping fw(shm_name_, joint_count_);
+  ASSERT_TRUE(fw.ok());
+
+  EXPECT_EQ(value("j0", "link_lost"), 1.0);
+  fw.tick(1);
+  ASSERT_EQ(do_read(), hardware_interface::return_type::OK);
+  EXPECT_EQ(value("j0", "link_lost"), 0.0);
+  EXPECT_EQ(value("j1", "link_lost"), 0.0);
+}
+
+TEST_F(LucySystemStateTest, LinkLostRisesWhenTheHeartbeatFreezes)
+{
+  ASSERT_TRUE(bring_up({actuated_joint("j0", 0)}));
+  FirmwareMapping fw(shm_name_, joint_count_);
+  ASSERT_TRUE(fw.ok());
+  fw.tick(1);
+  ASSERT_EQ(do_read(), hardware_interface::return_type::OK);
+
+  wait_for_heartbeat_timeout();
+  ASSERT_EQ(do_read(), hardware_interface::return_type::OK);
+  EXPECT_EQ(value("j0", "link_lost"), 1.0);
+}
+
+TEST_F(LucySystemStateTest, LinkLostStaysRaisedAfterTheLinkReturnsUntilTorqueIsReleased)
+{
+  ASSERT_TRUE(bring_up({actuated_joint("j0", 0)}));
+  FirmwareMapping fw(shm_name_, joint_count_);
+  ASSERT_TRUE(fw.ok());
+  fw.tick(1);
+  ASSERT_EQ(do_read(), hardware_interface::return_type::OK);
+  command_torque("j0", 1.0);
+  ASSERT_EQ(do_write(), hardware_interface::return_type::OK);
+
+  fw.tick(0);
+  ASSERT_EQ(do_read(), hardware_interface::return_type::OK);
+  ASSERT_EQ(do_write(), hardware_interface::return_type::OK);
+  fw.tick(1);
+  ASSERT_EQ(do_read(), hardware_interface::return_type::OK);
+  ASSERT_EQ(do_write(), hardware_interface::return_type::OK);
+  EXPECT_EQ(value("j0", "link_lost"), 1.0);
+
+  command_torque("j0", 0.0);
+  ASSERT_EQ(do_write(), hardware_interface::return_type::OK);
+  EXPECT_EQ(value("j0", "link_lost"), 0.0);
+}
+
+TEST_F(LucySystemStateTest, LoopbackNeverReportsLinkLost)
+{
+  ASSERT_TRUE(bring_up({actuated_joint("j0", 0)}, {{"publish_actuators", "false"}}));
+  FirmwareMapping fw(shm_name_, joint_count_);
+  ASSERT_TRUE(fw.ok());
+
+  wait_for_heartbeat_timeout();
+  ASSERT_EQ(do_read(), hardware_interface::return_type::OK);
+  EXPECT_EQ(value("j0", "link_lost"), 0.0);
 }
