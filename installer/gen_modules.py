@@ -36,7 +36,8 @@ ENVIRONMENTS = {"minimal": ["cli"], "default": ["cli", "hardware"]}
 PROFILES = {"minimal": ["so_arm101_urdf"], "default": ["hardware"], "default_inmoov": ["inmoov_urdf", "hardware"]}
 SOLVE_GROUP = "lucy"
 API_FIELDS = {"topic": {"name", "type", "access", "control"}, "service": {"name", "type"},
-              "action": {"name", "type"}, "stream": {"kind", "name", "type"}}
+              "action": {"name", "type"}, "stream": {"kind", "name", "type"},
+              "delegate": {"name", "targets", "follow"}}
 TOPIC_ACCESS = {"subscribe", "publish", "both"}
 TYPES = {"backends": "backend", "firmwares": "firmware", "drivers": "driver", "addons": "addon", "robots": "robot"}
 

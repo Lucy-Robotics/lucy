@@ -11,6 +11,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(feature = "ros")]
     let app = {
         let ros = lucy_api::ros_link::start()?;
+        lucy_api::ros_delegation::start(
+            ros.node.clone(),
+            ros.link.clone(),
+            routes.clone(),
+            ros.delegations,
+        );
         let bridge = lucy_api::bridge::BridgeState::new(ros.node, routes.clone(), ros.link.clone());
         lucy_api::router(ros.link).merge(lucy_api::bridge::router(bridge))
     };
