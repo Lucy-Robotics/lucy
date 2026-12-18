@@ -113,11 +113,10 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <CheckBox Style="{StaticResource TuiToggle}" IsChecked="{Binding On, Mode=OneWay}" IsHitTestVisible="False" Focusable="False"
-                              VerticalAlignment="Center" Width="74" />
+                    <CheckBox IsChecked="{Binding On, Mode=OneWay}" IsHitTestVisible="False" Focusable="False" VerticalAlignment="Center" />
                     <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center">
                         <TextBlock x:Name="Name" Text="{Binding Name}" FontSize="13" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{Binding StageText}" FontSize="10" Foreground="{StaticResource WarningBrush}" TextTrimming="CharacterEllipsis"
+                        <TextBlock Text="{Binding StageText}" FontSize="10" Foreground="{StaticResource TextMutedBrush}" TextTrimming="CharacterEllipsis"
                                    Visibility="{Binding StageText, Converter={x:Static v:NonEmptyToVisibility.Instance}}" />
                         <Button Style="{StaticResource LinkButton}" Content="{Binding Url}" FontSize="11" HorizontalAlignment="Left" Margin="0,2,0,0"
                                 Command="{Binding DataContext.OpenUrlCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Url}"
@@ -224,7 +223,6 @@
                           ToolTip="Workspace branch: changing it stops Lucy, switches the branch, then runs Update. Lucy.exe follows the stable releases on master, the dev builds on any other branch" />
                 <Button Content="Update" Command="{Binding UpdateCommand}" Margin="0,0,8,0" ToolTip="git pull + install.py (repositories, pixi environment, build), then the new Lucy.exe if there is one" />
                 <Button Content="Rebuild" Command="{Binding RebuildCommand}" Margin="0,0,8,0" ToolTip="pixi run build, then pixi run panel-install" />
-                <Button Content="Logs" Style="{StaticResource GhostButton}" Command="{Binding OpenLogsCommand}" ToolTip="Open Lucy's log folder" />
                 <Button Content="Uninstall" Style="{StaticResource GhostButton}" Foreground="{StaticResource ErrorBrush}" Command="{Binding UninstallCommand}"
                         Margin="4,0,0,0" ToolTip="Stop everything and remove Lucy from this computer (optionally the workspace too)" />
             </StackPanel>
@@ -274,7 +272,7 @@
                             <Run Text="&gt; " Foreground="{StaticResource HighlightBrush}" />Nothing running
                         </TextBlock>
                         <TextBlock Style="{StaticResource MutedText}" Margin="0,8,0,0" HorizontalAlignment="Center" TextAlignment="Center">
-                            Turn packages ON on the left, then press APPLY.<LineBreak />Each process gets a log tab here.
+                            Tick packages on the left, then press APPLY.<LineBreak />Each process gets a log tab here.
                         </TextBlock>
                     </StackPanel>
                 </Grid>
@@ -301,9 +299,10 @@
                         </Style>
                     </TextBlock.Style>
                 </TextBlock>
-                <TextBlock Text="Unapplied changes — press APPLY" FontSize="12" Foreground="{StaticResource WarningBrush}">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
+                <c:ChamferBorder Chamfer="{StaticResource ChamferSm}" BorderBrush="{StaticResource WarningBrush}" BorderThickness="1"
+                                 Padding="12,6" HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <c:ChamferBorder.Style>
+                        <Style TargetType="c:ChamferBorder">
                             <Setter Property="Visibility" Value="Collapsed" />
                             <Style.Triggers>
                                 <MultiDataTrigger>
@@ -315,14 +314,19 @@
                                 </MultiDataTrigger>
                             </Style.Triggers>
                         </Style>
-                    </TextBlock.Style>
-                </TextBlock>
+                    </c:ChamferBorder.Style>
+                    <TextBlock Text="Unapplied changes, press Enter to apply" FontSize="12" Foreground="{StaticResource WarningBrush}" />
+                </c:ChamferBorder>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal">
-                <Button Content="Exit" Style="{StaticResource GhostButton}" Command="{Binding ExitCommand}" Margin="0,0,8,0" ToolTip="Stop all processes and exit" />
+                <Button Content="Logs" Style="{StaticResource GhostButton}" Command="{Binding OpenLogsCommand}" Margin="0,0,8,0" ToolTip="Open Lucy's log folder" />
                 <Button Content="Stop all" Style="{StaticResource DangerButton}" Command="{Binding StopAllCommand}" Margin="0,0,8,0" />
-                <Button Style="{StaticResource PrimaryButton}" Command="{Binding ApplyCommand}" MinWidth="150" MinHeight="38">
-                    <TextBlock Text="APPLY" FontWeight="Bold" />
+                <Button x:Name="Apply" Style="{StaticResource PrimaryButton}" Command="{Binding ApplyCommand}" MinWidth="150" MinHeight="38" ToolTip="Enter">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="APPLY" FontWeight="Bold" VerticalAlignment="Center" />
+                        <Path Data="M0.75,0.75 H17.25 L21.25,4.75 V15.25 H4.75 L0.75,11.25 Z M15,4.5 V9 H7 M9.5,6.5 L7,9 L9.5,11.5" Width="22" Height="16"
+                              Stroke="{Binding Foreground, ElementName=Apply}" StrokeThickness="1.5" Margin="8,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
                 </Button>
             </StackPanel>
         </Grid>

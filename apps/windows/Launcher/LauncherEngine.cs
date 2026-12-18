@@ -552,8 +552,8 @@ public sealed class LauncherEngine : ObservableObject
         if (State.Get("core") is { } core)
             foreach (var backend in State.Packages.Where(p => p.Config.StartsCore))
             {
-                backend.Status = backend.On ? core.Status : PackageStatus.Stopped;
-                backend.StageText = backend.On ? core.StageText : "";
+                backend.Status = backend.IsRunning ? core.Status : PackageStatus.Stopped;
+                backend.StageText = backend.IsRunning ? core.StageText : "";
             }
         StatusChanged?.Invoke();
     }

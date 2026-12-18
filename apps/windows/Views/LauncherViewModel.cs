@@ -26,7 +26,7 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
         Workspace = ws;
         Engine = new LauncherEngine(ws);
         Engine.Message += (msg, warn) => ShowMessage(msg, warn);
-        Engine.StatusChanged += () => OnPropertyChanged(nameof(HasUnappliedChanges));
+        Engine.StatusChanged += RefreshUnapplied;
         Engine.TaskSessionActivated += s => SelectedSession = s;
         Engine.PropertyChanged += (_, e) =>
         {
@@ -38,7 +38,7 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
         _messageTimer.Tick += (_, _) => { _messageTimer.Stop(); Message = ""; };
 
         ToggleCommand = new RelayCommand(p => Toggle(p as PackageItem), _ => !IsBusy);
-        ApplyCommand = new AsyncCommand(ApplyAsync, () => Loaded && !IsBusy);
+        ApplyCommand = new AsyncCommand(ApplyAsync, () => HasUnappliedChanges && !IsBusy);
         StopAllCommand = new AsyncCommand(StopAllAsync, () => Loaded && Engine.AnyRunning);
         UpdateCommand = new AsyncCommand(() => UpdateAsync(null), () => !IsBusy);
         RebuildCommand = new AsyncCommand(RebuildAsync, () => !IsBusy);
@@ -47,7 +47,6 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
         OpenUrlCommand = new RelayCommand(p => { if (p is string u && u.Length > 0) Integration.OpenUrl(u); });
         OpenWorkspaceCommand = new RelayCommand(() => Integration.OpenFolder(Workspace.Root));
         OpenLogsCommand = new RelayCommand(() => Integration.OpenFolder(Log.Directory));
-        ExitCommand = new RelayCommand(() => Application.Current.MainWindow?.Close());
         UninstallCommand = new AsyncCommand(UninstallAsync, () => !IsBusy);
         Profiles = InstallProfiles.Of(ws);
         _profile = InstallProfiles.Installed(ws);
@@ -71,14 +70,22 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
     public ICommand OpenUrlCommand { get; }
     public ICommand OpenWorkspaceCommand { get; }
     public ICommand OpenLogsCommand { get; }
-    public ICommand ExitCommand { get; }
     public ICommand UninstallCommand { get; }
 
     public bool IsBusy => Engine.IsBusy;
     public bool HasUnappliedChanges => Loaded && Engine.HasUnappliedChanges;
 
+    private bool _shownUnapplied;
+    private void RefreshUnapplied()
+    {
+        OnPropertyChanged(nameof(HasUnappliedChanges));
+        if (_shownUnapplied == HasUnappliedChanges) return;
+        _shownUnapplied = HasUnappliedChanges;
+        CommandManager.InvalidateRequerySuggested();
+    }
+
     private bool _loaded;
-    public bool Loaded { get => _loaded; private set { Set(ref _loaded, value); OnPropertyChanged(nameof(HasUnappliedChanges)); } }
+    public bool Loaded { get => _loaded; private set { Set(ref _loaded, value); RefreshUnapplied(); } }
 
     private string? _loadError;
     public string? LoadError { get => _loadError; private set { Set(ref _loadError, value); OnPropertyChanged(nameof(HasLoadError)); } }
