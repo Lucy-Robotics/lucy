@@ -7,6 +7,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { fakeRosBridge } from './fakeRosBridge.ts';
 import ConfigurationTabs from '../src/features/hardwareConfiguration/ConfigurationTabs.tsx';
 import { ActiveHardwareRosProvider } from '../src/contexts/ActiveHardwareRosContext.tsx';
+import { CalibrationStatusHandler } from '../src/Services/ros/handlers/CalibrationStatus.handler.ts';
 import type { ConnectionStatus } from '../src/Services/ros/ros.service.ts';
 
 const STATUS_TOPIC = '/lucy/calibration/status';
@@ -14,6 +15,7 @@ const desktopOnly = window.matchMedia;
 window.matchMedia = (query: string) => ({ ...desktopOnly(query), matches: true });
 
 const ros = fakeRosBridge();
+CalibrationStatusHandler.getInstance();
 let unmount: (() => Promise<void>) | null = null;
 
 afterEach(async () => {
@@ -100,4 +102,35 @@ test('a status before the 5 s keeps the Calibrate tab after the deadline', async
     await tick(5000);
 
     assert.equal(page.activeTab(), 'Calibrate');
+});
+
+test('a status received before Configuration opens shows the wizard without a loader', async () => {
+    await ros.setConnection('connected');
+    await ros.receive(STATUS_TOPIC, { phase: 'idle' });
+
+    const page = await openConfiguration('connected');
+
+    assert.doesNotMatch(page.text(), /CHECKING CALIBRATION/);
+    assert.ok(page.find('[data-testid=calibration-wizard]'));
+});
+
+test('Configuration opened after 5 s of calibration silence shows the manual configuration at once', async () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    await ros.setConnection('connected');
+    await tick(5000);
+
+    const page = await openConfiguration('connected');
+
+    assert.equal(page.activeTab(), null);
+    assert.match(page.text(), /ROBOT PACKAGE:/);
+});
+
+test('a bridge reconnect forgets the calibration status received before', async () => {
+    await ros.setConnection('connected');
+    await ros.receive(STATUS_TOPIC, { phase: 'idle' });
+    await ros.setConnection('disconnected');
+
+    const page = await openConfiguration('connected');
+
+    assert.match(page.text(), /CHECKING CALIBRATION/);
 });

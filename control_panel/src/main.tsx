@@ -9,9 +9,11 @@ import './index.css';
 import App from './App.tsx';
 import { ThemeProvider } from './contexts/ThemeContext.tsx';
 import { themeService } from './Services/theme.service.ts';
+import { CalibrationStatusHandler } from './Services/ros/handlers/CalibrationStatus.handler.ts';
 
 // Initialize theme engine immediately so saved theme applies before first render
 themeService.init();
+CalibrationStatusHandler.getInstance();
 
 const rootElement = document.getElementById('root');
 

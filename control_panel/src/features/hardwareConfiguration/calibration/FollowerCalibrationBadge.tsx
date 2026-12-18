@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Popconfirm, Tooltip, message } from 'antd';
 import { ROUTES } from '../../../Constants/routes.ts';
+import { useCalibrationStatus } from '../../../hooks/useCalibrationStatus.hook.ts';
 import { useRosConnection } from '../../../hooks/useRosConnection.hook.ts';
 import { CalibrationHandler } from '../../../Services/ros/handlers/Calibration.handler.ts';
 import { startConfigurePipeline } from '../../../Services/ros/handlers/ConfigurePipeline.handler.ts';
@@ -34,7 +35,6 @@ export const FollowerCalibrationBadge: React.FC<{ robotPackage: string }> = ({ r
     const navigate = useNavigate();
     const [identity, setIdentity] = useState<HardwareIdentity | null>(null);
     const [applying, setApplying] = useState(false);
-    const [phase, setPhase] = useState('');
     const [finding, setFinding] = useState(false);
     const [failure, setFailure] = useState('');
 
@@ -42,13 +42,11 @@ export const FollowerCalibrationBadge: React.FC<{ robotPackage: string }> = ({ r
         () => CalibrationHandler.identity().then(setIdentity, () => setIdentity(null)),
         [],
     );
+    const known = useCalibrationStatus().status;
+    const phase = known?.phase ?? '';
     useEffect(() => {
-        if (!isConnected) return;
-        return CalibrationHandler.subscribeStatus((status) => {
-            setPhase(status.phase);
-            setIdentity(status.identity);
-        });
-    }, [isConnected]);
+        if (known) setIdentity(known.identity);
+    }, [known]);
 
     const apply = async () => {
         setApplying(true);
