@@ -721,6 +721,13 @@
       "pixi_feature": false,
       "e2e": null,
       "api": {
+        "delegate": [
+          {
+            "name": "teleop_leader",
+            "targets": "/lucy/teleop_leader/targets",
+            "follow": "/lucy/teleop_leader/follow"
+          }
+        ],
         "service": [
           {
             "name": "/lucy/teleop_leader/enable",
