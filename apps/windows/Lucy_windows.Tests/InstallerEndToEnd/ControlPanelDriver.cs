@@ -11,7 +11,7 @@ internal static class ControlPanelDriver
     public static async Task MoveTheRobotAsync(E2EContext ctx, string url)
     {
         Assert.False(string.IsNullOrEmpty(url), "the launcher reports no control panel URL");
-        using var joints = await JointStates.ConnectAsync(new Uri("ws://127.0.0.1:9090"));
+        using var joints = await JointStates.ConnectAsync(new Uri("ws://127.0.0.1:9180/ros"));
         await joints.WaitAsync("/joint_states", s => s.Count > 0, ControllersTimeout);
         ctx.Note("the controllers publish /joint_states");
         using var pw = await Playwright.CreateAsync();

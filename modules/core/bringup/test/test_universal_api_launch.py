@@ -31,18 +31,12 @@ def mod():
     return module
 
 
-def test_the_api_port_follows_the_default_rosbridge_port(mod):
+def test_the_api_listens_on_9180_by_default(mod):
     assert mod.lucy_api_port({}) == 9180
 
 
-def test_each_instance_gets_the_api_port_beside_its_rosbridge_port(mod):
-    assert mod.lucy_api_port({"PORT_ROSBRIDGE": "9091"}) == 9181
-
-
-def test_lucy_api_port_overrides_the_rosbridge_rule(mod):
-    assert (
-        mod.lucy_api_port({"LUCY_API_PORT": "7000", "PORT_ROSBRIDGE": "9091"}) == 7000
-    )
+def test_port_api_moves_the_api(mod):
+    assert mod.lucy_api_port({"PORT_API": "9181", "PORT_ROSBRIDGE": "9091"}) == 9181
 
 
 def test_the_api_stays_off_when_lucy_api_is_not_installed(mod, monkeypatch):

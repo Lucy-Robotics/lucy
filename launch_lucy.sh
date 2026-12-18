@@ -148,15 +148,16 @@ fi
 PORT_CONTROL_PANEL="$(resolve_host_port 'control panel' "$(( ${PORT_CONTROL_PANEL:-$PORT_CONTROL_PANEL_CONTAINER} + INSTANCE ))")"
 # rosbridge falls back to a free port itself; this keeps instances off each other's.
 PORT_ROSBRIDGE="$(( ${PORT_ROSBRIDGE:-9090} + INSTANCE ))"
+PORT_API="$(( ${PORT_API:-9180} + INSTANCE ))"
 LCP_SCHEME="${LUCY_LCP_SCHEME:-$(vite_scheme_from_envfile)}"
 
 export LUCY_LCP_PUBLISHED_HOST_PORT="$PORT_CONTROL_PANEL"
 export LUCY_LCP_CONTAINER_PORT="$PORT_CONTROL_PANEL_CONTAINER"
 export LUCY_LCP_SCHEME="$LCP_SCHEME"
-export PORT_ROSBRIDGE
+export PORT_ROSBRIDGE PORT_API
 
 if (( INSTANCE > 0 )); then
-  echo "Lucy instance ${INSTANCE}: tmux session ${TMUX_SESSION}, rosbridge port ${PORT_ROSBRIDGE}"
+  echo "Lucy instance ${INSTANCE}: tmux session ${TMUX_SESSION}, API port ${PORT_API}"
 fi
 echo "Control panel: ${LCP_SCHEME}://localhost:${PORT_CONTROL_PANEL}"
 
@@ -182,7 +183,7 @@ case "$(uname -s)" in
       export LUCY_TMUX_SESSION="$TMUX_SESSION"
       # Passed on the command line: a session created on a running tmux server
       # starts from the server's environment, i.e. the first instance's.
-      INSTANCE_ENV="LUCY_TMUX_SESSION=${TMUX_SESSION} PORT_ROSBRIDGE=${PORT_ROSBRIDGE}"
+      INSTANCE_ENV="LUCY_TMUX_SESSION=${TMUX_SESSION} PORT_ROSBRIDGE=${PORT_ROSBRIDGE} PORT_API=${PORT_API}"
       INSTANCE_ENV+=" LUCY_LCP_PUBLISHED_HOST_PORT=${LUCY_LCP_PUBLISHED_HOST_PORT}"
       INSTANCE_ENV+=" LUCY_LCP_CONTAINER_PORT=${LUCY_LCP_CONTAINER_PORT} LUCY_LCP_SCHEME=${LUCY_LCP_SCHEME}"
       LAUNCH_CMD="cd \"${SCRIPT_DIR}\" && env ${INSTANCE_ENV} pixi run -e ${PIXI_ENV} -- python -m launcher"
