@@ -20,6 +20,7 @@ type Socket =
     tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
 
 const WAIT: Duration = Duration::from_secs(10);
+const PREFIX: &str = "/bridge_test";
 
 struct FakeRobot {
     selected: mpsc::UnboundedReceiver<String>,
@@ -142,15 +143,10 @@ async fn next_op(socket: &mut Socket, op: &str) -> Value {
     .unwrap_or_else(|_| panic!("no {op} message"))
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn a_latched_topic_published_before_the_client_reaches_it() {
-    let prefix = "/bridge_latched";
-    let _robot = spawn_fake_robot(prefix);
-    let (url, _) = spawn_bridge(prefix).await;
-    let topic = format!("{prefix}/robots");
-    tokio::time::sleep(Duration::from_millis(500)).await;
+async fn a_latched_topic_published_before_the_client_reaches_it(url: &str) {
+    let topic = format!("{PREFIX}/robots");
 
-    let mut matched = connect(&url).await;
+    let mut matched = connect(url).await;
     send(
         &mut matched,
         json!({"op": "subscribe", "id": "s1", "topic": topic, "type": "std_msgs/msg/String"}),
@@ -160,7 +156,7 @@ async fn a_latched_topic_published_before_the_client_reaches_it() {
     assert_eq!(message["topic"], topic.as_str());
     assert_eq!(message["msg"]["data"], r#"["arm"]"#);
 
-    let mut asked = connect(&url).await;
+    let mut asked = connect(url).await;
     let qos = json!({"durability": "transient_local", "reliability": "reliable", "depth": 1});
     send(&mut asked, json!({"op": "subscribe", "id": "s2", "topic": topic, "type": "std_msgs/msg/String", "qos": qos})).await;
     assert_eq!(
@@ -169,10 +165,8 @@ async fn a_latched_topic_published_before_the_client_reaches_it() {
     );
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn an_undeclared_topic_is_refused_with_a_status() {
-    let (url, _) = spawn_bridge("/bridge_refused").await;
-    let mut socket = connect(&url).await;
+async fn an_undeclared_topic_is_refused_with_a_status(url: &str) {
+    let mut socket = connect(url).await;
     send(
         &mut socket,
         json!({"op": "subscribe", "id": "s1", "topic": "/secret", "type": "std_msgs/msg/String"}),
@@ -181,7 +175,7 @@ async fn an_undeclared_topic_is_refused_with_a_status() {
     let status = next_op(&mut socket, "status").await;
     assert_eq!(status["level"], "error");
     assert!(status["msg"].as_str().unwrap().contains("not open"));
-    send(&mut socket, json!({"op": "advertise", "topic": "/bridge_refused/robots", "type": "std_msgs/msg/String"})).await;
+    send(&mut socket, json!({"op": "advertise", "topic": format!("{PREFIX}/robots"), "type": "std_msgs/msg/String"})).await;
     assert!(
         next_op(&mut socket, "status").await["msg"]
             .as_str()
@@ -208,13 +202,9 @@ async fn publish_until<T>(
     .ok()
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn a_declared_topic_relays_what_the_client_publishes() {
-    let prefix = "/bridge_relay";
-    let mut robot = spawn_fake_robot(prefix);
-    let (url, _) = spawn_bridge(prefix).await;
-    let mut socket = connect(&url).await;
-    let topic = format!("{prefix}/select");
+async fn a_declared_topic_relays_what_the_client_publishes(url: &str, robot: &mut FakeRobot) {
+    let mut socket = connect(url).await;
+    let topic = format!("{PREFIX}/select");
     send(
         &mut socket,
         json!({"op": "advertise", "topic": topic, "type": "std_msgs/String"}),
@@ -230,17 +220,17 @@ async fn a_declared_topic_relays_what_the_client_publishes() {
     assert_eq!(selected.as_deref(), Some("arm"));
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn a_motion_topic_takes_messages_only_from_the_client_in_control() {
-    let prefix = "/bridge_motion";
-    let mut robot = spawn_fake_robot(prefix);
-    let (url, link) = spawn_bridge(prefix).await;
-    let topic = format!("{prefix}/arm/joint_trajectory");
+async fn a_motion_topic_takes_messages_only_from_the_client_in_control(
+    url: &str,
+    link: &RobotLink,
+    robot: &mut FakeRobot,
+) {
+    let topic = format!("{PREFIX}/arm/joint_trajectory");
     let trajectory = json!({"joint_names": ["shoulder"], "points": [{"positions": [0.5]}]});
     let advertise =
         json!({"op": "advertise", "topic": topic, "type": "trajectory_msgs/msg/JointTrajectory"});
 
-    let mut anonymous = connect(&url).await;
+    let mut anonymous = connect(url).await;
     send(&mut anonymous, advertise.clone()).await;
     send(
         &mut anonymous,
@@ -276,15 +266,23 @@ async fn a_motion_topic_takes_messages_only_from_the_client_in_control() {
     );
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn image_data_reaches_the_client_as_base64() {
-    let prefix = "/bridge_image";
-    let _robot = spawn_fake_robot(prefix);
-    let (url, _) = spawn_bridge(prefix).await;
-    let mut socket = connect(&url).await;
-    let topic = format!("{prefix}/camera");
+async fn image_data_reaches_the_client_as_base64(url: &str) {
+    let mut socket = connect(url).await;
+    let topic = format!("{PREFIX}/camera");
     send(&mut socket, json!({"op": "subscribe", "id": "s1", "topic": topic, "type": "sensor_msgs/msg/CompressedImage"})).await;
     let message = next_op(&mut socket, "publish").await;
     assert_eq!(message["msg"]["format"], "jpeg");
     assert_eq!(message["msg"]["data"], "/9gA");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_bridge_opens_the_declared_topics_and_gates_motion() {
+    let mut robot = spawn_fake_robot(PREFIX);
+    let (url, link) = spawn_bridge(PREFIX).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    a_latched_topic_published_before_the_client_reaches_it(&url).await;
+    an_undeclared_topic_is_refused_with_a_status(&url).await;
+    a_declared_topic_relays_what_the_client_publishes(&url, &mut robot).await;
+    image_data_reaches_the_client_as_base64(&url).await;
+    a_motion_topic_takes_messages_only_from_the_client_in_control(&url, &link, &mut robot).await;
 }
