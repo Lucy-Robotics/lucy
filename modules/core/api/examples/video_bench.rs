@@ -107,6 +107,7 @@ async fn measure_binary(base: &str) -> Vec<Sample> {
         let Some(Ok(Message::Binary(data))) = socket.next().await else {
             continue;
         };
+        socket.send(Message::Text("".into())).await.unwrap();
         samples.push(Sample {
             latency_us: now_us().saturating_sub(sent_us(&data)),
             bytes: data.len(),
