@@ -7,10 +7,14 @@ class FakeSocket {
     static opened: FakeSocket[] = [];
     binaryType = '';
     closed = false;
+    sent: string[] = [];
     onmessage: ((event: { data: unknown }) => void) | null = null;
     onclose: (() => void) | null = null;
     constructor(readonly url: string) {
         FakeSocket.opened.push(this);
+    }
+    send(text: string) {
+        this.sent.push(text);
     }
     close() {
         this.closed = true;
@@ -44,6 +48,14 @@ test('a viewer opens the video stream of its topic and gets the raw frame bytes'
     assert.equal(socket.binaryType, 'arraybuffer');
     socket.receive([0xff, 0xd8, 1, 2]);
     assert.deepEqual(frames, [[0xff, 0xd8, 1, 2]]);
+});
+
+test('each frame is confirmed, so the next one can come', () => {
+    CameraHandler.getInstance().subscribeToCamera(() => {}, FRONT);
+    const socket = FakeSocket.opened[0];
+    socket.receive([1]);
+    socket.receive([2]);
+    assert.deepEqual(socket.sent, ['', '']);
 });
 
 test('an empty frame raises the warning and the next real frame clears it', () => {
