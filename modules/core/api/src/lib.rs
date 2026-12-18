@@ -1,6 +1,8 @@
 pub mod controllers;
 pub mod frame;
 pub mod loopback;
+pub mod mesh;
+pub mod mesh_route;
 pub mod robot;
 #[cfg(feature = "ros")]
 pub mod ros_link;
@@ -16,6 +18,7 @@ pub fn router(link: RobotLink) -> Router {
     Router::new()
         .route("/health", get(|| async { "ok" }))
         .route("/robot/joints", get(joint_names))
+        .route("/robot/mesh", get(mesh_route::get_mesh))
         .route("/robot/stream", get(stream::robot_stream))
         .with_state(link)
 }
