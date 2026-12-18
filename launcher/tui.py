@@ -237,9 +237,10 @@ def draw_tui(
                 )
                 continue
             prefix = "> " if current_idx == list_idx else "  "
-            on = is_active(state, p) if _is_backend(p) else p.selected
+            starts_lucy = _is_backend(p) or bool(p.requires_pkg)
+            on = is_active(state, p) if starts_lucy else p.selected
             checkbox = "[x]" if on else "[ ]"
-            if _is_backend(p):
+            if starts_lucy:
                 can_enable = all(
                     dep == "core" or is_active(state, state.get_by_id(dep))
                     for dep in p.dependencies

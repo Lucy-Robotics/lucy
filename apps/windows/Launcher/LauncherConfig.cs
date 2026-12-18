@@ -45,6 +45,7 @@ public sealed class PackageConfig
     public bool IsTool => Type == "tool";
     public bool IsComplex => ComplexStart != null;
     public bool IsBackend => IsModifier && string.IsNullOrEmpty(RequiresPkg) && Section != "tools";
+    public bool IsRobot => IsModifier && !string.IsNullOrEmpty(RequiresPkg);
     public bool StartsCore => !string.IsNullOrEmpty(Choice) && Dependencies.Contains("core");
 }
 

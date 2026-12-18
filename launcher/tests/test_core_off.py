@@ -119,9 +119,12 @@ def _label(state, pkg_id, status="stopped"):
     return [(t, a) for r, _, t, a in screen.writes if r == y][-1]
 
 
-def test_a_ticked_but_stopped_row_shows_a_dim_stopped_label(state):
+def test_a_robot_kept_while_core_is_off_reads_unticked_like_a_backend(state):
     _core_off_with_robot(state)
-    assert _label(state, "robot_so_arm101") == (" [STOPPED]", _Curses.A_DIM)
+    screen = _Screen()
+    tui.draw_tui(screen, state, 0, None, None)
+    name = state.get_by_id("robot_so_arm101").name
+    assert any("[ ] " + name in t for _, _, t, _ in screen.writes)
 
 
 def test_an_unticked_stopped_row_shows_no_label(state):
