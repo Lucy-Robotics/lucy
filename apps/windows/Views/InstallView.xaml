@@ -52,7 +52,7 @@
 
             <StackPanel VerticalAlignment="Center">
                 <Image Source="/Lucy;component/assets/logo.png" Width="96" Height="96" HorizontalAlignment="Left" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,0,16" />
-                <TextBlock Text="LUCY" Style="{StaticResource WordmarkText}" FontSize="50" />
+                <TextBlock Text="lucy" Style="{StaticResource WordmarkText}" FontSize="50" />
                 <TextBlock Style="{StaticResource BodyText}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,10,0,28" FontSize="15">
                     Open-source ROS 2 framework to control and simulate robots, with a web control panel.
                 </TextBlock>
