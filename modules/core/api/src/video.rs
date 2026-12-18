@@ -16,6 +16,7 @@ use tokio::sync::watch;
 use crate::ros_node::NodeHandle;
 use crate::routes::RouteTable;
 
+const MAX_IN_FLIGHT: usize = 2;
 const VIDEO: &str = "video";
 const IMAGE_TYPE: &str = "sensor_msgs/msg/CompressedImage";
 
@@ -64,9 +65,10 @@ async fn relay(
 ) {
     let (latest, mut newest) = watch::channel(None::<Bytes>);
     let feed = tokio::spawn(keep_latest(images, latest));
+    let mut in_flight = 0;
     loop {
         tokio::select! {
-            changed = newest.changed() => {
+            changed = newest.changed(), if in_flight < MAX_IN_FLIGHT => {
                 if changed.is_err() {
                     break;
                 }
@@ -75,9 +77,11 @@ async fn relay(
                 if socket.send(Message::Binary(frame)).await.is_err() {
                     break;
                 }
+                in_flight += 1;
             }
             incoming = socket.recv() => match incoming {
                 Some(Ok(Message::Close(_))) | Some(Err(_)) | None => break,
+                Some(Ok(Message::Text(_))) => in_flight = in_flight.saturating_sub(1),
                 Some(Ok(_)) => {}
             },
         }
