@@ -13,6 +13,7 @@ There are no accounts yet: any client may take control ([wp/603](https://project
 |---|---|
 | `GET /health` | `ok` |
 | `GET /robot/joints` | Joint names, in the order of every frame |
+| `GET /robot/mesh?path=...&quality=...` | A URDF mesh as raw bytes from `/mesh/get`; `x-lucy-mesh-encoding` is `glb`, `zlib` or `utf8` |
 | `WS /robot/stream` | Binary joint targets up, joint states down. Only the latest target counts. |
 
 ## Control
@@ -66,6 +67,6 @@ rosbridge's Python and from the browser, which this benchmark leaves out. MacBoo
 |---|---|---|
 | Joint targets and states | Binary WebSocket, latest only | Works in every browser. Small frames, no JSON on the hot path. |
 | Leader to follower teleop | None, it stays in ROS | The API only authorizes the leader. |
-| GLB meshes | HTTP `GET`, binary, cached | Already meshopt compressed. Base64 adds a third and doubles the time. |
+| GLB meshes | HTTP `GET`, binary | Already meshopt compressed. Base64 adds a third and doubles the time. |
 | Camera | WebRTC | Most of the latency is the camera and USB. Binary WebSocket JPEG is the simple fallback. |
 | Later | WebTransport datagrams | No head-of-line blocking on a lossy Wi-Fi. Safari since 26.4, IETF draft. |
