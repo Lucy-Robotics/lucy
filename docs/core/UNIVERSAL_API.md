@@ -2,14 +2,22 @@
 
 `modules/core/api` (`lucy-api`, Rust) is the first step of the Universal API that replaces rosbridge
 ([wp/114](https://projects.lucy-robotics.com/wp/114)). It listens on `127.0.0.1:${LUCY_API_PORT:-9180}`.
-There are no accounts yet: every client has every right ([wp/603](https://projects.lucy-robotics.com/wp/603)).
+There are no accounts yet: any client may take control ([wp/603](https://projects.lucy-robotics.com/wp/603)).
 
 | Route | What it does |
 |---|---|
 | `GET /health` | `ok` |
 | `WS /robot/stream` | Binary joint targets up, joint states down. Only the latest target counts. |
 
-Until the ROS link lands, a loopback robot sends each target back as the joint state.
+## Control
+
+Each WebSocket is one client. Closing the socket releases its control.
+
+1. The server's first message names the client: `{"client_id": "lucy_api_1"}`.
+2. The text message `acquire` (or `release`) asks for control; the reply is `{"active_client": "..."}`.
+3. Targets reach the robot only from the active client. The others are dropped, as are frames holding NaN or infinity.
+
+Until the ROS link lands, a loopback robot plays the registry and echoes the active client's targets as joint states.
 
 ## Joint frame
 

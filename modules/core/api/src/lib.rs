@@ -1,4 +1,5 @@
 pub mod frame;
+pub mod loopback;
 pub mod robot;
 mod stream;
 
@@ -6,7 +7,7 @@ use axum::Router;
 use axum::routing::get;
 use tokio::net::TcpListener;
 
-use robot::{RobotLink, run_loopback};
+use robot::RobotLink;
 
 pub fn router(link: RobotLink) -> Router {
     Router::new()
@@ -15,8 +16,6 @@ pub fn router(link: RobotLink) -> Router {
         .with_state(link)
 }
 
-pub async fn serve(listener: TcpListener) -> std::io::Result<()> {
-    let link = RobotLink::new();
-    tokio::spawn(run_loopback(link.clone()));
+pub async fn serve(listener: TcpListener, link: RobotLink) -> std::io::Result<()> {
     axum::serve(listener, router(link)).await
 }
