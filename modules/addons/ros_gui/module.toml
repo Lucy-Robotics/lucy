@@ -1,3 +1,5 @@
+requires = ["core"]
+
 [pixi.dependencies]
 ros-jazzy-rviz2 = "*"
 ros-jazzy-joint-state-publisher-gui = "*"
@@ -16,3 +18,13 @@ gazebo-rviz = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh backend:=gazebo
 [pixi.target.win-64.tasks]
 rviz = { cmd = "python launcher/scripts/pixi_lucy_launch.py rviz:=true" }
 gazebo-rviz = { cmd = "python launcher/scripts/pixi_lucy_launch.py backend:=gazebo headless:=true rviz:=true" }
+
+[units."rviz@"]
+type = "service"
+description = "RViz2 on one robot instance, with the robot package's config"
+exec = ["ros2", "launch", "%a", "rviz.launch.py"]
+env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json", QT_PLUGIN_PATH = "", QT_QPA_PLATFORMTHEME = "", QT_STYLE_OVERRIDE = "" }
+requires = ["core.zenohd@%i"]
+after = ["core.zenohd@%i"]
+restart = "on-failure"
+restart_sec = 2
