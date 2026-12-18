@@ -57,7 +57,9 @@ client in control. A subscription takes the `qos` it asks for, else the QoS of t
 
 Service calls answer `service_response` and goals `action_feedback` then `action_result`, in rosbridge's shapes; a
 refused call answers at once with `result: false`. A call waits for its `timeout` (seconds), 120 s by default, and a
-goal 10 s to be accepted. `/rosapi/nodes` and `/rosapi/publishers` come from the ROS graph, without the rosapi node. A stream is for the hot paths: its kind names the
+goal 10 s to be accepted. `/rosapi/nodes` and `/rosapi/publishers` come from the ROS graph, without the rosapi node.
+
+The panel dials `/api/ros` and falls back to `/rosbridge` while lucy_api does not run (Windows today). A stream is for the hot paths: its kind names the
 binary transport that carries it, such as `joints` for `WS /robot/stream`.
 
 ## Control
