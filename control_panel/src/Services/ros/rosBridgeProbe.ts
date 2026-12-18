@@ -18,7 +18,7 @@ export async function rosBridgeReachable(url: string, origin = window.location.o
             mode: sameOrigin ? 'same-origin' : 'no-cors',
             signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
         });
-        return response.type === 'opaque' || response.status < 500;
+        return response.type === 'opaque' || (response.status < 500 && response.status !== 404);
     } catch {
         return false;
     }
