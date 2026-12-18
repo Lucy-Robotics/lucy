@@ -43,7 +43,6 @@ impl Engine {
     pub(super) fn start(&mut self, unit: &str, arg: Option<String>) -> Result<(), String> {
         self.accepting()?;
         let name = UnitName::parse(unit).map_err(|e| e.to_string())?;
-        self.check_exclusive_tags(&name)?;
         self.record_instance(&name, arg)?;
         let defs = self.closure_of(&name)?;
         start_order(&defs).map_err(|e| e.to_string())?;
@@ -54,15 +53,19 @@ impl Engine {
         Ok(())
     }
 
-    fn check_exclusive_tags(&self, name: &UnitName) -> Result<(), String> {
-        let Some(instance) = &name.instance else {
-            return Ok(());
-        };
-        let exclusive: Vec<&String> = self
-            .registry
-            .tags(name)
+    fn check_exclusive_tags(&self, name: &UnitName, instance: &str) -> Result<(), String> {
+        let members = self.registry.members_of(name).map_err(|e| e.to_string())?;
+        let exclusive: BTreeMap<&String, &String> = members
             .iter()
-            .filter(|tag| self.registry.exclusive_tags.contains(*tag))
+            .filter_map(|key| UnitName::parse(key).ok().map(|unit| (key, unit)))
+            .flat_map(|(key, unit)| {
+                self.registry
+                    .tags(&unit)
+                    .iter()
+                    .filter(|tag| self.registry.exclusive_tags.contains(*tag))
+                    .map(move |tag| (tag, key))
+                    .collect::<Vec<_>>()
+            })
             .collect();
         if exclusive.is_empty() {
             return Ok(());
@@ -78,11 +81,18 @@ impl Engine {
                     runtime.state.public(),
                     ActiveState::Inactive | ActiveState::Failed
                 );
-            if other == name || other.instance.as_ref() != Some(instance) || !running {
+            if members.contains(key) || other.instance.as_deref() != Some(instance) || !running {
                 continue;
             }
             let tags = self.registry.tags(other);
-            if let Some(tag) = exclusive.iter().find(|tag| tags.contains(tag)) {
+            let Some((tag, member)) = exclusive.iter().find(|(tag, _)| tags.contains(tag)) else {
+                continue;
+            };
+            let part_of_other = self
+                .registry
+                .members_of(other)
+                .is_ok_and(|theirs| theirs.contains(*member));
+            if !part_of_other {
                 return Err(format!(
                     "{key} runs in instance `{instance}` and tag `{tag}` is exclusive: stop it first"
                 ));
@@ -159,6 +169,7 @@ impl Engine {
         instance: &str,
         recorded: &InstanceEntry,
     ) -> Result<InstancePlan, String> {
+        self.check_exclusive_tags(name, instance)?;
         let gathered = self
             .registry
             .resources_of(name)
