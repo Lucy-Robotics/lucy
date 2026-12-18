@@ -4,6 +4,7 @@
  */
 
 import { apiVideoUrl } from "@panel/Services/ros/rosEndpoint.ts";
+import { FrameRate } from "./frameRate.ts";
 import type { StreamSource } from "./streamSourcesFromHardwareYaml.ts";
 
 export const RECONNECT_MS = 1000;
@@ -15,11 +16,7 @@ export class CameraHandler {
     private socket: WebSocket | null = null;
     private reconnect: ReturnType<typeof setTimeout> | null = null;
     private subscribers: FrameListener[] = [];
-    private frameDelay = 0;
-    private fps = 0;
-    private frameCount = 0;
-    private fpsStartTime = 0;
-    private lastFrameTime = 0;
+    private frameRate = new FrameRate();
     private currentStreamSource: StreamSource | null = null;
     private hasEmptyDataWarning = false;
     private emptyDataWarningCallback: ((hasWarning: boolean) => void) | null = null;
@@ -34,28 +31,6 @@ export class CameraHandler {
         CameraHandler.instance = null;
     }
 
-    private resetFpsCounters(): void {
-        this.frameCount = 0;
-        this.fpsStartTime = 0;
-        this.lastFrameTime = 0;
-        this.hasEmptyDataWarning = false;
-    }
-
-    private updateFpsMetrics(now: number): void {
-        this.frameDelay = this.lastFrameTime > 0 ? now - this.lastFrameTime : 0;
-        this.lastFrameTime = now;
-        if (this.fpsStartTime === 0) {
-            this.fpsStartTime = now;
-        }
-        this.frameCount++;
-        const timeElapsed = now - this.fpsStartTime;
-        if (timeElapsed >= 1000) {
-            this.fps = Math.round((this.frameCount * 1000) / timeElapsed);
-            this.frameCount = 0;
-            this.fpsStartTime = now;
-        }
-    }
-
     private setEmptyDataWarning(hasWarning: boolean): void {
         if (this.hasEmptyDataWarning === hasWarning) return;
         this.hasEmptyDataWarning = hasWarning;
@@ -66,7 +41,8 @@ export class CameraHandler {
         this.close();
         const source = this.currentStreamSource;
         if (!source || this.subscribers.length === 0) return;
-        this.resetFpsCounters();
+        this.frameRate = new FrameRate();
+        this.hasEmptyDataWarning = false;
         const socket = new WebSocket(apiVideoUrl(source.topic, window.location));
         socket.binaryType = 'arraybuffer';
         socket.onmessage = (event: MessageEvent) => {
@@ -91,10 +67,10 @@ export class CameraHandler {
     }
 
     private receive(imageData: Uint8Array): void {
-        this.updateFpsMetrics(Date.now());
+        const { delay, fps } = this.frameRate.tick(Date.now());
         this.setEmptyDataWarning(imageData.length === 0);
         if (imageData.length === 0) return;
-        this.subscribers.forEach(sub => sub(imageData, this.frameDelay, this.fps));
+        this.subscribers.forEach(sub => sub(imageData, delay, fps));
     }
 
     switchStreamSource(streamSource: StreamSource) {

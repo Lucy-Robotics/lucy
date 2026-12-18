@@ -1,0 +1,115 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Camera transports</title>
+<video id="video" autoplay muted playsinline style="width:960px"></video>
+<canvas id="canvas"></canvas>
+<script>
+const BITS = 16;
+const canvas = document.getElementById("canvas");
+const context = canvas.getContext("2d", { willReadFrequently: true });
+
+function frameNumber(width) {
+  const block = width / 32;
+  const level = (column, row) => {
+    const p = context.getImageData((column + 0.5) * block, (row + 0.5) * block, 1, 1).data;
+    return p[0] + p[1] + p[2];
+  };
+  let number = 0;
+  for (let bit = 0; bit < BITS; bit++) {
+    const [value, opposite] = [level(bit, 0), level(bit, 1)];
+    if (Math.abs(value - opposite) < 150) return -1;
+    number = number * 2 + (value > opposite ? 1 : 0);
+  }
+  return number;
+}
+
+const seen = [];
+const switches = [];
+let active = null;
+let closeOld = () => {};
+let nextShot = 0;
+let label = "";
+let shooting = false;
+function shown(source, width, height, at, from) {
+  if (active && active !== from) {
+    if (active !== "opening " + from) return;
+    active = from;
+    switches.push([from, at]);
+    closeOld();
+  }
+  if (canvas.width !== width) { canvas.width = width; canvas.height = height; }
+  const whole = !shooting && at > nextShot;
+  if (whole) context.drawImage(source, 0, 0, width, height);
+  else context.drawImage(source, 0, 0, width, width / 16, 0, 0, width, width / 16);
+  const number = frameNumber(width);
+  seen.push([number, at]);
+  if (whole && number >= 0) {
+    nextShot = at + 4000;
+    shooting = true;
+    canvas.toBlob((png) => fetch(`/shot/${label}_${number}`, { method: "POST", body: png }).finally(() => { shooting = false; }));
+  }
+}
+
+async function webrtc() {
+  const pc = new RTCPeerConnection();
+  const receiver = pc.addTransceiver("video", { direction: "recvonly" }).receiver;
+  receiver.jitterBufferTarget = 0;
+  const video = document.getElementById("video");
+  pc.ontrack = (event) => { video.srcObject = event.streams[0] ?? new MediaStream([event.track]); };
+  const each = () => {
+    shown(video, video.videoWidth, video.videoHeight, Date.now(), "webrtc");
+    video.requestVideoFrameCallback(each);
+  };
+  video.requestVideoFrameCallback(each);
+  await pc.setLocalDescription(await pc.createOffer());
+  const reply = await fetch("/offer", { method: "POST", body: pc.localDescription.sdp });
+  if (!reply.ok) throw new Error(await reply.text());
+  await pc.setRemoteDescription({ type: "answer", sdp: await reply.text() });
+  window.pc = pc;
+  return () => pc.close();
+}
+
+function websocket() {
+  const socket = new WebSocket(`ws://${location.host}/video`);
+  let busy = false;
+  let waiting = null;
+  const show = async (data) => {
+    busy = true;
+    const bitmap = await createImageBitmap(new Blob([data], { type: "image/jpeg" }));
+    shown(bitmap, bitmap.width, bitmap.height, Date.now(), "websocket");
+    bitmap.close();
+    busy = false;
+    if (waiting) { const next = waiting; waiting = null; show(next); }
+  };
+  socket.binaryType = "blob";
+  socket.onmessage = (event) => { socket.send(""); if (busy) waiting = event.data; else show(event.data); };
+  return () => socket.close();
+}
+
+async function automatic() {
+  const open = { webrtc, websocket };
+  active = "opening websocket";
+  let close = await websocket();
+  let changed = Date.now();
+  const change = async (to) => {
+    closeOld = close;
+    changed = Date.now();
+    active = "opening " + to;
+    close = await open[to]();
+  };
+  setInterval(() => {
+    const now = Date.now();
+    if (now - changed < 2500 || active.startsWith("opening")) return;
+    const recent = seen.filter(([, at]) => at > now - 2000).length / 2;
+    const stuck = now - (seen.at(-1)?.[1] ?? 0) > 400;
+    if (active === "websocket" && (stuck || recent < 24)) change("webrtc");
+    else if (active === "webrtc" && now - changed > 12000 && recent > 28) change("websocket");
+  }, 100);
+}
+
+window.start = (mode, name) => { label = name; return { webrtc, websocket, automatic }[mode](); };
+window.collect = async () => {
+  const stats = window.pc ? [...(await window.pc.getStats()).values()].filter((s) => ["inbound-rtp", "codec"].includes(s.type)) : [];
+  return { seen, switches, stats, sent: await (await fetch("/sent")).json() };
+};
+</script>
