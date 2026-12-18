@@ -54,6 +54,7 @@ from launch_ros.substitutions import FindPackageShare
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from android.fast_cores import pinned_on_android  # noqa: E402, I100
+from universal_api import start_lucy_api  # noqa: E402, I100
 
 DEFAULT_ROSBRIDGE_ADDRESS = "127.0.0.1"
 ROSBRIDGE_ADDRESS = LaunchConfiguration(
@@ -261,5 +262,6 @@ def generate_launch_description():
             start_rosbridge_after_waiter,
             config_get_waiter,
             config_pipeline_launch,
+            OpaqueFunction(function=start_lucy_api),
         ]
     )
