@@ -13,7 +13,7 @@ public sealed record PackageSection(string Title, IReadOnlyList<PackageItem> Ite
 
 /// <summary>
 /// Replaces Lucy.py's menu (Launch / Update / Rebuild / Developer Mode / Exit) and the curses
-/// Control Center (launcher/tui.py) with one window, reading the same config and state files.
+/// Launch Screen (launcher/tui.py) with one window, reading the same config and state files.
 /// </summary>
 public sealed class LauncherViewModel : ObservableObject, IShellPage
 {
@@ -55,7 +55,7 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
         Application.Current.Dispatcher.BeginInvoke(new Action(async () => await InitializeAsync()), DispatcherPriority.Loaded);
     }
 
-    public string Subtitle => "CONTROL CENTER";
+    public string Subtitle => "LAUNCH SCREEN";
     public Workspace Workspace { get; }
     public LauncherEngine Engine { get; }
     public ObservableCollection<PackageSection> Sections { get; } = new();

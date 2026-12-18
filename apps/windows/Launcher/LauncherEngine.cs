@@ -6,7 +6,7 @@ using Lucy.Mvvm;
 namespace Lucy.Launcher;
 
 /// <summary>
-/// The Windows "Lucy Control Center": owns the package selection, the running sessions and their
+/// The Windows "Lucy Launch Screen": owns the package selection, the running sessions and their
 /// status. Behaviour follows launcher/apply.py (apply_changes, stop_all_packages) and
 /// launcher/state.py (get_pkg_status, StatusPoller) — tmux windows become job-owned processes.
 /// All members are used from the UI thread; only readiness probes run in the background.
