@@ -4,3 +4,13 @@ py-opencv = "*"
 
 [pixi.target.linux.dependencies]
 gstreamer = "*"
+
+[[api.topic]]
+name = "*"
+type = "sensor_msgs/msg/CompressedImage"
+access = "subscribe"
+
+[[api.stream]]
+kind = "video"
+name = "*"
+type = "sensor_msgs/msg/CompressedImage"
