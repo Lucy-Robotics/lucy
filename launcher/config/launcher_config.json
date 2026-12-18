@@ -14,12 +14,12 @@
           "check": "bash scripts/instance_pgrep.sh -f 'bin/[r]os2 launch lucy_bringup' >/dev/null 2>&1"
         },
         {
-          "label": "Starting Rosbridge",
-          "check": "bash scripts/instance_pgrep.sh -f '[r]osbridge_websocket' >/dev/null 2>&1"
+          "label": "Starting the Universal API",
+          "check": "bash scripts/instance_pgrep.sh -f 'lucy_api/[l]ucy-api' >/dev/null 2>&1"
         },
         {
-          "label": "Opening Rosbridge port",
-          "check": "bash scripts/port_open.sh ${PORT_ROSBRIDGE:-9090}"
+          "label": "Opening the API port",
+          "check": "bash scripts/port_open.sh ${PORT_API:-9180}"
         },
         {
           "label": "Starting config services",

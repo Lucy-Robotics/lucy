@@ -74,6 +74,8 @@ def _matches_orphan_signature(cmdline: str) -> bool:
         return True
     if "rosbridge_websocket" in cmdline:
         return True
+    if "lucy-api" in cl and "lucy_api" in cl:
+        return True
     if "lucy.launch.py" in cmdline:
         return True
     if "rviz2" in cmdline:

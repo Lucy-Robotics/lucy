@@ -10,7 +10,7 @@ public static class StackGuard
 {
     private static readonly string[] NodeMarkers =
     {
-        "rosbridge_websocket", "lucy.launch.py", "rviz2", "robot_state_publisher", "ros2_control_node",
+        "rosbridge_websocket", "lucy-api", "lucy.launch.py", "rviz2", "robot_state_publisher", "ros2_control_node",
         "config_pipeline_node", "client_registry_node", "parameter_bridge", "control_supervisor_node",
         "joint_state_publisher", "joint_command_echo",
     };
