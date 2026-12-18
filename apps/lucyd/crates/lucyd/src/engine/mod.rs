@@ -119,12 +119,10 @@ pub fn spawn(registry: Registry) -> (EngineHandle, JoinHandle<()>) {
 
 impl Engine {
     async fn run(mut self, mut receiver: mpsc::UnboundedReceiver<Input>) {
+        self.tick();
         while let Some(input) = receiver.recv().await {
             self.handle(input);
-            self.settle();
-            self.release_instances();
-            self.write_snapshot();
-            self.publish_changes();
+            self.tick();
             if self.finished_shutdown() {
                 snapshot::clear(&self.registry.runtime);
                 for waiter in self.shutdown_waiters.drain(..) {
@@ -133,6 +131,13 @@ impl Engine {
                 return;
             }
         }
+    }
+
+    fn tick(&mut self) {
+        self.settle();
+        self.release_instances();
+        self.write_snapshot();
+        self.publish_changes();
     }
 
     fn handle(&mut self, input: Input) {

@@ -419,6 +419,40 @@ mod stale_snapshot {
     }
 
     #[tokio::test]
+    async fn a_restored_instance_starts_before_any_client_connects() {
+        let _guard = PORT_LOCK.lock().await;
+        let workspace = port_workspace();
+        let mut child = foreign_group_leader();
+        let leftover = child.id();
+        write_snapshot(
+            &workspace,
+            leftover,
+            &start_time(leftover),
+            &current_boot_id(),
+            true,
+        );
+        let process = Daemon::spawn(&workspace);
+        workspace
+            .wait_for_snapshot("instance not relaunched without a client", |snapshot| {
+                snapshot
+                    .as_array()?
+                    .iter()
+                    .any(|entry| {
+                        entry["units"].as_array().into_iter().flatten().any(|unit| {
+                            unit["name"] == "demo.serial@arm"
+                                && unit["pid"]
+                                    .as_u64()
+                                    .is_some_and(|pid| pid != u64::from(leftover))
+                        })
+                    })
+                    .then_some(())
+            })
+            .await;
+        let _ = child.wait();
+        Daemon::attach(process, &workspace).await.shutdown().await;
+    }
+
+    #[tokio::test]
     async fn our_leftover_is_reaped_and_a_no_relaunch_instance_stays_stopped() {
         let _guard = PORT_LOCK.lock().await;
         let workspace = port_workspace();
