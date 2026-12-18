@@ -81,6 +81,18 @@ test('a control request resolves with the refusal reason', async () => {
     assert.deepEqual(await reply, { active_client: '', refused: 'servos are not powered' });
 });
 
+test('a delegation request names the module and resolves with the answer', async () => {
+    const { stream, socket } = await openStream();
+    const granted = stream.delegate('teleop_leader');
+    assert.equal(socket.sent.at(-1), 'delegate teleop_leader');
+    socket.receive(JSON.stringify({ delegate: 'teleop_leader', refused: '' }));
+    assert.deepEqual(await granted, { delegate: 'teleop_leader', refused: '' });
+    const ended = stream.delegate(null);
+    assert.equal(socket.sent.at(-1), 'undelegate');
+    socket.receive(JSON.stringify({ delegate: '', refused: '' }));
+    assert.deepEqual(await ended, { delegate: '', refused: '' });
+});
+
 test('closing the socket clears the client and answers pending requests', async () => {
     const { stream, socket } = await openStream();
     const reply = stream.requestControl(true);
