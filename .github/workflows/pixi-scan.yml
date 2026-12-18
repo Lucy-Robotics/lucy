@@ -77,7 +77,17 @@ jobs:
         with:
           environments: ${{ inputs.environment }}
           locked: true
-          cache: false
+          cache: true
+
+      - name: Day of the vulnerability database
+        id: day
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/grype-db
+          key: grype-db-${{ matrix.platform }}-${{ steps.day.outputs.day }}
+          restore-keys: grype-db-${{ matrix.platform }}-
 
       - name: Download syft
         id: syft
@@ -113,6 +123,7 @@ jobs:
       - name: Scan SBOM
         env:
           GRYPE: ${{ steps.grype.outputs.cmd }}
+          GRYPE_DB_CACHE_DIR: ${{ runner.temp }}/grype-db
           FAIL_BUILD: ${{ inputs.fail_build }}
           SEVERITY_CUTOFF: ${{ inputs.severity_cutoff }}
           ONLY_FIXED: ${{ inputs.only_fixed }}

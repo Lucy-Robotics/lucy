@@ -41,7 +41,7 @@ jobs:
       - uses: prefix-dev/setup-pixi@v0.11.3
         with:
           pixi-version: v0.86.0
-          cache: ${{ runner.os != 'Windows' }}
+          cache: ${{ runner.os != 'Windows' && !contains(fromJSON('["schedule","workflow_dispatch"]'), github.event_name) }}
           run-install: ${{ runner.os != 'Windows' }}
           environments: ${{ runner.os != 'Windows' && matrix.pixi_env || '' }}
           post-cleanup: false
