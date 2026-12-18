@@ -14,7 +14,7 @@ type Socket =
 async fn spawn_api() -> String {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
-    tokio::spawn(lucy_api::serve(listener));
+    tokio::spawn(lucy_api::serve(listener, lucy_api::loopback::loopback()));
     format!("ws://{address}/robot/stream")
 }
 
@@ -145,6 +145,9 @@ async fn main() {
     let api = spawn_api().await;
     let echo = spawn_echo().await;
     let mut binary = connect(&api).await;
+    binary.next().await.unwrap().unwrap();
+    binary.send(Message::Text("acquire".into())).await.unwrap();
+    binary.next().await.unwrap().unwrap();
     let mut text = connect(&echo).await;
     let mut raw = connect(&echo).await;
     let hz100 = Duration::from_millis(10);
