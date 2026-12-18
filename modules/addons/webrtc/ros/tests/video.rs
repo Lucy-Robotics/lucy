@@ -37,7 +37,7 @@ fn kilobits_per_second(target_bps: u32) -> u32 {
 #[test]
 fn black_and_white_become_the_limits_of_video_range() {
     let mut pixels = vec![128; 4 * 2 * 3];
-    for (i, pixel) in pixels.chunks_exact_mut(3).enumerate() {
+    for (i, pixel) in pixels.as_chunks_mut::<3>().0.iter_mut().enumerate() {
         pixel[0] = if i % 2 == 0 { 0 } else { 255 };
     }
     let picture = Picture::from_full_range_ycbcr(&pixels, 4, 2).unwrap();
@@ -101,7 +101,7 @@ fn a_changed_size_starts_with_a_picture_that_decodes_alone() {
 #[test]
 fn a_shrunk_picture_averages_its_pixels() {
     let mut pixels = vec![128; 8 * 4 * 3];
-    for (i, pixel) in pixels.chunks_exact_mut(3).enumerate() {
+    for (i, pixel) in pixels.as_chunks_mut::<3>().0.iter_mut().enumerate() {
         pixel[0] = if i % 2 == 0 { 0 } else { 255 };
     }
     let small = Picture::from_full_range_ycbcr(&pixels, 8, 4)
