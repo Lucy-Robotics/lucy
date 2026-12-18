@@ -21,8 +21,10 @@ from lucy_teleop.leader_arm import follower_serials
 from lucy_teleop.leader_arm import follower_ticks_to_joint
 from lucy_teleop.leader_arm import LeaderArm
 from lucy_teleop.leader_arm import to_follower_ticks
+from lucy_teleop.soft_start import SoftStart
 import rclpy
 from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
 from rclpy.qos import QoSDurabilityPolicy
 from rclpy.qos import QoSProfile
 from rclpy.signals import SignalHandlerOptions
@@ -31,9 +33,15 @@ import serial
 from serial.tools import list_ports
 from std_msgs.msg import String
 from std_srvs.srv import SetBool
+from trajectory_msgs.msg import JointTrajectory
+from trajectory_msgs.msg import JointTrajectoryPoint
 import yaml
 
 ENABLE_SERVICE = "/lucy/teleop_leader/enable"
+FOLLOW_SERVICE = "/lucy/teleop_leader/follow"
+TARGETS_TOPIC = "/lucy/teleop_leader/targets"
+MEASURED_TOPIC = "/joint_states"
+NOT_READING = "no leader arm is being read"
 STATUS_TOPIC = "/lucy/teleop_leader/status"
 JOINTS_TOPIC = "/lucy/teleop_leader/joints"
 CALIBRATION_STATUS_TOPIC = "/lucy/calibration/status"
@@ -76,10 +84,18 @@ class LeaderTeleop(Node):
         self._open_serial = ""
         self._held: set[str] = set()
         self._settle = SettledLeader()
+        self._following = False
+        self._soft_start = SoftStart()
+        self._measured: dict[str, float] = {}
 
         self._status = self.create_publisher(String, STATUS_TOPIC, LATCHED)
         self._pose = self.create_publisher(JointState, JOINTS_TOPIC, VOLATILE)
+        self._targets = self.create_publisher(JointTrajectory, TARGETS_TOPIC, VOLATILE)
         self.create_service(SetBool, ENABLE_SERVICE, self._on_enable)
+        self.create_service(SetBool, FOLLOW_SERVICE, self._on_follow)
+        self.create_subscription(
+            JointState, MEASURED_TOPIC, self._on_measured, qos_profile_sensor_data
+        )
         self.create_subscription(
             String, CALIBRATION_STATUS_TOPIC, self._on_calibration_status, LATCHED
         )
@@ -97,6 +113,7 @@ class LeaderTeleop(Node):
             "serial": self._serial,
             "calibrated": self._calibrated,
             "reading": self._arm is not None,
+            "following": self._following,
             "available": self._available,
             "problem": problem,
             "message": message,
@@ -114,8 +131,21 @@ class LeaderTeleop(Node):
         response.message = self._message
         return response
 
+    def _on_follow(self, request, response):
+        response.success = not request.data or self._arm is not None
+        response.message = "" if response.success else NOT_READING
+        self._following = request.data and response.success
+        if self._following:
+            self._soft_start.restart(time.monotonic())
+        self._say(self._message)
+        return response
+
+    def _on_measured(self, msg: JointState) -> None:
+        self._measured.update(zip(msg.name, msg.position))
+
     def _switch_off(self, message: str, problem: bool = False) -> None:
         self._enabled = False
+        self._following = False
         self.close_arm()
         self._say(message, problem)
 
@@ -260,6 +290,20 @@ class LeaderTeleop(Node):
         )
         msg.header.stamp = self.get_clock().now().to_msg()
         self._pose.publish(msg)
+        if self._following:
+            self._send_target(msg)
+
+    def _send_target(self, pose: JointState) -> None:
+        leader = dict(zip(pose.name, pose.position))
+        step_ms = self._soft_start.step_ms(leader, self._measured, time.monotonic())
+        if step_ms is None:
+            return
+        point = JointTrajectoryPoint(positions=list(pose.position))
+        point.time_from_start.sec, ms = divmod(int(step_ms), 1000)
+        point.time_from_start.nanosec = ms * 1_000_000
+        self._targets.publish(
+            JointTrajectory(joint_names=list(pose.name), points=[point])
+        )
 
     def close_arm(self) -> None:
         self._missed = 0
