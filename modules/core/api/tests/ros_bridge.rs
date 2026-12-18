@@ -271,14 +271,17 @@ async fn image_data_reaches_the_client_as_base64(url: &str) {
 
 async fn open_sockets_are_counted_until_they_close(url: &str, link: &RobotLink) {
     let mut sockets = link.sockets.subscribe();
-    let before = *sockets.borrow_and_update();
+    timeout(WAIT, sockets.wait_for(|open| *open == 0))
+        .await
+        .expect("the sockets of the other checks are still counted")
+        .unwrap();
     let socket = connect(url).await;
-    timeout(WAIT, sockets.wait_for(|open| *open == before + 1))
+    timeout(WAIT, sockets.wait_for(|open| *open == 1))
         .await
         .expect("the open socket was not counted")
         .unwrap();
     drop(socket);
-    timeout(WAIT, sockets.wait_for(|open| *open == before))
+    timeout(WAIT, sockets.wait_for(|open| *open == 0))
         .await
         .expect("the closed socket is still counted")
         .unwrap();
