@@ -2,6 +2,21 @@
 
 Developer install, platform notes and launch workflows. Install and the Control Center basics are in the top-level [README](../README.md).
 
+## Repository layout
+
+| Folder | Contents |
+|--------|----------|
+| [modules/core/](../modules/core/README.md) | Essential ROS 2 packages: bringup, config pipeline and generator, calibration, supervisor, ros2_control plugin, messages |
+| [modules/backends/hardware/](../modules/backends/hardware/README.md) | Embedded firmware for the hardware backend |
+| [modules/addons/](../modules/addons) | Addons: `video_stream` (camera_ros), `teleop_hand` (hand tracking), [`teleop_leader`](../modules/addons/teleop_leader/ros/README.md) (SO-101 leader arm), `poses`, `sensors`, `random`, `cli` (lucy_cli) |
+| [modules/robots/](../modules/robots) | Robot description packages |
+| [control_panel/](../control_panel/README.md) | Web control panel |
+| [apps/windows/](../apps/windows/README.md) | Lucy.exe, the Windows installer and launcher |
+| [tools/mesh_tools/](../tools/mesh_tools/README.md) | Mesh to compressed GLB converter |
+| [installer/](../installer) | `install.py` helpers, module catalog, the `lucy` command |
+| [launcher/](../launcher) | Control Center launcher, its config and launch scripts |
+| [docs/](../docs) | Developer docs |
+
 ## Developer install
 
 Toggle **Developer Mode** in `Lucy.py`, set `DEV=true` in `.env` at the repo root (template: [.env.example](../.env.example)), or run `python3 install.py --developer`.
