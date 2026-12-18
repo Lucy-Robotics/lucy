@@ -7,7 +7,7 @@ use r2r::builtin_interfaces::msg::Duration as RosDuration;
 use r2r::controller_manager_msgs::srv::ListControllers;
 use r2r::lucy_msgs::srv::{ClientControl, GetMesh};
 use r2r::sensor_msgs::msg::JointState;
-use r2r::std_msgs::msg::String as RosString;
+use r2r::std_msgs::msg::{Int32, String as RosString};
 use r2r::trajectory_msgs::msg::{JointTrajectory, JointTrajectoryPoint};
 use r2r::{Client, Node, Publisher, QosProfile};
 use tokio::sync::{mpsc, watch};
@@ -41,7 +41,7 @@ pub fn start() -> r2r::Result<RosLink> {
         .reliable()
         .transient_local();
     let joint_states = node.subscribe::<JointState>("/joint_states", QosProfile::sensor_data())?;
-    let active_client = node.subscribe::<RosString>("/lucy/active_client", latched)?;
+    let active_client = node.subscribe::<RosString>("/lucy/active_client", latched.clone())?;
     let heartbeat =
         node.create_publisher::<RosString>("/lucy/client_heartbeat", QosProfile::default())?;
     let goodbye =
@@ -52,6 +52,7 @@ pub fn start() -> r2r::Result<RosLink> {
         "/controller_manager/list_controllers",
         QosProfile::services_default(),
     )?;
+    let socket_count = node.create_publisher::<Int32>("/lucy/socket_count", latched)?;
     let meshes =
         node.create_client::<GetMesh::Service>("/mesh/get", QosProfile::services_default())?;
     let node = NodeHandle::spin(node);
@@ -65,10 +66,21 @@ pub fn start() -> r2r::Result<RosLink> {
         control,
         goodbye,
     ));
+    tokio::spawn(publish_socket_count(link.sockets.subscribe(), socket_count));
     tokio::spawn(serve_meshes(Arc::new(meshes), requests.meshes));
     tokio::spawn(refresh_routes(list, routes_tx));
     tokio::spawn(forward_targets(link.clone(), routes, node.clone()));
     Ok(RosLink { link, node })
+}
+
+async fn publish_socket_count(mut sockets: watch::Receiver<i32>, publisher: Publisher<Int32>) {
+    loop {
+        let data = *sockets.borrow_and_update();
+        let _ = publisher.publish(&Int32 { data });
+        if sockets.changed().await.is_err() {
+            return;
+        }
+    }
 }
 
 async fn forward_joint_states(link: RobotLink, mut states: impl Stream<Item = JointState> + Unpin) {

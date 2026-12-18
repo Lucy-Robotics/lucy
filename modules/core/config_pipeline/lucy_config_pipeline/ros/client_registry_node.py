@@ -38,6 +38,7 @@ from ..core.control_arbitration import decide_control_lock
 HEARTBEAT_TOPIC = "/lucy/client_heartbeat"
 GOODBYE_TOPIC = "/lucy/client_goodbye"
 BRIDGE_CLIENT_COUNT_TOPIC = "/client_count"
+API_SOCKET_COUNT_TOPIC = "/lucy/socket_count"
 CLIENT_COUNT_TOPIC = "/lucy/client_count"
 ACTIVE_CLIENT_TOPIC = "/lucy/active_client"
 CONTROL_BLOCKED_TOPIC = "/lucy/control_blocked"
@@ -83,7 +84,7 @@ class ClientRegistryNode(Node):
         # While set, nobody can take control: torque must stay off, e.g. with the
         # arm in someone's hands during calibration.
         self._lock_owner: str = ""
-        self._bridge_clients: int | None = None
+        self._socket_counts: dict[str, int] = {}
         self._servo_powered = True
         self._arm_answering = True
         self._blocked_reason = ""
@@ -107,9 +108,13 @@ class ClientRegistryNode(Node):
         self.create_subscription(
             String, GOODBYE_TOPIC, self._on_goodbye, _HEARTBEAT_QOS
         )
-        self.create_subscription(
-            Int32, BRIDGE_CLIENT_COUNT_TOPIC, self._on_bridge_client_count, _LATCHED_QOS
-        )
+        for topic in (BRIDGE_CLIENT_COUNT_TOPIC, API_SOCKET_COUNT_TOPIC):
+            self.create_subscription(
+                Int32,
+                topic,
+                lambda msg, source=topic: self._on_socket_count(source, msg),
+                _LATCHED_QOS,
+            )
         if hardware:
             self.create_subscription(
                 DynamicJointState,
@@ -157,9 +162,10 @@ class ClientRegistryNode(Node):
         self._publish_count()
         self._publish_active()
 
-    def _on_bridge_client_count(self, msg: Int32) -> None:
-        dropped = self._bridge_clients is not None and msg.data < self._bridge_clients
-        self._bridge_clients = msg.data
+    def _on_socket_count(self, source: str, msg: Int32) -> None:
+        previous = self._socket_counts.get(source)
+        dropped = previous is not None and msg.data < previous
+        self._socket_counts[source] = msg.data
         if not dropped:
             return
         dropped_at = time.monotonic()

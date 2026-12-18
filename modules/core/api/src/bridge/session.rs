@@ -97,6 +97,8 @@ async fn run(socket: WebSocket, state: BridgeState, client_id: String) {
             }
         }
     });
+    let sockets = state.link.sockets.clone();
+    sockets.send_modify(|open| *open += 1);
     let calls = Calls::new(
         state.node.clone(),
         state.routes.clone(),
@@ -120,6 +122,7 @@ async fn run(socket: WebSocket, state: BridgeState, client_id: String) {
         }
     }
     session.close().await;
+    sockets.send_modify(|open| *open -= 1);
     writer.abort();
 }
 

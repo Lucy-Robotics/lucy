@@ -33,6 +33,7 @@ pub struct RobotLink {
     pub joint_names: watch::Sender<Vec<String>>,
     pub active_client: watch::Sender<String>,
     pub clients: Arc<Mutex<BTreeSet<String>>>,
+    pub sockets: watch::Sender<i32>,
     pub requests: mpsc::UnboundedSender<Request>,
     pub meshes: mpsc::UnboundedSender<MeshRequest>,
 }
@@ -52,6 +53,7 @@ impl RobotLink {
             joint_names: watch::channel(Vec::new()).0,
             active_client: watch::channel(String::new()).0,
             clients: Arc::default(),
+            sockets: watch::channel(0).0,
             requests,
             meshes,
         };

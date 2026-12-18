@@ -840,9 +840,11 @@ def build_workspace(
     cat = module_selection.catalog()
     env = module_selection.environment(module_selection.module_ids(cat) if modules is None else modules, cat)
     ensure_macos_linker(project_root, run_command, log, env)
-    # colcon builds the Rust firmwares too, so cargo must exist first.
+    # colcon builds lucy_api and the Rust firmwares, so cargo must exist first.
     if modules is None or "hardware" in modules:
         setup_firmware_toolchain(project_root, run_command, log, env)
+    else:
+        setup_rust_toolchain(project_root, run_command, log, env)
     selected = module_selection.module_ids(cat) if modules is None else modules
     removed = module_selection.prune_unselected(project_root, selected, cat)
     if removed:
@@ -870,6 +872,14 @@ def warm_up_macos_first_launch(
     log("Warming up the first launch (macOS checks every new library once) ...")
     run_command(pixi_command(["run", "python", "installer/macos/warm_up.py"], env),
                 check=False, cwd=str(project_root))
+
+
+def setup_rust_toolchain(
+    project_root: Path | str, run_command: Callable = default_run_command, log: Log = print,
+    env: str = "full",
+) -> None:
+    log("Rust toolchain (pixi run rust-setup) ...")
+    pixi_run(project_root, ["run", "rust-setup"], run_command, env)
 
 
 def setup_firmware_toolchain(
