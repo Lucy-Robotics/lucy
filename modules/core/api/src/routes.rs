@@ -145,6 +145,12 @@ impl RouteTable {
         find_named(&self.action, name, interface)
     }
 
+    pub fn stream(&self, kind: &str, name: &str, msg_type: &str) -> Option<&StreamRoute> {
+        self.stream
+            .iter()
+            .find(|r| r.kind == kind && matches(&r.name, name) && matches(&r.msg_type, msg_type))
+    }
+
     pub fn delegate(&self, name: &str) -> Option<&DelegateRoute> {
         self.delegate.iter().find(|r| r.name == name)
     }

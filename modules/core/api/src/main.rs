@@ -17,8 +17,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             routes.clone(),
             ros.delegations,
         );
+        let video = lucy_api::video::router(ros.node.clone(), routes.clone());
         let bridge = lucy_api::bridge::BridgeState::new(ros.node, routes.clone(), ros.link.clone());
-        lucy_api::router(ros.link).merge(lucy_api::bridge::router(bridge))
+        lucy_api::router(ros.link)
+            .merge(lucy_api::bridge::router(bridge))
+            .merge(video)
     };
     #[cfg(not(feature = "ros"))]
     let app = lucy_api::router(lucy_api::loopback::loopback());

@@ -14,6 +14,8 @@ pub mod ros_link;
 pub mod ros_node;
 pub mod routes;
 mod stream;
+#[cfg(feature = "ros")]
+pub mod video;
 
 use axum::routing::get;
 use axum::{Json, Router};
