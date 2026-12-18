@@ -6,6 +6,7 @@
 import ROSLIB from 'roslib';
 import { RosBridgeService } from '../ros.service.ts';
 import type { MeshQuality } from '../../../Constants/meshQuality.ts';
+import { fetchApiMesh } from '../../api/meshes.ts';
 
 /**
  * Fetches a mesh referenced by the URDF over the `mesh/get` service on the
@@ -23,11 +24,12 @@ const MESH_SERVICE_TIMEOUT_MS = 60_000;
 /** Passed to rosbridge per attempt: a reply lost in DDS is retried after 3 s, then slow servers get 10 s. */
 const MESH_SERVICE_ROSBRIDGE_TIMEOUTS_S = [3.0, 10.0, 10.0];
 
-export type MeshEncoding = 'utf8' | 'zlib_base64' | string;
+export type MeshEncoding = 'utf8' | 'zlib_base64' | 'glb' | 'zlib' | string;
 
 export type MeshPayload = {
     data: string;
     encoding: MeshEncoding;
+    bytes?: Uint8Array;
 };
 
 /** roslib's public types omit EventEmitter helpers used for service calls. */
@@ -72,6 +74,8 @@ export class MeshHandler {
 
     /** Resolve to mesh payload (data + encoding), or reject on failure/timeout. */
     static async getMesh(path: string, quality?: MeshQuality): Promise<MeshPayload> {
+        const fromApi = await fetchApiMesh(path, quality);
+        if (fromApi) return fromApi;
         for (let attempt = 1; ; attempt++) {
             try {
                 return await MeshHandler.request(path, MeshHandler.serverTakesQuality ? quality : undefined, attempt);
