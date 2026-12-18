@@ -1,0 +1,290 @@
+#![cfg(feature = "ros")]
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use futures_util::{SinkExt, StreamExt};
+use lucy_api::bridge::BridgeState;
+use lucy_api::robot::RobotLink;
+use lucy_api::routes::RouteTable;
+use r2r::sensor_msgs::msg::CompressedImage;
+use r2r::std_msgs::msg::String as RosString;
+use r2r::trajectory_msgs::msg::JointTrajectory;
+use r2r::{Node, QosProfile};
+use serde_json::{Value, json};
+use tokio::sync::mpsc;
+use tokio::time::timeout;
+use tokio_tungstenite::tungstenite::Message;
+
+type Socket =
+    tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
+
+const WAIT: Duration = Duration::from_secs(10);
+
+struct FakeRobot {
+    selected: mpsc::UnboundedReceiver<String>,
+    trajectories: mpsc::UnboundedReceiver<JointTrajectory>,
+}
+
+fn spawn_fake_robot(prefix: &str) -> FakeRobot {
+    let ctx = r2r::Context::create().unwrap();
+    let mut node = Node::create(ctx, &format!("fake{}", prefix.replace('/', "_")), "").unwrap();
+    let latched = QosProfile::default().keep_last(1).transient_local();
+    let robots = node
+        .create_publisher::<RosString>(&format!("{prefix}/robots"), latched)
+        .unwrap();
+    robots
+        .publish(&RosString {
+            data: r#"["arm"]"#.into(),
+        })
+        .unwrap();
+    let camera = node
+        .create_publisher::<CompressedImage>(&format!("{prefix}/camera"), QosProfile::default())
+        .unwrap();
+    let mut select = node
+        .subscribe::<RosString>(&format!("{prefix}/select"), QosProfile::default())
+        .unwrap();
+    let mut trajectory = node
+        .subscribe::<JointTrajectory>(
+            &format!("{prefix}/arm/joint_trajectory"),
+            QosProfile::default(),
+        )
+        .unwrap();
+    let (selected_tx, selected) = mpsc::unbounded_channel();
+    let (trajectories_tx, trajectories) = mpsc::unbounded_channel();
+    tokio::spawn(async move {
+        while let Some(message) = select.next().await {
+            let _ = selected_tx.send(message.data);
+        }
+    });
+    tokio::spawn(async move {
+        while let Some(message) = trajectory.next().await {
+            let _ = trajectories_tx.send(message);
+        }
+    });
+    tokio::spawn(async move {
+        let _keep_latched_publisher = robots;
+        let mut tick = tokio::time::interval(Duration::from_millis(50));
+        loop {
+            tick.tick().await;
+            let image = CompressedImage {
+                format: "jpeg".into(),
+                data: vec![255, 216, 0],
+                ..Default::default()
+            };
+            let _ = camera.publish(&image);
+        }
+    });
+    std::thread::spawn(move || {
+        loop {
+            node.spin_once(Duration::from_millis(5));
+        }
+    });
+    FakeRobot {
+        selected,
+        trajectories,
+    }
+}
+
+fn routes(prefix: &str) -> RouteTable {
+    serde_json::from_value(json!({
+        "topic": [
+            {"name": format!("{prefix}/robots"), "type": "std_msgs/msg/String", "access": "subscribe"},
+            {"name": format!("{prefix}/select"), "type": "std_msgs/msg/String", "access": "publish"},
+            {"name": format!("{prefix}/camera"), "type": "sensor_msgs/msg/CompressedImage", "access": "subscribe"},
+            {"name": "*/joint_trajectory", "type": "trajectory_msgs/msg/JointTrajectory",
+             "access": "publish", "control": true}
+        ]
+    }))
+    .unwrap()
+}
+
+async fn spawn_bridge(prefix: &str) -> (String, RobotLink) {
+    let ros = lucy_api::ros_link::start().unwrap();
+    let state = BridgeState {
+        node: ros.node,
+        routes: Arc::new(routes(prefix)),
+        link: ros.link.clone(),
+    };
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        axum::serve(listener, lucy_api::bridge::router(state))
+            .await
+            .unwrap()
+    });
+    (format!("ws://{address}/ros"), ros.link)
+}
+
+async fn connect(url: &str) -> Socket {
+    tokio_tungstenite::connect_async(url).await.unwrap().0
+}
+
+async fn send(socket: &mut Socket, message: Value) {
+    socket
+        .send(Message::Text(message.to_string().into()))
+        .await
+        .unwrap();
+}
+
+async fn next_op(socket: &mut Socket, op: &str) -> Value {
+    timeout(WAIT, async {
+        loop {
+            if let Some(Ok(Message::Text(text))) = socket.next().await {
+                let message: Value = serde_json::from_str(&text).unwrap();
+                if message["op"] == op {
+                    return message;
+                }
+            }
+        }
+    })
+    .await
+    .unwrap_or_else(|_| panic!("no {op} message"))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_latched_topic_published_before_the_client_reaches_it() {
+    let prefix = "/bridge_latched";
+    let _robot = spawn_fake_robot(prefix);
+    let (url, _) = spawn_bridge(prefix).await;
+    let topic = format!("{prefix}/robots");
+    tokio::time::sleep(Duration::from_millis(500)).await;
+
+    let mut matched = connect(&url).await;
+    send(
+        &mut matched,
+        json!({"op": "subscribe", "id": "s1", "topic": topic, "type": "std_msgs/msg/String"}),
+    )
+    .await;
+    let message = next_op(&mut matched, "publish").await;
+    assert_eq!(message["topic"], topic.as_str());
+    assert_eq!(message["msg"]["data"], r#"["arm"]"#);
+
+    let mut asked = connect(&url).await;
+    let qos = json!({"durability": "transient_local", "reliability": "reliable", "depth": 1});
+    send(&mut asked, json!({"op": "subscribe", "id": "s2", "topic": topic, "type": "std_msgs/msg/String", "qos": qos})).await;
+    assert_eq!(
+        next_op(&mut asked, "publish").await["msg"]["data"],
+        r#"["arm"]"#
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_undeclared_topic_is_refused_with_a_status() {
+    let (url, _) = spawn_bridge("/bridge_refused").await;
+    let mut socket = connect(&url).await;
+    send(
+        &mut socket,
+        json!({"op": "subscribe", "id": "s1", "topic": "/secret", "type": "std_msgs/msg/String"}),
+    )
+    .await;
+    let status = next_op(&mut socket, "status").await;
+    assert_eq!(status["level"], "error");
+    assert!(status["msg"].as_str().unwrap().contains("not open"));
+    send(&mut socket, json!({"op": "advertise", "topic": "/bridge_refused/robots", "type": "std_msgs/msg/String"})).await;
+    assert!(
+        next_op(&mut socket, "status").await["msg"]
+            .as_str()
+            .unwrap()
+            .contains("not open for publishing")
+    );
+}
+
+async fn publish_until<T>(
+    socket: &mut Socket,
+    topic: &str,
+    msg: Value,
+    received: &mut mpsc::UnboundedReceiver<T>,
+) -> Option<T> {
+    timeout(WAIT, async {
+        loop {
+            send(socket, json!({"op": "publish", "topic": topic, "msg": msg})).await;
+            if let Ok(Some(value)) = timeout(Duration::from_millis(200), received.recv()).await {
+                return value;
+            }
+        }
+    })
+    .await
+    .ok()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_declared_topic_relays_what_the_client_publishes() {
+    let prefix = "/bridge_relay";
+    let mut robot = spawn_fake_robot(prefix);
+    let (url, _) = spawn_bridge(prefix).await;
+    let mut socket = connect(&url).await;
+    let topic = format!("{prefix}/select");
+    send(
+        &mut socket,
+        json!({"op": "advertise", "topic": topic, "type": "std_msgs/String"}),
+    )
+    .await;
+    let selected = publish_until(
+        &mut socket,
+        &topic,
+        json!({"data": "arm"}),
+        &mut robot.selected,
+    )
+    .await;
+    assert_eq!(selected.as_deref(), Some("arm"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_motion_topic_takes_messages_only_from_the_client_in_control() {
+    let prefix = "/bridge_motion";
+    let mut robot = spawn_fake_robot(prefix);
+    let (url, link) = spawn_bridge(prefix).await;
+    let topic = format!("{prefix}/arm/joint_trajectory");
+    let trajectory = json!({"joint_names": ["shoulder"], "points": [{"positions": [0.5]}]});
+    let advertise =
+        json!({"op": "advertise", "topic": topic, "type": "trajectory_msgs/msg/JointTrajectory"});
+
+    let mut anonymous = connect(&url).await;
+    send(&mut anonymous, advertise.clone()).await;
+    send(
+        &mut anonymous,
+        json!({"op": "publish", "topic": topic, "msg": trajectory}),
+    )
+    .await;
+    assert!(
+        next_op(&mut anonymous, "status").await["msg"]
+            .as_str()
+            .unwrap()
+            .contains("take control")
+    );
+
+    let mut owner = connect(&format!("{url}?client_id=owner")).await;
+    send(&mut owner, advertise).await;
+    send(
+        &mut owner,
+        json!({"op": "publish", "topic": topic, "msg": trajectory}),
+    )
+    .await;
+    assert!(
+        next_op(&mut owner, "status").await["msg"]
+            .as_str()
+            .unwrap()
+            .contains("take control")
+    );
+
+    link.active_client.send_replace("owner".into());
+    let sent = publish_until(&mut owner, &topic, trajectory, &mut robot.trajectories).await;
+    assert_eq!(
+        sent.map(|t| t.joint_names),
+        Some(vec!["shoulder".to_owned()])
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn image_data_reaches_the_client_as_base64() {
+    let prefix = "/bridge_image";
+    let _robot = spawn_fake_robot(prefix);
+    let (url, _) = spawn_bridge(prefix).await;
+    let mut socket = connect(&url).await;
+    let topic = format!("{prefix}/camera");
+    send(&mut socket, json!({"op": "subscribe", "id": "s1", "topic": topic, "type": "sensor_msgs/msg/CompressedImage"})).await;
+    let message = next_op(&mut socket, "publish").await;
+    assert_eq!(message["msg"]["format"], "jpeg");
+    assert_eq!(message["msg"]["data"], "/9gA");
+}

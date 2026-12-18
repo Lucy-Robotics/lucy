@@ -58,7 +58,7 @@ async fn fetch(link: &lucy_api::robot::RobotLink, path: &str) -> Result<Vec<u8>,
 #[tokio::test(flavor = "multi_thread")]
 async fn a_mesh_comes_back_from_the_mesh_service_as_raw_bytes() {
     spawn_fake_mesh_service();
-    let link = lucy_api::ros_link::start().unwrap();
+    let link = lucy_api::ros_link::start().unwrap().link;
     let bytes = tokio::time::timeout(Duration::from_secs(10), async {
         loop {
             match fetch(&link, "package://arm/base.glb").await {

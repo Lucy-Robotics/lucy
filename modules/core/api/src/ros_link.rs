@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::mpsc as std_mpsc;
 use std::time::Duration;
 
 use futures_util::{Stream, StreamExt};
@@ -11,26 +10,30 @@ use r2r::sensor_msgs::msg::JointState;
 use r2r::std_msgs::msg::String as RosString;
 use r2r::trajectory_msgs::msg::{JointTrajectory, JointTrajectoryPoint};
 use r2r::{Client, Node, Publisher, QosProfile};
-use tokio::sync::{mpsc, oneshot, watch};
+use tokio::sync::{mpsc, watch};
 use tokio::time::timeout;
 
 use crate::controllers::{ControllerRoute, LoadedController, positions_for, routes_from};
 use crate::frame::JointFrame;
 use crate::mesh::{self, Mesh, MeshError, MeshRequest};
 use crate::robot::{ControlReply, Request, RobotLink};
+use crate::ros_node::NodeHandle;
 
 const SERVICE_TIMEOUT: Duration = Duration::from_secs(2);
 const HEARTBEAT_PERIOD: Duration = Duration::from_secs(1);
 const ROUTE_REFRESH: Duration = Duration::from_secs(2);
-const SPIN_TIMEOUT: Duration = Duration::from_millis(5);
 const CONTROL_UNANSWERED: &str = "the client registry did not answer";
 const MESH_TIMEOUT: Duration = Duration::from_secs(30);
 const MESH_UNANSWERED: &str = "/mesh/get did not answer";
 
 type TrajectoryPublisher = Publisher<JointTrajectory>;
-type PublisherRequest = (String, oneshot::Sender<r2r::Result<TrajectoryPublisher>>);
 
-pub fn start() -> r2r::Result<RobotLink> {
+pub struct RosLink {
+    pub link: RobotLink,
+    pub node: NodeHandle,
+}
+
+pub fn start() -> r2r::Result<RosLink> {
     let (link, requests) = RobotLink::new();
     let mut node = Node::create(r2r::Context::create()?, "lucy_api", "")?;
     let latched = QosProfile::default()
@@ -51,15 +54,7 @@ pub fn start() -> r2r::Result<RobotLink> {
     )?;
     let meshes =
         node.create_client::<GetMesh::Service>("/mesh/get", QosProfile::services_default())?;
-    let (publisher_requests, pending_publishers) = std_mpsc::channel::<PublisherRequest>();
-    std::thread::spawn(move || {
-        loop {
-            while let Ok((topic, reply)) = pending_publishers.try_recv() {
-                let _ = reply.send(node.create_publisher(&topic, QosProfile::default()));
-            }
-            node.spin_once(SPIN_TIMEOUT);
-        }
-    });
+    let node = NodeHandle::spin(node);
     let (routes_tx, routes) = watch::channel(Vec::new());
     tokio::spawn(forward_joint_states(link.clone(), joint_states));
     tokio::spawn(track_active_client(link.clone(), active_client));
@@ -72,8 +67,8 @@ pub fn start() -> r2r::Result<RobotLink> {
     ));
     tokio::spawn(serve_meshes(Arc::new(meshes), requests.meshes));
     tokio::spawn(refresh_routes(list, routes_tx));
-    tokio::spawn(forward_targets(link.clone(), routes, publisher_requests));
-    Ok(link)
+    tokio::spawn(forward_targets(link.clone(), routes, node.clone()));
+    Ok(RosLink { link, node })
 }
 
 async fn forward_joint_states(link: RobotLink, mut states: impl Stream<Item = JointState> + Unpin) {
@@ -234,7 +229,7 @@ async fn list_routes(list: &Client<ListControllers::Service>) -> Option<Vec<Cont
 async fn forward_targets(
     link: RobotLink,
     routes: watch::Receiver<Vec<ControllerRoute>>,
-    publisher_requests: std_mpsc::Sender<PublisherRequest>,
+    node: NodeHandle,
 ) {
     let mut targets = link.targets.subscribe();
     let mut publishers: HashMap<String, TrajectoryPublisher> = HashMap::new();
@@ -249,8 +244,7 @@ async fn forward_targets(
                 continue;
             };
             if !publishers.contains_key(&route.topic) {
-                let Some(publisher) = create_publisher(&publisher_requests, &route.topic).await
-                else {
+                let Some(publisher) = create_publisher(&node, &route.topic).await else {
                     continue;
                 };
                 publishers.insert(route.topic.clone(), publisher);
@@ -261,13 +255,11 @@ async fn forward_targets(
     }
 }
 
-async fn create_publisher(
-    requests: &std_mpsc::Sender<PublisherRequest>,
-    topic: &str,
-) -> Option<TrajectoryPublisher> {
-    let (reply, publisher) = oneshot::channel();
-    requests.send((topic.to_owned(), reply)).ok()?;
-    publisher.await.ok()?.ok()
+async fn create_publisher(node: &NodeHandle, topic: &str) -> Option<TrajectoryPublisher> {
+    let topic = topic.to_owned();
+    node.run(move |node| node.create_publisher(&topic, QosProfile::default()))
+        .await?
+        .ok()
 }
 
 fn trajectory(route: &ControllerRoute, positions: Vec<f64>, duration_ms: u16) -> JointTrajectory {
