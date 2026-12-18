@@ -18,7 +18,7 @@ async fn spawn_api() -> String {
     format!("ws://{address}/robot/stream")
 }
 
-fn rosbridge_style(message: &Value) -> Value {
+fn json_style(message: &Value) -> Value {
     let mut reply = message.clone();
     if let Some(data) = message.pointer("/msg/data").and_then(Value::as_str) {
         let bytes = B64.decode(data).unwrap();
@@ -38,7 +38,7 @@ async fn spawn_echo() -> String {
                     let reply = match message {
                         Message::Text(text) => {
                             let parsed: Value = serde_json::from_str(&text).unwrap();
-                            Message::Text(rosbridge_style(&parsed).to_string().into())
+                            Message::Text(json_style(&parsed).to_string().into())
                         }
                         Message::Binary(bytes) => Message::Binary(bytes),
                         _ => continue,
@@ -167,7 +167,7 @@ async fn main() {
     .await;
     report("Joints 100 Hz, binary (lucy-api)", s, w);
     let (s, w) = round_trips(&mut text, (0..1000).map(joint_json), hz100).await;
-    report("Joints 100 Hz, rosbridge JSON", s, w);
+    report("Joints 100 Hz, JSON", s, w);
 
     let meshes = glb_files(&mesh_root);
     let (s, w) = round_trips(
