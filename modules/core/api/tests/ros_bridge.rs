@@ -102,11 +102,7 @@ fn routes(prefix: &str) -> RouteTable {
 
 async fn spawn_bridge(prefix: &str) -> (String, RobotLink) {
     let ros = lucy_api::ros_link::start().unwrap();
-    let state = BridgeState {
-        node: ros.node,
-        routes: Arc::new(routes(prefix)),
-        link: ros.link.clone(),
-    };
+    let state = BridgeState::new(ros.node, Arc::new(routes(prefix)), ros.link.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     tokio::spawn(async move {

@@ -14,20 +14,34 @@ use serde_json::Value;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
+use super::calls::Calls;
+use super::clients::Clients;
 use super::protocol::{self, ClientOp, QosRequest};
 use super::{bytes, qos};
 use crate::robot::RobotLink;
-use crate::ros_node::NodeHandle;
+use crate::ros_node::{NODE_GONE, NodeHandle};
 use crate::routes::{Access, RouteTable};
 
 const OUTGOING_QUEUE: usize = 256;
-const NODE_GONE: &str = "the ROS node of lucy_api stopped";
 
 #[derive(Clone)]
 pub struct BridgeState {
     pub node: NodeHandle,
     pub routes: Arc<RouteTable>,
     pub link: RobotLink,
+    clients: Arc<Clients>,
+}
+
+impl BridgeState {
+    pub fn new(node: NodeHandle, routes: Arc<RouteTable>, link: RobotLink) -> Self {
+        let clients = Arc::new(Clients::new(node.clone()));
+        Self {
+            node,
+            routes,
+            link,
+            clients,
+        }
+    }
 }
 
 pub fn router(state: BridgeState) -> Router {
@@ -65,6 +79,7 @@ struct Session {
     out: mpsc::Sender<String>,
     subscriptions: HashMap<String, Subscription>,
     publishers: HashMap<String, Advertised>,
+    calls: Calls,
 }
 
 async fn run(socket: WebSocket, state: BridgeState, client_id: String) {
@@ -77,10 +92,17 @@ async fn run(socket: WebSocket, state: BridgeState, client_id: String) {
             }
         }
     });
+    let calls = Calls::new(
+        state.node.clone(),
+        state.routes.clone(),
+        state.clients.clone(),
+        out.clone(),
+    );
     let mut session = Session {
         state,
         client_id,
         out,
+        calls,
         subscriptions: HashMap::new(),
         publishers: HashMap::new(),
     };
@@ -135,6 +157,34 @@ impl Session {
                 Ok(())
             }
             ClientOp::Publish { topic, msg } => self.publish(&topic, msg),
+            ClientOp::CallService {
+                id,
+                service,
+                srv_type,
+                args,
+                timeout,
+            } => {
+                self.calls
+                    .call_service(id, service, srv_type, args, timeout)
+                    .await;
+                Ok(())
+            }
+            ClientOp::SendActionGoal {
+                id,
+                action,
+                action_type,
+                args,
+                feedback,
+            } => {
+                self.calls
+                    .send_goal(id, action, action_type, args, feedback)
+                    .await;
+                Ok(())
+            }
+            ClientOp::CancelActionGoal { id, .. } => {
+                self.calls.cancel_goal(&id);
+                Ok(())
+            }
         }
     }
 
