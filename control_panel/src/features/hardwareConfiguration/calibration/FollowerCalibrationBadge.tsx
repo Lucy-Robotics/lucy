@@ -12,6 +12,7 @@ import { CalibrationHandler } from '../../../Services/ros/handlers/Calibration.h
 import { startConfigurePipeline } from '../../../Services/ros/handlers/ConfigurePipeline.handler.ts';
 import { HardwareConfigHandler } from '../../../Services/ros/handlers/HardwareConfig.handler.ts';
 import { bootRoute, readableError, type HardwareIdentity } from './calibrationModel.ts';
+import { portLost } from './calibrationGate.ts';
 import { FindFollowerModal } from './FindFollowerModal.tsx';
 
 async function applyFromArm(robotPackage: string): Promise<void> {
@@ -103,6 +104,17 @@ export const FollowerCalibrationBadge: React.FC<{ robotPackage: string }> = ({ r
                 Several arms plugged in
                 <Button size="small" type="link" onClick={() => setFinding(true)}>
                     Find the follower
+                </Button>
+                <FindFollowerModal open={finding} onClose={() => setFinding(false)} />
+            </div>
+        );
+    }
+    if (portLost(identity)) {
+        return (
+            <div className="chamfer-box no-servo-power" role="alert" data-testid="follower-calibration-badge">
+                {identity.message || 'Follower not connected'}
+                <Button size="small" type="link" onClick={() => setFinding(true)}>
+                    Find port
                 </Button>
                 <FindFollowerModal open={finding} onClose={() => setFinding(false)} />
             </div>
