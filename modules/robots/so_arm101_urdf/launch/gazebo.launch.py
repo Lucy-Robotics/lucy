@@ -15,7 +15,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 # Gazebo Harmonic sim + ros2_control (sim spawners). Optional RViz (``start_rviz``).
-# No rosbridge.
+# No lucy_api.
 #
 # ``headless:=true`` runs gz-sim server-only with EGL rendering
 # (``gz sim -s -r --headless-rendering``) so camera sensors keep producing

@@ -142,7 +142,7 @@ fn a_roslib_service_call_and_an_action_goal_parse() {
 }
 
 #[test]
-fn replies_take_the_rosbridge_shapes() {
+fn replies_take_the_roslib_shapes() {
     let answered: Value =
         serde_json::from_str(&service_response(Some("c1"), "/a", Ok(json!({"value": 1})))).unwrap();
     assert_eq!(

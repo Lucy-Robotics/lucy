@@ -62,9 +62,9 @@ def _pixi_workspace_script(user_cmd: str) -> str:
     The inner shell is deliberately NOT a login shell. On macOS /etc/profile runs
     path_helper, which rebuilds PATH with /usr/local/bin and friends in front, so
     a login shell demotes the Pixi env below whatever Python is installed system
-    wide. Anything with a `#!/usr/bin/env python3` shebang — rosbridge_websocket
-    among them — then runs under that interpreter instead of Pixi's, and rclpy's
-    compiled extension is built for exactly one CPython minor version:
+    wide. Anything with a `#!/usr/bin/env python3` shebang then runs under that
+    interpreter instead of Pixi's, and rclpy's compiled extension is built for
+    exactly one CPython minor version:
 
         _rclpy_pybind11.cpython-312-darwin.so
 
