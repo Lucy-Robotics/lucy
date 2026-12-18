@@ -17,7 +17,6 @@ public sealed class PackageItem : ObservableObject
     public PackageConfig Config { get; }
     public string Id => Config.Id;
     public string Name => Config.Name;
-    public string Description => Config.Description;
 
     /// <summary>Why this package cannot run on Windows (null = supported).</summary>
     public string? UnsupportedReason { get; }
