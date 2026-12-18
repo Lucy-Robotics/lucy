@@ -70,6 +70,8 @@ goal 10 s to be accepted. `/rosapi/nodes` and `/rosapi/publishers` come from the
 The panel dials `/api/ros` of its own origin.
 
 A stream is for the hot paths: its kind names the binary transport that carries it, such as `joints` for `WS /robot/stream`.
+`WS /stream/video?topic=<name>` serves a declared `video` stream: each binary message is the `CompressedImage` `data`
+as is, and a client that reads slowly gets the newest frame, not a backlog. An undeclared topic answers 404.
 
 ## Control
 
@@ -135,6 +137,16 @@ running on their own ports):
 
 The bridge halves the joint state latency and cuts the image latency by four, with a much shorter tail. Both still
 send JSON: the `joints` and `video` streams stay the hot paths.
+
+The same 60 KB JPEG at 30 Hz through lucy_api's two paths, release build, two runs
+(`cargo run --release --features ros --example video_bench`, MacBook, 2026-12-18):
+
+| Path | p50 ms | p99 ms | Bytes per frame |
+|---|---|---|---|
+| `WS /ros`, base64 JSON | 0.50 | 0.65 to 0.68 | 80 128 |
+| `WS /stream/video`, binary | 0.22 to 0.23 | 0.35 to 0.81 | 60 000 |
+
+A browser also skips the base64 decode the viewer ran on every frame.
 
 ## Transport per data kind
 

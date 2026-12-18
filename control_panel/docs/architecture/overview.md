@@ -47,11 +47,11 @@ flowchart TB
     Pages --> CCH
     Hooks --> RosService
     JSH --> RosService
-    CamH --> RosService
     CCH --> RosService
   end
 
   RosService -->|"WebSocket"| LucyApi["lucy_api /ros"]
+  CamH -->|"binary WebSocket"| Video["lucy_api /stream/video"]
   linkStyle default stroke:#00FF41,stroke-width:2px
 ```
 
