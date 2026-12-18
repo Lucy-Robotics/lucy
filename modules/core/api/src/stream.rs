@@ -18,10 +18,12 @@ pub async fn robot_stream(ws: WebSocketUpgrade, State(link): State<RobotLink>) -
 
 async fn serve(mut socket: WebSocket, link: RobotLink) {
     let client_id = format!("lucy_api_{}", NEXT_CLIENT.fetch_add(1, Ordering::Relaxed));
+    link.clients.lock().unwrap().insert(client_id.clone());
     let hello = json!({ "client_id": client_id }).to_string();
     if socket.send(Message::Text(hello.into())).await.is_ok() {
         relay(&mut socket, &link, &client_id).await;
     }
+    link.clients.lock().unwrap().remove(&client_id);
     let _ = link.requests.send(Request::Goodbye(client_id));
 }
 

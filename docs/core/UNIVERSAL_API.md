@@ -7,17 +7,28 @@ There are no accounts yet: any client may take control ([wp/603](https://project
 | Route | What it does |
 |---|---|
 | `GET /health` | `ok` |
+| `GET /robot/joints` | Joint names, in the order of every frame |
 | `WS /robot/stream` | Binary joint targets up, joint states down. Only the latest target counts. |
 
 ## Control
 
-Each WebSocket is one client. Closing the socket releases its control.
+Each WebSocket is a client of `client_registry_node`: the API sends its heartbeat and, when the socket closes, its goodbye.
 
 1. The server's first message names the client: `{"client_id": "lucy_api_1"}`.
-2. The text message `acquire` (or `release`) asks for control; the reply is `{"active_client": "..."}`.
-3. Targets reach the robot only from the active client. The others are dropped, as are frames holding NaN or infinity.
+2. The text message `acquire` (or `release`) goes through `/lucy/control`; the reply is `{"active_client": "..."}`.
+3. Targets reach ROS only from the active client. The others are dropped, as are frames holding NaN or infinity.
 
-Until the ROS link lands, a loopback robot plays the registry and echoes the active client's targets as joint states.
+Targets go to every active `JointTrajectoryController` listed by `/controller_manager/list_controllers`, one `JointTrajectory` point each.
+
+## Build
+
+colcon builds `lucy_api` with the `ros` feature (r2r), except on Windows for now. A plain `cargo build` uses a loopback robot
+instead, which echoes the active client's targets as joint states.
+
+```bash
+cargo test                                                   # loopback, no ROS needed
+pixi run bash -c 'source install/setup.bash && cd modules/core/api && cargo test --features ros'
+```
 
 ## Joint frame
 
