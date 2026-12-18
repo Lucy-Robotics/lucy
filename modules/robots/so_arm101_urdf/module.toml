@@ -10,6 +10,7 @@ type = "service"
 description = "Host firmware of the linux_so_arm board (Feetech servos over USB-serial)"
 exec = ["python", "%w/modules/backends/hardware/scripts/bridge_exec.py", "%m", "linux_so_arm"]
 env = { LUCY_SHM_DIR = "%t/%i/shm" }
+requires = ["hardware.stack@%i"]
 after = ["hardware.control@%i"]
 restart = "on-failure"
 restart_sec = 2
