@@ -4,8 +4,9 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useRosConnection } from '../../../hooks/useRosConnection.hook.ts';
+import { useCalibrationStatus } from '../../../hooks/useCalibrationStatus.hook.ts';
 import { CalibrationHandler } from '../../../Services/ros/handlers/Calibration.handler.ts';
+import { CalibrationStatusHandler } from '../../../Services/ros/handlers/CalibrationStatus.handler.ts';
 import { startConfigurePipeline } from '../../../Services/ros/handlers/ConfigurePipeline.handler.ts';
 import { HardwareConfigHandler } from '../../../Services/ros/handlers/HardwareConfig.handler.ts';
 import {
@@ -22,14 +23,14 @@ export interface CalibrationError {
 
 /** The backend session, plus activating the preset it produced. */
 export function useCalibrationSession(robotPackage: string) {
-    const [status, setStatus] = useState<CalibrationStatus>(EMPTY_STATUS);
-    const [supported, setSupported] = useState<boolean | null>(null);
+    const { status: known, timedOut: statusTimedOut } = useCalibrationStatus();
+    const status: CalibrationStatus = known ?? EMPTY_STATUS;
+    const supported = known ? known.phase !== 'unsupported' : null;
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<CalibrationError | null>(null);
     const [activated, setActivated] = useState(false);
     const [activation, setActivation] = useState('');
     const mounted = useRef(true);
-    const { isConnected } = useRosConnection();
 
     useEffect(() => {
         mounted.current = true;
@@ -38,21 +39,13 @@ export function useCalibrationSession(robotPackage: string) {
         };
     }, []);
 
-    useEffect(() => {
-        if (!isConnected) return;
-        return CalibrationHandler.subscribeStatus((next) => {
-            setSupported(next.phase !== 'unsupported');
-            setStatus(next);
-        });
-    }, [isConnected]);
-
     const send = useCallback(async (command: string, argument = ''): Promise<boolean> => {
         setBusy(true);
         setError(null);
         try {
             const result = await CalibrationHandler.command(command, argument);
+            if (result.status) CalibrationStatusHandler.getInstance().publish(result.status);
             if (!mounted.current) return result.success;
-            if (result.status) setStatus(result.status);
             if (!result.success) {
                 const hint = errorHint(result.error);
                 setError({
@@ -111,6 +104,7 @@ export function useCalibrationSession(robotPackage: string) {
     return {
         status,
         supported,
+        statusTimedOut,
         busy,
         error,
         activated,
