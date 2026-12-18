@@ -38,12 +38,12 @@ FOLLOWERS = {"firmware", "driver"}
 
 
 def resolve(requested: Iterable[str], cat: dict) -> List[str]:
-    """The requested modules, core and what they require, in catalog order."""
+    """The requested modules, the core modules (core, lucy) and what they require, in catalog order."""
     by_id = {m["id"]: m for m in cat["modules"]}
     unknown = sorted(set(requested) - set(by_id))
     if unknown:
         raise ValueError(f"unknown module(s) {', '.join(unknown)}; known: {', '.join(by_id)}")
-    chosen, todo = set(), ["core", *requested]
+    chosen, todo = set(), ["core", *(mid for mid, m in by_id.items() if m.get("module_type") == "core"), *requested]
     while todo:
         while todo:
             mid = todo.pop()
