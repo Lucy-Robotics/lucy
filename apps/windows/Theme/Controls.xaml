@@ -452,15 +452,15 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ProgressBar">
                     <Grid>
-                        <Border x:Name="PART_Track" Background="{TemplateBinding Background}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" />
-                        <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}" Margin="1"
+                        <c:ChamferBorder x:Name="PART_Track" Chamfer="{StaticResource ChamferXs}" Background="{TemplateBinding Background}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" />
+                        <c:ChamferBorder x:Name="PART_Indicator" Chamfer="{StaticResource ChamferXs}" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}" Margin="1"
                                 Effect="{StaticResource GlowSoft}" />
-                        <Border x:Name="Indeterminate" Background="{TemplateBinding Foreground}" Width="80" HorizontalAlignment="Left" Margin="1"
+                        <c:ChamferBorder x:Name="Indeterminate" Chamfer="{StaticResource ChamferXs}" Background="{TemplateBinding Foreground}" Width="80" HorizontalAlignment="Left" Margin="1"
                                 Visibility="Collapsed" Opacity="0.8">
-                            <Border.RenderTransform>
+                            <c:ChamferBorder.RenderTransform>
                                 <TranslateTransform x:Name="Slide" />
-                            </Border.RenderTransform>
-                        </Border>
+                            </c:ChamferBorder.RenderTransform>
+                        </c:ChamferBorder>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsIndeterminate" Value="True">
