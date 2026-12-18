@@ -4,7 +4,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "installer"))
 
-from ci_e2e_plan import MINIMAL_E2E, plan
+from ci_e2e_plan import plan
 from ci_platforms import PLATFORMS
 from module_selection import catalog
 
@@ -18,20 +18,23 @@ def test_docs_and_the_windows_app_alone_run_no_e2e():
 
 def test_an_addon_is_tested_on_the_so101_with_the_poses_the_panel_e2e_drives():
     result = plan(["modules/addons/teleop_hand/panel/MediapipeHandTracker.tsx"], CAT)
-    assert result["modules"] == ["core", "poses", "teleop_hand", "so_arm101_urdf"]
+    assert result["modules"] == ["core", "lucy", "control_panel", "emulator", "poses", "teleop_hand", "so_arm101_urdf"]
     assert result["robots"] == ["so_arm101_urdf"]
     assert result["module_e2e"] == []
 
 
 def test_a_robot_is_tested_on_itself_only():
     result = plan(["modules/robots/inmoov_urdf/urdf/inmoov.urdf.xacro"], CAT)
-    assert result["modules"] == ["core", "poses", "inmoov_urdf"]
+    assert result["modules"] == ["core", "lucy", "control_panel", "emulator", "poses", "inmoov_urdf"]
     assert result["robots"] == ["inmoov_urdf"]
 
 
 def test_core_runs_every_minimal_module_and_every_module_e2e():
     result = plan(["modules/core/bringup/launch/lucy.launch.py"], CAT)
-    assert result["modules"] == MINIMAL_E2E
+    assert result["modules"] == [
+        "core", "lucy", "control_panel", "emulator", "cli", "poses", "random", "sensors", "teleop_hand",
+        "inmoov_urdf", "so_arm101_urdf",
+    ]
     assert result["robots"] == ["inmoov_urdf", "so_arm101_urdf"]
     assert {job["module"] for job in result["module_e2e"]} == {"gazebo"}
 
@@ -55,7 +58,7 @@ def test_gazebo_runs_only_its_own_e2e_declared_in_its_folder():
         "module": "gazebo",
         "runner": "ubuntu-latest",
         "pixi_env": "full",
-        "modules": "core,gazebo,poses,so_arm101_urdf",
+        "modules": "core,lucy,control_panel,gazebo,poses,so_arm101_urdf",
         "script": "modules/backends/gazebo/ci/e2e.sh",
     }
     assert [job["runner"] for job in result["module_e2e"]] == ["ubuntu-latest"]
@@ -70,6 +73,13 @@ def test_panel_code_alone_runs_one_minimal_e2e_on_linux_and_keeps_the_gazebo_e2e
     assert result["run"] is True
     assert runners(result) == ["ubuntu-latest"]
     assert [job["name"] for job in result["module_e2e"]] == ["gazebo (linux)"]
+
+
+def test_emulator_code_runs_the_minimal_e2e_but_not_the_gazebo_one():
+    result = plan(["modules/backends/emulator/src/emulator_system.cpp"], CAT)
+    assert result["run"] is True
+    assert result["robots"] == ["inmoov_urdf", "so_arm101_urdf"]
+    assert result["module_e2e"] == []
 
 
 def test_python_ros_code_runs_on_linux_only():

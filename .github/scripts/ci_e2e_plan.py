@@ -18,6 +18,8 @@ from module_selection import ROOT, catalog, resolve
 MINIMAL_E2E = ["core", "cli", "poses", "random", "sensors", "teleop_hand", "inmoov_urdf", "so_arm101_urdf"]
 DEFAULT_ROBOT = "so_arm101_urdf"
 PANEL_E2E_ADDONS = ["poses"]
+PANEL = "control_panel"
+MINIMAL_BACKEND = "emulator"
 IGNORED_DIRS = ("docs/", "apps/")
 
 
@@ -46,7 +48,7 @@ def module_jobs(tested: Iterable[str], platforms: Iterable[str], cat: dict, root
     for m in cat["modules"]:
         if m["id"] not in set(tested) or not m.get("e2e"):
             continue
-        modules = resolve([m["id"], *PANEL_E2E_ADDONS, DEFAULT_ROBOT], cat)
+        modules = resolve([m["id"], PANEL, *PANEL_E2E_ADDONS, DEFAULT_ROBOT], cat)
         for platform in [p for p in m["e2e"]["platforms"] if p in set(platforms)]:
             jobs.append({
                 "name": f"{m['id']} ({platform})",
@@ -63,13 +65,17 @@ def plan(paths: Iterable[str], cat: dict, root: Path = ROOT) -> dict:
     ids = [m["id"] for m in cat["modules"]]
     touched = touched_modules(paths, root)
     tested = set(ids) if touched is None else {mid for mid in ids if touched & set(resolve([mid], cat))}
+    if touched is not None and PANEL in touched:
+        tested = set(ids)
+    if touched is not None and MINIMAL_BACKEND in touched:
+        tested |= set(MINIMAL_E2E)
     e2e = [mid for mid in MINIMAL_E2E if mid in tested]
     robot_ids = {m["id"] for m in cat["modules"] if m["module_type"] == "robot"}
     robots = [mid for mid in e2e if mid in robot_ids] or [DEFAULT_ROBOT]
     platforms = platforms_for(p for p in paths if not p.startswith(IGNORED_DIRS) and not p.endswith(".md"))
     return {
         "run": bool(e2e),
-        "modules": resolve(e2e + PANEL_E2E_ADDONS + robots, cat) if e2e else [],
+        "modules": resolve(e2e + [MINIMAL_BACKEND, PANEL] + PANEL_E2E_ADDONS + robots, cat) if e2e else [],
         "robots": robots if e2e else [],
         "platforms": [PLATFORMS[p] for p in platforms],
         "module_e2e": module_jobs(tested, platforms, cat, root),
