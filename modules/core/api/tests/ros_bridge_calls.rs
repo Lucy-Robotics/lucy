@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use lucy_api::bridge::BridgeState;
+use lucy_api::ros_node::NodeHandle;
 use lucy_api::routes::RouteTable;
 use r2r::lucy_msgs::action::ConfigurePipeline;
 use r2r::lucy_msgs::srv::GetInt;
@@ -23,7 +24,7 @@ const CONFIGURE: &str = "/bridge_calls/configure";
 const STATUS_TOPIC: &str = "/bridge_calls/status";
 const FAKE_NODE: &str = "fake_bridge_calls";
 
-fn spawn_fake_servers() {
+fn spawn_fake_servers() -> NodeHandle {
     let mut node = Node::create(r2r::Context::create().unwrap(), FAKE_NODE, "").unwrap();
     let mut count = node
         .create_service::<GetInt::Service>(COUNT, QosProfile::services_default())
@@ -67,14 +68,10 @@ fn spawn_fake_servers() {
             }
         }
     });
-    std::thread::spawn(move || {
-        loop {
-            node.spin_once(Duration::from_millis(5));
-        }
-    });
+    NodeHandle::spin(node)
 }
 
-async fn spawn_bridge() -> String {
+async fn spawn_bridge() -> (String, NodeHandle) {
     let routes: RouteTable = serde_json::from_value(json!({
         "service": [
             {"name": COUNT, "type": "lucy_msgs/srv/GetInt"},
@@ -84,7 +81,7 @@ async fn spawn_bridge() -> String {
     }))
     .unwrap();
     let ros = lucy_api::ros_link::start().unwrap();
-    let state = BridgeState::new(ros.node, Arc::new(routes), ros.link);
+    let state = BridgeState::new(ros.node.clone(), Arc::new(routes), ros.link);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     tokio::spawn(async move {
@@ -92,7 +89,7 @@ async fn spawn_bridge() -> String {
             .await
             .unwrap()
     });
-    format!("ws://{address}/ros")
+    (format!("ws://{address}/ros"), ros.node)
 }
 
 async fn send(socket: &mut Socket, message: Value) {
@@ -201,8 +198,8 @@ async fn a_cancel_stops_a_running_goal(socket: &mut Socket) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_bridge_answers_declared_services_actions_and_rosapi() {
-    spawn_fake_servers();
-    let url = spawn_bridge().await;
+    let servers = spawn_fake_servers();
+    let (url, api) = spawn_bridge().await;
     tokio::time::sleep(Duration::from_millis(500)).await;
     let (mut socket, _) = tokio_tungstenite::connect_async(&url).await.unwrap();
     a_declared_service_answers_with_its_values(&mut socket).await;
@@ -210,4 +207,6 @@ async fn the_bridge_answers_declared_services_actions_and_rosapi() {
     rosapi_lists_the_publishers_of_a_topic(&mut socket).await;
     an_action_goal_streams_feedback_then_its_result(&mut socket).await;
     a_cancel_stops_a_running_goal(&mut socket).await;
+    api.stop().await;
+    servers.stop().await;
 }

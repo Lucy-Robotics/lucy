@@ -5,6 +5,7 @@ use std::time::Duration;
 use futures_util::{SinkExt, StreamExt};
 use lucy_api::controllers::TRAJECTORY_CONTROLLER;
 use lucy_api::frame::JointFrame;
+use lucy_api::ros_node::NodeHandle;
 use r2r::controller_manager_msgs::msg::ControllerState;
 use r2r::controller_manager_msgs::srv::ListControllers;
 use r2r::lucy_msgs::srv::ClientControl;
@@ -18,7 +19,10 @@ use tokio_tungstenite::tungstenite::Message;
 type Socket =
     tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
 
-fn spawn_fake_robot() -> impl futures_util::Stream<Item = JointTrajectory> + Unpin {
+fn spawn_fake_robot() -> (
+    impl futures_util::Stream<Item = JointTrajectory> + Unpin,
+    NodeHandle,
+) {
     let mut node = Node::create(r2r::Context::create().unwrap(), "fake_robot", "").unwrap();
     let mut control = node
         .create_service::<ClientControl::Service>("/lucy/control", QosProfile::services_default())
@@ -75,22 +79,15 @@ fn spawn_fake_robot() -> impl futures_util::Stream<Item = JointTrajectory> + Unp
             let _ = states.publish(&state);
         }
     });
-    std::thread::spawn(move || {
-        loop {
-            node.spin_once(Duration::from_millis(5));
-        }
-    });
-    trajectories
+    (trajectories, NodeHandle::spin(node))
 }
 
-async fn spawn_api() -> String {
+async fn spawn_api() -> (String, NodeHandle) {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
-    tokio::spawn(lucy_api::serve(
-        listener,
-        lucy_api::ros_link::start().unwrap().link,
-    ));
-    format!("ws://{address}/robot/stream")
+    let ros = lucy_api::ros_link::start().unwrap();
+    tokio::spawn(lucy_api::serve(listener, ros.link));
+    (format!("ws://{address}/robot/stream"), ros.node)
 }
 
 async fn connect(url: &str) -> Socket {
@@ -123,8 +120,8 @@ fn target(elbow: f32, shoulder: f32) -> Message {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn only_the_active_client_reaches_the_trajectory_controller() {
-    let mut trajectories = spawn_fake_robot();
-    let url = spawn_api().await;
+    let (mut trajectories, robot) = spawn_fake_robot();
+    let (url, api) = spawn_api().await;
     let mut owner = connect(&url).await;
     let mut other = connect(&url).await;
     assert_ne!(acquire(&mut owner).await["active_client"], "");
@@ -149,4 +146,6 @@ async fn only_the_active_client_reaches_the_trajectory_controller() {
             .await
             .is_err()
     );
+    api.stop().await;
+    robot.stop().await;
 }
