@@ -1,23 +1,46 @@
+use std::sync::atomic::{AtomicU32, Ordering};
+
 use axum::extract::State;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::response::Response;
+use serde_json::json;
 use tokio::sync::broadcast::error::RecvError;
+use tokio::sync::oneshot;
 
 use crate::frame::JointFrame;
-use crate::robot::RobotLink;
+use crate::robot::{Request, RobotLink, Target};
+
+static NEXT_CLIENT: AtomicU32 = AtomicU32::new(1);
 
 pub async fn robot_stream(ws: WebSocketUpgrade, State(link): State<RobotLink>) -> Response {
     ws.on_upgrade(move |socket| serve(socket, link))
 }
 
 async fn serve(mut socket: WebSocket, link: RobotLink) {
+    let client_id = format!("lucy_api_{}", NEXT_CLIENT.fetch_add(1, Ordering::Relaxed));
+    let hello = json!({ "client_id": client_id }).to_string();
+    if socket.send(Message::Text(hello.into())).await.is_ok() {
+        relay(&mut socket, &link, &client_id).await;
+    }
+    let _ = link.requests.send(Request::Goodbye(client_id));
+}
+
+async fn relay(socket: &mut WebSocket, link: &RobotLink, client_id: &str) {
     let mut states = link.states.subscribe();
     loop {
         tokio::select! {
             incoming = socket.recv() => match incoming {
                 Some(Ok(Message::Binary(bytes))) => {
-                    if let Ok(target) = JointFrame::decode(&bytes) {
-                        link.targets.send_replace(Some(target));
+                    if let Ok(frame) = JointFrame::decode(&bytes) {
+                        link.targets.send_replace(Some(Target { client_id: client_id.to_owned(), frame }));
+                    }
+                }
+                Some(Ok(Message::Text(text))) => {
+                    let Some(acquire) = control_command(&text) else { continue };
+                    let active = request_control(link, client_id, acquire).await;
+                    let reply = json!({ "active_client": active }).to_string();
+                    if socket.send(Message::Text(reply.into())).await.is_err() {
+                        return;
                     }
                 }
                 Some(Ok(_)) => {}
@@ -34,4 +57,25 @@ async fn serve(mut socket: WebSocket, link: RobotLink) {
             },
         }
     }
+}
+
+fn control_command(text: &str) -> Option<bool> {
+    match text {
+        "acquire" => Some(true),
+        "release" => Some(false),
+        _ => None,
+    }
+}
+
+async fn request_control(link: &RobotLink, client_id: &str, acquire: bool) -> String {
+    let (reply, answer) = oneshot::channel();
+    let request = Request::Control {
+        client_id: client_id.to_owned(),
+        acquire,
+        reply,
+    };
+    if link.requests.send(request).is_err() {
+        return String::new();
+    }
+    answer.await.unwrap_or_default()
 }
