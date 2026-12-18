@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
 
 use crate::frame::JointFrame;
+use crate::journal::Journal;
 use crate::mesh::MeshRequest;
 
 pub struct Target {
@@ -49,6 +50,7 @@ pub struct RobotLink {
     pub meshes: mpsc::UnboundedSender<MeshRequest>,
     pub delegation: watch::Sender<Option<Delegation>>,
     pub delegations: mpsc::UnboundedSender<DelegationRequest>,
+    pub journal: Journal,
 }
 
 pub struct LinkRequests {
@@ -73,6 +75,7 @@ impl RobotLink {
             meshes,
             delegation: watch::channel(None).0,
             delegations,
+            journal: Journal::default(),
         };
         let pending = LinkRequests {
             control,

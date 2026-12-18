@@ -66,6 +66,9 @@ goal 10 s to be accepted. `/rosapi/nodes` and `/rosapi/publishers` come from the
 The panel dials `/api/ros` of its own origin.
 
 A stream is for the hot paths: its kind names the binary transport that carries it, such as `joints` for `WS /robot/stream`.
+`WS /stream/video?topic=<name>` serves a declared `video` stream: each binary message is the `CompressedImage` `data`
+as is. The client answers each frame with an empty text message: at most 2 frames wait for that answer, so a slow network
+skips to the newest frame instead of queueing old ones. An undeclared topic answers 404.
 
 ## Control
 
@@ -82,6 +85,24 @@ Each WebSocket is a client of `client_registry_node`: the API sends its heartbea
    or a closed socket ends the delegation: the forwarding stops first, then `follow` is called with `false`.
 
 Targets go to every active `JointTrajectoryController` listed by `/controller_manager/list_controllers`, one `JointTrajectory` point each.
+
+## Journal
+
+`lucy_api` appends who did what to `<data>/journal/api.jsonl`, where `<data>` is `$LUCY_DATA_DIR`, else `$XDG_DATA_HOME/lucy`,
+else `~/.local/share/lucy`. At 5 MB the file becomes `api.jsonl.1`, replacing the older one. One JSON object per line:
+`{"at_ms": ..., "client": "lucy_api_1", "address": "192.168.1.20", "action": "delegate", "target": "teleop_leader", "error": ""}`.
+
+| `action` | `target` | When |
+|---|---|---|
+| `acquire`, `release` | | a client asks for control or gives it back; `error` is the refusal |
+| `in_control` | | the client in control changed, whoever asked; an empty `client` means nobody |
+| `delegate`, `delegation_ended` | delegation | a delegation is asked for, then ends for any reason |
+| `call`, `call_failed` | service | a service call through `/ros`, except `/rosapi/*`; then its failure, if any |
+| `goal`, `goal_failed`, `cancel` | action, goal id for `cancel` | the same for an action goal |
+| `publish` | topic | a client's first message on a motion topic, then each change between allowed and refused |
+
+Targets and message contents are not recorded. Without accounts, a client is a connection: `address` is what the panel's
+proxy reports, `local` for a program that connects to the port directly, and such a program can send a false one.
 
 ## Build
 
@@ -131,6 +152,16 @@ running on their own ports):
 
 The bridge halves the joint state latency and cuts the image latency by four, with a much shorter tail. Both still
 send JSON: the `joints` and `video` streams stay the hot paths.
+
+The same 60 KB JPEG at 30 Hz through lucy_api's two paths, release build, two runs
+(`cargo run --release --features ros --example video_bench`, MacBook, 2026-12-18):
+
+| Path | p50 ms | p99 ms | Bytes per frame |
+|---|---|---|---|
+| `WS /ros`, base64 JSON | 0.50 | 0.65 to 0.68 | 80 128 |
+| `WS /stream/video`, binary | 0.22 to 0.23 | 0.35 to 0.81 | 60 000 |
+
+A browser also skips the base64 decode the viewer ran on every frame.
 
 ## Transport per data kind
 

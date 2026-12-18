@@ -1,5 +1,8 @@
 #![cfg(feature = "ros")]
 
+mod support;
+
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -260,6 +263,17 @@ async fn a_motion_topic_takes_messages_only_from_the_client_in_control(
     );
 }
 
+fn motion_publishing_is_in_the_journal_once_per_answer(path: &Path) {
+    let allowed = |line: &Value| line["action"] == "publish" && line["error"] == "";
+    let lines = support::journal_lines(path, |lines| lines.iter().any(allowed));
+    let published: Vec<_> = lines
+        .iter()
+        .filter(|line| line["action"] == "publish")
+        .map(|line| (line["client"].as_str().unwrap(), line["error"] == ""))
+        .collect();
+    assert_eq!(published, [("", false), ("owner", false), ("owner", true)]);
+}
+
 async fn image_data_reaches_the_client_as_base64(url: &str) {
     let mut socket = connect(url).await;
     let topic = format!("{PREFIX}/camera");
@@ -271,14 +285,17 @@ async fn image_data_reaches_the_client_as_base64(url: &str) {
 
 async fn open_sockets_are_counted_until_they_close(url: &str, link: &RobotLink) {
     let mut sockets = link.sockets.subscribe();
-    let before = *sockets.borrow_and_update();
+    timeout(WAIT, sockets.wait_for(|open| *open == 0))
+        .await
+        .expect("the sockets of the other checks are still counted")
+        .unwrap();
     let socket = connect(url).await;
-    timeout(WAIT, sockets.wait_for(|open| *open == before + 1))
+    timeout(WAIT, sockets.wait_for(|open| *open == 1))
         .await
         .expect("the open socket was not counted")
         .unwrap();
     drop(socket);
-    timeout(WAIT, sockets.wait_for(|open| *open == before))
+    timeout(WAIT, sockets.wait_for(|open| *open == 0))
         .await
         .expect("the closed socket is still counted")
         .unwrap();
@@ -288,12 +305,17 @@ async fn open_sockets_are_counted_until_they_close(url: &str, link: &RobotLink) 
 async fn the_bridge_opens_the_declared_topics_and_gates_motion() {
     let mut robot = spawn_fake_robot(PREFIX);
     let (url, link, api) = spawn_bridge(PREFIX).await;
+    let folder = support::journal_folder("motion");
+    let journal = folder.join("api.jsonl");
+    link.journal.open(journal.clone());
     tokio::time::sleep(Duration::from_millis(500)).await;
     a_latched_topic_published_before_the_client_reaches_it(&url).await;
     an_undeclared_topic_is_refused_with_a_status(&url).await;
     a_declared_topic_relays_what_the_client_publishes(&url, &mut robot).await;
     image_data_reaches_the_client_as_base64(&url).await;
     a_motion_topic_takes_messages_only_from_the_client_in_control(&url, &link, &mut robot).await;
+    motion_publishing_is_in_the_journal_once_per_answer(&journal);
+    std::fs::remove_dir_all(folder).unwrap();
     open_sockets_are_counted_until_they_close(&url, &link).await;
     api.stop().await;
     robot.node.stop().await;

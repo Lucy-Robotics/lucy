@@ -11,14 +11,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(feature = "ros")]
     let app = {
         let ros = lucy_api::ros_link::start()?;
+        if let Some(home) = std::env::home_dir() {
+            let path = lucy_api::journal::default_path(|name| std::env::var(name).ok(), &home);
+            ros.link.journal.open(path);
+        }
         lucy_api::ros_delegation::start(
             ros.node.clone(),
             ros.link.clone(),
             routes.clone(),
             ros.delegations,
         );
+        let video = lucy_api::video::router(ros.node.clone(), routes.clone());
         let bridge = lucy_api::bridge::BridgeState::new(ros.node, routes.clone(), ros.link.clone());
-        lucy_api::router(ros.link).merge(lucy_api::bridge::router(bridge))
+        lucy_api::router(ros.link)
+            .merge(lucy_api::bridge::router(bridge))
+            .merge(video)
     };
     #[cfg(not(feature = "ros"))]
     let app = lucy_api::router(lucy_api::loopback::loopback());

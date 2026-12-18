@@ -2,6 +2,7 @@ pub mod bridge;
 pub mod controllers;
 pub mod delegation;
 pub mod frame;
+pub mod journal;
 pub mod loopback;
 pub mod mesh;
 pub mod mesh_route;
@@ -14,6 +15,8 @@ pub mod ros_link;
 pub mod ros_node;
 pub mod routes;
 mod stream;
+#[cfg(feature = "ros")]
+pub mod video;
 
 use axum::routing::get;
 use axum::{Json, Router};
