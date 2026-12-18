@@ -96,19 +96,19 @@ def test_orphan_cleanup_leaves_other_instances_alone(monkeypatch):
 
 def test_windows_receive_the_instance(monkeypatch):
     monkeypatch.setenv("LUCY_TMUX_SESSION", "lucy_ws_1")
-    monkeypatch.setenv("PORT_ROSBRIDGE", "9091")
+    monkeypatch.setenv("PORT_API", "9181")
     exports = launcher._gui_env_exports()
     assert "export LUCY_TMUX_SESSION=lucy_ws_1" in exports
-    assert "export PORT_ROSBRIDGE=9091" in exports
+    assert "export PORT_API=9181" in exports
 
 
 def test_dotenv_does_not_override_the_instance_ports(tmp_path, monkeypatch):
-    (tmp_path / ".env").write_text("PORT_ROSBRIDGE=9090\nOTHER_SETTING=1\n")
+    (tmp_path / ".env").write_text("PORT_API=9180\nOTHER_SETTING=1\n")
     monkeypatch.setattr(launcher, "REPO_ROOT", tmp_path)
-    monkeypatch.setenv("PORT_ROSBRIDGE", "9091")
+    monkeypatch.setenv("PORT_API", "9181")
     monkeypatch.delenv("OTHER_SETTING", raising=False)
     config.load_workspace_env()
-    assert os.environ["PORT_ROSBRIDGE"] == "9091"
+    assert os.environ["PORT_API"] == "9181"
     assert os.environ["OTHER_SETTING"] == "1"
     monkeypatch.delenv("OTHER_SETTING")
 

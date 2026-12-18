@@ -12,10 +12,10 @@ public class DotEnvTests
     {
         var path = Path.Combine(Directory.CreateTempSubdirectory("lucyenv").FullName, ".env");
         Assert.False(DotEnv.GetDevMode(path));
-        File.WriteAllText(path, "PORT_ROSBRIDGE=9090\n# comment\n");
+        File.WriteAllText(path, "PORT_API=9180\n# comment\n");
         DotEnv.SetDevMode(path, true);
         Assert.True(DotEnv.GetDevMode(path));
-        Assert.Equal("9090", DotEnv.Read(path)["PORT_ROSBRIDGE"]);
+        Assert.Equal("9180", DotEnv.Read(path)["PORT_API"]);
         DotEnv.SetDevMode(path, false);
         Assert.False(DotEnv.GetDevMode(path));
         Assert.Single(File.ReadAllLines(path), l => l.StartsWith("DEV="));
@@ -94,9 +94,9 @@ public class ReadinessTests
     public void PgrepMatchesWindowsCommandLines()
     {
         var ctx = Ctx(@"""C:\Lucy\.pixi\envs\default\Scripts\ros2.exe"" launch lucy_bringup lucy.launch.py robot_package:=inmoov_urdf",
-                      @"C:\Lucy\.pixi\envs\default\python.exe C:\Lucy\.pixi\envs\default\Library\lib\rosbridge_server\rosbridge_websocket --ros-args");
+                      @"C:\Lucy\install\lib\lucy_api\lucy-api.exe --ros-args");
         Assert.True(ReadinessProbe.Evaluate("pgrep -f 'bin/[r]os2 launch lucy_bringup' >/dev/null 2>&1", ctx));
-        Assert.True(ReadinessProbe.Evaluate("pgrep -f '[r]osbridge_websocket' >/dev/null 2>&1", ctx));
+        Assert.True(ReadinessProbe.Evaluate("pgrep -f 'lucy_api/[l]ucy-api' >/dev/null 2>&1", ctx));
         Assert.False(ReadinessProbe.Evaluate("pgrep -f '[c]onfig_pipeline_node' >/dev/null 2>&1", ctx));
     }
 
@@ -147,8 +147,8 @@ public class StackGuardTests
     {
         var root = @"C:\Lucy";
         ProcessSnapshot P(string cmd, string exe = "") => new(42, "python", cmd, exe);
-        Assert.True(StackGuard.IsLucyOrphan(P(@"C:\Lucy\.pixi\envs\default\python.exe C:\Lucy\.pixi\envs\default\Library\lib\rosbridge_server\rosbridge_websocket"), root, 1));
-        Assert.False(StackGuard.IsLucyOrphan(P(@"C:\Other\python.exe rosbridge_websocket"), root, 1));
+        Assert.True(StackGuard.IsLucyOrphan(P(@"C:\Lucy\install\lib\lucy_api\lucy-api.exe"), root, 1));
+        Assert.False(StackGuard.IsLucyOrphan(P(@"C:\Other\install\lib\lucy_api\lucy-api.exe"), root, 1));
         Assert.True(StackGuard.IsLucyOrphan(P(@"node C:\Lucy\control_panel\node_modules\vite\bin\vite.js"), root, 1));
         Assert.False(StackGuard.IsLucyOrphan(P(@"node C:\Lucy\docs\vite.js"), root, 1));
         Assert.False(StackGuard.IsLucyOrphan(P(@"C:\Lucy\.pixi\envs\default\python.exe -m launcher"), root, 1));
