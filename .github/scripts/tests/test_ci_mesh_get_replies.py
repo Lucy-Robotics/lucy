@@ -31,7 +31,7 @@ def received(frames):
     return model["replies"]
 
 
-def test_mesh_replies_are_counted_with_the_slashes_rosbridge_escapes():
+def test_mesh_replies_are_counted_with_escaped_slashes():
     assert received(['{"op": "service_response", "service": "\\/mesh\\/get", "values": {}}']) == 1
 
 

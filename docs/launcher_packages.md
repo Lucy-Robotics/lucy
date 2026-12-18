@@ -73,7 +73,7 @@ Running `launch_lucy.sh` while a Control Center is already shown in a terminal s
 |---|---|---|---|
 | tmux session | `lucy_ws_0` | `lucy_ws_1` | `lucy_ws_2` |
 | ROS domain | `$ROS_DOMAIN_ID` or 0 | next free (1) | next free (2) |
-| rosbridge port | 9090 | 9091 | 9092 |
+| API port | 9180 | 9181 | 9182 |
 | control panel port | 4004 | 4005 | 4006 |
 
 The TUI title shows the instance's session, e.g. *Lucy Launch Screen (lucy_ws_0)*, *Lucy Launch Screen (lucy_ws_1)*; `tmux attach -t lucy_ws_1` gets back to it. Each instance (ws) has its own state in `~/.local/state/lucy/<ws>/` (selection, modifiers), ready markers and `GZ_PARTITION`, and its processes carry `LUCY_TMUX_SESSION=<session>`: readiness checks (`launcher/scripts/instance_pgrep.sh`), core teardown and orphan cleanup only look at their own instance, so quitting one leaves the others running. `python3 Lucy.py -ws 2` (or `LUCY_TMUX_SESSION=lucy_ws_2 launch_lucy.sh`) pins the instance instead of taking the next free one. Pidfiles are shared by all instances on the host (`~/.local/state/lucy/launcher.<ws>.pid`): each one reads the others' ROS domains from them.
@@ -89,4 +89,4 @@ On **Linux and macOS**, services run in **tmux** windows. On **Windows**, Lucy.e
 - **Enter (Apply)** with boxes unticked - stops those packages asynchronously; orphan cleanup runs after each stop completes.
 - **Ctrl+C** outside the TUI - also triggers a full stop on exit.
 
-Unticking a single package (e.g. Control Panel) sends **Ctrl+C** to its tmux window, waits briefly, removes the window, then reaps any workspace-scoped stragglers (`vite`, `gz sim`, `rosbridge`, etc.).
+Unticking a single package (e.g. Control Panel) sends **Ctrl+C** to its tmux window, waits briefly, removes the window, then reaps any workspace-scoped stragglers (`vite`, `gz sim`, `lucy-api`, etc.).

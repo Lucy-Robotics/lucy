@@ -2,7 +2,7 @@
 
 ROS 2 **Jazzy** package with the **InMoov-derived** robot description used by Lucy: **URDF/xacro**, **GLB meshes**, **ros2_control** blocks, **Gazebo (gz-sim) physics**, an **RViz** layout, and **launch files** for ros2_control + RViz / Gazebo.
 
-The web control panel (rosbridge + `/config/*` services) is **not** started from here: use `lucy_bringup` (`lucy.launch.py` or `web_ros_api.launch.py`, in [`modules/core/bringup`](../../core/bringup/README.md)).
+The web control panel (lucy_api + `/config/*` services) is **not** started from here: use `lucy_bringup` (`lucy.launch.py` or `web_ros_api.launch.py`, in [`modules/core/bringup`](../../core/bringup/README.md)).
 
 > Historical name: `package.xml` is `inmoov_urdf` but the content is the InMoov-style description used by Lucy.
 
@@ -47,7 +47,7 @@ generated ros2_control xacro, controllers, Gazebo plugin and bridge map in
 
 ## Relationship to `modules/core/`
 
-This package is the robot description and its entry launches (no rosbridge). Bringup, the `LucySystemHardware` plugin and the config pipeline are in [`modules/core/`](../../core/README.md). There is **no** `package.xml` dependency on `lucy_ros2_control` (it would create a colcon cycle); both are built from this repository.
+This package is the robot description and its entry launches (no lucy_api). Bringup, the `LucySystemHardware` plugin and the config pipeline are in [`modules/core/`](../../core/README.md). There is **no** `package.xml` dependency on `lucy_ros2_control` (it would create a colcon cycle); both are built from this repository.
 
 ## Build
 
@@ -78,7 +78,7 @@ ros2 launch inmoov_urdf gazebo.launch.py                  # GUI
 ros2 launch inmoov_urdf gazebo.launch.py headless:=true   # server-only, EGL render
 ros2 launch inmoov_urdf gazebo.launch.py start_rviz:=true # spawn RViz too
 
-# Full stack (rosbridge + web panel), from lucy_bringup
+# Full stack (lucy_api + web panel), from lucy_bringup
 ros2 launch lucy_bringup lucy.launch.py rviz:=true
 ros2 launch lucy_bringup lucy.launch.py backend:=gazebo
 ```

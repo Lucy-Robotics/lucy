@@ -119,7 +119,7 @@ fn report(server: &str, what: &str, mut samples: Vec<Sample>) {
 async fn main() {
     let args: Vec<String> = std::env::args().collect();
     let servers = [
-        ("rosbridge", args[1].clone()),
+        ("reference", args[1].clone()),
         ("lucy_api", args[2].clone()),
     ];
     spawn_publishers();

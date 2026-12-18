@@ -197,7 +197,7 @@ Calibration and the active hardware config live in `~/.local/share/lucy/robots/<
 | `LUCY_NIX_GL` | `auto` | `0` skips the host GL prepend (**breaks Gazebo on NixOS**) |
 | `LUCY_NIX_GL_WRAPPER` | auto | `nixGLIntel`, `nixGLDefault` or `nixGL` |
 
-Vite proxies `/rosbridge` to `ws://127.0.0.1:9090`. The launcher sets the `LUCY_LCP_*` variables for the panel URL, see [launch_lucy.sh](../launch_lucy.sh).
+Vite proxies `/api` to lucy_api on `127.0.0.1:9180`. The launcher sets the `LUCY_LCP_*` variables for the panel URL, see [launch_lucy.sh](../launch_lucy.sh).
 
 ## More
 
