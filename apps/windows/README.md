@@ -16,8 +16,6 @@ The `lucy-exe-dev` pre-release holds `LucyRobotics.Lucy-dev-Setup.exe`, rebuilt 
    - **pixi ≥ 0.85** (official `install.ps1`)
    - **MSVC Build Tools** (VS 2022 BuildTools, C++ workload)
 3. It clones `https://github.com/Lucy-Robotics/lucy` and runs `install.py`, streaming the output. `install.py` creates the pixi environment (ROS 2 Jazzy), builds with colcon and builds the control panel.
-   - With **Review repositories & launcher config** ticked, the install pauses after the clone and before `install.py` runs. An editor opens on `launcher/config/launcher_config.json.local`, prefilled with the current override or a copy of the tracked file and validated as you type.
-   - Content identical to the tracked file writes no override, and an existing `.local` matching the defaults is removed. Skip keeps the files as they are on disk.
 
 If an install is interrupted, the next start offers to **resume** it. Cancelling stops every process the installer started.
 
