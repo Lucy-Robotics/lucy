@@ -301,7 +301,7 @@ export const UnitsPage: React.FC = () => {
                         <Form.Item name="template" label="Backend">
                             <Select
                                 style={{ minWidth: 180 }}
-                                placeholder="robot@ template"
+                                placeholder="robot target"
                                 options={robots.templates.map((entry) => ({ value: entry.template, label: entry.template }))}
                             />
                         </Form.Item>
