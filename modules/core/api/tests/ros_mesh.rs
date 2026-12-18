@@ -6,12 +6,13 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use futures_util::StreamExt;
 use lucy_api::mesh::MeshError;
+use lucy_api::ros_node::NodeHandle;
 use r2r::lucy_msgs::srv::GetMesh;
 use r2r::{Node, QosProfile};
 
 const GLB: &[u8] = b"glTF\x02\x00\x00\x00binary";
 
-fn spawn_fake_mesh_service() {
+fn spawn_fake_mesh_service() -> NodeHandle {
     let mut node = Node::create(r2r::Context::create().unwrap(), "fake_meshes", "").unwrap();
     let mut service = node
         .create_service::<GetMesh::Service>("/mesh/get", QosProfile::services_default())
@@ -36,11 +37,7 @@ fn spawn_fake_mesh_service() {
             });
         }
     });
-    std::thread::spawn(move || {
-        loop {
-            node.spin_once(Duration::from_millis(5));
-        }
-    });
+    NodeHandle::spin(node)
 }
 
 async fn fetch(link: &lucy_api::robot::RobotLink, path: &str) -> Result<Vec<u8>, MeshError> {
@@ -57,8 +54,9 @@ async fn fetch(link: &lucy_api::robot::RobotLink, path: &str) -> Result<Vec<u8>,
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_mesh_comes_back_from_the_mesh_service_as_raw_bytes() {
-    spawn_fake_mesh_service();
-    let link = lucy_api::ros_link::start().unwrap().link;
+    let service = spawn_fake_mesh_service();
+    let ros = lucy_api::ros_link::start().unwrap();
+    let link = ros.link;
     let bytes = tokio::time::timeout(Duration::from_secs(10), async {
         loop {
             match fetch(&link, "package://arm/base.glb").await {
@@ -74,4 +72,6 @@ async fn a_mesh_comes_back_from_the_mesh_service_as_raw_bytes() {
         fetch(&link, "package://arm/missing.glb").await,
         Err(MeshError::NotFound("mesh not found".into()))
     );
+    ros.node.stop().await;
+    service.stop().await;
 }
