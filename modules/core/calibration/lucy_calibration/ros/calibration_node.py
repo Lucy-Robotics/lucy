@@ -120,6 +120,8 @@ class CalibrationNode(Node):
             store=self._store,
             identity_fn=self._identity,
         )
+        if not self._real:
+            self._identity()
         self.create_service(
             CalibrationCommand,
             COMMAND_SERVICE,
