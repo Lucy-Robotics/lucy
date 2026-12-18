@@ -2,6 +2,7 @@ pub mod bridge;
 pub mod controllers;
 pub mod delegation;
 pub mod frame;
+pub mod journal;
 pub mod loopback;
 pub mod mesh;
 pub mod mesh_route;

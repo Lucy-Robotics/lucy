@@ -232,6 +232,7 @@ export default defineConfig(({ mode }) => {
           target: `http://127.0.0.1:${apiPort}`,
           ws: true,
           changeOrigin: true,
+          xfwd: true,
           rewrite: (path) => path.replace(/^\/api/, ""),
         },
         "^/lucyd": {
