@@ -197,11 +197,8 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <StackPanel VerticalAlignment="Center">
-                <TextBlock Style="{StaticResource TitleText}" FontSize="22">
-                    <Run Text="&gt; " Foreground="{StaticResource HighlightBrush}" /><Run Text="Launch Screen" />
-                </TextBlock>
-                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0" ClipToBounds="True">
+                <StackPanel Orientation="Horizontal">
                     <TextBlock Text="WORKSPACE " FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
                     <Button Style="{StaticResource LinkButton}" Content="{Binding WorkspacePath}" FontSize="11" Command="{Binding OpenWorkspaceCommand}" ToolTip="Open the workspace folder" />
                 </StackPanel>
