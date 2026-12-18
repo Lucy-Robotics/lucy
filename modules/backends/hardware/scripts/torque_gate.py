@@ -27,8 +27,6 @@ import sys
 import time
 from typing import Callable, Sequence
 
-from lucy_config_generator.controller_names import torque_enable_controllers
-
 ACTIVE_CLIENT_TOPIC = "/lucy/active_client"
 POLL_PERIOD_S = 0.5
 LOCK_TIMEOUT_S = 3.0
@@ -114,6 +112,8 @@ def run(controllers_yaml: Path) -> int:
     from rclpy.qos import ReliabilityPolicy
     from std_msgs.msg import Float64MultiArray
     from std_msgs.msg import String
+
+    from lucy_config_generator.controller_names import torque_enable_controllers
 
     controllers = torque_enable_controllers(controllers_yaml)
     if not controllers:
