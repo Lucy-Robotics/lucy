@@ -11,7 +11,6 @@ public sealed class PackageConfig
     public required string Id { get; init; }
     public required string Name { get; init; }
     public required string Type { get; init; } // core | modifier | interface | tool
-    public string Description { get; init; } = "";
     public IReadOnlyList<string> Dependencies { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> Conflicts { get; init; } = Array.Empty<string>();
     /// <summary>Entries with the same choice are exclusive (launcher/choices.py).</summary>
@@ -113,7 +112,6 @@ public static class LauncherConfigLoader
                 Id = id,
                 Name = name,
                 Type = type,
-                Description = Str(p, "description") ?? "",
                 Dependencies = StrList(p, "dependencies"),
                 Conflicts = StrList(p, "conflicts"),
                 Choice = Str(p, "choice"),
