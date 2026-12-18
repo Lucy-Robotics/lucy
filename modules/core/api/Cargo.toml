@@ -20,3 +20,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync",
 [dev-dependencies]
 futures-util = "0.3"
 tokio-tungstenite = "0.26"
+
+[[example]]
+name = "bridge_bench"
+required-features = ["ros"]
