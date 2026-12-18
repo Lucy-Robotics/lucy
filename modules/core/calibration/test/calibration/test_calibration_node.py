@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import threading
 import time
 
 from lucy_msgs.srv import CalibrationCommand
 import pytest
+from std_msgs.msg import String
 
 rclpy = pytest.importorskip("rclpy")
 
@@ -54,7 +56,7 @@ class AlwaysLock:
 
 
 @pytest.fixture
-def node(monkeypatch, store, tmp_path):
+def start_node(monkeypatch, store, tmp_path):
     profile = store.calibration_profile_yaml
     profile.write_text(
         "host_node: test\njoints:\n"
@@ -68,16 +70,42 @@ def node(monkeypatch, store, tmp_path):
     monkeypatch.setattr(calibration_node, "RegistryLock", AlwaysLock)
     monkeypatch.setattr(calibration_node, "resolve_robot_root", lambda _pkg: tmp_path)
     monkeypatch.setattr(calibration_node, "open_robot_store", lambda *_a: store)
-    rclpy.init()
-    n = calibration_node.CalibrationNode()
-    executor = MultiThreadedExecutor(num_threads=4)
-    executor.add_node(n)
-    spinner = threading.Thread(target=executor.spin, daemon=True)
-    spinner.start()
-    yield n
-    executor.shutdown()
-    n.destroy_node()
-    rclpy.shutdown()
+    started = []
+
+    def start(*ros_args: str):
+        rclpy.init(args=["--ros-args", *ros_args] if ros_args else None)
+        n = calibration_node.CalibrationNode()
+        executor = MultiThreadedExecutor(num_threads=4)
+        executor.add_node(n)
+        threading.Thread(target=executor.spin, daemon=True).start()
+        started.append((n, executor))
+        return n
+
+    yield start
+    for n, executor in started:
+        executor.shutdown()
+        n.destroy_node()
+        rclpy.shutdown()
+
+
+@pytest.fixture
+def node(start_node):
+    return start_node()
+
+
+def first_status(node) -> dict:
+    received = []
+    got = threading.Event()
+
+    def on_status(message: String) -> None:
+        received.append(json.loads(message.data))
+        got.set()
+
+    node.create_subscription(
+        String, calibration_node.STATUS_TOPIC, on_status, calibration_node._LATCHED_QOS
+    )
+    assert got.wait(REPLY_TIMEOUT_S), "the calibration node published no status"
+    return received[0]
 
 
 def call(node, command: str) -> CalibrationCommand.Response:
@@ -100,3 +128,9 @@ def test_commands_are_answered_while_polling_a_slow_firmware(node, store):
     assert reply.success, reply.message
     assert time.monotonic() - started < 3.0
     assert store.read_journal()["new"]
+
+
+def test_simulated_arm_status_says_simulated_before_anyone_asks(start_node):
+    node = start_node("-p", "real:=false")
+    identity = first_status(node)["identity"]
+    assert identity["state"] == "simulated", identity
