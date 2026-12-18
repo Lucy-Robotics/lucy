@@ -28,6 +28,7 @@ pub fn unit(name: &str, kind: UnitKind) -> UnitBuilder {
         wants: vec![],
         after: vec![],
         before: vec![],
+        optional: Default::default(),
         restart: RestartPolicy::No,
         restart_sec: Duration::ZERO,
         relaunch: true,

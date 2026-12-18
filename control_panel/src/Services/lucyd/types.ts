@@ -26,6 +26,9 @@ export interface UnitSummary {
     instance_of?: string;
     job?: JobKind;
     description?: string;
+    unavailable?: string;
+    tags?: string[];
+    arg_module_type?: string;
 }
 
 export interface ModuleInfo {

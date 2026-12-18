@@ -10,7 +10,9 @@ pub fn modules(modules: &[ModuleInfo]) {
 }
 
 pub fn summary_line(unit: &UnitSummary) -> String {
-    let state = if unit.template {
+    let state = if let Some(reason) = &unit.unavailable {
+        format!("unavailable: {reason}")
+    } else if unit.template {
         "template".to_string()
     } else {
         unit.state.to_string()
