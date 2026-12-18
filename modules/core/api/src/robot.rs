@@ -11,11 +11,16 @@ pub struct Target {
     pub frame: JointFrame,
 }
 
+pub struct ControlReply {
+    pub active_client: String,
+    pub refused: String,
+}
+
 pub enum Request {
     Control {
         client_id: String,
         acquire: bool,
-        reply: oneshot::Sender<String>,
+        reply: oneshot::Sender<ControlReply>,
     },
     Goodbye(String),
 }

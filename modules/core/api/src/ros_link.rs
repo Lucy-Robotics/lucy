@@ -15,12 +15,13 @@ use tokio::time::timeout;
 
 use crate::controllers::{ControllerRoute, LoadedController, positions_for, routes_from};
 use crate::frame::JointFrame;
-use crate::robot::{Request, RobotLink};
+use crate::robot::{ControlReply, Request, RobotLink};
 
 const SERVICE_TIMEOUT: Duration = Duration::from_secs(2);
 const HEARTBEAT_PERIOD: Duration = Duration::from_secs(1);
 const ROUTE_REFRESH: Duration = Duration::from_secs(2);
 const SPIN_TIMEOUT: Duration = Duration::from_millis(5);
+const CONTROL_UNANSWERED: &str = "the client registry did not answer";
 
 type TrajectoryPublisher = Publisher<JointTrajectory>;
 type PublisherRequest = (String, oneshot::Sender<r2r::Result<TrajectoryPublisher>>);
@@ -117,10 +118,22 @@ async fn handle_requests(
                 acquire,
                 reply,
             } => {
-                if let Some(active) = call_control(&control, client_id, acquire).await {
-                    link.active_client.send_replace(active);
-                }
-                let _ = reply.send(link.active_client.borrow().clone());
+                let refused = match call_control(&control, client_id, acquire).await {
+                    Some(response) => {
+                        link.active_client.send_replace(response.active_client);
+                        if response.success {
+                            String::new()
+                        } else {
+                            response.message
+                        }
+                    }
+                    None => CONTROL_UNANSWERED.into(),
+                };
+                let active_client = link.active_client.borrow().clone();
+                let _ = reply.send(ControlReply {
+                    active_client,
+                    refused,
+                });
             }
             Request::Goodbye(data) => {
                 let _ = goodbye.publish(&RosString { data });
@@ -133,13 +146,12 @@ async fn call_control(
     control: &Client<ClientControl::Service>,
     client_id: String,
     acquire: bool,
-) -> Option<String> {
+) -> Option<ClientControl::Response> {
     let request = ClientControl::Request { client_id, acquire };
-    let response = timeout(SERVICE_TIMEOUT, control.request(&request).ok()?)
+    timeout(SERVICE_TIMEOUT, control.request(&request).ok()?)
         .await
         .ok()?
-        .ok()?;
-    Some(response.active_client)
+        .ok()
 }
 
 async fn refresh_routes(
