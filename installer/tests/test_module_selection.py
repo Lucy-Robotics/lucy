@@ -129,6 +129,7 @@ def test_minimal_build_skips_firmware_and_writes_colcon_defaults(tmp_path, monke
                             modules=["core", "emulator"])
     assert ["pixi", "run", "-e", "minimal", "ros-build"] in calls
     assert not any("firmware-setup" in c for c in calls)
+    assert calls.index(["pixi", "run", "-e", "minimal", "rust-setup"]) < calls.index(["pixi", "run", "-e", "minimal", "ros-build"])
     skipped = json.loads(Path(install.os.environ.pop("COLCON_DEFAULTS_FILE")).read_text())["build"]["packages-skip"]
     assert "lucy_host" in skipped and "lucy_msgs" not in skipped
 
