@@ -1,26 +1,132 @@
 mod detail;
 mod glyph;
-mod picker;
+mod launch;
 mod status;
 mod tree;
 
-use ratatui::layout::{Constraint, Layout};
+use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::style::{Color, Modifier, Style};
+use ratatui::widgets::Tabs;
 use ratatui::Frame;
 
-use crate::app::{App, Panel};
+use crate::app::{App, Panel, Tab};
 
 pub fn draw(frame: &mut Frame, app: &App) {
-    let [main, bar] =
-        Layout::vertical([Constraint::Min(1), Constraint::Length(1)]).areas(frame.area());
-    let [left, right] =
-        Layout::horizontal([Constraint::Percentage(40), Constraint::Percentage(60)]).areas(main);
-    tree::draw(frame, left, app);
-    match app.panel {
-        Panel::Detail => detail::draw_detail(frame, right, app),
-        Panel::Dependencies => detail::draw_dependencies(frame, right, app),
+    let [tabs, main, bar] = Layout::vertical([
+        Constraint::Length(1),
+        Constraint::Min(1),
+        Constraint::Length(1),
+    ])
+    .areas(frame.area());
+    draw_tabs(frame, tabs, app);
+    match app.tab {
+        Tab::Launch => launch::draw(frame, main, app),
+        Tab::Units => {
+            let [left, right] =
+                Layout::horizontal([Constraint::Percentage(40), Constraint::Percentage(60)])
+                    .areas(main);
+            tree::draw(frame, left, app);
+            match app.panel {
+                Panel::Detail => detail::draw_detail(frame, right, app),
+                Panel::Dependencies => detail::draw_dependencies(frame, right, app),
+            }
+        }
     }
     status::draw(frame, bar, app);
-    if let Some(picker) = &app.picker {
-        picker::draw(frame, main, picker);
+}
+
+fn draw_tabs(frame: &mut Frame, area: Rect, app: &App) {
+    let selected = Tab::ALL.iter().position(|tab| *tab == app.tab);
+    let tabs = Tabs::new(Tab::ALL.map(Tab::title))
+        .select(selected)
+        .style(Style::new().fg(Color::DarkGray))
+        .highlight_style(
+            Style::new()
+                .fg(Color::Reset)
+                .add_modifier(Modifier::BOLD | Modifier::REVERSED),
+        )
+        .divider("│");
+    frame.render_widget(tabs, area);
+}
+
+#[cfg(test)]
+mod tests {
+    use lucyd_proto::{ActiveState, InstanceInfo, ModuleInfo, UnitKind, UnitSummary};
+    use ratatui::backend::TestBackend;
+    use ratatui::Terminal;
+
+    use super::*;
+    use crate::app::{Input, Key};
+
+    fn screen(app: &App) -> String {
+        let mut terminal = Terminal::new(TestBackend::new(100, 20)).unwrap();
+        terminal.draw(|frame| draw(frame, app)).unwrap();
+        let buffer = terminal.backend().buffer().clone();
+        buffer.content().iter().map(|cell| cell.symbol()).collect()
+    }
+
+    fn app() -> App {
+        let target = |name: &str, template: bool| UnitSummary {
+            name: name.into(),
+            module: "lucy".into(),
+            kind: UnitKind::Target,
+            state: ActiveState::Active,
+            template,
+            instance_of: (!template).then(|| "lucy.emulator@".into()),
+            job: None,
+            description: Some("Robot on the emulator backend".into()),
+            unavailable: None,
+            tags: vec!["robot".into()],
+            arg_module_type: template.then(|| "robot".into()),
+        };
+        let mut app = App::default();
+        app.update(Input::Modules(vec![
+            ModuleInfo {
+                id: "lucy".into(),
+                module_type: "core".into(),
+                path: "modules/lucy".into(),
+                units: vec![
+                    target("lucy.emulator@", true),
+                    target("lucy.emulator@so_arm101_urdf", false),
+                ],
+            },
+            ModuleInfo {
+                id: "so_arm101_urdf".into(),
+                module_type: "robot".into(),
+                path: "robots/so_arm101_urdf".into(),
+                units: vec![],
+            },
+        ]));
+        app.update(Input::Instances(vec![InstanceInfo {
+            instance: "so_arm101_urdf".into(),
+            arg: Some("so_arm101_urdf".into()),
+            ports: vec![],
+        }]));
+        app
+    }
+
+    #[test]
+    fn launch_tab_shows_robots_a_section_per_tag_and_the_panel_link() {
+        let text = screen(&app());
+        assert!(text.contains("Launch"), "{text}");
+        assert!(text.contains("so_arm101_urdf"), "{text}");
+        assert!(text.contains("1. Pick a robot"), "{text}");
+        assert!(text.contains("2. robot: start so_arm101_urdf on"), "{text}");
+        assert!(text.contains("so_arm101_urdf  on emulator"), "{text}");
+        assert!(
+            text.contains("s starts ● lucy.emulator@so_arm101_urdf"),
+            "{text}"
+        );
+        assert!(text.contains("lucy.emulator"), "{text}");
+        assert!(text.contains("http://localhost:4004"), "{text}");
+    }
+
+    #[test]
+    fn units_tab_shows_the_modules_and_their_units() {
+        let mut app = app();
+        app.update(Input::Key(Key::Tab));
+        let text = screen(&app);
+        assert!(text.contains("▾ lucy"), "{text}");
+        assert!(text.contains("emulator@so_arm101_urdf"), "{text}");
     }
 }
