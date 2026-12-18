@@ -113,6 +113,7 @@ jobs:
               - *shared
               - apps/windows/**
               - version.txt
+              - .github/scripts/ci_pack_lucy_exe.ps1
 
   ros:
     name: ROS packages (build + colcon test)
@@ -400,18 +401,13 @@ jobs:
           dotnet-version: 8.0.x
       # InstallerEndToEnd returns at once without LUCY_INSTALL_E2E; e2e.yml runs it.
       - run: dotnet test Lucy_windows.Tests/Lucy_windows.Tests.csproj --configuration Release
-      - run: dotnet publish Lucy_windows.csproj --configuration Release --self-contained true --output publish
-      - name: Lucy.exe carries the version in version.txt
+      - name: Pack the Lucy installer
         shell: pwsh
-        run: |
-          $want = (Get-Content ../../version.txt -Raw).Trim().TrimStart('v')
-          $got = (Get-Item publish/Lucy.exe).VersionInfo.ProductVersion
-          Write-Host "Lucy.exe $got, version.txt $want"
-          if (-not $got.StartsWith($want)) { throw "Lucy.exe version $got does not match version.txt $want" }
+        run: ../../.github/scripts/ci_pack_lucy_exe.ps1 -Channel dev -Output releases
       - uses: actions/upload-artifact@v7
         with:
-          name: Lucy
-          path: apps/windows/publish/Lucy.exe
+          name: Lucy-Setup
+          path: apps/windows/releases/*-Setup.exe
           if-no-files-found: error
           retention-days: 14
 

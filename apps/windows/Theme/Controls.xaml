@@ -276,27 +276,6 @@
     </Style>
 
     <!-- Multi-line code editor (JSON overrides): same look, visible scrollbars, no wrapping -->
-    <Style x:Key="CodeTextBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
-        <Setter Property="AcceptsReturn" Value="True" />
-        <Setter Property="AcceptsTab" Value="True" />
-        <Setter Property="TextWrapping" Value="NoWrap" />
-        <Setter Property="FontSize" Value="12" />
-        <Setter Property="Padding" Value="12,10" />
-        <Setter Property="VerticalContentAlignment" Value="Stretch" />
-        <Setter Property="SpellCheck.IsEnabled" Value="False" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="TextBox">
-                    <c:ChamferBorder Chamfer="{StaticResource ChamferSm}" Background="{TemplateBinding Background}"
-                                     BorderBrush="{TemplateBinding BorderBrush}" Padding="{TemplateBinding Padding}">
-                        <ScrollViewer x:Name="PART_ContentHost" Focusable="False"
-                                      HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
-                    </c:ChamferBorder>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
     <!-- ============================================================ CheckBox (square) -->
     <Style TargetType="CheckBox">
         <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
@@ -308,11 +287,8 @@
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
                     <StackPanel Orientation="Horizontal" Background="Transparent">
-                        <Border x:Name="Box" Width="16" Height="16" BorderThickness="1" BorderBrush="{StaticResource LineStrongBrush}"
-                                Background="{StaticResource DeepBrush}" VerticalAlignment="Center">
-                            <Path x:Name="Mark" Data="M 3,8 L 6.5,11.5 L 13,4.5" Stroke="{StaticResource TextOnHighlightBrush}" StrokeThickness="2"
-                                  Visibility="Collapsed" />
-                        </Border>
+                        <c:ChamferBorder x:Name="Box" Width="16" Height="16" Chamfer="{StaticResource ChamferXs}" BorderThickness="1"
+                                         BorderBrush="{StaticResource LineStrongBrush}" Background="{StaticResource DeepBrush}" VerticalAlignment="Center" />
                         <ContentPresenter Margin="10,0,0,0" VerticalAlignment="Center" />
                     </StackPanel>
                     <ControlTemplate.Triggers>
@@ -325,60 +301,9 @@
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Box" Property="Background" Value="{StaticResource HighlightBrush}" />
                             <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource HighlightBrush}" />
-                            <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.45" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
-    <!-- ============================================================ OFF | ON toggle (.tui-toggle) -->
-    <Style x:Key="TuiToggle" TargetType="CheckBox">
-        <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-        <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
-        <Setter Property="FontSize" Value="{StaticResource FontXs}" />
-        <Setter Property="FontWeight" Value="Bold" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="CheckBox">
-                    <c:ChamferBorder x:Name="Frame" Chamfer="{StaticResource ChamferSm}" BorderBrush="{StaticResource LineStrongBrush}"
-                                     Background="{StaticResource DeepBrush}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="1" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Border x:Name="Off" Padding="8,4" Background="{StaticResource ErrorBrush}">
-                                <TextBlock x:Name="OffText" Text="OFF" Foreground="{StaticResource TextBrush}" HorizontalAlignment="Center" />
-                            </Border>
-                            <Rectangle Grid.Column="1" Fill="{StaticResource LineBrush}" />
-                            <Border x:Name="On" Grid.Column="2" Padding="8,4" Background="Transparent">
-                                <TextBlock x:Name="OnText" Text="ON" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center" />
-                            </Border>
-                        </Grid>
-                    </c:ChamferBorder>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Off" Property="Background" Value="Transparent" />
-                            <Setter TargetName="OffText" Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
-                            <Setter TargetName="On" Property="Background" Value="{StaticResource HighlightBrush}" />
-                            <Setter TargetName="OnText" Property="Foreground" Value="{StaticResource TextOnHighlightBrush}" />
-                        </Trigger>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource HighlightBrush}" />
-                        </Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource HighlightBrush}" />
-                        </Trigger>
-                        <Trigger Property="IsEnabled" Value="False">
-                            <Setter Property="Opacity" Value="0.4" />
-                            <Setter Property="Cursor" Value="No" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -473,15 +398,15 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ProgressBar">
                     <Grid>
-                        <Border x:Name="PART_Track" Background="{TemplateBinding Background}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" />
-                        <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}" Margin="1"
+                        <c:ChamferBorder x:Name="PART_Track" Chamfer="{StaticResource ChamferXs}" Background="{TemplateBinding Background}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" />
+                        <c:ChamferBorder x:Name="PART_Indicator" Chamfer="{StaticResource ChamferXs}" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}" Margin="1"
                                 Effect="{StaticResource GlowSoft}" />
-                        <Border x:Name="Indeterminate" Background="{TemplateBinding Foreground}" Width="80" HorizontalAlignment="Left" Margin="1"
+                        <c:ChamferBorder x:Name="Indeterminate" Chamfer="{StaticResource ChamferXs}" Background="{TemplateBinding Foreground}" Width="80" HorizontalAlignment="Left" Margin="1"
                                 Visibility="Collapsed" Opacity="0.8">
-                            <Border.RenderTransform>
+                            <c:ChamferBorder.RenderTransform>
                                 <TranslateTransform x:Name="Slide" />
-                            </Border.RenderTransform>
-                        </Border>
+                            </c:ChamferBorder.RenderTransform>
+                        </c:ChamferBorder>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsIndeterminate" Value="True">

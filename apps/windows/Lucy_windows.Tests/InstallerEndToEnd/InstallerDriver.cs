@@ -13,7 +13,6 @@ internal static class InstallerDriver
         var install = (InstallViewModel)shell.Page!;
         var branch = Environment.GetEnvironmentVariable("LUCY_INSTALL_E2E_BRANCH");
         if (!string.IsNullOrEmpty(branch)) install.SelectedBranch = branch;
-        install.ReviewConfig = false;
         win.Show();
         ctx.Shot(win, "1-installer-setup.png");
         Assert.True(install.InstallCommand.CanExecute(null), install.PathError ?? "Install is disabled");

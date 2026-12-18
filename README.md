@@ -58,7 +58,7 @@ Experimental: see [Lucy on an Android phone](docs/INSTALL_ANDROID.md).
 
 ### Windows
 
-Download `Lucy.exe` from the [releases](https://github.com/Lucy-Robotics/lucy/releases) and run it. It clones the repo, installs everything and then becomes the launcher. See [apps/windows](apps/windows/README.md). The `lucy` command works in a new terminal after the install.
+Download `LucyRobotics.Lucy-stable-Setup.exe` from the [releases](https://github.com/Lucy-Robotics/lucy/releases) and run it. It installs Lucy.exe, which clones the repo, installs everything and then becomes the launcher. See [apps/windows](apps/windows/README.md). The `lucy` command works in a new terminal after the install.
 
 Keep the clone in a path **without spaces**: Pixi console scripts (colcon, pytest, ROS 2 nodes) cannot start from one.
 

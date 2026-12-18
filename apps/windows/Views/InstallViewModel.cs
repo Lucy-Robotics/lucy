@@ -1,6 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Net.Http;
-using System.Text.Json;
 using System.Windows.Input;
 using Lucy.Core;
 using Lucy.Mvvm;
@@ -128,18 +126,6 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
     private bool _developerMode;
     public bool DeveloperMode { get => _developerMode; set => Set(ref _developerMode, value); }
 
-    private bool _reviewConfig;
-    /// <summary>Pause after the clone to edit launcher/config/launcher_config.json.local.</summary>
-    public bool ReviewConfig { get => _reviewConfig; set => Set(ref _reviewConfig, value); }
-
-    private ConfigEditorViewModel? _configEditor;
-    public ConfigEditorViewModel? ConfigEditor
-    {
-        get => _configEditor;
-        internal set { Set(ref _configEditor, value); OnPropertyChanged(nameof(IsConfiguring)); }
-    }
-    public bool IsConfiguring => ConfigEditor != null;
-
     private bool _showAdvanced;
     public bool ShowAdvanced
     {
@@ -213,26 +199,7 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
         LoadingBranches = true;
         try
         {
-            var branches = new List<string>();
-            var git = ShellEnv.Which("git");
-            if (git != null)
-            {
-                var r = await ProcessRunner.CaptureAsync(git, new[] { "ls-remote", "--heads", AppPaths.RepoUrl }, timeout: TimeSpan.FromSeconds(30));
-                foreach (var line in r.Output.Split('\n'))
-                {
-                    var idx = line.IndexOf("refs/heads/", StringComparison.Ordinal);
-                    if (idx >= 0) branches.Add(line[(idx + 11)..].Trim());
-                }
-            }
-            if (branches.Count == 0)
-            {
-                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
-                http.DefaultRequestHeaders.UserAgent.ParseAdd("Lucy-windows");
-                var json = await http.GetStringAsync("https://api.github.com/repos/Lucy-Robotics/lucy/branches?per_page=100");
-                using var doc = JsonDocument.Parse(json);
-                branches.AddRange(doc.RootElement.EnumerateArray().Select(b => b.GetProperty("name").GetString()!).Where(n => n != null));
-            }
-            var ordered = branches.Distinct().OrderBy(b => b == "master" ? 0 : b == "dev" ? 1 : 2).ThenBy(b => b).ToList();
+            var ordered = await GitBranches.ListAsync();
             if (ordered.Count == 0) return;
             var keep = SelectedBranch;
             Branches.Clear();
@@ -306,8 +273,7 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
         var sPixi = AddStep("pixi", "pixi (package manager)", 4);
         var sMsvc = AddStep("msvc", "MSVC Build Tools (C++ compiler)", 8);
         var sClone = AddStep("clone", "Download the Lucy workspace", 6);
-        var sConfig = ReviewConfig ? AddStep("config", "Review launcher config", 1) : null;
-        var sRepos = AddStep("repos", "Fetch source repositories", 8);
+        var sStart = AddStep("start", "Start install.py", 8);
         var sEnv = AddStep("env", "Create the pixi environment (ROS 2 Jazzy)", 30);
         var sBuild = AddStep("build", "Build the ROS workspace (colcon)", 24);
         var sPanel = AddStep("panel", "Install control panel dependencies", 6);
@@ -375,23 +341,6 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
             settings.Branch = branch;
             settings.Save();
 
-            // 2b. Optional pause: edit the .local overrides before install.py reads them.
-            if (sConfig != null)
-            {
-                Begin(sConfig, "Review the configuration, then continue.");
-                var editor = new ConfigEditorViewModel(ws);
-                ConfigEditor = editor;
-                try
-                {
-                    using (ct.Register(editor.Cancel))
-                        await editor.Completion;
-                }
-                finally { ConfigEditor = null; }
-                ct.ThrowIfCancellationRequested();
-                foreach (var line in editor.Summary) LogLine("  " + line);
-                Complete(sConfig, StepState.Done, editor.Summary.Any(l => l.StartsWith("wrote")) ? "custom overrides" : "defaults");
-            }
-
             // 3. install.py, the same installer Linux uses.
             var gitEnv = new Dictionary<string, string>();
             if (dev)
@@ -400,7 +349,7 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
                          ?? throw new InstallError("Installation cancelled: SSH access is required in developer mode.",
                              "Add an SSH key, choose \"Clone over HTTPS\", or untick Developer mode.");
             }
-            await RunInstallPy(ws, python, dev, profile, sRepos, sEnv, sBuild, sPanel, gitEnv, ct);
+            await RunInstallPy(ws, python, dev, profile, sStart, sEnv, sBuild, sPanel, gitEnv, ct);
             if (!ws.IsInstalled)
                 throw new InstallError("install.py finished but the workspace is not built (install\\setup.bat missing).", "See the log above.");
 
@@ -408,16 +357,13 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
             Begin(sFinal);
             try
             {
-                var exe = Integration.InstallSelf();
-                Integration.CreateStartMenuShortcut(exe, ws.Root);
-                Integration.RegisterUninstall(exe, ws.Root);
                 Integration.WriteInstallProfile(ws, branch, dev);
                 InstallProfiles.Save(ws, profile);
             }
             catch (Exception ex)
             {
                 Core.Log.Error("finalize failed", ex);
-                LogLine($"warning: Start Menu integration failed: {ex.Message}");
+                LogLine($"warning: could not save the install profile: {ex.Message}");
             }
             settings.InstalledAt = DateTime.Now;
             settings.Save();
@@ -487,11 +433,11 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
         return after;
     }
 
-    private async Task RunInstallPy(Workspace ws, ToolStatus python, bool dev, string profile, InstallStep sRepos, InstallStep sEnv,
+    private async Task RunInstallPy(Workspace ws, ToolStatus python, bool dev, string profile, InstallStep sStart, InstallStep sEnv,
         InstallStep sBuild, InstallStep sPanel, IDictionary<string, string> gitEnv, CancellationToken ct)
     {
-        var current = sRepos;
-        Begin(sRepos, "Fetching source repositories...");
+        var current = sStart;
+        Begin(sStart, "Starting install.py...");
 
         void Advance(InstallStep next, string status)
         {
@@ -534,7 +480,7 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
                 r.Output.Contains("MANUAL ACTION NEEDED") ? "install.py needs a manual action — see the log." : "See the log above; fix the problem and retry.");
         OnUi(() =>
         {
-            foreach (var s in new[] { sRepos, sEnv, sBuild, sPanel })
+            foreach (var s in new[] { sStart, sEnv, sBuild, sPanel })
                 if (s.State is StepState.Pending or StepState.Running) Complete(s);
         });
     }

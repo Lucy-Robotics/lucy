@@ -17,13 +17,12 @@ public sealed class PackageItem : ObservableObject
     public PackageConfig Config { get; }
     public string Id => Config.Id;
     public string Name => Config.Name;
-    public string Description => Config.Description;
 
     /// <summary>Why this package cannot run on Windows (null = supported).</summary>
     public string? UnsupportedReason { get; }
     public bool IsSupported => UnsupportedReason == null;
 
-    /// <summary>Indentation level as drawn by tui.py: subitems 2, modifiers/robots 1.</summary>
+    /// <summary>Indentation level: backend and robot subitems 1, interface and tool subitems 2.</summary>
     public int IndentLevel { get; set; }
 
     private bool _selected;

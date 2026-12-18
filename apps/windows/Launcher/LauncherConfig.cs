@@ -11,7 +11,6 @@ public sealed class PackageConfig
     public required string Id { get; init; }
     public required string Name { get; init; }
     public required string Type { get; init; } // core | modifier | interface | tool
-    public string Description { get; init; } = "";
     public IReadOnlyList<string> Dependencies { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> Conflicts { get; init; } = Array.Empty<string>();
     /// <summary>Entries with the same choice are exclusive (launcher/choices.py).</summary>
@@ -24,6 +23,7 @@ public sealed class PackageConfig
     public bool DefaultOn { get; init; }
     public string? RequiresPkg { get; init; }
     public string? RequiresEnv { get; init; }
+    public string? RequiresModule { get; init; }
     public bool DevOnly { get; init; }
     public bool Subitem { get; init; }
     public string? ReadinessCheck { get; init; }
@@ -45,6 +45,7 @@ public sealed class PackageConfig
     public bool IsTool => Type == "tool";
     public bool IsComplex => ComplexStart != null;
     public bool IsBackend => IsModifier && string.IsNullOrEmpty(RequiresPkg) && Section != "tools";
+    public bool IsRobot => IsModifier && !string.IsNullOrEmpty(RequiresPkg);
     public bool StartsCore => !string.IsNullOrEmpty(Choice) && Dependencies.Contains("core");
 }
 
@@ -113,7 +114,6 @@ public static class LauncherConfigLoader
                 Id = id,
                 Name = name,
                 Type = type,
-                Description = Str(p, "description") ?? "",
                 Dependencies = StrList(p, "dependencies"),
                 Conflicts = StrList(p, "conflicts"),
                 Choice = Str(p, "choice"),
@@ -125,6 +125,7 @@ public static class LauncherConfigLoader
                 DefaultOn = Bool(p, "default_on"),
                 RequiresPkg = Str(p, "requires_pkg"),
                 RequiresEnv = Str(p, "requires_env"),
+                RequiresModule = Str(p, "requires_module"),
                 DevOnly = Bool(p, "dev_only"),
                 Subitem = Bool(p, "subitem"),
                 ReadinessCheck = Str(p, "readiness_check"),
@@ -146,6 +147,7 @@ public static class LauncherConfigLoader
     {
         if (p.DevOnly && !devMode) return false;
         if (!string.IsNullOrEmpty(p.RequiresPkg) && !ws.IsRosPackageInstalled(p.RequiresPkg)) return false;
+        if (!string.IsNullOrEmpty(p.RequiresModule) && !ws.HasModule(p.RequiresModule)) return false;
         if (!string.IsNullOrEmpty(p.RequiresEnv))
         {
             env.TryGetValue(p.RequiresEnv, out var v);

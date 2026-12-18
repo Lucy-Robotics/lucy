@@ -1,10 +1,12 @@
 # Lucy for Windows
 
-One self-contained `Lucy.exe` that **installs** Lucy and then becomes its **launcher**, the Windows counterpart of `Lucy.py` and its Control Center TUI.
+`Lucy.exe` **installs** Lucy and then becomes its **launcher**, the Windows counterpart of `Lucy.py` and its Launch Screen TUI. [Velopack](https://velopack.io) installs and updates Lucy.exe itself.
 
 ## Usage
 
-Download `Lucy.exe` from the releases page and run it. No admin account is needed. Only the MSVC Build Tools installation (through winget) asks for elevation.
+Download `LucyRobotics.Lucy-stable-Setup.exe` from the releases page and run it. It installs Lucy.exe, adds a Start Menu shortcut and an entry in *Apps & features*, then starts Lucy. No admin account is needed. Only the MSVC Build Tools installation (through winget) asks for elevation.
+
+The `lucy-exe-dev` pre-release holds `LucyRobotics.Lucy-dev-Setup.exe`, rebuilt on every change to `apps/windows` on dev.
 
 ### First run: installer
 1. Choose the workspace folder. The default is `C:\Lucy`. `install.py` rejects paths with spaces, and folders under Program Files need admin rights, so the folder must avoid both.
@@ -14,14 +16,11 @@ Download `Lucy.exe` from the releases page and run it. No admin account is neede
    - **pixi ≥ 0.85** (official `install.ps1`)
    - **MSVC Build Tools** (VS 2022 BuildTools, C++ workload)
 3. It clones `https://github.com/Lucy-Robotics/lucy` and runs `install.py`, streaming the output. `install.py` creates the pixi environment (ROS 2 Jazzy), builds with colcon and builds the control panel.
-   - With **Review repositories & launcher config** ticked, the install pauses after the clone and before `install.py` runs. An editor opens on `launcher/config/launcher_config.json.local`, prefilled with the current override or a copy of the tracked file and validated as you type.
-   - Content identical to the tracked file writes no override, and an existing `.local` matching the defaults is removed. Skip keeps the files as they are on disk.
-4. It copies itself to `%LOCALAPPDATA%\Programs\Lucy\Lucy.exe`, then adds a Start Menu shortcut and an entry in *Apps & features*.
 
 If an install is interrupted, the next start offers to **resume** it. Cancelling stops every process the installer started.
 
 ### Afterwards: launcher
-This is the same Control Center as the Linux TUI, driven by the workspace's own files:
+This is the same Launch Screen as the Linux TUI, driven by the workspace's own files:
 - `launcher/config/launcher_config.json` (or `.json.local`): packages, dependencies, conflicts, readiness stages
 - `.lucy_launcher_state.json` / `.lucy_launcher_modifiers.json`: the selection is shared with the TUI
 - `.env` at the repo root: `DEV=` (developer install) plus variables passed to every process
@@ -29,7 +28,8 @@ This is the same Control Center as the Linux TUI, driven by the workspace's own 
 To use it:
 - Toggle packages, then press **APPLY** (or Ctrl+Enter).
 - Each process gets a log tab. Interactive tools (Lucy CLI, Console, rqt) open in their own window.
-- **Update** runs `git pull --ff-only` on the clone, then `install.py update`. **Rebuild** runs `pixi run build` and then `pixi run panel-install`.
+- **Update** runs `git pull --ff-only` on the clone, then `install.py update`, then downloads the new Lucy.exe when there is one and offers to restart Lucy on it. A line under the workspace path says when a new Lucy.exe is out. **Rebuild** runs `pixi run build` and then `pixi run panel-install`.
+- **Branch** switches the workspace to another branch of the repository, then runs Update. Lucy.exe follows the stable releases on `master` and the `lucy-exe-dev` builds on any other branch.
 - Without a developer install (`DEV` unset), Core and the Control Panel start automatically.
 
 ### Closing
@@ -57,7 +57,7 @@ Every child runs inside a Windows Job Object with *kill on close*, so even if Lu
 |---|---|
 | Logs | `%LOCALAPPDATA%\Lucy\logs` |
 | Settings (workspace path) | `%LOCALAPPDATA%\Lucy\settings.json` |
-| Installed app | `%LOCALAPPDATA%\Programs\Lucy\Lucy.exe` |
+| Installed app | `%LOCALAPPDATA%\LucyRobotics.Lucy\current\Lucy.exe`, updated by `Update.exe` beside it |
 
 ## Uninstall
 You can uninstall from:
@@ -65,7 +65,7 @@ You can uninstall from:
 - *Settings → Apps → Lucy*,
 - or by running `Lucy.exe --uninstall`.
 
-Lucy first stops everything it runs. It then removes the app, its Start Menu shortcut, the *Apps & features* entry and its settings.
+Lucy first stops everything it runs. It then removes the app, its Start Menu shortcut, the *Apps & features* entry and its settings. *Apps & features* removes the app only and keeps the workspace.
 
 **Remove all** also deletes the workspace. That option is only offered when the folder really is a Lucy clone (`pixi.toml`, `install.py` and `launcher/config/launcher_config.json`). The folders are deleted once Lucy.exe has exited.
 
@@ -78,11 +78,11 @@ dotnet test Lucy_windows.Tests
 set LUCY_E2E=C:\Lucy && dotnet test Lucy_windows.Tests --filter EndToEnd
 # opt-in: render the screens to PNG
 set LUCY_RENDER=%TEMP%\lucy-render && dotnet test Lucy_windows.Tests --filter Render
-# release build
-dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish
+# installer, in releases\ (PowerShell)
+..\..\.github\scripts\ci_pack_lucy_exe.ps1 -Channel dev
 ```
 
 ### Releasing
-`Lucy.exe` takes the repo version from the root `version.txt`. Pushing a `vX.Y.Z` tag that matches `version.txt` runs the `lucy-exe` job of `.github/workflows/release.yml`, which tests and publishes the self-contained single-file `Lucy.exe` and attaches it to the GitHub release. CI (`.github/workflows/ci.yml`) runs `dotnet test` on changes under `apps/windows/`.
+`Lucy.exe` takes the repo version from the root `version.txt`. Pushing a `vX.Y.Z` tag that matches `version.txt` runs the `lucy-exe` job of `.github/workflows/release.yml`, which tests Lucy.exe, packs it with Velopack on the `stable` channel and attaches the installer and update feed to the GitHub release. A push to dev under `apps/windows/` runs `.github/workflows/lucy-exe-dev.yml`, which replaces the `lucy-exe-dev` pre-release with a `dev` channel build. CI (`.github/workflows/ci.yml`) runs `dotnet test` on changes under `apps/windows/` and keeps the packed installer as the `Lucy-Setup` artifact.
 
 Flags: `--install` forces the installer, and `--uninstall` uninstalls.

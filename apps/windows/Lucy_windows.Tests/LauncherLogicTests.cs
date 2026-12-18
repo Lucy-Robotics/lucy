@@ -54,6 +54,21 @@ public class ConfigTests
         File.WriteAllText(Path.Combine(cfg, "launcher_config.json.local"), """{"packages":[{"id":"b","name":"B","type":"tool"}]}""");
         Assert.Equal("b", LauncherConfigLoader.Load(ws).Single().Id);
     }
+
+    [Fact]
+    public void PackagesOfModulesNotInstalledAreHidden()
+    {
+        var dir = Directory.CreateTempSubdirectory("lucytest").FullName;
+        var ws = new Workspace(dir);
+        var gazebo = new PackageConfig { Id = "gazebo", Name = "Gazebo", Type = "modifier", RequiresModule = "gazebo" };
+        var env = new Dictionary<string, string>();
+        Assert.True(LauncherConfigLoader.IsVisible(gazebo, false, ws, env));
+        Directory.CreateDirectory(Path.Combine(dir, ".lucy"));
+        File.WriteAllText(ws.InstalledModules, """{"modules":["core","hardware"]}""");
+        Assert.False(LauncherConfigLoader.IsVisible(gazebo, false, ws, env));
+        File.WriteAllText(ws.InstalledModules, """{"modules":["core","gazebo"]}""");
+        Assert.True(LauncherConfigLoader.IsVisible(gazebo, false, ws, env));
+    }
 }
 
 public class SelectionTests
@@ -163,12 +178,19 @@ public class SelectionTests
     }
 
     [Fact]
-    public void LastRobotCannotBeUnticked()
+    public void ClickingTheRunningRobotStopsCoreAndClickingItAgainStartsIt()
     {
         var s = TestData.State();
         s.Toggle("core");
-        Assert.Equal("One robot package required", s.Toggle("robot_so_arm101"));
+        s.Settle();
+        Assert.Null(s.Toggle("robot_so_arm101"));
+        Assert.False(s.Get("core")!.Selected);
         Assert.True(s.Get("robot_so_arm101")!.Selected);
+        Assert.False(s.Get("robot_so_arm101")!.On);
+        Assert.True(s.Get("robot_so_arm101")!.CanEnable);
+        Assert.Null(s.Toggle("robot_so_arm101"));
+        Assert.True(s.Get("core")!.Selected);
+        Assert.True(s.Get("robot_so_arm101")!.On);
     }
 
     [Fact]
@@ -218,6 +240,7 @@ public class SelectionTests
         Assert.Equal(new[] { "Backend", "Robot", "Interfaces", "Tools" }, sections.Select(x => x.Section));
         Assert.Equal(new[] { "emulator", "gazebo", "headless", "hardware" }, sections[0].Items.Select(i => i.Id));
         Assert.Equal(1, sections[0].Items.Single(i => i.Id == "headless").IndentLevel);
+        Assert.Equal(0, sections[1].Items.Single(i => i.Id == "robot_so_arm101").IndentLevel);
         Assert.Contains(sections[3].Items, i => i.Id == "rviz");
     }
 }

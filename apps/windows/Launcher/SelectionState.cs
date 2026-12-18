@@ -26,7 +26,7 @@ public sealed class SelectionState
         var pkg = Get(id);
         if (pkg == null) return null;
         if (pkg.StopRequestedAt != null && !pkg.Selected) return "Still stopping…";
-        if (pkg.Config.StartsCore && Get("core") is { } core)
+        if ((pkg.Config.StartsCore || pkg.Config.IsRobot) && Get("core") is { } core)
         {
             if (!core.Selected && core.StopRequestedAt != null) return "Still stopping…";
             if (core.Selected && pkg.Selected)
@@ -47,13 +47,7 @@ public sealed class SelectionState
             EnableWithDeps(pkg);
         }
         else
-        {
-            if (!string.IsNullOrEmpty(pkg.Config.RequiresPkg))
-            {
-                if (Robots.Count(r => r.Selected) <= 1) return "One robot package required";
-            }
             DisableWithDependents(pkg);
-        }
         RefreshCanEnable();
         return null;
     }
@@ -127,7 +121,7 @@ public sealed class SelectionState
         foreach (var p in Packages)
         {
             p.CanEnable = p.IsSupported && p.Config.Dependencies.All(d =>
-                p.Config.IsBackend ? d == "core" || Get(d) is { } dep && IsActive(dep) : Get(d)?.Selected ?? false);
+                p.Config.IsBackend || p.Config.IsRobot ? d == "core" || Get(d) is { } dep && IsActive(dep) : Get(d)?.Selected ?? false);
             p.On = p.Config.IsModifier ? IsActive(p) : p.Selected;
         }
     }
@@ -172,7 +166,7 @@ public sealed class SelectionState
         var interfaces = Packages.Where(p => p.Config.IsInterface).ToList();
         var tools = Packages.Where(p => p.Config.IsTool || p.Config.Section == "tools").ToList();
         foreach (var p in backends) p.IndentLevel = p.Config.Subitem ? 1 : 0;
-        foreach (var p in robots) p.IndentLevel = p.Config.Subitem ? 2 : 1;
+        foreach (var p in robots) p.IndentLevel = p.Config.Subitem ? 1 : 0;
         foreach (var p in interfaces.Concat(tools)) p.IndentLevel = p.Config.Subitem ? 2 : 0;
         var result = new List<(string, List<PackageItem>)> { ("Backend", backends) };
         if (robots.Count > 0) result.Add(("Robot", robots));

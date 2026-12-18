@@ -6,7 +6,7 @@ using Lucy.Mvvm;
 namespace Lucy.Launcher;
 
 /// <summary>
-/// The Windows "Lucy Control Center": owns the package selection, the running sessions and their
+/// The Windows "Lucy Launch Screen": owns the package selection, the running sessions and their
 /// status. Behaviour follows launcher/apply.py (apply_changes, stop_all_packages) and
 /// launcher/state.py (get_pkg_status, StatusPoller) — tmux windows become job-owned processes.
 /// All members are used from the UI thread; only readiness probes run in the background.
@@ -552,8 +552,8 @@ public sealed class LauncherEngine : ObservableObject
         if (State.Get("core") is { } core)
             foreach (var backend in State.Packages.Where(p => p.Config.StartsCore))
             {
-                backend.Status = backend.On ? core.Status : PackageStatus.Stopped;
-                backend.StageText = backend.On ? core.StageText : "";
+                backend.Status = backend.IsRunning ? core.Status : PackageStatus.Stopped;
+                backend.StageText = backend.IsRunning ? core.StageText : "";
             }
         StatusChanged?.Invoke();
     }
