@@ -1,5 +1,8 @@
 #![cfg(feature = "ros")]
 
+mod support;
+
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -124,10 +127,11 @@ fn spawn_fake_robot_and_leader() -> FakeRobot {
     }
 }
 
-async fn spawn_api() -> (String, NodeHandle) {
+async fn spawn_api(journal: &Path) -> (String, NodeHandle) {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let ros = lucy_api::ros_link::start().unwrap();
+    ros.link.journal.open(journal.to_owned());
     let routes = RouteTable {
         delegate: vec![DelegateRoute {
             name: LEADER.into(),
@@ -200,10 +204,35 @@ async fn stays_still(robot: &mut FakeRobot) {
     );
 }
 
+fn every_delegation_is_in_the_journal(path: &Path) {
+    let count = |lines: &[Value], action: &str, refused: bool| {
+        lines
+            .iter()
+            .filter(|line| line["action"] == action && (line["error"] != "") == refused)
+            .count()
+    };
+    let lines = support::journal_lines(path, |lines| count(lines, "delegation_ended", false) >= 4);
+    assert_eq!(count(&lines, "delegation_ended", false), 4);
+    assert_eq!(count(&lines, "delegate", true), 3);
+    assert_eq!(count(&lines, "delegate", false), 4);
+    assert_eq!(count(&lines, "acquire", false), 3);
+    assert_eq!(count(&lines, "release", false), 1);
+    assert!(count(&lines, "in_control", false) >= 3);
+    let first = lines.iter().find(|line| line["action"] == "acquire");
+    assert!(
+        first.unwrap()["client"]
+            .as_str()
+            .unwrap()
+            .starts_with("lucy_api_")
+    );
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn the_leader_moves_the_robot_only_while_the_client_in_control_delegates_to_it() {
     let mut robot = spawn_fake_robot_and_leader();
-    let (url, api) = spawn_api().await;
+    let folder = support::journal_folder("delegation");
+    let journal = folder.join("api.jsonl");
+    let (url, api) = spawn_api(&journal).await;
     let mut owner = connect(&url).await;
     let mut other = connect(&url).await;
 
@@ -261,6 +290,8 @@ async fn the_leader_moves_the_robot_only_while_the_client_in_control_delegates_t
     other.close(None).await.unwrap();
     assert!(!next_follow_call(&mut robot).await);
     stays_still(&mut robot).await;
+    every_delegation_is_in_the_journal(&journal);
+    std::fs::remove_dir_all(folder).unwrap();
     api.stop().await;
     robot.node.stop().await;
 }

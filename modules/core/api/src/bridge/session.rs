@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use axum::Router;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Query, State};
+use axum::http::HeaderMap;
 use axum::response::Response;
 use axum::routing::get;
 use futures_util::{SinkExt, Stream, StreamExt};
@@ -18,6 +19,7 @@ use super::calls::Calls;
 use super::clients::Clients;
 use super::protocol::{self, ClientOp, QosRequest};
 use super::{bytes, qos};
+use crate::journal::Caller;
 use crate::robot::RobotLink;
 use crate::ros_node::{NODE_GONE, NodeHandle};
 use crate::routes::{Access, RouteTable};
@@ -49,7 +51,7 @@ pub fn router(state: BridgeState) -> Router {
 }
 
 #[derive(Deserialize)]
-struct Caller {
+struct SessionQuery {
     #[serde(default)]
     client_id: String,
 }
@@ -57,9 +59,11 @@ struct Caller {
 async fn upgrade(
     ws: WebSocketUpgrade,
     State(state): State<BridgeState>,
-    Query(caller): Query<Caller>,
+    Query(query): Query<SessionQuery>,
+    headers: HeaderMap,
 ) -> Response {
-    ws.on_upgrade(move |socket| run(socket, state, caller.client_id))
+    let caller = Caller::new(&query.client_id, &headers);
+    ws.on_upgrade(move |socket| run(socket, state, caller))
 }
 
 struct Subscription {
@@ -70,19 +74,20 @@ struct Subscription {
 struct Advertised {
     msg_type: String,
     control: bool,
+    last_allowed: Option<bool>,
     publisher: PublisherUntyped,
 }
 
 struct Session {
     state: BridgeState,
-    client_id: String,
+    caller: Caller,
     out: mpsc::Sender<String>,
     subscriptions: HashMap<String, Subscription>,
     publishers: HashMap<String, Advertised>,
     calls: Calls,
 }
 
-async fn run(socket: WebSocket, state: BridgeState, client_id: String) {
+async fn run(socket: WebSocket, state: BridgeState, caller: Caller) {
     let (mut sink, mut incoming) = socket.split();
     let (out, mut outgoing) = mpsc::channel::<String>(OUTGOING_QUEUE);
     let writer = tokio::spawn(async move {
@@ -99,10 +104,12 @@ async fn run(socket: WebSocket, state: BridgeState, client_id: String) {
         state.routes.clone(),
         state.clients.clone(),
         out.clone(),
+        state.link.journal.clone(),
+        caller.clone(),
     );
     let mut session = Session {
         state,
-        client_id,
+        caller,
         out,
         calls,
         subscriptions: HashMap::new(),
@@ -288,6 +295,7 @@ impl Session {
         let advertised = Advertised {
             msg_type,
             control,
+            last_allowed: None,
             publisher,
         };
         if let Some(previous) = self.publishers.insert(topic, advertised) {
@@ -296,12 +304,23 @@ impl Session {
         Ok(())
     }
 
-    fn publish(&self, topic: &str, mut msg: Value) -> Result<(), String> {
-        let Some(advertised) = self.publishers.get(topic) else {
+    fn publish(&mut self, topic: &str, mut msg: Value) -> Result<(), String> {
+        let allowed = self.holds_control();
+        let Some(advertised) = self.publishers.get_mut(topic) else {
             return Err(format!("advertise {topic} before publishing on it"));
         };
-        if advertised.control && !self.holds_control() {
-            return Err(format!("{topic} moves the robot: take control first"));
+        if advertised.control {
+            let refused = match allowed {
+                true => String::new(),
+                false => format!("{topic} moves the robot: take control first"),
+            };
+            if advertised.last_allowed.replace(allowed) != Some(allowed) {
+                let journal = &self.state.link.journal;
+                journal.record(&self.caller, "publish", topic, &refused);
+            }
+            if !allowed {
+                return Err(refused);
+            }
         }
         bytes::base64_to_bytes(&advertised.msg_type, &mut msg);
         advertised
@@ -311,7 +330,7 @@ impl Session {
     }
 
     fn holds_control(&self) -> bool {
-        !self.client_id.is_empty() && self.state.link.is_active(&self.client_id)
+        !self.caller.client.is_empty() && self.state.link.is_active(&self.caller.client)
     }
 
     async fn close(mut self) {
