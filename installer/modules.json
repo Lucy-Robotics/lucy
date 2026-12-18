@@ -9,6 +9,7 @@
       "when": {},
       "default": true,
       "packages": [
+        "lucy_api",
         "lucy_bringup",
         "lucy_calibration",
         "lucy_config_generator",
