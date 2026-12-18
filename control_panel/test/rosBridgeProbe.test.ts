@@ -34,3 +34,8 @@ test('an unreachable host means rosbridge is not up yet', async () => {
     stubFetch(new TypeError('NetworkError'));
     assert.equal(await rosBridgeReachable('ws://10.0.0.2:9090', ORIGIN), false);
 });
+
+test('a server without the bridge route is not a bridge', async () => {
+    stubFetch(new Response('', { status: 404 }));
+    assert.equal(await rosBridgeReachable('wss://lucy.local:4004/api/ros', ORIGIN), false);
+});
