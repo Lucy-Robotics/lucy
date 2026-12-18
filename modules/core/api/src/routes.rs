@@ -124,6 +124,10 @@ impl RouteTable {
         find_named(&self.service, name, interface)
     }
 
+    pub fn declares_service(&self, name: &str) -> bool {
+        self.service.iter().any(|r| matches(&r.name, name))
+    }
+
     pub fn action(&self, name: &str, interface: &str) -> Option<&NamedRoute> {
         find_named(&self.action, name, interface)
     }

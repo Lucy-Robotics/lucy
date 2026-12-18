@@ -12,7 +12,7 @@ There are no accounts yet: any client may take control ([wp/603](https://project
 | Route | What it does |
 |---|---|
 | `GET /health` | `ok` |
-| `WS /ros` | rosbridge v2 topics (subscribe, advertise, publish) on the declared routes; `?client_id=` names the client |
+| `WS /ros` | rosbridge v2 on the declared routes: topics, `call_service`, `send_action_goal`, `cancel_action_goal`; `?client_id=` names the client |
 | `GET /routes` | The routes the installed modules expose (see Module routes) |
 | `GET /robot/joints` | Joint names, in the order of every frame |
 | `GET /robot/mesh?path=...&quality=...` | A URDF mesh as raw bytes from `/mesh/get`; `x-lucy-mesh-encoding` is `glb`, `zlib` or `utf8` |
@@ -53,7 +53,11 @@ type = "sensor_msgs/msg/CompressedImage"
 Topics, services and actions travel as JSON on `WS /ros`, in the rosbridge v2 protocol, so ROSLIB works unchanged.
 An undeclared topic is refused with a `status` message, and a `control = true` topic takes messages only from the
 client in control. A subscription takes the `qos` it asks for, else the QoS of the topic's publishers. Image `data`
-(`uint8[]`) travels base64, as rosbridge sends it. A stream is for the hot paths: its kind names the
+(`uint8[]`) travels base64, as rosbridge sends it.
+
+Service calls answer `service_response` and goals `action_feedback` then `action_result`, in rosbridge's shapes; a
+refused call answers at once with `result: false`. A call waits for its `timeout` (seconds), 120 s by default, and a
+goal 10 s to be accepted. `/rosapi/nodes` and `/rosapi/publishers` come from the ROS graph, without the rosapi node. A stream is for the hot paths: its kind names the
 binary transport that carries it, such as `joints` for `WS /robot/stream`.
 
 ## Control
