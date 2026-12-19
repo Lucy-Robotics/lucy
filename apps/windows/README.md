@@ -4,7 +4,7 @@
 
 ## Usage
 
-Download `LucyRobotics.Lucy-stable-Setup.exe` from the releases page and run it. It installs Lucy.exe, adds a Start Menu shortcut and an entry in *Apps & features*, then starts Lucy. No admin account is needed. Only the MSVC Build Tools installation (through winget) asks for elevation.
+Download `Lucy.exe` from the releases page and run it. It installs the app, adds a Start Menu shortcut and an entry in *Apps & features*, then starts Lucy. No admin account is needed. Only the MSVC Build Tools installation (through winget) asks for elevation.
 
 The `lucy-exe-dev` pre-release holds `LucyRobotics.Lucy-dev-Setup.exe`, rebuilt on every change to `apps/windows` on dev.
 
