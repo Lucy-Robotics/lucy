@@ -390,6 +390,23 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null
+    },
+    {
+      "id": "unitree_g1_urdf",
+      "name": "unitree_g1_urdf",
+      "description": "Unitree G1 29-DoF humanoid description and sim/visualization launches (URDF, Gazebo, RViz, ros2_control).",
+      "module_type": "robot",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "unitree_g1_urdf"
+      ],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null
     }
   ],
   "environments": [
@@ -454,7 +471,8 @@
       "video_stream",
       "inmoov_i2_urdf",
       "inmoov_urdf",
-      "so_arm101_urdf"
+      "so_arm101_urdf",
+      "unitree_g1_urdf"
     ]
   }
 }

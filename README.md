@@ -92,6 +92,7 @@ Start with **Core + Control Panel**: the panel's 3D view is enough for most work
 | SO-ARM101 | `so_arm101_urdf` | [Hardware setup](modules/robots/so_arm101_urdf/docs/HARDWARE_SETUP.md) |
 | InMoov | `inmoov_urdf` | [modules/robots/inmoov_urdf](modules/robots/inmoov_urdf/README.md) |
 | InMoov i2 | `inmoov_i2_urdf` | [modules/robots/inmoov_i2_urdf](modules/robots/inmoov_i2_urdf/README.md) |
+| Unitree G1 | `unitree_g1_urdf` | [modules/robots/unitree_g1_urdf](modules/robots/unitree_g1_urdf/README.md), emulator and Gazebo only |
 
 Without the Control Center, pick the robot with `LUCY_ROBOT_PACKAGE`:
 
