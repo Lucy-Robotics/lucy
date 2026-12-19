@@ -44,8 +44,8 @@ jobs:
       meshes: ${{ github.event_name != 'pull_request' || steps.filter.outputs.meshes }}
       windows_app: ${{ github.event_name != 'pull_request' || steps.filter.outputs.windows_app }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: dorny/paths-filter@v3
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v4
         id: filter
         if: github.event_name == 'pull_request'
         with:
@@ -122,7 +122,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: prefix-dev/setup-pixi@v0.11.3
         with:
           pixi-version: v0.86.0
@@ -141,7 +141,7 @@ jobs:
             --packages-select lucy_config_pipeline lucy_control_supervisor camera_ros \
             --event-handlers console_direct+ || { pixi run -e full colcon test-result --verbose; exit 1; }
       - run: pixi run -e full ros-coverage
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: coverage-ros
           path: build/coverage_reports/*.xml
@@ -169,7 +169,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: prefix-dev/setup-pixi@v0.11.3
         with:
           pixi-version: v0.86.0
@@ -185,8 +185,8 @@ jobs:
     if: needs.changes.outputs.lint == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: pip install black==24.10.0
@@ -201,12 +201,12 @@ jobs:
       run:
         working-directory: control_panel
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       - run: corepack enable
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.yarn/berry/cache
           key: yarn-berry-${{ runner.os }}-${{ hashFiles('control_panel/yarn.lock') }}
@@ -215,7 +215,7 @@ jobs:
       - run: corepack yarn@4.18.0 lint
       - run: corepack yarn@4.18.0 build
       - run: corepack yarn@4.18.0 coverage
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: coverage-control_panel
           path: control_panel/coverage/cobertura-coverage.xml
@@ -252,10 +252,10 @@ jobs:
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: sudo apt-get update && sudo apt-get install -y libudev-dev gcc-avr avr-libc
       - run: rustup component add rustfmt clippy llvm-tools-preview && rustup target add thumbv6m-none-eabi
-      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: |
             modules/backends/hardware/firmwares/host -> ../../../../../target
@@ -289,7 +289,7 @@ jobs:
             cargo llvm-cov --manifest-path "$pkg/Cargo.toml" --cobertura \
               --output-path "$GITHUB_WORKSPACE/coverage/${pkg//\//_}.xml"
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: coverage-firmware
           path: coverage/*.xml
@@ -320,10 +320,10 @@ jobs:
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libudev-dev
-      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: |
             modules/backends/hardware/firmwares/host -> ../../../../../target
@@ -348,9 +348,9 @@ jobs:
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: rustup component add clippy
-      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: |
             modules/backends/hardware/firmwares/host -> ../../../../../target
@@ -391,8 +391,8 @@ jobs:
       run:
         working-directory: tools/mesh_tools
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -407,7 +407,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./tools/mesh_tools
         with:
           path: modules/robots
@@ -422,11 +422,11 @@ jobs:
       run:
         working-directory: apps/windows
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 8.0.x
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('apps/windows/**/*.csproj') }}
