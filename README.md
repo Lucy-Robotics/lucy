@@ -54,6 +54,30 @@ Experimental: see [Lucy on an Android phone](docs/INSTALL_ANDROID.md).
 
 ### Usage
 
+#### TUI
+
+Run `lucy` and pick **Launch** to open the TUI, where you choose what to start:
+
+| Section | Choices |
+|---------|---------|
+| **Backend** | Emulator, Gazebo (optional **Headless**) or Hardware, one at a time |
+| **Robot** | SO-ARM101 (default), InMoov or InMoov i2 |
+| **Control Interfaces** | Control Panel (web UI), Lucy CLI |
+| **Tools** | RViz, console, rqt |
+| **Options** | ROS domain |
+
+| Key | Action |
+|-----|--------|
+| **Up/Down** | Navigate |
+| **Left/Right** | Fold or open a section, change the ROS domain |
+| **Space** | Toggle an entry |
+| **Enter** | Apply: start, stop or restart what changed |
+| **Q**, **X** or **Esc** | Stop everything and exit |
+
+Start with **Emulator + Control Panel**: the 3D view in the panel is enough for most work. The TUI runs in tmux: **`Ctrl+B` then `W`** lists its windows.
+
+On Windows, `Lucy.exe` has the same choices.
+
 #### CLI
 
 | Command | What it does |
