@@ -28,8 +28,10 @@ INSTALL_ENV = {"LUCY_PIXI_AUTO_UPGRADE": "1"}
 
 def run(command: list[str], extra_env: dict | None = None) -> int:
     sys.stdout.flush()
+    # pixi's installer only adds its folder to the PATH of new interactive shells.
+    path = os.pathsep.join([str(Path.home() / ".pixi" / "bin"), os.environ.get("PATH", "")])
     try:
-        return subprocess.call(command, cwd=ROOT, env={**os.environ, **(extra_env or {})})
+        return subprocess.call(command, cwd=ROOT, env={**os.environ, "PATH": path, **(extra_env or {})})
     except FileNotFoundError:
         print(f"lucy: {command[0]} not found", file=sys.stderr)
         return 127

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 import sys
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -104,3 +105,21 @@ def test_ensure_usb_access_skips_sudo_when_rules_installed(monkeypatch, tmp_path
     monkeypatch.setattr(usb, "_sudo_available_noninteractive", sudo)
     usb.ensure_usb_access(allow_prompt=True)
     sudo.assert_not_called()
+
+
+def test_without_a_terminal_sudo_runs_only_when_allowed(monkeypatch, capsys):
+    for name in ("LUCY_YES", "CI", "LUCY_SKIP_USB_ACCESS"):
+        monkeypatch.delenv(name, raising=False)
+    ran = []
+    monkeypatch.setattr(usb, "_run", lambda cmd, **_: ran.append(cmd) or subprocess.CompletedProcess(cmd, 0, "", ""))
+    monkeypatch.setattr(usb.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(usb.os, "geteuid", lambda: 1000, raising=False)
+    monkeypatch.setattr(usb.shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(usb, "is_android", lambda: False)
+    monkeypatch.setattr(usb, "udev_rules_installed", lambda: False)
+    monkeypatch.setattr(usb, "matching_tty_nodes", lambda: [])
+    usb.ensure_usb_access(allow_prompt=False)
+    assert ran == [] and "pixi run setup-udev" in capsys.readouterr().out
+    monkeypatch.setenv("LUCY_YES", "1")
+    usb.ensure_usb_access(allow_prompt=False)
+    assert ["sudo", "-n", "true"] in ran
