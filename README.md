@@ -86,8 +86,6 @@ No robot needed, Lucy starts on the emulator:
 
 #### TUI
 
-Run `lucy` and pick **Launch** to open the TUI:
-
 | Key | Action |
 |-----|--------|
 | **Up/Down** | Navigate |
