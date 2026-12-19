@@ -17,6 +17,7 @@ import xml.etree.ElementTree as ET
 
 import jinja2
 
+from lucy_config_generator.buses import expand_buses
 from lucy_config_generator.schema import BOARD_CLASS_BUS_SERVO_ONLY
 from lucy_config_generator.schema import BOARD_CLASS_I2C_PWM_ONLY
 from lucy_config_generator.schema import BOARD_CLASS_INTERNAL_I2C_PWM
@@ -535,6 +536,7 @@ def generate(
     """Validate YAML and write selected artifacts into output_dir."""
     data = load_hardware_yaml(input_yaml)
     validate_hardware_yaml(data)
+    data, _ = expand_buses(data)
 
     if simulation_only:
         ros2_control_boards = _board_ids_in_yaml_order(data)
@@ -611,6 +613,7 @@ def generate_from_xacro_string_for_tests(
 ) -> dict[str, str]:
     """In-process generation for unit tests (no xacro binary). Returns name->content."""
     validate_hardware_yaml(data)
+    data, _ = expand_buses(data)
     if simulation_only:
         board_ids = _board_ids_in_yaml_order(data)
         firmware_boards = board_ids
