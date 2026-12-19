@@ -530,7 +530,8 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     const jointAngles = useThrottledJointAngles(isConnected);
     const themeColors = useThemeColors3D();
     const motorOverheat = useContext(MotorOverheatContext);
-    const ghost = useGhostRobot(loading ? null : robot, themeColors.ghost, useGhostOpacity());
+    const ghost = useGhostRobot(loading ? null : robot, themeColors.ghost);
+    const ghostOpacity = useGhostOpacity();
     const targetPose = useTargetPose(isConnected);
     const isGhostVisible = useGhostVisible();
     const isTeleopGhostVisible = useTeleopGhostVisible();
@@ -785,7 +786,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                     />
                 )}
 
-                {robot && ghost && showGhost && <RobotGhost ghost={ghost} robot={robot} pose={targetPose} />}
+                {robot && ghost && showGhost && <RobotGhost ghost={ghost} robot={robot} pose={targetPose} opacity={ghostOpacity} />}
 
                 {robot && showEffort && <JointEffortGauges robot={robot} efforts={efforts} heatSources={heatMap.sources} showArrows={arrowsOn} />}
 
