@@ -1,139 +1,176 @@
-# Lucy ROS 2 workspace (Jazzy)
+<p align="center">
+  <img src="docs/assets/lucy_banner.svg" width="98%" alt="Lucy: one platform, any robot">
+</p>
 
-[![CI: dev](https://github.com/Lucy-Robotics/lucy_ws/actions/workflows/install-and-launch.yml/badge.svg?branch=dev)](https://github.com/Lucy-Robotics/lucy_ws/actions/workflows/install-and-launch.yml?query=branch%3Adev)
-[![CI: master](https://github.com/Lucy-Robotics/lucy_ws/actions/workflows/install-and-launch.yml/badge.svg?branch=master)](https://github.com/Lucy-Robotics/lucy_ws/actions/workflows/install-and-launch.yml?query=branch%3Amaster)
-[![codecov](https://codecov.io/gh/Lucy-Robotics/lucy_ws/branch/master/graph/badge.svg)](https://codecov.io/gh/Lucy-Robotics/lucy_ws)
-[![release](https://img.shields.io/github/v/release/Lucy-Robotics/lucy_ws)](https://github.com/Lucy-Robotics/lucy_ws/releases)
-[![license](https://img.shields.io/github/license/Lucy-Robotics/lucy_ws)](LICENSE)
+<div align="center">
+
+Lucy is open-source software to control any robot. It works the same on real hardware and in simulation, and runs natively on Linux, macOS and Windows.
+
+</div>
+
+<div align="center">
+
+[![CI: dev](https://github.com/Lucy-Robotics/lucy/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/Lucy-Robotics/lucy/actions/workflows/ci.yml?query=branch%3Adev)
+[![CI: master](https://github.com/Lucy-Robotics/lucy/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Lucy-Robotics/lucy/actions/workflows/ci.yml?query=branch%3Amaster)
+[![E2E](https://github.com/Lucy-Robotics/lucy/actions/workflows/e2e.yml/badge.svg?branch=dev)](https://github.com/Lucy-Robotics/lucy/actions/workflows/e2e.yml?query=branch%3Adev)
+[![Security](https://github.com/Lucy-Robotics/lucy/actions/workflows/security.yml/badge.svg?branch=dev)](https://github.com/Lucy-Robotics/lucy/actions/workflows/security.yml?query=branch%3Adev)
+[![codecov](https://codecov.io/gh/Lucy-Robotics/lucy/branch/master/graph/badge.svg)](https://codecov.io/gh/Lucy-Robotics/lucy)
+[![release](https://img.shields.io/github/v/release/Lucy-Robotics/lucy)](https://github.com/Lucy-Robotics/lucy/releases)
+[![license](https://img.shields.io/github/license/Lucy-Robotics/lucy)](LICENSE)
 [![Discord](https://img.shields.io/discord/1272611839775084564?label=Discord&logo=discord&logoColor=white&color=5865F2)](https://discord.com/invite/g4KNZ3eeBd)
 
-Workspace bringup for the Lucy / InMoov humanoid. ROS 2 Jazzy, Gazebo, RViz, and the web control panel run **natively** via [Pixi](https://pixi.prefix.dev/) and [RoboStack](https://robostack.github.io/).
+</div>
 
-## Requirements
+<p align="center">
+  <img src="docs/assets/demo.webp" width="98%" alt="The Lucy Control Panel and the real SO-ARM101 making the same moves and lifting a bottle">
+</p>
 
-| Requirement | Linux | macOS | Windows |
-|-------------|-------|-------|---------|
-| [Git](https://git-scm.com/downloads) | ✓ | ✓ | ✓ ([Git for Windows](https://git-scm.com/install/windows)) |
-| [Python 3](https://www.python.org/downloads/) (for `Lucy.py`) | ✓ | ✓ | ✓ |
-| [Pixi](https://pixi.prefix.dev/latest/installation/) **≥ 0.78** (installed by `install.py` if missing) | ✓ | ✓ | ✓ |
-| **tmux** (multi-window launcher; installed by `install.py` with `pixi global install tmux` if missing) | ✓ | ✓ | - (launcher runs directly) |
-
-ROS packages are installed by Pixi into `.pixi/`.
-
-GUI apps (RViz, Gazebo, rqt) are native. Platform-specific notes (Wayland, AirPlay port conflicts) are in the [developer guide](docs/developer_lucy_packages.md#platform-setup).
-
-## Get the repository
-
-**Clone (recommended):**
-
-```bash
-git clone https://github.com/Lucy-Robotics/lucy_ws.git
-cd lucy_ws
-```
-
-**Or** download the ZIP from GitHub (**Code → Download ZIP**), extract, and `cd lucy_ws`.
+Lucy is built on ROS 2 Jazzy, installed with [Pixi](https://pixi.prefix.dev/) and [RoboStack](https://robostack.github.io/).
 
 ## Quickstart
 
-### Linux / macOS
+### Requirements
+
+- [Git](https://git-scm.com/downloads)
+- [Python 3](https://www.python.org/downloads/)
+- [Pixi](https://pixi.prefix.dev/latest/installation/) **≥ 0.85**
+- [tmux](https://github.com/tmux/tmux/wiki/Installing) (Linux and macOS)
+
+### Install
+
+#### Linux and macOS
 
 ```bash
-python3 Lucy.py
+git clone https://github.com/Lucy-Robotics/lucy
+cd lucy
+python3 install.py
+
+lucy
 ```
 
-**NixOS:** enable [nix-ld](https://github.com/nix-community/nix-ld) so Pixi/RoboStack conda binaries can load the host dynamic linker:
+<details>
+<summary>NixOS</summary>
 
-```nix
-programs.nix-ld.enable = true;
+You need to enable [nix-ld](https://github.com/nix-community/nix-ld) so the Pixi binaries can load the host dynamic linker (`programs.nix-ld.enable = true;`). For Gazebo and RViz, see the [platform notes](docs/developer_lucy_packages.md#platform-setup).
+</details>
+
+#### Windows
+
+Download `Lucy.exe` from the [releases](https://github.com/Lucy-Robotics/lucy/releases) and run it.
+
+The `lucy` command works in a new terminal after the install.
+
+See [apps/windows](apps/windows/README.md).
+
+#### With an AI coding agent
+
+Claude Code, Codex or another agent can install Lucy for you. Paste this:
+
+```text
+Install Lucy from https://github.com/Lucy-Robotics/lucy by following the Quickstart in its README. Ask me before installing missing tools. Check the install with `lucy doctor`, then tell me how to start Lucy without a robot.
 ```
 
-If you choose to install pixi beforehand, you will need to source it:
-```
-export PATH="$HOME/.pixi/bin:$PATH"
-```
+#### Android
 
-For Gazebo/RViz GL, also see the [NixOS notes](docs/developer_lucy_packages.md#platform-setup) in the developer guide.
+Experimental: see [Lucy on an Android phone](docs/INSTALL_ANDROID.md).
 
-### Windows
+### First move
 
-`Lucy-Setup.exe` is built from [Lucy-Windows-Installer](https://github.com/Lucy-Robotics/Lucy-Windows-Installer).
+No robot needed, Lucy starts on the emulator:
 
-Keep the workspace in a path **without spaces**. Pixi console scripts (colcon, pytest, ROS 2 nodes) embed the interpreter path unquoted and cannot start from one.
-Pixi resolves **`win-64`** on Windows-on-ARM too. `pixi.lock` has no `win-arm64`.
+1. Run `lucy`, then press Enter on **Launch**.
+2. Open http://localhost:4004 and skip the guide.
+3. Click **Take control** and move a slider: the arm follows.
 
-**Note:** The Lucy launcher is not available on Windows. Instead, use the following commands to start the components with Pixi, one per terminal:
+### Usage
 
-```powershell
-pixi run core            # robot stack, rosbridge on port 9090
-pixi run control-panel   # http://localhost:4004
-pixi run rviz            # optional viewer
-```
-
-Windows is **visualisation only** for now. `pixi run core` starts a `/joint_states` stand-in so the panel renders and follows the sliders, but nothing reaches hardware, and `pixi run sim*` refuses to start: ros2_control crashes on Windows ([pal_statistics#27](https://github.com/pal-robotics/pal_statistics/issues/27)), and Gazebo runs a `controller_manager` in-process through `gz_ros2_control`, so it goes down with it. See the [developer guide](docs/developer_lucy_packages.md).
-
-## Using the Lucy launcher
-
-**Launch** starts a **tmux** session (Linux/macOS) and the **Lucy Launch Screen** TUI (`python -m launcher`, or `python launcher.py` / `./launch_lucy.sh`):
+#### TUI
 
 | Key | Action |
 |-----|--------|
 | **Up/Down** | Navigate |
-| **Space** | Toggle a package or tool |
-| **Enter** | Apply changes / Start / Restart |
-| **X** | Stop all processes and exit |
+| **Left/Right** | Fold or open a section, change the ROS domain |
+| **Space** | Toggle an entry |
+| **Enter** | Apply: start, stop or restart what changed |
+| **Ctrl+B** then **W** | List the tmux windows |
+| **Q**, **X** or **Esc** | Stop everything and exit |
 
-**Components you can enable:**
+#### CLI
 
-- **Core** - base robot stack (`lucy_bringup`)
-- **Mode** (one, under Core) - Simulator (mock hardware, default), Physics Simulator (Gazebo, optional **Headless**), Hardware (the robot package picks its bridge)
-- **Control Interfaces** - Control Panel (web UI), Lucy CLI
-- **Tools** - Visualizer (RViz), Console, rqt
+| Command | What it does |
+|---------|--------------|
+| `lucy` | Opens the Lucy TUI |
+| `lucy list` | Lists the modules |
+| `lucy add <module>` | Adds a module |
+| `lucy remove <module>` | Removes a module |
+| `lucy install` | Installs and builds your modules again, which also repairs them |
+| `lucy update` | Pulls the latest code, then runs `lucy install` |
+| `lucy doctor` | Checks ROS 2 and the workspace |
 
-> **Recommended starting point:** **Core + Control Panel**  (the web 3D viewer is enough for most work without heavy GUI apps)
+## Addons
 
-**tmux windows** (Linux/macOS):
+Add anything you want to Lucy: install an addon, like `lucy add teleop_leader`, or [create your own](docs/adding_addons.md).
 
-- **`Ctrl+B` then `W`** - window list
-- **`Ctrl+B` then `N`** / **`P`** - next / previous window
+| Hand tracking | Leader arm |
+|:---:|:---:|
+| <img src="docs/assets/hand_tracking.webp" alt="The SO-ARM101 gripper opening and closing with a hand seen by the webcam"> | <img src="docs/assets/leader_arm.webp" alt="The SO-ARM101 in the 3D view copying the pose of a leader arm"> |
+| `teleop_hand`: the robot follows your hand on camera | `teleop_leader`: the robot copies a SO-101 leader arm |
 
-On Windows, the Control Center runs without tmux (one process tree). Gazebo, RViz, and rqt still open as native GUI apps when enabled.
+More addons, such as poses, sensors and video streaming, are in [modules/addons](modules/addons).
 
-## How to use your own robot?
+## Supported Hardware
 
-Lucy selects the robot package with `robot_package:=…` or `LUCY_ROBOT_PACKAGE`.
+### Robots
 
-| Robot | Package | First-time / real hardware |
-|-------|---------|----------------------------|
-| SO-ARM101 | `so_arm101_urdf` | **[Hardware setup](src/so_arm101_urdf/docs/HARDWARE_SETUP.md)** - LeRobot calibrate, apply limits, regenerate, then `pixi run real` |
-| InMoov | `inmoov_urdf` | Package docs under `src/inmoov_urdf/` |
-| InMoov i2 | `inmoov_i2_urdf` | Package docs under `src/inmoov_i2_urdf/` |
-| Thais | `thais_urdf` | Package docs under `src/thais_urdf/` |
+| Robot | Support |
+|-------|---------|
+| [SO-ARM101](modules/robots/so_arm101_urdf/docs/HARDWARE_SETUP.md) | Stable |
+| [InMoov](modules/robots/inmoov_urdf/README.md) | Experimental |
+| [InMoov i2](modules/robots/inmoov_i2_urdf/README.md) | Experimental |
 
-Example (SO-ARM101 after calibration):
+Your robot is not in the list? [Add it](docs/adding_robot_packages.md).
 
-```bash
-LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run real
-```
+### Motors and boards
 
-Adding a new robot package: [docs/adding_robot_packages.md](docs/adding_robot_packages.md) (when present).
+| Motor | Board | Support |
+|-------|-------|---------|
+| Feetech STS3215 | USB servo adapter | Stable |
+| PWM servos | Servo 2040 | WIP |
+| PWM servos | [Arduino Mega 2560](modules/backends/hardware/firmwares/arduino_mega/README.md) | Experimental |
 
-## Developer setup
+Your motor or board is not in the list? [Add it](docs/adding_hardware.md).
 
-For developer mode, see the **[developer guide](docs/developer_lucy_packages.md)**.
+## Run your robot
 
-## Architecture
+You can pick the backend in the **Backend** section of the Lucy TUI (`lucy`). Here is what each one offers, and where it runs:
 
-- **[Architecture index](docs/architecture/README.md)** - schematics and guide
-- **[System overview](docs/architecture/overview.md)** - workspace packages, browser, MCU, peripherals
+| Backend | Linux | macOS | Windows | Android (experimental) |
+|---------|-------|-------|---------|---------|
+| **Emulator**: no physics, no hardware needed | ✓ | ✓ | ✓ | ✓ |
+| **Hardware**: the real robot | ✓ | ✓ | ✓ | ✓ SO-101 |
+| **Gazebo**: physics simulation | ✓ | ✓ | ✗ | ✗ |
+
+## Glossary
+
+| Term | Meaning |
+|------|---------|
+| **Joint** | One articulation of the robot. It is what you move in Lucy |
+| **Backend** | What executes the joint commands: emulator, Gazebo or hardware |
+| **Module** | Anything you add or remove with `lucy add` and `lucy remove`: a backend, a robot or an addon |
+| **Addon** | A module that adds an optional feature, such as teleoperation, poses or cameras |
+| **Robot package** | The module that describes one robot: its model, motors and sensors |
+| **Control Panel** | The web interface to see, move and calibrate the robot |
+
+## Documentation
+
+- [Developer guide](docs/developer_lucy_packages.md): developer install, platform notes, launch arguments, Pixi tasks.
+- [Architecture](docs/architecture/README.md): system overview and diagrams.
+- [Core packages](docs/core/DEVELOPER.md) and [ros2_control](docs/core/ROS2_CONTROL.md).
 
 ## Contributing
 
-Contributions are very welcome: bug reports, feature ideas, documentation, and code.
-
-Read **[CONTRIBUTING.md](CONTRIBUTING.md)**, and the **[Code of Conduct](CODE_OF_CONDUCT.md)**.
+Contributions are welcome: bug reports, feature ideas, documentation and code. Read [CONTRIBUTING.md](.github/CONTRIBUTING.md) and the [Code of Conduct](.github/CODE_OF_CONDUCT.md).
 
 ## License
 
-This project is licensed under the **GNU General Public License v3.0**. See [LICENSE](LICENSE) for the full text.
-
-[Lucy](https://lucy-robotics.com) builds on the [InMoov](https://inmoov.fr/) open-source humanoid project and the [SO101](https://huggingface.co/docs/lerobot/en/so101).
+GNU General Public License v3.0, see [LICENSE](LICENSE). Robot meshes keep their own licenses, in each robot's `LICENSE-ASSETS.md`.

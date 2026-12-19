@@ -1,0 +1,459 @@
+name: CI
+
+# Fast checks. PRs run only the jobs whose paths changed; pushes run all of them.
+# `ci-ok` is the only required check: it passes when every job passed or was skipped.
+# The end-to-end tests are in e2e.yml.
+
+on:
+  pull_request:
+  push:
+    branches:
+      - dev
+      - master
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Every crate except builder (not compiling yet), plus the host firmwares.
+  # arduino_mega (pinned AVR nightly) and rp2040 (thumbv6m) build separately.
+  FIRMWARE_HOST_PACKAGES: >-
+    common/communication common/core drivers/feetech common/host drivers/pwm
+    drivers/pwm-servo common/security drivers/serial common/telemetry
+    firmwares/host firmwares/mcu_bridge
+
+jobs:
+  changes:
+    name: Changed paths
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      ros: ${{ github.event_name != 'pull_request' || steps.filter.outputs.ros }}
+      workspace: ${{ github.event_name != 'pull_request' || steps.filter.outputs.workspace }}
+      lint: ${{ github.event_name != 'pull_request' || steps.filter.outputs.lint }}
+      panel: ${{ github.event_name != 'pull_request' || steps.filter.outputs.panel }}
+      firmware: ${{ github.event_name != 'pull_request' || steps.filter.outputs.firmware }}
+      firmware_windows: ${{ github.event_name != 'pull_request' || steps.filter.outputs.firmware_windows }}
+      mesh_tools: ${{ github.event_name != 'pull_request' || steps.filter.outputs.mesh_tools }}
+      meshes: ${{ github.event_name != 'pull_request' || steps.filter.outputs.meshes }}
+      windows_app: ${{ github.event_name != 'pull_request' || steps.filter.outputs.windows_app }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dorny/paths-filter@v3
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          filters: |
+            shared: &shared
+              - .github/workflows/ci.yml
+            pixi: &pixi
+              - *shared
+              - pixi.toml
+              - pixi.lock
+              - '**/module.toml'
+            ros:
+              - *pixi
+              - modules/core/**
+              - modules/addons/*/ros/**
+              - modules/backends/**
+              - modules/robots/**
+              - installer/**
+              - .github/scripts/**
+            workspace:
+              - *pixi
+              - '**/*.md'
+              - .github/scripts/**
+              - modules/backends/hardware/scripts/**
+              - installer/**
+              - launcher/**
+              - install.py
+              - Lucy.py
+              - launch_lucy.sh
+              - modules/robots/**
+            lint:
+              - *shared
+              - modules/core/**
+              - modules/addons/*/ros/**
+            panel:
+              - *shared
+              - control_panel/**
+              - modules/addons/*/panel/**
+            firmware:
+              - *shared
+              - modules/backends/hardware/**
+            firmware_windows:
+              - *shared
+              - modules/backends/hardware/**
+              - modules/core/calibration/lucy_calibration/firmware_link/**
+              - modules/core/calibration/test/firmware_link/**
+              - modules/core/supervisor/lucy_control_supervisor/bridge_process/**
+              - modules/core/supervisor/test/test_bridge_process.py
+            mesh_tools:
+              - *shared
+              - tools/mesh_tools/**
+              - control_panel/test/fixtures/meshes/**
+            meshes:
+              - *shared
+              - tools/mesh_tools/**
+              - 'modules/robots/**/*.dae'
+              - 'modules/robots/**/*.DAE'
+              - 'modules/robots/**/*.stl'
+              - 'modules/robots/**/*.STL'
+              - 'modules/robots/**/*.obj'
+              - 'modules/robots/**/*.OBJ'
+              - 'modules/robots/**/*.mtl'
+              - 'modules/robots/**/*.MTL'
+            windows_app:
+              - *shared
+              - apps/windows/**
+              - version.txt
+              - .github/scripts/ci_pack_lucy_exe.ps1
+
+  ros:
+    name: ROS packages (build + colcon test)
+    needs: changes
+    if: needs.changes.outputs.ros == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: v0.86.0
+          cache: true
+          locked: true
+          environments: full
+      # colcon builds the Rust firmwares, so the toolchain goes first (as install.py does).
+      - run: pixi run -e full firmware-setup
+      - run: pixi run -e full ros-build
+      - name: colcon test (workspace subset)
+        run: pixi run -e full test-only
+      # ci_colcon_test.sh skips these; the old lucy_ros_packages CI tested them (lucy_cli has no tests).
+      - name: colcon test (packages the workspace subset skips)
+        run: |
+          pixi run -e full colcon test --return-code-on-test-failure \
+            --packages-select lucy_config_pipeline lucy_control_supervisor camera_ros \
+            --event-handlers console_direct+ || { pixi run -e full colcon test-result --verbose; exit 1; }
+      - run: pixi run -e full ros-coverage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-ros
+          path: build/coverage_reports/*.xml
+          if-no-files-found: error
+
+  ros-coverage:
+    name: ROS packages (upload coverage)
+    needs: ros
+    uses: Lucy-Robotics/.github/.github/workflows/codecov-upload.yaml@master
+    with:
+      artifact_name: coverage-ros
+      flags: ros
+      name: ros
+    secrets: inherit
+
+  workspace:
+    name: Workspace unit tests (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.workspace == 'true'
+    # Windows too: the installer and Lucy.exe run these scripts there.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: v0.86.0
+          cache: true
+          locked: true
+          environments: default
+      - run: pixi run -e default workspace-test
+        shell: bash  # as in e2e.yml; Windows defaults to pwsh
+
+  lint:
+    name: Lint (black)
+    needs: changes
+    if: needs.changes.outputs.lint == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install black==24.10.0
+      - run: black --check --diff modules/core modules/addons
+
+  panel:
+    name: Control panel (lint, build, coverage)
+    needs: changes
+    if: needs.changes.outputs.panel == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: control_panel
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.yarn/berry/cache
+          key: yarn-berry-${{ runner.os }}-${{ hashFiles('control_panel/yarn.lock') }}
+          restore-keys: yarn-berry-${{ runner.os }}-
+      - run: corepack yarn@4.18.0 install --immutable
+      - run: corepack yarn@4.18.0 lint
+      - run: corepack yarn@4.18.0 build
+      - run: corepack yarn@4.18.0 coverage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-control_panel
+          path: control_panel/coverage/cobertura-coverage.xml
+          if-no-files-found: error
+      - name: Build with one module selected
+        run: |
+          LUCY_PANEL_MODULES=poses corepack yarn@4.18.0 quickbuild
+          ! grep -l mediapipe dist/assets/*.js
+      - name: Build and test without the addons
+        run: |
+          rm -rf ../modules/addons/*/panel
+          corepack yarn@4.18.0 build
+          corepack yarn@4.18.0 test
+
+  panel-coverage:
+    name: Control panel (upload coverage)
+    needs: panel
+    uses: Lucy-Robotics/.github/.github/workflows/codecov-upload.yaml@master
+    with:
+      artifact_name: coverage-control_panel
+      flags: control_panel
+      name: control_panel
+    secrets: inherit
+
+  firmware:
+    name: Firmware (fmt, clippy, test, rp2040, arduino_mega)
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: modules/backends/hardware
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update && sudo apt-get install -y libudev-dev gcc-avr avr-libc
+      - run: rustup component add rustfmt clippy llvm-tools-preview && rustup target add thumbv6m-none-eabi
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+        with:
+          workspaces: |
+            modules/backends/hardware/firmwares/host -> ../../../../../target
+            modules/backends/hardware/common/host -> ../../../../../target
+            modules/backends/hardware/firmwares/rp2040 -> ../../../../../target
+            modules/backends/hardware/firmwares/arduino_mega -> ../../../../../target
+          save-if: ${{ github.ref == 'refs/heads/dev' }}
+      - uses: taiki-e/install-action@cargo-llvm-cov
+      - name: cargo fmt
+        run: |
+          set -e
+          for pkg in common/builder $FIRMWARE_HOST_PACKAGES firmwares/rp2040; do
+            cargo fmt --manifest-path "$pkg/Cargo.toml" -- --check
+          done
+      - name: cargo clippy (host)
+        run: |
+          set -e
+          for pkg in $FIRMWARE_HOST_PACKAGES; do
+            cargo clippy --manifest-path "$pkg/Cargo.toml" --all-targets -- -D warnings
+          done
+      - name: "Android: cargo clippy (host, built for the phone)"
+        run: ANDROID_ROOT=/system cargo clippy --manifest-path common/host/Cargo.toml --all-targets -- -D warnings
+      - run: cargo clippy --manifest-path firmwares/rp2040/Cargo.toml --release -- -D warnings
+      - name: cargo test with coverage (host)
+        run: |
+          set -e
+          mkdir -p "$GITHUB_WORKSPACE/coverage"
+          for pkg in $FIRMWARE_HOST_PACKAGES; do
+            # llvm-cov fails on a crate with no tests, it has no coverage data to load
+            grep -rqs '#\[test\]' "$pkg" || continue
+            cargo llvm-cov --manifest-path "$pkg/Cargo.toml" --cobertura \
+              --output-path "$GITHUB_WORKSPACE/coverage/${pkg//\//_}.xml"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-firmware
+          path: coverage/*.xml
+          if-no-files-found: error
+      - name: rp2040 build
+        working-directory: modules/backends/hardware/firmwares/rp2040
+        run: cargo build --release
+      - name: arduino_mega build
+        working-directory: modules/backends/hardware/firmwares/arduino_mega
+        env:
+          LUCY_MEGA_BOARD_CONFIG: ${{ github.workspace }}/modules/backends/hardware/firmwares/arduino_mega/ci/config_ci.rs
+        run: cargo build --release
+
+  firmware-host-os:
+    name: Firmware host tests (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true'
+    # The serial and udev code differs per OS; the firmware job above covers ubuntu-latest.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: modules/backends/hardware
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps:
+      - uses: actions/checkout@v5
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libudev-dev
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+        with:
+          workspaces: |
+            modules/backends/hardware/firmwares/host -> ../../../../../target
+            modules/backends/hardware/common/host -> ../../../../../target
+          save-if: ${{ github.ref == 'refs/heads/dev' }}
+      - name: cargo test (host)
+        run: |
+          set -e
+          for pkg in $FIRMWARE_HOST_PACKAGES; do
+            cargo test --manifest-path "$pkg/Cargo.toml"
+          done
+
+  firmware-windows:
+    name: "Windows: host bridges, pipe client and bridge stop"
+    needs: changes
+    if: needs.changes.outputs.firmware_windows == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup component add clippy
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+        with:
+          workspaces: |
+            modules/backends/hardware/firmwares/host -> ../../../../../target
+            modules/backends/hardware/common/host -> ../../../../../target
+          save-if: ${{ github.ref == 'refs/heads/dev' }}
+      - name: cargo clippy and test (host bridges)
+        working-directory: modules/backends/hardware
+        run: |
+          set -e
+          for pkg in common/host firmwares/host firmwares/mcu_bridge; do
+            cargo clippy --manifest-path "$pkg/Cargo.toml" --all-targets -- -D warnings
+            cargo test --manifest-path "$pkg/Cargo.toml"
+          done
+      - run: python -m pip install pytest
+      - name: pytest (pipe client)
+        working-directory: modules/core/calibration
+        run: python -m pytest -q -p no:cacheprovider test/firmware_link
+      - name: pytest (bridge stop)
+        working-directory: modules/core/supervisor
+        run: python -m pytest -q -p no:cacheprovider --noconftest test/test_bridge_process.py
+
+  firmware-coverage:
+    name: Firmware (upload coverage)
+    needs: firmware
+    uses: Lucy-Robotics/.github/.github/workflows/codecov-upload.yaml@master
+    with:
+      artifact_name: coverage-firmware
+      flags: firmware
+      name: firmware
+    secrets: inherit
+
+  mesh-tools:
+    name: mesh_tools (npm test)
+    needs: changes
+    if: needs.changes.outputs.mesh_tools == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/mesh_tools
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tools/mesh_tools/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+
+  meshes:
+    name: Robot GLB meshes are up to date
+    needs: changes
+    if: needs.changes.outputs.meshes == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./tools/mesh_tools
+        with:
+          path: modules/robots
+
+  windows-app:
+    name: Windows app (dotnet test, Lucy.exe)
+    needs: changes
+    if: needs.changes.outputs.windows_app == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/windows
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('apps/windows/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      # InstallerEndToEnd returns at once without LUCY_INSTALL_E2E; e2e.yml runs it.
+      - run: dotnet test Lucy_windows.Tests/Lucy_windows.Tests.csproj --configuration Release
+      - name: Pack the Lucy installer
+        shell: pwsh
+        run: ../../.github/scripts/ci_pack_lucy_exe.ps1 -Channel dev -Output releases
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Lucy-Setup
+          path: apps/windows/releases/*-Setup.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [changes, ros, ros-coverage, workspace, lint, panel, panel-coverage, firmware, firmware-coverage, firmware-host-os, firmware-windows, mesh-tools, meshes, windows-app]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for r in $RESULTS; do
+            case "$r" in success|skipped) ;; *) exit 1 ;; esac
+          done

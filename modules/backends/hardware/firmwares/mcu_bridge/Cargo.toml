@@ -1,0 +1,14 @@
+[[bin]]
+name = "mcu-bridge"
+path = "src/main.rs"
+
+[package]
+name = "mcu-bridge"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+firmware-core = { path = "../../common/core" }
+serial = { path = "../../drivers/serial" }
+communication = { path = "../../common/communication" }
+host = { path = "../../common/host" }

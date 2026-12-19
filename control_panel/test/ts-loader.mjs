@@ -1,0 +1,72 @@
+/*
+ * Copyright 2025-2026 Lucy Robotics Team
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+import { globSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { dirname, resolve as resolvePath } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { transform } from 'esbuild';
+
+const EXTENSIONS = ['.ts', '.tsx', '.js', '/index.ts', '/index.js'];
+
+const SOURCE = new URL('../src/', import.meta.url).href;
+const TESTS = new URL('../test/', import.meta.url).href;
+const ADDONS = new URL('../../modules/addons/', import.meta.url).href;
+
+export async function resolve(specifier, context, next) {
+    if (specifier.startsWith('@panel/')) specifier = specifier.replace('@panel/', SOURCE);
+    else if (specifier.startsWith('@panel-test/')) specifier = specifier.replace('@panel-test/', TESTS);
+    // Modules have no node_modules: resolve their packages from the panel.
+    else if (context.parentURL?.startsWith(ADDONS) && !specifier.startsWith('.')) context = { ...context, parentURL: SOURCE };
+    try {
+        return await next(specifier, context);
+    } catch (error) {
+        for (const extension of EXTENSIONS) {
+            try {
+                return await next(specifier + extension, context);
+            } catch {
+                // try the next extension
+            }
+        }
+        throw error;
+    }
+}
+
+// Vite's eager `import.meta.glob(..., { import: 'default' })`, the only form src/ uses.
+const GLOB = /import\.meta\.glob\(\s*"([^"]+)"[^)]*\)/;
+
+function expandGlob(code, path) {
+    const pattern = code.match(GLOB)?.[1];
+    if (!pattern) return code;
+    const files = globSync(pattern, { cwd: dirname(path) }).sort() // in order, as Vite does
+        .map((file) => pathToFileURL(resolvePath(dirname(path), file)).href);
+    const imports = files.map((file, i) => `import glob${i} from ${JSON.stringify(file)};`).join('');
+    return imports + code.replace(GLOB, `{${files.map((_, i) => `glob${i}`)}}`);
+}
+
+const ASSET = /\.(md|png|jpe?g|gif|svg|webp|ico|glb|stl|dae|urdf|wasm|task)$/;
+
+export async function load(url, context, next) {
+    const [file, query = ''] = url.split('?');
+    if (file.endsWith('.css')) return { format: 'module', source: '', shortCircuit: true };
+    if (query === 'raw') {
+        const text = await readFile(fileURLToPath(file), 'utf8');
+        return { format: 'module', source: `export default ${JSON.stringify(text)};`, shortCircuit: true };
+    }
+    if (ASSET.test(file) || query === 'url') {
+        return { format: 'module', source: `export default ${JSON.stringify(file)};`, shortCircuit: true };
+    }
+    if (!(url.startsWith(SOURCE) || url.startsWith(ADDONS)) || !/\.tsx?$/.test(url)) return next(url, context);
+    const path = fileURLToPath(url);
+    const { code } = await transform(await readFile(path, 'utf8'), {
+        loader: url.endsWith('.tsx') ? 'tsx' : 'ts',
+        define: { 'import.meta.env': '{}' },
+        format: 'esm',
+        jsx: 'automatic',
+        sourcemap: 'inline',
+        sourcefile: path,
+    });
+    return { format: 'module', source: expandGlob(code, path), shortCircuit: true };
+}

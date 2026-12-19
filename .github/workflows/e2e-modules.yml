@@ -1,0 +1,79 @@
+name: E2E of the modules
+
+# Runs the ci/e2e.sh each module declares in its module.toml, as planned by .github/scripts/ci_e2e_plan.py.
+
+on:
+  workflow_call:
+    inputs:
+      plan:
+        description: The planned module E2E, a JSON list from ci_e2e_plan.py
+        required: true
+        type: string
+      ref:
+        description: The commit to test
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  module:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.plan) }}
+    env:
+      DEV: "false"
+      CI: "true"
+      PYTHONFAULTHANDLER: "1"
+      PIXI_ENV: ${{ matrix.pixi_env }}
+      MODULES: ${{ matrix.modules }}
+      SCRIPT: ${{ matrix.script }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: v0.86.0
+          cache: ${{ runner.os != 'Windows' && !contains(fromJSON('["schedule","workflow_dispatch"]'), github.event_name) }}
+          run-install: ${{ runner.os != 'Windows' }}
+          environments: ${{ runner.os != 'Windows' && matrix.pixi_env || '' }}
+          post-cleanup: false
+
+      - name: "Windows: install the Pixi environment, retrying dropped downloads"
+        if: runner.os == 'Windows'
+        timeout-minutes: 20
+        shell: bash
+        run: for i in 1 2 3; do pixi install --locked -e "$PIXI_ENV" && exit 0; sleep 30; done; exit 1
+
+      - name: install.py with the module and what it needs
+        timeout-minutes: 40
+        shell: bash
+        env:
+          LUCY_PIXI_ENV: ${{ matrix.pixi_env }}
+        run: |
+          rm -f .env .env.local
+          python3 install.py --developer --modules "$MODULES"
+
+      - name: Install the E2E browser
+        shell: bash
+        run: for i in 1 2 3; do pixi run -e "$PIXI_ENV" python -m playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium && exit 0; sleep 30; done; exit 1
+
+      - name: The module's E2E
+        timeout-minutes: 20
+        shell: bash
+        run: bash "$SCRIPT"
+
+      - name: Upload the ROS logs of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ros-logs-${{ matrix.module }}-${{ runner.os }}
+          path: ~/.ros/log
+          if-no-files-found: ignore

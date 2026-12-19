@@ -1,0 +1,8 @@
+{
+  "all": true,
+  "allowExternal": true,
+  "src": [".", "../addons"],
+  "include": ["**/control_panel/src/**/*.ts", "**/control_panel/src/**/*.tsx", "**/addons/*/panel/*.ts", "**/addons/*/panel/*.tsx"],
+  "exclude": ["**/control_panel/src/**/*.d.ts", "**/control_panel/src/Constants/*Types.ts", "**/test/**"],
+  "reporter": ["lcov", "text"]
+}

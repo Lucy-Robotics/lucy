@@ -1,0 +1,188 @@
+/*
+ * Copyright 2025-2026 Lucy Robotics Team
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+import React, { useState } from 'react';
+import { Form, Input, Button, Card, Typography, Alert } from 'antd';
+import { UserOutlined, LockOutlined } from '@ant-design/icons';
+import CryptoJS from 'crypto-js';
+import {
+    fonts,
+} from '../Constants/theme.ts';
+import { CustomTitle } from './CustomTitle.tsx';
+
+const { Text } = Typography;
+
+interface AuthFormProps {
+    onLogin: (username: string) => void;
+    error?: string;
+}
+
+export const AuthForm: React.FC<AuthFormProps> = ({ onLogin, error }) => {
+    const [loading, setLoading] = useState(false);
+    const [form] = Form.useForm();
+
+    const handleSubmit = async (values: { username: string; password: string }) => {
+        setLoading(true);
+
+        try {
+            const expectedPassword = import.meta.env.VITE_LOCAL_PASSWORD;
+            const expectedUsername = import.meta.env.VITE_LOCAL_USERNAME;
+
+            if (!expectedPassword || !expectedUsername) {
+                throw new Error('Authentication not configured');
+            }
+
+            if (values.username.toLowerCase() !== expectedUsername.toLowerCase()) {
+                throw new Error('Invalid username');
+            }
+
+            const hashedPassword = CryptoJS.MD5(values.password).toString();
+
+            if (hashedPassword === expectedPassword) {
+                onLogin(values.username);
+            } else {
+                throw new Error('Invalid password');
+            }
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : 'Authentication failed';
+            form.setFields([
+                {
+                    name: 'username',
+                    errors: errorMessage.includes('username') ? [errorMessage] : []
+                },
+                {
+                    name: 'password',
+                    errors: errorMessage.includes('password') || errorMessage.includes('credentials') ? [errorMessage] : []
+                }
+            ]);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    return (
+        <div className="lucy-grid-bg" style={{
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+            minHeight: '100vh',
+            padding: '30px'
+        }}>
+            <Card
+                className="hud-corners"
+                style={{
+                    width: '100%',
+                    maxWidth: 440,
+                }}
+                styles={{ body: { padding: '40px 32px' } }}
+            >
+                <div style={{ textAlign: 'center', marginBottom: 32 }}>
+                    <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
+                        <CustomTitle
+                            title="lucy"
+                            separator="//"
+                            subtitle="CONTROL PANEL"
+                            level="graphical"
+                            align="center"
+                            style={{ fontSize: '28px' }}
+                        />
+                    </div>
+                    <Text style={{
+                        color: 'var(--color-text-secondary)',
+                        fontFamily: fonts.mono,
+                        fontSize: 12,
+                        textTransform: 'uppercase',
+                        letterSpacing: '1px',
+                    }}>
+                        Authentication Required
+                    </Text>
+                </div>
+
+                {error && (
+                    <Alert
+                        message={error}
+                        type="error"
+                        style={{
+                            marginBottom: 24,
+                            backgroundColor: 'color-mix(in srgb, var(--color-status-error) 15%, transparent)',
+                            borderColor: 'var(--color-status-error)',
+                            borderRadius: 0,
+                        }}
+                    />
+                )}
+
+                <Form
+                    form={form}
+                    name="login"
+                    onFinish={handleSubmit}
+                    layout="vertical"
+                    size="large"
+                >
+                    <Form.Item
+                        name="username"
+                        rules={[
+                            { required: true, message: 'Please enter your username!' },
+                            { min: 3, message: 'Username must be at least 3 characters!' }
+                        ]}
+                    >
+                        <Input
+                            prefix={<UserOutlined style={{ color: 'var(--color-highlight)' }} />}
+                            placeholder="Username"
+                        />
+                    </Form.Item>
+
+                    <Form.Item
+                        name="password"
+                        rules={[
+                            { required: true, message: 'Please enter your password!' },
+                            { min: 6, message: 'Password must be at least 6 characters!' }
+                        ]}
+                    >
+                        <Input.Password
+                            prefix={<LockOutlined style={{ color: 'var(--color-highlight)' }} />}
+                            placeholder="Password"
+                        />
+                    </Form.Item>
+
+                    <Form.Item style={{ marginBottom: 0 }}>
+                        <Button
+                            type="primary"
+                            htmlType="submit"
+                            loading={loading}
+                            block
+                            style={{
+                                height: 48,
+                                backgroundColor: 'var(--color-highlight-fill, var(--color-highlight))',
+                                borderColor: 'var(--color-highlight-fill, var(--color-highlight))',
+                                color: 'var(--color-text-on-highlight)',
+                                fontFamily: fonts.mono,
+                                fontSize: 16,
+                                fontWeight: 'bold',
+                                borderRadius: 0,
+                                boxShadow: 'none',
+                                transition: 'all 0.25s ease'
+                            }}
+                        >
+                            {loading ? 'AUTHENTICATING...' : 'LOGIN'}
+                        </Button>
+                    </Form.Item>
+                </Form>
+
+                <div className="chamfer-box chamfer-box-sm" style={{
+                    textAlign: 'center',
+                    marginTop: 24,
+                    padding: '12px',
+                    '--fill': 'var(--color-main-deep)',
+                } as React.CSSProperties}>
+                    <Text style={{ color: 'var(--color-text-secondary)', fontFamily: fonts.mono, fontSize: 11, letterSpacing: '0.5px' }}>
+                        Secure access to Lucy robot control system
+                    </Text>
+                </div>
+            </Card>
+        </div>
+    );
+};
+
+export default AuthForm;
