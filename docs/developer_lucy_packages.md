@@ -220,6 +220,8 @@ Vite proxies `/rosbridge` to `ws://127.0.0.1:9090`. The launcher sets the `LUCY_
 |----------|----------|
 | [architecture/README.md](architecture/README.md) | Architecture index and diagrams |
 | [adding_robot_packages.md](adding_robot_packages.md) | Add a robot |
+| [adding_hardware.md](adding_hardware.md) | Add a motor or a board |
+| [adding_addons.md](adding_addons.md) | Create an addon |
 | [launcher_packages.md](launcher_packages.md) | Control Center entries |
 | [pixi_setup.md](pixi_setup.md) | Pixi and RoboStack dependencies, lock workflow |
 | [HARDWARE_CHEATSHEET.md](HARDWARE_CHEATSHEET.md) | Flashing and running the bridges by hand |
