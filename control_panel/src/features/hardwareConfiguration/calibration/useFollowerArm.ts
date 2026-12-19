@@ -6,16 +6,17 @@
 import { useEffect, useState } from 'react';
 import { useRosConnection } from '../../../hooks/useRosConnection.hook.ts';
 import { CalibrationHandler } from '../../../Services/ros/handlers/Calibration.handler.ts';
+import { followerMissing } from './calibrationGate.ts';
 import type { HardwareIdentity, PluggedArm } from './calibrationModel.ts';
 
-export function useFollowerArm(): PluggedArm | undefined {
+export function useFollowerArm(): { arm?: PluggedArm; missing: boolean } {
     const { isConnected } = useRosConnection();
-    const [arm, setArm] = useState<PluggedArm | undefined>();
+    const [follower, setFollower] = useState<{ arm?: PluggedArm; missing: boolean }>({ missing: false });
     useEffect(() => {
         if (!isConnected) return undefined;
-        return CalibrationHandler.subscribeStatus((status) => setArm(status.arms.find((plugged) => plugged.open)));
+        return CalibrationHandler.subscribeStatus((status) => setFollower({ arm: status.arms.find((plugged) => plugged.open), missing: followerMissing(status) }));
     }, [isConnected]);
-    return arm;
+    return follower;
 }
 
 export function useCalibrationIdentity(): HardwareIdentity | null {

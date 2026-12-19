@@ -523,7 +523,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     isHandsOn = false,
 }) => {
     const { robot, loading, progress, error, reload } = useRobotModel();
-    const followerArm = useFollowerArm();
+    const { arm: followerArm, missing: isFollowerMissing } = useFollowerArm();
     const followerSerial = followerArm?.serial;
     const { isConnected } = useRosConnection();
     const realArmConnected = isConnected && isRealArmSerial(followerSerial);
@@ -568,7 +568,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     useEffect(() => () => heatMap.material.dispose(), [heatMap]);
     const unfoundMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.7, metalness: 0 }), []);
     useEffect(() => () => unfoundMaterial.dispose(), [unfoundMaterial]);
-    const showUnfound = !loading && followerArm === undefined;
+    const showUnfound = !loading && isFollowerMissing;
     const [orthographic, setOrthographic] = usePersistentBoolean(STORAGE_KEY_ORTHOGRAPHIC);
     const [viewRequest, setViewRequest] = useState<ViewRequest | null>(null);
     const [settingsRef, settingsHeight] = useMeasuredHeight<HTMLDivElement>(isFullyCollapsed);

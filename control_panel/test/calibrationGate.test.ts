@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { armUnreachable, blockingChecks, calibrationBlocked, controlUnavailableReason, portLost } from '../src/features/hardwareConfiguration/calibration/calibrationGate.ts';
-import type { HealthCheck } from '../src/features/hardwareConfiguration/calibration/calibrationModel.ts';
+import { armUnreachable, blockingChecks, calibrationBlocked, controlUnavailableReason, followerMissing, portLost } from '../src/features/hardwareConfiguration/calibration/calibrationGate.ts';
+import { parseStatus, type HealthCheck } from '../src/features/hardwareConfiguration/calibration/calibrationModel.ts';
 
 const check = (id: string, ok: boolean, required = true): HealthCheck => ({ id, required, ok, label: id });
 const green = [check('firmware', true), check('adapter', true), check('control_lock', true), check('load', true, false)];
@@ -69,4 +69,13 @@ test('a lost USB port is offered Find port, a dead bus is unreachable but keeps 
         assert.equal(armUnreachable(identity(state)), false, state);
     }
     assert.equal(armUnreachable(null), false);
+});
+
+test('only a robot that has a follower to find can miss it, so InMoov keeps its colours', () => {
+    const missing = (status: object) => followerMissing(parseStatus(JSON.stringify(status))!);
+    const arm = { serial: 'SIMULATED', port: '/dev/null', open: true, role: '', preset: '', state: 'simulated' };
+    assert.equal(missing({ phase: 'unsupported' }), false);
+    assert.equal(missing({ phase: 'idle', arms: [] }), true);
+    assert.equal(missing({ phase: 'idle', arms: [{ ...arm, open: false }] }), true);
+    assert.equal(missing({ phase: 'idle', arms: [arm] }), false);
 });
