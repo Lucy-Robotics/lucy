@@ -33,6 +33,10 @@ REG_HOMING_OFFSET = 0x1F
 REG_TORQUE_ENABLE = 0x28
 REG_PRESENT_POSITION = 0x38
 STATUS_LEN = 8
+ANGLE_SENSOR_ERROR = 0x02
+STORED_READ_TRIES = 3
+MAX_TICK = TICKS_PER_TURN - 1
+OUTSIDE_MARGIN_TICKS = 300
 
 
 def checksum(body) -> int:
@@ -54,11 +58,35 @@ def parse_words(data: bytes, ids) -> dict[int, int]:
     while 0 <= i <= len(data) - STATUS_LEN:
         packet = data[i : i + STATUS_LEN]
         if packet[2] in ids and packet[3] == 4 and checksum(packet[2:7]) == packet[7]:
-            found[packet[2]] = packet[5] | packet[6] << 8
+            if not packet[4] & ANGLE_SENSOR_ERROR:
+                found[packet[2]] = packet[5] | packet[6] << 8
             i = data.find(b"\xff\xff", i + STATUS_LEN)
         else:
             i = data.find(b"\xff\xff", i + 1)
     return found
+
+
+def calibration_problem(joint: dict, offset: int, low: int, high: int) -> str:
+    """Why a leader servo's stored calibration cannot be used, or '' when it can."""
+    homed_full_turn = bool(joint.get("full_turn") and offset)
+    if high > MAX_TICK or ((low, high) == (0, MAX_TICK) and not homed_full_turn):
+        return f"{joint['name']} is not calibrated (limits {low} to {high})"
+    if high - low < joint["min_span"]:
+        return (
+            f"{joint['name']} has an unusable calibrated range ({low} to {high}, "
+            f"at least {joint['min_span']} ticks expected)"
+        )
+    return ""
+
+
+def outside_problem(joint: dict, ticks: int, low: int, high: int) -> str:
+    """Why a servo's position contradicts its calibrated range, or '' when it fits."""
+    margin = OUTSIDE_MARGIN_TICKS
+    if joint.get("full_turn") or low - margin <= ticks <= high + margin:
+        return ""
+    return (
+        f"{joint['name']} reads {ticks}, outside its calibrated range ({low} to {high})"
+    )
 
 
 def ticks_to_joint(ticks: float) -> float:
@@ -162,13 +190,25 @@ class LeaderArm:
             raise serial.SerialException(str(e)) from e
         return parse_words(data, self._ids)
 
-    def calibrated(self) -> bool:
-        offsets = self._read(REG_HOMING_OFFSET)
-        return len(offsets) == len(self._ids) and any(offsets.values())
+    def _read_stored(self, register: int) -> dict[int, int]:
+        found: dict[int, int] = {}
+        for _ in range(STORED_READ_TRIES):
+            found |= self._read(register)
+            if len(found) == len(self._ids):
+                break
+        return found
 
-    def ranges(self) -> dict[int, tuple[int, int]]:
-        low, high = self._read(REG_MIN_LIMIT), self._read(REG_MAX_LIMIT)
-        return {i: (low[i], high[i]) for i in self._ids if i in low and i in high}
+    def calibration(self) -> dict[int, tuple[int, int, int]]:
+        """Each servo's (homing offset, min, max); a servo not fully read is left out."""
+        stored = [
+            self._read_stored(register)
+            for register in (REG_HOMING_OFFSET, REG_MIN_LIMIT, REG_MAX_LIMIT)
+        ]
+        return {
+            i: tuple(values[i] for values in stored)
+            for i in self._ids
+            if all(i in values for values in stored)
+        }
 
     def read_ticks(self) -> dict[int, int]:
         raw = self._read(REG_PRESENT_POSITION)
