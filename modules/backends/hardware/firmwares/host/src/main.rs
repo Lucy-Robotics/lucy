@@ -23,6 +23,8 @@ use config::{Telemetry, get_robot, robot_release, robot_tick, set_position_gains
 use maintenance_handler::handle_maintenance;
 
 const ADAPTER_REFRESH_TICKS: u64 = 100;
+/// Past the period, so a command slightly late is still awaited instead of skipped.
+const COMMAND_GRACE: Duration = Duration::from_millis(5);
 
 fn main() {
     let node = node_name();
@@ -61,7 +63,7 @@ fn main() {
 
         // Commands only come from a controller that writes now, and torque drops as soon
         // as it is lost. After attach or an outage the controller hands its old payload
-        // over again (read() bumps command_seq too): BridgeLink keeps torque off until a
+        // over again: BridgeLink keeps torque off until a
         // torque-off command, so the servos never jump to a stale goal.
         match shm.step(Instant::now(), |commands| commands.write_to(&mut robot)) {
             Some(Event::Silenced) => {
@@ -134,7 +136,14 @@ fn main() {
         }
 
         match telemetry.loop_timer.end(now_us()) {
-            Pace::Wait(us) => std::thread::sleep(Duration::from_micros(us.into())),
+            Pace::Wait(us) => {
+                let period_end = Instant::now() + Duration::from_micros(us.into());
+                if shm.wait_for_command(period_end + COMMAND_GRACE) {
+                    telemetry.loop_timer.resync(now_us());
+                } else {
+                    std::thread::sleep(period_end.saturating_duration_since(Instant::now()));
+                }
+            }
             Pace::Late(us) => {
                 let _ = writeln!(
                     std::io::stderr(),
