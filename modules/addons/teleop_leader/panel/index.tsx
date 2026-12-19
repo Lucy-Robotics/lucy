@@ -18,6 +18,9 @@ const STATUS_TOPIC = '/lucy/teleop_leader/status';
 const JOINTS_TOPIC = '/lucy/teleop_leader/joints';
 const ENABLE_SERVICE = '/lucy/teleop_leader/enable';
 const DELEGATION = 'teleop_leader';
+const DISPLAY_PERIOD_MS = 33;
+const FOLLOW_STEP_MS = 20;
+const REACHED_RAD = 0.3;
 
 
 function useTopic<T>(
@@ -25,14 +28,14 @@ function useTopic<T>(
     messageType: string,
     active: boolean,
     onMessage: (msg: T) => void,
-    latched = false,
+    { latched = false, throttleMs = 0 }: { latched?: boolean; throttleMs?: number } = {},
 ) {
     const handler = useRef(onMessage);
     handler.current = onMessage;
     useEffect(() => {
         if (!active) return;
-        return subscribeTopic<T>(name, messageType, (msg) => handler.current(msg), { latched });
-    }, [name, messageType, active, latched]);
+        return subscribeTopic<T>(name, messageType, (msg) => handler.current(msg), { latched, throttleMs });
+    }, [name, messageType, active, latched, throttleMs]);
 }
 
 function setNodeEnabled(enabled: boolean) {
@@ -42,7 +45,7 @@ function setNodeEnabled(enabled: boolean) {
         .callService(new ROSLIB.ServiceRequest({ data: enabled }), () => {}, () => {});
 }
 
-function useWindow({ isSending }: ControlPage) {
+function useWindow({ isSending, joints, publishPose }: ControlPage) {
     const [status, setStatus] = useState<LeaderStatus | null>(null);
     const [open, setOpen] = useState(false);
     const poseStore = useMemo(createPoseStore, []);
@@ -54,15 +57,25 @@ function useWindow({ isSending }: ControlPage) {
         } catch {
             setStatus(null);
         }
-    }, true);
+    }, { latched: true });
+
+    const holdPose = useRef(() => {});
+    holdPose.current = () => {
+        const leader = poseStore.get() ?? {};
+        const measured = joints.flatMap(({ name, actualValue }) => (actualValue === undefined ? [] : [[name, actualValue] as const]));
+        const reached = measured.every(([name, value]) => Math.abs((leader[name] ?? value) - value) < REACHED_RAD);
+        publishPose(reached ? leader : Object.fromEntries(measured));
+    };
 
     const following = open && isSending && !!status?.reading;
     const [delegated, setDelegated] = useState(false);
 
     useTopic<{ name: string[]; position: number[] }>(JOINTS_TOPIC, 'sensor_msgs/msg/JointState', open, (msg) => {
-        poseStore.set(Object.fromEntries(msg.name.map((name, i) => [name, msg.position[i]])));
+        const pose = Object.fromEntries(msg.name.map((name, i) => [name, msg.position[i]]));
+        poseStore.set(pose);
         if (!hasPose) setHasPose(true);
-    });
+        if (delegated) publishPose(pose, FOLLOW_STEP_MS);
+    }, { throttleMs: DISPLAY_PERIOD_MS });
 
     useEffect(() => {
         if (!following) return;
@@ -74,7 +87,7 @@ function useWindow({ isSending }: ControlPage) {
         return () => {
             active = false;
             setDelegated(false);
-            void stream.delegate(null);
+            void stream.delegate(null).then(() => holdPose.current());
         };
     }, [following]);
 

@@ -52,9 +52,9 @@ export function LeaderBody({ status, store }: { status: LeaderStatus | null; sto
         return (
             <div style={{
                 height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                color: 'var(--color-text-secondary)', fontSize: 12, background: 'var(--color-main)',
+                color: 'var(--color-text-secondary)', fontSize: 12, background: 'var(--color-main)', padding: 12, textAlign: 'center',
             }}>
-                Leader not read
+                {status?.problem ? status.message : 'Leader not read'}
             </div>
         );
     }

@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-FOLLOW_STEP_MS = 50
+FOLLOW_STEP_MS = 20
 GENTLE_UNTIL_MS = 3000
 FULL_SPEED_MS = 5000
 GENTLE_RAD_PER_S = 0.5

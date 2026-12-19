@@ -39,3 +39,7 @@ lerobot-calibrate --teleop.type=so101_leader --teleop.port=<port> --teleop.id=<n
 The pose held during that calibration reads as tick 2048 and maps to URDF zero, as on the
 follower (`lucy_calibration.rules.ticks`). Joints map angle to angle, the gripper trigger
 included, and the follower's own limits clamp the result.
+
+The node refuses to follow, and the window names the joint, when a servo is not read, when its
+stored range is missing, factory or shorter than `min_span` in `calibration_profile.yaml`, or
+when it reads a position clearly outside that range.
