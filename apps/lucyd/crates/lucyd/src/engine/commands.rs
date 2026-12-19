@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, HashSet};
 use std::ops::RangeInclusive;
 
-use lucyd_proto::{ActiveState, DaemonPhase, Event, JobKind};
+use lucyd_proto::{DaemonPhase, Event};
 
 use super::runtime::{world, UnitRuntime};
 use super::snapshot::{self, InstanceSnapshot, SnapshotUnit};
@@ -49,54 +49,6 @@ impl Engine {
         for (key, def) in defs {
             self.refresh(&key, def);
             self.scheduler.start(&key);
-        }
-        Ok(())
-    }
-
-    fn check_exclusive_tags(&self, name: &UnitName, instance: &str) -> Result<(), String> {
-        let members = self.registry.members_of(name).map_err(|e| e.to_string())?;
-        let exclusive: BTreeMap<&String, &String> = members
-            .iter()
-            .filter_map(|key| UnitName::parse(key).ok().map(|unit| (key, unit)))
-            .flat_map(|(key, unit)| {
-                self.registry
-                    .tags(&unit)
-                    .iter()
-                    .filter(|tag| self.registry.exclusive_tags.contains(*tag))
-                    .map(move |tag| (tag, key))
-                    .collect::<Vec<_>>()
-            })
-            .collect();
-        if exclusive.is_empty() {
-            return Ok(());
-        }
-        for (key, runtime) in &self.units {
-            let other = &runtime.def.name;
-            let starting = self
-                .scheduler
-                .job(key)
-                .is_some_and(|job| job.kind != JobKind::Stop);
-            let running = starting
-                || !matches!(
-                    runtime.state.public(),
-                    ActiveState::Inactive | ActiveState::Failed
-                );
-            if members.contains(key) || other.instance.as_deref() != Some(instance) || !running {
-                continue;
-            }
-            let tags = self.registry.tags(other);
-            let Some((tag, member)) = exclusive.iter().find(|(tag, _)| tags.contains(tag)) else {
-                continue;
-            };
-            let part_of_other = self
-                .registry
-                .members_of(other)
-                .is_ok_and(|theirs| theirs.contains(*member));
-            if !part_of_other {
-                return Err(format!(
-                    "{key} runs in instance `{instance}` and tag `{tag}` is exclusive: stop it first"
-                ));
-            }
         }
         Ok(())
     }
@@ -169,7 +121,7 @@ impl Engine {
         instance: &str,
         recorded: &InstanceEntry,
     ) -> Result<InstancePlan, String> {
-        self.check_exclusive_tags(name, instance)?;
+        self.check_exclusive_claims(name, instance)?;
         let gathered = self
             .registry
             .resources_of(name)

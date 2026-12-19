@@ -5,6 +5,7 @@ use lucyd_proto::UnitKind;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
+use crate::claim::Claim;
 use crate::graph::{closure, start_order};
 use crate::manifest::{absent_modules, load_modules, ManifestError, ModuleManifest};
 use crate::name::UnitName;
@@ -129,6 +130,20 @@ impl Registry {
     pub fn tags(&self, name: &UnitName) -> &[String] {
         self.lookup(name)
             .map_or(&[], |(_, spec)| spec.tags.as_slice())
+    }
+
+    pub fn exclusive_claims(&self, name: &UnitName) -> Vec<Claim> {
+        let Ok((_, spec)) = self.lookup(name) else {
+            return Vec::new();
+        };
+        let tags = spec
+            .tags
+            .iter()
+            .filter(|tag| self.exclusive_tags.contains(*tag))
+            .cloned()
+            .map(Claim::Tag);
+        let slots = spec.slots.iter().cloned().map(Claim::Slot);
+        tags.chain(slots).collect()
     }
 
     pub fn lookup(&self, name: &UnitName) -> Result<(&ModuleManifest, &UnitSpec), UnitError> {
@@ -272,16 +287,16 @@ impl Registry {
         Ok(gathered)
     }
 
-    pub fn members_of(&self, name: &UnitName) -> Result<BTreeSet<String>, UnitError> {
-        let mut found: BTreeSet<String> = BTreeSet::new();
+    pub fn members_of(&self, name: &UnitName) -> Result<BTreeMap<String, UnitName>, UnitError> {
+        let mut found: BTreeMap<String, UnitName> = BTreeMap::new();
         let mut queue: VecDeque<UnitName> = VecDeque::from([name.clone()]);
         while let Some(name) = queue.pop_front() {
             let key = name.to_string();
-            if found.contains(&key) {
+            if found.contains_key(&key) {
                 continue;
             }
             let (module, spec) = self.resolve(&name)?;
-            found.insert(key.clone());
+            found.insert(key.clone(), name.clone());
             let specifiers = Specifiers {
                 instance: name.instance.as_deref(),
                 argument: name

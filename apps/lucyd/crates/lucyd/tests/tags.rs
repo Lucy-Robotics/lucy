@@ -1,7 +1,7 @@
 mod support;
 
 use lucyd_proto::{ActiveState, Command, Reply};
-use support::{exec, Daemon, Workspace};
+use support::{exec, start, Daemon, Workspace};
 
 fn demo_toml() -> String {
     format!(
@@ -39,13 +39,6 @@ exec = {worker}
 "#,
         worker = exec(&["sleep"]),
     )
-}
-
-fn start(unit: &str) -> Command {
-    Command::Start {
-        unit: unit.into(),
-        arg: None,
-    }
 }
 
 #[tokio::test]

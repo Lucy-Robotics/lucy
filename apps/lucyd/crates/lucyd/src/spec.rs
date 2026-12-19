@@ -90,6 +90,8 @@ pub struct UnitSpec {
     pub arg: Option<ArgSpec>,
     #[serde(default)]
     pub tags: Vec<String>,
+    #[serde(default)]
+    pub slots: Vec<String>,
     pub resources: Option<ResourcesSpec>,
     pub unit: Option<String>,
     pub on_active_sec: Option<f64>,

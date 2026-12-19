@@ -1,4 +1,5 @@
 mod commands;
+mod exclusive_claims;
 mod report;
 mod runtime;
 mod snapshot;
