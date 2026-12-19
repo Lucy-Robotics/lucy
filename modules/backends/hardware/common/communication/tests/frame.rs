@@ -145,3 +145,44 @@ fn reports_overflow() {
         Some(Err(Error::Overflow))
     );
 }
+
+#[test]
+fn telemetry_roundtrip_even_with_one_joint() {
+    let telemetry = Telemetry {
+        sensors: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
+        voltage: 6.1,
+        current: 0.75,
+        temperature: 31.5,
+    };
+    let frame = Frame::<1>::new(9, Body::Telemetry(telemetry));
+    let mut buf = [0u8; frame_len(1)];
+    let n = encode(&frame, &mut buf).unwrap();
+    let mut rx = [0u8; frame_len(1)];
+    let mut decoder = FrameDecoder::<1>::new(&mut rx);
+    assert_eq!(feed(&mut decoder, &buf[..n]), Some(Ok(frame)));
+}
+
+#[test]
+fn hello_roundtrip() {
+    let caps = Capabilities {
+        pwm_channels: 18,
+        i2c_channels: 16,
+        sensor_inputs: 6,
+    };
+    let frame = Frame::<JOINTS>::new(1, Body::Hello(caps));
+    let mut buf = [0u8; LEN];
+    let n = encode(&frame, &mut buf).unwrap();
+    let mut rx = [0u8; LEN];
+    let mut decoder = FrameDecoder::<JOINTS>::new(&mut rx);
+    assert_eq!(feed(&mut decoder, &buf[..n]), Some(Ok(frame)));
+}
+
+#[test]
+fn command_frames_still_decode_after_the_new_variants() {
+    let mut buf = [0u8; LEN];
+    let n = encode(&command::<JOINTS>(42), &mut buf).unwrap();
+    let mut raw = buf;
+    let decoded = decode::<JOINTS>(&mut raw[..n]).unwrap();
+    assert!(matches!(decoded.body, Body::Command(_)));
+    assert_eq!(decoded.version, PROTOCOL_VERSION);
+}

@@ -11,9 +11,44 @@ pub const PROTOCOL_VERSION: u8 = 4;
 
 static FRAME_CRC: Crc<u16> = Crc::<u16>::new(&CRC_16_MODBUS);
 
+pub const SENSOR_INPUTS: usize = 6;
+
+const TELEMETRY_BODY_LEN: usize = 1 + (SENSOR_INPUTS + 3) * 4;
+
 pub const fn frame_len(joints: usize) -> usize {
-    let raw = 1 + 5 + 5 + 1 + joints * (5 * 4) + 2;
+    let body = if joints * (5 * 4) + 1 > TELEMETRY_BODY_LEN {
+        joints * (5 * 4) + 1
+    } else {
+        TELEMETRY_BODY_LEN
+    };
+    let raw = 1 + 5 + 5 + body + 2;
     cobs::max_encoding_length(raw) + 1
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq)]
+pub struct Telemetry {
+    pub sensors: [f32; SENSOR_INPUTS],
+    pub voltage: f32,
+    pub current: f32,
+    pub temperature: f32,
+}
+
+impl Default for Telemetry {
+    fn default() -> Self {
+        Self {
+            sensors: [f32::NAN; SENSOR_INPUTS],
+            voltage: f32::NAN,
+            current: f32::NAN,
+            temperature: f32::NAN,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Capabilities {
+    pub pwm_channels: u8,
+    pub i2c_channels: u8,
+    pub sensor_inputs: u8,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq)]
@@ -69,6 +104,8 @@ impl<const N: usize> Default for JointStates<N> {
 pub enum Body<const N: usize> {
     Command(JointCommands<N>),
     State(JointStates<N>),
+    Telemetry(Telemetry),
+    Hello(Capabilities),
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq)]
