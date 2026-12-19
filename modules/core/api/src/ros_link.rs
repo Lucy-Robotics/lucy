@@ -11,7 +11,7 @@ use r2r::std_msgs::msg::{Int32, String as RosString};
 use r2r::trajectory_msgs::msg::{JointTrajectory, JointTrajectoryPoint};
 use r2r::{Client, Node, Publisher, QosProfile};
 use tokio::sync::{mpsc, watch};
-use tokio::time::timeout;
+use tokio::time::{sleep, timeout};
 
 use crate::controllers::{ControllerRoute, LoadedController, positions_for, routes_from};
 use crate::frame::JointFrame;
@@ -24,6 +24,13 @@ const SERVICE_TIMEOUT: Duration = Duration::from_secs(2);
 const HEARTBEAT_PERIOD: Duration = Duration::from_secs(1);
 const ROUTE_REFRESH: Duration = Duration::from_secs(2);
 const CONTROL_UNANSWERED: &str = "the client registry did not answer";
+const HOLD_STEP_MS: u16 = 100;
+const HOLD_PERIOD: Duration = Duration::from_millis(50);
+const HOLD_ROUNDS: usize = 6;
+const HOLD_SETTLE: Duration = Duration::from_millis(150);
+const HOLD_TIMEOUT: Duration = Duration::from_secs(2);
+const HOLD_UNCONFIRMED: &str =
+    "the robot's current position could not be sent to its controllers, try again";
 const MESH_TIMEOUT: Duration = Duration::from_secs(30);
 const MESH_UNANSWERED: &str = "/mesh/get did not answer";
 
@@ -68,11 +75,16 @@ pub fn start() -> r2r::Result<RosLink> {
         requests.control,
         control,
         goodbye,
+        Trajectories::new(link.clone(), routes.clone(), node.clone()),
     ));
     tokio::spawn(publish_socket_count(link.sockets.subscribe(), socket_count));
     tokio::spawn(serve_meshes(Arc::new(meshes), requests.meshes));
     tokio::spawn(refresh_routes(list, routes_tx));
-    tokio::spawn(forward_targets(link.clone(), routes, node.clone()));
+    tokio::spawn(forward_targets(Trajectories::new(
+        link.clone(),
+        routes,
+        node.clone(),
+    )));
     Ok(RosLink {
         link,
         node,
@@ -152,6 +164,7 @@ async fn handle_requests(
     mut requests: mpsc::UnboundedReceiver<Request>,
     control: Client<ClientControl::Service>,
     goodbye: Publisher<RosString>,
+    mut trajectories: Trajectories,
 ) {
     while let Some(request) = requests.recv().await {
         match request {
@@ -160,6 +173,14 @@ async fn handle_requests(
                 acquire,
                 reply,
             } => {
+                if acquire && !trajectories.hold_before_control().await {
+                    let active_client = link.active_client.borrow().clone();
+                    let _ = reply.send(ControlReply {
+                        active_client,
+                        refused: HOLD_UNCONFIRMED.into(),
+                    });
+                    continue;
+                }
                 let refused = match call_control(&control, client_id, acquire).await {
                     Some(response) => {
                         link.active_client.send_replace(response.active_client);
@@ -261,32 +282,96 @@ async fn list_routes(list: &Client<ListControllers::Service>) -> Option<Vec<Cont
     })))
 }
 
-async fn forward_targets(
+async fn forward_targets(mut trajectories: Trajectories) {
+    let mut targets = trajectories.link.targets.subscribe();
+    while targets.changed().await.is_ok() {
+        let frame = trajectories
+            .link
+            .active_target(targets.borrow_and_update().as_ref());
+        if let Some(frame) = frame {
+            trajectories.publish(&frame).await;
+        }
+    }
+}
+
+struct Trajectories {
     link: RobotLink,
     routes: watch::Receiver<Vec<ControllerRoute>>,
     node: NodeHandle,
-) {
-    let mut targets = link.targets.subscribe();
-    let mut publishers: HashMap<String, TrajectoryPublisher> = HashMap::new();
-    while targets.changed().await.is_ok() {
-        let Some(frame) = link.active_target(targets.borrow_and_update().as_ref()) else {
-            continue;
-        };
-        let joint_order = link.joint_names.borrow().clone();
-        let routes = routes.borrow().clone();
-        for route in &routes {
-            let Some(positions) = positions_for(route, &joint_order, &frame.joints) else {
-                continue;
-            };
-            if !publishers.contains_key(&route.topic) {
-                let Some(publisher) = create_publisher(&node, &route.topic).await else {
-                    continue;
-                };
-                publishers.insert(route.topic.clone(), publisher);
-            }
-            let _ =
-                publishers[&route.topic].publish(&trajectory(route, positions, frame.duration_ms));
+    publishers: HashMap<String, TrajectoryPublisher>,
+}
+
+impl Trajectories {
+    fn new(
+        link: RobotLink,
+        routes: watch::Receiver<Vec<ControllerRoute>>,
+        node: NodeHandle,
+    ) -> Self {
+        Self {
+            link,
+            routes,
+            node,
+            publishers: HashMap::new(),
         }
+    }
+
+    async fn publish(&mut self, frame: &JointFrame) -> bool {
+        let joint_order = self.link.joint_names.borrow().clone();
+        let routes = self.routes.borrow().clone();
+        let mut reached_all = !routes.is_empty();
+        for route in &routes {
+            reached_all &= self
+                .publish_on(route, &joint_order, frame)
+                .await
+                .unwrap_or(false);
+        }
+        reached_all
+    }
+
+    async fn publish_on(
+        &mut self,
+        route: &ControllerRoute,
+        joint_order: &[String],
+        frame: &JointFrame,
+    ) -> Option<bool> {
+        let positions = positions_for(route, joint_order, &frame.joints)?;
+        if !self.publishers.contains_key(&route.topic) {
+            let publisher = create_publisher(&self.node, &route.topic).await?;
+            self.publishers.insert(route.topic.clone(), publisher);
+        }
+        let publisher = &self.publishers[&route.topic];
+        let received = publisher.get_inter_process_subscription_count().ok()? > 0;
+        let sent = publisher.publish(&trajectory(route, positions, frame.duration_ms));
+        Some(received && sent.is_ok())
+    }
+
+    async fn hold_before_control(&mut self) -> bool {
+        timeout(HOLD_TIMEOUT, self.hold_measured())
+            .await
+            .unwrap_or(false)
+    }
+
+    async fn hold_measured(&mut self) -> bool {
+        let mut rounds = 0;
+        while rounds < HOLD_ROUNDS {
+            if !self.link.active_client.borrow().is_empty() {
+                return true;
+            }
+            let Ok(measured) = self.link.states.subscribe().recv().await else {
+                return false;
+            };
+            let hold = JointFrame {
+                duration_ms: HOLD_STEP_MS,
+                ..measured
+            };
+            let known = hold.joints.iter().all(|joint| joint.is_finite());
+            if known && self.publish(&hold).await {
+                rounds += 1;
+            }
+            sleep(HOLD_PERIOD).await;
+        }
+        sleep(HOLD_SETTLE).await;
+        true
     }
 }
 

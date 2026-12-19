@@ -30,10 +30,6 @@
         ],
         "service": [
           {
-            "name": "/lucy/control",
-            "type": "lucy_msgs/srv/ClientControl"
-          },
-          {
             "name": "/lucy/get_client_count",
             "type": "lucy_msgs/srv/GetInt"
           },
@@ -150,7 +146,7 @@
             "control": false,
             "name": "/lucy/target_pose",
             "type": "sensor_msgs/msg/JointState",
-            "access": "publish"
+            "access": "both"
           },
           {
             "control": false,
