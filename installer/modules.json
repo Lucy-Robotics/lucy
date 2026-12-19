@@ -203,6 +203,22 @@
       "e2e": null
     },
     {
+      "id": "servo2040-sense",
+      "name": "servo2040-sense",
+      "description": "Servo2040 analog sensing: sensor inputs, bus voltage, current and core temperature.",
+      "module_type": "driver",
+      "requires": [
+        "core",
+        "hardware"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null
+    },
+    {
       "id": "cli",
       "name": "cli",
       "description": "CLI package for Lucy",
