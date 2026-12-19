@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import type { CalibrationPhase, HardwareIdentity, HealthCheck } from './calibrationModel.ts';
+import type { CalibrationPhase, CalibrationStatus, HardwareIdentity, HealthCheck } from './calibrationModel.ts';
 
 /** Phases where the arm's health decides whether the wizard may move on. */
 const GATED_PHASES: ReadonlySet<CalibrationPhase> = new Set(['idle', 'mid_pose', 'joints', 'review']);
@@ -28,6 +28,10 @@ export function portLost(identity: HardwareIdentity | null): boolean {
 
 export function armUnreachable(identity: HardwareIdentity | null): boolean {
     return portLost(identity) || identity?.state === 'bus_dead';
+}
+
+export function followerMissing(status: Pick<CalibrationStatus, 'phase' | 'arms'>): boolean {
+    return status.phase !== 'unsupported' && !status.arms.some((plugged) => plugged.open);
 }
 
 export function controlUnavailableReason(blockedReason: string, identity: HardwareIdentity | null): string {
