@@ -28,9 +28,7 @@ Lucy is open-source software that works the same on real hardware and in simulat
   <img src="docs/assets/so_arm101.webp" width="31%" alt="The real SO-ARM101 making the same moves and lifting a bottle">
 </p>
 
-<p align="center">
-  <a href="docs/assets/presentation.mp4"><img src="docs/assets/presentation.webp" width="98%" alt="Watch the presentation of Lucy, 51 seconds"></a>
-</p>
+https://github.com/user-attachments/assets/e24dade4-ae84-467d-b058-cedd5d5ec241
 
 Lucy is built on ROS 2 Jazzy, installed with [Pixi](https://pixi.prefix.dev/) and [RoboStack](https://robostack.github.io/).
 
