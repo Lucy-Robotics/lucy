@@ -185,6 +185,8 @@ def test_three_boards_with_one_pca_produce_a_valid_disabled_config():
     assert jaw["enabled"] is False
     assert jaw["physical_pin"] == 25
     assert math.isclose(jaw["limit_max"], math.radians(150.0))
-    assert config["boards"]["rp2040_torso_head"]["board_class"] == "internal_servo_i2c_pwm"
+    assert (
+        config["boards"]["rp2040_torso_head"]["board_class"] == "internal_servo_i2c_pwm"
+    )
     assert config["boards"]["rp2040_left_arm"]["board_class"] == "internal_servo_only"
     assert [a["virtual_pin"] for a in config["actuators"]] == [0, 0]

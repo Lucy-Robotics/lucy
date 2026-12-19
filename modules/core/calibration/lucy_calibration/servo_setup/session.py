@@ -117,7 +117,9 @@ class SetupSession:
         self._position.pop(self._armed, None)
         self._armed = None
 
-    def jog(self, joint: str, target_deg: float, max_step_deg: float | None = None) -> float:
+    def jog(
+        self, joint: str, target_deg: float, max_step_deg: float | None = None
+    ) -> float:
         if self._armed != joint:
             raise SetupError(f"{joint} is not armed: arm it before moving it")
         entry = self._joints[joint]
@@ -141,7 +143,9 @@ class SetupSession:
         entry = self._joint(joint)
         if by_deg <= 0:
             raise SetupError("by_deg must be positive")
-        entry["reach"] = min(entry["reach"] + by_deg, SERVO_TRAVEL_DEG[entry["servo_type"]])
+        entry["reach"] = min(
+            entry["reach"] + by_deg, SERVO_TRAVEL_DEG[entry["servo_type"]]
+        )
         return entry["reach"]
 
     def mark(self, joint: str, which: str) -> float:
@@ -190,7 +194,10 @@ class SetupSession:
         config = {
             "version": 1,
             "robot_name": self._robot_name,
-            "firmware": {"source_dir": "backends/hardware", "build_dir": "build/firmware"},
+            "firmware": {
+                "source_dir": "backends/hardware",
+                "build_dir": "build/firmware",
+            },
             "controller_manager": {"update_rate": 100},
             "boards": boards,
             "actuators": actuators,
@@ -204,7 +211,9 @@ class SetupSession:
         has_pca = any(b["kind"] == BUS_I2C_PCA9685 for b in board["buses"])
         return {
             "serial_id": board["serial_id"],
-            "board_class": "internal_servo_i2c_pwm" if has_pca else "internal_servo_only",
+            "board_class": (
+                "internal_servo_i2c_pwm" if has_pca else "internal_servo_only"
+            ),
             "firmware_target": f"pico_{node}",
             "compile_definition": f"USE_{node.upper()}",
             "topic_actuators": f"actuators/{node}",
