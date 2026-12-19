@@ -27,7 +27,9 @@ def write(tmp_path, boards, actuators):
             lines.append("      - {id: internal, kind: internal_pwm, channels: 18}")
     lines.append("actuators:")
     for board_id, vpin in actuators:
-        lines.append(f"  - {{id: a{board_id}{vpin}, board: {board_id}, virtual_pin: {vpin}}}")
+        lines.append(
+            f"  - {{id: a{board_id}{vpin}, board: {board_id}, virtual_pin: {vpin}}}"
+        )
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path
 
@@ -66,7 +68,9 @@ def test_only_the_board_with_a_serial_starts_and_it_gets_its_width(tmp_path):
 
 
 def test_a_single_board_without_serial_keeps_an_empty_serial_slot(tmp_path):
-    path = write(tmp_path, {"rp2040_torso_head": ("", True)}, [("rp2040_torso_head", 1)])
+    path = write(
+        tmp_path, {"rp2040_torso_head": ("", True)}, [("rp2040_torso_head", 1)]
+    )
     urdf = URDF.replace("left_arm", "x").replace("right_arm", "y")
     assert bridge_processes("mcu_bridge", path, urdf) == [
         ("torso_head", ["torso_head", "", "--joints=2"])
@@ -74,7 +78,9 @@ def test_a_single_board_without_serial_keeps_an_empty_serial_slot(tmp_path):
 
 
 def test_boards_without_buses_keep_their_old_arguments(tmp_path):
-    path = write(tmp_path, {"rp2040_torso_head": ("TORSO1", False)}, [("rp2040_torso_head", 3)])
+    path = write(
+        tmp_path, {"rp2040_torso_head": ("TORSO1", False)}, [("rp2040_torso_head", 3)]
+    )
     assert bridge_processes("mcu_bridge", path, URDF) == [
         ("torso_head", ["torso_head", "TORSO1"])
     ]
