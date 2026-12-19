@@ -21,6 +21,15 @@ def test_the_unix_shim_runs_lucy_cli_of_this_clone_with_its_arguments(tmp_path, 
     assert "core" in out and "Pixi environment:" in out
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX shim")
+def test_the_unix_shim_says_when_its_python_is_gone(tmp_path, monkeypatch):
+    monkeypatch.setenv("LUCY_BIN_DIR", str(tmp_path))
+    monkeypatch.setattr(install.sys, "executable", "/gone/python3")
+    install.install_lucy_command(ROOT.parent, log=lambda m: None)
+    result = subprocess.run([str(tmp_path / "lucy")], capture_output=True, text=True)
+    assert result.returncode == 1 and "/gone/python3 not found" in result.stderr
+
+
 def test_the_windows_shim_and_the_path_hint(tmp_path, monkeypatch):
     monkeypatch.setenv("LUCY_BIN_DIR", str(tmp_path / "bin"))
     monkeypatch.setenv("PATH", "/usr/bin")

@@ -879,7 +879,10 @@ def install_lucy_command(project_root: Path | str, log: Log = print) -> Optional
         shim.write_bytes(f'@"{sys.executable}" "{cli}" %*\r\n'.encode())
     else:
         shim = bin_dir / "lucy"
-        shim.write_bytes(f'#!/bin/sh\nexec "{sys.executable}" "{cli}" "$@"\n'.encode())
+        shim.write_bytes((
+            f'#!/bin/sh\n[ -x "{sys.executable}" ] || {{ echo "lucy: {sys.executable} not found. '
+            f'Install Python 3, then run: python3 {cli.parents[1] / "install.py"}" >&2; exit 1; }}\n'
+            f'exec "{sys.executable}" "{cli}" "$@"\n').encode())
         shim.chmod(0o755)
     log(f"lucy command: {shim} -> {cli}")
     on_path = any(Path(p).expanduser() == bin_dir for p in os.environ.get("PATH", "").split(os.pathsep) if p)
