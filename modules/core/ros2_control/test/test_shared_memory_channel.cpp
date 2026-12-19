@@ -307,6 +307,15 @@ TEST_F(SharedMemoryChannelTest, AccessBumpsCommandSeqTwice)
   EXPECT_EQ((*access).command_seq.load(), before + 2);
 }
 
+TEST_F(SharedMemoryChannelTest, ReadingTheStateIsNotANewCommand)
+{
+  auto channel = SharedMemoryChannel::create(name_, 1);
+  ASSERT_TRUE(channel.has_value());
+  const std::uint64_t before = channel->state().command_seq.load();
+  (void)channel->state().hw_positions()[0];
+  EXPECT_EQ(channel->state().command_seq.load(), before);
+}
+
 TEST_F(SharedMemoryChannelTest, BareNodeNameGetsLeadingSlash)
 {
   const std::string bare = name_.substr(1);

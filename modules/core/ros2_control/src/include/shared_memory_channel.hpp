@@ -138,6 +138,9 @@ private:
     std::size_t max_actuators);
   void release();
 
+  /// Reading through ``Access`` would count as a new command and wake the firmware early.
+  const ActuatorSharedState & state() const {return *actuators_state_;}
+
   /// Independent atomics written by the firmware: no ``Access`` (command seqlock) needed.
   uint64_t heartbeat() const {return actuators_state_->heartbeat.load(std::memory_order_acquire);}
   uint32_t link_state() const

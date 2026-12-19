@@ -13,6 +13,9 @@ mod maintenance;
 mod board;
 use board::init;
 
+mod command_wait;
+use command_wait::wait_for_command;
+
 mod config;
 mod maintenance_handler;
 mod status_report;
@@ -27,6 +30,9 @@ use maintenance_handler::handle_maintenance;
 
 const ADAPTER_REFRESH_TICKS: u64 = 100;
 const SHM_RETRY_TICKS: u64 = 20;
+/// Past the period, so a command slightly late is still awaited instead of skipped.
+const COMMAND_GRACE: Duration = Duration::from_millis(5);
+const COMMAND_POLL: Duration = Duration::from_micros(250);
 
 fn main() {
     let node = node_name();
@@ -136,7 +142,22 @@ fn main() {
         }
 
         match telemetry.loop_timer.end(now_us()) {
-            Pace::Wait(us) => std::thread::sleep(Duration::from_micros(us.into())),
+            Pace::Wait(us) => {
+                let remaining = Duration::from_micros(us.into());
+                match ass.as_ref() {
+                    Some(ass) => {
+                        let give_up = Instant::now() + remaining + COMMAND_GRACE;
+                        let pause = || {
+                            std::thread::sleep(COMMAND_POLL);
+                            Instant::now() < give_up
+                        };
+                        if wait_for_command(last_command_seq, || command_seq(ass), pause) {
+                            telemetry.loop_timer.resync(now_us());
+                        }
+                    }
+                    None => std::thread::sleep(remaining),
+                }
+            }
             Pace::Late(us) => {
                 let _ = writeln!(
                     std::io::stderr(),
