@@ -161,6 +161,12 @@ impl Default for Telemetry {
     }
 }
 
+impl Telemetry {
+    pub fn has_read_a_servo(&self) -> bool {
+        self.last_seen.iter().any(Option::is_some)
+    }
+}
+
 // shortcut: the SO-101's supply budget, here until robot power limits get a home of their own.
 const CURRENT_BUDGET_A: f32 = 3.0;
 const GENTLE_ACCELERATION: u8 = 30;
@@ -272,6 +278,19 @@ pub fn set_position_gains(resources: &mut Resources) -> bool {
 
 pub(crate) fn driver() -> FeetechBusDriver<UsbPort, 6> {
     FeetechBusDriver::new(&FEETECH_0)
+}
+
+#[cfg(test)]
+mod first_read_tests {
+    use super::*;
+
+    #[test]
+    fn positions_are_unknown_until_a_servo_answers() {
+        let mut telemetry = Telemetry::default();
+        assert!(!telemetry.has_read_a_servo());
+        telemetry.last_seen[3] = Some(Instant::now());
+        assert!(telemetry.has_read_a_servo());
+    }
 }
 
 #[cfg(test)]
