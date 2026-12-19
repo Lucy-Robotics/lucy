@@ -104,6 +104,8 @@ You pick backends, robots and addons; firmwares and drivers follow the robots th
 | `--headless <cmd>` | One-shot command (default: `ros2 doctor --report`) |
 | `--shell` | Interactive dev shell (`pixi run shell`) |
 
+`lucy` and `Lucy.py` stop before the menu when git, python3, pixi or tmux (not on Windows) is missing. They offer to install pixi and tmux first.
+
 The launcher wraps each pane in `pixi run`, forwards display and GL settings from `.env`, and sources `nix_gl_env.sh` for `ros2 launch`. Entries and options: [launcher_packages.md](launcher_packages.md).
 
 ### 2. Pixi tasks

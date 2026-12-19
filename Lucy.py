@@ -112,7 +112,12 @@ def windows_main():
 
 def check_prereqs():
     try:
+        if not install.git_available():
+            install.fail("git", "git not found in PATH")
         install.ensure_pixi()
+        install.ensure_tmux()
+        if sys.platform != "win32" and not install.command_ok(["tmux", "-V"]):
+            install.fail("tmux", f"tmux is missing or does not run. Install it with: {install.tmux_manual_hint()}")
     except (install.PrerequisiteError, subprocess.CalledProcessError) as exc:
         print(exc, file=sys.stderr)
         return False
@@ -289,6 +294,9 @@ if __name__ == "__main__":
         # launch_lucy.sh pins this session instead of picking the next free one.
         os.environ["LUCY_TMUX_SESSION"] = args.ws
 
+    if not check_prereqs():
+        sys.exit(1)
+
     # This initial check is done before curses.wrapper to provide a clean error message
     # without the screen flicker of initializing and de-initializing curses.
     # Windows first: the size check below needs curses, which does not exist there.
@@ -328,9 +336,6 @@ if __name__ == "__main__":
         print("\n--- Install finished successfully. ---")
         print("Press Enter to continue to the menu.")
         input()
-
-    if not check_prereqs():
-        sys.exit(1)
 
     while True:
         task = None
