@@ -4,9 +4,7 @@
 
 <div align="center">
 
-### Control your robot.
-
-Lucy is open-source software that works the same on real hardware and in simulation, and runs natively on Linux, macOS and Windows.
+Lucy is open-source software to control any robot. It works the same on real hardware and in simulation, and runs natively on Linux, macOS and Windows.
 
 </div>
 
