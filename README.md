@@ -31,14 +31,6 @@ Lucy is built on ROS 2 Jazzy, installed with [Pixi](https://pixi.prefix.dev/) an
 
 ## Quickstart
 
-Using an AI coding agent (Claude Code, Codex)? Paste this:
-
-```text
-Install Lucy from https://github.com/Lucy-Robotics/lucy by following the Quickstart in its README. Ask me before installing missing tools. Check the install with `lucy doctor`, then tell me how to start Lucy without a robot.
-```
-
-Or install it yourself:
-
 ### Requirements
 
 - [Git](https://git-scm.com/downloads)
@@ -72,6 +64,13 @@ The `lucy` command works in a new terminal after the install.
 
 See [apps/windows](apps/windows/README.md).
 
+#### With an AI coding agent
+
+Claude Code, Codex or another agent can install Lucy for you. Paste this:
+
+```text
+Install Lucy from https://github.com/Lucy-Robotics/lucy by following the Quickstart in its README. Ask me before installing missing tools. Check the install with `lucy doctor`, then tell me how to start Lucy without a robot.
+```
 
 #### Android
 
