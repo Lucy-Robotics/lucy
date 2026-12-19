@@ -9,7 +9,7 @@ import tempfile
 import time
 from pathlib import Path
 
-ROBOT_PACKAGES = ("so_arm101_urdf", "inmoov_urdf", "inmoov_i2_urdf")
+ROBOT_PACKAGES = ("so_arm101_urdf", "inmoov_urdf", "inmoov_i2_urdf", "unitree_g1_urdf")
 EMULATOR_PACKAGE = "lucy_emulator_control"
 WARM_UP_DOMAIN_ID = "101"
 READY_TIMEOUT_S = 600

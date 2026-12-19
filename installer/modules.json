@@ -904,6 +904,25 @@
       "e2e": null,
       "api": {},
       "path": "modules/robots/so_arm101_urdf"
+    },
+    {
+      "id": "unitree_g1_urdf",
+      "name": "unitree_g1_urdf",
+      "description": "Unitree G1 29-DoF humanoid.",
+      "module_type": "robot",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "unitree_g1_urdf"
+      ],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {},
+      "path": "modules/robots/unitree_g1_urdf"
     }
   ],
   "environments": [
@@ -998,7 +1017,8 @@
       "inmoov_i2_urdf",
       "inmoov_urdf",
       "robocar_urdf",
-      "so_arm101_urdf"
+      "so_arm101_urdf",
+      "unitree_g1_urdf"
     ]
   }
 }

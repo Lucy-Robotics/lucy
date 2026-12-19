@@ -15,6 +15,7 @@ const ROBOT_LABELS: Record<string, string> = {
     marty_urdf: 'Marty',
     robocar_urdf: 'Robocar',
     so_arm101_urdf: 'SO-ARM101',
+    unitree_g1_urdf: 'Unitree G1',
 };
 
 export const robotLabel = (robotPackage: string): string => ROBOT_LABELS[robotPackage] ?? robotPackage;

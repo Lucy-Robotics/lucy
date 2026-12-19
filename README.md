@@ -132,6 +132,7 @@ More addons, such as poses, sensors and video streaming, are in [modules/addons]
 | [SO-ARM101](modules/robots/so_arm101_urdf/docs/HARDWARE_SETUP.md) | Stable |
 | [InMoov](modules/robots/inmoov_urdf/README.md) | Experimental |
 | [InMoov i2](modules/robots/inmoov_i2_urdf/README.md) | Experimental |
+| [Unitree G1](modules/robots/unitree_g1_urdf/README.md) | Emulator and Gazebo only |
 
 Your robot is not in the list? [Add it](docs/adding_robot_packages.md).
 
