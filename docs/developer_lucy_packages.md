@@ -41,6 +41,17 @@ Pixi resolves `win-64` on Intel/AMD and on Windows-on-ARM; `pixi.lock` has no `w
 
 Pixi runs Cyclone DDS on Windows too, pinned to loopback by `CYCLONEDDS_URI` in `pixi.toml`: Fast DDS took down every node at once there, and Cyclone's own localhost setting discovers nothing on Windows. `LUCY_DDS_LOCALHOST=0` drops the pin.
 
+## Install from zero (`installer/install.sh`)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer/install.sh | sh
+```
+
+On Linux and macOS, installs git, python3 and curl when missing, clones Lucy into `./lucy` (or updates that clone), then runs `install.py`. It shows the `sudo` command and asks first. Pixi and tmux go to `~/.pixi` without asking.
+
+- Without a terminal (AI agent, script), it stops with the command to run. `LUCY_YES=1` lets it run `sudo`: `curl ... | LUCY_YES=1 sh`.
+- `LUCY_DIR` changes the folder, `LUCY_BRANCH` the branch. Arguments go to `install.py`: `curl ... | sh -s -- --profile minimal`.
+
 ## Install (`install.py`)
 
 Pixi installs RoboStack Jazzy, `colcon build --symlink-install` builds every ROS package of the repo (`modules/core/`, `modules/addons/`, `modules/backends/`, `modules/robots/`; `apps/`, `tools/` and `control_panel/` carry a `COLCON_IGNORE`), and yarn sets up the control panel.
