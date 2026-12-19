@@ -76,9 +76,7 @@ def test_enabled_actuator_on_the_internal_pads_lands_in_the_pwm_table():
 def test_pulse_range_can_be_set_per_servo():
     data = _mapping()
     actuator = _actuators(data)[0]
-    actuator.update(
-        enabled=True, physical_pin=1, pulse_min_us=600, pulse_max_us=2400
-    )
+    actuator.update(enabled=True, physical_pin=1, pulse_min_us=600, pulse_max_us=2400)
     assert "min_pulse: 600, max_pulse: 2400 }" in _render(data)
 
 
