@@ -9,24 +9,14 @@ import { CalibrationHandler } from '../../../Services/ros/handlers/Calibration.h
 import { followerMissing } from './calibrationGate.ts';
 import type { HardwareIdentity, PluggedArm } from './calibrationModel.ts';
 
-export function useFollowerArm(): PluggedArm | undefined {
+export function useFollowerArm(): { arm?: PluggedArm; missing: boolean } {
     const { isConnected } = useRosConnection();
-    const [arm, setArm] = useState<PluggedArm | undefined>();
+    const [follower, setFollower] = useState<{ arm?: PluggedArm; missing: boolean }>({ missing: false });
     useEffect(() => {
         if (!isConnected) return undefined;
-        return CalibrationHandler.subscribeStatus((status) => setArm(status.arms.find((plugged) => plugged.open)));
+        return CalibrationHandler.subscribeStatus((status) => setFollower({ arm: status.arms.find((plugged) => plugged.open), missing: followerMissing(status) }));
     }, [isConnected]);
-    return arm;
-}
-
-export function useFollowerMissing(): boolean {
-    const { isConnected } = useRosConnection();
-    const [missing, setMissing] = useState(false);
-    useEffect(() => {
-        if (!isConnected) return undefined;
-        return CalibrationHandler.subscribeStatus((status) => setMissing(followerMissing(status)));
-    }, [isConnected]);
-    return missing;
+    return follower;
 }
 
 export function useCalibrationIdentity(): HardwareIdentity | null {

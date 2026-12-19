@@ -62,7 +62,7 @@ import { hasEffortFeedback } from '../Utils/robotCapabilities';
 import { LOAD_NOISE } from '../Utils/servoNoise';
 import { ControlModeHandler } from '../Services/ros/handlers/ControlMode.handler';
 import { isRealArmSerial } from '../Utils/armIdentity';
-import { useFollowerArm, useFollowerMissing } from '../features/hardwareConfiguration/calibration/useFollowerArm';
+import { useFollowerArm } from '../features/hardwareConfiguration/calibration/useFollowerArm';
 import type { JointControlState } from '../Constants/robotTypes';
 import {
     UI_TEXT_PRIMARY_ON_DARK,
@@ -523,8 +523,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     isHandsOn = false,
 }) => {
     const { robot, loading, progress, error, reload } = useRobotModel();
-    const followerArm = useFollowerArm();
-    const isFollowerMissing = useFollowerMissing();
+    const { arm: followerArm, missing: isFollowerMissing } = useFollowerArm();
     const followerSerial = followerArm?.serial;
     const { isConnected } = useRosConnection();
     const realArmConnected = isConnected && isRealArmSerial(followerSerial);

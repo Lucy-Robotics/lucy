@@ -71,7 +71,7 @@ export const CalibrationRobotPreview: React.FC<CalibrationRobotPreviewProps> = (
     const leaderLook = useArmLook(loading ? null : robot, role === 'leader' ? 'leader' : null);
     const shown = (role === 'leader' && leaderLook?.model) || robot;
     const colors = useThemeColors3D();
-    const arm = useFollowerArm();
+    const { arm } = useFollowerArm();
     const [demoValue, setDemoValue] = useState(0);
     const controlsRef = useRef<OrbitControlsImpl | null>(null);
     const [viewRequest, setViewRequest] = useState<ViewRequest | null>(null);
