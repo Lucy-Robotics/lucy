@@ -4,7 +4,7 @@
 
 <div align="center">
 
-### Control any robot, the same way.
+### Control your robot.
 
 Lucy is open-source software that works the same on real hardware and in simulation, and runs natively on Linux, macOS and Windows.
 
@@ -24,8 +24,7 @@ Lucy is open-source software that works the same on real hardware and in simulat
 </div>
 
 <p align="center">
-  <img src="docs/assets/control_panel.webp" width="66%" alt="Lucy Control Panel moving an SO-ARM101 in the 3D view">
-  <img src="docs/assets/so_arm101.webp" width="31%" alt="The real SO-ARM101 making the same moves and lifting a bottle">
+  <img src="docs/assets/demo.webp" width="98%" alt="The Lucy Control Panel and the real SO-ARM101 making the same moves and lifting a bottle">
 </p>
 
 Lucy is built on ROS 2 Jazzy, installed with [Pixi](https://pixi.prefix.dev/) and [RoboStack](https://robostack.github.io/).
