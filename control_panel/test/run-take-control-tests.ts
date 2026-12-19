@@ -76,5 +76,13 @@ await wait(120);
 assert.equal(seeds.length, seededBeforeRefusal, 'a refused request ends the seeding');
 
 
+const { RobotStream } = await import('../src/Services/api/robotStream.ts');
+takeControlCalls = 0;
+Object.defineProperty(RobotStream.getInstance(), 'isOpen', { get: () => true });
+const seededBefore = seeds.length;
+takeControlFromCurrentPose(() => [pitch])();
+assert.equal(takeControlCalls, 1, 'an open stream is asked for control right away');
+assert.equal(seeds.length, seededBefore, 'lucy_api holds the arm itself, the panel sends no seed');
+
 console.log('take control tests passed');
 process.exit(0);

@@ -1,6 +1,6 @@
 #![cfg(feature = "ros")]
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use futures_util::{SinkExt, StreamExt};
 use lucy_api::controllers::TRAJECTORY_CONTROLLER;
@@ -13,14 +13,19 @@ use r2r::sensor_msgs::msg::JointState;
 use r2r::trajectory_msgs::msg::JointTrajectory;
 use r2r::{Node, QosProfile};
 use serde_json::Value;
+use tokio::sync::mpsc;
 use tokio::time::timeout;
 use tokio_tungstenite::tungstenite::Message;
 
 type Socket =
     tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
 
+const MEASURED_ELBOW: f64 = 1.5;
+const MEASURED_SHOULDER: f64 = -1.75;
+
 fn spawn_fake_robot() -> (
     impl futures_util::Stream<Item = JointTrajectory> + Unpin,
+    mpsc::UnboundedReceiver<Instant>,
     NodeHandle,
 ) {
     let mut node = Node::create(r2r::Context::create().unwrap(), "fake_robot", "").unwrap();
@@ -39,8 +44,10 @@ fn spawn_fake_robot() -> (
     let trajectories = node
         .subscribe::<JointTrajectory>("/arm_controller/joint_trajectory", QosProfile::default())
         .unwrap();
+    let (calls, control_calls) = mpsc::unbounded_channel();
     tokio::spawn(async move {
         while let Some(request) = control.next().await {
+            let _ = calls.send(Instant::now());
             let active_client = if request.message.acquire {
                 request.message.client_id.clone()
             } else {
@@ -73,13 +80,13 @@ fn spawn_fake_robot() -> (
             tick.tick().await;
             let state = JointState {
                 name: vec!["elbow".into(), "shoulder".into()],
-                position: vec![0.0, 0.0],
+                position: vec![MEASURED_ELBOW, MEASURED_SHOULDER],
                 ..Default::default()
             };
             let _ = states.publish(&state);
         }
     });
-    (trajectories, NodeHandle::spin(node))
+    (trajectories, control_calls, NodeHandle::spin(node))
 }
 
 async fn spawn_api() -> (String, NodeHandle) {
@@ -118,13 +125,32 @@ fn target(elbow: f32, shoulder: f32) -> Message {
     )
 }
 
+async fn held_before_control(
+    trajectories: &mut (impl futures_util::Stream<Item = JointTrajectory> + Unpin),
+    control_calls: &mut mpsc::UnboundedReceiver<Instant>,
+) -> usize {
+    control_calls.recv().await.expect("control was not asked");
+    let mut held = 0;
+    while let Ok(Some(sent)) = timeout(Duration::from_millis(100), trajectories.next()).await {
+        assert_eq!(
+            sent.points[0].positions,
+            vec![MEASURED_SHOULDER, MEASURED_ELBOW],
+            "the robot was sent away from where it is"
+        );
+        held += 1;
+    }
+    held
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn only_the_active_client_reaches_the_trajectory_controller() {
-    let (mut trajectories, robot) = spawn_fake_robot();
+    let (mut trajectories, mut control_calls, robot) = spawn_fake_robot();
     let (url, api) = spawn_api().await;
     let mut owner = connect(&url).await;
     let mut other = connect(&url).await;
     assert_ne!(acquire(&mut owner).await["active_client"], "");
+    let held = held_before_control(&mut trajectories, &mut control_calls).await;
+    assert!(held >= 4, "only {held} hold commands before control");
 
     let sent = timeout(Duration::from_secs(10), async {
         loop {
