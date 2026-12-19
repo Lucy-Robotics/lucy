@@ -16,10 +16,12 @@ from lucy_config_store.store import ConfigStore
 from lucy_teleop.follower_guard import firmware_arms
 from lucy_teleop.follower_guard import SettledLeader
 from lucy_teleop.leader_arm import actuator_mappings
+from lucy_teleop.leader_arm import calibration_problem
 from lucy_teleop.leader_arm import find_leader
 from lucy_teleop.leader_arm import follower_serials
 from lucy_teleop.leader_arm import follower_ticks_to_joint
 from lucy_teleop.leader_arm import LeaderArm
+from lucy_teleop.leader_arm import outside_problem
 from lucy_teleop.leader_arm import to_follower_ticks
 from lucy_teleop.soft_start import SoftStart
 import rclpy
@@ -45,12 +47,22 @@ NOT_READING = "no leader arm is being read"
 STATUS_TOPIC = "/lucy/teleop_leader/status"
 JOINTS_TOPIC = "/lucy/teleop_leader/joints"
 CALIBRATION_STATUS_TOPIC = "/lucy/calibration/status"
-RATE_HZ = 30
+RATE_HZ = 100
 MAX_MISSED_READS = RATE_HZ
 OFF_MESSAGE = "off"
 
 VOLATILE = QoSProfile(depth=1)
 LATCHED = QoSProfile(depth=1, durability=QoSDurabilityPolicy.TRANSIENT_LOCAL)
+
+GENTLE_AFTER_MISSED_READS = RATE_HZ // 5
+CHECK_SERVO = (
+    "no answer, or a faulty position sensor. Check its cable and power, then close and "
+    "open LEADER. If it comes back, replace the servo"
+)
+CALIBRATE_AGAIN = (
+    "Calibrate the leader arm again, in the Calibrate tab or with "
+    "lerobot-calibrate --teleop.type=so101_leader"
+)
 
 
 class NoLeaderProfile(Exception):
@@ -73,6 +85,7 @@ class LeaderTeleop(Node):
             )
         profile = yaml.safe_load(profile_path.read_text(encoding="utf-8"))
         self._joints = {int(j["id"]): str(j["name"]) for j in profile["joints"]}
+        self._profile = {int(j["id"]): j for j in profile["joints"]}
         self._gripper = {
             int(j["id"]) for j in profile["joints"] if j.get("motor") == "gripper"
         }
@@ -80,6 +93,7 @@ class LeaderTeleop(Node):
         self._bindings = self._store.bindings_yaml
         self._ranges: dict[int, tuple[tuple[int, int], tuple[int, int]]] = {}
         self._mappings: dict[int, tuple[float, float, float]] = {}
+        self._limits: dict[int, tuple[int, int]] = {}
 
         self._enabled = False
         self._arm: LeaderArm | None = None
@@ -88,6 +102,7 @@ class LeaderTeleop(Node):
         self._calibrated: bool | None = None
         self._missed = 0
         self._message = ""
+        self._problem = False
         self._available = False
         self._open_serial = ""
         self._held: set[str] = set()
@@ -112,6 +127,7 @@ class LeaderTeleop(Node):
         self._say(OFF_MESSAGE)
 
     def _say(self, message: str, problem: bool = False) -> None:
+        self._problem = problem
         if message != self._message:
             self._message = message
             self.get_logger().info(message)
@@ -145,7 +161,7 @@ class LeaderTeleop(Node):
         self._following = request.data and response.success
         if self._following:
             self._soft_start.restart(time.monotonic())
-        self._say(self._message)
+        self._say(self._message, self._problem)
         return response
 
     def _on_measured(self, msg: JointState) -> None:
@@ -210,8 +226,8 @@ class LeaderTeleop(Node):
             return
         try:
             arm = LeaderArm(device, self._joints)
-            ready = len(arm.read_ticks()) == len(self._joints)
-            calibrated = ready and arm.calibrated()
+            ticks = arm.read_ticks()
+            stored = arm.calibration() if ticks else {}
         except serial.SerialException as e:
             self._switch_off(
                 f"cannot open the leader arm on {device}: {e}", problem=True
@@ -221,21 +237,14 @@ class LeaderTeleop(Node):
         self._serial = next(
             (p.serial_number or "" for p in ports if p.device == device), ""
         )
-        self._calibrated = calibrated if ready else None
-        if not calibrated:
+        refusal = self._check_leader(device, ticks, stored)
+        if refusal:
             arm.close()
-            self._switch_off(
-                (
-                    f"the leader arm on {device} does not answer: check its power supply"
-                    if not ready
-                    else f"the leader arm on {device} is not calibrated: run "
-                    "lerobot-calibrate --teleop.type=so101_leader on it once"
-                ),
-                problem=True,
-            )
+            self._switch_off(refusal, problem=True)
             return
         self._arm = arm
-        self._ranges = self._both_ranges(arm, bindings)
+        self._limits = {i: (low, high) for i, (_, low, high) in stored.items()}
+        self._ranges = self._both_ranges(bindings)
         try:
             self._mappings = actuator_mappings(
                 yaml.safe_load(self._store.read_active_yaml()) or {}
@@ -249,7 +258,34 @@ class LeaderTeleop(Node):
         )
         self._say(f"reading the leader arm on {device}{mapped}")
 
-    def _both_ranges(self, arm: LeaderArm, bindings: dict) -> dict:
+    def _unread(self, values: dict) -> str:
+        return ", ".join(name for i, name in self._joints.items() if i not in values)
+
+    def _check_leader(self, device: str, ticks: dict, stored: dict) -> str:
+        """Why this leader must not be followed, or '' when it is healthy."""
+        self._calibrated = None
+        if not ticks:
+            return f"the leader arm on {device} does not answer: check its power supply"
+        if unread := self._unread(ticks):
+            return f"cannot read the leader arm's {unread}: {CHECK_SERVO}"
+        if unread := self._unread(stored):
+            return (
+                f"cannot read the calibration of the leader arm's {unread}: "
+                f"{CHECK_SERVO}"
+            )
+        problems = [
+            calibration_problem(self._profile[i], *stored[i]) for i in self._joints
+        ]
+        self._calibrated = not any(problems)
+        return self._not_followed(problems)
+
+    def _not_followed(self, problems: list[str]) -> str:
+        found = "; ".join(p for p in problems if p)
+        return (
+            f"not following the leader arm: {found}. {CALIBRATE_AGAIN}" if found else ""
+        )
+
+    def _both_ranges(self, bindings: dict) -> dict:
         serial_no = bindings.get("selected_adapter")
         preset = ((bindings.get("adapters") or {}).get(serial_no) or {}).get(
             "config_name"
@@ -260,12 +296,11 @@ class LeaderTeleop(Node):
                 int(m["id"]): (int(m["range_min"]), int(m["range_max"]))
                 for m in json.loads(path.read_text(encoding="utf-8")).values()
             }
-            leader = arm.ranges()
-        except (OSError, ValueError, KeyError, TypeError, serial.SerialException):
+        except (OSError, ValueError, KeyError, TypeError):
             return {}
-        if not set(self._joints) <= set(leader) & set(follower):
+        if not set(self._joints) <= set(follower):
             return {}
-        return {i: (leader[i], follower[i]) for i in self._joints}
+        return {i: (self._limits[i], follower[i]) for i in self._joints}
 
     def _to_follower(self, servo_id: int, ticks: int) -> float:
         if servo_id not in self._ranges:
@@ -281,11 +316,20 @@ class LeaderTeleop(Node):
         except serial.SerialException:
             ticks = {}
         if len(ticks) < len(self._joints):
-            self._missed += 1
-            if self._missed >= MAX_MISSED_READS:
-                self._device, self._serial, self._calibrated = "", "", None
-                self._switch_off("leader arm lost: plug it back in", problem=True)
+            self._on_missed_read(ticks)
             return
+        refusal = self._not_followed(
+            [
+                outside_problem(self._profile[i], ticks[i], *self._limits[i])
+                for i in self._joints
+            ]
+        )
+        if refusal:
+            self._calibrated = False
+            self._switch_off(refusal, problem=True)
+            return
+        if self._missed >= GENTLE_AFTER_MISSED_READS:
+            self._soft_start.restart(time.monotonic())
         self._missed = 0
         msg = JointState(
             name=list(self._joints.values()),
@@ -300,6 +344,19 @@ class LeaderTeleop(Node):
         self._pose.publish(msg)
         if self._following:
             self._send_target(msg)
+
+    def _on_missed_read(self, ticks: dict[int, int]) -> None:
+        self._missed += 1
+        if self._missed < MAX_MISSED_READS:
+            return
+        if ticks:
+            message = (
+                f"cannot read the leader arm's {self._unread(ticks)}: {CHECK_SERVO}"
+            )
+        else:
+            self._device, self._serial, self._calibrated = "", "", None
+            message = "leader arm lost: plug it back in"
+        self._switch_off(message, problem=True)
 
     def _send_target(self, pose: JointState) -> None:
         leader = dict(zip(pose.name, pose.position))

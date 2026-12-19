@@ -17,13 +17,16 @@ const STATUS_TOPIC = '/lucy/teleop_leader/status';
 const JOINTS_TOPIC = '/lucy/teleop_leader/joints';
 const ENABLE_SERVICE = '/lucy/teleop_leader/enable';
 const DELEGATION = 'teleop_leader';
+const DISPLAY_PERIOD_MS = 33;
+const FOLLOW_STEP_MS = 20;
+const REACHED_RAD = 0.3;
 
 
 function setNodeEnabled(enabled: boolean) {
     callRosService(ENABLE_SERVICE, 'std_srvs/srv/SetBool', { data: enabled }).catch(() => {});
 }
 
-function useWindow({ isSending }: ControlPage) {
+function useWindow({ isSending, joints, publishPose }: ControlPage) {
     const [status, setStatus] = useState<LeaderStatus | null>(null);
     const [open, setOpen] = useState(false);
     const poseStore = useMemo(createPoseStore, []);
@@ -37,21 +40,23 @@ function useWindow({ isSending }: ControlPage) {
         }
     }, { latched: true });
 
+    const holdPose = useRef<(leader: Record<string, number>) => void>(() => {});
+    holdPose.current = (leader) => {
+        const measured = joints.flatMap(({ name, actualValue }) => (actualValue === undefined ? [] : [[name, actualValue] as const]));
+        const reached = measured.every(([name, value]) => Math.abs((leader[name] ?? value) - value) < REACHED_RAD);
+        publishPose(reached ? leader : Object.fromEntries(measured));
+    };
+
     const reading = open && !!status?.reading;
     const following = reading && isSending;
-
-    useEffect(() => {
-        if (reading) return;
-        poseStore.clear();
-        setHasPose(false);
-    }, [reading, poseStore]);
-
     const [delegated, setDelegated] = useState(false);
 
     useTopic<{ name: string[]; position: number[] }>(JOINTS_TOPIC, 'sensor_msgs/msg/JointState', open, (msg) => {
-        poseStore.set(Object.fromEntries(msg.name.map((name, i) => [name, msg.position[i]])));
+        const pose = Object.fromEntries(msg.name.map((name, i) => [name, msg.position[i]]));
+        poseStore.set(pose);
         setHasPose(true);
-    });
+        if (delegated) publishPose(pose, FOLLOW_STEP_MS);
+    }, { throttleMs: DISPLAY_PERIOD_MS });
 
     useEffect(() => {
         if (!following) return;
@@ -63,9 +68,17 @@ function useWindow({ isSending }: ControlPage) {
         return () => {
             active = false;
             setDelegated(false);
-            void stream.delegate(null);
+            // Read now: an unplugged leader's pose is cleared before the reply.
+            const lastPose = poseStore.get() ?? {};
+            void stream.delegate(null).then(() => holdPose.current(lastPose));
         };
-    }, [following]);
+    }, [following, poseStore]);
+
+    useEffect(() => {
+        if (reading) return;
+        poseStore.clear();
+        setHasPose(false);
+    }, [reading, poseStore]);
 
     // Open once, when Lucy finds a leader arm plugged in; closing it afterwards stays closed.
     const autoOpened = useRef(false);
