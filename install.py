@@ -28,6 +28,9 @@ On Linux/macOS a missing tmux (needed by launch_lucy.sh) is installed with
 `pixi global install tmux`; an existing tmux is never replaced.
 LUCY_TMUX_AUTO_INSTALL=1 skips the prompt, LUCY_SKIP_TMUX_INSTALL=1 only warns.
 
+LUCY_YES=1 answers yes to every prompt, sudo included. Without a terminal and without it,
+the install stops at the first missing tool it would have asked about.
+
 The install stops first when the disk lacks the space it needs (installer/host/disk_space.py);
 LUCY_SKIP_DISK_CHECK=1 skips that check.
 """
@@ -423,14 +426,14 @@ def confirm_install(
     default: bool = False,
 ) -> bool:
     """Ask before installing third-party software; skip the prompt in CI or when opted in."""
-    if env_flag(auto_env) or env_flag("CI"):
+    if env_flag(auto_env) or env_flag("LUCY_YES") or env_flag("CI"):
         return True
 
     if not sys.stdin or not sys.stdin.isatty():
         fail(
             req_id,
             f"{prompt} needs confirmation in non-interactive mode. "
-            f"Set {auto_env}=1 or run from an interactive terminal.",
+            f"Set LUCY_YES=1 (or only {auto_env}=1) or run from an interactive terminal.",
         )
 
     suffix = "[Y/n]" if default else "[y/N]"
@@ -525,6 +528,7 @@ def ensure_tmux(run_command: Callable = default_run_command, log: Log = print) -
 
     tmux is only needed to launch, so a declined or failed install does not stop
     the build: the warning is returned, to be repeated at the end of the install.
+    With nobody to ask, it stops like a missing pixi: Lucy would not start.
     """
     if sys.platform == "win32":
         return None
@@ -548,8 +552,6 @@ def ensure_tmux(run_command: Callable = default_run_command, log: Log = print) -
                                default=True):
             return warn("tmux install declined.")
         run_command(TMUX_INSTALL_COMMAND)
-    except PrerequisiteError as exc:
-        return warn(f"tmux not installed: {exc.issues[0]['detail']}")
     except subprocess.CalledProcessError as exc:
         return warn(f"'pixi global install tmux' failed (exit code {exc.returncode}).")
 
@@ -916,8 +918,30 @@ def install_lucy_command(project_root: Path | str, log: Log = print) -> Optional
         return None
     if sys.platform == "win32" and add_to_user_path(bin_dir):
         return f"{bin_dir} was added to your PATH: open a new terminal to use 'lucy'."
+    rc = None if os.environ.get("LUCY_BIN_DIR") else add_to_shell_path(bin_dir)
+    if rc:
+        return f"{bin_dir} was added to your PATH in {rc}: open a new terminal to use 'lucy'."
     return (f"{bin_dir} is not on your PATH. Add it to use 'lucy', e.g. in ~/.bashrc or ~/.zshrc:\n"
             f'    export PATH="{bin_dir}:$PATH"')
+
+
+def add_to_shell_path(directory: Path) -> Optional[Path]:
+    """Add a folder to PATH in the zsh or Linux bash startup file; returns that file, None for other shells."""
+    shell = Path(os.environ.get("SHELL", "")).name
+    if shell == "zsh":
+        rc = Path(os.environ.get("ZDOTDIR") or Path.home()) / ".zshrc"
+    elif shell == "bash" and sys.platform.startswith("linux"):
+        rc = Path.home() / ".bashrc"
+    else:
+        return None
+    line = f'export PATH="{directory}:$PATH"'
+    try:
+        if not rc.is_file() or line not in rc.read_text(encoding="utf-8", errors="replace"):
+            with rc.open("a", encoding="utf-8") as f:
+                f.write(f"\n# Lucy\n{line}\n")
+    except OSError:
+        return None
+    return rc
 
 
 def add_to_user_path(directory: Path) -> bool:
@@ -1027,6 +1051,13 @@ def run_flow(
             "skip_build": skip_build, "warnings": warnings}
 
 
+def start_command() -> str:
+    """`lucy`, or its full path while this terminal does not find it."""
+    if shutil.which("lucy"):
+        return "lucy"
+    return str(lucy_bin_dir() / ("lucy.cmd" if sys.platform == "win32" else "lucy"))
+
+
 def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="install.py",
@@ -1087,17 +1118,21 @@ def main(argv: Optional[list[str]] = None) -> int:
         print(f"MANUAL ACTION NEEDED: {exc}", file=sys.stderr)
         return 1
 
+    # Repeated here: the first mention scrolled away behind the build.
+    for warning in summary.get("warnings", []):
+        print(f"WARNING: {warning}\n", file=sys.stderr, flush=True)
     if args.skip_build:
         print("Pixi environment ready. Run 'pixi run build' or re-run without --skip-build.")
     else:
         print(f"Install complete ({', '.join(summary['modules'])}).\n"
-              "Run 'lucy' for the Control Center; 'lucy list', 'lucy add <module>', "
-              "'lucy remove <module>', 'lucy update', 'lucy doctor'.")
-    # Repeated here: the first mention scrolled away behind the build.
-    for warning in summary.get("warnings", []):
-        print(f"\nWARNING: {warning}", file=sys.stderr)
+              "Other commands: 'lucy list', 'lucy add <module>', 'lucy remove <module>', "
+              "'lucy update', 'lucy doctor'.\n"
+              f"\nStart Lucy now: {start_command()}")
     return 0
 
 
 if __name__ == "__main__":
+    # Piped to a file or an AI agent, stdout would otherwise come after the errors it explains.
+    if sys.stdout:
+        sys.stdout.reconfigure(line_buffering=True)
     sys.exit(main())
