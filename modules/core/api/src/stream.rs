@@ -44,7 +44,9 @@ async fn relay(socket: &mut WebSocket, link: &RobotLink, caller: &Caller) {
         tokio::select! {
             incoming = socket.recv() => match incoming {
                 Some(Ok(Message::Binary(bytes))) => {
-                    if let Ok(frame) = JointFrame::decode(&bytes) {
+                    if let Ok(frame) = JointFrame::decode(&bytes)
+                        && !link.is_delegating(client_id)
+                    {
                         link.targets.send_replace(Some(Target { client_id: client_id.to_owned(), frame }));
                     }
                 }

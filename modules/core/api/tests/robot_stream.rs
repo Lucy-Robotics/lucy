@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use lucy_api::frame::JointFrame;
+use lucy_api::robot::{Delegation, RobotLink};
 use serde_json::Value;
 use tokio::time::timeout;
 use tokio_tungstenite::tungstenite::Message;
@@ -10,9 +11,13 @@ type Socket =
     tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
 
 async fn spawn_api() -> String {
+    spawn_api_on(lucy_api::loopback::loopback()).await
+}
+
+async fn spawn_api_on(link: RobotLink) -> String {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
-    tokio::spawn(lucy_api::serve(listener, lucy_api::loopback::loopback()));
+    tokio::spawn(lucy_api::serve(listener, link));
     format!("ws://{address}/robot/stream")
 }
 
@@ -85,6 +90,26 @@ async fn a_target_from_a_client_without_control_is_dropped() {
             .await
             .is_err()
     );
+}
+
+#[tokio::test]
+async fn a_client_that_delegates_cannot_move_the_robot_until_the_delegation_ends() {
+    let link = lucy_api::loopback::loopback();
+    let (mut socket, client_id) = connect(&spawn_api_on(link.clone()).await).await;
+    acquire(&mut socket).await;
+    link.delegation.send_replace(Some(Delegation {
+        client_id,
+        name: "teleop_leader".into(),
+    }));
+    socket.send(target(1)).await.unwrap();
+    assert!(
+        timeout(Duration::from_millis(200), socket.next())
+            .await
+            .is_err()
+    );
+    link.delegation.send_replace(None);
+    socket.send(target(2)).await.unwrap();
+    assert_eq!(next_frame(&mut socket).await.seq, 2);
 }
 
 #[tokio::test]

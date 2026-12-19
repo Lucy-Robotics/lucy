@@ -98,6 +98,13 @@ impl RobotLink {
             .map(|d| d.client_id.clone())
     }
 
+    pub fn is_delegating(&self, client_id: &str) -> bool {
+        self.delegation
+            .borrow()
+            .as_ref()
+            .is_some_and(|d| d.client_id == client_id)
+    }
+
     pub fn active_target(&self, target: Option<&Target>) -> Option<JointFrame> {
         target
             .filter(|t| self.is_active(&t.client_id))
