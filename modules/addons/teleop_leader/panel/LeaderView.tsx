@@ -11,19 +11,23 @@ import { RobotFKModel } from '@panel/Components/RobotFKModel.tsx';
 import { useThemeColors3D } from '@panel/hooks/useThemeColors3D.ts';
 import { useArmLook } from '@panel/hooks/useArmLook.ts';
 import { ANGLE_NOISE_RAD, withinNoise } from '@panel/Utils/servoNoise.ts';
+import type { ArmLook } from '@panel/features/panelModules.ts';
 import type { PoseStore } from './railItem.tsx';
 
 const TRIGGER_TRAVEL = Math.PI / 4;
 
 const NO_ANGLES = new Map<string, number>();
 
-function LeaderRobot({ store, serial, device }: { store: PoseStore; serial?: string; device?: string }) {
-    const { robot, loading } = useRobotModel();
+interface LeaderArmProps {
+    store: PoseStore;
+    serial?: string;
+    device?: string;
+}
+
+function PosedLeader({ leader, store, serial, device }: LeaderArmProps & { leader: ArmLook }) {
     const focusColor = useThemeColors3D().accent;
     const invalidate = useThree((state) => state.invalidate);
-    const leader = useArmLook(loading ? null : robot, 'leader');
     useEffect(() => {
-        if (!leader) return;
         const { model, triggerJoint } = leader;
         const shown = new Map<string, number>();
         const show = (pose: Record<string, number>) => {
@@ -46,7 +50,7 @@ function LeaderRobot({ store, serial, device }: { store: PoseStore; serial?: str
         if (latest) show(latest);
         return store.subscribe(show);
     }, [leader, store, invalidate]);
-    return leader && (
+    return (
         <RobotFKModel
             robot={leader.model}
             jointAngles={NO_ANGLES}
@@ -57,7 +61,13 @@ function LeaderRobot({ store, serial, device }: { store: PoseStore; serial?: str
     );
 }
 
-export default function LeaderView({ store, serial, device }: { store: PoseStore; serial?: string; device?: string }) {
+function LeaderRobot(props: LeaderArmProps) {
+    const { robot, loading } = useRobotModel();
+    const leader = useArmLook(loading ? null : robot, 'leader');
+    return leader && <PosedLeader leader={leader} {...props} />;
+}
+
+export default function LeaderView({ store, serial, device }: LeaderArmProps) {
     return (
         <Canvas
             frameloop="demand"

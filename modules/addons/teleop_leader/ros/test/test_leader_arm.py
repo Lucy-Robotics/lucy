@@ -20,8 +20,8 @@ import pytest
 import serial
 
 
-def status(servo_id: int, value: int) -> bytes:
-    body = [servo_id, 4, 0, value & 0xFF, value >> 8]
+def status(servo_id: int, value: int, error: int = 0) -> bytes:
+    body = [servo_id, 4, error, value & 0xFF, value >> 8]
     return bytes([0xFF, 0xFF, *body, checksum(body)])
 
 
@@ -57,6 +57,11 @@ def test_parse_words_skips_noise_bad_checksums_and_unknown_ids():
 
 def test_parse_words_handles_a_repeated_header_byte():
     assert parse_words(b"\xff" + status(4, 1234), [4]) == {4: 1234}
+
+
+def test_a_position_with_an_angle_sensor_error_is_not_read():
+    data = status(1, 2048, error=0x02) + status(2, 2048, error=0x21)
+    assert parse_words(data, [1, 2]) == {2: 2048}
 
 
 def test_calibration_pose_is_urdf_zero():
