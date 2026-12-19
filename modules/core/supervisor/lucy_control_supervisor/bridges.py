@@ -32,6 +32,30 @@ def mcu_boards(hardware_yaml: Path) -> list[tuple[str, str]]:
     ]
 
 
+def mcu_board_joints(hardware_yaml: Path) -> dict[str, int]:
+    """Return ``node_name -> joint count`` of the boards that declare ``buses``.
+
+    The count is the highest ``virtual_pin`` of the board's actuators plus one, enabled or
+    not: it is the width of the board's link. Boards without ``buses`` keep the width
+    their firmware was built with.
+    """
+    if not hardware_yaml.is_file():
+        return {}
+    data = yaml.safe_load(hardware_yaml.read_text(encoding="utf-8")) or {}
+    widths: dict[str, int] = {}
+    for board_id, board in (data.get("boards") or {}).items():
+        if "buses" not in (board or {}):
+            continue
+        pins = [
+            int(a["virtual_pin"]) + 1
+            for a in data.get("actuators") or []
+            if a.get("board") == board_id
+        ]
+        if pins:
+            widths[derive_ros2_node_name(board_id)] = max(pins)
+    return widths
+
+
 def ros2_control_nodes(urdf_xml: str) -> set[str]:
     """``node_name`` of every ros2_control hardware block in the expanded URDF."""
     params = ET.fromstring(urdf_xml).iterfind(
@@ -60,10 +84,17 @@ def bridge_processes(
             for node, serial in mcu_boards(hardware_yaml)
             if node in nodes
         ]
+        joints = mcu_board_joints(hardware_yaml)
+
+        def argv(node: str, serial: str) -> list[str]:
+            if node in joints:
+                return [node, serial, f"--joints={joints[node]}"]
+            return [node, serial] if serial else [node]
+
         if len(boards) == 1:
             node, serial = boards[0]
-            return [(node, [node, serial] if serial else [node])]
-        return [(node, [node, serial]) for node, serial in boards if serial]
+            return [(node, argv(node, serial))]
+        return [(node, argv(node, serial)) for node, serial in boards if serial]
     raise ValueError(
         f"unknown bridge {bridge!r} (expected {', '.join(BRIDGE_EXECUTABLES)})"
     )

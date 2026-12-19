@@ -14,6 +14,8 @@ use serial::SerialChannel;
 /// Must match `JOINTS` in `firmwares/rp2040/src/config.rs`.
 const RP2040_JOINTS: usize = 6;
 
+const MAX_LINK_SLOTS: usize = 33;
+
 const REPLY_TIMEOUT: Duration = Duration::from_millis(60);
 const LINK_TIMEOUT: Duration = Duration::from_millis(200);
 
@@ -117,6 +119,13 @@ fn wait_reply<const N: usize>(
     Err(corrupt.map_or(ReplyError::Timeout, ReplyError::Corrupt))
 }
 
+fn joints_arg() -> Option<usize> {
+    std::env::args()
+        .find_map(|a| a.strip_prefix("--joints=").map(str::to_owned))
+        .and_then(|n| n.parse().ok())
+        .filter(|n| (1..=MAX_LINK_SLOTS).contains(n))
+}
+
 fn usb_serial() -> Option<String> {
     std::env::args()
         .nth(2)
@@ -216,7 +225,7 @@ fn main() {
 
     // shortcut: assumes virtual_pins are 0..joints-1
     let width = match board {
-        Board::Rp2040 => RP2040_JOINTS,
+        Board::Rp2040 => joints_arg().unwrap_or(RP2040_JOINTS),
         Board::Mega => shm.max_actuators() + 1,
     };
     macro_rules! dispatch {
