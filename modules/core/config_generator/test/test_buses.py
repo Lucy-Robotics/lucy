@@ -158,7 +158,7 @@ def test_slots_must_match_buses_when_given():
         validate_hardware_yaml(data)
 
 
-def test_bus_form_generates_the_same_firmware_as_physical_pins():
+def test_bus_form_generates_the_same_ros2_control_as_physical_pins():
     from pathlib import Path
 
     import yaml
@@ -184,6 +184,7 @@ def test_bus_form_generates_the_same_firmware_as_physical_pins():
         if a["board"] in internal:
             a["bus"] = "internal"
             a["channel"] = a.pop("physical_pin")
-    expected = generate_from_xacro_string_for_tests(pins, urdf, {"firmware"}, None)
-    got = generate_from_xacro_string_for_tests(buses, urdf, {"firmware"}, None)
+    targets = {"ros2_control", "controllers"}
+    expected = generate_from_xacro_string_for_tests(pins, urdf, targets, None)
+    got = generate_from_xacro_string_for_tests(buses, urdf, targets, None)
     assert got == expected

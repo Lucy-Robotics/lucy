@@ -207,3 +207,10 @@ def expand_buses(data: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
                 )
             used[key] = aid
     return out, errors
+
+
+def locate_pin(buses: list[dict[str, Any]], pin: int) -> tuple[dict[str, Any], int]:
+    for bus in buses:
+        if bus["offset"] < pin <= bus["offset"] + bus["channels"]:
+            return bus, pin - bus["offset"]
+    raise ValueError(f"physical_pin {pin} is outside every bus")
