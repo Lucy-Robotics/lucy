@@ -56,7 +56,9 @@ def _validate_bus(board_id: str, bus: Any, errors: list[str]) -> int | None:
         return None
     kind = bus.get("kind")
     if kind not in BUS_KINDS:
-        errors.append(f"{prefix}: kind must be one of {sorted(BUS_KINDS)}, got {kind!r}")
+        errors.append(
+            f"{prefix}: kind must be one of {sorted(BUS_KINDS)}, got {kind!r}"
+        )
         return None
 
     if kind == BUS_INTERNAL_PWM:
@@ -72,7 +74,10 @@ def _validate_bus(board_id: str, bus: Any, errors: list[str]) -> int | None:
             errors.append(f"{prefix}: a PCA9685 has {PCA9685_CHANNELS} channels")
             ok = False
         address = bus.get("address", PCA9685_DEFAULT_ADDRESS)
-        if not _is_int(address) or not PCA9685_ADDRESS_MIN <= address <= PCA9685_ADDRESS_MAX:
+        if (
+            not _is_int(address)
+            or not PCA9685_ADDRESS_MIN <= address <= PCA9685_ADDRESS_MAX
+        ):
             errors.append(
                 f"{prefix}: address must be an integer in "
                 f"0x{PCA9685_ADDRESS_MIN:02X}..0x{PCA9685_ADDRESS_MAX:02X}"
@@ -126,7 +131,9 @@ def board_buses(
         out.append({**bus, "channels": channels, "offset": offset})
         offset += channels
     addresses = [
-        b.get("address", PCA9685_DEFAULT_ADDRESS) for b in out if b["kind"] == BUS_I2C_PCA9685
+        b.get("address", PCA9685_DEFAULT_ADDRESS)
+        for b in out
+        if b["kind"] == BUS_I2C_PCA9685
     ]
     if len(set(addresses)) != len(addresses):
         errors.append(f"board {board_id}: two PCA9685 buses share an I2C address")
@@ -182,7 +189,9 @@ def expand_buses(data: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
             continue
         bus = buses.get(actuator["bus"])
         if bus is None:
-            errors.append(f"actuator {aid}: unknown bus {actuator['bus']!r} on board {board_id}")
+            errors.append(
+                f"actuator {aid}: unknown bus {actuator['bus']!r} on board {board_id}"
+            )
             continue
         channel = actuator.get("channel")
         if not _is_int(channel) or not 1 <= channel <= bus["channels"]:
