@@ -129,7 +129,10 @@ impl ShmLink {
     /// True when `shm` is no longer the segment published under this link's name:
     /// lucy_ros2_control_hardware unlinked it (clean stop) or unlinked and recreated it (restart,
     /// crash recovery). Always false on Windows, where a mapping cannot be replaced while
-    /// the bridge holds it. An error other than "not found" keeps the segment.
+    /// the bridge holds it. On macOS a POSIX shm object recreated under the same name can
+    /// keep the identity of the unlinked one, so only its removal is seen there; a file
+    /// segment (`LUCY_SHM_DIR`, as lucyd runs it) is seen in both cases. An error other
+    /// than "not found" keeps the segment.
     pub fn superseded(&self, shm: &Shm) -> bool {
         match current_identity(&self.name) {
             Ok(Some(identity)) => identity != shm.identity,
@@ -222,10 +225,37 @@ mod tests {
         assert!(!link.superseded(&shm));
         drop(segment);
         assert!(link.superseded(&shm), "unlinked");
-        let _segment = Segment::create(&shm_name(&node));
+        // macOS can give the recreated object the unlinked one's identity (see superseded).
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _segment = Segment::create(&shm_name(&node));
+            assert!(link.superseded(&shm), "recreated while still mapped");
+            let current = link.try_attach().unwrap();
+            assert!(!link.superseded(&current));
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_removed_or_recreated_segment_file_is_superseded() {
+        let dir = std::env::temp_dir().join(format!("lucy_shm_s{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("arm.shm");
+        let create = || {
+            let file = std::fs::File::create(&path).unwrap();
+            file.set_len(ShmHeader::size_for(0) as u64).unwrap();
+        };
+        create();
+        let mut link = ShmLink::at(path.to_str().unwrap());
+        let shm = link.try_attach().unwrap();
+        assert!(!link.superseded(&shm));
+        std::fs::remove_file(&path).unwrap();
+        assert!(link.superseded(&shm), "removed");
+        create();
         assert!(link.superseded(&shm), "recreated while still mapped");
         let current = link.try_attach().unwrap();
         assert!(!link.superseded(&current));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     // lucy_ros2_control_hardware's test_shared_memory_channel.cpp (LucyShmName) checks the same cases.
