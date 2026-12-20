@@ -4,21 +4,31 @@
  */
 
 import type { LucydClient } from './client.ts';
-import type { ActiveState, InstanceInfo, JobKind, ModuleInfo } from './types.ts';
+import type { ActiveState, InstanceInfo, JobKind, ModuleInfo, UnitSummary } from './types.ts';
 
-/** A `*.robot@` template found in the module list, e.g. `emulator.robot@`. */
+const ROBOT_TAG = 'robot';
+
+/** A whole-robot target found in the module list, e.g. `lucy.emulator@`. */
 export interface RobotTemplate {
     module: string;
-    /** Full template name including the trailing @, e.g. `emulator.robot@`. */
+    /** Full template name including the trailing @, e.g. `lucy.emulator@`. */
     template: string;
 }
 
-/** All backend templates that start a robot, from a lucyd `list` reply. */
+function isRobotTagged(unit: UnitSummary): boolean {
+    return unit.tags?.includes(ROBOT_TAG) ?? false;
+}
+
+function isLive(unit: UnitSummary): boolean {
+    return unit.job !== undefined || (unit.state !== 'inactive' && unit.state !== 'failed');
+}
+
+/** The available `robot`-tagged templates that take a robot module, from a lucyd `list` reply. */
 export function robotTemplates(modules: ModuleInfo[]): RobotTemplate[] {
     const templates: RobotTemplate[] = [];
     for (const module of modules) {
         for (const unit of module.units) {
-            if (unit.template && unit.name.endsWith('.robot@')) {
+            if (unit.template && isRobotTagged(unit) && unit.arg_module_type === 'robot' && !unit.unavailable) {
                 templates.push({ module: module.id, template: unit.name });
             }
         }
@@ -60,17 +70,23 @@ export function apiWsUrl(port: number, origin?: { protocol: string; host: string
 }
 
 /**
- * The `*.robot@` template that started `instance`, found from the instance's own
- * units (`emulator.robot@arm` -> `emulator.robot@`), so Stop targets the right backend.
+ * The template of the unit that launched `instance`, so Stop takes the whole
+ * instance down: its live `robot`-tagged target (`lucy.hardware@arm` ->
+ * `lucy.hardware@`), else its live robot module target, else any live `*.robot@`.
  */
 export function robotTemplateOf(modules: ModuleInfo[], instance: string): string | undefined {
-    const suffix = `.robot@${instance}`;
-    for (const module of modules) {
-        for (const unit of module.units) {
-            if (unit.name.endsWith(suffix)) return unit.name.slice(0, unit.name.length - instance.length);
-        }
-    }
-    return undefined;
+    const suffix = `@${instance}`;
+    const live = modules.flatMap((module) =>
+        module.units
+            .filter((unit) => unit.name.endsWith(suffix) && isLive(unit))
+            .map((unit) => ({ unit, moduleType: module.module_type })),
+    );
+    const robotTarget = ({ unit }: { unit: UnitSummary }) => unit.name.endsWith(`.robot${suffix}`);
+    const root =
+        live.find(({ unit }) => isRobotTagged(unit)) ??
+        live.find((entry) => robotTarget(entry) && entry.moduleType === 'robot') ??
+        live.find(robotTarget);
+    return root?.unit.name.slice(0, root.unit.name.length - instance.length);
 }
 
 export interface InstanceUnit {

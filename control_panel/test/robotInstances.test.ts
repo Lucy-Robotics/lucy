@@ -12,7 +12,7 @@ import {
     stopRobot,
 } from '../src/Services/lucyd/instances.ts';
 import type { LucydClient } from '../src/Services/lucyd/client.ts';
-import type { Command, InstanceInfo, ModuleInfo, Reply } from '../src/Services/lucyd/types.ts';
+import type { ActiveState, Command, InstanceInfo, ModuleInfo, Reply, UnitSummary } from '../src/Services/lucyd/types.ts';
 
 /** Minimal stand-in for LucydClient: records commands, answers with scripted replies. */
 function fakeClient(replies: Reply[]): { client: LucydClient; sent: Command[] } {
@@ -61,8 +61,44 @@ const instances: InstanceInfo[] = [
     { instance: 'leg', ports: [{ unit: 'core.api@leg', port: 21002 }] },
 ];
 
-test('robotTemplates finds only the .robot@ templates', () => {
-    assert.deepEqual(robotTemplates(modules), [{ module: 'emulator', template: 'emulator.robot@' }]);
+const lucyModule: ModuleInfo = {
+    id: 'lucy',
+    module_type: 'core',
+    path: 'modules/lucy',
+    units: [
+        { name: 'lucy.simulation@', module: 'lucy', kind: 'target', state: 'inactive', template: true, tags: ['robot'], arg_module_type: 'robot' },
+        { name: 'lucy.emulator@', module: 'lucy', kind: 'target', state: 'inactive', template: true, tags: ['robot'], arg_module_type: 'robot' },
+        {
+            name: 'lucy.hardware@',
+            module: 'lucy',
+            kind: 'target',
+            state: 'inactive',
+            template: true,
+            tags: ['robot'],
+            arg_module_type: 'robot',
+            unavailable: 'needs module `hardware`',
+        },
+        { name: 'lucy.viewer@', module: 'lucy', kind: 'target', state: 'inactive', template: true, tags: ['robot'] },
+    ],
+};
+
+function unit(name: string, state: ActiveState, tags?: string[]): UnitSummary {
+    return { name, module: name.split('.')[0], kind: 'target', state, template: false, tags };
+}
+
+function moduleOf(id: string, module_type: string, units: UnitSummary[]): ModuleInfo {
+    return { id, module_type, path: `modules/${id}`, units };
+}
+
+test('robotTemplates lists only the available robot-tagged targets that take a robot', () => {
+    assert.deepEqual(robotTemplates([...modules, lucyModule]), [
+        { module: 'lucy', template: 'lucy.emulator@' },
+        { module: 'lucy', template: 'lucy.simulation@' },
+    ]);
+});
+
+test('robotTemplates ignores untagged backend robot templates', () => {
+    assert.deepEqual(robotTemplates(modules), []);
 });
 
 test('robotModules lists robot-typed modules sorted', () => {
@@ -84,18 +120,36 @@ test('apiPort tolerates an instance without ports', () => {
     assert.equal(apiPort([{ instance: 'bare' }], 'bare'), undefined);
 });
 
-test('robotTemplateOf finds the template from the instance units, whatever the backend', () => {
-    const live: ModuleInfo[] = [
-        ...modules,
-        {
-            id: 'gazebo',
-            module_type: 'backend',
-            path: 'modules/backends/gazebo',
-            units: [{ name: 'gazebo.robot@leg', module: 'gazebo', kind: 'target', state: 'active', template: false }],
-        },
+test('robotTemplateOf stops the tagged target, not the backend under it', () => {
+    const live = [
+        moduleOf('hardware', 'backend', [unit('hardware.robot@arm', 'active')]),
+        moduleOf('so_arm101_urdf', 'robot', [unit('so_arm101_urdf.robot@arm', 'active')]),
+        moduleOf('lucy', 'core', [unit('lucy.hardware@arm', 'active', ['robot'])]),
+    ];
+    assert.equal(robotTemplateOf(live, 'arm'), 'lucy.hardware@');
+});
+
+test('robotTemplateOf prefers the robot module target when no tagged target runs', () => {
+    const live = [
+        moduleOf('emulator', 'backend', [unit('emulator.robot@arm', 'active')]),
+        moduleOf('so_arm101_urdf', 'robot', [unit('so_arm101_urdf.robot@arm', 'active')]),
+    ];
+    assert.equal(robotTemplateOf(live, 'arm'), 'so_arm101_urdf.robot@');
+});
+
+test('robotTemplateOf ignores stopped units of an earlier use of the instance', () => {
+    const live = [
+        moduleOf('lucy', 'core', [unit('lucy.emulator@leg', 'inactive', ['robot'])]),
+        moduleOf('emulator', 'backend', [unit('emulator.robot@leg', 'failed')]),
+        moduleOf('gazebo', 'backend', [unit('gazebo.robot@leg', 'active')]),
     ];
     assert.equal(robotTemplateOf(live, 'leg'), 'gazebo.robot@');
     assert.equal(robotTemplateOf(live, 'missing'), undefined);
+});
+
+test('robotTemplateOf still finds a target that is stopping', () => {
+    const stopping = { ...unit('lucy.emulator@arm', 'deactivating', ['robot']), job: 'stop' as const };
+    assert.equal(robotTemplateOf([moduleOf('lucy', 'core', [stopping])], 'arm'), 'lucy.emulator@');
 });
 
 test('fetchInstances sends the instances command and unwraps the reply', async () => {
