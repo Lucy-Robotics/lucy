@@ -22,6 +22,7 @@ import type {
     SaveConfigResponse,
 } from '../../../Constants/hardwareConfigTypes.ts';
 import { RosService } from '../ros.service.ts';
+import { untilDisconnected } from '../untilDisconnected.ts';
 
 const SERVICE_TIMEOUT_MS = 45_000;
 
@@ -44,7 +45,7 @@ function callService<TReq extends Record<string, unknown>, TRes>(
         serviceType,
     });
     const req = new ROSLIB.ServiceRequest(request as unknown as ROSLIB.Message);
-    return new Promise<TRes>((resolve, reject) => {
+    return untilDisconnected(new Promise<TRes>((resolve, reject) => {
         const timer = window.setTimeout(() => {
             reject(new Error(`Service ${name} timed out after ${SERVICE_TIMEOUT_MS}ms`));
         }, SERVICE_TIMEOUT_MS);
@@ -61,7 +62,7 @@ function callService<TReq extends Record<string, unknown>, TRes>(
                 reject(new Error(error || `Service ${name} failed.`));
             },
         );
-    });
+    }));
 }
 
 function normalizeGetConfig(raw: any): GetConfigResponse {

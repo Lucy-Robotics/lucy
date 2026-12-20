@@ -181,6 +181,7 @@ export function startConfigurePipeline(
     let settled = false;
     let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
     let untap: (() => void) | null = null;
+    let stopWatchingLink: (() => void) | null = null;
 
     const finalize = () => {
         if (timeoutHandle !== null) {
@@ -191,6 +192,7 @@ export function startConfigurePipeline(
             untap();
             untap = null;
         }
+        stopWatchingLink?.();
         configurePipelineRunLock = false;
     };
 
@@ -225,6 +227,11 @@ export function startConfigurePipeline(
         };
 
         untap = tapRosJson(ros, onJson);
+        stopWatchingLink = RosService.getInstance().onStatusChange((status) => {
+            if (status === 'disconnected') {
+                fail(new Error('Connection to the ROS bridge lost: the pipeline may still be running on the robot.'));
+            }
+        });
 
         timeoutHandle = setTimeout(() => {
             fail(new Error(`ConfigurePipeline timed out after ${timeoutMs}ms`));

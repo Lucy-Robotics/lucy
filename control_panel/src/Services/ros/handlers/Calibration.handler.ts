@@ -12,6 +12,7 @@ import {
 } from '../../../features/hardwareConfiguration/calibration/calibrationModel.ts';
 import { RosService } from '../ros.service.ts';
 import { subscribeTopic } from '../subscribeTopic.ts';
+import { untilDisconnected } from '../untilDisconnected.ts';
 
 const COMMAND_SERVICE = '/lucy/calibration/command';
 const IDENTITY_SERVICE = '/lucy/hardware_identity';
@@ -28,13 +29,13 @@ function call<T>(name: string, serviceType: string, request: Record<string, unkn
     const ros = RosService.getInstance().rosConnection;
     if (!ros) return Promise.reject(new Error('ROS bridge is not connected.'));
     const service = new ROSLIB.Service({ ros, name, serviceType });
-    return new Promise<T>((resolve, reject) => {
+    return untilDisconnected(new Promise<T>((resolve, reject) => {
         service.callService(
             new ROSLIB.ServiceRequest(request),
             (response: unknown) => resolve(response as T),
             (error: string) => reject(new Error(error)),
         );
-    });
+    }));
 }
 
 export class CalibrationHandler {

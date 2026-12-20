@@ -39,6 +39,7 @@ import {
     UI_TEXT_PRIMARY_ON_DARK,
     UI_TEXT_SUBTLE,
 } from '../Constants/uiTheme.ts';
+import { useCloseOnRosDisconnect } from '../hooks/useCloseOnRosDisconnect.ts';
 import { MovableModal } from './MovableModal';
 
 const { Text } = Typography;
@@ -98,6 +99,8 @@ export const HardwareYamlConfigManager: React.FC<HardwareYamlConfigManagerProps>
     const [loadModalVisible, setLoadModalVisible] = useState(false);
     const [configNameInput, setConfigNameInput] = useState('');
     const [busyLoadId, setBusyLoadId] = useState<string | null>(null);
+    useCloseOnRosDisconnect(saveModalVisible, () => setSaveModalVisible(false));
+    useCloseOnRosDisconnect(loadModalVisible, () => setLoadModalVisible(false));
 
     const savedConfigCount = savedConfigNames.length;
 

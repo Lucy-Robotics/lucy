@@ -5,6 +5,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Button, Modal, Spin, Typography, message } from 'antd';
+import { useCloseOnRosDisconnect } from '../../../hooks/useCloseOnRosDisconnect.ts';
 import { CalibrationHandler } from '../../../Services/ros/handlers/Calibration.handler.ts';
 import { nextFindStep, pluggedSerials, type FindStep } from './findFollower.ts';
 import type { ArmRole } from './armCards.ts';
@@ -22,6 +23,7 @@ export const FindFollowerModal: React.FC<{ open: boolean; onClose: () => void; r
     const [error, setError] = useState('');
     const before = useRef<string[] | null>(null);
     const ports = useRef(new Map<string, string>());
+    useCloseOnRosDisconnect(open, onClose);
     const findRef = useRef(find);
     findRef.current = find;
 
