@@ -9,6 +9,7 @@ globalThis.window ??= {
     removeEventListener: () => {},
 } as unknown as Window;
 globalThis.localStorage ??= { getItem: () => null, setItem: () => {} } as unknown as Storage;
+globalThis.sessionStorage ??= { getItem: () => null, setItem: () => {}, removeItem: () => {} } as unknown as Storage;
 
 import assert from 'node:assert/strict';
 import ROSLIB from 'roslib';

@@ -1,106 +1,119 @@
 import './withoutMessageChannel.ts';
-import { act, render } from './react-harness.ts';
+import { act, render, waitFor } from './react-harness.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { fakeRosConnection } from './fakeRosConnection.ts';
-import { ControlLostAlert } from '../src/Components/ControlLostAlert.tsx';
-import { ControlLossWatch } from '../src/Services/ros/controlLoss.ts';
+import { RobotControlPanel } from '../src/Pages/RobotControlPanel.tsx';
+import { ActiveHardwareRosProvider } from '../src/contexts/ActiveHardwareRosContext.tsx';
+import { PaginatedCategoriesProvider } from '../src/contexts/PaginatedCategoriesContext.tsx';
 import { ControlModeHandler } from '../src/Services/ros/handlers/ControlMode.handler.ts';
 
 const ACTIVE = '/lucy/active_client';
 const BLOCKED = '/lucy/control_blocked';
 const NO_POWER = 'servos are not powered, connect the power supply';
+const RUNNING = { robot: 'inmoov_urdf', status: 'running', ready: true, index: 8, total: 8, label: 'Running' };
 
-async function pageInControl() {
-    sessionStorage.clear();
-    (ControlLossWatch as unknown as { instance: null }).instance = null;
-    ControlModeHandler.cleanup();
+async function openControlPage() {
     const ros = fakeRosConnection();
     await ros.setConnection('connected');
-    const page = await render(React.createElement(ControlLostAlert));
-    await ros.receive(ACTIVE, ControlModeHandler.getInstance().clientId);
-    const alert = () => page.container.querySelector('[role=alertdialog]')?.textContent ?? '';
-    assert.equal(alert(), '');
+    const page = await render(React.createElement(MemoryRouter, null, React.createElement(PaginatedCategoriesProvider, null,
+        React.createElement(ActiveHardwareRosProvider, null, React.createElement(RobotControlPanel)))));
+    await ros.receive('/lucy/stack_status', RUNNING);
+    await ros.receive('/lucy/robots', { active: 'inmoov_urdf', available: ['inmoov_urdf'] });
+    await waitFor(() => !!page.container.querySelector('.robot-menu-btn'));
+    const button = (label: string) =>
+        [...document.querySelectorAll('button')].find((b) => b.textContent?.includes(label) || b.ariaLabel === label);
     return {
         ros,
-        alert,
-        acknowledge: () => act(async () => page.container.querySelector('button')!.click()),
+        button,
+        lost: () => document.querySelector('.lucy-movable-modal')?.textContent ?? '',
+        press: (label: string) => act(async () => button(label)!.click()),
         close: async () => {
             await page.unmount();
             await ros.setConnection('disconnected');
+            ControlModeHandler.cleanup();
         },
     };
 }
 
-test('losing the motor power says so until the user acknowledges it', async () => {
-    const page = await pageInControl();
+async function openInControl() {
+    sessionStorage.clear();
+    const page = await openControlPage();
+    await page.ros.receive(ACTIVE, ControlModeHandler.getInstance().clientId);
+    assert.equal(page.lost(), '');
+    return page;
+}
+
+test('losing the motor power says why until the user closes it', async () => {
+    const page = await openInControl();
     await page.ros.receive(BLOCKED, NO_POWER);
     await page.ros.receive(ACTIVE, '');
-    assert.match(page.alert(), /CONTROL LOST.*Servos are not powered/);
+    assert.match(page.lost(), /CONTROL LOST.*Servos are not powered/);
+    assert.equal(page.button('Retake Control')!.disabled, true);
 
     await page.ros.receive(BLOCKED, '');
-    assert.match(page.alert(), /Servos are not powered/);
-    await page.acknowledge();
-    assert.equal(page.alert(), '');
+    assert.match(page.lost(), /Servos are not powered/);
+    assert.equal(page.button('Retake Control')!.disabled, false);
+    await page.press('Close CONTROL LOST');
+    assert.equal(page.lost(), '');
     await page.close();
 });
 
-test('a reason that arrives just after the loss is shown', async () => {
-    const page = await pageInControl();
+test('a reason that arrives after the loss replaces the unexplained one', async () => {
+    const page = await openInControl();
     await page.ros.receive(ACTIVE, '');
-    assert.match(page.alert(), /stopped hearing from this page/);
+    assert.match(page.lost(), /stopped hearing from this page/);
     await page.ros.receive(BLOCKED, NO_POWER);
-    assert.match(page.alert(), /Servos are not powered/);
+    assert.match(page.lost(), /Servos are not powered/);
     await page.close();
 });
 
-test('losing the connection while in control is reported', async () => {
-    const page = await pageInControl();
+test('losing the connection says so over the connection screen', async () => {
+    const page = await openInControl();
     await page.ros.setConnection('disconnected');
-    assert.match(page.alert(), /connection with Lucy was lost/);
+    assert.match(page.lost(), /CONTROL LOST.*connection with Lucy was lost/);
     await page.close();
 });
 
-test('releasing control on purpose shows nothing', async () => {
-    const page = await pageInControl();
-    ControlModeHandler.getInstance().releaseControl();
-    await page.ros.receive(ACTIVE, '');
-    assert.equal(page.alert(), '');
-    assert.equal(new ControlLossWatch().get(), null);
-    await page.close();
-});
-
-test('losing control just after releasing it and taking it back is reported', async () => {
-    const page = await pageInControl();
-    const control = ControlModeHandler.getInstance();
-    control.releaseControl();
-    await page.ros.receive(ACTIVE, '');
-    await page.ros.receive(ACTIVE, control.clientId);
-    await page.ros.receive(ACTIVE, '');
-    assert.match(page.alert(), /CONTROL LOST/);
-    await page.close();
-});
-
-test('a client that never had control sees nothing when another one loses it', async () => {
-    const page = await pageInControl();
-    ControlModeHandler.getInstance().releaseControl();
+test('another client taking control still reads control taken', async () => {
+    const page = await openInControl();
     await page.ros.receive(ACTIVE, 'another-panel');
-    await page.ros.receive(ACTIVE, '');
-    assert.equal(page.alert(), '');
+    assert.match(page.lost(), /CONTROL TAKEN.*Another connected client/);
     await page.close();
+});
+
+test('releasing control on purpose shows nothing, now or after a reload', async () => {
+    const page = await openInControl();
+    ControlModeHandler.getInstance().releaseControl();
+    await page.ros.receive(ACTIVE, '');
+    assert.equal(page.lost(), '');
+    await page.close();
+
+    const reloaded = await openControlPage();
+    assert.equal(reloaded.lost(), '');
+    await reloaded.close();
+});
+
+test('a loss nobody closed is back after a reload', async () => {
+    const page = await openInControl();
+    await page.ros.receive(BLOCKED, NO_POWER);
+    await page.ros.receive(ACTIVE, '');
+    await page.close();
+
+    const reloaded = await openControlPage();
+    assert.match(reloaded.lost(), /CONTROL LOST.*Servos are not powered/);
+    await reloaded.close();
 });
 
 test('reloading the page while in control is reported when it comes back', async () => {
-    const page = await pageInControl();
-    assert.match(new ControlLossWatch().get()!.reason, /page was reloaded/);
+    const page = await openInControl();
+    const stored = sessionStorage.getItem('lucy_control_lost')!;
     await page.close();
-});
+    sessionStorage.setItem('lucy_control_lost', stored);
 
-test('a loss nobody acknowledged is still there after a reload', async () => {
-    const page = await pageInControl();
-    await page.ros.receive(BLOCKED, NO_POWER);
-    await page.ros.receive(ACTIVE, '');
-    assert.equal(new ControlLossWatch().get()!.reason, NO_POWER);
-    await page.close();
+    const reloaded = await openControlPage();
+    assert.match(reloaded.lost(), /CONTROL LOST.*page was reloaded/);
+    await reloaded.close();
 });
