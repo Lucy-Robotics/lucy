@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import getpass
 import os
 from pathlib import Path
+import re
 import shutil
 import string
 import subprocess
@@ -140,4 +141,4 @@ def running_serials(boards: Iterable[DetectedBoard]) -> set[str]:
 
 
 def generated_serial(board_id: str) -> str:
-    return f"lucy-{board_id}".replace("_", "-")
+    return "lucy" + re.sub(r"[^0-9A-Za-z]", "", board_id)

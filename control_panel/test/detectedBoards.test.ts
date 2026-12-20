@@ -33,20 +33,20 @@ test('only RP2040 boards can be picked for a Servo2040 board', () => {
 
 test('a running board keeps its serial and a new board gets a generated one', () => {
     assert.equal(serialFor(running, 'rp2040_torso_head'), 'E660');
-    assert.equal(serialFor(bootsel, 'rp2040_torso_head'), 'lucy-rp2040-torso-head');
-    assert.equal(generatedSerial('rp2040_torso_head'), 'lucy-rp2040-torso-head');
+    assert.equal(serialFor(bootsel, 'rp2040_torso_head'), 'lucyrp2040torsohead');
+    assert.equal(generatedSerial('rp2040_torso_head'), 'lucyrp2040torsohead');
 });
 
 test('an empty serial is filled in automatically and an existing one is kept', () => {
     const doc = { boards: { torso: { serial_id: '', buses: [] } } };
-    assert.equal(withAutoSerial(doc, 'torso').boards?.torso.serial_id, 'lucy-torso');
+    assert.equal(withAutoSerial(doc, 'torso').boards?.torso.serial_id, 'lucytorso');
     const set = { boards: { torso: { serial_id: 'E660', buses: [] } } };
     assert.equal(withAutoSerial(set, 'torso'), set);
 });
 
 test('the connection state tells a connected, a new and an absent board apart', () => {
     assert.equal(connectedState([running], 'E660'), 'connected');
-    assert.equal(connectedState([bootsel], 'lucy-torso'), 'new-board');
+    assert.equal(connectedState([bootsel], 'lucytorso'), 'new-board');
     assert.equal(connectedState([running], 'OTHER'), 'absent');
     assert.equal(connectedState([], ''), 'absent');
 });

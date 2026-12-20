@@ -4,7 +4,7 @@ from lucy_config_pipeline.core import boards_detect
 from lucy_config_pipeline.core.pipeline import flash as pipeline_flash
 import pytest
 
-SERIAL = "lucy-rp2040-torso-head"
+SERIAL = "lucyrp2040torsohead"
 
 
 def _data() -> dict:

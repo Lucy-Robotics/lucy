@@ -44,7 +44,7 @@ export function choiceKey(board: DetectedBoard): string {
 }
 
 export function generatedSerial(boardId: string): string {
-    return `lucy-${boardId}`.replace(/_/g, '-');
+    return `lucy${boardId.replace(/[^0-9A-Za-z]/g, '')}`;
 }
 
 export function serialFor(detected: DetectedBoard, boardId: string): string {
