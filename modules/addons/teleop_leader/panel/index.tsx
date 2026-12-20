@@ -143,7 +143,7 @@ function useWindow({ isSending, joints, publishPose }: ControlPage) {
                 isVisible={open}
                 onClose={() => setOpen(false)}
                 initialPosition={{ x: 24, y: 420 }}
-                initialSize={{ w: 360, h: 260 }}
+                initialSize={{ w: 440, h: 300 }}
                 contentPadding={0}
             >
                 {open && <LeaderBody status={status} store={hasPose ? poseStore : null} />}
