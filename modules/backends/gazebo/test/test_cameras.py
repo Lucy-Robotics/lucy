@@ -1,5 +1,5 @@
-from lucy_control_supervisor import gazebo_cameras
-from lucy_control_supervisor.gazebo_cameras import sim_camera_topics
+from lucy_gazebo import cameras as gazebo_cameras
+from lucy_gazebo.cameras import sim_camera_topics
 import pytest
 
 

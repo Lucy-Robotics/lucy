@@ -2,15 +2,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
-"""
-Gazebo Harmonic sim + ros2_control (sim spawners) for a robot description package.
-
-A robot package's ``launch/gazebo.launch.py`` returns ``gazebo_launch_description(...)``.
-
-``headless:=true`` runs gz-sim server-only with EGL rendering
-(``gz sim -s -r --headless-rendering``) so camera sensors keep producing
-frames without an X server, and the ros_gz camera bridge stays functional.
-"""
+"""Environment variables Gazebo needs to render and to find its plugins."""
 
 from __future__ import annotations
 

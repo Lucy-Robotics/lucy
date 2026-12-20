@@ -24,14 +24,16 @@
     {
       "id": "gazebo",
       "name": "gazebo",
-      "description": "",
+      "description": "Gazebo backend: the simulation launch shared by the robot packages.",
       "module_type": "backend",
       "requires": [
         "core"
       ],
       "when": {},
       "default": false,
-      "packages": [],
+      "packages": [
+        "lucy_gazebo"
+      ],
       "panel": false,
       "pixi_feature": true,
       "e2e": {

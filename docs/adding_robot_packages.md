@@ -17,7 +17,7 @@ Bringup lists every installed package with a `launch/control.launch.py` and a `d
 
 Recommended: `gazebo.launch.py`, `joint_preview.launch.py`, `rviz.launch.py`, an RViz config, `worlds/default.sdf`, a xacro smoke test and `docs/DEVELOPER.md`.
 
-`gazebo.launch.py` only calls `gazebo_launch_description(package, urdf, ros2_control_xacro, entity)` from `lucy_control_supervisor.gazebo_launch`.
+`gazebo.launch.py` only calls `gazebo_launch_description(package, urdf, ros2_control_xacro, entity)` from `lucy_gazebo.launch_description` (`modules/backends/gazebo`). Do **not** list `lucy_gazebo` in the robot's `package.xml`: colcon would then refuse to build the robot without the `gazebo` module.
 
 Nothing generated is committed. At launch, Lucy seeds `~/.local/share/lucy/robots/<package>/hardware/active.yaml` from `robot_definition.yaml` (calibration then writes the limits there) and generates the ros2_control xacro, `controllers.yaml` and the Gazebo files into `~/.cache/lucy/robots/<package>/generated/`.
 

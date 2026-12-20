@@ -1,7 +1,7 @@
 from launch import LaunchContext
 from launch.actions import SetEnvironmentVariable
 from launch.utilities import perform_substitutions
-from lucy_control_supervisor import gazebo_env as ge
+from lucy_gazebo import environment as ge
 
 
 def _context(**configs: str) -> LaunchContext:

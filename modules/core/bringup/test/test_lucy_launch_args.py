@@ -56,6 +56,11 @@ def web():
     return _load_launch_module("web_ros_api.launch.py")
 
 
+@pytest.fixture(autouse=True)
+def every_module_installed(mod, monkeypatch):
+    monkeypatch.setattr(mod, "get_package_share_directory", lambda package: package)
+
+
 @pytest.fixture
 def robot(mod, tmp_path, monkeypatch):
     monkeypatch.setattr(mod, "_robot_root", lambda _package: tmp_path)
@@ -160,13 +165,17 @@ def test_invalid_arguments_raise(mod, overrides, message):
         mod.launch_settings(_context(**overrides))
 
 
-def test_rviz_without_the_ros_gui_module_names_the_module_to_add(mod, monkeypatch):
+@pytest.mark.parametrize(
+    "overrides, module",
+    [({"rviz": "true"}, "ros_gui"), ({"backend": "gazebo"}, "gazebo")],
+)
+def test_a_missing_module_is_named_in_the_error(mod, monkeypatch, overrides, module):
     def missing(package):
         raise mod.PackageNotFoundError(package)
 
     monkeypatch.setattr(mod, "get_package_share_directory", missing)
-    with pytest.raises(RuntimeError, match="lucy add ros_gui"):
-        mod.launch_settings(_context(rviz="true"))
+    with pytest.raises(RuntimeError, match=f"lucy add {module}"):
+        mod.launch_settings(_context(**overrides))
 
 
 @pytest.fixture

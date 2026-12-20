@@ -7,7 +7,7 @@ from launch.actions import OpaqueFunction
 from launch.actions import TimerAction
 from launch_ros.actions import Node
 from lucy_config_generator.generated_files import GeneratedFiles
-from lucy_control_supervisor import gazebo_launch as gl
+from lucy_gazebo import launch_description as gl
 import pytest
 
 

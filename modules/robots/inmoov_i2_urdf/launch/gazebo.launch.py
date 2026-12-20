@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-from lucy_control_supervisor.gazebo_launch import gazebo_launch_description
+from lucy_gazebo.launch_description import gazebo_launch_description
 
 
 def generate_launch_description():

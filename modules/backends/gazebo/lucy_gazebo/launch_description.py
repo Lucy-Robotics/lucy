@@ -35,11 +35,11 @@ from lucy_config_generator.definition import generation_source
 from lucy_config_generator.ensure import ensure_generated
 from lucy_config_generator.generated_files import GeneratedFiles
 from lucy_control_supervisor.controllers_spawn import controllers_to_spawn
-from lucy_control_supervisor.gazebo_cameras import camera_compressor
-from lucy_control_supervisor.gazebo_cameras import sim_camera_topics
-from lucy_control_supervisor.gazebo_env import gpu_env_actions
-from lucy_control_supervisor.gazebo_env import gz_plugin_path
-from lucy_control_supervisor.gazebo_env import is_headless
+from lucy_gazebo.cameras import camera_compressor
+from lucy_gazebo.cameras import sim_camera_topics
+from lucy_gazebo.environment import gpu_env_actions
+from lucy_gazebo.environment import gz_plugin_path
+from lucy_gazebo.environment import is_headless
 import yaml
 
 
