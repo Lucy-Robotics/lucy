@@ -1,0 +1,89 @@
+# The default modules and the control panel as one conda package: pixi run prebuilt-package.
+context:
+  # v0.5.0-dev is 0.5.0dev for conda, which sorts before 0.5.0.
+  version: ${{ (load_from_file("../../version.txt") | trim)[1:] | replace("-", "") }}
+
+package:
+  name: lucy
+  version: ${{ version }}
+
+source:
+  path: ../..
+
+build:
+  script: python installer/prebuilt/build_workspace.py
+  # r2r's build script runs against the ROS libraries, which its linker only finds in its own prefix.
+  merge_build_and_host_envs: true
+  files:
+    exclude:
+      # Colcon's bookkeeping for a workspace prefix: ROS finds the packages in a conda prefix without it.
+      - .colcon_install_layout
+      - "**/COLCON_IGNORE"
+      - setup.*
+      - local_setup.*
+      - _local_setup_util_*
+      - share/colcon-core/**
+
+requirements:
+  build:
+    - c-compiler
+    - cxx-compiler
+    - ninja
+    - rust
+    - libclang 22.*
+    - nodejs
+    - yarn
+  host:
+    - python
+    - colcon-common-extensions
+    - cmake <4
+    - setuptools <80
+    - ros2-distro-mutex 0.21.*
+    - ros-jazzy-ros-core
+    - ros-jazzy-robot-state-publisher
+    - ros-jazzy-ros2-control
+    - ros-jazzy-joint-trajectory-controller
+    - ros-jazzy-joint-state-broadcaster
+    - ros-jazzy-joint-state-publisher
+    - ros-jazzy-rmw-zenoh-cpp 0.2.13.*
+    - ros-jazzy-forward-command-controller
+    - ros-jazzy-simulation-interfaces
+    - ros-jazzy-backward-ros
+    - ros-jazzy-xacro
+    - ros-jazzy-ros-gz-interfaces
+    - pyyaml
+    - jinja2
+  run:
+    - python
+    - ros-jazzy-ros-core
+    - ros-jazzy-robot-state-publisher
+    - ros-jazzy-ros2-control
+    - ros-jazzy-joint-trajectory-controller
+    - ros-jazzy-joint-state-broadcaster
+    - ros-jazzy-joint-state-publisher
+    - ros-jazzy-rmw-zenoh-cpp 0.2.13.*
+    - ros-jazzy-forward-command-controller
+    - ros-jazzy-simulation-interfaces
+    - ros-jazzy-backward-ros
+    - ros-jazzy-xacro
+    - ros-jazzy-ros-gz-interfaces
+    - pyyaml
+    - jinja2
+    - if: osx
+      then: ros-jazzy-rmw-cyclonedds-cpp
+
+tests:
+  - package_contents:
+      files:
+        - "**/lib/lucy_api/lucy-api*"
+        - "**/share/lucy/panel/index.html"
+        - "**/share/lucy/installer/modules.json"
+        - "**/share/lucy/.lucy/installed.json"
+  - script:
+      - ros2 launch lucy_bringup lucy.launch.py --show-args
+
+about:
+  homepage: https://github.com/Lucy-Robotics/lucy
+  license: GPL-3.0-only
+  license_file: LICENSE
+  summary: Lucy, an open source robot stack for ROS 2, with its web control panel
