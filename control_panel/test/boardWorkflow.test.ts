@@ -13,8 +13,8 @@ const feedback = (phase: string, progress: number, detail = '') => ({ phase, pro
 
 const statuses = (steps: ReturnType<typeof initialBoardSteps>) => steps.map((step) => `${step.id}:${step.status}`);
 
-test('a flash run lists validate, activate, generate, build and flash', () => {
-    assert.deepEqual(initialBoardSteps('flash').map((step) => step.id), ['validate', 'activate', 'generate', 'build', 'flash']);
+test('a flash run lists validate, activate, generate, build, flash and the health check', () => {
+    assert.deepEqual(initialBoardSteps('flash').map((step) => step.id), ['validate', 'activate', 'generate', 'build', 'flash', 'health']);
 });
 
 test('a build run has no flash step and a save run stops after activate', () => {
@@ -30,13 +30,14 @@ test('moving to a step completes the ones before it', () => {
         'generate:pending',
         'build:pending',
         'flash:pending',
+        'health:pending',
     ]);
 });
 
 test('pipeline phases drive their own step and complete the previous ones', () => {
     let steps = advanceTo(initialBoardSteps('flash'), 'generate');
     steps = applyFeedback(steps, feedback('build', 0.4, 'compiling'));
-    assert.deepEqual(statuses(steps).slice(2), ['generate:done', 'build:running', 'flash:pending']);
+    assert.deepEqual(statuses(steps).slice(2), ['generate:done', 'build:running', 'flash:pending', 'health:pending']);
     assert.equal(steps[3].fraction, 0.4);
     assert.equal(steps[3].detail, 'compiling');
 });
@@ -51,6 +52,8 @@ test('the overall percent never goes down when the pipeline phase changes', () =
         ['build', 0.9],
         ['flash', 0],
         ['flash', 0.5],
+        ['health', 0],
+        ['health', 1],
     ] as const) {
         steps = applyFeedback(steps, feedback(phase, progress));
         seen.push(overallPercent(steps));
@@ -77,7 +80,7 @@ test('finishing completes every step except the skipped ones', () => {
     let steps = advanceTo(initialBoardSteps('flash'), 'generate');
     steps = applyFeedback(steps, feedback('build', 0, 'skip build: no serial_id'));
     const done = finishSteps(steps);
-    assert.deepEqual(statuses(done).slice(2), ['generate:done', 'build:skipped', 'flash:done']);
+    assert.deepEqual(statuses(done).slice(2), ['generate:done', 'build:skipped', 'flash:done', 'health:done']);
     assert.equal(overallPercent(done), 100);
 });
 
@@ -104,5 +107,13 @@ test('a failure marks the running step in error and keeps the earlier ones done'
         'generate:done',
         'build:error',
         'flash:pending',
+        'health:pending',
     ]);
+});
+
+test('the health check phase completes the flash step and shows its own detail', () => {
+    let steps = advanceTo(initialBoardSteps('flash'), 'flash');
+    steps = applyFeedback(steps, feedback('health', 0.5, 'checking rp2040_torso_head'));
+    assert.deepEqual(statuses(steps).slice(4), ['flash:done', 'health:running']);
+    assert.equal(steps[5].detail, 'checking rp2040_torso_head');
 });

@@ -15,15 +15,16 @@ const TITLES: Partial<Record<WorkflowStepId, string>> = {
     generate: 'GENERATE',
     build: 'BUILD',
     flash: 'FLASH',
+    health: 'HEALTH CHECK',
 };
 
 const STEPS_BY_MODE: Record<BoardApplyMode, WorkflowStepId[]> = {
     save: ['validate', 'activate'],
     build: ['validate', 'activate', 'generate', 'build'],
-    flash: ['validate', 'activate', 'generate', 'build', 'flash'],
+    flash: ['validate', 'activate', 'generate', 'build', 'flash', 'health'],
 };
 
-const PIPELINE_PHASES: WorkflowStepId[] = ['generate', 'build', 'flash'];
+const PIPELINE_PHASES: WorkflowStepId[] = ['generate', 'build', 'flash', 'health'];
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 

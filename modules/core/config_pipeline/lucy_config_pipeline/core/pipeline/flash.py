@@ -125,8 +125,7 @@ def run_flash_phase(
                     phase="flash",
                     board=board,
                     cmd=[
-                        "sudo",
-                        "-n",
+                        *picotool_privilege_prefix(serial),
                         "picotool",
                         "load",
                         str(uf2),
@@ -349,10 +348,35 @@ def _wait_for_usb_serial(serial_id: str, timeout_seconds: int) -> bool:
     return False
 
 
+USB_DEVICES = Path("/sys/bus/usb/devices")
+USB_NODES = Path("/dev/bus/usb")
+
+
+def usb_node_writable(serial: str) -> bool:
+    needle = serial.strip().lower()
+    if not needle or not USB_DEVICES.is_dir():
+        return False
+    for device in USB_DEVICES.iterdir():
+        try:
+            if (device / "serial").read_text().strip().lower() != needle:
+                continue
+            bus = int((device / "busnum").read_text())
+            number = int((device / "devnum").read_text())
+        except (OSError, ValueError):
+            continue
+        return os.access(USB_NODES / f"{bus:03d}" / f"{number:03d}", os.W_OK)
+    return False
+
+
+def picotool_privilege_prefix(serial: str) -> list[str]:
+    return [] if usb_node_writable(serial) else ["sudo", "-n"]
+
+
 SUDO_PASSWORD_MARKER = "a password is required"
 SUDO_PASSWORD_HINT = (
-    "picotool needs root and sudo asks for a password: unplug the board, "
-    "plug it back while holding BOOTSEL, then flash again"
+    "picotool cannot open the board without root: install the Lucy udev rules "
+    "(pixi run firmware-setup) and replug the board, or plug it back while "
+    "holding BOOTSEL, then flash again"
 )
 
 

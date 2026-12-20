@@ -12,6 +12,9 @@ from .flash import flash_picotool_timeout_seconds
 from .flash import flash_uptime_wait_seconds
 from .flash import flash_usb_wait_seconds
 from .flash import run_flash_phase
+from .health import boards_to_check
+from .health import check_boards_alive
+from .health import health_wait_seconds
 from .models import PipelinePaths
 from .render_phase import render_outputs
 from .request import PipelineAbort
@@ -37,6 +40,7 @@ def run_pipeline(
     wait_uptime: Callable[[str, float], bool] | None,
     build_timeout_seconds: int,
     log_error: Callable[[str], None],
+    wait_board_alive: Callable[[str, float], bool] | None = None,
 ) -> PipelineResult:
     result = PipelineResult(config_name=config_store.get_active_name())
     mega_flash_locks = ExitStack()
@@ -49,6 +53,7 @@ def run_pipeline(
             progress=progress,
             reload=reload,
             wait_uptime=wait_uptime,
+            wait_board_alive=wait_board_alive,
             build_timeout_seconds=build_timeout_seconds,
             log_error=log_error,
             locks=mega_flash_locks,
@@ -75,6 +80,7 @@ def _run(
     progress: Callable[..., None],
     reload: Callable[[], tuple[bool, str]] | None,
     wait_uptime: Callable[[str, float], bool] | None,
+    wait_board_alive: Callable[[str, float], bool] | None,
     build_timeout_seconds: int,
     log_error: Callable[[str], None],
     locks: ExitStack,
@@ -198,6 +204,20 @@ def _run(
         ok, reload_msg = reload()
         if not ok:
             raise PipelineAbort(reload_msg, format_error_lines([reload_msg]))
+        if wait_board_alive is not None:
+            unhealthy = check_boards_alive(
+                boards_to_check(data, result.boards_flashed),
+                wait_alive=wait_board_alive,
+                timeout_seconds=health_wait_seconds(),
+                feedback=progress,
+            )
+            if unhealthy:
+                raise PipelineAbort(
+                    "board health check failed",
+                    format_error_lines(
+                        [f"no telemetry from boards: {', '.join(sorted(unhealthy))}"]
+                    ),
+                )
 
     result.success = True
     if build_failed_boards:

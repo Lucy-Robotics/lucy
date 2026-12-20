@@ -39,6 +39,7 @@ def test_run_flash_phase_skips_board_without_serial(
 
     monkeypatch.setattr(pipeline_flash, "_run_command", fake_run_command)
     monkeypatch.setattr(pipeline_flash, "_wait_for_usb_serial", lambda *_a, **_k: True)
+    monkeypatch.setattr(pipeline_flash, "usb_node_writable", lambda _serial: False)
 
     failed, flashed = pipeline_flash.run_flash_phase(
         data=_sample_data(),

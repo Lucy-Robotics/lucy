@@ -78,10 +78,54 @@ def test_board_already_running_is_flashed_by_serial_with_picotool(
 ):
     tmp_path, commands = setup
     _running(monkeypatch, [SERIAL])
+    monkeypatch.setattr(pipeline_flash, "usb_node_writable", lambda _serial: False)
     (failed, flashed), _ = _flash(tmp_path)
     assert flashed == ["rp2040_torso_head"]
     assert commands[0][:4] == ["sudo", "-n", "picotool", "load"]
     assert SERIAL in commands[0]
+
+
+def test_a_board_whose_usb_node_is_writable_is_flashed_without_sudo(
+    setup, monkeypatch: pytest.MonkeyPatch
+):
+    tmp_path, commands = setup
+    _running(monkeypatch, [SERIAL])
+    monkeypatch.setattr(pipeline_flash, "usb_node_writable", lambda _serial: True)
+    _flash(tmp_path)
+    assert commands[0][:2] == ["picotool", "load"]
+    assert "sudo" not in commands[0]
+
+
+def _fake_usb(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: int) -> None:
+    devices = tmp_path / "sys"
+    nodes = tmp_path / "dev"
+    device = devices / "7-1.4"
+    device.mkdir(parents=True)
+    (device / "serial").write_text("LUCYABC\n")
+    (device / "busnum").write_text("7\n")
+    (device / "devnum").write_text("98\n")
+    node = nodes / "007" / "098"
+    node.parent.mkdir(parents=True)
+    node.write_text("")
+    node.chmod(mode)
+    monkeypatch.setattr(pipeline_flash, "USB_DEVICES", devices)
+    monkeypatch.setattr(pipeline_flash, "USB_NODES", nodes)
+
+
+def test_usb_node_writable_reads_the_node_of_the_board_with_that_serial(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    _fake_usb(tmp_path, monkeypatch, 0o666)
+    assert pipeline_flash.usb_node_writable("lucyabc") is True
+    assert pipeline_flash.usb_node_writable("other") is False
+    assert pipeline_flash.usb_node_writable("") is False
+
+
+def test_usb_node_not_writable_when_the_node_is_read_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    _fake_usb(tmp_path, monkeypatch, 0o444)
+    assert pipeline_flash.usb_node_writable("LUCYABC") is False
 
 
 def test_a_servo2040_board_is_not_held_to_the_micro_ros_uptime_check(

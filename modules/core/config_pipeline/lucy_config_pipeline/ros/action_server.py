@@ -13,6 +13,7 @@ from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.node import Node
 from std_srvs.srv import Trigger
 
+from .board_alive import make_wait_board_alive
 from .pipeline_msgs import feedback_publisher
 from .pipeline_msgs import request_from_goal
 from .pipeline_msgs import result_to_msg
@@ -88,6 +89,7 @@ class PipelineActionServer(Node):
                     cancelled=lambda: goal_handle.is_cancel_requested,
                 ),
                 wait_uptime=make_wait_uptime(self),
+                wait_board_alive=make_wait_board_alive(self),
                 build_timeout_seconds=self._BUILD_TIMEOUT_SECONDS,
                 log_error=self.get_logger().error,
             )
