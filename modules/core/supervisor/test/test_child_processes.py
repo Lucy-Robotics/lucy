@@ -94,6 +94,9 @@ def test_bridges_stop_after_the_stack_has_drained():
             order.append((self.name, list(sleeps)))
             super().terminate()
 
+        def send_signal(self, _sig):
+            self.terminate()
+
     r.children = [
         _ManagedProc("cm", Ordered("cm"), "cm"),
         _ManagedProc("mcu", Ordered("mcu"), "bridge"),
