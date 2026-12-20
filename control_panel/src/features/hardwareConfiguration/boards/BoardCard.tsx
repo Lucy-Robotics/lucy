@@ -120,7 +120,7 @@ export const BoardCard: React.FC<Props> = ({ board, editor, sensorsView, detecte
                 ))}
                 {sensorsView}
                 <BoardRowsTable doc={doc} board={board} disabled={busy} onEdit={editor.edit} />
-                <ServoSetupWizard doc={doc} board={board} onEdit={editor.edit} urdfLimits={urdfLimits} />
+                <ServoSetupWizard doc={doc} board={board} onEdit={editor.edit} urdfLimits={urdfLimits} appliedDoc={editor.appliedDoc} />
                 <Space wrap>
                     <Button disabled={!canBuild || !editor.dirty} onClick={() => editor.apply(board.id, 'save')}>
                         Save and activate

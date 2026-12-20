@@ -12,9 +12,11 @@ import { DegreeField } from './DegreeField.tsx';
 import { commandServoAngle } from './servoJog.ts';
 import {
     clampToWindow,
+    fitToReach,
     jogDurationMs,
     mappingOf,
     MIN_SPAN_DEG,
+    offsetDegOf,
     reachOf,
     setupBlockers,
     setupChoices,
@@ -24,7 +26,9 @@ import {
     withMarks,
     withMax,
     withMin,
+    withOffsetDeg,
     withRest,
+    withScale,
     type SetupState,
     type UrdfLimit,
 } from './servoSetupModel.ts';
@@ -36,9 +40,12 @@ interface Props {
     board: BoardInfo;
     onEdit: (next: HardwareDoc) => void;
     urdfLimits: Map<string, UrdfLimit>;
+    appliedDoc: HardwareDoc | null;
 }
 
-export const ServoSetupWizard: React.FC<Props> = ({ doc, board, onEdit, urdfLimits }) => {
+const hasRow = (doc: HardwareDoc, id: string) => (doc.actuators ?? []).some((candidate) => candidate.id === id);
+
+export const ServoSetupWizard: React.FC<Props> = ({ doc, board, onEdit, urdfLimits, appliedDoc }) => {
     const rows = boardRows(doc, board.id);
     const [rowId, setRowId] = useState<string | null>(null);
     const [setup, setSetup] = useState<SetupState | null>(null);
@@ -49,13 +56,17 @@ export const ServoSetupWizard: React.FC<Props> = ({ doc, board, onEdit, urdfLimi
     useEffect(() => () => releaseOwnControl(ControlModeHandler.getInstance()), []);
 
     const urdfJointOf = (id: string) => String(actuatorNamed(doc, id).urdf_joint ?? id);
-    const reachFor = (id: string) => reachOf(doc, id, urdfLimits.get(urdfJointOf(id)));
+    const reachIn = (source: HardwareDoc, id: string) => reachOf(source, id, urdfLimits.get(urdfJointOf(id)));
 
     const row = rows.find((candidate) => candidate.id === rowId) ?? null;
-    const reach = row ? reachFor(row.id) : null;
-    const blockers = row ? [...setupBlockers(doc, row.id), ...(reach ? [] : [NO_REACH])] : [];
+    const reach = row ? reachIn(doc, row.id) : null;
+    const blockers = row ? setupBlockers(doc, row.id) : [];
     const urdfJoint = row ? urdfJointOf(row.id) : '';
     const direction = row ? (actuatorNamed(doc, row.id).direction === -1 ? -1 : 1) : 1;
+    const running = appliedDoc && row && hasRow(appliedDoc, row.id) ? appliedDoc : doc;
+    const mappingPending = row
+        ? JSON.stringify(mappingOf(running, row.id)) !== JSON.stringify(mappingOf(doc, row.id))
+        : false;
 
     const change = (next: SetupState) => {
         setSetup(next);
@@ -64,26 +75,52 @@ export const ServoSetupWizard: React.FC<Props> = ({ doc, board, onEdit, urdfLimi
     };
 
     const choose = (id: string) => {
-        const available = reachFor(id);
+        const available = reachIn(doc, id);
         setRowId(id);
         setSetup(available ? startSetup(doc, id, available) : null);
         setMessage('');
         setSaved(false);
     };
 
+    const editMapping = (next: HardwareDoc) => {
+        if (!row) return;
+        onEdit(next);
+        const available = reachIn(next, row.id);
+        setSetup(available ? (setup ? fitToReach(setup, available) : startSetup(next, row.id, available)) : null);
+        setSaved(false);
+        setMessage('');
+    };
+
+    const tryMapping = (build: () => HardwareDoc) => {
+        try {
+            editMapping(build());
+        } catch (error) {
+            setMessage((error as Error).message);
+        }
+    };
+
     const moveTo = async (target: number) => {
-        if (!setup) return;
-        const goal = clampToWindow(target, setup);
+        if (!setup || !row) return;
+        const runningReach = reachIn(running, row.id);
+        if (!runningReach) {
+            setMessage(NO_REACH);
+            return;
+        }
+        const goal = clampToWindow(clampToWindow(target, setup), { min: runningReach.low, max: runningReach.high });
         const refusal = await ensureControl(ControlModeHandler.getInstance());
         if (refusal) {
             setMessage(refusal);
             return;
         }
-        if (!commandServoAngle(urdfJoint, goal, jogDurationMs(setup.position, goal), mappingOf(doc, rowId ?? ''))) {
+        if (!commandServoAngle(urdfJoint, goal, jogDurationMs(setup.position, goal), mappingOf(running, row.id))) {
             setMessage(`${urdfJoint} is not driven by the running controllers: build, flash and reload first.`);
             return;
         }
-        setMessage('');
+        setMessage(
+            goal === clampToWindow(target, setup)
+                ? ''
+                : `The running config only allows ${runningReach.low}° to ${runningReach.high}° for this joint: build and flash to use the new offset and scale.`,
+        );
         setSetup({ ...setup, position: goal });
     };
 
@@ -118,6 +155,48 @@ export const ServoSetupWizard: React.FC<Props> = ({ doc, board, onEdit, urdfLimi
                 {blockers.map((problem) => (
                     <Alert key={problem} type="warning" showIcon message={problem} />
                 ))}
+                {row && blockers.length === 0 && (
+                    <Space wrap size="large">
+                        <label>
+                            Offset{' '}
+                            <DegreeField
+                                label="Offset"
+                                value={offsetDegOf(doc, row.id)}
+                                min={-360}
+                                max={360}
+                                step={0.5}
+                                onCommit={(value) => tryMapping(() => withOffsetDeg(doc, row.id, value))}
+                            />
+                        </label>
+                        <label>
+                            Scale{' '}
+                            <DegreeField
+                                label="Scale"
+                                suffix=""
+                                value={mappingOf(doc, row.id).scale}
+                                min={0.01}
+                                max={10}
+                                step={0.05}
+                                onCommit={(value) => tryMapping(() => withScale(doc, row.id, value))}
+                            />
+                        </label>
+                        <label>
+                            Reverse direction{' '}
+                            <Switch
+                                checked={direction === -1}
+                                onChange={(reversed) => editMapping(withDirection(doc, row.id, reversed ? -1 : 1))}
+                            />
+                        </label>
+                    </Space>
+                )}
+                {mappingPending && (
+                    <Alert
+                        type="info"
+                        showIcon
+                        message="Offset, scale and direction reach the robot after Build and flash. Until then the servo moves with the running values."
+                    />
+                )}
+                {row && blockers.length === 0 && !reach && <Alert type="warning" showIcon message={NO_REACH} />}
                 {row && setup && reach && blockers.length === 0 && (
                     <>
                         <Typography.Text type="secondary">
@@ -172,13 +251,6 @@ export const ServoSetupWizard: React.FC<Props> = ({ doc, board, onEdit, urdfLimi
                             >
                                 Use the current position as rest
                             </Button>
-                            <label>
-                                Reverse direction{' '}
-                                <Switch
-                                    checked={direction === -1}
-                                    onChange={(reversed) => onEdit(withDirection(doc, row.id, reversed ? -1 : 1))}
-                                />
-                            </label>
                         </Space>
                         <Button type="primary" onClick={save}>
                             Use this range

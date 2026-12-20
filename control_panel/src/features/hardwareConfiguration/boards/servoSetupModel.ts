@@ -134,6 +134,30 @@ export function withDirection(doc: HardwareDoc, rowId: string, direction: 1 | -1
     return next;
 }
 
+export function offsetDegOf(doc: HardwareDoc, rowId: string): number {
+    return round(toDeg(mappingOf(doc, rowId).offsetRad));
+}
+
+export function withOffsetDeg(doc: HardwareDoc, rowId: string, deg: number): HardwareDoc {
+    if (!Number.isFinite(deg)) throw new Error('The offset must be a number of degrees');
+    const next = structuredClone(doc);
+    actuatorNamed(next, rowId).offset = toRad(deg);
+    return next;
+}
+
+export function withScale(doc: HardwareDoc, rowId: string, scale: number): HardwareDoc {
+    if (!Number.isFinite(scale) || scale <= 0) throw new Error('The scale must be a number above zero');
+    const next = structuredClone(doc);
+    actuatorNamed(next, rowId).scale = scale;
+    return next;
+}
+
+export function fitToReach(state: SetupState, reach: Reach): SetupState {
+    const min = round(clamp(state.min, reach.low, reach.high - MIN_SPAN_DEG));
+    const max = round(clamp(state.max, min + MIN_SPAN_DEG, reach.high));
+    return keepInside({ ...state, min, max });
+}
+
 export function setupChoices(rows: BoardRow[]): BoardRow[] {
     return rows.filter((row) => row.enabled);
 }

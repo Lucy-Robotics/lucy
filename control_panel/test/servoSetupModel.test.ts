@@ -5,7 +5,9 @@ import {
     clampToWindow,
     initialRestDeg,
     jogDurationMs,
+    fitToReach,
     mappingOf,
+    offsetDegOf,
     reachOf,
     setupBlockers,
     setupChoices,
@@ -14,7 +16,9 @@ import {
     withMarks,
     withMax,
     withMin,
+    withOffsetDeg,
     withRest,
+    withScale,
 } from '../src/features/hardwareConfiguration/boards/servoSetupModel.ts';
 
 const doc = (): HardwareDoc => ({
@@ -166,6 +170,35 @@ test('the setup stays inside the reach and the rest moves into it', () => {
     const state = startSetup(withMapping({}), 'neck', reach);
     assert.equal(withMin(state, 0, reach).min, 70);
     assert.equal(withMax(state, 270, reach).max, 110);
+});
+
+test('the offset is typed in degrees and stored in radians without touching the input', () => {
+    const original = withMapping({});
+    const next = withOffsetDeg(original, 'neck', 45);
+    near(next.actuators?.[0].offset as number, Math.PI / 4);
+    assert.equal(offsetDegOf(next, 'neck'), 45);
+    assert.equal(offsetDegOf(original, 'neck'), 90);
+    assert.throws(() => withOffsetDeg(original, 'neck', Number.NaN), /offset/);
+});
+
+test('the scale must be above zero', () => {
+    assert.equal(withScale(doc(), 'neck', 0.5).actuators?.[0].scale, 0.5);
+    assert.throws(() => withScale(doc(), 'neck', 0), /scale/);
+    assert.throws(() => withScale(doc(), 'neck', -1), /scale/);
+});
+
+test('a new offset moves the reach, and the setup is refitted inside it', () => {
+    const before = withMapping({});
+    const after = withOffsetDeg(before, 'neck', 120);
+    const reach = reachOf(after, 'neck', NECK_URDF);
+    assert.deepEqual(reach, { low: 100, high: 140 });
+    const state = fitToReach(startSetup(before, 'neck', { low: 70, high: 110 }), reach!);
+    assert.deepEqual([state.min, state.max], [100, 110]);
+    assert.ok(state.rest >= 100 && state.rest <= 110);
+});
+
+test('a smaller scale widens the reach for the same model limit', () => {
+    assert.deepEqual(reachOf(withMapping({ scale: 0.5 }), 'neck', NECK_URDF), { low: 50, high: 130 });
 });
 
 test('the mapping of a row defaults to no offset, direction 1 and scale 1', () => {

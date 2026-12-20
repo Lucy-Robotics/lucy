@@ -35,6 +35,7 @@ const torso = (): HardwareDoc => ({
 
 const editorFor = (doc: HardwareDoc, overrides: Partial<BoardsEditor> = {}): BoardsEditor => ({
     doc,
+    appliedDoc: doc,
     configName: 'inmoov_i2',
     loadError: '',
     dirty: false,

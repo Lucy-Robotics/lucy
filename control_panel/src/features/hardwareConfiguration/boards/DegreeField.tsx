@@ -12,9 +12,11 @@ interface Props {
     min: number;
     max: number;
     onCommit: (value: number) => void;
+    suffix?: string;
+    step?: number;
 }
 
-export const DegreeField: React.FC<Props> = ({ label, value, min, max, onCommit }) => {
+export const DegreeField: React.FC<Props> = ({ label, value, min, max, onCommit, suffix = '°', step = 1 }) => {
     const [draft, setDraft] = useState<number | null>(value);
 
     useEffect(() => setDraft(value), [value]);
@@ -32,9 +34,9 @@ export const DegreeField: React.FC<Props> = ({ label, value, min, max, onCommit 
             style={{ width: 92 }}
             min={min}
             max={max}
-            step={1}
+            step={step}
             value={draft}
-            suffix="°"
+            suffix={suffix || undefined}
             onChange={setDraft}
             onBlur={commit}
             onPressEnter={commit}
