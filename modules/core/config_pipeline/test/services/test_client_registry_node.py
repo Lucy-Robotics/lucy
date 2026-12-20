@@ -173,17 +173,17 @@ def _control(node, client_id, acquire):
     )
 
 
-MOTORS_ON_J0_J1 = (
+MODELS_ON_J0_J1 = (
     "actuators:\n"
-    "  - {id: a, urdf_joint: j0, motor: sts3215/12v_345}\n"
-    "  - {id: b, urdf_joint: j1, motor: sts3215/12v_345}\n"
+    "  - {id: a, urdf_joint: j0, model: sts3215/12v_345}\n"
+    "  - {id: b, urdf_joint: j1, model: sts3215/12v_345}\n"
     "  - {id: c, urdf_joint: j2}\n"
 )
 
 
 @pytest.fixture
 def powered_node(rclpy_init_shutdown):
-    n = ClientRegistryNode(read_active_config=lambda: MOTORS_ON_J0_J1)
+    n = ClientRegistryNode(read_active_config=lambda: MODELS_ON_J0_J1)
     yield n
     n.destroy_node()
 
@@ -220,12 +220,14 @@ class TestServoPower:
 
         assert node._active_client == ""
 
-    def test_without_motor_specs_any_voltage_counts_as_powered(self, node):
+    def test_without_actuator_specs_any_voltage_counts_as_powered(self, node):
         _supply(node, 4.0, 12.0)
 
         assert _control(node, "cp_1", True).active_client == "cp_1"
 
-    def test_every_servo_at_zero_volts_releases_control_without_motor_specs(self, node):
+    def test_every_servo_at_zero_volts_releases_control_without_actuator_specs(
+        self, node
+    ):
         _supply(node, 12.2, 12.2)
         _control(node, "cp_1", True)
 
@@ -234,7 +236,7 @@ class TestServoPower:
         assert node._active_client == ""
         assert node._blocked_reason == NO_SERVO_POWER
 
-    def test_one_silent_servo_alone_keeps_control_without_motor_specs(self, node):
+    def test_one_silent_servo_alone_keeps_control_without_actuator_specs(self, node):
         _supply(node, 12.2, 12.2)
         _control(node, "cp_1", True)
 

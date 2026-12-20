@@ -9,7 +9,7 @@ import shutil
 from lucy_calibration.seeding import with_meta
 from lucy_config_generator.definition import DEFINITION_KEY
 from lucy_config_generator.definition import META_KEY
-from lucy_config_generator.definition import with_motors_of
+from lucy_config_generator.definition import with_actuator_models_of
 from lucy_config_generator.root_blocks import read_root_block
 from lucy_config_generator.root_blocks import strip_root_block
 import yaml
@@ -35,18 +35,18 @@ class ConfigStorePresetsMixin:
         path = self._named_path(config_name)
         if not path.is_file():
             raise FileNotFoundError(path)
-        return self._with_motors(path.read_text(encoding="utf-8"))
+        return self._with_actuator_models(path.read_text(encoding="utf-8"))
 
     def read_active_yaml(self) -> str:
         if not self.active_yaml.is_file():
             raise FileNotFoundError(self.active_yaml)
-        return self._with_motors(self.active_yaml.read_text(encoding="utf-8"))
+        return self._with_actuator_models(self.active_yaml.read_text(encoding="utf-8"))
 
-    def _with_motors(self, text: str) -> str:
+    def _with_actuator_models(self, text: str) -> str:
         default = self._named_path("default")
         if not default.is_file():
             return text
-        return with_motors_of(default.read_text(encoding="utf-8"), text)
+        return with_actuator_models_of(default.read_text(encoding="utf-8"), text)
 
     def write_named_yaml(self, config_name: str, config_yaml: str) -> Path:
         self.ensure_layout()

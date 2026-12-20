@@ -85,7 +85,7 @@ def test_a_changed_definition_reseeds_and_backs_up(tmp_path):
     assert default.startswith(changed)
 
 
-def test_declaring_a_motor_keeps_the_calibration(tmp_path):
+def test_declaring_an_actuator_model_keeps_the_calibration(tmp_path):
     config_dir = tmp_path / "hardware"
     seed_config_dir(config_dir, definition_file(package_root(tmp_path)), "r")
     active = config_dir / "active.yaml"
@@ -94,14 +94,14 @@ def test_declaring_a_motor_keeps_the_calibration(tmp_path):
     )
     active.write_text(calibrated, encoding="utf-8")
 
-    root = package_root(tmp_path, DEFINITION + "    motor: m/1\n")
+    root = package_root(tmp_path, DEFINITION + "    model: m/1\n")
     assert not seed_config_dir(config_dir, definition_file(root), "r")
     assert active.read_text(encoding="utf-8") == calibrated
     assert not (config_dir / "backups").exists()
     (actuator,) = yaml.safe_load(ConfigStore(config_dir).read_active_yaml())[
         "actuators"
     ]
-    assert (actuator["offset"], actuator["motor"]) == (0.5, "m/1")
+    assert (actuator["offset"], actuator["model"]) == (0.5, "m/1")
 
 
 def test_seed_restores_a_deleted_default_preset(tmp_path):

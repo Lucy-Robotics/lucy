@@ -25,8 +25,8 @@
           <param name="bus_id">{{ j.bus_id }}</param>
 {% endif %}
           <param name="servo_type">{{ j.servo_type | replace('"', '') }}</param>
-{% if j.motor %}
-          <param name="motor">{{ j.motor }}</param>
+{% if j.model %}
+          <param name="actuator_model">{{ j.model }}</param>
 {% endif %}
           <param name="offset">{{ j.offset }}</param>
           <param name="direction">{{ j.direction }}</param>

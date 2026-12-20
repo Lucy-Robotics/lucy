@@ -123,7 +123,7 @@ The pipeline never writes to the robot package. Three places, three roles:
 
 | Role | Where | Content |
 |------|-------|---------|
-| **Definition** (read-only, versioned) | robot package `config/robot_definition.yaml` | boards, actuators, pins, servo types, motors, cameras, firmware, `generated_files`. **No** physical limits (`offset`, `limit_min`, `limit_max`, `default`) |
+| **Definition** (read-only, versioned) | robot package `config/robot_definition.yaml` | boards, actuators, pins, servo types, actuator models, cameras, firmware, `generated_files`. **No** physical limits (`offset`, `limit_min`, `limit_max`, `default`) |
 | **Source of truth** (user data, back it up) | `<data>/robots/<robot_package>/hardware/` | `active.yaml` (definition + calibration + `definition:` and `meta:` blocks), `configs/`, `backups/`, `adapter_bindings.yaml`, `.calibration_session.yaml` |
 | **Derived** (safe to delete) | `<cache>/robots/<robot_package>/` | `generated/`: `<robot>_ros2_control.xacro`, `controllers.yaml`, `joint_limits.yaml`, `gazebo.xacro`, `gazebo_bridge.yaml`, `.stamp`; `firmware/`: per-board config |
 
@@ -136,7 +136,7 @@ for every node it starts. The resolution lives in `lucy_config_generator.data_di
 - **Seeding**: when `active.yaml` is missing, it is written from the robot definition, stamped
   `definition: {package, hash}`. `configs/default.yaml` always follows the definition. When the
   definition changes (its hash no longer matches), `active.yaml` is backed up to `backups/` and
-  reseeded, without merging: recalibrate. The motors (`motor:`) are the exception: they are always
+  reseeded, without merging: recalibrate. The actuator models (`model:`) are the exception: they are always
   read from the definition, so declaring another one keeps the calibration.
 - **Every launch** (`lucy.launch.py`, the robots' `control` / `gazebo` launches) calls
   `ensure_generated()`: it regenerates `<cache>/.../generated/` only when `active.yaml` (minus
