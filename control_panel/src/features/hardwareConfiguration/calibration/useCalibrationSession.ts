@@ -111,7 +111,7 @@ export function useCalibrationSession(robotPackage: string) {
     return {
         status,
         supported,
-        busy,
+        busy: busy || !isConnected,
         error,
         activated,
         activation,

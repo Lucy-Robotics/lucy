@@ -3,4 +3,13 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-export { default } from '../features/hardwareConfiguration/ConfigurationTabs.tsx';
+import { RosConnectionGate } from '../Components/RosConnectionGate.tsx';
+import ConfigurationTabs from '../features/hardwareConfiguration/ConfigurationTabs.tsx';
+
+const Configuration = () => (
+    <RosConnectionGate>
+        <ConfigurationTabs />
+    </RosConnectionGate>
+);
+
+export default Configuration;

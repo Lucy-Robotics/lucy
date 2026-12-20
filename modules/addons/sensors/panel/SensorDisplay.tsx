@@ -5,10 +5,9 @@
 
 import React, { useMemo, useState } from 'react';
 import { Alert, Col, Row, Select, Typography } from 'antd';
-import { RosConnectionAlert } from '@panel/Components/RosConnectionAlert.tsx';
+import { RosConnectionGate } from '@panel/Components/RosConnectionGate.tsx';
 import { FloatGraph } from './FloatGraph.tsx';
 import { useActiveHardwareRos } from '@panel/contexts/ActiveHardwareRosContext.tsx';
-import { useRosConnection } from '@panel/hooks/useRosConnection.hook.ts';
 import { useSensorSources } from './useSensorSources.ts';
 import {
     fonts,
@@ -17,10 +16,9 @@ import {
 const { Option } = Select;
 const { Text } = Typography;
 
-const SensorDisplay: React.FC = () => {
+const SensorMonitor: React.FC = () => {
     const [selectedSensorIds, setSelectedSensorIds] = useState<string[]>([]);
     const sensorSources = useSensorSources();
-    const { isConnected } = useRosConnection();
     const { activeHardwareDoc, activeHardwareLoading, activeHardwareError } = useActiveHardwareRos();
 
     const selectedSources = useMemo(
@@ -43,9 +41,6 @@ const SensorDisplay: React.FC = () => {
                 boxSizing: 'border-box',
             }}
         >
-
-            <RosConnectionAlert message="Connect to the ROS bridge to stream live sensor data." />
-
             {activeHardwareLoading ? (
                 <Alert
                     type="info"
@@ -64,7 +59,7 @@ const SensorDisplay: React.FC = () => {
                 />
             ) : null}
 
-            {!activeHardwareLoading && isConnected && activeHardwareDoc && sensorSources.length === 0 ? (
+            {!activeHardwareLoading && activeHardwareDoc && sensorSources.length === 0 ? (
                 <Alert
                     type="info"
                     showIcon
@@ -129,5 +124,11 @@ const SensorDisplay: React.FC = () => {
         </div>
     );
 };
+
+const SensorDisplay: React.FC = () => (
+    <RosConnectionGate>
+        <SensorMonitor />
+    </RosConnectionGate>
+);
 
 export default SensorDisplay;
