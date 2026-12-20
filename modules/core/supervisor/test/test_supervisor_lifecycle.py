@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
+import signal
 from types import SimpleNamespace
 
 from fakes import FakeRunner
@@ -30,6 +31,13 @@ def test_cleanup_files_removes_the_state_file_and_ready_marker(make_node):
     h.node.cleanup_files()
     assert not h.state_path.exists()
     assert not h.node.ready_file.exists()
+
+
+@pytest.fixture(autouse=True)
+def sigint_handler():
+    handler = signal.getsignal(signal.SIGINT)
+    yield handler
+    signal.signal(signal.SIGINT, handler)
 
 
 class Recorder:
@@ -83,6 +91,21 @@ def test_ctrl_c_stops_the_children_and_removes_the_state_file(monkeypatch):
         "destroy",
         "rclpy shutdown",
     ]
+
+
+def test_a_second_ctrl_c_does_not_cut_the_cleanup_short(monkeypatch):
+    recorder = Recorder(KeyboardInterrupt)
+    patch_main(monkeypatch, recorder, ok=True)
+    node = recorder.node()
+
+    def terminate():
+        signal.raise_signal(signal.SIGINT)
+        recorder.calls.append("terminate")
+
+    node._terminate_children = terminate
+    monkeypatch.setattr(supervisor_node, "ControlSupervisorNode", lambda: node)
+    supervisor_node.main()
+    assert "terminate" in recorder.calls
 
 
 def test_a_crash_still_cleans_up_without_a_second_rclpy_shutdown(monkeypatch):
