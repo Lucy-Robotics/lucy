@@ -15,6 +15,7 @@ import {
     markPosition,
     marksComplete,
     setupBlockers,
+    setupChoices,
     startSetup,
     travelOf,
     widenReach,
@@ -104,9 +105,10 @@ export const ServoSetupWizard: React.FC<Props> = ({ doc, board, onEdit }) => {
                     placeholder="Choose the joint to set up"
                     value={rowId ?? undefined}
                     style={{ width: 320 }}
-                    options={rows.map((candidate) => ({
+                    notFoundContent="No enabled servo: enable one in the table above"
+                    options={setupChoices(rows).map((candidate) => ({
                         value: candidate.id,
-                        label: `${candidate.id}${candidate.enabled ? '' : ' (disabled)'}`,
+                        label: candidate.id,
                     }))}
                     onChange={choose}
                 />

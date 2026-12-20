@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { actuatorNamed, type HardwareDoc } from './boardsModel.ts';
+import { actuatorNamed, type BoardRow, type HardwareDoc } from './boardsModel.ts';
 
 export const TRAVEL_DEG: Record<string, number> = { '180': 180, '270': 270, '300': 300 };
 export const INITIAL_REACH_DEG = 30;
@@ -104,6 +104,10 @@ export function withDirection(doc: HardwareDoc, rowId: string, direction: 1 | -1
     const next = structuredClone(doc);
     actuatorNamed(next, rowId).direction = direction;
     return next;
+}
+
+export function setupChoices(rows: BoardRow[]): BoardRow[] {
+    return rows.filter((row) => row.enabled);
 }
 
 export function setupBlockers(doc: HardwareDoc, rowId: string): string[] {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { HardwareDoc } from '../src/features/hardwareConfiguration/boards/boardsModel.ts';
+import type { BoardRow, HardwareDoc } from '../src/features/hardwareConfiguration/boards/boardsModel.ts';
 import {
     clampToWindow,
     initialRestDeg,
@@ -9,6 +9,7 @@ import {
     markPosition,
     marksComplete,
     setupBlockers,
+    setupChoices,
     startSetup,
     widenReach,
     withDirection,
@@ -95,6 +96,16 @@ test('inverted marks are refused', () => {
 
 test('the direction is stored as 1 or -1', () => {
     assert.equal(withDirection(doc(), 'neck', -1).actuators?.[0].direction, -1);
+});
+
+test('only enabled servos are offered for setup', () => {
+    const rows = [
+        { id: 'neck', enabled: true },
+        { id: 'jaw', enabled: false },
+        { id: 'roll', enabled: true },
+    ] as BoardRow[];
+    assert.deepEqual(setupChoices(rows).map((row) => row.id), ['neck', 'roll']);
+    assert.deepEqual(setupChoices([{ id: 'jaw', enabled: false }] as BoardRow[]), []);
 });
 
 test('a disabled row cannot be moved and says how to fix it', () => {
