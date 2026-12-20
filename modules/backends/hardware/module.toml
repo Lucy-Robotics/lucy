@@ -21,6 +21,8 @@ firmware-flash = { cmd = "python modules/backends/hardware/scripts/firmware_flas
 # Arduino Mega boards: `pixi run firmware-flash-mega mega_right [--robot pkg] [--port dev] [--build-only]`.
 # Needs host avr-gcc + avrdude (not on conda-forge).
 firmware-flash-mega = { cmd = "python modules/backends/hardware/scripts/firmware_flash_mega.py", depends-on = ["firmware-setup"] }
+# Servo2040 boards with `buses`: `pixi run firmware-build-servo2040 rp2040_torso_head [--robot pkg]`, builds a .uf2, never flashes.
+firmware-build-servo2040 = { cmd = "python modules/backends/hardware/scripts/firmware_build_servo2040.py", depends-on = ["firmware-setup"] }
 # No Cargo workspace: cargo test/clean walk each crate and firmware package.
 firmware-clean = "python modules/backends/hardware/scripts/firmware_cargo_each.py clean"
 firmware-test = { cmd = "python modules/backends/hardware/scripts/firmware_cargo_each.py test", depends-on = ["firmware-setup"] }

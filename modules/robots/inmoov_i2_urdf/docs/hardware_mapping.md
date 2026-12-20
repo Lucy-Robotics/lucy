@@ -47,6 +47,14 @@ actuators:
 - Validation rejects an unknown bus or channel, two PCA9685 on one address, and two enabled actuators on the same channel. The code is `lucy_config_generator.buses`.
 - A board with `buses` gets a Rust table file `config_<board_id>.rs` instead of the C one: `JOINTS_CONFIG` for every actuator, `PWM_SERVOS`, `PCA_BUSES` and `PCA_SERVOS` for the enabled ones only, so a disabled servo is never driven. Servo pulses default to 500..2500 us, overridable per actuator with `pulse_min_us` and `pulse_max_us`. The Servo2040 I2C pins default to GPIO 20 and 21 (check them against the board schematic before the first flash).
 
+### Building a Servo2040 board
+
+`pixi run firmware-build-servo2040 <board_id>` generates the tables of that board from `active.yaml`, builds the rp2040 firmware with the `servo2040` feature and writes `firmwares/rp2040/target/lucy/<board_id>.uf2`. It never flashes: hold BOOTSEL while plugging the board in and copy the file to the `RPI-RP2` drive. The board's `serial_id` becomes its USB serial number, which `mcu-bridge` uses to tell the three boards apart.
+
+- The firmware drives internal pads 1 to 16 (GPIO 0 to 15) with hardware PWM. Pads 17 and 18 (GPIO 16 and 17) share PWM slices with pads 1 and 2 and are not driven yet: keep those rows disabled or put them on the PCA9685.
+- At most one PCA9685 per board, on the Servo2040 I2C pins (GPIO 20 and 21). The chip is connected at runtime and retried every second; nothing is driven on it until it answers.
+- Servo positions are open loop: `joint_states` echo the commanded angle.
+
 ## Hardware angle limits (`servo_*_deg`)
 
 `servo_min_deg`, `servo_max_deg`, and `servo_default_deg` are **servo-frame degrees**: the angle the motor actually sees, before any URDF visualization convention. They bound electrical/mechanical travel in firmware and in **LucySystemHardware** after the URDF→servo mapping.

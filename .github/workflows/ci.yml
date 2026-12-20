@@ -297,6 +297,14 @@ jobs:
       - name: rp2040 build
         working-directory: modules/backends/hardware/firmwares/rp2040
         run: cargo build --release
+      - name: rp2040 servo2040 profile (clippy and build)
+        working-directory: modules/backends/hardware/firmwares/rp2040
+        env:
+          LUCY_SERVO2040_BOARD_CONFIG: ${{ github.workspace }}/modules/backends/hardware/firmwares/rp2040/ci/config_servo2040_ci.rs
+        run: |
+          set -e
+          cargo clippy --release --features servo2040 -- -D warnings
+          cargo build --release --features servo2040
       - name: arduino_mega build
         working-directory: modules/backends/hardware/firmwares/arduino_mega
         env:
