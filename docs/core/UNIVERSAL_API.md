@@ -76,7 +76,7 @@ Targets go to every active `JointTrajectoryController` listed by `/controller_ma
 ## Build
 
 colcon builds `lucy_api` with the `ros` feature (r2r), with the cargo that `pixi run rust-setup` installs in the Pixi env (install.py runs it);
-a failed build fails the install. On Windows bindgen loads conda-forge's `libclang.dll`. `/lucy/socket_count` (latched) counts
+a failed build fails the install. On Windows and Linux bindgen loads conda-forge's libclang. `/lucy/socket_count` (latched) counts
 the open `/ros` sockets, so the client registry drops a closed tab within 1.5 s. A plain `cargo build` uses a loopback robot
 instead, which echoes the active client's targets as joint states.
 
