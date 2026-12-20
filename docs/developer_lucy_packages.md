@@ -131,6 +131,8 @@ Run in **separate terminals**. ROS tasks go through [launcher/scripts/pixi_lucy_
 | `pixi run gazebo` | Core on the Gazebo backend, with the Gazebo window |
 | `pixi run gazebo-headless` | Core on the Gazebo backend, server only |
 | `pixi run gazebo-rviz` | Headless Gazebo + RViz (`ros_gui` module) |
+| `pixi run mujoco` | Core on the MuJoCo backend, with the MuJoCo window (`mujoco` module) |
+| `pixi run mujoco-headless` | Core on the MuJoCo backend, no window |
 | `pixi run rviz` | Core + RViz (`ros_gui` module) |
 | `pixi run hardware` | Prints the lucyd command for the hardware backend and exits non-zero (it is not a `lucy_bringup` backend) |
 | `pixi run control-panel` | Control panel (Vite dev server) |
@@ -205,10 +207,12 @@ Pitfalls:
 | Emulator (default) | `pixi run core` | *(nothing)* or `backend:=emulator` |
 | Emulator + RViz | `pixi run rviz` | `rviz:=true` |
 | Gazebo, headless | `pixi run gazebo-headless` | `backend:=gazebo headless:=true` |
+| MuJoCo | `pixi run mujoco` | `backend:=mujoco` |
+| MuJoCo, headless | `pixi run mujoco-headless` | `backend:=mujoco headless:=true` |
 | Hardware | `pixi run hardware` (prints the lucyd command, exits non-zero) | `backend:=hardware` is refused |
 | Another robot on the same network | `pixi run core -- domain_id:=3` | `domain_id:=3` |
 
-- Hardware is not a `lucy_bringup` backend: `backend:=hardware` (`ros2 launch`, `--legacy`, `pixi run hardware`) is refused with the command to use, because calibration and the `require_calibrated` gate are lucyd units. Start the robot's lucyd unit: `pixi run lucyctl -- start <robot_package>.robot@<instance> --arg <robot_package>` (for example `so_arm101_urdf.robot@so1 --arg so_arm101_urdf`; `inmoov_urdf` declares its own `inmoov_urdf.robot@<instance>`; `inmoov_i2_urdf` declares no units yet, use the generic `hardware.robot@<instance> --arg inmoov_i2_urdf`). The bridge of a robot (`host` for USB-serial servos, `mcu_bridge` for microcontroller boards, named by `bridge:` in `config/control.launch.yaml`) is a unit of the robot module. `headless:=true` needs `backend:=gazebo`.
+- Hardware is not a `lucy_bringup` backend: `backend:=hardware` (`ros2 launch`, `--legacy`, `pixi run hardware`) is refused with the command to use, because calibration and the `require_calibrated` gate are lucyd units. Start the robot's lucyd unit: `pixi run lucyctl -- start <robot_package>.robot@<instance> --arg <robot_package>` (for example `so_arm101_urdf.robot@so1 --arg so_arm101_urdf`; `inmoov_urdf` declares its own `inmoov_urdf.robot@<instance>`; `inmoov_i2_urdf` declares no units yet, use the generic `hardware.robot@<instance> --arg inmoov_i2_urdf`). The bridge of a robot (`host` for USB-serial servos, `mcu_bridge` for microcontroller boards, named by `bridge:` in `config/control.launch.yaml`) is a unit of the robot module. `headless:=true` needs `backend:=gazebo` or `backend:=mujoco`.
 - Known gap: `lucy_control_supervisor`'s `control_supervisor.launch.py` and `<robot> control.launch.py use_mock_hardware:=false` are not guarded; the supervisor has its own uncalibrated gate.
 - `domain_id:=` (default `$ROS_DOMAIN_ID`, else `0`) sets `ROS_DOMAIN_ID` for every process of the launch. Give each robot its own domain; tools started beside it (`ros2 topic`, rqt, lucy-cli) need `ROS_DOMAIN_ID=<n>`. In the Control Center, the **ROS domain ID** row does this (see [launcher_packages.md](launcher_packages.md#ros-domain-id)).
 
