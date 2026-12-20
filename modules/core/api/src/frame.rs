@@ -3,7 +3,6 @@ const HEADER_LEN: usize = 4 + 8 + 2 + 2;
 #[derive(Debug, Clone, PartialEq)]
 pub struct JointFrame {
     pub seq: u32,
-    /// When the pose was read, on the controllers' clock. 0 when unknown.
     pub t_us: u64,
     pub duration_ms: u16,
     pub joints: Vec<f32>,
