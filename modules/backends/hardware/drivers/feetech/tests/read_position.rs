@@ -280,7 +280,7 @@ fn byte_status(id: u8, value: u8) -> Vec<u8> {
 }
 
 #[test]
-fn silent_servo_drops_its_last_voltage() {
+fn servo_keeps_its_voltage_through_one_lost_reply_not_two() {
     let mut driver = FeetechBusDriver::<MockBus, 3>::new(&CONFIG);
     let mut state = [State::default(); 3];
     let powered = [
@@ -293,14 +293,15 @@ fn silent_servo_drops_its_last_voltage() {
     driver.read_voltage(&mut bus, &mut state).unwrap();
     assert!(state.iter().all(|s| (s.voltage - 12.2).abs() < EPS));
 
-    let mut bus = MockBus {
-        rx: byte_status(2, 121).into(),
-    };
-    assert!(driver.read_voltage(&mut bus, &mut state).is_err());
-    let volts: Vec<f32> = state.iter().map(|s| s.voltage).collect();
-    assert_eq!(volts[0], 0.0);
-    assert!((volts[1] - 12.1).abs() < EPS);
-    assert_eq!(volts[2], 0.0);
+    for silent_volts in [12.2, 0.0] {
+        let mut bus = MockBus {
+            rx: byte_status(2, 121).into(),
+        };
+        assert!(driver.read_voltage(&mut bus, &mut state).is_err());
+        for (servo, volts) in state.iter().zip([silent_volts, 12.1, silent_volts]) {
+            assert!((servo.voltage - volts).abs() < EPS);
+        }
+    }
 }
 
 #[test]
