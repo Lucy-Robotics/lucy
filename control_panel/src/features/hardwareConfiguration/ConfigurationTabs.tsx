@@ -16,6 +16,7 @@ import { CalibrationTeaserPage } from './calibration/CalibrationTeaserPage.tsx';
 import { CalibrationWizard } from './calibration/CalibrationWizard.tsx';
 import { isSimulatedArm } from './calibration/simulatedArm.ts';
 import { useCalibrationSession } from './calibration/useCalibrationSession.ts';
+import { BoardsTab } from './boards/BoardsTab.tsx';
 import ConfigurationPage from './ConfigurationPage.tsx';
 import { OffsetTrimTab } from './offsets/OffsetTrimTab.tsx';
 
@@ -71,6 +72,7 @@ const ConfigurationTabs = () => {
                     ),
                 },
                 { key: 'offsets', label: 'Offsets', children: <OffsetTrimTab /> },
+                { key: 'boards', label: 'Boards', children: <BoardsTab /> },
                 { key: 'yaml', label: 'Manual Configuration', children: <ConfigurationPage /> },
             ]}
         />
