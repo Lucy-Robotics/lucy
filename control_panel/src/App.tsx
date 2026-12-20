@@ -26,6 +26,7 @@ import { LucyLoader } from './Components/LucyLoader';
 import { Page } from './Components/Page';
 import { GettingStartedModal } from './Components/GettingStartedModal';
 import { RemoteControlBorder } from './Components/RemoteControlBorder';
+import { ControlLostAlert } from './Components/ControlLostAlert';
 
 /* Constants */
 import { ROUTES } from './Constants/routes.ts';
@@ -145,6 +146,7 @@ function App() {
                             <RoutedPage />
                             <GettingStartedModal />
                             <RemoteControlBorder />
+                            <ControlLostAlert />
                         </Layout>
                     </ActiveHardwareRosProvider>
                 </PaginatedCategoriesProvider>

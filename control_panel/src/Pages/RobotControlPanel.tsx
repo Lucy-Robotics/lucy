@@ -156,10 +156,6 @@ const ControlTakenModal: React.FC<ControlTakenModalProps> = ({
     </MovableModal>
 );
 
-function warnControlReleased(reason: string) {
-    message.warning({ content: `Control released: ${reason}`, key: 'control-released' });
-}
-
 export const RobotControlPanel: React.FC = () => {
     const { isConnected, isConnecting } = useRosConnection();
     const stackStatus = useStackStatus(isConnected);
@@ -374,9 +370,6 @@ export const RobotControlPanel: React.FC = () => {
             if (isSendingRef.current && controllerId !== '' && controllerId !== handler.clientId) {
                 setShowControlTakenModal(true);
             }
-            if (isSendingRef.current && controllerId === '' && handler.blockedReason !== '') {
-                warnControlReleased(handler.blockedReason);
-            }
             setActiveControllerId(controllerId);
             setIsTakingControl(false);
         });
@@ -389,12 +382,7 @@ export const RobotControlPanel: React.FC = () => {
             : `Take control refused: ${reason}`);
     }), []);
 
-    useEffect(() => ControlModeHandler.getInstance().onBlockedChanged((reason) => {
-        setBlockedReason(reason);
-        if (reason !== '' && isSendingRef.current) {
-            warnControlReleased(reason);
-        }
-    }), []);
+    useEffect(() => ControlModeHandler.getInstance().onBlockedChanged(setBlockedReason), []);
 
     useEffect(() => {
         if (!isTakingControl) return;

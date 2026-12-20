@@ -39,6 +39,7 @@ export class ControlModeHandler {
   private controlBlockedCallbacks: Set<ControlBlockedCallback> = new Set();
   private _activeClientId: string = '';
   private _blockedReason: string = '';
+  private _releaseRequestedAt = -Infinity;
 
   private readonly sayGoodbye = () => {
     this.goodbyeTopic?.publish(new ROSLIB.Message({ data: this.clientId }));
@@ -149,6 +150,7 @@ export class ControlModeHandler {
 
   /** Yield control. No forced side-effects on other clients. */
   releaseControl() {
+    this._releaseRequestedAt = performance.now();
     this.callControl(false);
   }
 
@@ -164,6 +166,11 @@ export class ControlModeHandler {
 
   get blockedReason(): string {
     return this._blockedReason;
+  }
+
+  /** When this page last asked to release control, on the `performance.now()` clock. */
+  get releaseRequestedAt(): number {
+    return this._releaseRequestedAt;
   }
 
   /**
