@@ -45,6 +45,7 @@ actuators:
 - `kind: internal_pwm` has 1..18 channels. `kind: i2c_pca9685` has 16, an `address` in 0x40..0x7F (default 0x40) and `frequency_hz` 24..1526 (default 50). Optional `sda` / `scl` GPIO numbers override the board's I2C pins.
 - `physical_pin` stays the board-wide index (buses laid end to end, in order) and `internal_servo_slots` the sum of the channels. Both are derived when `buses` / `bus` + `channel` are given, and must agree when you also write them, so files without `buses` keep working.
 - Validation rejects an unknown bus or channel, two PCA9685 on one address, and two enabled actuators on the same channel. The code is `lucy_config_generator.buses`.
+- A board with `buses` gets a Rust table file `config_<board_id>.rs` instead of the C one: `JOINTS_CONFIG` for every actuator, `PWM_SERVOS`, `PCA_BUSES` and `PCA_SERVOS` for the enabled ones only, so a disabled servo is never driven. Servo pulses default to 500..2500 us, overridable per actuator with `pulse_min_us` and `pulse_max_us`. The Servo2040 I2C pins default to GPIO 20 and 21 (check them against the board schematic before the first flash).
 
 ## Hardware angle limits (`servo_*_deg`)
 

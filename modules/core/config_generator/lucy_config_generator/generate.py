@@ -26,6 +26,8 @@ from lucy_config_generator.schema import derive_ros2_hardware_name
 from lucy_config_generator.schema import derive_ros2_node_name
 from lucy_config_generator.schema import resolve_generated_files
 from lucy_config_generator.schema import validate_hardware_yaml
+from lucy_config_generator.servo2040_board import has_buses
+from lucy_config_generator.servo2040_board import render_firmware_servo2040
 from lucy_config_generator.uncalibrated import renderable
 
 import yaml
@@ -565,6 +567,12 @@ def generate(
     if targets & {"firmware", "all"} and not simulation_only:
         fw_boards = _resolve_board_ids(data, boards_filter)
         for bid in fw_boards:
+            if has_buses(data, bid):
+                out = output_dir / f"config_{bid}.rs"
+                out.write_text(
+                    render_firmware_servo2040(data, bid, env), encoding="utf-8"
+                )
+                continue
             if data["boards"][bid]["board_class"] == BOARD_CLASS_I2C_PWM_ONLY:
                 out = output_dir / f"config_{bid}.rs"
                 out.write_text(render_firmware_mega(data, bid, env), encoding="utf-8")
@@ -628,6 +636,9 @@ def generate_from_xacro_string_for_tests(
     out: dict[str, str] = {}
     if targets & {"firmware", "all"} and not simulation_only:
         for bid in firmware_boards:
+            if has_buses(data, bid):
+                out[f"config_{bid}.rs"] = render_firmware_servo2040(data, bid, env)
+                continue
             if data["boards"][bid]["board_class"] == BOARD_CLASS_I2C_PWM_ONLY:
                 out[f"config_{bid}.rs"] = render_firmware_mega(data, bid, env)
                 continue
