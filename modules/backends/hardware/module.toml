@@ -33,6 +33,7 @@ module_type = "robot"
 type = "target"
 description = "Robot stack of a hardware instance: URDF, robot_state_publisher, ros2_control, controllers, torque gate"
 requires = ["hardware.urdf@%i", "core.rsp@%i"]
+slots = ["backend"]
 # ros2_control only comes up once the arm is calibrated (hardware.calibrated@): until then
 # control is skipped and this target stays up (control is a want).
 wants = ["hardware.control@%i", "hardware.controllers@%i", "hardware.torque@%i"]
