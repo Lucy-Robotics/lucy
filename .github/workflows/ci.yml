@@ -1,7 +1,8 @@
 name: CI
 
 # Fast checks. PRs run only the jobs whose paths changed; pushes run all of them.
-# `ci-ok` is the only required check: it passes when every job passed or was skipped.
+# `ci-ok` is the only required check: it passes when every job passed. A pull request may skip
+# the jobs its paths do not touch; a push to dev or master runs every job, so a skip there fails it.
 # Pytest runs load ci_skip_guard, which fails any skip that is not a platform skip.
 # The end-to-end tests are in e2e.yml.
 
@@ -453,11 +454,16 @@ jobs:
     needs: [changes, ros, ros-coverage, workspace, lint, panel, panel-coverage, firmware, firmware-coverage, firmware-host-os, firmware-windows, mesh-tools, meshes, windows-app]
     runs-on: ubuntu-latest
     steps:
-      - name: Every job passed or was skipped
+      - name: Every job passed, or was skipped on a pull request
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
+          EVENT: ${{ github.event_name }}
         run: |
           echo "$RESULTS"
           for r in $RESULTS; do
-            case "$r" in success|skipped) ;; *) exit 1 ;; esac
+            case "$r" in
+              success) ;;
+              skipped) [ "$EVENT" = pull_request ] || exit 1 ;;
+              *) exit 1 ;;
+            esac
           done
