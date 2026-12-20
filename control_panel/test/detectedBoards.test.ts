@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {
     connectedState,
     generatedSerial,
+    isGeneratedSerial,
     parseDetectedBoards,
+    selectedChoice,
     serialFor,
     supportedBoards,
     withAutoSerial,
@@ -33,20 +35,43 @@ test('only RP2040 boards can be picked for a Servo2040 board', () => {
 
 test('a running board keeps its serial and a new board gets a generated one', () => {
     assert.equal(serialFor(running, 'rp2040_torso_head'), 'E660');
-    assert.equal(serialFor(bootsel, 'rp2040_torso_head'), 'lucyrp2040torsohead');
-    assert.equal(generatedSerial('rp2040_torso_head'), 'lucyrp2040torsohead');
+    assert.match(serialFor(bootsel, 'rp2040_torso_head'), /^lucyrp2040torsohead[0-9a-f]{8}$/);
+});
+
+test('two boards with the same id get different serials so they can be told apart', () => {
+    const serials = new Set(Array.from({ length: 50 }, () => generatedSerial('rp2040_torso_head')));
+    assert.equal(serials.size, 50);
+});
+
+test('a generated serial stays alphanumeric whatever the board id', () => {
+    assert.match(generatedSerial('left-arm 2'), /^[A-Za-z0-9]+$/);
+    assert.equal(generatedSerial('torso', 'abcd1234'), 'lucytorsoabcd1234');
+});
+
+test('only a serial of this app for this board counts as generated', () => {
+    assert.equal(isGeneratedSerial('lucytorsoabcd1234', 'torso'), true);
+    assert.equal(isGeneratedSerial('lucytorso', 'torso'), false);
+    assert.equal(isGeneratedSerial('lucyheadabcd1234', 'torso'), false);
+    assert.equal(isGeneratedSerial('E660', 'torso'), false);
+});
+
+test('a saved generated serial keeps the new board selected until it is flashed', () => {
+    assert.equal(selectedChoice([running, bootsel], 'torso', 'lucytorsoabcd1234'), bootsel);
+    assert.equal(selectedChoice([running, bootsel], 'torso', 'E660'), running);
+    assert.equal(selectedChoice([running], 'torso', 'lucytorsoabcd1234'), undefined);
+    assert.equal(selectedChoice([running, bootsel], 'torso', ''), undefined);
 });
 
 test('an empty serial is filled in automatically and an existing one is kept', () => {
     const doc = { boards: { torso: { serial_id: '', buses: [] } } };
-    assert.equal(withAutoSerial(doc, 'torso').boards?.torso.serial_id, 'lucytorso');
+    assert.match(withAutoSerial(doc, 'torso').boards?.torso.serial_id ?? '', /^lucytorso[0-9a-f]{8}$/);
     const set = { boards: { torso: { serial_id: 'E660', buses: [] } } };
     assert.equal(withAutoSerial(set, 'torso'), set);
 });
 
 test('the connection state tells a connected, a new and an absent board apart', () => {
     assert.equal(connectedState([running], 'E660'), 'connected');
-    assert.equal(connectedState([bootsel], 'lucytorso'), 'new-board');
+    assert.equal(connectedState([bootsel], 'lucytorsoabcd1234'), 'new-board');
     assert.equal(connectedState([running], 'OTHER'), 'absent');
     assert.equal(connectedState([], ''), 'absent');
 });

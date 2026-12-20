@@ -6,7 +6,7 @@
 import React from 'react';
 import { Alert, Button, Card, InputNumber, Select, Space, Switch, Tag, Typography } from 'antd';
 import { EdgeShadowFrame } from '../../../Components/EdgeShadowFrame.tsx';
-import { choiceKey, connectedState, serialFor, supportedBoards, type DetectedBoard } from './detectedBoards.ts';
+import { choiceKey, connectedState, selectedChoice, serialFor, supportedBoards, type DetectedBoard } from './detectedBoards.ts';
 import { BoardRowsTable } from './BoardRowsTable.tsx';
 import { BoardWorkflowProgress } from './BoardWorkflowProgress.tsx';
 import { ServoSetupWizard } from './ServoSetupWizard.tsx';
@@ -43,7 +43,7 @@ export const BoardCard: React.FC<Props> = ({ board, editor, sensorsView, detecte
     const blockers = pcaRemovalBlockers(doc, board.id);
     const choices = supportedBoards(detected);
     const link = connectedState(detected, board.serialId);
-    const selected = choices.find((choice) => serialFor(choice, board.id) === board.serialId);
+    const selected = selectedChoice(choices, board.id, board.serialId);
     const selectedKey = selected ? choiceKey(selected) : undefined;
     const canBuild = conflicts.length === 0 && !busy;
 

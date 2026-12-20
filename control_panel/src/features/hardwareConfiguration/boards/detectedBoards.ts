@@ -43,12 +43,33 @@ export function choiceKey(board: DetectedBoard): string {
     return `${board.kind}:${board.serial || board.location}`;
 }
 
-export function generatedSerial(boardId: string): string {
-    return `lucy${boardId.replace(/[^0-9A-Za-z]/g, '')}`;
+const SUFFIX_BYTES = 4;
+
+export function randomSuffix(): string {
+    const bytes = new Uint8Array(SUFFIX_BYTES);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+const serialStem = (boardId: string) => `lucy${boardId.replace(/[^0-9A-Za-z]/g, '')}`;
+
+export function generatedSerial(boardId: string, suffix: string = randomSuffix()): string {
+    return `${serialStem(boardId)}${suffix}`;
+}
+
+export function isGeneratedSerial(serial: string, boardId: string): boolean {
+    return new RegExp(`^${serialStem(boardId)}[0-9a-f]{${SUFFIX_BYTES * 2}}$`).test(serial);
 }
 
 export function serialFor(detected: DetectedBoard, boardId: string): string {
     return detected.kind === KIND_RP2040_BOOTSEL ? generatedSerial(boardId) : detected.serial;
+}
+
+export function selectedChoice(choices: DetectedBoard[], boardId: string, serial: string): DetectedBoard | undefined {
+    const running = choices.find((choice) => choice.kind === KIND_RP2040_RUNNING && choice.serial === serial);
+    if (running) return running;
+    if (!isGeneratedSerial(serial, boardId)) return undefined;
+    return choices.find((choice) => choice.kind === KIND_RP2040_BOOTSEL);
 }
 
 export function withAutoSerial(doc: HardwareDoc, boardId: string): HardwareDoc {

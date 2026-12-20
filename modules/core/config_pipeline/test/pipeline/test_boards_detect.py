@@ -110,14 +110,6 @@ def test_a_failing_udisks_never_breaks_detection(tmp_path: Path):
     )
 
 
-def test_running_serials_and_generated_serial():
+def test_running_serials_lists_only_running_boards():
     boards = detect.detect_boards(lambda: [port(0x2E8A, 3, "A")], lambda: [])
     assert detect.running_serials(boards) == {"A"}
-    assert detect.generated_serial("rp2040_torso_head") == "lucyrp2040torsohead"
-
-
-def test_the_generated_serial_passes_the_config_validator():
-    from lucy_config_generator.schema import _SERIAL_ID_RE
-
-    assert _SERIAL_ID_RE.fullmatch(detect.generated_serial("rp2040_torso_head"))
-    assert _SERIAL_ID_RE.fullmatch(detect.generated_serial("left-arm 2"))
