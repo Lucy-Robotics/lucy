@@ -28,6 +28,25 @@ Under `~/.local/share/lucy/robots/<package>/hardware/`:
 - **`actuators`**: list of actuators with `urdf_joint` (must match URDF), `board`, `virtual_pin` (contiguous per board, used for firmware ordering and for `JointState.position` indices on that board’s actuator topic), `physical_pin` (**1..`boards.<id>.internal_servo_slots`**: the `N` in `INTERNAL_SERVO_N` emitted in firmware C, not GPIO index and not “+1” from another convention), `servo_type`, calibration (`offset_deg`, `direction`, `scale`), limits, `enabled` (if `false`, the row is still listed in generated `ros2_control` and trajectory controllers, but omitted from firmware C so the servo is not driven on the Pico).
 - **`sensors`**: finger pressure sensors; `associated_actuator` references an actuator `id`.
 
+## Buses: boards with an I2C expander (optional)
+
+A board may list `buses` in order instead of a bare `internal_servo_slots`. Each bus owns consecutive channels numbered from 1 inside the bus:
+
+```yaml
+boards:
+  rp2040_torso_head:
+    buses:
+      - { id: internal, kind: internal_pwm, channels: 18 }          # Servo2040 pads
+      - { id: pca0, kind: i2c_pca9685, address: 0x40, frequency_hz: 50 }
+actuators:
+  - { id: head_jaw, board: rp2040_torso_head, bus: pca0, channel: 7, ... }
+```
+
+- `kind: internal_pwm` has 1..18 channels. `kind: i2c_pca9685` has 16, an `address` in 0x40..0x7F (default 0x40) and `frequency_hz` 24..1526 (default 50). Optional `sda` / `scl` GPIO numbers override the board's I2C pins.
+- `physical_pin` stays the board-wide index (buses laid end to end, in order) and `internal_servo_slots` the sum of the channels. Both are derived when `buses` / `bus` + `channel` are given, and must agree when you also write them, so files without `buses` keep working.
+- Validation rejects an unknown bus or channel, two PCA9685 on one address, and two enabled actuators on the same channel. The code is `lucy_config_generator.buses`.
+- A board with `buses` gets a Rust table file `config_<board_id>.rs` instead of the C one: `JOINTS_CONFIG` for every actuator, `PWM_SERVOS`, `PCA_BUSES` and `PCA_SERVOS` for the enabled ones only, so a disabled servo is never driven. Servo pulses default to 500..2500 us, overridable per actuator with `pulse_min_us` and `pulse_max_us`. The Servo2040 I2C pins default to GPIO 20 and 21 (check them against the board schematic before the first flash).
+
 ## Hardware angle limits (`servo_*_deg`)
 
 `servo_min_deg`, `servo_max_deg`, and `servo_default_deg` are **servo-frame degrees**: the angle the motor actually sees, before any URDF visualization convention. They bound electrical/mechanical travel in firmware and in **LucySystemHardware** after the URDF→servo mapping.
