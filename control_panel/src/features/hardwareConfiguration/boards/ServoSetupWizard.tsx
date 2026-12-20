@@ -6,22 +6,21 @@
 import React, { useState } from 'react';
 import { Alert, Button, Card, Select, Slider, Space, Steps, Switch, Typography } from 'antd';
 import { boardRows, actuatorNamed, type BoardInfo, type HardwareDoc } from './boardsModel.ts';
+import { DegreeField } from './DegreeField.tsx';
 import { commandServoAngle } from './servoJog.ts';
 import {
     clampToWindow,
-    JOG_STEPS_DEG,
     jogDurationMs,
-    jogWindow,
-    markPosition,
-    marksComplete,
+    MIN_SPAN_DEG,
     setupBlockers,
     setupChoices,
     startSetup,
     travelOf,
-    widenReach,
     withDirection,
     withMarks,
-    type MarkName,
+    withMax,
+    withMin,
+    withRest,
     type SetupState,
 } from './servoSetupModel.ts';
 
@@ -30,12 +29,6 @@ interface Props {
     board: BoardInfo;
     onEdit: (next: HardwareDoc) => void;
 }
-
-const MARKS: { name: MarkName; label: string }[] = [
-    { name: 'min', label: 'Mark minimum' },
-    { name: 'max', label: 'Mark maximum' },
-    { name: 'rest', label: 'Mark rest' },
-];
 
 export const ServoSetupWizard: React.FC<Props> = ({ doc, board, onEdit }) => {
     const rows = boardRows(doc, board.id);
@@ -49,8 +42,13 @@ export const ServoSetupWizard: React.FC<Props> = ({ doc, board, onEdit }) => {
     const blockers = row ? setupBlockers(doc, row.id) : [];
     const urdfJoint = row ? String(actuatorNamed(doc, row.id).urdf_joint ?? row.id) : '';
     const travel = row ? travelOf(row.servoType) : 180;
-    const window = setup ? jogWindow(setup.marks.rest, setup.reach, travel) : null;
     const direction = row ? (actuatorNamed(doc, row.id).direction === -1 ? -1 : 1) : 1;
+
+    const change = (next: SetupState) => {
+        setSetup(next);
+        setSaved(false);
+        setMessage('');
+    };
 
     const choose = (id: string) => {
         setRowId(id);
@@ -60,8 +58,8 @@ export const ServoSetupWizard: React.FC<Props> = ({ doc, board, onEdit }) => {
     };
 
     const moveTo = (target: number) => {
-        if (!setup || !window) return;
-        const goal = clampToWindow(target, window);
+        if (!setup) return;
+        const goal = clampToWindow(target, setup);
         if (!commandServoAngle(urdfJoint, goal, jogDurationMs(setup.position, goal))) {
             setMessage(`${urdfJoint} is not driven by the running controllers: build, flash and reload first.`);
             return;
@@ -70,20 +68,10 @@ export const ServoSetupWizard: React.FC<Props> = ({ doc, board, onEdit }) => {
         setSetup({ ...setup, position: goal });
     };
 
-    const mark = (name: MarkName) => {
-        if (!setup) return;
-        try {
-            setSetup(markPosition(setup, name));
-            setMessage('');
-        } catch (error) {
-            setMessage((error as Error).message);
-        }
-    };
-
     const save = () => {
         if (!row || !setup) return;
         try {
-            onEdit(withMarks(doc, row.id, setup.marks));
+            onEdit(withMarks(doc, row.id, setup));
             setSaved(true);
             setMessage('');
         } catch (error) {
@@ -91,16 +79,12 @@ export const ServoSetupWizard: React.FC<Props> = ({ doc, board, onEdit }) => {
         }
     };
 
-    const step = !row ? 0 : !setup || setup.position === null ? 1 : marksComplete(setup) ? 3 : 2;
+    const step = !row ? 0 : saved ? 2 : 1;
 
     return (
         <Card title="Servo setup" size="small">
             <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-                <Steps
-                    size="small"
-                    current={step}
-                    items={[{ title: 'Joint' }, { title: 'Jog' }, { title: 'Mark' }, { title: 'Save' }]}
-                />
+                <Steps size="small" current={step} items={[{ title: 'Joint' }, { title: 'Adjust' }, { title: 'Save' }]} />
                 <Select
                     placeholder="Choose the joint to set up"
                     value={rowId ?? undefined}
@@ -115,61 +99,75 @@ export const ServoSetupWizard: React.FC<Props> = ({ doc, board, onEdit }) => {
                 {blockers.map((problem) => (
                     <Alert key={problem} type="warning" showIcon message={problem} />
                 ))}
-                {row && setup && window && blockers.length === 0 && (
+                {row && setup && blockers.length === 0 && (
                     <>
-                        <Typography.Text>
-                            Reach {setup.reach}° around rest {setup.marks.rest}°, travel {travel}°. Position:{' '}
-                            {setup.position === null ? 'not moved yet' : `${setup.position}°`}
+                        <Typography.Text type="secondary">
+                            {row.servoType}° servo. Drag the slider to move it. Type a lower or higher value at either
+                            end to change how far it may move.
                         </Typography.Text>
-                        <Slider
-                            min={window.min}
-                            max={window.max}
-                            step={0.5}
-                            value={preview ?? setup.position ?? setup.marks.rest}
-                            onChange={setPreview}
-                            onChangeComplete={(value) => {
-                                setPreview(null);
-                                moveTo(value);
-                            }}
-                        />
-                        <Space wrap>
-                            {[...JOG_STEPS_DEG].reverse().map((delta) => (
-                                <Button key={`-${delta}`} onClick={() => moveTo((setup.position ?? setup.marks.rest) - delta)}>
-                                    -{delta}°
-                                </Button>
-                            ))}
-                            {JOG_STEPS_DEG.map((delta) => (
-                                <Button key={`+${delta}`} onClick={() => moveTo((setup.position ?? setup.marks.rest) + delta)}>
-                                    +{delta}°
-                                </Button>
-                            ))}
-                            <Button onClick={() => moveTo(setup.marks.rest)}>Go to rest</Button>
-                            <Button onClick={() => setSetup({ ...setup, reach: widenReach(setup.reach, travel) })}>
-                                Widen reach +10°
-                            </Button>
-                        </Space>
-                        <Space wrap>
-                            {MARKS.map(({ name, label }) => (
-                                <Button key={name} type={setup.marked.includes(name) ? 'primary' : 'default'} onClick={() => mark(name)}>
-                                    {label} ({setup.marks[name]}°)
-                                </Button>
-                            ))}
-                        </Space>
-                        <label>
-                            Reverse direction{' '}
-                            <Switch
-                                checked={direction === -1}
-                                onChange={(reversed) => onEdit(withDirection(doc, row.id, reversed ? -1 : 1))}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                            <DegreeField
+                                label="Minimum angle"
+                                value={setup.min}
+                                min={0}
+                                max={setup.max - MIN_SPAN_DEG}
+                                onCommit={(value) => change(withMin(setup, value, travel))}
                             />
-                        </label>
-                        <Button type="primary" disabled={!marksComplete(setup)} onClick={save}>
-                            Use these marks
+                            <Slider
+                                style={{ flex: 1, margin: '8px 6px' }}
+                                min={setup.min}
+                                max={setup.max}
+                                step={0.5}
+                                value={preview ?? setup.position ?? setup.rest}
+                                marks={{ [setup.rest]: { label: 'rest' } }}
+                                tooltip={{ formatter: (value) => `${value}°`, placement: 'top' }}
+                                onChange={setPreview}
+                                onChangeComplete={(value) => {
+                                    setPreview(null);
+                                    moveTo(value);
+                                }}
+                            />
+                            <DegreeField
+                                label="Maximum angle"
+                                value={setup.max}
+                                min={setup.min + MIN_SPAN_DEG}
+                                max={travel}
+                                onCommit={(value) => change(withMax(setup, value, travel))}
+                            />
+                        </div>
+                        <Space wrap size="large">
+                            <label>
+                                Rest{' '}
+                                <DegreeField
+                                    label="Rest angle"
+                                    value={setup.rest}
+                                    min={setup.min}
+                                    max={setup.max}
+                                    onCommit={(value) => change(withRest(setup, value))}
+                                />
+                            </label>
+                            <Button
+                                disabled={setup.position === null}
+                                onClick={() => setup.position !== null && change(withRest(setup, setup.position))}
+                            >
+                                Use the current position as rest
+                            </Button>
+                            <label>
+                                Reverse direction{' '}
+                                <Switch
+                                    checked={direction === -1}
+                                    onChange={(reversed) => onEdit(withDirection(doc, row.id, reversed ? -1 : 1))}
+                                />
+                            </label>
+                        </Space>
+                        <Button type="primary" onClick={save}>
+                            Use this range
                         </Button>
                         {saved && (
                             <Alert
                                 type="success"
                                 showIcon
-                                message="Marks saved in the draft. Use Build and flash to apply the new limits to the board."
+                                message="Range saved in the draft. Use Build and flash to apply the new limits to the board."
                             />
                         )}
                     </>

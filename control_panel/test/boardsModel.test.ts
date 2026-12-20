@@ -12,6 +12,7 @@ import {
     withoutPca,
     withPca,
     withRowEnabled,
+    withRowServoType,
     withRowSlot,
     withSerial,
 } from '../src/features/hardwareConfiguration/boards/boardsModel.ts';
@@ -58,6 +59,33 @@ test('adding a PCA9685 twice only changes its address', () => {
     const next = withPca(withPca(doc(), 'torso', 0x40), 'torso', 0x42);
     assert.equal(next.boards.torso.buses.length, 2);
     assert.equal(next.boards.torso.buses[1].address, 0x42);
+});
+
+test('the servo type of a row can be changed to 180, 270 or 300', () => {
+    const next = withRowServoType(doc(), 'jaw', '300');
+    assert.equal(boardRows(next, 'torso').find((row) => row.id === 'jaw')?.servoType, '300');
+    assert.equal(boardRows(doc(), 'torso').find((row) => row.id === 'jaw')?.servoType, '180');
+});
+
+test('an unknown servo type is refused', () => {
+    assert.throws(() => withRowServoType(doc(), 'jaw', '90'), /Unknown servo type/);
+});
+
+test('a smaller servo type pulls the limits and the default inside its travel', () => {
+    const wide = doc();
+    Object.assign(wide.actuators[0], { limit_min: 0, limit_max: (260 * Math.PI) / 180, default: (200 * Math.PI) / 180 });
+    const row = withRowServoType(wide, 'neck', '180').actuators?.[0];
+    assert.equal(row?.servo_type, '180');
+    assert.equal(row?.limit_min, 0);
+    assert.equal(row?.limit_max, Math.PI);
+    assert.equal(row?.default, Math.PI);
+});
+
+test('a larger servo type leaves the existing limits untouched', () => {
+    const narrow = doc();
+    Object.assign(narrow.actuators[1], { limit_min: 0.5, limit_max: 2, default: 1 });
+    const row = withRowServoType(narrow, 'jaw', '270').actuators?.[1];
+    assert.deepEqual([row?.limit_min, row?.limit_max, row?.default], [0.5, 2, 1]);
 });
 
 test('the input document is never mutated', () => {

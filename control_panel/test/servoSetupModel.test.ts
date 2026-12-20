@@ -5,15 +5,14 @@ import {
     clampToWindow,
     initialRestDeg,
     jogDurationMs,
-    jogWindow,
-    markPosition,
-    marksComplete,
     setupBlockers,
     setupChoices,
     startSetup,
-    widenReach,
     withDirection,
     withMarks,
+    withMax,
+    withMin,
+    withRest,
 } from '../src/features/hardwareConfiguration/boards/servoSetupModel.ts';
 
 const doc = (): HardwareDoc => ({
@@ -25,34 +24,66 @@ const doc = (): HardwareDoc => ({
 
 const near = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} != ${expected}`);
 
-test('setup starts at the row rest with a 30 degree reach and full travel as marks', () => {
-    const state = startSetup(doc(), 'neck');
-    assert.equal(state.reach, 30);
-    assert.equal(state.position, null);
-    assert.deepEqual(state.marks, { min: 0, max: 270, rest: 90 });
+test('setup starts with a 30 degree reach each side of the rest, not moved yet', () => {
+    assert.deepEqual(startSetup(doc(), 'neck'), { min: 60, max: 120, rest: 90, position: null });
+});
+
+test('the starting range stays inside the travel', () => {
+    const low = doc();
+    low.actuators![0].default = (10 * Math.PI) / 180;
+    assert.deepEqual(startSetup(low, 'neck'), { min: 0, max: 40, rest: 10, position: null });
+    const high = doc();
+    high.actuators![0].default = (265 * Math.PI) / 180;
+    assert.deepEqual(startSetup(high, 'neck'), { min: 235, max: 270, rest: 265, position: null });
 });
 
 test('a row without a default starts at the middle of its travel', () => {
     assert.equal(initialRestDeg(doc(), 'jaw'), 90);
 });
 
-test('the jog window is the reach around rest, kept inside the travel', () => {
-    assert.deepEqual(jogWindow(90, 30, 180), { min: 60, max: 120 });
-    assert.deepEqual(jogWindow(10, 30, 180), { min: 0, max: 40 });
-    assert.deepEqual(jogWindow(170, 30, 180), { min: 140, max: 180 });
+test('typing a lower minimum widens the range downwards', () => {
+    const state = withMin(startSetup(doc(), 'neck'), 10, 270);
+    assert.deepEqual([state.min, state.max], [10, 120]);
 });
 
-test('a target outside the window is clamped to its edge', () => {
-    const window = jogWindow(90, 30, 180);
+test('typing a higher maximum widens the range upwards, up to the travel', () => {
+    const state = startSetup(doc(), 'neck');
+    assert.equal(withMax(state, 200, 270).max, 200);
+    assert.equal(withMax(state, 999, 270).max, 270);
+});
+
+test('the minimum cannot go below zero or reach the maximum', () => {
+    const state = startSetup(doc(), 'neck');
+    assert.equal(withMin(state, -20, 270).min, 0);
+    assert.equal(withMin(state, 500, 270).min, 119);
+});
+
+test('the maximum cannot go under the minimum', () => {
+    const state = startSetup(doc(), 'neck');
+    assert.equal(withMax(state, 10, 270).max, 61);
+});
+
+test('narrowing the range pulls the rest and the position inside it', () => {
+    const state = withMin({ ...startSetup(doc(), 'neck'), position: 70 }, 100, 270);
+    assert.equal(state.min, 100);
+    assert.equal(state.rest, 100);
+    assert.equal(state.position, 100);
+    const wide = withMax({ ...startSetup(doc(), 'neck'), position: 115 }, 100, 270);
+    assert.deepEqual([wide.max, wide.rest, wide.position], [100, 90, 100]);
+});
+
+test('the rest stays between the minimum and the maximum', () => {
+    const state = startSetup(doc(), 'neck');
+    assert.equal(withRest(state, 100).rest, 100);
+    assert.equal(withRest(state, 500).rest, 120);
+    assert.equal(withRest(state, 0).rest, 60);
+});
+
+test('a target outside the range is clamped to its edge', () => {
+    const window = { min: 60, max: 120 };
     assert.equal(clampToWindow(200, window), 120);
     assert.equal(clampToWindow(-5, window), 60);
     assert.equal(clampToWindow(100, window), 100);
-});
-
-test('widening adds 10 degrees and stops at the full travel', () => {
-    assert.equal(widenReach(30, 180), 40);
-    assert.equal(widenReach(175, 180), 180);
-    assert.throws(() => widenReach(30, 180, 0));
 });
 
 test('a jog takes at least 300 ms and scales with the distance at 40 degrees per second', () => {
@@ -61,26 +92,7 @@ test('a jog takes at least 300 ms and scales with the distance at 40 degrees per
     assert.equal(jogDurationMs(60, 120), 1500);
 });
 
-test('marking before moving is refused', () => {
-    assert.throws(() => markPosition(startSetup(doc(), 'neck'), 'min'), /Move the servo/);
-});
-
-test('marks follow the position and must keep min below rest below max', () => {
-    let state = { ...startSetup(doc(), 'neck'), position: 60 };
-    state = markPosition(state, 'min');
-    state = markPosition({ ...state, position: 120 }, 'max');
-    state = markPosition({ ...state, position: 90 }, 'rest');
-    assert.deepEqual(state.marks, { min: 60, max: 120, rest: 90 });
-    assert.equal(marksComplete(state), true);
-    assert.throws(() => markPosition({ ...state, position: 130 }, 'rest'), /min <= rest <= max/);
-});
-
-test('the wizard needs all three marks before saving', () => {
-    const state = markPosition({ ...startSetup(doc(), 'neck'), position: 60 }, 'min');
-    assert.equal(marksComplete(state), false);
-});
-
-test('the marks are saved in radians without touching the input document', () => {
+test('the range is saved in radians without touching the input document', () => {
     const original = doc();
     const next = withMarks(original, 'neck', { min: 60, max: 120, rest: 90 });
     const row = next.actuators?.[0];

@@ -8,8 +8,10 @@ import { Switch, Table } from 'antd';
 import './boardRowsTable.css';
 import {
     boardRows,
+    SERVO_TYPES,
     slotCount,
     withRowEnabled,
+    withRowServoType,
     withRowSlot,
     type BoardInfo,
     type BoardRow,
@@ -23,7 +25,7 @@ interface Props {
     onEdit: (next: HardwareDoc) => void;
 }
 
-const columnWidths = { id: '34%', servo: '12%', bus: '20%', slot: '20%', enabled: '14%' };
+const columnWidths = { id: '30%', servo: '16%', bus: '20%', slot: '20%', enabled: '14%' };
 
 function BoardRowsTableView({ doc, board, disabled, onEdit }: Props) {
     const rows = useMemo(() => boardRows(doc, board.id), [doc, board.id]);
@@ -32,10 +34,23 @@ function BoardRowsTableView({ doc, board, disabled, onEdit }: Props) {
             { title: 'Joint', dataIndex: 'id', key: 'id', width: columnWidths.id },
             {
                 title: 'Servo',
-                dataIndex: 'servoType',
                 key: 'servoType',
                 width: columnWidths.servo,
-                render: (type: string) => `${type}°`,
+                render: (_: unknown, row: BoardRow) => (
+                    <select
+                        className="board-rows__select"
+                        aria-label={`Servo type of ${row.id}`}
+                        value={row.servoType}
+                        disabled={disabled}
+                        onChange={(event) => onEdit(withRowServoType(doc, row.id, event.target.value))}
+                    >
+                        {SERVO_TYPES.map((type) => (
+                            <option key={type} value={type}>
+                                {type}°
+                            </option>
+                        ))}
+                    </select>
+                ),
             },
             {
                 title: 'Bus',

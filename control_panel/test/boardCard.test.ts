@@ -70,11 +70,18 @@ test('the card shows the board, its joints and that nothing is detected', () => 
     assert.match(html, /Sensors not exported by the running robot/);
 });
 
-test('the card offers the servo setup wizard with its four steps', () => {
+test('the card offers the servo setup wizard with its three steps', () => {
     const html = render(torso());
     assert.match(html, /Servo setup/);
-    for (const step of ['Joint', 'Jog', 'Mark', 'Save']) assert.match(html, new RegExp(step));
+    for (const step of ['Joint', 'Adjust', 'Save']) assert.match(html, new RegExp(step));
+    assert.doesNotMatch(html, /Jog|Widen reach|Mark minimum/);
     assert.match(html, /Choose the joint to set up/);
+});
+
+test('the rows table lets the servo type be changed to 180, 270 or 300', () => {
+    const html = render(torso());
+    assert.match(html, /aria-label="Servo type of head_neck"/);
+    for (const type of ['180', '270', '300']) assert.match(html, new RegExp(`<option[^>]*value="${type}"`));
 });
 
 test('a board running with the chosen serial is shown as connected', () => {

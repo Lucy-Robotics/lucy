@@ -154,6 +154,22 @@ export function withRowEnabled(doc: HardwareDoc, rowId: string, enabled: boolean
     return next;
 }
 
+export const SERVO_TYPES = ['180', '270', '300'];
+const TRAVEL_BOUND_KEYS = ['limit_min', 'limit_max', 'default'];
+
+export function withRowServoType(doc: HardwareDoc, rowId: string, servoType: string): HardwareDoc {
+    if (!SERVO_TYPES.includes(servoType)) throw new Error(`Unknown servo type ${servoType}`);
+    const next = clone(doc);
+    const row = actuatorNamed(next, rowId);
+    row.servo_type = servoType;
+    const travel = (Number(servoType) * Math.PI) / 180;
+    for (const key of TRAVEL_BOUND_KEYS) {
+        const value = row[key];
+        if (typeof value === 'number') row[key] = Math.min(Math.max(value, 0), travel);
+    }
+    return next;
+}
+
 export function withRowSlot(doc: HardwareDoc, rowId: string, bus: string, slot: number): HardwareDoc {
     const next = clone(doc);
     const row = actuatorNamed(next, rowId);
