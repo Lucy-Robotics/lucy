@@ -14,7 +14,6 @@ mod board;
 use board::init;
 
 mod config;
-mod leader;
 mod maintenance_handler;
 mod status_report;
 #[cfg(test)]
@@ -26,10 +25,7 @@ use maintenance_handler::handle_maintenance;
 const ADAPTER_REFRESH_TICKS: u64 = 100;
 const SHM_RETRY_TICKS: u64 = 20;
 
-fn main() -> std::io::Result<()> {
-    if let Some(serial) = leader::requested() {
-        return leader::run(serial);
-    }
+fn main() {
     let node = node_name();
     let mut shm_link = ShmLink::new(&node);
     let mut ass: Option<Shm> = None;
@@ -149,7 +145,6 @@ fn main() -> std::io::Result<()> {
     if let Some(ass) = ass {
         ass.header().set_link_state(LinkState::Disconnected);
     }
-    Ok(())
 }
 
 fn command_seq(ass: &Shm) -> u64 {

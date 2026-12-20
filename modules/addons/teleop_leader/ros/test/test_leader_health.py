@@ -7,6 +7,11 @@ from types import SimpleNamespace
 
 from builtin_interfaces.msg import Time
 from lucy_teleop import leader_node
+from lucy_teleop.leader_arm import LeaderArm
+from lucy_teleop.leader_arm import REG_HOMING_OFFSET
+from lucy_teleop.leader_arm import REG_MAX_LIMIT
+from lucy_teleop.leader_arm import REG_MIN_LIMIT
+from lucy_teleop.leader_arm import REG_PRESENT_POSITION
 from lucy_teleop.leader_arm import ticks_to_joint
 from lucy_teleop.leader_health import LeaderHealth
 from lucy_teleop.soft_start import FOLLOW_STEP_MS
@@ -32,17 +37,28 @@ REST = dict.fromkeys(HEALTHY, 2048)
 JAW, ROLL = 6, 5
 
 
-class FakeArm:
-    def __init__(self, calibration=HEALTHY, ticks=REST):
-        self.stored = calibration
+class FakeArm(LeaderArm):
+    def __init__(self, calibration=HEALTHY, ticks=REST, dropped=()):
+        self._ids = list(PROFILE)
         self.ticks = dict(ticks)
+        self.dropped = list(dropped)
         self.closed = False
+        columns = list(zip(*calibration.values()))
+        self.stored = {
+            register: dict(zip(calibration, column))
+            for register, column in zip(
+                (REG_HOMING_OFFSET, REG_MIN_LIMIT, REG_MAX_LIMIT), columns
+            )
+        }
 
-    def calibration(self):
-        return self.stored
-
-    def read_ticks(self):
-        return dict(self.ticks)
+    def _read(self, register):
+        if register == REG_PRESENT_POSITION:
+            return dict(self.ticks)
+        values = dict(self.stored[register])
+        if register in self.dropped:
+            self.dropped.remove(register)
+            values.pop(JAW)
+        return values
 
     def close(self):
         self.closed = True
@@ -179,8 +195,13 @@ def test_a_bad_stored_calibration_is_refused(start, servo_id, stored):
 
 
 def test_a_calibration_that_cannot_be_read_is_refused(start):
-    node, published = start(FakeArm(calibration={}))
-    assert_refused(node, published, "cannot read the calibration")
+    node, published = start(FakeArm(dropped=[REG_MIN_LIMIT] * 3))
+    assert_refused(node, published, "cannot read the calibration", "Jaw")
+
+
+def test_one_lost_reply_does_not_refuse_the_leader(start):
+    _, published = start(FakeArm(dropped=[REG_MIN_LIMIT, REG_HOMING_OFFSET]))
+    assert published.status[-1]["reading"]
 
 
 def test_a_servo_that_does_not_answer_is_named(start):
