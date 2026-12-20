@@ -6,6 +6,7 @@ pub mod journal;
 pub mod loopback;
 pub mod mesh;
 pub mod mesh_route;
+pub mod panel;
 pub mod robot;
 #[cfg(feature = "ros")]
 pub mod ros_delegation;
