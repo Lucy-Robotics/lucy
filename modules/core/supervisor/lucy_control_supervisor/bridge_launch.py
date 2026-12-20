@@ -12,6 +12,7 @@ from lucy_control_supervisor import bridge_process
 from lucy_control_supervisor.bridges import bridge_executable
 from lucy_control_supervisor.bridges import BRIDGE_EXECUTABLES
 from lucy_control_supervisor.bridges import bridge_processes
+from lucy_control_supervisor.control_rate import RATE_ENV
 from lucy_control_supervisor.stack_config import _StackConfig
 
 
@@ -55,13 +56,16 @@ class BridgeLauncher:
         except LookupError as exc:
             log.error(str(exc))
             return
+        env = os.environ.copy()
+        if cfg.update_rate:
+            env[RATE_ENV] = str(cfg.update_rate)
         for node_name, args in processes:
             log.info(f"starting {bridge} {' '.join(args)}")
             popen = self._popen(
                 [executable, *args],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
-                env=os.environ.copy(),
+                env=env,
                 **bridge_process.popen_kwargs(),
             )
             self.track(f"{bridge}_{node_name}", popen, "bridge")

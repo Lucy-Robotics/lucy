@@ -4,19 +4,22 @@
  */
 
 import { lazy, Suspense } from 'react';
-import { Button, message, Tooltip } from 'antd';
-import { followBlocker, leaderIssues, LEADER_CALIBRATE_COMMAND, type LeaderIssue, type LeaderStatus, type PoseStore } from './railItem.tsx';
+import { Button, message, Switch, Tooltip } from 'antd';
+import { fastHint, followBlocker, leaderIssues, LEADER_CALIBRATE_COMMAND, type LeaderIssue, type LeaderStatus, type PoseStore } from './railItem.tsx';
 
 const LeaderView = lazy(() => import('./LeaderView.tsx'));
 
 export interface LeaderHeaderProps {
     status: LeaderStatus | null;
     isSending: boolean;
+    fast: boolean;
+    switchingFast: boolean;
+    onFast: (fast: boolean) => void;
 }
 
 const WARNING = 'var(--color-status-warning)';
 
-export function LeaderHeader({ status, isSending }: LeaderHeaderProps) {
+export function LeaderHeader({ status, isSending, fast, switchingFast, onFast }: LeaderHeaderProps) {
     const issues = leaderIssues(status);
     const blocker = followBlocker(status, isSending);
     const act = (issue: LeaderIssue) => {
@@ -43,6 +46,12 @@ export function LeaderHeader({ status, isSending }: LeaderHeaderProps) {
                     </Button>
                 </Tooltip>
             ))}
+            <Tooltip title={fastHint(isSending)}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
+                    Fast
+                    <Switch size="small" checked={fast} disabled={isSending} loading={switchingFast} onChange={onFast} />
+                </span>
+            </Tooltip>
         </div>
     );
 }

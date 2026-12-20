@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
+from dataclasses import replace
 from pathlib import Path
 
 from lucy_control_supervisor import bridge_launch
@@ -52,6 +53,18 @@ def test_bridge_runs_once_per_board_and_is_tracked(started):
     assert [argv for argv, _ in launched] == [["/bin/mcu", "--board", "left"]]
     assert bridge_process.popen_kwargs().items() <= launched[0][1].items()
     assert [(c.name, c.kind) for c in r.children] == [("mcu_bridge_left", "bridge")]
+
+
+@pytest.mark.parametrize("rate", [60, None])
+def test_the_bridge_and_the_controllers_turn_at_the_same_rate(started, rate):
+    r, launched, tmp_path = started
+    cfg = replace(config(tmp_path), update_rate=rate)
+    r.start_bridges(cfg, "<robot/>")
+    r.start_cm(cfg)
+    (_, bridge), (controllers, _) = launched
+    assert bridge["env"].get("LUCY_CONTROL_RATE_HZ") == (rate and str(rate))
+    given = [a for a in controllers if "update_rate" in a]
+    assert given == ([f"controller_manager:update_rate:={rate}"] if rate else [])
 
 
 def test_no_bridge_named_starts_nothing(started, monkeypatch):

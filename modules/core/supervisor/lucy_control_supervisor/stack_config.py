@@ -22,6 +22,7 @@ class _StackConfig:
     package_root: Path | None = None
     bridge_when_uncalibrated: bool = False
     source_yaml: Path | None = None
+    update_rate: int | None = None
 
     @property
     def hardware_yaml(self) -> Path | None:
