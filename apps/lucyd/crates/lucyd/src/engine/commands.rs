@@ -163,7 +163,7 @@ impl Engine {
             .registry
             .resources_of(name)
             .map_err(|e| e.to_string())?;
-        let mut exclusive: Vec<String> = Vec::new();
+        let mut exclusive: Vec<String> = recorded.exclusive.clone();
         for resources in gathered.values() {
             for value in &resources.exclusive {
                 if !exclusive.contains(value) {
@@ -343,7 +343,7 @@ impl Engine {
             .instances
             .iter()
             .filter_map(|(instance, entry)| {
-                let units: Vec<SnapshotUnit> = self
+                let live: Vec<_> = self
                     .units
                     .iter()
                     .filter(|(key, unit)| {
@@ -351,8 +351,14 @@ impl Engine {
                             && UnitName::parse(key).ok().and_then(|n| n.instance)
                                 == Some(instance.clone())
                     })
+                    .collect();
+                if live.is_empty() {
+                    return None;
+                }
+                let units: Vec<SnapshotUnit> = live
+                    .iter()
                     .map(|(key, unit)| SnapshotUnit {
-                        name: key.clone(),
+                        name: (*key).clone(),
                         pid: unit.process.as_ref().map(|process| process.pid()),
                         started: unit
                             .process
@@ -360,26 +366,13 @@ impl Engine {
                             .and_then(|process| snapshot::start_time(process.pid())),
                     })
                     .collect();
-                if units.is_empty() {
-                    return None;
-                }
                 Some(InstanceSnapshot {
                     instance: instance.clone(),
                     arg: entry.arg.clone(),
                     port_of: entry.port_of.clone(),
                     exclusive: entry.exclusive.clone(),
                     boot_id: snapshot::boot_id(),
-                    relaunch: self
-                        .units
-                        .iter()
-                        .filter(|(key, _)| {
-                            UnitName::parse(key)
-                                .ok()
-                                .and_then(|n| n.instance)
-                                .as_deref()
-                                == Some(instance.as_str())
-                        })
-                        .all(|(_, unit)| unit.def.relaunch),
+                    relaunch: live.iter().all(|(_, unit)| unit.def.relaunch),
                     units,
                 })
             })
