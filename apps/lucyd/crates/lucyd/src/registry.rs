@@ -272,6 +272,52 @@ impl Registry {
         Ok(gathered)
     }
 
+    pub fn members_of(&self, name: &UnitName) -> Result<BTreeSet<String>, UnitError> {
+        let mut found: BTreeSet<String> = BTreeSet::new();
+        let mut queue: VecDeque<UnitName> = VecDeque::from([name.clone()]);
+        while let Some(name) = queue.pop_front() {
+            let key = name.to_string();
+            if found.contains(&key) {
+                continue;
+            }
+            let (module, spec) = self.resolve(&name)?;
+            found.insert(key.clone());
+            let specifiers = Specifiers {
+                instance: name.instance.as_deref(),
+                argument: name
+                    .instance
+                    .as_deref()
+                    .and_then(|instance| self.instance_args.get(instance))
+                    .map(String::as_str),
+                port: self.instance_ports.get(&key).copied(),
+                name: &key,
+                module_dir: &module.dir,
+                workspace: &self.workspace,
+                runtime: &self.runtime,
+            };
+            for reference in spec.requires.iter().chain(&spec.wants) {
+                let (optional, reference) = relation(reference);
+                let expanded =
+                    specifiers
+                        .expand(reference)
+                        .map_err(|source| UnitError::Specifier {
+                            unit: key.clone(),
+                            source,
+                        })?;
+                let reference = UnitName::parse(&expanded)?;
+                match self.resolve(&reference) {
+                    Err(_) if optional => continue,
+                    Err(UnitError::UnknownModule(module)) if self.absent.contains(&module) => {
+                        return Err(UnitError::Unavailable { unit: key, module });
+                    }
+                    Err(error) => return Err(error),
+                    Ok(_) => queue.push_back(reference),
+                }
+            }
+        }
+        Ok(found)
+    }
+
     pub fn plain_units(&self) -> impl Iterator<Item = UnitName> + '_ {
         self.unit_names().filter(|name| !name.template)
     }

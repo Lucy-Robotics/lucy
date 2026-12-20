@@ -113,3 +113,68 @@ async fn list_carries_the_tags_and_the_argument_type() {
     assert!(unit("demo.worker@").tags.is_empty());
     daemon.shutdown().await;
 }
+
+fn backends_toml() -> String {
+    format!(
+        r#"
+[tags.robot]
+exclusive = true
+
+[units."worker@"]
+type = "service"
+exec = {worker}
+
+[units."emulator_robot@"]
+type = "target"
+tags = ["robot"]
+requires = ["demo.worker@%i"]
+
+[units."hardware_robot@"]
+type = "target"
+tags = ["robot"]
+requires = ["demo.worker@%i"]
+
+[units."arm_robot@"]
+type = "target"
+requires = ["demo.hardware_robot@%i"]
+
+[units."emulator@"]
+type = "target"
+tags = ["robot"]
+requires = ["demo.emulator_robot@%i"]
+"#,
+        worker = exec(&["sleep"]),
+    )
+}
+
+#[tokio::test]
+async fn an_exclusive_tag_deep_in_the_closure_refuses_a_direct_robot_start() {
+    let workspace = Workspace::with_module(&backends_toml());
+    let mut daemon = Daemon::start(&workspace).await;
+    daemon.send(start("demo.emulator@arm")).await.unwrap();
+    daemon
+        .wait_for("demo.emulator@arm", ActiveState::Active)
+        .await;
+
+    let error = daemon.send(start("demo.arm_robot@arm")).await.unwrap_err();
+    assert!(error.contains("tag `robot` is exclusive"), "{error}");
+    let error = daemon
+        .send(start("demo.hardware_robot@arm"))
+        .await
+        .unwrap_err();
+    assert!(error.contains("tag `robot` is exclusive"), "{error}");
+    daemon.send(start("demo.arm_robot@other")).await.unwrap();
+    daemon.shutdown().await;
+}
+
+#[tokio::test]
+async fn starting_a_part_of_the_running_robot_is_allowed() {
+    let workspace = Workspace::with_module(&backends_toml());
+    let mut daemon = Daemon::start(&workspace).await;
+    daemon.send(start("demo.emulator@arm")).await.unwrap();
+    daemon
+        .wait_for("demo.emulator@arm", ActiveState::Active)
+        .await;
+    daemon.send(start("demo.emulator_robot@arm")).await.unwrap();
+    daemon.shutdown().await;
+}
