@@ -98,6 +98,7 @@ def start(monkeypatch, tmp_path):
             _problem=False,
             _soft_start=SoftStart(),
             _measured=dict.fromkeys(NAMES, 0.0),
+            _measured_at=0.0,
             _leader=lambda *_: ("/dev/leader", ""),
             _status=SimpleNamespace(
                 publish=lambda m: published.status.append(json.loads(m.data))
@@ -266,8 +267,15 @@ def test_the_follower_catches_up_gently_after_a_gap_in_the_reads(start):
     assert published.targets[-1].points[0].time_from_start.sec >= 1
 
 
-def test_a_controller_message_does_not_wait_for_the_leader(start):
+def test_the_leader_is_read_once_per_controller_cycle(start):
     node, published = start(FakeArm())
-    node._on_measured(JointState(name=NAMES, position=[0.0] * len(NAMES)))
-    assert not published.poses
-    assert set(node._measured) == set(NAMES)
+    for cycle in range(1, 4):
+        node._on_measured(JointState(name=NAMES, position=[0.0] * len(NAMES)))
+        node._step_alone()
+        assert len(published.poses) == cycle
+
+
+def test_the_leader_is_still_read_when_the_controller_is_silent(start):
+    node, published = start(FakeArm())
+    node._step_alone()
+    assert len(published.poses) == 1
