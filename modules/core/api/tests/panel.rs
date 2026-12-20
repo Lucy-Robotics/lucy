@@ -1,0 +1,61 @@
+use std::fs;
+use std::path::PathBuf;
+
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, StatusCode};
+use tower::ServiceExt;
+
+const INDEX: &str = "<div id=root></div>";
+
+fn built_panel(test: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("lucy_panel_{test}_{}", std::process::id()));
+    fs::create_dir_all(dir.join("assets")).unwrap();
+    fs::write(dir.join("index.html"), INDEX).unwrap();
+    fs::write(dir.join("assets/app.js"), "start()").unwrap();
+    dir
+}
+
+async fn get(test: &str, path: &str) -> (StatusCode, String) {
+    let panel = built_panel(test);
+    let api = lucy_api::router(lucy_api::loopback::loopback());
+    let app: Router = lucy_api::panel::router(&panel, api);
+    let request = Request::get(path).body(Body::empty()).unwrap();
+    let response = app.oneshot(request).await.unwrap();
+    let status = response.status();
+    let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    fs::remove_dir_all(panel).unwrap();
+    (status, String::from_utf8(body.to_vec()).unwrap())
+}
+
+#[tokio::test]
+async fn a_panel_file_is_served_at_its_path() {
+    let reply = get("file", "/assets/app.js").await;
+    assert_eq!(reply, (StatusCode::OK, "start()".into()));
+}
+
+#[tokio::test]
+async fn a_panel_page_is_the_index_so_the_browser_routes_it() {
+    let reply = get("page", "/configuration").await;
+    assert_eq!(reply, (StatusCode::OK, INDEX.into()));
+}
+
+#[tokio::test]
+async fn the_api_answers_under_the_path_the_panel_dials() {
+    let reply = get("api", "/api/health").await;
+    assert_eq!(reply, (StatusCode::OK, "ok".into()));
+}
+
+#[tokio::test]
+async fn an_unknown_api_route_is_not_found_rather_than_the_index() {
+    assert_eq!(
+        get("unknown", "/api/nothing").await.0,
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[tokio::test]
+async fn a_path_cannot_leave_the_panel_folder() {
+    let (_, body) = get("escape", "/../../etc/hosts").await;
+    assert_eq!(body, INDEX);
+}
