@@ -254,6 +254,13 @@ restart_sec = 2
 [units."api@".resources]
 tcp_ports = 1
 
+[units."config@"]
+type = "service"
+description = "Config pipeline services + ConfigurePipeline action for one instance"
+exec = ["ros2", "launch", "lucy_config_pipeline", "config_pipeline.launch.py", "robot_package:=%a"]
+env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json", LUCY_LUCYD_UNIT = "auto", LUCY_WORKSPACE = "%w" }
+requires = ["core.zenohd@%i"]
+
 [units.api]
 type = "service"
 description = "Universal API (lucy_api), the panel's gateway to ROS 2"

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 import threading
 
 from lucy_calibration.store import ConfigStore
@@ -13,10 +14,11 @@ from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.node import Node
 from std_srvs.srv import Trigger
 
+from .lucyd_client import LucydClient, LucydError
 from .pipeline_msgs import feedback_publisher
 from .pipeline_msgs import request_from_goal
 from .pipeline_msgs import result_to_msg
-from .reload_client import make_reload
+from .reload_client import make_lucyd_reload, make_reload
 from .uptime_wait import make_wait_uptime
 from ..core.pipeline.execute import run_pipeline
 from ..core.pipeline.models import PipelinePaths
@@ -47,6 +49,11 @@ class PipelineActionServer(Node):
         self._reload_client = self.create_client(
             Trigger, self._RELOAD_SERVICE, callback_group=self._reload_cb_group
         )
+        # Multi-robot (plan phase 5): when LUCY_LUCYD_UNIT is set, reload means
+        # "lucyd restarts <backend>.robot@<instance>" instead of the legacy
+        # Trigger service. "auto" finds the running *.robot@<LUCY_INSTANCE>.
+        self._lucyd_unit = os.environ.get("LUCY_LUCYD_UNIT", "")
+        self._lucyd = self._connect_lucyd() if self._lucyd_unit else None
         self._action_server = ActionServer(
             self,
             ConfigurePipeline,
@@ -57,8 +64,29 @@ class PipelineActionServer(Node):
             callback_group=self._action_cb_group,
         )
 
+    def _connect_lucyd(self) -> LucydClient | None:
+        address = os.environ.get("LUCY_LUCYD_ADDRESS")
+        if address:
+            host, _, port = address.rpartition(":")
+            client = LucydClient.connect((host, int(port)))
+        else:
+            workspace = os.environ.get("LUCY_WORKSPACE", ".")
+            client = LucydClient.from_address_file(
+                Path(workspace) / ".lucy" / "run" / "address"
+            )
+        if self._lucyd_unit == "auto":
+            instance = os.environ.get("LUCY_INSTANCE", "")
+            unit = client.find_robot_unit(instance)
+            if unit is None:
+                raise LucydError(f"no running *.robot@{instance} known to lucyd")
+            self._lucyd_unit = unit
+        self.get_logger().info(f"reload via lucyd: restart {self._lucyd_unit}")
+        return client
+
     def destroy_node(self) -> bool:
         self._action_server.destroy()
+        if self._lucyd is not None:
+            self._lucyd.close()
         return super().destroy_node()
 
     def _goal_callback(self, _goal_request: ConfigurePipeline.Goal) -> GoalResponse:
@@ -79,13 +107,22 @@ class PipelineActionServer(Node):
                 paths=self._paths,
                 config_store=self._store,
                 progress=progress,
-                reload=make_reload(
-                    self._reload_client,
-                    service=self._RELOAD_SERVICE,
-                    timeout_seconds=self._RELOAD_TIMEOUT_SECONDS,
-                    restart_timeout_seconds=self._RELOAD_RESTART_TIMEOUT_SECONDS,
-                    progress=progress,
-                    cancelled=lambda: goal_handle.is_cancel_requested,
+                reload=(
+                    make_lucyd_reload(
+                        self._lucyd,
+                        unit=self._lucyd_unit,
+                        progress=progress,
+                        cancelled=lambda: goal_handle.is_cancel_requested,
+                    )
+                    if self._lucyd is not None
+                    else make_reload(
+                        self._reload_client,
+                        service=self._RELOAD_SERVICE,
+                        timeout_seconds=self._RELOAD_TIMEOUT_SECONDS,
+                        restart_timeout_seconds=self._RELOAD_RESTART_TIMEOUT_SECONDS,
+                        progress=progress,
+                        cancelled=lambda: goal_handle.is_cancel_requested,
+                    )
                 ),
                 wait_uptime=make_wait_uptime(self),
                 build_timeout_seconds=self._BUILD_TIMEOUT_SECONDS,
