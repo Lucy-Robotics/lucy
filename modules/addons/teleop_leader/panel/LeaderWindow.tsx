@@ -4,7 +4,9 @@
  */
 
 import { lazy, Suspense } from 'react';
-import { Button, message, Switch, Tooltip } from 'antd';
+import { Button, message, Tooltip } from 'antd';
+import { StreamSwitch } from '@panel/Components/StreamSwitch.tsx';
+import { UI_TEXT_SECONDARY_MUTED } from '@panel/Constants/uiTheme.ts';
 import { fastHint, followBlocker, leaderIssues, LEADER_CALIBRATE_COMMAND, type LeaderIssue, type LeaderStatus, type PoseStore } from './railItem.tsx';
 
 const LeaderView = lazy(() => import('./LeaderView.tsx'));
@@ -28,7 +30,7 @@ export function LeaderHeader({ status, isSending, fast, switchingFast, onFast }:
         }
     };
     return (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, whiteSpace: 'nowrap' }}>
             {issues.length === 0 && (
                 <span style={{ color: blocker ? 'var(--color-text-secondary)' : 'var(--color-status-active)', fontSize: 12 }}>
                     {blocker ?? 'Following'}
@@ -46,10 +48,13 @@ export function LeaderHeader({ status, isSending, fast, switchingFast, onFast }:
                     </Button>
                 </Tooltip>
             ))}
-            <Tooltip title={fastHint(isSending)}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
-                    Fast
-                    <Switch size="small" checked={fast} disabled={isSending} loading={switchingFast} onChange={onFast} />
+            <Tooltip title={fastHint(isSending, switchingFast)}>
+                <span
+                    onMouseDown={(e) => e.stopPropagation()}
+                    style={{ display: 'flex', alignItems: 'center', gap: 4, marginLeft: 'auto' }}
+                >
+                    <span style={{ color: UI_TEXT_SECONDARY_MUTED, fontFamily: 'monospace', fontSize: 10 }}>FAST</span>
+                    <StreamSwitch value={fast} onChange={onFast} disabled={isSending || switchingFast} />
                 </span>
             </Tooltip>
         </div>
