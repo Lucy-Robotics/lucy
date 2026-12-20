@@ -10,6 +10,7 @@ import math
 import re
 from typing import Any
 
+from .buses import expand_buses
 from .motors import motor_spec
 from .physical_limits import has_physical_limits
 from .physical_limits import PHYSICAL_LIMIT_KEYS
@@ -682,6 +683,11 @@ def validate_hardware_yaml(data: dict[str, Any]) -> None:
         raise ValueError("version must be 1")
 
     resolve_generated_files(data)
+
+    # Schema v2 (additive): derive physical_pin / internal_servo_slots from buses.
+    data, bus_errors = expand_buses(data)
+    if bus_errors:
+        raise ValueError("\n".join(bus_errors))
 
     for passive_key in URDF_PASSIVE_LIST_KEYS + URDF_IGNORE_LIST_KEYS:
         plist = data.get(passive_key)

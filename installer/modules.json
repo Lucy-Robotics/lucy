@@ -154,6 +154,23 @@
       "e2e": null
     },
     {
+      "id": "pca9685",
+      "name": "pca9685",
+      "description": "PCA9685 16-channel PWM expander on I2C, driven as a servo PWM bus.",
+      "module_type": "driver",
+      "requires": [
+        "core",
+        "hardware",
+        "pwm"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null
+    },
+    {
       "id": "pwm",
       "name": "pwm",
       "description": "The PWM channel a servo driver writes its pulses to.",
