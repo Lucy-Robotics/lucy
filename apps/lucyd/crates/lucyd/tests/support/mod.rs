@@ -77,6 +77,13 @@ pub fn exec(arguments: &[&str]) -> String {
     format!("[{}]", words.join(", "))
 }
 
+pub fn start(unit: &str) -> Request {
+    Request::Start {
+        unit: unit.into(),
+        arg: None,
+    }
+}
+
 pub struct Daemon {
     process: Child,
     pub client: Client,
