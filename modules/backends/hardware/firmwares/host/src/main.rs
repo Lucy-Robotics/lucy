@@ -14,6 +14,7 @@ mod board;
 use board::init;
 
 mod config;
+mod leader;
 mod maintenance_handler;
 mod status_report;
 #[cfg(test)]
@@ -26,7 +27,10 @@ const ADAPTER_REFRESH_TICKS: u64 = 100;
 /// Past the period, so a command slightly late is still awaited instead of skipped.
 const COMMAND_GRACE: Duration = Duration::from_millis(5);
 
-fn main() {
+fn main() -> std::io::Result<()> {
+    if let Some(serial) = leader::requested() {
+        return leader::run(serial);
+    }
     let node = node_name();
     let mut shm = BridgeLink::new(ShmLink::new(&node), Instant::now());
 
@@ -157,4 +161,5 @@ fn main() {
 
     robot_release(&mut board);
     shm.release();
+    Ok(())
 }

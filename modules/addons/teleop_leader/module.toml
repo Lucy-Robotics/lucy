@@ -1,5 +1,7 @@
 summary = "The arm follows a SO-101 leader arm, as in LeRobot."
 
+requires = ["host"]
+
 [[api.topic]]
 name = "/lucy/teleop_leader/status"
 type = "std_msgs/msg/String"
