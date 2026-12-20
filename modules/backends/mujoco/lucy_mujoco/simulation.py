@@ -18,7 +18,12 @@ class Simulation:
     def __init__(self, urdf_xml: str) -> None:
         self.groups = servo_groups(urdf_xml)
         self.model = build_model(
-            urdf_xml, [joint for group in self.groups for joint in group.joints]
+            urdf_xml,
+            {
+                joint: motor
+                for group in self.groups
+                for joint, motor in zip(group.joints, group.motors)
+            },
         )
         self.data = mujoco.MjData(self.model)
         self._gains = self.model.actuator_gainprm.copy()
