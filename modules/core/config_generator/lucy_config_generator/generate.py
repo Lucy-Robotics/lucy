@@ -17,6 +17,7 @@ import xml.etree.ElementTree as ET
 
 import jinja2
 
+from lucy_config_generator.buses import expand_buses
 from lucy_config_generator.schema import BOARD_CLASS_BUS_SERVO_ONLY
 from lucy_config_generator.schema import BOARD_CLASS_I2C_PWM_ONLY
 from lucy_config_generator.schema import BOARD_CLASS_INTERNAL_I2C_PWM
@@ -25,6 +26,8 @@ from lucy_config_generator.schema import derive_ros2_hardware_name
 from lucy_config_generator.schema import derive_ros2_node_name
 from lucy_config_generator.schema import resolve_generated_files
 from lucy_config_generator.schema import validate_hardware_yaml
+from lucy_config_generator.servo2040_board import has_buses
+from lucy_config_generator.servo2040_board import render_firmware_servo2040
 from lucy_config_generator.uncalibrated import renderable
 
 import yaml
@@ -535,6 +538,7 @@ def generate(
     """Validate YAML and write selected artifacts into output_dir."""
     data = load_hardware_yaml(input_yaml)
     validate_hardware_yaml(data)
+    data, _ = expand_buses(data)
 
     if simulation_only:
         ros2_control_boards = _board_ids_in_yaml_order(data)
@@ -563,6 +567,12 @@ def generate(
     if targets & {"firmware", "all"} and not simulation_only:
         fw_boards = _resolve_board_ids(data, boards_filter)
         for bid in fw_boards:
+            if has_buses(data, bid):
+                out = output_dir / f"config_{bid}.rs"
+                out.write_text(
+                    render_firmware_servo2040(data, bid, env), encoding="utf-8"
+                )
+                continue
             if data["boards"][bid]["board_class"] == BOARD_CLASS_I2C_PWM_ONLY:
                 out = output_dir / f"config_{bid}.rs"
                 out.write_text(render_firmware_mega(data, bid, env), encoding="utf-8")
@@ -611,6 +621,7 @@ def generate_from_xacro_string_for_tests(
 ) -> dict[str, str]:
     """In-process generation for unit tests (no xacro binary). Returns name->content."""
     validate_hardware_yaml(data)
+    data, _ = expand_buses(data)
     if simulation_only:
         board_ids = _board_ids_in_yaml_order(data)
         firmware_boards = board_ids
@@ -625,6 +636,9 @@ def generate_from_xacro_string_for_tests(
     out: dict[str, str] = {}
     if targets & {"firmware", "all"} and not simulation_only:
         for bid in firmware_boards:
+            if has_buses(data, bid):
+                out[f"config_{bid}.rs"] = render_firmware_servo2040(data, bid, env)
+                continue
             if data["boards"][bid]["board_class"] == BOARD_CLASS_I2C_PWM_ONLY:
                 out[f"config_{bid}.rs"] = render_firmware_mega(data, bid, env)
                 continue

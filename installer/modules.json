@@ -154,6 +154,23 @@
       "e2e": null
     },
     {
+      "id": "pca9685",
+      "name": "pca9685",
+      "description": "PCA9685 16-channel PWM expander on I2C, driven as a servo PWM bus.",
+      "module_type": "driver",
+      "requires": [
+        "core",
+        "hardware",
+        "pwm"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null
+    },
+    {
       "id": "pwm",
       "name": "pwm",
       "description": "The PWM channel a servo driver writes its pulses to.",
@@ -190,6 +207,22 @@
       "id": "serial",
       "name": "serial",
       "description": "The serial channel bus servo drivers read and write through.",
+      "module_type": "driver",
+      "requires": [
+        "core",
+        "hardware"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null
+    },
+    {
+      "id": "servo2040-sense",
+      "name": "servo2040-sense",
+      "description": "Servo2040 analog sensing: sensor inputs, bus voltage, current and core temperature.",
       "module_type": "driver",
       "requires": [
         "core",
