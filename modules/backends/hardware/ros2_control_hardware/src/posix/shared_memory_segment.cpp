@@ -18,6 +18,7 @@
 #include <cerrno>
 #include <charconv>
 #include <fcntl.h>
+#include <filesystem>
 #include <signal.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -25,6 +26,28 @@
 
 namespace
 {
+/// A name with a '/' past its first character is a file path (the segment lives in
+/// the instance's runtime directory), anything else is a POSIX shm name.
+bool is_file_path(const std::string & name)
+{
+  return name.size() > 1 && name.find('/', 1) != std::string::npos;
+}
+
+int open_segment(const std::string & name, int flags, mode_t mode)
+{
+  return is_file_path(name) ? ::open(name.c_str(), flags, mode) :
+         shm_open(name.c_str(), flags, mode);
+}
+
+void unlink_segment(const std::string & name)
+{
+  if (is_file_path(name)) {
+    ::unlink(name.c_str());
+  } else {
+    shm_unlink(name.c_str());
+  }
+}
+
 /// Sidecar shm object holding the creator pid, so a crash leftover (dead pid) can be
 /// told from a live owner. Best effort: on filesystems with a short shm name limit
 /// (macOS caps names at 31 chars) creation may fail and liveness then relies on the
@@ -37,8 +60,8 @@ std::string owner_name(const std::string & name)
 bool write_owner(const std::string & name)
 {
   const std::string owner = owner_name(name);
-  shm_unlink(owner.c_str());  // stale sidecar of a dead creator; we hold the shm exclusively
-  const int fd = shm_open(owner.c_str(), O_CREAT | O_EXCL | O_RDWR, 0600);
+  unlink_segment(owner);  // stale sidecar of a dead creator; we hold the shm exclusively
+  const int fd = open_segment(owner, O_CREAT | O_EXCL | O_RDWR, 0600);
   if (fd == -1) {
     return false;
   }
@@ -66,7 +89,11 @@ std::optional<SharedMemorySegment> SharedMemorySegment::create(
   // O_EXCL: a second creator must fail instead of re-zeroing a live segment.
   // The shm_unlink calls below only run after a successful exclusive create,
   // so they can never delete a name owned by another process.
-  int fd = shm_open(name.c_str(), O_CREAT | O_EXCL | O_RDWR, 0600);
+  if (is_file_path(name)) {
+    std::error_code ignored;  // a missing directory shows as the open failing below
+    std::filesystem::create_directories(std::filesystem::path(name).parent_path(), ignored);
+  }
+  int fd = open_segment(name, O_CREAT | O_EXCL | O_RDWR, 0600);
   if (fd == -1) {
     return std::nullopt;
   }
@@ -74,14 +101,14 @@ std::optional<SharedMemorySegment> SharedMemorySegment::create(
   struct stat st {};
   if (fstat(fd, &st) == -1 || ftruncate(fd, static_cast<off_t>(size)) == -1) {
     close(fd);
-    shm_unlink(name.c_str());
+    unlink_segment(name);
     return std::nullopt;
   }
 
   void * addr = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
   close(fd);
   if (addr == MAP_FAILED) {
-    shm_unlink(name.c_str());
+    unlink_segment(name);
     return std::nullopt;
   }
   write_owner(name);
@@ -91,7 +118,7 @@ std::optional<SharedMemorySegment> SharedMemorySegment::create(
 std::optional<SharedMemorySegment> SharedMemorySegment::open(
   const std::string & name, std::size_t size)
 {
-  const int fd = shm_open(name.c_str(), O_RDWR, 0);
+  const int fd = open_segment(name, O_RDWR, 0);
   if (fd == -1) {
     return std::nullopt;
   }
@@ -105,13 +132,13 @@ std::optional<SharedMemorySegment> SharedMemorySegment::open(
 
 void SharedMemorySegment::remove(const std::string & name)
 {
-  shm_unlink(name.c_str());
-  shm_unlink(owner_name(name).c_str());
+  unlink_segment(name);
+  unlink_segment(owner_name(name));
 }
 
 bool SharedMemorySegment::exists(const std::string & name)
 {
-  const int fd = shm_open(name.c_str(), O_RDWR, 0);
+  const int fd = open_segment(name, O_RDWR, 0);
   if (fd == -1) {
     return false;
   }
@@ -122,7 +149,7 @@ bool SharedMemorySegment::exists(const std::string & name)
 bool SharedMemorySegment::has_live_owner(const std::string & name)
 {
   const std::string owner = owner_name(name);
-  const int fd = shm_open(owner.c_str(), O_RDWR, 0);
+  const int fd = open_segment(owner, O_RDWR, 0);
   if (fd == -1) {
     return false;
   }

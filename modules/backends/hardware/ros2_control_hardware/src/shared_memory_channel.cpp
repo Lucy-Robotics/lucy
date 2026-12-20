@@ -47,6 +47,14 @@ unsigned ros_domain_id()
   return (text.empty() || error != std::errc() || end != text.data() + text.size()) ? 0 : domain;
 }
 
+/// Directory of the instance's runtime files (lucyd sets it to ``%t/%i/shm``): each node's
+/// segment is the file ``<dir>/<node>.shm``. Takes precedence over LUCY_SHM.
+const char * shm_dir()
+{
+  const char * env = std::getenv("LUCY_SHM_DIR");
+  return (env == nullptr || *env == '\0') ? nullptr : env;
+}
+
 /// Explicit segment name for multi-instance setups (multi-robot via lucyd).
 /// When unset, the name is derived from the node and ROS_DOMAIN_ID.
 const char * shm_override()
@@ -56,8 +64,44 @@ const char * shm_override()
 }
 }  // namespace
 
+std::string lucy_shm_windows_name(const std::string & node_name, const std::string & shm_dir)
+{
+  std::string_view dir(shm_dir);
+  while (!dir.empty() && (dir.back() == '/' || dir.back() == '\\')) {
+    dir.remove_suffix(1);
+  }
+  std::uint64_t hash = 0xcbf29ce484222325ULL;  // FNV-1a 64
+  for (const char c : dir) {
+    hash ^= static_cast<unsigned char>(c);
+    hash *= 0x100000001b3ULL;
+  }
+  std::string hex(16, '0');
+  for (std::size_t i = hex.size(); i-- > 0; hash >>= 4) {
+    hex[i] = "0123456789abcdef"[hash & 0xf];
+  }
+  const auto start = node_name.find_first_not_of('/');
+  return "/" + (start == std::string::npos ? std::string() : node_name.substr(start)) + ".dir" +
+         hex;
+}
+
 std::string lucy_shm_name(const std::string & node_name)
 {
+#ifdef _WIN32
+  // getenv gives ANSI code page bytes and Rust hashes UTF-8: LUCY_SHM_DIR must be ASCII on
+  // Windows (the Windows app enforces ASCII workspace paths, apps/windows/Core/Workspace.cs).
+  if (const char * dir = shm_dir()) {
+    return lucy_shm_windows_name(node_name, dir);
+  }
+#else
+  if (const char * dir = shm_dir()) {
+    std::string base(dir);
+    while (base.size() > 1 && base.back() == '/') {
+      base.pop_back();
+    }
+    const auto first = node_name.find_first_not_of('/');
+    return base + "/" + (first == std::string::npos ? "" : node_name.substr(first)) + ".shm";
+  }
+#endif
   if (const char * override_name = shm_override()) {
     return posix_shm_name(override_name);
   }

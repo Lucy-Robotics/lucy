@@ -97,9 +97,16 @@ static_assert(std::atomic<uint32_t>::is_always_lock_free, "uint32_t must be lock
 /// The domain keeps robots on separate ROS domains of one host on separate segments.
 /// ROS_DOMAIN_ID unset or not a plain number counts as 0. When ``LUCY_SHM`` is set
 /// (multi-instance setups driven by lucyd) it wins verbatim and the derivation is
-/// skipped. The embed-rs firmwares build the same name
+/// skipped. When ``LUCY_SHM_DIR`` is set it wins over both: the file ``<dir>/<node>.shm``,
+/// or on Windows ``lucy_shm_windows_name``. The embed-rs firmwares build the same name
 /// (modules/backends/hardware/common/host/src/shm.rs): keep both in step.
 std::string lucy_shm_name(const std::string & node_name);
+
+/// Windows mapping name for ``LUCY_SHM_DIR``: ``/<node>.dir<hash>``, where ``<hash>`` is the
+/// FNV-1a 64 of the directory string (trailing ``/`` and ``\`` trimmed) in 16 lowercase hex
+/// digits. One mapping per node and per instance directory. Pure, built on every platform so
+/// that it is tested everywhere.
+std::string lucy_shm_windows_name(const std::string & node_name, const std::string & shm_dir);
 
 class SharedMemoryChannel
 {

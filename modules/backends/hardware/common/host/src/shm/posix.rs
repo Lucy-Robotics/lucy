@@ -1,5 +1,5 @@
 use std::ffi::CString;
-use std::fs::File;
+use std::fs::{File, OpenOptions};
 use std::os::fd::FromRawFd;
 
 use firmware_core::data::{SharedTable, ShmHeader};
@@ -8,13 +8,24 @@ use super::Shm;
 
 pub(super) type Mapping = memmap2::MmapMut;
 
-pub(super) fn try_attach(name: &str) -> Result<Shm, String> {
+fn open_segment(name: &str) -> Result<File, String> {
+    if super::is_file_path(name) {
+        return OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(name)
+            .map_err(|e| e.to_string());
+    }
     let c_name = CString::new(name).map_err(|e| e.to_string())?;
     let fd = unsafe { libc::shm_open(c_name.as_ptr(), libc::O_RDWR, 0) };
     if fd == -1 {
         return Err(std::io::Error::last_os_error().to_string());
     }
-    let file = unsafe { File::from_raw_fd(fd) };
+    Ok(unsafe { File::from_raw_fd(fd) })
+}
+
+pub(super) fn try_attach(name: &str) -> Result<Shm, String> {
+    let file = open_segment(name)?;
 
     let len = file.metadata().map_err(|e| e.to_string())?.len() as usize;
     if len < size_of::<ShmHeader>() {
