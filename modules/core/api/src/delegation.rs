@@ -1,13 +1,10 @@
 use crate::frame::JointFrame;
 
-const SAME_CLOCK_US: u64 = 1_000_000;
-
 pub fn frame_for(
     order: &[String],
     names: &[String],
     positions: &[f64],
     measured: &[f32],
-    t_us: u64,
     duration_ms: u16,
 ) -> Option<JointFrame> {
     let joints = order
@@ -24,23 +21,10 @@ pub fn frame_for(
     let usable = !joints.is_empty() && joints.iter().all(|j| j.is_finite());
     usable.then_some(JointFrame {
         seq: 0,
-        t_us,
+        t_us: 0,
         duration_ms,
         joints,
     })
-}
-
-pub fn micros(sec: i32, nanosec: u32) -> u64 {
-    u64::try_from(sec).unwrap_or(0) * 1_000_000 + u64::from(nanosec / 1_000)
-}
-
-/// The time an order was read, or 0 when it is not on the controllers' clock, as with a simulator's.
-pub fn read_at(order_us: u64, state_us: u64) -> u64 {
-    if order_us.abs_diff(state_us) < SAME_CLOCK_US {
-        order_us
-    } else {
-        0
-    }
 }
 
 pub fn duration_ms(sec: i32, nanosec: u32) -> u16 {
