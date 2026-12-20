@@ -49,7 +49,7 @@ REST_DEG_AND_TYPE = {
     "head_forehead_left": (90, "180"),
 }
 
-EXPRESSION_PINS = range(17, 28)
+EXPRESSION_CHANNELS = range(1, 12)
 
 
 @pytest.fixture(scope="module")
@@ -71,9 +71,9 @@ def test_every_expression_servo_is_a_180_degree_type(actuators):
     expression = [
         a
         for a in actuators.values()
-        if a["board"] == "rp2040_torso_head" and a["physical_pin"] in EXPRESSION_PINS
+        if a["board"] == "rp2040_torso_head" and a.get("bus") == "pca0"
     ]
-    assert len(expression) == len(EXPRESSION_PINS)
+    assert sorted(a["channel"] for a in expression) == list(EXPRESSION_CHANNELS)
     assert {a["servo_type"] for a in expression} == {"180"}
 
 

@@ -49,3 +49,24 @@ def test_the_shipped_definition_renders_a_firmware_table_that_drives_nothing(exp
     assert "pub const PWM_SERVOS: [PwmServo; 0]" in rendered
     assert "pub const PCA_SERVOS: [PcaServo; 0]" in rendered
     assert "PcaBus { address: 0x40, frequency_hz: 50 }" in rendered
+
+
+def test_the_eyelids_and_the_other_expression_servos_sit_on_the_pca9685(expanded):
+    on_pca = {
+        a["id"]
+        for a in expanded["actuators"]
+        if a["board"] == TORSO and a.get("bus") == "pca0"
+    }
+    eyelids = {
+        "head_eyelid_right_bottom",
+        "head_eyelid_right_top",
+        "head_eyelid_left_top",
+        "head_eyelid_left_bottom",
+    }
+    assert eyelids <= on_pca
+    assert len(on_pca) == 11
+
+
+def test_no_torso_servo_is_left_on_the_undrivable_pads_17_and_18(expanded):
+    pins = {a["physical_pin"] for a in expanded["actuators"] if a["board"] == TORSO}
+    assert not pins & {17, 18}
