@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import signal
 import threading
 import time
 from typing import Optional
@@ -179,6 +180,9 @@ def main() -> None:
     except KeyboardInterrupt:
         pass
     finally:
+        # A terminal's Ctrl-C also comes back through ros2 launch: the second one must not
+        # leave a bridge running, with torque on the robot.
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
         node._terminate_children()
         node.cleanup_files()
         executor.shutdown()
