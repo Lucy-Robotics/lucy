@@ -15,14 +15,15 @@ if str(ROOT.parent) not in sys.path:
     sys.path.insert(0, str(ROOT.parent))
 os.chdir(ROOT)
 
-from launcher import process  # noqa: E402
+from launcher import constants, process  # noqa: E402
 
 # The teardown code under test looks for real processes: never stop a Lucy running from this clone.
+# Not a fixture, which would give the real function back to a delayed teardown outliving its test.
 process._kill_pid = lambda _pid: None
 
 
 @pytest.fixture
-def isolated_state(monkeypatch):
+def isolated_state(monkeypatch, tmp_path):
     import json
 
     from launcher import state as state_module
@@ -41,10 +42,12 @@ def isolated_state(monkeypatch):
         "launcher.state.get_dev_mode": lambda: False,
         "launcher.state.tmux_window_snapshot": lambda: (set(), {}),
         "launcher.package._ros_pkg_installed": lambda _name: True,
-        "launcher.package._module_selected": lambda _module_id: True,
         "launcher.package._pane_exit_status": lambda _pkg_id: None,
         "launcher.package.run_shell_command": lambda *_a, **_k: False,
     }.items():
         monkeypatch.setattr(target, value)
+    monkeypatch.setattr(
+        constants, "INSTALLED_MODULES_FILE", tmp_path / "no_selection.json"
+    )
 
     return LauncherState(config)
