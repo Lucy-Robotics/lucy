@@ -11,8 +11,10 @@ from lucy_config_generator.definition import definition_hash
 from lucy_config_generator.definition import DEFINITION_KEY
 from lucy_config_generator.definition import generation_source
 from lucy_config_generator.definition import seeded_text
+from lucy_config_generator.definition import with_motors_of
 from lucy_config_generator.root_blocks import read_root_block
 import pytest
+import yaml
 
 DEFINITION = """\
 # wiring
@@ -21,6 +23,7 @@ actuators:
   - id: a
     urdf_joint: A
 """
+MOTOR = "    motor: m/1\n"
 
 
 def package_root(tmp_path: Path, text: str = DEFINITION) -> Path:
@@ -33,6 +36,38 @@ def package_root(tmp_path: Path, text: str = DEFINITION) -> Path:
 def test_comments_alone_do_not_change_the_definition():
     assert definition_hash(DEFINITION) == definition_hash("robot: r\n" + DEFINITION)
     assert definition_hash(DEFINITION) != definition_hash(DEFINITION.replace("A", "B"))
+
+
+def test_declaring_a_motor_does_not_change_the_definition():
+    assert definition_hash(DEFINITION + MOTOR) == definition_hash(DEFINITION)
+
+
+def test_the_motors_come_from_the_definition_and_nothing_else_does():
+    calibrated = DEFINITION + "    offset: 0.5\n    motor: old/one\n"
+    (actuator,) = yaml.safe_load(with_motors_of(DEFINITION + MOTOR, calibrated))[
+        "actuators"
+    ]
+    assert actuator == {"id": "a", "urdf_joint": "A", "offset": 0.5, "motor": "m/1"}
+
+
+@pytest.mark.parametrize("text", ["a: [", "", "- 1\n", DEFINITION + MOTOR])
+def test_a_text_without_a_motor_to_change_stays_as_it_is(text):
+    assert with_motors_of(DEFINITION + MOTOR, text) == text
+
+
+def test_the_source_has_the_motors_active_yaml_lacks(tmp_path):
+    root = package_root(tmp_path, DEFINITION + MOTOR)
+    config_dir = tmp_path / "hardware"
+    config_dir.mkdir()
+    (config_dir / "active.yaml").write_text(
+        seeded_text("r", DEFINITION + "    offset: 0.5\n").replace(
+            definition_hash(DEFINITION + "    offset: 0.5\n"),
+            definition_hash(DEFINITION),
+        ),
+        encoding="utf-8",
+    )
+    (actuator,) = yaml.safe_load(generation_source(config_dir, root, "r"))["actuators"]
+    assert (actuator["offset"], actuator["motor"]) == (0.5, "m/1")
 
 
 def test_seeded_text_stamps_the_package_and_the_hash():

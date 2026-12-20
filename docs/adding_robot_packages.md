@@ -81,7 +81,8 @@ Write `config/robot_definition.yaml` (`version: 1`) from `so_arm101_urdf`'s:
 
 - `robot_name`, `generated_files` basenames, `firmware` (`source_dir: backends/hardware`);
 - `boards:` topics, controller, `board_class`, slot counts;
-- `actuators:` one row per controlled URDF joint. `servo_type` must be `"180"`, `"270"` or `"300"`;
+- `actuators:` one row per controlled URDF joint. `servo_type` must be `"180"`, `"270"` or `"300"`,
+  and the optional `motor` one of [motors.yaml](../modules/core/config_generator/lucy_config_generator/motors.yaml);
 - `sensors:` and `cameras:` lists (may be empty).
 
 Check it without launching:
