@@ -40,7 +40,7 @@ const editorFor = (doc: HardwareDoc, overrides: Partial<BoardsEditor> = {}): Boa
     dirty: false,
     stage: 'idle',
     detail: '',
-    progress: 0,
+    steps: [],
     edit: () => {},
     reload: () => {},
     apply: async () => {},

@@ -11,11 +11,13 @@ import {
     parseHardwareConfigYaml,
     stringifyHardwareConfigYaml,
 } from '../../../Utils/hardwareConfigYaml.ts';
+import type { WorkflowStepSlice } from '../activateWorkflowStepTypes.ts';
 import { readableError } from '../calibration/calibrationModel.ts';
 import type { HardwareDoc } from './boardsModel.ts';
+import { advanceTo, applyFeedback, failSteps, finishSteps, initialBoardSteps, type BoardApplyMode } from './boardWorkflow.ts';
 import { withAutoSerial } from './detectedBoards.ts';
 
-export type ApplyMode = 'save' | 'build' | 'flash';
+export type ApplyMode = BoardApplyMode;
 export type ApplyStage ='idle' | 'saving' | 'activating' | 'building' | 'done' | 'failed';
 
 export interface BoardsEditor {
@@ -25,7 +27,7 @@ export interface BoardsEditor {
     dirty: boolean;
     stage: ApplyStage;
     detail: string;
-    progress: number;
+    steps: WorkflowStepSlice[];
     edit: (next: HardwareDoc) => void;
     reload: () => void;
     apply: (boardId: string, mode: ApplyMode) => Promise<void>;
@@ -40,7 +42,7 @@ export function useBoardsEditor(): BoardsEditor {
     const [dirty, setDirty] = useState(false);
     const [stage, setStage] = useState<ApplyStage>('idle');
     const [detail, setDetail] = useState('');
-    const [progress, setProgress] = useState(0);
+    const [steps, setSteps] = useState<WorkflowStepSlice[]>([]);
     const [loadCount, setLoadCount] = useState(0);
 
     useEffect(() => {
@@ -69,10 +71,12 @@ export function useBoardsEditor(): BoardsEditor {
         async (boardId: string, mode: ApplyMode) => {
             if (!doc) return;
             const fail = (message: string) => {
+                setSteps(failSteps);
                 setStage('failed');
                 setDetail(message);
             };
             try {
+                setSteps(advanceTo(initialBoardSteps(mode), 'validate'));
                 setStage('saving');
                 setDetail('Validating and saving the config');
                 const prepared = withAutoSerial(doc, boardId);
@@ -85,18 +89,20 @@ export function useBoardsEditor(): BoardsEditor {
                 if (!saved.success) {
                     return fail([saved.message, ...saved.validation_errors].filter(Boolean).join('\n'));
                 }
+                setSteps((previous) => advanceTo(previous, 'activate'));
                 setStage('activating');
                 setDetail('Activating the config');
                 const activated = await HardwareConfigHandler.activateConfig(configName, robotPackage);
                 if (!activated.success) return fail(activated.message || 'Could not activate the config.');
                 setDirty(false);
                 if (mode === 'save') {
+                    setSteps(finishSteps);
                     setStage('done');
                     setDetail('Saved and activated. Build or flash to apply it to the board.');
                     return;
                 }
+                setSteps((previous) => advanceTo(previous, 'generate'));
                 setStage('building');
-                setProgress(0);
                 setDetail(mode === 'flash' ? `Building and flashing ${boardId}` : `Building ${boardId}`);
                 const result = await startConfigurePipeline(
                     {
@@ -108,7 +114,7 @@ export function useBoardsEditor(): BoardsEditor {
                     },
                     {
                         onFeedback: (feedback) => {
-                            setProgress(feedback.progress);
+                            setSteps((previous) => applyFeedback(previous, feedback));
                             setDetail(`${feedback.phase}: ${feedback.detail}`);
                         },
                     },
@@ -116,6 +122,7 @@ export function useBoardsEditor(): BoardsEditor {
                 if (!result.success) {
                     return fail(result.errors.map(readableError).join('\n') || result.message);
                 }
+                setSteps(finishSteps);
                 setStage('done');
                 setDetail(result.boards_flashed.length > 0 ? `Flashed ${result.boards_flashed.join(', ')}` : result.message);
             } catch (error) {
@@ -125,5 +132,5 @@ export function useBoardsEditor(): BoardsEditor {
         [doc, configName, robotPackage],
     );
 
-    return { doc, configName, loadError, dirty, stage, detail, progress, edit, reload, apply };
+    return { doc, configName, loadError, dirty, stage, detail, steps, edit, reload, apply };
 }

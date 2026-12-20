@@ -4,9 +4,10 @@
  */
 
 import React from 'react';
-import { Alert, Button, Card, InputNumber, Progress, Select, Space, Switch, Tag, Typography } from 'antd';
+import { Alert, Button, Card, InputNumber, Select, Space, Switch, Tag, Typography } from 'antd';
 import { choiceKey, connectedState, serialFor, supportedBoards, type DetectedBoard } from './detectedBoards.ts';
 import { BoardRowsTable } from './BoardRowsTable.tsx';
+import { BoardWorkflowProgress } from './BoardWorkflowProgress.tsx';
 import { ServoSetupWizard } from './ServoSetupWizard.tsx';
 import {
     hasPca,
@@ -123,7 +124,9 @@ export const BoardCard: React.FC<Props> = ({ board, editor, sensorsView, detecte
                         Build and flash
                     </Button>
                 </Space>
-                {editor.stage === 'building' && <Progress percent={Math.round(editor.progress * 100)} size="small" />}
+                {editor.stage !== 'idle' && editor.steps.length > 0 && (
+                    <BoardWorkflowProgress steps={editor.steps} running={busy} />
+                )}
                 {editor.stage === 'done' && (
                     <Alert
                         type="success"
@@ -133,7 +136,6 @@ export const BoardCard: React.FC<Props> = ({ board, editor, sensorsView, detecte
                     />
                 )}
                 {editor.stage === 'failed' && <Alert type="error" showIcon message={editor.detail} />}
-                {busy && <Typography.Text type="secondary">{editor.detail}</Typography.Text>}
             </Space>
         </Card>
     );

@@ -3,53 +3,24 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import {
-    CheckCircleOutlined,
-    CloseCircleOutlined,
-    LoadingOutlined,
-    MinusCircleOutlined,
-    ThunderboltOutlined,
-    WarningOutlined,
-} from '@ant-design/icons';
+import { ThunderboltOutlined, WarningOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, Checkbox, Divider, Progress, Space, Switch, Tag, Tooltip, Typography } from 'antd';
 import type { HardwareConfigDiff } from '../model/hardwareConfigDiff.ts';
 import type { GeneratedFileNames } from '../../../Utils/generatedFiles.ts';
 import { HardwareConfigPresetHeaderTag } from '../../../Components/HardwareConfigPresetTag.tsx';
 import {
     UI_ACCENT_GREEN,
-    UI_BORDER_MUTED,
-    UI_BORDER_SOFT,
     UI_CARD_SURFACE_STYLE,
-    UI_ERROR,
     UI_PRIMARY_GREEN_BUTTON_STYLE,
     UI_TEXT_PRIMARY_ON_DARK,
-    UI_TEXT_SECONDARY_MUTED,
     UI_TEXT_SUBTLE,
-    UI_WARNING,
 } from '../../../Constants/uiTheme.ts';
-import type { WorkflowStepRuntimeStatus, WorkflowStepSlice } from '../activateWorkflowStepTypes.ts';
+import type { WorkflowStepSlice } from '../activateWorkflowStepTypes.ts';
+import { WorkflowStepCard } from './WorkflowStepCard.tsx';
 import '../configuration.switch.css';
 import { MovableModal } from '../../../Components/MovableModal.tsx';
 
 const { Text } = Typography;
-
-function stepIcon(status: WorkflowStepRuntimeStatus) {
-    if (status === 'done') return <CheckCircleOutlined style={{ color: UI_ACCENT_GREEN }} />;
-    if (status === 'error') return <CloseCircleOutlined style={{ color: UI_ERROR }} />;
-    if (status === 'skipped') return <MinusCircleOutlined style={{ color: UI_TEXT_SECONDARY_MUTED }} />;
-    if (status === 'running') return <LoadingOutlined style={{ color: UI_ACCENT_GREEN }} />;
-    return (
-        <span
-            style={{
-                display: 'inline-block',
-                width: 14,
-                height: 14,
-                borderRadius: '50%',
-                border: `2px solid ${UI_BORDER_SOFT}`,
-            }}
-        />
-    );
-}
 
 export interface ActivateConfigureWorkflowModalProps {
     open: boolean;
@@ -365,47 +336,7 @@ export function ActivateConfigureWorkflowModal(props: ActivateConfigureWorkflowM
                         )
                             .map((id) => workflowSteps.find((s) => s.id === id))
                             .filter((s): s is NonNullable<typeof s> => s != null)
-                            .map((s) => (
-                                <Card
-                                    key={s.id}
-                                    size="small"
-                                    style={{
-                                        ...UI_CARD_SURFACE_STYLE,
-                                        borderColor: s.status === 'running' ? UI_ACCENT_GREEN : UI_BORDER_MUTED,
-                                        opacity: s.status === 'pending' ? 0.75 : 1,
-                                    }}
-                                >
-                                    <Space direction="vertical" size={4} style={{ width: '100%' }}>
-                                        <Space size={6}>
-                                            {stepIcon(s.status)}
-                                            <Text strong style={{ color: UI_TEXT_PRIMARY_ON_DARK, fontSize: 12 }}>
-                                                {s.title}
-                                            </Text>
-                                        </Space>
-                                        {s.status === 'running' ? (
-                                            <Progress
-                                                percent={Math.round(s.fraction * 100)}
-                                                size="small"
-                                                showInfo={false}
-                                                strokeColor={UI_WARNING}
-                                            />
-                                        ) : null}
-                                        {s.detail ? (
-                                            <Text
-                                                type={s.status === 'error' ? 'danger' : 'secondary'}
-                                                style={{
-                                                    fontSize: 10,
-                                                    lineHeight: 1.3,
-                                                    whiteSpace: 'pre-wrap',
-                                                    wordBreak: 'break-word',
-                                                }}
-                                            >
-                                                {s.detail}
-                                            </Text>
-                                        ) : null}
-                                    </Space>
-                                </Card>
-                            ))}
+                            .map((s) => <WorkflowStepCard key={s.id} step={s} />)}
                     </div>
                 </div>
 
