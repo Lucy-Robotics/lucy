@@ -1,5 +1,6 @@
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -7,9 +8,11 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[3]
 
+pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="bash is the WSL launcher on Windows")
+
 
 def ci_ok_script():
-    workflow = yaml.safe_load((REPO / ".github" / "workflows" / "ci.yml").read_text())
+    workflow = yaml.safe_load((REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
     return workflow["jobs"]["ci-ok"]["steps"][0]["run"]
 
 
