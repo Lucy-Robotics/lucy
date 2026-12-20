@@ -16,13 +16,12 @@ from lucy_config_generator.data_dir import resolve_config_dir
 from lucy_teleop.follower_guard import firmware_arms
 from lucy_teleop.follower_guard import SettledLeader
 from lucy_teleop.leader_arm import actuator_mappings
-from lucy_teleop.leader_arm import calibration_problem
 from lucy_teleop.leader_arm import find_leader
 from lucy_teleop.leader_arm import follower_serials
 from lucy_teleop.leader_arm import follower_ticks_to_joint
 from lucy_teleop.leader_arm import LeaderArm
-from lucy_teleop.leader_arm import outside_problem
 from lucy_teleop.leader_arm import to_follower_ticks
+from lucy_teleop.leader_health import LeaderHealth
 from lucy_teleop.soft_start import SoftStart
 import rclpy
 from rclpy.node import Node
@@ -55,14 +54,6 @@ VOLATILE = QoSProfile(depth=1)
 LATCHED = QoSProfile(depth=1, durability=QoSDurabilityPolicy.TRANSIENT_LOCAL)
 
 GENTLE_AFTER_MISSED_READS = RATE_HZ // 5
-CHECK_SERVO = (
-    "no answer, or a faulty position sensor. Check its cable and power, then close and "
-    "open LEADER. If it comes back, replace the servo"
-)
-CALIBRATE_AGAIN = (
-    "Calibrate the leader arm again, in the Calibrate tab or with "
-    "lerobot-calibrate --teleop.type=so101_leader"
-)
 
 
 class LeaderTeleop(Node):
@@ -77,7 +68,7 @@ class LeaderTeleop(Node):
         )
         profile = yaml.safe_load(profile_path.read_text(encoding="utf-8"))
         self._joints = {int(j["id"]): str(j["name"]) for j in profile["joints"]}
-        self._profile = {int(j["id"]): j for j in profile["joints"]}
+        self._health = LeaderHealth({int(j["id"]): j for j in profile["joints"]})
         self._gripper = {
             int(j["id"]) for j in profile["joints"] if j.get("motor") == "gripper"
         }
@@ -250,32 +241,19 @@ class LeaderTeleop(Node):
         )
         self._say(f"reading the leader arm on {device}{mapped}")
 
-    def _unread(self, values: dict) -> str:
-        return ", ".join(name for i, name in self._joints.items() if i not in values)
-
     def _check_leader(self, device: str, ticks: dict, stored: dict) -> str:
         """Why this leader must not be followed, or '' when it is healthy."""
         self._calibrated = None
         if not ticks:
             return f"the leader arm on {device} does not answer: check its power supply"
-        if unread := self._unread(ticks):
-            return f"cannot read the leader arm's {unread}: {CHECK_SERVO}"
-        if unread := self._unread(stored):
-            return (
-                f"cannot read the calibration of the leader arm's {unread}: "
-                f"{CHECK_SERVO}"
-            )
-        problems = [
-            calibration_problem(self._profile[i], *stored[i]) for i in self._joints
-        ]
-        self._calibrated = not any(problems)
-        return self._not_followed(problems)
-
-    def _not_followed(self, problems: list[str]) -> str:
-        found = "; ".join(p for p in problems if p)
-        return (
-            f"not following the leader arm: {found}. {CALIBRATE_AGAIN}" if found else ""
+        unread = self._health.unread_problem(ticks) or self._health.unread_problem(
+            stored, "the calibration of "
         )
+        if unread:
+            return unread
+        problem = self._health.calibration_problem(stored)
+        self._calibrated = not problem
+        return problem
 
     def _both_ranges(self, bindings: dict) -> dict:
         serial_no = bindings.get("selected_adapter")
@@ -310,12 +288,7 @@ class LeaderTeleop(Node):
         if len(ticks) < len(self._joints):
             self._on_missed_read(ticks)
             return
-        refusal = self._not_followed(
-            [
-                outside_problem(self._profile[i], ticks[i], *self._limits[i])
-                for i in self._joints
-            ]
-        )
+        refusal = self._health.position_problem(ticks, self._limits)
         if refusal:
             self._calibrated = False
             self._switch_off(refusal, problem=True)
@@ -342,9 +315,7 @@ class LeaderTeleop(Node):
         if self._missed < MAX_MISSED_READS:
             return
         if ticks:
-            message = (
-                f"cannot read the leader arm's {self._unread(ticks)}: {CHECK_SERVO}"
-            )
+            message = self._health.unread_problem(ticks)
         else:
             self._device, self._serial, self._calibrated = "", "", None
             message = "leader arm lost: plug it back in"
