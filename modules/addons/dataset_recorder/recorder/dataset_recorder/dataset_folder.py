@@ -58,6 +58,9 @@ class DatasetFolder:
         # LeRobot checks this encoder without any depth camera, and its 12-bit default
         # is missing from ARM Linux's x265.
         depth_encoder = DepthEncoderConfig(pix_fmt="gray")
+        # LeRobot leaves an empty folder behind when asked to read a missing dataset.
+        if self._folder.exists() and not any(self._folder.iterdir()):
+            self._folder.rmdir()
         if not self._folder.exists():
             return LeRobotDataset.create(
                 repo_id,
