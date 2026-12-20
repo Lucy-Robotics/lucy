@@ -330,7 +330,9 @@ class LeaderTeleop(Node):
         point.time_from_start.sec, ms = divmod(int(step_ms), 1000)
         point.time_from_start.nanosec = ms * 1_000_000
         self._targets.publish(
-            JointTrajectory(joint_names=list(pose.name), points=[point])
+            JointTrajectory(
+                header=pose.header, joint_names=list(pose.name), points=[point]
+            )
         )
 
     def close_arm(self) -> None:

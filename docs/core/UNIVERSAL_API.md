@@ -85,6 +85,9 @@ Each WebSocket is a client of `client_registry_node`: the API sends its heartbea
    or a closed socket ends the delegation: the forwarding stops first, then `follow` is called with `false`.
 
 Targets go to every active `JointTrajectoryController` listed by `/controller_manager/list_controllers`, one `JointTrajectory` point each.
+A delegated target whose `JointTrajectory` carries a `header.stamp` goes with the three before it, each with the time it was
+read, so the robot follows the path the node saw even when a message comes late. A stamp on another clock than
+`/joint_states` is ignored.
 
 ## Journal
 
