@@ -84,7 +84,7 @@ tests:
           - "**/share/lucy/installer/modules.json"
           - "**/share/lucy/.lucy/installed.json"
         not_exists:
-          - "**/local_setup.*"
+          - "{,Library/}{setup,local_setup}.*"
           - "**/share/colcon-core/**"
   - script:
       - ros2 launch lucy_bringup lucy.launch.py --show-args
