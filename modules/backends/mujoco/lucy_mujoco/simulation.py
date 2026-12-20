@@ -2,8 +2,6 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
-"""A robot simulated with physics, driven servo by servo."""
-
 from __future__ import annotations
 
 from lucy_mujoco.scene import build_model
@@ -20,9 +18,9 @@ class Simulation:
         self.model = build_model(
             urdf_xml,
             {
-                joint: motor
+                joint: actuator_model
                 for group in self.groups
-                for joint, motor in zip(group.joints, group.motors)
+                for joint, actuator_model in zip(group.joints, group.actuator_models)
             },
         )
         self.data = mujoco.MjData(self.model)
@@ -48,7 +46,6 @@ class Simulation:
     def command(
         self, group: ServoGroup, servo_angles: np.ndarray, torque_on: np.ndarray
     ) -> None:
-        """Set the goal of each servo; one without torque is limp, held by friction only."""
         servos = self._servos[group.node]
         self.data.ctrl[servos] = group.joint_angles(servo_angles)
         self.model.actuator_gainprm[servos] = self._gains[servos] * torque_on[:, None]

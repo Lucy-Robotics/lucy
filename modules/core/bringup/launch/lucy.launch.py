@@ -177,8 +177,7 @@ def _resolve_robot_paths(context):
         return []
     robot_root = _robot_root(robot_package)
     urdf_path, base_path = robot_description_paths(robot_root)
-    # RViz and the simulators cannot read the committed meshopt GLBs: point them at
-    # plain meshes.
+    # RViz and the simulators cannot read the committed meshopt GLBs.
     if LaunchConfiguration("backend").perform(context) in SIMULATORS or _flag(
         context, "rviz"
     ):

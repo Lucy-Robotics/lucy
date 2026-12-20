@@ -2,8 +2,6 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
-"""Read the robot description the stack publishes."""
-
 from __future__ import annotations
 
 import rclpy
@@ -18,7 +16,6 @@ TIMEOUT_S = 60
 
 
 def read_robot_description() -> str:
-    """Return the URDF robot_state_publisher has latched on ``/robot_description``."""
     rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node = rclpy.create_node("lucy_mujoco")
     latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)

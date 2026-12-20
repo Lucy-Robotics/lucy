@@ -2,15 +2,12 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
-"""Keep simulated time on the wall clock, which the controllers run on."""
-
 from __future__ import annotations
 
 from collections.abc import Callable
 import time
 
-# Simulated at most this far in one go, so a slow computer still answers within the 250 ms
-# the hardware interface waits for a heartbeat.
+# A slow computer must still answer within the 250 ms heartbeat of the hardware interface.
 MAX_CATCH_UP_S = 0.05
 
 
@@ -22,7 +19,6 @@ class RealTimePace:
         self._dropped = 0.0
 
     def due(self, simulated_s: float) -> float:
-        """Return the simulated time to reach now; time too late to catch up is dropped."""
         due = self._clock() - self._started - self._dropped
         too_late = max(0.0, due - simulated_s - MAX_CATCH_UP_S)
         self._dropped += too_late

@@ -2,8 +2,6 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
-"""Entry point of the MuJoCo bridge, started by lucy_control_supervisor."""
-
 from __future__ import annotations
 
 import logging
@@ -26,7 +24,6 @@ def main() -> None:
 
 
 def _simulate_under_mjpython() -> None:
-    """Replace this process by MuJoCo's own Python, the only one that opens its window on macOS."""
     mjpython = str(Path(sys.executable).with_name("mjpython"))
     program = "from lucy_mujoco.main import simulate; simulate(headless=False)"
     os.execv(mjpython, [mjpython, "-c", program])
@@ -36,7 +33,6 @@ def simulate(headless: bool) -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     simulation = Simulation(read_robot_description())
     stop = threading.Event()
-    # The supervisor asks with SIGTERM, and on Windows with SIGBREAK.
     for name in ("SIGINT", "SIGTERM", "SIGBREAK"):
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), lambda *_: stop.set())

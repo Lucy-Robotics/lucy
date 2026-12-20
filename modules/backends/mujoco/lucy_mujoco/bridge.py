@@ -2,8 +2,6 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
-"""Connect a simulated robot to the ros2_control nodes, as the host firmware does a real one."""
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -17,7 +15,6 @@ from lucy_mujoco.simulation import Simulation
 
 TICK_S = 0.005
 ATTACH_RETRY_S = 0.1
-# Control is refused to a robot whose servos report no supply.
 SUPPLY_VOLTS = 12.0
 
 log = logging.getLogger(__name__)
@@ -26,7 +23,6 @@ log = logging.getLogger(__name__)
 def run(
     simulation: Simulation, stop: threading.Event, on_tick: Callable[[], None]
 ) -> None:
-    """Simulate in real time until ``stop`` is set, calling ``on_tick`` after each tick."""
     tables: list[tuple[ServoGroup, SharedTable]] = []
     try:
         for group in simulation.groups:
