@@ -21,8 +21,7 @@ sends its targets to `lucy_api`, which forwards them only for the client in cont
 The node opens the leader's USB port only while the window is open. There is no port to
 configure: it takes the SO-101 adapter (VID `1a86`, PID `55d3`) that Lucy does not know as the
 follower (`adapter_bindings.yaml`); with several unknown arms it waits instead of guessing. It
-turns the leader's torque off. The arm is read by `host-firmware --leader <USB serial>`, the same
-driver as the follower's, so this addon installs the `host` module too.
+turns the leader's torque off.
 
 ROS API: `/lucy/teleop_leader/enable` and `/lucy/teleop_leader/follow` (`std_srvs/SetBool`),
 `/lucy/teleop_leader/status` (`std_msgs/String`, JSON, latched), `/lucy/teleop_leader/joints`
