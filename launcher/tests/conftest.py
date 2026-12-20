@@ -36,6 +36,7 @@ def isolated_state(monkeypatch):
         "launcher.state.get_dev_mode": lambda: False,
         "launcher.state.tmux_window_snapshot": lambda: (set(), {}),
         "launcher.package._ros_pkg_installed": lambda _name: True,
+        "launcher.package._module_selected": lambda _module_id: True,
         "launcher.package._pane_exit_status": lambda _pkg_id: None,
         "launcher.package.run_shell_command": lambda *_a, **_k: False,
     }.items():
