@@ -73,27 +73,59 @@ def test_new_board_in_bootsel_gets_the_uf2_copied_without_picotool(
     assert commands == []
 
 
-def test_board_already_running_is_flashed_by_serial_with_picotool(
+def test_a_running_board_is_rebooted_into_bootsel_then_gets_the_uf2_copied(
     setup, monkeypatch: pytest.MonkeyPatch
 ):
     tmp_path, commands = setup
+    drive = tmp_path / "RPI-RP2"
+    drive.mkdir()
     _running(monkeypatch, [SERIAL])
-    monkeypatch.setattr(pipeline_flash, "usb_node_writable", lambda _serial: False)
+    rebooted: list[str] = []
+    monkeypatch.setattr(pipeline_flash, "reboot_to_bootsel", rebooted.append)
+    monkeypatch.setattr(pipeline_flash, "find_bootsel_drives", lambda: [drive])
     (failed, flashed), _ = _flash(tmp_path)
-    assert flashed == ["rp2040_torso_head"]
-    assert commands[0][:4] == ["sudo", "-n", "picotool", "load"]
-    assert SERIAL in commands[0]
+    assert (failed, flashed) == ([], ["rp2040_torso_head"])
+    assert rebooted == [SERIAL]
+    assert (drive / "pico_micro_ros_torso.uf2").read_bytes() == b"uf2"
+    assert commands == []
 
 
-def test_a_board_whose_usb_node_is_writable_is_flashed_without_sudo(
+def test_a_board_already_in_bootsel_is_not_rebooted(
     setup, monkeypatch: pytest.MonkeyPatch
 ):
-    tmp_path, commands = setup
-    _running(monkeypatch, [SERIAL])
-    monkeypatch.setattr(pipeline_flash, "usb_node_writable", lambda _serial: True)
+    tmp_path, _ = setup
+    drive = tmp_path / "RPI-RP2"
+    drive.mkdir()
+    _running(monkeypatch, [])
+    rebooted: list[str] = []
+    monkeypatch.setattr(pipeline_flash, "reboot_to_bootsel", rebooted.append)
+    monkeypatch.setattr(pipeline_flash, "find_bootsel_drives", lambda: [drive])
     _flash(tmp_path)
-    assert commands[0][:2] == ["picotool", "load"]
-    assert "sudo" not in commands[0]
+    assert rebooted == []
+
+
+def test_a_running_board_that_cannot_be_rebooted_fails_with_the_reason(
+    setup, monkeypatch: pytest.MonkeyPatch
+):
+    tmp_path, _ = setup
+    _running(monkeypatch, [SERIAL])
+
+    def refuse(_serial: str) -> None:
+        raise RuntimeError("the running firmware has no USB reset interface")
+
+    monkeypatch.setattr(pipeline_flash, "reboot_to_bootsel", refuse)
+    (failed, flashed), errors = _flash(tmp_path)
+    assert (failed, flashed) == (["rp2040_torso_head"], [])
+    assert "no USB reset interface" in errors[0]
+
+
+def test_picotool_runs_without_sudo_only_when_the_usb_node_is_writable(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setattr(pipeline_flash, "usb_node_writable", lambda _serial: True)
+    assert pipeline_flash.picotool_privilege_prefix(SERIAL) == []
+    monkeypatch.setattr(pipeline_flash, "usb_node_writable", lambda _serial: False)
+    assert pipeline_flash.picotool_privilege_prefix(SERIAL) == ["sudo", "-n"]
 
 
 def _fake_usb(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: int) -> None:
@@ -132,7 +164,11 @@ def test_a_servo2040_board_is_not_held_to_the_micro_ros_uptime_check(
     setup, monkeypatch: pytest.MonkeyPatch
 ):
     tmp_path, _ = setup
+    drive = tmp_path / "RPI-RP2"
+    drive.mkdir()
     _running(monkeypatch, [SERIAL])
+    monkeypatch.setattr(pipeline_flash, "reboot_to_bootsel", lambda _serial: None)
+    monkeypatch.setattr(pipeline_flash, "find_bootsel_drives", lambda: [drive])
     waited: list[str] = []
 
     def never_published(topic: str, timeout: float) -> bool:

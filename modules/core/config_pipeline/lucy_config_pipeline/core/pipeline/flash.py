@@ -10,6 +10,8 @@ import subprocess
 import threading
 import time
 
+from .bootsel_reboot import reboot_to_bootsel
+from .bootsel_reboot import wait_for_bootsel_drive
 from .selection import board_build_plan
 from .selection import is_mega_board
 from .selection import is_servo2040_board
@@ -112,13 +114,20 @@ def run_flash_phase(
             feedback(
                 phase="flash",
                 progress=row + 0.1 / total,
-                detail=f"picotool load {uf2.name}",
+                detail=f"flashing {uf2.name}",
                 board=board,
             )
             load_progress = min(1.0, row + 0.25 / total)
-            if is_servo2040_board(boards_entry) and serial not in running_serials(
-                detect_boards()
-            ):
+            if is_servo2040_board(boards_entry):
+                if serial in running_serials(detect_boards()):
+                    feedback(
+                        phase="flash",
+                        progress=load_progress,
+                        detail=f"rebooting {board} into BOOTSEL",
+                        board=board,
+                    )
+                    reboot_to_bootsel(serial)
+                    wait_for_bootsel_drive(find_bootsel_drives, BOOTSEL_WAIT_SECONDS)
                 _copy_to_bootsel_drive(board, uf2, feedback, load_progress)
             else:
                 _run_command(
@@ -348,6 +357,7 @@ def _wait_for_usb_serial(serial_id: str, timeout_seconds: int) -> bool:
     return False
 
 
+BOOTSEL_WAIT_SECONDS = 15
 USB_DEVICES = Path("/sys/bus/usb/devices")
 USB_NODES = Path("/dev/bus/usb")
 
