@@ -507,6 +507,10 @@
           {
             "name": "/lucy/teleop_leader/enable",
             "type": "std_srvs/srv/SetBool"
+          },
+          {
+            "name": "/lucy_control/fast",
+            "type": "std_srvs/srv/SetBool"
           }
         ],
         "topic": [
@@ -520,6 +524,12 @@
             "control": false,
             "name": "/lucy/teleop_leader/joints",
             "type": "sensor_msgs/msg/JointState",
+            "access": "subscribe"
+          },
+          {
+            "control": false,
+            "name": "/lucy_control/state",
+            "type": "std_msgs/msg/String",
             "access": "subscribe"
           }
         ]

@@ -16,6 +16,14 @@ use std::time::Instant;
 pub const JOINTS: usize = 6;
 
 pub const TICK_PERIOD_US: u32 = 10_000;
+
+/// The controllers' period, from LUCY_CONTROL_RATE_HZ when the supervisor sets it.
+pub fn tick_period_us(rate_hz: Option<&str>) -> u32 {
+    match rate_hz.and_then(|hz| hz.parse().ok()) {
+        Some(hz @ 1..=1000) => 1_000_000 / hz,
+        _ => TICK_PERIOD_US,
+    }
+}
 pub const TIMING_WINDOW_TICKS: u32 = 1_000;
 
 pub type LucyRobot = Robot<JOINTS, (ThermalGuard<JOINTS>, PositionLimitGuard<JOINTS>)>;
@@ -215,4 +223,17 @@ pub fn set_position_gains(resources: &mut Resources) -> bool {
 
 pub(crate) fn driver() -> FeetechBusDriver<UsbPort, 6> {
     FeetechBusDriver::new(&FEETECH_0)
+}
+
+#[cfg(test)]
+mod tick_period_tests {
+    use super::{TICK_PERIOD_US, tick_period_us};
+
+    #[test]
+    fn the_loop_turns_at_the_controllers_rate_or_at_its_own_without_a_valid_one() {
+        assert_eq!(tick_period_us(Some("60")), 16_666);
+        for rate in [None, Some(""), Some("0"), Some("fast"), Some("5000")] {
+            assert_eq!(tick_period_us(rate), TICK_PERIOD_US);
+        }
+    }
 }
