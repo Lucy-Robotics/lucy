@@ -21,6 +21,7 @@ import type {
     ListConfigsResponse,
     SaveConfigResponse,
 } from '../../../Constants/hardwareConfigTypes.ts';
+import { parseDetectedBoards, type DetectedBoard, type ListBoardsReply } from '../../../features/hardwareConfiguration/boards/detectedBoards.ts';
 import { RosBridgeService } from '../ros.service.ts';
 
 const SERVICE_TIMEOUT_MS = 45_000;
@@ -171,6 +172,16 @@ export class HardwareConfigHandler {
             },
         );
         return normalizeActivateConfig(raw);
+    }
+
+    static async listBoards(): Promise<DetectedBoard[]> {
+        const raw = await callService<Record<string, never>, ListBoardsReply & { success?: boolean; message?: string }>(
+            hardwareConfigServiceUri('list_boards'),
+            HARDWARE_CONFIG_SERVICE_TYPES.list_boards,
+            {},
+        );
+        if (!raw?.success) throw new Error(raw?.message || 'Could not list the connected boards.');
+        return parseDetectedBoards(raw);
     }
 
     static async deleteConfig(configName: string): Promise<DeleteConfigResponse> {

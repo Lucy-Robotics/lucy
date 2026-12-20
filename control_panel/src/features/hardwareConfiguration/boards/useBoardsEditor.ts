@@ -13,6 +13,7 @@ import {
 } from '../../../Utils/hardwareConfigYaml.ts';
 import { readableError } from '../calibration/calibrationModel.ts';
 import type { HardwareDoc } from './boardsModel.ts';
+import { withAutoSerial } from './detectedBoards.ts';
 
 export type ApplyMode = 'save' | 'build' | 'flash';
 export type ApplyStage ='idle' | 'saving' | 'activating' | 'building' | 'done' | 'failed';
@@ -74,9 +75,11 @@ export function useBoardsEditor(): BoardsEditor {
             try {
                 setStage('saving');
                 setDetail('Validating and saving the config');
+                const prepared = withAutoSerial(doc, boardId);
+                setDoc(prepared);
                 const saved = await HardwareConfigHandler.saveConfig(
                     configName,
-                    stringifyHardwareConfigYaml(doc),
+                    stringifyHardwareConfigYaml(prepared),
                     false,
                 );
                 if (!saved.success) {

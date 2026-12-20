@@ -5,7 +5,7 @@
 
 /** ROS `lucy_config_services` — `/config/*` hardware preset lifecycle. */
 
-export type HardwareConfigServiceSuffix = 'get' | 'save' | 'list' | 'activate' | 'delete';
+export type HardwareConfigServiceSuffix = 'get' | 'save' | 'list' | 'activate' | 'delete' | 'list_boards';
 
 /** ROS 2 action interface string as exposed by rosbridge / roslib. */
 export const CONFIGURE_PIPELINE_ACTION_INTERFACE = 'lucy_msgs/action/ConfigurePipeline';
@@ -22,4 +22,5 @@ export const HARDWARE_CONFIG_SERVICE_TYPES = {
     list: 'lucy_msgs/srv/ListConfigs',
     activate: 'lucy_msgs/srv/ActivateConfig',
     delete: 'lucy_msgs/srv/DeleteConfig',
+    list_boards: 'lucy_msgs/srv/ListBoards',
 } as const;

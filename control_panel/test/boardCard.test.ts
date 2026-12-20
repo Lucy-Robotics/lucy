@@ -10,6 +10,7 @@ import {
     withSerial,
     type HardwareDoc,
 } from '../src/features/hardwareConfiguration/boards/boardsModel.ts';
+import type { DetectedBoard } from '../src/features/hardwareConfiguration/boards/detectedBoards.ts';
 import type { BoardsEditor } from '../src/features/hardwareConfiguration/boards/useBoardsEditor.ts';
 import { parseBoardSensors } from '../src/features/hardwareConfiguration/boards/sensorsModel.ts';
 
@@ -45,25 +46,37 @@ const editorFor = (doc: HardwareDoc, overrides: Partial<BoardsEditor> = {}): Boa
     ...overrides,
 });
 
-const render = (doc: HardwareDoc, overrides: Partial<BoardsEditor> = {}, sensors?: ReturnType<typeof parseBoardSensors>) =>
+const render = (
+    doc: HardwareDoc,
+    overrides: Partial<BoardsEditor> = {},
+    sensors?: ReturnType<typeof parseBoardSensors>,
+    detected: DetectedBoard[] = [],
+) =>
     renderToStaticMarkup(
         React.createElement(BoardCard, {
             board: listBoards(doc)[0],
             editor: editorFor(doc, overrides),
             sensors: sensors?.torso,
+            detected,
         }),
     );
 
-test('a board without a serial warns and shows the board and its joints', () => {
+test('the card shows the board, its joints and that nothing is detected', () => {
     const html = render(torso());
-    assert.match(html, /Enter a USB serial before building/);
+    assert.match(html, /Board not detected/);
     assert.match(html, /head_neck/);
     assert.match(html, /eyelid/);
     assert.match(html, /Sensors not exported by the running robot/);
 });
 
-test('with a serial the warning goes away', () => {
-    assert.doesNotMatch(render(withSerial(torso(), 'torso', 'TORSO01')), /Enter a USB serial/);
+test('a board running with the chosen serial is shown as connected', () => {
+    const detected = [{ kind: 'rp2040_running', serial: 'TORSO01', label: 'RP2040 board TORSO01', location: '/dev/ttyACM0' }];
+    assert.match(render(withSerial(torso(), 'torso', 'TORSO01'), {}, undefined, detected), /Board connected/);
+});
+
+test('a board waiting in BOOTSEL is offered as a new board for its first flash', () => {
+    const detected = [{ kind: 'rp2040_bootsel', serial: '', label: 'New RP2040 board', location: '/media/u/RPI-RP2' }];
+    assert.match(render(torso(), {}, undefined, detected), /New board ready for its first flash/);
 });
 
 test('two enabled joints on one pad are reported as a conflict', () => {

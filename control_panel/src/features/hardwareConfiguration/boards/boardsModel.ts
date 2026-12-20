@@ -175,10 +175,6 @@ export function uf2Path(doc: HardwareDoc, boardId: string): string {
     return `modules/${firmware.source_dir ?? ''}/${firmware.build_dir ?? 'build'}/${target}.uf2`;
 }
 
-export function missingSerial(board: BoardInfo): boolean {
-    return board.serialId === '';
-}
-
 export function slotCount(board: BoardInfo, bus: string): number {
     return board.buses.find((candidate) => candidate.id === bus)?.channels ?? 0;
 }

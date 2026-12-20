@@ -8,11 +8,13 @@ import { Alert, Button, Empty, Spin } from 'antd';
 import { BoardCard } from './BoardCard.tsx';
 import { listBoards } from './boardsModel.ts';
 import { useBoardSensors } from './useBoardSensors.ts';
+import { useDetectedBoards } from './useDetectedBoards.ts';
 import { useBoardsEditor } from './useBoardsEditor.ts';
 
 export const BoardsTab: React.FC = () => {
     const editor = useBoardsEditor();
     const sensors = useBoardSensors();
+    const { boards: detected } = useDetectedBoards();
 
     if (editor.loadError) {
         return (
@@ -33,7 +35,7 @@ export const BoardsTab: React.FC = () => {
     return (
         <div style={{ overflowY: 'auto', height: '100%' }}>
             {boards.map((board) => (
-                <BoardCard key={board.id} board={board} editor={editor} sensors={sensors[board.id]} />
+                <BoardCard key={board.id} board={board} editor={editor} sensors={sensors[board.id]} detected={detected} />
             ))}
         </div>
     );

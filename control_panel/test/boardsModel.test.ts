@@ -4,7 +4,6 @@ import {
     boardRows,
     hasPca,
     listBoards,
-    missingSerial,
     pcaRemovalBlockers,
     sharedSliceWarnings,
     slotConflicts,
@@ -125,12 +124,6 @@ test('the UF2 of a board sits in the firmware build directory under its target n
         uf2Path(base, 'torso'),
         'modules/backends/hardware/build/firmware/pico_micro_ros_torso.uf2',
     );
-});
-
-test('a board without a serial id is reported so the build is not silently skipped', () => {
-    const board = listBoards(doc())[0];
-    assert.equal(missingSerial(board), true);
-    assert.equal(missingSerial(listBoards(withSerial(doc(), 'torso', 'TORSO01'))[0]), false);
 });
 
 test('the serial id is trimmed', () => {

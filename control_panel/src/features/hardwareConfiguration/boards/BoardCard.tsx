@@ -4,12 +4,12 @@
  */
 
 import React from 'react';
-import { Alert, Button, Card, Input, InputNumber, Progress, Space, Switch, Typography } from 'antd';
+import { Alert, Button, Card, InputNumber, Progress, Select, Space, Switch, Tag, Typography } from 'antd';
+import { choiceKey, connectedState, serialFor, supportedBoards, type DetectedBoard } from './detectedBoards.ts';
 import { BoardRowsTable } from './BoardRowsTable.tsx';
 import { BoardSensorsCard } from './BoardSensorsCard.tsx';
 import {
     hasPca,
-    missingSerial,
     pcaRemovalBlockers,
     PCA_DEFAULT_ADDRESS,
     PCA_KIND,
@@ -28,19 +28,23 @@ interface Props {
     board: BoardInfo;
     editor: BoardsEditor;
     sensors: BoardSensors | undefined;
+    detected: DetectedBoard[];
 }
 
 const hex = (address: number) => `0x${address.toString(16).toUpperCase()}`;
 
-export const BoardCard: React.FC<Props> = ({ board, editor, sensors }) => {
+export const BoardCard: React.FC<Props> = ({ board, editor, sensors, detected }) => {
     const doc = editor.doc!;
     const busy = editor.stage === 'saving' || editor.stage === 'activating' || editor.stage === 'building';
     const pca = board.buses.find((bus) => bus.kind === PCA_KIND);
     const conflicts = slotConflicts(doc, board.id);
     const warnings = sharedSliceWarnings(doc, board.id);
     const blockers = pcaRemovalBlockers(doc, board.id);
-    const noSerial = missingSerial(board);
-    const canBuild = conflicts.length === 0 && !noSerial && !busy;
+    const choices = supportedBoards(detected);
+    const link = connectedState(detected, board.serialId);
+    const selected = choices.find((choice) => serialFor(choice, board.id) === board.serialId);
+    const selectedKey = selected ? choiceKey(selected) : undefined;
+    const canBuild = conflicts.length === 0 && !busy;
 
     const togglePca = (enabled: boolean) => {
         if (enabled) editor.edit(withPca(doc, board.id, PCA_DEFAULT_ADDRESS));
@@ -52,15 +56,26 @@ export const BoardCard: React.FC<Props> = ({ board, editor, sensors }) => {
             <Space direction="vertical" size="middle" style={{ width: '100%' }}>
                 <Space wrap size="large">
                     <label>
-                        USB serial{' '}
-                        <Input
-                            value={board.serialId}
-                            placeholder="e.g. TORSO01"
+                        Connected board{' '}
+                        <Select
+                            value={selectedKey}
+                            placeholder="Select the board to use"
                             disabled={busy}
-                            style={{ width: 180 }}
-                            onChange={(event) => editor.edit(withSerial(doc, board.id, event.target.value))}
+                            style={{ width: 320 }}
+                            options={choices.map((choice) => ({
+                                value: choiceKey(choice),
+                                label: `${choice.label}${choice.location ? ` (${choice.location})` : ''}`,
+                            }))}
+                            notFoundContent="No supported board detected: plug it in (hold BOOTSEL for a new one)"
+                            onChange={(key: string) => {
+                                const choice = choices.find((candidate) => choiceKey(candidate) === key);
+                                if (choice) editor.edit(withSerial(doc, board.id, serialFor(choice, board.id)));
+                            }}
                         />
                     </label>
+                    <Tag color={link === 'connected' ? 'green' : link === 'new-board' ? 'blue' : 'default'}>
+                        {link === 'connected' ? 'Board connected' : link === 'new-board' ? 'New board ready for its first flash' : 'Board not detected'}
+                    </Tag>
                     <label>
                         PCA9685 over I2C{' '}
                         <Switch
@@ -88,13 +103,6 @@ export const BoardCard: React.FC<Props> = ({ board, editor, sensors }) => {
                     <Typography.Text type="secondary">
                         The PCA9685 stays while joints use it: {blockers.join(', ')}.
                     </Typography.Text>
-                )}
-                {noSerial && (
-                    <Alert
-                        type="warning"
-                        showIcon
-                        message="Enter a USB serial before building: a board without one is skipped by the build and flash."
-                    />
                 )}
                 {conflicts.map((problem) => (
                     <Alert key={problem} type="error" showIcon message={problem} />
