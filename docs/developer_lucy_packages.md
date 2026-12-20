@@ -77,6 +77,28 @@ You pick backends, robots and addons; firmwares and drivers follow the robots th
 
 **RealSense** (optional, Linux only, not in Pixi): after a normal build, run `installer/build_local_realsense.sh` or `LUCY_BUILD_REALSENSE=1 python3 install.py`.
 
+## Prebuilt Lucy (emulator and Control Panel)
+
+The default modules and the built panel also fit in one conda package, so a user needs Pixi but no clone, compiler, Rust or node. Not published yet: build it and try it locally.
+
+```bash
+pixi run prebuilt-package                              # build/prebuilt/<platform>/lucy-<version>-<build>.conda
+pixi run prebuilt-workspace https://<download folder>  # pixi.toml and pixi.lock, once the packages are at that URL
+```
+
+To install, put those two files in an empty folder and run it. An update replaces them:
+
+```bash
+curl -fsSLO "https://<download folder>/pixi.{toml,lock}" && pixi run --locked demo
+```
+
+- `lucy_api` serves the panel on `http://localhost:4004` (`PORT_CONTROL_PANEL`), from this machine only.
+- Configurations, calibration and the journal stay in `~/.local/share/lucy`; poses stay in the browser. Keep the panel's port, since the browser stores them per address.
+- Left out: firmwares (they are compiled for each board), the Control Center and `lucy add`.
+- Built and run on macOS arm64 only. Linux and Windows use the same files and are not tested.
+
+Recipe, build script and install manifest: [installer/prebuilt/](../installer/prebuilt).
+
 ## Launch
 
 ### 1. Control Center (recommended)
