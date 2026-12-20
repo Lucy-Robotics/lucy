@@ -91,6 +91,7 @@ The seeded rest angle (`default` and `offset`) and `servo_type` of the torso, he
 
 | Joints (physical pins) | Rest | `servo_type` |
 |------|------|------|
+| `left_shoulder_y_torso` (5), `right_shoulder_y_torso` (6) | 0° | `270` |
 | `torso_stom_mid` (7) | 135° | `270` |
 | `torso_stom_top` (8) | 90° | `270` |
 | `head_rot` (9), `head_neck` (11) | 90° | `270` |

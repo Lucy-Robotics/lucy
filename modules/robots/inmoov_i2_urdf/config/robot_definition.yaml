@@ -343,7 +343,7 @@ actuators:
     board: rp2040_torso_head
     virtual_pin: 0
     physical_pin: 5
-    servo_type: '180'
+    servo_type: '270'
     offset: 0.0
     direction: 1
     scale: 1
@@ -356,7 +356,7 @@ actuators:
     board: rp2040_torso_head
     virtual_pin: 1
     physical_pin: 6
-    servo_type: '180'
+    servo_type: '270'
     offset: 0.0
     direction: 1
     scale: 1

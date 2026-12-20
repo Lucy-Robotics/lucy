@@ -24,6 +24,8 @@ import yaml
 DEFINITION = Path(__file__).resolve().parents[1] / "config" / "robot_definition.yaml"
 
 REST_DEG_AND_TYPE = {
+    "left_shoulder_y_torso": (0, "270"),
+    "right_shoulder_y_torso": (0, "270"),
     "torso_stom_mid": (135, "270"),
     "torso_stom_top": (90, "270"),
     "head_rot": (90, "270"),
