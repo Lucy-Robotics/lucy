@@ -55,7 +55,7 @@ def test_launcher_root_holds_its_config_and_sits_in_the_repo_root():
     assert constants.REPO_ROOT == constants.LAUNCHER_ROOT.parent == REPO
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="bash scripts")
+@pytest.mark.skipif(sys.platform == "win32", reason="bash scripts do not run on Windows")
 @pytest.mark.parametrize("script,var", [
     (CI_SCRIPTS / "ci_colcon_test.sh", "ROOT"), (CI_SCRIPTS / "ci_tmux_launcher_smoke.sh", "ROOT"),
     (LAUNCH_SCRIPTS / "nix_gl_env.sh", "ROOT"), (LAUNCH_SCRIPTS / "pixi_dev_shell.sh", "ROOT"),
