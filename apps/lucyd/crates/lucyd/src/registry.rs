@@ -3,25 +3,32 @@ use std::path::{Path, PathBuf};
 use lucyd_proto::address::runtime_dir;
 use lucyd_proto::UnitKind;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use crate::graph::{closure, start_order};
 use crate::manifest::{load_modules, ManifestError, ModuleManifest};
 use crate::name::UnitName;
 use crate::spec::{ArgKind, ArgSpec, UnitSpec};
-use crate::unit::{Paths, UnitDef, UnitError};
+use crate::specifier::Specifiers;
+use crate::unit::{Paths, Resources, UnitDef, UnitError};
 
 const CHECK_INSTANCE: &str = "check";
+
+/// Per-instance parameters recorded by the engine for running instances.
+/// `Registry::instantiate` reads them so `reload`/`restart`/timers, which rebuild
+/// units from their name alone, keep the argument and the allocated port.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct InstanceParams {
+    pub arg: Option<String>,
+    pub port: Option<u16>,
+}
 
 #[derive(Debug, Clone)]
 pub struct Registry {
     pub workspace: PathBuf,
     pub runtime: PathBuf,
     pub modules: Vec<ModuleManifest>,
-    /// Instance name → argument (`%a`) recorded by the engine for running instances.
-    /// `Registry::instantiate` reads it so `reload`/`restart`/timers, which rebuild
-    /// units from their name alone, keep the argument.
-    instance_args: BTreeMap<String, String>,
+    instance_params: BTreeMap<String, InstanceParams>,
 }
 
 impl Registry {
@@ -34,23 +41,20 @@ impl Registry {
             workspace: workspace.to_path_buf(),
             runtime: runtime_dir(workspace),
             modules,
-            instance_args: BTreeMap::new(),
+            instance_params: BTreeMap::new(),
         }
     }
 
-    pub fn set_instance_argument(&mut self, instance: &str, arg: Option<String>) {
-        match arg {
-            Some(arg) => {
-                self.instance_args.insert(instance.to_string(), arg);
-            }
-            None => {
-                self.instance_args.remove(instance);
-            }
+    pub fn set_instance_params(&mut self, instance: &str, params: InstanceParams) {
+        if params == InstanceParams::default() {
+            self.instance_params.remove(instance);
+        } else {
+            self.instance_params.insert(instance.to_string(), params);
         }
     }
 
-    pub fn instance_argument(&self, instance: &str) -> Option<&str> {
-        self.instance_args.get(instance).map(String::as_str)
+    pub fn instance_params(&self, instance: &str) -> Option<&InstanceParams> {
+        self.instance_params.get(instance)
     }
 
     /// Validates an instance argument against the template's `[units."x@".arg]`
@@ -107,12 +111,12 @@ impl Registry {
 
     pub fn instantiate(&self, name: &UnitName) -> Result<UnitDef, UnitError> {
         let (module, spec) = self.resolve(name)?;
-        let argument = name
+        let params = name
             .instance
             .as_deref()
-            .and_then(|instance| self.instance_args.get(instance))
-            .map(String::as_str);
+            .and_then(|instance| self.instance_params.get(instance));
         // `argument` is only ever set for an instanced name.
+        let argument = params.and_then(|p| p.arg.as_deref());
         if let (Some(arg), Some(decl)) = (argument, &spec.arg) {
             self.validate_argument(&name.to_string(), decl, arg)?;
         }
@@ -120,7 +124,14 @@ impl Registry {
             workspace: &self.workspace,
             runtime: &self.runtime,
         };
-        let def = UnitDef::build(name, module, spec, &paths, argument)?;
+        let def = UnitDef::build(
+            name,
+            module,
+            spec,
+            &paths,
+            argument,
+            params.and_then(|p| p.port),
+        )?;
         for reference in def.references() {
             self.resolve(reference)
                 .map_err(|source| UnitError::Reference {
@@ -139,6 +150,64 @@ impl Registry {
             }
         }
         Ok(def)
+    }
+
+    /// Unions the `[resources]` declarations of the whole closure of `name`, without
+    /// expanding `%p` in `exec`/`ready` (the port is what we are about to allocate).
+    pub fn resources_of(&self, name: &UnitName) -> Result<Resources, UnitError> {
+        let mut found: BTreeSet<String> = BTreeSet::new();
+        let mut queue: VecDeque<UnitName> = VecDeque::from([name.clone()]);
+        let mut resources = Resources::default();
+        while let Some(name) = queue.pop_front() {
+            let key = name.to_string();
+            if !found.insert(key.clone()) {
+                continue;
+            }
+            let (module, spec) = self.resolve(&name)?;
+            let params = name
+                .instance
+                .as_deref()
+                .and_then(|instance| self.instance_params.get(instance));
+            let specifiers = Specifiers {
+                instance: name.instance.as_deref(),
+                argument: params.and_then(|p| p.arg.as_deref()),
+                port: params.and_then(|p| p.port),
+                name: &key,
+                module_dir: &module.dir,
+                workspace: &self.workspace,
+                runtime: &self.runtime,
+            };
+            let expand = |text: &String| {
+                specifiers
+                    .expand(text)
+                    .map_err(|source| UnitError::Specifier {
+                        unit: key.clone(),
+                        source,
+                    })
+            };
+            if let Some(declared) = &spec.resources {
+                resources.tcp_ports = resources
+                    .tcp_ports
+                    .saturating_add(declared.tcp_ports.unwrap_or(0));
+                for value in &declared.exclusive {
+                    let expanded = expand(value)?;
+                    if !resources.exclusive.contains(&expanded) {
+                        resources.exclusive.push(expanded);
+                    }
+                }
+            }
+            for reference in spec
+                .requires
+                .iter()
+                .chain(&spec.wants)
+                .chain(&spec.after)
+                .chain(&spec.before)
+                .chain(&spec.unit)
+            {
+                queue.push_back(UnitName::parse(&expand(reference)?)?);
+            }
+        }
+        Ok(resources)
     }
 
     pub fn plain_units(&self) -> impl Iterator<Item = UnitName> + '_ {
