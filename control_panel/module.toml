@@ -5,6 +5,7 @@ requires = ["core"]
 [units.dev]
 type = "service"
 description = "Vite dev server of the control panel"
+tags = ["tools"]
 exec = ["yarn", "dev"]
 restart = "on-failure"
 restart_sec = 2

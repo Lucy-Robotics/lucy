@@ -247,7 +247,7 @@ fn assert_restart(sim: &Sim, root: &str, kept: &[&str], restarted: &[&str]) {
     }
 }
 
-const HARDWARE_STACK: [&str; 9] = [
+const HARDWARE_STACK: [&str; 10] = [
     "hardware.stack@arm",
     "hardware.urdf@arm",
     "core.rsp@arm",
@@ -257,11 +257,12 @@ const HARDWARE_STACK: [&str; 9] = [
     "hardware.torque@arm",
     "hardware.robot@arm",
     "so_arm101_urdf.robot@arm",
+    "lucy.hardware@arm",
 ];
 
 #[test]
 fn restarting_the_hardware_stack_keeps_the_infra_up() {
-    let (sim, _dir) = real_instance("so_arm101_urdf.robot@arm", "so_arm101_urdf");
+    let (sim, _dir) = real_instance("lucy.hardware@arm", "so_arm101_urdf");
     let mut kept = INFRA.to_vec();
     kept.push("hardware.calibration@arm");
     assert_restart(&sim, "hardware.stack@arm", &kept, &HARDWARE_STACK);
@@ -271,7 +272,7 @@ fn restarting_the_hardware_stack_keeps_the_infra_up() {
 /// config@ is a stack member that only the running wizard keeps out, and this test fails.
 #[test]
 fn restarting_the_hardware_stack_keeps_the_infra_up_without_the_wizard() {
-    let (mut sim, _dir) = real_instance("so_arm101_urdf.robot@arm", "so_arm101_urdf");
+    let (mut sim, _dir) = real_instance("lucy.hardware@arm", "so_arm101_urdf");
     sim.set_state(
         "hardware.calibration@arm",
         State::Failed {
@@ -338,7 +339,7 @@ fn kept_with_the_wizard() -> Vec<&'static str> {
 
 #[test]
 fn restarting_the_uncalibrated_hardware_stack_retries_ros2_control() {
-    let (mut sim, _dir) = real_instance("so_arm101_urdf.robot@arm", "so_arm101_urdf");
+    let (mut sim, _dir) = real_instance("lucy.hardware@arm", "so_arm101_urdf");
     uncalibrated(&mut sim);
     let kept = kept_with_the_wizard();
     assert_restart(&sim, "hardware.stack@arm", &kept, &HARDWARE_STACK);
@@ -357,7 +358,7 @@ fn restarting_the_uncalibrated_hardware_stack_retries_ros2_control() {
 /// spawned and stays failed with the controllers, while the stack stays up.
 #[test]
 fn restarting_the_still_uncalibrated_hardware_stack_leaves_ros2_control_failed() {
-    let (mut sim, _dir) = real_instance("so_arm101_urdf.robot@arm", "so_arm101_urdf");
+    let (mut sim, _dir) = real_instance("lucy.hardware@arm", "so_arm101_urdf");
     uncalibrated(&mut sim);
     restart_the_hardware_stack(&mut sim, 1);
     assert!(sim.started.iter().any(|s| s == "hardware.calibrated@arm"));
@@ -377,7 +378,7 @@ fn restarting_the_still_uncalibrated_hardware_stack_leaves_ros2_control_failed()
 
 #[test]
 fn restarting_the_emulator_stack_keeps_the_infra_up() {
-    let (sim, _dir) = real_instance("emulator.robot@arm", "so_arm101_urdf");
+    let (sim, _dir) = real_instance("lucy.emulator@arm", "so_arm101_urdf");
     let restarted = [
         "emulator.stack@arm",
         "emulator.urdf@arm",
@@ -385,6 +386,7 @@ fn restarting_the_emulator_stack_keeps_the_infra_up() {
         "emulator.control@arm",
         "emulator.controllers@arm",
         "emulator.robot@arm",
+        "lucy.emulator@arm",
     ];
     assert_restart(&sim, "emulator.stack@arm", &INFRA, &restarted);
 }

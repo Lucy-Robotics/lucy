@@ -205,6 +205,23 @@
       "path": "modules/core"
     },
     {
+      "id": "lucy",
+      "name": "lucy",
+      "description": "Starts a whole robot, its panel and its backend.",
+      "module_type": "core",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": true,
+      "packages": [],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {},
+      "path": "modules/lucy"
+    },
+    {
       "id": "control_panel",
       "name": "control_panel",
       "description": "Control panel of the robot, in the browser.",
@@ -922,6 +939,7 @@
     ],
     "default": [
       "core",
+      "lucy",
       "emulator",
       "cli",
       "poses",
@@ -946,6 +964,7 @@
     ],
     "full": [
       "core",
+      "lucy",
       "control_panel",
       "emulator",
       "gazebo",
