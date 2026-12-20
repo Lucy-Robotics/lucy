@@ -1,6 +1,10 @@
 import importlib.util
+import os
 import subprocess
+import sys
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -75,3 +79,30 @@ def test_packages_whose_pytest_ini_asks_for_coverage_get_the_coverage_plugin_loa
 
 def test_the_skip_guard_is_importable_from_the_path_the_colcon_run_sets():
     assert (ROOT / "ci_skip_guard.py").is_file()
+
+
+def _colcon_wrapper_run(tmp_path, extra_env):
+    fake = tmp_path / "colcon"
+    fake.write_text('#!/bin/sh\necho "ADDOPTS=$PYTEST_ADDOPTS"\necho "ARGS=$*"\n')
+    fake.chmod(0o755)
+    env = {**os.environ, "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}", **extra_env}
+    env.pop("PYTEST_ADDOPTS", None)
+    result = subprocess.run(
+        ["bash", str(ROOT / "ci_colcon_test.sh")], env=env, text=True, capture_output=True, check=True
+    )
+    return result.stdout
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the wrapper is a bash script (not on Windows)")
+def test_colcon_wrapper_loads_the_skip_guard_and_coverage_plugin_for_selected_packages(tmp_path):
+    out = _colcon_wrapper_run(tmp_path, {"CI_COLCON_ONLY": "camera_ros"})
+    assert "ADDOPTS=-p pytest_cov -p ci_skip_guard" in out
+    assert "--packages-select camera_ros" in out
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the wrapper is a bash script (not on Windows)")
+def test_colcon_wrapper_skips_the_base_packages_without_selection(tmp_path):
+    out = _colcon_wrapper_run(tmp_path, {"CI_COLCON_ONLY": ""})
+    assert "ADDOPTS=-p ci_skip_guard" in out
+    assert "pytest_cov" not in out
+    assert "--packages-skip lucy_cli lucy_config_pipeline lucy_control_supervisor camera_ros" in out
