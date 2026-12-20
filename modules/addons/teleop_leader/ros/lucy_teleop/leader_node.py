@@ -46,15 +46,16 @@ NOT_READING = "no leader arm is being read"
 STATUS_TOPIC = "/lucy/teleop_leader/status"
 JOINTS_TOPIC = "/lucy/teleop_leader/joints"
 CALIBRATION_STATUS_TOPIC = "/lucy/calibration/status"
-RATE_HZ = 100
-MAX_MISSED_READS = RATE_HZ
+# Far faster than the 100 Hz controller, so each of its cycles takes a pose just read.
+RATE_HZ = 500
+# Counted in reads, not in seconds: a silent servo holds each read for READ_TIMEOUT_S.
+MAX_MISSED_READS = 100
 OFF_MESSAGE = "off"
 
 VOLATILE = QoSProfile(depth=1)
 LATCHED = QoSProfile(depth=1, durability=QoSDurabilityPolicy.TRANSIENT_LOCAL)
 
-GENTLE_AFTER_MISSED_READS = RATE_HZ // 5
-CONTROLLER_SILENT_S = 3 / RATE_HZ
+GENTLE_AFTER_MISSED_READS = 20
 
 
 class LeaderTeleop(Node):
@@ -94,7 +95,6 @@ class LeaderTeleop(Node):
         self._following = False
         self._soft_start = SoftStart()
         self._measured: dict[str, float] = {}
-        self._measured_at = 0.0
 
         self._status = self.create_publisher(String, STATUS_TOPIC, LATCHED)
         self._pose = self.create_publisher(JointState, JOINTS_TOPIC, VOLATILE)
@@ -108,7 +108,7 @@ class LeaderTeleop(Node):
             String, CALIBRATION_STATUS_TOPIC, self._on_calibration_status, LATCHED
         )
         self.create_timer(1.0, self._tick)
-        self.create_timer(1.0 / RATE_HZ, self._step_alone)
+        self.create_timer(1.0 / RATE_HZ, self._step)
         self._say(OFF_MESSAGE)
 
     def _say(self, message: str, problem: bool = False) -> None:
@@ -151,9 +151,6 @@ class LeaderTeleop(Node):
 
     def _on_measured(self, msg: JointState) -> None:
         self._measured.update(zip(msg.name, msg.position))
-        self._measured_at = time.monotonic()
-        # Read on the controller's own cycle: two free loops drift, and the steps turn uneven.
-        self._step()
 
     def _switch_off(self, message: str, problem: bool = False) -> None:
         self._enabled = False
@@ -282,10 +279,6 @@ class LeaderTeleop(Node):
             return ticks
         leader, follower = self._ranges[servo_id]
         return to_follower_ticks(ticks, leader, follower, servo_id in self._gripper)
-
-    def _step_alone(self) -> None:
-        if time.monotonic() - self._measured_at > CONTROLLER_SILENT_S:
-            self._step()
 
     def _step(self) -> None:
         if self._arm is None:
