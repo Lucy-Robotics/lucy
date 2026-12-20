@@ -11,6 +11,7 @@ from dataclasses import asdict
 import json
 import threading
 
+from lucy_config_store.store_paths import open_robot_store
 from lucy_msgs.srv import CalibrationCommand
 from lucy_msgs.srv import GetHardwareIdentity
 import rclpy
@@ -37,7 +38,6 @@ from ..session import IDLE
 from ..session import load_profile
 from ..session import Session
 from ..session import SessionError
-from ..store_paths import open_robot_store
 
 COMMAND_SERVICE = "/lucy/calibration/command"
 STATUS_TOPIC = "/lucy/calibration/status"

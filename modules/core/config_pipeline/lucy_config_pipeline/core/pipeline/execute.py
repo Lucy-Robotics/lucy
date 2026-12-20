@@ -3,9 +3,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from contextlib import ExitStack
 
-from lucy_calibration.store import ConfigStore
 from lucy_config_generator.uncalibrated import require_firmware_limits
 from lucy_config_generator.uncalibrated import UncalibratedError
+from lucy_config_store.store import ConfigStore
 
 from .build import run_build_phase
 from .flash import flash_picotool_timeout_seconds

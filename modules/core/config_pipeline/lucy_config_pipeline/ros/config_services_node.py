@@ -6,9 +6,9 @@ from urllib.request import url2pathname
 import zlib
 
 from ament_index_python.packages import get_package_share_directory
-from lucy_calibration.store import ConfigStore
 from lucy_config_generator.actuators import actuator_models_used
 from lucy_config_generator.sim_meshes import description_path
+from lucy_config_store.store import ConfigStore
 from lucy_msgs.srv import ActivateConfig
 from lucy_msgs.srv import DeleteConfig
 from lucy_msgs.srv import GetConfig

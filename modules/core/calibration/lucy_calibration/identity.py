@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from lucy_calibration.store import ConfigStore
 from lucy_config_generator.safe_strings import SAFE_STRING
+from lucy_config_store.store import ConfigStore
 import yaml
 
 from .firmware_client import FirmwareUnreachable
