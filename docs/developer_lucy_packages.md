@@ -120,6 +120,8 @@ Run in **separate terminals**. ROS tasks go through [launcher/scripts/pixi_lucy_
 | `pixi run gazebo` | Core on the Gazebo backend, with the Gazebo window |
 | `pixi run gazebo-headless` | Core on the Gazebo backend, server only |
 | `pixi run gazebo-rviz` | Headless Gazebo + RViz (`ros_gui` module) |
+| `pixi run mujoco` | Core on the MuJoCo backend, with the MuJoCo window (`mujoco` module) |
+| `pixi run mujoco-headless` | Core on the MuJoCo backend, no window |
 | `pixi run rviz` | Core + RViz (`ros_gui` module) |
 | `pixi run hardware` | Core on the hardware backend (Linux and macOS) |
 | `pixi run control-panel` | Control panel (Vite dev server) |
@@ -184,10 +186,12 @@ Pitfalls:
 | Emulator (default) | `pixi run core` | *(nothing)* or `backend:=emulator` |
 | Emulator + RViz | `pixi run rviz` | `rviz:=true` |
 | Gazebo, headless | `pixi run gazebo-headless` | `backend:=gazebo headless:=true` |
+| MuJoCo | `pixi run mujoco` | `backend:=mujoco` |
+| MuJoCo, headless | `pixi run mujoco-headless` | `backend:=mujoco headless:=true` |
 | Hardware, through the bridge the robot package names | `pixi run hardware` | `backend:=hardware` |
 | Another robot on the same network | `pixi run core -- domain_id:=3` | `domain_id:=3` |
 
-- The hardware backend needs the robot package to name its bridge with `bridge:` in `config/control.launch.yaml`: `linux` for USB-serial servos driven from the host (SO-ARM101), `mcu_bridge` for microcontroller boards. `headless:=true` needs `backend:=gazebo`. Invalid combinations stop the launch with the command to use.
+- The hardware backend needs the robot package to name its bridge with `bridge:` in `config/control.launch.yaml`: `linux` for USB-serial servos driven from the host (SO-ARM101), `mcu_bridge` for microcontroller boards. `headless:=true` needs `backend:=gazebo` or `backend:=mujoco`. Invalid combinations stop the launch with the command to use.
 - On the hardware backend, `lucy_control_supervisor` starts the host firmware of that bridge (colcon package `lucy_host` or `lucy_mcu_bridge`) and restarts it with the stack: `linux` once per ros2_control node, `mcu_bridge` once per Mega board of the active hardware YAML.
 - `domain_id:=` (default `$ROS_DOMAIN_ID`, else `0`) sets `ROS_DOMAIN_ID` for every process of the launch. Give each robot its own domain; tools started beside it (`ros2 topic`, rqt, lucy-cli) need `ROS_DOMAIN_ID=<n>`. In the Control Center, the **ROS domain ID** row does this (see [launcher_packages.md](launcher_packages.md#ros-domain-id)).
 
