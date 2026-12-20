@@ -2,6 +2,7 @@ name: CI
 
 # Fast checks. PRs run only the jobs whose paths changed; pushes run all of them.
 # `ci-ok` is the only required check: it passes when every job passed or was skipped.
+# Pytest runs load ci_skip_guard, which fails any skip that is not a platform skip.
 # The end-to-end tests are in e2e.yml.
 
 on:
@@ -136,10 +137,9 @@ jobs:
         run: pixi run -e full test-only
       # ci_colcon_test.sh skips these; the old lucy_ros_packages CI tested them (lucy_cli has no tests).
       - name: colcon test (packages the workspace subset skips)
-        run: |
-          pixi run -e full colcon test --return-code-on-test-failure \
-            --packages-select lucy_config_pipeline lucy_control_supervisor camera_ros \
-            --event-handlers console_direct+ || { pixi run -e full colcon test-result --verbose; exit 1; }
+        env:
+          CI_COLCON_ONLY: lucy_config_pipeline lucy_control_supervisor camera_ros
+        run: pixi run -e full test-only --event-handlers console_direct+
       - run: pixi run -e full ros-coverage
       - uses: actions/upload-artifact@v4
         with:
@@ -367,10 +367,14 @@ jobs:
       - run: python -m pip install pytest
       - name: pytest (pipe client)
         working-directory: modules/core/calibration
-        run: python -m pytest -q -p no:cacheprovider test/firmware_link
+        env:
+          PYTHONPATH: ${{ github.workspace }}/.github/scripts
+        run: python -m pytest -q -p no:cacheprovider -p ci_skip_guard test/firmware_link
       - name: pytest (bridge stop)
         working-directory: modules/core/supervisor
-        run: python -m pytest -q -p no:cacheprovider --noconftest test/test_bridge_process.py
+        env:
+          PYTHONPATH: ${{ github.workspace }}/.github/scripts
+        run: python -m pytest -q -p no:cacheprovider -p ci_skip_guard --noconftest test/test_bridge_process.py
 
   firmware-coverage:
     name: Firmware (upload coverage)

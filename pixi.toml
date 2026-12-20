@@ -82,7 +82,7 @@ playwright = "1.61.*"
 [feature.dev.tasks]
 doctor = "python launcher/scripts/ros_doctor.py"
 setup-udev = "bash modules/backends/hardware/scripts/setup_udev.sh"
-workspace-test = "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest installer/tests -q -p pytester -p python -p terminal && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest launcher/tests -q -p pytester -p python -p terminal && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest .github/scripts/tests -q -p pytester -p python -p terminal && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest modules/backends/hardware/scripts/tests -q -p pytester -p python -p terminal"
+workspace-test = "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=.github/scripts pytest installer/tests -q -p pytester -p python -p terminal -p ci_skip_guard && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=.github/scripts pytest launcher/tests -q -p pytester -p python -p terminal -p ci_skip_guard && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=.github/scripts pytest .github/scripts/tests -q -p pytester -p python -p terminal -p ci_skip_guard && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=.github/scripts pytest modules/backends/hardware/scripts/tests -q -p pytester -p python -p terminal -p ci_skip_guard"
 core-bringup-test = "bash -c 'source launcher/scripts/dds_env.sh 2>/dev/null; python .github/scripts/ci_core_bringup_test.py'"
 panel-e2e-test = "python .github/scripts/ci_panel_e2e_test.py"
 tui-launch-test = "python .github/scripts/ci_tui_launch_test.py"

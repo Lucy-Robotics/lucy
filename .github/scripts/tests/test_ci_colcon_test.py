@@ -44,3 +44,27 @@ def test_ros_coverage_script_covers_every_package_that_has_python_tests():
     assert tested
     for package_dir in tested:
         assert f" {package_dir} " in script or f" {package_dir}\"" in script, package_dir
+
+
+def test_colcon_only_selects_the_named_packages_instead_of_skipping():
+    module = _module()
+    selection = module.package_selection({"CI_COLCON_ONLY": "lucy_control_supervisor camera_ros"})
+    assert selection == ["--packages-select", "lucy_control_supervisor", "camera_ros"]
+
+
+def test_without_colcon_only_the_base_skip_list_is_skipped():
+    module = _module()
+    selection = module.package_selection({})
+    assert selection == ["--packages-skip", *module.BASE_SKIP]
+
+
+def test_every_pytest_the_colcon_run_starts_loads_the_skip_guard():
+    module = _module()
+    environ = {"PYTHONPATH": "/existing", "PYTEST_ADDOPTS": "-q"}
+    module.guard_environment(environ)
+    assert environ["PYTEST_ADDOPTS"] == "-p ci_skip_guard -q"
+    assert environ["PYTHONPATH"].split(module.os.pathsep) == [str(ROOT), "/existing"]
+
+
+def test_the_skip_guard_is_importable_from_the_path_the_colcon_run_sets():
+    assert (ROOT / "ci_skip_guard.py").is_file()

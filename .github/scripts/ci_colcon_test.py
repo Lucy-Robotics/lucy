@@ -53,6 +53,21 @@ def get_skipped_packages() -> list[str]:
     return list(BASE_SKIP)
 
 
+def package_selection(environ) -> list[str]:
+    """Select the packages named in CI_COLCON_ONLY, else every package but the skipped ones."""
+    only = environ.get("CI_COLCON_ONLY", "").split()
+    if only:
+        return ["--packages-select", *only]
+    return ["--packages-skip", *get_skipped_packages()]
+
+
+def guard_environment(environ) -> None:
+    """Make pytest fail the run on a skip that is not a platform skip."""
+    scripts = str(ROOT / ".github" / "scripts")
+    environ["PYTHONPATH"] = os.pathsep.join(filter(None, [scripts, environ.get("PYTHONPATH")]))
+    environ["PYTEST_ADDOPTS"] = " ".join(filter(None, ["-p ci_skip_guard", environ.get("PYTEST_ADDOPTS")]))
+
+
 def tail_file(path: Path, lines: int) -> None:
     """Print the last N lines of a text file."""
     try:
@@ -141,15 +156,13 @@ def main() -> int:
 
     # Disable pytest's automatic third-party plugin discovery.
     os.environ["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
-
-    skip = get_skipped_packages()
+    guard_environment(os.environ)
 
     args = [
         "colcon",
         "test",
         "--return-code-on-test-failure",
-        "--packages-skip",
-        *skip,
+        *package_selection(os.environ),
         *sys.argv[1:],
     ]
 

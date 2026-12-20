@@ -8,11 +8,19 @@ cd "$ROOT"
 skip=(lucy_cli lucy_config_pipeline lucy_control_supervisor camera_ros)
 
 export PYTEST_DISABLE_PLUGIN_AUTOLOAD=1
+export PYTHONPATH="$ROOT/.github/scripts${PYTHONPATH:+:$PYTHONPATH}"
+export PYTEST_ADDOPTS="-p ci_skip_guard ${PYTEST_ADDOPTS:-}"
+
+if [ -n "${CI_COLCON_ONLY:-}" ]; then
+  selection=(--packages-select $CI_COLCON_ONLY)
+else
+  selection=(--packages-skip "${skip[@]}")
+fi
 
 args=(
   test
   --return-code-on-test-failure
-  --packages-skip "${skip[@]}"
+  "${selection[@]}"
 )
 for opt in "$@"; do
   args+=("$opt")
