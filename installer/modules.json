@@ -302,6 +302,31 @@
       "path": "modules/backends/hardware"
     },
     {
+      "id": "mujoco",
+      "name": "mujoco",
+      "description": "MuJoCo backend: simulates the servos of a robot with physics, in place of the host firmware.",
+      "module_type": "backend",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_mujoco"
+      ],
+      "panel": false,
+      "pixi_feature": true,
+      "e2e": {
+        "script": "modules/backends/mujoco/ci/e2e.sh",
+        "platforms": [
+          "linux",
+          "macos"
+        ]
+      },
+      "api": {},
+      "path": "modules/backends/mujoco"
+    },
+    {
       "id": "arduino_mega",
       "name": "arduino_mega",
       "description": "Arduino Mega boards driving PCA9685 PWM servos.",
@@ -958,6 +983,7 @@
         "core",
         "gazebo",
         "hardware",
+        "mujoco",
         "cli",
         "navigation",
         "oak_camera",
@@ -1018,6 +1044,7 @@
       "emulator",
       "gazebo",
       "hardware",
+      "mujoco",
       "cli",
       "device_camera",
       "navigation",
