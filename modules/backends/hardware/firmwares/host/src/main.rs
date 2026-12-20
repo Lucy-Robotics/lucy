@@ -2,6 +2,7 @@ use std::io::Write;
 use std::time::{Duration, Instant};
 
 use firmware_core::data::LinkState;
+use host::command_feed::CommandFeed;
 use host::shm::{Shm, ShmLink, node_name};
 use host::signal::{install_stop_handler, stop_requested};
 use telemetry::loop_timer::{LoopTimer, Pace};
@@ -12,9 +13,6 @@ mod maintenance;
 
 mod board;
 use board::init;
-
-mod command_wait;
-use command_wait::wait_for_command;
 
 mod config;
 mod maintenance_handler;
@@ -32,7 +30,6 @@ const ADAPTER_REFRESH_TICKS: u64 = 100;
 const SHM_RETRY_TICKS: u64 = 20;
 /// Past the period, so a command slightly late is still awaited instead of skipped.
 const COMMAND_GRACE: Duration = Duration::from_millis(5);
-const COMMAND_POLL: Duration = Duration::from_micros(250);
 
 fn main() {
     let node = node_name();
@@ -63,7 +60,7 @@ fn main() {
 
     install_stop_handler();
 
-    let mut last_command_seq = 0;
+    let mut commands = CommandFeed::default();
 
     let epoch = Instant::now();
     let now_us = || epoch.elapsed().as_micros() as u32;
@@ -80,16 +77,14 @@ fn main() {
             && tick_count.is_multiple_of(SHM_RETRY_TICKS)
             && let Some(attached) = shm_link.try_attach()
         {
-            last_command_seq = command_seq(&attached);
+            commands = CommandFeed::starting_after(attached.header().command_seq());
             ass = Some(attached);
         }
 
-        if let Some(ass) = ass.as_ref() {
-            let command_seq = command_seq(ass);
-            if command_seq.is_multiple_of(2) && command_seq != last_command_seq {
-                robot.sync_write_shm(ass);
-                last_command_seq = command_seq;
-            }
+        if let Some(ass) = ass.as_ref()
+            && commands.take(ass.header().command_seq())
+        {
+            robot.sync_write_shm(ass);
         }
 
         if !board.connected() && tick_count.is_multiple_of(ADAPTER_REFRESH_TICKS) {
@@ -145,19 +140,14 @@ fn main() {
 
         match telemetry.loop_timer.end(now_us()) {
             Pace::Wait(us) => {
-                let remaining = Duration::from_micros(us.into());
-                match ass.as_ref() {
-                    Some(ass) => {
-                        let give_up = Instant::now() + remaining + COMMAND_GRACE;
-                        let pause = || {
-                            std::thread::sleep(COMMAND_POLL);
-                            Instant::now() < give_up
-                        };
-                        if wait_for_command(last_command_seq, || command_seq(ass), pause) {
-                            telemetry.loop_timer.resync(now_us());
-                        }
-                    }
-                    None => std::thread::sleep(remaining),
+                let period_end = Instant::now() + Duration::from_micros(us.into());
+                let command_came = ass.as_ref().is_some_and(|ass| {
+                    commands.wait_until(period_end + COMMAND_GRACE, || ass.header().command_seq())
+                });
+                if command_came {
+                    telemetry.loop_timer.resync(now_us());
+                } else {
+                    std::thread::sleep(period_end.saturating_duration_since(Instant::now()));
                 }
             }
             Pace::Late(us) => {
@@ -175,10 +165,4 @@ fn main() {
     if let Some(ass) = ass {
         ass.header().set_link_state(LinkState::Disconnected);
     }
-}
-
-fn command_seq(ass: &Shm) -> u64 {
-    ass.header()
-        .command_seq
-        .load(core::sync::atomic::Ordering::SeqCst)
 }

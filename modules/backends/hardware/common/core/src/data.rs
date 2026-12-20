@@ -33,6 +33,10 @@ impl ShmHeader {
         SHM_PAYLOAD_OFFSET.div_ceil(64) * 64 + SHM_ARRAYS * max_actuators * size_of::<f32>()
     }
 
+    pub fn command_seq(&self) -> u64 {
+        self.command_seq.load(Ordering::SeqCst)
+    }
+
     pub fn beat(&self) {
         self.heartbeat.fetch_add(1, Ordering::Release);
     }
