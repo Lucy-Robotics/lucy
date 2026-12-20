@@ -3004,7 +3004,7 @@
     <parent link="left_elbow_x_link" />
     <child link="left_wrist_z_link" />
     <axis xyz="0.000145 0.000202 1" />
-    <limit effort="10" velocity="1" lower="-1.570796" upper="1.570796" />
+    <limit effort="10" velocity="1" lower="-1.570796" upper="2.094395" />
   </joint>
   <joint name="neck_joint" type="revolute">
     <origin xyz="0 0 ${model_scale*0.004346}" rpy="0 0 0" />
