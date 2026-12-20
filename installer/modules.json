@@ -509,6 +509,39 @@
       "path": "modules/addons/cli"
     },
     {
+      "id": "dataset_recorder",
+      "name": "dataset_recorder",
+      "description": "",
+      "module_type": "addon",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {
+        "stream": [
+          {
+            "kind": "video",
+            "name": "*",
+            "type": "sensor_msgs/msg/CompressedImage"
+          }
+        ],
+        "topic": [
+          {
+            "control": false,
+            "name": "/*/joint_trajectory",
+            "type": "trajectory_msgs/msg/JointTrajectory",
+            "access": "subscribe"
+          }
+        ]
+      },
+      "path": "modules/addons/dataset_recorder"
+    },
+    {
       "id": "device_camera",
       "name": "device_camera",
       "description": "The camera of the device running Lucy, in STREAM.",
@@ -1046,6 +1079,7 @@
       "hardware",
       "mujoco",
       "cli",
+      "dataset_recorder",
       "device_camera",
       "navigation",
       "oak_camera",
