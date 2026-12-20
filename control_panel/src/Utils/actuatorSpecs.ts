@@ -5,22 +5,22 @@
 
 import yaml from 'js-yaml';
 
-export type MotorSpecs = Record<string, Record<string, unknown>>;
+export type ActuatorSpecs = Record<string, Record<string, unknown>>;
 
-export function parseMotorSpecs(text: string | undefined): MotorSpecs {
+export function parseActuatorSpecs(text: string | undefined): ActuatorSpecs {
     const loaded = text ? yaml.load(text) : null;
-    return loaded && typeof loaded === 'object' && !Array.isArray(loaded) ? loaded as MotorSpecs : {};
+    return loaded && typeof loaded === 'object' && !Array.isArray(loaded) ? loaded as ActuatorSpecs : {};
 }
 
-export function motorValuesByJoint(
+export function actuatorValuesByJoint(
     doc: Record<string, unknown> | null,
-    specs: MotorSpecs,
+    specs: ActuatorSpecs,
     key: string,
 ): ReadonlyMap<string, number> {
     const actuators = Array.isArray(doc?.actuators) ? doc.actuators as Record<string, unknown>[] : [];
     const values = new Map<string, number>();
     for (const actuator of actuators) {
-        const value = specs[String(actuator.motor)]?.[key];
+        const value = specs[String(actuator.model)]?.[key];
         if (typeof value === 'number') values.set(String(actuator.urdf_joint), value);
     }
     return values;

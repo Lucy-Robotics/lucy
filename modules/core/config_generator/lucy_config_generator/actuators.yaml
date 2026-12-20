@@ -1,5 +1,5 @@
-# Motor specs shared by every robot. A variant inherits its type's values and overrides them.
-# Actuators pick one with `motor: <type>/<variant>`.
+# Actuator specs shared by every robot. A variant inherits its type's values and overrides them.
+# Actuators pick one with `model: <type>/<variant>`.
 sts3215:
   protocol: feetech
   ticks_per_turn: 4096
