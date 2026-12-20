@@ -5,6 +5,8 @@
 
 import React, { useMemo } from 'react';
 import { Switch, Table } from 'antd';
+import { ScrollShadowBox } from '../../../Components/ScrollShadowBox.tsx';
+import './boardRowsTable.css';
 import {
     boardRows,
     slotCount,
@@ -22,14 +24,7 @@ interface Props {
     onEdit: (next: HardwareDoc) => void;
 }
 
-const selectStyle: React.CSSProperties = {
-    height: 28,
-    padding: '0 6px',
-    borderRadius: 4,
-    background: 'var(--color-bg-container, transparent)',
-    color: 'var(--color-text-primary, inherit)',
-    border: '1px solid var(--color-line, #888)',
-};
+const TABLE_MAX_HEIGHT = 'min(60vh, 520px)';
 
 const columnWidths = { id: '34%', servo: '12%', bus: '20%', slot: '20%', enabled: '14%' };
 
@@ -51,7 +46,7 @@ function BoardRowsTableView({ doc, board, disabled, onEdit }: Props) {
                 width: columnWidths.bus,
                 render: (_: unknown, row: BoardRow) => (
                     <select
-                        style={selectStyle}
+                        className="board-rows__select"
                         value={row.bus}
                         disabled={disabled}
                         onChange={(event) => onEdit(withRowSlot(doc, row.id, event.target.value, 1))}
@@ -70,7 +65,7 @@ function BoardRowsTableView({ doc, board, disabled, onEdit }: Props) {
                 width: columnWidths.slot,
                 render: (_: unknown, row: BoardRow) => (
                     <select
-                        style={selectStyle}
+                        className="board-rows__select"
                         value={row.slot}
                         disabled={disabled}
                         onChange={(event) => onEdit(withRowSlot(doc, row.id, row.bus, Number(event.target.value)))}
@@ -100,14 +95,16 @@ function BoardRowsTableView({ doc, board, disabled, onEdit }: Props) {
         [doc, board, disabled, onEdit],
     );
     return (
-        <Table
-            size="small"
-            pagination={false}
-            tableLayout="fixed"
-            rowKey="id"
-            columns={columns}
-            dataSource={rows}
-        />
+        <ScrollShadowBox maxHeight={TABLE_MAX_HEIGHT} className="board-rows">
+            <Table
+                size="small"
+                pagination={false}
+                tableLayout="fixed"
+                rowKey="id"
+                columns={columns}
+                dataSource={rows}
+            />
+        </ScrollShadowBox>
     );
 }
 
