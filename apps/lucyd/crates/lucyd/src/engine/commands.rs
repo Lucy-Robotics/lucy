@@ -119,12 +119,55 @@ impl Engine {
             instance.clone(),
             InstanceEntry {
                 arg: effective_arg.clone(),
-                port_of,
+                port_of: port_of.clone(),
                 exclusive,
             },
         );
         self.registry.set_instance_arg(&instance, effective_arg);
+        self.write_zenoh_client_config(&instance, &port_of);
         Ok(())
+    }
+
+    /// When the instance runs a zenoh router (`*.zenohd@<instance>`), write the
+    /// router and client configs under `%t/%i/`: the router reads
+    /// `ZENOH_ROUTER_CONFIG_URI`, the other units `ZENOH_SESSION_CONFIG_URI`
+    /// (spike 0.1: the router must not keep its default :7447 listener, and the
+    /// ros2 daemon must be bypassed with --no-daemon).
+    fn write_zenoh_client_config(&self, instance: &str, port_of: &BTreeMap<String, u16>) {
+        let Some((_, port)) = port_of
+            .iter()
+            .find(|(unit_key, _)| unit_key.ends_with(&format!(".zenohd@{instance}")))
+        else {
+            return;
+        };
+        let dir = self.registry.runtime.join(instance);
+        // rmw_zenoh publishes with a sequenced cache (transient_local topics, ros2_control's
+        // introspection) and zenoh refuses to create it unless timestamping is on. A custom
+        // session config replaces rmw_zenoh's default one, so it must repeat the setting.
+        let timestamping = serde_json::json!({
+            "enabled": { "router": true, "peer": true, "client": true }
+        });
+        let router = serde_json::json!({
+            "mode": "router",
+            "listen": { "endpoints": [format!("tcp/127.0.0.1:{port}")] },
+            "scouting": { "multicast": { "enabled": false } },
+            "timestamping": timestamping
+        });
+        let client = serde_json::json!({
+            "mode": "peer",
+            "connect": { "endpoints": [format!("tcp/127.0.0.1:{port}")] },
+            "scouting": { "multicast": { "enabled": false } },
+            "timestamping": timestamping
+        });
+        let write = |name: &str, config: &serde_json::Value| {
+            std::fs::write(dir.join(name), config.to_string())
+        };
+        if let Err(error) = std::fs::create_dir_all(&dir)
+            .and_then(|_| write("zenoh_router.json", &router))
+            .and_then(|_| write("zenoh_client.json", &client))
+        {
+            tracing::warn!("cannot write zenoh configs for `{instance}`: {error}");
+        }
     }
 
     /// Allocates `count` tcp ports for one unit of the instance, preferring the

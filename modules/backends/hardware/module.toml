@@ -1,10 +1,34 @@
 summary = "Drives the real robot: firmwares and host bridges."
 
+requires = ["core"]
+
 [pixi.dependencies]
 # rustup supplies the toolchain; conda-forge has no thumbv6m-none-eabi rust-std (checked 2026-09-09).
 python = ">=3.10"             # for setup/flash scripts
 pyserial = "*"                # serial port detection and communication
 pkg-config = "*"
+
+# Multi-robot hardware target: one instance per robot, isolated by its own zenoh
+# router (core.zenohd@%i) and its own SHM segment (LUCY_SHM=/%i, see phase 3).
+# Additive: the launcher keeps its own bringup path.
+[units."robot@"]
+type = "target"
+description = "Real robot: ros2_control on the Lucy hardware interface"
+requires = ["core.zenohd@%i", "hardware.control@%i"]
+wants = ["core.api@%i"]
+
+[units."robot@".arg]
+kind = "module"
+module_type = "robot"
+
+[units."control@"]
+type = "service"
+description = "lucy_bringup on the hardware backend for one robot instance"
+exec = ["ros2", "launch", "lucy_bringup", "lucy.launch.py",
+        "backend:=hardware", "robot_package:=%a"]
+env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json", LUCY_SHM = "/%i" }
+restart = "on-failure"
+restart_sec = 2
 # No boost-cpp here (conflicts with RoboStack libboost).
 
 [pixi.tasks]

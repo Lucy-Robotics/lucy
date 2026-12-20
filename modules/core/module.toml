@@ -222,8 +222,37 @@ type = "sensor_msgs/msg/JointState"
 type = "service"
 description = "robot_state_publisher on the expanded URDF"
 exec = ["ros2", "run", "robot_state_publisher", "robot_state_publisher", "%t/%i/robot.urdf"]
+# Multi-robot: talk to this instance's zenoh router, not the shared DDS domain.
+env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json" }
 restart = "on-failure"
 restart_sec = 2
+
+[units."zenohd@"]
+type = "service"
+description = "rmw_zenoh router for one robot instance (multi-robot isolation)"
+# Config file written by lucyd at %t/%i/zenoh_router.json: mode router, listen
+# tcp/127.0.0.1:%p only (no default :7447 listener), multicast scouting off.
+exec = ["ros2", "run", "rmw_zenoh_cpp", "rmw_zenohd"]
+env = { ZENOH_ROUTER_CONFIG_URI = "%t/%i/zenoh_router.json" }
+ready = { tcp = "%p", timeout = 10 }
+restart = "on-failure"
+restart_sec = 2
+
+[units."zenohd@".resources]
+tcp_ports = 1
+
+[units."api@"]
+type = "service"
+description = "Universal API (lucy_api) for one robot instance (panel)"
+exec = ["ros2", "run", "lucy_api", "lucy-api"]
+env = { PORT_API = "%p", RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json" }
+requires = ["core.zenohd@%i"]
+ready = { tcp = "%p", timeout = 60 }
+restart = "on-failure"
+restart_sec = 2
+
+[units."api@".resources]
+tcp_ports = 1
 
 [units.api]
 type = "service"

@@ -225,8 +225,10 @@ libgl-devel = "*"
 python = ">=3.10"             # for setup/flash scripts
 pyserial = "*"                # serial port detection and communication
 pkg-config = "*"
-# No boost-cpp here (conflicts with RoboStack libboost).
 
+# Multi-robot hardware target: one instance per robot, isolated by its own zenoh
+# router (core.zenohd@%i) and its own SHM segment (LUCY_SHM=/%i, see phase 3).
+# Additive: the launcher keeps its own bringup path.
 [feature.hardware.tasks]
 # Zero-touch: installs rustup+elf2uf2 into $CONDA_PREFIX/{cargo,rustup}.
 # firmware_cargo_env.py points cargo/rustc at that layout (multi-platform).
