@@ -9,6 +9,9 @@
   Meshes: CC BY-NC 4.0, see ../LICENSE-ASSETS.md.
 -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="inmoov_i2">
+  <material name="white">
+    <color rgba="1.0 1.0 1.0 1.0"/>
+  </material>
   <!-- Links -->
   <link name="NewHead_origin">
     <inertial>
@@ -21,66 +24,77 @@
       <geometry>
         <mesh filename="${mesh_dir}/NewHead_origin_visual_0.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
     <visual>
       <origin xyz="${model_scale*0.310987} ${model_scale*-0.029886} ${model_scale*-0.21454}" rpy="0 0 0" />
       <geometry>
         <mesh filename="${mesh_dir}/NewHead_origin_visual_1.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
     <visual>
       <origin xyz="${model_scale*-0.36147} ${model_scale*-0.029886} ${model_scale*-0.214537}" rpy="0 0 0" />
       <geometry>
         <mesh filename="${mesh_dir}/NewHead_origin_visual_2.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
     <visual>
       <origin xyz="${model_scale*0.001933} ${model_scale*-0.385097} ${model_scale*0.270645}" rpy="0 0 0" />
       <geometry>
         <mesh filename="${mesh_dir}/NewHead_origin_visual_3.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
     <visual>
       <origin xyz="${model_scale*0.002612} ${model_scale*0.442397} ${model_scale*-0.031654}" rpy="0 0 0" />
       <geometry>
         <mesh filename="${mesh_dir}/NewHead_origin_visual_4.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
     <visual>
       <origin xyz="${model_scale*0.38514} ${model_scale*0.314069} ${model_scale*-0.155933}" rpy="0 0 0" />
       <geometry>
         <mesh filename="${mesh_dir}/NewHead_origin_visual_5.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
     <visual>
       <origin xyz="${model_scale*-0.379968} ${model_scale*0.314226} ${model_scale*-0.155933}" rpy="0 0 0" />
       <geometry>
         <mesh filename="${mesh_dir}/NewHead_origin_visual_6.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
     <visual>
       <origin xyz="${model_scale*0.003385} ${model_scale*0.678436} ${model_scale*-0.234694}" rpy="0 0 0" />
       <geometry>
         <mesh filename="${mesh_dir}/NewHead_origin_visual_7.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
     <visual>
       <origin xyz="${model_scale*0.003579} ${model_scale*0.678553} ${model_scale*-0.122705}" rpy="0 0 0" />
       <geometry>
         <mesh filename="${mesh_dir}/NewHead_origin_visual_10.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
     <visual>
       <origin xyz="${model_scale*0.004459} ${model_scale*-0.303536} ${model_scale*-0.461806}" rpy="0 0 0" />
       <geometry>
         <mesh filename="${mesh_dir}/NewHead_origin_visual_11.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
     <visual>
       <origin xyz="0 ${model_scale*0.348255} ${model_scale*0.331722}" rpy="0 0 0" />
       <geometry>
         <mesh filename="${mesh_dir}/NewHead_origin_visual_12.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
     <collision>
       <origin xyz="${model_scale*-0.000287} ${model_scale*0.239048} ${model_scale*0.160326}" rpy="0 0 0" />
@@ -126,12 +140,14 @@
       <geometry>
         <mesh filename="${mesh_dir}/i02_head_eyeAssembly_origin_visual_2.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
     <visual>
       <origin xyz="${model_scale*-0.514887} ${model_scale*0.029963} ${model_scale*0.12192}" rpy="0 0 0" />
       <geometry>
         <mesh filename="${mesh_dir}/i02_head_eyeAssembly_origin_visual_3.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
   </link>
   <link name="i02_head_jaw">
@@ -145,6 +161,7 @@
       <geometry>
         <mesh filename="${mesh_dir}/i02_head_jaw_visual.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
     <collision>
       <origin xyz="${model_scale*0.029643} ${model_scale*-0.354913} ${model_scale*-0.338088}" rpy="0 0 0" />
@@ -177,6 +194,7 @@
       <geometry>
         <mesh filename="${mesh_dir}/i02_head_left_cheek_visual.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
   </link>
   <link name="i02_head_left_eye_horizontal">
@@ -209,6 +227,7 @@
       <geometry>
         <mesh filename="${mesh_dir}/i02_head_left_eye_vertical_visual_1.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
     <visual>
       <origin xyz="${model_scale*0.09096} ${model_scale*-0.092187} ${model_scale*-0.00111}" rpy="3.141593 0 -1.570796" />
@@ -221,12 +240,14 @@
       <geometry>
         <mesh filename="${mesh_dir}/i02_head_left_eye_vertical_visual_3.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
     <visual>
       <origin xyz="${model_scale*0.084334} ${model_scale*-0.09286} ${model_scale*-0.001167}" rpy="0 0 0" />
       <geometry>
         <mesh filename="${mesh_dir}/i02_head_left_eye_vertical_visual_4.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
   </link>
   <link name="i02_head_left_eyebrow">
@@ -240,6 +261,7 @@
       <geometry>
         <mesh filename="${mesh_dir}/i02_head_left_eyebrow_visual.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
   </link>
   <link name="i02_head_left_forehead">
@@ -253,6 +275,7 @@
       <geometry>
         <mesh filename="${mesh_dir}/i02_head_left_forehead_visual.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
   </link>
   <link name="i02_head_left_top_eyelid">
@@ -292,6 +315,7 @@
       <geometry>
         <mesh filename="${mesh_dir}/i02_head_right_cheek_visual.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
   </link>
   <link name="i02_head_right_eye_horizontal">
@@ -324,6 +348,7 @@
       <geometry>
         <mesh filename="${mesh_dir}/i02_head_right_eye_vertical_visual_1.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
     <visual>
       <origin xyz="${model_scale*-0.09096} ${model_scale*0.092187} ${model_scale*0.00111}" rpy="0 0 -1.570796" />
@@ -336,12 +361,14 @@
       <geometry>
         <mesh filename="${mesh_dir}/i02_head_right_eye_vertical_visual_3.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
     <visual>
       <origin xyz="${model_scale*-0.084334} ${model_scale*0.091513} ${model_scale*0.001053}" rpy="0 0 0" />
       <geometry>
         <mesh filename="${mesh_dir}/i02_head_right_eye_vertical_visual_4.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
   </link>
   <link name="i02_head_right_eyebrow">
@@ -355,6 +382,7 @@
       <geometry>
         <mesh filename="${mesh_dir}/i02_head_right_eyebrow_visual.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
   </link>
   <link name="i02_head_right_forehead">
@@ -368,6 +396,7 @@
       <geometry>
         <mesh filename="${mesh_dir}/i02_head_right_forehead_visual.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
   </link>
   <link name="i02_head_right_top_eyelid">
@@ -394,6 +423,7 @@
       <geometry>
         <mesh filename="${mesh_dir}/i02_head_upper_lip_visual.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
   </link>
   <link name="i02_leftHand_ThumbMid">
@@ -1315,12 +1345,14 @@
       <geometry>
         <mesh filename="${mesh_dir}/left_wrist_z_link_visual_0.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
     <visual>
       <origin xyz="${model_scale*0.045711} ${model_scale*0.106603} ${model_scale*-0.612807}" rpy="0.416054 0 0" />
       <geometry>
         <mesh filename="${mesh_dir}/left_wrist_z_link_visual_1.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
     <visual>
       <origin xyz="${model_scale*0.045633} ${model_scale*-0.058697} ${model_scale*-1.53528}" rpy="0.416054 0 0" />
@@ -1339,6 +1371,7 @@
       <geometry>
         <mesh filename="${mesh_dir}/left_wrist_z_link_visual_4.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
     <collision>
       <origin xyz="${model_scale*0.015048} ${model_scale*0.036051} ${model_scale*-0.78348}" rpy="0 0 0" />
@@ -1767,12 +1800,14 @@
       <geometry>
         <mesh filename="${mesh_dir}/right_wrist_z_link_visual_0.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
     <visual>
       <origin xyz="${model_scale*-0.045724} ${model_scale*0.106601} ${model_scale*-0.612799}" rpy="0.416051 0 0" />
       <geometry>
         <mesh filename="${mesh_dir}/right_wrist_z_link_visual_1.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
     <visual>
       <origin xyz="${model_scale*-0.045633} ${model_scale*-0.058699} ${model_scale*-1.535282}" rpy="0.416051 0 0" />
@@ -1791,6 +1826,7 @@
       <geometry>
         <mesh filename="${mesh_dir}/right_wrist_z_link_visual_4.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
     <collision>
       <origin xyz="${model_scale*-0.015049} ${model_scale*0.02531} ${model_scale*-0.783483}" rpy="0 0 0" />
@@ -1810,6 +1846,7 @@
       <geometry>
         <mesh filename="${mesh_dir}/stand_link_visual.obj" scale="${model_scale} ${model_scale} ${model_scale}"/>
       </geometry>
+      <material name="white"/>
     </visual>
     <collision>
       <origin xyz="${model_scale*-0.000001} ${model_scale*-0.007545} ${model_scale*4.774401}" rpy="0 0 0" />
