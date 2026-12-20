@@ -1,0 +1,86 @@
+"""The prebuilt Lucy needs what a clone needs: these files repeat it, so they must not drift."""
+
+import hashlib
+import json
+import sys
+import tomllib
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = next(p for p in Path(__file__).resolve().parents if (p / "pixi.toml").is_file())
+PREBUILT = ROOT / "installer" / "prebuilt"
+sys.path[:0] = [str(ROOT / "installer"), str(PREBUILT)]
+import module_selection  # noqa: E402
+import write_workspace  # noqa: E402
+
+URL = "https://example.org/v1"
+BUILD_ONLY = {"lld", "libblas", "libclang"}
+
+
+@pytest.fixture
+def packages(tmp_path):
+    built = [tmp_path / "osx-arm64" / "lucy-1-h1_0.conda", tmp_path / "win-64" / "lucy-1-h2_0.conda"]
+    for package in built:
+        package.parent.mkdir()
+        package.write_bytes(package.name.encode())
+    return built
+
+
+def is_build_only(package):
+    return package in BUILD_ONLY or package.startswith("colcon-")
+
+
+def default_module_features():
+    catalog = module_selection.catalog()
+    picks = json.loads((ROOT / "installer" / "default_modules.json").read_text(encoding="utf-8"))
+    installed = module_selection.resolve(picks, catalog)
+    return [m["id"] for m in catalog["modules"] if m["pixi_feature"] and m["id"] in installed]
+
+
+def feature_dependencies(selector=None):
+    features = tomllib.loads((ROOT / "pixi.toml").read_text(encoding="utf-8"))["feature"]
+    tables = [features[name] for name in default_module_features()]
+    if selector:
+        tables = [table.get("target", {}).get(selector, {}) for table in tables]
+    return {name for table in tables for name in table.get("dependencies", {}) if not is_build_only(name)}
+
+
+def recipe_run_dependencies(condition=None):
+    recipe = yaml.safe_load((PREBUILT / "recipe.yaml").read_text(encoding="utf-8"))
+    run = recipe["requirements"]["run"]
+    if condition:
+        return {entry["then"] for entry in run if isinstance(entry, dict) and entry["if"] == condition}
+    return {entry.split()[0] for entry in run if isinstance(entry, str)}
+
+
+def test_the_package_depends_on_what_its_modules_need():
+    # The packages built against the mutex depend on it, so the recipe only names it to build.
+    assert recipe_run_dependencies() == feature_dependencies() - {"ros2-distro-mutex"} | {"python"}
+    assert recipe_run_dependencies("osx") == feature_dependencies("osx-arm64")
+    assert recipe_run_dependencies("win") == feature_dependencies("win-64")
+
+
+def test_each_platform_downloads_its_own_package_and_checks_it(packages):
+    manifest = tomllib.loads(write_workspace.render(packages, URL))
+    for package in packages:
+        assert manifest["target"][package.parent.name]["dependencies"]["lucy"] == {
+            "url": f"{URL}/{package.name}", "sha256": hashlib.sha256(package.name.encode()).hexdigest()}
+
+
+def test_an_installed_lucy_uses_the_platforms_and_channels_of_a_clone(packages):
+    clone = tomllib.loads((ROOT / "pixi.toml").read_text(encoding="utf-8"))["workspace"]
+    installed = tomllib.loads(write_workspace.render(packages, URL))["workspace"]
+    assert all(platform in clone["platforms"] for platform in installed["platforms"])
+    assert (installed["channels"], installed["requires-pixi"]) == (clone["channels"], clone["requires-pixi"])
+
+
+def test_an_installed_lucy_uses_the_dds_settings_of_a_clone():
+    clone = tomllib.loads((ROOT / "pixi.toml").read_text(encoding="utf-8"))
+    windows = (PREBUILT / "activate.bat").read_text(encoding="utf-8")
+    for name in ("RMW_IMPLEMENTATION", "CYCLONEDDS_URI"):
+        assert f'@set "{name}={clone["target"]["win"]["activation"]["env"][name]}"' in windows
+    macos = clone["feature"]["core"]["target"]["osx-arm64"]["activation"]["env"]
+    unix = (PREBUILT / "activate.sh").read_text(encoding="utf-8")
+    assert f'export RMW_IMPLEMENTATION={macos["RMW_IMPLEMENTATION"]}\n' in unix

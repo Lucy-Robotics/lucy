@@ -1,0 +1,7 @@
+# Sourced by conda and Pixi when they activate an environment that holds the lucy package.
+export LUCY_ROOT="$CONDA_PREFIX/share/lucy"
+export LUCY_PANEL_DIR="$LUCY_ROOT/panel"
+if [ "$(uname -s)" = Darwin ]; then
+  export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+fi
+. "$LUCY_ROOT/dds_env.sh"

@@ -1,0 +1,9 @@
+# An installed Lucy: the prebuilt package and the ROS packages it needs. An update replaces this file.
+[workspace]
+name = "lucy"
+channels = ["https://prefix.dev/robostack-jazzy", "https://prefix.dev/conda-forge"]
+platforms = []
+requires-pixi = ">=0.85.0"
+
+[tasks]
+demo = { cmd = "ros2 launch lucy_bringup lucy.launch.py", description = "Emulated robot and Control Panel" }
