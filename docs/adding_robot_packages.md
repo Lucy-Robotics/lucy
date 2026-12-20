@@ -71,7 +71,7 @@ modules/robots/my_robot_urdf/
 
 The repo holds compressed GLBs only: `full/` and `light/` variants per mesh, served to the control panel. Convert your originals with [tools/mesh_tools](../tools/mesh_tools/README.md) where they live, and commit only the GLBs. Put the mesh license in `description/robot_description/LICENSE-ASSETS.md`.
 
-RViz and the Gazebo backend show no meshes for now: the URDFs reference the original files, which are not in the repo.
+RViz and the Gazebo backend need the original files, which are not in the repo: publish them as an archive and list it in `config/sim_meshes.yaml` (url, sha256, size), they are downloaded on first use.
 
 ### 3.3 Robot definition
 

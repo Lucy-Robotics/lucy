@@ -44,7 +44,7 @@ generated ros2_control xacro, controllers, Gazebo plugin and bridge map in
 
 **Install**: `launch/`, `config/`, `description/`, `docs/`, `worlds/` install to `share/inmoov_i2_urdf/`. The combo launches resolve defaults from `get_package_share_directory("inmoov_i2_urdf")`; override only for custom trees.
 
-**Meshes:** the xacro names `meshes/<part>.obj` and `.stl`; the repository holds only the compressed GLBs (`meshes/full/` and `meshes/light/`, `<part>.obj.glb`). The control panel's 3D view loads them. RViz and the Gazebo backend show no meshes for now.
+**Meshes:** the xacro names `meshes/<part>.obj` and `.stl`; the repository holds only the compressed GLBs (`meshes/full/` and `meshes/light/`, `<part>.obj.glb`). The control panel's 3D view loads them. RViz and the Gazebo backend use the original OBJ/STL, downloaded on first use from the archive in `config/sim_meshes.yaml`.
 
 ## Relationship to `modules/core/`
 

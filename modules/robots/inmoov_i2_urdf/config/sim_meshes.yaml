@@ -1,0 +1,4 @@
+# Plain meshes for RViz and Gazebo, unpacked into ~/.cache/lucy/meshes/inmoov_i2_urdf/ on first use.
+url: https://github.com/Lucy-Robotics/lucy/releases/download/meshes-v1/meshes-inmoov_i2_urdf.tar.zst
+sha256: a755c09288cbf687c8b62504a9d3402378ee1eea4cfaa6024938e4c4a47aa383
+size: 10370133
