@@ -16,6 +16,20 @@ def test_docs_and_the_windows_app_alone_run_no_e2e():
     assert result == {"run": False, "modules": [], "robots": [], "platforms": [PLATFORMS["linux"]], "module_e2e": []}
 
 
+def test_files_the_e2e_never_reads_run_no_e2e():
+    result = plan([".github/dependabot.yml", ".github/workflows/ci.yml", "LICENSE", "modules/robots/inmoov_urdf/.gitignore",
+                   "launcher/tests/test_status_polling.py", "modules/core/supervisor/test/test_bridge_process.py",
+                   "control_panel/test/meshGlbParity.test.ts"], CAT)
+    assert result["run"] is False
+    assert result["module_e2e"] == []
+
+
+def test_the_workflows_and_scripts_of_the_e2e_still_run_it():
+    for path in (".github/workflows/e2e-minimal.yml", ".github/workflows/e2e-modules.yml", ".github/scripts/ci_panel_e2e_test.py",
+                 "modules/core/ros2_control/test/test_joint_config.cpp"):
+        assert plan([path], CAT)["run"] is True, path
+
+
 def test_an_addon_is_tested_on_the_so101_with_the_poses_the_panel_e2e_drives():
     result = plan(["modules/addons/teleop_hand/panel/MediapipeHandTracker.tsx"], CAT)
     assert result["modules"] == ["core", "poses", "teleop_hand", "so_arm101_urdf"]
