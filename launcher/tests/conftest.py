@@ -15,6 +15,11 @@ if str(ROOT.parent) not in sys.path:
     sys.path.insert(0, str(ROOT.parent))
 os.chdir(ROOT)
 
+from launcher import process  # noqa: E402
+
+# The teardown code under test looks for real processes: never stop a Lucy running from this clone.
+process._kill_pid = lambda _pid: None
+
 
 @pytest.fixture
 def isolated_state(monkeypatch):
