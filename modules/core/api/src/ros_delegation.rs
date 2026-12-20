@@ -10,7 +10,7 @@ use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::mpsc;
 use tokio::time::timeout;
 
-use crate::delegation::{duration_ms, frame_for};
+use crate::delegation::{duration_ms, frame_for, micros, read_at};
 use crate::journal::Caller;
 use crate::robot::{Delegation, DelegationRequest, RobotLink, Target};
 use crate::ros_node::NodeHandle;
@@ -149,10 +149,11 @@ async fn forward(
 ) {
     let mut states = link.states.subscribe();
     let mut measured: Vec<f32> = Vec::new();
+    let mut measured_at = 0;
     loop {
         tokio::select! {
             state = states.recv() => match state {
-                Ok(frame) => measured = frame.joints,
+                Ok(frame) => (measured, measured_at) = (frame.joints, frame.t_us),
                 Err(RecvError::Lagged(_)) => {}
                 Err(RecvError::Closed) => return,
             },
@@ -161,8 +162,10 @@ async fn forward(
                 let Some(client_id) = link.delegated_to(&name) else { continue };
                 let Some(point) = target.points.last() else { continue };
                 let wait = duration_ms(point.time_from_start.sec, point.time_from_start.nanosec);
+                let stamp = &target.header.stamp;
+                let at = read_at(micros(stamp.sec, stamp.nanosec), measured_at);
                 let order = link.joint_names.borrow().clone();
-                if let Some(frame) = frame_for(&order, &target.joint_names, &point.positions, &measured, wait) {
+                if let Some(frame) = frame_for(&order, &target.joint_names, &point.positions, &measured, at, wait) {
                     link.targets.send_replace(Some(Target { client_id, frame }));
                 }
             }
