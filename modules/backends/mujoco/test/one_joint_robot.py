@@ -14,6 +14,7 @@ NODE = "pendulum"
 OFFSET = 3.0
 DIRECTION = -1
 DEFAULT = 2.5
+EFFORT = 10
 
 URDF = f"""
 <robot name="pendulum">
@@ -34,7 +35,7 @@ URDF = f"""
   <joint name="root_to_base" type="fixed"><parent link="root"/><child link="base"/></joint>
   <joint name="Shoulder" type="revolute">
     <origin xyz="0 0 1"/><parent link="base"/><child link="arm"/><axis xyz="0 1 0"/>
-    <limit effort="10" velocity="10" lower="-1.5" upper="1.5"/>
+    <limit effort="{EFFORT}" velocity="10" lower="-1.5" upper="1.5"/>
   </joint>
   <ros2_control name="Pendulum" type="system">
     <hardware><param name="node_name">{NODE}</param></hardware>

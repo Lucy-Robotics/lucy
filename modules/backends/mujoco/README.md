@@ -16,11 +16,10 @@ LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run mujoco-headless
 ```
 
 The model is built at launch from the robot's URDF, the one the other backends use. Each joint
-gets the STS3215 servo of the [SO-101 model of its makers](https://github.com/TheRobotStudio/SO-ARM100/blob/main/Simulation/SO101/so101_new_calib.xml)
-(Apache-2.0).
+uses the motor its robot package declares, else the limits of its URDF.
 
 Limits:
 
 - Simulated time follows the wall clock, as the controllers do; there is no `/clock`.
 - The speed and acceleration commands of the controllers are ignored, only the position is used.
-- Every joint gets the same servo, so robots with other servos (InMoov) are only approximated.
+- MuJoCo reads STL and OBJ meshes: a robot with `.dae` ones (`inmoov_urdf`) does not load.

@@ -23,6 +23,7 @@ class ServoGroup:
 
     node: str
     joints: tuple[str, ...]
+    motors: tuple[str | None, ...]
     offset: np.ndarray
     gain: np.ndarray
     default: np.ndarray
@@ -48,6 +49,10 @@ def servo_groups(urdf_xml: str) -> list[ServoGroup]:
         ServoGroup(
             node=block.findtext("hardware/param[@name='node_name']").strip(),
             joints=tuple(joint.get("name") for joint in block.iterfind("joint")),
+            motors=tuple(
+                joint.findtext("param[@name='motor']")
+                for joint in block.iterfind("joint")
+            ),
             offset=_values(block, "offset"),
             gain=_values(block, "direction") * _values(block, "scale"),
             default=_values(block, "default"),
