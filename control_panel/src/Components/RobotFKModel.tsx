@@ -25,9 +25,9 @@ import {
     CLICK_DRAG_THRESHOLD_PX,
     findParentLink,
     urdfNameOf,
-    wrapAngle,
     type ActuatedJointNames,
 } from '../Utils/robotModel.utils';
+import { smoothJointAngles } from '../Utils/smoothJointAngles';
 import { motorMeshesOf } from '../Utils/motorMeshes';
 import { robotPartNames } from '../Utils/robotParts';
 import { useMotorTemperatureMaterials } from '../hooks/useMotorTemperatureMaterials';
@@ -43,8 +43,6 @@ import { armColor, copyablePort, type ArmIdentity } from '../Utils/armIdentity';
 import { BoardPortTag, copyPort } from './BoardPortTag';
 
 
-const ANGLE_SMOOTHING_RATE = 12;
-const ANGLE_SNAP_EPSILON = 1e-4;
 const NO_JOINTS: ReadonlySet<string> = new Set();
 
 export interface RobotFKModelProps {
@@ -169,28 +167,7 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
 
     useFrame(({ invalidate }, delta) => {
         if (jointAngles.size === 0) return;
-        const displayed = displayedAnglesRef.current;
-        const alpha = 1 - Math.exp(-delta * ANGLE_SMOOTHING_RATE);
-        const values: Record<string, number> = {};
-
-        jointAngles.forEach((serverAngle, name) => {
-            const prev = displayed.get(name);
-            let next = serverAngle;
-            if (prev !== undefined) {
-                // Continuous joints take the short way around a ±π wrap
-                const diff = robot.joints[name]?.jointType === 'continuous'
-                    ? wrapAngle(serverAngle - prev)
-                    : serverAngle - prev;
-                if (Math.abs(diff) > ANGLE_SNAP_EPSILON) {
-                    next = prev + diff * alpha;
-                }
-            }
-            if (next !== prev) {
-                displayed.set(name, next);
-                values[name] = next;
-            }
-        });
-
+        const values = smoothJointAngles(displayedAnglesRef.current, jointAngles, robot, delta);
         if (Object.keys(values).length > 0) {
             robot.setJointValues(values);
             invalidate();
