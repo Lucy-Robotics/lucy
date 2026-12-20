@@ -415,6 +415,38 @@
       "api": {}
     },
     {
+      "id": "dataset_recorder",
+      "name": "dataset_recorder",
+      "description": "Records what a SO-101 does as a LeRobotDataset that LeRobot loads next to its own recordings.",
+      "module_type": "addon",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {
+        "stream": [
+          {
+            "kind": "video",
+            "name": "*",
+            "type": "sensor_msgs/msg/CompressedImage"
+          }
+        ],
+        "topic": [
+          {
+            "control": false,
+            "name": "/*/joint_trajectory",
+            "type": "trajectory_msgs/msg/JointTrajectory",
+            "access": "subscribe"
+          }
+        ]
+      }
+    },
+    {
       "id": "poses",
       "name": "poses",
       "description": "",
@@ -766,6 +798,7 @@
       "hardware",
       "mujoco",
       "cli",
+      "dataset_recorder",
       "poses",
       "random",
       "ros_gui",
