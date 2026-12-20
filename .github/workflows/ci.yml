@@ -61,12 +61,12 @@ jobs:
               - '**/module.toml'
             ros:
               - *pixi
-              - modules/core/**
-              - modules/addons/*/ros/**
-              - modules/backends/**
-              - modules/robots/**
-              - installer/**
-              - .github/scripts/**
+              - modules/core/**/!(*.md)
+              - modules/addons/*/ros/**/!(*.md)
+              - modules/backends/**/!(*.md)
+              - modules/robots/**/!(*.md)
+              - installer/**/!(*.md)
+              - .github/scripts/**/!(*.md)
             workspace:
               - *pixi
               - '**/*.md'
@@ -80,29 +80,29 @@ jobs:
               - modules/robots/**
             lint:
               - *shared
-              - modules/core/**
-              - modules/addons/*/ros/**
+              - modules/core/**/!(*.md)
+              - modules/addons/*/ros/**/!(*.md)
             panel:
               - *shared
-              - control_panel/**
-              - modules/addons/*/panel/**
+              - control_panel/**/!(*.md)
+              - modules/addons/*/panel/**/!(*.md)
             firmware:
               - *shared
-              - modules/backends/hardware/**
+              - modules/backends/hardware/**/!(*.md)
             firmware_windows:
               - *shared
-              - modules/backends/hardware/**
-              - modules/core/calibration/lucy_calibration/firmware_link/**
-              - modules/core/calibration/test/firmware_link/**
-              - modules/core/supervisor/lucy_control_supervisor/bridge_process/**
+              - modules/backends/hardware/**/!(*.md)
+              - modules/core/calibration/lucy_calibration/firmware_link/**/!(*.md)
+              - modules/core/calibration/test/firmware_link/**/!(*.md)
+              - modules/core/supervisor/lucy_control_supervisor/bridge_process/**/!(*.md)
               - modules/core/supervisor/test/test_bridge_process.py
             mesh_tools:
               - *shared
-              - tools/mesh_tools/**
-              - control_panel/test/fixtures/meshes/**
+              - tools/mesh_tools/**/!(*.md)
+              - control_panel/test/fixtures/meshes/**/!(*.md)
             meshes:
               - *shared
-              - tools/mesh_tools/**
+              - tools/mesh_tools/**/!(*.md)
               - 'modules/robots/**/*.dae'
               - 'modules/robots/**/*.DAE'
               - 'modules/robots/**/*.stl'
@@ -113,7 +113,7 @@ jobs:
               - 'modules/robots/**/*.MTL'
             windows_app:
               - *shared
-              - apps/windows/**
+              - apps/windows/**/!(*.md)
               - version.txt
               - .github/scripts/ci_pack_lucy_exe.ps1
 

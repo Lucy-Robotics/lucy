@@ -3,7 +3,6 @@ name: Security
 on:
   pull_request:
     paths:
-      - pixi.toml
       - pixi.lock
       - .github/workflows/security.yml
       - .github/workflows/pixi-scan.yml
