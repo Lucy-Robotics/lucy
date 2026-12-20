@@ -132,13 +132,16 @@ pub const USB_PID: u16 = 0x55d3;
 pub const USB_BAUD_RATE: u32 = 1_000_000;
 
 pub fn get_robot() -> LucyRobot {
-    Robot::new(
+    let mut robot = Robot::new(
         &JOINTS_CONFIG,
         (
             ThermalGuard::new(&THERMAL_LIMITS),
             PositionLimitGuard::new(&JOINTS_CONFIG),
         ),
-    )
+    );
+    // NaN means no reading: a servo that never answered must not look like one standing at 0.
+    robot.tick(|_, state| state.iter_mut().for_each(|s| s.position = f32::NAN));
+    robot
 }
 
 pub struct Telemetry {
@@ -158,12 +161,6 @@ impl Default for Telemetry {
             status: [0; 6],
             loop_timer: LoopTimer::new(TICK_PERIOD_US, TIMING_WINDOW_TICKS),
         }
-    }
-}
-
-impl Telemetry {
-    pub fn has_read_a_servo(&self) -> bool {
-        self.last_seen.iter().any(Option::is_some)
     }
 }
 
@@ -283,13 +280,21 @@ pub(crate) fn driver() -> FeetechBusDriver<UsbPort, 6> {
 #[cfg(test)]
 mod first_read_tests {
     use super::*;
+    use firmware_core::data::{SharedTable, ShmHeader};
 
     #[test]
-    fn positions_are_unknown_until_a_servo_answers() {
-        let mut telemetry = Telemetry::default();
-        assert!(!telemetry.has_read_a_servo());
-        telemetry.last_seen[3] = Some(Instant::now());
-        assert!(telemetry.has_read_a_servo());
+    fn a_servo_that_never_answered_has_no_position() {
+        let mut buffer = vec![0u64; ShmHeader::size_for(6).div_ceil(8)];
+        let base = buffer.as_mut_ptr() as *mut u8;
+        unsafe { (base.add(core::mem::offset_of!(ShmHeader, max_actuators)) as *mut u32).write(6) };
+        let mut shm = unsafe { SharedTable::from_raw(base, buffer.len() * 8) }.unwrap();
+        let mut robot = get_robot();
+        robot.tick(|_, state| state[3].position = 1.5);
+
+        robot.sync_read_shm(&mut shm);
+
+        let known: Vec<_> = shm.hw_positions().iter().map(|p| p.is_finite()).collect();
+        assert_eq!(known, [false, false, false, true, false, false]);
     }
 }
 

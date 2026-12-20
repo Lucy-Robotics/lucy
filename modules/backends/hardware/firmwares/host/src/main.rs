@@ -108,9 +108,7 @@ fn main() {
             ass.header()
                 .state_seq
                 .fetch_add(1, core::sync::atomic::Ordering::SeqCst);
-            if telemetry.has_read_a_servo() {
-                robot.sync_read_shm(ass);
-            }
+            robot.sync_read_shm(ass);
             ass.header()
                 .state_seq
                 .fetch_add(1, core::sync::atomic::Ordering::SeqCst);
