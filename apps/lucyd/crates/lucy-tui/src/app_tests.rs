@@ -15,6 +15,9 @@ fn unit(name: &str, template: bool, instance_of: Option<&str>) -> UnitSummary {
         instance_of: instance_of.map(Into::into),
         job: None,
         description: None,
+        unavailable: None,
+        tags: vec![],
+        arg_module_type: None,
     }
 }
 

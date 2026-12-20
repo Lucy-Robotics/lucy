@@ -58,6 +58,9 @@ mod tests {
                     instance_of: None,
                     job: None,
                     description: None,
+                    unavailable: None,
+                    tags: vec![],
+                    arg_module_type: None,
                 })
                 .collect(),
         }

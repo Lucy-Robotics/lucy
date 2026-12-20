@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, HashSet};
 use std::ops::RangeInclusive;
 
-use lucyd_proto::{DaemonPhase, Event};
+use lucyd_proto::{ActiveState, DaemonPhase, Event, JobKind};
 
 use super::runtime::{world, UnitRuntime};
 use super::snapshot::{self, InstanceSnapshot, SnapshotUnit};
@@ -43,12 +43,50 @@ impl Engine {
     pub(super) fn start(&mut self, unit: &str, arg: Option<String>) -> Result<(), String> {
         self.accepting()?;
         let name = UnitName::parse(unit).map_err(|e| e.to_string())?;
+        self.check_exclusive_tags(&name)?;
         self.record_instance(&name, arg)?;
         let defs = self.closure_of(&name)?;
         start_order(&defs).map_err(|e| e.to_string())?;
         for (key, def) in defs {
             self.refresh(&key, def);
             self.scheduler.start(&key);
+        }
+        Ok(())
+    }
+
+    fn check_exclusive_tags(&self, name: &UnitName) -> Result<(), String> {
+        let Some(instance) = &name.instance else {
+            return Ok(());
+        };
+        let exclusive: Vec<&String> = self
+            .registry
+            .tags(name)
+            .iter()
+            .filter(|tag| self.registry.exclusive_tags.contains(*tag))
+            .collect();
+        if exclusive.is_empty() {
+            return Ok(());
+        }
+        for (key, runtime) in &self.units {
+            let other = &runtime.def.name;
+            let starting = self
+                .scheduler
+                .job(key)
+                .is_some_and(|job| job.kind != JobKind::Stop);
+            let running = starting
+                || !matches!(
+                    runtime.state.public(),
+                    ActiveState::Inactive | ActiveState::Failed
+                );
+            if other == name || other.instance.as_ref() != Some(instance) || !running {
+                continue;
+            }
+            let tags = self.registry.tags(other);
+            if let Some(tag) = exclusive.iter().find(|tag| tags.contains(tag)) {
+                return Err(format!(
+                    "{key} runs in instance `{instance}` and tag `{tag}` is exclusive: stop it first"
+                ));
+            }
         }
         Ok(())
     }
