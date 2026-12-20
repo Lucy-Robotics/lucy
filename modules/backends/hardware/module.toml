@@ -53,6 +53,7 @@ before = ["core.rsp@%i", "hardware.control@%i"]
 type = "oneshot"
 description = "Succeeds once every enabled actuator has physical limits; fails while waiting for calibration"
 exec = ["python", "-m", "lucy_config_generator.require_calibrated", "%w/modules/robots/%a"]
+requires = ["hardware.urdf@%i"]
 after = ["hardware.urdf@%i"]
 
 [units."control@"]
@@ -84,8 +85,8 @@ env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/
 # member of hardware.stack@, and a reload must never restart the config pipeline.
 # Not ordered after hardware.controllers@: the gate must see the lock free before an
 # operator can take it, and it writes whenever a controller starts listening.
-requires = ["core.zenohd@%i"]
-after = ["core.zenohd@%i", "core.config@%i"]
+requires = ["core.zenohd@%i", "hardware.urdf@%i"]
+after = ["core.zenohd@%i", "core.config@%i", "hardware.urdf@%i"]
 restart = "on-failure"
 restart_sec = 2
 
