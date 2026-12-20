@@ -1,1 +1,1 @@
-requires = ["mcu_bridge", "pwm", "feetech", "serial"]
+requires = ["mcu_bridge", "pwm", "pwm-servo", "pca9685", "feetech", "serial"]

@@ -124,7 +124,9 @@
         "feetech",
         "hardware",
         "mcu_bridge",
+        "pca9685",
         "pwm",
+        "pwm-servo",
         "serial"
       ],
       "when": {},
