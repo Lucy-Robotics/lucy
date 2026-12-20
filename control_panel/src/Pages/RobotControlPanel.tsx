@@ -76,6 +76,9 @@ import { switchBlockedReason } from '../Utils/robotSwitchRules.ts';
 import { ManageModulesModal } from '../Components/ControlPage/ManageModulesModal.tsx';
 import { addonModules, backendModules, robotModules } from '../Utils/manageModules.ts';
 import { StackProgress } from '../Components/ControlPage/StackProgress.tsx';
+import { InstanceProgress } from '../Components/ControlPage/InstanceProgress.tsx';
+import { useRobotInstancesContext } from '../contexts/RobotInstancesContext.tsx';
+import { instanceStack } from '../Services/lucyd/instances.ts';
 import { useMeasuredHeight } from '../hooks/useMeasuredHeight';
 import { ANGLE_NOISE_RAD, withinNoise } from '../Utils/servoNoise.ts';
 import { CommandRail, COMMAND_RAIL_WIDTH } from '../Components/ControlPage/CommandRail.tsx';
@@ -163,6 +166,10 @@ function warnControlReleased(reason: string) {
 export const RobotControlPanel: React.FC = () => {
     const { isConnected, isConnecting } = useRosConnection();
     const stackStatus = useStackStatus(isConnected);
+    // With a lucyd instance selected, lucyd drives start-up and robot choice; the
+    // launcher's stack status and robot menu only serve the default lucy_api.
+    const lucyd = useRobotInstancesContext();
+    const stack = lucyd.selected ? instanceStack(lucyd.modules, lucyd.selected) : null;
     const { robots, switchingTo, switchingBackend, switchTimedOut, selectRobot, selectBackend, dismissSwitch } = useRobotSelection(isConnected, stackStatus);
     const lucyModules = useLucyModules(isConnected);
     const [managing, setManaging] = useState<'robot' | 'addon' | 'backend' | null>(null);
@@ -656,7 +663,11 @@ export const RobotControlPanel: React.FC = () => {
         <RobotComponentStack components={robotComponents(activeHardwareDoc)} sliders={sliders} page={controlPage} />
     );
 
-    if (switchingTo || switchingBackend || !isConnected || stackStatus?.status === 'loading') {
+    if (lucyd.selected && stack) {
+        if (!stack.ready || !isConnected) {
+            return <InstanceProgress instance={lucyd.selected} stack={stack} isConnected={isConnected} />;
+        }
+    } else if (switchingTo || switchingBackend || !isConnected || stackStatus?.status === 'loading') {
         return (
             <StackProgress
                 target={switchingTo}
@@ -771,10 +782,10 @@ export const RobotControlPanel: React.FC = () => {
         <LaunchToolbar
             alerts={hudAlerts}
             robotSwitchBlocked={robotSwitchBlocked}
-            legacy={serverRobotPackage
+            legacy={serverRobotPackage && !stack
                 ? { robotPackage: serverRobotPackage, robots, switchingTo, select: (robotPackage) => { if (!robotSwitchBlocked) selectRobot(robotPackage); }, manage: () => setManaging('robot') }
                 : null}
-            backend={stackStatus?.backend && stackStatus.backends
+            backend={!stack && stackStatus?.backend && stackStatus.backends
                 ? {
                     active: stackStatus.backend,
                     available: stackStatus.backends,

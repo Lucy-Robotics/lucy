@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     fetchInstances,
+    instanceStack,
     robotModules,
     robotTemplateOf,
     robotTemplates,
@@ -126,4 +127,36 @@ test('instancePort only accepts lucyd ports', async () => {
     assert.equal(instancePort('/api-port/22'), undefined);
     assert.equal(instancePort('/api-port/30000'), undefined);
     assert.equal(instancePort('/other/21001'), undefined);
+});
+
+test('instanceStack: ready once the robot target is active and no job is pending', () => {
+    const unit = (name: string, kind: 'target' | 'service', state: 'active' | 'activating' | 'failed' | 'inactive', job?: 'start') =>
+        ({ name, module: 'emulator', kind, state, template: false, job });
+    const make = (units: ReturnType<typeof unit>[]): ModuleInfo[] => [
+        { id: 'emulator', module_type: 'backend', path: 'm', units },
+    ];
+    const starting = instanceStack(make([
+        unit('emulator.robot@arm', 'target', 'activating', 'start'),
+        unit('core.config@arm', 'service', 'activating', 'start'),
+        unit('core.config@other', 'service', 'active'),
+    ]), 'arm');
+    assert.equal(starting.ready, false);
+    assert.deepEqual(starting.units.map((u) => u.name), ['emulator.robot@arm', 'core.config@arm']);
+
+    const up = instanceStack(make([
+        unit('emulator.robot@arm', 'target', 'active'),
+        unit('core.config@arm', 'service', 'active'),
+    ]), 'arm');
+    assert.equal(up.ready, true);
+    assert.deepEqual(up.failed, []);
+
+    // A failed `wants` member leaves the target active: it is reported, not hidden.
+    const degraded = instanceStack(make([
+        unit('emulator.robot@arm', 'target', 'active'),
+        unit('core.config@arm', 'service', 'failed'),
+    ]), 'arm');
+    assert.equal(degraded.ready, true);
+    assert.deepEqual(degraded.failed, ['core.config@arm']);
+
+    assert.equal(instanceStack(make([]), 'arm').ready, false);
 });

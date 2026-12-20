@@ -1,4 +1,4 @@
-import { defineConfig, loadEnv, type Plugin } from "vite";
+import { defineConfig, loadEnv, type Plugin, type ProxyOptions } from "vite";
 import react from "@vitejs/plugin-react";
 import fs from "fs";
 import { fileURLToPath } from "url";
@@ -54,11 +54,84 @@ export function lucydWsTarget(
   return `ws://127.0.0.1:${port}`;
 }
 
+/** True for 127.0.0.0/8, ::1 and ::ffff:127.x.x.x (an IPv4 loopback seen on a dual-stack socket). */
+export function isLoopbackAddress(address: string | undefined): boolean {
+  if (!address) return false;
+  const v4 = address.toLowerCase().replace(/^::ffff:/, "");
+  return v4 === "::1" || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(v4);
+}
+
+const LUCYD_PATH = /^\/lucyd/;
+
+interface GuardServer {
+  middlewares: { use(handler: (req: GuardReq, res: GuardRes, next: () => void) => void): unknown };
+  httpServer?: {
+    prependListener(event: "upgrade", listener: (req: GuardReq, socket: { destroy(): void }) => void): unknown;
+  } | null;
+}
+interface GuardReq {
+  url?: string;
+  socket?: { remoteAddress?: string };
+}
+interface GuardRes {
+  statusCode: number;
+  end(body?: string): unknown;
+}
+
+/**
+ * The dev server listens on the LAN (`host: true`) and lucyd can start and stop hardware units, so
+ * the ^/lucyd relay only serves loopback peers: open the panel on localhost to use it. HTTP gets a
+ * 403, a WebSocket upgrade has its socket destroyed. The middleware is registered directly, so it runs
+ * before Vite's proxy middleware; the upgrade listener is prepended and also rewrites req.url, which
+ * protects in either listener order because the proxy reads req.url when it handles the event.
+ * The same pattern as the ^/lucyd proxy is used so /lucydfoo is guarded too.
+ */
+export function guardLucydRelay(server: GuardServer): void {
+  server.middlewares.use((req, res, next) => {
+    if (!LUCYD_PATH.test(req.url ?? "") || isLoopbackAddress(req.socket?.remoteAddress)) return next();
+    res.statusCode = 403;
+    res.end("lucyd relay is limited to loopback clients");
+  });
+  server.httpServer?.prependListener("upgrade", (req, socket) => {
+    if (!LUCYD_PATH.test(req.url ?? "") || isLoopbackAddress(req.socket?.remoteAddress)) return;
+    // destroy() does not stop Vite's own proxy upgrade listener: make its ^/lucyd match
+    // fail so it cannot forward the request, whichever listener runs first.
+    req.url = "/__lucyd_forbidden";
+    socket.destroy();
+  });
+}
+
+function lucydLoopbackOnly(): Plugin {
+  return {
+    name: "lucyd-loopback-only",
+    configureServer(server) {
+      guardLucydRelay(server as unknown as GuardServer);
+    },
+  };
+}
+
+const INSTANCE_PORTS = { min: 21000, max: 21999 } as const;
+
 /** Port of a `/api-port/<port>` request, only inside lucyd's 21000-21999 range. */
 export function instancePort(url: string | undefined): number | undefined {
   const match = /^\/api-port\/(\d+)(?:[/?]|$)/.exec(url ?? "");
   const port = match ? Number(match[1]) : NaN;
-  return port >= 21000 && port <= 21999 ? port : undefined;
+  return port >= INSTANCE_PORTS.min && port <= INSTANCE_PORTS.max ? port : undefined;
+}
+
+/** Proxy entries forwarding `/api-port/<port>` to 127.0.0.1:<port>, for every lucyd instance port. */
+export function instanceProxies(): Record<string, ProxyOptions> {
+  const entries: Record<string, ProxyOptions> = {};
+  for (let port = INSTANCE_PORTS.min; port <= INSTANCE_PORTS.max; port++) {
+    entries[`^/api-port/${port}(/|\\?|$)`] = {
+      target: `ws://127.0.0.1:${port}`,
+      ws: true,
+      changeOrigin: true,
+      secure: false,
+      rewrite: (path) => path.replace(/^\/api-port\/\d+/, ""),
+    };
+  }
+  return entries;
 }
 
 /** Modules whose panel to build: LUCY_PANEL_MODULES (comma list), else the modules install.py saved, else all. */
@@ -117,7 +190,7 @@ export default defineConfig(({ mode }) => {
   const apiPort = env.PORT_API || process.env.PORT_API || "9180";
 
   return {
-    plugins: [react(), roslibGlobalThis(), addonPackages(), moduleSelection(selectedModules(env))],
+    plugins: [react(), lucydLoopbackOnly(), roslibGlobalThis(), addonPackages(), moduleSelection(selectedModules(env))],
     resolve: { alias: { "@panel": SRC } },
     server: {
       fs: { allow: [".", "../addons"] },
@@ -129,19 +202,9 @@ export default defineConfig(({ mode }) => {
         ? { protocol: "wss", clientPort: port }
         : undefined,
       proxy: {
-        // Per-instance lucy_api (lucyd allocates 21000-21999).
-        "^/api-port/\\d+": {
-          target: "ws://127.0.0.1:21000",
-          ws: true,
-          changeOrigin: true,
-          secure: false,
-          router: (req) => {
-            const port = instancePort(req.url);
-            // Out of range: aim at a port nothing listens on, so the request fails.
-            return `ws://127.0.0.1:${port ?? 1}`;
-          },
-          rewrite: (path) => path.replace(/^\/api-port\/\d+/, ""),
-        },
+        // Per-instance lucy_api (lucyd allocates 21000-21999). One entry per port: Vite's
+        // proxy is plain http-proxy, which has no `router` to pick the target per request.
+        ...instanceProxies(),
         "^/api/": {
           target: `http://127.0.0.1:${apiPort}`,
           ws: true,

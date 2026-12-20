@@ -7,7 +7,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LucydClient } from '../Services/lucyd/client.ts';
 import { fetchInstances, robotModules, robotTemplates, apiPort, apiWsUrl } from '../Services/lucyd/instances.ts';
 import type { InstanceInfo, ModuleInfo } from '../Services/lucyd/types.ts';
-import { getDefaultRosUrl, RosService } from '../Services/ros/ros.service.ts';
+import { getDefaultRosUrl, isConnectionCancelled, RosService } from '../Services/ros/ros.service.ts';
+
+/** Delay between attempts while the instance's lucy_api is not up yet. */
+const CONNECT_RETRY_MS = 2000;
 
 export interface RobotInstances {
     instances: InstanceInfo[];
@@ -65,17 +68,39 @@ export function useRobotInstances(client: LucydClient | null, connected: boolean
         let cancelled = false;
         const bridge = RosService.getInstance();
         const report = (err: unknown) => {
-            if (!cancelled) setError(err instanceof Error ? err.message : String(err));
+            if (!cancelled && !isConnectionCancelled(err)) setError(err instanceof Error ? err.message : String(err));
         };
+        let retry: ReturnType<typeof setTimeout> | undefined;
+        let connectedToInstance = false;
         if (port !== undefined) {
             onInstance.current = true;
-            bridge.connect(apiWsUrl(port), { persist: false }).catch(report);
+            connectedToInstance = true;
+            const url = apiWsUrl(port);
+            // The instance's lucy_api may still be starting: keep trying until the
+            // first connection, then leave drops to the panel's auto-connect setting.
+            const attempt = () => {
+                bridge.connect(url, { persist: false }).then(
+                    () => {
+                        if (!cancelled) setError(undefined);
+                    },
+                    (err: unknown) => {
+                        if (isConnectionCancelled(err)) return;
+                        report(err);
+                        if (!cancelled) retry = setTimeout(attempt, CONNECT_RETRY_MS);
+                    },
+                );
+            };
+            attempt();
         } else if (onInstance.current) {
             onInstance.current = false;
-            bridge.connect(getDefaultRosUrl()).catch(report);
+            bridge.connect(getDefaultRosUrl(), { persist: false }).catch(report);
         }
         return () => {
             cancelled = true;
+            clearTimeout(retry);
+            // Close this instance's bridge, or a connect still probing or dialling, so it
+            // cannot win over the next selection and leave the panel on the wrong lucy_api.
+            if (connectedToInstance) bridge.disconnect();
         };
     }, [port]);
 
