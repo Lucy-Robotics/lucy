@@ -4,8 +4,8 @@
 
 from __future__ import annotations
 
-# The controller looks 10 ms ahead: an order up to 15 ms old still lies in front of it.
-FOLLOW_STEP_MS = 25
+# One controller cycle: the follower gets each pose as it was read, with nothing in between.
+FOLLOW_STEP_MS = 10
 GENTLE_UNTIL_MS = 3000
 FULL_SPEED_MS = 5000
 GENTLE_RAD_PER_S = 0.5

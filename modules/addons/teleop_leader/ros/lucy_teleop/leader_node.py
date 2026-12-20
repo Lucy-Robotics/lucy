@@ -54,6 +54,7 @@ VOLATILE = QoSProfile(depth=1)
 LATCHED = QoSProfile(depth=1, durability=QoSDurabilityPolicy.TRANSIENT_LOCAL)
 
 GENTLE_AFTER_MISSED_READS = RATE_HZ // 5
+CONTROLLER_SILENT_S = 3 / RATE_HZ
 
 
 class NoLeaderProfile(Exception):
@@ -101,6 +102,7 @@ class LeaderTeleop(Node):
         self._following = False
         self._soft_start = SoftStart()
         self._measured: dict[str, float] = {}
+        self._measured_at = 0.0
 
         self._status = self.create_publisher(String, STATUS_TOPIC, LATCHED)
         self._pose = self.create_publisher(JointState, JOINTS_TOPIC, VOLATILE)
@@ -114,7 +116,7 @@ class LeaderTeleop(Node):
             String, CALIBRATION_STATUS_TOPIC, self._on_calibration_status, LATCHED
         )
         self.create_timer(1.0, self._tick)
-        self.create_timer(1.0 / RATE_HZ, self._step)
+        self.create_timer(1.0 / RATE_HZ, self._step_alone)
         self._say(OFF_MESSAGE)
 
     def _say(self, message: str, problem: bool = False) -> None:
@@ -157,6 +159,9 @@ class LeaderTeleop(Node):
 
     def _on_measured(self, msg: JointState) -> None:
         self._measured.update(zip(msg.name, msg.position))
+        self._measured_at = time.monotonic()
+        # Read on the controller's own cycle: two free loops drift, and the steps turn uneven.
+        self._step()
 
     def _switch_off(self, message: str, problem: bool = False) -> None:
         self._enabled = False
@@ -286,6 +291,10 @@ class LeaderTeleop(Node):
         leader, follower = self._ranges[servo_id]
         return to_follower_ticks(ticks, leader, follower, servo_id in self._gripper)
 
+    def _step_alone(self) -> None:
+        if time.monotonic() - self._measured_at > CONTROLLER_SILENT_S:
+            self._step()
+
     def _step(self) -> None:
         if self._arm is None:
             return
@@ -338,9 +347,7 @@ class LeaderTeleop(Node):
         point.time_from_start.sec, ms = divmod(int(step_ms), 1000)
         point.time_from_start.nanosec = ms * 1_000_000
         self._targets.publish(
-            JointTrajectory(
-                header=pose.header, joint_names=list(pose.name), points=[point]
-            )
+            JointTrajectory(joint_names=list(pose.name), points=[point])
         )
 
     def close_arm(self) -> None:

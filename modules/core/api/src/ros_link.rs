@@ -11,7 +11,6 @@ use tokio::sync::{mpsc, watch};
 use tokio::time::timeout;
 
 use crate::controllers::{ControllerRoute, LoadedController, routes_from};
-use crate::delegation::micros;
 use crate::frame::JointFrame;
 use crate::journal::Caller;
 use crate::mesh::{self, Mesh, MeshError, MeshRequest};
@@ -111,7 +110,8 @@ async fn forward_joint_states(link: RobotLink, mut states: impl Stream<Item = Jo
         });
         seq = seq.wrapping_add(1);
         let stamp = &state.header.stamp;
-        let t_us = micros(stamp.sec, stamp.nanosec);
+        let t_us =
+            u64::try_from(stamp.sec).unwrap_or(0) * 1_000_000 + u64::from(stamp.nanosec) / 1_000;
         let joints = state.position.iter().map(|&p| p as f32).collect();
         let _ = link.states.send(JointFrame {
             seq,

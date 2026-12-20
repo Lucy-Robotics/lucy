@@ -17,6 +17,7 @@ from lucy_teleop.leader_health import LeaderHealth
 from lucy_teleop.soft_start import FOLLOW_STEP_MS
 from lucy_teleop.soft_start import SoftStart
 import pytest
+from sensor_msgs.msg import JointState
 
 NAMES = ["Rotation", "Pitch", "Elbow", "Wrist_Pitch", "Wrist_Roll", "Jaw"]
 MIN_SPANS = [1700, 1700, 1550, 1650, 500, 1050]
@@ -97,6 +98,7 @@ def start(monkeypatch, tmp_path):
             _problem=False,
             _soft_start=SoftStart(),
             _measured=dict.fromkeys(NAMES, 0.0),
+            _measured_at=0.0,
             _leader=lambda *_: ("/dev/leader", ""),
             _status=SimpleNamespace(
                 publish=lambda m: published.status.append(json.loads(m.data))
@@ -257,10 +259,23 @@ def test_the_follower_catches_up_gently_after_a_gap_in_the_reads(start):
         published.targets[-1].points[0].time_from_start.nanosec
         == FOLLOW_STEP_MS * 1_000_000
     )
-    assert published.targets[-1].header == published.poses[-1].header
     arm.ticks = without_jaw(REST)
     for _ in range(leader_node.MAX_MISSED_READS - 1):
         node._step()
     arm.ticks = {**REST, 1: 2048 + 652}
     node._step()
     assert published.targets[-1].points[0].time_from_start.sec >= 1
+
+
+def test_the_leader_is_read_once_per_controller_cycle(start):
+    node, published = start(FakeArm())
+    for cycle in range(1, 4):
+        node._on_measured(JointState(name=NAMES, position=[0.0] * len(NAMES)))
+        node._step_alone()
+        assert len(published.poses) == cycle
+
+
+def test_the_leader_is_still_read_when_the_controller_is_silent(start):
+    node, published = start(FakeArm())
+    node._step_alone()
+    assert len(published.poses) == 1
