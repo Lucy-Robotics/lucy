@@ -42,7 +42,7 @@ from lucyd_guard import refuse_hardware  # noqa: E402, I100
 from universal_api import start_lucy_api  # noqa: E402, I100
 
 # Kept in step with lucy.launch.py's own BACKENDS.
-BACKENDS = ("emulator", "gazebo", "hardware")
+BACKENDS = ("emulator", "gazebo", "mujoco", "hardware")
 CONFIG_GET_SERVICE = "/config/get"
 CONFIG_GET_WAIT_S = "120"
 
@@ -82,7 +82,7 @@ def generate_launch_description():
         "backend",
         # No default: a backend is never picked silently.
         choices=list(BACKENDS),
-        description="Backend the stack runs on: emulator, gazebo or hardware",
+        description="Backend the stack runs on: emulator, gazebo, mujoco or hardware",
     )
 
     config_pipeline_launch = IncludeLaunchDescription(

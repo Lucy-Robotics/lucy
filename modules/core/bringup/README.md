@@ -8,10 +8,10 @@ System launch files of Lucy (package `lucy_bringup`). The tmux helpers and the R
 
 | Argument | Default | Meaning |
 |----------|---------|---------|
-| **`backend`** | `emulator` | **`emulator`**: ros2_control on mock hardware (no robot, no simulator). **`gazebo`**: the robot package's **`gazebo.launch.py`**. **`hardware`**: the physical robot. Refused: hardware is not a lucy_bringup backend. Calibration and the `require_calibrated` gate are lucyd units, so start the robot's unit: `pixi run lucyctl -- start <robot_package>.robot@<instance> --arg <robot_package>`. |
+| **`backend`** | `emulator` | **`emulator`**: ros2_control on mock hardware (no robot, no simulator). **`gazebo`**: the robot package's **`gazebo.launch.py`**. **`mujoco`**: physics behind the same hardware interface as the real robot (**`lucy_mujoco`**, `lucy add mujoco`). **`hardware`**: the physical robot. Refused: hardware is not a lucy_bringup backend. Calibration and the `require_calibrated` gate are lucyd units, so start the robot's unit: `pixi run lucyctl -- start <robot_package>.robot@<instance> --arg <robot_package>`. |
 | *robot package* `bridge:` | *(none)* | Set in the robot package's **`config/control.launch.yaml`**. **`host`**: the host drives USB-serial servos (`lucy_host`, e.g. SO-ARM101). **`mcu_bridge`**: the host relays to the microcontroller boards of the active hardware YAML (`lucy_mcu_bridge`). Under lucyd the bridges are units of the robot module, not started by this launch. |
 | **`rviz`** | `false` | RViz2 with the **`robot_package`** RViz config (sim time in **`backend:=gazebo`**). |
-| **`headless`** | `false` | **`backend:=gazebo`** only: server-only gz-sim with EGL rendering, cameras still work without an X server. |
+| **`headless`** | `false` | Simulators only, no window. Gazebo: server-only gz-sim with EGL rendering, cameras still work without an X server. |
 | **`domain_id`** | `$ROS_DOMAIN_ID`, else `0` | **`ROS_DOMAIN_ID`** (0-101) for every process of the launch. One domain per robot on a shared network; tools run beside it (`ros2 topic`, rqt, lucy-cli) need the same `ROS_DOMAIN_ID`. |
 | **`robot_package`** | sole installed robot package, else `inmoov_urdf` | **`control.launch.py`**, config paths, RViz config share |
 | **`config_dir`** | *(empty)* | Override hardware YAML dir for **lucy_config_pipeline** |
