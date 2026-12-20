@@ -88,19 +88,29 @@ pub struct Daemon {
 
 impl Daemon {
     pub async fn start(workspace: &Workspace) -> Daemon {
-        let process = Command::new(LUCYD)
-            .arg("--workspace")
-            .arg(workspace.path())
-            .args([
-                "run",
-                "--listen",
-                "127.0.0.1:0",
-                "--ws-listen",
-                "127.0.0.1:0",
-            ])
-            .stdin(Stdio::null())
-            .spawn()
-            .unwrap();
+        Daemon::attach(Daemon::spawn(workspace), workspace).await
+    }
+
+    pub fn spawn(workspace: &Workspace) -> Headless {
+        Headless(Some(
+            Command::new(LUCYD)
+                .arg("--workspace")
+                .arg(workspace.path())
+                .args([
+                    "run",
+                    "--listen",
+                    "127.0.0.1:0",
+                    "--ws-listen",
+                    "127.0.0.1:0",
+                ])
+                .stdin(Stdio::null())
+                .spawn()
+                .unwrap(),
+        ))
+    }
+
+    pub async fn attach(mut headless: Headless, workspace: &Workspace) -> Daemon {
+        let process = headless.0.take().unwrap();
         let address = wait_for_address_file(&address_file(workspace.path())).await;
         let ws_address = wait_for_address_file(&ws_address_file(workspace.path())).await;
         let (client, events) = Client::connect(address).await.unwrap();
@@ -245,6 +255,16 @@ fn terminate(process: &Child) {
 
 #[cfg(windows)]
 fn terminate(_process: &Child) {}
+
+pub struct Headless(Option<Child>);
+
+impl Drop for Headless {
+    fn drop(&mut self) {
+        if let Some(process) = &self.0 {
+            terminate(process);
+        }
+    }
+}
 
 async fn wait_for_address_file(path: &Path) -> std::net::SocketAddr {
     let deadline = Instant::now() + PATIENCE;

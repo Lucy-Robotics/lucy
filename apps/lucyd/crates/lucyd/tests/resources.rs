@@ -177,15 +177,16 @@ tcp_ports = 1
     // leftovers are reaped and the instance relaunched.
     let _ = std::fs::remove_file(address_file(workspace.path()));
     let _ = std::fs::remove_file(ws_address_file(workspace.path()));
-    let mut daemon = Daemon::start(&workspace).await;
+    let daemon = Daemon::start(&workspace).await;
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
     loop {
-        daemon.drain();
-        if daemon.states.get("demo.worker@arm") == Some(&ActiveState::Active) {
+        // Read the state, not the events: the instance is restored before this client
+        // subscribes, so its `Active` event may already have been broadcast.
+        let detail = daemon.detail("demo.worker@arm").await;
+        if detail.summary.state == ActiveState::Active {
             break;
         }
         if std::time::Instant::now() > deadline {
-            let detail = daemon.detail("demo.worker@arm").await;
             panic!(
                 "never active; state {:?}; logs: {:?}",
                 detail.summary.state, detail.logs
@@ -417,6 +418,40 @@ mod stale_snapshot {
         daemon.shutdown().await;
         child.kill().unwrap();
         let _ = child.wait();
+    }
+
+    #[tokio::test]
+    async fn a_restored_instance_starts_before_any_client_connects() {
+        let _guard = PORT_LOCK.lock().await;
+        let workspace = port_workspace();
+        let mut child = foreign_group_leader();
+        let leftover = child.id();
+        write_snapshot(
+            &workspace,
+            leftover,
+            &start_time(leftover),
+            &current_boot_id(),
+            true,
+        );
+        let process = Daemon::spawn(&workspace);
+        workspace
+            .wait_for_snapshot("instance not relaunched without a client", |snapshot| {
+                snapshot
+                    .as_array()?
+                    .iter()
+                    .any(|entry| {
+                        entry["units"].as_array().into_iter().flatten().any(|unit| {
+                            unit["name"] == "demo.serial@arm"
+                                && unit["pid"]
+                                    .as_u64()
+                                    .is_some_and(|pid| pid != u64::from(leftover))
+                        })
+                    })
+                    .then_some(())
+            })
+            .await;
+        let _ = child.wait();
+        Daemon::attach(process, &workspace).await.shutdown().await;
     }
 
     #[tokio::test]
