@@ -15,7 +15,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """
-Single entry bringup for Lucy: web panel APIs, ros2_control stack, optional RViz / Gazebo.
+Single entry bringup for Lucy: web panel APIs, ros2_control stack, optional RViz / simulator.
 
 Starts ``web_ros_api`` (lucy_api + lucy_config_pipeline) unless ``web_ros_api:=false``.
 Invalid argument combinations raise a ``RuntimeError`` naming the fix before anything starts.
@@ -23,7 +23,8 @@ Invalid argument combinations raise a ``RuntimeError`` naming the fix before any
 Arguments:
 ---------
 - ``backend`` (default ``emulator``): ``emulator`` runs ros2_control on mock hardware (no
-  robot, no simulator); ``gazebo`` runs the robot package's Gazebo stack; ``hardware``
+  robot, no simulator); ``gazebo`` runs the robot package's Gazebo stack; ``mujoco``
+  simulates its servos with physics behind the hardware interface (``lucy_mujoco``); ``hardware``
   drives the physical robot through the host firmware its robot package names with ``bridge:`` in
   ``config/control.launch.yaml`` (fork the package to drive it another way): ``host``
   drives USB-serial Feetech servos from the host (``lucy_host``, one per
@@ -34,8 +35,9 @@ Arguments:
   ``require_calibrated`` gate are lucyd units), start the robot's lucyd unit instead.
 - ``module_nodes`` (default ``true``): nodes of the installed modules.
 - ``rviz`` (default ``false``): RViz2 with the robot package's config (sim time in ``gazebo``).
-- ``headless`` (default ``false``, ``backend:=gazebo`` only): server-only gz-sim with EGL
-  rendering, so camera sensors keep producing frames without an X server.
+- ``headless`` (default ``false``, simulators only): no window. With ``backend:=gazebo``,
+  server-only gz-sim with EGL rendering, so camera sensors keep producing frames without
+  an X server.
 - ``web_ros_api`` (default ``true``): ``false`` leaves lucy_api and the config pipeline
   out, for a lucyd unit whose instance runs ``core.api@`` and ``core.config@``.
 - ``domain_id`` (default ``$ROS_DOMAIN_ID``, else ``0``): ROS_DOMAIN_ID (0-101) of every
@@ -91,7 +93,8 @@ from lucyd_guard import refuse_hardware  # noqa: E402, I100
 CORE_NODES = "lucy_core_nodes"
 CORE_LAUNCHES = "lucy_core_launches"
 
-BACKENDS = ("emulator", "gazebo", "hardware")
+BACKENDS = ("emulator", "gazebo", "mujoco", "hardware")
+SIMULATORS = ("gazebo", "mujoco")
 # Highest ROS_DOMAIN_ID that stays clear of ephemeral ports on every platform.
 MAX_DOMAIN_ID = 101
 EGL_VENDOR_DIRS = (
@@ -177,8 +180,9 @@ def _resolve_robot_paths(context):
         return []
     robot_root = _robot_root(robot_package)
     urdf_path, base_path = robot_description_paths(robot_root)
-    # RViz and gz-sim cannot read the committed meshopt GLBs: point them at plain meshes.
-    if LaunchConfiguration("backend").perform(context) == "gazebo" or _flag(
+    # RViz and the simulators cannot read the committed meshopt GLBs: point them at
+    # plain meshes.
+    if LaunchConfiguration("backend").perform(context) in SIMULATORS or _flag(
         context, "rviz"
     ):
         base_path = ensure_sim_meshes(robot_package, robot_root) or base_path
@@ -257,10 +261,10 @@ def launch_settings(context) -> dict:
             f"lucy.launch.py: bridge:={bridge_arg} is no longer an argument: the robot "
             "package names its bridge in config/control.launch.yaml. Drop bridge:=."
         )
-    if _flag(context, "headless") and backend != "gazebo":
+    if _flag(context, "headless") and backend not in SIMULATORS:
         raise RuntimeError(
-            f"lucy.launch.py: headless:=true only applies to backend:=gazebo "
-            f"(got backend:={backend})."
+            "lucy.launch.py: headless:=true only applies to "
+            f"backend:={'|'.join(SIMULATORS)} (got backend:={backend})."
         )
     if not domain_id.isdigit() or int(domain_id) > MAX_DOMAIN_ID:
         raise RuntimeError(
@@ -281,14 +285,16 @@ def launch_settings(context) -> dict:
             raise RuntimeError(
                 "lucy.launch.py: rviz:=true needs RViz, run `lucy add ros_gui`."
             ) from None
-    if backend == "gazebo":
+    simulators = {"gazebo": "Gazebo", "mujoco": "MuJoCo"}
+    if backend in simulators:
         try:
-            get_package_share_directory("lucy_gazebo")
+            get_package_share_directory(f"lucy_{backend}")
         except PackageNotFoundError:
             raise RuntimeError(
-                "lucy.launch.py: backend:=gazebo needs Gazebo, run `lucy add gazebo`."
+                f"lucy.launch.py: backend:={backend} needs {simulators[backend]}, "
+                f"run `lucy add {backend}`."
             ) from None
-    if _flag(context, "headless") and not _has_egl_driver():
+    if backend == "gazebo" and _flag(context, "headless") and not _has_egl_driver():
         raise RuntimeError(
             "lucy.launch.py: headless:=true Gazebo renders through a system EGL "
             "driver and none is installed. Install Mesa: sudo apt install "
@@ -297,7 +303,7 @@ def launch_settings(context) -> dict:
         )
     return {
         "backend": backend,
-        "bridge": "",
+        "bridge": "mujoco" if backend == "mujoco" else "",
         "domain_id": str(int(domain_id)),
         "robot_package": robot_package,
     }
@@ -309,8 +315,9 @@ def _apply_launch_settings(context):
 
     Internal configurations: ``use_gazebo`` / ``use_mock_hardware``.
     Environment, set before any process starts so every child inherits it:
-    ``ROS_DOMAIN_ID``, and ``LUCY_BRIDGE`` for lucy_control_supervisor (it starts the
-    bridge firmwares).
+    ``ROS_DOMAIN_ID``, ``LUCY_BRIDGE`` for lucy_control_supervisor (it starts the
+    bridge firmwares, or the simulator in their place) and ``LUCY_HEADLESS`` for the
+    simulator.
     """
     settings = launch_settings(context)
     backend = settings["backend"]
@@ -324,6 +331,9 @@ def _apply_launch_settings(context):
         ),
         SetEnvironmentVariable("ROS_DOMAIN_ID", settings["domain_id"]),
         SetEnvironmentVariable("LUCY_BRIDGE", settings["bridge"]),
+        SetEnvironmentVariable(
+            "LUCY_HEADLESS", "true" if _flag(context, "headless") else "false"
+        ),
         LogInfo(
             msg=(
                 f"lucy.launch: robot_package={settings['robot_package']} backend={backend} "
@@ -365,6 +375,7 @@ def generate_launch_description():
         choices=list(BACKENDS),
         description=(
             "emulator: mock hardware (no robot, no simulator); gazebo: Gazebo; "
+            "mujoco: MuJoCo; "
             "hardware: physical robot through the bridge its robot package names"
         ),
     )
@@ -416,7 +427,7 @@ def generate_launch_description():
         "headless",
         default_value="false",
         description=(
-            "backend:=gazebo only. Server-only gz-sim with EGL rendering "
+            "Simulators only: no window. Gazebo runs server-only with EGL rendering "
             "(-s -r --headless-rendering); cameras still work without an X server."
         ),
     )

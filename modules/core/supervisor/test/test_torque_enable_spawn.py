@@ -137,6 +137,14 @@ def test_the_host_firmware_runs_once_per_ros2_control_node(tmp_path: Path):
     ]
 
 
+def test_one_mujoco_process_simulates_every_node(tmp_path: Path):
+    from lucy_control_supervisor.bridges import bridge_processes
+
+    assert bridge_processes("mujoco", tmp_path / "missing.yaml", _TWO_NODE_URDF) == [
+        ("robot", [])
+    ]
+
+
 def test_mcu_bridge_runs_one_bridge_per_board_the_urdf_drives(tmp_path: Path):
     from lucy_control_supervisor.bridges import bridge_processes
 
