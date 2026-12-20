@@ -296,7 +296,7 @@ export function MovableModal({
                     userSelect: 'none',
                 }}
             >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
                     <span style={{
                         color: UI_TEXT_PRIMARY_ON_DARK,
                         fontFamily: 'monospace',
