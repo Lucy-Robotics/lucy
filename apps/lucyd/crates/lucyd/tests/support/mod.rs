@@ -49,6 +49,26 @@ impl Workspace {
     pub fn file(&self, name: &str) -> PathBuf {
         self.dir.path().join(name)
     }
+
+    pub async fn wait_for_snapshot<T>(
+        &self,
+        what: &str,
+        find: impl Fn(&serde_json::Value) -> Option<T>,
+    ) -> (serde_json::Value, T) {
+        let path = self.file(".lucy/run/instances.json");
+        let deadline = Instant::now() + PATIENCE;
+        loop {
+            let snapshot: serde_json::Value = std::fs::read_to_string(&path)
+                .ok()
+                .and_then(|text| serde_json::from_str(&text).ok())
+                .unwrap_or_default();
+            if let Some(found) = find(&snapshot) {
+                return (snapshot, found);
+            }
+            assert!(Instant::now() < deadline, "{what}: {snapshot}");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    }
 }
 
 pub fn exec(arguments: &[&str]) -> String {

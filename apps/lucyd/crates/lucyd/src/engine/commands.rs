@@ -347,14 +347,14 @@ impl Engine {
                     .units
                     .iter()
                     .filter(|(key, unit)| {
-                        !unit.state.is_down()
-                            && UnitName::parse(key).ok().and_then(|n| n.instance)
-                                == Some(instance.clone())
+                        unit.def.name.instance.as_deref() == Some(instance.as_str())
+                            && self.is_live(key, unit)
                     })
                     .collect();
                 if live.is_empty() {
                     return None;
                 }
+                let relaunch = live.iter().all(|(_, unit)| unit.def.relaunch);
                 let units: Vec<SnapshotUnit> = live
                     .iter()
                     .map(|(key, unit)| SnapshotUnit {
@@ -372,7 +372,7 @@ impl Engine {
                     port_of: entry.port_of.clone(),
                     exclusive: entry.exclusive.clone(),
                     boot_id: snapshot::boot_id(),
-                    relaunch: live.iter().all(|(_, unit)| unit.def.relaunch),
+                    relaunch,
                     units,
                 })
             })

@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::future::Future;
 use std::time::Duration;
 
-use lucyd_proto::{Command, DaemonPhase, Event, Reply, PROTO_VERSION};
+use lucyd_proto::{Command, DaemonPhase, Event, JobKind, Reply, PROTO_VERSION};
 use tokio::sync::{broadcast, mpsc, oneshot};
 use tokio::task::JoinHandle;
 
@@ -225,6 +225,14 @@ impl Engine {
         self.phase == DaemonPhase::ShuttingDown
             && self.scheduler.is_idle()
             && self.units.values().all(|unit| unit.process.is_none())
+    }
+
+    fn is_live(&self, key: &str, unit: &UnitRuntime) -> bool {
+        !unit.state.is_down()
+            || self
+                .scheduler
+                .job(key)
+                .is_some_and(|job| job.kind != JobKind::Stop)
     }
 
     fn settle(&mut self) {

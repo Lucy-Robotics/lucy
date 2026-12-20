@@ -607,26 +607,72 @@ exec = {sleep}
         .unwrap();
     daemon.wait_for("demo.sim@arm", ActiveState::Active).await;
 
-    let path = workspace.file(".lucy/run/instances.json");
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-    let (snapshot, arm) = loop {
-        let snapshot: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-        let arm = snapshot
+    let (snapshot, arm) = workspace
+        .wait_for_snapshot("arm never in the snapshot", |snapshot| {
+            snapshot_entry(snapshot, "arm")
+        })
+        .await;
+    assert_eq!(arm["relaunch"], true, "snapshot: {snapshot}");
+    daemon.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_target_still_starting_keeps_its_relaunch_prohibition() {
+    let _guard = PORT_LOCK.lock().await;
+    let workspace = Workspace::with_module(&format!(
+        r#"
+[units."robot@"]
+type = "target"
+requires = ["demo.bridge@%i", "demo.slow@%i"]
+relaunch = false
+
+[units."bridge@"]
+type = "service"
+exec = {sleep}
+
+[units."slow@"]
+type = "service"
+exec = {sleep}
+ready = {{ tcp = "%p", timeout = 60 }}
+
+[units."slow@".resources]
+tcp_ports = 1
+"#,
+        sleep = exec(&["sleep"]),
+    ));
+    let mut daemon = Daemon::start(&workspace).await;
+    daemon
+        .send(Command::Start {
+            unit: "demo.robot@arm".into(),
+            arg: None,
+        })
+        .await
+        .unwrap();
+    daemon
+        .wait_for("demo.bridge@arm", ActiveState::Active)
+        .await;
+
+    let (snapshot, arm) = workspace
+        .wait_for_snapshot("arm never in the snapshot", |snapshot| {
+            snapshot_entry(snapshot, "arm")
+        })
+        .await;
+    assert_eq!(arm["relaunch"], false, "snapshot: {snapshot}");
+    assert!(
+        arm["units"]
             .as_array()
             .unwrap()
             .iter()
-            .find(|entry| entry["instance"] == "arm")
-            .cloned();
-        if let Some(arm) = arm {
-            break (snapshot, arm);
-        }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "arm never in the snapshot: {snapshot}"
-        );
-        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
-    };
-    assert_eq!(arm["relaunch"], true, "snapshot: {snapshot}");
+            .any(|unit| unit["name"] == "demo.robot@arm"),
+        "snapshot: {snapshot}"
+    );
     daemon.shutdown().await;
+}
+
+fn snapshot_entry(snapshot: &serde_json::Value, instance: &str) -> Option<serde_json::Value> {
+    snapshot
+        .as_array()?
+        .iter()
+        .find(|entry| entry["instance"] == instance)
+        .cloned()
 }
