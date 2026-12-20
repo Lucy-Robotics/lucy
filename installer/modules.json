@@ -249,7 +249,8 @@
       "requires": [
         "core",
         "feetech",
-        "hardware"
+        "hardware",
+        "serial"
       ],
       "when": {},
       "default": false,
@@ -489,7 +490,8 @@
       "description": "Leader-arm teleoperation: the robot follows a SO-101 leader arm plugged in by USB, as in LeRobot.",
       "module_type": "addon",
       "requires": [
-        "core"
+        "core",
+        "host"
       ],
       "when": {},
       "default": false,
