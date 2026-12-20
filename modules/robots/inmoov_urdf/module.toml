@@ -12,6 +12,7 @@ type = "service"
 description = "MCU bridge of the rp2040_left_arm board"
 exec = ["python", "%w/modules/backends/hardware/scripts/bridge_exec.py", "%m", "rp2040_left_arm"]
 env = { LUCY_SHM_DIR = "%t/%i/shm" }
+requires = ["hardware.stack@%i"]
 after = ["hardware.control@%i"]
 restart = "on-failure"
 restart_sec = 2
@@ -24,6 +25,7 @@ type = "service"
 description = "MCU bridge of the rp2040_right_arm board"
 exec = ["python", "%w/modules/backends/hardware/scripts/bridge_exec.py", "%m", "rp2040_right_arm"]
 env = { LUCY_SHM_DIR = "%t/%i/shm" }
+requires = ["hardware.stack@%i"]
 after = ["hardware.control@%i"]
 restart = "on-failure"
 restart_sec = 2
@@ -36,6 +38,7 @@ type = "service"
 description = "MCU bridge of the rp2040_torso_head board"
 exec = ["python", "%w/modules/backends/hardware/scripts/bridge_exec.py", "%m", "rp2040_torso_head"]
 env = { LUCY_SHM_DIR = "%t/%i/shm" }
+requires = ["hardware.stack@%i"]
 after = ["hardware.control@%i"]
 restart = "on-failure"
 restart_sec = 2
