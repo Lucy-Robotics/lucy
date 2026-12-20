@@ -1,3 +1,5 @@
+requires = ["host"]
+
 [[api.topic]]
 name = "/lucy/teleop_leader/status"
 type = "std_msgs/msg/String"

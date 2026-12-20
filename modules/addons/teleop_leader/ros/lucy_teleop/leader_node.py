@@ -30,7 +30,6 @@ from rclpy.qos import QoSDurabilityPolicy
 from rclpy.qos import QoSProfile
 from rclpy.signals import SignalHandlerOptions
 from sensor_msgs.msg import JointState
-import serial
 from serial.tools import list_ports
 from std_msgs.msg import String
 from std_srvs.srv import SetBool
@@ -48,14 +47,13 @@ JOINTS_TOPIC = "/lucy/teleop_leader/joints"
 CALIBRATION_STATUS_TOPIC = "/lucy/calibration/status"
 # Far faster than the 100 Hz controller, so each of its cycles takes a pose just read.
 RATE_HZ = 500
-# Counted in reads, not in seconds: a silent servo holds each read for READ_TIMEOUT_S.
-MAX_MISSED_READS = 100
+MAX_MISSED_READS = 200
 OFF_MESSAGE = "off"
 
 VOLATILE = QoSProfile(depth=1)
 LATCHED = QoSProfile(depth=1, durability=QoSDurabilityPolicy.TRANSIENT_LOCAL)
 
-GENTLE_AFTER_MISSED_READS = 20
+GENTLE_AFTER_MISSED_READS = 40
 
 
 class LeaderTeleop(Node):
@@ -209,19 +207,20 @@ class LeaderTeleop(Node):
                 problem="plugged in:" in reason,
             )
             return
+        usb_serial = next(
+            (p.serial_number or "" for p in ports if p.device == device), ""
+        )
         try:
-            arm = LeaderArm(device, self._joints)
+            arm = LeaderArm(usb_serial)
             ticks = arm.read_ticks()
             stored = arm.calibration() if ticks else {}
-        except serial.SerialException as e:
+        except (OSError, LookupError) as e:
             self._switch_off(
                 f"cannot open the leader arm on {device}: {e}", problem=True
             )
             return
         self._device = device
-        self._serial = next(
-            (p.serial_number or "" for p in ports if p.device == device), ""
-        )
+        self._serial = usb_serial
         refusal = self._check_leader(device, ticks, stored)
         if refusal:
             arm.close()
@@ -285,7 +284,7 @@ class LeaderTeleop(Node):
             return
         try:
             ticks = self._arm.read_ticks()
-        except serial.SerialException:
+        except OSError:
             ticks = {}
         if len(ticks) < len(self._joints):
             self._on_missed_read(ticks)
