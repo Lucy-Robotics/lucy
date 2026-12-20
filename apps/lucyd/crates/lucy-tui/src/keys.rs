@@ -17,6 +17,8 @@ pub fn key_of(event: Event) -> Option<Key> {
         KeyCode::Right => Some(Key::Right),
         KeyCode::Enter => Some(Key::Enter),
         KeyCode::Esc => Some(Key::Escape),
+        KeyCode::Tab => Some(Key::Tab),
+        KeyCode::BackTab => Some(Key::BackTab),
         KeyCode::Char(character) => Some(Key::Char(character)),
         _ => None,
     }
