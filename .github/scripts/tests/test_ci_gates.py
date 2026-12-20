@@ -8,7 +8,7 @@ NOT_A_RUN = re.compile(r"pip install|^\s*#|^\s*(?:- )?name:|pytest-(?:cov|mock)|
 
 
 def pytest_lines(path):
-    for number, line in enumerate(path.read_text().splitlines(), 1):
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         if PYTEST_COMMAND.search(line) and not NOT_A_RUN.search(line):
             yield number, line
 
@@ -37,6 +37,6 @@ def test_every_ci_runner_that_starts_pytest_loads_the_skip_guard():
         for path in ci_runners()
         if path.name != "ci_skip_guard.py"
         and any(True for _ in pytest_lines(path))
-        and "ci_skip_guard" not in path.read_text()
+        and "ci_skip_guard" not in path.read_text(encoding="utf-8")
     ]
     assert unguarded == []

@@ -6,12 +6,15 @@ calls freezes the TUI for the length of the slowest probe: a keypress lands only
 once every probe has returned.
 """
 
+import sys
 import threading
 import time
 
 import pytest
 
 from launcher import StatusPoller
+
+needs_curses = pytest.mark.skipif(sys.platform == "win32", reason="curses is not on Windows")
 
 
 class FakeState:
@@ -121,9 +124,10 @@ def test_exit_prompt_survives_a_redraw_tick():
     assert confirm_exit_action(ord("Y")) == "confirm"
 
 
+@needs_curses
 def test_exit_prompt_stands_while_navigating():
     """Answering must stay possible after the selection moves under the prompt."""
-    curses = pytest.importorskip("curses")
+    import curses
 
     from launcher import confirm_exit_action
 
@@ -131,10 +135,9 @@ def test_exit_prompt_stands_while_navigating():
     assert confirm_exit_action(curses.KEY_DOWN) == "keep"
 
 
+@needs_curses
 def test_exit_prompt_is_dismissed_by_anything_else():
     """No stray keystroke may confirm a teardown of the running stack."""
-    pytest.importorskip("curses")
-
     from launcher import confirm_exit_action
 
     for key in (ord("n"), ord("N"), 27, ord(" "), ord("\n"), ord("q"), ord("x"), -1):

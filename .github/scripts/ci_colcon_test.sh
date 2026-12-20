@@ -12,6 +12,7 @@ export PYTHONPATH="$ROOT/.github/scripts${PYTHONPATH:+:$PYTHONPATH}"
 export PYTEST_ADDOPTS="-p ci_skip_guard ${PYTEST_ADDOPTS:-}"
 
 if [ -n "${CI_COLCON_ONLY:-}" ]; then
+  export PYTEST_ADDOPTS="-p pytest_cov $PYTEST_ADDOPTS"
   selection=(--packages-select $CI_COLCON_ONLY)
 else
   selection=(--packages-skip "${skip[@]}")
