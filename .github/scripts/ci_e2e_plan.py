@@ -60,7 +60,7 @@ def module_jobs(tested: Iterable[str], platforms: Iterable[str], cat: dict, root
     for m in cat["modules"]:
         if m["id"] not in set(tested) or not m.get("e2e"):
             continue
-        modules = resolve([m["id"], *PANEL_E2E_ADDONS, DEFAULT_ROBOT], cat)
+        modules = resolve([m["id"], PANEL, *PANEL_E2E_ADDONS, DEFAULT_ROBOT], cat)
         for platform in [p for p in m["e2e"]["platforms"] if p in set(platforms)]:
             jobs.append({
                 "name": f"{m['id']} ({platform})",
@@ -89,7 +89,7 @@ def plan(paths: Iterable[str], cat: dict, root: Path = ROOT, everything: bool = 
     module_e2e = ids if everything else changed_modules(paths, root)
     return {
         "run": bool(e2e),
-        "modules": resolve(e2e + [MINIMAL_BACKEND] + PANEL_E2E_ADDONS + robots, cat) if e2e else [],
+        "modules": resolve(e2e + [MINIMAL_BACKEND, PANEL] + PANEL_E2E_ADDONS + robots, cat) if e2e else [],
         "robots": robots if e2e else [],
         "platforms": [PLATFORMS[p] for p in platforms],
         "module_e2e": module_jobs(module_e2e, platforms, cat, root),
