@@ -35,7 +35,7 @@ test('an animation pose reaches the robot even when the page freezes before the 
             published.push(joints.find((joint) => joint.name === 'neck_joint')!.currentValue);
         });
         const neck = { name: 'neck_joint', currentValue: NECK_RAD, targetValue: NECK_RAD, minValue: 0, maxValue: 3, type: 'revolute' };
-        const pose = await storageService.savePose('raised', [neck]);
+        const pose = await storageService.savePose('raised', [neck], 'inmoov_urdf');
         await storageService.saveAnimation({ name: 'nod', poseIds: [pose.id], loop: false });
 
         await act(async () => button('Manage poses & animations')!.click());

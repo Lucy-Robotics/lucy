@@ -60,7 +60,7 @@ In the command rail, the 'Manage poses & animations' button opens the 'Save pose
 
 They will let you save every actuators position and load them at a later time when needed.
 
-> Every pose is saved locally in your browser's localStorage.
+> Every pose is saved locally in your browser's localStorage. The window lists only the poses and animations of the robot that is running.
 
 ---
 
