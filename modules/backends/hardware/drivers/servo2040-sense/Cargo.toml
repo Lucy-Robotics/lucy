@@ -1,0 +1,7 @@
+[package]
+name = "servo2040-sense"
+version = "0.1.0"
+edition = "2024"
+description = "Servo2040 analog sensing: sensor inputs, bus voltage, current and core temperature."
+
+[dependencies]
