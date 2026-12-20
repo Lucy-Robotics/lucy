@@ -98,7 +98,7 @@ export interface InstanceUnit {
 /** Where an instance's units stand, as the control page's start-up screen shows it. */
 export interface InstanceStack {
     units: InstanceUnit[];
-    /** The `*.robot@<instance>` target is active and nothing of the instance is still starting or stopping. */
+    /** The unit that launched the instance is active and nothing of the instance is still starting or stopping. */
     ready: boolean;
     /** Units that failed: a target stays active when a `wants` member fails, so they must be shown. */
     failed: string[];
@@ -115,12 +115,11 @@ export function instanceStack(modules: ModuleInfo[], instance: string): Instance
             }
         }
     }
-    const target = modules
-        .flatMap((module) => module.units)
-        .find((unit) => !unit.template && unit.kind === 'target' && unit.name.endsWith(`.robot${suffix}`));
+    const template = robotTemplateOf(modules, instance);
+    const root = template === undefined ? undefined : units.find((unit) => unit.name === `${template}${instance}`);
     return {
         units,
-        ready: target?.state === 'active' && units.every((unit) => !unit.job),
+        ready: root?.state === 'active' && units.every((unit) => !unit.job),
         failed: units.filter((unit) => unit.state === 'failed').map((unit) => unit.name),
     };
 }

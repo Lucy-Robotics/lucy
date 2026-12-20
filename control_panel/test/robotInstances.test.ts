@@ -214,3 +214,12 @@ test('instanceStack: ready once the robot target is active and no job is pending
 
     assert.equal(instanceStack(make([]), 'arm').ready, false);
 });
+
+test('instanceStack: a stopped target of an earlier use does not hide the running one', () => {
+    const live = [
+        moduleOf('emulator', 'backend', [unit('emulator.robot@arm', 'inactive')]),
+        moduleOf('gazebo', 'backend', [unit('gazebo.robot@arm', 'active')]),
+        moduleOf('lucy', 'core', [unit('lucy.simulation@arm', 'active', ['robot'])]),
+    ];
+    assert.equal(instanceStack(live, 'arm').ready, true);
+});
