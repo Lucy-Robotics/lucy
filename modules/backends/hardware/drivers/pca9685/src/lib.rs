@@ -3,6 +3,8 @@
 use embedded_hal::i2c::I2c;
 use pwm::PwmBus;
 
+pub mod cached;
+
 pub const CHANNELS: u8 = 16;
 pub const OSCILLATOR_HZ: u32 = 25_000_000;
 pub const COUNTS: u32 = 4096;
