@@ -16,6 +16,8 @@ pub mod ros_node;
 pub mod routes;
 mod stream;
 #[cfg(feature = "ros")]
+mod trajectories;
+#[cfg(feature = "ros")]
 pub mod video;
 
 use axum::routing::get;
