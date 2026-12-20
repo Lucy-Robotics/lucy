@@ -47,6 +47,12 @@ if(BUILD_TESTING)
   ament_add_pytest_test(test_lucy_launch_args test/test_lucy_launch_args.py
     TIMEOUT 120
   )
+  ament_add_pytest_test(test_lucy_launch_paths test/test_lucy_launch_paths.py
+    TIMEOUT 120
+  )
+  ament_add_pytest_test(test_universal_api_launch test/test_universal_api_launch.py
+    TIMEOUT 120
+  )
   ament_add_pytest_test(test_wait_for_service test/test_wait_for_service.py
     TIMEOUT 120
   )

@@ -59,6 +59,7 @@ def resolved(mod, **values):
 
     context = LaunchContext()
     base = {"robot_package": "arm_urdf", "config_dir": ""}
+    base.update({"backend": "emulator", "rviz": "false"})
     base.update({"urdf_path": "", "base_path": "", "controllers_yaml": ""})
     context.launch_configurations.update({**base, **values})
     for action in mod._resolve_robot_paths(context):
