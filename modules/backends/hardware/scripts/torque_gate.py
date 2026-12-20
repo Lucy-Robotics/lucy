@@ -24,10 +24,12 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 import sys
+import time
 from typing import Callable, Sequence
 
 ACTIVE_CLIENT_TOPIC = "/lucy/active_client"
 POLL_PERIOD_S = 0.5
+LOCK_TIMEOUT_S = 3.0
 
 
 def torque_values(enabled: bool, joint_count: int) -> list[float]:
@@ -43,10 +45,13 @@ class TorqueGate:
         controllers: Sequence[tuple[str, int]],
         publish: Callable[[str, list[float]], None],
         warn: Callable[[str], None] = lambda _message: None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._joints = dict(controllers)
         self._publish = publish
         self._warn = warn
+        self._clock = clock
+        self._lock_seen_at: float | None = None
         self._warned = False
         self._listening = {name: False for name in self._joints}
         self.enabled = False
@@ -55,6 +60,7 @@ class TorqueGate:
 
     def on_active_client(self, client_id: str) -> None:
         """Follow the control lock: a non-empty client id means Control Robot ON."""
+        self._lock_seen_at = self._clock()
         if not client_id:
             self._armed = True
         elif not self._armed and not self._warned:
@@ -63,7 +69,23 @@ class TorqueGate:
                 f"control held by {client_id} when the gate started: torque stays OFF "
                 "until Control Robot is turned OFF then ON"
             )
-        enabled = bool(client_id) and self._armed
+        self._set(bool(client_id) and self._armed)
+
+    def check_lock_fresh(self) -> None:
+        if self._lock_seen_at is None:
+            return
+        if self._clock() - self._lock_seen_at < LOCK_TIMEOUT_S:
+            return
+        self._lock_seen_at = None
+        self._armed = False
+        if self.enabled:
+            self._warn(
+                f"control lock not republished for {LOCK_TIMEOUT_S:g} s: torque OFF "
+                "until the registry is back and Control Robot is turned OFF then ON"
+            )
+        self._set(False)
+
+    def _set(self, enabled: bool) -> None:
         if enabled == self.enabled:
             return
         self.enabled = enabled
@@ -120,12 +142,11 @@ def run(controllers_yaml: Path) -> int:
     node.create_subscription(
         String, ACTIVE_CLIENT_TOPIC, lambda msg: gate.on_active_client(msg.data), latched
     )
-    node.create_timer(
-        POLL_PERIOD_S,
-        lambda: gate.on_subscribers(
-            {name: pub.get_subscription_count() for name, pub in pubs.items()}
-        ),
-    )
+    def poll() -> None:
+        gate.check_lock_fresh()
+        gate.on_subscribers({name: pub.get_subscription_count() for name, pub in pubs.items()})
+
+    node.create_timer(POLL_PERIOD_S, poll)
     try:
         rclpy.spin(node)
     except KeyboardInterrupt:
