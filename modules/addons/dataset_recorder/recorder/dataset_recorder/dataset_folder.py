@@ -97,13 +97,20 @@ class DatasetFolder:
 
 
 def _copy_dataset(source: Path, target: Path) -> None:
-    """Copy the metadata, which LeRobot rewrites, and share the files it only adds to."""
+    """Copy what LeRobot rewrites, share the finished files through hard links."""
     shutil.copytree(source / "meta", target / "meta")
-    for recorded in ("data", "videos"):
-        if (source / recorded).exists():
-            shutil.copytree(
-                source / recorded, target / recorded, copy_function=_link_or_copy
-            )
+    shutil.copytree(source / "data", target / "data", copy_function=_link_or_copy)
+    for camera in (source / "videos").glob("*"):
+        # LeRobot adds the next episode to the camera's last file, in place when its
+        # temporary folder is on another disk.
+        rewritten = str(max(camera.rglob("file-*")))
+        shutil.copytree(
+            camera,
+            target / "videos" / camera.name,
+            copy_function=lambda file, copy, rewritten=rewritten: (
+                shutil.copy2 if file == rewritten else _link_or_copy
+            )(file, copy),
+        )
 
 
 def _link_or_copy(source: str, target: str) -> None:

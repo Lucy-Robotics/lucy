@@ -87,6 +87,15 @@ def test_a_new_episode_never_rewrites_the_finished_files(path):
     assert before and before.items() < after.items()
 
 
+def test_a_video_rewritten_in_place_spares_the_finished_one(path):
+    record(path, 10)
+    before = finished_files(path)
+    open_folder(path).start_episode()
+    for video in path.with_name("wave.recording").rglob("*.mp4"):
+        video.write_bytes(b"cut short")
+    assert finished_files(path) == before
+
+
 def test_a_dropped_episode_leaves_no_trace(path):
     record(path, 10)
     folder = open_folder(path)
