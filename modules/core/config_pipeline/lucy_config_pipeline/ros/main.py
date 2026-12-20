@@ -26,12 +26,9 @@ def _infer_robot_source_root(robot_package: str, share_dir: Path) -> Path:
     return share_dir
 
 
-def _find_workspace_src(robot_root: Path) -> Path:
-    """Return the modules/ folder, parent of robots/, where firmware.source_dir resolves."""
-    for p in robot_root.parents:
-        if p.name == "robots":
-            return p.parent
-    raise RuntimeError(f"cannot infer the modules folder from {robot_root}")
+def _find_workspace_src(robot_root: Path) -> Path | None:
+    """Return the modules/ folder, where firmware.source_dir resolves, if it is there."""
+    return robot_root.parents[1] if robot_root.parent.name == "robots" else None
 
 
 def _resolve_paths(robot_package: str, config_dir: str) -> PipelinePaths:

@@ -65,6 +65,11 @@ def test_resolve_firmware_paths_requires_source_dir(tmp_path: Path):
         resolve_firmware_paths({"firmware": {}}, tmp_path)
 
 
+def test_resolve_firmware_paths_says_when_the_sources_are_not_installed():
+    with pytest.raises(ValueError, match="without the firmware sources"):
+        resolve_firmware_paths({"firmware": {"source_dir": "fw"}}, None)
+
+
 def test_board_build_plan_all_and_selected():
     data = {
         "boards": {

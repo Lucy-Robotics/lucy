@@ -37,6 +37,5 @@ def test_pipeline_paths_use_the_seeded_user_config_dir(tmp_path, workspace):
     assert paths.defaults_dir == workspace / "config" / "hardware"
 
 
-def test_robot_outside_a_workspace_is_refused(tmp_path):
-    with pytest.raises(RuntimeError, match="cannot infer the modules folder"):
-        main._find_workspace_src(tmp_path / "loose" / "arm_urdf")
+def test_robot_outside_a_workspace_has_no_firmware_sources(tmp_path):
+    assert main._find_workspace_src(tmp_path / "robots" / "share" / "arm_urdf") is None

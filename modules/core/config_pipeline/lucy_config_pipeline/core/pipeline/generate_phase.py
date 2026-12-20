@@ -46,7 +46,10 @@ def install_firmware_outputs(paths: PipelinePaths, out_dir: Path, data: dict) ->
 
     Mega tables go to the cache (the build points cargo at them). The C tables of
     the legacy pico SDK firmware still go into its ``config/`` directory.
+    A Lucy installed without the firmware sources has no build to feed.
     """
+    if paths.workspace_src is None:
+        return
     if not str(data.get("firmware", {}).get("source_dir", "")).strip():
         return
     fw = resolve_firmware_paths(data, paths.workspace_src, paths.firmware_dir)

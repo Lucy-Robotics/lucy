@@ -20,7 +20,7 @@ def run_build_phase(
     *,
     data: dict,
     selected_boards: set[str] | None,
-    workspace_src: Path,
+    workspace_src: Path | None,
     artifact_dir: Path | None = None,
     timeout_seconds: int,
     feedback: Callable[..., None],
