@@ -21,7 +21,7 @@ import {
 
 import { JointStateHandler } from "../Services/ros/handlers/JointState.handler";
 import { JointMoveContext, createJointMoveStore } from '../hooks/useJointMove';
-import { ControlModeHandler } from "../Services/ros/handlers/ControlMode.handler";
+import { CONTROL_TAKEN, ControlModeHandler } from "../Services/ros/handlers/ControlMode.handler";
 
 import { useRosConnection } from "../hooks/useRosConnection.hook";
 import { useModuleWindows } from '../features/panelModules.ts';
@@ -92,22 +92,24 @@ const TAKE_CONTROL_TIMEOUT_MS = 3000;
 const withJointValue = (joints: JointControlState[], name: string, value: number): JointControlState[] =>
     joints.map((joint) => (joint.name === name ? { ...joint, currentValue: value, targetValue: value } : joint));
 
-interface ControlTakenModalProps {
-    isVisible: boolean;
+interface ControlLostModalProps {
+    reason: string;
     fighting: boolean;
+    canRetake: boolean;
     onClose: () => void;
     onRetake: () => void;
 }
 
-const ControlTakenModal: React.FC<ControlTakenModalProps> = ({
-    isVisible,
+const ControlLostModal: React.FC<ControlLostModalProps> = ({
+    reason,
     fighting,
+    canRetake,
     onClose,
     onRetake,
 }) => (
     <MovableModal
-        modalName={fighting ? 'STOP FIGHTING' : 'CONTROL TAKEN'}
-        isVisible={isVisible}
+        modalName={fighting ? 'STOP FIGHTING' : reason === CONTROL_TAKEN ? 'CONTROL TAKEN' : 'CONTROL LOST'}
+        isVisible={reason !== ''}
         onClose={onClose}
         centered
         initialSize={{ w: 560, h: 280 }}
@@ -118,6 +120,7 @@ const ControlTakenModal: React.FC<ControlTakenModalProps> = ({
                     type="primary"
                     icon={<JoystickOutlined />}
                     onClick={onRetake}
+                    disabled={!canRetake}
                     style={{
                         backgroundColor: 'var(--color-highlight-fill, var(--color-highlight))',
                         borderColor: 'var(--color-highlight-fill, var(--color-highlight))',
@@ -143,7 +146,9 @@ const ControlTakenModal: React.FC<ControlTakenModalProps> = ({
             <Text style={{ color: UI_TEXT_PRIMARY_ON_DARK }}>
                 {fighting
                     ? 'You and another client keep taking control from each other. Maybe… talk it out?'
-                    : <>Another connected client turned Control Robot <Text style={{ color: UI_ACCENT_GREEN }}>ON</Text> and now has exclusive control.</>
+                    : reason === CONTROL_TAKEN
+                        ? <>Another connected client turned Control Robot <Text style={{ color: UI_ACCENT_GREEN }}>ON</Text> and now has exclusive control.</>
+                        : <Text strong style={{ color: UI_ERROR, fontSize: 18 }}>{reason.charAt(0).toUpperCase() + reason.slice(1)}.</Text>
                 }
             </Text>
             <Text style={{ color: UI_TEXT_SUBTLE }}>
@@ -199,7 +204,7 @@ export const RobotControlPanel: React.FC = () => {
     const isSendingRef = useRef(false);
     const cancelPendingTakeControlRef = useRef<() => void>(() => { });
     const [isTakingControl, setIsTakingControl] = useState(false);
-    const [showControlTakenModal, setShowControlTakenModal] = useState(false);
+    const [lostReason, setLostReason] = useState(() => ControlModeHandler.getInstance().lostReason);
     const retakeCountRef = useRef(0);
     const [controllerToPreempt, setControllerToPreempt] = useState('');
     const [showConfirmTakeControlModal, setShowConfirmTakeControlModal] = useState(false);
@@ -222,10 +227,6 @@ export const RobotControlPanel: React.FC = () => {
         return () => { root.style.removeProperty('--mobile-nav-height'); };
     }, [isMobile, railHeight]);
 
-    useCloseOnRosDisconnect(showControlTakenModal, () => {
-        retakeCountRef.current = 0;
-        setShowControlTakenModal(false);
-    });
     useCloseOnRosDisconnect(showConfirmTakeControlModal, () => {
         setControllerToPreempt('');
         setShowConfirmTakeControlModal(false);
@@ -367,9 +368,7 @@ export const RobotControlPanel: React.FC = () => {
     useEffect(() => {
         const handler = ControlModeHandler.getInstance();
         return handler.onControllerChanged((controllerId) => {
-            if (isSendingRef.current && controllerId !== '' && controllerId !== handler.clientId) {
-                setShowControlTakenModal(true);
-            }
+            setLostReason(handler.lostReason);
             setActiveControllerId(controllerId);
             setIsTakingControl(false);
         });
@@ -382,7 +381,10 @@ export const RobotControlPanel: React.FC = () => {
             : `Take control refused: ${reason}`);
     }), []);
 
-    useEffect(() => ControlModeHandler.getInstance().onBlockedChanged(setBlockedReason), []);
+    useEffect(() => ControlModeHandler.getInstance().onBlockedChanged((reason) => {
+        setBlockedReason(reason);
+        setLostReason(ControlModeHandler.getInstance().lostReason);
+    }), []);
 
     useEffect(() => {
         if (!isTakingControl) return;
@@ -457,8 +459,13 @@ export const RobotControlPanel: React.FC = () => {
 
     useEffect(() => () => cancelPendingTakeControlRef.current(), []);
 
+    const closeLostModal = useCallback(() => {
+        ControlModeHandler.getInstance().acknowledgeLoss();
+        setLostReason('');
+    }, []);
+
     const applyControlToggle = useCallback((shouldControl: boolean) => {
-        setShowControlTakenModal(false);
+        closeLostModal();
         setShowConfirmTakeControlModal(false);
         cancelPendingTakeControlRef.current();
         setIsTakingControl(shouldControl);
@@ -470,7 +477,7 @@ export const RobotControlPanel: React.FC = () => {
         } else {
             ControlModeHandler.getInstance().releaseControl();
         }
-    }, []);
+    }, [closeLostModal]);
 
     const handleControlRobotToggle = useCallback((shouldControl: boolean) => {
         const handler = ControlModeHandler.getInstance();
@@ -624,17 +631,36 @@ export const RobotControlPanel: React.FC = () => {
     const windows = moduleWindows.filter(({ group }) => group !== 'pose');
     const drivingReason = moduleWindows.find((m) => m.drivingReason)?.drivingReason;
 
+    const controlLostModal = (
+        <ControlLostModal
+            reason={lostReason}
+            fighting={lostReason === CONTROL_TAKEN && retakeCountRef.current >= 3}
+            canRetake={isConnected && unavailableReason === ''}
+            onClose={() => {
+                retakeCountRef.current = 0;
+                closeLostModal();
+            }}
+            onRetake={() => {
+                retakeCountRef.current += 1;
+                applyControlToggle(true);
+            }}
+        />
+    );
+
     if (switchingTo || !isConnected || stackStatus?.status === 'loading') {
         return (
-            <StackProgress
-                target={switchingTo}
-                robot={robots?.active ?? null}
-                status={stackStatus}
-                isConnected={isConnected}
-                timedOut={switchTimedOut}
-                connectButton={!isConnected && !isConnecting}
-                onDismiss={dismissSwitch}
-            />
+            <>
+                <StackProgress
+                    target={switchingTo}
+                    robot={robots?.active ?? null}
+                    status={stackStatus}
+                    isConnected={isConnected}
+                    timedOut={switchTimedOut}
+                    connectButton={!isConnected && !isConnecting}
+                    onDismiss={dismissSwitch}
+                />
+                {controlLostModal}
+            </>
         );
     }
 
@@ -647,19 +673,7 @@ export const RobotControlPanel: React.FC = () => {
                         Loading robot configuration...
                     </Text>
                 </div>
-                <ControlTakenModal
-                    isVisible={showControlTakenModal}
-                    fighting={retakeCountRef.current >= 3}
-                    onClose={() => {
-                        retakeCountRef.current = 0;
-                        setShowControlTakenModal(false);
-                    }}
-                    onRetake={() => {
-                        retakeCountRef.current += 1;
-                        setShowControlTakenModal(false);
-                        applyControlToggle(true);
-                    }}
-                />
+                {controlLostModal}
             </>
         );
     }
@@ -678,19 +692,7 @@ export const RobotControlPanel: React.FC = () => {
                         </Button>
                     }
                 />
-                <ControlTakenModal
-                    isVisible={showControlTakenModal}
-                    fighting={retakeCountRef.current >= 3}
-                    onClose={() => {
-                        retakeCountRef.current = 0;
-                        setShowControlTakenModal(false);
-                    }}
-                    onRetake={() => {
-                        retakeCountRef.current += 1;
-                        setShowControlTakenModal(false);
-                        applyControlToggle(true);
-                    }}
-                />
+                {controlLostModal}
             </>
         );
     }
@@ -876,19 +878,7 @@ export const RobotControlPanel: React.FC = () => {
                 </div>
             )}
 
-            <ControlTakenModal
-                isVisible={showControlTakenModal}
-                fighting={retakeCountRef.current >= 3}
-                onClose={() => {
-                    retakeCountRef.current = 0;
-                    setShowControlTakenModal(false);
-                }}
-                onRetake={() => {
-                    retakeCountRef.current += 1;
-                    setShowControlTakenModal(false);
-                    applyControlToggle(true);
-                }}
-            />
+            {controlLostModal}
 
             <RobotSwitchConfirmModal
                 robotPackage={robotToConfirm}

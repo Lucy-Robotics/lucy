@@ -13,6 +13,7 @@ globalThis.localStorage ??= {
     getItem: () => null,
     setItem: () => {},
 } as unknown as Storage;
+globalThis.sessionStorage ??= { getItem: () => null, setItem: () => {}, removeItem: () => {} } as unknown as Storage;
 
 import { createServer, type ViteDevServer } from 'vite';
 import ROSLIB from 'roslib';

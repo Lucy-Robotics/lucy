@@ -13,6 +13,12 @@ const CONTROL_BLOCKED_TOPIC = '/lucy/control_blocked';
 const GOODBYE_TOPIC = '/lucy/client_goodbye';
 const CONTROL_SERVICE = '/lucy/control';
 const HEARTBEAT_PERIOD_MS = 1000;
+const LOST_REASON_KEY = 'lucy_control_lost';
+
+export const CONTROL_TAKEN = 'another client took control';
+const LOST_BY_RELOAD = 'this page was reloaded while it had control';
+const LOST_CONNECTION = 'the connection with Lucy was lost';
+const LOST_UNEXPLAINED = 'Lucy stopped hearing from this page';
 
 // Unique ID for this browser session — stays stable for the page lifetime.
 const CLIENT_ID = `cp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -39,7 +45,9 @@ export class ControlModeHandler {
   private controlBlockedCallbacks: Set<ControlBlockedCallback> = new Set();
   private _activeClientId: string = '';
   private _blockedReason: string = '';
-  private _releaseRequestedAt = -Infinity;
+  private hasControl = false;
+  private releasing = false;
+  private _lostReason = sessionStorage.getItem(LOST_REASON_KEY) ?? '';
 
   private readonly sayGoodbye = () => {
     this.goodbyeTopic?.publish(new ROSLIB.Message({ data: this.clientId }));
@@ -52,10 +60,7 @@ export class ControlModeHandler {
         this.init();
       } else if (status === 'disconnected') {
         this.teardown();
-        if (this._activeClientId !== '') {
-          this._activeClientId = '';
-          this.controllerChangedCallbacks.forEach((cb) => cb(''));
-        }
+        this.setActiveClient('');
         if (this._blockedReason !== '') {
           this._blockedReason = '';
           this.controlBlockedCallbacks.forEach((cb) => cb(''));
@@ -92,12 +97,7 @@ export class ControlModeHandler {
       messageType: 'std_msgs/msg/String',
     });
     this.activeTopic.subscribe((msg: ROSLIB.Message) => {
-      const data = (msg as unknown as { data: string }).data ?? '';
-      // Track the active controller and notify listeners on every change.
-      if (data !== this._activeClientId) {
-        this._activeClientId = data;
-        this.controllerChangedCallbacks.forEach((cb) => cb(data));
-      }
+      this.setActiveClient((msg as unknown as { data: string }).data ?? '');
     });
 
     this.blockedTopic = new ROSLIB.Topic({
@@ -109,6 +109,7 @@ export class ControlModeHandler {
       const reason = (msg as unknown as { data: string }).data ?? '';
       if (reason !== this._blockedReason) {
         this._blockedReason = reason;
+        if (reason !== '' && this._lostReason === LOST_UNEXPLAINED) this.setLostReason(reason);
         this.controlBlockedCallbacks.forEach((cb) => cb(reason));
       }
     });
@@ -143,6 +144,34 @@ export class ControlModeHandler {
     this.blockedTopic = null;
   }
 
+  private setActiveClient(clientId: string) {
+    if (clientId === this._activeClientId) return;
+    const hadControl = this.hasControl;
+    this._activeClientId = clientId;
+    this.hasControl = clientId !== '' && clientId === this.clientId;
+    if (this.hasControl) {
+      this.releasing = false;
+      this._lostReason = '';
+      // Only read back if the page goes away before control ends.
+      sessionStorage.setItem(LOST_REASON_KEY, LOST_BY_RELOAD);
+    } else if (hadControl) {
+      this.setLostReason(this.releasing ? '' : this.whyLost());
+    }
+    this.controllerChangedCallbacks.forEach((cb) => cb(clientId));
+  }
+
+  private whyLost(): string {
+    if (this._activeClientId !== '') return CONTROL_TAKEN;
+    if (!RosService.getInstance().isConnected) return LOST_CONNECTION;
+    return this._blockedReason || LOST_UNEXPLAINED;
+  }
+
+  private setLostReason(reason: string) {
+    this._lostReason = reason;
+    if (reason === '') sessionStorage.removeItem(LOST_REASON_KEY);
+    else sessionStorage.setItem(LOST_REASON_KEY, reason);
+  }
+
   /** Claim exclusive control. The registry notifies all clients to step down. */
   takeControl() {
     this.callControl(true);
@@ -150,7 +179,7 @@ export class ControlModeHandler {
 
   /** Yield control. No forced side-effects on other clients. */
   releaseControl() {
-    this._releaseRequestedAt = performance.now();
+    this.releasing = true;
     this.callControl(false);
   }
 
@@ -168,9 +197,13 @@ export class ControlModeHandler {
     return this._blockedReason;
   }
 
-  /** When this page last asked to release control, on the `performance.now()` clock. */
-  get releaseRequestedAt(): number {
-    return this._releaseRequestedAt;
+  /** Why this page lost control without asking to, until acknowledged, even across a reload. */
+  get lostReason(): string {
+    return this._lostReason;
+  }
+
+  acknowledgeLoss() {
+    this.setLostReason('');
   }
 
   /**
