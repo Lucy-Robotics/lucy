@@ -16,7 +16,7 @@ import module_selection  # noqa: E402
 import write_workspace  # noqa: E402
 
 URL = "https://example.org/v1"
-BUILD_ONLY = {"lld", "libblas", "libclang", "pkg-config"}
+BUILD_ONLY = {"lld", "libblas", "libclang", "libclang13", "pkg-config"}
 
 
 @pytest.fixture
