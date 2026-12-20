@@ -16,7 +16,9 @@ import { CalibrationTeaserPage } from './calibration/CalibrationTeaserPage.tsx';
 import { CalibrationWizard } from './calibration/CalibrationWizard.tsx';
 import { isSimulatedArm } from './calibration/simulatedArm.ts';
 import { useCalibrationSession } from './calibration/useCalibrationSession.ts';
+import type { HardwareDoc } from './boards/boardsModel.ts';
 import { BoardsTab } from './boards/BoardsTab.tsx';
+import { hasGuidedBoards } from './boards/onboarding.ts';
 import ConfigurationPage from './ConfigurationPage.tsx';
 import { OffsetTrimTab } from './offsets/OffsetTrimTab.tsx';
 
@@ -44,12 +46,13 @@ const ConfigurationTabs = () => {
     const [tab, setTab] = useState('calibrate');
     const headerHeight = useContext(HeaderHeightContext);
     const screenPadding = getScreenPadding(Grid.useBreakpoint());
-    const { servoControlAvailable } = useActiveHardwareRos();
+    const { servoControlAvailable, activeHardwareDoc } = useActiveHardwareRos();
 
     if (session.supported === null) return <ConfigurationPage />;
 
     const withoutRealHardware = !servoControlAvailable || isSimulatedArm(session.status);
-    const teaser = calibrationTeaser(robotPackage, session.supported, withoutRealHardware);
+    const guidedSetup = hasGuidedBoards(activeHardwareDoc as HardwareDoc | null);
+    const teaser = calibrationTeaser(robotPackage, session.supported, withoutRealHardware, guidedSetup);
     const wizard = <CalibrationWizard session={session} />;
 
     return (
@@ -66,7 +69,11 @@ const ConfigurationTabs = () => {
                     key: 'calibrate',
                     label: 'Calibrate',
                     children: teaser ? (
-                        <CalibrationTeaserPage teaser={teaser} onManualConfiguration={() => setTab('yaml')} />
+                        <CalibrationTeaserPage
+                            teaser={teaser}
+                            onManualConfiguration={() => setTab('yaml')}
+                            onStartSetup={() => setTab('boards')}
+                        />
                     ) : (
                         wizard
                     ),

@@ -49,6 +49,8 @@ interface ActiveHardwareRosContextValue {
     productionMode: boolean;
     /** False on mock hardware (no robot, no simulator): there is no servo to drive, so URDF only. */
     servoControlAvailable: boolean;
+    /** True once the stack reports a real hardware backend (false on mock, simulation, or while unknown). */
+    hardwareBackend: boolean;
     activeHardwareLoading: boolean;
     activeHardwareError: string | null;
     /** Increments on each successful `config/get` active fetch — editors may gate hydration on this. */
@@ -183,6 +185,7 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
             controllerConfigsFromActive: controllerConfigs,
             productionMode,
             servoControlAvailable,
+            hardwareBackend: mockHardware === false,
             activeHardwareLoading,
             activeHardwareError,
             activeHardwareFetchEpoch: epoch,
@@ -200,6 +203,7 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
             controllerConfigs,
             productionMode,
             servoControlAvailable,
+            mockHardware,
             activeHardwareLoading,
             activeHardwareError,
             epoch,

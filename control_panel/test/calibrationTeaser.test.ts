@@ -28,6 +28,21 @@ test('coming soon wins over the hardware mode on an unsupported robot', () => {
     assert.equal(calibrationTeaser('inmoov_i2_urdf', false, true)?.kind, 'coming-soon');
 });
 
+test('an unsupported robot whose boards have buses is welcomed to a guided setup', () => {
+    assert.deepEqual(calibrationTeaser('inmoov_i2_urdf', false, false, true), {
+        kind: 'guided-setup',
+        message: "Welcome! Let's set up your inmoov_i2",
+    });
+});
+
+test('the guided setup also shows without real hardware so the steps can be read', () => {
+    assert.equal(calibrationTeaser('inmoov_i2_urdf', false, true, true)?.kind, 'guided-setup');
+});
+
+test('a supported robot never gets the guided setup', () => {
+    assert.equal(calibrationTeaser('so101_urdf', true, false, true), null);
+});
+
 test('an unnamed robot package still gets a readable teaser', () => {
     assert.match(calibrationTeaser('', false, false)!.message, /your robot !$/);
 });

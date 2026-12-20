@@ -5,11 +5,11 @@
 
 import React from 'react';
 import { Button, Card, Space } from 'antd';
-import { HomeOutlined, TableOutlined } from '@ant-design/icons';
+import { HomeOutlined, TableOutlined, ToolOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '../../../Constants/routes.ts';
 import { fonts, fontSizes } from '../../../Constants/theme.ts';
-import type { CalibrationTeaser } from './calibrationTeaser.ts';
+import { SETUP_STEPS, type CalibrationTeaser } from './calibrationTeaser.ts';
 
 const title: React.CSSProperties = {
     margin: 0,
@@ -40,7 +40,8 @@ const flatButton: React.CSSProperties = {
 export const CalibrationTeaserPage: React.FC<{
     teaser: CalibrationTeaser;
     onManualConfiguration: () => void;
-}> = ({ teaser, onManualConfiguration }) => {
+    onStartSetup?: () => void;
+}> = ({ teaser, onManualConfiguration, onStartSetup }) => {
     const navigate = useNavigate();
     return (
         <div
@@ -53,9 +54,32 @@ export const CalibrationTeaserPage: React.FC<{
                     <span aria-hidden style={prefix}>&gt;</span>
                     <span data-testid="calibration-teaser-message">{teaser.message}</span>
                 </h1>
+                {teaser.kind === 'guided-setup' && (
+                    <ol data-testid="setup-steps" style={{ marginTop: 24, paddingLeft: 24, lineHeight: 1.8 }}>
+                        {SETUP_STEPS.map((step) => (
+                            <li key={step}>{step}</li>
+                        ))}
+                    </ol>
+                )}
                 <Space wrap size="middle" style={{ marginTop: 32 }}>
+                    {teaser.kind === 'guided-setup' && onStartSetup && (
+                        <Button
+                            type="primary"
+                            icon={<ToolOutlined />}
+                            onClick={onStartSetup}
+                            style={{
+                                background: 'var(--color-highlight-fill, var(--color-highlight))',
+                                borderColor: 'var(--color-highlight-fill, var(--color-highlight))',
+                                color: 'var(--color-text-on-highlight)',
+                                fontWeight: 'bold',
+                                borderRadius: 0,
+                            }}
+                        >
+                            START SETUP
+                        </Button>
+                    )}
                     <Button
-                        type="primary"
+                        type={teaser.kind === 'guided-setup' ? 'default' : 'primary'}
                         icon={<HomeOutlined />}
                         onClick={() => navigate(ROUTES.control)}
                         style={{

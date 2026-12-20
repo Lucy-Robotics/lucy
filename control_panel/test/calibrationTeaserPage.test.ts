@@ -36,6 +36,33 @@ test('the real hardware teaser carries its own message', async () => {
     await view.unmount();
 });
 
+test('the guided setup lists the steps and starts the Boards tab', async () => {
+    let started = 0;
+    const view = await render(
+        React.createElement(
+            MemoryRouter,
+            { initialEntries: ['/robot-configuration'] },
+            React.createElement(CalibrationTeaserPage, {
+                teaser: calibrationTeaser('inmoov_i2_urdf', false, false, true)!,
+                onManualConfiguration: () => {},
+                onStartSetup: () => (started += 1),
+            }),
+        ),
+    );
+    assert.match(message(view.container)!, /^Welcome! Let's set up your inmoov_i2$/);
+    assert.equal(view.container.querySelectorAll('[data-testid=setup-steps] li').length, 5);
+    await act(async () => button(view.container, 'START SETUP').click());
+    assert.equal(started, 1);
+    await view.unmount();
+});
+
+test('the coming soon page has no setup steps and no start button', async () => {
+    const view = await mount(calibrationTeaser('inmoov_urdf', false, false));
+    assert.equal(view.container.querySelector('[data-testid=setup-steps]'), null);
+    assert.equal(button(view.container, 'START SETUP'), undefined);
+    await view.unmount();
+});
+
 test('Return home goes to the control page', async () => {
     const view = await mount(calibrationTeaser('so101_urdf', true, true));
     await act(async () => button(view.container, 'RETURN HOME').click());
