@@ -46,6 +46,7 @@ jobs:
       mesh_tools: ${{ github.event_name != 'pull_request' || steps.filter.outputs.mesh_tools }}
       meshes: ${{ github.event_name != 'pull_request' || steps.filter.outputs.meshes }}
       api: ${{ github.event_name != 'pull_request' || steps.filter.outputs.api }}
+      dataset_recorder: ${{ github.event_name != 'pull_request' || steps.filter.outputs.dataset_recorder }}
       windows_app: ${{ github.event_name != 'pull_request' || steps.filter.outputs.windows_app }}
       android_app: ${{ github.event_name != 'pull_request' || steps.filter.outputs.android_app }}
     steps:
@@ -87,6 +88,13 @@ jobs:
               - *shared
               - modules/core/**
               - modules/addons/*/ros/**
+              - modules/addons/dataset_recorder/recorder/**
+            dataset_recorder:
+              - *shared
+              - modules/addons/dataset_recorder/recorder/**
+              - modules/core/calibration/lucy_calibration/**
+              - modules/core/config_generator/lucy_config_generator/**
+              - modules/robots/so_arm101_urdf/config/hardware/**
             panel:
               - *shared
               - control_panel/**
@@ -524,10 +532,28 @@ jobs:
       contents: read
     uses: Lucy-Robotics/.github/.github/workflows/workflow-lint.yaml@e1059de4ad8dabbbddaad8be7602aab5cb3bb12f # master
 
+  dataset-recorder:
+    name: Dataset recorder (test with LeRobot)
+    needs: changes
+    if: needs.changes.outputs.dataset_recorder == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
+        with:
+          pixi-version: v0.86.0
+          cache: true
+          locked: true
+          manifest-path: modules/addons/dataset_recorder/recorder/pixi.toml
+      - run: pixi run --locked --manifest-path modules/addons/dataset_recorder/recorder/pixi.toml test
+
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, ros, ros-coverage, workspace, lint, panel, panel-coverage, firmware, firmware-coverage, firmware-host-os, firmware-windows, mesh-tools, meshes, api, windows-app, android-app, workflow-lint]
+    needs: [changes, ros, ros-coverage, workspace, lint, panel, panel-coverage, firmware, firmware-coverage, firmware-host-os, firmware-windows, mesh-tools, meshes, api, dataset-recorder, windows-app, android-app, workflow-lint]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
