@@ -154,10 +154,7 @@ def run_flash_phase(
                 board=board,
             )
             if not _wait_for_usb_serial(serial, usb_wait_seconds):
-                raise TimeoutError(
-                    f"USB serial did not become ready within {usb_wait_seconds}s "
-                    f"(board {board})"
-                )
+                raise TimeoutError(_serial_timeout_message(board, usb_wait_seconds))
             if wait_uptime is not None and uptime_wait_seconds > 0:
                 topic = _uptime_topic(boards_entry)
                 feedback(
@@ -314,6 +311,15 @@ def mega_port(serial_id: str) -> str:
     raise RuntimeError(
         f"no Arduino Mega with USB serial {serial_id} plugged in (found: {found})"
     )
+
+
+def _serial_timeout_message(board: str, seconds: int) -> str:
+    if find_bootsel_drives():
+        return (
+            f"board {board} is still in BOOTSEL after {seconds}s: "
+            "the bootloader did not accept the firmware image"
+        )
+    return f"USB serial did not become ready within {seconds}s (board {board})"
 
 
 def _wait_for_usb_serial(serial_id: str, timeout_seconds: int) -> bool:

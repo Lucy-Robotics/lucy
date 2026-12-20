@@ -40,10 +40,15 @@ def load_segments(elf: bytes) -> list[tuple[int, bytes]]:
 
 
 def elf_to_uf2(elf: bytes) -> bytes:
-    chunks = []
+    pages: dict[int, bytearray] = {}
     for address, data in load_segments(elf):
-        for offset in range(0, len(data), PAYLOAD_SIZE):
-            chunks.append((address + offset, data[offset : offset + PAYLOAD_SIZE]))
+        for offset, byte in enumerate(data):
+            target = address + offset
+            page = pages.setdefault(
+                target - target % PAYLOAD_SIZE, bytearray(PAYLOAD_SIZE)
+            )
+            page[target % PAYLOAD_SIZE] = byte
+    chunks = [(address, bytes(pages[address])) for address in sorted(pages)]
     blocks = []
     for number, (address, data) in enumerate(chunks):
         header = struct.pack(

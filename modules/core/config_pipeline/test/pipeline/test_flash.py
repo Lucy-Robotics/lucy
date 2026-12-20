@@ -259,6 +259,25 @@ def test_run_flash_phase_waits_for_uptime_on_the_board_topic(
     assert waited == [("/uptime_publisher", 5.0)]
 
 
+def test_a_board_that_stays_in_bootsel_is_reported_as_rejecting_the_image(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+):
+    monkeypatch.setattr(pipeline_flash, "find_bootsel_drives", lambda: [tmp_path])
+    message = pipeline_flash._serial_timeout_message("rp2040_torso_head", 5)
+    assert "still in BOOTSEL" in message
+    assert "did not accept the firmware image" in message
+
+
+def test_a_missing_serial_without_bootsel_keeps_the_usb_message(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setattr(pipeline_flash, "find_bootsel_drives", lambda: [])
+    message = pipeline_flash._serial_timeout_message("rp2040_torso_head", 5)
+    assert (
+        message == "USB serial did not become ready within 5s (board rp2040_torso_head)"
+    )
+
+
 def test_a_sudo_password_prompt_fails_fast_with_the_bootsel_hint(tmp_path: Path):
     fake_sudo = tmp_path / "sudo"
     fake_sudo.write_text(

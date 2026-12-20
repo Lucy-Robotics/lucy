@@ -50,19 +50,57 @@ def test_every_block_is_512_bytes_with_the_uf2_magics_and_the_rp2040_family():
         assert struct.unpack_from("<I", block, 508)[0] == uf2.MAGIC_END
 
 
-def test_the_image_is_cut_in_256_byte_blocks_numbered_in_order():
-    data = bytes(i % 251 for i in range(600))
-    image = uf2.elf_to_uf2(make_elf([(uf2.FLASH_START, data)]))
+def read_blocks(image):
     seen = []
     for block in blocks_of(image):
         _, _, _, address, size, number, total, _ = struct.unpack_from("<8I", block)
         seen.append((address, size, number, total, block[32 : 32 + size]))
+    return seen
+
+
+def test_the_image_is_cut_in_full_256_byte_blocks_numbered_in_order():
+    data = bytes(i % 251 for i in range(600))
+    seen = read_blocks(uf2.elf_to_uf2(make_elf([(uf2.FLASH_START, data)])))
     assert [(a, s, n, t) for a, s, n, t, _ in seen] == [
         (uf2.FLASH_START, 256, 0, 3),
         (uf2.FLASH_START + 256, 256, 1, 3),
-        (uf2.FLASH_START + 512, 88, 2, 3),
+        (uf2.FLASH_START + 512, 256, 2, 3),
     ]
-    assert b"".join(d for *_, d in seen) == data
+    assert b"".join(d for *_, d in seen) == data + bytes(768 - len(data))
+
+
+def test_a_segment_that_starts_inside_a_page_is_merged_into_aligned_blocks():
+    boot2 = bytes([1]) * 256
+    vectors = bytes([2]) * 192
+    text = bytes([3]) * 300
+    elf = make_elf(
+        [
+            (uf2.FLASH_START, boot2),
+            (uf2.FLASH_START + 0x100, vectors),
+            (uf2.FLASH_START + 0x1C0, text),
+        ]
+    )
+    seen = read_blocks(uf2.elf_to_uf2(elf))
+    assert all(size == 256 and address % 256 == 0 for address, size, *_ in seen)
+    assert [address for address, *_ in seen] == [
+        uf2.FLASH_START,
+        uf2.FLASH_START + 0x100,
+        uf2.FLASH_START + 0x200,
+    ]
+    flat = b"".join(data for *_, data in seen)
+    assert flat[0x100:0x1C0] == vectors
+    assert flat[0x1C0 : 0x1C0 + 300] == text
+    assert flat[0x1C0 + 300 :] == bytes(len(flat) - 0x1C0 - 300)
+
+
+def test_untouched_pages_between_segments_are_not_emitted():
+    low = (uf2.FLASH_START, b"a" * 256)
+    high = (uf2.FLASH_START + 0x1000, b"b" * 256)
+    seen = read_blocks(uf2.elf_to_uf2(make_elf([low, high])))
+    assert [address for address, *_ in seen] == [
+        uf2.FLASH_START,
+        uf2.FLASH_START + 0x1000,
+    ]
 
 
 def test_segments_are_written_in_address_order():
