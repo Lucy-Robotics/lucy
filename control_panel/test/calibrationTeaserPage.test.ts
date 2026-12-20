@@ -63,9 +63,9 @@ test('the coming soon page has no setup steps and no start button', async () => 
     await view.unmount();
 });
 
-test('Return home goes to the control page', async () => {
+test('Return to the control page goes to the control page', async () => {
     const view = await mount(calibrationTeaser('so101_urdf', true, true));
-    await act(async () => button(view.container, 'RETURN HOME').click());
+    await act(async () => button(view.container, 'RETURN TO THE CONTROL PAGE').click());
     assert.equal(view.container.querySelector('[data-testid=where]')!.textContent, '/');
     await view.unmount();
 });

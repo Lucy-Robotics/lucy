@@ -90,7 +90,7 @@ export const CalibrationTeaserPage: React.FC<{
                             borderRadius: 0,
                         }}
                     >
-                        RETURN HOME
+                        RETURN TO THE CONTROL PAGE
                     </Button>
                     <Button icon={<TableOutlined />} onClick={onManualConfiguration} style={flatButton}>
                         MANUAL CONFIGURATION

@@ -31,6 +31,10 @@ export function parseDetectedBoards(reply: ListBoardsReply): DetectedBoard[] {
     }));
 }
 
+export function sameDetected(a: DetectedBoard[], b: DetectedBoard[]): boolean {
+    return JSON.stringify(a) === JSON.stringify(b);
+}
+
 export function supportedBoards(detected: DetectedBoard[]): DetectedBoard[] {
     return detected.filter((board) => board.kind === KIND_RP2040_RUNNING || board.kind === KIND_RP2040_BOOTSEL);
 }

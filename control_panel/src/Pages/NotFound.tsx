@@ -93,7 +93,7 @@ export const NotFound: React.FC = () => {
                                 borderRadius: 0,
                             }}
                         >
-                            RETURN HOME
+                            RETURN TO THE CONTROL PAGE
                         </Button>
                         <Button
                             icon={<ArrowLeftOutlined />}

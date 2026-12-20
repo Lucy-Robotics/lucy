@@ -58,7 +58,7 @@ const PAGE_CONFIG: Record<string, {
 const RoutedPage = () => {
     const { pathname } = useLocation();
     useBootRouting();
-    useFirstSetupRouting();
+    const settling = useFirstSetupRouting();
     const screens = useBreakpoint();
     const page = PAGE_CONFIG[pathname];
     const PageComponent = page?.component ?? NotFound;
@@ -76,7 +76,12 @@ const RoutedPage = () => {
             title
             removeScrollbars={removeScrollbars}
         >
-            {page ? (
+            {settling ? (
+                <LucyLoader
+                    label="CHECKING YOUR ROBOT"
+                    detail="Reading the hardware configuration."
+                />
+            ) : page ? (
                 <Suspense
                     fallback={
                         <LucyLoader

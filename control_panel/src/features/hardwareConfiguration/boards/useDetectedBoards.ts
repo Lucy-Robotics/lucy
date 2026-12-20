@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import { useRosConnection } from '../../../hooks/useRosConnection.hook.ts';
 import { HardwareConfigHandler } from '../../../Services/ros/handlers/HardwareConfig.handler.ts';
-import type { DetectedBoard } from './detectedBoards.ts';
+import { sameDetected, type DetectedBoard } from './detectedBoards.ts';
 
 const POLL_MS = 3000;
 
@@ -22,7 +22,7 @@ export function useDetectedBoards(): { boards: DetectedBoard[]; error: string } 
             HardwareConfigHandler.listBoards().then(
                 (found) => {
                     if (cancelled) return;
-                    setBoards(found);
+                    setBoards((previous) => (sameDetected(previous, found) ? previous : found));
                     setError('');
                 },
                 (failure: Error) => {

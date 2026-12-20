@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     hasGuidedBoards,
+    isSettling,
     needsFirstSetup,
+    type SettleState,
     type OnboardingState,
 } from '../src/features/hardwareConfiguration/boards/onboarding.ts';
 
@@ -41,6 +43,30 @@ test('nothing happens before the active config has loaded', () => {
 
 test('it only routes once per session', () => {
     assert.equal(needsFirstSetup(state({ alreadyShown: true })), false);
+});
+
+const settle = (overrides: Partial<SettleState> = {}): SettleState => ({
+    connected: true,
+    loaded: true,
+    modeKnown: true,
+    redirecting: false,
+    timedOut: false,
+    ...overrides,
+});
+
+test('the loading screen stays until the config and the hardware mode are known', () => {
+    assert.equal(isSettling(settle({ loaded: false })), true);
+    assert.equal(isSettling(settle({ modeKnown: false })), true);
+    assert.equal(isSettling(settle()), false);
+});
+
+test('the loading screen covers the jump to the configuration page', () => {
+    assert.equal(isSettling(settle({ redirecting: true })), true);
+});
+
+test('the loading screen never hangs: disconnected or timed out releases it', () => {
+    assert.equal(isSettling(settle({ connected: false, loaded: false })), false);
+    assert.equal(isSettling(settle({ loaded: false, timedOut: true })), false);
 });
 
 test('robots without bus boards keep their own boot routing', () => {

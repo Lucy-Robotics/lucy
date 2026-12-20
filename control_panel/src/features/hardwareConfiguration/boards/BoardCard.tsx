@@ -7,7 +7,6 @@ import React from 'react';
 import { Alert, Button, Card, InputNumber, Progress, Select, Space, Switch, Tag, Typography } from 'antd';
 import { choiceKey, connectedState, serialFor, supportedBoards, type DetectedBoard } from './detectedBoards.ts';
 import { BoardRowsTable } from './BoardRowsTable.tsx';
-import { BoardSensorsCard } from './BoardSensorsCard.tsx';
 import { ServoSetupWizard } from './ServoSetupWizard.tsx';
 import {
     hasPca,
@@ -23,18 +22,17 @@ import {
     type BoardInfo,
 } from './boardsModel.ts';
 import type { BoardsEditor } from './useBoardsEditor.ts';
-import type { BoardSensors } from './sensorsModel.ts';
 
 interface Props {
     board: BoardInfo;
     editor: BoardsEditor;
-    sensors: BoardSensors | undefined;
+    sensorsView: React.ReactNode;
     detected: DetectedBoard[];
 }
 
 const hex = (address: number) => `0x${address.toString(16).toUpperCase()}`;
 
-export const BoardCard: React.FC<Props> = ({ board, editor, sensors, detected }) => {
+export const BoardCard: React.FC<Props> = ({ board, editor, sensorsView, detected }) => {
     const doc = editor.doc!;
     const busy = editor.stage === 'saving' || editor.stage === 'activating' || editor.stage === 'building';
     const pca = board.buses.find((bus) => bus.kind === PCA_KIND);
@@ -111,7 +109,7 @@ export const BoardCard: React.FC<Props> = ({ board, editor, sensors, detected })
                 {warnings.map((problem) => (
                     <Alert key={problem} type="warning" showIcon message={problem} />
                 ))}
-                <BoardSensorsCard sensors={sensors} />
+                {sensorsView}
                 <BoardRowsTable doc={doc} board={board} disabled={busy} onEdit={editor.edit} />
                 <ServoSetupWizard doc={doc} board={board} onEdit={editor.edit} />
                 <Space wrap>

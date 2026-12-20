@@ -11,6 +11,7 @@ import {
     DYNAMIC_JOINT_STATES_TOPIC,
     DYNAMIC_JOINT_STATES_TYPE,
     parseBoardSensors,
+    sameSensors,
     type BoardSensors,
     type DynamicJointStateMessage,
 } from './sensorsModel.ts';
@@ -24,7 +25,7 @@ export function useBoardSensors(): Record<string, BoardSensors> {
     useEffect(() => {
         const ros = RosBridgeService.getInstance().rosConnection;
         if (!isConnected || !ros) {
-            setSensors({});
+            setSensors((previous) => (Object.keys(previous).length === 0 ? previous : {}));
             return;
         }
         const topic = new ROSLIB.Topic({
@@ -33,7 +34,10 @@ export function useBoardSensors(): Record<string, BoardSensors> {
             messageType: DYNAMIC_JOINT_STATES_TYPE,
             throttle_rate: THROTTLE_MS,
         });
-        topic.subscribe((message) => setSensors(parseBoardSensors(message as DynamicJointStateMessage)));
+        topic.subscribe((message) => {
+            const next = parseBoardSensors(message as DynamicJointStateMessage);
+            setSensors((previous) => (sameSensors(previous, next) ? previous : next));
+        });
         return () => topic.unsubscribe();
     }, [isConnected]);
 

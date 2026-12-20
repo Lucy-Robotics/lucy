@@ -45,6 +45,10 @@ export function parseBoardSensors(message: DynamicJointStateMessage | null): Rec
     return boards;
 }
 
+export function sameSensors(a: Record<string, BoardSensors>, b: Record<string, BoardSensors>): boolean {
+    return JSON.stringify(a) === JSON.stringify(b);
+}
+
 export function isLive(sensors: BoardSensors | undefined): boolean {
     if (!sensors) return false;
     return [...sensors.inputs, sensors.voltage, sensors.current, sensors.temperature].some(

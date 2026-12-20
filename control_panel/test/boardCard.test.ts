@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { BoardSensorsCard } from '../src/features/hardwareConfiguration/boards/BoardSensorsCard.tsx';
 import { BoardCard } from '../src/features/hardwareConfiguration/boards/BoardCard.tsx';
 import {
     listBoards,
@@ -56,7 +57,7 @@ const render = (
         React.createElement(BoardCard, {
             board: listBoards(doc)[0],
             editor: editorFor(doc, overrides),
-            sensors: sensors?.torso,
+            sensorsView: React.createElement(BoardSensorsCard, { sensors: sensors?.torso }),
             detected,
         }),
     );

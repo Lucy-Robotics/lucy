@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import React from 'react';
-import { Select, Switch, Table } from 'antd';
+import React, { useMemo } from 'react';
+import { Switch, Table } from 'antd';
 import {
     boardRows,
     slotCount,
@@ -22,62 +22,93 @@ interface Props {
     onEdit: (next: HardwareDoc) => void;
 }
 
-const slotOptions = (board: BoardInfo, bus: string) =>
-    Array.from({ length: slotCount(board, bus) }, (_, index) => ({ value: index + 1, label: String(index + 1) }));
+const selectStyle: React.CSSProperties = {
+    height: 28,
+    padding: '0 6px',
+    borderRadius: 4,
+    background: 'var(--color-bg-container, transparent)',
+    color: 'var(--color-text-primary, inherit)',
+    border: '1px solid var(--color-line, #888)',
+};
 
-export const BoardRowsTable: React.FC<Props> = ({ doc, board, disabled, onEdit }) => {
-    const busOptions = board.buses.map((bus) => ({ value: bus.id, label: bus.id }));
-    const columns = [
-        { title: 'Joint', dataIndex: 'id', key: 'id' },
-        { title: 'Servo', dataIndex: 'servoType', key: 'servoType', render: (type: string) => `${type}°` },
-        {
-            title: 'Bus',
-            key: 'bus',
-            render: (_: unknown, row: BoardRow) => (
-                <Select
-                    size="small"
-                    value={row.bus}
-                    options={busOptions}
-                    disabled={disabled}
-                    style={{ width: 110 }}
-                    onChange={(bus) => onEdit(withRowSlot(doc, row.id, bus, 1))}
-                />
-            ),
-        },
-        {
-            title: 'Pad / channel',
-            key: 'slot',
-            render: (_: unknown, row: BoardRow) => (
-                <Select
-                    size="small"
-                    value={row.slot}
-                    options={slotOptions(board, row.bus)}
-                    disabled={disabled}
-                    style={{ width: 80 }}
-                    onChange={(slot) => onEdit(withRowSlot(doc, row.id, row.bus, slot))}
-                />
-            ),
-        },
-        {
-            title: 'Enabled',
-            key: 'enabled',
-            render: (_: unknown, row: BoardRow) => (
-                <Switch
-                    size="small"
-                    checked={row.enabled}
-                    disabled={disabled}
-                    onChange={(enabled) => onEdit(withRowEnabled(doc, row.id, enabled))}
-                />
-            ),
-        },
-    ];
+const columnWidths = { id: '34%', servo: '12%', bus: '20%', slot: '20%', enabled: '14%' };
+
+function BoardRowsTableView({ doc, board, disabled, onEdit }: Props) {
+    const rows = useMemo(() => boardRows(doc, board.id), [doc, board.id]);
+    const columns = useMemo(
+        () => [
+            { title: 'Joint', dataIndex: 'id', key: 'id', width: columnWidths.id },
+            {
+                title: 'Servo',
+                dataIndex: 'servoType',
+                key: 'servoType',
+                width: columnWidths.servo,
+                render: (type: string) => `${type}°`,
+            },
+            {
+                title: 'Bus',
+                key: 'bus',
+                width: columnWidths.bus,
+                render: (_: unknown, row: BoardRow) => (
+                    <select
+                        style={selectStyle}
+                        value={row.bus}
+                        disabled={disabled}
+                        onChange={(event) => onEdit(withRowSlot(doc, row.id, event.target.value, 1))}
+                    >
+                        {board.buses.map((bus) => (
+                            <option key={bus.id} value={bus.id}>
+                                {bus.id}
+                            </option>
+                        ))}
+                    </select>
+                ),
+            },
+            {
+                title: 'Pad / channel',
+                key: 'slot',
+                width: columnWidths.slot,
+                render: (_: unknown, row: BoardRow) => (
+                    <select
+                        style={selectStyle}
+                        value={row.slot}
+                        disabled={disabled}
+                        onChange={(event) => onEdit(withRowSlot(doc, row.id, row.bus, Number(event.target.value)))}
+                    >
+                        {Array.from({ length: slotCount(board, row.bus) }, (_, index) => (
+                            <option key={index + 1} value={index + 1}>
+                                {index + 1}
+                            </option>
+                        ))}
+                    </select>
+                ),
+            },
+            {
+                title: 'Enabled',
+                key: 'enabled',
+                width: columnWidths.enabled,
+                render: (_: unknown, row: BoardRow) => (
+                    <Switch
+                        size="small"
+                        checked={row.enabled}
+                        disabled={disabled}
+                        onChange={(enabled) => onEdit(withRowEnabled(doc, row.id, enabled))}
+                    />
+                ),
+            },
+        ],
+        [doc, board, disabled, onEdit],
+    );
     return (
         <Table
             size="small"
             pagination={false}
+            tableLayout="fixed"
             rowKey="id"
             columns={columns}
-            dataSource={boardRows(doc, board.id)}
+            dataSource={rows}
         />
     );
-};
+}
+
+export const BoardRowsTable = React.memo(BoardRowsTableView);

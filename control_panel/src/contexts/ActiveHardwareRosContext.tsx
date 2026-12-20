@@ -51,6 +51,8 @@ interface ActiveHardwareRosContextValue {
     servoControlAvailable: boolean;
     /** True once the stack reports a real hardware backend (false on mock, simulation, or while unknown). */
     hardwareBackend: boolean;
+    /** False until the stack has told the panel whether it runs on a real, mock or simulated backend. */
+    hardwareModeKnown: boolean;
     activeHardwareLoading: boolean;
     activeHardwareError: string | null;
     /** Increments on each successful `config/get` active fetch — editors may gate hydration on this. */
@@ -186,6 +188,7 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
             productionMode,
             servoControlAvailable,
             hardwareBackend: mockHardware === false,
+            hardwareModeKnown: mockHardware !== undefined,
             activeHardwareLoading,
             activeHardwareError,
             activeHardwareFetchEpoch: epoch,

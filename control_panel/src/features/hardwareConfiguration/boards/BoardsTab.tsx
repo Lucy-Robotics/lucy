@@ -7,13 +7,12 @@ import React from 'react';
 import { Alert, Button, Empty, Spin } from 'antd';
 import { BoardCard } from './BoardCard.tsx';
 import { listBoards } from './boardsModel.ts';
-import { useBoardSensors } from './useBoardSensors.ts';
+import { LiveBoardSensors } from './LiveBoardSensors.tsx';
 import { useDetectedBoards } from './useDetectedBoards.ts';
 import { useBoardsEditor } from './useBoardsEditor.ts';
 
 export const BoardsTab: React.FC = () => {
     const editor = useBoardsEditor();
-    const sensors = useBoardSensors();
     const { boards: detected } = useDetectedBoards();
 
     if (editor.loadError) {
@@ -33,9 +32,15 @@ export const BoardsTab: React.FC = () => {
         return <Empty description="No board of the active config declares buses (Servo2040 boards)." />;
     }
     return (
-        <div style={{ overflowY: 'auto', height: '100%' }}>
+        <div>
             {boards.map((board) => (
-                <BoardCard key={board.id} board={board} editor={editor} sensors={sensors[board.id]} detected={detected} />
+                <BoardCard
+                    key={board.id}
+                    board={board}
+                    editor={editor}
+                    detected={detected}
+                    sensorsView={<LiveBoardSensors boardId={board.id} />}
+                />
             ))}
         </div>
     );

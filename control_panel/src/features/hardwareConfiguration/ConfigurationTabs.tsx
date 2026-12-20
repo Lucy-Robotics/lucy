@@ -5,6 +5,7 @@
 
 import { useContext, useEffect, useState } from 'react';
 import { Grid, Tabs } from 'antd';
+import { LucyLoader } from '../../Components/LucyLoader.tsx';
 import { getScreenPadding } from '../../Constants/theme.ts';
 import { HeaderHeightContext } from '../../contexts/HeaderHeightContext.ts';
 import './configurationTabs.css';
@@ -39,16 +40,31 @@ function useRobotPackage(): string {
     return robotPackage;
 }
 
+const CALIBRATION_WAIT_MS = 4000;
+
 /** The Calibrate tab leads: the wizard on real hardware, the teaser page otherwise. */
 const ConfigurationTabs = () => {
     const robotPackage = useRobotPackage();
     const session = useCalibrationSession(robotPackage);
     const [tab, setTab] = useState('calibrate');
+    const [noCalibrationNode, setNoCalibrationNode] = useState(false);
+    useEffect(() => {
+        const timer = window.setTimeout(() => setNoCalibrationNode(true), CALIBRATION_WAIT_MS);
+        return () => window.clearTimeout(timer);
+    }, []);
     const headerHeight = useContext(HeaderHeightContext);
     const screenPadding = getScreenPadding(Grid.useBreakpoint());
     const { servoControlAvailable, activeHardwareDoc } = useActiveHardwareRos();
 
-    if (session.supported === null) return <ConfigurationPage />;
+    if (session.supported === null) {
+        if (noCalibrationNode) return <ConfigurationPage />;
+        return (
+            <LucyLoader
+                label="LOADING ROBOT CONFIGURATION"
+                detail="Checking what your robot supports."
+            />
+        );
+    }
 
     const withoutRealHardware = !servoControlAvailable || isSimulatedArm(session.status);
     const guidedSetup = hasGuidedBoards(activeHardwareDoc as HardwareDoc | null);
