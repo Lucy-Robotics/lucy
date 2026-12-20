@@ -257,6 +257,7 @@ def test_the_follower_catches_up_gently_after_a_gap_in_the_reads(start):
         published.targets[-1].points[0].time_from_start.nanosec
         == FOLLOW_STEP_MS * 1_000_000
     )
+    assert published.targets[-1].header == published.poses[-1].header
     arm.ticks = without_jaw(REST)
     for _ in range(leader_node.MAX_MISSED_READS - 1):
         node._step()
