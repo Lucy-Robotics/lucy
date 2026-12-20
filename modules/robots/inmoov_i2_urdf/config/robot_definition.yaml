@@ -95,7 +95,14 @@ boards:
   rp2040_torso_head:
     serial_id: ''
     board_class: internal_servo_i2c_pwm
-    internal_servo_slots: 27
+    buses:
+      - id: internal
+        kind: internal_pwm
+        channels: 18
+      - id: pca0
+        kind: i2c_pca9685
+        address: 0x40
+        frequency_hz: 50
     firmware_target: pico_micro_ros_torso
     compile_definition: USE_TORSO
     topic_actuators: actuators/torso

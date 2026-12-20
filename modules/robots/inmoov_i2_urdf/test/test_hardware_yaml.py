@@ -232,7 +232,9 @@ def urdf_joint_names_from_xacro() -> set[str]:
 def test_robot_definition_validates():
     path = _definition_path()
     assert path.is_file(), f"missing {path}"
-    data = load_hardware_yaml(path)
+    buses = pytest.importorskip("lucy_config_generator.buses")
+    data, errors = buses.expand_buses(load_hardware_yaml(path))
+    assert errors == []
     validate_hardware_yaml(data, urdf_joint_names_from_xacro())
 
 
