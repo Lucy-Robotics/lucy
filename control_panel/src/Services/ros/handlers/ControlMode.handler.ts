@@ -8,6 +8,7 @@ import { callRosService } from '../callRosService.ts';
 import { RosService } from '../ros.service.ts';
 import { RobotStream } from '../../api/robotStream.ts';
 import { CLIENT_ID } from '../../../Utils/clientIdentity.ts';
+import { robotStreamUrl } from '../rosEndpoint.ts';
 
 const HEARTBEAT_TOPIC = '/lucy/client_heartbeat';
 const ACTIVE_CLIENT_TOPIC = '/lucy/active_client';
@@ -82,7 +83,7 @@ export class ControlModeHandler {
     if (!ros) return;
 
     this.teardown();
-    RobotStream.getInstance().connect();
+    RobotStream.getInstance().connect(robotStreamUrl(RosService.getInstance().currentUrl, window.location));
 
     this.activeTopic = new ROSLIB.Topic({
       ros,

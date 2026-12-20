@@ -70,7 +70,7 @@ class RosService {
     private connectionTimeout: NodeJS.Timeout | null = null;
     private statusListeners: ((status: ConnectionStatus) => void)[] = [];
     private pendingConnectReject: ((reason: Error) => void) | null = null;
-    private pendingProbe: Promise<boolean> | null = null;
+    private pendingProbes = new Map<string, Promise<boolean>>();
     static readonly CONNECTION_TIMEOUT_MS = 10000; // 10 seconds
 
     private constructor() {
@@ -219,10 +219,20 @@ class RosService {
         });
     }
 
-    async connect(url: string): Promise<void> {
+    /**
+     * `persist: false` keeps the URL out of localStorage: an instance lucy_api is a
+     * transient choice, only a URL the user typed is remembered across reloads.
+     */
+    async connect(url: string, options: { persist?: boolean } = {}): Promise<void> {
+        const persist = options.persist ?? true;
         if (this._connectionStatus === 'disconnected') {
-            this.pendingProbe ??= rosReachable(url).finally(() => { this.pendingProbe = null; });
-            if (!(await this.pendingProbe)) {
+            // Probes are per URL: a probe of another lucy_api must not answer for this one.
+            let probe = this.pendingProbes.get(url);
+            if (!probe) {
+                probe = rosReachable(url).finally(() => { this.pendingProbes.delete(url); });
+                this.pendingProbes.set(url, probe);
+            }
+            if (!(await probe)) {
                 Diagnostics.record('connection', 'socket', 'pending', 'waiting for the ROS bridge');
                 throw new Error(describeRosFailure('not reachable yet', url));
             }
@@ -239,7 +249,7 @@ class RosService {
             }
 
             this.url = url;
-            localStorage.setItem(ROS_URL_KEY, url);
+            if (persist) localStorage.setItem(ROS_URL_KEY, url);
             Diagnostics.record('connection', 'url', 'ok', url);
             Diagnostics.record('connection', 'socket', 'pending', 'dialling...');
 

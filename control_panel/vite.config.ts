@@ -54,6 +54,13 @@ export function lucydWsTarget(
   return `ws://127.0.0.1:${port}`;
 }
 
+/** Port of a `/api-port/<port>` request, only inside lucyd's 21000-21999 range. */
+export function instancePort(url: string | undefined): number | undefined {
+  const match = /^\/api-port\/(\d+)(?:[/?]|$)/.exec(url ?? "");
+  const port = match ? Number(match[1]) : NaN;
+  return port >= 21000 && port <= 21999 ? port : undefined;
+}
+
 /** Modules whose panel to build: LUCY_PANEL_MODULES (comma list), else the modules install.py saved, else all. */
 export function selectedModules(env: Record<string, string | undefined>): string[] | undefined {
   let ids: string[] | undefined = env.LUCY_PANEL_MODULES?.split(",").map((id) => id.trim()).filter(Boolean);
@@ -122,6 +129,19 @@ export default defineConfig(({ mode }) => {
         ? { protocol: "wss", clientPort: port }
         : undefined,
       proxy: {
+        // Per-instance lucy_api (lucyd allocates 21000-21999).
+        "^/api-port/\\d+": {
+          target: "ws://127.0.0.1:21000",
+          ws: true,
+          changeOrigin: true,
+          secure: false,
+          router: (req) => {
+            const port = instancePort(req.url);
+            // Out of range: aim at a port nothing listens on, so the request fails.
+            return `ws://127.0.0.1:${port ?? 1}`;
+          },
+          rewrite: (path) => path.replace(/^\/api-port\/\d+/, ""),
+        },
         "^/api/": {
           target: `http://127.0.0.1:${apiPort}`,
           ws: true,

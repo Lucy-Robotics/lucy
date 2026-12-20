@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
     fetchInstances,
     robotModules,
+    robotTemplateOf,
     robotTemplates,
     apiPort,
     apiWsUrl,
@@ -73,9 +74,27 @@ test('apiPort picks the api unit port of the instance', () => {
     assert.equal(apiPort(instances, 'missing'), undefined);
 });
 
-test('apiWsUrl targets the panel host by default', () => {
-    assert.equal(apiWsUrl(21001), 'ws://127.0.0.1:21001/ros');
-    assert.equal(apiWsUrl(21001, 'robot.local'), 'ws://robot.local:21001/ros');
+test('apiWsUrl goes through the panel origin proxy', () => {
+    assert.equal(apiWsUrl(21001, { protocol: 'http:', host: 'robot.local:4004' }), 'ws://robot.local:4004/api-port/21001/ros');
+    assert.equal(apiWsUrl(21001, { protocol: 'https:', host: 'panel.example' }), 'wss://panel.example/api-port/21001/ros');
+});
+
+test('apiPort tolerates an instance without ports', () => {
+    assert.equal(apiPort([{ instance: 'bare' }], 'bare'), undefined);
+});
+
+test('robotTemplateOf finds the template from the instance units, whatever the backend', () => {
+    const live: ModuleInfo[] = [
+        ...modules,
+        {
+            id: 'gazebo',
+            module_type: 'backend',
+            path: 'modules/backends/gazebo',
+            units: [{ name: 'gazebo.robot@leg', module: 'gazebo', kind: 'target', state: 'active', template: false }],
+        },
+    ];
+    assert.equal(robotTemplateOf(live, 'leg'), 'gazebo.robot@');
+    assert.equal(robotTemplateOf(live, 'missing'), undefined);
 });
 
 test('fetchInstances sends the instances command and unwraps the reply', async () => {
@@ -98,4 +117,13 @@ test('stopRobot sends stop for the instance target', async () => {
     const { client, sent } = fakeClient([{ kind: 'done' }]);
     await stopRobot(client, 'emulator.robot@', 'arm');
     assert.deepEqual(sent, [{ cmd: 'stop', unit: 'emulator.robot@arm' }]);
+});
+
+test('instancePort only accepts lucyd ports', async () => {
+    const { instancePort } = await import('../vite.config.ts');
+    assert.equal(instancePort('/api-port/21001/ros'), 21001);
+    assert.equal(instancePort('/api-port/21001/x?y=1'), 21001);
+    assert.equal(instancePort('/api-port/22'), undefined);
+    assert.equal(instancePort('/api-port/30000'), undefined);
+    assert.equal(instancePort('/other/21001'), undefined);
 });
