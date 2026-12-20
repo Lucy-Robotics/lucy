@@ -8,6 +8,7 @@ import { Alert, Button, Card, InputNumber, Progress, Select, Space, Switch, Tag,
 import { choiceKey, connectedState, serialFor, supportedBoards, type DetectedBoard } from './detectedBoards.ts';
 import { BoardRowsTable } from './BoardRowsTable.tsx';
 import { BoardSensorsCard } from './BoardSensorsCard.tsx';
+import { ServoSetupWizard } from './ServoSetupWizard.tsx';
 import {
     hasPca,
     pcaRemovalBlockers,
@@ -112,6 +113,7 @@ export const BoardCard: React.FC<Props> = ({ board, editor, sensors, detected })
                 ))}
                 <BoardSensorsCard sensors={sensors} />
                 <BoardRowsTable doc={doc} board={board} disabled={busy} onEdit={editor.edit} />
+                <ServoSetupWizard doc={doc} board={board} onEdit={editor.edit} />
                 <Space wrap>
                     <Button disabled={!canBuild || !editor.dirty} onClick={() => editor.apply(board.id, 'save')}>
                         Save and activate

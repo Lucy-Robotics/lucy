@@ -69,6 +69,13 @@ test('the card shows the board, its joints and that nothing is detected', () => 
     assert.match(html, /Sensors not exported by the running robot/);
 });
 
+test('the card offers the servo setup wizard with its four steps', () => {
+    const html = render(torso());
+    assert.match(html, /Servo setup/);
+    for (const step of ['Joint', 'Jog', 'Mark', 'Save']) assert.match(html, new RegExp(step));
+    assert.match(html, /Choose the joint to set up/);
+});
+
 test('a board running with the chosen serial is shown as connected', () => {
     const detected = [{ kind: 'rp2040_running', serial: 'TORSO01', label: 'RP2040 board TORSO01', location: '/dev/ttyACM0' }];
     assert.match(render(withSerial(torso(), 'torso', 'TORSO01'), {}, undefined, detected), /Board connected/);

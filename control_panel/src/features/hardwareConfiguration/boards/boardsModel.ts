@@ -70,7 +70,7 @@ export interface BoardRow {
 const boardsOf = (doc: HardwareDoc): Record<string, BoardDoc> => doc.boards ?? {};
 const actuatorsOf = (doc: HardwareDoc): ActuatorDoc[] => (Array.isArray(doc.actuators) ? doc.actuators : []);
 const clone = (doc: HardwareDoc): HardwareDoc => structuredClone(doc);
-const actuatorNamed = (doc: HardwareDoc, rowId: string): ActuatorDoc => {
+export const actuatorNamed =(doc: HardwareDoc, rowId: string): ActuatorDoc => {
     const row = actuatorsOf(doc).find((candidate) => candidate.id === rowId);
     if (!row) throw new Error(`Unknown actuator ${rowId}`);
     return row;
