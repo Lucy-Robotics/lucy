@@ -10,11 +10,12 @@ use futures_util::{SinkExt, Stream, StreamExt};
 use lucy_api::controllers::TRAJECTORY_CONTROLLER;
 use lucy_api::ros_node::NodeHandle;
 use lucy_api::routes::{DelegateRoute, RouteTable};
-use r2r::builtin_interfaces::msg::Duration as RosDuration;
+use r2r::builtin_interfaces::msg::{Duration as RosDuration, Time};
 use r2r::controller_manager_msgs::msg::ControllerState;
 use r2r::controller_manager_msgs::srv::ListControllers;
 use r2r::lucy_msgs::srv::ClientControl;
 use r2r::sensor_msgs::msg::JointState;
+use r2r::std_msgs::msg::Header;
 use r2r::std_srvs::srv::SetBool;
 use r2r::trajectory_msgs::msg::{JointTrajectory, JointTrajectoryPoint};
 use r2r::{Node, QosProfile};
@@ -102,11 +103,13 @@ fn spawn_fake_robot_and_leader() -> FakeRobot {
         loop {
             tick.tick().await;
             let _ = states.publish(&JointState {
+                header: read_at_100_s(),
                 name: vec!["elbow".into(), "shoulder".into()],
                 position: vec![0.0, 0.0],
                 ..Default::default()
             });
             let _ = leader.publish(&JointTrajectory {
+                header: read_at_100_s(),
                 joint_names: vec!["shoulder".into(), "elbow".into()],
                 points: vec![JointTrajectoryPoint {
                     positions: vec![0.5, 0.25],
@@ -116,7 +119,6 @@ fn spawn_fake_robot_and_leader() -> FakeRobot {
                     },
                     ..Default::default()
                 }],
-                ..Default::default()
             });
         }
     });
@@ -124,6 +126,16 @@ fn spawn_fake_robot_and_leader() -> FakeRobot {
         trajectories: Box::new(trajectories),
         follow_calls,
         node: NodeHandle::spin(node),
+    }
+}
+
+fn read_at_100_s() -> Header {
+    Header {
+        stamp: Time {
+            sec: 100,
+            nanosec: 0,
+        },
+        ..Default::default()
     }
 }
 
@@ -264,6 +276,7 @@ async fn the_leader_moves_the_robot_only_while_the_client_in_control_delegates_t
     assert_eq!(sent.joint_names, vec!["shoulder", "elbow"]);
     assert_eq!(sent.points[0].positions, vec![0.5, 0.25]);
     assert_eq!(sent.points[0].time_from_start.nanosec, 50_000_000);
+    assert_eq!(sent.header.stamp, read_at_100_s().stamp);
 
     say(&mut owner, "release").await;
     assert!(!next_follow_call(&mut robot).await);

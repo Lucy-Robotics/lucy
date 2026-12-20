@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use r2r::builtin_interfaces::msg::Duration as RosDuration;
+use r2r::builtin_interfaces::msg::{Duration as RosDuration, Time};
+use r2r::std_msgs::msg::Header;
 use r2r::trajectory_msgs::msg::{JointTrajectory, JointTrajectoryPoint};
 use r2r::{Publisher, QosProfile};
 use tokio::sync::watch;
@@ -9,6 +10,7 @@ use tokio::time::{sleep, timeout};
 
 use crate::controllers::{ControllerRoute, positions_for};
 use crate::frame::JointFrame;
+use crate::recent_path::RecentPath;
 use crate::robot::RobotLink;
 use crate::ros_node::NodeHandle;
 
@@ -26,6 +28,7 @@ pub struct Trajectories {
     routes: watch::Receiver<Vec<ControllerRoute>>,
     node: NodeHandle,
     publishers: HashMap<String, TrajectoryPublisher>,
+    path: RecentPath,
 }
 
 impl Trajectories {
@@ -39,16 +42,18 @@ impl Trajectories {
             routes,
             node,
             publishers: HashMap::new(),
+            path: RecentPath::default(),
         }
     }
 
     pub async fn publish(&mut self, frame: &JointFrame) -> bool {
         let joint_order = self.link.joint_names.borrow().clone();
         let routes = self.routes.borrow().clone();
+        self.path.push(frame.clone());
         let mut reached_all = !routes.is_empty();
         for route in &routes {
             reached_all &= self
-                .publish_on(route, &joint_order, frame)
+                .publish_on(route, &joint_order, frame.duration_ms)
                 .await
                 .unwrap_or(false);
         }
@@ -59,16 +64,16 @@ impl Trajectories {
         &mut self,
         route: &ControllerRoute,
         joint_order: &[String],
-        frame: &JointFrame,
+        duration_ms: u16,
     ) -> Option<bool> {
-        let positions = positions_for(route, joint_order, &frame.joints)?;
+        let trajectory = trajectory(route, joint_order, &self.path, duration_ms)?;
         if !self.publishers.contains_key(&route.topic) {
             let publisher = create_publisher(&self.node, &route.topic).await?;
             self.publishers.insert(route.topic.clone(), publisher);
         }
         let publisher = &self.publishers[&route.topic];
         let received = publisher.get_inter_process_subscription_count().ok()? > 0;
-        let sent = publisher.publish(&trajectory(route, positions, frame.duration_ms));
+        let sent = publisher.publish(&trajectory);
         Some(received && sent.is_ok())
     }
 
@@ -89,6 +94,7 @@ impl Trajectories {
                 return false;
             };
             let hold = JointFrame {
+                t_us: 0,
                 duration_ms: HOLD_STEP_MS,
                 ..measured
             };
@@ -110,18 +116,36 @@ async fn create_publisher(node: &NodeHandle, topic: &str) -> Option<TrajectoryPu
         .ok()
 }
 
-fn trajectory(route: &ControllerRoute, positions: Vec<f64>, duration_ms: u16) -> JointTrajectory {
-    let time_from_start = RosDuration {
-        sec: i32::from(duration_ms / 1000),
-        nanosec: u32::from(duration_ms % 1000) * 1_000_000,
-    };
-    JointTrajectory {
-        joint_names: route.joints.clone(),
-        points: vec![JointTrajectoryPoint {
-            positions,
-            time_from_start,
+/// Every order is reached `duration_ms` after it was read, or after it arrives when it has no time.
+fn trajectory(
+    route: &ControllerRoute,
+    joint_order: &[String],
+    path: &RecentPath,
+    duration_ms: u16,
+) -> Option<JointTrajectory> {
+    let points = path
+        .points()
+        .map(|(at_us, joints)| {
+            let reached_us = at_us + u64::from(duration_ms) * 1_000;
+            Some(JointTrajectoryPoint {
+                positions: positions_for(route, joint_order, joints)?,
+                time_from_start: RosDuration {
+                    sec: (reached_us / 1_000_000) as i32,
+                    nanosec: (reached_us % 1_000_000) as u32 * 1_000,
+                },
+                ..Default::default()
+            })
+        })
+        .collect::<Option<_>>()?;
+    Some(JointTrajectory {
+        header: Header {
+            stamp: Time {
+                sec: (path.start_us() / 1_000_000) as i32,
+                nanosec: (path.start_us() % 1_000_000) as u32 * 1_000,
+            },
             ..Default::default()
-        }],
-        ..Default::default()
-    }
+        },
+        joint_names: route.joints.clone(),
+        points,
+    })
 }
