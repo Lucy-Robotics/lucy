@@ -33,7 +33,7 @@ def test_core_runs_every_minimal_module_and_every_module_e2e():
     result = plan(["modules/core/bringup/launch/lucy.launch.py"], CAT)
     assert result["modules"] == MINIMAL_E2E
     assert result["robots"] == ["inmoov_urdf", "so_arm101_urdf"]
-    assert {job["module"] for job in result["module_e2e"]} == {"gazebo"}
+    assert {job["module"] for job in result["module_e2e"]} == {"gazebo", "mujoco"}
 
 
 def test_a_file_outside_the_modules_tests_everything():
@@ -65,11 +65,11 @@ def runners(result):
     return [p["runner"] for p in result["platforms"]]
 
 
-def test_panel_code_alone_runs_one_minimal_e2e_on_linux_and_keeps_the_gazebo_e2e():
+def test_panel_code_alone_runs_one_minimal_e2e_on_linux_and_keeps_the_simulator_e2e():
     result = plan(["control_panel/src/hooks/useThrottledJointAngles.ts", "modules/addons/teleop_leader/panel/LeaderView.tsx"], CAT)
     assert result["run"] is True
     assert runners(result) == ["ubuntu-latest"]
-    assert [job["name"] for job in result["module_e2e"]] == ["gazebo (linux)"]
+    assert [job["name"] for job in result["module_e2e"]] == ["gazebo (linux)", "mujoco (linux)"]
 
 
 def test_python_ros_code_runs_on_linux_only():
@@ -84,9 +84,11 @@ def test_what_differs_between_platforms_runs_on_every_platform():
         assert result["platforms"] == list(PLATFORMS.values()), path
 
 
-def test_every_platform_runs_the_gazebo_e2e_on_linux_and_arm():
+def test_every_platform_runs_each_simulator_e2e_where_its_module_declares_it():
     result = plan(["modules/core/ros2_control/src/hardware.cpp"], CAT)
-    assert [job["name"] for job in result["module_e2e"]] == ["gazebo (linux)", "gazebo (linux-arm)"]
+    assert [job["name"] for job in result["module_e2e"]] == [
+        "gazebo (linux)", "gazebo (linux-arm)", "mujoco (linux)", "mujoco (macos)",
+    ]
 
 
 def test_windows_code_adds_windows_and_macos_code_adds_macos():

@@ -58,6 +58,29 @@
       "e2e": null
     },
     {
+      "id": "mujoco",
+      "name": "mujoco",
+      "description": "MuJoCo backend: simulates the servos of a robot with physics, in place of the host firmware.",
+      "module_type": "backend",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_mujoco"
+      ],
+      "panel": false,
+      "pixi_feature": true,
+      "e2e": {
+        "script": "modules/backends/mujoco/ci/e2e.sh",
+        "platforms": [
+          "linux",
+          "macos"
+        ]
+      }
+    },
+    {
       "id": "arduino_mega",
       "name": "arduino_mega",
       "description": "One Mega per `i2c_pwm_only` board of the robot hardware YAML. Servos hang off the PCA9685s",
@@ -414,6 +437,7 @@
         "core",
         "gazebo",
         "hardware",
+        "mujoco",
         "cli",
         "ros_gui",
         "video_stream"
@@ -444,6 +468,7 @@
       "core",
       "gazebo",
       "hardware",
+      "mujoco",
       "cli",
       "poses",
       "random",
