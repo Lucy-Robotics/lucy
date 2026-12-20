@@ -10,7 +10,7 @@ import math
 import re
 from typing import Any
 
-from .motors import motor_spec
+from .actuators import actuator_spec
 from .physical_limits import has_physical_limits
 from .physical_limits import PHYSICAL_LIMIT_KEYS
 from .safe_strings import check_safe_strings
@@ -449,12 +449,12 @@ def _validate_actuator(
         )
         valid = False
 
-    motor = actuator.get("motor")
-    if motor is not None:
+    actuator_model = actuator.get("model")
+    if actuator_model is not None:
         try:
-            motor_spec(str(motor))
+            actuator_spec(str(actuator_model))
         except KeyError:
-            errors.append(f"actuator {aid}: unknown motor {motor!r}")
+            errors.append(f"actuator {aid}: unknown actuator model {actuator_model!r}")
             valid = False
 
     servo_type = str(actuator["servo_type"]).strip('"')

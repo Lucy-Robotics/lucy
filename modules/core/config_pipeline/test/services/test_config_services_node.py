@@ -33,7 +33,7 @@ class TestConfigServicesNode:
         finally:
             node.destroy_node()
 
-    def test_get_config_serves_the_specs_of_the_motors_it_uses(
+    def test_get_config_serves_the_specs_of_the_actuators_it_uses(
         self, rclpy_init_shutdown, tmp_path: Path
     ):
         from lucy_msgs.srv import GetConfig
@@ -44,7 +44,7 @@ class TestConfigServicesNode:
         store.write_named_yaml(
             "arm",
             "actuators:\n"
-            "  - {id: a, urdf_joint: A, motor: sts3215/12v_345}\n"
+            "  - {id: a, urdf_joint: A, model: sts3215/12v_345}\n"
             "  - {id: b, urdf_joint: B}\n",
         )
         node = ConfigServicesNode(
@@ -57,9 +57,9 @@ class TestConfigServicesNode:
             response = node._on_get_config(
                 GetConfig.Request(config_name="arm"), GetConfig.Response()
             )
-            motors = yaml.safe_load(response.motors_yaml)
+            actuator_models = yaml.safe_load(response.actuators_yaml)
             assert response.success is True
-            assert list(motors) == ["sts3215/12v_345"]
-            assert motors["sts3215/12v_345"]["min_volts"] == 6.0
+            assert list(actuator_models) == ["sts3215/12v_345"]
+            assert actuator_models["sts3215/12v_345"]["min_volts"] == 6.0
         finally:
             node.destroy_node()

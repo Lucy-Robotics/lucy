@@ -35,8 +35,7 @@ impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
         let result = self.read_byte_register(bus, state, REG_PRESENT_VOLTAGE, |state, raw| {
             state.voltage = raw as f32 / 10.0
         });
-        // A servo that lost its supply stops answering: it must not keep its last voltage.
-        // One lost reply is no outage, and Lucy drops a moving arm that reads 0 V.
+        // A servo without supply stops answering, but one lost reply must not drop a moving arm.
         for ((state, last), missed) in state.iter_mut().zip(last).zip(&mut self.voltage_missed) {
             let silent = state.voltage == 0.0;
             if silent && !*missed {
