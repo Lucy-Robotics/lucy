@@ -87,6 +87,21 @@ Older InMoov-style actuator tables often name torso PCA pins **5** and **6** as 
 
 The i2 head and expression servos (eyelids, cheeks, brows, forehead, upper lip) have rows in `active.yaml` like every other joint, disabled until they are calibrated on the robot.
 
+The seeded rest angle (`default` and `offset`) and `servo_type` of the torso, head and expression rows:
+
+| Joints (physical pins) | Rest | `servo_type` |
+|------|------|------|
+| `torso_stom_mid` (7) | 135° | `270` |
+| `torso_stom_top` (8) | 90° | `270` |
+| `head_rot` (9), `head_neck` (11) | 90° | `270` |
+| `head_neck_roll` (10) | 90° | `300` |
+| `head_jaw` (12) | 0° | `300` |
+| 4 eye servos (13 to 16) | 90° | `180` |
+| expression servos (17 to 27), except `head_upper_lip` | 90° | `180` |
+| `head_upper_lip` (21) | 0° | `180` |
+
+The pins, the 270/300 types and the torso and neck angles come from the measured thais_urdf build of the same robot, with the `head_neck_roll` and `head_neck` types swapped as the robot's owner corrected them. The expression rows (17 to 27) are not measured: 90° rest and type `180` were set by the robot's owner, and they stay disabled until each one is tested on the robot.
+
 ## SIMULATION ONLY (control panel)
 
 With **SIMULATION ONLY** enabled in the activate workflow, `lucy_config_generator` emits:

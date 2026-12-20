@@ -369,72 +369,72 @@ actuators:
     board: rp2040_torso_head
     virtual_pin: 2
     physical_pin: 7
-    servo_type: '180'
-    offset: 0.5236
+    servo_type: '270'
+    offset: 2.35619
     direction: 1
     scale: 1
     limit_min: 0
     limit_max: 3.14159
-    default: 0.5236
+    default: 2.35619
     enabled: false
   - id: torso_stom_top
     urdf_joint: torso_y_joint
     board: rp2040_torso_head
     virtual_pin: 3
     physical_pin: 8
-    servo_type: '180'
-    offset: 0.2618
+    servo_type: '270'
+    offset: 1.5708
     direction: 1
     scale: 1
     limit_min: 0
     limit_max: 3.14159
-    default: 0.2618
+    default: 1.5708
     enabled: false
   - id: head_rot
     urdf_joint: i01_head_rothead_joint
     board: rp2040_torso_head
     virtual_pin: 4
     physical_pin: 9
-    servo_type: '180'
-    offset: 1.0472
+    servo_type: '270'
+    offset: 1.5708
     direction: 1
     scale: 1
     limit_min: 0
     limit_max: 3.14159
-    default: 1.0472
+    default: 1.5708
     enabled: false
   - id: head_neck_roll
     urdf_joint: neck_joint
     board: rp2040_torso_head
     virtual_pin: 5
     physical_pin: 10
-    servo_type: '180'
-    offset: 0.34907
+    servo_type: '300'
+    offset: 1.5708
     direction: 1
     scale: 1
     limit_min: 0
     limit_max: 3.14159
-    default: 0.34907
+    default: 1.5708
     enabled: false
   - id: head_neck
     urdf_joint: i01_head_neck_001_joint
     board: rp2040_torso_head
     virtual_pin: 6
     physical_pin: 11
-    servo_type: '180'
-    offset: 0.34907
+    servo_type: '270'
+    offset: 1.5708
     direction: 1
     scale: 1
     limit_min: 0
     limit_max: 3.14159
-    default: 0.34907
+    default: 1.5708
     enabled: false
   - id: head_jaw
     urdf_joint: i02_head_jaw_joint
     board: rp2040_torso_head
     virtual_pin: 7
     physical_pin: 12
-    servo_type: '180'
+    servo_type: '300'
     offset: 0.0
     direction: 1
     scale: 1
@@ -448,12 +448,12 @@ actuators:
     virtual_pin: 8
     physical_pin: 13
     servo_type: '180'
-    offset: 0.2618
+    offset: 1.5708
     direction: 1
     scale: 1
     limit_min: 0
     limit_max: 3.14159
-    default: 0.2618
+    default: 1.5708
     enabled: false
   - id: head_eye_right_x
     urdf_joint: i02_head_right_eye_horizontal_joint
@@ -461,12 +461,12 @@ actuators:
     virtual_pin: 9
     physical_pin: 14
     servo_type: '180'
-    offset: 0.17453
+    offset: 1.5708
     direction: 1
     scale: 1
     limit_min: 0
     limit_max: 3.14159
-    default: 0.17453
+    default: 1.5708
     enabled: false
   - id: head_eye_left_y
     urdf_joint: i02_head_left_eye_vertical_joint
@@ -474,12 +474,12 @@ actuators:
     virtual_pin: 10
     physical_pin: 15
     servo_type: '180'
-    offset: 0.34907
+    offset: 1.5708
     direction: 1
     scale: 1
     limit_min: 0
     limit_max: 3.14159
-    default: 0.34907
+    default: 1.5708
     enabled: false
   - id: head_eye_left_x
     urdf_joint: i02_head_left_eye_horizontal_joint
@@ -487,12 +487,12 @@ actuators:
     virtual_pin: 11
     physical_pin: 16
     servo_type: '180'
-    offset: 0.17453
+    offset: 1.5708
     direction: 1
     scale: 1
     limit_min: 0
     limit_max: 3.14159
-    default: 0.17453
+    default: 1.5708
     enabled: false
   - id: head_eyelid_right_bottom
     urdf_joint: i02_head_right_bottom_eyelid_joint
@@ -500,12 +500,12 @@ actuators:
     virtual_pin: 12
     physical_pin: 17
     servo_type: '180'
-    offset: 0.2618
+    offset: 1.5708
     direction: 1
     scale: 1
     limit_min: 0
     limit_max: 3.14159
-    default: 0.2618
+    default: 1.5708
     enabled: false
   - id: head_eyelid_right_top
     urdf_joint: i02_head_right_top_eyelid_joint
@@ -513,12 +513,12 @@ actuators:
     virtual_pin: 13
     physical_pin: 18
     servo_type: '180'
-    offset: 0.34907
+    offset: 1.5708
     direction: 1
     scale: 1
     limit_min: 0
     limit_max: 3.14159
-    default: 0.34907
+    default: 1.5708
     enabled: false
   - id: head_cheek_right
     urdf_joint: i02_head_right_cheek_joint
@@ -526,12 +526,12 @@ actuators:
     virtual_pin: 14
     physical_pin: 19
     servo_type: '180'
-    offset: 0.33161
+    offset: 1.5708
     direction: 1
     scale: 1
     limit_min: 0
     limit_max: 3.14159
-    default: 0.33161
+    default: 1.5708
     enabled: false
   - id: head_cheek_left
     urdf_joint: i02_head_left_cheek_joint
@@ -539,12 +539,12 @@ actuators:
     virtual_pin: 15
     physical_pin: 20
     servo_type: '180'
-    offset: 0.43633
+    offset: 1.5708
     direction: 1
     scale: 1
     limit_min: 0
     limit_max: 3.14159
-    default: 0.43633
+    default: 1.5708
     enabled: false
   - id: head_upper_lip
     urdf_joint: i02_head_upper_lip_joint
@@ -565,12 +565,12 @@ actuators:
     virtual_pin: 17
     physical_pin: 22
     servo_type: '180'
-    offset: 0.2618
+    offset: 1.5708
     direction: 1
     scale: 1
     limit_min: 0
     limit_max: 3.14159
-    default: 0.2618
+    default: 1.5708
     enabled: false
   - id: head_eyelid_left_bottom
     urdf_joint: i02_head_left_bottom_eyelid_joint
@@ -578,12 +578,12 @@ actuators:
     virtual_pin: 18
     physical_pin: 23
     servo_type: '180'
-    offset: 0.17453
+    offset: 1.5708
     direction: 1
     scale: 1
     limit_min: 0
     limit_max: 3.14159
-    default: 0.17453
+    default: 1.5708
     enabled: false
   - id: head_eyebrow_left
     urdf_joint: i02_head_left_eyebrow_joint
@@ -591,12 +591,12 @@ actuators:
     virtual_pin: 19
     physical_pin: 24
     servo_type: '180'
-    offset: 0.5236
+    offset: 1.5708
     direction: 1
     scale: 1
     limit_min: 0
     limit_max: 3.14159
-    default: 0.5236
+    default: 1.5708
     enabled: false
   - id: head_eyebrow_right
     urdf_joint: i02_head_right_eyebrow_joint
@@ -604,12 +604,12 @@ actuators:
     virtual_pin: 20
     physical_pin: 25
     servo_type: '180'
-    offset: 0.17453
+    offset: 1.5708
     direction: 1
     scale: 1
     limit_min: 0
     limit_max: 3.14159
-    default: 0.17453
+    default: 1.5708
     enabled: false
   - id: head_forehead_right
     urdf_joint: i02_head_right_forehead_joint
@@ -617,12 +617,12 @@ actuators:
     virtual_pin: 21
     physical_pin: 26
     servo_type: '180'
-    offset: 0.0
+    offset: 1.5708
     direction: 1
     scale: 1
     limit_min: 0
     limit_max: 3.14159
-    default: 0.0
+    default: 1.5708
     enabled: false
   - id: head_forehead_left
     urdf_joint: i02_head_left_forehead_joint
@@ -630,11 +630,11 @@ actuators:
     virtual_pin: 22
     physical_pin: 27
     servo_type: '180'
-    offset: 0.0
+    offset: 1.5708
     direction: 1
     scale: 1
     limit_min: 0
     limit_max: 3.14159
-    default: 0.0
+    default: 1.5708
     enabled: false
 sensors: []
