@@ -104,3 +104,11 @@ def test_ensure_usb_access_skips_sudo_when_rules_installed(monkeypatch, tmp_path
     monkeypatch.setattr(usb, "_sudo_available_noninteractive", sudo)
     usb.ensure_usb_access(allow_prompt=True)
     sudo.assert_not_called()
+
+
+def test_a_read_only_etc_tells_nixos_users_to_add_the_rule_to_their_config(monkeypatch, tmp_path, capsys):
+    _udev_dirs(monkeypatch, tmp_path, installed=None)
+    failed = MagicMock(returncode=1, stderr="install: cannot create: Read-only file system", stdout="")
+    monkeypatch.setattr(usb, "_sudo", lambda *_a, **_k: failed)
+    assert usb.install_udev_rules(allow_prompt=False) is False
+    assert "services.udev.extraRules" in capsys.readouterr().out

@@ -40,6 +40,12 @@ LUCY_USB_IDS: tuple[tuple[str, str, str], ...] = (
 UDEV_SOURCE_DIR = Path(__file__).resolve().parents[1] / "udev"  # the hardware module folder
 UDEV_TARGET_DIR = Path("/etc/udev/rules.d")
 OBSOLETE_RULE = UDEV_TARGET_DIR / "99-lucy-rp2040.rules"
+READ_ONLY_MARKER = "Read-only file system"
+READ_ONLY_HINT = (
+    "/etc is read-only (NixOS): add the content of {rule} to services.udev.extraRules "
+    "in your system config, rebuild, then replug the boards. Without it flashing a "
+    "running board needs a sudo password."
+)
 
 
 def env_flag(name: str) -> bool:
@@ -138,7 +144,10 @@ def install_udev_rules(*, allow_prompt: bool) -> bool:
         dest = UDEV_TARGET_DIR / src.name
         result = _sudo(["install", "-m", "0644", str(src), str(dest)], allow_prompt=allow_prompt)
         if result.returncode != 0:
-            log.warning(f"could not install {src.name}: {result.stderr.strip() or result.stdout.strip()}")
+            reason = result.stderr.strip() or result.stdout.strip()
+            log.warning(f"could not install {src.name}: {reason}")
+            if READ_ONLY_MARKER in reason:
+                log.warning(READ_ONLY_HINT.format(rule=src))
             return False
         log.ok(f"installed {dest}")
 
