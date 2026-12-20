@@ -65,7 +65,10 @@ def guard_environment(environ) -> None:
     """Make pytest fail the run on a skip that is not a platform skip."""
     scripts = str(ROOT / ".github" / "scripts")
     environ["PYTHONPATH"] = os.pathsep.join(filter(None, [scripts, environ.get("PYTHONPATH")]))
-    environ["PYTEST_ADDOPTS"] = " ".join(filter(None, ["-p ci_skip_guard", environ.get("PYTEST_ADDOPTS")]))
+    plugins = ["-p ci_skip_guard"]
+    if environ.get("CI_COLCON_ONLY"):
+        plugins.append("-p pytest_cov")
+    environ["PYTEST_ADDOPTS"] = " ".join(filter(None, [*plugins, environ.get("PYTEST_ADDOPTS")]))
 
 
 def tail_file(path: Path, lines: int) -> None:

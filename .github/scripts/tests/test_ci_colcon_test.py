@@ -66,5 +66,12 @@ def test_every_pytest_the_colcon_run_starts_loads_the_skip_guard():
     assert environ["PYTHONPATH"].split(module.os.pathsep) == [str(ROOT), "/existing"]
 
 
+def test_packages_whose_pytest_ini_asks_for_coverage_get_the_coverage_plugin_loaded():
+    module = _module()
+    environ = {"CI_COLCON_ONLY": "camera_ros"}
+    module.guard_environment(environ)
+    assert environ["PYTEST_ADDOPTS"] == "-p ci_skip_guard -p pytest_cov"
+
+
 def test_the_skip_guard_is_importable_from_the_path_the_colcon_run_sets():
     assert (ROOT / "ci_skip_guard.py").is_file()
