@@ -59,6 +59,8 @@ test-only = "python .github/scripts/ci_colcon_test.py --merge-install"
 
 [feature.panel.tasks]
 panel-install = { cmd = "yarn install", cwd = "control_panel" }
+panel-lint = { cmd = "yarn lint", cwd = "control_panel", depends-on = ["panel-install"] }
+panel-coverage = { cmd = "yarn coverage", cwd = "control_panel", depends-on = ["panel-install"] }
 robot-glb = { cmd = "npm ci --prefix tools/mesh_tools --no-audit --no-fund && node tools/mesh_tools/src/cli.ts modules/robots/{{ robot }}", args = ["robot"], description = "Write the GLB meshes of a robot in modules/robots/ (needs its original meshes)" }
 panel-dev = { cmd = "yarn dev", cwd = "control_panel" }
 panel-build = { cmd = "yarn build", cwd = "control_panel", depends-on = ["panel-install"], inputs = [

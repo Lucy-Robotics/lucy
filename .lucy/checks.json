@@ -1,0 +1,12 @@
+{
+  "checks": [
+    { "name": "black 24.10.0", "run": ["python3", "-m", "black", "--check", "--diff", "modules/core", "modules/addons"] },
+    { "name": "workspace tests", "run": ["pixi", "run", "-e", "default", "workspace-test"] },
+    { "name": "panel lint", "run": ["pixi", "run", "-e", "default", "panel-lint"] },
+    { "name": "panel build", "run": ["pixi", "run", "-e", "default", "panel-build"] },
+    { "name": "panel coverage", "run": ["pixi", "run", "-e", "default", "panel-coverage"], "lcov": "control_panel/coverage/lcov.info" },
+    { "name": "mesh tools install", "run": ["npm", "ci", "--prefix", "tools/mesh_tools", "--no-audit", "--no-fund"] },
+    { "name": "mesh tools test", "run": ["npm", "--prefix", "tools/mesh_tools", "test"] },
+    { "name": "firmware test", "run": ["pixi", "run", "-e", "full", "firmware-test"], "platforms": ["linux"] }
+  ]
+}

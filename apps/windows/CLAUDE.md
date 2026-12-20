@@ -1,0 +1,32 @@
+# apps/windows
+
+`Lucy.exe`, the Windows installer and launcher for Lucy: C#, .NET 8 and WPF. It clones this repo, runs `install.py`, then starts and stops the stack. Windows is for visualisation only, not for driving a robot.
+
+## Commands
+
+CI runs these on Windows in `apps/windows` with the .NET 8 SDK:
+
+```sh
+dotnet test Lucy_windows.Tests/Lucy_windows.Tests.csproj --configuration Release
+dotnet publish Lucy_windows.csproj --configuration Release --output publish
+```
+
+After publish, CI checks that the product version of `publish/Lucy.exe` starts with the content of `version.txt` at the repo root, without a leading `v`.
+
+The installer end-to-end test runs only in `.github/workflows/e2e.yml`, job `windows-installer`. It runs the tests filtered on `InstallerEndToEnd` and installs Lucy from scratch into `D:\Lucy`, set by `LUCY_INSTALL_E2E`. Without that variable the test returns at once.
+
+## Layout
+
+- `Core`: processes, environment, Git, tool detection and installation
+- `Launcher`: launcher config, command mapping, readiness, state files
+- `Views`, `Controls`, `Theme`, `Mvvm`, `assets`: windows, view models and UI building blocks
+- `Lucy_windows.Tests`: xUnit tests, with `InstallerEndToEnd`
+- `Lucy_windows.sln`, `Lucy_windows.csproj`: solution and app project
+
+## Always
+
+- Never move, torque-enable or take control of a real robot. `LUCY_E2E` and `LUCY_INSTALL_E2E` start the stack. Set them only on a machine with no robot connected.
+- `version.txt` at the repo root must match the exe version. The csproj reads it, so do not set another version in the project.
+- `installer` and `launcher` own `install.py`, `launcher/config/launcher_config.json`, the `.env` file and the `.lucy_launcher_state.json` file. Check them before changing how Lucy.exe reads or writes them.
+- The installer clones the repo by branch name from `git ls-remote --heads`. Do not rely on tags.
+- CI for this app runs when `apps/windows/**` or `version.txt` change.
