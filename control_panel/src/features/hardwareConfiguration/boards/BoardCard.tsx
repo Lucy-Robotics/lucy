@@ -9,6 +9,7 @@ import { EdgeShadowFrame } from '../../../Components/EdgeShadowFrame.tsx';
 import { choiceKey, connectedState, selectedChoice, serialFor, supportedBoards, type DetectedBoard } from './detectedBoards.ts';
 import { BoardRowsTable } from './BoardRowsTable.tsx';
 import { BoardWorkflowProgress } from './BoardWorkflowProgress.tsx';
+import { useScrollIntoViewWhen } from './useScrollIntoViewWhen.ts';
 import { ServoSetupWizard } from './ServoSetupWizard.tsx';
 import {
     hasPca,
@@ -37,6 +38,7 @@ const hex = (address: number) => `0x${address.toString(16).toUpperCase()}`;
 export const BoardCard: React.FC<Props> = ({ board, editor, sensorsView, detected }) => {
     const doc = editor.doc!;
     const busy = editor.stage === 'saving' || editor.stage === 'activating' || editor.stage === 'building';
+    const progressRef = useScrollIntoViewWhen(busy);
     const pca = board.buses.find((bus) => bus.kind === PCA_KIND);
     const conflicts = slotConflicts(doc, board.id);
     const warnings = sharedSliceWarnings(doc, board.id);
@@ -127,7 +129,9 @@ export const BoardCard: React.FC<Props> = ({ board, editor, sensorsView, detecte
                     </Button>
                 </Space>
                 {editor.stage !== 'idle' && editor.steps.length > 0 && (
-                    <BoardWorkflowProgress steps={editor.steps} running={busy} />
+                    <div ref={progressRef} style={{ scrollMarginBottom: 24 }}>
+                        <BoardWorkflowProgress steps={editor.steps} running={busy} />
+                    </div>
                 )}
                 {editor.stage === 'done' && (
                     <Alert

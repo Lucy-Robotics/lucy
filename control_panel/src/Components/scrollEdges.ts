@@ -26,6 +26,10 @@ export function sameEdges(a: ScrollEdges, b: ScrollEdges): boolean {
     return a.top === b.top && a.bottom === b.bottom;
 }
 
+export function viewTopOffset(hasScrollParent: boolean, headerHeight: number): number {
+    return hasScrollParent ? 0 : headerHeight;
+}
+
 export function scrollParent(element: HTMLElement): HTMLElement | null {
     for (let node = element.parentElement; node; node = node.parentElement) {
         const overflow = getComputedStyle(node).overflowY;
