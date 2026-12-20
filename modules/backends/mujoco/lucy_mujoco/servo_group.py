@@ -2,8 +2,6 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
-"""The servos of one ros2_control node, read from the robot description."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -14,16 +12,10 @@ import numpy as np
 
 @dataclass(frozen=True)
 class ServoGroup:
-    """
-    Servos in the order of their shared memory slots.
-
-    Shared memory holds servo angles and the robot model joint angles; the conversions are
-    those of ``joint_config.cpp`` in lucy_ros2_control.
-    """
-
+    # The conversions of joint_config.cpp in modules/core/ros2_control.
     node: str
     joints: tuple[str, ...]
-    motors: tuple[str | None, ...]
+    actuator_models: tuple[str | None, ...]
     offset: np.ndarray
     gain: np.ndarray
     default: np.ndarray
@@ -49,8 +41,8 @@ def servo_groups(urdf_xml: str) -> list[ServoGroup]:
         ServoGroup(
             node=block.findtext("hardware/param[@name='node_name']").strip(),
             joints=tuple(joint.get("name") for joint in block.iterfind("joint")),
-            motors=tuple(
-                joint.findtext("param[@name='motor']")
+            actuator_models=tuple(
+                joint.findtext("param[@name='actuator_model']")
                 for joint in block.iterfind("joint")
             ),
             offset=_values(block, "offset"),

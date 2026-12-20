@@ -2,8 +2,6 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
-"""The MuJoCo window, a live view of the simulation."""
-
 from __future__ import annotations
 
 import time
@@ -23,7 +21,6 @@ class Window:
         self._next_frame = 0.0
 
     def refresh(self) -> None:
-        """Draw the next frame when it is due; the simulation outlives a closed window."""
         now = time.monotonic()
         if now >= self._next_frame and self._viewer.is_running():
             self._next_frame = now + FRAME_S

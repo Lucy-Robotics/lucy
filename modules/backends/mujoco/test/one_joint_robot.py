@@ -2,8 +2,6 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
-"""A pendulum on a fixed base, and the ros2_control side of its shared memory."""
-
 from multiprocessing.shared_memory import SharedMemory
 
 from lucy_mujoco.shared_table import segment_name
@@ -51,7 +49,6 @@ URDF = f"""
 
 
 class HardwareInterface:
-    """Creates and writes the segment as ``LucySystemHardware`` does."""
 
     def __init__(self) -> None:
         layout = table_layout(1)

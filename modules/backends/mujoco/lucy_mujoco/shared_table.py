@@ -2,13 +2,6 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
-"""
-The shared memory between a ros2_control node and whatever drives its servos.
-
-Same layout and name as ``ActuatorSharedState`` (modules/core/ros2_control) and
-``SharedTable`` (modules/backends/hardware/common/core/src/data.rs): keep the three in step.
-"""
-
 from __future__ import annotations
 
 from multiprocessing.shared_memory import SharedMemory
@@ -17,6 +10,8 @@ import struct
 
 import numpy as np
 
+# Same layout and name as ActuatorSharedState (modules/core/ros2_control) and SharedTable
+# (modules/backends/hardware/common/core/src/data.rs): keep the three in step.
 MAX_ACTUATORS_OFFSET = 136
 HEADER = {
     "command_seq": (np.uint64, 0),
@@ -49,7 +44,6 @@ def table_layout(actuators: int) -> np.dtype:
 
 
 def segment_name(node: str) -> str:
-    """Name of the segment of ``node`` in this ROS domain, as ``lucy_shm_name`` builds it."""
     domain = os.environ.get("ROS_DOMAIN_ID", "")
     number = int(domain) if domain.isascii() and domain.isdigit() else 0
     return f"{node.lstrip('/')}.domain{number}"
@@ -63,7 +57,6 @@ class SharedTable:
 
     @classmethod
     def attach(cls, node: str, actuators: int) -> SharedTable | None:
-        """Open the table of ``node``, or None until its hardware interface has set it up."""
         try:
             # track=False: the hardware interface owns the segment, Python must not unlink it.
             memory = SharedMemory(name=segment_name(node), track=False)
@@ -77,7 +70,6 @@ class SharedTable:
         return None
 
     def read_command(self) -> tuple[np.ndarray, np.ndarray] | None:
-        """Goal angles and torque switches, or None while the writer is halfway through."""
         seq = int(self._table["command_seq"])
         goals = self._table["commands"].copy()
         torque_on = self._table["torque_enabled"] >= 0.5
@@ -88,7 +80,6 @@ class SharedTable:
     def write_state(
         self, positions: np.ndarray, efforts: np.ndarray, volts: float
     ) -> None:
-        """Publish the servo readings, and that the link is up and alive."""
         self._table["state_seq"] += 1
         self._table["positions"] = positions
         self._table["efforts"] = efforts
@@ -98,9 +89,7 @@ class SharedTable:
         self._table["heartbeat"] += 1
 
     def close(self) -> None:
-        """Report the link down, then detach."""
         self._table["link_state"] = 0
-        del (
-            self._table
-        )  # the memory cannot be closed while an array still points into it
+        # The memory cannot close while an array still points into it.
+        del self._table
         self._memory.close()

@@ -16,7 +16,7 @@ LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run mujoco-headless
 ```
 
 The model is built at launch from the robot's URDF, the one the other backends use. Each joint
-uses the motor its robot package declares, else the limits of its URDF.
+uses the actuator model its robot package declares, else the limits of its URDF.
 
 Limits:
 

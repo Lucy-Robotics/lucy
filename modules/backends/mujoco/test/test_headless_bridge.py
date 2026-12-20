@@ -2,8 +2,6 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
-"""The bridge, run headless against the ros2_control side of the shared memory."""
-
 import threading
 import time
 
