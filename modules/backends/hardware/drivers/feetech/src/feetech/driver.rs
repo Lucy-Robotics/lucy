@@ -56,6 +56,7 @@ pub struct FeetechBusConfig<const N: usize> {
 pub struct FeetechBusDriver<S: SerialChannel, const N: usize> {
     _state: PhantomData<fn() -> S>,
     pub config: &'static FeetechBusConfig<N>,
+    pub(super) voltage_missed: [bool; N],
 }
 
 impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
@@ -63,6 +64,7 @@ impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
         Self {
             _state: PhantomData,
             config,
+            voltage_missed: [false; N],
         }
     }
 }
