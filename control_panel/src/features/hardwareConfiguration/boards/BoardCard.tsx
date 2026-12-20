@@ -101,8 +101,8 @@ export const BoardCard: React.FC<Props> = ({ board, editor, sensors, detected })
                     )}
                 </Space>
                 {hasPca(board) && blockers.length > 0 && (
-                    <Typography.Text type="secondary">
-                        The PCA9685 stays while joints use it: {blockers.join(', ')}.
+                    <Typography.Text type="secondary" title={blockers.join('\n')}>
+                        {`PCA9685 in use by ${blockers.length} joint${blockers.length === 1 ? '' : 's'}`}
                     </Typography.Text>
                 )}
                 {conflicts.map((problem) => (

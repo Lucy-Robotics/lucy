@@ -121,6 +121,9 @@ test('a failed run shows the failure', () => {
     assert.match(render(torso(), { stage: 'failed', detail: 'missing generated board config' }), /missing generated board config/);
 });
 
-test('the PCA9685 cannot be switched off while a joint uses it', () => {
-    assert.match(render(torso()), /stays while joints use it: eyelid is mapped to pca0 channel 1/);
+test('the PCA9685 note is a short count, with the joints only in the tooltip', () => {
+    const html = render(torso());
+    assert.match(html, /PCA9685 in use by 1 joint</);
+    assert.match(html, /title="eyelid is mapped to pca0 channel 1"/);
+    assert.doesNotMatch(html, /stays while joints use it/);
 });
