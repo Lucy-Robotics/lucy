@@ -1,4 +1,4 @@
-"""A pretend arm for mock and CI runs. Never used with ``real:=true``."""
+"""A pretend arm: the test double standing in for the firmware in the calibration tests."""
 
 from __future__ import annotations
 
