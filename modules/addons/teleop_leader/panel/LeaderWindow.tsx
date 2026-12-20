@@ -30,9 +30,9 @@ export function LeaderHeader({ status, isSending, fast, switchingFast, onFast }:
         }
     };
     return (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, whiteSpace: 'nowrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, whiteSpace: 'nowrap', fontFamily: 'monospace', fontSize: 14 }}>
             {issues.length === 0 && (
-                <span style={{ color: blocker ? 'var(--color-text-secondary)' : 'var(--color-status-active)', fontSize: 12 }}>
+                <span style={{ color: blocker ? 'var(--color-text-secondary)' : 'var(--color-status-active)' }}>
                     {blocker ?? 'Following'}
                 </span>
             )}
@@ -41,7 +41,7 @@ export function LeaderHeader({ status, isSending, fast, switchingFast, onFast }:
                     <Button
                         size="small"
                         type="link"
-                        style={{ padding: 0, color: WARNING, cursor: issue.action === 'none' ? 'default' : 'pointer' }}
+                        style={{ padding: 0, fontFamily: 'inherit', color: WARNING, cursor: issue.action === 'none' ? 'default' : 'pointer' }}
                         onClick={() => act(issue)}
                     >
                         {issue.text}
