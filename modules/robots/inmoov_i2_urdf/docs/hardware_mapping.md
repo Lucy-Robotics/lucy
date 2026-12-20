@@ -54,6 +54,8 @@ actuators:
 - The firmware drives internal pads 1 to 16 (GPIO 0 to 15) with hardware PWM. Pads 17 and 18 (GPIO 16 and 17) share PWM slices with pads 1 and 2 and are not driven yet, so no row uses them. On the torso board the 11 expression servos (eyelids, cheeks, lip, eyebrows, forehead) are on the PCA9685 `pca0`, channels 1 to 11 in the order of the old pins 17 to 27; check each against the wiring before enabling it.
 - At most one PCA9685 per board, on the Servo2040 I2C pins (GPIO 20 and 21). The chip is connected at runtime and retried every second; nothing is driven on it until it answers.
 - Servo positions are open loop: `joint_states` echo the commanded angle.
+- The board sends a hello frame every second (PWM channels, I2C channels, sensor inputs) and a telemetry frame every 100 ms (six sensor inputs in volts, supply voltage, current, core temperature). `mcu-bridge` prints them in its log, the hello on change and the telemetry every 5 s. They are not in ROS yet.
+- The sensor scale factors (3.3 V reference, divider and shunt gain) come from the Servo2040 documentation, not from a measurement: compare the logged supply voltage and current with a meter before trusting them.
 
 ## Hardware angle limits (`servo_*_deg`)
 

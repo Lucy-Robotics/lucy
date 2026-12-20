@@ -2,6 +2,9 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
+mod board_report;
+use board_report::BoardReport;
+
 use communication::{
     Body, Error as FrameError, Frame, FrameDecoder, JointCommands, JointStates, encode, frame_len,
 };
@@ -94,6 +97,8 @@ fn wait_reply<const N: usize>(
     port: &mut UsbPort,
     decoder: &mut FrameDecoder<'_, N>,
     seq: u32,
+    report: &mut BoardReport,
+    label: &str,
 ) -> Result<JointStates<N>, ReplyError> {
     let deadline = Instant::now() + REPLY_TIMEOUT;
     let mut buf = [0u8; 256];
@@ -111,7 +116,12 @@ fn wait_reply<const N: usize>(
                     body: Body::State(states),
                     ..
                 })) if s == seq => return Ok(states),
-                Some(Ok(_)) | None => {}
+                Some(Ok(frame)) => {
+                    if let Some(line) = report.observe(&frame.body, Instant::now()) {
+                        println!("Board {label} {line}");
+                    }
+                }
+                None => {}
                 Some(Err(e)) => corrupt = Some(e),
             }
         }
@@ -269,6 +279,7 @@ fn run<const N: usize>(
     let mut last_reply: Option<Instant> = None;
 
     let mut problems = ProblemLog::new();
+    let mut report = BoardReport::new();
     let pcas = parse_pca_addresses(&std::env::args().nth(3).unwrap_or_default());
     let mut pcas_missing = None;
     let label = serial.clone().unwrap_or_default();
@@ -297,7 +308,7 @@ fn run<const N: usize>(
             .expect("frame buffer is frame_len(N)");
 
         match port.write(&frame[..len]) {
-            Ok(()) => match wait_reply(&mut port, &mut decoder, seq) {
+            Ok(()) => match wait_reply(&mut port, &mut decoder, seq, &mut report, &label) {
                 Ok(states) => {
                     write_states(&mut shm, joints, &states);
                     last_answer = Instant::now();

@@ -16,7 +16,9 @@ use picotool_reset::PicoToolReset;
 
 use smart_leds::RGB8;
 
-use communication::{Body, Frame, FrameDecoder, JointCommands, JointStates, encode, frame_len};
+use communication::{
+    Body, Frame, FrameDecoder, JointCommands, JointStates, Telemetry, encode, frame_len,
+};
 
 use cortex_m_rt::entry;
 use panic_halt as _;
@@ -31,7 +33,21 @@ mod config;
 mod servo2040;
 mod ws2812;
 #[cfg(feature = "servo2040")]
+use servo2040::config::{CAPABILITIES, sensor_tick};
+#[cfg(feature = "servo2040")]
 use servo2040::{board, config};
+
+#[cfg(not(feature = "servo2040"))]
+const CAPABILITIES: communication::Capabilities = communication::Capabilities {
+    pwm_channels: 0,
+    i2c_channels: 0,
+    sensor_inputs: 0,
+};
+
+#[cfg(not(feature = "servo2040"))]
+fn sensor_tick(_: &mut board::Resources) -> Option<Telemetry> {
+    None
+}
 
 use board::init;
 use config::robot_tick;
@@ -137,6 +153,8 @@ pub static BOOT2: [u8; 256] = rp2040_boot2::BOOT_LOADER_GENERIC_03H;
 const TICK_PERIOD_US: u32 = 1_000;
 const TIMING_WINDOW_TICKS: u32 = 1_000;
 const COMMAND_TIMEOUT: MicrosDurationU64 = MicrosDurationU64::millis(200);
+const TELEMETRY_PERIOD: MicrosDurationU64 = MicrosDurationU64::millis(100);
+const HELLO_PERIOD: MicrosDurationU64 = MicrosDurationU64::millis(1_000);
 
 #[entry]
 fn main() -> ! {
@@ -152,6 +170,9 @@ fn main() -> ! {
     let mut last_command_tick: Option<u64> = None;
     let mut tick_count: u64 = 0;
     let mut last_error_tick: u64 = 0;
+    let mut telemetry: Option<Telemetry> = None;
+    let mut last_telemetry_sent: u64 = 0;
+    let mut last_hello_sent: u64 = 0;
     let mut loop_timer = LoopTimer::new(TICK_PERIOD_US, TIMING_WINDOW_TICKS);
 
     let mut ws2812 = resources.ws.take().unwrap();
@@ -213,10 +234,25 @@ fn main() -> ! {
         }
         tick_count = tick_count.wrapping_add(1);
 
-        if frame_writer.is_idle()
-            && let Some(seq) = pending_reply.take()
-        {
-            frame_writer.start(&Frame::new(seq, Body::State(collect_states(&robot))));
+        if let Some(latest) = sensor_tick(&mut resources) {
+            telemetry = Some(latest);
+        }
+
+        if frame_writer.is_idle() {
+            if let Some(seq) = pending_reply.take() {
+                frame_writer.start(&Frame::new(seq, Body::State(collect_states(&robot))));
+            } else if usb_dev.state() == UsbDeviceState::Configured {
+                let seq = tick_count as u32;
+                if tick_start - last_hello_sent > HELLO_PERIOD.ticks() {
+                    last_hello_sent = tick_start;
+                    frame_writer.start(&Frame::new(seq, Body::Hello(CAPABILITIES)));
+                } else if let Some(latest) = telemetry
+                    && tick_start - last_telemetry_sent > TELEMETRY_PERIOD.ticks()
+                {
+                    last_telemetry_sent = tick_start;
+                    frame_writer.start(&Frame::new(seq, Body::Telemetry(latest)));
+                }
+            }
         }
         frame_writer.flush(&mut serial);
 

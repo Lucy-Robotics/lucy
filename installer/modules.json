@@ -127,7 +127,8 @@
         "pca9685",
         "pwm",
         "pwm-servo",
-        "serial"
+        "serial",
+        "servo2040-sense"
       ],
       "when": {},
       "default": false,

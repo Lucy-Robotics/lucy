@@ -2,6 +2,7 @@ use embedded_hal::pwm::SetDutyCycle;
 use pwm::PwmBus;
 use rp2040_hal::pwm::{FreeRunning, Pwm0, Pwm1, Pwm2, Pwm3, Pwm4, Pwm5, Pwm6, Pwm7, Slice};
 
+pub const DRIVEN_CHANNELS: usize = 16;
 pub const PERIOD_TICKS: u16 = 20_000;
 pub const CLOCK_DIVIDER: u8 = 125;
 

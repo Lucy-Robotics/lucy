@@ -15,7 +15,7 @@ panic = "abort"
 panic = "abort"
 
 [features]
-servo2040 = ["dep:pwm-servo", "dep:pca9685"]
+servo2040 = ["dep:pwm-servo", "dep:pca9685", "dep:servo2040-sense", "dep:embedded_hal_0_2"]
 
 [dependencies]
 firmware-core = { path = "../../common/core" }
@@ -24,6 +24,7 @@ communication = { path = "../../common/communication" }
 pwm = { path = "../../drivers/pwm" }
 pwm-servo = { path = "../../drivers/pwm-servo", optional = true }
 pca9685 = { path = "../../drivers/pca9685", optional = true }
+servo2040-sense = { path = "../../drivers/servo2040-sense", optional = true }
 feetech = { path = "../../drivers/feetech" }
 serial = { path = "../../drivers/serial" }
 security = { path = "../../common/security" }
@@ -33,6 +34,7 @@ portable-atomic = { version = "1", features = ["critical-section"] }
 cortex-m = "0.7.9"
 cortex-m-rt = "0.7.6"
 embedded-hal = "1.0.0"
+embedded_hal_0_2 = { package = "embedded-hal", version = "0.2.7", features = ["unproven"], optional = true }
 panic-halt = "1.0.0"
 nb = "1.0"
 

@@ -116,3 +116,15 @@ pub fn robot_tick(tick: u64, robot: &mut LucyRobot, resources: &mut Resources) -
         internal_ok && expander_ok
     })
 }
+
+pub const CAPABILITIES: communication::Capabilities = super::sensors::capabilities(
+    super::pwm_outputs::DRIVEN_CHANNELS as u8,
+    (PCA_BUSES.len() * 16) as u8,
+);
+
+pub fn sensor_tick(resources: &mut Resources) -> Option<communication::Telemetry> {
+    resources
+        .sensors
+        .tick()
+        .map(|readings| super::sensors::telemetry(&readings))
+}

@@ -64,6 +64,50 @@ pub fn readings(
     }
 }
 
+const SCAN_STEPS: usize = SENSOR_INPUTS + 2;
+
+#[derive(Debug, Clone, Copy)]
+pub struct Scanner {
+    step: usize,
+    raw: [u16; SCAN_STEPS],
+}
+
+impl Scanner {
+    pub const fn new() -> Self {
+        Self {
+            step: 0,
+            raw: [0; SCAN_STEPS],
+        }
+    }
+
+    pub const fn address(&self) -> u8 {
+        self.step as u8
+    }
+
+    pub fn record(&mut self, raw: u16, core_temperature: impl FnOnce() -> u16) -> Option<Readings> {
+        self.raw[self.step] = raw;
+        self.step += 1;
+        if self.step < SCAN_STEPS {
+            return None;
+        }
+        self.step = 0;
+        let mut sensors = [0; SENSOR_INPUTS];
+        sensors.copy_from_slice(&self.raw[..SENSOR_INPUTS]);
+        Some(readings(
+            sensors,
+            self.raw[VOLTAGE_SENSE_ADDR as usize],
+            self.raw[CURRENT_SENSE_ADDR as usize],
+            Some(core_temperature()),
+        ))
+    }
+}
+
+impl Default for Scanner {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -131,5 +175,53 @@ mod tests {
         assert!(r.sensors.iter().all(|v| close(*v, 3.3)));
         assert!(r.voltage > 0.0 && r.current >= 0.0);
         assert!(r.temperature.is_finite());
+    }
+
+    #[test]
+    fn a_scan_visits_every_mux_address_in_order_then_reports_once() {
+        let mut scanner = Scanner::new();
+        let mut visited = [0u8; SCAN_STEPS];
+        let mut reports = 0;
+        for step in 0..SCAN_STEPS {
+            visited[step] = scanner.address();
+            if scanner.record(0, || 0).is_some() {
+                reports += 1;
+                assert_eq!(step, SCAN_STEPS - 1);
+            }
+        }
+        assert_eq!(visited, [0, 1, 2, 3, 4, 5, 6, 7]);
+        assert_eq!(reports, 1);
+        assert_eq!(scanner.address(), 0);
+    }
+
+    #[test]
+    fn each_raw_value_lands_on_its_own_channel_of_the_report() {
+        let mut scanner = Scanner::new();
+        let raws = [100, 200, 300, 400, 500, 600, 2000, 1000];
+        let mut report = None;
+        for raw in raws {
+            report = scanner.record(raw, || 876);
+        }
+        let report = report.unwrap();
+        assert_eq!(
+            report.sensors,
+            [100, 200, 300, 400, 500, 600].map(sensor_volts)
+        );
+        assert_eq!(report.voltage, bus_voltage(2000));
+        assert_eq!(report.current, current_amps(1000));
+        assert_eq!(report.temperature, core_temperature_c(876));
+    }
+
+    #[test]
+    fn the_core_temperature_is_read_once_per_scan() {
+        let mut scanner = Scanner::new();
+        let mut reads = 0;
+        for _ in 0..SCAN_STEPS * 2 {
+            scanner.record(0, || {
+                reads += 1;
+                0
+            });
+        }
+        assert_eq!(reads, 2);
     }
 }

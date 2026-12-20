@@ -1,10 +1,12 @@
 use crate::servo2040::config;
 use crate::servo2040::pwm_outputs::{CLOCK_DIVIDER, PERIOD_TICKS, PwmOutputs};
+use crate::servo2040::sensors::SensorBank;
 use crate::ws2812::QWs2812;
 use core::option::Option;
 
 use pca9685::Pca9685;
 use pca9685::cached::CachedPca;
+use rp2040_hal::adc::{Adc, AdcPin};
 use rp2040_hal::fugit::RateExtU32;
 use rp2040_hal::pio::PIOExt;
 use rp2040_hal::{Clock, I2C, Sio, Timer, Watchdog, clocks, gpio, pac, pio, pwm, usb};
@@ -45,6 +47,7 @@ pub struct Resources {
     >,
     pub outputs: PwmOutputs,
     pub pca: Option<CachedPca<I2cBus>>,
+    pub sensors: SensorBank,
 }
 
 macro_rules! start_slice {
@@ -131,6 +134,20 @@ pub fn init() -> Resources {
         .first()
         .map(|bus| CachedPca::new(Pca9685::new(i2c, bus.address), u32::from(bus.frequency_hz)));
 
+    let mut adc = Adc::new(pac.ADC, &mut pac.RESETS);
+    let core_temperature = adc.take_temp_sensor().unwrap();
+    let shared = AdcPin::new(pins.gpio29.into_floating_input()).unwrap();
+    let sensors = SensorBank::new(
+        adc,
+        shared,
+        core_temperature,
+        (
+            pins.gpio22.into_push_pull_output(),
+            pins.gpio24.into_push_pull_output(),
+            pins.gpio25.into_push_pull_output(),
+        ),
+    );
+
     Resources {
         watchdog,
         usb_bus: Some(usb_bus),
@@ -139,5 +156,6 @@ pub fn init() -> Resources {
         delay,
         outputs,
         pca,
+        sensors,
     }
 }
