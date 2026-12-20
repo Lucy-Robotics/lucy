@@ -13,7 +13,9 @@ import { commandServoAngle } from './servoJog.ts';
 import {
     clampToWindow,
     jogDurationMs,
+    mappingOf,
     MIN_SPAN_DEG,
+    reachOf,
     setupBlockers,
     setupChoices,
     startSetup,
@@ -24,15 +26,19 @@ import {
     withMin,
     withRest,
     type SetupState,
+    type UrdfLimit,
 } from './servoSetupModel.ts';
+
+const NO_REACH = 'The robot model leaves no room for this servo: check its offset, direction and the joint limits.';
 
 interface Props {
     doc: HardwareDoc;
     board: BoardInfo;
     onEdit: (next: HardwareDoc) => void;
+    urdfLimits: Map<string, UrdfLimit>;
 }
 
-export const ServoSetupWizard: React.FC<Props> = ({ doc, board, onEdit }) => {
+export const ServoSetupWizard: React.FC<Props> = ({ doc, board, onEdit, urdfLimits }) => {
     const rows = boardRows(doc, board.id);
     const [rowId, setRowId] = useState<string | null>(null);
     const [setup, setSetup] = useState<SetupState | null>(null);
@@ -42,10 +48,13 @@ export const ServoSetupWizard: React.FC<Props> = ({ doc, board, onEdit }) => {
 
     useEffect(() => () => releaseOwnControl(ControlModeHandler.getInstance()), []);
 
+    const urdfJointOf = (id: string) => String(actuatorNamed(doc, id).urdf_joint ?? id);
+    const reachFor = (id: string) => reachOf(doc, id, urdfLimits.get(urdfJointOf(id)));
+
     const row = rows.find((candidate) => candidate.id === rowId) ?? null;
-    const blockers = row ? setupBlockers(doc, row.id) : [];
-    const urdfJoint = row ? String(actuatorNamed(doc, row.id).urdf_joint ?? row.id) : '';
-    const travel = row ? travelOf(row.servoType) : 180;
+    const reach = row ? reachFor(row.id) : null;
+    const blockers = row ? [...setupBlockers(doc, row.id), ...(reach ? [] : [NO_REACH])] : [];
+    const urdfJoint = row ? urdfJointOf(row.id) : '';
     const direction = row ? (actuatorNamed(doc, row.id).direction === -1 ? -1 : 1) : 1;
 
     const change = (next: SetupState) => {
@@ -55,8 +64,9 @@ export const ServoSetupWizard: React.FC<Props> = ({ doc, board, onEdit }) => {
     };
 
     const choose = (id: string) => {
+        const available = reachFor(id);
         setRowId(id);
-        setSetup(startSetup(doc, id));
+        setSetup(available ? startSetup(doc, id, available) : null);
         setMessage('');
         setSaved(false);
     };
@@ -69,7 +79,7 @@ export const ServoSetupWizard: React.FC<Props> = ({ doc, board, onEdit }) => {
             setMessage(refusal);
             return;
         }
-        if (!commandServoAngle(urdfJoint, goal, jogDurationMs(setup.position, goal))) {
+        if (!commandServoAngle(urdfJoint, goal, jogDurationMs(setup.position, goal), mappingOf(doc, rowId ?? ''))) {
             setMessage(`${urdfJoint} is not driven by the running controllers: build, flash and reload first.`);
             return;
         }
@@ -108,11 +118,12 @@ export const ServoSetupWizard: React.FC<Props> = ({ doc, board, onEdit }) => {
                 {blockers.map((problem) => (
                     <Alert key={problem} type="warning" showIcon message={problem} />
                 ))}
-                {row && setup && blockers.length === 0 && (
+                {row && setup && reach && blockers.length === 0 && (
                     <>
                         <Typography.Text type="secondary">
                             {row.servoType}° servo. Drag the slider to move it. Type a lower or higher value at either
-                            end to change how far it may move.
+                            end to change how far it may move, between {reach.low}° and {reach.high}°
+                            {reach.high - reach.low < travelOf(row.servoType) ? ' (the robot model limits this joint)' : ''}.
                         </Typography.Text>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                             <DegreeField
@@ -120,7 +131,7 @@ export const ServoSetupWizard: React.FC<Props> = ({ doc, board, onEdit }) => {
                                 value={setup.min}
                                 min={0}
                                 max={setup.max - MIN_SPAN_DEG}
-                                onCommit={(value) => change(withMin(setup, value, travel))}
+                                onCommit={(value) => change(withMin(setup, value, reach))}
                             />
                             <Slider
                                 style={{ flex: 1, margin: '8px 6px' }}
@@ -140,8 +151,8 @@ export const ServoSetupWizard: React.FC<Props> = ({ doc, board, onEdit }) => {
                                 label="Maximum angle"
                                 value={setup.max}
                                 min={setup.min + MIN_SPAN_DEG}
-                                max={travel}
-                                onCommit={(value) => change(withMax(setup, value, travel))}
+                                max={reach.high}
+                                onCommit={(value) => change(withMax(setup, value, reach))}
                             />
                         </div>
                         <Space wrap size="large">

@@ -5,6 +5,8 @@
 
 import React from 'react';
 import { Alert, Button, Empty, Spin } from 'antd';
+import { useRosConnection } from '../../../hooks/useRosConnection.hook.ts';
+import { useRobotDescription } from '../../../hooks/useUrdfJointLimits.ts';
 import { BoardCard } from './BoardCard.tsx';
 import { listBoards } from './boardsModel.ts';
 import { LiveBoardSensors } from './LiveBoardSensors.tsx';
@@ -14,6 +16,8 @@ import { useBoardsEditor } from './useBoardsEditor.ts';
 export const BoardsTab: React.FC = () => {
     const editor = useBoardsEditor();
     const { boards: detected } = useDetectedBoards();
+    const { isConnected } = useRosConnection();
+    const { jointLimits } = useRobotDescription(isConnected);
 
     if (editor.loadError) {
         return (
@@ -39,6 +43,7 @@ export const BoardsTab: React.FC = () => {
                     board={board}
                     editor={editor}
                     detected={detected}
+                    urdfLimits={jointLimits}
                     sensorsView={<LiveBoardSensors boardId={board.id} />}
                 />
             ))}

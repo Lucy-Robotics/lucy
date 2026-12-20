@@ -24,6 +24,7 @@ import {
     withSerial,
     type BoardInfo,
 } from './boardsModel.ts';
+import type { UrdfLimit } from './servoSetupModel.ts';
 import type { BoardsEditor } from './useBoardsEditor.ts';
 
 interface Props {
@@ -31,11 +32,14 @@ interface Props {
     editor: BoardsEditor;
     sensorsView: React.ReactNode;
     detected: DetectedBoard[];
+    urdfLimits?: Map<string, UrdfLimit>;
 }
+
+const NO_LIMITS = new Map<string, UrdfLimit>();
 
 const hex = (address: number) => `0x${address.toString(16).toUpperCase()}`;
 
-export const BoardCard: React.FC<Props> = ({ board, editor, sensorsView, detected }) => {
+export const BoardCard: React.FC<Props> = ({ board, editor, sensorsView, detected, urdfLimits = NO_LIMITS }) => {
     const doc = editor.doc!;
     const busy = editor.stage === 'saving' || editor.stage === 'activating' || editor.stage === 'building';
     const progressRef = useScrollIntoViewWhen(busy);
@@ -116,7 +120,7 @@ export const BoardCard: React.FC<Props> = ({ board, editor, sensorsView, detecte
                 ))}
                 {sensorsView}
                 <BoardRowsTable doc={doc} board={board} disabled={busy} onEdit={editor.edit} />
-                <ServoSetupWizard doc={doc} board={board} onEdit={editor.edit} />
+                <ServoSetupWizard doc={doc} board={board} onEdit={editor.edit} urdfLimits={urdfLimits} />
                 <Space wrap>
                     <Button disabled={!canBuild || !editor.dirty} onClick={() => editor.apply(board.id, 'save')}>
                         Save and activate

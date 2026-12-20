@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import { jointRadToServoRad, type ActuatorMapping } from '../../../Utils/actuatorJointMapping.ts';
 import { actuatorNamed, type BoardRow, type HardwareDoc } from './boardsModel.ts';
 
 export const TRAVEL_DEG: Record<string, number> = { '180': 180, '270': 270, '300': 300 };
@@ -42,12 +43,43 @@ export function initialRestDeg(doc: HardwareDoc, rowId: string): number {
     return round(clamp(rest, 0, travel));
 }
 
-export function startSetup(doc: HardwareDoc, rowId: string): SetupState {
-    const travel = travelOf(String(actuatorNamed(doc, rowId).servo_type ?? '180'));
-    const rest = initialRestDeg(doc, rowId);
+export interface Reach {
+    low: number;
+    high: number;
+}
+
+export interface UrdfLimit {
+    lowerRad: number;
+    upperRad: number;
+}
+
+const finiteOr = (value: unknown, fallback: number) =>
+    typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+
+export function mappingOf(doc: HardwareDoc, rowId: string): ActuatorMapping {
+    const row = actuatorNamed(doc, rowId);
     return {
-        min: Math.max(0, rest - INITIAL_REACH_DEG),
-        max: Math.min(travel, rest + INITIAL_REACH_DEG),
+        offsetRad: finiteOr(row.offset, 0),
+        direction: finiteOr(row.direction, 1),
+        scale: finiteOr(row.scale, 1),
+    };
+}
+
+export function reachOf(doc: HardwareDoc, rowId: string, urdf?: UrdfLimit): Reach | null {
+    const travel = travelOf(String(actuatorNamed(doc, rowId).servo_type ?? '180'));
+    if (!urdf) return { low: 0, high: travel };
+    const mapping = mappingOf(doc, rowId);
+    const ends = [urdf.lowerRad, urdf.upperRad].map((rad) => toDeg(jointRadToServoRad(rad, mapping)));
+    const low = round(Math.max(0, Math.min(...ends)));
+    const high = round(Math.min(travel, Math.max(...ends)));
+    return high - low >= MIN_SPAN_DEG ? { low, high } : null;
+}
+
+export function startSetup(doc: HardwareDoc, rowId: string, reach: Reach): SetupState {
+    const rest = round(clamp(initialRestDeg(doc, rowId), reach.low, reach.high));
+    return {
+        min: Math.max(reach.low, rest - INITIAL_REACH_DEG),
+        max: Math.min(reach.high, rest + INITIAL_REACH_DEG),
         rest,
         position: null,
     };
@@ -61,13 +93,13 @@ function keepInside(state: SetupState): SetupState {
     };
 }
 
-export function withMin(state: SetupState, value: number, travel: number): SetupState {
-    const min = round(clamp(value, 0, Math.min(state.max - MIN_SPAN_DEG, travel)));
+export function withMin(state: SetupState, value: number, reach: Reach): SetupState {
+    const min = round(clamp(value, reach.low, Math.min(state.max - MIN_SPAN_DEG, reach.high)));
     return keepInside({ ...state, min });
 }
 
-export function withMax(state: SetupState, value: number, travel: number): SetupState {
-    const max = round(clamp(value, state.min + MIN_SPAN_DEG, travel));
+export function withMax(state: SetupState, value: number, reach: Reach): SetupState {
+    const max = round(clamp(value, Math.max(state.min + MIN_SPAN_DEG, reach.low), reach.high));
     return keepInside({ ...state, max });
 }
 

@@ -4,13 +4,19 @@
  */
 
 import { JointStateHandler } from '../../../Services/ros/handlers/JointState.handler.ts';
+import type { ActuatorMapping } from '../../../Utils/actuatorJointMapping.ts';
+import { handlerValueFor } from './servoJogMath.ts';
 
-const toRad = (deg: number) => (deg * Math.PI) / 180;
-
-export function commandServoAngle(urdfJoint: string, deg: number, durationMs: number): boolean {
+export function commandServoAngle(
+    urdfJoint: string,
+    deg: number,
+    durationMs: number,
+    rowMapping: ActuatorMapping,
+): boolean {
     const handler = JointStateHandler.getInstance();
-    if (!handler.getJointMeta(urdfJoint)) return false;
-    const rad = toRad(deg);
+    const meta = handler.getJointMeta(urdfJoint);
+    if (!meta) return false;
+    const rad = handlerValueFor(deg, rowMapping, meta.mapping);
     handler.publishJointStates(
         [
             {
