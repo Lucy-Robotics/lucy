@@ -172,6 +172,28 @@ test('the ghost follows the real robot and takes the target only on the targeted
     await scene.unmount();
 });
 
+test('the ghost glides to a new target instead of jumping there', async () => {
+    const { robot } = arm();
+    const ghost = arm().robot;
+    const { spy, probe } = createInvalidateSpy();
+    const view = (elbow: number) => sceneOf(probe, React.createElement(RobotGhost, { ghost, robot, pose: { Elbow: elbow }, opacity: 0.15 }));
+    const scene = await renderScene(view(0.5));
+    await scene.advanceFrames(30, 0.016);
+    await scene.update(view(1));
+    let previous = 0.5;
+    for (let i = 0; i < 6; i++) {
+        const calls = spy.calls;
+        await scene.advanceFrames(1, 0.016);
+        const angle = Number(ghost.joints.Elbow.angle);
+        assert.ok(angle > previous && angle < 1, 'each frame brings it closer');
+        assert.ok(spy.calls > calls, 'it asks for its next frame while it moves');
+        previous = angle;
+    }
+    await scene.advanceFrames(60, 0.016);
+    assert.equal(ghost.joints.Elbow.angle, 1);
+    await scene.unmount();
+});
+
 test('the ghost is a see-through copy that cannot be clicked and leaves the robot untouched', async () => {
     const { robot, parts } = arm();
     const hook = await renderHook(({ color }) => useGhostRobot(robot, color), { color: '#f7f1e5' });
