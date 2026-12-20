@@ -5,8 +5,7 @@
 
 import { lazy, Suspense } from 'react';
 import { Button, message, Tooltip } from 'antd';
-import { StreamSwitch } from '@panel/Components/StreamSwitch.tsx';
-import { UI_TEXT_SECONDARY_MUTED } from '@panel/Constants/uiTheme.ts';
+import { ChamferCheckbox } from '@panel/Components/ChamferCheckbox.tsx';
 import { fastHint, followBlocker, leaderIssues, LEADER_CALIBRATE_COMMAND, type LeaderIssue, type LeaderStatus, type PoseStore } from './railItem.tsx';
 
 const LeaderView = lazy(() => import('./LeaderView.tsx'));
@@ -49,12 +48,8 @@ export function LeaderHeader({ status, isSending, fast, switchingFast, onFast }:
                 </Tooltip>
             ))}
             <Tooltip title={fastHint(isSending, switchingFast)}>
-                <span
-                    onMouseDown={(e) => e.stopPropagation()}
-                    style={{ display: 'flex', alignItems: 'center', gap: 4, marginLeft: 'auto' }}
-                >
-                    <span style={{ color: UI_TEXT_SECONDARY_MUTED, fontFamily: 'monospace', fontSize: 10 }}>FAST</span>
-                    <StreamSwitch value={fast} onChange={onFast} disabled={isSending || switchingFast} />
+                <span style={{ display: 'flex', marginLeft: 'auto' }}>
+                    <ChamferCheckbox checked={fast} disabled={isSending || switchingFast} onChange={onFast}>Fast</ChamferCheckbox>
                 </span>
             </Tooltip>
         </div>
