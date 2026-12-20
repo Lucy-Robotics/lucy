@@ -1,0 +1,9 @@
+[[api.topic]]
+name = "/*/joint_trajectory"
+type = "trajectory_msgs/msg/JointTrajectory"
+access = "subscribe"
+
+[[api.stream]]
+kind = "video"
+name = "*"
+type = "sensor_msgs/msg/CompressedImage"
