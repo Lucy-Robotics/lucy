@@ -35,8 +35,6 @@ REG_PRESENT_POSITION = 0x38
 STATUS_LEN = 8
 ANGLE_SENSOR_ERROR = 0x02
 STORED_READ_TRIES = 3
-MAX_TICK = TICKS_PER_TURN - 1
-OUTSIDE_MARGIN_TICKS = 300
 
 
 def checksum(body) -> int:
@@ -64,29 +62,6 @@ def parse_words(data: bytes, ids) -> dict[int, int]:
         else:
             i = data.find(b"\xff\xff", i + 1)
     return found
-
-
-def calibration_problem(joint: dict, offset: int, low: int, high: int) -> str:
-    """Why a leader servo's stored calibration cannot be used, or '' when it can."""
-    homed_full_turn = bool(joint.get("full_turn") and offset)
-    if high > MAX_TICK or ((low, high) == (0, MAX_TICK) and not homed_full_turn):
-        return f"{joint['name']} is not calibrated (limits {low} to {high})"
-    if high - low < joint["min_span"]:
-        return (
-            f"{joint['name']} has an unusable calibrated range ({low} to {high}, "
-            f"at least {joint['min_span']} ticks expected)"
-        )
-    return ""
-
-
-def outside_problem(joint: dict, ticks: int, low: int, high: int) -> str:
-    """Why a servo's position contradicts its calibrated range, or '' when it fits."""
-    margin = OUTSIDE_MARGIN_TICKS
-    if joint.get("full_turn") or low - margin <= ticks <= high + margin:
-        return ""
-    return (
-        f"{joint['name']} reads {ticks}, outside its calibrated range ({low} to {high})"
-    )
 
 
 def ticks_to_joint(ticks: float) -> float:

@@ -13,6 +13,7 @@ from lucy_teleop.leader_arm import REG_MAX_LIMIT
 from lucy_teleop.leader_arm import REG_MIN_LIMIT
 from lucy_teleop.leader_arm import REG_PRESENT_POSITION
 from lucy_teleop.leader_arm import ticks_to_joint
+from lucy_teleop.leader_health import LeaderHealth
 from lucy_teleop.soft_start import FOLLOW_STEP_MS
 from lucy_teleop.soft_start import SoftStart
 import pytest
@@ -80,7 +81,7 @@ def start(monkeypatch, tmp_path):
         published = SimpleNamespace(status=[], poses=[], targets=[])
         node.__dict__.update(
             _joints=dict(enumerate(NAMES, start=1)),
-            _profile=PROFILE,
+            _health=LeaderHealth(PROFILE),
             _gripper={JAW},
             _bindings=tmp_path / "bindings.yaml",
             _store=SimpleNamespace(
