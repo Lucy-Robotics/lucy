@@ -13,6 +13,7 @@ from lucy_msgs.srv import ActivateConfig
 from lucy_msgs.srv import DeleteConfig
 from lucy_msgs.srv import GetConfig
 from lucy_msgs.srv import GetMesh
+from lucy_msgs.srv import ListBoards
 from lucy_msgs.srv import ListConfigs
 from lucy_msgs.srv import SaveConfig
 import rclpy
@@ -20,6 +21,7 @@ from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.node import Node
 import yaml
 
+from ..core.boards_detect import detect_boards
 from ..core.error_format import format_error_lines
 from ..core.mesh_glb import glb_beside
 from ..core.validation import parse_yaml_text
@@ -52,6 +54,7 @@ class ConfigServicesNode(Node):
         self.create_service(SaveConfig, "config/save", self._on_save_config)
         self.create_service(ActivateConfig, "config/activate", self._on_activate_config)
         self.create_service(DeleteConfig, "config/delete", self._on_delete_config)
+        self.create_service(ListBoards, "config/list_boards", self._on_list_boards)
         # Reentrant: mesh reads are independent and the viewer fires many of
         # them concurrently, so they must not queue behind the default
         # mutually exclusive group shared by the other config services.
@@ -61,6 +64,22 @@ class ConfigServicesNode(Node):
             self._on_get_mesh,
             callback_group=ReentrantCallbackGroup(),
         )
+
+    def _on_list_boards(
+        self, _req: ListBoards.Request, res: ListBoards.Response
+    ) -> ListBoards.Response:
+        try:
+            boards = detect_boards()
+            res.kinds = [b.kind for b in boards]
+            res.serials = [b.serial for b in boards]
+            res.labels = [b.label for b in boards]
+            res.locations = [b.location for b in boards]
+            res.success = True
+            res.message = "ok"
+        except Exception as e:
+            res.success = False
+            res.message = str(e)
+        return res
 
     def _on_list_configs(
         self, _req: ListConfigs.Request, res: ListConfigs.Response

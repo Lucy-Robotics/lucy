@@ -1,0 +1,11 @@
+# Request
+---
+# Response
+# Parallel arrays, one entry per detected board.
+# kinds: rp2040_running, rp2040_bootsel, arduino_mega
+bool success
+string message
+string[] kinds
+string[] serials    # USB serial; empty for a board waiting in BOOTSEL
+string[] labels
+string[] locations  # serial device, or the BOOTSEL drive path

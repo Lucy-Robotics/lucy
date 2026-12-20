@@ -20,6 +20,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "srv/SaveConfig.srv"
   "srv/ActivateConfig.srv"
   "srv/DeleteConfig.srv"
+  "srv/ListBoards.srv"
   DEPENDENCIES action_msgs builtin_interfaces
 )
 

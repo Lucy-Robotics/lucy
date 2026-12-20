@@ -5,14 +5,19 @@ from contextlib import contextmanager
 from contextlib import ExitStack
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import threading
 import time
 
 from .selection import board_build_plan
 from .selection import is_mega_board
+from .selection import is_servo2040_board
 from .selection import mega_artifact_dir
 from .selection import resolve_firmware_paths
+from ..boards_detect import detect_boards
+from ..boards_detect import find_bootsel_drives
+from ..boards_detect import running_serials
 
 
 def run_flash_phase(
@@ -111,15 +116,20 @@ def run_flash_phase(
                 board=board,
             )
             load_progress = min(1.0, row + 0.25 / total)
-            _run_command(
-                phase="flash",
-                board=board,
-                cmd=["sudo", "picotool", "load", str(uf2), "-f", "--ser", serial],
-                cwd=paths.build_dir,
-                timeout_seconds=picotool_timeout_seconds,
-                feedback=feedback,
-                stream_progress=load_progress,
-            )
+            if is_servo2040_board(boards_entry) and serial not in running_serials(
+                detect_boards()
+            ):
+                _copy_to_bootsel_drive(board, uf2, feedback, load_progress)
+            else:
+                _run_command(
+                    phase="flash",
+                    board=board,
+                    cmd=["sudo", "picotool", "load", str(uf2), "-f", "--ser", serial],
+                    cwd=paths.build_dir,
+                    timeout_seconds=picotool_timeout_seconds,
+                    feedback=feedback,
+                    stream_progress=load_progress,
+                )
             # ``picotool load`` already reboots the board into application mode; a
             # follow-up ``picotool reboot`` races USB re-enumeration and often
             # fails (e.g. exit 249) while the device is offline.
@@ -259,6 +269,28 @@ def mega_flash_lock(serial: str):
         yield
     finally:
         lock.unlink(missing_ok=True)
+
+
+def _copy_to_bootsel_drive(
+    board: str, uf2: Path, feedback: Callable[..., None], progress: float
+) -> None:
+    drives = find_bootsel_drives()
+    if not drives:
+        raise RuntimeError(
+            f"no board for {board} found: plug it in while holding BOOTSEL "
+            "(a board already running its firmware is flashed by its serial)"
+        )
+    if len(drives) > 1:
+        raise RuntimeError(
+            f"{len(drives)} boards are waiting in BOOTSEL: unplug all but the one for {board}"
+        )
+    feedback(
+        phase="flash",
+        progress=progress,
+        detail=f"copying {uf2.name} to {drives[0]}",
+        board=board,
+    )
+    shutil.copy2(uf2, drives[0] / uf2.name)
 
 
 def mega_port(serial_id: str) -> str:
