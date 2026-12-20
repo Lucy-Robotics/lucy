@@ -21,11 +21,19 @@ use communication::{Body, Frame, FrameDecoder, JointCommands, JointStates, encod
 use cortex_m_rt::entry;
 use panic_halt as _;
 
+#[cfg(not(feature = "servo2040"))]
 mod board;
+#[cfg(not(feature = "servo2040"))]
 mod channel;
-mod ws2812;
-use board::init;
+#[cfg(not(feature = "servo2040"))]
 mod config;
+#[cfg(feature = "servo2040")]
+mod servo2040;
+mod ws2812;
+#[cfg(feature = "servo2040")]
+use servo2040::{board, config};
+
+use board::init;
 use config::robot_tick;
 use config::{JOINTS, get_robot};
 

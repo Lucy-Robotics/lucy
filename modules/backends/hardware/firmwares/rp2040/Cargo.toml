@@ -14,11 +14,16 @@ panic = "abort"
 [profile.release]
 panic = "abort"
 
+[features]
+servo2040 = ["dep:pwm-servo", "dep:pca9685"]
+
 [dependencies]
 firmware-core = { path = "../../common/core" }
 communication = { path = "../../common/communication" }
 
 pwm = { path = "../../drivers/pwm" }
+pwm-servo = { path = "../../drivers/pwm-servo", optional = true }
+pca9685 = { path = "../../drivers/pca9685", optional = true }
 feetech = { path = "../../drivers/feetech" }
 serial = { path = "../../drivers/serial" }
 security = { path = "../../common/security" }
