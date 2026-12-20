@@ -4,6 +4,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { message } from 'antd';
 import ROSLIB from 'roslib';
 import type { ControlPage, PanelModule } from '@panel/features/panelModules.ts';
 import { MovableModal } from '@panel/Components/MovableModal.tsx';
@@ -17,6 +18,8 @@ import { createPoseStore, railItem, type LeaderStatus } from './railItem.tsx';
 const STATUS_TOPIC = '/lucy/teleop_leader/status';
 const JOINTS_TOPIC = '/lucy/teleop_leader/joints';
 const ENABLE_SERVICE = '/lucy/teleop_leader/enable';
+const CONTROL_STATE_TOPIC = '/lucy_control/state';
+const FAST_SERVICE = '/lucy_control/fast';
 const DELEGATION = 'teleop_leader';
 const DISPLAY_PERIOD_MS = 33;
 const FOLLOW_STEP_MS = 20;
@@ -38,12 +41,14 @@ function useTopic<T>(
     }, [name, messageType, active, latched, throttleMs]);
 }
 
-function setNodeEnabled(enabled: boolean) {
+function setBool(name: string, data: boolean, onReply: (error: string) => void = () => {}) {
     const ros = RosService.getInstance().rosConnection;
-    if (!ros) return;
-    new ROSLIB.Service({ ros, name: ENABLE_SERVICE, serviceType: 'std_srvs/srv/SetBool' })
-        .callService(new ROSLIB.ServiceRequest({ data: enabled }), () => {}, () => {});
+    if (!ros) return onReply('not connected');
+    new ROSLIB.Service({ ros, name, serviceType: 'std_srvs/srv/SetBool' })
+        .callService(new ROSLIB.ServiceRequest({ data }), (reply: { success: boolean; message: string }) => onReply(reply.success ? '' : reply.message), onReply);
 }
+
+const setNodeEnabled = (enabled: boolean) => setBool(ENABLE_SERVICE, enabled);
 
 function useWindow({ isSending, joints, publishPose }: ControlPage) {
     const [status, setStatus] = useState<LeaderStatus | null>(null);
@@ -58,6 +63,19 @@ function useWindow({ isSending, joints, publishPose }: ControlPage) {
             setStatus(null);
         }
     }, { latched: true });
+
+    const [fast, setFast] = useState(false);
+    const [switchingFast, setSwitchingFast] = useState(false);
+    useTopic<{ data: string }>(CONTROL_STATE_TOPIC, 'std_msgs/msg/String', open, (msg) => {
+        setFast(!!(JSON.parse(msg.data) as { fast?: boolean }).fast);
+    }, { latched: true });
+    const switchFast = (wanted: boolean) => {
+        setSwitchingFast(true);
+        setBool(FAST_SERVICE, wanted, (error) => {
+            setSwitchingFast(false);
+            if (error) message.error(`Fast not changed: ${error}`);
+        });
+    };
 
     const holdPose = useRef(() => {});
     holdPose.current = () => {
@@ -117,6 +135,9 @@ function useWindow({ isSending, joints, publishPose }: ControlPage) {
                     <LeaderHeader
                         status={status}
                         isSending={isSending}
+                        fast={fast}
+                        switchingFast={switchingFast}
+                        onFast={switchFast}
                     />
                 )}
                 isVisible={open}
