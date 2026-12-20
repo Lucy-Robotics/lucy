@@ -15,7 +15,7 @@ from firmware_cargo_env import configure_cargo_homes
 from firmware_cargo_env import require_pixi_env
 from firmware_log import enable_ansi
 from firmware_log import get_logger
-from uf2 import elf_to_uf2
+from lucy_config_pipeline.core.pipeline.uf2 import elf_to_uf2
 
 log = get_logger()
 

@@ -1,16 +1,9 @@
 from __future__ import annotations
 
 import struct
-import sys
-from pathlib import Path
 
+from lucy_config_pipeline.core.pipeline import uf2
 import pytest
-
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
-import uf2  # noqa: E402
 
 
 def make_elf(segments, machine=uf2.EM_ARM, elf_class=1):

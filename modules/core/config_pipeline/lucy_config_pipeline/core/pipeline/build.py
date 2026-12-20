@@ -9,11 +9,25 @@ import threading
 
 from .selection import board_build_plan
 from .selection import is_mega_board
+from .selection import is_servo2040_board
 from .selection import mega_artifact_dir
 from .selection import mega_crate_dir
 from .selection import resolve_firmware_paths
+from .selection import servo2040_artifact_dir
+from .selection import servo2040_crate_dir
+from .uf2 import elf_to_uf2
 
 MEGA_ELF = Path("target/avr-none/release/arduino-mega.elf")
+SERVO2040_ELF = Path("thumbv6m-none-eabi/release/rp2040")
+SERVO2040_BUILD = [
+    "cargo",
+    "build",
+    "--release",
+    "--target",
+    "thumbv6m-none-eabi",
+    "--features",
+    "servo2040",
+]
 
 
 def run_build_phase(
@@ -36,7 +50,11 @@ def run_build_phase(
     step_idx = 0
 
     cmake_cache = paths.build_dir / "CMakeCache.txt"
-    needs_cmake = any(not is_mega_board(boards_map.get(b, {})) for b, _ in plan)
+    needs_cmake = any(
+        not is_mega_board(boards_map.get(b, {}))
+        and not is_servo2040_board(boards_map.get(b, {}))
+        for b, _ in plan
+    )
     if needs_cmake:
         paths.build_dir.mkdir(parents=True, exist_ok=True)
     if needs_cmake and not cmake_cache.exists():
@@ -69,6 +87,17 @@ def run_build_phase(
             if is_mega_board(boards_map.get(board, {})):
                 _build_mega(
                     board, paths, timeout_seconds, feedback, step_idx / total_steps
+                )
+                continue
+            if is_servo2040_board(boards_map.get(board, {})):
+                _build_servo2040(
+                    board,
+                    target,
+                    boards_map[board],
+                    paths,
+                    timeout_seconds,
+                    feedback,
+                    step_idx / total_steps,
                 )
                 continue
             _run_command(
@@ -130,6 +159,42 @@ def _build_mega(
         env=env,
     )
     shutil.copy2(crate / MEGA_ELF, artifacts / f"{board}.elf")
+
+
+def _build_servo2040(
+    board: str,
+    target: str,
+    board_data: dict,
+    paths,
+    timeout_seconds: int,
+    feedback: Callable[..., None],
+    progress: float,
+) -> None:
+    config = servo2040_artifact_dir(paths) / f"config_{board}.rs"
+    if not config.is_file():
+        raise RuntimeError(f"missing generated board config: {config}")
+    env = _cargo_env()
+    env["LUCY_SERVO2040_BOARD_CONFIG"] = str(config)
+    serial = str(board_data.get("serial_id") or "").strip()
+    if serial:
+        env["DEVICE_SERIAL_NUMBER"] = serial
+    else:
+        env.pop("DEVICE_SERIAL_NUMBER", None)
+    crate = servo2040_crate_dir(paths)
+    _run_command(
+        phase="build",
+        board=board,
+        cmd=SERVO2040_BUILD,
+        cwd=crate,
+        timeout_seconds=timeout_seconds,
+        feedback=feedback,
+        stream_progress=progress,
+        env=env,
+    )
+    target_dir = Path(env.get("CARGO_TARGET_DIR") or crate / "target")
+    paths.build_dir.mkdir(parents=True, exist_ok=True)
+    uf2 = paths.build_dir / f"{target}.uf2"
+    uf2.write_bytes(elf_to_uf2((target_dir / SERVO2040_ELF).read_bytes()))
 
 
 def _cargo_env() -> dict[str, str]:

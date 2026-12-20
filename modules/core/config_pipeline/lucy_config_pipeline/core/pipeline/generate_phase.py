@@ -10,8 +10,10 @@ import yaml
 
 from .models import PipelinePaths
 from .selection import is_mega_board
+from .selection import is_servo2040_board
 from .selection import mega_artifact_dir
 from .selection import resolve_firmware_paths
+from .selection import servo2040_artifact_dir
 
 
 def generate_to_dir(
@@ -44,8 +46,8 @@ def install_firmware_outputs(paths: PipelinePaths, out_dir: Path, data: dict) ->
     """
     Put generated board tables where the firmware build reads them.
 
-    Mega tables go to the cache (the build points cargo at them). The C tables of
-    the legacy pico SDK firmware still go into its ``config/`` directory.
+    Mega and Servo2040 tables go to the cache (the build points cargo at them). The
+    C tables of the legacy pico SDK firmware still go into its ``config/`` directory.
     """
     if not str(data.get("firmware", {}).get("source_dir", "")).strip():
         return
@@ -56,9 +58,15 @@ def install_firmware_outputs(paths: PipelinePaths, out_dir: Path, data: dict) ->
         fw_cfg_dir.mkdir(parents=True, exist_ok=True)
         for cfile in c_files:
             shutil.copy2(cfile, fw_cfg_dir / cfile.name)
-    mega_dir = mega_artifact_dir(fw)
     for board_id, board in (data.get("boards") or {}).items():
         generated = out_dir / f"config_{board_id}.rs"
-        if is_mega_board(board) and generated.is_file():
-            mega_dir.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(generated, mega_dir / generated.name)
+        if not generated.is_file():
+            continue
+        if is_mega_board(board):
+            target_dir = mega_artifact_dir(fw)
+        elif is_servo2040_board(board):
+            target_dir = servo2040_artifact_dir(fw)
+        else:
+            continue
+        target_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(generated, target_dir / generated.name)

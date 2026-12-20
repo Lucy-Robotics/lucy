@@ -57,6 +57,20 @@ def is_mega_board(board: dict) -> bool:
     return board.get("board_class") == BOARD_CLASS_I2C_PWM_ONLY
 
 
+def is_servo2040_board(board: dict) -> bool:
+    return "buses" in board
+
+
+def servo2040_crate_dir(paths: FirmwarePaths) -> Path:
+    return paths.source_dir / "firmwares" / "rp2040"
+
+
+def servo2040_artifact_dir(paths: FirmwarePaths) -> Path:
+    if paths.artifact_dir is not None:
+        return paths.artifact_dir / "rp2040"
+    return servo2040_crate_dir(paths) / "target" / "lucy"
+
+
 def mega_crate_dir(paths: FirmwarePaths) -> Path:
     return paths.source_dir / "firmwares" / "arduino_mega"
 

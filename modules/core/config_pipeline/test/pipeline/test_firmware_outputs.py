@@ -69,3 +69,21 @@ def test_mega_artifacts_default_to_the_crate_target_without_a_cache(tmp_path):
     )
     cached = FirmwarePaths(tmp_path, tmp_path / "build", artifact_dir=tmp_path / "c")
     assert mega_artifact_dir(cached) == tmp_path / "c" / "arduino_mega"
+
+
+SERVO2040 = {
+    "firmware_target": "pico_micro_ros_torso",
+    "buses": [{"id": "internal", "kind": "internal_pwm", "channels": 18}],
+}
+
+
+def test_servo2040_tables_go_to_the_rp2040_firmware_cache(tmp_path, paths):
+    out = rendered(tmp_path, "config_torso.rs", "config_pico.rs")
+    data = {
+        "firmware": {"source_dir": "fw"},
+        "boards": {"torso": SERVO2040, "pico": PICO},
+    }
+    install_firmware_outputs(paths, out, data)
+    cache = paths.firmware_dir / "rp2040"
+    assert (cache / "config_torso.rs").read_text(encoding="utf-8") == "config_torso.rs"
+    assert not (cache / "config_pico.rs").exists()
