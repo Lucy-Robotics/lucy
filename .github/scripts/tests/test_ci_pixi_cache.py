@@ -21,5 +21,5 @@ def test_only_dev_writes_the_pixi_caches():
 
 
 def test_dev_writes_the_cache_the_minimal_e2e_reads():
-    keys = {(name, options["environments"], options.get("pixi-version")) for name, options in pixi_steps()}
+    keys = {(name, options.get("environments"), options.get("pixi-version")) for name, options in pixi_steps()}
     assert ("ci.yml", "minimal-e2e", "v0.86.0") in keys
