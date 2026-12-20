@@ -13,7 +13,7 @@ class PipelinePaths:
     urdf_xacro: Path
     base_path: Path
     robot_root: Path
-    workspace_src: Path
+    workspace_src: Path | None
 
     @property
     def generated_dir(self) -> Path:
