@@ -61,7 +61,11 @@ def seed_config_dir(config_dir: Path, definition: Path, robot_package: str) -> b
         else {}
     )
     up_to_date = current.get("hash") == definition_id
-    if up_to_date and default.is_file():
+    if (
+        up_to_date
+        and default.is_file()
+        and default.read_text(encoding="utf-8") == preset
+    ):
         return False
 
     default.parent.mkdir(parents=True, exist_ok=True)

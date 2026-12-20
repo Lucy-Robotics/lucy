@@ -16,3 +16,11 @@ sts3215:
       stall_torque_nm: 2.94
       stall_current_a: 2.7
       no_load_current_a: 0.18
+      # From the SO-101 model of TheRobotStudio (Apache-2.0):
+      # https://github.com/TheRobotStudio/SO-ARM100/blob/main/Simulation/SO101/so101_new_calib.xml
+      dynamics:
+        damping: 0.60
+        friction: 0.052
+        armature: 0.028
+        stiffness: 998.22
+        velocity_gain: 2.731
