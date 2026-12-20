@@ -124,7 +124,16 @@ def run_flash_phase(
                 _run_command(
                     phase="flash",
                     board=board,
-                    cmd=["sudo", "picotool", "load", str(uf2), "-f", "--ser", serial],
+                    cmd=[
+                        "sudo",
+                        "-n",
+                        "picotool",
+                        "load",
+                        str(uf2),
+                        "-f",
+                        "--ser",
+                        serial,
+                    ],
                     cwd=paths.build_dir,
                     timeout_seconds=picotool_timeout_seconds,
                     feedback=feedback,
@@ -330,6 +339,13 @@ def _wait_for_usb_serial(serial_id: str, timeout_seconds: int) -> bool:
     return False
 
 
+SUDO_PASSWORD_MARKER = "a password is required"
+SUDO_PASSWORD_HINT = (
+    "picotool needs root and sudo asks for a password: unplug the board, "
+    "plug it back while holding BOOTSEL, then flash again"
+)
+
+
 def _run_command(
     *,
     phase: str,
@@ -343,6 +359,7 @@ def _run_command(
     process = subprocess.Popen(
         cmd,
         cwd=str(cwd),
+        stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -355,11 +372,13 @@ def _run_command(
     watchdog = threading.Timer(timeout_seconds, process.kill)
     watchdog.start()
     emitted = 0
+    needs_password = False
     try:
         for line in process.stdout:
             text = line.strip()
             if not text:
                 continue
+            needs_password = needs_password or SUDO_PASSWORD_MARKER in text
             if emitted < 200:
                 feedback(
                     phase=phase, progress=stream_progress, detail=text, board=board
@@ -373,6 +392,8 @@ def _run_command(
         raise TimeoutError(
             f"command timed out after {timeout_seconds}s: {' '.join(cmd)}"
         )
+    if needs_password:
+        raise RuntimeError(SUDO_PASSWORD_HINT)
     if return_code != 0:
         raise RuntimeError(f"command failed ({return_code}): {' '.join(cmd)}")
 

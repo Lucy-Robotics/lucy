@@ -56,7 +56,7 @@ def test_run_flash_phase_skips_board_without_serial(
     assert failed == []
     assert flashed == ["rp2040_right_arm"]
     assert len(calls) == 1
-    assert calls[0][:4] == ["sudo", "picotool", "load", str(uf2)]
+    assert calls[0][:5] == ["sudo", "-n", "picotool", "load", str(uf2)]
     assert "E6617C93E37A6629" in calls[0]
 
 
@@ -257,3 +257,36 @@ def test_run_flash_phase_waits_for_uptime_on_the_board_topic(
 
     assert (failed, flashed) == ([], ["rp2040_right_arm"])
     assert waited == [("/uptime_publisher", 5.0)]
+
+
+def test_a_sudo_password_prompt_fails_fast_with_the_bootsel_hint(tmp_path: Path):
+    fake_sudo = tmp_path / "sudo"
+    fake_sudo.write_text(
+        "#!/bin/sh\necho 'sudo: a password is required' >&2\nexit 1\n", "utf-8"
+    )
+    fake_sudo.chmod(0o755)
+    with pytest.raises(RuntimeError, match="BOOTSEL"):
+        pipeline_flash._run_command(
+            phase="flash",
+            board="rp2040_torso_head",
+            cmd=[str(fake_sudo), "-n", "picotool"],
+            cwd=tmp_path,
+            timeout_seconds=5,
+            feedback=lambda **_kwargs: None,
+        )
+
+
+def test_the_command_runner_gives_the_child_no_terminal_input(tmp_path: Path):
+    reader = tmp_path / "reader.sh"
+    reader.write_text("#!/bin/sh\nread line\necho done\n", "utf-8")
+    reader.chmod(0o755)
+    lines = []
+    pipeline_flash._run_command(
+        phase="flash",
+        board="b",
+        cmd=[str(reader)],
+        cwd=tmp_path,
+        timeout_seconds=5,
+        feedback=lambda **kwargs: lines.append(kwargs["detail"]),
+    )
+    assert lines == ["done"]

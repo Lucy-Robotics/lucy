@@ -6,13 +6,17 @@ from dataclasses import dataclass
 import getpass
 import os
 from pathlib import Path
+import shutil
 import string
+import subprocess
 import sys
 
 RP2040_USB_VID = 0x2E8A
 MEGA_USB_IDS = {(0x2341, 0x0042)}
 BOOTSEL_MARKER = "INFO_UF2.txt"
 BOOTSEL_MODEL = "RP2"
+BOOTSEL_LABEL = "RPI-RP2"
+MOUNT_TIMEOUT_S = 5
 
 KIND_RP2040_RUNNING = "rp2040_running"
 KIND_RP2040_BOOTSEL = "rp2040_bootsel"
@@ -45,7 +49,39 @@ def _mount_roots() -> list[Path]:
     ]
 
 
+def _is_mounted(device: Path) -> bool:
+    target = str(device.resolve())
+    try:
+        mounts = Path("/proc/mounts").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    return any(line.split(" ", 1)[0] == target for line in mounts.splitlines())
+
+
+def mount_bootsel_devices(
+    by_label: Path = Path("/dev/disk/by-label"),
+    run: Callable[..., object] = subprocess.run,
+    is_mounted: Callable[[Path], bool] = _is_mounted,
+    udisksctl: str | None = None,
+) -> None:
+    device = by_label / BOOTSEL_LABEL
+    tool = shutil.which("udisksctl") if udisksctl is None else udisksctl
+    if not tool or not device.exists() or is_mounted(device):
+        return
+    try:
+        run(
+            [tool, "mount", "--no-user-interaction", "-b", str(device.resolve())],
+            capture_output=True,
+            timeout=MOUNT_TIMEOUT_S,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return
+
+
 def find_bootsel_drives(roots: Iterable[Path] | None = None) -> list[Path]:
+    if roots is None and sys.platform.startswith("linux"):
+        mount_bootsel_devices()
     drives: list[Path] = []
     for root in roots if roots is not None else _mount_roots():
         candidates = [root] if (root / BOOTSEL_MARKER).is_file() else []

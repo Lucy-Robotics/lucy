@@ -80,7 +80,7 @@ def test_board_already_running_is_flashed_by_serial_with_picotool(
     _running(monkeypatch, [SERIAL])
     (failed, flashed), _ = _flash(tmp_path)
     assert flashed == ["rp2040_torso_head"]
-    assert commands[0][:3] == ["sudo", "picotool", "load"]
+    assert commands[0][:4] == ["sudo", "-n", "picotool", "load"]
     assert SERIAL in commands[0]
 
 
