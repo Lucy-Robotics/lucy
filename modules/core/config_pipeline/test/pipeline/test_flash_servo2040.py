@@ -84,6 +84,33 @@ def test_board_already_running_is_flashed_by_serial_with_picotool(
     assert SERIAL in commands[0]
 
 
+def test_a_servo2040_board_is_not_held_to_the_micro_ros_uptime_check(
+    setup, monkeypatch: pytest.MonkeyPatch
+):
+    tmp_path, _ = setup
+    _running(monkeypatch, [SERIAL])
+    waited: list[str] = []
+
+    def never_published(topic: str, timeout: float) -> bool:
+        waited.append(topic)
+        return False
+
+    failed, flashed = pipeline_flash.run_flash_phase(
+        data=_data(),
+        selected_boards=None,
+        boards_built_ok={"rp2040_torso_head"},
+        workspace_src=tmp_path,
+        picotool_timeout_seconds=30,
+        usb_wait_seconds=1,
+        uptime_wait_seconds=30,
+        wait_uptime=never_published,
+        feedback=lambda **_k: None,
+        log_error=lambda _m: None,
+    )
+    assert (failed, flashed) == ([], ["rp2040_torso_head"])
+    assert waited == []
+
+
 def test_no_board_found_fails_with_a_bootsel_hint(
     setup, monkeypatch: pytest.MonkeyPatch
 ):

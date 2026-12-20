@@ -155,7 +155,11 @@ def run_flash_phase(
             )
             if not _wait_for_usb_serial(serial, usb_wait_seconds):
                 raise TimeoutError(_serial_timeout_message(board, usb_wait_seconds))
-            if wait_uptime is not None and uptime_wait_seconds > 0:
+            if (
+                wait_uptime is not None
+                and uptime_wait_seconds > 0
+                and not is_servo2040_board(boards_entry)
+            ):
                 topic = _uptime_topic(boards_entry)
                 feedback(
                     phase="flash",

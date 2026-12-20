@@ -92,5 +92,7 @@ export function failSteps(steps: WorkflowStepSlice[]): WorkflowStepSlice[] {
         steps.findIndex((step) => step.status === 'running') >= 0
             ? steps.findIndex((step) => step.status === 'running')
             : steps.findIndex((step) => step.status === 'pending');
-    return steps.map((step, index) => (index === target ? { ...step, status: 'error', detail: 'Failed' } : step));
+    return steps.map((step, index) =>
+        index === target ? { ...step, status: 'error', detail: step.detail || 'Failed' } : step,
+    );
 }

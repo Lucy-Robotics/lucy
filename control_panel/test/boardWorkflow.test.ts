@@ -81,6 +81,21 @@ test('finishing completes every step except the skipped ones', () => {
     assert.equal(overallPercent(done), 100);
 });
 
+test('a failed step keeps the last message of the pipeline as its reason', () => {
+    const running = applyFeedback(
+        advanceTo(initialBoardSteps('flash'), 'generate'),
+        feedback('flash', 0.9, 'flash failed for rp2040_torso_head: boom'),
+    );
+    const failed = failSteps(running);
+    assert.equal(failed[4].status, 'error');
+    assert.equal(failed[4].detail, 'flash failed for rp2040_torso_head: boom');
+});
+
+test('a failed step with no message falls back to Failed', () => {
+    const failed = failSteps(advanceTo(initialBoardSteps('flash'), 'validate'));
+    assert.equal(failed[0].detail, 'Failed');
+});
+
 test('a failure marks the running step in error and keeps the earlier ones done', () => {
     const steps = failSteps(applyFeedback(advanceTo(initialBoardSteps('flash'), 'generate'), feedback('build', 0.2)));
     assert.deepEqual(statuses(steps), [
