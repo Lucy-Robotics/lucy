@@ -5,16 +5,63 @@
 
 from __future__ import annotations
 
-import json
 import math
-import subprocess
+import sys
 
 from lucy_calibration.rules.ticks import CENTRE_TICKS
 from lucy_calibration.rules.ticks import TICKS_PER_TURN
-from lucy_control_supervisor.bridges import bridge_executable
+import serial
+
+if sys.platform == "win32":
+    PORT_ERRORS: tuple[type[Exception], ...] = (OSError,)
+else:
+    import termios
+
+    PORT_ERRORS = (OSError, termios.error)
 
 USB_VID = 0x1A86
 USB_PID = 0x55D3
+BAUD_RATE = 1_000_000
+READ_TIMEOUT_S = 0.02
+
+BROADCAST_ID = 0xFE
+WRITE = 0x03
+SYNC_READ = 0x82
+REG_MIN_LIMIT = 0x09
+REG_MAX_LIMIT = 0x0B
+REG_HOMING_OFFSET = 0x1F
+REG_TORQUE_ENABLE = 0x28
+REG_PRESENT_POSITION = 0x38
+STATUS_LEN = 8
+ANGLE_SENSOR_ERROR = 0x02
+STORED_READ_TRIES = 3
+
+
+def checksum(body) -> int:
+    return ~sum(body) & 0xFF
+
+
+def frame(servo_id: int, instruction: int, params) -> bytes:
+    body = [servo_id, len(params) + 2, instruction, *params]
+    return bytes([0xFF, 0xFF, *body, checksum(body)])
+
+
+def sync_read_request(register: int, ids) -> bytes:
+    return frame(BROADCAST_ID, SYNC_READ, [register, 2, *ids])
+
+
+def parse_words(data: bytes, ids) -> dict[int, int]:
+    found = {}
+    i = data.find(b"\xff\xff")
+    while 0 <= i <= len(data) - STATUS_LEN:
+        packet = data[i : i + STATUS_LEN]
+        if packet[2] in ids and packet[3] == 4 and checksum(packet[2:7]) == packet[7]:
+            if not packet[4] & ANGLE_SENSOR_ERROR:
+                found[packet[2]] = packet[5] | packet[6] << 8
+            i = data.find(b"\xff\xff", i + STATUS_LEN)
+        else:
+            i = data.find(b"\xff\xff", i + 1)
+    return found
 
 
 def ticks_to_joint(ticks: float) -> float:
@@ -101,28 +148,49 @@ def find_leader(
 
 
 class LeaderArm:
-    def __init__(self, usb_serial: str) -> None:
-        self._firmware = subprocess.Popen(
-            [bridge_executable("host"), "--leader", usb_serial],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-        )
 
-    def _ask(self, request: bytes) -> dict:
-        self._firmware.stdin.write(request + b"\n")
-        self._firmware.stdin.flush()
-        answer = self._firmware.stdout.readline()
-        if not answer:
-            raise ConnectionError("its reader stopped")
-        return {int(i): value for i, value in json.loads(answer).items()}
+    def __init__(self, device: str, ids) -> None:
+        self._ids = list(ids)
+        self._port = serial.Serial(
+            device, BAUD_RATE, timeout=READ_TIMEOUT_S, exclusive=True
+        )
+        self._port.write(frame(BROADCAST_ID, WRITE, [REG_TORQUE_ENABLE, 0]))
+
+    def _read(self, register: int) -> dict[int, int]:
+        try:
+            self._port.reset_input_buffer()
+            self._port.write(sync_read_request(register, self._ids))
+            data = self._port.read(STATUS_LEN * len(self._ids))
+        except PORT_ERRORS as e:
+            raise serial.SerialException(str(e)) from e
+        return parse_words(data, self._ids)
+
+    def _read_stored(self, register: int) -> dict[int, int]:
+        found: dict[int, int] = {}
+        for _ in range(STORED_READ_TRIES):
+            found |= self._read(register)
+            if len(found) == len(self._ids):
+                break
+        return found
 
     def calibration(self) -> dict[int, tuple[int, int, int]]:
-        """Each servo's (homing offset, min, max), empty when one is not read."""
-        return {i: tuple(v) for i, v in self._ask(b"calibration").items()}
+        """Each servo's (homing offset, min, max); a servo not fully read is left out."""
+        stored = [
+            self._read_stored(register)
+            for register in (REG_HOMING_OFFSET, REG_MIN_LIMIT, REG_MAX_LIMIT)
+        ]
+        return {
+            i: tuple(values[i] for values in stored)
+            for i in self._ids
+            if all(i in values for values in stored)
+        }
 
     def read_ticks(self) -> dict[int, int]:
-        return self._ask(b"ticks")
+        raw = self._read(REG_PRESENT_POSITION)
+        return {i: -(v & 0x7FFF) if v & 0x8000 else v for i, v in raw.items()}
 
     def close(self) -> None:
-        self._firmware.kill()
-        self._firmware.communicate()
+        try:
+            self._port.close()
+        except (*PORT_ERRORS, serial.SerialException):
+            pass
