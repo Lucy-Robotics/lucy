@@ -154,13 +154,14 @@ You can pick the backend in the **Backend** section of the Lucy TUI (`lucy`). He
 | **Emulator**: no physics, no hardware needed | ✓ | ✓ | ✓ | ✓ |
 | **Hardware**: the real robot | ✓ | ✓ | ✓ | ✓ SO-101 |
 | **Gazebo**: physics simulation | ✓ | ✓ | ✗ | ✗ |
+| **MuJoCo**: physics simulation, with the same control chain as the real robot | not tested yet | ✓ | not tested yet | ✗ |
 
 ## Glossary
 
 | Term | Meaning |
 |------|---------|
 | **Joint** | One articulation of the robot. It is what you move in Lucy |
-| **Backend** | What executes the joint commands: emulator, Gazebo or hardware |
+| **Backend** | What executes the joint commands: emulator, Gazebo, MuJoCo or hardware |
 | **Module** | Anything you add or remove with `lucy add` and `lucy remove`: a backend, a robot or an addon |
 | **Addon** | A module that adds an optional feature, such as teleoperation, poses or cameras |
 | **Robot package** | The module that describes one robot: its model, motors and sensors |

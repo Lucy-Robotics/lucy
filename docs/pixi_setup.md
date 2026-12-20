@@ -63,6 +63,8 @@ Run in **separate terminals** (or use the Control Center, `python3 Lucy.py`). RO
 | Gazebo GUI | `pixi run gazebo` |
 | Gazebo headless | `pixi run gazebo-headless` |
 | Gazebo + RViz (`ros_gui` module) | `pixi run gazebo-rviz` |
+| MuJoCo, with its window (`mujoco` module) | `pixi run mujoco` |
+| MuJoCo headless | `pixi run mujoco-headless` |
 | RViz (`ros_gui` module) | `pixi run rviz` |
 | Control panel | `pixi run control-panel` |
 | rqt (`ros_gui` module) | `pixi run rqt` |
