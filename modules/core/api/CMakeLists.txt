@@ -15,6 +15,16 @@ endif()
 if(WIN32 AND DEFINED ENV{CONDA_PREFIX} AND EXISTS "$ENV{CONDA_PREFIX}/Library/bin/libclang.dll")
   list(APPEND cargo_env "LIBCLANG_PATH=$ENV{CONDA_PREFIX}/Library/bin")
 endif()
+if(LINUX AND DEFINED ENV{CONDA_PREFIX} AND EXISTS "$ENV{CONDA_PREFIX}/bin/gcc")
+  # conda-forge's libclang comes without clang's own headers (stdbool.h): bindgen takes GCC's.
+  set(gcc "$ENV{CONDA_PREFIX}/bin/gcc")
+  execute_process(COMMAND ${gcc} -print-file-name=include
+    OUTPUT_VARIABLE headers OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+  execute_process(COMMAND ${gcc} -print-sysroot
+    OUTPUT_VARIABLE sysroot OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+  list(APPEND cargo_env "LIBCLANG_PATH=$ENV{CONDA_PREFIX}/lib"
+    "BINDGEN_EXTRA_CLANG_ARGS=--sysroot=${sysroot} -isystem ${headers}")
+endif()
 find_program(CARGO_EXECUTABLE cargo HINTS ${hints})
 if(NOT CARGO_EXECUTABLE)
   message(FATAL_ERROR "lucy_api needs cargo: run 'pixi run rust-setup', then rebuild.")
