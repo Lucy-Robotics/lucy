@@ -26,8 +26,6 @@ kind = "module"
 module_type = "robot"
 
 # What a config change rebuilds: the config pipeline restarts this target, not robot@.
-# The infra only stays up once sim@ is split: lucy.launch.py also runs lucy_api and the
-# config pipeline today.
 [units."stack@"]
 type = "target"
 description = "Robot stack of a Gazebo instance: the simulation"
@@ -42,7 +40,7 @@ module_type = "robot"
 type = "service"
 description = "Gazebo + ros_gz bridge for one robot instance"
 exec = ["ros2", "launch", "lucy_bringup", "lucy.launch.py",
-        "backend:=gazebo", "headless:=true", "robot_package:=%a"]
+        "backend:=gazebo", "headless:=true", "web_ros_api:=false", "robot_package:=%a"]
 env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json", GZ_PARTITION = "%i" }
 requires = ["core.zenohd@%i"]
 after = ["core.zenohd@%i"]
