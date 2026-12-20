@@ -22,6 +22,7 @@ from dataset_recorder.dataset_folder import so_follower_features
 from dataset_recorder.errors import RecorderError
 from dataset_recorder.frames import decoded
 from dataset_recorder.frames import frames
+from dataset_recorder.live_robot import check_addon_enabled
 from dataset_recorder.live_robot import LiveRobot
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
 from lucy_config_generator.data_dir import lucy_data_dir
@@ -115,6 +116,7 @@ def record_episode(
 def run(args: argparse.Namespace) -> None:
     arm = active_arm(os.environ.get("LUCY_ROBOT_PACKAGE", "so_arm101_urdf"))
     api = f"ws://127.0.0.1:{os.environ.get('PORT_API') or 9180}"
+    check_addon_enabled(api)
     robot = LiveRobot(api, arm.command_topic, dict(args.camera))
     wait_until_ready(robot)
     shapes = {

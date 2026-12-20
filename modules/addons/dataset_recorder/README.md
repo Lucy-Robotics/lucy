@@ -17,8 +17,9 @@ Robot** on and move the arm any way you like: leader arm, sliders, hand tracking
 starts an episode, **Enter** again keeps it, `d` then **Enter** drops it, `q` quits. The same
 name adds episodes to the same dataset.
 
-`--camera` takes any `sensor_msgs/CompressedImage` topic, such as those of `video_stream`, and
-can be repeated. `--fps` is 30 by default.
+`--camera` is optional: without it, only the arm is recorded. It takes any
+`sensor_msgs/CompressedImage` topic, such as those of `video_stream`, and can be repeated.
+`--fps` is 30 by default.
 
 Datasets go to `~/.local/share/lucy/datasets/<name>` (`LUCY_DATA_DIR` moves it). Nothing is
 uploaded: the recorder runs LeRobot offline. To read one with LeRobot:
