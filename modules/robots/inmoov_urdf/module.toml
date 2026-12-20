@@ -16,6 +16,9 @@ after = ["hardware.control@%i"]
 restart = "on-failure"
 restart_sec = 2
 
+[units."bridge_rp2040_left_arm@".resources]
+exclusive = ["board:rp2040_left_arm"]
+
 [units."bridge_rp2040_right_arm@"]
 type = "service"
 description = "MCU bridge of the rp2040_right_arm board"
@@ -25,6 +28,9 @@ after = ["hardware.control@%i"]
 restart = "on-failure"
 restart_sec = 2
 
+[units."bridge_rp2040_right_arm@".resources]
+exclusive = ["board:rp2040_right_arm"]
+
 [units."bridge_rp2040_torso_head@"]
 type = "service"
 description = "MCU bridge of the rp2040_torso_head board"
@@ -33,6 +39,9 @@ env = { LUCY_SHM_DIR = "%t/%i/shm" }
 after = ["hardware.control@%i"]
 restart = "on-failure"
 restart_sec = 2
+
+[units."bridge_rp2040_torso_head@".resources]
+exclusive = ["board:rp2040_torso_head"]
 
 [units."bridges@"]
 type = "target"

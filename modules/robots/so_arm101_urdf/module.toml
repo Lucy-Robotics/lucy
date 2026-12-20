@@ -16,6 +16,9 @@ after = ["hardware.control@%i"]
 restart = "on-failure"
 restart_sec = 2
 
+[units."bridge_linux_so_arm@".resources]
+exclusive = ["board:linux_so_arm"]
+
 [units."robot@"]
 type = "target"
 description = "Real SO-ARM101: hardware stack and its host firmware"
