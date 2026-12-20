@@ -25,6 +25,7 @@ joint_state_broadcaster:
 left_arm_controller:
   ros__parameters:
     interpolate_from_desired_state: true
+    allow_partial_joints_goal: true
     allow_nonzero_velocity_at_trajectory_end: false
     joints:
       - left_a_joint
@@ -44,6 +45,7 @@ left_arm_torque_enable_controller:
 right_arm_controller:
   ros__parameters:
     interpolate_from_desired_state: true
+    allow_partial_joints_goal: true
     allow_nonzero_velocity_at_trajectory_end: false
     joints:
       - right_a_joint
@@ -61,6 +63,7 @@ right_arm_torque_enable_controller:
 torso_head_controller:
   ros__parameters:
     interpolate_from_desired_state: true
+    allow_partial_joints_goal: true
     allow_nonzero_velocity_at_trajectory_end: false
     joints:
       - left_shoulder_y_link_joint

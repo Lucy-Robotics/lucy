@@ -27,13 +27,14 @@ from rclpy.qos import QoSReliabilityPolicy
 from std_msgs.msg import Int32
 from std_msgs.msg import String
 
-from .link_health import arm_answering
+from .link_health import lost_by_joint
 from .power_monitor import extract_voltages
 from .power_monitor import load_min_volts
 from .power_monitor import supply_present
 from ..core.control_arbitration import blocked_reason
 from ..core.control_arbitration import decide_control
 from ..core.control_arbitration import decide_control_lock
+from ..core.link_tracker import LinkTracker
 
 HEARTBEAT_TOPIC = "/lucy/client_heartbeat"
 GOODBYE_TOPIC = "/lucy/client_goodbye"
@@ -86,6 +87,7 @@ class ClientRegistryNode(Node):
         self._bridge_clients: int | None = None
         self._servo_powered = True
         self._arm_answering = True
+        self._link_tracker = LinkTracker()
         self._blocked_reason = ""
         self._read_active_config = read_active_config
         self._min_volts: dict[str, float] = {}
@@ -204,7 +206,7 @@ class ClientRegistryNode(Node):
             self._min_volts = min_volts
 
     def _on_dynamic_joint_states(self, msg: DynamicJointState) -> None:
-        answering = arm_answering(msg)
+        answering = self._link_tracker.answering(lost_by_joint(msg))
         volts = extract_voltages(msg)
         with self._state_lock:
             if answering is not None:

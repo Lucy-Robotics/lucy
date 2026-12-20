@@ -3,8 +3,10 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Alert, Button, Card, Select, Slider, Space, Steps, Switch, Typography } from 'antd';
+import { ControlModeHandler } from '../../../Services/ros/handlers/ControlMode.handler.ts';
+import { ensureControl, releaseOwnControl } from './servoControl.ts';
 import { boardRows, actuatorNamed, type BoardInfo, type HardwareDoc } from './boardsModel.ts';
 import { DegreeField } from './DegreeField.tsx';
 import { commandServoAngle } from './servoJog.ts';
@@ -38,6 +40,8 @@ export const ServoSetupWizard: React.FC<Props> = ({ doc, board, onEdit }) => {
     const [saved, setSaved] = useState(false);
     const [preview, setPreview] = useState<number | null>(null);
 
+    useEffect(() => () => releaseOwnControl(ControlModeHandler.getInstance()), []);
+
     const row = rows.find((candidate) => candidate.id === rowId) ?? null;
     const blockers = row ? setupBlockers(doc, row.id) : [];
     const urdfJoint = row ? String(actuatorNamed(doc, row.id).urdf_joint ?? row.id) : '';
@@ -57,9 +61,14 @@ export const ServoSetupWizard: React.FC<Props> = ({ doc, board, onEdit }) => {
         setSaved(false);
     };
 
-    const moveTo = (target: number) => {
+    const moveTo = async (target: number) => {
         if (!setup) return;
         const goal = clampToWindow(target, setup);
+        const refusal = await ensureControl(ControlModeHandler.getInstance());
+        if (refusal) {
+            setMessage(refusal);
+            return;
+        }
         if (!commandServoAngle(urdfJoint, goal, jogDurationMs(setup.position, goal))) {
             setMessage(`${urdfJoint} is not driven by the running controllers: build, flash and reload first.`);
             return;
