@@ -5,6 +5,7 @@
 
 import React from 'react';
 import { Alert, Button, Card, InputNumber, Select, Space, Switch, Tag, Typography } from 'antd';
+import { EdgeShadowFrame } from '../../../Components/EdgeShadowFrame.tsx';
 import { choiceKey, connectedState, serialFor, supportedBoards, type DetectedBoard } from './detectedBoards.ts';
 import { BoardRowsTable } from './BoardRowsTable.tsx';
 import { BoardWorkflowProgress } from './BoardWorkflowProgress.tsx';
@@ -52,6 +53,7 @@ export const BoardCard: React.FC<Props> = ({ board, editor, sensorsView, detecte
     };
 
     return (
+        <EdgeShadowFrame>
         <Card title={board.id} style={{ marginBottom: 16 }}>
             <Space direction="vertical" size="middle" style={{ width: '100%' }}>
                 <Space wrap size="large">
@@ -138,5 +140,6 @@ export const BoardCard: React.FC<Props> = ({ board, editor, sensorsView, detecte
                 {editor.stage === 'failed' && <Alert type="error" showIcon message={editor.detail} />}
             </Space>
         </Card>
+        </EdgeShadowFrame>
     );
 };

@@ -1,0 +1,47 @@
+.edge-shadow-frame {
+    position: relative;
+}
+
+.edge-shadow-frame__sticky {
+    position: sticky;
+    height: 0;
+    z-index: 5;
+    pointer-events: none;
+}
+
+.edge-shadow-frame__sticky--top {
+    top: var(--edge-shadow-top, 0);
+}
+
+.edge-shadow-frame__sticky--bottom {
+    bottom: 0;
+}
+
+.edge-shadow-frame__shadow {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 36px;
+    opacity: 0;
+    transition: opacity 160ms ease;
+}
+
+.edge-shadow-frame__shadow[data-visible='true'] {
+    opacity: 1;
+}
+
+.edge-shadow-frame__shadow--top {
+    top: 0;
+    background: linear-gradient(to bottom, var(--color-main-deep) 0%, transparent 100%);
+}
+
+.edge-shadow-frame__shadow--bottom {
+    bottom: 0;
+    background: linear-gradient(to top, var(--color-main-deep) 0%, transparent 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .edge-shadow-frame__shadow {
+        transition: none;
+    }
+}

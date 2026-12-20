@@ -1,25 +1,31 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sameEdges, scrollEdges } from '../src/Components/scrollEdges.ts';
+import { hiddenEdges, sameEdges } from '../src/Components/scrollEdges.ts';
 
-test('at the very top only the bottom shadow shows', () => {
-    assert.deepEqual(scrollEdges(0, 400, 1000), { top: false, bottom: true });
+const view = { top: 60, bottom: 860 };
+
+test('a card fully inside the view shows no shadow', () => {
+    assert.deepEqual(hiddenEdges({ top: 100, bottom: 700 }, view), { top: false, bottom: false });
 });
 
-test('in the middle both shadows show', () => {
-    assert.deepEqual(scrollEdges(250, 400, 1000), { top: true, bottom: true });
+test('a card taller than the view below the fold shows only the bottom shadow', () => {
+    assert.deepEqual(hiddenEdges({ top: 100, bottom: 1500 }, view), { top: false, bottom: true });
 });
 
-test('at the very bottom only the top shadow shows', () => {
-    assert.deepEqual(scrollEdges(600, 400, 1000), { top: true, bottom: false });
+test('a card scrolled half out at the top shows only the top shadow', () => {
+    assert.deepEqual(hiddenEdges({ top: -400, bottom: 700 }, view), { top: true, bottom: false });
 });
 
-test('content that fits shows no shadow', () => {
-    assert.deepEqual(scrollEdges(0, 400, 400), { top: false, bottom: false });
+test('a card crossing both ends of the view shows both shadows', () => {
+    assert.deepEqual(hiddenEdges({ top: -400, bottom: 1500 }, view), { top: true, bottom: true });
 });
 
-test('a sub-pixel gap at an edge does not light the shadow', () => {
-    assert.deepEqual(scrollEdges(0.5, 400, 400.5), { top: false, bottom: false });
+test('the sticky header height counts as the top of the view', () => {
+    assert.deepEqual(hiddenEdges({ top: 40, bottom: 700 }, view), { top: true, bottom: false });
+});
+
+test('a sub-pixel overhang does not light the shadow', () => {
+    assert.deepEqual(hiddenEdges({ top: 59.5, bottom: 860.5 }, view), { top: false, bottom: false });
 });
 
 test('equal edges are recognised so the view does not re-render', () => {

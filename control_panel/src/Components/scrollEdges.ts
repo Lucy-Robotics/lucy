@@ -8,15 +8,34 @@ export interface ScrollEdges {
     bottom: boolean;
 }
 
+export interface Span {
+    top: number;
+    bottom: number;
+}
+
 const TOLERANCE_PX = 1;
 
-export function scrollEdges(scrollTop: number, clientHeight: number, scrollHeight: number): ScrollEdges {
+export function hiddenEdges(element: Span, view: Span): ScrollEdges {
     return {
-        top: scrollTop > TOLERANCE_PX,
-        bottom: scrollTop + clientHeight < scrollHeight - TOLERANCE_PX,
+        top: element.top < view.top - TOLERANCE_PX,
+        bottom: element.bottom > view.bottom + TOLERANCE_PX,
     };
 }
 
 export function sameEdges(a: ScrollEdges, b: ScrollEdges): boolean {
     return a.top === b.top && a.bottom === b.bottom;
+}
+
+export function scrollParent(element: HTMLElement): HTMLElement | null {
+    for (let node = element.parentElement; node; node = node.parentElement) {
+        const overflow = getComputedStyle(node).overflowY;
+        if (overflow === 'auto' || overflow === 'scroll') return node;
+    }
+    return null;
+}
+
+export function viewSpan(parent: HTMLElement | null, topOffset: number): Span {
+    if (!parent) return { top: topOffset, bottom: window.innerHeight };
+    const rect = parent.getBoundingClientRect();
+    return { top: rect.top + topOffset, bottom: rect.bottom };
 }

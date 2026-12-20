@@ -5,7 +5,6 @@
 
 import React, { useMemo } from 'react';
 import { Switch, Table } from 'antd';
-import { ScrollShadowBox } from '../../../Components/ScrollShadowBox.tsx';
 import './boardRowsTable.css';
 import {
     boardRows,
@@ -23,8 +22,6 @@ interface Props {
     disabled: boolean;
     onEdit: (next: HardwareDoc) => void;
 }
-
-const TABLE_MAX_HEIGHT = 'min(60vh, 520px)';
 
 const columnWidths = { id: '34%', servo: '12%', bus: '20%', slot: '20%', enabled: '14%' };
 
@@ -95,16 +92,14 @@ function BoardRowsTableView({ doc, board, disabled, onEdit }: Props) {
         [doc, board, disabled, onEdit],
     );
     return (
-        <ScrollShadowBox maxHeight={TABLE_MAX_HEIGHT} className="board-rows">
-            <Table
-                size="small"
-                pagination={false}
-                tableLayout="fixed"
-                rowKey="id"
-                columns={columns}
-                dataSource={rows}
-            />
-        </ScrollShadowBox>
+        <Table
+            size="small"
+            pagination={false}
+            tableLayout="fixed"
+            rowKey="id"
+            columns={columns}
+            dataSource={rows}
+        />
     );
 }
 
