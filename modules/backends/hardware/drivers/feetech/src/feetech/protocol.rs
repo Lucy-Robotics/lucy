@@ -81,11 +81,7 @@ fn compute_checksum(payload: &[u8]) -> u8 {
     !sum
 }
 
-/// Returns the servo's id and its error flags.
-fn read_status<S: SerialChannel>(
-    bus: &mut S,
-    params: &mut [u8],
-) -> Result<(u8, u8), FeetechBusError> {
+fn read_status<S: SerialChannel>(bus: &mut S, params: &mut [u8]) -> Result<u8, FeetechBusError> {
     const MAX_SKIPPED_BYTES: usize = 64;
 
     let mut skipped = 0usize;
@@ -134,33 +130,32 @@ fn read_status<S: SerialChannel>(
         }
 
         params.copy_from_slice(&body[1..len - 1]);
-        return Ok((id, body[0]));
+        return Ok(id);
     }
 }
 
 pub(super) fn read_replies<S: SerialChannel, const N: usize, const P: usize>(
     bus: &mut S,
     config: &FeetechBusConfig<N>,
-    mut apply: impl FnMut(usize, &[u8; P]),
+    apply: impl FnMut(usize, &[u8; P]),
 ) -> Result<(), FeetechBusError> {
     let mut seen = [false; N];
-    read_replies_tracked(bus, config, &mut seen, |i, _, params| apply(i, params))
+    read_replies_tracked(bus, config, &mut seen, apply)
 }
 
-/// Like [`read_replies`], but gives each reply's error flags too, and leaves in `seen` which
-/// servos answered, also on failure.
+/// Like [`read_replies`], but leaves in `seen` which servos answered, also on failure.
 pub(super) fn read_replies_tracked<S: SerialChannel, const N: usize, const P: usize>(
     bus: &mut S,
     config: &FeetechBusConfig<N>,
     seen: &mut [bool; N],
-    mut apply: impl FnMut(usize, u8, &[u8; P]),
+    mut apply: impl FnMut(usize, &[u8; P]),
 ) -> Result<(), FeetechBusError> {
     let mut params = [0u8; P];
     while seen.iter().any(|s| !s) {
-        let (id, error) = read_status(bus, &mut params)?;
+        let id = read_status(bus, &mut params)?;
         if let Some(i) = config.servos.iter().position(|cfg| cfg.id == id) {
             seen[i] = true;
-            apply(i, error, &params);
+            apply(i, &params);
         }
     }
     Ok(())

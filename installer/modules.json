@@ -355,8 +355,7 @@
       "requires": [
         "core",
         "feetech",
-        "hardware",
-        "serial"
+        "hardware"
       ],
       "when": {},
       "default": false,
@@ -769,8 +768,7 @@
       "description": "The arm follows a SO-101 leader arm, as in LeRobot.",
       "module_type": "addon",
       "requires": [
-        "core",
-        "host"
+        "core"
       ],
       "when": {},
       "default": false,

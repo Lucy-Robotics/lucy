@@ -10,16 +10,6 @@ pub(super) const REG_PRESENT_POSITION: u8 = 0x38;
 // Replies carry no register: only a 4-byte read can be taken for a position reply.
 pub(super) const POSITION_READ_LEN: u8 = 4;
 
-/// `Present_Position` is sign-magnitude with the sign in bit 15.
-fn decode_position(raw: u16) -> i16 {
-    let magnitude = (raw & 0x7FFF) as i16;
-    if raw & 0x8000 != 0 {
-        -magnitude
-    } else {
-        magnitude
-    }
-}
-
 impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
     pub fn read_temperature(
         &mut self,
@@ -169,24 +159,6 @@ impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
             .map_err(|_| FeetechBusError::CommunicationError)
     }
 
-    /// Signed position of each servo, `None` when silent or when its angle sensor fails.
-    pub fn read_ticks(&mut self, bus: &mut S) -> Result<[Option<i16>; N], FeetechBusError> {
-        const ANGLE_SENSOR_ERROR: u8 = 0x02;
-        let mut ticks = [None; N];
-        self.request_sync_read(bus, REG_PRESENT_POSITION, POSITION_READ_LEN)?;
-        let _ = read_replies_tracked(
-            bus,
-            self.config,
-            &mut [false; N],
-            |i, error, params: &[u8; 4]| {
-                if error & ANGLE_SENSOR_ERROR == 0 {
-                    ticks[i] = Some(decode_position(u16::from_le_bytes([params[0], params[1]])));
-                }
-            },
-        );
-        Ok(ticks)
-    }
-
     pub fn read_position(
         &mut self,
         bus: &mut S,
@@ -209,7 +181,7 @@ impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
         self.request_sync_read(bus, REG_PRESENT_POSITION, POSITION_READ_LEN)?;
 
         let servos = &self.config.servos;
-        read_replies_tracked(bus, self.config, seen, |i, _, params: &[u8; 4]| {
+        read_replies_tracked(bus, self.config, seen, |i, params: &[u8; 4]| {
             let cfg = &servos[i];
             state[i].position = map_range(
                 u16::from_le_bytes([params[0], params[1]]) as f32,
