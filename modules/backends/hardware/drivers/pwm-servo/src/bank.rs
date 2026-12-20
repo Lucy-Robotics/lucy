@@ -14,31 +14,55 @@ pub struct BankServo {
     pub config: PwmServoConfig,
 }
 
+pub trait BankEntry {
+    fn slot(&self) -> usize;
+    fn channel(&self) -> u8;
+    fn servo_config(&self) -> PwmServoConfig;
+}
+
+impl BankEntry for BankServo {
+    fn slot(&self) -> usize {
+        self.slot
+    }
+
+    fn channel(&self) -> u8 {
+        self.channel
+    }
+
+    fn servo_config(&self) -> PwmServoConfig {
+        PwmServoConfig {
+            amplitude: self.config.amplitude,
+            min_pulse: self.config.min_pulse,
+            max_pulse: self.config.max_pulse,
+        }
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum BankError {
     SlotOutOfRange { slot: usize },
     Bus,
 }
 
-pub struct PwmServoBank<B: PwmBus> {
+pub struct PwmServoBank<B: PwmBus, E: BankEntry + 'static = BankServo> {
     _bus: PhantomData<fn() -> B>,
-    servos: &'static [BankServo],
+    servos: &'static [E],
 }
 
-impl<B: PwmBus> PwmServoBank<B> {
-    pub fn new(servos: &'static [BankServo]) -> Self {
+impl<B: PwmBus, E: BankEntry + 'static> PwmServoBank<B, E> {
+    pub fn new(servos: &'static [E]) -> Self {
         Self {
             _bus: PhantomData,
             servos,
         }
     }
 
-    pub fn pulse_for(servo: &BankServo, command: &Command) -> u16 {
+    pub fn pulse_for(servo: &E, command: &Command) -> u16 {
         let position = command.position;
         if command.torque_enabled != TorqueStatus::Enabled || !position.is_finite() {
             return PULSE_OFF;
         }
-        let config = &servo.config;
+        let config = servo.servo_config();
         let angle = position.clamp(0.0, config.amplitude);
         let pulse = map_range(
             angle,
@@ -53,7 +77,7 @@ impl<B: PwmBus> PwmServoBank<B> {
     pub fn release_all(&mut self, bus: &mut B) -> Result<(), BankError> {
         let mut result = Ok(());
         for servo in self.servos {
-            if bus.set_pulse(servo.channel, PULSE_OFF).is_err() {
+            if bus.set_pulse(servo.channel(), PULSE_OFF).is_err() {
                 result = Err(BankError::Bus);
             }
         }
@@ -61,7 +85,7 @@ impl<B: PwmBus> PwmServoBank<B> {
     }
 }
 
-impl<B: PwmBus> ActuatorGroup for PwmServoBank<B> {
+impl<B: PwmBus, E: BankEntry + 'static> ActuatorGroup for PwmServoBank<B, E> {
     type Error = BankError;
     type Bus = B;
 
@@ -74,12 +98,12 @@ impl<B: PwmBus> ActuatorGroup for PwmServoBank<B> {
     ) -> Result<(), Self::Error> {
         let mut result = Ok(());
         for servo in self.servos {
-            let Some(cmd) = command.get(servo.slot) else {
+            let Some(cmd) = command.get(servo.slot()) else {
                 self.release_all(bus)?;
-                return Err(BankError::SlotOutOfRange { slot: servo.slot });
+                return Err(BankError::SlotOutOfRange { slot: servo.slot() });
             };
             let pulse = Self::pulse_for(servo, cmd);
-            if bus.set_pulse(servo.channel, pulse).is_err() {
+            if bus.set_pulse(servo.channel(), pulse).is_err() {
                 result = Err(BankError::Bus);
             }
         }
@@ -224,6 +248,45 @@ mod tests {
         let result = bank.update(0, &mut bus, &mut commands, &mut [State::default(); 2]);
         assert_eq!(result, Err(BankError::Bus));
         assert_eq!(bus.0[0], Some(2500));
+    }
+
+    struct Row {
+        slot: usize,
+        channel: u8,
+        amplitude: f32,
+    }
+
+    impl BankEntry for Row {
+        fn slot(&self) -> usize {
+            self.slot
+        }
+
+        fn channel(&self) -> u8 {
+            self.channel
+        }
+
+        fn servo_config(&self) -> PwmServoConfig {
+            PwmServoConfig {
+                amplitude: self.amplitude,
+                min_pulse: 1000,
+                max_pulse: 2000,
+            }
+        }
+    }
+
+    #[test]
+    fn a_table_of_any_entry_type_drives_the_bank() {
+        static ROWS: [Row; 1] = [Row {
+            slot: 1,
+            channel: 2,
+            amplitude: PI,
+        }];
+        let mut bank = PwmServoBank::<Pulses, Row>::new(&ROWS);
+        let mut bus = Pulses([None; 4]);
+        let mut commands = [command(0.0, false), command(PI / 2.0, true)];
+        let result = bank.update(0, &mut bus, &mut commands, &mut [State::default(); 2]);
+        assert_eq!(result, Ok(()));
+        assert_eq!(bus.0, [None, None, Some(1500), None]);
     }
 
     #[test]
