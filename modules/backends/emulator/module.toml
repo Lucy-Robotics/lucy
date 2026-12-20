@@ -14,7 +14,8 @@ description = "ros2_control_node on the emulator hardware interface"
 exec = ["ros2", "run", "controller_manager", "ros2_control_node", "--ros-args",
         "--params-file", "%t/%i/controllers.yaml", "-r", "~/robot_description:=/robot_description"]
 env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json" }
-after = ["core.rsp@%i"]
+requires = ["core.zenohd@%i"]
+after = ["core.zenohd@%i", "core.rsp@%i"]
 restart = "on-failure"
 restart_sec = 2
 
@@ -24,15 +25,26 @@ description = "Load and activate the controllers of controllers.yaml"
 exec = ["python", "-m", "lucy_config_generator.spawn_controllers", "%t/%i/controllers.yaml"]
 env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json" }
 requires = ["emulator.control@%i"]
-after = ["emulator.control@%i"]
+after = ["core.zenohd@%i", "emulator.control@%i"]
 
 [units."robot@"]
 type = "target"
 description = "Robot driven by its controllers, joints echo the command"
-requires = ["core.zenohd@%i", "emulator.urdf@%i", "core.rsp@%i", "emulator.control@%i", "emulator.controllers@%i"]
-wants = ["core.api@%i"]
+requires = ["core.zenohd@%i", "emulator.stack@%i"]
+wants = ["core.api@%i", "core.config@%i"]
 
 # The argument names the robot module (modules/robots/<arg>), expanded as %a.
 [units."robot@".arg]
+kind = "module"
+module_type = "robot"
+
+# What a config change rebuilds: the config pipeline restarts this target, not robot@,
+# so the infra (zenohd, lucy_api, config) stays up.
+[units."stack@"]
+type = "target"
+description = "Robot stack of an emulator instance: URDF, robot_state_publisher, ros2_control, controllers"
+requires = ["emulator.urdf@%i", "core.rsp@%i", "emulator.control@%i", "emulator.controllers@%i"]
+
+[units."stack@".arg]
 kind = "module"
 module_type = "robot"
