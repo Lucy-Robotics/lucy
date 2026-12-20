@@ -13,6 +13,7 @@ import shutil
 from dataset_recorder.arm import MOTORS
 from dataset_recorder.arm import ROBOT_TYPE
 from dataset_recorder.errors import RecorderError
+from lerobot.configs.video import DepthEncoderConfig
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
 from lerobot.utils.feature_utils import hw_to_dataset_features
 
@@ -54,6 +55,9 @@ class DatasetFolder:
         """Open the dataset to add one episode to, given back to keep() or drop()."""
         shutil.rmtree(self._next, ignore_errors=True)
         repo_id = f"local/{self._folder.name}"
+        # LeRobot checks this encoder without any depth camera, and its 12-bit default
+        # is missing from ARM Linux's x265.
+        depth_encoder = DepthEncoderConfig(pix_fmt="gray")
         if not self._folder.exists():
             return LeRobotDataset.create(
                 repo_id,
@@ -62,10 +66,14 @@ class DatasetFolder:
                 root=self._next,
                 robot_type=ROBOT_TYPE,
                 image_writer_threads=self._threads,
+                depth_encoder=depth_encoder,
             )
         _copy_dataset(self._folder, self._next)
         dataset = LeRobotDataset.resume(
-            repo_id, root=self._next, image_writer_threads=self._threads
+            repo_id,
+            root=self._next,
+            image_writer_threads=self._threads,
+            depth_encoder=depth_encoder,
         )
         self._check_same_recording(dataset)
         return dataset
