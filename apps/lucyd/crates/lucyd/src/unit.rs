@@ -68,6 +68,7 @@ pub struct UnitDef {
     pub before: Vec<UnitName>,
     pub restart: RestartPolicy,
     pub restart_sec: Duration,
+    pub relaunch: bool,
     pub stop_timeout: Duration,
     pub ready: Option<Readiness>,
     pub timer: Option<TimerDef>,
@@ -195,6 +196,11 @@ impl UnitDef {
             .map(|ready| readiness(ready, &expand).map_err(|message| invalid(&message)))
             .transpose()?;
         let resources = match (&spec.resources, name.instance.is_some()) {
+            (Some(resources), true) if resources.tcp_ports.unwrap_or(0) > 1 => {
+                return Err(invalid(
+                    "`resources.tcp_ports` allows at most 1 port per unit (`%p` is a single port)",
+                ));
+            }
             (Some(resources), true) => Resources {
                 tcp_ports: resources.tcp_ports.unwrap_or(0),
                 exclusive: expand_all(&resources.exclusive)?,
@@ -220,6 +226,7 @@ impl UnitDef {
             before: names(&spec.before)?,
             restart: spec.restart,
             restart_sec: seconds(spec.restart_sec, DEFAULT_RESTART_SEC),
+            relaunch: spec.relaunch.unwrap_or(true),
             stop_timeout: seconds(spec.stop_timeout, DEFAULT_STOP_TIMEOUT),
             ready,
             timer,

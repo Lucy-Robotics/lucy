@@ -1,5 +1,6 @@
 use std::io::Write;
 use std::net::TcpListener;
+use std::path::Path;
 use std::process::{Command, ExitCode};
 use std::time::Duration;
 
@@ -8,6 +9,8 @@ fn main() -> ExitCode {
     let argument = |index: usize| args.get(index).map(String::as_str).unwrap_or_default();
     match argument(0) {
         "exit" => return ExitCode::from(argument(1).parse::<u8>().unwrap_or(1)),
+        // Fails until the file exists: a oneshot that succeeds once a test allows it.
+        "exists" => return ExitCode::from(u8::from(!Path::new(argument(1)).exists())),
         "sleep" => {}
         "spawn-child" => {
             let mut child = Command::new(std::env::current_exe().expect("own path"))

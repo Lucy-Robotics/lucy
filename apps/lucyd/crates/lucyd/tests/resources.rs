@@ -268,3 +268,261 @@ async fn instances_command_reports_running_instances_with_ports() {
     assert!((21000..=21999).contains(&instances[0].ports[0].port));
     daemon.shutdown().await;
 }
+
+#[tokio::test]
+async fn two_units_of_one_instance_get_distinct_ports() {
+    let _guard = PORT_LOCK.lock().await;
+    let workspace = Workspace::with_module(&format!(
+        r#"
+[units."a@"]
+type = "service"
+exec = {a}
+ready = {{ tcp = "%p", timeout = 5 }}
+
+[units."a@".resources]
+tcp_ports = 1
+
+[units."b@"]
+type = "service"
+exec = {b}
+ready = {{ tcp = "%p", timeout = 5 }}
+
+[units."b@".resources]
+tcp_ports = 1
+
+[units."both@"]
+type = "target"
+requires = ["demo.a@%i", "demo.b@%i"]
+"#,
+        a = exec(&["listen", "%p"]),
+        b = exec(&["listen", "%p"]),
+    ));
+    let mut daemon = Daemon::start(&workspace).await;
+    daemon
+        .send(Command::Start {
+            unit: "demo.both@x".into(),
+            arg: None,
+        })
+        .await
+        .unwrap();
+    daemon.wait_for("demo.a@x", ActiveState::Active).await;
+    daemon.wait_for("demo.b@x", ActiveState::Active).await;
+    let a = daemon.detail("demo.a@x").await.exec[2].clone();
+    let b = daemon.detail("demo.b@x").await.exec[2].clone();
+    assert_ne!(a, b, "units of one instance must not share a port");
+    daemon.shutdown().await;
+}
+
+#[tokio::test]
+async fn template_asking_for_several_ports_is_refused() {
+    let _guard = PORT_LOCK.lock().await;
+    let workspace = Workspace::with_module(&format!(
+        r#"
+[units."greedy@"]
+type = "service"
+exec = {sleep}
+
+[units."greedy@".resources]
+tcp_ports = 2
+"#,
+        sleep = exec(&["sleep"]),
+    ));
+    let daemon = Daemon::start(&workspace).await;
+    let result = daemon
+        .send(Command::Start {
+            unit: "demo.greedy@x".into(),
+            arg: None,
+        })
+        .await;
+    assert!(result.is_err(), "tcp_ports = 2 must be refused: {result:?}");
+    daemon.shutdown().await;
+}
+
+#[cfg(unix)]
+mod stale_snapshot {
+    use super::*;
+    use std::os::unix::process::CommandExt;
+
+    fn foreign_group_leader() -> std::process::Child {
+        std::process::Command::new("sleep")
+            .arg("60")
+            .process_group(0)
+            .spawn()
+            .unwrap()
+    }
+
+    fn start_time(pid: u32) -> String {
+        let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap();
+        stat.rsplit_once(')')
+            .unwrap()
+            .1
+            .split_whitespace()
+            .nth(19)
+            .unwrap()
+            .to_string()
+    }
+
+    fn write_snapshot(
+        workspace: &Workspace,
+        pid: u32,
+        started: &str,
+        boot_id: &str,
+        relaunch: bool,
+    ) {
+        let runtime = lucyd_proto::address::runtime_dir(workspace.path());
+        std::fs::create_dir_all(&runtime).unwrap();
+        let snapshot = serde_json::json!([{
+            "instance": "arm", "arg": "x", "boot_id": boot_id, "relaunch": relaunch,
+            "units": [{ "name": "demo.serial@arm", "pid": pid, "started": started }]
+        }]);
+        std::fs::write(runtime.join("instances.json"), snapshot.to_string()).unwrap();
+    }
+
+    fn current_boot_id() -> String {
+        std::fs::read_to_string("/proc/sys/kernel/random/boot_id")
+            .unwrap()
+            .trim()
+            .to_string()
+    }
+
+    #[tokio::test]
+    async fn snapshot_from_another_boot_kills_nothing() {
+        let _guard = PORT_LOCK.lock().await;
+        let workspace = port_workspace();
+        let mut child = foreign_group_leader();
+        let pid = child.id();
+        write_snapshot(&workspace, pid, &start_time(pid), "other-boot", true);
+        let daemon = Daemon::start(&workspace).await;
+        assert!(
+            support::is_alive(pid),
+            "a pid from another boot must survive"
+        );
+        daemon.shutdown().await;
+        child.kill().unwrap();
+        let _ = child.wait();
+    }
+
+    #[tokio::test]
+    async fn reused_pid_is_not_killed() {
+        let _guard = PORT_LOCK.lock().await;
+        let workspace = port_workspace();
+        let mut child = foreign_group_leader();
+        let pid = child.id();
+        write_snapshot(&workspace, pid, "1", &current_boot_id(), true);
+        let daemon = Daemon::start(&workspace).await;
+        assert!(
+            support::is_alive(pid),
+            "a pid with another start time must survive"
+        );
+        daemon.shutdown().await;
+        child.kill().unwrap();
+        let _ = child.wait();
+    }
+
+    #[tokio::test]
+    async fn our_leftover_is_reaped_and_a_no_relaunch_instance_stays_stopped() {
+        let _guard = PORT_LOCK.lock().await;
+        let workspace = port_workspace();
+        let mut child = foreign_group_leader();
+        let pid = child.id();
+        write_snapshot(&workspace, pid, &start_time(pid), &current_boot_id(), false);
+        let daemon = Daemon::start(&workspace).await;
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while child.try_wait().unwrap().is_none() {
+            assert!(std::time::Instant::now() < deadline, "leftover not reaped");
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        let state = daemon.detail("demo.serial@arm").await.summary.state;
+        assert_eq!(
+            state,
+            ActiveState::Inactive,
+            "relaunch = false stays stopped"
+        );
+        daemon.shutdown().await;
+    }
+}
+
+#[tokio::test]
+async fn a_refused_start_leaves_no_argument_recorded() {
+    let _guard = PORT_LOCK.lock().await;
+    let workspace = Workspace::with_module(&format!(
+        r#"
+[units."held@"]
+type = "service"
+exec = {sleep}
+
+[units."held@".resources]
+exclusive = ["/dev/ttyUSB0"]
+
+[units."clash@"]
+type = "service"
+exec = {sleep}
+
+[units."clash@".resources]
+exclusive = ["/dev/ttyUSB0"]
+
+[units."show@"]
+type = "service"
+exec = {show}
+
+[units."ported@"]
+type = "service"
+exec = {ported}
+
+[units."ported@".resources]
+tcp_ports = 1
+exclusive = ["/dev/ttyUSB0"]
+"#,
+        sleep = exec(&["sleep"]),
+        show = exec(&["sleep", "%a"]),
+        ported = exec(&["sleep", "%a", "%p"]),
+    ));
+    let mut daemon = Daemon::start(&workspace).await;
+    daemon
+        .send(Command::Start {
+            unit: "demo.held@a".into(),
+            arg: None,
+        })
+        .await
+        .unwrap();
+    daemon.wait_for("demo.held@a", ActiveState::Active).await;
+    let before = daemon.detail("demo.show@b").await.exec;
+    assert_eq!(before[2], "b", "%a defaults to the instance: {before:?}");
+
+    // Refused on the exclusive resource, after the argument was already expanded.
+    let error = daemon
+        .send(Command::Start {
+            unit: "demo.clash@b".into(),
+            arg: Some("stale".into()),
+        })
+        .await
+        .unwrap_err();
+    assert!(error.contains("already held by instance `a`"), "{error}");
+
+    // Nothing of the refused start stays recorded.
+    let after = daemon.detail("demo.show@b").await.exec;
+    assert_eq!(after, before, "the refused argument must not leak");
+
+    // A refused port-holding unit leaves the instances report unchanged too.
+    let report = |reply| {
+        let lucyd_proto::Reply::Instances { instances } = reply else {
+            panic!("expected instances, got {reply:?}");
+        };
+        instances
+            .iter()
+            .map(|entry| (entry.instance.clone(), entry.ports.len()))
+            .collect::<Vec<_>>()
+    };
+    let instances = report(daemon.client.request(Command::Instances).await.unwrap());
+    let error = daemon
+        .send(Command::Start {
+            unit: "demo.ported@b".into(),
+            arg: Some("stale".into()),
+        })
+        .await
+        .unwrap_err();
+    assert!(error.contains("already held by instance `a`"), "{error}");
+    let again = report(daemon.client.request(Command::Instances).await.unwrap());
+    assert_eq!(again, instances, "no instance or port may appear");
+    daemon.shutdown().await;
+}

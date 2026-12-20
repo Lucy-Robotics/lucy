@@ -30,6 +30,7 @@ pub fn unit(name: &str, kind: UnitKind) -> UnitBuilder {
         before: vec![],
         restart: RestartPolicy::No,
         restart_sec: Duration::ZERO,
+        relaunch: true,
         stop_timeout: Duration::ZERO,
         ready: None,
         timer: None,
