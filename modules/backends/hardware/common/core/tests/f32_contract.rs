@@ -6,8 +6,8 @@ use firmware_core::utils::map_range;
 /// Mirrored by `kRustElementSize` in `lucy_ros2_control/test/test_shared_memory_channel.cpp`.
 #[test]
 fn shm_arrays_hold_four_byte_values() {
-    assert_eq!(ShmHeader::size_for(0), 192);
-    assert_eq!(ShmHeader::size_for(6), 192 + 10 * 6 * 4);
+    assert_eq!(ShmHeader::size_for(0), 192 + 9 * 4);
+    assert_eq!(ShmHeader::size_for(6), 192 + 10 * 6 * 4 + 9 * 4);
 }
 
 /// A held position must not drift: every Feetech tick has to survive tick -> rad -> tick in f32.

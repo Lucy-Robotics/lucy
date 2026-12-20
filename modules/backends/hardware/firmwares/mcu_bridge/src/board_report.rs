@@ -1,12 +1,25 @@
 use std::time::{Duration, Instant};
 
-use communication::{Body, Capabilities, Telemetry};
+use communication::{Body, Capabilities, SENSOR_INPUTS, Telemetry};
+use firmware_core::data::SHM_SENSOR_VALUES;
 
 const TELEMETRY_EVERY: Duration = Duration::from_secs(5);
 
 pub struct BoardReport {
     capabilities: Option<Capabilities>,
     last_telemetry: Option<Instant>,
+    latest: Option<Telemetry>,
+}
+
+const _: () = assert!(SHM_SENSOR_VALUES == SENSOR_INPUTS + 3);
+
+pub fn shm_values(telemetry: &Telemetry) -> [f32; SHM_SENSOR_VALUES] {
+    let mut values = [0.0; SHM_SENSOR_VALUES];
+    values[..SENSOR_INPUTS].copy_from_slice(&telemetry.sensors);
+    values[SENSOR_INPUTS] = telemetry.voltage;
+    values[SENSOR_INPUTS + 1] = telemetry.current;
+    values[SENSOR_INPUTS + 2] = telemetry.temperature;
+    values
 }
 
 impl BoardReport {
@@ -14,10 +27,18 @@ impl BoardReport {
         Self {
             capabilities: None,
             last_telemetry: None,
+            latest: None,
         }
     }
 
+    pub fn take_telemetry(&mut self) -> Option<Telemetry> {
+        self.latest.take()
+    }
+
     pub fn observe<const N: usize>(&mut self, body: &Body<N>, now: Instant) -> Option<String> {
+        if let Body::Telemetry(telemetry) = body {
+            self.latest = Some(*telemetry);
+        }
         match body {
             Body::Hello(capabilities) if self.capabilities != Some(*capabilities) => {
                 self.capabilities = Some(*capabilities);
@@ -118,6 +139,27 @@ mod tests {
                 .observe(&telemetry(6.2), start + Duration::from_secs(5))
                 .is_some()
         );
+    }
+
+    #[test]
+    fn the_latest_telemetry_is_kept_until_taken_even_when_not_logged() {
+        let mut report = BoardReport::new();
+        let start = Instant::now();
+        report.observe(&telemetry(6.0), start);
+        report.observe(&telemetry(6.5), start + Duration::from_secs(1));
+        assert_eq!(report.take_telemetry().unwrap().voltage, 6.5);
+        assert_eq!(report.take_telemetry(), None);
+    }
+
+    #[test]
+    fn the_shared_block_holds_the_inputs_then_voltage_current_and_temperature() {
+        let values = shm_values(&Telemetry {
+            sensors: [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+            voltage: 7.0,
+            current: 8.0,
+            temperature: 9.0,
+        });
+        assert_eq!(values, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0]);
     }
 
     #[test]

@@ -28,11 +28,13 @@
 #include <limits>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "hardware_interface/types/hardware_interface_type_values.hpp"
 #include "include/joint_config.hpp"
 #include "include/position_limit_clamp.hpp"
+#include "include/sensor_interfaces.hpp"
 
 namespace lucy_ros2_control
 {
@@ -90,7 +92,28 @@ hardware_interface::CallbackReturn LucySystemHardware::on_init(
   if (init_actuator_mappings() != hardware_interface::CallbackReturn::SUCCESS) {
     return hardware_interface::CallbackReturn::ERROR;
   }
+  if (init_sensors() != hardware_interface::CallbackReturn::SUCCESS) {
+    return hardware_interface::CallbackReturn::ERROR;
+  }
 
+  return hardware_interface::CallbackReturn::SUCCESS;
+}
+
+hardware_interface::CallbackReturn LucySystemHardware::init_sensors()
+{
+  hw_sensor_values_.fill(std::numeric_limits<double>::quiet_NaN());
+  for (const auto & sensor : info_.sensors) {
+    for (const auto & state_interface : sensor.state_interfaces) {
+      if (!sensor_value_index(state_interface.name)) {
+        RCLCPP_FATAL(
+          get_logger(),
+          "Sensor '%s' has an unknown state interface '%s' "
+          "(use input_0 to input_5, voltage, current or temperature)",
+          sensor.name.c_str(), state_interface.name.c_str());
+        return hardware_interface::CallbackReturn::ERROR;
+      }
+    }
+  }
   return hardware_interface::CallbackReturn::SUCCESS;
 }
 
@@ -198,6 +221,15 @@ std::vector<hardware_interface::StateInterface> LucySystemHardware::export_state
     state_interfaces.emplace_back(
       hardware_interface::StateInterface(
         info_.joints[i].name, hardware_interface::HW_IF_EFFORT, &hw_efforts_[i]));
+  }
+
+  for (const auto & sensor : info_.sensors) {
+    for (const auto & state_interface : sensor.state_interfaces) {
+      state_interfaces.emplace_back(
+        hardware_interface::StateInterface(
+          sensor.name, state_interface.name,
+          &hw_sensor_values_[*sensor_value_index(state_interface.name)]));
+    }
   }
 
   return state_interfaces;
@@ -352,6 +384,8 @@ hardware_interface::return_type LucySystemHardware::read(
   }
 
   auto access = SharedMemoryChannel::Access(shared_memory_channel_.value());
+  const auto sensors = std::as_const(*access).hw_sensors();
+  std::copy(sensors.begin(), sensors.end(), hw_sensor_values_.begin());
   for (const auto & m : mappings_) {
     const std::size_t i = m.joint_index;
     if (loopback_encoders_) {

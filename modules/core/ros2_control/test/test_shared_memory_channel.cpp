@@ -41,6 +41,8 @@ namespace
 /// Mirrors ``SHM_PAYLOAD_OFFSET`` / ``SHM_ARRAYS`` in the firmware ``modules/backends/hardware/common/core/src/data.rs``.
 constexpr std::size_t kRustPayloadOffset = 144;
 constexpr std::size_t kRustArrays = 10;
+/// ``SHM_SENSOR_VALUES``: floats of the board sensor block after the arrays.
+constexpr std::size_t kRustSensorValues = 9;
 /// ``size_of::<f32>()``: stride of the payload arrays.
 constexpr std::size_t kRustElementSize = 4;
 
@@ -121,6 +123,11 @@ TEST(ActuatorSharedStateLayout, ArrayCountMatchesFirmware)
   EXPECT_EQ(ActuatorSharedState::kArrays, kRustArrays);
 }
 
+TEST(ActuatorSharedStateLayout, SensorValueCountMatchesFirmware)
+{
+  EXPECT_EQ(ActuatorSharedState::kSensorValues, kRustSensorValues);
+}
+
 TEST(ActuatorSharedStateLayout, PayloadElementSizeMatchesFirmware)
 {
   EXPECT_EQ(sizeof(ActuatorSharedState::payload[0]), kRustElementSize);
@@ -138,10 +145,10 @@ TEST(ActuatorSharedStateLayout, HeaderOffsetsMatchFirmware)
 
 TEST(ActuatorSharedStateLayout, SizeForCoversAllArrays)
 {
-  // Rust: (SHM_PAYLOAD_OFFSET + 63) / 64 * 64 + SHM_ARRAYS * n * 4
+  // Rust: (SHM_PAYLOAD_OFFSET + 63) / 64 * 64 + (SHM_ARRAYS * n + SHM_SENSOR_VALUES) * 4
   for (std::size_t n : {0u, 1u, 6u, 32u}) {
-    const std::size_t rust_size =
-      (kRustPayloadOffset + 63) / 64 * 64 + kRustArrays * n * kRustElementSize;
+    const std::size_t floats = kRustArrays * n + kRustSensorValues;
+    const std::size_t rust_size = (kRustPayloadOffset + 63) / 64 * 64 + floats * kRustElementSize;
     EXPECT_EQ(ActuatorSharedState::size_for(n), rust_size) << "n=" << n;
     // The last array must end inside the segment.
     EXPECT_LE(raw_offset(kLoads, n, n), ActuatorSharedState::size_for(n)) << "n=" << n;
@@ -173,6 +180,15 @@ TEST_F(ActuatorSharedStateSpans, CurrentsAndLoadsSitAtSlots7And8)
   EXPECT_EQ(state_->hw_loads().data(), state_->payload + kLoads * kN);
   EXPECT_EQ(state_->hw_currents().size(), kN);
   EXPECT_EQ(state_->hw_loads().size(), kN);
+}
+
+TEST_F(ActuatorSharedStateSpans, SensorsFollowTheArraysAndEndInsideTheSegment)
+{
+  EXPECT_EQ(state_->hw_sensors().data(), state_->payload + kRustArrays * kN);
+  EXPECT_EQ(state_->hw_sensors().size(), kRustSensorValues);
+  const float * last = state_->hw_sensors().data() + kRustSensorValues;
+  const auto end = reinterpret_cast<const std::uint8_t *>(last);
+  EXPECT_LE(end - buffer_, static_cast<std::ptrdiff_t>(ActuatorSharedState::size_for(kN)));
 }
 
 TEST_F(ActuatorSharedStateSpans, VoltagesSitAtSlot9)
@@ -289,6 +305,38 @@ TEST_F(SharedMemoryChannelTest, FirmwareWritesAreVisibleThroughCurrentsAndLoads)
     EXPECT_FLOAT_EQ((*access).hw_efforts()[i], 10.0f + static_cast<float>(i));
     EXPECT_FLOAT_EQ((*access).hw_currents()[i], 0.25f * static_cast<float>(i + 1));
     EXPECT_FLOAT_EQ((*access).hw_loads()[i], -0.5f * static_cast<float>(i + 1));
+  }
+}
+
+TEST_F(SharedMemoryChannelTest, CreateMarksEverySensorValueUnreported)
+{
+  constexpr std::size_t kN = 3;
+  auto channel = SharedMemoryChannel::create(name_, kN);
+  ASSERT_TRUE(channel.has_value());
+
+  auto access = SharedMemoryChannel::Access(channel.value());
+  ASSERT_EQ((*access).hw_sensors().size(), kRustSensorValues);
+  for (const float value : (*access).hw_sensors()) {
+    EXPECT_TRUE(std::isnan(value));
+  }
+}
+
+TEST_F(SharedMemoryChannelTest, FirmwareSensorWritesAreVisibleAfterTheArrays)
+{
+  constexpr std::size_t kN = 3;
+  auto channel = SharedMemoryChannel::create(name_, kN);
+  ASSERT_TRUE(channel.has_value());
+
+  ExternalMapping ext(name_, ActuatorSharedState::size_for(kN));
+  ASSERT_TRUE(ext.ok());
+  const std::size_t sensors_offset = raw_offset(kRustArrays, kN, 0);
+  for (std::size_t i = 0; i < kRustSensorValues; ++i) {
+    ext.write(sensors_offset + i * kRustElementSize, 1.5f + static_cast<float>(i));
+  }
+
+  auto access = SharedMemoryChannel::Access(channel.value());
+  for (std::size_t i = 0; i < kRustSensorValues; ++i) {
+    EXPECT_FLOAT_EQ((*access).hw_sensors()[i], 1.5f + static_cast<float>(i));
   }
 }
 

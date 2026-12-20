@@ -35,6 +35,7 @@ struct ActuatorSharedState
   float payload[0];
 
   static constexpr std::size_t kArrays = 10;
+  static constexpr std::size_t kSensorValues = 9;
 
   std::span<float> hw_commands() {return {payload, max_actuators};}
   std::span<float> hw_velocities() {return {payload + max_actuators, max_actuators};}
@@ -46,6 +47,7 @@ struct ActuatorSharedState
   std::span<float> hw_currents() {return {payload + 7 * max_actuators, max_actuators};}
   std::span<float> hw_loads() {return {payload + 8 * max_actuators, max_actuators};}
   std::span<float> hw_voltages() {return {payload + 9 * max_actuators, max_actuators};}
+  std::span<float> hw_sensors() {return {payload + kArrays * max_actuators, kSensorValues};}
 
 
   std::span<const float> hw_commands() const {return {payload, max_actuators};}
@@ -82,10 +84,14 @@ struct ActuatorSharedState
   {
     return {payload + 9 * max_actuators, max_actuators};
   }
+  std::span<const float> hw_sensors() const
+  {
+    return {payload + kArrays * max_actuators, kSensorValues};
+  }
 
   static constexpr std::size_t size_for(std::size_t max_actuators)
   {
-    return sizeof(ActuatorSharedState) + kArrays * max_actuators * sizeof(float);
+    return sizeof(ActuatorSharedState) + (kArrays * max_actuators + kSensorValues) * sizeof(float);
   }
 };
 

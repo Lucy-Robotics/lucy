@@ -3,12 +3,12 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 mod board_report;
-use board_report::BoardReport;
+use board_report::{BoardReport, shm_values};
 
 use communication::{
     Body, Error as FrameError, Frame, FrameDecoder, JointCommands, JointStates, encode, frame_len,
 };
-use firmware_core::data::{LinkState, SharedTable};
+use firmware_core::data::{LinkState, SHM_SENSOR_VALUES, SharedTable};
 use host::shm::{Shm, node_name};
 use host::signal::{install_stop_handler, stop_requested};
 use host::usb_port::{ClearBuffer, UsbPort, UsbPortConfig};
@@ -91,6 +91,10 @@ fn write_states<const N: usize>(shm: &mut SharedTable, n: usize, states: &JointS
     shm.hw_currents_mut()[..n].copy_from_slice(&states.currents[..n]);
     shm.hw_loads_mut()[..n].copy_from_slice(&states.loads[..n]);
     shm.header().state_seq.fetch_add(1, Ordering::SeqCst);
+}
+
+fn write_sensors(shm: &mut SharedTable, values: [f32; SHM_SENSOR_VALUES]) {
+    shm.hw_sensors_mut().copy_from_slice(&values);
 }
 
 fn wait_reply<const N: usize>(
@@ -344,6 +348,11 @@ fn run<const N: usize>(
         }
 
         let linked = port.connected() && last_reply.is_some_and(|t| t.elapsed() < LINK_TIMEOUT);
+        if !linked {
+            write_sensors(&mut shm, [f32::NAN; SHM_SENSOR_VALUES]);
+        } else if let Some(telemetry) = report.take_telemetry() {
+            write_sensors(&mut shm, shm_values(&telemetry));
+        }
         shm.header().set_link_state(if linked {
             LinkState::Connected
         } else {

@@ -158,6 +158,13 @@ def test_slots_must_match_buses_when_given():
         validate_hardware_yaml(data)
 
 
+def _without_sensors(text):
+    import re
+
+    text = re.sub(r"\n?[ \t]*<sensor name=.*?</sensor>", "", text, flags=re.S)
+    return re.sub(r"\n[ \t]*- \w+_sensors(?=\n)", "", text)
+
+
 def test_bus_form_generates_the_same_ros2_control_as_physical_pins():
     from pathlib import Path
 
@@ -187,4 +194,4 @@ def test_bus_form_generates_the_same_ros2_control_as_physical_pins():
     targets = {"ros2_control", "controllers"}
     expected = generate_from_xacro_string_for_tests(pins, urdf, targets, None)
     got = generate_from_xacro_string_for_tests(buses, urdf, targets, None)
-    assert got == expected
+    assert {name: _without_sensors(text) for name, text in got.items()} == expected

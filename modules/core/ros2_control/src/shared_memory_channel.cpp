@@ -77,6 +77,7 @@ std::optional<SharedMemoryChannel> SharedMemoryChannel::create(
   std::fill_n(
     channel.actuators_state_->payload, ActuatorSharedState::kArrays * max_actuators, 0.0f);
   std::ranges::fill(channel.actuators_state_->hw_positions(), std::nanf(""));
+  std::ranges::fill(channel.actuators_state_->hw_sensors(), std::nanf(""));
   return channel;
 }
 

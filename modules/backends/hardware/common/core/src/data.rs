@@ -4,6 +4,7 @@ use portable_atomic::{AtomicU32, AtomicU64};
 
 pub const SHM_PAYLOAD_OFFSET: usize = 144;
 pub const SHM_ARRAYS: usize = 10;
+pub const SHM_SENSOR_VALUES: usize = 9;
 
 #[repr(C)]
 pub struct ShmHeader {
@@ -30,7 +31,8 @@ pub enum LinkState {
 
 impl ShmHeader {
     pub const fn size_for(max_actuators: usize) -> usize {
-        SHM_PAYLOAD_OFFSET.div_ceil(64) * 64 + SHM_ARRAYS * max_actuators * size_of::<f32>()
+        SHM_PAYLOAD_OFFSET.div_ceil(64) * 64
+            + (SHM_ARRAYS * max_actuators + SHM_SENSOR_VALUES) * size_of::<f32>()
     }
 
     pub fn beat(&self) {
@@ -145,5 +147,17 @@ impl SharedTable {
     }
     pub fn hw_voltages_mut(&mut self) -> &mut [f32] {
         self.slice_mut(9)
+    }
+
+    fn sensors_ptr(&self) -> *mut f32 {
+        self.array(SHM_ARRAYS)
+    }
+
+    pub fn hw_sensors(&self) -> &[f32] {
+        unsafe { core::slice::from_raw_parts(self.sensors_ptr(), SHM_SENSOR_VALUES) }
+    }
+
+    pub fn hw_sensors_mut(&mut self) -> &mut [f32] {
+        unsafe { core::slice::from_raw_parts_mut(self.sensors_ptr(), SHM_SENSOR_VALUES) }
     }
 }

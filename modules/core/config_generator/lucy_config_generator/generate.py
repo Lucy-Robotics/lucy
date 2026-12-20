@@ -209,6 +209,24 @@ def _actuator_joint_for_ros2(
     return row
 
 
+SENSOR_INTERFACES = [
+    *(f"input_{i}" for i in range(6)),
+    "voltage",
+    "current",
+    "temperature",
+]
+
+
+def board_sensor_name(board_id: str) -> str:
+    return f"{board_id}_sensors"
+
+
+def _board_sensor_names(data: dict[str, Any], board_ids: list[str]) -> list[str]:
+    return [
+        board_sensor_name(bid) for bid in board_ids if "buses" in data["boards"][bid]
+    ]
+
+
 def _ros2_control_blocks(
     data: dict[str, Any],
     board_ids: list[str],
@@ -221,15 +239,19 @@ def _ros2_control_blocks(
             _actuator_joint_for_ros2(a, urdf_limits, bdef["board_class"])
             for a in _actuators_for_board(data, bid, enabled_only=False)
         ]
-        blocks.append(
-            {
-                "board_id": bid,
-                "hardware_name": derive_ros2_hardware_name(bid),
-                "publisher_topic": bdef["topic_actuators"],
-                "node_name": derive_ros2_node_name(bid),
-                "joints": joints,
+        block = {
+            "board_id": bid,
+            "hardware_name": derive_ros2_hardware_name(bid),
+            "publisher_topic": bdef["topic_actuators"],
+            "node_name": derive_ros2_node_name(bid),
+            "joints": joints,
+        }
+        if "buses" in bdef:
+            block["sensor"] = {
+                "name": board_sensor_name(bid),
+                "interfaces": SENSOR_INTERFACES,
             }
-        )
+        blocks.append(block)
     return blocks
 
 
@@ -508,7 +530,7 @@ def render_controllers_yaml(
     return tpl.render(
         update_rate=update_rate,
         controllers=controllers,
-        extra_joints=extra_joints,
+        extra_joints=[*extra_joints, *_board_sensor_names(data, board_ids)],
     )
 
 

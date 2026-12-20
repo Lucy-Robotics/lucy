@@ -45,6 +45,13 @@
           <state_interface name="load" />
       </joint>
 {% endfor %}
+{% if block.sensor is defined %}
+      <sensor name="{{ block.sensor.name }}">
+{% for interface in block.sensor.interfaces %}
+          <state_interface name="{{ interface }}" />
+{% endfor %}
+      </sensor>
+{% endif %}
   </ros2_control>
 {% endfor %}
 

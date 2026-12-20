@@ -102,6 +102,7 @@ public:
 private:
   hardware_interface::CallbackReturn init_joint_limits();
   hardware_interface::CallbackReturn init_actuator_mappings();
+  hardware_interface::CallbackReturn init_sensors();
   /// Last SHM write of torque off, then release the channel (error / deactivate).
   void drop_torque_and_release_shm();
   /// Read the firmware liveness fields and log state changes (no-op in loopback).
@@ -136,6 +137,9 @@ private:
   std::vector<double> hw_loads_;
   std::vector<double> hw_voltages_;
   std::vector<double> hw_link_lost_;
+
+  /// Board sensor block of the shared memory, NaN until the firmware reports it.
+  std::array<double, ActuatorSharedState::kSensorValues> hw_sensor_values_{};
 
   /** Per-joint URDF limits from command_interface min/max (rad); ±inf when unset. */
   std::vector<double> joint_min_rad_;

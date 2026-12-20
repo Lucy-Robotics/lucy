@@ -163,6 +163,11 @@ if(BUILD_TESTING)
     )
     ament_target_dependencies(test_joint_config hardware_interface)
 
+    ament_add_gtest(test_sensor_interfaces test/test_sensor_interfaces.cpp)
+    target_include_directories(test_sensor_interfaces PRIVATE
+      ${PROJECT_SOURCE_DIR}/src/include
+    )
+
     # Shared-memory ABI with embed-rs: struct layout plus a real POSIX segment.
     ament_add_gtest(test_shared_memory_channel
       test/test_shared_memory_channel.cpp

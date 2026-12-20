@@ -200,7 +200,8 @@ protected:
   /// on_init + export + on_configure. Returns false on any failure.
   bool bring_up(
     std::vector<ComponentInfo> joints,
-    std::unordered_map<std::string, std::string> extra_params = {})
+    std::unordered_map<std::string, std::string> extra_params = {},
+    std::vector<ComponentInfo> sensors = {})
   {
     hardware_interface::HardwareComponentInterfaceParams params;
     params.hardware_info.name = "LucyTestSystem";
@@ -208,6 +209,7 @@ protected:
     params.hardware_info.hardware_parameters = std::move(extra_params);
     params.hardware_info.hardware_parameters["node_name"] = node_name_;
     params.hardware_info.joints = std::move(joints);
+    params.hardware_info.sensors = std::move(sensors);
     joint_count_ = params.hardware_info.joints.size();
 
     if (system_.on_init(params) != CallbackReturn::SUCCESS) {
@@ -338,6 +340,65 @@ TEST_F(LucySystemStateTest, ReadCopiesCurrentAndLoadFromShm)
   EXPECT_FLOAT_EQ(value("j1", "current"), -1.3f);
   EXPECT_FLOAT_EQ(value("j0", "load"), 0.25f);
   EXPECT_FLOAT_EQ(value("j1", "load"), -0.75f);
+}
+
+/// Board sensor block exported as a ``<sensor>`` with the given state interfaces.
+ComponentInfo board_sensor(const std::vector<std::string> & interfaces)
+{
+  ComponentInfo sensor;
+  sensor.name = "board_sensors";
+  sensor.type = "sensor";
+  for (const auto & name : interfaces) {
+    sensor.state_interfaces.push_back(interface(name));
+  }
+  return sensor;
+}
+
+TEST_F(LucySystemStateTest, ASensorExportsOneStateInterfacePerDeclaredName)
+{
+  ASSERT_TRUE(
+    bring_up(
+      {actuated_joint("j0", 0)}, {},
+      {board_sensor({"input_0", "voltage", "current", "temperature"})}));
+  for (const auto & name : {"input_0", "voltage", "current", "temperature"}) {
+    EXPECT_NE(find("board_sensors", name), nullptr) << name;
+  }
+  EXPECT_EQ(find("board_sensors", "input_1"), nullptr);
+}
+
+TEST_F(LucySystemStateTest, ASensorReadsNaNUntilTheFirmwareReports)
+{
+  ASSERT_TRUE(bring_up({actuated_joint("j0", 0)}, {}, {board_sensor({"voltage", "input_2"})}));
+  ASSERT_EQ(do_read(), hardware_interface::return_type::OK);
+  EXPECT_TRUE(std::isnan(value("board_sensors", "voltage")));
+  EXPECT_TRUE(std::isnan(value("board_sensors", "input_2")));
+}
+
+TEST_F(LucySystemStateTest, ReadCopiesTheSensorBlockFromShm)
+{
+  ASSERT_TRUE(
+    bring_up(
+      {actuated_joint("j0", 0)}, {},
+      {board_sensor({"input_0", "input_5", "voltage", "current", "temperature"})}));
+  FirmwareMapping fw(shm_name_, joint_count_);
+  ASSERT_TRUE(fw.ok());
+
+  const float block[] = {0.5f, 1.0f, 1.5f, 2.0f, 2.5f, 3.0f, 6.25f, 0.75f, 31.5f};
+  std::copy(std::begin(block), std::end(block), (*fw).hw_sensors().begin());
+
+  ASSERT_EQ(do_read(), hardware_interface::return_type::OK);
+  EXPECT_FLOAT_EQ(value("board_sensors", "input_0"), 0.5f);
+  EXPECT_FLOAT_EQ(value("board_sensors", "input_5"), 3.0f);
+  EXPECT_FLOAT_EQ(value("board_sensors", "voltage"), 6.25f);
+  EXPECT_FLOAT_EQ(value("board_sensors", "current"), 0.75f);
+  EXPECT_FLOAT_EQ(value("board_sensors", "temperature"), 31.5f);
+}
+
+TEST_F(LucySystemStateTest, ASensorWithAnUnknownInterfaceFailsOnInit)
+{
+  LogCapture log;
+  EXPECT_FALSE(bring_up({actuated_joint("j0", 0)}, {}, {board_sensor({"input_7"})}));
+  EXPECT_GE(log.count(RCUTILS_LOG_SEVERITY_FATAL, "unknown state interface 'input_7'"), 1);
 }
 
 TEST_F(LucySystemStateTest, ReadKeepsTelemetryArraysSeparate)
