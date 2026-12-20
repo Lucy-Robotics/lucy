@@ -14,6 +14,15 @@ access = "subscribe"
 name = "/lucy/teleop_leader/enable"
 type = "std_srvs/srv/SetBool"
 
+[[api.service]]
+name = "/lucy_control/fast"
+type = "std_srvs/srv/SetBool"
+
+[[api.topic]]
+name = "/lucy_control/state"
+type = "std_msgs/msg/String"
+access = "subscribe"
+
 [[api.delegate]]
 name = "teleop_leader"
 targets = "/lucy/teleop_leader/targets"

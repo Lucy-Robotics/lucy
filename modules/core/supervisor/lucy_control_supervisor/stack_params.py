@@ -12,6 +12,7 @@ from lucy_config_generator.stack_inputs import config_dir_or_env
 from lucy_config_generator.stack_inputs import stack_inputs
 from lucy_control_supervisor.bridges import SIMULATED_BRIDGES
 from lucy_control_supervisor.calibration_status import uncalibrated_actuators
+from lucy_control_supervisor.control_rate import control_rate
 from lucy_control_supervisor.stack_config import _StackConfig
 
 
@@ -59,6 +60,7 @@ class StackParams:
             generated_xacro_args=inputs.xacro_args,
             package_root=package_root,
             source_yaml=source_yaml,
+            update_rate=control_rate(self._fast),
             bridge_when_uncalibrated=bool(
                 self.get_parameter("bridge_when_uncalibrated").value
             ),

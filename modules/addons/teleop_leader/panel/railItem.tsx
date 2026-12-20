@@ -49,6 +49,12 @@ export function followBlocker(status: LeaderStatus | null, isSending: boolean): 
     return null;
 }
 
+export function fastHint(isSending: boolean): string {
+    return isSending
+        ? 'Turn Control Robot off to change Fast: it restarts the control of the arm'
+        : 'Follows sooner: control at 100 Hz instead of 60, for about twice the processor use';
+}
+
 export const LEADER_CALIBRATE_COMMAND = 'lerobot-calibrate --teleop.type=so101_leader --teleop.port=<port> --teleop.id=<name>';
 
 export interface LeaderIssue {
