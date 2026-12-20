@@ -1,6 +1,7 @@
 use std::ffi::CString;
 use std::fs::{File, OpenOptions};
 use std::os::fd::FromRawFd;
+use std::os::unix::fs::MetadataExt;
 
 use firmware_core::data::{SharedTable, ShmHeader};
 
@@ -8,24 +9,47 @@ use super::Shm;
 
 pub(super) type Mapping = memmap2::MmapMut;
 
-fn open_segment(name: &str) -> Result<File, String> {
-    if super::is_file_path(name) {
-        return OpenOptions::new()
-            .read(true)
-            .write(true)
-            .open(name)
-            .map_err(|e| e.to_string());
+/// Device and inode of a segment. Both a file and a POSIX shm object get a new inode
+/// when lucy_ros2_control_hardware unlinks and recreates them; the old inode cannot be reused
+/// while a bridge still maps it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Identity {
+    dev: u64,
+    ino: u64,
+}
+
+fn identity(file: &File) -> Result<Identity, String> {
+    let meta = file.metadata().map_err(|e| e.to_string())?;
+    Ok(Identity {
+        dev: meta.dev(),
+        ino: meta.ino(),
+    })
+}
+
+/// Identity of the segment `name` names now: `None` once it is gone.
+pub(super) fn current_identity(name: &str) -> Result<Option<Identity>, String> {
+    match open_segment(name) {
+        Ok(file) => identity(&file).map(Some),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.to_string()),
     }
-    let c_name = CString::new(name).map_err(|e| e.to_string())?;
+}
+
+fn open_segment(name: &str) -> std::io::Result<File> {
+    if super::is_file_path(name) {
+        return OpenOptions::new().read(true).write(true).open(name);
+    }
+    let c_name = CString::new(name).map_err(std::io::Error::other)?;
     let fd = unsafe { libc::shm_open(c_name.as_ptr(), libc::O_RDWR, 0) };
     if fd == -1 {
-        return Err(std::io::Error::last_os_error().to_string());
+        return Err(std::io::Error::last_os_error());
     }
     Ok(unsafe { File::from_raw_fd(fd) })
 }
 
 pub(super) fn try_attach(name: &str) -> Result<Shm, String> {
-    let file = open_segment(name)?;
+    let file = open_segment(name).map_err(|e| e.to_string())?;
+    let identity = identity(&file)?;
 
     let len = file.metadata().map_err(|e| e.to_string())?.len() as usize;
     if len < size_of::<ShmHeader>() {
@@ -36,7 +60,11 @@ pub(super) fn try_attach(name: &str) -> Result<Shm, String> {
     let table =
         unsafe { SharedTable::from_raw(map.as_mut_ptr(), map.len()) }.map_err(str::to_string)?;
 
-    Ok(Shm { table, _map: map })
+    Ok(Shm {
+        table,
+        identity,
+        _map: map,
+    })
 }
 
 #[cfg(test)]

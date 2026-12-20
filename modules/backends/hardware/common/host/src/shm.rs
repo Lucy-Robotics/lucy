@@ -47,7 +47,11 @@ fn shm_name_with_override(
         return if cfg!(windows) {
             windows_name(node, dir)
         } else {
-            format!("{}/{}.shm", dir.trim_end_matches('/'), node.trim_start_matches('/'))
+            format!(
+                "{}/{}.shm",
+                dir.trim_end_matches('/'),
+                node.trim_start_matches('/')
+            )
         };
     }
     if let Some(name) = shm_override.filter(|s| !s.is_empty()) {
@@ -84,6 +88,7 @@ fn shm_name_in_domain(node: &str, domain: Option<&str>) -> String {
 
 pub struct Shm {
     table: SharedTable,
+    identity: Identity,
     _map: Mapping,
 }
 
@@ -106,9 +111,30 @@ pub struct ShmLink {
 
 impl ShmLink {
     pub fn new(node: &str) -> Self {
+        Self::at(shm_name(node))
+    }
+
+    /// Link to the segment `name` as `shm_name` gives it (a POSIX shm name or a file path).
+    pub fn at(name: impl Into<String>) -> Self {
         Self {
-            name: shm_name(node),
+            name: name.into(),
             last_error: String::new(),
+        }
+    }
+
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// True when `shm` is no longer the segment published under this link's name:
+    /// lucy_ros2_control_hardware unlinked it (clean stop) or unlinked and recreated it (restart,
+    /// crash recovery). Always false on Windows, where a mapping cannot be replaced while
+    /// the bridge holds it. An error other than "not found" keeps the segment.
+    pub fn superseded(&self, shm: &Shm) -> bool {
+        match current_identity(&self.name) {
+            Ok(Some(identity)) => identity != shm.identity,
+            Ok(None) => true,
+            Err(_) => false,
         }
     }
 
@@ -135,11 +161,11 @@ impl ShmLink {
 #[cfg(unix)]
 mod posix;
 #[cfg(unix)]
-use posix::{Mapping, try_attach};
+use posix::{Identity, Mapping, current_identity, try_attach};
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
-use windows::{Mapping, try_attach};
+use windows::{Identity, Mapping, current_identity, try_attach};
 
 impl Deref for Shm {
     type Target = SharedTable;
@@ -186,6 +212,22 @@ mod tests {
         assert!(link.try_attach().is_some());
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn an_unlinked_or_recreated_shm_object_is_superseded() {
+        let node = test_node("s");
+        let mut link = ShmLink::new(&node);
+        let segment = Segment::create(&shm_name(&node));
+        let shm = link.try_attach().unwrap();
+        assert!(!link.superseded(&shm));
+        drop(segment);
+        assert!(link.superseded(&shm), "unlinked");
+        let _segment = Segment::create(&shm_name(&node));
+        assert!(link.superseded(&shm), "recreated while still mapped");
+        let current = link.try_attach().unwrap();
+        assert!(!link.superseded(&current));
+    }
+
     // lucy_ros2_control_hardware's test_shared_memory_channel.cpp (LucyShmName) checks the same cases.
     #[test]
     fn name_carries_the_ros_domain() {
@@ -229,8 +271,14 @@ mod tests {
     fn shm_dir_gives_one_file_per_node() {
         let name = |node, dir| shm_name_with_override(node, Some("3"), Some("/x"), dir);
         assert_eq!(name("arm", Some("/run/so1/shm")), "/run/so1/shm/arm.shm");
-        assert_eq!(name("/head", Some("/run/so1/shm/")), "/run/so1/shm/head.shm");
-        assert_ne!(name("arm", Some("/run/so1/shm")), name("head", Some("/run/so1/shm")));
+        assert_eq!(
+            name("/head", Some("/run/so1/shm/")),
+            "/run/so1/shm/head.shm"
+        );
+        assert_ne!(
+            name("arm", Some("/run/so1/shm")),
+            name("head", Some("/run/so1/shm"))
+        );
     }
 
     // lucy_ros2_control_hardware's test_shared_memory_channel.cpp (LucyShmName::EmptyShmDirCountsAsUnset)
@@ -238,7 +286,10 @@ mod tests {
     #[test]
     fn empty_shm_dir_counts_as_unset() {
         // Empty means unset: the override applies again.
-        assert_eq!(shm_name_with_override("arm", Some("3"), Some("/x"), Some("")), "/x");
+        assert_eq!(
+            shm_name_with_override("arm", Some("3"), Some("/x"), Some("")),
+            "/x"
+        );
     }
 
     // lucy_ros2_control_hardware's test_shared_memory_channel.cpp
@@ -247,7 +298,10 @@ mod tests {
     fn windows_name_hashes_the_instance_dir() {
         let so1 = r"C:\Users\lucy\AppData\Local\Temp\lucy\so1\shm";
         assert_eq!(windows_name("arm", so1), "/arm.dir7d2967aa71e510a5");
-        assert_eq!(windows_name("/head", &format!("{so1}\\")), "/head.dir7d2967aa71e510a5");
+        assert_eq!(
+            windows_name("/head", &format!("{so1}\\")),
+            "/head.dir7d2967aa71e510a5"
+        );
         assert_eq!(
             windows_name("arm", r"C:\Users\lucy\AppData\Local\Temp\lucy\so2\shm"),
             "/arm.dir8fdf1f727c903cb4"
