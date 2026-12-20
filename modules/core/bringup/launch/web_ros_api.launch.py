@@ -62,7 +62,7 @@ ROSBRIDGE_ADDRESS = LaunchConfiguration(
 # Ports tried from rosbridge_port on: rosbridge_port .. rosbridge_port + span - 1.
 PORT_SEARCH_SPAN = 20
 # Kept in step with lucy.launch.py's own BACKENDS.
-BACKENDS = ("emulator", "gazebo", "hardware")
+BACKENDS = ("emulator", "gazebo", "mujoco", "hardware")
 CONFIG_GET_SERVICE = "/config/get"
 CONFIG_GET_WAIT_S = "120"
 
@@ -180,7 +180,7 @@ def generate_launch_description():
         # No default: neither the physical arm nor the simulated one is picked silently.
         choices=list(BACKENDS),
         description=(
-            "emulator/gazebo drive the calibration wizard's simulated arm; "
+            "emulator/gazebo/mujoco drive the calibration wizard's simulated arm; "
             "hardware drives the physical one"
         ),
     )

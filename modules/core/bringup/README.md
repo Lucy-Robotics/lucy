@@ -8,10 +8,10 @@ System launch files of Lucy (package `lucy_bringup`). The tmux helpers and the R
 
 | Argument | Default | Meaning |
 |----------|---------|---------|
-| **`backend`** | `emulator` | **`emulator`**: ros2_control on mock hardware (no robot, no simulator). **`gazebo`**: the robot package's **`gazebo.launch.py`**. **`hardware`**: the physical robot through the bridge its robot package names. |
+| **`backend`** | `emulator` | **`emulator`**: ros2_control on mock hardware (no robot, no simulator). **`gazebo`**: the robot package's **`gazebo.launch.py`**. **`mujoco`**: physics behind the same hardware interface as the real robot (**`lucy_mujoco`**, `lucy add mujoco`). **`hardware`**: the physical robot through the bridge its robot package names. |
 | *robot package* `bridge:` | *(none)* | Set in the robot package's **`config/control.launch.yaml`**, required for **`backend:=hardware`**; fork the package to drive the robot another way. **`linux`**: the host drives USB-serial servos (`lucy_host` from [modules/backends/hardware](../../backends/hardware/), one per ros2_control node, e.g. SO-ARM101). **`mcu_bridge`**: the host relays to the microcontroller boards of the active hardware YAML (`lucy_mcu_bridge`, one per board). **`lucy_control_supervisor`** starts them (resolved like `ros2 run`) and restarts them with the stack. |
 | **`rviz`** | `false` | RViz2 with the **`robot_package`** RViz config (sim time in **`backend:=gazebo`**). |
-| **`headless`** | `false` | **`backend:=gazebo`** only: server-only gz-sim with EGL rendering, cameras still work without an X server. |
+| **`headless`** | `false` | Simulators only, no window. Gazebo: server-only gz-sim with EGL rendering, cameras still work without an X server. |
 | **`domain_id`** | `$ROS_DOMAIN_ID`, else `0` | **`ROS_DOMAIN_ID`** (0-101) for every process of the launch. One domain per robot on a shared network; tools run beside it (`ros2 topic`, rqt, lucy-cli) need the same `ROS_DOMAIN_ID`. |
 | **`robot_package`** | sole installed robot package, else `inmoov_urdf` | **`control.launch.py`**, config paths, RViz config share |
 | **`config_dir`** | *(empty)* | Override hardware YAML dir for **lucy_config_pipeline** |

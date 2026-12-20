@@ -88,7 +88,8 @@ def _matches_orphan_signature(cmdline: str) -> bool:
     #     then fails to load its hardware plugins;
     #   a spawner holds $ROS_HOME/locks/ros2-control-controller-spawner.lock, and
     #     every later spawner gives up after 5 x 20s, leaving controllers
-    #     unconfigured with no controller ever activated.
+    #     unconfigured with no controller ever activated;
+    #   lucy_mujoco keeps writing servo readings over those of the next simulation.
     for marker in (
         "robot_state_publisher",
         "ros2_control_node",
@@ -96,6 +97,7 @@ def _matches_orphan_signature(cmdline: str) -> bool:
         "client_registry_node",
         "parameter_bridge",
         "control_supervisor_node",
+        "lucy_mujoco",
     ):
         if marker in cmdline:
             return True

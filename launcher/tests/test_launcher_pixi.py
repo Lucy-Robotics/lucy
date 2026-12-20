@@ -567,6 +567,7 @@ def test_orphan_signature_covers_latching_and_locking_nodes():
     from launcher.process import _matches_orphan_signature
 
     ws = str(REPO_ROOT)
+    assert _matches_orphan_signature(f"{ws}/install/lucy_mujoco/lib/lucy_mujoco/mujoco-bridge")
     assert _matches_orphan_signature(
         f"{ws}/.pixi/envs/default/lib/robot_state_publisher/robot_state_publisher --ros-args"
     )

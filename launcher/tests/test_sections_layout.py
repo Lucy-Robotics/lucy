@@ -100,11 +100,11 @@ def test_an_open_section_shows_no_summary(state):
 @pytest.mark.parametrize(
     "height, folded",
     [
-        (29, []),
-        (28, ["Options"]),
-        (25, ["Tools", "Options"]),
-        (22, ["Control Interfaces", "Tools", "Options"]),
-        (18, ["Robot", "Control Interfaces", "Tools", "Options"]),
+        (31, []),
+        (30, ["Options"]),
+        (27, ["Tools", "Options"]),
+        (24, ["Control Interfaces", "Tools", "Options"]),
+        (20, ["Robot", "Control Interfaces", "Tools", "Options"]),
         (14, TITLES),
     ],
 )
