@@ -51,7 +51,7 @@ def test_the_shipped_definition_renders_a_firmware_table_that_drives_nothing(exp
     assert "PcaBus { address: 0x40, frequency_hz: 50 }" in rendered
 
 
-def test_the_eyelids_and_the_other_expression_servos_sit_on_the_pca9685(expanded):
+def test_the_eyes_the_eyelids_and_the_other_expression_servos_sit_on_the_pca9685(expanded):
     on_pca = {
         a["id"]
         for a in expanded["actuators"]
@@ -63,8 +63,14 @@ def test_the_eyelids_and_the_other_expression_servos_sit_on_the_pca9685(expanded
         "head_eyelid_left_top",
         "head_eyelid_left_bottom",
     }
-    assert eyelids <= on_pca
-    assert len(on_pca) == 11
+    eyes = {
+        "head_eye_right_y",
+        "head_eye_right_x",
+        "head_eye_left_y",
+        "head_eye_left_x",
+    }
+    assert eyelids | eyes <= on_pca
+    assert len(on_pca) == 15
 
 
 def test_no_torso_servo_is_left_on_the_undrivable_pads_17_and_18(expanded):

@@ -51,7 +51,7 @@ actuators:
 
 `pixi run firmware-build-servo2040 <board_id>` generates the tables of that board from `active.yaml`, builds the rp2040 firmware with the `servo2040` feature and writes `firmwares/rp2040/target/lucy/<board_id>.uf2`. It never flashes: hold BOOTSEL while plugging the board in and copy the file to the `RPI-RP2` drive. The board's `serial_id` becomes its USB serial number, which `mcu-bridge` uses to tell the three boards apart.
 
-- The firmware drives internal pads 1 to 16 (GPIO 0 to 15) with hardware PWM. Pads 17 and 18 (GPIO 16 and 17) share PWM slices with pads 1 and 2 and are not driven yet, so no row uses them. On the torso board the 11 expression servos (eyelids, cheeks, lip, eyebrows, forehead) are on the PCA9685 `pca0`, channels 1 to 11 in the order of the old pins 17 to 27; check each against the wiring before enabling it.
+- The firmware drives internal pads 1 to 16 (GPIO 0 to 15) with hardware PWM. Pads 17 and 18 (GPIO 16 and 17) share PWM slices with pads 1 and 2 and are not driven yet, so no row uses them. On the torso board the 15 expression servos (eyelids, cheeks, lip, eyebrows, forehead, then the four eyes) are on the PCA9685 `pca0`, channels 1 to 15: 1 to 11 in the order of the old pins 17 to 27, then `head_eye_right_y`, `head_eye_right_x`, `head_eye_left_y`, `head_eye_left_x` on 12 to 15; check each against the wiring before enabling it.
 - At most one PCA9685 per board, on the Servo2040 I2C pins (GPIO 20 and 21). The chip is connected at runtime and retried every second; nothing is driven on it until it answers.
 - Servo positions are open loop: `joint_states` echo the commanded angle.
 - The board sends a hello frame every second (PWM channels, I2C channels, sensor inputs) and a telemetry frame every 100 ms (six sensor inputs in volts, supply voltage, current, core temperature). `mcu-bridge` prints them in its log, the hello on change and the telemetry every 5 s. The bridge also writes the latest telemetry into the board's shared memory (NaN while the board is silent), and the generated ros2_control block exports it as the sensor `<board_id>_sensors` with the state interfaces `input_0` to `input_5` (volts), `voltage`, `current` and `temperature`. `joint_state_broadcaster` publishes it on `/dynamic_joint_states`; the sensor names are in its `extra_joints`.
@@ -107,7 +107,7 @@ The seeded rest angle (`default` and `offset`) and `servo_type` of the torso, he
 | `head_rot` (9), `head_neck` (11) | 90° | `270` |
 | `head_neck_roll` (10) | 90° | `300` |
 | `head_jaw` (12) | 0° | `300` |
-| 4 eye servos (13 to 16) | 90° | `180` |
+| 4 eye servos (PCA9685 channels 12 to 15) | 90° | `180` |
 | expression servos (PCA9685 channels 1 to 11), except `head_upper_lip` | 90° | `180` |
 | `head_upper_lip` (21) | 0° | `180` |
 

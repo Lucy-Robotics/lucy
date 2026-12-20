@@ -453,7 +453,8 @@ actuators:
     urdf_joint: i02_head_right_eye_vertical_joint
     board: rp2040_torso_head
     virtual_pin: 8
-    physical_pin: 13
+    bus: pca0
+    channel: 12
     servo_type: '180'
     offset: 1.5708
     direction: 1
@@ -466,7 +467,8 @@ actuators:
     urdf_joint: i02_head_right_eye_horizontal_joint
     board: rp2040_torso_head
     virtual_pin: 9
-    physical_pin: 14
+    bus: pca0
+    channel: 13
     servo_type: '180'
     offset: 1.5708
     direction: 1
@@ -479,7 +481,8 @@ actuators:
     urdf_joint: i02_head_left_eye_vertical_joint
     board: rp2040_torso_head
     virtual_pin: 10
-    physical_pin: 15
+    bus: pca0
+    channel: 14
     servo_type: '180'
     offset: 1.5708
     direction: 1
@@ -492,7 +495,8 @@ actuators:
     urdf_joint: i02_head_left_eye_horizontal_joint
     board: rp2040_torso_head
     virtual_pin: 11
-    physical_pin: 16
+    bus: pca0
+    channel: 15
     servo_type: '180'
     offset: 1.5708
     direction: 1

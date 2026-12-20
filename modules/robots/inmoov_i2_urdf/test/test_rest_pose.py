@@ -49,7 +49,7 @@ REST_DEG_AND_TYPE = {
     "head_forehead_left": (90, "180"),
 }
 
-EXPRESSION_CHANNELS = range(1, 12)
+EXPRESSION_CHANNELS = range(1, 16)
 
 
 @pytest.fixture(scope="module")
