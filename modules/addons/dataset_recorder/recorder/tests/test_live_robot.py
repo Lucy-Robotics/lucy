@@ -105,6 +105,12 @@ def test_a_message_the_recorder_cannot_read_is_reported(api, robot):
         eventually(lambda: robot.missing() is None)
 
 
+def test_a_refusal_tells_to_install_the_addon(api, robot):
+    api.joints.send(json.dumps({"op": "status", "msg": "not open for subscribing"}))
+    with pytest.raises(RecorderError, match="lucy add dataset_recorder"):
+        eventually(lambda: robot.missing() is None)
+
+
 def test_the_recorder_never_publishes(api, robot):
     api.send("/lucy/active_client", {"data": "panel"})
     eventually(lambda: api.asked("subscribe", COMMANDS))

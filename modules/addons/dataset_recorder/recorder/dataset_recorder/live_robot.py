@@ -79,7 +79,10 @@ class LiveRobot:
         for text in socket:
             message = json.loads(text)
             if message["op"] == "status":
-                raise RecorderError(f"lucy_api: {message['msg']}")
+                raise RecorderError(
+                    f"lucy_api: {message['msg']}. "
+                    "Is the addon installed? lucy add dataset_recorder, then restart Lucy"
+                )
             topic, msg = message["topic"], message["msg"]
             if topic == MEASURED_TOPIC:
                 self.measured.add(dict(zip(msg["name"], msg["position"])))
