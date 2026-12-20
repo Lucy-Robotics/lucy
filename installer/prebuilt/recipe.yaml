@@ -23,6 +23,11 @@ build:
       - local_setup.*
       - _local_setup_util_*
       - share/colcon-core/**
+      - Library/.colcon_install_layout
+      - Library/setup.*
+      - Library/local_setup.*
+      - Library/_local_setup_util_*
+      - Library/share/colcon-core/**
 
 requirements:
   build:
@@ -75,10 +80,14 @@ requirements:
 tests:
   - package_contents:
       files:
-        - "**/lib/lucy_api/lucy-api*"
-        - "**/share/lucy/panel/index.html"
-        - "**/share/lucy/installer/modules.json"
-        - "**/share/lucy/.lucy/installed.json"
+        exists:
+          - "**/lib/lucy_api/lucy-api*"
+          - "**/share/lucy/panel/index.html"
+          - "**/share/lucy/installer/modules.json"
+          - "**/share/lucy/.lucy/installed.json"
+        not_exists:
+          - "**/local_setup.*"
+          - "**/share/colcon-core/**"
   - script:
       - ros2 launch lucy_bringup lucy.launch.py --show-args
 
