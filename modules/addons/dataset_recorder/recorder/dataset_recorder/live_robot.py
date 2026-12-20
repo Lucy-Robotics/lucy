@@ -10,6 +10,7 @@ from collections.abc import Callable
 from collections.abc import Mapping
 import json
 from threading import Thread
+from urllib.request import urlopen
 
 from dataset_recorder.errors import RecorderError
 from dataset_recorder.samples import Samples
@@ -19,6 +20,20 @@ from websockets.sync.client import connect
 
 MEASURED_TOPIC = "/joint_states"
 CONTROL_TOPIC = "/lucy/active_client"
+
+
+def check_addon_enabled(api: str) -> None:
+    """Say at once what lucy_api would only refuse when a client takes control."""
+    url = f"{api.replace('ws://', 'http://', 1)}/routes"
+    try:
+        with urlopen(url, timeout=5) as answer:
+            topics = json.load(answer)["topic"]
+    except OSError:
+        raise RecorderError(f"start Lucy first, no answer at {url}") from None
+    if not any(topic["module"] == "dataset_recorder" for topic in topics):
+        raise RecorderError(
+            "Lucy runs without this addon: lucy add dataset_recorder, then restart Lucy"
+        )
 
 
 class LiveRobot:
@@ -79,10 +94,7 @@ class LiveRobot:
         for text in socket:
             message = json.loads(text)
             if message["op"] == "status":
-                raise RecorderError(
-                    f"lucy_api: {message['msg']}. "
-                    "Is the addon installed? lucy add dataset_recorder, then restart Lucy"
-                )
+                raise RecorderError(f"lucy_api: {message['msg']}")
             topic, msg = message["topic"], message["msg"]
             if topic == MEASURED_TOPIC:
                 self.measured.add(dict(zip(msg["name"], msg["position"])))

@@ -78,6 +78,26 @@ def test_kept_episodes_are_read_back_by_lerobot(path):
     assert float(last["observation.images.front"].mean()) * 255 == pytest.approx(200, 3)
 
 
+def test_an_arm_is_recorded_without_any_camera(path):
+    for value in (10, 200):
+        folder = DatasetFolder(path, so_follower_features({}), FPS)
+        dataset = folder.start_episode()
+        joints = np.full(len(MOTORS), value, np.float32)
+        dataset.add_frame(
+            {"observation.state": joints, "action": joints, "task": "wave"}
+        )
+        folder.keep(dataset)
+    dataset = load(path)
+    assert (dataset.num_episodes, dataset.meta.camera_keys) == (2, [])
+    assert dataset[1]["action"].tolist() == [200.0] * len(MOTORS)
+
+
+def test_an_empty_folder_is_a_new_dataset(path):
+    path.mkdir()
+    record(path, 10)
+    assert load(path).num_episodes == 1
+
+
 def test_a_new_episode_never_rewrites_the_finished_files(path):
     # An episode being recorded shares them with the dataset through hard links.
     record(path, 10)

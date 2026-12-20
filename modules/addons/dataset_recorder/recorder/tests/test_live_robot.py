@@ -2,11 +2,13 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
+from http import HTTPStatus
 import json
 from threading import Thread
 import time
 
 from dataset_recorder.errors import RecorderError
+from dataset_recorder.live_robot import check_addon_enabled
 from dataset_recorder.live_robot import LiveRobot
 import pytest
 from websockets.sync.server import serve
@@ -21,9 +23,15 @@ class FakeApi:
         self.received = []
         self.acknowledged = 0
         self.joints = None
-        self._server = serve(self._serve, "127.0.0.1", 0)
+        self.modules = ["core"]
+        self._server = serve(self._serve, "127.0.0.1", 0, process_request=self._routes)
         self.url = f"ws://127.0.0.1:{self._server.socket.getsockname()[1]}"
         Thread(target=self._server.serve_forever, daemon=True).start()
+
+    def _routes(self, socket, request):
+        if request.path == "/routes":
+            topics = [{"module": module} for module in self.modules]
+            return socket.respond(HTTPStatus.OK, json.dumps({"topic": topics}))
 
     def _serve(self, socket):
         if socket.request.path.startswith("/stream/video"):
@@ -105,9 +113,16 @@ def test_a_message_the_recorder_cannot_read_is_reported(api, robot):
         eventually(lambda: robot.missing() is None)
 
 
-def test_a_refusal_tells_to_install_the_addon(api, robot):
-    api.joints.send(json.dumps({"op": "status", "msg": "not open for subscribing"}))
+def test_a_lucy_without_the_addon_is_refused_before_recording(api):
     with pytest.raises(RecorderError, match="lucy add dataset_recorder"):
+        check_addon_enabled(api.url)
+    api.modules.append("dataset_recorder")
+    check_addon_enabled(api.url)
+
+
+def test_a_refusal_by_lucy_is_reported(api, robot):
+    api.joints.send(json.dumps({"op": "status", "msg": "not open for subscribing"}))
+    with pytest.raises(RecorderError, match="not open for subscribing"):
         eventually(lambda: robot.missing() is None)
 
 
@@ -129,6 +144,8 @@ def test_a_lost_connection_is_reported(api, robot):
 
 
 def test_a_stack_that_is_not_started_is_reported():
+    with pytest.raises(RecorderError, match="start Lucy first"):
+        check_addon_enabled("ws://127.0.0.1:9429")
     robot = LiveRobot("ws://127.0.0.1:9429", COMMANDS, {})
     with pytest.raises(RecorderError, match="start Lucy first"):
         eventually(lambda: robot.missing() is None)
