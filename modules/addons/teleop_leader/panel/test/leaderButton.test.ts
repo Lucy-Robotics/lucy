@@ -65,7 +65,7 @@ test('Fast can be switched only with Control Robot off, and says why', async () 
     const shown = await render(header(true));
     const toggle = () => shown.container.querySelector<HTMLButtonElement>('.tui-toggle button')!;
     assert.equal(toggle().disabled, true);
-    assert.match(fastHint(true, false), /Turn Control Robot off/);
+    assert.match(fastHint(true, false), /Release control/);
     await shown.rerender(header(false));
     toggle().click();
     assert.deepEqual(asked, [true]);

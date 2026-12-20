@@ -52,7 +52,7 @@ export function followBlocker(status: LeaderStatus | null, isSending: boolean): 
 export function fastHint(isSending: boolean, switching: boolean): string {
     if (switching) return 'Restarting the control of the arm';
     return isSending
-        ? 'Turn Control Robot off to change Fast: it restarts the control of the arm'
+        ? 'Release control before updating Fast mode.'
         : 'Follows sooner: control at 100 Hz instead of 60, for about twice the processor use';
 }
 
