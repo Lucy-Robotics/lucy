@@ -36,3 +36,23 @@ def test_the_setup_fails_when_cargo_does_not_run_afterwards(monkeypatch):
     monkeypatch.setattr(rust_toolchain, "setup_host_toolchain", lambda: None)
     monkeypatch.setattr(rust_toolchain.shutil, "which", lambda _name: None)
     assert rust_toolchain.main() == 1
+
+
+def test_a_rustup_outside_the_env_does_not_skip_the_env_install(monkeypatch, tmp_path):
+    cargo_home = tmp_path / "cargo"
+    cargo_home.mkdir()
+    cargo_bin = cargo_home / "bin"
+    monkeypatch.setenv("CARGO_HOME", str(cargo_home))
+    monkeypatch.setattr(rust_toolchain, "is_windows", lambda: False)
+    monkeypatch.setattr(rust_toolchain.shutil, "which", lambda _: "/home/u/.cargo/bin/rustup")
+    monkeypatch.setattr(rust_toolchain, "download", lambda _url, dest: dest.write_bytes(b""))
+    installers = []
+
+    def run(args, **_):
+        installers.append(args[0])
+        cargo_bin.mkdir()
+        (cargo_bin / "rustup").touch()
+
+    monkeypatch.setattr(rust_toolchain.subprocess, "run", run)
+    rust_toolchain.install_rustup(cargo_bin)
+    assert installers == [str(cargo_home / "rustup-init")]
