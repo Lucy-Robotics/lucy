@@ -21,6 +21,7 @@ Its knob follows the computer's gamepad and the keyboard too, gray until the dea
 With Keyboard drive on, W or Up and S or Down drive, A or Left and D or Right steer, and Space stops; keys typed in a text field are ignored.
 The gamepad on the car wins while its deadman is held, otherwise the panel does.
 A source silent for 0.2 s is ignored and stops the car, so a frozen tab or a dropped Wi-Fi link stops it too.
+When the link comes back, the inputs it held back for over 0.2 s count as the deadman released: the car never replays them.
 The panel sends one released message when the tab is hidden, the window loses focus or the computer's gamepad disconnects.
 
 ## Actions

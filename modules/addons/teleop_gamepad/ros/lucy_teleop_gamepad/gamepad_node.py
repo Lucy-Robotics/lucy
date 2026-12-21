@@ -26,6 +26,7 @@ from lucy_teleop_gamepad.joy_sources import CAR
 from lucy_teleop_gamepad.joy_sources import JoySample
 from lucy_teleop_gamepad.joy_sources import lock_open
 from lucy_teleop_gamepad.joy_sources import PANEL
+from lucy_teleop_gamepad.joy_sources import PanelDelay
 from rcl_interfaces.msg import SetParametersResult
 import rclpy
 from rclpy.node import Node
@@ -74,15 +75,15 @@ class GamepadTeleop(Node):
         self._active_client: str | None = None
         self._samples: dict[str, JoySample] = {}
         self._source: str | None = None
+        self._panel_client = ""
+        self._panel_delay = PanelDelay()
         self._drive = self.create_publisher(AckermannDriveStamped, DRIVE_TOPIC, 1)
         self._drive_enable = self.create_publisher(Bool, DRIVE_ENABLE_TOPIC, 1)
         self._status = self.create_publisher(String, STATUS_TOPIC, LATCHED)
         self._navigation = self.create_client(SetBool, NAVIGATION_ENABLE_SERVICE)
         self.add_on_set_parameters_callback(self._on_set_parameters)
         self.create_subscription(Joy, JOY_TOPIC, lambda joy: self._on_joy(CAR, joy), 1)
-        self.create_subscription(
-            Joy, PANEL_JOY_TOPIC, lambda joy: self._on_joy(PANEL, joy), 1
-        )
+        self.create_subscription(Joy, PANEL_JOY_TOPIC, self._on_panel_joy, 1)
         self.create_timer(TICK_PERIOD, self._on_tick)
         self.create_subscription(
             String, ACTIVE_CLIENT_TOPIC, self._on_active_client, LATCHED
@@ -154,6 +155,9 @@ class GamepadTeleop(Node):
 
     def _on_active_client(self, message: String) -> None:
         previous, self._active_client = self._active_client, message.data
+        if message.data and message.data != self._panel_client:
+            self._panel_client = message.data
+            self._panel_delay = PanelDelay()  # another page, another clock
         if self._session.enabled and should_disable(previous, message.data):
             self._disable()
 
@@ -172,6 +176,15 @@ class GamepadTeleop(Node):
         message.drive.speed = command.speed
         message.drive.steering_angle = command.steering_angle
         self._drive.publish(message)
+
+    def _on_panel_joy(self, joy: Joy) -> None:
+        sent = joy.header.stamp.sec + joy.header.stamp.nanosec / 1e9
+        deadman = self._session.controls.deadman
+        if self._panel_delay.late(time.monotonic(), sent) and deadman < len(
+            joy.buttons
+        ):
+            joy.buttons[deadman] = 0  # still read, so a late Stop press works
+        self._on_joy(PANEL, joy)
 
     def _on_joy(self, source: str, joy: Joy) -> None:
         now = time.monotonic()

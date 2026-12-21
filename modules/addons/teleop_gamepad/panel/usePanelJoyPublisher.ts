@@ -11,6 +11,12 @@ import { pacedSender } from './pacedSender.ts';
 
 export const PANEL_JOY_TOPIC = '/lucy/teleop_gamepad/panel_joy';
 
+/** This page's own clock: the node uses it to ignore inputs the network held back. */
+function pageStamp() {
+    const ms = performance.timeOrigin + performance.now();
+    return { stamp: { sec: Math.floor(ms / 1000), nanosec: Math.floor((ms % 1000) * 1e6) }, frame_id: '' };
+}
+
 /** Publishes `joy` as soon as it changes and at 20 Hz while it is not null, then `released` once. */
 export function usePanelJoyPublisher(joy: JoyState | null, released: JoyState) {
     const latest = useRef({ joy, released });
@@ -28,7 +34,7 @@ export function usePanelJoyPublisher(joy: JoyState | null, released: JoyState) {
             if (topic?.ros !== ros) {
                 topic = { ros, topic: new ROSLIB.Topic({ ros, name: PANEL_JOY_TOPIC, messageType: 'sensor_msgs/msg/Joy' }) };
             }
-            topic.topic.publish(new ROSLIB.Message(message));
+            topic.topic.publish(new ROSLIB.Message({ header: pageStamp(), ...message }));
         };
         const paced = pacedSender(() => latest.current.joy && send(latest.current.joy));
         sender.current = paced;
