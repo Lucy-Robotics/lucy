@@ -25,6 +25,10 @@ Lucy is open-source software to control any robot. It works the same on real har
   <img src="docs/assets/demo.webp" width="98%" alt="The Lucy Control Panel and the real SO-ARM101 making the same moves and lifting a bottle">
 </p>
 
+https://github.com/user-attachments/assets/a7cb1e65-c0ba-431a-a6b3-37f91bcdda96
+
+https://github.com/user-attachments/assets/a1cfa65e-6809-40c4-893b-aeb635ba25e3
+
 Lucy is built on ROS 2 Jazzy, installed with [Pixi](https://pixi.prefix.dev/) and [RoboStack](https://robostack.github.io/).
 
 ## Quickstart
