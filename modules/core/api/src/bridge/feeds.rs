@@ -1,17 +1,18 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Weak};
+use std::time::{Duration, Instant};
 
+use axum::extract::ws::Utf8Bytes;
 use futures_util::{Stream, StreamExt};
 use r2r::qos::{DurabilityPolicy, ReliabilityPolicy};
-use tokio::sync::{Mutex, broadcast};
+use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 
 use super::convert;
+use super::outbox::TopicSender;
 use super::protocol::QosRequest;
 use super::qos;
 use crate::ros_node::{NODE_GONE, NodeHandle};
-
-const BACKLOG: usize = 32;
 
 type Key = (String, String, bool, bool, usize);
 
@@ -21,9 +22,26 @@ pub struct Feeds {
 }
 
 pub struct Feed {
-    messages: broadcast::Sender<Arc<str>>,
-    latched: Arc<std::sync::Mutex<VecDeque<Arc<str>>>>,
+    fanout: Arc<std::sync::Mutex<Fanout>>,
     relay: JoinHandle<()>,
+}
+
+pub struct Reading {
+    _feed: Arc<Feed>,
+    _alive: Arc<()>,
+}
+
+struct Fanout {
+    latched: VecDeque<Utf8Bytes>,
+    keep: usize,
+    readers: Vec<Reader>,
+}
+
+struct Reader {
+    alive: Weak<()>,
+    topics: TopicSender,
+    throttle: Duration,
+    last_sent: Option<Instant>,
 }
 
 impl Drop for Feed {
@@ -33,9 +51,46 @@ impl Drop for Feed {
 }
 
 impl Feed {
-    pub fn receive(&self) -> (Vec<Arc<str>>, broadcast::Receiver<Arc<str>>) {
-        let latched = self.latched.lock().unwrap();
-        (latched.iter().cloned().collect(), self.messages.subscribe())
+    pub fn read(self: Arc<Self>, topics: TopicSender, throttle: Duration) -> Reading {
+        let alive = Arc::new(());
+        let mut fanout = self.fanout.lock().unwrap();
+        if fanout.latched.iter().all(|text| topics.offer(text.clone())) {
+            fanout.readers.push(Reader {
+                alive: Arc::downgrade(&alive),
+                topics,
+                throttle,
+                last_sent: None,
+            });
+        }
+        drop(fanout);
+        Reading {
+            _feed: self,
+            _alive: alive,
+        }
+    }
+}
+
+impl Fanout {
+    fn send(&mut self, text: Utf8Bytes) {
+        if self.keep > 0 {
+            if self.latched.len() == self.keep {
+                self.latched.pop_front();
+            }
+            self.latched.push_back(text.clone());
+        }
+        self.readers.retain_mut(|reader| {
+            if reader.alive.strong_count() == 0 {
+                return false;
+            }
+            if reader
+                .last_sent
+                .is_some_and(|at| at.elapsed() < reader.throttle)
+            {
+                return true;
+            }
+            reader.last_sent = Some(Instant::now());
+            reader.topics.offer(text.clone())
+        });
     }
 }
 
@@ -84,23 +139,18 @@ impl Feeds {
             .await
             .ok_or(NODE_GONE)?
             .map_err(|e| format!("cannot subscribe to {topic}: {e}"))?;
-        let (messages, _) = broadcast::channel(BACKLOG);
-        let latched = Arc::default();
+        let fanout = Arc::new(std::sync::Mutex::new(Fanout {
+            latched: VecDeque::new(),
+            keep,
+            readers: Vec::new(),
+        }));
         let relay = tokio::spawn(relay(
             topic.to_owned(),
             msg_type.to_owned(),
             stream,
-            messages.clone(),
-            Latched {
-                last: Arc::clone(&latched),
-                keep,
-            },
+            Arc::clone(&fanout),
         ));
-        let feed = Arc::new(Feed {
-            messages,
-            latched,
-            relay,
-        });
+        let feed = Arc::new(Feed { fanout, relay });
         open.insert(key, Arc::downgrade(&feed));
         Ok(feed)
     }
@@ -110,25 +160,11 @@ async fn relay(
     topic: String,
     msg_type: String,
     mut stream: impl Stream<Item = Vec<u8>> + Unpin,
-    messages: broadcast::Sender<Arc<str>>,
-    latched: Latched,
+    fanout: Arc<std::sync::Mutex<Fanout>>,
 ) {
     while let Some(raw) = stream.next().await {
-        let Some(text) = convert::publish_message(&topic, &msg_type, raw).await else {
-            continue;
-        };
-        let mut last = latched.last.lock().unwrap();
-        if latched.keep > 0 {
-            if last.len() == latched.keep {
-                last.pop_front();
-            }
-            last.push_back(text.clone());
+        if let Some(text) = convert::publish_message(&topic, &msg_type, raw).await {
+            fanout.lock().unwrap().send(text);
         }
-        let _ = messages.send(text);
     }
-}
-
-struct Latched {
-    last: Arc<std::sync::Mutex<VecDeque<Arc<str>>>>,
-    keep: usize,
 }
