@@ -112,8 +112,8 @@ class CameraPublisher(Node):
         self.timer = None
 
         # Create services for streaming control
-        self.create_service(SetBool, "start_streaming", self.start_streaming_callback)
-        self.create_service(SetBool, "stop_streaming", self.stop_streaming_callback)
+        self.create_service(SetBool, "~/start_streaming", self.start_streaming_callback)
+        self.create_service(SetBool, "~/stop_streaming", self.stop_streaming_callback)
         # Subscribe to client count for automatic control
         self.create_subscription(
             Int32, "/lucy/client_count", self.client_count_callback, 10
