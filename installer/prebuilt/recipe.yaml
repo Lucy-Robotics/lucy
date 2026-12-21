@@ -38,6 +38,7 @@ requirements:
     - libclang 22.*
     - nodejs
     - yarn
+    - pkg-config
   host:
     - python
     - colcon-common-extensions
@@ -56,6 +57,8 @@ requirements:
     - ros-jazzy-ros-gz-interfaces
     - pyyaml
     - jinja2
+    - if: linux
+      then: libudev
   run:
     - python
     - ros-jazzy-ros-core
@@ -70,6 +73,9 @@ requirements:
     - ros-jazzy-ros-gz-interfaces
     - pyyaml
     - jinja2
+    - pyserial
+    - if: linux
+      then: libudev
     - if: osx
       then: ros-jazzy-rmw-cyclonedds-cpp
     - if: win
@@ -80,6 +86,7 @@ tests:
       files:
         exists:
           - "**/lib/lucy_api/lucy-api*"
+          - "**/lib/lucy_host/host-firmware*"
           - "**/share/lucy/panel/index.html"
           - "**/share/lucy/installer/modules.json"
           - "**/share/lucy/.lucy/installed.json"
