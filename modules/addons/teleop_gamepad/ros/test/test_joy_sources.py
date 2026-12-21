@@ -65,6 +65,16 @@ def test_a_clock_drift_over_a_long_drive_is_not_a_delay():
     assert not any(delay.late(t * drift, PAGE_CLOCK + t) for t in range(0, 7200, 5))
 
 
+def test_a_page_clock_that_stopped_while_the_mac_slept_is_trusted_again_after_1_s():
+    delay = PanelDelay()
+    assert not delay.late(10.0, PAGE_CLOCK)
+    # 60 s of sleep that the page clock did not count.
+    arrivals = [70.0 + k * 0.05 for k in range(30)]
+    late = [delay.late(t, PAGE_CLOCK + t - 70.0 + 0.05) for t in arrivals]
+    assert late[0] and not late[-1]
+    assert sum(late) <= 21  # about 1 s at 20 Hz
+
+
 def test_a_client_that_does_not_stamp_its_messages_is_never_late():
     delay = PanelDelay()
     assert not delay.late(1.0, 0.0)

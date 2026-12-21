@@ -75,7 +75,6 @@ class GamepadTeleop(Node):
         self._active_client: str | None = None
         self._samples: dict[str, JoySample] = {}
         self._source: str | None = None
-        self._panel_client = ""
         self._panel_delay = PanelDelay()
         self._drive = self.create_publisher(AckermannDriveStamped, DRIVE_TOPIC, 1)
         self._drive_enable = self.create_publisher(Bool, DRIVE_ENABLE_TOPIC, 1)
@@ -155,8 +154,7 @@ class GamepadTeleop(Node):
 
     def _on_active_client(self, message: String) -> None:
         previous, self._active_client = self._active_client, message.data
-        if message.data and message.data != self._panel_client:
-            self._panel_client = message.data
+        if previous != message.data:
             self._panel_delay = PanelDelay()  # another page, another clock
         if self._session.enabled and should_disable(previous, message.data):
             self._disable()
