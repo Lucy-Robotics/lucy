@@ -175,3 +175,47 @@ def test_a_selection_saved_without_picks_picks_all_but_firmwares_and_drivers(clo
         {"modules": ["core", "hardware", "host", "feetech", "serial", "so_arm101_urdf"]}))
     assert lucy_cli.main(["remove", "hardware"]) == 0
     assert calls == [["--modules", "core,so_arm101_urdf"]]
+
+
+@pytest.fixture
+def built_clone(clone, monkeypatch):
+    root, _calls = clone
+    _select(root, ["so_arm101_urdf"])
+    python = root / ".pixi" / "envs" / lucy_cli.module_selection.current_environment(root) / "bin" / "python"
+    for file in (python, root / "install" / "setup.bash"):
+        file.parent.mkdir(parents=True)
+        file.touch()
+    execs = []
+    monkeypatch.setattr(lucy_cli.sys, "platform", "linux")
+    monkeypatch.setattr(lucy_cli.os, "chdir", lambda path: None)
+    monkeypatch.setattr(lucy_cli.os, "execve", lambda *call: execs.append(call))
+    return root, python, execs
+
+
+def test_demo_runs_the_demo_with_the_python_of_the_installed_environment(built_clone):
+    root, python, execs = built_clone
+    lucy_cli.main(["demo"])
+    [(executable, argv, env)] = execs
+    assert executable == python and argv == [str(python), "-m", "launcher.demo"]
+    assert env["LUCY_TMUX_SESSION"] == "lucy_demo"
+
+
+def test_demo_names_the_command_that_adds_the_missing_robot(built_clone, capsys):
+    root, python, execs = built_clone
+    _select(root, ["teleop_hand"])
+    assert lucy_cli.main(["demo"]) == 1
+    assert "lucy add so_arm101_urdf" in capsys.readouterr().err and not execs
+
+
+def test_demo_asks_to_install_a_clone_that_is_not_built(built_clone, capsys):
+    root, python, execs = built_clone
+    (root / "install" / "setup.bash").unlink()
+    assert lucy_cli.main(["demo"]) == 1
+    assert "lucy install" in capsys.readouterr().err and not execs
+
+
+def test_demo_points_to_the_app_on_windows(built_clone, monkeypatch, capsys):
+    root, python, execs = built_clone
+    monkeypatch.setattr(lucy_cli.sys, "platform", "win32")
+    assert lucy_cli.main(["demo"]) == 1
+    assert "Lucy.exe" in capsys.readouterr().err and not execs
