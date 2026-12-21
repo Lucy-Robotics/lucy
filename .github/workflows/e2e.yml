@@ -2,7 +2,7 @@ name: E2E full
 
 # Everything: the full Pixi environment on 4 platforms (install, build, colcon test, launch, TUI and panel E2E
 # with the emulator backend), headless Gazebo on Linux and the Windows installer end to end.
-# Runs on PRs only when they change the Pixi environment, since a relock changes every package at once;
+# Runs on PRs only when they change pixi.lock, since a relock changes every package at once;
 # e2e-nightly-prs.yml runs it each night on the open PRs to dev.
 #
 # `schedule` and `workflow_dispatch` only fire for workflows on the default branch (master).
@@ -12,7 +12,6 @@ on:
   pull_request:
     paths:
       - pixi.lock
-      - pixi.toml
   schedule:
     - cron: "0 2 * * *"  # nightly; tests dev (see the checkout ref below)
   push:

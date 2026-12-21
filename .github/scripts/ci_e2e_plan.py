@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import tomllib
 from pathlib import Path
@@ -19,14 +20,26 @@ MINIMAL_E2E = ["core", "cli", "poses", "random", "sensors", "teleop_hand", "inmo
 DEFAULT_ROBOT = "so_arm101_urdf"
 PANEL_E2E_ADDONS = ["poses"]
 IGNORED_DIRS = ("docs/", "apps/")
+IGNORED_NAMES = (".gitignore", "LICENSE", "codecov.yml", "dependabot.yml")
+E2E_WORKFLOWS = (".github/workflows/e2e-minimal.yml", ".github/workflows/e2e-modules.yml")
+UNIT_TEST = re.compile(r"(^|/)tests?/.*\.(py|ts)$")
+
+
+def can_break_e2e(path: str) -> bool:
+    if path.startswith(".github/workflows/"):
+        return path in E2E_WORKFLOWS
+    return not (
+        path.startswith(IGNORED_DIRS)
+        or path.endswith(".md")
+        or path.rsplit("/", 1)[-1] in IGNORED_NAMES
+        or UNIT_TEST.search(path)
+    )
 
 
 def touched_modules(paths: Iterable[str], root: Path = ROOT) -> Optional[Set[str]]:
     folders = {mid: folder for mid, (_, folder) in module_folders(root).items()}
     touched = set()
     for path in paths:
-        if path.startswith(IGNORED_DIRS) or path.endswith(".md"):
-            continue
         module = innermost(root / path, folders)
         if module is None:
             return None
@@ -60,13 +73,14 @@ def module_jobs(tested: Iterable[str], platforms: Iterable[str], cat: dict, root
 
 
 def plan(paths: Iterable[str], cat: dict, root: Path = ROOT) -> dict:
+    paths = [p for p in paths if can_break_e2e(p)]
     ids = [m["id"] for m in cat["modules"]]
     touched = touched_modules(paths, root)
     tested = set(ids) if touched is None else {mid for mid in ids if touched & set(resolve([mid], cat))}
     e2e = [mid for mid in MINIMAL_E2E if mid in tested]
     robot_ids = {m["id"] for m in cat["modules"] if m["module_type"] == "robot"}
     robots = [mid for mid in e2e if mid in robot_ids] or [DEFAULT_ROBOT]
-    platforms = platforms_for(p for p in paths if not p.startswith(IGNORED_DIRS) and not p.endswith(".md"))
+    platforms = platforms_for(paths)
     return {
         "run": bool(e2e),
         "modules": resolve(e2e + PANEL_E2E_ADDONS + robots, cat) if e2e else [],
