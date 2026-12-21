@@ -32,6 +32,8 @@ def generate_launch_description():
                     str(camera_ros / "launch" / "camera.launch.py")
                 ),
                 launch_arguments={
+                    # Its /dev/videoN changes when the USB hub restarts.
+                    "device": "/dev/v4l/by-id/usb-UGREEN_Camera_UGREEN_Camera_SN0001-video-index0",
                     "fps": "30.0",
                     "width": "1280",
                     "height": "720",
