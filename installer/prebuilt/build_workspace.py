@@ -36,7 +36,8 @@ def build_ros_packages(prefix: Path, colcon_defaults: Path) -> None:
         [sys.executable, "-m", "colcon", "build", "--merge-install", "--install-base", str(prefix),
          "--cmake-args", "-GNinja", "-DCMAKE_BUILD_TYPE=Release", "-DBUILD_TESTING=OFF", "-Wno-dev"],
         cwd=ROOT, check=True,
-        env={**os.environ, "COLCON_DEFAULTS_FILE": str(colcon_defaults), "CARGO_BUILD_JOBS": os.environ["CPU_COUNT"]})
+        env={**os.environ, "COLCON_DEFAULTS_FILE": str(colcon_defaults), "CARGO_BUILD_JOBS": os.environ["CPU_COUNT"],
+             "CARGO_PROFILE_RELEASE_STRIP": "symbols"})
 
 
 def build_panel() -> None:
