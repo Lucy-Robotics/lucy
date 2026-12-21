@@ -5,6 +5,7 @@ use std::sync::{Arc, OnceLock, mpsc};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::http::HeaderMap;
+use serde::Deserialize;
 use serde_json::json;
 
 pub const MAX_BYTES: u64 = 5 * 1024 * 1024;
@@ -16,6 +17,13 @@ const LOCAL: &str = "local";
 pub struct Caller {
     pub client: String,
     pub address: String,
+}
+
+/// `?client_id=`: the id a client gives itself, the same on all its sockets.
+#[derive(Deserialize)]
+pub struct ClientQuery {
+    #[serde(default)]
+    pub client_id: String,
 }
 
 impl Caller {

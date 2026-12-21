@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use axum::extract::State;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::{Query, State};
 use axum::http::HeaderMap;
 use axum::response::Response;
 use serde_json::json;
@@ -9,7 +9,7 @@ use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::oneshot;
 
 use crate::frame::JointFrame;
-use crate::journal::Caller;
+use crate::journal::{Caller, ClientQuery};
 use crate::robot::{ControlReply, DelegationRequest, Request, RobotLink, Target};
 
 static NEXT_CLIENT: AtomicU32 = AtomicU32::new(1);
@@ -18,9 +18,13 @@ const NO_ROBOT: &str = "the robot link is not running";
 pub async fn robot_stream(
     ws: WebSocketUpgrade,
     State(link): State<RobotLink>,
+    Query(query): Query<ClientQuery>,
     headers: HeaderMap,
 ) -> Response {
-    let client_id = format!("lucy_api_{}", NEXT_CLIENT.fetch_add(1, Ordering::Relaxed));
+    let client_id = match query.client_id.is_empty() {
+        true => format!("lucy_api_{}", NEXT_CLIENT.fetch_add(1, Ordering::Relaxed)),
+        false => query.client_id,
+    };
     let caller = Caller::new(&client_id, &headers);
     ws.on_upgrade(move |socket| serve(socket, link, caller))
 }

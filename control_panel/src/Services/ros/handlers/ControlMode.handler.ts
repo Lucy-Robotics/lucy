@@ -6,6 +6,7 @@
 import ROSLIB from 'roslib';
 import { RosService } from '../ros.service.ts';
 import { RobotStream } from '../../api/robotStream.ts';
+import { CLIENT_ID } from '../../../Utils/clientIdentity.ts';
 
 const HEARTBEAT_TOPIC = '/lucy/client_heartbeat';
 const ACTIVE_CLIENT_TOPIC = '/lucy/active_client';
@@ -19,9 +20,6 @@ export const CONTROL_TAKEN = 'another client took control';
 const LOST_BY_RELOAD = 'this page was reloaded while it had control';
 const LOST_CONNECTION = 'the connection with Lucy was lost';
 const LOST_UNEXPLAINED = 'Lucy stopped hearing from this page';
-
-// Unique ID for this browser session — stays stable for the page lifetime.
-const CLIENT_ID = `cp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
 type ControllerChangedCallback = (activeClientId: string) => void;
 type ControlRefusedCallback = (reason: string) => void;

@@ -10,7 +10,6 @@ use axum::response::Response;
 use axum::routing::get;
 use futures_util::{SinkExt, StreamExt};
 use r2r::PublisherUntyped;
-use serde::Deserialize;
 use serde_json::Value;
 use tokio::sync::mpsc;
 
@@ -20,7 +19,7 @@ use super::feeds::{Feeds, Reading};
 use super::outbox::{TopicSender, outbox};
 use super::protocol::{self, ClientOp, QosRequest};
 use super::{bytes, qos};
-use crate::journal::Caller;
+use crate::journal::{Caller, ClientQuery};
 use crate::robot::RobotLink;
 use crate::ros_node::{NODE_GONE, NodeHandle};
 use crate::routes::{Access, RouteTable};
@@ -54,16 +53,10 @@ pub fn router(state: BridgeState) -> Router {
     Router::new().route("/ros", get(upgrade)).with_state(state)
 }
 
-#[derive(Deserialize)]
-struct SessionQuery {
-    #[serde(default)]
-    client_id: String,
-}
-
 async fn upgrade(
     ws: WebSocketUpgrade,
     State(state): State<BridgeState>,
-    Query(query): Query<SessionQuery>,
+    Query(query): Query<ClientQuery>,
     headers: HeaderMap,
 ) -> Response {
     let caller = Caller::new(&query.client_id, &headers);
