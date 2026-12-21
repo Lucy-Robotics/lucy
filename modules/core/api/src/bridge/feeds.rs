@@ -3,12 +3,12 @@ use std::sync::{Arc, Weak};
 
 use futures_util::{Stream, StreamExt};
 use r2r::qos::{DurabilityPolicy, ReliabilityPolicy};
-use serde_json::Value;
 use tokio::sync::{Mutex, broadcast};
 use tokio::task::JoinHandle;
 
-use super::protocol::{self, QosRequest};
-use super::{bytes, qos};
+use super::convert;
+use super::protocol::QosRequest;
+use super::qos;
 use crate::ros_node::{NODE_GONE, NodeHandle};
 
 const BACKLOG: usize = 32;
@@ -80,7 +80,7 @@ impl Feeds {
         let (name, ty) = (topic.to_owned(), msg_type.to_owned());
         let stream = self
             .node
-            .run(move |node| node.subscribe_untyped(&name, &ty, qos))
+            .run(move |node| node.subscribe_raw(&name, &ty, qos))
             .await
             .ok_or(NODE_GONE)?
             .map_err(|e| format!("cannot subscribe to {topic}: {e}"))?;
@@ -109,14 +109,14 @@ impl Feeds {
 async fn relay(
     topic: String,
     msg_type: String,
-    mut stream: impl Stream<Item = r2r::Result<Value>> + Unpin,
+    mut stream: impl Stream<Item = Vec<u8>> + Unpin,
     messages: broadcast::Sender<Arc<str>>,
     latched: Latched,
 ) {
-    while let Some(message) = stream.next().await {
-        let Ok(mut msg) = message else { continue };
-        bytes::bytes_to_base64(&msg_type, &mut msg);
-        let text: Arc<str> = protocol::publish(&topic, msg).into();
+    while let Some(raw) = stream.next().await {
+        let Some(text) = convert::publish_message(&topic, &msg_type, raw).await else {
+            continue;
+        };
         let mut last = latched.last.lock().unwrap();
         if latched.keep > 0 {
             if last.len() == latched.keep {
