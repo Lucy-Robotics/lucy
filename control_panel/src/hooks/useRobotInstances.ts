@@ -50,9 +50,20 @@ export function useRobotInstances(client: LucydClient | null, connected: boolean
         if (connected) void refresh();
     }, [refresh, connected]);
 
-    // Keep the selection valid: an instance that disappeared is dropped.
+    // Keep the selection valid: an instance that disappeared is dropped. One just
+    // started from the robot menu is selected before lucyd lists it, so only an
+    // instance that was listed once counts as gone.
+    const selectedListed = useRef(false);
+    const select = useCallback((instance: string | undefined) => {
+        selectedListed.current = false;
+        setSelected(instance);
+    }, []);
     useEffect(() => {
-        if (selected && !instances.some((entry) => entry.instance === selected)) {
+        if (!selected) return;
+        if (instances.some((entry) => entry.instance === selected)) {
+            selectedListed.current = true;
+        } else if (selectedListed.current) {
+            selectedListed.current = false;
             setSelected(undefined);
         }
     }, [instances, selected]);
@@ -111,6 +122,6 @@ export function useRobotInstances(client: LucydClient | null, connected: boolean
         templates: robotTemplates(modules),
         robots: robotModules(modules),
         refresh,
-        select: setSelected,
+        select,
     };
 }

@@ -22,5 +22,9 @@ Start one from `lucy-tui` (Launch tab), or with lucyctl:
 lucyctl start lucy.emulator@so_arm101_urdf --arg so_arm101_urdf
 ```
 
+`lucy.add@<module>` and `lucy.remove@<module>` run `lucy add|remove <module>` (oneshot).
+lucyd only accepts an id of `installer/modules.json` as their argument; send a `reload` once
+they finish.
+
 A target whose backend is not installed is unavailable: `lucyd check` skips it, `start`
 refuses it, and `lucy-tui` hides it.

@@ -216,6 +216,45 @@ async fn argument_is_validated_against_the_template_declaration() {
 }
 
 #[tokio::test]
+async fn a_catalog_module_argument_may_name_a_module_that_is_not_installed() {
+    let workspace = robot_workspace(
+        r#"
+[units."add@"]
+type = "target"
+
+[units."add@".arg]
+kind = "catalog-module"
+"#,
+    );
+    let installed = workspace.file(".lucy/installed.json");
+    std::fs::create_dir_all(installed.parent().unwrap()).unwrap();
+    std::fs::write(&installed, r#"{"modules":["demo","so_arm101_urdf"]}"#).unwrap();
+    let mut daemon = Daemon::start(&workspace).await;
+
+    let error = daemon
+        .send(Command::Start {
+            unit: "demo.add@nope".into(),
+            arg: Some("nope".into()),
+        })
+        .await
+        .unwrap_err();
+    assert!(error.contains("not a module of the catalog"), "{error}");
+
+    // In the catalog, not installed.
+    daemon
+        .send(Command::Start {
+            unit: "demo.add@inmoov_urdf".into(),
+            arg: Some("inmoov_urdf".into()),
+        })
+        .await
+        .unwrap();
+    daemon
+        .wait_for("demo.add@inmoov_urdf", ActiveState::Active)
+        .await;
+    daemon.shutdown().await;
+}
+
+#[tokio::test]
 async fn argument_on_a_plain_unit_and_traversal_instance_are_refused() {
     let workspace = robot_workspace(&template_toml());
     let daemon = Daemon::start(&workspace).await;

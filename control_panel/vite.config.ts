@@ -32,6 +32,29 @@ function addonPackages(): Plugin {
   };
 }
 
+const CATALOG = fileURLToPath(new URL("../installer/modules.json", import.meta.url));
+const CATALOG_ID = "virtual:lucy-catalog";
+
+type CatalogModule = { id: string; module_type: string; description: string };
+
+export function catalogModules(text: string): CatalogModule[] {
+  const { modules } = JSON.parse(text) as { modules: CatalogModule[] };
+  return modules.map(({ id, module_type, description }) => ({ id, module_type, description }));
+}
+
+function moduleCatalog(): Plugin {
+  return {
+    name: "lucy-catalog",
+    resolveId: (source) => (source === CATALOG_ID ? `\0${CATALOG_ID}` : undefined),
+    load(id) {
+      if (id !== `\0${CATALOG_ID}`) return;
+      this.addWatchFile(CATALOG);
+      const modules = fs.existsSync(CATALOG) ? catalogModules(fs.readFileSync(CATALOG, "utf8")) : [];
+      return `export default ${JSON.stringify(modules)};`;
+    },
+  };
+}
+
 const SELECTION = fileURLToPath(new URL("../.lucy/installed.json", import.meta.url));
 const LUCYD_WS = fileURLToPath(new URL("../.lucy/run/lucyd.ws", import.meta.url));
 const MODULE_GLOB = "modules/addons/*/panel/index.tsx";
@@ -190,7 +213,7 @@ export default defineConfig(({ mode }) => {
   const apiPort = env.PORT_API || process.env.PORT_API || "9180";
 
   return {
-    plugins: [react(), lucydLoopbackOnly(), roslibGlobalThis(), addonPackages(), moduleSelection(selectedModules(env))],
+    plugins: [react(), lucydLoopbackOnly(), roslibGlobalThis(), addonPackages(), moduleCatalog(), moduleSelection(selectedModules(env))],
     resolve: { alias: { "@panel": SRC } },
     server: {
       fs: { allow: [".", "../addons"] },

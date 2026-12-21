@@ -15,7 +15,14 @@ const SOURCE = new URL('../src/', import.meta.url).href;
 const TESTS = new URL('../test/', import.meta.url).href;
 const ADDONS = new URL('../../modules/addons/', import.meta.url).href;
 
+const CATALOG = { robot: ['inmoov_urdf', 'marty_urdf', 'so_arm101_urdf'], backend: ['emulator', 'gazebo', 'hardware'], addon: ['poses', 'reset'] };
+const MODULES = Object.entries(CATALOG).flatMap(([module_type, ids]) => ids.map((id) => ({ id, module_type, description: `The ${id} module.` })));
+const VIRTUAL = { 'virtual:lucy-catalog': `export default ${JSON.stringify(MODULES)};` };
+
 export async function resolve(specifier, context, next) {
+    if (specifier in VIRTUAL) {
+        return { url: `data:text/javascript,${encodeURIComponent(VIRTUAL[specifier])}`, shortCircuit: true };
+    }
     if (specifier.startsWith('@panel/')) specifier = specifier.replace('@panel/', SOURCE);
     else if (specifier.startsWith('@panel-test/')) specifier = specifier.replace('@panel-test/', TESTS);
     // Modules have no node_modules: resolve their packages from the panel.

@@ -107,14 +107,17 @@ You pick backends, robots and addons; firmwares and drivers follow the robots th
 
 | `launch_lucy.sh` flag | Purpose |
 |-----------------------|---------|
-| *(none)* | lucyd (started in the background if not running, log in `.lucy/lucyd.log`) + `lucy-tui` |
+| *(none)* | lucyd (started in the background if not running, log in `.lucy/lucyd.log`) + the control panel (`control_panel.session`, a target that keeps `control_panel.dev` up while robots stop), then prints its URL and exits. Start a robot from the panel's robot and backend menus |
+| `--tui` | lucyd + `lucy-tui` in the terminal |
 | `--legacy` | tmux + the Python Control Center (being replaced by `lucy-tui`); `LUCY_LAUNCHER=legacy` makes it the default. Emulator and Gazebo only: there is no hardware option, start a robot with lucyd |
 | `--headless <cmd>` | One-shot command (default: `ros2 doctor --report`) |
 | `--shell` | Interactive dev shell (`pixi run shell`) |
 
 `lucy` and `Lucy.py` stop before the launch screen when git, python3, pixi or tmux (not on Windows) is missing. They offer to install pixi and tmux first.
 
-`lucy-tui` has two tabs (Tab switches): **Launch** is one list, like the old launcher: pick the robot, then check the units to run, one section per tag (the `robot` backends of [modules/lucy](../modules/lucy/README.md) are a single choice, `tools` are checkboxes). Space toggles, Enter applies the difference (stops first, then starts), `[RUNNING]` shows what runs, `R` reloads; **Units** shows the tree of modules and their units (Enter folds a module, `d` shows the dependencies). Quitting the TUI leaves lucyd and the robots running.
+The panel starts robots from the toolbar over the 3D view, through lucyd. With no robot running, pick the backend in its menu, then the robot, which starts it; hardware is preselected only when no other backend is installed. While a robot runs, picking another robot or backend stops it first, then starts the new one. **Manage robots…**, **Manage backends…** and **Manage addons** give the `lucy add|remove` command to run in a terminal. The Stop Lucy button stops the robots, then the panel; `./lucy` starts them again. lucyd keeps running, also when the browser closes: `pixi run lucyctl -- shutdown` stops everything.
+
+`lucy-tui` has two tabs (Tab switches): **Launch** is one list, like the old launcher: pick the robot, then check the units to run, one section per tag (the `robot` backends of [modules/lucy](../modules/lucy/README.md) are a single choice, `tools` are checkboxes). Space toggles, Enter applies the difference (stops first, then starts), `[RUNNING]` shows what runs, `R` reloads; **Units** shows the tree of modules and their units, with each unit's type in a column on the right (Enter folds a module, `d` shows the dependencies). Templates are not listed: `p` picks the robot (shown in the title), and each template shows as its unit for that robot, under its short name (`rsp` for `rsp@inmoov_urdf`), with the state of that unit. Quitting the TUI leaves lucyd and the robots running.
 
 The legacy launcher wraps each pane in `pixi run`, forwards display and GL settings from `.env`, and sources `nix_gl_env.sh` for `ros2 launch`. Entries and options: [launcher_packages.md](launcher_packages.md).
 

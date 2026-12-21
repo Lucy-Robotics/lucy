@@ -58,6 +58,9 @@ pub struct ArgSpec {
 #[serde(rename_all = "kebab-case")]
 pub enum ArgKind {
     Module,
+    /// The id of a module of the catalog (`installer/modules.json`), installed
+    /// or not: what `lucy add` and `lucy remove` take.
+    CatalogModule,
 }
 
 #[derive(Deserialize, Clone, Debug, PartialEq)]

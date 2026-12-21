@@ -16,6 +16,7 @@ export interface StackStatus {
     label: string;
     backend?: string;
     backends?: string[];
+    stages?: string[];
 }
 
 export const CORE_STAGES = [
@@ -68,7 +69,7 @@ export function panelProgress(stage: StackStatus | null, isConnected: boolean): 
         'Connecting to the ROS bridge',
         ...Array.from({ length: total - hidden }, (_, i) => {
             const index = hidden + i + 1;
-            return index === stage?.index ? stage.label : CORE_STAGES[index - 1] ?? `Stage ${index}`;
+            return index === stage?.index ? stage.label : stage?.stages?.[index - 1] ?? CORE_STAGES[index - 1] ?? `Stage ${index}`;
         }),
     ];
     return {

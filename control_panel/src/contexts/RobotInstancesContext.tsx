@@ -5,6 +5,7 @@
 
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { LucydClient } from '../Services/lucyd/client.ts';
+import { apiPort } from '../Services/lucyd/instances.ts';
 import { applyEvent, initialUnitsView, isUnknownUnitEvent } from '../Services/lucyd/store.ts';
 import type { LucydConnectionStatus } from '../Services/lucyd/client.ts';
 import type { ModuleInfo } from '../Services/lucyd/types.ts';
@@ -36,9 +37,8 @@ const RobotInstancesContext = createContext<RobotInstancesValue>(NO_INSTANCES);
 
 /**
  * Owns the multi-robot state for the whole panel, so the active instance picked
- * on one page (Units, Control) is the one every page sees. It keeps its own lucyd
- * client, separate from the Units page's one, and refreshes the instance list on
- * lucyd state changes.
+ * on one page is the one every page sees. It keeps its own lucyd client and
+ * refreshes the instance list on lucyd state changes.
  */
 export const RobotInstancesProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [client, setClient] = useState<LucydClient | null>(null);
@@ -105,14 +105,11 @@ export const RobotInstancesProvider: React.FC<{ children: React.ReactNode }> = (
     const robots = useRobotInstances(client, status === 'connected', modules);
     refreshRef.current = robots.refresh;
 
-    // The first time instances show up, work on one of them rather than on a
-    // default lucy_api that may not exist. Clearing the choice afterwards sticks.
-    const autoSelected = useRef(false);
     const { instances, selected, select } = robots;
     useEffect(() => {
-        if (autoSelected.current || instances.length === 0) return;
-        autoSelected.current = true;
-        if (!selected) select(instances[0].instance);
+        if (selected) return;
+        const reachable = instances.find(({ instance }) => apiPort(instances, instance) !== undefined);
+        if (reachable) select(reachable.instance);
     }, [instances, selected, select]);
 
     return (

@@ -120,6 +120,15 @@ impl Registry {
                 }
                 Ok(())
             }
+            ArgKind::CatalogModule => {
+                if self.module(arg).is_some() || self.absent.contains(arg) {
+                    Ok(())
+                } else {
+                    Err(invalid(format!(
+                        "argument `{arg}` is not a module of the catalog"
+                    )))
+                }
+            }
         }
     }
 

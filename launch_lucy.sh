@@ -4,7 +4,9 @@
 # Prerequisite: python3 install.py
 #
 # Usage:
-#   ./launch_lucy.sh                lucyd (started if not running) + lucy-tui (default)
+#   ./launch_lucy.sh                lucyd (started in the background if not running) + the control
+#                                   panel only; start a robot from the panel's robot menu (default)
+#   ./launch_lucy.sh --tui          lucyd + lucy-tui, the terminal interface
 #   ./launch_lucy.sh --legacy       tmux + Control Center launcher (Python, being replaced; no backend:=hardware)
 #                                   LUCY_LAUNCHER=legacy makes it the default (Lucy.py Launch, CI)
 #   ./launch_lucy.sh --headless <cmd>  run a single command, e.g. ros2 doctor --report
@@ -112,17 +114,50 @@ lucyd_reachable() {
   host_port_in_use "${address##*:}"
 }
 
+# The first `pixi run lucyd` compiles it (cargo run --release): give it minutes.
+LUCYD_START_TIMEOUT_S="${LUCYD_START_TIMEOUT_S:-900}"
+# A target wanting control_panel.dev: stopping a robot from the panel leaves the panel up.
+PANEL_UNIT="control_panel.session"
+
+start_lucyd() {
+  lucyd_reachable && return 0
+  mkdir -p "$REPO_ROOT/.lucy"
+  echo "Starting lucyd (log: .lucy/lucyd.log)"
+  nohup pixi run -e "$PIXI_ENV" lucyd >"$REPO_ROOT/.lucy/lucyd.log" 2>&1 &
+  local pid=$! waited=0
+  until lucyd_reachable; do
+    if ! kill -0 "$pid" 2>/dev/null || (( waited >= LUCYD_START_TIMEOUT_S )); then
+      echo "lucyd did not start. Last lines of .lucy/lucyd.log:" >&2
+      tail -n 20 "$REPO_ROOT/.lucy/lucyd.log" >&2
+      return 1
+    fi
+    (( waited % 15 == 14 )) && echo "Waiting for lucyd (first start builds it)..."
+    sleep 1
+    waited=$((waited + 1))
+  done
+}
+
 [[ $# -eq 0 && "${LUCY_LAUNCHER:-}" == legacy ]] && set -- --legacy
 case "${1:-}" in
   --legacy) shift ;;
   --headless|--shell) ;;
-  *)
-    if ! lucyd_reachable; then
-      mkdir -p "$REPO_ROOT/.lucy"
-      echo "Starting lucyd (log: .lucy/lucyd.log)"
-      nohup pixi run -e "$PIXI_ENV" lucyd >"$REPO_ROOT/.lucy/lucyd.log" 2>&1 &
-    fi
+  --tui)
+    start_lucyd
     exec pixi run -e "$PIXI_ENV" lucy-tui
+    ;;
+  *)
+    start_lucyd
+    # Robots are started from the panel's robot menu, not here.
+    # A lucyd started before this unit existed must re-read the module.toml files.
+    pixi run -e "$PIXI_ENV" lucyctl -- start "$PANEL_UNIT" --wait 2>/dev/null \
+      || { pixi run -e "$PIXI_ENV" lucyctl -- reload \
+           && pixi run -e "$PIXI_ENV" lucyctl -- start "$PANEL_UNIT" --wait; }
+    panel_port="$(vite_listen_port_from_envfile || echo 4004)"
+    echo
+    echo "Lucy is running. Open the control panel and start a robot from its robot menu:"
+    echo "  $(vite_scheme_from_envfile)://localhost:${panel_port}"
+    echo "lucyd keeps running in the background. Stop everything with: pixi run lucyctl -- shutdown"
+    exit 0
     ;;
 esac
 
