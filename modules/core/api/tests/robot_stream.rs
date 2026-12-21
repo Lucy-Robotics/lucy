@@ -44,6 +44,13 @@ async fn acquire(socket: &mut Socket) -> Value {
     next_text(socket).await
 }
 
+#[tokio::test]
+async fn a_client_that_names_itself_keeps_its_name() {
+    let url = spawn_api().await;
+    let (_socket, client_id) = connect(&format!("{url}?client_id=cp_1_ab")).await;
+    assert_eq!(client_id, "cp_1_ab");
+}
+
 fn target(seq: u32) -> Message {
     Message::Binary(
         JointFrame {
