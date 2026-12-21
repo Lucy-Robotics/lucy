@@ -28,6 +28,10 @@ build:
       - Library/local_setup.*
       - Library/_local_setup_util_*
       - Library/share/colcon-core/**
+      # Only code built against Lucy reads these: headers, the C sources rosidl compiled, the Rust bindings.
+      - "{,Library/}include/**"
+      - "{lib/python*,Lib}/site-packages/**/*.c"
+      - "{,Library/}share/lucy_msgs/rust/**"
 
 requirements:
   build:
@@ -95,6 +99,7 @@ tests:
         not_exists:
           - "{,Library/}{setup,local_setup}.*"
           - "**/share/colcon-core/**"
+          - "{,Library/}include/**"
   - script:
       - ros2 launch lucy_bringup lucy.launch.py --show-args
 
