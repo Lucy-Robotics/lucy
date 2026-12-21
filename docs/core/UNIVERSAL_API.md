@@ -52,10 +52,11 @@ type = "sensor_msgs/msg/CompressedImage"
 
 Topics, services and actions travel as JSON on `WS /ros`, in the rosbridge v2 protocol, so ROSLIB works unchanged.
 An undeclared topic is refused with a `status` message, and a `control = true` topic takes messages only from the
-client in control. A subscription takes the `qos` it asks for, else the QoS of the topic's publishers.
+client in control. A subscription takes the `qos` it asks for, else one that matches every publisher of the topic:
+latched only when they all are, a history the sum of theirs, at most 25.
 Clients asking for the same topic and QoS share one ROS subscription, converted to JSON once; a latched topic's
-last message goes to each client that joins. A client that falls 8 MB behind skips topic messages until it catches up;
-replies always reach it. Image, point cloud and `UInt8MultiArray` `data` (`uint8[]`) travels base64, as rosbridge
+last messages, up to that history, go to each client that joins. A client more than 8 MB behind loses its oldest topic
+messages; replies always reach it. Image, point cloud and `UInt8MultiArray` `data` (`uint8[]`) travels base64, as rosbridge
 sends it.
 
 Service calls answer `service_response` and goals `action_feedback` then `action_result`, in rosbridge's shapes; a

@@ -1,53 +1,88 @@
-use std::sync::Arc;
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex};
 
-use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc};
+use tokio::sync::{Notify, mpsc};
 
 pub const QUEUED_TOPIC_BYTES: usize = 8 << 20;
 
 pub struct Outbox {
     replies: mpsc::Receiver<String>,
-    topics: mpsc::UnboundedReceiver<(Arc<str>, OwnedSemaphorePermit)>,
+    topics: Arc<TopicQueue>,
 }
 
 #[derive(Clone)]
 pub struct TopicSender {
-    queue: mpsc::UnboundedSender<(Arc<str>, OwnedSemaphorePermit)>,
-    budget: Arc<Semaphore>,
+    topics: Arc<TopicQueue>,
 }
 
-pub struct Outgoing {
-    pub text: String,
-    _held: Option<OwnedSemaphorePermit>,
+#[derive(Default)]
+struct TopicQueue {
+    queued: Mutex<Queued>,
+    ready: Notify,
+}
+
+#[derive(Default)]
+struct Queued {
+    messages: VecDeque<Arc<str>>,
+    bytes: usize,
+    closed: bool,
 }
 
 pub fn outbox(replies: usize) -> (mpsc::Sender<String>, TopicSender, Outbox) {
     let (reply_tx, replies) = mpsc::channel(replies);
-    let (queue, topics) = mpsc::unbounded_channel();
-    let budget = Arc::new(Semaphore::new(QUEUED_TOPIC_BYTES));
-    (
-        reply_tx,
-        TopicSender { queue, budget },
-        Outbox { replies, topics },
-    )
+    let topics = Arc::new(TopicQueue::default());
+    let sender = TopicSender {
+        topics: topics.clone(),
+    };
+    (reply_tx, sender, Outbox { replies, topics })
 }
 
 impl TopicSender {
     pub fn offer(&self, text: Arc<str>) -> bool {
-        let cost = text.len().clamp(1, QUEUED_TOPIC_BYTES) as u32;
-        match self.budget.clone().try_acquire_many_owned(cost) {
-            Ok(held) => self.queue.send((text, held)).is_ok(),
-            Err(_) => !self.queue.is_closed(),
+        let mut queued = self.topics.queued.lock().unwrap();
+        if queued.closed {
+            return false;
         }
+        queued.bytes += text.len();
+        queued.messages.push_back(text);
+        while queued.bytes > QUEUED_TOPIC_BYTES && queued.messages.len() > 1 {
+            let oldest = queued.messages.pop_front().unwrap();
+            queued.bytes -= oldest.len();
+        }
+        drop(queued);
+        self.topics.ready.notify_one();
+        true
     }
 }
 
 impl Outbox {
-    pub async fn next(&mut self) -> Option<Outgoing> {
-        tokio::select! {
-            biased;
-            Some(text) = self.replies.recv() => Some(Outgoing { text, _held: None }),
-            Some((text, held)) = self.topics.recv() => Some(Outgoing { text: text.to_string(), _held: Some(held) }),
-            else => None,
+    pub async fn next(&mut self) -> Option<String> {
+        loop {
+            if let Ok(reply) = self.replies.try_recv() {
+                return Some(reply);
+            }
+            if let Some(text) = self.topics.pop() {
+                return Some(text.to_string());
+            }
+            tokio::select! {
+                reply = self.replies.recv() => return reply,
+                _ = self.topics.ready.notified() => {}
+            }
         }
+    }
+}
+
+impl TopicQueue {
+    fn pop(&self) -> Option<Arc<str>> {
+        let mut queued = self.queued.lock().unwrap();
+        let text = queued.messages.pop_front()?;
+        queued.bytes -= text.len();
+        Some(text)
+    }
+}
+
+impl Drop for Outbox {
+    fn drop(&mut self) {
+        self.topics.queued.lock().unwrap().closed = true;
     }
 }
