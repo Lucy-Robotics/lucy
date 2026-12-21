@@ -20,6 +20,7 @@ class UbuntuImage(
     fun install(onProgress: (Int) -> Unit) {
         home.mkdirs()
         if (installedVersion.isFile && installedVersion.readText() == version) return
+        onProgress(0)
         installedVersion.delete()
         root.deleteRecursively()
         root.mkdirs()

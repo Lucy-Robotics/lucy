@@ -15,7 +15,7 @@ UsbManager ─► usb_serial_bridge ─► pty ─► /tmp/lucy_serial ─► lu
 ```
 
 - Android refuses to execute files an app writes, but lets it map them. `proot` and its loader ship in the APK and map the programs of the image.
-- [image/build_image.sh](image/build_image.sh) packs Ubuntu and the prebuilt Lucy as `lucy.image`, an asset the app unpacks once per version. Calibrations live outside it and survive updates.
+- [image/build_image.sh](image/build_image.sh) packs Ubuntu and the prebuilt Lucy as `lucy.image`, an asset the app unpacks again only when it changes. Calibrations live outside it and survive updates.
 - `proot`, `talloc` and `libusb` are built from pinned sources by [CMakeLists.txt](app/src/main/cpp/CMakeLists.txt).
 
 ## Build

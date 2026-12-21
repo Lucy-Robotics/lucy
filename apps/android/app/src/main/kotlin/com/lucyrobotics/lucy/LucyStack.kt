@@ -2,6 +2,7 @@ package com.lucyrobotics.lucy
 
 import android.util.Log
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.TimeUnit
@@ -22,15 +23,20 @@ class LucyStack(private val proot: Proot, image: UbuntuImage) {
 
     val running get() = process?.isAlive == true
 
-    fun start(backend: Backend, onExit: (LucyStack) -> Unit) {
+    fun start(backend: Backend, onStep: (StartStep) -> Unit, onExit: (LucyStack) -> Unit) {
         pidFile.delete()
         val started = proot.start("/opt/lucy/start", backend.launchName)
         process = started
         this.backend = backend
         thread(name = "lucy-log") {
-            started.inputStream.bufferedReader().forEachLine {
-                lastLine = it
-                Log.i(TAG, it)
+            try {
+                started.inputStream.bufferedReader().forEachLine {
+                    lastLine = it
+                    Log.i(TAG, it)
+                    StartStep.shownBy(it)?.let(onStep)
+                }
+            } catch (e: IOException) {
+                Log.w(TAG, "Lucy's output was cut", e)
             }
             started.waitFor()
             if (process === started) onExit(this)
@@ -75,7 +81,7 @@ class LucyStack(private val proot: Proot, image: UbuntuImage) {
         const val PANEL_URL = "http://localhost:4004/"
         private const val TAG = "Lucy"
         private const val SIGINT = 2
-        private const val STOP_SECONDS = 10L
+        private const val STOP_SECONDS = 15L
         private const val POLL_MS = 500L
         private const val TIMEOUT_MS = 2000
         private const val JOINTS_SECONDS = 30L
