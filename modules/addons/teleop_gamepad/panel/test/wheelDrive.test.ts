@@ -3,21 +3,21 @@ import { act, render, wait } from '@panel-test/react-harness.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
-import { fakeRosBridge } from '@panel-test/fakeRosBridge.ts';
+import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
 import type { ControlPage } from '@panel/features/panelModules.ts';
 import { WheelDrive } from '../WheelDrive.tsx';
-import { batteryPercent, steeringAngle } from '../wheelDriveReadout.ts';
 
 // jsdom reports a hidden page unless told it is visual.
 Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
 
 const ENABLE = '/lucy/teleop_gamepad/enable';
-const enableRequests = (ros: ReturnType<typeof fakeRosBridge>) => ros.serviceCalls(ENABLE).map((args) => args?.data);
-const STATUS = { enabled: false, max_speed: 1, speed_scale: 0.5, deadman: false };
+const enableRequests = (ros: ReturnType<typeof fakeRosConnection>) => ros.serviceCalls(ENABLE).map((args) => args?.data);
+const STATUS = { enabled: false, max_speed: 1, max_reverse: 0.8, boost_speed: 4, speed_scale: 0.5, deadman: false, boosting: false };
 const CONTROLS = {
     deadman: 5,
     throttle: { axis: 1, invert: false, deadzone: 0.05 },
     steering: { axis: 3, invert: false, deadzone: 0.05 },
+    reverse: null, boost: null,
     speed_up: 3, speed_down: 2, stop: 1, navigation_toggle: null,
 };
 const DRIVING = { ...STATUS, enabled: true, max_steering: 0.34, controller: 'xbox', controls: CONTROLS, source: null };
@@ -29,7 +29,7 @@ const page = (isSending: boolean): ControlPage => ({
 });
 
 async function renderWheelDrive(isSending: boolean, status: object = STATUS) {
-    const ros = fakeRosBridge();
+    const ros = fakeRosConnection();
     await ros.setConnection('connected');
     const view = await render(React.createElement(WheelDrive, { params: {}, page: page(isSending) }));
     await ros.receive('/lucy/teleop_gamepad/status', status);
@@ -127,26 +127,15 @@ test('nothing is published while Control Robot is OFF', async () => {
     await ros.setConnection('disconnected');
 });
 
-test('speed and steering show values from the VESC telemetry and servo command', async () => {
+test('speed, battery and steering show what the robot measures', async () => {
     const { ros, view } = await renderWheelDrive(true);
     assert.match(view.container.textContent!, /Speed-/);
-    await ros.receiveMessage('/sensors/core', { state: { speed: 4614, voltage_input: 12 } });
-    await ros.receiveMessage('/sensors/servo_position_command', { data: 0.5 - 0.88 * 0.1 });
+    await ros.receiveMessage('/odom', { twist: { twist: { linear: { x: 1 } } } });
+    await ros.receiveMessage('/battery', { voltage: 15.4, percentage: 0.644 });
+    await ros.receiveMessage('/joint_states', { name: ['front_left_steering'], position: [0.1] });
     assert.match(view.container.textContent!, /Speed1\.00 m\/s/);
     assert.match(view.container.textContent!, /Steering5\.7°/);
+    assert.match(view.container.textContent!, /15\.4 V, 64 %/);
     await view.unmount();
     await ros.setConnection('disconnected');
-});
-
-test('the battery percent is linear from 3.3 V to 4.2 V a cell, clamped', () => {
-    assert.equal(batteryPercent(9.9, 3), 0);
-    assert.equal(batteryPercent(12.6, 3), 100);
-    assert.equal(batteryPercent(11.25, 3), 50);
-    assert.equal(batteryPercent(8, 3), 0);
-    assert.equal(batteryPercent(13.5, 3), 100);
-});
-
-test('the servo position maps back to the steering angle', () => {
-    assert.ok(Math.abs(steeringAngle(0.5, -0.88, 0.5)) < 1e-9);
-    assert.ok(Math.abs(steeringAngle(0.5 - 0.88 * 0.34, -0.88, 0.5) - 0.34) < 1e-9);
 });

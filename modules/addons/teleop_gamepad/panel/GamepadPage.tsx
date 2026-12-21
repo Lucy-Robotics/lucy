@@ -5,7 +5,6 @@
 
 import { useState } from 'react';
 import { Alert, Button, Card, Divider, Radio, Space, Typography, theme } from 'antd';
-import { RosConnectionAlert } from '@panel/Components/RosConnectionAlert.tsx';
 import { useTopic } from '@panel/hooks/useTopic.ts';
 import {
     AXIS_ACTIONS, BUTTON_ACTIONS, bindAxis, bindButton, isAxisAction, unbindButton,
@@ -49,9 +48,9 @@ export default function GamepadPage() {
         } catch {
             setStatus(null);
         }
-    }, true);
+    }, { latched: true });
     useTopic<JoyState>(JOY_TOPIC, 'sensor_msgs/msg/Joy', true, ({ axes, buttons }) => setCarJoy({ axes, buttons }),
-        false, JOY_THROTTLE_MS);
+        { throttleMs: JOY_THROTTLE_MS });
 
     const saved: Mapping | null = status?.controls ? { controller: status.controller, controls: status.controls } : null;
     const mapping = draft ?? saved;
@@ -91,7 +90,6 @@ export default function GamepadPage() {
     if (!mapping) {
         return (
             <div style={{ padding: 16 }}>
-                <RosConnectionAlert message="Connect to the ROS bridge to set up the gamepad." />
                 <Alert type="info" showIcon message="Waiting for the teleop_gamepad node on the robot." />
             </div>
         );
@@ -104,7 +102,6 @@ export default function GamepadPage() {
 
     return (
         <div style={{ height: '100%', overflowY: 'auto', padding: 16, boxSizing: 'border-box' }}>
-            <RosConnectionAlert message="Connect to the ROS bridge to set up the gamepad." />
             <Title level={4}>Gamepad</Title>
             <Text type="secondary">Editing never moves the robot. Saving switches Drive off while it is on.</Text>
 
@@ -173,10 +170,11 @@ export default function GamepadPage() {
                     <BindingRow
                         key={action}
                         info={info}
-                        binding={axisName(profile, axis.axis)}
+                        binding={axis && axisName(profile, axis.axis)}
                         capturing={capture.capturing === action}
                         onRebind={() => capture.start(action)}
                         onCancel={capture.cancel}
+                        onClear={action === 'reverse' ? () => edit({ ...mapping.controls, reverse: null }) : undefined}
                         axis={axis}
                         onAxisChange={(next) => edit({ ...mapping.controls, [action]: next })}
                     />

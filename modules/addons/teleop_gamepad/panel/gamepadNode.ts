@@ -4,7 +4,7 @@
  */
 
 import ROSLIB from 'roslib';
-import { RosBridgeService } from '@panel/Services/ros/ros.service.ts';
+import { RosService } from '@panel/Services/ros/ros.service.ts';
 import type { Controls } from './bindings.ts';
 
 export const STATUS_TOPIC = '/lucy/teleop_gamepad/status';
@@ -18,9 +18,12 @@ const PARAMETER_STRING = 4;
 export interface GamepadStatus {
     enabled: boolean;
     max_speed: number;
+    max_reverse: number;
+    boost_speed: number;
     max_steering: number;
     speed_scale: number;
     deadman: boolean;
+    boosting: boolean;
     /** The Joy source the node follows: the gamepad on the car or this panel. */
     source: 'car' | 'panel' | null;
     controller: string;
@@ -34,7 +37,7 @@ function call<T>(
     onResult: (response: T) => void = () => {},
     onError: (error: string) => void = () => {},
 ) {
-    const ros = RosBridgeService.getInstance().rosConnection;
+    const ros = RosService.getInstance().rosConnection;
     if (!ros) return onError('Not connected to the robot.');
     new ROSLIB.Service({ ros, name, serviceType })
         .callService(new ROSLIB.ServiceRequest(request), onResult, onError);

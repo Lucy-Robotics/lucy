@@ -5,36 +5,28 @@
 
 import { useState } from 'react';
 import { useTopic } from '@panel/hooks/useTopic.ts';
-import { numberParam, steeringAngle, stringParam } from './wheelDriveReadout.ts';
+import { stringParam } from './wheelDriveReadout.ts';
 
 const READOUT_THROTTLE_MS = 100;
 
-interface VescState {
-    state: { voltage_input: number; speed: number };
-}
-
-/** Speed and battery from the VESC telemetry, steering from the last servo command. */
+/** Speed from the odometry, battery and steering joint as the robot publishes them. */
 export function useWheelReadouts(params: Record<string, unknown>) {
-    const [core, setCore] = useState<VescState['state'] | null>(null);
-    const [servo, setServo] = useState<number | null>(null);
+    const [speed, setSpeed] = useState<number | null>(null);
+    const [battery, setBattery] = useState<{ voltage: number; percentage: number } | null>(null);
+    const [angle, setAngle] = useState<number | null>(null);
+    const steeringJoint = stringParam(params, 'steering_joint', 'front_left_steering');
 
-    // /odom is not usable here: vesc_to_odom stays silent until the first servo command.
-    useTopic<VescState>(
-        stringParam(params, 'state_topic', '/sensors/core'), 'vesc_msgs/msg/VescStateStamped', true,
-        (msg) => setCore(msg.state), false, READOUT_THROTTLE_MS,
+    useTopic<{ twist: { twist: { linear: { x: number } } } }>(
+        stringParam(params, 'odometry_topic', '/odom'), 'nav_msgs/msg/Odometry', true,
+        (msg) => setSpeed(msg.twist.twist.linear.x), { throttleMs: READOUT_THROTTLE_MS },
     );
-    useTopic<{ data: number }>(
-        stringParam(params, 'steering_topic', '/sensors/servo_position_command'), 'std_msgs/msg/Float64', true,
-        (msg) => setServo(msg.data), false, READOUT_THROTTLE_MS,
+    useTopic<{ voltage: number; percentage: number }>(
+        stringParam(params, 'battery_topic', '/battery'), 'sensor_msgs/msg/BatteryState', true, setBattery,
     );
-
-    const gain = numberParam(params, 'speed_to_erpm_gain', 4614);
-    const offset = numberParam(params, 'speed_to_erpm_offset', 0);
-    return {
-        speed: core === null ? null : (core.speed - offset) / gain,
-        volts: core?.voltage_input ?? null,
-        angle: servo === null
-            ? null
-            : steeringAngle(servo, numberParam(params, 'servo_gain', -0.88), numberParam(params, 'servo_offset', 0.5)),
-    };
+    useTopic<{ name: string[]; position: number[] }>(
+        '/joint_states', 'sensor_msgs/msg/JointState', true,
+        ({ name, position }) => setAngle(position[name.indexOf(steeringJoint)] ?? null),
+        { throttleMs: READOUT_THROTTLE_MS },
+    );
+    return { speed, battery, angle };
 }

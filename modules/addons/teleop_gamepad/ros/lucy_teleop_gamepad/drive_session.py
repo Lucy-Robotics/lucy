@@ -12,10 +12,12 @@ from lucy_teleop_gamepad.controls import Controls
 from lucy_teleop_gamepad.controls import held
 from lucy_teleop_gamepad.controls import pressed
 from lucy_teleop_gamepad.controls import step_speed_scale
+from lucy_teleop_gamepad.gamepad_mapping import boost_from_axes
 from lucy_teleop_gamepad.gamepad_mapping import command_from_axes
 from lucy_teleop_gamepad.gamepad_mapping import DriveCommand
 from lucy_teleop_gamepad.gamepad_mapping import DriveLimits
 from lucy_teleop_gamepad.gamepad_mapping import STOP
+from lucy_teleop_gamepad.gamepad_mapping import trigger
 from lucy_teleop_gamepad.joy_sources import CAR
 
 
@@ -33,17 +35,21 @@ class DriveSession:
         self.limits = limits
         self.enabled = False
         self.deadman = False
+        self.boosting = False
         self._driving: DriveCommand | None = None
         self._driving_source: str | None = None
         self._buttons: dict[str, list[int]] = {}
+        self._triggers_ready = False
 
     def disable(self) -> DriveCommand:
         self.enabled = False
+        self.boosting = False
         self._driving = None
         return STOP
 
     def set_controls(self, controls: Controls) -> DriveCommand | None:
         self.controls = controls
+        self._triggers_ready = False
         # A new mapping under the driver's hands could move the car unexpectedly.
         return self.disable() if self.enabled else None
 
@@ -53,7 +59,19 @@ class DriveSession:
             return self._driving
         self._driving = None
         self.deadman = False
+        self.boosting = False
         return STOP
+
+    def _throttle_ready(self, axes: Sequence[float], source: str) -> bool:
+        # joy_node may read 0 for a trigger never touched, which is half throttle: the car's
+        # triggers count once both were seen released.
+        controls = self.controls
+        if source == CAR and controls.reverse is not None and not self._triggers_ready:
+            self._triggers_ready = not (
+                trigger(axes, controls.throttle) or trigger(axes, controls.reverse)
+            )
+            return self._triggers_ready
+        return True
 
     def on_joy(
         self,
@@ -91,9 +109,16 @@ class DriveSession:
                 status_changed = True
             if pressed(previous, buttons, controls.navigation_toggle):
                 navigation_request = not navigation_enabled
-        command = command_from_axes(axes, controls, self.limits)
+        ready = self._throttle_ready(axes, source)
+        driving = self.enabled and deadman and ready
+        boosting = driving and boost_from_axes(
+            axes, controls, held(buttons, controls.boost), self.boosting
+        )
+        status_changed = status_changed or boosting != self.boosting
+        self.boosting = boosting
+        command = command_from_axes(axes, controls, self.limits, boosting)
         # Sticks at rest publish nothing, so navigation drives under the same deadman lock.
-        driving = self.enabled and deadman and command != STOP
+        driving = driving and command != STOP
         drive = command if driving else STOP if self._driving is not None else None
         self._driving = command if driving else None
         self._driving_source = source

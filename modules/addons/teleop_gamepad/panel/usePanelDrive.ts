@@ -30,6 +30,6 @@ export function usePanelDrive(status: GamepadStatus | null, allowed: boolean, ke
     const joy = !live || !controls ? null : manual ? joyFromFractions(controls, manual) : gamepad?.joy ?? null;
     usePanelJoyPublisher(joy, controls ? releasedJoy(controls) : NO_JOY);
 
-    const command = joy && controls && status ? commandFromJoy(joy, controls, status) : null;
+    const command = joy && controls && status ? commandFromJoy(joy, controls, status, status.boosting) : null;
     return { pad, setPad: live ? setPad : () => {}, gamepad, command };
 }

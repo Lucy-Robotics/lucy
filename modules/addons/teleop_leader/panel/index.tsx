@@ -10,7 +10,6 @@ import type { ControlPage, PanelModule } from '@panel/features/panelModules.ts';
 import { MovableModal } from '@panel/Components/MovableModal.tsx';
 import { RobotStream } from '@panel/Services/api/robotStream.ts';
 import { RosService } from '@panel/Services/ros/ros.service.ts';
-import { subscribeTopic } from '@panel/Services/ros/subscribeTopic.ts';
 import { useTopic } from '@panel/hooks/useTopic.ts';
 import { LeaderBody, LeaderHeader } from './LeaderWindow.tsx';
 import { buildLeaderLook } from './leaderLook.ts';

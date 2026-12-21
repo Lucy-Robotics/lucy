@@ -4,6 +4,7 @@
 
 import json
 
+from lucy_teleop_gamepad.controls import GENERIC_DEFAULTS
 from lucy_teleop_gamepad.controls import load_settings
 from lucy_teleop_gamepad.controls import parse_controls
 from lucy_teleop_gamepad.controls import pressed
@@ -11,12 +12,11 @@ from lucy_teleop_gamepad.controls import PROFILE_DEFAULTS
 from lucy_teleop_gamepad.controls import save_settings
 from lucy_teleop_gamepad.controls import settings_file
 from lucy_teleop_gamepad.controls import step_speed_scale
-from lucy_teleop_gamepad.controls import XBOX_DEFAULTS
 import pytest
 
 
 def _controls(**changes) -> str:
-    return json.dumps({**XBOX_DEFAULTS.to_dict(), **changes})
+    return json.dumps({**GENERIC_DEFAULTS.to_dict(), **changes})
 
 
 def test_empty_controls_give_the_profile_defaults():
@@ -24,7 +24,7 @@ def test_empty_controls_give_the_profile_defaults():
 
 
 def test_the_defaults_round_trip_through_json():
-    assert parse_controls(_controls(), "xbox") == XBOX_DEFAULTS
+    assert parse_controls(_controls(), "xbox") == GENERIC_DEFAULTS
 
 
 def test_an_unknown_controller_is_rejected():
@@ -92,3 +92,14 @@ def test_saved_settings_load_back(tmp_path):
     controls = parse_controls(_controls(deadman=4), "playstation")
     save_settings(path, "playstation", controls)
     assert load_settings(path) == ("playstation", controls)
+
+
+def test_settings_saved_before_triggers_existed_still_load():
+    old = GENERIC_DEFAULTS.to_dict()
+    del old["reverse"], old["boost"]
+    assert parse_controls(json.dumps(old), "xbox") == GENERIC_DEFAULTS
+
+
+def test_every_controller_default_is_a_valid_mapping():
+    for controller, controls in PROFILE_DEFAULTS.items():
+        assert parse_controls(json.dumps(controls.to_dict()), controller) == controls

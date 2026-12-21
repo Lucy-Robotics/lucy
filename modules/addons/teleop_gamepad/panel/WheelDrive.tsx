@@ -9,14 +9,14 @@ import type { RobotComponentProps } from '@panel/features/panelModules.ts';
 import { CONTROL_OFF_HINT, ReadOnlyHint } from '@panel/Components/ControlPage/ReadOnlyHint.tsx';
 import { useTopic } from '@panel/hooks/useTopic.ts';
 import type { Rgb } from './dualsenseReport.ts';
-import { useDualSenseLightbar } from './useDualSenseLightbar.ts';
+import { useDualSense } from './useDualSense.ts';
 import { buttonName, controllerProfile } from './controllers.ts';
 import { DrivePad } from './DrivePad.tsx';
 import { DriveReading } from './DriveReading.tsx';
 import { setGamepadEnabled, setSpeedScale, STATUS_TOPIC, type GamepadStatus } from './gamepadNode.ts';
 import { usePanelDrive } from './usePanelDrive.ts';
 import { useWheelReadouts } from './useWheelReadouts.ts';
-import { batteryPercent, degrees, numberParam } from './wheelDriveReadout.ts';
+import { degrees } from './wheelDriveReadout.ts';
 
 const { Text } = Typography;
 const SOURCE_NAMES = { car: 'Gamepad on the car', panel: 'This panel' };
@@ -48,11 +48,13 @@ export function WheelDrive({ params, page: { isSending } }: RobotComponentProps)
         } catch {
             setStatus(null);
         }
-    }, true);
-    const { speed, volts, angle } = useWheelReadouts(params);
-    const lightbar = useDualSenseLightbar(isSending ? IN_CONTROL : NOT_IN_CONTROL);
-    const allowed = isSending && !!status?.enabled;
+    }, { latched: true });
+    const { speed, battery, angle } = useWheelReadouts(params);
+        const allowed = isSending && !!status?.enabled;
     const { pad, setPad, gamepad, command } = usePanelDrive(status, allowed, keyboardOn);
+    // R2 pushes back while boost is held, so the driver feels it.
+    const boostHeld = allowed && !!status?.boosting && !!gamepad?.joy.buttons[status.controls.boost ?? -1];
+    const dualSense = useDualSense(isSending ? IN_CONTROL : NOT_IN_CONTROL, boostHeld);
 
     // Releasing control or leaving the page turns drive off; another client's session is left alone.
     useEffect(() => {
@@ -66,7 +68,6 @@ export function WheelDrive({ params, page: { isSending } }: RobotComponentProps)
     const deadman = status?.controls
         ? `${buttonName(controllerProfile(status.controller), status.controls.deadman)} ${status.deadman ? 'held' : 'released'}`
         : '-';
-    const cells = numberParam(params, 'battery_cells', 3);
 
     return (
         <Card size="small" title="Wheel drive">
@@ -107,7 +108,7 @@ export function WheelDrive({ params, page: { isSending } }: RobotComponentProps)
                 </Text>
                 {command && (
                     <Text style={{ textAlign: 'center' }} aria-label="Command">
-                        Command {command.speed.toFixed(2)} m/s, {degrees(command.steering)}
+                        {status?.boosting ? 'Boost' : 'Command'} {command.speed.toFixed(2)} m/s, {degrees(command.steering)}
                     </Text>
                 )}
                 {gamepad && !gamepad.standard && (
@@ -118,14 +119,14 @@ export function WheelDrive({ params, page: { isSending } }: RobotComponentProps)
                     />
                 )}
                 <DriveReading label="Speed" value={speed === null ? '-' : `${speed.toFixed(2)} m/s`} />
-                <DriveReading label="Steering" value={angle === null ? 'no command yet' : degrees(angle)} />
+                <DriveReading label="Steering" value={angle === null ? '-' : degrees(angle)} />
                 <DriveReading
                     label="Battery"
-                    value={volts === null ? '-' : `${volts.toFixed(1)} V, ${batteryPercent(volts, cells)} %`}
+                    value={battery === null ? '-' : `${battery.voltage.toFixed(1)} V, ${Math.round(battery.percentage * 100)} %`}
                 />
                 <DriveReading label="Computer gamepad" value={gamepad ? gamepad.id : 'none, press a button to wake it'} />
-                {lightbar.supported && !lightbar.connected && (
-                    <Button size="small" onClick={lightbar.connect}>DualSense light bar: green while in control</Button>
+                {dualSense.supported && !dualSense.connected && (
+                    <Button size="small" onClick={dualSense.connect}>Connect the DualSense light and R2 feedback</Button>
                 )}
                 <DriveReading label="Following" value={status?.source ? SOURCE_NAMES[status.source] : '-'} />
                 <DriveReading label="Deadman" value={deadman} />

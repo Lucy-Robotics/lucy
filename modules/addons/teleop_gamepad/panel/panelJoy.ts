@@ -15,9 +15,14 @@ export interface DriveFractions {
 // Rest values in joy_node order: triggers rest at 1.
 const REST_AXES = [0, 0, 1, 0, 0, 1, 0, 0];
 
+/** What joy_node reads on a trigger pulled from 0 to 1. */
+const triggerAxis = (binding: AxisBinding, pulled: number) => (binding.invert ? 2 * pulled - 1 : 1 - 2 * pulled);
+
 function emptyJoy(controls: Controls): JoyState {
+    const { throttle, reverse, steering } = controls;
     const axes = [...REST_AXES];
-    while (axes.length <= Math.max(controls.throttle.axis, controls.steering.axis)) axes.push(0);
+    while (axes.length <= Math.max(throttle.axis, steering.axis, reverse?.axis ?? 0)) axes.push(0);
+    if (reverse) for (const binding of [throttle, reverse]) axes[binding.axis] = triggerAxis(binding, 0);
     return { axes, buttons: Array(Math.max(11, controls.deadman + 1)).fill(0) };
 }
 
@@ -25,7 +30,12 @@ function emptyJoy(controls: Controls): JoyState {
 export function joyFromFractions(controls: Controls, { throttle, steering }: DriveFractions): JoyState {
     const joy = emptyJoy(controls);
     joy.buttons[controls.deadman] = 1;
-    joy.axes[controls.throttle.axis] = controls.throttle.invert ? -throttle : throttle;
+    if (controls.reverse) {
+        joy.axes[controls.throttle.axis] = triggerAxis(controls.throttle, Math.max(0, throttle));
+        joy.axes[controls.reverse.axis] = triggerAxis(controls.reverse, Math.max(0, -throttle));
+    } else {
+        joy.axes[controls.throttle.axis] = controls.throttle.invert ? -throttle : throttle;
+    }
     joy.axes[controls.steering.axis] = controls.steering.invert ? -steering : steering;
     return joy;
 }
@@ -34,22 +44,33 @@ export const releasedJoy = (controls: Controls): JoyState => emptyJoy(controls);
 
 export interface DriveLimits {
     max_speed: number;
+    max_reverse: number;
+    boost_speed: number;
     max_steering: number;
     speed_scale: number;
 }
 
 const clamp = (value: number, low: number) => Math.max(low, Math.min(1, value));
 
-/** What the node drives for this Joy message, as its command_from_axes. */
-export function commandFromJoy(joy: JoyState, controls: Controls, limits: DriveLimits) {
+/** What the node drives for this Joy message, as its command_from_axes; the node says when it boosts. */
+export function commandFromJoy(joy: JoyState, controls: Controls, limits: DriveLimits, boosting = false) {
     if (!joy.buttons[controls.deadman]) return { speed: 0, steering: 0 };
     const stick = (binding: AxisBinding) => {
         const value = clamp(joy.axes[binding.axis] ?? 0, -1);
         if (Math.abs(value) < binding.deadzone) return 0;
         return binding.invert ? -value : value;
     };
+    const trigger = (binding: AxisBinding) => {
+        const value = joy.axes[binding.axis] ?? triggerAxis(binding, 0);
+        const pulled = (binding.invert ? 1 + value : 1 - value) / 2;
+        return pulled < binding.deadzone ? 0 : Math.min(1, pulled);
+    };
+    const throttle = controls.reverse
+        ? trigger(controls.throttle) - trigger(controls.reverse)
+        : stick(controls.throttle);
+    const speed = throttle * (throttle > 0 ? limits.max_speed : limits.max_reverse);
     return {
-        speed: stick(controls.throttle) * limits.max_speed * clamp(limits.speed_scale, 0),
+        speed: (boosting ? limits.boost_speed : speed) * clamp(limits.speed_scale, 0),
         steering: stick(controls.steering) * limits.max_steering,
     };
 }

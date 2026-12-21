@@ -4,7 +4,7 @@
  */
 
 import { Button, Slider, Space, Switch, Tag, Typography } from 'antd';
-import type { ActionInfo, AxisBinding } from './bindings.ts';
+import { isAxisAction, type ActionInfo, type AxisBinding } from './bindings.ts';
 
 const { Text } = Typography;
 
@@ -16,7 +16,7 @@ interface BindingRowProps {
     onCancel: () => void;
     /** Missing for an action that must stay bound. */
     onClear?: () => void;
-    axis?: AxisBinding;
+    axis?: AxisBinding | null;
     onAxisChange?: (axis: AxisBinding) => void;
 }
 
@@ -32,13 +32,13 @@ export function BindingRow({ info, binding, capturing, onRebind, onCancel, onCle
                 <Text type="secondary">{info.hint}</Text>
             </div>
             <Tag color={capturing ? 'processing' : binding ? 'default' : undefined} style={{ minWidth: 110 }}>
-                {capturing ? (axis ? 'Move an axis...' : 'Press a button...') : binding ?? 'Unbound'}
+                {capturing ? (isAxisAction(info.action) ? 'Move an axis...' : 'Press a button...') : binding ?? 'Unbound'}
             </Tag>
             <Space>
                 {capturing
                     ? <Button size="small" onClick={onCancel}>Cancel</Button>
                     : <Button size="small" aria-label={`Rebind ${info.label}`} onClick={onRebind}>Rebind</Button>}
-                {!axis && (
+                {(onClear || !isAxisAction(info.action)) && (
                     <Button
                         size="small"
                         aria-label={`Clear ${info.label}`}

@@ -3,7 +3,7 @@ import { act, render, waitFor } from '@panel-test/react-harness.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
-import { fakeRosBridge } from '@panel-test/fakeRosBridge.ts';
+import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
 import { MODULE_PAGES } from '@panel/features/panelModules.ts';
 import GamepadPage from '../GamepadPage.tsx';
 import { bindAxis, bindButton, capturedInput, unbindButton, type Controls } from '../bindings.ts';
@@ -14,6 +14,8 @@ const CONTROLS: Controls = {
     deadman: 5,
     throttle: { axis: 1, invert: false, deadzone: 0.05 },
     steering: { axis: 3, invert: false, deadzone: 0.05 },
+    reverse: null,
+    boost: null,
     speed_up: 3,
     speed_down: 2,
     stop: 1,
@@ -24,7 +26,7 @@ const REST = { axes: [0, 0, 1, 0, 0, 1, 0, 0], buttons: Array(11).fill(0) };
 const pressing = (...indices: number[]) => ({ ...REST, buttons: REST.buttons.map((_, i) => (indices.includes(i) ? 1 : 0)) });
 
 async function renderPage() {
-    const ros = fakeRosBridge();
+    const ros = fakeRosConnection();
     await ros.setConnection('connected');
     const view = await render(React.createElement(GamepadPage));
     await ros.receive(STATUS_TOPIC, STATUS);
@@ -111,6 +113,14 @@ test('the deadman is never left unbound by a swap or a clear', () => {
     assert.equal(bindButton(noStop, 'stop', 5).controls, noStop);
     assert.equal(unbindButton(CONTROLS, 'deadman'), CONTROLS);
     assert.equal(bindButton(CONTROLS, 'stop', 5).controls.deadman, 1);
+});
+
+test('reverse can be bound and cleared, and never steals a used axis', () => {
+    const { controls } = bindAxis(CONTROLS, 'reverse', 2);
+    assert.equal(controls.reverse?.axis, 2);
+    const taken = bindAxis(CONTROLS, 'reverse', 1);
+    assert.equal(taken.controls, CONTROLS);
+    assert.match(taken.message!, /Throttle already uses that axis/);
 });
 
 test('binding the throttle to the steering axis swaps the two axes', () => {
