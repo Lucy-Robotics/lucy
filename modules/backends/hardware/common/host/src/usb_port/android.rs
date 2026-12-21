@@ -30,11 +30,7 @@ fn bridge_port(path: &str, vid: u16, pid: u16) -> Vec<SerialPortInfo> {
 }
 
 // Android's SELinux denies the TIOCEXCL and flock that serialport takes when it opens a pty.
-pub(super) fn open(
-    path: &str,
-    _baud_rate: u32,
-    timeout: Duration,
-) -> io::Result<Box<dyn SerialPort>> {
+pub(super) fn open(path: &str, timeout: Duration) -> io::Result<Box<dyn SerialPort>> {
     use std::os::fd::{FromRawFd, IntoRawFd};
     use std::os::unix::fs::OpenOptionsExt;
 
