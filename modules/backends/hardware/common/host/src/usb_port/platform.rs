@@ -17,7 +17,7 @@ pub(super) fn available_ports(vid: u16, pid: u16) -> serialport::Result<Vec<Seri
     if on_android() {
         return android::available_ports(vid, pid);
     }
-    native::available_ports()
+    native::available_ports(vid, pid)
 }
 
 pub(super) fn open(
