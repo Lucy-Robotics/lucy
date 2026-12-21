@@ -1,8 +1,9 @@
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::StreamExt;
+use parking_lot::Mutex;
 use r2r::ActionClientGoalUntyped;
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
@@ -169,7 +170,7 @@ impl Calls {
                 }
             };
             if let Some(id) = &id {
-                goals.lock().unwrap().insert(id.clone(), goal);
+                goals.lock().insert(id.clone(), goal);
             }
             tokio::pin!(result);
             let (status, values) = loop {
@@ -184,7 +185,7 @@ impl Calls {
                 }
             };
             if let Some(id) = &id {
-                goals.lock().unwrap().remove(id);
+                goals.lock().remove(id);
             }
             let _ = out.send(reply(status, values)).await;
         });
@@ -203,7 +204,7 @@ impl Calls {
     }
 
     pub fn cancel_goal(&self, id: &str) {
-        let cancel = self.goals.lock().unwrap().get(id).map(|goal| goal.cancel());
+        let cancel = self.goals.lock().get(id).map(|goal| goal.cancel());
         if let Some(Ok(cancel)) = cancel {
             tokio::spawn(cancel);
         }

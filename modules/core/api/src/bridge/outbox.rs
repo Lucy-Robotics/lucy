@@ -1,7 +1,8 @@
 use std::collections::VecDeque;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use axum::extract::ws::Utf8Bytes;
+use parking_lot::Mutex;
 use tokio::sync::{Notify, mpsc};
 
 pub const QUEUED_TOPIC_BYTES: usize = 8 << 20;
@@ -40,7 +41,7 @@ pub fn outbox(replies: usize) -> (mpsc::Sender<String>, TopicSender, Outbox) {
 
 impl TopicSender {
     pub fn offer(&self, text: Utf8Bytes) -> bool {
-        let mut queued = self.topics.queued.lock().unwrap();
+        let mut queued = self.topics.queued.lock();
         if queued.closed {
             return false;
         }
@@ -75,7 +76,7 @@ impl Outbox {
 
 impl TopicQueue {
     fn pop(&self) -> Option<Utf8Bytes> {
-        let mut queued = self.queued.lock().unwrap();
+        let mut queued = self.queued.lock();
         let text = queued.messages.pop_front()?;
         queued.bytes -= text.len();
         Some(text)
@@ -84,7 +85,7 @@ impl TopicQueue {
 
 impl Drop for Outbox {
     fn drop(&mut self) {
-        *self.topics.queued.lock().unwrap() = Queued {
+        *self.topics.queued.lock() = Queued {
             closed: true,
             ..Queued::default()
         };
