@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use serialport::{SerialPort, SerialPortInfo};
 
-pub(super) fn available_ports() -> serialport::Result<Vec<SerialPortInfo>> {
+pub(super) fn available_ports(_vid: u16, _pid: u16) -> serialport::Result<Vec<SerialPortInfo>> {
     serialport::available_ports()
 }
 
