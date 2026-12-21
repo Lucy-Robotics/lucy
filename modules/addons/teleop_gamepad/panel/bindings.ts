@@ -36,8 +36,8 @@ export const BUTTON_ACTIONS: ActionInfo[] = [
     { action: 'deadman', label: 'Deadman', hint: 'Hold to drive. Required.' },
     { action: 'boost', label: 'Boost', hint: 'Top speed until the throttle is released.' },
     { action: 'stop', label: 'Stop', hint: 'Stops the car and switches Drive and navigation off.' },
-    { action: 'speed_up', label: 'Speed up', hint: 'Max speed +10 %.' },
-    { action: 'speed_down', label: 'Speed down', hint: 'Max speed -10 %.' },
+    { action: 'speed_up', label: 'Speed up', hint: 'Max speed up by a tenth of the top speed.' },
+    { action: 'speed_down', label: 'Speed down', hint: 'Max speed down by a tenth of the top speed.' },
     { action: 'navigation_toggle', label: 'Navigation on/off', hint: 'Needs the navigation addon.' },
 ];
 

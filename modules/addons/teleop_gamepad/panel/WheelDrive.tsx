@@ -38,20 +38,20 @@ function SwitchRow({ label, reason, ...props }: {
 
 export function WheelDrive({ params, page: { isSending } }: RobotComponentProps) {
     const [status, setStatus] = useState<GamepadStatus | null>(null);
-    const [scalePercent, setScalePercent] = useState<number | null>(null);
+    const [draftSpeed, setDraftSpeed] = useState<number | null>(null);
     const [keyboardOn, setKeyboardOn] = useState(false);
 
     useTopic<{ data: string }>(STATUS_TOPIC, 'std_msgs/msg/String', true, (msg) => {
         try {
             setStatus(JSON.parse(msg.data) as GamepadStatus);
-            setScalePercent(null);
+            setDraftSpeed(null);
         } catch {
             setStatus(null);
         }
     }, { latched: true });
     const { speed, battery, angle } = useWheelReadouts(params);
-        const allowed = isSending && !!status?.enabled;
-    const { pad, setPad, gamepad, command } = usePanelDrive(status, allowed, keyboardOn);
+    const allowed = isSending && !!status?.enabled;
+    const { pad, setPad, shown, driving, gamepad, command } = usePanelDrive(status, allowed, keyboardOn);
     // R2 pushes back while boost is held, so the driver feels it.
     const boostHeld = allowed && !!status?.boosting && !!gamepad?.joy.buttons[status.controls.boost ?? -1];
     const dualSense = useDualSense(isSending ? IN_CONTROL : NOT_IN_CONTROL, boostHeld);
@@ -62,8 +62,8 @@ export function WheelDrive({ params, page: { isSending } }: RobotComponentProps)
         return () => setGamepadEnabled(false);
     }, [isSending]);
 
-    const percent = scalePercent ?? Math.round((status?.speed_scale ?? 1) * 100);
-    const maxSpeed = status ? `${((status.max_speed * percent) / 100).toFixed(2)} m/s` : '-';
+    const topSpeed = status?.max_speed ?? 1;
+    const maxSpeed = draftSpeed ?? topSpeed * (status?.speed_scale ?? 1);
     const reason = isSending ? undefined : CONTROL_OFF_HINT;
     const deadman = status?.controls
         ? `${buttonName(controllerProfile(status.controller), status.controls.deadman)} ${status.deadman ? 'held' : 'released'}`
@@ -86,20 +86,21 @@ export function WheelDrive({ params, page: { isSending } }: RobotComponentProps)
                     disabled={!allowed}
                     onChange={setKeyboardOn}
                 />
-                <Text>Max speed {percent} % ({maxSpeed})</Text>
+                <Text>Max speed {status ? `${maxSpeed.toFixed(1)} m/s` : '-'}</Text>
                 <ReadOnlyHint reason={reason} block>
                     <Slider
                         aria-label="Max speed"
                         min={0}
-                        max={100}
-                        value={percent}
+                        max={topSpeed}
+                        step={0.1}
+                        value={maxSpeed}
                         disabled={!isSending || !status}
-                        onChange={setScalePercent}
-                        onChangeComplete={(value) => setSpeedScale(value / 100)}
+                        onChange={setDraftSpeed}
+                        onChangeComplete={(value) => setSpeedScale(value / topSpeed)}
                     />
                 </ReadOnlyHint>
                 <ReadOnlyHint reason={reason} block>
-                    <DrivePad disabled={!allowed} value={pad} onChange={setPad} />
+                    <DrivePad disabled={!allowed} value={pad} shown={shown} driving={driving} onChange={setPad} />
                 </ReadOnlyHint>
                 <Text type="secondary" style={{ textAlign: 'center' }}>
                     {allowed

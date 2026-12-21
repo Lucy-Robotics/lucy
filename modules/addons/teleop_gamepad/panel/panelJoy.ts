@@ -52,9 +52,8 @@ export interface DriveLimits {
 
 const clamp = (value: number, low: number) => Math.max(low, Math.min(1, value));
 
-/** What the node drives for this Joy message, as its command_from_axes; the node says when it boosts. */
-export function commandFromJoy(joy: JoyState, controls: Controls, limits: DriveLimits, boosting = false) {
-    if (!joy.buttons[controls.deadman]) return { speed: 0, steering: 0 };
+/** Where the throttle and the steering stand in this Joy message, deadman or not. */
+export function fractionsFromJoy(joy: JoyState, controls: Controls): DriveFractions {
     const stick = (binding: AxisBinding) => {
         const value = clamp(joy.axes[binding.axis] ?? 0, -1);
         if (Math.abs(value) < binding.deadzone) return 0;
@@ -68,9 +67,18 @@ export function commandFromJoy(joy: JoyState, controls: Controls, limits: DriveL
     const throttle = controls.reverse
         ? trigger(controls.throttle) - trigger(controls.reverse)
         : stick(controls.throttle);
-    const speed = throttle * (throttle > 0 ? limits.max_speed : limits.max_reverse);
+    return { throttle, steering: stick(controls.steering) };
+}
+
+/** What the node drives for this Joy message, as its command_from_axes; the node says when it boosts. */
+export function commandFromJoy(joy: JoyState, controls: Controls, limits: DriveLimits, boosting = false) {
+    if (!joy.buttons[controls.deadman]) return { speed: 0, steering: 0 };
+    const { throttle, steering } = fractionsFromJoy(joy, controls);
+    const scale = clamp(limits.speed_scale, 0);
+    const forward = limits.max_speed * scale;
+    const speed = throttle * (throttle > 0 ? forward : Math.min(limits.max_reverse, forward));
     return {
-        speed: (boosting ? limits.boost_speed : speed) * clamp(limits.speed_scale, 0),
-        steering: stick(controls.steering) * limits.max_steering,
+        speed: boosting ? limits.boost_speed * scale : speed,
+        steering: steering * limits.max_steering,
     };
 }

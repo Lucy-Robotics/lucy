@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from 'react';
 import type { GamepadStatus } from './gamepadNode.ts';
-import { commandFromJoy, joyFromFractions, releasedJoy, type DriveFractions } from './panelJoy.ts';
+import { commandFromJoy, fractionsFromJoy, joyFromFractions, releasedJoy, type DriveFractions } from './panelJoy.ts';
 import { useBrowserGamepad } from './useBrowserGamepad.ts';
 import { useKeyboardDrive } from './useKeyboardDrive.ts';
 import { usePageVisible } from './usePageVisible.ts';
@@ -31,5 +31,7 @@ export function usePanelDrive(status: GamepadStatus | null, allowed: boolean, ke
     usePanelJoyPublisher(joy, controls ? releasedJoy(controls) : NO_JOY);
 
     const command = joy && controls && status ? commandFromJoy(joy, controls, status, status.boosting) : null;
-    return { pad, setPad: live ? setPad : () => {}, gamepad, command };
+    const shown = manual ?? (gamepad && controls ? fractionsFromJoy(gamepad.joy, controls) : null);
+    const driving = !!joy && !!controls && !!joy.buttons[controls.deadman];
+    return { pad, setPad: live ? setPad : () => {}, shown, driving, gamepad, command };
 }

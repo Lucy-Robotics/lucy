@@ -13,7 +13,9 @@ from lucy_teleop_gamepad.controls import Controls
 
 @dataclass(frozen=True)
 class DriveLimits:
-    max_speed: float = 1.0
+    """speed_scale lowers max_speed and boost_speed; it only caps max_reverse."""
+
+    max_speed: float = 4.0
     max_reverse: float = 0.8
     boost_speed: float = 4.0
     max_steering: float = 0.34
@@ -66,9 +68,10 @@ def command_from_axes(
 ) -> DriveCommand:
     scale = max(0.0, min(1.0, limits.speed_scale))
     throttle = throttle_from_axes(axes, controls)
-    speed = throttle * (limits.max_speed if throttle > 0 else limits.max_reverse)
+    forward = limits.max_speed * scale
+    speed = throttle * (forward if throttle > 0 else min(limits.max_reverse, forward))
     return DriveCommand(
-        speed=(limits.boost_speed if boosting else speed) * scale,
+        speed=limits.boost_speed * scale if boosting else speed,
         steering_angle=_stick(axes, controls.steering) * limits.max_steering,
     )
 

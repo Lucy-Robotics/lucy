@@ -12,7 +12,7 @@ from lucy_teleop_gamepad.gamepad_mapping import speed_scale_valid
 from lucy_teleop_gamepad.gamepad_mapping import STOP
 import pytest
 
-LIMITS = DriveLimits()
+LIMITS = DriveLimits(max_speed=1.0)
 
 
 def command_from_axes(axes, limits, controls=GENERIC_DEFAULTS):
@@ -68,16 +68,28 @@ def test_each_axis_has_its_own_deadzone():
 
 
 def test_speed_scale_scales_the_speed_but_not_the_steering():
-    command = command_from_axes(_axes(1.0, 1.0), DriveLimits(speed_scale=0.25))
+    command = command_from_axes(
+        _axes(1.0, 1.0), DriveLimits(max_speed=1.0, speed_scale=0.25)
+    )
     assert command.speed == pytest.approx(0.25)
     assert command.steering_angle == pytest.approx(0.34)
 
 
+def test_the_chosen_top_speed_caps_reverse_without_slowing_it_below():
+    backward = _axes(-1.0)
+    assert command_from_axes(backward, DriveLimits(speed_scale=0.5)).speed == -0.8
+    slow = command_from_axes(backward, DriveLimits(speed_scale=0.1)).speed
+    assert slow == pytest.approx(-0.4)
+
+
 def test_a_speed_scale_outside_zero_to_one_is_clamped():
-    assert command_from_axes(_axes(1.0), DriveLimits(speed_scale=4.0)).speed == (
-        pytest.approx(1.0)
+    assert command_from_axes(
+        _axes(1.0), DriveLimits(max_speed=1.0, speed_scale=4.0)
+    ).speed == (pytest.approx(1.0))
+    assert (
+        command_from_axes(_axes(1.0), DriveLimits(max_speed=1.0, speed_scale=-1.0))
+        == STOP
     )
-    assert command_from_axes(_axes(1.0), DriveLimits(speed_scale=-1.0)) == STOP
 
 
 def test_only_a_speed_scale_from_zero_to_one_is_accepted():

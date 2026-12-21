@@ -4,7 +4,7 @@ import type { Controls } from '../bindings.ts';
 import { rampDrive, REST, type DriveKey } from '../driveKeys.ts';
 import { padFractions } from '../drivePad.ts';
 import { joyFromGamepad, type GamepadSnapshot } from '../joyFromGamepad.ts';
-import { commandFromJoy, joyFromFractions, releasedJoy } from '../panelJoy.ts';
+import { commandFromJoy, fractionsFromJoy, joyFromFractions, releasedJoy } from '../panelJoy.ts';
 import { crc32, effectsReport } from '../dualsenseReport.ts';
 
 const CONTROLS: Controls = {
@@ -96,7 +96,7 @@ test('with triggers, forward and backward each pull their own one', () => {
     close(commandFromJoy(forward, ROCKET, LIMITS).speed, 0.5);
     const backward = joyFromFractions(ROCKET, { throttle: -1, steering: 0 });
     assert.equal(backward.axes[5], 1);
-    close(commandFromJoy(backward, ROCKET, LIMITS).speed, -0.8);
+    close(commandFromJoy(backward, ROCKET, LIMITS).speed, -1);
 });
 
 test('the boost the node reports shows its own speed', () => {
@@ -133,4 +133,18 @@ test('R2 resists over its whole travel during boost and is free otherwise', () =
     assert.deepEqual([...effectsReport([0, 0, 0], true, false).data.subarray(10, 13)], [0x01, 0, 255]);
     assert.deepEqual([...effectsReport([0, 0, 0], false, false).data.subarray(10, 13)], [0, 0, 0]);
     assert.deepEqual([...effectsReport([0, 0, 0], true, true).data.subarray(12, 15)], [0x01, 0, 255]);
+});
+
+test('the chosen top speed caps reverse without slowing it below', () => {
+    const backward = joyFromFractions(ROCKET, { throttle: -1, steering: 0 });
+    const speed = (speed_scale: number) =>
+        commandFromJoy(backward, ROCKET, { ...LIMITS, max_speed: 4, max_reverse: 0.8, speed_scale }).speed;
+    assert.equal(speed(0.5), -0.8);
+    assert.equal(speed(0.1), -0.4);
+});
+
+test('the knob follows the triggers and the stick, deadman held or not', () => {
+    const joy = joyFromFractions(ROCKET, { throttle: 0.5, steering: -1 });
+    joy.buttons[ROCKET.deadman] = 0;
+    assert.deepEqual(fractionsFromJoy(joy, ROCKET), { throttle: 0.5, steering: -1 });
 });
