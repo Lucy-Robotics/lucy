@@ -2,7 +2,7 @@
 
 Run Lucy on a phone, inside an Ubuntu container in Termux: on the emulator, or driving a real SO-101 plugged into the phone's USB port. Tested on a Pixel 7.
 
-Android support is experimental and not a priority for now. Where it is heading: [ANDROID_ROADMAP.md](ANDROID_ROADMAP.md).
+Android support is experimental. The [Lucy app](../apps/android/README.md) does all of this without Termux and is in internal testing. Where it is heading: [ANDROID_ROADMAP.md](ANDROID_ROADMAP.md).
 
 You need a 64-bit ARM phone, Android 12 or later, and about 8 GB of free storage.
 
