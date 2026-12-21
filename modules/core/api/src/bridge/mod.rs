@@ -5,6 +5,7 @@ mod calls;
 mod clients;
 #[cfg(feature = "ros")]
 mod feeds;
+pub mod outbox;
 pub mod protocol;
 #[cfg(feature = "ros")]
 mod qos;

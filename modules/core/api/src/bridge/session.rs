@@ -17,6 +17,7 @@ use tokio::task::JoinHandle;
 use super::calls::Calls;
 use super::clients::Clients;
 use super::feeds::{Feed, Feeds};
+use super::outbox::{TopicSender, outbox};
 use super::protocol::{self, ClientOp, QosRequest};
 use super::{bytes, qos};
 use crate::robot::RobotLink;
@@ -81,6 +82,7 @@ struct Session {
     state: BridgeState,
     client_id: String,
     out: mpsc::Sender<String>,
+    topics: TopicSender,
     subscriptions: HashMap<String, Subscription>,
     publishers: HashMap<String, Advertised>,
     calls: Calls,
@@ -88,10 +90,14 @@ struct Session {
 
 async fn run(socket: WebSocket, state: BridgeState, client_id: String) {
     let (mut sink, mut incoming) = socket.split();
-    let (out, mut outgoing) = mpsc::channel::<String>(OUTGOING_QUEUE);
+    let (out, topics, mut outbox) = outbox(OUTGOING_QUEUE);
     let writer = tokio::spawn(async move {
-        while let Some(text) = outgoing.recv().await {
-            if sink.send(Message::Text(text.into())).await.is_err() {
+        while let Some(outgoing) = outbox.next().await {
+            if sink
+                .send(Message::Text(outgoing.text.into()))
+                .await
+                .is_err()
+            {
                 return;
             }
         }
@@ -106,6 +112,7 @@ async fn run(socket: WebSocket, state: BridgeState, client_id: String) {
         state,
         client_id,
         out,
+        topics,
         calls,
         subscriptions: HashMap::new(),
         publishers: HashMap::new(),
@@ -217,7 +224,7 @@ impl Session {
             return Err(format!("{topic} ({msg_type}) is not open for subscribing"));
         }
         let feed = self.state.feeds.feed(&topic, &msg_type, requested).await?;
-        let forward = tokio::spawn(forward(feed, self.out.clone(), throttle));
+        let forward = tokio::spawn(forward(feed, self.topics.clone(), throttle));
         let ids = HashSet::from([id]);
         self.subscriptions
             .insert(topic, Subscription { ids, forward });
@@ -324,10 +331,10 @@ async fn destroy(node: &NodeHandle, advertised: Advertised) {
         .await;
 }
 
-async fn forward(feed: Arc<Feed>, out: mpsc::Sender<String>, throttle: Duration) {
+async fn forward(feed: Arc<Feed>, topics: TopicSender, throttle: Duration) {
     let (latched, mut messages) = feed.receive();
     if let Some(text) = latched
-        && out.send(text.to_string()).await.is_err()
+        && !topics.offer(text)
     {
         return;
     }
@@ -342,7 +349,7 @@ async fn forward(feed: Arc<Feed>, out: mpsc::Sender<String>, throttle: Duration)
             continue;
         }
         last_sent = Some(Instant::now());
-        if out.send(text.to_string()).await.is_err() {
+        if !topics.offer(text) {
             return;
         }
     }

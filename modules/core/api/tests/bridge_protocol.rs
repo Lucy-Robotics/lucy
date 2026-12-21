@@ -181,3 +181,10 @@ fn node_names_join_their_namespace() {
     ]);
     assert_eq!(names, ["/arm/driver", "/lucy_api"]);
 }
+
+#[test]
+fn point_cloud_bytes_travel_base64() {
+    let mut msg = json!({"height": 1, "data": [0, 128, 255]});
+    bytes_to_base64("sensor_msgs/msg/PointCloud2", &mut msg);
+    assert_eq!(msg["data"], "AID/");
+}

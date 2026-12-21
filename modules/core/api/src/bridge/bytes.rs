@@ -5,6 +5,8 @@ use serde_json::Value;
 const BYTE_FIELDS: &[(&str, &str)] = &[
     ("sensor_msgs/msg/CompressedImage", "data"),
     ("sensor_msgs/msg/Image", "data"),
+    ("sensor_msgs/msg/PointCloud2", "data"),
+    ("std_msgs/msg/UInt8MultiArray", "data"),
 ];
 
 pub fn bytes_to_base64(msg_type: &str, msg: &mut Value) {
