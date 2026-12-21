@@ -22,6 +22,7 @@ packages=(
   "unitree_g1_urdf modules/robots/unitree_g1_urdf launch"
   "teleop_gamepad modules/addons/teleop_gamepad/ros lucy_teleop_gamepad"
   "navigation modules/addons/navigation/ros lucy_navigation"
+  "robocar_urdf modules/robots/robocar_urdf launch scripts"
 )
 
 reports="$ROOT/build/coverage_reports"
