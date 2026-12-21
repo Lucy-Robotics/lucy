@@ -10,7 +10,7 @@ use r2r::{Client, Node, Publisher, QosProfile};
 use tokio::sync::{mpsc, watch};
 use tokio::time::timeout;
 
-use crate::controllers::{ControllerRoute, LoadedController, routes_from};
+use crate::controllers::{Controllers, LoadedController};
 use crate::frame::JointFrame;
 use crate::journal::Caller;
 use crate::mesh::{self, Mesh, MeshError, MeshRequest};
@@ -56,7 +56,7 @@ pub fn start() -> r2r::Result<RosLink> {
     let meshes =
         node.create_client::<GetMesh::Service>("/mesh/get", QosProfile::services_default())?;
     let node = NodeHandle::spin(node);
-    let (routes_tx, routes) = watch::channel(Vec::new());
+    let (controllers_tx, controllers) = watch::channel(Controllers::default());
     tokio::spawn(forward_joint_states(link.clone(), joint_states));
     tokio::spawn(track_active_client(link.clone(), active_client));
     tokio::spawn(record_control_changes(link.clone()));
@@ -66,14 +66,14 @@ pub fn start() -> r2r::Result<RosLink> {
         requests.control,
         control,
         goodbye,
-        Trajectories::new(link.clone(), routes.clone(), node.clone()),
+        Trajectories::new(link.clone(), controllers.clone(), node.clone()),
     ));
     tokio::spawn(publish_socket_count(link.sockets.subscribe(), socket_count));
     tokio::spawn(serve_meshes(Arc::new(meshes), requests.meshes));
-    tokio::spawn(refresh_routes(list, routes_tx));
+    tokio::spawn(refresh_controllers(list, controllers_tx));
     tokio::spawn(forward_targets(Trajectories::new(
         link.clone(),
-        routes,
+        controllers,
         node.clone(),
     )));
     Ok(RosLink {
@@ -240,15 +240,15 @@ async fn call_control(
         .ok()
 }
 
-async fn refresh_routes(
+async fn refresh_controllers(
     list: Client<ListControllers::Service>,
-    routes: watch::Sender<Vec<ControllerRoute>>,
+    controllers: watch::Sender<Controllers>,
 ) {
     let mut tick = tokio::time::interval(ROUTE_REFRESH);
     loop {
         tick.tick().await;
-        if let Some(fresh) = list_routes(&list).await {
-            routes.send_if_modified(|current| {
+        if let Some(fresh) = list_controllers(&list).await {
+            controllers.send_if_modified(|current| {
                 let changed = *current != fresh;
                 *current = fresh;
                 changed
@@ -257,20 +257,19 @@ async fn refresh_routes(
     }
 }
 
-async fn list_routes(list: &Client<ListControllers::Service>) -> Option<Vec<ControllerRoute>> {
+async fn list_controllers(list: &Client<ListControllers::Service>) -> Option<Controllers> {
     let request = ListControllers::Request::default();
     let response = timeout(SERVICE_TIMEOUT, list.request(&request).ok()?)
         .await
         .ok()?
         .ok()?;
-    Some(routes_from(response.controller.iter().map(|c| {
-        LoadedController {
-            name: &c.name,
-            state: &c.state,
-            kind: &c.type_,
-            claimed_interfaces: &c.claimed_interfaces,
-        }
-    })))
+    let loaded = response.controller.iter().map(|c| LoadedController {
+        name: &c.name,
+        state: &c.state,
+        kind: &c.type_,
+        claimed_interfaces: &c.claimed_interfaces,
+    });
+    Some(Controllers::from_loaded(loaded.collect()))
 }
 
 async fn forward_targets(mut trajectories: Trajectories) {

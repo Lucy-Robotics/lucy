@@ -7,7 +7,7 @@ use r2r::{Publisher, QosProfile};
 use tokio::sync::watch;
 use tokio::time::{sleep, timeout};
 
-use crate::controllers::{ControllerRoute, positions_for};
+use crate::controllers::{ControllerRoute, Controllers, positions_for};
 use crate::frame::JointFrame;
 use crate::robot::RobotLink;
 use crate::ros_node::NodeHandle;
@@ -23,7 +23,7 @@ type TrajectoryPublisher = Publisher<JointTrajectory>;
 /// Publishes joint targets on every controller that moves them.
 pub struct Trajectories {
     pub link: RobotLink,
-    routes: watch::Receiver<Vec<ControllerRoute>>,
+    controllers: watch::Receiver<Controllers>,
     node: NodeHandle,
     publishers: HashMap<String, TrajectoryPublisher>,
 }
@@ -31,12 +31,12 @@ pub struct Trajectories {
 impl Trajectories {
     pub fn new(
         link: RobotLink,
-        routes: watch::Receiver<Vec<ControllerRoute>>,
+        controllers: watch::Receiver<Controllers>,
         node: NodeHandle,
     ) -> Self {
         Self {
             link,
-            routes,
+            controllers,
             node,
             publishers: HashMap::new(),
         }
@@ -44,7 +44,7 @@ impl Trajectories {
 
     pub async fn publish(&mut self, frame: &JointFrame) -> bool {
         let joint_order = self.link.joint_names.borrow().clone();
-        let routes = self.routes.borrow().clone();
+        let routes = self.controllers.borrow().routes.clone();
         let mut reached_all = !routes.is_empty();
         for route in &routes {
             reached_all &= self
@@ -74,6 +74,9 @@ impl Trajectories {
 
     /// Sends the measured pose to the controllers, so that taking control moves nothing.
     pub async fn hold_before_control(&mut self) -> bool {
+        if self.controllers.borrow().none_loaded {
+            return true;
+        }
         timeout(HOLD_TIMEOUT, self.hold_measured())
             .await
             .unwrap_or(false)

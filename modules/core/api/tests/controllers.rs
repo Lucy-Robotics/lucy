@@ -46,6 +46,15 @@ fn only_active_trajectory_controllers_get_a_route() {
 }
 
 #[test]
+fn only_a_robot_without_any_trajectory_controller_has_no_pose_to_hold() {
+    let claimed = names(&["shoulder/position"]);
+    let idle = controller("arm", "inactive", TRAJECTORY_CONTROLLER, &claimed);
+    assert!(!Controllers::default().none_loaded);
+    assert!(!Controllers::from_loaded(vec![idle]).none_loaded);
+    assert!(Controllers::from_loaded(vec![]).none_loaded);
+}
+
+#[test]
 fn a_route_keeps_only_position_interfaces() {
     let claimed = names(&["wrist/velocity", "wrist/position"]);
     let routes = routes_from([controller(

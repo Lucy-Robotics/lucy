@@ -13,6 +13,23 @@ pub struct ControllerRoute {
     pub joints: Vec<String>,
 }
 
+/// What controller_manager last answered; the default is "not known yet".
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Controllers {
+    pub routes: Vec<ControllerRoute>,
+    /// No joint follows trajectories, as on a car: there is no pose to hold.
+    pub none_loaded: bool,
+}
+
+impl Controllers {
+    pub fn from_loaded(loaded: Vec<LoadedController>) -> Self {
+        Self {
+            none_loaded: !loaded.iter().any(|c| c.kind == TRAJECTORY_CONTROLLER),
+            routes: routes_from(loaded),
+        }
+    }
+}
+
 pub fn routes_from<'a>(
     controllers: impl IntoIterator<Item = LoadedController<'a>>,
 ) -> Vec<ControllerRoute> {
