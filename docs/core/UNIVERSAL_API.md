@@ -5,8 +5,8 @@
 `127.0.0.1`, port `PORT_API` (9180, plus the instance number), so each instance has its own. The control panel's
 Vite server proxies it at `/api`, for instance `ws://<panel>/api/robot/stream`.
 
-With `LUCY_PANEL_DIR` (a built panel), it also serves that panel on `127.0.0.1:PORT_CONTROL_PANEL` (4004) and itself
-under `/api`, so an installed Lucy needs no Vite server.
+With `LUCY_PANEL_DIR` (a built panel), it also serves that panel on port `PORT_CONTROL_PANEL` (4004) and itself
+under `/api`, so an installed Lucy needs no Vite server. Like Vite, that port is open to the local network.
 
 The control panel takes control and streams its joint targets through it.
 There are no accounts yet: any client may take control ([wp/603](https://projects.lucy-robotics.com/wp/603)).
