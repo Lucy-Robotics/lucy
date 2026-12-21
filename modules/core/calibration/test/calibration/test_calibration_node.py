@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import threading
 import time
 
 from lucy_msgs.srv import CalibrationCommand
 import pytest
+from std_msgs.msg import String
 
 rclpy = pytest.importorskip("rclpy")
 
@@ -54,7 +56,12 @@ class AlwaysLock:
 
 
 @pytest.fixture
-def node(monkeypatch, store, tmp_path):
+def ros_args():
+    return []
+
+
+@pytest.fixture
+def node(monkeypatch, store, tmp_path, ros_args):
     profile = store.calibration_profile_yaml
     profile.write_text(
         "host_node: test\njoints:\n"
@@ -68,7 +75,7 @@ def node(monkeypatch, store, tmp_path):
     monkeypatch.setattr(calibration_node, "RegistryLock", AlwaysLock)
     monkeypatch.setattr(calibration_node, "resolve_robot_root", lambda _pkg: tmp_path)
     monkeypatch.setattr(calibration_node, "open_robot_store", lambda *_a: store)
-    rclpy.init()
+    rclpy.init(args=ros_args)
     n = calibration_node.CalibrationNode()
     executor = MultiThreadedExecutor(num_threads=4)
     executor.add_node(n)
@@ -100,3 +107,20 @@ def test_commands_are_answered_while_polling_a_slow_firmware(node, store):
     assert reply.success, reply.message
     assert time.monotonic() - started < 3.0
     assert store.read_journal()["new"]
+
+
+@pytest.mark.parametrize("ros_args", [["--ros-args", "-p", "real:=false"]])
+def test_a_simulated_arm_is_published_as_drivable_before_anyone_asks(node):
+    published = threading.Event()
+    identities = []
+
+    def record(msg: String) -> None:
+        identities.append(json.loads(msg.data)["identity"])
+        published.set()
+
+    node.create_subscription(
+        String, calibration_node.STATUS_TOPIC, record, calibration_node._LATCHED_QOS
+    )
+    assert published.wait(REPLY_TIMEOUT_S)
+    assert identities[0]["state"] == "simulated"
+    assert identities[0]["control_allowed"]
