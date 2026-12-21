@@ -20,6 +20,7 @@ import { degrees } from './wheelDriveReadout.ts';
 
 const { Text } = Typography;
 const SOURCE_NAMES = { car: 'Gamepad on the car', panel: 'This panel' };
+const SPEED_STEP = 0.1;
 const IN_CONTROL: Rgb = [0, 255, 0];
 const NOT_IN_CONTROL: Rgb = [0, 0, 255];
 
@@ -43,8 +44,11 @@ export function WheelDrive({ params, page: { isSending } }: RobotComponentProps)
 
     useTopic<{ data: string }>(STATUS_TOPIC, 'std_msgs/msg/String', true, (msg) => {
         try {
-            setStatus(JSON.parse(msg.data) as GamepadStatus);
-            setDraftSpeed(null);
+            const next = JSON.parse(msg.data) as GamepadStatus;
+            setStatus(next);
+            // An answer to an earlier step must not pull the slider back.
+            setDraftSpeed((draft) =>
+                draft !== null && Math.abs(next.max_speed * next.speed_scale - draft) < SPEED_STEP / 2 ? null : draft);
         } catch {
             setStatus(null);
         }
@@ -63,7 +67,7 @@ export function WheelDrive({ params, page: { isSending } }: RobotComponentProps)
     }, [isSending]);
 
     const topSpeed = status?.max_speed ?? 1;
-    const maxSpeed = draftSpeed ?? topSpeed * (status?.speed_scale ?? 1);
+    const maxSpeed = topSpeed * (status?.speed_scale ?? 1);
     const reason = isSending ? undefined : CONTROL_OFF_HINT;
     const deadman = status?.controls
         ? `${buttonName(controllerProfile(status.controller), status.controls.deadman)} ${status.deadman ? 'held' : 'released'}`
@@ -92,11 +96,11 @@ export function WheelDrive({ params, page: { isSending } }: RobotComponentProps)
                         aria-label="Max speed"
                         min={0}
                         max={topSpeed}
-                        step={0.1}
-                        value={maxSpeed}
+                        step={SPEED_STEP}
+                        value={draftSpeed ?? maxSpeed}
                         disabled={!isSending || !status}
                         onChange={setDraftSpeed}
-                        onChangeComplete={(value) => setSpeedScale(value / topSpeed)}
+                        onChangeComplete={(value) => setSpeedScale(value / topSpeed, () => setDraftSpeed(null))}
                     />
                 </ReadOnlyHint>
                 <ReadOnlyHint reason={reason} block>

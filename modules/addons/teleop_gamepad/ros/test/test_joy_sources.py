@@ -7,6 +7,7 @@ from lucy_teleop_gamepad.joy_sources import CAR
 from lucy_teleop_gamepad.joy_sources import JoySample
 from lucy_teleop_gamepad.joy_sources import lock_open
 from lucy_teleop_gamepad.joy_sources import PANEL
+from lucy_teleop_gamepad.joy_sources import PanelDelay
 
 
 def test_no_messages_means_no_source_and_a_closed_lock():
@@ -43,3 +44,28 @@ def test_the_lock_stays_open_0_2_s_after_the_last_deadman_sample():
 
 def test_a_released_deadman_closes_the_lock_at_once():
     assert not lock_open(1.0, {PANEL: JoySample(1.0, False)})
+
+
+PAGE_CLOCK = 1_800_000_000.0  # far from the robot's monotonic clock
+
+
+def test_inputs_held_back_by_the_network_are_late_and_the_next_ones_are_not():
+    delay = PanelDelay()
+    assert not delay.late(10.0, PAGE_CLOCK)
+    assert not delay.late(10.15, PAGE_CLOCK + 0.05)
+    # A 2 s cut: everything sent meanwhile arrives at 12.1.
+    held_back = [delay.late(12.1, PAGE_CLOCK + sent / 10) for sent in range(1, 22)]
+    assert held_back == [True] * 18 + [False] * 3
+    assert not delay.late(12.15, PAGE_CLOCK + 2.15)
+
+
+def test_a_clock_drift_over_a_long_drive_is_not_a_delay():
+    delay = PanelDelay()
+    drift = 1 + 5e-5
+    assert not any(delay.late(t * drift, PAGE_CLOCK + t) for t in range(0, 7200, 5))
+
+
+def test_a_client_that_does_not_stamp_its_messages_is_never_late():
+    delay = PanelDelay()
+    assert not delay.late(1.0, 0.0)
+    assert not delay.late(9.0, 0.0)

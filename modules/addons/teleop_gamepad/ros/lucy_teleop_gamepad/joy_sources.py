@@ -11,6 +11,8 @@ CAR = "car"
 PANEL = "panel"
 # The watchdog: a source silent for longer stops the car.
 STALE_AFTER = 0.2
+# Seconds two clocks may drift apart per second.
+CLOCK_DRIFT = 1e-4
 
 
 @dataclass(frozen=True)
@@ -34,3 +36,27 @@ def active_source(now: float, samples: Mapping[str, JoySample]) -> str | None:
 
 def lock_open(now: float, samples: Mapping[str, JoySample]) -> bool:
     return any(fresh(sample, now) and sample.deadman for sample in samples.values())
+
+
+class PanelDelay:
+    """
+    How much later than its fastest message a panel message arrives.
+
+    The page and the robot do not share a clock, so only the difference counts. After a
+    Wi-Fi cut the network delivers every input it held back, and those are late.
+    """
+
+    def __init__(self) -> None:
+        self._fastest: float | None = None
+        self._updated = 0.0
+
+    def late(self, now: float, sent: float) -> bool:
+        if not sent:  # a client that does not stamp its messages
+            return False
+        offset = now - sent
+        if self._fastest is not None:
+            self._fastest += CLOCK_DRIFT * (now - self._updated)
+        self._updated = now
+        if self._fastest is None or offset < self._fastest:
+            self._fastest = offset
+        return offset - self._fastest > STALE_AFTER
