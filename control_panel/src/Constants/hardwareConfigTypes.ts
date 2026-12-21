@@ -23,7 +23,7 @@ export interface GetConfigResponse {
     /** ISO-8601 UTC from server; empty if none. */
     flashed_at: string;
     /** Specs of the actuator models the config uses, keyed by model; absent on older servers. */
-    actuators_yaml?: string;
+    actuator_models_yaml?: string;
 }
 
 export interface SaveConfigResponse {

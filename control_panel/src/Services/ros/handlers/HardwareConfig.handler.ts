@@ -75,7 +75,7 @@ function normalizeGetConfig(raw: any): GetConfigResponse {
         flashed_config_name:
             typeof raw?.flashed_config_name === 'string' ? raw.flashed_config_name : '',
         flashed_at: typeof raw?.flashed_at === 'string' ? raw.flashed_at : '',
-        actuators_yaml: typeof raw?.actuators_yaml === 'string' ? raw.actuators_yaml : '',
+        actuator_models_yaml: typeof raw?.actuator_models_yaml === 'string' ? raw.actuator_models_yaml : '',
     };
 }
 

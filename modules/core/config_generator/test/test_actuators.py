@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from lucy_config_generator.actuators import actuator_models_used
 from lucy_config_generator.actuators import actuator_spec
 from lucy_config_generator.actuators import actuator_values_by_joint
-from lucy_config_generator.actuators import actuators_used
 from lucy_config_generator.schema import validate_hardware_yaml
 import pytest
 import yaml
@@ -42,9 +42,9 @@ def test_schema_accepts_known_model_and_rejects_unknown():
         validate_hardware_yaml(_with_actuator_models("sts3215/9v"))
 
 
-def test_actuators_used_lists_each_referenced_model_once():
+def test_actuator_models_used_lists_each_one_once():
     data = _with_actuator_models("sts3215/12v_345", "sts3215/12v_345")
-    assert list(actuators_used(data)) == ["sts3215/12v_345"]
+    assert list(actuator_models_used(data)) == ["sts3215/12v_345"]
 
 
 def test_actuator_values_by_joint_skips_actuators_without_model():

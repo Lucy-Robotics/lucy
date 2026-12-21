@@ -14,6 +14,6 @@ const doc = { actuators: [
 ] };
 assert.deepEqual([...actuatorValuesByJoint(doc, specs, 'min_volts')], [['Rotation', 6]], 'each joint gets its own actuator value');
 assert.equal(actuatorValuesByJoint(null, specs, 'min_volts').size, 0, 'no config: no values');
-assert.deepEqual(parseActuatorSpecs(undefined), {}, 'an older server without actuators_yaml gives no specs');
-assert.deepEqual(parseActuatorSpecs('- not a map'), {}, 'a malformed actuators_yaml gives no specs');
+assert.deepEqual(parseActuatorSpecs(undefined), {}, 'an older server without actuator_models_yaml gives no specs');
+assert.deepEqual(parseActuatorSpecs('- not a map'), {}, 'a malformed actuator_models_yaml gives no specs');
 console.log('actuator specs tests passed');

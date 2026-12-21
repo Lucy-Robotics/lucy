@@ -34,7 +34,7 @@ interface ActiveHardwareRosContextValue {
     serverRobotPackage: string;
     /** Parsed active.yaml / pipeline active preset — system truth after successful fetch; cleared when disconnected. */
     activeHardwareDoc: Record<string, unknown> | null;
-    /** Specs of the actuator models the active config uses, keyed by model (GetConfig.actuators_yaml). */
+    /** Specs of the actuator models the active config uses, keyed by model (GetConfig.actuator_models_yaml). */
     actuatorSpecs: ActuatorSpecs;
     activeHardwareConfigName: string;
     /** Last preset recorded after pipeline flash (GetConfig.flashed_config_name); cleared when disconnected. */
@@ -137,7 +137,7 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
                 `${ctrls.reduce((n, c) => n + c.joints.length, 0)} joints`,
             );
             setActiveHardwareDoc(doc);
-            setActuatorSpecs(parseActuatorSpecs(res.actuators_yaml));
+            setActuatorSpecs(parseActuatorSpecs(res.actuator_models_yaml));
             setActiveHardwareConfigName(res.config_name || '');
             setServerFlashedConfigName((res.flashed_config_name || '').trim());
             setServerFlashedAt((res.flashed_at || '').trim());
