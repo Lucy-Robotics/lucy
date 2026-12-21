@@ -1,3 +1,3 @@
 @echo off
 cd /d "%~dp0"
-if "%~1"=="" (pixi run --locked demo) else (pixi run --locked %*)
+if "%~1"=="" (pixi run --locked emulator) else (pixi run --locked %*)
