@@ -15,6 +15,7 @@ import java.io.File
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.zip.ZipFile
 
 class LucyService : Service() {
     private val worker = ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, LinkedBlockingQueue())
@@ -27,10 +28,9 @@ class LucyService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
-        val app = packageManager.getPackageInfo(packageName, 0)
         image = UbuntuImage(
             filesDir,
-            version = "${app.longVersionCode} ${app.lastUpdateTime}",
+            version = ZipFile(applicationInfo.sourceDir).use { it.getEntry("assets/$IMAGE").crc.toString() },
             packedSize = assets.openFd(IMAGE).use { it.length },
             open = { assets.open(IMAGE) },
         )
@@ -83,8 +83,10 @@ class LucyService : Service() {
         if (status == LucyStatus.Ready(backend) && stack.running) return
         if (!stack.running || stack.backend != backend) {
             stack.stop()
-            publish(LucyStatus.Starting)
-            stack.start(backend) { ended -> worker.execute { stop(LucyStatus.Failed(ended.lastLine)) } }
+            publish(LucyStatus.Starting(StartStep.LAUNCHING))
+            stack.start(backend, ::advance) { ended ->
+                worker.execute { stop(LucyStatus.Failed(ended.lastLine)) }
+            }
         }
         if (stack.awaitRobot(givenUp = worker.queue::isNotEmpty)) {
             publish(LucyStatus.Ready(backend))
@@ -138,7 +140,7 @@ class LucyService : Service() {
         private const val ACTION_STOP = "com.lucyrobotics.lucy.STOP"
 
         @Volatile
-        var status: LucyStatus = LucyStatus.Starting
+        var status: LucyStatus = LucyStatus.Starting(StartStep.LAUNCHING)
             private set
 
         @Volatile
@@ -151,6 +153,13 @@ class LucyService : Service() {
         private fun intent(context: Context, action: String) =
             Intent(context, LucyService::class.java).setAction(action)
 
+        @Synchronized
+        private fun advance(step: StartStep) {
+            val current = status
+            if (current is LucyStatus.Starting && step > current.step) publish(LucyStatus.Starting(step))
+        }
+
+        @Synchronized
         private fun publish(changed: LucyStatus) {
             if (status == changed) return
             status = changed
