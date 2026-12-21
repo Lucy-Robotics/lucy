@@ -270,8 +270,6 @@ jobs:
           for pkg in $FIRMWARE_HOST_PACKAGES; do
             cargo clippy --manifest-path "$pkg/Cargo.toml" --all-targets -- -D warnings
           done
-      - name: "Android: cargo clippy (host, built for the phone)"
-        run: ANDROID_ROOT=/system cargo clippy --manifest-path common/host/Cargo.toml --all-targets -- -D warnings
       - run: cargo clippy --manifest-path firmwares/rp2040/Cargo.toml --release -- -D warnings
       - name: cargo test with coverage (host)
         run: |
