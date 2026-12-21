@@ -54,7 +54,7 @@ python3 install.py --modules so_arm101_urdf,teleop_hand
 
 ### Android
 
-Experimental: see [Lucy on an Android phone](docs/INSTALL_ANDROID.md).
+Experimental: the [Lucy app](apps/android/README.md), in internal testing, or [Lucy in Termux](docs/INSTALL_ANDROID.md).
 
 ### Windows
 
