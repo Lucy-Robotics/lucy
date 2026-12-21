@@ -277,6 +277,13 @@ def launch_settings(context) -> dict:
             raise RuntimeError(
                 "lucy.launch.py: rviz:=true needs RViz, run `lucy add ros_gui`."
             ) from None
+    if backend == "gazebo":
+        try:
+            get_package_share_directory("lucy_gazebo")
+        except PackageNotFoundError:
+            raise RuntimeError(
+                "lucy.launch.py: backend:=gazebo needs Gazebo, run `lucy add gazebo`."
+            ) from None
     if _flag(context, "headless") and not _has_egl_driver():
         raise RuntimeError(
             "lucy.launch.py: headless:=true Gazebo renders through a system EGL "
