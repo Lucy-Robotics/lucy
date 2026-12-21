@@ -3,7 +3,8 @@ ros-jazzy-cv-bridge = "*"
 py-opencv = "*"
 
 [pixi.target.linux.dependencies]
-gstreamer = "*"
+# OAK-D driver, started when the hardware YAML lists an /oak/ camera.
+ros-jazzy-depthai-ros-driver = ">=2.12.2,<3"
 
 [[api.topic]]
 name = "*"

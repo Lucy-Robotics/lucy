@@ -1,8 +1,17 @@
-requires = ["teleop_gamepad"]
+requires = ["teleop_gamepad", "video_stream"]
 
 [pixi.dependencies]
 ros-jazzy-joy = "*"
-ros-jazzy-joy-teleop = "*"
 
 [when.hardware]
 requires = ["host", "ldlidar", "vesc"]
+
+[[api.topic]]
+name = "/odom"
+type = "nav_msgs/msg/Odometry"
+access = "subscribe"
+
+[[api.topic]]
+name = "/battery"
+type = "sensor_msgs/msg/BatteryState"
+access = "subscribe"

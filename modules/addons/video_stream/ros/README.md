@@ -1,23 +1,22 @@
 # camera_ros: USB MJPEG camera publisher
 
-Zero-copy **MJPEG** → `sensor_msgs/CompressedImage` for **ROS 2 Jazzy**, aimed at **NVIDIA Jetson** (AGX Orin) setups. Uses a **GStreamer** `v4l2src` pipeline and OpenCV with `CAP_GSTREAMER` (no software JPEG re-encode on the hot path when the camera outputs MJPEG).
+Zero-copy **MJPEG** → `sensor_msgs/CompressedImage` for **ROS 2 Jazzy**, aimed at **NVIDIA Jetson** (AGX Orin) setups. OpenCV reads the camera through V4L2 without converting, so the JPEG is never decoded nor encoded on the robot.
 
 The stack targets a **USB UVC webcam** exposed as `/dev/video*`. If you do not pass explicit USB IDs, the node tries to pick a device whose `v4l2-ctl --list-devices` label matches **`webcamproduct`** / **`usb-webcam`** (see `find_camera_by_id()` in `scripts/camera_publisher.py`); otherwise it uses the `device` parameter (default `/dev/video0`).
 
 ## Features
 
-- MJPEG capture via GStreamer (`v4l2src` → `jpegparse` → `appsink`)
+- MJPEG capture via V4L2
 - Optional automatic start/stop from global **`/client_count`** (`std_msgs/Int32`) when `count > 0` / `== 0`
 - Companion **`camera_stream_controller`** node (same launch file) that toggles streaming via services
-- Launch parameters: `fps`, `device`, `vendor_id`, `product_id`, `serial_number`
+- Launch parameters: `fps`, `width`, `height`, `device`, `vendor_id`, `product_id`, `serial_number`
 
 ## Requirements
 
 - Ubuntu 24.04 / Jetson (typical) or similar with V4L2
 - ROS 2 Jazzy
 - Python 3.10+
-- OpenCV built with **GStreamer** support (`cv2.CAP_GSTREAMER`)
-- GStreamer 1.x, `v4l-utils` (`v4l2-ctl`) for enumeration and tuning
+- `v4l-utils` (`v4l2-ctl`) for enumeration and tuning
 
 ## Building
 
@@ -53,6 +52,7 @@ ros2 launch camera_ros camera.launch.py vendor_id:=0x046d product_id:=0x0825
 | Argument | Default | Role |
 |----------|---------|------|
 | `fps` | `10.0` | Max publish rate (clamped 1–30 in code when changed via `set_fps`) |
+| `width`, `height` | `1920`, `1080` | Size asked of the camera |
 | `device` | `/dev/video0` | V4L2 device if auto-detection does not override |
 | `vendor_id` | `""` | Optional USB vendor match (sysfs), e.g. `0x046d` |
 | `product_id` | `""` | Optional USB product match |
@@ -89,12 +89,12 @@ ros2 topic hz /ext_camera/jpg
 
 ## Configuration (code)
 
-There is no standalone `GST_PIPELINE` constant. The pipeline is built in **`CameraPublisher.init_cap()`** in `scripts/camera_publisher.py`:
+`CameraPublisher.init_cap()` in `scripts/camera_publisher.py` opens the camera through V4L2 and asks for MJPEG at 30 fps, by default in 1920x1080.
+The JPEG is published as the camera made it, and `fps` only drops frames.
 
-- Default stream request: **1920×1080**, **30 fps**, **MJPEG** (`input/jpeg`,…), device from `self.camera_device`.
-- Module-level defaults at the top of the same file: **`FPS`**, **`CAMERA_DEVICE`**.
+## OAK-D (Linux)
 
-To change resolution or framerate contract, edit the string passed to `cv2.VideoCapture(..., cv2.CAP_GSTREAMER)` inside **`init_cap()`**, then rebuild.
+On the hardware backend, `lucy.launch.py` starts the OAK-D and a colour view of its depth when the robot's hardware YAML lists a camera whose `topic` starts with `/oak/`. The robocar's `config/robot_definition.yaml` shows one, and a robot's own `config/oak.yaml` replaces the driver options. To start it alone: `ros2 launch camera_ros oak.launch.py`.
 
 ## Performance
 
@@ -106,7 +106,7 @@ To change resolution or framerate contract, edit the string passed to `cv2.Video
    v4l2-ctl --device=/dev/video0 --list-formats-ext
    ```
 
-3. **CPU / bandwidth:** lower `fps` launch arg or reduce width/height in `init_cap()` if the USB sensor overloads the bus.
+3. **CPU / bandwidth:** lower the `fps`, `width` or `height` launch args if the USB sensor overloads the bus.
 
 ## Troubleshooting
 
@@ -128,7 +128,7 @@ sudo modprobe uvcvideo
 **High CPU**
 
 - Lower `fps`.
-- Use a lighter resolution in `init_cap()`.
+- Use a lighter `width` and `height`.
 - Close other captures on the same device.
 
 **Node exits while streaming**
@@ -139,8 +139,7 @@ Prefer `Ctrl+C` in the terminal running launch, or call **`/camera_publisher/sto
 
 ```text
 USB V4L2 device (e.g. /dev/videoN)
-    → GStreamer: v4l2src ! image/jpeg,... ! jpegparse ! appsink
-    → OpenCV VideoCapture (CAP_GSTREAMER)
+    → OpenCV VideoCapture (CAP_V4L2, MJPG, no conversion)
     → CompressedImage on /ext_camera/jpg
 ```
 
