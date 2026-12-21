@@ -7,15 +7,16 @@ use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Query, State};
 use axum::response::Response;
 use axum::routing::get;
-use futures_util::{SinkExt, Stream, StreamExt};
+use futures_util::{SinkExt, StreamExt};
 use r2r::PublisherUntyped;
 use serde::Deserialize;
 use serde_json::Value;
-use tokio::sync::mpsc;
+use tokio::sync::{broadcast, mpsc};
 use tokio::task::JoinHandle;
 
 use super::calls::Calls;
 use super::clients::Clients;
+use super::feeds::{Feed, Feeds};
 use super::protocol::{self, ClientOp, QosRequest};
 use super::{bytes, qos};
 use crate::robot::RobotLink;
@@ -30,16 +31,19 @@ pub struct BridgeState {
     pub routes: Arc<RouteTable>,
     pub link: RobotLink,
     clients: Arc<Clients>,
+    feeds: Arc<Feeds>,
 }
 
 impl BridgeState {
     pub fn new(node: NodeHandle, routes: Arc<RouteTable>, link: RobotLink) -> Self {
         let clients = Arc::new(Clients::new(node.clone()));
+        let feeds = Arc::new(Feeds::new(node.clone()));
         Self {
             node,
             routes,
             link,
             clients,
+            feeds,
         }
     }
 }
@@ -212,27 +216,8 @@ impl Session {
         {
             return Err(format!("{topic} ({msg_type}) is not open for subscribing"));
         }
-        let (name, ty) = (topic.clone(), msg_type.clone());
-        let stream = self
-            .state
-            .node
-            .run(move |node| {
-                let qos = match requested {
-                    Some(requested) => qos::requested(&requested),
-                    None => qos::matching_publishers(node, &name),
-                };
-                node.subscribe_untyped(&name, &ty, qos)
-            })
-            .await
-            .ok_or(NODE_GONE)?
-            .map_err(|e| format!("cannot subscribe to {topic}: {e}"))?;
-        let forward = tokio::spawn(forward(
-            topic.clone(),
-            msg_type,
-            stream,
-            self.out.clone(),
-            throttle,
-        ));
+        let feed = self.state.feeds.feed(&topic, &msg_type, requested).await?;
+        let forward = tokio::spawn(forward(feed, self.out.clone(), throttle));
         let ids = HashSet::from([id]);
         self.subscriptions
             .insert(topic, Subscription { ids, forward });
@@ -339,22 +324,25 @@ async fn destroy(node: &NodeHandle, advertised: Advertised) {
         .await;
 }
 
-async fn forward(
-    topic: String,
-    msg_type: String,
-    mut stream: impl Stream<Item = r2r::Result<Value>> + Unpin,
-    out: mpsc::Sender<String>,
-    throttle: Duration,
-) {
+async fn forward(feed: Arc<Feed>, out: mpsc::Sender<String>, throttle: Duration) {
+    let (latched, mut messages) = feed.receive();
+    if let Some(text) = latched
+        && out.send(text.to_string()).await.is_err()
+    {
+        return;
+    }
     let mut last_sent: Option<Instant> = None;
-    while let Some(message) = stream.next().await {
-        let Ok(mut msg) = message else { continue };
+    loop {
+        let text = match messages.recv().await {
+            Ok(text) => text,
+            Err(broadcast::error::RecvError::Lagged(_)) => continue,
+            Err(broadcast::error::RecvError::Closed) => return,
+        };
         if last_sent.is_some_and(|at| at.elapsed() < throttle) {
             continue;
         }
         last_sent = Some(Instant::now());
-        bytes::bytes_to_base64(&msg_type, &mut msg);
-        if out.send(protocol::publish(&topic, msg)).await.is_err() {
+        if out.send(text.to_string()).await.is_err() {
             return;
         }
     }

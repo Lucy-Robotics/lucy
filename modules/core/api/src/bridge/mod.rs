@@ -3,6 +3,8 @@ pub mod bytes;
 mod calls;
 #[cfg(feature = "ros")]
 mod clients;
+#[cfg(feature = "ros")]
+mod feeds;
 pub mod protocol;
 #[cfg(feature = "ros")]
 mod qos;
