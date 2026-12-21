@@ -3,6 +3,8 @@ use r2r::{Node, QosProfile};
 
 use super::protocol::QosRequest;
 
+const MAX_DEPTH: usize = 25;
+
 pub fn requested(request: &QosRequest) -> QosProfile {
     let mut qos = QosProfile::default();
     if request.durability.as_deref() == Some("transient_local") {
@@ -28,10 +30,12 @@ pub fn matching_publishers(node: &Node, topic: &str) -> QosProfile {
     let publishers = node
         .get_publishers_info_by_topic(topic, false)
         .unwrap_or_default();
-    let mut qos = QosProfile::default();
-    if publishers
-        .iter()
-        .any(|p| p.qos_profile.durability == DurabilityPolicy::TransientLocal)
+    let depth: usize = publishers.iter().map(|p| p.qos_profile.depth.max(1)).sum();
+    let mut qos = QosProfile::default().keep_last(depth.clamp(1, MAX_DEPTH));
+    if !publishers.is_empty()
+        && publishers
+            .iter()
+            .all(|p| p.qos_profile.durability == DurabilityPolicy::TransientLocal)
     {
         qos = qos.transient_local();
     }

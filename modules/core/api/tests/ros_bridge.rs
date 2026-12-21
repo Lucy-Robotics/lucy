@@ -92,6 +92,8 @@ fn routes(prefix: &str) -> RouteTable {
             {"name": format!("{prefix}/select"), "type": "std_msgs/msg/String", "access": "publish"},
             {"name": format!("{prefix}/camera"), "type": "sensor_msgs/msg/CompressedImage", "access": "subscribe"},
             {"name": format!("{prefix}/shared"), "type": "std_msgs/msg/String", "access": "subscribe"},
+            {"name": format!("{prefix}/statics"), "type": "std_msgs/msg/String", "access": "subscribe"},
+            {"name": format!("{prefix}/mixed"), "type": "std_msgs/msg/String", "access": "subscribe"},
             {"name": "*/joint_trajectory", "type": "trajectory_msgs/msg/JointTrajectory",
              "access": "publish", "control": true}
         ]
@@ -320,6 +322,79 @@ async fn clients_of_one_topic_share_one_ros_subscription(url: &str, robot: &Fake
     assert_eq!(bridge_subscriptions(&publisher, 0).await, 0);
 }
 
+async fn publisher(robot: &FakeRobot, topic: &str, qos: QosProfile) -> r2r::Publisher<RosString> {
+    let name = topic.to_owned();
+    robot
+        .node
+        .run(move |node| node.create_publisher::<RosString>(&name, qos))
+        .await
+        .unwrap()
+        .unwrap()
+}
+
+async fn received(socket: &mut Socket, count: usize) -> Vec<String> {
+    let mut data = Vec::new();
+    for _ in 0..count {
+        data.push(
+            next_op(socket, "publish").await["msg"]["data"]
+                .as_str()
+                .unwrap()
+                .to_owned(),
+        );
+    }
+    data.sort();
+    data
+}
+
+async fn a_late_client_gets_the_latched_message_of_each_publisher(url: &str, robot: &FakeRobot) {
+    let topic = format!("{PREFIX}/statics");
+    let latched = QosProfile::default().keep_last(1).transient_local();
+    let first = publisher(robot, &topic, latched.clone()).await;
+    let second = publisher(robot, &topic, latched).await;
+    first
+        .publish(&RosString {
+            data: "first".into(),
+        })
+        .unwrap();
+    second
+        .publish(&RosString {
+            data: "second".into(),
+        })
+        .unwrap();
+    let subscribe =
+        json!({"op": "subscribe", "id": "s1", "topic": topic, "type": "std_msgs/msg/String"});
+
+    let mut early = connect(url).await;
+    send(&mut early, subscribe.clone()).await;
+    assert_eq!(received(&mut early, 2).await, ["first", "second"]);
+    let mut late = connect(url).await;
+    send(&mut late, subscribe).await;
+    assert_eq!(received(&mut late, 2).await, ["first", "second"]);
+}
+
+async fn a_topic_with_a_volatile_publisher_still_reaches_the_client(url: &str, robot: &FakeRobot) {
+    let topic = format!("{PREFIX}/mixed");
+    let latched = QosProfile::default().keep_last(1).transient_local();
+    let _latched = publisher(robot, &topic, latched).await;
+    let volatile = publisher(robot, &topic, QosProfile::default()).await;
+    let mut socket = connect(url).await;
+    send(
+        &mut socket,
+        json!({"op": "subscribe", "id": "s1", "topic": topic, "type": "std_msgs/msg/String"}),
+    )
+    .await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    volatile
+        .publish(&RosString {
+            data: "volatile".into(),
+        })
+        .unwrap();
+    assert_eq!(
+        next_op(&mut socket, "publish").await["msg"]["data"],
+        "volatile"
+    );
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn the_bridge_opens_the_declared_topics_and_gates_motion() {
     let mut robot = spawn_fake_robot(PREFIX);
@@ -330,6 +405,8 @@ async fn the_bridge_opens_the_declared_topics_and_gates_motion() {
     a_declared_topic_relays_what_the_client_publishes(&url, &mut robot).await;
     image_data_reaches_the_client_as_base64(&url).await;
     clients_of_one_topic_share_one_ros_subscription(&url, &robot).await;
+    a_late_client_gets_the_latched_message_of_each_publisher(&url, &robot).await;
+    a_topic_with_a_volatile_publisher_still_reaches_the_client(&url, &robot).await;
     a_motion_topic_takes_messages_only_from_the_client_in_control(&url, &link, &mut robot).await;
     api.stop().await;
     robot.node.stop().await;

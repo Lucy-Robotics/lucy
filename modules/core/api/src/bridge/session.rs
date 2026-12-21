@@ -92,12 +92,8 @@ async fn run(socket: WebSocket, state: BridgeState, client_id: String) {
     let (mut sink, mut incoming) = socket.split();
     let (out, topics, mut outbox) = outbox(OUTGOING_QUEUE);
     let writer = tokio::spawn(async move {
-        while let Some(outgoing) = outbox.next().await {
-            if sink
-                .send(Message::Text(outgoing.text.into()))
-                .await
-                .is_err()
-            {
+        while let Some(text) = outbox.next().await {
+            if sink.send(Message::Text(text.into())).await.is_err() {
                 return;
             }
         }
@@ -333,10 +329,10 @@ async fn destroy(node: &NodeHandle, advertised: Advertised) {
 
 async fn forward(feed: Arc<Feed>, topics: TopicSender, throttle: Duration) {
     let (latched, mut messages) = feed.receive();
-    if let Some(text) = latched
-        && !topics.offer(text)
-    {
-        return;
+    for text in latched {
+        if !topics.offer(text) {
+            return;
+        }
     }
     let mut last_sent: Option<Instant> = None;
     loop {
