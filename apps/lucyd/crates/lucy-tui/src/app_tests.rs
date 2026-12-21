@@ -56,7 +56,10 @@ fn listing() -> Vec<ModuleInfo> {
             "core",
             vec![
                 unit("core.api", false, None),
-                unit("core.rsp@", true, None),
+                UnitSummary {
+                    arg_module_type: Some("robot".into()),
+                    ..unit("core.rsp@", true, None)
+                },
                 unit("core.rsp@so_arm101_urdf", false, Some("core.rsp@")),
             ],
         ),
@@ -393,17 +396,30 @@ fn start_on_a_plain_unit_sends_start() {
 }
 
 #[test]
-fn start_on_a_template_uses_the_robot_picked_on_the_launch_tab() {
+fn start_on_a_template_asks_which_robot_independently_of_the_launch_tab() {
     let mut app = units_tab();
-    app.robot_cursor = 1;
+    app.robot_cursor = 0;
     select(&mut app, "core.rsp@");
+    assert!(press(&mut app, Key::Char('s')).is_empty());
+    assert!(app.picker.is_some());
+    press(&mut app, Key::Down);
     assert_eq!(
-        press(&mut app, Key::Char('s')),
+        press(&mut app, Key::Enter),
         [Command::Start {
             unit: "core.rsp@so_arm101_urdf".into(),
             arg: Some("so_arm101_urdf".into()),
         }]
     );
+    assert!(app.picker.is_none());
+}
+
+#[test]
+fn escape_closes_the_robot_picker_without_starting() {
+    let mut app = units_tab();
+    select(&mut app, "core.rsp@");
+    press(&mut app, Key::Char('s'));
+    assert!(press(&mut app, Key::Escape).is_empty());
+    assert!(app.picker.is_none());
 }
 
 #[test]

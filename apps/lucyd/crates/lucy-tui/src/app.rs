@@ -82,6 +82,14 @@ pub enum Input {
     Failed(String),
 }
 
+/// Robot choice opened by starting a template from the Units tab.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Picker {
+    pub template: String,
+    pub robots: Vec<String>,
+    pub cursor: usize,
+}
+
 pub struct App {
     pub link: Link,
     pub tab: Tab,
@@ -98,6 +106,7 @@ pub struct App {
     pub detail: Option<UnitDetail>,
     pub tree: Option<DepNode>,
     pub notice: Option<String>,
+    pub picker: Option<Picker>,
     pub running: bool,
 }
 
@@ -119,6 +128,7 @@ impl Default for App {
             detail: None,
             tree: None,
             notice: None,
+            picker: None,
             running: true,
         }
     }
@@ -206,6 +216,9 @@ impl App {
 
     fn press(&mut self, key: Key) -> Vec<Command> {
         self.notice = None;
+        if self.picker.is_some() {
+            return self.press_picker(key);
+        }
         match key {
             Key::Char('q') => {
                 self.running = false;
@@ -242,7 +255,7 @@ impl App {
                 self.refresh()
             }
             Key::Char('s') => match selected {
-                Some(unit) if unit.template => self.start_template(unit.name),
+                Some(unit) if unit.template => self.start_template(unit),
                 Some(unit) => vec![Command::Start {
                     unit: unit.name,
                     arg: None,
@@ -255,17 +268,52 @@ impl App {
         }
     }
 
-    fn start_template(&mut self, template: String) -> Vec<Command> {
-        match self.selected_robot().map(String::from) {
-            Some(robot) => vec![Command::Start {
-                unit: format!("{template}{robot}"),
-                arg: Some(robot),
-            }],
-            None => {
-                self.notice = Some("no robot module is installed to instantiate it".into());
-                vec![]
-            }
+    fn start_template(&mut self, unit: UnitSummary) -> Vec<Command> {
+        let Some(kind) = unit.arg_module_type.as_deref() else {
+            return vec![Command::Start {
+                unit: unit.name,
+                arg: None,
+            }];
+        };
+        let robots: Vec<String> = self
+            .modules
+            .iter()
+            .filter(|module| module.module_type == kind)
+            .map(|module| module.id.clone())
+            .collect();
+        if robots.is_empty() {
+            self.notice = Some(format!("no {kind} module is installed"));
+        } else {
+            self.picker = Some(Picker {
+                template: unit.name,
+                robots,
+                cursor: 0,
+            });
         }
+        vec![]
+    }
+
+    fn press_picker(&mut self, key: Key) -> Vec<Command> {
+        let Some(picker) = self.picker.as_mut() else {
+            return vec![];
+        };
+        match key {
+            Key::Up | Key::Char('k') => picker.cursor = picker.cursor.saturating_sub(1),
+            Key::Down | Key::Char('j') => {
+                picker.cursor = (picker.cursor + 1).min(picker.robots.len() - 1)
+            }
+            Key::Enter | Key::Char(' ') => {
+                let picker = self.picker.take().expect("picker is open");
+                let robot = picker.robots[picker.cursor].clone();
+                return vec![Command::Start {
+                    unit: format!("{}{robot}", picker.template),
+                    arg: Some(robot),
+                }];
+            }
+            Key::Escape | Key::Char('q') => self.picker = None,
+            _ => {}
+        }
+        vec![]
     }
 
     fn on_runnable(

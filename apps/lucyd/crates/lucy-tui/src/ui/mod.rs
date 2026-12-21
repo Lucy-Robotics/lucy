@@ -6,10 +6,11 @@ mod tree;
 
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
-use ratatui::widgets::Tabs;
+use ratatui::text::Line;
+use ratatui::widgets::{Block, Clear, Paragraph, Tabs};
 use ratatui::Frame;
 
-use crate::app::{App, Panel, Tab};
+use crate::app::{App, Panel, Picker, Tab};
 
 pub fn draw(frame: &mut Frame, app: &App) {
     let [tabs, main, bar] = Layout::vertical([
@@ -33,6 +34,43 @@ pub fn draw(frame: &mut Frame, app: &App) {
         }
     }
     status::draw(frame, bar, app);
+    if let Some(picker) = &app.picker {
+        draw_picker(frame, main, picker);
+    }
+}
+
+fn draw_picker(frame: &mut Frame, area: Rect, picker: &Picker) {
+    let width = picker
+        .robots
+        .iter()
+        .map(|robot| robot.len())
+        .chain([picker.template.len()])
+        .max()
+        .unwrap_or(0) as u16
+        + 10;
+    let height = picker.robots.len() as u16 + 2;
+    let popup = area.centered(
+        Constraint::Length(width.min(area.width)),
+        Constraint::Length(height.min(area.height)),
+    );
+    let lines: Vec<Line> = picker
+        .robots
+        .iter()
+        .enumerate()
+        .map(|(index, robot)| {
+            let style = if index == picker.cursor {
+                Style::new().add_modifier(Modifier::REVERSED)
+            } else {
+                Style::new()
+            };
+            Line::styled(format!(" {robot} "), style)
+        })
+        .collect();
+    let block = Block::bordered()
+        .border_style(Style::new().fg(Color::Cyan))
+        .title(format!(" {} ", picker.template));
+    frame.render_widget(Clear, popup);
+    frame.render_widget(Paragraph::new(lines).block(block), popup);
 }
 
 fn draw_tabs(frame: &mut Frame, area: Rect, app: &App) {
