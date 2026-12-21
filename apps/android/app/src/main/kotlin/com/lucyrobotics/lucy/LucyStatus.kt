@@ -2,7 +2,7 @@ package com.lucyrobotics.lucy
 
 sealed interface LucyStatus {
     data class Installing(val percent: Int) : LucyStatus
-    data object Starting : LucyStatus
+    data class Starting(val step: StartStep) : LucyStatus
     data class Ready(val backend: Backend) : LucyStatus
     data object Stopped : LucyStatus
     data class Failed(val reason: String) : LucyStatus

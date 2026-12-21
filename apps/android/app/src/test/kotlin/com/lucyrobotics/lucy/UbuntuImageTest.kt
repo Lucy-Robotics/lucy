@@ -28,7 +28,7 @@ class UbuntuImageTest {
     )
 
     @Test
-    fun `the image is unpacked once per app version`() {
+    fun `the same image is only unpacked once`() {
         val progress = mutableListOf<Int>()
         image("1", packed("first")).install(progress::add)
         assertEquals(100, progress.last())
@@ -40,7 +40,7 @@ class UbuntuImageTest {
     }
 
     @Test
-    fun `an update replaces the image and keeps the user's files`() {
+    fun `a new image replaces the old one and keeps the user's files`() {
         val old = image("1", packed("old")).apply { install {} }
         File(old.home, "calibration").writeText("mine")
 
