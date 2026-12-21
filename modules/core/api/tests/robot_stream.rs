@@ -137,6 +137,24 @@ async fn closing_the_socket_releases_control() {
 }
 
 #[tokio::test]
+async fn the_old_socket_of_a_client_that_reconnected_does_not_release_its_control() {
+    let link = lucy_api::loopback::loopback();
+    let url = format!("{}?client_id=cp_1_ab", spawn_api_on(link.clone()).await);
+    let (mut dropped, _) = connect(&url).await;
+    let (mut reconnected, client_id) = connect(&url).await;
+    acquire(&mut reconnected).await;
+    dropped.close(None).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(link.is_active(&client_id));
+    reconnected.close(None).await.unwrap();
+    let mut active = link.active_client.subscribe();
+    timeout(Duration::from_secs(2), active.wait_for(String::is_empty))
+        .await
+        .expect("the last socket releases control")
+        .unwrap();
+}
+
+#[tokio::test]
 async fn a_malformed_target_is_ignored_and_the_stream_stays_open() {
     let (mut socket, _) = connect(&spawn_api().await).await;
     acquire(&mut socket).await;

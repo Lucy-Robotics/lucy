@@ -100,7 +100,7 @@ It has no audio.
 
 Each WebSocket is a client of `client_registry_node`: the API sends its heartbeat and, when the socket closes, its goodbye.
 
-1. The server's first message names the client: `{"client_id": "lucy_api_1"}`, or the name it gave in `?client_id=`.
+1. The server's first message names the client: `{"client_id": "lucy_api_1"}`, or the name it gave in `?client_id=`. A name is public and proves nothing: control keeps cooperating clients apart, it does not authenticate them.
    A client that also publishes `control = true` topics on `WS /ros` must give the same name on both sockets.
 2. The text message `acquire` (or `release`) goes through `/lucy/control`; the reply is
    `{"active_client": "...", "refused": "<reason, empty when granted>"}`.

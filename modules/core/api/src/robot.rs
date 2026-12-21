@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
@@ -44,7 +44,8 @@ pub struct RobotLink {
     pub states: broadcast::Sender<JointFrame>,
     pub joint_names: watch::Sender<Vec<String>>,
     pub active_client: watch::Sender<String>,
-    pub clients: Arc<Mutex<BTreeSet<String>>>,
+    /// Open sockets per client: a page that reconnects has two until the dead one is noticed.
+    pub clients: Arc<Mutex<BTreeMap<String, usize>>>,
     pub sockets: watch::Sender<i32>,
     pub requests: mpsc::UnboundedSender<Request>,
     pub meshes: mpsc::UnboundedSender<MeshRequest>,
@@ -83,6 +84,22 @@ impl RobotLink {
             delegations: delegation_requests,
         };
         (link, pending)
+    }
+
+    pub fn socket_opened(&self, client_id: &str) {
+        let mut clients = self.clients.lock().unwrap();
+        *clients.entry(client_id.to_owned()).or_default() += 1;
+    }
+
+    /// Whether this was the client's last socket.
+    pub fn socket_closed(&self, client_id: &str) -> bool {
+        let mut clients = self.clients.lock().unwrap();
+        if let Some(open) = clients.get_mut(client_id).filter(|open| **open > 1) {
+            *open -= 1;
+            return false;
+        }
+        clients.remove(client_id);
+        true
     }
 
     pub fn is_active(&self, client_id: &str) -> bool {
