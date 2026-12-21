@@ -106,9 +106,12 @@ class GamepadTeleop(Node):
         status = {
             "enabled": session.enabled,
             "max_speed": session.limits.max_speed,
+            "max_reverse": session.limits.max_reverse,
+            "boost_speed": session.limits.boost_speed,
             "max_steering": session.limits.max_steering,
             "speed_scale": session.limits.speed_scale,
             "deadman": session.deadman,
+            "boosting": session.boosting,
             "source": self._source,
             "controller": self._controller,
             "controls": session.controls.to_dict(),

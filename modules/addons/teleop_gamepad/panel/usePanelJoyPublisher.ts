@@ -5,7 +5,7 @@
 
 import { useEffect, useRef } from 'react';
 import ROSLIB from 'roslib';
-import { RosBridgeService } from '@panel/Services/ros/ros.service.ts';
+import { RosService } from '@panel/Services/ros/ros.service.ts';
 import type { JoyState } from './bindings.ts';
 
 export const PANEL_JOY_TOPIC = '/lucy/teleop_gamepad/panel_joy';
@@ -20,7 +20,7 @@ export function usePanelJoyPublisher(joy: JoyState | null, released: JoyState) {
 
     useEffect(() => {
         if (!live) return;
-        const service = RosBridgeService.getInstance();
+        const service = RosService.getInstance();
         let topic: { ros: ROSLIB.Ros; topic: ROSLIB.Topic } | null = null;
         const send = (message: JoyState) => {
             const ros = service.rosConnection;

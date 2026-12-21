@@ -8,7 +8,7 @@ The GAMEPAD page of the control panel picks the controller: Xbox (also the Logit
 Its drawing lights up live with the buttons and sticks pressed on the gamepad plugged into the robot.
 To rebind an action, click Rebind and press the button, or move the axis, within 5 s: Esc or Cancel keeps the old binding.
 A button already used by another action is swapped with it, like in games, and the deadman can never be left unbound.
-Throttle and steering each have an invert switch and a deadzone.
+Throttle, reverse and steering each have an invert switch and a deadzone.
 Save applies the mapping on the robot and keeps it in `~/.local/state/lucy/teleop_gamepad.json` across restarts, and Reset to defaults restores the controller's defaults.
 Saving switches Drive off while it is on, so switch it on again in the wheel drive card.
 
@@ -24,10 +24,11 @@ The panel sends one released message when the tab is hidden, the window loses fo
 
 ## Actions
 
-- Deadman (RB by default): hold it to drive. It also publishes the mux lock `drive_enable`, so nothing else on `/drive` or `/nav_drive` moves the robot while it is released.
-- Throttle and steering (left stick vertical and right stick horizontal by default).
-- Stop (B by default): stops the car and switches Drive and navigation off.
-- Speed up and speed down (Y and X by default): change the max speed by 10 %.
+- Deadman (LB or L1 by default): hold it to drive. It also publishes the mux lock `drive_enable`, so nothing else on `/drive` or `/nav_drive` moves the robot while it is released.
+- Throttle and reverse (right and left triggers by default) and steering (left stick), as in Rocket League. With Reverse cleared, the throttle is a stick: up is forward, down is backward. A controller of the "Other" kind starts that way.
+- Boost (B or Circle by default): goes to `boost_speed` (4 m/s) as soon as the throttle is pressed, even lightly. It lasts until the throttle or the deadman is released, or reverse is pulled. On a DualSense connected with the button in the wheel drive card, R2 pushes back while boost is held.
+- Stop (A or Cross by default): stops the car and switches Drive and navigation off.
+- Speed up and speed down (Y and X by default): change the max speed, boost included, by 10 %.
 - Navigation on/off (unbound by default): switches the `navigation` addon's bridge on or off.
 
 Every action but the deadman and stop works only while Drive is on.

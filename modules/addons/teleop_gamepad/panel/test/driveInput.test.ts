@@ -5,18 +5,29 @@ import { rampDrive, REST, type DriveKey } from '../driveKeys.ts';
 import { padFractions } from '../drivePad.ts';
 import { joyFromGamepad, type GamepadSnapshot } from '../joyFromGamepad.ts';
 import { commandFromJoy, joyFromFractions, releasedJoy } from '../panelJoy.ts';
-import { crc32, lightbarReport } from '../dualsenseReport.ts';
+import { crc32, effectsReport } from '../dualsenseReport.ts';
 
 const CONTROLS: Controls = {
     deadman: 5,
     throttle: { axis: 1, invert: false, deadzone: 0.05 },
     steering: { axis: 3, invert: false, deadzone: 0.05 },
+    reverse: null,
+    boost: null,
     speed_up: 3,
     speed_down: 2,
     stop: 1,
     navigation_toggle: null,
 };
-const LIMITS = { max_speed: 2, max_steering: 0.34, speed_scale: 0.5 };
+const ROCKET: Controls = {
+    ...CONTROLS,
+    deadman: 4,
+    throttle: { axis: 5, invert: false, deadzone: 0.08 },
+    reverse: { axis: 2, invert: false, deadzone: 0.08 },
+    steering: { axis: 0, invert: false, deadzone: 0.08 },
+    boost: 1,
+    stop: 0,
+};
+const LIMITS = { max_speed: 2, max_reverse: 1.6, boost_speed: 4, max_steering: 0.34, speed_scale: 0.5 };
 const close = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} != ${expected}`);
 
 function pad(mapping: string, axes: number[], pressed: Record<number, number> = {}): GamepadSnapshot {
@@ -78,16 +89,34 @@ test('fractions become a Joy message the node reads back as the same command', (
     close(command.steering, -0.34);
 });
 
+test('with triggers, forward and backward each pull their own one', () => {
+    const forward = joyFromFractions(ROCKET, { throttle: 0.5, steering: 1 });
+    assert.equal(forward.axes[5], 0);
+    assert.equal(forward.axes[2], 1);
+    close(commandFromJoy(forward, ROCKET, LIMITS).speed, 0.5);
+    const backward = joyFromFractions(ROCKET, { throttle: -1, steering: 0 });
+    assert.equal(backward.axes[5], 1);
+    close(commandFromJoy(backward, ROCKET, LIMITS).speed, -0.8);
+});
+
+test('the boost the node reports shows its own speed', () => {
+    const joy = joyFromFractions(ROCKET, { throttle: 0.2, steering: 0 });
+    close(commandFromJoy(joy, ROCKET, LIMITS, true).speed, 2);
+});
+
 test('a released Joy message drives nothing', () => {
-    assert.deepEqual(commandFromJoy(releasedJoy(CONTROLS), CONTROLS, LIMITS), { speed: 0, steering: 0 });
+    for (const controls of [CONTROLS, ROCKET]) {
+        const { speed, steering } = commandFromJoy(releasedJoy(controls), controls, LIMITS);
+        assert.ok(speed === 0 && Math.abs(steering) === 0);
+    }
 });
 
 test('the DualSense light bar report sets the colour, over USB and over Bluetooth with its CRC', () => {
-    const usb = lightbarReport([0, 255, 0], false);
+    const usb = effectsReport([0, 255, 0], false, false);
     assert.equal(usb.reportId, 0x02);
     assert.equal(usb.data.length, 47);
     assert.deepEqual([...usb.data.subarray(44, 47)], [0, 255, 0]);
-    const bluetooth = lightbarReport([0, 255, 0], true, 3);
+    const bluetooth = effectsReport([0, 255, 0], false, true, 3);
     assert.equal(bluetooth.reportId, 0x31);
     assert.equal(bluetooth.data.length, 77);
     assert.equal(bluetooth.data[0], 0x30);
@@ -98,4 +127,10 @@ test('the DualSense light bar report sets the colour, over USB and over Bluetoot
 
 test('crc32 matches the standard check value', () => {
     assert.equal(crc32(new TextEncoder().encode('123456789')), 0xcbf43926);
+});
+
+test('R2 resists over its whole travel during boost and is free otherwise', () => {
+    assert.deepEqual([...effectsReport([0, 0, 0], true, false).data.subarray(10, 13)], [0x01, 0, 255]);
+    assert.deepEqual([...effectsReport([0, 0, 0], false, false).data.subarray(10, 13)], [0, 0, 0]);
+    assert.deepEqual([...effectsReport([0, 0, 0], true, true).data.subarray(12, 15)], [0x01, 0, 255]);
 });

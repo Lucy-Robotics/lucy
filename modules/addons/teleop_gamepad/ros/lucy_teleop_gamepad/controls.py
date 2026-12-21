@@ -12,8 +12,15 @@ import os
 from pathlib import Path
 from typing import Sequence
 
-BUTTON_ACTIONS = ("deadman", "speed_up", "speed_down", "stop", "navigation_toggle")
-AXIS_ACTIONS = ("throttle", "steering")
+BUTTON_ACTIONS = (
+    "deadman",
+    "boost",
+    "speed_up",
+    "speed_down",
+    "stop",
+    "navigation_toggle",
+)
+AXIS_ACTIONS = ("throttle", "reverse", "steering")
 SPEED_STEP = 0.1
 
 
@@ -26,9 +33,13 @@ class AxisBinding:
 
 @dataclass(frozen=True)
 class Controls:
+    """With `reverse` bound, throttle and reverse are triggers; else throttle is a stick."""
+
     deadman: int
     throttle: AxisBinding
     steering: AxisBinding
+    reverse: AxisBinding | None = None
+    boost: int | None = None
     speed_up: int | None = None
     speed_down: int | None = None
     stop: int | None = None
@@ -39,7 +50,7 @@ class Controls:
 
 
 # joy_node indices on Linux: xpad (Xbox, F710 in X mode), hid-playstation (DualShock, DualSense).
-XBOX_DEFAULTS = Controls(
+GENERIC_DEFAULTS = Controls(
     deadman=5,
     throttle=AxisBinding(axis=1),
     steering=AxisBinding(axis=3),
@@ -47,10 +58,22 @@ XBOX_DEFAULTS = Controls(
     speed_down=2,
     stop=1,
 )
+# As in Rocket League: right trigger forward, left trigger backward, left stick steers,
+# B or Circle boosts.
+XBOX_DEFAULTS = Controls(
+    deadman=4,
+    throttle=AxisBinding(axis=5, deadzone=0.08),
+    reverse=AxisBinding(axis=2, deadzone=0.08),
+    steering=AxisBinding(axis=0, deadzone=0.08),
+    boost=1,
+    speed_up=3,
+    speed_down=2,
+    stop=0,
+)
 PROFILE_DEFAULTS = {
     "xbox": XBOX_DEFAULTS,
     "playstation": replace(XBOX_DEFAULTS, speed_up=2, speed_down=3),
-    "generic": XBOX_DEFAULTS,
+    "generic": GENERIC_DEFAULTS,
 }
 
 
@@ -95,7 +118,11 @@ def parse_controls(text: str, controller: str) -> Controls:
         action: None if data.get(action) is None else _index(data[action], action)
         for action in BUTTON_ACTIONS
     }
-    axes = {action: _axis(data.get(action), action) for action in AXIS_ACTIONS}
+    axes = {
+        action: _axis(data.get(action), action)
+        for action in AXIS_ACTIONS
+        if action != "reverse" or data.get(action) is not None
+    }
     _reject_shared(buttons)
     _reject_shared({action: binding.axis for action, binding in axes.items()})
     return Controls(**buttons, **axes)

@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-    BLUETOOTH_REPORT_ID, DUALSENSE_PRODUCT_IDS, lightbarReport, SONY_VENDOR_ID, type Rgb,
+    BLUETOOTH_REPORT_ID, DUALSENSE_PRODUCT_IDS, effectsReport, SONY_VENDOR_ID, type Rgb,
 } from './dualsenseReport.ts';
 
 interface HidDevice {
@@ -28,8 +28,8 @@ const isDualSense = (device: HidDevice) =>
 const overBluetooth = (device: HidDevice) =>
     device.collections.some((collection) => collection.outputReports?.some((report) => report.reportId === BLUETOOTH_REPORT_ID));
 
-/** Paints a DualSense light bar through WebHID; `connect` asks the browser for the pad once. */
-export function useDualSenseLightbar(colour: Rgb) {
+/** Drives a DualSense light bar and R2 through WebHID; `connect` asks the browser for the pad once. */
+export function useDualSense(colour: Rgb, stiffR2: boolean) {
     const [device, setDevice] = useState<HidDevice | null>(null);
     const sequence = useRef(0);
 
@@ -41,11 +41,11 @@ export function useDualSenseLightbar(colour: Rgb) {
         if (!device) return;
         const paint = async () => {
             if (!device.opened) await device.open();
-            const { reportId, data } = lightbarReport(colour, overBluetooth(device), sequence.current++);
+            const { reportId, data } = effectsReport(colour, stiffR2, overBluetooth(device), sequence.current++);
             await device.sendReport(reportId, data);
         };
         paint().catch(() => setDevice(null));
-    }, [device, colour]);
+    }, [device, colour, stiffR2]);
 
     const connect = useCallback(async () => {
         const picked = await hid()?.requestDevice({

@@ -5,7 +5,7 @@
 from dataclasses import replace
 
 from lucy_teleop_gamepad.controls import AxisBinding
-from lucy_teleop_gamepad.controls import XBOX_DEFAULTS
+from lucy_teleop_gamepad.controls import GENERIC_DEFAULTS
 from lucy_teleop_gamepad.gamepad_mapping import command_from_axes as _command
 from lucy_teleop_gamepad.gamepad_mapping import DriveLimits
 from lucy_teleop_gamepad.gamepad_mapping import speed_scale_valid
@@ -15,7 +15,7 @@ import pytest
 LIMITS = DriveLimits()
 
 
-def command_from_axes(axes, limits, controls=XBOX_DEFAULTS):
+def command_from_axes(axes, limits, controls=GENERIC_DEFAULTS):
     return _command(axes, controls, limits)
 
 
@@ -38,7 +38,7 @@ def test_full_forward_and_full_left_reach_the_limits():
 
 
 def test_stick_down_drives_backward():
-    assert command_from_axes(_axes(-0.5), LIMITS).speed == pytest.approx(-0.5)
+    assert command_from_axes(_axes(-0.5), LIMITS).speed == pytest.approx(-0.4)
 
 
 def test_out_of_range_axis_values_never_exceed_the_limits():
@@ -56,12 +56,12 @@ def test_missing_axes_give_a_stopped_car():
 
 
 def test_an_inverted_axis_drives_the_other_way():
-    controls = replace(XBOX_DEFAULTS, throttle=AxisBinding(axis=1, invert=True))
-    assert command_from_axes(_axes(0.5), LIMITS, controls).speed == pytest.approx(-0.5)
+    controls = replace(GENERIC_DEFAULTS, throttle=AxisBinding(axis=1, invert=True))
+    assert command_from_axes(_axes(0.5), LIMITS, controls).speed == pytest.approx(-0.4)
 
 
 def test_each_axis_has_its_own_deadzone():
-    controls = replace(XBOX_DEFAULTS, steering=AxisBinding(axis=3, deadzone=0.3))
+    controls = replace(GENERIC_DEFAULTS, steering=AxisBinding(axis=3, deadzone=0.3))
     command = command_from_axes(_axes(0.2, 0.2), LIMITS, controls)
     assert command.speed == pytest.approx(0.2)
     assert command.steering_angle == 0.0
