@@ -97,7 +97,7 @@ async fn send_heartbeats(link: RobotLink, heartbeat: Publisher<RosString>) {
     let mut tick = tokio::time::interval(HEARTBEAT_PERIOD);
     loop {
         tick.tick().await;
-        let clients = link.clients.lock().unwrap().clone();
+        let clients = link.clients.lock().clone();
         for data in clients {
             let _ = heartbeat.publish(&RosString { data });
         }
