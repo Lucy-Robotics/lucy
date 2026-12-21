@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "installer"))
 import module_selection  # noqa: E402
 from host.unlinked_write import write_text_unlinked  # noqa: E402
 
-DEFAULT_MODULES = ROOT / "installer" / "default_modules.json"
+MODULES = HERE / "modules.json"
 ROS_PREFIX_SCRIPTS = ("setup.*", "local_setup.*", "_local_setup_util*")
 
 
@@ -64,7 +64,7 @@ def install_activation() -> None:
 def main() -> None:
     prefix = ros_prefix()
     catalog = module_selection.catalog(ROOT)
-    module_selection.save(ROOT, json.loads(DEFAULT_MODULES.read_text(encoding="utf-8")), catalog)
+    module_selection.save(ROOT, json.loads(MODULES.read_text(encoding="utf-8")), catalog)
     colcon_defaults = module_selection.write_colcon_defaults(ROOT, module_selection.selected(ROOT, catalog), catalog)
     unlink_ros_prefix_scripts_from_cache(prefix)
     build_ros_packages(prefix, colcon_defaults)

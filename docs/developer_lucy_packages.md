@@ -79,7 +79,7 @@ You pick backends, robots and addons; firmwares and drivers follow the robots th
 
 ## Prebuilt Lucy (emulator and Control Panel)
 
-The default modules and the built panel also fit in one conda package, so a user needs Pixi but no clone, compiler, Rust or node. Not published yet: build it and try it locally.
+The default modules, the SO-101's host firmware and the built panel also fit in one conda package, so a user needs Pixi but no clone, compiler, Rust or node. Not published yet: build it and try it locally.
 
 ```bash
 pixi run prebuilt-package                              # build/prebuilt/<platform>/lucy-<version>-<build>.conda
@@ -90,11 +90,12 @@ To install, put those two files in an empty folder and run it. An update replace
 
 ```bash
 curl -fsSLO "https://<download folder>/pixi.{toml,lock}" && pixi run --locked demo
+pixi run --locked hardware    # the SO-101 plugged in over USB instead of the emulator
 ```
 
 - `lucy_api` serves the panel on `http://localhost:4004` (`PORT_CONTROL_PANEL`), from this machine only.
 - Configurations, calibration and the journal stay in `~/.local/share/lucy`; poses stay in the browser. Keep the panel's port, since the browser stores them per address.
-- Left out: firmwares (they are compiled for each board), the Control Center and `lucy add`.
+- The modules are in [modules.json](../installer/prebuilt/modules.json). Left out: the board firmwares (compiled for each board), the Control Center and `lucy add`.
 - Built and run on macOS arm64 only. Linux and Windows use the same files and are not tested.
 
 Recipe, build script and install manifest: [installer/prebuilt/](../installer/prebuilt).
