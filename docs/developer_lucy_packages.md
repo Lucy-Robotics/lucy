@@ -114,7 +114,7 @@ curl -fsSLO "https://<download folder>/{pixi.toml,pixi.lock,lucy,lucy.cmd}" && c
 - `lucy_api` serves the panel on `http://localhost:4004` (`PORT_CONTROL_PANEL`), from this machine only.
 - Configurations, calibration and the journal stay in `~/.local/share/lucy`; poses stay in the browser. Keep the panel's port, since the browser stores them per address.
 - The modules are in [modules.json](../installer/prebuilt/modules.json). Left out: the board firmwares (compiled for each board), the Control Center and `lucy add`.
-- Built and run on macOS arm64 only. Linux and Windows use the same files and are not tested.
+- Built and run on Linux arm64; built on macOS arm64 and Windows.
 
 Recipe, build script and install manifest: [installer/prebuilt/](../installer/prebuilt).
 

@@ -89,8 +89,8 @@ def test_an_installed_lucy_uses_the_dds_settings_of_a_clone():
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="the POSIX launcher")
-@pytest.mark.parametrize("args, expected", [([], "run --locked demo"), (["hardware", "x"], "run --locked hardware x")])
-def test_launcher_runs_the_demo_unless_given_a_task(tmp_path, args, expected):
+@pytest.mark.parametrize("args, expected", [([], "run --locked emulator"), (["hardware", "x"], "run --locked hardware x")])
+def test_launcher_runs_the_emulator_unless_given_a_task(tmp_path, args, expected):
     fake = tmp_path / "pixi"
     fake.write_text('#!/bin/sh\necho "$@"\n')
     fake.chmod(0o755)
