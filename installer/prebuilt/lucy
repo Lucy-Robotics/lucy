@@ -1,0 +1,5 @@
+#!/bin/sh
+cd "$(dirname "$0")" || exit 1
+task="${1:-demo}"
+[ $# -gt 0 ] && shift
+exec pixi run --locked "$task" "$@"

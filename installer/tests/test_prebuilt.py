@@ -2,6 +2,8 @@
 
 import hashlib
 import json
+import os
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -84,3 +86,14 @@ def test_an_installed_lucy_uses_the_dds_settings_of_a_clone():
     macos = clone["feature"]["core"]["target"]["osx-arm64"]["activation"]["env"]
     unix = (PREBUILT / "activate.sh").read_text(encoding="utf-8")
     assert f'export RMW_IMPLEMENTATION={macos["RMW_IMPLEMENTATION"]}\n' in unix
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the POSIX launcher")
+@pytest.mark.parametrize("args, expected", [([], "run --locked demo"), (["hardware", "x"], "run --locked hardware x")])
+def test_launcher_runs_the_demo_unless_given_a_task(tmp_path, args, expected):
+    fake = tmp_path / "pixi"
+    fake.write_text('#!/bin/sh\necho "$@"\n')
+    fake.chmod(0o755)
+    run = subprocess.run([str(PREBUILT / "lucy"), *args], capture_output=True, text=True,
+                         env={**os.environ, "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"}, check=True)
+    assert run.stdout.strip() == expected

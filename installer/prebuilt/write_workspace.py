@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
 import tomllib
@@ -20,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE = Path(__file__).with_name("workspace.toml")
 PACKAGES = ROOT / "build" / "prebuilt"
 NO_PLATFORMS = "platforms = []"
+LAUNCHERS = ("lucy", "lucy.cmd")
 
 
 def platform_entry(subdir: str) -> str:
@@ -56,6 +58,8 @@ def main() -> int:
         return 1
     manifest = PACKAGES / "pixi.toml"
     manifest.write_text(render(packages, url), encoding="utf-8")
+    for launcher in LAUNCHERS:
+        shutil.copy2(TEMPLATE.with_name(launcher), PACKAGES / launcher)
     return subprocess.call(["pixi", "lock", "--manifest-path", str(manifest)])
 
 
