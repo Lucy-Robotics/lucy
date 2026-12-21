@@ -1,3 +1,5 @@
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -84,6 +86,28 @@ pub fn full_type(name: &str, kind: &str) -> String {
 
 pub fn publish(topic: &str, msg: Value) -> String {
     json!({ "op": "publish", "topic": topic, "msg": msg }).to_string()
+}
+
+// The base64 text goes straight into the frame: serde_json would copy it once more and scan it for escapes.
+pub fn publish_with_base64(topic: &str, rest: &Value, field: &str, bytes: &[u8]) -> String {
+    let rest = rest.to_string();
+    let mut frame = String::with_capacity(rest.len() + bytes.len() / 3 * 4 + topic.len() + 64);
+    frame.push_str(r#"{"op":"publish","topic":"#);
+    frame.push_str(&Value::from(topic).to_string());
+    frame.push_str(r#","msg":{"#);
+    frame.push_str(&Value::from(field).to_string());
+    frame.push_str(r#":""#);
+    STANDARD.encode_string(bytes, &mut frame);
+    frame.push('"');
+    match rest.strip_prefix('{') {
+        Some("}") | None => frame.push('}'),
+        Some(fields) => {
+            frame.push(',');
+            frame.push_str(fields);
+        }
+    }
+    frame.push('}');
+    frame
 }
 
 pub fn service_response(id: Option<&str>, service: &str, answer: Result<Value, String>) -> String {

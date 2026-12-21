@@ -1,6 +1,7 @@
 use lucy_api::bridge::bytes::{base64_to_bytes, bytes_to_base64};
 use lucy_api::bridge::protocol::{
-    ClientOp, QosRequest, action_feedback, action_result, full_type, parse, service_response,
+    ClientOp, QosRequest, action_feedback, action_result, full_type, parse, publish,
+    publish_with_base64, service_response,
 };
 use lucy_api::bridge::rosapi::full_names;
 use serde_json::{Value, json};
@@ -187,4 +188,17 @@ fn point_cloud_bytes_travel_base64() {
     let mut msg = json!({"height": 1, "data": [0, 128, 255]});
     bytes_to_base64("sensor_msgs/msg/PointCloud2", &mut msg);
     assert_eq!(msg["data"], "AID/");
+}
+
+#[test]
+fn a_frame_written_with_its_base64_field_is_the_publish_frame() {
+    let parse = |text: String| serde_json::from_str::<Value>(&text).unwrap();
+    for rest in [json!({}), json!({"height": 1, "format": "a\"b"})] {
+        let mut msg = rest.clone();
+        msg["data"] = json!("AID/");
+        assert_eq!(
+            parse(publish_with_base64("/t\"x", &rest, "data", &[0, 128, 255])),
+            parse(publish("/t\"x", msg))
+        );
+    }
 }

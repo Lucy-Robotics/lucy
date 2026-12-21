@@ -1,9 +1,9 @@
-use std::sync::Arc;
 use std::time::Duration;
 
+use axum::extract::ws::Utf8Bytes;
 use lucy_api::bridge::outbox::{QUEUED_TOPIC_BYTES, outbox};
 
-fn topic_message(tag: char, bytes: usize) -> Arc<str> {
+fn topic_message(tag: char, bytes: usize) -> Utf8Bytes {
     tag.to_string().repeat(bytes).into()
 }
 

@@ -94,6 +94,7 @@ fn routes(prefix: &str) -> RouteTable {
             {"name": format!("{prefix}/shared"), "type": "std_msgs/msg/String", "access": "subscribe"},
             {"name": format!("{prefix}/statics"), "type": "std_msgs/msg/String", "access": "subscribe"},
             {"name": format!("{prefix}/mixed"), "type": "std_msgs/msg/String", "access": "subscribe"},
+            {"name": format!("{prefix}/paced"), "type": "std_msgs/msg/String", "access": "subscribe"},
             {"name": "*/joint_trajectory", "type": "trajectory_msgs/msg/JointTrajectory",
              "access": "publish", "control": true}
         ]
@@ -395,6 +396,46 @@ async fn a_topic_with_a_volatile_publisher_still_reaches_the_client(url: &str, r
     );
 }
 
+async fn nothing_more_arrives(socket: &mut Socket) {
+    let next = tokio::time::timeout(Duration::from_millis(300), next_op(socket, "publish")).await;
+    assert!(next.is_err(), "unexpected {next:?}");
+}
+
+async fn a_throttled_or_unsubscribed_client_gets_only_what_it_asked_for(
+    url: &str,
+    robot: &FakeRobot,
+) {
+    let topic = format!("{PREFIX}/paced");
+    let paced = publisher(robot, &topic, QosProfile::default()).await;
+    let subscribe =
+        json!({"op": "subscribe", "id": "s1", "topic": topic, "type": "std_msgs/msg/String"});
+    let mut every = connect(url).await;
+    send(&mut every, subscribe.clone()).await;
+    let mut throttled = connect(url).await;
+    let mut slow = subscribe;
+    slow["throttle_rate"] = json!(1000);
+    send(&mut throttled, slow).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let say = |data: String| paced.publish(&RosString { data }).unwrap();
+    for n in 0..10 {
+        say(format!("m{n}"));
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(received(&mut every, 10).await.len(), 10);
+    assert_eq!(received(&mut throttled, 1).await, ["m0"]);
+    nothing_more_arrives(&mut throttled).await;
+
+    send(
+        &mut throttled,
+        json!({"op": "unsubscribe", "id": "s1", "topic": topic}),
+    )
+    .await;
+    tokio::time::sleep(Duration::from_millis(1100)).await;
+    say("after".into());
+    assert_eq!(received(&mut every, 1).await, ["after"]);
+    nothing_more_arrives(&mut throttled).await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn the_bridge_opens_the_declared_topics_and_gates_motion() {
     let mut robot = spawn_fake_robot(PREFIX);
@@ -407,6 +448,7 @@ async fn the_bridge_opens_the_declared_topics_and_gates_motion() {
     clients_of_one_topic_share_one_ros_subscription(&url, &robot).await;
     a_late_client_gets_the_latched_message_of_each_publisher(&url, &robot).await;
     a_topic_with_a_volatile_publisher_still_reaches_the_client(&url, &robot).await;
+    a_throttled_or_unsubscribed_client_gets_only_what_it_asked_for(&url, &robot).await;
     a_motion_topic_takes_messages_only_from_the_client_in_control(&url, &link, &mut robot).await;
     api.stop().await;
     robot.node.stop().await;

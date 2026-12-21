@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use axum::Router;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
@@ -11,12 +11,11 @@ use futures_util::{SinkExt, StreamExt};
 use r2r::PublisherUntyped;
 use serde::Deserialize;
 use serde_json::Value;
-use tokio::sync::{broadcast, mpsc};
-use tokio::task::JoinHandle;
+use tokio::sync::mpsc;
 
 use super::calls::Calls;
 use super::clients::Clients;
-use super::feeds::{Feed, Feeds};
+use super::feeds::{Feeds, Reading};
 use super::outbox::{TopicSender, outbox};
 use super::protocol::{self, ClientOp, QosRequest};
 use super::{bytes, qos};
@@ -69,7 +68,7 @@ async fn upgrade(
 
 struct Subscription {
     ids: HashSet<String>,
-    forward: JoinHandle<()>,
+    _reading: Reading,
 }
 
 struct Advertised {
@@ -93,7 +92,7 @@ async fn run(socket: WebSocket, state: BridgeState, client_id: String) {
     let (out, topics, mut outbox) = outbox(OUTGOING_QUEUE);
     let writer = tokio::spawn(async move {
         while let Some(text) = outbox.next().await {
-            if sink.send(Message::Text(text.into())).await.is_err() {
+            if sink.send(Message::Text(text)).await.is_err() {
                 return;
             }
         }
@@ -220,10 +219,15 @@ impl Session {
             return Err(format!("{topic} ({msg_type}) is not open for subscribing"));
         }
         let feed = self.state.feeds.feed(&topic, &msg_type, requested).await?;
-        let forward = tokio::spawn(forward(feed, self.topics.clone(), throttle));
+        let reading = feed.read(self.topics.clone(), throttle);
         let ids = HashSet::from([id]);
-        self.subscriptions
-            .insert(topic, Subscription { ids, forward });
+        self.subscriptions.insert(
+            topic,
+            Subscription {
+                ids,
+                _reading: reading,
+            },
+        );
         Ok(())
     }
 
@@ -237,10 +241,8 @@ impl Session {
             }
             None => subscription.ids.clear(),
         }
-        if subscription.ids.is_empty()
-            && let Some(subscription) = self.subscriptions.remove(topic)
-        {
-            subscription.forward.abort();
+        if subscription.ids.is_empty() {
+            self.subscriptions.remove(topic);
         }
     }
 
@@ -300,9 +302,7 @@ impl Session {
     }
 
     async fn close(mut self) {
-        for (_, subscription) in self.subscriptions.drain() {
-            subscription.forward.abort();
-        }
+        self.subscriptions.clear();
         for (_, advertised) in std::mem::take(&mut self.publishers) {
             destroy(&self.state.node, advertised).await;
         }
@@ -325,28 +325,4 @@ async fn destroy(node: &NodeHandle, advertised: Advertised) {
     let publisher = advertised.publisher;
     node.run(move |node| node.destroy_publisher_untyped(publisher))
         .await;
-}
-
-async fn forward(feed: Arc<Feed>, topics: TopicSender, throttle: Duration) {
-    let (latched, mut messages) = feed.receive();
-    for text in latched {
-        if !topics.offer(text) {
-            return;
-        }
-    }
-    let mut last_sent: Option<Instant> = None;
-    loop {
-        let text = match messages.recv().await {
-            Ok(text) => text,
-            Err(broadcast::error::RecvError::Lagged(_)) => continue,
-            Err(broadcast::error::RecvError::Closed) => return,
-        };
-        if last_sent.is_some_and(|at| at.elapsed() < throttle) {
-            continue;
-        }
-        last_sent = Some(Instant::now());
-        if !topics.offer(text) {
-            return;
-        }
-    }
 }
