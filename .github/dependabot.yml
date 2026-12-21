@@ -59,3 +59,15 @@ updates:
     commit-message:
       prefix: "evol"
       include: scope
+
+  - package-ecosystem: gradle
+    directories: ["/apps/android"]
+    target-branch: dev
+    schedule:
+      interval: weekly
+    groups:
+      gradle-minor-and-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "evol"
+      include: scope

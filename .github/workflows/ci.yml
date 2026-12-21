@@ -46,6 +46,7 @@ jobs:
       meshes: ${{ github.event_name != 'pull_request' || steps.filter.outputs.meshes }}
       api: ${{ github.event_name != 'pull_request' || steps.filter.outputs.api }}
       windows_app: ${{ github.event_name != 'pull_request' || steps.filter.outputs.windows_app }}
+      android_app: ${{ github.event_name != 'pull_request' || steps.filter.outputs.android_app }}
     steps:
       - uses: actions/checkout@v5
       - uses: dorny/paths-filter@v3
@@ -116,6 +117,11 @@ jobs:
               - 'modules/robots/**/*.OBJ'
               - 'modules/robots/**/*.mtl'
               - 'modules/robots/**/*.MTL'
+            android_app:
+              - *shared
+              - apps/android/**
+              - modules/backends/hardware/android/**
+              - version.txt
             windows_app:
               - *shared
               - apps/windows/**
@@ -285,8 +291,6 @@ jobs:
           for pkg in $FIRMWARE_HOST_PACKAGES; do
             cargo clippy --manifest-path "$pkg/Cargo.toml" --all-targets -- -D warnings
           done
-      - name: "Android: cargo clippy (host, built for the phone)"
-        run: ANDROID_ROOT=/system cargo clippy --manifest-path common/host/Cargo.toml --all-targets -- -D warnings
       - run: cargo clippy --manifest-path firmwares/rp2040/Cargo.toml --release -- -D warnings
       - name: cargo test with coverage (host)
         run: |
@@ -425,6 +429,24 @@ jobs:
         with:
           path: modules/robots
 
+  android-app:
+    name: "Android: app (unit tests, lint, build)"
+    needs: changes
+    if: needs.changes.outputs.android_app == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: ./gradlew testDebugUnitTest lintDebug assembleDebug
+
   windows-app:
     name: Windows app (dotnet test, Lucy.exe)
     needs: changes
@@ -478,7 +500,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, ros, ros-coverage, workspace, lint, panel, panel-coverage, firmware, firmware-coverage, firmware-host-os, firmware-windows, mesh-tools, meshes, api, windows-app]
+    needs: [changes, ros, ros-coverage, workspace, lint, panel, panel-coverage, firmware, firmware-coverage, firmware-host-os, firmware-windows, mesh-tools, meshes, api, windows-app, android-app]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed, or was skipped on a pull request

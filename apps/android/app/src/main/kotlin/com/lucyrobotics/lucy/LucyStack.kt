@@ -1,0 +1,84 @@
+package com.lucyrobotics.lucy
+
+import android.util.Log
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+
+class LucyStack(private val proot: Proot, image: UbuntuImage) {
+    private val pidFile = File(image.root, "tmp/lucy.pid")
+
+    @Volatile
+    private var process: Process? = null
+
+    @Volatile
+    var lastLine = ""
+        private set
+
+    var backend: Backend? = null
+        private set
+
+    val running get() = process?.isAlive == true
+
+    fun start(backend: Backend, onExit: (LucyStack) -> Unit) {
+        pidFile.delete()
+        val started = proot.start("/opt/lucy/start", backend.launchName)
+        process = started
+        this.backend = backend
+        thread(name = "lucy-log") {
+            started.inputStream.bufferedReader().forEachLine {
+                lastLine = it
+                Log.i(TAG, it)
+            }
+            started.waitFor()
+            if (process === started) onExit(this)
+        }
+    }
+
+    fun awaitRobot(givenUp: () -> Boolean): Boolean {
+        while (running && !givenUp()) {
+            if (robotAnswers()) return true
+            Thread.sleep(POLL_MS)
+        }
+        return false
+    }
+
+    fun stop() {
+        val stopping = process ?: return
+        process = null
+        backend = null
+        launchPid()?.let { android.os.Process.sendSignal(it, SIGINT) }
+        if (!stopping.waitFor(STOP_SECONDS, TimeUnit.SECONDS)) {
+            Log.w(TAG, "Lucy did not stop in $STOP_SECONDS s, killing it")
+            stopping.destroyForcibly().waitFor()
+        }
+    }
+
+    private fun launchPid(): Int? =
+        runCatching { pidFile.readText().trim().toInt() }.getOrNull()
+
+    private fun robotAnswers(): Boolean = runCatching {
+        val connection = URL("${PANEL_URL}api/robot/joints").openConnection() as HttpURLConnection
+        connection.connectTimeout = TIMEOUT_MS
+        connection.readTimeout = TIMEOUT_MS
+        try {
+            connection.responseCode == HttpURLConnection.HTTP_OK &&
+                namesJoints(connection.inputStream.bufferedReader().readText())
+        } finally {
+            connection.disconnect()
+        }
+    }.getOrDefault(false)
+
+    companion object {
+        const val PANEL_URL = "http://localhost:4004/"
+        private const val TAG = "Lucy"
+        private const val SIGINT = 2
+        private const val STOP_SECONDS = 10L
+        private const val POLL_MS = 500L
+        private const val TIMEOUT_MS = 2000
+
+        fun namesJoints(reply: String): Boolean = '"' in reply
+    }
+}
