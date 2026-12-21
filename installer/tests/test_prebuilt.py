@@ -16,7 +16,7 @@ import module_selection  # noqa: E402
 import write_workspace  # noqa: E402
 
 URL = "https://example.org/v1"
-BUILD_ONLY = {"lld", "libblas", "libclang"}
+BUILD_ONLY = {"lld", "libblas", "libclang", "pkg-config"}
 
 
 @pytest.fixture
@@ -32,16 +32,16 @@ def is_build_only(package):
     return package in BUILD_ONLY or package.startswith("colcon-")
 
 
-def default_module_features():
+def package_module_features():
     catalog = module_selection.catalog()
-    picks = json.loads((ROOT / "installer" / "default_modules.json").read_text(encoding="utf-8"))
+    picks = json.loads((PREBUILT / "modules.json").read_text(encoding="utf-8"))
     installed = module_selection.resolve(picks, catalog)
     return [m["id"] for m in catalog["modules"] if m["pixi_feature"] and m["id"] in installed]
 
 
 def feature_dependencies(selector=None):
     features = tomllib.loads((ROOT / "pixi.toml").read_text(encoding="utf-8"))["feature"]
-    tables = [features[name] for name in default_module_features()]
+    tables = [features[name] for name in package_module_features()]
     if selector:
         tables = [table.get("target", {}).get(selector, {}) for table in tables]
     return {name for table in tables for name in table.get("dependencies", {}) if not is_build_only(name)}
