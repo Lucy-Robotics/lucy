@@ -54,8 +54,9 @@ Topics, services and actions travel as JSON on `WS /ros`, in the rosbridge v2 pr
 An undeclared topic is refused with a `status` message, and a `control = true` topic takes messages only from the
 client in control. A subscription takes the `qos` it asks for, else the QoS of the topic's publishers.
 Clients asking for the same topic and QoS share one ROS subscription, converted to JSON once; a latched topic's
-last message goes to each client that joins. Image `data`
-(`uint8[]`) travels base64, as rosbridge sends it.
+last message goes to each client that joins. A client that falls 8 MB behind skips topic messages until it catches up;
+replies always reach it. Image, point cloud and `UInt8MultiArray` `data` (`uint8[]`) travels base64, as rosbridge
+sends it.
 
 Service calls answer `service_response` and goals `action_feedback` then `action_result`, in rosbridge's shapes; a
 refused call answers at once with `result: false`. A call waits for its `timeout` (seconds), 120 s by default, and a
