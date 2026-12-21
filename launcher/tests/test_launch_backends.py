@@ -138,6 +138,19 @@ def test_physics_headless_launch_arguments(state):
     assert _launch_args(state) == "backend:=gazebo headless:=true"
 
 
+def test_mujoco_headless_launch_arguments(state):
+    state.toggle("mujoco")
+    state.toggle("mujoco_headless")
+    assert _launch_args(state) == "backend:=mujoco headless:=true"
+
+
+def test_switching_simulator_unticks_the_headless_option_of_the_other(state):
+    state.toggle("gazebo")
+    state.toggle("headless")
+    state.toggle("mujoco")
+    assert _launch_args(state) == "backend:=mujoco"
+
+
 def test_enabling_hardware_unticks_headless_without_settling(state):
     for pkg_id in ("core", "gazebo", "headless"):
         state.get_by_id(pkg_id).selected = True

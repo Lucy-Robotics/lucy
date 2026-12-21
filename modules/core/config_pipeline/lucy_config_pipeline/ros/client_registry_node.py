@@ -89,7 +89,7 @@ class ClientRegistryNode(Node):
         self._blocked_reason = ""
         self._read_active_config = read_active_config
         self._min_volts: dict[str, float] = {}
-        self._motor_specs_error = ""
+        self._actuator_specs_error = ""
         self._state_lock = threading.Lock()
         self._reload_min_volts()
 
@@ -195,11 +195,11 @@ class ClientRegistryNode(Node):
         if self._read_active_config is None:
             return
         min_volts, error = load_min_volts(self._read_active_config)
-        if error and error != self._motor_specs_error:
+        if error and error != self._actuator_specs_error:
             self.get_logger().warning(
-                f"Motor specs unavailable, no power check: {error}"
+                f"Actuator specs unavailable, no power check: {error}"
             )
-        self._motor_specs_error = error
+        self._actuator_specs_error = error
         with self._state_lock:
             self._min_volts = min_volts
 

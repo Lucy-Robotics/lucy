@@ -60,6 +60,12 @@ def test_simulated_stacks_never_wait_for_calibration(hardware, mode):
     assert missing == []
 
 
+def test_a_simulated_bridge_never_waits_for_calibration(hardware, monkeypatch):
+    monkeypatch.setenv("LUCY_BRIDGE", "mujoco")
+    _cfg, missing = Params(config_dir=str(hardware))._load_cfg()
+    assert missing == []
+
+
 def test_the_cache_is_refreshed_only_when_the_package_is_known(
     tmp_path, hardware, monkeypatch
 ):

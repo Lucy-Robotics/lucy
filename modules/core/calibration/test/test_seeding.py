@@ -8,6 +8,7 @@ from pathlib import Path
 
 from lucy_calibration.seeding import prepare_config_dir
 from lucy_calibration.seeding import seed_config_dir
+from lucy_calibration.store import ConfigStore
 from lucy_config_generator.data_dir import definition_file
 from lucy_config_generator.data_dir import hardware_dir
 from lucy_config_generator.definition import definition_hash
@@ -15,6 +16,7 @@ from lucy_config_generator.definition import DEFINITION_KEY
 from lucy_config_generator.definition import META_KEY
 from lucy_config_generator.root_blocks import read_root_block
 import pytest
+import yaml
 
 
 DEFINITION = """\
@@ -81,6 +83,25 @@ def test_a_changed_definition_reseeds_and_backs_up(tmp_path):
     ] == [old]
     default = (config_dir / "configs" / "default.yaml").read_text(encoding="utf-8")
     assert default.startswith(changed)
+
+
+def test_declaring_an_actuator_model_keeps_the_calibration(tmp_path):
+    config_dir = tmp_path / "hardware"
+    seed_config_dir(config_dir, definition_file(package_root(tmp_path)), "r")
+    active = config_dir / "active.yaml"
+    calibrated = active.read_text(encoding="utf-8").replace(
+        "urdf_joint: A", "urdf_joint: A\n    offset: 0.5"
+    )
+    active.write_text(calibrated, encoding="utf-8")
+
+    root = package_root(tmp_path, DEFINITION + "    model: m/1\n")
+    assert not seed_config_dir(config_dir, definition_file(root), "r")
+    assert active.read_text(encoding="utf-8") == calibrated
+    assert not (config_dir / "backups").exists()
+    (actuator,) = yaml.safe_load(ConfigStore(config_dir).read_active_yaml())[
+        "actuators"
+    ]
+    assert (actuator["offset"], actuator["model"]) == (0.5, "m/1")
 
 
 def test_seed_restores_a_deleted_default_preset(tmp_path):

@@ -79,7 +79,9 @@ Write `config/robot_definition.yaml` (`version: 1`) from `so_arm101_urdf`'s:
 
 - `robot_name`, `generated_files` basenames, `firmware` (`source_dir: backends/hardware`);
 - `boards:` topics, controller, `board_class`, slot counts;
-- `actuators:` one row per controlled URDF joint. `servo_type` must be `"180"`, `"270"` or `"300"`;
+- `actuators:` one row per controlled URDF joint. `servo_type` must be `"180"`, `"270"` or `"300"`,
+  and the optional `model` one of [actuators.yaml](../modules/core/config_generator/lucy_config_generator/actuators.yaml):
+  below its `min_volts` on any servo, Lucy gives no control;
 - `sensors:` and `cameras:` lists (may be empty).
 
 Check it without launching:

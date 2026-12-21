@@ -147,7 +147,7 @@ def test_domain_id_is_exported(mod):
 @pytest.mark.parametrize(
     "overrides, message",
     [
-        ({"headless": "true"}, "headless:=true only applies to backend:=gazebo"),
+        ({"headless": "true"}, "only applies to backend:=gazebo"),
         ({"backend": "gazebo", "headless": "maybe"}, "must be true or false"),
         ({"domain_id": "102"}, "from 0 to 101"),
         ({"domain_id": "-1"}, "from 0 to 101"),
@@ -170,6 +170,32 @@ def test_rviz_without_the_ros_gui_module_names_the_module_to_add(mod, monkeypatc
 
 
 @pytest.fixture
+def mujoco_installed(mod, monkeypatch):
+    monkeypatch.setattr(mod, "get_package_share_directory", lambda package: package)
+
+
+@pytest.mark.parametrize("headless", ["true", "false"])
+def test_mujoco_takes_the_place_of_the_robot_bridge(
+    mod, robot, mujoco_installed, headless
+):
+    robot("bridge: host\n")
+    configs, env = _applied(mod, backend="mujoco", headless=headless)
+    assert configs["use_gazebo"] == "false"
+    assert configs["use_mock_hardware"] == "false"
+    assert env["LUCY_BRIDGE"] == "mujoco"
+    assert env["LUCY_HEADLESS"] == headless
+
+
+def test_mujoco_without_its_module_names_the_module_to_add(mod, monkeypatch):
+    def missing(package):
+        raise mod.PackageNotFoundError(package)
+
+    monkeypatch.setattr(mod, "get_package_share_directory", missing)
+    with pytest.raises(RuntimeError, match="lucy add mujoco"):
+        mod.launch_settings(_context(backend="mujoco"))
+
+
+@pytest.fixture
 def linux_egl(mod, monkeypatch, tmp_path):
     monkeypatch.setattr(mod.sys, "platform", "linux")
     monkeypatch.delenv("__EGL_VENDOR_LIBRARY_FILENAMES", raising=False)
@@ -184,6 +210,13 @@ def test_headless_gazebo_without_an_egl_driver_names_the_mesa_packages(mod, linu
         RuntimeError, match="sudo apt install libegl-mesa0 libgl1-mesa-dri"
     ):
         mod.launch_settings(_context(backend="gazebo", headless="true"))
+
+
+def test_headless_mujoco_draws_nothing_so_it_needs_no_egl_driver(
+    mod, linux_egl, mujoco_installed
+):
+    settings = mod.launch_settings(_context(backend="mujoco", headless="true"))
+    assert settings["bridge"] == "mujoco"
 
 
 def test_headless_gazebo_starts_with_a_system_egl_driver(mod, linux_egl):
@@ -208,13 +241,13 @@ def test_a_forced_egl_vendor_skips_the_driver_check(mod, linux_egl, monkeypatch)
 
 @pytest.mark.parametrize("value", ["mock", "sim", "real", ""])
 def test_the_old_mode_argument_is_refused_with_its_replacement(mod, value):
-    with pytest.raises(RuntimeError, match=r"backend:=emulator\|gazebo\|hardware"):
+    with pytest.raises(RuntimeError, match=r"emulator\|gazebo\|mujoco\|hardware"):
         mod._apply_launch_settings(_context(mode=value))
 
 
 @pytest.mark.parametrize("backend", ["", "real", "mock", "Hardware", " hardware"])
 def test_an_unknown_backend_is_refused(mod, backend):
-    with pytest.raises(RuntimeError, match="must be one of emulator, gazebo, hardware"):
+    with pytest.raises(RuntimeError, match="must be one of emulator, gazebo, mujoco"):
         mod._apply_launch_settings(_context(backend=backend))
 
 
@@ -232,19 +265,24 @@ def test_backend_defaults_to_the_emulator_and_is_limited_to_its_choices(mod):
     from launch.utilities import perform_substitutions
 
     backend = _declared(mod)["backend"]
-    assert backend.choices == ["emulator", "gazebo", "hardware"]
+    assert backend.choices == ["emulator", "gazebo", "mujoco", "hardware"]
     assert perform_substitutions(_context(), backend.default_value) == "emulator"
 
 
 def test_web_ros_api_needs_an_explicit_backend(web):
     backend = _declared(web)["backend"]
-    assert backend.choices == ["emulator", "gazebo", "hardware"]
+    assert backend.choices == ["emulator", "gazebo", "mujoco", "hardware"]
     assert backend.default_value is None
 
 
 @pytest.mark.parametrize(
     "backend, real",
-    [("emulator", "false"), ("gazebo", "false"), ("hardware", "true")],
+    [
+        ("emulator", "false"),
+        ("gazebo", "false"),
+        ("mujoco", "false"),
+        ("hardware", "true"),
+    ],
 )
 def test_only_the_hardware_backend_calibrates_the_physical_arm(web, backend, real):
     context = _context(backend=backend)

@@ -42,7 +42,7 @@ from android.fast_cores import pinned_on_android  # noqa: E402, I100
 from universal_api import start_lucy_api  # noqa: E402, I100
 
 # Kept in step with lucy.launch.py's own BACKENDS.
-BACKENDS = ("emulator", "gazebo", "hardware")
+BACKENDS = ("emulator", "gazebo", "mujoco", "hardware")
 CONFIG_GET_SERVICE = "/config/get"
 CONFIG_GET_WAIT_S = "120"
 
@@ -85,7 +85,7 @@ def generate_launch_description():
         # No default: neither the physical arm nor the simulated one is picked silently.
         choices=list(BACKENDS),
         description=(
-            "emulator/gazebo drive the calibration wizard's simulated arm; "
+            "emulator/gazebo/mujoco drive the calibration wizard's simulated arm; "
             "hardware drives the physical one"
         ),
     )

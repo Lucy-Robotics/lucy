@@ -1,0 +1,13 @@
+[pixi.dependencies]
+mujoco-python = ">=3.17,<4"
+
+[pixi.target.unix.tasks]
+mujoco = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh backend:=mujoco" }
+mujoco-headless = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh backend:=mujoco headless:=true" }
+
+[pixi.target.win-64.tasks]
+mujoco = { cmd = "python launcher/scripts/pixi_lucy_launch.py backend:=mujoco" }
+mujoco-headless = { cmd = "python launcher/scripts/pixi_lucy_launch.py backend:=mujoco headless:=true" }
+
+[e2e]
+platforms = ["linux", "macos"]
