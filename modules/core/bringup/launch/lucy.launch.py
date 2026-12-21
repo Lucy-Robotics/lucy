@@ -83,6 +83,7 @@ from lucy_config_generator.robot_paths import load_robot_launch_defaults
 from lucy_config_generator.robot_paths import robot_description_paths
 from lucy_config_generator.sim_meshes import ensure_sim_meshes
 from lucy_config_generator.stack_inputs import StackInputs
+import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from android.fast_cores import pinned_on_android  # noqa: E402, I100
@@ -347,6 +348,45 @@ def _apply_launch_settings(context):
     ]
 
 
+def _oak_camera(context):
+    """On the hardware backend, start the OAK-D when the hardware YAML lists an OAK camera."""
+    if LaunchConfiguration("backend").perform(context) != "hardware":
+        return []
+    active = Path(LaunchConfiguration("config_dir").perform(context)) / "active.yaml"
+    try:
+        doc = yaml.safe_load(active.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return []
+    cameras = (doc.get("cameras") if isinstance(doc, dict) else None) or []
+    if not any(
+        str(camera.get("topic", "")).startswith("/oak/")
+        for camera in cameras
+        if isinstance(camera, dict)
+    ):
+        return []
+    try:
+        get_package_share_directory("depthai_ros_driver")
+        launch_file = (
+            Path(get_package_share_directory("camera_ros")) / "launch" / "oak.launch.py"
+        )
+    except PackageNotFoundError as missing:
+        return [
+            LogInfo(
+                msg=f"lucy.launch: the OAK camera stays off, {missing} "
+                "(Linux only: `lucy add video_stream`)"
+            )
+        ]
+    robot_package = LaunchConfiguration("robot_package").perform(context).strip()
+    robot_params = _robot_root(robot_package) / "config" / "oak.yaml"
+    arguments = {"params_file": str(robot_params)} if robot_params.is_file() else {}
+    return [
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(str(launch_file)),
+            launch_arguments=arguments.items(),
+        )
+    ]
+
+
 def generate_launch_description():
     """Generate launch description for Lucy robot system."""
     backend_arg = DeclareLaunchArgument(
@@ -597,6 +637,7 @@ def generate_launch_description():
             pinned_on_android(ros2_control_launch),
             rviz,
             gazebo,
+            OpaqueFunction(function=_oak_camera),
             LogInfo(msg="========================================"),
         ]
     )

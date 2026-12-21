@@ -303,12 +303,12 @@ ros-jazzy-cv-bridge = "*"
 py-opencv = "*"
 
 [feature.video_stream.target.linux.dependencies]
-gstreamer = "*"
+# OAK-D driver, started when the hardware YAML lists an /oak/ camera.
+ros-jazzy-depthai-ros-driver = ">=2.12.2,<3"
 
 # --- robocar_urdf (modules/robots/robocar_urdf/module.toml) ---
 [feature.robocar_urdf.dependencies]
 ros-jazzy-joy = "*"
-ros-jazzy-joy-teleop = "*"
 
 [environments]
 minimal = { features = ["core", "cli", "build", "panel", "dev", "launcher"], solve-group = "lucy" }

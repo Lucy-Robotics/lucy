@@ -595,7 +595,42 @@
       "panel": true,
       "pixi_feature": true,
       "e2e": null,
-      "api": {}
+      "api": {
+        "service": [
+          {
+            "name": "/lucy/teleop_gamepad/enable",
+            "type": "std_srvs/srv/SetBool"
+          },
+          {
+            "name": "/lucy_teleop_gamepad/set_parameters",
+            "type": "rcl_interfaces/srv/SetParameters"
+          },
+          {
+            "name": "/lucy_teleop_gamepad/set_parameters_atomically",
+            "type": "rcl_interfaces/srv/SetParametersAtomically"
+          }
+        ],
+        "topic": [
+          {
+            "control": false,
+            "name": "/lucy/teleop_gamepad/status",
+            "type": "std_msgs/msg/String",
+            "access": "subscribe"
+          },
+          {
+            "control": false,
+            "name": "/joy",
+            "type": "sensor_msgs/msg/Joy",
+            "access": "subscribe"
+          },
+          {
+            "control": true,
+            "name": "/lucy/teleop_gamepad/panel_joy",
+            "type": "sensor_msgs/msg/Joy",
+            "access": "publish"
+          }
+        ]
+      }
     },
     {
       "id": "teleop_hand",
@@ -781,7 +816,8 @@
       "module_type": "robot",
       "requires": [
         "core",
-        "teleop_gamepad"
+        "teleop_gamepad",
+        "video_stream"
       ],
       "when": {
         "hardware": [
@@ -797,7 +833,22 @@
       "panel": false,
       "pixi_feature": true,
       "e2e": null,
-      "api": {}
+      "api": {
+        "topic": [
+          {
+            "control": false,
+            "name": "/odom",
+            "type": "nav_msgs/msg/Odometry",
+            "access": "subscribe"
+          },
+          {
+            "control": false,
+            "name": "/battery",
+            "type": "sensor_msgs/msg/BatteryState",
+            "access": "subscribe"
+          }
+        ]
+      }
     },
     {
       "id": "so_arm101_urdf",

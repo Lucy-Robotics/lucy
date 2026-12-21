@@ -289,3 +289,30 @@ def test_only_the_hardware_backend_calibrates_the_physical_arm(web, backend, rea
     for action in web._derive_real(context):
         action.execute(context)
     assert context.launch_configurations["real"] == real
+
+
+OAK_YAML = "cameras:\n  - topic: /oak/rgb/image_raw\n"
+
+
+@pytest.mark.parametrize(
+    "backend, text, installed, expected",
+    [
+        ("hardware", OAK_YAML, True, "IncludeLaunchDescription"),
+        ("hardware", OAK_YAML, False, "LogInfo"),
+        ("hardware", "cameras:\n  - topic: /ext_camera/jpg\n", True, None),
+        ("hardware", "", True, None),
+        ("emulator", OAK_YAML, True, None),
+    ],
+)
+def test_oak_camera_starts_only_when_the_real_robot_lists_it(
+    mod, tmp_path, monkeypatch, backend, text, installed, expected
+):
+    def share(package):
+        if not installed:
+            raise mod.PackageNotFoundError(package)
+        return str(tmp_path)
+
+    monkeypatch.setattr(mod, "get_package_share_directory", share)
+    (tmp_path / "active.yaml").write_text(text)
+    actions = mod._oak_camera(_context(backend=backend, config_dir=str(tmp_path)))
+    assert [type(a).__name__ for a in actions] == ([expected] if expected else [])
