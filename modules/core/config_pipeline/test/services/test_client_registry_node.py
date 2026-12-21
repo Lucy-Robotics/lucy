@@ -182,7 +182,7 @@ MODELS_ON_J0_J1 = (
 
 
 @pytest.fixture
-def powered_node(rclpy_init_shutdown):
+def powered_node(rclpy_init_shutdown, feetech_installed):
     n = ClientRegistryNode(read_active_config=lambda: MODELS_ON_J0_J1)
     yield n
     n.destroy_node()

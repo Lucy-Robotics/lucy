@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
+from lucy_config_generator.actuators import models_without_driver
 from lucy_config_generator.schema import derive_ros2_node_name
 import yaml
 
@@ -16,6 +17,18 @@ BRIDGE_EXECUTABLES = {
         "mcu-bridge",
     ),
 }
+
+
+def require_actuator_drivers(hardware_yaml: Path) -> None:
+    """Raise ``LookupError`` when no installed driver gives the limits of an actuator model."""
+    if not hardware_yaml.is_file():
+        return
+    config = yaml.safe_load(hardware_yaml.read_text(encoding="utf-8")) or {}
+    if missing := models_without_driver(config):
+        raise LookupError(
+            f"no installed driver describes {', '.join(missing)}: check the model name "
+            "in the robot definition, or run `pixi run build`"
+        )
 
 
 def mcu_boards(hardware_yaml: Path) -> list[tuple[str, str]]:

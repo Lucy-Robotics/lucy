@@ -34,7 +34,7 @@ class TestConfigServicesNode:
             node.destroy_node()
 
     def test_get_config_serves_the_specs_of_the_actuators_it_uses(
-        self, rclpy_init_shutdown, tmp_path: Path
+        self, rclpy_init_shutdown, feetech_installed, tmp_path: Path
     ):
         from lucy_msgs.srv import GetConfig
         import yaml

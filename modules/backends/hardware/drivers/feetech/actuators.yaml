@@ -1,4 +1,4 @@
-# Actuator specs shared by every robot. A variant inherits its type's values and overrides them.
+# The Feetech servos Lucy knows, for every robot. A variant inherits its type's values and overrides them.
 # Actuators pick one with `model: <type>/<variant>`.
 sts3215:
   protocol: feetech
