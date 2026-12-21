@@ -21,12 +21,13 @@ from launch_ros.actions import Node
 CONFIG = Path(__file__).resolve().parents[1] / "config"
 
 
-def _node(package: str, executable: str, config: str) -> Node:
+def _node(package: str, executable: str, config: str, **options) -> Node:
     return Node(
         package=package,
         executable=executable,
         output="screen",
         parameters=[str(CONFIG / config)],
+        **options,
     )
 
 
@@ -35,7 +36,14 @@ def generate_launch_description():
         [
             _node("ackermann_mux", "ackermann_mux", "mux.yaml"),
             _node("vesc_ackermann", "ackermann_to_vesc_node", "vesc.yaml"),
-            _node("vesc_driver", "vesc_driver_node", "vesc.yaml"),
+            # It dies when the VESC's USB link drops, even for a second.
+            _node(
+                "vesc_driver",
+                "vesc_driver_node",
+                "vesc.yaml",
+                respawn=True,
+                respawn_delay=1.0,
+            ),
             _node("vesc_ackermann", "vesc_to_odom_node", "vesc.yaml"),
             _node("robocar_urdf", "robocar_joint_states.py", "vesc.yaml"),
         ]
