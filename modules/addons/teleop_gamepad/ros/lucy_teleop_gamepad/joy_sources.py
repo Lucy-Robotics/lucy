@@ -13,6 +13,8 @@ PANEL = "panel"
 STALE_AFTER = 0.2
 # Seconds two clocks may drift apart per second.
 CLOCK_DRIFT = 1e-4
+# Late for longer than this is a clock step (the Mac slept), not inputs held back.
+CLOCK_STEP_AFTER = 1.0
 
 
 @dataclass(frozen=True)
@@ -49,6 +51,7 @@ class PanelDelay:
     def __init__(self) -> None:
         self._fastest: float | None = None
         self._updated = 0.0
+        self._late_since: float | None = None
 
     def late(self, now: float, sent: float) -> bool:
         if not sent:  # a client that does not stamp its messages
@@ -59,4 +62,12 @@ class PanelDelay:
         self._updated = now
         if self._fastest is None or offset < self._fastest:
             self._fastest = offset
-        return offset - self._fastest > STALE_AFTER
+        if offset - self._fastest <= STALE_AFTER:
+            self._late_since = None
+            return False
+        if self._late_since is None:
+            self._late_since = now
+        if now - self._late_since > CLOCK_STEP_AFTER:
+            self._fastest, self._late_since = offset, None
+            return False
+        return True

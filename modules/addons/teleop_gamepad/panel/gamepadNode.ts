@@ -48,9 +48,9 @@ export function setGamepadEnabled(enabled: boolean) {
 }
 
 export function setSpeedScale(scale: number, onError: () => void) {
-    call(SET_PARAMETERS_SERVICE, 'rcl_interfaces/srv/SetParameters', {
+    call<{ results: { successful: boolean }[] }>(SET_PARAMETERS_SERVICE, 'rcl_interfaces/srv/SetParameters', {
         parameters: [{ name: 'speed_scale', value: { type: PARAMETER_DOUBLE, double_value: scale } }],
-    }, () => {}, onError);
+    }, (response) => response.results.every((r) => r.successful) || onError(), onError);
 }
 
 const stringParameter = (name: string, value: string) =>
