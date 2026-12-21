@@ -38,8 +38,9 @@ class LucyStack(private val proot: Proot, image: UbuntuImage) {
     }
 
     fun awaitRobot(givenUp: () -> Boolean): Boolean {
+        val wait = RobotWait(JOINTS_SECONDS * 1000)
         while (running && !givenUp()) {
-            if (robotAnswers()) return true
+            if (wait.over(ask("api/robot/joints"), System.nanoTime() / 1_000_000)) return true
             Thread.sleep(POLL_MS)
         }
         return false
@@ -59,17 +60,16 @@ class LucyStack(private val proot: Proot, image: UbuntuImage) {
     private fun launchPid(): Int? =
         runCatching { pidFile.readText().trim().toInt() }.getOrNull()
 
-    private fun robotAnswers(): Boolean = runCatching {
-        val connection = URL("${PANEL_URL}api/robot/joints").openConnection() as HttpURLConnection
+    private fun ask(path: String): String? = runCatching {
+        val connection = URL("$PANEL_URL$path").openConnection() as HttpURLConnection
         connection.connectTimeout = TIMEOUT_MS
         connection.readTimeout = TIMEOUT_MS
         try {
-            connection.responseCode == HttpURLConnection.HTTP_OK &&
-                namesJoints(connection.inputStream.bufferedReader().readText())
+            connection.inputStream.bufferedReader().readText()
         } finally {
             connection.disconnect()
         }
-    }.getOrDefault(false)
+    }.getOrNull()
 
     companion object {
         const val PANEL_URL = "http://localhost:4004/"
@@ -78,7 +78,6 @@ class LucyStack(private val proot: Proot, image: UbuntuImage) {
         private const val STOP_SECONDS = 10L
         private const val POLL_MS = 500L
         private const val TIMEOUT_MS = 2000
-
-        fun namesJoints(reply: String): Boolean = '"' in reply
+        private const val JOINTS_SECONDS = 30L
     }
 }
