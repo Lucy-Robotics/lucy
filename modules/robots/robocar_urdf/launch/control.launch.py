@@ -137,5 +137,11 @@ def generate_launch_description():
                 ),
                 condition=UnlessCondition(LaunchConfiguration("use_mock_hardware")),
             ),
+            IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(
+                    str(package_root / "launch" / "webcam.launch.py")
+                ),
+                condition=UnlessCondition(LaunchConfiguration("use_mock_hardware")),
+            ),
         ]
     )
