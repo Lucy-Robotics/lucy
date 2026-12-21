@@ -60,7 +60,7 @@ jobs:
           ANDROID_KEY_ALIAS: upload
         run: |
           base64 -d <<< "$KEYSTORE_BASE64" > "$ANDROID_KEYSTORE"
-          ./gradlew bundleRelease -PversionCode=${{ github.run_number }}
+          ./gradlew bundleRelease -PversionCode=$((100 + GITHUB_RUN_NUMBER))
       - uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
