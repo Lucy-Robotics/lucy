@@ -4,7 +4,7 @@ mod calls;
 #[cfg(feature = "ros")]
 mod clients;
 #[cfg(feature = "ros")]
-mod convert;
+pub mod convert;
 #[cfg(feature = "ros")]
 mod feeds;
 pub mod outbox;
