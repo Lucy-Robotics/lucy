@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::net::SocketAddr;
 
 use lucyd_proto::{
@@ -6,7 +6,7 @@ use lucyd_proto::{
     UnitSummary,
 };
 
-use crate::launch::Focus;
+use crate::launch::Waiting;
 use crate::rows::{rows, shown, Row};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -87,9 +87,10 @@ pub struct App {
     pub tab: Tab,
     pub modules: Vec<ModuleInfo>,
     pub instances: Vec<InstanceInfo>,
-    pub focus: Focus,
     pub robot_cursor: usize,
-    pub item_cursor: usize,
+    pub launch_cursor: usize,
+    pub pending: BTreeMap<String, bool>,
+    pub waiting: Option<Waiting>,
     pub expanded: BTreeSet<String>,
     pub seeded: bool,
     pub cursor: usize,
@@ -107,9 +108,10 @@ impl Default for App {
             tab: Tab::Launch,
             modules: Vec::new(),
             instances: Vec::new(),
-            focus: Focus::Robots,
             robot_cursor: 0,
-            item_cursor: 0,
+            launch_cursor: 0,
+            pending: BTreeMap::new(),
+            waiting: None,
             expanded: BTreeSet::new(),
             seeded: false,
             cursor: 0,
@@ -162,6 +164,7 @@ impl App {
                 vec![Command::Subscribe, Command::List, Command::Instances]
             }
             Input::Disconnected => {
+                self.waiting = None;
                 if let Link::Connected { address, .. } = self.link {
                     self.link = Link::Connecting {
                         address: Some(address),
@@ -187,9 +190,14 @@ impl App {
                 self.tree = Some(tree);
                 vec![]
             }
-            Input::State { unit, state, job } => self.track(&unit, state, job),
+            Input::State { unit, state, job } => {
+                let mut commands = self.release(&unit, state);
+                commands.extend(self.track(&unit, state, job));
+                commands
+            }
             Input::Reloaded => vec![Command::List, Command::Instances],
             Input::Failed(error) => {
+                self.waiting = None;
                 self.notice = Some(error);
                 vec![]
             }
@@ -353,9 +361,9 @@ impl App {
         }
         self.cursor = self.cursor.min(self.rows().len().saturating_sub(1));
         self.robot_cursor = self.robot_cursor.min(self.robots().len().saturating_sub(1));
-        self.item_cursor = self
-            .item_cursor
-            .min(self.launch_items().len().saturating_sub(1));
+        self.launch_cursor = self
+            .launch_cursor
+            .min(self.launch_entries().len().saturating_sub(1));
         self.refresh()
     }
 

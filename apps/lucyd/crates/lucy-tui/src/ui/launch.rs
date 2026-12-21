@@ -1,255 +1,113 @@
+use lucyd_proto::{ActiveState, UnitSummary};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, HighlightSpacing, List, ListItem, ListState, Paragraph};
+use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
-use super::glyph;
-use lucyd_proto::UnitSummary;
-
 use crate::app::App;
-use crate::launch::{short_name, Focus, Section, PANEL_UNIT, PANEL_URL};
+use crate::launch::{short_name, Entry, Target, PANEL_UNIT, PANEL_URL};
+
+const DIM: Style = Style::new().fg(Color::DarkGray);
 
 pub fn draw(frame: &mut Frame, area: Rect, app: &App) {
-    let sections = app.sections();
-    let (beside, below): (Vec<&Section>, Vec<&Section>) =
-        sections.iter().partition(|section| section.takes_robot);
-    let below_height: u16 = below.iter().map(|section| height(section)).sum();
-    let [selection, top, bottom, running] = Layout::vertical([
-        Constraint::Length(3),
-        Constraint::Min(4),
-        Constraint::Length(below_height),
-        Constraint::Length(running_height(app)),
-    ])
-    .areas(area);
-    let [robots, backends] =
-        Layout::horizontal([Constraint::Percentage(35), Constraint::Percentage(65)]).areas(top);
-    draw_selection(frame, selection, app);
-    draw_robots(frame, robots, app);
-    if sections.is_empty() {
+    let [list, hint] = Layout::vertical([Constraint::Min(1), Constraint::Length(1)]).areas(area);
+    let entries = app.launch_entries();
+    if entries.is_empty() {
         let reason = if app.modules.is_empty() {
-            Line::raw("")
+            ""
         } else {
-            Line::styled(app.no_launch_reason(), Style::new().fg(Color::Yellow))
+            app.no_launch_reason()
         };
-        let focused = app.focus == Focus::Sections;
         frame.render_widget(
-            Paragraph::new(reason).block(block("Launch".into(), focused)),
-            backends,
+            Paragraph::new(Line::styled(reason, Style::new().fg(Color::Yellow))),
+            list,
         );
-    } else {
-        let first = draw_stack(frame, backends, app, &beside, 0);
-        draw_stack(frame, bottom, app, &below, first);
+        return;
     }
-    draw_running(frame, running, app);
+    let mut lines: Vec<Line> = Vec::new();
+    let mut selected = 0;
+    let mut section: Option<&str> = None;
+    for (index, entry) in entries.iter().enumerate() {
+        if section != Some(entry.section.as_str()) {
+            if section.is_some() {
+                lines.push(Line::raw(""));
+            }
+            section = Some(entry.section.as_str());
+            lines.push(Line::styled(
+                entry.section.clone(),
+                Style::new().add_modifier(Modifier::BOLD),
+            ));
+        }
+        if index == app.launch_cursor {
+            selected = lines.len();
+        }
+        lines.push(row(app, entry, index == app.launch_cursor));
+    }
+    let scroll = (selected + 1).saturating_sub(list.height as usize) as u16;
+    frame.render_widget(Paragraph::new(lines).scroll((scroll, 0)), list);
+    if app.has_unapplied() {
+        frame.render_widget(
+            Paragraph::new(Line::styled(
+                "Unapplied changes: press Enter to apply",
+                Style::new().fg(Color::Yellow),
+            )),
+            hint,
+        );
+    }
 }
 
-fn block(title: String, focused: bool) -> Block<'static> {
-    let style = if focused {
-        Style::new().fg(Color::Cyan)
+fn row<'a>(app: &App, entry: &Entry<'a>, cursor: bool) -> Line<'a> {
+    let (checked, name, unit) = match entry.target {
+        Target::Robot(robot) => (app.selected_robot() == Some(robot), robot.to_string(), None),
+        Target::Unit(unit) => (app.is_checked(unit), unit_name(unit), Some(unit)),
+    };
+    let mark = match (entry.radio, checked) {
+        (true, true) => "(•)",
+        (true, false) => "( )",
+        (false, true) => "[x]",
+        (false, false) => "[ ]",
+    };
+    let style = if cursor {
+        Style::new().add_modifier(Modifier::REVERSED)
     } else {
         Style::new()
     };
-    Block::bordered()
-        .title(format!(" {title} "))
-        .border_style(style)
+    let mut spans = vec![Span::styled(format!("  {mark} {name}"), style)];
+    if let Some(unit) = unit {
+        spans.extend(status(app, unit));
+        if unit.name == PANEL_UNIT && app.is_on(unit) {
+            spans.push(Span::styled(
+                format!(" {PANEL_URL}"),
+                Style::new().fg(Color::Cyan),
+            ));
+        }
+        if let Some(description) = &unit.description {
+            spans.push(Span::styled(format!("  {description}"), DIM));
+        }
+    }
+    Line::from(spans)
 }
 
-fn list<'a>(items: Vec<ListItem<'a>>, block: Block<'a>, focused: bool) -> List<'a> {
-    let style = if focused {
-        Style::new().add_modifier(Modifier::REVERSED)
+fn unit_name(unit: &UnitSummary) -> String {
+    if unit.template {
+        short_name(unit).to_string()
     } else {
-        Style::new().add_modifier(Modifier::BOLD)
-    };
-    List::new(items)
-        .block(block)
-        .highlight_style(style)
-        .highlight_symbol("▶ ")
-        .highlight_spacing(HighlightSpacing::Always)
-}
-
-fn draw_selection(frame: &mut Frame, area: Rect, app: &App) {
-    let dim = Style::new().fg(Color::DarkGray);
-    let bold = Style::new().add_modifier(Modifier::BOLD);
-    let robot = app.selected_robot();
-    let item = app.selected_item();
-    let unit = item.and_then(|item| app.launch_unit(item));
-    let mut spans = vec![
-        Span::styled("robot ", dim),
-        Span::styled(robot.unwrap_or("none"), bold),
-    ];
-    if let Some(item) = item {
-        let label = if item.template { "on " } else { "tool " };
-        spans.push(Span::styled(format!("   {label}"), dim));
-        spans.push(Span::styled(short_name(item), bold));
+        unit.name.clone()
     }
-    if let Some(unit) = &unit {
-        let state = app.unit(unit).map_or(Span::raw(" "), glyph::unit);
-        spans.extend([
-            Span::styled("   s starts ", dim),
-            state,
-            Span::raw(format!(" {unit}")),
-        ]);
-    }
-    let others: Vec<&str> = robot
-        .map(|robot| app.instance_units(robot))
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|running| unit.as_deref() != Some(running.name.as_str()))
-        .map(short_name)
-        .collect();
-    if let (Some(robot), false) = (robot, others.is_empty()) {
-        spans.push(Span::styled(
-            format!("   ({robot} already runs on {})", others.join(", ")),
-            Style::new().fg(Color::Yellow),
-        ));
-    }
-    frame.render_widget(
-        Paragraph::new(Line::from(spans)).block(Block::bordered().title(" Selection ")),
-        area,
-    );
 }
 
-fn draw_robots(frame: &mut Frame, area: Rect, app: &App) {
-    let dim = Style::new().fg(Color::DarkGray);
-    let robots = app.robots();
-    let items: Vec<ListItem> = robots
-        .iter()
-        .map(|robot| {
-            let running = app.instance_units(robot);
-            let mut spans = vec![
-                running
-                    .first()
-                    .map_or(Span::raw(" "), |unit| glyph::unit(unit)),
-                Span::raw(format!(" {robot}")),
-            ];
-            if !running.is_empty() {
-                let backends: Vec<&str> = running.iter().map(|unit| short_name(unit)).collect();
-                spans.push(Span::styled(format!("  on {}", backends.join(", ")), dim));
-            }
-            ListItem::new(Line::from(spans))
-        })
-        .collect();
-    let focused = app.focus == Focus::Robots;
-    let types: Vec<&str> = app.arg_types().into_iter().collect();
-    let title = if types.is_empty() {
-        "1. Pick an argument".to_string()
-    } else {
-        format!("1. Pick a {}", types.join(" / "))
-    };
-    let selected = (!robots.is_empty()).then_some(app.robot_cursor);
-    frame.render_stateful_widget(
-        list(items, block(title, focused), focused),
-        area,
-        &mut ListState::default().with_selected(selected),
-    );
-}
-
-fn height(section: &Section) -> u16 {
-    section.units.len() as u16 + 2
-}
-
-fn draw_stack(
-    frame: &mut Frame,
-    area: Rect,
-    app: &App,
-    sections: &[&Section],
-    first: usize,
-) -> usize {
-    let focused = app.focus == Focus::Sections;
-    let mut constraints: Vec<Constraint> = sections
-        .iter()
-        .map(|section| Constraint::Length(height(section)))
-        .collect();
-    constraints.push(Constraint::Min(0));
-    let areas = Layout::vertical(constraints).split(area);
-    let mut first = first;
-    for (section, area) in sections.iter().zip(areas.iter()) {
-        let items: Vec<ListItem> = section.units.iter().map(|unit| item(app, unit)).collect();
-        let selected = app
-            .item_cursor
-            .checked_sub(first)
-            .filter(|position| *position < section.units.len());
-        let title = match (section.takes_robot, app.selected_robot()) {
-            (true, Some(robot)) => format!("2. {}: start {robot} on", section.tag),
-            (true, None) => format!("2. {}: start on", section.tag),
-            (false, _) => format!("{}: shared by every robot", section.tag),
-        };
-        frame.render_stateful_widget(
-            list(items, block(title, focused && selected.is_some()), focused),
-            *area,
-            &mut ListState::default().with_selected(selected),
-        );
-        first += section.units.len();
-    }
-    first
-}
-
-fn item<'a>(app: &App, unit: &'a UnitSummary) -> ListItem<'a> {
+fn status(app: &App, unit: &UnitSummary) -> Option<Span<'static>> {
     let state = app
         .launch_unit(unit)
-        .and_then(|name| app.unit(&name))
-        .map_or(Span::raw(" "), glyph::unit);
-    let name = if unit.template {
-        short_name(unit)
-    } else {
-        unit.name.as_str()
+        .and_then(|name| app.unit(&name))?
+        .state;
+    let (label, color) = match state {
+        ActiveState::Inactive => return None,
+        ActiveState::Active => (" [RUNNING]", Color::Green),
+        ActiveState::Activating => (" [LOADING]", Color::Yellow),
+        ActiveState::Deactivating => (" [STOPPING]", Color::Yellow),
+        ActiveState::Failed => (" [FAILED]", Color::Red),
     };
-    let description = unit.description.clone().unwrap_or_default();
-    ListItem::new(Line::from(vec![
-        state,
-        Span::raw(format!(" {name:<18} ")),
-        Span::styled(description, Style::new().fg(Color::DarkGray)),
-    ]))
-}
-
-fn running_height(app: &App) -> u16 {
-    app.instances.len().max(1) as u16 + 3
-}
-
-fn draw_running(frame: &mut Frame, area: Rect, app: &App) {
-    let dim = Style::new().fg(Color::DarkGray);
-    let mut lines: Vec<Line> = Vec::new();
-    if app.instances.is_empty() {
-        lines.push(Line::styled("no instance runs", dim));
-    }
-    for instance in &app.instances {
-        let units = app.instance_units(&instance.instance);
-        let mut spans = vec![
-            units
-                .first()
-                .map_or(Span::raw(" "), |unit| glyph::unit(unit)),
-            Span::raw(format!(" {}", instance.instance)),
-        ];
-        if !units.is_empty() {
-            let names: Vec<&str> = units.iter().map(|unit| unit.name.as_str()).collect();
-            spans.push(Span::styled(format!("  {}", names.join(", ")), dim));
-        }
-        if let Some(arg) = instance
-            .arg
-            .as_ref()
-            .filter(|arg| **arg != instance.instance)
-        {
-            spans.push(Span::styled(format!("  arg {arg}"), dim));
-        }
-        let ports: Vec<String> = instance
-            .ports
-            .iter()
-            .map(|port| format!("{} :{}", port.unit, port.port))
-            .collect();
-        if !ports.is_empty() {
-            spans.push(Span::styled(format!("  {}", ports.join(", ")), dim));
-        }
-        lines.push(Line::from(spans));
-    }
-    let panel = app.unit(PANEL_UNIT);
-    lines.push(Line::from(vec![
-        panel.map_or(Span::raw(" "), glyph::unit),
-        Span::raw(" control panel "),
-        Span::styled(PANEL_URL, Style::new().fg(Color::Cyan)),
-    ]));
-    frame.render_widget(
-        Paragraph::new(lines).block(Block::bordered().title(" Running ")),
-        area,
-    );
+    Some(Span::styled(label, Style::new().fg(color)))
 }

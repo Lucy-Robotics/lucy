@@ -6,7 +6,7 @@ use ratatui::Frame;
 
 use crate::app::{App, Link, Tab};
 
-const LAUNCH_HINTS: &str = "tab units  ←→ robot/sections  s start  x stop  r restart  q quit";
+const LAUNCH_HINTS: &str = "tab units  space toggle  enter apply  R reload  q quit";
 const UNITS_HINTS: &str = "tab launch  s start  x stop  r restart  d deps  R reload  q quit";
 
 pub fn draw(frame: &mut Frame, area: Rect, app: &App) {

@@ -3,7 +3,7 @@ use std::net::SocketAddr;
 use lucyd_proto::{ActiveState, Command, InstanceInfo, ModuleInfo, UnitKind, UnitSummary};
 
 use super::{App, Input, Key, Link, Panel, Tab};
-use crate::launch::{short_name, Focus};
+use crate::launch::Target;
 
 fn unit(name: &str, template: bool, instance_of: Option<&str>) -> UnitSummary {
     UnitSummary {
@@ -117,14 +117,12 @@ fn select(app: &mut App, name: &str) -> Vec<Command> {
     commands
 }
 
-fn pick(app: &mut App, robot: &str, name: &str) {
-    app.robot_cursor = app.robots().iter().position(|r| *r == robot).unwrap();
-    app.item_cursor = app
-        .launch_items()
+fn pick(app: &mut App, name: &str) {
+    app.launch_cursor = app
+        .launch_entries()
         .iter()
-        .position(|unit| unit.name == name)
+        .position(|entry| matches!(entry.target, Target::Unit(unit) if unit.name == name))
         .unwrap();
-    app.focus = Focus::Sections;
 }
 
 fn names<'a>(units: &[&'a UnitSummary]) -> Vec<&'a str> {
@@ -207,24 +205,48 @@ fn sections_that_take_the_robot_come_before_the_others_whatever_their_tag() {
 }
 
 #[test]
+fn launch_lists_the_robots_then_the_units_of_each_tag() {
+    let app = loaded();
+    let rows: Vec<(String, bool)> = app
+        .launch_entries()
+        .iter()
+        .map(|entry| (entry.section.clone(), entry.radio))
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            ("Pick a robot".to_string(), true),
+            ("Pick a robot".to_string(), true),
+            ("robot".to_string(), true),
+            ("robot".to_string(), true),
+            ("tools".to_string(), false),
+        ]
+    );
+}
+
+#[test]
 fn launch_starts_a_template_in_the_robot_instance_with_the_robot_as_argument() {
     let mut app = loaded();
     press(&mut app, Key::Down);
-    press(&mut app, Key::Right);
-    press(&mut app, Key::Down);
+    press(&mut app, Key::Char(' '));
+    pick(&mut app, "lucy.emulator@");
+    press(&mut app, Key::Char(' '));
+    assert!(app.has_unapplied());
     assert_eq!(
-        press(&mut app, Key::Char('s')),
+        press(&mut app, Key::Enter),
         [Command::Start {
-            unit: "lucy.hardware@so_arm101_urdf".into(),
+            unit: "lucy.emulator@so_arm101_urdf".into(),
             arg: Some("so_arm101_urdf".into()),
         }]
     );
+    assert!(!app.has_unapplied());
 }
 
 #[test]
 fn launch_starts_a_plain_unit_as_it_is() {
     let mut app = loaded();
-    pick(&mut app, "inmoov_urdf", "control_panel.dev");
+    pick(&mut app, "control_panel.dev");
+    press(&mut app, Key::Char(' '));
     assert_eq!(
         press(&mut app, Key::Enter),
         [Command::Start {
@@ -235,6 +257,64 @@ fn launch_starts_a_plain_unit_as_it_is() {
 }
 
 #[test]
+fn launch_applies_nothing_until_something_is_toggled() {
+    let mut app = loaded();
+    assert!(press(&mut app, Key::Enter).is_empty());
+    pick(&mut app, "control_panel.dev");
+    press(&mut app, Key::Char(' '));
+    press(&mut app, Key::Char(' '));
+    assert!(!app.has_unapplied());
+    assert!(press(&mut app, Key::Enter).is_empty());
+}
+
+#[test]
+fn launch_unchecking_a_running_unit_stops_it() {
+    let mut app = loaded();
+    run(&mut app, "lucy.emulator@inmoov_urdf", ActiveState::Active);
+    pick(&mut app, "lucy.emulator@");
+    press(&mut app, Key::Char(' '));
+    assert_eq!(
+        press(&mut app, Key::Enter),
+        [Command::Stop {
+            unit: "lucy.emulator@inmoov_urdf".into()
+        }]
+    );
+}
+
+#[test]
+fn launch_swaps_the_backend_once_the_old_one_is_down() {
+    let mut app = loaded();
+    run(&mut app, "lucy.emulator@inmoov_urdf", ActiveState::Active);
+    pick(&mut app, "lucy.hardware@");
+    press(&mut app, Key::Char(' '));
+    assert_eq!(
+        press(&mut app, Key::Enter),
+        [Command::Stop {
+            unit: "lucy.emulator@inmoov_urdf".into()
+        }]
+    );
+    let stopping = Input::State {
+        unit: "lucy.emulator@inmoov_urdf".into(),
+        state: ActiveState::Deactivating,
+        job: None,
+    };
+    assert!(!app.update(stopping).contains(&Command::Start {
+        unit: "lucy.hardware@inmoov_urdf".into(),
+        arg: Some("inmoov_urdf".into()),
+    }));
+    let down = app.update(Input::State {
+        unit: "lucy.emulator@inmoov_urdf".into(),
+        state: ActiveState::Inactive,
+        job: None,
+    });
+    assert!(down.contains(&Command::Start {
+        unit: "lucy.hardware@inmoov_urdf".into(),
+        arg: Some("inmoov_urdf".into()),
+    }));
+    assert!(app.waiting.is_none());
+}
+
+#[test]
 fn launch_without_tagged_units_says_how_to_tag_one() {
     let mut app = loaded();
     let untagged = listing()
@@ -242,57 +322,11 @@ fn launch_without_tagged_units_says_how_to_tag_one() {
         .filter(|m| m.id != "lucy" && m.id != "control_panel")
         .collect();
     app.update(Input::Modules(untagged));
-    press(&mut app, Key::Right);
-    assert!(press(&mut app, Key::Char('s')).is_empty());
+    assert!(app.launch_entries().is_empty());
+    assert!(press(&mut app, Key::Enter).is_empty());
     assert_eq!(
-        app.notice.as_deref(),
-        Some("no unit is tagged: add `tags = [...]` to a unit in its module.toml")
-    );
-}
-
-#[test]
-fn launch_leaves_exclusive_tags_to_lucyd_and_shows_its_refusal() {
-    let mut app = loaded();
-    run(&mut app, "lucy.emulator@inmoov_urdf", ActiveState::Active);
-    pick(&mut app, "inmoov_urdf", "lucy.hardware@");
-    assert_eq!(
-        press(&mut app, Key::Enter),
-        [Command::Start {
-            unit: "lucy.hardware@inmoov_urdf".into(),
-            arg: Some("inmoov_urdf".into()),
-        }]
-    );
-    app.update(Input::Failed("tag `robot` is exclusive".into()));
-    assert_eq!(app.notice.as_deref(), Some("tag `robot` is exclusive"));
-}
-
-#[test]
-fn launch_stops_and_restarts_the_selected_unit_of_the_robot() {
-    let mut app = loaded();
-    pick(&mut app, "inmoov_urdf", "lucy.emulator@");
-    assert!(press(&mut app, Key::Char('x')).is_empty());
-    assert_eq!(
-        app.notice.as_deref(),
-        Some("lucy.emulator@inmoov_urdf is not running")
-    );
-    run(&mut app, "lucy.emulator@inmoov_urdf", ActiveState::Failed);
-    assert_eq!(
-        names(&app.instance_units("inmoov_urdf")),
-        ["lucy.emulator@inmoov_urdf"]
-    );
-    let running = app.instance_units("inmoov_urdf");
-    assert_eq!(short_name(running[0]), "emulator");
-    assert_eq!(
-        press(&mut app, Key::Char('x')),
-        [Command::Stop {
-            unit: "lucy.emulator@inmoov_urdf".into()
-        }]
-    );
-    assert_eq!(
-        press(&mut app, Key::Char('r')),
-        [Command::Restart {
-            unit: "lucy.emulator@inmoov_urdf".into()
-        }]
+        app.no_launch_reason(),
+        "no unit is tagged: add `tags = [...]` to a unit in its module.toml"
     );
 }
 

@@ -106,19 +106,24 @@ mod tests {
     }
 
     #[test]
-    fn launch_tab_shows_robots_a_section_per_tag_and_the_panel_link() {
+    fn launch_tab_is_one_list_of_choices_with_the_state_of_each() {
         let text = screen(&app());
         assert!(text.contains("Launch"), "{text}");
-        assert!(text.contains("so_arm101_urdf"), "{text}");
-        assert!(text.contains("1. Pick a robot"), "{text}");
-        assert!(text.contains("2. robot: start so_arm101_urdf on"), "{text}");
-        assert!(text.contains("so_arm101_urdf  on emulator"), "{text}");
-        assert!(
-            text.contains("s starts ● lucy.emulator@so_arm101_urdf"),
-            "{text}"
-        );
-        assert!(text.contains("lucy.emulator"), "{text}");
-        assert!(text.contains("http://localhost:4004"), "{text}");
+        assert!(text.contains("Pick a robot"), "{text}");
+        assert!(text.contains("(•) so_arm101_urdf"), "{text}");
+        assert!(text.contains("(•) emulator [RUNNING]"), "{text}");
+    }
+
+    #[test]
+    fn launch_tab_flags_changes_that_are_not_applied_yet() {
+        let mut app = app();
+        assert!(!screen(&app).contains("Unapplied"));
+        app.update(Input::Key(Key::Down));
+        app.update(Input::Key(Key::Down));
+        app.update(Input::Key(Key::Char(' ')));
+        let text = screen(&app);
+        assert!(text.contains("( ) emulator"), "{text}");
+        assert!(text.contains("Unapplied changes"), "{text}");
     }
 
     #[test]

@@ -114,7 +114,7 @@ You pick backends, robots and addons; firmwares and drivers follow the robots th
 
 `lucy` and `Lucy.py` stop before the launch screen when git, python3, pixi or tmux (not on Windows) is missing. They offer to install pixi and tmux first.
 
-`lucy-tui` has two tabs (Tab switches): **Launch** lists the tagged units, one section per tag: beside the robot list the sections whose templates take the robot (`robot`: the backends of [modules/lucy](../modules/lucy/README.md), each with the control panel), below it the others (`tools`: the control panel). The Selection line says which robot, which backend and which unit `s` starts, and what already runs for that robot; **Units** shows the tree of modules and their units (Enter folds a module, `d` shows the dependencies). Quitting the TUI leaves lucyd and the robots running.
+`lucy-tui` has two tabs (Tab switches): **Launch** is one list, like the old launcher: pick the robot, then check the units to run, one section per tag (the `robot` backends of [modules/lucy](../modules/lucy/README.md) are a single choice, `tools` are checkboxes). Space toggles, Enter applies the difference (stops first, then starts), `[RUNNING]` shows what runs, `R` reloads; **Units** shows the tree of modules and their units (Enter folds a module, `d` shows the dependencies). Quitting the TUI leaves lucyd and the robots running.
 
 The legacy launcher wraps each pane in `pixi run`, forwards display and GL settings from `.env`, and sources `nix_gl_env.sh` for `ros2 launch`. Entries and options: [launcher_packages.md](launcher_packages.md).
 

@@ -7,6 +7,25 @@ use crate::app::{App, Key};
 pub const PANEL_UNIT: &str = "control_panel.dev";
 pub const PANEL_URL: &str = "http://localhost:4004";
 
+/// Starts held back until the stops sent before them are done: lucyd counts a
+/// unit that is still stopping as live, and would refuse the exclusive tag.
+#[derive(Debug, Default)]
+pub struct Waiting {
+    pub stopping: BTreeSet<String>,
+    pub starts: Vec<Command>,
+}
+
+pub enum Target<'a> {
+    Robot(&'a str),
+    Unit(&'a UnitSummary),
+}
+
+pub struct Entry<'a> {
+    pub section: String,
+    pub target: Target<'a>,
+    pub radio: bool,
+}
+
 #[derive(Clone, Debug)]
 pub struct Section<'a> {
     pub tag: &'a str,
@@ -20,12 +39,6 @@ pub fn short_name(unit: &UnitSummary) -> &str {
         .strip_prefix(&format!("{}.", unit.module))
         .unwrap_or(&unit.name);
     name.split('@').next().unwrap_or(name)
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Focus {
-    Robots,
-    Sections,
 }
 
 impl App {
@@ -58,10 +71,6 @@ impl App {
             .into_iter()
             .flat_map(|section| section.units)
             .collect()
-    }
-
-    pub fn selected_item(&self) -> Option<&UnitSummary> {
-        self.launch_items().get(self.item_cursor).copied()
     }
 
     pub fn no_launch_reason(&self) -> &'static str {
@@ -101,90 +110,166 @@ impl App {
         }
     }
 
-    pub fn instance_units(&self, instance: &str) -> Vec<&UnitSummary> {
-        let suffix = format!("@{instance}");
-        self.units()
-            .filter(|unit| {
-                unit.instance_of.is_some()
-                    && !unit.tags.is_empty()
-                    && unit.name.ends_with(&suffix)
-                    && unit.state != ActiveState::Inactive
+    pub fn launch_entries(&self) -> Vec<Entry<'_>> {
+        let mut entries: Vec<Entry> = self
+            .robots()
+            .into_iter()
+            .map(|robot| Entry {
+                section: self.robot_title(),
+                target: Target::Robot(robot),
+                radio: true,
             })
-            .collect()
+            .collect();
+        for section in self.sections() {
+            for unit in section.units {
+                entries.push(Entry {
+                    section: section.tag.to_string(),
+                    target: Target::Unit(unit),
+                    radio: section.takes_robot,
+                });
+            }
+        }
+        entries
+    }
+
+    fn robot_title(&self) -> String {
+        let types: Vec<&str> = self.arg_types().into_iter().collect();
+        if types.is_empty() {
+            "Pick an argument".into()
+        } else {
+            format!("Pick a {}", types.join(" / "))
+        }
+    }
+
+    pub fn is_on(&self, unit: &UnitSummary) -> bool {
+        self.launch_unit(unit)
+            .and_then(|name| self.unit(&name))
+            .is_some_and(|known| known.state != ActiveState::Inactive)
+    }
+
+    pub fn is_checked(&self, unit: &UnitSummary) -> bool {
+        self.pending
+            .get(&unit.name)
+            .copied()
+            .unwrap_or_else(|| self.is_on(unit))
+    }
+
+    pub fn has_unapplied(&self) -> bool {
+        self.launch_items()
+            .into_iter()
+            .any(|unit| self.is_checked(unit) != self.is_on(unit))
     }
 
     pub(crate) fn press_launch(&mut self, key: Key) -> Vec<Command> {
         match key {
             Key::Up | Key::Char('k') => self.move_launch(-1),
             Key::Down | Key::Char('j') => self.move_launch(1),
-            Key::Left | Key::Char('h') => self.focus = Focus::Robots,
-            Key::Right | Key::Char('l') => self.focus = Focus::Sections,
-            Key::Enter if self.focus == Focus::Robots => self.focus = Focus::Sections,
-            Key::Enter | Key::Char('s') => return self.launch(),
-            Key::Char('x') => return self.on_running(|unit| Command::Stop { unit }),
-            Key::Char('r') => return self.on_running(|unit| Command::Restart { unit }),
+            Key::Char(' ') => self.toggle(),
+            Key::Enter => return self.apply(),
             _ => {}
         }
         vec![]
     }
 
     fn move_launch(&mut self, step: isize) {
-        let len = match self.focus {
-            Focus::Robots => self.robots().len(),
-            Focus::Sections => self.launch_items().len(),
-        };
-        let cursor = match self.focus {
-            Focus::Robots => &mut self.robot_cursor,
-            Focus::Sections => &mut self.item_cursor,
-        };
-        *cursor = cursor
+        let len = self.launch_entries().len();
+        self.launch_cursor = self
+            .launch_cursor
             .saturating_add_signed(step)
             .min(len.saturating_sub(1));
     }
 
-    fn launch_target(&mut self) -> Option<(UnitSummary, String)> {
-        let Some(item) = self
-            .launch_items()
-            .get(self.item_cursor)
-            .map(|&unit| unit.clone())
-        else {
+    fn toggle(&mut self) {
+        let entries = self.launch_entries();
+        let Some(entry) = entries.get(self.launch_cursor) else {
             self.notice = Some(self.no_launch_reason().into());
-            return None;
+            return;
         };
-        match self.launch_unit(&item) {
-            Some(unit) => Some((item, unit)),
-            None => {
-                let kind = item.arg_module_type.as_deref().unwrap_or("argument");
-                self.notice = Some(format!("no {kind} module is installed"));
-                None
+        match entry.target {
+            Target::Robot(robot) => {
+                let position = self.robots().iter().position(|known| *known == robot);
+                self.robot_cursor = position.unwrap_or(self.robot_cursor);
+            }
+            Target::Unit(unit) => {
+                let mut changes = vec![(unit.name.clone(), !self.is_checked(unit))];
+                if entry.radio && changes[0].1 {
+                    changes.extend(
+                        entries
+                            .iter()
+                            .filter(|other| other.section == entry.section)
+                            .filter_map(|other| match other.target {
+                                Target::Unit(peer) if peer.name != unit.name => {
+                                    Some((peer.name.clone(), false))
+                                }
+                                _ => None,
+                            }),
+                    );
+                }
+                self.pending.extend(changes);
             }
         }
     }
 
-    fn launch(&mut self) -> Vec<Command> {
-        let Some((item, unit)) = self.launch_target() else {
-            return vec![];
-        };
-        let arg = if item.template && item.arg_module_type.is_some() {
-            self.selected_robot().map(String::from)
-        } else {
-            None
-        };
-        vec![Command::Start { unit, arg }]
+    fn apply(&mut self) -> Vec<Command> {
+        let pending = std::mem::take(&mut self.pending);
+        let mut stops = vec![];
+        let mut starts = vec![];
+        let mut notice = None;
+        for item in self.launch_items() {
+            let Some(&wanted) = pending.get(&item.name) else {
+                continue;
+            };
+            let on = self.is_on(item);
+            if wanted == on {
+                continue;
+            }
+            let Some(unit) = self.launch_unit(item) else {
+                let kind = item.arg_module_type.as_deref().unwrap_or("argument");
+                notice = Some(format!("no {kind} module is installed"));
+                continue;
+            };
+            if wanted {
+                let arg = if item.template && item.arg_module_type.is_some() {
+                    self.selected_robot().map(String::from)
+                } else {
+                    None
+                };
+                starts.push(Command::Start { unit, arg });
+            } else {
+                stops.push(Command::Stop { unit });
+            }
+        }
+        if notice.is_some() {
+            self.notice = notice;
+        }
+        if stops.is_empty() || starts.is_empty() {
+            stops.extend(starts);
+            return stops;
+        }
+        self.waiting = Some(Waiting {
+            stopping: stops
+                .iter()
+                .filter_map(|command| match command {
+                    Command::Stop { unit } => Some(unit.clone()),
+                    _ => None,
+                })
+                .collect(),
+            starts,
+        });
+        stops
     }
 
-    fn on_running(&mut self, command: impl Fn(String) -> Command) -> Vec<Command> {
-        let Some((_, unit)) = self.launch_target() else {
+    pub(crate) fn release(&mut self, unit: &str, state: ActiveState) -> Vec<Command> {
+        if !matches!(state, ActiveState::Inactive | ActiveState::Failed) {
+            return vec![];
+        }
+        let Some(waiting) = self.waiting.as_mut() else {
             return vec![];
         };
-        if self
-            .unit(&unit)
-            .is_some_and(|known| known.state != ActiveState::Inactive)
-        {
-            vec![command(unit)]
-        } else {
-            self.notice = Some(format!("{unit} is not running"));
-            vec![]
+        waiting.stopping.remove(unit);
+        if !waiting.stopping.is_empty() {
+            return vec![];
         }
+        self.waiting.take().map(|w| w.starts).unwrap_or_default()
     }
 }
