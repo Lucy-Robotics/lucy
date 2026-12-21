@@ -20,6 +20,7 @@ fn a_roslib_subscribe_parses_with_its_extra_fields() {
             topic: "/joint_states".into(),
             msg_type: "sensor_msgs/msg/JointState".into(),
             throttle_rate: 33,
+            compression: Some("none".into()),
             qos: None,
         }
     );
@@ -29,7 +30,7 @@ fn a_roslib_subscribe_parses_with_its_extra_fields() {
 fn a_latched_subscribe_carries_its_qos() {
     let op = parse(
         r#"{"op":"subscribe","id":"s1","topic":"/lucy/robots","type":"std_msgs/msg/String",
-            "qos":{"durability":"transient_local","reliability":"reliable","depth":1}}"#,
+            "compression":null,"qos":{"durability":"transient_local","reliability":"reliable","depth":1}}"#,
     )
     .unwrap();
     let ClientOp::Subscribe { qos, .. } = op else {

@@ -1,17 +1,53 @@
 #![cfg(feature = "ros")]
 
+use axum::extract::ws::Message;
+use ciborium::Value as Cbor;
 use lucy_api::bridge::convert::{publish_message, untyped_json};
 use r2r::WrappedTypesupport;
 use r2r::sensor_msgs::msg::{CompressedImage, Image, PointCloud2, PointField};
-use r2r::std_msgs::msg::UInt8MultiArray;
+use r2r::std_msgs::msg::{String as RosString, UInt8MultiArray};
 use serde_json::Value;
 
 async fn published(msg_type: &str, raw: Vec<u8>) -> Value {
-    let text = publish_message("/t", msg_type, raw)
+    let message = publish_message("/t", msg_type, raw, false)
         .await
         .expect("converted");
-    let mut frame: Value = serde_json::from_str(&text).unwrap();
+    let mut frame: Value = serde_json::from_str(message.to_text().unwrap()).unwrap();
     frame["msg"].take()
+}
+
+async fn published_cbor(msg_type: &str, raw: Vec<u8>) -> Vec<(Cbor, Cbor)> {
+    let message = publish_message("/t", msg_type, raw, true)
+        .await
+        .expect("converted");
+    let Message::Binary(frame) = message else {
+        panic!("not a binary frame: {message:?}")
+    };
+    let frame: Cbor = ciborium::from_reader(&frame[..]).unwrap();
+    let mut entries = frame.into_map().unwrap();
+    let msg = entries.pop().unwrap().1;
+    assert_eq!(
+        entries,
+        [
+            ("op".into(), "publish".into()),
+            ("topic".into(), "/t".into())
+        ]
+    );
+    msg.into_map().unwrap()
+}
+
+async fn assert_cbor_has_raw_data(msg_type: &str, raw: Vec<u8>, data: &[u8]) {
+    let mut rest = untyped_json(msg_type, &raw).expect("untyped");
+    rest.as_object_mut().unwrap().remove("data");
+    let mut fields = published_cbor(msg_type, raw).await;
+    let sent = fields.pop().unwrap();
+    assert_eq!(
+        sent,
+        ("data".into(), Cbor::Bytes(data.to_vec())),
+        "{msg_type}"
+    );
+    let fields: Value = Cbor::Map(fields).deserialized().unwrap();
+    assert_eq!(fields, rest, "{msg_type}");
 }
 
 async fn assert_same_as_untyped(msg_type: &str, raw: Vec<u8>) -> Value {
@@ -78,6 +114,7 @@ async fn byte_messages_publish_the_same_json_as_any_other_type() {
         ),
     ];
     for (msg_type, raw) in cases {
+        assert_cbor_has_raw_data(msg_type, raw.clone(), &[0, 128, 255]).await;
         let msg = assert_same_as_untyped(msg_type, raw).await;
         assert_eq!(msg["data"], "AID/", "{msg_type}");
     }
@@ -87,4 +124,12 @@ async fn byte_messages_publish_the_same_json_as_any_other_type() {
 async fn a_cloud_too_big_to_convert_inline_publishes_the_same_json() {
     let raw = cloud(vec![7; 100 << 10]).to_serialized_bytes().unwrap();
     assert_same_as_untyped("sensor_msgs/msg/PointCloud2", raw).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_message_without_bytes_keeps_its_fields_in_cbor() {
+    let text = RosString { data: "hi".into() };
+    let raw = text.to_serialized_bytes().unwrap();
+    let fields = published_cbor("std_msgs/msg/String", raw).await;
+    assert_eq!(fields, [("data".into(), "hi".into())]);
 }

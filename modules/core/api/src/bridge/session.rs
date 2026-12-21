@@ -91,8 +91,8 @@ async fn run(socket: WebSocket, state: BridgeState, client_id: String) {
     let (mut sink, mut incoming) = socket.split();
     let (out, topics, mut outbox) = outbox(OUTGOING_QUEUE);
     let writer = tokio::spawn(async move {
-        while let Some(text) = outbox.next().await {
-            if sink.send(Message::Text(text)).await.is_err() {
+        while let Some(message) = outbox.next().await {
+            if sink.send(message).await.is_err() {
                 return;
             }
         }
@@ -144,11 +144,14 @@ impl Session {
                 topic,
                 msg_type,
                 throttle_rate,
+                compression,
                 qos,
             } => {
                 let id = id.unwrap_or_else(|| topic.clone());
                 let throttle = Duration::from_millis(throttle_rate);
-                self.subscribe(id, topic, msg_type, throttle, qos).await
+                let cbor = compression.as_deref() == Some("cbor");
+                self.subscribe(id, topic, msg_type, throttle, qos, cbor)
+                    .await
             }
             ClientOp::Unsubscribe { id, topic } => {
                 self.unsubscribe(id, &topic);
@@ -204,6 +207,7 @@ impl Session {
         msg_type: String,
         throttle: Duration,
         requested: Option<QosRequest>,
+        cbor: bool,
     ) -> Result<(), String> {
         if let Some(existing) = self.subscriptions.get_mut(&topic) {
             existing.ids.insert(id);
@@ -221,7 +225,11 @@ impl Session {
         {
             return Err(format!("{topic} ({msg_type}) is not open for subscribing"));
         }
-        let feed = self.state.feeds.feed(&topic, &msg_type, requested).await?;
+        let feed = self
+            .state
+            .feeds
+            .feed(&topic, &msg_type, requested, cbor)
+            .await?;
         let reading = feed.read(self.topics.clone(), throttle);
         let ids = HashSet::from([id]);
         self.subscriptions.insert(

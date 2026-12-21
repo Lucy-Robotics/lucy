@@ -2,7 +2,7 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
 
-use axum::extract::ws::Utf8Bytes;
+use axum::extract::ws::Message;
 use futures_util::{Stream, StreamExt};
 use r2r::qos::{DurabilityPolicy, ReliabilityPolicy};
 use tokio::sync::Mutex;
@@ -14,7 +14,7 @@ use super::protocol::QosRequest;
 use super::qos;
 use crate::ros_node::{NODE_GONE, NodeHandle};
 
-type Key = (String, String, bool, bool, usize);
+type Key = (String, String, bool, bool, usize, bool);
 
 pub struct Feeds {
     node: NodeHandle,
@@ -32,7 +32,7 @@ pub struct Reading {
 }
 
 struct Fanout {
-    latched: VecDeque<Utf8Bytes>,
+    latched: VecDeque<Message>,
     keep: usize,
     readers: Vec<Reader>,
 }
@@ -54,7 +54,11 @@ impl Feed {
     pub fn read(self: Arc<Self>, topics: TopicSender, throttle: Duration) -> Reading {
         let alive = Arc::new(());
         let mut fanout = self.fanout.lock();
-        if fanout.latched.iter().all(|text| topics.offer(text.clone())) {
+        if fanout
+            .latched
+            .iter()
+            .all(|message| topics.offer(message.clone()))
+        {
             fanout.readers.push(Reader {
                 alive: Arc::downgrade(&alive),
                 topics,
@@ -71,12 +75,12 @@ impl Feed {
 }
 
 impl Fanout {
-    fn send(&mut self, text: Utf8Bytes) {
+    fn send(&mut self, message: Message) {
         if self.keep > 0 {
             if self.latched.len() == self.keep {
                 self.latched.pop_front();
             }
-            self.latched.push_back(text.clone());
+            self.latched.push_back(message.clone());
         }
         self.readers.retain_mut(|reader| {
             if reader.alive.strong_count() == 0 {
@@ -89,7 +93,7 @@ impl Fanout {
                 return true;
             }
             reader.last_sent = Some(Instant::now());
-            reader.topics.offer(text.clone())
+            reader.topics.offer(message.clone())
         });
     }
 }
@@ -107,6 +111,7 @@ impl Feeds {
         topic: &str,
         msg_type: &str,
         requested: Option<QosRequest>,
+        cbor: bool,
     ) -> Result<Arc<Feed>, String> {
         let mut open = self.open.lock().await;
         open.retain(|_, feed| feed.strong_count() > 0);
@@ -128,6 +133,7 @@ impl Feeds {
             transient,
             best_effort,
             qos.depth,
+            cbor,
         );
         if let Some(feed) = open.get(&key).and_then(Weak::upgrade) {
             return Ok(feed);
@@ -148,6 +154,7 @@ impl Feeds {
             topic.to_owned(),
             msg_type.to_owned(),
             stream,
+            cbor,
             Arc::clone(&fanout),
         ));
         let feed = Arc::new(Feed { fanout, relay });
@@ -160,11 +167,12 @@ async fn relay(
     topic: String,
     msg_type: String,
     mut stream: impl Stream<Item = Vec<u8>> + Unpin,
+    cbor: bool,
     fanout: Arc<parking_lot::Mutex<Fanout>>,
 ) {
     while let Some(raw) = stream.next().await {
-        if let Some(text) = convert::publish_message(&topic, &msg_type, raw).await {
-            fanout.lock().send(text);
+        if let Some(message) = convert::publish_message(&topic, &msg_type, raw, cbor).await {
+            fanout.lock().send(message);
         }
     }
 }

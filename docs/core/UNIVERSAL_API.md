@@ -56,10 +56,11 @@ Topics, services and actions travel as JSON on `WS /ros`, in the JSON protocol r
 An undeclared topic is refused with a `status` message, and a `control = true` topic takes messages only from the
 client in control. A subscription takes the `qos` it asks for, else one that matches every publisher of the topic:
 latched only when they all are, a history the sum of theirs, at most 25.
-Clients asking for the same topic and QoS share one ROS subscription, converted to JSON once; a latched topic's
+Clients asking for the same topic, QoS and format share one ROS subscription, converted once; a latched topic's
 last messages, up to that history, go to each client that joins. A client more than 8 MB behind loses its oldest topic
 messages; replies always reach it. Image, point cloud and `UInt8MultiArray` `data` (`uint8[]`) travels base64, as roslib
-expects it.
+expects it. A subscription with `compression: "cbor"` gets binary CBOR frames instead, which roslib decodes by itself,
+with that `data` as raw bytes: a third smaller, for large clouds and images.
 
 Service calls answer `service_response` and goals `action_feedback` then `action_result`, in the shapes roslib expects; a
 refused call answers at once with `result: false`. A call waits for its `timeout` (seconds), 120 s by default, and a
