@@ -91,6 +91,7 @@ fn routes(prefix: &str) -> RouteTable {
             {"name": format!("{prefix}/robots"), "type": "std_msgs/msg/String", "access": "subscribe"},
             {"name": format!("{prefix}/select"), "type": "std_msgs/msg/String", "access": "publish"},
             {"name": format!("{prefix}/camera"), "type": "sensor_msgs/msg/CompressedImage", "access": "subscribe"},
+            {"name": format!("{prefix}/shared"), "type": "std_msgs/msg/String", "access": "subscribe"},
             {"name": "*/joint_trajectory", "type": "trajectory_msgs/msg/JointTrajectory",
              "access": "publish", "control": true}
         ]
@@ -269,6 +270,56 @@ async fn image_data_reaches_the_client_as_base64(url: &str) {
     assert_eq!(message["msg"]["data"], "/9gA");
 }
 
+async fn bridge_subscriptions(publisher: &r2r::Publisher<RosString>, expected: usize) -> usize {
+    let mut count = usize::MAX;
+    for _ in 0..100 {
+        count = publisher.get_inter_process_subscription_count().unwrap();
+        if count == expected {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            return publisher.get_inter_process_subscription_count().unwrap();
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    count
+}
+
+async fn clients_of_one_topic_share_one_ros_subscription(url: &str, robot: &FakeRobot) {
+    let topic = format!("{PREFIX}/shared");
+    let name = topic.clone();
+    let latched = QosProfile::default().keep_last(1).transient_local();
+    let publisher = robot
+        .node
+        .run(move |node| node.create_publisher::<RosString>(&name, latched))
+        .await
+        .unwrap()
+        .unwrap();
+    publisher
+        .publish(&RosString {
+            data: "once".into(),
+        })
+        .unwrap();
+    let subscribe =
+        json!({"op": "subscribe", "id": "s1", "topic": topic, "type": "std_msgs/msg/String"});
+
+    let mut first = connect(url).await;
+    send(&mut first, subscribe.clone()).await;
+    assert_eq!(next_op(&mut first, "publish").await["msg"]["data"], "once");
+    let mut late = connect(url).await;
+    send(&mut late, subscribe).await;
+    assert_eq!(next_op(&mut late, "publish").await["msg"]["data"], "once");
+    assert_eq!(bridge_subscriptions(&publisher, 1).await, 1);
+
+    drop((first, late));
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    // r2r drops a subscription nobody reads only when its next message arrives.
+    publisher
+        .publish(&RosString {
+            data: "after".into(),
+        })
+        .unwrap();
+    assert_eq!(bridge_subscriptions(&publisher, 0).await, 0);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn the_bridge_opens_the_declared_topics_and_gates_motion() {
     let mut robot = spawn_fake_robot(PREFIX);
@@ -278,6 +329,7 @@ async fn the_bridge_opens_the_declared_topics_and_gates_motion() {
     an_undeclared_topic_is_refused_with_a_status(&url).await;
     a_declared_topic_relays_what_the_client_publishes(&url, &mut robot).await;
     image_data_reaches_the_client_as_base64(&url).await;
+    clients_of_one_topic_share_one_ros_subscription(&url, &robot).await;
     a_motion_topic_takes_messages_only_from_the_client_in_control(&url, &link, &mut robot).await;
     api.stop().await;
     robot.node.stop().await;
