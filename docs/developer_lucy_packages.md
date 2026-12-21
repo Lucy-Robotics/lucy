@@ -83,14 +83,14 @@ The default modules, the SO-101's host firmware and the built panel also fit in 
 
 ```bash
 pixi run prebuilt-package                              # build/prebuilt/<platform>/lucy-<version>-<build>.conda
-pixi run prebuilt-workspace https://<download folder>  # pixi.toml and pixi.lock, once the packages are at that URL
+pixi run prebuilt-workspace https://<download folder>  # pixi.toml, pixi.lock and the lucy launchers, once the packages are at that URL
 ```
 
-To install, put those two files in an empty folder and run it. An update replaces them:
+To install, put those files in an empty folder and run it. An update replaces them:
 
 ```bash
-curl -fsSLO "https://<download folder>/pixi.{toml,lock}" && pixi run --locked demo
-pixi run --locked hardware    # the SO-101 plugged in over USB instead of the emulator
+curl -fsSLO "https://<download folder>/{pixi.toml,pixi.lock,lucy,lucy.cmd}" && chmod +x lucy && ./lucy
+./lucy hardware    # the SO-101 plugged in over USB instead of the emulator
 ```
 
 - `lucy_api` serves the panel on `http://localhost:4004` (`PORT_CONTROL_PANEL`), from this machine only.
