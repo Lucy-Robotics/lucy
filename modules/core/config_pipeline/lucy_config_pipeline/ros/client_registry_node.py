@@ -28,6 +28,7 @@ from std_msgs.msg import String
 
 from .link_health import arm_answering
 from .power_monitor import extract_voltages
+from .power_monitor import hold_missed_reads
 from .power_monitor import load_min_volts
 from .power_monitor import supply_present
 from ..core.control_arbitration import blocked_reason
@@ -86,6 +87,7 @@ class ClientRegistryNode(Node):
         self._read_active_config = read_active_config
         self._min_volts: dict[str, float] = {}
         self._actuator_specs_error = ""
+        self._last_volts: dict[str, tuple[float, float]] = {}
         self._state_lock = threading.Lock()
         self._reload_min_volts()
 
@@ -202,6 +204,7 @@ class ClientRegistryNode(Node):
         answering = arm_answering(msg)
         volts = extract_voltages(msg)
         with self._state_lock:
+            volts = hold_missed_reads(volts, self._last_volts, time.monotonic())
             reason = blocked_reason(
                 arm_answering=answering,
                 servo_powered=supply_present(volts, self._min_volts),
