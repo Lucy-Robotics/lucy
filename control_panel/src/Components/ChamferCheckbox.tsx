@@ -3,17 +3,15 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import type { ReactNode } from 'react';
-
 interface ChamferCheckboxProps {
     checked: boolean;
     onChange: (checked: boolean) => void;
     disabled?: boolean;
-    children: ReactNode;
+    label: string;
 }
 
 /** The square checkbox of the Windows app, with its label. */
-export function ChamferCheckbox({ checked, onChange, disabled = false, children }: ChamferCheckboxProps) {
+export function ChamferCheckbox({ checked, onChange, disabled = false, label }: ChamferCheckboxProps) {
     return (
         <label
             // In a window's title, a press on the box must not drag the window.
@@ -27,7 +25,7 @@ export function ChamferCheckbox({ checked, onChange, disabled = false, children 
                 disabled={disabled}
                 onChange={(e) => onChange(e.target.checked)}
             />
-            {children}
+            {label}
         </label>
     );
 }

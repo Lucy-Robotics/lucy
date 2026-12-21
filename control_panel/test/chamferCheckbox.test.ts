@@ -7,7 +7,7 @@ import { ChamferCheckbox } from '../src/Components/ChamferCheckbox.tsx';
 async function renderCheckbox(props: { checked: boolean; disabled?: boolean }) {
     const asked: boolean[] = [];
     const view = await render(React.createElement(ChamferCheckbox, {
-        ...props, onChange: (checked: boolean) => asked.push(checked), children: 'Fast',
+        ...props, onChange: (checked: boolean) => asked.push(checked), label: 'Fast',
     }));
     return { ...view, asked, label: view.container.querySelector('label')! };
 }
