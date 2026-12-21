@@ -18,7 +18,7 @@ import module_selection  # noqa: E402
 import write_workspace  # noqa: E402
 
 URL = "https://example.org/v1"
-BUILD_ONLY = {"lld", "libblas", "libclang", "libclang13", "pkg-config"}
+BUILD_ONLY = {"lld", "libclang", "libclang13", "pkg-config"}
 
 
 @pytest.fixture
@@ -53,7 +53,7 @@ def recipe_run_dependencies(condition=None):
     recipe = yaml.safe_load((PREBUILT / "recipe.yaml").read_text(encoding="utf-8"))
     run = recipe["requirements"]["run"]
     if condition:
-        return {entry["then"] for entry in run if isinstance(entry, dict) and entry["if"] == condition}
+        return {entry["then"].split()[0] for entry in run if isinstance(entry, dict) and entry["if"] == condition}
     return {entry.split()[0] for entry in run if isinstance(entry, str)}
 
 

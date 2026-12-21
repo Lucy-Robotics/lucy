@@ -80,6 +80,8 @@ requirements:
       then: ros-jazzy-rmw-cyclonedds-cpp
     - if: win
       then: ros-jazzy-joint-state-publisher
+    - if: win
+      then: libblas * *openblas
 
 tests:
   - package_contents:
