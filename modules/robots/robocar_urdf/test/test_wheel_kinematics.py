@@ -16,6 +16,7 @@
 import math
 
 import pytest
+from wheel_kinematics import battery_fraction
 from wheel_kinematics import roll_wheel
 from wheel_kinematics import steering_from_servo
 
@@ -48,3 +49,9 @@ def test_wheels_turn_by_distance_over_radius():
 
 def test_wheel_angle_wraps_around_a_turn():
     assert abs(roll_wheel(3.0, 1.0, 1.0, 0.5)) <= math.pi
+
+
+def test_the_battery_charge_is_linear_from_3_3_to_4_2_volts_a_cell_and_clamped():
+    assert battery_fraction(15.0, 4) == pytest.approx(0.5)
+    assert battery_fraction(10.0, 4) == 0.0
+    assert battery_fraction(17.5, 4) == 1.0

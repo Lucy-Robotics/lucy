@@ -18,13 +18,23 @@ controller_manager:
 boards: {}
 actuators: []
 
+cameras:
+  - id: front_camera
+    name: OAK
+    topic: /oak/rgb/image_raw
+    compressed_topic: /oak/rgb/image_raw/compressed
+    message_type: sensor_msgs/msg/CompressedImage
+    external: true
+  - id: usb_camera
+    name: USB camera
+    topic: /ext_camera/jpg
+    compressed_topic: /ext_camera/jpg
+    message_type: sensor_msgs/msg/CompressedImage
+    external: true
+
 panel_components:
   - type: wheel_drive
     params:
-      state_topic: /sensors/core
-      # Same values as vesc.yaml.
-      speed_to_erpm_gain: 4614.0
-      servo_gain: -0.88
-      servo_offset: 0.5
-      steering_topic: /sensors/servo_position_command
-      battery_cells: 4
+      odometry_topic: /odom
+      battery_topic: /battery
+      steering_joint: front_left_steering

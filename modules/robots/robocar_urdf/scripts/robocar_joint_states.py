@@ -18,8 +18,11 @@ from nav_msgs.msg import Odometry
 import rclpy
 from rclpy.node import Node
 from rclpy.parameter import Parameter
+from sensor_msgs.msg import BatteryState
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64
+from vesc_msgs.msg import VescStateStamped
+from wheel_kinematics import battery_fraction
 from wheel_kinematics import roll_wheel
 from wheel_kinematics import steering_from_servo
 
@@ -31,6 +34,7 @@ WHEELS = (
     "rear_right_wheel",
 )
 RATE_HZ = 30.0
+BATTERY_PERIOD = 1.0
 
 
 class RobocarJointStates(Node):
@@ -48,6 +52,13 @@ class RobocarJointStates(Node):
         self._speed = 0.0
         self._steering = 0.0
         self._wheel = 0.0
+        self._cells = self.declare_parameter(
+            "battery_cells", Parameter.Type.INTEGER
+        ).value
+        self._battery = self.create_publisher(BatteryState, "battery", 10)
+        self._volts: float | None = None
+        self.create_subscription(VescStateStamped, "sensors/core", self._on_vesc, 10)
+        self.create_timer(BATTERY_PERIOD, self._publish_battery)
         self._publisher = self.create_publisher(JointState, "joint_states", 10)
         self.create_subscription(Odometry, "odom", self._on_odom, 10)
         self.create_subscription(
@@ -62,6 +73,21 @@ class RobocarJointStates(Node):
         self._steering = steering_from_servo(
             servo.data, self._gain, self._offset, self._limit
         )
+
+    def _on_vesc(self, message: VescStateStamped) -> None:
+        self._volts = message.state.voltage_input
+
+    def _publish_battery(self) -> None:
+        """Publish nothing once the VESC is silent, so an old charge is never shown as live."""
+        if self._volts is None:
+            return
+        message = BatteryState()
+        message.header.stamp = self.get_clock().now().to_msg()
+        message.voltage = self._volts
+        message.percentage = battery_fraction(self._volts, self._cells)
+        message.present = True
+        self._battery.publish(message)
+        self._volts = None
 
     def _publish(self) -> None:
         self._wheel = roll_wheel(self._wheel, self._speed, 1.0 / RATE_HZ, self._radius)
