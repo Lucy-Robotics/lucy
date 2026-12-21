@@ -20,7 +20,14 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "srv/SaveConfig.srv"
   "srv/ActivateConfig.srv"
   "srv/DeleteConfig.srv"
+  "srv/WebRtcOffer.srv"
   DEPENDENCIES action_msgs builtin_interfaces
 )
 
 ament_package()
+
+if(APPLE)
+  install(CODE "execute_process(
+    COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/../../../installer/macos/link_workspace_libs.sh
+    COMMAND_ERROR_IS_FATAL ANY)")
+endif()

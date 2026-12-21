@@ -104,7 +104,7 @@ def test_manifests_become_features_environments_and_modules_json(tmp_path):
     assert by_id["core"]["description"] == "The essential packages." and by_id["core"]["module_type"] == "core"
     assert by_id["teleop"] == {
         "id": "teleop", "name": "teleop", "description": "", "module_type": "addon", "requires": ["core", "gazebo"],
-        "when": {}, "default": True, "packages": [], "panel": True, "pixi_feature": False, "e2e": None,
+        "when": {}, "default": True, "packages": [], "panel": True, "pixi_feature": False, "e2e": None, "api": {},
     }
     assert by_id["arm"]["description"] == "An arm." and by_id["arm"]["module_type"] == "robot"
     assert by_id["arm"]["when"] == {"hardware": ["bridge"]}
@@ -141,6 +141,66 @@ def test_a_manifest_holds_only_requires_when_and_pixi_tables(tmp_path, manifest)
     repo = _repo(tmp_path)
     (repo / "modules" / "addons" / "teleop" / "module.toml").write_text(manifest)
     with pytest.raises(SystemExit, match="only"):
+        gen.outputs(repo)
+
+
+TELEOP_API = """
+[[api.topic]]
+name = "/teleop/joints"
+type = "sensor_msgs/msg/JointState"
+access = "subscribe"
+
+[[api.topic]]
+name = "/*/commands"
+type = "std_msgs/msg/Float64MultiArray"
+access = "publish"
+control = true
+
+[[api.service]]
+name = "/teleop/enable"
+type = "std_srvs/srv/SetBool"
+
+[[api.stream]]
+kind = "video"
+name = "*"
+type = "sensor_msgs/msg/CompressedImage"
+
+[[api.delegate]]
+name = "teleop"
+targets = "/teleop/targets"
+follow = "/teleop/follow"
+"""
+
+
+def test_a_module_api_routes_reach_modules_json(tmp_path):
+    gen = _fixture_module()
+    repo = _repo(tmp_path)
+    (repo / "modules" / "addons" / "teleop" / "module.toml").write_text('requires = ["gazebo"]\n' + TELEOP_API)
+    data = json.loads(next(t for p, t in gen.outputs(repo).items() if p.name == "modules.json"))
+    api = {m["id"]: m["api"] for m in data["modules"]}["teleop"]
+    assert api["topic"] == [
+        {"control": False, "name": "/teleop/joints", "type": "sensor_msgs/msg/JointState", "access": "subscribe"},
+        {"control": True, "name": "/*/commands", "type": "std_msgs/msg/Float64MultiArray", "access": "publish"},
+    ]
+    assert api["service"] == [{"name": "/teleop/enable", "type": "std_srvs/srv/SetBool"}]
+    assert api["stream"] == [{"kind": "video", "name": "*", "type": "sensor_msgs/msg/CompressedImage"}]
+    assert api["delegate"] == [{"name": "teleop", "targets": "/teleop/targets", "follow": "/teleop/follow"}]
+
+
+@pytest.mark.parametrize(("route", "message"), [
+    ('[[api.topic]]\nname = "/a"\ntype = "std_msgs/msg/String"\naccess = "write"\n', "access"),
+    ('[[api.topic]]\nname = "/a"\naccess = "subscribe"\n', "has"),
+    ('[[api.service]]\nname = "/a"\ntype = "x/srv/Y"\nrate = "1"\n', "no other field"),
+    ('[[api.topic]]\nname = "/a"\ntype = "x/msg/Y"\naccess = "publish"\ncontrol = "yes"\n', "has"),
+    ('[[api.parameter]]\nname = "/a"\n', "holds only"),
+    ('[api]\ntopic = ["/a"]\n', "is a table"),
+    ('[[api.delegate]]\nname = "a"\ntargets = "/a/targets"\n', "has"),
+])
+def test_a_malformed_api_route_names_its_manifest(tmp_path, route, message):
+    gen = _fixture_module()
+    repo = _repo(tmp_path)
+    (repo / "modules" / "addons" / "teleop" / "module.toml").write_text(route)
+    with pytest.raises(SystemExit, match=rf"modules/addons/teleop/module.toml.*{message}"):
         gen.outputs(repo)
 
 

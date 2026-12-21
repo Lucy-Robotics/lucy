@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { fakeRosBridge } from './fakeRosBridge.ts';
+import { fakeRosConnection } from './fakeRosConnection.ts';
 import { RobotControlPanel } from '../src/Pages/RobotControlPanel.tsx';
 import { ActiveHardwareRosProvider } from '../src/contexts/ActiveHardwareRosContext.tsx';
 import { PaginatedCategoriesProvider } from '../src/contexts/PaginatedCategoriesContext.tsx';
@@ -13,7 +13,7 @@ const RUNNING = { robot: 'inmoov_urdf', status: 'running', ready: true, index: 8
 const TWO_ROBOTS = { active: 'inmoov_urdf', available: ['inmoov_urdf', 'marty_urdf'] };
 
 async function renderRunningControlPage() {
-    const ros = fakeRosBridge();
+    const ros = fakeRosConnection();
     await ros.setConnection('connected');
     const page = await render(React.createElement(MemoryRouter, null, React.createElement(PaginatedCategoriesProvider, null,
         React.createElement(ActiveHardwareRosProvider, null, React.createElement(RobotControlPanel)))));

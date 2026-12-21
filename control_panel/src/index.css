@@ -515,6 +515,42 @@ h6 {
   --fill: var(--color-surface-1);
 }
 
+/* ChamferCheckbox: the square checkbox of apps/windows/Theme/Controls.xaml. */
+.chamfer-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.chamfer-checkbox.disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.chamfer-checkbox input {
+  --chamfer: var(--chamfer-xs);
+  --frame: var(--color-secondary-border);
+  --fill: var(--color-main-deep);
+  appearance: none;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  cursor: inherit;
+}
+
+.chamfer-checkbox input:checked {
+  --fill: var(--color-highlight);
+}
+
+.chamfer-checkbox input:checked,
+.chamfer-checkbox input:focus-visible,
+.chamfer-checkbox:not(.disabled):hover input {
+  --frame: var(--color-highlight);
+}
+
 /* ─── Ant Design Tabs ──────────────────────────────────────────────────────── */
 .ant-tabs {
   color: var(--color-text-primary);

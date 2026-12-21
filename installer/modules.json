@@ -9,6 +9,7 @@
       "when": {},
       "default": true,
       "packages": [
+        "lucy_api",
         "lucy_bringup",
         "lucy_calibration",
         "lucy_config_generator",
@@ -19,7 +20,166 @@
       ],
       "panel": false,
       "pixi_feature": true,
-      "e2e": null
+      "e2e": null,
+      "api": {
+        "action": [
+          {
+            "name": "/configure_pipeline",
+            "type": "lucy_msgs/action/ConfigurePipeline"
+          }
+        ],
+        "service": [
+          {
+            "name": "/lucy/get_client_count",
+            "type": "lucy_msgs/srv/GetInt"
+          },
+          {
+            "name": "/lucy/calibration/command",
+            "type": "lucy_msgs/srv/CalibrationCommand"
+          },
+          {
+            "name": "/lucy/hardware_identity",
+            "type": "lucy_msgs/srv/GetHardwareIdentity"
+          },
+          {
+            "name": "/mesh/get",
+            "type": "lucy_msgs/srv/GetMesh"
+          },
+          {
+            "name": "/robot_state_publisher/get_parameters",
+            "type": "rcl_interfaces/srv/GetParameters"
+          },
+          {
+            "name": "/config/*",
+            "type": "lucy_msgs/srv/*Config*"
+          },
+          {
+            "name": "/rosapi/nodes",
+            "type": "rosapi_msgs/srv/Nodes"
+          },
+          {
+            "name": "/rosapi/publishers",
+            "type": "rosapi_msgs/srv/Publishers"
+          }
+        ],
+        "stream": [
+          {
+            "kind": "joints",
+            "name": "/joint_states",
+            "type": "sensor_msgs/msg/JointState"
+          }
+        ],
+        "topic": [
+          {
+            "control": false,
+            "name": "/joint_states",
+            "type": "sensor_msgs/msg/JointState",
+            "access": "subscribe"
+          },
+          {
+            "control": false,
+            "name": "/dynamic_joint_states",
+            "type": "control_msgs/msg/DynamicJointState",
+            "access": "subscribe"
+          },
+          {
+            "control": false,
+            "name": "/robot_description",
+            "type": "std_msgs/msg/String",
+            "access": "subscribe"
+          },
+          {
+            "control": false,
+            "name": "/lucy/active_client",
+            "type": "std_msgs/msg/String",
+            "access": "subscribe"
+          },
+          {
+            "control": false,
+            "name": "/lucy/control_blocked",
+            "type": "std_msgs/msg/String",
+            "access": "subscribe"
+          },
+          {
+            "control": false,
+            "name": "/lucy/client_heartbeat",
+            "type": "std_msgs/msg/String",
+            "access": "publish"
+          },
+          {
+            "control": false,
+            "name": "/lucy/client_goodbye",
+            "type": "std_msgs/msg/String",
+            "access": "publish"
+          },
+          {
+            "control": false,
+            "name": "/lucy/client_count",
+            "type": "std_msgs/msg/Int32",
+            "access": "subscribe"
+          },
+          {
+            "control": false,
+            "name": "/lucy/gazebo_running",
+            "type": "std_msgs/msg/Bool",
+            "access": "subscribe"
+          },
+          {
+            "control": false,
+            "name": "/lucy/stack_status",
+            "type": "std_msgs/msg/String",
+            "access": "subscribe"
+          },
+          {
+            "control": false,
+            "name": "/lucy/robots",
+            "type": "std_msgs/msg/String",
+            "access": "subscribe"
+          },
+          {
+            "control": false,
+            "name": "/lucy/select_robot",
+            "type": "std_msgs/msg/String",
+            "access": "publish"
+          },
+          {
+            "control": false,
+            "name": "/lucy/target_pose",
+            "type": "sensor_msgs/msg/JointState",
+            "access": "both"
+          },
+          {
+            "control": false,
+            "name": "/lucy/calibration/status",
+            "type": "std_msgs/msg/String",
+            "access": "subscribe"
+          },
+          {
+            "control": false,
+            "name": "/mic_audio",
+            "type": "audio_common_msgs/msg/AudioStamped",
+            "access": "publish"
+          },
+          {
+            "control": false,
+            "name": "/audio",
+            "type": "audio_common_msgs/msg/AudioStamped",
+            "access": "subscribe"
+          },
+          {
+            "control": true,
+            "name": "/*/joint_trajectory",
+            "type": "trajectory_msgs/msg/JointTrajectory",
+            "access": "publish"
+          },
+          {
+            "control": true,
+            "name": "/*/commands",
+            "type": "std_msgs/msg/Float64MultiArray",
+            "access": "publish"
+          }
+        ]
+      }
     },
     {
       "id": "gazebo",
@@ -40,7 +200,8 @@
           "linux",
           "linux-arm"
         ]
-      }
+      },
+      "api": {}
     },
     {
       "id": "hardware",
@@ -55,7 +216,8 @@
       "packages": [],
       "panel": false,
       "pixi_feature": true,
-      "e2e": null
+      "e2e": null,
+      "api": {}
     },
     {
       "id": "arduino_mega",
@@ -74,7 +236,8 @@
       "packages": [],
       "panel": false,
       "pixi_feature": false,
-      "e2e": null
+      "e2e": null,
+      "api": {}
     },
     {
       "id": "host",
@@ -93,7 +256,8 @@
       ],
       "panel": false,
       "pixi_feature": false,
-      "e2e": null
+      "e2e": null,
+      "api": {}
     },
     {
       "id": "mcu_bridge",
@@ -112,7 +276,8 @@
       ],
       "panel": false,
       "pixi_feature": false,
-      "e2e": null
+      "e2e": null,
+      "api": {}
     },
     {
       "id": "rp2040",
@@ -134,7 +299,8 @@
       ],
       "panel": false,
       "pixi_feature": false,
-      "e2e": null
+      "e2e": null,
+      "api": {}
     },
     {
       "id": "feetech",
@@ -151,7 +317,8 @@
       "packages": [],
       "panel": false,
       "pixi_feature": false,
-      "e2e": null
+      "e2e": null,
+      "api": {}
     },
     {
       "id": "pwm",
@@ -167,7 +334,8 @@
       "packages": [],
       "panel": false,
       "pixi_feature": false,
-      "e2e": null
+      "e2e": null,
+      "api": {}
     },
     {
       "id": "pwm-servo",
@@ -184,7 +352,8 @@
       "packages": [],
       "panel": false,
       "pixi_feature": false,
-      "e2e": null
+      "e2e": null,
+      "api": {}
     },
     {
       "id": "serial",
@@ -200,7 +369,8 @@
       "packages": [],
       "panel": false,
       "pixi_feature": false,
-      "e2e": null
+      "e2e": null,
+      "api": {}
     },
     {
       "id": "cli",
@@ -217,7 +387,8 @@
       ],
       "panel": false,
       "pixi_feature": true,
-      "e2e": null
+      "e2e": null,
+      "api": {}
     },
     {
       "id": "poses",
@@ -232,7 +403,8 @@
       "packages": [],
       "panel": true,
       "pixi_feature": false,
-      "e2e": null
+      "e2e": null,
+      "api": {}
     },
     {
       "id": "random",
@@ -247,7 +419,8 @@
       "packages": [],
       "panel": true,
       "pixi_feature": false,
-      "e2e": null
+      "e2e": null,
+      "api": {}
     },
     {
       "id": "ros_gui",
@@ -262,7 +435,8 @@
       "packages": [],
       "panel": false,
       "pixi_feature": true,
-      "e2e": null
+      "e2e": null,
+      "api": {}
     },
     {
       "id": "sensors",
@@ -277,7 +451,17 @@
       "packages": [],
       "panel": true,
       "pixi_feature": false,
-      "e2e": null
+      "e2e": null,
+      "api": {
+        "topic": [
+          {
+            "control": false,
+            "name": "*",
+            "type": "ros_gz_interfaces/msg/Float32Array",
+            "access": "subscribe"
+          }
+        ]
+      }
     },
     {
       "id": "teleop_hand",
@@ -292,7 +476,8 @@
       "packages": [],
       "panel": true,
       "pixi_feature": false,
-      "e2e": null
+      "e2e": null,
+      "api": {}
     },
     {
       "id": "teleop_leader",
@@ -309,7 +494,46 @@
       ],
       "panel": true,
       "pixi_feature": false,
-      "e2e": null
+      "e2e": null,
+      "api": {
+        "delegate": [
+          {
+            "name": "teleop_leader",
+            "targets": "/lucy/teleop_leader/targets",
+            "follow": "/lucy/teleop_leader/follow"
+          }
+        ],
+        "service": [
+          {
+            "name": "/lucy/teleop_leader/enable",
+            "type": "std_srvs/srv/SetBool"
+          },
+          {
+            "name": "/lucy_control/fast",
+            "type": "std_srvs/srv/SetBool"
+          }
+        ],
+        "topic": [
+          {
+            "control": false,
+            "name": "/lucy/teleop_leader/status",
+            "type": "std_msgs/msg/String",
+            "access": "subscribe"
+          },
+          {
+            "control": false,
+            "name": "/lucy/teleop_leader/joints",
+            "type": "sensor_msgs/msg/JointState",
+            "access": "subscribe"
+          },
+          {
+            "control": false,
+            "name": "/lucy_control/state",
+            "type": "std_msgs/msg/String",
+            "access": "subscribe"
+          }
+        ]
+      }
     },
     {
       "id": "video_stream",
@@ -326,7 +550,51 @@
       ],
       "panel": true,
       "pixi_feature": true,
-      "e2e": null
+      "e2e": null,
+      "api": {
+        "stream": [
+          {
+            "kind": "video",
+            "name": "*",
+            "type": "sensor_msgs/msg/CompressedImage"
+          }
+        ],
+        "topic": [
+          {
+            "control": false,
+            "name": "*",
+            "type": "sensor_msgs/msg/CompressedImage",
+            "access": "subscribe"
+          }
+        ]
+      }
+    },
+    {
+      "id": "webrtc",
+      "name": "webrtc",
+      "description": "WebRTC video: sends a camera to the panel as H.264 that adapts to the network.",
+      "module_type": "addon",
+      "requires": [
+        "core",
+        "video_stream"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_webrtc"
+      ],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {
+        "stream": [
+          {
+            "kind": "webrtc",
+            "name": "*",
+            "type": "sensor_msgs/msg/CompressedImage"
+          }
+        ]
+      }
     },
     {
       "id": "inmoov_i2_urdf",
@@ -347,7 +615,8 @@
       ],
       "panel": false,
       "pixi_feature": false,
-      "e2e": null
+      "e2e": null,
+      "api": {}
     },
     {
       "id": "inmoov_urdf",
@@ -368,7 +637,8 @@
       ],
       "panel": false,
       "pixi_feature": false,
-      "e2e": null
+      "e2e": null,
+      "api": {}
     },
     {
       "id": "so_arm101_urdf",
@@ -389,7 +659,8 @@
       ],
       "panel": false,
       "pixi_feature": false,
-      "e2e": null
+      "e2e": null,
+      "api": {}
     }
   ],
   "environments": [
@@ -452,6 +723,7 @@
       "teleop_hand",
       "teleop_leader",
       "video_stream",
+      "webrtc",
       "inmoov_i2_urdf",
       "inmoov_urdf",
       "so_arm101_urdf"

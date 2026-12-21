@@ -88,6 +88,7 @@ export default defineConfig(({ mode }) => {
     ? env.VITE_ALLOWED_HOST.split(",").map((h) => h.trim()).filter(Boolean)
     : undefined;
   const port = parseInt(env.VITE_PORT || "4004");
+  const apiPort = env.PORT_API || process.env.PORT_API || "9180";
 
   return {
     plugins: [react(), roslibGlobalThis(), addonPackages(), moduleSelection(selectedModules(env))],
@@ -102,12 +103,12 @@ export default defineConfig(({ mode }) => {
         ? { protocol: "wss", clientPort: port }
         : undefined,
       proxy: {
-        "^/rosbridge": {
-          target: `ws://127.0.0.1:${env.PORT_ROSBRIDGE || process.env.PORT_ROSBRIDGE || "9090"}`,
+        "^/api/": {
+          target: `http://127.0.0.1:${apiPort}`,
           ws: true,
           changeOrigin: true,
-          secure: false,
-          rewrite: (path) => path.replace(/^\/rosbridge/, ""),
+          xfwd: true,
+          rewrite: (path) => path.replace(/^\/api/, ""),
         },
       },
     },

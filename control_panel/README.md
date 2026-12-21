@@ -22,7 +22,7 @@ From the repo root:
 
 The yarn scripts also run from `control_panel/` through Pixi: `pixi run yarn build` (tsc + Vite), `pixi run yarn quickbuild` (Vite only), `pixi run yarn lint`, `pixi run yarn test`.
 
-The app listens on `VITE_PORT` (default 4004). Vite proxies `/rosbridge` to `ws://127.0.0.1:9090` (`PORT_ROSBRIDGE`).
+The app listens on `VITE_PORT` (default 4004). Vite proxies `/api` to lucy_api on `127.0.0.1:9180` (`PORT_API`); the panel dials `/api/ros`.
 
 ### HTTPS (self-signed certificates)
 

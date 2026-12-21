@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { type ConnectionStatus, RosBridgeService } from "../Services/ros/ros.service.ts";
+import { type ConnectionStatus, RosService } from "../Services/ros/ros.service.ts";
 
 interface UseRosConnectionReturn {
     connectionStatus: ConnectionStatus;
@@ -18,7 +18,7 @@ interface UseRosConnectionReturn {
 
 export function useRosConnection(): UseRosConnectionReturn {
     const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('disconnected');
-    const rosService = RosBridgeService.getInstance();
+    const rosService = RosService.getInstance();
 
     useEffect(() => {
         setConnectionStatus(rosService.connectionStatus);

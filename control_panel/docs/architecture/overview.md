@@ -24,7 +24,7 @@ src/
 
 ## UI container diagram
 
-**UML Component (Control Panel)** - React app inside the browser; rosbridge is the external edge.
+**UML Component (Control Panel)** - React app inside the browser; lucy_api's `/api/ros` is the external edge.
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"darkMode": true, "background": "#0d1117", "mainBkg": "#21262d", "primaryColor": "#21262d", "primaryTextColor": "#f0f6fc", "primaryBorderColor": "#00FF41", "secondaryColor": "#161b22", "secondaryTextColor": "#f0f6fc", "secondaryBorderColor": "#00FF41", "tertiaryColor": "#161b22", "tertiaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#00FF41", "lineColor": "#00FF41", "textColor": "#f0f6fc", "nodeTextColor": "#f0f6fc", "edgeLabelBackground": "#161b22", "clusterBkg": "#0d1117", "clusterBorder": "#00FF41", "titleColor": "#f0f6fc"}}}%%
@@ -34,7 +34,7 @@ flowchart TB
     Components["Components"]
     Hooks["useRosConnection"]
     Storage["StorageService"]
-    RosBridge["RosBridgeService"]
+    RosService["RosService"]
     JSH["JointStateHandler"]
     CamH["CameraHandler"]
     CCH["ConnectedClientsHandler"]
@@ -45,13 +45,13 @@ flowchart TB
     Pages --> JSH
     Pages --> CamH
     Pages --> CCH
-    Hooks --> RosBridge
-    JSH --> RosBridge
-    CamH --> RosBridge
-    CCH --> RosBridge
+    Hooks --> RosService
+    JSH --> RosService
+    CCH --> RosService
   end
 
-  RosBridge -->|"WebSocket"| RosbridgeServer["rosbridge_server"]
+  RosService -->|"WebSocket"| LucyApi["lucy_api /ros"]
+  CamH -->|"binary WebSocket"| Video["lucy_api /stream/video"]
   linkStyle default stroke:#00FF41,stroke-width:2px
 ```
 
@@ -68,7 +68,7 @@ flowchart LR
   User["User"] -->|"servo deg"| Slider["JointControl"]
   Slider -->|"onJointChange"| Panel["RobotControlPanel"]
   Panel -->|"servoDegToJointRad"| JSH["JointStateHandler"]
-  JSH -->|"JointTrajectory"| WS["RosBridgeService"]
+  JSH -->|"JointTrajectory"| WS["RosService"]
   WS -->|"WebSocket rad"| ROS["ros2_control"]
   ROS -->|"joint_states rad"| JSH
   JSH -->|"jointRadToServoDeg"| Slider

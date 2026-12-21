@@ -44,6 +44,7 @@ jobs:
       firmware_windows: ${{ github.event_name != 'pull_request' || steps.filter.outputs.firmware_windows }}
       mesh_tools: ${{ github.event_name != 'pull_request' || steps.filter.outputs.mesh_tools }}
       meshes: ${{ github.event_name != 'pull_request' || steps.filter.outputs.meshes }}
+      api: ${{ github.event_name != 'pull_request' || steps.filter.outputs.api }}
       windows_app: ${{ github.event_name != 'pull_request' || steps.filter.outputs.windows_app }}
     steps:
       - uses: actions/checkout@v5
@@ -96,6 +97,10 @@ jobs:
               - modules/core/calibration/test/firmware_link/**
               - modules/core/supervisor/lucy_control_supervisor/bridge_process/**
               - modules/core/supervisor/test/test_bridge_process.py
+            api:
+              - *shared
+              - modules/core/api/**
+              - modules/addons/webrtc/**
             mesh_tools:
               - *shared
               - tools/mesh_tools/**
@@ -134,6 +139,9 @@ jobs:
       # colcon builds the Rust firmwares, so the toolchain goes first (as install.py does).
       - run: pixi run -e full firmware-setup
       - run: pixi run -e full ros-build
+      - name: Universal API ROS tests
+        working-directory: modules/core/api
+        run: pixi run -e full bash -c 'source ../../../install/setup.bash && ROS_DOMAIN_ID=87 cargo test --features ros'
       - name: colcon test (workspace subset)
         run: pixi run -e full test-only
       # ci_colcon_test.sh skips these; the old lucy_ros_packages CI tested them (lucy_cli has no tests).
@@ -448,10 +456,29 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  api:
+    name: Universal API (fmt, clippy, test, ${{ matrix.crate }})
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        crate: [modules/core/api, modules/addons/webrtc/ros]
+    defaults:
+      run:
+        working-directory: ${{ matrix.crate }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup component add rustfmt clippy
+      - run: cargo fmt -- --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, ros, ros-coverage, workspace, lint, panel, panel-coverage, firmware, firmware-coverage, firmware-host-os, firmware-windows, mesh-tools, meshes, windows-app]
+    needs: [changes, ros, ros-coverage, workspace, lint, panel, panel-coverage, firmware, firmware-coverage, firmware-host-os, firmware-windows, mesh-tools, meshes, api, windows-app]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed, or was skipped on a pull request

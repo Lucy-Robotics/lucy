@@ -1,0 +1,142 @@
+use std::time::Duration;
+
+use futures_util::{SinkExt, StreamExt};
+use lucy_api::frame::JointFrame;
+use lucy_api::robot::{Delegation, RobotLink};
+use serde_json::Value;
+use tokio::time::timeout;
+use tokio_tungstenite::tungstenite::Message;
+
+type Socket =
+    tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
+
+async fn spawn_api() -> String {
+    spawn_api_on(lucy_api::loopback::loopback()).await
+}
+
+async fn spawn_api_on(link: RobotLink) -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(lucy_api::serve(listener, link));
+    format!("ws://{address}/robot/stream")
+}
+
+async fn next_text(socket: &mut Socket) -> Value {
+    let Some(Ok(Message::Text(text))) = socket.next().await else {
+        panic!("no text message")
+    };
+    serde_json::from_str(&text).unwrap()
+}
+
+async fn next_frame(socket: &mut Socket) -> JointFrame {
+    let Some(Ok(Message::Binary(bytes))) = socket.next().await else {
+        panic!("no joint state")
+    };
+    JointFrame::decode(&bytes).unwrap()
+}
+
+async fn connect(url: &str) -> (Socket, String) {
+    let (mut socket, _) = tokio_tungstenite::connect_async(url).await.unwrap();
+    let client_id = next_text(&mut socket).await["client_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    (socket, client_id)
+}
+
+async fn acquire(socket: &mut Socket) -> Value {
+    socket.send(Message::Text("acquire".into())).await.unwrap();
+    next_text(socket).await
+}
+
+fn target(seq: u32) -> Message {
+    Message::Binary(
+        JointFrame {
+            seq,
+            t_us: 1,
+            duration_ms: 50,
+            joints: vec![0.5; 6],
+        }
+        .encode()
+        .into(),
+    )
+}
+
+#[tokio::test]
+async fn acquiring_control_makes_the_client_active() {
+    let (mut socket, client_id) = connect(&spawn_api().await).await;
+    let reply = acquire(&mut socket).await;
+    assert_eq!(reply["active_client"], client_id.as_str());
+    assert_eq!(reply["refused"], "");
+}
+
+#[tokio::test]
+async fn a_target_from_the_active_client_comes_back_as_the_joint_state() {
+    let (mut socket, _) = connect(&spawn_api().await).await;
+    acquire(&mut socket).await;
+    socket.send(target(42)).await.unwrap();
+    assert_eq!(next_frame(&mut socket).await.seq, 42);
+}
+
+#[tokio::test]
+async fn a_target_from_a_client_without_control_is_dropped() {
+    let url = spawn_api().await;
+    let (mut owner, _) = connect(&url).await;
+    let (mut other, _) = connect(&url).await;
+    acquire(&mut owner).await;
+    other.send(target(1)).await.unwrap();
+    assert!(
+        timeout(Duration::from_millis(200), owner.next())
+            .await
+            .is_err()
+    );
+}
+
+#[tokio::test]
+async fn a_client_that_delegates_cannot_move_the_robot_until_the_delegation_ends() {
+    let link = lucy_api::loopback::loopback();
+    let (mut socket, client_id) = connect(&spawn_api_on(link.clone()).await).await;
+    acquire(&mut socket).await;
+    link.delegation.send_replace(Some(Delegation {
+        client_id,
+        name: "teleop_leader".into(),
+    }));
+    socket.send(target(1)).await.unwrap();
+    assert!(
+        timeout(Duration::from_millis(200), socket.next())
+            .await
+            .is_err()
+    );
+    link.delegation.send_replace(None);
+    socket.send(target(2)).await.unwrap();
+    assert_eq!(next_frame(&mut socket).await.seq, 2);
+}
+
+#[tokio::test]
+async fn closing_the_socket_releases_control() {
+    let url = spawn_api().await;
+    let (mut owner, _) = connect(&url).await;
+    acquire(&mut owner).await;
+    owner.close(None).await.unwrap();
+    let (mut next, _) = connect(&url).await;
+    for _ in 0..50 {
+        next.send(Message::Text("release".into())).await.unwrap();
+        if next_text(&mut next).await["active_client"] == "" {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    panic!("control was not released");
+}
+
+#[tokio::test]
+async fn a_malformed_target_is_ignored_and_the_stream_stays_open() {
+    let (mut socket, _) = connect(&spawn_api().await).await;
+    acquire(&mut socket).await;
+    socket
+        .send(Message::Binary(vec![1, 2, 3].into()))
+        .await
+        .unwrap();
+    socket.send(target(1)).await.unwrap();
+    assert_eq!(next_frame(&mut socket).await.seq, 1);
+}

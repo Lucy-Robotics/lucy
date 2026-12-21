@@ -12,8 +12,6 @@ Usage::
 """
 from __future__ import annotations
 
-import os
-import platform
 import subprocess
 import sys
 from pathlib import Path
@@ -21,46 +19,15 @@ from pathlib import Path
 from firmware_log import enable_ansi
 from firmware_log import get_logger
 
+sys.path.insert(0, str(next(p for p in Path(__file__).resolve().parents if (p / "pixi.toml").is_file()) / "installer"))
+import rust_toolchain  # noqa: E402
+from rust_toolchain import configure_cargo_homes  # noqa: E402
+from rust_toolchain import is_android  # noqa: E402,F401
+from rust_toolchain import is_windows  # noqa: E402,F401
+from rust_toolchain import require_pixi_env  # noqa: E402
+
 log = get_logger()
-
-
-def is_windows() -> bool:
-    return platform.system() == "Windows"
-
-
-def is_android() -> bool:
-    return bool(os.environ.get("ANDROID_ROOT"))
-
-
-def require_pixi_env() -> Path:
-    """Firmware tools live in the Pixi env; refuse bare python runs."""
-    prefix = os.environ.get("CONDA_PREFIX", "").strip()
-    if not prefix:
-        log.error("CONDA_PREFIX is unset.")
-        log.info("   Run via Pixi so the toolchain stays inside the workspace env:")
-        log.info("     pixi run firmware-setup")
-        sys.exit(1)
-    return Path(prefix)
-
-
-def configure_cargo_homes(conda_prefix: Path) -> Path:
-    """Isolate rustup/cargo under the Pixi env and put bins on PATH."""
-    cargo_home = conda_prefix / "cargo"
-    rustup_home = conda_prefix / "rustup"
-    cargo_home.mkdir(parents=True, exist_ok=True)
-    rustup_home.mkdir(parents=True, exist_ok=True)
-
-    os.environ["CARGO_HOME"] = str(cargo_home)
-    os.environ["RUSTUP_HOME"] = str(rustup_home)
-
-    cargo_bin = cargo_home / "bin"
-    cargo_bin.mkdir(parents=True, exist_ok=True)
-    sep = ";" if is_windows() else ":"
-    path = os.environ.get("PATH", "")
-    prefix = str(cargo_bin)
-    if not path.startswith(prefix + sep) and path != prefix:
-        os.environ["PATH"] = f"{prefix}{sep}{path}" if path else prefix
-    return cargo_bin
+rust_toolchain.log = log
 
 
 def main(argv: list[str] | None = None) -> int:
