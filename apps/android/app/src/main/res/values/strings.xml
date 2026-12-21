@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lucy</string>
+    <string name="channel">Lucy is running</string>
+    <string name="running_emulator">Running a simulated arm</string>
+    <string name="running_arm">Connected to the arm</string>
+    <string name="stop">Stop</string>
+    <string name="installing">Installing Lucy: %1$d%%</string>
+    <string name="starting">Starting Lucy</string>
+    <string name="stopped">Lucy stopped. Tap to start it again.</string>
+    <string name="no_space">Lucy needs %1$d GB of free storage. Tap to try again.</string>
+    <string name="failed">Lucy stopped working: %1$s\n\nTap to start it again.</string>
+</resources>
