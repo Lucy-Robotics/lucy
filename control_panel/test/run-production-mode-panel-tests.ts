@@ -69,7 +69,7 @@ fakeRos.callOnConnection = (call: FakeCall) => {
             result: true,
             values: {
                 success: true, message: '', config_yaml: SO101_YAML, config_name: 'default', robot_package: 'so_arm101_urdf',
-                actuators_yaml: 'sts3215/12v_345:\n  min_volts: 6.0\n',
+                actuator_models_yaml: 'sts3215/12v_345:\n  min_volts: 6.0\n',
             },
         }));
     }

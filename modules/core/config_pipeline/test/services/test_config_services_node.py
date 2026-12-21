@@ -57,7 +57,7 @@ class TestConfigServicesNode:
             response = node._on_get_config(
                 GetConfig.Request(config_name="arm"), GetConfig.Response()
             )
-            actuator_models = yaml.safe_load(response.actuators_yaml)
+            actuator_models = yaml.safe_load(response.actuator_models_yaml)
             assert response.success is True
             assert list(actuator_models) == ["sts3215/12v_345"]
             assert actuator_models["sts3215/12v_345"]["min_volts"] == 6.0
