@@ -11,10 +11,13 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 RUNNER = ROOT.parent / "cmake" / "lucy_cargo_run.cmake"
 
-pytestmark = pytest.mark.skipif(
-    shutil.which("cmake") is None or not RUNNER.exists() or sys.platform == "win32",
-    reason="needs cmake, the firmware cargo runner and a /bin/sh fake cargo (not on Windows)",
-)
+pytestmark = [
+    pytest.mark.skipif(sys.platform == "win32", reason="the fake cargo is a /bin/sh script (not on Windows)"),
+    pytest.mark.skipif(
+        shutil.which("cmake") is None or not RUNNER.exists(),
+        reason="needs cmake and the firmware cargo runner",
+    ),
+]
 
 
 def run_runner(tmp_path: Path, script: str, args: tuple = ()):

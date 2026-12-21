@@ -154,7 +154,7 @@ def test_core_claims_both_domains_until_restarted(monkeypatch):
     assert state.claimed_domains() == {0, 1}
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="bash + pgrep")
+@pytest.mark.skipif(sys.platform == "win32", reason="bash and pgrep are not on Windows")
 def test_instance_pgrep_only_sees_its_instance():
     marker = f"lucy_instance_pgrep_{os.getpid()}"
     env = {**os.environ, "LUCY_TMUX_SESSION": "lucy_ws_7"}

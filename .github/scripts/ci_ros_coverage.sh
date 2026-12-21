@@ -5,6 +5,8 @@ ROOT="$(d="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; until [[ -f "$d/pixi.
 cd "$ROOT"
 
 export PYTEST_DISABLE_PLUGIN_AUTOLOAD=1
+export PYTHONPATH="$ROOT/.github/scripts${PYTHONPATH:+:$PYTHONPATH}"
+export PYTEST_ADDOPTS="-p ci_skip_guard ${PYTEST_ADDOPTS:-}"
 
 packages=(
   "supervisor modules/core/supervisor lucy_control_supervisor launch"
