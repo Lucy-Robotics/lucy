@@ -19,6 +19,7 @@ packages=(
   "so_arm101_urdf modules/robots/so_arm101_urdf launch scripts"
   "inmoov_urdf modules/robots/inmoov_urdf launch scripts"
   "inmoov_i2_urdf modules/robots/inmoov_i2_urdf launch"
+  "unitree_g1_urdf modules/robots/unitree_g1_urdf launch"
 )
 
 reports="$ROOT/build/coverage_reports"
