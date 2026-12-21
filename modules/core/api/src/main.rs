@@ -25,7 +25,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(api.await?);
     };
     let port = std::env::var("PORT_CONTROL_PANEL").unwrap_or_else(|_| "4004".into());
-    let listener = tokio::net::TcpListener::bind(format!("127.0.0.1:{port}"))
+    let listener = tokio::net::TcpListener::bind(format!("0.0.0.0:{port}"))
         .await
         .map_err(|e| format!("Control Panel port {port} (PORT_CONTROL_PANEL): {e}"))?;
     println!("Control Panel: http://localhost:{port}");
