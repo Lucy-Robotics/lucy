@@ -98,3 +98,19 @@ def test_ws_flag_rejects_names_without_a_number(value):
 
 def test_ws_flag_is_optional():
     assert Lucy.parse_args([]).ws is None
+
+
+@pytest.mark.parametrize("platform, missing, ok", [
+    ("linux", None, True), ("linux", "git", False), ("linux", "pixi", False), ("linux", "tmux", False),
+    ("win32", "git", False), ("win32", "tmux", True),
+])
+def test_lucy_stops_when_a_prerequisite_is_missing(monkeypatch, capsys, platform, missing, ok):
+    def ensure_pixi():
+        if missing == "pixi":
+            Lucy.install.fail("pixi", "pixi is not installed")
+    monkeypatch.setattr(Lucy.sys, "platform", platform)
+    monkeypatch.setattr(Lucy.install, "command_ok", lambda cmd: cmd[0] != missing)
+    monkeypatch.setattr(Lucy.install, "ensure_pixi", ensure_pixi)
+    monkeypatch.setattr(Lucy.install, "ensure_tmux", lambda: None)
+    assert Lucy.check_prereqs() is ok
+    assert ok or missing in capsys.readouterr().err

@@ -21,6 +21,15 @@ def test_the_unix_shim_runs_lucy_cli_of_this_clone_with_its_arguments(tmp_path, 
     assert "core" in out and "Pixi environment:" in out
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX shim")
+def test_the_unix_shim_says_when_its_python_is_gone(tmp_path, monkeypatch):
+    monkeypatch.setenv("LUCY_BIN_DIR", str(tmp_path))
+    monkeypatch.setattr(install.sys, "executable", "/gone/python3")
+    install.install_lucy_command(ROOT.parent, log=lambda m: None)
+    result = subprocess.run([str(tmp_path / "lucy")], capture_output=True, text=True)
+    assert result.returncode == 1 and "/gone/python3 not found" in result.stderr
+
+
 def test_the_windows_shim_and_the_path_hint(tmp_path, monkeypatch):
     monkeypatch.setenv("LUCY_BIN_DIR", str(tmp_path / "bin"))
     monkeypatch.setenv("PATH", "/usr/bin")
@@ -32,6 +41,48 @@ def test_the_windows_shim_and_the_path_hint(tmp_path, monkeypatch):
     assert "added to your PATH" in warning
     monkeypatch.setattr(install.sys, "platform", "linux")
     assert 'export PATH="' in install.install_lucy_command(tmp_path / "clone", log=lambda m: None)
+
+
+@pytest.mark.parametrize("platform, shell, startup_file", [
+    ("linux", "/bin/bash", ".bashrc"), ("linux", "/usr/bin/zsh", ".zshrc"),
+    ("darwin", "/bin/zsh", ".zshrc"), ("darwin", "/bin/bash", None), ("linux", "/usr/bin/fish", None),
+])
+def test_the_lucy_folder_is_added_once_to_the_shell_startup_file(tmp_path, monkeypatch, platform, shell, startup_file):
+    monkeypatch.setattr(install.sys, "platform", platform)
+    monkeypatch.setattr(install.Path, "home", lambda: tmp_path)
+    monkeypatch.setenv("SHELL", shell)
+    monkeypatch.setenv("PATH", "/usr/bin")
+    monkeypatch.delenv("LUCY_BIN_DIR", raising=False)
+    monkeypatch.delenv("ZDOTDIR", raising=False)
+    if startup_file:
+        (tmp_path / startup_file).write_text("alias ll='ls -l'")
+    for _ in range(2):
+        warning = install.install_lucy_command(tmp_path / "clone", log=lambda m: None)
+    if startup_file is None:
+        assert 'export PATH="' in warning and not list(tmp_path.glob(".*rc"))
+        return
+    lines = (tmp_path / startup_file).read_text().splitlines()
+    assert lines[0] == "alias ll='ls -l'" and "open a new terminal" in warning
+    assert lines.count(f'export PATH="{tmp_path / ".local" / "bin"}:$PATH"') == 1
+
+
+def test_the_start_command_is_a_full_path_until_the_terminal_finds_lucy(tmp_path, monkeypatch):
+    monkeypatch.setenv("LUCY_BIN_DIR", str(tmp_path))
+    monkeypatch.setattr(install.shutil, "which", lambda name: None)
+    assert Path(install.start_command()).parent == tmp_path
+    monkeypatch.setattr(install.shutil, "which", lambda name: "/somewhere/lucy")
+    assert install.start_command() == "lucy"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has its own pixi folder")
+def test_lucy_finds_pixi_before_its_folder_is_on_the_path(tmp_path, monkeypatch):
+    pixi = tmp_path / ".pixi" / "bin" / "pixi"
+    pixi.parent.mkdir(parents=True)
+    pixi.write_text("#!/bin/sh\nexit 7\n")
+    pixi.chmod(0o755)
+    monkeypatch.setattr(lucy_cli.Path, "home", lambda: tmp_path)
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    assert lucy_cli.run(["pixi"]) == 7
 
 
 @pytest.fixture
