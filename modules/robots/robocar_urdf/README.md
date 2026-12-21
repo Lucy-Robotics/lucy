@@ -9,7 +9,8 @@ Driving goes through the `teleop_gamepad` addon, from a gamepad on the computer 
 
 1. Turn Control Robot ON, then switch Drive on in the wheel drive card.
 2. Open STREAM to see the OAK or the USB camera.
-3. Hold L1 (LB) and drive as in Rocket League: R2 forward up to 1 m/s, L2 backward up to 0.8 m/s, left stick to steer, Circle (B) for the 4 m/s boost, which lasts until R2 is released.
+3. Hold L1 (LB) and drive as in Rocket League: R2 forward, L2 backward up to 0.8 m/s, left stick to steer, Circle (B) for full speed until R2 is released.
+4. The Max speed slider in the wheel drive card sets the top speed, 4 m/s at start: lower it before the first run on the floor.
 
 L1 also lets `/drive` through the mux for any other node, and nothing reaches the motor while it is released: the `teleop_gamepad` node publishes the mux lock `drive_enable`, so it follows the deadman when it is rebound in the panel's Gamepad page.
 Autonomous driving from the `navigation` addon arrives on `/nav_drive` at a lower priority than `/drive`, so the gamepad overrides it, and it also only moves the car while L1 is held.

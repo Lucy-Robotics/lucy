@@ -14,9 +14,10 @@ Saving switches Drive off while it is on, so switch it on again in the wheel dri
 
 ## Driving from the control panel
 
-The panel publishes `sensor_msgs/Joy` on `/lucy/teleop_gamepad/panel_joy` at 20 Hz, in joy_node order, so the same mapping and safety rules apply.
+The panel publishes `sensor_msgs/Joy` on `/lucy/teleop_gamepad/panel_joy` as soon as an input changes and at 20 Hz otherwise, in joy_node order, so the same mapping and safety rules apply.
 A gamepad paired to the computer running the panel is read with the browser Gamepad API: press a button once so the browser shows it.
 The drive pad in the wheel drive card drives while pressed: up is forward, left steers left, and releasing it stops.
+Its knob follows the computer's gamepad and the keyboard too, gray until the deadman is held.
 With Keyboard drive on, W or Up and S or Down drive, A or Left and D or Right steer, and Space stops; keys typed in a text field are ignored.
 The gamepad on the car wins while its deadman is held, otherwise the panel does.
 A source silent for 0.2 s is ignored and stops the car, so a frozen tab or a dropped Wi-Fi link stops it too.
@@ -28,7 +29,7 @@ The panel sends one released message when the tab is hidden, the window loses fo
 - Throttle and reverse (right and left triggers by default) and steering (left stick), as in Rocket League. With Reverse cleared, the throttle is a stick: up is forward, down is backward. A controller of the "Other" kind starts that way.
 - Boost (B or Circle by default): goes to `boost_speed` (4 m/s) as soon as the throttle is pressed, even lightly. It lasts until the throttle or the deadman is released, or reverse is pulled. On a DualSense connected with the button in the wheel drive card, R2 pushes back while boost is held.
 - Stop (A or Cross by default): stops the car and switches Drive and navigation off.
-- Speed up and speed down (Y and X by default): change the max speed, boost included, by 10 %.
+- Speed up and speed down (Y and X by default): change the max speed by 0.4 m/s. The Max speed slider in the wheel drive card sets it from 0 to `max_speed` (4 m/s, the value at start). It limits the boost and reverse too, and reverse never exceeds 0.8 m/s.
 - Navigation on/off (unbound by default): switches the `navigation` addon's bridge on or off.
 
 Every action but the deadman and stop works only while Drive is on.

@@ -7,15 +7,15 @@ import { useEffect, useRef } from 'react';
 import ROSLIB from 'roslib';
 import { RosService } from '@panel/Services/ros/ros.service.ts';
 import type { JoyState } from './bindings.ts';
+import { pacedSender } from './pacedSender.ts';
 
 export const PANEL_JOY_TOPIC = '/lucy/teleop_gamepad/panel_joy';
-// The node stops the car when this topic is silent for 0.2 s.
-export const PUBLISH_PERIOD_MS = 50;
 
-/** Publishes `joy` at 20 Hz while it is not null, then `released` once. */
+/** Publishes `joy` as soon as it changes and at 20 Hz while it is not null, then `released` once. */
 export function usePanelJoyPublisher(joy: JoyState | null, released: JoyState) {
     const latest = useRef({ joy, released });
     latest.current = { joy, released };
+    const sender = useRef<ReturnType<typeof pacedSender> | null>(null);
     const live = joy !== null;
 
     useEffect(() => {
@@ -30,12 +30,14 @@ export function usePanelJoyPublisher(joy: JoyState | null, released: JoyState) {
             }
             topic.topic.publish(new ROSLIB.Message(message));
         };
-        const tick = () => latest.current.joy && send(latest.current.joy);
-        tick();
-        const timer = window.setInterval(tick, PUBLISH_PERIOD_MS);
+        const paced = pacedSender(() => latest.current.joy && send(latest.current.joy));
+        sender.current = paced;
         return () => {
-            window.clearInterval(timer);
+            paced.stop();
+            sender.current = null;
             send(latest.current.released);
         };
     }, [live]);
+
+    useEffect(() => sender.current?.changed(), [joy]);
 }

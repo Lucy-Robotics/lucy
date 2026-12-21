@@ -26,13 +26,13 @@ def _buttons(*held: int) -> list[int]:
 
 
 def _session(enabled: bool = True, controls=GENERIC_DEFAULTS) -> DriveSession:
-    session = DriveSession(controls, DriveLimits())
+    session = DriveSession(controls, DriveLimits(max_speed=1.0))
     session.enabled = enabled
     return session
 
 
 def test_a_new_session_is_disabled_and_never_drives():
-    session = DriveSession(GENERIC_DEFAULTS, DriveLimits())
+    session = DriveSession(GENERIC_DEFAULTS, DriveLimits(max_speed=1.0))
     assert session.on_joy(_buttons(RB), FORWARD, False).drive is None
 
 
@@ -83,7 +83,7 @@ def test_the_stop_button_disables_and_stops_navigation_too():
 
 def test_speed_up_acts_once_per_press():
     session = _session()
-    session.limits = DriveLimits(speed_scale=0.5)
+    session.limits = DriveLimits(max_speed=1.0, speed_scale=0.5)
     assert session.on_joy(_buttons(Y), REST, False).status_changed
     session.on_joy(_buttons(Y), REST, False)
     assert session.limits.speed_scale == pytest.approx(0.6)
@@ -91,7 +91,7 @@ def test_speed_up_acts_once_per_press():
 
 def test_press_actions_other_than_stop_need_the_gamepad_enabled():
     session = _session(enabled=False)
-    session.limits = DriveLimits(speed_scale=0.5)
+    session.limits = DriveLimits(max_speed=1.0, speed_scale=0.5)
     session.on_joy(_buttons(Y), REST, False)
     assert session.limits.speed_scale == pytest.approx(0.5)
 
@@ -128,7 +128,7 @@ def test_an_inactive_source_never_drives_but_its_stop_button_works():
 
 def test_button_edges_are_tracked_per_source():
     session = _session()
-    session.limits = DriveLimits(speed_scale=0.5)
+    session.limits = DriveLimits(max_speed=1.0, speed_scale=0.5)
     session.on_joy(_buttons(Y), REST, False, CAR)
     session.on_joy(_buttons(Y), REST, False, PANEL)
     assert session.limits.speed_scale == pytest.approx(0.7)
@@ -199,7 +199,7 @@ def test_boost_ends_with_the_deadman_reverse_or_a_silent_source(ended_by):
 
 def test_the_speed_scale_limits_the_boost_too():
     session = _session(controls=PROFILE_DEFAULTS["playstation"])
-    session.limits = DriveLimits(speed_scale=0.25)
+    session.limits = DriveLimits(max_speed=1.0, speed_scale=0.25)
     outcome = _rocket(L1, CIRCLE, throttle=1.0, session=session)[1]
     assert outcome.drive.speed == pytest.approx(1.0)
 

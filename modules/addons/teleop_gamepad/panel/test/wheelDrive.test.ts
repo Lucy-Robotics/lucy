@@ -56,7 +56,7 @@ test('the gamepad switch is locked while Control Robot is OFF', async () => {
     assert.equal(gamepadSwitch().disabled, true);
     await view.rerender(React.createElement(WheelDrive, { params: {}, page: page(true) }));
     assert.equal(gamepadSwitch().disabled, false);
-    assert.match(view.container.textContent!, /Max speed 50 % \(0\.50 m\/s\)/);
+    assert.match(view.container.textContent!, /Max speed 0\.5 m\/s/);
     await view.unmount();
     await ros.setConnection('disconnected');
 });
