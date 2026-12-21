@@ -77,7 +77,7 @@ You pick backends, robots and addons; firmwares and drivers follow the robots th
 
 **RealSense** (optional, Linux only, not in Pixi): after a normal build, run `installer/build_local_realsense.sh` or `LUCY_BUILD_REALSENSE=1 python3 install.py`.
 
-## Prebuilt Lucy (emulator and Control Panel)
+## Prebuilt Lucy
 
 The default modules, the SO-101's host firmware and the built panel also fit in one conda package, so a user needs Pixi but no clone, compiler, Rust or node. Not published yet: build it and try it locally.
 
