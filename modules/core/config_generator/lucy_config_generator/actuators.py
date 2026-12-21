@@ -28,7 +28,7 @@ def actuator_spec(ref: str) -> dict[str, Any]:
     return {**shared, **variants[variant]}
 
 
-def actuators_used(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
+def actuator_models_used(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
     refs = {a["model"] for a in config.get("actuators", []) if a.get("model")}
     return {ref: actuator_spec(ref) for ref in sorted(refs)}
 
