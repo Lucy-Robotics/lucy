@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use parking_lot::Mutex;
@@ -32,7 +32,7 @@ pub struct RobotLink {
     pub states: broadcast::Sender<JointFrame>,
     pub joint_names: watch::Sender<Vec<String>>,
     pub active_client: watch::Sender<String>,
-    pub clients: Arc<Mutex<BTreeSet<String>>>,
+    pub clients: Arc<Mutex<BTreeMap<String, usize>>>,
     pub sockets: watch::Sender<i32>,
     pub requests: mpsc::UnboundedSender<Request>,
     pub meshes: mpsc::UnboundedSender<MeshRequest>,
@@ -62,6 +62,20 @@ impl RobotLink {
             meshes: mesh_requests,
         };
         (link, pending)
+    }
+
+    pub fn socket_opened(&self, client_id: &str) {
+        *self.clients.lock().entry(client_id.to_owned()).or_default() += 1;
+    }
+
+    pub fn socket_closed(&self, client_id: &str) -> bool {
+        let mut clients = self.clients.lock();
+        if let Some(open) = clients.get_mut(client_id).filter(|open| **open > 1) {
+            *open -= 1;
+            return false;
+        }
+        clients.remove(client_id);
+        true
     }
 
     pub fn is_active(&self, client_id: &str) -> bool {
