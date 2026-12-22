@@ -4,14 +4,7 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group
-        android:scaleX="0.28"
-        android:scaleY="0.28"
-        android:translateX="17.5"
-        android:translateY="18.4">
-        <path
-            android:pathData="M117,115 L90,89 L50,89 L33,106 L33,148 L50,165 L90,165 L168,89 L210,89 L228,106 L228,148 L210,165 L170,165 L143,139"
-            android:strokeWidth="17"
-            android:strokeColor="@color/accent" />
-    </group>
+    <path
+        android:fillColor="@color/accent"
+        android:pathData="M24.00,47.04 L24.00,60.92 L24.15,61.26 L30.16,67.12 L43.47,67.12 L43.77,66.97 L65.83,44.99 L75.48,44.99 L79.17,48.52 L79.32,48.87 L79.32,59.10 L79.17,59.44 L75.48,62.97 L65.83,62.97 L58.94,56.17 L58.49,56.05 L56.05,58.49 L56.13,58.90 L64.19,66.97 L64.49,67.12 L77.80,67.12 L83.81,61.26 L83.96,60.92 L83.96,47.04 L83.81,46.70 L77.80,40.84 L64.49,40.84 L64.19,41.00 L42.14,62.97 L32.48,62.97 L28.79,59.44 L28.64,59.10 L28.64,48.87 L28.79,48.52 L32.48,44.99 L42.14,44.99 L49.06,51.83 L49.48,51.91 L51.91,49.48 L51.83,49.06 L43.77,41.00 L43.47,40.84 L30.16,40.84 L24.15,46.70 Z" />
 </vector>
