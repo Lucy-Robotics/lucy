@@ -27,7 +27,7 @@ actuators:
     virtual_pin: 0
     physical_pin: 1
     servo_type: '300'
-    motor: sts3215/12v_345
+    model: sts3215/12v_345
     offset: 3.14159
     direction: 1
     scale: 1
@@ -69,7 +69,7 @@ fakeRos.callOnConnection = (call: FakeCall) => {
             result: true,
             values: {
                 success: true, message: '', config_yaml: SO101_YAML, config_name: 'default', robot_package: 'so_arm101_urdf',
-                motors_yaml: 'sts3215/12v_345:\n  min_volts: 6.0\n',
+                actuator_models_yaml: 'sts3215/12v_345:\n  min_volts: 6.0\n',
             },
         }));
     }

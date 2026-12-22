@@ -28,11 +28,26 @@ impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
         state: &mut [State],
     ) -> Result<(), FeetechBusError> {
         const REG_PRESENT_VOLTAGE: u8 = 0x3E;
-        // A servo that lost its supply stops answering: it must not keep its last voltage
-        state.iter_mut().for_each(|s| s.voltage = 0.0);
-        self.read_byte_register(bus, state, REG_PRESENT_VOLTAGE, |state, raw| {
+        let mut last = [0.0; N];
+        for (last, state) in last.iter_mut().zip(state.iter_mut()) {
+            *last = core::mem::replace(&mut state.voltage, 0.0);
+        }
+        let result = self.read_byte_register(bus, state, REG_PRESENT_VOLTAGE, |state, raw| {
             state.voltage = raw as f32 / 10.0
-        })
+        });
+        // A servo without supply stops answering, but one lost reply must not drop a moving arm.
+        for ((state, last), missed) in state
+            .iter_mut()
+            .zip(last)
+            .zip(&mut self.last_voltage_read_failed)
+        {
+            let silent = state.voltage == 0.0;
+            if silent && !*missed {
+                state.voltage = last;
+            }
+            *missed = silent;
+        }
+        result
     }
 
     fn read_byte_register(

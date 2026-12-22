@@ -7,7 +7,7 @@ import zlib
 
 from ament_index_python.packages import get_package_share_directory
 from lucy_calibration.store import ConfigStore
-from lucy_config_generator.motors import motors_used
+from lucy_config_generator.actuators import actuator_models_used
 from lucy_config_generator.sim_meshes import description_path
 from lucy_msgs.srv import ActivateConfig
 from lucy_msgs.srv import DeleteConfig
@@ -88,8 +88,8 @@ class ConfigServicesNode(Node):
             res.robot_package = self._robot_package
             res.flashed_config_name = self._store.get_flashed_name()
             res.flashed_at = self._store.get_flashed_at()
-            res.motors_yaml = yaml.safe_dump(
-                motors_used(parse_yaml_text(res.config_yaml)), sort_keys=False
+            res.actuator_models_yaml = yaml.safe_dump(
+                actuator_models_used(parse_yaml_text(res.config_yaml)), sort_keys=False
             )
             res.success = True
             res.message = "ok"

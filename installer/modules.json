@@ -150,7 +150,9 @@
       ],
       "when": {},
       "default": false,
-      "packages": [],
+      "packages": [
+        "lucy_feetech"
+      ],
       "panel": false,
       "pixi_feature": false,
       "e2e": null

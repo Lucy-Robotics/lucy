@@ -12,6 +12,7 @@ from lucy_control_supervisor import bridge_process
 from lucy_control_supervisor.bridges import bridge_executable
 from lucy_control_supervisor.bridges import BRIDGE_EXECUTABLES
 from lucy_control_supervisor.bridges import bridge_processes
+from lucy_control_supervisor.bridges import require_actuator_drivers
 from lucy_control_supervisor.stack_config import _StackConfig
 
 
@@ -51,6 +52,7 @@ class BridgeLauncher:
             )
             return
         try:
+            require_actuator_drivers(cfg.hardware_yaml)
             executable = bridge_executable(bridge)
         except LookupError as exc:
             log.error(str(exc))

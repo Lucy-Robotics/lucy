@@ -5,9 +5,11 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 import hashlib
 import json
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -21,12 +23,37 @@ META_KEY = "meta"
 
 def definition_hash(text: str) -> str:
     data = yaml.safe_load(text)
+    for actuator in _actuators(data):
+        actuator.pop("model", None)
     canonical = json.dumps(data, sort_keys=True, default=str)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:16]
 
 
 def seeded_text(robot_package: str, text: str) -> str:
     return _stamped(text, robot_package, definition_hash(text))
+
+
+def _actuators(data: Any) -> list[dict[str, Any]]:
+    rows = data.get("actuators") if isinstance(data, dict) else None
+    return [row for row in rows or [] if isinstance(row, dict)]
+
+
+@lru_cache(maxsize=8)
+def with_actuator_models_of(definition_text: str, text: str) -> str:
+    try:
+        definition, data = yaml.safe_load(definition_text), yaml.safe_load(text)
+    except yaml.YAMLError:
+        return text
+    actuator_models = {
+        row.get("id"): row.get("model") for row in _actuators(definition)
+    }
+    changed = False
+    for actuator in _actuators(data):
+        actuator_model = actuator_models.get(actuator.get("id"))
+        if actuator_model and actuator.get("model") != actuator_model:
+            actuator["model"] = actuator_model
+            changed = True
+    return yaml.safe_dump(data, sort_keys=False) if changed else text
 
 
 def _stamped(text: str, robot_package: str, definition_id: str) -> str:
@@ -44,7 +71,7 @@ def generation_source(config_dir: Path, package_root: Path, robot_package: str) 
         stamped = read_root_block(active_text, DEFINITION_KEY).get("hash")
         text = definition.read_text(encoding="utf-8")
         if stamped == definition_hash(text):
-            return active_text
+            return with_actuator_models_of(text, active_text)
         return seeded_text(robot_package, text)
     if definition.is_file():
         return seeded_text(robot_package, definition.read_text(encoding="utf-8"))
