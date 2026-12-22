@@ -662,6 +662,45 @@
       "api": {}
     },
     {
+      "id": "robocar_urdf",
+      "name": "robocar_urdf",
+      "description": "Traxxas Slash 4x4 robocar description for Lucy (no Lucy-driven actuators).",
+      "module_type": "robot",
+      "requires": [
+        "core",
+        "teleop_gamepad",
+        "video_stream"
+      ],
+      "when": {
+        "hardware": [
+          "host"
+        ]
+      },
+      "default": false,
+      "packages": [
+        "robocar_urdf"
+      ],
+      "panel": false,
+      "pixi_feature": true,
+      "e2e": null,
+      "api": {
+        "topic": [
+          {
+            "control": false,
+            "name": "/odom",
+            "type": "nav_msgs/msg/Odometry",
+            "access": "subscribe"
+          },
+          {
+            "control": false,
+            "name": "/battery",
+            "type": "sensor_msgs/msg/BatteryState",
+            "access": "subscribe"
+          }
+        ]
+      }
+    },
+    {
       "id": "so_arm101_urdf",
       "name": "so_arm101_urdf",
       "description": "SO-ARM101 6-DOF follower arm description and sim/visualization launches (URDF, Gazebo, RViz, ros2_control).",
@@ -709,7 +748,8 @@
         "cli",
         "ros_gui",
         "teleop_gamepad",
-        "video_stream"
+        "video_stream",
+        "robocar_urdf"
       ]
     }
   ],
@@ -748,6 +788,7 @@
       "video_stream",
       "inmoov_i2_urdf",
       "inmoov_urdf",
+      "robocar_urdf",
       "so_arm101_urdf"
     ]
   }
