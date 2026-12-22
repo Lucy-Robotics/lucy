@@ -1,9 +1,9 @@
 """
 Robot package selection for the web panel.
 
-Publishes the active and installed robot packages, asks the Lucy launcher
-to restart the stack on another one, exactly like ticking it in the TUI, and
-relays the launcher's core readiness stage.
+Publishes the active, installed and supported robot packages, asks the Lucy
+launcher to restart the stack on another one, exactly like ticking it in the
+TUI, and relays the launcher's core readiness stage.
 """
 
 from __future__ import annotations
@@ -50,6 +50,18 @@ def installed_robot_packages() -> list[str]:
     return sorted(found)
 
 
+def supported_robot_modules() -> list[str]:
+    root = os.environ.get("PIXI_PROJECT_ROOT")
+    if not root:
+        return []
+    catalog = Path(root) / "installer" / "modules.json"
+    try:
+        modules = json.loads(catalog.read_text(encoding="utf-8"))["modules"]
+        return [m["id"] for m in modules if m.get("module_type") == "robot"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+
+
 def _launcher_file(env: str, name: str) -> Path:
     override = os.environ.get(env)
     if override:
@@ -71,16 +83,21 @@ def stack_status_file() -> Path:
 class RobotSelectNode(Node):
     """Expose the robot list and forward a selection to the launcher."""
 
-    def __init__(self, available: list[str] | None = None) -> None:
+    def __init__(
+        self, available: list[str] | None = None, supported: list[str] | None = None
+    ) -> None:
         super().__init__("lucy_robot_select")
         self.declare_parameter("robot_package", "")
         self._active = str(self.get_parameter("robot_package").value)
         self._available = installed_robot_packages() if available is None else available
         self._robots_pub = self.create_publisher(String, ROBOTS_TOPIC, _LATCHED_QOS)
         self.create_subscription(String, SELECT_TOPIC, self._on_select, 10)
-        self._robots_msg = String(
-            data=json.dumps({"active": self._active, "available": self._available})
-        )
+        robots = {
+            "active": self._active,
+            "available": self._available,
+            "supported": supported_robot_modules() if supported is None else supported,
+        }
+        self._robots_msg = String(data=json.dumps(robots))
         self._robots_pub.publish(self._robots_msg)
         self._status_pub = self.create_publisher(
             String, STACK_STATUS_TOPIC, _LATCHED_QOS

@@ -2,6 +2,7 @@ import json
 import os
 
 from lucy_config_pipeline.ros.robot_select_node import RobotSelectNode
+from lucy_config_pipeline.ros.robot_select_node import supported_robot_modules
 import pytest
 import rclpy
 from std_msgs.msg import String
@@ -76,3 +77,34 @@ def test_a_stack_status_file_left_by_a_dead_launcher_is_not_relayed(node, tmp_pa
     os.utime(path, (old, old))
     node._republish()
     assert status == []
+
+
+def test_supported_robots_come_from_the_catalog(tmp_path, monkeypatch):
+    (tmp_path / "installer").mkdir()
+    modules = [
+        {"id": "core", "module_type": "core"},
+        {"id": "inmoov_urdf", "module_type": "robot"},
+        {"id": "so_arm101_urdf", "module_type": "robot"},
+    ]
+    (tmp_path / "installer" / "modules.json").write_text(
+        json.dumps({"modules": modules})
+    )
+    monkeypatch.setenv("PIXI_PROJECT_ROOT", str(tmp_path))
+    assert supported_robot_modules() == ["inmoov_urdf", "so_arm101_urdf"]
+
+
+def test_no_catalog_means_no_supported_robot(tmp_path, monkeypatch):
+    monkeypatch.setenv("PIXI_PROJECT_ROOT", str(tmp_path))
+    assert supported_robot_modules() == []
+    monkeypatch.delenv("PIXI_PROJECT_ROOT")
+    assert supported_robot_modules() == []
+
+
+def test_supported_robots_are_published_beside_the_installed_ones(tmp_path):
+    rclpy.init()
+    n = RobotSelectNode(available=["marty_urdf"], supported=["inmoov_urdf"])
+    robots = json.loads(n._robots_msg.data)
+    n.destroy_node()
+    rclpy.shutdown()
+    assert robots["available"] == ["marty_urdf"]
+    assert robots["supported"] == ["inmoov_urdf"]
