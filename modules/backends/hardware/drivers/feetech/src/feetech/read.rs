@@ -36,7 +36,11 @@ impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
             state.voltage = raw as f32 / 10.0
         });
         // A servo without supply stops answering, but one lost reply must not drop a moving arm.
-        for ((state, last), missed) in state.iter_mut().zip(last).zip(&mut self.last_voltage_read_failed) {
+        for ((state, last), missed) in state
+            .iter_mut()
+            .zip(last)
+            .zip(&mut self.last_voltage_read_failed)
+        {
             let silent = state.voltage == 0.0;
             if silent && !*missed {
                 state.voltage = last;
