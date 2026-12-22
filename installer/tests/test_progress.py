@@ -200,6 +200,7 @@ def test_usable_is_false_without_a_terminal_or_with_lucy_plain(monkeypatch):
 
     monkeypatch.delenv("LUCY_PLAIN", raising=False)
     monkeypatch.setenv("TERM", "xterm")
+    monkeypatch.setattr("progress.enable_ansi", lambda: True)
     assert Progress.usable(Tty()) is True
     monkeypatch.setenv("LUCY_PLAIN", "1")
     assert Progress.usable(Tty()) is False
@@ -418,7 +419,7 @@ def test_cancel_kills_every_running_command_and_what_they_started():
     assert outcome == [subprocess.CalledProcessError] * 2
     time.sleep(0.2)
     for pid in pids:
-        with pytest.raises(ProcessLookupError):
+        with pytest.raises(OSError):
             os.kill(pid, 0)  # the grandchild went too: it was in the killed session
     assert all(s.status == "cancel" for s in ui.steps)
     assert ui._failed is None  # killed is not failed

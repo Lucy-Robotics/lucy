@@ -372,7 +372,7 @@ class Progress:
             return subprocess.run(command, cwd=cwd, check=False).returncode
 
     def _captured(self, command: list[str], cwd: Optional[str], step: Step) -> int:
-        env = {**os.environ, "PYTHONUNBUFFERED": "1"}
+        env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
         # Its own session: nothing it spawns is left behind by cancel(), and Ctrl-C reaches only us.
         # Nothing it runs can ask a question anyway, its output is not on the screen.
         group = {"start_new_session": True} if sys.platform != "win32" else {}
