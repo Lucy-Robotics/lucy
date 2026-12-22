@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import ROSLIB from 'roslib';
 
-const { RosBridgeService } = await import('../src/Services/ros/ros.service.ts');
+const { RosService } = await import('../src/Services/ros/ros.service.ts');
 const { CORE_STAGES, panelProgress, parseStackStatus } = await import('../src/Utils/stackStatus.ts');
 const { useStackStatus } = await import('../src/hooks/useStackStatus.ts');
 const { StackProgress } = await import('../src/Components/ControlPage/StackProgress.tsx');
@@ -38,7 +38,7 @@ for (const [bad, why] of [
 const longer = panelProgress({ robot: 'r', status: 'loading', ready: false, index: 4, total: 10, label: 'Starting config services' }, true);
 assert.deepEqual(longer.titles.slice(-2), ['Stage 9', 'Stage 10'], 'stages the panel cannot name are listed by number');
 
-const bridge = RosBridgeService.getInstance();
+const bridge = RosService.getInstance();
 bridge.ros = null;
 const withoutRos = await renderHook(() => useStackStatus(true), undefined);
 assert.equal(withoutRos.result.current, null, 'a connected flag without a ROS socket reads no status');

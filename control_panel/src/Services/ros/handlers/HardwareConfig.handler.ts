@@ -21,12 +21,12 @@ import type {
     ListConfigsResponse,
     SaveConfigResponse,
 } from '../../../Constants/hardwareConfigTypes.ts';
-import { RosBridgeService } from '../ros.service.ts';
+import { RosService } from '../ros.service.ts';
 
 const SERVICE_TIMEOUT_MS = 45_000;
 
 function getRos(): ROSLIB.Ros | null {
-    return RosBridgeService.getInstance().rosConnection;
+    return RosService.getInstance().rosConnection;
 }
 
 function callService<TReq extends Record<string, unknown>, TRes>(
@@ -54,7 +54,7 @@ function callService<TReq extends Record<string, unknown>, TRes>(
                 window.clearTimeout(timer);
                 resolve(result);
             },
-            // Without this callback roslib drops rosbridge's failure message,
+            // Without this callback roslib drops the bridge's failure message,
             // so the promise hangs until the timeout above misreports it.
             (error: string) => {
                 window.clearTimeout(timer);

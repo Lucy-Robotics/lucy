@@ -7,7 +7,7 @@ import ROSLIB from 'roslib';
 import { interfaceValuesByJoint, type DynamicJointState } from '../../../Utils/dynamicJointState.utils.ts';
 import { loadsByJoint } from '../../../Utils/jointEffort.utils.ts';
 import { createTemperatureMedian, temperaturesByJoint } from '../../../Utils/jointTemperature.utils.ts';
-import { RosBridgeService } from '../ros.service.ts';
+import { RosService } from '../ros.service.ts';
 import { whileHardware } from '../whileHardware.ts';
 
 type JointReadings = Map<string, number>;
@@ -16,7 +16,7 @@ function subscribeToDynamicJointStates<T>(
   read: (state: DynamicJointState) => T,
   callback: (readings: T) => void,
 ): () => void {
-  const ros = RosBridgeService.getInstance().rosConnection;
+  const ros = RosService.getInstance().rosConnection;
   if (!ros) return () => { };
 
   return whileHardware(() => {

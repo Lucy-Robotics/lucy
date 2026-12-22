@@ -436,6 +436,21 @@ async fn a_throttled_or_unsubscribed_client_gets_only_what_it_asked_for(
     nothing_more_arrives(&mut throttled).await;
 }
 
+async fn open_sockets_are_counted_until_they_close(url: &str, link: &RobotLink) {
+    let mut sockets = link.sockets.subscribe();
+    let before = *sockets.borrow_and_update();
+    let socket = connect(url).await;
+    timeout(WAIT, sockets.wait_for(|open| *open == before + 1))
+        .await
+        .expect("the open socket was not counted")
+        .unwrap();
+    drop(socket);
+    timeout(WAIT, sockets.wait_for(|open| *open == before))
+        .await
+        .expect("the closed socket is still counted")
+        .unwrap();
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn the_bridge_opens_the_declared_topics_and_gates_motion() {
     let mut robot = spawn_fake_robot(PREFIX);
@@ -450,6 +465,7 @@ async fn the_bridge_opens_the_declared_topics_and_gates_motion() {
     a_topic_with_a_volatile_publisher_still_reaches_the_client(&url, &robot).await;
     a_throttled_or_unsubscribed_client_gets_only_what_it_asked_for(&url, &robot).await;
     a_motion_topic_takes_messages_only_from_the_client_in_control(&url, &link, &mut robot).await;
+    open_sockets_are_counted_until_they_close(&url, &link).await;
     api.stop().await;
     robot.node.stop().await;
 }

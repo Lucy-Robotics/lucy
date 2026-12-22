@@ -118,7 +118,7 @@ class ControlSupervisorNode(
             self._on_restart,
             callback_group=self._service_group,
         )
-        # Latched publisher so any late subscriber (e.g. the LCP after rosbridge reconnects)
+        # Latched publisher so any late subscriber (e.g. the LCP after the web bridge reconnects)
         # immediately sees whether Gazebo is part of the current launch.
         latched_qos = QoSProfile(
             depth=1,

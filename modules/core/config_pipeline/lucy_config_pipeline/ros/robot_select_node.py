@@ -88,7 +88,7 @@ class RobotSelectNode(Node):
         self.create_timer(STATUS_POLL_S, self._republish)
 
     def _republish(self) -> None:
-        # rosbridge subscribes VOLATILE when it cannot see this publisher yet
+        # The web bridge subscribes VOLATILE when it cannot see this publisher yet
         self._robots_pub.publish(self._robots_msg)
         path = stack_status_file()
         try:

@@ -211,7 +211,7 @@ class ConfigServicesNode(Node):
                 res.encoding = ""
                 res.data = ""
                 return res
-            # COLLADA/DAE as UTF-8. Binary STL as zlib+base64 so rosbridge can
+            # COLLADA/DAE as UTF-8. Binary STL as zlib+base64 so the web bridge can
             # carry large meshes in a string field without locale corruption.
             suffix = candidate.suffix.lower()
             if glb is not None:

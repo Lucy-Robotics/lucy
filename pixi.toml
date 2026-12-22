@@ -41,6 +41,8 @@ ros-jazzy-rclpy = ">=7.1.11,<8"
 build = { depends-on = ["ros-build", "panel-build"] }
 # Written before ros-build so its cache sees the current module selection.
 colcon-defaults = "python installer/module_selection.py colcon-defaults"
+# Cargo for lucy_api and the host firmwares, in the Pixi env.
+rust-setup = "python installer/rust_toolchain.py"
 
 [feature.build.target.unix.tasks]
 ros-build = { cmd = "python installer/colcon_prune_stale.py && (colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev || colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev) && bash installer/macos/link_workspace_libs.sh", inputs = ["modules", "build/lucy_colcon_defaults.yaml"], env = { COLCON_DEFAULTS_FILE = "build/lucy_colcon_defaults.yaml" }, depends-on = ["colcon-defaults"] }
@@ -139,7 +141,6 @@ env = { GZ_SIM_SYSTEM_PLUGIN_PATH = "%CONDA_PREFIX%/Library/bin", RMW_IMPLEMENTA
 ros2-distro-mutex = ">=0.21,<0.22"
 ros-jazzy-ros-core = "*"
 ros-jazzy-robot-state-publisher = "*"
-ros-jazzy-rosbridge-suite = "*"
 ros-jazzy-ros2-control = "*"
 ros-jazzy-joint-trajectory-controller = "*"
 ros-jazzy-joint-state-broadcaster = "*"
@@ -162,6 +163,10 @@ ros-jazzy-rmw-cyclonedds-cpp = "*"
 lld = "*"
 ros-jazzy-rmw-cyclonedds-cpp = "*"
 
+[feature.core.target.linux.dependencies]
+# bindgen, which r2r (lucy_api) runs, loads libclang.so.
+libclang13 = "*"
+
 [feature.core.target.osx-arm64.activation]
 env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFLAGS", CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER = "$PIXI_PROJECT_ROOT/installer/macos/lld_cc.sh" }
 
@@ -170,6 +175,8 @@ env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFL
 
 [feature.core.target.win-64.dependencies]
 libblas = { version = "*", build = "*openblas" }
+# r2r (lucy_api) generates its bindings with bindgen, which loads libclang.dll.
+libclang = "22.*"
 # Stands in for joint_state_broadcaster when no controller publishes /joint_states.
 # joint_state_publisher supplies it from the URDF (viewer only, not driveable).
 ros-jazzy-joint-state-publisher = "*"

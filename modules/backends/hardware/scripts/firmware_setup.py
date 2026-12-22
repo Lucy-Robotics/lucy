@@ -20,12 +20,8 @@ Do not run the whole script as root; sudo is only used for udev/chmod.
 from __future__ import annotations
 
 import os
-import platform
-import shutil
-import stat
 import subprocess
 import sys
-import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(next(p for p in Path(__file__).resolve().parents if (p / "pixi.toml").is_file()) / "installer"))
@@ -34,6 +30,8 @@ from firmware_cargo_env import configure_cargo_homes
 from firmware_cargo_env import is_android
 from firmware_cargo_env import is_windows
 from firmware_cargo_env import require_pixi_env
+from rust_toolchain import install_rustup
+from rust_toolchain import use_minimal_toolchain
 from firmware_log import enable_ansi
 from firmware_log import get_logger
 
@@ -48,93 +46,6 @@ def refuse_if_root() -> None:
         log.error("Do not run firmware-setup as root / with sudo.")
         log.info("   Re-run as your user:  pixi run firmware-setup")
         sys.exit(1)
-
-
-def rustup_init_url() -> str:
-    system = platform.system()
-    machine = platform.machine().lower()
-
-    if system == "Windows":
-        # Always use the official rustup-init.exe bootstrapper.
-        return "https://win.rustup.rs/x86_64"
-
-    if system == "Darwin":
-        triple = "aarch64-apple-darwin" if machine in ("arm64", "aarch64") else "x86_64-apple-darwin"
-    elif system == "Linux":
-        if machine in ("aarch64", "arm64"):
-            triple = "aarch64-unknown-linux-gnu"
-        elif machine in ("x86_64", "amd64"):
-            triple = "x86_64-unknown-linux-gnu"
-        else:
-            raise RuntimeError(f"unsupported Linux arch for rustup-init: {machine}")
-    else:
-        raise RuntimeError(f"unsupported OS for rustup-init: {system}")
-
-    return f"https://static.rust-lang.org/rustup/dist/{triple}/rustup-init"
-
-
-def download(url: str, dest: Path) -> None:
-    log.info(f"Downloading {url} ...")
-    req = urllib.request.Request(url, headers={"User-Agent": "lucy-firmware-setup"})
-    with urllib.request.urlopen(req, timeout=120) as resp, open(dest, "wb") as out:
-        shutil.copyfileobj(resp, out)
-
-
-def install_rustup(cargo_bin: Path) -> None:
-    """Install rustup into CARGO_HOME / RUSTUP_HOME (already set)."""
-    if shutil.which("rustup"):
-        log.ok("rustup already installed (Pixi env)")
-        result = subprocess.run(["rustup", "--version"], capture_output=True, text=True)
-        log.info(f"   {result.stdout.strip()}")
-        return
-
-    log.warning("rustup not found in Pixi env - installing automatically...")
-    url = rustup_init_url()
-    if is_windows():
-        init_path = Path.home() / "rustup-init.exe"
-    else:
-        init_path = Path(os.environ["CARGO_HOME"]) / "rustup-init"
-
-    try:
-        download(url, init_path)
-        if not is_windows():
-            init_path.chmod(init_path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-
-        log.info("Running rustup installer (this may take a few minutes)...")
-        subprocess.run(
-            [
-                str(init_path),
-                "-y",
-                "--default-toolchain",
-                "stable",
-                "--profile",
-                "minimal",
-                "--no-modify-path",
-            ],
-            check=True,
-        )
-        log.ok("rustup installed into Pixi env")
-    except Exception as e:
-        log.error(f"Failed to install rustup: {e}")
-        log.info("   Check network access to static.rust-lang.org")
-        sys.exit(1)
-    finally:
-        if init_path.exists():
-            init_path.unlink()
-
-    if not (cargo_bin / ("rustup.exe" if is_windows() else "rustup")).exists():
-        log.error("rustup binary missing after install")
-        sys.exit(1)
-
-
-def use_minimal_toolchain() -> None:
-    # A rustup found on the user's PATH installs the default profile and its 900 MB of docs.
-    for args in (
-        ["set", "profile", "minimal"],
-        ["default", "stable"],
-        ["component", "remove", "rust-docs"],
-    ):
-        subprocess.run(["rustup", *args], check=False, capture_output=True)
 
 
 def install_elf2uf2() -> None:

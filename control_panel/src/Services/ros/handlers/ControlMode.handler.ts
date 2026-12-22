@@ -4,7 +4,7 @@
  */
 
 import ROSLIB from 'roslib';
-import { RosBridgeService } from '../ros.service.ts';
+import { RosService } from '../ros.service.ts';
 import { RobotStream } from '../../api/robotStream.ts';
 
 const HEARTBEAT_TOPIC = '/lucy/client_heartbeat';
@@ -46,7 +46,7 @@ export class ControlModeHandler {
 
   private constructor() {
     window.addEventListener('pagehide', this.sayGoodbye);
-    this.unsubscribeStatus = RosBridgeService.getInstance().onStatusChange((status) => {
+    this.unsubscribeStatus = RosService.getInstance().onStatusChange((status) => {
       if (status === 'connected') {
         this.init();
       } else if (status === 'disconnected') {
@@ -62,7 +62,7 @@ export class ControlModeHandler {
       }
     });
 
-    if (RosBridgeService.getInstance().isConnected) {
+    if (RosService.getInstance().isConnected) {
       this.init();
     }
   }
@@ -79,7 +79,7 @@ export class ControlModeHandler {
   }
 
   private init() {
-    const ros = RosBridgeService.getInstance().rosConnection;
+    const ros = RosService.getInstance().rosConnection;
     if (!ros) return;
 
     this.teardown();
@@ -194,7 +194,7 @@ export class ControlModeHandler {
       });
       return;
     }
-    const ros = RosBridgeService.getInstance().rosConnection;
+    const ros = RosService.getInstance().rosConnection;
     if (!ros) return;
     const service = new ROSLIB.Service({
       ros,

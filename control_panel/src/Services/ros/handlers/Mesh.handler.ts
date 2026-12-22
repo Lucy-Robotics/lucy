@@ -4,7 +4,7 @@
  */
 
 import ROSLIB from 'roslib';
-import { RosBridgeService } from '../ros.service.ts';
+import { RosService } from '../ros.service.ts';
 import type { MeshQuality } from '../../../Constants/meshQuality.ts';
 import { fetchApiMesh } from '../../api/meshes.ts';
 
@@ -19,10 +19,10 @@ import { fetchApiMesh } from '../../api/meshes.ts';
  */
 const MESH_SERVICE_NAME = '/mesh/get';
 const MESH_SERVICE_TYPE = 'lucy_msgs/srv/GetMesh';
-/** Client-side wait; must stay ≥ rosbridge `default_call_service_timeout`. */
+/** Client-side wait; must stay above each per-attempt bridge timeout below. */
 const MESH_SERVICE_TIMEOUT_MS = 60_000;
-/** Passed to rosbridge per attempt: a reply lost in DDS is retried after 3 s, then slow servers get 10 s. */
-const MESH_SERVICE_ROSBRIDGE_TIMEOUTS_S = [3.0, 10.0, 10.0];
+/** Passed to the bridge per attempt: a reply lost in DDS is retried after 3 s, then slow servers get 10 s. */
+const MESH_SERVICE_TIMEOUTS_S = [3.0, 10.0, 10.0];
 
 export type MeshEncoding = 'utf8' | 'zlib_base64' | 'glb' | 'zlib' | string;
 
@@ -50,7 +50,7 @@ type RosServiceResponseMessage = {
     } | string;
 };
 
-/** Turn rosbridge failedCallback payloads (string | object) into readable text. */
+/** Turn the bridge's failedCallback payloads (string | object) into readable text. */
 function formatRosServiceError(error: unknown): string {
     if (typeof error === 'string') return error;
     if (error instanceof Error) return error.message;
@@ -84,16 +84,16 @@ export class MeshHandler {
                     MeshHandler.serverTakesQuality = false;
                     continue;
                 }
-                if (attempt >= MESH_SERVICE_ROSBRIDGE_TIMEOUTS_S.length) throw e;
+                if (attempt >= MESH_SERVICE_TIMEOUTS_S.length) throw e;
             }
         }
     }
 
     private static request(path: string, quality: MeshQuality | undefined, attempt: number): Promise<MeshPayload> {
-        const ros = RosBridgeService.getInstance().rosConnection as RosWithEmitter | null;
+        const ros = RosService.getInstance().rosConnection as RosWithEmitter | null;
         if (!ros) return Promise.reject(new Error('ROS bridge is not connected.'));
 
-        // Build the call ourselves so we can set rosbridge `timeout` — roslib's
+        // Build the call ourselves so we can set the bridge `timeout`: roslib's
         // Service.callService does not expose that field.
         const callId = `call_service:${MESH_SERVICE_NAME}:${++ros.idCounter}`;
 
@@ -136,7 +136,7 @@ export class MeshHandler {
                 service: MESH_SERVICE_NAME,
                 type: MESH_SERVICE_TYPE,
                 args: quality ? { path, quality } : { path },
-                timeout: MESH_SERVICE_ROSBRIDGE_TIMEOUTS_S[attempt - 1],
+                timeout: MESH_SERVICE_TIMEOUTS_S[attempt - 1],
             });
         });
     }

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { RosBridgeService } from './ros/ros.service';
+import { RosService } from './ros/ros.service';
 import { Diagnostics, type StageStatus } from './diagnostics.service';
 
 /** Fallback publisher used on platforms where ros2_control cannot run. */
@@ -17,7 +17,7 @@ const JOINT_STATE_FALLBACK = 'joint_state_publisher';
  * robot. Checking for controller_manager is what tells the two apart.
  */
 async function probeController(): Promise<{ status: StageStatus; detail: string }> {
-    const ros = RosBridgeService.getInstance();
+    const ros = RosService.getInstance();
     const [nodes, publishers] = await Promise.all([
         ros.getNodes(),
         ros.getPublishers('/joint_states'),
@@ -42,11 +42,11 @@ async function probeController(): Promise<{ status: StageStatus; detail: string 
     };
 }
 
-/** Asks rosapi who publishes /joint_states: is rosbridge attached to a live robot? */
+/** Asks rosapi who publishes /joint_states: is the bridge attached to a live robot? */
 export async function probeConnection(): Promise<void> {
     Diagnostics.record('connection', 'rosapi', 'pending', 'asking rosapi...');
     try {
-        const publishers = await RosBridgeService.getInstance().getPublishers('/joint_states');
+        const publishers = await RosService.getInstance().getPublishers('/joint_states');
         Diagnostics.record(
             'connection',
             'rosapi',

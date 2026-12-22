@@ -91,7 +91,7 @@ JointStateHandler.cleanup();
 ## Data flow
 
 ```
-RosBridgeService (status: 'connected')
+RosService (status: 'connected')
   → initializeTopics()     creates one ROSLIB.Topic per controller
   → subscribeClock()       subscribes to /clock
 
@@ -110,7 +110,7 @@ publishJointStates(joints)
 | Import | Role |
 |---|---|
 | `ROSLIB` | WebSocket/topic primitives |
-| `RosBridgeService` | Provides the active `ros` connection and status events |
+| `RosService` | Provides the active `ros` connection and status events |
 | `ControllerJointConfig` (type) | Controller topic + joint names + category (from `rosConfig.ts`) |
 | `JointControlState` | Joint value shape from `robotTypes.ts` |
 

@@ -37,7 +37,7 @@ actuators:${actuator('rotation', 'Rotation', 0)}${actuator('pitch', 'Pitch', 1)}
 
 type FakeCall = { op: string; id?: string; topic?: string; service?: string; msg?: Record<string, unknown> };
 
-const { RosBridgeService } = await import('../src/Services/ros/ros.service.ts');
+const { RosService } = await import('../src/Services/ros/ros.service.ts');
 const { ControlModeHandler } = await import('../src/Services/ros/handlers/ControlMode.handler.ts');
 const calls: FakeCall[] = [];
 const fakeRos = new ROSLIB.Ros({});
@@ -58,7 +58,7 @@ fakeRos.callOnConnection = (call: FakeCall) => {
         }));
     }
 };
-const bridge = RosBridgeService.getInstance();
+const bridge = RosService.getInstance();
 bridge.ros = fakeRos;
 (bridge as unknown as { setConnectionStatus(status: string): void }).setConnectionStatus('connected');
 

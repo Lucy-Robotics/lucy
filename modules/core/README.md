@@ -4,7 +4,7 @@ The essential ROS 2 Jazzy packages of Lucy. Each folder is one ament package; th
 
 | Folder | Package | Role |
 |--------|---------|------|
-| [bringup](bringup/) | `lucy_bringup` | Main launch (`lucy.launch.py`) and the web API stack (`web_ros_api.launch.py`: rosbridge and the config pipeline). |
+| [bringup](bringup/) | `lucy_bringup` | Main launch (`lucy.launch.py`) and the web API stack (`web_ros_api.launch.py`: lucy_api and the config pipeline). |
 | [config_pipeline](config_pipeline/) | `lucy_config_pipeline` | Config and mesh services, `ConfigurePipeline` action (validate, generate, build and flash firmware). |
 | [config_generator](config_generator/) | `lucy_config_generator` | Hardware YAML to firmware config, `ros2_control` xacro and `controllers.yaml`. |
 | [calibration](calibration/) | `lucy_calibration` | Config store, seeding, calibration rules and `calibration_node`. |

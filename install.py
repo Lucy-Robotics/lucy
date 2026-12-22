@@ -693,46 +693,6 @@ def ensure_windows_libexec_shims(project_root: Path | str, log: Log = print) -> 
     return created
 
 
-ROSBRIDGE_SIGNAL_ORIGINAL = """    for sig in (signal.SIGINT, signal.SIGTERM):
-        loop.add_signal_handler(sig, handle_signal)
-"""
-
-ROSBRIDGE_SIGNAL_PATCHED = """    for sig in (signal.SIGINT, signal.SIGTERM):
-        try:
-            loop.add_signal_handler(sig, handle_signal)
-        except NotImplementedError:
-            # Windows asyncio has no add_signal_handler; fall back to signal.signal.
-            signal.signal(sig, lambda *_: loop.call_soon_threadsafe(handle_signal))
-"""
-
-
-def patch_windows_rosbridge_signals(project_root: Path | str, log: Log = print) -> list[str]:
-    """Stop rosbridge crashing on startup under Windows.
-
-    rosbridge_suite 2.6.0 calls loop.add_signal_handler(), unimplemented on
-    Windows, just after binding the socket: the port opens but nothing ever
-    answers. Upstream bug; drop this once it ships a fix.
-    """
-    if sys.platform != "win32":
-        return []
-
-    patched = []
-    for env_dir in sorted((Path(project_root) / ".pixi" / "envs").glob("*")):
-        script = env_dir / "Library" / "lib" / "rosbridge_server" / "rosbridge_websocket"
-        if not script.is_file():
-            continue
-        source = script.read_text(encoding="utf-8")
-        if ROSBRIDGE_SIGNAL_ORIGINAL not in source:
-            continue
-        write_text_unlinked(script, source.replace(ROSBRIDGE_SIGNAL_ORIGINAL, ROSBRIDGE_SIGNAL_PATCHED))
-        patched.append(str(script))
-
-    if patched:
-        log("Windows: guarded rosbridge's asyncio signal handlers "
-            "(upstream rosbridge_suite crashes on Windows without this)")
-    return patched
-
-
 RPYUTILS_DLL_ORIGINAL = "@contextmanager\ndef add_dll_directories_from_env(env_name: str):\n"
 RPYUTILS_DLL_UNLOCKED = "@contextmanager\ndef _add_dll_directories_from_env_unlocked(env_name: str):\n"
 RPYUTILS_DLL_LOCKED = """
@@ -752,9 +712,9 @@ def add_dll_directories_from_env(env_name: str):
 def patch_windows_rpyutils_dll_lock(project_root: Path | str, log: Log = print) -> list[str]:
     """Stop concurrent ROS type imports failing with WinError 206 under Windows.
 
-    rosbridge serves calls on threads; each first import of a type adds every
-    PATH directory to the DLL search list, and a few at once overflow it, so
-    the import fails and every later call of that type retries it.
+    Python nodes serving calls on threads import types concurrently; each first
+    import adds every PATH directory to the DLL search list, and a few at once
+    overflow it, so the import fails and every later call of that type retries it.
     """
     if sys.platform != "win32":
         return []
@@ -788,7 +748,6 @@ def pixi_install(
     log(f"Pixi install (RoboStack Jazzy, environment {env}) ...")
     pixi_run(project_root, ["install"], run_command, env)
     ensure_windows_libexec_shims(project_root, log)
-    patch_windows_rosbridge_signals(project_root, log)
     patch_windows_rpyutils_dll_lock(project_root, log)
 
 
@@ -840,9 +799,11 @@ def build_workspace(
     cat = module_selection.catalog()
     env = module_selection.environment(module_selection.module_ids(cat) if modules is None else modules, cat)
     ensure_macos_linker(project_root, run_command, log, env)
-    # colcon builds the Rust firmwares too, so cargo must exist first.
+    # colcon builds lucy_api and the Rust firmwares, so cargo must exist first.
     if modules is None or "hardware" in modules:
         setup_firmware_toolchain(project_root, run_command, log, env)
+    else:
+        setup_rust_toolchain(project_root, run_command, log, env)
     selected = module_selection.module_ids(cat) if modules is None else modules
     removed = module_selection.prune_unselected(project_root, selected, cat)
     if removed:
@@ -870,6 +831,14 @@ def warm_up_macos_first_launch(
     log("Warming up the first launch (macOS checks every new library once) ...")
     run_command(pixi_command(["run", "python", "installer/macos/warm_up.py"], env),
                 check=False, cwd=str(project_root))
+
+
+def setup_rust_toolchain(
+    project_root: Path | str, run_command: Callable = default_run_command, log: Log = print,
+    env: str = "full",
+) -> None:
+    log("Rust toolchain (pixi run rust-setup) ...")
+    pixi_run(project_root, ["run", "rust-setup"], run_command, env)
 
 
 def setup_firmware_toolchain(

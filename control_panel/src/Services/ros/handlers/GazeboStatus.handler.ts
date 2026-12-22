@@ -4,7 +4,7 @@
  */
 
 import ROSLIB from 'roslib';
-import { RosBridgeService } from '../ros.service.ts';
+import { RosService } from '../ros.service.ts';
 
 /**
  * Subscribes to the latched `/lucy/gazebo_running` topic published by
@@ -27,7 +27,7 @@ export class GazeboStatusHandler {
     private _value: boolean | null = null;
 
     private constructor() {
-        this.unsubscribeStatus = RosBridgeService.getInstance().onStatusChange((status) => {
+        this.unsubscribeStatus = RosService.getInstance().onStatusChange((status) => {
             if (status === 'connected') {
                 this.initTopic();
             } else if (status === 'disconnected') {
@@ -36,7 +36,7 @@ export class GazeboStatusHandler {
                 this.setValue(null);
             }
         });
-        if (RosBridgeService.getInstance().isConnected) {
+        if (RosService.getInstance().isConnected) {
             this.initTopic();
         }
     }
@@ -67,7 +67,7 @@ export class GazeboStatusHandler {
     }
 
     private initTopic() {
-        const ros = RosBridgeService.getInstance().rosConnection;
+        const ros = RosService.getInstance().rosConnection;
         if (!ros) return;
         this.topic?.unsubscribe();
         this.topic = new ROSLIB.Topic({

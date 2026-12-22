@@ -34,7 +34,6 @@ function addonPackages(): Plugin {
 
 const SELECTION = fileURLToPath(new URL("../.lucy/installed.json", import.meta.url));
 const MODULE_GLOB = "modules/addons/*/panel/index.tsx";
-const LUCY_API_PORT_OFFSET = 90;
 
 /** Modules whose panel to build: LUCY_PANEL_MODULES (comma list), else the modules install.py saved, else all. */
 export function selectedModules(env: Record<string, string | undefined>): string[] | undefined {
@@ -89,8 +88,7 @@ export default defineConfig(({ mode }) => {
     ? env.VITE_ALLOWED_HOST.split(",").map((h) => h.trim()).filter(Boolean)
     : undefined;
   const port = parseInt(env.VITE_PORT || "4004");
-  const rosbridgePort = env.PORT_ROSBRIDGE || process.env.PORT_ROSBRIDGE || "9090";
-  const apiPort = env.LUCY_API_PORT || process.env.LUCY_API_PORT || String(Number(rosbridgePort) + LUCY_API_PORT_OFFSET);
+  const apiPort = env.PORT_API || process.env.PORT_API || "9180";
 
   return {
     plugins: [react(), roslibGlobalThis(), addonPackages(), moduleSelection(selectedModules(env))],
@@ -105,13 +103,6 @@ export default defineConfig(({ mode }) => {
         ? { protocol: "wss", clientPort: port }
         : undefined,
       proxy: {
-        "^/rosbridge": {
-          target: `ws://127.0.0.1:${rosbridgePort}`,
-          ws: true,
-          changeOrigin: true,
-          secure: false,
-          rewrite: (path) => path.replace(/^\/rosbridge/, ""),
-        },
         "^/api/": {
           target: `http://127.0.0.1:${apiPort}`,
           ws: true,
