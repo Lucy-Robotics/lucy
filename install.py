@@ -1254,7 +1254,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     else:
         print(f"Install complete ({', '.join(summary['modules'])}).\n"
               "Other commands: 'lucy list', 'lucy add <module>', 'lucy remove <module>', "
-              "'lucy update', 'lucy doctor'.\n"
+              "'lucy update', 'lucy build', 'lucy doctor'.\n"
               f"\nStart Lucy now: {start_command()}")
     return 0
 

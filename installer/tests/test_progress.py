@@ -116,6 +116,18 @@ def test_a_failing_command_raises_and_close_prints_the_tail_and_the_log_path(tmp
     assert f"Full log: {tmp_path / 'install.log'}" in out
 
 
+def test_a_warning_from_a_successful_step_is_reprinted_whole_at_the_end(tmp_path):
+    ui, screen = make(tmp_path)
+    ui.log("Building ...")
+    warning = "CMake Warning at src/foo/CMakeLists.txt:12 (find_package): " + "x" * 150
+    ui.run_command(py(f"print({warning!r}); print('all good')"))
+    ui.close()
+    out = ANSI_RE.sub("", screen.getvalue())
+    end = out[out.rindex("Warnings and errors:"):]
+    assert f"\n{warning}\n" in end and "all good" not in end
+    assert f"Full log: {tmp_path / 'install.log'}" in end
+
+
 def test_check_false_returns_the_exit_code_without_failing_the_step():
     ui, _ = make()
     ui.log("Optional ...")

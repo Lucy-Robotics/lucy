@@ -107,7 +107,7 @@ No robot needed, Lucy starts on the emulator:
 | `lucy build` | Rebuilds what changed |
 | `lucy doctor` | Checks ROS 2 and the workspace |
 
-`lucy install`, `update`, `add` and `remove` show a progress bar per step and the last four lines of output. The full output goes to `~/.cache/lucy/install.log`. Add `--plain` (or set `LUCY_PLAIN=1`) to print every line instead; that is also what you get in CI and pipes. With the live display, the control panel (yarn) and the ROS build run side by side; set `LUCY_JOBS=1` to run the steps one after the other (default `2`; `--plain`, CI and pipes are always sequential).
+`lucy install`, `update`, `build`, `add` and `remove` show a progress bar per step and the last four lines of output. The full output goes to `~/.cache/lucy/install.log`; at the end, every warning and error line is printed again in full, ready to copy. Add `--plain` (or set `LUCY_PLAIN=1`) to print every line instead; that is also what you get in CI and pipes. With the live display, the control panel (yarn) and the ROS build run side by side; set `LUCY_JOBS=1` to run the steps one after the other (default `2`; `--plain`, CI and pipes are always sequential).
 
 ## Addons
 

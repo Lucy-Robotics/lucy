@@ -47,6 +47,7 @@ FRAME_INTERVAL = 0.05  # seconds between two redraws while output flows
 ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)")
 FRACTION_RE = re.compile(r"^\s*\[(\d+)/(\d+)\]")  # ninja "[42/87] ...", yarn "[1/4] ..."
 PACKAGE_DONE_RE = re.compile(r"^Finished\s+<<<\s+\S+")  # colcon, one per package
+NOTICE_RE = re.compile(r"\b(warning|error)s?\b", re.IGNORECASE)
 LINE_SPLIT_RE = re.compile(rb"[\r\n]+")
 
 UTF8_GLYPHS = {"ok": "✔", "fail": "✘", "cancel": "–", "full": "█", "empty": "░", "bar": "│", "spin": "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏", "cut": "…"}
@@ -229,6 +230,7 @@ class Progress:
         self._closed = False
         self._cancelled = False
         self._processes: set[subprocess.Popen] = set()
+        self._notices: dict[str, None] = {}
         encoding = (getattr(self.stream, "encoding", None) or "").lower().replace("-", "")
         self.glyphs = UTF8_GLYPHS if encoding == "utf8" else ASCII_GLYPHS
         self.colour = not os.environ.get("NO_COLOR")
@@ -306,10 +308,14 @@ class Progress:
             self._draw(force=True)
             self._closed = True
             self._write("\x1b[?25h")
+            if self._notices:
+                self._write("\nWarnings and errors:\n")
+                for line in self._notices:
+                    self._write(f"{line}\n")
             if self._failed is not None:
                 self._write(f"\n{self._paint('31', f'Step failed: {self._failed.label}')}\n")
                 for line in self._failed.tail:
-                    self._write(f"  {line}\n")
+                    self._write(f"{line}\n")
             if self.log_path:
                 self._write(f"Full log: {self.log_path}\n")
             if self._log_file:
@@ -341,6 +347,8 @@ class Progress:
             return
         with self._lock:
             self._record(line, step)
+            if NOTICE_RE.search(line):
+                self._notices[line.strip()] = None
             step.recent.append(line)
             step.tail.append(line)
             match = FRACTION_RE.match(line)
