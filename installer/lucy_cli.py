@@ -64,6 +64,14 @@ def change_modules(add: list[str], remove: list[str], plain: bool = False) -> in
         print(f"lucy: cannot remove {', '.join(kept)}: needed by {', '.join(needed_by) or 'Lucy'}",
               file=sys.stderr)
         return 2
+    if set(wanted) == set(current):
+        if set(new_picks) != set(picks):
+            module_selection.save(ROOT, new_picks, cat)
+        names = add or remove
+        state = "already installed" if add else "not installed"
+        print(f"{', '.join(names)} {'is' if len(names) == 1 else 'are'} {state}, nothing to do."
+              + (" lucy install builds everything again." if add else ""))
+        return 0
     for sign, ids in (("+", [m for m in wanted if m not in current]), ("-", [m for m in current if m not in wanted])):
         if ids:
             print(f"  {sign} {', '.join(ids)}")

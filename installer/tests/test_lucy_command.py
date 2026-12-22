@@ -158,11 +158,32 @@ def test_removing_hardware_drops_the_firmwares_and_drivers_it_brought(clone, cap
     assert "- hardware, host, feetech, serial" in capsys.readouterr().out
 
 
-def test_adding_a_module_already_picked_reinstalls_after_a_failed_install(clone):
+def test_adding_an_installed_module_or_removing_a_missing_one_does_nothing(clone, capsys):
     root, calls = clone
     _select(root, ["teleop_hand"])
     assert lucy_cli.main(["add", "teleop_hand"]) == 0
-    assert calls == [["--modules", "teleop_hand"]]
+    assert lucy_cli.main(["remove", "gazebo", "poses"]) == 0
+    assert not calls
+    out = capsys.readouterr().out
+    assert "teleop_hand is already installed, nothing to do. lucy install builds everything again." in out
+    assert "gazebo, poses are not installed, nothing to do." in out
+    assert lucy_cli.main(["add", "nope"]) == 2 and not calls
+
+
+def test_only_the_modules_that_change_are_installed(clone, capsys):
+    root, calls = clone
+    _select(root, ["teleop_hand"])
+    assert lucy_cli.main(["add", "teleop_hand", "poses"]) == 0
+    assert calls == [["--modules", "teleop_hand,poses"]]
+    assert "  + poses" in capsys.readouterr().out
+
+
+def test_adding_a_module_installed_for_another_saves_the_pick_without_installing(clone):
+    root, calls = clone
+    _select(root, ["hardware", "so_arm101_urdf"])
+    assert lucy_cli.main(["add", "feetech"]) == 0
+    assert not calls
+    assert json.loads((root / ".lucy" / "config.json").read_text())["modules"] == ["hardware", "feetech", "so_arm101_urdf"]
 
 
 def test_a_malformed_config_is_reported_not_overwritten(clone, capsys):
