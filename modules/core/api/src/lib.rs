@@ -8,6 +8,7 @@ pub mod mesh;
 pub mod mesh_route;
 pub mod origin;
 pub mod panel;
+pub mod panel_host;
 pub mod relay;
 pub mod robot;
 #[cfg(feature = "ros")]
