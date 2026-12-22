@@ -3,6 +3,7 @@
 
     lucy                    launch screen (Lucy.py)
     lucy add <module>       pick modules, then install and build what they need
+                            (add --plain to install/update/add/remove for plain line-by-line output)
     lucy remove <module>    unpick modules, then remove what nothing needs any more
     lucy install            install and build this clone's selection (also repairs it)
     lucy update             git pull, then lucy install
@@ -38,11 +39,15 @@ def run(command: list[str], extra_env: dict | None = None) -> int:
         return 127
 
 
+def plain_flag(plain: bool) -> list[str]:
+    return ["--plain"] if plain else []
+
+
 def install_py(*args: str) -> int:
     return run([sys.executable, str(ROOT / "install.py"), *args], INSTALL_ENV)
 
 
-def change_modules(add: list[str], remove: list[str]) -> int:
+def change_modules(add: list[str], remove: list[str], plain: bool = False) -> int:
     """Pick `add`, unpick `remove`, print what that installs and removes, then install."""
     if "core" in remove:
         print("lucy: core is always installed", file=sys.stderr)
@@ -62,7 +67,7 @@ def change_modules(add: list[str], remove: list[str]) -> int:
     for sign, ids in (("+", [m for m in wanted if m not in current]), ("-", [m for m in current if m not in wanted])):
         if ids:
             print(f"  {sign} {', '.join(ids)}")
-    return install_py("--modules", ",".join(new_picks))
+    return install_py("--modules", ",".join(new_picks), *plain_flag(plain))
 
 
 def list_modules() -> int:
@@ -81,23 +86,25 @@ def doctor() -> int:
     return run(["pixi", "run", "-e", env, "doctor"])
 
 
-def update() -> int:
+def update(plain: bool = False) -> int:
     if (ROOT / ".git").exists():
         rc = run(["git", "pull", "--ff-only"])
         if rc != 0:
             return rc
-    return install_py()
+    return install_py(*plain_flag(plain))
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="lucy", description="Lucy robot workspace. Without a command, opens the launch screen.")
     sub = parser.add_subparsers(dest="command")
+    plain_help = "print every line of output instead of the live progress display"
     for name, verb in (("add", "pick"), ("remove", "unpick")):
         p = sub.add_parser(name, help=f"{verb} modules (see `lucy list`), then install")
         p.add_argument("modules", nargs="+", metavar="module")
-    sub.add_parser("install", help="install and build this clone's selection")
-    sub.add_parser("update", help="git pull, then install")
-    sub.add_parser("build", help="rebuild what changed")
+        p.add_argument("--plain", action="store_true", help=plain_help)
+    for name, text in (("install", "install and build this clone's selection"), ("update", "git pull, then install"),
+                       ("build", "rebuild what changed")):
+        sub.add_parser(name, help=text).add_argument("--plain", action="store_true", help=plain_help)
     sub.add_parser("list", help="list the modules")
     sub.add_parser("doctor", help="check ROS 2 and the workspace")
     return parser.parse_args(argv)
@@ -117,15 +124,15 @@ def main(argv: list[str] | None = None) -> int:
 
 def command(args: argparse.Namespace) -> int:
     if args.command == "add":
-        return change_modules(args.modules, [])
+        return change_modules(args.modules, [], args.plain)
     if args.command == "remove":
-        return change_modules([], args.modules)
+        return change_modules([], args.modules, args.plain)
     if args.command == "install":
-        return install_py()
+        return install_py(*plain_flag(args.plain))
     if args.command == "update":
-        return update()
+        return update(args.plain)
     if args.command == "build":
-        return install_py("build-only")
+        return install_py("build-only", *plain_flag(args.plain))
     if args.command == "list":
         return list_modules()
     return doctor()
