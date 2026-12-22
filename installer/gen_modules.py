@@ -35,6 +35,9 @@ TEST_ENVIRONMENTS = {"minimal-e2e": "minimal"}
 ENVIRONMENTS = {"minimal": ["cli"], "default": ["cli", "hardware"]}
 PROFILES = {"minimal": ["so_arm101_urdf"], "default": ["hardware"], "default_inmoov": ["inmoov_urdf", "hardware"]}
 SOLVE_GROUP = "lucy"
+API_FIELDS = {"topic": {"name", "type", "access", "control"}, "service": {"name", "type"},
+              "action": {"name", "type"}, "stream": {"kind", "name", "type"}}
+TOPIC_ACCESS = {"subscribe", "publish", "both"}
 TYPES = {"backends": "backend", "firmwares": "firmware", "drivers": "driver", "addons": "addon", "robots": "robot"}
 
 
@@ -102,8 +105,8 @@ def load_manifests(root: Path) -> list[dict]:
         text = path.read_text(encoding="utf-8")
         data = tomllib.loads(text)
         when = data.get("when", {})
-        if set(data) - {"requires", "when", "pixi", "e2e"} or any(set(t) - {"requires"} for t in when.values()):
-            raise SystemExit(f"{path}: a manifest holds only `requires = [...]`, [when.<module>], [e2e] and [pixi...] tables")
+        if set(data) - {"requires", "when", "pixi", "e2e", "api"} or any(set(t) - {"requires"} for t in when.values()):
+            raise SystemExit(f"{path}: a manifest holds only `requires = [...]`, [when.<module>], [e2e], [api] and [pixi...] tables")
         parent = innermost(folder, folders)
         mine = sorted(d for d, m in owner.items() if m == mid)
         modules.append({
@@ -118,6 +121,7 @@ def load_manifests(root: Path) -> list[dict]:
             "panel": (folder / "panel" / "index.tsx").is_file(),
             "pixi_feature": "pixi" in data,
             "e2e": e2e_entry(root, folder, data.get("e2e")),
+            "api": api_routes(path.relative_to(root).as_posix(), data.get("api", {})),
             "_path": path.relative_to(root).as_posix(),
             "_text": text,
         })
@@ -145,6 +149,25 @@ def e2e_entry(root: Path, folder: Path, e2e: dict | None) -> dict | None:
     if not script.is_file():
         raise SystemExit(f"{where}: [e2e] needs the script {script.relative_to(root).as_posix()}")
     return {"script": script.relative_to(root).as_posix(), "platforms": sorted(platforms)}
+
+
+def api_routes(where: str, api: dict) -> dict[str, list[dict]]:
+    if set(api) - set(API_FIELDS):
+        raise SystemExit(f"{where}: [api] holds only [[api.{'|'.join(API_FIELDS)}]] lists")
+    routes = {}
+    for kind, entries in sorted(api.items()):
+        fields = API_FIELDS[kind]
+        required = fields - {"control"}
+        for entry in entries if isinstance(entries, list) else [entries]:
+            if not isinstance(entry, dict):
+                raise SystemExit(f"{where}: each [[api.{kind}]] is a table")
+            text = all(isinstance(entry.get(f), str) and entry[f] for f in required)
+            if set(entry) - fields or not text or not isinstance(entry.get("control", False), bool):
+                raise SystemExit(f"{where}: each [[api.{kind}]] has {sorted(required)} as text, no other field")
+            if kind == "topic" and entry["access"] not in TOPIC_ACCESS:
+                raise SystemExit(f"{where}: a topic's access is one of {sorted(TOPIC_ACCESS)}")
+        routes[kind] = [{**({"control": False} if kind == "topic" else {}), **e} for e in entries]
+    return routes
 
 
 def feature_block(module: dict) -> str:

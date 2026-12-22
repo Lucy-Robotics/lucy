@@ -27,7 +27,7 @@ import { MeshHandler } from '../Services/ros/handlers/Mesh.handler';
 import type { MeshPayload } from '../Services/ros/handlers/Mesh.handler';
 import { runWithConcurrency } from '../Utils/concurrency.utils';
 import { formatCaughtError } from '../Utils/error.utils';
-import { base64ToUint8Array, decodeStlPayload } from '../Utils/mesh.utils';
+import { decodeStlPayload, payloadBytes } from '../Utils/mesh.utils';
 import { parseMeshGlb } from '../Services/meshes/parseMeshGlb';
 import { useMeshQuality } from './useMeshQuality';
 import { lastFrameCostMs } from '../Utils/frameCost';
@@ -178,9 +178,9 @@ export function useRobotModel(): UseRobotModelReturn {
                             meshCache.set(path, cached);
                         }
                         const payload = await cached;
-                        if (payload.encoding === 'glb_base64') {
+                        if (payload.encoding === 'glb_base64' || payload.encoding === 'glb') {
                             servesGlb = true;
-                            done(await parseMeshGlb(base64ToUint8Array(payload.data).slice().buffer));
+                            done(await parseMeshGlb(payloadBytes(payload).slice().buffer));
                         } else if (lower.endsWith('.dae')) {
                             done(colladaLoader.parse(utf8Text(payload, path), '').scene);
                         } else if (lower.endsWith('.stl')) {

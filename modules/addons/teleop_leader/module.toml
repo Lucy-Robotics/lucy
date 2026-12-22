@@ -1,0 +1,13 @@
+[[api.topic]]
+name = "/lucy/teleop_leader/status"
+type = "std_msgs/msg/String"
+access = "subscribe"
+
+[[api.topic]]
+name = "/lucy/teleop_leader/joints"
+type = "sensor_msgs/msg/JointState"
+access = "subscribe"
+
+[[api.service]]
+name = "/lucy/teleop_leader/enable"
+type = "std_srvs/srv/SetBool"
