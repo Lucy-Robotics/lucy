@@ -28,8 +28,6 @@ function(lucy_cargo_firmware)
       "RUSTUP_HOME=$ENV{CONDA_PREFIX}/rustup")
   endif()
 
-  # Look in the rustup layout first, without CMAKE_PREFIX_PATH: colcon puts the
-  # conda env there, and its `cargo` has no thumbv6m-none-eabi rust-std.
   if(hints)
     find_program(CARGO_EXECUTABLE cargo PATHS ${hints} NO_DEFAULT_PATH)
   endif()
