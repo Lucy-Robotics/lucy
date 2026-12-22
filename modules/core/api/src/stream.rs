@@ -2,6 +2,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Query, State};
+use axum::http::HeaderMap;
 use axum::response::Response;
 use serde::Deserialize;
 use serde_json::json;
@@ -9,6 +10,7 @@ use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::oneshot;
 
 use crate::frame::JointFrame;
+use crate::journal::Caller;
 use crate::robot::{ControlReply, DelegationRequest, Request, RobotLink, Target};
 
 static NEXT_CLIENT: AtomicU32 = AtomicU32::new(1);
@@ -24,19 +26,22 @@ pub async fn robot_stream(
     ws: WebSocketUpgrade,
     State(link): State<RobotLink>,
     Query(query): Query<ClientQuery>,
+    headers: HeaderMap,
 ) -> Response {
     let client_id = match query.client_id.is_empty() {
         true => format!("lucy_api_{}", NEXT_CLIENT.fetch_add(1, Ordering::Relaxed)),
         false => query.client_id,
     };
-    ws.on_upgrade(move |socket| serve(socket, link, client_id))
+    let caller = Caller::new(&client_id, &headers);
+    ws.on_upgrade(move |socket| serve(socket, link, caller))
 }
 
-async fn serve(mut socket: WebSocket, link: RobotLink, client_id: String) {
+async fn serve(mut socket: WebSocket, link: RobotLink, caller: Caller) {
+    let client_id = caller.client.clone();
     link.socket_opened(&client_id);
     let hello = json!({ "client_id": client_id }).to_string();
     if socket.send(Message::Text(hello.into())).await.is_ok() {
-        relay(&mut socket, &link, &client_id).await;
+        relay(&mut socket, &link, &caller).await;
     }
     if !link.socket_closed(&client_id) {
         return;
@@ -45,7 +50,8 @@ async fn serve(mut socket: WebSocket, link: RobotLink, client_id: String) {
     let _ = link.requests.send(Request::Goodbye(client_id));
 }
 
-async fn relay(socket: &mut WebSocket, link: &RobotLink, client_id: &str) {
+async fn relay(socket: &mut WebSocket, link: &RobotLink, caller: &Caller) {
+    let client_id = caller.client.as_str();
     let mut states = link.states.subscribe();
     loop {
         tokio::select! {
@@ -61,10 +67,15 @@ async fn relay(socket: &mut WebSocket, link: &RobotLink, client_id: &str) {
                     let reply = match command(&text) {
                         Some(Command::Control(acquire)) => {
                             let answer = request_control(link, client_id, acquire).await;
+                            let action = if acquire { "acquire" } else { "release" };
+                            link.journal.record(caller, action, "", &answer.refused);
                             json!({ "active_client": answer.active_client, "refused": answer.refused })
                         }
                         Some(Command::Delegate(name)) => {
                             let refused = request_delegation(link, client_id, name.clone()).await;
+                            if let Some(name) = &name {
+                                link.journal.record(caller, "delegate", name, &refused);
+                            }
                             let delegate = if refused.is_empty() { name.unwrap_or_default() } else { String::new() };
                             json!({ "delegate": delegate, "refused": refused })
                         }
