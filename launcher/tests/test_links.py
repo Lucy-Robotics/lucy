@@ -218,8 +218,8 @@ def test_space_or_enter_on_a_link_row_opens_it_without_toggling_or_applying(
     assert any(t == "OPENED" for frame in screen.frames for _, _, t, _ in frame)
 
 
-def test_enter_off_a_link_row_still_applies(state, monkeypatch):
-    _, applied, opened, _, _ = _run(state, monkeypatch, 0, [ord("\n")])
+def test_enter_off_a_link_row_selects_and_applies(state, monkeypatch):
+    _, applied, opened, _, _ = _run(state, monkeypatch, 1, [ord("\n")])
     assert opened == []
     assert len(applied) == 1
 

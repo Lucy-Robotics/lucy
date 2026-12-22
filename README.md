@@ -90,8 +90,7 @@ No robot needed, Lucy starts on the emulator:
 |-----|--------|
 | **Up/Down** | Navigate |
 | **Left/Right** | Fold or open a section, change the ROS domain |
-| **Space** | Toggle an entry |
-| **Enter** | Apply: start, stop or restart what changed |
+| **Space** or **Enter** | Select an entry: Lucy starts, stops or restarts it at once |
 | **Ctrl+B** then **W** | List the tmux windows |
 | **Q**, **X** or **Esc** | Stop everything and exit |
 

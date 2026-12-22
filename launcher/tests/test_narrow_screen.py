@@ -5,7 +5,7 @@ import pytest
 from launcher import domain_field, links, sections, tui
 
 WIDTH = 40
-FOOTER_WIDTH = 58
+FOOTER_WIDTH = 49
 STATUSES = ["loading", "crashed", "stopping", "running", "stopped"]
 
 

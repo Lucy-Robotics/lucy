@@ -50,7 +50,7 @@ def _row(screen, needle):
 
 
 def _min_height(state):
-    return 2 * 5 + 4
+    return 2 * 5 + 1
 
 
 def test_visualizer_is_listed_under_tools(state):
@@ -160,18 +160,17 @@ def test_subitem_checkboxes_are_in_column_ten(state, name):
     assert _col(screen, name) == 10
 
 
-def test_stack_header_follows_two_blank_rows_under_the_title(state):
+def test_the_screen_has_no_title_and_starts_with_the_backends(state):
     screen, _ = _draw(state)
-    assert _row(screen, "Lucy Launch Screen") == 0
-    assert _row(screen, "Backend") == 3
-    assert _row(screen, "Emulator") == 4
-    assert not any(y in (1, 2) for y, _, _ in screen.rows)
+    assert not any("Lucy Launch Screen" in text for _, text, _ in screen.rows)
+    assert _row(screen, "Backend") == 0
+    assert _row(screen, "Emulator") == 1
 
 
 def test_footer_text(state):
     screen, _ = _draw(state)
     assert any(
-        t == "Enter: Apply | Space: Toggle | Q/X/Esc: Stop All & Exit"
+        t == "Space/Enter: Select | Q/X/Esc: Stop All & Exit"
         for _, t, _ in screen.rows
     )
 
@@ -190,5 +189,5 @@ def test_minimum_height_draws_without_error(state):
     assert display is not None
 
 
-def test_minimum_height_of_the_shipped_config_is_fourteen(state):
-    assert _min_height(state) == 14
+def test_minimum_height_of_the_shipped_config_is_eleven(state):
+    assert _min_height(state) == 11
