@@ -75,6 +75,7 @@ import { ControlToggleButton } from '../Components/ControlPage/ControlToggleButt
 import { LaunchToolbar } from '../Components/ControlPage/LaunchToolbar.tsx';
 import { switchBlockedReason } from '../Utils/robotSwitchRules.ts';
 import { RobotSwitchConfirmModal } from '../Components/ControlPage/RobotSwitchConfirmModal.tsx';
+import { ManageRobotsModal } from '../Components/ControlPage/ManageRobotsModal.tsx';
 import { StackProgress } from '../Components/ControlPage/StackProgress.tsx';
 import { useMeasuredHeight } from '../hooks/useMeasuredHeight';
 import { ANGLE_NOISE_RAD, withinNoise } from '../Utils/servoNoise.ts';
@@ -165,6 +166,7 @@ export const RobotControlPanel: React.FC = () => {
     const stackStatus = useStackStatus(isConnected);
     const { robots, switchingTo, switchTimedOut, selectRobot, dismissSwitch } = useRobotSelection(isConnected, stackStatus);
     const [robotToConfirm, setRobotToConfirm] = useState<string | null>(null);
+    const [managingRobots, setManagingRobots] = useState<boolean>(false);
     useCloseOnRosDisconnect(robotToConfirm !== null, () => setRobotToConfirm(null));
 
     const {
@@ -742,7 +744,7 @@ export const RobotControlPanel: React.FC = () => {
                 alerts={hudAlerts}
                 robotSwitchBlocked={robotSwitchBlocked}
                 legacy={serverRobotPackage
-                    ? { robotPackage: serverRobotPackage, robots, switchingTo, select: setRobotToConfirm }
+                    ? { robotPackage: serverRobotPackage, robots, switchingTo, select: setRobotToConfirm, manage: () => setManagingRobots(true) }
                     : null}
             >
                 {controlButton}
@@ -915,6 +917,8 @@ export const RobotControlPanel: React.FC = () => {
                     selectRobot(robotPackage);
                 }}
             />
+
+            {managingRobots && robots && <ManageRobotsModal robots={robots} onClose={() => setManagingRobots(false)} />}
 
             <MovableModal
                 modalName="TAKE CONTROL FROM ANOTHER CLIENT?"

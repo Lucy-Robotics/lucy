@@ -15,6 +15,7 @@ interface LaunchToolbarProps {
         robots: RobotList | null;
         switchingTo: string | null;
         select: (robotPackage: string) => void;
+        manage: () => void;
     } | null;
     children?: ReactNode;
 }
@@ -29,6 +30,7 @@ export function LaunchToolbar({ robotSwitchBlocked, alerts, legacy, children }: 
                     switchingTo={legacy.switchingTo}
                     blockedReason={robotSwitchBlocked}
                     onSelect={legacy.select}
+                    onManage={legacy.manage}
                 />
             ) : null}
             <div className="viewer-toolbar-alerts">{alerts}</div>
