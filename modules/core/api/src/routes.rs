@@ -131,6 +131,12 @@ impl RouteTable {
     pub fn action(&self, name: &str, interface: &str) -> Option<&NamedRoute> {
         find_named(&self.action, name, interface)
     }
+
+    pub fn stream(&self, kind: &str, name: &str, msg_type: &str) -> Option<&StreamRoute> {
+        self.stream
+            .iter()
+            .find(|r| r.kind == kind && matches(&r.name, name) && matches(&r.msg_type, msg_type))
+    }
 }
 
 fn owned_by<T>(module: &str, routes: Vec<T>, field: fn(&mut T) -> &mut String) -> Vec<T> {

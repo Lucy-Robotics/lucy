@@ -3,16 +3,18 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import ROSLIB from "roslib";
-import { RosService } from "@panel/Services/ros/ros.service.ts";
+import { apiVideoUrl } from "@panel/Services/ros/rosEndpoint.ts";
 import type { StreamSource } from "./streamSourcesFromHardwareYaml.ts";
 
+export const RECONNECT_MS = 1000;
+
+type FrameListener = (imageData: Uint8Array, frameDelay?: number, fps?: number) => void;
+
 export class CameraHandler {
-    private static instance: CameraHandler;
-    private imageTopic: ROSLIB.Topic | null = null;
-    private subscribers: ((imageData: Uint8Array, frameDelay?: number, fps?: number) => void)[] = [];
-    private ros: ROSLIB.Ros | null = null;
-    private unsubscribeFromStatus: (() => void) | null = null;
+    private static instance: CameraHandler | null = null;
+    private socket: WebSocket | null = null;
+    private reconnect: ReturnType<typeof setTimeout> | null = null;
+    private subscribers: FrameListener[] = [];
     private frameDelay = 0;
     private fps = 0;
     private frameCount = 0;
@@ -22,36 +24,14 @@ export class CameraHandler {
     private hasEmptyDataWarning = false;
     private emptyDataWarningCallback: ((hasWarning: boolean) => void) | null = null;
 
-    private constructor() {
-        this.unsubscribeFromStatus = RosService.getInstance().onStatusChange((status) => {
-            if (status === 'connected') {
-                this.ros = RosService.getInstance().rosConnection;
-                if (this.subscribers.length > 0 && !this.imageTopic) {
-                    this.initializeTopic();
-                }
-            } else if (status === 'disconnected') {
-                this.ros = null;
-                if (this.imageTopic) {
-                    this.imageTopic.unsubscribe();
-                    this.imageTopic = null;
-                }
-            }
-        });
-
-        this.ros = RosService.getInstance().rosConnection;
-    }
-
     static getInstance(): CameraHandler {
-        if (!CameraHandler.instance) {
-            CameraHandler.instance = new CameraHandler();
-        }
+        CameraHandler.instance ??= new CameraHandler();
         return CameraHandler.instance;
     }
 
     static cleanup(): void {
-        if (CameraHandler.instance && CameraHandler.instance.unsubscribeFromStatus) {
-            CameraHandler.instance.unsubscribeFromStatus();
-        }
+        CameraHandler.instance?.close();
+        CameraHandler.instance = null;
     }
 
     private resetFpsCounters(): void {
@@ -62,17 +42,12 @@ export class CameraHandler {
     }
 
     private updateFpsMetrics(now: number): void {
-        // Calculate latency
         this.frameDelay = this.lastFrameTime > 0 ? now - this.lastFrameTime : 0;
         this.lastFrameTime = now;
-
-        // Calculate FPS
         if (this.fpsStartTime === 0) {
             this.fpsStartTime = now;
         }
         this.frameCount++;
-
-        // Update FPS every second
         const timeElapsed = now - this.fpsStartTime;
         if (timeElapsed >= 1000) {
             this.fps = Math.round((this.frameCount * 1000) / timeElapsed);
@@ -81,102 +56,49 @@ export class CameraHandler {
         }
     }
 
-    private handleEmptyDataWarning(): void {
-        if (!this.hasEmptyDataWarning) {
-            this.hasEmptyDataWarning = true;
-            if (this.emptyDataWarningCallback) {
-                this.emptyDataWarningCallback(true);
-            }
-        }
+    private setEmptyDataWarning(hasWarning: boolean): void {
+        if (this.hasEmptyDataWarning === hasWarning) return;
+        this.hasEmptyDataWarning = hasWarning;
+        this.emptyDataWarningCallback?.(hasWarning);
     }
 
-    private clearEmptyDataWarning(): void {
-        if (this.hasEmptyDataWarning) {
-            this.hasEmptyDataWarning = false;
-            if (this.emptyDataWarningCallback) {
-                this.emptyDataWarningCallback(false);
-            }
-        }
-    }
-
-    private decodeImageData(data: string): Uint8Array {
-        const binary = atob(data);
-        const len = binary.length;
-        const array = new Uint8Array(len);
-        for (let i = 0; i < len; i++) {
-            array[i] = binary.charCodeAt(i);
-        }
-        return array;
-    }
-
-    private initializeTopic(streamSource?: StreamSource) {
-        if (!this.ros) {
-            console.warn('Cannot initialize camera topic: ROS connection not available');
-            return;
-        }
-
-        // Unsubscribe from current topic if it exists
-        if (this.imageTopic) {
-            this.imageTopic.unsubscribe();
-            this.imageTopic = null;
-        }
-
-        // Use provided stream source or current one
-        const source = streamSource || this.currentStreamSource;
-        if (!source) {
-            return;
-        }
-        this.currentStreamSource = source;
-
-        // Reset FPS counters when switching topics
+    private open(): void {
+        this.close();
+        const source = this.currentStreamSource;
+        if (!source || this.subscribers.length === 0) return;
         this.resetFpsCounters();
+        const socket = new WebSocket(apiVideoUrl(source.topic, window.location));
+        socket.binaryType = 'arraybuffer';
+        socket.onmessage = (event: MessageEvent) => {
+            if (event.data instanceof ArrayBuffer) this.receive(new Uint8Array(event.data));
+        };
+        socket.onclose = () => {
+            if (this.socket !== socket) return;
+            this.socket = null;
+            this.reconnect = setTimeout(() => this.open(), RECONNECT_MS);
+        };
+        this.socket = socket;
+    }
 
-        this.imageTopic = new ROSLIB.Topic({
-            ros: this.ros,
-            name: source.topic,
-            messageType: source.messageType,
-            queue_length: 1,
-            throttle_rate: 0,
-        });
+    private close(): void {
+        if (this.reconnect) clearTimeout(this.reconnect);
+        this.reconnect = null;
+        const socket = this.socket;
+        this.socket = null;
+        socket?.close();
+    }
 
-        this.imageTopic.subscribe((rawMessage: ROSLIB.Message) => {
-            const message = rawMessage as unknown as { data?: string };
-            const now = Date.now();
-            this.updateFpsMetrics(now);
-
-            if (!message.data || message.data === "") {
-                this.handleEmptyDataWarning();
-                return;
-            }
-
-            this.clearEmptyDataWarning();
-
-            try {
-                const imageData = this.decodeImageData(message.data);
-                this.subscribers.forEach(sub => sub(imageData, this.frameDelay, this.fps));
-            } catch (err) {
-                console.error('[CameraHandler] Failed to decode image data:', {
-                    error: err,
-                    topic: source.topic,
-                    sourceName: source.name,
-                    dataLength: message.data?.length,
-                    dataPreview: message.data?.substring(0, 100)
-                });
-            }
-        });
+    private receive(imageData: Uint8Array): void {
+        this.updateFpsMetrics(Date.now());
+        this.setEmptyDataWarning(imageData.length === 0);
+        if (imageData.length === 0) return;
+        this.subscribers.forEach(sub => sub(imageData, this.frameDelay, this.fps));
     }
 
     switchStreamSource(streamSource: StreamSource) {
-        if (this.currentStreamSource?.id === streamSource.id) {
-            return; // Already using this source
-        }
-
+        if (this.currentStreamSource?.id === streamSource.id) return;
         this.currentStreamSource = streamSource;
-
-        // If we have subscribers and ROS is connected, reinitialize with new topic
-        if (this.subscribers.length > 0 && this.ros) {
-            this.initializeTopic(streamSource);
-        }
+        this.open();
     }
 
     getCurrentStreamSource(): StreamSource | null {
@@ -187,28 +109,17 @@ export class CameraHandler {
         this.emptyDataWarningCallback = callback;
     }
 
-    subscribeToCamera(
-        callback: (imageData: Uint8Array, frameDelay?: number, fps?: number) => void,
-        streamSource?: StreamSource
-    ) {
+    subscribeToCamera(callback: FrameListener, streamSource?: StreamSource) {
         this.subscribers.push(callback);
-
-        // If a stream source is provided and it's different, switch to it
         if (streamSource && streamSource.id !== this.currentStreamSource?.id) {
             this.switchStreamSource(streamSource);
-            return;
+        } else if (!this.socket && !this.reconnect) {
+            this.open();
         }
-
-        if (this.imageTopic) return;
-
-        this.initializeTopic(streamSource);
     }
 
-    unsubscribeFromCamera(callback: (imageData: Uint8Array, frameDelay?: number, fps?: number) => void) {
+    unsubscribeFromCamera(callback: FrameListener) {
         this.subscribers = this.subscribers.filter(sub => sub !== callback);
-        if (this.subscribers.length === 0 && this.imageTopic) {
-            this.imageTopic.unsubscribe();
-            this.imageTopic = null;
-        }
+        if (this.subscribers.length === 0) this.close();
     }
 }
