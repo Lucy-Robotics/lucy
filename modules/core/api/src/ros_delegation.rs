@@ -11,6 +11,7 @@ use tokio::sync::mpsc;
 use tokio::time::timeout;
 
 use crate::delegation::{duration_ms, frame_for};
+use crate::journal::Caller;
 use crate::robot::{Delegation, DelegationRequest, RobotLink, Target};
 use crate::ros_node::NodeHandle;
 use crate::routes::RouteTable;
@@ -101,7 +102,14 @@ async fn end(link: &RobotLink, follows: &Follows, ends: impl Fn(&Delegation) -> 
         }
         false
     });
-    if let Some((service, client)) = ended.and_then(|d| follows.get(&d.name)) {
+    let Some(ended) = ended else { return };
+    let caller = Caller {
+        client: ended.client_id,
+        ..Default::default()
+    };
+    link.journal
+        .record(&caller, "delegation_ended", &ended.name, "");
+    if let Some((service, client)) = follows.get(&ended.name) {
         let _ = call_follow(service, client, false).await;
     }
 }

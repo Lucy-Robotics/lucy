@@ -3,6 +3,7 @@ pub mod controllers;
 pub mod delegation;
 pub mod description;
 pub mod frame;
+pub mod journal;
 pub mod loopback;
 pub mod lucyd;
 pub mod mesh;

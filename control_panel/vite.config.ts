@@ -273,6 +273,7 @@ export default defineConfig(({ mode }) => {
           },
           ws: true,
           changeOrigin: true,
+          xfwd: true,
           rewrite: (path) => path.replace(/^\/api/, ""),
         },
         "^/lucyd": {

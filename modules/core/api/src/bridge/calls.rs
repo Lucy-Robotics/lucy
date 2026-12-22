@@ -12,6 +12,7 @@ use tokio::time::{Instant, timeout, timeout_at};
 use super::clients::Clients;
 use super::protocol;
 use super::rosapi;
+use crate::journal::{Caller, Journal};
 use crate::ros_node::{NODE_GONE, NodeHandle};
 use crate::routes::RouteTable;
 
@@ -28,6 +29,8 @@ pub struct Calls {
     routes: Arc<RouteTable>,
     out: mpsc::Sender<String>,
     clients: Arc<Clients>,
+    journal: Journal,
+    caller: Caller,
     goals: Goals,
 }
 
@@ -37,12 +40,16 @@ impl Calls {
         routes: Arc<RouteTable>,
         clients: Arc<Clients>,
         out: mpsc::Sender<String>,
+        journal: Journal,
+        caller: Caller,
     ) -> Self {
         Self {
             node,
             routes,
             out,
             clients,
+            journal,
+            caller,
             goals: Goals::default(),
         }
     }
@@ -55,7 +62,13 @@ impl Calls {
         args: Value,
         timeout_s: Option<f64>,
     ) {
-        let call = match self.start_call(&service, &srv_type, args).await {
+        let started = self.start_call(&service, &srv_type, args).await;
+        let journaled = !matches!(service.as_str(), rosapi::NODES | rosapi::PUBLISHERS);
+        if journaled {
+            let error = started.as_ref().err().map_or("", String::as_str);
+            self.journal.record(&self.caller, "call", &service, error);
+        }
+        let call = match started {
             Ok(call) => call,
             Err(message) => {
                 let reply = protocol::service_response(id.as_deref(), &service, Err(message));
@@ -67,11 +80,17 @@ impl Calls {
             .filter(|s| *s > 0.0)
             .map_or(DEFAULT_CALL_TIMEOUT, Duration::from_secs_f64);
         let out = self.out.clone();
+        let (journal, caller) = (self.journal.clone(), self.caller.clone());
         tokio::spawn(async move {
             let answer = match call {
                 Call::Answered(values) => Ok(values),
                 Call::Request(client, args) => request(&client, &service, args, wait).await,
             };
+            if let Err(error) = &answer
+                && journaled
+            {
+                journal.record(&caller, "call_failed", &service, error);
+            }
             let _ = out
                 .send(protocol::service_response(id.as_deref(), &service, answer))
                 .await;
@@ -160,6 +179,8 @@ impl Calls {
             .goal_client(&action, &action_type)
             .await
             .and_then(|client| client.send_goal_request(args).map_err(|e| e.to_string()));
+        let error = pending.as_ref().err().map_or("", String::as_str);
+        self.journal.record(&self.caller, "goal", &action, error);
         let pending = match pending {
             Ok(pending) => pending,
             Err(message) => {
@@ -171,6 +192,7 @@ impl Calls {
         };
         let out = self.out.clone();
         let goals = self.goals.clone();
+        let (journal, caller) = (self.journal.clone(), self.caller.clone());
         tokio::spawn(async move {
             let reply =
                 |status, answer| protocol::action_result(id.as_deref(), &action, status, answer);
@@ -182,6 +204,7 @@ impl Calls {
             let (goal, result, mut feedback_stream) = match accepted {
                 Ok(accepted) => accepted,
                 Err(message) => {
+                    journal.record(&caller, "goal_failed", &action, &message);
                     let _ = out.send(reply(STATUS_UNKNOWN, Err(message))).await;
                     return;
                 }
@@ -204,6 +227,9 @@ impl Calls {
             if let Some(id) = &id {
                 goals.lock().remove(id);
             }
+            if let Err(error) = &values {
+                journal.record(&caller, "goal_failed", &action, error);
+            }
             let _ = out.send(reply(status, values)).await;
         });
     }
@@ -223,6 +249,7 @@ impl Calls {
     pub fn cancel_goal(&self, id: &str) {
         let cancel = self.goals.lock().get(id).map(|goal| goal.cancel());
         if let Some(Ok(cancel)) = cancel {
+            self.journal.record(&self.caller, "cancel", id, "");
             tokio::spawn(cancel);
         }
     }
