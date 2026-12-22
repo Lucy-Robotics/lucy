@@ -28,7 +28,8 @@ __pycache__/
 launcher/config/launcher_config.json.local
 
 # Modules chosen on this clone (config.json) and what they resolve to (installed.json)
-/.lucy/
+/.lucy/*
+!/.lucy/checks.json
 
 # End-user install profile (written by the Windows installer)
 launcher/config/install.profile.json
