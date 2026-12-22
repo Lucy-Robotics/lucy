@@ -1,9 +1,12 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import tomllib
 
 from lucy_config_pipeline.ros import robot_select_node
+from lucy_config_pipeline.ros.robot_select_node import catalog_modules
+from lucy_config_pipeline.ros.robot_select_node import installed_modules
 from lucy_config_pipeline.ros.robot_select_node import RobotSelectNode
 from lucy_config_pipeline.ros.robot_select_node import supported_robot_modules
 import pytest
@@ -137,6 +140,7 @@ def test_unknown_active_or_unannounced_backend_is_ignored(node, tmp_path):
     [
         (robot_select_node.ROBOTS_TOPIC, "subscribe"),
         (robot_select_node.STACK_STATUS_TOPIC, "subscribe"),
+        (robot_select_node.MODULES_TOPIC, "subscribe"),
         (robot_select_node.SELECT_TOPIC, "publish"),
         (robot_select_node.SELECT_BACKEND_TOPIC, "publish"),
     ],
@@ -145,3 +149,63 @@ def test_the_api_lets_the_panel_reach_every_topic_of_the_node(topic, access):
     manifest = Path(__file__).parents[3] / "module.toml"
     topics = tomllib.loads(manifest.read_text())["api"]["topic"]
     assert {"name": topic, "type": "std_msgs/msg/String", "access": access} in topics
+
+
+def _clone(tmp_path, picks):
+    selection = next(
+        p / "installer" / "module_selection.py"
+        for p in Path(__file__).resolve().parents
+        if (p / "installer" / "module_selection.py").is_file()
+    )
+    (tmp_path / "installer").mkdir()
+    shutil.copy(selection, tmp_path / "installer")
+    (tmp_path / "pixi.toml").write_text("")
+    modules = [
+        {"id": "core", "module_type": "core", "requires": []},
+        {"id": "gazebo", "module_type": "backend", "requires": ["core"]},
+        {"id": "poses", "module_type": "addon", "requires": ["core"]},
+        {"id": "cli", "module_type": "addon", "description": "CLI", "requires": []},
+    ]
+    (tmp_path / "installer" / "modules.json").write_text(
+        json.dumps({"modules": modules})
+    )
+    if picks is not None:
+        (tmp_path / ".lucy").mkdir()
+        (tmp_path / ".lucy" / "config.json").write_text(json.dumps({"modules": picks}))
+
+
+def test_installed_modules_are_the_picks_and_what_they_need(tmp_path, monkeypatch):
+    _clone(tmp_path, ["poses"])
+    monkeypatch.setenv("PIXI_PROJECT_ROOT", str(tmp_path))
+    assert installed_modules() == ["core", "poses"]
+    assert catalog_modules("addon", "backend") == [
+        {"id": "gazebo", "module_type": "backend", "description": ""},
+        {"id": "poses", "module_type": "addon", "description": ""},
+        {"id": "cli", "module_type": "addon", "description": "CLI"},
+    ]
+
+
+def test_a_clone_without_saved_picks_has_every_module(tmp_path, monkeypatch):
+    _clone(tmp_path, None)
+    monkeypatch.setenv("PIXI_PROJECT_ROOT", str(tmp_path))
+    assert installed_modules() == ["core", "gazebo", "poses", "cli"]
+
+
+def test_no_clone_or_a_broken_selection_means_no_installed_module(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("PIXI_PROJECT_ROOT", str(tmp_path))
+    assert installed_modules() == []
+    monkeypatch.delenv("PIXI_PROJECT_ROOT")
+    assert installed_modules() == []
+    _clone(tmp_path, ["poses"])
+    (tmp_path / ".lucy" / "config.json").write_text("[]")
+    monkeypatch.setenv("PIXI_PROJECT_ROOT", str(tmp_path))
+    assert installed_modules() == []
+
+
+def test_modules_are_published_and_republished(node):
+    sent = []
+    node._modules_pub.publish = lambda m: sent.append(m.data)
+    node._republish()
+    assert set(json.loads(sent[0])) == {"modules", "installed"}

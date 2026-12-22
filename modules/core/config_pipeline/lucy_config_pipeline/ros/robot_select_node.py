@@ -1,13 +1,15 @@
 """
 Robot package selection for the web panel.
 
-Publishes the active, installed and supported robot packages, asks the Lucy
+Publishes the active, installed and supported robot packages, the addons and
+backends of the module catalog with the installed modules, asks the Lucy
 launcher to restart the stack on another one or on another backend, exactly
 like ticking it in the TUI, and relays the launcher's core readiness stage.
 """
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -25,6 +27,8 @@ from rclpy.qos import QoSReliabilityPolicy
 from std_msgs.msg import String
 
 ROBOTS_TOPIC = "/lucy/robots"
+MODULES_TOPIC = "/lucy/modules"
+MANAGED_MODULE_TYPES = ("addon", "backend")
 SELECT_TOPIC = "/lucy/select_robot"
 SELECT_BACKEND_TOPIC = "/lucy/select_backend"
 STACK_STATUS_TOPIC = "/lucy/stack_status"
@@ -51,15 +55,41 @@ def installed_robot_packages() -> list[str]:
     return sorted(found)
 
 
-def supported_robot_modules() -> list[str]:
+def catalog_modules(*module_types: str) -> list[dict]:
     root = os.environ.get("PIXI_PROJECT_ROOT")
     if not root:
         return []
     catalog = Path(root) / "installer" / "modules.json"
     try:
         modules = json.loads(catalog.read_text(encoding="utf-8"))["modules"]
-        return [m["id"] for m in modules if m.get("module_type") == "robot"]
-    except (OSError, ValueError, KeyError, TypeError):
+        return [
+            {
+                "id": m["id"],
+                "module_type": m["module_type"],
+                "description": m.get("description", ""),
+            }
+            for m in modules
+            if m.get("module_type") in module_types
+        ]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return []
+
+
+def supported_robot_modules() -> list[str]:
+    return [m["id"] for m in catalog_modules("robot")]
+
+
+def installed_modules() -> list[str]:
+    root = os.environ.get("PIXI_PROJECT_ROOT")
+    if not root:
+        return []
+    path = Path(root) / "installer" / "module_selection.py"
+    try:
+        spec = importlib.util.spec_from_file_location("lucy_module_selection", path)
+        selection = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(selection)
+        return list(selection.selected(Path(root)))
+    except (OSError, ValueError, KeyError, StopIteration, ImportError, AttributeError):
         return []
 
 
@@ -107,6 +137,13 @@ class RobotSelectNode(Node):
         }
         self._robots_msg = String(data=json.dumps(robots))
         self._robots_pub.publish(self._robots_msg)
+        self._modules_pub = self.create_publisher(String, MODULES_TOPIC, _LATCHED_QOS)
+        modules = {
+            "modules": catalog_modules(*MANAGED_MODULE_TYPES),
+            "installed": installed_modules(),
+        }
+        self._modules_msg = String(data=json.dumps(modules))
+        self._modules_pub.publish(self._modules_msg)
         self._status_pub = self.create_publisher(
             String, STACK_STATUS_TOPIC, _LATCHED_QOS
         )
@@ -124,6 +161,7 @@ class RobotSelectNode(Node):
     def _republish(self) -> None:
         # The web bridge subscribes VOLATILE when it cannot see this publisher yet
         self._robots_pub.publish(self._robots_msg)
+        self._modules_pub.publish(self._modules_msg)
         path = stack_status_file()
         try:
             if time.time() - path.stat().st_mtime > STATUS_STALE_S:
