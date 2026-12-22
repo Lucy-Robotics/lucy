@@ -72,7 +72,7 @@ import Robot3DViewer from './Robot3DViewer.tsx';
 import ResizablePanels from '../Components/ControlPage/ResizablePanels.tsx';
 import { JoystickOutlined } from '../Components/ControlPage/JoystickIcon.tsx';
 import { ControlToggleButton } from '../Components/ControlPage/ControlToggleButton.tsx';
-import { RobotMenuButton } from '../Components/ControlPage/RobotMenuButton.tsx';
+import { LaunchToolbar } from '../Components/ControlPage/LaunchToolbar.tsx';
 import { switchBlockedReason } from '../Utils/robotSwitchRules.ts';
 import { RobotSwitchConfirmModal } from '../Components/ControlPage/RobotSwitchConfirmModal.tsx';
 import { StackProgress } from '../Components/ControlPage/StackProgress.tsx';
@@ -712,46 +712,50 @@ export const RobotControlPanel: React.FC = () => {
         switchingTo,
     );
 
-    const viewer = (
-        <Robot3DViewer
-            isControlOn={isSending}
-            joints={joints}
-            onJointValueChange={handleGizmoJointCommit}
-            isHandsOn={moduleWindows.some(({ handsOn }) => handsOn)}
-            hudLeft={serverRobotPackage
-                ? (
-                    <RobotMenuButton
-                        robotPackage={serverRobotPackage}
-                        robots={robots}
-                        switchingTo={switchingTo}
-                        blockedReason={robotSwitchBlocked}
-                        onSelect={setRobotToConfirm}
-                    />
-                )
-                : null}
-            hudCenter={(
-                <>
-                    {hudBlockedReason !== '' && (
-                        <div className="chamfer-box no-servo-power" role="alert">
-                            {hudBlockedReason.charAt(0).toUpperCase() + hudBlockedReason.slice(1)}
-                        </div>
-                    )}
-                    {serverRobotPackage && <FollowerCalibrationBadge robotPackage={serverRobotPackage} />}
-                    {serverRobotPackage && <PowerDrawBadge robotPackage={serverRobotPackage} isConnected={isConnected} />}
-                </>
-            )}
-            hudRight={(
-                <ControlToggleButton
-                    isOn={isSending}
-                    isLoading={isTakingControl}
-                    unavailable={!isSending && unavailableReason !== ''}
-                    onToggle={() => handleControlRobotToggle(!isSending)}
-                    hint={unavailableReason !== ''
-                        ? `Control unavailable: ${unavailableReason}`
-                        : `Control Robot: ${isSending ? 'ON' : 'OFF'}. If another connected client turns Control Robot ON, yours will be automatically turned OFF`}
-                />
-            )}
+    const controlButton = (
+        <ControlToggleButton
+            isOn={isSending}
+            isLoading={isTakingControl}
+            unavailable={!isSending && unavailableReason !== ''}
+            onToggle={() => handleControlRobotToggle(!isSending)}
+            hint={unavailableReason !== ''
+                ? `Control unavailable: ${unavailableReason}`
+                : `Control Robot: ${isSending ? 'ON' : 'OFF'}. If another connected client turns Control Robot ON, yours will be automatically turned OFF`}
         />
+    );
+
+    const hudAlerts = (
+        <>
+            {hudBlockedReason !== '' && (
+                <div className="chamfer-box no-servo-power" role="alert">
+                    {hudBlockedReason.charAt(0).toUpperCase() + hudBlockedReason.slice(1)}
+                </div>
+            )}
+            {serverRobotPackage && <FollowerCalibrationBadge robotPackage={serverRobotPackage} />}
+            {serverRobotPackage && <PowerDrawBadge robotPackage={serverRobotPackage} isConnected={isConnected} />}
+        </>
+    );
+
+    const viewer = (
+        <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <LaunchToolbar
+                alerts={hudAlerts}
+                robotSwitchBlocked={robotSwitchBlocked}
+                legacy={serverRobotPackage
+                    ? { robotPackage: serverRobotPackage, robots, switchingTo, select: setRobotToConfirm }
+                    : null}
+            >
+                {controlButton}
+            </LaunchToolbar>
+            <div style={{ flex: 1, minHeight: 0 }}>
+                <Robot3DViewer
+                    isControlOn={isSending}
+                    joints={joints}
+                    onJointValueChange={handleGizmoJointCommit}
+                    isHandsOn={moduleWindows.some(({ handsOn }) => handsOn)}
+                />
+            </div>
+        </div>
     );
 
     const windowsLabel = windows.map(({ railItem }) => railItem.caption.toLowerCase()).join(' & ');
