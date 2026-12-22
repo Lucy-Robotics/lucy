@@ -40,18 +40,27 @@ class DriveSession:
         self._driving_source: str | None = None
         self._buttons: dict[str, list[int]] = {}
         self._triggers_ready = False
+        self._awaiting_release = True
+
+    def arm(self) -> None:
+        self.enabled = True
+        self._awaiting_release = True
 
     def disable(self) -> DriveCommand:
         self.enabled = False
+        return self._halt()
+
+    def _halt(self) -> DriveCommand:
         self.boosting = False
         self._driving = None
+        self._awaiting_release = True
         return STOP
 
     def set_controls(self, controls: Controls) -> DriveCommand | None:
         self.controls = controls
         self._triggers_ready = False
         # A new mapping under the driver's hands could move the car unexpectedly.
-        return self.disable() if self.enabled else None
+        return self._halt() if self.enabled else None
 
     def tick(self, active: str | None) -> DriveCommand | None:
         """Repeat the last command while its source is active, else stop once."""
@@ -91,7 +100,7 @@ class DriveSession:
             self.deadman = deadman
         if pressed(previous, buttons, controls.stop):
             return JoyOutcome(
-                drive=self.disable(),
+                drive=self._halt(),
                 unlock=deadman,
                 status_changed=True,
                 navigation_request=False if navigation_enabled else None,
@@ -109,7 +118,9 @@ class DriveSession:
                 status_changed = True
             if pressed(previous, buttons, controls.navigation_toggle):
                 navigation_request = not navigation_enabled
-        ready = self._throttle_ready(axes, source)
+        if not deadman:
+            self._awaiting_release = False
+        ready = self._throttle_ready(axes, source) and not self._awaiting_release
         driving = self.enabled and deadman and ready
         boosting = driving and boost_from_axes(
             axes, controls, held(buttons, controls.boost), self.boosting

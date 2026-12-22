@@ -9,7 +9,6 @@ import type { Controls } from './bindings.ts';
 
 export const STATUS_TOPIC = '/lucy/teleop_gamepad/status';
 export const JOY_TOPIC = '/joy';
-const ENABLE_SERVICE = '/lucy/teleop_gamepad/enable';
 const SET_PARAMETERS_SERVICE = '/lucy_teleop_gamepad/set_parameters';
 export const SET_PARAMETERS_ATOMICALLY_SERVICE = '/lucy_teleop_gamepad/set_parameters_atomically';
 const PARAMETER_DOUBLE = 3;
@@ -41,10 +40,6 @@ function call<T>(
     if (!ros) return onError('Not connected to the robot.');
     new ROSLIB.Service({ ros, name, serviceType })
         .callService(new ROSLIB.ServiceRequest(request), onResult, onError);
-}
-
-export function setGamepadEnabled(enabled: boolean) {
-    call(ENABLE_SERVICE, 'std_srvs/srv/SetBool', { data: enabled });
 }
 
 export function setSpeedScale(scale: number, onError: () => void) {

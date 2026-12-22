@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Alert, Button, Card, Slider, Switch, Typography } from 'antd';
 import type { RobotComponentProps } from '@panel/features/panelModules.ts';
 import { CONTROL_OFF_HINT, ReadOnlyHint } from '@panel/Components/ControlPage/ReadOnlyHint.tsx';
@@ -13,7 +13,7 @@ import { useDualSense } from './useDualSense.ts';
 import { buttonName, controllerProfile } from './controllers.ts';
 import { DrivePad } from './DrivePad.tsx';
 import { DriveReading } from './DriveReading.tsx';
-import { setGamepadEnabled, setSpeedScale, STATUS_TOPIC, type GamepadStatus } from './gamepadNode.ts';
+import { setSpeedScale, STATUS_TOPIC, type GamepadStatus } from './gamepadNode.ts';
 import { usePanelDrive } from './usePanelDrive.ts';
 import { useWheelReadouts } from './useWheelReadouts.ts';
 import { degrees } from './wheelDriveReadout.ts';
@@ -60,12 +60,6 @@ export function WheelDrive({ params, page: { isSending } }: RobotComponentProps)
     const boostHeld = allowed && !!status?.boosting && !!gamepad?.joy.buttons[status.controls.boost ?? -1];
     const dualSense = useDualSense(isSending ? IN_CONTROL : NOT_IN_CONTROL, boostHeld);
 
-    // Releasing control or leaving the page turns drive off; another client's session is left alone.
-    useEffect(() => {
-        if (!isSending) return;
-        return () => setGamepadEnabled(false);
-    }, [isSending]);
-
     const topSpeed = status?.max_speed ?? 1;
     const maxSpeed = topSpeed * (status?.speed_scale ?? 1);
     const reason = isSending ? undefined : CONTROL_OFF_HINT;
@@ -76,13 +70,6 @@ export function WheelDrive({ params, page: { isSending } }: RobotComponentProps)
     return (
         <Card size="small" title="Wheel drive">
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <SwitchRow
-                    label="Drive"
-                    reason={reason}
-                    checked={!!status?.enabled}
-                    disabled={!isSending || !status}
-                    onChange={setGamepadEnabled}
-                />
                 <SwitchRow
                     label="Keyboard drive"
                     reason={reason}
@@ -109,7 +96,7 @@ export function WheelDrive({ params, page: { isSending } }: RobotComponentProps)
                 <Text type="secondary" style={{ textAlign: 'center' }}>
                     {allowed
                         ? 'Drag the pad, or hold W A S D or the arrows with Keyboard drive on. Space stops.'
-                        : 'Switch Drive on to drive from here.'}
+                        : isSending ? 'Waiting for the robot to arm the drive.' : 'Take control to drive from here.'}
                 </Text>
                 {command && (
                     <Text style={{ textAlign: 'center' }} aria-label="Command">

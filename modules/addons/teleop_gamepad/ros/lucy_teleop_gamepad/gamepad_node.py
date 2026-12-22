@@ -38,7 +38,6 @@ from std_msgs.msg import Bool
 from std_msgs.msg import String
 from std_srvs.srv import SetBool
 
-ENABLE_SERVICE = "/lucy/teleop_gamepad/enable"
 STATUS_TOPIC = "/lucy/teleop_gamepad/status"
 JOY_TOPIC = "/joy"
 # The control panel's gamepad, drive pad and keyboard, as Joy messages in joy_node order.
@@ -90,7 +89,6 @@ class GamepadTeleop(Node):
         self.create_subscription(
             String, NAVIGATION_STATUS_TOPIC, self._on_navigation_status, LATCHED
         )
-        self.create_service(SetBool, ENABLE_SERVICE, self._on_enable)
         self._publish_status()
 
     def _load_settings(self):
@@ -158,6 +156,9 @@ class GamepadTeleop(Node):
             self._panel_delay = PanelDelay()  # another page, another clock
         if self._session.enabled and should_disable(previous, message.data):
             self._disable()
+        if message.data and not self._session.enabled:
+            self._session.arm()
+            self._publish_status()
 
     def _on_navigation_status(self, message: String) -> None:
         try:
@@ -212,16 +213,6 @@ class GamepadTeleop(Node):
         if active != self._source or deadman != self._session.deadman:
             self._source = active
             self._publish_status()
-
-    def _on_enable(self, request, response):
-        if self._session.enabled and not request.data:
-            self._disable()
-        else:
-            self._session.enabled = bool(request.data)
-            self._publish_status()
-        response.success = True
-        response.message = "enabled" if self._session.enabled else "disabled"
-        return response
 
 
 def main() -> None:

@@ -27,7 +27,10 @@ def _buttons(*held: int) -> list[int]:
 
 def _session(enabled: bool = True, controls=GENERIC_DEFAULTS) -> DriveSession:
     session = DriveSession(controls, DriveLimits(max_speed=1.0))
-    session.enabled = enabled
+    if enabled:
+        session.arm()
+        session.on_joy(_buttons(), REST, False)
+        session.on_joy(_buttons(), REST, False, PANEL)
     return session
 
 
@@ -61,24 +64,36 @@ def test_the_deadman_unlocks_the_mux_even_while_disabled_for_navigation():
     assert outcome.unlock and outcome.drive is None
 
 
-def test_a_mapping_change_while_enabled_disables_and_stops():
+def test_a_mapping_change_stops_and_waits_for_the_new_deadman_released():
     session = _session()
     assert session.set_controls(replace(GENERIC_DEFAULTS, deadman=LB)) == STOP
-    assert not session.enabled
+    assert session.enabled
     assert session.on_joy(_buttons(LB), FORWARD, False).drive is None
+    session.on_joy(_buttons(), REST, False)
+    assert session.on_joy(_buttons(LB), FORWARD, False).drive.speed > 0
+
+
+def test_arming_waits_for_a_deadman_held_since_before_to_be_released():
+    session = DriveSession(GENERIC_DEFAULTS, DriveLimits(max_speed=1.0))
+    session.arm()
+    assert session.on_joy(_buttons(RB), FORWARD, False).drive is None
+    session.on_joy(_buttons(), REST, False)
+    assert session.on_joy(_buttons(RB), FORWARD, False).drive.speed > 0
 
 
 def test_a_mapping_change_while_disabled_sends_nothing():
     assert _session(enabled=False).set_controls(GENERIC_DEFAULTS) is None
 
 
-def test_the_stop_button_disables_and_stops_navigation_too():
+def test_the_stop_button_stops_navigation_too_and_waits_for_the_deadman_released():
     session = _session()
     session.on_joy(_buttons(RB), FORWARD, False)
     outcome = session.on_joy(_buttons(RB, B), FORWARD, True)
     assert outcome.drive == STOP and outcome.navigation_request is False
-    assert not session.enabled
+    assert session.enabled
     assert session.on_joy(_buttons(RB), FORWARD, False).drive is None
+    session.on_joy(_buttons(), REST, False)
+    assert session.on_joy(_buttons(RB), FORWARD, False).drive.speed > 0
 
 
 def test_speed_up_acts_once_per_press():
@@ -123,7 +138,7 @@ def test_an_inactive_source_never_drives_but_its_stop_button_works():
     assert outcome.drive is None and outcome.unlock
     session.on_joy(_buttons(), REST, False, CAR, active=False)
     assert session.on_joy(_buttons(B), REST, False, CAR, active=False).drive == STOP
-    assert not session.enabled
+    assert session.on_joy(_buttons(RB), FORWARD, False).drive is None
 
 
 def test_button_edges_are_tracked_per_source():

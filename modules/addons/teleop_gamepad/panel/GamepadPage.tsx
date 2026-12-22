@@ -83,8 +83,7 @@ export default function GamepadPage() {
             return;
         }
         setDraft(null);
-        const switchedOff = status?.enabled ? ' Drive was switched off: switch it on again in the wheel drive card.' : '';
-        setNotice({ type: 'success', text: `${next ? 'Saved.' : 'Defaults restored.'}${switchedOff}` });
+        setNotice({ type: 'success', text: next ? 'Saved.' : 'Defaults restored.' });
     };
 
     if (!mapping) {
@@ -103,7 +102,7 @@ export default function GamepadPage() {
     return (
         <div style={{ height: '100%', overflowY: 'auto', padding: 16, boxSizing: 'border-box' }}>
             <Title level={4}>Gamepad</Title>
-            <Text type="secondary">Editing never moves the robot. Saving switches Drive off while it is on.</Text>
+            <Text type="secondary">Editing never moves the robot. After saving, release the deadman before driving again.</Text>
 
             <Divider orientation="left">Controller</Divider>
             <div role="radiogroup" aria-label="Controller" style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>

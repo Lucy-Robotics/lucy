@@ -498,10 +498,6 @@
       "api": {
         "service": [
           {
-            "name": "/lucy/teleop_gamepad/enable",
-            "type": "std_srvs/srv/SetBool"
-          },
-          {
             "name": "/lucy_teleop_gamepad/set_parameters",
             "type": "rcl_interfaces/srv/SetParameters"
           },

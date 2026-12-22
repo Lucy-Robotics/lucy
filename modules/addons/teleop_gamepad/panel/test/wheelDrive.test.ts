@@ -10,8 +10,6 @@ import { WheelDrive } from '../WheelDrive.tsx';
 // jsdom reports a hidden page unless told it is visual.
 Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
 
-const ENABLE = '/lucy/teleop_gamepad/enable';
-const enableRequests = (ros: ReturnType<typeof fakeRosConnection>) => ros.serviceCalls(ENABLE).map((args) => args?.data);
 const STATUS = { enabled: false, max_speed: 1, max_reverse: 0.8, boost_speed: 4, speed_scale: 0.5, deadman: false, boosting: false };
 const CONTROLS = {
     deadman: 5,
@@ -33,10 +31,9 @@ async function renderWheelDrive(isSending: boolean, status: object = STATUS) {
     await ros.setConnection('connected');
     const view = await render(React.createElement(WheelDrive, { params: {}, page: page(isSending) }));
     await ros.receive('/lucy/teleop_gamepad/status', status);
-    const gamepadSwitch = () => view.container.querySelector<HTMLButtonElement>('button[aria-label="Drive"]')!;
     const keyboardSwitch = () => view.container.querySelector<HTMLButtonElement>('button[aria-label="Keyboard drive"]')!;
     const joys = () => ros.publishedMessages(PANEL_JOY) as Joy[];
-    return { ros, view, gamepadSwitch, keyboardSwitch, joys };
+    return { ros, view, keyboardSwitch, joys };
 }
 
 const key = (type: 'keydown' | 'keyup', code: string) => act(async () => {
@@ -51,31 +48,22 @@ async function keyboardDriving() {
     return harness;
 }
 
-test('the gamepad switch is locked while Control Robot is OFF', async () => {
-    const { ros, view, gamepadSwitch } = await renderWheelDrive(false);
-    assert.equal(gamepadSwitch().disabled, true);
-    await view.rerender(React.createElement(WheelDrive, { params: {}, page: page(true) }));
-    assert.equal(gamepadSwitch().disabled, false);
-    assert.match(view.container.textContent!, /Max speed 0\.5 m\/s/);
+test('there is no Drive switch: the robot arms the drive when control is taken', async () => {
+    const { ros, view, keyboardSwitch } = await renderWheelDrive(true);
+    assert.equal(view.container.querySelector('button[aria-label="Drive"]'), null);
+    assert.equal(keyboardSwitch().disabled, true);
+    assert.match(view.container.textContent!, /Waiting for the robot to arm the drive/);
+    await ros.receive('/lucy/teleop_gamepad/status', DRIVING);
+    assert.equal(keyboardSwitch().disabled, false);
     await view.unmount();
-    await ros.setConnection('disconnected');
 });
 
-test('turning Control Robot OFF switches the gamepad off', async () => {
-    const { ros, view } = await renderWheelDrive(true);
-    assert.deepEqual(enableRequests(ros), []);
-    await view.rerender(React.createElement(WheelDrive, { params: {}, page: page(false) }));
-    assert.deepEqual(enableRequests(ros), [false]);
+test('without control the card asks to take control and calls no service', async () => {
+    const { ros, view, keyboardSwitch } = await renderWheelDrive(false, DRIVING);
+    assert.equal(keyboardSwitch().disabled, true);
+    assert.match(view.container.textContent!, /Take control to drive from here/);
     await view.unmount();
-    assert.equal(enableRequests(ros).length, 1);
-    await ros.setConnection('disconnected');
-});
-
-test('leaving the page while in control switches the gamepad off', async () => {
-    const { ros, view } = await renderWheelDrive(true);
-    await view.unmount();
-    assert.deepEqual(enableRequests(ros), [false]);
-    await ros.setConnection('disconnected');
+    assert.deepEqual(ros.serviceCalls('/lucy/teleop_gamepad/enable'), []);
 });
 
 test('holding W publishes the deadman at 20 Hz and releasing it sends one released message', async () => {
