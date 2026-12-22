@@ -63,9 +63,11 @@ def test_plugin_path_falls_back_to_the_share_dir_then_to_nothing(tmp_path, monke
     monkeypatch.delenv("GZ_SIM_SYSTEM_PLUGIN_PATH", raising=False)
     monkeypatch.setattr(ge, "get_package_prefix", prefix)
     monkeypatch.setattr(
-        ge, "get_package_share_directory", lambda pkg: "/opt/ros/share/gz_ros2_control"
+        ge,
+        "get_package_share_directory",
+        lambda pkg: str(tmp_path / "share" / "gz_ros2_control"),
     )
-    assert ge.gz_plugin_path("robot") == "/opt/ros/share/lib"
+    assert ge.gz_plugin_path("robot") == str(tmp_path / "share" / "lib")
 
     def no_share(pkg):
         raise LookupError(pkg)
