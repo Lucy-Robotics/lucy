@@ -55,6 +55,9 @@ from host.unlinked_write import write_text_unlinked  # noqa: E402
 from macos import linker as macos_linker  # noqa: E402
 from legacy_config import move_legacy_config  # noqa: E402
 import module_selection  # noqa: E402
+from lanes import Lanes, io_task, shared_io  # noqa: E402
+from progress import Progress  # noqa: E402
+from tasks import Task, run_graph  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent  # repo root: pixi.toml, .env, build/install/log
 
@@ -790,6 +793,70 @@ def ensure_macos_linker(
     fail("macos-sdk", macos_linker.unreadable_sdk_help(sdk))
 
 
+def prepare_colcon(project_root: Path | str, log: Log, selected: list[str], cat: dict) -> None:
+    """Drop the builds of unselected modules and tell colcon which modules to build.
+
+    Sets COLCON_DEFAULTS_FILE and LUCY_COLCON_DEFAULTS_WRITTEN in os.environ, so it runs before
+    anything that spawns a command in parallel."""
+    removed = module_selection.prune_unselected(project_root, selected, cat)
+    if removed:
+        log(f"Removed the builds of unselected modules: {', '.join(removed)}")
+    defaults = module_selection.write_colcon_defaults(project_root, selected, cat)
+    os.environ["COLCON_DEFAULTS_FILE"] = str(defaults)
+    os.environ["LUCY_COLCON_DEFAULTS_WRITTEN"] = "1"  # the colcon-defaults task keeps this list
+
+
+def build_tasks(project_root: Path | str, io: Callable, developer: bool = False,
+                modules: Optional[list[str]] = None, needs: tuple[str, ...] = ()) -> list[Task]:
+    """The workspace build as tasks; `modules` None builds everything.
+
+        macos_linker ─ colcon_prepare ─┬─ firmware_setup ─ ros_build ──────────┐
+                                       └─ panel_install ─ panel_build ─────────┴─ realsense_optional,
+                                                                                  macos_warm_up
+
+    Declared in the order the build always ran in, which is what `jobs=1` follows. Yarn runs in
+    `panel_install` and again, as a dependency of `panel-build` in pixi.toml: kept so that
+    --developer, which has no production build, still installs the panel dependencies."""
+    cat = module_selection.catalog()
+    selected = module_selection.module_ids(cat) if modules is None else modules
+    env = module_selection.environment(selected, cat)
+    root = project_root
+    hardware = modules is None or "hardware" in modules
+
+    def ros_build(run_command, log):
+        log(f"Building ROS workspace (colcon), modules: {', '.join(selected)} ...")
+        pixi_run(root, ["run", "ros-build"], run_command, env)
+
+    def panel_install(run_command, log):
+        log("Installing control panel dependencies (yarn) ...")
+        pixi_run(root, ["run", "panel-install"], run_command, env)
+
+    def panel_build(run_command, log):
+        log("Building the control panel for production ...")
+        pixi_run(root, ["run", "panel-build"], run_command, env)
+
+    return [
+        # The prompt and sudo of a macOS linker fix need the bare terminal.
+        io_task("macos_linker", lambda rc, log: ensure_macos_linker(root, rc, log, env), io,
+                needs=needs, interactive=True, steps=0),
+        io_task("colcon_prepare", lambda rc, log: prepare_colcon(root, log, selected, cat), io,
+                needs=("macos_linker",), steps=0),
+        # colcon builds lucy_api and the Rust firmwares, so cargo must exist first.
+        io_task("firmware_setup",
+                lambda rc, log: (setup_firmware_toolchain if hardware else setup_rust_toolchain)(root, rc, log, env),
+                io, needs=("colcon_prepare",), steps=int(not (hardware and env_flag("LUCY_SKIP_FIRMWARE_SETUP")))),
+        io_task("ros_build", ros_build, io, needs=("firmware_setup", "colcon_prepare")),
+        io_task("panel_install", panel_install, io, needs=("colcon_prepare",)),
+        io_task("panel_build", panel_build, io, needs=("panel_install",), when=lambda: not developer),
+        io_task("realsense_optional", lambda rc, log: build_local_realsense_optional(root, rc, log), io,
+                needs=("ros_build", "panel_build"),
+                steps=int(env_flag("LUCY_BUILD_REALSENSE") and sys.platform != "win32")),
+        io_task("macos_warm_up", lambda rc, log: warm_up_macos_first_launch(root, rc, log, env), io,
+                needs=("ros_build", "panel_build"),
+                steps=int(sys.platform == "darwin" and not env_flag("LUCY_SKIP_WARM_UP"))),
+    ]
+
+
 def build_workspace(
     project_root: Path | str,
     run_command: Callable = default_run_command,
@@ -797,31 +864,8 @@ def build_workspace(
     developer: bool = False,
     modules: Optional[list[str]] = None,
 ) -> None:
-    """Build the selected modules; `modules` None builds everything."""
-    cat = module_selection.catalog()
-    env = module_selection.environment(module_selection.module_ids(cat) if modules is None else modules, cat)
-    ensure_macos_linker(project_root, run_command, log, env)
-    # colcon builds lucy_api and the Rust firmwares, so cargo must exist first.
-    if modules is None or "hardware" in modules:
-        setup_firmware_toolchain(project_root, run_command, log, env)
-    else:
-        setup_rust_toolchain(project_root, run_command, log, env)
-    selected = module_selection.module_ids(cat) if modules is None else modules
-    removed = module_selection.prune_unselected(project_root, selected, cat)
-    if removed:
-        log(f"Removed the builds of unselected modules: {', '.join(removed)}")
-    defaults = module_selection.write_colcon_defaults(project_root, selected, cat)
-    os.environ["COLCON_DEFAULTS_FILE"] = str(defaults)
-    os.environ["LUCY_COLCON_DEFAULTS_WRITTEN"] = "1"  # the colcon-defaults task keeps this list
-    log(f"Building ROS workspace (colcon), modules: {', '.join(selected)} ...")
-    pixi_run(project_root, ["run", "ros-build"], run_command, env)
-    log("Installing control panel dependencies (yarn) ...")
-    pixi_run(project_root, ["run", "panel-install"], run_command, env)
-    if not developer:
-        log("Building the control panel for production ...")
-        pixi_run(project_root, ["run", "panel-build"], run_command, env)
-    build_local_realsense_optional(project_root, run_command, log)
-    warm_up_macos_first_launch(project_root, run_command, log, env)
+    """Build the selected modules, one task after the other; `modules` None builds everything."""
+    run_graph(build_tasks(project_root, shared_io(run_command, log), developer, modules))
 
 
 def warm_up_macos_first_launch(
@@ -958,6 +1002,72 @@ def require_real_python() -> None:
         fail("host-python", str(exc))
 
 
+def check_nix_ld() -> None:
+    if is_nix_environment() and not is_nix_ld_enabled():
+        raise NixLdError("Please enable `programs.nix-ld.enable = true;` in your NixOS configuration and rebuild your system before continuing. See README.md for details.")
+
+
+def flow_tasks(root: Path, mode: InstallMode, developer: bool, skip_build: bool,
+               modules: list[str], env: str, io: Callable) -> list[Task]:
+    """Every task of an install, declared in the order they always ran in.
+
+        disk_check, real_python, system_ros
+          └ ensure_pixi ─ nix_ld ─ tmux, egl, msvc ─ prerequisites ─ [repair_clean ─ repair_lock] ─ pixi_install
+              └ (build_tasks: linker, colcon_prepare, then firmware + ROS and the panel together)
+                  └ lucy_command
+
+    tmux, egl, msvc and everything that prompts are `interactive`: they run alone."""
+    skip_build = bool(skip_build)
+    repair = mode == "repair"
+
+    def system_ros(run_command, log):
+        notice = system_ros_notice(drop_system_ros())
+        if notice:
+            log(f"NOTE: {notice}")
+
+    def lucy_command(run_command, log):
+        avr = avr_toolchain_warning(root) if "arduino_mega" in modules else None
+        return [w for w in [avr, install_lucy_command(root, log)] if w]
+
+    tasks = [
+        io_task("disk_check", lambda rc, log: require_disk_space(root, log), io),
+        Task("real_python", require_real_python, steps=0),
+        io_task("system_ros", system_ros, io, steps=0),
+        io_task("ensure_pixi", lambda rc, log: ensure_pixi(rc, log), io,
+                needs=("disk_check", "real_python", "system_ros"), interactive=True, steps=0),
+        # After ensure_pixi: pixi global binaries need nix-ld on NixOS.
+        Task("nix_ld", check_nix_ld, needs=("ensure_pixi",), steps=0),
+        io_task("tmux", lambda rc, log: ensure_tmux(rc, log), io,
+                needs=("nix_ld",), interactive=True, steps=0),
+        io_task("egl", lambda rc, log: ensure_egl_driver(modules, rc, log), io,
+                needs=("nix_ld",), interactive=True, steps=0),
+        io_task("msvc", lambda rc, log: ensure_msvc(rc, log), io,
+                needs=("nix_ld",), when=lambda: not skip_build, interactive=True, steps=0),
+        io_task("prerequisites",
+                lambda rc, log: require_prerequisites(developer=developer, project_root=root,
+                                                      require_build_tools=not skip_build),
+                io, needs=("tmux", "egl", "msvc"), interactive=True, steps=0),
+        io_task("repair_clean",
+                lambda rc, log: (log("Repair: removing colcon artifacts (build/, install/, log/) ..."),
+                                 remove_build_artifacts(root, log)),
+                io, needs=("prerequisites",), when=lambda: repair),
+        io_task("repair_lock",
+                lambda rc, log: (log("Repair: re-solving Pixi lock (pixi lock) ..."),
+                                 pixi_run(root, ["lock"], rc)),
+                io, needs=("repair_clean",), when=lambda: repair),
+        io_task("pixi_install", lambda rc, log: pixi_install(root, rc, log, env), io,
+                needs=("repair_lock",)),
+    ]
+    if skip_build:
+        tasks.append(io_task("skip_build", lambda rc, log: log("Skipping workspace build (--skip-build)."),
+                             io, needs=("pixi_install",), steps=0))
+    else:
+        tasks += build_tasks(root, io, developer, modules, needs=("pixi_install",))
+        tasks.append(io_task("lucy_command", lucy_command, io,
+                             needs=("realsense_optional", "macos_warm_up"), steps=0))
+    return tasks
+
+
 def run_flow(
     project_root: Path | str,
     mode: InstallMode = "install",
@@ -967,10 +1077,17 @@ def run_flow(
     modules: Optional[list[str]] = None,
     run_command: Callable = default_run_command,
     log: Log = print,
+    io: Optional[Callable] = None,
+    jobs: int = 1,
+    cancel: Optional[Callable[[], None]] = None,
 ) -> dict:
     """Run a full install/update/repair/build-only; returns a summary.
 
-    `modules`, the picked modules, replaces the saved selection; None keeps it."""
+    `modules`, the picked modules, replaces the saved selection; None keeps it.
+
+    The steps are a task graph (flow_tasks). By default they run one after the other with
+    `run_command` and `log`. `io` gives each task a lane of its own (Lanes.lane), `jobs` > 1
+    lets independent tasks run together, and `cancel` kills what they run when one of them fails."""
     root = Path(project_root)
     for moved in move_legacy_config(root):
         log(f"Moved {moved.name} to {moved.parent.relative_to(root)}/ (launcher/ replaced workspace/)")
@@ -980,47 +1097,37 @@ def run_flow(
     log(f"Modules: {', '.join(modules)} (saved to {path})")
     env = module_selection.environment(modules, cat)
     load_dotenv(root)
-    require_disk_space(root, log)
-    require_real_python()
-    ros_notice = system_ros_notice(drop_system_ros())
-    if ros_notice:
-        log(f"NOTE: {ros_notice}")
     if developer is None:
         developer = env_flag("DEV")
-    ensure_pixi(run_command, log)
 
-    if is_nix_environment():
-        if not is_nix_ld_enabled():
-            raise NixLdError("Please enable `programs.nix-ld.enable = true;` in your NixOS configuration and rebuild your system before continuing. See README.md for details.")
+    tasks = flow_tasks(root, mode, developer, skip_build, modules, env, io or shared_io(run_command, log))
+    results = run_graph(tasks, jobs if io else 1, cancel)
 
-    # After the nix-ld check: pixi global binaries need it on NixOS.
-    warnings = [w for w in [ensure_tmux(run_command, log), ensure_egl_driver(modules, run_command, log)] if w]
-
-    if not skip_build:
-        ensure_msvc(run_command, log)
-    require_prerequisites(
-        developer=developer, project_root=root, require_build_tools=not skip_build
-    )
-
-    if mode == "repair":
-        log("Repair: removing colcon artifacts (build/, install/, log/) ...")
-        remove_build_artifacts(root, log)
-
-    if mode == "repair":
-        log("Repair: re-solving Pixi lock (pixi lock) ...")
-        pixi_run(root, ["lock"], run_command)
-
-    pixi_install(root, run_command, log, env)
-
-    if skip_build:
-        log("Skipping workspace build (--skip-build).")
-    else:
-        build_workspace(root, run_command, log, developer=developer, modules=modules)
-        avr = avr_toolchain_warning(root) if "arduino_mega" in modules else None
-        warnings.extend(w for w in [avr, install_lucy_command(root, log)] if w)
-
+    warnings = [w for w in [results.get("tmux"), results.get("egl")] if w]
+    warnings.extend(results.get("lucy_command") or [])
     return {"mode": mode, "developer": developer, "modules": modules, "environment": env,
             "skip_build": skip_build, "warnings": warnings}
+
+
+def estimate_steps(mode: InstallMode, skip_build: bool, developer: bool, modules: list[str]) -> int:
+    """How many steps run_flow will open (a `log("... ...")` each), for the display's total.
+
+    Counted on the task graph: what each active task says it opens. A guess: the display raises
+    it when more steps show up."""
+    tasks = flow_tasks(ROOT, mode, developer, skip_build, modules, "full", shared_io(print, print))
+    return sum(task.steps for task in tasks if task.when())
+
+
+DEFAULT_JOBS = 2  # the panel next to the ROS build: the graph has no wider stage
+
+
+def parallel_jobs(env: Optional[dict] = None) -> int:
+    """Tasks allowed to run together with the live display; LUCY_JOBS=1 forces one at a time.
+
+    Without the display (--plain, CI, no terminal) install.py never runs tasks together: their
+    output would interleave with nothing to tell the lines apart."""
+    raw = str((os.environ if env is None else env).get("LUCY_JOBS", "")).strip()
+    return int(raw) if raw.isdigit() and int(raw) >= 1 else DEFAULT_JOBS
 
 
 def start_command() -> str:
@@ -1028,6 +1135,20 @@ def start_command() -> str:
     if shutil.which("lucy"):
         return "lucy"
     return str(lucy_bin_dir() / ("lucy.cmd" if sys.platform == "win32" else "lucy"))
+
+
+def install_complete(modules: list[str], start: str, fancy: bool) -> str:
+    def paint(code: str, text: str) -> str:
+        return f"\x1b[{code}m{text}\x1b[0m" if fancy else text
+
+    rows = [
+        ("Modules", ", ".join(modules)),
+        ("Commands", "lucy list, lucy add <module>, lucy remove <module>, lucy update, lucy build, lucy doctor"),
+        ("Start Lucy", paint("1;36", start)),
+    ]
+    width = max(len(name) for name, _ in rows)
+    title = paint("1;32", "✔ Lucy is installed") if fancy else "Install complete."
+    return "\n".join([f"\n{title}\n", *(f"  {paint('2', name.ljust(width))}  {value}" for name, value in rows)])
 
 
 def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
@@ -1043,6 +1164,9 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
                         help="Wipe build/install/log, re-lock")
     parser.add_argument("--build-only", action="store_true", help="Same as the default install")
     parser.add_argument("--skip-build", action="store_true", help="Pixi install only (CI)")
+    parser.add_argument("--plain", action="store_true",
+                        help="Print every line of output instead of the live progress display "
+                             "(always the case without a terminal)")
     parser.add_argument("--developer", action="store_true",
                         help="Developer install (requires git; dev panel instead of a production build)")
     parser.add_argument("--profile", choices=list(module_selection.catalog()["profiles"]),
@@ -1072,23 +1196,50 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
 
 
 def main(argv: Optional[list[str]] = None) -> int:
+    global confirm_install, print_prerequisite_report
     args = parse_args(argv)
+    flow = {}
+    display = None
+    lanes = None
+    close_display = lambda: display.close() if display else None  # noqa: E731
+    if not args.plain and Progress.usable():
+        cat = module_selection.catalog()
+        modules = args.modules if args.modules is not None else module_selection.selected(ROOT, cat)
+        developer = True if args.developer else env_flag("DEV")
+        display = Progress(estimate_steps(args.mode, args.skip_build, developer, modules),
+                           log_path=Path.home() / ".cache" / "lucy" / "install.log")
+        lanes = Lanes(display)
+        flow = {"run_command": lanes.run_command, "log": lanes.log, "io": lanes.lane,
+                "jobs": parallel_jobs(), "cancel": lanes.cancel}
+        # Prompts and direct prints need the bare terminal.
+        confirm_install = display.suspending(confirm_install)
+        print_prerequisite_report = display.suspending(print_prerequisite_report)
     try:
         summary = run_flow(
             ROOT, args.mode,
             developer=True if args.developer else None,
             skip_build=args.skip_build,
             modules=args.modules,
+            **flow,
         )
     except PrerequisiteError as exc:
+        close_display()
         print(str(exc), file=sys.stderr)
         return 1
     except (subprocess.CalledProcessError, RuntimeError, ValueError) as exc:
+        close_display()
         print(f"Install failed: {exc}", file=sys.stderr)
         return 1
     except NixLdError as exc:
+        close_display()
         print(f"MANUAL ACTION NEEDED: {exc}", file=sys.stderr)
         return 1
+    except BaseException:
+        if lanes:
+            lanes.cancel()  # Ctrl-C or a bug: nothing keeps running behind the prompt
+        close_display()  # cursor back, then the traceback
+        raise
+    close_display()
 
     # Repeated here: the first mention scrolled away behind the build.
     for warning in summary.get("warnings", []):
@@ -1096,10 +1247,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     if args.skip_build:
         print("Pixi environment ready. Run 'pixi run build' or re-run without --skip-build.")
     else:
-        print(f"Install complete ({', '.join(summary['modules'])}).\n"
-              "Other commands: 'lucy list', 'lucy add <module>', 'lucy remove <module>', "
-              "'lucy update', 'lucy doctor'.\n"
-              f"\nStart Lucy now: {start_command()}")
+        print(install_complete(summary["modules"], start_command(), not args.plain and Progress.usable(sys.stdout)))
     return 0
 
 
