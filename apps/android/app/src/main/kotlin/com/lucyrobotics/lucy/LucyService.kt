@@ -54,6 +54,10 @@ class LucyService : Service() {
         return START_NOT_STICKY
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        worker.execute { if (stack.backend != Backend.HARDWARE) stop(LucyStatus.Stopped) }
+    }
+
     override fun onDestroy() {
         worker.shutdown()
         if (wakeLock.isHeld) wakeLock.release()
