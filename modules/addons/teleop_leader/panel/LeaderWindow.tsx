@@ -49,7 +49,14 @@ export function LeaderHeader({ status, isSending }: LeaderHeaderProps) {
 
 export function LeaderBody({ status, store }: { status: LeaderStatus | null; store: PoseStore | null }) {
     if (!status?.reading || !store) {
-        return <div style={{ height: '100%', background: 'var(--color-main)' }} />;
+        return (
+            <div style={{
+                height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                color: 'var(--color-text-secondary)', fontSize: 12, background: 'var(--color-main)', padding: 12, textAlign: 'center',
+            }}>
+                {status?.problem ? status.message : null}
+            </div>
+        );
     }
     return (
         <Suspense fallback={null}>

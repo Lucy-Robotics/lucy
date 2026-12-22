@@ -16,7 +16,13 @@ function LeaderRobot({ store, serial, device }: { store: PoseStore; serial?: str
     return <LeaderArm leader={leader} store={store} serial={serial} device={device} />;
 }
 
-export default function LeaderView({ store, serial, device }: { store: PoseStore; serial?: string; device?: string }) {
+function LeaderRobot(props: LeaderArmProps) {
+    const { robot, loading } = useRobotModel();
+    const leader = useArmLook(loading ? null : robot, 'leader');
+    return leader && <PosedLeader leader={leader} {...props} />;
+}
+
+export default function LeaderView({ store, serial, device }: LeaderArmProps) {
     return (
         <Canvas
             frameloop="demand"
