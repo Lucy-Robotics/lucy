@@ -10,6 +10,9 @@ under `/api`, so an installed Lucy needs no Vite server. Like Vite, that port is
 
 The control panel takes control and streams its joint targets through it.
 There are no accounts yet: any client may take control ([wp/603](https://projects.lucy-robotics.com/wp/603)).
+Requests from a public website get a `403`: a browser page is accepted from a local address (private IP, Tailscale IP,
+`.local`, a name without a dot) or from a name listed in `VITE_ALLOWED_HOST` (Vite's syntax), set in the root `.env` so that Vite and
+the API both read it. Clients that send no `Origin`, such as scripts, are accepted.
 
 | Route | What it does |
 |---|---|
