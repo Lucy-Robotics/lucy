@@ -14,7 +14,7 @@ Uninstalling the app, or clearing its storage in the Android settings, deletes a
 ## What the app can reach
 
 - **The robot arm**, over USB, once you allow it.
-- **Your local network.** The Control Panel is open to the devices on the same network, on port 4004, without a password. Anyone on that network can see it and take control of the robot. Use a network you trust.
+- **Your local network**, only if you open the Control Panel to it in its settings. By default the panel answers on the phone alone. Once open, there is no password: anyone on that network can see the panel and take control of the robot. Use a network you trust.
 - **jsDelivr**, a public content network, only when you open the hand tracking window: the hand detection files come from there, so jsDelivr sees the phone's IP address.
 - **A web address you type yourself**, to load a theme.
 
