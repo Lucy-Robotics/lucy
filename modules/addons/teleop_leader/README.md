@@ -25,8 +25,10 @@ follower (`adapter_bindings.yaml`); with several unknown arms it waits instead o
 turns the leader's torque off. The arm is read by `leader-firmware <USB serial>`, built from the
 follower's Feetech driver.
 
-The leader is read 500 times per second, faster than the controllers turn at 100 Hz, so each
-of their cycles takes a pose just read.
+The leader is read 120 times per second while the robot is controlled at 60 Hz. **Fast**, in the
+window's title, restarts the control at 100 Hz and reads the leader 500 times per second: the arm
+follows about 10 ms sooner, for about twice the processor use. It can only be switched with
+**Control Robot OFF**, and lasts until Lucy restarts.
 
 ROS API: `/lucy/teleop_leader/enable` and `/lucy/teleop_leader/follow` (`std_srvs/SetBool`),
 `/lucy/teleop_leader/status` (`std_msgs/String`, JSON, latched), `/lucy/teleop_leader/joints`

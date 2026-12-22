@@ -250,3 +250,11 @@ def test_a_controller_message_does_not_wait_for_the_leader(start):
     node._on_measured(JointState(name=NAMES, position=[0.0] * len(NAMES)))
     assert not published.poses
     assert set(node._measured) == set(NAMES)
+
+
+def test_the_leader_is_read_more_often_while_the_control_is_fast(start):
+    node, _ = start(FakeArm())
+    node._read_timer = SimpleNamespace()
+    for state, rate in (({"fast": True}, 500), ({"fast": False}, 120), ({}, 120)):
+        node._on_control_state(SimpleNamespace(data=json.dumps(state)))
+        assert node._read_timer.timer_period_ns == 1_000_000_000 // rate
