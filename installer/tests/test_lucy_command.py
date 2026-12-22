@@ -181,3 +181,33 @@ def test_a_selection_saved_without_picks_picks_all_but_firmwares_and_drivers(clo
         {"modules": ["core", "hardware", "host", "feetech", "serial", "so_arm101_urdf"]}))
     assert lucy_cli.main(["remove", "hardware"]) == 0
     assert calls == [["--modules", "core,so_arm101_urdf"]]
+
+
+def _listed(capsys, *args):
+    assert lucy_cli.main(["list", *args]) == 0
+    return [line[4:].split()[0] for line in capsys.readouterr().out.splitlines() if line.startswith("[")][:-1]
+
+
+def test_list_shows_one_type_and_all_shows_every_module(clone, capsys):
+    root, _ = clone
+    _select(root, ["so_arm101_urdf"])
+    robots = [m["id"] for m in lucy_cli.module_selection.catalog(root)["modules"] if m["module_type"] == "robot"]
+    assert _listed(capsys, "robots") == robots == _listed(capsys, "robot")
+    assert _listed(capsys) == _listed(capsys, "all") == lucy_cli.module_selection.module_ids(lucy_cli.module_selection.catalog(root))
+
+
+def test_list_refuses_an_unknown_type_and_names_the_valid_ones(clone, capsys):
+    with pytest.raises(SystemExit) as exit_info:
+        lucy_cli.main(["list", "toasters"])
+    assert exit_info.value.code == 2
+    assert "robots" in capsys.readouterr().err
+
+
+def test_the_help_shows_the_list_types_and_an_example(clone, capsys, monkeypatch):
+    monkeypatch.setenv("COLUMNS", "200")
+    for args in (["--help"], ["list", "--help"]):
+        with pytest.raises(SystemExit):
+            lucy_cli.main(args)
+    out = capsys.readouterr().out
+    assert "list the modules, or one type: lucy list robots" in out
+    assert all(kind in out for kind in ("robots", "addons", "backends", "all (default: all)", "example: lucy list robots"))

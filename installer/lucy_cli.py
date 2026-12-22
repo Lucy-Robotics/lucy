@@ -8,7 +8,7 @@
     lucy install            install and build this clone's selection (also repairs it)
     lucy update             git pull, then lucy install
     lucy build              rebuild what changed (install.py build-only)
-    lucy list               list the modules: picked, required by a pick, or not installed
+    lucy list [type]        list the modules, or one type: lucy list robots
     lucy doctor             ROS 2 and workspace checks (pixi run doctor)
 
 install.py puts a `lucy` launcher for this clone on PATH; Lucy.exe runs the same commands.
@@ -70,11 +70,17 @@ def change_modules(add: list[str], remove: list[str], plain: bool = False) -> in
     return install_py("--modules", ",".join(new_picks), *plain_flag(plain))
 
 
-def list_modules() -> int:
+def module_types() -> list[str]:
+    return list(dict.fromkeys(f"{m['module_type']}s" for m in module_selection.catalog(ROOT)["modules"]))
+
+
+def list_modules(kind: str = "all") -> int:
     cat = module_selection.catalog(ROOT)
     picks = set(module_selection.picked(ROOT, cat))
     installed = set(module_selection.selected(ROOT, cat))
     for m in cat["modules"]:
+        if kind != "all" and f"{m['module_type']}s" != kind:
+            continue
         mark = "x" if m["id"] in picks else "+" if m["id"] in installed else " "
         print(f"[{mark}] {m['id']:<16} {m['module_type']:<8} {m['description']}")
     print(f"\n[x] picked  [+] required by a pick\nPixi environment: {module_selection.environment(installed, cat)}")
@@ -105,7 +111,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     for name, text in (("install", "install and build this clone's selection"), ("update", "git pull, then install"),
                        ("build", "rebuild what changed")):
         sub.add_parser(name, help=text).add_argument("--plain", action="store_true", help=plain_help)
-    sub.add_parser("list", help="list the modules")
+    kinds = [*module_types(), "all"]
+
+    def kind(value: str) -> str:
+        plural = value if value == "all" or value.endswith("s") else f"{value}s"
+        if plural not in kinds:
+            raise argparse.ArgumentTypeError(f"unknown {value!r}, choose from {', '.join(kinds)}")
+        return plural
+
+    p = sub.add_parser("list", help="list the modules, or one type: lucy list robots",
+                       description="List the modules, or only one type of them.", epilog="example: lucy list robots")
+    p.add_argument("type", nargs="?", default="all", type=kind,
+                   help=f"the type of module to list: {', '.join(kinds)} (default: all)")
     sub.add_parser("doctor", help="check ROS 2 and the workspace")
     return parser.parse_args(argv)
 
@@ -134,7 +151,7 @@ def command(args: argparse.Namespace) -> int:
     if args.command == "build":
         return install_py("build-only", *plain_flag(args.plain))
     if args.command == "list":
-        return list_modules()
+        return list_modules(args.type)
     return doctor()
 
 
