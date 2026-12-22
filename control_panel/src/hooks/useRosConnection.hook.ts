@@ -17,8 +17,8 @@ interface UseRosConnectionReturn {
 }
 
 export function useRosConnection(): UseRosConnectionReturn {
-    const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('disconnected');
     const rosService = RosBridgeService.getInstance();
+    const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>(() => rosService.connectionStatus);
 
     useEffect(() => {
         setConnectionStatus(rosService.connectionStatus);
