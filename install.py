@@ -867,14 +867,16 @@ def build_tasks(project_root: Path | str, io: Callable, developer: bool = False,
         # colcon builds lucy_api and the Rust firmwares, so cargo must exist first.
         io_task("firmware_setup",
                 lambda rc, log: (setup_firmware_toolchain if hardware else setup_rust_toolchain)(root, rc, log, env),
-                io, needs=("colcon_prepare",)),
+                io, needs=("colcon_prepare",), steps=int(not (hardware and env_flag("LUCY_SKIP_FIRMWARE_SETUP")))),
         io_task("ros_build", ros_build, io, needs=("firmware_setup", "colcon_prepare")),
         io_task("panel_install", panel_install, io, needs=("colcon_prepare",)),
         io_task("panel_build", panel_build, io, needs=("panel_install",), when=lambda: not developer),
         io_task("realsense_optional", lambda rc, log: build_local_realsense_optional(root, rc, log), io,
-                needs=("ros_build", "panel_build"), steps=0),
+                needs=("ros_build", "panel_build"),
+                steps=int(env_flag("LUCY_BUILD_REALSENSE") and sys.platform != "win32")),
         io_task("macos_warm_up", lambda rc, log: warm_up_macos_first_launch(root, rc, log, env), io,
-                needs=("ros_build", "panel_build"), steps=0),
+                needs=("ros_build", "panel_build"),
+                steps=int(sys.platform == "darwin" and not env_flag("LUCY_SKIP_WARM_UP"))),
     ]
 
 

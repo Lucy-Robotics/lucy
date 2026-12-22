@@ -206,11 +206,29 @@ def test_usable_is_false_without_a_terminal_or_with_lucy_plain(monkeypatch):
     assert Progress.usable(Tty()) is False
 
 
-def test_estimate_steps_follows_the_flags():
+def test_estimate_steps_follows_the_flags(monkeypatch):
+    monkeypatch.setattr(install.sys, "platform", "linux")
+    for flag in ("LUCY_BUILD_REALSENSE", "LUCY_SKIP_WARM_UP", "LUCY_SKIP_FIRMWARE_SETUP"):
+        monkeypatch.delenv(flag, raising=False)
     assert install.estimate_steps("install", True, False, ["core"]) == 2
     assert install.estimate_steps("install", False, True, ["core"]) == 5
     assert install.estimate_steps("install", False, False, ["core", "hardware"]) == 6
     assert install.estimate_steps("repair", False, False, ["core"]) == 8
+
+
+def test_estimate_steps_counts_the_steps_that_open_only_on_some_setups(monkeypatch):
+    for flag in ("LUCY_BUILD_REALSENSE", "LUCY_SKIP_WARM_UP", "LUCY_SKIP_FIRMWARE_SETUP"):
+        monkeypatch.delenv(flag, raising=False)
+    modules = ["core", "hardware"]
+    monkeypatch.setattr(install.sys, "platform", "darwin")
+    assert install.estimate_steps("install", False, False, modules) == 7
+    monkeypatch.setenv("LUCY_SKIP_WARM_UP", "1")
+    assert install.estimate_steps("install", False, False, modules) == 6
+    monkeypatch.setattr(install.sys, "platform", "linux")
+    monkeypatch.setenv("LUCY_BUILD_REALSENSE", "1")
+    assert install.estimate_steps("install", False, False, modules) == 7
+    monkeypatch.setenv("LUCY_SKIP_FIRMWARE_SETUP", "1")
+    assert install.estimate_steps("install", False, False, modules) == 6
 
 
 def fake_flow(seen):
