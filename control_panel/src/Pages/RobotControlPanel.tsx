@@ -74,7 +74,8 @@ import { JoystickOutlined } from '../Components/ControlPage/JoystickIcon.tsx';
 import { ControlToggleButton } from '../Components/ControlPage/ControlToggleButton.tsx';
 import { LaunchToolbar } from '../Components/ControlPage/LaunchToolbar.tsx';
 import { switchBlockedReason } from '../Utils/robotSwitchRules.ts';
-import { ManageRobotsModal } from '../Components/ControlPage/ManageRobotsModal.tsx';
+import { ManageModulesModal } from '../Components/ControlPage/ManageModulesModal.tsx';
+import { robotModules } from '../Utils/manageModules.ts';
 import { StackProgress } from '../Components/ControlPage/StackProgress.tsx';
 import { useMeasuredHeight } from '../hooks/useMeasuredHeight';
 import { ANGLE_NOISE_RAD, withinNoise } from '../Utils/servoNoise.ts';
@@ -913,7 +914,8 @@ export const RobotControlPanel: React.FC = () => {
                 }}
             />
 
-            {managingRobots && robots && <ManageRobotsModal robots={robots} onClose={() => setManagingRobots(false)} />}
+
+            {managingRobots && robots && <ManageModulesModal {...robotModules(robots)} onClose={() => setManagingRobots(false)} />}
 
             <MovableModal
                 modalName="TAKE CONTROL FROM ANOTHER CLIENT?"
