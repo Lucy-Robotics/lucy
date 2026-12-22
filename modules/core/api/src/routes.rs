@@ -49,6 +49,15 @@ pub struct StreamRoute {
     pub module: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DelegateRoute {
+    pub name: String,
+    pub targets: String,
+    pub follow: String,
+    #[serde(default)]
+    pub module: String,
+}
+
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RouteTable {
     #[serde(default)]
@@ -59,6 +68,8 @@ pub struct RouteTable {
     pub action: Vec<NamedRoute>,
     #[serde(default)]
     pub stream: Vec<StreamRoute>,
+    #[serde(default)]
+    pub delegate: Vec<DelegateRoute>,
 }
 
 #[derive(Deserialize)]
@@ -110,6 +121,8 @@ impl RouteTable {
             .extend(owned_by(module, api.action, |r| &mut r.module));
         self.stream
             .extend(owned_by(module, api.stream, |r| &mut r.module));
+        self.delegate
+            .extend(owned_by(module, api.delegate, |r| &mut r.module));
     }
 
     pub fn topic(&self, name: &str, msg_type: &str, wanted: Access) -> Option<&TopicRoute> {
@@ -136,6 +149,10 @@ impl RouteTable {
         self.stream
             .iter()
             .find(|r| r.kind == kind && matches(&r.name, name) && matches(&r.msg_type, msg_type))
+    }
+
+    pub fn delegate(&self, name: &str) -> Option<&DelegateRoute> {
+        self.delegate.iter().find(|r| r.name == name)
     }
 }
 
