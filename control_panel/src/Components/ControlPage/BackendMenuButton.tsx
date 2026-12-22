@@ -14,18 +14,18 @@ interface BackendMenuButtonProps {
     switchingTo: string | null;
     blockedReason: string | null;
     onSelect: (backend: string) => void;
+    onManage: () => void;
 }
 
-export const BackendMenuButton = ({ backend, backends, switchingTo, blockedReason, onSelect }: BackendMenuButtonProps) => {
+export const BackendMenuButton = ({ backend, backends, switchingTo, blockedReason, onSelect, onManage }: BackendMenuButtonProps) => {
     const name = backendLabel(switchingTo ?? backend);
-    const reason = blockedReason ?? (backends.length > 1 ? null : 'No other backend is installed');
     const button = (
         <button
             type="button"
             className="chamfer-box robot-menu-btn"
-            disabled={reason !== null}
+            disabled={blockedReason !== null}
             aria-label={`Backend: ${name}`}
-            aria-haspopup={reason === null ? 'menu' : undefined}
+            aria-haspopup={blockedReason === null ? 'menu' : undefined}
         >
             {switchingTo ? <LoadingOutlined className="robot-menu-icon" /> : <CloudServerOutlined className="robot-menu-icon" />}
             {name}
@@ -33,10 +33,10 @@ export const BackendMenuButton = ({ backend, backends, switchingTo, blockedReaso
         </button>
     );
     return (
-        <Tooltip placement="bottomLeft" title={reason ?? 'Switch backend (restarts Lucy)'} mouseEnterDelay={HUD_TOOLTIP_DELAY_S}>
+        <Tooltip placement="bottomLeft" title={blockedReason ?? 'Switch or manage backends'} mouseEnterDelay={HUD_TOOLTIP_DELAY_S}>
             <span className="robot-menu-slot">
-                {reason === null ? (
-                    <Dropdown menu={backendSwitchMenu(backend, backends, onSelect)} trigger={['click']} placement="bottomLeft">
+                {blockedReason === null ? (
+                    <Dropdown menu={backendSwitchMenu(backend, backends, onSelect, onManage)} trigger={['click']} placement="bottomLeft">
                         {button}
                     </Dropdown>
                 ) : button}

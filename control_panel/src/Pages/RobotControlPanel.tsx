@@ -27,6 +27,7 @@ import { useRosConnection } from "../hooks/useRosConnection.hook";
 import { useModuleWindows } from '../features/panelModules.ts';
 import { useCloseOnRosDisconnect } from '../hooks/useCloseOnRosDisconnect.ts';
 import { useRobotSelection } from '../hooks/useRobotSelection.ts';
+import { useLucyModules } from '../hooks/useLucyModules.ts';
 import { useStackStatus } from '../hooks/useStackStatus.ts';
 import { usePublishTargetPose } from '../hooks/usePublishTargetPose.ts';
 import { useActiveHardwareRos } from '../contexts/ActiveHardwareRosContext';
@@ -75,7 +76,7 @@ import { ControlToggleButton } from '../Components/ControlPage/ControlToggleButt
 import { LaunchToolbar } from '../Components/ControlPage/LaunchToolbar.tsx';
 import { switchBlockedReason } from '../Utils/robotSwitchRules.ts';
 import { ManageModulesModal } from '../Components/ControlPage/ManageModulesModal.tsx';
-import { robotModules } from '../Utils/manageModules.ts';
+import { addonModules, backendModules, robotModules } from '../Utils/manageModules.ts';
 import { StackProgress } from '../Components/ControlPage/StackProgress.tsx';
 import { useMeasuredHeight } from '../hooks/useMeasuredHeight';
 import { ANGLE_NOISE_RAD, withinNoise } from '../Utils/servoNoise.ts';
@@ -165,7 +166,8 @@ export const RobotControlPanel: React.FC = () => {
     const { isConnected, isConnecting } = useRosConnection();
     const stackStatus = useStackStatus(isConnected);
     const { robots, switchingTo, switchingBackend, switchTimedOut, selectRobot, selectBackend, dismissSwitch } = useRobotSelection(isConnected, stackStatus);
-    const [managingRobots, setManagingRobots] = useState<boolean>(false);
+    const lucyModules = useLucyModules(isConnected);
+    const [managing, setManaging] = useState<'robot' | 'addon' | 'backend' | null>(null);
 
     const {
         controllerConfigsFromActive,
@@ -742,7 +744,7 @@ export const RobotControlPanel: React.FC = () => {
                 alerts={hudAlerts}
                 robotSwitchBlocked={robotSwitchBlocked}
                 legacy={serverRobotPackage
-                    ? { robotPackage: serverRobotPackage, robots, switchingTo, select: (robotPackage) => { if (!robotSwitchBlocked) selectRobot(robotPackage); }, manage: () => setManagingRobots(true) }
+                    ? { robotPackage: serverRobotPackage, robots, switchingTo, select: (robotPackage) => { if (!robotSwitchBlocked) selectRobot(robotPackage); }, manage: () => setManaging('robot') }
                     : null}
                 backend={stackStatus?.backend && stackStatus.backends
                     ? {
@@ -750,8 +752,10 @@ export const RobotControlPanel: React.FC = () => {
                         available: stackStatus.backends,
                         switchingTo: switchingBackend,
                         select: (backend) => { if (!robotSwitchBlocked) selectBackend(backend); },
+                        manage: () => setManaging('backend'),
                     }
                     : null}
+                manageAddons={lucyModules ? () => setManaging('addon') : undefined}
             >
                 {controlButton}
             </LaunchToolbar>
@@ -915,7 +919,11 @@ export const RobotControlPanel: React.FC = () => {
             />
 
 
-            {managingRobots && robots && <ManageModulesModal {...robotModules(robots)} onClose={() => setManagingRobots(false)} />}
+            {managing === 'robot' && robots && <ManageModulesModal {...robotModules(robots)} onClose={() => setManaging(null)} />}
+            {managing === 'addon' && lucyModules && <ManageModulesModal {...addonModules(lucyModules)} onClose={() => setManaging(null)} />}
+            {managing === 'backend' && lucyModules && stackStatus?.backend && stackStatus.backends && (
+                <ManageModulesModal {...backendModules(lucyModules, stackStatus.backend, stackStatus.backends)} onClose={() => setManaging(null)} />
+            )}
 
             <MovableModal
                 modalName="TAKE CONTROL FROM ANOTHER CLIENT?"
