@@ -66,7 +66,8 @@ The panel dials `/api/ros` of its own origin.
 
 A stream is for the hot paths: its kind names the binary transport that carries it, such as `joints` for `WS /robot/stream`.
 `WS /stream/video?topic=<name>` serves a declared `video` stream: each binary message is the `CompressedImage` `data`
-as is, and a client that reads slowly gets the newest frame, not a backlog. An undeclared topic answers 404.
+as is. The client answers each frame with an empty text message: at most 2 frames wait for that answer, so a slow network
+skips to the newest frame instead of queueing old ones. An undeclared topic answers 404.
 
 ## Control
 

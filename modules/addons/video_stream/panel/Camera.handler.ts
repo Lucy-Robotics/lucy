@@ -70,7 +70,9 @@ export class CameraHandler {
         const socket = new WebSocket(apiVideoUrl(source.topic, window.location));
         socket.binaryType = 'arraybuffer';
         socket.onmessage = (event: MessageEvent) => {
-            if (event.data instanceof ArrayBuffer) this.receive(new Uint8Array(event.data));
+            if (!(event.data instanceof ArrayBuffer)) return;
+            socket.send('');
+            this.receive(new Uint8Array(event.data));
         };
         socket.onclose = () => {
             if (this.socket !== socket) return;
