@@ -12,7 +12,14 @@ def test_the_node_has_no_way_to_command_the_robot():
     for forbidden in (
         "ClientControl",
         "/lucy/control",
-        "JointTrajectory",
         "joint_trajectory",
+        "ros2_control",
     ):
         assert forbidden not in source, forbidden
+
+
+def test_the_only_trajectory_the_node_publishes_goes_to_lucy_api():
+    source = (PACKAGE / "leader_node.py").read_text(encoding="utf-8")
+    assert 'TARGETS_TOPIC = "/lucy/teleop_leader/targets"' in source
+    assert source.count("create_publisher(JointTrajectory") == 1
+    assert "create_publisher(JointTrajectory, TARGETS_TOPIC" in source

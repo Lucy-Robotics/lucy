@@ -40,3 +40,15 @@ test('a leader read again starts without its old pose', () => {
     store.clear();
     assert.equal(store.get(), null);
 });
+
+test('the window says why the leader is not followed', async () => {
+    const { createElement } = await import('react');
+    const { render } = await import('@panel-test/react-harness.ts');
+    const { LeaderBody } = await import('../LeaderWindow.tsx');
+    const refused = status({ reading: false, problem: true, message: 'Jaw is not calibrated' });
+    const body = await render(createElement(LeaderBody, { status: refused, store: null }));
+    assert.equal(body.container.textContent, 'Jaw is not calibrated');
+    await body.rerender(createElement(LeaderBody, { status: status({ reading: false }), store: null }));
+    assert.equal(body.container.textContent, '');
+    await body.unmount();
+});

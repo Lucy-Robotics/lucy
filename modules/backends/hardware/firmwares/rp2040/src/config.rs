@@ -2,7 +2,7 @@ use firmware_core::actuator::ActuatorGroup;
 use firmware_core::joint::*;
 use firmware_core::robot::Robot;
 
-use feetech::feetech::{FeetechBusConfig, FeetechBusDriver, FeetechServoConfig};
+use feetech::feetech::{FeetechBusConfig, FeetechBusDriver};
 use security::limits::PositionLimitGuard;
 use security::thermal::{ThermalGuard, ThermalLimit};
 
@@ -48,76 +48,7 @@ pub const JOINTS_CONFIG: [CommandConfig; JOINTS] = [
     },
 ];
 
-pub const FEETECH_0: FeetechBusConfig<6> = FeetechBusConfig {
-    servos: [
-        FeetechServoConfig {
-            id: 1,
-            amplitude: TAU,
-            min_pulse: 0,
-            max_pulse: 4096,
-            torque: 2.94,
-            gear_ratio: 1.0,
-            stall_current: 2.7,
-            no_load_current: 0.18,
-            current_lsb: 0.0065,
-        },
-        FeetechServoConfig {
-            id: 2,
-            amplitude: TAU,
-            min_pulse: 0,
-            max_pulse: 4096,
-            torque: 2.94,
-            gear_ratio: 1.0,
-            stall_current: 2.7,
-            no_load_current: 0.18,
-            current_lsb: 0.0065,
-        },
-        FeetechServoConfig {
-            id: 3,
-            amplitude: TAU,
-            min_pulse: 0,
-            max_pulse: 4096,
-            torque: 2.94,
-            gear_ratio: 1.0,
-            stall_current: 2.7,
-            no_load_current: 0.18,
-            current_lsb: 0.0065,
-        },
-        FeetechServoConfig {
-            id: 4,
-            amplitude: TAU,
-            min_pulse: 0,
-            max_pulse: 4096,
-            torque: 2.94,
-            gear_ratio: 1.0,
-            stall_current: 2.7,
-            no_load_current: 0.18,
-            current_lsb: 0.0065,
-        },
-        FeetechServoConfig {
-            id: 5,
-            amplitude: TAU,
-            min_pulse: 0,
-            max_pulse: 4096,
-            torque: 2.94,
-            gear_ratio: 1.0,
-            stall_current: 2.7,
-            no_load_current: 0.18,
-            current_lsb: 0.0065,
-        },
-        FeetechServoConfig {
-            id: 6,
-            amplitude: TAU,
-            min_pulse: 0,
-            max_pulse: 4096,
-            torque: 2.94,
-            gear_ratio: 1.0,
-            stall_current: 2.7,
-            no_load_current: 0.18,
-            current_lsb: 0.0065,
-        },
-    ],
-};
+pub const FEETECH_0: FeetechBusConfig<6> = FeetechBusConfig::SO101;
 
 pub const THERMAL_LIMITS: [ThermalLimit; JOINTS] = [ThermalLimit::new(65.0, 55.0); JOINTS];
 

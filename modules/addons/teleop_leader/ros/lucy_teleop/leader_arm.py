@@ -5,60 +5,16 @@
 
 from __future__ import annotations
 
+import json
 import math
-import sys
+import subprocess
 
 from lucy_calibration.rules.ticks import CENTRE_TICKS
 from lucy_calibration.rules.ticks import TICKS_PER_TURN
-import serial
-
-if sys.platform == "win32":
-    PORT_ERRORS: tuple[type[Exception], ...] = (OSError,)
-else:
-    import termios
-
-    PORT_ERRORS = (OSError, termios.error)
+from ros2run.api import get_executable_path
 
 USB_VID = 0x1A86
 USB_PID = 0x55D3
-BAUD_RATE = 1_000_000
-READ_TIMEOUT_S = 0.02
-
-BROADCAST_ID = 0xFE
-WRITE = 0x03
-SYNC_READ = 0x82
-REG_MIN_LIMIT = 0x09
-REG_MAX_LIMIT = 0x0B
-REG_HOMING_OFFSET = 0x1F
-REG_TORQUE_ENABLE = 0x28
-REG_PRESENT_POSITION = 0x38
-STATUS_LEN = 8
-
-
-def checksum(body) -> int:
-    return ~sum(body) & 0xFF
-
-
-def frame(servo_id: int, instruction: int, params) -> bytes:
-    body = [servo_id, len(params) + 2, instruction, *params]
-    return bytes([0xFF, 0xFF, *body, checksum(body)])
-
-
-def sync_read_request(register: int, ids) -> bytes:
-    return frame(BROADCAST_ID, SYNC_READ, [register, 2, *ids])
-
-
-def parse_words(data: bytes, ids) -> dict[int, int]:
-    found = {}
-    i = data.find(b"\xff\xff")
-    while 0 <= i <= len(data) - STATUS_LEN:
-        packet = data[i : i + STATUS_LEN]
-        if packet[2] in ids and packet[3] == 4 and checksum(packet[2:7]) == packet[7]:
-            found[packet[2]] = packet[5] | packet[6] << 8
-            i = data.find(b"\xff\xff", i + STATUS_LEN)
-        else:
-            i = data.find(b"\xff\xff", i + 1)
-    return found
 
 
 def ticks_to_joint(ticks: float) -> float:
@@ -144,38 +100,37 @@ def find_leader(
     return None, "waiting for a SO-101 leader arm on USB"
 
 
+def firmware_path() -> str:
+    path = get_executable_path(
+        package_name="lucy_leader_firmware", executable_name="leader-firmware"
+    )
+    if path is None:
+        raise LookupError("leader-firmware is not built")
+    return path
+
+
 class LeaderArm:
-
-    def __init__(self, device: str, ids) -> None:
-        self._ids = list(ids)
-        self._port = serial.Serial(
-            device, BAUD_RATE, timeout=READ_TIMEOUT_S, exclusive=True
+    def __init__(self, usb_serial: str) -> None:
+        self._firmware = subprocess.Popen(
+            [firmware_path(), usb_serial],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
         )
-        self._port.write(frame(BROADCAST_ID, WRITE, [REG_TORQUE_ENABLE, 0]))
 
-    def _read(self, register: int) -> dict[int, int]:
-        try:
-            self._port.reset_input_buffer()
-            self._port.write(sync_read_request(register, self._ids))
-            data = self._port.read(STATUS_LEN * len(self._ids))
-        except PORT_ERRORS as e:
-            raise serial.SerialException(str(e)) from e
-        return parse_words(data, self._ids)
+    def _ask(self, request: bytes) -> dict:
+        self._firmware.stdin.write(request + b"\n")
+        self._firmware.stdin.flush()
+        answer = self._firmware.stdout.readline()
+        if not answer:
+            raise ConnectionError("its reader stopped")
+        return {int(i): value for i, value in json.loads(answer).items()}
 
-    def calibrated(self) -> bool:
-        offsets = self._read(REG_HOMING_OFFSET)
-        return len(offsets) == len(self._ids) and any(offsets.values())
-
-    def ranges(self) -> dict[int, tuple[int, int]]:
-        low, high = self._read(REG_MIN_LIMIT), self._read(REG_MAX_LIMIT)
-        return {i: (low[i], high[i]) for i in self._ids if i in low and i in high}
+    def calibration(self) -> dict[int, tuple[int, int, int]]:
+        return {i: tuple(v) for i, v in self._ask(b"calibration").items()}
 
     def read_ticks(self) -> dict[int, int]:
-        raw = self._read(REG_PRESENT_POSITION)
-        return {i: -(v & 0x7FFF) if v & 0x8000 else v for i, v in raw.items()}
+        return self._ask(b"ticks")
 
     def close(self) -> None:
-        try:
-            self._port.close()
-        except (*PORT_ERRORS, serial.SerialException):
-            pass
+        self._firmware.kill()
+        self._firmware.communicate()
