@@ -773,6 +773,12 @@
       "inmoov_urdf",
       "hardware"
     ],
+    "default_car": [
+      "core",
+      "robocar_urdf",
+      "teleop_gamepad",
+      "video_stream"
+    ],
     "full": [
       "core",
       "gazebo",
