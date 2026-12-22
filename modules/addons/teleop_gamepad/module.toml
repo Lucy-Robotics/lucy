@@ -1,0 +1,30 @@
+[pixi.dependencies]
+ros-jazzy-ackermann-msgs = "*"
+
+[[api.topic]]
+name = "/lucy/teleop_gamepad/status"
+type = "std_msgs/msg/String"
+access = "subscribe"
+
+[[api.topic]]
+name = "/joy"
+type = "sensor_msgs/msg/Joy"
+access = "subscribe"
+
+[[api.topic]]
+name = "/lucy/teleop_gamepad/panel_joy"
+type = "sensor_msgs/msg/Joy"
+access = "publish"
+control = true
+
+[[api.service]]
+name = "/lucy/teleop_gamepad/enable"
+type = "std_srvs/srv/SetBool"
+
+[[api.service]]
+name = "/lucy_teleop_gamepad/set_parameters"
+type = "rcl_interfaces/srv/SetParameters"
+
+[[api.service]]
+name = "/lucy_teleop_gamepad/set_parameters_atomically"
+type = "rcl_interfaces/srv/SetParametersAtomically"

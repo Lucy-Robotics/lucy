@@ -264,6 +264,10 @@ gazebo-rviz = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh backend:=gazebo
 rviz = { cmd = "python launcher/scripts/pixi_lucy_launch.py rviz:=true" }
 gazebo-rviz = { cmd = "python launcher/scripts/pixi_lucy_launch.py backend:=gazebo headless:=true rviz:=true" }
 
+# --- teleop_gamepad (modules/addons/teleop_gamepad/module.toml) ---
+[feature.teleop_gamepad.dependencies]
+ros-jazzy-ackermann-msgs = "*"
+
 # --- video_stream (modules/addons/video_stream/module.toml) ---
 [feature.video_stream.dependencies]
 ros-jazzy-cv-bridge = "*"
@@ -275,6 +279,6 @@ gstreamer = "*"
 [environments]
 minimal = { features = ["core", "cli", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 default = { features = ["core", "hardware", "cli", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
-full = { features = ["core", "gazebo", "hardware", "cli", "ros_gui", "video_stream", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
+full = { features = ["core", "gazebo", "hardware", "cli", "ros_gui", "teleop_gamepad", "video_stream", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 minimal-e2e = { features = ["core", "cli", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 # <<< generated
