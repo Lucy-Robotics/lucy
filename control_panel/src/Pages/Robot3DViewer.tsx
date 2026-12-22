@@ -982,7 +982,8 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                 <div style={{ display: 'flex', gap: 4, marginTop: 2 }}>
                     {mobileBase && (
                         <button
-                            onClick={handleFollowToggle}
+                            className="viewer-camera-btn"
+                        onClick={handleFollowToggle}
                             aria-pressed={followRobot}
                             style={followRobot
                                 ? { ...CAMERA_BUTTON, flex: 'none', borderColor: FOCUS_COLOR, color: FOCUS_COLOR }
@@ -993,6 +994,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                         </button>
                     )}
                     <button
+                        className="viewer-camera-btn"
                         onClick={handleResetCamera}
                         style={CAMERA_BUTTON}
                         title="Reset camera to default position"
