@@ -393,18 +393,16 @@ def _event_loop(stdscr, state, poller, status_msg=None, status_msg_until=0.0):
                 status_msg = opened
                 status_msg_until = time.time() + 5.0
             write_stack_status(state)
+            if take_stop_request():
+                applier.wait()
+                return "ExitWorkspace", state
             switched = take_robot_request(state) or take_backend_request(state)
-            stopped = take_stop_request(state)
-            if switched or stopped:
+            if switched:
                 applier.request(state)
                 save_selection(
                     {p.id for p in state.packages if p.selected}, state.domain_id
                 )
-                status_msg = (
-                    "Control panel stopped Lucy"
-                    if stopped
-                    else f"Control panel switched to {switched.name}"
-                )
+                status_msg = f"Control panel switched to {switched.name}"
                 status_msg_until = time.time() + 5.0
             if applying and not applier.busy:
                 status_msg = None if applier.error else "Configuration Applied!"

@@ -62,7 +62,7 @@ def state(isolated_state, monkeypatch):
     monkeypatch.setattr(tui, "write_stack_status", lambda _s: None)
     monkeypatch.setattr(tui, "take_robot_request", lambda _s: None)
     monkeypatch.setattr(tui, "take_backend_request", lambda _s: None)
-    monkeypatch.setattr(tui, "take_stop_request", lambda _s: None)
+    monkeypatch.setattr(tui, "take_stop_request", lambda: False)
     return isolated_state
 
 

@@ -63,12 +63,5 @@ def take_backend_request(state):
     return _tick(state, next((p for p in backend_packages(state) if p.id == backend), None))
 
 
-def take_stop_request(state):
-    core = state.get_by_id("core")
-    if _take(stop_request_file()) is None or core is None or not core.selected:
-        return None
-    state.toggle("core")
-    panel = state.get_by_id("control_panel")
-    if panel is not None and panel.selected:
-        state.toggle("control_panel")
-    return core
+def take_stop_request():
+    return _take(stop_request_file()) is not None
