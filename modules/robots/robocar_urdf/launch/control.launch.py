@@ -125,6 +125,11 @@ def generate_launch_description():
                 output="screen",
                 parameters=[str(package_root / "config" / "joy.yaml")],
             ),
+            IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(
+                    str(package_root / "launch" / "webcam.launch.py")
+                ),
+            ),
             Node(
                 package=_PKG_NAME,
                 executable="robocar_emulator.py",

@@ -18,5 +18,13 @@ controller_manager:
 boards: {}
 actuators: []
 
+cameras:
+  - id: usb_camera
+    name: USB camera
+    topic: /ext_camera/jpg
+    compressed_topic: /ext_camera/jpg
+    message_type: sensor_msgs/msg/CompressedImage
+    external: true
+
 panel_components:
   - type: wheel_drive
