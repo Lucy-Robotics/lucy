@@ -7,6 +7,7 @@
     lucy install            install and build this clone's selection (also repairs it)
     lucy update             git pull, then lucy install
     lucy list               list the modules: picked, required by a pick, or not installed
+    lucy demo               try Lucy without a robot: emulated SO-ARM101 + Control Panel
     lucy doctor             ROS 2 and workspace checks (pixi run doctor)
 
 install.py puts a `lucy` launcher for this clone on PATH; Lucy.exe runs the same commands.
@@ -23,6 +24,7 @@ from pathlib import Path
 ROOT = next(p for p in Path(__file__).resolve().parents if (p / "pixi.toml").is_file())  # repo root
 import module_selection  # noqa: E402
 
+DEMO_ROBOT = "so_arm101_urdf"
 INSTALL_ENV = {"LUCY_PIXI_AUTO_UPGRADE": "1"}
 
 
@@ -78,6 +80,25 @@ def doctor() -> int:
     return run(["pixi", "run", "-e", env, "doctor"])
 
 
+def demo() -> int:
+    if sys.platform == "win32":
+        print("lucy: `lucy demo` runs on Linux and macOS. On Windows open Lucy.exe, pick SO-ARM101, "
+              "Emulator and Control Panel, then start them.", file=sys.stderr)
+        return 1
+    python = ROOT / ".pixi" / "envs" / module_selection.current_environment(ROOT) / "bin" / "python"
+    if not python.is_file() or not (ROOT / "install" / "setup.bash").is_file():
+        print("lucy: this clone is not installed yet, run `lucy install`", file=sys.stderr)
+        return 1
+    if DEMO_ROBOT not in module_selection.selected(ROOT):
+        print(f"lucy: the demo needs the SO-ARM101, run `lucy add {DEMO_ROBOT}`", file=sys.stderr)
+        return 1
+    # Replaces this process, so Ctrl+C reaches only the demo, which then stops its children.
+    os.chdir(ROOT)
+    path = os.pathsep.join([os.environ.get("PATH", ""), str(Path.home() / ".pixi" / "bin")])
+    os.execve(python, [str(python), "-m", "launcher.demo"],
+              {**os.environ, "PATH": path, "LUCY_TMUX_SESSION": "lucy_demo"})
+
+
 def update() -> int:
     if (ROOT / ".git").exists():
         rc = run(["git", "pull", "--ff-only"])
@@ -95,6 +116,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     sub.add_parser("install", help="install and build this clone's selection")
     sub.add_parser("update", help="git pull, then install")
     sub.add_parser("list", help="list the modules")
+    sub.add_parser("demo", help="try Lucy without a robot: emulated SO-ARM101 and Control Panel, Ctrl+C stops them")
     sub.add_parser("doctor", help="check ROS 2 and the workspace")
     return parser.parse_args(argv)
 
@@ -122,6 +144,8 @@ def command(args: argparse.Namespace) -> int:
         return update()
     if args.command == "list":
         return list_modules()
+    if args.command == "demo":
+        return demo()
     return doctor()
 
 

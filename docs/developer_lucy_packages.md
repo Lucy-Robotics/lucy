@@ -110,7 +110,19 @@ You pick backends, robots and addons; firmwares and drivers follow the robots th
 
 The launcher wraps each pane in `pixi run`, forwards display and GL settings from `.env`, and sources `nix_gl_env.sh` for `ros2 launch`. Entries and options: [launcher_packages.md](launcher_packages.md).
 
-### 2. Pixi tasks
+### 2. Demo without a robot (Linux and macOS)
+
+```bash
+lucy demo
+```
+
+Starts the SO-ARM101 on the emulator backend and the Control Panel, waits until both answer, then opens the browser (over SSH it prints the URL). Click **Take control** to move the arm. Ctrl+C stops everything it started.
+
+- Needs the `so_arm101_urdf` module: `lucy add so_arm101_urdf`.
+- Refuses to start when a stack or a Control Center is running, or when a port is taken. Change them with `PORT_CONTROL_PANEL` (4004) and `PORT_ROSBRIDGE` (9090).
+- Logs: `~/.local/state/lucy/lucy_demo/robot.log` and `panel.log`.
+
+### 3. Pixi tasks
 
 Run in **separate terminals**. ROS tasks go through [launcher/scripts/pixi_lucy_launch.sh](../launcher/scripts/pixi_lucy_launch.sh).
 
