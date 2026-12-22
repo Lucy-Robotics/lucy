@@ -8,6 +8,7 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches:
       - dev
@@ -31,6 +32,7 @@ env:
 jobs:
   changes:
     name: Changed paths
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -485,7 +487,7 @@ jobs:
 
   ci-ok:
     name: ci-ok
-    if: always()
+    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     needs: [changes, ros, ros-coverage, workspace, lint, panel, panel-coverage, firmware, firmware-coverage, firmware-host-os, firmware-windows, mesh-tools, meshes, api, windows-app]
     runs-on: ubuntu-latest
     steps:
