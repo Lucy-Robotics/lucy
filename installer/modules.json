@@ -426,6 +426,25 @@
       "api": {}
     },
     {
+      "id": "oak_camera",
+      "name": "oak_camera",
+      "description": "Luxonis OAK-D camera, with a colour view of its depth for the control panel.",
+      "module_type": "addon",
+      "requires": [
+        "core",
+        "video_stream"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_oak_camera"
+      ],
+      "panel": false,
+      "pixi_feature": true,
+      "e2e": null,
+      "api": {}
+    },
+    {
       "id": "poses",
       "name": "poses",
       "description": "Save robot poses and play them back.",
@@ -692,7 +711,8 @@
       ],
       "when": {
         "hardware": [
-          "host"
+          "host",
+          "oak_camera"
         ]
       },
       "default": false,
@@ -766,6 +786,7 @@
         "hardware",
         "cli",
         "navigation",
+        "oak_camera",
         "ros_gui",
         "teleop_gamepad",
         "video_stream",
@@ -805,6 +826,7 @@
       "hardware",
       "cli",
       "navigation",
+      "oak_camera",
       "poses",
       "random",
       "ros_gui",

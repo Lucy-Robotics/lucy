@@ -1,0 +1,4 @@
+requires = ["video_stream"]
+
+[pixi.target.linux.dependencies]
+ros-jazzy-depthai-ros-driver = ">=2.12.2,<3"

@@ -23,6 +23,7 @@ packages=(
   "teleop_gamepad modules/addons/teleop_gamepad/ros lucy_teleop_gamepad"
   "robocar_urdf modules/robots/robocar_urdf launch scripts"
   "navigation modules/addons/navigation/ros lucy_navigation"
+  "oak_camera modules/addons/oak_camera/ros scripts"
 )
 
 reports="$ROOT/build/coverage_reports"

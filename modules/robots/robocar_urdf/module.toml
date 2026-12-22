@@ -6,7 +6,7 @@ requires = ["teleop_gamepad", "video_stream"]
 ros-jazzy-joy = "*"
 
 [when.hardware]
-requires = ["host"]
+requires = ["host", "oak_camera"]
 
 [[api.topic]]
 name = "/odom"
