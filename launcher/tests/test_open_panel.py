@@ -1,3 +1,4 @@
+import os
 import types
 
 import pytest
@@ -69,3 +70,13 @@ def test_viewer_is_a_connection_to_the_panel_port(monkeypatch):
     assert tui._panel_has_viewer(URL)
     out = "node 1 a 124u IPv4 0x2 0t0 TCP 127.0.0.1:54088->127.0.0.1:9090 (ESTABLISHED)\n"
     assert not tui._panel_has_viewer(URL)
+
+
+def test_a_tab_last_seen_long_before_this_launch_does_not_block_opening(browser):
+    browser.viewer = True
+    _run([(100, True), (105, True)])
+    browser.viewer = False
+    marker = tui._viewer_marker(URL)
+    os.utime(marker, (105, 105))
+    _run([(1000, True), (1005, True)])
+    assert browser.opened == [URL]

@@ -384,6 +384,13 @@ def _viewer_marker(url):
     return Path(tempfile.gettempdir()) / f"lucy_panel_viewer.{uid}.{urlparse(url).port}"
 
 
+def _seen_recently(marker, now):
+    try:
+        return now - marker.stat().st_mtime < PANEL_VIEWER_FORGET_S
+    except OSError:
+        return False
+
+
 class PanelOpener:
     """Open the control panel in the browser once it is ready, unless a tab already shows it.
 
@@ -413,7 +420,7 @@ class PanelOpener:
         self.handled = True
         if os.environ.get("CI"):
             return None
-        if _panel_has_viewer(url) or _viewer_marker(url).exists():
+        if _panel_has_viewer(url) or _seen_recently(_viewer_marker(url), now):
             return f"Control panel already open in a tab: {url}"
         return open_link(LinkRow(panel.name, url))
 
