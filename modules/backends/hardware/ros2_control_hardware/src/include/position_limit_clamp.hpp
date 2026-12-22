@@ -20,13 +20,13 @@
 /// ``<param name="min/max">`` envelope before actuator mapping. Gazebo uses
 /// stock ``gz_ros2_control`` and does not apply this helper.
 
-#ifndef LUCY_ROS2_CONTROL__POSITION_LIMIT_CLAMP_HPP_
-#define LUCY_ROS2_CONTROL__POSITION_LIMIT_CLAMP_HPP_
+#ifndef LUCY_ROS2_CONTROL_HARDWARE__POSITION_LIMIT_CLAMP_HPP_
+#define LUCY_ROS2_CONTROL_HARDWARE__POSITION_LIMIT_CLAMP_HPP_
 
 #include <algorithm>
 #include <cmath>
 
-namespace lucy_ros2_control
+namespace lucy_ros2_control_hardware
 {
 
 /// Clamp ``cmd`` to ``[min, max]`` ignoring non-finite bounds (treated as no
@@ -43,6 +43,6 @@ inline double clamp_position_command(double cmd, double min, double max)
   return cmd;
 }
 
-}  // namespace lucy_ros2_control
+}  // namespace lucy_ros2_control_hardware
 
-#endif  // LUCY_ROS2_CONTROL__POSITION_LIMIT_CLAMP_HPP_
+#endif  // LUCY_ROS2_CONTROL_HARDWARE__POSITION_LIMIT_CLAMP_HPP_

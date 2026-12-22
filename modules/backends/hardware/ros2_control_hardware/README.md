@@ -1,4 +1,4 @@
-# lucy_ros2_control
+# lucy_ros2_control_hardware
 
 ROS 2 Control hardware plugin for Lucy-compatible robots.
 
@@ -7,14 +7,14 @@ ROS 2 Control hardware plugin for Lucy-compatible robots.
 ## Contents
 
 - **Hardware interface plugin**: `LucySystemHardware` in `src/lucy_system.cpp`.
-- **Plugin description**: `lucy_ros2_control.xml`.
+- **Plugin description**: `lucy_ros2_control_hardware.xml`.
 
 ## Building
 
 From the repo root:
 
 ```bash
-pixi run colcon build --symlink-install --packages-select lucy_ros2_control
+pixi run colcon build --symlink-install --packages-select lucy_ros2_control_hardware
 ```
 
 ## Hardware parameters

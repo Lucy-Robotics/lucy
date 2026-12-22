@@ -13,8 +13,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-#ifndef LUCY_ROS2_CONTROL__TEST__PROCESS_ENV_HPP_
-#define LUCY_ROS2_CONTROL__TEST__PROCESS_ENV_HPP_
+#ifndef LUCY_ROS2_CONTROL_HARDWARE__TEST__PROCESS_ENV_HPP_
+#define LUCY_ROS2_CONTROL_HARDWARE__TEST__PROCESS_ENV_HPP_
 
 #include <cstdlib>
 
@@ -51,4 +51,4 @@ inline void unset_env_var(const char * name)
 #endif
 }
 
-#endif  // LUCY_ROS2_CONTROL__TEST__PROCESS_ENV_HPP_
+#endif  // LUCY_ROS2_CONTROL_HARDWARE__TEST__PROCESS_ENV_HPP_

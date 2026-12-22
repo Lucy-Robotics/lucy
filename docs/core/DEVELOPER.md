@@ -13,7 +13,7 @@ Conventions follow common packaging practice ([REP-149](https://www.ros.org/reps
 | `modules/core/config_generator` | `lucy_config_generator` | Hardware YAML to per-board firmware config, `ros2_control` xacro, `controllers.yaml`. |
 | `modules/core/calibration` | `lucy_calibration` | Config store, seeding, calibration session and `calibration_node`. |
 | `modules/core/supervisor` | `lucy_control_supervisor` | Owns `robot_state_publisher`, `ros2_control_node`, host bridges and spawners; restarts them. |
-| `modules/backends/hardware/ros2_control` | `lucy_ros2_control` | `LucySystemHardware` plugin (f32 rad shared memory, `ActuatorSharedState`). |
+| `modules/backends/hardware/ros2_control_hardware` | `lucy_ros2_control_hardware` | `LucySystemHardware` plugin (f32 rad shared memory, `ActuatorSharedState`). |
 | `modules/core/msgs` | `lucy_msgs` | Messages, services, actions. |
 
 Addons: `modules/addons/video_stream` (`camera_ros` in `ros/`, its control panel part in `panel/`), `modules/addons/oak_camera` (`lucy_oak_camera`), `modules/addons/device_camera` (`lucy_device_camera`) and `modules/addons/cli` (`lucy_cli`). Robot packages: `modules/robots/`.
@@ -47,11 +47,11 @@ Do not use `rosdep`: add dependencies to `pixi.toml` ([pixi_setup.md](../pixi_se
 - Launch: `ros2 launch lucy_bringup lucy.launch.py --show-args`. Arguments are listed in [modules/core/bringup/README.md](../../modules/core/bringup/README.md).
 - See `AUDIO.md` in the package. `realsense.launch.py` is in `camera_ros`, not included by `lucy.launch.py`.
 
-### `lucy_ros2_control`
+### `lucy_ros2_control_hardware`
 
-- Plugin `lucy_ros2_control/LucySystemHardware` (`lucy_ros2_control.xml`), C++ under `src/`, gtests under `test/`.
+- Plugin `lucy_ros2_control_hardware/LucySystemHardware` (`lucy_ros2_control_hardware.xml`), C++ under `src/`, gtests under `test/`.
 - Robot packages do not install controller YAML any more: `lucy_config_generator` writes `controllers.yaml` and the ros2_control xacro into the cache (`~/.cache/lucy/robots/<robot_package>/generated/`).
-- Lives in the hardware backend, `modules/backends/hardware/ros2_control`: [ROS2_CONTROL.md](../../modules/backends/hardware/docs/ROS2_CONTROL.md).
+- Lives in the hardware backend, `modules/backends/hardware/ros2_control_hardware`: [ROS2_CONTROL.md](../../modules/backends/hardware/docs/ROS2_CONTROL.md).
 
 ### `lucy_config_generator`
 

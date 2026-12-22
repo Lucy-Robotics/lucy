@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(lucy_ros2_control)
+project(lucy_ros2_control_hardware)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_CXX_STANDARD 20)
@@ -34,7 +34,7 @@ else()
 endif()
 
 add_library(
-  lucy_ros2_control
+  lucy_ros2_control_hardware
   SHARED
   src/lucy_system.cpp
   src/joint_config.cpp
@@ -43,13 +43,13 @@ add_library(
   ${LUCY_PLATFORM_SRC}/shared_memory_segment.cpp
   ${LUCY_PLATFORM_SRC}/timer_resolution.cpp
 )
-target_link_libraries(lucy_ros2_control PRIVATE ${LUCY_PLATFORM_LIBS})
-set_target_properties(lucy_ros2_control PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
+target_link_libraries(lucy_ros2_control_hardware PRIVATE ${LUCY_PLATFORM_LIBS})
+set_target_properties(lucy_ros2_control_hardware PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
 
-target_compile_features(lucy_ros2_control PUBLIC cxx_std_17)
-target_include_directories(lucy_ros2_control PUBLIC
+target_compile_features(lucy_ros2_control_hardware PUBLIC cxx_std_17)
+target_include_directories(lucy_ros2_control_hardware PUBLIC
 $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src/include>
-$<INSTALL_INTERFACE:include/lucy_ros2_control>
+$<INSTALL_INTERFACE:include/lucy_ros2_control_hardware>
 )
 # Link the namespaced CMake targets rather than ament_target_dependencies.
 # ament_target_dependencies expands to each dependency's full ament link list,
@@ -59,7 +59,7 @@ $<INSTALL_INTERFACE:include/lucy_ros2_control>
 # macOS's flat-namespace dlopen fail to resolve them, so pluginlib rejects the
 # hardware component with "symbol not found in flat namespace
 # '_PyExc_RuntimeError'" and controller_manager never loads any hardware.
-target_link_libraries(lucy_ros2_control PUBLIC
+target_link_libraries(lucy_ros2_control_hardware PUBLIC
   hardware_interface::hardware_interface
   pluginlib::pluginlib
   rclcpp::rclcpp
@@ -81,29 +81,29 @@ if(APPLE)
   # -dead_strip_dylibs drops dylibs no symbol is used from, removing them before
   # they can be loaded. Linux binds these lazily and never hits this, so keep the
   # flag APPLE-only.
-  target_link_options(lucy_ros2_control PRIVATE "LINKER:-dead_strip_dylibs")
+  target_link_options(lucy_ros2_control_hardware PRIVATE "LINKER:-dead_strip_dylibs")
 endif()
 
 # Export hardware plugins
-pluginlib_export_plugin_description_file(hardware_interface lucy_ros2_control.xml)
+pluginlib_export_plugin_description_file(hardware_interface lucy_ros2_control_hardware.xml)
 
 
 # Installing
 install(
   DIRECTORY src/include/
-  DESTINATION include/lucy_ros2_control
+  DESTINATION include/lucy_ros2_control_hardware
 )
 
 # install(
 #   DIRECTORY description/launch description/ros2_control description/urdf
-#   DESTINATION share/lucy_ros2_control
+#   DESTINATION share/lucy_ros2_control_hardware
 # )
 # install(
 #   DIRECTORY bringup/launch bringup/config
-#   DESTINATION share/lucy_ros2_control
+#   DESTINATION share/lucy_ros2_control_hardware
 # )
-install(TARGETS lucy_ros2_control
-  EXPORT export_lucy_ros2_control
+install(TARGETS lucy_ros2_control_hardware
+  EXPORT export_lucy_ros2_control_hardware
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib
   RUNTIME DESTINATION bin
@@ -178,7 +178,7 @@ if(BUILD_TESTING)
     # LucySystemHardware state interfaces (temperature/effort/current/load),
     # driven directly through on_init/on_configure/read against a shm segment.
     ament_add_gtest(test_lucy_system_state test/test_lucy_system_state.cpp)
-    target_link_libraries(test_lucy_system_state lucy_ros2_control $<$<PLATFORM_ID:Linux>:rt>)
+    target_link_libraries(test_lucy_system_state lucy_ros2_control_hardware $<$<PLATFORM_ID:Linux>:rt>)
   endif()
 endif()
 

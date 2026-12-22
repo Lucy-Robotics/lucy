@@ -65,9 +65,9 @@ const jointValue = jointRadToServoRad(servoRadToJointRad(servoBefore, pinkyMappi
 close(jointRadToServoRad(jointValue, pinkyMapping), servoBefore);
 
 // Mock hardware (no robot, no simulator) is the only ros2_control setup with publish_actuators=false.
-assert.ok(isMockHardware('<hardware><plugin>lucy_ros2_control/LucySystemHardware</plugin>\n'
+assert.ok(isMockHardware('<hardware><plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin>\n'
     + '        <param name="publish_actuators">false</param></hardware>'));
-assert.ok(!isMockHardware('<hardware><plugin>lucy_ros2_control/LucySystemHardware</plugin>'
+assert.ok(!isMockHardware('<hardware><plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin>'
     + '<param name="node_name">left</param></hardware>'));
 assert.ok(!isMockHardware('<hardware><plugin>gz_ros2_control/GazeboSimSystem</plugin></hardware>'));
 

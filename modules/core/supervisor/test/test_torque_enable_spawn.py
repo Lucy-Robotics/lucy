@@ -162,7 +162,7 @@ def test_ros2_control_nodes_reads_the_hardware_blocks():
     urdf = (
         '<robot name="r">'
         '<ros2_control name="left" type="system"><hardware>'
-        '<plugin>lucy_ros2_control/LucySystem</plugin><param name="node_name">left</param>'
+        '<plugin>lucy_ros2_control_hardware/LucySystem</plugin><param name="node_name">left</param>'
         "</hardware></ros2_control>"
         '<ros2_control name="mock" type="system"><hardware><plugin>mock</plugin></hardware>'
         "</ros2_control>"

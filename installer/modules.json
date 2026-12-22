@@ -237,7 +237,7 @@
       "when": {},
       "default": false,
       "packages": [
-        "lucy_ros2_control"
+        "lucy_ros2_control_hardware"
       ],
       "panel": false,
       "pixi_feature": true,

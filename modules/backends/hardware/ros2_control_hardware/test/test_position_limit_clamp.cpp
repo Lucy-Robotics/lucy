@@ -34,7 +34,7 @@ constexpr double kNan = std::numeric_limits<double>::quiet_NaN();
 
 double clamp(double cmd, double min, double max)
 {
-  return lucy_ros2_control::clamp_position_command(cmd, min, max);
+  return lucy_ros2_control_hardware::clamp_position_command(cmd, min, max);
 }
 }  // namespace
 

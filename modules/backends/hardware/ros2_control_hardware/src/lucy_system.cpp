@@ -34,7 +34,7 @@
 #include "include/joint_config.hpp"
 #include "include/position_limit_clamp.hpp"
 
-namespace lucy_ros2_control
+namespace lucy_ros2_control_hardware
 {
 
 namespace
@@ -358,7 +358,7 @@ hardware_interface::return_type LucySystemHardware::read(
   return hardware_interface::return_type::OK;
 }
 
-hardware_interface::return_type lucy_ros2_control::LucySystemHardware::write(
+hardware_interface::return_type lucy_ros2_control_hardware::LucySystemHardware::write(
   const rclcpp::Time &, const rclcpp::Duration &)
 {
   if (!shared_memory_channel_.has_value()) {
@@ -389,8 +389,8 @@ hardware_interface::return_type lucy_ros2_control::LucySystemHardware::write(
   return hardware_interface::return_type::OK;
 }
 
-}  // namespace lucy_ros2_control
+}  // namespace lucy_ros2_control_hardware
 
 #include "pluginlib/class_list_macros.hpp"
 PLUGINLIB_EXPORT_CLASS(
-  lucy_ros2_control::LucySystemHardware, hardware_interface::SystemInterface)
+  lucy_ros2_control_hardware::LucySystemHardware, hardware_interface::SystemInterface)

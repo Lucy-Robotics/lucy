@@ -226,12 +226,12 @@ pixi run generate_config \
 ## 10. Build and test
 
 ```bash
-colcon build --symlink-install --packages-select so_arm101_urdf lucy_ros2_control
+colcon build --symlink-install --packages-select so_arm101_urdf lucy_ros2_control_hardware
 source install/setup.bash
 colcon test --packages-select so_arm101_urdf --event-handlers console_direct+
 ```
 
-No `package.xml` dependency on `lucy_ros2_control` (avoid cycles). Keep both
+No `package.xml` dependency on `lucy_ros2_control_hardware` (avoid cycles). Keep both
 packages built in the same workspace for control launches.
 
 ---

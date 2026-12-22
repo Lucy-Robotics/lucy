@@ -13,8 +13,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-#ifndef LUCY_ROS2_CONTROL__TIMER_RESOLUTION_HPP_
-#define LUCY_ROS2_CONTROL__TIMER_RESOLUTION_HPP_
+#ifndef LUCY_ROS2_CONTROL_HARDWARE__TIMER_RESOLUTION_HPP_
+#define LUCY_ROS2_CONTROL_HARDWARE__TIMER_RESOLUTION_HPP_
 
 class OneMillisecondTimerResolution
 {
@@ -30,4 +30,4 @@ private:
   bool granted_ = true;
 };
 
-#endif  // LUCY_ROS2_CONTROL__TIMER_RESOLUTION_HPP_
+#endif  // LUCY_ROS2_CONTROL_HARDWARE__TIMER_RESOLUTION_HPP_

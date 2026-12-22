@@ -13,8 +13,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-#ifndef LUCY_ROS2_CONTROL__SHARED_MEMORY_SEGMENT_HPP_
-#define LUCY_ROS2_CONTROL__SHARED_MEMORY_SEGMENT_HPP_
+#ifndef LUCY_ROS2_CONTROL_HARDWARE__SHARED_MEMORY_SEGMENT_HPP_
+#define LUCY_ROS2_CONTROL_HARDWARE__SHARED_MEMORY_SEGMENT_HPP_
 
 #include <cstddef>
 #include <optional>
@@ -54,4 +54,4 @@ private:
   bool created_ = false;
 };
 
-#endif  // LUCY_ROS2_CONTROL__SHARED_MEMORY_SEGMENT_HPP_
+#endif  // LUCY_ROS2_CONTROL_HARDWARE__SHARED_MEMORY_SEGMENT_HPP_

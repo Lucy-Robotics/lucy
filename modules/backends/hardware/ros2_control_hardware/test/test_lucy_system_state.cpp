@@ -175,7 +175,7 @@ private:
 void wait_for_heartbeat_timeout()
 {
   std::this_thread::sleep_for(
-    lucy_ros2_control::LinkMonitor::kHeartbeatTimeout + std::chrono::milliseconds(50));
+    lucy_ros2_control_hardware::LinkMonitor::kHeartbeatTimeout + std::chrono::milliseconds(50));
 }
 
 class LucySystemStateTest : public ::testing::Test
@@ -270,7 +270,7 @@ protected:
     FAIL() << "missing command interface " << joint << "/torque_enable";
   }
 
-  lucy_ros2_control::LucySystemHardware system_;
+  lucy_ros2_control_hardware::LucySystemHardware system_;
   std::vector<StateInterface> states_;
   std::vector<CommandInterface> commands_;
   std::string node_name_;
