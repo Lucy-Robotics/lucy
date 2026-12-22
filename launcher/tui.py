@@ -13,6 +13,7 @@ except ImportError:
     curses = None
 
 from .apply import apply_changes, default_robot_selection, restore_selection
+from .background_apply import BackgroundApply
 from .autostart import autostart
 from .choices import is_active, settle_selection
 from .config import get_dev_mode, load_config, save_selection
@@ -406,10 +407,12 @@ def _event_loop(stdscr, state, poller, status_msg=None, status_msg_until=0.0):
     confirm_exit = False
     folded = set()
     panel_opener = PanelOpener()
+    applier = BackgroundApply(lambda s: (apply_changes(s), poller.request_refresh()))
+    applying = False
 
     while True:
         try:
-            snapshot = poller.take()
+            snapshot = None if applier.busy else poller.take()
             if snapshot is not None:
                 state.apply_snapshot(snapshot)
             opened = panel_opener.tick(state, time.time())
@@ -419,13 +422,19 @@ def _event_loop(stdscr, state, poller, status_msg=None, status_msg_until=0.0):
             write_stack_status(state)
             switched = take_robot_request(state)
             if switched:
-                apply_changes(state)
+                applier.request(state)
                 save_selection(
                     {p.id for p in state.packages if p.selected}, state.domain_id
                 )
                 status_msg = f"Control panel switched to {switched.name}"
                 status_msg_until = time.time() + 5.0
-                poller.request_refresh()
+            if applying and not applier.busy:
+                status_msg = None if applier.error else "Configuration Applied!"
+                status_msg_until = time.time() + 2.0
+                if applier.error:
+                    error_msg = f"Apply failed: {applier.error}"
+                    error_until = time.time() + 10.0
+            applying = applier.busy
             if status_msg and time.time() >= status_msg_until:
                 status_msg = None
             height = stdscr.getmaxyx()[0]
@@ -467,7 +476,7 @@ def _event_loop(stdscr, state, poller, status_msg=None, status_msg_until=0.0):
             # Statuses also age on their own (LOADING and STOPPING both expire on
             # a clock), so redraw on a short tick whenever anything is live. The
             # redraw is cheap: erase() leaves curses sending only what changed.
-            if _intended_running or _pkg_stop_times or status_msg or error_msg:
+            if applying or _intended_running or _pkg_stop_times or status_msg or error_msg:
                 stdscr.nodelay(1)
                 stdscr.timeout(REDRAW_INTERVAL_MS)
             else:
@@ -480,6 +489,7 @@ def _event_loop(stdscr, state, poller, status_msg=None, status_msg_until=0.0):
             if confirm_exit:
                 action = confirm_exit_action(key)
                 if action == "confirm":
+                    applier.wait()
                     return "ExitWorkspace", state
                 if action == "dismiss":
                     confirm_exit = False
@@ -516,14 +526,14 @@ def _event_loop(stdscr, state, poller, status_msg=None, status_msg_until=0.0):
                     error_until = time.time() + 3.0
                     if error_msg:
                         continue
-                apply_changes(state)
+                applier.request(state)
+                applying = True
                 claim_domains(state.claimed_domains())
                 save_selection(
                     {p.id for p in state.packages if p.selected}, state.domain_id
                 )
-                status_msg = "Configuration Applied!"
-                status_msg_until = time.time() + 2.0
-                poller.request_refresh()
+                status_msg = "Applying..."
+                status_msg_until = time.time() + 60.0
             elif key in [ord("x"), ord("X"), ord("q"), ord("Q"), 27]:
                 confirm_exit = True
 
