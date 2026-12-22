@@ -11,6 +11,7 @@ from std_msgs.msg import String
 @pytest.fixture
 def node(tmp_path, monkeypatch):
     monkeypatch.setenv("LUCY_SELECT_ROBOT_FILE", str(tmp_path / "select"))
+    monkeypatch.setenv("LUCY_SELECT_BACKEND_FILE", str(tmp_path / "backend"))
     monkeypatch.setenv("LUCY_STACK_STATUS_FILE", str(tmp_path / "status"))
     rclpy.init()
     n = RobotSelectNode(available=["inmoov_urdf", "so_arm101_urdf"])
@@ -108,3 +109,21 @@ def test_supported_robots_are_published_beside_the_installed_ones(tmp_path):
     rclpy.shutdown()
     assert robots["available"] == ["marty_urdf"]
     assert robots["supported"] == ["inmoov_urdf"]
+
+
+def test_installed_backend_switch_is_forwarded_to_the_launcher(node, tmp_path):
+    (tmp_path / "status").write_text(
+        json.dumps({"backend": "emulator", "backends": ["emulator", "hardware"]})
+    )
+    node._on_select_backend(String(data="hardware"))
+    assert (tmp_path / "backend").read_text() == "hardware"
+
+
+def test_unknown_active_or_unannounced_backend_is_ignored(node, tmp_path):
+    node._on_select_backend(String(data="emulator"))
+    (tmp_path / "status").write_text(
+        json.dumps({"backend": "emulator", "backends": ["emulator", "hardware"]})
+    )
+    node._on_select_backend(String(data="gazebo"))
+    node._on_select_backend(String(data="emulator"))
+    assert not (tmp_path / "backend").exists()
