@@ -78,7 +78,7 @@ Experimental: see [Lucy on an Android phone](docs/INSTALL_ANDROID.md).
 
 No robot needed, Lucy starts on the emulator:
 
-1. Run `lucy`, then press Enter on **Launch**.
+1. Run `lucy`.
 2. Open http://localhost:4004 and skip the guide.
 3. Click **Take control** and move a slider: the arm follows.
 
