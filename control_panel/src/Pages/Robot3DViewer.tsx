@@ -115,13 +115,6 @@ const isEditableTarget = (target: EventTarget | null): boolean =>
     target instanceof HTMLElement
     && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 
-const CENTERED_FILL: React.CSSProperties = {
-    width: '100%', height: '100%',
-    display: 'flex', flexDirection: 'column',
-    alignItems: 'center', justifyContent: 'center',
-    gap: 8, background: 'var(--color-main)',
-};
-
 /** Shared chrome for the floating overlay panels (each adds its own position). */
 const OVERLAY_BOX: React.CSSProperties = {
     position: 'absolute',
@@ -507,18 +500,12 @@ export interface Robot3DViewerProps {
     isControlOn?: boolean;
     joints?: JointControlState[];
     onJointValueChange?: (name: string, value: number) => void;
-    hudLeft?: React.ReactNode;
-    hudRight?: React.ReactNode;
-    hudCenter?: React.ReactNode;
     isHandsOn?: boolean;
 }
 
 const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     isControlOn: isControlOnProp,
     joints,
-    hudLeft,
-    hudRight,
-    hudCenter,
     onJointValueChange,
     isHandsOn = false,
 }) => {
@@ -712,19 +699,6 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
         controls.update();
     };
 
-    if (error) {
-        return (
-            <div style={{ ...CENTERED_FILL, padding: 12 }}>
-                {error.split('\n').map((line, i) => (
-                    <Text key={i} style={{ color: UI_TEXT_PRIMARY_ON_DARK, fontSize: 11, textAlign: 'center' }}>
-                        {line}
-                    </Text>
-                ))}
-                <button onClick={reload} style={{ fontFamily: 'monospace', cursor: 'pointer' }}>Retry</button>
-            </div>
-        );
-    }
-
     return (
         <div
             style={{ width: '100%', height: '100%', position: 'relative', border: '1px solid var(--color-line)' }}
@@ -732,11 +706,6 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
             onPointerLeave={() => { isPointerInsideRef.current = false; }}
         >
             {loading && <LoadingBar progress={progress} />}
-            <div className="viewer-hud">
-                <div className="viewer-hud-slot">{hudLeft}</div>
-                <div className="viewer-hud-slot">{hudCenter}</div>
-                <div className="viewer-hud-slot">{hudRight}</div>
-            </div>
             <Canvas
                 frameloop="demand"
                 style={{ width: '100%', height: '100%', background: 'var(--color-main)', flex: 1 }}
@@ -830,6 +799,36 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                     />
                 )}
             </Canvas>
+
+            {error && (
+                <div
+                    className="chamfer-box viewer-overlay-box"
+                    role="alert"
+                    style={{
+                        position: 'absolute',
+                        bottom: OVERLAY_MARGIN_PX,
+                        left: '50%',
+                        transform: 'translateX(-50%)',
+                        maxWidth: '50%',
+                        padding: '6px 14px',
+                        fontFamily: 'monospace',
+                        fontSize: 11,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: 4,
+                        zIndex: 11,
+                        '--frame': 'var(--color-status-error)',
+                    } as React.CSSProperties}
+                >
+                    {error.split('\n').map((line, i) => (
+                        <Text key={i} style={{ color: UI_TEXT_PRIMARY_ON_DARK, fontSize: 11, textAlign: 'center' }}>
+                            {line}
+                        </Text>
+                    ))}
+                    <button onClick={reload} style={{ fontFamily: 'monospace', cursor: 'pointer' }}>Retry</button>
+                </div>
+            )}
 
             {debugMode && <JointEffortDebug isConnected={isConnected} />}
 
