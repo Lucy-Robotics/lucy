@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The `lucy` command: the Control Center, updates and the modules of this clone.
 
-    lucy                    launch screen (Lucy.py)
+    lucy                    launch screen (Lucy.py), opens the control panel once ready
+                            (lucy --no-open skips that, as LUCY_NO_OPEN=1 in .env does)
     lucy add <module>       pick modules, then install and build what they need
                             (add --plain to install/update/add/remove for plain line-by-line output)
     lucy remove <module>    unpick modules, then remove what nothing needs any more
@@ -116,6 +117,8 @@ def update(plain: bool = False) -> int:
 
 def build_parser() -> tuple[argparse.ArgumentParser, dict]:
     parser = argparse.ArgumentParser(prog="lucy", description="Lucy robot workspace. Without a command, opens the launch screen.")
+    parser.add_argument("--no-open", action="store_true",
+                        help="launch screen without opening the control panel in the browser (or LUCY_NO_OPEN=1)")
     sub = parser.add_subparsers(dest="command")
     plain_help = "print every line of output instead of the live progress display"
     for name, verb in (("add", "pick"), ("remove", "unpick")):

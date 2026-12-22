@@ -98,7 +98,8 @@ No robot needed, Lucy starts on the emulator:
 
 | Command | What it does |
 |---------|--------------|
-| `lucy` | Opens the Lucy TUI |
+| `lucy` | Opens the Lucy TUI, and the control panel in the browser once it is ready |
+| `lucy --no-open` | Opens the Lucy TUI without opening the browser (or `LUCY_NO_OPEN=1` in `.env`) |
 | `lucy list` | Lists the modules |
 | `lucy add <module>` | Adds a module |
 | `lucy remove <module>` | Removes a module |

@@ -53,6 +53,7 @@ def parse_args(argv=None):
         help="Control Center instance to launch or join (lucy_ws_N, ports shifted by N); "
         "default: lucy_ws_0, or the next free one",
     )
+    parser.add_argument("--no-open", action="store_true", help="do not open the control panel in the browser")
     return parser.parse_args(argv)
 
 
@@ -176,6 +177,8 @@ if __name__ == "__main__":
     if args.ws:
         # launch_lucy.sh pins this session instead of picking the next free one.
         os.environ["LUCY_TMUX_SESSION"] = args.ws
+    if args.no_open:
+        os.environ["LUCY_NO_OPEN"] = "1"
 
     if not check_prereqs():
         sys.exit(1)

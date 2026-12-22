@@ -1,11 +1,7 @@
 """Curses TUI rendering and main event loop."""
 
 import os
-import subprocess
-import tempfile
 import time
-from pathlib import Path
-from urllib.parse import urlparse
 
 try:
     import curses
@@ -22,6 +18,7 @@ from .constants import (
     REDRAW_INTERVAL_MS,
 )
 from .domain import export_domain_id
+from .preflight import _truthy
 from .domain_field import DOMAIN_ROW, domain_step, domain_warning, draw_domain_row
 from .sections import (
     SectionRow,
@@ -361,79 +358,17 @@ def main(stdscr):
         clear_stack_status()
 
 
-PANEL_OPEN_GRACE_S = 4.0  # an awake tab from an earlier launch reconnects within this
-PANEL_VIEWER_CHECK_S = 10.0
-PANEL_VIEWER_FORGET_S = 60.0  # no tab for this long: it was closed, not asleep
-
-
-def _panel_has_viewer(url):
-    """True when a browser already holds a connection to the control panel's port."""
-    port = urlparse(url).port
-    try:
-        out = subprocess.run(
-            ["lsof", "-nP", f"-iTCP:{port}", "-sTCP:ESTABLISHED"],
-            capture_output=True, text=True, timeout=2,
-        ).stdout
-    except (OSError, subprocess.TimeoutExpired):
-        return False  # shortcut: no lsof (Windows) opens a tab anyway, check with netstat if it bothers
-    return f":{port}->" in out
-
-
-def _viewer_marker(url):
-    uid = getattr(os, "getuid", lambda: 0)()
-    return Path(tempfile.gettempdir()) / f"lucy_panel_viewer.{uid}.{urlparse(url).port}"
-
-
-def _seen_recently(marker, now):
-    try:
-        return now - marker.stat().st_mtime < PANEL_VIEWER_FORGET_S
-    except OSError:
-        return False
-
-
 class PanelOpener:
-    """Open the control panel in the browser once it is ready, unless a tab already shows it.
-
-    A tab left open from the last launch can sleep (background, other screen) for a minute
-    before it reconnects, so the marker file remembers that a tab was seen, across short
-    runs, and is dropped only after PANEL_VIEWER_FORGET_S without any. Skipped on CI."""
-
     def __init__(self):
-        self.ready_since = None
-        self.handled = False
-        self.checked_at = 0.0
-        self.viewer_at = 0.0
+        self.done = bool(os.environ.get("CI")) or _truthy("LUCY_NO_OPEN")
 
-    def tick(self, state, now):
+    def tick(self, state):
         panel = state.get_by_id("control_panel")
         url = _status_url(panel) if panel and panel.ready else ""
-        if not url:
-            self.ready_since, self.handled = None, False
+        if self.done or not url:
             return None
-        if self.ready_since is None:
-            self.ready_since = self.viewer_at = now
-        if now - self.checked_at >= PANEL_VIEWER_CHECK_S:
-            self.checked_at = now
-            self._track(url, now)
-        if self.handled or now - self.ready_since < PANEL_OPEN_GRACE_S:
-            return None
-        self.handled = True
-        if os.environ.get("CI"):
-            return None
-        if _panel_has_viewer(url) or _seen_recently(_viewer_marker(url), now):
-            return f"Control panel already open in a tab: {url}"
+        self.done = True
         return open_link(LinkRow(panel.name, url))
-
-    def _track(self, url, now):
-        marker = _viewer_marker(url)
-        try:
-            if _panel_has_viewer(url):
-                self.viewer_at = now
-                marker.touch()
-            elif now - self.viewer_at >= PANEL_VIEWER_FORGET_S:
-                marker.unlink(missing_ok=True)
-        except OSError:
-            pass
 
 
 def _event_loop(stdscr, state, poller, status_msg=None, status_msg_until=0.0):
@@ -453,7 +388,7 @@ def _event_loop(stdscr, state, poller, status_msg=None, status_msg_until=0.0):
             snapshot = None if applier.busy else poller.take()
             if snapshot is not None:
                 state.apply_snapshot(snapshot)
-            opened = panel_opener.tick(state, time.time())
+            opened = panel_opener.tick(state)
             if opened:
                 status_msg = opened
                 status_msg_until = time.time() + 5.0
