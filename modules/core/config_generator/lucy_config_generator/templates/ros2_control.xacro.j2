@@ -6,7 +6,7 @@
 {% for block in blocks %}
   <ros2_control name="{{ block.hardware_name }}" type="system">
     <hardware>
-      <plugin>lucy_ros2_control/LucySystemHardware</plugin>
+      <plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin>
       <param name="node_name">{{ block.node_name }}</param>
       <xacro:if value="$(arg use_mock_hardware)">
         <param name="publish_actuators">false</param>

@@ -34,7 +34,7 @@
 #include "include/joint_config.hpp"
 #include "include/position_limit_clamp.hpp"
 
-namespace lucy_ros2_control
+namespace lucy_ros2_control_hardware
 {
 
 namespace
@@ -63,10 +63,6 @@ hardware_interface::CallbackReturn LucySystemHardware::on_init(
     } else {
       node_name_ = "lucy";
     }
-  }
-  {
-    auto it = info_.hardware_parameters.find("publish_actuators");
-    loopback_encoders_ = it != info_.hardware_parameters.end() && it->second == "false";
   }
 
   logger_ = std::make_shared<rclcpp::Logger>(rclcpp::get_logger(node_name_.c_str()));
@@ -289,11 +285,6 @@ hardware_interface::CallbackReturn LucySystemHardware::on_deactivate(
 
 void LucySystemHardware::update_link_health()
 {
-  // Mock hardware has no firmware behind the segment.
-  if (loopback_encoders_) {
-    return;
-  }
-
   const auto now = LinkMonitor::Clock::now();
   const LinkHealth previous = link_monitor_.health();
   const LinkHealth health = link_monitor_.update(
@@ -326,8 +317,8 @@ void LucySystemHardware::update_link_health()
 
 void LucySystemHardware::refresh_link_lost()
 {
-  const bool lost = !loopback_encoders_ &&
-    (link_monitor_.health() != LinkHealth::Healthy || link_monitor_.rearm_required());
+  const bool lost =
+    link_monitor_.health() != LinkHealth::Healthy || link_monitor_.rearm_required();
   std::fill(hw_link_lost_.begin(), hw_link_lost_.end(), lost ? 1.0 : 0.0);
 }
 
@@ -354,10 +345,6 @@ hardware_interface::return_type LucySystemHardware::read(
   auto access = SharedMemoryChannel::Access(shared_memory_channel_.value());
   for (const auto & m : mappings_) {
     const std::size_t i = m.joint_index;
-    if (loopback_encoders_) {
-      (*access).hw_positions()[i] =
-        static_cast<float>(actuator_command_to_servo_rad(m, hw_commands_[i]));
-    }
     const double servo_rad = (*access).hw_positions()[i];
     hw_positions_[i] = servo_rad_to_joint_position(
       m, std::isfinite(servo_rad) ? servo_rad : actuator_command_to_servo_rad(m, hw_commands_[i]));
@@ -371,7 +358,7 @@ hardware_interface::return_type LucySystemHardware::read(
   return hardware_interface::return_type::OK;
 }
 
-hardware_interface::return_type lucy_ros2_control::LucySystemHardware::write(
+hardware_interface::return_type lucy_ros2_control_hardware::LucySystemHardware::write(
   const rclcpp::Time &, const rclcpp::Duration &)
 {
   if (!shared_memory_channel_.has_value()) {
@@ -384,7 +371,7 @@ hardware_interface::return_type lucy_ros2_control::LucySystemHardware::write(
   const bool torque_requested = std::any_of(
     mappings_.begin(), mappings_.end(),
     [this](const ActuatedJointMapping & m) {return hw_torque_enabled_[m.joint_index] >= 0.5;});
-  const bool torque_allowed = loopback_encoders_ || link_monitor_.torque_allowed(torque_requested);
+  const bool torque_allowed = link_monitor_.torque_allowed(torque_requested);
   refresh_link_lost();
 
   auto access = SharedMemoryChannel::Access(shared_memory_channel_.value());
@@ -402,8 +389,8 @@ hardware_interface::return_type lucy_ros2_control::LucySystemHardware::write(
   return hardware_interface::return_type::OK;
 }
 
-}  // namespace lucy_ros2_control
+}  // namespace lucy_ros2_control_hardware
 
 #include "pluginlib/class_list_macros.hpp"
 PLUGINLIB_EXPORT_CLASS(
-  lucy_ros2_control::LucySystemHardware, hardware_interface::SystemInterface)
+  lucy_ros2_control_hardware::LucySystemHardware, hardware_interface::SystemInterface)

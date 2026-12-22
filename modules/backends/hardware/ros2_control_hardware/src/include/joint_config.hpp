@@ -22,8 +22,8 @@
 /// ``hardware_interface`` structs (no live ROS node), so they are unit-tested
 /// in isolation (see ``test/test_joint_config.cpp``).
 
-#ifndef LUCY_ROS2_CONTROL__JOINT_CONFIG_HPP_
-#define LUCY_ROS2_CONTROL__JOINT_CONFIG_HPP_
+#ifndef LUCY_ROS2_CONTROL_HARDWARE__JOINT_CONFIG_HPP_
+#define LUCY_ROS2_CONTROL_HARDWARE__JOINT_CONFIG_HPP_
 
 #include <cstddef>
 #include <limits>
@@ -33,7 +33,7 @@
 
 #include "hardware_interface/hardware_info.hpp"
 
-namespace lucy_ros2_control
+namespace lucy_ros2_control_hardware
 {
 
 /// URDF joint-space command envelope (radians); ``±inf`` means "unbounded".
@@ -118,6 +118,6 @@ double servo_rad_to_joint_position(const ActuatedJointMapping & m, double servo_
 std::optional<int> sort_and_find_duplicate_virtual_pin(
   std::vector<ActuatedJointMapping> & mappings);
 
-}  // namespace lucy_ros2_control
+}  // namespace lucy_ros2_control_hardware
 
-#endif  // LUCY_ROS2_CONTROL__JOINT_CONFIG_HPP_
+#endif  // LUCY_ROS2_CONTROL_HARDWARE__JOINT_CONFIG_HPP_

@@ -27,7 +27,7 @@
 #include "hardware_interface/types/hardware_interface_type_values.hpp"
 #include "include/position_limit_clamp.hpp"
 
-namespace lucy_ros2_control
+namespace lucy_ros2_control_hardware
 {
 
 double parse_double_string_or_throw(const std::string & raw, const std::string & context)
@@ -183,4 +183,4 @@ std::optional<int> sort_and_find_duplicate_virtual_pin(
   return std::nullopt;
 }
 
-}  // namespace lucy_ros2_control
+}  // namespace lucy_ros2_control_hardware

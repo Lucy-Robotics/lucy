@@ -16,11 +16,27 @@ pub fn node_name() -> String {
 /// POSIX shm name of a ros2_control node: `/<node>.domain<ROS_DOMAIN_ID>`.
 ///
 /// The domain keeps robots on separate ROS domains of one host on separate segments.
-/// ROS_DOMAIN_ID unset or not a plain number counts as 0. lucy_ros2_control creates the
-/// segment under the same name (`lucy_shm_name` in shared_memory_channel.cpp): keep both
-/// in step.
+/// ROS_DOMAIN_ID unset or not a plain number counts as 0. When `LUCY_SHM` is set
+/// (multi-instance setups driven by lucyd) it wins verbatim and the derivation is
+/// skipped. lucy_ros2_control_hardware builds the same name (`lucy_shm_name` in
+/// shared_memory_channel.cpp): keep both in step.
 pub fn shm_name(node: &str) -> String {
-    shm_name_in_domain(node, std::env::var("ROS_DOMAIN_ID").ok().as_deref())
+    shm_name_with_override(
+        node,
+        std::env::var("ROS_DOMAIN_ID").ok().as_deref(),
+        std::env::var("LUCY_SHM").ok().as_deref(),
+    )
+}
+
+fn shm_name_with_override(node: &str, domain: Option<&str>, shm_override: Option<&str>) -> String {
+    if let Some(name) = shm_override.filter(|s| !s.is_empty()) {
+        return if name.starts_with('/') {
+            name.to_string()
+        } else {
+            format!("/{name}")
+        };
+    }
+    shm_name_in_domain(node, domain)
 }
 
 fn shm_name_in_domain(node: &str, domain: Option<&str>) -> String {
@@ -110,7 +126,7 @@ mod tests {
     use super::posix::Segment;
     #[cfg(windows)]
     use super::windows::Segment;
-    use super::{ShmLink, shm_name, shm_name_in_domain};
+    use super::{ShmLink, shm_name, shm_name_in_domain, shm_name_with_override};
 
     fn test_node(case: &str) -> String {
         format!("lt{}{case}", std::process::id())
@@ -132,12 +148,40 @@ mod tests {
         assert!(link.try_attach().is_some());
     }
 
-    // lucy_ros2_control's test_shared_memory_channel.cpp (LucyShmName) checks the same cases.
+    // lucy_ros2_control_hardware's test_shared_memory_channel.cpp (LucyShmName) checks the same cases.
     #[test]
     fn name_carries_the_ros_domain() {
         assert_eq!(shm_name_in_domain("so_arm", Some("3")), "/so_arm.domain3");
         assert_eq!(shm_name_in_domain("/so_arm", Some("3")), "/so_arm.domain3");
         assert_eq!(shm_name_in_domain("so_arm", Some("07")), "/so_arm.domain7");
+    }
+
+    // lucy_ros2_control_hardware's test_shared_memory_channel.cpp (LucyShmName::ShmOverrideWinsOverTheDerivedName)
+    // checks the same cases.
+    #[test]
+    fn shm_override_wins_over_the_derived_name() {
+        assert_eq!(
+            shm_name_with_override("so_arm", Some("3"), Some("/so_arm.robot1")),
+            "/so_arm.robot1"
+        );
+        assert_eq!(
+            shm_name_with_override("other_node", Some("3"), Some("/so_arm.robot1")),
+            "/so_arm.robot1"
+        );
+        // A bare override gets the leading slash.
+        assert_eq!(
+            shm_name_with_override("so_arm", Some("3"), Some("so_arm.robot2")),
+            "/so_arm.robot2"
+        );
+        // Empty override means unset.
+        assert_eq!(
+            shm_name_with_override("so_arm", Some("3"), Some("")),
+            "/so_arm.domain3"
+        );
+        assert_eq!(
+            shm_name_with_override("so_arm", Some("3"), None),
+            "/so_arm.domain3"
+        );
     }
 
     #[test]

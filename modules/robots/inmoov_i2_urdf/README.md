@@ -48,7 +48,7 @@ generated ros2_control xacro, controllers, Gazebo plugin and bridge map in
 
 ## Relationship to `modules/core/`
 
-This package is the robot description and its entry launches (no lucy_api). Bringup, the `LucySystemHardware` plugin and the config pipeline are in [`modules/core/`](../../core/README.md). There is **no** `package.xml` dependency on `lucy_ros2_control` (it would create a colcon cycle); both are built from this repository.
+This package is the robot description and its entry launches (no lucy_api). Bringup, the `LucySystemHardware` plugin and the config pipeline are in [`modules/core/`](../../core/README.md). There is **no** `package.xml` dependency on `lucy_ros2_control_hardware` (it would create a colcon cycle); both are built from this repository.
 
 ## Build
 
@@ -57,7 +57,7 @@ Dependencies come from Pixi (do not use `rosdep`). From the repository root:
 ```bash
 python3 install.py     # first time: Pixi env and full build
 pixi run shell                   # ROS shell with the workspace overlay
-colcon build --symlink-install --packages-select inmoov_i2_urdf lucy_ros2_control
+colcon build --symlink-install --packages-select inmoov_i2_urdf lucy_ros2_control_hardware
 ```
 
 `--symlink-install` lets edits to `description/`, `launch/` and `config/` be picked up on the next `ros2 launch` without rebuilding. Re-run `colcon build` only after touching `CMakeLists.txt`, `package.xml`, or `test/`.
@@ -113,7 +113,7 @@ ros2 run xacro xacro description/urdf/inmoov.urdf.xacro \
 ## Tests and CI
 
 ```bash
-colcon build --symlink-install --packages-select inmoov_i2_urdf lucy_ros2_control \
+colcon build --symlink-install --packages-select inmoov_i2_urdf lucy_ros2_control_hardware \
   --cmake-args -DBUILD_TESTING=ON
 colcon test --packages-select inmoov_i2_urdf --event-handlers console_direct+
 colcon test-result --verbose

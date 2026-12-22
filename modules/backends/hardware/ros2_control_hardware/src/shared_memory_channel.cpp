@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <string_view>
@@ -45,10 +46,21 @@ unsigned ros_domain_id()
   const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), domain);
   return (text.empty() || error != std::errc() || end != text.data() + text.size()) ? 0 : domain;
 }
+
+/// Explicit segment name for multi-instance setups (multi-robot via lucyd).
+/// When unset, the name is derived from the node and ROS_DOMAIN_ID.
+const char * shm_override()
+{
+  const char * env = std::getenv("LUCY_SHM");
+  return (env == nullptr || *env == '\0') ? nullptr : env;
+}
 }  // namespace
 
 std::string lucy_shm_name(const std::string & node_name)
 {
+  if (const char * override_name = shm_override()) {
+    return posix_shm_name(override_name);
+  }
   const auto start = node_name.find_first_not_of('/');
   const std::string node = start == std::string::npos ? "" : node_name.substr(start);
   return "/" + node + ".domain" + std::to_string(ros_domain_id());
@@ -59,12 +71,73 @@ SharedMemoryChannel::~SharedMemoryChannel()
   release();
 }
 
+namespace
+{
+/// Header counters that a live owner keeps moving: ``heartbeat``/``state_seq`` are
+/// written by the firmware, ``command_seq`` by the ros2_control loop. If none of
+/// them moved between two samples, the segment is a leftover of a crashed process
+/// and may be unlinked; otherwise another live owner holds it and creation fails.
+struct Liveness
+{
+  std::uint64_t heartbeat;
+  std::uint64_t state_seq;
+  std::uint64_t command_seq;
+};
+
+Liveness sample(const ActuatorSharedState * state)
+{
+  return {
+    state->heartbeat.load(std::memory_order_acquire),
+    state->state_seq.load(std::memory_order_acquire),
+    state->command_seq.load(std::memory_order_acquire),
+  };
+}
+
+bool operator==(const Liveness & a, const Liveness & b)
+{
+  return a.heartbeat == b.heartbeat && a.state_seq == b.state_seq && a.command_seq == b.command_seq;
+}
+
+/// Exclusive create, with one recovery attempt for a crash leftover. A leftover is a
+/// segment whose owner pid is dead AND whose header counters do not move (no live
+/// firmware, no live control loop); both probes must run before the placement new
+/// below, because the placement new zeroes the header, heartbeat included, and would
+/// make a live segment look stale.
+std::optional<SharedMemorySegment> create_segment_exclusive(
+  const std::string & shm_name, std::size_t shm_size)
+{
+  if (auto segment = SharedMemorySegment::create(shm_name, shm_size)) {
+    return segment;
+  }
+  if (!SharedMemorySegment::exists(shm_name)) {
+    return std::nullopt;  // creation failed for a reason other than EEXIST
+  }
+  if (SharedMemorySegment::has_live_owner(shm_name)) {
+    return std::nullopt;  // a live creator process holds this segment
+  }
+  auto probe = SharedMemorySegment::open(shm_name, shm_size);
+  if (!probe) {
+    return std::nullopt;  // cannot inspect it: fail safe, never unlink
+  }
+  const auto * state = static_cast<const ActuatorSharedState *>(probe->data());
+  const Liveness before = sample(state);
+  std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  const Liveness after = sample(state);
+  if (!(before == after)) {
+    return std::nullopt;  // a live firmware is active on this segment
+  }
+  probe.reset();
+  SharedMemorySegment::remove(shm_name);
+  return SharedMemorySegment::create(shm_name, shm_size);
+}
+}  // namespace
+
 std::optional<SharedMemoryChannel> SharedMemoryChannel::create(
   const std::string & node_name, std::size_t max_actuators)
 {
   const std::string shm_name = posix_shm_name(node_name);
   const std::size_t shm_size = ActuatorSharedState::size_for(max_actuators);
-  auto segment = SharedMemorySegment::create(shm_name, shm_size);
+  auto segment = create_segment_exclusive(shm_name, shm_size);
   if (!segment) {
     return std::nullopt;
   }

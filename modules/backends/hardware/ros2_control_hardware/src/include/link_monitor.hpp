@@ -19,13 +19,13 @@
 /// Pure logic (no ROS, no shm): the caller feeds it the ``heartbeat`` and
 /// ``link_state`` header fields written by the firmwares, with the current time.
 
-#ifndef LUCY_ROS2_CONTROL__LINK_MONITOR_HPP_
-#define LUCY_ROS2_CONTROL__LINK_MONITOR_HPP_
+#ifndef LUCY_ROS2_CONTROL_HARDWARE__LINK_MONITOR_HPP_
+#define LUCY_ROS2_CONTROL_HARDWARE__LINK_MONITOR_HPP_
 
 #include <chrono>
 #include <cstdint>
 
-namespace lucy_ros2_control
+namespace lucy_ros2_control_hardware
 {
 
 enum class LinkHealth
@@ -101,6 +101,6 @@ private:
   bool rearm_required_{false};
 };
 
-}  // namespace lucy_ros2_control
+}  // namespace lucy_ros2_control_hardware
 
-#endif  // LUCY_ROS2_CONTROL__LINK_MONITOR_HPP_
+#endif  // LUCY_ROS2_CONTROL_HARDWARE__LINK_MONITOR_HPP_

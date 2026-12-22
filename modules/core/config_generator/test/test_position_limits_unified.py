@@ -11,9 +11,9 @@ The generated ``inmoov_ros2_control.xacro`` is consumed by different
 * ``gz_ros2_control/GazeboSimSystem`` (Gazebo) - receives the same ``min``/``max``
   params but stock upstream does **not** clamp in ``write()`` (we do not patch
   ``gz_ros2_control`` in this workspace).
-* ``lucy_ros2_control/LucySystemHardware`` with ``publish_actuators=false``
+* ``lucy_ros2_control_hardware/LucySystemHardware`` with ``publish_actuators=false``
   (RViz / mock) - clamps ``hw_commands_`` to ``min``/``max``.
-* ``lucy_ros2_control/LucySystemHardware`` with a micro-ROS publisher (real).
+* ``lucy_ros2_control_hardware/LucySystemHardware`` with a micro-ROS publisher (real).
 
 These tests assert that ``min``/``max`` are emitted for every actuated joint,
 match the URDF ``<limit>``, and sit **outside** any ``<xacro:if>`` so real and
@@ -193,7 +193,7 @@ def test_position_limits_identical_between_simulation_and_hardware_modes():
 def test_lucy_plugin_used_for_both_real_and_mock_hardware():
     """Real and mock both use ``LucySystemHardware`` for shared URDF clamping."""
     xacro = _render_ros2_control(simulation_only=False)
-    hw_plugin = "lucy_ros2_control/LucySystemHardware"
+    hw_plugin = "lucy_ros2_control_hardware/LucySystemHardware"
     assert hw_plugin in xacro
     assert "mock_components/GenericSystem" not in xacro
 

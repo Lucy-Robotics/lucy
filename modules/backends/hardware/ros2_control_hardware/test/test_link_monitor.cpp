@@ -25,8 +25,8 @@
 
 namespace
 {
-using lucy_ros2_control::LinkHealth;
-using lucy_ros2_control::LinkMonitor;
+using lucy_ros2_control_hardware::LinkHealth;
+using lucy_ros2_control_hardware::LinkMonitor;
 using std::chrono::milliseconds;
 
 constexpr std::uint32_t kDown = 0;

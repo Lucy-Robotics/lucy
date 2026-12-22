@@ -46,19 +46,19 @@ public class ColconLogsTests
     public void FailedPackageLogIsSurfaced()
     {
         var ws = new Workspace(Directory.CreateTempSubdirectory("lucycolcon").FullName);
-        var dir = Path.Combine(ws.Root, "log", "latest_build", "lucy_ros2_control");
+        var dir = Path.Combine(ws.Root, "log", "latest_build", "lucy_ros2_control_hardware");
         Directory.CreateDirectory(dir);
         File.WriteAllLines(Path.Combine(dir, "stdout_stderr.log"), new[]
         {
             "-- Configuring done",
-            @"C:\ws\src\lucy_ros2_control\src\hw.cpp(42): error C2065: 'M_PI': undeclared identifier",
+            @"C:\ws\src\lucy_ros2_control_hardware\src\hw.cpp(42): error C2065: 'M_PI': undeclared identifier",
             "ninja: build stopped: subcommand failed.",
         });
-        const string output = "Starting >>> lucy_ros2_control\nFailed   <<< lucy_ros2_control [17.6s, exited with code 2]\nAborted  <<< lucy_msgs [34.5s]\n";
-        Assert.Equal(new[] { "lucy_ros2_control" }, ColconLogs.FailedPackages(output));
+        const string output = "Starting >>> lucy_ros2_control_hardware\nFailed   <<< lucy_ros2_control_hardware [17.6s, exited with code 2]\nAborted  <<< lucy_msgs [34.5s]\n";
+        Assert.Equal(new[] { "lucy_ros2_control_hardware" }, ColconLogs.FailedPackages(output));
         var details = ColconLogs.FailureDetails(ws, output);
         Assert.Contains(details, l => l.Contains("error C2065"));
-        Assert.Contains(details, l => l.Contains("===== lucy_ros2_control"));
+        Assert.Contains(details, l => l.Contains("===== lucy_ros2_control_hardware"));
     }
 
     [Fact]

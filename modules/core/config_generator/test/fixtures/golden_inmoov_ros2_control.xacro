@@ -5,7 +5,7 @@
 
   <ros2_control name="LucyHardwareLeftArm" type="system">
     <hardware>
-      <plugin>lucy_ros2_control/LucySystemHardware</plugin>
+      <plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin>
       <param name="node_name">left_arm</param>
       <xacro:if value="$(arg use_mock_hardware)">
         <param name="publish_actuators">false</param>
@@ -57,7 +57,7 @@
   </ros2_control>
   <ros2_control name="LucyHardwareRightArm" type="system">
     <hardware>
-      <plugin>lucy_ros2_control/LucySystemHardware</plugin>
+      <plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin>
       <param name="node_name">right_arm</param>
       <xacro:if value="$(arg use_mock_hardware)">
         <param name="publish_actuators">false</param>
@@ -89,7 +89,7 @@
   </ros2_control>
   <ros2_control name="LucyHardwareTorsoHead" type="system">
     <hardware>
-      <plugin>lucy_ros2_control/LucySystemHardware</plugin>
+      <plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin>
       <param name="node_name">torso_head</param>
       <xacro:if value="$(arg use_mock_hardware)">
         <param name="publish_actuators">false</param>

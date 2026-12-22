@@ -170,7 +170,7 @@ You can pick the backend in the **Backend** section of the Lucy TUI (`lucy`). He
 
 - [Developer guide](docs/developer_lucy_packages.md): developer install, platform notes, launch arguments, Pixi tasks.
 - [Architecture](docs/architecture/README.md): system overview and diagrams.
-- [Core packages](docs/core/DEVELOPER.md), [ros2_control](docs/core/ROS2_CONTROL.md) and the [Universal API](docs/core/UNIVERSAL_API.md).
+- [Core packages](docs/core/DEVELOPER.md), [ros2_control](modules/backends/hardware/docs/ROS2_CONTROL.md) and the [Universal API](docs/core/UNIVERSAL_API.md).
 
 ## Contributing
 

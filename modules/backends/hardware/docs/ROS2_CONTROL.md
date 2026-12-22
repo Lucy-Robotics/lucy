@@ -1,13 +1,13 @@
 # ros2_control on Lucy (core packages + robot URDF)
 
-ROS 2 **Jazzy**. Hardware plugin, f32 SHM contract, YAML, and launch. URDF / xacro blocks live in the active robot package (`inmoov_urdf` / `inmoov_i2_urdf` / `so_arm101_urdf` under `modules/robots/`); plugin binary in **`lucy_ros2_control`**.
+ROS 2 **Jazzy**. Hardware plugin, f32 SHM contract, YAML, and launch. URDF / xacro blocks live in the active robot package (`inmoov_urdf` / `inmoov_i2_urdf` / `so_arm101_urdf` under `modules/robots/`); plugin binary in **`lucy_ros2_control_hardware`**.
 
 **Related:**
-- Pipeline / SHM: [`architecture/pipeline_shm.md`](architecture/pipeline_shm.md)
-- Firmware paths: [`modules/backends/hardware/docs/architecture/firmware.md`](../../modules/backends/hardware/docs/architecture/firmware.md)
-- Control panel: [`control_panel/docs/architecture/overview.md`](../../control_panel/docs/architecture/overview.md)
-- System overview: [`docs/architecture/overview.md`](../architecture/overview.md)
-- [`DEVELOPER.md`](DEVELOPER.md)
+- Pipeline / SHM: [`docs/core/architecture/pipeline_shm.md`](../../../../docs/core/architecture/pipeline_shm.md)
+- Firmware paths: [`modules/backends/hardware/docs/architecture/firmware.md`](architecture/firmware.md)
+- Control panel: [`control_panel/docs/architecture/overview.md`](../../../../control_panel/docs/architecture/overview.md)
+- System overview: [`docs/architecture/overview.md`](../../../../docs/architecture/overview.md)
+- [`DEVELOPER.md`](../../../../docs/core/DEVELOPER.md)
 
 ---
 
@@ -23,8 +23,8 @@ Clients talk to **controllers**, not microcontrollers. On Lucy, the plugin write
 
 | Asset | Package | Notes |
 |--------|---------|--------|
-| **`LucySystemHardware`** | `lucy_ros2_control` | SHM writer for real hardware (`f32` rad + seq). |
-| **`SharedMemoryChannel` / `ActuatorSharedState`** | `lucy_ros2_control` | HI ↔ host consumers layout. |
+| **`LucySystemHardware`** | `lucy_ros2_control_hardware` | SHM writer for real hardware (`f32` rad + seq). |
+| **`SharedMemoryChannel` / `ActuatorSharedState`** | `lucy_ros2_control_hardware` | HI ↔ host consumers layout. |
 | **`firmwares/host`** | `modules/backends/hardware` | Host USB Feetech consumer of f32 SHM (SO-ARM101). |
 | **`firmwares/rp2040`** | `modules/backends/hardware` | InMoov + SO-ARM101 UART Feetech / PWM / I2C via host↔MCU bridge. |
 | Controllers YAML / xacro | robot package | From `lucy_config_generator` / pipeline. |
@@ -33,7 +33,7 @@ Clients talk to **controllers**, not microcontrollers. On Lucy, the plugin write
 
 ## 3. Data flow
 
-No micro-ROS; no `/actuators/*` command topics for actuation. Detail in [`architecture/pipeline_shm.md`](architecture/pipeline_shm.md).
+No micro-ROS; no `/actuators/*` command topics for actuation. Detail in [`architecture/pipeline_shm.md`](../../../../docs/core/architecture/pipeline_shm.md).
 
 `joint_state_broadcaster` is a **controller** under `controller_manager` (not a child of the HI). It publishes `/joint_states` from HI **state interfaces**.
 
@@ -70,13 +70,13 @@ flowchart TB
 
 | `use_gazebo_sim` | `use_mock_hardware` | Plugin | `publish_actuators` |
 |------------------|---------------------|--------|---------------------|
-| `false` | `false` | `lucy_ros2_control/LucySystemHardware` | `true` (optional debug topic) |
-| `false` | `true`  | `lucy_ros2_control/LucySystemHardware` | `false` |
+| `false` | `false` | `lucy_ros2_control_hardware/LucySystemHardware` | `true` (optional debug topic) |
+| `false` | `true`  | `lucy_ros2_control_hardware/LucySystemHardware` | `false` |
 | `true`  | *any*   | `gz_ros2_control/GazeboSimSystem` | n/a |
 
 - `node_name` must match the SHM segment consumers use.
 - `write()`: URDF clamp → joint→servo mapping as needed → write `hw_commands[]` radians and bump `command_seq`.
-- **Firmware link** (real hardware only, not with `publish_actuators:=false`): `read()` watches `link_state` and `heartbeat` (frozen after 250 ms). A lost link logs a warning and `read()` still returns `OK`, because `return_type::ERROR` would release the SHM and prevent reconnection. Positions stay frozen during the outage.
+- **Firmware link**: `read()` watches `link_state` and `heartbeat` (frozen after 250 ms). A lost link logs a warning and `read()` still returns `OK`, because `return_type::ERROR` would release the SHM and prevent reconnection. Positions stay frozen during the outage.
 - **Torque after an outage:** `write()` sends torque off while the link is down. A torque request seen during that time stays refused after reconnection, until `torque_enable` goes to 0 on a healthy link (Control Robot OFF, then ON). Otherwise the controllers' last command would be reapplied at once, at maximum speed with `velocity = 0`. This also applies to a request made before the firmware's first connection.
 
 > **Gazebo caveat.** Upstream `gz_ros2_control` (jazzy) may not apply `<command_interface>` min/max inside `write()`.
@@ -115,8 +115,8 @@ Needs active controllers, `ros2_control_node` with `LucySystemHardware` (or Gaze
 
 | Path | Purpose |
 |------|---------|
-| `modules/core/ros2_control/src/lucy_system.cpp` | HI plugin |
-| `modules/core/ros2_control/src/include/shared_memory_channel.hpp` | f32 SHM layout |
+| `modules/backends/hardware/ros2_control_hardware/src/lucy_system.cpp` | HI plugin |
+| `modules/backends/hardware/ros2_control_hardware/src/include/shared_memory_channel.hpp` | f32 SHM layout |
 | Generator templates | xacro / board YAML / controllers |
 | `modules/backends/hardware/` | RP2040 Servo2040 + host Feetech |
 
@@ -124,4 +124,4 @@ Needs active controllers, `ros2_control_node` with `LucySystemHardware` (or Gaze
 
 ## 9. Config pipeline
 
-VALIDATE → GENERATE (always) → optional BUILD/FLASH → RELOAD. See [`architecture/pipeline_shm.md`](architecture/pipeline_shm.md).
+VALIDATE → GENERATE (always) → optional BUILD/FLASH → RELOAD. See [`architecture/pipeline_shm.md`](../../../../docs/core/architecture/pipeline_shm.md).

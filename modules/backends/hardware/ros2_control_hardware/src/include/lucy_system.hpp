@@ -21,8 +21,8 @@
 /// mock paths) via ``position_limit_clamp.hpp``. Gazebo uses stock
 /// ``gz_ros2_control`` and does not load this plugin.
 
-#ifndef LUCY_ROS2_CONTROL__LUCY_SYSTEM_HPP_
-#define LUCY_ROS2_CONTROL__LUCY_SYSTEM_HPP_
+#ifndef LUCY_ROS2_CONTROL_HARDWARE__LUCY_SYSTEM_HPP_
+#define LUCY_ROS2_CONTROL_HARDWARE__LUCY_SYSTEM_HPP_
 
 #include <atomic>
 #include <cstddef>
@@ -67,7 +67,7 @@
 #include "shared_memory_channel.hpp"
 #include "timer_resolution.hpp"
 
-namespace lucy_ros2_control
+namespace lucy_ros2_control_hardware
 {
 
 class LucySystemHardware : public hardware_interface::SystemInterface
@@ -104,14 +104,13 @@ private:
   hardware_interface::CallbackReturn init_actuator_mappings();
   /// Last SHM write of torque off, then release the channel (error / deactivate).
   void drop_torque_and_release_shm();
-  /// Read the firmware liveness fields and log state changes (no-op in loopback).
+  /// Read the firmware liveness fields and log state changes.
   void update_link_health();
   void refresh_link_lost();
 
   rclcpp::Node::SharedPtr node_;
 
   std::string node_name_;
-  bool loopback_encoders_{false};
 
   // Objects for logging
   std::shared_ptr<rclcpp::Logger> logger_;
@@ -147,6 +146,6 @@ private:
   std::atomic<bool> controlled_{false};
 };
 
-}  // namespace lucy_ros2_control
+}  // namespace lucy_ros2_control_hardware
 
-#endif  // LUCY_ROS2_CONTROL__LUCY_SYSTEM_HPP_
+#endif  // LUCY_ROS2_CONTROL_HARDWARE__LUCY_SYSTEM_HPP_
