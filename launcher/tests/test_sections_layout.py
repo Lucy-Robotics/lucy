@@ -28,9 +28,9 @@ def test_the_backend_header_comes_first_with_the_backends_under_it(state):
     assert display[1].id == "emulator"
 
 
-def test_the_stack_header_is_on_row_three_with_no_blank_row_before_it(state):
+def test_the_backend_header_is_the_first_row(state):
     screen, _ = draw(state)
-    assert header_row(screen, "Backend") == 3
+    assert header_row(screen, "Backend") == 0
 
 
 def test_one_blank_row_separates_two_sections(state):
@@ -100,12 +100,12 @@ def test_an_open_section_shows_no_summary(state):
 @pytest.mark.parametrize(
     "height, folded",
     [
-        (29, []),
-        (28, ["Options"]),
-        (25, ["Tools", "Options"]),
-        (22, ["Control Interfaces", "Tools", "Options"]),
-        (18, ["Robot", "Control Interfaces", "Tools", "Options"]),
-        (14, TITLES),
+        (26, []),
+        (25, ["Options"]),
+        (22, ["Tools", "Options"]),
+        (19, ["Control Interfaces", "Tools", "Options"]),
+        (15, ["Robot", "Control Interfaces", "Tools", "Options"]),
+        (11, TITLES),
     ],
 )
 def test_sections_fold_from_the_bottom_up_as_the_screen_shrinks(state, height, folded):
@@ -115,9 +115,9 @@ def test_sections_fold_from_the_bottom_up_as_the_screen_shrinks(state, height, f
 
 
 def test_one_row_below_every_section_folded_is_too_small(state):
-    screen, display = draw(state, height=13)
+    screen, display = draw(state, height=10)
     assert display is None
-    assert any(t == "(40x14 required)" for _, _, t, _ in screen.writes)
+    assert any(t == "(40x11 required)" for _, _, t, _ in screen.writes)
 
 
 def test_user_folded_sections_stay_folded_when_the_screen_is_tall(state):
@@ -125,7 +125,7 @@ def test_user_folded_sections_stay_folded_when_the_screen_is_tall(state):
     assert folded_titles(screen) == ["Robot"]
 
 
-@pytest.mark.parametrize("height", [80, 14])
+@pytest.mark.parametrize("height", [80, 11])
 def test_headers_open_or_folded_never_overflow_forty_columns(state, height):
     for pkg in state.packages:
         pkg.selected = True

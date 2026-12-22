@@ -19,7 +19,6 @@ from .config import get_dev_mode, load_config, save_selection
 from .constants import (
     MIN_TERM_WIDTH,
     REDRAW_INTERVAL_MS,
-    TMUX_SESSION,
 )
 from .domain import export_domain_id
 from .domain_field import DOMAIN_ROW, domain_step, domain_warning, draw_domain_row
@@ -69,8 +68,8 @@ def _fit(text, room):
     return (stripped[: max(0, room - 3)].rstrip(" .") + "...")[:room]
 
 
-FOOTER = "Enter: Apply | Space: Toggle | Q/X/Esc: Stop All & Exit"
-SHORT_FOOTER = "Enter Apply | Space Toggle | Q Exit"
+FOOTER = "Space/Enter: Select | Q/X/Esc: Stop All & Exit"
+SHORT_FOOTER = "Space/Enter Select | Q Exit"
 UNAPPLIED = "Unapplied changes — press Enter to apply"
 
 
@@ -203,8 +202,6 @@ def draw_tui(
         return None
 
     stdscr.erase()
-    title = f"Lucy Launch Screen ({TMUX_SESSION})"
-    stdscr.addstr(0, max(0, (w - len(title)) // 2), title, curses.A_BOLD)
     footer = FOOTER if len(FOOTER) + 3 <= w else SHORT_FOOTER
     stdscr.addstr(h - 1, 2, footer, curses.A_BOLD)
 
@@ -274,7 +271,7 @@ def draw_tui(
             )
         row += len(items)
 
-    row = 2
+    row = -1
     offset = 0
     for section, items in titled:
         row += 1
@@ -513,11 +510,12 @@ def _event_loop(stdscr, state, poller, status_msg=None, status_msg_until=0.0):
             elif on_domain and (step := domain_step(key)):
                 state.step_domain(step, other_instance_domains())
                 claim_domains(state.claimed_domains())
-            elif key == ord(" "):
+            elif key in (ord(" "), ord("\n")):
                 if not on_domain:
                     error_msg = state.toggle(current.id)
                     error_until = time.time() + 3.0
-            elif key == ord("\n"):
+                    if error_msg:
+                        continue
                 apply_changes(state)
                 claim_domains(state.claimed_domains())
                 save_selection(
