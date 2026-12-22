@@ -9,12 +9,14 @@ Used by ``firmware_setup`` / ``pixi run setup-udev``:
    so the current session works without replug / dialout.
 
 Skip with ``LUCY_SKIP_USB_ACCESS=1``. Non-Linux hosts are a no-op.
+Without a terminal, sudo runs only when ``LUCY_YES=1`` (or ``CI``) allows it.
 """
 from __future__ import annotations
 
 import filecmp
 import os
 import platform
+import shlex
 import shutil
 import subprocess
 import sys
@@ -50,8 +52,12 @@ def _run(cmd: list[str], *, check: bool = False) -> subprocess.CompletedProcess[
     return subprocess.run(cmd, check=check, capture_output=True, text=True)
 
 
+def _silent_sudo_allowed() -> bool:
+    return env_flag("LUCY_YES") or env_flag("CI")
+
+
 def _sudo_available_noninteractive() -> bool:
-    if shutil.which("sudo") is None:
+    if not _silent_sudo_allowed() or shutil.which("sudo") is None:
         return False
     return _run(["sudo", "-n", "true"]).returncode == 0
 
@@ -61,6 +67,8 @@ def _sudo(cmd: list[str], *, allow_prompt: bool) -> subprocess.CompletedProcess[
         return _run(cmd)
     if shutil.which("sudo") is None:
         return subprocess.CompletedProcess(cmd, 127, "", "sudo not found")
+    if not allow_prompt and not _silent_sudo_allowed():
+        return subprocess.CompletedProcess(cmd, 1, "", f"run: sudo {shlex.join(cmd)}")
     prefix = ["sudo"] if allow_prompt else ["sudo", "-n"]
     return _run(prefix + cmd)
 
@@ -215,8 +223,8 @@ def ensure_usb_access(*, allow_prompt: bool | None = None) -> None:
             )
     else:
         log.warning(
-            "sudo not available non-interactively; skipping permanent udev rules.\n"
-            "   Run later: pixi run setup-udev"
+            "USB access rules need sudo, skipped without a terminal.\n"
+            "   For a real robot, run in the Lucy folder: pixi run setup-udev"
         )
 
     plugged = matching_tty_nodes()

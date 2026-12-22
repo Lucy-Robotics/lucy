@@ -112,7 +112,12 @@ def windows_main():
 
 def check_prereqs():
     try:
+        if not install.git_available():
+            install.fail("git", "git not found in PATH")
         install.ensure_pixi()
+        install.ensure_tmux()
+        if sys.platform != "win32" and not install.command_ok(["tmux", "-V"]):
+            install.fail("tmux", f"tmux is missing or does not run. Install it with: {install.tmux_manual_hint()}")
     except (install.PrerequisiteError, subprocess.CalledProcessError) as exc:
         print(exc, file=sys.stderr)
         return False
@@ -154,8 +159,6 @@ def not_installed_screen(stdscr):
     stdscr.timeout(-1)
     use_responsive_escape()
 
-    is_dev_mode = get_dev_mode()
-
     while True:
         stdscr.clear()
         h, w = stdscr.getmaxyx()
@@ -170,32 +173,19 @@ def not_installed_screen(stdscr):
         for i, (text, attr) in enumerate(lines):
             stdscr.addstr(start + i, max(0, (w - len(text)) // 2), text, attr)
 
-        checkbox = "[x]" if is_dev_mode else "[ ]"
-        dev_line = f"{checkbox} Developer Mode"
-        stdscr.addstr(start + len(lines), max(0, (w - len(dev_line)) // 2), dev_line)
-        hint_line = "(dev panel server, no production panel build)"
-        stdscr.addstr(start + len(lines) + 1, max(0, (w - len(hint_line)) // 2), hint_line, curses.A_DIM)
-
         footer = [
-            ("", curses.A_NORMAL),
             ("Press ENTER to install", curses.A_NORMAL),
             ("Press Q or ESC to close", curses.A_DIM),
         ]
         for i, (text, attr) in enumerate(footer):
-            stdscr.addstr(start + len(lines) + 3 + i, max(0, (w - len(text)) // 2), text, attr)
-
-        stdscr.addstr(h - 2, 2, "Space: Toggle Developer Mode", curses.A_DIM)
+            stdscr.addstr(start + len(lines) + i, max(0, (w - len(text)) // 2), text, attr)
         stdscr.refresh()
 
         key = stdscr.getch()
         if key in (ord('\n'), ord('\r')):
-            set_dev_mode(is_dev_mode)
             return True
         if key in (ord('q'), ord('Q'), 27):  # q / ESC
             return False
-        if key == ord(' '):
-            is_dev_mode = not is_dev_mode
-            set_dev_mode(is_dev_mode)
 
 def main_tui(stdscr):
     """The main curses TUI function. Returns the command to run."""
@@ -289,6 +279,9 @@ if __name__ == "__main__":
         # launch_lucy.sh pins this session instead of picking the next free one.
         os.environ["LUCY_TMUX_SESSION"] = args.ws
 
+    if not check_prereqs():
+        sys.exit(1)
+
     # This initial check is done before curses.wrapper to provide a clean error message
     # without the screen flicker of initializing and de-initializing curses.
     # Windows first: the size check below needs curses, which does not exist there.
@@ -328,9 +321,6 @@ if __name__ == "__main__":
         print("\n--- Install finished successfully. ---")
         print("Press Enter to continue to the menu.")
         input()
-
-    if not check_prereqs():
-        sys.exit(1)
 
     while True:
         task = None
