@@ -15,6 +15,7 @@ UNCALIBRATED = "actuators:\n  - {id: elbow}\n"
 
 
 class Params(StackParams):
+    _fast = False
 
     def __init__(self, **values):
         self.values = {}

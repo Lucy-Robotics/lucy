@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use host::bridge_link::{BridgeLink, Event};
 use host::shm::{ShmLink, node_name};
 use host::signal::{install_stop_handler, stop_requested};
-use telemetry::loop_timer::Pace;
+use telemetry::loop_timer::{LoopTimer, Pace};
 
 mod resources;
 
@@ -19,7 +19,10 @@ mod status_report;
 #[cfg(test)]
 mod test_support;
 mod usb_port;
-use config::{Telemetry, get_robot, robot_release, robot_tick, set_position_gains};
+use config::{
+    TIMING_WINDOW_TICKS, Telemetry, get_robot, robot_release, robot_tick, set_position_gains,
+    tick_period_us,
+};
 use maintenance_handler::handle_maintenance;
 
 const ADAPTER_REFRESH_TICKS: u64 = 100;
@@ -30,7 +33,11 @@ fn main() {
 
     let mut robot = get_robot();
     let mut board = init();
-    let mut telemetry = Telemetry::default();
+    let rate_hz = std::env::var("LUCY_CONTROL_RATE_HZ").ok();
+    let mut telemetry = Telemetry {
+        loop_timer: LoopTimer::new(tick_period_us(rate_hz.as_deref()), TIMING_WINDOW_TICKS),
+        ..Telemetry::default()
+    };
 
     // Control must keep working without it: only calibration needs this socket.
     let socket = maintenance::socket_path(&node);
