@@ -68,7 +68,7 @@ modules/robots/my_robot_urdf/
    <lucy_capabilities effort_feedback="false"/>
    ```
    With `effort_feedback="false"` the control panel hides the effort HEATMAP and ARROWS views. It defaults to `true`.
-   A robot that drives around adds `mobile="true"`: the 3D view then shows a floor grid without edges.
+   A robot that drives around adds `mobile="true"`: the 3D view then shows a floor grid without edges and a FOLLOW camera button, on by default, that keeps the robot in view as it drives.
 
 ### 3.2 Meshes
 
