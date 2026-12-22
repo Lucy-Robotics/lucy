@@ -14,6 +14,8 @@ import React, {
 import type { ControllerJointConfig } from '../Constants/rosConfig';
 import { useRosConnection } from '../hooks/useRosConnection.hook';
 import { HardwareConfigHandler } from '../Services/ros/handlers/HardwareConfig.handler';
+import { RosBridgeService } from '../Services/ros/ros.service';
+import { retryWhileServiceMissing } from '../Services/ros/serviceStartup';
 import { Diagnostics } from '../Services/diagnostics.service';
 import { parseHardwareConfigYaml } from '../Utils/hardwareConfigYaml';
 import { parseMotorSpecs, type MotorSpecs } from '../Utils/motorSpecs';
@@ -114,7 +116,10 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
         setActiveHardwareLoading(true);
         setActiveHardwareError(null);
         try {
-            const res = await HardwareConfigHandler.getConfig('');
+            const res = await retryWhileServiceMissing(
+                () => HardwareConfigHandler.getConfig(''),
+                { stillWanted: () => RosBridgeService.getInstance().isConnected },
+            );
             if (!res.success) {
                 const msg = res.message || 'Failed to load active hardware config';
                 Diagnostics.record('connection', 'hardware', 'error', msg);
