@@ -5,7 +5,9 @@ import sys
 
 import pytest
 
-pytest.importorskip("lucy_config_generator")
+# bridge_exec imports lucy_config_generator: take it from the source tree so the test
+# runs without a colcon install, as workspace-test does.
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "core" / "config_generator"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import bridge_exec  # noqa: E402
