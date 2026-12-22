@@ -9,6 +9,7 @@ import ROSLIB from 'roslib';
 import { logger } from "../../Utils/logger.utils.ts";
 import { Diagnostics } from "../diagnostics.service.ts";
 import { apiRosUrl } from './rosEndpoint.ts';
+import { withClientId } from '../../Utils/clientIdentity.ts';
 import { rosReachable } from './rosProbe.ts';
 
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected';
@@ -86,7 +87,7 @@ class RosService {
 
     private createConnection(): ROSLIB.Ros {
         const ros = new ROSLIB.Ros({
-            url: this.url
+            url: withClientId(this.url)
         });
 
         ros.on('connection', () => {
