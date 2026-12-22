@@ -31,6 +31,7 @@ MODULES_TOPIC = "/lucy/modules"
 MANAGED_MODULE_TYPES = ("addon", "backend")
 SELECT_TOPIC = "/lucy/select_robot"
 SELECT_BACKEND_TOPIC = "/lucy/select_backend"
+STOP_TOPIC = "/lucy/stop"
 STACK_STATUS_TOPIC = "/lucy/stack_status"
 STATUS_POLL_S = 0.5
 STATUS_STALE_S = 15.0
@@ -110,6 +111,10 @@ def select_backend_file() -> Path:
     return _launcher_file("LUCY_SELECT_BACKEND_FILE", "lucy_select_backend")
 
 
+def stop_request_file() -> Path:
+    return _launcher_file("LUCY_STOP_FILE", "lucy_stop")
+
+
 def stack_status_file() -> Path:
     """Return the file the Lucy launcher writes the core readiness stage to."""
     return _launcher_file("LUCY_STACK_STATUS_FILE", "lucy_stack_status")
@@ -130,6 +135,7 @@ class RobotSelectNode(Node):
         self.create_subscription(
             String, SELECT_BACKEND_TOPIC, self._on_select_backend, 10
         )
+        self.create_subscription(String, STOP_TOPIC, self._on_stop, 10)
         robots = {
             "active": self._active,
             "available": self._available,
@@ -192,6 +198,10 @@ class RobotSelectNode(Node):
             return
         select_backend_file().write_text(backend, encoding="utf-8")
         self.get_logger().info(f"asked the launcher to switch to the {backend} backend")
+
+    def _on_stop(self, _msg: String) -> None:
+        stop_request_file().write_text("stop", encoding="utf-8")
+        self.get_logger().info("asked the launcher to stop Lucy")
 
 
 def main(args=None) -> None:

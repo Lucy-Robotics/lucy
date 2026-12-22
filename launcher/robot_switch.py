@@ -26,6 +26,10 @@ def select_backend_file() -> Path:
     return _request_file("LUCY_SELECT_BACKEND_FILE", "lucy_select_backend")
 
 
+def stop_request_file() -> Path:
+    return _request_file("LUCY_STOP_FILE", "lucy_stop")
+
+
 def backend_packages(state):
     return [p for p in state.packages if p.choice == "backend"]
 
@@ -57,3 +61,14 @@ def take_robot_request(state):
 def take_backend_request(state):
     backend = _take(select_backend_file())
     return _tick(state, next((p for p in backend_packages(state) if p.id == backend), None))
+
+
+def take_stop_request(state):
+    core = state.get_by_id("core")
+    if _take(stop_request_file()) is None or core is None or not core.selected:
+        return None
+    state.toggle("core")
+    panel = state.get_by_id("control_panel")
+    if panel is not None and panel.selected:
+        state.toggle("control_panel")
+    return core

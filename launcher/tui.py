@@ -34,7 +34,7 @@ from .sections import (
 from .links import ADD_INTERFACE, ADD_ROBOT, LinkRow, draw_link_row, open_link
 from .instance import claim_domains, other_instance_claims, other_instance_domains
 from .access_urls import access_urls
-from .robot_switch import take_backend_request, take_robot_request
+from .robot_switch import take_backend_request, take_robot_request, take_stop_request
 from .stack_status import clear_stack_status, write_stack_status
 from .state import (
     LauncherState,
@@ -422,12 +422,17 @@ def _event_loop(stdscr, state, poller, status_msg=None, status_msg_until=0.0):
                 status_msg_until = time.time() + 5.0
             write_stack_status(state)
             switched = take_robot_request(state) or take_backend_request(state)
-            if switched:
+            stopped = take_stop_request(state)
+            if switched or stopped:
                 applier.request(state)
                 save_selection(
                     {p.id for p in state.packages if p.selected}, state.domain_id
                 )
-                status_msg = f"Control panel switched to {switched.name}"
+                status_msg = (
+                    "Control panel stopped Lucy"
+                    if stopped
+                    else f"Control panel switched to {switched.name}"
+                )
                 status_msg_until = time.time() + 5.0
             if applying and not applier.busy:
                 status_msg = None if applier.error else "Configuration Applied!"

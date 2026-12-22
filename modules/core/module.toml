@@ -134,6 +134,11 @@ type = "std_msgs/msg/String"
 access = "publish"
 
 [[api.topic]]
+name = "/lucy/stop"
+type = "std_msgs/msg/String"
+access = "publish"
+
+[[api.topic]]
 name = "/lucy/target_pose"
 type = "sensor_msgs/msg/JointState"
 access = "both"

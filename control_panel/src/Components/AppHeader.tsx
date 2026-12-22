@@ -12,6 +12,7 @@ import {
     fonts,
 } from '../Constants/theme';
 import { SettingsModal, isAutoConnectEnabled } from './SettingsModal';
+import { StopLucyButton } from './StopLucyButton.tsx';
 
 const { Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -125,6 +126,7 @@ export const AppHeader: React.FC = () => {
                 visible={isSettingsModalVisible}
                 onClose={() => setIsSettingsModalVisible(false)}
             />
+            <StopLucyButton isConnected={isConnected} />
         </>
     );
 
