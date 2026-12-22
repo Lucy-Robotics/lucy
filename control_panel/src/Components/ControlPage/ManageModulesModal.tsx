@@ -49,7 +49,6 @@ export function ManageModulesModal({ kind, modules, label = (id) => id, descript
             ]}
         >
             <Space direction="vertical" style={{ width: '100%' }} size="middle">
-                <Text style={{ color: UI_TEXT_PRIMARY_ON_DARK }}>Tick the {plural} Lucy should have installed.</Text>
                 {modules.supported.length === 0 && <Text style={{ color: UI_TEXT_SUBTLE }}>Lucy did not send its list of supported {plural}.</Text>}
                 {modules.supported.map((id) => {
                     const box = (
@@ -60,26 +59,22 @@ export function ManageModulesModal({ kind, modules, label = (id) => id, descript
                             onChange={(checked) => toggle(id, checked)}
                         />
                     );
+                    const hint = [descriptions[id], locked[id]].filter(Boolean);
                     return (
                         <div key={id}>
-                            {id in locked ? <Tooltip title={locked[id]}><span>{box}</span></Tooltip> : box}
-                            {descriptions[id] && <div><Text style={{ color: UI_TEXT_SUBTLE }}>{descriptions[id]}</Text></div>}
+                            {hint.length ? <Tooltip zIndex={1200} title={hint.map((line) => <div key={line}>{line}</div>)}><span>{box}</span></Tooltip> : box}
                         </div>
                     );
                 })}
-                {command ? (
+                {command && (
                     <>
                         <Paragraph code copyable={{ text: command }} style={{ whiteSpace: 'pre-wrap', marginBottom: 0 }}>
                             {command}
                         </Paragraph>
                         <Text style={{ color: UI_TEXT_SUBTLE }}>Run it in a terminal, then restart Lucy to use the new {plural}.</Text>
                     </>
-                ) : (
-                    <Text style={{ color: UI_TEXT_SUBTLE }}>The command to run appears here once you tick or untick a {kind}.</Text>
                 )}
-                <Text style={{ color: UI_TEXT_SUBTLE }}>
-                    <Text keyboard copyable>lucy list</Text> lists every module Lucy has.
-                </Text>
+                <Text keyboard copyable>lucy list</Text>
             </Space>
         </MovableModal>
     );

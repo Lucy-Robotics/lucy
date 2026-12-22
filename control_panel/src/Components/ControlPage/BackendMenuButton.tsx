@@ -4,7 +4,7 @@
  */
 
 import { Dropdown, Tooltip } from 'antd';
-import { CloudServerOutlined, DownOutlined, LoadingOutlined } from '@ant-design/icons';
+import { DownOutlined, LoadingOutlined } from '@ant-design/icons';
 import { HUD_TOOLTIP_DELAY_S } from './ControlToggleButton';
 import { backendLabel, backendSwitchMenu } from '../../Utils/backendSwitchMenu.ts';
 
@@ -27,7 +27,7 @@ export const BackendMenuButton = ({ backend, backends, switchingTo, blockedReaso
             aria-label={`Backend: ${name}`}
             aria-haspopup={blockedReason === null ? 'menu' : undefined}
         >
-            {switchingTo ? <LoadingOutlined className="robot-menu-icon" /> : <CloudServerOutlined className="robot-menu-icon" />}
+            {switchingTo && <LoadingOutlined className="robot-menu-icon" />}
             {name}
             <DownOutlined className="robot-menu-caret" />
         </button>

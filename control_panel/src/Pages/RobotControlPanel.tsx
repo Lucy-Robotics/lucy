@@ -16,6 +16,7 @@ import { armUnreachable, controlUnavailableReason } from '../features/hardwareCo
 import { useCalibrationIdentity } from '../features/hardwareConfiguration/calibration/useFollowerArm.ts';
 import { Typography, Space, Button, Alert, Spin, Grid, message } from 'antd';
 import {
+    AppstoreOutlined,
     ReloadOutlined,
 } from '@ant-design/icons';
 
@@ -755,7 +756,6 @@ export const RobotControlPanel: React.FC = () => {
                         manage: () => setManaging('backend'),
                     }
                     : null}
-                manageAddons={lucyModules ? () => setManaging('addon') : undefined}
             >
                 {controlButton}
             </LaunchToolbar>
@@ -792,6 +792,14 @@ export const RobotControlPanel: React.FC = () => {
             key: 'windows',
             label: windowsLabel.charAt(0).toUpperCase() + windowsLabel.slice(1),
             items: windows.map(({ railItem }) => railItem),
+        },
+        {
+            key: 'addons',
+            label: 'Addons',
+            pinEnd: true,
+            items: lucyModules
+                ? [{ key: 'addons', icon: <AppstoreOutlined />, label: 'Manage addons', caption: 'ADDONS', onClick: () => setManaging('addon') }]
+                : [],
         },
     ].filter(({ items }) => items.length > 0);
 

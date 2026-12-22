@@ -1,11 +1,10 @@
 import './withoutMessageChannel.ts';
-import { act, render } from './react-harness.ts';
+import { act, render, waitFor } from './react-harness.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import { ManageModulesModal } from '../src/Components/ControlPage/ManageModulesModal.tsx';
 import { addonModules, backendModules, robotModules } from '../src/Utils/manageModules.ts';
-import { LaunchToolbar } from '../src/Components/ControlPage/LaunchToolbar.tsx';
 
 const ROBOTS = { active: 'inmoov_urdf', available: ['inmoov_urdf', 'so_arm101_urdf'], supported: ['inmoov_i2_urdf', 'inmoov_urdf', 'so_arm101_urdf'] };
 
@@ -47,10 +46,13 @@ const CATALOG = {
     installed: ['core', 'hardware', 'poses'],
 };
 
-test('the addons window lists the catalog addons with their description', async () => {
+test('the addons window lists the catalog addons and shows a description only on hover', async () => {
     const view = await render(React.createElement(ManageModulesModal, { ...addonModules(CATALOG), onClose: () => {} }));
     assert.deepEqual(['poses', 'teleop_leader'].map((label) => box(label).querySelector('input')!.checked), [true, false]);
-    assert.match(document.body.textContent!, /MANAGE ADDONS[\s\S]*Leader-arm teleoperation[\s\S]*lucy list/);
+    assert.match(document.body.textContent!, /MANAGE ADDONS[\s\S]*lucy list/);
+    assert.doesNotMatch(document.body.textContent!, /Leader-arm teleoperation|Tick the|appears here|lists every module/);
+    await act(async () => box('teleop_leader').dispatchEvent(new window.MouseEvent('mouseover', { bubbles: true })));
+    assert.ok(await waitFor(() => document.querySelector('.ant-tooltip')?.textContent === 'Leader-arm teleoperation'));
     await act(async () => box('teleop_leader').click());
     await act(async () => box('poses').click());
     assert.equal(command(), 'lucy add teleop_leader\nlucy remove poses');
@@ -70,16 +72,4 @@ test('the built-in and the running backends cannot be unticked', async () => {
 
 test('the emulator stays built in when Lucy runs on it', () => {
     assert.match(backendModules(CATALOG, 'emulator', ['emulator']).locked!.emulator, /Built into Lucy core/);
-});
-
-test('the Addons button shows once the module list is known and opens the window', async () => {
-    const opened: string[] = [];
-    const toolbar = (manageAddons?: () => void) => React.createElement(LaunchToolbar, { robotSwitchBlocked: null, legacy: null, manageAddons });
-    const view = await render(toolbar());
-    assert.equal(view.container.querySelector('button'), null);
-    await view.unmount();
-    const ready = await render(toolbar(() => opened.push('addons')));
-    await act(async () => ready.container.querySelector('button')!.click());
-    assert.deepEqual(opened, ['addons']);
-    await ready.unmount();
 });
