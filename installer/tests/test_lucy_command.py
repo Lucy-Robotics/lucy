@@ -135,7 +135,13 @@ def test_update_pulls_then_installs(clone, monkeypatch):
     assert ran == [["git", "pull", "--ff-only"]] and calls == [[]]
 
 
-def test_no_command_opens_the_control_center(monkeypatch):
+def test_build_rebuilds_like_the_old_rebuild_entry(clone):
+    _, calls = clone
+    assert lucy_cli.main(["build"]) == 0
+    assert calls == [["build-only"]]
+
+
+def test_no_command_opens_the_launch_screen(monkeypatch):
     ran = []
     monkeypatch.setattr(lucy_cli, "run", lambda cmd, env=None: ran.append(cmd) or 0)
     assert lucy_cli.main([]) == 0 and lucy_cli.main(["-ws", "1"]) == 0

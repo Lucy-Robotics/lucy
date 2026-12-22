@@ -78,7 +78,7 @@ Experimental: see [Lucy on an Android phone](docs/INSTALL_ANDROID.md).
 
 No robot needed, Lucy starts on the emulator:
 
-1. Run `lucy`, then press Enter on **Launch**.
+1. Run `lucy`.
 2. Open http://localhost:4004 and skip the guide.
 3. Click **Take control** and move a slider: the arm follows.
 
@@ -105,6 +105,7 @@ No robot needed, Lucy starts on the emulator:
 | `lucy remove <module>` | Removes a module |
 | `lucy install` | Installs and builds your modules again, which also repairs them |
 | `lucy update` | Pulls the latest code, then runs `lucy install` |
+| `lucy build` | Rebuilds what changed |
 | `lucy doctor` | Checks ROS 2 and the workspace |
 
 ## Addons

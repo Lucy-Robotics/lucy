@@ -125,9 +125,7 @@ def main() -> int:
          f"unset TMUX; cd '{ROOT}' && python3 Lucy.py"],
         check=True, env=env,
     )
-    wait_for("the Lucy.py menu", lambda: "Launch" in tmux("capture-pane", "-p", outer=True), 60.0)
-    tmux("send-keys", "Enter", outer=True)
-    log("Lucy.py: Launch")
+    log("Lucy.py: straight to the launch screen")
 
     ros = Ros()
     try:

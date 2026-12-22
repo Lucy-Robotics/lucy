@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """The `lucy` command: the Control Center, updates and the modules of this clone.
 
-    lucy                    Control Center (Lucy.py)
+    lucy                    launch screen (Lucy.py)
     lucy add <module>       pick modules, then install and build what they need
     lucy remove <module>    unpick modules, then remove what nothing needs any more
     lucy install            install and build this clone's selection (also repairs it)
     lucy update             git pull, then lucy install
+    lucy build              rebuild what changed (install.py build-only)
     lucy list               list the modules: picked, required by a pick, or not installed
     lucy doctor             ROS 2 and workspace checks (pixi run doctor)
 
@@ -89,13 +90,14 @@ def update() -> int:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog="lucy", description="Lucy robot workspace. Without a command, opens the Control Center.")
+    parser = argparse.ArgumentParser(prog="lucy", description="Lucy robot workspace. Without a command, opens the launch screen.")
     sub = parser.add_subparsers(dest="command")
     for name, verb in (("add", "pick"), ("remove", "unpick")):
         p = sub.add_parser(name, help=f"{verb} modules (see `lucy list`), then install")
         p.add_argument("modules", nargs="+", metavar="module")
     sub.add_parser("install", help="install and build this clone's selection")
     sub.add_parser("update", help="git pull, then install")
+    sub.add_parser("build", help="rebuild what changed")
     sub.add_parser("list", help="list the modules")
     sub.add_parser("doctor", help="check ROS 2 and the workspace")
     return parser.parse_args(argv)
@@ -122,6 +124,8 @@ def command(args: argparse.Namespace) -> int:
         return install_py()
     if args.command == "update":
         return update()
+    if args.command == "build":
+        return install_py("build-only")
     if args.command == "list":
         return list_modules()
     return doctor()

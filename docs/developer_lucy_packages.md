@@ -19,7 +19,7 @@ Developer install, platform notes and launch workflows. Install and the Control 
 
 ## Developer install
 
-Toggle **Developer Mode** in `Lucy.py`, set `DEV=true` in `.env` at the repo root (template: [.env.example](../.env.example)), or run `python3 install.py --developer`.
+Set `DEV=true` in `.env` at the repo root (template: [.env.example](../.env.example)), or run `python3 install.py --developer`.
 
 | Effect | |
 |--------|--|
@@ -84,7 +84,7 @@ A PR runs the E2E of the modules it can break: those it changes, those that requ
 
 You pick backends, robots and addons; firmwares and drivers follow the robots that need them on the hardware backend, so `lucy remove hardware` drops them too. `installer/default_modules.json` lists what the portal ticks by default. `python installer/gen_modules.py` turns them into the Pixi features and environments of `pixi.toml` and into [installer/modules.json](../installer/modules.json); a workspace test fails when either is stale. `--modules` saves the choice in `.lucy/config.json` and what it resolves to in `.lucy/installed.json` (both ignored by git), installs the smallest Pixi environment that holds it (`minimal`: core only; `default`: plus hardware and video_stream; `full`: everything, as for installs made without a choice), and builds only the chosen modules: colcon skips the other packages, and the panel bundle leaves out unselected addons (`LUCY_PANEL_MODULES=a,b yarn build` does the same by hand). Later runs keep the choice; a clone without one has every module. The `lucy` command (`installer/lucy_cli.py`, put in `~/.local/bin` by `install.py`) changes it with `lucy add <module>` and `lucy remove <module>`, which print what they install and remove. `.lucy/config.json` can also be edited by hand: `{"modules": ["so_arm101_urdf", "teleop_hand"]}`, then `lucy install`.
 
-`--update` and `--build-only` are kept for older callers and do the same as the default install. Updating the code itself is `git pull --ff-only` (the **Update** entry of `Lucy.py` and Lucy.exe does both).
+`--update` and `--build-only` are kept for older callers and do the same as the default install. Updating the code itself is `git pull --ff-only` (`lucy update` and the **Update** button of Lucy.exe do both).
 
 **Firmware.** Before the colcon build, install runs `pixi run firmware-setup` (rustup, `thumbv6m-none-eabi`, `elf2uf2-rs`). Colcon then builds the firmwares under [modules/backends/hardware/firmwares/](../modules/backends/hardware/firmwares) like any other package (`lucy_host`, `lucy_mcu_bridge`, `lucy_rp2040`), so an update never runs a stale bridge. Without the toolchain they are skipped with a CMake warning. Rebuild one with `pixi run firmware-build-host`, `firmware-build-mcu-bridge` or `firmware-build-rp2040` (which also builds mcu_bridge; its UF2 lands in `install/lucy_rp2040/share/lucy_rp2040/firmware/`). `pixi run firmware-test` runs `cargo test` per crate. Skip the toolchain with `LUCY_SKIP_FIRMWARE_SETUP=1`. Flashing an RP2040 needs `picotool` on `PATH`; it is not installed for you.
 
@@ -98,7 +98,7 @@ You pick backends, robots and addons; firmwares and drivers follow the robots th
 
 | Entry | Command |
 |-------|---------|
-| Menu | `python3 Lucy.py` → **Launch** |
+| Launch screen | `lucy` or `python3 Lucy.py` |
 | Direct | `launch_lucy.sh` |
 | Windows | Lucy.exe |
 
@@ -108,7 +108,7 @@ You pick backends, robots and addons; firmwares and drivers follow the robots th
 | `--headless <cmd>` | One-shot command (default: `ros2 doctor --report`) |
 | `--shell` | Interactive dev shell (`pixi run shell`) |
 
-`lucy` and `Lucy.py` stop before the menu when git, python3, pixi or tmux (not on Windows) is missing. They offer to install pixi and tmux first.
+`lucy` and `Lucy.py` stop before the launch screen when git, python3, pixi or tmux (not on Windows) is missing. They offer to install pixi and tmux first.
 
 The launcher wraps each pane in `pixi run`, forwards display and GL settings from `.env`, and sources `nix_gl_env.sh` for `ros2 launch`. Entries and options: [launcher_packages.md](launcher_packages.md).
 
