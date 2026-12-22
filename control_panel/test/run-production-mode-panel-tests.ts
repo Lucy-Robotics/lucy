@@ -142,10 +142,12 @@ try {
             'an animation that contains a servo-angle pose is refused before it starts',
         );
         assert.ok(near(rotationDegrees(), 106.48), 'the refused animation does not move the sliders');
-    }
 
-    await act(async () => (document.querySelector('button[aria-label="Reset all joints"]') as HTMLButtonElement).click());
-    assert.ok(await waitFor(() => near(rotationDegrees(), 0)), 'reset brings the joint back to rest');
+        await act(async () => (document.querySelector('button[aria-label="Reset all joints"]') as HTMLButtonElement).click());
+        assert.ok(await waitFor(() => near(rotationDegrees(), 0)), 'reset brings the joint back to rest');
+    } else {
+        assert.equal(document.querySelector('button[aria-label="Reset all joints"]'), null, 'Reset comes with the poses addon');
+    }
 
     await describe(true);
     await act(() => wait(100));

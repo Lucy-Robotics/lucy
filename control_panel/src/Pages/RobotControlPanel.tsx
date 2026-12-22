@@ -15,9 +15,6 @@ import { FollowerCalibrationBadge } from '../features/hardwareConfiguration/cali
 import { armUnreachable, controlUnavailableReason } from '../features/hardwareConfiguration/calibration/calibrationGate.ts';
 import { useCalibrationIdentity } from '../features/hardwareConfiguration/calibration/useFollowerArm.ts';
 import { Typography, Space, Button, Alert, Spin, Grid, message } from 'antd';
-import {
-    ReloadOutlined,
-} from '@ant-design/icons';
 import { ExtensionsIcon } from '../Components/ExtensionsIcon.tsx';
 
 import { JointStateHandler } from "../Services/ros/handlers/JointState.handler";
@@ -559,16 +556,6 @@ export const RobotControlPanel: React.FC = () => {
         );
     }, []);
 
-    const handleResetAll = useCallback(() => {
-        setJoints((prevJoints) =>
-            prevJoints.map((joint) => {
-                const rest = joint.restValue ?? 0;
-                const clamped = Math.max(joint.minValue, Math.min(joint.maxValue, rest));
-                return { ...joint, currentValue: clamped, targetValue: clamped };
-            })
-        );
-    }, []);
-
     const categorizedJoints = useMemo(() => {
         const categories: { [key: string]: JointControlState[] } = {};
         joints.forEach((joint) => {
@@ -588,6 +575,7 @@ export const RobotControlPanel: React.FC = () => {
                 ...joint,
                 currentValue: servoRadToJointRad(joint.currentValue, mapping),
                 actualValue: joint.actualValue === undefined ? undefined : servoRadToJointRad(joint.actualValue, mapping),
+                restValue: servoRadToJointRad(joint.restValue ?? 0, mapping),
             };
         }),
         [joints],
@@ -796,18 +784,12 @@ export const RobotControlPanel: React.FC = () => {
         {
             key: 'pose',
             label: 'Pose',
-            items: [
-                {
-                    key: 'reset',
-                    icon: <ReloadOutlined />,
-                    label: 'Reset all joints',
-                    caption: 'RESET',
-                    onClick: handleResetAll,
-                    disabled: !isSending || !!drivingReason,
-                    disabledReason: drivingReason ?? CONTROL_OFF_HINT,
-                },
-                ...moduleWindows.filter(({ group }) => group === 'pose').map(({ railItem }) => railItem),
-            ],
+            items: moduleWindows.filter(({ group }) => group === 'pose').flatMap(({ railItem, resetItem }) => [
+                ...(resetItem
+                    ? [{ ...resetItem, disabled: !isSending || !!drivingReason, disabledReason: drivingReason ?? CONTROL_OFF_HINT }]
+                    : []),
+                railItem,
+            ]),
         },
         {
             key: 'windows',

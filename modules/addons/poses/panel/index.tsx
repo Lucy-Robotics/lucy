@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { message } from 'antd';
-import { StopOutlined } from '@ant-design/icons';
+import { ReloadOutlined, StopOutlined } from '@ant-design/icons';
 import type { ControlPage, PanelModule } from '@panel/features/panelModules.ts';
 import { CONTROL_OFF_HINT } from '@panel/Components/ControlPage/ReadOnlyHint.tsx';
 import { ManagePosesModal } from './ManagePosesModal.tsx';
@@ -98,6 +98,13 @@ function useWindow({ isSending, joints, loadPose, publishPose }: ControlPage) {
 
     return {
         group: 'pose' as const,
+        resetItem: {
+            key: 'reset',
+            icon: <ReloadOutlined />,
+            label: 'Reset all joints',
+            caption: 'RESET',
+            onClick: () => loadPose(Object.fromEntries(joints.map(({ name, restValue }) => [name, restValue ?? 0]))),
+        },
         railItem: isAnimating ? {
             key: 'stop',
             icon: <StopOutlined />,

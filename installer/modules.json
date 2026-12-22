@@ -817,7 +817,8 @@
     "default_inmoov": [
       "core",
       "inmoov_urdf",
-      "hardware"
+      "hardware",
+      "poses"
     ],
     "default_car": [
       "core",

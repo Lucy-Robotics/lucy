@@ -12,7 +12,7 @@ import type { JointControlState } from '../Constants/robotTypes.ts';
 export interface ControlPage {
     /** Control Robot is ON: this client drives the robot. */
     isSending: boolean;
-    /** The joints, with `currentValue` and the measured `actualValue` in joint radians. */
+    /** The joints, with `currentValue`, `restValue` and the measured `actualValue` in joint radians. */
     joints: JointControlState[];
     /** Sets the sliders to a pose in joint radians, clamped to the servo travel; the page publishes them. */
     loadPose: (joints: Record<string, number>, categoryOrder?: string[]) => void;
@@ -24,6 +24,7 @@ export interface ControlPage {
 
 export interface ModuleWindow {
     railItem: RailItem;
+    resetItem?: RailItem;
     window: ReactNode;
     /** Rail group of the button: the window group unless 'pose'. */
     group?: 'pose';

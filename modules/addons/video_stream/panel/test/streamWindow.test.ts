@@ -19,7 +19,7 @@ async function renderControlPage(streamVisible: boolean) {
         React.createElement(ActiveHardwareRosProvider, null, React.createElement(RobotControlPanel)))));
     await ros.receive('/lucy/stack_status', RUNNING);
     const button = (label: string) => page.container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
-    await waitFor(() => !!button('Reset all joints'));
+    await waitFor(() => !!(button('Show stream window') ?? button('Hide stream window')));
     return { ros, page, button };
 }
 
