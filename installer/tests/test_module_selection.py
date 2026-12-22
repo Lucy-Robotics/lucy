@@ -99,7 +99,8 @@ def test_the_tracked_catalog_resolves():
     assert ms.environment(ms.module_ids(cat), cat) == "full"
     assert ms.environment(ms.resolve(["hardware"], cat), cat) == "default"
     envs = {name: ms.environment(ms.resolve(ms.profile(name, cat), cat), cat) for name in cat["profiles"]}
-    assert envs == {"minimal": "minimal", "default": "default", "default_inmoov": "default", "full": "full"}
+    assert envs == {"minimal": "minimal", "default": "default", "default_inmoov": "default", "default_car": "full",
+                    "full": "full"}
 
 
 def test_install_modules_flag_resolves_and_rejects_unknown_ids(capsys, monkeypatch):
