@@ -1,6 +1,9 @@
 import json
 import os
+from pathlib import Path
+import tomllib
 
+from lucy_config_pipeline.ros import robot_select_node
 from lucy_config_pipeline.ros.robot_select_node import RobotSelectNode
 from lucy_config_pipeline.ros.robot_select_node import supported_robot_modules
 import pytest
@@ -127,3 +130,18 @@ def test_unknown_active_or_unannounced_backend_is_ignored(node, tmp_path):
     node._on_select_backend(String(data="gazebo"))
     node._on_select_backend(String(data="emulator"))
     assert not (tmp_path / "backend").exists()
+
+
+@pytest.mark.parametrize(
+    "topic, access",
+    [
+        (robot_select_node.ROBOTS_TOPIC, "subscribe"),
+        (robot_select_node.STACK_STATUS_TOPIC, "subscribe"),
+        (robot_select_node.SELECT_TOPIC, "publish"),
+        (robot_select_node.SELECT_BACKEND_TOPIC, "publish"),
+    ],
+)
+def test_the_api_lets_the_panel_reach_every_topic_of_the_node(topic, access):
+    manifest = Path(__file__).parents[3] / "module.toml"
+    topics = tomllib.loads(manifest.read_text())["api"]["topic"]
+    assert {"name": topic, "type": "std_msgs/msg/String", "access": access} in topics
