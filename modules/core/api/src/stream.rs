@@ -27,12 +27,12 @@ pub async fn robot_stream(
 
 async fn serve(mut socket: WebSocket, link: RobotLink, caller: Caller) {
     let client_id = caller.client.clone();
-    link.clients.lock().unwrap().insert(client_id.clone());
+    link.clients.lock().insert(client_id.clone());
     let hello = json!({ "client_id": client_id }).to_string();
     if socket.send(Message::Text(hello.into())).await.is_ok() {
         relay(&mut socket, &link, &caller).await;
     }
-    link.clients.lock().unwrap().remove(&client_id);
+    link.clients.lock().remove(&client_id);
     let _ = request_delegation(&link, &client_id, None).await;
     let _ = link.requests.send(Request::Goodbye(client_id));
 }

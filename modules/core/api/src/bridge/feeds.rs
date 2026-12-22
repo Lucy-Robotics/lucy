@@ -22,7 +22,7 @@ pub struct Feeds {
 }
 
 pub struct Feed {
-    fanout: Arc<std::sync::Mutex<Fanout>>,
+    fanout: Arc<parking_lot::Mutex<Fanout>>,
     relay: JoinHandle<()>,
 }
 
@@ -53,7 +53,7 @@ impl Drop for Feed {
 impl Feed {
     pub fn read(self: Arc<Self>, topics: TopicSender, throttle: Duration) -> Reading {
         let alive = Arc::new(());
-        let mut fanout = self.fanout.lock().unwrap();
+        let mut fanout = self.fanout.lock();
         if fanout
             .latched
             .iter()
@@ -145,7 +145,7 @@ impl Feeds {
             .await
             .ok_or(NODE_GONE)?
             .map_err(|e| format!("cannot subscribe to {topic}: {e}"))?;
-        let fanout = Arc::new(std::sync::Mutex::new(Fanout {
+        let fanout = Arc::new(parking_lot::Mutex::new(Fanout {
             latched: VecDeque::new(),
             keep,
             readers: Vec::new(),
@@ -168,11 +168,11 @@ async fn relay(
     msg_type: String,
     mut stream: impl Stream<Item = Vec<u8>> + Unpin,
     cbor: bool,
-    fanout: Arc<std::sync::Mutex<Fanout>>,
+    fanout: Arc<parking_lot::Mutex<Fanout>>,
 ) {
     while let Some(raw) = stream.next().await {
         if let Some(message) = convert::publish_message(&topic, &msg_type, raw, cbor).await {
-            fanout.lock().unwrap().send(message);
+            fanout.lock().send(message);
         }
     }
 }
