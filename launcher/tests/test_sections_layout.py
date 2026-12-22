@@ -53,15 +53,15 @@ def test_the_folded_stack_summary_lists_the_ticked_names(state):
     assert text.endswith("  Hardware")
 
 
-def test_an_open_section_shows_a_down_chevron_in_column_two(state):
+def test_an_open_section_shows_its_bare_title_in_column_two(state):
     screen, _ = draw(state)
     row = header_row(screen, "Tools")
-    assert (row, 2, "▾ Tools") in [(y, x, t) for y, x, t, _ in screen.writes]
+    assert (row, 2, "Tools") in [(y, x, t) for y, x, t, _ in screen.writes]
 
 
-def test_a_folded_section_shows_a_right_chevron_and_drops_its_items(state):
+def test_a_folded_section_shows_its_bare_title_and_drops_its_items(state):
     screen, display = draw(state, folded={"Tools"})
-    assert "▸ Tools" in [t for _, _, t, _ in screen.writes]
+    assert "Tools" in [t for _, _, t, _ in screen.writes]
     assert not any("rqt GUI" in t for _, _, t, _ in screen.writes)
     assert display[display.index(SectionRow("Tools", 3)) + 1] is not None
     assert all(getattr(p, "name", "") != "rqt GUI" for p in display)
@@ -69,7 +69,7 @@ def test_a_folded_section_shows_a_right_chevron_and_drops_its_items(state):
 
 def test_the_header_is_bold_in_its_section_colour(state):
     screen, _ = draw(state)
-    attrs = {t[2:]: a for _, x, t, a in screen.writes if x == 2 and t[:1] in "▾▸"}
+    attrs = {t: a for _, x, t, a in screen.writes if x == 2}
     assert attrs["Robot"] == Curses.A_BOLD | (1 << 8)
     assert attrs["Tools"] == Curses.A_BOLD | (3 << 8)
 

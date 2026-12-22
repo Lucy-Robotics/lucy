@@ -14,7 +14,7 @@ class CursesError(Exception):
 
 
 class Curses:
-    A_BOLD, A_DIM, A_NORMAL = 1, 2, 0
+    A_BOLD, A_DIM, A_NORMAL, A_REVERSE = 1, 2, 0, 4
     KEY_UP, KEY_DOWN, KEY_RESIZE = KEY_UP, KEY_DOWN, KEY_RESIZE
     KEY_LEFT, KEY_RIGHT = KEY_LEFT, KEY_RIGHT
     error = CursesError
@@ -96,7 +96,7 @@ def draw(state, height=80, width=120, current=0, folded=frozenset()):
 
 
 def header_row(screen, title):
-    return next(y for y, x, t, _ in screen.writes if x == 2 and t[2:].startswith(title))
+    return next(y for y, x, t, _ in screen.writes if x == 2 and t.startswith(title))
 
 
 def row_text(screen, y):
@@ -104,7 +104,9 @@ def row_text(screen, y):
 
 
 def folded_titles(screen):
-    return [t[2:] for _, x, t, _ in screen.writes if x == 2 and t.startswith("▸ ")]
+    rows = {y for y, x, _, _ in screen.writes if x == 4}
+    footer = screen.size[0] - 2
+    return [t for y, x, t, _ in screen.writes if x == 2 and y < footer and y + 1 not in rows]
 
 
 @pytest.fixture

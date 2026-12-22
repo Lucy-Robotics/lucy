@@ -70,8 +70,11 @@ def _fit(text, room):
     return (stripped[: max(0, room - 3)].rstrip(" .") + "...")[:room]
 
 
-FOOTER = "Space/Enter: Select | Q/X/Esc: Stop All & Exit"
-SHORT_FOOTER = "Space/Enter Select | Q Exit"
+FOOTER = (("Up/Down", "Move"), ("Space/Enter", "Select"), ("Q/X", "Quit"))
+SHORT_FOOTER = (("Space/Enter", "Select"), ("Q/X", "Quit"))
+QUIT_BOX = ("Quit Lucy?", "", "Stops every Lucy process", "and closes the launcher.", "")
+QUIT_KEYS = (("Q/X", "Quit"), ("Esc/N", "Cancel"))
+QUIT = [ord(k) for k in "qQxX"]
 UNAPPLIED = "Unapplied changes — press Enter to apply"
 
 
@@ -136,18 +139,48 @@ def _draw_pkg_row(
             pass
 
 
-def confirm_exit_action(key):
-    """What a keypress means while the exit prompt is up.
+def _keys_text(keys):
+    return "  ".join(f" {key}  {label}" for key, label in keys)
 
-    Navigation keeps the prompt standing: the status rows update underneath it
-    on every tick, and an answer that only survived until the next repaint would
-    be impossible to give. Anything else dismisses it, so no keystroke can
-    confirm a teardown by accident."""
-    if key in (ord("y"), ord("Y")):
+
+def _draw_keys(stdscr, y, x, keys):
+    for i, (key, label) in enumerate(keys):
+        pill, tail = f" {key} ", f" {label}" + ("  " if i < len(keys) - 1 else "")
+        stdscr.addstr(y, x, pill, curses.A_REVERSE | curses.A_BOLD | curses.color_pair(3))
+        stdscr.addstr(y, x + len(pill), tail)
+        x += len(pill) + len(tail)
+
+
+def _draw_quit_box(stdscr):
+    h, w = stdscr.getmaxyx()
+    keys = _keys_text(QUIT_KEYS)
+    inner = max(len(keys), *map(len, QUIT_BOX)) + 4
+    y = (h - len(QUIT_BOX) - 3) // 2
+    x = (w - inner - 2) // 2
+    stdscr.addstr(y, x, "┌" + "─" * inner + "┐", curses.A_BOLD)
+    for i, line in enumerate(QUIT_BOX, 1):
+        attr = curses.A_BOLD | curses.color_pair(2) if i == 1 else curses.A_NORMAL
+        stdscr.addstr(y + i, x, "│", curses.A_BOLD)
+        stdscr.addstr(y + i, x + 1, line.center(inner), attr)
+        stdscr.addstr(y + i, x + 1 + inner, "│", curses.A_BOLD)
+    row, left = y + len(QUIT_BOX) + 1, (inner - len(keys)) // 2
+    stdscr.addstr(row, x, "│", curses.A_BOLD)
+    stdscr.addstr(row, x + 1, " " * left)
+    _draw_keys(stdscr, row, x + 1 + left, QUIT_KEYS)
+    stdscr.addstr(row, x + 1 + left + len(keys), " " * (inner - left - len(keys)))
+    stdscr.addstr(row, x + 1 + inner, "│", curses.A_BOLD)
+    stdscr.addstr(row + 1, x, "└" + "─" * inner + "┘", curses.A_BOLD)
+
+
+def confirm_exit_action(key):
+    """While the quit box is up, every other key is ignored: the status rows
+    update underneath it on every tick, and no stray keystroke may close it or
+    confirm a teardown."""
+    if key in QUIT + [ord("y"), ord("Y")]:
         return "confirm"
-    if key in (curses.KEY_UP, curses.KEY_DOWN):
-        return "keep"
-    return "dismiss"
+    if key in (27, ord("n"), ord("N")):
+        return "dismiss"
+    return "keep"
 
 
 def draw_too_small_message(stdscr, min_height):
@@ -204,17 +237,10 @@ def draw_tui(
         return None
 
     stdscr.erase()
-    footer = FOOTER if len(FOOTER) + 3 <= w else SHORT_FOOTER
-    stdscr.addstr(h - 1, 2, footer, curses.A_BOLD)
+    footer = FOOTER if len(_keys_text(FOOTER)) + 3 <= w else SHORT_FOOTER
+    _draw_keys(stdscr, h - 1, 2, footer)
 
-    if confirm_exit:
-        stdscr.addstr(
-            h - 2,
-            2,
-            "Stop all processes and exit? (y/n)",
-            curses.A_BOLD | curses.color_pair(2),
-        )
-    elif status_msg:
+    if status_msg:
         stdscr.addstr(h - 2, 2, _fit(status_msg, w - 3), curses.A_BOLD)
     elif error_msg:
         stdscr.addstr(
@@ -290,6 +316,8 @@ def draw_tui(
             draw_items(items, offset)
             offset += len(items)
 
+    if confirm_exit:
+        _draw_quit_box(stdscr)
     stdscr.refresh()
     return display_list
 
@@ -501,7 +529,7 @@ def _event_loop(stdscr, state, poller, status_msg=None, status_msg_until=0.0):
                     return "ExitWorkspace", state
                 if action == "dismiss":
                     confirm_exit = False
-                    continue
+                continue
 
             current = display_list[current_idx]
             on_domain = current is DOMAIN_ROW
@@ -542,7 +570,7 @@ def _event_loop(stdscr, state, poller, status_msg=None, status_msg_until=0.0):
                 )
                 status_msg = "Applying..."
                 status_msg_until = time.time() + 60.0
-            elif key in [ord("x"), ord("X"), ord("q"), ord("Q"), 27]:
+            elif key in QUIT:
                 confirm_exit = True
 
         except curses.error:

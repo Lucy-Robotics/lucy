@@ -15,7 +15,7 @@ class _CursesError(Exception):
 
 
 class _Curses:
-    A_BOLD, A_DIM, A_NORMAL = 1, 2, 0
+    A_BOLD, A_DIM, A_NORMAL, A_REVERSE = 1, 2, 0, 4
     KEY_UP, KEY_DOWN, KEY_RESIZE = KEY_UP, KEY_DOWN, KEY_RESIZE
     KEY_LEFT, KEY_RIGHT = 1004, 1005
     error = _CursesError

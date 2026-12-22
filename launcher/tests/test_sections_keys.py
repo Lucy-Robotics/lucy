@@ -85,7 +85,7 @@ def test_opening_a_section_with_no_room_warns_and_leaves_it_folded(
     keys = go_to(state, "Tools", height) + [key] + quit()
     screen, _ = run(state, keys, size=(height, 120), clock=clock)
     assert any("Terminal too small to open Tools" in s for s in screen.seen)
-    assert "▸ Tools" in [t for _, _, t, _ in screen.writes]
+    assert "Tools" in folded_titles(screen)
 
 
 def test_opening_a_section_with_room_shows_no_warning(state, clock):

@@ -6,7 +6,7 @@ from launcher.state import _has_unapplied_changes
 
 
 class _Curses:
-    A_BOLD, A_DIM, A_NORMAL = 1, 2, 0
+    A_BOLD, A_DIM, A_NORMAL, A_REVERSE = 1, 2, 0, 4
     error = Exception
 
     def color_pair(self, n):
