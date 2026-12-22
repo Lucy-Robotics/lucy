@@ -12,6 +12,8 @@ from ci_stack import PANEL_PORT, ROOT, Ros, diff, log
 
 MOVED_RAD = 0.05
 SAME_RAD = 0.02
+# Without a GPU, drawing InMoov holds the page for 10 s or more between two clicks.
+PAGE_TIMEOUT_S = 120.0
 
 
 def drag_slider(page, index: int, fraction: float) -> None:
@@ -43,11 +45,11 @@ def drive_panel(page, ros: Ros) -> None:
     page.add_init_script("localStorage.setItem('gettingStartedCompleted', 'true')")
     opened_at = time.time()
     page.goto(f"http://127.0.0.1:{PANEL_PORT}/")
-    page.locator(".ant-slider").first.wait_for(timeout=120_000)
+    page.locator(".ant-slider").first.wait_for()
     log(f"panel shows joint sliders (WebGL: {page.evaluate(WEBGL_RENDERER)})")
 
     page.get_by_role("button", name=re.compile(r"^Control Robot(: ON)?$")).first.click()
-    page.locator(".ant-slider:not(.ant-slider-disabled)").first.wait_for(timeout=30_000)
+    page.locator(".ant-slider:not(.ant-slider-disabled)").first.wait_for()
     log("Control Robot is ON")
 
     page.get_by_role("button", name=re.compile(r"reset all", re.I)).first.click()
@@ -96,6 +98,7 @@ def exercise_panel(ros: Ros, robot: str) -> None:
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.environ.get("LUCY_E2E_BROWSER") or None)
         page = browser.new_page(viewport={"width": 1600, "height": 1000})
+        page.set_default_timeout(PAGE_TIMEOUT_S * 1000)
         page.on("console", lambda m: m.type == "error" and log(f"browser: {m.text}"))
         try:
             # software GL freezes the page's own heartbeat
