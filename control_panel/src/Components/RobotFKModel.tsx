@@ -32,6 +32,7 @@ import { motorMeshesOf } from '../Utils/motorMeshes';
 import { robotPartNames } from '../Utils/robotParts';
 import { useMotorTemperatureMaterials } from '../hooks/useMotorTemperatureMaterials';
 import { useHoverGlow } from '../hooks/useHoverGlow';
+import { useOdomPose } from '../hooks/useOdomPose';
 import { useRobotHover } from '../hooks/useRobotHover';
 import { applyStyle, type PartStyle } from '../Utils/robotMaterialStyle';
 
@@ -234,6 +235,7 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
         handlePointerOut(e);
         if (!e.intersections.some((i) => isBoardMesh(robot, i.object))) setHoveredBoard(null);
     };
+    useOdomPose(robot);
 
     // urdf-loader emits geometry in URDF/ROS Z-up space.
     // Rx(-π/2) converts to Three.js Y-up — matching robot_viewer's world rotation.
