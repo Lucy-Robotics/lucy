@@ -1387,6 +1387,17 @@ h6 {
   transform: translateY(-1px);
 }
 
+.nav-item-btn.stop-lucy-btn:not(:disabled) {
+  --frame: color-mix(in srgb, var(--color-status-error) 70%, transparent) !important;
+  color: var(--color-status-error) !important;
+}
+
+.nav-item-btn.stop-lucy-btn:hover:not(:disabled) {
+  --frame: var(--color-status-error) !important;
+  --fill: color-mix(in srgb, var(--color-status-error) 24%, var(--color-surface-1)) !important;
+  color: var(--color-status-error) !important;
+}
+
 .nav-item-btn.active {
   --frame: var(--color-highlight-fill, var(--color-highlight)) !important;
   --fill: var(--color-highlight-fill, var(--color-highlight)) !important;
