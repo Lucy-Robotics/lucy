@@ -33,6 +33,7 @@ from .sections import (
 )
 from .links import ADD_INTERFACE, ADD_ROBOT, LinkRow, draw_link_row, open_link
 from .instance import claim_domains, other_instance_claims, other_instance_domains
+from .access_urls import access_urls
 from .robot_switch import take_backend_request, take_robot_request
 from .stack_status import clear_stack_status, write_stack_status
 from .state import (
@@ -85,7 +86,7 @@ def _draw_pkg_row(
     attr,
     status,
     hint="",
-    url="",
+    urls=(),
     stage="",
 ):
     labels = {
@@ -119,8 +120,8 @@ def _draw_pkg_row(
                 col += len(text)
             except curses.error:
                 pass
-    if url and status == "running":
-        text = _fit(f" ({url})", stdscr.getmaxyx()[1] - col - 1)
+    if urls and status == "running":
+        text = _fit(f" ({'  '.join(urls)})", stdscr.getmaxyx()[1] - col - 1)
         try:
             stdscr.addstr(y, col, text, curses.color_pair(3))
             col += len(text)
@@ -267,7 +268,7 @@ def draw_tui(
                 attr,
                 label,
                 hint,
-                _status_url(p),
+                access_urls(p),
                 _stage_hint(core if starts_core else p, status),
             )
         row += len(items)
