@@ -7,7 +7,7 @@
   <xacro:arg name="ros2_control_dir" default=""/>
   <xacro:arg name="ros2_control_file" default="robocar_ros2_control.xacro"/>
 
-  <lucy_capabilities effort_feedback="false"/>
+  <lucy_capabilities effort_feedback="false" mobile="true"/>
 
   <xacro:property name="mesh_dir" value="file://$(arg base_path)/robot_description/meshes/obj"/>
   <xacro:include filename="../robot_description/urdf/properties.xacro"/>

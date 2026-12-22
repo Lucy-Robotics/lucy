@@ -58,7 +58,7 @@ import { useThrottledJointAngles } from '../hooks/useThrottledJointAngles';
 import { useChangedJointReadings } from '../hooks/useThrottledJointReadings';
 import { subscribeToJointLoads } from '../Services/ros/handlers/DynamicJointState.handler';
 import { createEffortHeatMap } from '../Utils/effortHeatMap';
-import { hasEffortFeedback } from '../Utils/robotCapabilities';
+import { hasEffortFeedback, isMobileBase } from '../Utils/robotCapabilities';
 import { LOAD_NOISE } from '../Utils/servoNoise';
 import { ControlModeHandler } from '../Services/ros/handlers/ControlMode.handler';
 import { isRealArmSerial } from '../Utils/armIdentity';
@@ -546,6 +546,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     const [showArrows, setShowArrows] = useState(false);
     const [debugMode, setDebugMode] = useState(false);
     const effortSupported = useMemo(() => hasEffortFeedback(robot?.urdfRobotNode), [robot]);
+    const mobileBase = useMemo(() => isMobileBase(robot?.urdfRobotNode), [robot]);
     const heatMapOn = showHeatMap && effortSupported && !loading && realArmConnected;
     const arrowsOn = showArrows && effortSupported;
     const showEffort = heatMapOn || arrowsOn;
@@ -728,8 +729,10 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                         sectionSize={2}
                         sectionThickness={1}
                         sectionColor={themeColors.text}
-                        fadeDistance={20}
-                        fadeStrength={1}
+                        fadeDistance={mobileBase ? 30 : 20}
+                        fadeStrength={mobileBase ? 3 : 1}
+                        infiniteGrid={mobileBase}
+                        followCamera={mobileBase}
                     />
                 )}
 
