@@ -16,6 +16,7 @@ packages=(
   "config_store modules/core/config_store lucy_config_store"
   "bringup modules/core/bringup launch"
   "gazebo modules/backends/gazebo lucy_gazebo"
+  "mujoco modules/backends/mujoco lucy_mujoco"
   "video_stream modules/addons/video_stream/ros launch scripts"
   "teleop_leader modules/addons/teleop_leader/ros lucy_teleop"
   "so_arm101_urdf modules/robots/so_arm101_urdf launch scripts"

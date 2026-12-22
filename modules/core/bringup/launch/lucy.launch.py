@@ -94,7 +94,7 @@ CORE_NODES = "lucy_core_nodes"
 CORE_LAUNCHES = "lucy_core_launches"
 
 BACKENDS = ("emulator", "gazebo", "mujoco", "hardware")
-SIMULATORS = ("gazebo", "mujoco")
+SIMULATORS = {"gazebo": "Gazebo", "mujoco": "MuJoCo"}
 # Highest ROS_DOMAIN_ID that stays clear of ephemeral ports on every platform.
 MAX_DOMAIN_ID = 101
 EGL_VENDOR_DIRS = (
@@ -284,13 +284,12 @@ def launch_settings(context) -> dict:
             raise RuntimeError(
                 "lucy.launch.py: rviz:=true needs RViz, run `lucy add ros_gui`."
             ) from None
-    simulators = {"gazebo": "Gazebo", "mujoco": "MuJoCo"}
-    if backend in simulators:
+    if backend in SIMULATORS:
         try:
             get_package_share_directory(f"lucy_{backend}")
         except PackageNotFoundError:
             raise RuntimeError(
-                f"lucy.launch.py: backend:={backend} needs {simulators[backend]}, "
+                f"lucy.launch.py: backend:={backend} needs {SIMULATORS[backend]}, "
                 f"run `lucy add {backend}`."
             ) from None
     if backend == "gazebo" and _flag(context, "headless") and not _has_egl_driver():
