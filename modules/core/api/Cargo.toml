@@ -24,3 +24,7 @@ tokio-tungstenite = "0.26"
 [[example]]
 name = "bridge_bench"
 required-features = ["ros"]
+
+[[example]]
+name = "video_bench"
+required-features = ["ros"]
