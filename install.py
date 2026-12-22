@@ -43,7 +43,6 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Callable, Optional
 
 sys.path.append(str(Path(__file__).resolve().parent / "installer"))
@@ -56,6 +55,7 @@ from host.unlinked_write import write_text_unlinked  # noqa: E402
 from macos import linker as macos_linker  # noqa: E402
 from legacy_config import move_legacy_config  # noqa: E402
 import module_selection  # noqa: E402
+from lanes import Lanes, io_task, shared_io  # noqa: E402
 from progress import Progress  # noqa: E402
 from tasks import Task, run_graph  # noqa: E402
 
@@ -793,29 +793,6 @@ def ensure_macos_linker(
     fail("macos-sdk", macos_linker.unreadable_sdk_help(sdk))
 
 
-def shared_io(run_command: Callable, log: Log) -> Callable:
-    """One lane for every task: the caller's own `run_command` and `log` (no live display)."""
-    lane = SimpleNamespace(log=log, run_command=run_command, close=lambda ok: None)
-    return lambda: lane
-
-
-def io_task(name: str, function: Callable, io: Callable, **options) -> Task:
-    """A task running `function(run_command, log)` on a lane of its own.
-
-    With the live display a lane is the pair of `log` and `run_command` bound to the steps of
-    this task alone, so tasks running together do not share a "current step"."""
-    def run():
-        lane = io()
-        try:
-            result = function(lane.run_command, lane.log)
-        except BaseException:
-            lane.close(False)
-            raise
-        lane.close(True)
-        return result
-    return Task(name, run, **options)
-
-
 def prepare_colcon(project_root: Path | str, log: Log, selected: list[str], cat: dict) -> None:
     """Drop the builds of unselected modules and tell colcon which modules to build.
 
@@ -1109,7 +1086,7 @@ def run_flow(
     `modules`, the picked modules, replaces the saved selection; None keeps it.
 
     The steps are a task graph (flow_tasks). By default they run one after the other with
-    `run_command` and `log`. `io` gives each task a lane of its own (Progress.lane), `jobs` > 1
+    `run_command` and `log`. `io` gives each task a lane of its own (Lanes.lane), `jobs` > 1
     lets independent tasks run together, and `cancel` kills what they run when one of them fails."""
     root = Path(project_root)
     for moved in move_legacy_config(root):
@@ -1223,6 +1200,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     args = parse_args(argv)
     flow = {}
     display = None
+    lanes = None
     close_display = lambda: display.close() if display else None  # noqa: E731
     if not args.plain and Progress.usable():
         cat = module_selection.catalog()
@@ -1230,8 +1208,9 @@ def main(argv: Optional[list[str]] = None) -> int:
         developer = True if args.developer else env_flag("DEV")
         display = Progress(estimate_steps(args.mode, args.skip_build, developer, modules),
                            log_path=Path.home() / ".cache" / "lucy" / "install.log")
-        flow = {"run_command": display.run_command, "log": display.log, "io": display.lane,
-                "jobs": parallel_jobs(), "cancel": display.cancel}
+        lanes = Lanes(display)
+        flow = {"run_command": lanes.run_command, "log": lanes.log, "io": lanes.lane,
+                "jobs": parallel_jobs(), "cancel": lanes.cancel}
         # Prompts and direct prints need the bare terminal.
         confirm_install = display.suspending(confirm_install)
         print_prerequisite_report = display.suspending(print_prerequisite_report)
@@ -1256,8 +1235,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         print(f"MANUAL ACTION NEEDED: {exc}", file=sys.stderr)
         return 1
     except BaseException:
-        if display:
-            display.cancel()  # Ctrl-C or a bug: nothing keeps running behind the prompt
+        if lanes:
+            lanes.cancel()  # Ctrl-C or a bug: nothing keeps running behind the prompt
         close_display()  # cursor back, then the traceback
         raise
     close_display()

@@ -8,14 +8,14 @@
         │ [42/87] Building CXX object src/foo.cpp.o
         │ [43/87] Linking CXX executable bridge
 
-install.py hands `Progress.run_command` and `Progress.log` to `run_flow`, which already takes
-both: a `log("... ...")` line (ending in "...") opens a step, any other log line is printed
-above the display, and every command runs with its output captured instead of inherited.
+install.py hands the `run_command` and `log` of lanes.py to `run_flow`: a `log("... ...")` line
+(ending in "...") opens a step, any other log line is printed above the display, and every
+command runs with its output captured instead of inherited.
 
-Tasks that run together each get a `Progress.lane()`: its own `log` and `run_command`, bound to
-the steps that lane opened, so several steps can be running at once. Every change of state and
-every write to the terminal goes through one lock: the display counts the lines it drew, and
-two writers interleaving would leave a line of the old frame behind.
+Tasks that run together each write through a lane of their own (lanes.py), bound to the steps
+that lane opened, so several steps can be running at once. Every change of state and every write
+to the terminal goes through `lock`: the display counts the lines it drew, and two writers
+interleaving would leave a line of the old frame behind.
 
 Only the standard library: install.py runs on the system Python, before Pixi exists.
 Without a terminal (CI, pipes, `--plain`, LUCY_PLAIN=1) `Progress.usable()` is False and
@@ -25,86 +25,29 @@ install.py keeps its line-by-line output.
 from __future__ import annotations
 
 import os
-import queue
 import re
-import signal
 import shutil
-import subprocess
 import sys
 import threading
 import time
-import unicodedata
 from collections import deque
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Callable, Iterator, Optional, TextIO
 
+from terminal_text import ANSI_RE, clock_text, display_width, enable_ansi, fit
+
 LOG_LINES = 4  # lines of output shown under the running step
 TAIL_LINES = 40  # lines of the failed step reprinted at the end
 FRAME_INTERVAL = 0.05  # seconds between two redraws while output flows
 
-ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)")
 FRACTION_RE = re.compile(r"^\s*\[(\d+)/(\d+)\]")  # ninja "[42/87] ...", yarn "[1/4] ..."
 PACKAGE_DONE_RE = re.compile(r"^Finished\s+<<<\s+\S+")  # colcon, one per package
 NOTICE_RE = re.compile(r"\b(warning|error)s?\b", re.IGNORECASE)
-LINE_SPLIT_RE = re.compile(rb"[\r\n]+")
 
 UTF8_GLYPHS = {"ok": "✔", "fail": "✘", "cancel": "–", "full": "█", "empty": "░", "bar": "│", "spin": "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏", "cut": "…"}
 ASCII_GLYPHS = {"ok": "v", "fail": "x", "cancel": "-", "full": "#", "empty": "-", "bar": "|", "spin": "|/-\\", "cut": "~"}
-
-
-def enable_ansi() -> bool:
-    """Turn on ANSI escape sequences in the Windows console; True when they work."""
-    if sys.platform != "win32":
-        return True
-    try:
-        import ctypes
-
-        kernel32 = ctypes.windll.kernel32
-        handle = kernel32.GetStdHandle(-11)
-        mode = ctypes.c_ulong()
-        if not kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
-            return False
-        return bool(kernel32.SetConsoleMode(handle, mode.value | 0x0004))  # VIRTUAL_TERMINAL_PROCESSING
-    except Exception:
-        return False
-
-
-def char_width(char: str) -> int:
-    """Terminal columns taken by one character: 0 for combining marks, 2 for wide ones and emoji."""
-    if unicodedata.category(char) in ("Mn", "Me", "Cf"):
-        return 0
-    return 2 if unicodedata.east_asian_width(char) in ("W", "F") or ord(char) >= 0x1F000 else 1
-
-
-def fit(text: str, room: int, cut: str = "…") -> str:
-    """`text` as one printable line of at most `room` columns.
-
-    Tabs become spaces and other control characters are dropped, then wide characters are
-    counted for what they take. A line that wrapped would make the display one line taller
-    than it counts, and the next redraw would leave its top line behind."""
-    text = "".join(c if c >= " " and c != "\x7f" else " " if c == "\t" else "" for c in text.expandtabs(4))
-    width = sum(char_width(c) for c in text)
-    if width <= room:
-        return text
-    kept, used = [], 0
-    for char in text:
-        step = char_width(char)
-        if used + step > room - 1:
-            break
-        kept.append(char)
-        used += step
-    return "".join(kept) + cut
-
-
-def display_width(text: str) -> int:
-    return sum(char_width(c) for c in text)
-
-
-def clock_text(seconds: float) -> str:
-    seconds = int(seconds)
-    return f"{seconds // 60:02d}:{seconds % 60:02d}" if seconds >= 60 else f"{seconds}s"
 
 
 def clean_label(message: str) -> str:
@@ -113,10 +56,6 @@ def clean_label(message: str) -> str:
     return label.removeprefix("install:").strip() or "step"
 
 
-
-
-class Cancelled(RuntimeError):
-    """A command was asked for, or was running, when the install was cancelled."""
 
 
 class Step:
@@ -141,71 +80,6 @@ class Step:
         return (self.ended if self.ended is not None else now) - self.started
 
 
-class Lane:
-    """The `log` and `run_command` of one task: it only ever touches the steps it opened.
-
-    Each task of install.py's graph gets its own, so a command output goes to the step of its task
-    even while another task has its own step running."""
-
-    def __init__(self, ui: "Progress"):
-        self.ui = ui
-        self.step: Optional[Step] = None
-
-    def log(self, message: str) -> None:
-        """"something ..." opens a step in this lane, anything else is a note above the display."""
-        ui = self.ui
-        with ui._lock:
-            if message.rstrip().endswith("..."):
-                self._start(clean_label(message))
-                ui._record(message, self.step)
-            else:
-                ui._record(message, self.step)
-                ui._erase()
-                ui._write(message + "\n")
-                ui._draw(force=True)
-
-    def run_command(self, command: list[str], check: bool = True, cwd: Optional[str] = None) -> int:
-        """The output of the command goes to this lane's running step, not to the terminal."""
-        ui = self.ui
-        if ui._cancelled:
-            raise Cancelled(" ".join(command[:3]))
-        with ui._lock:
-            if self.step is None or self.step.status != "run":
-                self._start(clean_label(" ".join(command[:4])))
-            step = self.step
-            ui._record(f"$ {' '.join(command)}", step)
-        if command and command[0] == "sudo":
-            code = ui._passthrough(command, cwd)
-        else:
-            code = ui._captured(command, cwd, step)
-        if code != 0 and check:
-            ui._fail(step)
-            raise subprocess.CalledProcessError(code, command)
-        return code
-
-    def close(self, ok: bool = True) -> None:
-        """The task is over: its running step ends too, failed if the task raised."""
-        ui = self.ui
-        with ui._lock:
-            step = self.step
-            if step is None or step.status != "run":
-                return
-            if ok:
-                ui._finish(step, "ok")
-                ui._draw(force=True)
-            else:
-                ui._fail(step)
-
-    def _start(self, label: str) -> None:
-        ui = self.ui
-        with ui._lock:
-            if self.step is not None and self.step.status == "run":
-                ui._finish(self.step, "ok")
-            self.step = Step(label, ui.clock())
-            ui.steps.append(self.step)
-            ui._draw(force=True)
-
-
 class Progress:
     def __init__(
         self,
@@ -222,14 +96,13 @@ class Progress:
         self._size = columns or (lambda: tuple(shutil.get_terminal_size((100, 30))))
         self.steps: list[Step] = []
         self.started = clock()
-        self._lock = threading.RLock()  # state and screen: every change and every write
+        self.lock = threading.RLock()  # state and screen: every change and every write
         self._height = 0  # lines of the display currently on screen
         self._last_draw = 0.0
         self._failed: Optional[Step] = None  # the first step that failed, the one whose tail is shown
         self._suspended = 0
         self._closed = False
         self._cancelled = False
-        self._processes: set[subprocess.Popen] = set()
         self._notices: dict[str, None] = {}
         encoding = (getattr(self.stream, "encoding", None) or "").lower().replace("-", "")
         self.glyphs = UTF8_GLYPHS if encoding == "utf8" else ASCII_GLYPHS
@@ -239,8 +112,7 @@ class Progress:
         if self.log_path:
             self.log_path.parent.mkdir(parents=True, exist_ok=True)
             self._log_file = open(self.log_path, "w", encoding="utf-8", errors="replace")
-            self._record(f"# lucy install, {datetime.now():%Y-%m-%d %H:%M:%S}")
-        self._lane = Lane(self)  # what `log` and `run_command` below use
+            self.record(f"# lucy install, {datetime.now():%Y-%m-%d %H:%M:%S}")
         self._write("\x1b[?25l")  # hide the cursor while the display is live
 
     # --- entry points used by install.py -----------------------------------------------
@@ -255,32 +127,20 @@ class Progress:
             return False
         return enable_ansi()
 
-    def lane(self) -> Lane:
-        """A `log` / `run_command` pair of its own, for one task among those running together."""
-        return Lane(self)
-
-    def log(self, message: str) -> None:
-        """install.py's `log`: "something ..." opens a step, anything else is a note."""
-        self._lane.log(message)
-
-    def run_command(self, command: list[str], check: bool = True, cwd: Optional[str] = None) -> int:
-        """install.py's `run_command`, with the output shown in the display instead of inherited."""
-        return self._lane.run_command(command, check, cwd)
-
     @contextmanager
     def suspended(self) -> Iterator[None]:
         """Clear the display and show the cursor, for a prompt or a program that needs the terminal."""
-        with self._lock:
+        with self.lock:
             self._erase()
             self._write("\x1b[?25h")
             self._suspended += 1
         try:
             yield
         finally:
-            with self._lock:
+            with self.lock:
                 self._suspended -= 1
                 self._write("\x1b[?25l")
-                self._draw(force=True)
+                self.draw(force=True)
 
     def suspending(self, function: Callable) -> Callable:
         """Wrap `function` (an input() prompt, a direct print) so it runs with the display suspended."""
@@ -290,22 +150,18 @@ class Progress:
         return wrapper
 
     def cancel(self) -> None:
-        """Kill every command still running, and refuse new ones. Safe to call from any thread."""
-        with self._lock:
+        with self.lock:
             self._cancelled = True
-            processes = list(self._processes)
-        for process in processes:
-            self._kill(process)
 
     def close(self) -> None:
         """Final frame, cursor back, and the tail of the failed step with the full log's path."""
-        with self._lock:
+        with self.lock:
             if self._closed:
                 return
             for step in self.steps:
                 if step.status == "run":
-                    self._finish(step, "cancel" if self._failed or self._cancelled else "ok")
-            self._draw(force=True)
+                    self.finish(step, "cancel" if self._failed or self._cancelled else "ok")
+            self.draw(force=True)
             self._closed = True
             self._write("\x1b[?25h")
             if self._notices:
@@ -325,28 +181,44 @@ class Progress:
 
     # --- steps -------------------------------------------------------------------------
 
-    def _finish(self, step: Step, status: str) -> None:
+    def open_step(self, label: str, previous: Optional[Step] = None) -> Step:
+        with self.lock:
+            if previous is not None and previous.status == "run":
+                self.finish(previous, "ok")
+            step = Step(label, self.clock())
+            self.steps.append(step)
+            self.draw(force=True)
+            return step
+
+    def note(self, message: str, step: Optional[Step] = None) -> None:
+        with self.lock:
+            self.record(message, step)
+            self._erase()
+            self._write(message + "\n")
+            self.draw(force=True)
+
+    def finish(self, step: Step, status: str) -> None:
         step.status = status
         step.ended = self.clock()
 
-    def _fail(self, step: Step) -> None:
+    def fail(self, step: Step) -> None:
         """The step's command failed. The first failure is the one reported: what it then made
         us kill ends with an exit code too, and is only cancelled."""
-        with self._lock:
+        with self.lock:
             if self._cancelled:
-                self._finish(step, "cancel")
+                self.finish(step, "cancel")
             else:
-                self._finish(step, "fail")
+                self.finish(step, "fail")
                 if self._failed is None:
                     self._failed = step
-            self._draw(force=True)
+            self.draw(force=True)
 
-    def _ingest(self, line: str, step: Step) -> None:
+    def ingest(self, line: str, step: Step) -> None:
         line = ANSI_RE.sub("", line).rstrip()
         if not line.strip():
             return
-        with self._lock:
-            self._record(line, step)
+        with self.lock:
+            self.record(line, step)
             if NOTICE_RE.search(line):
                 self._notices[line.strip()] = None
             step.recent.append(line)
@@ -356,106 +228,31 @@ class Progress:
                 step.done, step.total = int(match[1]), int(match[2])
             elif PACKAGE_DONE_RE.match(line):
                 step.packages += 1
+            self.draw()
 
-    def _record(self, text: str, step: Optional[Step] = None) -> None:
+    def record(self, text: str, step: Optional[Step] = None) -> None:
         """One line in the log file, with the label of its step when several run together."""
-        with self._lock:
+        with self.lock:
             if self._log_file:
                 prefix = f"[{step.label}] " if step is not None else ""
                 self._log_file.write(prefix + ANSI_RE.sub("", text) + "\n")
                 self._log_file.flush()
 
-    # --- running commands --------------------------------------------------------------
-
-    def _passthrough(self, command: list[str], cwd: Optional[str]) -> int:
-        with self.suspended():
-            return subprocess.run(command, cwd=cwd, check=False).returncode
-
-    def _captured(self, command: list[str], cwd: Optional[str], step: Step) -> int:
-        env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
-        # Its own session: nothing it spawns is left behind by cancel(), and Ctrl-C reaches only us.
-        # Nothing it runs can ask a question anyway, its output is not on the screen.
-        group = {"start_new_session": True} if sys.platform != "win32" else {}
-        with self._lock:
-            if self._cancelled:
-                raise Cancelled(" ".join(command[:3]))
-            process = subprocess.Popen(
-                command, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT, bufsize=0, **group
-            )
-            self._processes.add(process)
-        lines: queue.Queue[Optional[str]] = queue.Queue()
-        reader = threading.Thread(target=self._pump, args=(process.stdout, lines), daemon=True)
-        reader.start()
-        try:
-            while True:
-                try:
-                    item = lines.get(timeout=0.1)
-                except queue.Empty:
-                    self._draw()  # keeps the spinner and the clocks moving
-                    continue
-                if item is None:
-                    break
-                self._ingest(item, step)
-                self._draw()
-            self._draw(force=True)  # the last lines may have come inside the frame interval
-            return process.wait()
-        except BaseException:
-            self._kill(process)
-            raise
-        finally:
-            reader.join(timeout=1)
-            if process.stdout:
-                process.stdout.close()
-            with self._lock:
-                self._processes.discard(process)
-
-    @staticmethod
-    def _kill(process: subprocess.Popen) -> None:
-        """Kill the command and what it started."""
-        try:
-            if sys.platform == "win32":
-                subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)],
-                               capture_output=True, check=False)
-            else:
-                os.killpg(process.pid, signal.SIGKILL)  # it leads its own session
-        except (ProcessLookupError, PermissionError, OSError):
-            pass
-        try:
-            process.kill()
-        except OSError:
-            pass
-
-    @staticmethod
-    def _pump(stream, lines: "queue.Queue[Optional[str]]") -> None:
-        """Cut the child's output into lines at \\n and \\r (progress bars rewrite one line)."""
-        pending = b""
-        while True:
-            chunk = stream.read(4096)
-            if not chunk:
-                break
-            *complete, pending = LINE_SPLIT_RE.split(pending + chunk)
-            for piece in complete:
-                lines.put(piece.decode("utf-8", errors="replace"))
-        if pending:
-            lines.put(pending.decode("utf-8", errors="replace"))
-        lines.put(None)
-
     # --- drawing -----------------------------------------------------------------------
 
     def _write(self, text: str) -> None:
-        with self._lock:
+        with self.lock:
             self.stream.write(text)
             self.stream.flush()
 
     def _erase(self) -> None:
-        with self._lock:
+        with self.lock:
             if self._height:
                 self._write(f"\x1b[{self._height}A\r\x1b[J")
                 self._height = 0
 
-    def _draw(self, force: bool = False) -> None:
-        with self._lock:
+    def draw(self, force: bool = False) -> None:
+        with self.lock:
             if self._suspended or self._closed:
                 return
             now = self.clock()
