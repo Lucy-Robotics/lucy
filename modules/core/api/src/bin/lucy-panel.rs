@@ -12,7 +12,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .await
         .map_err(|e| format!("Control Panel port {port} (PORT_CONTROL_PANEL): {e}"))?;
     println!("Control Panel: http://localhost:{port}");
-    let app = lucy_api::panel::router(&panel, workspace.join(".lucy/run"))
+    let app = lucy_api::panel::router(&panel, workspace.join(".lucy/run"));
+    let app = lucy_api::origin::refuse_foreign_websites(app)
         .into_make_service_with_connect_info::<SocketAddr>();
     Ok(axum::serve(listener, app).await?)
 }

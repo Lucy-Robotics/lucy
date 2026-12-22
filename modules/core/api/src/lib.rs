@@ -6,6 +6,7 @@ pub mod loopback;
 pub mod lucyd;
 pub mod mesh;
 pub mod mesh_route;
+pub mod origin;
 pub mod panel;
 pub mod relay;
 pub mod robot;
