@@ -77,3 +77,17 @@ def test_build_workspace_sets_up_firmware_toolchain_before_colcon(monkeypatch):
     monkeypatch.setattr(install, "build_local_realsense_optional", lambda *a, **k: None)
     install.build_workspace("/tmp/ws", lambda *a, **k: 0, log=lambda m: None)
     assert calls.index(["run", "firmware-setup"]) < calls.index(["run", "ros-build"])
+
+
+def test_install_complete_names_the_modules_and_ends_on_the_start_command():
+    text = install.install_complete(["core", "hardware"], "lucy", fancy=False)
+    lines = text.strip().splitlines()
+    assert lines[0] == "Install complete."
+    assert "core, hardware" in text and "lucy doctor" in text
+    assert lines[-1].split() == ["Start", "Lucy", "lucy"]
+    assert "\x1b[" not in text and "✔" not in text
+
+
+def test_install_complete_in_a_terminal_is_coloured_with_a_tick():
+    text = install.install_complete(["core"], "lucy", fancy=True)
+    assert "✔ Lucy is installed" in text and "\x1b[1;36mlucy\x1b[0m" in text

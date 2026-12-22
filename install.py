@@ -1158,6 +1158,20 @@ def start_command() -> str:
     return str(lucy_bin_dir() / ("lucy.cmd" if sys.platform == "win32" else "lucy"))
 
 
+def install_complete(modules: list[str], start: str, fancy: bool) -> str:
+    def paint(code: str, text: str) -> str:
+        return f"\x1b[{code}m{text}\x1b[0m" if fancy else text
+
+    rows = [
+        ("Modules", ", ".join(modules)),
+        ("Commands", "lucy list, lucy add <module>, lucy remove <module>, lucy update, lucy build, lucy doctor"),
+        ("Start Lucy", paint("1;36", start)),
+    ]
+    width = max(len(name) for name, _ in rows)
+    title = paint("1;32", "✔ Lucy is installed") if fancy else "Install complete."
+    return "\n".join([f"\n{title}\n", *(f"  {paint('2', name.ljust(width))}  {value}" for name, value in rows)])
+
+
 def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="install.py",
@@ -1252,10 +1266,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     if args.skip_build:
         print("Pixi environment ready. Run 'pixi run build' or re-run without --skip-build.")
     else:
-        print(f"Install complete ({', '.join(summary['modules'])}).\n"
-              "Other commands: 'lucy list', 'lucy add <module>', 'lucy remove <module>', "
-              "'lucy update', 'lucy build', 'lucy doctor'.\n"
-              f"\nStart Lucy now: {start_command()}")
+        print(install_complete(summary["modules"], start_command(), not args.plain and Progress.usable(sys.stdout)))
     return 0
 
 
