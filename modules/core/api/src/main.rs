@@ -20,6 +20,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(not(feature = "ros"))]
     let app = lucy_api::router(lucy_api::loopback::loopback());
     let app = app.merge(lucy_api::routes::router(routes));
+    let app = app.merge(lucy_api::panel_host::Setting::from_env()?.router());
     Ok(axum::serve(listener, lucy_api::origin::refuse_foreign_websites(app)).await?)
 }
 

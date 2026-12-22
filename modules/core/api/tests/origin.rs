@@ -103,7 +103,7 @@ async fn a_name_pointed_at_the_robot_is_refused_without_an_origin() {
             .header(HOST, host)
             .body(Body::empty())
             .unwrap();
-        let app = refuse_foreign_websites(router(loopback()), "lucy.example.org");
+        let app = refuse_websites_except(router(loopback()), "lucy.example.org");
         let reply = app.oneshot(request).await.unwrap();
         assert_eq!(reply.status(), expected, "{host}");
     }

@@ -15,8 +15,8 @@ use tower_http::services::{ServeDir, ServeFile};
 use crate::{lucyd, relay};
 
 /// The built control panel at `/`, with or without a robot. It relays what the panel asks to
-/// lucyd and to the robots, found in `run`, the folder lucyd writes.
-pub fn router(panel: &Path, run: PathBuf) -> Router {
+/// lucyd and to the robots, found in `run`, the folder lucyd writes. `own_api` answers first under `/api`.
+pub fn router(panel: &Path, run: PathBuf, own_api: Router) -> Router {
     let run: Arc<Path> = run.into();
     let index = ServeFile::new(panel.join("index.html"));
     let files = Router::new()
@@ -28,7 +28,7 @@ pub fn router(panel: &Path, run: PathBuf) -> Router {
         .route("/lucyd", any(lucyd_socket))
         .route("/api-port/{port}/{*path}", any(instance_api))
         .with_state(run)
-        .nest("/api", robot)
+        .nest("/api", own_api.fallback_service(robot))
         .fallback_service(files)
 }
 

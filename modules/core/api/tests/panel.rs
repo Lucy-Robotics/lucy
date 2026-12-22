@@ -18,7 +18,8 @@ fn built_panel(test: &str) -> PathBuf {
 
 async fn get(test: &str, path: &str) -> (StatusCode, String) {
     let panel = built_panel(test);
-    let app: Router = lucy_api::panel::router(&panel, panel.join("run"));
+    let api = lucy_api::router(lucy_api::loopback::loopback());
+    let app: Router = lucy_api::panel::router(&panel, panel.join("run"), api);
     let request = Request::get(path).body(Body::empty()).unwrap();
     let response = app.oneshot(request).await.unwrap();
     let status = response.status();
@@ -37,6 +38,12 @@ async fn a_panel_file_is_served_at_its_path() {
 async fn a_panel_page_is_the_index_so_the_browser_routes_it() {
     let reply = get("page", "/configuration").await;
     assert_eq!(reply, (StatusCode::OK, INDEX.into()));
+}
+
+#[tokio::test]
+async fn the_api_answers_under_the_path_the_panel_dials() {
+    let reply = get("api", "/api/health").await;
+    assert_eq!(reply, (StatusCode::OK, "ok".into()));
 }
 
 #[tokio::test]
@@ -74,11 +81,12 @@ async fn a_panel_file_is_compressed_for_a_browser_that_accepts_it() {
     let panel = built_panel("gzip");
     let script = "start();".repeat(1000);
     fs::write(panel.join("assets/app.js"), &script).unwrap();
+    let api = lucy_api::router(lucy_api::loopback::loopback());
     let request = Request::get("/assets/app.js")
         .header("accept-encoding", "gzip")
         .body(Body::empty())
         .unwrap();
-    let response = lucy_api::panel::router(&panel, panel.join("run"))
+    let response = lucy_api::panel::router(&panel, panel.join("run"), api)
         .oneshot(request)
         .await
         .unwrap();
