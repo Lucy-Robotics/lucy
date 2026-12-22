@@ -2,6 +2,7 @@ import { defineConfig, loadEnv, type Plugin, type ProxyOptions } from "vite";
 import react from "@vitejs/plugin-react";
 import fs from "fs";
 import { fileURLToPath } from "url";
+import { panelHost, servedOn } from "./panelHost.ts";
 
 const ROSLIB_THIS = "var ROSLIB = this.ROSLIB ||";
 
@@ -209,16 +210,17 @@ export default defineConfig(({ mode }) => {
   const allowedHosts = env.VITE_ALLOWED_HOST
     ? env.VITE_ALLOWED_HOST.split(",").map((h) => h.trim()).filter(Boolean)
     : undefined;
+  const served = servedOn(panelHost(env));
   const port = parseInt(env.VITE_PORT || "4004");
   const apiPort = env.PORT_API || process.env.PORT_API || "9180";
 
   return {
-    plugins: [react(), lucydLoopbackOnly(), roslibGlobalThis(), addonPackages(), moduleCatalog(), moduleSelection(selectedModules(env))],
+    plugins: [react(), lucydLoopbackOnly(), roslibGlobalThis(), addonPackages(), moduleCatalog(), moduleSelection(selectedModules(env)), served.plugin],
     resolve: { alias: { "@panel": SRC } },
     server: {
       fs: { allow: [".", "../addons"] },
       https,
-      host: true,
+      host: served.host,
       allowedHosts,
       port,
       hmr: https
