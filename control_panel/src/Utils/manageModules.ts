@@ -47,8 +47,8 @@ export function backendModules(catalog: LucyModules | null, active: string, inst
         modules: { supported: [...builtIn, ...modules], available: installed },
         label: backendLabel,
         locked: {
-            ...Object.fromEntries(builtIn.map((id) => [id, 'Built into Lucy core: it cannot be removed'])),
             [active]: 'Lucy runs on this backend: switch to another one to remove it',
+            ...Object.fromEntries(builtIn.map((id) => [id, 'Built into Lucy core: it cannot be removed'])),
         },
     };
 }

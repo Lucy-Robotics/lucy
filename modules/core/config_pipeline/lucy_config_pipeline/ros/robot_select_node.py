@@ -89,7 +89,7 @@ def installed_modules() -> list[str]:
         selection = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(selection)
         return list(selection.selected(Path(root)))
-    except (OSError, ValueError, KeyError, StopIteration, ImportError, AttributeError):
+    except Exception:
         return []
 
 
