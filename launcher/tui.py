@@ -251,8 +251,10 @@ def draw_tui(
             core = state.get_by_id("core")
             starts_core = bool(p.choice) and core is not None and "core" in p.dependencies
             if starts_core:
-                status = get_pkg_status(core) if p.is_running else "stopped"
-                label = status if p.is_running else None
+                core_status = get_pkg_status(core)
+                shown = p.is_running or (p.selected and core_status == "stopping")
+                status = core_status if shown else "stopped"
+                label = status if shown else None
             else:
                 status = get_pkg_status(p)
                 label = status if on or status != "stopped" else None

@@ -84,3 +84,12 @@ def test_a_backend_core_is_not_running_on_shows_no_status(state, monkeypatch):
     state.get_by_id("hardware").is_running = True
     assert _text(_row(state, "emulator")) == "  [x] Emulator"
     assert _text(_row(state, "hardware")) == "  [ ] Hardware [RUNNING]"
+
+
+def test_the_stopped_backend_shows_stopping_until_core_is_down(state, monkeypatch):
+    _statuses(monkeypatch, core="stopping")
+    state.toggle("emulator")
+    state.toggle("emulator")
+    assert not state.get_by_id("core").selected
+    assert _text(_row(state, "emulator")) == "  [ ] Emulator [STOPPING]"
+    assert _text(_row(state, "hardware")) == "  [ ] Hardware"
