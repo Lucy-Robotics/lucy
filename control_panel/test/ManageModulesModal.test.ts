@@ -25,7 +25,7 @@ test('ticking and unticking shows the lucy command to run', async () => {
     await act(async () => box('InMoov i2').click());
     await act(async () => box('SO-ARM101').click());
     assert.equal(command(), 'lucy add inmoov_i2_urdf\nlucy remove so_arm101_urdf');
-    assert.match(document.body.textContent!, /restart Lucy/);
+    assert.match(document.body.textContent!, /Run this in your terminal, then restart the stack/);
     await view.unmount();
 });
 
@@ -50,7 +50,7 @@ const CATALOG = {
 test('the addons window lists the catalog addons and shows a description only on hover', async () => {
     const view = await render(React.createElement(ManageModulesModal, { ...addonModules(CATALOG), onClose: () => {} }));
     assert.deepEqual(['poses', 'teleop_leader'].map((label) => box(label).querySelector('input')!.checked), [true, false]);
-    assert.match(document.body.textContent!, /MANAGE ADDONS[\s\S]*lucy list[\s\S]*Copy[\s\S]*poses/);
+    assert.match(document.body.textContent!, /MANAGE ADDONS[\s\S]*lucy list addons[\s\S]*Copy[\s\S]*poses/);
     assert.doesNotMatch(document.body.textContent!, /Leader-arm teleoperation|Tick the|appears here|lists every module/);
     await act(async () => box('teleop_leader').dispatchEvent(new window.MouseEvent('mouseover', { bubbles: true })));
     assert.ok(await waitFor(() => document.querySelector('.ant-tooltip')?.textContent === 'Leader-arm teleoperation'));
@@ -75,6 +75,19 @@ test('the emulator stays built in when Lucy runs on it', () => {
     assert.match(backendModules(CATALOG, 'emulator', ['emulator']).locked!.emulator, /Built into Lucy core/);
 });
 
+for (const [kind, modules] of [
+    ['robot', robotModules(ROBOTS)],
+    ['backend', backendModules(CATALOG, 'hardware', ['emulator', 'hardware'])],
+    ['addon', addonModules(CATALOG)],
+] as const) {
+    test(`the ${kind}s window opens with the lucy command that lists them`, async () => {
+        const view = await render(React.createElement(ManageModulesModal, { ...modules, onClose: () => {} }));
+        assert.match(document.body.textContent!, new RegExp(`MANAGE ${kind.toUpperCase()}S`));
+        assert.deepEqual(codes().map((code) => code.firstChild!.textContent), [`lucy list ${kind}s`]);
+        await view.unmount();
+    });
+}
+
 test('clicking a lucy command copies it and says so', async () => {
     const copied: string[] = [];
     const execCommand = document.execCommand;
@@ -84,9 +97,9 @@ test('clicking a lucy command copies it and says so', async () => {
     };
     const view = await render(React.createElement(ManageModulesModal, { ...addonModules(CATALOG), onClose: () => {} }));
     const list = codes()[0].closest<HTMLElement>('[title="Click to copy"]')!;
-    assert.match(list.textContent!, /lucy list.*Copy$/);
+    assert.match(list.textContent!, /lucy list addons.*Copy$/);
     await act(async () => codes()[0].click());
-    assert.deepEqual(copied, ['lucy list']);
+    assert.deepEqual(copied, ['lucy list addons']);
     assert.match(list.textContent!, /Copied$/);
     await view.unmount();
     document.execCommand = execCommand;
