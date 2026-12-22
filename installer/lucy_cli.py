@@ -100,7 +100,7 @@ def update(plain: bool = False) -> int:
     return install_py(*plain_flag(plain))
 
 
-def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+def build_parser() -> tuple[argparse.ArgumentParser, dict]:
     parser = argparse.ArgumentParser(prog="lucy", description="Lucy robot workspace. Without a command, opens the launch screen.")
     sub = parser.add_subparsers(dest="command")
     plain_help = "print every line of output instead of the live progress display"
@@ -124,11 +124,36 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("type", nargs="?", default="all", type=kind,
                    help=f"the type of module to list: {', '.join(kinds)} (default: all)")
     sub.add_parser("doctor", help="check ROS 2 and the workspace")
-    return parser.parse_args(argv)
+    return parser, sub.choices
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    return build_parser()[0].parse_args(argv)
+
+
+def complete(words: list[str]) -> list[str]:
+    if not words:
+        return list(build_parser()[1])
+    cat = module_selection.catalog(ROOT)
+    if words[0] == "add":
+        installed = set(module_selection.selected(ROOT, cat))
+        return [m for m in module_selection.module_ids(cat) if m not in installed and m not in words]
+    if words[0] == "remove":
+        return [m for m in module_selection.picked(ROOT, cat) if m != "core" and m not in words]
+    if words[0] == "list" and len(words) == 1:
+        return [*module_types(), "all"]
+    return []
 
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["__complete"]:
+        try:
+            for candidate in complete(argv[1:]):
+                print(candidate)
+        except (OSError, ValueError):
+            pass
+        return 0
     if not argv or argv[0].startswith("-") and argv[0] not in ("-h", "--help"):
         return run([sys.executable, str(ROOT / "Lucy.py"), *argv])
     args = parse_args(argv)

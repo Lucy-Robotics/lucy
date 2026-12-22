@@ -20,6 +20,7 @@ python3 install.py --skip-build
 - `install.py` (repo root), `installer.py`, `lucy_cli.py`: install entry points
 - `host`: host toolchain checks (AVR, disk space, EGL driver, interpreter, system ROS)
 - `macos`, `android`: platform-only helpers
+- `completions`: bash and zsh Tab completion of `lucy`, copied to the user completion folders by `install.py`
 - `modules.json`, `default_modules.json`: module catalog and its defaults
 - `gen_modules.py`: generates `modules.json` and the pixi features and environments from the `module.toml` files
 - `colcon_prune_stale.py`, `pixi_colcon_build.py`: colcon build helpers
