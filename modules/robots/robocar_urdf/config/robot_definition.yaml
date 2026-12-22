@@ -20,7 +20,3 @@ actuators: []
 
 panel_components:
   - type: wheel_drive
-    params:
-      odometry_topic: /odom
-      battery_topic: /battery
-      steering_joint: front_left_steering
