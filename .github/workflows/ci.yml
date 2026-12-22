@@ -319,7 +319,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04-arm, macos-latest]
+        os: [ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
@@ -327,7 +327,7 @@ jobs:
         working-directory: modules/backends/hardware
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
-    steps:
+    steps: &firmware_host_steps
       - uses: actions/checkout@v5
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libudev-dev
@@ -343,6 +343,19 @@ jobs:
           for pkg in $FIRMWARE_HOST_PACKAGES; do
             cargo test --manifest-path "$pkg/Cargo.toml"
           done
+
+  firmware-host-macos:
+    name: Firmware host tests (macos-latest)
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: modules/backends/hardware
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps: *firmware_host_steps
 
   firmware-windows:
     name: "Windows: host bridges, pipe client and bridge stop"
