@@ -19,8 +19,10 @@ import sys
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
+import numpy as np
 import pytest
 import rclpy
+from rclpy.time import Time
 from std_msgs.msg import Int32
 from std_srvs.srv import SetBool
 
@@ -282,3 +284,31 @@ webcamproduct: usb-webcam (usb-3610000.usb-4.1.2.2):
         # Topic name may have leading slash
         topic_name = node.jpg_pub.topic_name
         assert topic_name == "/ext_camera/jpg" or topic_name == "ext_camera/jpg"
+
+    @pytest.mark.parametrize("fps, expected", [(30.0, 30), (15.0, 15)])
+    @patch("cv2.VideoCapture")
+    @patch("subprocess.run")
+    def test_the_camera_jpeg_is_published_as_is_at_the_asked_rate(
+        self, mock_subprocess, mock_videocapture, rclpy_init_shutdown, fps, expected
+    ):
+        """One second of a 30 fps camera, with jitter: no frame is skipped by accident."""
+        from camera_publisher import CameraPublisher
+
+        mock_subprocess.return_value.stdout = ""
+        jpeg = b"\xff\xd8 picture"
+        mock_cap = mock_videocapture.return_value
+        mock_cap.read.return_value = (True, np.frombuffer(jpeg, np.uint8))
+        node = CameraPublisher()
+        node.target_fps = fps
+        node.is_streaming = True
+        node.jpg_pub = MagicMock()
+        node.get_clock = MagicMock()
+        for frame in range(30):
+            jitter = 0.004 if frame % 2 else -0.004
+            now = 100.0 + frame / 30 + jitter
+            node.get_clock.return_value.now.return_value = Time(seconds=now)
+            node.publish_frame()
+
+        published = [call.args[0] for call in node.jpg_pub.publish.call_args_list]
+        assert len(published) == expected
+        assert bytes(published[0].data) == jpeg

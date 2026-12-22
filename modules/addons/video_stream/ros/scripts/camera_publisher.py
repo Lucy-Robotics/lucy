@@ -23,11 +23,17 @@ from std_srvs.srv import SetBool
 
 FPS = 10.0
 CAMERA_DEVICE = "/dev/video0"
+CAMERA_FPS = 30
+# A frame may come this much early (s): without it 30 fps out of a 30 fps camera skips half.
+FRAME_JITTER = 0.01
+RETRY_PERIOD = 1.0
+UNPLUGGED_LOG_PERIOD = 60.0
+JPEG_START = b"\xff\xd8"
 
 
 class CameraPublisher(Node):
     """
-    Zero-copy MJPEG camera publisher using GStreamer pipeline.
+    Zero-copy MJPEG camera publisher.
 
     Publishes compressed JPEG images from camera with zero CPU transcoding overhead.
     Supports service-based streaming control (start_streaming/stop_streaming).
@@ -40,6 +46,8 @@ class CameraPublisher(Node):
 
         self.declare_parameter("fps", FPS)
         self.declare_parameter("device", CAMERA_DEVICE)
+        self.width = self.declare_parameter("width", 1920).value
+        self.height = self.declare_parameter("height", 1080).value
         self.declare_parameter("vendor_id", "")
         self.declare_parameter("product_id", "")
         self.declare_parameter("serial_number", "")
@@ -97,14 +105,15 @@ class CameraPublisher(Node):
         # Streaming state
         self.is_streaming = False
         self.client_count = 0
-        self.last_publish_time = 0.0
+        self.next_publish_at = 0.0
+        self.retry_at = 0.0
 
         # Create timer for frame publishing (will be started/stopped by services)
         self.timer = None
 
         # Create services for streaming control
-        self.create_service(SetBool, "start_streaming", self.start_streaming_callback)
-        self.create_service(SetBool, "stop_streaming", self.stop_streaming_callback)
+        self.create_service(SetBool, "~/start_streaming", self.start_streaming_callback)
+        self.create_service(SetBool, "~/stop_streaming", self.stop_streaming_callback)
         # Subscribe to client count for automatic control
         self.create_subscription(
             Int32, "/lucy/client_count", self.client_count_callback, 10
@@ -283,62 +292,57 @@ class CameraPublisher(Node):
             return None
 
     def init_cap(self):
-        # Create GStreamer pipeline with parameterized device
-        # Optimized for 1920x1080 at 30 FPS
-        gst_pipeline = (
-            f"v4l2src device={self.camera_device} ! "
-            "image/jpeg,width=1920,height=1080,framerate=30/1 ! "
-            "jpegparse ! "
-            "appsink drop=true emit-signals=true sync=false"
-        )
-
-        self.cap = cv2.VideoCapture(gst_pipeline, cv2.CAP_GSTREAMER)
-
-        if not self.cap.isOpened():
-            self.get_logger().error(
-                f"Failed to open camera on {self.camera_device} "
-                f"with GStreamer pipeline"
-            )
-            return
-        else:
+        # V4L2 without conversion hands over the camera's own JPEG: nothing is decoded here.
+        self.cap = cv2.VideoCapture(self.camera_device, cv2.CAP_V4L2)
+        self.cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+        self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
+        self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
+        self.cap.set(cv2.CAP_PROP_FPS, CAMERA_FPS)
+        self.cap.set(cv2.CAP_PROP_CONVERT_RGB, 0)
+        self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+        if self.cap.isOpened():
             self.get_logger().info(
                 f"Camera on {self.camera_device} opened successfully"
             )
-
-        # Optimize OpenCV settings for Jetson
-        try:
-            self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-            self.cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
-        except Exception:
-            pass
+        else:
+            self.get_logger().error(
+                f"Failed to open camera on {self.camera_device}",
+                throttle_duration_sec=UNPLUGGED_LOG_PERIOD,
+            )
 
     def publish_frame(self):
-        if not self.is_streaming:
+        now = self.get_clock().now().nanoseconds / 1e9
+        if not self.is_streaming or now < self.retry_at:
             return
-
-        current_time = self.get_clock().now().nanoseconds / 1e9
-        if current_time - self.last_publish_time < (1.0 / self.target_fps):
-            return
-
+        # Every frame is read, at the camera's own pace, so the one published is never an old one.
         ret, frame = self.cap.read()
         if not ret or frame is None:
             self.get_logger().error(
-                f"Frame read failed on {self.camera_device}, " f"reconnecting camera..."
+                f"Frame read failed on {self.camera_device}, reconnecting camera...",
+                throttle_duration_sec=UNPLUGGED_LOG_PERIOD,
             )
             self.cap.release()
             self.init_cap()
+            self.retry_at = now + RETRY_PERIOD
             return
 
-        if frame.shape[0] == 1:  # Raw JPEG data
-            msg = CompressedImage()
-            msg.header.stamp = self.get_clock().now().to_msg()
-            msg.format = "jpeg"
-            msg.data = frame.flatten().tobytes()
-            self.jpg_pub.publish(msg)
-
-            self.last_publish_time = current_time
-        else:
-            self.get_logger().error(f"Unexpected frame shape: {frame.shape}")
+        now = self.get_clock().now().nanoseconds / 1e9
+        if now + FRAME_JITTER < self.next_publish_at:
+            return
+        data = frame.tobytes()
+        if not data.startswith(JPEG_START):
+            self.get_logger().error(
+                f"{self.camera_device} does not send JPEG", throttle_duration_sec=5.0
+            )
+            return
+        msg = CompressedImage()
+        msg.header.stamp = self.get_clock().now().to_msg()
+        msg.format = "jpeg"
+        msg.data = data
+        self.jpg_pub.publish(msg)
+        period = 1.0 / self.target_fps
+        on_schedule = now - self.next_publish_at < period
+        self.next_publish_at = (self.next_publish_at if on_schedule else now) + period
 
 
 def main(args=None):

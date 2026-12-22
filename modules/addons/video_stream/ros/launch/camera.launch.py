@@ -26,6 +26,7 @@ from launch.actions import DeclareLaunchArgument
 from launch.actions import LogInfo
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 
 
 def generate_launch_description():
@@ -36,6 +37,14 @@ def generate_launch_description():
 
     device_arg = DeclareLaunchArgument(
         "device", default_value="/dev/video0", description="Camera device path"
+    )
+
+    width_arg = DeclareLaunchArgument(
+        "width", default_value="1920", description="Image width asked of the camera"
+    )
+
+    height_arg = DeclareLaunchArgument(
+        "height", default_value="1080", description="Image height asked of the camera"
     )
 
     vendor_id_arg = DeclareLaunchArgument(
@@ -66,6 +75,8 @@ def generate_launch_description():
             {
                 "fps": LaunchConfiguration("fps"),
                 "device": LaunchConfiguration("device"),
+                "width": ParameterValue(LaunchConfiguration("width"), value_type=int),
+                "height": ParameterValue(LaunchConfiguration("height"), value_type=int),
                 "vendor_id": LaunchConfiguration("vendor_id"),
                 "product_id": LaunchConfiguration("product_id"),
                 "serial_number": LaunchConfiguration("serial_number"),
@@ -85,6 +96,8 @@ def generate_launch_description():
         [
             fps_arg,
             device_arg,
+            width_arg,
+            height_arg,
             vendor_id_arg,
             product_id_arg,
             serial_number_arg,
