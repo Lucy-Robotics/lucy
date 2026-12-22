@@ -105,6 +105,7 @@ No robot needed, Lucy starts on the emulator:
 | `lucy remove <module>` | Removes a module |
 | `lucy install` | Installs and builds your modules again, which also repairs them |
 | `lucy update` | Pulls the latest code, then runs `lucy install` |
+| `lucy build` | Rebuilds what changed |
 | `lucy doctor` | Checks ROS 2 and the workspace |
 
 ## Addons

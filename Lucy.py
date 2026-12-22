@@ -29,32 +29,6 @@ def is_installed():
     """True when the workspace has been built (mirrors launch_lucy.sh's check)."""
     return any(os.path.isfile(f) for f in ("install/setup.bash", "install/setup.bat"))
 
-def get_dev_mode():
-    if not os.path.exists(".env"):
-        return False
-    with open(".env", "r") as f:
-        for line in f:
-            if line.strip().startswith("DEV="):
-                return line.strip().split("=")[1].lower() == "true"
-    return False
-
-def set_dev_mode(is_enabled):
-    lines = []
-    dev_found = False
-    if os.path.exists(".env"):
-        with open(".env", "r") as f:
-            lines = f.readlines()
-
-    with open(".env", "w") as f:
-        for line in lines:
-            if line.strip().startswith("DEV="):
-                f.write(f"DEV={str(is_enabled).lower()}\n")
-                dev_found = True
-            else:
-                f.write(line)
-        if not dev_found:
-            f.write(f"DEV={str(is_enabled).lower()}\n")
-
 PIXI_TASKS = (
     ("pixi run core", "robot stack + Universal API on 9180"),
     ("pixi run control-panel", "web UI on http://localhost:4004"),
@@ -73,7 +47,7 @@ def ws_session(value):
 
 
 def parse_args(argv=None):
-    parser = argparse.ArgumentParser(description="Lucy workspace manager")
+    parser = argparse.ArgumentParser(description="Lucy: install if needed, then the launch screen")
     parser.add_argument(
         "-ws", "--ws", type=ws_session, metavar="N",
         help="Control Center instance to launch or join (lucy_ws_N, ports shifted by N); "
@@ -162,7 +136,7 @@ def not_installed_screen(stdscr):
     while True:
         stdscr.clear()
         h, w = stdscr.getmaxyx()
-        title = "Lucy Workspace Manager"
+        title = "Lucy"
         stdscr.addstr(0, max(0, (w - len(title)) // 2), title, curses.A_BOLD)
 
         lines = [
@@ -186,82 +160,6 @@ def not_installed_screen(stdscr):
             return True
         if key in (ord('q'), ord('Q'), 27):  # q / ESC
             return False
-
-def main_tui(stdscr):
-    """The main curses TUI function. Returns the command to run."""
-    h, w = stdscr.getmaxyx()
-    if h < MIN_TERM_HEIGHT or w < MIN_TERM_WIDTH:
-        return "TerminalTooSmall"
-
-    curses.curs_set(0)
-    stdscr.nodelay(0)
-    stdscr.timeout(-1)
-    use_responsive_escape()
-    curses.start_color()
-    curses.use_default_colors()
-    curses.init_pair(1, curses.COLOR_CYAN, -1)
-
-    is_dev_mode = get_dev_mode()
-    current_idx = 0
-    options = ["Launch", "---", "Update", "Rebuild", "Exit", "---", "Developer Mode"]
-    ws = os.environ.get("LUCY_TMUX_SESSION")
-
-    while True:
-        stdscr.clear()
-        h, w = stdscr.getmaxyx()
-        title = f"Lucy Workspace Manager ({ws})" if ws else "Lucy Workspace Manager"
-        stdscr.addstr(0, max(0, (w - len(title)) // 2), title, curses.A_BOLD)
-
-        for i, option in enumerate(options):
-            if option == "---":
-                stdscr.addstr(2 + i, 4, "----------------------")
-                continue
-
-            prefix = "> " if current_idx == i else "  "
-
-            if option == "Developer Mode":
-                checkbox = "[x]" if is_dev_mode else "[ ]"
-                stdscr.addstr(2 + i, 4, f"{prefix}{checkbox} {option}")
-            else:
-                stdscr.addstr(2 + i, 4, f"{prefix}{option}")
-
-        stdscr.refresh()
-
-        key = stdscr.getch()
-
-        if key in (ord('q'), ord('Q'), ord('x'), ord('X'), 27):  # q / x / ESC
-            return None
-
-        if key == curses.KEY_UP:
-            current_idx = (current_idx - 1 + len(options)) % len(options)
-            if options[current_idx] == "---":
-                current_idx = (current_idx - 1 + len(options)) % len(options)
-        elif key == curses.KEY_DOWN:
-            current_idx = (current_idx + 1) % len(options)
-            if options[current_idx] == "---":
-                current_idx = (current_idx + 1) % len(options)
-        elif key in [ord(' '), ord('\n')]:
-            selected_option = options[current_idx]
-
-            if selected_option == "Developer Mode":
-                is_dev_mode = not is_dev_mode
-                set_dev_mode(is_dev_mode)
-            elif selected_option == "Update":
-                # Same as Lucy.exe: fast-forward the checkout, then install.py.
-                return {
-                    "cmd": ["git", "pull", "--ff-only"],
-                    "name": "Install",
-                    "extra_env": INSTALL_ENV,
-                    "followup": [[sys.executable, "install.py"]],
-                }
-            elif selected_option == "Rebuild":
-                return {"cmd": [sys.executable, "install.py", "build-only"], "name": "Rebuild",
-                        "extra_env": INSTALL_ENV}
-            elif selected_option == "Launch":
-                # Hands the terminal to the stack; the menu does not come back.
-                return {"cmd": ["./launch_lucy.sh"], "name": "Launch", "exits_menu": True}
-            elif selected_option == "Exit":
-                return None
 
 if __name__ == "__main__":
     args = parse_args()
@@ -299,7 +197,7 @@ if __name__ == "__main__":
         print(f"Please increase the terminal size to at least {MIN_TERM_WIDTH}x{MIN_TERM_HEIGHT} characters.", file=sys.stderr)
         sys.exit(1)
 
-    # First run: nothing built yet — offer to install before showing the menu.
+    # First run: nothing built yet, offer to install before the launch screen.
     if not is_installed():
         try:
             wants_install = curses.wrapper(not_installed_screen)
@@ -319,50 +217,9 @@ if __name__ == "__main__":
             input()
             sys.exit(rc)
         print("\n--- Install finished successfully. ---")
-        print("Press Enter to continue to the menu.")
+        print("Press Enter to open the launch screen.")
         input()
 
-    while True:
-        task = None
-        try:
-            task = curses.wrapper(main_tui)
-        except KeyboardInterrupt:
-            print("\nExiting.")
-            sys.exit(0)
-        except curses.error as e:
-            print(f"A terminal error occurred: {e}", file=sys.stderr)
-            print("This might be due to resizing the window. Please restart.", file=sys.stderr)
-            sys.exit(1)
-
-        if isinstance(task, str) and task == "TerminalTooSmall":
-             # This case is handled by the pre-check, but as a fallback.
-            print("Error: Terminal window is too small.", file=sys.stderr)
-            print(f"Please increase the terminal size to at least {MIN_TERM_WIDTH}x{MIN_TERM_HEIGHT} characters.", file=sys.stderr)
-            sys.exit(1)
-
-        if not task:
-            # User selected Exit
-            break
-
-        rc = run_command(task["cmd"], extra_env=task.get("extra_env"))
-        for follow in task.get("followup", []):
-            if rc != 0:
-                break
-            rc = run_command(follow, extra_env=task.get("extra_env"))
-
-        if task.get("exits_menu", False):
-            print(f"--- Session finished with exit code {rc} ---")
-            break
-
-        task_name = task.get("name")
-        if task_name in ["Install", "Rebuild"] and rc == 0:
-            print(f"\n--- Task '{task_name}' finished successfully. ---")
-            print("Press Enter to return to the menu.")
-            input()
-        else:
-            print(f"\n--- Task '{task_name}' finished with exit code {rc} ---")
-            print("Press Enter to exit.")
-            input()
-            break
-
+    rc = run_command(["./launch_lucy.sh"])
+    print(f"--- Session finished with exit code {rc} ---")
     sys.exit(0)
