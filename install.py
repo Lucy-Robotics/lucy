@@ -55,6 +55,7 @@ from host.unlinked_write import write_text_unlinked  # noqa: E402
 from macos import linker as macos_linker  # noqa: E402
 from legacy_config import move_legacy_config  # noqa: E402
 import module_selection  # noqa: E402
+from workspace_overlay import drop_foreign_overlay  # noqa: E402
 from lanes import Lanes, io_task, shared_io  # noqa: E402
 from progress import Progress  # noqa: E402
 from tasks import Task, run_graph  # noqa: E402
@@ -825,6 +826,8 @@ def build_tasks(project_root: Path | str, io: Callable, developer: bool = False,
 
     def ros_build(run_command, log):
         log(f"Building ROS workspace (colcon), modules: {', '.join(selected)} ...")
+        if drop_foreign_overlay(Path(root), env):
+            log(f"Dropped the colcon setup scripts of another Pixi environment, building in {env}.")
         pixi_run(root, ["run", "ros-build"], run_command, env)
 
     def panel_install(run_command, log):
