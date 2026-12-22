@@ -41,6 +41,9 @@ import { refreshAllPipelines } from '../Services/pipelineProbes';
 import { usePaginatedCategories } from '../contexts/PaginatedCategoriesContext';
 
 import { isProductionModeEnabled, PRODUCTION_MODE_EVENT, PRODUCTION_MODE_SETTING } from '../Utils/productionMode';
+
+const PRIVACY_URL = 'https://github.com/Lucy-Robotics/lucy/blob/master/apps/android/PRIVACY.md';
+
 const { Text } = Typography;
 
 interface SettingsModalProps {
@@ -412,6 +415,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <PipelineDiagnostics pipeline="connection" title="Connection" />
                     <PipelineDiagnostics pipeline="command" title="Command" />
                 </Form.Item>
+                <a href={PRIVACY_URL} target="_blank" rel="noreferrer">
+                    Privacy policy
+                </a>
             </Form>
 
             <ThemeModal
