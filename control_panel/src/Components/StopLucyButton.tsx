@@ -10,6 +10,7 @@ import { PoweroffOutlined } from '@ant-design/icons';
 import { RosService } from '../Services/ros/ros.service.ts';
 
 const STOP_TOPIC = '/lucy/stop';
+export const STOPPED_KEY = 'lucy-stopped';
 
 export function StopLucyButton({ isConnected }: { isConnected: boolean }) {
     const topicRef = useRef<ROSLIB.Topic | null>(null);
@@ -17,6 +18,7 @@ export function StopLucyButton({ isConnected }: { isConnected: boolean }) {
     useEffect(() => {
         const ros = RosService.getInstance().rosConnection;
         if (!isConnected || !ros) return;
+        sessionStorage.removeItem(STOPPED_KEY);
         const topic = new ROSLIB.Topic({ ros, name: STOP_TOPIC, messageType: 'std_msgs/msg/String' });
         topic.advertise();
         topicRef.current = topic;
@@ -27,6 +29,7 @@ export function StopLucyButton({ isConnected }: { isConnected: boolean }) {
     }, [isConnected]);
 
     const stop = () => {
+        sessionStorage.setItem(STOPPED_KEY, '1');
         topicRef.current?.publish(new ROSLIB.Message({ data: 'stop' }));
     };
 
