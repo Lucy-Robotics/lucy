@@ -16,9 +16,9 @@ import { armUnreachable, controlUnavailableReason } from '../features/hardwareCo
 import { useCalibrationIdentity } from '../features/hardwareConfiguration/calibration/useFollowerArm.ts';
 import { Typography, Space, Button, Alert, Spin, Grid, message } from 'antd';
 import {
-    AppstoreOutlined,
     ReloadOutlined,
 } from '@ant-design/icons';
+import { ExtensionsIcon } from '../Components/ExtensionsIcon.tsx';
 
 import { JointStateHandler } from "../Services/ros/handlers/JointState.handler";
 import { JointMoveContext, createJointMoveStore } from '../hooks/useJointMove';
@@ -798,7 +798,7 @@ export const RobotControlPanel: React.FC = () => {
             label: 'Addons',
             pinEnd: true,
             items: lucyModules
-                ? [{ key: 'addons', icon: <AppstoreOutlined />, label: 'Manage addons', caption: 'ADDONS', onClick: () => setManaging('addon') }]
+                ? [{ key: 'addons', icon: <ExtensionsIcon />, label: 'Manage addons', caption: 'ADDONS', onClick: () => setManaging('addon') }]
                 : [],
         },
     ].filter(({ items }) => items.length > 0);
