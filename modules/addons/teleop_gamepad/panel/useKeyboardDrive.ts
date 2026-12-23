@@ -9,18 +9,46 @@ import type { DriveFractions } from './panelJoy.ts';
 
 export const STEP_MS = 20;
 
-/** Racing-game keys captured page-wide while `enabled`; null while no drive key is held. */
-export function useKeyboardDrive(enabled: boolean): DriveFractions | null {
+/** Racing-game keys captured page-wide while `live`, else only noted in `tried`; `drive` is null while no drive key is held. */
+export function useKeyboardDrive(live: boolean) {
     const [drive, setDrive] = useState<DriveFractions | null>(null);
+    const [held, setHeld] = useState<ReadonlySet<DriveKey>>(new Set());
+    const [tried, setTried] = useState(false);
 
     useEffect(() => {
-        if (!enabled) return;
+        if (live) return;
+        const down = new Set<string>();
+        const release = () => {
+            down.clear();
+            setTried(false);
+        };
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (isTyping(event.target) || !DRIVE_KEYS[event.code]) return;
+            down.add(event.code);
+            setTried(true);
+        };
+        const onKeyUp = (event: KeyboardEvent) => down.delete(event.code) && down.size === 0 && release();
+        window.addEventListener('keydown', onKeyDown);
+        window.addEventListener('keyup', onKeyUp);
+        window.addEventListener('blur', release);
+        return () => {
+            window.removeEventListener('keydown', onKeyDown);
+            window.removeEventListener('keyup', onKeyUp);
+            window.removeEventListener('blur', release);
+            release();
+        };
+    }, [live]);
+
+    useEffect(() => {
+        if (!live) return;
         const down = new Set<string>();
         let state = REST;
         let timer = 0;
         const step = () => {
-            state = rampDrive(state, new Set<DriveKey>([...down].map((code) => DRIVE_KEYS[code])), STEP_MS / 1000);
+            const keys = new Set<DriveKey>([...down].map((code) => DRIVE_KEYS[code]));
+            state = rampDrive(state, keys, STEP_MS / 1000);
             setDrive(state);
+            setHeld(keys);
         };
         const release = () => {
             down.clear();
@@ -28,6 +56,7 @@ export function useKeyboardDrive(enabled: boolean): DriveFractions | null {
             window.clearInterval(timer);
             timer = 0;
             setDrive(null);
+            setHeld(new Set());
         };
         const onKeyDown = (event: KeyboardEvent) => {
             if (isTyping(event.target)) return;
@@ -61,7 +90,7 @@ export function useKeyboardDrive(enabled: boolean): DriveFractions | null {
             document.removeEventListener('visibilitychange', onVisibility);
             release();
         };
-    }, [enabled]);
+    }, [live]);
 
-    return drive;
+    return { drive, held, tried };
 }
