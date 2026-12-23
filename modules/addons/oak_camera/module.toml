@@ -1,3 +1,5 @@
+summary = "Luxonis OAK-D camera, with a colour depth view."
+
 requires = ["video_stream"]
 
 [pixi.target.linux.dependencies]
