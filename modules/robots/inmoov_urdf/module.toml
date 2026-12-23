@@ -2,3 +2,53 @@ summary = "InMoov humanoid."
 
 [when.hardware]
 requires = ["rp2040"]
+
+# Firmware bridges of the hardware backend, one unit per board (the boards are fixed
+# per robot). `bridge_exec.py` resolves the board's serial from the active hardware
+# config and execs the bridge. Start the robot with its argument:
+#   lucyctl start inmoov_urdf.robot@<instance> --arg inmoov_urdf
+[units."bridge_rp2040_left_arm@"]
+type = "service"
+description = "MCU bridge of the rp2040_left_arm board"
+exec = ["python", "%w/modules/backends/hardware/scripts/bridge_exec.py", "%m", "rp2040_left_arm"]
+env = { LUCY_SHM_DIR = "%t/%i/shm" }
+after = ["hardware.control@%i"]
+restart = "on-failure"
+restart_sec = 2
+
+[units."bridge_rp2040_right_arm@"]
+type = "service"
+description = "MCU bridge of the rp2040_right_arm board"
+exec = ["python", "%w/modules/backends/hardware/scripts/bridge_exec.py", "%m", "rp2040_right_arm"]
+env = { LUCY_SHM_DIR = "%t/%i/shm" }
+after = ["hardware.control@%i"]
+restart = "on-failure"
+restart_sec = 2
+
+[units."bridge_rp2040_torso_head@"]
+type = "service"
+description = "MCU bridge of the rp2040_torso_head board"
+exec = ["python", "%w/modules/backends/hardware/scripts/bridge_exec.py", "%m", "rp2040_torso_head"]
+env = { LUCY_SHM_DIR = "%t/%i/shm" }
+after = ["hardware.control@%i"]
+restart = "on-failure"
+restart_sec = 2
+
+[units."bridges@"]
+type = "target"
+description = "The three MCU bridges of the InMoov"
+requires = [
+  "inmoov_urdf.bridge_rp2040_left_arm@%i",
+  "inmoov_urdf.bridge_rp2040_right_arm@%i",
+  "inmoov_urdf.bridge_rp2040_torso_head@%i",
+]
+
+[units."robot@"]
+type = "target"
+description = "Real InMoov: hardware stack and its MCU bridges"
+requires = ["hardware.robot@%i", "inmoov_urdf.bridges@%i"]
+relaunch = false
+
+[units."robot@".arg]
+kind = "module"
+module_type = "robot"
