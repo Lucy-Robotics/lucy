@@ -308,7 +308,7 @@ def test_the_overall_bar_never_goes_past_full():
 
 
 def test_the_step_total_reads_dev_from_the_env_file(tmp_path, monkeypatch):
-    monkeypatch.delenv("DEV", raising=False)
+    monkeypatch.setattr(install.os, "environ", {k: v for k, v in install.os.environ.items() if k != "DEV"})
     (tmp_path / ".env").write_text("DEV=true\n")
     monkeypatch.setattr(install, "ROOT", tmp_path)
     monkeypatch.setattr(install, "run_flow", fake_flow({}))
