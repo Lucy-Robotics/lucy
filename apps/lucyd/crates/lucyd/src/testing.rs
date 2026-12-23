@@ -33,6 +33,7 @@ pub fn unit(name: &str, kind: UnitKind) -> UnitBuilder {
         stop_timeout: Duration::ZERO,
         ready: None,
         timer: None,
+        resources: Default::default(),
     })
 }
 

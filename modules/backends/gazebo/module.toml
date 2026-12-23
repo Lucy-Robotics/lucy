@@ -1,5 +1,7 @@
 summary = "Physics simulation of the robot."
 
+requires = ["core"]
+
 [pixi.dependencies]
 ros-jazzy-ros-gz = "*"
 ros-jazzy-gz-ros2-control = "*"
@@ -9,3 +11,25 @@ libgl-devel = "*"
 
 [e2e]
 platforms = ["linux", "linux-arm"]
+
+# Multi-robot Gazebo target: one instance per robot, isolated by its own zenoh
+# router (core.zenohd@%i) and GZ_PARTITION=%i. Additive: the launcher keeps its own
+# bringup path.
+[units."robot@"]
+type = "target"
+description = "Gazebo simulation of one robot instance"
+requires = ["core.zenohd@%i", "gazebo.sim@%i"]
+wants = ["core.api@%i"]
+
+[units."robot@".arg]
+kind = "module"
+module_type = "robot"
+
+[units."sim@"]
+type = "service"
+description = "Gazebo + ros_gz bridge for one robot instance"
+exec = ["ros2", "launch", "lucy_bringup", "lucy.launch.py",
+        "backend:=gazebo", "headless:=true", "robot_package:=%a"]
+env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json", GZ_PARTITION = "%i" }
+restart = "on-failure"
+restart_sec = 2

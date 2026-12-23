@@ -79,7 +79,7 @@ export type Command =
     | { cmd: 'list' }
     | { cmd: 'get'; unit: string }
     | { cmd: 'tree'; unit: string }
-    | { cmd: 'start'; unit: string }
+    | { cmd: 'start'; unit: string; /** Instance argument (`%a`), e.g. the robot module id. */ arg?: string }
     | { cmd: 'stop'; unit: string }
     | { cmd: 'restart'; unit: string }
     | { cmd: 'reload' }

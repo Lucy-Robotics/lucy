@@ -7,13 +7,29 @@ pub const PROTO_VERSION: u32 = 1;
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(tag = "cmd", rename_all = "snake_case")]
 pub enum Command {
-    Hello { proto: u32 },
+    Hello {
+        proto: u32,
+    },
     List,
-    Get { unit: String },
-    Tree { unit: String },
-    Start { unit: String },
-    Stop { unit: String },
-    Restart { unit: String },
+    Get {
+        unit: String,
+    },
+    Tree {
+        unit: String,
+    },
+    Start {
+        unit: String,
+        /// Main argument of the instance (plan-multi-robot.md, phase 1): expands as
+        /// `%a` in the template, defaults to the instance name. Optional on the wire.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        arg: Option<String>,
+    },
+    Stop {
+        unit: String,
+    },
+    Restart {
+        unit: String,
+    },
     Reload,
     Subscribe,
     Shutdown,
@@ -105,6 +121,7 @@ mod tests {
             id: 7,
             command: Command::Start {
                 unit: "core.rsp@arm".into(),
+                arg: None,
             },
         };
         let line = serde_json::to_string(&request).unwrap();

@@ -1,6 +1,7 @@
 mod commands;
 mod report;
 mod runtime;
+mod snapshot;
 mod timers;
 
 use std::collections::BTreeMap;
@@ -20,6 +21,22 @@ const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
 const EVENT_BACKLOG: usize = 1024;
 
 type ReplySender = oneshot::Sender<Result<Reply, String>>;
+
+/// Runtime state of one instance: argument (`%a`), allocated resources. Released
+/// when every unit `@<instance>` is down.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct InstanceEntry {
+    pub arg: Option<String>,
+    /// unit key (`module.unit@instance`) → allocated tcp port (`%p` of that unit).
+    pub port_of: BTreeMap<String, u16>,
+    pub exclusive: Vec<String>,
+}
+
+impl InstanceEntry {
+    pub fn ports(&self) -> Vec<u16> {
+        self.port_of.values().copied().collect()
+    }
+}
 
 pub enum Input {
     Request {
@@ -69,6 +86,9 @@ pub struct Engine {
     registry: Registry,
     units: BTreeMap<String, UnitRuntime>,
     invalid: BTreeMap<String, String>,
+    /// Instance name → runtime entry. Mirrored into `Registry::instance_params` so
+    /// rebuilds from a bare name keep the argument and the allocated port.
+    instances: BTreeMap<String, InstanceEntry>,
     scheduler: Scheduler,
     phase: DaemonPhase,
     inputs: mpsc::UnboundedSender<Input>,
@@ -83,6 +103,7 @@ pub fn spawn(registry: Registry) -> (EngineHandle, JoinHandle<()>) {
         registry,
         units: BTreeMap::new(),
         invalid: BTreeMap::new(),
+        instances: BTreeMap::new(),
         scheduler: Scheduler::default(),
         phase: DaemonPhase::Loading,
         inputs: inputs.clone(),
@@ -90,6 +111,7 @@ pub fn spawn(registry: Registry) -> (EngineHandle, JoinHandle<()>) {
         shutdown_waiters: Vec::new(),
     };
     engine.load_plain_units();
+    engine.restore_snapshot();
     engine.phase = DaemonPhase::Running;
     let task = tokio::spawn(engine.run(receiver));
     (EngineHandle { inputs, events }, task)
@@ -100,8 +122,11 @@ impl Engine {
         while let Some(input) = receiver.recv().await {
             self.handle(input);
             self.settle();
+            self.release_instances();
+            self.write_snapshot();
             self.publish_changes();
             if self.finished_shutdown() {
+                snapshot::clear(&self.registry.runtime);
                 for waiter in self.shutdown_waiters.drain(..) {
                     let _ = waiter.send(Ok(Reply::Done));
                 }
@@ -156,7 +181,7 @@ impl Engine {
                 unit: Box::new(unit),
             }),
             Command::Tree { unit } => self.tree_report(&unit).map(|root| Reply::Tree { root }),
-            Command::Start { unit } => self.start(&unit).map(|_| Reply::Done),
+            Command::Start { unit, arg } => self.start(&unit, arg).map(|_| Reply::Done),
             Command::Stop { unit } => self.stop(&unit).map(|_| Reply::Done),
             Command::Restart { unit } => self.restart(&unit).map(|_| Reply::Done),
             Command::Reload => self.reload().map(|_| Reply::Done),

@@ -185,7 +185,10 @@ impl App {
             Key::Char('R') => vec![Command::Reload],
             Key::Char('s') => match selected {
                 Some(unit) if unit.template => self.open_picker(unit.name),
-                Some(unit) => vec![Command::Start { unit: unit.name }],
+                Some(unit) => vec![Command::Start {
+                    unit: unit.name,
+                    arg: None,
+                }],
                 None => self.explain_no_unit(),
             },
             Key::Char('x') => self.on_runnable(selected, |unit| Command::Stop { unit }),
@@ -207,7 +210,7 @@ impl App {
             Key::Enter | Key::Char('s') => {
                 let unit = format!("{}{}", picker.template, picker.choices[picker.cursor]);
                 self.picker = None;
-                return vec![Command::Start { unit }];
+                return vec![Command::Start { unit, arg: None }];
             }
             _ => {}
         }

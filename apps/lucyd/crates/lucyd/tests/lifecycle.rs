@@ -27,6 +27,7 @@ requires = ["demo.prep", "demo.svc"]
     daemon
         .send(Command::Start {
             unit: "demo.all".into(),
+            arg: None,
         })
         .await
         .unwrap();
@@ -62,6 +63,7 @@ requires = ["demo.bad", "demo.svc"]
     daemon
         .send(Command::Start {
             unit: "demo.all".into(),
+            arg: None,
         })
         .await
         .unwrap();
@@ -97,6 +99,7 @@ ready = {{ tcp = {port} }}
     daemon
         .send(Command::Start {
             unit: "demo.server".into(),
+            arg: None,
         })
         .await
         .unwrap();
@@ -123,6 +126,7 @@ requires = ["demo.worker@%i"]
     daemon
         .send(Command::Start {
             unit: "demo.group@left".into(),
+            arg: None,
         })
         .await
         .unwrap();
@@ -132,6 +136,7 @@ requires = ["demo.worker@%i"]
     let error = daemon
         .send(Command::Start {
             unit: "demo.worker@".into(),
+            arg: None,
         })
         .await
         .unwrap_err();
@@ -159,6 +164,7 @@ after = ["demo.base"]
     daemon
         .send(Command::Start {
             unit: "demo.top".into(),
+            arg: None,
         })
         .await
         .unwrap();

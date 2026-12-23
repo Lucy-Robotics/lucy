@@ -16,6 +16,10 @@ pub enum NameError {
     Malformed(String),
     #[error("`{0}` holds a character outside [A-Za-z0-9_-]")]
     BadCharacter(String),
+    #[error(
+        "`{0}` is not a safe instance name: no `..`, no leading or trailing `.` (it lands in `%t/%i` paths)"
+    )]
+    UnsafeInstance(String),
 }
 
 impl UnitName {
@@ -39,6 +43,10 @@ impl UnitName {
                 .all(|c| c.is_ascii_alphanumeric() || "_-.".contains(c))
             {
                 return Err(NameError::BadCharacter(instance.clone()));
+            }
+            // `..` would let `%t/%i` escape the runtime directory.
+            if instance.contains("..") || instance.starts_with('.') || instance.ends_with('.') {
+                return Err(NameError::UnsafeInstance(instance.clone()));
             }
         }
         Ok(UnitName {
@@ -153,5 +161,26 @@ mod tests {
     fn manifest_key_cannot_carry_an_instance() {
         assert!(UnitName::from_key("core", "rsp@arm").is_err());
         assert!(UnitName::from_key("core", "rsp@").unwrap().template);
+    }
+
+    #[test]
+    fn path_traversal_instances_are_rejected() {
+        assert!(matches!(
+            UnitName::parse("core.rsp@.."),
+            Err(NameError::UnsafeInstance(_))
+        ));
+        assert!(matches!(
+            UnitName::parse("core.rsp@a..b"),
+            Err(NameError::UnsafeInstance(_))
+        ));
+        assert!(matches!(
+            UnitName::parse("core.rsp@.hidden"),
+            Err(NameError::UnsafeInstance(_))
+        ));
+        assert!(matches!(
+            UnitName::parse("core.rsp@trailing."),
+            Err(NameError::UnsafeInstance(_))
+        ));
+        assert!(UnitName::parse("core.rsp@so_arm101-2").is_ok());
     }
 }

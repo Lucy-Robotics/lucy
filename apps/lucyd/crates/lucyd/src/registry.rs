@@ -3,19 +3,33 @@ use std::path::{Path, PathBuf};
 use lucyd_proto::address::runtime_dir;
 use lucyd_proto::UnitKind;
 
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+
 use crate::graph::{closure, start_order};
 use crate::manifest::{load_modules, ManifestError, ModuleManifest};
 use crate::name::UnitName;
-use crate::spec::UnitSpec;
-use crate::unit::{Paths, UnitDef, UnitError};
+use crate::spec::{ArgKind, ArgSpec, UnitSpec};
+use crate::specifier::Specifiers;
+use crate::unit::{Paths, Resources, UnitDef, UnitError};
 
 const CHECK_INSTANCE: &str = "check";
+
+/// Per-instance argument (`%a`) recorded by the engine for a running instance.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct InstanceParams {
+    pub arg: Option<String>,
+}
 
 #[derive(Debug, Clone)]
 pub struct Registry {
     pub workspace: PathBuf,
     pub runtime: PathBuf,
     pub modules: Vec<ModuleManifest>,
+    /// instance name → argument. Read by `instantiate` so `reload`/`restart`/timers,
+    /// which rebuild units from their name alone, keep the argument.
+    instance_args: BTreeMap<String, String>,
+    /// unit key (`module.unit@instance`) → allocated tcp port (`%p` of that unit).
+    instance_ports: BTreeMap<String, u16>,
 }
 
 impl Registry {
@@ -28,6 +42,68 @@ impl Registry {
             workspace: workspace.to_path_buf(),
             runtime: runtime_dir(workspace),
             modules,
+            instance_args: BTreeMap::new(),
+            instance_ports: BTreeMap::new(),
+        }
+    }
+
+    pub fn set_instance_arg(&mut self, instance: &str, arg: Option<String>) {
+        match arg {
+            Some(arg) => {
+                self.instance_args.insert(instance.to_string(), arg);
+            }
+            None => {
+                self.instance_args.remove(instance);
+            }
+        }
+    }
+
+    pub fn instance_arg(&self, instance: &str) -> Option<&str> {
+        self.instance_args.get(instance).map(String::as_str)
+    }
+
+    pub fn set_instance_port(&mut self, unit_key: &str, port: Option<u16>) {
+        match port {
+            Some(port) => {
+                self.instance_ports.insert(unit_key.to_string(), port);
+            }
+            None => {
+                self.instance_ports.remove(unit_key);
+            }
+        }
+    }
+
+    /// Validates an instance argument against the template's `[units."x@".arg]`
+    /// declaration. The argument is matched against a list, never interpreted.
+    pub fn validate_argument(
+        &self,
+        unit: &str,
+        decl: &ArgSpec,
+        arg: &str,
+    ) -> Result<(), UnitError> {
+        let invalid = |message: String| UnitError::Invalid {
+            unit: unit.to_string(),
+            message,
+        };
+        match decl.kind {
+            ArgKind::Module => {
+                let module = self
+                    .modules
+                    .iter()
+                    .find(|module| module.id == arg)
+                    .ok_or_else(|| {
+                        invalid(format!("argument `{arg}` is not an installed module"))
+                    })?;
+                if let Some(module_type) = &decl.module_type {
+                    if &module.module_type != module_type {
+                        return Err(invalid(format!(
+                            "argument `{arg}` is module `{}` of type `{}`, expected type `{module_type}`",
+                            module.id, module.module_type
+                        )));
+                    }
+                }
+                Ok(())
+            }
         }
     }
 
@@ -51,11 +127,21 @@ impl Registry {
 
     pub fn instantiate(&self, name: &UnitName) -> Result<UnitDef, UnitError> {
         let (module, spec) = self.resolve(name)?;
+        // `argument` is only ever set for an instanced name.
+        let argument = name
+            .instance
+            .as_deref()
+            .and_then(|instance| self.instance_args.get(instance))
+            .map(String::as_str);
+        if let (Some(arg), Some(decl)) = (argument, &spec.arg) {
+            self.validate_argument(&name.to_string(), decl, arg)?;
+        }
         let paths = Paths {
             workspace: &self.workspace,
             runtime: &self.runtime,
         };
-        let def = UnitDef::build(name, module, spec, &paths)?;
+        let port = self.instance_ports.get(&name.to_string()).copied();
+        let def = UnitDef::build(name, module, spec, &paths, argument, port)?;
         for reference in def.references() {
             self.resolve(reference)
                 .map_err(|source| UnitError::Reference {
@@ -74,6 +160,67 @@ impl Registry {
             }
         }
         Ok(def)
+    }
+
+    /// `[resources]` declarations of the whole closure of `name`, keyed by unit, without
+    /// expanding `%p` in `exec`/`ready` (the port is what we are about to allocate).
+    pub fn resources_of(&self, name: &UnitName) -> Result<BTreeMap<String, Resources>, UnitError> {
+        let mut found: BTreeSet<String> = BTreeSet::new();
+        let mut queue: VecDeque<UnitName> = VecDeque::from([name.clone()]);
+        let mut gathered: BTreeMap<String, Resources> = BTreeMap::new();
+        while let Some(name) = queue.pop_front() {
+            let key = name.to_string();
+            if !found.insert(key.clone()) {
+                continue;
+            }
+            let (module, spec) = self.resolve(&name)?;
+            let argument = name
+                .instance
+                .as_deref()
+                .and_then(|instance| self.instance_args.get(instance))
+                .map(String::as_str);
+            let specifiers = Specifiers {
+                instance: name.instance.as_deref(),
+                argument,
+                port: self.instance_ports.get(&key).copied(),
+                name: &key,
+                module_dir: &module.dir,
+                workspace: &self.workspace,
+                runtime: &self.runtime,
+            };
+            let expand = |text: &String| {
+                specifiers
+                    .expand(text)
+                    .map_err(|source| UnitError::Specifier {
+                        unit: key.clone(),
+                        source,
+                    })
+            };
+            if let Some(declared) = &spec.resources {
+                let mut resources = Resources {
+                    tcp_ports: declared.tcp_ports.unwrap_or(0),
+                    ..Resources::default()
+                };
+                for value in &declared.exclusive {
+                    let expanded = expand(value)?;
+                    if !resources.exclusive.contains(&expanded) {
+                        resources.exclusive.push(expanded);
+                    }
+                }
+                gathered.insert(key.clone(), resources);
+            }
+            for reference in spec
+                .requires
+                .iter()
+                .chain(&spec.wants)
+                .chain(&spec.after)
+                .chain(&spec.before)
+                .chain(&spec.unit)
+            {
+                queue.push_back(UnitName::parse(&expand(reference)?)?);
+            }
+        }
+        Ok(gathered)
     }
 
     pub fn plain_units(&self) -> impl Iterator<Item = UnitName> + '_ {
@@ -112,10 +259,24 @@ impl Registry {
     }
 
     fn check_unit(&self, name: &UnitName) -> Result<(), String> {
-        let units = closure(std::slice::from_ref(name), |unit| self.instantiate(unit))
-            .map_err(|error| error.to_string())?;
+        // `lucyd check` has no allocated ports: give every checked unit of the
+        // check instance a placeholder port so `%p` expands.
+        let units = closure(std::slice::from_ref(name), |unit| {
+            self.instantiate_for_check(unit)
+        })
+        .map_err(|error| error.to_string())?;
         start_order(&units).map_err(|error| error.to_string())?;
         Ok(())
+    }
+
+    fn instantiate_for_check(&self, name: &UnitName) -> Result<UnitDef, UnitError> {
+        if name.instance.as_deref() == Some(CHECK_INSTANCE) {
+            // A read-only view with a placeholder port for the check instance.
+            let mut probe = self.clone();
+            probe.set_instance_port(&name.to_string(), Some(21000));
+            return probe.instantiate(name);
+        }
+        self.instantiate(name)
     }
 
     fn resolve(&self, name: &UnitName) -> Result<(&ModuleManifest, &UnitSpec), UnitError> {
