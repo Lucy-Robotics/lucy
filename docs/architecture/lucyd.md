@@ -47,6 +47,7 @@ A unit is named `<module>.<name>`, for example `core.rsp@`.
 | `exec` | Command line, a list of strings |
 | `requires` | Hard dependencies: started with the unit; when one fails or stops, the unit stops |
 | `wants` | Soft dependencies: started with the unit, their failure is tolerated |
+| `wanted_by` | Targets that `wants` this unit, declared by the unit itself: `<target>` or `<target>@%i`, `?` skips a missing one |
 | `after`, `before` | Start order only, between units of the same job; in a `target`, `requires` and `wants` imply `after` |
 | `env`, `cwd` | Environment added to lucyd's own, working directory (default `%m`) |
 | `restart`, `restart_sec` | `no`, `on-failure` or `always`; delay in seconds (default 1) |
@@ -67,6 +68,10 @@ not inactive (a robot runs on one backend at a time). Any module may declare it.
 [tags.robot]
 exclusive = true
 ```
+
+`wanted_by` is how a module joins a target without being named by it: installing the module is
+enough. An addon that starts with a robot declares `wanted_by = ["core.addons@%i"]`, the target the
+`lucy.*@` robot targets want.
 
 A name ending in `@` is a **template**. Starting `core.rsp@so_arm101_urdf` instantiates it with
 `%i = so_arm101_urdf`, and `%i` carries over into its dependencies.

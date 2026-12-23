@@ -24,9 +24,14 @@ gazebo-rviz = { cmd = "python launcher/scripts/pixi_lucy_launch.py backend:=gaze
 [units."rviz@"]
 type = "service"
 description = "RViz2 on one robot instance, with the robot package's config"
+tags = ["tools"]
 exec = ["ros2", "launch", "%a", "rviz.launch.py"]
 env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json", QT_PLUGIN_PATH = "", QT_QPA_PLATFORMTHEME = "", QT_STYLE_OVERRIDE = "" }
 requires = ["core.zenohd@%i"]
 after = ["core.zenohd@%i"]
 restart = "on-failure"
 restart_sec = 2
+
+[units."rviz@".arg]
+kind = "module"
+module_type = "robot"

@@ -218,6 +218,10 @@ kind = "joints"
 name = "/joint_states"
 type = "sensor_msgs/msg/JointState"
 
+[units."addons@"]
+type = "target"
+description = "Addons of one robot instance, each joining with `wanted_by`"
+
 [units."rsp@"]
 type = "service"
 description = "robot_state_publisher on the expanded URDF"
