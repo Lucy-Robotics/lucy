@@ -242,3 +242,13 @@ def test_the_new_lucy_avoids_the_domains_of_the_leftover_stack(monkeypatch):
     assert preflight.leftover_domains(PROCS) == [1]
     monkeypatch.setenv("LUCY_TAKEN_DOMAINS", "1,x,3")
     assert taken_domains() == {1, 3}
+
+
+def test_an_arrow_key_or_a_typo_asks_again_instead_of_quitting(monkeypatch):
+    from launcher import preflight
+
+    answers = iter(["\x1b[B", "maybe", "x"])
+    monkeypatch.setattr("builtins.input", lambda _q: next(answers))
+    assert preflight._ask("?") == "x"
+    monkeypatch.setattr("builtins.input", lambda _q: "")
+    assert preflight._ask("?") == "n"

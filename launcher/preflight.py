@@ -177,9 +177,13 @@ def stop_running_stack(windows=None) -> bool:
             return False
 
 
-def _ask(question: str) -> bool:
+def _ask(question: str) -> str:
+    """The first answer among y, x and n; Enter means n, anything else asks again."""
     try:
-        return input(question).strip().lower()
+        while True:
+            answer = input(question).strip().lower() or "n"
+            if answer in ("y", "x", "n"):
+                return answer
     except (EOFError, KeyboardInterrupt):
         return "n"
 
@@ -260,7 +264,7 @@ def guard_single_stack(
         return False
 
     if is_interactive and not _truthy(FORCE_STOP_ENV):
-        answer = ask("Y to start beside it on another ROS domain, X to stop it and continue, N to quit [y/x/N] ")
+        answer = ask("  Y  start on another ROS domain\n  X  stop it\n  N  quit\n[y/x/N] ")
         if answer == "y":
             beside(processes)
             return False
