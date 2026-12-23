@@ -1,6 +1,7 @@
 import pytest
 
 from launcher import domain_field
+from launcher import tui
 from launcher.sections import SectionRow
 from sections_support import (
     Curses,
@@ -12,6 +13,12 @@ from sections_support import (
 )
 
 TITLES = ["Backend", "Robot", "Control Interfaces", "Tools", "Options"]
+
+
+def robot_rows(state):
+    return next(
+        len(items) for s, items in tui.launch_sections(state) if s.title == "Robot"
+    )
 
 
 def test_each_titled_section_has_a_header_before_its_items(state):
@@ -36,7 +43,7 @@ def test_the_backend_header_is_the_first_row(state):
 def test_one_blank_row_separates_two_sections(state):
     screen, _ = draw(state)
     gap = header_row(screen, "Control Interfaces") - header_row(screen, "Robot")
-    assert gap == 1 + 4 + 1
+    assert gap == 1 + robot_rows(state) + 1
 
 
 def test_the_folded_stack_summary_lists_the_ticked_names(state):
@@ -46,15 +53,15 @@ def test_the_folded_stack_summary_lists_the_ticked_names(state):
     assert text.endswith("  Hardware")
 
 
-def test_an_open_section_shows_a_down_chevron_in_column_two(state):
+def test_an_open_section_shows_its_bare_title_in_column_two(state):
     screen, _ = draw(state)
     row = header_row(screen, "Tools")
-    assert (row, 2, "▾ Tools") in [(y, x, t) for y, x, t, _ in screen.writes]
+    assert (row, 2, "Tools") in [(y, x, t) for y, x, t, _ in screen.writes]
 
 
-def test_a_folded_section_shows_a_right_chevron_and_drops_its_items(state):
+def test_a_folded_section_shows_its_bare_title_and_drops_its_items(state):
     screen, display = draw(state, folded={"Tools"})
-    assert "▸ Tools" in [t for _, _, t, _ in screen.writes]
+    assert "Tools" in [t for _, _, t, _ in screen.writes]
     assert not any("rqt GUI" in t for _, _, t, _ in screen.writes)
     assert display[display.index(SectionRow("Tools", 3)) + 1] is not None
     assert all(getattr(p, "name", "") != "rqt GUI" for p in display)
@@ -62,7 +69,7 @@ def test_a_folded_section_shows_a_right_chevron_and_drops_its_items(state):
 
 def test_the_header_is_bold_in_its_section_colour(state):
     screen, _ = draw(state)
-    attrs = {t[2:]: a for _, x, t, a in screen.writes if x == 2 and t[:1] in "▾▸"}
+    attrs = {t: a for _, x, t, a in screen.writes if x == 2}
     assert attrs["Robot"] == Curses.A_BOLD | (1 << 8)
     assert attrs["Tools"] == Curses.A_BOLD | (3 << 8)
 
@@ -98,17 +105,20 @@ def test_an_open_section_shows_no_summary(state):
 
 
 @pytest.mark.parametrize(
-    "height, folded",
+    "height, robot_open, folded",
     [
-        (26, []),
-        (25, ["Options"]),
-        (22, ["Tools", "Options"]),
-        (19, ["Control Interfaces", "Tools", "Options"]),
-        (15, ["Robot", "Control Interfaces", "Tools", "Options"]),
-        (11, TITLES),
+        (23, True, []),
+        (22, True, ["Options"]),
+        (18, True, ["Tools", "Options"]),
+        (15, True, ["Control Interfaces", "Tools", "Options"]),
+        (16, False, ["Robot", "Control Interfaces", "Tools", "Options"]),
+        (11, False, TITLES),
     ],
 )
-def test_sections_fold_from_the_bottom_up_as_the_screen_shrinks(state, height, folded):
+def test_sections_fold_from_the_bottom_up_as_the_screen_shrinks(
+    state, height, robot_open, folded
+):
+    height += robot_rows(state) if robot_open else 0
     screen, display = draw(state, height=height)
     assert display is not None
     assert sorted(folded_titles(screen)) == sorted(folded)

@@ -88,6 +88,7 @@ class Package:
         self.lifecycle_hooks = data.get("lifecycle_hooks", {})
         self.selected = data.get("default_on", False)
         self.requires_pkg = data.get("requires_pkg")
+        self.requires_module = data.get("requires_module")
         self.subitem = data.get("subitem", False)
         self.choice = data.get("choice")
         self.section = data.get("section")

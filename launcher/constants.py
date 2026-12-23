@@ -43,6 +43,7 @@ MIN_TERM_WIDTH = 40
 LOADING_TIMEOUT = 30  # seconds before LOADING transitions to CRASHED
 STOPPING_TIMEOUT = 30  # seconds to show STOPPING before giving up
 REDRAW_INTERVAL_MS = 250  # TUI repaint tick while any package is live
+IDLE_POLL_MS = 1000
 ROS_LOG_RETENTION_DAYS = 7  # older ros2 launch log dirs are pruned on exit
 
 LUCY_WS_MARKER = str(REPO_ROOT)
@@ -81,6 +82,14 @@ GUI_ENV_KEYS = (
     "GZ_RENDERING_RESOURCE_PATH",
 )
 
+# Files the launcher and the stack exchange, one set per instance.
+INSTANCE_FILES = {
+    "LUCY_STACK_STATUS_FILE": "lucy_stack_status",
+    "LUCY_SELECT_ROBOT_FILE": "lucy_select_robot",
+    "LUCY_SELECT_BACKEND_FILE": "lucy_select_backend",
+    "LUCY_STOP_FILE": "lucy_stop",
+}
+
 # Also forwarded: the instance a pane belongs to and what is per instance.
 # Windows start from the tmux server's environment, which is the first
 # instance's, so a second instance must pass its own values explicitly.
@@ -94,6 +103,7 @@ INSTANCE_ENV_KEYS = (
     "GZ_PARTITION",
     "LUCY_CONTROL_STATE_FILE",
     "LUCY_CLI_READY_FILE",
+    *INSTANCE_FILES,
 )
 
 # Back-compat aliases used by tests and internal modules.

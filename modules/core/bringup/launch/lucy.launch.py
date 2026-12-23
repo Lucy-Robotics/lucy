@@ -86,6 +86,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from android.fast_cores import pinned_on_android  # noqa: E402, I100
 
 CORE_NODES = "lucy_core_nodes"
+CORE_LAUNCHES = "lucy_core_launches"
 
 BACKENDS = ("emulator", "gazebo", "hardware")
 BRIDGES = ("host", "mcu_bridge")
@@ -340,6 +341,30 @@ def _apply_launch_settings(context):
     ]
 
 
+def _resource_entries(resource):
+    return [
+        (package, entry)
+        for package in sorted(get_resources(resource))
+        for entry in get_resource(resource, package)[0].split()
+    ]
+
+
+def _module_nodes(_context):
+    nodes = [
+        Node(package=package, executable=executable, output="screen")
+        for package, executable in _resource_entries(CORE_NODES)
+    ]
+    launches = [
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(
+                os.path.join(get_package_share_directory(package), "launch", launch)
+            )
+        )
+        for package, launch in _resource_entries(CORE_LAUNCHES)
+    ]
+    return nodes + launches
+
+
 def generate_launch_description():
     """Generate launch description for Lucy robot system."""
     backend_arg = DeclareLaunchArgument(
@@ -469,13 +494,6 @@ def generate_launch_description():
         value_type=str,
     )
     robot_description_dict = {"robot_description": robot_description}
-
-    def _module_nodes(_context):
-        return [
-            Node(package=package, executable=executable, output="screen")
-            for package in sorted(get_resources(CORE_NODES))
-            for executable in get_resource(CORE_NODES, package)[0].split()
-        ]
 
     module_nodes = OpaqueFunction(function=_module_nodes)
 

@@ -4,11 +4,10 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import ROSLIB from 'roslib';
 import type { ControlPage, PanelModule } from '@panel/features/panelModules.ts';
 import { MovableModal } from '@panel/Components/MovableModal.tsx';
-import { RosService } from '@panel/Services/ros/ros.service.ts';
-import { subscribeTopic } from '@panel/Services/ros/subscribeTopic.ts';
+import { callRosService } from '@panel/Services/ros/callRosService.ts';
+import { useTopic } from '@panel/hooks/useTopic.ts';
 import { LeaderBody, LeaderHeader } from './LeaderWindow.tsx';
 import { buildLeaderLook } from './leaderLook.ts';
 import { createPoseStore, railItem, type LeaderStatus } from './railItem.tsx';
@@ -19,26 +18,8 @@ const JOINTS_TOPIC = '/lucy/teleop_leader/joints';
 const ENABLE_SERVICE = '/lucy/teleop_leader/enable';
 
 
-function useTopic<T>(
-    name: string,
-    messageType: string,
-    active: boolean,
-    onMessage: (msg: T) => void,
-    latched = false,
-) {
-    const handler = useRef(onMessage);
-    handler.current = onMessage;
-    useEffect(() => {
-        if (!active) return;
-        return subscribeTopic<T>(name, messageType, (msg) => handler.current(msg), { latched });
-    }, [name, messageType, active, latched]);
-}
-
 function setNodeEnabled(enabled: boolean) {
-    const ros = RosService.getInstance().rosConnection;
-    if (!ros) return;
-    new ROSLIB.Service({ ros, name: ENABLE_SERVICE, serviceType: 'std_srvs/srv/SetBool' })
-        .callService(new ROSLIB.ServiceRequest({ data: enabled }), () => {}, () => {});
+    callRosService(ENABLE_SERVICE, 'std_srvs/srv/SetBool', { data: enabled }).catch(() => {});
 }
 
 function useWindow({ isSending, joints, publishPose }: ControlPage) {
@@ -55,14 +36,21 @@ function useWindow({ isSending, joints, publishPose }: ControlPage) {
         } catch {
             setStatus(null);
         }
-    }, true);
+    }, { latched: true });
 
-    const following = open && isSending && !!status?.reading;
+    const reading = open && !!status?.reading;
+    const following = reading && isSending;
+
+    useEffect(() => {
+        if (reading) return;
+        poseStore.clear();
+        setHasPose(false);
+    }, [reading, poseStore]);
 
     useTopic<{ name: string[]; position: number[] }>(JOINTS_TOPIC, 'sensor_msgs/msg/JointState', open, (msg) => {
         const next = Object.fromEntries(msg.name.map((name, i) => [name, msg.position[i]]));
         poseStore.set(next);
-        if (!hasPose) setHasPose(true);
+        setHasPose(true);
         if (!following) {
             streamFrom.current = 0;
             softStarting.current = true;

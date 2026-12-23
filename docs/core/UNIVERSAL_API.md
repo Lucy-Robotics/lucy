@@ -73,9 +73,12 @@ skips to the newest frame instead of queueing old ones. An undeclared topic answ
 
 Each WebSocket is a client of `client_registry_node`: the API sends its heartbeat and, when the socket closes, its goodbye.
 
-1. The server's first message names the client: `{"client_id": "lucy_api_1"}`.
+1. The server's first message names the client: `{"client_id": "lucy_api_1"}`, or the name it gave in `?client_id=`. A name is public and proves nothing: control keeps cooperating clients apart, it does not authenticate them.
+   A client that also publishes `control = true` topics on `WS /ros` must give the same name on both sockets.
 2. The text message `acquire` (or `release`) goes through `/lucy/control`; the reply is
    `{"active_client": "...", "refused": "<reason, empty when granted>"}`.
+   Before asking for control, `lucy_api` sends the measured pose to the controllers so the robot holds still,
+   and refuses control while that pose is unknown.
 3. Targets reach ROS only from the active client. The others are dropped, as are frames holding NaN or infinity.
 
 Targets go to every active `JointTrajectoryController` listed by `/controller_manager/list_controllers`, one `JointTrajectory` point each.

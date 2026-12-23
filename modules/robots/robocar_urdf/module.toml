@@ -1,0 +1,16 @@
+summary = "Traxxas Slash 4x4 robocar."
+
+requires = ["teleop_gamepad", "video_stream"]
+
+[when.hardware]
+requires = ["host"]
+
+[[api.topic]]
+name = "/odom"
+type = "nav_msgs/msg/Odometry"
+access = "subscribe"
+
+[[api.topic]]
+name = "/battery"
+type = "sensor_msgs/msg/BatteryState"
+access = "subscribe"

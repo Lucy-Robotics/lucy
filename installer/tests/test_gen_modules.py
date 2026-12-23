@@ -279,3 +279,9 @@ def test_a_robot_requires_with_hardware_the_bridge_and_board_firmwares_of_its_co
                 needed |= {BOARD_FIRMWARE[c] for c in re.findall(r"^\s*board_class:\s*(\w+)", yaml.read_text(), re.M)}
         needed.discard(None)
         assert needed <= set(module_selection.resolve([robot, "hardware"], catalog)), robot
+
+
+def test_every_module_says_what_it_does_in_one_short_line():
+    catalog = json.loads((ROOT / "modules.json").read_text(encoding="utf-8"))
+    long_or_empty = [m["id"] for m in catalog["modules"] if not 0 < len(m["description"]) <= 60]
+    assert long_or_empty == []

@@ -33,7 +33,8 @@ E2E_PLATFORMS = {"linux", "linux-arm", "macos", "windows"}
 FULL_ONLY_FEATURES = ["e2e"]
 TEST_ENVIRONMENTS = {"minimal-e2e": "minimal"}
 ENVIRONMENTS = {"minimal": ["cli"], "default": ["cli", "hardware"]}
-PROFILES = {"minimal": ["so_arm101_urdf"], "default": ["hardware"], "default_inmoov": ["inmoov_urdf", "hardware"]}
+PROFILES = {"minimal": ["so_arm101_urdf"], "default": ["hardware"], "default_inmoov": ["inmoov_urdf", "hardware", "reset"],
+            "default_car": ["robocar_urdf", "teleop_gamepad", "video_stream"]}
 SOLVE_GROUP = "lucy"
 API_FIELDS = {"topic": {"name", "type", "access", "control"}, "service": {"name", "type"},
               "action": {"name", "type"}, "stream": {"kind", "name", "type"}}
@@ -105,14 +106,14 @@ def load_manifests(root: Path) -> list[dict]:
         text = path.read_text(encoding="utf-8")
         data = tomllib.loads(text)
         when = data.get("when", {})
-        if set(data) - {"requires", "when", "pixi", "e2e", "api"} or any(set(t) - {"requires"} for t in when.values()):
-            raise SystemExit(f"{path}: a manifest holds only `requires = [...]`, [when.<module>], [e2e], [api] and [pixi...] tables")
+        if set(data) - {"summary", "requires", "when", "pixi", "e2e", "api"} or any(set(t) - {"requires"} for t in when.values()):
+            raise SystemExit(f"{path}: a manifest holds only `summary`, `requires = [...]`, [when.<module>], [e2e], [api] and [pixi...] tables")
         parent = innermost(folder, folders)
         mine = sorted(d for d, m in owner.items() if m == mid)
         modules.append({
             "id": mid,
             "name": mid,
-            "description": description(folder, mine),
+            "description": data.get("summary") or description(folder, mine),
             "module_type": module_type,
             "requires": sorted(set(data.get("requires", [])) | ({"core", parent} - {mid, None})),
             "when": {cond: sorted(t.get("requires", [])) for cond, t in sorted(when.items())},

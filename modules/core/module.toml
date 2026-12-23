@@ -1,3 +1,5 @@
+summary = "Launch, API, robot selection and calibration of Lucy."
+
 [pixi.dependencies]
 # Pin distro mutex so all RoboStack packages come from the same rebuild cycle.
 # See: https://github.com/RoboStack/ros-jazzy/issues/125
@@ -117,14 +119,29 @@ type = "std_msgs/msg/String"
 access = "subscribe"
 
 [[api.topic]]
+name = "/lucy/modules"
+type = "std_msgs/msg/String"
+access = "subscribe"
+
+[[api.topic]]
 name = "/lucy/select_robot"
+type = "std_msgs/msg/String"
+access = "publish"
+
+[[api.topic]]
+name = "/lucy/select_backend"
+type = "std_msgs/msg/String"
+access = "publish"
+
+[[api.topic]]
+name = "/lucy/stop"
 type = "std_msgs/msg/String"
 access = "publish"
 
 [[api.topic]]
 name = "/lucy/target_pose"
 type = "sensor_msgs/msg/JointState"
-access = "publish"
+access = "both"
 
 [[api.topic]]
 name = "/lucy/calibration/status"
@@ -152,10 +169,6 @@ name = "/*/commands"
 type = "std_msgs/msg/Float64MultiArray"
 access = "publish"
 control = true
-
-[[api.service]]
-name = "/lucy/control"
-type = "lucy_msgs/srv/ClientControl"
 
 [[api.service]]
 name = "/lucy/get_client_count"
@@ -188,6 +201,10 @@ type = "rosapi_msgs/srv/Nodes"
 [[api.service]]
 name = "/rosapi/publishers"
 type = "rosapi_msgs/srv/Publishers"
+
+[[api.service]]
+name = "/rosapi/topics_for_type"
+type = "rosapi_msgs/srv/TopicsForType"
 
 [[api.action]]
 name = "/configure_pipeline"

@@ -10,6 +10,7 @@ through `/lucy_control/restart` (`std_srvs/Trigger`).
 |---|---|
 | `state_machine.py` | Pure state machine (`State`, `Event`, `plan_for`, `StateMachine`). |
 | `stack_steps.py` | Side effects (`StackRunner`): xacro, children, spawner. |
+| `robot_launch.py` | The `control`, `rviz` and `joint_preview` launch files the robots share. |
 | `state_file.py` | State file (atomic JSON). |
 | `supervisor_node.py` | The glue: a 0.1 s tick, a one-thread worker, the services and topics. |
 

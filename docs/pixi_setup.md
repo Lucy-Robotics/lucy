@@ -37,7 +37,7 @@ pixi install          # updates pixi.lock for every platform in pixi.toml
 
 Use Pixi target tables in `pixi.toml`:
 
-- `[target.linux]` - `gstreamer`, `libgl-devel`
+- `[target.linux]` - `libgl-devel`
 - **tmux**: not a workspace dependency; `install.py` installs it with `pixi global install tmux` when missing
 - `[feature.ros.target.osx-*]` - `pygraphviz`, Cyclone DDS RMW
 

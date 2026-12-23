@@ -1,1 +1,3 @@
+summary = "Feetech bus servos, with EEPROM homing."
+
 requires = ["serial"]

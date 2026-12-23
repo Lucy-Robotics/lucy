@@ -77,6 +77,13 @@ assert.match(waiting.container.textContent!, /Waiting for the ROS bridge/, 'with
 assert.ok([...waiting.container.querySelectorAll('button')].some((b) => b.textContent === 'CONNECT'), 'the connect button is offered while nothing connects');
 await waiting.unmount();
 
+sessionStorage.setItem('lucy-stopped', '1');
+const stopped = await page({ robot: 'so_arm101_urdf' });
+assert.match(stopped.container.textContent!, /LUCY IS STOPPED.*Run lucy in a terminal/, 'after a stop the page says Lucy is stopped and how to start it');
+assert.doesNotMatch(stopped.container.textContent!, /STARTING/, 'a stopped Lucy is not said to be starting');
+await stopped.unmount();
+sessionStorage.removeItem('lucy-stopped');
+
 const connecting = await page({ robot: 'so_arm101_urdf' });
 assert.match(connecting.container.textContent!, /Connecting to the ROS bridge/, 'a pending connection is shown as connecting');
 assert.match(connecting.container.textContent!, /ROBOT: SO-ARM101/i, 'the robot from the hardware config is named');

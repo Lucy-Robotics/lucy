@@ -5,25 +5,39 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import { RobotMenuButton } from '../src/Components/ControlPage/RobotMenuButton.tsx';
 
-const TWO_ROBOTS = { active: 'inmoov_urdf', available: ['inmoov_urdf', 'marty_urdf'] };
+const TWO_ROBOTS = { active: 'inmoov_urdf', available: ['inmoov_urdf', 'marty_urdf'], supported: [] };
 
 async function renderButton(props: Partial<React.ComponentProps<typeof RobotMenuButton>> = {}) {
     const picked: string[] = [];
+    let managed = 0;
     const view = await render(React.createElement(RobotMenuButton, {
         robotPackage: 'inmoov_urdf',
         robots: TWO_ROBOTS,
         switchingTo: null,
         blockedReason: null,
         onSelect: (robot: string) => picked.push(robot),
+        onManage: () => managed++,
         ...props,
     }));
     const button = view.container.querySelector('button')!;
-    return { ...view, button, picked };
+    return { ...view, button, picked, managed: () => managed };
 }
 
-test('the switcher is disabled when no other robot is installed', async () => {
-    const view = await renderButton({ robots: { active: 'inmoov_urdf', available: ['inmoov_urdf'] } });
+test('the switcher waits for the robot list', async () => {
+    const view = await renderButton({ robots: null });
     assert.ok(view.button.disabled);
+    await view.unmount();
+});
+
+test('with a single robot the menu still offers to manage robots', async () => {
+    const view = await renderButton({ robots: { active: 'inmoov_urdf', available: ['inmoov_urdf'], supported: [] } });
+    await act(async () => view.button.click());
+    assert.ok(await waitFor(() => !!document.querySelector('.ant-dropdown-menu')));
+
+    const manage = [...document.querySelectorAll('.ant-dropdown-menu-item')].find((item) => item.textContent === 'Manage robots…');
+    await act(async () => (manage as HTMLElement).click());
+
+    assert.equal(view.managed(), 1);
     await view.unmount();
 });
 

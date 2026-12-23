@@ -97,6 +97,9 @@ impl Calls {
     }
 
     async fn rosapi(&self, service: &str, args: &Value) -> Option<Result<Value, String>> {
+        if service == rosapi::TOPICS_FOR_TYPE {
+            return Some(self.topics_for_type(args).await);
+        }
         let topics: Option<Vec<String>> = match service {
             rosapi::NODES => None,
             rosapi::PUBLISHERS => Some(vec![args["topic"].as_str().unwrap_or_default().to_owned()]),
@@ -129,6 +132,23 @@ impl Calls {
                 _ => json!({ "publishers": names }),
             }
         }))
+    }
+
+    async fn topics_for_type(&self, args: &Value) -> Result<Value, String> {
+        let wanted = protocol::full_type(args["type"].as_str().unwrap_or_default(), "msg");
+        let types = self
+            .node
+            .run(|node| node.get_topic_names_and_types())
+            .await
+            .ok_or_else(|| NODE_GONE.to_owned())?
+            .map_err(|e| e.to_string())?;
+        let mut topics: Vec<String> = types
+            .into_iter()
+            .filter(|(_, types)| types.contains(&wanted))
+            .map(|(topic, _)| topic)
+            .collect();
+        topics.sort();
+        Ok(json!({ "topics": topics }))
     }
 
     pub async fn send_goal(

@@ -123,3 +123,11 @@ export function computeCameraFraming(
     const position = target.clone().addScaledVector(back, distance);
     return { target, position, distance, zoom };
 }
+
+export function followBase(camera: THREE.Vector3, target: THREE.Vector3, from: THREE.Vector3, to: THREE.Vector3): boolean {
+    const delta = to.clone().sub(from);
+    if (delta.lengthSq() < 1e-12) return false;
+    camera.add(delta);
+    target.add(delta);
+    return true;
+}

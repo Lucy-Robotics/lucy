@@ -244,6 +244,17 @@ libudev = "*"
 [feature.cli.dependencies]
 ros-jazzy-ros-gz-interfaces = "*"
 
+# --- navigation (modules/addons/navigation/module.toml) ---
+[feature.navigation.dependencies]
+ros-jazzy-nav2-bringup = "*"
+ros-jazzy-nav2-smac-planner = "*"
+ros-jazzy-nav2-regulated-pure-pursuit-controller = "*"
+ros-jazzy-slam-toolbox = "*"
+
+# --- oak_camera (modules/addons/oak_camera/module.toml) ---
+[feature.oak_camera.target.linux.dependencies]
+ros-jazzy-depthai-ros-driver = ">=2.12.2,<3"
+
 # --- ros_gui (modules/addons/ros_gui/module.toml) ---
 [feature.ros_gui.dependencies]
 ros-jazzy-rviz2 = "*"
@@ -264,17 +275,19 @@ gazebo-rviz = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh backend:=gazebo
 rviz = { cmd = "python launcher/scripts/pixi_lucy_launch.py rviz:=true" }
 gazebo-rviz = { cmd = "python launcher/scripts/pixi_lucy_launch.py backend:=gazebo headless:=true rviz:=true" }
 
+# --- teleop_gamepad (modules/addons/teleop_gamepad/module.toml) ---
+[feature.teleop_gamepad.dependencies]
+ros-jazzy-ackermann-msgs = "*"
+ros-jazzy-joy = "*"
+
 # --- video_stream (modules/addons/video_stream/module.toml) ---
 [feature.video_stream.dependencies]
 ros-jazzy-cv-bridge = "*"
 py-opencv = "*"
 
-[feature.video_stream.target.linux.dependencies]
-gstreamer = "*"
-
 [environments]
 minimal = { features = ["core", "cli", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 default = { features = ["core", "hardware", "cli", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
-full = { features = ["core", "gazebo", "hardware", "cli", "ros_gui", "video_stream", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
+full = { features = ["core", "gazebo", "hardware", "cli", "navigation", "oak_camera", "ros_gui", "teleop_gamepad", "video_stream", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 minimal-e2e = { features = ["core", "cli", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 # <<< generated

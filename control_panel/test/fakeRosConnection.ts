@@ -22,6 +22,8 @@ interface SentMessage {
     topic?: string;
     service?: string;
     msg?: { data: string };
+    args?: Record<string, unknown>;
+    throttle_rate?: number;
 }
 
 type BridgeInternals = {
@@ -29,7 +31,7 @@ type BridgeInternals = {
     setConnectionStatus: (status: ConnectionStatus) => void;
 };
 
-export function fakeRosConnection() {
+export function fakeRosConnection({ hardwareYaml = HARDWARE_YAML, services = {} as Record<string, unknown> } = {}) {
     const bridge = RosService.getInstance();
     const internals = bridge as unknown as BridgeInternals;
     const ros = new ROSLIB.Ros({});
@@ -37,8 +39,12 @@ export function fakeRosConnection() {
 
     ros.callOnConnection = (message: SentMessage) => {
         sent.push(message);
-        if (message.op === 'call_service' && message.service?.endsWith('get')) {
-            const values = { success: true, robot_package: 'inmoov_urdf', config_yaml: HARDWARE_YAML, config_name: 'active' };
+        if (message.op === 'call_service' && message.service! in services) {
+            const answer = services[message.service!];
+            const values = typeof answer === 'function' ? answer(message.args) : answer;
+            queueMicrotask(() => ros.emit(message.id!, { result: true, values }));
+        } else if (message.op === 'call_service' && message.service?.endsWith('get')) {
+            const values = { success: true, robot_package: 'inmoov_urdf', config_yaml: hardwareYaml, config_name: 'active' };
             queueMicrotask(() => ros.emit(message.id!, { result: true, values }));
         }
     };
@@ -50,8 +56,18 @@ export function fakeRosConnection() {
         published: (topic: string) => sent
             .filter((message) => message.op === 'publish' && message.topic === topic)
             .map((message) => message.msg!.data),
+        publishedMessages: (topic: string) => sent
+            .filter((message) => message.op === 'publish' && message.topic === topic)
+            .map((message) => message.msg as unknown),
+        subscribeRequest: (topic: string) => sent.find((message) => message.op === 'subscribe' && message.topic === topic),
+        serviceCalls: (service: string) => sent
+            .filter((message) => message.op === 'call_service' && message.service === service)
+            .map((message) => message.args),
         receive: (topic: string, data: unknown) => act(async () => {
             ros.emit(topic, { data: typeof data === 'string' ? data : JSON.stringify(data) });
+        }),
+        receiveMessage: (topic: string, message: unknown) => act(async () => {
+            ros.emit(topic, message);
         }),
         setConnection: (status: ConnectionStatus) => act(async () => internals.setConnectionStatus(status)),
     };

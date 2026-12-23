@@ -30,24 +30,24 @@ def test_the_workflows_and_scripts_of_the_e2e_still_run_it():
         assert plan([path], CAT)["run"] is True, path
 
 
-def test_an_addon_is_tested_on_the_so101_with_the_poses_the_panel_e2e_drives():
+def test_an_addon_is_tested_on_the_so101_with_the_addons_the_panel_e2e_drives():
     result = plan(["modules/addons/teleop_hand/panel/MediapipeHandTracker.tsx"], CAT)
-    assert result["modules"] == ["core", "poses", "teleop_hand", "so_arm101_urdf"]
+    assert result["modules"] == ["core", "poses", "reset", "teleop_hand", "so_arm101_urdf"]
     assert result["robots"] == ["so_arm101_urdf"]
     assert result["module_e2e"] == []
 
 
 def test_a_robot_is_tested_on_itself_only():
     result = plan(["modules/robots/inmoov_urdf/urdf/inmoov.urdf.xacro"], CAT)
-    assert result["modules"] == ["core", "poses", "inmoov_urdf"]
+    assert result["modules"] == ["core", "poses", "reset", "inmoov_urdf"]
     assert result["robots"] == ["inmoov_urdf"]
 
 
-def test_core_runs_every_minimal_module_and_every_module_e2e():
+def test_core_runs_every_minimal_module_and_no_backend_e2e():
     result = plan(["modules/core/bringup/launch/lucy.launch.py"], CAT)
     assert result["modules"] == MINIMAL_E2E
     assert result["robots"] == ["inmoov_urdf", "so_arm101_urdf"]
-    assert {job["module"] for job in result["module_e2e"]} == {"gazebo"}
+    assert result["module_e2e"] == []
 
 
 def test_a_file_outside_the_modules_tests_everything():
@@ -69,7 +69,7 @@ def test_gazebo_runs_only_its_own_e2e_declared_in_its_folder():
         "module": "gazebo",
         "runner": "ubuntu-latest",
         "pixi_env": "full",
-        "modules": "core,gazebo,poses,so_arm101_urdf",
+        "modules": "core,gazebo,poses,reset,so_arm101_urdf",
         "script": "modules/backends/gazebo/ci/e2e.sh",
     }
     assert [job["runner"] for job in result["module_e2e"]] == ["ubuntu-latest"]
@@ -79,31 +79,28 @@ def runners(result):
     return [p["runner"] for p in result["platforms"]]
 
 
-def test_panel_code_alone_runs_one_minimal_e2e_on_linux_and_keeps_the_gazebo_e2e():
+def test_panel_code_alone_runs_one_minimal_e2e_on_linux():
     result = plan(["control_panel/src/hooks/useThrottledJointAngles.ts", "modules/addons/teleop_leader/panel/LeaderView.tsx"], CAT)
     assert result["run"] is True
     assert runners(result) == ["ubuntu-latest"]
-    assert [job["name"] for job in result["module_e2e"]] == ["gazebo (linux)"]
+    assert result["module_e2e"] == []
 
 
-def test_python_ros_code_runs_on_linux_only():
-    assert runners(plan(["modules/core/bringup/launch/lucy.launch.py"], CAT)) == ["ubuntu-latest"]
+def test_code_shared_by_the_platforms_runs_on_linux_only():
+    for path in ("modules/core/bringup/launch/lucy.launch.py", "control_panel/yarn.lock", "pixi.lock", "launcher/state.py",
+                 "modules/addons/poses/module.toml", "modules/core/ros2_control/src/hardware.cpp", "installer/host/system_ros.py"):
+        assert runners(plan([path], CAT)) == ["ubuntu-latest"], path
 
 
-def test_what_differs_between_platforms_runs_on_every_platform():
-    for path in ("control_panel/vite.config.ts", "control_panel/yarn.lock", "pixi.lock", "modules/addons/poses/module.toml",
-                 "modules/core/ros2_control/src/windows/timer_resolution.cpp", "installer/host/system_ros.py", "Lucy.py",
-                 ".github/workflows/e2e-minimal.yml"):
-        result = plan([path], CAT)
-        assert result["platforms"] == list(PLATFORMS.values()), path
-
-
-def test_every_platform_runs_the_gazebo_e2e_on_linux_and_arm():
-    result = plan(["modules/core/ros2_control/src/hardware.cpp"], CAT)
+def test_the_full_e2e_runs_every_platform_and_every_backend():
+    result = plan([], CAT, everything=True)
+    assert result["platforms"] == list(PLATFORMS.values())
+    assert result["modules"] == MINIMAL_E2E
     assert [job["name"] for job in result["module_e2e"]] == ["gazebo (linux)", "gazebo (linux-arm)"]
 
 
 def test_windows_code_adds_windows_and_macos_code_adds_macos():
     assert runners(plan(["modules/core/calibration/lucy_calibration/windows_ports.py"], CAT)) == ["ubuntu-latest", "windows-latest"]
     assert runners(plan(["modules/core/x/scripts/start.ps1"], CAT)) == ["ubuntu-latest", "windows-latest"]
-    assert runners(plan(["modules/core/x/macos/linker.py"], CAT)) == ["ubuntu-latest", "macos-latest"]
+    assert runners(plan(["installer/macos/linker.py"], CAT)) == ["ubuntu-latest", "macos-latest"]
+    assert runners(plan(["modules/core/ros2_control/src/windows/timer_resolution.cpp"], CAT)) == ["ubuntu-latest", "windows-latest"]

@@ -87,6 +87,7 @@ const findAvailablePosition = (preferredPosition: ModalPosition, size: ModalSize
 interface MovableModalProps {
     children: ReactNode;
     header?: ReactNode;
+    headerActions?: ReactNode;
     footer?: ReactNode;
     modalName: string;
     isVisible: boolean;
@@ -106,6 +107,7 @@ interface MovableModalProps {
 export function MovableModal({
     children,
     header,
+    headerActions,
     footer,
     modalName,
     isVisible,
@@ -310,6 +312,7 @@ export function MovableModal({
                     {header}
                 </div>
                 <Space size={6} align="center" style={{ marginLeft: 16 }}>
+                    {headerActions}
                     <Button
                         type="text"
                         size="small"

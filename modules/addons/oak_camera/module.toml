@@ -1,0 +1,6 @@
+summary = "Luxonis OAK-D camera, with a colour depth view."
+
+requires = ["video_stream"]
+
+[pixi.target.linux.dependencies]
+ros-jazzy-depthai-ros-driver = ">=2.12.2,<3"

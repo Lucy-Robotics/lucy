@@ -10,7 +10,7 @@ Usage:
     python install.py                  pixi install + build
     python install.py --update         same as above
     python install.py --repair         wipe build/install/log, re-lock Pixi, rebuild
-    python install.py --build-only     same as above
+    python install.py --build-only     build only: no disk check, pixi install or warm-up
     python install.py --skip-build     pixi install only (CI)
     python install.py --modules gazebo,teleop_hand
                                                  install only these modules (and core), no prompt
@@ -55,6 +55,7 @@ from host.unlinked_write import write_text_unlinked  # noqa: E402
 from macos import linker as macos_linker  # noqa: E402
 from legacy_config import move_legacy_config  # noqa: E402
 import module_selection  # noqa: E402
+from workspace_overlay import drop_foreign_overlay  # noqa: E402
 from lanes import Lanes, io_task, shared_io  # noqa: E402
 from progress import Progress  # noqa: E402
 from tasks import Task, run_graph  # noqa: E402
@@ -807,7 +808,8 @@ def prepare_colcon(project_root: Path | str, log: Log, selected: list[str], cat:
 
 
 def build_tasks(project_root: Path | str, io: Callable, developer: bool = False,
-                modules: Optional[list[str]] = None, needs: tuple[str, ...] = ()) -> list[Task]:
+                modules: Optional[list[str]] = None, needs: tuple[str, ...] = (),
+                warm_up: bool = True) -> list[Task]:
     """The workspace build as tasks; `modules` None builds everything.
 
         macos_linker ─ colcon_prepare ─┬─ firmware_setup ─ ros_build ──────────┐
@@ -825,6 +827,8 @@ def build_tasks(project_root: Path | str, io: Callable, developer: bool = False,
 
     def ros_build(run_command, log):
         log(f"Building ROS workspace (colcon), modules: {', '.join(selected)} ...")
+        if drop_foreign_overlay(Path(root), env):
+            log(f"Dropped the colcon setup scripts of another Pixi environment, building in {env}.")
         pixi_run(root, ["run", "ros-build"], run_command, env)
 
     def panel_install(run_command, log):
@@ -852,7 +856,7 @@ def build_tasks(project_root: Path | str, io: Callable, developer: bool = False,
                 needs=("ros_build", "panel_build"),
                 steps=int(env_flag("LUCY_BUILD_REALSENSE") and sys.platform != "win32")),
         io_task("macos_warm_up", lambda rc, log: warm_up_macos_first_launch(root, rc, log, env), io,
-                needs=("ros_build", "panel_build"),
+                needs=("ros_build", "panel_build"), when=lambda: warm_up,
                 steps=int(sys.platform == "darwin" and not env_flag("LUCY_SKIP_WARM_UP"))),
     ]
 
@@ -941,6 +945,33 @@ def install_lucy_command(project_root: Path | str, log: Log = print) -> Optional
             f'    export PATH="{bin_dir}:$PATH"')
 
 
+def install_completions(project_root: Path | str, log: Log = print) -> Optional[str]:
+    if sys.platform == "win32":
+        return None
+    scripts = Path(project_root).resolve() / "installer" / "completions"
+    data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    zsh_dir = data / "zsh" / "site-functions"
+    for script, target in ((scripts / "lucy.bash", data / "bash-completion" / "completions" / "lucy"),
+                           (scripts / "_lucy", zsh_dir / "_lucy")):
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(script, target)
+        log(f"lucy completion: {target}")
+    if Path(os.environ.get("SHELL", "")).name != "zsh" or not shutil.which("zsh"):
+        return None
+    try:
+        lines = subprocess.run(["zsh", "-ic", "print -rl -- $fpath; (( $+functions[compdef] )) && print compdef"],
+                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                               text=True, timeout=10).stdout.splitlines()
+    except (OSError, subprocess.TimeoutExpired):
+        lines = []
+    if str(zsh_dir) in lines and "compdef" in lines:
+        return None
+    rc = Path(os.environ.get("ZDOTDIR") or "~") / ".zshrc"
+    compinit = "" if "compdef" in lines else "\n    autoload -Uz compinit && compinit"
+    return (f"Tab completion for 'lucy' in zsh: add to {rc}, before compinit or oh-my-zsh if it has them:\n"
+            f"    fpath=({zsh_dir} $fpath){compinit}")
+
+
 def add_to_shell_path(directory: Path) -> Optional[Path]:
     """Add a folder to PATH in the zsh or Linux bash startup file; returns that file, None for other shells."""
     shell = Path(os.environ.get("SHELL", "")).name
@@ -1019,6 +1050,7 @@ def flow_tasks(root: Path, mode: InstallMode, developer: bool, skip_build: bool,
     tmux, egl, msvc and everything that prompts are `interactive`: they run alone."""
     skip_build = bool(skip_build)
     repair = mode == "repair"
+    rebuild = mode == "build-only"
 
     def system_ros(run_command, log):
         notice = system_ros_notice(drop_system_ros())
@@ -1027,10 +1059,10 @@ def flow_tasks(root: Path, mode: InstallMode, developer: bool, skip_build: bool,
 
     def lucy_command(run_command, log):
         avr = avr_toolchain_warning(root) if "arduino_mega" in modules else None
-        return [w for w in [avr, install_lucy_command(root, log)] if w]
+        return [w for w in [avr, install_lucy_command(root, log), install_completions(root, log)] if w]
 
     tasks = [
-        io_task("disk_check", lambda rc, log: require_disk_space(root, log), io),
+        io_task("disk_check", lambda rc, log: require_disk_space(root, log), io, when=lambda: not rebuild),
         Task("real_python", require_real_python, steps=0),
         io_task("system_ros", system_ros, io, steps=0),
         io_task("ensure_pixi", lambda rc, log: ensure_pixi(rc, log), io,
@@ -1056,13 +1088,13 @@ def flow_tasks(root: Path, mode: InstallMode, developer: bool, skip_build: bool,
                                  pixi_run(root, ["lock"], rc)),
                 io, needs=("repair_clean",), when=lambda: repair),
         io_task("pixi_install", lambda rc, log: pixi_install(root, rc, log, env), io,
-                needs=("repair_lock",)),
+                needs=("repair_lock",), when=lambda: not rebuild),
     ]
     if skip_build:
         tasks.append(io_task("skip_build", lambda rc, log: log("Skipping workspace build (--skip-build)."),
                              io, needs=("pixi_install",), steps=0))
     else:
-        tasks += build_tasks(root, io, developer, modules, needs=("pixi_install",))
+        tasks += build_tasks(root, io, developer, modules, needs=("pixi_install",), warm_up=not rebuild)
         tasks.append(io_task("lucy_command", lucy_command, io,
                              needs=("realsense_optional", "macos_warm_up"), steps=0))
     return tasks
@@ -1203,6 +1235,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     lanes = None
     close_display = lambda: display.close() if display else None  # noqa: E731
     if not args.plain and Progress.usable():
+        load_dotenv(ROOT)
         cat = module_selection.catalog()
         modules = args.modules if args.modules is not None else module_selection.selected(ROOT, cat)
         developer = True if args.developer else env_flag("DEV")

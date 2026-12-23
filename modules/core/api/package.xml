@@ -10,8 +10,10 @@
   <buildtool_depend>ament_cmake</buildtool_depend>
   <depend>controller_manager_msgs</depend>
   <depend>lucy_msgs</depend>
+  <depend>nav_msgs</depend>
   <depend>sensor_msgs</depend>
   <depend>std_msgs</depend>
+  <depend>std_srvs</depend>
   <depend>trajectory_msgs</depend>
 
   <export>

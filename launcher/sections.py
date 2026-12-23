@@ -49,8 +49,7 @@ def section_summary(items, state):
 
 
 def draw_section_header(stdscr, y, section, current, folded, summary, fit):
-    chevron = "▸" if folded else "▾"
-    head = f"{chevron} {section.title}"
+    head = section.title
     stdscr.addstr(y, 0, "> " if current else "  ")
     stdscr.addstr(y, 2, head, curses.A_BOLD | curses.color_pair(section.color))
     room = stdscr.getmaxyx()[1] - 2 - len(head) - 1

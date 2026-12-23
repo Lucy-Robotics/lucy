@@ -1,17 +1,14 @@
 """Curses TUI rendering and main event loop."""
 
 import os
-import subprocess
-import tempfile
 import time
-from pathlib import Path
-from urllib.parse import urlparse
 
 try:
     import curses
 except ImportError:
     curses = None
 
+from .added_modules import switch_to_added, take_switch_request
 from .apply import apply_changes, default_robot_selection, restore_selection
 from .background_apply import BackgroundApply
 from .autostart import autostart
@@ -19,9 +16,11 @@ from .choices import is_active, settle_selection
 from .config import get_dev_mode, load_config, save_selection
 from .constants import (
     MIN_TERM_WIDTH,
+    IDLE_POLL_MS,
     REDRAW_INTERVAL_MS,
 )
-from .domain import export_domain_id
+from .domain import export_domain_id, taken_domains
+from .preflight import _truthy
 from .domain_field import DOMAIN_ROW, domain_step, domain_warning, draw_domain_row
 from .sections import (
     SectionRow,
@@ -31,9 +30,16 @@ from .sections import (
     rows_needed,
     section_summary,
 )
+from .row_bar import init_row_bar, lit_row
 from .links import ADD_INTERFACE, ADD_ROBOT, LinkRow, draw_link_row, open_link
 from .instance import claim_domains, other_instance_claims, other_instance_domains
-from .robot_switch import take_robot_request
+from .access_urls import access_urls
+from .robot_switch import (
+    take_backend_request,
+    take_restart_request,
+    take_robot_request,
+    take_stop_request,
+)
 from .stack_status import clear_stack_status, write_stack_status
 from .state import (
     LauncherState,
@@ -69,8 +75,11 @@ def _fit(text, room):
     return (stripped[: max(0, room - 3)].rstrip(" .") + "...")[:room]
 
 
-FOOTER = "Space/Enter: Select | Q/X/Esc: Stop All & Exit"
-SHORT_FOOTER = "Space/Enter Select | Q Exit"
+FOOTER = (("Up/Down", "Move"), ("Space/Enter", "Select"), ("Q/X", "Quit"))
+SHORT_FOOTER = (("Space/Enter", "Select"), ("Q/X", "Quit"))
+QUIT_BOX = ("Quit Lucy?", "", "Stops every Lucy process", "and closes the launcher.", "")
+QUIT_KEYS = (("Q/X", "Quit"), ("Esc/N", "Cancel"))
+QUIT = [ord(k) for k in "qQxX"]
 UNAPPLIED = "Unapplied changes — press Enter to apply"
 
 
@@ -85,7 +94,7 @@ def _draw_pkg_row(
     attr,
     status,
     hint="",
-    url="",
+    urls=(),
     stage="",
 ):
     labels = {
@@ -119,8 +128,8 @@ def _draw_pkg_row(
                 col += len(text)
             except curses.error:
                 pass
-    if url and status == "running":
-        text = _fit(f" ({url})", stdscr.getmaxyx()[1] - col - 1)
+    if urls and status == "running":
+        text = _fit(f" ({'  '.join(urls)})", stdscr.getmaxyx()[1] - col - 1)
         try:
             stdscr.addstr(y, col, text, curses.color_pair(3))
             col += len(text)
@@ -135,18 +144,48 @@ def _draw_pkg_row(
             pass
 
 
-def confirm_exit_action(key):
-    """What a keypress means while the exit prompt is up.
+def _keys_text(keys):
+    return "  ".join(f" {key}  {label}" for key, label in keys)
 
-    Navigation keeps the prompt standing: the status rows update underneath it
-    on every tick, and an answer that only survived until the next repaint would
-    be impossible to give. Anything else dismisses it, so no keystroke can
-    confirm a teardown by accident."""
-    if key in (ord("y"), ord("Y")):
+
+def _draw_keys(stdscr, y, x, keys):
+    for i, (key, label) in enumerate(keys):
+        pill, tail = f" {key} ", f" {label}" + ("  " if i < len(keys) - 1 else "")
+        stdscr.addstr(y, x, pill, curses.A_REVERSE | curses.A_BOLD | curses.color_pair(3))
+        stdscr.addstr(y, x + len(pill), tail)
+        x += len(pill) + len(tail)
+
+
+def _draw_quit_box(stdscr):
+    h, w = stdscr.getmaxyx()
+    keys = _keys_text(QUIT_KEYS)
+    inner = max(len(keys), *map(len, QUIT_BOX)) + 4
+    y = (h - len(QUIT_BOX) - 3) // 2
+    x = (w - inner - 2) // 2
+    stdscr.addstr(y, x, "┌" + "─" * inner + "┐", curses.A_BOLD)
+    for i, line in enumerate(QUIT_BOX, 1):
+        attr = curses.A_BOLD | curses.color_pair(2) if i == 1 else curses.A_NORMAL
+        stdscr.addstr(y + i, x, "│", curses.A_BOLD)
+        stdscr.addstr(y + i, x + 1, line.center(inner), attr)
+        stdscr.addstr(y + i, x + 1 + inner, "│", curses.A_BOLD)
+    row, left = y + len(QUIT_BOX) + 1, (inner - len(keys)) // 2
+    stdscr.addstr(row, x, "│", curses.A_BOLD)
+    stdscr.addstr(row, x + 1, " " * left)
+    _draw_keys(stdscr, row, x + 1 + left, QUIT_KEYS)
+    stdscr.addstr(row, x + 1 + left + len(keys), " " * (inner - left - len(keys)))
+    stdscr.addstr(row, x + 1 + inner, "│", curses.A_BOLD)
+    stdscr.addstr(row + 1, x, "└" + "─" * inner + "┘", curses.A_BOLD)
+
+
+def confirm_exit_action(key):
+    """While the quit box is up, every other key is ignored: the status rows
+    update underneath it on every tick, and no stray keystroke may close it or
+    confirm a teardown."""
+    if key in QUIT + [ord("y"), ord("Y")]:
         return "confirm"
-    if key in (curses.KEY_UP, curses.KEY_DOWN):
-        return "keep"
-    return "dismiss"
+    if key in (27, ord("n"), ord("N")):
+        return "dismiss"
+    return "keep"
 
 
 def draw_too_small_message(stdscr, min_height):
@@ -203,17 +242,10 @@ def draw_tui(
         return None
 
     stdscr.erase()
-    footer = FOOTER if len(FOOTER) + 3 <= w else SHORT_FOOTER
-    stdscr.addstr(h - 1, 2, footer, curses.A_BOLD)
+    footer = FOOTER if len(_keys_text(FOOTER)) + 3 <= w else SHORT_FOOTER
+    _draw_keys(stdscr, h - 1, 2, footer)
 
-    if confirm_exit:
-        stdscr.addstr(
-            h - 2,
-            2,
-            "Stop all processes and exit? (y/n)",
-            curses.A_BOLD | curses.color_pair(2),
-        )
-    elif status_msg:
+    if status_msg:
         stdscr.addstr(h - 2, 2, _fit(status_msg, w - 3), curses.A_BOLD)
     elif error_msg:
         stdscr.addstr(
@@ -222,16 +254,26 @@ def draw_tui(
     elif unapplied:
         stdscr.addstr(h - 2, 2, _fit(UNAPPLIED, w - 3), curses.color_pair(1))
 
+    def screen_for(list_idx):
+        return lit_row(stdscr) if current_idx == list_idx else stdscr
+
     def draw_items(items, offset, x=4):
         nonlocal row
         for i, p in enumerate(items):
             list_idx = offset + i
             if isinstance(p, LinkRow):
-                draw_link_row(stdscr, row + i, x, p, current_idx == list_idx)
+                draw_link_row(
+                    screen_for(list_idx), row + i, x, p, current_idx == list_idx
+                )
                 continue
             if p is DOMAIN_ROW:
                 draw_domain_row(
-                    stdscr, row + i, 4, state, current_idx == list_idx, domain_claims
+                    screen_for(list_idx),
+                    row + i,
+                    4,
+                    state,
+                    current_idx == list_idx,
+                    domain_claims,
                 )
                 continue
             prefix = "> " if current_idx == list_idx else "  "
@@ -250,14 +292,16 @@ def draw_tui(
             core = state.get_by_id("core")
             starts_core = bool(p.choice) and core is not None and "core" in p.dependencies
             if starts_core:
-                status = get_pkg_status(core) if p.is_running else "stopped"
-                label = status if p.is_running else None
+                core_status = get_pkg_status(core)
+                shown = p.is_running or (p.selected and core_status == "stopping")
+                status = core_status if shown else "stopped"
+                label = status if shown else None
             else:
                 status = get_pkg_status(p)
                 label = status if on or status != "stopped" else None
             hint = _nav_hint(p)
             _draw_pkg_row(
-                stdscr,
+                screen_for(list_idx),
                 row + i,
                 x,
                 prefix,
@@ -267,7 +311,7 @@ def draw_tui(
                 attr,
                 label,
                 hint,
-                _status_url(p),
+                access_urls(p),
                 _stage_hint(core if starts_core else p, status),
             )
         row += len(items)
@@ -279,7 +323,13 @@ def draw_tui(
         is_folded = section.title in folded
         summary = section_summary(items, state)
         draw_section_header(
-            stdscr, row, section, current_idx == offset, is_folded, summary, _fit
+            screen_for(offset),
+            row,
+            section,
+            current_idx == offset,
+            is_folded,
+            summary,
+            _fit,
         )
         row += 1
         offset += 1
@@ -287,8 +337,24 @@ def draw_tui(
             draw_items(items, offset)
             offset += len(items)
 
+    if confirm_exit:
+        _draw_quit_box(stdscr)
     stdscr.refresh()
     return display_list
+
+
+def init_colors():
+    foregrounds = (
+        -1,
+        curses.COLOR_YELLOW,
+        curses.COLOR_RED,
+        curses.COLOR_CYAN,
+        curses.COLOR_GREEN,
+    )
+    if curses.has_colors():
+        for pair, fg in enumerate(foregrounds[1:], 1):
+            curses.init_pair(pair, fg, -1)
+    init_row_bar(foregrounds)
 
 
 def main(stdscr):
@@ -298,19 +364,16 @@ def main(stdscr):
     curses.start_color()
     curses.use_default_colors()
 
-    if curses.has_colors():
-        curses.init_pair(1, curses.COLOR_YELLOW, -1)
-        curses.init_pair(2, curses.COLOR_RED, -1)
-        curses.init_pair(3, curses.COLOR_CYAN, -1)
-        curses.init_pair(4, curses.COLOR_GREEN, -1)
+    init_colors()
 
     state = LauncherState(load_config())
     restore_selection(state)
+    switch_to_added(state, take_switch_request())
     default_robot_selection(state)
     settle_selection(state)
     claims = other_instance_claims()
     saved_domain = state.domain_id
-    state.avoid_domains(set(claims))
+    state.avoid_domains(set(claims) | taken_domains())
     export_domain_id(state.domain_id)
     claim_domains(state.claimed_domains())
     status_msg = autostart(state, get_dev_mode())
@@ -330,72 +393,17 @@ def main(stdscr):
         clear_stack_status()
 
 
-PANEL_OPEN_GRACE_S = 4.0  # an awake tab from an earlier launch reconnects within this
-PANEL_VIEWER_CHECK_S = 10.0
-PANEL_VIEWER_FORGET_S = 60.0  # no tab for this long: it was closed, not asleep
-
-
-def _panel_has_viewer(url):
-    """True when a browser already holds a connection to the control panel's port."""
-    port = urlparse(url).port
-    try:
-        out = subprocess.run(
-            ["lsof", "-nP", f"-iTCP:{port}", "-sTCP:ESTABLISHED"],
-            capture_output=True, text=True, timeout=2,
-        ).stdout
-    except (OSError, subprocess.TimeoutExpired):
-        return False  # shortcut: no lsof (Windows) opens a tab anyway, check with netstat if it bothers
-    return f":{port}->" in out
-
-
-def _viewer_marker(url):
-    uid = getattr(os, "getuid", lambda: 0)()
-    return Path(tempfile.gettempdir()) / f"lucy_panel_viewer.{uid}.{urlparse(url).port}"
-
-
 class PanelOpener:
-    """Open the control panel in the browser once it is ready, unless a tab already shows it.
-
-    A tab left open from the last launch can sleep (background, other screen) for a minute
-    before it reconnects, so the marker file remembers that a tab was seen, across short
-    runs, and is dropped only after PANEL_VIEWER_FORGET_S without any. Skipped on CI."""
-
     def __init__(self):
-        self.ready_since = None
-        self.handled = False
-        self.checked_at = 0.0
-        self.viewer_at = 0.0
+        self.done = bool(os.environ.get("CI")) or _truthy("LUCY_NO_OPEN")
 
-    def tick(self, state, now):
+    def tick(self, state):
         panel = state.get_by_id("control_panel")
         url = _status_url(panel) if panel and panel.ready else ""
-        if not url:
-            self.ready_since, self.handled = None, False
+        if self.done or not url:
             return None
-        if self.ready_since is None:
-            self.ready_since = self.viewer_at = now
-        if now - self.checked_at >= PANEL_VIEWER_CHECK_S:
-            self.checked_at = now
-            self._track(url, now)
-        if self.handled or now - self.ready_since < PANEL_OPEN_GRACE_S:
-            return None
-        self.handled = True
-        if os.environ.get("CI"):
-            return None
-        if _panel_has_viewer(url) or _viewer_marker(url).exists():
-            return f"Control panel already open in a tab: {url}"
+        self.done = True
         return open_link(LinkRow(panel.name, url))
-
-    def _track(self, url, now):
-        marker = _viewer_marker(url)
-        try:
-            if _panel_has_viewer(url):
-                self.viewer_at = now
-                marker.touch()
-            elif now - self.viewer_at >= PANEL_VIEWER_FORGET_S:
-                marker.unlink(missing_ok=True)
-        except OSError:
-            pass
 
 
 def _event_loop(stdscr, state, poller, status_msg=None, status_msg_until=0.0):
@@ -415,12 +423,18 @@ def _event_loop(stdscr, state, poller, status_msg=None, status_msg_until=0.0):
             snapshot = None if applier.busy else poller.take()
             if snapshot is not None:
                 state.apply_snapshot(snapshot)
-            opened = panel_opener.tick(state, time.time())
+            opened = panel_opener.tick(state)
             if opened:
                 status_msg = opened
                 status_msg_until = time.time() + 5.0
             write_stack_status(state)
-            switched = take_robot_request(state)
+            if take_stop_request():
+                applier.wait()
+                return "ExitWorkspace", state
+            if take_restart_request():
+                applier.wait()
+                return "RestartWorkspace", state
+            switched = take_robot_request(state) or take_backend_request(state)
             if switched:
                 applier.request(state)
                 save_selection(
@@ -481,7 +495,7 @@ def _event_loop(stdscr, state, poller, status_msg=None, status_msg_until=0.0):
                 stdscr.timeout(REDRAW_INTERVAL_MS)
             else:
                 stdscr.nodelay(0)
-                stdscr.timeout(-1)
+                stdscr.timeout(IDLE_POLL_MS)
             key = stdscr.getch()
             if key == -1 or key == curses.KEY_RESIZE:
                 continue
@@ -493,7 +507,7 @@ def _event_loop(stdscr, state, poller, status_msg=None, status_msg_until=0.0):
                     return "ExitWorkspace", state
                 if action == "dismiss":
                     confirm_exit = False
-                    continue
+                continue
 
             current = display_list[current_idx]
             on_domain = current is DOMAIN_ROW
@@ -534,7 +548,7 @@ def _event_loop(stdscr, state, poller, status_msg=None, status_msg_until=0.0):
                 )
                 status_msg = "Applying..."
                 status_msg_until = time.time() + 60.0
-            elif key in [ord("x"), ord("X"), ord("q"), ord("Q"), 27]:
+            elif key in QUIT:
                 confirm_exit = True
 
         except curses.error:

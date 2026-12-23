@@ -6,12 +6,14 @@
 export interface RobotList {
     active: string;
     available: string[];
+    supported: string[];
 }
 
 const ROBOT_LABELS: Record<string, string> = {
     inmoov_urdf: 'InMoov',
     inmoov_i2_urdf: 'InMoov i2',
     marty_urdf: 'Marty',
+    robocar_urdf: 'Robocar',
     so_arm101_urdf: 'SO-ARM101',
 };
 
@@ -33,12 +35,15 @@ export function overCurrent(currents: ReadonlyMap<string, number>, maxAmps: numb
     return total > maxAmps ? total : null;
 }
 
+const isNameList = (names: unknown): names is string[] =>
+    Array.isArray(names) && names.every((name) => typeof name === 'string');
+
 export function parseRobotList(json: unknown): RobotList | null {
     if (typeof json !== 'string') return null;
     try {
-        const { active, available } = JSON.parse(json);
-        const isNameList = Array.isArray(available) && available.every((name) => typeof name === 'string');
-        return typeof active === 'string' && isNameList ? { active, available } : null;
+        const { active, available, supported = [] } = JSON.parse(json);
+        const valid = typeof active === 'string' && isNameList(available) && isNameList(supported);
+        return valid ? { active, available, supported } : null;
     } catch {
         return null;
     }

@@ -9,6 +9,7 @@ import { StreamPlayer } from "./StreamPlayer.tsx";
 import { StreamMetrics } from "./StreamMetrics.tsx";
 import { FloatingViewerModal } from './FloatingViewerModal.tsx';
 import { useLiveCameraSources } from './useLiveCameraSources.ts';
+import { useCameraFrameSize } from './useCameraFrameSize.ts';
 import type { StreamSource } from './streamSourcesFromHardwareYaml.ts';
 import {
     UI_WARNING,
@@ -44,11 +45,13 @@ interface StreamPlayerModalProps {
     initialSize?: { w: number; h: number };
 }
 
+const NO_CAMERA = 'no-camera';
+
 export function StreamPlayerModal({
     isVisible,
     onClose,
     initialPosition = { x: 100, y: 100 },
-    initialSize = { w: 480, h: 320 },
+    initialSize = { w: 600, h: 340 },
 }: StreamPlayerModalProps) {
     const [frameDelay, setFrameDelay] = useState<number>(0);
     const [fps, setFps] = useState<number>(0);
@@ -63,9 +66,12 @@ export function StreamPlayerModal({
     );
 
     const selectedSource = sources.find((s) => s.id === selectedSourceId) ?? null;
-    const activeSource = selectedSource && isAvailable(selectedSource)
-        ? selectedSource
-        : liveSources[0] ?? selectedSource ?? sources[0] ?? null;
+    const activeSource = selectedSourceId === NO_CAMERA
+        ? null
+        : selectedSource && isAvailable(selectedSource)
+            ? selectedSource
+            : liveSources[0] ?? null;
+    const frameSize = useCameraFrameSize(activeSource?.topic);
 
     const handleStreamSourceChange = (value: string) => {
         setSelectedSourceId(value);
@@ -73,8 +79,9 @@ export function StreamPlayerModal({
     };
 
     const selectOptions = useMemo(
-        () =>
-            sources.map((source) => {
+        () => [
+            { value: NO_CAMERA, label: 'No camera', disabled: false },
+            ...sources.map((source) => {
                 const available = isAvailable(source);
                 return {
                     value: source.id,
@@ -82,6 +89,7 @@ export function StreamPlayerModal({
                     disabled: !available,
                 };
             }),
+        ],
         [sources, isAvailable],
     );
 
@@ -93,12 +101,29 @@ export function StreamPlayerModal({
                     <Tooltip title="Select the camera stream to display">
                         <Select
                             size="small"
-                            value={activeSource?.id ?? null}
-                            placeholder="NO CAMERA"
+                            value={activeSource?.id ?? NO_CAMERA}
                             onChange={handleStreamSourceChange}
                             style={{ width: 150 }}
                             options={selectOptions}
                             disabled={sources.length === 0}
+                            popupMatchSelectWidth={false}
+                            styles={SELECT_POPUP_STYLE}
+                        />
+                    </Tooltip>
+                    <Tooltip
+                        title={frameSize.offered
+                            ? 'Camera resolution, shared by every screen and recording'
+                            : 'This camera offers no resolution choice'}
+                    >
+                        <Select
+                            size="small"
+                            aria-label="Camera resolution"
+                            value={frameSize.value}
+                            placeholder="RESOLUTION"
+                            onChange={frameSize.change}
+                            style={{ width: 125 }}
+                            options={frameSize.options}
+                            disabled={!frameSize.offered}
                             popupMatchSelectWidth={false}
                             styles={SELECT_POPUP_STYLE}
                         />
@@ -120,6 +145,11 @@ export function StreamPlayerModal({
             initialSize={initialSize}
             contentAspectRatio={aspectRatio}
         >
+            {frameSize.error && (
+                <span style={{ ...WARNING_BADGE_STYLE, position: 'absolute', left: 8, bottom: 8, zIndex: 1 }}>
+                    ⚠️ {frameSize.error}
+                </span>
+            )}
             {activeSource ? (
                 <StreamPlayer
                     onFrameDelayChange={setFrameDelay}
@@ -143,7 +173,7 @@ export function StreamPlayerModal({
                         padding: 12,
                     }}
                 >
-                    NO CAMERA IN THE ACTIVE HARDWARE CONFIGURATION
+                    {sources.length > 0 ? 'NO CAMERA' : 'NO CAMERA IN THE ACTIVE HARDWARE CONFIGURATION'}
                 </div>
             )}
         </FloatingViewerModal>

@@ -8,7 +8,7 @@ Developer install, platform notes and launch workflows. Install and the Control 
 |--------|----------|
 | [modules/core/](../modules/core/README.md) | Essential ROS 2 packages: bringup, config pipeline and generator, calibration, supervisor, ros2_control plugin, messages |
 | [modules/backends/hardware/](../modules/backends/hardware/README.md) | Embedded firmware for the hardware backend |
-| [modules/addons/](../modules/addons) | Addons: `video_stream` (camera_ros), `teleop_hand` (hand tracking), [`teleop_leader`](../modules/addons/teleop_leader/ros/README.md) (SO-101 leader arm), `poses`, `sensors`, `random`, `cli` (lucy_cli) |
+| [modules/addons/](../modules/addons) | Addons: `video_stream` (camera_ros), `teleop_hand` (hand tracking), [`teleop_leader`](../modules/addons/teleop_leader/ros/README.md) (SO-101 leader arm), `poses`, `sensors`, `random`, `reset`, `cli` (lucy_cli) |
 | [modules/robots/](../modules/robots) | Robot description packages |
 | [control_panel/](../control_panel/README.md) | Web control panel |
 | [apps/windows/](../apps/windows/README.md) | Lucy.exe, the Windows installer and launcher |
@@ -68,9 +68,10 @@ Pixi installs RoboStack Jazzy, `colcon build --symlink-install` builds every ROS
 | `python3 install.py --developer` | Developer install (see above) |
 | `python3 install.py --modules a,b` | Install only these modules (Core and dependencies are added) and save the choice |
 
-**Modules.** A module is anything you can install and remove: a folder holding a `module.toml`. The folder names it and the folder above gives its type: `modules/core/`, then `modules/backends/`, `modules/backends/hardware/firmwares/`, `modules/backends/hardware/drivers/`, `modules/addons/` and `modules/robots/`. A module inside another one's folder requires it. `module.toml` may be empty, or hold:
+**Modules.** A module is anything you can install and remove: a folder holding a `module.toml`. The folder names it and the folder above gives its type: `modules/core/`, then `modules/backends/`, `modules/backends/hardware/firmwares/`, `modules/backends/hardware/drivers/`, `modules/addons/` and `modules/robots/`. A module inside another one's folder requires it. `module.toml` holds a `summary` of at most 60 characters, shown by `lucy list`, and may hold:
 
 ```toml
+summary = "rp2040 board driving Feetech servos."
 requires = ["mcu_bridge", "pwm"]   # modules it needs besides core
 [when.hardware]                    # what it needs once the hardware backend is installed too
 requires = ["rp2040"]
@@ -80,11 +81,11 @@ libudev = "*"
 platforms = ["linux"]
 ```
 
-A PR runs the E2E of the modules it can break: those it changes, those that require them, and all of them when it changes a file outside the modules (`.github/scripts/ci_e2e_plan.py`). The nightly runs them all.
+A PR runs the minimal E2E on the emulator with the modules it can break: those it changes, those that require them, and all of them when it changes a file outside the modules (`.github/scripts/ci_e2e_plan.py`). It runs on Linux, plus Windows or macOS when the PR changes files of that platform. The `[e2e]` of a module runs on the PRs that change that module. Each push to dev and the nightly run everything on every platform.
 
 You pick backends, robots and addons; firmwares and drivers follow the robots that need them on the hardware backend, so `lucy remove hardware` drops them too. `installer/default_modules.json` lists what the portal ticks by default. `python installer/gen_modules.py` turns them into the Pixi features and environments of `pixi.toml` and into [installer/modules.json](../installer/modules.json); a workspace test fails when either is stale. `--modules` saves the choice in `.lucy/config.json` and what it resolves to in `.lucy/installed.json` (both ignored by git), installs the smallest Pixi environment that holds it (`minimal`: core only; `default`: plus hardware and video_stream; `full`: everything, as for installs made without a choice), and builds only the chosen modules: colcon skips the other packages, and the panel bundle leaves out unselected addons (`LUCY_PANEL_MODULES=a,b yarn build` does the same by hand). Later runs keep the choice; a clone without one has every module. The `lucy` command (`installer/lucy_cli.py`, put in `~/.local/bin` by `install.py`) changes it with `lucy add <module>` and `lucy remove <module>`, which print what they install and remove. `.lucy/config.json` can also be edited by hand: `{"modules": ["so_arm101_urdf", "teleop_hand"]}`, then `lucy install`.
 
-`--update` and `--build-only` are kept for older callers and do the same as the default install. Updating the code itself is `git pull --ff-only` (`lucy update` and the **Update** button of Lucy.exe do both).
+`--update` is kept for older callers and does the same as the default install. `--build-only` (`lucy build`, **Rebuild** in Lucy.exe) only builds: no disk check, `pixi install` or macOS warm-up. Updating the code itself is `git pull --ff-only` (`lucy update` and the **Update** button of Lucy.exe do both).
 
 **Task graph.** `run_flow` declares its steps as `Task(name, run, needs, when, interactive)` in `install.py` and runs them with `run_graph` ([installer/tasks.py](../installer/tasks.py)): a task starts once everything it `needs` is done, a task whose `when()` is false is skipped and its dependents still run, a cycle or an unknown need is a `TaskGraphError`. With one job the order is the declaration order, the historical one. With the live display (`LUCY_JOBS`, default `2`) the control panel branch (`panel_install`, `panel_build`) runs beside the ROS one (`firmware_setup`, `ros_build`); an `interactive` task (prompts, sudo, installers) always runs alone. The first failure kills the running commands, waits for the other tasks and re-raises the original exception. `LUCY_JOBS=1` forces the sequential mode; `--plain`, CI and a non-TTY are sequential whatever it says. Colcon's threads are not multiplied: one colcon build, one yarn. `colcon_prepare` (prune and `COLCON_DEFAULTS_FILE`) runs before both branches so that they never write `os.environ` concurrently. `yarn install` runs in `panel_install` and again through `panel-build`'s own `depends-on`: `--developer` has no `panel-build` but still needs the install. In `installer/progress.py` each task gets a `Lane` (`progress.lane()`), so several steps can be running at once, each with its own spinner and last lines; `Progress.cancel()` kills every running command and its children (own process group; commands read no stdin).
 
@@ -213,6 +214,7 @@ Calibration and the active hardware config live in `~/.local/share/lucy/robots/<
 | `PORT_CONTROL_PANEL` | `4004` (+ instance number) | Host port of the control panel |
 | `PORT_API` | `9180` (+ instance number) | Universal API (lucy_api), proxied by Vite at `/api` |
 | `LUCY_ROBOT_PACKAGE` | see above | Robot package for the `pixi run` tasks |
+| `LUCY_NO_OPEN` | unset | `1`: the launcher does not open the control panel in the browser (`lucy --no-open`) |
 | `LUCY_NIX_GL` | `auto` | `0` skips the host GL prepend (**breaks Gazebo on NixOS**) |
 | `LUCY_NIX_GL_WRAPPER` | auto | `nixGLIntel`, `nixGLDefault` or `nixGL` |
 
