@@ -19,8 +19,8 @@ import { useBrowserGamepad } from './useBrowserGamepad.ts';
 
 const { Title, Text } = Typography;
 const JOY_THROTTLE_MS = 50;
-const SOURCES = { car: 'Car gamepad (/joy)', browser: "This computer's gamepad" };
-const FOLLOWED = { car: 'the car gamepad', panel: 'the control panel' };
+const SOURCES = { car: 'Plugged into the robot', browser: 'Plugged into this device' };
+const FOLLOWED = { car: 'the gamepad plugged into it', panel: 'the control panel' };
 type Source = keyof typeof SOURCES;
 
 interface Mapping {
@@ -58,8 +58,8 @@ export default function GamepadPage() {
     const browser = useBrowserGamepad(profile.id, source === 'browser');
     const joy = source === 'car' ? carJoy : browser?.joy ?? null;
     const noInput = source === 'car'
-        ? 'No /joy messages yet: plug the gamepad into the robot and press a button.'
-        : 'No gamepad on this computer yet: pair it, then press a button so the browser shows it.';
+        ? 'No gamepad on the robot yet: plug it in, then press a button.'
+        : 'No gamepad on this device yet: pair it, then press a button so the browser shows it.';
 
     const edit = (controls: Controls, message?: string) => {
         if (!mapping) return;
@@ -126,13 +126,15 @@ export default function GamepadPage() {
             </div>
 
             <Divider orientation="left">Live</Divider>
-            <Radio.Group
-                aria-label="Gamepad source"
-                value={source}
-                onChange={(event) => setSource(event.target.value as Source)}
-                options={Object.entries(SOURCES).map(([value, label]) => ({ value, label }))}
-                style={{ marginBottom: 8 }}
-            />
+            <Space wrap style={{ marginBottom: 8 }}>
+                <Text>Show the gamepad:</Text>
+                <Radio.Group
+                    aria-label="Show the gamepad"
+                    value={source}
+                    onChange={(event) => setSource(event.target.value as Source)}
+                    options={Object.entries(SOURCES).map(([value, label]) => ({ value, label }))}
+                />
+            </Space>
             <div>
                 <Text type="secondary">
                     {status?.source ? `The robot follows ${FOLLOWED[status.source]}.` : 'No gamepad input reaches the robot.'}
