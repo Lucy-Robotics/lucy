@@ -63,6 +63,16 @@ def test_a_selection_saved_before_teleop_became_teleop_hand_keeps_it(tmp_path):
     assert ms.load(tmp_path) == ["core", "teleop_hand", "cli"]
 
 
+def test_a_selection_saved_when_core_held_the_emulator_and_panel_keeps_them(tmp_path):
+    cat = ms.catalog()
+    (tmp_path / ".lucy").mkdir()
+    (tmp_path / ms.CONFIG).write_text(json.dumps({"modules": ["so_arm101_urdf"]}))
+    (tmp_path / ms.INSTALLED).write_text(json.dumps({"modules": ["core", "so_arm101_urdf"]}))
+    assert {"emulator", "control_panel"} <= set(ms.selected(tmp_path, cat))
+    ms.save(tmp_path, ["so_arm101_urdf"], cat)
+    assert not {"emulator", "control_panel"} & set(ms.selected(tmp_path, cat))
+
+
 @pytest.mark.parametrize("text", ['{"modules": "teleop_hand"}', '{"modules": ["teleop_hand",]}', "[]"])
 def test_a_hand_edited_config_that_is_not_a_module_list_is_refused(tmp_path, text):
     (tmp_path / ".lucy").mkdir()

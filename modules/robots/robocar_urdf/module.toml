@@ -25,6 +25,17 @@ after = ["core.zenohd@%i"]
 restart = "on-failure"
 restart_sec = 2
 
+[units."emulator@"]
+type = "service"
+description = "Emulated robocar following /drive"
+exec = ["ros2", "run", "robocar_urdf", "robocar_emulator.py", "--ros-args",
+        "--params-file", "%w/modules/robots/robocar_urdf/config/emulator.yaml"]
+env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json" }
+requires = ["core.zenohd@%i"]
+after = ["core.zenohd@%i"]
+restart = "on-failure"
+restart_sec = 2
+
 [units."robot@"]
 type = "target"
 description = "Real robocar with its cameras"

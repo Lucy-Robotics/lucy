@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 ROBOT_PACKAGES = ("so_arm101_urdf", "inmoov_urdf", "inmoov_i2_urdf")
+EMULATOR_PACKAGE = "lucy_emulator_control"
 WARM_UP_DOMAIN_ID = "101"
 READY_TIMEOUT_S = 600
 STOP_TIMEOUT_S = 30
@@ -67,6 +68,9 @@ def main(project_root: Path) -> int:
     robot = installed_robot(project_root)
     if robot is None:
         print("Warm-up skipped: no robot package installed.", flush=True)
+        return 0
+    if not (project_root / "install" / EMULATOR_PACKAGE).is_dir():
+        print("Warm-up skipped: the emulator module is not installed.", flush=True)
         return 0
     print(f"Starting Lucy once on the emulator ({robot}) so macOS runs its first-load security "
           "checks now, not at your first launch ...", flush=True)

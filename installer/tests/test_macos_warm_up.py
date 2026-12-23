@@ -89,6 +89,13 @@ def test_main_skips_without_a_robot_package(tmp_path, monkeypatch):
     assert warm_up.main(tmp_path) == 0
 
 
+def test_main_skips_without_the_emulator_module(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(warm_up.subprocess, "Popen", lambda *a, **k: pytest.fail("launched"))
+    make_installed(tmp_path, "so_arm101_urdf")
+    assert warm_up.main(tmp_path) == 0
+    assert "emulator module is not installed" in capsys.readouterr().out
+
+
 @pytest.fixture
 def commands(monkeypatch):
     recorded = []

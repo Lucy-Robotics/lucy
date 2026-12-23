@@ -110,7 +110,7 @@ fi
 
 lucyd_reachable() {
   local address
-  address="$(cat "$REPO_ROOT/.lucy/run/lucyd.addr" 2>/dev/null || echo 127.0.0.1:7420)"
+  address="$(cat "$REPO_ROOT/.lucy/run/lucyd.addr" 2>/dev/null)" || return 1
   host_port_in_use "${address##*:}"
 }
 
@@ -122,6 +122,10 @@ PANEL_UNIT="control_panel.session"
 start_lucyd() {
   lucyd_reachable && return 0
   mkdir -p "$REPO_ROOT/.lucy"
+  local port ws_port
+  port="$(resolve_host_port lucyd 7420)"
+  ws_port="$(resolve_host_port 'lucyd websocket' "$((port + 1))")"
+  export LUCYD_LISTEN="${LUCYD_LISTEN:-127.0.0.1:$port}" LUCYD_WS_LISTEN="${LUCYD_WS_LISTEN:-127.0.0.1:$ws_port}"
   echo "Starting lucyd (log: .lucy/lucyd.log)"
   nohup pixi run -e "$PIXI_ENV" lucyd >"$REPO_ROOT/.lucy/lucyd.log" 2>&1 &
   local pid=$! waited=0

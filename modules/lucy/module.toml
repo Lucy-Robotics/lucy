@@ -10,7 +10,7 @@ type = "target"
 tags = ["robot"]
 description = "Robot on the emulator backend, with the control panel"
 requires = ["emulator.robot@%i"]
-wants = ["?control_panel.dev", "core.addons@%i"]
+wants = ["?control_panel.dev", "core.addons@%i", "?%a.emulator@%i"]
 
 [units."emulator@".arg]
 kind = "module"
