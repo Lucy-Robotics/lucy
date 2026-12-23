@@ -202,3 +202,13 @@ def test_a_restart_stops_the_packages_keeps_the_session_and_starts_the_launcher_
         ("exec", ["/bin/pixi", "run", "-e", "minimal", "--", "python", "-m", "launcher"]),
     ]
     assert os.environ["LUCY_NO_OPEN"] == "1" and os.environ["LUCY_FORCE_SINGLE_STACK"] == "1"
+
+
+def test_a_launcher_crash_keeps_its_traceback_in_a_file(tmp_path, monkeypatch, capsys):
+    import launcher.__main__ as entry
+
+    monkeypatch.setattr(entry, "CRASH_LOG", tmp_path / "crash.log")
+    monkeypatch.setattr(entry.sys.stdin, "isatty", lambda: False)
+    entry.report_crash("Traceback: boom")
+    assert (tmp_path / "crash.log").read_text() == "Traceback: boom"
+    assert "crash.log" in capsys.readouterr().err

@@ -1,6 +1,7 @@
 """Entry point for `python -m launcher`."""
 
 import io
+import traceback
 import os
 import shutil
 import subprocess
@@ -13,7 +14,7 @@ except ImportError:
 
 from .config import load_config, load_workspace_env
 from .instance import export_instance_env
-from .constants import STATE_FILE, TMUX_SESSION, LAUNCHER_ROOT, REPO_ROOT
+from .constants import STATE_DIR, STATE_FILE, TMUX_SESSION, LAUNCHER_ROOT, REPO_ROOT
 from .apply import stop_all_packages
 from .process import prune_ros_logs
 from .shell import run_shell_command
@@ -81,9 +82,10 @@ def run():
             state = LauncherState(load_config())
         except Exception:
             state = None
-    except Exception as e:
+    except Exception:
         curses.endwin()
-        print(f"An unexpected error occurred: {e}", file=sys.stderr)
+        release_launcher_pidfile()
+        report_crash(traceback.format_exc())
         sys.exit(1)
 
     release_launcher_pidfile()
@@ -104,6 +106,24 @@ def run():
         if needs_tmux_session():
             print("Terminating tmux session...")
             run_shell_command(f"tmux kill-session -t {TMUX_SESSION} 2>/dev/null")
+
+
+CRASH_LOG = STATE_DIR / "launcher_crash.log"
+
+
+def report_crash(trace):
+    """Keep the traceback on screen and in a file: the tmux window closes when the launcher exits."""
+    try:
+        CRASH_LOG.parent.mkdir(parents=True, exist_ok=True)
+        CRASH_LOG.write_text(trace, encoding="utf-8")
+    except OSError:
+        pass
+    print(f"{trace}\nThe launcher crashed. Saved to {CRASH_LOG}", file=sys.stderr)
+    if sys.stdin.isatty():
+        try:
+            input("Press Enter to close. ")
+        except (EOFError, KeyboardInterrupt):
+            pass
 
 
 def restart():
