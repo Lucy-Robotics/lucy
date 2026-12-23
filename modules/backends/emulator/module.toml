@@ -43,6 +43,7 @@ module_type = "robot"
 type = "target"
 description = "Robot stack of an emulator instance: URDF, robot_state_publisher, ros2_control, controllers"
 requires = ["emulator.urdf@%i", "core.rsp@%i", "emulator.control@%i", "emulator.controllers@%i"]
+slots = ["backend"]
 
 [units."stack@".arg]
 kind = "module"

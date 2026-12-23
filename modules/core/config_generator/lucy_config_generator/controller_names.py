@@ -19,6 +19,10 @@ def _load(controllers_yaml_path: Path) -> dict:
     return data
 
 
+def declares_controller_manager(controllers_yaml_path: Path) -> bool:
+    return isinstance(_load(controllers_yaml_path).get("controller_manager"), dict)
+
+
 def torque_enable_controllers(controllers_yaml_path: Path) -> list[tuple[str, int]]:
     found: list[tuple[str, int]] = []
     for name, body in _load(controllers_yaml_path).items():

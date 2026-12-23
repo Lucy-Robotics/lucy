@@ -69,3 +69,10 @@ def test_fails_without_running_the_spawner_when_nothing_is_declared(
     calls = _recorder(monkeypatch)
     assert spawn_controllers.main([str(_yaml(tmp_path, "other: {}\n"))]) == 1
     assert calls == []
+
+
+def test_a_robot_without_actuators_has_nothing_to_spawn(monkeypatch, tmp_path):
+    calls = _recorder(monkeypatch)
+    text = "controller_manager:\n  ros__parameters:\n    update_rate: 100\n"
+    assert spawn_controllers.main([str(_yaml(tmp_path, text))]) == 0
+    assert calls == []

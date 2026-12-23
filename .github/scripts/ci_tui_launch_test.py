@@ -118,7 +118,8 @@ def check_exit_cleans_up() -> None:
 
 def main() -> int:
     robots = sys.argv[1:] or ["inmoov_urdf", "so_arm101_urdf"]
-    env = {k: v for k, v in os.environ.items() if k != "TMUX"}
+    # This test drives the Python launcher; lucy-tui, the default since lucyd, has no E2E yet.
+    env = {**{k: v for k, v in os.environ.items() if k != "TMUX"}, "LUCY_LAUNCHER": "legacy"}
     tmux("kill-server", outer=True)
     subprocess.run(
         ["tmux", "-L", OUTER_SOCKET, "new-session", "-d", "-x", "200", "-y", "50",

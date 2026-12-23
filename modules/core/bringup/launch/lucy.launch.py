@@ -17,8 +17,8 @@
 """
 Single entry bringup for Lucy: web panel APIs, ros2_control stack, optional RViz / Gazebo.
 
-Always starts ``web_ros_api`` (lucy_api + lucy_config_pipeline). Invalid argument
-combinations raise a ``RuntimeError`` naming the fix before anything starts.
+Starts ``web_ros_api`` (lucy_api + lucy_config_pipeline) unless ``web_ros_api:=false``.
+Invalid argument combinations raise a ``RuntimeError`` naming the fix before anything starts.
 
 Arguments:
 ---------
@@ -35,6 +35,8 @@ Arguments:
 - ``rviz`` (default ``false``): RViz2 with the robot package's config (sim time in ``gazebo``).
 - ``headless`` (default ``false``, ``backend:=gazebo`` only): server-only gz-sim with EGL
   rendering, so camera sensors keep producing frames without an X server.
+- ``web_ros_api`` (default ``true``): ``false`` leaves lucy_api and the config pipeline
+  out, for a lucyd unit whose instance runs ``core.api@`` and ``core.config@``.
 - ``domain_id`` (default ``$ROS_DOMAIN_ID``, else ``0``): ROS_DOMAIN_ID (0-101) of every
   process this launch starts. Run tools beside it (rqt, ``ros2 topic``, lucy-cli) with
   the same ``ROS_DOMAIN_ID`` to see the graph. One domain per robot on a shared network.
@@ -402,6 +404,13 @@ def generate_launch_description():
         description="If true: RViz with the robot package config (sim time in backend:=gazebo)",
     )
 
+    web_ros_api_arg = DeclareLaunchArgument(
+        "web_ros_api",
+        default_value="true",
+        choices=["true", "false"],
+        description="If false: no lucy_api nor config pipeline (lucyd runs them per instance)",
+    )
+
     headless_arg = DeclareLaunchArgument(
         "headless",
         default_value="false",
@@ -456,6 +465,7 @@ def generate_launch_description():
             ("config_dir", LaunchConfiguration("config_dir")),
             ("backend", LaunchConfiguration("backend")),
         ],
+        condition=IfCondition(LaunchConfiguration("web_ros_api")),
     )
 
     controllers_yaml = LaunchConfiguration("controllers_yaml")
@@ -577,6 +587,7 @@ def generate_launch_description():
             robot_package_arg,
             config_dir_arg,
             rviz_arg,
+            web_ros_api_arg,
             headless_arg,
             urdf_path_arg,
             base_path_arg,

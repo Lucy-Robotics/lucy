@@ -227,7 +227,7 @@ def test_a_module_sits_in_a_folder_named_after_its_type_and_names_known_modules(
     repo = _repo(tmp_path)
     (repo / "tools" / "x").mkdir(parents=True)
     (repo / "tools" / "x" / "module.toml").write_text("")
-    with pytest.raises(SystemExit, match="a module is modules/core/ or control_panel/ or sits in a folder named"):
+    with pytest.raises(SystemExit, match="a module is modules/core/, modules/lucy/ or control_panel/ or sits in a folder named"):
         gen.outputs(repo)
     (repo / "tools" / "x" / "module.toml").unlink()
     (repo / "modules" / "robots" / "arm" / "module.toml").write_text('[when.hardware]\nrequires = ["nope"]\n')
@@ -297,3 +297,12 @@ def test_units_tables_are_allowed_and_stay_out_of_pixi_toml(tmp_path):
     pixi = tomllib.loads(out["pixi.toml"])
     assert pixi["feature"]["video_stream"] == {"dependencies": {"gst": "*"}}
     assert "units" not in out["pixi.toml"]
+
+
+def test_tags_tables_are_allowed_and_stay_out_of_pixi_toml(tmp_path):
+    gen = _fixture_module()
+    repo = _repo(tmp_path)
+    (repo / "modules" / "addons" / "video_stream" / "module.toml").write_text(
+        '[pixi.dependencies]\ngst = "*"\n\n[tags.robot]\nexclusive = true\n')
+    out = {p.name: text for p, text in gen.outputs(repo).items()}
+    assert "tags" not in tomllib.loads(out["pixi.toml"])["feature"]["video_stream"]

@@ -22,16 +22,26 @@ impl Row<'_> {
     }
 }
 
+pub fn shown(module: &ModuleInfo) -> impl Iterator<Item = &UnitSummary> {
+    module
+        .units
+        .iter()
+        .filter(|unit| unit.unavailable.is_none())
+}
+
 pub fn rows<'a>(modules: &'a [ModuleInfo], expanded: &BTreeSet<String>) -> Vec<Row<'a>> {
     let mut rows = Vec::new();
     for module in modules {
+        if shown(module).next().is_none() {
+            continue;
+        }
         let open = expanded.contains(&module.id);
         rows.push(Row::Module {
             module,
             expanded: open,
         });
         if open {
-            rows.extend(module.units.iter().map(|unit| Row::Unit { unit }));
+            rows.extend(shown(module).map(|unit| Row::Unit { unit }));
         }
     }
     rows
@@ -66,6 +76,16 @@ mod tests {
         }
     }
 
+    fn names(modules: &[ModuleInfo], expanded: &BTreeSet<String>) -> Vec<String> {
+        rows(modules, expanded)
+            .iter()
+            .map(|row| match row {
+                Row::Module { module, .. } => module.id.clone(),
+                Row::Unit { unit } => unit.name.clone(),
+            })
+            .collect()
+    }
+
     #[test]
     fn collapsed_modules_hide_their_units() {
         let modules = vec![
@@ -73,13 +93,15 @@ mod tests {
             module("addon", &["addon.c"]),
         ];
         let expanded = BTreeSet::from(["addon".to_string()]);
-        let names: Vec<String> = rows(&modules, &expanded)
-            .iter()
-            .map(|row| match row {
-                Row::Module { module, .. } => module.id.clone(),
-                Row::Unit { unit } => unit.name.clone(),
-            })
-            .collect();
-        assert_eq!(names, ["core", "addon", "addon.c"]);
+        assert_eq!(names(&modules, &expanded), ["core", "addon", "addon.c"]);
+    }
+
+    #[test]
+    fn modules_without_units_to_show_are_left_out() {
+        let mut lucy = module("lucy", &["lucy.simulation@"]);
+        lucy.units[0].unavailable = Some("needs module `gazebo`".into());
+        let modules = vec![module("robot", &[]), lucy, module("core", &["core.a"])];
+        let expanded = BTreeSet::from(["core".to_string(), "lucy".to_string()]);
+        assert_eq!(names(&modules, &expanded), ["core", "core.a"]);
     }
 }
