@@ -41,11 +41,8 @@ def test_simulation_only_keeps_three_controllers_and_per_board_blocks():
     expected_boards = list(data["boards"].keys())
     assert xacro.count('<ros2_control name="') == len(expected_boards)
     assert "use_mock_hardware" in xacro
-    # Real and mock hardware now share the LucySystemHardware plugin so URDF
-    # limit clamping is exercised on both paths; mock differs only in that
-    # ``publish_actuators=false`` suppresses the micro-ROS actuator publisher.
     assert "lucy_ros2_control_hardware/LucySystemHardware" in xacro
-    assert "publish_actuators" in xacro
+    assert "lucy_emulator_control/EmulatorSystem" in xacro
     assert "mock_components/GenericSystem" not in xacro
 
     actuator_joints = sorted(a["urdf_joint"] for a in data["actuators"])

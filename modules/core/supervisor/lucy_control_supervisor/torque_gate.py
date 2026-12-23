@@ -4,8 +4,8 @@
 
 from __future__ import annotations
 
+from lucy_config_generator.controller_names import torque_enable_controllers
 from lucy_control_supervisor.controllers_spawn import torque_command_values
-from lucy_control_supervisor.controllers_spawn import torque_enable_controllers
 from lucy_control_supervisor.stack_config import _StackConfig
 from std_msgs.msg import Float64MultiArray
 from std_msgs.msg import String
