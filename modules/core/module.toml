@@ -124,7 +124,7 @@ access = "publish"
 [[api.topic]]
 name = "/lucy/target_pose"
 type = "sensor_msgs/msg/JointState"
-access = "publish"
+access = "both"
 
 [[api.topic]]
 name = "/lucy/calibration/status"

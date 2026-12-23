@@ -146,7 +146,7 @@
             "control": false,
             "name": "/lucy/target_pose",
             "type": "sensor_msgs/msg/JointState",
-            "access": "publish"
+            "access": "both"
           },
           {
             "control": false,

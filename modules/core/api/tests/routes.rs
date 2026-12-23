@@ -132,3 +132,16 @@ fn a_corrupt_install_record_is_an_error_naming_the_file() {
     let error = loaded("corrupt", Some("{")).unwrap_err();
     assert!(error.contains("installed.json"), "{error}");
 }
+
+#[test]
+fn the_ghost_target_pose_is_open_both_ways() {
+    let table = RouteTable::load(&repo_root()).unwrap();
+    for access in [Access::Subscribe, Access::Publish] {
+        assert!(
+            table
+                .topic("/lucy/target_pose", "sensor_msgs/msg/JointState", access)
+                .is_some(),
+            "the panel cannot {access:?} the ghost's pose"
+        );
+    }
+}
