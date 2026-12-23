@@ -6,6 +6,7 @@
 import type { ReactNode } from 'react';
 import type { RobotList } from '../../Utils/robotPackages.ts';
 import { RobotMenuButton } from './RobotMenuButton.tsx';
+import { BackendMenuButton } from './BackendMenuButton.tsx';
 
 interface LaunchToolbarProps {
     robotSwitchBlocked: string | null;
@@ -17,10 +18,16 @@ interface LaunchToolbarProps {
         select: (robotPackage: string) => void;
         manage: () => void;
     } | null;
+    backend?: {
+        active: string;
+        available: string[];
+        switchingTo: string | null;
+        select: (backend: string) => void;
+    } | null;
     children?: ReactNode;
 }
 
-export function LaunchToolbar({ robotSwitchBlocked, alerts, legacy, children }: LaunchToolbarProps) {
+export function LaunchToolbar({ robotSwitchBlocked, alerts, legacy, backend, children }: LaunchToolbarProps) {
     return (
         <div className="viewer-toolbar">
             {legacy?.robotPackage ? (
@@ -31,6 +38,15 @@ export function LaunchToolbar({ robotSwitchBlocked, alerts, legacy, children }: 
                     blockedReason={robotSwitchBlocked}
                     onSelect={legacy.select}
                     onManage={legacy.manage}
+                />
+            ) : null}
+            {backend ? (
+                <BackendMenuButton
+                    backend={backend.active}
+                    backends={backend.available}
+                    switchingTo={backend.switchingTo}
+                    blockedReason={robotSwitchBlocked}
+                    onSelect={backend.select}
                 />
             ) : null}
             <div className="viewer-toolbar-alerts">{alerts}</div>

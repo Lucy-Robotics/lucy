@@ -163,7 +163,7 @@ function warnControlReleased(reason: string) {
 export const RobotControlPanel: React.FC = () => {
     const { isConnected, isConnecting } = useRosConnection();
     const stackStatus = useStackStatus(isConnected);
-    const { robots, switchingTo, switchTimedOut, selectRobot, dismissSwitch } = useRobotSelection(isConnected, stackStatus);
+    const { robots, switchingTo, switchingBackend, switchTimedOut, selectRobot, selectBackend, dismissSwitch } = useRobotSelection(isConnected, stackStatus);
     const [managingRobots, setManagingRobots] = useState<boolean>(false);
 
     const {
@@ -635,7 +635,7 @@ export const RobotControlPanel: React.FC = () => {
     const windows = moduleWindows.filter(({ group }) => group !== 'pose');
     const drivingReason = moduleWindows.find((m) => m.drivingReason)?.drivingReason;
 
-    if (switchingTo || !isConnected || stackStatus?.status === 'loading') {
+    if (switchingTo || switchingBackend || !isConnected || stackStatus?.status === 'loading') {
         return (
             <StackProgress
                 target={switchingTo}
@@ -742,6 +742,14 @@ export const RobotControlPanel: React.FC = () => {
                 robotSwitchBlocked={robotSwitchBlocked}
                 legacy={serverRobotPackage
                     ? { robotPackage: serverRobotPackage, robots, switchingTo, select: (robotPackage) => { if (!robotSwitchBlocked) selectRobot(robotPackage); }, manage: () => setManagingRobots(true) }
+                    : null}
+                backend={stackStatus?.backend && stackStatus.backends
+                    ? {
+                        active: stackStatus.backend,
+                        available: stackStatus.backends,
+                        switchingTo: switchingBackend,
+                        select: (backend) => { if (!robotSwitchBlocked) selectBackend(backend); },
+                    }
                     : null}
             >
                 {controlButton}

@@ -2,8 +2,8 @@
 Robot package selection for the web panel.
 
 Publishes the active, installed and supported robot packages, asks the Lucy
-launcher to restart the stack on another one, exactly like ticking it in the
-TUI, and relays the launcher's core readiness stage.
+launcher to restart the stack on another one or on another backend, exactly
+like ticking it in the TUI, and relays the launcher's core readiness stage.
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ from std_msgs.msg import String
 
 ROBOTS_TOPIC = "/lucy/robots"
 SELECT_TOPIC = "/lucy/select_robot"
+SELECT_BACKEND_TOPIC = "/lucy/select_backend"
 STACK_STATUS_TOPIC = "/lucy/stack_status"
 STATUS_POLL_S = 0.5
 STATUS_STALE_S = 15.0
@@ -75,6 +76,10 @@ def select_request_file() -> Path:
     return _launcher_file("LUCY_SELECT_ROBOT_FILE", "lucy_select_robot")
 
 
+def select_backend_file() -> Path:
+    return _launcher_file("LUCY_SELECT_BACKEND_FILE", "lucy_select_backend")
+
+
 def stack_status_file() -> Path:
     """Return the file the Lucy launcher writes the core readiness stage to."""
     return _launcher_file("LUCY_STACK_STATUS_FILE", "lucy_stack_status")
@@ -92,6 +97,9 @@ class RobotSelectNode(Node):
         self._available = installed_robot_packages() if available is None else available
         self._robots_pub = self.create_publisher(String, ROBOTS_TOPIC, _LATCHED_QOS)
         self.create_subscription(String, SELECT_TOPIC, self._on_select, 10)
+        self.create_subscription(
+            String, SELECT_BACKEND_TOPIC, self._on_select_backend, 10
+        )
         robots = {
             "active": self._active,
             "available": self._available,
@@ -103,6 +111,15 @@ class RobotSelectNode(Node):
             String, STACK_STATUS_TOPIC, _LATCHED_QOS
         )
         self.create_timer(STATUS_POLL_S, self._republish)
+
+    def _launcher_status(self) -> dict:
+        path = stack_status_file()
+        try:
+            if time.time() - path.stat().st_mtime > STATUS_STALE_S:
+                return {}
+            return json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
 
     def _republish(self) -> None:
         # The web bridge subscribes VOLATILE when it cannot see this publisher yet
@@ -126,6 +143,17 @@ class RobotSelectNode(Node):
             return
         select_request_file().write_text(robot, encoding="utf-8")
         self.get_logger().info(f"asked the launcher to switch to {robot}")
+
+    def _on_select_backend(self, msg: String) -> None:
+        backend = msg.data.strip()
+        status = self._launcher_status()
+        if backend not in status.get("backends", []):
+            self.get_logger().warning(f"ignoring unavailable backend {backend!r}")
+            return
+        if backend == status.get("backend"):
+            return
+        select_backend_file().write_text(backend, encoding="utf-8")
+        self.get_logger().info(f"asked the launcher to switch to the {backend} backend")
 
 
 def main(args=None) -> None:

@@ -72,6 +72,19 @@ test('only the new robot being ready ends the switch', async () => {
     await hook.unmount();
 });
 
+test('only the new backend being ready ends a backend switch', async () => {
+    const { ros, hook } = await renderSelection();
+    await act(async () => hook.result.current.selectBackend('gazebo'));
+    assert.deepEqual(ros.published('/lucy/select_backend'), ['gazebo']);
+
+    await hook.rerender({ isConnected: true, status: { ...readyOn('inmoov_urdf'), backend: 'emulator', backends: [] } });
+    assert.equal(hook.result.current.switchingBackend, 'gazebo');
+
+    await hook.rerender({ isConnected: true, status: { ...readyOn('inmoov_urdf'), backend: 'gazebo', backends: [] } });
+    assert.equal(hook.result.current.switchingBackend, null);
+    await hook.unmount();
+});
+
 test('dropping the bridge clears the robots and releases their topics', async () => {
     const { ros, hook } = await renderSelection();
     await ros.receive(ROBOTS_TOPIC, TWO_ROBOTS);

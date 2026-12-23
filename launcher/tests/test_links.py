@@ -197,6 +197,7 @@ def _run(state, monkeypatch, presses, keys):
     monkeypatch.setattr(tui, "open_link", lambda row: opened.append(row) or "OPENED")
     monkeypatch.setattr(tui, "write_stack_status", lambda _s: None)
     monkeypatch.setattr(tui, "take_robot_request", lambda _s: None)
+    monkeypatch.setattr(tui, "take_backend_request", lambda _s: None)
     selected = {p.id for p in state.packages if p.selected}
     screen = _Screen([KEY_DOWN] * presses + keys + [ord("x"), ord("y")])
     result = tui._event_loop(screen, state, _Poller())

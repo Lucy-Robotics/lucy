@@ -53,3 +53,15 @@ test('picking a robot asks the backend for it and shows the starting page', asyn
     await page.unmount();
     await ros.setConnection('disconnected');
 });
+
+test('picking hardware switches at once', async () => {
+    const { ros, page } = await renderRunningControlPage();
+    await ros.receive('/lucy/stack_status', { ...RUNNING, backend: 'emulator', backends: ['emulator', 'hardware'] });
+    const backendButton = () => page.container.querySelector<HTMLButtonElement>('[aria-label="Backend: Emulator"]');
+    await waitFor(() => !!backendButton());
+    await act(async () => backendButton()!.click());
+    await clickMenuItem('Hardware');
+    assert.deepEqual(ros.published('/lucy/select_backend'), ['hardware']);
+    await page.unmount();
+    await ros.setConnection('disconnected');
+});
