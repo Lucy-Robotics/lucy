@@ -525,9 +525,21 @@ h6 {
   cursor: pointer;
 }
 
+.chamfer-checkbox:has(input:checked) {
+  color: var(--color-text-primary);
+}
+
 .chamfer-checkbox.disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+.chamfer-checkbox.disabled:has(input:checked) {
+  opacity: 1;
+}
+
+.chamfer-checkbox.disabled input:checked {
+  opacity: 0.45;
 }
 
 .chamfer-checkbox input {
@@ -550,6 +562,11 @@ h6 {
 .chamfer-checkbox input:focus-visible,
 .chamfer-checkbox:not(.disabled):hover input {
   --frame: var(--color-highlight);
+}
+
+/* A button does not inherit the font by itself. */
+.ant-typography-copy {
+  font-family: inherit;
 }
 
 /* ─── Ant Design Tabs ──────────────────────────────────────────────────────── */
@@ -1496,6 +1513,10 @@ h6 {
 .rail-icon {
   display: inline-flex;
   line-height: 1;
+}
+
+.rail-icon:only-child {
+  font-size: 26px;
 }
 
 .rail-caption,

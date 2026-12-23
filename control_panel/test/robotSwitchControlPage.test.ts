@@ -65,3 +65,15 @@ test('picking hardware switches at once', async () => {
     await page.unmount();
     await ros.setConnection('disconnected');
 });
+
+test('the Addons button at the bottom of the rail shows once the module list is known and opens the window', async () => {
+    const { ros, page } = await renderRunningControlPage();
+    const addons = () => page.container.querySelector<HTMLButtonElement>('.command-rail [aria-label="Manage addons"]');
+    assert.equal(addons(), null);
+    await ros.receive('/lucy/modules', JSON.stringify({ modules: [{ id: 'poses', module_type: 'addon', description: '' }], installed: ['core'] }));
+    await waitFor(() => !!addons());
+    await act(async () => addons()!.click());
+    assert.match(document.body.textContent!, /MANAGE ADDONS/);
+    await page.unmount();
+    await ros.setConnection('disconnected');
+});

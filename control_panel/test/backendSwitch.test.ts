@@ -10,17 +10,18 @@ import { parseStackStatus } from '../src/Utils/stackStatus.ts';
 const click = (menu: MenuProps, key: string) => menu.onClick!({ key } as Parameters<NonNullable<MenuProps['onClick']>>[0]);
 
 test('the menu lists the installed backends with the running one selected', () => {
-    const menu = backendSwitchMenu('emulator', ['emulator', 'hardware'], () => {});
-    assert.deepEqual(menu.items!.map((item) => (item as { label: string }).label), ['Emulator', 'Hardware']);
+    const menu = backendSwitchMenu('emulator', ['emulator', 'hardware'], () => {}, () => {});
+    assert.deepEqual(menu.items!.slice(0, -2).map((item) => (item as { label: string }).label), ['Emulator', 'Hardware']);
     assert.deepEqual(menu.selectedKeys, ['emulator']);
 });
 
-test('picking the running backend does nothing, another one selects it', () => {
+test('picking the running backend does nothing, another one selects it, manage opens the window', () => {
     const picked: string[] = [];
-    const menu = backendSwitchMenu('emulator', ['emulator', 'hardware'], (backend) => picked.push(backend));
+    const menu = backendSwitchMenu('emulator', ['emulator', 'hardware'], (backend) => picked.push(backend), () => picked.push('manage'));
     click(menu, 'emulator');
     click(menu, 'hardware');
-    assert.deepEqual(picked, ['hardware']);
+    click(menu, 'manage-backends');
+    assert.deepEqual(picked, ['hardware', 'manage']);
 });
 
 test('the stack status carries the backends only when the launcher sends both', () => {
@@ -31,12 +32,12 @@ test('the stack status carries the backends only when the launcher sends both', 
     assert.deepEqual(parseStackStatus(JSON.stringify({ ...base, backend: 'gazebo', backends: [1] })), base);
 });
 
-test('the button is disabled when no other backend is installed', async () => {
+test('the menu opens with a single backend, to add another one', async () => {
     const view = await render(React.createElement(BackendMenuButton, {
-        backend: 'emulator', backends: ['emulator'], switchingTo: null, blockedReason: null, onSelect: () => {},
+        backend: 'emulator', backends: ['emulator'], switchingTo: null, blockedReason: null, onSelect: () => {}, onManage: () => {},
     }));
     const button = view.container.querySelector('button')!;
-    assert.ok(button.disabled);
+    assert.ok(!button.disabled);
     assert.equal(button.getAttribute('aria-label'), 'Backend: Emulator');
     await view.unmount();
 });

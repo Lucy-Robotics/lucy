@@ -23,6 +23,7 @@ interface LaunchToolbarProps {
         available: string[];
         switchingTo: string | null;
         select: (backend: string) => void;
+        manage: () => void;
     } | null;
     children?: ReactNode;
 }
@@ -47,6 +48,7 @@ export function LaunchToolbar({ robotSwitchBlocked, alerts, legacy, backend, chi
                     switchingTo={backend.switchingTo}
                     blockedReason={robotSwitchBlocked}
                     onSelect={backend.select}
+                    onManage={backend.manage}
                 />
             ) : null}
             <div className="viewer-toolbar-alerts">{alerts}</div>

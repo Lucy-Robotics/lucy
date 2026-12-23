@@ -18,6 +18,7 @@ import { Typography, Space, Button, Alert, Spin, Grid, message } from 'antd';
 import {
     ReloadOutlined,
 } from '@ant-design/icons';
+import { ExtensionsIcon } from '../Components/ExtensionsIcon.tsx';
 
 import { JointStateHandler } from "../Services/ros/handlers/JointState.handler";
 import { JointMoveContext, createJointMoveStore } from '../hooks/useJointMove';
@@ -27,6 +28,7 @@ import { useRosConnection } from "../hooks/useRosConnection.hook";
 import { useModuleWindows } from '../features/panelModules.ts';
 import { useCloseOnRosDisconnect } from '../hooks/useCloseOnRosDisconnect.ts';
 import { useRobotSelection } from '../hooks/useRobotSelection.ts';
+import { useLucyModules } from '../hooks/useLucyModules.ts';
 import { useStackStatus } from '../hooks/useStackStatus.ts';
 import { usePublishTargetPose } from '../hooks/usePublishTargetPose.ts';
 import { useActiveHardwareRos } from '../contexts/ActiveHardwareRosContext';
@@ -74,7 +76,8 @@ import { JoystickOutlined } from '../Components/ControlPage/JoystickIcon.tsx';
 import { ControlToggleButton } from '../Components/ControlPage/ControlToggleButton.tsx';
 import { LaunchToolbar } from '../Components/ControlPage/LaunchToolbar.tsx';
 import { switchBlockedReason } from '../Utils/robotSwitchRules.ts';
-import { ManageRobotsModal } from '../Components/ControlPage/ManageRobotsModal.tsx';
+import { ManageModulesModal } from '../Components/ControlPage/ManageModulesModal.tsx';
+import { addonModules, backendModules, robotModules } from '../Utils/manageModules.ts';
 import { StackProgress } from '../Components/ControlPage/StackProgress.tsx';
 import { useMeasuredHeight } from '../hooks/useMeasuredHeight';
 import { ANGLE_NOISE_RAD, withinNoise } from '../Utils/servoNoise.ts';
@@ -164,7 +167,8 @@ export const RobotControlPanel: React.FC = () => {
     const { isConnected, isConnecting } = useRosConnection();
     const stackStatus = useStackStatus(isConnected);
     const { robots, switchingTo, switchingBackend, switchTimedOut, selectRobot, selectBackend, dismissSwitch } = useRobotSelection(isConnected, stackStatus);
-    const [managingRobots, setManagingRobots] = useState<boolean>(false);
+    const lucyModules = useLucyModules(isConnected);
+    const [managing, setManaging] = useState<'robot' | 'addon' | 'backend' | null>(null);
 
     const {
         controllerConfigsFromActive,
@@ -741,7 +745,7 @@ export const RobotControlPanel: React.FC = () => {
                 alerts={hudAlerts}
                 robotSwitchBlocked={robotSwitchBlocked}
                 legacy={serverRobotPackage
-                    ? { robotPackage: serverRobotPackage, robots, switchingTo, select: (robotPackage) => { if (!robotSwitchBlocked) selectRobot(robotPackage); }, manage: () => setManagingRobots(true) }
+                    ? { robotPackage: serverRobotPackage, robots, switchingTo, select: (robotPackage) => { if (!robotSwitchBlocked) selectRobot(robotPackage); }, manage: () => setManaging('robot') }
                     : null}
                 backend={stackStatus?.backend && stackStatus.backends
                     ? {
@@ -749,6 +753,7 @@ export const RobotControlPanel: React.FC = () => {
                         available: stackStatus.backends,
                         switchingTo: switchingBackend,
                         select: (backend) => { if (!robotSwitchBlocked) selectBackend(backend); },
+                        manage: () => setManaging('backend'),
                     }
                     : null}
             >
@@ -765,7 +770,7 @@ export const RobotControlPanel: React.FC = () => {
         </div>
     );
 
-    const windowsLabel = windows.map(({ railItem }) => railItem.caption.toLowerCase()).join(' & ');
+    const windowsLabel = windows.map(({ railItem }) => (railItem.caption ?? railItem.label).toLowerCase()).join(' & ');
     const railGroups: RailGroup[] = [
         {
             key: 'pose',
@@ -787,6 +792,14 @@ export const RobotControlPanel: React.FC = () => {
             key: 'windows',
             label: windowsLabel.charAt(0).toUpperCase() + windowsLabel.slice(1),
             items: windows.map(({ railItem }) => railItem),
+        },
+        {
+            key: 'addons',
+            label: 'Addons',
+            pinEnd: true,
+            items: lucyModules
+                ? [{ key: 'addons', icon: <ExtensionsIcon />, label: 'Manage addons', onClick: () => setManaging('addon') }]
+                : [],
         },
     ].filter(({ items }) => items.length > 0);
 
@@ -913,7 +926,12 @@ export const RobotControlPanel: React.FC = () => {
                 }}
             />
 
-            {managingRobots && robots && <ManageRobotsModal robots={robots} onClose={() => setManagingRobots(false)} />}
+
+            {managing === 'robot' && robots && <ManageModulesModal {...robotModules(robots)} onClose={() => setManaging(null)} />}
+            {managing === 'addon' && lucyModules && <ManageModulesModal {...addonModules(lucyModules)} onClose={() => setManaging(null)} />}
+            {managing === 'backend' && lucyModules && stackStatus?.backend && stackStatus.backends && (
+                <ManageModulesModal {...backendModules(lucyModules, stackStatus.backend, stackStatus.backends)} onClose={() => setManaging(null)} />
+            )}
 
             <MovableModal
                 modalName="TAKE CONTROL FROM ANOTHER CLIENT?"

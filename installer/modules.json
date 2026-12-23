@@ -138,6 +138,12 @@
           },
           {
             "control": false,
+            "name": "/lucy/modules",
+            "type": "std_msgs/msg/String",
+            "access": "subscribe"
+          },
+          {
+            "control": false,
             "name": "/lucy/select_robot",
             "type": "std_msgs/msg/String",
             "access": "publish"
