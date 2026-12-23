@@ -149,7 +149,9 @@ Jobs (a start waiting for its dependencies) are kept apart from the unit states,
 The daemon itself only has `loading`, `running` and `shutting down`.
 
 On Unix every service runs in its own process group: stop sends `SIGTERM` to the group, then
-`SIGKILL` after `stop_timeout`. On Windows each service gets a Job Object, terminated as a whole.
+`SIGKILL` after `stop_timeout`. On Windows each service gets a Job Object: stop sends
+`CTRL_BREAK`, then the whole job is terminated once the service exits or `stop_timeout` elapses.
+A bare program name such as `yarn` is looked up with `PATHEXT` there, so `yarn.cmd` runs.
 Output goes to `.lucy/run/logs/<unit>.log`; `get` returns the last lines.
 
 ## Protocol
@@ -242,4 +244,6 @@ robot by themselves when they start; open them again after switching robots. Wit
   nodes of one instance never share a segment, and `.lucy/run` is on disk, not tmpfs. Without `LUCY_SHM_DIR` (launcher,
   `lucy_bringup`) the POSIX name `/<node>.domain<ROS_DOMAIN_ID>` is unchanged.
 - A restart of `emulator.control@` does not run `emulator.controllers@` again: restart `emulator.stack@` instead.
-- The Windows build is compiled and linted, not run yet.
+- Windows runs the `emulator` backend only: `.github/scripts/ci_lucyd_smoke.py` starts
+  `lucy.emulator@so_arm101_urdf` in the full E2E and checks that `shutdown` leaves no process.
+  After a crash, the instances are relaunched only within the same Windows logon session.
