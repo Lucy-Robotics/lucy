@@ -32,6 +32,9 @@ enum Action {
     },
     Start {
         unit: String,
+        /// Instance argument (`%a` in the template), e.g. the robot module id.
+        #[arg(long)]
+        arg: Option<String>,
         #[arg(long)]
         wait: bool,
     },
@@ -89,11 +92,14 @@ async fn main() -> Result<()> {
                 print::tree(&root);
             }
         }
-        Action::Start { unit, wait } => {
+        Action::Start { unit, arg, wait } => {
             run_job(
                 &client,
                 &mut events,
-                Command::Start { unit: unit.clone() },
+                Command::Start {
+                    unit: unit.clone(),
+                    arg,
+                },
                 wait.then_some((unit, ActiveState::Active)),
             )
             .await?

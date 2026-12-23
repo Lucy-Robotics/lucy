@@ -162,6 +162,11 @@ ros-jazzy-xacro = "*"
 ros-jazzy-joint-state-publisher = "*"
 pyyaml = "*"
 jinja2 = "*"
+# Multi-robot (plan-multi-robot.md, phase 0.1): per-instance rmw_zenoh router.
+# Installed but NOT the default RMW: lucyd units select it per instance via env
+# RMW_IMPLEMENTATION=rmw_zenoh_cpp. Pinned to the latest robostack-jazzy build (0.2.13,
+# linux-64/linux-aarch64/osx-64/osx-arm64/win-64); ships the rmw_zenohd router binary.
+ros-jazzy-rmw-zenoh-cpp = "0.2.13"
 
 # RealSense is not a Pixi dependency. Build it locally when needed:
 #   ./installer/build_local_realsense.sh  (or LUCY_BUILD_REALSENSE=1 python3 install.py)
@@ -220,8 +225,10 @@ libgl-devel = "*"
 python = ">=3.10"             # for setup/flash scripts
 pyserial = "*"                # serial port detection and communication
 pkg-config = "*"
-# No boost-cpp here (conflicts with RoboStack libboost).
 
+# Multi-robot hardware target: one instance per robot, isolated by its own zenoh
+# router (core.zenohd@%i) and its own SHM segment (LUCY_SHM=/%i, see phase 3).
+# Additive: the launcher keeps its own bringup path.
 [feature.hardware.tasks]
 # Zero-touch: installs rustup+elf2uf2 into $CONDA_PREFIX/{cargo,rustup}.
 # firmware_cargo_env.py points cargo/rustc at that layout (multi-platform).

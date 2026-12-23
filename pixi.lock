@@ -177,6 +177,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/linux-64/libxml2-16-2.15.4-hf3af7cc_1.conda
       - conda: https://prefix.dev/conda-forge/linux-64/libxml2-2.15.4-h7df9aa5_1.conda
       - conda: https://prefix.dev/conda-forge/linux-64/libxslt-1.1.45-h8e12856_1.conda
+      - conda: https://prefix.dev/conda-forge/linux-64/libzenohc-1.10.2-h7ca0754_0.conda
       - conda: https://prefix.dev/conda-forge/linux-64/libzlib-1.3.2-h25fd6f3_3.conda
       - conda: https://prefix.dev/conda-forge/linux-64/llvm-openmp-23.1.7-h7148c6a_0.conda
       - conda: https://prefix.dev/conda-forge/linux-64/lttng-ust-2.13.9-hf5eda4c_0.conda
@@ -232,6 +233,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/linux-64/xorg-xorgproto-2025.1-h280c20c_1.conda
       - conda: https://prefix.dev/conda-forge/linux-64/yaml-0.2.5-hebe6cf0_3.conda
       - conda: https://prefix.dev/conda-forge/linux-64/yaml-cpp-0.8.0-h54a6638_1.conda
+      - conda: https://prefix.dev/conda-forge/linux-64/zenoh-rust-abi-1.10.2.1.97.1-py311hcf3f0e6_1.conda
       - conda: https://prefix.dev/conda-forge/linux-64/zstd-1.5.7-hb78ec9c_7.conda
       - conda: https://prefix.dev/conda-forge/noarch/_python_abi3_support-1.0-hd8ed1ab_3.conda
       - conda: https://prefix.dev/conda-forge/noarch/adwaita-icon-theme-49.0-unix_0.conda
@@ -328,6 +330,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-joint-state-publisher-2.4.3-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-joint-trajectory-controller-4.43.1-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-rclpy-7.1.13-hb0f4dca_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-rmw-zenoh-cpp-0.2.13-hb0f4dca_33.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-robot-state-publisher-3.3.4-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-ros-core-0.11.0-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-ros-gz-interfaces-1.0.25-hb0f4dca_31.conda
@@ -465,6 +468,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-rmw-fastrtps-shared-cpp-8.4.5-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-rmw-implementation-2.15.7-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-rmw-implementation-cmake-7.3.4-np2py314h53a0733_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-rmw-zenoh-cpp-0.2.13-np2py314h1179416_33.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-robot-state-publisher-3.3.4-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-ros-core-0.11.0-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-ros-environment-4.2.1-np2py314h53a0733_31.conda
@@ -552,6 +556,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-urdfdom-headers-3.0-py314h02e3bbf_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-visualization-msgs-5.3.8-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-xacro-2.1.1-np2py314h53a0733_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-zenoh-cpp-vendor-0.2.13-np2py314h1179416_33.conda
       linux-aarch64:
       - conda: https://prefix.dev/conda-forge/linux-aarch64/_openmp_mutex-4.5-8_kmp_llvm.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/at-spi2-atk-2.38.0-h1f2db35_3.tar.bz2
@@ -694,6 +699,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/linux-aarch64/libxml2-16-2.15.4-h2e5089f_1.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/libxml2-2.15.4-h92b9305_1.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/libxslt-1.1.45-h22b76d0_1.conda
+      - conda: https://prefix.dev/conda-forge/linux-aarch64/libzenohc-1.10.2-h5180570_0.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/libzlib-1.3.2-hdc9db2a_3.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/llvm-openmp-23.1.7-hde6636f_0.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/lttng-ust-2.13.9-h8d236e2_0.conda
@@ -749,6 +755,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/linux-aarch64/xorg-xorgproto-2025.1-h80f16a2_1.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/yaml-0.2.5-h29ee22c_3.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/yaml-cpp-0.8.0-h7ac5ae9_1.conda
+      - conda: https://prefix.dev/conda-forge/linux-aarch64/zenoh-rust-abi-1.10.2.1.97.1-py311hb6f9d40_1.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/zstd-1.5.7-h9d15635_7.conda
       - conda: https://prefix.dev/conda-forge/noarch/_python_abi3_support-1.0-hd8ed1ab_3.conda
       - conda: https://prefix.dev/conda-forge/noarch/adwaita-icon-theme-49.0-unix_0.conda
@@ -845,6 +852,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-joint-state-publisher-2.4.3-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-joint-trajectory-controller-4.43.1-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-rclpy-7.1.13-he8cfe8b_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-rmw-zenoh-cpp-0.2.13-he8cfe8b_33.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-robot-state-publisher-3.3.4-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-ros-core-0.11.0-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-ros-gz-interfaces-1.0.25-he8cfe8b_31.conda
@@ -982,6 +990,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-rmw-fastrtps-shared-cpp-8.4.5-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-rmw-implementation-2.15.7-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-rmw-implementation-cmake-7.3.4-np2py314h36e155a_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-rmw-zenoh-cpp-0.2.13-np2py314h0fbd2fa_33.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-robot-state-publisher-3.3.4-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-ros-core-0.11.0-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-ros-environment-4.2.1-np2py314h36e155a_31.conda
@@ -1069,6 +1078,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-urdfdom-headers-3.0-py314he64b795_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-visualization-msgs-5.3.8-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-xacro-2.1.1-np2py314h36e155a_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-zenoh-cpp-vendor-0.2.13-np2py314h0fbd2fa_33.conda
       osx-64-macos-14-0:
       - conda: https://prefix.dev/conda-forge/noarch/_python_abi3_support-1.0-hd8ed1ab_3.conda
       - conda: https://prefix.dev/conda-forge/noarch/adwaita-icon-theme-51.0-unix_0.conda
@@ -1288,6 +1298,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/osx-64/libxml2-16-2.15.4-h8376fb4_1.conda
       - conda: https://prefix.dev/conda-forge/osx-64/libxml2-2.15.4-hb56241c_1.conda
       - conda: https://prefix.dev/conda-forge/osx-64/libxslt-1.1.45-h31ee24d_1.conda
+      - conda: https://prefix.dev/conda-forge/osx-64/libzenohc-1.10.2-h5ee3ee0_0.conda
       - conda: https://prefix.dev/conda-forge/osx-64/libzlib-1.3.2-hbb4bfdb_3.conda
       - conda: https://prefix.dev/conda-forge/osx-64/lld-23.1.6-he8cbeb5_0.conda
       - conda: https://prefix.dev/conda-forge/osx-64/llvm-openmp-23.1.6-h8c1e6b9_0.conda
@@ -1325,6 +1336,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/osx-64/urdfdom_headers-3.0.1-h41675c4_2.conda
       - conda: https://prefix.dev/conda-forge/osx-64/yaml-0.2.7-h5a9b756_0.conda
       - conda: https://prefix.dev/conda-forge/osx-64/yaml-cpp-0.8.0-h2fb4741_1.conda
+      - conda: https://prefix.dev/conda-forge/osx-64/zenoh-rust-abi-1.10.2.1.97.1-py311hcdf262f_1.conda
       - conda: https://prefix.dev/conda-forge/osx-64/zstd-1.5.7-hbc1a06c_7.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-backward-ros-1.0.8-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-forward-command-controller-4.43.1-h0dc7051_31.conda
@@ -1333,6 +1345,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-joint-trajectory-controller-4.43.1-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-rclpy-7.1.13-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-rmw-cyclonedds-cpp-2.2.4-h0dc7051_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-rmw-zenoh-cpp-0.2.13-h0dc7051_33.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-robot-state-publisher-3.3.4-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-ros-core-0.11.0-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-ros-gz-interfaces-1.0.25-h0dc7051_31.conda
@@ -1470,6 +1483,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-rmw-fastrtps-shared-cpp-8.4.5-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-rmw-implementation-2.15.7-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-rmw-implementation-cmake-7.3.4-np2py314h811b0f3_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-rmw-zenoh-cpp-0.2.13-np2py314h96b0ea4_33.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-robot-state-publisher-3.3.4-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-ros-core-0.11.0-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-ros-environment-4.2.1-np2py314h811b0f3_31.conda
@@ -1557,6 +1571,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-urdfdom-headers-3.0-py314h7e31d64_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-visualization-msgs-5.3.8-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-xacro-2.1.1-np2py314h811b0f3_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-zenoh-cpp-vendor-0.2.13-np2py314h96b0ea4_33.conda
       osx-arm64-macos-14-0:
       - conda: https://prefix.dev/conda-forge/noarch/_python_abi3_support-1.0-hd8ed1ab_3.conda
       - conda: https://prefix.dev/conda-forge/noarch/adwaita-icon-theme-51.0-unix_0.conda
@@ -1776,6 +1791,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/osx-arm64/libxml2-16-2.15.4-heb56d2d_1.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/libxml2-2.15.4-h550178d_1.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/libxslt-1.1.45-haaf9281_1.conda
+      - conda: https://prefix.dev/conda-forge/osx-arm64/libzenohc-1.10.2-ha16e30c_0.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/libzlib-1.3.2-h8088a28_3.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/lld-23.1.6-h98a3de6_0.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/llvm-openmp-23.1.6-hdb3d66b_0.conda
@@ -1813,6 +1829,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/osx-arm64/urdfdom_headers-3.0.1-hfbe1efa_1.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/yaml-0.2.7-h4c53d1a_0.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/yaml-cpp-0.8.0-h784d473_1.conda
+      - conda: https://prefix.dev/conda-forge/osx-arm64/zenoh-rust-abi-1.10.2.1.97.1-py311he76190b_1.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/zstd-1.5.7-hf451053_7.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-backward-ros-1.0.8-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-forward-command-controller-4.43.1-h60d57d3_31.conda
@@ -1821,6 +1838,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-joint-trajectory-controller-4.43.1-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-rclpy-7.1.13-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-rmw-cyclonedds-cpp-2.2.4-h60d57d3_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-rmw-zenoh-cpp-0.2.13-h60d57d3_33.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-robot-state-publisher-3.3.4-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-ros-core-0.11.0-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-ros-gz-interfaces-1.0.25-h60d57d3_31.conda
@@ -1958,6 +1976,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-rmw-fastrtps-shared-cpp-8.4.5-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-rmw-implementation-2.15.7-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-rmw-implementation-cmake-7.3.4-np2py314h40712d6_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-rmw-zenoh-cpp-0.2.13-np2py314hea89dfa_33.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-robot-state-publisher-3.3.4-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-ros-core-0.11.0-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-ros-environment-4.2.1-np2py314h40712d6_31.conda
@@ -2045,6 +2064,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-urdfdom-headers-3.0-py314hfdee681_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-visualization-msgs-5.3.8-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-xacro-2.1.1-np2py314h40712d6_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-zenoh-cpp-vendor-0.2.13-np2py314hea89dfa_33.conda
       win-64:
       - conda: https://prefix.dev/conda-forge/noarch/_python_abi3_support-1.0-hd8ed1ab_3.conda
       - conda: https://prefix.dev/conda-forge/noarch/argcomplete-3.7.2-pyhcf101f3_0.conda
@@ -2216,6 +2236,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/win-64/libxml2-16-2.15.4-h3cfd58e_1.conda
       - conda: https://prefix.dev/conda-forge/win-64/libxml2-2.15.4-he095d88_1.conda
       - conda: https://prefix.dev/conda-forge/win-64/libxslt-1.1.45-ha5384fd_1.conda
+      - conda: https://prefix.dev/conda-forge/win-64/libzenohc-1.10.2-h7a25a18_0.conda
       - conda: https://prefix.dev/conda-forge/win-64/libzlib-1.3.2-hfd05255_3.conda
       - conda: https://prefix.dev/conda-forge/win-64/llvm-openmp-23.1.7-ha52be66_0.conda
       - conda: https://prefix.dev/conda-forge/win-64/lxml-6.1.3-py314ha62c412_2.conda
@@ -2262,6 +2283,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/win-64/xorg-libxt-1.3.1-hfa92662_1.conda
       - conda: https://prefix.dev/conda-forge/win-64/yaml-0.2.5-h6a83c73_3.conda
       - conda: https://prefix.dev/conda-forge/win-64/yaml-cpp-0.8.0-h5112557_1.conda
+      - conda: https://prefix.dev/conda-forge/win-64/zenoh-rust-abi-1.10.2.1.97.1-py311h2ce373e_0.conda
       - conda: https://prefix.dev/conda-forge/win-64/zstd-1.5.7-h534d264_7.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-backward-ros-1.0.8-h9490d1a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-forward-command-controller-4.43.1-h9490d1a_31.conda
@@ -2269,6 +2291,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-joint-state-publisher-2.4.3-h9490d1a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-joint-trajectory-controller-4.43.1-h9490d1a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-rclpy-7.1.13-h9490d1a_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-rmw-zenoh-cpp-0.2.13-h9490d1a_33.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-robot-state-publisher-3.3.4-h9490d1a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-ros-core-0.11.0-h9490d1a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-ros-gz-interfaces-1.0.25-h9490d1a_31.conda
@@ -2406,6 +2429,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-rmw-fastrtps-shared-cpp-8.4.5-np2py314hf807026_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-rmw-implementation-2.15.7-np2py314hf807026_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-rmw-implementation-cmake-7.3.4-np2py314hf807026_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-rmw-zenoh-cpp-0.2.13-np2py314hcd79cd3_33.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-robot-state-publisher-3.3.4-np2py314hf807026_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-ros-core-0.11.0-np2py314hf807026_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-ros-environment-4.2.1-np2py314hf807026_31.conda
@@ -2493,6 +2517,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-urdfdom-headers-3.0-py314hdeddbba_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-visualization-msgs-5.3.8-np2py314hf807026_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-xacro-2.1.1-np2py314hf807026_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-zenoh-cpp-vendor-0.2.13-np2py314hcd79cd3_33.conda
   full:
     channels:
     - url: https://prefix.dev/robostack-jazzy/
@@ -2818,6 +2843,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/linux-64/libxml2-2.15.4-h7df9aa5_1.conda
       - conda: https://prefix.dev/conda-forge/linux-64/libxml2-devel-2.15.4-h7df9aa5_1.conda
       - conda: https://prefix.dev/conda-forge/linux-64/libxslt-1.1.45-h8e12856_1.conda
+      - conda: https://prefix.dev/conda-forge/linux-64/libzenohc-1.10.2-h7ca0754_0.conda
       - conda: https://prefix.dev/conda-forge/linux-64/libzip-1.12.1-h6008cf6_0.conda
       - conda: https://prefix.dev/conda-forge/linux-64/libzlib-1.3.2-h25fd6f3_3.conda
       - conda: https://prefix.dev/conda-forge/linux-64/llvm-openmp-23.1.7-h7148c6a_0.conda
@@ -2956,6 +2982,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/linux-64/xtl-0.7.7-h00ab1b0_0.conda
       - conda: https://prefix.dev/conda-forge/linux-64/yaml-0.2.5-hebe6cf0_3.conda
       - conda: https://prefix.dev/conda-forge/linux-64/yaml-cpp-0.8.0-h54a6638_1.conda
+      - conda: https://prefix.dev/conda-forge/linux-64/zenoh-rust-abi-1.10.2.1.97.1-py311hcf3f0e6_1.conda
       - conda: https://prefix.dev/conda-forge/linux-64/zeromq-4.3.5-h09e67af_11.conda
       - conda: https://prefix.dev/conda-forge/linux-64/zlib-1.3.2-h25fd6f3_3.conda
       - conda: https://prefix.dev/conda-forge/linux-64/zlib-ng-2.3.3-hce19668_1.conda
@@ -3078,6 +3105,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-nav2-regulated-pure-pursuit-controller-1.3.14-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-nav2-smac-planner-1.3.14-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-rclpy-7.1.13-hb0f4dca_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-rmw-zenoh-cpp-0.2.13-hb0f4dca_33.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-robot-state-publisher-3.3.4-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-ros-core-0.11.0-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-ros-gz-1.0.25-hb0f4dca_31.conda
@@ -3327,6 +3355,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-rmw-fastrtps-shared-cpp-8.4.5-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-rmw-implementation-2.15.7-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-rmw-implementation-cmake-7.3.4-np2py314h53a0733_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-rmw-zenoh-cpp-0.2.13-np2py314h1179416_33.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-robot-localization-3.8.4-np2py314hece9a58_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-robot-state-publisher-3.3.4-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-ros-core-0.11.0-np2py314h53a0733_31.conda
@@ -3473,6 +3502,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-visualization-msgs-5.3.8-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-xacro-2.1.1-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-yaml-cpp-vendor-9.0.1-np2py314h53a0733_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-zenoh-cpp-vendor-0.2.13-np2py314h1179416_33.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-zstd-image-transport-4.0.7-np2py314h050b131_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-zstd-vendor-0.26.11-np2py314hb9510b1_31.conda
       linux-aarch64:
@@ -3787,6 +3817,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/linux-aarch64/libxml2-2.15.4-h92b9305_1.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/libxml2-devel-2.15.4-h92b9305_1.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/libxslt-1.1.45-h22b76d0_1.conda
+      - conda: https://prefix.dev/conda-forge/linux-aarch64/libzenohc-1.10.2-h5180570_0.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/libzip-1.12.1-h139036c_0.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/libzlib-1.3.2-hdc9db2a_3.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/llvm-openmp-23.1.7-hde6636f_0.conda
@@ -3923,6 +3954,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/linux-aarch64/xtl-0.7.7-h2a328a1_0.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/yaml-0.2.5-h29ee22c_3.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/yaml-cpp-0.8.0-h7ac5ae9_1.conda
+      - conda: https://prefix.dev/conda-forge/linux-aarch64/zenoh-rust-abi-1.10.2.1.97.1-py311hb6f9d40_1.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/zeromq-4.3.5-hec9560f_11.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/zlib-1.3.2-hdc9db2a_3.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/zlib-ng-2.3.3-h1024f78_1.conda
@@ -4044,6 +4076,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-nav2-regulated-pure-pursuit-controller-1.3.14-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-nav2-smac-planner-1.3.14-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-rclpy-7.1.13-he8cfe8b_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-rmw-zenoh-cpp-0.2.13-he8cfe8b_33.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-robot-state-publisher-3.3.4-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-ros-core-0.11.0-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-ros-gz-1.0.25-he8cfe8b_31.conda
@@ -4293,6 +4326,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-rmw-fastrtps-shared-cpp-8.4.5-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-rmw-implementation-2.15.7-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-rmw-implementation-cmake-7.3.4-np2py314h36e155a_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-rmw-zenoh-cpp-0.2.13-np2py314h0fbd2fa_33.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-robot-localization-3.8.4-np2py314h642dfdb_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-robot-state-publisher-3.3.4-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-ros-core-0.11.0-np2py314h36e155a_31.conda
@@ -4439,6 +4473,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-visualization-msgs-5.3.8-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-xacro-2.1.1-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-yaml-cpp-vendor-9.0.1-np2py314h36e155a_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-zenoh-cpp-vendor-0.2.13-np2py314h0fbd2fa_33.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-zstd-image-transport-4.0.7-np2py314hb992aa0_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-zstd-vendor-0.26.11-np2py314hd8c9c4b_31.conda
       osx-64-macos-14-0:
@@ -4810,6 +4845,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/osx-64/libxml2-2.15.4-hb56241c_1.conda
       - conda: https://prefix.dev/conda-forge/osx-64/libxml2-devel-2.15.4-hb56241c_1.conda
       - conda: https://prefix.dev/conda-forge/osx-64/libxslt-1.1.45-h31ee24d_1.conda
+      - conda: https://prefix.dev/conda-forge/osx-64/libzenohc-1.10.2-h5ee3ee0_0.conda
       - conda: https://prefix.dev/conda-forge/osx-64/libzip-1.12.1-h99362d9_0.conda
       - conda: https://prefix.dev/conda-forge/osx-64/libzlib-1.3.2-hbb4bfdb_3.conda
       - conda: https://prefix.dev/conda-forge/osx-64/lld-23.1.6-he8cbeb5_0.conda
@@ -4931,6 +4967,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/osx-64/xtl-0.7.7-h7728843_0.conda
       - conda: https://prefix.dev/conda-forge/osx-64/yaml-0.2.7-h5a9b756_0.conda
       - conda: https://prefix.dev/conda-forge/osx-64/yaml-cpp-0.8.0-h2fb4741_1.conda
+      - conda: https://prefix.dev/conda-forge/osx-64/zenoh-rust-abi-1.10.2.1.97.1-py311hcdf262f_1.conda
       - conda: https://prefix.dev/conda-forge/osx-64/zeromq-4.3.5-h5dbc3f3_12.conda
       - conda: https://prefix.dev/conda-forge/osx-64/zlib-1.3.2-hbb4bfdb_3.conda
       - conda: https://prefix.dev/conda-forge/osx-64/zlib-ng-2.3.3-h646e873_1.conda
@@ -4951,6 +4988,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-nav2-smac-planner-1.3.14-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-rclpy-7.1.13-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-rmw-cyclonedds-cpp-2.2.4-h0dc7051_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-rmw-zenoh-cpp-0.2.13-h0dc7051_33.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-robot-state-publisher-3.3.4-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-ros-core-0.11.0-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-ros-gz-1.0.25-h0dc7051_31.conda
@@ -5182,6 +5220,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-rmw-fastrtps-shared-cpp-8.4.5-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-rmw-implementation-2.15.7-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-rmw-implementation-cmake-7.3.4-np2py314h811b0f3_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-rmw-zenoh-cpp-0.2.13-np2py314h96b0ea4_33.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-robot-localization-3.8.4-np2py314h0455251_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-robot-state-publisher-3.3.4-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-ros-core-0.11.0-np2py314h811b0f3_31.conda
@@ -5325,6 +5364,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-visualization-msgs-5.3.8-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-xacro-2.1.1-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-yaml-cpp-vendor-9.0.1-np2py314h811b0f3_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-zenoh-cpp-vendor-0.2.13-np2py314h96b0ea4_33.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-zstd-image-transport-4.0.7-np2py314h7cc6269_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-zstd-vendor-0.26.11-np2py314h75d3f21_31.conda
       osx-arm64-macos-14-0:
@@ -5708,6 +5748,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/osx-arm64/libxml2-2.15.4-h550178d_1.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/libxml2-devel-2.15.4-h550178d_1.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/libxslt-1.1.45-haaf9281_1.conda
+      - conda: https://prefix.dev/conda-forge/osx-arm64/libzenohc-1.10.2-ha16e30c_0.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/libzip-1.12.1-hcd2b5ac_0.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/libzlib-1.3.2-h8088a28_3.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/lld-23.1.6-h98a3de6_0.conda
@@ -5829,6 +5870,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/osx-arm64/xtl-0.7.7-h2ffa867_0.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/yaml-0.2.7-h4c53d1a_0.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/yaml-cpp-0.8.0-h784d473_1.conda
+      - conda: https://prefix.dev/conda-forge/osx-arm64/zenoh-rust-abi-1.10.2.1.97.1-py311he76190b_1.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/zeromq-4.3.5-h6eb0046_12.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/zlib-1.3.2-h8088a28_3.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/zlib-ng-2.3.3-h31dac16_1.conda
@@ -5849,6 +5891,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-nav2-smac-planner-1.3.14-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-rclpy-7.1.13-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-rmw-cyclonedds-cpp-2.2.4-h60d57d3_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-rmw-zenoh-cpp-0.2.13-h60d57d3_33.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-robot-state-publisher-3.3.4-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-ros-core-0.11.0-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-ros-gz-1.0.25-h60d57d3_31.conda
@@ -6080,6 +6123,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-rmw-fastrtps-shared-cpp-8.4.5-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-rmw-implementation-2.15.7-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-rmw-implementation-cmake-7.3.4-np2py314h40712d6_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-rmw-zenoh-cpp-0.2.13-np2py314hea89dfa_33.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-robot-localization-3.8.4-np2py314h91e2897_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-robot-state-publisher-3.3.4-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-ros-core-0.11.0-np2py314h40712d6_31.conda
@@ -6223,6 +6267,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-visualization-msgs-5.3.8-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-xacro-2.1.1-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-yaml-cpp-vendor-9.0.1-np2py314h40712d6_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-zenoh-cpp-vendor-0.2.13-np2py314hea89dfa_33.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-zstd-image-transport-4.0.7-np2py314hd86628b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-zstd-vendor-0.26.11-np2py314h2519e87_31.conda
       win-64:
@@ -6558,6 +6603,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/win-64/libxml2-2.15.4-he095d88_1.conda
       - conda: https://prefix.dev/conda-forge/win-64/libxml2-devel-2.15.4-he095d88_1.conda
       - conda: https://prefix.dev/conda-forge/win-64/libxslt-1.1.45-ha5384fd_1.conda
+      - conda: https://prefix.dev/conda-forge/win-64/libzenohc-1.10.2-h7a25a18_0.conda
       - conda: https://prefix.dev/conda-forge/win-64/libzip-1.12.1-h0ac0a2c_0.conda
       - conda: https://prefix.dev/conda-forge/win-64/libzlib-1.3.2-hfd05255_3.conda
       - conda: https://prefix.dev/conda-forge/win-64/llvm-openmp-23.1.7-ha52be66_0.conda
@@ -6670,6 +6716,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/win-64/xtl-0.7.7-h181d51b_0.conda
       - conda: https://prefix.dev/conda-forge/win-64/yaml-0.2.5-h6a83c73_3.conda
       - conda: https://prefix.dev/conda-forge/win-64/yaml-cpp-0.8.0-h5112557_1.conda
+      - conda: https://prefix.dev/conda-forge/win-64/zenoh-rust-abi-1.10.2.1.97.1-py311h2ce373e_0.conda
       - conda: https://prefix.dev/conda-forge/win-64/zeromq-4.3.5-h3a581c9_11.conda
       - conda: https://prefix.dev/conda-forge/win-64/zlib-1.3.2-hfd05255_3.conda
       - conda: https://prefix.dev/conda-forge/win-64/zlib-ng-2.3.3-h0261ad2_1.conda
@@ -6689,6 +6736,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-nav2-regulated-pure-pursuit-controller-1.3.14-h9490d1a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-nav2-smac-planner-1.3.14-h9490d1a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-rclpy-7.1.13-h9490d1a_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-rmw-zenoh-cpp-0.2.13-h9490d1a_33.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-robot-state-publisher-3.3.4-h9490d1a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-ros-core-0.11.0-h9490d1a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-ros-gz-1.0.25-h9490d1a_31.conda
@@ -6920,6 +6968,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-rmw-fastrtps-shared-cpp-8.4.5-np2py314hf807026_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-rmw-implementation-2.15.7-np2py314hf807026_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-rmw-implementation-cmake-7.3.4-np2py314hf807026_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-rmw-zenoh-cpp-0.2.13-np2py314hcd79cd3_33.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-robot-localization-3.8.4-np2py314h63b22af_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-robot-state-publisher-3.3.4-np2py314hf807026_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-ros-core-0.11.0-np2py314hf807026_31.conda
@@ -7063,6 +7112,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-visualization-msgs-5.3.8-np2py314hf807026_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-xacro-2.1.1-np2py314hf807026_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-yaml-cpp-vendor-9.0.1-np2py314hf807026_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-zenoh-cpp-vendor-0.2.13-np2py314hcd79cd3_33.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-zstd-image-transport-4.0.7-np2py314hcb3251c_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-zstd-vendor-0.26.11-np2py314h327c029_31.conda
   minimal:
@@ -7211,6 +7261,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/linux-64/libxml2-16-2.15.4-hf3af7cc_1.conda
       - conda: https://prefix.dev/conda-forge/linux-64/libxml2-2.15.4-h7df9aa5_1.conda
       - conda: https://prefix.dev/conda-forge/linux-64/libxslt-1.1.45-h8e12856_1.conda
+      - conda: https://prefix.dev/conda-forge/linux-64/libzenohc-1.10.2-h7ca0754_0.conda
       - conda: https://prefix.dev/conda-forge/linux-64/libzlib-1.3.2-h25fd6f3_3.conda
       - conda: https://prefix.dev/conda-forge/linux-64/llvm-openmp-23.1.7-h7148c6a_0.conda
       - conda: https://prefix.dev/conda-forge/linux-64/lttng-ust-2.13.9-hf5eda4c_0.conda
@@ -7266,6 +7317,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/linux-64/xorg-xorgproto-2025.1-h280c20c_1.conda
       - conda: https://prefix.dev/conda-forge/linux-64/yaml-0.2.5-hebe6cf0_3.conda
       - conda: https://prefix.dev/conda-forge/linux-64/yaml-cpp-0.8.0-h54a6638_1.conda
+      - conda: https://prefix.dev/conda-forge/linux-64/zenoh-rust-abi-1.10.2.1.97.1-py311hcf3f0e6_1.conda
       - conda: https://prefix.dev/conda-forge/linux-64/zstd-1.5.7-hb78ec9c_7.conda
       - conda: https://prefix.dev/conda-forge/noarch/_python_abi3_support-1.0-hd8ed1ab_3.conda
       - conda: https://prefix.dev/conda-forge/noarch/adwaita-icon-theme-49.0-unix_0.conda
@@ -7361,6 +7413,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-joint-state-publisher-2.4.3-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-joint-trajectory-controller-4.43.1-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-rclpy-7.1.13-hb0f4dca_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-rmw-zenoh-cpp-0.2.13-hb0f4dca_33.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-robot-state-publisher-3.3.4-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-ros-core-0.11.0-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-ros-gz-interfaces-1.0.25-hb0f4dca_31.conda
@@ -7498,6 +7551,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-rmw-fastrtps-shared-cpp-8.4.5-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-rmw-implementation-2.15.7-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-rmw-implementation-cmake-7.3.4-np2py314h53a0733_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-rmw-zenoh-cpp-0.2.13-np2py314h1179416_33.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-robot-state-publisher-3.3.4-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-ros-core-0.11.0-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-ros-environment-4.2.1-np2py314h53a0733_31.conda
@@ -7585,6 +7639,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-urdfdom-headers-3.0-py314h02e3bbf_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-visualization-msgs-5.3.8-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-xacro-2.1.1-np2py314h53a0733_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-zenoh-cpp-vendor-0.2.13-np2py314h1179416_33.conda
       linux-aarch64:
       - conda: https://prefix.dev/conda-forge/linux-aarch64/_openmp_mutex-4.5-8_kmp_llvm.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/at-spi2-atk-2.38.0-h1f2db35_3.tar.bz2
@@ -7725,6 +7780,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/linux-aarch64/libxml2-16-2.15.4-h2e5089f_1.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/libxml2-2.15.4-h92b9305_1.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/libxslt-1.1.45-h22b76d0_1.conda
+      - conda: https://prefix.dev/conda-forge/linux-aarch64/libzenohc-1.10.2-h5180570_0.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/libzlib-1.3.2-hdc9db2a_3.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/llvm-openmp-23.1.7-hde6636f_0.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/lttng-ust-2.13.9-h8d236e2_0.conda
@@ -7780,6 +7836,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/linux-aarch64/xorg-xorgproto-2025.1-h80f16a2_1.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/yaml-0.2.5-h29ee22c_3.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/yaml-cpp-0.8.0-h7ac5ae9_1.conda
+      - conda: https://prefix.dev/conda-forge/linux-aarch64/zenoh-rust-abi-1.10.2.1.97.1-py311hb6f9d40_1.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/zstd-1.5.7-h9d15635_7.conda
       - conda: https://prefix.dev/conda-forge/noarch/_python_abi3_support-1.0-hd8ed1ab_3.conda
       - conda: https://prefix.dev/conda-forge/noarch/adwaita-icon-theme-49.0-unix_0.conda
@@ -7875,6 +7932,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-joint-state-publisher-2.4.3-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-joint-trajectory-controller-4.43.1-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-rclpy-7.1.13-he8cfe8b_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-rmw-zenoh-cpp-0.2.13-he8cfe8b_33.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-robot-state-publisher-3.3.4-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-ros-core-0.11.0-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-ros-gz-interfaces-1.0.25-he8cfe8b_31.conda
@@ -8012,6 +8070,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-rmw-fastrtps-shared-cpp-8.4.5-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-rmw-implementation-2.15.7-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-rmw-implementation-cmake-7.3.4-np2py314h36e155a_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-rmw-zenoh-cpp-0.2.13-np2py314h0fbd2fa_33.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-robot-state-publisher-3.3.4-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-ros-core-0.11.0-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-ros-environment-4.2.1-np2py314h36e155a_31.conda
@@ -8099,6 +8158,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-urdfdom-headers-3.0-py314he64b795_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-visualization-msgs-5.3.8-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-xacro-2.1.1-np2py314h36e155a_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-zenoh-cpp-vendor-0.2.13-np2py314h0fbd2fa_33.conda
       osx-64-macos-14-0:
       - conda: https://prefix.dev/conda-forge/noarch/_python_abi3_support-1.0-hd8ed1ab_3.conda
       - conda: https://prefix.dev/conda-forge/noarch/adwaita-icon-theme-51.0-unix_0.conda
@@ -8317,6 +8377,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/osx-64/libxml2-16-2.15.4-h8376fb4_1.conda
       - conda: https://prefix.dev/conda-forge/osx-64/libxml2-2.15.4-hb56241c_1.conda
       - conda: https://prefix.dev/conda-forge/osx-64/libxslt-1.1.45-h31ee24d_1.conda
+      - conda: https://prefix.dev/conda-forge/osx-64/libzenohc-1.10.2-h5ee3ee0_0.conda
       - conda: https://prefix.dev/conda-forge/osx-64/libzlib-1.3.2-hbb4bfdb_3.conda
       - conda: https://prefix.dev/conda-forge/osx-64/lld-23.1.6-he8cbeb5_0.conda
       - conda: https://prefix.dev/conda-forge/osx-64/llvm-openmp-23.1.6-h8c1e6b9_0.conda
@@ -8354,6 +8415,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/osx-64/urdfdom_headers-3.0.1-h41675c4_2.conda
       - conda: https://prefix.dev/conda-forge/osx-64/yaml-0.2.7-h5a9b756_0.conda
       - conda: https://prefix.dev/conda-forge/osx-64/yaml-cpp-0.8.0-h2fb4741_1.conda
+      - conda: https://prefix.dev/conda-forge/osx-64/zenoh-rust-abi-1.10.2.1.97.1-py311hcdf262f_1.conda
       - conda: https://prefix.dev/conda-forge/osx-64/zstd-1.5.7-hbc1a06c_7.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-backward-ros-1.0.8-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-forward-command-controller-4.43.1-h0dc7051_31.conda
@@ -8362,6 +8424,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-joint-trajectory-controller-4.43.1-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-rclpy-7.1.13-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-rmw-cyclonedds-cpp-2.2.4-h0dc7051_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-rmw-zenoh-cpp-0.2.13-h0dc7051_33.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-robot-state-publisher-3.3.4-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-ros-core-0.11.0-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-ros-gz-interfaces-1.0.25-h0dc7051_31.conda
@@ -8499,6 +8562,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-rmw-fastrtps-shared-cpp-8.4.5-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-rmw-implementation-2.15.7-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-rmw-implementation-cmake-7.3.4-np2py314h811b0f3_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-rmw-zenoh-cpp-0.2.13-np2py314h96b0ea4_33.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-robot-state-publisher-3.3.4-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-ros-core-0.11.0-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-ros-environment-4.2.1-np2py314h811b0f3_31.conda
@@ -8586,6 +8650,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-urdfdom-headers-3.0-py314h7e31d64_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-visualization-msgs-5.3.8-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-xacro-2.1.1-np2py314h811b0f3_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-zenoh-cpp-vendor-0.2.13-np2py314h96b0ea4_33.conda
       osx-arm64-macos-14-0:
       - conda: https://prefix.dev/conda-forge/noarch/_python_abi3_support-1.0-hd8ed1ab_3.conda
       - conda: https://prefix.dev/conda-forge/noarch/adwaita-icon-theme-51.0-unix_0.conda
@@ -8804,6 +8869,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/osx-arm64/libxml2-16-2.15.4-heb56d2d_1.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/libxml2-2.15.4-h550178d_1.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/libxslt-1.1.45-haaf9281_1.conda
+      - conda: https://prefix.dev/conda-forge/osx-arm64/libzenohc-1.10.2-ha16e30c_0.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/libzlib-1.3.2-h8088a28_3.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/lld-23.1.6-h98a3de6_0.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/llvm-openmp-23.1.6-hdb3d66b_0.conda
@@ -8841,6 +8907,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/osx-arm64/urdfdom_headers-3.0.1-hfbe1efa_1.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/yaml-0.2.7-h4c53d1a_0.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/yaml-cpp-0.8.0-h784d473_1.conda
+      - conda: https://prefix.dev/conda-forge/osx-arm64/zenoh-rust-abi-1.10.2.1.97.1-py311he76190b_1.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/zstd-1.5.7-hf451053_7.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-backward-ros-1.0.8-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-forward-command-controller-4.43.1-h60d57d3_31.conda
@@ -8849,6 +8916,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-joint-trajectory-controller-4.43.1-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-rclpy-7.1.13-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-rmw-cyclonedds-cpp-2.2.4-h60d57d3_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-rmw-zenoh-cpp-0.2.13-h60d57d3_33.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-robot-state-publisher-3.3.4-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-ros-core-0.11.0-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-ros-gz-interfaces-1.0.25-h60d57d3_31.conda
@@ -8986,6 +9054,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-rmw-fastrtps-shared-cpp-8.4.5-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-rmw-implementation-2.15.7-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-rmw-implementation-cmake-7.3.4-np2py314h40712d6_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-rmw-zenoh-cpp-0.2.13-np2py314hea89dfa_33.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-robot-state-publisher-3.3.4-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-ros-core-0.11.0-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-ros-environment-4.2.1-np2py314h40712d6_31.conda
@@ -9073,6 +9142,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-urdfdom-headers-3.0-py314hfdee681_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-visualization-msgs-5.3.8-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-xacro-2.1.1-np2py314h40712d6_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-zenoh-cpp-vendor-0.2.13-np2py314hea89dfa_33.conda
       win-64:
       - conda: https://prefix.dev/conda-forge/noarch/_python_abi3_support-1.0-hd8ed1ab_3.conda
       - conda: https://prefix.dev/conda-forge/noarch/argcomplete-3.7.2-pyhcf101f3_0.conda
@@ -9243,6 +9313,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/win-64/libxml2-16-2.15.4-h3cfd58e_1.conda
       - conda: https://prefix.dev/conda-forge/win-64/libxml2-2.15.4-he095d88_1.conda
       - conda: https://prefix.dev/conda-forge/win-64/libxslt-1.1.45-ha5384fd_1.conda
+      - conda: https://prefix.dev/conda-forge/win-64/libzenohc-1.10.2-h7a25a18_0.conda
       - conda: https://prefix.dev/conda-forge/win-64/libzlib-1.3.2-hfd05255_3.conda
       - conda: https://prefix.dev/conda-forge/win-64/llvm-openmp-23.1.7-ha52be66_0.conda
       - conda: https://prefix.dev/conda-forge/win-64/lxml-6.1.3-py314ha62c412_2.conda
@@ -9289,6 +9360,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/win-64/xorg-libxt-1.3.1-hfa92662_1.conda
       - conda: https://prefix.dev/conda-forge/win-64/yaml-0.2.5-h6a83c73_3.conda
       - conda: https://prefix.dev/conda-forge/win-64/yaml-cpp-0.8.0-h5112557_1.conda
+      - conda: https://prefix.dev/conda-forge/win-64/zenoh-rust-abi-1.10.2.1.97.1-py311h2ce373e_0.conda
       - conda: https://prefix.dev/conda-forge/win-64/zstd-1.5.7-h534d264_7.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-backward-ros-1.0.8-h9490d1a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-forward-command-controller-4.43.1-h9490d1a_31.conda
@@ -9296,6 +9368,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-joint-state-publisher-2.4.3-h9490d1a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-joint-trajectory-controller-4.43.1-h9490d1a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-rclpy-7.1.13-h9490d1a_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-rmw-zenoh-cpp-0.2.13-h9490d1a_33.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-robot-state-publisher-3.3.4-h9490d1a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-ros-core-0.11.0-h9490d1a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-ros-gz-interfaces-1.0.25-h9490d1a_31.conda
@@ -9433,6 +9506,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-rmw-fastrtps-shared-cpp-8.4.5-np2py314hf807026_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-rmw-implementation-2.15.7-np2py314hf807026_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-rmw-implementation-cmake-7.3.4-np2py314hf807026_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-rmw-zenoh-cpp-0.2.13-np2py314hcd79cd3_33.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-robot-state-publisher-3.3.4-np2py314hf807026_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-ros-core-0.11.0-np2py314hf807026_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-ros-environment-4.2.1-np2py314hf807026_31.conda
@@ -9520,6 +9594,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-urdfdom-headers-3.0-py314hdeddbba_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-visualization-msgs-5.3.8-np2py314hf807026_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-xacro-2.1.1-np2py314hf807026_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-zenoh-cpp-vendor-0.2.13-np2py314hcd79cd3_33.conda
   minimal-e2e:
     channels:
     - url: https://prefix.dev/robostack-jazzy/
@@ -9667,6 +9742,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/linux-64/libxml2-16-2.15.4-hf3af7cc_1.conda
       - conda: https://prefix.dev/conda-forge/linux-64/libxml2-2.15.4-h7df9aa5_1.conda
       - conda: https://prefix.dev/conda-forge/linux-64/libxslt-1.1.45-h8e12856_1.conda
+      - conda: https://prefix.dev/conda-forge/linux-64/libzenohc-1.10.2-h7ca0754_0.conda
       - conda: https://prefix.dev/conda-forge/linux-64/libzlib-1.3.2-h25fd6f3_3.conda
       - conda: https://prefix.dev/conda-forge/linux-64/llvm-openmp-23.1.7-h7148c6a_0.conda
       - conda: https://prefix.dev/conda-forge/linux-64/lttng-ust-2.13.9-hf5eda4c_0.conda
@@ -9723,6 +9799,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/linux-64/xorg-xorgproto-2025.1-h280c20c_1.conda
       - conda: https://prefix.dev/conda-forge/linux-64/yaml-0.2.5-hebe6cf0_3.conda
       - conda: https://prefix.dev/conda-forge/linux-64/yaml-cpp-0.8.0-h54a6638_1.conda
+      - conda: https://prefix.dev/conda-forge/linux-64/zenoh-rust-abi-1.10.2.1.97.1-py311hcf3f0e6_1.conda
       - conda: https://prefix.dev/conda-forge/linux-64/zstd-1.5.7-hb78ec9c_7.conda
       - conda: https://prefix.dev/conda-forge/noarch/_python_abi3_support-1.0-hd8ed1ab_3.conda
       - conda: https://prefix.dev/conda-forge/noarch/adwaita-icon-theme-49.0-unix_0.conda
@@ -9820,6 +9897,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-joint-state-publisher-2.4.3-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-joint-trajectory-controller-4.43.1-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-rclpy-7.1.13-hb0f4dca_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-rmw-zenoh-cpp-0.2.13-hb0f4dca_33.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-robot-state-publisher-3.3.4-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-ros-core-0.11.0-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-ros-gz-interfaces-1.0.25-hb0f4dca_31.conda
@@ -9957,6 +10035,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-rmw-fastrtps-shared-cpp-8.4.5-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-rmw-implementation-2.15.7-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-rmw-implementation-cmake-7.3.4-np2py314h53a0733_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-rmw-zenoh-cpp-0.2.13-np2py314h1179416_33.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-robot-state-publisher-3.3.4-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-ros-core-0.11.0-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-ros-environment-4.2.1-np2py314h53a0733_31.conda
@@ -10044,6 +10123,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-urdfdom-headers-3.0-py314h02e3bbf_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-visualization-msgs-5.3.8-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-xacro-2.1.1-np2py314h53a0733_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-zenoh-cpp-vendor-0.2.13-np2py314h1179416_33.conda
       linux-aarch64:
       - conda: https://prefix.dev/conda-forge/linux-aarch64/_openmp_mutex-4.5-8_kmp_llvm.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/at-spi2-atk-2.38.0-h1f2db35_3.tar.bz2
@@ -10185,6 +10265,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/linux-aarch64/libxml2-16-2.15.4-h2e5089f_1.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/libxml2-2.15.4-h92b9305_1.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/libxslt-1.1.45-h22b76d0_1.conda
+      - conda: https://prefix.dev/conda-forge/linux-aarch64/libzenohc-1.10.2-h5180570_0.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/libzlib-1.3.2-hdc9db2a_3.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/llvm-openmp-23.1.7-hde6636f_0.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/lttng-ust-2.13.9-h8d236e2_0.conda
@@ -10241,6 +10322,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/linux-aarch64/xorg-xorgproto-2025.1-h80f16a2_1.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/yaml-0.2.5-h29ee22c_3.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/yaml-cpp-0.8.0-h7ac5ae9_1.conda
+      - conda: https://prefix.dev/conda-forge/linux-aarch64/zenoh-rust-abi-1.10.2.1.97.1-py311hb6f9d40_1.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/zstd-1.5.7-h9d15635_7.conda
       - conda: https://prefix.dev/conda-forge/noarch/_python_abi3_support-1.0-hd8ed1ab_3.conda
       - conda: https://prefix.dev/conda-forge/noarch/adwaita-icon-theme-49.0-unix_0.conda
@@ -10338,6 +10420,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-joint-state-publisher-2.4.3-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-joint-trajectory-controller-4.43.1-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-rclpy-7.1.13-he8cfe8b_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-rmw-zenoh-cpp-0.2.13-he8cfe8b_33.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-robot-state-publisher-3.3.4-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-ros-core-0.11.0-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-ros-gz-interfaces-1.0.25-he8cfe8b_31.conda
@@ -10475,6 +10558,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-rmw-fastrtps-shared-cpp-8.4.5-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-rmw-implementation-2.15.7-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-rmw-implementation-cmake-7.3.4-np2py314h36e155a_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-rmw-zenoh-cpp-0.2.13-np2py314h0fbd2fa_33.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-robot-state-publisher-3.3.4-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-ros-core-0.11.0-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-ros-environment-4.2.1-np2py314h36e155a_31.conda
@@ -10562,6 +10646,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-urdfdom-headers-3.0-py314he64b795_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-visualization-msgs-5.3.8-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-xacro-2.1.1-np2py314h36e155a_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-zenoh-cpp-vendor-0.2.13-np2py314h0fbd2fa_33.conda
       osx-64-macos-14-0:
       - conda: https://prefix.dev/conda-forge/noarch/_python_abi3_support-1.0-hd8ed1ab_3.conda
       - conda: https://prefix.dev/conda-forge/noarch/adwaita-icon-theme-51.0-unix_0.conda
@@ -10783,6 +10868,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/osx-64/libxml2-16-2.15.4-h8376fb4_1.conda
       - conda: https://prefix.dev/conda-forge/osx-64/libxml2-2.15.4-hb56241c_1.conda
       - conda: https://prefix.dev/conda-forge/osx-64/libxslt-1.1.45-h31ee24d_1.conda
+      - conda: https://prefix.dev/conda-forge/osx-64/libzenohc-1.10.2-h5ee3ee0_0.conda
       - conda: https://prefix.dev/conda-forge/osx-64/libzlib-1.3.2-hbb4bfdb_3.conda
       - conda: https://prefix.dev/conda-forge/osx-64/lld-23.1.6-he8cbeb5_0.conda
       - conda: https://prefix.dev/conda-forge/osx-64/llvm-openmp-23.1.6-h8c1e6b9_0.conda
@@ -10821,6 +10907,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/osx-64/urdfdom_headers-3.0.1-h41675c4_2.conda
       - conda: https://prefix.dev/conda-forge/osx-64/yaml-0.2.7-h5a9b756_0.conda
       - conda: https://prefix.dev/conda-forge/osx-64/yaml-cpp-0.8.0-h2fb4741_1.conda
+      - conda: https://prefix.dev/conda-forge/osx-64/zenoh-rust-abi-1.10.2.1.97.1-py311hcdf262f_1.conda
       - conda: https://prefix.dev/conda-forge/osx-64/zstd-1.5.7-hbc1a06c_7.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-backward-ros-1.0.8-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-forward-command-controller-4.43.1-h0dc7051_31.conda
@@ -10829,6 +10916,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-joint-trajectory-controller-4.43.1-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-rclpy-7.1.13-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-rmw-cyclonedds-cpp-2.2.4-h0dc7051_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-rmw-zenoh-cpp-0.2.13-h0dc7051_33.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-robot-state-publisher-3.3.4-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-ros-core-0.11.0-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-ros-gz-interfaces-1.0.25-h0dc7051_31.conda
@@ -10966,6 +11054,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-rmw-fastrtps-shared-cpp-8.4.5-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-rmw-implementation-2.15.7-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-rmw-implementation-cmake-7.3.4-np2py314h811b0f3_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-rmw-zenoh-cpp-0.2.13-np2py314h96b0ea4_33.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-robot-state-publisher-3.3.4-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-ros-core-0.11.0-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-ros-environment-4.2.1-np2py314h811b0f3_31.conda
@@ -11053,6 +11142,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-urdfdom-headers-3.0-py314h7e31d64_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-visualization-msgs-5.3.8-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-xacro-2.1.1-np2py314h811b0f3_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-zenoh-cpp-vendor-0.2.13-np2py314h96b0ea4_33.conda
       osx-arm64-macos-14-0:
       - conda: https://prefix.dev/conda-forge/noarch/_python_abi3_support-1.0-hd8ed1ab_3.conda
       - conda: https://prefix.dev/conda-forge/noarch/adwaita-icon-theme-51.0-unix_0.conda
@@ -11274,6 +11364,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/osx-arm64/libxml2-16-2.15.4-heb56d2d_1.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/libxml2-2.15.4-h550178d_1.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/libxslt-1.1.45-haaf9281_1.conda
+      - conda: https://prefix.dev/conda-forge/osx-arm64/libzenohc-1.10.2-ha16e30c_0.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/libzlib-1.3.2-h8088a28_3.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/lld-23.1.6-h98a3de6_0.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/llvm-openmp-23.1.6-hdb3d66b_0.conda
@@ -11312,6 +11403,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/osx-arm64/urdfdom_headers-3.0.1-hfbe1efa_1.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/yaml-0.2.7-h4c53d1a_0.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/yaml-cpp-0.8.0-h784d473_1.conda
+      - conda: https://prefix.dev/conda-forge/osx-arm64/zenoh-rust-abi-1.10.2.1.97.1-py311he76190b_1.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/zstd-1.5.7-hf451053_7.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-backward-ros-1.0.8-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-forward-command-controller-4.43.1-h60d57d3_31.conda
@@ -11320,6 +11412,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-joint-trajectory-controller-4.43.1-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-rclpy-7.1.13-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-rmw-cyclonedds-cpp-2.2.4-h60d57d3_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-rmw-zenoh-cpp-0.2.13-h60d57d3_33.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-robot-state-publisher-3.3.4-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-ros-core-0.11.0-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-ros-gz-interfaces-1.0.25-h60d57d3_31.conda
@@ -11457,6 +11550,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-rmw-fastrtps-shared-cpp-8.4.5-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-rmw-implementation-2.15.7-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-rmw-implementation-cmake-7.3.4-np2py314h40712d6_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-rmw-zenoh-cpp-0.2.13-np2py314hea89dfa_33.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-robot-state-publisher-3.3.4-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-ros-core-0.11.0-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-ros-environment-4.2.1-np2py314h40712d6_31.conda
@@ -11544,6 +11638,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-urdfdom-headers-3.0-py314hfdee681_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-visualization-msgs-5.3.8-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-xacro-2.1.1-np2py314h40712d6_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-zenoh-cpp-vendor-0.2.13-np2py314hea89dfa_33.conda
       win-64:
       - conda: https://prefix.dev/conda-forge/noarch/_python_abi3_support-1.0-hd8ed1ab_3.conda
       - conda: https://prefix.dev/conda-forge/noarch/argcomplete-3.7.2-pyhcf101f3_0.conda
@@ -11717,6 +11812,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/win-64/libxml2-16-2.15.4-h3cfd58e_1.conda
       - conda: https://prefix.dev/conda-forge/win-64/libxml2-2.15.4-he095d88_1.conda
       - conda: https://prefix.dev/conda-forge/win-64/libxslt-1.1.45-ha5384fd_1.conda
+      - conda: https://prefix.dev/conda-forge/win-64/libzenohc-1.10.2-h7a25a18_0.conda
       - conda: https://prefix.dev/conda-forge/win-64/libzlib-1.3.2-hfd05255_3.conda
       - conda: https://prefix.dev/conda-forge/win-64/llvm-openmp-23.1.7-ha52be66_0.conda
       - conda: https://prefix.dev/conda-forge/win-64/lxml-6.1.3-py314ha62c412_2.conda
@@ -11764,6 +11860,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/win-64/xorg-libxt-1.3.1-hfa92662_1.conda
       - conda: https://prefix.dev/conda-forge/win-64/yaml-0.2.5-h6a83c73_3.conda
       - conda: https://prefix.dev/conda-forge/win-64/yaml-cpp-0.8.0-h5112557_1.conda
+      - conda: https://prefix.dev/conda-forge/win-64/zenoh-rust-abi-1.10.2.1.97.1-py311h2ce373e_0.conda
       - conda: https://prefix.dev/conda-forge/win-64/zstd-1.5.7-h534d264_7.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-backward-ros-1.0.8-h9490d1a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-forward-command-controller-4.43.1-h9490d1a_31.conda
@@ -11771,6 +11868,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-joint-state-publisher-2.4.3-h9490d1a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-joint-trajectory-controller-4.43.1-h9490d1a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-rclpy-7.1.13-h9490d1a_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-rmw-zenoh-cpp-0.2.13-h9490d1a_33.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-robot-state-publisher-3.3.4-h9490d1a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-ros-core-0.11.0-h9490d1a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-ros-gz-interfaces-1.0.25-h9490d1a_31.conda
@@ -11908,6 +12006,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-rmw-fastrtps-shared-cpp-8.4.5-np2py314hf807026_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-rmw-implementation-2.15.7-np2py314hf807026_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-rmw-implementation-cmake-7.3.4-np2py314hf807026_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-rmw-zenoh-cpp-0.2.13-np2py314hcd79cd3_33.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-robot-state-publisher-3.3.4-np2py314hf807026_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-ros-core-0.11.0-np2py314hf807026_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-ros-environment-4.2.1-np2py314hf807026_31.conda
@@ -11995,6 +12094,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-urdfdom-headers-3.0-py314hdeddbba_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-visualization-msgs-5.3.8-np2py314hf807026_31.conda
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-xacro-2.1.1-np2py314hf807026_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-zenoh-cpp-vendor-0.2.13-np2py314hcd79cd3_33.conda
 packages:
 - conda: https://prefix.dev/conda-forge/linux-64/_openmp_mutex-4.5-8_kmp_llvm.conda
   build_number: 8
@@ -17459,6 +17559,22 @@ packages:
     - libxslt >=1.1.45,<2.0a0
   size: 250314
   timestamp: 1788534852474
+- conda: https://prefix.dev/conda-forge/linux-64/libzenohc-1.10.2-h7ca0754_0.conda
+  sha256: 7c38dac46317ae7fb9f8f8b4fcd23a4b54e081a059ff9d834fdcccdc31f610d0
+  md5: a75ccdf48cd436db8b0913a441573154
+  depends:
+  - __glibc >=2.17,<3.0.a0
+  - libgcc >=15
+  - libstdcxx >=15
+  - zenoh-rust-abi >=1.10.2.1.97.1,<1.10.2.1.97.2.0a0
+  constrains:
+  - __glibc >=2.17
+  license: Apache-2.0 OR EPL-2.0
+  run_exports:
+    weak:
+    - libzenohc >=1.10.2,<1.10.3.0a0
+  size: 4960131
+  timestamp: 1793201921820
 - conda: https://prefix.dev/conda-forge/linux-64/libzip-1.12.1-h6008cf6_0.conda
   sha256: 1168d3f6b32868b7fb0a4f34239c3cfb1f8203203ce672b23c7dbdae5603f8cc
   md5: b91ef8a5538f945acc152f41f5704edf
@@ -19874,6 +19990,19 @@ packages:
     - yaml-cpp >=0.8.0,<0.9.0a0
   size: 242654
   timestamp: 1785923983284
+- conda: https://prefix.dev/conda-forge/linux-64/zenoh-rust-abi-1.10.2.1.97.1-py311hcf3f0e6_1.conda
+  sha256: 654efeb4f2713dff189d3d3cb6c89fb92df3c789f9079ea1345ef97fa6bb342d
+  md5: b5f76ecf6d7581c487b4946f7524add0
+  depends:
+  - __glibc >=2.17,<3.0.a0
+  constrains:
+  - __glibc >=2.17
+  license: Apache-2.0 OR EPL-2.0
+  run_exports:
+    weak:
+    - zenoh-rust-abi >=1.10.2.1.97.1,<1.10.2.1.97.2.0a0
+  size: 51260
+  timestamp: 1797552927294
 - conda: https://prefix.dev/conda-forge/linux-64/zeromq-4.3.5-h09e67af_11.conda
   sha256: dc9f28dedcb5f35a127fad2d847674d2833369dd616d294e423b8997df31d8a8
   md5: 96b08867e21d4694fa5c2c226e6581b0
@@ -25022,6 +25151,21 @@ packages:
     - libxslt >=1.1.45,<2.0a0
   size: 261281
   timestamp: 1788534967292
+- conda: https://prefix.dev/conda-forge/linux-aarch64/libzenohc-1.10.2-h5180570_0.conda
+  sha256: f89557d897abd0bfb5f2b5484908d6309a9dbdccae0e4be6fae6f4e08c9c8279
+  md5: 982e86b7a71774d7964f34e5a359fe5b
+  depends:
+  - libgcc >=15
+  - libstdcxx >=15
+  - zenoh-rust-abi >=1.10.2.1.97.1,<1.10.2.1.97.2.0a0
+  constrains:
+  - __glibc >=2.17
+  license: Apache-2.0 OR EPL-2.0
+  run_exports:
+    weak:
+    - libzenohc >=1.10.2,<1.10.3.0a0
+  size: 4844321
+  timestamp: 1793201798457
 - conda: https://prefix.dev/conda-forge/linux-aarch64/libzip-1.12.1-h139036c_0.conda
   sha256: d55e6da75742660f08eeebcf5beeb8d6420b05fc48ad27495f7a6813713b0dcf
   md5: bb3ea9cfbaaa2150b3d16ba8e63f2c20
@@ -27296,6 +27440,17 @@ packages:
     - yaml-cpp >=0.8.0,<0.9.0a0
   size: 230153
   timestamp: 1785923988072
+- conda: https://prefix.dev/conda-forge/linux-aarch64/zenoh-rust-abi-1.10.2.1.97.1-py311hb6f9d40_1.conda
+  sha256: f5bc7c3e40b07398f12194347ec5c8fa5d655cf41e596acde2d7ab8f5458dc05
+  md5: 3722d05555b8398ef86c81bf2197bca9
+  constrains:
+  - __glibc >=2.17
+  license: Apache-2.0 OR EPL-2.0
+  run_exports:
+    weak:
+    - zenoh-rust-abi >=1.10.2.1.97.1,<1.10.2.1.97.2.0a0
+  size: 51207
+  timestamp: 1797552921644
 - conda: https://prefix.dev/conda-forge/linux-aarch64/zeromq-4.3.5-hec9560f_11.conda
   sha256: 134bceda31df1ad0dbadb61dd30e7254f5eab398288fcdd8b070946130533b5a
   md5: 1ae4f546793d83754d79a43a38154746
@@ -33613,6 +33768,21 @@ packages:
     - libxslt >=1.1.45,<2.0a0
   size: 226568
   timestamp: 1788535186058
+- conda: https://prefix.dev/conda-forge/osx-64/libzenohc-1.10.2-h5ee3ee0_0.conda
+  sha256: 521be04930a3d677d76e1cebcfb939ede4f65661f1f2a0c80c68691343028d8a
+  md5: 71bd8d12f2942a13867d31181dfa7da7
+  depends:
+  - __osx >=11.0
+  - libcxx >=21
+  - zenoh-rust-abi >=1.10.2.1.97.1,<1.10.2.1.97.2.0a0
+  constrains:
+  - __osx >=11.0
+  license: Apache-2.0 OR EPL-2.0
+  run_exports:
+    weak:
+    - libzenohc >=1.10.2,<1.10.3.0a0
+  size: 4769647
+  timestamp: 1793202931009
 - conda: https://prefix.dev/conda-forge/osx-64/libzip-1.12.1-h99362d9_0.conda
   sha256: e18f8e709eac5293a8d88c67fd33087ca4da6a7f37d0ccdb88e696c55856ef31
   md5: 76f1532d44daa24cc552315f9e75e393
@@ -35441,6 +35611,19 @@ packages:
     - yaml-cpp >=0.8.0,<0.9.0a0
   size: 145243
   timestamp: 1785924297157
+- conda: https://prefix.dev/conda-forge/osx-64/zenoh-rust-abi-1.10.2.1.97.1-py311hcdf262f_1.conda
+  sha256: 5c4e29e43d81f6615f54b486dae135cf4c6147d287d32c16fa2153642036c0d1
+  md5: 4d196040df71b340f6aa602ff78d6dcd
+  depends:
+  - __osx >=11.0
+  constrains:
+  - __osx >=11.0
+  license: Apache-2.0 OR EPL-2.0
+  run_exports:
+    weak:
+    - zenoh-rust-abi >=1.10.2.1.97.1,<1.10.2.1.97.2.0a0
+  size: 51992
+  timestamp: 1797553083407
 - conda: https://prefix.dev/conda-forge/osx-64/zeromq-4.3.5-h5dbc3f3_12.conda
   sha256: 1a2be238bfed93b294594058103bc2e1839816a5e8d7f6aa562be1a63f14bd85
   md5: 5f6253ca7f97cfdc21cea9e5bccf4988
@@ -39972,6 +40155,21 @@ packages:
     - libxslt >=1.1.45,<2.0a0
   size: 221755
   timestamp: 1788535395293
+- conda: https://prefix.dev/conda-forge/osx-arm64/libzenohc-1.10.2-ha16e30c_0.conda
+  sha256: 76c97ea7a5b9c752b7000b9865a1a77420235733044d0f254664d93179b67b5c
+  md5: 3d14689e2cd2557ca89efe117d5cb242
+  depends:
+  - __osx >=11.0
+  - libcxx >=21
+  - zenoh-rust-abi >=1.10.2.1.97.1,<1.10.2.1.97.2.0a0
+  constrains:
+  - __osx >=11.0
+  license: Apache-2.0 OR EPL-2.0
+  run_exports:
+    weak:
+    - libzenohc >=1.10.2,<1.10.3.0a0
+  size: 4355475
+  timestamp: 1793201659517
 - conda: https://prefix.dev/conda-forge/osx-arm64/libzip-1.12.1-hcd2b5ac_0.conda
   sha256: ddc4a39a4cb6b5914a0172bfd672ed424bd8b7a36756535e668f45e7ce96ad1f
   md5: 43eb87bbfd2c295292a8ba3b13a3152d
@@ -41804,6 +42002,19 @@ packages:
     - yaml-cpp >=0.8.0,<0.9.0a0
   size: 136591
   timestamp: 1785924101870
+- conda: https://prefix.dev/conda-forge/osx-arm64/zenoh-rust-abi-1.10.2.1.97.1-py311he76190b_1.conda
+  sha256: 3af251e2cdd8392c8315b63beb29649c27e4c16bfcef158c22b6b3a42a91fecb
+  md5: 0476364f132847e65aa67165c6cf4324
+  depends:
+  - __osx >=11.0
+  constrains:
+  - __osx >=11.0
+  license: Apache-2.0 OR EPL-2.0
+  run_exports:
+    weak:
+    - zenoh-rust-abi >=1.10.2.1.97.1,<1.10.2.1.97.2.0a0
+  size: 51998
+  timestamp: 1797552949613
 - conda: https://prefix.dev/conda-forge/osx-arm64/zeromq-4.3.5-h6eb0046_12.conda
   sha256: 4fe0cd73a686cc4466ca005166a5aa351dc665aa26166b68752d90930f214382
   md5: 89102eac6e230f7636c40a1411223484
@@ -46079,6 +46290,20 @@ packages:
     - libxslt >=1.1.45,<2.0a0
   size: 421402
   timestamp: 1788534969422
+- conda: https://prefix.dev/conda-forge/win-64/libzenohc-1.10.2-h7a25a18_0.conda
+  sha256: fd41334241f8dc3932da0ad228a7bcb4b5b88edfdc8f622b07f1c372a761fe68
+  md5: 7e4e449f9434f05a241589e159f9a569
+  depends:
+  - ucrt >=10.0.20348.0
+  - vc >=14.3,<15
+  - vc14_runtime >=14.44.35208
+  - zenoh-rust-abi >=1.10.2.1.97.1,<1.10.2.1.97.2.0a0
+  license: Apache-2.0 OR EPL-2.0
+  run_exports:
+    weak:
+    - libzenohc >=1.10.2,<1.10.3.0a0
+  size: 4400617
+  timestamp: 1793202305680
 - conda: https://prefix.dev/conda-forge/win-64/libzip-1.12.1-h0ac0a2c_0.conda
   sha256: 74f6d43be12c2e1696e8e964056dc7adcdde2ce3f5ab63bd92dd8955f48df332
   md5: ed4a79f0016b70070105e77d71cde087
@@ -47930,6 +48155,19 @@ packages:
     - yaml-cpp >=0.8.0,<0.9.0a0
   size: 150033
   timestamp: 1785924043282
+- conda: https://prefix.dev/conda-forge/win-64/zenoh-rust-abi-1.10.2.1.97.1-py311h2ce373e_0.conda
+  sha256: 6bacd6f079b0917fd09e907a3f8eb7eded060903df9d67ed155ee6c13452ae3f
+  md5: ecc89d6e5b28129772e58336979ff644
+  depends:
+  - vc >=14.5,<15
+  - vc14_runtime >=14.51.36247
+  - ucrt >=10.0.20348.0
+  license: Apache-2.0 OR EPL-2.0
+  run_exports:
+    weak:
+    - zenoh-rust-abi >=1.10.2.1.97.1,<1.10.2.1.97.2.0a0
+  size: 49428
+  timestamp: 1793182285240
 - conda: https://prefix.dev/conda-forge/win-64/zeromq-4.3.5-h3a581c9_11.conda
   sha256: c3e279cb309b153152fcdd6ee6d039ad996d563c849f06be39d85b8e3351df25
   md5: f016c0c5f9c01549b259146614786192
@@ -48144,6 +48382,15 @@ packages:
   run_exports: {}
   size: 2049
   timestamp: 1795174296087
+- conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-rmw-zenoh-cpp-0.2.13-hb0f4dca_33.conda
+  sha256: ff8541dd497b4c315c38490e2ee75d3f5fde71280653f13fbfa1e548ae7b46ac
+  md5: c76afcce18058de440b77f5cd86526ce
+  depends:
+  - ros2-rmw-zenoh-cpp ==0.2.13
+  - ros2-distro-mutex 0.21.* jazzy_*
+  run_exports: {}
+  size: 2082
+  timestamp: 1796350211171
 - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-robot-state-publisher-3.3.4-hb0f4dca_31.conda
   sha256: 60d5dfaf86970f4ff5c048807baa0776c611fd269ed8a610fdbf14070eac9e5d
   md5: 18cee2f4b9565076bd04bc84193072e7
@@ -54023,6 +54270,33 @@ packages:
   run_exports: {}
   size: 30646
   timestamp: 1795172358800
+- conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-rmw-zenoh-cpp-0.2.13-np2py314h1179416_33.conda
+  sha256: c0a381ffe9c49d4353d844c6352e2165bac411012daa983410b7aae7b10229ae
+  md5: 05fa90ae08e924aac5a8b518b1a7c06b
+  depends:
+  - python
+  - ros2-ament-index-cpp
+  - ros2-distro-mutex 0.21.* jazzy_*
+  - ros2-fastcdr
+  - ros2-rcpputils
+  - ros2-rcutils
+  - ros2-rmw
+  - ros2-ros-workspace
+  - ros2-rosidl-typesupport-fastrtps-c
+  - ros2-rosidl-typesupport-fastrtps-cpp
+  - ros2-tracetools
+  - ros2-zenoh-cpp-vendor
+  - libgcc >=15
+  - libstdcxx >=15
+  - __glibc >=2.28,<3.0.a0
+  - numpy >=1.25,<3
+  - ros2-distro-mutex >=0.21.0,<0.22.0a0
+  - libzenohc >=1.10.2,<1.10.3.0a0
+  - python_abi 3.14.* *_cp314
+  license: Apache-2.0 OR BSD-3-Clause
+  run_exports: {}
+  size: 286176
+  timestamp: 1796350211166
 - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-robot-localization-3.8.4-np2py314hece9a58_31.conda
   sha256: 616e5f9dfd9fdf85a72fe462c36747ec5d481981c2a1936ae6739c8f00787282
   md5: 3188a45e9d55c84e90d63bd67a29bd8f
@@ -57509,6 +57783,26 @@ packages:
   run_exports: {}
   size: 24427
   timestamp: 1795171105819
+- conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-zenoh-cpp-vendor-0.2.13-np2py314h1179416_33.conda
+  sha256: 6e840318ce95e35c58e76cdbb7225502d8a3931111092a10baabc510d2a3a1bd
+  md5: 6e88bd54febebd04c4caff87e28b2ac3
+  depends:
+  - python
+  - ros2-distro-mutex 0.21.* jazzy_*
+  - ros2-ros-workspace
+  - libstdcxx >=15
+  - libgcc >=15
+  - __glibc >=2.28,<3.0.a0
+  - libzenohc >=1.10.2,<1.10.3.0a0
+  - numpy >=1.25,<3
+  - python_abi 3.14.* *_cp314
+  - ros2-distro-mutex >=0.21.0,<0.22.0a0
+  constrains:
+  - __glibc >=2.17
+  license: Apache-2.0
+  run_exports: {}
+  size: 25708
+  timestamp: 1796350087492
 - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-zstd-image-transport-4.0.7-np2py314h050b131_31.conda
   sha256: 1ad755701dbb3196c7be2e5129b89081ef6362dbb3e2e3a0d4bc1a173d540156
   md5: 981134fb288e3934f56fb85b38549d2b
@@ -57683,6 +57977,15 @@ packages:
   run_exports: {}
   size: 2042
   timestamp: 1795173696129
+- conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-rmw-zenoh-cpp-0.2.13-he8cfe8b_33.conda
+  sha256: 4c23f61b658c38b1f26579dd22eb39faf8056708dce0704e4f2e345f20b9c783
+  md5: c6d39d6a3fa36cb6e4cb9c4f42a25d88
+  depends:
+  - ros2-rmw-zenoh-cpp ==0.2.13
+  - ros2-distro-mutex 0.21.* jazzy_*
+  run_exports: {}
+  size: 2086
+  timestamp: 1796350210221
 - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-robot-state-publisher-3.3.4-he8cfe8b_31.conda
   sha256: 470b118d4056de3b88323222c64e8cc56260195875a7d3ddadc89199944dcb55
   md5: f15162ed16a5bcc044577f3d34ca86a4
@@ -63562,6 +63865,33 @@ packages:
   run_exports: {}
   size: 30686
   timestamp: 1795172087062
+- conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-rmw-zenoh-cpp-0.2.13-np2py314h0fbd2fa_33.conda
+  sha256: bcd0f8eb5e14a712d91dc2d4152414c0f080d601b5eedfe4070c9d6d53f13150
+  md5: a3193e91ff42357e5e7e91c9ecec0203
+  depends:
+  - python
+  - ros2-ament-index-cpp
+  - ros2-distro-mutex 0.21.* jazzy_*
+  - ros2-fastcdr
+  - ros2-rcpputils
+  - ros2-rcutils
+  - ros2-rmw
+  - ros2-ros-workspace
+  - ros2-rosidl-typesupport-fastrtps-c
+  - ros2-rosidl-typesupport-fastrtps-cpp
+  - ros2-tracetools
+  - ros2-zenoh-cpp-vendor
+  - libstdcxx >=15
+  - libgcc >=15
+  - __glibc >=2.28,<3.0.a0
+  - ros2-distro-mutex >=0.21.0,<0.22.0a0
+  - numpy >=1.25,<3
+  - python_abi 3.14.* *_cp314
+  - libzenohc >=1.10.2,<1.10.3.0a0
+  license: Apache-2.0 OR BSD-3-Clause
+  run_exports: {}
+  size: 283597
+  timestamp: 1796350210218
 - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-robot-localization-3.8.4-np2py314h642dfdb_31.conda
   sha256: 85346a0966a408ac0914ed22aabb7f138647c7add7a5755fd68e3a64312b54c9
   md5: 30afb2bcc5c7d43a5753077259dbdabd
@@ -67048,6 +67378,26 @@ packages:
   run_exports: {}
   size: 24451
   timestamp: 1795170983689
+- conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-zenoh-cpp-vendor-0.2.13-np2py314h0fbd2fa_33.conda
+  sha256: 27c090324cffa3f22e433c94593cf2ea5e7ca8d2902761809772ac9d8ad17eb9
+  md5: e1608cfbb572a886bb203d61275846d7
+  depends:
+  - python
+  - ros2-distro-mutex 0.21.* jazzy_*
+  - ros2-ros-workspace
+  - libstdcxx >=15
+  - libgcc >=15
+  - __glibc >=2.28,<3.0.a0
+  - numpy >=1.25,<3
+  - libzenohc >=1.10.2,<1.10.3.0a0
+  - ros2-distro-mutex >=0.21.0,<0.22.0a0
+  - python_abi 3.14.* *_cp314
+  constrains:
+  - __glibc >=2.17
+  license: Apache-2.0
+  run_exports: {}
+  size: 25650
+  timestamp: 1796350092995
 - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-zstd-image-transport-4.0.7-np2py314hb992aa0_31.conda
   sha256: 69d46fbd93323d3b1516ac9793a43a246d38b92be6fb60e20fc77ce9d11c5c70
   md5: 4d6e7783d33d651dfd122d61accc2d68
@@ -67222,6 +67572,15 @@ packages:
   run_exports: {}
   size: 2087
   timestamp: 1795185302325
+- conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-rmw-zenoh-cpp-0.2.13-h0dc7051_33.conda
+  sha256: debb3f26d2f42024ac4d015ef1aadd2a60635fb007ab3cc49f5b3b1bdd5841ad
+  md5: eaed3ea3bb50ff2b0ea5194186c42f22
+  depends:
+  - ros2-rmw-zenoh-cpp ==0.2.13
+  - ros2-distro-mutex 0.21.* jazzy_*
+  run_exports: {}
+  size: 2076
+  timestamp: 1796355281921
 - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-robot-state-publisher-3.3.4-h0dc7051_31.conda
   sha256: 38e791ff9de4bdf2c0c2d106f6e9a82c809ac56254fc1d2a74d589c87f86575a
   md5: 028d678ce639ed1aa1786e236b72e285
@@ -72303,6 +72662,32 @@ packages:
   run_exports: {}
   size: 33069
   timestamp: 1795177547790
+- conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-rmw-zenoh-cpp-0.2.13-np2py314h96b0ea4_33.conda
+  sha256: b45523d303cf7712b7143694c81e038b6cbf680649f8e816e27d4e868f5e73f3
+  md5: 31370e3a691bb0ad109dd858db138f77
+  depends:
+  - python
+  - ros2-ament-index-cpp
+  - ros2-distro-mutex 0.21.* jazzy_*
+  - ros2-fastcdr
+  - ros2-rcpputils
+  - ros2-rcutils
+  - ros2-rmw
+  - ros2-ros-workspace
+  - ros2-rosidl-typesupport-fastrtps-c
+  - ros2-rosidl-typesupport-fastrtps-cpp
+  - ros2-tracetools
+  - ros2-zenoh-cpp-vendor
+  - __osx >=14.0
+  - libcxx >=21
+  - python_abi 3.14.* *_cp314
+  - numpy >=1.25,<3
+  - ros2-distro-mutex >=0.21.0,<0.22.0a0
+  - libzenohc >=1.10.2,<1.10.3.0a0
+  license: Apache-2.0 OR BSD-3-Clause
+  run_exports: {}
+  size: 237221
+  timestamp: 1796355281913
 - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-robot-localization-3.8.4-np2py314h0455251_31.conda
   sha256: d7b5020a8271d28f6bb2a709e3aaefe7511e24e08a46044d2c22221122274b08
   md5: b91b226c6cd04fc25f58fae3cad5763d
@@ -75532,6 +75917,25 @@ packages:
   run_exports: {}
   size: 26574
   timestamp: 1795174473936
+- conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-zenoh-cpp-vendor-0.2.13-np2py314h96b0ea4_33.conda
+  sha256: fa30bbf92af170c848d779898f388c2b3fd9a708fa24aa238d5b53f74d0421eb
+  md5: 9d4889e8e83acc64e9aecd76329017c5
+  depends:
+  - python
+  - ros2-distro-mutex 0.21.* jazzy_*
+  - ros2-ros-workspace
+  - __osx >=14.0
+  - libcxx >=21
+  - numpy >=1.25,<3
+  - ros2-distro-mutex >=0.21.0,<0.22.0a0
+  - python_abi 3.14.* *_cp314
+  - libzenohc >=1.10.2,<1.10.3.0a0
+  constrains:
+  - __osx >=11.0
+  license: Apache-2.0
+  run_exports: {}
+  size: 27169
+  timestamp: 1796350774213
 - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-zstd-image-transport-4.0.7-np2py314h7cc6269_31.conda
   sha256: 04f9e7b2eae1dddffc469aabfaae3ead76b94cd8362de0ec3704fb15a5120a49
   md5: b0163290724f28e889ca2c6f330d0106
@@ -75704,6 +76108,15 @@ packages:
   run_exports: {}
   size: 2080
   timestamp: 1795206636464
+- conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-rmw-zenoh-cpp-0.2.13-h60d57d3_33.conda
+  sha256: fd6596c353e5fa3733c06111c70a8fd0fb06a50aca01b41ce504d4dc2dba582b
+  md5: f3af783f63c9bc6235c317b8b7df8748
+  depends:
+  - ros2-rmw-zenoh-cpp ==0.2.13
+  - ros2-distro-mutex 0.21.* jazzy_*
+  run_exports: {}
+  size: 2065
+  timestamp: 1796356724352
 - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-robot-state-publisher-3.3.4-h60d57d3_31.conda
   sha256: 2e79dcf08c435c7689fd58fb75e980a7d056a590b6a9abebb66399924d2f5bbf
   md5: 45b33210ba7fc135ae4f30c5bce8cd2f
@@ -80785,6 +81198,32 @@ packages:
   run_exports: {}
   size: 32989
   timestamp: 1795176384475
+- conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-rmw-zenoh-cpp-0.2.13-np2py314hea89dfa_33.conda
+  sha256: 77c30df1346eac5b2f8d9fa7b1f9077725fd0a43994febcf4d08a659af737dd6
+  md5: 7337cdfa2a8d8ee6018b198cff82456d
+  depends:
+  - python
+  - ros2-ament-index-cpp
+  - ros2-distro-mutex 0.21.* jazzy_*
+  - ros2-fastcdr
+  - ros2-rcpputils
+  - ros2-rcutils
+  - ros2-rmw
+  - ros2-ros-workspace
+  - ros2-rosidl-typesupport-fastrtps-c
+  - ros2-rosidl-typesupport-fastrtps-cpp
+  - ros2-tracetools
+  - ros2-zenoh-cpp-vendor
+  - libcxx >=21
+  - __osx >=14.0
+  - python_abi 3.14.* *_cp314
+  - ros2-distro-mutex >=0.21.0,<0.22.0a0
+  - libzenohc >=1.10.2,<1.10.3.0a0
+  - numpy >=1.25,<3
+  license: Apache-2.0 OR BSD-3-Clause
+  run_exports: {}
+  size: 225039
+  timestamp: 1796356724346
 - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-robot-localization-3.8.4-np2py314h91e2897_31.conda
   sha256: 512176ff9f4c6447926fb7a3601a42218b1eababaa512f918779c46743378843
   md5: 16532bf90fa9d211fc628f4dfa5a2846
@@ -84014,6 +84453,23 @@ packages:
   run_exports: {}
   size: 26568
   timestamp: 1795173077750
+- conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-zenoh-cpp-vendor-0.2.13-np2py314hea89dfa_33.conda
+  sha256: 8861b61dcd2bef55694196f6bcb66c713612b7ee85fe05b9eff9fa295d9c4a6d
+  md5: e1913c485b7fae0253e8ccd7a7861367
+  depends:
+  - python
+  - ros2-distro-mutex 0.21.* jazzy_*
+  - ros2-ros-workspace
+  - libcxx >=21
+  - __osx >=14.0
+  - libzenohc >=1.10.2,<1.10.3.0a0
+  - ros2-distro-mutex >=0.21.0,<0.22.0a0
+  - python_abi 3.14.* *_cp314
+  - numpy >=1.25,<3
+  license: Apache-2.0
+  run_exports: {}
+  size: 27186
+  timestamp: 1796352324001
 - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-zstd-image-transport-4.0.7-np2py314hd86628b_31.conda
   sha256: efcb7ea5157f410a9bb24287a5cf3a43326314d54a043b7af9ec52fd9d35a3db
   md5: 181f684a2ace723ca8d0316c3662c8da
@@ -84177,6 +84633,15 @@ packages:
   run_exports: {}
   size: 2038
   timestamp: 1795183227866
+- conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-rmw-zenoh-cpp-0.2.13-h9490d1a_33.conda
+  sha256: 99d2d2cdfef856a29abe220bd12886b677cc3269f9bb6cec989aa08af97ee99b
+  md5: cde6d79afc63fe784245758321edfa4e
+  depends:
+  - ros2-rmw-zenoh-cpp ==0.2.13
+  - ros2-distro-mutex 0.21.* jazzy_*
+  run_exports: {}
+  size: 2078
+  timestamp: 1796350453957
 - conda: https://prefix.dev/robostack-jazzy/win-64/ros-jazzy-robot-state-publisher-3.3.4-h9490d1a_31.conda
   sha256: 37c495235f7652bd61450542a8fdc54283869412fcfe82f8ec11949fdf82330a
   md5: 260664b5de79db49d03d5b5ff26f61d3
@@ -89477,6 +89942,33 @@ packages:
   run_exports: {}
   size: 27666
   timestamp: 1795175737733
+- conda: https://prefix.dev/robostack-jazzy/win-64/ros2-rmw-zenoh-cpp-0.2.13-np2py314hcd79cd3_33.conda
+  sha256: d0a9319827a4bb03bdfac6fc74f4edd661bcba6f44045dcd89a83b0d96dd896d
+  md5: 2abf65ca84d07ee211aa5c51be4428b1
+  depends:
+  - python
+  - ros2-ament-index-cpp
+  - ros2-distro-mutex 0.21.* jazzy_*
+  - ros2-fastcdr
+  - ros2-rcpputils
+  - ros2-rcutils
+  - ros2-rmw
+  - ros2-ros-workspace
+  - ros2-rosidl-typesupport-fastrtps-c
+  - ros2-rosidl-typesupport-fastrtps-cpp
+  - ros2-tracetools
+  - ros2-zenoh-cpp-vendor
+  - vc >=14.3,<15
+  - vc14_runtime >=14.44.35211
+  - ucrt >=10.0.20348.0
+  - numpy >=1.25,<3
+  - libzenohc >=1.10.2,<1.10.3.0a0
+  - ros2-distro-mutex >=0.21.0,<0.22.0a0
+  - python_abi 3.14.* *_cp314
+  license: Apache-2.0 OR BSD-3-Clause
+  run_exports: {}
+  size: 224104
+  timestamp: 1796350453951
 - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-robot-localization-3.8.4-np2py314h63b22af_31.conda
   sha256: 47385e639ad7884fe755b03192cdecb054a022ed61ae14810ed5f8f9287f593a
   md5: 0e0c6a94daa7945c971b017730564111
@@ -92844,6 +93336,24 @@ packages:
   run_exports: {}
   size: 21526
   timestamp: 1795172727256
+- conda: https://prefix.dev/robostack-jazzy/win-64/ros2-zenoh-cpp-vendor-0.2.13-np2py314hcd79cd3_33.conda
+  sha256: 8d8a4d351863041a5282ff7ba565e908336cf8aeac070594a1a793ff8af11d4b
+  md5: 77219880a833bafe428f2644d3c2d601
+  depends:
+  - python
+  - ros2-distro-mutex 0.21.* jazzy_*
+  - ros2-ros-workspace
+  - vc >=14.3,<15
+  - vc14_runtime >=14.44.35211
+  - ucrt >=10.0.20348.0
+  - libzenohc >=1.10.2,<1.10.3.0a0
+  - numpy >=1.25,<3
+  - python_abi 3.14.* *_cp314
+  - ros2-distro-mutex >=0.21.0,<0.22.0a0
+  license: Apache-2.0
+  run_exports: {}
+  size: 22840
+  timestamp: 1796350134158
 - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-zstd-image-transport-4.0.7-np2py314hcb3251c_31.conda
   sha256: 24f078060e6a804b4367f656cb028cdff67b83507b496c75b2d414e602fd555c
   md5: b2f2327e119379ef6ef3c4b0bc9b578e
