@@ -28,6 +28,7 @@ from .sections import (
     rows_needed,
     section_summary,
 )
+from .row_bar import init_row_bar, lit_row
 from .links import ADD_INTERFACE, ADD_ROBOT, LinkRow, draw_link_row, open_link
 from .instance import claim_domains, other_instance_claims, other_instance_domains
 from .access_urls import access_urls
@@ -246,16 +247,26 @@ def draw_tui(
     elif unapplied:
         stdscr.addstr(h - 2, 2, _fit(UNAPPLIED, w - 3), curses.color_pair(1))
 
+    def screen_for(list_idx):
+        return lit_row(stdscr) if current_idx == list_idx else stdscr
+
     def draw_items(items, offset, x=4):
         nonlocal row
         for i, p in enumerate(items):
             list_idx = offset + i
             if isinstance(p, LinkRow):
-                draw_link_row(stdscr, row + i, x, p, current_idx == list_idx)
+                draw_link_row(
+                    screen_for(list_idx), row + i, x, p, current_idx == list_idx
+                )
                 continue
             if p is DOMAIN_ROW:
                 draw_domain_row(
-                    stdscr, row + i, 4, state, current_idx == list_idx, domain_claims
+                    screen_for(list_idx),
+                    row + i,
+                    4,
+                    state,
+                    current_idx == list_idx,
+                    domain_claims,
                 )
                 continue
             prefix = "> " if current_idx == list_idx else "  "
@@ -283,7 +294,7 @@ def draw_tui(
                 label = status if on or status != "stopped" else None
             hint = _nav_hint(p)
             _draw_pkg_row(
-                stdscr,
+                screen_for(list_idx),
                 row + i,
                 x,
                 prefix,
@@ -305,7 +316,13 @@ def draw_tui(
         is_folded = section.title in folded
         summary = section_summary(items, state)
         draw_section_header(
-            stdscr, row, section, current_idx == offset, is_folded, summary, _fit
+            screen_for(offset),
+            row,
+            section,
+            current_idx == offset,
+            is_folded,
+            summary,
+            _fit,
         )
         row += 1
         offset += 1
@@ -319,6 +336,20 @@ def draw_tui(
     return display_list
 
 
+def init_colors():
+    foregrounds = (
+        -1,
+        curses.COLOR_YELLOW,
+        curses.COLOR_RED,
+        curses.COLOR_CYAN,
+        curses.COLOR_GREEN,
+    )
+    if curses.has_colors():
+        for pair, fg in enumerate(foregrounds[1:], 1):
+            curses.init_pair(pair, fg, -1)
+    init_row_bar(foregrounds)
+
+
 def main(stdscr):
     curses.curs_set(0)
     stdscr.nodelay(0)
@@ -326,11 +357,7 @@ def main(stdscr):
     curses.start_color()
     curses.use_default_colors()
 
-    if curses.has_colors():
-        curses.init_pair(1, curses.COLOR_YELLOW, -1)
-        curses.init_pair(2, curses.COLOR_RED, -1)
-        curses.init_pair(3, curses.COLOR_CYAN, -1)
-        curses.init_pair(4, curses.COLOR_GREEN, -1)
+    init_colors()
 
     state = LauncherState(load_config())
     restore_selection(state)
