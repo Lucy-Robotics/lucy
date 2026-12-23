@@ -770,7 +770,7 @@ export const RobotControlPanel: React.FC = () => {
         </div>
     );
 
-    const windowsLabel = windows.map(({ railItem }) => railItem.caption.toLowerCase()).join(' & ');
+    const windowsLabel = windows.map(({ railItem }) => (railItem.caption ?? railItem.label).toLowerCase()).join(' & ');
     const railGroups: RailGroup[] = [
         {
             key: 'pose',
@@ -798,7 +798,7 @@ export const RobotControlPanel: React.FC = () => {
             label: 'Addons',
             pinEnd: true,
             items: lucyModules
-                ? [{ key: 'addons', icon: <ExtensionsIcon />, label: 'Manage addons', caption: 'ADDONS', onClick: () => setManaging('addon') }]
+                ? [{ key: 'addons', icon: <ExtensionsIcon />, label: 'Manage addons', onClick: () => setManaging('addon') }]
                 : [],
         },
     ].filter(({ items }) => items.length > 0);

@@ -16,7 +16,7 @@ export interface RailItem {
     key: string;
     icon: ReactNode;
     label: string;
-    caption: string;
+    caption?: string;
     detail?: string;
     onClick?: () => void;
     active?: boolean;
@@ -103,7 +103,7 @@ export const CommandRail = React.forwardRef<HTMLDivElement, CommandRailProps>(
                     onClick={item.menu ? undefined : item.onClick}
                 >
                     <span className="rail-icon">{item.icon}</span>
-                    <span className="rail-caption">{item.caption}</span>
+                    {item.caption && <span className="rail-caption">{item.caption}</span>}
                     {item.detail && <span className="rail-detail">{item.detail}</span>}
                 </button>
             );

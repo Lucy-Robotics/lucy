@@ -1515,6 +1515,10 @@ h6 {
   line-height: 1;
 }
 
+.rail-icon:only-child {
+  font-size: 26px;
+}
+
 .rail-caption,
 .rail-detail {
   max-width: 100%;
