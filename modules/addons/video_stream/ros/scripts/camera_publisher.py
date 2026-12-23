@@ -74,11 +74,14 @@ class CameraPublisher(Node):
         self.serial_number = (
             self.get_parameter("serial_number").get_parameter_value().string_value
         )
+        self.system_camera = self.camera_device.isdigit()
 
         # Find camera by vendor ID/serial if provided, or by default look for
         # "webcamproduct: usb-webcam". If no specific ID provided, try to find
         # the external webcam by name
-        if self.vendor_id or self.product_id or self.serial_number:
+        if self.system_camera:
+            self.get_logger().info(f"Using system camera {self.camera_device}")
+        elif self.vendor_id or self.product_id or self.serial_number:
             detected_device = self.find_camera_by_id(
                 self.vendor_id, self.product_id, self.serial_number
             )
@@ -104,7 +107,7 @@ class CameraPublisher(Node):
                     f"Using default device path: {self.camera_device}"
                 )
 
-        self.sizes = mjpeg_frame_sizes(self.camera_device)
+        self.sizes = [] if self.system_camera else mjpeg_frame_sizes(self.camera_device)
         self.jpg_pub = self.create_publisher(CompressedImage, "ext_camera/jpg", 10)
         self.frame_size_pub = self.create_publisher(String, "~/frame_size", LATCHED)
         self.init_cap()
@@ -300,13 +303,16 @@ class CameraPublisher(Node):
             return None
 
     def init_cap(self):
-        # V4L2 without conversion hands over the camera's own JPEG: nothing is decoded here.
-        self.cap = cv2.VideoCapture(self.camera_device, cv2.CAP_V4L2)
-        self.cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+        if self.system_camera:
+            self.cap = cv2.VideoCapture(int(self.camera_device))
+        else:
+            # V4L2 without conversion hands over the camera's own JPEG: nothing is decoded here.
+            self.cap = cv2.VideoCapture(self.camera_device, cv2.CAP_V4L2)
+            self.cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+            self.cap.set(cv2.CAP_PROP_CONVERT_RGB, 0)
         self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
         self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
         self.cap.set(cv2.CAP_PROP_FPS, CAMERA_FPS)
-        self.cap.set(cv2.CAP_PROP_CONVERT_RGB, 0)
         self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
         if self.cap.isOpened():
             self.get_logger().info(
@@ -357,6 +363,11 @@ class CameraPublisher(Node):
             f"kept {previous[0]}x{previous[1]}",
         )
 
+    def jpeg(self, frame):
+        if self.system_camera:
+            return cv2.imencode(".jpg", frame)[1].tobytes()
+        return frame.tobytes()
+
     def publish_frame(self):
         now = self.get_clock().now().nanoseconds / 1e9
         if not self.is_streaming or now < self.retry_at:
@@ -376,7 +387,7 @@ class CameraPublisher(Node):
         now = self.get_clock().now().nanoseconds / 1e9
         if now + FRAME_JITTER < self.next_publish_at:
             return
-        data = frame.tobytes()
+        data = self.jpeg(frame)
         if not data.startswith(JPEG_START):
             self.get_logger().error(
                 f"{self.camera_device} does not send JPEG", throttle_duration_sec=5.0

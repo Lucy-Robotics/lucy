@@ -53,7 +53,7 @@ ros2 launch camera_ros camera.launch.py vendor_id:=0x046d product_id:=0x0825
 |----------|---------|------|
 | `fps` | `10.0` | Max publish rate (clamped 1–30 in code when changed via `set_fps`) |
 | `width`, `height` | `1920`, `1080` | Size asked of the camera, changeable live with `set_parameters_atomically` |
-| `device` | `/dev/video0` | V4L2 device if auto-detection does not override |
+| `device` | `/dev/video0` | V4L2 device if auto-detection does not override, or a system camera index such as `0`, opened by OpenCV and encoded to JPEG |
 | `vendor_id` | `""` | Optional USB vendor match (sysfs), e.g. `0x046d` |
 | `product_id` | `""` | Optional USB product match |
 | `serial_number` | `""` | Reserved / optional serial match path in code |

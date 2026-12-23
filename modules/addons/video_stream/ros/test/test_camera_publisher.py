@@ -401,3 +401,30 @@ def test_other_parameters_leave_the_camera_open(
 
     assert result.successful
     mock_videocapture.assert_called_once()
+
+
+@patch("camera_publisher.mjpeg_frame_sizes")
+@patch("cv2.VideoCapture")
+@patch("subprocess.run")
+def test_a_system_camera_index_is_opened_by_opencv_and_its_frames_encoded(
+    mock_subprocess, mock_videocapture, mock_sizes, rclpy_init_shutdown
+):
+    from camera_publisher import CameraPublisher
+
+    rclpy.shutdown()
+    rclpy.init(args=["--ros-args", "-p", "device:='0'"])
+    mock_videocapture.return_value.read.return_value = (
+        True,
+        np.zeros((4, 6, 3), np.uint8),
+    )
+    node = CameraPublisher()
+    node.is_streaming = True
+    node.jpg_pub = MagicMock()
+    node.publish_frame()
+
+    mock_videocapture.assert_called_once_with(0)
+    mock_subprocess.assert_not_called()
+    mock_sizes.assert_not_called()
+    assert node.sizes == []
+    data = np.frombuffer(bytes(node.jpg_pub.publish.call_args.args[0].data), np.uint8)
+    assert cv2.imdecode(data, cv2.IMREAD_COLOR).shape == (4, 6, 3)
