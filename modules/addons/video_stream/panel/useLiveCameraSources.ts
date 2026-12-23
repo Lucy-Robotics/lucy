@@ -8,9 +8,12 @@ import type { StreamSource } from './streamSourcesFromHardwareYaml.ts';
 import { useAvailableTopics } from './useAvailableTopics.ts';
 import { useRosConnection } from '@panel/hooks/useRosConnection.hook.ts';
 import { useStreamSources } from './useStreamSources.ts';
+import { useTopicsOfType } from './useTopicsOfType.ts';
+
+const COMPRESSED_IMAGE = 'sensor_msgs/msg/CompressedImage';
 
 export interface LiveCameraSources {
-    /** Every camera declared by the active hardware config. */
+    /** The cameras of the active hardware config, then the undeclared image streams that publish. */
     sources: StreamSource[];
     /** Cameras whose topic currently has a publisher. */
     liveSources: StreamSource[];
@@ -22,12 +25,17 @@ export interface LiveCameraSources {
 
 /** Cameras of the active config, crossed with which ones actually publish. */
 export function useLiveCameraSources(): LiveCameraSources {
-    const sources = useStreamSources();
+    const declared = useStreamSources();
     const { isConnected } = useRosConnection();
-    const topics = useMemo(() => sources.map((s) => s.topic), [sources]);
+    const imageTopics = useTopicsOfType(COMPRESSED_IMAGE, isConnected);
+    const undeclared = useMemo(() => imageTopics
+        .filter((topic) => !declared.some((source) => source.topic === topic))
+        .map((topic) => ({ id: topic, name: topic, topic, messageType: COMPRESSED_IMAGE })), [declared, imageTopics]);
+    const topics = useMemo(() => [...declared, ...undeclared].map((s) => s.topic), [declared, undeclared]);
     const availableTopics = useAvailableTopics(topics, isConnected);
 
     return useMemo(() => {
+        const sources = [...declared, ...undeclared.filter((s) => availableTopics?.has(s.topic))];
         const liveSources = availableTopics === null
             ? sources
             : sources.filter((s) => availableTopics.has(s.topic));
@@ -37,5 +45,5 @@ export function useLiveCameraSources(): LiveCameraSources {
             availableTopics,
             hasLiveCamera: liveSources.length > 0,
         };
-    }, [sources, availableTopics]);
+    }, [declared, undeclared, availableTopics]);
 }

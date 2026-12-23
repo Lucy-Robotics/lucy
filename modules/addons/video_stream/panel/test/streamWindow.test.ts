@@ -11,9 +11,9 @@ import { PaginatedCategoriesProvider } from '@panel/contexts/PaginatedCategories
 
 const RUNNING = { robot: 'inmoov_urdf', status: 'running', ready: true, index: 8, total: 8, label: 'Running' };
 
-async function renderControlPage(streamVisible: boolean) {
+async function renderControlPage(streamVisible: boolean, services = {}) {
     localStorage.setItem('lucy_stream_visible', String(streamVisible));
-    const ros = fakeRosConnection();
+    const ros = fakeRosConnection({ services });
     await ros.setConnection('connected');
     const page = await render(React.createElement(MemoryRouter, null, React.createElement(PaginatedCategoriesProvider, null,
         React.createElement(ActiveHardwareRosProvider, null, React.createElement(RobotControlPanel)))));
@@ -48,4 +48,18 @@ test('losing the robot closes the stream window', async () => {
     await ros.setConnection('disconnected');
     assert.equal(localStorage.getItem('lucy_stream_visible'), 'false');
     await page.unmount();
+});
+
+test('an image stream missing from the hardware config still shows once it publishes', async () => {
+    const { ros, page, button } = await renderControlPage(true, {
+        '/rosapi/topics_for_type': { topics: ['/device_camera/jpg', '/idle/jpg'] },
+        '/rosapi/publishers': ({ topic }: { topic: string }) => ({ publishers: topic === '/device_camera/jpg' ? ['/device_camera'] : [] }),
+    });
+    await waitFor(() => !/NO CAMERA IN THE ACTIVE/.test(document.body.textContent!));
+    assert.match(document.body.textContent!, /\/device_camera\/jpg/);
+    assert.doesNotMatch(document.body.textContent!, /\/idle\/jpg/);
+    assert.equal(ros.serviceCalls('/rosapi/topics_for_type')[0]!.type, 'sensor_msgs/msg/CompressedImage');
+    assert.equal(button('Hide stream window')!.disabled, false);
+    await page.unmount();
+    await ros.setConnection('disconnected');
 });

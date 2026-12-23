@@ -181,30 +181,22 @@ class RosService {
      * with the likely cause if `rosapi` is missing or silent.
      */
     async getPublishers(topic: string, timeoutMs = 5000): Promise<string[]> {
-        return new Promise((resolve, reject) => {
-            if (!this.ros || this._connectionStatus !== 'connected') {
-                reject(new Error('ROS bridge is not connected'));
-                return;
-            }
-            const service = new ROSLIB.Service({
-                ros: this.ros,
-                name: '/rosapi/publishers',
-                serviceType: 'rosapi/Publishers',
-            });
-            const timer = setTimeout(
-                () => reject(new Error('rosapi/publishers did not respond — is the rosapi node running?')),
-                timeoutMs,
-            );
-            service.callService(
-                new ROSLIB.ServiceRequest({ topic }),
-                (result: { publishers: string[] }) => { clearTimeout(timer); resolve(result.publishers); },
-                (error: string) => { clearTimeout(timer); reject(new Error(error)); },
-            );
-        });
+        const result = await this.callRosapi<{ publishers: string[] }>('publishers', 'Publishers', { topic }, timeoutMs);
+        return result.publishers;
     }
 
     /** Node names currently in the graph, via `rosapi/nodes`. Bounded like getPublishers. */
     async getNodes(timeoutMs = 5000): Promise<string[]> {
+        const result = await this.callRosapi<{ nodes: string[] }>('nodes', 'Nodes', {}, timeoutMs);
+        return result.nodes;
+    }
+
+    async getTopicsForType(type: string, timeoutMs = 5000): Promise<string[]> {
+        const result = await this.callRosapi<{ topics: string[] }>('topics_for_type', 'TopicsForType', { type }, timeoutMs);
+        return result.topics;
+    }
+
+    private callRosapi<T>(call: string, serviceType: string, request: object, timeoutMs: number): Promise<T> {
         return new Promise((resolve, reject) => {
             if (!this.ros || this._connectionStatus !== 'connected') {
                 reject(new Error('ROS bridge is not connected'));
@@ -212,16 +204,16 @@ class RosService {
             }
             const service = new ROSLIB.Service({
                 ros: this.ros,
-                name: '/rosapi/nodes',
-                serviceType: 'rosapi/Nodes',
+                name: `/rosapi/${call}`,
+                serviceType: `rosapi/${serviceType}`,
             });
             const timer = setTimeout(
-                () => reject(new Error('rosapi/nodes did not respond — is the rosapi node running?')),
+                () => reject(new Error(`rosapi/${call} did not respond, is the rosapi node running?`)),
                 timeoutMs,
             );
             service.callService(
-                new ROSLIB.ServiceRequest({}),
-                (result: { nodes: string[] }) => { clearTimeout(timer); resolve(result.nodes); },
+                new ROSLIB.ServiceRequest(request),
+                (result: T) => { clearTimeout(timer); resolve(result); },
                 (error: string) => { clearTimeout(timer); reject(new Error(error)); },
             );
         });
