@@ -1,275 +1,372 @@
+mod autostart;
+mod feedback;
+mod folding;
+mod plan;
+
 use std::collections::{BTreeMap, BTreeSet};
+use std::time::{Duration, Instant};
 
-use lucyd_proto::{ActiveState, Command, UnitSummary};
+use lucyd_proto::{ActiveState, Command, JobKind, UnitSummary};
 
-use crate::app::{App, Key};
+use crate::app::{App, Key, Link as Daemon};
+use crate::catalog::{
+    robot_rank, stage, unit_rank, Link, Section, ADD_INTERFACE, ADD_ROBOT, DEFAULT_ROBOT,
+    HARDWARE_UNIT, PANEL_SESSION, PANEL_UNIT, PANEL_URL,
+};
+use crate::last_robot::LastRobot;
 
-pub const PANEL_UNIT: &str = "control_panel.dev";
-pub const PANEL_URL: &str = "http://localhost:4004";
+const STILL_STOPPING: &str = "Still stopping…";
+const LINK_FEEDBACK: Duration = Duration::from_secs(3);
 
-/// Starts held back until the stops sent before them are done: lucyd counts a
-/// unit that is still stopping as live, and would refuse the exclusive tag.
-#[derive(Debug, Default)]
-pub struct Waiting {
-    pub stopping: BTreeSet<String>,
-    pub starts: Vec<Command>,
-}
-
-pub enum Target<'a> {
-    Robot(&'a str),
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Row<'a> {
+    Section(Section),
     Unit(&'a UnitSummary),
+    Robot(&'a str),
+    Link(Link),
 }
 
-pub struct Entry<'a> {
-    pub section: String,
-    pub target: Target<'a>,
-    pub radio: bool,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Status {
+    Running,
+    Loading,
+    Stopping,
+    Calibration,
+    Failed,
 }
 
-#[derive(Clone, Debug)]
-pub struct Section<'a> {
-    pub tag: &'a str,
-    pub units: Vec<&'a UnitSummary>,
-    pub takes_robot: bool,
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Message {
+    pub text: String,
+    pub warning: bool,
+    pub until: Instant,
 }
 
-pub fn short_name(unit: &UnitSummary) -> &str {
-    let name = unit
-        .name
-        .strip_prefix(&format!("{}.", unit.module))
-        .unwrap_or(&unit.name);
-    name.split('@').next().unwrap_or(name)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Page {
+    Link(Link),
+    Panel,
+}
+
+#[derive(Debug, Default)]
+pub struct Held {
+    after: BTreeSet<String>,
+    failed: BTreeSet<String>,
+    starts: Vec<Command>,
+    listing: bool,
+}
+
+impl Held {
+    fn is_free(&self) -> bool {
+        self.after.is_empty() && self.failed.is_empty()
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct Launch {
+    pub cursor: usize,
+    pub folded: BTreeSet<Section>,
+    pub confirm_exit: bool,
+    pub message: Option<Message>,
+    pub open: Option<Page>,
+    pub open_panel_at_launch: bool,
+    pub panel_url: Option<String>,
+    feedback: Option<(Page, bool, Instant)>,
+    height: Option<u16>,
+    pub last: Option<LastRobot>,
+    pub last_changed: bool,
+    autostarted: bool,
+    expects: BTreeMap<String, bool>,
+    held: Option<Held>,
+}
+
+impl Launch {
+    pub fn forget_requests(&mut self) -> bool {
+        let pending = !self.expects.is_empty() || self.held.is_some();
+        self.expects.clear();
+        self.held = None;
+        pending
+    }
+}
+
+fn instance(unit: &str) -> Option<&str> {
+    unit.split_once('@').map(|(_, instance)| instance)
+}
+
+fn present(unit: &UnitSummary) -> bool {
+    unit.job.is_some() || unit.state != ActiveState::Inactive
+}
+
+fn live(unit: &UnitSummary) -> bool {
+    unit.job.is_some() || !matches!(unit.state, ActiveState::Inactive | ActiveState::Failed)
+}
+
+fn status_of(unit: &UnitSummary) -> Option<Status> {
+    match (unit.job, unit.state) {
+        (Some(JobKind::Stop), _) | (_, ActiveState::Deactivating) => Some(Status::Stopping),
+        (Some(_), _) | (_, ActiveState::Activating) => Some(Status::Loading),
+        (None, ActiveState::Active) => Some(Status::Running),
+        (None, ActiveState::Failed) => Some(Status::Failed),
+        (None, ActiveState::Inactive) => None,
+    }
+}
+
+fn takes_robot(unit: &UnitSummary) -> bool {
+    unit.template && unit.arg_module_type.is_some()
+}
+
+fn section_of(unit: &UnitSummary) -> Section {
+    if unit.name == PANEL_UNIT {
+        Section::Interfaces
+    } else if unit.tags.iter().any(|tag| tag == "robot") {
+        Section::Backend
+    } else {
+        Section::Tools
+    }
 }
 
 impl App {
-    pub fn sections(&self) -> Vec<Section<'_>> {
-        let mut by_tag: BTreeMap<&str, Vec<&UnitSummary>> = BTreeMap::new();
-        for unit in self.units() {
-            if unit.instance_of.is_some() || unit.unavailable.is_some() {
-                continue;
-            }
-            for tag in &unit.tags {
-                by_tag.entry(tag.as_str()).or_default().push(unit);
-            }
-        }
-        let mut sections: Vec<Section> = by_tag
-            .into_iter()
-            .map(|(tag, units)| Section {
-                tag,
-                takes_robot: units
-                    .iter()
-                    .any(|unit| unit.template && unit.arg_module_type.is_some()),
-                units,
-            })
+    fn launch_units(&self, section: Section) -> Vec<&UnitSummary> {
+        let mut units: Vec<&UnitSummary> = self
+            .units()
+            .filter(|unit| unit.instance_of.is_none() && unit.unavailable.is_none())
+            .filter(|unit| !unit.tags.is_empty() && section_of(unit) == section)
             .collect();
-        sections.sort_by_key(|section| !section.takes_robot);
-        sections
-    }
-
-    pub fn launch_items(&self) -> Vec<&UnitSummary> {
-        self.sections()
-            .into_iter()
-            .flat_map(|section| section.units)
-            .collect()
-    }
-
-    pub fn no_launch_reason(&self) -> &'static str {
-        if self.units().any(|unit| !unit.tags.is_empty()) {
-            "every tagged unit needs a module that is not installed"
-        } else {
-            "no unit is tagged: add `tags = [...]` to a unit in its module.toml"
-        }
-    }
-
-    pub fn arg_types(&self) -> BTreeSet<&str> {
-        self.units()
-            .filter(|unit| unit.template && !unit.tags.is_empty())
-            .filter_map(|unit| unit.arg_module_type.as_deref())
-            .collect()
+        units.sort_by_key(|unit| unit_rank(&unit.name));
+        units
     }
 
     pub fn robots(&self) -> Vec<&str> {
-        let types = self.arg_types();
-        self.modules
+        let types: BTreeSet<&str> = self
+            .units()
+            .filter(|unit| unit.template && !unit.tags.is_empty())
+            .filter_map(|unit| unit.arg_module_type.as_deref())
+            .collect();
+        let mut robots: Vec<&str> = self
+            .modules
             .iter()
             .filter(|module| types.contains(module.module_type.as_str()))
             .map(|module| module.id.as_str())
+            .collect();
+        robots.sort_by_key(|robot| robot_rank(robot));
+        robots
+    }
+
+    pub fn section_items(&self, section: Section) -> Vec<Row<'_>> {
+        let units = || self.launch_units(section).into_iter().map(Row::Unit);
+        match section {
+            Section::Robot => self
+                .robots()
+                .into_iter()
+                .map(Row::Robot)
+                .chain([Row::Link(ADD_ROBOT)])
+                .collect(),
+            Section::Interfaces => units().chain([Row::Link(ADD_INTERFACE)]).collect(),
+            Section::Backend | Section::Tools => units().collect(),
+        }
+    }
+
+    pub fn launch_rows(&self) -> Vec<Row<'_>> {
+        let mut rows = vec![];
+        for section in Section::ALL {
+            rows.push(Row::Section(section));
+            if !self.launch.folded.contains(&section) {
+                rows.extend(self.section_items(section));
+            }
+        }
+        rows
+    }
+
+    fn is_on(&self, name: &str) -> bool {
+        match self.launch.expects.get(name) {
+            Some(wanted) => *wanted,
+            None => self.unit(name).is_some_and(present),
+        }
+    }
+
+    fn on_units(&self, unit: &UnitSummary) -> Vec<String> {
+        if !unit.template {
+            return self
+                .is_on(&unit.name)
+                .then(|| unit.name.clone())
+                .into_iter()
+                .collect();
+        }
+        let known = self
+            .units()
+            .filter(|known| known.instance_of.as_deref() == Some(&unit.name))
+            .map(|known| known.name.as_str());
+        let asked = self.launch.expects.keys().map(String::as_str);
+        known
+            .chain(asked.filter(|name| name.starts_with(&unit.name)))
+            .collect::<BTreeSet<&str>>()
+            .into_iter()
+            .filter(|name| self.is_on(name))
+            .map(String::from)
             .collect()
     }
 
-    pub fn selected_robot(&self) -> Option<&str> {
-        self.robots().get(self.robot_cursor).copied()
+    fn robot_of(&self, unit: &str) -> String {
+        let instance = instance(unit).unwrap_or_default();
+        self.instances
+            .iter()
+            .find(|known| known.instance == instance)
+            .and_then(|known| known.arg.clone())
+            .unwrap_or_else(|| instance.into())
     }
 
-    pub fn launch_unit(&self, unit: &UnitSummary) -> Option<String> {
-        if unit.template {
-            self.selected_robot()
-                .map(|robot| format!("{}{robot}", unit.name))
-        } else {
-            Some(unit.name.clone())
-        }
-    }
-
-    pub fn launch_entries(&self) -> Vec<Entry<'_>> {
-        let mut entries: Vec<Entry> = self
-            .robots()
+    fn stacks(&self) -> Vec<(&UnitSummary, String)> {
+        let mut stacks: Vec<(&UnitSummary, String)> = self
+            .launch_units(Section::Backend)
             .into_iter()
-            .map(|robot| Entry {
-                section: self.robot_title(),
-                target: Target::Robot(robot),
-                radio: true,
+            .flat_map(|unit| {
+                self.on_units(unit)
+                    .into_iter()
+                    .map(move |name| (unit, name))
             })
             .collect();
-        for section in self.sections() {
-            for unit in section.units {
-                entries.push(Entry {
-                    section: section.tag.to_string(),
-                    target: Target::Unit(unit),
-                    radio: section.takes_robot,
-                });
-            }
-        }
-        entries
+        stacks.sort_by_key(|(_, name)| !self.unit(name).is_none_or(live));
+        stacks
     }
 
-    fn robot_title(&self) -> String {
-        let types: Vec<&str> = self.arg_types().into_iter().collect();
-        if types.is_empty() {
-            "Pick an argument".into()
-        } else {
-            format!("Pick a {}", types.join(" / "))
+    fn units_behind(&self, row: &Row) -> Vec<String> {
+        match row {
+            Row::Unit(unit) => self.on_units(unit),
+            Row::Robot(robot) => self
+                .stacks()
+                .into_iter()
+                .map(|(_, name)| name)
+                .filter(|name| self.robot_of(name) == *robot)
+                .collect(),
+            Row::Section(_) | Row::Link(_) => vec![],
         }
     }
 
-    pub fn is_on(&self, unit: &UnitSummary) -> bool {
-        self.launch_unit(unit)
-            .and_then(|name| self.unit(&name))
-            .is_some_and(|known| known.state != ActiveState::Inactive)
+    pub fn is_checked(&self, row: &Row) -> bool {
+        !self.units_behind(row).is_empty()
     }
 
-    pub fn is_checked(&self, unit: &UnitSummary) -> bool {
-        self.pending
-            .get(&unit.name)
-            .copied()
-            .unwrap_or_else(|| self.is_on(unit))
+    pub fn is_dimmed(&self, row: &Row) -> bool {
+        matches!(row, Row::Unit(unit)
+            if section_of(unit) == Section::Tools && takes_robot(unit) && self.stacks().is_empty())
     }
 
-    pub fn has_unapplied(&self) -> bool {
-        self.launch_items()
-            .into_iter()
-            .any(|unit| self.is_checked(unit) != self.is_on(unit))
+    pub fn row_status(&self, row: &Row) -> Option<Status> {
+        let on = self.units_behind(row);
+        if let Some(name) = on.first() {
+            return self.unit_status(name);
+        }
+        let backends = self.launch_units(Section::Backend);
+        self.units()
+            .filter(|known| match row {
+                Row::Unit(unit) => {
+                    known.name == unit.name || known.instance_of.as_deref() == Some(&unit.name)
+                }
+                Row::Robot(robot) => {
+                    self.robot_of(&known.name) == *robot
+                        && (backends.iter())
+                            .any(|unit| known.instance_of.as_deref() == Some(&unit.name))
+                }
+                Row::Section(_) | Row::Link(_) => false,
+            })
+            .find_map(status_of)
+    }
+
+    fn unit_status(&self, name: &str) -> Option<Status> {
+        let held = self.launch.held.as_ref().is_some_and(|held| {
+            held.starts
+                .iter()
+                .any(|start| matches!(start, Command::Start { unit, .. } if unit == name))
+        });
+        if held {
+            return Some(Status::Stopping);
+        }
+        let status = self
+            .unit(name)
+            .and_then(status_of)
+            .unwrap_or(Status::Loading);
+        let uncalibrated = name.starts_with(HARDWARE_UNIT)
+            && instance(name)
+                .and_then(|instance| self.unit(&format!("hardware.calibrated@{instance}")))
+                .is_some_and(|unit| status_of(unit) == Some(Status::Failed));
+        if status == Status::Running && uncalibrated {
+            return Some(Status::Calibration);
+        }
+        Some(status)
+    }
+
+    pub fn stage_hint(&self, row: &Row) -> Option<String> {
+        let Row::Unit(unit) = row else {
+            return None;
+        };
+        if section_of(unit) != Section::Backend || self.row_status(row) != Some(Status::Loading) {
+            return None;
+        }
+        let name = self.units_behind(row).into_iter().next()?;
+        let mut stages: Vec<(usize, &str, bool)> = self
+            .units()
+            .filter(|known| instance(&known.name) == instance(&name) && present(known))
+            .filter_map(|known| {
+                let (rank, label) = stage(&known.name)?;
+                Some((rank, label, status_of(known) == Some(Status::Loading)))
+            })
+            .collect();
+        stages.sort();
+        let waiting = stages.iter().position(|(_, _, loading)| *loading)?;
+        Some(format!(
+            "{}/{} {}...",
+            waiting + 1,
+            stages.len(),
+            stages[waiting].1
+        ))
     }
 
     pub(crate) fn press_launch(&mut self, key: Key) -> Vec<Command> {
+        let rows = self.launch_rows();
+        let cursor = self.launch.cursor.min(rows.len() - 1);
+        let current = rows[cursor];
         match key {
-            Key::Up | Key::Char('k') => self.move_launch(-1),
-            Key::Down | Key::Char('j') => self.move_launch(1),
-            Key::Char(' ') => self.toggle(),
-            Key::Enter => return self.apply(),
+            Key::Up | Key::Char('k') => {
+                self.launch.cursor = (cursor + rows.len() - 1) % rows.len();
+            }
+            Key::Down | Key::Char('j') => self.launch.cursor = (cursor + 1) % rows.len(),
+            Key::Left | Key::Right | Key::Enter | Key::Char(' ') => match current {
+                Row::Section(section) => {
+                    let fold = match key {
+                        Key::Left => true,
+                        Key::Right => false,
+                        _ => !self.launch.folded.contains(&section),
+                    };
+                    self.fold_section(section, fold);
+                }
+                _ if matches!(key, Key::Left | Key::Right) => {}
+                Row::Link(link) => self.launch.open = Some(Page::Link(link)),
+                Row::Unit(_) | Row::Robot(_) => return self.toggle(),
+            },
+            Key::Char('o' | 'O') if self.panel_runs() => self.launch.open = Some(Page::Panel),
+            Key::Char('o' | 'O') => self.warn("Control Panel is not running", 3),
             _ => {}
         }
         vec![]
     }
 
-    fn move_launch(&mut self, step: isize) {
-        let len = self.launch_entries().len();
-        self.launch_cursor = self
-            .launch_cursor
-            .saturating_add_signed(step)
-            .min(len.saturating_sub(1));
-    }
-
-    fn toggle(&mut self) {
-        let entries = self.launch_entries();
-        let Some(entry) = entries.get(self.launch_cursor) else {
-            self.notice = Some(self.no_launch_reason().into());
-            return;
+    fn toggle(&mut self) -> Vec<Command> {
+        if !matches!(self.link, Daemon::Connected { .. }) {
+            return vec![];
+        }
+        let rows = self.launch_rows();
+        let row = rows[self.launch.cursor.min(rows.len() - 1)];
+        let planned = if self.is_checked(&row) {
+            Ok(self.plan_off(&row))
+        } else {
+            self.plan_on(&row)
         };
-        match entry.target {
-            Target::Robot(robot) => {
-                let position = self.robots().iter().position(|known| *known == robot);
-                self.robot_cursor = position.unwrap_or(self.robot_cursor);
-            }
-            Target::Unit(unit) => {
-                let mut changes = vec![(unit.name.clone(), !self.is_checked(unit))];
-                if entry.radio && changes[0].1 {
-                    changes.extend(
-                        entries
-                            .iter()
-                            .filter(|other| other.section == entry.section)
-                            .filter_map(|other| match other.target {
-                                Target::Unit(peer) if peer.name != unit.name => {
-                                    Some((peer.name.clone(), false))
-                                }
-                                _ => None,
-                            }),
-                    );
-                }
-                self.pending.extend(changes);
+        match planned {
+            Ok(plan) => self.apply(plan),
+            Err(error) => {
+                self.warn(error, 3);
+                vec![]
             }
         }
-    }
-
-    fn apply(&mut self) -> Vec<Command> {
-        let pending = std::mem::take(&mut self.pending);
-        let mut stops = vec![];
-        let mut starts = vec![];
-        let mut notice = None;
-        for item in self.launch_items() {
-            let Some(&wanted) = pending.get(&item.name) else {
-                continue;
-            };
-            let on = self.is_on(item);
-            if wanted == on {
-                continue;
-            }
-            let Some(unit) = self.launch_unit(item) else {
-                let kind = item.arg_module_type.as_deref().unwrap_or("argument");
-                notice = Some(format!("no {kind} module is installed"));
-                continue;
-            };
-            if wanted {
-                let arg = if item.template && item.arg_module_type.is_some() {
-                    self.selected_robot().map(String::from)
-                } else {
-                    None
-                };
-                starts.push(Command::Start { unit, arg });
-            } else {
-                stops.push(Command::Stop { unit });
-            }
-        }
-        if notice.is_some() {
-            self.notice = notice;
-        }
-        if stops.is_empty() || starts.is_empty() {
-            stops.extend(starts);
-            return stops;
-        }
-        self.waiting = Some(Waiting {
-            stopping: stops
-                .iter()
-                .filter_map(|command| match command {
-                    Command::Stop { unit } => Some(unit.clone()),
-                    _ => None,
-                })
-                .collect(),
-            starts,
-        });
-        stops
-    }
-
-    pub(crate) fn release(&mut self, unit: &str, state: ActiveState) -> Vec<Command> {
-        if !matches!(state, ActiveState::Inactive | ActiveState::Failed) {
-            return vec![];
-        }
-        let Some(waiting) = self.waiting.as_mut() else {
-            return vec![];
-        };
-        waiting.stopping.remove(unit);
-        if !waiting.stopping.is_empty() {
-            return vec![];
-        }
-        self.waiting.take().map(|w| w.starts).unwrap_or_default()
     }
 }

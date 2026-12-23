@@ -45,7 +45,7 @@ Every package entry in `launcher/config/launcher_config.json` uses the following
 
 ### Under the Hood (`launcher` and `launch_lucy.sh`)
 
-When you run `launch_lucy.sh --legacy` (or with `LUCY_LAUNCHER=legacy`; plain `launch_lucy.sh` starts lucyd and the control panel instead):
+When you run `launch_lucy.sh --legacy` (or with `LUCY_LAUNCHER=legacy`; plain `launch_lucy.sh` starts lucyd, the control panel and `lucy-tui` instead):
 
 1. It ensures the workspace is built (`install/setup.bash` exists).
 2. On Linux/macOS with **host tmux**, it starts or attaches to a **tmux** session named `lucy_ws_0`.

@@ -1,69 +1,58 @@
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
-use crate::app::{App, Link, Tab};
-
-const LAUNCH_HINTS: &str = "tab units  space toggle  enter apply  R reload  q quit";
-const UNITS_HINTS: &str = "tab launch  s start  x stop  r restart  d deps  R reload  q quit";
+use crate::app::{App, Link};
 
 pub fn draw(frame: &mut Frame, area: Rect, app: &App) {
-    frame.render_widget(Paragraph::new(line(app)), area);
-}
-
-pub fn line(app: &App) -> Line<'static> {
-    let (dot, text) = match &app.link {
+    let (dot, texts) = match &app.link {
         Link::Connected {
             address, version, ..
-        } => (Color::Green, format!(" lucyd {version} on {address}")),
+        } => (
+            Color::Green,
+            vec![format!("lucyd {version} on {address}"), "lucyd".into()],
+        ),
         Link::Connecting {
             address: Some(address),
         } => (
             Color::Red,
-            format!(" lucyd unreachable on {address}, reconnecting…"),
+            vec![
+                format!("lucyd unreachable on {address}, reconnecting…"),
+                "reconnecting…".into(),
+            ],
         ),
-        Link::Connecting { address: None } => (Color::Red, " connecting…".to_string()),
+        Link::Connecting { address: None } => (Color::Red, vec!["connecting…".into()]),
     };
-    let mut spans = vec![
-        Span::styled("●", Style::new().fg(dot)),
-        Span::raw(text),
-        Span::raw("   "),
-    ];
-    match &app.notice {
-        Some(notice) => spans.push(Span::styled(notice.clone(), Style::new().fg(Color::Red))),
-        None => {
-            let hints = match app.tab {
-                Tab::Launch => LAUNCH_HINTS,
-                Tab::Units => UNITS_HINTS,
-            };
-            spans.push(Span::styled(hints, Style::new().fg(Color::DarkGray)));
-        }
+    let line = texts
+        .into_iter()
+        .map(|text| Line::from(vec![Span::styled("● ", Style::new().fg(dot)), text.into()]))
+        .find(|line| line.width() < area.width as usize);
+    if let Some(line) = line {
+        frame.render_widget(line.right_aligned(), area);
     }
-    Line::from(spans)
 }
 
 #[cfg(test)]
 mod tests {
     use ratatui::backend::TestBackend;
-    use ratatui::style::Color;
     use ratatui::Terminal;
 
     use super::*;
 
-    fn rendered(app: &App) -> (String, Color) {
-        let mut terminal = Terminal::new(TestBackend::new(90, 1)).unwrap();
+    fn rendered(app: &App, width: u16) -> (String, Option<Color>) {
+        let mut terminal = Terminal::new(TestBackend::new(width, 1)).unwrap();
         terminal
             .draw(|frame| draw(frame, frame.area(), app))
             .unwrap();
-        let buffer = terminal.backend().buffer().clone();
-        let text: String = buffer.content().iter().map(|cell| cell.symbol()).collect();
-        (text, buffer[(0, 0)].fg)
+        let cells = terminal.backend().buffer().content().to_vec();
+        let dot = cells.iter().find(|cell| cell.symbol() == "●");
+        let text = cells.iter().map(|cell| cell.symbol()).collect();
+        (text, dot.map(|cell| cell.fg))
     }
 
     #[test]
-    fn connected_daemon_shows_a_green_dot_and_its_version() {
+    fn connected_daemon_shows_a_green_dot_and_its_version_on_the_right() {
         let app = App {
             link: Link::Connected {
                 address: "127.0.0.1:7420".parse().unwrap(),
@@ -72,12 +61,10 @@ mod tests {
             },
             ..App::default()
         };
-        let (text, dot) = rendered(&app);
-        assert!(
-            text.starts_with("● lucyd 0.1.0 on 127.0.0.1:7420"),
-            "{text}"
-        );
-        assert_eq!(dot, Color::Green);
+        let (text, dot) = rendered(&app, 60);
+        assert!(text.ends_with(" ● lucyd 0.1.0 on 127.0.0.1:7420"), "{text}");
+        assert_eq!(dot, Some(Color::Green));
+        assert!(rendered(&app, 20).0.ends_with(" ● lucyd"));
     }
 
     #[test]
@@ -88,8 +75,8 @@ mod tests {
             },
             ..App::default()
         };
-        let (text, dot) = rendered(&app);
+        let (text, dot) = rendered(&app, 90);
         assert!(text.contains("reconnecting"), "{text}");
-        assert_eq!(dot, Color::Red);
+        assert_eq!(dot, Some(Color::Red));
     }
 }

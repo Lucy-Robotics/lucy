@@ -56,7 +56,7 @@ A unit is named `<module>.<name>`, for example `core.rsp@`.
 | `stop_timeout` | Seconds between the terminate signal and the kill (default 10) |
 | `ready` | `{ tcp = <port> }` or `{ exec = [...] }`, plus `timeout` (default 30 s): the service stays `activating` until the probe passes |
 | `description` | Shown by the clients |
-| `tags` | Labels clients group units by (`["robot"]`, `["tools"]`); an instance has its template's. `lucy-tui` shows one Launch section per tag |
+| `tags` | Labels clients group units by (`["robot"]`, `["tools"]`); an instance has its template's. `lucy-tui` lists `robot` units under Backend on its Launch page, the control panel under Control Interfaces and the others under Tools |
 | `slots` | Values at most one running unit per instance may hold, hidden from the clients: each backend's `stack@` holds `backend`, so a backend started directly is refused beside another one |
 | `unit`, `on_active_sec`, `on_unit_active_sec`, `on_unit_inactive_sec` | Timers only, see below |
 

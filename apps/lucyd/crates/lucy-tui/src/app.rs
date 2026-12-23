@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::net::SocketAddr;
 
 use lucyd_proto::{
@@ -6,7 +6,7 @@ use lucyd_proto::{
     UnitSummary,
 };
 
-use crate::launch::Waiting;
+use crate::launch::{Launch, Page};
 use crate::rows::{rows, shown, Row};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -54,6 +54,7 @@ pub enum Key {
     Escape,
     Tab,
     BackTab,
+    Detach,
     Char(char),
 }
 
@@ -80,6 +81,11 @@ pub enum Input {
     },
     Reloaded,
     Failed(String),
+    Opened {
+        page: Page,
+        opened: bool,
+    },
+    Tick,
 }
 
 /// Robot choice opened by starting a template from the Units tab.
@@ -95,10 +101,7 @@ pub struct App {
     pub tab: Tab,
     pub modules: Vec<ModuleInfo>,
     pub instances: Vec<InstanceInfo>,
-    pub robot_cursor: usize,
-    pub launch_cursor: usize,
-    pub pending: BTreeMap<String, bool>,
-    pub waiting: Option<Waiting>,
+    pub launch: Launch,
     pub expanded: BTreeSet<String>,
     pub seeded: bool,
     pub cursor: usize,
@@ -107,6 +110,7 @@ pub struct App {
     pub tree: Option<DepNode>,
     pub notice: Option<String>,
     pub picker: Option<Picker>,
+    pub quitting: bool,
     pub running: bool,
 }
 
@@ -117,10 +121,7 @@ impl Default for App {
             tab: Tab::Launch,
             modules: Vec::new(),
             instances: Vec::new(),
-            robot_cursor: 0,
-            launch_cursor: 0,
-            pending: BTreeMap::new(),
-            waiting: None,
+            launch: Launch::default(),
             expanded: BTreeSet::new(),
             seeded: false,
             cursor: 0,
@@ -129,6 +130,7 @@ impl Default for App {
             tree: None,
             notice: None,
             picker: None,
+            quitting: false,
             running: true,
         }
     }
@@ -174,7 +176,8 @@ impl App {
                 vec![Command::Subscribe, Command::List, Command::Instances]
             }
             Input::Disconnected => {
-                self.waiting = None;
+                self.launch.forget_requests();
+                self.running &= !self.quitting;
                 if let Link::Connected { address, .. } = self.link {
                     self.link = Link::Connecting {
                         address: Some(address),
@@ -182,7 +185,14 @@ impl App {
                 }
                 vec![]
             }
-            Input::Modules(modules) => self.load(modules),
+            Input::Modules(modules) => {
+                let mut commands = self.load(modules);
+                commands.extend(self.settle(true));
+                self.remember_robot();
+                commands.extend(self.autostart());
+                self.open_panel_at_launch();
+                commands
+            }
             Input::Instances(instances) => {
                 self.instances = instances;
                 vec![]
@@ -201,14 +211,30 @@ impl App {
                 vec![]
             }
             Input::State { unit, state, job } => {
-                let mut commands = self.release(&unit, state);
-                commands.extend(self.track(&unit, state, job));
+                let mut commands = self.track(&unit, state, job);
+                commands.extend(self.settle(false));
+                self.remember_robot();
+                self.open_panel_at_launch();
                 commands
             }
             Input::Reloaded => vec![Command::List, Command::Instances],
+            Input::Failed(_) if self.quitting => vec![],
             Input::Failed(error) => {
-                self.waiting = None;
+                let text = if self.launch.forget_requests() {
+                    format!("Apply failed: {error}")
+                } else {
+                    error.clone()
+                };
+                self.warn(text, 10);
                 self.notice = Some(error);
+                vec![]
+            }
+            Input::Opened { page, opened } => {
+                self.opened(page, opened);
+                vec![]
+            }
+            Input::Tick => {
+                self.expire_message();
                 vec![]
             }
         }
@@ -216,12 +242,34 @@ impl App {
 
     fn press(&mut self, key: Key) -> Vec<Command> {
         self.notice = None;
+        if key == Key::Detach {
+            self.running = false;
+            return vec![];
+        }
+        if self.quitting {
+            return vec![];
+        }
+        if self.launch.confirm_exit {
+            return self.press_quit_box(key);
+        }
         if self.picker.is_some() {
             return self.press_picker(key);
         }
         match key {
-            Key::Char('q') => {
+            Key::Char('q' | 'Q') => {
+                self.launch.confirm_exit = true;
+                vec![]
+            }
+            Key::Char('D') => {
                 self.running = false;
+                vec![]
+            }
+            Key::Char('d') if self.tab == Tab::Launch => {
+                self.running = false;
+                vec![]
+            }
+            Key::Char('x' | 'X') if self.tab == Tab::Launch => {
+                self.launch.confirm_exit = true;
                 vec![]
             }
             Key::Tab | Key::BackTab => {
@@ -237,6 +285,22 @@ impl App {
                 Tab::Units => self.press_units(key),
             },
         }
+    }
+
+    fn press_quit_box(&mut self, key: Key) -> Vec<Command> {
+        match key {
+            Key::Char('q' | 'Q' | 'x' | 'X' | 'y' | 'Y') => {
+                self.launch.confirm_exit = false;
+                if matches!(self.link, Link::Connected { .. }) {
+                    self.quitting = true;
+                    return vec![Command::Shutdown];
+                }
+                self.running = false;
+            }
+            Key::Escape | Key::Char('n' | 'N') => self.launch.confirm_exit = false,
+            _ => {}
+        }
+        vec![]
     }
 
     fn press_units(&mut self, key: Key) -> Vec<Command> {
@@ -408,10 +472,10 @@ impl App {
             }
         }
         self.cursor = self.cursor.min(self.rows().len().saturating_sub(1));
-        self.robot_cursor = self.robot_cursor.min(self.robots().len().saturating_sub(1));
-        self.launch_cursor = self
-            .launch_cursor
-            .min(self.launch_entries().len().saturating_sub(1));
+        self.launch.cursor = self
+            .launch
+            .cursor
+            .min(self.launch_rows().len().saturating_sub(1));
         self.refresh()
     }
 

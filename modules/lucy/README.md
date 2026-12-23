@@ -14,7 +14,7 @@ All three also want `control_panel.dev` (http://localhost:4004), shared by every
 
 They carry the tag `robot`, declared exclusive: lucyd runs at most one of them per robot
 instance (stop the emulator before starting the hardware), and `lucy-tui` lists them in its
-robot section.
+Backend section.
 
 Start one from `lucy-tui` (Launch tab), or with lucyctl:
 
