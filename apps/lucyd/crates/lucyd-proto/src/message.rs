@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use crate::types::{ActiveState, DaemonPhase, DepNode, JobKind, ModuleInfo, UnitDetail};
+use crate::types::{
+    ActiveState, DaemonPhase, DepNode, InstanceInfo, JobKind, ModuleInfo, UnitDetail,
+};
 
 pub const PROTO_VERSION: u32 = 1;
 
@@ -32,6 +34,8 @@ pub enum Command {
     },
     Reload,
     Subscribe,
+    /// Running instances with their argument and allocated ports (multi-robot).
+    Instances,
     Shutdown,
 }
 
@@ -59,6 +63,9 @@ pub enum Reply {
     },
     Tree {
         root: DepNode,
+    },
+    Instances {
+        instances: Vec<InstanceInfo>,
     },
     Done,
 }

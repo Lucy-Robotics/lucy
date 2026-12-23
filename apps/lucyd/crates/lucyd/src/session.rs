@@ -44,6 +44,7 @@ fn command_name(command: &Command) -> &'static str {
         Command::Restart { .. } => "restart",
         Command::Reload => "reload",
         Command::Subscribe => "subscribe",
+        Command::Instances => "instances",
         Command::Shutdown => "shutdown",
     }
 }

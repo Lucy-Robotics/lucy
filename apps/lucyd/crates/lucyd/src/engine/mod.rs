@@ -186,6 +186,9 @@ impl Engine {
             Command::Restart { unit } => self.restart(&unit).map(|_| Reply::Done),
             Command::Reload => self.reload().map(|_| Reply::Done),
             Command::Subscribe => Ok(Reply::Done),
+            Command::Instances => Ok(Reply::Instances {
+                instances: self.instances_report(),
+            }),
             Command::Shutdown => {
                 self.begin_shutdown();
                 self.shutdown_waiters.push(reply);
