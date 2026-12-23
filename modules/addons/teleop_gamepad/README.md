@@ -5,7 +5,7 @@ Drives a car-like robot on `/drive` from a gamepad on `/joy` or from the control
 ## Controllers and rebinding
 
 The GAMEPAD page of the control panel picks the controller: Xbox (also the Logitech F710 in X mode), PlayStation, or any other gamepad with numbered buttons.
-Its drawing lights up live with the buttons and sticks pressed on the gamepad plugged into the robot.
+The page asks for a gamepad until one sends, then its drawing lights up live with the buttons and sticks pressed.
 To rebind an action, click Rebind and press the button, or move the axis, within 5 s: Esc or Cancel keeps the old binding.
 A button already used by another action is swapped with it, like in games, and the deadman can never be left unbound.
 Throttle, reverse and steering each have an invert switch and a deadzone.

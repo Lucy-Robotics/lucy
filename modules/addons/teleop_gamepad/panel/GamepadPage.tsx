@@ -108,30 +108,6 @@ export default function GamepadPage() {
     return (
         <div style={{ height: '100%', overflowY: 'auto', padding: 16, boxSizing: 'border-box' }}>
             <Title level={4}>Gamepad</Title>
-            <Text type="secondary">Editing never moves the robot. After saving, release the deadman before driving again.</Text>
-
-            <Divider orientation="left">Controller</Divider>
-            <div role="radiogroup" aria-label="Controller" style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-                {CONTROLLERS.map((option) => {
-                    const selected = option.id === profile.id;
-                    return (
-                        <Card
-                            key={option.id}
-                            size="small"
-                            hoverable
-                            role="radio"
-                            aria-checked={selected}
-                            onClick={() => setDraft({ controller: option.id, controls: mapping.controls })}
-                            style={{ width: 200, borderColor: selected ? token.colorPrimary : undefined }}
-                        >
-                            <ControllerDrawing profile={option} />
-                            <Text strong={selected}>{option.name}</Text>
-                        </Card>
-                    );
-                })}
-            </div>
-
-            <Divider orientation="left">Live</Divider>
             <Space wrap style={{ marginBottom: 8 }}>
                 <Text>Show the gamepad:</Text>
                 <Radio.Group
@@ -141,59 +117,87 @@ export default function GamepadPage() {
                     options={Object.entries(SOURCES).map(([value, label]) => ({ value, label }))}
                 />
             </Space>
-            <div>
-                <Text type="secondary">
-                    {status?.source ? `The robot follows ${FOLLOWED[status.source]}.` : 'No gamepad input reaches the robot.'}
-                </Text>
-            </div>
-            {source === 'browser' && browser && !browser.standard && (
-                <Alert type="warning" showIcon message={`${browser.id}: unknown layout, its raw indices are shown and bound.`} />
+            {!joy && <div><Text type="secondary">{noInput}</Text></div>}
+            {joy && (
+                <>
+                    <Divider orientation="left">Controller</Divider>
+                    <div role="radiogroup" aria-label="Controller" style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+                        {CONTROLLERS.map((option) => {
+                            const selected = option.id === profile.id;
+                            return (
+                                <Card
+                                    key={option.id}
+                                    size="small"
+                                    hoverable
+                                    role="radio"
+                                    aria-checked={selected}
+                                    onClick={() => setDraft({ controller: option.id, controls: mapping.controls })}
+                                    style={{ width: 200, borderColor: selected ? token.colorPrimary : undefined }}
+                                >
+                                    <ControllerDrawing profile={option} />
+                                    <Text strong={selected}>{option.name}</Text>
+                                </Card>
+                            );
+                        })}
+                    </div>
+
+                    <Divider orientation="left">Live</Divider>
+                    <div>
+                        <Text type="secondary">
+                            {status?.source ? `The robot follows ${FOLLOWED[status.source]}.` : 'No gamepad input reaches the robot.'}
+                        </Text>
+                    </div>
+                    {source === 'browser' && browser && !browser.standard && (
+                        <Alert type="warning" showIcon message={`${browser.id}: unknown layout, its raw indices are shown and bound.`} />
+                    )}
+                    <div style={{ maxWidth: 420 }}>
+                        <ControllerDrawing profile={profile} joy={joy} />
+                    </div>
+
+                    <Divider orientation="left">Bindings</Divider>
+                    <Text type="secondary">Editing never moves the robot. After saving, release the deadman before driving again.</Text>
+                    {notice && <Alert type={notice.type} showIcon message={notice.text} style={{ marginBottom: 12 }} />}
+                    {BUTTON_ACTIONS.map((info) => {
+                        const action = info.action as ButtonAction;
+                        return (
+                            <BindingRow
+                                key={action}
+                                info={info}
+                                binding={bindingName(action)}
+                                capturing={capture.capturing === action}
+                                onRebind={() => capture.start(action)}
+                                onCancel={capture.cancel}
+                                onClear={action === 'deadman' ? undefined : () => edit(unbindButton(mapping.controls, action))}
+                            />
+                        );
+                    })}
+                    {AXIS_ACTIONS.map((info) => {
+                        const action = info.action as AxisAction;
+                        const axis = mapping.controls[action];
+                        return (
+                            <BindingRow
+                                key={action}
+                                info={info}
+                                binding={axis && axisName(profile, axis.axis)}
+                                capturing={capture.capturing === action}
+                                onRebind={() => capture.start(action)}
+                                onCancel={capture.cancel}
+                                onClear={action === 'reverse' ? () => edit({ ...mapping.controls, reverse: null }) : undefined}
+                                axis={axis}
+                                onAxisChange={(next) => edit({ ...mapping.controls, [action]: next })}
+                            />
+                        );
+                    })}
+
+                    <Space style={{ marginTop: 16 }}>
+                        <Button type="primary" loading={saving} disabled={!draft} onClick={() => apply(mapping, mapping.controller)}>
+                            Save
+                        </Button>
+                        <Button disabled={!draft} onClick={() => { setDraft(null); setNotice(null); }}>Discard</Button>
+                        <Button disabled={saving} onClick={() => apply(null, profile.id)}>Reset to defaults</Button>
+                    </Space>
+                </>
             )}
-            {joy
-                ? <div style={{ maxWidth: 420 }}><ControllerDrawing profile={profile} joy={joy} /></div>
-                : <Text type="secondary">{noInput}</Text>}
-
-            <Divider orientation="left">Bindings</Divider>
-            {notice && <Alert type={notice.type} showIcon message={notice.text} style={{ marginBottom: 12 }} />}
-            {BUTTON_ACTIONS.map((info) => {
-                const action = info.action as ButtonAction;
-                return (
-                    <BindingRow
-                        key={action}
-                        info={info}
-                        binding={bindingName(action)}
-                        capturing={capture.capturing === action}
-                        onRebind={() => capture.start(action)}
-                        onCancel={capture.cancel}
-                        onClear={action === 'deadman' ? undefined : () => edit(unbindButton(mapping.controls, action))}
-                    />
-                );
-            })}
-            {AXIS_ACTIONS.map((info) => {
-                const action = info.action as AxisAction;
-                const axis = mapping.controls[action];
-                return (
-                    <BindingRow
-                        key={action}
-                        info={info}
-                        binding={axis && axisName(profile, axis.axis)}
-                        capturing={capture.capturing === action}
-                        onRebind={() => capture.start(action)}
-                        onCancel={capture.cancel}
-                        onClear={action === 'reverse' ? () => edit({ ...mapping.controls, reverse: null }) : undefined}
-                        axis={axis}
-                        onAxisChange={(next) => edit({ ...mapping.controls, [action]: next })}
-                    />
-                );
-            })}
-
-            <Space style={{ marginTop: 16 }}>
-                <Button type="primary" loading={saving} disabled={!draft} onClick={() => apply(mapping, mapping.controller)}>
-                    Save
-                </Button>
-                <Button disabled={!draft} onClick={() => { setDraft(null); setNotice(null); }}>Discard</Button>
-                <Button disabled={saving} onClick={() => apply(null, profile.id)}>Reset to defaults</Button>
-            </Space>
         </div>
     );
 }
