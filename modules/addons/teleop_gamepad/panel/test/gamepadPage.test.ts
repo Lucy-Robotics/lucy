@@ -30,7 +30,12 @@ async function renderPage() {
     await ros.setConnection('connected');
     const view = await render(React.createElement(GamepadPage));
     await ros.receive(STATUS_TOPIC, STATUS);
-    await ros.receiveMessage('/joy', REST);
+    // Like joy_node, which repeats its last message.
+    let last = REST;
+    const press = (joy: typeof REST) => ros.receiveMessage('/joy', last = joy);
+    await press(REST);
+    const repeat = setInterval(() => void press(last), 200);
+    const unplug = () => clearInterval(repeat);
     const row = (action: string) => view.container.querySelector<HTMLElement>(`[data-action="${action}"]`)!;
     const binding = (action: string) => row(action).querySelector('.ant-tag')!.textContent;
     const click = (action: string, name: string) => act(async () => {
@@ -40,10 +45,11 @@ async function renderPage() {
         [...view.container.querySelectorAll('button')].find((button) => button.textContent === text)!.click();
     });
     const done = async () => {
+        unplug();
         await view.unmount();
         await ros.setConnection('disconnected');
     };
-    return { ros, view, row, binding, click, clickText, done };
+    return { ros, view, row, binding, click, clickText, press, unplug, done };
 }
 
 test('the gamepad addon adds its page to the navigation', () => {
@@ -54,7 +60,7 @@ test('rebinding takes the first button pressed', async () => {
     const page = await renderPage();
     await page.click('stop', 'Rebind Stop');
     assert.equal(page.binding('stop'), 'Press a button...');
-    await page.ros.receiveMessage('/joy', pressing(7, 9));
+    await page.press(pressing(7, 9));
     assert.equal(page.binding('stop'), 'Start');
     await page.done();
 });
@@ -62,7 +68,7 @@ test('rebinding takes the first button pressed', async () => {
 test('a button already in use is swapped, like in games', async () => {
     const page = await renderPage();
     await page.click('speed_up', 'Rebind Speed up');
-    await page.ros.receiveMessage('/joy', pressing(1));
+    await page.press(pressing(1));
     assert.equal(page.binding('speed_up'), 'B');
     assert.equal(page.binding('stop'), 'Y');
     assert.match(page.view.container.textContent!, /Stop took the previous button/);
@@ -102,13 +108,15 @@ test('the live view subscribes to /joy at 20 Hz at most', async () => {
     await page.done();
 });
 
-test('the live drawing shows only while the gamepad sends', async () => {
+test('without a gamepad the page only asks for one', async () => {
     const page = await renderPage();
-    const drawings = () => page.view.container.querySelectorAll('svg[aria-label$="gamepad"]').length;
-    const withGamepad = drawings();
-    assert.doesNotMatch(page.view.container.textContent!, /No gamepad on the robot yet/);
-    assert.ok(await waitFor(() => /No gamepad on the robot yet/.test(page.view.container.textContent!), 2000));
-    assert.equal(drawings(), withGamepad - 1);
+    const text = () => page.view.container.textContent!;
+    assert.match(text(), /Controller.*Live.*Bindings/);
+    page.unplug();
+    assert.ok(await waitFor(() => /No gamepad on the robot yet/.test(text()), 2000));
+    assert.doesNotMatch(text(), /Controller|Live|Bindings|Editing|reaches the robot/);
+    await page.press(REST);
+    assert.match(text(), /Bindings/);
     await page.done();
 });
 
