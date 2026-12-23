@@ -177,14 +177,41 @@ def stop_running_stack(windows=None) -> bool:
             return False
 
 
-def _ask(question: str) -> str:
-    """The first answer among y, x and n; Enter means n, anything else asks again."""
+def _read_key() -> str:
+    """One key press, without waiting for Enter; an escape sequence (an arrow key) reads as ESC."""
+    if sys.platform == "win32":
+        import msvcrt
+
+        return msvcrt.getwch()
+    import termios
+    import tty
+
+    fd = sys.stdin.fileno()
+    saved = termios.tcgetattr(fd)
+    try:
+        tty.setcbreak(fd)
+        key = os.read(fd, 1).decode(errors="replace")
+        if key == "\x1b":
+            os.read(fd, 16)
+        return key
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, saved)
+
+
+def _ask(question: str, read_key=None) -> str:
+    """The first key among y, x and n; Enter means n, any other key is ignored."""
+    if read_key is None:
+        read_key = _read_key if sys.stdin.isatty() else lambda: (input() or "\n")[0]
+    print(question, end="", flush=True)
     try:
         while True:
-            answer = input(question).strip().lower() or "n"
+            key = read_key().lower()
+            answer = "n" if key in ("\r", "\n") else key
             if answer in ("y", "x", "n"):
+                print(answer)
                 return answer
     except (EOFError, KeyboardInterrupt):
+        print()
         return "n"
 
 
