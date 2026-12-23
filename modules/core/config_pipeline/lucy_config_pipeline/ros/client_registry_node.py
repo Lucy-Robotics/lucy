@@ -82,8 +82,6 @@ class ClientRegistryNode(Node):
         # arm in someone's hands during calibration.
         self._lock_owner: str = ""
         self._socket_count: int | None = None
-        self._servo_powered = True
-        self._arm_answering = True
         self._blocked_reason = ""
         self._read_active_config = read_active_config
         self._min_volts: dict[str, float] = {}
@@ -204,12 +202,9 @@ class ClientRegistryNode(Node):
         answering = arm_answering(msg)
         volts = extract_voltages(msg)
         with self._state_lock:
-            if answering is not None:
-                self._arm_answering = answering
-            if volts:
-                self._servo_powered = supply_present(volts, self._min_volts)
             reason = blocked_reason(
-                arm_answering=self._arm_answering, servo_powered=self._servo_powered
+                arm_answering=answering,
+                servo_powered=supply_present(volts, self._min_volts),
             )
             reason_changed = reason != self._blocked_reason
             self._blocked_reason = reason
