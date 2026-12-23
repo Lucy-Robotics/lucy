@@ -87,6 +87,7 @@ INSTANCE_FILES = {
     "LUCY_STACK_STATUS_FILE": "lucy_stack_status",
     "LUCY_SELECT_ROBOT_FILE": "lucy_select_robot",
     "LUCY_SELECT_BACKEND_FILE": "lucy_select_backend",
+    "LUCY_STOP_FILE": "lucy_stop",
 }
 
 # Also forwarded: the instance a pane belongs to and what is per instance.

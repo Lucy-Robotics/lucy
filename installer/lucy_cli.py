@@ -86,10 +86,10 @@ def change_modules(add: list[str], remove: list[str], plain: bool = False) -> in
 def restart_running_lucy() -> bool:
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
-    from launcher.preflight import another_launcher_pid
+    from launcher.instance import clone_launcher_running
     from launcher.robot_switch import request_restart
 
-    if another_launcher_pid() is None:
+    if not clone_launcher_running():
         return False
     request_restart()
     return True

@@ -184,7 +184,7 @@ def test_pidfile_round_trips(tmp_path, monkeypatch):
     pidfile = tmp_path / "launcher.lucy_ws_0.pid"
     monkeypatch.setattr(preflight, "LAUNCHER_PIDFILE", pidfile)
     preflight.claim_launcher_pidfile()
-    assert pidfile.read_text().strip() == str(os.getpid())
+    assert pidfile.read_text().splitlines()[0] == str(os.getpid())
     preflight.release_launcher_pidfile()
     assert not pidfile.exists()
 

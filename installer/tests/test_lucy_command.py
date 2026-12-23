@@ -204,11 +204,11 @@ def test_the_restart_request_goes_to_the_launcher_of_this_clone_only_when_one_ru
     request = tmp_path / "restart"
     monkeypatch.setenv("LUCY_RESTART_FILE", str(request))
     monkeypatch.syspath_prepend(str(lucy_cli.ROOT))
-    import launcher.preflight
+    import launcher.instance
 
-    monkeypatch.setattr(launcher.preflight, "another_launcher_pid", lambda: None)
+    monkeypatch.setattr(launcher.instance, "clone_launcher_running", lambda: False)
     assert not lucy_cli.restart_running_lucy() and not request.exists()
-    monkeypatch.setattr(launcher.preflight, "another_launcher_pid", lambda: 4242)
+    monkeypatch.setattr(launcher.instance, "clone_launcher_running", lambda: True)
     assert lucy_cli.restart_running_lucy()
     assert request.read_text() == str(lucy_cli.ROOT)
 

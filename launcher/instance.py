@@ -19,6 +19,7 @@ from .constants import (
     DEFAULT_TMUX_SESSION,
     INSTANCE_FILES,
     LAUNCHER_PIDFILE,
+    REPO_ROOT,
     STATE_ROOT,
     TMUX_SESSION,
 )
@@ -97,13 +98,26 @@ def other_instance_domains(root=STATE_ROOT, own_session=TMUX_SESSION):
 
 
 def claim_domains(domains, pidfile=LAUNCHER_PIDFILE):
-    """Write this launcher's pidfile: its pid, then the domains it uses."""
+    """Write this launcher's pidfile: its pid, the domains it uses, then its clone."""
     claimed = " ".join(map(str, sorted(domains)))
     try:
         pidfile.parent.mkdir(parents=True, exist_ok=True)
-        pidfile.write_text(f"{os.getpid()}\n{claimed}\n")
+        pidfile.write_text(f"{os.getpid()}\n{claimed}\n{REPO_ROOT}\n")
     except OSError:
         pass
+
+
+def clone_launcher_running(root=STATE_ROOT, repo=REPO_ROOT):
+    """Whether a live Control Center of this clone runs, whatever its instance."""
+    for path in root.glob("launcher.*.pid"):
+        pid, _domains = read_pidfile(path)
+        try:
+            clone = path.read_text().splitlines()[2].strip()
+        except (OSError, IndexError):
+            continue
+        if pid is not None and clone == str(repo) and _pid_alive(pid):
+            return True
+    return False
 
 
 def export_instance_env(session=TMUX_SESSION, environ=os.environ):
