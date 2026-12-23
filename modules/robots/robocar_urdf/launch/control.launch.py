@@ -143,12 +143,6 @@ def generate_launch_description():
             use_mock_hardware_arg,
             ros2_control_file_arg,
             supervisor_launch,
-            Node(
-                package="joy",
-                executable="joy_node",
-                output="screen",
-                parameters=[str(package_root / "config" / "joy.yaml")],
-            ),
             IncludeLaunchDescription(
                 PythonLaunchDescriptionSource(
                     str(package_root / "launch" / "webcam.launch.py")

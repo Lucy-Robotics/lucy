@@ -2,6 +2,9 @@
 
 Drives a car-like robot on `/drive` from a gamepad on `/joy` or from the control panel, while a control panel holds Control Robot: taking control arms the drive, releasing it disarms it. A gamepad on the robot drives only then too.
 
+The addon starts `joy_node` with Lucy, so a gamepad plugged into the machine running Lucy publishes `/joy` on any robot that takes the addon.
+Its parameters are in `ros/config/joy.yaml`.
+
 ## Controllers and rebinding
 
 The GAMEPAD page of the control panel picks the controller: Xbox (also the Logitech F710 in X mode), PlayStation, or any other gamepad with numbered buttons.

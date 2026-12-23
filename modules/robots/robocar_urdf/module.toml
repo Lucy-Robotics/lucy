@@ -2,9 +2,6 @@ summary = "Traxxas Slash 4x4 robocar."
 
 requires = ["teleop_gamepad", "video_stream"]
 
-[pixi.dependencies]
-ros-jazzy-joy = "*"
-
 [when.hardware]
 requires = ["host"]
 

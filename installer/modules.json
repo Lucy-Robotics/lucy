@@ -776,7 +776,7 @@
         "robocar_urdf"
       ],
       "panel": false,
-      "pixi_feature": true,
+      "pixi_feature": false,
       "e2e": null,
       "api": {
         "topic": [
@@ -845,8 +845,7 @@
         "oak_camera",
         "ros_gui",
         "teleop_gamepad",
-        "video_stream",
-        "robocar_urdf"
+        "video_stream"
       ]
     }
   ],

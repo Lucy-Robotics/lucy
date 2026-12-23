@@ -4,7 +4,7 @@ Traxxas Slash 4x4 robocar: a Jetson Nano, a VESC driving the motor and the steer
 
 ## Driving
 
-Driving goes through the `teleop_gamepad` addon, from a gamepad on the computer that shows the control panel or on the car:
+Driving goes through the `teleop_gamepad` addon, from a gamepad on the computer that shows the control panel or on the car, where the addon starts `joy_node`:
 
 1. Turn Control Robot ON, then switch Drive on in the wheel drive card.
 2. Hold L1 (LB) and drive as in Rocket League: R2 forward, L2 backward up to 0.8 m/s, left stick to steer, Circle (B) for full speed until R2 is released.
