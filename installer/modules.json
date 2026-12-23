@@ -417,6 +417,25 @@
       "api": {}
     },
     {
+      "id": "device_camera",
+      "name": "device_camera",
+      "description": "The camera of the device running Lucy, streamed to the control panel.",
+      "module_type": "addon",
+      "requires": [
+        "core",
+        "video_stream"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_device_camera"
+      ],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {}
+    },
+    {
       "id": "navigation",
       "name": "navigation",
       "description": "Autonomous driving for car-like robots: SLAM and Nav2.",
@@ -847,6 +866,7 @@
       "gazebo",
       "hardware",
       "cli",
+      "device_camera",
       "navigation",
       "oak_camera",
       "poses",
