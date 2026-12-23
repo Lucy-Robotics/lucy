@@ -4,7 +4,7 @@
  */
 
 import type { LucydClient } from './client.ts';
-import type { InstanceInfo, ModuleInfo } from './types.ts';
+import type { ActiveState, InstanceInfo, JobKind, ModuleInfo } from './types.ts';
 
 /** A `*.robot@` template found in the module list, e.g. `emulator.robot@`. */
 export interface RobotTemplate {
@@ -40,14 +40,73 @@ export function robotModules(modules: ModuleInfo[]): string[] {
  */
 export function apiPort(instances: InstanceInfo[], instance: string): number | undefined {
     const info = instances.find((entry) => entry.instance === instance);
-    const port = info?.ports.find((entry) => entry.unit.endsWith(`.api@${instance}`));
+    const port = info?.ports?.find((entry) => entry.unit.endsWith(`.api@${instance}`));
     return port?.port;
 }
 
-/** WebSocket URL of an instance's lucy_api, reachable from the panel host. */
-export function apiWsUrl(port: number, host?: string): string {
-    const target = host ?? (typeof window === 'undefined' ? '127.0.0.1' : window.location.hostname);
-    return `ws://${target}:${port}/ros`;
+/** Range lucyd allocates instance ports from; the dev proxy refuses anything else. */
+export const INSTANCE_PORT_RANGE = { min: 21000, max: 21999 } as const;
+
+/**
+ * WebSocket URL of an instance's lucy_api, through the panel's own origin
+ * (`/api-port/<port>/ros`, proxied by Vite to 127.0.0.1:<port>). A direct
+ * `ws://host:port` would need every instance port reachable from the browser and
+ * would be blocked as mixed content on an https panel. Serving the same path in
+ * production is a reverse-proxy concern, outside this change.
+ */
+export function apiWsUrl(port: number, origin?: { protocol: string; host: string }): string {
+    const where = origin ?? (typeof window === 'undefined' ? { protocol: 'http:', host: '127.0.0.1' } : window.location);
+    return `${where.protocol === 'https:' ? 'wss:' : 'ws:'}//${where.host}/api-port/${port}/ros`;
+}
+
+/**
+ * The `*.robot@` template that started `instance`, found from the instance's own
+ * units (`emulator.robot@arm` -> `emulator.robot@`), so Stop targets the right backend.
+ */
+export function robotTemplateOf(modules: ModuleInfo[], instance: string): string | undefined {
+    const suffix = `.robot@${instance}`;
+    for (const module of modules) {
+        for (const unit of module.units) {
+            if (unit.name.endsWith(suffix)) return unit.name.slice(0, unit.name.length - instance.length);
+        }
+    }
+    return undefined;
+}
+
+export interface InstanceUnit {
+    name: string;
+    state: ActiveState;
+    job?: JobKind;
+}
+
+/** Where an instance's units stand, as the control page's start-up screen shows it. */
+export interface InstanceStack {
+    units: InstanceUnit[];
+    /** The `*.robot@<instance>` target is active and nothing of the instance is still starting or stopping. */
+    ready: boolean;
+    /** Units that failed: a target stays active when a `wants` member fails, so they must be shown. */
+    failed: string[];
+}
+
+/** The concrete units of `instance` (`<module>.<unit>@<instance>`) and whether the robot is up. */
+export function instanceStack(modules: ModuleInfo[], instance: string): InstanceStack {
+    const suffix = `@${instance}`;
+    const units: InstanceUnit[] = [];
+    for (const module of modules) {
+        for (const unit of module.units) {
+            if (!unit.template && unit.name.endsWith(suffix)) {
+                units.push({ name: unit.name, state: unit.state, job: unit.job });
+            }
+        }
+    }
+    const target = modules
+        .flatMap((module) => module.units)
+        .find((unit) => !unit.template && unit.kind === 'target' && unit.name.endsWith(`.robot${suffix}`));
+    return {
+        units,
+        ready: target?.state === 'active' && units.every((unit) => !unit.job),
+        failed: units.filter((unit) => unit.state === 'failed').map((unit) => unit.name),
+    };
 }
 
 /** Fetch the running instances from lucyd. */

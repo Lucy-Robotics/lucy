@@ -16,3 +16,11 @@ export function apiRosUrl(location: OriginLocation): string {
 export function apiVideoUrl(topic: string, location: OriginLocation): string {
     return originUrl(`/api/stream/video?topic=${encodeURIComponent(topic)}`, location);
 }
+
+export function apiBasePath(rosUrl: string): string {
+    return /\/api-port\/\d+(?=\/ros$)/.exec(rosUrl)?.[0] ?? '/api';
+}
+
+export function robotStreamUrl(rosUrl: string, location: OriginLocation): string {
+    return originUrl(`${apiBasePath(rosUrl)}/robot/stream`, location);
+}

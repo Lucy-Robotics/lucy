@@ -266,12 +266,3 @@ requires = ["core.zenohd@%i"]
 after = ["core.zenohd@%i"]
 restart = "on-failure"
 restart_sec = 2
-
-[units.api]
-type = "service"
-description = "Universal API (lucy_api), the panel's gateway to ROS 2"
-exec = ["ros2", "run", "lucy_api", "lucy-api"]
-env = { PORT_API = "9180" }
-ready = { tcp = 9180, timeout = 60 }
-restart = "on-failure"
-restart_sec = 2

@@ -88,3 +88,41 @@ test('closing the socket clears the client and answers pending requests', async 
     assert.equal(await reply, null);
     assert.equal(stream.clientId, '');
 });
+
+test('switching robot closes the old stream and sends nothing more to it', async () => {
+    const { stream, socket: old } = await openStream();
+    let closed = false;
+    old.close = () => { closed = true; };
+    const sentToOld = old.sent.length;
+    stream.connect('ws://test/api-port/21001/robot/stream');
+    assert.equal(closed, true);
+    assert.equal(stream.isOpen, false);
+    assert.equal(stream.sendTarget(new Map([['elbow', 1.5]]), 50), false);
+    assert.equal(old.sent.length, sentToOld);
+    assert.equal(stream.basePath, '/api-port/21001');
+    const current = FakeSocket.last;
+    current.receive(JSON.stringify({ client_id: 'lucy_api_2' }));
+    old.receive(JSON.stringify({ client_id: 'lucy_api_1' }));
+    old.onclose?.();
+    assert.equal(stream.clientId, 'lucy_api_2');
+    assert.equal(stream.isOpen, true);
+});
+
+test('a joint order still loading for the old robot is not used for the new one', async () => {
+    const answers: ((names: string[]) => void)[] = [];
+    globalThis.fetch = (() => new Promise((resolve) => {
+        answers.push((names) => resolve(new Response(JSON.stringify(names))));
+    })) as typeof fetch;
+    const stream = RobotStream.getInstance();
+    stream.connect('ws://test/api/robot/stream');
+    FakeSocket.last.receive(JSON.stringify({ client_id: 'a' }));
+    stream.connect('ws://test/api-port/21001/robot/stream');
+    const socket = FakeSocket.last;
+    socket.receive(JSON.stringify({ client_id: 'b' }));
+    answers[1](['x']);
+    await settle();
+    answers[0](JOINTS);
+    await settle();
+    socket.receive(encodeJointFrame({ seq: 1, tUs: 0, durationMs: 0, joints: [0.5] }));
+    assert.equal(stream.sendTarget(new Map([['x', 1]]), 50), true);
+});

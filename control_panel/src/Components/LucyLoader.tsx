@@ -7,6 +7,7 @@ import React from 'react';
 import { Button, Typography } from 'antd';
 import { ThunderboltOutlined } from '@ant-design/icons';
 import { useRosConnection } from '../hooks/useRosConnection.hook.ts';
+import { RosService } from '../Services/ros/ros.service';
 import {
     fonts,
 } from '../Constants/theme.ts';
@@ -43,7 +44,7 @@ export const LucyLoader: React.FC<LucyLoaderProps> = ({
     showSpinner = true,
     children,
 }) => {
-    const { connect, currentUrl, connectionStatus } = useRosConnection();
+    const { connect, connectionStatus } = useRosConnection();
 
     return (
         <div className={`lucy-loader${compact ? ' lucy-loader-compact' : ''}`}>
@@ -93,7 +94,7 @@ export const LucyLoader: React.FC<LucyLoaderProps> = ({
                     <Button
                         type="primary"
                         icon={<ThunderboltOutlined />}
-                        onClick={() => connect(currentUrl)}
+                        onClick={() => { connect(RosService.getInstance().currentUrl, { persist: false }).catch(() => undefined); }}
                         loading={connectionStatus === 'connecting'}
                         style={{
                             marginTop: 24,
