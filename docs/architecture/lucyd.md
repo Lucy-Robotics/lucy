@@ -2,7 +2,8 @@
 
 `lucyd` runs the programs of the installed modules as **units**, the way systemd runs services.
 It is a ROS-agnostic, non-interactive Rust daemon (`apps/lucyd/`) for Linux, Windows and macOS.
-Clients talk to it over TCP. Status: proof of concept, next to `lucy_bringup` and the supervisor.
+Clients talk to it over TCP, and browsers over a WebSocket (see [Protocol](#protocol)).
+Status: proof of concept, next to `lucy_bringup` and the supervisor.
 
 **UML Component (package context)** - lucyd, its clients and the processes it runs.
 
@@ -12,18 +13,22 @@ flowchart LR
   subgraph clients [Clients]
     tui[lucy-tui]
     ctl[lucyctl]
+    panel[control panel]
   end
   subgraph daemon [lucyd]
     registry[Registry]
     engine[Engine]
-    server[Server]
+    tcp[Server, TCP]
+    ws[Server, WebSocket]
   end
   manifests["module.toml units"]
   catalog["modules.json + installed.json"]
   procs["Unit processes (ros2 run, xacro, ...)"]
-  tui -->|"JSON lines, 127.0.0.1:7420"| server
-  ctl -->|"JSON lines, 127.0.0.1:7420"| server
-  server --> engine
+  tui -->|"JSON lines, 127.0.0.1:7420"| tcp
+  ctl -->|"JSON lines, 127.0.0.1:7420"| tcp
+  panel -->|"JSON frames, ws://127.0.0.1:7421 via the Vite proxy"| ws
+  tcp --> engine
+  ws --> engine
   engine --> registry
   catalog -.-> registry
   manifests -.-> registry
@@ -131,7 +136,13 @@ Output goes to `.lucy/run/logs/<unit>.log`; `get` returns the last lines.
 
 ## Protocol
 
-One JSON object per line. A request carries an `id`, echoed by its response.
+One JSON object per message. A request carries an `id`, echoed by its response.
+The same messages travel over two transports, with the same session logic
+(`session.rs`) behind a `Transport` trait (`transport.rs` for TCP, `ws.rs` for WebSocket):
+
+- **TCP**, one JSON object per line, for `lucy-tui` and `lucyctl`;
+- **WebSocket**, one JSON object per text frame, for browsers. The control panel reaches it
+  through the Vite proxy `^/lucyd` (`control_panel/vite.config.ts`).
 
 | Command | Reply |
 |---------|-------|
@@ -145,8 +156,35 @@ One JSON object per line. A request carries an `id`, echoed by its response.
 | `shutdown` | Done once every unit has stopped |
 
 Events only carry changes: a client subscribes, then lists.
-The daemon writes its address to `.lucy/run/lucyd.addr`, where clients look for it,
-and refuses to start when another lucyd answers on that address.
+The daemon writes its TCP address to `.lucy/run/lucyd.addr` and its WebSocket address to
+`.lucy/run/lucyd.ws` (both removed on stop), where clients look for them,
+and refuses to start when another lucyd answers on the TCP address.
+
+### WebSocket listener
+
+- Address: `127.0.0.1:7421` by default, changed by `lucyd run --ws-listen` or `LUCYD_WS_LISTEN`;
+  clients can read `LUCYD_WS_ADDR` or the `lucyd.ws` file (`lucyd_proto::address::daemon_ws_address`).
+  If the WebSocket port is taken (e.g. another workspace's daemon holds 7421), lucyd logs a
+  warning and keeps serving TCP only.
+- **Command policy**: the TCP transport is `Full`; the WebSocket transport is `Restricted` and
+  refuses `shutdown`: a browser must not be able to stop the daemon. Everything else
+  (`start`/`stop`/`restart`/`reload`/…) is allowed.
+- **Origin check** at the handshake: the `Origin` header must be present and point at a
+  loopback host (`localhost`, `127.0.0.1`, `[::1]`), otherwise the handshake is rejected with
+  403. Native clients (`lucyctl`, `lucy-tui`, the config pipeline, `tools/lucy_mcp`) use the TCP
+  port, so only browsers use the WebSocket. This only stops foreign web pages from driving lucyd
+  through the user's browser; it is **not** authentication. A local process can still forge a
+  loopback `Origin`, or use the TCP port.
+- **Network exposure warning**: lucyd has no authentication on either transport. The control
+  panel's dev server listens on the LAN (Vite `host: true`), so its `/lucyd` relay refuses peers
+  that are not on loopback (403 for HTTP, destroyed socket for an upgrade): open the panel on
+  `localhost` to use it. There is no opt-out; a LAN browser would be refused by lucyd's Origin
+  check anyway. A reverse proxy on the same host connects from loopback and so bypasses this
+  guard: anyone who can reach it can start/stop units. Known gap: `^/api/` and
+  `^/api-port/*` (lucy_api) are still reachable from the LAN with no loopback guard.
+
+The control panel talks to this WebSocket through `control_panel/src/Services/lucyd/` (transport,
+client, store); the client reconnects with a growing delay while the daemon is unreachable.
 
 ## Running it
 
@@ -157,7 +195,8 @@ and refuses to start when another lucyd answers on that address.
 | `pixi run lucyctl -- start emulator.robot@so_arm101_urdf --wait` | Command line |
 | `pixi run lucyd-test` | fmt, clippy and the Rust tests |
 
-`LUCYD_LISTEN` (or `lucyd run --listen`) changes the address, `LUCYD_LOG` the log filter.
+`LUCYD_LISTEN` (or `lucyd run --listen`) changes the TCP address, `LUCYD_WS_LISTEN`
+(or `lucyd run --ws-listen`) the WebSocket one, `LUCYD_LOG` the log filter.
 
 ## Limits of the POC
 

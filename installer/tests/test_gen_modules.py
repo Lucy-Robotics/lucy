@@ -227,7 +227,7 @@ def test_a_module_sits_in_a_folder_named_after_its_type_and_names_known_modules(
     repo = _repo(tmp_path)
     (repo / "tools" / "x").mkdir(parents=True)
     (repo / "tools" / "x" / "module.toml").write_text("")
-    with pytest.raises(SystemExit, match="a module is modules/core/ or sits in a folder named"):
+    with pytest.raises(SystemExit, match="a module is modules/core/ or control_panel/ or sits in a folder named"):
         gen.outputs(repo)
     (repo / "tools" / "x" / "module.toml").unlink()
     (repo / "modules" / "robots" / "arm" / "module.toml").write_text('[when.hardware]\nrequires = ["nope"]\n')
