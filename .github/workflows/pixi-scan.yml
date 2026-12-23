@@ -78,6 +78,7 @@ jobs:
           environments: ${{ inputs.environment }}
           locked: true
           cache: true
+          cache-write: ${{ github.ref == 'refs/heads/dev' }}
 
       - name: Day of the vulnerability database
         id: day
