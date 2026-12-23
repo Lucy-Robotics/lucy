@@ -217,6 +217,14 @@ def test_list_shows_one_type_and_all_shows_every_module(clone, capsys):
     assert _listed(capsys) == _listed(capsys, "all") == lucy_cli.module_selection.module_ids(lucy_cli.module_selection.catalog(root))
 
 
+def test_list_keeps_each_module_on_one_terminal_line(clone, capsys, monkeypatch):
+    monkeypatch.setattr(lucy_cli.shutil, "get_terminal_size", lambda: os.terminal_size((60, 24)))
+    assert lucy_cli.main(["list", "backends"]) == 0
+    rows = [line for line in capsys.readouterr().out.splitlines() if line.startswith("[")]
+    assert rows and all(len(line) <= 60 for line in rows)
+    assert any(line.endswith("…") for line in rows)
+
+
 def test_list_refuses_an_unknown_type_and_names_the_valid_ones(clone, capsys):
     with pytest.raises(SystemExit) as exit_info:
         lucy_cli.main(["list", "toasters"])

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -82,6 +83,11 @@ def module_types() -> list[str]:
     return list(dict.fromkeys(f"{m['module_type']}s" for m in module_selection.catalog(ROOT)["modules"]))
 
 
+def one_line(text: str) -> str:
+    width = shutil.get_terminal_size().columns
+    return text if len(text) <= width else text[: width - 1] + "…"
+
+
 def list_modules(kind: str = "all") -> int:
     cat = module_selection.catalog(ROOT)
     picks = set(module_selection.picked(ROOT, cat))
@@ -90,7 +96,7 @@ def list_modules(kind: str = "all") -> int:
         if kind != "all" and f"{m['module_type']}s" != kind:
             continue
         mark = "x" if m["id"] in picks else "+" if m["id"] in installed else " "
-        print(f"[{mark}] {m['id']:<16} {m['module_type']:<8} {m['description']}")
+        print(one_line(f"[{mark}] {m['id']:<16} {m['module_type']:<8} {m['description']}"))
     print(f"\n[x] picked  [+] required by a pick\nPixi environment: {module_selection.environment(installed, cat)}")
     return 0
 
