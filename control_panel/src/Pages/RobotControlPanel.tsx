@@ -808,7 +808,7 @@ export const RobotControlPanel: React.FC = () => {
         {
             key: 'pose',
             label: 'Pose',
-            items: moduleWindows.filter(({ group }) => group === 'pose').map(({ railItem, movesJoints }) => (
+            items: moduleWindows.filter(({ group }) => group === 'pose').sort((a, b) => Number(!!b.first) - Number(!!a.first)).map(({ railItem, movesJoints }) => (
                 movesJoints && drivingReason ? { ...railItem, disabled: true, disabledReason: drivingReason } : railItem
             )),
         },
