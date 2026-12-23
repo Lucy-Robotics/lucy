@@ -1,6 +1,6 @@
 import '@panel-test/withoutMessageChannel.ts';
-import { act, render, waitFor } from '@panel-test/react-harness.ts';
-import { test } from 'node:test';
+import { act, render } from '@panel-test/react-harness.ts';
+import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
@@ -25,17 +25,15 @@ const STATUS = { enabled: false, max_speed: 1, speed_scale: 1, deadman: false, c
 const REST = { axes: [0, 0, 1, 0, 0, 1, 0, 0], buttons: Array(11).fill(0) };
 const pressing = (...indices: number[]) => ({ ...REST, buttons: REST.buttons.map((_, i) => (indices.includes(i) ? 1 : 0)) });
 
-async function renderPage() {
+async function renderPage(t: TestContext) {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
     const ros = fakeRosConnection();
     await ros.setConnection('connected');
     const view = await render(React.createElement(GamepadPage));
     await ros.receive(STATUS_TOPIC, STATUS);
-    // Like joy_node, which repeats its last message.
-    let last = REST;
-    const press = (joy: typeof REST) => ros.receiveMessage('/joy', last = joy);
+    const press = (joy: typeof REST) => ros.receiveMessage('/joy', joy);
     await press(REST);
-    const repeat = setInterval(() => void press(last), 200);
-    const unplug = () => clearInterval(repeat);
+    const unplug = () => act(async () => t.mock.timers.tick(1000));
     const row = (action: string) => view.container.querySelector<HTMLElement>(`[data-action="${action}"]`)!;
     const binding = (action: string) => row(action).querySelector('.ant-tag')!.textContent;
     const click = (action: string, name: string) => act(async () => {
@@ -45,7 +43,6 @@ async function renderPage() {
         [...view.container.querySelectorAll('button')].find((button) => button.textContent === text)!.click();
     });
     const done = async () => {
-        unplug();
         await view.unmount();
         await ros.setConnection('disconnected');
     };
@@ -56,8 +53,8 @@ test('the gamepad addon adds its page to the navigation', () => {
     assert.equal(MODULE_PAGES.find(({ path }) => path === '/gamepad')?.label, 'GAMEPAD');
 });
 
-test('rebinding takes the first button pressed', async () => {
-    const page = await renderPage();
+test('rebinding takes the first button pressed', async (t) => {
+    const page = await renderPage(t);
     await page.click('stop', 'Rebind Stop');
     assert.equal(page.binding('stop'), 'Press a button...');
     await page.press(pressing(7, 9));
@@ -65,8 +62,8 @@ test('rebinding takes the first button pressed', async () => {
     await page.done();
 });
 
-test('a button already in use is swapped, like in games', async () => {
-    const page = await renderPage();
+test('a button already in use is swapped, like in games', async (t) => {
+    const page = await renderPage(t);
     await page.click('speed_up', 'Rebind Speed up');
     await page.press(pressing(1));
     assert.equal(page.binding('speed_up'), 'B');
@@ -75,18 +72,17 @@ test('a button already in use is swapped, like in games', async () => {
     await page.done();
 });
 
-test('the deadman cannot be cleared', async () => {
-    const page = await renderPage();
+test('the deadman cannot be cleared', async (t) => {
+    const page = await renderPage(t);
     const clear = page.row('deadman').querySelector<HTMLButtonElement>('button[aria-label="Clear Deadman"]')!;
     assert.equal(clear.disabled, true);
     await page.done();
 });
 
-test('save sends the controller and the edited controls atomically', async () => {
-    const page = await renderPage();
+test('save sends the controller and the edited controls atomically', async (t) => {
+    const page = await renderPage(t);
     await page.click('stop', 'Clear Stop');
     await page.clickText('Save');
-    await waitFor(() => page.ros.serviceCalls(SET_PARAMETERS).length === 1);
     const [request] = page.ros.serviceCalls(SET_PARAMETERS) as { parameters: { name: string; value: { string_value: string } }[] }[];
     assert.deepEqual(request.parameters.map(({ name }) => name), ['controller', 'controls']);
     assert.equal(request.parameters[0].value.string_value, 'xbox');
@@ -94,26 +90,26 @@ test('save sends the controller and the edited controls atomically', async () =>
     await page.done();
 });
 
-test('reset asks the node for the controller defaults', async () => {
-    const page = await renderPage();
+test('reset asks the node for the controller defaults', async (t) => {
+    const page = await renderPage(t);
     await page.clickText('Reset to defaults');
     const [request] = page.ros.serviceCalls(SET_PARAMETERS) as { parameters: { value: { string_value: string } }[] }[];
     assert.equal(request.parameters[1].value.string_value, '');
     await page.done();
 });
 
-test('the live view subscribes to /joy at 20 Hz at most', async () => {
-    const page = await renderPage();
+test('the live view subscribes to /joy at 20 Hz at most', async (t) => {
+    const page = await renderPage(t);
     assert.equal(page.ros.subscribeRequest('/joy')?.throttle_rate, 50);
     await page.done();
 });
 
-test('without a gamepad the page only asks for one', async () => {
-    const page = await renderPage();
+test('without a gamepad the page only asks for one', async (t) => {
+    const page = await renderPage(t);
     const text = () => page.view.container.textContent!;
     assert.match(text(), /Controller.*Live.*Bindings/);
-    page.unplug();
-    assert.ok(await waitFor(() => /No gamepad on the robot yet/.test(text()), 2000));
+    await page.unplug();
+    assert.match(text(), /No gamepad on the robot yet/);
     assert.doesNotMatch(text(), /Controller|Live|Bindings|Editing|reaches the robot/);
     await page.press(REST);
     assert.match(text(), /Bindings/);
