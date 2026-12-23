@@ -137,6 +137,16 @@ The robot is `LUCY_ROBOT_PACKAGE` when set. Otherwise bringup takes the only rob
 LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run gazebo-headless
 ```
 
+### 3. lucyd (proof of concept)
+
+`lucyd` runs the units each module declares in its `module.toml`; see [architecture/lucyd.md](architecture/lucyd.md).
+
+```bash
+pixi run lucyd                                                    # terminal 1, Ctrl-C stops every unit
+pixi run lucy-tui                                                 # terminal 2: s start, x stop, r restart, d deps
+pixi run lucyctl -- start core.emulator@so_arm101_urdf --wait     # or from the command line
+```
+
 ### Debug shell
 
 ```bash

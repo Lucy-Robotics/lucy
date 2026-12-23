@@ -1,0 +1,113 @@
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use lucyd_proto::address::catalog_file;
+use serde::Deserialize;
+use thiserror::Error;
+
+use crate::spec::{ManifestUnits, UnitSpec};
+
+#[derive(Debug, Clone)]
+pub struct ModuleManifest {
+    pub id: String,
+    pub module_type: String,
+    pub rel_path: String,
+    pub dir: PathBuf,
+    pub units: BTreeMap<String, UnitSpec>,
+}
+
+#[derive(Debug, Error)]
+pub enum ManifestError {
+    #[error("cannot read {path}: {source}")]
+    Read {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+    #[error("{path} is not valid JSON: {source}")]
+    Json {
+        path: PathBuf,
+        source: serde_json::Error,
+    },
+    #[error("{path}: {source}")]
+    Toml {
+        path: PathBuf,
+        source: Box<toml::de::Error>,
+    },
+    #[error("module `{0}` has no `path` in the catalog: run `python installer/gen_modules.py`")]
+    NoPath(String),
+}
+
+#[derive(Deserialize)]
+struct Catalog {
+    modules: Vec<CatalogEntry>,
+}
+
+#[derive(Deserialize)]
+struct CatalogEntry {
+    id: String,
+    module_type: String,
+    path: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Installed {
+    modules: Vec<String>,
+}
+
+pub fn installed_file(workspace: &Path) -> PathBuf {
+    workspace.join(".lucy").join("installed.json")
+}
+
+pub fn load_modules(workspace: &Path) -> Result<Vec<ModuleManifest>, ManifestError> {
+    let catalog: Catalog = read_json(&catalog_file(workspace))?;
+    let installed = installed_ids(workspace)?;
+    catalog
+        .modules
+        .into_iter()
+        .filter(|entry| installed.as_ref().is_none_or(|ids| ids.contains(&entry.id)))
+        .map(|entry| load_module(workspace, entry))
+        .collect()
+}
+
+fn installed_ids(workspace: &Path) -> Result<Option<Vec<String>>, ManifestError> {
+    let path = installed_file(workspace);
+    if !path.is_file() {
+        return Ok(None);
+    }
+    let installed: Installed = read_json(&path)?;
+    Ok(Some(installed.modules))
+}
+
+fn load_module(workspace: &Path, entry: CatalogEntry) -> Result<ModuleManifest, ManifestError> {
+    let rel_path = entry
+        .path
+        .ok_or_else(|| ManifestError::NoPath(entry.id.clone()))?;
+    let dir = workspace.join(&rel_path);
+    let path = dir.join("module.toml");
+    let text = read_text(&path)?;
+    let parsed: ManifestUnits = toml::from_str(&text).map_err(|source| ManifestError::Toml {
+        path: path.clone(),
+        source: Box::new(source),
+    })?;
+    Ok(ModuleManifest {
+        id: entry.id,
+        module_type: entry.module_type,
+        rel_path,
+        dir,
+        units: parsed.units,
+    })
+}
+
+fn read_text(path: &Path) -> Result<String, ManifestError> {
+    std::fs::read_to_string(path).map_err(|source| ManifestError::Read {
+        path: path.to_path_buf(),
+        source,
+    })
+}
+
+fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, ManifestError> {
+    serde_json::from_str(&read_text(path)?).map_err(|source| ManifestError::Json {
+        path: path.to_path_buf(),
+        source,
+    })
+}
