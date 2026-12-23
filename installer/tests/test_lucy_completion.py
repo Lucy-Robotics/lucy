@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -62,6 +63,10 @@ def home(tmp_path, monkeypatch):
     return tmp_path
 
 
+posix = pytest.mark.skipif(sys.platform == "win32", reason="no completion on Windows")
+
+
+@posix
 def test_the_scripts_go_to_the_user_completion_folders_only(home, monkeypatch):
     monkeypatch.setenv("SHELL", "/bin/bash")
     assert install.install_completions(ROOT.parent, log=lambda m: None) is None
@@ -76,8 +81,20 @@ def test_windows_gets_no_completion(home, monkeypatch):
     assert not list(home.iterdir())
 
 
-@pytest.mark.skipif(not shutil.which("zsh"), reason="needs zsh")
-def test_zsh_says_how_to_turn_completion_on_until_it_is_on(home, monkeypatch):
+@pytest.fixture
+def zsh(home, monkeypatch):
+    if shutil.which("zsh"):
+        return
+    fake = home / "bin" / "zsh"
+    fake.parent.mkdir()
+    fake.write_text('#!/bin/sh\ngrep -q compinit "$ZDOTDIR/.zshrc" || exit 0\n'
+                    'echo "$HOME/.local/share/zsh/site-functions"\necho compdef\n')
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{fake.parent}{os.pathsep}{os.environ['PATH']}")
+
+
+@posix
+def test_zsh_says_how_to_turn_completion_on_until_it_is_on(home, zsh, monkeypatch):
     monkeypatch.setenv("SHELL", "/bin/zsh")
     (home / ".zshrc").write_text("")
     notice = install.install_completions(ROOT.parent, log=lambda m: None)
@@ -87,7 +104,7 @@ def test_zsh_says_how_to_turn_completion_on_until_it_is_on(home, monkeypatch):
     assert install.install_completions(ROOT.parent, log=lambda m: None) is None
 
 
-@pytest.mark.skipif(not shutil.which("bash"), reason="needs bash")
+@posix
 def test_the_bash_script_asks_lucy_for_the_words_before_the_cursor(tmp_path):
     lucy = tmp_path / "lucy"
     lucy.write_text(f'#!/bin/sh\necho "$@" > {tmp_path / "args"}\nprintf "teleop_hand\\nteleop_leader\\ngazebo\\n"\n')
