@@ -24,10 +24,11 @@ export interface ControlPage {
 
 export interface ModuleWindow {
     railItem: RailItem;
-    resetItem?: RailItem;
     window: ReactNode;
     /** Rail group of the button: the window group unless 'pose'. */
     group?: 'pose';
+    /** The button moves the joints: it is locked while a module drives the robot. */
+    movesJoints?: boolean;
     /** Mobile layout: a panel above the 3D viewer. */
     mobilePanel?: ReactNode;
     /** The 3D viewer shows the Hands ghost setting instead of the usual one. */

@@ -16,9 +16,9 @@ from ci_platforms import PLATFORMS, platforms_for
 from gen_modules import innermost, module_folders
 from module_selection import ROOT, catalog, resolve
 
-MINIMAL_E2E = ["core", "cli", "poses", "random", "sensors", "teleop_hand", "inmoov_urdf", "so_arm101_urdf"]
+MINIMAL_E2E = ["core", "cli", "poses", "random", "reset", "sensors", "teleop_hand", "inmoov_urdf", "so_arm101_urdf"]
 DEFAULT_ROBOT = "so_arm101_urdf"
-PANEL_E2E_ADDONS = ["poses"]
+PANEL_E2E_ADDONS = ["poses", "reset"]
 IGNORED_DIRS = ("docs/", "apps/")
 IGNORED_NAMES = (".gitignore", "LICENSE", "codecov.yml", "dependabot.yml")
 E2E_WORKFLOWS = (".github/workflows/e2e-minimal.yml", ".github/workflows/e2e-modules.yml")
