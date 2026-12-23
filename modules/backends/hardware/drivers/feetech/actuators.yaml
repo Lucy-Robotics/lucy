@@ -24,7 +24,6 @@ sts3215:
         armature: 0.028
         stiffness: 998.22
         velocity_gain: 2.731
-    # STS3215-C001. The dynamics are those of the 12 V variant, not measured on this one.
     7v4_345:
       min_volts: 4.5
       gear_ratio: 345

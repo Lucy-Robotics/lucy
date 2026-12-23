@@ -4,7 +4,6 @@ project(so_arm101_7v4_urdf NONE)
 find_package(ament_cmake REQUIRED)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
-# Named after the package: the launch files read their robot from their folder.
 set(robot "${CMAKE_CURRENT_BINARY_DIR}/variant/${PROJECT_NAME}")
 execute_process(
   COMMAND "${Python3_EXECUTABLE}" -m lucy_config_generator.robot_variant
