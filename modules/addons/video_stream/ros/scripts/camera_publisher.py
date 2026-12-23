@@ -14,12 +14,19 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+import json
+
 import cv2
+from rcl_interfaces.msg import SetParametersResult
 import rclpy
 from rclpy.node import Node
+from rclpy.qos import QoSDurabilityPolicy
+from rclpy.qos import QoSProfile
 from sensor_msgs.msg import CompressedImage
 from std_msgs.msg import Int32
+from std_msgs.msg import String
 from std_srvs.srv import SetBool
+from v4l2_frame_sizes import mjpeg_frame_sizes
 
 FPS = 10.0
 CAMERA_DEVICE = "/dev/video0"
@@ -29,6 +36,7 @@ FRAME_JITTER = 0.01
 RETRY_PERIOD = 1.0
 UNPLUGGED_LOG_PERIOD = 60.0
 JPEG_START = b"\xff\xd8"
+LATCHED = QoSProfile(depth=1, durability=QoSDurabilityPolicy.TRANSIENT_LOCAL)
 
 
 class CameraPublisher(Node):
@@ -96,11 +104,11 @@ class CameraPublisher(Node):
                     f"Using default device path: {self.camera_device}"
                 )
 
-        # Initialize camera hardware
-        self.init_cap()
-
-        # Create publisher
+        self.sizes = mjpeg_frame_sizes(self.camera_device)
         self.jpg_pub = self.create_publisher(CompressedImage, "ext_camera/jpg", 10)
+        self.frame_size_pub = self.create_publisher(String, "~/frame_size", LATCHED)
+        self.init_cap()
+        self.add_on_set_parameters_callback(self.on_set_parameters)
 
         # Streaming state
         self.is_streaming = False
@@ -309,6 +317,45 @@ class CameraPublisher(Node):
                 f"Failed to open camera on {self.camera_device}",
                 throttle_duration_sec=UNPLUGGED_LOG_PERIOD,
             )
+        self.publish_frame_size()
+
+    def active_size(self):
+        return (
+            int(self.cap.get(cv2.CAP_PROP_FRAME_WIDTH)),
+            int(self.cap.get(cv2.CAP_PROP_FRAME_HEIGHT)),
+        )
+
+    def publish_frame_size(self):
+        width, height = self.active_size()
+        status = {
+            "topic": self.jpg_pub.topic_name,
+            "width": width,
+            "height": height,
+            "sizes": self.sizes,
+        }
+        self.frame_size_pub.publish(String(data=json.dumps(status)))
+
+    def reopen(self, width, height):
+        self.cap.release()
+        self.width, self.height = width, height
+        self.init_cap()
+        return self.cap.isOpened() and self.active_size() == (width, height)
+
+    def on_set_parameters(self, parameters):
+        asked = {p.name: p.value for p in parameters}
+        if "width" not in asked and "height" not in asked:
+            return SetParametersResult(successful=True)
+        previous = (self.width, self.height)
+        size = (asked.get("width", self.width), asked.get("height", self.height))
+        if size == previous or self.reopen(*size):
+            return SetParametersResult(successful=True)
+        got = "{}x{}".format(*self.active_size())
+        self.reopen(*previous)
+        return SetParametersResult(
+            successful=False,
+            reason=f"{self.camera_device} gave {got} for {size[0]}x{size[1]}, "
+            f"kept {previous[0]}x{previous[1]}",
+        )
 
     def publish_frame(self):
         now = self.get_clock().now().nanoseconds / 1e9

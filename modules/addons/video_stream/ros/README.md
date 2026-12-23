@@ -52,7 +52,7 @@ ros2 launch camera_ros camera.launch.py vendor_id:=0x046d product_id:=0x0825
 | Argument | Default | Role |
 |----------|---------|------|
 | `fps` | `10.0` | Max publish rate (clamped 1–30 in code when changed via `set_fps`) |
-| `width`, `height` | `1920`, `1080` | Size asked of the camera |
+| `width`, `height` | `1920`, `1080` | Size asked of the camera, changeable live with `set_parameters_atomically` |
 | `device` | `/dev/video0` | V4L2 device if auto-detection does not override |
 | `vendor_id` | `""` | Optional USB vendor match (sysfs), e.g. `0x046d` |
 | `product_id` | `""` | Optional USB product match |
@@ -64,6 +64,7 @@ ros2 launch camera_ros camera.launch.py vendor_id:=0x046d product_id:=0x0825
 |------|------|-----------|
 | `/ext_camera/jpg` | `sensor_msgs/msg/CompressedImage` | **Published** (`format`: `jpeg`) when streaming |
 | `/client_count` | `std_msgs/msg/Int32` | **Subscribed** by both nodes to gate streaming |
+| `/camera_publisher/frame_size` | `std_msgs/msg/String` | **Published**, latched: JSON with the active size and the MJPEG sizes the camera lists |
 
 Publishing is active only while **`is_streaming`** is true (driven by `/client_count` and/or services).
 

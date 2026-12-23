@@ -14,14 +14,17 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+import json
 import os
 import sys
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
+import cv2
 import numpy as np
 import pytest
 import rclpy
+from rclpy.parameter import Parameter
 from rclpy.time import Time
 from std_msgs.msg import Int32
 from std_srvs.srv import SetBool
@@ -312,3 +315,89 @@ webcamproduct: usb-webcam (usb-3610000.usb-4.1.2.2):
         published = [call.args[0] for call in node.jpg_pub.publish.call_args_list]
         assert len(published) == expected
         assert bytes(published[0].data) == jpeg
+
+
+def camera_granting(*granted):
+    def open_camera(device, backend):
+        cap = MagicMock()
+        asked = {}
+        cap.set.side_effect = asked.__setitem__
+
+        def given(prop):
+            size = (asked[cv2.CAP_PROP_FRAME_WIDTH], asked[cv2.CAP_PROP_FRAME_HEIGHT])
+            size = size if size in granted else granted[0]
+            return float(size[prop == cv2.CAP_PROP_FRAME_HEIGHT])
+
+        cap.get.side_effect = given
+        return cap
+
+    return open_camera
+
+
+def published_frame_size(node):
+    return json.loads(node.frame_size_pub.publish.call_args.args[0].data)
+
+
+@patch("camera_publisher.mjpeg_frame_sizes", return_value=[(1920, 1080), (640, 480)])
+@patch("cv2.VideoCapture", side_effect=camera_granting((1920, 1080), (640, 480)))
+@patch("subprocess.run")
+def test_a_new_size_reopens_the_camera_and_is_announced(
+    mock_subprocess, mock_videocapture, mock_sizes, rclpy_init_shutdown
+):
+    from camera_publisher import CameraPublisher
+
+    mock_subprocess.return_value.stdout = ""
+    node = CameraPublisher()
+    node.frame_size_pub = MagicMock()
+    result = node.set_parameters_atomically(
+        [Parameter("width", value=640), Parameter("height", value=480)]
+    )
+
+    assert result.successful
+    assert (node.width, node.height) == (640, 480)
+    assert node.get_parameter("width").value == 640
+    assert mock_videocapture.call_count == 2
+    assert published_frame_size(node) == {
+        "topic": "/ext_camera/jpg",
+        "width": 640,
+        "height": 480,
+        "sizes": [[1920, 1080], [640, 480]],
+    }
+
+
+@patch("camera_publisher.mjpeg_frame_sizes", return_value=[])
+@patch("cv2.VideoCapture", side_effect=camera_granting((1920, 1080)))
+@patch("subprocess.run")
+def test_a_refused_size_brings_the_previous_one_back(
+    mock_subprocess, mock_videocapture, mock_sizes, rclpy_init_shutdown
+):
+    from camera_publisher import CameraPublisher
+
+    mock_subprocess.return_value.stdout = ""
+    node = CameraPublisher()
+    node.frame_size_pub = MagicMock()
+    result = node.set_parameters_atomically(
+        [Parameter("width", value=1234), Parameter("height", value=567)]
+    )
+
+    assert not result.successful
+    assert "gave 1920x1080 for 1234x567, kept 1920x1080" in result.reason
+    assert (node.width, node.height) == (1920, 1080)
+    assert node.get_parameter("width").value == 1920
+    assert mock_videocapture.call_count == 3
+    assert published_frame_size(node)["width"] == 1920
+
+
+@patch("cv2.VideoCapture")
+@patch("subprocess.run")
+def test_other_parameters_leave_the_camera_open(
+    mock_subprocess, mock_videocapture, rclpy_init_shutdown
+):
+    from camera_publisher import CameraPublisher
+
+    mock_subprocess.return_value.stdout = ""
+    node = CameraPublisher()
+    result = node.set_parameters_atomically([Parameter("fps", value=15.0)])
+
+    assert result.successful
+    mock_videocapture.assert_called_once()
