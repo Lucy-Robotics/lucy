@@ -1,5 +1,7 @@
 """Robot package and backend switches requested by the control panel (lucy_robot_select node)."""
 
+from __future__ import annotations
+
 import os
 import tempfile
 import time
@@ -28,31 +30,30 @@ def backend_packages(state):
     return [p for p in state.packages if p.choice == "backend"]
 
 
-def take_robot_request(state):
-    """Tick the robot the panel asked for; return it when the stack must restart."""
-    path = select_request_file()
+def _take(path: Path) -> str | None:
+    """Remove a request file and return its text, None when there is none or it is stale."""
     try:
-        robot = path.read_text(encoding="utf-8").strip()
+        fresh = time.time() - path.stat().st_mtime <= REQUEST_STALE_S
+        text = path.read_text(encoding="utf-8").strip()
         path.unlink()
     except OSError:
         return None
-    pkg = next((p for p in state._robot_packages() if p.requires_pkg == robot), None)
+    return text if fresh else None
+
+
+def _tick(state, pkg):
     if pkg is None or pkg.selected:
         return None
     state._enable_with_deps(pkg)
     return pkg
 
 
+def take_robot_request(state):
+    """Tick the robot the panel asked for; return it when the stack must restart."""
+    robot = _take(select_request_file())
+    return _tick(state, next((p for p in state._robot_packages() if p.requires_pkg == robot), None))
+
+
 def take_backend_request(state):
-    path = select_backend_file()
-    try:
-        fresh = time.time() - path.stat().st_mtime <= REQUEST_STALE_S
-        backend = path.read_text(encoding="utf-8").strip()
-        path.unlink()
-    except OSError:
-        return None
-    pkg = next((p for p in backend_packages(state) if p.id == backend), None)
-    if not fresh or pkg is None or pkg.selected:
-        return None
-    state._enable_with_deps(pkg)
-    return pkg
+    backend = _take(select_backend_file())
+    return _tick(state, next((p for p in backend_packages(state) if p.id == backend), None))

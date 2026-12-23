@@ -40,6 +40,17 @@ def test_no_request_unknown_or_current_robot_changes_nothing(tmp_path, monkeypat
     assert [r.selected for r in state.robots] == [True, False]
 
 
+def test_a_robot_request_left_by_an_earlier_launch_is_dropped(tmp_path, monkeypatch):
+    request = tmp_path / "select"
+    monkeypatch.setenv("LUCY_SELECT_ROBOT_FILE", str(request))
+    state = FakeState()
+    request.write_text("so_arm101_urdf")
+    os.utime(request, (0, 0))
+    assert take_robot_request(state) is None
+    assert not request.exists()
+    assert [r.selected for r in state.robots] == [True, False]
+
+
 class FakeBackends:
     def __init__(self):
         self.packages = [
