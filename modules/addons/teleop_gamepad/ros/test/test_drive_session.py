@@ -227,3 +227,16 @@ def test_a_car_trigger_never_touched_reads_half_and_does_not_drive():
     assert _rocket(L1, throttle=0.5, source=CAR, session=session)[1].drive.speed == (
         pytest.approx(0.5)
     )
+
+
+def test_a_gamepad_plugged_back_waits_for_its_triggers_again():
+    session, _ = _rocket(source=CAR)
+    reverse_untouched = [0.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+    session.tick(CAR)
+    session.tick(None)
+    session.on_joy(_buttons(), reverse_untouched, False)
+    assert session.on_joy(_buttons(L1), reverse_untouched, False).drive is None
+    _rocket(source=CAR, session=session)
+    assert _rocket(L1, throttle=0.5, source=CAR, session=session)[1].drive.speed == (
+        pytest.approx(0.5)
+    )

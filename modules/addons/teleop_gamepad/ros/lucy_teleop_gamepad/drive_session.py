@@ -64,6 +64,8 @@ class DriveSession:
 
     def tick(self, active: str | None) -> DriveCommand | None:
         """Repeat the last command while its source is active, else stop once."""
+        if active != CAR:
+            self._triggers_ready = False
         if self._driving is None or self._driving_source == active:
             return self._driving
         self._driving = None
