@@ -2,16 +2,12 @@ name: E2E full
 
 # Everything: the full Pixi environment on 4 platforms (install, build, colcon test, launch, TUI and panel E2E
 # with the emulator backend), headless Gazebo on Linux and the Windows installer end to end.
-# Runs on PRs only when they change pixi.lock, since a relock changes every package at once;
-# e2e-nightly-prs.yml runs it each night on the open PRs to dev.
+# Runs on each push to dev and each night, not on PRs: start it by hand on a branch that needs every platform.
 #
 # `schedule` and `workflow_dispatch` only fire for workflows on the default branch (master).
 # master gets this file at the v0.4.0 release, so until then E2E runs on push only.
 
 on:
-  pull_request:
-    paths:
-      - pixi.lock
   schedule:
     - cron: "0 2 * * *"  # nightly; tests dev (see the checkout ref below)
   push:
@@ -119,6 +115,7 @@ jobs:
         with:
           pixi-version: v0.86.0
           cache: ${{ matrix.pixi_platform != 'win-64' && !contains(fromJSON('["schedule","workflow_dispatch"]'), github.event_name) }}
+          cache-write: ${{ github.ref == 'refs/heads/dev' }}
           run-install: ${{ matrix.pixi_platform != 'win-64' }}
           environments: ${{ matrix.pixi_platform != 'win-64' && 'full' || '' }}
           post-cleanup: false
@@ -284,7 +281,7 @@ jobs:
       LUCY_INSTALL_E2E_SHOTS: C:\lucy-installer-e2e
       # Lucy.exe clones lucy at a branch it finds with `git ls-remote --heads`, so a tag
       # cannot be selected: tags are cut from master, which is what it installs then.
-      LUCY_INSTALL_E2E_BRANCH: ${{ github.event_name == 'schedule' && 'dev' || github.head_ref || (startsWith(github.ref, 'refs/tags/') && 'master' || github.ref_name) }}
+      LUCY_INSTALL_E2E_BRANCH: ${{ github.event_name == 'schedule' && 'dev' || (startsWith(github.ref, 'refs/tags/') && 'master' || github.ref_name) }}
     defaults:
       run:
         working-directory: apps/windows
