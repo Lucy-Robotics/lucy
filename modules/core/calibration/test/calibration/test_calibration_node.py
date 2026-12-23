@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import threading
 import time
 
@@ -13,6 +14,7 @@ rclpy = pytest.importorskip("rclpy")
 from lucy_calibration.ros import calibration_node  # noqa: E402,I100
 from lucy_calibration.sim_backend import SimBackend  # noqa: E402
 from rclpy.executors import MultiThreadedExecutor  # noqa: E402
+from std_msgs.msg import String  # noqa: E402
 
 # The real firmware answers its socket once per 50 ms control tick.
 FIRMWARE_TICK_S = 0.05
@@ -54,7 +56,7 @@ class AlwaysLock:
 
 
 @pytest.fixture
-def node(monkeypatch, store, tmp_path):
+def node(request, monkeypatch, store, tmp_path):
     profile = store.calibration_profile_yaml
     profile.write_text(
         "host_node: test\njoints:\n"
@@ -68,7 +70,7 @@ def node(monkeypatch, store, tmp_path):
     monkeypatch.setattr(calibration_node, "RegistryLock", AlwaysLock)
     monkeypatch.setattr(calibration_node, "resolve_robot_root", lambda _pkg: tmp_path)
     monkeypatch.setattr(calibration_node, "open_robot_store", lambda *_a: store)
-    rclpy.init()
+    rclpy.init(args=getattr(request, "param", None))
     n = calibration_node.CalibrationNode()
     executor = MultiThreadedExecutor(num_threads=4)
     executor.add_node(n)
@@ -100,3 +102,26 @@ def test_commands_are_answered_while_polling_a_slow_firmware(node, store):
     assert reply.success, reply.message
     assert time.monotonic() - started < 3.0
     assert store.read_journal()["new"]
+
+
+@pytest.mark.parametrize(
+    "node, allowed",
+    [
+        (["--ros-args", "-p", "real:=false"], True),
+        (["--ros-args", "-p", "real:=true"], False),
+    ],
+    indirect=["node"],
+)
+def test_only_a_simulated_arm_may_be_driven_before_anyone_asks_who_it_is(node, allowed):
+    received = threading.Event()
+    statuses = []
+
+    def on_status(msg: String) -> None:
+        statuses.append(json.loads(msg.data))
+        received.set()
+
+    node.create_subscription(
+        String, calibration_node.STATUS_TOPIC, on_status, calibration_node._LATCHED_QOS
+    )
+    assert received.wait(REPLY_TIMEOUT_S)
+    assert statuses[0]["identity"]["control_allowed"] is allowed
