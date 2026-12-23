@@ -216,3 +216,23 @@ def test_a_launcher_crash_keeps_its_traceback_in_a_file(tmp_path, monkeypatch, c
     entry.report_crash("Traceback: boom")
     assert (tmp_path / "crash.log").read_text() == "Traceback: boom"
     assert "crash.log" in capsys.readouterr().err
+
+
+def test_a_crash_in_the_tui_is_reported_once_curses_has_ended(monkeypatch):
+    def crash(_main):
+        raise ValueError("boom")
+
+    def endwin():
+        raise RuntimeError("endwin() returned ERR")
+
+    reports = []
+    monkeypatch.setattr(entry, "curses", SimpleNamespace(wrapper=crash, endwin=endwin))
+    monkeypatch.setattr(entry, "needs_tmux_session", lambda: False)
+    monkeypatch.setattr(entry, "guard_single_stack", lambda out: True)
+    monkeypatch.setattr(entry.os, "chdir", lambda _path: None)
+    for name in ("load_workspace_env", "export_instance_env", "claim_launcher_pidfile", "release_launcher_pidfile"):
+        monkeypatch.setattr(entry, name, lambda: None)
+    monkeypatch.setattr(entry, "report_crash", reports.append)
+    with pytest.raises(SystemExit):
+        entry.run()
+    assert "boom" in reports[0]

@@ -75,7 +75,6 @@ def run():
     try:
         status, state = curses.wrapper(main)
     except KeyboardInterrupt:
-        curses.endwin()
         print("\nStopping all processes and exiting workspace...")
         status = "ExitWorkspace"
         try:
@@ -83,7 +82,6 @@ def run():
         except Exception:
             state = None
     except Exception:
-        curses.endwin()
         release_launcher_pidfile()
         report_crash(traceback.format_exc())
         sys.exit(1)

@@ -22,7 +22,7 @@ def init_row_bar(foregrounds):
 
 def row_attr(attr):
     if _mode == "grey":
-        pair = SHIFT + curses.pair_number(attr)
+        pair = SHIFT + curses.pair_number(attr & curses.A_COLOR)
         return attr & ~curses.A_COLOR | curses.color_pair(pair)
     return attr | curses.A_BOLD
 

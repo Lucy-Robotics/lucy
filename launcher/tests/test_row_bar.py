@@ -12,6 +12,7 @@ WIDTH = 120
 
 class _Curses:
     A_BOLD, A_DIM, A_NORMAL, A_REVERSE, A_COLOR = 1, 2, 0, 4, 0xFF00
+    A_ITALIC = 1 << 31
     COLOR_YELLOW, COLOR_RED, COLOR_CYAN, COLOR_GREEN = 3, 1, 6, 2
     error = Exception
 
@@ -29,6 +30,8 @@ class _Curses:
         return n << 8
 
     def pair_number(self, attr):
+        if attr >= 1 << 31:
+            raise OverflowError("Python int too large to convert to C int")
         return (attr & self.A_COLOR) >> 8
 
 
