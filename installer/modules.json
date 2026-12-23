@@ -506,6 +506,22 @@
       "api": {}
     },
     {
+      "id": "reset",
+      "name": "reset",
+      "description": "Bring every joint back to its rest position.",
+      "module_type": "addon",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": true,
+      "packages": [],
+      "panel": true,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {}
+    },
+    {
       "id": "ros_gui",
       "name": "ros_gui",
       "description": "RViz, rqt and the joint-state publisher GUI.",
@@ -844,6 +860,7 @@
       "cli",
       "poses",
       "random",
+      "reset",
       "sensors",
       "teleop_hand",
       "so_arm101_urdf",
@@ -853,7 +870,7 @@
       "core",
       "inmoov_urdf",
       "hardware",
-      "poses"
+      "reset"
     ],
     "default_car": [
       "core",
@@ -871,6 +888,7 @@
       "oak_camera",
       "poses",
       "random",
+      "reset",
       "ros_gui",
       "sensors",
       "teleop_gamepad",

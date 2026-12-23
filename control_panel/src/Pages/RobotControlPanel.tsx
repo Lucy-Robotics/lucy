@@ -784,12 +784,9 @@ export const RobotControlPanel: React.FC = () => {
         {
             key: 'pose',
             label: 'Pose',
-            items: moduleWindows.filter(({ group }) => group === 'pose').flatMap(({ railItem, resetItem }) => [
-                ...(resetItem
-                    ? [{ ...resetItem, disabled: !isSending || !!drivingReason, disabledReason: drivingReason ?? CONTROL_OFF_HINT }]
-                    : []),
-                railItem,
-            ]),
+            items: moduleWindows.filter(({ group }) => group === 'pose').map(({ railItem, movesJoints }) => (
+                movesJoints && drivingReason ? { ...railItem, disabled: true, disabledReason: drivingReason } : railItem
+            )),
         },
         {
             key: 'windows',

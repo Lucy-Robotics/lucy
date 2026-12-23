@@ -46,8 +46,9 @@ const urdf = (publishActuators: boolean) => `<robot name="so_arm101">
 type FakeCall = { op: string; id?: string; topic?: string; service?: string; msg?: Record<string, unknown> };
 
 const SERVO_POSE = { id: 'servo', name: 'old servo pose', timestamp: 1, joints: { Rotation: 3.5 } };
+const REST_POSE = { id: 'rest', name: 'at rest', timestamp: 0, joints: { Rotation: 0 }, unit: 'joint' };
 const JOINT_POSE = { id: 'joint', name: 'reach far', timestamp: 2, joints: { Rotation: 9 }, unit: 'joint' };
-localStorage.setItem('lucy_poses', JSON.stringify([SERVO_POSE, JOINT_POSE]));
+localStorage.setItem('lucy_poses', JSON.stringify([SERVO_POSE, JOINT_POSE, REST_POSE]));
 localStorage.setItem('lucy_animations', JSON.stringify([
     { id: 'anim', name: 'mixed units', timestamp: 3, poseIds: ['joint', 'servo'], speed: 1, loop: false, loopCount: 0 },
 ]));
@@ -113,7 +114,8 @@ try {
     await act(async () => fakeRos.emit('/lucy/active_client', { data: ControlModeHandler.getInstance().clientId }));
     assert.ok(await waitFor(() => toggle().getAttribute('aria-pressed') === 'true'), 'control is granted');
 
-    // Poses is an addon (modules/addons/poses): check it when it is in the build.
+    // Poses and Reset are addons (modules/addons): check them when they are in the build.
+    const resetButton = document.querySelector('button[aria-label="Reset all joints"]') as HTMLButtonElement | null;
     const posesButton = document.querySelector('button[aria-label="Manage poses & animations"]') as HTMLButtonElement | null;
     if (posesButton) {
         const SERVO_POSE_HINT = 'This pose was saved in servo angles';
@@ -142,11 +144,11 @@ try {
             'an animation that contains a servo-angle pose is refused before it starts',
         );
         assert.ok(near(rotationDegrees(), 106.48), 'the refused animation does not move the sliders');
-
-        await act(async () => (document.querySelector('button[aria-label="Reset all joints"]') as HTMLButtonElement).click());
+        if (!resetButton) await loadPose('at rest');
+    }
+    if (resetButton) {
+        await act(async () => resetButton.click());
         assert.ok(await waitFor(() => near(rotationDegrees(), 0)), 'reset brings the joint back to rest');
-    } else {
-        assert.equal(document.querySelector('button[aria-label="Reset all joints"]'), null, 'Reset comes with the poses addon');
     }
 
     await describe(true);
