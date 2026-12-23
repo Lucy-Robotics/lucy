@@ -4,7 +4,8 @@
  */
 
 import { useMemo } from 'react';
-import type { StreamSource } from './streamSourcesFromHardwareYaml.ts';
+import { installedSources, streamName, type StreamSource } from './streamSourcesFromHardwareYaml.ts';
+import { useLucyModules } from '@panel/hooks/useLucyModules.ts';
 import { useAvailableTopics } from './useAvailableTopics.ts';
 import { useRosConnection } from '@panel/hooks/useRosConnection.hook.ts';
 import { useStreamSources } from './useStreamSources.ts';
@@ -25,12 +26,14 @@ export interface LiveCameraSources {
 
 /** Cameras of the active config, crossed with which ones actually publish. */
 export function useLiveCameraSources(): LiveCameraSources {
-    const declared = useStreamSources();
     const { isConnected } = useRosConnection();
+    const installed = useLucyModules(isConnected)?.installed;
+    const configured = useStreamSources();
+    const declared = useMemo(() => installedSources(configured, installed), [configured, installed]);
     const imageTopics = useTopicsOfType(COMPRESSED_IMAGE, isConnected);
     const undeclared = useMemo(() => imageTopics
-        .filter((topic) => !declared.some((source) => source.topic === topic))
-        .map((topic) => ({ id: topic, name: topic, topic, messageType: COMPRESSED_IMAGE })), [declared, imageTopics]);
+        .filter((topic) => !configured.some((source) => source.topic === topic))
+        .map((topic) => ({ id: topic, name: streamName(topic), topic, messageType: COMPRESSED_IMAGE })), [configured, imageTopics]);
     const topics = useMemo(() => [...declared, ...undeclared].map((s) => s.topic), [declared, undeclared]);
     const availableTopics = useAvailableTopics(topics, isConnected);
 

@@ -25,6 +25,7 @@ cameras:
     compressed_topic: /oak/rgb/image_raw/compressed
     message_type: sensor_msgs/msg/CompressedImage
     external: true
+    module: oak_camera
   - id: usb_camera
     name: USB camera
     topic: /ext_camera/jpg

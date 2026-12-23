@@ -56,8 +56,8 @@ test('an image stream missing from the hardware config still shows once it publi
         '/rosapi/publishers': ({ topic }: { topic: string }) => ({ publishers: topic === '/device_camera/jpg' ? ['/device_camera'] : [] }),
     });
     await waitFor(() => !/NO CAMERA IN THE ACTIVE/.test(document.body.textContent!));
-    assert.match(document.body.textContent!, /\/device_camera\/jpg/);
-    assert.doesNotMatch(document.body.textContent!, /\/idle\/jpg/);
+    assert.match(document.body.textContent!, /Device camera/);
+    assert.doesNotMatch(document.body.textContent!, /Idle/);
     assert.equal(ros.serviceCalls('/rosapi/topics_for_type')[0]!.type, 'sensor_msgs/msg/CompressedImage');
     assert.equal(button('Hide stream window')!.disabled, false);
     await page.unmount();
