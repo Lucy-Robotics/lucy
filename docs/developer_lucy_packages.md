@@ -113,6 +113,7 @@ curl -fsSLO "https://<download folder>/{pixi.toml,pixi.lock,lucy,lucy.cmd}" && c
 
 - `lucy_api` serves the panel on `http://localhost:4004` (`PORT_CONTROL_PANEL`) and to the local network: anyone on it can take control.
 - Configurations, calibration and the journal stay in `~/.local/share/lucy`; poses stay in the browser. Keep the panel's port, since the browser stores them per address.
+- `./lucy hardware` runs the arm under the packaged `lucyd`, as `pixi run lucyctl -- start lucy.hardware@so_arm101_urdf --arg so_arm101_urdf` does in a clone.
 - The modules are in [modules.json](../installer/prebuilt/modules.json). Left out: the board firmwares (compiled for each board), the Control Center and `lucy add`.
 - Built and run on Linux arm64; built on macOS arm64 and Windows.
 
