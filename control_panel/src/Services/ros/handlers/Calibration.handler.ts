@@ -10,6 +10,7 @@ import {
     type CalibrationStatus,
     type HardwareIdentity,
 } from '../../../features/hardwareConfiguration/calibration/calibrationModel.ts';
+import { callRosService } from '../callRosService.ts';
 import { RosService } from '../ros.service.ts';
 import { subscribeTopic } from '../subscribeTopic.ts';
 
@@ -24,22 +25,9 @@ export interface CalibrationCommandResult {
     status: CalibrationStatus | null;
 }
 
-function call<T>(name: string, serviceType: string, request: Record<string, unknown>): Promise<T> {
-    const ros = RosService.getInstance().rosConnection;
-    if (!ros) return Promise.reject(new Error('ROS bridge is not connected.'));
-    const service = new ROSLIB.Service({ ros, name, serviceType });
-    return new Promise<T>((resolve, reject) => {
-        service.callService(
-            new ROSLIB.ServiceRequest(request),
-            (response: unknown) => resolve(response as T),
-            (error: string) => reject(new Error(error)),
-        );
-    });
-}
-
 export class CalibrationHandler {
     static async command(command: string, argument = ''): Promise<CalibrationCommandResult> {
-        const raw = await call<{
+        const raw = await callRosService<{
             success: boolean;
             error: string;
             message: string;
@@ -54,7 +42,7 @@ export class CalibrationHandler {
     }
 
     static identity(): Promise<HardwareIdentity> {
-        return call<HardwareIdentity>(IDENTITY_SERVICE, 'lucy_msgs/srv/GetHardwareIdentity', {});
+        return callRosService<HardwareIdentity>(IDENTITY_SERVICE, 'lucy_msgs/srv/GetHardwareIdentity', {});
     }
 
     static subscribeStatus(callback: (status: CalibrationStatus) => void): () => void {

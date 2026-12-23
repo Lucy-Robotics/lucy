@@ -9,10 +9,10 @@
  * returned `message` / `validation_errors` / `urdf_warnings` without rewriting backend text.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import ROSLIB from 'roslib';
 import {
     HARDWARE_CONFIG_SERVICE_TYPES,
     hardwareConfigServiceUri,
+    type HardwareConfigServiceSuffix,
 } from '../../../Constants/hardwareConfigRos.ts';
 import type {
     ActivateConfigResponse,
@@ -21,47 +21,17 @@ import type {
     ListConfigsResponse,
     SaveConfigResponse,
 } from '../../../Constants/hardwareConfigTypes.ts';
-import { RosService } from '../ros.service.ts';
+import { callRosService } from '../callRosService.ts';
 
 const SERVICE_TIMEOUT_MS = 45_000;
 
-function getRos(): ROSLIB.Ros | null {
-    return RosService.getInstance().rosConnection;
-}
-
-function callService<TReq extends Record<string, unknown>, TRes>(
-    name: string,
-    serviceType: string,
-    request: TReq,
-): Promise<TRes> {
-    const ros = getRos();
-    if (!ros) {
-        return Promise.reject(new Error('ROS bridge is not connected.'));
-    }
-    const svc = new ROSLIB.Service({
-        ros,
-        name,
-        serviceType,
-    });
-    const req = new ROSLIB.ServiceRequest(request as unknown as ROSLIB.Message);
-    return new Promise<TRes>((resolve, reject) => {
-        const timer = window.setTimeout(() => {
-            reject(new Error(`Service ${name} timed out after ${SERVICE_TIMEOUT_MS}ms`));
-        }, SERVICE_TIMEOUT_MS);
-        svc.callService(
-            req,
-            (result: TRes) => {
-                window.clearTimeout(timer);
-                resolve(result);
-            },
-            // Without this callback roslib drops the bridge's failure message,
-            // so the promise hangs until the timeout above misreports it.
-            (error: string) => {
-                window.clearTimeout(timer);
-                reject(new Error(error || `Service ${name} failed.`));
-            },
-        );
-    });
+function callConfigService(suffix: HardwareConfigServiceSuffix, request: Record<string, unknown>) {
+    return callRosService<unknown>(
+        hardwareConfigServiceUri(suffix),
+        HARDWARE_CONFIG_SERVICE_TYPES[suffix],
+        request,
+        { timeoutMs: SERVICE_TIMEOUT_MS },
+    );
 }
 
 function normalizeGetConfig(raw: any): GetConfigResponse {
@@ -123,14 +93,10 @@ function normalizeDeleteConfig(raw: any): DeleteConfigResponse {
 
 export class HardwareConfigHandler {
     static async getConfig(configName: string): Promise<GetConfigResponse> {
-        const raw = await callService(
-            hardwareConfigServiceUri('get'),
-            HARDWARE_CONFIG_SERVICE_TYPES.get,
-            {
-                robot_package: '',
-                config_name: configName,
-            },
-        );
+        const raw = await callConfigService('get', {
+            robot_package: '',
+            config_name: configName,
+        });
         return normalizeGetConfig(raw);
     }
 
@@ -139,49 +105,33 @@ export class HardwareConfigHandler {
         configYaml: string,
         activate: boolean,
     ): Promise<SaveConfigResponse> {
-        const raw = await callService(
-            hardwareConfigServiceUri('save'),
-            HARDWARE_CONFIG_SERVICE_TYPES.save,
-            {
-                robot_package: '',
-                config_name: configName,
-                config_yaml: configYaml,
-                activate,
-            },
-        );
+        const raw = await callConfigService('save', {
+            robot_package: '',
+            config_name: configName,
+            config_yaml: configYaml,
+            activate,
+        });
         return normalizeSaveConfig(raw);
     }
 
     static async listConfigs(): Promise<ListConfigsResponse> {
-        const raw = await callService(
-            hardwareConfigServiceUri('list'),
-            HARDWARE_CONFIG_SERVICE_TYPES.list,
-            { robot_package: '' },
-        );
+        const raw = await callConfigService('list', { robot_package: '' });
         return normalizeListConfigs(raw);
     }
 
     static async activateConfig(configName: string, robotPackage: string): Promise<ActivateConfigResponse> {
-        const raw = await callService(
-            hardwareConfigServiceUri('activate'),
-            HARDWARE_CONFIG_SERVICE_TYPES.activate,
-            {
-                robot_package: robotPackage.trim(),
-                config_name: configName,
-            },
-        );
+        const raw = await callConfigService('activate', {
+            robot_package: robotPackage.trim(),
+            config_name: configName,
+        });
         return normalizeActivateConfig(raw);
     }
 
     static async deleteConfig(configName: string): Promise<DeleteConfigResponse> {
-        const raw = await callService(
-            hardwareConfigServiceUri('delete'),
-            HARDWARE_CONFIG_SERVICE_TYPES.delete,
-            {
-                robot_package: '',
-                config_name: configName,
-            },
-        );
+        const raw = await callConfigService('delete', {
+            robot_package: '',
+            config_name: configName,
+        });
         return normalizeDeleteConfig(raw);
     }
 }

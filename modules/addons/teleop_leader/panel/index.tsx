@@ -4,10 +4,9 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import ROSLIB from 'roslib';
 import type { ControlPage, PanelModule } from '@panel/features/panelModules.ts';
 import { MovableModal } from '@panel/Components/MovableModal.tsx';
-import { RosService } from '@panel/Services/ros/ros.service.ts';
+import { callRosService } from '@panel/Services/ros/callRosService.ts';
 import { useTopic } from '@panel/hooks/useTopic.ts';
 import { LeaderBody, LeaderHeader } from './LeaderWindow.tsx';
 import { buildLeaderLook } from './leaderLook.ts';
@@ -20,10 +19,7 @@ const ENABLE_SERVICE = '/lucy/teleop_leader/enable';
 
 
 function setNodeEnabled(enabled: boolean) {
-    const ros = RosService.getInstance().rosConnection;
-    if (!ros) return;
-    new ROSLIB.Service({ ros, name: ENABLE_SERVICE, serviceType: 'std_srvs/srv/SetBool' })
-        .callService(new ROSLIB.ServiceRequest({ data: enabled }), () => {}, () => {});
+    callRosService(ENABLE_SERVICE, 'std_srvs/srv/SetBool', { data: enabled }).catch(() => {});
 }
 
 function useWindow({ isSending, joints, publishPose }: ControlPage) {
