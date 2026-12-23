@@ -224,6 +224,8 @@ description = "robot_state_publisher on the expanded URDF"
 exec = ["ros2", "run", "robot_state_publisher", "robot_state_publisher", "%t/%i/robot.urdf"]
 # Multi-robot: talk to this instance's zenoh router, not the shared DDS domain.
 env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json" }
+requires = ["core.zenohd@%i"]
+after = ["core.zenohd@%i"]
 restart = "on-failure"
 restart_sec = 2
 
@@ -247,12 +249,23 @@ description = "Universal API (lucy_api) for one robot instance (panel)"
 exec = ["ros2", "run", "lucy_api", "lucy-api"]
 env = { PORT_API = "%p", RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json" }
 requires = ["core.zenohd@%i"]
+after = ["core.zenohd@%i"]
 ready = { tcp = "%p", timeout = 60 }
 restart = "on-failure"
 restart_sec = 2
 
 [units."api@".resources]
 tcp_ports = 1
+
+[units."config@"]
+type = "service"
+description = "Config pipeline services + ConfigurePipeline action for one instance"
+exec = ["ros2", "launch", "lucy_config_pipeline", "config_pipeline.launch.py", "robot_package:=%a"]
+env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json", LUCY_LUCYD_UNIT = "auto", LUCY_WORKSPACE = "%w" }
+requires = ["core.zenohd@%i"]
+after = ["core.zenohd@%i"]
+restart = "on-failure"
+restart_sec = 2
 
 [units.api]
 type = "service"

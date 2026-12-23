@@ -108,7 +108,7 @@ fn from_reply(reply: anyhow::Result<Reply>) -> Option<Input> {
         Ok(Reply::Modules { modules }) => Some(Input::Modules(modules)),
         Ok(Reply::Unit { unit }) => Some(Input::Detail(unit)),
         Ok(Reply::Tree { root }) => Some(Input::Tree(root)),
-        Ok(Reply::Hello { .. } | Reply::Done) => None,
+        Ok(Reply::Hello { .. } | Reply::Done | Reply::Instances { .. }) => None,
         Err(error) => Some(Input::Failed(error.to_string())),
     }
 }

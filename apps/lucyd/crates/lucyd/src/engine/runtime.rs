@@ -125,7 +125,20 @@ impl Engine {
                 unit.log
                     .push(format!("lucyd: starting {}", unit.def.exec.join(" ")));
                 let unit_name = name.to_string();
-                let spawned = process::spawn(&unit.def, unit.log.clone(), move |exit| {
+                // Instanced units learn their instance: LUCY_INSTANCE / LUCY_ARG.
+                let mut def = unit.def.clone();
+                if let Ok(parsed) = crate::name::UnitName::parse(name) {
+                    if let Some(instance) = parsed.instance {
+                        def.env.insert("LUCY_INSTANCE".into(), instance.clone());
+                        let arg = self
+                            .registry
+                            .instance_arg(&instance)
+                            .map(str::to_string)
+                            .unwrap_or_else(|| instance.clone());
+                        def.env.insert("LUCY_ARG".into(), arg);
+                    }
+                }
+                let spawned = process::spawn(&def, unit.log.clone(), move |exit| {
                     let _ = inputs.send(Input::Exited {
                         unit: unit_name,
                         generation,

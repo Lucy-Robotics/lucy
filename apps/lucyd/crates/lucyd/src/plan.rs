@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 
 use lucyd_proto::UnitKind;
 
+use crate::fsm::State;
 use crate::scheduler::World;
 
 pub fn running_dependents(root: &str, world: &World) -> BTreeSet<String> {
@@ -38,6 +39,25 @@ pub fn stop_set(root: &str, world: &World) -> BTreeSet<String> {
         }
     }
     set
+}
+
+/// What `restart <root>` relaunches: the running dependents of `root` and, for a
+/// target, its members that nothing outside the set needs (the same set `stop`
+/// takes down). Running members are restarted; oneshots are replayed, so the
+/// generated config is rebuilt. Failed members are started again, whether they
+/// failed on their own or because a dependency did: restarting the target is how
+/// they get retried (the hardware stack once the arm is calibrated). Members other
+/// than oneshots left `Inactive` stay down: that is the state `stop` leaves (also
+/// when it clears a failure), so they were stopped, or exited cleanly and are done.
+pub fn restart_set(root: &str, world: &World) -> BTreeSet<String> {
+    stop_set(root, world)
+        .into_iter()
+        .filter(|name| {
+            world.get(name).is_some_and(|status| {
+                *status.state != State::Inactive || status.def.kind == UnitKind::Oneshot
+            })
+        })
+        .collect()
 }
 
 fn members(root: &str, world: &World) -> BTreeSet<String> {

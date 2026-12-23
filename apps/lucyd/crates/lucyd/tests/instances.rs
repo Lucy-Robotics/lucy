@@ -328,3 +328,43 @@ async fn argument_survives_reload_and_restart_of_a_down_unit() {
     );
     daemon.shutdown().await;
 }
+
+#[tokio::test]
+async fn restarting_a_stopped_instance_asks_for_its_argument() {
+    let workspace = robot_workspace(&format!(
+        r#"
+[units."robot@"]
+type = "service"
+exec = {sleep}
+
+[units."robot@".arg]
+kind = "module"
+module_type = "robot"
+"#,
+        sleep = exec(&["sleep"]),
+    ));
+    let mut daemon = Daemon::start(&workspace).await;
+    daemon
+        .send(Command::Start {
+            unit: "demo.robot@x".into(),
+            arg: Some("so_arm101_urdf".into()),
+        })
+        .await
+        .unwrap();
+    daemon.wait_for("demo.robot@x", ActiveState::Active).await;
+    daemon
+        .send(Command::Stop {
+            unit: "demo.robot@x".into(),
+        })
+        .await
+        .unwrap();
+    daemon.wait_for("demo.robot@x", ActiveState::Inactive).await;
+    let result = daemon
+        .send(Command::Restart {
+            unit: "demo.robot@x".into(),
+        })
+        .await;
+    let error = format!("{result:?}");
+    assert!(error.contains("is stopped"), "{error}");
+    daemon.shutdown().await;
+}

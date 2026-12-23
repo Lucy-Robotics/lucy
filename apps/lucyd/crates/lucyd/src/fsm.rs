@@ -124,7 +124,7 @@ pub fn transition(state: &State, profile: &Profile, event: Event) -> (State, Vec
             (State::Activating, vec![Action::Spawn])
         }
         (State::AutoRestart, Event::RestartTimer) => (State::Activating, vec![Action::Spawn]),
-        (State::AutoRestart, Event::Stop { .. }) => (State::Inactive, vec![]),
+        (State::AutoRestart, Event::Stop { failure }) => (settled(failure), vec![]),
 
         (State::Activating, Event::SpawnFailed(reason)) => (State::Failed { reason }, vec![]),
         (State::Activating, Event::Spawned) if oneshot => (State::Activating, vec![]),
@@ -385,6 +385,27 @@ mod tests {
         assert_eq!(
             transition(&state, &restarting, Event::RestartTimer).0,
             State::Inactive
+        );
+    }
+
+    #[test]
+    fn losing_a_dependency_during_auto_restart_leaves_it_failed() {
+        let restarting = Profile {
+            restart: RestartPolicy::OnFailure,
+            ..profile(UnitKind::Service)
+        };
+        let (state, _) = run(
+            &restarting,
+            vec![Event::Start, Event::Spawned, Event::Exited(Exit::Code(1))],
+        );
+        assert_eq!(state, State::AutoRestart);
+        let reason = "dependency core.a failed".to_string();
+        let stop = Event::Stop {
+            failure: Some(reason.clone()),
+        };
+        assert_eq!(
+            transition(&state, &restarting, stop),
+            (State::Failed { reason }, vec![])
         );
     }
 
