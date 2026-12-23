@@ -1,4 +1,3 @@
-# r2r generates the message types at compile time, and cargo does not see lucy_msgs change.
 file(TO_CMAKE_PATH "$ENV{AMENT_PREFIX_PATH}" prefixes)
 set(interfaces "")
 foreach(prefix IN LISTS prefixes)
