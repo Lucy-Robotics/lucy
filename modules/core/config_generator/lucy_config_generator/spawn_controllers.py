@@ -11,6 +11,7 @@ import sys
 from typing import Sequence
 
 from .controller_names import controllers_to_spawn
+from .controller_names import declares_controller_manager
 
 SWITCH_TIMEOUT_S = "10"
 CONTROLLER_MANAGER_TIMEOUT_S = "60"
@@ -39,7 +40,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     names = controllers_to_spawn(args.controllers_yaml, include_torque_enable=True)
     if not names:
         print(f"no controller declared in {args.controllers_yaml}", file=sys.stderr)
-        return 1
+        return 0 if declares_controller_manager(args.controllers_yaml) else 1
     return subprocess.run(spawner_command(names), check=False).returncode
 
 

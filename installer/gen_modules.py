@@ -33,8 +33,9 @@ E2E_PLATFORMS = {"linux", "linux-arm", "macos", "windows"}
 FULL_ONLY_FEATURES = ["e2e"]
 TEST_ENVIRONMENTS = {"minimal-e2e": "minimal"}
 ENVIRONMENTS = {"minimal": ["cli"], "default": ["cli", "hardware"]}
-PROFILES = {"minimal": ["emulator", "so_arm101_urdf"], "default": ["hardware"], "default_inmoov": ["inmoov_urdf", "hardware", "reset"],
-            "default_car": ["robocar_urdf", "teleop_gamepad", "video_stream"]}
+PROFILES = {"minimal": ["emulator", "so_arm101_urdf"], "default": ["hardware"],
+            "default_inmoov": ["lucy", "control_panel", "emulator", "inmoov_urdf", "hardware", "reset"],
+            "default_car": ["lucy", "control_panel", "emulator", "robocar_urdf", "teleop_gamepad", "video_stream"]}
 SOLVE_GROUP = "lucy"
 API_FIELDS = {"topic": {"name", "type", "access", "control"}, "service": {"name", "type"},
               "action": {"name", "type"}, "stream": {"kind", "name", "type"}}
