@@ -10,7 +10,7 @@ Usage:
     python install.py                  pixi install + build
     python install.py --update         same as above
     python install.py --repair         wipe build/install/log, re-lock Pixi, rebuild
-    python install.py --build-only     same as above
+    python install.py --build-only     build only: no disk check, pixi install or warm-up
     python install.py --skip-build     pixi install only (CI)
     python install.py --modules gazebo,teleop_hand
                                                  install only these modules (and core), no prompt
@@ -808,7 +808,8 @@ def prepare_colcon(project_root: Path | str, log: Log, selected: list[str], cat:
 
 
 def build_tasks(project_root: Path | str, io: Callable, developer: bool = False,
-                modules: Optional[list[str]] = None, needs: tuple[str, ...] = ()) -> list[Task]:
+                modules: Optional[list[str]] = None, needs: tuple[str, ...] = (),
+                warm_up: bool = True) -> list[Task]:
     """The workspace build as tasks; `modules` None builds everything.
 
         macos_linker ─ colcon_prepare ─┬─ firmware_setup ─ ros_build ──────────┐
@@ -855,7 +856,7 @@ def build_tasks(project_root: Path | str, io: Callable, developer: bool = False,
                 needs=("ros_build", "panel_build"),
                 steps=int(env_flag("LUCY_BUILD_REALSENSE") and sys.platform != "win32")),
         io_task("macos_warm_up", lambda rc, log: warm_up_macos_first_launch(root, rc, log, env), io,
-                needs=("ros_build", "panel_build"),
+                needs=("ros_build", "panel_build"), when=lambda: warm_up,
                 steps=int(sys.platform == "darwin" and not env_flag("LUCY_SKIP_WARM_UP"))),
     ]
 
@@ -1022,6 +1023,7 @@ def flow_tasks(root: Path, mode: InstallMode, developer: bool, skip_build: bool,
     tmux, egl, msvc and everything that prompts are `interactive`: they run alone."""
     skip_build = bool(skip_build)
     repair = mode == "repair"
+    rebuild = mode == "build-only"
 
     def system_ros(run_command, log):
         notice = system_ros_notice(drop_system_ros())
@@ -1033,7 +1035,7 @@ def flow_tasks(root: Path, mode: InstallMode, developer: bool, skip_build: bool,
         return [w for w in [avr, install_lucy_command(root, log)] if w]
 
     tasks = [
-        io_task("disk_check", lambda rc, log: require_disk_space(root, log), io),
+        io_task("disk_check", lambda rc, log: require_disk_space(root, log), io, when=lambda: not rebuild),
         Task("real_python", require_real_python, steps=0),
         io_task("system_ros", system_ros, io, steps=0),
         io_task("ensure_pixi", lambda rc, log: ensure_pixi(rc, log), io,
@@ -1059,13 +1061,13 @@ def flow_tasks(root: Path, mode: InstallMode, developer: bool, skip_build: bool,
                                  pixi_run(root, ["lock"], rc)),
                 io, needs=("repair_clean",), when=lambda: repair),
         io_task("pixi_install", lambda rc, log: pixi_install(root, rc, log, env), io,
-                needs=("repair_lock",)),
+                needs=("repair_lock",), when=lambda: not rebuild),
     ]
     if skip_build:
         tasks.append(io_task("skip_build", lambda rc, log: log("Skipping workspace build (--skip-build)."),
                              io, needs=("pixi_install",), steps=0))
     else:
-        tasks += build_tasks(root, io, developer, modules, needs=("pixi_install",))
+        tasks += build_tasks(root, io, developer, modules, needs=("pixi_install",), warm_up=not rebuild)
         tasks.append(io_task("lucy_command", lucy_command, io,
                              needs=("realsense_optional", "macos_warm_up"), steps=0))
     return tasks
@@ -1206,6 +1208,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     lanes = None
     close_display = lambda: display.close() if display else None  # noqa: E731
     if not args.plain and Progress.usable():
+        load_dotenv(ROOT)
         cat = module_selection.catalog()
         modules = args.modules if args.modules is not None else module_selection.selected(ROOT, cat)
         developer = True if args.developer else env_flag("DEV")

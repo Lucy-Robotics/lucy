@@ -195,6 +195,7 @@ def test_estimate_steps_follows_the_flags(monkeypatch):
     assert install.estimate_steps("install", False, True, ["core"]) == 5
     assert install.estimate_steps("install", False, False, ["core", "hardware"]) == 6
     assert install.estimate_steps("repair", False, False, ["core"]) == 8
+    assert install.estimate_steps("build-only", False, False, ["core"]) == 4
 
 
 def test_estimate_steps_counts_the_steps_that_open_only_on_some_setups(monkeypatch):
@@ -304,3 +305,18 @@ def test_the_overall_bar_never_goes_past_full():
         lane.log(f"{name} ...")
         lane.run_command(py("print('[9/9] done')"))
     assert ui.display.overall() <= 1.0
+
+
+def test_the_step_total_reads_dev_from_the_env_file(tmp_path, monkeypatch):
+    monkeypatch.delenv("DEV", raising=False)
+    (tmp_path / ".env").write_text("DEV=true\n")
+    monkeypatch.setattr(install, "ROOT", tmp_path)
+    monkeypatch.setattr(install, "run_flow", fake_flow({}))
+    monkeypatch.setattr(install.Progress, "usable", staticmethod(lambda stream=None: True))
+    monkeypatch.setattr(install.Path, "home", staticmethod(lambda: tmp_path))
+    monkeypatch.setattr(install, "confirm_install", install.confirm_install)
+    monkeypatch.setattr(install, "print_prerequisite_report", install.print_prerequisite_report)
+    developers = []
+    monkeypatch.setattr(install, "estimate_steps", lambda mode, skip, developer, modules: developers.append(developer) or 1)
+    assert install.main(["--skip-build", "--modules", "core"]) == 0
+    assert developers == [True]
