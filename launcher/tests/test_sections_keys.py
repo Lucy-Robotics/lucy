@@ -179,5 +179,5 @@ def test_the_loop_ticks_while_a_warning_is_showing(state, clock):
     keys = _toggle_warning_keys(state)
     start = len(keys) - 1
     screen, _ = run(state, keys + [("advance", 0)] + quit(), clock=clock)
-    assert screen.timeouts[start] == -1
+    assert screen.timeouts[start] == tui.IDLE_POLL_MS
     assert screen.timeouts[start + 1] == tui.REDRAW_INTERVAL_MS

@@ -15,6 +15,7 @@ from .choices import is_active, settle_selection
 from .config import get_dev_mode, load_config, save_selection
 from .constants import (
     MIN_TERM_WIDTH,
+    IDLE_POLL_MS,
     REDRAW_INTERVAL_MS,
 )
 from .domain import export_domain_id
@@ -32,7 +33,12 @@ from .row_bar import init_row_bar, lit_row
 from .links import ADD_INTERFACE, ADD_ROBOT, LinkRow, draw_link_row, open_link
 from .instance import claim_domains, other_instance_claims, other_instance_domains
 from .access_urls import access_urls
-from .robot_switch import take_backend_request, take_robot_request, take_stop_request
+from .robot_switch import (
+    take_backend_request,
+    take_restart_request,
+    take_robot_request,
+    take_stop_request,
+)
 from .stack_status import clear_stack_status, write_stack_status
 from .state import (
     LauncherState,
@@ -423,6 +429,9 @@ def _event_loop(stdscr, state, poller, status_msg=None, status_msg_until=0.0):
             if take_stop_request():
                 applier.wait()
                 return "ExitWorkspace", state
+            if take_restart_request():
+                applier.wait()
+                return "RestartWorkspace", state
             switched = take_robot_request(state) or take_backend_request(state)
             if switched:
                 applier.request(state)
@@ -484,7 +493,7 @@ def _event_loop(stdscr, state, poller, status_msg=None, status_msg_until=0.0):
                 stdscr.timeout(REDRAW_INTERVAL_MS)
             else:
                 stdscr.nodelay(0)
-                stdscr.timeout(-1)
+                stdscr.timeout(IDLE_POLL_MS)
             key = stdscr.getch()
             if key == -1 or key == curses.KEY_RESIZE:
                 continue

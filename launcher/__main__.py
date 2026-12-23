@@ -1,6 +1,8 @@
 """Entry point for `python -m launcher`."""
 
 import os
+import shutil
+import subprocess
 import sys
 
 try:
@@ -10,12 +12,17 @@ except ImportError:
 
 from .config import load_config, load_workspace_env
 from .instance import export_instance_env
-from .constants import STATE_FILE, TMUX_SESSION, LAUNCHER_ROOT
+from .constants import STATE_FILE, TMUX_SESSION, LAUNCHER_ROOT, REPO_ROOT
 from .apply import stop_all_packages
 from .process import prune_ros_logs
 from .shell import run_shell_command
 from .state import LauncherState
-from .preflight import claim_launcher_pidfile, guard_single_stack, release_launcher_pidfile
+from .preflight import (
+    FORCE_STOP_ENV,
+    claim_launcher_pidfile,
+    guard_single_stack,
+    release_launcher_pidfile,
+)
 from .tmux import is_in_tmux, needs_tmux_session
 from .tui import main
 
@@ -76,6 +83,11 @@ def run():
 
     release_launcher_pidfile()
 
+    if status == "RestartWorkspace":
+        print("\nRestarting Lucy to load the modules you changed...")
+        stop_all_packages(state)
+        restart()
+
     if status == "ExitWorkspace":
         print("\nStopping all processes and exiting workspace...")
         stop_all_packages(state)
@@ -87,6 +99,19 @@ def run():
         if needs_tmux_session():
             print("Terminating tmux session...")
             run_shell_command(f"tmux kill-session -t {TMUX_SESSION} 2>/dev/null")
+
+
+def restart():
+    os.chdir(REPO_ROOT)
+    env = subprocess.run(
+        [sys.executable, str(REPO_ROOT / "installer" / "module_selection.py"), "env"],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout.strip() or "full"
+    pixi = shutil.which("pixi") or os.path.expanduser("~/.pixi/bin/pixi")
+    os.environ.update({"LUCY_NO_OPEN": "1", FORCE_STOP_ENV: "1"})
+    os.execv(pixi, [pixi, "run", "-e", env, "--", "python", "-m", "launcher", *sys.argv[1:]])
 
 
 if __name__ == "__main__":

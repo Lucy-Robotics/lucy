@@ -3,9 +3,9 @@
 
     lucy                    launch screen (Lucy.py), opens the control panel once ready
                             (lucy --no-open skips that, as LUCY_NO_OPEN=1 in .env does)
-    lucy add <module>       pick modules, then install and build what they need
+    lucy add <module>       pick modules, install and build what they need, then restart a running Lucy
                             (add --plain to install/update/add/remove for plain line-by-line output)
-    lucy remove <module>    unpick modules, then remove what nothing needs any more
+    lucy remove <module>    unpick modules, remove what nothing needs any more, then restart a running Lucy
     lucy install            install and build this clone's selection (also repairs it)
     lucy update             git pull, then lucy install
     lucy build              rebuild what changed (install.py build-only)
@@ -77,7 +77,22 @@ def change_modules(add: list[str], remove: list[str], plain: bool = False) -> in
     for sign, ids in (("+", [m for m in wanted if m not in current]), ("-", [m for m in current if m not in wanted])):
         if ids:
             print(f"  {sign} {', '.join(ids)}")
-    return install_py("--modules", ",".join(new_picks), *plain_flag(plain))
+    rc = install_py("--modules", ",".join(new_picks), *plain_flag(plain))
+    if rc == 0 and restart_running_lucy():
+        print(f"Restarting the running Lucy to {'load' if add else 'drop'} {', '.join(add or remove)}.")
+    return rc
+
+
+def restart_running_lucy() -> bool:
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from launcher.preflight import another_launcher_pid
+    from launcher.robot_switch import request_restart
+
+    if another_launcher_pid() is None:
+        return False
+    request_restart()
+    return True
 
 
 def module_types() -> list[str]:
@@ -122,7 +137,7 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict]:
     sub = parser.add_subparsers(dest="command")
     plain_help = "print every line of output instead of the live progress display"
     for name, verb in (("add", "pick"), ("remove", "unpick")):
-        p = sub.add_parser(name, help=f"{verb} modules (see `lucy list`), then install")
+        p = sub.add_parser(name, help=f"{verb} modules (see `lucy list`), install, then restart a running Lucy")
         p.add_argument("modules", nargs="+", metavar="module")
         p.add_argument("--plain", action="store_true", help=plain_help)
     for name, text in (("install", "install and build this clone's selection"), ("update", "git pull, then install"),

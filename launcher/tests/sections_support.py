@@ -86,6 +86,7 @@ def state(isolated_state, monkeypatch):
     monkeypatch.setattr(tui, "take_robot_request", lambda _s: None)
     monkeypatch.setattr(tui, "take_backend_request", lambda _s: None)
     monkeypatch.setattr(tui, "take_stop_request", lambda: False)
+    monkeypatch.setattr(tui, "take_restart_request", lambda: False)
     return isolated_state
 
 
