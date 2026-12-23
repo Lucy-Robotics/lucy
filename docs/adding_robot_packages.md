@@ -10,12 +10,14 @@ Bringup lists every installed package with a `launch/control.launch.py` and a `d
 
 | File | Purpose |
 |------|---------|
-| `launch/control.launch.py` | Starts the control stack through `lucy_control_supervisor` |
+| `launch/control.launch.py` | Returns `control_launch_description(package, package_root)`, plus what the robot adds |
 | `description/` | Xacro tree and meshes |
 | `config/control.launch.yaml` | `urdf_path`, `base_path` and, for the hardware backend, `bridge` (`linux` or `mcu_bridge`) |
 | `config/robot_definition.yaml` | Boards, actuators, sensors, cameras and firmware: the robot's wiring, without calibration |
 
 Recommended: `gazebo.launch.py`, `joint_preview.launch.py`, `rviz.launch.py`, an RViz config, `worlds/default.sdf`, a xacro smoke test and `docs/DEVELOPER.md`.
+
+`control`, `rviz`, `rviz_standalone` and `joint_preview` each call the function of the same name in `lucy_control_supervisor.robot_launch` (`modules/core/supervisor`). Copy them from `so_arm101_urdf`.
 
 `gazebo.launch.py` only calls `gazebo_launch_description(package, urdf, ros2_control_xacro, entity)` from `lucy_gazebo.launch_description` (`modules/backends/gazebo`). Do **not** list `lucy_gazebo` in the robot's `package.xml`: colcon would then refuse to build the robot without the `gazebo` module.
 

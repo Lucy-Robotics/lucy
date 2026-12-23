@@ -14,44 +14,8 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-# Real robot + RViz. Control stack comes from control.launch.py.
-from launch import LaunchDescription
-from launch.actions import (
-    DeclareLaunchArgument,
-)
-from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
-from launch_ros.actions import Node
-from launch_ros.substitutions import FindPackageShare
+from lucy_control_supervisor.robot_launch import rviz_launch_description
 
 
 def generate_launch_description():
-    use_sim_time_arg = DeclareLaunchArgument(
-        "use_sim_time",
-        default_value="false",
-        description="Use simulation time or real time",
-    )
-
-    use_sim_time = LaunchConfiguration("use_sim_time")
-
-    rviz_config = PathJoinSubstitution(
-        [
-            FindPackageShare("inmoov_urdf"),
-            "config",
-            "inmoov_rviz.rviz",
-        ]
-    )
-    rviz = Node(
-        package="rviz2",
-        executable="rviz2",
-        name="rviz2",
-        output="screen",
-        arguments=["--display-config", rviz_config],
-        parameters=[{"use_sim_time": use_sim_time}],
-    )
-
-    return LaunchDescription(
-        [
-            use_sim_time_arg,
-            rviz,
-        ]
-    )
+    return rviz_launch_description("inmoov_urdf", "inmoov_rviz.rviz")
