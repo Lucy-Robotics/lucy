@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 import launcher
-from launcher import config, instance, process
+from launcher import config, constants, instance, process
 from launcher.state import LauncherState
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -60,6 +60,16 @@ def test_second_instance_gets_its_own_markers_and_gazebo_partition():
     assert env["GZ_PARTITION"] == "lucy_ws_1"
     assert env["LUCY_CONTROL_STATE_FILE"].endswith(".lucy_ws_1")
     assert "lucy_ws_1" in env["LUCY_CLI_READY_FILE"]
+
+
+def test_two_instances_never_share_the_files_the_panel_reads_and_writes():
+    first, second = {}, {}
+    instance.export_instance_env("lucy_ws_1", first)
+    instance.export_instance_env("lucy_ws_2", second)
+    for key in constants.INSTANCE_FILES:
+        assert first[key] != second[key]
+        assert first[key].endswith(".lucy_ws_1")
+        assert key in constants.INSTANCE_ENV_KEYS
 
 
 def test_default_instance_keeps_stock_settings():
