@@ -8,7 +8,7 @@ Developer install, platform notes and launch workflows. Install and the Control 
 |--------|----------|
 | [modules/core/](../modules/core/README.md) | Essential ROS 2 packages: bringup, config pipeline and generator, calibration, supervisor, ros2_control plugin, messages |
 | [modules/backends/hardware/](../modules/backends/hardware/README.md) | Embedded firmware for the hardware backend |
-| [modules/addons/](../modules/addons) | Addons: `video_stream` (camera_ros), `teleop_hand` (hand tracking), [`teleop_leader`](../modules/addons/teleop_leader/ros/README.md) (SO-101 leader arm), `poses`, `sensors`, `random`, `cli` (lucy_cli) |
+| [modules/addons/](../modules/addons) | Addons: `video_stream` (camera_ros), `teleop_hand` (hand tracking), [`teleop_leader`](../modules/addons/teleop_leader/ros/README.md) (SO-101 leader arm), `poses`, `sensors`, `random`, `reset`, `cli` (lucy_cli) |
 | [modules/robots/](../modules/robots) | Robot description packages |
 | [control_panel/](../control_panel/README.md) | Web control panel |
 | [apps/windows/](../apps/windows/README.md) | Lucy.exe, the Windows installer and launcher |

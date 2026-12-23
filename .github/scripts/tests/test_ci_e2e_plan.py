@@ -30,16 +30,16 @@ def test_the_workflows_and_scripts_of_the_e2e_still_run_it():
         assert plan([path], CAT)["run"] is True, path
 
 
-def test_an_addon_is_tested_on_the_so101_with_the_poses_the_panel_e2e_drives():
+def test_an_addon_is_tested_on_the_so101_with_the_addons_the_panel_e2e_drives():
     result = plan(["modules/addons/teleop_hand/panel/MediapipeHandTracker.tsx"], CAT)
-    assert result["modules"] == ["core", "poses", "teleop_hand", "so_arm101_urdf"]
+    assert result["modules"] == ["core", "poses", "reset", "teleop_hand", "so_arm101_urdf"]
     assert result["robots"] == ["so_arm101_urdf"]
     assert result["module_e2e"] == []
 
 
 def test_a_robot_is_tested_on_itself_only():
     result = plan(["modules/robots/inmoov_urdf/urdf/inmoov.urdf.xacro"], CAT)
-    assert result["modules"] == ["core", "poses", "inmoov_urdf"]
+    assert result["modules"] == ["core", "poses", "reset", "inmoov_urdf"]
     assert result["robots"] == ["inmoov_urdf"]
 
 
@@ -69,7 +69,7 @@ def test_gazebo_runs_only_its_own_e2e_declared_in_its_folder():
         "module": "gazebo",
         "runner": "ubuntu-latest",
         "pixi_env": "full",
-        "modules": "core,gazebo,poses,so_arm101_urdf",
+        "modules": "core,gazebo,poses,reset,so_arm101_urdf",
         "script": "modules/backends/gazebo/ci/e2e.sh",
     }
     assert [job["runner"] for job in result["module_e2e"]] == ["ubuntu-latest"]
