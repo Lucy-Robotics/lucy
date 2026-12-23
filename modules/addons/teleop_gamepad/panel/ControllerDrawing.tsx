@@ -23,22 +23,23 @@ const LAYOUTS: Record<Exclude<ControllerId, 'generic'>, PadLayout> = {
     xbox: {
         face: [{ index: 3, x: 182, y: 56 }, { index: 2, x: 168, y: 70 }, { index: 1, x: 196, y: 70 }, { index: 0, x: 182, y: 84 }],
         small: [{ index: 6, x: 104, y: 66 }, { index: 7, x: 136, y: 66 }, { index: 8, x: 120, y: 50 }],
-        shoulders: [{ index: 4, x: 62, y: 22 }, { index: 5, x: 178, y: 22 }],
-        triggers: [{ index: 2, x: 62, y: 8 }, { index: 5, x: 178, y: 8 }],
+        shoulders: [{ index: 4, x: 62, y: 17 }, { index: 5, x: 178, y: 17 }],
+        triggers: [{ index: 2, x: 62, y: 3 }, { index: 5, x: 178, y: 3 }],
         sticks: [{ x: 60, y: 70, axes: [0, 1], press: 9 }, { x: 148, y: 108, axes: [3, 4], press: 10 }],
         dpad: { x: 92, y: 108 },
     },
     playstation: {
         face: [{ index: 2, x: 182, y: 56 }, { index: 3, x: 168, y: 70 }, { index: 1, x: 196, y: 70 }, { index: 0, x: 182, y: 84 }],
         small: [{ index: 8, x: 96, y: 54 }, { index: 9, x: 144, y: 54 }, { index: 10, x: 120, y: 104 }],
-        shoulders: [{ index: 4, x: 62, y: 22 }, { index: 5, x: 178, y: 22 }],
-        triggers: [{ index: 2, x: 62, y: 8 }, { index: 5, x: 178, y: 8 }],
+        shoulders: [{ index: 4, x: 62, y: 17 }, { index: 5, x: 178, y: 17 }],
+        triggers: [{ index: 2, x: 62, y: 3 }, { index: 5, x: 178, y: 3 }],
         sticks: [{ x: 92, y: 108, axes: [0, 1], press: 11 }, { x: 148, y: 108, axes: [3, 4], press: 12 }],
         dpad: { x: 60, y: 70 },
     },
 };
-const BODY = 'M60 32 H180 C214 32 232 58 236 98 C240 134 222 150 204 146 C190 142 182 122 170 114 '
-    + 'H70 C58 122 50 142 36 146 C18 150 0 134 4 98 C8 58 26 32 60 32 Z';
+const BODY = 'M76 36 Q120 30 164 36 C196 38 210 50 217 78 L232 132 C238 154 232 170 216 171 C202 172 194 162 186 150 '
+    + 'C180 140 172 136 160 136 H80 C68 136 60 140 54 150 C46 162 38 172 24 171 C8 170 2 154 8 132 L23 78 C30 50 44 38 76 36 Z';
+const DPAD = 'M-5 -17 H5 V-5 H17 V5 H5 V17 H-5 V5 H-17 V-5 H-5 Z';
 const STICK_RADIUS = 13;
 const STICK_TRAVEL = 8;
 
@@ -54,6 +55,7 @@ export function ControllerDrawing({ profile, joy, width = '100%' }: ControllerDr
     const axis = (index: number) => joy?.axes[index] ?? 0;
     const fill = (on: boolean) => (on ? token.colorPrimary : token.colorFillSecondary);
     const ink = (on: boolean) => (on ? token.colorTextLightSolid : token.colorText);
+    const pulled = (index: number) => (joy ? (1 - axis(index)) / 2 : 0);
     const line = { stroke: token.colorBorder, strokeWidth: 1.5 };
     const label = (index: number) => profile.glyphs[index] ?? buttonName(profile, index);
 
@@ -66,13 +68,13 @@ export function ControllerDrawing({ profile, joy, width = '100%' }: ControllerDr
     ];
 
     return (
-        <svg viewBox="0 0 240 152" width={width} role="img" aria-label={`${profile.name} gamepad`}>
+        <svg viewBox="0 0 240 174" width={width} role="img" aria-label={`${profile.name} gamepad`}>
             <path d={BODY} fill={token.colorBgContainer} {...line} />
             {layout.triggers.map(({ index, x, y }) => (
                 <g key={`t${index}`}>
                     <rect x={x - 18} y={y} width={36} height={10} rx={3} fill={fill(false)} {...line} />
                     {/* Triggers rest at 1 and read -1 fully pressed. */}
-                    <rect x={x - 18} y={y} width={36 * ((1 - axis(index)) / 2)} height={10} rx={3} fill={token.colorPrimary} />
+                    <rect x={x - 18} y={y} width={36 * pulled(index)} height={10} rx={3} fill={token.colorPrimary} />
                 </g>
             ))}
             {layout.shoulders.map(({ index, x, y }) => (
@@ -92,9 +94,10 @@ export function ControllerDrawing({ profile, joy, width = '100%' }: ControllerDr
                     />
                 </g>
             ))}
-            {arms.map(({ on, x, y }, i) => (
-                <rect key={`d${i}`} x={layout.dpad.x + x} y={layout.dpad.y + y} width={10} height={10} fill={fill(on)} {...line} />
-            ))}
+            <g transform={`translate(${layout.dpad.x} ${layout.dpad.y})`}>
+                <path d={DPAD} fill={fill(false)} {...line} />
+                {arms.map(({ on, x, y }, i) => on && <rect key={`d${i}`} x={x} y={y} width={10} height={10} fill={fill(true)} />)}
+            </g>
             {layout.small.map(({ index, x, y }) => (
                 <rect key={`m${index}`} x={x - 6} y={y - 3} width={12} height={6} rx={3} fill={fill(button(index))} {...line} />
             ))}
