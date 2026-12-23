@@ -1,32 +1,30 @@
-use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::{Stream, StreamExt};
-use r2r::builtin_interfaces::msg::Duration as RosDuration;
 use r2r::controller_manager_msgs::srv::ListControllers;
 use r2r::lucy_msgs::srv::{ClientControl, GetMesh};
 use r2r::sensor_msgs::msg::JointState;
 use r2r::std_msgs::msg::{Int32, String as RosString};
-use r2r::trajectory_msgs::msg::{JointTrajectory, JointTrajectoryPoint};
 use r2r::{Client, Node, Publisher, QosProfile};
 use tokio::sync::{mpsc, watch};
 use tokio::time::timeout;
 
-use crate::controllers::{ControllerRoute, LoadedController, positions_for, routes_from};
+use crate::controllers::{ControllerRoute, LoadedController, routes_from};
 use crate::frame::JointFrame;
 use crate::mesh::{self, Mesh, MeshError, MeshRequest};
 use crate::robot::{ControlReply, Request, RobotLink};
 use crate::ros_node::NodeHandle;
+use crate::trajectories::Trajectories;
 
 const SERVICE_TIMEOUT: Duration = Duration::from_secs(2);
 const HEARTBEAT_PERIOD: Duration = Duration::from_secs(1);
 const ROUTE_REFRESH: Duration = Duration::from_secs(2);
 const CONTROL_UNANSWERED: &str = "the client registry did not answer";
+const HOLD_UNCONFIRMED: &str =
+    "the robot's current position could not be sent to its controllers, try again";
 const MESH_TIMEOUT: Duration = Duration::from_secs(30);
 const MESH_UNANSWERED: &str = "/mesh/get did not answer";
-
-type TrajectoryPublisher = Publisher<JointTrajectory>;
 
 pub struct RosLink {
     pub link: RobotLink,
@@ -65,11 +63,16 @@ pub fn start() -> r2r::Result<RosLink> {
         requests.control,
         control,
         goodbye,
+        Trajectories::new(link.clone(), routes.clone(), node.clone()),
     ));
     tokio::spawn(publish_socket_count(link.sockets.subscribe(), socket_count));
     tokio::spawn(serve_meshes(Arc::new(meshes), requests.meshes));
     tokio::spawn(refresh_routes(list, routes_tx));
-    tokio::spawn(forward_targets(link.clone(), routes, node.clone()));
+    tokio::spawn(forward_targets(Trajectories::new(
+        link.clone(),
+        routes,
+        node.clone(),
+    )));
     Ok(RosLink { link, node })
 }
 
@@ -129,6 +132,7 @@ async fn handle_requests(
     mut requests: mpsc::UnboundedReceiver<Request>,
     control: Client<ClientControl::Service>,
     goodbye: Publisher<RosString>,
+    mut trajectories: Trajectories,
 ) {
     while let Some(request) = requests.recv().await {
         match request {
@@ -137,6 +141,14 @@ async fn handle_requests(
                 acquire,
                 reply,
             } => {
+                if acquire && !trajectories.hold_before_control().await {
+                    let active_client = link.active_client.borrow().clone();
+                    let _ = reply.send(ControlReply {
+                        active_client,
+                        refused: HOLD_UNCONFIRMED.into(),
+                    });
+                    continue;
+                }
                 let refused = match call_control(&control, client_id, acquire).await {
                     Some(response) => {
                         link.active_client.send_replace(response.active_client);
@@ -238,54 +250,14 @@ async fn list_routes(list: &Client<ListControllers::Service>) -> Option<Vec<Cont
     })))
 }
 
-async fn forward_targets(
-    link: RobotLink,
-    routes: watch::Receiver<Vec<ControllerRoute>>,
-    node: NodeHandle,
-) {
-    let mut targets = link.targets.subscribe();
-    let mut publishers: HashMap<String, TrajectoryPublisher> = HashMap::new();
+async fn forward_targets(mut trajectories: Trajectories) {
+    let mut targets = trajectories.link.targets.subscribe();
     while targets.changed().await.is_ok() {
-        let Some(frame) = link.active_target(targets.borrow_and_update().as_ref()) else {
-            continue;
-        };
-        let joint_order = link.joint_names.borrow().clone();
-        let routes = routes.borrow().clone();
-        for route in &routes {
-            let Some(positions) = positions_for(route, &joint_order, &frame.joints) else {
-                continue;
-            };
-            if !publishers.contains_key(&route.topic) {
-                let Some(publisher) = create_publisher(&node, &route.topic).await else {
-                    continue;
-                };
-                publishers.insert(route.topic.clone(), publisher);
-            }
-            let _ =
-                publishers[&route.topic].publish(&trajectory(route, positions, frame.duration_ms));
+        let frame = trajectories
+            .link
+            .active_target(targets.borrow_and_update().as_ref());
+        if let Some(frame) = frame {
+            trajectories.publish(&frame).await;
         }
-    }
-}
-
-async fn create_publisher(node: &NodeHandle, topic: &str) -> Option<TrajectoryPublisher> {
-    let topic = topic.to_owned();
-    node.run(move |node| node.create_publisher(&topic, QosProfile::default()))
-        .await?
-        .ok()
-}
-
-fn trajectory(route: &ControllerRoute, positions: Vec<f64>, duration_ms: u16) -> JointTrajectory {
-    let time_from_start = RosDuration {
-        sec: i32::from(duration_ms / 1000),
-        nanosec: u32::from(duration_ms % 1000) * 1_000_000,
-    };
-    JointTrajectory {
-        joint_names: route.joints.clone(),
-        points: vec![JointTrajectoryPoint {
-            positions,
-            time_from_start,
-            ..Default::default()
-        }],
-        ..Default::default()
     }
 }

@@ -30,10 +30,6 @@
         ],
         "service": [
           {
-            "name": "/lucy/control",
-            "type": "lucy_msgs/srv/ClientControl"
-          },
-          {
             "name": "/lucy/get_client_count",
             "type": "lucy_msgs/srv/GetInt"
           },

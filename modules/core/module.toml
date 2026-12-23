@@ -154,10 +154,6 @@ access = "publish"
 control = true
 
 [[api.service]]
-name = "/lucy/control"
-type = "lucy_msgs/srv/ClientControl"
-
-[[api.service]]
 name = "/lucy/get_client_count"
 type = "lucy_msgs/srv/GetInt"
 
