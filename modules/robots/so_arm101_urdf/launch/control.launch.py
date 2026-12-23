@@ -18,11 +18,13 @@ from pathlib import Path
 
 from lucy_control_supervisor.robot_launch import control_launch_description
 
+ROBOT = Path(__file__).resolve().parents[1]
+
 
 def generate_launch_description():
     return control_launch_description(
-        "so_arm101_urdf",
-        Path(__file__).resolve().parents[1],
+        ROBOT.name,
+        ROBOT,
         # Uncalibrated arm: the calibration wizard reads the servos via the bridge.
         bridge_when_uncalibrated=True,
     )

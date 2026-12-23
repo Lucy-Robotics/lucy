@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
+from lucy_config_generator.robot_paths import complete_robot_root
 from lucy_config_generator.robot_paths import robot_description_paths
 from lucy_config_store.seeding import prepare_config_dir
 from lucy_config_store.store import ConfigStore
@@ -36,7 +37,8 @@ def _find_workspace_src(robot_root: Path) -> Path:
 
 def _resolve_paths(robot_package: str, config_dir: str) -> PipelinePaths:
     share_dir = Path(get_package_share_directory(robot_package))
-    robot_root = _infer_robot_source_root(robot_package, share_dir)
+    source_root = _infer_robot_source_root(robot_package, share_dir)
+    robot_root = complete_robot_root(source_root)
 
     cfg_dir = prepare_config_dir(robot_package, robot_root, config_dir)
     urdf_xacro, base_path = robot_description_paths(robot_root)
@@ -46,7 +48,7 @@ def _resolve_paths(robot_package: str, config_dir: str) -> PipelinePaths:
         urdf_xacro=urdf_xacro,
         base_path=base_path,
         robot_root=robot_root,
-        workspace_src=_find_workspace_src(robot_root),
+        workspace_src=_find_workspace_src(source_root),
     )
 
 

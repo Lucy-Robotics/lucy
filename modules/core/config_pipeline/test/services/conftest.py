@@ -27,7 +27,8 @@ def feetech_installed(monkeypatch, tmp_path):
     path = tmp_path / "ament" / actuators.INDEX / "lucy_feetech"
     path.parent.mkdir(parents=True)
     path.write_text(
-        "sts3215: {variants: {12v_345: {min_volts: 6.0}}}", encoding="utf-8"
+        "sts3215: {variants: {12v_345: {min_volts: 6.0}, 7v4_345: {min_volts: 4.5}}}",
+        encoding="utf-8",
     )
     monkeypatch.setenv("AMENT_PREFIX_PATH", str(tmp_path / "ament"))
     actuators.catalogue.cache_clear()

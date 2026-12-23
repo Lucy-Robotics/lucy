@@ -15,6 +15,7 @@ const ROBOT_LABELS: Record<string, string> = {
     marty_urdf: 'Marty',
     robocar_urdf: 'Robocar',
     so_arm101_urdf: 'SO-ARM101',
+    so_arm101_7v4_urdf: 'SO-ARM101 7.4 V',
 };
 
 export const robotLabel = (robotPackage: string): string => ROBOT_LABELS[robotPackage] ?? robotPackage;
@@ -22,6 +23,7 @@ export const robotLabel = (robotPackage: string): string => ROBOT_LABELS[robotPa
 // shortcut: 5 A is the stock SO-101 supply, not the user's; derive it from the hardware the user declares once Lucy has its catalogue of supported hardware.
 const ROBOT_MAX_CURRENT_A: Record<string, number> = {
     so_arm101_urdf: 5,
+    so_arm101_7v4_urdf: 5,
 };
 
 /** Current the robot's supply can give, in A, or null when the robot sets none. */

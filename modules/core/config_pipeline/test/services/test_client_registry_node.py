@@ -210,6 +210,18 @@ class TestServoPower:
 
         assert _control(node, "cp_1", True).active_client == "cp_1"
 
+    @pytest.mark.parametrize(
+        ("model", "granted"), [("12v_345", False), ("7v4_345", True)]
+    )
+    def test_a_5v_supply_powers_only_the_7v4_servos(
+        self, node, feetech_installed, model, granted
+    ):
+        node._read_active_config = lambda: MODELS_ON_J0_J1.replace("12v_345", model)
+        node._reload_min_volts()
+        _supply(node, 5.3, 5.4, 5.4)
+
+        assert _control(node, "cp_1", True).success is granted
+
     def test_threshold_comes_from_each_joints_motor(self, powered_node):
         node = powered_node
         _supply(node, 6.1, 6.0, 0.0)

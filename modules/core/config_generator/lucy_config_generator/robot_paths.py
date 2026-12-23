@@ -10,10 +10,31 @@ from pathlib import Path
 
 import yaml
 
+from .ament_prefixes import ament_prefixes
+
 # Historical InMoov/Thais layout used when control.launch.yaml is absent.
 _DEFAULT_URDF_REL = "description/urdf/robot.urdf.xacro"
 _DEFAULT_BASE_REL = "description"
 STOCK_LIMITS_REL = "config/hardware/urdf_limits_stock.yaml"
+OVERRIDE_REL = "config/robot_override.yaml"
+
+
+def override_file(robot_root: Path) -> Path:
+    return robot_root / OVERRIDE_REL
+
+
+def installed_package_root(package: str) -> Path:
+    for prefix in ament_prefixes():
+        root = prefix / "share" / package
+        if root.is_dir():
+            return root
+    raise LookupError(f"{package} is not installed: run `pixi run build`")
+
+
+def complete_robot_root(robot_root: Path) -> Path:
+    if override_file(robot_root).is_file():
+        return installed_package_root(robot_root.name)
+    return robot_root
 
 
 def load_robot_launch_defaults(robot_root: Path) -> dict[str, str]:

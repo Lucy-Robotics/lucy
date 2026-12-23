@@ -7,6 +7,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
+from lucy_config_generator.robot_paths import complete_robot_root
 
 
 def infer_robot_source_root(robot_package: str, share_dir: Path) -> Path:
@@ -24,4 +25,4 @@ def infer_robot_source_root(robot_package: str, share_dir: Path) -> Path:
 
 def resolve_robot_root(robot_package: str) -> Path:
     share_dir = Path(get_package_share_directory(robot_package))
-    return infer_robot_source_root(robot_package, share_dir)
+    return complete_robot_root(infer_robot_source_root(robot_package, share_dir))

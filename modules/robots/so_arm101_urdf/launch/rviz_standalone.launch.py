@@ -14,8 +14,12 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+from pathlib import Path
+
 from lucy_control_supervisor.robot_launch import rviz_standalone_launch_description
+
+ROBOT = Path(__file__).resolve().parents[1]
 
 
 def generate_launch_description():
-    return rviz_standalone_launch_description("so_arm101_urdf", "so_arm101_rviz.rviz")
+    return rviz_standalone_launch_description(ROBOT.name, "so_arm101_rviz.rviz")

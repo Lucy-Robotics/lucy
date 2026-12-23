@@ -80,6 +80,7 @@ from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 from lucy_config_generator.data_dir import resolve_config_dir
 from lucy_config_generator.ensure import ensure_generated
+from lucy_config_generator.robot_paths import complete_robot_root
 from lucy_config_generator.robot_paths import robot_description_paths
 from lucy_config_generator.sim_meshes import ensure_sim_meshes
 from lucy_config_generator.stack_inputs import StackInputs
@@ -155,8 +156,10 @@ def _default_robot_package():
 
 
 def _robot_root(robot_package: str) -> Path:
-    return _infer_robot_source_root(
-        robot_package, get_package_share_directory(robot_package)
+    return complete_robot_root(
+        _infer_robot_source_root(
+            robot_package, get_package_share_directory(robot_package)
+        )
     )
 
 

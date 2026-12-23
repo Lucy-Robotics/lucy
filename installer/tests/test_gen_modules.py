@@ -273,6 +273,10 @@ def test_a_robot_requires_with_hardware_the_bridge_and_board_firmwares_of_its_co
                               (ROOT.parent / "modules/core/supervisor/lucy_control_supervisor/bridges.py").read_text()))
     for robot in (m["id"] for m in catalog["modules"] if m["module_type"] == "robot"):
         config = ROOT.parent / "modules" / "robots" / robot / "config"
+        override = config / "robot_override.yaml"
+        if override.is_file():
+            extended = re.search(r"^extends:\s*(\w+)", override.read_text(), re.M).group(1)
+            config = config.parents[1] / extended / "config"
         bridge = re.search(r"^bridge:\s*(\w+)", (config / "control.launch.yaml").read_text(), re.M)
         needed = {owner[bridges[bridge.group(1).lower()]]} if bridge else set()
         for yaml in config.rglob("*.yaml"):

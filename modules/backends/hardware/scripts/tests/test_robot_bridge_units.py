@@ -20,8 +20,15 @@ def bridge_units(robot: Path) -> dict:
     }
 
 
+def extended_robot(robot: Path) -> Path:
+    override = robot / "config" / "robot_override.yaml"
+    if not override.is_file():
+        return robot
+    return robot.parent / yaml.safe_load(override.read_text(encoding="utf-8"))["extends"]
+
+
 def definition_boards(robot: Path) -> set[str]:
-    path = robot / "config" / "robot_definition.yaml"
+    path = extended_robot(robot) / "config" / "robot_definition.yaml"
     return set(yaml.safe_load(path.read_text(encoding="utf-8")).get("boards") or {})
 
 
@@ -62,3 +69,11 @@ def test_the_robot_target_requires_every_bridge(robot):
                     seen.add(key)
                     pending.append(key)
     assert {f"{UNIT_PREFIX}{board}@" for board in bridge_units(robot)} <= seen
+
+
+@pytest.mark.parametrize("robot", ROBOTS_WITH_UNITS, ids=lambda robot: robot.name)
+def test_a_variant_cannot_run_beside_the_robot_it_extends(robot):
+    def claims(package: Path) -> dict:
+        return {board: spec["resources"]["exclusive"] for board, spec in bridge_units(package).items()}
+
+    assert claims(robot) == claims(extended_robot(robot))

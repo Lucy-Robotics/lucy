@@ -98,6 +98,25 @@ generate_config --help
 
 or use Control Panel **VALIDATE → ACTIVATE → RELOAD** with the new robot selected.
 
+### 3.3.1 Variant of an existing robot
+
+A robot that differs from another one by a few values does not copy it. Its package holds `package.xml`, `CMakeLists.txt`, `module.toml` and
+`config/robot_override.yaml`, like [so_arm101_7v4_urdf](../modules/robots/so_arm101_7v4_urdf):
+
+```yaml
+extends: so_arm101_urdf
+actuators:
+  "*":                # every actuator, or an actuator id
+    model: sts3215/7v4_345
+```
+
+- The build merges it with the definition of the extended robot. It only changes existing keys: an unknown key or actuator id fails the build.
+- A variant has no `robot_definition.yaml` of its own: the build writes it.
+- `config`, `description`, `launch` and `worlds` come from the extended robot; a file at the same path in the variant replaces its own.
+- Run `pixi run build` after a change in either package.
+- `module.toml` requires the extended robot, and declares its own units with the same `exclusive` board.
+- Calibration is kept per robot package. When only `model` differs, a calibrated preset can be copied from one to the other.
+
 ### 3.4 Launch files
 
 Copy them from `so_arm101_urdf` and replace the package name, the entry xacro, the RViz config and the Gazebo entity name. `control.launch.py` forwards `urdf_path`, `base_path`, `controllers_yaml`, `use_mock_hardware` and `ros2_control_file` to `lucy_control_supervisor`.

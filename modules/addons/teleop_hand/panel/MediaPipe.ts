@@ -21,7 +21,7 @@ export enum ControlMode {
 }
 
 /** Robot packages driven by a single gripper joint; every other package uses per-finger tracking. */
-const CLAW_ROBOT_PACKAGES: ReadonlySet<string> = new Set(["so_arm101_urdf"]);
+const CLAW_ROBOT_PACKAGES: ReadonlySet<string> = new Set(["so_arm101_urdf", "so_arm101_7v4_urdf"]);
 
 export const DEFAULT_CONTROL_MODE: ControlMode = ControlMode.Fingers;
 

@@ -878,6 +878,30 @@
       "path": "modules/robots/robocar_urdf"
     },
     {
+      "id": "so_arm101_7v4_urdf",
+      "name": "so_arm101_7v4_urdf",
+      "description": "SO-ARM101 6-DOF arm with 7.4 V servos.",
+      "module_type": "robot",
+      "requires": [
+        "core",
+        "so_arm101_urdf"
+      ],
+      "when": {
+        "hardware": [
+          "host"
+        ]
+      },
+      "default": false,
+      "packages": [
+        "so_arm101_7v4_urdf"
+      ],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {},
+      "path": "modules/robots/so_arm101_7v4_urdf"
+    },
+    {
       "id": "so_arm101_urdf",
       "name": "so_arm101_urdf",
       "description": "SO-ARM101 6-DOF arm.",
@@ -993,6 +1017,7 @@
       "inmoov_i2_urdf",
       "inmoov_urdf",
       "robocar_urdf",
+      "so_arm101_7v4_urdf",
       "so_arm101_urdf"
     ]
   }

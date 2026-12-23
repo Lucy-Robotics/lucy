@@ -1,0 +1,4 @@
+extends: so_arm101_urdf
+actuators:
+  "*":
+    model: sts3215/7v4_345

@@ -24,6 +24,7 @@ from typing import Sequence
 
 from lucy_config_generator.data_dir import resolve_config_dir
 from lucy_config_generator.generated_files import generated_files
+from lucy_config_generator.robot_paths import complete_robot_root
 from lucy_config_generator.robot_paths import load_robot_launch_defaults
 from lucy_config_generator.schema import derive_ros2_node_name
 import yaml
@@ -99,8 +100,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("robot_root", type=Path)
     parser.add_argument("board_id")
     args = parser.parse_args(argv)
-    robot_root = args.robot_root.resolve()
     try:
+        robot_root = complete_robot_root(args.robot_root.resolve())
         bridge = declared_bridge(robot_root)
         command = [
             bridge_executable(bridge),

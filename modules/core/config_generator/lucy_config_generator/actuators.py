@@ -5,11 +5,12 @@
 from __future__ import annotations
 
 from functools import cache
-import os
 from pathlib import Path
 from typing import Any
 
 import yaml
+
+from .ament_prefixes import ament_prefixes
 
 INDEX = Path("share", "ament_index", "resource_index", "lucy_actuators")
 
@@ -17,11 +18,8 @@ INDEX = Path("share", "ament_index", "resource_index", "lucy_actuators")
 @cache
 def catalogue() -> dict[str, Any]:
     """Every actuator family the installed drivers describe."""
-    prefixes = [
-        p for p in os.environ.get("AMENT_PREFIX_PATH", "").split(os.pathsep) if p
-    ]
     families: dict[str, Any] = {}
-    for prefix in reversed(prefixes):
+    for prefix in reversed(ament_prefixes()):
         for path in sorted(Path(prefix, INDEX).glob("*")):
             families |= yaml.safe_load(path.read_text(encoding="utf-8"))
     return families

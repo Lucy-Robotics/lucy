@@ -12,6 +12,7 @@ from typing import Sequence
 
 from .data_dir import resolve_config_dir
 from .ensure import ensure_generated
+from .robot_paths import complete_robot_root
 from .robot_urdf import write_robot_urdf
 from .stack_inputs import StackInputs
 
@@ -22,6 +23,7 @@ CONTROLLERS_YAML = "controllers.yaml"
 
 def write_backend_stack(robot_root: Path, backend: str, run_dir: Path) -> None:
     robot_package = robot_root.name
+    robot_root = complete_robot_root(robot_root)
     inputs = StackInputs.generated(
         ensure_generated(resolve_config_dir(robot_package), robot_root, robot_package)
     )

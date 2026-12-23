@@ -14,10 +14,14 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+from pathlib import Path
+
 from lucy_gazebo.launch_description import gazebo_launch_description
+
+ROBOT = Path(__file__).resolve().parents[1]
 
 
 def generate_launch_description():
     return gazebo_launch_description(
-        "so_arm101_urdf", "robot.urdf.xacro", "so_arm101_ros2_control.xacro", "so_arm101"
+        ROBOT.name, "robot.urdf.xacro", "so_arm101_ros2_control.xacro", "so_arm101"
     )
