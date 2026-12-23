@@ -147,6 +147,7 @@ try {
         if (!resetButton) await loadPose('at rest');
     }
     if (resetButton) {
+        assert.equal(document.querySelector('.command-rail button'), resetButton, 'Reset is the first button of the rail');
         await act(async () => resetButton.click());
         assert.ok(await waitFor(() => near(rotationDegrees(), 0)), 'reset brings the joint back to rest');
     }

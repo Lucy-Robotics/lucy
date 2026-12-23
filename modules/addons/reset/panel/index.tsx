@@ -11,6 +11,7 @@ import { CONTROL_OFF_HINT } from '@panel/Components/ControlPage/ReadOnlyHint.tsx
 function useWindow({ isSending, joints, loadPose }: ControlPage) {
     return {
         group: 'pose' as const,
+        first: true,
         movesJoints: true,
         railItem: {
             key: 'reset',
