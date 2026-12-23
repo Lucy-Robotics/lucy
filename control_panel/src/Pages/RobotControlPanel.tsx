@@ -14,7 +14,7 @@ import React, {
 import { FollowerCalibrationBadge } from '../features/hardwareConfiguration/calibration/FollowerCalibrationBadge.tsx';
 import { armUnreachable, controlUnavailableReason } from '../features/hardwareConfiguration/calibration/calibrationGate.ts';
 import { useCalibrationIdentity } from '../features/hardwareConfiguration/calibration/useFollowerArm.ts';
-import { Typography, Space, Button, Alert, Spin, Grid, message } from 'antd';
+import { Typography, Space, Button, Alert, Spin, Grid, Tooltip, message } from 'antd';
 import { ExtensionsIcon } from '../Components/ExtensionsIcon.tsx';
 
 import { JointStateHandler } from "../Services/ros/handlers/JointState.handler";
@@ -196,7 +196,10 @@ export const RobotControlPanel: React.FC = () => {
         () => ControlModeHandler.getInstance().blockedReason
     );
     const calibrationIdentity = useCalibrationIdentity();
-    const unavailableReason = controlUnavailableReason(blockedReason, calibrationIdentity);
+    const stackNotReady = stackStatus && (stackStatus.status !== 'running' || !stackStatus.ready)
+        ? `Lucy is not ready (${stackStatus.label || stackStatus.status})`
+        : '';
+    const unavailableReason = stackNotReady || controlUnavailableReason(blockedReason, calibrationIdentity);
     const hudBlockedReason = serverRobotPackage && armUnreachable(calibrationIdentity) ? '' : blockedReason;
     const motorOverheat = useMotorOverheatGuard(isConnected, isSending, controllerConfigsFromActive);
     const trippedJointsRef = useRef(motorOverheat.trippedJoints);
@@ -204,6 +207,7 @@ export const RobotControlPanel: React.FC = () => {
     const isSendingRef = useRef(false);
     const cancelPendingTakeControlRef = useRef<() => void>(() => { });
     const [isTakingControl, setIsTakingControl] = useState(false);
+    const [controlError, setControlError] = useState('');
     const [showControlTakenModal, setShowControlTakenModal] = useState(false);
     const retakeCountRef = useRef(0);
     const [controllerToPreempt, setControllerToPreempt] = useState('');
@@ -381,6 +385,7 @@ export const RobotControlPanel: React.FC = () => {
             if (isSendingRef.current && controllerId === '' && handler.blockedReason !== '') {
                 warnControlReleased(handler.blockedReason);
             }
+            if (controllerId === handler.clientId) setControlError('');
             setActiveControllerId(controllerId);
             setIsTakingControl(false);
         });
@@ -388,9 +393,9 @@ export const RobotControlPanel: React.FC = () => {
 
     useEffect(() => ControlModeHandler.getInstance().onControlRefused((reason) => {
         setIsTakingControl(false);
-        message.warning(reason.includes('calibration')
-            ? 'Take control refused: the follower needs calibration (Robot Configuration → Calibrate).'
-            : `Take control refused: ${reason}`);
+        setControlError(reason.includes('calibration')
+            ? 'the follower needs calibration (Robot Configuration → Calibrate)'
+            : reason);
     }), []);
 
     useEffect(() => ControlModeHandler.getInstance().onBlockedChanged((reason) => {
@@ -402,7 +407,10 @@ export const RobotControlPanel: React.FC = () => {
 
     useEffect(() => {
         if (!isTakingControl) return;
-        const timer = setTimeout(() => setIsTakingControl(false), TAKE_CONTROL_TIMEOUT_MS);
+        const timer = setTimeout(() => {
+            setIsTakingControl(false);
+            setControlError(`Lucy did not answer within ${TAKE_CONTROL_TIMEOUT_MS / 1000} s`);
+        }, TAKE_CONTROL_TIMEOUT_MS);
         return () => clearTimeout(timer);
     }, [isTakingControl]);
 
@@ -477,6 +485,7 @@ export const RobotControlPanel: React.FC = () => {
         setShowControlTakenModal(false);
         setShowConfirmTakeControlModal(false);
         cancelPendingTakeControlRef.current();
+        setControlError('');
         setIsTakingControl(shouldControl);
         if (shouldControl) {
             cancelPendingTakeControlRef.current = takeControlFromCurrentPose(() => jointsRef.current.map((joint) => ({
@@ -737,8 +746,17 @@ export const RobotControlPanel: React.FC = () => {
         />
     );
 
+    const controlReason = isSending ? '' : controlError || stackNotReady;
+    const controlProblem = controlReason.charAt(0).toUpperCase() + controlReason.slice(1);
     const hudAlerts = (
         <>
+            {controlProblem !== '' && (
+                <Tooltip title={controlProblem}>
+                    <div className="chamfer-box control-error" role="alert">
+                        {controlProblem}
+                    </div>
+                </Tooltip>
+            )}
             {hudBlockedReason !== '' && (
                 <div className="chamfer-box no-servo-power" role="alert">
                     {hudBlockedReason.charAt(0).toUpperCase() + hudBlockedReason.slice(1)}

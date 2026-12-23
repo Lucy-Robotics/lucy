@@ -185,15 +185,22 @@ export class ControlModeHandler {
   }
 
   private callControl(acquire: boolean) {
+    const refuse = (reason: string) => {
+      if (acquire) this.controlRefusedCallbacks.forEach((cb) => cb(reason));
+    };
     const stream = RobotStream.getInstance();
     if (stream.isOpen) {
       void stream.requestControl(acquire).then((reply) => {
-        if (acquire && reply?.refused) this.controlRefusedCallbacks.forEach((cb) => cb(reply.refused));
+        if (!reply) refuse('the connection to Lucy closed before it answered');
+        else if (reply.refused) refuse(reply.refused);
       });
       return;
     }
     const ros = RosService.getInstance().rosConnection;
-    if (!ros) return;
+    if (!ros) {
+      refuse('not connected to Lucy');
+      return;
+    }
     const service = new ROSLIB.Service({
       ros,
       name: CONTROL_SERVICE,
@@ -204,11 +211,9 @@ export class ControlModeHandler {
       new ROSLIB.ServiceRequest({ client_id: CLIENT_ID, acquire }),
       (response: unknown) => {
         const { success, message: reason } = response as { success?: boolean; message?: string };
-        if (acquire && success === false) {
-          this.controlRefusedCallbacks.forEach((cb) => cb(reason ?? 'unknown reason'));
-        }
+        if (success === false) refuse(reason || 'unknown reason');
       },
-      () => { },
+      (error: string) => refuse(error || 'the control service failed'),
     );
   }
 

@@ -1617,7 +1617,8 @@ h6 {
   margin-left: auto;
 }
 
-.no-servo-power {
+.no-servo-power,
+.control-error {
   --frame: var(--color-status-error);
   --fill: color-mix(in srgb, var(--color-status-error) 14%, var(--color-surface-1));
   padding: 8px 14px;
@@ -1626,6 +1627,19 @@ h6 {
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 1px;
+}
+
+.control-error {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+  .control-error {
+    white-space: normal;
+  }
 }
 
 .power-draw-warning {
