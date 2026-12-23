@@ -21,7 +21,13 @@ from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from ament_index_python.packages import PackageNotFoundError
+from launch.actions import (
+    DeclareLaunchArgument,
+    IncludeLaunchDescription,
+    LogInfo,
+    OpaqueFunction,
+)
 from launch.conditions import IfCondition
 from launch_ros.actions import Node
 from launch.launch_description_sources import PythonLaunchDescriptionSource
@@ -44,6 +50,24 @@ def _load_launch_defaults(package_root: Path) -> dict[str, str]:
     if missing:
         raise RuntimeError(f"Missing keys in {config_path}: {missing}")
     return {key: str(data[key]).strip() for key in required}
+
+
+def _oak_camera(context, package_root: Path):
+    if LaunchConfiguration("use_mock_hardware").perform(context) == "true":
+        return []
+    try:
+        get_package_share_directory("depthai_ros_driver")
+        oak_share = get_package_share_directory("lucy_oak_camera")
+    except PackageNotFoundError as missing:
+        return [LogInfo(msg=f"robocar: the OAK camera stays off, {missing}")]
+    return [
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(f"{oak_share}/launch/oak.launch.py"),
+            launch_arguments={
+                "params_file": str(package_root / "config" / "oak.yaml")
+            }.items(),
+        )
+    ]
 
 
 def generate_launch_description():
@@ -130,6 +154,7 @@ def generate_launch_description():
                     str(package_root / "launch" / "webcam.launch.py")
                 ),
             ),
+            OpaqueFunction(function=_oak_camera, args=[package_root]),
             Node(
                 package=_PKG_NAME,
                 executable="robocar_emulator.py",

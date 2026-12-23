@@ -251,6 +251,10 @@ ros-jazzy-nav2-smac-planner = "*"
 ros-jazzy-nav2-regulated-pure-pursuit-controller = "*"
 ros-jazzy-slam-toolbox = "*"
 
+# --- oak_camera (modules/addons/oak_camera/module.toml) ---
+[feature.oak_camera.target.linux.dependencies]
+ros-jazzy-depthai-ros-driver = ">=2.12.2,<3"
+
 # --- ros_gui (modules/addons/ros_gui/module.toml) ---
 [feature.ros_gui.dependencies]
 ros-jazzy-rviz2 = "*"
@@ -287,6 +291,6 @@ ros-jazzy-joy = "*"
 [environments]
 minimal = { features = ["core", "cli", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 default = { features = ["core", "hardware", "cli", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
-full = { features = ["core", "gazebo", "hardware", "cli", "navigation", "ros_gui", "teleop_gamepad", "video_stream", "robocar_urdf", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
+full = { features = ["core", "gazebo", "hardware", "cli", "navigation", "oak_camera", "ros_gui", "teleop_gamepad", "video_stream", "robocar_urdf", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 minimal-e2e = { features = ["core", "cli", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 # <<< generated
