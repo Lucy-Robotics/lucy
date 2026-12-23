@@ -61,7 +61,10 @@ impl Calls {
         timeout_s: Option<f64>,
     ) {
         let started = self.start_call(&service, &srv_type, args).await;
-        let journaled = !matches!(service.as_str(), rosapi::NODES | rosapi::PUBLISHERS);
+        let journaled = !matches!(
+            service.as_str(),
+            rosapi::NODES | rosapi::PUBLISHERS | rosapi::TOPICS_FOR_TYPE
+        );
         if journaled {
             let error = started.as_ref().err().map_or("", String::as_str);
             self.journal.record(&self.caller, "call", &service, error);
