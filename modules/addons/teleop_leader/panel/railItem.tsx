@@ -70,6 +70,7 @@ export function leaderIssues(status: LeaderStatus | null): LeaderIssue[] {
 export interface PoseStore {
     get(): Record<string, number> | null;
     set(pose: Record<string, number>): void;
+    clear(): void;
     subscribe(listener: (pose: Record<string, number>) => void): () => void;
 }
 
@@ -81,6 +82,9 @@ export function createPoseStore(): PoseStore {
         set(pose) {
             latest = pose;
             listeners.forEach((listener) => listener(pose));
+        },
+        clear() {
+            latest = null;
         },
         subscribe(listener) {
             listeners.add(listener);

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import { useRobotModel } from '@panel/hooks/useRobotModel.ts';
@@ -22,6 +22,7 @@ function LeaderRobot({ store, serial, device }: { store: PoseStore; serial?: str
     const focusColor = useThemeColors3D().accent;
     const invalidate = useThree((state) => state.invalidate);
     const leader = useArmLook(loading ? null : robot, 'leader');
+    const [posedModel, setPosedModel] = useState<object | null>(null);
     useEffect(() => {
         if (!leader) return;
         const { model, triggerJoint } = leader;
@@ -41,19 +42,22 @@ function LeaderRobot({ store, serial, device }: { store: PoseStore; serial?: str
                 }
             }
             invalidate();
+            setPosedModel(model);
         };
         const latest = store.get();
         if (latest) show(latest);
         return store.subscribe(show);
     }, [leader, store, invalidate]);
     return leader && (
-        <RobotFKModel
-            robot={leader.model}
-            jointAngles={NO_ANGLES}
-            focusColor={focusColor}
-            partsClickable={false}
-            arm={serial ? { serial, port: device ?? '' } : null}
-        />
+        <group visible={posedModel === leader.model}>
+            <RobotFKModel
+                robot={leader.model}
+                jointAngles={NO_ANGLES}
+                focusColor={focusColor}
+                partsClickable={false}
+                arm={serial ? { serial, port: device ?? '' } : null}
+            />
+        </group>
     );
 }
 

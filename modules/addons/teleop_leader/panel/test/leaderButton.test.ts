@@ -1,7 +1,7 @@
 import '@panel-test/react-harness.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { followBlocker, NOT_RUNNING_HINT, railItem } from '../railItem.tsx';
+import { createPoseStore, followBlocker, NOT_RUNNING_HINT, railItem } from '../railItem.tsx';
 
 const status = (over = {}) => ({
     enabled: true, device: '/dev/x', calibrated: true, reading: true, problem: false, message: 'reading', ...over,
@@ -32,4 +32,11 @@ test('the title lists what is wrong with the leader', async () => {
     assert.deepEqual(leaderIssues(status({ calibrated: false })).map((i) => i.text), ['Calibrate leader']);
     assert.deepEqual(leaderIssues(status()), []);
     assert.deepEqual(leaderIssues(null).map((i) => i.text), ['Leader node not running']);
+});
+
+test('a leader read again starts without its old pose', () => {
+    const store = createPoseStore();
+    store.set({ Pitch: -1.9 });
+    store.clear();
+    assert.equal(store.get(), null);
 });
