@@ -37,7 +37,7 @@
     },
     {
       "id": "robot_so_arm101",
-      "name": "SO-ARM101",
+      "name": "SO-ARM101 12 V",
       "description": "(robot_package:=so_arm101_urdf)",
       "type": "modifier",
       "dependencies": ["core"],

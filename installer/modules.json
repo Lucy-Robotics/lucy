@@ -904,7 +904,7 @@
     {
       "id": "so_arm101_urdf",
       "name": "so_arm101_urdf",
-      "description": "SO-ARM101 6-DOF arm.",
+      "description": "SO-ARM101 6-DOF arm with 12 V servos.",
       "module_type": "robot",
       "requires": [
         "core"

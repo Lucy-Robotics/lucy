@@ -14,7 +14,7 @@ const command = () => codes()[1]?.firstChild?.textContent ?? null;
 
 test('every supported robot has a box, ticked when installed', async () => {
     const view = await render(React.createElement(ManageModulesModal, { ...robotModules(ROBOTS), onClose: () => {} }));
-    const ticked = ['InMoov i2', 'InMoov', 'SO-ARM101'].map((label) => box(label).querySelector('input')!.checked);
+    const ticked = ['InMoov i2', 'InMoov', 'SO-ARM101 12 V'].map((label) => box(label).querySelector('input')!.checked);
     assert.deepEqual(ticked, [false, true, true]);
     assert.equal(command(), null);
     await view.unmount();
@@ -23,7 +23,7 @@ test('every supported robot has a box, ticked when installed', async () => {
 test('ticking and unticking shows the lucy command to run', async () => {
     const view = await render(React.createElement(ManageModulesModal, { ...robotModules(ROBOTS), onClose: () => {} }));
     await act(async () => box('InMoov i2').click());
-    await act(async () => box('SO-ARM101').click());
+    await act(async () => box('SO-ARM101 12 V').click());
     assert.equal(command(), 'lucy add inmoov_i2_urdf\nlucy remove so_arm101_urdf');
     assert.match(document.body.textContent!, /Run this in your terminal\./);
     assert.doesNotMatch(document.body.textContent!, /restart/i);

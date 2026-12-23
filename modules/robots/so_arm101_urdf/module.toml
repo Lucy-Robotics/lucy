@@ -1,4 +1,4 @@
-summary = "SO-ARM101 6-DOF arm."
+summary = "SO-ARM101 6-DOF arm with 12 V servos."
 
 [when.hardware]
 requires = ["host"]
@@ -22,7 +22,7 @@ exclusive = ["board:linux_so_arm"]
 
 [units."robot@"]
 type = "target"
-description = "Real SO-ARM101: hardware stack and its host firmware"
+description = "Real 12 V SO-ARM101: hardware stack and its host firmware"
 requires = ["hardware.robot@%i", "so_arm101_urdf.bridge_linux_so_arm@%i"]
 # A crashed lucyd must not restart a robot that may move: the operator relaunches it.
 relaunch = false
