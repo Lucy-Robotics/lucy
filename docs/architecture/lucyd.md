@@ -38,7 +38,7 @@ A unit is named `<module>.<name>`, for example `core.api`.
 
 | Field | Meaning |
 |-------|---------|
-| `type` | `service` (long-running process), `oneshot` (active once it exits 0) or `target` (groups units, no process) |
+| `type` | `service` (long-running process), `oneshot` (active once it exits 0), `target` (groups units, no process) or `timer` (starts another unit on a schedule, no process) |
 | `exec` | Command line, a list of strings |
 | `requires` | Hard dependencies: started with the unit; when one fails or stops, the unit stops |
 | `wants` | Soft dependencies: started with the unit, their failure is tolerated |
@@ -48,6 +48,7 @@ A unit is named `<module>.<name>`, for example `core.api`.
 | `stop_timeout` | Seconds between the terminate signal and the kill (default 10) |
 | `ready` | `{ tcp = <port> }` or `{ exec = [...] }`, plus `timeout` (default 30 s): the service stays `activating` until the probe passes |
 | `description` | Shown by the clients |
+| `unit`, `on_active_sec`, `on_unit_active_sec`, `on_unit_inactive_sec` | Timers only, see below |
 
 A name ending in `@` is a **template**. Starting `core.rsp@so_arm101_urdf` instantiates it with
 `%i = so_arm101_urdf`, and `%i` carries over into its dependencies.
@@ -61,12 +62,47 @@ A name ending in `@` is a **template**. Starting `core.rsp@so_arm101_urdf` insta
 | `%t` | Runtime folder, `.lucy/run` |
 | `%%` | A literal `%` |
 
+## Timers
+
+A `timer` unit starts another unit later, and again and again. It is started and stopped like any
+unit, and is `active` while it is armed. Starting it does not start its `unit`.
+
+```toml
+[units.refresh]
+type = "oneshot"
+exec = ["%w/scripts/refresh.sh"]
+
+[units.refresh-timer]
+type = "timer"
+unit = "core.refresh"
+on_active_sec = 30
+on_unit_active_sec = 600
+```
+
+| Key | The unit starts... |
+|-----|--------------------|
+| `on_active_sec` | this many seconds after the timer became active |
+| `on_unit_active_sec` | this many seconds after `unit` last became active |
+| `on_unit_inactive_sec` | this many seconds after `unit` last went down, cleanly or not |
+
+At least one of the three is required. When several apply at start, the earliest wins. Afterwards a change of `unit` matching a key
+replaces the pending trigger. `on_unit_*` also count from the state `unit` is in when the
+timer starts. Repeats take at least 0.1 s.
+
+When the timer elapses, a unit that is down is started, and a `oneshot` that already ran is restarted
+(it stays `active` once done). A unit that is running or changing state is left alone and tried again
+after `on_unit_active_sec`, or `on_unit_inactive_sec` when only that one is set. A `unit` that fails
+to start does not arm `on_unit_active_sec` again: use `on_unit_inactive_sec` for a retry.
+A timer cannot start itself or another timer. `get` shows the delays and the time left.
+The timer's log, in `get`, says each time it started its unit or skipped it.
+
 `lucyd check` (`pixi run lucyd-check`) validates every manifest: unknown keys and references,
 bad specifiers, dependency or ordering cycles.
 
 ## Unit states
 
 **UML State machine (one unit)** - `fsm.rs`, a pure function from (state, event) to (state, actions).
+A `target` and a `timer` only use `Inactive`, `Active` and `Failed`.
 
 ```mermaid
 stateDiagram-v2

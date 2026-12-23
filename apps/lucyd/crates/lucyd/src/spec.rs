@@ -44,6 +44,10 @@ pub struct UnitSpec {
     pub restart_sec: Option<f64>,
     pub stop_timeout: Option<f64>,
     pub ready: Option<ReadySpec>,
+    pub unit: Option<String>,
+    pub on_active_sec: Option<f64>,
+    pub on_unit_active_sec: Option<f64>,
+    pub on_unit_inactive_sec: Option<f64>,
 }
 
 #[derive(Deserialize, Debug, Default)]

@@ -46,10 +46,18 @@ pub enum Event {
     Ready,
     ReadyTimeout,
     Exited(Exit),
-    Stop { failure: Option<String> },
+    Stop {
+        failure: Option<String>,
+    },
     StopTimeout,
     RestartTimer,
     DependencyFailed(String),
+    /// A timer's delay elapsed.
+    Elapsed,
+    /// The unit a timer starts became active.
+    TargetActive,
+    /// The unit a timer starts went down, cleanly or not.
+    TargetInactive,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,6 +68,11 @@ pub enum Action {
     ArmStopTimer,
     Kill,
     ArmRestartTimer,
+    ArmInitial,
+    ArmAfterActive,
+    ArmAfterInactive,
+    Disarm,
+    Fire,
 }
 
 impl State {
@@ -102,6 +115,9 @@ pub fn transition(state: &State, profile: &Profile, event: Event) -> (State, Vec
     if profile.kind == UnitKind::Target {
         return target_transition(state, event);
     }
+    if profile.kind == UnitKind::Timer {
+        return timer_transition(state, event);
+    }
     let oneshot = profile.kind == UnitKind::Oneshot;
     match (state, event) {
         (State::Inactive | State::Failed { .. } | State::AutoRestart, Event::Start) => {
@@ -143,6 +159,21 @@ fn target_transition(state: &State, event: Event) -> (State, Vec<Action>) {
         (State::Active | State::Failed { .. }, Event::Stop { failure }) => {
             (settled(failure), vec![])
         }
+        (current, _) => (current.clone(), vec![]),
+    }
+}
+
+fn timer_transition(state: &State, event: Event) -> (State, Vec<Action>) {
+    match (state, event) {
+        (State::Inactive | State::Failed { .. }, Event::Start) => {
+            (State::Active, vec![Action::ArmInitial])
+        }
+        (State::Active | State::Failed { .. }, Event::Stop { failure }) => {
+            (settled(failure), vec![Action::Disarm])
+        }
+        (State::Active, Event::Elapsed) => (State::Active, vec![Action::Fire]),
+        (State::Active, Event::TargetActive) => (State::Active, vec![Action::ArmAfterActive]),
+        (State::Active, Event::TargetInactive) => (State::Active, vec![Action::ArmAfterInactive]),
         (current, _) => (current.clone(), vec![]),
     }
 }
@@ -369,6 +400,41 @@ mod tests {
     }
 
     #[test]
+    fn timer_arms_on_start_and_fires_when_it_elapses() {
+        let timer = profile(UnitKind::Timer);
+        let (state, actions) = transition(&State::Inactive, &timer, Event::Start);
+        assert_eq!(
+            (state.clone(), actions),
+            (State::Active, vec![Action::ArmInitial])
+        );
+        assert_eq!(
+            transition(&state, &timer, Event::Elapsed),
+            (State::Active, vec![Action::Fire])
+        );
+        assert_eq!(
+            transition(&state, &timer, Event::TargetActive),
+            (State::Active, vec![Action::ArmAfterActive])
+        );
+        assert_eq!(
+            transition(&state, &timer, Event::TargetInactive),
+            (State::Active, vec![Action::ArmAfterInactive])
+        );
+    }
+
+    #[test]
+    fn stopped_timer_disarms_and_ignores_the_target() {
+        let timer = profile(UnitKind::Timer);
+        let (state, actions) = transition(&State::Active, &timer, Event::Stop { failure: None });
+        assert_eq!(
+            (state.clone(), actions),
+            (State::Inactive, vec![Action::Disarm])
+        );
+        for event in [Event::Elapsed, Event::TargetActive, Event::TargetInactive] {
+            assert_eq!(transition(&state, &timer, event), (State::Inactive, vec![]));
+        }
+    }
+
+    #[test]
     fn failed_unit_can_start_again() {
         let failed = State::Failed { reason: "x".into() };
         assert_eq!(
@@ -380,7 +446,7 @@ mod tests {
     #[test]
     fn dependency_failure_marks_a_down_unit_failed_only() {
         let failure = || Event::DependencyFailed("dependency core.a failed".into());
-        for kind in [UnitKind::Service, UnitKind::Target] {
+        for kind in [UnitKind::Service, UnitKind::Target, UnitKind::Timer] {
             let (state, actions) = transition(&State::Inactive, &profile(kind), failure());
             assert_eq!(state.reason(), Some("dependency core.a failed"));
             assert!(actions.is_empty());

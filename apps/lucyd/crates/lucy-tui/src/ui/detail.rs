@@ -75,6 +75,14 @@ fn detail_lines(detail: &UnitDetail, height: usize) -> Vec<Line<'static>> {
         "reason",
         detail.reason.as_deref().unwrap_or_default(),
     );
+    if let Some(timer) = &detail.timer {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis() as u64);
+        for (label, value) in timer.fields(now) {
+            field(&mut lines, label, &value);
+        }
+    }
     let deps = &detail.dependencies;
     for (label, names) in [
         ("requires", &deps.requires),
