@@ -18,7 +18,7 @@ from .constants import (
     IDLE_POLL_MS,
     REDRAW_INTERVAL_MS,
 )
-from .domain import export_domain_id
+from .domain import export_domain_id, taken_domains
 from .preflight import _truthy
 from .domain_field import DOMAIN_ROW, domain_step, domain_warning, draw_domain_row
 from .sections import (
@@ -371,7 +371,7 @@ def main(stdscr):
     settle_selection(state)
     claims = other_instance_claims()
     saved_domain = state.domain_id
-    state.avoid_domains(set(claims))
+    state.avoid_domains(set(claims) | taken_domains())
     export_domain_id(state.domain_id)
     claim_domains(state.claimed_domains())
     status_msg = autostart(state, get_dev_mode())

@@ -221,9 +221,24 @@ def test_quitting_hands_the_terminal_back_with_the_message(monkeypatch):
     assert "Leaving it alone" in calls[0][-1]
 
 
-def test_only_x_stops_the_leftover_stack(monkeypatch):
-    from launcher import preflight
+def test_y_starts_a_new_lucy_beside_the_leftover_stack():
+    started = []
+    proceed, stopped, _ = _guard(processes=PROCS, answer="y", beside=started.append)
+    assert (proceed, stopped) == (False, False)
+    assert started == [PROCS]
 
-    for answer, stops in (("x", True), ("X", True), ("n", False), ("", False), ("y", False)):
-        monkeypatch.setattr("builtins.input", lambda _q, a=answer: a)
-        assert preflight._ask("?") is stops
+
+def test_x_stops_the_leftover_stack_and_n_quits():
+    assert _guard(processes=PROCS, answer="x")[:2] == (True, True)
+    assert _guard(processes=PROCS, answer="n")[:2] == (False, False)
+
+
+def test_the_new_lucy_avoids_the_domains_of_the_leftover_stack(monkeypatch):
+    from launcher import preflight
+    from launcher.domain import taken_domains
+
+    envs = {4242: {"ROS_DOMAIN_ID": "1"}, 4243: {}}
+    monkeypatch.setattr(preflight, "read_proc_environ", lambda pid: envs[pid])
+    assert preflight.leftover_domains(PROCS) == [1]
+    monkeypatch.setenv("LUCY_TAKEN_DOMAINS", "1,x,3")
+    assert taken_domains() == {1, 3}

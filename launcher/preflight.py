@@ -20,7 +20,9 @@ import subprocess
 import sys
 import time
 
-from .constants import LAUNCHER_PIDFILE, TMUX_SESSION
+from .constants import LAUNCHER_PIDFILE, REPO_ROOT, TMUX_SESSION
+from .domain import parse_domain_id
+from .platform import read_proc_environ
 from .instance import _pid_alive, claim_domains, read_pidfile
 from .process import (
     _iter_processes,
@@ -130,14 +132,13 @@ def running_stack_windows():
     return sorted(w for w in live if w in package_ids)
 
 
-def leave_terminal(message: str) -> None:
-    """Hand the terminal back with the message instead of leaving it on a dead tmux window."""
+def leave_terminal(message: str, then: str = "") -> None:
+    """Hand the terminal back with the message, then `then`, instead of leaving it on a dead tmux window."""
     print(message, file=sys.stderr)
-    if os.environ.get("TMUX"):
-        subprocess.run(
-            ["tmux", "detach-client", "-s", f"={TMUX_SESSION}", "-E", f"printf '%s\\n' {shlex.quote(message)}"],
-            check=False,
-        )
+    if not os.environ.get("TMUX"):
+        return
+    command = f"printf '%s\\n' {shlex.quote(message)}" + (f" && {then}" if then else "")
+    subprocess.run(["tmux", "detach-client", "-s", f"={TMUX_SESSION}", "-E", command], check=False)
 
 
 def describe_running_stack(processes, windows) -> str:
@@ -178,9 +179,34 @@ def stop_running_stack(windows=None) -> bool:
 
 def _ask(question: str) -> bool:
     try:
-        return input(question).strip().lower() == "x"
+        return input(question).strip().lower()
     except (EOFError, KeyboardInterrupt):
-        return False
+        return "n"
+
+
+def leftover_domains(processes):
+    """ROS domains the leftover stack runs in, read from its processes."""
+    domains = {parse_domain_id(read_proc_environ(pid).get("ROS_DOMAIN_ID", "")) for pid, _ in processes}
+    return sorted(d for d in domains if d is not None)
+
+
+def free_session():
+    """The first lucy_ws_<n> tmux does not know yet."""
+    for n in range(101):
+        session = f"lucy_ws_{n}"
+        if subprocess.run(["tmux", "has-session", "-t", f"={session}"], capture_output=True, check=False).returncode:
+            return session
+    return "lucy_ws_101"
+
+
+def start_beside(processes):
+    """Leave the leftover stack running and start a new Lucy beside it, on another domain."""
+    session = free_session()
+    taken = ",".join(map(str, leftover_domains(processes)))
+    leave_terminal(
+        f"Starting a new Lucy beside it in {session}.",
+        then=f"cd {shlex.quote(str(REPO_ROOT))} && env LUCY_TMUX_SESSION={session} LUCY_TAKEN_DOMAINS={taken} ./launch_lucy.sh",
+    )
 
 
 def guard_single_stack(
@@ -190,6 +216,7 @@ def guard_single_stack(
     find_windows=running_stack_windows,
     stop=stop_running_stack,
     ask=_ask,
+    beside=start_beside,
     is_interactive=None,
     out=None,
 ) -> bool:
@@ -233,7 +260,11 @@ def guard_single_stack(
         return False
 
     if is_interactive and not _truthy(FORCE_STOP_ENV):
-        if not ask("X to stop it and continue, N to quit [x/N] "):
+        answer = ask("Y to start beside it on another ROS domain, X to stop it and continue, N to quit [y/x/N] ")
+        if answer == "y":
+            beside(processes)
+            return False
+        if answer is not True and answer != "x":
             print(
                 "Leaving it alone; start the Control Center again to adopt it.",
                 file=out,
