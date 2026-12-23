@@ -115,6 +115,7 @@ jobs:
         with:
           pixi-version: v0.86.0
           cache: ${{ matrix.pixi_platform != 'win-64' && !contains(fromJSON('["schedule","workflow_dispatch"]'), github.event_name) }}
+          cache-write: ${{ github.ref == 'refs/heads/dev' }}
           run-install: ${{ matrix.pixi_platform != 'win-64' }}
           environments: ${{ matrix.pixi_platform != 'win-64' && 'full' || '' }}
           post-cleanup: false

@@ -135,6 +135,7 @@ jobs:
         with:
           pixi-version: v0.86.0
           cache: true
+          cache-write: ${{ github.ref == 'refs/heads/dev' }}
           locked: true
           environments: full
       # colcon builds the Rust firmwares, so the toolchain goes first (as install.py does).
@@ -184,6 +185,7 @@ jobs:
         with:
           pixi-version: v0.86.0
           cache: true
+          cache-write: ${{ github.ref == 'refs/heads/dev' }}
           locked: true
           environments: default
       - run: pixi run -e default workspace-test
@@ -484,6 +486,23 @@ jobs:
       - run: cargo fmt -- --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
+
+  # Only dev writes the Pixi caches, pull requests read them: a copy per pull request overflows GitHub's 10 GB.
+  # No other job of a push installs minimal-e2e, the environment of the pull requests' E2E.
+  pixi-cache:
+    name: Pixi cache of the minimal E2E
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: v0.86.0
+          cache: true
+          cache-write: ${{ github.ref == 'refs/heads/dev' }}
+          locked: true
+          environments: minimal-e2e
 
   ci-ok:
     name: ci-ok
