@@ -310,11 +310,11 @@ class TestArmAnswering:
 
         assert _control(node, "cp_1", True).active_client == "cp_1"
 
-    def test_states_without_link_lost_leave_control_alone(self, node):
+    def test_states_without_link_lost_count_as_answering(self, node):
         _report(node, [12.0], [1.0])
         _supply(node, 12.0)
 
-        assert node._blocked_reason == ARM_NOT_ANSWERING
+        assert node._blocked_reason == ""
 
     def test_not_answering_wins_over_no_power(self, powered_node):
         _report(powered_node, [0.0, 0.0], [1.0, 1.0])
@@ -337,21 +337,9 @@ class TestArmAnswering:
         assert published == [ARM_NOT_ANSWERING, ""]
 
 
-def _listens_to_dynamic_joint_states(node):
-    return any(s.topic_name == DYNAMIC_JOINT_STATES_TOPIC for s in node.subscriptions)
-
-
-def test_reads_the_dynamic_joint_states_stream_whatever_the_backend(node):
-    assert _listens_to_dynamic_joint_states(node)
-
-
-def test_simulated_joint_states_without_link_or_voltage_never_block(node):
+def _simulated(node):
     from control_msgs.msg import DynamicJointState
     from control_msgs.msg import InterfaceValue
-
-    published = []
-    node._blocked_pub.publish = lambda msg: published.append(msg.data)
-    node._active_client = "panel"
 
     node._on_dynamic_joint_states(
         DynamicJointState(
@@ -363,6 +351,43 @@ def test_simulated_joint_states_without_link_or_voltage_never_block(node):
             ],
         )
     )
+
+
+@pytest.mark.parametrize(
+    ("volts", "link_lost", "hardware_reason"),
+    [
+        pytest.param(12.0, 1.0, ARM_NOT_ANSWERING, id="link lost"),
+        pytest.param(0.0, 0.0, NO_SERVO_POWER, id="power off"),
+        pytest.param(0.0, 1.0, ARM_NOT_ANSWERING, id="link lost and power off"),
+    ],
+)
+def test_switching_to_a_simulated_backend_unblocks_control(
+    powered_node, volts, link_lost, hardware_reason
+):
+    published = []
+    powered_node._blocked_pub.publish = lambda msg: published.append(msg.data)
+
+    _report(powered_node, [volts], [link_lost])
+    _simulated(powered_node)
+
+    assert published == [hardware_reason, ""]
+    assert _control(powered_node, "cp_1", True).active_client == "cp_1"
+
+
+def _listens_to_dynamic_joint_states(node):
+    return any(s.topic_name == DYNAMIC_JOINT_STATES_TOPIC for s in node.subscriptions)
+
+
+def test_reads_the_dynamic_joint_states_stream_whatever_the_backend(node):
+    assert _listens_to_dynamic_joint_states(node)
+
+
+def test_simulated_joint_states_without_link_or_voltage_never_block(node):
+    published = []
+    node._blocked_pub.publish = lambda msg: published.append(msg.data)
+    node._active_client = "panel"
+
+    _simulated(node)
 
     assert published == []
     assert node._active_client == "panel"
