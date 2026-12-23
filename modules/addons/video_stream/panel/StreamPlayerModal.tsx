@@ -66,7 +66,7 @@ export function StreamPlayerModal({
     const selectedSource = sources.find((s) => s.id === selectedSourceId) ?? null;
     const activeSource = selectedSource && isAvailable(selectedSource)
         ? selectedSource
-        : liveSources[0] ?? selectedSource ?? sources[0] ?? null;
+        : liveSources[0] ?? null;
     const frameSize = useCameraFrameSize(activeSource?.topic);
 
     const handleStreamSourceChange = (value: string) => {
@@ -168,7 +168,7 @@ export function StreamPlayerModal({
                         padding: 12,
                     }}
                 >
-                    NO CAMERA IN THE ACTIVE HARDWARE CONFIGURATION
+                    {sources.length > 0 ? 'NO CAMERA' : 'NO CAMERA IN THE ACTIVE HARDWARE CONFIGURATION'}
                 </div>
             )}
         </FloatingViewerModal>

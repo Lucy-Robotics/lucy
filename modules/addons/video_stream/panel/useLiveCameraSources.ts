@@ -16,7 +16,7 @@ const COMPRESSED_IMAGE = 'sensor_msgs/msg/CompressedImage';
 export interface LiveCameraSources {
     /** The cameras of the active hardware config, then the undeclared image streams that publish. */
     sources: StreamSource[];
-    /** Cameras whose topic currently has a publisher. */
+    /** Declared cameras whose topic currently has a publisher: the only ones shown without the user choosing. */
     liveSources: StreamSource[];
     /** Topics with a live publisher, or `null` while availability is unknown. */
     availableTopics: Set<string> | null;
@@ -39,14 +39,12 @@ export function useLiveCameraSources(): LiveCameraSources {
 
     return useMemo(() => {
         const sources = [...declared, ...undeclared.filter((s) => availableTopics?.has(s.topic))];
-        const liveSources = availableTopics === null
-            ? sources
-            : sources.filter((s) => availableTopics.has(s.topic));
+        const isLive = (s: StreamSource) => availableTopics === null || availableTopics.has(s.topic);
         return {
             sources,
-            liveSources,
+            liveSources: declared.filter(isLive),
             availableTopics,
-            hasLiveCamera: liveSources.length > 0,
+            hasLiveCamera: sources.some(isLive),
         };
     }, [declared, undeclared, availableTopics]);
 }
