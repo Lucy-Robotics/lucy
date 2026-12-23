@@ -13,6 +13,7 @@ const ROBOT_LABELS: Record<string, string> = {
     inmoov_urdf: 'InMoov',
     inmoov_i2_urdf: 'InMoov i2',
     marty_urdf: 'Marty',
+    robocar_urdf: 'Robocar',
     so_arm101_urdf: 'SO-ARM101',
 };
 

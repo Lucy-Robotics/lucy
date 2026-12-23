@@ -276,9 +276,13 @@ py-opencv = "*"
 [feature.video_stream.target.linux.dependencies]
 gstreamer = "*"
 
+# --- robocar_urdf (modules/robots/robocar_urdf/module.toml) ---
+[feature.robocar_urdf.dependencies]
+ros-jazzy-joy = "*"
+
 [environments]
 minimal = { features = ["core", "cli", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 default = { features = ["core", "hardware", "cli", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
-full = { features = ["core", "gazebo", "hardware", "cli", "ros_gui", "teleop_gamepad", "video_stream", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
+full = { features = ["core", "gazebo", "hardware", "cli", "ros_gui", "teleop_gamepad", "video_stream", "robocar_urdf", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 minimal-e2e = { features = ["core", "cli", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 # <<< generated

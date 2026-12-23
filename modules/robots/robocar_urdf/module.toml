@@ -1,0 +1,17 @@
+requires = ["teleop_gamepad", "video_stream"]
+
+[pixi.dependencies]
+ros-jazzy-joy = "*"
+
+[when.hardware]
+requires = ["host"]
+
+[[api.topic]]
+name = "/odom"
+type = "nav_msgs/msg/Odometry"
+access = "subscribe"
+
+[[api.topic]]
+name = "/battery"
+type = "sensor_msgs/msg/BatteryState"
+access = "subscribe"

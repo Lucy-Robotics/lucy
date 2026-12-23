@@ -1,0 +1,22 @@
+# Traxxas Slash 4x4 robocar definition. The VESC drives the car outside Lucy,
+# so no boards and no actuators are declared here.
+
+version: 1
+robot_name: robocar
+generated_files:
+  ros2_control_xacro: robocar_ros2_control.xacro
+
+sensors: []
+
+firmware:
+  source_dir: backends/hardware
+  build_dir: build/firmware
+
+controller_manager:
+  update_rate: 100
+
+boards: {}
+actuators: []
+
+panel_components:
+  - type: wheel_drive

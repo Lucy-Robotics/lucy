@@ -1840,6 +1840,11 @@ h6 {
   outline-offset: 2px;
 }
 
+.viewer-camera-btn:focus-visible {
+  outline: none;
+  border-color: var(--color-highlight) !important;
+}
+
 .ant-btn:focus-visible,
 .nav-item-btn:focus-visible,
 .tui-toggle-button:focus-visible,
