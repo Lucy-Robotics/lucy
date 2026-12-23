@@ -60,14 +60,6 @@ else
     echo -e "${RED}❌ Not found${NC}"
 fi
 
-# Check camera stream controller
-echo -n "  Camera Stream Controller: "
-if ros2 node list 2>/dev/null | grep -q "camera_stream_controller"; then
-    echo -e "${GREEN}✅ Active${NC}"
-else
-    echo -e "${RED}❌ Not found${NC}"
-fi
-
 # Check the Universal API
 echo -n "  Universal API:           "
 if ros2 node list 2>/dev/null | grep -q "lucy_api"; then

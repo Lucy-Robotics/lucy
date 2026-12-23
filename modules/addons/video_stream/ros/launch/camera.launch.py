@@ -84,14 +84,6 @@ def generate_launch_description():
         ],
     )
 
-    # Camera stream controller node
-    camera_controller_node = Node(
-        package="camera_ros",
-        executable="camera_stream_controller.py",
-        name="camera_stream_controller",
-        output="screen",
-    )
-
     return LaunchDescription(
         [
             fps_arg,
@@ -106,6 +98,5 @@ def generate_launch_description():
                 "service-based streaming control"
             ),
             camera_node,
-            camera_controller_node,
         ]
     )
