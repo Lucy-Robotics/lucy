@@ -196,6 +196,5 @@ fn choice_row(app: &App, row: &Row, line: &mut Writer) {
     let is_panel = matches!(row, Row::Unit(unit) if unit.name == PANEL_UNIT);
     if is_panel && status == Some(Status::Running) {
         line.push(&format!(" ({})", app.page_url(Page::Panel)), CYAN);
-        line.push(" O to open", DIM);
     }
 }
