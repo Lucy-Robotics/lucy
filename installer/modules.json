@@ -200,7 +200,8 @@
             "access": "publish"
           }
         ]
-      }
+      },
+      "path": "modules/core"
     },
     {
       "id": "gazebo",
@@ -224,7 +225,8 @@
           "linux-arm"
         ]
       },
-      "api": {}
+      "api": {},
+      "path": "modules/backends/gazebo"
     },
     {
       "id": "hardware",
@@ -242,7 +244,8 @@
       "panel": false,
       "pixi_feature": true,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/backends/hardware"
     },
     {
       "id": "arduino_mega",
@@ -262,7 +265,8 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/backends/hardware/firmwares/arduino_mega"
     },
     {
       "id": "host",
@@ -282,7 +286,8 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/backends/hardware/firmwares/host"
     },
     {
       "id": "mcu_bridge",
@@ -302,7 +307,8 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/backends/hardware/firmwares/mcu_bridge"
     },
     {
       "id": "rp2040",
@@ -325,7 +331,8 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/backends/hardware/firmwares/rp2040"
     },
     {
       "id": "feetech",
@@ -345,7 +352,8 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/backends/hardware/drivers/feetech"
     },
     {
       "id": "pwm",
@@ -362,7 +370,8 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/backends/hardware/drivers/pwm"
     },
     {
       "id": "pwm-servo",
@@ -380,7 +389,8 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/backends/hardware/drivers/pwm-servo"
     },
     {
       "id": "serial",
@@ -397,7 +407,8 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/backends/hardware/drivers/serial"
     },
     {
       "id": "cli",
@@ -415,7 +426,8 @@
       "panel": false,
       "pixi_feature": true,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/addons/cli"
     },
     {
       "id": "device_camera",
@@ -434,7 +446,8 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/addons/device_camera"
     },
     {
       "id": "navigation",
@@ -453,7 +466,8 @@
       "panel": false,
       "pixi_feature": true,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/addons/navigation"
     },
     {
       "id": "oak_camera",
@@ -472,7 +486,8 @@
       "panel": false,
       "pixi_feature": true,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/addons/oak_camera"
     },
     {
       "id": "poses",
@@ -488,7 +503,8 @@
       "panel": true,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/addons/poses"
     },
     {
       "id": "random",
@@ -504,7 +520,8 @@
       "panel": true,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/addons/random"
     },
     {
       "id": "reset",
@@ -520,7 +537,8 @@
       "panel": true,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/addons/reset"
     },
     {
       "id": "ros_gui",
@@ -536,7 +554,8 @@
       "panel": false,
       "pixi_feature": true,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/addons/ros_gui"
     },
     {
       "id": "sensors",
@@ -561,7 +580,8 @@
             "access": "subscribe"
           }
         ]
-      }
+      },
+      "path": "modules/addons/sensors"
     },
     {
       "id": "teleop_gamepad",
@@ -610,7 +630,8 @@
             "access": "publish"
           }
         ]
-      }
+      },
+      "path": "modules/addons/teleop_gamepad"
     },
     {
       "id": "teleop_hand",
@@ -626,7 +647,8 @@
       "panel": true,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/addons/teleop_hand"
     },
     {
       "id": "teleop_leader",
@@ -665,7 +687,8 @@
             "access": "subscribe"
           }
         ]
-      }
+      },
+      "path": "modules/addons/teleop_leader"
     },
     {
       "id": "video_stream",
@@ -711,7 +734,8 @@
             "access": "subscribe"
           }
         ]
-      }
+      },
+      "path": "modules/addons/video_stream"
     },
     {
       "id": "inmoov_i2_urdf",
@@ -733,7 +757,8 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/robots/inmoov_i2_urdf"
     },
     {
       "id": "inmoov_urdf",
@@ -755,7 +780,8 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/robots/inmoov_urdf"
     },
     {
       "id": "robocar_urdf",
@@ -794,7 +820,8 @@
             "access": "subscribe"
           }
         ]
-      }
+      },
+      "path": "modules/robots/robocar_urdf"
     },
     {
       "id": "so_arm101_urdf",
@@ -816,7 +843,8 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/robots/so_arm101_urdf"
     }
   ],
   "environments": [

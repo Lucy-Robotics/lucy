@@ -202,6 +202,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/linux-64/readline-8.3-hd6e31c0_1.conda
       - conda: https://prefix.dev/conda-forge/linux-64/rhash-1.4.6-hb03c661_2.conda
       - conda: https://prefix.dev/conda-forge/linux-64/ruby-3.4.2-he7af4c9_0.conda
+      - conda: https://prefix.dev/conda-forge/linux-64/rust-1.100.1-h7b7a376_0.conda
       - conda: https://prefix.dev/conda-forge/linux-64/sdformat14-14.8.0-h0e42f66_4.conda
       - conda: https://prefix.dev/conda-forge/linux-64/sdformat14-python-14.8.0-py314h90fcfa6_4.conda
       - conda: https://prefix.dev/conda-forge/linux-64/spdlog-1.17.0-hb6aa676_2.conda
@@ -310,6 +311,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/noarch/python_abi-3.14-9_cp314.conda
       - conda: https://prefix.dev/conda-forge/noarch/rosdistro-1.0.1-pyhd8ed1ab_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/rospkg-1.6.1-pyhd8ed1ab_0.conda
+      - conda: https://prefix.dev/conda-forge/noarch/rust-std-x86_64-unknown-linux-gnu-1.100.1-h480d76f_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/setuptools-79.0.1-pyhff2d567_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/six-1.17.0-pyhe01879c_1.conda
       - conda: https://prefix.dev/conda-forge/noarch/snowballstemmer-3.1.1-pyhd8ed1ab_0.conda
@@ -323,6 +325,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-backward-ros-1.0.8-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-forward-command-controller-4.43.1-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-joint-state-broadcaster-4.43.1-hb0f4dca_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-joint-state-publisher-2.4.3-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-joint-trajectory-controller-4.43.1-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-rclpy-7.1.13-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-robot-state-publisher-3.3.4-hb0f4dca_31.conda
@@ -415,6 +418,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-iceoryx-posh-2.95.8-py314h02e3bbf_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-joint-limits-4.50.0-np2py314hc0fd5b4_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-joint-state-broadcaster-4.43.1-np2py314h53a0733_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-joint-state-publisher-2.4.3-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-joint-trajectory-controller-4.43.1-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-kdl-parser-2.11.0-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-launch-3.4.13-np2py314h53a0733_31.conda
@@ -715,6 +719,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/linux-aarch64/readline-8.3-ha7194a6_1.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/rhash-1.4.6-he30d5cf_2.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/ruby-3.4.2-hf77cb2b_0.conda
+      - conda: https://prefix.dev/conda-forge/linux-aarch64/rust-1.100.1-h14c0543_0.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/sdformat14-14.8.0-h3d42a98_4.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/sdformat14-python-14.8.0-py314h0fea152_4.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/spdlog-1.17.0-hb3fff47_2.conda
@@ -823,6 +828,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/noarch/python_abi-3.14-9_cp314.conda
       - conda: https://prefix.dev/conda-forge/noarch/rosdistro-1.0.1-pyhd8ed1ab_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/rospkg-1.6.1-pyhd8ed1ab_0.conda
+      - conda: https://prefix.dev/conda-forge/noarch/rust-std-aarch64-unknown-linux-gnu-1.100.1-hb0489cc_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/setuptools-79.0.1-pyhff2d567_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/six-1.17.0-pyhe01879c_1.conda
       - conda: https://prefix.dev/conda-forge/noarch/snowballstemmer-3.1.1-pyhd8ed1ab_0.conda
@@ -836,6 +842,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-backward-ros-1.0.8-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-forward-command-controller-4.43.1-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-joint-state-broadcaster-4.43.1-he8cfe8b_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-joint-state-publisher-2.4.3-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-joint-trajectory-controller-4.43.1-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-rclpy-7.1.13-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-robot-state-publisher-3.3.4-he8cfe8b_31.conda
@@ -928,6 +935,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-iceoryx-posh-2.95.8-py314he64b795_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-joint-limits-4.50.0-np2py314h852d94c_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-joint-state-broadcaster-4.43.1-np2py314h36e155a_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-joint-state-publisher-2.4.3-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-joint-trajectory-controller-4.43.1-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-kdl-parser-2.11.0-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-launch-3.4.13-np2py314h36e155a_31.conda
@@ -1142,6 +1150,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/noarch/python_abi-3.14-9_cp314.conda
       - conda: https://prefix.dev/conda-forge/noarch/rosdistro-1.1.0-pyhd8ed1ab_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/rospkg-1.6.3-pyh5ded981_0.conda
+      - conda: https://prefix.dev/conda-forge/noarch/rust-std-x86_64-apple-darwin-1.100.1-h9cb622b_1.conda
       - conda: https://prefix.dev/conda-forge/noarch/setuptools-79.0.1-pyhff2d567_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/snowballstemmer-3.1.1-pyhd8ed1ab_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/tomli-2.5.0-pyh5ded981_0.conda
@@ -1303,6 +1312,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/osx-64/readline-8.3-h000c2f7_1.conda
       - conda: https://prefix.dev/conda-forge/osx-64/rhash-1.4.6-ha1e9b39_2.conda
       - conda: https://prefix.dev/conda-forge/osx-64/ruby-4.0.9-h3245a69_1.conda
+      - conda: https://prefix.dev/conda-forge/osx-64/rust-1.100.1-h0a167cc_1.conda
       - conda: https://prefix.dev/conda-forge/osx-64/sdformat14-14.8.0-h2b809cb_4.conda
       - conda: https://prefix.dev/conda-forge/osx-64/sdformat14-python-14.8.0-py314hcbe3d67_4.conda
       - conda: https://prefix.dev/conda-forge/osx-64/sigtool-codesign-0.1.3-h8c25ef7_1.conda
@@ -1319,6 +1329,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-backward-ros-1.0.8-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-forward-command-controller-4.43.1-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-joint-state-broadcaster-4.43.1-h0dc7051_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-joint-state-publisher-2.4.3-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-joint-trajectory-controller-4.43.1-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-rclpy-7.1.13-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-rmw-cyclonedds-cpp-2.2.4-h0dc7051_31.conda
@@ -1412,6 +1423,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-iceoryx-posh-2.95.8-py314h7e31d64_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-joint-limits-4.50.0-np2py314hac8392c_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-joint-state-broadcaster-4.43.1-np2py314h811b0f3_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-joint-state-publisher-2.4.3-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-joint-trajectory-controller-4.43.1-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-kdl-parser-2.11.0-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-launch-3.4.13-np2py314h811b0f3_31.conda
@@ -1626,6 +1638,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/noarch/python_abi-3.14-9_cp314.conda
       - conda: https://prefix.dev/conda-forge/noarch/rosdistro-1.1.0-pyhd8ed1ab_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/rospkg-1.6.3-pyh5ded981_0.conda
+      - conda: https://prefix.dev/conda-forge/noarch/rust-std-aarch64-apple-darwin-1.100.1-h4899003_1.conda
       - conda: https://prefix.dev/conda-forge/noarch/setuptools-79.0.1-pyhff2d567_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/snowballstemmer-3.1.1-pyhd8ed1ab_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/tomli-2.5.0-pyh5ded981_0.conda
@@ -1787,6 +1800,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/osx-arm64/readline-8.3-h8b90a29_1.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/rhash-1.4.6-h84a0fba_2.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/ruby-3.4.2-he7d92ad_0.conda
+      - conda: https://prefix.dev/conda-forge/osx-arm64/rust-1.100.1-hdba5ebf_1.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/sdformat14-14.8.0-h0fecff0_4.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/sdformat14-python-14.8.0-py314h39add56_4.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/sigtool-codesign-0.1.3-h98dc951_1.conda
@@ -1803,6 +1817,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-backward-ros-1.0.8-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-forward-command-controller-4.43.1-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-joint-state-broadcaster-4.43.1-h60d57d3_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-joint-state-publisher-2.4.3-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-joint-trajectory-controller-4.43.1-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-rclpy-7.1.13-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-rmw-cyclonedds-cpp-2.2.4-h60d57d3_31.conda
@@ -1896,6 +1911,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-iceoryx-posh-2.95.8-py314hfdee681_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-joint-limits-4.50.0-np2py314h0ad1e9b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-joint-state-broadcaster-4.43.1-np2py314h40712d6_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-joint-state-publisher-2.4.3-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-joint-trajectory-controller-4.43.1-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-kdl-parser-2.11.0-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-launch-3.4.13-np2py314h40712d6_31.conda
@@ -2102,6 +2118,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/noarch/python_abi-3.14-9_cp314.conda
       - conda: https://prefix.dev/conda-forge/noarch/rosdistro-1.0.1-pyhd8ed1ab_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/rospkg-1.6.1-pyhd8ed1ab_0.conda
+      - conda: https://prefix.dev/conda-forge/noarch/rust-std-x86_64-pc-windows-msvc-1.100.1-h5a2a77e_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/setuptools-79.0.1-pyhff2d567_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/six-1.17.0-pyhe01879c_1.conda
       - conda: https://prefix.dev/conda-forge/noarch/snowballstemmer-3.1.1-pyhd8ed1ab_0.conda
@@ -2220,6 +2237,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/win-64/pywin32-312-py314hf700ef7_2.conda
       - conda: https://prefix.dev/conda-forge/win-64/pyyaml-6.0.3-py314h9aa99d3_4.conda
       - conda: https://prefix.dev/conda-forge/win-64/ruby-3.4.2-h79e22a9_0.conda
+      - conda: https://prefix.dev/conda-forge/win-64/rust-1.100.1-h72017ee_0.conda
       - conda: https://prefix.dev/conda-forge/win-64/sdformat14-14.8.0-h2649293_4.conda
       - conda: https://prefix.dev/conda-forge/win-64/sdformat14-python-14.8.0-py314hd50ef9a_4.conda
       - conda: https://prefix.dev/conda-forge/win-64/spdlog-1.17.0-hd227c35_2.conda
@@ -2872,6 +2890,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/linux-64/readline-8.3-hd6e31c0_1.conda
       - conda: https://prefix.dev/conda-forge/linux-64/rhash-1.4.6-hb03c661_2.conda
       - conda: https://prefix.dev/conda-forge/linux-64/ruby-3.4.2-he7af4c9_0.conda
+      - conda: https://prefix.dev/conda-forge/linux-64/rust-1.100.1-h7b7a376_0.conda
       - conda: https://prefix.dev/conda-forge/linux-64/s2n-1.7.14-h9f1c1ea_1.conda
       - conda: https://prefix.dev/conda-forge/linux-64/sdformat14-14.8.0-h0e42f66_4.conda
       - conda: https://prefix.dev/conda-forge/linux-64/sdformat14-python-14.8.0-py314h90fcfa6_4.conda
@@ -3030,6 +3049,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/noarch/python_abi-3.14-9_cp314.conda
       - conda: https://prefix.dev/conda-forge/noarch/rosdistro-1.0.1-pyhd8ed1ab_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/rospkg-1.6.1-pyhd8ed1ab_0.conda
+      - conda: https://prefix.dev/conda-forge/noarch/rust-std-x86_64-unknown-linux-gnu-1.100.1-h480d76f_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/semver-3.2.2-pyh5ded981_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/setuptools-79.0.1-pyhff2d567_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/six-1.17.0-pyhe01879c_1.conda
@@ -3050,6 +3070,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-forward-command-controller-4.43.1-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-gz-ros2-control-1.2.20-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-joint-state-broadcaster-4.43.1-hb0f4dca_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-joint-state-publisher-2.4.3-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-joint-state-publisher-gui-2.4.3-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-joint-trajectory-controller-4.43.1-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-joy-3.3.0-hb0f4dca_31.conda
@@ -3836,6 +3857,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/linux-aarch64/readline-8.3-ha7194a6_1.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/rhash-1.4.6-he30d5cf_2.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/ruby-3.4.2-hf77cb2b_0.conda
+      - conda: https://prefix.dev/conda-forge/linux-aarch64/rust-1.100.1-h14c0543_0.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/s2n-1.7.14-h2720be0_1.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/sdformat14-14.8.0-h3d42a98_4.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/sdformat14-python-14.8.0-py314h0fea152_4.conda
@@ -3994,6 +4016,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/noarch/python_abi-3.14-9_cp314.conda
       - conda: https://prefix.dev/conda-forge/noarch/rosdistro-1.0.1-pyhd8ed1ab_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/rospkg-1.6.1-pyhd8ed1ab_0.conda
+      - conda: https://prefix.dev/conda-forge/noarch/rust-std-aarch64-unknown-linux-gnu-1.100.1-hb0489cc_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/semver-3.2.2-pyh5ded981_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/setuptools-79.0.1-pyhff2d567_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/six-1.17.0-pyhe01879c_1.conda
@@ -4013,6 +4036,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-forward-command-controller-4.43.1-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-gz-ros2-control-1.2.20-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-joint-state-broadcaster-4.43.1-he8cfe8b_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-joint-state-publisher-2.4.3-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-joint-state-publisher-gui-2.4.3-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-joint-trajectory-controller-4.43.1-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-joy-3.3.0-he8cfe8b_31.conda
@@ -4507,6 +4531,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/noarch/python_abi-3.14-9_cp314.conda
       - conda: https://prefix.dev/conda-forge/noarch/rosdistro-1.1.0-pyhd8ed1ab_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/rospkg-1.6.3-pyh5ded981_0.conda
+      - conda: https://prefix.dev/conda-forge/noarch/rust-std-x86_64-apple-darwin-1.100.1-h9cb622b_1.conda
       - conda: https://prefix.dev/conda-forge/noarch/setuptools-79.0.1-pyhff2d567_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/snowballstemmer-3.1.1-pyhd8ed1ab_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/toml-0.10.2-pyhcf101f3_3.conda
@@ -4857,6 +4882,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/osx-64/readline-8.3-h000c2f7_1.conda
       - conda: https://prefix.dev/conda-forge/osx-64/rhash-1.4.6-ha1e9b39_2.conda
       - conda: https://prefix.dev/conda-forge/osx-64/ruby-4.0.9-h3245a69_1.conda
+      - conda: https://prefix.dev/conda-forge/osx-64/rust-1.100.1-h0a167cc_1.conda
       - conda: https://prefix.dev/conda-forge/osx-64/s2n-1.7.14-h23787d1_1.conda
       - conda: https://prefix.dev/conda-forge/osx-64/sdformat14-14.8.0-h2b809cb_4.conda
       - conda: https://prefix.dev/conda-forge/osx-64/sdformat14-python-14.8.0-py314hcbe3d67_4.conda
@@ -4916,6 +4942,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-forward-command-controller-4.43.1-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-gz-ros2-control-1.2.20-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-joint-state-broadcaster-4.43.1-h0dc7051_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-joint-state-publisher-2.4.3-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-joint-state-publisher-gui-2.4.3-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-joint-trajectory-controller-4.43.1-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-joy-3.3.0-h0dc7051_31.conda
@@ -5390,6 +5417,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/noarch/python_abi-3.14-9_cp314.conda
       - conda: https://prefix.dev/conda-forge/noarch/rosdistro-1.1.0-pyhd8ed1ab_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/rospkg-1.6.3-pyh5ded981_0.conda
+      - conda: https://prefix.dev/conda-forge/noarch/rust-std-aarch64-apple-darwin-1.100.1-h4899003_1.conda
       - conda: https://prefix.dev/conda-forge/noarch/setuptools-79.0.1-pyhff2d567_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/snowballstemmer-3.1.1-pyhd8ed1ab_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/toml-0.10.2-pyhcf101f3_3.conda
@@ -5752,6 +5780,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/osx-arm64/readline-8.3-h8b90a29_1.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/rhash-1.4.6-h84a0fba_2.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/ruby-3.4.2-he7d92ad_0.conda
+      - conda: https://prefix.dev/conda-forge/osx-arm64/rust-1.100.1-hdba5ebf_1.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/s2n-1.7.14-he0ce667_1.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/sdformat14-14.8.0-h0fecff0_4.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/sdformat14-python-14.8.0-py314h39add56_4.conda
@@ -5811,6 +5840,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-forward-command-controller-4.43.1-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-gz-ros2-control-1.2.20-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-joint-state-broadcaster-4.43.1-h60d57d3_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-joint-state-publisher-2.4.3-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-joint-state-publisher-gui-2.4.3-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-joint-trajectory-controller-4.43.1-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-joy-3.3.0-h60d57d3_31.conda
@@ -6277,6 +6307,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/noarch/python_abi-3.14-9_cp314.conda
       - conda: https://prefix.dev/conda-forge/noarch/rosdistro-1.0.1-pyhd8ed1ab_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/rospkg-1.6.1-pyhd8ed1ab_0.conda
+      - conda: https://prefix.dev/conda-forge/noarch/rust-std-x86_64-pc-windows-msvc-1.100.1-h5a2a77e_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/setuptools-79.0.1-pyhff2d567_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/six-1.17.0-pyhe01879c_1.conda
       - conda: https://prefix.dev/conda-forge/noarch/snowballstemmer-3.1.1-pyhd8ed1ab_0.conda
@@ -6591,6 +6622,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/win-64/rapidjson-1.1.0.post20250205-h5112557_0.conda
       - conda: https://prefix.dev/conda-forge/win-64/rav1e-0.8.1-h007690e_0.conda
       - conda: https://prefix.dev/conda-forge/win-64/ruby-3.4.2-h79e22a9_0.conda
+      - conda: https://prefix.dev/conda-forge/win-64/rust-1.100.1-h72017ee_0.conda
       - conda: https://prefix.dev/conda-forge/win-64/sdformat14-14.8.0-h2649293_4.conda
       - conda: https://prefix.dev/conda-forge/win-64/sdformat14-python-14.8.0-py314hd50ef9a_4.conda
       - conda: https://prefix.dev/conda-forge/win-64/sdl2-2.32.56-h5112557_0.conda
@@ -7204,6 +7236,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/linux-64/readline-8.3-hd6e31c0_1.conda
       - conda: https://prefix.dev/conda-forge/linux-64/rhash-1.4.6-hb03c661_2.conda
       - conda: https://prefix.dev/conda-forge/linux-64/ruby-3.4.2-he7af4c9_0.conda
+      - conda: https://prefix.dev/conda-forge/linux-64/rust-1.100.1-h7b7a376_0.conda
       - conda: https://prefix.dev/conda-forge/linux-64/sdformat14-14.8.0-h0e42f66_4.conda
       - conda: https://prefix.dev/conda-forge/linux-64/sdformat14-python-14.8.0-py314h90fcfa6_4.conda
       - conda: https://prefix.dev/conda-forge/linux-64/spdlog-1.17.0-hb6aa676_2.conda
@@ -7311,6 +7344,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/noarch/python_abi-3.14-9_cp314.conda
       - conda: https://prefix.dev/conda-forge/noarch/rosdistro-1.0.1-pyhd8ed1ab_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/rospkg-1.6.1-pyhd8ed1ab_0.conda
+      - conda: https://prefix.dev/conda-forge/noarch/rust-std-x86_64-unknown-linux-gnu-1.100.1-h480d76f_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/setuptools-79.0.1-pyhff2d567_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/six-1.17.0-pyhe01879c_1.conda
       - conda: https://prefix.dev/conda-forge/noarch/snowballstemmer-3.1.1-pyhd8ed1ab_0.conda
@@ -7324,6 +7358,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-backward-ros-1.0.8-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-forward-command-controller-4.43.1-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-joint-state-broadcaster-4.43.1-hb0f4dca_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-joint-state-publisher-2.4.3-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-joint-trajectory-controller-4.43.1-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-rclpy-7.1.13-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-robot-state-publisher-3.3.4-hb0f4dca_31.conda
@@ -7416,6 +7451,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-iceoryx-posh-2.95.8-py314h02e3bbf_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-joint-limits-4.50.0-np2py314hc0fd5b4_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-joint-state-broadcaster-4.43.1-np2py314h53a0733_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-joint-state-publisher-2.4.3-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-joint-trajectory-controller-4.43.1-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-kdl-parser-2.11.0-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-launch-3.4.13-np2py314h53a0733_31.conda
@@ -7714,6 +7750,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/linux-aarch64/readline-8.3-ha7194a6_1.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/rhash-1.4.6-he30d5cf_2.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/ruby-3.4.2-hf77cb2b_0.conda
+      - conda: https://prefix.dev/conda-forge/linux-aarch64/rust-1.100.1-h14c0543_0.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/sdformat14-14.8.0-h3d42a98_4.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/sdformat14-python-14.8.0-py314h0fea152_4.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/spdlog-1.17.0-hb3fff47_2.conda
@@ -7821,6 +7858,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/noarch/python_abi-3.14-9_cp314.conda
       - conda: https://prefix.dev/conda-forge/noarch/rosdistro-1.0.1-pyhd8ed1ab_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/rospkg-1.6.1-pyhd8ed1ab_0.conda
+      - conda: https://prefix.dev/conda-forge/noarch/rust-std-aarch64-unknown-linux-gnu-1.100.1-hb0489cc_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/setuptools-79.0.1-pyhff2d567_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/six-1.17.0-pyhe01879c_1.conda
       - conda: https://prefix.dev/conda-forge/noarch/snowballstemmer-3.1.1-pyhd8ed1ab_0.conda
@@ -7834,6 +7872,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-backward-ros-1.0.8-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-forward-command-controller-4.43.1-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-joint-state-broadcaster-4.43.1-he8cfe8b_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-joint-state-publisher-2.4.3-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-joint-trajectory-controller-4.43.1-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-rclpy-7.1.13-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-robot-state-publisher-3.3.4-he8cfe8b_31.conda
@@ -7926,6 +7965,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-iceoryx-posh-2.95.8-py314he64b795_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-joint-limits-4.50.0-np2py314h852d94c_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-joint-state-broadcaster-4.43.1-np2py314h36e155a_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-joint-state-publisher-2.4.3-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-joint-trajectory-controller-4.43.1-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-kdl-parser-2.11.0-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-launch-3.4.13-np2py314h36e155a_31.conda
@@ -8139,6 +8179,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/noarch/python_abi-3.14-9_cp314.conda
       - conda: https://prefix.dev/conda-forge/noarch/rosdistro-1.1.0-pyhd8ed1ab_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/rospkg-1.6.3-pyh5ded981_0.conda
+      - conda: https://prefix.dev/conda-forge/noarch/rust-std-x86_64-apple-darwin-1.100.1-h9cb622b_1.conda
       - conda: https://prefix.dev/conda-forge/noarch/setuptools-79.0.1-pyhff2d567_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/snowballstemmer-3.1.1-pyhd8ed1ab_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/tomli-2.5.0-pyh5ded981_0.conda
@@ -8300,6 +8341,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/osx-64/readline-8.3-h000c2f7_1.conda
       - conda: https://prefix.dev/conda-forge/osx-64/rhash-1.4.6-ha1e9b39_2.conda
       - conda: https://prefix.dev/conda-forge/osx-64/ruby-4.0.9-h3245a69_1.conda
+      - conda: https://prefix.dev/conda-forge/osx-64/rust-1.100.1-h0a167cc_1.conda
       - conda: https://prefix.dev/conda-forge/osx-64/sdformat14-14.8.0-h2b809cb_4.conda
       - conda: https://prefix.dev/conda-forge/osx-64/sdformat14-python-14.8.0-py314hcbe3d67_4.conda
       - conda: https://prefix.dev/conda-forge/osx-64/sigtool-codesign-0.1.3-h8c25ef7_1.conda
@@ -8316,6 +8358,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-backward-ros-1.0.8-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-forward-command-controller-4.43.1-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-joint-state-broadcaster-4.43.1-h0dc7051_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-joint-state-publisher-2.4.3-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-joint-trajectory-controller-4.43.1-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-rclpy-7.1.13-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-rmw-cyclonedds-cpp-2.2.4-h0dc7051_31.conda
@@ -8409,6 +8452,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-iceoryx-posh-2.95.8-py314h7e31d64_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-joint-limits-4.50.0-np2py314hac8392c_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-joint-state-broadcaster-4.43.1-np2py314h811b0f3_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-joint-state-publisher-2.4.3-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-joint-trajectory-controller-4.43.1-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-kdl-parser-2.11.0-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-launch-3.4.13-np2py314h811b0f3_31.conda
@@ -8622,6 +8666,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/noarch/python_abi-3.14-9_cp314.conda
       - conda: https://prefix.dev/conda-forge/noarch/rosdistro-1.1.0-pyhd8ed1ab_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/rospkg-1.6.3-pyh5ded981_0.conda
+      - conda: https://prefix.dev/conda-forge/noarch/rust-std-aarch64-apple-darwin-1.100.1-h4899003_1.conda
       - conda: https://prefix.dev/conda-forge/noarch/setuptools-79.0.1-pyhff2d567_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/snowballstemmer-3.1.1-pyhd8ed1ab_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/tomli-2.5.0-pyh5ded981_0.conda
@@ -8783,6 +8828,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/osx-arm64/readline-8.3-h8b90a29_1.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/rhash-1.4.6-h84a0fba_2.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/ruby-3.4.2-he7d92ad_0.conda
+      - conda: https://prefix.dev/conda-forge/osx-arm64/rust-1.100.1-hdba5ebf_1.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/sdformat14-14.8.0-h0fecff0_4.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/sdformat14-python-14.8.0-py314h39add56_4.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/sigtool-codesign-0.1.3-h98dc951_1.conda
@@ -8799,6 +8845,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-backward-ros-1.0.8-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-forward-command-controller-4.43.1-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-joint-state-broadcaster-4.43.1-h60d57d3_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-joint-state-publisher-2.4.3-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-joint-trajectory-controller-4.43.1-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-rclpy-7.1.13-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-rmw-cyclonedds-cpp-2.2.4-h60d57d3_31.conda
@@ -8892,6 +8939,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-iceoryx-posh-2.95.8-py314hfdee681_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-joint-limits-4.50.0-np2py314h0ad1e9b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-joint-state-broadcaster-4.43.1-np2py314h40712d6_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-joint-state-publisher-2.4.3-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-joint-trajectory-controller-4.43.1-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-kdl-parser-2.11.0-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-launch-3.4.13-np2py314h40712d6_31.conda
@@ -9097,6 +9145,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/noarch/python_abi-3.14-9_cp314.conda
       - conda: https://prefix.dev/conda-forge/noarch/rosdistro-1.0.1-pyhd8ed1ab_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/rospkg-1.6.1-pyhd8ed1ab_0.conda
+      - conda: https://prefix.dev/conda-forge/noarch/rust-std-x86_64-pc-windows-msvc-1.100.1-h5a2a77e_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/setuptools-79.0.1-pyhff2d567_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/six-1.17.0-pyhe01879c_1.conda
       - conda: https://prefix.dev/conda-forge/noarch/snowballstemmer-3.1.1-pyhd8ed1ab_0.conda
@@ -9215,6 +9264,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/win-64/pywin32-312-py314hf700ef7_2.conda
       - conda: https://prefix.dev/conda-forge/win-64/pyyaml-6.0.3-py314h9aa99d3_4.conda
       - conda: https://prefix.dev/conda-forge/win-64/ruby-3.4.2-h79e22a9_0.conda
+      - conda: https://prefix.dev/conda-forge/win-64/rust-1.100.1-h72017ee_0.conda
       - conda: https://prefix.dev/conda-forge/win-64/sdformat14-14.8.0-h2649293_4.conda
       - conda: https://prefix.dev/conda-forge/win-64/sdformat14-python-14.8.0-py314hd50ef9a_4.conda
       - conda: https://prefix.dev/conda-forge/win-64/spdlog-1.17.0-hd227c35_2.conda
@@ -9643,6 +9693,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/linux-64/readline-8.3-hd6e31c0_1.conda
       - conda: https://prefix.dev/conda-forge/linux-64/rhash-1.4.6-hb03c661_2.conda
       - conda: https://prefix.dev/conda-forge/linux-64/ruby-3.4.2-he7af4c9_0.conda
+      - conda: https://prefix.dev/conda-forge/linux-64/rust-1.100.1-h7b7a376_0.conda
       - conda: https://prefix.dev/conda-forge/linux-64/sdformat14-14.8.0-h0e42f66_4.conda
       - conda: https://prefix.dev/conda-forge/linux-64/sdformat14-python-14.8.0-py314h90fcfa6_4.conda
       - conda: https://prefix.dev/conda-forge/linux-64/spdlog-1.17.0-hb6aa676_2.conda
@@ -9752,6 +9803,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/noarch/python_abi-3.14-9_cp314.conda
       - conda: https://prefix.dev/conda-forge/noarch/rosdistro-1.0.1-pyhd8ed1ab_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/rospkg-1.6.1-pyhd8ed1ab_0.conda
+      - conda: https://prefix.dev/conda-forge/noarch/rust-std-x86_64-unknown-linux-gnu-1.100.1-h480d76f_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/setuptools-79.0.1-pyhff2d567_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/six-1.17.0-pyhe01879c_1.conda
       - conda: https://prefix.dev/conda-forge/noarch/snowballstemmer-3.1.1-pyhd8ed1ab_0.conda
@@ -9765,6 +9817,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-backward-ros-1.0.8-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-forward-command-controller-4.43.1-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-joint-state-broadcaster-4.43.1-hb0f4dca_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-joint-state-publisher-2.4.3-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-joint-trajectory-controller-4.43.1-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-rclpy-7.1.13-hb0f4dca_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-robot-state-publisher-3.3.4-hb0f4dca_31.conda
@@ -9857,6 +9910,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-iceoryx-posh-2.95.8-py314h02e3bbf_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-joint-limits-4.50.0-np2py314hc0fd5b4_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-joint-state-broadcaster-4.43.1-np2py314h53a0733_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-joint-state-publisher-2.4.3-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-joint-trajectory-controller-4.43.1-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-kdl-parser-2.11.0-np2py314h53a0733_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-64/ros2-launch-3.4.13-np2py314h53a0733_31.conda
@@ -10157,6 +10211,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/linux-aarch64/readline-8.3-ha7194a6_1.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/rhash-1.4.6-he30d5cf_2.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/ruby-3.4.2-hf77cb2b_0.conda
+      - conda: https://prefix.dev/conda-forge/linux-aarch64/rust-1.100.1-h14c0543_0.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/sdformat14-14.8.0-h3d42a98_4.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/sdformat14-python-14.8.0-py314h0fea152_4.conda
       - conda: https://prefix.dev/conda-forge/linux-aarch64/spdlog-1.17.0-hb3fff47_2.conda
@@ -10266,6 +10321,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/noarch/python_abi-3.14-9_cp314.conda
       - conda: https://prefix.dev/conda-forge/noarch/rosdistro-1.0.1-pyhd8ed1ab_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/rospkg-1.6.1-pyhd8ed1ab_0.conda
+      - conda: https://prefix.dev/conda-forge/noarch/rust-std-aarch64-unknown-linux-gnu-1.100.1-hb0489cc_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/setuptools-79.0.1-pyhff2d567_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/six-1.17.0-pyhe01879c_1.conda
       - conda: https://prefix.dev/conda-forge/noarch/snowballstemmer-3.1.1-pyhd8ed1ab_0.conda
@@ -10279,6 +10335,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-backward-ros-1.0.8-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-forward-command-controller-4.43.1-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-joint-state-broadcaster-4.43.1-he8cfe8b_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-joint-state-publisher-2.4.3-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-joint-trajectory-controller-4.43.1-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-rclpy-7.1.13-he8cfe8b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-robot-state-publisher-3.3.4-he8cfe8b_31.conda
@@ -10371,6 +10428,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-iceoryx-posh-2.95.8-py314he64b795_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-joint-limits-4.50.0-np2py314h852d94c_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-joint-state-broadcaster-4.43.1-np2py314h36e155a_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-joint-state-publisher-2.4.3-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-joint-trajectory-controller-4.43.1-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-kdl-parser-2.11.0-np2py314h36e155a_31.conda
       - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros2-launch-3.4.13-np2py314h36e155a_31.conda
@@ -10586,6 +10644,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/noarch/python_abi-3.14-9_cp314.conda
       - conda: https://prefix.dev/conda-forge/noarch/rosdistro-1.1.0-pyhd8ed1ab_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/rospkg-1.6.3-pyh5ded981_0.conda
+      - conda: https://prefix.dev/conda-forge/noarch/rust-std-x86_64-apple-darwin-1.100.1-h9cb622b_1.conda
       - conda: https://prefix.dev/conda-forge/noarch/setuptools-79.0.1-pyhff2d567_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/snowballstemmer-3.1.1-pyhd8ed1ab_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/tomli-2.5.0-pyh5ded981_0.conda
@@ -10749,6 +10808,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/osx-64/readline-8.3-h000c2f7_1.conda
       - conda: https://prefix.dev/conda-forge/osx-64/rhash-1.4.6-ha1e9b39_2.conda
       - conda: https://prefix.dev/conda-forge/osx-64/ruby-4.0.9-h3245a69_1.conda
+      - conda: https://prefix.dev/conda-forge/osx-64/rust-1.100.1-h0a167cc_1.conda
       - conda: https://prefix.dev/conda-forge/osx-64/sdformat14-14.8.0-h2b809cb_4.conda
       - conda: https://prefix.dev/conda-forge/osx-64/sdformat14-python-14.8.0-py314hcbe3d67_4.conda
       - conda: https://prefix.dev/conda-forge/osx-64/sigtool-codesign-0.1.3-h8c25ef7_1.conda
@@ -10765,6 +10825,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-backward-ros-1.0.8-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-forward-command-controller-4.43.1-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-joint-state-broadcaster-4.43.1-h0dc7051_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-joint-state-publisher-2.4.3-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-joint-trajectory-controller-4.43.1-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-rclpy-7.1.13-h0dc7051_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-rmw-cyclonedds-cpp-2.2.4-h0dc7051_31.conda
@@ -10858,6 +10919,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-iceoryx-posh-2.95.8-py314h7e31d64_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-joint-limits-4.50.0-np2py314hac8392c_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-joint-state-broadcaster-4.43.1-np2py314h811b0f3_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-joint-state-publisher-2.4.3-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-joint-trajectory-controller-4.43.1-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-kdl-parser-2.11.0-np2py314h811b0f3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-64/ros2-launch-3.4.13-np2py314h811b0f3_31.conda
@@ -11073,6 +11135,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/noarch/python_abi-3.14-9_cp314.conda
       - conda: https://prefix.dev/conda-forge/noarch/rosdistro-1.1.0-pyhd8ed1ab_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/rospkg-1.6.3-pyh5ded981_0.conda
+      - conda: https://prefix.dev/conda-forge/noarch/rust-std-aarch64-apple-darwin-1.100.1-h4899003_1.conda
       - conda: https://prefix.dev/conda-forge/noarch/setuptools-79.0.1-pyhff2d567_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/snowballstemmer-3.1.1-pyhd8ed1ab_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/tomli-2.5.0-pyh5ded981_0.conda
@@ -11236,6 +11299,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/osx-arm64/readline-8.3-h8b90a29_1.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/rhash-1.4.6-h84a0fba_2.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/ruby-3.4.2-he7d92ad_0.conda
+      - conda: https://prefix.dev/conda-forge/osx-arm64/rust-1.100.1-hdba5ebf_1.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/sdformat14-14.8.0-h0fecff0_4.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/sdformat14-python-14.8.0-py314h39add56_4.conda
       - conda: https://prefix.dev/conda-forge/osx-arm64/sigtool-codesign-0.1.3-h98dc951_1.conda
@@ -11252,6 +11316,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-backward-ros-1.0.8-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-forward-command-controller-4.43.1-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-joint-state-broadcaster-4.43.1-h60d57d3_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-joint-state-publisher-2.4.3-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-joint-trajectory-controller-4.43.1-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-rclpy-7.1.13-h60d57d3_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-rmw-cyclonedds-cpp-2.2.4-h60d57d3_31.conda
@@ -11345,6 +11410,7 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-iceoryx-posh-2.95.8-py314hfdee681_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-joint-limits-4.50.0-np2py314h0ad1e9b_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-joint-state-broadcaster-4.43.1-np2py314h40712d6_31.conda
+      - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-joint-state-publisher-2.4.3-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-joint-trajectory-controller-4.43.1-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-kdl-parser-2.11.0-np2py314h40712d6_31.conda
       - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros2-launch-3.4.13-np2py314h40712d6_31.conda
@@ -11552,6 +11618,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/noarch/python_abi-3.14-9_cp314.conda
       - conda: https://prefix.dev/conda-forge/noarch/rosdistro-1.0.1-pyhd8ed1ab_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/rospkg-1.6.1-pyhd8ed1ab_0.conda
+      - conda: https://prefix.dev/conda-forge/noarch/rust-std-x86_64-pc-windows-msvc-1.100.1-h5a2a77e_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/setuptools-79.0.1-pyhff2d567_0.conda
       - conda: https://prefix.dev/conda-forge/noarch/six-1.17.0-pyhe01879c_1.conda
       - conda: https://prefix.dev/conda-forge/noarch/snowballstemmer-3.1.1-pyhd8ed1ab_0.conda
@@ -11672,6 +11739,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/win-64/pywin32-312-py314hf700ef7_2.conda
       - conda: https://prefix.dev/conda-forge/win-64/pyyaml-6.0.3-py314h9aa99d3_4.conda
       - conda: https://prefix.dev/conda-forge/win-64/ruby-3.4.2-h79e22a9_0.conda
+      - conda: https://prefix.dev/conda-forge/win-64/rust-1.100.1-h72017ee_0.conda
       - conda: https://prefix.dev/conda-forge/win-64/sdformat14-14.8.0-h2649293_4.conda
       - conda: https://prefix.dev/conda-forge/win-64/sdformat14-python-14.8.0-py314hd50ef9a_4.conda
       - conda: https://prefix.dev/conda-forge/win-64/spdlog-1.17.0-hd227c35_2.conda
@@ -18755,6 +18823,23 @@ packages:
     - ruby >=3.4.2,<3.5.0a0
   size: 12984044
   timestamp: 1739870968624
+- conda: https://prefix.dev/conda-forge/linux-64/rust-1.100.1-h7b7a376_0.conda
+  sha256: ae04fd1812ee0bfcfe70837dc31f15f658ccfdc8a134340c89873392b31c9379
+  md5: 6001bc9bb2808aafd02e178fcfda30a5
+  depends:
+  - rust-std-x86_64-unknown-linux-gnu ==1.100.1 h480d76f_0
+  - gcc_impl_linux-64
+  - sysroot_linux-64 >=2.17
+  - libgcc >=15
+  - __glibc >=2.17,<3.0.a0
+  - libzlib >=1.3.2,<2.0a0
+  license: MIT
+  license_family: MIT
+  run_exports:
+    strong_constrains:
+    - __glibc >=2.17
+  size: 204324648
+  timestamp: 1796262354239
 - conda: https://prefix.dev/conda-forge/linux-64/s2n-1.7.14-h9f1c1ea_1.conda
   sha256: fdbcd7f5d197633e8050e2180e361d44c4d91f67d04abbd1f82b7199ba5226be
   md5: eba27dee2363e832672b0bc3182d63f1
@@ -26213,6 +26298,22 @@ packages:
     - ruby >=3.4.2,<3.5.0a0
   size: 10023442
   timestamp: 1739871004473
+- conda: https://prefix.dev/conda-forge/linux-aarch64/rust-1.100.1-h14c0543_0.conda
+  sha256: 7ffc9c44995f4b0960ea329bebbdba60ab723871b0b3ac82b7eb962ee96dd372
+  md5: b0ff31b6e3dd44558070db19ba1d1294
+  depends:
+  - rust-std-aarch64-unknown-linux-gnu ==1.100.1 hb0489cc_0
+  - gcc_impl_linux-aarch64
+  - sysroot_linux-aarch64 >=2.17
+  - libgcc >=15
+  - libzlib >=1.3.2,<2.0a0
+  license: MIT
+  license_family: MIT
+  run_exports:
+    strong_constrains:
+    - __glibc >=2.17
+  size: 161825330
+  timestamp: 1796262357154
 - conda: https://prefix.dev/conda-forge/linux-aarch64/s2n-1.7.14-h2720be0_1.conda
   sha256: aa9487112384ac13c7a6d914fcfcde11cf8ee1fd80fbf426d5a87340ddaebd8c
   md5: 60a836e139ec0383ae9eb7036f4713af
@@ -28935,6 +29036,66 @@ packages:
   run_exports: {}
   size: 32914
   timestamp: 1789833266234
+- conda: https://prefix.dev/conda-forge/noarch/rust-std-aarch64-apple-darwin-1.100.1-h4899003_1.conda
+  sha256: f5879af18aff1685302bf8cad08a289cf23ad8ecd05e6ede7322219ba4e5bfb9
+  md5: ff29cff3c8a98e937675a7b0b03517dd
+  depends:
+  - __unix
+  constrains:
+  - rust >=1.100.1,<1.100.2.0a0
+  license: MIT
+  license_family: MIT
+  run_exports: {}
+  size: 40203690
+  timestamp: 1796795906524
+- conda: https://prefix.dev/conda-forge/noarch/rust-std-aarch64-unknown-linux-gnu-1.100.1-hb0489cc_0.conda
+  sha256: 8098fea748de542a79e6c6dc54d9e24d768697065c897947da7580e52a2ed512
+  md5: d7fc7e860ed5d6def8ef2047e079e52d
+  depends:
+  - __unix
+  constrains:
+  - rust >=1.100.1,<1.100.2.0a0
+  license: MIT
+  license_family: MIT
+  run_exports: {}
+  size: 41704473
+  timestamp: 1796262357154
+- conda: https://prefix.dev/conda-forge/noarch/rust-std-x86_64-apple-darwin-1.100.1-h9cb622b_1.conda
+  sha256: 23e19a544f72da721781bc85211d27ba61003cce7fcdafd0c3a21a50e4736108
+  md5: 2b39a6077b42be954f16a919fc479721
+  depends:
+  - __unix
+  constrains:
+  - rust >=1.100.1,<1.100.2.0a0
+  license: MIT
+  license_family: MIT
+  run_exports: {}
+  size: 39955334
+  timestamp: 1796795962094
+- conda: https://prefix.dev/conda-forge/noarch/rust-std-x86_64-pc-windows-msvc-1.100.1-h5a2a77e_0.conda
+  sha256: 3f1eb9efdcc4b2a7382273fe8eb2d3c5edc568a2221e2bd1126cefbc26576bbc
+  md5: 324708752bb66a4b22e3a6cfb2015dbe
+  depends:
+  - __win
+  constrains:
+  - rust >=1.100.1,<1.100.2.0a0
+  license: MIT
+  license_family: MIT
+  run_exports: {}
+  size: 31047945
+  timestamp: 1796262341353
+- conda: https://prefix.dev/conda-forge/noarch/rust-std-x86_64-unknown-linux-gnu-1.100.1-h480d76f_0.conda
+  sha256: f45db161af8ce8e7867e6a76a05f3da9dcde7e20a30825f7a2ea2b3c5a12e9f0
+  md5: f02be1282c993657fd59fb6f37e58eff
+  depends:
+  - __unix
+  constrains:
+  - rust >=1.100.1,<1.100.2.0a0
+  license: MIT
+  license_family: MIT
+  run_exports: {}
+  size: 41103296
+  timestamp: 1796262354239
 - conda: https://prefix.dev/conda-forge/noarch/semver-3.2.2-pyh5ded981_0.conda
   sha256: ef930d1e611ee44bc337dfb81fc5695d1c31a79f866a74c76310ce0f80eec7a8
   md5: a650190f76336121b14e3cfc7a44c503
@@ -34595,6 +34756,18 @@ packages:
     - ruby >=4.0.9,<4.1.0a0
   size: 15783725
   timestamp: 1793103553414
+- conda: https://prefix.dev/conda-forge/osx-64/rust-1.100.1-h0a167cc_1.conda
+  sha256: 909f75870fc81586db1671110038f2a6aeb8c6200ddf63cd378f2429c39f0b82
+  md5: 9c9fcdd05e260de7077314996f5fd1ce
+  depends:
+  - rust-std-x86_64-apple-darwin ==1.100.1 h9cb622b_1
+  license: MIT
+  license_family: MIT
+  run_exports:
+    strong_constrains:
+    - __osx >=11.0
+  size: 137627524
+  timestamp: 1796795962094
 - conda: https://prefix.dev/conda-forge/osx-64/s2n-1.7.14-h23787d1_1.conda
   sha256: 800ab2813997988c73e9c2df254baab1c5a0ec13e6a1a327cea438cc95d61c24
   md5: 27de50c4db2fd5b24d4dae88f72ff4f1
@@ -40946,6 +41119,16 @@ packages:
     - ruby >=3.4.2,<3.5.0a0
   size: 11971757
   timestamp: 1739871825918
+- conda: https://prefix.dev/conda-forge/osx-arm64/rust-1.100.1-hdba5ebf_1.conda
+  sha256: d31e14b7a6624778a1a56ba2ecc3409c10c8d50cc86a16892843b2295f90880f
+  md5: 801762a3d9c12f73af6ef11e15870079
+  depends:
+  - rust-std-aarch64-apple-darwin ==1.100.1 h4899003_1
+  license: MIT
+  license_family: MIT
+  run_exports: {}
+  size: 124390022
+  timestamp: 1796795906524
 - conda: https://prefix.dev/conda-forge/osx-arm64/s2n-1.7.14-he0ce667_1.conda
   sha256: 1796caaf7d5b17e8757272d3de4069b2e53780932b794e2abc4118545a533ada
   md5: d46d1326755c3e160976ff3d7a579425
@@ -46992,6 +47175,16 @@ packages:
     - ruby >=3.4.2,<3.5.0a0
   size: 18333077
   timestamp: 1739871684846
+- conda: https://prefix.dev/conda-forge/win-64/rust-1.100.1-h72017ee_0.conda
+  sha256: 9dda84d6e6279dad757eff9cf9a9de9911ef30353423c4f427be6bd610cfaa92
+  md5: 5d5764a3a5bf9c55bf0f93fd4f75ef3e
+  depends:
+  - rust-std-x86_64-pc-windows-msvc ==1.100.1 h5a2a77e_0
+  license: MIT
+  license_family: MIT
+  run_exports: {}
+  size: 232783371
+  timestamp: 1796262341353
 - conda: https://prefix.dev/conda-forge/win-64/sdformat14-14.8.0-h2649293_4.conda
   sha256: c28aef5912ff511a9512eb1c74fd68d0cd42a79aaa6c6745c0b87c759b0b1267
   md5: 70461b3b94fdf5ed197564357c8d6196
@@ -47879,6 +48072,15 @@ packages:
   run_exports: {}
   size: 2140
   timestamp: 1795177433836
+- conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-joint-state-publisher-2.4.3-hb0f4dca_31.conda
+  sha256: a7f35af6335afb39660d5b31cc87786dbca3f6a783fa57188a237cf9aac06ef1
+  md5: bfca74133f78691c8ce401d08e8c89b4
+  depends:
+  - ros2-joint-state-publisher ==2.4.3
+  - ros2-distro-mutex 0.21.* jazzy_*
+  run_exports: {}
+  size: 2112
+  timestamp: 1795174790125
 - conda: https://prefix.dev/robostack-jazzy/linux-64/ros-jazzy-joint-state-publisher-gui-2.4.3-hb0f4dca_31.conda
   sha256: 3cf76a5b32dbe2eacc9966c9145335ba0c692b193cc0f4c8971a296a43919d99
   md5: dd87ff52ab01fd1250c6e5b786b15adc
@@ -57409,6 +57611,15 @@ packages:
   run_exports: {}
   size: 2133
   timestamp: 1795176275564
+- conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-joint-state-publisher-2.4.3-he8cfe8b_31.conda
+  sha256: 32faf181ea8a2de0db0b967ab0eddbbe2256c6e09a6a470150a7c90a80b9c9e9
+  md5: cf603b67fd69adab87c1fba80246806a
+  depends:
+  - ros2-joint-state-publisher ==2.4.3
+  - ros2-distro-mutex 0.21.* jazzy_*
+  run_exports: {}
+  size: 2118
+  timestamp: 1795174129022
 - conda: https://prefix.dev/robostack-jazzy/linux-aarch64/ros-jazzy-joint-state-publisher-gui-2.4.3-he8cfe8b_31.conda
   sha256: 9a8e1c78358203b80bbbfb3d1e100d72248404103ec2b1073bf1444d6d1260ee
   md5: a60e7fe96a1a01e2d2ede7c2e2dd0aa1
@@ -66930,6 +67141,15 @@ packages:
   run_exports: {}
   size: 2115
   timestamp: 1795208919113
+- conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-joint-state-publisher-2.4.3-h0dc7051_31.conda
+  sha256: 86e1c0d35f6183b715e7d95dbff77bc91f1d8265412194b7ec3e617db8175457
+  md5: 04cfcd2cecc9ec521c41d2fce8d9482c
+  depends:
+  - ros2-joint-state-publisher ==2.4.3
+  - ros2-distro-mutex 0.21.* jazzy_*
+  run_exports: {}
+  size: 2104
+  timestamp: 1795195113263
 - conda: https://prefix.dev/robostack-jazzy/osx-64/ros-jazzy-joint-state-publisher-gui-2.4.3-h0dc7051_31.conda
   sha256: a9cf3aa582f0c791c66ae12c91c620e405c91e280d0ac4ffb35d5d1b72b74a46
   md5: aed8c86678e9386527d702e7325c3af3
@@ -75403,6 +75623,15 @@ packages:
   run_exports: {}
   size: 2110
   timestamp: 1795224449052
+- conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-joint-state-publisher-2.4.3-h60d57d3_31.conda
+  sha256: 89ec7c7d345ee099e582437c51c898cd52a121aca0116bd7b9aae5941b2c7160
+  md5: 1d6536ee757b9515caf729180cb236f6
+  depends:
+  - ros2-joint-state-publisher ==2.4.3
+  - ros2-distro-mutex 0.21.* jazzy_*
+  run_exports: {}
+  size: 2100
+  timestamp: 1795214643145
 - conda: https://prefix.dev/robostack-jazzy/osx-arm64/ros-jazzy-joint-state-publisher-gui-2.4.3-h60d57d3_31.conda
   sha256: 1b103d93a22070a25ac0b815f6f7f57ad5d0d8d0815aedab2dcb4b56b4078535
   md5: d3c858587bf8936d03ee748c7c673624

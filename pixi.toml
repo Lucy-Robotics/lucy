@@ -29,6 +29,8 @@ setuptools = ">=70,<80"
 nodejs = ">=20"
 yarn = "*"
 
+rust = ">=1.85"
+
 pytest = "*"
 pytest-cov = "*"
 pytest-mock = "*"
@@ -43,6 +45,12 @@ build = { depends-on = ["ros-build", "panel-build"] }
 colcon-defaults = "python installer/module_selection.py colcon-defaults"
 # Cargo for lucy_api and the host firmwares, in the Pixi env.
 rust-setup = "python installer/rust_toolchain.py"
+lucyd-build = { cmd = "cargo build --release --manifest-path apps/lucyd/Cargo.toml", inputs = ["apps/lucyd/Cargo.toml", "apps/lucyd/Cargo.lock", "apps/lucyd/crates"] }
+lucyd = { cmd = "cargo run -q --release --manifest-path apps/lucyd/Cargo.toml --bin lucyd -- run", description = "Run the lucyd module daemon in the foreground (Ctrl-C stops every unit)" }
+lucy-tui = { cmd = "cargo run -q --release --manifest-path apps/lucyd/Cargo.toml --bin lucy-tui --", description = "Terminal interface for lucyd" }
+lucyctl = { cmd = "cargo run -q --release --manifest-path apps/lucyd/Cargo.toml --bin lucyctl --", description = "Command-line client for lucyd" }
+lucyd-check = { cmd = "cargo run -q --release --manifest-path apps/lucyd/Cargo.toml --bin lucyd -- check", description = "Validate the runtime units of every module.toml" }
+lucyd-test = "cargo fmt --all --manifest-path apps/lucyd/Cargo.toml -- --check && cargo clippy --manifest-path apps/lucyd/Cargo.toml --workspace --all-targets -- -D warnings && cargo test --manifest-path apps/lucyd/Cargo.toml --workspace"
 
 [feature.build.target.unix.tasks]
 ros-build = { cmd = "python installer/colcon_prune_stale.py && (colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev || colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev) && bash installer/macos/link_workspace_libs.sh", inputs = ["modules", "build/lucy_colcon_defaults.yaml"], env = { COLCON_DEFAULTS_FILE = "build/lucy_colcon_defaults.yaml" }, depends-on = ["colcon-defaults"] }
@@ -151,6 +159,7 @@ ros-jazzy-simulation-interfaces = "*"
 ros-jazzy-backward-ros = "*"
 # Robot descriptions are xacro; Gazebo used to bring it in.
 ros-jazzy-xacro = "*"
+ros-jazzy-joint-state-publisher = "*"
 pyyaml = "*"
 jinja2 = "*"
 
@@ -179,9 +188,6 @@ env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFL
 libblas = { version = "*", build = "*openblas" }
 # r2r (lucy_api) generates its bindings with bindgen, which loads libclang.dll.
 libclang = "22.*"
-# Stands in for joint_state_broadcaster when no controller publishes /joint_states.
-# joint_state_publisher supplies it from the URDF (viewer only, not driveable).
-ros-jazzy-joint-state-publisher = "*"
 # 0.17.x imports em.OVERRIDE_OPT and cannot load extensions against empy 4.
 colcon-core = ">=0.19"
 colcon-defaults = ">=0.2.8,<0.3"

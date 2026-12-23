@@ -104,8 +104,9 @@ def test_manifests_become_features_environments_and_modules_json(tmp_path):
     assert by_id["core"]["description"] == "The essential packages." and by_id["core"]["module_type"] == "core"
     assert by_id["teleop"] == {
         "id": "teleop", "name": "teleop", "description": "", "module_type": "addon", "requires": ["core", "gazebo"],
-        "when": {}, "default": True, "packages": [], "panel": True, "pixi_feature": False, "e2e": None, "api": {},
+        "when": {}, "default": True, "packages": [], "panel": True, "pixi_feature": False, "e2e": None, "api": {}, "path": "modules/addons/teleop",
     }
+    assert by_id["core"]["path"] == "modules/core" and by_id["bridge"]["path"] == "modules/backends/hardware/firmwares/bridge"
     assert by_id["arm"]["description"] == "An arm." and by_id["arm"]["module_type"] == "robot"
     assert by_id["arm"]["when"] == {"hardware": ["bridge"]}
     assert by_id["bridge"]["module_type"] == "firmware" and by_id["bridge"]["requires"] == ["bus", "core", "hardware"]
@@ -285,3 +286,14 @@ def test_every_module_says_what_it_does_in_one_short_line():
     catalog = json.loads((ROOT / "modules.json").read_text(encoding="utf-8"))
     long_or_empty = [m["id"] for m in catalog["modules"] if not 0 < len(m["description"]) <= 60]
     assert long_or_empty == []
+
+
+def test_units_tables_are_allowed_and_stay_out_of_pixi_toml(tmp_path):
+    gen = _fixture_module()
+    repo = _repo(tmp_path)
+    (repo / "modules" / "addons" / "video_stream" / "module.toml").write_text(
+        '[pixi.dependencies]\ngst = "*"\n\n[units.camera]\ntype = "service"\nexec = ["camera"]\n')
+    out = {p.name: text for p, text in gen.outputs(repo).items()}
+    pixi = tomllib.loads(out["pixi.toml"])
+    assert pixi["feature"]["video_stream"] == {"dependencies": {"gst": "*"}}
+    assert "units" not in out["pixi.toml"]

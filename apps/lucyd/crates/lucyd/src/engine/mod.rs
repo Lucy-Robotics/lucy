@@ -1,0 +1,242 @@
+mod commands;
+mod report;
+mod runtime;
+
+use std::collections::BTreeMap;
+use std::future::Future;
+use std::time::Duration;
+
+use lucyd_proto::{Command, DaemonPhase, Event, Reply, PROTO_VERSION};
+use tokio::sync::{broadcast, mpsc, oneshot};
+use tokio::task::JoinHandle;
+
+use crate::fsm::{self, Exit};
+use crate::registry::Registry;
+use crate::scheduler::Scheduler;
+use runtime::UnitRuntime;
+
+const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
+const EVENT_BACKLOG: usize = 1024;
+
+type ReplySender = oneshot::Sender<Result<Reply, String>>;
+
+pub enum Input {
+    Request {
+        command: Command,
+        reply: ReplySender,
+    },
+    Exited {
+        unit: String,
+        generation: u64,
+        exit: Exit,
+    },
+    Timer {
+        unit: String,
+        generation: u64,
+        event: fsm::Event,
+    },
+    ShutdownDeadline,
+}
+
+#[derive(Clone)]
+pub struct EngineHandle {
+    inputs: mpsc::UnboundedSender<Input>,
+    events: broadcast::Sender<Event>,
+}
+
+impl EngineHandle {
+    pub fn submit(&self, command: Command) -> impl Future<Output = Result<Reply, String>> {
+        let (reply, answer) = oneshot::channel();
+        let _ = self.inputs.send(Input::Request { command, reply });
+        async move {
+            answer
+                .await
+                .map_err(|_| "lucyd is shutting down".to_string())?
+        }
+    }
+
+    pub async fn request(&self, command: Command) -> Result<Reply, String> {
+        self.submit(command).await
+    }
+
+    pub fn subscribe(&self) -> broadcast::Receiver<Event> {
+        self.events.subscribe()
+    }
+}
+
+pub struct Engine {
+    registry: Registry,
+    units: BTreeMap<String, UnitRuntime>,
+    invalid: BTreeMap<String, String>,
+    scheduler: Scheduler,
+    phase: DaemonPhase,
+    inputs: mpsc::UnboundedSender<Input>,
+    events: broadcast::Sender<Event>,
+    shutdown_waiters: Vec<ReplySender>,
+}
+
+pub fn spawn(registry: Registry) -> (EngineHandle, JoinHandle<()>) {
+    let (inputs, receiver) = mpsc::unbounded_channel();
+    let (events, _) = broadcast::channel(EVENT_BACKLOG);
+    let mut engine = Engine {
+        registry,
+        units: BTreeMap::new(),
+        invalid: BTreeMap::new(),
+        scheduler: Scheduler::default(),
+        phase: DaemonPhase::Loading,
+        inputs: inputs.clone(),
+        events: events.clone(),
+        shutdown_waiters: Vec::new(),
+    };
+    engine.load_plain_units();
+    engine.phase = DaemonPhase::Running;
+    let task = tokio::spawn(engine.run(receiver));
+    (EngineHandle { inputs, events }, task)
+}
+
+impl Engine {
+    async fn run(mut self, mut receiver: mpsc::UnboundedReceiver<Input>) {
+        while let Some(input) = receiver.recv().await {
+            self.handle(input);
+            self.settle();
+            self.publish_changes();
+            if self.finished_shutdown() {
+                for waiter in self.shutdown_waiters.drain(..) {
+                    let _ = waiter.send(Ok(Reply::Done));
+                }
+                return;
+            }
+        }
+    }
+
+    fn handle(&mut self, input: Input) {
+        match input {
+            Input::Request { command, reply } => self.answer(command, reply),
+            Input::Exited {
+                unit,
+                generation,
+                exit,
+            } => self.on_exit(&unit, generation, exit),
+            Input::Timer {
+                unit,
+                generation,
+                event,
+            } => {
+                if self
+                    .units
+                    .get(&unit)
+                    .is_some_and(|u| u.generation == generation)
+                {
+                    self.deliver(&unit, event);
+                }
+            }
+            Input::ShutdownDeadline => {
+                for unit in self.units.values() {
+                    if let Some(process) = &unit.process {
+                        process.kill();
+                    }
+                }
+            }
+        }
+    }
+
+    fn answer(&mut self, command: Command, reply: ReplySender) {
+        let result = match command {
+            Command::Hello { .. } => Ok(Reply::Hello {
+                daemon_version: env!("CARGO_PKG_VERSION").to_string(),
+                proto: PROTO_VERSION,
+                workspace: self.registry.workspace.to_string_lossy().into_owned(),
+                phase: self.phase,
+            }),
+            Command::List => Ok(Reply::Modules {
+                modules: self.modules_report(),
+            }),
+            Command::Get { unit } => self.detail_report(&unit).map(|unit| Reply::Unit {
+                unit: Box::new(unit),
+            }),
+            Command::Tree { unit } => self.tree_report(&unit).map(|root| Reply::Tree { root }),
+            Command::Start { unit } => self.start(&unit).map(|_| Reply::Done),
+            Command::Stop { unit } => self.stop(&unit).map(|_| Reply::Done),
+            Command::Restart { unit } => self.restart(&unit).map(|_| Reply::Done),
+            Command::Reload => self.reload().map(|_| Reply::Done),
+            Command::Subscribe => Ok(Reply::Done),
+            Command::Shutdown => {
+                self.begin_shutdown();
+                self.shutdown_waiters.push(reply);
+                return;
+            }
+        };
+        let _ = reply.send(result);
+    }
+
+    fn begin_shutdown(&mut self) {
+        if self.phase == DaemonPhase::ShuttingDown {
+            return;
+        }
+        self.phase = DaemonPhase::ShuttingDown;
+        let _ = self.events.send(Event::ShuttingDown);
+        let names: Vec<String> = self.units.keys().cloned().collect();
+        for name in names {
+            self.scheduler.stop(&name, None);
+        }
+        let longest = self
+            .units
+            .values()
+            .map(|unit| unit.def.stop_timeout)
+            .max()
+            .unwrap_or_default();
+        let inputs = self.inputs.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(longest + SHUTDOWN_GRACE).await;
+            let _ = inputs.send(Input::ShutdownDeadline);
+        });
+    }
+
+    fn finished_shutdown(&self) -> bool {
+        self.phase == DaemonPhase::ShuttingDown
+            && self.scheduler.is_idle()
+            && self.units.values().all(|unit| unit.process.is_none())
+    }
+
+    fn settle(&mut self) {
+        loop {
+            let world = runtime::world(&self.units);
+            let sends = self.scheduler.step(&world);
+            if sends.is_empty() {
+                return;
+            }
+            for (unit, event) in sends {
+                self.deliver(&unit, event);
+            }
+        }
+    }
+
+    fn publish_changes(&mut self) {
+        let names: Vec<String> = self.units.keys().cloned().collect();
+        for name in names {
+            self.publish(&name);
+        }
+    }
+
+    pub(super) fn publish(&mut self, name: &str) {
+        let job = self.scheduler.job(name).map(|job| job.kind);
+        let Some(unit) = self.units.get_mut(name) else {
+            return;
+        };
+        let published = (
+            unit.state.public(),
+            job,
+            unit.state.reason().map(str::to_string),
+        );
+        if unit.published.as_ref() == Some(&published) {
+            return;
+        }
+        let _ = self.events.send(Event::State {
+            unit: name.to_string(),
+            state: published.0,
+            job: published.1,
+            reason: published.2.clone(),
+        });
+        unit.published = Some(published);
+    }
+}
