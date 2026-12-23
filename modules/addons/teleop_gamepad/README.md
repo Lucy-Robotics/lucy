@@ -1,0 +1,36 @@
+# teleop_gamepad
+
+Drives a car-like robot on `/drive` from a gamepad on `/joy` or from the control panel, while a control panel holds Control Robot: taking control arms the drive, releasing it disarms it. A gamepad on the robot drives only then too.
+
+## Controllers and rebinding
+
+The GAMEPAD page of the control panel picks the controller: Xbox (also the Logitech F710 in X mode), PlayStation, or any other gamepad with numbered buttons.
+The page asks for a gamepad until one sends, then its drawing lights up live with the buttons and sticks pressed.
+To rebind an action, click Rebind and press the button, or move the axis, within 5 s: Esc or Cancel keeps the old binding.
+A button already used by another action is swapped with it, like in games, and the deadman can never be left unbound.
+Throttle, reverse and steering each have an invert switch and a deadzone.
+Save applies the mapping on the robot and keeps it in `~/.local/state/lucy/teleop_gamepad.json` across restarts, and Reset to defaults restores the controller's defaults.
+Saving stops the car: release the deadman before driving again.
+
+## Driving from the control panel
+
+The panel publishes `sensor_msgs/Joy` on `/lucy/teleop_gamepad/panel_joy` as soon as an input changes and at 20 Hz otherwise, in joy_node order, so the same mapping and safety rules apply.
+A gamepad plugged into the device showing the panel is read with the browser Gamepad API: press a button once so the browser shows it.
+The drive pad in the wheel drive card drives while pressed: up is forward, left steers left, and releasing it stops.
+Its knob follows that gamepad and the keyboard too, gray until the deadman is held.
+W or Up and S or Down drive, A or Left and D or Right steer, and Space stops; keys typed in a text field are ignored.
+The gamepad plugged into the robot wins while its deadman is held, otherwise the panel does.
+A source silent for 0.2 s is ignored and stops the car, so a frozen tab or a dropped Wi-Fi link stops it too.
+When the link comes back, the inputs it held back for over 0.2 s count as the deadman released: the car never replays them.
+The panel sends one released message when the tab is hidden, the window loses focus or its gamepad disconnects.
+
+## Actions
+
+- Deadman (LB or L1 by default): hold it to drive. It also publishes the mux lock `drive_enable`, so nothing else on `/drive` or `/nav_drive` moves the robot while it is released.
+- Throttle and reverse (right and left triggers by default) and steering (left stick), as in Rocket League. With Reverse cleared, the throttle is a stick: up is forward, down is backward. A controller of the "Other" kind starts that way.
+- Boost (B or Circle by default): goes to `boost_speed` (4 m/s) as soon as the throttle is pressed, even lightly. It lasts until the throttle or the deadman is released, or reverse is pulled. On a DualSense connected by a click on the gamepad icon in the wheel drive card header, R2 pushes back while boost is held.
+- Stop (A or Cross by default): stops the car and navigation; release the deadman to drive again.
+- Speed up and speed down (Y and X by default): change the max speed by 0.4 m/s. The Max speed slider in the wheel drive card sets it from 0 to `max_speed` (4 m/s, the value at start). It limits the boost and reverse too, and reverse never exceeds 0.8 m/s.
+- Navigation on/off (unbound by default): switches the `navigation` addon's bridge on or off.
+
+Every action but the deadman and stop works only while Drive is on.

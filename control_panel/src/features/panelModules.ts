@@ -54,6 +54,17 @@ export interface ArmLook {
     triggerJoint: string | null;
 }
 
+/** What a robot's panel component gets: its `params` from the robot config and the control page. */
+export interface RobotComponentProps {
+    params: Record<string, unknown>;
+    page: ControlPage;
+}
+
+export interface RobotComponent {
+    type: string;
+    params: Record<string, unknown>;
+}
+
 /** Default export of `modules/addons/<name>/panel/index.tsx`. */
 export interface PanelModule {
     /**
@@ -64,6 +75,8 @@ export interface PanelModule {
     page?: ModulePage;
     /** How an arm with this role looks: a copy of the robot model with its own parts. */
     armLooks?: Partial<Record<ArmLookRole, (robot: URDFRobot) => Promise<ArmLook | null>>>;
+    /** Control components a robot lists under `panel_components`, by type. */
+    components?: Record<string, ComponentType<RobotComponentProps>>;
 }
 
 // A missing module folder is simply not in the build. Core never imports a module any other way.
@@ -84,3 +97,25 @@ export function useModuleWindows(page: ControlPage) {
     return WINDOW_MODULES.map((module) => module.useWindow(page));
 }
 
+
+export const JOINT_SLIDERS = 'joint_sliders';
+
+export const COMPONENTS: Record<string, ComponentType<RobotComponentProps>> = {};
+for (const { components } of MODULES) {
+    for (const [type, component] of Object.entries(components ?? {})) {
+        if (type in COMPONENTS || type === JOINT_SLIDERS) throw new Error(`Two panel modules provide the component ${type}`);
+        COMPONENTS[type] = component;
+    }
+}
+
+const isMap = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** The robot's `panel_components`, joint sliders when it lists none. */
+export function robotComponents(doc: Record<string, unknown> | null): RobotComponent[] {
+    const listed = doc?.panel_components;
+    if (!Array.isArray(listed)) return [{ type: JOINT_SLIDERS, params: {} }];
+    return listed.flatMap((entry) => (isMap(entry) && typeof entry.type === 'string' && entry.type.trim()
+        ? [{ type: entry.type, params: isMap(entry.params) ? entry.params : {} }]
+        : []));
+}
