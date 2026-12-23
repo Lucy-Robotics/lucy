@@ -111,6 +111,16 @@ def test_add_picks_a_module_and_install_installs_the_selection(clone):
     assert calls == [["--modules", "so_arm101_urdf,teleop_hand"], []]
 
 
+def test_add_asks_lucy_to_start_on_the_added_modules(clone, monkeypatch):
+    root, calls = clone
+    _select(root, ["so_arm101_urdf"])
+    requests = []
+    monkeypatch.setattr(lucy_cli, "request_switch", requests.append)
+    monkeypatch.setattr(lucy_cli, "restart_running_lucy", lambda: False)
+    assert lucy_cli.main(["add", "robocar_urdf", "gazebo"]) == 0
+    assert requests == [["robocar_urdf", "gazebo"]]
+
+
 def test_remove_drops_a_module_and_refuses_core(clone, capsys):
     root, calls = clone
     _select(root, ["teleop_hand", "so_arm101_urdf"])

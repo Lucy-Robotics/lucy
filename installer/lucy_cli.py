@@ -3,7 +3,7 @@
 
     lucy                    launch screen (Lucy.py), opens the control panel once ready
                             (lucy --no-open skips that, as LUCY_NO_OPEN=1 in .env does)
-    lucy add <module>       pick modules, install and build what they need, then restart a running Lucy
+    lucy add <module>       pick modules, install and build them, then restart Lucy on the added robot or backend
                             (add --plain to install/update/add/remove for plain line-by-line output)
     lucy remove <module>    unpick modules, remove what nothing needs any more, then restart a running Lucy
     lucy install            install and build this clone's selection (also repairs it)
@@ -78,9 +78,19 @@ def change_modules(add: list[str], remove: list[str], plain: bool = False) -> in
         if ids:
             print(f"  {sign} {', '.join(ids)}")
     rc = install_py("--modules", ",".join(new_picks), *plain_flag(plain))
+    if rc == 0 and add:
+        request_switch(add)
     if rc == 0 and restart_running_lucy():
         print(f"Restarting the running Lucy to {'load' if add else 'drop'} {', '.join(add or remove)}.")
     return rc
+
+
+def request_switch(modules: list[str]) -> None:
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from launcher.added_modules import request_switch as write_request
+
+    write_request(modules)
 
 
 def restart_running_lucy() -> bool:

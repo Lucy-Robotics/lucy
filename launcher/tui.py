@@ -8,6 +8,7 @@ try:
 except ImportError:
     curses = None
 
+from .added_modules import switch_to_added, take_switch_request
 from .apply import apply_changes, default_robot_selection, restore_selection
 from .background_apply import BackgroundApply
 from .autostart import autostart
@@ -367,6 +368,7 @@ def main(stdscr):
 
     state = LauncherState(load_config())
     restore_selection(state)
+    switch_to_added(state, take_switch_request())
     default_robot_selection(state)
     settle_selection(state)
     claims = other_instance_claims()
