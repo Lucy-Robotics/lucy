@@ -45,14 +45,16 @@ export function FloatingViewerModal({
             header={
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                     {headerExtra}
-                    <Button
-                        size="small"
-                        type="text"
-                        icon={isFullscreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />}
-                        onClick={toggle}
-                        title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
-                    />
                 </div>
+            }
+            headerActions={
+                <Button
+                    size="small"
+                    type="text"
+                    icon={isFullscreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />}
+                    onClick={toggle}
+                    title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+                />
             }
             isVisible={isVisible}
             onClose={onClose}
