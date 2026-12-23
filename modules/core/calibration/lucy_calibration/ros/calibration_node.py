@@ -106,6 +106,8 @@ class CalibrationNode(Node):
             if self._real
             else SimBackend(ids)
         )
+        if not self._real:
+            self._identity()
         self._lock = RegistryLock(self, reentrant)
         self._session = Session(
             backend=self._backend,
