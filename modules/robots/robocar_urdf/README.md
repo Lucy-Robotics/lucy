@@ -15,7 +15,7 @@ Releasing the deadman stops it: the lock times out after 0.1 s, and the speed dr
 
 ## Cameras
 
-On every backend, `launch/webcam.launch.py` starts the USB camera when it is plugged. On the hardware backend, `control.launch.py` starts the OAK-D through the `oak_camera` addon with `config/oak.yaml`. Both show in the panel's STREAM page.
+On every backend, `launch/webcam.launch.py` starts the USB camera when it is plugged. On the hardware backend, `control.launch.py` starts the OAK-D with `config/oak.yaml` when the `oak_camera` addon is installed (`lucy add oak_camera`). Both show in the panel's STREAM page.
 
 - Put `LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libudev.so.1` in `.env` on the Jetson: Pixi's libudev lists no USB device on its 4.9 kernel, so the OAK is never found.
 - The user needs the `video` group to read the USB camera: `sudo usermod -aG video $USER`.

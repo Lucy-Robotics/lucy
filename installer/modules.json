@@ -711,8 +711,7 @@
       ],
       "when": {
         "hardware": [
-          "host",
-          "oak_camera"
+          "host"
         ]
       },
       "default": false,
