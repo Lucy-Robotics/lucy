@@ -6,14 +6,14 @@
 import type { MeshPayload } from '../ros/handlers/Mesh.handler.ts';
 import { RobotStream } from './robotStream.ts';
 
-const MESH_URL = '/api/robot/mesh';
 const ENCODING_HEADER = 'x-lucy-mesh-encoding';
 
 export async function fetchApiMesh(path: string, quality = ''): Promise<MeshPayload | null> {
-    if (!RobotStream.getInstance().isOpen) return null;
+    const stream = RobotStream.getInstance();
+    if (!stream.isOpen) return null;
     let response: Response;
     try {
-        response = await fetch(`${MESH_URL}?${new URLSearchParams({ path, quality })}`);
+        response = await fetch(`${stream.basePath}/robot/mesh?${new URLSearchParams({ path, quality })}`);
     } catch {
         return null;
     }
