@@ -1,8 +1,9 @@
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use axum::extract::State;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::{Query, State};
 use axum::response::Response;
+use serde::Deserialize;
 use serde_json::json;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::oneshot;
@@ -13,18 +14,33 @@ use crate::robot::{ControlReply, Request, RobotLink, Target};
 static NEXT_CLIENT: AtomicU32 = AtomicU32::new(1);
 const NO_ROBOT: &str = "the robot link is not running";
 
-pub async fn robot_stream(ws: WebSocketUpgrade, State(link): State<RobotLink>) -> Response {
-    ws.on_upgrade(move |socket| serve(socket, link))
+#[derive(Deserialize)]
+pub struct ClientQuery {
+    #[serde(default)]
+    client_id: String,
 }
 
-async fn serve(mut socket: WebSocket, link: RobotLink) {
-    let client_id = format!("lucy_api_{}", NEXT_CLIENT.fetch_add(1, Ordering::Relaxed));
-    link.clients.lock().insert(client_id.clone());
+pub async fn robot_stream(
+    ws: WebSocketUpgrade,
+    State(link): State<RobotLink>,
+    Query(query): Query<ClientQuery>,
+) -> Response {
+    let client_id = match query.client_id.is_empty() {
+        true => format!("lucy_api_{}", NEXT_CLIENT.fetch_add(1, Ordering::Relaxed)),
+        false => query.client_id,
+    };
+    ws.on_upgrade(move |socket| serve(socket, link, client_id))
+}
+
+async fn serve(mut socket: WebSocket, link: RobotLink, client_id: String) {
+    link.socket_opened(&client_id);
     let hello = json!({ "client_id": client_id }).to_string();
     if socket.send(Message::Text(hello.into())).await.is_ok() {
         relay(&mut socket, &link, &client_id).await;
     }
-    link.clients.lock().remove(&client_id);
+    if !link.socket_closed(&client_id) {
+        return;
+    }
     let _ = link.requests.send(Request::Goodbye(client_id));
 }
 

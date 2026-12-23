@@ -4,6 +4,7 @@
  */
 
 import { decodeJointFrame, encodeJointFrame } from './jointFrame.ts';
+import { withClientId } from '../../Utils/clientIdentity.ts';
 
 export type ControlReply = { active_client: string; refused: string };
 type ServerText = { client_id?: unknown; active_client?: unknown; refused?: unknown };
@@ -35,7 +36,7 @@ export class RobotStream {
 
     connect(url = streamUrl()) {
         if (this.socket) return;
-        const socket = new WebSocket(url);
+        const socket = new WebSocket(withClientId(url));
         socket.binaryType = 'arraybuffer';
         socket.onmessage = (event: MessageEvent) => this.receive(event.data);
         socket.onclose = () => this.reset();
