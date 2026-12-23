@@ -537,6 +537,7 @@ export interface Robot3DViewerProps {
     joints?: JointControlState[];
     onJointValueChange?: (name: string, value: number) => void;
     isHandsOn?: boolean;
+    noRobot?: boolean;
 }
 
 const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
@@ -544,8 +545,13 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     joints,
     onJointValueChange,
     isHandsOn = false,
+    noRobot = false,
 }) => {
-    const { robot, loading, progress, error, reload } = useRobotModel();
+    const model = useRobotModel();
+    const { progress, reload } = model;
+    const robot = noRobot ? null : model.robot;
+    const loading = !noRobot && model.loading;
+    const error = noRobot ? null : model.error;
     const { arm: followerArm, missing: isFollowerMissing } = useFollowerArm();
     const followerSerial = followerArm?.serial;
     const { isConnected } = useRosConnection();

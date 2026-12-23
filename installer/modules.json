@@ -14,9 +14,9 @@
         "lucy_calibration",
         "lucy_config_generator",
         "lucy_config_pipeline",
+        "lucy_config_store",
         "lucy_control_supervisor",
-        "lucy_msgs",
-        "lucy_ros2_control"
+        "lucy_msgs"
       ],
       "panel": false,
       "pixi_feature": true,
@@ -201,7 +201,61 @@
             "access": "publish"
           }
         ]
-      }
+      },
+      "path": "modules/core"
+    },
+    {
+      "id": "lucy",
+      "name": "lucy",
+      "description": "Starts a whole robot, its panel and its backend.",
+      "module_type": "core",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": true,
+      "packages": [],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {},
+      "path": "modules/lucy"
+    },
+    {
+      "id": "control_panel",
+      "name": "control_panel",
+      "description": "Control panel of the robot, in the browser.",
+      "module_type": "panel",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": true,
+      "packages": [],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {},
+      "path": "control_panel"
+    },
+    {
+      "id": "emulator",
+      "name": "emulator",
+      "description": "Robot joints that follow the commands, without hardware.",
+      "module_type": "backend",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": true,
+      "packages": [
+        "lucy_emulator_control"
+      ],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {},
+      "path": "modules/backends/emulator"
     },
     {
       "id": "gazebo",
@@ -225,7 +279,8 @@
           "linux-arm"
         ]
       },
-      "api": {}
+      "api": {},
+      "path": "modules/backends/gazebo"
     },
     {
       "id": "hardware",
@@ -237,11 +292,14 @@
       ],
       "when": {},
       "default": false,
-      "packages": [],
+      "packages": [
+        "lucy_ros2_control_hardware"
+      ],
       "panel": false,
       "pixi_feature": true,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/backends/hardware"
     },
     {
       "id": "arduino_mega",
@@ -261,7 +319,8 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/backends/hardware/firmwares/arduino_mega"
     },
     {
       "id": "host",
@@ -281,7 +340,8 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/backends/hardware/firmwares/host"
     },
     {
       "id": "mcu_bridge",
@@ -301,7 +361,8 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/backends/hardware/firmwares/mcu_bridge"
     },
     {
       "id": "rp2040",
@@ -324,7 +385,8 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/backends/hardware/firmwares/rp2040"
     },
     {
       "id": "feetech",
@@ -344,7 +406,8 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/backends/hardware/drivers/feetech"
     },
     {
       "id": "pwm",
@@ -361,7 +424,8 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/backends/hardware/drivers/pwm"
     },
     {
       "id": "pwm-servo",
@@ -379,7 +443,8 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/backends/hardware/drivers/pwm-servo"
     },
     {
       "id": "serial",
@@ -396,7 +461,8 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/backends/hardware/drivers/serial"
     },
     {
       "id": "cli",
@@ -414,7 +480,8 @@
       "panel": false,
       "pixi_feature": true,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/addons/cli"
     },
     {
       "id": "device_camera",
@@ -433,7 +500,8 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/addons/device_camera"
     },
     {
       "id": "navigation",
@@ -452,7 +520,8 @@
       "panel": false,
       "pixi_feature": true,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/addons/navigation"
     },
     {
       "id": "oak_camera",
@@ -471,7 +540,8 @@
       "panel": false,
       "pixi_feature": true,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/addons/oak_camera"
     },
     {
       "id": "poses",
@@ -487,7 +557,8 @@
       "panel": true,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/addons/poses"
     },
     {
       "id": "random",
@@ -503,7 +574,8 @@
       "panel": true,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/addons/random"
     },
     {
       "id": "reset",
@@ -519,7 +591,8 @@
       "panel": true,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/addons/reset"
     },
     {
       "id": "ros_gui",
@@ -535,7 +608,8 @@
       "panel": false,
       "pixi_feature": true,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/addons/ros_gui"
     },
     {
       "id": "sensors",
@@ -560,7 +634,8 @@
             "access": "subscribe"
           }
         ]
-      }
+      },
+      "path": "modules/addons/sensors"
     },
     {
       "id": "teleop_gamepad",
@@ -609,7 +684,8 @@
             "access": "publish"
           }
         ]
-      }
+      },
+      "path": "modules/addons/teleop_gamepad"
     },
     {
       "id": "teleop_hand",
@@ -625,7 +701,8 @@
       "panel": true,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/addons/teleop_hand"
     },
     {
       "id": "teleop_leader",
@@ -664,7 +741,8 @@
             "access": "subscribe"
           }
         ]
-      }
+      },
+      "path": "modules/addons/teleop_leader"
     },
     {
       "id": "video_stream",
@@ -710,7 +788,8 @@
             "access": "subscribe"
           }
         ]
-      }
+      },
+      "path": "modules/addons/video_stream"
     },
     {
       "id": "inmoov_i2_urdf",
@@ -732,7 +811,8 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/robots/inmoov_i2_urdf"
     },
     {
       "id": "inmoov_urdf",
@@ -754,7 +834,8 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/robots/inmoov_urdf"
     },
     {
       "id": "robocar_urdf",
@@ -793,7 +874,8 @@
             "access": "subscribe"
           }
         ]
-      }
+      },
+      "path": "modules/robots/robocar_urdf"
     },
     {
       "id": "so_arm101_urdf",
@@ -815,7 +897,8 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/robots/so_arm101_urdf"
     }
   ],
   "environments": [
@@ -852,10 +935,14 @@
   "profiles": {
     "minimal": [
       "core",
+      "emulator",
       "so_arm101_urdf"
     ],
     "default": [
       "core",
+      "lucy",
+      "control_panel",
+      "emulator",
       "cli",
       "poses",
       "random",
@@ -867,18 +954,27 @@
     ],
     "default_inmoov": [
       "core",
+      "lucy",
+      "control_panel",
+      "emulator",
       "inmoov_urdf",
       "hardware",
       "reset"
     ],
     "default_car": [
       "core",
+      "lucy",
+      "control_panel",
+      "emulator",
       "robocar_urdf",
       "teleop_gamepad",
       "video_stream"
     ],
     "full": [
       "core",
+      "lucy",
+      "control_panel",
+      "emulator",
       "gazebo",
       "hardware",
       "cli",

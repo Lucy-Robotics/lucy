@@ -94,6 +94,6 @@ hardware config the stack uses. `domain_id:=` keeps several robots apart on one 
 
 - [Architecture index](README.md)
 - [Architecture guide](GUIDE.md)
-- [ros2_control notes](../core/ROS2_CONTROL.md)
+- [ros2_control notes](../../modules/backends/hardware/docs/ROS2_CONTROL.md)
 - [Pipeline / SHM](../core/architecture/pipeline_shm.md)
 - [Firmware](../../modules/backends/hardware/docs/architecture/firmware.md)

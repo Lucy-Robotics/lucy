@@ -14,12 +14,8 @@ export const PRODUCTION_MODE_EVENT = 'productionModeChanged';
 export const isProductionModeEnabled = () =>
     localStorage.getItem(PRODUCTION_MODE_SETTING) !== 'false';
 
-/**
- * True when no hardware or simulator is behind ros2_control: the generator emits
- * `publish_actuators=false` on LucySystemHardware only for `use_mock_hardware`.
- */
 export function isMockHardware(urdfXml: string): boolean {
-    return /<param\s+name="publish_actuators"\s*>\s*false\s*</.test(urdfXml);
+    return /<plugin>\s*lucy_emulator_control\/EmulatorSystem\s*<\/plugin>/.test(urdfXml);
 }
 
 const UNBOUNDED_JOINT_RANGE_RAD: UrdfJointLimitRad = { lowerRad: -Math.PI, upperRad: Math.PI };

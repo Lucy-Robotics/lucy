@@ -29,6 +29,8 @@ setuptools = ">=70,<80"
 nodejs = ">=20"
 yarn = "*"
 
+rust = ">=1.85"
+
 pytest = "*"
 pytest-cov = "*"
 pytest-mock = "*"
@@ -43,6 +45,12 @@ build = { depends-on = ["ros-build", "panel-build"] }
 colcon-defaults = "python installer/module_selection.py colcon-defaults"
 # Cargo for lucy_api and the host firmwares, in the Pixi env.
 rust-setup = "python installer/rust_toolchain.py"
+lucyd-build = { cmd = "cargo build --release --manifest-path apps/lucyd/Cargo.toml", inputs = ["apps/lucyd/Cargo.toml", "apps/lucyd/Cargo.lock", "apps/lucyd/crates"] }
+lucyd = { cmd = "cargo run -q --release --manifest-path apps/lucyd/Cargo.toml --bin lucyd -- run", description = "Run the lucyd module daemon in the foreground (Ctrl-C stops every unit)" }
+lucy-tui = { cmd = "cargo run -q --release --manifest-path apps/lucyd/Cargo.toml --bin lucy-tui --", description = "Terminal interface for lucyd" }
+lucyctl = { cmd = "cargo run -q --release --manifest-path apps/lucyd/Cargo.toml --bin lucyctl --", description = "Command-line client for lucyd" }
+lucyd-check = { cmd = "cargo run -q --release --manifest-path apps/lucyd/Cargo.toml --bin lucyd -- check", description = "Validate the runtime units of every module.toml" }
+lucyd-test = "cargo fmt --all --manifest-path apps/lucyd/Cargo.toml -- --check && cargo clippy --manifest-path apps/lucyd/Cargo.toml --workspace --all-targets -- -D warnings && cargo test --manifest-path apps/lucyd/Cargo.toml --workspace"
 
 [feature.build.target.unix.tasks]
 ros-build = { cmd = "python installer/colcon_prune_stale.py && (colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev || colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev) && bash installer/macos/link_workspace_libs.sh", inputs = ["modules", "build/lucy_colcon_defaults.yaml"], env = { COLCON_DEFAULTS_FILE = "build/lucy_colcon_defaults.yaml" }, depends-on = ["colcon-defaults"] }
@@ -94,12 +102,10 @@ shell = "bash launcher/scripts/pixi_dev_shell.sh"
 
 [feature.launcher.target.unix.tasks]
 # lucy_bringup stacks (launcher/scripts/pixi_lucy_launch.sh; NixOS GL via launcher/scripts/nix_gl_env.sh).
-# lucy.launch.py backend:=emulator|gazebo|hardware; extra args pass through, e.g. `pixi run core -- domain_id:=3`.
+# lucy.launch.py backend:=emulator|gazebo (hardware runs under lucyd, see `hardware` below); extra args pass through, e.g. `pixi run core -- domain_id:=3`.
 core = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh" }
 gazebo = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh backend:=gazebo" }
 gazebo-headless = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh backend:=gazebo headless:=true" }
-# Real robot: host drives USB-serial servos (SO-ARM101) / host relays to microcontroller boards.
-hardware = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh backend:=hardware" }
 
 [feature.launcher.target.win-64.tasks]
 rcl = { cmd = "python -c 'import rclpy; print(rclpy.__file__)'" } # TMP task for testing
@@ -110,6 +116,8 @@ gazebo-headless = { cmd = "python launcher/scripts/pixi_lucy_launch.py backend:=
 joint-states = "ros2 run joint_state_publisher joint_state_publisher"
 
 [feature.launcher.tasks]
+# Not a lucy_bringup backend: the task prints the lucyd command and exits non-zero.
+hardware = { cmd = "python -c \"import sys; print('hardware is not a lucy_bringup backend. Start the robot with lucyd: pixi run lucyctl -- start <robot_package>.robot@<instance> --arg <robot_package>', file=sys.stderr); sys.exit(1)\"" }
 # Standalone components (run in separate terminals alongside core / gazebo-*)
 control-panel = { cmd = "yarn dev", cwd = "control_panel" }
 lucy-cli = { cmd = "bash launcher/scripts/pixi_gui_launch.sh ros2 run lucy_cli tui" }
@@ -151,8 +159,14 @@ ros-jazzy-simulation-interfaces = "*"
 ros-jazzy-backward-ros = "*"
 # Robot descriptions are xacro; Gazebo used to bring it in.
 ros-jazzy-xacro = "*"
+ros-jazzy-joint-state-publisher = "*"
 pyyaml = "*"
 jinja2 = "*"
+# Multi-robot (plan-multi-robot.md, phase 0.1): per-instance rmw_zenoh router.
+# Installed but NOT the default RMW: lucyd units select it per instance via env
+# RMW_IMPLEMENTATION=rmw_zenoh_cpp. Pinned to the latest robostack-jazzy build (0.2.13,
+# linux-64/linux-aarch64/osx-64/osx-arm64/win-64); ships the rmw_zenohd router binary.
+ros-jazzy-rmw-zenoh-cpp = "0.2.13"
 
 # RealSense is not a Pixi dependency. Build it locally when needed:
 #   ./installer/build_local_realsense.sh  (or LUCY_BUILD_REALSENSE=1 python3 install.py)
@@ -179,9 +193,6 @@ env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFL
 libblas = { version = "*", build = "*openblas" }
 # r2r (lucy_api) generates its bindings with bindgen, which loads libclang.dll.
 libclang = "22.*"
-# Stands in for joint_state_broadcaster when no controller publishes /joint_states.
-# joint_state_publisher supplies it from the URDF (viewer only, not driveable).
-ros-jazzy-joint-state-publisher = "*"
 # 0.17.x imports em.OVERRIDE_OPT and cannot load extensions against empy 4.
 colcon-core = ">=0.19"
 colcon-defaults = ">=0.2.8,<0.3"
@@ -214,8 +225,13 @@ libgl-devel = "*"
 python = ">=3.10"             # for setup/flash scripts
 pyserial = "*"                # serial port detection and communication
 pkg-config = "*"
-# No boost-cpp here (conflicts with RoboStack libboost).
 
+# Multi-robot hardware target: one instance per robot, isolated by its own zenoh
+# router (core.zenohd@%i) and its own SHM segments: LUCY_SHM_DIR is the instance's
+# runtime directory, one file `<node>.shm` per ros2_control node (nothing in /dev/shm).
+# The firmware bridges are units of the robot module (`<robot>.robot@`, which requires
+# this target); start a robot through that one.
+# Plain units only: no lucy_bringup, no lucy_supervisor (both deprecated).
 [feature.hardware.tasks]
 # Zero-touch: installs rustup+elf2uf2 into $CONDA_PREFIX/{cargo,rustup}.
 # firmware_cargo_env.py points cargo/rustc at that layout (multi-platform).

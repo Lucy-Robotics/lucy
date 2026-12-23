@@ -19,6 +19,8 @@ from module_selection import ROOT, catalog, resolve
 MINIMAL_E2E = ["core", "cli", "poses", "random", "reset", "sensors", "teleop_hand", "inmoov_urdf", "so_arm101_urdf"]
 DEFAULT_ROBOT = "so_arm101_urdf"
 PANEL_E2E_ADDONS = ["poses", "reset"]
+PANEL = "control_panel"
+MINIMAL_BACKEND = "emulator"
 IGNORED_DIRS = ("docs/", "apps/")
 IGNORED_NAMES = (".gitignore", "LICENSE", "codecov.yml", "dependabot.yml")
 E2E_WORKFLOWS = (".github/workflows/e2e-minimal.yml", ".github/workflows/e2e-modules.yml")
@@ -58,7 +60,7 @@ def module_jobs(tested: Iterable[str], platforms: Iterable[str], cat: dict, root
     for m in cat["modules"]:
         if m["id"] not in set(tested) or not m.get("e2e"):
             continue
-        modules = resolve([m["id"], *PANEL_E2E_ADDONS, DEFAULT_ROBOT], cat)
+        modules = resolve([m["id"], PANEL, *PANEL_E2E_ADDONS, DEFAULT_ROBOT], cat)
         for platform in [p for p in m["e2e"]["platforms"] if p in set(platforms)]:
             jobs.append({
                 "name": f"{m['id']} ({platform})",
@@ -76,6 +78,10 @@ def plan(paths: Iterable[str], cat: dict, root: Path = ROOT, everything: bool = 
     ids = [m["id"] for m in cat["modules"]]
     touched = None if everything else touched_modules(paths, root)
     tested = set(ids) if touched is None else {mid for mid in ids if touched & set(resolve([mid], cat))}
+    if touched is not None and PANEL in touched:
+        tested = set(ids)
+    if touched is not None and MINIMAL_BACKEND in touched:
+        tested |= set(MINIMAL_E2E)
     e2e = [mid for mid in MINIMAL_E2E if mid in tested]
     robot_ids = {m["id"] for m in cat["modules"] if m["module_type"] == "robot"}
     robots = [mid for mid in e2e if mid in robot_ids] or [DEFAULT_ROBOT]
@@ -83,7 +89,7 @@ def plan(paths: Iterable[str], cat: dict, root: Path = ROOT, everything: bool = 
     module_e2e = ids if everything else changed_modules(paths, root)
     return {
         "run": bool(e2e),
-        "modules": resolve(e2e + PANEL_E2E_ADDONS + robots, cat) if e2e else [],
+        "modules": resolve(e2e + [MINIMAL_BACKEND, PANEL] + PANEL_E2E_ADDONS + robots, cat) if e2e else [],
         "robots": robots if e2e else [],
         "platforms": [PLATFORMS[p] for p in platforms],
         "module_e2e": module_jobs(module_e2e, platforms, cat, root),

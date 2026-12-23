@@ -81,8 +81,9 @@ def download(url: str, dest: Path) -> None:
 
 
 def install_rustup(cargo_bin: Path) -> None:
-    if shutil.which("rustup"):
-        result = subprocess.run(["rustup", "--version"], capture_output=True, text=True)
+    rustup = cargo_bin / ("rustup.exe" if is_windows() else "rustup")
+    if rustup.exists():
+        result = subprocess.run([str(rustup), "--version"], capture_output=True, text=True)
         log.info(f"rustup already installed (Pixi env): {result.stdout.strip()}")
         return
 
@@ -120,7 +121,7 @@ def install_rustup(cargo_bin: Path) -> None:
         if init_path.exists():
             init_path.unlink()
 
-    if not (cargo_bin / ("rustup.exe" if is_windows() else "rustup")).exists():
+    if not rustup.exists():
         log.error("rustup binary missing after install")
         sys.exit(1)
 

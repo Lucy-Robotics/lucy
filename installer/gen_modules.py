@@ -3,7 +3,7 @@
 from the module manifests.
 
 A folder holding a module.toml is a module: the folder names it, the folder above gives its type
-(modules/core/ is the one module without a type folder), and its package.xml, README or Cargo.toml describes it.
+(modules/core/ and control_panel/ are the modules without a type folder), and its package.xml, README or Cargo.toml describes it.
 A module inside another module's folder requires it. In module.toml, `requires = [...]` lists the
 modules it needs besides core, `[when.<module>] requires = [...]` what it needs once that module
 is installed too, and the `[pixi...]` tables (system packages, tasks, activation) are copied into
@@ -33,12 +33,14 @@ E2E_PLATFORMS = {"linux", "linux-arm", "macos", "windows"}
 FULL_ONLY_FEATURES = ["e2e"]
 TEST_ENVIRONMENTS = {"minimal-e2e": "minimal"}
 ENVIRONMENTS = {"minimal": ["cli"], "default": ["cli", "hardware"]}
-PROFILES = {"minimal": ["so_arm101_urdf"], "default": ["hardware"], "default_inmoov": ["inmoov_urdf", "hardware", "reset"],
-            "default_car": ["robocar_urdf", "teleop_gamepad", "video_stream"]}
+PROFILES = {"minimal": ["emulator", "so_arm101_urdf"], "default": ["hardware"],
+            "default_inmoov": ["lucy", "control_panel", "emulator", "inmoov_urdf", "hardware", "reset"],
+            "default_car": ["lucy", "control_panel", "emulator", "robocar_urdf", "teleop_gamepad", "video_stream"]}
 SOLVE_GROUP = "lucy"
 API_FIELDS = {"topic": {"name", "type", "access", "control"}, "service": {"name", "type"},
               "action": {"name", "type"}, "stream": {"kind", "name", "type"}}
 TOPIC_ACCESS = {"subscribe", "publish", "both"}
+SINGLETONS = {"modules/core": "core", "modules/lucy": "core", "control_panel": "panel"}  # modules with no type folder
 TYPES = {"backends": "backend", "firmwares": "firmware", "drivers": "driver", "addons": "addon", "robots": "robot"}
 
 
@@ -65,10 +67,10 @@ def module_folders(root: Path) -> dict[str, tuple[str, Path]]:
         if "module.toml" not in filenames:
             continue
         folder = Path(dirpath)
-        module_type = "core" if folder == root / "modules" / "core" else TYPES.get(folder.parent.name)
+        module_type = SINGLETONS.get(folder.relative_to(root).as_posix()) or TYPES.get(folder.parent.name)
         where = folder.relative_to(root).as_posix()
         if module_type is None or folder == root:
-            raise SystemExit(f"{where}/module.toml: a module is modules/core/ or sits in a folder named {', '.join(TYPES)}")
+            raise SystemExit(f"{where}/module.toml: a module is modules/core/, modules/lucy/ or control_panel/ or sits in a folder named {', '.join(TYPES)}")
         if folder.name in found:
             raise SystemExit(f"{where}: another module is already named {folder.name}")
         found[folder.name] = (module_type, folder)
@@ -89,7 +91,7 @@ def description(folder: Path, mine: list[Path]) -> str:
             return " ".join(found.group(1).split())
     for readme in sorted(folder.glob("[Rr][Ee][Aa][Dd][Mm][Ee].md")):
         lines = [line.strip() for line in readme.read_text(encoding="utf-8").splitlines()]
-        return next((line for line in lines if line and not line.startswith("#")), "")
+        return next((line for line in lines if line and not line.startswith(("#", "<!--", "[!["))), "")
     cargo = folder / "Cargo.toml"
     return tomllib.loads(cargo.read_text(encoding="utf-8")).get("package", {}).get("description", "") if cargo.is_file() else ""
 
@@ -106,8 +108,8 @@ def load_manifests(root: Path) -> list[dict]:
         text = path.read_text(encoding="utf-8")
         data = tomllib.loads(text)
         when = data.get("when", {})
-        if set(data) - {"summary", "requires", "when", "pixi", "e2e", "api"} or any(set(t) - {"requires"} for t in when.values()):
-            raise SystemExit(f"{path}: a manifest holds only `summary`, `requires = [...]`, [when.<module>], [e2e], [api] and [pixi...] tables")
+        if set(data) - {"summary", "requires", "when", "pixi", "e2e", "api", "units", "tags"} or any(set(t) - {"requires"} for t in when.values()):
+            raise SystemExit(f"{path}: a manifest holds only `summary`, `requires = [...]`, [when.<module>], [e2e], [api], [pixi...], [units...] and [tags...] tables")
         parent = innermost(folder, folders)
         mine = sorted(d for d, m in owner.items() if m == mid)
         modules.append({
@@ -123,6 +125,7 @@ def load_manifests(root: Path) -> list[dict]:
             "pixi_feature": "pixi" in data,
             "e2e": e2e_entry(root, folder, data.get("e2e")),
             "api": api_routes(path.relative_to(root).as_posix(), data.get("api", {})),
+            "path": folder.relative_to(root).as_posix(),
             "_path": path.relative_to(root).as_posix(),
             "_text": text,
         })
@@ -135,7 +138,7 @@ def load_manifests(root: Path) -> list[dict]:
     orphans = sorted(name for d, name in packages.items() if owner[d] is None)
     if orphans:
         raise SystemExit(f"ROS packages outside every module: {orphans}. Move them into a module folder.")
-    order = ["core", *TYPES.values()]
+    order = ["core", "panel", *TYPES.values()]
     return sorted(modules, key=lambda m: (order.index(m["module_type"]), m["id"]))
 
 

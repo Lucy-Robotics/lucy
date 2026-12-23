@@ -3,7 +3,7 @@ use core::f32::consts::TAU;
 use firmware_core::data::ShmHeader;
 use firmware_core::utils::map_range;
 
-/// Mirrored by `kRustElementSize` in `lucy_ros2_control/test/test_shared_memory_channel.cpp`.
+/// Mirrored by `kRustElementSize` in `backends/hardware/ros2_control_hardware/test/test_shared_memory_channel.cpp`.
 #[test]
 fn shm_arrays_hold_four_byte_values() {
     assert_eq!(ShmHeader::size_for(0), 192);

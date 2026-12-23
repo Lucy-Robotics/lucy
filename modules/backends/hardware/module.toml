@@ -1,10 +1,105 @@
 summary = "Drives the real robot: firmwares and host bridges."
 
+requires = ["core"]
+
 [pixi.dependencies]
 # rustup supplies the toolchain; conda-forge has no thumbv6m-none-eabi rust-std (checked 2026-09-09).
 python = ">=3.10"             # for setup/flash scripts
 pyserial = "*"                # serial port detection and communication
 pkg-config = "*"
+
+# Multi-robot hardware target: one instance per robot, isolated by its own zenoh
+# router (core.zenohd@%i) and its own SHM segments: LUCY_SHM_DIR is the instance's
+# runtime directory, one file `<node>.shm` per ros2_control node (nothing in /dev/shm).
+# The firmware bridges are units of the robot module (`<robot>.robot@`, which requires
+# this target); start a robot through that one.
+# Plain units only: no lucy_bringup, no lucy_supervisor (both deprecated).
+[units."robot@"]
+type = "target"
+description = "Real robot: ros2_control on the Lucy hardware interface"
+# Infra (zenohd, lucy_api, config, calibration wizard) stays here, out of hardware.stack@.
+requires = ["core.zenohd@%i", "hardware.stack@%i", "hardware.calibration@%i"]
+wants = ["core.api@%i", "core.config@%i"]
+# A crashed lucyd must not restart a robot that may move: the operator relaunches it.
+relaunch = false
+
+[units."robot@".arg]
+kind = "module"
+module_type = "robot"
+
+# What a config change rebuilds: the config pipeline restarts this target, not robot@,
+# so the infra (and the action server running the reload) stays up.
+[units."stack@"]
+type = "target"
+description = "Robot stack of a hardware instance: URDF, robot_state_publisher, ros2_control, controllers, torque gate"
+requires = ["hardware.urdf@%i", "core.rsp@%i"]
+slots = ["backend"]
+# ros2_control only comes up once the arm is calibrated (hardware.calibrated@): until then
+# control is skipped and this target stays up (control is a want).
+wants = ["hardware.control@%i", "hardware.controllers@%i", "hardware.torque@%i"]
+relaunch = false
+
+[units."stack@".arg]
+kind = "module"
+module_type = "robot"
+
+[units."urdf@"]
+type = "oneshot"
+description = "Write the hardware URDF and controllers.yaml of one robot instance"
+exec = ["python", "-m", "lucy_config_generator.backend_stack", "%w/modules/robots/%a", "%t/%i", "--backend", "hardware"]
+before = ["core.rsp@%i", "hardware.control@%i"]
+
+[units."calibrated@"]
+type = "oneshot"
+description = "Succeeds once every enabled actuator has physical limits; fails while waiting for calibration"
+exec = ["python", "-m", "lucy_config_generator.require_calibrated", "%w/modules/robots/%a"]
+requires = ["hardware.urdf@%i"]
+after = ["hardware.urdf@%i"]
+
+[units."control@"]
+type = "service"
+description = "ros2_control_node on the Lucy hardware interface, once calibrated"
+exec = ["ros2", "run", "controller_manager", "ros2_control_node", "--ros-args",
+        "--params-file", "%t/%i/controllers.yaml", "-r", "~/robot_description:=/robot_description"]
+env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json", LUCY_SHM_DIR = "%t/%i/shm" }
+requires = ["core.zenohd@%i", "hardware.calibrated@%i"]
+after = ["core.zenohd@%i", "core.rsp@%i", "hardware.calibrated@%i"]
+restart = "on-failure"
+restart_sec = 2
+
+[units."controllers@"]
+type = "oneshot"
+description = "Load and activate the controllers of controllers.yaml"
+exec = ["python", "-m", "lucy_config_generator.spawn_controllers", "%t/%i/controllers.yaml"]
+env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json" }
+requires = ["hardware.control@%i"]
+after = ["core.zenohd@%i", "hardware.control@%i"]
+
+[units."torque@"]
+type = "service"
+description = "Torque gate: Control Robot ON/OFF writes the torque_enable controllers"
+exec = ["python", "%w/modules/backends/hardware/scripts/torque_gate.py", "%t/%i/controllers.yaml"]
+env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json" }
+# The control lock (/lucy/active_client) comes from the client registry in core.config@,
+# which hardware.robot@ wants. Only ordered after it: a dependency would make config@ a
+# member of hardware.stack@, and a reload must never restart the config pipeline.
+# Not ordered after hardware.controllers@: the gate must see the lock free before an
+# operator can take it, and it writes whenever a controller starts listening.
+requires = ["core.zenohd@%i", "hardware.urdf@%i"]
+after = ["core.zenohd@%i", "core.config@%i", "hardware.urdf@%i"]
+restart = "on-failure"
+restart_sec = 2
+
+[units."calibration@"]
+type = "service"
+description = "Calibration wizard, arm identity and control gate for one robot instance"
+exec = ["ros2", "run", "lucy_calibration", "calibration_node", "--ros-args", "-p", "robot_package:=%a"]
+env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json" }
+# The control lock is served by the client registry, which lives in core.config@.
+requires = ["core.zenohd@%i", "core.config@%i"]
+after = ["core.zenohd@%i", "core.config@%i"]
+restart = "on-failure"
+restart_sec = 2
 # No boost-cpp here (conflicts with RoboStack libboost).
 
 [pixi.tasks]

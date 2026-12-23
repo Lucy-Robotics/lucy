@@ -7,7 +7,7 @@ previous calibration.
 
 from __future__ import annotations
 
-from lucy_calibration.store import ConfigStore
+from lucy_config_store.store import ConfigStore
 
 from .apply import SessionApplyMixin
 from .constants import FOLLOWER

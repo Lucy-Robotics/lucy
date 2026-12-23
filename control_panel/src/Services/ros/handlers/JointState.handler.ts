@@ -237,7 +237,7 @@ export class JointStateHandler {
     if (!stream.isOpen || ControlModeHandler.getInstance().currentControllerId !== stream.clientId) return false;
     const positions = new Map(joints.map((joint) => [joint.name, this.jointRad(joint)]));
     if (!stream.sendTarget(positions, durationMs)) return false;
-    Diagnostics.record('command', 'published', 'ok', `${positions.size} joint(s) -> /api/robot/stream`);
+    Diagnostics.record('command', 'published', 'ok', `${positions.size} joint(s) -> ${stream.basePath}/robot/stream`);
     return true;
   }
 }

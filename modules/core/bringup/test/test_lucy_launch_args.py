@@ -28,6 +28,7 @@ DEFAULTS = {
     "backend": "emulator",
     "headless": "false",
     "rviz": "false",
+    "web_ros_api": "true",
     "domain_id": "0",
     "robot_package": "inmoov_urdf",
 }
@@ -102,46 +103,10 @@ def test_backend_drives_gazebo_and_mock_without_a_bridge(
     assert env["LUCY_BRIDGE"] == ""
 
 
-@pytest.mark.parametrize(
-    "declared, bridge",
-    [("bridge: host\n", "host"), ("bridge: MCU_BRIDGE\n", "mcu_bridge")],
-)
-def test_real_hardware_runs_the_bridge_the_robot_package_names(
-    mod, robot, declared, bridge
-):
-    robot("urdf_path: description/urdf/robot.urdf.xacro\n" + declared)
-    configs, env = _applied(mod, backend="hardware")
-    assert configs["use_gazebo"] == "false"
-    assert configs["use_mock_hardware"] == "false"
-    assert env["LUCY_BRIDGE"] == bridge
-
-
-@pytest.mark.parametrize(
-    "declared, message",
-    [
-        ("urdf_path: description/urdf/robot.urdf.xacro\n", "to name its bridge"),
-        ("bridge: usb\n", "not 'usb'"),
-    ],
-)
-def test_real_hardware_needs_the_robot_package_to_name_a_known_bridge(
-    mod, robot, declared, message
-):
-    robot(declared)
-    with pytest.raises(RuntimeError, match=message):
-        mod.launch_settings(_context(backend="hardware"))
-
-
-def test_a_robot_package_without_control_launch_yaml_cannot_run_real_hardware(
-    mod, robot
-):
-    with pytest.raises(RuntimeError, match="to name its bridge"):
-        mod.launch_settings(_context(backend="hardware"))
-
-
 def test_bridge_argument_is_refused_with_where_it_moved(mod, robot):
     robot("bridge: host\n")
     with pytest.raises(RuntimeError, match="config/control.launch.yaml"):
-        mod.launch_settings(_context(backend="hardware", bridge="mcu_bridge"))
+        mod.launch_settings(_context(backend="emulator", bridge="mcu_bridge"))
 
 
 def test_domain_id_is_exported(mod):
@@ -245,21 +210,33 @@ def test_backend_defaults_to_the_emulator_and_is_limited_to_its_choices(mod):
     assert perform_substitutions(_context(), backend.default_value) == "emulator"
 
 
+def _web_ros_api_include(module):
+    from launch.actions import IncludeLaunchDescription
+
+    return next(
+        entity
+        for entity in module.generate_launch_description().entities
+        if isinstance(entity, IncludeLaunchDescription)
+        and "web_ros_api" in str(entity.launch_description_source.location)
+    )
+
+
+def test_web_ros_api_runs_by_default(mod):
+    assert _declared(mod)["web_ros_api"].choices == ["true", "false"]
+    assert _web_ros_api_include(mod).condition.evaluate(_context()) is True
+
+
+def test_web_ros_api_false_leaves_lucy_api_and_the_config_pipeline_to_lucyd(mod):
+    assert (
+        _web_ros_api_include(mod).condition.evaluate(_context(web_ros_api="false"))
+        is False
+    )
+
+
 def test_web_ros_api_needs_an_explicit_backend(web):
     backend = _declared(web)["backend"]
     assert backend.choices == ["emulator", "gazebo", "hardware"]
     assert backend.default_value is None
-
-
-@pytest.mark.parametrize(
-    "backend, real",
-    [("emulator", "false"), ("gazebo", "false"), ("hardware", "true")],
-)
-def test_only_the_hardware_backend_calibrates_the_physical_arm(web, backend, real):
-    context = _context(backend=backend)
-    for action in web._derive_real(context):
-        action.execute(context)
-    assert context.launch_configurations["real"] == real
 
 
 def test_addons_start_their_nodes_and_their_launch_files(mod, monkeypatch, tmp_path):
@@ -291,3 +268,60 @@ def test_addons_start_their_nodes_and_their_launch_files(mod, monkeypatch, tmp_p
     assert isinstance(launch, IncludeLaunchDescription)
     launch.launch_description_source.get_launch_description(context)
     assert launch.launch_description_source.location == str(launch_file)
+
+
+def test_hardware_is_refused_with_the_lucyd_command(mod, robot):
+    robot("bridge: host\n")
+    with pytest.raises(RuntimeError, match="not a lucy_bringup backend") as error:
+        mod.launch_settings(_context(backend="hardware"))
+    assert "lucyctl -- start" in str(error.value)
+    assert "--arg" in str(error.value)
+
+
+@pytest.mark.parametrize("backend", ["emulator", "gazebo"])
+def test_other_backends_are_not_refused(mod, robot, backend):
+    robot("bridge: host\n")
+    assert mod.launch_settings(_context(backend=backend))["backend"] == backend
+
+
+def test_web_ros_api_refuses_hardware(web):
+    with pytest.raises(RuntimeError, match="web_ros_api.launch.py: hardware is not"):
+        web._refuse_hardware(_context(backend="hardware"))
+    web._refuse_hardware(_context(backend="emulator"))
+
+
+@pytest.mark.parametrize("file_name", ["lucy.launch.py", "web_ros_api.launch.py"])
+def test_the_hardware_guard_comes_before_every_process_or_include(file_name):
+    from launch.actions import (
+        DeclareLaunchArgument,
+        ExecuteProcess,
+        GroupAction,
+        IncludeLaunchDescription,
+        OpaqueFunction,
+        RegisterEventHandler,
+        SetEnvironmentVariable,
+    )
+    from launch_ros.actions import Node
+
+    entities = _load_launch_module(file_name).generate_launch_description().entities
+    names = [
+        getattr(getattr(e, "_OpaqueFunction__function", None), "__name__", "")
+        for e in entities
+    ]
+    guard = (
+        names.index("_apply_launch_settings")
+        if file_name == "lucy.launch.py"
+        else names.index("_refuse_hardware")
+    )
+    assert all(isinstance(e, DeclareLaunchArgument) for e in entities[:guard])
+    side_effects = (
+        ExecuteProcess,
+        GroupAction,
+        IncludeLaunchDescription,
+        Node,
+        RegisterEventHandler,
+        SetEnvironmentVariable,
+    )
+    assert any(isinstance(e, side_effects) for e in entities[guard + 1 :])
+    assert not any(isinstance(e, side_effects) for e in entities[:guard])
+    assert isinstance(entities[guard], OpaqueFunction)

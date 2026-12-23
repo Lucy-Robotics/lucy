@@ -7,6 +7,8 @@ import { useEffect, useRef } from 'react';
 import ROSLIB from 'roslib';
 import { Button, Tooltip } from 'antd';
 import { PoweroffOutlined } from '@ant-design/icons';
+import { useRobotInstancesContext } from '../contexts/RobotInstancesContext.tsx';
+import { stopOrder } from '../Services/lucyd/launch.ts';
 import { RosService } from '../Services/ros/ros.service.ts';
 
 const STOP_TOPIC = '/lucy/stop';
@@ -14,6 +16,13 @@ export const STOPPED_KEY = 'lucy-stopped';
 
 export function StopLucyButton({ isConnected }: { isConnected: boolean }) {
     const topicRef = useRef<ROSLIB.Topic | null>(null);
+    const { client, status, modules } = useRobotInstancesContext();
+    const lucydUnits = client && status === 'connected' ? stopOrder(modules) : [];
+    const canStop = isConnected || lucydUnits.length > 0;
+
+    useEffect(() => {
+        if (status === 'connected') sessionStorage.removeItem(STOPPED_KEY);
+    }, [status]);
 
     useEffect(() => {
         const ros = RosService.getInstance().rosConnection;
@@ -30,16 +39,22 @@ export function StopLucyButton({ isConnected }: { isConnected: boolean }) {
 
     const stop = () => {
         sessionStorage.setItem(STOPPED_KEY, '1');
+        if (client && lucydUnits.length > 0) {
+            for (const unit of lucydUnits) {
+                client.request({ cmd: 'stop', unit }).catch((error: unknown) => console.warn(`lucyd did not confirm stopping ${unit}:`, error));
+            }
+            return;
+        }
         topicRef.current?.publish(new ROSLIB.Message({ data: 'stop' }));
     };
 
     return (
-        <Tooltip title={isConnected ? 'Stop Lucy' : 'Lucy is not connected'}>
+        <Tooltip title={canStop ? 'Stop Lucy' : 'Lucy is not connected'}>
             <Button
                 className="nav-item-btn stop-lucy-btn"
                 aria-label="Stop Lucy"
                 icon={<PoweroffOutlined />}
-                disabled={!isConnected}
+                disabled={!canStop}
                 onClick={stop}
             />
         </Tooltip>

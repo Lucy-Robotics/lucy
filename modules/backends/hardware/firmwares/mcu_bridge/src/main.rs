@@ -5,8 +5,10 @@ use std::time::{Duration, Instant};
 use communication::{
     Body, Error as FrameError, Frame, FrameDecoder, JointCommands, JointStates, encode, frame_len,
 };
-use firmware_core::data::{LinkState, SharedTable};
-use host::shm::{Shm, node_name};
+use firmware_core::data::SharedTable;
+use firmware_core::joint::TorqueStatus;
+use host::bridge_link::{BridgeLink, CHECK_PERIOD, Commands, Event};
+use host::shm::{ShmLink, node_name};
 use host::signal::{install_stop_handler, stop_requested};
 use host::usb_port::{ClearBuffer, UsbPort, UsbPortConfig};
 use serial::SerialChannel;
@@ -51,31 +53,23 @@ impl std::fmt::Display for ReplyError {
     }
 }
 
-/// Seqlock read
-fn read_commands<const N: usize>(shm: &SharedTable, n: usize) -> JointCommands<N> {
-    loop {
-        let before = shm.header().command_seq.load(Ordering::Acquire);
-        if !before.is_multiple_of(2) {
-            std::hint::spin_loop();
-            continue;
-        }
-
-        let mut commands = JointCommands::<N>::default();
-        commands.positions[..n].copy_from_slice(&shm.hw_commands()[..n]);
-        commands.velocities[..n].copy_from_slice(&shm.hw_velocities()[..n]);
-        commands.accelerations[..n].copy_from_slice(&shm.hw_accelerations()[..n]);
-        for (enabled, &t) in commands
-            .torque_enabled
-            .iter_mut()
-            .zip(&shm.hw_torque_enabled()[..n])
-        {
-            *enabled = t >= 0.5;
-        }
-
-        if shm.header().command_seq.load(Ordering::Acquire) == before {
-            return commands;
-        }
+/// The first `joints` joints of a command BridgeLink copied out of the segment (it
+/// handles the seqlock and keeps torque off until rearmed).
+fn take_commands<const N: usize>(from: &Commands, joints: usize) -> JointCommands<N> {
+    let n = joints.min(from.positions.len()).min(N);
+    let mut commands = JointCommands::<N>::default();
+    commands.positions[..n].copy_from_slice(&from.positions[..n]);
+    commands.velocities[..n].copy_from_slice(&from.velocities[..n]);
+    commands.accelerations[..n].copy_from_slice(&from.accelerations[..n]);
+    for (i, enabled) in commands.torque_enabled[..n].iter_mut().enumerate() {
+        *enabled = from.torque(i) == TorqueStatus::Enabled;
     }
+    commands
+}
+
+/// The controller is gone: the next frames carry torque off, at the last goals.
+fn drop_torque<const N: usize>(commands: &mut JointCommands<N>) {
+    commands.torque_enabled = [false; N];
 }
 
 fn write_states<const N: usize>(shm: &mut SharedTable, n: usize, states: &JointStates<N>) {
@@ -203,10 +197,27 @@ fn connect(serial: Option<&str>, lock: Option<&Path>) -> Option<(UsbPort, Board)
     None
 }
 
-fn main() {
-    let shm = Shm::attach(&node_name());
+/// Steps `link` until it attaches; `None` on stop.
+fn wait_attach(link: &mut BridgeLink) -> Option<usize> {
+    while !stop_requested() {
+        link.step(Instant::now(), |_| {});
+        if let Some(shm) = link.attached() {
+            return Some(shm.max_actuators());
+        }
+        std::thread::sleep(CHECK_PERIOD);
+    }
+    None
+}
 
+fn main() {
     install_stop_handler();
+
+    let mut link = BridgeLink::new(ShmLink::new(&node_name()), Instant::now());
+    let Some(max_actuators) = wait_attach(&mut link) else {
+        return;
+    };
+    // connect() cannot step the link: let go of the segment until run() attaches again.
+    link.release();
 
     let serial = usb_serial();
     let lock = flash_lock(serial.as_deref());
@@ -217,13 +228,13 @@ fn main() {
     // shortcut: assumes virtual_pins are 0..joints-1
     let width = match board {
         Board::Rp2040 => RP2040_JOINTS,
-        Board::Mega => shm.max_actuators() + 1,
+        Board::Mega => max_actuators + 1,
     };
     macro_rules! dispatch {
         ($($w:literal)*) => {
             match width {
-                $($w => run::<$w>(shm, port, board, serial, lock),)*
-                w => panic!("no link for {w} slots (shm declares {} joints)", shm.max_actuators()),
+                $($w => run::<$w>(link, max_actuators, port, board, serial, lock),)*
+                w => panic!("no link for {w} slots (shm declares {max_actuators} joints)"),
             }
         };
     }
@@ -231,13 +242,13 @@ fn main() {
 }
 
 fn run<const N: usize>(
-    mut shm: Shm,
+    mut link: BridgeLink,
+    n: usize,
     mut port: UsbPort,
     board: Board,
     serial: Option<String>,
     lock: Option<PathBuf>,
 ) {
-    let n = shm.max_actuators();
     let joints = if board == Board::Mega {
         N - 1
     } else {
@@ -265,15 +276,19 @@ fn run<const N: usize>(
     let label = serial.clone().unwrap_or_default();
     let mut last_answer = Instant::now();
     let mut answering = None;
+    let mut commands = JointCommands::<N>::default();
     while !stop_requested() {
         if lock.as_deref().is_some_and(|l| l.exists()) {
             println!("Board {label} is being flashed: releasing the port");
             drop(port);
-            shm.header().set_link_state(LinkState::Disconnected);
+            // connect() cannot step the link: let go of the segment meanwhile.
+            link.release();
             port = match connect(serial.as_deref(), lock.as_deref()) {
                 Some((port, _)) => port,
                 None => break,
             };
+            // The board was reset: no torque until the controller sends torque off.
+            drop_torque(&mut commands);
             decoder.reset();
             answering = None;
             last_reply = None;
@@ -283,14 +298,39 @@ fn run<const N: usize>(
         next_tick += period;
         seq = seq.wrapping_add(1);
 
-        let commands = read_commands::<N>(&shm, joints);
+        // A segment read never blocks: a command overlapped by a write waits for the next
+        // tick, and a command_seq left odd by a crash silences the controller.
+        match link.step(Instant::now(), |c| commands = take_commands(c, joints)) {
+            Some(Event::Silenced) => {
+                drop_torque(&mut commands);
+                eprintln!(
+                    "Warning: ros2_control stopped writing to {}: torque off until rearmed, heartbeat paused",
+                    link.name()
+                );
+            }
+            Some(Event::Detached) => {
+                drop_torque(&mut commands);
+                eprintln!(
+                    "Warning: left shared memory {} (removed, replaced or silent): torque off",
+                    link.name()
+                );
+            }
+            Some(Event::Resumed) => println!(
+                "ros2_control writes to {}: torque comes back after a torque-off command",
+                link.name()
+            ),
+            Some(Event::Attached) | None => {}
+        }
         let len = encode(&Frame::new(seq, Body::Command(commands)), &mut frame)
             .expect("frame buffer is frame_len(N)");
 
         match port.write(&frame[..len]) {
             Ok(()) => match wait_reply(&mut port, &mut decoder, seq) {
                 Ok(states) => {
-                    write_states(&mut shm, joints, &states);
+                    if let Some(shm) = link.serving() {
+                        let n = joints.min(shm.max_actuators());
+                        write_states(shm, n, &states);
+                    }
                     last_answer = Instant::now();
                     last_reply = Some(last_answer);
                     if answering != Some(true) {
@@ -324,18 +364,17 @@ fn run<const N: usize>(
         }
 
         let linked = port.connected() && last_reply.is_some_and(|t| t.elapsed() < LINK_TIMEOUT);
-        shm.header().set_link_state(if linked {
-            LinkState::Connected
-        } else {
-            LinkState::Disconnected
-        });
-        shm.header().beat();
+        link.serve(linked);
 
         let now = Instant::now();
         if answering != Some(false) && now - last_answer > SILENT_AFTER {
             answering = Some(false);
             println!("Board {label} not answering");
             if board == Board::Mega {
+                // The board resets into its bootloader: let go of the segment meanwhile,
+                // and no torque until the controller sends torque off.
+                link.release();
+                drop_torque(&mut commands);
                 std::thread::sleep(BOOTLOADER_TIMEOUT);
                 next_tick = Instant::now();
                 continue;
@@ -355,7 +394,7 @@ fn run<const N: usize>(
         problems.flush();
     }
 
-    shm.header().set_link_state(LinkState::Disconnected);
+    link.release();
 }
 
 #[derive(Clone, Copy)]
@@ -438,7 +477,13 @@ mod tests {
         payload[..n].copy_from_slice(&[1.0, 2.0, 3.0]);
         payload[3 * n..4 * n].copy_from_slice(&[1.0, 0.0, 1.0]);
 
-        let commands = read_commands::<3>(&shm, 2);
+        let copy = Commands {
+            positions: shm.hw_commands().to_vec(),
+            velocities: shm.hw_velocities().to_vec(),
+            accelerations: shm.hw_accelerations().to_vec(),
+            torque_enabled: shm.hw_torque_enabled().to_vec(),
+        };
+        let commands = take_commands::<3>(&copy, 2);
         assert_eq!(commands.positions, [1.0, 2.0, 0.0]);
         assert_eq!(commands.torque_enabled, [true, false, false]);
 
@@ -457,6 +502,31 @@ mod tests {
         assert_eq!(shm.hw_currents(), [1.0, 2.0, 0.0]);
         assert_eq!(shm.hw_loads(), [-1.0, -2.0, 0.0]);
         assert_eq!(shm.header().state_seq.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn a_segment_with_fewer_joints_than_the_link_fills_what_it_has() {
+        let copy = Commands {
+            positions: vec![1.0],
+            velocities: vec![2.0],
+            accelerations: vec![3.0],
+            torque_enabled: vec![f32::NAN],
+        };
+        let commands = take_commands::<3>(&copy, 3);
+        assert_eq!(commands.positions, [1.0, 0.0, 0.0]);
+        assert_eq!(commands.torque_enabled, [false; 3], "NaN is torque off");
+    }
+
+    #[test]
+    fn a_lost_controller_sends_torque_off_at_the_last_goals() {
+        let mut commands = JointCommands::<2> {
+            positions: [0.5, -0.5],
+            torque_enabled: [true, true],
+            ..JointCommands::default()
+        };
+        drop_torque(&mut commands);
+        assert_eq!(commands.positions, [0.5, -0.5]);
+        assert_eq!(commands.torque_enabled, [false, false]);
     }
 
     #[test]

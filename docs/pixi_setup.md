@@ -59,7 +59,7 @@ Run in **separate terminals** (or use the Control Center, `python3 Lucy.py`). RO
 | Task | Command |
 |------|---------|
 | Core (emulator backend) | `pixi run core` |
-| Hardware backend | `pixi run hardware` |
+| Hardware backend | `pixi run lucyctl -- start <robot_package>.robot@<instance> --arg <robot_package>` (`pixi run hardware` prints it) |
 | Gazebo GUI | `pixi run gazebo` |
 | Gazebo headless | `pixi run gazebo-headless` |
 | Gazebo + RViz (`ros_gui` module) | `pixi run gazebo-rviz` |
