@@ -4,8 +4,8 @@
  */
 
 import { useState } from 'react';
-import ROSLIB from 'roslib';
 import { useTopic } from '@panel/hooks/useTopic.ts';
+import { callRosService } from '@panel/Services/ros/callRosService.ts';
 import { RosService } from '@panel/Services/ros/ros.service.ts';
 
 export const FRAME_SIZE_TOPIC = '/camera_publisher/frame_size';
@@ -21,20 +21,17 @@ interface FrameSize {
 
 const sizeLabel = (width: number, height: number) => `${width}x${height}`;
 
-function setFrameSize(width: number, height: number): Promise<string | null> {
-    const ros = RosService.getInstance().rosConnection;
-    if (!ros) return Promise.resolve('Not connected to the robot.');
+async function setFrameSize(width: number, height: number): Promise<string | null> {
+    if (!RosService.getInstance().rosConnection) return 'Not connected to the robot.';
     const integer = (name: string, value: number) => ({ name, value: { type: PARAMETER_INTEGER, integer_value: value } });
-    return new Promise((resolve) => new ROSLIB.Service({
-        ros,
-        name: SET_PARAMETERS_ATOMICALLY_SERVICE,
-        serviceType: 'rcl_interfaces/srv/SetParametersAtomically',
-    }).callService(
-        new ROSLIB.ServiceRequest({ parameters: [integer('width', width), integer('height', height)] }),
-        ({ result }: { result: { successful: boolean; reason: string } }) =>
-            resolve(result.successful ? null : result.reason || 'The camera refused this resolution.'),
-        resolve,
-    ));
+    return callRosService<{ result: { successful: boolean; reason: string } }>(
+        SET_PARAMETERS_ATOMICALLY_SERVICE,
+        'rcl_interfaces/srv/SetParametersAtomically',
+        { parameters: [integer('width', width), integer('height', height)] },
+    ).then(
+        ({ result }) => (result.successful ? null : result.reason || 'The camera refused this resolution.'),
+        (error: Error) => error.message,
+    );
 }
 
 export function useCameraFrameSize(topic: string | undefined) {

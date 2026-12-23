@@ -4,6 +4,7 @@
  */
 
 import ROSLIB from 'roslib';
+import { callRosService } from '../callRosService.ts';
 import { RosService } from '../ros.service.ts';
 import { Diagnostics } from '../../diagnostics.service.ts';
 
@@ -116,32 +117,18 @@ export class RobotDescriptionHandler {
     }
 
     /** Read robot_state_publisher's `robot_description` parameter. */
-    private fetchUrdf(): Promise<void> {
-        const ros = RosService.getInstance().rosConnection;
-        if (!ros) return Promise.resolve();
-        return new Promise<void>((resolve) => {
-            const svc = new ROSLIB.Service({
-                ros,
-                name: PARAM_SERVICE,
-                serviceType: PARAM_SERVICE_TYPE,
-            });
-            const req = new ROSLIB.ServiceRequest({ names: [PARAM_NAME] });
-            svc.callService(
-                req,
-                (result: { values?: Array<{ type?: number; string_value?: string }> }) => {
-                    // `values` here is GetParameters.Response.values.
-                    const value = result?.values?.[0];
-                    const xml = value?.type === PARAMETER_STRING ? value.string_value : '';
-                    if (xml) this.setUrdf(xml);
-                    else this.scheduleRetry();
-                    resolve();
-                },
-                () => {
-                    this.scheduleRetry();
-                    resolve();
-                },
-            );
-        });
+    private async fetchUrdf(): Promise<void> {
+        if (!RosService.getInstance().rosConnection) return;
+        const result = await callRosService<{ values?: Array<{ type?: number; string_value?: string }> }>(
+            PARAM_SERVICE,
+            PARAM_SERVICE_TYPE,
+            { names: [PARAM_NAME] },
+        ).catch(() => null);
+        // `values` here is GetParameters.Response.values.
+        const value = result?.values?.[0];
+        const xml = value?.type === PARAMETER_STRING ? value.string_value : '';
+        if (xml) this.setUrdf(xml);
+        else this.scheduleRetry();
     }
 
     private initTopic() {

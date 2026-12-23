@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import ROSLIB from 'roslib';
+import { callRosService } from '@panel/Services/ros/callRosService.ts';
 import { RosService } from '@panel/Services/ros/ros.service.ts';
 import type { Controls } from './bindings.ts';
 
@@ -29,31 +29,19 @@ export interface GamepadStatus {
     controls: Controls;
 }
 
-function call<T>(
-    name: string,
-    serviceType: string,
-    request: Record<string, unknown>,
-    onResult: (response: T) => void = () => {},
-    onError: (error: string) => void = () => {},
-) {
-    const ros = RosService.getInstance().rosConnection;
-    if (!ros) return onError('Not connected to the robot.');
-    new ROSLIB.Service({ ros, name, serviceType })
-        .callService(new ROSLIB.ServiceRequest(request), onResult, onError);
-}
-
 export function setSpeedScale(scale: number, onError: () => void) {
-    call<{ results: { successful: boolean }[] }>(SET_PARAMETERS_SERVICE, 'rcl_interfaces/srv/SetParameters', {
+    callRosService<{ results: { successful: boolean }[] }>(SET_PARAMETERS_SERVICE, 'rcl_interfaces/srv/SetParameters', {
         parameters: [{ name: 'speed_scale', value: { type: PARAMETER_DOUBLE, double_value: scale } }],
-    }, (response) => response.results.every((r) => r.successful) || onError(), onError);
+    }).then((response) => response.results.every((r) => r.successful) || onError(), onError);
 }
 
 const stringParameter = (name: string, value: string) =>
     ({ name, value: { type: PARAMETER_STRING, string_value: value } });
 
 /** Empty `controls` asks the node for the controller's defaults. Resolves to the rejection reason, if any. */
-export function setControls(controller: string, controls: Controls | null): Promise<string | null> {
-    return new Promise((resolve) => call<{ result: { successful: boolean; reason: string } }>(
+export async function setControls(controller: string, controls: Controls | null): Promise<string | null> {
+    if (!RosService.getInstance().rosConnection) return 'Not connected to the robot.';
+    return callRosService<{ result: { successful: boolean; reason: string } }>(
         SET_PARAMETERS_ATOMICALLY_SERVICE,
         'rcl_interfaces/srv/SetParametersAtomically',
         {
@@ -62,7 +50,8 @@ export function setControls(controller: string, controls: Controls | null): Prom
                 stringParameter('controls', controls ? JSON.stringify(controls) : ''),
             ],
         },
-        ({ result }) => resolve(result.successful ? null : result.reason || 'Rejected by the gamepad node.'),
-        resolve,
-    ));
+    ).then(
+        ({ result }) => (result.successful ? null : result.reason || 'Rejected by the gamepad node.'),
+        (error: Error) => error.message,
+    );
 }

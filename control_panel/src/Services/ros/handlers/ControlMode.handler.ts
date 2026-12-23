@@ -4,6 +4,7 @@
  */
 
 import ROSLIB from 'roslib';
+import { callRosService } from '../callRosService.ts';
 import { RosService } from '../ros.service.ts';
 import { RobotStream } from '../../api/robotStream.ts';
 import { CLIENT_ID } from '../../../Utils/clientIdentity.ts';
@@ -196,24 +197,21 @@ export class ControlModeHandler {
       });
       return;
     }
-    const ros = RosService.getInstance().rosConnection;
-    if (!ros) {
+    if (!RosService.getInstance().rosConnection) {
       refuse('not connected to Lucy');
       return;
     }
-    const service = new ROSLIB.Service({
-      ros,
-      name: CONTROL_SERVICE,
-      serviceType: 'lucy_msgs/srv/ClientControl',
-    });
     // The resulting controller arrives on ACTIVE_CLIENT_TOPIC.
-    service.callService(
-      new ROSLIB.ServiceRequest({ client_id: CLIENT_ID, acquire }),
-      (response: unknown) => {
-        const { success, message: reason } = response as { success?: boolean; message?: string };
+    callRosService<{ success?: boolean; message?: string }>(
+      CONTROL_SERVICE,
+      'lucy_msgs/srv/ClientControl',
+      { client_id: CLIENT_ID, acquire },
+      { failure: 'the control service failed' },
+    ).then(
+      ({ success, message: reason }) => {
         if (success === false) refuse(reason || 'unknown reason');
       },
-      (error: string) => refuse(error || 'the control service failed'),
+      (error: Error) => refuse(error.message),
     );
   }
 
