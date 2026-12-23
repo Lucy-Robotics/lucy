@@ -748,26 +748,30 @@ export const RobotControlPanel: React.FC = () => {
         </>
     );
 
+    const launchToolbar = (
+        <LaunchToolbar
+            alerts={hudAlerts}
+            robotSwitchBlocked={robotSwitchBlocked}
+            legacy={serverRobotPackage
+                ? { robotPackage: serverRobotPackage, robots, switchingTo, select: (robotPackage) => { if (!robotSwitchBlocked) selectRobot(robotPackage); }, manage: () => setManaging('robot') }
+                : null}
+            backend={stackStatus?.backend && stackStatus.backends
+                ? {
+                    active: stackStatus.backend,
+                    available: stackStatus.backends,
+                    switchingTo: switchingBackend,
+                    select: (backend) => { if (!robotSwitchBlocked) selectBackend(backend); },
+                    manage: () => setManaging('backend'),
+                }
+                : null}
+        >
+            {controlButton}
+        </LaunchToolbar>
+    );
+
     const viewer = (
         <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <LaunchToolbar
-                alerts={hudAlerts}
-                robotSwitchBlocked={robotSwitchBlocked}
-                legacy={serverRobotPackage
-                    ? { robotPackage: serverRobotPackage, robots, switchingTo, select: (robotPackage) => { if (!robotSwitchBlocked) selectRobot(robotPackage); }, manage: () => setManaging('robot') }
-                    : null}
-                backend={stackStatus?.backend && stackStatus.backends
-                    ? {
-                        active: stackStatus.backend,
-                        available: stackStatus.backends,
-                        switchingTo: switchingBackend,
-                        select: (backend) => { if (!robotSwitchBlocked) selectBackend(backend); },
-                        manage: () => setManaging('backend'),
-                    }
-                    : null}
-            >
-                {controlButton}
-            </LaunchToolbar>
+            {!isMobile && launchToolbar}
             <div style={{ flex: 1, minHeight: 0 }}>
                 <Robot3DViewer
                     isControlOn={isSending}
@@ -776,6 +780,7 @@ export const RobotControlPanel: React.FC = () => {
                     isHandsOn={moduleWindows.some(({ handsOn }) => handsOn)}
                 />
             </div>
+            {isMobile && launchToolbar}
         </div>
     );
 
