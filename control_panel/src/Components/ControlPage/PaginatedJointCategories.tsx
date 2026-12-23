@@ -109,7 +109,7 @@ const PaginatedJointCategories = ({
                     flex: 1,
                     minHeight: 0,
                     display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))',
                     gridAutoRows: '1fr',
                     gap: '12px',
                     width: '100%',

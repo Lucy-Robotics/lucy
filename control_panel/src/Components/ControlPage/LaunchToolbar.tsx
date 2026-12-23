@@ -31,26 +31,28 @@ interface LaunchToolbarProps {
 export function LaunchToolbar({ robotSwitchBlocked, alerts, legacy, backend, children }: LaunchToolbarProps) {
     return (
         <div className="viewer-toolbar">
-            {legacy?.robotPackage ? (
-                <RobotMenuButton
-                    robotPackage={legacy.robotPackage}
-                    robots={legacy.robots}
-                    switchingTo={legacy.switchingTo}
-                    blockedReason={robotSwitchBlocked}
-                    onSelect={legacy.select}
-                    onManage={legacy.manage}
-                />
-            ) : null}
-            {backend ? (
-                <BackendMenuButton
-                    backend={backend.active}
-                    backends={backend.available}
-                    switchingTo={backend.switchingTo}
-                    blockedReason={robotSwitchBlocked}
-                    onSelect={backend.select}
-                    onManage={backend.manage}
-                />
-            ) : null}
+            <div className="viewer-toolbar-menus">
+                {legacy?.robotPackage ? (
+                    <RobotMenuButton
+                        robotPackage={legacy.robotPackage}
+                        robots={legacy.robots}
+                        switchingTo={legacy.switchingTo}
+                        blockedReason={robotSwitchBlocked}
+                        onSelect={legacy.select}
+                        onManage={legacy.manage}
+                    />
+                ) : null}
+                {backend ? (
+                    <BackendMenuButton
+                        backend={backend.active}
+                        backends={backend.available}
+                        switchingTo={backend.switchingTo}
+                        blockedReason={robotSwitchBlocked}
+                        onSelect={backend.select}
+                        onManage={backend.manage}
+                    />
+                ) : null}
+            </div>
             <div className="viewer-toolbar-alerts">{alerts}</div>
             <div className="viewer-toolbar-end">{children}</div>
         </div>
