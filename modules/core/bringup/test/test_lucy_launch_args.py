@@ -270,6 +270,22 @@ def test_addons_start_their_nodes_and_their_launch_files(mod, monkeypatch, tmp_p
     assert launch.launch_description_source.location == str(launch_file)
 
 
+@pytest.mark.parametrize("value, started", [("true", True), ("false", False)])
+def test_module_nodes_can_be_left_to_lucyd(mod, value, started):
+    from launch import LaunchContext
+    from launch.actions import OpaqueFunction
+
+    action = next(
+        entity
+        for entity in mod.generate_launch_description().entities
+        if isinstance(entity, OpaqueFunction) and entity.condition is not None
+    )
+    context = LaunchContext()
+    context.launch_configurations["module_nodes"] = value
+
+    assert action.condition.evaluate(context) is started
+
+
 def test_hardware_is_refused_with_the_lucyd_command(mod, robot):
     robot("bridge: host\n")
     with pytest.raises(RuntimeError, match="not a lucy_bringup backend") as error:

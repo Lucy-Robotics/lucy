@@ -24,6 +24,10 @@ if(BUILD_TESTING)
     TIMEOUT 60
     PYTHON_EXECUTABLE "${PYTHON3_EXECUTABLE}"
   )
+  ament_add_pytest_test(test_oak_params test/test_oak_params.py
+    TIMEOUT 60
+    PYTHON_EXECUTABLE "${PYTHON3_EXECUTABLE}"
+  )
 endif()
 
 ament_package()

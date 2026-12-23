@@ -76,6 +76,8 @@ pub struct UnitSpec {
     #[serde(default)]
     pub wants: Vec<String>,
     #[serde(default)]
+    pub wanted_by: Vec<String>,
+    #[serde(default)]
     pub after: Vec<String>,
     #[serde(default)]
     pub before: Vec<String>,

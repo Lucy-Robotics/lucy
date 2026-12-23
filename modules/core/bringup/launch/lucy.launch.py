@@ -32,6 +32,7 @@ Arguments:
   ``lucy_control_supervisor`` starts them with ``ros2 run`` and restarts them with the stack.
   ``hardware`` is refused: it is not a lucy_bringup backend (calibration and the
   ``require_calibrated`` gate are lucyd units), start the robot's lucyd unit instead.
+- ``module_nodes`` (default ``true``): nodes of the installed modules.
 - ``rviz`` (default ``false``): RViz2 with the robot package's config (sim time in ``gazebo``).
 - ``headless`` (default ``false``, ``backend:=gazebo`` only): server-only gz-sim with EGL
   rendering, so camera sensors keep producing frames without an X server.
@@ -494,7 +495,16 @@ def generate_launch_description():
     )
     robot_description_dict = {"robot_description": robot_description}
 
-    module_nodes = OpaqueFunction(function=_module_nodes)
+    module_nodes_arg = DeclareLaunchArgument(
+        "module_nodes",
+        default_value="true",
+        description="Start the nodes of the installed modules; lucyd runs them as units.",
+    )
+
+    module_nodes = OpaqueFunction(
+        function=_module_nodes,
+        condition=IfCondition(LaunchConfiguration("module_nodes")),
+    )
 
     robot_state_publisher = Node(
         condition=IfCondition(use_gazebo),
@@ -587,6 +597,7 @@ def generate_launch_description():
             robot_package_arg,
             config_dir_arg,
             rviz_arg,
+            module_nodes_arg,
             web_ros_api_arg,
             headless_arg,
             urdf_path_arg,

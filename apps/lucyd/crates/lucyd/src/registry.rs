@@ -12,6 +12,7 @@ use crate::name::UnitName;
 use crate::spec::{ArgKind, ArgSpec, UnitSpec};
 use crate::specifier::Specifiers;
 use crate::unit::{relation, Paths, Resources, UnitDef, UnitError};
+use crate::wanted_by;
 
 const CHECK_INSTANCE: &str = "check";
 
@@ -28,6 +29,7 @@ pub struct Registry {
     pub modules: Vec<ModuleManifest>,
     pub absent: BTreeSet<String>,
     pub exclusive_tags: BTreeSet<String>,
+    broken_links: Vec<String>,
     /// instance name → argument. Read by `instantiate` so `reload`/`restart`/timers,
     /// which rebuild units from their name alone, keep the argument.
     instance_args: BTreeMap<String, String>,
@@ -46,7 +48,8 @@ impl Registry {
         self
     }
 
-    pub fn new(workspace: &Path, modules: Vec<ModuleManifest>) -> Registry {
+    pub fn new(workspace: &Path, mut modules: Vec<ModuleManifest>) -> Registry {
+        let broken_links = wanted_by::link(&mut modules);
         Registry {
             workspace: workspace.to_path_buf(),
             runtime: runtime_dir(workspace),
@@ -56,6 +59,7 @@ impl Registry {
                 .filter(|(_, tag)| tag.exclusive)
                 .map(|(name, _)| name.clone())
                 .collect(),
+            broken_links,
             modules,
             absent: BTreeSet::new(),
             instance_args: BTreeMap::new(),
@@ -356,7 +360,7 @@ impl Registry {
     }
 
     pub fn check(&self) -> Vec<String> {
-        let mut problems = Vec::new();
+        let mut problems = self.broken_links.clone();
         for module in &self.modules {
             for key in module.units.keys() {
                 match UnitName::from_key(&module.id, key) {

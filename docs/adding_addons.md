@@ -50,8 +50,8 @@ This one adds a button that moves every joint to the middle of its range.
 
 - **Everything the panel gives you** is in [panelModules.ts](../control_panel/src/features/panelModules.ts): read the joints, send a pose, open a window, add a page.
 - **System packages** go in `module.toml`, under `[pixi.dependencies]`, like [video_stream](../modules/addons/video_stream/module.toml). If your addon needs another one, add `requires = ["its_name"]`.
-- **Start a ROS 2 node with Lucy** by listing its executable in a `lucy_core_nodes` resource, like [teleop_leader](../modules/addons/teleop_leader/ros/setup.py).
-- **Start a launch file with Lucy** by listing it in a `lucy_core_launches` resource, like [device_camera](../modules/addons/device_camera/ros/CMakeLists.txt).
+- **Start a program with a robot** by declaring a unit with `wanted_by = ["core.addons@%i"]` in `module.toml`, like [device_camera](../modules/addons/device_camera/module.toml). Use `tags = ["tools"]` instead when the user starts it by hand, like [navigation](../modules/addons/navigation/module.toml).
+- **`./lucy --legacy`** reads `lucy_core_nodes` and `lucy_core_launches` resources instead, like [device_camera](../modules/addons/device_camera/ros/CMakeLists.txt).
 
 ## Move the robot safely
 

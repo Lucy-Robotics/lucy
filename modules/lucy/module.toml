@@ -10,7 +10,7 @@ type = "target"
 tags = ["robot"]
 description = "Robot on the emulator backend, with the control panel"
 requires = ["emulator.robot@%i"]
-wants = ["?control_panel.dev"]
+wants = ["?control_panel.dev", "core.addons@%i"]
 
 [units."emulator@".arg]
 kind = "module"
@@ -21,7 +21,7 @@ type = "target"
 tags = ["robot"]
 description = "Robot in Gazebo, with the control panel"
 requires = ["gazebo.robot@%i"]
-wants = ["?control_panel.dev"]
+wants = ["?control_panel.dev", "core.addons@%i"]
 
 [units."simulation@".arg]
 kind = "module"
@@ -32,7 +32,7 @@ type = "target"
 tags = ["robot"]
 description = "Real robot with its firmware bridges, with the control panel"
 requires = ["hardware.robot@%i", "?%a.robot@%i"]
-wants = ["?control_panel.dev"]
+wants = ["?control_panel.dev", "core.addons@%i"]
 relaunch = false
 
 [units."hardware@".arg]
