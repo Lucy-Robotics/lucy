@@ -1,0 +1,89 @@
+/*
+ * Copyright 2026 Lucy Robotics Team
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+import type { Page } from '@playwright/test';
+import type { ClientRequest, InstanceInfo, Reply } from '../../src/Services/lucyd/types.ts';
+import { INSTANCE_API_PORT, ROS_SERVICES, ROS_TOPICS, instanceUnit, lucydModules } from '../fixtures/backendReplies.ts';
+
+/**
+ * unreachable: no backend at all. idle: lucyd answers, no robot runs.
+ * connected: lucyd runs one emulated InMoov and its ROS bridge answers.
+ */
+export type Connection = 'unreachable' | 'idle' | 'connected';
+
+const INSTANCE = 'inmoov_urdf';
+const ROBOT_UNIT = `lucy.emulator@${INSTANCE}`;
+
+interface RosbridgeMessage {
+    op: string;
+    id?: string;
+    topic?: string;
+    service?: string;
+    args?: Record<string, unknown>;
+}
+
+function lucydReply(request: ClientRequest, connection: Connection): Reply {
+    const running = connection === 'connected';
+    if (request.cmd === 'hello') return { kind: 'hello', daemon_version: '0', proto: request.proto, workspace: '/w', phase: 'running' };
+    if (request.cmd === 'list') {
+        const modules = lucydModules(['emulator', 'gazebo']);
+        if (running) modules[0].units.push(instanceUnit(ROBOT_UNIT, 'active'));
+        return { kind: 'modules', modules };
+    }
+    if (request.cmd === 'instances') {
+        const instances: InstanceInfo[] = running
+            ? [{ instance: INSTANCE, arg: INSTANCE, ports: [{ unit: `core.api@${INSTANCE}`, port: INSTANCE_API_PORT }] }]
+            : [];
+        return { kind: 'instances', instances };
+    }
+    return { kind: 'done' };
+}
+
+type Answer = (text: string) => unknown[];
+
+const lucyd = (connection: Connection): Answer => (text) => {
+    const request = JSON.parse(text) as ClientRequest;
+    return [{ type: 'response', id: request.id, reply: lucydReply(request, connection) }];
+};
+
+/** Just enough rosbridge v2 for the panel to render a connected robot. */
+const rosbridge: Answer = (text) => {
+    const message = JSON.parse(text) as RosbridgeMessage;
+    if (message.op === 'call_service') {
+        // An unknown service fails, like one whose node is not running.
+        const known = message.service! in ROS_SERVICES;
+        return [{ op: 'service_response', id: message.id, service: message.service, values: known ? ROS_SERVICES[message.service!] : 'unknown service', result: known }];
+    }
+    if (message.op === 'subscribe' && message.topic! in ROS_TOPICS) {
+        return [{ op: 'publish', topic: message.topic, msg: ROS_TOPICS[message.topic!] }];
+    }
+    return [];
+};
+
+/**
+ * Fakes every socket the panel opens: the lucyd proxy, the ROS bridges and the
+ * streams. A connection the state does not serve is closed, like an absent backend.
+ */
+export async function fakeBackend(page: Page, connection: Connection, log?: (line: string) => void) {
+    // The ROS service probes the bridge over HTTP before dialing it.
+    await page.route(/\/(api|api-port\/\d+)\/ros(\?|$)/, (route) => (
+        connection === 'connected' ? route.fulfill({ status: 426 }) : route.fulfill({ status: 502 })
+    ));
+    await page.routeWebSocket(/.*/, (socket) => {
+        const path = new URL(socket.url()).pathname;
+        const answer = path === '/lucyd' && connection !== 'unreachable' ? lucyd(connection)
+            : connection === 'connected' && /^\/(api|api-port\/\d+)\/ros$/.test(path) ? rosbridge
+                : null;
+        if (!answer) {
+            log?.(`${path} closed`);
+            void socket.close({ code: 1011, reason: 'no backend' });
+            return;
+        }
+        socket.onMessage((text) => {
+            log?.(`${path} > ${String(text).slice(0, 300)}`);
+            for (const reply of answer(String(text))) socket.send(JSON.stringify(reply));
+        });
+    });
+}
