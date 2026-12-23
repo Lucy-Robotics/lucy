@@ -63,7 +63,8 @@ test('a stream only the device publishes is enough to open the window', async ()
 test('an image stream missing from the hardware config is offered, and opened only once chosen', async () => {
     const realWebSocket = globalThis.WebSocket;
     const opened: string[] = [];
-    globalThis.WebSocket = class { constructor(url: string) { opened.push(url); } close() {} send() {} } as unknown as typeof WebSocket;
+    let closed = 0;
+    globalThis.WebSocket = class { constructor(url: string) { opened.push(url); } close() { closed += 1; } send() {} } as unknown as typeof WebSocket;
     const { ros, page, button } = await renderControlPage(true, {
         '/rosapi/topics_for_type': { topics: ['/device_camera/jpg', '/idle/jpg'] },
         '/rosapi/publishers': ({ topic }: { topic: string }) => ({ publishers: topic === '/device_camera/jpg' ? ['/device_camera'] : [] }),
@@ -84,6 +85,18 @@ test('an image stream missing from the hardware config is offered, and opened on
     });
     await waitFor(() => opened.some((url) => url.includes('device_camera')));
     assert.ok(!noCamera());
+
+    const pick = (title: string) => act(async () => {
+        menu().querySelector('.ant-select-selector')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        await waitFor(() => !!document.querySelector(`.ant-select-item-option[title="${title}"]`));
+        document.querySelector<HTMLElement>(`.ant-select-item-option[title="${title}"]`)!.click();
+    });
+    await pick('No camera');
+    await waitFor(() => closed === 1 && noCamera());
+    await pick('Device camera');
+    await waitFor(() => opened.filter((url) => url.includes('device_camera')).length === 2);
+    await act(async () => button('Hide stream window')!.click());
+    await waitFor(() => closed === 2);
     await page.unmount();
     await ros.setConnection('disconnected');
     globalThis.WebSocket = realWebSocket;
