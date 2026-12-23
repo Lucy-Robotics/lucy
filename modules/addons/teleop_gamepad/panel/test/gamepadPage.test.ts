@@ -102,6 +102,16 @@ test('the live view subscribes to /joy at 20 Hz at most', async () => {
     await page.done();
 });
 
+test('the live drawing shows only while the gamepad sends', async () => {
+    const page = await renderPage();
+    const drawings = () => page.view.container.querySelectorAll('svg[aria-label$="gamepad"]').length;
+    const withGamepad = drawings();
+    assert.doesNotMatch(page.view.container.textContent!, /No gamepad on the robot yet/);
+    assert.ok(await waitFor(() => /No gamepad on the robot yet/.test(page.view.container.textContent!), 2000));
+    assert.equal(drawings(), withGamepad - 1);
+    await page.done();
+});
+
 test('a resting trigger is not an axis move, a pushed stick is', () => {
     assert.equal(capturedInput('axis', REST, REST), null);
     assert.equal(capturedInput('axis', REST, { ...REST, axes: [0, 0, -1, 0.8, 0, 1, 0, 0] }), 2);
