@@ -9,6 +9,7 @@ use crate::fsm::Exit;
 use crate::logs::UnitLog;
 use crate::unit::UnitDef;
 
+mod program;
 #[cfg(unix)]
 mod unix;
 #[cfg(unix)]
@@ -17,6 +18,8 @@ use unix::Group;
 mod windows;
 #[cfg(windows)]
 use windows::Group;
+
+pub use program::resolve;
 
 pub struct Supervised {
     pid: u32,
@@ -56,7 +59,7 @@ pub fn spawn(
     log: Arc<UnitLog>,
     on_exit: impl FnOnce(Exit) + Send + 'static,
 ) -> io::Result<Supervised> {
-    let mut command = Command::new(&def.exec[0]);
+    let mut command = Command::new(resolve(&def.exec[0], &def.env));
     command
         .args(&def.exec[1..])
         .current_dir(&def.cwd)

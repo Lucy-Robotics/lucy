@@ -424,6 +424,23 @@ tcp_ports = 2
     daemon.shutdown().await;
 }
 
+#[tokio::test]
+async fn a_snapshot_from_another_boot_relaunches_nothing() {
+    let _guard = PORT_LOCK.lock().await;
+    let workspace = port_workspace();
+    let runtime = lucyd_proto::address::runtime_dir(workspace.path());
+    std::fs::create_dir_all(&runtime).unwrap();
+    let snapshot = serde_json::json!([{
+        "instance": "arm", "boot_id": "other-boot", "units": [{ "name": "demo.serial@arm" }]
+    }]);
+    let file = runtime.join("instances.json");
+    std::fs::write(&file, snapshot.to_string()).unwrap();
+    let daemon = Daemon::start(&workspace).await;
+    let left = std::fs::read_to_string(&file).unwrap_or_default();
+    assert!(!left.contains("arm"), "still recorded: {left}");
+    daemon.shutdown().await;
+}
+
 #[cfg(target_os = "linux")]
 mod stale_snapshot {
     use super::*;

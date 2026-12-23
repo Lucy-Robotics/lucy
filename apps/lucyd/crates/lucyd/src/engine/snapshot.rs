@@ -65,7 +65,7 @@ pub fn clear(runtime: &Path) {
     let _ = fs::remove_file(snapshot_file(runtime));
 }
 
-/// Identifier of the current boot (None when the platform gives none).
+/// Identifier of the current boot; on Windows, of the logon session, which a reboot ends.
 pub fn boot_id() -> Option<String> {
     #[cfg(target_os = "linux")]
     {
@@ -77,9 +77,9 @@ pub fn boot_id() -> Option<String> {
     {
         command_output("sysctl", &["-n", "kern.boottime"])
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
     {
-        None
+        super::windows_session::logon_id()
     }
 }
 

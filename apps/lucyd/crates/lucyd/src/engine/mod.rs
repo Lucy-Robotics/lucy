@@ -4,6 +4,8 @@ mod report;
 mod runtime;
 mod snapshot;
 mod timers;
+#[cfg(windows)]
+mod windows_session;
 
 use std::collections::BTreeMap;
 use std::future::Future;

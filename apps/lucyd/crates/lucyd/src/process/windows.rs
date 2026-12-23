@@ -53,8 +53,12 @@ impl Group {
     }
 
     pub fn terminate(&self) {
-        unsafe {
-            GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, self.pid);
+        if unsafe { GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, self.pid) } == 0 {
+            tracing::warn!(
+                "cannot send CTRL_BREAK to process {}: {}",
+                self.pid,
+                io::Error::last_os_error()
+            );
         }
     }
 

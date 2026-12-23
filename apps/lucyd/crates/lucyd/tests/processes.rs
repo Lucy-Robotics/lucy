@@ -1,11 +1,9 @@
-#![cfg(unix)]
-
 mod support;
 
 use std::time::{Duration, Instant};
 
 use lucyd_proto::{ActiveState, Command, Reply};
-use support::{exec, is_alive, Daemon, Workspace};
+use support::{exec, is_alive, start, Daemon, Workspace};
 
 async fn wait_gone(pid: u32) {
     let deadline = Instant::now() + Duration::from_secs(5);
@@ -92,5 +90,51 @@ async fn stop_kills_a_service_that_ignores_the_terminate_signal() {
         .wait_for("demo.stubborn", ActiveState::Inactive)
         .await;
     assert!(started.elapsed() >= Duration::from_secs(1));
+    daemon.shutdown().await;
+}
+
+#[tokio::test]
+async fn stop_ends_a_service_before_its_stop_timeout() {
+    let workspace = Workspace::with_module(&format!(
+        "[units.polite]\ntype = \"service\"\nexec = {}\nstop_timeout = 60\n",
+        exec(&["sleep"])
+    ));
+    let mut daemon = Daemon::start(&workspace).await;
+    daemon.send(start("demo.polite")).await.unwrap();
+    daemon.wait_for("demo.polite", ActiveState::Active).await;
+    daemon.wait_for_log("demo.polite", "ready").await;
+    daemon
+        .send(Command::Stop {
+            unit: "demo.polite".into(),
+        })
+        .await
+        .unwrap();
+    daemon.wait_for("demo.polite", ActiveState::Inactive).await;
+    daemon.shutdown().await;
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn a_cmd_script_on_the_path_of_the_unit_runs_by_its_bare_name() {
+    let workspace = Workspace::with_module("");
+    std::fs::write(workspace.file("yarn"), "#!/bin/sh\nexit 1\n").unwrap();
+    std::fs::write(workspace.file("yarn.cmd"), "@echo off\r\necho ran %1\r\n").unwrap();
+    let path = format!(
+        "{};{}",
+        workspace.path().display(),
+        std::env::var("PATH").unwrap()
+    )
+    .replace('%', "%%");
+    std::fs::write(
+        workspace.path().join("demo").join("module.toml"),
+        format!(
+            "[units.panel]\ntype = \"oneshot\"\nexec = [\"yarn\", \"dev\"]\nenv = {{ PATH = '{path}' }}\n"
+        ),
+    )
+    .unwrap();
+    let mut daemon = Daemon::start(&workspace).await;
+    daemon.send(start("demo.panel")).await.unwrap();
+    daemon.wait_for("demo.panel", ActiveState::Active).await;
+    daemon.wait_for_log("demo.panel", "ran dev").await;
     daemon.shutdown().await;
 }
