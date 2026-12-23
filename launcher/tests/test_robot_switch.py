@@ -1,5 +1,8 @@
 import os
+import sys
 from types import SimpleNamespace
+
+import pytest
 
 from launcher import tui
 from launcher import __main__ as entry
@@ -177,6 +180,7 @@ def test_a_restart_request_leaves_the_loop_to_restart(state, tmp_path, monkeypat
     assert result[0] == "RestartWorkspace"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="the launcher screen does not run on Windows")
 def test_a_restart_stops_the_packages_keeps_the_session_and_starts_the_launcher_again(monkeypatch):
     calls = []
     for name in ("load_workspace_env", "export_instance_env", "claim_launcher_pidfile", "release_launcher_pidfile"):
