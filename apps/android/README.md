@@ -4,7 +4,7 @@ One app, without Termux: it runs the prebuilt Lucy on the phone, shows the Contr
 
 - With an arm plugged in, Lucy starts on it. Without one, it starts a simulated arm, and switches when you plug the arm in.
 - The screen stays on. If the phone sleeps anyway, Lucy keeps running and keeps control: use **Stop** in the notification.
-- The panel is open to the local network on port 4004: anyone on it can take control.
+- The panel answers on the phone only, on port 4004. Its settings can open it to a network: anyone on it can then take control.
 - The app holds the modules of the [prebuilt package](../../docs/developer_lucy_packages.md): modules cannot be added on the phone.
 
 ## How it works
