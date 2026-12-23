@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Divider, Radio, Space, Typography, theme } from 'antd';
 import { useTopic } from '@panel/hooks/useTopic.ts';
 import {
@@ -19,6 +19,8 @@ import { useBrowserGamepad } from './useBrowserGamepad.ts';
 
 const { Title, Text } = Typography;
 const JOY_THROTTLE_MS = 50;
+/** joy_node repeats its last message, so a silent /joy means an unplugged gamepad. */
+const JOY_LOST_MS = 1000;
 const SOURCES = { car: 'Plugged into the robot', browser: 'Plugged into this device' };
 const FOLLOWED = { car: 'the gamepad plugged into it', panel: 'the control panel' };
 type Source = keyof typeof SOURCES;
@@ -51,6 +53,10 @@ export default function GamepadPage() {
     }, { latched: true });
     useTopic<JoyState>(JOY_TOPIC, 'sensor_msgs/msg/Joy', true, ({ axes, buttons }) => setCarJoy({ axes, buttons }),
         { throttleMs: JOY_THROTTLE_MS });
+    useEffect(() => {
+        const timer = setTimeout(() => setCarJoy(null), JOY_LOST_MS);
+        return () => clearTimeout(timer);
+    }, [carJoy]);
 
     const saved: Mapping | null = status?.controls ? { controller: status.controller, controls: status.controls } : null;
     const mapping = draft ?? saved;
@@ -143,10 +149,9 @@ export default function GamepadPage() {
             {source === 'browser' && browser && !browser.standard && (
                 <Alert type="warning" showIcon message={`${browser.id}: unknown layout, its raw indices are shown and bound.`} />
             )}
-            <div style={{ maxWidth: 420 }}>
-                <ControllerDrawing profile={profile} joy={joy} />
-            </div>
-            {!joy && <Text type="secondary">{noInput}</Text>}
+            {joy
+                ? <div style={{ maxWidth: 420 }}><ControllerDrawing profile={profile} joy={joy} /></div>
+                : <Text type="secondary">{noInput}</Text>}
 
             <Divider orientation="left">Bindings</Divider>
             {notice && <Alert type={notice.type} showIcon message={notice.text} style={{ marginBottom: 12 }} />}
