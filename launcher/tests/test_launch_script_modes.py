@@ -10,7 +10,7 @@ REPO = Path(__file__).resolve().parents[2]
 PANEL = "run -e full lucyctl -- start control_panel.session"
 TUI = "run -e full lucy-tui"
 
-pty = pytest.importorskip("pty", reason="bash launcher")
+pty = pytest.importorskip("pty", reason="bash scripts do not run on Windows")
 
 
 @pytest.fixture
