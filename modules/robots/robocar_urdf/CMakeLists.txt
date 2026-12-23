@@ -32,12 +32,12 @@ if(BUILD_TESTING)
   ament_add_pytest_test(wheel_kinematics test/test_wheel_kinematics.py
     ENV
       "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1"
-      "PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR}/scripts:$ENV{PYTHONPATH}"
+    APPEND_ENV PYTHONPATH="${CMAKE_CURRENT_SOURCE_DIR}/scripts"
   )
   ament_add_pytest_test(drive_lock test/test_drive_lock.py
     ENV
       "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1"
-      "PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR}/scripts:$ENV{PYTHONPATH}"
+    APPEND_ENV PYTHONPATH="${CMAKE_CURRENT_SOURCE_DIR}/scripts"
   )
 endif()
 
