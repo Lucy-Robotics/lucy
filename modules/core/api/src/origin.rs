@@ -3,8 +3,8 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::extract::{Request, State};
-use axum::http::header::ORIGIN;
-use axum::http::{HeaderMap, HeaderValue, StatusCode, Uri};
+use axum::http::header::{HOST, ORIGIN};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, Uri, uri::Authority};
 use axum::middleware::{Next, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 
@@ -34,10 +34,19 @@ async fn check(
 }
 
 fn is_trusted(headers: &HeaderMap, public_names: &[String]) -> bool {
-    let Some(origin) = headers.get(ORIGIN) else {
-        return true;
-    };
-    website(origin).is_some_and(|host| is_local(&host) || is_declared(&host, public_names))
+    let accepted = |name: String| is_local(&name) || is_declared(&name, public_names);
+    // A browser sends no Origin with a page's own GET: only Host shows a name pointed at the robot.
+    headers
+        .get(HOST)
+        .is_none_or(|host| host_name(host).is_some_and(accepted))
+        && headers
+            .get(ORIGIN)
+            .is_none_or(|origin| website(origin).is_some_and(accepted))
+}
+
+fn host_name(host: &HeaderValue) -> Option<String> {
+    let authority: Authority = host.to_str().ok()?.parse().ok()?;
+    Some(authority.host().to_ascii_lowercase())
 }
 
 fn website(origin: &HeaderValue) -> Option<String> {
