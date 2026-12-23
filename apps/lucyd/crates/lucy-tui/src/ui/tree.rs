@@ -15,7 +15,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &App) {
         .map(|row| ListItem::new(line(row)))
         .collect();
     let list = List::new(items)
-        .block(Block::bordered().title(" Modules "))
+        .block(Block::bordered().title(" Units "))
         .highlight_style(Style::new().add_modifier(Modifier::REVERSED));
     let mut state = ListState::default().with_selected(Some(app.cursor));
     frame.render_stateful_widget(list, area, &mut state);
@@ -23,26 +23,14 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &App) {
 
 fn line(row: &Row) -> Line<'static> {
     match row {
-        Row::Module { module, expanded } => {
-            let marker = match (module.units.is_empty(), expanded) {
-                (true, _) => "  ",
-                (false, true) => "▾ ",
-                (false, false) => "▸ ",
-            };
-            let style = if module.units.is_empty() {
-                Style::new().fg(Color::DarkGray)
-            } else {
-                Style::new().add_modifier(Modifier::BOLD)
-            };
-            Line::from(vec![
-                Span::raw(marker),
-                Span::styled(module.id.clone(), style),
-                Span::styled(
-                    format!("  {}", module.module_type),
-                    Style::new().fg(Color::DarkGray),
-                ),
-            ])
-        }
+        Row::Module { module, expanded } => Line::from(vec![
+            Span::raw(if *expanded { "▾ " } else { "▸ " }),
+            Span::styled(module.id.clone(), Style::new().add_modifier(Modifier::BOLD)),
+            Span::styled(
+                format!("  {}", module.module_type),
+                Style::new().fg(Color::DarkGray),
+            ),
+        ]),
         Row::Unit { unit } => {
             let indent = if unit.instance_of.is_some() {
                 "      "

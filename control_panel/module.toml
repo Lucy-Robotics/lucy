@@ -5,6 +5,14 @@ requires = ["core"]
 [units.dev]
 type = "service"
 description = "Vite dev server of the control panel"
+tags = ["tools"]
 exec = ["yarn", "dev"]
 restart = "on-failure"
 restart_sec = 2
+
+# What ./lucy starts: holds the panel up while backends start and stop from its
+# robot menu (stopping lucy.emulator@ otherwise takes the panel it wants down).
+[units.session]
+type = "target"
+description = "Control panel kept running while robots start and stop"
+wants = ["control_panel.dev"]

@@ -205,6 +205,23 @@
       "path": "modules/core"
     },
     {
+      "id": "lucy",
+      "name": "lucy",
+      "description": "Starts a whole robot, its panel and its backend.",
+      "module_type": "core",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": true,
+      "packages": [],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {},
+      "path": "modules/lucy"
+    },
+    {
       "id": "control_panel",
       "name": "control_panel",
       "description": "Control panel of the robot, in the browser.",
@@ -213,7 +230,7 @@
         "core"
       ],
       "when": {},
-      "default": false,
+      "default": true,
       "packages": [],
       "panel": false,
       "pixi_feature": false,
@@ -918,10 +935,13 @@
   "profiles": {
     "minimal": [
       "core",
+      "emulator",
       "so_arm101_urdf"
     ],
     "default": [
       "core",
+      "lucy",
+      "control_panel",
       "emulator",
       "cli",
       "poses",
@@ -934,18 +954,25 @@
     ],
     "default_inmoov": [
       "core",
+      "lucy",
+      "control_panel",
+      "emulator",
       "inmoov_urdf",
       "hardware",
       "reset"
     ],
     "default_car": [
       "core",
+      "lucy",
+      "control_panel",
+      "emulator",
       "robocar_urdf",
       "teleop_gamepad",
       "video_stream"
     ],
     "full": [
       "core",
+      "lucy",
       "control_panel",
       "emulator",
       "gazebo",

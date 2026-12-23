@@ -4,9 +4,10 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
-use crate::app::{App, Link};
+use crate::app::{App, Link, Tab};
 
-const HINTS: &str = "s start  x stop  r restart  d deps  R reload  q quit";
+const LAUNCH_HINTS: &str = "tab units  space toggle  enter apply  R reload  q quit";
+const UNITS_HINTS: &str = "tab launch  s start  x stop  r restart  d deps  R reload  q quit";
 
 pub fn draw(frame: &mut Frame, area: Rect, app: &App) {
     frame.render_widget(Paragraph::new(line(app)), area);
@@ -32,7 +33,13 @@ pub fn line(app: &App) -> Line<'static> {
     ];
     match &app.notice {
         Some(notice) => spans.push(Span::styled(notice.clone(), Style::new().fg(Color::Red))),
-        None => spans.push(Span::styled(HINTS, Style::new().fg(Color::DarkGray))),
+        None => {
+            let hints = match app.tab {
+                Tab::Launch => LAUNCH_HINTS,
+                Tab::Units => UNITS_HINTS,
+            };
+            spans.push(Span::styled(hints, Style::new().fg(Color::DarkGray)));
+        }
     }
     Line::from(spans)
 }
@@ -57,11 +64,13 @@ mod tests {
 
     #[test]
     fn connected_daemon_shows_a_green_dot_and_its_version() {
-        let mut app = App::default();
-        app.link = Link::Connected {
-            address: "127.0.0.1:7420".parse().unwrap(),
-            version: "0.1.0".into(),
-            workspace: "/ws".into(),
+        let app = App {
+            link: Link::Connected {
+                address: "127.0.0.1:7420".parse().unwrap(),
+                version: "0.1.0".into(),
+                workspace: "/ws".into(),
+            },
+            ..App::default()
         };
         let (text, dot) = rendered(&app);
         assert!(
@@ -73,9 +82,11 @@ mod tests {
 
     #[test]
     fn unreachable_daemon_shows_a_red_dot() {
-        let mut app = App::default();
-        app.link = Link::Connecting {
-            address: Some("127.0.0.1:7420".parse().unwrap()),
+        let app = App {
+            link: Link::Connecting {
+                address: Some("127.0.0.1:7420".parse().unwrap()),
+            },
+            ..App::default()
         };
         let (text, dot) = rendered(&app);
         assert!(text.contains("reconnecting"), "{text}");
