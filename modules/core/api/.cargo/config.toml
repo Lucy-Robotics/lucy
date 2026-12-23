@@ -1,2 +1,2 @@
 [env]
-IDL_PACKAGE_FILTER = "builtin_interfaces;std_msgs;geometry_msgs;sensor_msgs;trajectory_msgs;control_msgs;lifecycle_msgs;controller_manager_msgs;lucy_msgs;unique_identifier_msgs;action_msgs;service_msgs"
+IDL_PACKAGE_FILTER = "builtin_interfaces;std_msgs;geometry_msgs;sensor_msgs;trajectory_msgs;control_msgs;lifecycle_msgs;controller_manager_msgs;lucy_msgs;unique_identifier_msgs;action_msgs;service_msgs;std_srvs"

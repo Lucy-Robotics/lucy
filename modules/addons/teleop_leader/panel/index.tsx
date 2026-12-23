@@ -57,12 +57,19 @@ function useWindow({ isSending, joints, publishPose }: ControlPage) {
         }
     }, true);
 
-    const following = open && isSending && !!status?.reading;
+    const reading = open && !!status?.reading;
+    const following = reading && isSending;
+
+    useEffect(() => {
+        if (reading) return;
+        poseStore.clear();
+        setHasPose(false);
+    }, [reading, poseStore]);
 
     useTopic<{ name: string[]; position: number[] }>(JOINTS_TOPIC, 'sensor_msgs/msg/JointState', open, (msg) => {
         const next = Object.fromEntries(msg.name.map((name, i) => [name, msg.position[i]]));
         poseStore.set(next);
-        if (!hasPose) setHasPose(true);
+        setHasPose(true);
         if (!following) {
             streamFrom.current = 0;
             softStarting.current = true;

@@ -73,7 +73,7 @@ fn spawn_fake_robot() -> (
             tick.tick().await;
             let state = JointState {
                 name: vec!["elbow".into(), "shoulder".into()],
-                position: vec![0.0, 0.0],
+                position: vec![1.5, -1.8],
                 ..Default::default()
             };
             let _ = states.publish(&state);
@@ -105,6 +105,14 @@ async fn acquire(socket: &mut Socket) -> Value {
     }
 }
 
+async fn take_control(socket: &mut Socket) {
+    timeout(Duration::from_secs(15), async {
+        while acquire(socket).await["active_client"] == "" {}
+    })
+    .await
+    .expect("control was never given");
+}
+
 fn target(elbow: f32, shoulder: f32) -> Message {
     Message::Binary(
         JointFrame {
@@ -119,12 +127,22 @@ fn target(elbow: f32, shoulder: f32) -> Message {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn only_the_active_client_reaches_the_trajectory_controller() {
+async fn control_holds_the_arm_then_only_the_active_client_moves_it() {
     let (mut trajectories, robot) = spawn_fake_robot();
     let (url, api) = spawn_api().await;
     let mut owner = connect(&url).await;
     let mut other = connect(&url).await;
-    assert_ne!(acquire(&mut owner).await["active_client"], "");
+    take_control(&mut owner).await;
+    let held = timeout(Duration::from_millis(500), trajectories.next())
+        .await
+        .expect("control was given without holding the arm: it jumps to the controller's old goal")
+        .unwrap();
+    assert_eq!(held.joint_names, vec!["shoulder", "elbow"]);
+    assert_eq!(held.points[0].positions, vec![f64::from(-1.8f32), 1.5]);
+    while timeout(Duration::from_millis(200), trajectories.next())
+        .await
+        .is_ok()
+    {}
 
     let sent = timeout(Duration::from_secs(10), async {
         loop {
