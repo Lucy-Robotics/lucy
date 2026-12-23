@@ -60,6 +60,10 @@
           {
             "name": "/rosapi/publishers",
             "type": "rosapi_msgs/srv/Publishers"
+          },
+          {
+            "name": "/rosapi/topics_for_type",
+            "type": "rosapi_msgs/srv/TopicsForType"
           }
         ],
         "stream": [

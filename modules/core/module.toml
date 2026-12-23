@@ -202,6 +202,10 @@ type = "rosapi_msgs/srv/Nodes"
 name = "/rosapi/publishers"
 type = "rosapi_msgs/srv/Publishers"
 
+[[api.service]]
+name = "/rosapi/topics_for_type"
+type = "rosapi_msgs/srv/TopicsForType"
+
 [[api.action]]
 name = "/configure_pipeline"
 type = "lucy_msgs/action/ConfigurePipeline"
