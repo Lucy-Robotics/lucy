@@ -3,7 +3,8 @@
 Drives a car-like robot on `/drive` from a gamepad on `/joy` or from the control panel, while a control panel holds Control Robot: taking control arms the drive, releasing it disarms it. A gamepad on the robot drives only then too.
 
 The addon starts `joy_node` with Lucy, so a gamepad plugged into the machine running Lucy publishes `/joy` on any robot that takes the addon.
-Its parameters are in `ros/config/joy.yaml`.
+On macOS it starts `game_controller_node` instead, and the addon republishes it on `/joy` in the order `joy_node` uses on Linux.
+Their parameters are in `ros/config/joy.yaml`.
 
 ## Controllers and rebinding
 

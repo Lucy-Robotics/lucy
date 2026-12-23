@@ -5,3 +5,10 @@ joy_node:
     # /joy at 50 Hz while a button is held, faster than the 0.1 s VESC watchdog
     autorepeat_rate: 50.0
     coalesce_interval: 0.01
+
+game_controller_node:
+  ros__parameters:
+    device_id: 0
+    deadzone: 0.05
+    autorepeat_rate: 50.0
+    coalesce_interval_ms: 10

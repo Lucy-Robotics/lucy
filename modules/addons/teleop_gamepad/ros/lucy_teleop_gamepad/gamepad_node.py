@@ -18,6 +18,7 @@ from lucy_teleop_gamepad.controls import PROFILE_DEFAULTS
 from lucy_teleop_gamepad.controls import save_settings
 from lucy_teleop_gamepad.controls import settings_file
 from lucy_teleop_gamepad.drive_session import DriveSession
+from lucy_teleop_gamepad.game_controller import joy_from_game_controller
 from lucy_teleop_gamepad.gamepad_mapping import DriveCommand
 from lucy_teleop_gamepad.gamepad_mapping import DriveLimits
 from lucy_teleop_gamepad.gamepad_mapping import speed_scale_valid
@@ -40,6 +41,7 @@ from std_srvs.srv import SetBool
 
 STATUS_TOPIC = "/lucy/teleop_gamepad/status"
 JOY_TOPIC = "/joy"
+GAME_CONTROLLER_TOPIC = "/lucy/teleop_gamepad/game_controller"
 # The control panel's gamepad, drive pad and keyboard, as Joy messages in joy_node order.
 PANEL_JOY_TOPIC = "/lucy/teleop_gamepad/panel_joy"
 # Refreshes the 0.1 s mux lock between panel messages that arrive late over Wi-Fi.
@@ -82,6 +84,10 @@ class GamepadTeleop(Node):
         self.add_on_set_parameters_callback(self._on_set_parameters)
         self.create_subscription(Joy, JOY_TOPIC, lambda joy: self._on_joy(CAR, joy), 1)
         self.create_subscription(Joy, PANEL_JOY_TOPIC, self._on_panel_joy, 1)
+        self._joy = self.create_publisher(Joy, JOY_TOPIC, 1)
+        self.create_subscription(
+            Joy, GAME_CONTROLLER_TOPIC, self._on_game_controller, 1
+        )
         self.create_timer(TICK_PERIOD, self._on_tick)
         self.create_subscription(
             String, ACTIVE_CLIENT_TOPIC, self._on_active_client, LATCHED
@@ -175,6 +181,12 @@ class GamepadTeleop(Node):
         message.drive.speed = command.speed
         message.drive.steering_angle = command.steering_angle
         self._drive.publish(message)
+
+    def _on_game_controller(self, joy: Joy) -> None:
+        joy.axes, joy.buttons = joy_from_game_controller(
+            joy.axes, joy.buttons, self._controller
+        )
+        self._joy.publish(joy)
 
     def _on_panel_joy(self, joy: Joy) -> None:
         sent = joy.header.stamp.sec + joy.header.stamp.nanosec / 1e9
