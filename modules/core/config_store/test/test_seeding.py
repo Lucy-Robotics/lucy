@@ -6,15 +6,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from lucy_calibration.seeding import prepare_config_dir
-from lucy_calibration.seeding import seed_config_dir
-from lucy_calibration.store import ConfigStore
 from lucy_config_generator.data_dir import definition_file
 from lucy_config_generator.data_dir import hardware_dir
 from lucy_config_generator.definition import definition_hash
 from lucy_config_generator.definition import DEFINITION_KEY
 from lucy_config_generator.definition import META_KEY
 from lucy_config_generator.root_blocks import read_root_block
+from lucy_config_store.seeding import prepare_config_dir
+from lucy_config_store.seeding import seed_config_dir
+from lucy_config_store.store import ConfigStore
 import pytest
 import yaml
 

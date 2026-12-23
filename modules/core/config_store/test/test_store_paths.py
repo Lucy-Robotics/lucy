@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from lucy_calibration.store_paths import open_robot_store
+from lucy_config_store.store_paths import open_robot_store
 import pytest
 
 

@@ -1,12 +1,12 @@
 from pathlib import Path
 
-from lucy_calibration.store import ConfigStore
 from lucy_config_pipeline.core.pipeline.selection import all_selected_serials_empty
 from lucy_config_pipeline.core.pipeline.selection import board_build_plan
 from lucy_config_pipeline.core.pipeline.selection import is_mega_board
 from lucy_config_pipeline.core.pipeline.selection import resolve_firmware_paths
 from lucy_config_pipeline.core.pipeline.selection import resolve_mapping_input
 from lucy_config_pipeline.core.pipeline.selection import select_boards_to_process
+from lucy_config_store.store import ConfigStore
 import pytest
 
 

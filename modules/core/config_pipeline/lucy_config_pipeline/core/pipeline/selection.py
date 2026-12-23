@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from lucy_calibration.store import ConfigStore
 from lucy_config_generator.schema import BOARD_CLASS_I2C_PWM_ONLY
+from lucy_config_store.store import ConfigStore
 
 from .models import FirmwarePaths
 

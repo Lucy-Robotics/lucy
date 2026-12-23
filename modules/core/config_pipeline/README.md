@@ -17,7 +17,7 @@ Service/action layer for the hardware config workflow.
 
 `core.pipeline.execute.run_pipeline(request, *, paths, config_store, progress, reload, wait_uptime, build_timeout_seconds, log_error)` runs the phases and returns a `PipelineResult`. `request` is a `PipelineRequest`, `paths` a `PipelinePaths`, and `progress`, `reload`, `wait_uptime` and `log_error` are callbacks, so it runs without rclpy.
 
-The config store (`ConfigStore`) comes from `lucy_calibration`, which owns the truth dir and its seeding. This package depends on `lucy_calibration`, which depends on `lucy_config_generator`.
+The config store (`ConfigStore`) comes from `lucy_config_store`, which owns the truth dir and its seeding. This package depends on `lucy_config_store`, which depends on `lucy_config_generator`. It does not depend on `lucy_calibration`.
 
 ### Phases
 
@@ -153,4 +153,4 @@ for every node it starts. The resolution lives in `lucy_config_generator.data_di
 
 ## Calibration
 
-The calibration wizard and arm identification run in `calibration_node`, owned by `lucy_calibration`. The launch file starts it next to the pipeline nodes.
+The calibration wizard and arm identification run in `calibration_node`, owned by `lucy_calibration`. The hardware backend starts it (`hardware.calibration@`); this package's launch file does not.
