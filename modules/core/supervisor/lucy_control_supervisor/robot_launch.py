@@ -78,8 +78,8 @@ def control_launch_description(
         "base_path": (base, "Base path for xacro mesh_dir"),
         "use_mock_hardware": (
             "false",
-            "Forwarded to xacro: LucySystemHardware with publish_actuators:=false "
-            "(URDF clamping still applied, no micro-ROS publish)",
+            "Forwarded to xacro: EmulatorSystem from the emulator backend "
+            "(position follows the command, clamped to the URDF limits)",
         ),
         "ros2_control_file": (
             generated.ros2_control_file,

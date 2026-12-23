@@ -213,24 +213,10 @@ kind = "joints"
 name = "/joint_states"
 type = "sensor_msgs/msg/JointState"
 
-[units."urdf@"]
-type = "oneshot"
-description = "Expand the robot xacro into a URDF file (keeps its ros2_control hardware plugin)"
-exec = ["python", "-m", "lucy_config_generator.robot_urdf", "%w/robots/%i", "%t/%i/robot.urdf", "--backend", "mock"]
-before = ["core.rsp@%i", "core.jsp@%i"]
-
 [units."rsp@"]
 type = "service"
 description = "robot_state_publisher on the expanded URDF"
 exec = ["ros2", "run", "robot_state_publisher", "robot_state_publisher", "%t/%i/robot.urdf"]
-restart = "on-failure"
-restart_sec = 2
-
-[units."jsp@"]
-type = "service"
-description = "joint_state_publisher, /joint_states from the URDF (viewer only)"
-exec = ["ros2", "run", "joint_state_publisher", "joint_state_publisher", "%t/%i/robot.urdf"]
-after = ["core.rsp@%i"]
 restart = "on-failure"
 restart_sec = 2
 
@@ -242,9 +228,3 @@ env = { PORT_API = "9180" }
 ready = { tcp = 9180, timeout = 60 }
 restart = "on-failure"
 restart_sec = 2
-
-[units."emulator@"]
-type = "target"
-description = "Robot description and joint states without hardware"
-requires = ["core.urdf@%i", "core.rsp@%i", "core.jsp@%i"]
-wants = ["core.api"]

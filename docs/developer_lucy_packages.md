@@ -144,7 +144,7 @@ LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run gazebo-headless
 ```bash
 pixi run lucyd                                                    # terminal 1, Ctrl-C stops every unit
 pixi run lucy-tui                                                 # terminal 2: s start, x stop, r restart, d deps
-pixi run lucyctl -- start core.emulator@so_arm101_urdf --wait     # or from the command line
+pixi run lucyctl -- start emulator.robot@so_arm101_urdf --wait    # or from the command line
 ```
 
 ### Debug shell

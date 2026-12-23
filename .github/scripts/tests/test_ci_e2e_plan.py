@@ -32,20 +32,20 @@ def test_the_workflows_and_scripts_of_the_e2e_still_run_it():
 
 def test_an_addon_is_tested_on_the_so101_with_the_addons_the_panel_e2e_drives():
     result = plan(["modules/addons/teleop_hand/panel/MediapipeHandTracker.tsx"], CAT)
-    assert result["modules"] == ["core", "poses", "reset", "teleop_hand", "so_arm101_urdf"]
+    assert result["modules"] == ["core", "emulator", "poses", "reset", "teleop_hand", "so_arm101_urdf"]
     assert result["robots"] == ["so_arm101_urdf"]
     assert result["module_e2e"] == []
 
 
 def test_a_robot_is_tested_on_itself_only():
     result = plan(["modules/robots/inmoov_urdf/urdf/inmoov.urdf.xacro"], CAT)
-    assert result["modules"] == ["core", "poses", "reset", "inmoov_urdf"]
+    assert result["modules"] == ["core", "emulator", "poses", "reset", "inmoov_urdf"]
     assert result["robots"] == ["inmoov_urdf"]
 
 
 def test_core_runs_every_minimal_module_and_no_backend_e2e():
     result = plan(["modules/core/bringup/launch/lucy.launch.py"], CAT)
-    assert result["modules"] == MINIMAL_E2E
+    assert result["modules"] == ["core", "emulator", *MINIMAL_E2E[1:]]
     assert result["robots"] == ["inmoov_urdf", "so_arm101_urdf"]
     assert result["module_e2e"] == []
 
@@ -86,6 +86,13 @@ def test_panel_code_alone_runs_one_minimal_e2e_on_linux():
     assert result["module_e2e"] == []
 
 
+def test_emulator_code_runs_the_minimal_e2e_but_not_the_gazebo_one():
+    result = plan(["modules/backends/emulator/emulator_control/src/emulator_system.cpp"], CAT)
+    assert result["run"] is True
+    assert result["robots"] == ["inmoov_urdf", "so_arm101_urdf"]
+    assert result["module_e2e"] == []
+
+
 def test_code_shared_by_the_platforms_runs_on_linux_only():
     for path in ("modules/core/bringup/launch/lucy.launch.py", "control_panel/yarn.lock", "pixi.lock", "launcher/state.py",
                  "modules/addons/poses/module.toml", "modules/core/ros2_control/src/hardware.cpp", "installer/host/system_ros.py"):
@@ -95,7 +102,7 @@ def test_code_shared_by_the_platforms_runs_on_linux_only():
 def test_the_full_e2e_runs_every_platform_and_every_backend():
     result = plan([], CAT, everything=True)
     assert result["platforms"] == list(PLATFORMS.values())
-    assert result["modules"] == MINIMAL_E2E
+    assert result["modules"] == ["core", "emulator", *MINIMAL_E2E[1:]]
     assert [job["name"] for job in result["module_e2e"]] == ["gazebo (linux)", "gazebo (linux-arm)"]
 
 
