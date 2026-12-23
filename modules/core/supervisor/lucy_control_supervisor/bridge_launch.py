@@ -16,10 +16,20 @@ from lucy_control_supervisor.bridges import require_actuator_drivers
 from lucy_control_supervisor.stack_config import _StackConfig
 
 
+# Set by lucyd (hardware.control@): the bridges are units of the robot module, not
+# children of this supervisor.
+BRIDGES_EXTERNAL_ENV = "LUCY_BRIDGES_EXTERNAL"
+
+
 class BridgeLauncher:
 
     def start_bridges(self, cfg: _StackConfig, urdf_xml: str) -> None:
         log = self._logger
+        if os.environ.get(BRIDGES_EXTERNAL_ENV):
+            log.info(
+                f"{BRIDGES_EXTERNAL_ENV} is set: the bridges run as their own units"
+            )
+            return
         bridge = os.environ.get("LUCY_BRIDGE", "").strip()
         if not bridge:
             log.warning(

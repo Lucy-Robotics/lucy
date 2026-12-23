@@ -50,7 +50,7 @@ A unit is named `<module>.<name>`, for example `core.rsp@`.
 | `after`, `before` | Start order only, between units of the same job; in a `target`, `requires` and `wants` imply `after` |
 | `env`, `cwd` | Environment added to lucyd's own, working directory (default `%m`) |
 | `restart`, `restart_sec` | `no`, `on-failure` or `always`; delay in seconds (default 1) |
-| `relaunch` | `false` on a template: after a lucyd crash the instance's leftovers are killed but it is not started again (default `true`; `hardware.robot@` sets it, a robot may move) |
+| `relaunch` | `false` on a template: after a lucyd crash the instance's leftovers are killed but it is not started again (default `true`; `hardware.robot@` and `hardware.stack@` set it, a robot may move) |
 | `resources` | `tcp_ports = 1` allocates one port per unit and instance (`%p`; more than 1 is refused), `exclusive = [...]` values two instances may not share |
 | `stop_timeout` | Seconds between the terminate signal and the kill (default 10) |
 | `ready` | `{ tcp = <port> }` or `{ exec = [...] }`, plus `timeout` (default 30 s): the service stays `activating` until the probe passes |
@@ -203,9 +203,19 @@ client, store); the client reconnects with a growing delay while the daemon is u
 ## Limits of the POC
 
 - A lucyd killed with `SIGKILL` leaves its units running.
-- Only `core` (`rsp@`, `api@`, `config@`, `zenohd@`) and the `emulator` backend declare units. `emulator.robot@` starts
-  `emulator.urdf@` (URDF and `controllers.yaml` in `%t/%i`), `core.rsp@`, `emulator.control@` (`ros2_control_node` on
+- Only `core` (`rsp@`, `api@`, `config@`, `zenohd@`), the `emulator`, `hardware` and `gazebo` backends and the robot modules declare units. `emulator.robot@` starts
+  the infra (`core.zenohd@`, `core.api@`, `core.config@`) and `emulator.stack@`: `emulator.urdf@` (URDF and `controllers.yaml` in `%t/%i`), `core.rsp@`, `emulator.control@` (`ros2_control_node` on
   `lucy_emulator_control/EmulatorSystem`, whose joints echo the clamped command) and `emulator.controllers@`.
-  The `gazebo` and `hardware` backends declare none yet.
-- A restart of `emulator.control@` does not run `emulator.controllers@` again: restart `emulator.robot@` instead.
+  Each backend splits its `robot@` this way: a config pipeline reload restarts `<backend>.stack@` only, so the infra, and the
+  action server running the reload, stay up. Gazebo is an exception until `gazebo.sim@` is split: it runs
+  `lucy.launch.py`, which includes `web_ros_api` (lucy_api and the config pipeline), so restarting `gazebo.stack@`
+  restarts those too.
+- `hardware.robot@<instance> <robot>` has the same shape as the emulator, its `hardware.stack@` holding `hardware.urdf@`, `core.rsp@`, `hardware.control@` (`ros2_control_node`, `LUCY_SHM_DIR` set) `hardware.controllers@` and `hardware.torque@` (`scripts/torque_gate.py`: Control Robot ON/OFF from `/lucy/active_client` writes 1.0/0.0 on the `torque_enable` controllers when a `/lucy/active_client` message (republished at 1 Hz) turns it ON or OFF and each time a controller starts listening; off by default. A lock already held when the gate starts, as after a stack restart, needs a fresh OFF then ON, with one warning. A respawn of the gate alone (on-failure, or `lucyctl restart hardware.torque@<instance>`) while control is held therefore writes 0.0: the arm goes limp until OFF then ON, which fails safe. `hardware.torque@` is ordered only after `core.config@`, which it does not require: a stack started on its own has no lock and stays OFF), no `lucy_bringup` or supervisor. `hardware.calibrated@` (`lucy_config_generator.require_calibrated`) fails while an enabled actuator has no physical limits, and `hardware.control@` requires it: while waiting for calibration `ros2_control` stays off, and `hardware.stack@` stays up because control and controllers are `wants`, while the bridge (in `<robot>.robot@`) and `hardware.calibration@` (in `hardware.robot@`) stay outside the stack. Applying a calibration restarts `hardware.stack@`: the oneshot is replayed and now passes, and `hardware.control@` and `hardware.controllers@`, failed until then, are started again. The firmware bridges are units of the robot module, one per board
+  (`so_arm101_urdf.bridge_linux_so_arm@`, `inmoov_urdf.bridge_rp2040_*@`), which `bridge_exec.py` resolves (serial from the
+  active hardware config) and execs. Start a robot through its own target, always with the robot argument:
+  `lucyctl start so_arm101_urdf.robot@so1 --arg so_arm101_urdf`. `inmoov_i2_urdf` declares none yet: under lucyd its stack has no bridge.
+- The SHM segment of each ros2_control node is the file `%t/%i/shm/<node>.shm` (`LUCY_SHM_DIR`), not a `/dev/shm` object:
+  nodes of one instance never share a segment, and `.lucy/run` is on disk, not tmpfs. Without `LUCY_SHM_DIR` (launcher,
+  `lucy_bringup`) the POSIX name `/<node>.domain<ROS_DOMAIN_ID>` is unchanged.
+- A restart of `emulator.control@` does not run `emulator.controllers@` again: restart `emulator.stack@` instead.
 - The Windows build is compiled and linted, not run yet.
