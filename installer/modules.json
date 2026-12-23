@@ -407,6 +407,25 @@
       "api": {}
     },
     {
+      "id": "navigation",
+      "name": "navigation",
+      "description": "Autonomous navigation of a car-like robot: SLAM or AMCL localization, Nav2 goals driven through the Ackermann mux.",
+      "module_type": "addon",
+      "requires": [
+        "core",
+        "teleop_gamepad"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_navigation"
+      ],
+      "panel": false,
+      "pixi_feature": true,
+      "e2e": null,
+      "api": {}
+    },
+    {
       "id": "poses",
       "name": "poses",
       "description": "",
@@ -746,6 +765,7 @@
         "gazebo",
         "hardware",
         "cli",
+        "navigation",
         "ros_gui",
         "teleop_gamepad",
         "video_stream",
@@ -784,6 +804,7 @@
       "gazebo",
       "hardware",
       "cli",
+      "navigation",
       "poses",
       "random",
       "ros_gui",

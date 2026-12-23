@@ -22,6 +22,7 @@ packages=(
   "inmoov_i2_urdf modules/robots/inmoov_i2_urdf launch"
   "teleop_gamepad modules/addons/teleop_gamepad/ros lucy_teleop_gamepad"
   "robocar_urdf modules/robots/robocar_urdf launch scripts"
+  "navigation modules/addons/navigation/ros lucy_navigation"
 )
 
 reports="$ROOT/build/coverage_reports"
