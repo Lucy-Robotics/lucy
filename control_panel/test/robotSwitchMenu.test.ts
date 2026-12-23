@@ -8,7 +8,7 @@ const ROBOTS = { active: 'inmoov_urdf', available: ['inmoov_urdf', 'marty_urdf']
 const click = (menu: MenuProps, key: string) => menu.onClick!({ key } as Parameters<NonNullable<MenuProps['onClick']>>[0]);
 
 test('the menu lists every installed robot by name', () => {
-    const items = robotSwitchMenu(ROBOTS, () => {}, () => {}).items!.slice(1, -2);
+    const items = robotSwitchMenu(ROBOTS, () => {}, () => {}).items!.slice(0, -2);
     assert.deepEqual(items.map((item) => (item as { label: string }).label), ['InMoov', 'Marty']);
 });
 
