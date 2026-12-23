@@ -6,6 +6,7 @@
 import { Alert, Button, Progress, Steps } from 'antd';
 import { LoadingOutlined } from '@ant-design/icons';
 import { LucyLoader } from '../LucyLoader.tsx';
+import { STOPPED_KEY } from '../StopLucyButton.tsx';
 import { robotLabel } from '../../Utils/robotPackages.ts';
 import { panelProgress } from '../../Utils/stackStatus.ts';
 import type { StackStatus } from '../../Utils/stackStatus.ts';
@@ -28,6 +29,11 @@ const failureOf = (status: StackStatus | null, timedOut: boolean): string | null
 };
 
 export function StackProgress({ target, robot, status, isConnected, timedOut, connectButton, onDismiss }: StackProgressProps) {
+    if (!isConnected && sessionStorage.getItem(STOPPED_KEY)) {
+        return (
+            <LucyLoader title="LUCY IS STOPPED" detail="Run lucy in a terminal to start it again." showSpinner={false} />
+        );
+    }
     const stage = status?.status === 'loading' && status.index > 0 && (!target || status.robot === target) ? status : null;
     const failure = failureOf(status, timedOut);
     const { titles, current, percent, counter } = panelProgress(stage, isConnected);

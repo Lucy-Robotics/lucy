@@ -1,5 +1,7 @@
 """Core readiness written for the control panel (relayed by the lucy_robot_select node)."""
 
+from __future__ import annotations
+
 import json
 import os
 import tempfile

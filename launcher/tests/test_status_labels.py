@@ -4,7 +4,7 @@ from launcher import domain_field, links, sections, tui
 
 
 class _Curses:
-    A_BOLD, A_DIM, A_NORMAL = 1, 2, 0
+    A_BOLD, A_DIM, A_NORMAL, A_REVERSE = 1, 2, 0, 4
     error = Exception
 
     def color_pair(self, n):
@@ -84,3 +84,12 @@ def test_a_backend_core_is_not_running_on_shows_no_status(state, monkeypatch):
     state.get_by_id("hardware").is_running = True
     assert _text(_row(state, "emulator")) == "  [x] Emulator"
     assert _text(_row(state, "hardware")) == "  [ ] Hardware [RUNNING]"
+
+
+def test_the_stopped_backend_shows_stopping_until_core_is_down(state, monkeypatch):
+    _statuses(monkeypatch, core="stopping")
+    state.toggle("emulator")
+    state.toggle("emulator")
+    assert not state.get_by_id("core").selected
+    assert _text(_row(state, "emulator")) == "  [ ] Emulator [STOPPING]"
+    assert _text(_row(state, "hardware")) == "  [ ] Hardware"

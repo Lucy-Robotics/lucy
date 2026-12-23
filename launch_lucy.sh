@@ -184,6 +184,8 @@ case "$(uname -s)" in
       INSTANCE_ENV="LUCY_TMUX_SESSION=${TMUX_SESSION} PORT_API=${PORT_API}"
       INSTANCE_ENV+=" LUCY_LCP_PUBLISHED_HOST_PORT=${LUCY_LCP_PUBLISHED_HOST_PORT}"
       INSTANCE_ENV+=" LUCY_LCP_CONTAINER_PORT=${LUCY_LCP_CONTAINER_PORT} LUCY_LCP_SCHEME=${LUCY_LCP_SCHEME}"
+      INSTANCE_ENV+=" LUCY_NO_OPEN=${LUCY_NO_OPEN:-}"
+      INSTANCE_ENV+=" LUCY_TAKEN_DOMAINS=${LUCY_TAKEN_DOMAINS:-}"
       LAUNCH_CMD="cd \"${SCRIPT_DIR}\" && env ${INSTANCE_ENV} pixi run -e ${PIXI_ENV} -- python -m launcher"
       # Package windows keep the session alive after the Control Center exits, so
       # "session exists" does not imply "Lucy window exists".

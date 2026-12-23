@@ -19,6 +19,7 @@ def node(tmp_path, monkeypatch):
     monkeypatch.setenv("LUCY_SELECT_ROBOT_FILE", str(tmp_path / "select"))
     monkeypatch.setenv("LUCY_SELECT_BACKEND_FILE", str(tmp_path / "backend"))
     monkeypatch.setenv("LUCY_STACK_STATUS_FILE", str(tmp_path / "status"))
+    monkeypatch.setenv("LUCY_STOP_FILE", str(tmp_path / "stop"))
     rclpy.init()
     n = RobotSelectNode(available=["inmoov_urdf", "so_arm101_urdf"])
     yield n
@@ -135,6 +136,11 @@ def test_unknown_active_or_unannounced_backend_is_ignored(node, tmp_path):
     assert not (tmp_path / "backend").exists()
 
 
+def test_a_stop_from_the_panel_is_forwarded_to_the_launcher(node, tmp_path):
+    node._on_stop(String(data=""))
+    assert (tmp_path / "stop").exists()
+
+
 @pytest.mark.parametrize(
     "topic, access",
     [
@@ -143,6 +149,7 @@ def test_unknown_active_or_unannounced_backend_is_ignored(node, tmp_path):
         (robot_select_node.MODULES_TOPIC, "subscribe"),
         (robot_select_node.SELECT_TOPIC, "publish"),
         (robot_select_node.SELECT_BACKEND_TOPIC, "publish"),
+        (robot_select_node.STOP_TOPIC, "publish"),
     ],
 )
 def test_the_api_lets_the_panel_reach_every_topic_of_the_node(topic, access):

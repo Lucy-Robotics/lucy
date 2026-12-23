@@ -10,7 +10,7 @@ class _CursesError(Exception):
 
 
 class _Curses:
-    A_BOLD, A_DIM, A_NORMAL = 1, 2, 0
+    A_BOLD, A_DIM, A_NORMAL, A_REVERSE = 1, 2, 0, 4
     KEY_UP, KEY_DOWN, KEY_RESIZE = 1001, 1002, KEY_RESIZE
     KEY_LEFT, KEY_RIGHT = 1004, 1005
     error = _CursesError
@@ -62,6 +62,8 @@ def state(isolated_state, monkeypatch):
     monkeypatch.setattr(tui, "write_stack_status", lambda _s: None)
     monkeypatch.setattr(tui, "take_robot_request", lambda _s: None)
     monkeypatch.setattr(tui, "take_backend_request", lambda _s: None)
+    monkeypatch.setattr(tui, "take_stop_request", lambda: False)
+    monkeypatch.setattr(tui, "take_restart_request", lambda: False)
     return isolated_state
 
 
@@ -75,5 +77,5 @@ def test_the_loop_ticks_while_a_status_message_is_showing(state):
     assert _timeouts(state, "Opened https://example.org")[0] == tui.REDRAW_INTERVAL_MS
 
 
-def test_the_loop_blocks_on_input_with_nothing_live(state):
-    assert _timeouts(state, None)[0] == -1
+def test_the_loop_only_polls_the_requests_with_nothing_live(state):
+    assert _timeouts(state, None)[0] == tui.IDLE_POLL_MS

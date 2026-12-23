@@ -31,3 +31,9 @@ def export_domain_id(domain):
 
     Readiness checks inherit it, and tmux windows get it through INSTANCE_ENV_KEYS."""
     os.environ["ROS_DOMAIN_ID"] = str(domain)
+
+
+def taken_domains():
+    """Domains of a leftover stack this Lucy was started beside (LUCY_TAKEN_DOMAINS)."""
+    ids = (parse_domain_id(v) for v in os.environ.get("LUCY_TAKEN_DOMAINS", "").split(","))
+    return {d for d in ids if d is not None}

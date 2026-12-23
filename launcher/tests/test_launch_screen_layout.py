@@ -5,7 +5,7 @@ from launcher.domain_field import DOMAIN_ROW
 
 
 class _Curses:
-    A_BOLD, A_DIM, A_NORMAL = 1, 2, 0
+    A_BOLD, A_DIM, A_NORMAL, A_REVERSE = 1, 2, 0, 4
     error = Exception
 
     def color_pair(self, n):
@@ -167,12 +167,18 @@ def test_the_screen_has_no_title_and_starts_with_the_backends(state):
     assert _row(screen, "Emulator") == 1
 
 
-def test_footer_text(state):
+def test_footer_key_names_are_highlighted_and_their_labels_plain(state):
     screen, _ = _draw(state)
-    assert any(
-        t == "Space/Enter: Select | Q/X/Esc: Stop All & Exit"
-        for _, t, _ in screen.rows
-    )
+    footer = [(t, a) for y, t, a in screen.rows if y == screen.size[0] - 1]
+    key = _Curses.A_REVERSE | _Curses.A_BOLD | (3 << 8)
+    assert footer == [
+        (" Up/Down ", key),
+        (" Move  ", 0),
+        (" Space/Enter ", key),
+        (" Select  ", 0),
+        (" Q/X ", key),
+        (" Quit", 0),
+    ]
 
 
 def test_one_row_below_minimum_height_draws_too_small_message(state):

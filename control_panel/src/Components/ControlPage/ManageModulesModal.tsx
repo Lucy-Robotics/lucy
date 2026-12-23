@@ -74,7 +74,7 @@ export function ManageModulesModal({ kind, modules, label = (id) => id, descript
                 {command && (
                     <>
                         <CopyableCommand command={command} />
-                        <Text style={{ color: UI_TEXT_SUBTLE }}>Run this in your terminal, then restart the stack</Text>
+                        <Text style={{ color: UI_TEXT_SUBTLE }}>Run this in your terminal.</Text>
                     </>
                 )}
             </Space>

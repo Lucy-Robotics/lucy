@@ -25,7 +25,8 @@ test('ticking and unticking shows the lucy command to run', async () => {
     await act(async () => box('InMoov i2').click());
     await act(async () => box('SO-ARM101').click());
     assert.equal(command(), 'lucy add inmoov_i2_urdf\nlucy remove so_arm101_urdf');
-    assert.match(document.body.textContent!, /Run this in your terminal, then restart the stack/);
+    assert.match(document.body.textContent!, /Run this in your terminal\./);
+    assert.doesNotMatch(document.body.textContent!, /restart/i);
     await view.unmount();
 });
 

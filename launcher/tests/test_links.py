@@ -15,7 +15,7 @@ class _CursesError(Exception):
 
 
 class _Curses:
-    A_BOLD, A_DIM, A_NORMAL = 1, 2, 0
+    A_BOLD, A_DIM, A_NORMAL, A_REVERSE = 1, 2, 0, 4
     KEY_UP, KEY_DOWN, KEY_RESIZE = KEY_UP, KEY_DOWN, KEY_RESIZE
     KEY_LEFT, KEY_RIGHT = 1004, 1005
     error = _CursesError
@@ -198,6 +198,8 @@ def _run(state, monkeypatch, presses, keys):
     monkeypatch.setattr(tui, "write_stack_status", lambda _s: None)
     monkeypatch.setattr(tui, "take_robot_request", lambda _s: None)
     monkeypatch.setattr(tui, "take_backend_request", lambda _s: None)
+    monkeypatch.setattr(tui, "take_stop_request", lambda: False)
+    monkeypatch.setattr(tui, "take_restart_request", lambda: False)
     selected = {p.id for p in state.packages if p.selected}
     screen = _Screen([KEY_DOWN] * presses + keys + [ord("x"), ord("y")])
     result = tui._event_loop(screen, state, _Poller())

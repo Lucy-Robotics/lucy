@@ -188,3 +188,13 @@ def test_instance_pgrep_only_sees_its_instance():
     finally:
         child.kill()
         child.wait()
+
+
+def test_lucy_add_finds_the_launcher_of_its_clone_in_any_instance(tmp_path):
+    alive = os.getpid()
+    (tmp_path / "launcher.lucy_ws_0.pid").write_text(f"{alive}\n0\n/other/clone\n")
+    assert not instance.clone_launcher_running(tmp_path, repo="/this/clone")
+    (tmp_path / "launcher.lucy_ws_1.pid").write_text("999999999\n1\n/this/clone\n")  # dead
+    assert not instance.clone_launcher_running(tmp_path, repo="/this/clone")
+    (tmp_path / "launcher.lucy_ws_2.pid").write_text(f"{alive}\n2\n/this/clone\n")
+    assert instance.clone_launcher_running(tmp_path, repo="/this/clone")

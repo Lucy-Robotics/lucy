@@ -90,6 +90,7 @@ def clone(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(lucy_cli, "ROOT", tmp_path)
     monkeypatch.setattr(lucy_cli, "install_py", lambda *a: calls.append(list(a)) or 0)
+    monkeypatch.setattr(lucy_cli, "restart_running_lucy", lambda: False)
     (tmp_path / "installer").mkdir(parents=True)
     (tmp_path / "installer" / "modules.json").write_text((ROOT / "modules.json").read_text())
     return tmp_path, calls
@@ -108,6 +109,16 @@ def test_add_picks_a_module_and_install_installs_the_selection(clone):
     assert lucy_cli.main(["add", "teleop_hand"]) == 0
     assert lucy_cli.main(["install"]) == 0
     assert calls == [["--modules", "so_arm101_urdf,teleop_hand"], []]
+
+
+def test_add_asks_lucy_to_start_on_the_added_modules(clone, monkeypatch):
+    root, calls = clone
+    _select(root, ["so_arm101_urdf"])
+    requests = []
+    monkeypatch.setattr(lucy_cli, "request_switch", requests.append)
+    monkeypatch.setattr(lucy_cli, "restart_running_lucy", lambda: False)
+    assert lucy_cli.main(["add", "robocar_urdf", "gazebo"]) == 0
+    assert requests == [["robocar_urdf", "gazebo"]]
 
 
 def test_remove_drops_a_module_and_refuses_core(clone, capsys):
@@ -176,6 +187,40 @@ def test_only_the_modules_that_change_are_installed(clone, capsys):
     assert lucy_cli.main(["add", "teleop_hand", "poses"]) == 0
     assert calls == [["--modules", "teleop_hand,poses"]]
     assert "  + poses" in capsys.readouterr().out
+
+
+def test_a_change_restarts_a_running_lucy_once_its_install_succeeds(clone, monkeypatch, capsys):
+    root, calls = clone
+    _select(root, ["so_arm101_urdf"])
+    restarts = []
+    monkeypatch.setattr(lucy_cli, "restart_running_lucy", lambda: restarts.append(1) or True)
+    assert lucy_cli.main(["add", "teleop_hand"]) == 0
+    assert "Restarting the running Lucy to load teleop_hand." in capsys.readouterr().out
+    _select(root, ["so_arm101_urdf", "teleop_hand"])
+    assert lucy_cli.main(["add", "teleop_hand"]) == 0
+    monkeypatch.setattr(lucy_cli, "install_py", lambda *a: 1)
+    assert lucy_cli.main(["remove", "teleop_hand"]) == 1
+    assert restarts == [1] and "Restarting" not in capsys.readouterr().out
+
+
+def test_a_change_says_nothing_more_when_no_lucy_runs(clone, capsys):
+    root, calls = clone
+    _select(root, ["teleop_hand", "so_arm101_urdf"])
+    assert lucy_cli.main(["remove", "teleop_hand"]) == 0
+    assert "Restarting" not in capsys.readouterr().out
+
+
+def test_the_restart_request_goes_to_the_launcher_of_this_clone_only_when_one_runs(tmp_path, monkeypatch):
+    request = tmp_path / "restart"
+    monkeypatch.setenv("LUCY_RESTART_FILE", str(request))
+    monkeypatch.syspath_prepend(str(lucy_cli.ROOT))
+    import launcher.instance
+
+    monkeypatch.setattr(launcher.instance, "clone_launcher_running", lambda: False)
+    assert not lucy_cli.restart_running_lucy() and not request.exists()
+    monkeypatch.setattr(launcher.instance, "clone_launcher_running", lambda: True)
+    assert lucy_cli.restart_running_lucy()
+    assert request.read_text() == str(lucy_cli.ROOT)
 
 
 def test_adding_a_module_installed_for_another_saves_the_pick_without_installing(clone):
