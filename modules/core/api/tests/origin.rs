@@ -90,3 +90,21 @@ async fn a_website_that_points_its_name_at_the_robot_is_refused() {
     let reply = app.oneshot(rebound).await.unwrap();
     assert_eq!(reply.status(), StatusCode::FORBIDDEN);
 }
+
+#[tokio::test]
+async fn a_name_pointed_at_the_robot_is_refused_without_an_origin() {
+    for (host, expected) in [
+        ("example.com:4004", StatusCode::FORBIDDEN),
+        ("localhost:4004", StatusCode::OK),
+        ("192.168.0.5:4004", StatusCode::OK),
+        ("lucy.example.org", StatusCode::OK),
+    ] {
+        let request = Request::get("/health")
+            .header(HOST, host)
+            .body(Body::empty())
+            .unwrap();
+        let app = refuse_foreign_websites(router(loopback()), "lucy.example.org");
+        let reply = app.oneshot(request).await.unwrap();
+        assert_eq!(reply.status(), expected, "{host}");
+    }
+}
