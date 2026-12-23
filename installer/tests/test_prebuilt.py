@@ -97,3 +97,18 @@ def test_launcher_runs_the_emulator_unless_given_a_task(tmp_path, args, expected
     run = subprocess.run([str(PREBUILT / "lucy"), *args], capture_output=True, text=True,
                          env={**os.environ, "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"}, check=True)
     assert run.stdout.strip() == expected
+
+
+def test_the_package_holds_the_files_its_units_run(tmp_path):
+    import build_workspace
+
+    catalog = module_selection.catalog()
+    modules = module_selection.resolve(json.loads((PREBUILT / "modules.json").read_text(encoding="utf-8")), catalog)
+    build_workspace.install_unit_files(tmp_path, modules, catalog)
+    for module in (m for m in catalog["modules"] if m["id"] in modules):
+        manifest = (tmp_path / module["path"] / "module.toml").read_text(encoding="utf-8")
+        for unit in tomllib.loads(manifest).get("units", {}).values():
+            for word in unit.get("exec", []):
+                if word.startswith("%w/modules") and "%a" not in word:
+                    assert (tmp_path / word.removeprefix("%w/")).is_file(), word
+    assert (tmp_path / "modules/robots/so_arm101_urdf/config/control.launch.yaml").is_file()

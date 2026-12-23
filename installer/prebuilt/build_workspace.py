@@ -8,6 +8,7 @@ import os
 import shutil
 import subprocess
 import sys
+import sysconfig
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -40,6 +41,12 @@ def build_ros_packages(prefix: Path, colcon_defaults: Path) -> None:
              "CARGO_PROFILE_RELEASE_STRIP": "symbols"})
 
 
+def build_lucyd(prefix: Path) -> None:
+    for program in ("lucyd", "lucyctl"):
+        subprocess.run(["cargo", "install", "--locked", "--no-track", "--root", str(prefix),
+                        "--path", f"apps/lucyd/crates/{program}", "--bin", program], cwd=ROOT, check=True)
+
+
 def build_panel() -> None:
     yarn = shutil.which("yarn")
     for arguments in (["install", "--immutable"], ["build"]):
@@ -55,6 +62,17 @@ def install_runtime_files(share: Path) -> None:
     shutil.copy2(ROOT / "launcher" / "scripts" / "dds_env.sh", share)
 
 
+def install_unit_files(share: Path, modules: list[str], catalog: dict) -> None:
+    """What lucyd reads from a clone: the manifests, the hardware scripts and the robot descriptions."""
+    for module in (m for m in catalog["modules"] if m["id"] in modules):
+        source, target = ROOT / module["path"], share / module["path"]
+        target.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source / "module.toml", target)
+        folders = {"robot": ("config", "description"), "backend": ("scripts",)}.get(module["module_type"], ())
+        for folder in filter(lambda name: (source / name).is_dir(), folders):
+            shutil.copytree(source / folder, target / folder, ignore=shutil.ignore_patterns("tests", "__pycache__"))
+
+
 def install_activation() -> None:
     """Activation runs these scripts by name: ours last, RoboStack's opens DDS discovery to the subnet."""
     script = HERE / ("activate.bat" if sys.platform == "win32" else "activate.sh")
@@ -66,11 +84,15 @@ def main() -> None:
     prefix = ros_prefix()
     catalog = module_selection.catalog(ROOT)
     module_selection.save(ROOT, json.loads(MODULES.read_text(encoding="utf-8")), catalog)
-    colcon_defaults = module_selection.write_colcon_defaults(ROOT, module_selection.selected(ROOT, catalog), catalog)
+    modules = module_selection.selected(ROOT, catalog)
+    colcon_defaults = module_selection.write_colcon_defaults(ROOT, modules, catalog)
     unlink_ros_prefix_scripts_from_cache(prefix)
     build_ros_packages(prefix, colcon_defaults)
+    build_lucyd(prefix)
     build_panel()
     install_runtime_files(prefix / "share" / "lucy")
+    install_unit_files(prefix / "share" / "lucy", modules, catalog)
+    shutil.copy2(HERE / "lucy_hardware.py", sysconfig.get_path("purelib"))
     install_activation()
 
 

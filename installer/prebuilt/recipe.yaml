@@ -58,6 +58,8 @@ requirements:
     - ros-jazzy-simulation-interfaces
     - ros-jazzy-backward-ros
     - ros-jazzy-xacro
+    - ros-jazzy-joint-state-publisher
+    - ros-jazzy-rmw-zenoh-cpp 0.2.13.*
     - ros-jazzy-ros-gz-interfaces
     - pyyaml
     - jinja2
@@ -74,6 +76,8 @@ requirements:
     - ros-jazzy-simulation-interfaces
     - ros-jazzy-backward-ros
     - ros-jazzy-xacro
+    - ros-jazzy-joint-state-publisher
+    - ros-jazzy-rmw-zenoh-cpp 0.2.13.*
     - ros-jazzy-ros-gz-interfaces
     - pyyaml
     - jinja2
@@ -83,8 +87,6 @@ requirements:
     - if: osx
       then: ros-jazzy-rmw-cyclonedds-cpp
     - if: win
-      then: ros-jazzy-joint-state-publisher
-    - if: win
       then: libblas * *openblas
 
 tests:
@@ -93,6 +95,8 @@ tests:
         exists:
           - "**/lib/lucy_api/lucy-api*"
           - "**/lib/lucy_host/host-firmware*"
+          - "**/bin/lucyd*"
+          - "**/bin/lucyctl*"
           - "**/share/lucy/panel/index.html"
           - "**/share/lucy/installer/modules.json"
           - "**/share/lucy/.lucy/installed.json"
@@ -102,6 +106,7 @@ tests:
           - "{,Library/}include/**"
   - script:
       - ros2 launch lucy_bringup lucy.launch.py --show-args
+      - lucyd check
 
 about:
   homepage: https://github.com/Lucy-Robotics/lucy
