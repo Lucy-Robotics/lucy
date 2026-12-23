@@ -8,13 +8,12 @@ import { Button, Space, Tooltip, Typography } from 'antd';
 import { AppstoreAddOutlined } from '@ant-design/icons';
 import { MovableModal } from '../MovableModal.tsx';
 import { ChamferCheckbox } from '../ChamferCheckbox.tsx';
-import { CopyCommandButton } from '../CopyCommandButton.tsx';
+import { CopyableCommand } from '../CopyableCommand.tsx';
 import type { ManagedModules } from '../../Utils/manageModules.ts';
 import { modulesCommand } from '../../Utils/modulesCommand.ts';
 import { UI_BORDER_SOFT, UI_COLOR_TRANSPARENT, UI_TEXT_PRIMARY_ON_DARK, UI_TEXT_SUBTLE } from '../../Constants/uiTheme.ts';
 
-const { Paragraph, Text } = Typography;
-const FOOTER_BUTTON = { backgroundColor: UI_COLOR_TRANSPARENT, borderColor: UI_BORDER_SOFT, color: UI_TEXT_PRIMARY_ON_DARK };
+const { Text } = Typography;
 const TWO_COLUMNS = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 16 };
 
 interface ManageModulesModalProps extends ManagedModules {
@@ -42,11 +41,17 @@ export function ManageModulesModal({ kind, modules, label = (id) => id, descript
             initialSize={{ w: 520, h: 420 }}
             header={<AppstoreAddOutlined />}
             footer={[
-                <CopyCommandButton key="list" command="lucy list" style={{ ...FOOTER_BUTTON, marginRight: 'auto' }} />,
-                <Button key="close" onClick={onClose} style={FOOTER_BUTTON}>Close</Button>,
+                <Button
+                    key="close"
+                    onClick={onClose}
+                    style={{ backgroundColor: UI_COLOR_TRANSPARENT, borderColor: UI_BORDER_SOFT, color: UI_TEXT_PRIMARY_ON_DARK }}
+                >
+                    Close
+                </Button>,
             ]}
         >
             <Space direction="vertical" style={{ width: '100%' }} size="middle">
+                <CopyableCommand command="lucy list" />
                 {modules.supported.length === 0 && <Text style={{ color: UI_TEXT_SUBTLE }}>Lucy did not send its list of supported {plural}.</Text>}
                 <div style={TWO_COLUMNS}>
                     {modules.supported.map((id) => {
@@ -68,9 +73,7 @@ export function ManageModulesModal({ kind, modules, label = (id) => id, descript
                 </div>
                 {command && (
                     <>
-                        <Paragraph code copyable={{ text: command }} style={{ whiteSpace: 'pre-wrap', marginBottom: 0 }}>
-                            {command}
-                        </Paragraph>
+                        <CopyableCommand command={command} />
                         <Text style={{ color: UI_TEXT_SUBTLE }}>Run it in a terminal, then restart Lucy to use the new {plural}.</Text>
                     </>
                 )}

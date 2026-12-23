@@ -564,6 +564,11 @@ h6 {
   --frame: var(--color-highlight);
 }
 
+/* A button does not inherit the font by itself. */
+.ant-typography-copy {
+  font-family: inherit;
+}
+
 /* ─── Ant Design Tabs ──────────────────────────────────────────────────────── */
 .ant-tabs {
   color: var(--color-text-primary);
