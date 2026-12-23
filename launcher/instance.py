@@ -17,6 +17,7 @@ import tempfile
 
 from .constants import (
     DEFAULT_TMUX_SESSION,
+    INSTANCE_FILES,
     LAUNCHER_PIDFILE,
     STATE_ROOT,
     TMUX_SESSION,
@@ -122,6 +123,8 @@ def export_instance_env(session=TMUX_SESSION, environ=os.environ):
         "LUCY_CONTROL_STATE_FILE", os.path.join(tmp, f"lucy_control_state.{uid}.{session}")
     )
     environ.setdefault("LUCY_CLI_READY_FILE", os.path.join(tmp, f"lucy_cli.{session}.ready"))
+    for key, name in INSTANCE_FILES.items():
+        environ.setdefault(key, os.path.join(tmp, f"{name}.{uid}.{session}"))
 
 
 def process_session(environ):

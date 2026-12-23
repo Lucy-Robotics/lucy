@@ -30,10 +30,6 @@ const clickMenuItem = async (label: string) => {
     await act(async () => (item as HTMLElement).click());
 };
 
-const clickButton = (text: string) => act(async () => {
-    [...document.querySelectorAll('button')].find((button) => button.textContent?.includes(text))!.click();
-});
-
 test('the switcher is free while nobody controls and locks while another client does', async () => {
     const { ros, page, switcher } = await renderRunningControlPage();
     assert.equal(switcher()!.disabled, false);
@@ -47,11 +43,10 @@ test('the switcher is free while nobody controls and locks while another client 
     await ros.setConnection('disconnected');
 });
 
-test('confirming a robot asks the backend for it and shows the starting page', async () => {
+test('picking a robot asks the backend for it and shows the starting page', async () => {
     const { ros, page, switcher } = await renderRunningControlPage();
     await act(async () => switcher()!.click());
     await clickMenuItem('Marty');
-    await clickButton('Switch to Marty');
 
     assert.deepEqual(ros.published('/lucy/select_robot'), ['marty_urdf']);
     assert.match(page.container.textContent!, /LUCY IS STARTING…/);
