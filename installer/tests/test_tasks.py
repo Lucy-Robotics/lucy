@@ -196,6 +196,7 @@ HISTORICAL_ORDER = [
     "ensure_msvc", "require_prerequisites", "pixi_install", "ensure_macos_linker",
     "setup_firmware_toolchain", "pixi ros-build", "pixi panel-install", "pixi panel-build",
     "build_local_realsense_optional", "warm_up_macos_first_launch", "install_lucy_command",
+    "install_completions",
 ]
 
 
@@ -209,7 +210,7 @@ def patch_flow(monkeypatch, calls, tmp_path, pixi_run=None):
     for name in ("require_disk_space", "require_real_python", "ensure_pixi", "ensure_msvc",
                  "require_prerequisites", "pixi_install", "ensure_macos_linker", "setup_firmware_toolchain",
                  "build_local_realsense_optional", "warm_up_macos_first_launch", "install_lucy_command",
-                 "remove_build_artifacts"):
+                 "install_completions", "remove_build_artifacts"):
         monkeypatch.setattr(install, name, note(name))
     monkeypatch.setattr(install, "ensure_tmux", note("ensure_tmux", "tmux warning"))
     monkeypatch.setattr(install, "ensure_egl_driver", note("ensure_egl_driver"))

@@ -945,6 +945,33 @@ def install_lucy_command(project_root: Path | str, log: Log = print) -> Optional
             f'    export PATH="{bin_dir}:$PATH"')
 
 
+def install_completions(project_root: Path | str, log: Log = print) -> Optional[str]:
+    if sys.platform == "win32":
+        return None
+    scripts = Path(project_root).resolve() / "installer" / "completions"
+    data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    zsh_dir = data / "zsh" / "site-functions"
+    for script, target in ((scripts / "lucy.bash", data / "bash-completion" / "completions" / "lucy"),
+                           (scripts / "_lucy", zsh_dir / "_lucy")):
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(script, target)
+        log(f"lucy completion: {target}")
+    if Path(os.environ.get("SHELL", "")).name != "zsh" or not shutil.which("zsh"):
+        return None
+    try:
+        lines = subprocess.run(["zsh", "-ic", "print -rl -- $fpath; (( $+functions[compdef] )) && print compdef"],
+                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                               text=True, timeout=10).stdout.splitlines()
+    except (OSError, subprocess.TimeoutExpired):
+        lines = []
+    if str(zsh_dir) in lines and "compdef" in lines:
+        return None
+    rc = Path(os.environ.get("ZDOTDIR") or "~") / ".zshrc"
+    compinit = "" if "compdef" in lines else "\n    autoload -Uz compinit && compinit"
+    return (f"Tab completion for 'lucy' in zsh: add to {rc}, before compinit or oh-my-zsh if it has them:\n"
+            f"    fpath=({zsh_dir} $fpath){compinit}")
+
+
 def add_to_shell_path(directory: Path) -> Optional[Path]:
     """Add a folder to PATH in the zsh or Linux bash startup file; returns that file, None for other shells."""
     shell = Path(os.environ.get("SHELL", "")).name
@@ -1032,7 +1059,7 @@ def flow_tasks(root: Path, mode: InstallMode, developer: bool, skip_build: bool,
 
     def lucy_command(run_command, log):
         avr = avr_toolchain_warning(root) if "arduino_mega" in modules else None
-        return [w for w in [avr, install_lucy_command(root, log)] if w]
+        return [w for w in [avr, install_lucy_command(root, log), install_completions(root, log)] if w]
 
     tasks = [
         io_task("disk_check", lambda rc, log: require_disk_space(root, log), io, when=lambda: not rebuild),

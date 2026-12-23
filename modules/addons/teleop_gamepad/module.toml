@@ -1,3 +1,5 @@
+summary = "Drive a car-like robot with a gamepad."
+
 [pixi.dependencies]
 ros-jazzy-ackermann-msgs = "*"
 

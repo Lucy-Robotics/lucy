@@ -1,2 +1,4 @@
+summary = "SO-ARM101 6-DOF arm."
+
 [when.hardware]
 requires = ["host"]

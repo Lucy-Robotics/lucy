@@ -51,7 +51,7 @@ export function ManageModulesModal({ kind, modules, label = (id) => id, descript
             ]}
         >
             <Space direction="vertical" style={{ width: '100%' }} size="middle">
-                <CopyableCommand command="lucy list" />
+                <CopyableCommand command={`lucy list ${plural}`} />
                 {modules.supported.length === 0 && <Text style={{ color: UI_TEXT_SUBTLE }}>Lucy did not send its list of supported {plural}.</Text>}
                 <div style={TWO_COLUMNS}>
                     {modules.supported.map((id) => {
@@ -74,7 +74,7 @@ export function ManageModulesModal({ kind, modules, label = (id) => id, descript
                 {command && (
                     <>
                         <CopyableCommand command={command} />
-                        <Text style={{ color: UI_TEXT_SUBTLE }}>Run it in a terminal, then restart Lucy to use the new {plural}.</Text>
+                        <Text style={{ color: UI_TEXT_SUBTLE }}>Run this in your terminal, then restart the stack</Text>
                     </>
                 )}
             </Space>

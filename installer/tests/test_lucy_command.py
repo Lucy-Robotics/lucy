@@ -158,11 +158,32 @@ def test_removing_hardware_drops_the_firmwares_and_drivers_it_brought(clone, cap
     assert "- hardware, host, feetech, serial" in capsys.readouterr().out
 
 
-def test_adding_a_module_already_picked_reinstalls_after_a_failed_install(clone):
+def test_adding_an_installed_module_or_removing_a_missing_one_does_nothing(clone, capsys):
     root, calls = clone
     _select(root, ["teleop_hand"])
     assert lucy_cli.main(["add", "teleop_hand"]) == 0
-    assert calls == [["--modules", "teleop_hand"]]
+    assert lucy_cli.main(["remove", "gazebo", "poses"]) == 0
+    assert not calls
+    out = capsys.readouterr().out
+    assert "teleop_hand is already installed, nothing to do. lucy install builds everything again." in out
+    assert "gazebo, poses are not installed, nothing to do." in out
+    assert lucy_cli.main(["add", "nope"]) == 2 and not calls
+
+
+def test_only_the_modules_that_change_are_installed(clone, capsys):
+    root, calls = clone
+    _select(root, ["teleop_hand"])
+    assert lucy_cli.main(["add", "teleop_hand", "poses"]) == 0
+    assert calls == [["--modules", "teleop_hand,poses"]]
+    assert "  + poses" in capsys.readouterr().out
+
+
+def test_adding_a_module_installed_for_another_saves_the_pick_without_installing(clone):
+    root, calls = clone
+    _select(root, ["hardware", "so_arm101_urdf"])
+    assert lucy_cli.main(["add", "feetech"]) == 0
+    assert not calls
+    assert json.loads((root / ".lucy" / "config.json").read_text())["modules"] == ["hardware", "feetech", "so_arm101_urdf"]
 
 
 def test_a_malformed_config_is_reported_not_overwritten(clone, capsys):
@@ -181,3 +202,41 @@ def test_a_selection_saved_without_picks_picks_all_but_firmwares_and_drivers(clo
         {"modules": ["core", "hardware", "host", "feetech", "serial", "so_arm101_urdf"]}))
     assert lucy_cli.main(["remove", "hardware"]) == 0
     assert calls == [["--modules", "core,so_arm101_urdf"]]
+
+
+def _listed(capsys, *args):
+    assert lucy_cli.main(["list", *args]) == 0
+    return [line[4:].split()[0] for line in capsys.readouterr().out.splitlines() if line.startswith("[")][:-1]
+
+
+def test_list_shows_one_type_and_all_shows_every_module(clone, capsys):
+    root, _ = clone
+    _select(root, ["so_arm101_urdf"])
+    robots = [m["id"] for m in lucy_cli.module_selection.catalog(root)["modules"] if m["module_type"] == "robot"]
+    assert _listed(capsys, "robots") == robots == _listed(capsys, "robot")
+    assert _listed(capsys) == _listed(capsys, "all") == lucy_cli.module_selection.module_ids(lucy_cli.module_selection.catalog(root))
+
+
+def test_list_keeps_each_module_on_one_terminal_line(clone, capsys, monkeypatch):
+    monkeypatch.setattr(lucy_cli.shutil, "get_terminal_size", lambda: os.terminal_size((60, 24)))
+    assert lucy_cli.main(["list", "backends"]) == 0
+    rows = [line for line in capsys.readouterr().out.splitlines() if line.startswith("[")]
+    assert rows and all(len(line) <= 60 for line in rows)
+    assert any(line.endswith("…") for line in rows)
+
+
+def test_list_refuses_an_unknown_type_and_names_the_valid_ones(clone, capsys):
+    with pytest.raises(SystemExit) as exit_info:
+        lucy_cli.main(["list", "toasters"])
+    assert exit_info.value.code == 2
+    assert "robots" in capsys.readouterr().err
+
+
+def test_the_help_shows_the_list_types_and_an_example(clone, capsys, monkeypatch):
+    monkeypatch.setenv("COLUMNS", "200")
+    for args in (["--help"], ["list", "--help"]):
+        with pytest.raises(SystemExit):
+            lucy_cli.main(args)
+    out = capsys.readouterr().out
+    assert "list the modules, or one type: lucy list robots" in out
+    assert all(kind in out for kind in ("robots", "addons", "backends", "all (default: all)", "example: lucy list robots"))

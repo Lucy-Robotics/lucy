@@ -8,7 +8,7 @@
     lucy install            install and build this clone's selection (also repairs it)
     lucy update             git pull, then lucy install
     lucy build              rebuild what changed (install.py build-only)
-    lucy list               list the modules: picked, required by a pick, or not installed
+    lucy list [type]        list the modules, or one type: lucy list robots
     lucy doctor             ROS 2 and workspace checks (pixi run doctor)
 
 install.py puts a `lucy` launcher for this clone on PATH; Lucy.exe runs the same commands.
@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -64,19 +65,38 @@ def change_modules(add: list[str], remove: list[str], plain: bool = False) -> in
         print(f"lucy: cannot remove {', '.join(kept)}: needed by {', '.join(needed_by) or 'Lucy'}",
               file=sys.stderr)
         return 2
+    if set(wanted) == set(current):
+        if set(new_picks) != set(picks):
+            module_selection.save(ROOT, new_picks, cat)
+        names = add or remove
+        state = "already installed" if add else "not installed"
+        print(f"{', '.join(names)} {'is' if len(names) == 1 else 'are'} {state}, nothing to do."
+              + (" lucy install builds everything again." if add else ""))
+        return 0
     for sign, ids in (("+", [m for m in wanted if m not in current]), ("-", [m for m in current if m not in wanted])):
         if ids:
             print(f"  {sign} {', '.join(ids)}")
     return install_py("--modules", ",".join(new_picks), *plain_flag(plain))
 
 
-def list_modules() -> int:
+def module_types() -> list[str]:
+    return list(dict.fromkeys(f"{m['module_type']}s" for m in module_selection.catalog(ROOT)["modules"]))
+
+
+def one_line(text: str) -> str:
+    width = shutil.get_terminal_size().columns
+    return text if len(text) <= width else text[: width - 1] + "…"
+
+
+def list_modules(kind: str = "all") -> int:
     cat = module_selection.catalog(ROOT)
     picks = set(module_selection.picked(ROOT, cat))
     installed = set(module_selection.selected(ROOT, cat))
     for m in cat["modules"]:
+        if kind != "all" and f"{m['module_type']}s" != kind:
+            continue
         mark = "x" if m["id"] in picks else "+" if m["id"] in installed else " "
-        print(f"[{mark}] {m['id']:<16} {m['module_type']:<8} {m['description']}")
+        print(one_line(f"[{mark}] {m['id']:<16} {m['module_type']:<8} {m['description']}"))
     print(f"\n[x] picked  [+] required by a pick\nPixi environment: {module_selection.environment(installed, cat)}")
     return 0
 
@@ -94,7 +114,7 @@ def update(plain: bool = False) -> int:
     return install_py(*plain_flag(plain))
 
 
-def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+def build_parser() -> tuple[argparse.ArgumentParser, dict]:
     parser = argparse.ArgumentParser(prog="lucy", description="Lucy robot workspace. Without a command, opens the launch screen.")
     sub = parser.add_subparsers(dest="command")
     plain_help = "print every line of output instead of the live progress display"
@@ -105,13 +125,49 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     for name, text in (("install", "install and build this clone's selection"), ("update", "git pull, then install"),
                        ("build", "rebuild what changed")):
         sub.add_parser(name, help=text).add_argument("--plain", action="store_true", help=plain_help)
-    sub.add_parser("list", help="list the modules")
+    kinds = [*module_types(), "all"]
+
+    def kind(value: str) -> str:
+        plural = value if value == "all" or value.endswith("s") else f"{value}s"
+        if plural not in kinds:
+            raise argparse.ArgumentTypeError(f"unknown {value!r}, choose from {', '.join(kinds)}")
+        return plural
+
+    p = sub.add_parser("list", help="list the modules, or one type: lucy list robots",
+                       description="List the modules, or only one type of them.", epilog="example: lucy list robots")
+    p.add_argument("type", nargs="?", default="all", type=kind,
+                   help=f"the type of module to list: {', '.join(kinds)} (default: all)")
     sub.add_parser("doctor", help="check ROS 2 and the workspace")
-    return parser.parse_args(argv)
+    return parser, sub.choices
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    return build_parser()[0].parse_args(argv)
+
+
+def complete(words: list[str]) -> list[str]:
+    if not words:
+        return list(build_parser()[1])
+    cat = module_selection.catalog(ROOT)
+    if words[0] == "add":
+        installed = set(module_selection.selected(ROOT, cat))
+        return [m for m in module_selection.module_ids(cat) if m not in installed and m not in words]
+    if words[0] == "remove":
+        return [m for m in module_selection.picked(ROOT, cat) if m != "core" and m not in words]
+    if words[0] == "list" and len(words) == 1:
+        return [*module_types(), "all"]
+    return []
 
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["__complete"]:
+        try:
+            for candidate in complete(argv[1:]):
+                print(candidate)
+        except (OSError, ValueError):
+            pass
+        return 0
     if not argv or argv[0].startswith("-") and argv[0] not in ("-h", "--help"):
         return run([sys.executable, str(ROOT / "Lucy.py"), *argv])
     args = parse_args(argv)
@@ -134,7 +190,7 @@ def command(args: argparse.Namespace) -> int:
     if args.command == "build":
         return install_py("build-only", *plain_flag(args.plain))
     if args.command == "list":
-        return list_modules()
+        return list_modules(args.type)
     return doctor()
 
 

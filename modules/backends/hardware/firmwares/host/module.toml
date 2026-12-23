@@ -1,1 +1,3 @@
+summary = "Feetech servos on a USB-serial adapter, from the host."
+
 requires = ["feetech"]

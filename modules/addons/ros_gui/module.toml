@@ -1,3 +1,5 @@
+summary = "RViz, rqt and the joint-state publisher GUI."
+
 [pixi.dependencies]
 ros-jazzy-rviz2 = "*"
 ros-jazzy-joint-state-publisher-gui = "*"

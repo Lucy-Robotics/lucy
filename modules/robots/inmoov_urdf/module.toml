@@ -1,2 +1,4 @@
+summary = "InMoov humanoid."
+
 [when.hardware]
 requires = ["rp2040"]

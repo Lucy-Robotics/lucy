@@ -1,3 +1,5 @@
+summary = "Robot cameras in the STREAM window."
+
 [pixi.dependencies]
 ros-jazzy-cv-bridge = "*"
 py-opencv = "*"
