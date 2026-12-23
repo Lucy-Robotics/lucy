@@ -3,7 +3,7 @@
     {
       "id": "core",
       "name": "core",
-      "description": "The essential ROS 2 Jazzy packages of Lucy. Each folder is one ament package; the package names keep their `lucy_` prefix.",
+      "description": "Launch, API, robot selection and calibration of Lucy.",
       "module_type": "core",
       "requires": [],
       "when": {},
@@ -196,7 +196,7 @@
     {
       "id": "gazebo",
       "name": "gazebo",
-      "description": "Gazebo backend: the simulation launch shared by the robot packages.",
+      "description": "Physics simulation of the robot.",
       "module_type": "backend",
       "requires": [
         "core"
@@ -220,7 +220,7 @@
     {
       "id": "hardware",
       "name": "hardware",
-      "description": "Rust firmware and host bridges for the hardware backend of Lucy (`backend:=hardware`): the host bridges read the `f32` radian commands that `LucySystemHardware` writes to shared memory and drive the servos, directly over USB serial or through a microcontroller board. Architecture: [docs/architecture/firmware.md](docs/architecture/firmware.md).",
+      "description": "Drives the real robot: firmwares and host bridges.",
       "module_type": "backend",
       "requires": [
         "core"
@@ -236,7 +236,7 @@
     {
       "id": "arduino_mega",
       "name": "arduino_mega",
-      "description": "One Mega per `i2c_pwm_only` board of the robot hardware YAML. Servos hang off the PCA9685s",
+      "description": "Arduino Mega boards driving PCA9685 PWM servos.",
       "module_type": "firmware",
       "requires": [
         "core",
@@ -256,7 +256,7 @@
     {
       "id": "host",
       "name": "host",
-      "description": "Host firmware driving Feetech servos over a USB-serial adapter from the ros2_control shared memory.",
+      "description": "Feetech servos on a USB-serial adapter, from the host.",
       "module_type": "firmware",
       "requires": [
         "core",
@@ -276,7 +276,7 @@
     {
       "id": "mcu_bridge",
       "name": "mcu_bridge",
-      "description": "Host bridge relaying the ros2_control shared memory to an rp2040 or Arduino Mega board over USB-serial.",
+      "description": "Host link to an rp2040 or Arduino Mega board.",
       "module_type": "firmware",
       "requires": [
         "core",
@@ -296,7 +296,7 @@
     {
       "id": "rp2040",
       "name": "rp2040",
-      "description": "Bare-metal rp2040 firmware driving Feetech servos, installed as ELF and UF2 images.",
+      "description": "rp2040 board driving Feetech servos.",
       "module_type": "firmware",
       "requires": [
         "core",
@@ -319,7 +319,7 @@
     {
       "id": "feetech",
       "name": "feetech",
-      "description": "Feetech bus servos over a serial channel, with EEPROM homing.",
+      "description": "Feetech bus servos, with EEPROM homing.",
       "module_type": "driver",
       "requires": [
         "core",
@@ -339,7 +339,7 @@
     {
       "id": "pwm",
       "name": "pwm",
-      "description": "The PWM channel a servo driver writes its pulses to.",
+      "description": "The PWM channel servo drivers write to.",
       "module_type": "driver",
       "requires": [
         "core",
@@ -374,7 +374,7 @@
     {
       "id": "serial",
       "name": "serial",
-      "description": "The serial channel bus servo drivers read and write through.",
+      "description": "The serial channel bus servo drivers talk through.",
       "module_type": "driver",
       "requires": [
         "core",
@@ -391,7 +391,7 @@
     {
       "id": "cli",
       "name": "cli",
-      "description": "CLI package for Lucy",
+      "description": "Command-line tools for Lucy.",
       "module_type": "addon",
       "requires": [
         "core"
@@ -409,7 +409,7 @@
     {
       "id": "navigation",
       "name": "navigation",
-      "description": "Autonomous navigation of a car-like robot: SLAM or AMCL localization, Nav2 goals driven through the Ackermann mux.",
+      "description": "Autonomous driving for car-like robots: SLAM and Nav2.",
       "module_type": "addon",
       "requires": [
         "core",
@@ -428,7 +428,7 @@
     {
       "id": "poses",
       "name": "poses",
-      "description": "",
+      "description": "Save robot poses and play them back.",
       "module_type": "addon",
       "requires": [
         "core"
@@ -444,7 +444,7 @@
     {
       "id": "random",
       "name": "random",
-      "description": "",
+      "description": "Move every joint to a random point of its range.",
       "module_type": "addon",
       "requires": [
         "core"
@@ -460,7 +460,7 @@
     {
       "id": "ros_gui",
       "name": "ros_gui",
-      "description": "The ROS desktop tools: RViz, rqt and the joint-state publisher GUI.",
+      "description": "RViz, rqt and the joint-state publisher GUI.",
       "module_type": "addon",
       "requires": [
         "core"
@@ -476,7 +476,7 @@
     {
       "id": "sensors",
       "name": "sensors",
-      "description": "",
+      "description": "Graphs of the robot's sensors.",
       "module_type": "addon",
       "requires": [
         "core"
@@ -501,7 +501,7 @@
     {
       "id": "teleop_gamepad",
       "name": "teleop_gamepad",
-      "description": "Gamepad teleoperation: drives a car-like robot on /drive from a gamepad on /joy.",
+      "description": "Drive a car-like robot with a gamepad.",
       "module_type": "addon",
       "requires": [
         "core"
@@ -550,7 +550,7 @@
     {
       "id": "teleop_hand",
       "name": "teleop_hand",
-      "description": "",
+      "description": "Move the arm with your hand, seen by the camera.",
       "module_type": "addon",
       "requires": [
         "core"
@@ -566,7 +566,7 @@
     {
       "id": "teleop_leader",
       "name": "teleop_leader",
-      "description": "Leader-arm teleoperation: the robot follows a SO-101 leader arm plugged in by USB, as in LeRobot.",
+      "description": "The arm follows a SO-101 leader arm, as in LeRobot.",
       "module_type": "addon",
       "requires": [
         "core"
@@ -605,7 +605,7 @@
     {
       "id": "video_stream",
       "name": "video_stream",
-      "description": "Zero-copy MJPEG camera publisher optimized for NVIDIA Jetson AGX Orin",
+      "description": "Robot cameras in the STREAM window.",
       "module_type": "addon",
       "requires": [
         "core"
@@ -639,7 +639,7 @@
     {
       "id": "inmoov_i2_urdf",
       "name": "inmoov_i2_urdf",
-      "description": "InMoov i2 robot description and sim/visualization launches (URDF, Gazebo, RViz, ros2_control).",
+      "description": "InMoov i2 humanoid.",
       "module_type": "robot",
       "requires": [
         "core"
@@ -661,7 +661,7 @@
     {
       "id": "inmoov_urdf",
       "name": "inmoov_urdf",
-      "description": "InMoov robot description and sim/visualization launches (URDF, Gazebo, RViz, ros2_control).",
+      "description": "InMoov humanoid.",
       "module_type": "robot",
       "requires": [
         "core"
@@ -683,7 +683,7 @@
     {
       "id": "robocar_urdf",
       "name": "robocar_urdf",
-      "description": "Traxxas Slash 4x4 robocar description for Lucy (no Lucy-driven actuators).",
+      "description": "Traxxas Slash 4x4 robocar.",
       "module_type": "robot",
       "requires": [
         "core",
@@ -722,7 +722,7 @@
     {
       "id": "so_arm101_urdf",
       "name": "so_arm101_urdf",
-      "description": "SO-ARM101 6-DOF follower arm description and sim/visualization launches (URDF, Gazebo, RViz, ros2_control).",
+      "description": "SO-ARM101 6-DOF arm.",
       "module_type": "robot",
       "requires": [
         "core"

@@ -1,3 +1,5 @@
+summary = "Autonomous driving for car-like robots: SLAM and Nav2."
+
 requires = ["teleop_gamepad"]
 
 [pixi.dependencies]

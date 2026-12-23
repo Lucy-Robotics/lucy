@@ -68,9 +68,10 @@ Pixi installs RoboStack Jazzy, `colcon build --symlink-install` builds every ROS
 | `python3 install.py --developer` | Developer install (see above) |
 | `python3 install.py --modules a,b` | Install only these modules (Core and dependencies are added) and save the choice |
 
-**Modules.** A module is anything you can install and remove: a folder holding a `module.toml`. The folder names it and the folder above gives its type: `modules/core/`, then `modules/backends/`, `modules/backends/hardware/firmwares/`, `modules/backends/hardware/drivers/`, `modules/addons/` and `modules/robots/`. A module inside another one's folder requires it. `module.toml` may be empty, or hold:
+**Modules.** A module is anything you can install and remove: a folder holding a `module.toml`. The folder names it and the folder above gives its type: `modules/core/`, then `modules/backends/`, `modules/backends/hardware/firmwares/`, `modules/backends/hardware/drivers/`, `modules/addons/` and `modules/robots/`. A module inside another one's folder requires it. `module.toml` holds a `summary` of at most 60 characters, shown by `lucy list`, and may hold:
 
 ```toml
+summary = "rp2040 board driving Feetech servos."
 requires = ["mcu_bridge", "pwm"]   # modules it needs besides core
 [when.hardware]                    # what it needs once the hardware backend is installed too
 requires = ["rp2040"]
