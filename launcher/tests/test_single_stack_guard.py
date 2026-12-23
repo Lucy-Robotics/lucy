@@ -112,7 +112,7 @@ def test_guard_runs_before_the_tui_takes_the_terminal():
 
     src = Path(__file__).resolve().parents[1] / "__main__.py"
     text = src.read_text()
-    assert text.index("guard_single_stack()") < text.index("curses.wrapper(main)")
+    assert text.index("guard_single_stack(") < text.index("curses.wrapper(main)")
 
 
 @posix_only
@@ -197,3 +197,33 @@ def test_launch_script_recreates_a_missing_control_center_window():
     script = (Path(__file__).resolve().parents[2] / "launch_lucy.sh").read_text()
     assert "tmux new-window" in script and "-n Lucy" in script
     assert "send-keys -t ${TMUX_SESSION}:Lucy" not in script
+
+
+def test_a_dead_tmux_window_is_not_a_running_stack(monkeypatch):
+    from types import SimpleNamespace
+
+    from launcher import preflight
+
+    monkeypatch.setattr("launcher.config.load_config", lambda: {"packages": [{"id": "core"}, {"id": "control_panel"}]})
+    panes = "Lucy 0\ncore 1\ncontrol_panel 0\n"
+    monkeypatch.setattr(preflight.subprocess, "run", lambda *a, **k: SimpleNamespace(stdout=panes))
+    assert preflight.running_stack_windows() == ["control_panel"]
+
+
+def test_quitting_hands_the_terminal_back_with_the_message(monkeypatch):
+    from launcher import preflight
+
+    calls = []
+    monkeypatch.setenv("TMUX", "/tmp/tmux-501/default,1,0")
+    monkeypatch.setattr(preflight.subprocess, "run", lambda cmd, **k: calls.append(cmd))
+    preflight.leave_terminal("Leaving it alone")
+    assert calls[0][:4] == ["tmux", "detach-client", "-s", f"={preflight.TMUX_SESSION}"]
+    assert "Leaving it alone" in calls[0][-1]
+
+
+def test_only_x_stops_the_leftover_stack(monkeypatch):
+    from launcher import preflight
+
+    for answer, stops in (("x", True), ("X", True), ("n", False), ("", False), ("y", False)):
+        monkeypatch.setattr("builtins.input", lambda _q, a=answer: a)
+        assert preflight._ask("?") is stops

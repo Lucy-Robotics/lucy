@@ -183,7 +183,7 @@ def test_a_restart_stops_the_packages_keeps_the_session_and_starts_the_launcher_
         monkeypatch.setattr(entry, name, lambda: None)
     monkeypatch.setattr(entry, "needs_tmux_session", lambda: True)
     monkeypatch.setattr(entry, "is_in_tmux", lambda: True)
-    monkeypatch.setattr(entry, "guard_single_stack", lambda: True)
+    monkeypatch.setattr(entry, "guard_single_stack", lambda **_: True)
     monkeypatch.setattr(entry, "curses", SimpleNamespace(wrapper=lambda _main: ("RestartWorkspace", "state")))
     monkeypatch.setattr(entry, "stop_all_packages", lambda state: calls.append(("stop", state)))
     monkeypatch.setattr(entry, "run_shell_command", lambda cmd: calls.append(("shell", cmd)))

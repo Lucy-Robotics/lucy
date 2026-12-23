@@ -1,5 +1,6 @@
 """Entry point for `python -m launcher`."""
 
+import io
 import os
 import shutil
 import subprocess
@@ -21,6 +22,7 @@ from .preflight import (
     FORCE_STOP_ENV,
     claim_launcher_pidfile,
     guard_single_stack,
+    leave_terminal,
     release_launcher_pidfile,
 )
 from .tmux import is_in_tmux, needs_tmux_session
@@ -61,8 +63,11 @@ def run():
 
     # Before curses takes the terminal, so the question is readable and
     # answerable on a plain prompt.
-    if not guard_single_stack():
+    report = io.StringIO()
+    if not guard_single_stack(out=report):
+        leave_terminal(report.getvalue().strip())
         sys.exit(1)
+    print(report.getvalue(), end="", file=sys.stderr)
 
     claim_launcher_pidfile()
     status, state = None, None

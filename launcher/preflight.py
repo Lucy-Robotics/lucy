@@ -15,6 +15,7 @@ or a terminal.
 from __future__ import annotations
 
 import os
+import shlex
 import subprocess
 import sys
 import time
@@ -120,12 +121,23 @@ def running_stack_windows():
     except Exception:
         return []
     out = subprocess.run(
-        ["tmux", "list-windows", "-t", TMUX_SESSION, "-F", "#{window_name}"],
+        ["tmux", "list-panes", "-s", "-t", TMUX_SESSION, "-F", "#{window_name} #{pane_dead}"],
         capture_output=True,
         text=True,
         check=False,
     )
-    return [w for w in out.stdout.split() if w in package_ids]
+    live = {line.split()[0] for line in out.stdout.splitlines() if line.endswith(" 0")}
+    return sorted(w for w in live if w in package_ids)
+
+
+def leave_terminal(message: str) -> None:
+    """Hand the terminal back with the message instead of leaving it on a dead tmux window."""
+    print(message, file=sys.stderr)
+    if os.environ.get("TMUX"):
+        subprocess.run(
+            ["tmux", "detach-client", "-s", f"={TMUX_SESSION}", "-E", f"printf '%s\\n' {shlex.quote(message)}"],
+            check=False,
+        )
 
 
 def describe_running_stack(processes, windows) -> str:
@@ -166,7 +178,7 @@ def stop_running_stack(windows=None) -> bool:
 
 def _ask(question: str) -> bool:
     try:
-        return input(question).strip().lower() in ("y", "yes")
+        return input(question).strip().lower() == "x"
     except (EOFError, KeyboardInterrupt):
         return False
 
@@ -221,7 +233,7 @@ def guard_single_stack(
         return False
 
     if is_interactive and not _truthy(FORCE_STOP_ENV):
-        if not ask("Stop it and continue? [y/N] "):
+        if not ask("X to stop it and continue, N to quit [x/N] "):
             print(
                 "Leaving it alone; start the Control Center again to adopt it.",
                 file=out,
