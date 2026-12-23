@@ -2,16 +2,22 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use lucy_api::ros_node::NodeHandle;
+use r2r::controller_manager_msgs::msg::HardwareInterface;
+use r2r::controller_manager_msgs::srv::ListHardwareInterfaces;
 use r2r::lucy_msgs::srv::ClientControl;
 use r2r::{Node, QosProfile};
 use serde_json::Value;
+use tokio::sync::Mutex;
 use tokio_tungstenite::tungstenite::Message;
 
-fn spawn_registry(asked: Arc<AtomicBool>) -> NodeHandle {
-    let mut node = Node::create(r2r::Context::create().unwrap(), "fake_registry", "").unwrap();
+static ONE_ROBOT_AT_A_TIME: Mutex<()> = Mutex::const_new(());
+
+fn spawn_robot(asked: Arc<AtomicBool>, commands: Option<&[&str]>) -> NodeHandle {
+    let mut node = Node::create(r2r::Context::create().unwrap(), "fake_robot", "").unwrap();
     let mut control = node
         .create_service::<ClientControl::Service>("/lucy/control", QosProfile::services_default())
         .unwrap();
@@ -26,17 +32,41 @@ fn spawn_registry(asked: Arc<AtomicBool>) -> NodeHandle {
             });
         }
     });
+    if let Some(commands) = commands {
+        let command_interfaces: Vec<_> = commands
+            .iter()
+            .map(|name| HardwareInterface {
+                name: (*name).to_owned(),
+                ..Default::default()
+            })
+            .collect();
+        let mut interfaces = node
+            .create_service::<ListHardwareInterfaces::Service>(
+                "/controller_manager/list_hardware_interfaces",
+                QosProfile::services_default(),
+            )
+            .unwrap();
+        tokio::spawn(async move {
+            while let Some(request) = interfaces.next().await {
+                let _ = request.respond(ListHardwareInterfaces::Response {
+                    command_interfaces: command_interfaces.clone(),
+                    ..Default::default()
+                });
+            }
+        });
+    }
     NodeHandle::spin(node)
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn control_is_refused_while_the_robot_position_is_unknown() {
+async fn acquire(commands: Option<&[&str]>) -> (Value, bool) {
+    let _alone = ONE_ROBOT_AT_A_TIME.lock().await;
     let asked = Arc::new(AtomicBool::new(false));
-    let registry = spawn_registry(asked.clone());
+    let robot = spawn_robot(asked.clone(), commands);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("ws://{}/robot/stream", listener.local_addr().unwrap());
     let ros = lucy_api::ros_link::start().unwrap();
     tokio::spawn(lucy_api::serve(listener, ros.link));
+    tokio::time::sleep(Duration::from_secs(1)).await;
 
     let (mut socket, _) = tokio_tungstenite::connect_async(url).await.unwrap();
     socket.next().await.unwrap().unwrap();
@@ -46,10 +76,29 @@ async fn control_is_refused_while_the_robot_position_is_unknown() {
             break serde_json::from_str(&text).unwrap();
         }
     };
+    ros.node.stop().await;
+    robot.stop().await;
+    (reply, asked.load(Ordering::SeqCst))
+}
 
+#[tokio::test(flavor = "multi_thread")]
+async fn control_is_refused_while_the_robot_position_is_unknown() {
+    let (reply, asked) = acquire(None).await;
     assert_eq!(reply["active_client"], "", "{reply}");
     assert!(reply.to_string().contains("current position"), "{reply}");
-    assert!(!asked.load(Ordering::SeqCst), "control was asked anyway");
-    ros.node.stop().await;
-    registry.stop().await;
+    assert!(!asked, "control was asked anyway");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn control_is_refused_while_the_controllers_of_an_arm_are_not_loaded() {
+    let (reply, asked) = acquire(Some(&["elbow/position"])).await;
+    assert!(reply.to_string().contains("current position"), "{reply}");
+    assert!(!asked, "control was asked anyway");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn control_is_given_on_a_robot_without_actuators() {
+    let (reply, asked) = acquire(Some(&[])).await;
+    assert_eq!(reply["refused"], "", "{reply}");
+    assert!(asked, "the registry was never asked");
 }

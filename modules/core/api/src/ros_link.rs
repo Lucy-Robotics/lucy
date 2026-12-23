@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::{Stream, StreamExt};
-use r2r::controller_manager_msgs::srv::ListControllers;
+use r2r::controller_manager_msgs::srv::{ListControllers, ListHardwareInterfaces};
 use r2r::lucy_msgs::srv::{ClientControl, GetMesh};
 use r2r::sensor_msgs::msg::JointState;
 use r2r::std_msgs::msg::{Int32, String as RosString};
@@ -15,7 +15,7 @@ use crate::frame::JointFrame;
 use crate::mesh::{self, Mesh, MeshError, MeshRequest};
 use crate::robot::{ControlReply, Request, RobotLink};
 use crate::ros_node::NodeHandle;
-use crate::trajectories::Trajectories;
+use crate::trajectories::{InterfaceClient, Trajectories};
 
 const SERVICE_TIMEOUT: Duration = Duration::from_secs(2);
 const HEARTBEAT_PERIOD: Duration = Duration::from_secs(1);
@@ -50,6 +50,10 @@ pub fn start() -> r2r::Result<RosLink> {
         "/controller_manager/list_controllers",
         QosProfile::services_default(),
     )?;
+    let interfaces = node.create_client::<ListHardwareInterfaces::Service>(
+        "/controller_manager/list_hardware_interfaces",
+        QosProfile::services_default(),
+    )?;
     let socket_count = node.create_publisher::<Int32>("/lucy/socket_count", latched)?;
     let meshes =
         node.create_client::<GetMesh::Service>("/mesh/get", QosProfile::services_default())?;
@@ -62,6 +66,7 @@ pub fn start() -> r2r::Result<RosLink> {
         link.clone(),
         requests.control,
         control,
+        interfaces,
         goodbye,
         Trajectories::new(link.clone(), routes.clone(), node.clone()),
     ));
@@ -131,6 +136,7 @@ async fn handle_requests(
     link: RobotLink,
     mut requests: mpsc::UnboundedReceiver<Request>,
     control: Client<ClientControl::Service>,
+    interfaces: InterfaceClient,
     goodbye: Publisher<RosString>,
     mut trajectories: Trajectories,
 ) {
@@ -141,7 +147,7 @@ async fn handle_requests(
                 acquire,
                 reply,
             } => {
-                if acquire && !trajectories.hold_before_control().await {
+                if acquire && !trajectories.hold_before_control(&interfaces).await {
                     let active_client = link.active_client.borrow().clone();
                     let _ = reply.send(ControlReply {
                         active_client,

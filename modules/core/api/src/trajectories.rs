@@ -2,8 +2,9 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use r2r::builtin_interfaces::msg::Duration as RosDuration;
+use r2r::controller_manager_msgs::srv::ListHardwareInterfaces;
 use r2r::trajectory_msgs::msg::{JointTrajectory, JointTrajectoryPoint};
-use r2r::{Publisher, QosProfile};
+use r2r::{Client, Publisher, QosProfile};
 use tokio::sync::watch;
 use tokio::time::{sleep, timeout};
 
@@ -19,6 +20,7 @@ const HOLD_SETTLE: Duration = Duration::from_millis(150);
 const HOLD_TIMEOUT: Duration = Duration::from_secs(2);
 
 type TrajectoryPublisher = Publisher<JointTrajectory>;
+pub type InterfaceClient = Client<ListHardwareInterfaces::Service>;
 
 pub struct Trajectories {
     pub link: RobotLink,
@@ -71,10 +73,13 @@ impl Trajectories {
         Some(received && sent.is_ok())
     }
 
-    pub async fn hold_before_control(&mut self) -> bool {
-        timeout(HOLD_TIMEOUT, self.hold_measured())
-            .await
-            .unwrap_or(false)
+    pub async fn hold_before_control(&mut self, interfaces: &InterfaceClient) -> bool {
+        timeout(HOLD_TIMEOUT, async {
+            let no_routes = self.routes.borrow().is_empty();
+            (no_routes && drives_nothing(interfaces).await) || self.hold_measured().await
+        })
+        .await
+        .unwrap_or(false)
     }
 
     async fn hold_measured(&mut self) -> bool {
@@ -99,6 +104,15 @@ impl Trajectories {
         sleep(HOLD_SETTLE).await;
         true
     }
+}
+
+async fn drives_nothing(interfaces: &InterfaceClient) -> bool {
+    let Ok(answer) = interfaces.request(&ListHardwareInterfaces::Request::default()) else {
+        return false;
+    };
+    answer
+        .await
+        .is_ok_and(|hardware| hardware.command_interfaces.is_empty())
 }
 
 async fn create_publisher(node: &NodeHandle, topic: &str) -> Option<TrajectoryPublisher> {
