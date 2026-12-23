@@ -180,10 +180,19 @@ mod tests {
             "       ↗  Add yours",
             "  Control Interfaces",
             "  Tools",
-            " Up/Down  Move   Space/Enter  Select   Tab  Units   D  Detach   Q/X  Quit",
+            " Up/Down  Move   Space/Enter  Select   O  Open panel   Tab  Units   D  Detach   Q/X  Quit",
         ] {
             assert!(text.contains(expected), "{expected}: {text}");
         }
+    }
+
+    #[test]
+    fn an_80_column_terminal_still_shows_the_open_panel_key() {
+        let mut terminal = Terminal::new(TestBackend::new(80, 30)).unwrap();
+        terminal.draw(|frame| draw(frame, &app())).unwrap();
+        let text = terminal.backend().to_string();
+        assert!(text.contains(" O  Open panel "), "{text}");
+        assert!(text.contains(" Q/X  Quit"), "{text}");
     }
 
     #[test]

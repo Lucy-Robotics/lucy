@@ -12,6 +12,14 @@ const LAUNCH: &[Keys] = &[
     &[
         ("Up/Down", "Move"),
         ("Space/Enter", "Select"),
+        ("O", "Open panel"),
+        ("Tab", "Units"),
+        ("D", "Detach"),
+        ("Q/X", "Quit"),
+    ],
+    &[
+        ("Space/Enter", "Select"),
+        ("O", "Open panel"),
         ("Tab", "Units"),
         ("D", "Detach"),
         ("Q/X", "Quit"),
