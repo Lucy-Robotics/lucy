@@ -1,9 +1,7 @@
 import os
-import pty
 import shutil
 import socket
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -12,7 +10,7 @@ REPO = Path(__file__).resolve().parents[2]
 PANEL = "run -e full lucyctl -- start control_panel.session"
 TUI = "run -e full lucy-tui"
 
-pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="bash launcher")
+pty = pytest.importorskip("pty", reason="bash launcher")
 
 
 @pytest.fixture
