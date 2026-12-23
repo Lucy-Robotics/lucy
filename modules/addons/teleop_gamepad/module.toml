@@ -27,3 +27,33 @@ type = "rcl_interfaces/srv/SetParameters"
 [[api.service]]
 name = "/lucy_teleop_gamepad/set_parameters_atomically"
 type = "rcl_interfaces/srv/SetParametersAtomically"
+
+[units."gamepad@"]
+type = "service"
+description = "Gamepad teleoperation node of one robot instance"
+exec = ["ros2", "run", "lucy_teleop_gamepad", "gamepad"]
+env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json" }
+requires = ["core.zenohd@%i"]
+after = ["core.zenohd@%i", "core.rsp@%i"]
+restart = "on-failure"
+restart_sec = 2
+wanted_by = ["core.addons@%i"]
+
+[units."gamepad@".arg]
+kind = "module"
+module_type = "robot"
+
+[units."joy@"]
+type = "service"
+description = "Joystick driver publishing /joy"
+exec = ["ros2", "launch", "lucy_teleop_gamepad", "joy.launch.py"]
+env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json" }
+requires = ["core.zenohd@%i"]
+after = ["core.zenohd@%i", "core.rsp@%i"]
+restart = "on-failure"
+restart_sec = 2
+wanted_by = ["core.addons@%i"]
+
+[units."joy@".arg]
+kind = "module"
+module_type = "robot"

@@ -23,6 +23,7 @@ requires = ["core.zenohd@%i"]
 after = ["core.zenohd@%i", "core.rsp@%i"]
 restart = "on-failure"
 restart_sec = 2
+wanted_by = ["core.addons@%i"]
 
 [units."leader@".arg]
 kind = "module"

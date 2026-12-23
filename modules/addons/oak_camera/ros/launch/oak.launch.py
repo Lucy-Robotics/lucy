@@ -15,27 +15,50 @@
 
 """Luxonis OAK-D (depthai-ros) plus a JET depth colorizer for the control panel."""
 
+from pathlib import Path
+
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.actions import GroupAction
 from launch.actions import IncludeLaunchDescription
+from launch.actions import OpaqueFunction
+from launch.actions import SetLaunchConfiguration
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from launch_ros.actions import SetRemap
 
 
+def params_file(given, robot_package):
+    if given:
+        return given
+    if robot_package:
+        own = Path(get_package_share_directory(robot_package)) / "config" / "oak.yaml"
+        if own.is_file():
+            return str(own)
+    return f"{get_package_share_directory('lucy_oak_camera')}/config/oak.yaml"
+
+
+def _resolve_params(context):
+    chosen = params_file(
+        LaunchConfiguration("params_file").perform(context),
+        LaunchConfiguration("robot_package").perform(context),
+    )
+    return [SetLaunchConfiguration("params_file", chosen)]
+
+
 def generate_launch_description():
     depthai = get_package_share_directory("depthai_ros_driver")
-    params = f"{get_package_share_directory('lucy_oak_camera')}/config/oak.yaml"
     return LaunchDescription(
         [
             DeclareLaunchArgument(
                 "params_file",
-                default_value=params,
+                default_value="",
                 description="depthai_ros_driver parameters",
             ),
+            DeclareLaunchArgument("robot_package", default_value=""),
+            OpaqueFunction(function=_resolve_params),
             GroupAction(
                 [
                     # The driver's own state publisher would replace the robot's model.
