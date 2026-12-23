@@ -525,9 +525,21 @@ h6 {
   cursor: pointer;
 }
 
+.chamfer-checkbox:has(input:checked) {
+  color: var(--color-text-primary);
+}
+
 .chamfer-checkbox.disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+.chamfer-checkbox.disabled:has(input:checked) {
+  opacity: 1;
+}
+
+.chamfer-checkbox.disabled input:checked {
+  opacity: 0.45;
 }
 
 .chamfer-checkbox input {

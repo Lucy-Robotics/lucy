@@ -49,7 +49,7 @@ const CATALOG = {
 test('the addons window lists the catalog addons and shows a description only on hover', async () => {
     const view = await render(React.createElement(ManageModulesModal, { ...addonModules(CATALOG), onClose: () => {} }));
     assert.deepEqual(['poses', 'teleop_leader'].map((label) => box(label).querySelector('input')!.checked), [true, false]);
-    assert.match(document.body.textContent!, /MANAGE ADDONS[\s\S]*lucy list/);
+    assert.match(document.body.textContent!, /MANAGE ADDONS[\s\S]*Copy "lucy list"/);
     assert.doesNotMatch(document.body.textContent!, /Leader-arm teleoperation|Tick the|appears here|lists every module/);
     await act(async () => box('teleop_leader').dispatchEvent(new window.MouseEvent('mouseover', { bubbles: true })));
     assert.ok(await waitFor(() => document.querySelector('.ant-tooltip')?.textContent === 'Leader-arm teleoperation'));
@@ -72,4 +72,16 @@ test('the built-in and the running backends cannot be unticked', async () => {
 
 test('the emulator stays built in when Lucy runs on it', () => {
     assert.match(backendModules(CATALOG, 'emulator', ['emulator']).locked!.emulator, /Built into Lucy core/);
+});
+
+test('the footer button copies the list command and says so', async () => {
+    const copied: string[] = [];
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string) => { copied.push(text); } } });
+    const view = await render(React.createElement(ManageModulesModal, { ...addonModules(CATALOG), onClose: () => {} }));
+    const button = [...document.querySelectorAll('button')].find((entry) => entry.textContent === 'Copy "lucy list"')!;
+    await act(async () => button.click());
+    assert.deepEqual(copied, ['lucy list']);
+    assert.ok(await waitFor(() => button.textContent === 'Copied'));
+    await view.unmount();
+    Reflect.deleteProperty(navigator, 'clipboard');
 });
