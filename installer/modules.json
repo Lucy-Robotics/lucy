@@ -660,6 +660,12 @@
       "pixi_feature": true,
       "e2e": null,
       "api": {
+        "service": [
+          {
+            "name": "/camera_publisher/set_parameters_atomically",
+            "type": "rcl_interfaces/srv/SetParametersAtomically"
+          }
+        ],
         "stream": [
           {
             "kind": "video",
@@ -672,6 +678,12 @@
             "control": false,
             "name": "*",
             "type": "sensor_msgs/msg/CompressedImage",
+            "access": "subscribe"
+          },
+          {
+            "control": false,
+            "name": "/camera_publisher/frame_size",
+            "type": "std_msgs/msg/String",
             "access": "subscribe"
           }
         ]

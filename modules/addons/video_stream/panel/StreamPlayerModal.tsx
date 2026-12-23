@@ -9,6 +9,7 @@ import { StreamPlayer } from "./StreamPlayer.tsx";
 import { StreamMetrics } from "./StreamMetrics.tsx";
 import { FloatingViewerModal } from './FloatingViewerModal.tsx';
 import { useLiveCameraSources } from './useLiveCameraSources.ts';
+import { useCameraFrameSize } from './useCameraFrameSize.ts';
 import type { StreamSource } from './streamSourcesFromHardwareYaml.ts';
 import {
     UI_WARNING,
@@ -48,7 +49,7 @@ export function StreamPlayerModal({
     isVisible,
     onClose,
     initialPosition = { x: 100, y: 100 },
-    initialSize = { w: 480, h: 320 },
+    initialSize = { w: 600, h: 340 },
 }: StreamPlayerModalProps) {
     const [frameDelay, setFrameDelay] = useState<number>(0);
     const [fps, setFps] = useState<number>(0);
@@ -66,6 +67,7 @@ export function StreamPlayerModal({
     const activeSource = selectedSource && isAvailable(selectedSource)
         ? selectedSource
         : liveSources[0] ?? selectedSource ?? sources[0] ?? null;
+    const frameSize = useCameraFrameSize(activeSource?.topic);
 
     const handleStreamSourceChange = (value: string) => {
         setSelectedSourceId(value);
@@ -103,6 +105,24 @@ export function StreamPlayerModal({
                             styles={SELECT_POPUP_STYLE}
                         />
                     </Tooltip>
+                    <Tooltip
+                        title={frameSize.offered
+                            ? 'Camera resolution, shared by every screen and recording'
+                            : 'This camera offers no resolution choice'}
+                    >
+                        <Select
+                            size="small"
+                            aria-label="Camera resolution"
+                            value={frameSize.value}
+                            placeholder="RESOLUTION"
+                            onChange={frameSize.change}
+                            style={{ width: 125 }}
+                            options={frameSize.options}
+                            disabled={!frameSize.offered}
+                            popupMatchSelectWidth={false}
+                            styles={SELECT_POPUP_STYLE}
+                        />
+                    </Tooltip>
                     <StreamMetrics fps={fps} frameDelay={frameDelay} />
                     {hasEmptyDataWarning && (
                         <span
@@ -120,6 +140,11 @@ export function StreamPlayerModal({
             initialSize={initialSize}
             contentAspectRatio={aspectRatio}
         >
+            {frameSize.error && (
+                <span style={{ ...WARNING_BADGE_STYLE, position: 'absolute', left: 8, bottom: 8, zIndex: 1 }}>
+                    ⚠️ {frameSize.error}
+                </span>
+            )}
             {activeSource ? (
                 <StreamPlayer
                     onFrameDelayChange={setFrameDelay}

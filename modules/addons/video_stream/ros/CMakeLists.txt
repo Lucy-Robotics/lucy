@@ -31,6 +31,11 @@ install(PROGRAMS
   DESTINATION lib/${PROJECT_NAME}
 )
 
+install(FILES
+  scripts/v4l2_frame_sizes.py
+  DESTINATION lib/${PROJECT_NAME}
+)
+
 # Install launch files
 install(DIRECTORY
   launch
@@ -74,6 +79,12 @@ if(BUILD_TESTING)
 
   # Add pytest tests with coverage
   ament_add_pytest_test(test_camera_publisher test/test_camera_publisher.py
+    TIMEOUT 60
+    PYTHON_EXECUTABLE "${PYTHON3_EXECUTABLE}"
+    APPEND_ENV PYTHONPATH="${CMAKE_CURRENT_SOURCE_DIR}/scripts:${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+
+  ament_add_pytest_test(test_v4l2_frame_sizes test/test_v4l2_frame_sizes.py
     TIMEOUT 60
     PYTHON_EXECUTABLE "${PYTHON3_EXECUTABLE}"
     APPEND_ENV PYTHONPATH="${CMAKE_CURRENT_SOURCE_DIR}/scripts:${CMAKE_CURRENT_SOURCE_DIR}"

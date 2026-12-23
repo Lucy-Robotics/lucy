@@ -31,7 +31,7 @@ type BridgeInternals = {
     setConnectionStatus: (status: ConnectionStatus) => void;
 };
 
-export function fakeRosConnection() {
+export function fakeRosConnection({ hardwareYaml = HARDWARE_YAML, services = {} as Record<string, unknown> } = {}) {
     const bridge = RosService.getInstance();
     const internals = bridge as unknown as BridgeInternals;
     const ros = new ROSLIB.Ros({});
@@ -39,8 +39,10 @@ export function fakeRosConnection() {
 
     ros.callOnConnection = (message: SentMessage) => {
         sent.push(message);
-        if (message.op === 'call_service' && message.service?.endsWith('get')) {
-            const values = { success: true, robot_package: 'inmoov_urdf', config_yaml: HARDWARE_YAML, config_name: 'active' };
+        if (message.op === 'call_service' && message.service! in services) {
+            queueMicrotask(() => ros.emit(message.id!, { result: true, values: services[message.service!] }));
+        } else if (message.op === 'call_service' && message.service?.endsWith('get')) {
+            const values = { success: true, robot_package: 'inmoov_urdf', config_yaml: hardwareYaml, config_name: 'active' };
             queueMicrotask(() => ros.emit(message.id!, { result: true, values }));
         }
     };
