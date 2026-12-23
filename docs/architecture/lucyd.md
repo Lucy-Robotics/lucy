@@ -55,7 +55,18 @@ A unit is named `<module>.<name>`, for example `core.rsp@`.
 | `stop_timeout` | Seconds between the terminate signal and the kill (default 10) |
 | `ready` | `{ tcp = <port> }` or `{ exec = [...] }`, plus `timeout` (default 30 s): the service stays `activating` until the probe passes |
 | `description` | Shown by the clients |
+| `tags` | Labels clients group units by (`["robot"]`, `["tools"]`); an instance has its template's. `lucy-tui` shows one Launch section per tag |
+| `slots` | Values at most one running unit per instance may hold, hidden from the clients: each backend's `stack@` holds `backend`, so a backend started directly is refused beside another one |
 | `unit`, `on_active_sec`, `on_unit_active_sec`, `on_unit_inactive_sec` | Timers only, see below |
+
+A tag declared `exclusive` at the top of a `module.toml` allows at most one running unit with
+that tag per instance: lucyd refuses to start `lucy.hardware@arm` while `lucy.emulator@arm` is
+not inactive (a robot runs on one backend at a time). Any module may declare it.
+
+```toml
+[tags.robot]
+exclusive = true
+```
 
 A name ending in `@` is a **template**. Starting `core.rsp@so_arm101_urdf` instantiates it with
 `%i = so_arm101_urdf`, and `%i` carries over into its dependencies.

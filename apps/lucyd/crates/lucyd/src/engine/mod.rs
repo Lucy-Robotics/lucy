@@ -1,4 +1,5 @@
 mod commands;
+mod exclusive_claims;
 mod report;
 mod runtime;
 mod snapshot;
@@ -8,7 +9,7 @@ use std::collections::BTreeMap;
 use std::future::Future;
 use std::time::Duration;
 
-use lucyd_proto::{Command, DaemonPhase, Event, Reply, PROTO_VERSION};
+use lucyd_proto::{Command, DaemonPhase, Event, JobKind, Reply, PROTO_VERSION};
 use tokio::sync::{broadcast, mpsc, oneshot};
 use tokio::task::JoinHandle;
 
@@ -119,12 +120,10 @@ pub fn spawn(registry: Registry) -> (EngineHandle, JoinHandle<()>) {
 
 impl Engine {
     async fn run(mut self, mut receiver: mpsc::UnboundedReceiver<Input>) {
+        self.tick();
         while let Some(input) = receiver.recv().await {
             self.handle(input);
-            self.settle();
-            self.release_instances();
-            self.write_snapshot();
-            self.publish_changes();
+            self.tick();
             if self.finished_shutdown() {
                 snapshot::clear(&self.registry.runtime);
                 for waiter in self.shutdown_waiters.drain(..) {
@@ -133,6 +132,13 @@ impl Engine {
                 return;
             }
         }
+    }
+
+    fn tick(&mut self) {
+        self.settle();
+        self.release_instances();
+        self.write_snapshot();
+        self.publish_changes();
     }
 
     fn handle(&mut self, input: Input) {
@@ -225,6 +231,14 @@ impl Engine {
         self.phase == DaemonPhase::ShuttingDown
             && self.scheduler.is_idle()
             && self.units.values().all(|unit| unit.process.is_none())
+    }
+
+    fn is_live(&self, key: &str, unit: &UnitRuntime) -> bool {
+        !unit.state.is_down()
+            || self
+                .scheduler
+                .job(key)
+                .is_some_and(|job| job.kind != JobKind::Stop)
     }
 
     fn settle(&mut self) {

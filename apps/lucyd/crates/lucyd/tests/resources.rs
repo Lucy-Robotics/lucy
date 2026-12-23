@@ -177,15 +177,16 @@ tcp_ports = 1
     // leftovers are reaped and the instance relaunched.
     let _ = std::fs::remove_file(address_file(workspace.path()));
     let _ = std::fs::remove_file(ws_address_file(workspace.path()));
-    let mut daemon = Daemon::start(&workspace).await;
+    let daemon = Daemon::start(&workspace).await;
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
     loop {
-        daemon.drain();
-        if daemon.states.get("demo.worker@arm") == Some(&ActiveState::Active) {
+        // Read the state, not the events: the instance is restored before this client
+        // subscribes, so its `Active` event may already have been broadcast.
+        let detail = daemon.detail("demo.worker@arm").await;
+        if detail.summary.state == ActiveState::Active {
             break;
         }
         if std::time::Instant::now() > deadline {
-            let detail = daemon.detail("demo.worker@arm").await;
             panic!(
                 "never active; state {:?}; logs: {:?}",
                 detail.summary.state, detail.logs
@@ -420,6 +421,40 @@ mod stale_snapshot {
     }
 
     #[tokio::test]
+    async fn a_restored_instance_starts_before_any_client_connects() {
+        let _guard = PORT_LOCK.lock().await;
+        let workspace = port_workspace();
+        let mut child = foreign_group_leader();
+        let leftover = child.id();
+        write_snapshot(
+            &workspace,
+            leftover,
+            &start_time(leftover),
+            &current_boot_id(),
+            true,
+        );
+        let process = Daemon::spawn(&workspace);
+        workspace
+            .wait_for_snapshot("instance not relaunched without a client", |snapshot| {
+                snapshot
+                    .as_array()?
+                    .iter()
+                    .any(|entry| {
+                        entry["units"].as_array().into_iter().flatten().any(|unit| {
+                            unit["name"] == "demo.serial@arm"
+                                && unit["pid"]
+                                    .as_u64()
+                                    .is_some_and(|pid| pid != u64::from(leftover))
+                        })
+                    })
+                    .then_some(())
+            })
+            .await;
+        let _ = child.wait();
+        Daemon::attach(process, &workspace).await.shutdown().await;
+    }
+
+    #[tokio::test]
     async fn our_leftover_is_reaped_and_a_no_relaunch_instance_stays_stopped() {
         let _guard = PORT_LOCK.lock().await;
         let workspace = port_workspace();
@@ -525,4 +560,154 @@ exclusive = ["/dev/ttyUSB0"]
     let again = report(daemon.client.request(Command::Instances).await.unwrap());
     assert_eq!(again, instances, "no instance or port may appear");
     daemon.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_later_unit_keeps_the_exclusive_resources_of_its_instance() {
+    let _guard = PORT_LOCK.lock().await;
+    let workspace = port_workspace();
+    let mut daemon = Daemon::start(&workspace).await;
+    daemon
+        .send(Command::Start {
+            unit: "demo.serial@a".into(),
+            arg: None,
+        })
+        .await
+        .unwrap();
+    daemon.wait_for("demo.serial@a", ActiveState::Active).await;
+
+    daemon
+        .send(Command::Start {
+            unit: "demo.listener@a".into(),
+            arg: None,
+        })
+        .await
+        .unwrap();
+    daemon
+        .wait_for("demo.listener@a", ActiveState::Active)
+        .await;
+
+    let error = daemon
+        .send(Command::Start {
+            unit: "demo.serial@b".into(),
+            arg: None,
+        })
+        .await
+        .unwrap_err();
+    assert!(error.contains("already held by instance `a`"), "{error}");
+    daemon.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_stopped_unit_of_an_earlier_use_does_not_decide_relaunch() {
+    let _guard = PORT_LOCK.lock().await;
+    let workspace = Workspace::with_module(&format!(
+        r#"
+[units."robot@"]
+type = "service"
+exec = {sleep}
+relaunch = false
+
+[units."sim@"]
+type = "service"
+exec = {sleep}
+"#,
+        sleep = exec(&["sleep"]),
+    ));
+    let mut daemon = Daemon::start(&workspace).await;
+    daemon
+        .send(Command::Start {
+            unit: "demo.robot@arm".into(),
+            arg: None,
+        })
+        .await
+        .unwrap();
+    daemon.wait_for("demo.robot@arm", ActiveState::Active).await;
+    daemon
+        .send(Command::Stop {
+            unit: "demo.robot@arm".into(),
+        })
+        .await
+        .unwrap();
+    daemon
+        .wait_for("demo.robot@arm", ActiveState::Inactive)
+        .await;
+
+    daemon
+        .send(Command::Start {
+            unit: "demo.sim@arm".into(),
+            arg: None,
+        })
+        .await
+        .unwrap();
+    daemon.wait_for("demo.sim@arm", ActiveState::Active).await;
+
+    let (snapshot, arm) = workspace
+        .wait_for_snapshot("arm never in the snapshot", |snapshot| {
+            snapshot_entry(snapshot, "arm")
+        })
+        .await;
+    assert_eq!(arm["relaunch"], true, "snapshot: {snapshot}");
+    daemon.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_target_still_starting_keeps_its_relaunch_prohibition() {
+    let _guard = PORT_LOCK.lock().await;
+    let workspace = Workspace::with_module(&format!(
+        r#"
+[units."robot@"]
+type = "target"
+requires = ["demo.bridge@%i", "demo.slow@%i"]
+relaunch = false
+
+[units."bridge@"]
+type = "service"
+exec = {sleep}
+
+[units."slow@"]
+type = "service"
+exec = {sleep}
+ready = {{ tcp = "%p", timeout = 60 }}
+
+[units."slow@".resources]
+tcp_ports = 1
+"#,
+        sleep = exec(&["sleep"]),
+    ));
+    let mut daemon = Daemon::start(&workspace).await;
+    daemon
+        .send(Command::Start {
+            unit: "demo.robot@arm".into(),
+            arg: None,
+        })
+        .await
+        .unwrap();
+    daemon
+        .wait_for("demo.bridge@arm", ActiveState::Active)
+        .await;
+
+    let (snapshot, arm) = workspace
+        .wait_for_snapshot("arm never in the snapshot", |snapshot| {
+            snapshot_entry(snapshot, "arm")
+        })
+        .await;
+    assert_eq!(arm["relaunch"], false, "snapshot: {snapshot}");
+    assert!(
+        arm["units"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|unit| unit["name"] == "demo.robot@arm"),
+        "snapshot: {snapshot}"
+    );
+    daemon.shutdown().await;
+}
+
+fn snapshot_entry(snapshot: &serde_json::Value, instance: &str) -> Option<serde_json::Value> {
+    snapshot
+        .as_array()?
+        .iter()
+        .find(|entry| entry["instance"] == instance)
+        .cloned()
 }

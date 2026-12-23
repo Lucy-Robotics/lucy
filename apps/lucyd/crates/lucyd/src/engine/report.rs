@@ -140,6 +140,13 @@ impl Engine {
                 instance_of: None,
                 job: None,
                 description: spec.description.clone(),
+                unavailable: if name.template {
+                    self.registry.unavailable(&name)
+                } else {
+                    None
+                },
+                tags: spec.tags.clone(),
+                arg_module_type: spec.arg_module_type(),
             });
             if name.template {
                 let template = name.to_string();
@@ -165,6 +172,9 @@ impl Engine {
             instance_of: name.instance.as_ref().map(|_| name.template_name()),
             job: self.scheduler.job(&key).map(|job| job.kind),
             description: def.description.clone(),
+            unavailable: None,
+            tags: self.registry.tags(name).to_vec(),
+            arg_module_type: None,
         }
     }
 
@@ -189,6 +199,9 @@ fn template_detail(name: &UnitName, module: &ModuleManifest, spec: &UnitSpec) ->
             instance_of: None,
             job: None,
             description: spec.description.clone(),
+            unavailable: None,
+            tags: spec.tags.clone(),
+            arg_module_type: spec.arg_module_type(),
         },
         exec: spec.exec.clone(),
         cwd: spec.cwd.clone(),

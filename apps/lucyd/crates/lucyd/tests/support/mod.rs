@@ -49,12 +49,39 @@ impl Workspace {
     pub fn file(&self, name: &str) -> PathBuf {
         self.dir.path().join(name)
     }
+
+    pub async fn wait_for_snapshot<T>(
+        &self,
+        what: &str,
+        find: impl Fn(&serde_json::Value) -> Option<T>,
+    ) -> (serde_json::Value, T) {
+        let path = self.file(".lucy/run/instances.json");
+        let deadline = Instant::now() + PATIENCE;
+        loop {
+            let snapshot: serde_json::Value = std::fs::read_to_string(&path)
+                .ok()
+                .and_then(|text| serde_json::from_str(&text).ok())
+                .unwrap_or_default();
+            if let Some(found) = find(&snapshot) {
+                return (snapshot, found);
+            }
+            assert!(Instant::now() < deadline, "{what}: {snapshot}");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    }
 }
 
 pub fn exec(arguments: &[&str]) -> String {
     let mut words = vec![format!("'{TEST_UNIT}'")];
     words.extend(arguments.iter().map(|argument| format!("'{argument}'")));
     format!("[{}]", words.join(", "))
+}
+
+pub fn start(unit: &str) -> Request {
+    Request::Start {
+        unit: unit.into(),
+        arg: None,
+    }
 }
 
 pub struct Daemon {
@@ -68,19 +95,29 @@ pub struct Daemon {
 
 impl Daemon {
     pub async fn start(workspace: &Workspace) -> Daemon {
-        let process = Command::new(LUCYD)
-            .arg("--workspace")
-            .arg(workspace.path())
-            .args([
-                "run",
-                "--listen",
-                "127.0.0.1:0",
-                "--ws-listen",
-                "127.0.0.1:0",
-            ])
-            .stdin(Stdio::null())
-            .spawn()
-            .unwrap();
+        Daemon::attach(Daemon::spawn(workspace), workspace).await
+    }
+
+    pub fn spawn(workspace: &Workspace) -> Headless {
+        Headless(Some(
+            Command::new(LUCYD)
+                .arg("--workspace")
+                .arg(workspace.path())
+                .args([
+                    "run",
+                    "--listen",
+                    "127.0.0.1:0",
+                    "--ws-listen",
+                    "127.0.0.1:0",
+                ])
+                .stdin(Stdio::null())
+                .spawn()
+                .unwrap(),
+        ))
+    }
+
+    pub async fn attach(mut headless: Headless, workspace: &Workspace) -> Daemon {
+        let process = headless.0.take().unwrap();
         let address = wait_for_address_file(&address_file(workspace.path())).await;
         let ws_address = wait_for_address_file(&ws_address_file(workspace.path())).await;
         let (client, events) = Client::connect(address).await.unwrap();
@@ -225,6 +262,16 @@ fn terminate(process: &Child) {
 
 #[cfg(windows)]
 fn terminate(_process: &Child) {}
+
+pub struct Headless(Option<Child>);
+
+impl Drop for Headless {
+    fn drop(&mut self) {
+        if let Some(process) = &self.0 {
+            terminate(process);
+        }
+    }
+}
 
 async fn wait_for_address_file(path: &Path) -> std::net::SocketAddr {
     let deadline = Instant::now() + PATIENCE;
