@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from lucy_calibration.store.yaml_io import atomic_write_text
+from lucy_config_store.store.yaml_io import atomic_write_text
 
 from .constants import FOLLOWER
 from .constants import IDLE

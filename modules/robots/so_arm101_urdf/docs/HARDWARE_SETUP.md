@@ -23,7 +23,7 @@ pixi run firmware-build-host
 
 ## 3. Calibrate in the control panel
 
-Start the stack on the hardware backend (`robot_package:=so_arm101_urdf backend:=hardware`), then open
+Start the robot with lucyd (`pixi run lucyctl -- start so_arm101_urdf.robot@so1 --arg so_arm101_urdf`, with `pixi run lucyd` running), then open
 **Robot Configuration → Calibrate** and follow the wizard. It takes a few minutes:
 
 1. **Health checks**: adapter, servos, torque off.
@@ -59,10 +59,9 @@ run the script again to add it.
 ## 4. Run
 
 ```bash
-LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run hardware
-# = ros2 launch lucy_bringup lucy.launch.py robot_package:=so_arm101_urdf backend:=hardware
+pixi run lucyctl -- start so_arm101_urdf.robot@so1 --arg so_arm101_urdf
 ```
 
 The package names its bridge (`bridge: host` in `config/control.launch.yaml`), so
-`lucy_control_supervisor` starts `host-firmware so_arm` with the stack.
+the robot module starts its `host-firmware so_arm` bridge unit with the robot.
 Control panel: start the stack → **Control Robot ON** → move joints.
