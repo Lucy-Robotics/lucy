@@ -6,6 +6,7 @@ pub enum UnitKind {
     Service,
     Oneshot,
     Target,
+    Timer,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -75,6 +76,39 @@ pub struct Dependencies {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct TimerDetail {
+    pub unit: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on_active_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on_unit_active_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on_unit_inactive_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_unix_ms: Option<u64>,
+}
+
+impl TimerDetail {
+    /// Label and value of each line a client shows for the timer.
+    pub fn fields(&self, now_ms: u64) -> Vec<(&'static str, String)> {
+        let seconds = |ms: u64| format!("{}s", ms as f64 / 1000.0);
+        let mut fields = vec![("starts", self.unit.clone())];
+        for (label, ms) in [
+            ("on active", self.on_active_ms),
+            ("on unit active", self.on_unit_active_ms),
+            ("on unit inactive", self.on_unit_inactive_ms),
+        ] {
+            fields.extend(ms.map(|ms| (label, seconds(ms))));
+        }
+        fields.extend(
+            self.next_unix_ms
+                .map(|at| ("next in", seconds(at.saturating_sub(now_ms)))),
+        );
+        fields
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct UnitDetail {
     pub summary: UnitSummary,
     pub exec: Vec<String>,
@@ -88,6 +122,8 @@ pub struct UnitDetail {
     pub exit_code: Option<i32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timer: Option<TimerDetail>,
     pub dependencies: Dependencies,
     pub logs: Vec<String>,
 }

@@ -1,6 +1,7 @@
 mod commands;
 mod report;
 mod runtime;
+mod timers;
 
 use std::collections::BTreeMap;
 use std::future::Future;
