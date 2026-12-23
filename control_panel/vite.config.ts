@@ -33,7 +33,26 @@ function addonPackages(): Plugin {
 }
 
 const SELECTION = fileURLToPath(new URL("../.lucy/installed.json", import.meta.url));
+const LUCYD_WS = fileURLToPath(new URL("../.lucy/run/lucyd.ws", import.meta.url));
 const MODULE_GLOB = "modules/addons/*/panel/index.tsx";
+
+/**
+ * Target of the ^/lucyd WebSocket proxy: the address the running lucyd wrote to
+ * .lucy/run/lucyd.ws, else PORT_LUCYD, else the default port 7421.
+ */
+export function lucydWsTarget(
+  env: Record<string, string | undefined>,
+  readFile: (path: string) => string = (path) => fs.readFileSync(path, "utf8"),
+): string {
+  try {
+    const address = readFile(LUCYD_WS).trim();
+    if (address) return `ws://${address}`;
+  } catch {
+    // No running lucyd: fall through to the env/default port.
+  }
+  const port = env.PORT_LUCYD || process.env.PORT_LUCYD || "7421";
+  return `ws://127.0.0.1:${port}`;
+}
 
 /** Modules whose panel to build: LUCY_PANEL_MODULES (comma list), else the modules install.py saved, else all. */
 export function selectedModules(env: Record<string, string | undefined>): string[] | undefined {
@@ -108,6 +127,13 @@ export default defineConfig(({ mode }) => {
           ws: true,
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/api/, ""),
+        },
+        "^/lucyd": {
+          target: lucydWsTarget(env),
+          ws: true,
+          changeOrigin: true,
+          secure: false,
+          rewrite: (path) => path.replace(/^\/lucyd/, ""),
         },
       },
     },

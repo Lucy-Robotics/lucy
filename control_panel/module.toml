@@ -1,0 +1,11 @@
+summary = "Control panel of the robot, in the browser."
+
+requires = ["core"]
+
+[units.dev]
+type = "service"
+description = "Vite dev server of the control panel"
+exec = ["yarn", "dev"]
+wants = ["core.api"]
+restart = "on-failure"
+restart_sec = 2
