@@ -273,9 +273,6 @@ ros-jazzy-ackermann-msgs = "*"
 ros-jazzy-cv-bridge = "*"
 py-opencv = "*"
 
-[feature.video_stream.target.linux.dependencies]
-gstreamer = "*"
-
 # --- robocar_urdf (modules/robots/robocar_urdf/module.toml) ---
 [feature.robocar_urdf.dependencies]
 ros-jazzy-joy = "*"

@@ -2,9 +2,6 @@
 ros-jazzy-cv-bridge = "*"
 py-opencv = "*"
 
-[pixi.target.linux.dependencies]
-gstreamer = "*"
-
 [[api.topic]]
 name = "*"
 type = "sensor_msgs/msg/CompressedImage"

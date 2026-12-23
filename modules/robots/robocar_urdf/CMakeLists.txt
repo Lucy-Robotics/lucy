@@ -34,6 +34,10 @@ if(BUILD_TESTING)
       "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1"
     APPEND_ENV PYTHONPATH="${CMAKE_CURRENT_SOURCE_DIR}/scripts"
   )
+  ament_add_pytest_test(webcam_launch test/test_webcam_launch.py
+    ENV
+      "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1"
+  )
   ament_add_pytest_test(drive_lock test/test_drive_lock.py
     ENV
       "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1"
