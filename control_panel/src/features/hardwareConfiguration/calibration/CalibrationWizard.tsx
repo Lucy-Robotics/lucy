@@ -389,7 +389,7 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
                         <Title level={4}>Activate {status.preset}</Title>
                         <Paragraph>
                             Saved. Activating regenerates the robot&apos;s configuration and restarts its control
-                            stack, then opens the control page. Torque stays off until you turn Control Robot on.
+                            stack, then opens the control page. Torque stays off until you take control.
                         </Paragraph>
                         {activation && (
                             <div style={{ marginBottom: 12 }}>

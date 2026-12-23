@@ -58,7 +58,6 @@ import {
     UI_ACCENT_GREEN,
     UI_BORDER_SOFT,
     UI_COLOR_TRANSPARENT,
-    UI_ERROR,
     UI_TEXT_ON_ACCENT,
     UI_TEXT_PRIMARY_ON_DARK,
     UI_TEXT_SUBTLE,
@@ -144,13 +143,13 @@ const ControlTakenModal: React.FC<ControlTakenModalProps> = ({
             <Text style={{ color: UI_TEXT_PRIMARY_ON_DARK }}>
                 {fighting
                     ? 'You and another client keep taking control from each other. Maybe… talk it out?'
-                    : <>Another connected client turned Control Robot <Text style={{ color: UI_ACCENT_GREEN }}>ON</Text> and now has exclusive control.</>
+                    : 'Another connected client took control of the robot.'
                 }
             </Text>
             <Text style={{ color: UI_TEXT_SUBTLE }}>
                 {fighting
                     ? 'The robot is confused. You should be too.'
-                    : <>Your Control Robot was automatically turned <Text style={{ color: UI_ERROR }}>OFF</Text>. Use <Text style={{ color: UI_ACCENT_GREEN }}>Retake Control</Text> to reclaim it.</>
+                    : <>Your control was released. Use <Text style={{ color: UI_ACCENT_GREEN }}>Retake Control</Text> to reclaim it.</>
                 }
             </Text>
         </Space>
@@ -732,7 +731,9 @@ export const RobotControlPanel: React.FC = () => {
             onToggle={() => handleControlRobotToggle(!isSending)}
             hint={unavailableReason !== ''
                 ? `Control unavailable: ${unavailableReason}`
-                : `Control Robot: ${isSending ? 'ON' : 'OFF'}. If another connected client turns Control Robot ON, yours will be automatically turned OFF`}
+                : isSending
+                    ? 'You control the robot. Another client taking control releases yours.'
+                    : 'Take control to move the robot. One client controls it at a time: taking control releases the other one.'}
         />
     );
 
@@ -962,8 +963,7 @@ export const RobotControlPanel: React.FC = () => {
                         The robot is currently controlled by {describeClient(controllerToPreempt)}.
                     </Text>
                     <Text style={{ color: UI_TEXT_SUBTLE }}>
-                        Control is exclusive: their Control Robot switches to <Text style={{ color: UI_ERROR }}>OFF</Text> immediately,
-                        and they are told you took over.
+                        Control is exclusive: they lose control immediately, and they are told you took over.
                     </Text>
                 </Space>
             </MovableModal>
