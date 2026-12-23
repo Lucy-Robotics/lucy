@@ -419,7 +419,7 @@
     {
       "id": "device_camera",
       "name": "device_camera",
-      "description": "The camera of the device running Lucy, streamed to the control panel.",
+      "description": "The camera of the device running Lucy, in STREAM.",
       "module_type": "addon",
       "requires": [
         "core",

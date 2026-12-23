@@ -1,1 +1,3 @@
+summary = "The camera of the device running Lucy, in STREAM."
+
 requires = ["video_stream"]
