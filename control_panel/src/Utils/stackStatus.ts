@@ -14,6 +14,8 @@ export interface StackStatus {
     index: number;
     total: number;
     label: string;
+    backend?: string;
+    backends?: string[];
 }
 
 export const CORE_STAGES = [
@@ -32,7 +34,7 @@ const isCount = (value: unknown): value is number => Number.isInteger(value) && 
 export function parseStackStatus(json: unknown): StackStatus | null {
     if (typeof json !== 'string') return null;
     try {
-        const { robot, status, ready, index, total, label } = JSON.parse(json);
+        const { robot, status, ready, index, total, label, backend, backends } = JSON.parse(json);
         const isValid = typeof robot === 'string'
             && STACK_STATES.includes(status)
             && typeof ready === 'boolean'
@@ -40,7 +42,9 @@ export function parseStackStatus(json: unknown): StackStatus | null {
             && isCount(total)
             && index <= total
             && typeof label === 'string';
-        return isValid ? { robot, status, ready, index, total, label } : null;
+        if (!isValid) return null;
+        const hasBackends = typeof backend === 'string' && Array.isArray(backends) && backends.every((id) => typeof id === 'string');
+        return { robot, status, ready, index, total, label, ...(hasBackends ? { backend, backends } : {}) };
     } catch {
         return null;
     }
