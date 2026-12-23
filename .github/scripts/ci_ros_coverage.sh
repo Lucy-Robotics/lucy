@@ -24,6 +24,7 @@ packages=(
   "robocar_urdf modules/robots/robocar_urdf launch scripts"
   "navigation modules/addons/navigation/ros lucy_navigation"
   "oak_camera modules/addons/oak_camera/ros scripts"
+  "device_camera modules/addons/device_camera/ros launch"
 )
 
 reports="$ROOT/build/coverage_reports"

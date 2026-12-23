@@ -260,3 +260,34 @@ def test_only_the_hardware_backend_calibrates_the_physical_arm(web, backend, rea
     for action in web._derive_real(context):
         action.execute(context)
     assert context.launch_configurations["real"] == real
+
+
+def test_addons_start_their_nodes_and_their_launch_files(mod, monkeypatch, tmp_path):
+    from launch.actions import IncludeLaunchDescription
+    from launch_ros.actions import Node
+
+    launch_file = tmp_path / "lucy_device_camera" / "launch" / "device_camera.launch.py"
+    launch_file.parent.mkdir(parents=True)
+    launch_file.write_text(
+        "from launch import LaunchDescription\n"
+        "def generate_launch_description():\n"
+        "    return LaunchDescription([])\n"
+    )
+    index = {
+        "lucy_core_nodes": {"lucy_teleop_gamepad": "gamepad"},
+        "lucy_core_launches": {"lucy_device_camera": "device_camera.launch.py"},
+    }
+    monkeypatch.setattr(mod, "get_resources", lambda resource: index[resource])
+    monkeypatch.setattr(
+        mod, "get_resource", lambda resource, package: (index[resource][package], "")
+    )
+    monkeypatch.setattr(mod, "get_package_share_directory", lambda p: tmp_path / p)
+
+    context = _context()
+    node, launch = mod._module_nodes(context)
+
+    assert isinstance(node, Node)
+    assert node.node_package == "lucy_teleop_gamepad"
+    assert isinstance(launch, IncludeLaunchDescription)
+    launch.launch_description_source.get_launch_description(context)
+    assert launch.launch_description_source.location == str(launch_file)

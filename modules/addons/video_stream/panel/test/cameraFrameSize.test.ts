@@ -27,7 +27,7 @@ after(() => {
 });
 
 async function renderStreamWindow(services: Record<string, unknown> = {}) {
-    const ros = fakeRosConnection({ hardwareYaml: CAMERA_YAML, services });
+    const ros = fakeRosConnection({ hardwareYaml: CAMERA_YAML, services: { '/rosapi/publishers': { publishers: ['/camera_publisher'] }, ...services } });
     await ros.setConnection('connected');
     const page = await render(React.createElement(ActiveHardwareRosProvider, null,
         React.createElement(StreamPlayerModal, { isVisible: true, onClose: () => {} })));

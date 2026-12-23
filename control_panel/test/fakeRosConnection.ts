@@ -40,7 +40,9 @@ export function fakeRosConnection({ hardwareYaml = HARDWARE_YAML, services = {} 
     ros.callOnConnection = (message: SentMessage) => {
         sent.push(message);
         if (message.op === 'call_service' && message.service! in services) {
-            queueMicrotask(() => ros.emit(message.id!, { result: true, values: services[message.service!] }));
+            const answer = services[message.service!];
+            const values = typeof answer === 'function' ? answer(message.args) : answer;
+            queueMicrotask(() => ros.emit(message.id!, { result: true, values }));
         } else if (message.op === 'call_service' && message.service?.endsWith('get')) {
             const values = { success: true, robot_package: 'inmoov_urdf', config_yaml: hardwareYaml, config_name: 'active' };
             queueMicrotask(() => ros.emit(message.id!, { result: true, values }));

@@ -7,8 +7,7 @@ The stack targets a **USB UVC webcam** exposed as `/dev/video*`. If you do not p
 ## Features
 
 - MJPEG capture via V4L2
-- Optional automatic start/stop from global **`/client_count`** (`std_msgs/Int32`) when `count > 0` / `== 0`
-- Companion **`camera_stream_controller`** node (same launch file) that toggles streaming via services
+- The camera is opened only while `/ext_camera/jpg` has a subscriber, and released 2 s after the last one leaves
 - Launch parameters: `fps`, `width`, `height`, `device`, `vendor_id`, `product_id`, `serial_number`
 
 ## Requirements
@@ -34,7 +33,7 @@ Nothing in core launches it: run it yourself as below.
 
 **Prerequisites:** a shell with the ROS overlay (`pixi run shell` from the repo root).
 
-Starts **`camera_publisher`** and **`camera_stream_controller`**:
+Starts **`camera_publisher`**:
 
 ```bash
 ros2 launch camera_ros camera.launch.py
@@ -53,7 +52,7 @@ ros2 launch camera_ros camera.launch.py vendor_id:=0x046d product_id:=0x0825
 |----------|---------|------|
 | `fps` | `10.0` | Max publish rate (clamped 1–30 in code when changed via `set_fps`) |
 | `width`, `height` | `1920`, `1080` | Size asked of the camera, changeable live with `set_parameters_atomically` |
-| `device` | `/dev/video0` | V4L2 device if auto-detection does not override |
+| `device` | `/dev/video0` | V4L2 device if auto-detection does not override, or a system camera index such as `0`, opened by OpenCV and encoded to JPEG |
 | `vendor_id` | `""` | Optional USB vendor match (sysfs), e.g. `0x046d` |
 | `product_id` | `""` | Optional USB product match |
 | `serial_number` | `""` | Reserved / optional serial match path in code |
@@ -63,10 +62,9 @@ ros2 launch camera_ros camera.launch.py vendor_id:=0x046d product_id:=0x0825
 | Name | Type | Direction |
 |------|------|-----------|
 | `/ext_camera/jpg` | `sensor_msgs/msg/CompressedImage` | **Published** (`format`: `jpeg`) when streaming |
-| `/client_count` | `std_msgs/msg/Int32` | **Subscribed** by both nodes to gate streaming |
 | `/camera_publisher/frame_size` | `std_msgs/msg/String` | **Published**, latched: JSON with the active size and the MJPEG sizes the camera lists |
 
-Publishing is active only while **`is_streaming`** is true (driven by `/client_count` and/or services).
+Publishing is active only while **`is_streaming`** is true (on by default, switched by the services) and the topic has a subscriber.
 
 ### Services (on node **`camera_publisher`**)
 
@@ -74,7 +72,6 @@ Publishing is active only while **`is_streaming`** is true (driven by `/client_c
 |---------|------|
 | `/camera_publisher/start_streaming` | `std_srvs/srv/SetBool` |
 | `/camera_publisher/stop_streaming` | `std_srvs/srv/SetBool` |
-| `/camera_publisher/get_client_count` | `camera_ros/srv/GetInt`, returns current cached client count |
 
 Stop streaming before killing the node if you want a clean shutdown path:
 
@@ -140,14 +137,13 @@ USB V4L2 device (e.g. /dev/videoN)
     → CompressedImage on /ext_camera/jpg
 ```
 
-`/client_count` and/or **`camera_stream_controller`** ↔ **`start_streaming` / `stop_streaming`** control whether frames are published.
+The subscribers of `/ext_camera/jpg` and **`start_streaming` / `stop_streaming`** control whether the camera is open and frames are published.
 
 ## Nodes
 
 | Script | Node name | Role |
 |--------|-----------|------|
 | `camera_publisher.py` | `camera_publisher` | Capture + publish + services |
-| `camera_stream_controller.py` | `camera_stream_controller` | Bridges `/client_count` to streaming services |
 
 ## API (Python)
 
@@ -156,7 +152,7 @@ USB V4L2 device (e.g. /dev/videoN)
 - ROS parameters: `fps`, `device`, `vendor_id`, `product_id`, `serial_number`
 - **`set_fps(fps)`**: clamps to \[1.0, 30.0\]
 
-There is no `set_active()`; use services or `/client_count` / controller node.
+There is no `set_active()`; use the services.
 
 ## Contributing
 

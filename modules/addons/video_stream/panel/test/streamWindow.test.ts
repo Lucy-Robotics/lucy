@@ -11,9 +11,9 @@ import { PaginatedCategoriesProvider } from '@panel/contexts/PaginatedCategories
 
 const RUNNING = { robot: 'inmoov_urdf', status: 'running', ready: true, index: 8, total: 8, label: 'Running' };
 
-async function renderControlPage(streamVisible: boolean) {
+async function renderControlPage(streamVisible: boolean, services = {}) {
     localStorage.setItem('lucy_stream_visible', String(streamVisible));
-    const ros = fakeRosConnection();
+    const ros = fakeRosConnection({ services });
     await ros.setConnection('connected');
     const page = await render(React.createElement(MemoryRouter, null, React.createElement(PaginatedCategoriesProvider, null,
         React.createElement(ActiveHardwareRosProvider, null, React.createElement(RobotControlPanel)))));
@@ -48,4 +48,56 @@ test('losing the robot closes the stream window', async () => {
     await ros.setConnection('disconnected');
     assert.equal(localStorage.getItem('lucy_stream_visible'), 'false');
     await page.unmount();
+});
+
+test('a stream only the device publishes is enough to open the window', async () => {
+    const { ros, page, button } = await renderControlPage(false, {
+        '/rosapi/topics_for_type': { topics: ['/device_camera/jpg'] },
+        '/rosapi/publishers': { publishers: ['/device_camera'] },
+    });
+    await waitFor(() => button('Show stream window')!.disabled === false);
+    await page.unmount();
+    await ros.setConnection('disconnected');
+});
+
+test('an image stream missing from the hardware config is offered, and opened only once chosen', async () => {
+    const realWebSocket = globalThis.WebSocket;
+    const opened: string[] = [];
+    let closed = 0;
+    globalThis.WebSocket = class { constructor(url: string) { opened.push(url); } close() { closed += 1; } send() {} } as unknown as typeof WebSocket;
+    const { ros, page, button } = await renderControlPage(true, {
+        '/rosapi/topics_for_type': { topics: ['/device_camera/jpg', '/idle/jpg'] },
+        '/rosapi/publishers': ({ topic }: { topic: string }) => ({ publishers: topic === '/device_camera/jpg' ? ['/device_camera'] : [] }),
+    });
+    const menu = () => page.container.ownerDocument.querySelector<HTMLElement>('.lucy-movable-modal .ant-select')!;
+    await waitFor(() => !menu().classList.contains('ant-select-disabled'));
+    const noCamera = () => [...document.querySelectorAll('.lucy-movable-modal div')].some((div) => div.textContent === 'NO CAMERA');
+    assert.ok(noCamera());
+    assert.deepEqual(opened.filter((url) => url.includes('/stream/video')), []);
+    assert.equal(ros.serviceCalls('/rosapi/topics_for_type')[0]!.type, 'sensor_msgs/msg/CompressedImage');
+    assert.equal(button('Hide stream window')!.disabled, false);
+
+    await act(async () => {
+        menu().querySelector('.ant-select-selector')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        await waitFor(() => !!document.querySelector('.ant-select-item-option[title="Device camera"]'));
+        assert.equal(document.querySelector('.ant-select-item-option[title="Idle"]'), null);
+        document.querySelector<HTMLElement>('.ant-select-item-option[title="Device camera"]')!.click();
+    });
+    await waitFor(() => opened.some((url) => url.includes('device_camera')));
+    assert.ok(!noCamera());
+
+    const pick = (title: string) => act(async () => {
+        menu().querySelector('.ant-select-selector')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        await waitFor(() => !!document.querySelector(`.ant-select-item-option[title="${title}"]`));
+        document.querySelector<HTMLElement>(`.ant-select-item-option[title="${title}"]`)!.click();
+    });
+    await pick('No camera');
+    await waitFor(() => closed === 1 && noCamera());
+    await pick('Device camera');
+    await waitFor(() => opened.filter((url) => url.includes('device_camera')).length === 2);
+    await act(async () => button('Hide stream window')!.click());
+    await waitFor(() => closed === 2);
+    await page.unmount();
+    await ros.setConnection('disconnected');
+    globalThis.WebSocket = realWebSocket;
 });

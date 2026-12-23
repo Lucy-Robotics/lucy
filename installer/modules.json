@@ -60,6 +60,10 @@
           {
             "name": "/rosapi/publishers",
             "type": "rosapi_msgs/srv/Publishers"
+          },
+          {
+            "name": "/rosapi/topics_for_type",
+            "type": "rosapi_msgs/srv/TopicsForType"
           }
         ],
         "stream": [
@@ -409,6 +413,25 @@
       ],
       "panel": false,
       "pixi_feature": true,
+      "e2e": null,
+      "api": {}
+    },
+    {
+      "id": "device_camera",
+      "name": "device_camera",
+      "description": "The camera of the device running Lucy, in STREAM.",
+      "module_type": "addon",
+      "requires": [
+        "core",
+        "video_stream"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_device_camera"
+      ],
+      "panel": false,
+      "pixi_feature": false,
       "e2e": null,
       "api": {}
     },
@@ -860,6 +883,7 @@
       "gazebo",
       "hardware",
       "cli",
+      "device_camera",
       "navigation",
       "oak_camera",
       "poses",

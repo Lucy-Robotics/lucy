@@ -15,7 +15,6 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-import fcntl
 import os
 import struct
 
@@ -30,6 +29,8 @@ def mjpeg_frame_sizes(device):
         fd = os.open(device, os.O_RDWR | os.O_NONBLOCK)
     except OSError:
         return []
+    import fcntl
+
     sizes = []
     try:
         while True:

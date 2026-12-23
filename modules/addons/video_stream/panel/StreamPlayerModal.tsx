@@ -45,6 +45,8 @@ interface StreamPlayerModalProps {
     initialSize?: { w: number; h: number };
 }
 
+const NO_CAMERA = 'no-camera';
+
 export function StreamPlayerModal({
     isVisible,
     onClose,
@@ -64,9 +66,11 @@ export function StreamPlayerModal({
     );
 
     const selectedSource = sources.find((s) => s.id === selectedSourceId) ?? null;
-    const activeSource = selectedSource && isAvailable(selectedSource)
-        ? selectedSource
-        : liveSources[0] ?? selectedSource ?? sources[0] ?? null;
+    const activeSource = selectedSourceId === NO_CAMERA
+        ? null
+        : selectedSource && isAvailable(selectedSource)
+            ? selectedSource
+            : liveSources[0] ?? null;
     const frameSize = useCameraFrameSize(activeSource?.topic);
 
     const handleStreamSourceChange = (value: string) => {
@@ -75,8 +79,9 @@ export function StreamPlayerModal({
     };
 
     const selectOptions = useMemo(
-        () =>
-            sources.map((source) => {
+        () => [
+            { value: NO_CAMERA, label: 'No camera', disabled: false },
+            ...sources.map((source) => {
                 const available = isAvailable(source);
                 return {
                     value: source.id,
@@ -84,6 +89,7 @@ export function StreamPlayerModal({
                     disabled: !available,
                 };
             }),
+        ],
         [sources, isAvailable],
     );
 
@@ -95,8 +101,7 @@ export function StreamPlayerModal({
                     <Tooltip title="Select the camera stream to display">
                         <Select
                             size="small"
-                            value={activeSource?.id ?? null}
-                            placeholder="NO CAMERA"
+                            value={activeSource?.id ?? NO_CAMERA}
                             onChange={handleStreamSourceChange}
                             style={{ width: 150 }}
                             options={selectOptions}
@@ -168,7 +173,7 @@ export function StreamPlayerModal({
                         padding: 12,
                     }}
                 >
-                    NO CAMERA IN THE ACTIVE HARDWARE CONFIGURATION
+                    {sources.length > 0 ? 'NO CAMERA' : 'NO CAMERA IN THE ACTIVE HARDWARE CONFIGURATION'}
                 </div>
             )}
         </FloatingViewerModal>

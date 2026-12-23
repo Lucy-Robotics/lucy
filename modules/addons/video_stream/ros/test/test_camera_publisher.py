@@ -26,7 +26,6 @@ import pytest
 import rclpy
 from rclpy.parameter import Parameter
 from rclpy.time import Time
-from std_msgs.msg import Int32
 from std_srvs.srv import SetBool
 
 # Add scripts directory to path for imports
@@ -71,7 +70,7 @@ webcamproduct: usb-webcam (usb-3610000.usb-4.1.2.2):
         node = CameraPublisher()
 
         assert node.camera_device == "/dev/video6"
-        mock_videocapture.assert_called_once()
+        mock_videocapture.assert_not_called()
         topic_name = node.jpg_pub.topic_name
         assert topic_name == "/ext_camera/jpg" or topic_name == "ext_camera/jpg"
 
@@ -129,7 +128,7 @@ webcamproduct: usb-webcam (usb-3610000.usb-4.1.2.2):
 
         # Should still detect the camera despite non-zero return code
         assert node.camera_device == "/dev/video6"
-        mock_videocapture.assert_called_once()
+        mock_videocapture.assert_not_called()
 
     @patch("cv2.VideoCapture")
     @patch("subprocess.run")
@@ -212,58 +211,33 @@ webcamproduct: usb-webcam (usb-3610000.usb-4.1.2.2):
 
     @patch("cv2.VideoCapture")
     @patch("subprocess.run")
-    def test_client_count_callback_start(
+    def test_the_camera_is_open_only_while_the_topic_has_a_subscriber(
         self, mock_subprocess, mock_videocapture, rclpy_init_shutdown
     ):
-        """Test client count callback starts streaming."""
         from camera_publisher import CameraPublisher
 
-        # Mock subprocess and VideoCapture
-        mock_subprocess.return_value.returncode = 0
-        mock_subprocess.return_value.stdout = (
-            "webcamproduct: usb-webcam:\n        /dev/video6\n"
-        )
-        mock_cap = MagicMock()
-        mock_cap.isOpened.return_value = True
-        mock_videocapture.return_value = mock_cap
-
+        mock_subprocess.return_value.stdout = ""
         node = CameraPublisher()
-        node.is_streaming = False
+        node.get_clock = MagicMock()
 
-        msg = Int32()
-        msg.data = 1
-        node.client_count_callback(msg)
+        def watch_at(seconds, viewers):
+            node.get_clock.return_value.now.return_value = Time(seconds=seconds)
+            watched(node, viewers)
 
-        assert node.is_streaming is True
-        assert node.client_count == 1
+        watch_at(100.0, 0)
+        mock_videocapture.assert_not_called()
+        watch_at(101.0, 1)
+        mock_videocapture.assert_called_once()
+        watch_at(102.0, 0)
+        assert node.cap is not None
+        watch_at(103.0, 0)
+        assert node.cap is None
+        assert node.timer is None
+        mock_videocapture.return_value.release.assert_called_once()
 
-    @patch("cv2.VideoCapture")
-    @patch("subprocess.run")
-    def test_client_count_callback_stop(
-        self, mock_subprocess, mock_videocapture, rclpy_init_shutdown
-    ):
-        """Test client count callback stops streaming."""
-        from camera_publisher import CameraPublisher
-
-        # Mock subprocess and VideoCapture
-        mock_subprocess.return_value.returncode = 0
-        mock_subprocess.return_value.stdout = (
-            "webcamproduct: usb-webcam:\n        /dev/video6\n"
-        )
-        mock_cap = MagicMock()
-        mock_cap.isOpened.return_value = True
-        mock_videocapture.return_value = mock_cap
-
-        node = CameraPublisher()
-        node.is_streaming = True
-        node.timer = MagicMock()
-
-        msg = Int32()
-        msg.data = 0
-        node.client_count_callback(msg)
-
-        assert node.is_streaming is False
-        assert node.client_count == 0
+        node.stop_streaming_callback(SetBool.Request(), SetBool.Response())
+        watch_at(104.0, 1)
+        mock_videocapture.assert_called_once()
 
     @patch("cv2.VideoCapture")
     @patch("subprocess.run")
@@ -302,6 +276,7 @@ webcamproduct: usb-webcam (usb-3610000.usb-4.1.2.2):
         mock_cap = mock_videocapture.return_value
         mock_cap.read.return_value = (True, np.frombuffer(jpeg, np.uint8))
         node = CameraPublisher()
+        watched(node)
         node.target_fps = fps
         node.is_streaming = True
         node.jpg_pub = MagicMock()
@@ -334,6 +309,11 @@ def camera_granting(*granted):
     return open_camera
 
 
+def watched(node, viewers=1):
+    with patch.object(node.jpg_pub, "get_subscription_count", return_value=viewers):
+        node.watch_viewers()
+
+
 def published_frame_size(node):
     return json.loads(node.frame_size_pub.publish.call_args.args[0].data)
 
@@ -348,6 +328,7 @@ def test_a_new_size_reopens_the_camera_and_is_announced(
 
     mock_subprocess.return_value.stdout = ""
     node = CameraPublisher()
+    watched(node)
     node.frame_size_pub = MagicMock()
     result = node.set_parameters_atomically(
         [Parameter("width", value=640), Parameter("height", value=480)]
@@ -365,6 +346,28 @@ def test_a_new_size_reopens_the_camera_and_is_announced(
     }
 
 
+@patch("camera_publisher.mjpeg_frame_sizes", return_value=[(1920, 1080), (640, 480)])
+@patch("cv2.VideoCapture", side_effect=camera_granting((1920, 1080), (640, 480)))
+@patch("subprocess.run")
+def test_a_size_asked_while_the_camera_is_closed_is_used_when_it_opens(
+    mock_subprocess, mock_videocapture, mock_sizes, rclpy_init_shutdown
+):
+    from camera_publisher import CameraPublisher
+
+    mock_subprocess.return_value.stdout = ""
+    node = CameraPublisher()
+    node.frame_size_pub = MagicMock()
+    result = node.set_parameters_atomically(
+        [Parameter("width", value=640), Parameter("height", value=480)]
+    )
+
+    assert result.successful
+    mock_videocapture.assert_not_called()
+    assert published_frame_size(node)["width"] == 640
+    watched(node)
+    assert node.active_size() == (640, 480)
+
+
 @patch("camera_publisher.mjpeg_frame_sizes", return_value=[])
 @patch("cv2.VideoCapture", side_effect=camera_granting((1920, 1080)))
 @patch("subprocess.run")
@@ -375,6 +378,7 @@ def test_a_refused_size_brings_the_previous_one_back(
 
     mock_subprocess.return_value.stdout = ""
     node = CameraPublisher()
+    watched(node)
     node.frame_size_pub = MagicMock()
     result = node.set_parameters_atomically(
         [Parameter("width", value=1234), Parameter("height", value=567)]
@@ -397,7 +401,35 @@ def test_other_parameters_leave_the_camera_open(
 
     mock_subprocess.return_value.stdout = ""
     node = CameraPublisher()
+    watched(node)
     result = node.set_parameters_atomically([Parameter("fps", value=15.0)])
 
     assert result.successful
     mock_videocapture.assert_called_once()
+
+
+@patch("camera_publisher.mjpeg_frame_sizes")
+@patch("cv2.VideoCapture")
+@patch("subprocess.run")
+def test_a_system_camera_index_is_opened_by_opencv_and_its_frames_encoded(
+    mock_subprocess, mock_videocapture, mock_sizes, rclpy_init_shutdown
+):
+    from camera_publisher import CameraPublisher
+
+    rclpy.shutdown()
+    rclpy.init(args=["--ros-args", "-p", "device:='0'"])
+    mock_videocapture.return_value.read.return_value = (
+        True,
+        np.zeros((4, 6, 3), np.uint8),
+    )
+    node = CameraPublisher()
+    watched(node)
+    node.jpg_pub = MagicMock()
+    node.publish_frame()
+
+    mock_videocapture.assert_called_once_with(0)
+    mock_subprocess.assert_not_called()
+    mock_sizes.assert_not_called()
+    assert node.sizes == []
+    data = np.frombuffer(bytes(node.jpg_pub.publish.call_args.args[0].data), np.uint8)
+    assert cv2.imdecode(data, cv2.IMREAD_COLOR).shape == (4, 6, 3)
