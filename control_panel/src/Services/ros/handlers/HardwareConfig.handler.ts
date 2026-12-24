@@ -21,16 +21,21 @@ import type {
     ListConfigsResponse,
     SaveConfigResponse,
 } from '../../../Constants/hardwareConfigTypes.ts';
-import { callRosService } from '../callRosService.ts';
+import { callRosService, ServiceTimeoutError } from '../callRosService.ts';
 
 const SERVICE_TIMEOUT_MS = 45_000;
+const GET_TRY_MS = 5_000;
 
-function callConfigService(suffix: HardwareConfigServiceSuffix, request: Record<string, unknown>) {
+function callConfigService(
+    suffix: HardwareConfigServiceSuffix,
+    request: Record<string, unknown>,
+    timeoutMs = SERVICE_TIMEOUT_MS,
+) {
     return callRosService<unknown>(
         hardwareConfigServiceUri(suffix),
         HARDWARE_CONFIG_SERVICE_TYPES[suffix],
         request,
-        { timeoutMs: SERVICE_TIMEOUT_MS },
+        { timeoutMs },
     );
 }
 
@@ -91,9 +96,21 @@ function normalizeDeleteConfig(raw: any): DeleteConfigResponse {
     };
 }
 
+/** A read sent before the config node is up is lost, so it is asked again. */
+async function readConfig(request: Record<string, unknown>) {
+    for (let left = SERVICE_TIMEOUT_MS - GET_TRY_MS; left > 0; left -= GET_TRY_MS) {
+        try {
+            return await callConfigService('get', request, GET_TRY_MS);
+        } catch (error) {
+            if (!(error instanceof ServiceTimeoutError)) throw error;
+        }
+    }
+    return callConfigService('get', request, GET_TRY_MS);
+}
+
 export class HardwareConfigHandler {
     static async getConfig(configName: string): Promise<GetConfigResponse> {
-        const raw = await callConfigService('get', {
+        const raw = await readConfig({
             robot_package: '',
             config_name: configName,
         });

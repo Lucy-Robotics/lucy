@@ -6,6 +6,8 @@
 import ROSLIB from 'roslib';
 import { RosService } from './ros.service.ts';
 
+export class ServiceTimeoutError extends Error {}
+
 export function callRosService<T>(
     name: string,
     serviceType: string,
@@ -16,7 +18,7 @@ export function callRosService<T>(
     if (!ros) return Promise.reject(new Error('ROS bridge is not connected.'));
     return new Promise<T>((resolve, reject) => {
         const timer = timeoutMs === undefined ? undefined : setTimeout(
-            () => reject(new Error(`Service ${name} timed out after ${timeoutMs}ms`)),
+            () => reject(new ServiceTimeoutError(`Service ${name} timed out after ${timeoutMs}ms`)),
             timeoutMs,
         );
         new ROSLIB.Service({ ros, name, serviceType }).callService(
