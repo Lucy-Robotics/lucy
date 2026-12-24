@@ -1,1 +1,3 @@
+summary = "rp2040 board driving Feetech servos."
+
 requires = ["mcu_bridge", "pwm", "feetech", "serial"]

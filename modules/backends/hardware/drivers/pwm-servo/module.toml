@@ -1,1 +1,3 @@
+summary = "PWM hobby servos: joint commands to pulse widths."
+
 requires = ["pwm"]

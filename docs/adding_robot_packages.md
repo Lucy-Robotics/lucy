@@ -10,12 +10,14 @@ Bringup lists every installed package with a `launch/control.launch.py` and a `d
 
 | File | Purpose |
 |------|---------|
-| `launch/control.launch.py` | Starts the control stack through `lucy_control_supervisor` |
+| `launch/control.launch.py` | Returns `control_launch_description(package, package_root)`, plus what the robot adds |
 | `description/` | Xacro tree and meshes |
-| `config/control.launch.yaml` | `urdf_path`, `base_path` and, for the hardware backend, `bridge` (`linux` or `mcu_bridge`) |
+| `config/control.launch.yaml` | `urdf_path`, `base_path` and, for the hardware backend, `bridge` (`host` or `mcu_bridge`) |
 | `config/robot_definition.yaml` | Boards, actuators, sensors, cameras and firmware: the robot's wiring, without calibration |
 
 Recommended: `gazebo.launch.py`, `joint_preview.launch.py`, `rviz.launch.py`, an RViz config, `worlds/default.sdf`, a xacro smoke test and `docs/DEVELOPER.md`.
+
+`control`, `rviz`, `rviz_standalone` and `joint_preview` each call the function of the same name in `lucy_control_supervisor.robot_launch` (`modules/core/supervisor`). Copy them from `so_arm101_urdf`.
 
 `gazebo.launch.py` only calls `gazebo_launch_description(package, urdf, ros2_control_xacro, entity)` from `lucy_gazebo.launch_description` (`modules/backends/gazebo`). Do **not** list `lucy_gazebo` in the robot's `package.xml`: colcon would then refuse to build the robot without the `gazebo` module.
 
@@ -52,7 +54,7 @@ modules/robots/my_robot_urdf/
 
 **CMake:** install `launch`, `config`, `description`, `docs` and `worlds` to `share/<package>/`.
 
-**package.xml:** copy `so_arm101_urdf`'s. Keep `lucy_control_supervisor`, `lucy_calibration` and `lucy_config_generator` as `exec_depend`. Do **not** add `lucy_ros2_control` (dependency cycle).
+**package.xml:** copy `so_arm101_urdf`'s. Keep `lucy_control_supervisor`, `lucy_calibration`, `lucy_config_generator` and `lucy_config_store` as `exec_depend`. Do **not** add `lucy_ros2_control_hardware` (dependency cycle).
 
 ## 3. Steps
 
@@ -68,6 +70,7 @@ modules/robots/my_robot_urdf/
    <lucy_capabilities effort_feedback="false"/>
    ```
    With `effort_feedback="false"` the control panel hides the effort HEATMAP and ARROWS views. It defaults to `true`.
+   A robot that drives around adds `mobile="true"`: the 3D view then shows a floor grid without edges and a FOLLOW camera button, on by default, that keeps the robot in view as it drives.
 
 ### 3.2 Meshes
 
@@ -140,7 +143,7 @@ pixi run shell              # then: ros2 launch my_robot_urdf joint_preview.laun
 - [ ] `joint_preview` and `pixi run core` work with the new robot
 - [ ] Control Center entry and `conflicts` updated
 - [ ] Xacro smoke test passes (`pixi run test`)
-- [ ] No dependency on `lucy_ros2_control`
+- [ ] No dependency on `lucy_ros2_control_hardware`
 
 ## 6. Troubleshooting
 

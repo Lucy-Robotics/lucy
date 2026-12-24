@@ -24,6 +24,7 @@ beforeEach(() => {
     streamOpen = true;
     requested = [];
     Object.defineProperty(RobotStream.getInstance(), 'isOpen', { get: () => streamOpen, configurable: true });
+    Object.defineProperty(RobotStream.getInstance(), 'basePath', { get: () => '/api', configurable: true });
 });
 
 test('a GLB from the API arrives as raw bytes', async () => {

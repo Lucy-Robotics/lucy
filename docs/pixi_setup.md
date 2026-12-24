@@ -37,7 +37,7 @@ pixi install          # updates pixi.lock for every platform in pixi.toml
 
 Use Pixi target tables in `pixi.toml`:
 
-- `[target.linux]` - `gstreamer`, `libgl-devel`
+- `[target.linux]` - `libgl-devel`
 - **tmux**: not a workspace dependency; `install.py` installs it with `pixi global install tmux` when missing
 - `[feature.ros.target.osx-*]` - `pygraphviz`, Cyclone DDS RMW
 
@@ -59,7 +59,7 @@ Run in **separate terminals** (or use the Control Center, `python3 Lucy.py`). RO
 | Task | Command |
 |------|---------|
 | Core (emulator backend) | `pixi run core` |
-| Hardware backend | `pixi run hardware` |
+| Hardware backend | `pixi run lucyctl -- start <robot_package>.robot@<instance> --arg <robot_package>` (`pixi run hardware` prints it) |
 | Gazebo GUI | `pixi run gazebo` |
 | Gazebo headless | `pixi run gazebo-headless` |
 | Gazebo + RViz (`ros_gui` module) | `pixi run gazebo-rviz` |

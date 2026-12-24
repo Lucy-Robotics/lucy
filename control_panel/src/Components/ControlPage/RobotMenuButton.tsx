@@ -4,7 +4,7 @@
  */
 
 import { Dropdown, Tooltip } from 'antd';
-import { DownOutlined, LoadingOutlined, RobotOutlined } from '@ant-design/icons';
+import { DownOutlined, LoadingOutlined } from '@ant-design/icons';
 import { robotLabel } from '../../Utils/robotPackages';
 import type { RobotList } from '../../Utils/robotPackages';
 import { HUD_TOOLTIP_DELAY_S } from './ControlToggleButton';
@@ -16,11 +16,12 @@ interface RobotMenuButtonProps {
     switchingTo: string | null;
     blockedReason: string | null;
     onSelect: (robotPackage: string) => void;
+    onManage: () => void;
 }
 
-export const RobotMenuButton = ({ robotPackage, robots, switchingTo, blockedReason, onSelect }: RobotMenuButtonProps) => {
+export const RobotMenuButton = ({ robotPackage, robots, switchingTo, blockedReason, onSelect, onManage }: RobotMenuButtonProps) => {
     const name = robotLabel(switchingTo ?? robotPackage);
-    const reason = blockedReason ?? (robots && robots.available.length > 1 ? null : 'No other robot is installed');
+    const reason = blockedReason ?? (robots ? null : 'Waiting for the robot list');
     const button = (
         <button
             type="button"
@@ -29,17 +30,17 @@ export const RobotMenuButton = ({ robotPackage, robots, switchingTo, blockedReas
             aria-label={`Robot: ${name}`}
             aria-haspopup={reason === null ? 'menu' : undefined}
         >
-            {switchingTo ? <LoadingOutlined className="robot-menu-icon" /> : <RobotOutlined className="robot-menu-icon" />}
+            {switchingTo && <LoadingOutlined className="robot-menu-icon" />}
             {name}
             <DownOutlined className="robot-menu-caret" />
         </button>
     );
     return (
-        <Tooltip placement="bottomLeft" title={reason ?? 'Switch robot (restarts Lucy)'} mouseEnterDelay={HUD_TOOLTIP_DELAY_S}>
+        <Tooltip placement="bottomLeft" title={reason ?? 'Switch or manage robots'} mouseEnterDelay={HUD_TOOLTIP_DELAY_S}>
             {/* A disabled button fires no pointer events, so the wrapper carries the tooltip. */}
             <span className="robot-menu-slot">
                 {reason === null && robots ? (
-                    <Dropdown menu={robotSwitchMenu(robots, onSelect)} trigger={['click']} placement="bottomLeft">
+                    <Dropdown menu={robotSwitchMenu(robots, onSelect, onManage)} trigger={['click']} placement="bottomLeft">
                         {button}
                     </Dropdown>
                 ) : button}

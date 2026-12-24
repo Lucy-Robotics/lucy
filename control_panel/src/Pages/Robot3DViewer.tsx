@@ -48,6 +48,7 @@ import {
     type Vec3,
     MIN_CAMERA_DISTANCE,
     distanceForZoom,
+    followBase,
     getRobotBoundingBox,
     zoomForDistance,
 } from '../Utils/camera.utils';
@@ -58,7 +59,7 @@ import { useThrottledJointAngles } from '../hooks/useThrottledJointAngles';
 import { useChangedJointReadings } from '../hooks/useThrottledJointReadings';
 import { subscribeToJointLoads } from '../Services/ros/handlers/DynamicJointState.handler';
 import { createEffortHeatMap } from '../Utils/effortHeatMap';
-import { hasEffortFeedback } from '../Utils/robotCapabilities';
+import { hasEffortFeedback, isMobileBase } from '../Utils/robotCapabilities';
 import { LOAD_NOISE } from '../Utils/servoNoise';
 import { ControlModeHandler } from '../Services/ros/handlers/ControlMode.handler';
 import { isRealArmSerial } from '../Utils/armIdentity';
@@ -114,13 +115,6 @@ let framedRobot: URDFRobot | null = null;
 const isEditableTarget = (target: EventTarget | null): boolean =>
     target instanceof HTMLElement
     && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
-
-const CENTERED_FILL: React.CSSProperties = {
-    width: '100%', height: '100%',
-    display: 'flex', flexDirection: 'column',
-    alignItems: 'center', justifyContent: 'center',
-    gap: 8, background: 'var(--color-main)',
-};
 
 /** Shared chrome for the floating overlay panels (each adds its own position). */
 const OVERLAY_BOX: React.CSSProperties = {
@@ -448,6 +442,41 @@ const CameraFollowController: React.FC<CameraFollowControllerProps> = ({
     return null;
 };
 
+const BaseFollowController: React.FC<{
+    robot: URDFRobot;
+    controlsRef: React.RefObject<OrbitControlsImpl | null>;
+}> = ({ robot, controlsRef }) => {
+    const lastRef = useRef<THREE.Vector3 | null>(null);
+
+    useFrame(({ camera, invalidate }) => {
+        const controls = controlsRef.current;
+        if (!controls) return;
+        robot.updateWorldMatrix(true, false);
+        const current = robot.getWorldPosition(new THREE.Vector3());
+        if (lastRef.current && followBase(camera.position, controls.target, lastRef.current, current)) {
+            controls.update();
+            invalidate();
+        }
+        lastRef.current = current;
+    });
+
+    return null;
+};
+
+const CAMERA_BUTTON: React.CSSProperties = {
+    flex: 1,
+    whiteSpace: 'nowrap',
+    padding: '3px 6px',
+    background: 'transparent',
+    border: '1px solid var(--color-line)',
+    color: UI_TEXT_SECONDARY_MUTED,
+    cursor: 'pointer',
+    fontSize: 10,
+    fontFamily: 'monospace',
+    borderRadius: 2,
+    textAlign: 'center',
+};
+
 const ProjectionSync: React.FC<{ controlsRef: React.RefObject<OrbitControlsImpl | null> }> = ({ controlsRef }) => {
     const camera = useThree(s => s.camera);
     const viewportHeight = useThree(s => s.size.height);
@@ -507,22 +536,22 @@ export interface Robot3DViewerProps {
     isControlOn?: boolean;
     joints?: JointControlState[];
     onJointValueChange?: (name: string, value: number) => void;
-    hudLeft?: React.ReactNode;
-    hudRight?: React.ReactNode;
-    hudCenter?: React.ReactNode;
     isHandsOn?: boolean;
+    noRobot?: boolean;
 }
 
 const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     isControlOn: isControlOnProp,
     joints,
-    hudLeft,
-    hudRight,
-    hudCenter,
     onJointValueChange,
     isHandsOn = false,
+    noRobot = false,
 }) => {
-    const { robot, loading, progress, error, reload } = useRobotModel();
+    const model = useRobotModel();
+    const { progress, reload } = model;
+    const robot = noRobot ? null : model.robot;
+    const loading = !noRobot && model.loading;
+    const error = noRobot ? null : model.error;
     const { arm: followerArm, missing: isFollowerMissing } = useFollowerArm();
     const followerSerial = followerArm?.serial;
     const { isConnected } = useRosConnection();
@@ -559,6 +588,8 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     const [showArrows, setShowArrows] = useState(false);
     const [debugMode, setDebugMode] = useState(false);
     const effortSupported = useMemo(() => hasEffortFeedback(robot?.urdfRobotNode), [robot]);
+    const mobileBase = useMemo(() => isMobileBase(robot?.urdfRobotNode), [robot]);
+    const [followRobot, setFollowRobot] = useState(true);
     const heatMapOn = showHeatMap && effortSupported && !loading && realArmConnected;
     const arrowsOn = showArrows && effortSupported;
     const showEffort = heatMapOn || arrowsOn;
@@ -694,6 +725,12 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
         }
     };
 
+    const handleFollowToggle = () => {
+        const controls = controlsRef.current;
+        if (!followRobot && controls) handleSelectView(controls.object.position.clone().sub(controls.target));
+        setFollowRobot(on => !on);
+    };
+
     const handleResetCamera = () => {
         setSelectedPartName(null);
         if (robot) {
@@ -712,19 +749,6 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
         controls.update();
     };
 
-    if (error) {
-        return (
-            <div style={{ ...CENTERED_FILL, padding: 12 }}>
-                {error.split('\n').map((line, i) => (
-                    <Text key={i} style={{ color: UI_TEXT_PRIMARY_ON_DARK, fontSize: 11, textAlign: 'center' }}>
-                        {line}
-                    </Text>
-                ))}
-                <button onClick={reload} style={{ fontFamily: 'monospace', cursor: 'pointer' }}>Retry</button>
-            </div>
-        );
-    }
-
     return (
         <div
             style={{ width: '100%', height: '100%', position: 'relative', border: '1px solid var(--color-line)' }}
@@ -732,11 +756,6 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
             onPointerLeave={() => { isPointerInsideRef.current = false; }}
         >
             {loading && <LoadingBar progress={progress} />}
-            <div className="viewer-hud">
-                <div className="viewer-hud-slot">{hudLeft}</div>
-                <div className="viewer-hud-slot">{hudCenter}</div>
-                <div className="viewer-hud-slot">{hudRight}</div>
-            </div>
             <Canvas
                 frameloop="demand"
                 style={{ width: '100%', height: '100%', background: 'var(--color-main)', flex: 1 }}
@@ -759,8 +778,10 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                         sectionSize={2}
                         sectionThickness={1}
                         sectionColor={themeColors.text}
-                        fadeDistance={20}
-                        fadeStrength={1}
+                        fadeDistance={mobileBase ? 30 : 20}
+                        fadeStrength={mobileBase ? 3 : 1}
+                        infiniteGrid={mobileBase}
+                        followCamera={mobileBase}
                     />
                 )}
 
@@ -803,6 +824,9 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                     selectedPartName={selectedPartName}
                     controlsRef={controlsRef}
                 />
+                {robot && mobileBase && followRobot && !selectedPartName && (
+                    <BaseFollowController robot={robot} controlsRef={controlsRef} />
+                )}
 
                 <OrbitControls
                     ref={controlsRef}
@@ -820,7 +844,12 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
 
                 <ProjectionSync controlsRef={controlsRef} />
                 <RenderOnChange />
-                <CameraViewTween request={viewRequest} controlsRef={controlsRef} getFramingBox={getFramingBox} />
+                <CameraViewTween
+                    request={viewRequest}
+                    controlsRef={controlsRef}
+                    getFramingBox={getFramingBox}
+                    anchor={robot && mobileBase && followRobot && !selectedPartName ? robot : null}
+                />
                 {!isMobile && settingsHeight > 0 && (
                     <ViewCube
                         colors={themeColors}
@@ -830,6 +859,36 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                     />
                 )}
             </Canvas>
+
+            {error && (
+                <div
+                    className="chamfer-box viewer-overlay-box"
+                    role="alert"
+                    style={{
+                        position: 'absolute',
+                        bottom: OVERLAY_MARGIN_PX,
+                        left: '50%',
+                        transform: 'translateX(-50%)',
+                        maxWidth: '50%',
+                        padding: '6px 14px',
+                        fontFamily: 'monospace',
+                        fontSize: 11,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: 4,
+                        zIndex: 11,
+                        '--frame': 'var(--color-status-error)',
+                    } as React.CSSProperties}
+                >
+                    {error.split('\n').map((line, i) => (
+                        <Text key={i} style={{ color: UI_TEXT_PRIMARY_ON_DARK, fontSize: 11, textAlign: 'center' }}>
+                            {line}
+                        </Text>
+                    ))}
+                    <button onClick={reload} style={{ fontFamily: 'monospace', cursor: 'pointer' }}>Retry</button>
+                </div>
+            )}
 
             {debugMode && <JointEffortDebug isConnected={isConnected} />}
 
@@ -926,25 +985,29 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                 <SwitchRow label="DEBUG" tooltip="Show the raw joint readings, and buttons to simulate an overheated motor" value={debugMode} onChange={(on) => { setDebugMode(on); if (!on) overheatMock.clear(); }} />
                 <MeshQualitySelect />
 
-                <button
-                    onClick={handleResetCamera}
-                    style={{
-                        width: '100%',
-                        padding: '3px 6px',
-                        background: 'transparent',
-                        border: '1px solid var(--color-line)',
-                        color: UI_TEXT_SECONDARY_MUTED,
-                        cursor: 'pointer',
-                        fontSize: 10,
-                        fontFamily: 'monospace',
-                        borderRadius: 2,
-                        marginTop: 2,
-                        textAlign: 'center',
-                    }}
-                    title="Reset camera to default position"
-                >
-                    RESET CAMERA
-                </button>
+                <div style={{ display: 'flex', gap: 4, marginTop: 2 }}>
+                    {mobileBase && (
+                        <button
+                            className="viewer-camera-btn"
+                        onClick={handleFollowToggle}
+                            aria-pressed={followRobot}
+                            style={followRobot
+                                ? { ...CAMERA_BUTTON, flex: 'none', borderColor: FOCUS_COLOR, color: FOCUS_COLOR }
+                                : { ...CAMERA_BUTTON, flex: 'none' }}
+                            title="Keep the camera on the robot as it drives"
+                        >
+                            FOLLOW
+                        </button>
+                    )}
+                    <button
+                        className="viewer-camera-btn"
+                        onClick={handleResetCamera}
+                        style={CAMERA_BUTTON}
+                        title="Reset camera to default position"
+                    >
+                        RESET CAMERA
+                    </button>
+                </div>
             </CollapsibleOverlay>
         </div>
     );

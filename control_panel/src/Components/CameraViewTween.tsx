@@ -28,21 +28,24 @@ interface Tween {
     toZoom: number | null;
     t: number;
     instant: boolean;
+    anchorStart: THREE.Vector3 | null;
 }
 
 export interface CameraViewTweenProps {
     request: ViewRequest | null;
     controlsRef: React.RefObject<OrbitControlsImpl | null>;
     getFramingBox?: () => THREE.Box3 | null;
+    anchor?: THREE.Object3D | null;
 }
 
-export const CameraViewTween: React.FC<CameraViewTweenProps> = ({ request, controlsRef, getFramingBox }) => {
+export const CameraViewTween: React.FC<CameraViewTweenProps> = ({ request, controlsRef, getFramingBox, anchor }) => {
     const get = useThree(s => s.get);
     const controls = useThree(s => s.controls);
     const size = useThree(s => s.size);
     const tweenRef = useRef<Tween | null>(null);
     const handledIdRef = useRef<number | null>(null);
     const step = useMemo(() => new THREE.Quaternion(), []);
+    const anchorShift = useMemo(() => new THREE.Vector3(), []);
 
     useEffect(() => {
         const orbit = controlsRef.current;
@@ -57,6 +60,7 @@ export const CameraViewTween: React.FC<CameraViewTweenProps> = ({ request, contr
         const framing = box ? computeCameraFraming(box, request.direction, camera, size) : null;
         const fromDir = offset.divideScalar(fromDistance);
         const isOrtho = camera instanceof THREE.OrthographicCamera;
+        anchor?.updateWorldMatrix(true, false);
         tweenRef.current = {
             fromDir,
             rotation: new THREE.Quaternion().setFromUnitVectors(fromDir, safeViewDirection(request.direction)),
@@ -68,6 +72,7 @@ export const CameraViewTween: React.FC<CameraViewTweenProps> = ({ request, contr
             toZoom: isOrtho ? framing?.zoom ?? null : null,
             t: 0,
             instant: request.instant ?? false,
+            anchorStart: anchor ? anchor.getWorldPosition(new THREE.Vector3()) : null,
         };
         // Resizing or a new framing source must not replay an already handled request
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -90,6 +95,10 @@ export const CameraViewTween: React.FC<CameraViewTweenProps> = ({ request, contr
         const ease = 1 - Math.pow(1 - tween.t, 3);
         step.identity().slerp(tween.rotation, ease);
         orbit.target.lerpVectors(tween.fromTarget, tween.toTarget, ease);
+        if (anchor && tween.anchorStart) {
+            anchor.updateWorldMatrix(true, false);
+            orbit.target.add(anchor.getWorldPosition(anchorShift).sub(tween.anchorStart));
+        }
         const distance = THREE.MathUtils.lerp(tween.fromDistance, tween.toDistance, ease);
         camera.position.copy(tween.fromDir).applyQuaternion(step).multiplyScalar(distance).add(orbit.target);
         if (tween.toZoom !== null && camera instanceof THREE.OrthographicCamera) {

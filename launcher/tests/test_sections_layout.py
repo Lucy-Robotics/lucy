@@ -1,6 +1,7 @@
 import pytest
 
 from launcher import domain_field
+from launcher import tui
 from launcher.sections import SectionRow
 from sections_support import (
     Curses,
@@ -12,6 +13,12 @@ from sections_support import (
 )
 
 TITLES = ["Backend", "Robot", "Control Interfaces", "Tools", "Options"]
+
+
+def robot_rows(state):
+    return next(
+        len(items) for s, items in tui.launch_sections(state) if s.title == "Robot"
+    )
 
 
 def test_each_titled_section_has_a_header_before_its_items(state):
@@ -28,33 +35,33 @@ def test_the_backend_header_comes_first_with_the_backends_under_it(state):
     assert display[1].id == "emulator"
 
 
-def test_the_stack_header_is_on_row_three_with_no_blank_row_before_it(state):
+def test_the_backend_header_is_the_first_row(state):
     screen, _ = draw(state)
-    assert header_row(screen, "Backend") == 3
+    assert header_row(screen, "Backend") == 0
 
 
 def test_one_blank_row_separates_two_sections(state):
     screen, _ = draw(state)
     gap = header_row(screen, "Control Interfaces") - header_row(screen, "Robot")
-    assert gap == 1 + 4 + 1
+    assert gap == 1 + robot_rows(state) + 1
 
 
 def test_the_folded_stack_summary_lists_the_ticked_names(state):
-    state.toggle("hardware")
+    state.toggle("gazebo")
     screen, _ = draw(state, folded={"Backend"})
     text = row_text(screen, header_row(screen, "Backend"))
-    assert text.endswith("  Hardware")
+    assert text.endswith("  Gazebo")
 
 
-def test_an_open_section_shows_a_down_chevron_in_column_two(state):
+def test_an_open_section_shows_its_bare_title_in_column_two(state):
     screen, _ = draw(state)
     row = header_row(screen, "Tools")
-    assert (row, 2, "▾ Tools") in [(y, x, t) for y, x, t, _ in screen.writes]
+    assert (row, 2, "Tools") in [(y, x, t) for y, x, t, _ in screen.writes]
 
 
-def test_a_folded_section_shows_a_right_chevron_and_drops_its_items(state):
+def test_a_folded_section_shows_its_bare_title_and_drops_its_items(state):
     screen, display = draw(state, folded={"Tools"})
-    assert "▸ Tools" in [t for _, _, t, _ in screen.writes]
+    assert "Tools" in [t for _, _, t, _ in screen.writes]
     assert not any("rqt GUI" in t for _, _, t, _ in screen.writes)
     assert display[display.index(SectionRow("Tools", 3)) + 1] is not None
     assert all(getattr(p, "name", "") != "rqt GUI" for p in display)
@@ -62,7 +69,7 @@ def test_a_folded_section_shows_a_right_chevron_and_drops_its_items(state):
 
 def test_the_header_is_bold_in_its_section_colour(state):
     screen, _ = draw(state)
-    attrs = {t[2:]: a for _, x, t, a in screen.writes if x == 2 and t[:1] in "▾▸"}
+    attrs = {t: a for _, x, t, a in screen.writes if x == 2}
     assert attrs["Robot"] == Curses.A_BOLD | (1 << 8)
     assert attrs["Tools"] == Curses.A_BOLD | (3 << 8)
 
@@ -98,26 +105,29 @@ def test_an_open_section_shows_no_summary(state):
 
 
 @pytest.mark.parametrize(
-    "height, folded",
+    "height, robot_open, folded",
     [
-        (29, []),
-        (28, ["Options"]),
-        (25, ["Tools", "Options"]),
-        (22, ["Control Interfaces", "Tools", "Options"]),
-        (18, ["Robot", "Control Interfaces", "Tools", "Options"]),
-        (14, TITLES),
+        (22, True, []),
+        (21, True, ["Options"]),
+        (18, True, ["Tools", "Options"]),
+        (15, True, ["Control Interfaces", "Tools", "Options"]),
+        (16, False, ["Robot", "Control Interfaces", "Tools", "Options"]),
+        (11, False, TITLES),
     ],
 )
-def test_sections_fold_from_the_bottom_up_as_the_screen_shrinks(state, height, folded):
+def test_sections_fold_from_the_bottom_up_as_the_screen_shrinks(
+    state, height, robot_open, folded
+):
+    height += robot_rows(state) if robot_open else 0
     screen, display = draw(state, height=height)
     assert display is not None
     assert sorted(folded_titles(screen)) == sorted(folded)
 
 
 def test_one_row_below_every_section_folded_is_too_small(state):
-    screen, display = draw(state, height=13)
+    screen, display = draw(state, height=10)
     assert display is None
-    assert any(t == "(40x14 required)" for _, _, t, _ in screen.writes)
+    assert any(t == "(40x11 required)" for _, _, t, _ in screen.writes)
 
 
 def test_user_folded_sections_stay_folded_when_the_screen_is_tall(state):
@@ -125,7 +135,7 @@ def test_user_folded_sections_stay_folded_when_the_screen_is_tall(state):
     assert folded_titles(screen) == ["Robot"]
 
 
-@pytest.mark.parametrize("height", [80, 14])
+@pytest.mark.parametrize("height", [80, 11])
 def test_headers_open_or_folded_never_overflow_forty_columns(state, height):
     for pkg in state.packages:
         pkg.selected = True

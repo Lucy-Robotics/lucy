@@ -9,7 +9,6 @@ active controller, so the web panel (lucy_api) and the CLI (DDS) behave alike.
 from __future__ import annotations
 
 from collections.abc import Callable
-import os
 import threading
 import time
 
@@ -71,7 +70,6 @@ class ClientRegistryNode(Node):
     def __init__(
         self,
         read_active_config: Callable[[], str] | None = None,
-        hardware: bool = True,
     ) -> None:
         super().__init__("lucy_client_registry")
 
@@ -84,8 +82,6 @@ class ClientRegistryNode(Node):
         # arm in someone's hands during calibration.
         self._lock_owner: str = ""
         self._socket_count: int | None = None
-        self._servo_powered = True
-        self._arm_answering = True
         self._blocked_reason = ""
         self._read_active_config = read_active_config
         self._min_volts: dict[str, float] = {}
@@ -110,13 +106,12 @@ class ClientRegistryNode(Node):
         self.create_subscription(
             Int32, API_SOCKET_COUNT_TOPIC, self._on_socket_count, _LATCHED_QOS
         )
-        if hardware:
-            self.create_subscription(
-                DynamicJointState,
-                DYNAMIC_JOINT_STATES_TOPIC,
-                self._on_dynamic_joint_states,
-                10,
-            )
+        self.create_subscription(
+            DynamicJointState,
+            DYNAMIC_JOINT_STATES_TOPIC,
+            self._on_dynamic_joint_states,
+            10,
+        )
         self.create_service(GetInt, GET_CLIENT_COUNT_SERVICE, self._on_get_client_count)
         self.create_service(ClientControl, CONTROL_SERVICE, self._on_control)
         self.create_service(ControlLock, CONTROL_LOCK_SERVICE, self._on_control_lock)
@@ -207,12 +202,9 @@ class ClientRegistryNode(Node):
         answering = arm_answering(msg)
         volts = extract_voltages(msg)
         with self._state_lock:
-            if answering is not None:
-                self._arm_answering = answering
-            if volts:
-                self._servo_powered = supply_present(volts, self._min_volts)
             reason = blocked_reason(
-                arm_answering=self._arm_answering, servo_powered=self._servo_powered
+                arm_answering=answering,
+                servo_powered=supply_present(volts, self._min_volts),
             )
             reason_changed = reason != self._blocked_reason
             self._blocked_reason = reason
@@ -328,10 +320,7 @@ def main() -> None:  # pragma: no cover
     config_dir = bootstrap.declare_parameter("config_dir", "").value
     bootstrap.destroy_node()
     store = open_store(_resolve_paths(robot_package, config_dir))
-    node = ClientRegistryNode(
-        read_active_config=store.read_active_yaml,
-        hardware=bool(os.environ.get("LUCY_BRIDGE", "").strip()),
-    )
+    node = ClientRegistryNode(read_active_config=store.read_active_yaml)
     try:
         rclpy.spin(node)
     except (KeyboardInterrupt, ExternalShutdownException):

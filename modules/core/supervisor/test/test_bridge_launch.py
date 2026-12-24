@@ -105,3 +105,11 @@ def test_unbuilt_bridge_package_is_reported(started, monkeypatch):
     r.start_bridges(config(tmp_path), "<robot/>")
     assert launched == []
     assert r._logger.at("error") == ["mcu_bridge is not built"]
+
+
+def test_bridges_run_by_lucyd_are_not_started_again(started, monkeypatch):
+    r, launched, tmp_path = started
+    monkeypatch.setenv(bridge_launch.BRIDGES_EXTERNAL_ENV, "1")
+    r.start_bridges(config(tmp_path), "<robot/>")
+    assert launched == []
+    assert r.children == []

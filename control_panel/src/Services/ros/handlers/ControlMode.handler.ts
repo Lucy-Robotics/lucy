@@ -4,8 +4,11 @@
  */
 
 import ROSLIB from 'roslib';
+import { callRosService } from '../callRosService.ts';
 import { RosService } from '../ros.service.ts';
 import { RobotStream } from '../../api/robotStream.ts';
+import { CLIENT_ID } from '../../../Utils/clientIdentity.ts';
+import { robotStreamUrl } from '../rosEndpoint.ts';
 
 const HEARTBEAT_TOPIC = '/lucy/client_heartbeat';
 const ACTIVE_CLIENT_TOPIC = '/lucy/active_client';
@@ -13,9 +16,6 @@ const CONTROL_BLOCKED_TOPIC = '/lucy/control_blocked';
 const GOODBYE_TOPIC = '/lucy/client_goodbye';
 const CONTROL_SERVICE = '/lucy/control';
 const HEARTBEAT_PERIOD_MS = 1000;
-
-// Unique ID for this browser session — stays stable for the page lifetime.
-const CLIENT_ID = `cp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
 type ControllerChangedCallback = (activeClientId: string) => void;
 type ControlRefusedCallback = (reason: string) => void;
@@ -83,7 +83,7 @@ export class ControlModeHandler {
     if (!ros) return;
 
     this.teardown();
-    RobotStream.getInstance().connect();
+    RobotStream.getInstance().connect(robotStreamUrl(RosService.getInstance().currentUrl, window.location));
 
     this.activeTopic = new ROSLIB.Topic({
       ros,
@@ -187,30 +187,32 @@ export class ControlModeHandler {
   }
 
   private callControl(acquire: boolean) {
+    const refuse = (reason: string) => {
+      if (acquire) this.controlRefusedCallbacks.forEach((cb) => cb(reason));
+    };
     const stream = RobotStream.getInstance();
     if (stream.isOpen) {
       void stream.requestControl(acquire).then((reply) => {
-        if (acquire && reply?.refused) this.controlRefusedCallbacks.forEach((cb) => cb(reply.refused));
+        if (!reply) refuse('the connection to Lucy closed before it answered');
+        else if (reply.refused) refuse(reply.refused);
       });
       return;
     }
-    const ros = RosService.getInstance().rosConnection;
-    if (!ros) return;
-    const service = new ROSLIB.Service({
-      ros,
-      name: CONTROL_SERVICE,
-      serviceType: 'lucy_msgs/srv/ClientControl',
-    });
+    if (!RosService.getInstance().rosConnection) {
+      refuse('not connected to Lucy');
+      return;
+    }
     // The resulting controller arrives on ACTIVE_CLIENT_TOPIC.
-    service.callService(
-      new ROSLIB.ServiceRequest({ client_id: CLIENT_ID, acquire }),
-      (response: unknown) => {
-        const { success, message: reason } = response as { success?: boolean; message?: string };
-        if (acquire && success === false) {
-          this.controlRefusedCallbacks.forEach((cb) => cb(reason ?? 'unknown reason'));
-        }
+    callRosService<{ success?: boolean; message?: string }>(
+      CONTROL_SERVICE,
+      'lucy_msgs/srv/ClientControl',
+      { client_id: CLIENT_ID, acquire },
+      { failure: 'the control service failed' },
+    ).then(
+      ({ success, message: reason }) => {
+        if (success === false) refuse(reason || 'unknown reason');
       },
-      () => { },
+      (error: Error) => refuse(error.message),
     );
   }
 

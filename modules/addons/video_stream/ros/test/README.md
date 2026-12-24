@@ -5,7 +5,6 @@ Unit tests for the `camera_ros` package.
 ## Test files
 
 - `test_camera_publisher.py`: `CameraPublisher`
-- `test_camera_stream_controller.py`: `CameraStreamController`
 
 ## Building
 
@@ -42,7 +41,7 @@ Run them in `pixi run shell` so `install/setup.bash` is sourced.
 
 ## Coverage
 
-The tests cover camera detection, fallback device, service-based streaming, client-count callbacks, topic names, and service responses. Hardware is mocked.
+The tests cover camera detection, fallback device, service-based streaming, opening on the first subscriber, topic names, and service responses. Hardware is mocked.
 
 **Recommended:** run via `colcon test` so the ROS 2 environment is set up:
 

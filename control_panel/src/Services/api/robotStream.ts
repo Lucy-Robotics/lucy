@@ -4,15 +4,15 @@
  */
 
 import { decodeJointFrame, encodeJointFrame } from './jointFrame.ts';
+import { withClientId } from '../../Utils/clientIdentity.ts';
 
 export type ControlReply = { active_client: string; refused: string };
 type ServerText = { client_id?: unknown; active_client?: unknown; refused?: unknown };
 
-const JOINTS_URL = '/api/robot/joints';
-
 export class RobotStream {
     private static instance: RobotStream | null = null;
     private socket: WebSocket | null = null;
+    private url = '';
     private pendingReplies: ((reply: ControlReply | null) => void)[] = [];
     private jointOrder: string[] = [];
     private loadingJointOrder = false;
@@ -33,12 +33,24 @@ export class RobotStream {
         return this._clientId !== '' && this.socket?.readyState === WebSocket.OPEN;
     }
 
-    connect(url = streamUrl()) {
-        if (this.socket) return;
-        const socket = new WebSocket(url);
+    get basePath(): string {
+        return new URL(this.url).pathname.replace(/\/robot\/stream$/, '');
+    }
+
+    connect(url: string) {
+        if (this.socket && this.url === url) return;
+        const previous = this.socket;
+        this.reset();
+        previous?.close();
+        this.url = url;
+        const socket = new WebSocket(withClientId(url));
         socket.binaryType = 'arraybuffer';
-        socket.onmessage = (event: MessageEvent) => this.receive(event.data);
-        socket.onclose = () => this.reset();
+        socket.onmessage = (event: MessageEvent) => {
+            if (this.socket === socket) this.receive(event.data);
+        };
+        socket.onclose = () => {
+            if (this.socket === socket) this.reset();
+        };
         this.socket = socket;
     }
 
@@ -91,18 +103,22 @@ export class RobotStream {
     private async loadJointOrder() {
         if (this.loadingJointOrder) return;
         this.loadingJointOrder = true;
+        const socket = this.socket;
+        let order: string[] | null = null;
         try {
-            const response = await fetch(JOINTS_URL);
-            if (response.ok) this.jointOrder = (await response.json()) as string[];
+            const response = await fetch(`${this.basePath}/robot/joints`);
+            if (response.ok) order = (await response.json()) as string[];
         } catch {
-            this.jointOrder = [];
-        } finally {
-            this.loadingJointOrder = false;
+            order = [];
         }
+        if (this.socket !== socket) return;
+        if (order) this.jointOrder = order;
+        this.loadingJointOrder = false;
     }
 
     private reset() {
         this.socket = null;
+        this.loadingJointOrder = false;
         this._clientId = '';
         this.jointOrder = [];
         this.latestPositions.clear();
@@ -113,9 +129,4 @@ export class RobotStream {
         RobotStream.instance?.socket?.close();
         RobotStream.instance = null;
     }
-}
-
-function streamUrl(): string {
-    const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
-    return `${scheme}://${window.location.host}/api/robot/stream`;
 }

@@ -30,11 +30,11 @@ from launch.actions import TimerAction
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+from lucy_config_generator.controller_names import controllers_to_spawn
 from lucy_config_generator.data_dir import resolve_config_dir
 from lucy_config_generator.definition import generation_source
 from lucy_config_generator.ensure import ensure_generated
 from lucy_config_generator.generated_files import GeneratedFiles
-from lucy_control_supervisor.controllers_spawn import controllers_to_spawn
 from lucy_gazebo.cameras import camera_compressor
 from lucy_gazebo.cameras import sim_camera_topics
 from lucy_gazebo.environment import gpu_env_actions

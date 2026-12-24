@@ -30,10 +30,6 @@ const clickMenuItem = async (label: string) => {
     await act(async () => (item as HTMLElement).click());
 };
 
-const clickButton = (text: string) => act(async () => {
-    [...document.querySelectorAll('button')].find((button) => button.textContent?.includes(text))!.click();
-});
-
 test('the switcher is free while nobody controls and locks while another client does', async () => {
     const { ros, page, switcher } = await renderRunningControlPage();
     assert.equal(switcher()!.disabled, false);
@@ -47,14 +43,37 @@ test('the switcher is free while nobody controls and locks while another client 
     await ros.setConnection('disconnected');
 });
 
-test('confirming a robot asks the backend for it and shows the starting page', async () => {
+test('picking a robot asks the backend for it and shows the starting page', async () => {
     const { ros, page, switcher } = await renderRunningControlPage();
     await act(async () => switcher()!.click());
     await clickMenuItem('Marty');
-    await clickButton('Switch to Marty');
 
     assert.deepEqual(ros.published('/lucy/select_robot'), ['marty_urdf']);
     assert.match(page.container.textContent!, /LUCY IS STARTING…/);
+    await page.unmount();
+    await ros.setConnection('disconnected');
+});
+
+test('picking hardware switches at once', async () => {
+    const { ros, page } = await renderRunningControlPage();
+    await ros.receive('/lucy/stack_status', { ...RUNNING, backend: 'emulator', backends: ['emulator', 'hardware'] });
+    const backendButton = () => page.container.querySelector<HTMLButtonElement>('[aria-label="Backend: Emulator"]');
+    await waitFor(() => !!backendButton());
+    await act(async () => backendButton()!.click());
+    await clickMenuItem('Hardware');
+    assert.deepEqual(ros.published('/lucy/select_backend'), ['hardware']);
+    await page.unmount();
+    await ros.setConnection('disconnected');
+});
+
+test('the Addons button at the bottom of the rail shows once the module list is known and opens the window', async () => {
+    const { ros, page } = await renderRunningControlPage();
+    const addons = () => page.container.querySelector<HTMLButtonElement>('.command-rail [aria-label="Manage addons"]');
+    assert.equal(addons(), null);
+    await ros.receive('/lucy/modules', JSON.stringify({ modules: [{ id: 'poses', module_type: 'addon', description: '' }], installed: ['core'] }));
+    await waitFor(() => !!addons());
+    await act(async () => addons()!.click());
+    assert.match(document.body.textContent!, /MANAGE ADDONS/);
     await page.unmount();
     await ros.setConnection('disconnected');
 });

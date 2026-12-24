@@ -77,9 +77,7 @@ def select_robot(robot: str) -> bool:
             if re.search(rf"\[x\] {label}(?: \[|$)", lines[row]):
                 return False
             tmux("send-keys", "-t", f"{SESSION}:Lucy", "Space")
-            time.sleep(0.5)
-            tmux("send-keys", "-t", f"{SESSION}:Lucy", "Enter")
-            log(f"TUI: selected {robot_label(robot)} and applied")
+            log(f"TUI: selected {robot_label(robot)}, applied at once")
             return True
         tmux("send-keys", "-t", f"{SESSION}:Lucy", "Down" if row > cursor else "Up")
         time.sleep(0.3)

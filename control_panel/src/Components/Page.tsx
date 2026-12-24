@@ -88,7 +88,7 @@ export const Page: React.FC<PageProps> = ({
               width: '100%',
               minHeight: 32,
             }}>
-              {title && (
+              {title && screens.md && (
                 <div style={{ flexShrink: 0, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: isMobile ? 4 : 4.5 }}>
                   <img
                     src="/logo.png"

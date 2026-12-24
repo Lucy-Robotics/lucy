@@ -13,14 +13,18 @@ import { forgetRobotModel } from './useRobotModel';
 
 const ROBOTS_TOPIC = '/lucy/robots';
 const SELECT_ROBOT_TOPIC = '/lucy/select_robot';
+const SELECT_BACKEND_TOPIC = '/lucy/select_backend';
 const SWITCH_TIMEOUT_MS = 180_000;
 const RECONNECT_INTERVAL_MS = 2_000;
 
 export function useRobotSelection(isConnected: boolean, stackStatus: StackStatus | null) {
     const [robots, setRobots] = useState<RobotList | null>(null);
     const [switchingTo, setSwitchingTo] = useState<string | null>(null);
+    const [switchingBackend, setSwitchingBackend] = useState<string | null>(null);
+    const switching = switchingTo !== null || switchingBackend !== null;
     const [switchTimedOut, setSwitchTimedOut] = useState<boolean>(false);
     const selectTopicRef = useRef<ROSLIB.Topic | null>(null);
+    const selectBackendTopicRef = useRef<ROSLIB.Topic | null>(null);
 
     useEffect(() => {
         if (!isConnected) {
@@ -32,8 +36,11 @@ export function useRobotSelection(isConnected: boolean, stackStatus: StackStatus
 
         const robotsTopic = new ROSLIB.Topic({ ros, name: ROBOTS_TOPIC, messageType: 'std_msgs/msg/String' });
         const selectTopic = new ROSLIB.Topic({ ros, name: SELECT_ROBOT_TOPIC, messageType: 'std_msgs/msg/String' });
+        const selectBackendTopic = new ROSLIB.Topic({ ros, name: SELECT_BACKEND_TOPIC, messageType: 'std_msgs/msg/String' });
         selectTopic.advertise();
+        selectBackendTopic.advertise();
         selectTopicRef.current = selectTopic;
+        selectBackendTopicRef.current = selectBackendTopic;
 
         let last: unknown;
         robotsTopic.subscribe((msg: ROSLIB.Message) => {
@@ -46,28 +53,31 @@ export function useRobotSelection(isConnected: boolean, stackStatus: StackStatus
         return () => {
             robotsTopic.unsubscribe();
             selectTopic.unadvertise();
+            selectBackendTopic.unadvertise();
             selectTopicRef.current = null;
+            selectBackendTopicRef.current = null;
         };
     }, [isConnected]);
 
     useEffect(() => {
         if (stackStatus?.ready && stackStatus.robot === switchingTo) setSwitchingTo(null);
-    }, [stackStatus, switchingTo]);
+        if (stackStatus?.ready && stackStatus.backend === switchingBackend) setSwitchingBackend(null);
+    }, [stackStatus, switchingTo, switchingBackend]);
 
     useEffect(() => {
-        if (!switchingTo) return;
+        if (!switching) return;
         const timer = setTimeout(() => setSwitchTimedOut(true), SWITCH_TIMEOUT_MS);
         return () => clearTimeout(timer);
-    }, [switchingTo]);
+    }, [switching]);
 
     useEffect(() => {
-        if (!switchingTo || isConnected) return;
+        if (!switching || isConnected) return;
         const service = RosService.getInstance();
         const timer = setInterval(() => {
-            if (service.connectionStatus === 'disconnected') service.connect(service.currentUrl).catch(() => undefined);
+            if (service.connectionStatus === 'disconnected') service.connect(service.currentUrl, { persist: false }).catch(() => undefined);
         }, RECONNECT_INTERVAL_MS);
         return () => clearInterval(timer);
-    }, [switchingTo, isConnected]);
+    }, [switching, isConnected]);
 
     const selectRobot = useCallback((robotPackage: string) => {
         if (!selectTopicRef.current) return;
@@ -77,7 +87,17 @@ export function useRobotSelection(isConnected: boolean, stackStatus: StackStatus
         setSwitchingTo(robotPackage);
     }, []);
 
-    const dismissSwitch = useCallback(() => setSwitchingTo(null), []);
+    const selectBackend = useCallback((backend: string) => {
+        if (!selectBackendTopicRef.current) return;
+        selectBackendTopicRef.current.publish(new ROSLIB.Message({ data: backend }));
+        setSwitchTimedOut(false);
+        setSwitchingBackend(backend);
+    }, []);
 
-    return { robots, switchingTo, switchTimedOut, selectRobot, dismissSwitch };
+    const dismissSwitch = useCallback(() => {
+        setSwitchingTo(null);
+        setSwitchingBackend(null);
+    }, []);
+
+    return { robots, switchingTo, switchingBackend, switchTimedOut, selectRobot, selectBackend, dismissSwitch };
 }

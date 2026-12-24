@@ -1,0 +1,24 @@
+summary = "Autonomous driving for car-like robots: SLAM and Nav2."
+
+requires = ["teleop_gamepad"]
+
+[pixi.dependencies]
+ros-jazzy-nav2-bringup = "*"
+ros-jazzy-nav2-smac-planner = "*"
+ros-jazzy-nav2-regulated-pure-pursuit-controller = "*"
+ros-jazzy-slam-toolbox = "*"
+
+[units."nav@"]
+type = "service"
+description = "SLAM and Nav2 for one robot instance"
+exec = ["ros2", "launch", "lucy_navigation", "navigation.launch.py"]
+env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json" }
+requires = ["core.zenohd@%i"]
+after = ["core.zenohd@%i", "core.rsp@%i"]
+restart = "on-failure"
+restart_sec = 2
+tags = ["tools"]
+
+[units."nav@".arg]
+kind = "module"
+module_type = "robot"

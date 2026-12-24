@@ -65,14 +65,20 @@ goal 10 s to be accepted. `/rosapi/nodes` and `/rosapi/publishers` come from the
 The panel dials `/api/ros` of its own origin.
 
 A stream is for the hot paths: its kind names the binary transport that carries it, such as `joints` for `WS /robot/stream`.
+`WS /stream/video?topic=<name>` serves a declared `video` stream: each binary message is the `CompressedImage` `data`
+as is. The client answers each frame with an empty text message: at most 2 frames wait for that answer, so a slow network
+skips to the newest frame instead of queueing old ones. An undeclared topic answers 404.
 
 ## Control
 
 Each WebSocket is a client of `client_registry_node`: the API sends its heartbeat and, when the socket closes, its goodbye.
 
-1. The server's first message names the client: `{"client_id": "lucy_api_1"}`.
+1. The server's first message names the client: `{"client_id": "lucy_api_1"}`, or the name it gave in `?client_id=`. A name is public and proves nothing: control keeps cooperating clients apart, it does not authenticate them.
+   A client that also publishes `control = true` topics on `WS /ros` must give the same name on both sockets.
 2. The text message `acquire` (or `release`) goes through `/lucy/control`; the reply is
    `{"active_client": "...", "refused": "<reason, empty when granted>"}`.
+   Before asking for control, `lucy_api` sends the measured pose to the controllers so the robot holds still,
+   and refuses control while that pose is unknown.
 3. Targets reach ROS only from the active client. The others are dropped, as are frames holding NaN or infinity.
 
 Targets go to every active `JointTrajectoryController` listed by `/controller_manager/list_controllers`, one `JointTrajectory` point each.
@@ -125,6 +131,16 @@ running on their own ports):
 
 The bridge halves the joint state latency and cuts the image latency by four, with a much shorter tail. Both still
 send JSON: the `joints` and `video` streams stay the hot paths.
+
+The same 60 KB JPEG at 30 Hz through lucy_api's two paths, release build, two runs
+(`cargo run --release --features ros --example video_bench`, MacBook, 2026-12-18):
+
+| Path | p50 ms | p99 ms | Bytes per frame |
+|---|---|---|---|
+| `WS /ros`, base64 JSON | 0.50 | 0.65 to 0.68 | 80 128 |
+| `WS /stream/video`, binary | 0.22 to 0.23 | 0.35 to 0.81 | 60 000 |
+
+A browser also skips the base64 decode the viewer ran on every frame.
 
 ## Transport per data kind
 

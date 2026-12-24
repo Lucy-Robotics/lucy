@@ -11,8 +11,8 @@ from pathlib import Path
 import time
 
 from ament_index_python.packages import get_package_share_directory
-from lucy_calibration.store import ConfigStore
 from lucy_config_generator.data_dir import resolve_config_dir
+from lucy_config_store.store import ConfigStore
 from lucy_teleop.follower_guard import firmware_arms
 from lucy_teleop.follower_guard import SettledLeader
 from lucy_teleop.leader_arm import actuator_mappings
@@ -45,6 +45,10 @@ VOLATILE = QoSProfile(depth=1)
 LATCHED = QoSProfile(depth=1, durability=QoSDurabilityPolicy.TRANSIENT_LOCAL)
 
 
+class NoLeaderProfile(Exception):
+    pass
+
+
 class LeaderTeleop(Node):
     def __init__(self) -> None:
         super().__init__("lucy_teleop_leader")
@@ -55,6 +59,10 @@ class LeaderTeleop(Node):
             Path(get_package_share_directory(robot))
             / "config/hardware/calibration_profile.yaml"
         )
+        if not profile_path.is_file():
+            raise NoLeaderProfile(
+                f"{robot} has no leader arm profile, leader stays off"
+            )
         profile = yaml.safe_load(profile_path.read_text(encoding="utf-8"))
         self._joints = {int(j["id"]): str(j["name"]) for j in profile["joints"]}
         self._gripper = {
@@ -270,7 +278,12 @@ class LeaderTeleop(Node):
 
 def main() -> None:
     rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
-    node = LeaderTeleop()
+    try:
+        node = LeaderTeleop()
+    except NoLeaderProfile as off:
+        print(off)
+        rclpy.try_shutdown()
+        return
     try:
         rclpy.spin(node)
     except KeyboardInterrupt:

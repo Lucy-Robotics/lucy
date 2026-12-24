@@ -11,9 +11,10 @@ The generated ``inmoov_ros2_control.xacro`` is consumed by different
 * ``gz_ros2_control/GazeboSimSystem`` (Gazebo) - receives the same ``min``/``max``
   params but stock upstream does **not** clamp in ``write()`` (we do not patch
   ``gz_ros2_control`` in this workspace).
-* ``lucy_ros2_control/LucySystemHardware`` with ``publish_actuators=false``
-  (RViz / mock) - clamps ``hw_commands_`` to ``min``/``max``.
-* ``lucy_ros2_control/LucySystemHardware`` with a micro-ROS publisher (real).
+* ``lucy_emulator_control/EmulatorSystem`` (emulator) - reports the command
+  clamped to ``min``/``max`` as the joint position.
+* ``lucy_ros2_control_hardware/LucySystemHardware`` (real) - clamps ``hw_commands_`` to
+  ``min``/``max``.
 
 These tests assert that ``min``/``max`` are emitted for every actuated joint,
 match the URDF ``<limit>``, and sit **outside** any ``<xacro:if>`` so real and
@@ -143,8 +144,8 @@ def test_position_limits_apply_to_every_plugin_path():
     """
     Property: ``min``/``max`` are not gated on ``use_gazebo_sim`` / ``use_mock_hardware``.
 
-    All three runtime plugins (GazeboSimSystem, LucySystemHardware-mock,
-    LucySystemHardware-real) read the same ``<command_interface>`` block, so
+    All three runtime plugins (GazeboSimSystem, EmulatorSystem,
+    LucySystemHardware) read the same ``<command_interface>`` block, so
     the limit params must sit outside every ``xacro:if`` / ``xacro:unless``.
     """
     xacro = _render_ros2_control(simulation_only=False)
@@ -188,17 +189,3 @@ def test_position_limits_identical_between_simulation_and_hardware_modes():
     assert collect(xacro_hw) == collect(
         xacro_sim
     ), "URDF limits must match across simulation_only and hardware modes"
-
-
-def test_lucy_plugin_used_for_both_real_and_mock_hardware():
-    """Real and mock both use ``LucySystemHardware`` for shared URDF clamping."""
-    xacro = _render_ros2_control(simulation_only=False)
-    hw_plugin = "lucy_ros2_control/LucySystemHardware"
-    assert hw_plugin in xacro
-    assert "mock_components/GenericSystem" not in xacro
-
-    # ``publish_actuators`` is the toggle used to suppress the micro-ROS
-    # actuator publisher in mock mode while keeping the same plugin (and the
-    # same URDF clamping) on both paths.
-    assert '<param name="publish_actuators">false</param>' in xacro
-    assert '<param name="publisher_topic">' in xacro

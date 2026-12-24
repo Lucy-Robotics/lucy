@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """The `lucy` command: the Control Center, updates and the modules of this clone.
 
-    lucy                    Control Center (Lucy.py)
-    lucy add <module>       pick modules, then install and build what they need
-    lucy remove <module>    unpick modules, then remove what nothing needs any more
+    lucy                    launch screen (Lucy.py), opens the control panel once ready
+                            (lucy --no-open skips that, as LUCY_NO_OPEN=1 in .env does)
+    lucy add <module>       pick modules, install and build them, then restart Lucy on the added robot or backend
+                            (add --plain to install/update/add/remove for plain line-by-line output)
+    lucy remove <module>    unpick modules, remove what nothing needs any more, then restart a running Lucy
     lucy install            install and build this clone's selection (also repairs it)
     lucy update             git pull, then lucy install
-    lucy list               list the modules: picked, required by a pick, or not installed
+    lucy build              rebuild what changed (install.py build-only)
+    lucy list [type]        list the modules, or one type: lucy list robots
     lucy doctor             ROS 2 and workspace checks (pixi run doctor)
 
 install.py puts a `lucy` launcher for this clone on PATH; Lucy.exe runs the same commands.
@@ -16,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -28,18 +32,24 @@ INSTALL_ENV = {"LUCY_PIXI_AUTO_UPGRADE": "1"}
 
 def run(command: list[str], extra_env: dict | None = None) -> int:
     sys.stdout.flush()
+    # pixi's installer only adds its folder to the PATH of new interactive shells.
+    path = os.pathsep.join([str(Path.home() / ".pixi" / "bin"), os.environ.get("PATH", "")])
     try:
-        return subprocess.call(command, cwd=ROOT, env={**os.environ, **(extra_env or {})})
+        return subprocess.call(command, cwd=ROOT, env={**os.environ, "PATH": path, **(extra_env or {})})
     except FileNotFoundError:
         print(f"lucy: {command[0]} not found", file=sys.stderr)
         return 127
+
+
+def plain_flag(plain: bool) -> list[str]:
+    return ["--plain"] if plain else []
 
 
 def install_py(*args: str) -> int:
     return run([sys.executable, str(ROOT / "install.py"), *args], INSTALL_ENV)
 
 
-def change_modules(add: list[str], remove: list[str]) -> int:
+def change_modules(add: list[str], remove: list[str], plain: bool = False) -> int:
     """Pick `add`, unpick `remove`, print what that installs and removes, then install."""
     if "core" in remove:
         print("lucy: core is always installed", file=sys.stderr)
@@ -56,19 +66,63 @@ def change_modules(add: list[str], remove: list[str]) -> int:
         print(f"lucy: cannot remove {', '.join(kept)}: needed by {', '.join(needed_by) or 'Lucy'}",
               file=sys.stderr)
         return 2
+    if set(wanted) == set(current):
+        if set(new_picks) != set(picks):
+            module_selection.save(ROOT, new_picks, cat)
+        names = add or remove
+        state = "already installed" if add else "not installed"
+        print(f"{', '.join(names)} {'is' if len(names) == 1 else 'are'} {state}, nothing to do."
+              + (" lucy install builds everything again." if add else ""))
+        return 0
     for sign, ids in (("+", [m for m in wanted if m not in current]), ("-", [m for m in current if m not in wanted])):
         if ids:
             print(f"  {sign} {', '.join(ids)}")
-    return install_py("--modules", ",".join(new_picks))
+    rc = install_py("--modules", ",".join(new_picks), *plain_flag(plain))
+    if rc == 0 and add:
+        request_switch(add)
+    if rc == 0 and restart_running_lucy():
+        print(f"Restarting the running Lucy to {'load' if add else 'drop'} {', '.join(add or remove)}.")
+    return rc
 
 
-def list_modules() -> int:
+def request_switch(modules: list[str]) -> None:
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from launcher.added_modules import request_switch as write_request
+
+    write_request(modules)
+
+
+def restart_running_lucy() -> bool:
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from launcher.instance import clone_launcher_running
+    from launcher.robot_switch import request_restart
+
+    if not clone_launcher_running():
+        return False
+    request_restart()
+    return True
+
+
+def module_types() -> list[str]:
+    return list(dict.fromkeys(f"{m['module_type']}s" for m in module_selection.catalog(ROOT)["modules"]))
+
+
+def one_line(text: str) -> str:
+    width = shutil.get_terminal_size().columns
+    return text if len(text) <= width else text[: width - 1] + "…"
+
+
+def list_modules(kind: str = "all") -> int:
     cat = module_selection.catalog(ROOT)
     picks = set(module_selection.picked(ROOT, cat))
     installed = set(module_selection.selected(ROOT, cat))
     for m in cat["modules"]:
+        if kind != "all" and f"{m['module_type']}s" != kind:
+            continue
         mark = "x" if m["id"] in picks else "+" if m["id"] in installed else " "
-        print(f"[{mark}] {m['id']:<16} {m['module_type']:<8} {m['description']}")
+        print(one_line(f"[{mark}] {m['id']:<16} {m['module_type']:<8} {m['description']}"))
     print(f"\n[x] picked  [+] required by a pick\nPixi environment: {module_selection.environment(installed, cat)}")
     return 0
 
@@ -78,29 +132,70 @@ def doctor() -> int:
     return run(["pixi", "run", "-e", env, "doctor"])
 
 
-def update() -> int:
+def update(plain: bool = False) -> int:
     if (ROOT / ".git").exists():
         rc = run(["git", "pull", "--ff-only"])
         if rc != 0:
             return rc
-    return install_py()
+    return install_py(*plain_flag(plain))
+
+
+def build_parser() -> tuple[argparse.ArgumentParser, dict]:
+    parser = argparse.ArgumentParser(prog="lucy", description="Lucy robot workspace. Without a command, opens the launch screen.")
+    parser.add_argument("--no-open", action="store_true",
+                        help="launch screen without opening the control panel in the browser (or LUCY_NO_OPEN=1)")
+    sub = parser.add_subparsers(dest="command")
+    plain_help = "print every line of output instead of the live progress display"
+    for name, verb in (("add", "pick"), ("remove", "unpick")):
+        p = sub.add_parser(name, help=f"{verb} modules (see `lucy list`), install, then restart a running Lucy")
+        p.add_argument("modules", nargs="+", metavar="module")
+        p.add_argument("--plain", action="store_true", help=plain_help)
+    for name, text in (("install", "install and build this clone's selection"), ("update", "git pull, then install"),
+                       ("build", "rebuild what changed")):
+        sub.add_parser(name, help=text).add_argument("--plain", action="store_true", help=plain_help)
+    kinds = [*module_types(), "all"]
+
+    def kind(value: str) -> str:
+        plural = value if value == "all" or value.endswith("s") else f"{value}s"
+        if plural not in kinds:
+            raise argparse.ArgumentTypeError(f"unknown {value!r}, choose from {', '.join(kinds)}")
+        return plural
+
+    p = sub.add_parser("list", help="list the modules, or one type: lucy list robots",
+                       description="List the modules, or only one type of them.", epilog="example: lucy list robots")
+    p.add_argument("type", nargs="?", default="all", type=kind,
+                   help=f"the type of module to list: {', '.join(kinds)} (default: all)")
+    sub.add_parser("doctor", help="check ROS 2 and the workspace")
+    return parser, sub.choices
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog="lucy", description="Lucy robot workspace. Without a command, opens the Control Center.")
-    sub = parser.add_subparsers(dest="command")
-    for name, verb in (("add", "pick"), ("remove", "unpick")):
-        p = sub.add_parser(name, help=f"{verb} modules (see `lucy list`), then install")
-        p.add_argument("modules", nargs="+", metavar="module")
-    sub.add_parser("install", help="install and build this clone's selection")
-    sub.add_parser("update", help="git pull, then install")
-    sub.add_parser("list", help="list the modules")
-    sub.add_parser("doctor", help="check ROS 2 and the workspace")
-    return parser.parse_args(argv)
+    return build_parser()[0].parse_args(argv)
+
+
+def complete(words: list[str]) -> list[str]:
+    if not words:
+        return list(build_parser()[1])
+    cat = module_selection.catalog(ROOT)
+    if words[0] == "add":
+        installed = set(module_selection.selected(ROOT, cat))
+        return [m for m in module_selection.module_ids(cat) if m not in installed and m not in words]
+    if words[0] == "remove":
+        return [m for m in module_selection.picked(ROOT, cat) if m != "core" and m not in words]
+    if words[0] == "list" and len(words) == 1:
+        return [*module_types(), "all"]
+    return []
 
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["__complete"]:
+        try:
+            for candidate in complete(argv[1:]):
+                print(candidate)
+        except (OSError, ValueError):
+            pass
+        return 0
     if not argv or argv[0].startswith("-") and argv[0] not in ("-h", "--help"):
         return run([sys.executable, str(ROOT / "Lucy.py"), *argv])
     args = parse_args(argv)
@@ -113,15 +208,17 @@ def main(argv: list[str] | None = None) -> int:
 
 def command(args: argparse.Namespace) -> int:
     if args.command == "add":
-        return change_modules(args.modules, [])
+        return change_modules(args.modules, [], args.plain)
     if args.command == "remove":
-        return change_modules([], args.modules)
+        return change_modules([], args.modules, args.plain)
     if args.command == "install":
-        return install_py()
+        return install_py(*plain_flag(args.plain))
     if args.command == "update":
-        return update()
+        return update(args.plain)
+    if args.command == "build":
+        return install_py("build-only", *plain_flag(args.plain))
     if args.command == "list":
-        return list_modules()
+        return list_modules(args.type)
     return doctor()
 
 

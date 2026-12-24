@@ -1,42 +1,16 @@
-"""torque_enable forward controllers are spawned on real hardware only."""
+"""Torque command helpers and the bridges the supervisor starts."""
 
 from pathlib import Path
 import time
 
-from lucy_control_supervisor.controllers_spawn import controllers_to_spawn
 from lucy_control_supervisor.controllers_spawn import torque_command_values
-from lucy_control_supervisor.controllers_spawn import torque_enable_controllers
 from lucy_control_supervisor.controllers_spawn import torque_publishers_matched
 from lucy_control_supervisor.controllers_spawn import wait_for_torque_match
 import pytest
-import yaml
 
 _PKG = Path(__file__).resolve().parents[1] / "lucy_control_supervisor"
 SRC = (_PKG / "startup_steps.py").read_text(encoding="utf-8")
 SPAWN_SRC = (_PKG / "controllers_spawn.py").read_text(encoding="utf-8")
-
-_FIXTURE = """
-controller_manager:
-  ros__parameters:
-    update_rate: 100
-    joint_state_broadcaster:
-      type: joint_state_broadcaster/JointStateBroadcaster
-    so_arm_controller:
-      type: joint_trajectory_controller/JointTrajectoryController
-    so_arm_torque_enable_controller:
-      type: forward_command_controller/ForwardCommandController
-joint_state_broadcaster:
-  ros__parameters: {}
-so_arm_controller:
-  ros__parameters:
-    joints: [Rotation, Pitch]
-    command_interfaces: [position]
-    state_interfaces: [position]
-so_arm_torque_enable_controller:
-  ros__parameters:
-    joints: [Rotation, Pitch, Elbow, Wrist_Pitch, Wrist_Roll, Jaw]
-    interface_name: torque_enable
-"""
 
 
 class _FakePub:
@@ -51,16 +25,6 @@ class _FakePub:
         self.published.append(list(msg.data))
 
 
-def _write(tmp_path: Path) -> Path:
-    path = tmp_path / "controllers.yaml"
-    path.write_text(_FIXTURE, encoding="utf-8")
-    loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
-    assert loaded["so_arm_torque_enable_controller"]["ros__parameters"][
-        "interface_name"
-    ] == ("torque_enable")
-    return path
-
-
 def _wait_for(predicate, timeout_s, poll_s=0.01):
     deadline = time.time() + timeout_s
     while time.time() < deadline:
@@ -68,24 +32,6 @@ def _wait_for(predicate, timeout_s, poll_s=0.01):
             return True
         time.sleep(poll_s)
     return predicate()
-
-
-def test_gazebo_spawn_skips_torque_enable(tmp_path: Path):
-    path = _write(tmp_path)
-    assert controllers_to_spawn(path) == [
-        "joint_state_broadcaster",
-        "so_arm_controller",
-    ]
-
-
-def test_real_spawn_includes_torque_enable(tmp_path: Path):
-    path = _write(tmp_path)
-    assert controllers_to_spawn(path, include_torque_enable=True) == [
-        "joint_state_broadcaster",
-        "so_arm_controller",
-        "so_arm_torque_enable_controller",
-    ]
-    assert torque_enable_controllers(path) == [("so_arm_torque_enable_controller", 6)]
 
 
 def test_torque_command_is_one_value_per_joint():
@@ -162,7 +108,8 @@ def test_ros2_control_nodes_reads_the_hardware_blocks():
     urdf = (
         '<robot name="r">'
         '<ros2_control name="left" type="system"><hardware>'
-        '<plugin>lucy_ros2_control/LucySystem</plugin><param name="node_name">left</param>'
+        "<plugin>lucy_ros2_control_hardware/LucySystem</plugin>"
+        '<param name="node_name">left</param>'
         "</hardware></ros2_control>"
         '<ros2_control name="mock" type="system"><hardware><plugin>mock</plugin></hardware>'
         "</ros2_control>"

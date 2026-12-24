@@ -28,7 +28,10 @@ function(lucy_cargo_firmware)
       "RUSTUP_HOME=$ENV{CONDA_PREFIX}/rustup")
   endif()
 
-  find_program(CARGO_EXECUTABLE cargo HINTS ${hints})
+  if(hints)
+    find_program(CARGO_EXECUTABLE cargo PATHS ${hints} NO_DEFAULT_PATH)
+  endif()
+  find_program(CARGO_EXECUTABLE cargo)
   if(NOT CARGO_EXECUTABLE)
     message(WARNING "${PROJECT_NAME} not built: cargo not found. "
       "Run 'pixi run firmware-setup', then rebuild.")

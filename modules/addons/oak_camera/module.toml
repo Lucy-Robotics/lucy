@@ -1,0 +1,21 @@
+summary = "Luxonis OAK-D camera, with a colour depth view."
+
+requires = ["video_stream"]
+
+[pixi.target.linux.dependencies]
+ros-jazzy-depthai-ros-driver = ">=2.12.2,<3"
+
+[units."camera@"]
+type = "service"
+description = "OAK-D camera, with the robot's parameters when it has some"
+exec = ["ros2", "launch", "lucy_oak_camera", "oak.launch.py", "robot_package:=%a"]
+env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json" }
+requires = ["core.zenohd@%i"]
+after = ["core.zenohd@%i", "core.rsp@%i"]
+restart = "on-failure"
+restart_sec = 2
+tags = ["tools"]
+
+[units."camera@".arg]
+kind = "module"
+module_type = "robot"

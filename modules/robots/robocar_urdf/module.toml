@@ -1,0 +1,37 @@
+summary = "Traxxas Slash 4x4 robocar."
+
+requires = ["teleop_gamepad", "video_stream"]
+
+[when.hardware]
+requires = ["host"]
+
+[[api.topic]]
+name = "/odom"
+type = "nav_msgs/msg/Odometry"
+access = "subscribe"
+
+[[api.topic]]
+name = "/battery"
+type = "sensor_msgs/msg/BatteryState"
+access = "subscribe"
+
+[units."webcam@"]
+type = "service"
+description = "USB webcam of the robocar"
+exec = ["ros2", "launch", "robocar_urdf", "webcam.launch.py"]
+env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json" }
+requires = ["core.zenohd@%i"]
+after = ["core.zenohd@%i"]
+restart = "on-failure"
+restart_sec = 2
+
+[units."robot@"]
+type = "target"
+description = "Real robocar with its cameras"
+requires = ["hardware.robot@%i"]
+wants = ["robocar_urdf.webcam@%i", "?oak_camera.camera@%i"]
+relaunch = false
+
+[units."robot@".arg]
+kind = "module"
+module_type = "robot"

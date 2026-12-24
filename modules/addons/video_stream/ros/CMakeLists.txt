@@ -27,7 +27,11 @@ endif()
 # Install Python scripts
 install(PROGRAMS
   scripts/camera_publisher.py
-  scripts/camera_stream_controller.py
+  DESTINATION lib/${PROJECT_NAME}
+)
+
+install(FILES
+  scripts/v4l2_frame_sizes.py
   DESTINATION lib/${PROJECT_NAME}
 )
 
@@ -79,7 +83,7 @@ if(BUILD_TESTING)
     APPEND_ENV PYTHONPATH="${CMAKE_CURRENT_SOURCE_DIR}/scripts:${CMAKE_CURRENT_SOURCE_DIR}"
   )
 
-  ament_add_pytest_test(test_camera_stream_controller test/test_camera_stream_controller.py
+  ament_add_pytest_test(test_v4l2_frame_sizes test/test_v4l2_frame_sizes.py
     TIMEOUT 60
     PYTHON_EXECUTABLE "${PYTHON3_EXECUTABLE}"
     APPEND_ENV PYTHONPATH="${CMAKE_CURRENT_SOURCE_DIR}/scripts:${CMAKE_CURRENT_SOURCE_DIR}"

@@ -3,7 +3,7 @@
     {
       "id": "core",
       "name": "core",
-      "description": "The essential ROS 2 Jazzy packages of Lucy. Each folder is one ament package; the package names keep their `lucy_` prefix.",
+      "description": "Launch, API, robot selection and calibration of Lucy.",
       "module_type": "core",
       "requires": [],
       "when": {},
@@ -14,9 +14,9 @@
         "lucy_calibration",
         "lucy_config_generator",
         "lucy_config_pipeline",
+        "lucy_config_store",
         "lucy_control_supervisor",
-        "lucy_msgs",
-        "lucy_ros2_control"
+        "lucy_msgs"
       ],
       "panel": false,
       "pixi_feature": true,
@@ -29,10 +29,6 @@
           }
         ],
         "service": [
-          {
-            "name": "/lucy/control",
-            "type": "lucy_msgs/srv/ClientControl"
-          },
           {
             "name": "/lucy/get_client_count",
             "type": "lucy_msgs/srv/GetInt"
@@ -64,6 +60,10 @@
           {
             "name": "/rosapi/publishers",
             "type": "rosapi_msgs/srv/Publishers"
+          },
+          {
+            "name": "/rosapi/topics_for_type",
+            "type": "rosapi_msgs/srv/TopicsForType"
           }
         ],
         "stream": [
@@ -142,7 +142,25 @@
           },
           {
             "control": false,
+            "name": "/lucy/modules",
+            "type": "std_msgs/msg/String",
+            "access": "subscribe"
+          },
+          {
+            "control": false,
             "name": "/lucy/select_robot",
+            "type": "std_msgs/msg/String",
+            "access": "publish"
+          },
+          {
+            "control": false,
+            "name": "/lucy/select_backend",
+            "type": "std_msgs/msg/String",
+            "access": "publish"
+          },
+          {
+            "control": false,
+            "name": "/lucy/stop",
             "type": "std_msgs/msg/String",
             "access": "publish"
           },
@@ -150,7 +168,7 @@
             "control": false,
             "name": "/lucy/target_pose",
             "type": "sensor_msgs/msg/JointState",
-            "access": "publish"
+            "access": "both"
           },
           {
             "control": false,
@@ -183,12 +201,66 @@
             "access": "publish"
           }
         ]
-      }
+      },
+      "path": "modules/core"
+    },
+    {
+      "id": "lucy",
+      "name": "lucy",
+      "description": "Starts a whole robot, its panel and its backend.",
+      "module_type": "core",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": true,
+      "packages": [],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {},
+      "path": "modules/lucy"
+    },
+    {
+      "id": "control_panel",
+      "name": "control_panel",
+      "description": "Control panel of the robot, in the browser.",
+      "module_type": "panel",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": true,
+      "packages": [],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {},
+      "path": "control_panel"
+    },
+    {
+      "id": "emulator",
+      "name": "emulator",
+      "description": "Robot joints that follow the commands, without hardware.",
+      "module_type": "backend",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": true,
+      "packages": [
+        "lucy_emulator_control"
+      ],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {},
+      "path": "modules/backends/emulator"
     },
     {
       "id": "gazebo",
       "name": "gazebo",
-      "description": "Gazebo backend: the simulation launch shared by the robot packages.",
+      "description": "Physics simulation of the robot.",
       "module_type": "backend",
       "requires": [
         "core"
@@ -207,28 +279,32 @@
           "linux-arm"
         ]
       },
-      "api": {}
+      "api": {},
+      "path": "modules/backends/gazebo"
     },
     {
       "id": "hardware",
       "name": "hardware",
-      "description": "Rust firmware and host bridges for the hardware backend of Lucy (`backend:=hardware`): the host bridges read the `f32` radian commands that `LucySystemHardware` writes to shared memory and drive the servos, directly over USB serial or through a microcontroller board. Architecture: [docs/architecture/firmware.md](docs/architecture/firmware.md).",
+      "description": "Drives the real robot: firmwares and host bridges.",
       "module_type": "backend",
       "requires": [
         "core"
       ],
       "when": {},
       "default": false,
-      "packages": [],
+      "packages": [
+        "lucy_ros2_control_hardware"
+      ],
       "panel": false,
       "pixi_feature": true,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/backends/hardware"
     },
     {
       "id": "arduino_mega",
       "name": "arduino_mega",
-      "description": "One Mega per `i2c_pwm_only` board of the robot hardware YAML. Servos hang off the PCA9685s",
+      "description": "Arduino Mega boards driving PCA9685 PWM servos.",
       "module_type": "firmware",
       "requires": [
         "core",
@@ -243,12 +319,13 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/backends/hardware/firmwares/arduino_mega"
     },
     {
       "id": "host",
       "name": "host",
-      "description": "Host firmware driving Feetech servos over a USB-serial adapter from the ros2_control shared memory.",
+      "description": "Feetech servos on a USB-serial adapter, from the host.",
       "module_type": "firmware",
       "requires": [
         "core",
@@ -263,12 +340,13 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/backends/hardware/firmwares/host"
     },
     {
       "id": "mcu_bridge",
       "name": "mcu_bridge",
-      "description": "Host bridge relaying the ros2_control shared memory to an rp2040 or Arduino Mega board over USB-serial.",
+      "description": "Host link to an rp2040 or Arduino Mega board.",
       "module_type": "firmware",
       "requires": [
         "core",
@@ -283,12 +361,13 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/backends/hardware/firmwares/mcu_bridge"
     },
     {
       "id": "rp2040",
       "name": "rp2040",
-      "description": "Bare-metal rp2040 firmware driving Feetech servos, installed as ELF and UF2 images.",
+      "description": "rp2040 board driving Feetech servos.",
       "module_type": "firmware",
       "requires": [
         "core",
@@ -306,12 +385,13 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/backends/hardware/firmwares/rp2040"
     },
     {
       "id": "feetech",
       "name": "feetech",
-      "description": "Feetech bus servos over a serial channel, with EEPROM homing.",
+      "description": "Feetech bus servos, with EEPROM homing.",
       "module_type": "driver",
       "requires": [
         "core",
@@ -326,12 +406,13 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/backends/hardware/drivers/feetech"
     },
     {
       "id": "pwm",
       "name": "pwm",
-      "description": "The PWM channel a servo driver writes its pulses to.",
+      "description": "The PWM channel servo drivers write to.",
       "module_type": "driver",
       "requires": [
         "core",
@@ -343,7 +424,8 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/backends/hardware/drivers/pwm"
     },
     {
       "id": "pwm-servo",
@@ -361,12 +443,13 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/backends/hardware/drivers/pwm-servo"
     },
     {
       "id": "serial",
       "name": "serial",
-      "description": "The serial channel bus servo drivers read and write through.",
+      "description": "The serial channel bus servo drivers talk through.",
       "module_type": "driver",
       "requires": [
         "core",
@@ -378,12 +461,13 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/backends/hardware/drivers/serial"
     },
     {
       "id": "cli",
       "name": "cli",
-      "description": "CLI package for Lucy",
+      "description": "Command-line tools for Lucy.",
       "module_type": "addon",
       "requires": [
         "core"
@@ -396,12 +480,73 @@
       "panel": false,
       "pixi_feature": true,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/addons/cli"
+    },
+    {
+      "id": "device_camera",
+      "name": "device_camera",
+      "description": "The camera of the device running Lucy, in STREAM.",
+      "module_type": "addon",
+      "requires": [
+        "core",
+        "video_stream"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_device_camera"
+      ],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {},
+      "path": "modules/addons/device_camera"
+    },
+    {
+      "id": "navigation",
+      "name": "navigation",
+      "description": "Autonomous driving for car-like robots: SLAM and Nav2.",
+      "module_type": "addon",
+      "requires": [
+        "core",
+        "teleop_gamepad"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_navigation"
+      ],
+      "panel": false,
+      "pixi_feature": true,
+      "e2e": null,
+      "api": {},
+      "path": "modules/addons/navigation"
+    },
+    {
+      "id": "oak_camera",
+      "name": "oak_camera",
+      "description": "Luxonis OAK-D camera, with a colour depth view.",
+      "module_type": "addon",
+      "requires": [
+        "core",
+        "video_stream"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_oak_camera"
+      ],
+      "panel": false,
+      "pixi_feature": true,
+      "e2e": null,
+      "api": {},
+      "path": "modules/addons/oak_camera"
     },
     {
       "id": "poses",
       "name": "poses",
-      "description": "",
+      "description": "Save robot poses and play them back.",
       "module_type": "addon",
       "requires": [
         "core"
@@ -412,12 +557,13 @@
       "panel": true,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/addons/poses"
     },
     {
       "id": "random",
       "name": "random",
-      "description": "",
+      "description": "Move every joint to a random point of its range.",
       "module_type": "addon",
       "requires": [
         "core"
@@ -428,12 +574,30 @@
       "panel": true,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/addons/random"
+    },
+    {
+      "id": "reset",
+      "name": "reset",
+      "description": "Bring every joint back to its rest position.",
+      "module_type": "addon",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": true,
+      "packages": [],
+      "panel": true,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {},
+      "path": "modules/addons/reset"
     },
     {
       "id": "ros_gui",
       "name": "ros_gui",
-      "description": "The ROS desktop tools: RViz, rqt and the joint-state publisher GUI.",
+      "description": "RViz, rqt and the joint-state publisher GUI.",
       "module_type": "addon",
       "requires": [
         "core"
@@ -444,12 +608,13 @@
       "panel": false,
       "pixi_feature": true,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/addons/ros_gui"
     },
     {
       "id": "sensors",
       "name": "sensors",
-      "description": "",
+      "description": "Graphs of the robot's sensors.",
       "module_type": "addon",
       "requires": [
         "core"
@@ -469,12 +634,63 @@
             "access": "subscribe"
           }
         ]
-      }
+      },
+      "path": "modules/addons/sensors"
+    },
+    {
+      "id": "teleop_gamepad",
+      "name": "teleop_gamepad",
+      "description": "Drive a car-like robot with a gamepad.",
+      "module_type": "addon",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_teleop_gamepad"
+      ],
+      "panel": true,
+      "pixi_feature": true,
+      "e2e": null,
+      "api": {
+        "service": [
+          {
+            "name": "/lucy_teleop_gamepad/set_parameters",
+            "type": "rcl_interfaces/srv/SetParameters"
+          },
+          {
+            "name": "/lucy_teleop_gamepad/set_parameters_atomically",
+            "type": "rcl_interfaces/srv/SetParametersAtomically"
+          }
+        ],
+        "topic": [
+          {
+            "control": false,
+            "name": "/lucy/teleop_gamepad/status",
+            "type": "std_msgs/msg/String",
+            "access": "subscribe"
+          },
+          {
+            "control": false,
+            "name": "/joy",
+            "type": "sensor_msgs/msg/Joy",
+            "access": "subscribe"
+          },
+          {
+            "control": true,
+            "name": "/lucy/teleop_gamepad/panel_joy",
+            "type": "sensor_msgs/msg/Joy",
+            "access": "publish"
+          }
+        ]
+      },
+      "path": "modules/addons/teleop_gamepad"
     },
     {
       "id": "teleop_hand",
       "name": "teleop_hand",
-      "description": "",
+      "description": "Move the arm with your hand, seen by the camera.",
       "module_type": "addon",
       "requires": [
         "core"
@@ -485,12 +701,13 @@
       "panel": true,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/addons/teleop_hand"
     },
     {
       "id": "teleop_leader",
       "name": "teleop_leader",
-      "description": "Leader-arm teleoperation: the robot follows a SO-101 leader arm plugged in by USB, as in LeRobot.",
+      "description": "The arm follows a SO-101 leader arm, as in LeRobot.",
       "module_type": "addon",
       "requires": [
         "core"
@@ -524,12 +741,13 @@
             "access": "subscribe"
           }
         ]
-      }
+      },
+      "path": "modules/addons/teleop_leader"
     },
     {
       "id": "video_stream",
       "name": "video_stream",
-      "description": "Zero-copy MJPEG camera publisher optimized for NVIDIA Jetson AGX Orin",
+      "description": "Robot cameras in the STREAM window.",
       "module_type": "addon",
       "requires": [
         "core"
@@ -543,6 +761,12 @@
       "pixi_feature": true,
       "e2e": null,
       "api": {
+        "service": [
+          {
+            "name": "/camera_publisher/set_parameters_atomically",
+            "type": "rcl_interfaces/srv/SetParametersAtomically"
+          }
+        ],
         "stream": [
           {
             "kind": "video",
@@ -556,14 +780,21 @@
             "name": "*",
             "type": "sensor_msgs/msg/CompressedImage",
             "access": "subscribe"
+          },
+          {
+            "control": false,
+            "name": "/camera_publisher/frame_size",
+            "type": "std_msgs/msg/String",
+            "access": "subscribe"
           }
         ]
-      }
+      },
+      "path": "modules/addons/video_stream"
     },
     {
       "id": "inmoov_i2_urdf",
       "name": "inmoov_i2_urdf",
-      "description": "InMoov i2 robot description and sim/visualization launches (URDF, Gazebo, RViz, ros2_control).",
+      "description": "InMoov i2 humanoid.",
       "module_type": "robot",
       "requires": [
         "core"
@@ -580,12 +811,13 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/robots/inmoov_i2_urdf"
     },
     {
       "id": "inmoov_urdf",
       "name": "inmoov_urdf",
-      "description": "InMoov robot description and sim/visualization launches (URDF, Gazebo, RViz, ros2_control).",
+      "description": "InMoov humanoid.",
       "module_type": "robot",
       "requires": [
         "core"
@@ -602,12 +834,53 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/robots/inmoov_urdf"
+    },
+    {
+      "id": "robocar_urdf",
+      "name": "robocar_urdf",
+      "description": "Traxxas Slash 4x4 robocar.",
+      "module_type": "robot",
+      "requires": [
+        "core",
+        "teleop_gamepad",
+        "video_stream"
+      ],
+      "when": {
+        "hardware": [
+          "host"
+        ]
+      },
+      "default": false,
+      "packages": [
+        "robocar_urdf"
+      ],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {
+        "topic": [
+          {
+            "control": false,
+            "name": "/odom",
+            "type": "nav_msgs/msg/Odometry",
+            "access": "subscribe"
+          },
+          {
+            "control": false,
+            "name": "/battery",
+            "type": "sensor_msgs/msg/BatteryState",
+            "access": "subscribe"
+          }
+        ]
+      },
+      "path": "modules/robots/robocar_urdf"
     },
     {
       "id": "so_arm101_urdf",
       "name": "so_arm101_urdf",
-      "description": "SO-ARM101 6-DOF follower arm description and sim/visualization launches (URDF, Gazebo, RViz, ros2_control).",
+      "description": "SO-ARM101 6-DOF arm.",
       "module_type": "robot",
       "requires": [
         "core"
@@ -624,7 +897,8 @@
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
-      "api": {}
+      "api": {},
+      "path": "modules/robots/so_arm101_urdf"
     }
   ],
   "environments": [
@@ -650,7 +924,10 @@
         "gazebo",
         "hardware",
         "cli",
+        "navigation",
+        "oak_camera",
         "ros_gui",
+        "teleop_gamepad",
         "video_stream"
       ]
     }
@@ -658,13 +935,18 @@
   "profiles": {
     "minimal": [
       "core",
+      "emulator",
       "so_arm101_urdf"
     ],
     "default": [
       "core",
+      "lucy",
+      "control_panel",
+      "emulator",
       "cli",
       "poses",
       "random",
+      "reset",
       "sensors",
       "teleop_hand",
       "so_arm101_urdf",
@@ -672,23 +954,45 @@
     ],
     "default_inmoov": [
       "core",
+      "lucy",
+      "control_panel",
+      "emulator",
       "inmoov_urdf",
-      "hardware"
+      "hardware",
+      "reset"
+    ],
+    "default_car": [
+      "core",
+      "lucy",
+      "control_panel",
+      "emulator",
+      "robocar_urdf",
+      "teleop_gamepad",
+      "video_stream"
     ],
     "full": [
       "core",
+      "lucy",
+      "control_panel",
+      "emulator",
       "gazebo",
       "hardware",
       "cli",
+      "device_camera",
+      "navigation",
+      "oak_camera",
       "poses",
       "random",
+      "reset",
       "ros_gui",
       "sensors",
+      "teleop_gamepad",
       "teleop_hand",
       "teleop_leader",
       "video_stream",
       "inmoov_i2_urdf",
       "inmoov_urdf",
+      "robocar_urdf",
       "so_arm101_urdf"
     ]
   }

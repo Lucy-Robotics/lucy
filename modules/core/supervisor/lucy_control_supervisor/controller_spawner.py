@@ -8,7 +8,7 @@ import os
 import threading
 from typing import List
 
-from lucy_control_supervisor.controllers_spawn import controllers_to_spawn
+from lucy_config_generator.controller_names import controllers_to_spawn
 from lucy_control_supervisor.node_exec import node_argv
 from lucy_control_supervisor.stack_config import _StackConfig
 

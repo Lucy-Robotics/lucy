@@ -36,18 +36,19 @@ actuators:
     default: 3.14159
     enabled: true
 `;
-const urdf = (publishActuators: boolean) => `<robot name="so_arm101">
+const urdf = (realHardware: boolean) => `<robot name="so_arm101">
   <joint name="Rotation" type="revolute"><limit lower="-1.5" upper="1.5" effort="1" velocity="1"/></joint>
   <ros2_control name="so_arm" type="system"><hardware>
-    <param name="publish_actuators">${publishActuators}</param>
+    <plugin>${realHardware ? 'lucy_ros2_control_hardware/LucySystemHardware' : 'lucy_emulator_control/EmulatorSystem'}</plugin>
   </hardware></ros2_control>
 </robot>`;
 
 type FakeCall = { op: string; id?: string; topic?: string; service?: string; msg?: Record<string, unknown> };
 
 const SERVO_POSE = { id: 'servo', name: 'old servo pose', timestamp: 1, joints: { Rotation: 3.5 } };
+const REST_POSE = { id: 'rest', name: 'at rest', timestamp: 0, joints: { Rotation: 0 }, unit: 'joint' };
 const JOINT_POSE = { id: 'joint', name: 'reach far', timestamp: 2, joints: { Rotation: 9 }, unit: 'joint' };
-localStorage.setItem('lucy_poses', JSON.stringify([SERVO_POSE, JOINT_POSE]));
+localStorage.setItem('lucy_poses', JSON.stringify([SERVO_POSE, JOINT_POSE, REST_POSE]));
 localStorage.setItem('lucy_animations', JSON.stringify([
     { id: 'anim', name: 'mixed units', timestamp: 3, poseIds: ['joint', 'servo'], speed: 1, loop: false, loopCount: 0 },
 ]));
@@ -91,8 +92,8 @@ const page = await render(React.createElement(MemoryRouter, null, React.createEl
             React.createElement(RobotControlPanel),
             React.createElement(SettingsModal, { visible: true, onClose: () => {} }))))));
 
-const describe = (publishActuators: boolean) => act(async () => {
-    fakeRos.emit('/robot_description', { data: urdf(publishActuators) });
+const describe = (realHardware: boolean) => act(async () => {
+    fakeRos.emit('/robot_description', { data: urdf(realHardware) });
 });
 const rotationDegrees = () => {
     const input = document.querySelector('.joint-control-card .ant-input-number-input') as HTMLInputElement | null;
@@ -113,7 +114,8 @@ try {
     await act(async () => fakeRos.emit('/lucy/active_client', { data: ControlModeHandler.getInstance().clientId }));
     assert.ok(await waitFor(() => toggle().getAttribute('aria-pressed') === 'true'), 'control is granted');
 
-    // Poses is an addon (modules/addons/poses): check it when it is in the build.
+    // Poses and Reset are addons (modules/addons): check them when they are in the build.
+    const resetButton = document.querySelector('button[aria-label="Reset all joints"]') as HTMLButtonElement | null;
     const posesButton = document.querySelector('button[aria-label="Manage poses & animations"]') as HTMLButtonElement | null;
     if (posesButton) {
         const SERVO_POSE_HINT = 'This pose was saved in servo angles';
@@ -142,10 +144,13 @@ try {
             'an animation that contains a servo-angle pose is refused before it starts',
         );
         assert.ok(near(rotationDegrees(), 106.48), 'the refused animation does not move the sliders');
+        if (!resetButton) await loadPose('at rest');
     }
-
-    await act(async () => (document.querySelector('button[aria-label="Reset all joints"]') as HTMLButtonElement).click());
-    assert.ok(await waitFor(() => near(rotationDegrees(), 0)), 'reset brings the joint back to rest');
+    if (resetButton) {
+        assert.equal(document.querySelector('.command-rail button'), resetButton, 'Reset is the first button of the rail');
+        await act(async () => resetButton.click());
+        assert.ok(await waitFor(() => near(rotationDegrees(), 0)), 'reset brings the joint back to rest');
+    }
 
     await describe(true);
     await act(() => wait(100));

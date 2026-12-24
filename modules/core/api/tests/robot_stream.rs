@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use lucy_api::frame::JointFrame;
+use lucy_api::robot::RobotLink;
 use serde_json::Value;
 use tokio::time::timeout;
 use tokio_tungstenite::tungstenite::Message;
@@ -10,9 +11,13 @@ type Socket =
     tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
 
 async fn spawn_api() -> String {
+    spawn_api_on(lucy_api::loopback::loopback()).await
+}
+
+async fn spawn_api_on(link: RobotLink) -> String {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
-    tokio::spawn(lucy_api::serve(listener, lucy_api::loopback::loopback()));
+    tokio::spawn(lucy_api::serve(listener, link));
     format!("ws://{address}/robot/stream")
 }
 
@@ -42,6 +47,13 @@ async fn connect(url: &str) -> (Socket, String) {
 async fn acquire(socket: &mut Socket) -> Value {
     socket.send(Message::Text("acquire".into())).await.unwrap();
     next_text(socket).await
+}
+
+#[tokio::test]
+async fn a_client_that_names_itself_keeps_its_name() {
+    let url = spawn_api().await;
+    let (_socket, client_id) = connect(&format!("{url}?client_id=cp_1_ab")).await;
+    assert_eq!(client_id, "cp_1_ab");
 }
 
 fn target(seq: u32) -> Message {
@@ -102,6 +114,24 @@ async fn closing_the_socket_releases_control() {
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
     panic!("control was not released");
+}
+
+#[tokio::test]
+async fn the_old_socket_of_a_client_that_reconnected_does_not_release_its_control() {
+    let link = lucy_api::loopback::loopback();
+    let url = format!("{}?client_id=cp_1_ab", spawn_api_on(link.clone()).await);
+    let (mut dropped, _) = connect(&url).await;
+    let (mut reconnected, client_id) = connect(&url).await;
+    acquire(&mut reconnected).await;
+    dropped.close(None).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(link.is_active(&client_id));
+    reconnected.close(None).await.unwrap();
+    let mut active = link.active_client.subscribe();
+    timeout(Duration::from_secs(2), active.wait_for(String::is_empty))
+        .await
+        .expect("the last socket releases control")
+        .unwrap();
 }
 
 #[tokio::test]

@@ -6,12 +6,12 @@
 {% for block in blocks %}
   <ros2_control name="{{ block.hardware_name }}" type="system">
     <hardware>
-      <plugin>lucy_ros2_control/LucySystemHardware</plugin>
-      <param name="node_name">{{ block.node_name }}</param>
       <xacro:if value="$(arg use_mock_hardware)">
-        <param name="publish_actuators">false</param>
+        <plugin>lucy_emulator_control/EmulatorSystem</plugin>
       </xacro:if>
       <xacro:unless value="$(arg use_mock_hardware)">
+        <plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin>
+        <param name="node_name">{{ block.node_name }}</param>
         <param name="publisher_topic">{{ block.publisher_topic }}</param>
       </xacro:unless>
     </hardware>
@@ -48,6 +48,12 @@
           <state_interface name="load" />
       </joint>
 {% endfor %}
+  </ros2_control>
+{% else %}
+  <ros2_control name="{{ robot_name }}" type="system">
+    <hardware>
+      <plugin>mock_components/GenericSystem</plugin>
+    </hardware>
   </ros2_control>
 {% endfor %}
 

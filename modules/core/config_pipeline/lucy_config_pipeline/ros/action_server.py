@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 import threading
 
-from lucy_calibration.store import ConfigStore
+from lucy_config_store.store import ConfigStore
 from lucy_msgs.action import ConfigurePipeline
 from rclpy.action import ActionServer
 from rclpy.action import CancelResponse
@@ -13,10 +13,11 @@ from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.node import Node
 from std_srvs.srv import Trigger
 
+from .lucyd_client import LucydClient, LucydError
 from .pipeline_msgs import feedback_publisher
 from .pipeline_msgs import request_from_goal
 from .pipeline_msgs import result_to_msg
-from .reload_client import make_reload
+from .reload_client import make_lucyd_reload, make_reload
 from .uptime_wait import make_wait_uptime
 from ..core.pipeline.execute import run_pipeline
 from ..core.pipeline.models import PipelinePaths
@@ -47,6 +48,14 @@ class PipelineActionServer(Node):
         self._reload_client = self.create_client(
             Trigger, self._RELOAD_SERVICE, callback_group=self._reload_cb_group
         )
+        # Multi-robot (plan phase 5): when LUCY_LUCYD_UNIT is set, reload means
+        # "lucyd restarts <backend>.stack@<instance>" instead of the legacy
+        # Trigger service. "auto" finds the active *.stack@<LUCY_INSTANCE>.
+        # Connected on the first reload, not here: config@ starts with robot@, so
+        # stack@ may not be listed yet. Failing here killed the node and with it
+        # /config/get.
+        self._lucyd_unit = os.environ.get("LUCY_LUCYD_UNIT", "")
+        self._lucyd: LucydClient | None = None
         self._action_server = ActionServer(
             self,
             ConfigurePipeline,
@@ -57,8 +66,30 @@ class PipelineActionServer(Node):
             callback_group=self._action_cb_group,
         )
 
+    def _lucyd_client(self) -> LucydClient | None:
+        """Return the lucyd client for reloads, connected on first use; None in legacy mode."""
+        if not self._lucyd_unit:
+            return None
+        if self._lucyd is None:
+            self._lucyd = self._connect_lucyd()
+        return self._lucyd
+
+    def _connect_lucyd(self) -> LucydClient:
+        client = LucydClient.from_environment(os.environ.get("LUCY_WORKSPACE", "."))
+        if self._lucyd_unit == "auto":
+            instance = os.environ.get("LUCY_INSTANCE", "")
+            try:
+                self._lucyd_unit = client.find_stack_unit(instance)
+            except LucydError:
+                client.close()
+                raise
+        self.get_logger().info(f"reload via lucyd: restart {self._lucyd_unit}")
+        return client
+
     def destroy_node(self) -> bool:
         self._action_server.destroy()
+        if self._lucyd is not None:
+            self._lucyd.close()
         return super().destroy_node()
 
     def _goal_callback(self, _goal_request: ConfigurePipeline.Goal) -> GoalResponse:
@@ -74,18 +105,32 @@ class PipelineActionServer(Node):
     def _execute(self, goal_handle):
         try:
             progress = feedback_publisher(goal_handle)
+            try:
+                lucyd = self._lucyd_client()
+            except LucydError as error:
+                goal_handle.abort()
+                return ConfigurePipeline.Result(success=False, message=str(error))
             result = run_pipeline(
                 request_from_goal(goal_handle.request),
                 paths=self._paths,
                 config_store=self._store,
                 progress=progress,
-                reload=make_reload(
-                    self._reload_client,
-                    service=self._RELOAD_SERVICE,
-                    timeout_seconds=self._RELOAD_TIMEOUT_SECONDS,
-                    restart_timeout_seconds=self._RELOAD_RESTART_TIMEOUT_SECONDS,
-                    progress=progress,
-                    cancelled=lambda: goal_handle.is_cancel_requested,
+                reload=(
+                    make_lucyd_reload(
+                        lucyd,
+                        unit=self._lucyd_unit,
+                        progress=progress,
+                        cancelled=lambda: goal_handle.is_cancel_requested,
+                    )
+                    if lucyd is not None
+                    else make_reload(
+                        self._reload_client,
+                        service=self._RELOAD_SERVICE,
+                        timeout_seconds=self._RELOAD_TIMEOUT_SECONDS,
+                        restart_timeout_seconds=self._RELOAD_RESTART_TIMEOUT_SECONDS,
+                        progress=progress,
+                        cancelled=lambda: goal_handle.is_cancel_requested,
+                    )
                 ),
                 wait_uptime=make_wait_uptime(self),
                 build_timeout_seconds=self._BUILD_TIMEOUT_SECONDS,

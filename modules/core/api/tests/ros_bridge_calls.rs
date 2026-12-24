@@ -168,6 +168,30 @@ async fn rosapi_lists_the_publishers_of_a_topic(socket: &mut Socket) {
     assert!(nodes.contains(&json!(format!("/{FAKE_NODE}"))), "{nodes:?}");
 }
 
+async fn rosapi_lists_the_topics_of_a_type(socket: &mut Socket) {
+    let of_type = |kind: &str| json!({"type": kind});
+    let strings = call(
+        socket,
+        "strings",
+        "/rosapi/topics_for_type",
+        "rosapi/TopicsForType",
+        of_type("std_msgs/String"),
+    )
+    .await;
+    let strings = strings["values"]["topics"].as_array().unwrap();
+    assert!(strings.contains(&json!(STATUS_TOPIC)), "{strings:?}");
+    let images = call(
+        socket,
+        "images",
+        "/rosapi/topics_for_type",
+        "rosapi/TopicsForType",
+        of_type("sensor_msgs/msg/CompressedImage"),
+    )
+    .await;
+    let images = images["values"]["topics"].as_array().unwrap();
+    assert!(!images.contains(&json!(STATUS_TOPIC)), "{images:?}");
+}
+
 async fn an_action_goal_streams_feedback_then_its_result(socket: &mut Socket) {
     let goal = json!({"op": "send_action_goal", "id": "g1", "action": CONFIGURE,
                       "action_type": "lucy_msgs/action/ConfigurePipeline", "feedback": true,
@@ -205,8 +229,39 @@ async fn the_bridge_answers_declared_services_actions_and_rosapi() {
     a_declared_service_answers_with_its_values(&mut socket).await;
     an_undeclared_service_is_refused_at_once(&mut socket).await;
     rosapi_lists_the_publishers_of_a_topic(&mut socket).await;
+    rosapi_lists_the_topics_of_a_type(&mut socket).await;
     an_action_goal_streams_feedback_then_its_result(&mut socket).await;
     a_cancel_stops_a_running_goal(&mut socket).await;
     api.stop().await;
     servers.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn every_service_a_module_declares_can_be_called() {
+    let catalog = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../installer/modules.json"
+    );
+    let catalog: Value = serde_json::from_str(&std::fs::read_to_string(catalog).unwrap()).unwrap();
+    let mut node = Node::create(r2r::Context::create().unwrap(), "declared_services", "").unwrap();
+    let mut refused = Vec::new();
+    for module in catalog["modules"].as_array().unwrap() {
+        let services = module["api"]["service"].as_array();
+        for service in services.into_iter().flatten() {
+            let name = service["name"].as_str().unwrap();
+            let kind = service["type"].as_str().unwrap();
+            let answered_by_lucy_api = kind.starts_with("rosapi_msgs/");
+            let is_pattern = kind.contains('*');
+            if answered_by_lucy_api || is_pattern {
+                continue;
+            }
+            if let Err(e) = node.create_client_untyped(name, kind, QosProfile::services_default()) {
+                refused.push(format!("{name}: {e}"));
+            }
+        }
+    }
+    assert!(
+        refused.is_empty(),
+        "add their packages to IDL_PACKAGE_FILTER: {refused:#?}"
+    );
 }

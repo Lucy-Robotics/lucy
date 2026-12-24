@@ -13,6 +13,7 @@ packages=(
   "config_pipeline modules/core/config_pipeline lucy_config_pipeline launch"
   "config_generator modules/core/config_generator lucy_config_generator"
   "calibration modules/core/calibration lucy_calibration"
+  "config_store modules/core/config_store lucy_config_store"
   "bringup modules/core/bringup launch"
   "gazebo modules/backends/gazebo lucy_gazebo"
   "video_stream modules/addons/video_stream/ros launch scripts"
@@ -20,6 +21,11 @@ packages=(
   "so_arm101_urdf modules/robots/so_arm101_urdf launch scripts"
   "inmoov_urdf modules/robots/inmoov_urdf launch scripts"
   "inmoov_i2_urdf modules/robots/inmoov_i2_urdf launch"
+  "teleop_gamepad modules/addons/teleop_gamepad/ros lucy_teleop_gamepad launch"
+  "robocar_urdf modules/robots/robocar_urdf launch scripts"
+  "navigation modules/addons/navigation/ros lucy_navigation"
+  "oak_camera modules/addons/oak_camera/ros scripts"
+  "device_camera modules/addons/device_camera/ros launch"
 )
 
 reports="$ROOT/build/coverage_reports"

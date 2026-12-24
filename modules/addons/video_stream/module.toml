@@ -1,9 +1,8 @@
+summary = "Robot cameras in the STREAM window."
+
 [pixi.dependencies]
 ros-jazzy-cv-bridge = "*"
 py-opencv = "*"
-
-[pixi.target.linux.dependencies]
-gstreamer = "*"
 
 [[api.topic]]
 name = "*"
@@ -14,3 +13,12 @@ access = "subscribe"
 kind = "video"
 name = "*"
 type = "sensor_msgs/msg/CompressedImage"
+
+[[api.topic]]
+name = "/camera_publisher/frame_size"
+type = "std_msgs/msg/String"
+access = "subscribe"
+
+[[api.service]]
+name = "/camera_publisher/set_parameters_atomically"
+type = "rcl_interfaces/srv/SetParametersAtomically"

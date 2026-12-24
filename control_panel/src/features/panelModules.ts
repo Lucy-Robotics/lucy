@@ -12,7 +12,7 @@ import type { JointControlState } from '../Constants/robotTypes.ts';
 export interface ControlPage {
     /** Control Robot is ON: this client drives the robot. */
     isSending: boolean;
-    /** The joints, with `currentValue` and the measured `actualValue` in joint radians. */
+    /** The joints, with `currentValue`, `restValue` and the measured `actualValue` in joint radians. */
     joints: JointControlState[];
     /** Sets the sliders to a pose in joint radians, clamped to the servo travel; the page publishes them. */
     loadPose: (joints: Record<string, number>, categoryOrder?: string[]) => void;
@@ -27,6 +27,10 @@ export interface ModuleWindow {
     window: ReactNode;
     /** Rail group of the button: the window group unless 'pose'. */
     group?: 'pose';
+    /** The button comes before the others of its group, which follow the module names. */
+    first?: boolean;
+    /** The button moves the joints: it is locked while a module drives the robot. */
+    movesJoints?: boolean;
     /** Mobile layout: a panel above the 3D viewer. */
     mobilePanel?: ReactNode;
     /** The 3D viewer shows the Hands ghost setting instead of the usual one. */
@@ -54,6 +58,17 @@ export interface ArmLook {
     triggerJoint: string | null;
 }
 
+/** What a robot's panel component gets: its `params` from the robot config and the control page. */
+export interface RobotComponentProps {
+    params: Record<string, unknown>;
+    page: ControlPage;
+}
+
+export interface RobotComponent {
+    type: string;
+    params: Record<string, unknown>;
+}
+
 /** Default export of `modules/addons/<name>/panel/index.tsx`. */
 export interface PanelModule {
     /**
@@ -64,6 +79,8 @@ export interface PanelModule {
     page?: ModulePage;
     /** How an arm with this role looks: a copy of the robot model with its own parts. */
     armLooks?: Partial<Record<ArmLookRole, (robot: URDFRobot) => Promise<ArmLook | null>>>;
+    /** Control components a robot lists under `panel_components`, by type. */
+    components?: Record<string, ComponentType<RobotComponentProps>>;
 }
 
 // A missing module folder is simply not in the build. Core never imports a module any other way.
@@ -84,3 +101,25 @@ export function useModuleWindows(page: ControlPage) {
     return WINDOW_MODULES.map((module) => module.useWindow(page));
 }
 
+
+export const JOINT_SLIDERS = 'joint_sliders';
+
+export const COMPONENTS: Record<string, ComponentType<RobotComponentProps>> = {};
+for (const { components } of MODULES) {
+    for (const [type, component] of Object.entries(components ?? {})) {
+        if (type in COMPONENTS || type === JOINT_SLIDERS) throw new Error(`Two panel modules provide the component ${type}`);
+        COMPONENTS[type] = component;
+    }
+}
+
+const isMap = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** The robot's `panel_components`, joint sliders when it lists none. */
+export function robotComponents(doc: Record<string, unknown> | null): RobotComponent[] {
+    const listed = doc?.panel_components;
+    if (!Array.isArray(listed)) return [{ type: JOINT_SLIDERS, params: {} }];
+    return listed.flatMap((entry) => (isMap(entry) && typeof entry.type === 'string' && entry.type.trim()
+        ? [{ type: entry.type, params: isMap(entry.params) ? entry.params : {} }]
+        : []));
+}

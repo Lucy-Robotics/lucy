@@ -30,7 +30,6 @@ from launch.actions import ExecuteProcess
 from launch.actions import IncludeLaunchDescription
 from launch.actions import OpaqueFunction
 from launch.actions import RegisterEventHandler
-from launch.actions import SetLaunchConfiguration
 from launch.event_handlers import OnProcessExit
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
@@ -39,6 +38,7 @@ from launch_ros.substitutions import FindPackageShare
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from android.fast_cores import pinned_on_android  # noqa: E402, I100
+from lucyd_guard import refuse_hardware  # noqa: E402, I100
 from universal_api import start_lucy_api  # noqa: E402, I100
 
 # Kept in step with lucy.launch.py's own BACKENDS.
@@ -53,12 +53,10 @@ def _start_lucy_api_unless_shutting_down(context):
     return [pinned_on_android(action) for action in start_lucy_api(context)]
 
 
-def _derive_real(context):
-    """Set ``real`` (plain bool, for lucy_config_pipeline) from ``backend``."""
-    backend = LaunchConfiguration("backend").perform(context)
-    return [
-        SetLaunchConfiguration("real", "true" if backend == "hardware" else "false")
-    ]
+def _refuse_hardware(context):
+    refuse_hardware(
+        LaunchConfiguration("backend").perform(context), "web_ros_api.launch.py"
+    )
 
 
 def generate_launch_description():
@@ -82,12 +80,9 @@ def generate_launch_description():
 
     backend_arg = DeclareLaunchArgument(
         "backend",
-        # No default: neither the physical arm nor the simulated one is picked silently.
+        # No default: a backend is never picked silently.
         choices=list(BACKENDS),
-        description=(
-            "emulator/gazebo drive the calibration wizard's simulated arm; "
-            "hardware drives the physical one"
-        ),
+        description="Backend the stack runs on: emulator, gazebo or hardware",
     )
 
     config_pipeline_launch = IncludeLaunchDescription(
@@ -105,7 +100,6 @@ def generate_launch_description():
         launch_arguments=[
             ("robot_package", LaunchConfiguration("robot_package")),
             ("config_dir", LaunchConfiguration("config_dir")),
-            ("real", LaunchConfiguration("real")),
         ],
     )
 
@@ -135,7 +129,7 @@ def generate_launch_description():
             robot_package_arg,
             config_dir_arg,
             backend_arg,
-            OpaqueFunction(function=_derive_real),
+            OpaqueFunction(function=_refuse_hardware),
             start_lucy_api_after_waiter,
             config_get_waiter,
             config_pipeline_launch,

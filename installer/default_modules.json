@@ -1,1 +1,1 @@
-["core", "so_arm101_urdf", "cli", "poses", "random", "sensors", "teleop_hand"]
+["core", "lucy", "control_panel", "emulator", "so_arm101_urdf", "cli", "poses", "random", "reset", "sensors", "teleop_hand"]

@@ -1,4 +1,4 @@
-"""Tests for Lucy.py's menu key handling."""
+"""Tests for Lucy.py's first-run screen keys and arguments."""
 
 import sys
 from pathlib import Path
@@ -13,7 +13,7 @@ import Lucy  # noqa: E402
 
 
 class _StubCurses:
-    """Just the surface main_tui touches."""
+    """Just the surface the first-run screen touches."""
     KEY_UP, KEY_DOWN = 259, 258
     A_BOLD, A_DIM, A_NORMAL = 1, 2, 0
     COLOR_CYAN = 6
@@ -48,41 +48,39 @@ def stub_curses(monkeypatch):
     return stub
 
 
-@pytest.mark.parametrize("key", ["q", "Q", "x", "X"])
-def test_quit_keys_leave_the_menu(stub_curses, key):
-    assert Lucy.main_tui(_StubScreen([ord(key)])) is None
+@pytest.mark.parametrize("key", [ord("q"), ord("Q"), 27])
+def test_quit_keys_close_the_first_run_screen(stub_curses, key):
+    assert Lucy.not_installed_screen(_StubScreen([key])) is False
 
 
-def test_escape_leaves_the_menu(stub_curses):
-    assert Lucy.main_tui(_StubScreen([27])) is None
+@pytest.mark.parametrize("key", [ord("\n"), ord("\r")])
+def test_enter_installs(stub_curses, key):
+    assert Lucy.not_installed_screen(_StubScreen([key])) is True
 
 
-def test_footer_fits_the_minimum_terminal_width(stub_curses):
+def test_first_run_screen_fits_the_minimum_terminal_width(stub_curses):
     screen = _StubScreen([ord("q")])
-    Lucy.main_tui(screen)
-    # addstr starts at column 2 and curses errors on overflow.
-    assert max(len(line) for line in screen.written) + 2 <= Lucy.MIN_TERM_WIDTH
+    Lucy.not_installed_screen(screen)
+    assert max(len(line) for line in screen.written) <= Lucy.MIN_TERM_WIDTH
 
 
-def test_navigation_keys_still_work(stub_curses):
-    """Down then quit: arrows must not be swallowed by the new branch."""
-    screen = _StubScreen([_StubCurses.KEY_DOWN, _StubCurses.KEY_UP, ord("q")])
-    assert Lucy.main_tui(screen) is None
+def test_other_keys_keep_the_first_run_screen_open(stub_curses):
+    assert Lucy.not_installed_screen(_StubScreen([ord(" "), 258, ord("q")])) is False
 
 
 def test_escape_delay_is_shortened(stub_curses):
-    """ncurses defaults to 1000 ms, which makes ESC feel frozen next to q and x."""
-    Lucy.main_tui(_StubScreen([ord("q")]))
+    """ncurses defaults to 1000 ms, which makes ESC feel frozen next to q."""
+    Lucy.not_installed_screen(_StubScreen([ord("q")]))
     assert stub_curses.escdelay == Lucy.ESCAPE_DELAY_MS
     assert 0 < Lucy.ESCAPE_DELAY_MS <= 100
 
 
 def test_escape_delay_is_optional(monkeypatch):
-    """Builds without set_escdelay must still run the menu."""
+    """Builds without set_escdelay must still run the screen."""
     stub = _StubCurses()
     monkeypatch.delattr(_StubCurses, "set_escdelay")
     monkeypatch.setattr(Lucy, "curses", stub)
-    assert Lucy.main_tui(_StubScreen([ord("q")])) is None
+    assert Lucy.not_installed_screen(_StubScreen([ord("q")])) is False
 
 
 @pytest.mark.parametrize("value, session", [("2", "lucy_ws_2"), ("lucy_ws_0", "lucy_ws_0"), ("03", "lucy_ws_3")])
@@ -98,3 +96,19 @@ def test_ws_flag_rejects_names_without_a_number(value):
 
 def test_ws_flag_is_optional():
     assert Lucy.parse_args([]).ws is None
+
+
+@pytest.mark.parametrize("platform, missing, ok", [
+    ("linux", None, True), ("linux", "git", False), ("linux", "pixi", False), ("linux", "tmux", False),
+    ("win32", "git", False), ("win32", "tmux", True),
+])
+def test_lucy_stops_when_a_prerequisite_is_missing(monkeypatch, capsys, platform, missing, ok):
+    def ensure_pixi():
+        if missing == "pixi":
+            Lucy.install.fail("pixi", "pixi is not installed")
+    monkeypatch.setattr(Lucy.sys, "platform", platform)
+    monkeypatch.setattr(Lucy.install, "command_ok", lambda cmd: cmd[0] != missing)
+    monkeypatch.setattr(Lucy.install, "ensure_pixi", ensure_pixi)
+    monkeypatch.setattr(Lucy.install, "ensure_tmux", lambda: None)
+    assert Lucy.check_prereqs() is ok
+    assert ok or missing in capsys.readouterr().err

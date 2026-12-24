@@ -48,7 +48,7 @@ generated ros2_control xacro, controllers, Gazebo plugin and bridge map in
 
 ## Relationship to `modules/core/`
 
-This package is the robot description and its entry launches (no lucy_api). Bringup, the `LucySystemHardware` plugin and the config pipeline are in [`modules/core/`](../../core/README.md). There is **no** `package.xml` dependency on `lucy_ros2_control` (it would create a colcon cycle); both are built from this repository.
+This package is the robot description and its entry launches (no lucy_api). Bringup, the `LucySystemHardware` plugin and the config pipeline are in [`modules/core/`](../../core/README.md). There is **no** `package.xml` dependency on `lucy_ros2_control_hardware` (it would create a colcon cycle); both are built from this repository.
 
 ## Build
 
@@ -57,7 +57,7 @@ Dependencies come from Pixi (do not use `rosdep`). From the repository root:
 ```bash
 python3 install.py     # first time: Pixi env and full build
 pixi run shell                   # ROS shell with the workspace overlay
-colcon build --symlink-install --packages-select inmoov_i2_urdf lucy_ros2_control
+colcon build --symlink-install --packages-select inmoov_i2_urdf lucy_ros2_control_hardware
 ```
 
 `--symlink-install` lets edits to `description/`, `launch/` and `config/` be picked up on the next `ros2 launch` without rebuilding. Re-run `colcon build` only after touching `CMakeLists.txt`, `package.xml`, or `test/`.
@@ -85,7 +85,7 @@ Common arguments:
 
 | Launch | Arg | Default | Notes |
 |--------|-----|---------|-------|
-| `control.launch.py` | `urdf_path`, `base_path`, `controllers_yaml`, `use_mock_hardware` | from `config/control.launch.yaml` | `use_mock_hardware:=true` keeps `LucySystemHardware` but sets `publish_actuators:=false` so URDF clamping is enforced without micro-ROS publishing. |
+| `control.launch.py` | `urdf_path`, `base_path`, `controllers_yaml`, `use_mock_hardware` | from `config/control.launch.yaml` | `use_mock_hardware:=true` selects `EmulatorSystem` (emulator backend): the position follows the command, clamped to the URDF limits. |
 | `gazebo.launch.py` | `urdf_path`, `base_path`, `controllers_yaml`, `headless` | package share | `headless:=true` runs `gz sim -s -r --headless-rendering`. |
 | `rviz_standalone.launch.py` | `rviz_config`, `use_sim_time` | `config/inmoov_rviz.rviz`, `false` | Use when `/robot_description` + `/joint_states` already exist. |
 | `joint_preview.launch.py` | `jsp_gui` | `true` | `false` hides sliders so an external publisher can drive `/joint_states`. |
@@ -106,14 +106,14 @@ ros2 run xacro xacro description/urdf/inmoov.urdf.xacro \
 |----------|---------|---------|
 | `base_path` | `.` | Parent of `robot_description/`; the xacro appends `/robot_description/meshes`. |
 | `use_gazebo_sim` | `false` | `true` enables `gz_ros2_control` plugin + Gazebo physics overrides. |
-| `use_mock_hardware` | `false` | `true` keeps `LucySystemHardware` but disables the micro-ROS actuator publisher (URDF clamping still runs). |
+| `use_mock_hardware` | `false` | `true` selects `EmulatorSystem` (emulator backend), URDF clamping still runs. |
 
 `model_scale` is **not** a launch arg: it is a single xacro property in [`description/robot_description/urdf/properties.xacro`](description/robot_description/urdf/properties.xacro) (current value `0.10604`, a measured crown height of 1.81 m). The flat URDF is **not** committed; regenerate on demand when needed.
 
 ## Tests and CI
 
 ```bash
-colcon build --symlink-install --packages-select inmoov_i2_urdf lucy_ros2_control \
+colcon build --symlink-install --packages-select inmoov_i2_urdf lucy_ros2_control_hardware \
   --cmake-args -DBUILD_TESTING=ON
 colcon test --packages-select inmoov_i2_urdf --event-handlers console_direct+
 colcon test-result --verbose

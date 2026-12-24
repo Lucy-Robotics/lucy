@@ -29,7 +29,7 @@ def load_min_volts(
 
 
 def supply_present(volts: dict[str, float], min_volts: dict[str, float]) -> bool:
-    if all(value <= 0.0 for value in volts.values()):
+    if volts and all(value <= 0.0 for value in volts.values()):
         return False
     return all(
         volts[joint] >= min_volts[joint] for joint in volts if joint in min_volts

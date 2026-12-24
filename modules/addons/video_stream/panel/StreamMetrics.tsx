@@ -28,6 +28,10 @@ export const StreamMetrics: React.FC<StreamMetricsProps> = ({
                     fontFamily: 'monospace',
                     fontSize,
                     fontWeight: 'bold',
+                    fontVariantNumeric: 'tabular-nums',
+                    display: 'inline-block',
+                    minWidth: '7ch',
+                    textAlign: 'right',
                     cursor: 'help'
                 }}>
                     {fps > 0 ? `${fps}${showLabels ? ' FPS' : ''}` : `--${showLabels ? ' FPS' : ''}`}
@@ -40,6 +44,9 @@ export const StreamMetrics: React.FC<StreamMetricsProps> = ({
                     fontFamily: 'monospace',
                     fontSize,
                     fontWeight: 'bold',
+                    fontVariantNumeric: 'tabular-nums',
+                    display: 'inline-block',
+                    minWidth: '6ch',
                     cursor: 'help'
                 }}>
                     {frameDelay > 0 ? `${frameDelay}${showLabels ? 'ms' : ''}` : `--${showLabels ? 'ms' : ''}`}

@@ -78,7 +78,7 @@ Experimental: see [Lucy on an Android phone](docs/INSTALL_ANDROID.md).
 
 No robot needed, Lucy starts on the emulator:
 
-1. Run `lucy`, then press Enter on **Launch**.
+1. Run `lucy`.
 2. Open http://localhost:4004 and skip the guide.
 3. Click **Take control** and move a slider: the arm follows.
 
@@ -90,8 +90,7 @@ No robot needed, Lucy starts on the emulator:
 |-----|--------|
 | **Up/Down** | Navigate |
 | **Left/Right** | Fold or open a section, change the ROS domain |
-| **Space** | Toggle an entry |
-| **Enter** | Apply: start, stop or restart what changed |
+| **Space** or **Enter** | Select an entry: Lucy starts, stops or restarts it at once |
 | **Ctrl+B** then **W** | List the tmux windows |
 | **Q**, **X** or **Esc** | Stop everything and exit |
 
@@ -99,13 +98,19 @@ No robot needed, Lucy starts on the emulator:
 
 | Command | What it does |
 |---------|--------------|
-| `lucy` | Opens the Lucy TUI |
+| `lucy` | Opens the Lucy TUI, and the control panel in the browser once it is ready |
+| `lucy --no-open` | Opens the Lucy TUI without opening the browser (or `LUCY_NO_OPEN=1` in `.env`) |
 | `lucy list` | Lists the modules |
-| `lucy add <module>` | Adds a module |
-| `lucy remove <module>` | Removes a module |
+| `lucy add <module>` | Adds a module, and restarts a running Lucy to load it |
+| `lucy remove <module>` | Removes a module, and restarts a running Lucy without it |
 | `lucy install` | Installs and builds your modules again, which also repairs them |
 | `lucy update` | Pulls the latest code, then runs `lucy install` |
+| `lucy build` | Rebuilds what changed |
 | `lucy doctor` | Checks ROS 2 and the workspace |
+
+On Linux and macOS, Tab completes the commands and the module names in bash and zsh: `lucy add <Tab>` lists the modules not installed yet, `lucy remove <Tab>` the ones you picked. If zsh does not complete yet, `install.py` prints the line to add to `~/.zshrc`. Not on Windows.
+
+`lucy install`, `update`, `build`, `add` and `remove` show a progress bar per step and the last four lines of output. The full output goes to `~/.cache/lucy/install.log`; at the end, every warning and error line is printed again in full, ready to copy. Add `--plain` (or set `LUCY_PLAIN=1`) to print every line instead; that is also what you get in CI and pipes. With the live display, the control panel (yarn) and the ROS build run side by side; set `LUCY_JOBS=1` to run the steps one after the other (default `2`; `--plain`, CI and pipes are always sequential).
 
 ## Addons
 
@@ -165,7 +170,7 @@ You can pick the backend in the **Backend** section of the Lucy TUI (`lucy`). He
 
 - [Developer guide](docs/developer_lucy_packages.md): developer install, platform notes, launch arguments, Pixi tasks.
 - [Architecture](docs/architecture/README.md): system overview and diagrams.
-- [Core packages](docs/core/DEVELOPER.md), [ros2_control](docs/core/ROS2_CONTROL.md) and the [Universal API](docs/core/UNIVERSAL_API.md).
+- [Core packages](docs/core/DEVELOPER.md), [ros2_control](modules/backends/hardware/docs/ROS2_CONTROL.md) and the [Universal API](docs/core/UNIVERSAL_API.md).
 
 ## Contributing
 

@@ -118,16 +118,15 @@ def check_exit_cleans_up() -> None:
 
 def main() -> int:
     robots = sys.argv[1:] or ["inmoov_urdf", "so_arm101_urdf"]
-    env = {k: v for k, v in os.environ.items() if k != "TMUX"}
+    # This test drives the Python launcher; lucy-tui, the default since lucyd, has no E2E yet.
+    env = {**{k: v for k, v in os.environ.items() if k != "TMUX"}, "LUCY_LAUNCHER": "legacy"}
     tmux("kill-server", outer=True)
     subprocess.run(
         ["tmux", "-L", OUTER_SOCKET, "new-session", "-d", "-x", "200", "-y", "50",
          f"unset TMUX; cd '{ROOT}' && python3 Lucy.py"],
         check=True, env=env,
     )
-    wait_for("the Lucy.py menu", lambda: "Launch" in tmux("capture-pane", "-p", outer=True), 60.0)
-    tmux("send-keys", "Enter", outer=True)
-    log("Lucy.py: Launch")
+    log("Lucy.py: straight to the launch screen")
 
     ros = Ros()
     try:

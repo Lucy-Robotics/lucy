@@ -17,8 +17,8 @@
 """
 Single entry bringup for Lucy: web panel APIs, ros2_control stack, optional RViz / Gazebo.
 
-Always starts ``web_ros_api`` (lucy_api + lucy_config_pipeline). Invalid argument
-combinations raise a ``RuntimeError`` naming the fix before anything starts.
+Starts ``web_ros_api`` (lucy_api + lucy_config_pipeline) unless ``web_ros_api:=false``.
+Invalid argument combinations raise a ``RuntimeError`` naming the fix before anything starts.
 
 Arguments:
 ---------
@@ -30,9 +30,14 @@ Arguments:
   ros2_control node); ``mcu_bridge`` relays to the microcontroller boards of the active
   hardware YAML (``lucy_mcu_bridge``, one per board).
   ``lucy_control_supervisor`` starts them with ``ros2 run`` and restarts them with the stack.
+  ``hardware`` is refused: it is not a lucy_bringup backend (calibration and the
+  ``require_calibrated`` gate are lucyd units), start the robot's lucyd unit instead.
+- ``module_nodes`` (default ``true``): nodes of the installed modules.
 - ``rviz`` (default ``false``): RViz2 with the robot package's config (sim time in ``gazebo``).
 - ``headless`` (default ``false``, ``backend:=gazebo`` only): server-only gz-sim with EGL
   rendering, so camera sensors keep producing frames without an X server.
+- ``web_ros_api`` (default ``true``): ``false`` leaves lucy_api and the config pipeline
+  out, for a lucyd unit whose instance runs ``core.api@`` and ``core.config@``.
 - ``domain_id`` (default ``$ROS_DOMAIN_ID``, else ``0``): ROS_DOMAIN_ID (0-101) of every
   process this launch starts. Run tools beside it (rqt, ``ros2 topic``, lucy-cli) with
   the same ``ROS_DOMAIN_ID`` to see the graph. One domain per robot on a shared network.
@@ -43,8 +48,6 @@ Examples::
 
     ros2 launch lucy_bringup lucy.launch.py rviz:=true
     ros2 launch lucy_bringup lucy.launch.py backend:=gazebo headless:=true
-    ros2 launch lucy_bringup lucy.launch.py backend:=hardware robot_package:=so_arm101_urdf
-    ros2 launch lucy_bringup lucy.launch.py backend:=hardware domain_id:=3
 
 """
 
@@ -77,18 +80,18 @@ from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 from lucy_config_generator.data_dir import resolve_config_dir
 from lucy_config_generator.ensure import ensure_generated
-from lucy_config_generator.robot_paths import load_robot_launch_defaults
 from lucy_config_generator.robot_paths import robot_description_paths
 from lucy_config_generator.sim_meshes import ensure_sim_meshes
 from lucy_config_generator.stack_inputs import StackInputs
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from android.fast_cores import pinned_on_android  # noqa: E402, I100
+from lucyd_guard import refuse_hardware  # noqa: E402, I100
 
 CORE_NODES = "lucy_core_nodes"
+CORE_LAUNCHES = "lucy_core_launches"
 
 BACKENDS = ("emulator", "gazebo", "hardware")
-BRIDGES = ("host", "mcu_bridge")
 # Highest ROS_DOMAIN_ID that stays clear of ephemeral ports on every platform.
 MAX_DOMAIN_ID = 101
 EGL_VENDOR_DIRS = (
@@ -230,8 +233,8 @@ def launch_settings(context) -> dict:
     """
     Read and check the launch settings against backend.
 
-    backend, headless, domain_id and robot_package are checked, and
-    backend:=hardware reads the bridge its robot package names.
+    backend, headless, domain_id and robot_package are checked. backend:=hardware
+    is refused first: it runs under lucyd, so no bridge is read here.
     """
     # ros2 launch ignores unknown arguments: the old one would silently run the default.
     if "mode" in context.launch_configurations:
@@ -244,6 +247,7 @@ def launch_settings(context) -> dict:
         raise RuntimeError(
             f"lucy.launch.py: backend:={backend!r} must be one of {', '.join(BACKENDS)}."
         )
+    refuse_hardware(backend, "lucy.launch.py")
     bridge_arg = LaunchConfiguration("bridge", default="").perform(context).strip()
     domain_id = LaunchConfiguration("domain_id").perform(context).strip()
     robot_package = LaunchConfiguration("robot_package").perform(context).strip()
@@ -291,20 +295,9 @@ def launch_settings(context) -> dict:
             "libegl-mesa0 libgl1-mesa-dri (or: sudo dnf install mesa-libEGL "
             "mesa-dri-drivers / sudo pacman -S mesa)."
         )
-    bridge = ""
-    if backend == "hardware":
-        declared = load_robot_launch_defaults(_robot_root(robot_package))
-        bridge = declared.get("bridge", "").lower()
-        if bridge not in BRIDGES:
-            raise RuntimeError(
-                f"lucy.launch.py: backend:=hardware needs {robot_package}/config/"
-                "control.launch.yaml to name its bridge: host (USB-serial servos "
-                "driven from this host) or mcu_bridge (microcontroller boards)"
-                + (f", not {bridge!r}." if bridge else ".")
-            )
     return {
         "backend": backend,
-        "bridge": bridge,
+        "bridge": "",
         "domain_id": str(int(domain_id)),
         "robot_package": robot_package,
     }
@@ -338,6 +331,30 @@ def _apply_launch_settings(context):
             )
         ),
     ]
+
+
+def _resource_entries(resource):
+    return [
+        (package, entry)
+        for package in sorted(get_resources(resource))
+        for entry in get_resource(resource, package)[0].split()
+    ]
+
+
+def _module_nodes(_context):
+    nodes = [
+        Node(package=package, executable=executable, output="screen")
+        for package, executable in _resource_entries(CORE_NODES)
+    ]
+    launches = [
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(
+                os.path.join(get_package_share_directory(package), "launch", launch)
+            )
+        )
+        for package, launch in _resource_entries(CORE_LAUNCHES)
+    ]
+    return nodes + launches
 
 
 def generate_launch_description():
@@ -386,6 +403,13 @@ def generate_launch_description():
         "rviz",
         default_value="false",
         description="If true: RViz with the robot package config (sim time in backend:=gazebo)",
+    )
+
+    web_ros_api_arg = DeclareLaunchArgument(
+        "web_ros_api",
+        default_value="true",
+        choices=["true", "false"],
+        description="If false: no lucy_api nor config pipeline (lucyd runs them per instance)",
     )
 
     headless_arg = DeclareLaunchArgument(
@@ -442,6 +466,7 @@ def generate_launch_description():
             ("config_dir", LaunchConfiguration("config_dir")),
             ("backend", LaunchConfiguration("backend")),
         ],
+        condition=IfCondition(LaunchConfiguration("web_ros_api")),
     )
 
     controllers_yaml = LaunchConfiguration("controllers_yaml")
@@ -470,14 +495,16 @@ def generate_launch_description():
     )
     robot_description_dict = {"robot_description": robot_description}
 
-    def _module_nodes(_context):
-        return [
-            Node(package=package, executable=executable, output="screen")
-            for package in sorted(get_resources(CORE_NODES))
-            for executable in get_resource(CORE_NODES, package)[0].split()
-        ]
+    module_nodes_arg = DeclareLaunchArgument(
+        "module_nodes",
+        default_value="true",
+        description="Start the nodes of the installed modules; lucyd runs them as units.",
+    )
 
-    module_nodes = OpaqueFunction(function=_module_nodes)
+    module_nodes = OpaqueFunction(
+        function=_module_nodes,
+        condition=IfCondition(LaunchConfiguration("module_nodes")),
+    )
 
     robot_state_publisher = Node(
         condition=IfCondition(use_gazebo),
@@ -570,6 +597,8 @@ def generate_launch_description():
             robot_package_arg,
             config_dir_arg,
             rviz_arg,
+            module_nodes_arg,
+            web_ros_api_arg,
             headless_arg,
             urdf_path_arg,
             base_path_arg,

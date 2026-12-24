@@ -5,7 +5,7 @@ from launcher.domain_field import DOMAIN_ROW
 
 
 class _Curses:
-    A_BOLD, A_DIM, A_NORMAL = 1, 2, 0
+    A_BOLD, A_DIM, A_NORMAL, A_REVERSE = 1, 2, 0, 4
     error = Exception
 
     def color_pair(self, n):
@@ -50,7 +50,7 @@ def _row(screen, needle):
 
 
 def _min_height(state):
-    return 2 * 5 + 4
+    return 2 * 5 + 1
 
 
 def test_visualizer_is_listed_under_tools(state):
@@ -137,7 +137,7 @@ def test_robot_and_interface_checkboxes_share_column_six(state, name):
     assert _col(screen, name) == 6
 
 
-@pytest.mark.parametrize("name", ["Emulator", "Hardware"])
+@pytest.mark.parametrize("name", ["Emulator", "Gazebo"])
 def test_backend_checkboxes_share_column_six(state, name):
     screen, _ = _draw(state)
     assert _col(screen, name) == 6
@@ -160,20 +160,25 @@ def test_subitem_checkboxes_are_in_column_ten(state, name):
     assert _col(screen, name) == 10
 
 
-def test_stack_header_follows_two_blank_rows_under_the_title(state):
+def test_the_screen_has_no_title_and_starts_with_the_backends(state):
     screen, _ = _draw(state)
-    assert _row(screen, "Lucy Launch Screen") == 0
-    assert _row(screen, "Backend") == 3
-    assert _row(screen, "Emulator") == 4
-    assert not any(y in (1, 2) for y, _, _ in screen.rows)
+    assert not any("Lucy Launch Screen" in text for _, text, _ in screen.rows)
+    assert _row(screen, "Backend") == 0
+    assert _row(screen, "Emulator") == 1
 
 
-def test_footer_text(state):
+def test_footer_key_names_are_highlighted_and_their_labels_plain(state):
     screen, _ = _draw(state)
-    assert any(
-        t == "Enter: Apply | Space: Toggle | Q/X/Esc: Stop All & Exit"
-        for _, t, _ in screen.rows
-    )
+    footer = [(t, a) for y, t, a in screen.rows if y == screen.size[0] - 1]
+    key = _Curses.A_REVERSE | _Curses.A_BOLD | (3 << 8)
+    assert footer == [
+        (" Up/Down ", key),
+        (" Move  ", 0),
+        (" Space/Enter ", key),
+        (" Select  ", 0),
+        (" Q/X ", key),
+        (" Quit", 0),
+    ]
 
 
 def test_one_row_below_minimum_height_draws_too_small_message(state):
@@ -190,5 +195,5 @@ def test_minimum_height_draws_without_error(state):
     assert display is not None
 
 
-def test_minimum_height_of_the_shipped_config_is_fourteen(state):
-    assert _min_height(state) == 14
+def test_minimum_height_of_the_shipped_config_is_eleven(state):
+    assert _min_height(state) == 11

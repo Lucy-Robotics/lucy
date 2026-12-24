@@ -1,0 +1,223 @@
+use std::collections::BTreeMap;
+use std::sync::Arc;
+use std::time::{Duration, SystemTime};
+
+use lucyd_proto::{ActiveState, JobKind};
+
+use super::{Engine, Input};
+use crate::fsm::{transition, Action, Event, Exit, Profile, State};
+use crate::logs::UnitLog;
+use crate::probe;
+use crate::process::{self, Supervised};
+use crate::scheduler::{Status, World};
+use crate::unit::UnitDef;
+
+pub struct UnitRuntime {
+    pub def: UnitDef,
+    pub state: State,
+    pub generation: u64,
+    pub process: Option<Supervised>,
+    pub since: SystemTime,
+    pub exit_code: Option<i32>,
+    pub log: Arc<UnitLog>,
+    pub next_fire: Option<SystemTime>,
+    pub published: Option<(ActiveState, Option<JobKind>, Option<String>)>,
+}
+
+impl UnitRuntime {
+    pub fn new(def: UnitDef) -> UnitRuntime {
+        UnitRuntime {
+            def,
+            state: State::Inactive,
+            generation: 0,
+            process: None,
+            since: SystemTime::now(),
+            exit_code: None,
+            log: Arc::default(),
+            next_fire: None,
+            published: None,
+        }
+    }
+
+    fn profile(&self) -> Profile {
+        Profile {
+            kind: self.def.kind,
+            has_ready_probe: self.def.ready.is_some(),
+            restart: self.def.restart,
+        }
+    }
+}
+
+pub fn world(units: &BTreeMap<String, UnitRuntime>) -> World<'_> {
+    units
+        .iter()
+        .map(|(name, unit)| {
+            (
+                name.clone(),
+                Status {
+                    def: &unit.def,
+                    state: &unit.state,
+                },
+            )
+        })
+        .collect()
+}
+
+impl Engine {
+    pub(super) fn deliver(&mut self, name: &str, event: Event) {
+        let Some(unit) = self.units.get_mut(name) else {
+            return;
+        };
+        let (state, actions) = transition(&unit.state, &unit.profile(), event);
+        let changed = state.public() != unit.state.public();
+        if changed {
+            unit.since = SystemTime::now();
+        }
+        unit.state = state;
+        if changed {
+            self.publish(name);
+            self.notify_timers(name);
+        }
+        for action in actions {
+            self.perform(name, action);
+        }
+    }
+
+    pub(super) fn on_exit(&mut self, name: &str, generation: u64, exit: Exit) {
+        let Some(unit) = self.units.get_mut(name) else {
+            return;
+        };
+        if unit.generation != generation {
+            return;
+        }
+        unit.process = None;
+        unit.exit_code = match exit {
+            Exit::Code(code) => Some(code),
+            Exit::Signal => None,
+        };
+        unit.log.push(format!("lucyd: {}", exit.describe()));
+        self.deliver(name, Event::Exited(exit));
+    }
+
+    fn perform(&mut self, name: &str, action: Action) {
+        if matches!(
+            action,
+            Action::ArmInitial
+                | Action::ArmAfterActive
+                | Action::ArmAfterInactive
+                | Action::Disarm
+                | Action::Fire
+        ) {
+            return self.perform_timer(name, action);
+        }
+        let log_dir = self.registry.runtime.join("logs");
+        let inputs = self.inputs.clone();
+        let Some(unit) = self.units.get_mut(name) else {
+            return;
+        };
+        let generation = unit.generation;
+        match action {
+            Action::Spawn => {
+                unit.generation += 1;
+                let generation = unit.generation;
+                unit.exit_code = None;
+                unit.log.open_file(&log_dir.join(format!("{name}.log")));
+                unit.log
+                    .push(format!("lucyd: starting {}", unit.def.exec.join(" ")));
+                let unit_name = name.to_string();
+                // Instanced units learn their instance: LUCY_INSTANCE / LUCY_ARG.
+                let mut def = unit.def.clone();
+                if let Ok(parsed) = crate::name::UnitName::parse(name) {
+                    if let Some(instance) = parsed.instance {
+                        def.env.insert("LUCY_INSTANCE".into(), instance.clone());
+                        let arg = self
+                            .registry
+                            .instance_arg(&instance)
+                            .map(str::to_string)
+                            .unwrap_or_else(|| instance.clone());
+                        def.env.insert("LUCY_ARG".into(), arg);
+                    }
+                }
+                let spawned = process::spawn(&def, unit.log.clone(), move |exit| {
+                    let _ = inputs.send(Input::Exited {
+                        unit: unit_name,
+                        generation,
+                        exit,
+                    });
+                });
+                let event = match spawned {
+                    Ok(process) => {
+                        unit.process = Some(process);
+                        Event::Spawned
+                    }
+                    Err(error) => {
+                        Event::SpawnFailed(format!("cannot run `{}`: {error}", unit.def.exec[0]))
+                    }
+                };
+                self.deliver(name, event);
+            }
+            Action::StartReadyProbe => {
+                let def = unit.def.clone();
+                let unit_name = name.to_string();
+                tokio::spawn(async move {
+                    let event = match probe::wait_ready(&def).await {
+                        true => Event::Ready,
+                        false => Event::ReadyTimeout,
+                    };
+                    let _ = inputs.send(Input::Timer {
+                        unit: unit_name,
+                        generation,
+                        event,
+                    });
+                });
+            }
+            Action::Terminate => {
+                if let Some(process) = &unit.process {
+                    process.terminate();
+                }
+            }
+            Action::Kill => {
+                if let Some(process) = &unit.process {
+                    process.kill();
+                }
+            }
+            Action::ArmStopTimer => arm(
+                inputs,
+                name,
+                generation,
+                unit.def.stop_timeout,
+                Event::StopTimeout,
+            ),
+            Action::ArmRestartTimer => arm(
+                inputs,
+                name,
+                generation,
+                unit.def.restart_sec,
+                Event::RestartTimer,
+            ),
+            Action::ArmInitial
+            | Action::ArmAfterActive
+            | Action::ArmAfterInactive
+            | Action::Disarm
+            | Action::Fire => unreachable!("timer actions are handled above"),
+        }
+    }
+}
+
+pub(super) fn arm(
+    inputs: tokio::sync::mpsc::UnboundedSender<Input>,
+    name: &str,
+    generation: u64,
+    delay: Duration,
+    event: Event,
+) {
+    let unit = name.to_string();
+    tokio::spawn(async move {
+        tokio::time::sleep(delay).await;
+        let _ = inputs.send(Input::Timer {
+            unit,
+            generation,
+            event,
+        });
+    });
+}

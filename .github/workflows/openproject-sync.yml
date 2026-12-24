@@ -1,0 +1,28 @@
+name: OpenProject sync
+
+on:
+  push:
+    branches-ignore: [dev, master]
+  pull_request:
+    types: [opened, reopened, edited, ready_for_review, converted_to_draft, closed]
+  pull_request_review:
+    types: [submitted]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    name: OpenProject sync
+    permissions:
+      checks: read
+      contents: read
+      pull-requests: read
+    uses: Lucy-Robotics/.github/.github/workflows/openproject-sync.yaml@master
+    with:
+      required_check: ci-ok
+    secrets:
+      OPENPROJECT_TOKEN: ${{ secrets.OPENPROJECT_TOKEN }}
