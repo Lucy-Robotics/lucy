@@ -317,6 +317,14 @@ requires = ["demo.zenohd@%i"]
     daemon
         .wait_for_log("demo.other_rmw@arm", "RMW_IMPLEMENTATION=mine")
         .await;
+    let session =
+        std::fs::read_to_string(workspace.file(".lucy/run/arm/zenoh_client.json")).unwrap();
+    let session: serde_json::Value = serde_json::from_str(&session).unwrap();
+    assert_eq!(
+        session["listen"]["endpoints"],
+        serde_json::json!(["tcp/127.0.0.1:0"]),
+        "the nodes of a robot only listen on loopback"
+    );
     daemon.shutdown().await;
 }
 
