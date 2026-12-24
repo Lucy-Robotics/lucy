@@ -1,7 +1,10 @@
+use std::net::Ipv4Addr;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use lucy_api::panel_host;
 use lucy_api::routes::RouteTable;
+use tokio::task::JoinSet;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -20,17 +23,42 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(not(feature = "ros"))]
     let app = lucy_api::router(lucy_api::loopback::loopback());
     let app = app.merge(lucy_api::routes::router(routes));
-    let api = axum::serve(listener, app.clone()).into_future();
-    let Some(panel) = std::env::var_os("LUCY_PANEL_DIR").map(PathBuf::from) else {
-        return Ok(api.await?);
+    let panel_dir = std::env::var_os("LUCY_PANEL_DIR").map(PathBuf::from);
+    let default_host = std::env::var("LUCY_PANEL_HOST").unwrap_or_default();
+    let default_host = match default_host.trim() {
+        "" => Ipv4Addr::LOCALHOST,
+        host => host
+            .parse()
+            .map_err(|e| format!("LUCY_PANEL_HOST {host}: {e}"))?,
     };
-    let port = std::env::var("PORT_CONTROL_PANEL").unwrap_or_else(|_| "4004".into());
-    let listener = tokio::net::TcpListener::bind(format!("0.0.0.0:{port}"))
-        .await
-        .map_err(|e| format!("Control Panel port {port} (PORT_CONTROL_PANEL): {e}"))?;
-    println!("Control Panel: http://localhost:{port}");
-    let panel = axum::serve(listener, lucy_api::panel::router(&panel, app)).into_future();
-    tokio::try_join!(api, panel)?;
+    let host_file = std::env::home_dir().map(|home| {
+        lucy_api::panel_host::data_dir(|name| std::env::var(name).ok(), &home).join("panel_host")
+    });
+    let app = match &host_file {
+        Some(file) => app.merge(panel_host::router(file.clone(), default_host)),
+        None => app,
+    };
+    let public_names = std::env::var("VITE_ALLOWED_HOST").unwrap_or_default();
+    let app = lucy_api::origin::refuse_foreign_websites(app, &public_names);
+    let mut servers = JoinSet::new();
+    servers.spawn(axum::serve(listener, app.clone()).into_future());
+    if let Some(panel) = panel_dir {
+        let port = std::env::var("PORT_CONTROL_PANEL").unwrap_or_else(|_| "4004".into());
+        let host = host_file
+            .and_then(|file| panel_host::saved(&file))
+            .unwrap_or(default_host);
+        let listeners = panel_host::listen(host, port.parse()?)
+            .await
+            .map_err(|e| format!("Control Panel port {port} (PORT_CONTROL_PANEL): {e}"))?;
+        println!("Control Panel: http://localhost:{port}, open on {host}");
+        let panel = lucy_api::panel::router(&panel, app);
+        for listener in listeners {
+            servers.spawn(axum::serve(listener, panel.clone()).into_future());
+        }
+    }
+    while let Some(ended) = servers.join_next().await {
+        ended??;
+    }
     Ok(())
 }
 

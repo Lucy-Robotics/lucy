@@ -111,7 +111,7 @@ curl -fsSLO "https://<download folder>/{pixi.toml,pixi.lock,lucy,lucy.cmd}" && c
 ./lucy hardware    # the SO-101 plugged in over USB instead of the emulator
 ```
 
-- `lucy_api` serves the panel on `http://localhost:4004` (`PORT_CONTROL_PANEL`) and to the local network: anyone on it can take control.
+- `lucy_api` serves the panel on `http://localhost:4004` (`PORT_CONTROL_PANEL`), on this device only. Open it to a network in its settings: anyone on that network can then take control.
 - Configurations, calibration and the journal stay in `~/.local/share/lucy`; poses stay in the browser. Keep the panel's port, since the browser stores them per address.
 - `./lucy hardware` runs the arm under the packaged `lucyd`, as `pixi run lucyctl -- start lucy.hardware@so_arm101_urdf --arg so_arm101_urdf` does in a clone.
 - The modules are in [modules.json](../installer/prebuilt/modules.json). Left out: the board firmwares (compiled for each board), the Control Center and `lucy add`.
@@ -252,6 +252,7 @@ Calibration and the active hardware config live in `~/.local/share/lucy/robots/<
 |----------|---------|---------|
 | `DEV` | unset | `true`: developer install |
 | `PORT_CONTROL_PANEL` | `4004` (+ instance number) | Host port of the control panel |
+| `LUCY_PANEL_HOST` | `127.0.0.1` | IPv4 address the control panel is open on, until one is saved in its settings; `0.0.0.0` for every network |
 | `PORT_API` | `9180` (+ instance number) | Universal API (lucy_api), proxied by Vite at `/api` |
 | `LUCY_ROBOT_PACKAGE` | see above | Robot package for the `pixi run` tasks |
 | `LUCY_NO_OPEN` | unset | `1`: the launcher does not open the control panel in the browser (`lucy --no-open`) |

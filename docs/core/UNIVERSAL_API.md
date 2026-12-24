@@ -6,10 +6,17 @@
 Vite server proxies it at `/api`, for instance `ws://<panel>/api/robot/stream`.
 
 With `LUCY_PANEL_DIR` (a built panel), it also serves that panel on port `PORT_CONTROL_PANEL` (4004) and itself
-under `/api`, so an installed Lucy needs no Vite server. Like Vite, that port is open to the local network.
+under `/api`, so an installed Lucy needs no Vite server.
+
+Vite and `lucy_api` open the panel on this device only (`127.0.0.1`). The panel's settings, or `LUCY_PANEL_HOST` in
+the root `.env`, give another address: `0.0.0.0` for every network, or one address of the machine. The one saved in
+the settings (`<data>/panel_host`) wins, and applies when Lucy restarts.
 
 The control panel takes control and streams its joint targets through it.
 There are no accounts yet: any client may take control ([wp/603](https://projects.lucy-robotics.com/wp/603)).
+Requests from a public website get a `403`: a browser page is accepted from a local address (private IP, Tailscale IP,
+`.local`, a name without a dot) or from a name listed in `VITE_ALLOWED_HOST` (Vite's syntax), set in the root `.env` so that Vite and
+the API both read it. Clients that send no `Origin`, such as scripts, are accepted.
 
 | Route | What it does |
 |---|---|
@@ -18,6 +25,7 @@ There are no accounts yet: any client may take control ([wp/603](https://project
 | `GET /routes` | The routes the installed modules expose (see Module routes) |
 | `GET /robot/joints` | Joint names, in the order of every frame |
 | `GET /robot/mesh?path=...&quality=...` | A URDF mesh as raw bytes from `/mesh/get`; `x-lucy-mesh-encoding` is `glb`, `zlib` or `utf8` |
+| `GET`, `PUT /panel/host` | The address the panel is open on after a restart, `{"host": "0.0.0.0"}` |
 | `WS /robot/stream` | Binary joint targets up, joint states down. Only the latest target counts. |
 
 ## Module routes

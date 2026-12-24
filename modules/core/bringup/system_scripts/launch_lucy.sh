@@ -96,7 +96,7 @@ tmux send-keys -t $SESSION_NAME:0.0 "cd $WORKSPACE && pixi run lucyd" C-m
 if [ "$WEB_AVAILABLE" = true ]; then
     echo -e "${BLUE}🌐 Setting up web interface pane...${NC}"
     tmux send-keys -t $SESSION_NAME:0.1 "cd $WEB_DIR" C-m
-    tmux send-keys -t $SESSION_NAME:0.1 "yarn dev --host" C-m
+    tmux send-keys -t $SESSION_NAME:0.1 "yarn dev" C-m
 
 else
     tmux send-keys -t $SESSION_NAME:0.1 "clear" C-m
