@@ -42,6 +42,20 @@ def test_writes_the_urdf_and_the_controllers_into_the_run_folder(generated, tmp_
     )
 
 
+def test_fast_keeps_the_full_rate_of_the_robot(generated, monkeypatch, tmp_path):
+    rates = []
+    monkeypatch.setattr(backend_stack, "normal_rate_hz", lambda root: 60)
+    monkeypatch.setattr(
+        backend_stack, "write_controllers", lambda src, dst, rate: rates.append(rate)
+    )
+    run_dir = tmp_path / "run"
+    argv = [str(tmp_path / "so_arm101_urdf"), str(run_dir), "--backend", "hardware"]
+    backend_stack.main(argv)
+    (run_dir / "fast").touch()
+    backend_stack.main(argv)
+    assert rates == [60, None]
+
+
 def test_refuses_an_unknown_backend(generated, tmp_path):
     with pytest.raises(SystemExit):
         backend_stack.main([str(tmp_path), str(tmp_path / "run"), "--backend", "mock"])

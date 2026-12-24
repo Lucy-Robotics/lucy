@@ -8,7 +8,7 @@ Developer install, platform notes and launch workflows. Install and the Control 
 |--------|----------|
 | [modules/core/](../modules/core/README.md) | Essential ROS 2 packages: bringup, config pipeline and generator, calibration, supervisor, ros2_control plugin, messages |
 | [modules/backends/hardware/](../modules/backends/hardware/README.md) | Embedded firmware for the hardware backend |
-| [modules/addons/](../modules/addons) | Addons: `video_stream` (camera_ros), `teleop_hand` (hand tracking), [`teleop_leader`](../modules/addons/teleop_leader/README.md) (SO-101 leader arm), `poses`, `sensors`, `random`, `reset`, `cli` (lucy_cli) |
+| [modules/addons/](../modules/addons) | Addons: `video_stream` (camera_ros), `teleop_hand` (hand tracking), [`teleop_leader`](../modules/addons/teleop_leader/README.md) (SO-101 leader arm), [`dataset_recorder`](../modules/addons/dataset_recorder/README.md) (LeRobot datasets), `poses`, `sensors`, `random`, `reset`, `cli` (lucy_cli) |
 | [modules/robots/](../modules/robots) | Robot description packages |
 | [control_panel/](../control_panel/README.md) | Web control panel |
 | [apps/windows/](../apps/windows/README.md) | Lucy.exe, the Windows installer and launcher |
@@ -187,6 +187,7 @@ ros2 launch lucy_bringup lucy.launch.py backend:=gazebo
 | ROS packages | `pixi run test` | each package's `test/` |
 | Firmware crates | `pixi run firmware-test` | each crate's `tests/` |
 | Control panel | `yarn lint && yarn test` in `control_panel/` | `control_panel/test` |
+| Dataset recorder | `pixi run --manifest-path modules/addons/dataset_recorder/recorder/pixi.toml test` | `modules/addons/dataset_recorder/recorder/tests` |
 | Generated module files are fresh | `pixi run python installer/gen_modules.py --check` | |
 
 Pitfalls:

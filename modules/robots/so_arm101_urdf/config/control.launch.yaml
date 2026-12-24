@@ -1,3 +1,5 @@
 urdf_path: description/urdf/robot.urdf.xacro
 base_path: description
 bridge: host
+# Fast turns at the update_rate of robot_definition.yaml.
+normal_rate_hz: 60

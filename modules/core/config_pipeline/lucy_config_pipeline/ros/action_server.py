@@ -92,12 +92,30 @@ class PipelineActionServer(Node):
             self._lucyd.close()
         return super().destroy_node()
 
-    def _goal_callback(self, _goal_request: ConfigurePipeline.Goal) -> GoalResponse:
+    def try_begin(self) -> bool:
         with self._busy_lock:
             if self._busy:
-                return GoalResponse.REJECT
+                return False
             self._busy = True
-            return GoalResponse.ACCEPT
+            return True
+
+    def finish(self) -> None:
+        with self._busy_lock:
+            self._busy = False
+
+    def restart_stack(self) -> tuple[bool, str]:
+        try:
+            return make_lucyd_reload(
+                self._lucyd_client(),
+                unit=self._lucyd_unit,
+                progress=lambda **_: None,
+                cancelled=lambda: False,
+            )()
+        except LucydError as error:
+            return False, str(error)
+
+    def _goal_callback(self, _goal_request: ConfigurePipeline.Goal) -> GoalResponse:
+        return GoalResponse.ACCEPT if self.try_begin() else GoalResponse.REJECT
 
     def _cancel_callback(self, _goal_handle) -> CancelResponse:
         return CancelResponse.ACCEPT
@@ -142,5 +160,4 @@ class PipelineActionServer(Node):
                 goal_handle.abort()
             return result_to_msg(result)
         finally:
-            with self._busy_lock:
-                self._busy = False
+            self.finish()

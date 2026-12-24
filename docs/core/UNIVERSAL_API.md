@@ -93,6 +93,25 @@ Each WebSocket is a client of `client_registry_node`: the API sends its heartbea
 
 Targets go to every active `JointTrajectoryController` listed by `/controller_manager/list_controllers`, one `JointTrajectory` point each.
 
+## Journal
+
+`lucy_api` appends who did what to `<data>/journal/<robot>.jsonl`, where `<data>` is `$LUCY_DATA_DIR`, else `$XDG_DATA_HOME/lucy`,
+else `~/.local/share/lucy`. `<robot>` is the `lucyd` instance; without one, nothing is written.
+At 5 MB the file becomes `<robot>.jsonl.1`, replacing the older one. One JSON object per line:
+`{"at_ms": ..., "client": "lucy_api_1", "address": "192.168.1.20", "action": "delegate", "target": "teleop_leader", "error": ""}`.
+
+| `action` | `target` | When |
+|---|---|---|
+| `acquire`, `release` | | a client asks for control or gives it back; `error` is the refusal |
+| `in_control` | | the client in control changed, whoever asked; an empty `client` means nobody |
+| `delegate`, `delegation_ended` | delegation | a delegation is asked for, then ends for any reason |
+| `call`, `call_failed` | service | a service call through `/ros`, except `/rosapi/*`; then its failure, if any |
+| `goal`, `goal_failed`, `cancel` | action, goal id for `cancel` | the same for an action goal |
+| `publish` | topic | a client's first message on a motion topic, then each change between allowed and refused |
+
+Targets and message contents are not recorded. Without accounts, a client is a connection: `address` is what the panel's
+proxy reports, `local` for a program that connects to the port directly, and such a program can send a false one.
+
 ## Build
 
 colcon builds `lucy_api` with the `ros` feature (r2r), with the cargo that `pixi run rust-setup` installs in the Pixi env (install.py runs it);
