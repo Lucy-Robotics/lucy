@@ -246,6 +246,38 @@ jobs:
           corepack yarn@4.18.0 build
           corepack yarn@4.18.0 test
 
+  panel-a11y:
+    name: Control panel (accessibility, WCAG 2.2 AA)
+    needs: changes
+    if: needs.changes.outputs.panel == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: control_panel
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.yarn/berry/cache
+          key: yarn-berry-${{ runner.os }}-${{ hashFiles('control_panel/yarn.lock') }}
+          restore-keys: yarn-berry-${{ runner.os }}-
+      - run: corepack yarn@4.18.0 install --immutable
+      - run: corepack yarn@4.18.0 playwright install --with-deps chromium
+      # Fails on issues missing from test/a11y/baseline.json; the report lands in the job summary.
+      - run: corepack yarn@4.18.0 test:a11y
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: a11y-report
+          path: |
+            control_panel/a11y-report/
+            control_panel/playwright-report/
+          if-no-files-found: ignore
+
   panel-coverage:
     name: Control panel (upload coverage)
     needs: panel
@@ -535,7 +567,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
-    needs: [changes, ros, ros-coverage, workspace, lint, panel, panel-coverage, firmware, firmware-coverage, firmware-host-os, firmware-windows, mesh-tools, meshes, api, windows-app, lucyd]
+    needs: [changes, ros, ros-coverage, workspace, lint, panel, panel-a11y, panel-coverage, firmware, firmware-coverage, firmware-host-os, firmware-windows, mesh-tools, meshes, api, windows-app, lucyd]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed, or was skipped on a pull request

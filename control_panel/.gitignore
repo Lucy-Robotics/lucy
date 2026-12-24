@@ -41,3 +41,10 @@ todo.md
 
 # c8 coverage output
 coverage/
+
+# Accessibility scan (yarn test:a11y)
+dist-a11y
+dist-a11y-auth
+a11y-report/
+test-results/
+playwright-report/

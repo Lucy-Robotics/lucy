@@ -7,14 +7,9 @@ import { act } from './react-harness.ts';
 import ROSLIB from 'roslib';
 import { RosService } from '../src/Services/ros/ros.service.ts';
 import type { ConnectionStatus } from '../src/Services/ros/ros.service.ts';
+import { HARDWARE_CONFIG, HARDWARE_YAML } from './fixtures/backendReplies.ts';
 
-export const HARDWARE_YAML = `
-boards:
-  head:
-    controller: { name: head_controller }
-actuators:
-  - { id: neck, board: head, urdf_joint: neck_joint, virtual_pin: 0 }
-`;
+export { HARDWARE_YAML };
 
 interface SentMessage {
     op: string;
@@ -44,7 +39,7 @@ export function fakeRosConnection({ hardwareYaml = HARDWARE_YAML, services = {} 
             const values = typeof answer === 'function' ? answer(message.args) : answer;
             queueMicrotask(() => ros.emit(message.id!, { result: true, values }));
         } else if (message.op === 'call_service' && message.service?.endsWith('get')) {
-            const values = { success: true, robot_package: 'inmoov_urdf', config_yaml: hardwareYaml, config_name: 'active' };
+            const values = HARDWARE_CONFIG(hardwareYaml);
             queueMicrotask(() => ros.emit(message.id!, { result: true, values }));
         }
     };
