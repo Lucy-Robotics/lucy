@@ -212,10 +212,15 @@ client, store); the client reconnects with a growing delay while the daemon is u
 | `pixi run lucyd` | Daemon in the foreground; Ctrl-C stops every unit |
 | `pixi run lucy-tui` | Terminal interface |
 | `pixi run lucyctl -- start emulator.robot@so_arm101_urdf --wait` | Command line |
+| `eval "$(pixi run lucyctl -- env so1)"` | In a dev shell: `ros2 topic`, rqt and lucy-cli see the robot `so1` (see below) |
 | `pixi run lucyd-test` | fmt, clippy and the Rust tests |
 
 `LUCYD_LISTEN` (or `lucyd run --listen`) changes the TCP address, `LUCYD_WS_LISTEN`
 (or `lucyd run --ws-listen`) the WebSocket one, `LUCYD_LOG` the log filter.
+
+Each robot has its own zenoh router, listening on localhost only, so two robots can use the same
+topic names without mixing. ROS tools on their default RMW therefore see nothing until `lucyctl env`
+points them at one robot. Run `ros2 daemon stop` first when the ros2 daemon was started before.
 
 ## Limits of the POC
 
@@ -228,9 +233,9 @@ client, store); the client reconnects with a growing delay while the daemon is u
   `lucy.launch.py`, which includes `web_ros_api` (lucy_api and the config pipeline), so restarting `gazebo.stack@`
   restarts those too.
 - `hardware.robot@<instance> <robot>` has the same shape as the emulator, its `hardware.stack@` holding `hardware.urdf@`, `core.rsp@`, `hardware.control@` (`ros2_control_node`, `LUCY_SHM_DIR` set) `hardware.controllers@` and `hardware.torque@` (`scripts/torque_gate.py`: Control Robot ON/OFF from `/lucy/active_client` writes 1.0/0.0 on the `torque_enable` controllers when a `/lucy/active_client` message (republished at 1 Hz) turns it ON or OFF and each time a controller starts listening; off by default. A lock already held when the gate starts, as after a stack restart, needs a fresh OFF then ON, with one warning. A respawn of the gate alone (on-failure, or `lucyctl restart hardware.torque@<instance>`) while control is held therefore writes 0.0: the arm goes limp until OFF then ON, which fails safe. `hardware.torque@` is ordered only after `core.config@`, which it does not require: a stack started on its own has no lock and stays OFF), no `lucy_bringup` or supervisor. `hardware.calibrated@` (`lucy_config_generator.require_calibrated`) fails while an enabled actuator has no physical limits, and `hardware.control@` requires it: while waiting for calibration `ros2_control` stays off, and `hardware.stack@` stays up because control and controllers are `wants`, while the bridge (in `<robot>.robot@`) and `hardware.calibration@` (in `hardware.robot@`) stay outside the stack. Applying a calibration restarts `hardware.stack@`: the oneshot is replayed and now passes, and `hardware.control@` and `hardware.controllers@`, failed until then, are started again. The firmware bridges are units of the robot module, one per board
-  (`so_arm101_urdf.bridge_linux_so_arm@`, `inmoov_urdf.bridge_rp2040_*@`), which `bridge_exec.py` resolves (serial from the
-  active hardware config) and execs. Start a robot through its own target, always with the robot argument:
-  `lucyctl start so_arm101_urdf.robot@so1 --arg so_arm101_urdf`. `inmoov_i2_urdf` declares none yet: under lucyd its stack has no bridge.
+  (`so_arm101_urdf.bridge_linux_so_arm@`, `inmoov_urdf.bridge_rp2040_*@`, `inmoov_i2_urdf.bridge_rp2040_*@`), which `bridge_exec.py` resolves (serial from the
+  active hardware config) and execs, unless an actuator model has no installed driver. Start a robot through its own target, always with the robot argument:
+  `lucyctl start so_arm101_urdf.robot@so1 --arg so_arm101_urdf`.
 - The SHM segment of each ros2_control node is the file `%t/%i/shm/<node>.shm` (`LUCY_SHM_DIR`), not a `/dev/shm` object:
   nodes of one instance never share a segment, and `.lucy/run` is on disk, not tmpfs. Without `LUCY_SHM_DIR` (launcher,
   `lucy_bringup`) the POSIX name `/<node>.domain<ROS_DOMAIN_ID>` is unchanged.

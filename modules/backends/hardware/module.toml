@@ -85,7 +85,9 @@ env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/
 # member of hardware.stack@, and a reload must never restart the config pipeline.
 # Not ordered after hardware.controllers@: the gate must see the lock free before an
 # operator can take it, and it writes whenever a controller starts listening.
-requires = ["core.zenohd@%i", "hardware.urdf@%i"]
+# Requires ros2_control so a crash restarts the gate too: torque then stays OFF until
+# Control Robot is turned OFF then ON.
+requires = ["core.zenohd@%i", "hardware.urdf@%i", "hardware.control@%i"]
 after = ["core.zenohd@%i", "core.config@%i", "hardware.urdf@%i"]
 restart = "on-failure"
 restart_sec = 2

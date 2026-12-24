@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use lucyd_proto::{DepNode, ModuleInfo, UnitDetail, UnitSummary};
 
 pub fn modules(modules: &[ModuleInfo]) {
@@ -108,4 +110,20 @@ fn now_ms() -> u64 {
 
 fn field(label: &str, value: &str) {
     println!("  {label:<12} {value}");
+}
+
+pub fn ros_exports(zenoh_config: &Path) -> String {
+    let quoted = zenoh_config.display().to_string().replace('\'', r"'\''");
+    format!("export RMW_IMPLEMENTATION=rmw_zenoh_cpp\nexport ZENOH_SESSION_CONFIG_URI='{quoted}'\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exports_survive_a_quote_and_a_space_in_the_path() {
+        let exports = ros_exports(Path::new("/it's here/zenoh_client.json"));
+        assert!(exports.ends_with("URI='/it'\\''s here/zenoh_client.json'\n"));
+    }
 }

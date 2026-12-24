@@ -117,8 +117,8 @@ def run(controllers_yaml: Path) -> int:
 
     controllers = torque_enable_controllers(controllers_yaml)
     if not controllers:
-        print(f"no torque_enable controller in {controllers_yaml}", file=sys.stderr)
-        return 1
+        print(f"no torque_enable controller in {controllers_yaml}: nothing to gate")
+        return 0
 
     rclpy.init()
     node = Node("lucy_torque_gate")

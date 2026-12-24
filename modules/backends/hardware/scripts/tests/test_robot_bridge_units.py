@@ -25,28 +25,26 @@ def definition_boards(robot: Path) -> set[str]:
     return set(yaml.safe_load(path.read_text(encoding="utf-8")).get("boards") or {})
 
 
-ROBOTS_WITH_UNITS = sorted(
-    robot for robot in ROBOTS.iterdir() if (robot / "module.toml").is_file() and bridge_units(robot)
+ROBOTS_WITH_BOARDS = sorted(
+    definition.parents[1]
+    for definition in ROBOTS.glob("*/config/robot_definition.yaml")
+    if definition_boards(definition.parents[1])
 )
 
 
-def test_the_robots_with_bridge_units_are_found():
-    assert {robot.name for robot in ROBOTS_WITH_UNITS} >= {"so_arm101_urdf", "inmoov_urdf"}
-
-
-@pytest.mark.parametrize("robot", ROBOTS_WITH_UNITS, ids=lambda robot: robot.name)
+@pytest.mark.parametrize("robot", ROBOTS_WITH_BOARDS, ids=lambda robot: robot.name)
 def test_one_bridge_unit_per_board_of_the_definition(robot):
     assert set(bridge_units(robot)) == definition_boards(robot)
 
 
-@pytest.mark.parametrize("robot", ROBOTS_WITH_UNITS, ids=lambda robot: robot.name)
+@pytest.mark.parametrize("robot", ROBOTS_WITH_BOARDS, ids=lambda robot: robot.name)
 def test_each_unit_execs_its_own_board_with_its_own_shm_dir(robot):
     for board, spec in bridge_units(robot).items():
         assert spec["exec"][-2:] == ["%m", board]
         assert spec["env"]["LUCY_SHM_DIR"] == "%t/%i/shm"
 
 
-@pytest.mark.parametrize("robot", ROBOTS_WITH_UNITS, ids=lambda robot: robot.name)
+@pytest.mark.parametrize("robot", ROBOTS_WITH_BOARDS, ids=lambda robot: robot.name)
 def test_the_robot_target_requires_every_bridge(robot):
     manifest = tomllib.loads((robot / "module.toml").read_text(encoding="utf-8"))
     units = manifest["units"]

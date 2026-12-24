@@ -4,6 +4,7 @@ use lucyd_proto::JobKind;
 
 use crate::fsm::{Event, State};
 use crate::graph::predecessors;
+use crate::plan::running_processes_requiring;
 use crate::unit::UnitDef;
 
 pub struct Status<'a> {
@@ -62,6 +63,7 @@ impl Scheduler {
 
     pub fn step(&mut self, world: &World) -> Vec<(String, Event)> {
         self.stop_dependents_of_lost_units(world);
+        self.restart_dependents_of_crashed_units(world);
         let before = predecessors(world.values().map(|status| status.def));
         let mut sends = Vec::new();
         loop {
@@ -187,6 +189,9 @@ impl Scheduler {
         for required in &status.def.requires {
             let required = required.to_string();
             if let Some(dependency) = world.get(&required) {
+                if *dependency.state == State::AutoRestart {
+                    return Decision::Wait;
+                }
                 if dependency.state.is_down() && !self.jobs.contains_key(&required) {
                     return Decision::SendAndDone(Event::DependencyFailed(lost_reason(
                         &required,
@@ -223,16 +228,31 @@ impl Scheduler {
         }
     }
 
+    fn is_busy(&self, unit: &str) -> bool {
+        self.jobs
+            .get(unit)
+            .is_some_and(|job| !(job.kind == JobKind::Start && job.dispatched))
+    }
+
+    fn restart_dependents_of_crashed_units(&mut self, world: &World) {
+        for (name, status) in world {
+            if *status.state != State::AutoRestart || self.jobs.contains_key(name) {
+                continue;
+            }
+            for dependent in running_processes_requiring(name, world) {
+                if !self.is_busy(&dependent) {
+                    self.restart(&dependent);
+                }
+            }
+        }
+    }
+
     fn stop_dependents_of_lost_units(&mut self, world: &World) {
         for (name, status) in world {
             if !matches!(status.state, State::Activating | State::Active) {
                 continue;
             }
-            let busy = self
-                .jobs
-                .get(name)
-                .is_some_and(|job| !(job.kind == JobKind::Start && job.dispatched));
-            if busy {
+            if self.is_busy(name) {
                 continue;
             }
             let lost = status.def.requires.iter().find_map(|required| {

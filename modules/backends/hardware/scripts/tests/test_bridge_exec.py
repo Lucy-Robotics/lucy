@@ -48,3 +48,15 @@ def test_robot_with_an_unknown_bridge_is_refused(tmp_path):
     (tmp_path / "config" / "control.launch.yaml").write_text("bridge: usb\n")
     with pytest.raises(ValueError, match="usb"):
         bridge_exec.declared_bridge(tmp_path)
+
+
+def test_no_bridge_starts_for_a_servo_without_driver(tmp_path, monkeypatch, capsys):
+    robot = tmp_path / "arm_urdf"
+    (robot / "config").mkdir(parents=True)
+    (robot / "config" / "control.launch.yaml").write_text("bridge: host\n")
+    hardware_yaml = tmp_path / "source.yaml"
+    hardware_yaml.write_text("actuators:\n  - {id: a, model: unknown/12v}\n")
+    monkeypatch.setattr(bridge_exec, "hardware_yaml_of", lambda _root: hardware_yaml)
+    monkeypatch.setattr(bridge_exec.os, "execvp", lambda *_: pytest.fail("bridge started"))
+    assert bridge_exec.main([str(robot), "linux_arm"]) == 1
+    assert "unknown/12v" in capsys.readouterr().err
