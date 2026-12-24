@@ -1,3 +1,4 @@
+name = "SO-ARM101"
 summary = "SO-ARM101 6-DOF arm."
 
 [when.hardware]

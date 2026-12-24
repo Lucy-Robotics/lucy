@@ -37,8 +37,14 @@ fn target(name: &str, template: bool) -> UnitSummary {
 }
 
 fn module(id: &str, module_type: &str, units: Vec<UnitSummary>) -> ModuleInfo {
+    let name = match id {
+        "inmoov_urdf" => "InMoov",
+        "so_arm101_urdf" => "SO-ARM101",
+        _ => id,
+    };
     ModuleInfo {
         id: id.into(),
+        name: Some(name.into()),
         module_type: module_type.into(),
         path: id.into(),
         units,
@@ -657,10 +663,7 @@ fn nothing_starts_by_itself_the_first_time_or_next_to_a_running_robot() {
 fn the_real_robot_never_starts_by_itself() {
     let mut app = after("lucy.hardware@", "so_arm101_urdf");
     assert!(app.update(Input::Modules(listing())).is_empty());
-    assert_eq!(
-        message(&app),
-        "Select Hardware to start SO-ARM101 12 V again"
-    );
+    assert_eq!(message(&app), "Select Hardware to start SO-ARM101 again");
     assert_eq!(
         choose(&mut app, "lucy.hardware@"),
         [start(
@@ -677,7 +680,7 @@ fn a_last_robot_that_was_removed_is_reported() {
     assert_eq!(message(&app), "Gazebo is no longer installed");
     let mut app = after("lucy.emulator@", "robocar_urdf");
     assert!(app.update(Input::Modules(listing())).is_empty());
-    assert_eq!(message(&app), "Robocar is no longer installed");
+    assert_eq!(message(&app), "robocar_urdf is no longer installed");
 }
 
 #[test]

@@ -10,6 +10,7 @@ use crate::spec::{ManifestUnits, TagSpec, UnitSpec};
 #[derive(Debug, Clone)]
 pub struct ModuleManifest {
     pub id: String,
+    pub name: Option<String>,
     pub module_type: String,
     pub rel_path: String,
     pub dir: PathBuf,
@@ -46,6 +47,7 @@ struct Catalog {
 #[derive(Deserialize)]
 struct CatalogEntry {
     id: String,
+    name: Option<String>,
     module_type: String,
     path: Option<String>,
 }
@@ -105,6 +107,7 @@ fn load_module(workspace: &Path, entry: CatalogEntry) -> Result<ModuleManifest, 
     })?;
     Ok(ModuleManifest {
         id: entry.id,
+        name: entry.name,
         module_type: entry.module_type,
         rel_path,
         dir,

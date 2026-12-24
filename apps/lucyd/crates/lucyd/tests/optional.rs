@@ -9,7 +9,7 @@ fn workspace(demo_toml: &str, inmoov_toml: &str) -> Workspace {
         workspace.file("installer/modules.json"),
         r#"{"modules":[
             {"id":"demo","module_type":"core","path":"demo"},
-            {"id":"so_arm101_urdf","module_type":"robot","path":"robots/so_arm101_urdf"},
+            {"id":"so_arm101_urdf","name":"SO-ARM101","module_type":"robot","path":"robots/so_arm101_urdf"},
             {"id":"inmoov_urdf","module_type":"robot","path":"robots/inmoov_urdf"},
             {"id":"gazebo","module_type":"backend","path":"backends/gazebo"}
         ]}"#,
@@ -206,4 +206,20 @@ fn check_ignores_units_whose_module_is_not_installed() {
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
     );
+}
+
+#[tokio::test]
+async fn list_carries_the_name_a_module_gives_itself() {
+    let workspace = workspace("", "");
+    let daemon = Daemon::start(&workspace).await;
+    let Reply::Modules { modules } = daemon.client.request(Command::List).await.unwrap() else {
+        panic!("expected the modules");
+    };
+    let name = |id: &str| {
+        let module = modules.iter().find(|module| module.id == id).unwrap();
+        module.name.as_deref()
+    };
+    assert_eq!(name("so_arm101_urdf"), Some("SO-ARM101"));
+    assert_eq!(name("inmoov_urdf"), None);
+    daemon.shutdown().await;
 }

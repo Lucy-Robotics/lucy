@@ -15,8 +15,9 @@ const SOURCE = new URL('../src/', import.meta.url).href;
 const TESTS = new URL('../test/', import.meta.url).href;
 const ADDONS = new URL('../../modules/addons/', import.meta.url).href;
 
-const CATALOG = { robot: ['inmoov_urdf', 'marty_urdf', 'so_arm101_urdf'], backend: ['emulator', 'gazebo', 'hardware'], addon: ['poses', 'reset'] };
-const MODULES = Object.entries(CATALOG).flatMap(([module_type, ids]) => ids.map((id) => ({ id, module_type, description: `The ${id} module.` })));
+const CATALOG = { robot: ['inmoov_i2_urdf', 'inmoov_urdf', 'marty_urdf', 'so_arm101_urdf'], backend: ['emulator', 'gazebo', 'hardware'], addon: ['poses', 'reset'] };
+const NAMES = { inmoov_i2_urdf: 'InMoov i2', inmoov_urdf: 'InMoov', marty_urdf: 'Marty', so_arm101_urdf: 'SO-ARM101' };
+const MODULES = Object.entries(CATALOG).flatMap(([module_type, ids]) => ids.map((id) => ({ id, name: NAMES[id] ?? id, module_type, description: `The ${id} module.` })));
 const VIRTUAL = { 'virtual:lucy-catalog': `export default ${JSON.stringify(MODULES)};` };
 
 export async function resolve(specifier, context, next) {

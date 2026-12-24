@@ -35,11 +35,11 @@ function addonPackages(): Plugin {
 const CATALOG = fileURLToPath(new URL("../installer/modules.json", import.meta.url));
 const CATALOG_ID = "virtual:lucy-catalog";
 
-type CatalogModule = { id: string; module_type: string; description: string };
+type CatalogModule = { id: string; name: string; module_type: string; description: string };
 
 export function catalogModules(text: string): CatalogModule[] {
   const { modules } = JSON.parse(text) as { modules: CatalogModule[] };
-  return modules.map(({ id, module_type, description }) => ({ id, module_type, description }));
+  return modules.map(({ id, name, module_type, description }) => ({ id, name, module_type, description }));
 }
 
 function moduleCatalog(): Plugin {

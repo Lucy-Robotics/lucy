@@ -10,8 +10,8 @@ use lucyd_proto::{ActiveState, Command, JobKind, UnitSummary};
 
 use crate::app::{App, Key, Link as Daemon};
 use crate::catalog::{
-    robot_rank, stage, unit_rank, Link, Section, ADD_INTERFACE, ADD_ROBOT, DEFAULT_ROBOT,
-    HARDWARE_UNIT, PANEL_SESSION, PANEL_UNIT, PANEL_URL,
+    stage, unit_rank, Link, Section, ADD_INTERFACE, ADD_ROBOT, DEFAULT_ROBOT, HARDWARE_UNIT,
+    PANEL_SESSION, PANEL_UNIT, PANEL_URL,
 };
 use crate::last_robot::LastRobot;
 
@@ -148,8 +148,14 @@ impl App {
             .filter(|module| types.contains(module.module_type.as_str()))
             .map(|module| module.id.as_str())
             .collect();
-        robots.sort_by_key(|robot| robot_rank(robot));
+        robots.sort_by(|a, b| self.robot_label(a).cmp(self.robot_label(b)));
         robots
+    }
+
+    pub fn robot_label<'a>(&'a self, robot: &'a str) -> &'a str {
+        (self.modules.iter().find(|module| module.id == robot))
+            .and_then(|module| module.name.as_deref())
+            .unwrap_or(robot)
     }
 
     pub fn section_items(&self, section: Section) -> Vec<Row<'_>> {

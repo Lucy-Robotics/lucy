@@ -147,6 +147,7 @@ mod tests {
         app.update(Input::Modules(vec![
             ModuleInfo {
                 id: "lucy".into(),
+                name: None,
                 module_type: "core".into(),
                 path: "modules/lucy".into(),
                 units: vec![
@@ -156,6 +157,7 @@ mod tests {
             },
             ModuleInfo {
                 id: "so_arm101_urdf".into(),
+                name: Some("SO-ARM101".into()),
                 module_type: "robot".into(),
                 path: "robots/so_arm101_urdf".into(),
                 units: vec![],
@@ -176,7 +178,7 @@ mod tests {
             "> Backend",
             "      [x] Emulator [RUNNING]",
             "  Robot",
-            "      [x] SO-ARM101 12 V [RUNNING]",
+            "      [x] SO-ARM101 [RUNNING]",
             "       ↗  Add yours",
             "  Control Interfaces",
             "  Tools",

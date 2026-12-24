@@ -108,13 +108,13 @@ def load_manifests(root: Path) -> list[dict]:
         text = path.read_text(encoding="utf-8")
         data = tomllib.loads(text)
         when = data.get("when", {})
-        if set(data) - {"summary", "requires", "when", "pixi", "e2e", "api", "units", "tags"} or any(set(t) - {"requires"} for t in when.values()):
-            raise SystemExit(f"{path}: a manifest holds only `summary`, `requires = [...]`, [when.<module>], [e2e], [api], [pixi...], [units...] and [tags...] tables")
+        if set(data) - {"name", "summary", "requires", "when", "pixi", "e2e", "api", "units", "tags"} or any(set(t) - {"requires"} for t in when.values()):
+            raise SystemExit(f"{path}: a manifest holds only `name`, `summary`, `requires = [...]`, [when.<module>], [e2e], [api], [pixi...], [units...] and [tags...] tables")
         parent = innermost(folder, folders)
         mine = sorted(d for d, m in owner.items() if m == mid)
         modules.append({
             "id": mid,
-            "name": mid,
+            "name": data.get("name") or mid,
             "description": data.get("summary") or description(folder, mine),
             "module_type": module_type,
             "requires": sorted(set(data.get("requires", [])) | ({"core", parent} - {mid, None})),

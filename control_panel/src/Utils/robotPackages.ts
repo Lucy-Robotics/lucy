@@ -3,21 +3,16 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import catalog from 'virtual:lucy-catalog';
+
 export interface RobotList {
     active: string;
     available: string[];
     supported: string[];
 }
 
-const ROBOT_LABELS: Record<string, string> = {
-    inmoov_urdf: 'InMoov',
-    inmoov_i2_urdf: 'InMoov i2',
-    marty_urdf: 'Marty',
-    robocar_urdf: 'Robocar',
-    so_arm101_urdf: 'SO-ARM101',
-};
-
-export const robotLabel = (robotPackage: string): string => ROBOT_LABELS[robotPackage] ?? robotPackage;
+export const robotLabel = (robotPackage: string): string =>
+    catalog.find(({ id }) => id === robotPackage)?.name ?? robotPackage;
 
 // shortcut: 5 A is the stock SO-101 supply, not the user's; derive it from the hardware the user declares once Lucy has its catalogue of supported hardware.
 const ROBOT_MAX_CURRENT_A: Record<string, number> = {

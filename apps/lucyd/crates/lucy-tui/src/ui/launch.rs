@@ -7,7 +7,7 @@ use ratatui::Frame;
 use super::fit;
 use super::footer::{keys_line, Keys};
 use crate::app::App;
-use crate::catalog::{robot_label, unit_label, Section, PANEL_UNIT};
+use crate::catalog::{unit_label, Section, PANEL_UNIT};
 use crate::launch::{Page, Row, Status};
 
 const MIN_WIDTH: u16 = 40;
@@ -158,17 +158,17 @@ fn section_row(app: &App, section: Section, line: &mut Writer) {
         .section_items(section)
         .iter()
         .filter(|row| app.is_checked(row))
-        .map(label)
+        .map(|row| label(app, row))
         .collect();
     if !on.is_empty() {
         line.push(&format!("  {}", on.join(", ")), DIM);
     }
 }
 
-fn label<'a>(row: &Row<'a>) -> &'a str {
+fn label<'a>(app: &'a App, row: &Row<'a>) -> &'a str {
     match row {
         Row::Unit(unit) => unit_label(&unit.name),
-        Row::Robot(robot) => robot_label(robot),
+        Row::Robot(robot) => app.robot_label(robot),
         Row::Section(section) => section.title(),
         Row::Link(link) => link.name,
     }
@@ -188,7 +188,7 @@ fn choice_row(app: &App, row: &Row, line: &mut Writer) {
         None => ("", PLAIN),
     };
     let room = line.room.saturating_sub(text.len());
-    line.push(&fit(label(row), room), style);
+    line.push(&fit(label(app, row), room), style);
     line.push(text, color);
     if let Some(stage) = app.stage_hint(row) {
         line.push(&format!(" {stage}"), DIM);
