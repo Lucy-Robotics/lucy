@@ -832,7 +832,7 @@ export const RobotControlPanel: React.FC = () => {
             label: 'Addons',
             pinEnd: true,
             items: lucyModules
-                ? [{ key: 'addons', icon: <ExtensionsIcon />, label: 'Manage addons', onClick: () => setManaging('addon') }]
+                ? [{ key: 'addons', icon: <ExtensionsIcon />, label: 'Manage addons', caption: isMobile ? 'ADDONS' : undefined, onClick: () => setManaging('addon') }]
                 : [],
         },
     ].filter(({ items }) => items.length > 0);
