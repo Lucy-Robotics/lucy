@@ -794,7 +794,7 @@
     {
       "id": "webrtc",
       "name": "webrtc",
-      "description": "WebRTC video: sends a camera to the panel as H.264 that adapts to the network.",
+      "description": "Smoother robot cameras over WebRTC.",
       "module_type": "addon",
       "requires": [
         "core",
@@ -816,7 +816,8 @@
             "type": "sensor_msgs/msg/CompressedImage"
           }
         ]
-      }
+      },
+      "path": "modules/addons/webrtc"
     },
     {
       "id": "inmoov_i2_urdf",

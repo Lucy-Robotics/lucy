@@ -1,3 +1,4 @@
+summary = "Smoother robot cameras over WebRTC."
 requires = ["video_stream"]
 
 [[api.stream]]
