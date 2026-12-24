@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useHref, useLocation, useNavigate } from 'react-router-dom';
 import { Button, Space, Grid, Tooltip } from 'antd';
 import { ControlOutlined, EditOutlined } from '@ant-design/icons';
 import { ROUTES } from '../Constants/routes.ts';
@@ -18,8 +18,44 @@ const navigationItems = [
     { to: ROUTES.robotConfiguration, label: 'CONFIGURATION', icon: <EditOutlined /> },
 ];
 
-export const Navigation: React.FC = () => {
+interface NavItemProps {
+    to: string;
+    label: string;
+    icon: React.ReactNode;
+    compact: boolean;
+}
+
+/** One link styled as a button, so keyboard focus stops once and shows the button's focus ring. */
+const NavItem: React.FC<NavItemProps> = ({ to, label, icon, compact }) => {
     const location = useLocation();
+    const navigate = useNavigate();
+    const href = useHref(to);
+    const isActive = location.pathname === to;
+
+    const onClick = (event: React.MouseEvent<HTMLElement>) => {
+        // Modified clicks keep the browser's own behaviour (new tab, new window).
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        navigate(to);
+    };
+
+    return (
+        <Tooltip title={compact ? label : undefined}>
+            <Button
+                href={href}
+                onClick={onClick}
+                aria-label={label}
+                aria-current={isActive ? 'page' : undefined}
+                className={`nav-item-btn ${isActive ? 'active' : ''}`}
+                icon={icon}
+            >
+                {!compact && label}
+            </Button>
+        </Tooltip>
+    );
+};
+
+export const Navigation: React.FC = () => {
     const screens = useBreakpoint();
 
     const compact = !screens.xl;
@@ -27,21 +63,9 @@ export const Navigation: React.FC = () => {
     return (
         <nav style={{ display: 'flex', justifyContent: screens.md ? 'center' : 'flex-start', gridColumn: 2 }}>
             <Space size={8}>
-                {navigationItems.map(item => {
-                    const isActive = location.pathname === item.to;
-                    return (
-                        <Tooltip title={compact ? item.label : undefined} key={item.to}>
-                            <Link to={item.to} aria-label={item.label}>
-                                <Button
-                                    className={`nav-item-btn ${isActive ? 'active' : ''}`}
-                                    icon={item.icon}
-                                >
-                                    {!compact && item.label}
-                                </Button>
-                            </Link>
-                        </Tooltip>
-                    );
-                })}
+                {navigationItems.map(item => (
+                    <NavItem key={item.to} {...item} compact={compact} />
+                ))}
             </Space>
         </nav>
     );
