@@ -321,6 +321,33 @@ requires = ["demo.zenohd@%i"]
 }
 
 #[tokio::test]
+async fn a_ready_command_talks_to_the_zenoh_router_like_its_unit() {
+    let _guard = PORT_LOCK.lock().await;
+    let workspace = Workspace::with_module(&format!(
+        r#"
+[units."zenohd@"]
+type = "service"
+exec = {sleep}
+
+[units."zenohd@".resources]
+tcp_ports = 1
+
+[units."node@"]
+type = "service"
+exec = {sleep}
+requires = ["demo.zenohd@%i"]
+ready = {{ exec = {probe}, timeout = 5 }}
+"#,
+        sleep = exec(&["sleep"]),
+        probe = exec(&["env-is", "RMW_IMPLEMENTATION", "rmw_zenoh_cpp"]),
+    ));
+    let mut daemon = Daemon::start(&workspace).await;
+    daemon.send(support::start("demo.node@arm")).await.unwrap();
+    daemon.wait_for("demo.node@arm", ActiveState::Active).await;
+    daemon.shutdown().await;
+}
+
+#[tokio::test]
 async fn two_units_of_one_instance_get_distinct_ports() {
     let _guard = PORT_LOCK.lock().await;
     let workspace = Workspace::with_module(&format!(
