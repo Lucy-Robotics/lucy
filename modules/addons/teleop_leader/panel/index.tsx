@@ -17,8 +17,8 @@ import { createPoseStore, railItem, type LeaderStatus } from './railItem.tsx';
 const STATUS_TOPIC = '/lucy/teleop_leader/status';
 const JOINTS_TOPIC = '/lucy/teleop_leader/joints';
 const ENABLE_SERVICE = '/lucy/teleop_leader/enable';
-const CONTROL_STATE_TOPIC = '/lucy_control/state';
-const FAST_SERVICE = '/lucy_control/fast';
+const FAST_TOPIC = '/lucy/fast';
+const FAST_SERVICE = '/lucy/fast/set';
 const DELEGATION = 'teleop_leader';
 const DISPLAY_PERIOD_MS = 33;
 const FOLLOW_STEP_MS = 20;
@@ -47,11 +47,9 @@ function useWindow({ isSending, joints, publishPose }: ControlPage) {
         }
     }, { latched: true });
 
-    const [fast, setFast] = useState(false);
+    const [fast, setFast] = useState<boolean | null>(null);
     const [switchingFast, setSwitchingFast] = useState(false);
-    useTopic<{ data: string }>(CONTROL_STATE_TOPIC, 'std_msgs/msg/String', open, (msg) => {
-        setFast(!!(JSON.parse(msg.data) as { fast?: boolean }).fast);
-    }, { latched: true });
+    useTopic<{ data: boolean }>(FAST_TOPIC, 'std_msgs/msg/Bool', open, (msg) => setFast(msg.data), { latched: true });
     const switchFast = (wanted: boolean) => {
         setSwitchingFast(true);
         setBool(FAST_SERVICE, wanted)

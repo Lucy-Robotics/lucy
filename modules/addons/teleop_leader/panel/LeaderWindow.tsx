@@ -13,7 +13,8 @@ const LeaderView = lazy(() => import('./LeaderView.tsx'));
 export interface LeaderHeaderProps {
     status: LeaderStatus | null;
     isSending: boolean;
-    fast: boolean;
+    /** null: this robot has a single control rate. */
+    fast: boolean | null;
     switchingFast: boolean;
     onFast: (fast: boolean) => void;
 }
@@ -47,11 +48,13 @@ export function LeaderHeader({ status, isSending, fast, switchingFast, onFast }:
                     </Button>
                 </Tooltip>
             ))}
-            <Tooltip title={fastHint(isSending, switchingFast)}>
-                <span style={{ display: 'flex', marginLeft: 'auto' }}>
-                    <ChamferCheckbox checked={fast} disabled={isSending || switchingFast} onChange={onFast} label="Fast" />
-                </span>
-            </Tooltip>
+            {fast !== null && (
+                <Tooltip title={fastHint(isSending, switchingFast)}>
+                    <span style={{ display: 'flex', marginLeft: 'auto' }}>
+                        <ChamferCheckbox checked={fast} disabled={isSending || switchingFast} onChange={onFast} label="Fast" />
+                    </span>
+                </Tooltip>
+            )}
         </div>
     );
 }

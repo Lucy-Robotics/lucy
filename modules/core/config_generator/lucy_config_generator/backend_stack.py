@@ -6,12 +6,14 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
-import shutil
 import sys
 from typing import Sequence
 
 import yaml
 
+from .control_rate import is_fast
+from .control_rate import normal_rate_hz
+from .control_rate import write_controllers
 from .data_dir import resolve_config_dir
 from .ensure import ensure_generated
 from .robot_urdf import write_robot_urdf
@@ -38,7 +40,8 @@ def write_backend_stack(robot_root: Path, backend: str, run_dir: Path) -> None:
     )
     run_dir.mkdir(parents=True, exist_ok=True)
     write_robot_urdf(robot_root, backend, inputs, run_dir / ROBOT_URDF)
-    shutil.copyfile(inputs.controllers_yaml, run_dir / CONTROLLERS_YAML)
+    rate_hz = None if is_fast(run_dir) else normal_rate_hz(robot_root)
+    write_controllers(inputs.controllers_yaml, run_dir / CONTROLLERS_YAML, rate_hz)
     write_rsp_params(run_dir, use_sim_time=False)
 
 

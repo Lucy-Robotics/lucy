@@ -28,7 +28,6 @@ def definition(calibrated: bool, rate: int = 100) -> str:
 
 
 class Params(StackParams):
-    _fast = False
 
     def __init__(self, config_dir: Path, package_root: Path):
         values = {

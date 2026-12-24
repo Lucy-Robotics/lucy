@@ -51,6 +51,20 @@ def test_robot_state_publisher_reads_the_urdf_of_the_run_folder(tmp_path, use_si
     assert params["use_sim_time"] is use_sim_time
 
 
+def test_fast_keeps_the_full_rate_of_the_robot(generated, monkeypatch, tmp_path):
+    rates = []
+    monkeypatch.setattr(backend_stack, "normal_rate_hz", lambda root: 60)
+    monkeypatch.setattr(
+        backend_stack, "write_controllers", lambda src, dst, rate: rates.append(rate)
+    )
+    run_dir = tmp_path / "run"
+    argv = [str(tmp_path / "so_arm101_urdf"), str(run_dir), "--backend", "hardware"]
+    backend_stack.main(argv)
+    (run_dir / "fast").touch()
+    backend_stack.main(argv)
+    assert rates == [60, None]
+
+
 @pytest.mark.parametrize("backend", ["mock", "gazebo"])
 def test_refuses_a_backend_it_does_not_build(generated, tmp_path, backend):
     with pytest.raises(SystemExit):

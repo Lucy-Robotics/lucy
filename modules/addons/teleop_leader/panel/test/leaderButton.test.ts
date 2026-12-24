@@ -59,8 +59,8 @@ test('Fast can be switched only with Control Robot off, and says why', async () 
     const { LeaderHeader } = await import('../LeaderWindow.tsx');
     const { fastHint } = await import('../railItem.tsx');
     const asked: boolean[] = [];
-    const header = (isSending: boolean) => createElement(LeaderHeader, {
-        status: status(), isSending, fast: false, switchingFast: false, onFast: (fast: boolean) => asked.push(fast),
+    const header = (isSending: boolean, fast: boolean | null = false) => createElement(LeaderHeader, {
+        status: status(), isSending, fast, switchingFast: false, onFast: (fast: boolean) => asked.push(fast),
     });
     const shown = await render(header(true));
     const toggle = () => shown.container.querySelector<HTMLInputElement>('input[type=checkbox]')!;
@@ -69,5 +69,7 @@ test('Fast can be switched only with Control Robot off, and says why', async () 
     await shown.rerender(header(false));
     toggle().click();
     assert.deepEqual(asked, [true]);
+    await shown.rerender(header(false, null));
+    assert.equal(toggle(), null);
     await shown.unmount();
 });

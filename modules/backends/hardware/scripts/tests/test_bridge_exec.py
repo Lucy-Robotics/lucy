@@ -110,3 +110,25 @@ def test_a_stop_lets_the_bridge_release_the_torque_before_the_unit_exits():
         assert unit.stdout.read().strip() == "torque released"
     finally:
         unit.kill()
+
+
+def test_the_firmware_turns_at_the_rate_of_the_controllers(tmp_path, monkeypatch):
+    controllers = tmp_path / "controllers.yaml"
+    controllers.write_text("controller_manager: {ros__parameters: {update_rate: 60}}\n")
+    started = []
+    monkeypatch.setenv(bridge_exec.RATE_ENV, "1")
+    monkeypatch.setattr(bridge_exec, "declared_bridge", lambda root: "host")
+    monkeypatch.setattr(bridge_exec, "bridge_executable", lambda bridge: "host-firmware")
+    monkeypatch.setattr(bridge_exec, "hardware_yaml_of", lambda root: tmp_path)
+    monkeypatch.setattr(bridge_exec, "require_actuator_drivers", lambda path: None)
+    monkeypatch.setattr(bridge_exec, "read_boards", lambda path: {})
+    monkeypatch.setattr(
+        bridge_exec,
+        "run_bridge",
+        lambda _: started.append(bridge_exec.os.environ[bridge_exec.RATE_ENV]),
+    )
+    argv = [str(tmp_path), "linux_so_arm", "--controllers"]
+    bridge_exec.main([*argv, str(controllers)])
+    assert started == ["60"]
+    assert bridge_exec.main([*argv, str(tmp_path / "missing.yaml")]) == 1
+    assert started == ["60"]
