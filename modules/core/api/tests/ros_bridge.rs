@@ -264,13 +264,32 @@ async fn a_motion_topic_takes_messages_only_from_the_client_in_control(
     );
 }
 
-async fn image_data_reaches_the_client_as_base64(url: &str) {
+async fn image_data_reaches_the_client_as_base64_or_raw_bytes_in_cbor(url: &str) {
     let mut socket = connect(url).await;
     let topic = format!("{PREFIX}/camera");
     send(&mut socket, json!({"op": "subscribe", "id": "s1", "topic": topic, "type": "sensor_msgs/msg/CompressedImage"})).await;
     let message = next_op(&mut socket, "publish").await;
     assert_eq!(message["msg"]["format"], "jpeg");
     assert_eq!(message["msg"]["data"], "/9gA");
+
+    let mut binary = connect(url).await;
+    send(&mut binary, json!({"op": "subscribe", "id": "s1", "topic": topic, "type": "sensor_msgs/msg/CompressedImage", "compression": "cbor"})).await;
+    let frame = timeout(WAIT, async {
+        loop {
+            if let Some(Ok(Message::Binary(frame))) = binary.next().await {
+                return frame;
+            }
+        }
+    })
+    .await
+    .expect("no binary frame");
+    let frame: ciborium::Value = ciborium::from_reader(&frame[..]).unwrap();
+    let msg = frame.into_map().unwrap().pop().unwrap().1;
+    let data = msg.into_map().unwrap().pop().unwrap();
+    assert_eq!(
+        data,
+        ("data".into(), ciborium::Value::Bytes(vec![0xff, 0xd8, 0]))
+    );
 }
 
 async fn bridge_subscriptions(publisher: &r2r::Publisher<RosString>, expected: usize) -> usize {
@@ -462,7 +481,7 @@ async fn the_bridge_opens_the_declared_topics_and_gates_motion() {
     a_latched_topic_published_before_the_client_reaches_it(&url).await;
     an_undeclared_topic_is_refused_with_a_status(&url).await;
     a_declared_topic_relays_what_the_client_publishes(&url, &mut robot).await;
-    image_data_reaches_the_client_as_base64(&url).await;
+    image_data_reaches_the_client_as_base64_or_raw_bytes_in_cbor(&url).await;
     clients_of_one_topic_share_one_ros_subscription(&url, &robot).await;
     a_late_client_gets_the_latched_message_of_each_publisher(&url, &robot).await;
     a_topic_with_a_volatile_publisher_still_reaches_the_client(&url, &robot).await;
