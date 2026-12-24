@@ -18,13 +18,17 @@ JOINT_LIMITS_FILE = "joint_limits.yaml"
 SOURCE_FILE = "source.yaml"
 
 
-def active_generated_files(config_dir: Path) -> dict[str, str]:
-    try:
-        data = yaml.safe_load((config_dir / "active.yaml").read_text(encoding="utf-8"))
-        if isinstance(data, dict):
-            return resolve_generated_files(data)
-    except (OSError, ValueError, yaml.YAMLError):
-        pass
+def _generated_names(config_dir: Path) -> dict[str, str]:
+    for path in (
+        generated_dir_for(config_dir) / SOURCE_FILE,
+        config_dir / "active.yaml",
+    ):
+        try:
+            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return resolve_generated_files(data)
+        except (OSError, ValueError, yaml.YAMLError):
+            continue
     return dict(GENERATED_FILES_DEFAULTS)
 
 
@@ -51,7 +55,7 @@ class GeneratedFiles:
 def generated_files(
     config_dir: Path, names: dict[str, str] | None = None
 ) -> GeneratedFiles:
-    names = names or active_generated_files(config_dir)
+    names = names or _generated_names(config_dir)
     out_dir = generated_dir_for(config_dir)
     limits = out_dir / JOINT_LIMITS_FILE
     source = out_dir / SOURCE_FILE

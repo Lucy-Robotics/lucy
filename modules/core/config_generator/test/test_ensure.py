@@ -14,6 +14,7 @@ from lucy_config_generator.definition import generation_source
 from lucy_config_generator.definition import seeded_text
 from lucy_config_generator.ensure import ensure_generated
 from lucy_config_generator.ensure import STAMP_FILE
+from lucy_config_generator.generated_files import generated_files
 from lucy_config_generator.physical_limits import PHYSICAL_LIMIT_KEYS
 from lucy_config_generator.root_blocks import set_root_block
 import pytest
@@ -68,6 +69,19 @@ def test_the_generation_source_is_kept_in_the_cache(robot):
     source = generation_source(config_dir, root, root.name)
     assert files.source_yaml == generated_dir_for(config_dir) / "source.yaml"
     assert files.source_yaml.read_text(encoding="utf-8") == source
+
+
+def test_the_generated_names_are_known_before_active_yaml_exists(robot):
+    config_dir, root = robot
+    (config_dir / "active.yaml").unlink()
+    definition = root / "config" / "robot_definition.yaml"
+    names = {"ros2_control_xacro": "arm_ros2_control.xacro"}
+    definition.write_text(
+        set_root_block(_definition(), "generated_files", names), encoding="utf-8"
+    )
+    files = ensure_generated(config_dir, root)
+    assert files.ros2_control_file == "arm_ros2_control.xacro"
+    assert generated_files(config_dir) == files
 
 
 def test_a_deleted_source_is_written_again(robot):
