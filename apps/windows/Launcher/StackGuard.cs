@@ -3,11 +3,12 @@ using Lucy.Core;
 namespace Lucy.Launcher;
 
 /// <summary>
-/// Single-stack guard and orphan sweep — Windows port of launcher/preflight.py and
-/// launcher/process.py: find Lucy stack processes tied to this workspace that nobody owns.
+/// Finds Lucy processes tied to a workspace that is about to be removed.
 /// </summary>
 public static class StackGuard
 {
+    private const int RosLogRetentionDays = 7;
+
     private static readonly string[] NodeMarkers =
     {
         "lucy-api", "lucy.launch.py", "rviz2", "robot_state_publisher", "ros2_control_node",
@@ -41,57 +42,12 @@ public static class StackGuard
         return true;
     }
 
-    public static List<ProcessSnapshot> FindOrphans(Workspace ws, ISet<int>? owned = null)
+    public static List<ProcessSnapshot> FindOrphans(Workspace ws)
     {
         var self = Environment.ProcessId;
         return ProcessInspector.SnapshotAll()
-            .Where(p => owned == null || !owned.Contains(p.Id))
             .Where(p => IsLucyOrphan(p, ws.Root, self))
             .ToList();
-    }
-
-    /// <summary>cleanup → wait up to 10 s → cleanup again (process.py _finish_teardown).</summary>
-    public static async Task<int> SweepAsync(Workspace ws, ISet<int>? owned = null)
-    {
-        var killed = 0;
-        for (var pass = 0; pass < 2; pass++)
-        {
-            var orphans = await Task.Run(() => FindOrphans(ws, owned));
-            if (orphans.Count == 0) break;
-            foreach (var o in orphans)
-            {
-                Log.Info($"orphan sweep: killing {o.Id} {o.Name}: {o.CommandLine}");
-                ProcessInspector.KillTree(o.Id);
-                killed++;
-            }
-            var deadline = DateTime.UtcNow.AddSeconds(10);
-            while (DateTime.UtcNow < deadline && orphans.Any(o => ProcessInspector.IsAlive(o.Id)))
-                await Task.Delay(250);
-        }
-        return killed;
-    }
-
-    /// <summary>Another launcher (pidfile) still alive?</summary>
-    public static int? LiveLauncherPid(Workspace ws)
-    {
-        try
-        {
-            if (!File.Exists(ws.PidFile)) return null;
-            if (!int.TryParse(File.ReadAllText(ws.PidFile).Trim(), out var pid)) return null;
-            if (pid == Environment.ProcessId || !ProcessInspector.IsAlive(pid)) return null;
-            var snap = ProcessInspector.Snapshot(pid);
-            if (snap == null) return null;
-            var isLauncher = snap.Name.Equals("Lucy", StringComparison.OrdinalIgnoreCase)
-                             || snap.CommandLine.Contains("-m launcher") || snap.CommandLine.Contains("launcher.py");
-            return isLauncher ? pid : null;
-        }
-        catch { return null; }
-    }
-
-    public static void WritePidFile(Workspace ws)
-    {
-        try { File.WriteAllText(ws.PidFile, Environment.ProcessId.ToString()); }
-        catch (Exception ex) { Log.Warn($"pidfile: {ex.Message}"); }
     }
 
     /// <summary>process.py prune_ros_logs: drop ~/.ros/log entries older than 7 days.</summary>
@@ -101,7 +57,7 @@ public static class StackGuard
         {
             var dir = Path.Combine(ShellEnv.UserProfile, ".ros", "log");
             if (!Directory.Exists(dir)) return;
-            var cutoff = DateTime.Now.AddDays(-LauncherConstants.RosLogRetentionDays);
+            var cutoff = DateTime.Now.AddDays(-RosLogRetentionDays);
             foreach (var d in new DirectoryInfo(dir).EnumerateFileSystemInfos())
             {
                 if (d.Name == "latest" || d.LastWriteTime >= cutoff) continue;

@@ -27,7 +27,7 @@ public sealed class LucydLauncher : ObservableObject
         _logs = new UnitLogs(ws, Sessions);
         _tools = new RosTools(ws, Sessions);
         _tools.Changed += Refresh;
-        _panel = PanelAddress.Configured(ws, ws.CreateEnvironment());
+        _panel = PanelAddress.Configured(ws);
     }
 
     public Workspace Ws { get; }
@@ -118,7 +118,7 @@ public sealed class LucydLauncher : ObservableObject
         ct.ThrowIfCancellationRequested();
         if (!Sessions.Contains(_daemon.Output)) Sessions.Insert(0, _daemon.Output);
         var env = Ws.CreateEnvironment();
-        _panel = PanelAddress.Free(Ws, env);
+        _panel = PanelAddress.Configured(Ws).OnFreePort();
         env["VITE_PORT"] = _panel.Port.ToString();
         OnPropertyChanged(nameof(PanelUrl));
         return await _daemon.StartAsync(env, ct);

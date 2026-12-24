@@ -8,11 +8,6 @@ public sealed class Workspace
     public string Root { get; }
     public string EnvFile => Path.Combine(Root, ".env");
     public string ConfigDir => Path.Combine(Root, "launcher", "config");
-    public string LauncherConfig => Path.Combine(ConfigDir, "launcher_config.json");
-    public string LauncherConfigLocal => Path.Combine(ConfigDir, "launcher_config.json.local");
-    public string ModifiersFile => Path.Combine(Root, ".lucy_launcher_modifiers.json");
-    public string SelectionFile => Path.Combine(Root, ".lucy_launcher_state.json");
-    public string PidFile => Path.Combine(Root, ".lucy_launcher.pid");
     public string InstallProfile => Path.Combine(ConfigDir, "install.profile.json");
     /// <summary>The modules install.py built (installer/module_selection.py); missing means all.</summary>
     public string InstalledModules => Path.Combine(Root, ".lucy", "installed.json");
@@ -30,13 +25,6 @@ public sealed class Workspace
     /// <summary>Built: same check as Lucy.py is_installed().</summary>
     public bool IsInstalled =>
         File.Exists(Path.Combine(Root, "install", "setup.bat")) || File.Exists(Path.Combine(Root, "install", "setup.bash"));
-
-    /// <summary>
-    /// package.py _ros_pkg_installed. Windows builds use colcon --merge-install, where packages
-    /// land in install/share/&lt;pkg&gt; instead of install/&lt;pkg&gt;: accept both layouts.
-    /// </summary>
-    public bool IsRosPackageInstalled(string pkg) =>
-        Directory.Exists(Path.Combine(Root, "install", pkg)) || Directory.Exists(Path.Combine(Root, "install", "share", pkg));
 
     public bool DevMode => DotEnv.GetDevMode(EnvFile);
 
