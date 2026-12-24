@@ -183,6 +183,11 @@ test('instancePort only accepts lucyd ports', async () => {
     assert.equal(instancePort('/other/21001'), undefined);
 });
 
+test('every robot proxy tells its lucy_api the address of the browser', async () => {
+    const { instanceProxies } = await import('../vite.config.ts');
+    assert.ok(Object.values(instanceProxies()).every((proxy) => proxy.xfwd));
+});
+
 test('instanceStack: ready once the robot target is active and no job is pending', () => {
     const unit = (name: string, kind: 'target' | 'service', state: 'active' | 'activating' | 'failed' | 'inactive', job?: 'start') =>
         ({ name, module: 'emulator', kind, state, template: false, job });
