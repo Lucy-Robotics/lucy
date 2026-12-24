@@ -22,11 +22,14 @@ from pathlib import Path
 import sys
 from typing import Sequence
 
+from lucy_config_generator.control_rate import read_rate_hz
 from lucy_config_generator.data_dir import resolve_config_dir
 from lucy_config_generator.generated_files import generated_files
 from lucy_config_generator.robot_paths import load_robot_launch_defaults
 from lucy_config_generator.schema import derive_ros2_node_name
 import yaml
+
+RATE_ENV = "LUCY_CONTROL_RATE_HZ"
 
 # Robot `bridge:` value -> (colcon package, executable), as for `ros2 run`.
 BRIDGE_EXECUTABLES = {
@@ -98,6 +101,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Exec the firmware bridge of one board.")
     parser.add_argument("robot_root", type=Path)
     parser.add_argument("board_id")
+    parser.add_argument(
+        "--controllers", type=Path, help="turn at the update_rate of this controllers.yaml"
+    )
     args = parser.parse_args(argv)
     robot_root = args.robot_root.resolve()
     try:
@@ -106,7 +112,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             bridge_executable(bridge),
             *bridge_argv(bridge, args.board_id, read_boards(robot_root)),
         ]
-    except (ValueError, LookupError) as exc:
+        if args.controllers:
+            os.environ[RATE_ENV] = str(read_rate_hz(args.controllers))
+    except (ValueError, LookupError, OSError) as exc:
         print(exc, file=sys.stderr)
         return 1
     print("exec", *command, flush=True)

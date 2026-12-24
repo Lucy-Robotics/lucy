@@ -28,7 +28,7 @@ follower's Feetech driver.
 The leader is read 120 times per second while the robot is controlled at 60 Hz. **Fast**, in the
 window's title, restarts the control at 100 Hz and reads the leader 500 times per second: the arm
 follows about 10 ms sooner, for about twice the processor use. It can only be switched with
-**Control Robot OFF**, and lasts until Lucy restarts.
+**Control Robot OFF**, and is kept for this robot. It is hidden on a robot with a single control rate.
 
 ROS API: `/lucy/teleop_leader/enable` and `/lucy/teleop_leader/follow` (`std_srvs/SetBool`),
 `/lucy/teleop_leader/status` (`std_msgs/String`, JSON, latched), `/lucy/teleop_leader/joints`

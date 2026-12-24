@@ -54,7 +54,7 @@ published on `/lucy_control/state` (`std_msgs/String`, transient local):
 ```json
 {"state": "SPAWNING", "index": 3, "total": 4, "label": "Activating controllers",
  "plan": ["Building robot model", "..."], "reason": "", "supervisor_pid": 123,
- "cm_pid": 456, "active": 0, "fast": false, "seq": 7, "stamp": 1780000000.0}
+ "cm_pid": 456, "active": 0, "seq": 7, "stamp": 1780000000.0}
 ```
 
 `index` is the 1-based position in the plan (0 in `PREPARING` and `STOPPING`, equal to
@@ -63,13 +63,6 @@ published on `/lucy_control/state` (`std_msgs/String`, transient local):
 
 Extra fields: `degraded` (bool), `recover_attempt` and `recover_at` (see below). `reason`
 also carries the degradation text while `degraded` is true.
-
-## Service `/lucy_control/fast` (`std_srvs/SetBool`)
-
-With the host firmware, the controllers and the motor loop turn at 60 Hz to spare the processor.
-Fast leaves them at the rate of the robot's configuration (100 Hz) and lasts until the supervisor
-stops. Switching it restarts the stack, so it is refused while a client controls the robot. The
-other bridges always keep the robot's own rate.
 
 ## Degradation (READY, real and mock paths)
 

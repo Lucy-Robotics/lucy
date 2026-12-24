@@ -25,7 +25,6 @@ def test_state_file_content_and_topic_match_on_every_transition(make_node, tmp_p
         "degraded",
         "recover_attempt",
         "recover_at",
-        "fast",
     }
     assert all(set(s) == keys for s in h.states)
     assert [s["seq"] for s in h.states] == sorted(s["seq"] for s in h.states)

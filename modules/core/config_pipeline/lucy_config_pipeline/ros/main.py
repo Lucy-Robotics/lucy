@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
+from lucy_config_generator.control_rate import normal_rate_hz
 from lucy_config_generator.robot_paths import robot_description_paths
 from lucy_config_store.seeding import prepare_config_dir
 from lucy_config_store.store import ConfigStore
@@ -10,6 +12,7 @@ import rclpy
 
 from .action_server import PipelineActionServer
 from .config_services_node import ConfigServicesNode
+from .fast_control_node import FastControlNode
 from ..core.pipeline.models import PipelinePaths
 
 
@@ -79,24 +82,29 @@ def main() -> None:
         base_path=paths.base_path,
     )
     action_node = PipelineActionServer(paths=paths, config_store=store)
+    nodes = [services_node, action_node]
+    run_dir = os.environ.get("LUCY_RUN_DIR")
+    if run_dir and normal_rate_hz(paths.robot_root):
+        nodes.append(FastControlNode(run_dir=Path(run_dir), pipeline=action_node))
 
-    # 11 threads: 1 for the action's _execute (which blocks for minutes during
+    # 12 threads: 1 for the action's _execute (which blocks for minutes during
     # build/flash and seconds during reload), 1 for the reload service-client
     # response callback that unblocks _execute, 1 for config/get, list, save,
-    # activate and delete (mutually exclusive among themselves), and 8 for
+    # activate and delete (mutually exclusive among themselves), 1 for the Fast
+    # switch (which blocks while the stack restarts), and 8 for
     # mesh/get so the viewer's concurrent mesh fetches run in parallel instead
     # of queueing behind a single worker thread.
-    executor = rclpy.executors.MultiThreadedExecutor(num_threads=11)
-    executor.add_node(services_node)
-    executor.add_node(action_node)
+    executor = rclpy.executors.MultiThreadedExecutor(num_threads=12)
+    for node in nodes:
+        executor.add_node(node)
     try:
         executor.spin()
     except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
         pass
     finally:
         executor.shutdown()
-        services_node.destroy_node()
-        action_node.destroy_node()
+        for node in nodes:
+            node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()
 

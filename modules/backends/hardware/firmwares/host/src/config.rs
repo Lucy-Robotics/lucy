@@ -17,7 +17,7 @@ pub const JOINTS: usize = 6;
 
 pub const TICK_PERIOD_US: u32 = 10_000;
 
-/// The controllers' period, from LUCY_CONTROL_RATE_HZ when the supervisor sets it.
+/// The controllers' period, from LUCY_CONTROL_RATE_HZ when bridge_exec.py sets it.
 pub fn tick_period_us(rate_hz: Option<&str>) -> u32 {
     match rate_hz.and_then(|hz| hz.parse().ok()) {
         Some(hz @ 1..=1000) => 1_000_000 / hz,

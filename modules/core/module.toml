@@ -87,6 +87,11 @@ type = "std_msgs/msg/String"
 access = "subscribe"
 
 [[api.topic]]
+name = "/lucy/fast"
+type = "std_msgs/msg/Bool"
+access = "subscribe"
+
+[[api.topic]]
 name = "/lucy/control_blocked"
 type = "std_msgs/msg/String"
 access = "subscribe"
@@ -172,6 +177,10 @@ name = "/*/commands"
 type = "std_msgs/msg/Float64MultiArray"
 access = "publish"
 control = true
+
+[[api.service]]
+name = "/lucy/fast/set"
+type = "std_srvs/srv/SetBool"
 
 [[api.service]]
 name = "/lucy/get_client_count"
@@ -265,7 +274,7 @@ tcp_ports = 1
 type = "service"
 description = "Config pipeline services + ConfigurePipeline action for one instance"
 exec = ["ros2", "launch", "lucy_config_pipeline", "config_pipeline.launch.py", "robot_package:=%a"]
-env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json", LUCY_LUCYD_UNIT = "auto", LUCY_WORKSPACE = "%w" }
+env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json", LUCY_LUCYD_UNIT = "auto", LUCY_WORKSPACE = "%w", LUCY_RUN_DIR = "%t/%i" }
 requires = ["core.zenohd@%i"]
 after = ["core.zenohd@%i"]
 restart = "on-failure"

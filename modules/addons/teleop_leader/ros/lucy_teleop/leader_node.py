@@ -31,6 +31,7 @@ from rclpy.qos import QoSProfile
 from rclpy.signals import SignalHandlerOptions
 from sensor_msgs.msg import JointState
 from serial.tools import list_ports
+from std_msgs.msg import Bool
 from std_msgs.msg import String
 from std_srvs.srv import SetBool
 from trajectory_msgs.msg import JointTrajectory
@@ -45,10 +46,10 @@ NOT_READING = "no leader arm is being read"
 STATUS_TOPIC = "/lucy/teleop_leader/status"
 JOINTS_TOPIC = "/lucy/teleop_leader/joints"
 CALIBRATION_STATUS_TOPIC = "/lucy/calibration/status"
-CONTROL_STATE_TOPIC = "/lucy_control/state"
+FAST_TOPIC = "/lucy/fast"
 # Faster than the controller, so each of its cycles takes a pose just read.
-RATE_HZ = 120
-FAST_RATE_HZ = 500
+RATE_HZ = 500
+NORMAL_RATE_HZ = 120
 MAX_MISSED_READS = 100
 OFF_MESSAGE = "off"
 
@@ -117,9 +118,7 @@ class LeaderTeleop(Node):
         )
         self.create_timer(1.0, self._tick)
         self._read_timer = self.create_timer(1.0 / RATE_HZ, self._step)
-        self.create_subscription(
-            String, CONTROL_STATE_TOPIC, self._on_control_state, LATCHED
-        )
+        self.create_subscription(Bool, FAST_TOPIC, self._on_fast, LATCHED)
         self._say(OFF_MESSAGE)
 
     def _say(self, message: str, problem: bool = False) -> None:
@@ -163,8 +162,8 @@ class LeaderTeleop(Node):
     def _on_measured(self, msg: JointState) -> None:
         self._measured.update(zip(msg.name, msg.position))
 
-    def _on_control_state(self, msg: String) -> None:
-        rate = FAST_RATE_HZ if json.loads(msg.data).get("fast") else RATE_HZ
+    def _on_fast(self, msg: Bool) -> None:
+        rate = RATE_HZ if msg.data else NORMAL_RATE_HZ
         self._read_timer.timer_period_ns = 1_000_000_000 // rate
 
     def _switch_off(self, message: str, problem: bool = False) -> None:

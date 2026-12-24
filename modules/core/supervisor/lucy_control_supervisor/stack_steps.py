@@ -97,11 +97,6 @@ class StackRunner(ChildProcesses, BridgeLauncher, ControllerSpawner):
         return self._graph.count_publishers(self.ROBOT_DESCRIPTION_TOPIC) > 0
 
     def start_cm(self, cfg: _StackConfig) -> None:
-        rate = (
-            ["-p", f"controller_manager:update_rate:={cfg.update_rate}"]
-            if cfg.update_rate
-            else []
-        )
         cmd = [
             *node_argv("controller_manager", "ros2_control_node"),
             "--ros-args",
@@ -110,7 +105,6 @@ class StackRunner(ChildProcesses, BridgeLauncher, ControllerSpawner):
             "-r",
             "~/robot_description:=/robot_description",
             *controller_manager_priority_args(),
-            *rate,
         ]
         popen = self._popen(
             cmd,

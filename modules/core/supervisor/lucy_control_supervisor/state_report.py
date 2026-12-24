@@ -56,7 +56,6 @@ class StateReport:
             supervisor_pid=os.getpid(),
             cm_pid=self._runner.cm_pid(),
             active=self._run.n_active,
-            fast=self._fast,
             stamp=time.time(),
         )
         return payload
