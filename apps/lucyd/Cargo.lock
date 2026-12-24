@@ -886,6 +886,8 @@ dependencies = [
  "futures",
  "lucyd-proto",
  "ratatui",
+ "serde",
+ "serde_json",
  "tokio",
 ]
 

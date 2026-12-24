@@ -5,7 +5,8 @@
 
 /**
  * What the control page can launch, as pure data: the tagged units of every module,
- * one section per tag, like lucy-tui's Launch tab (apps/lucyd/crates/lucy-tui/src/launch.rs).
+ * one section per tag. lucy-tui's Launch tab starts the same units
+ * (apps/lucyd/crates/lucy-tui/src/launch.rs).
  * The robot section feeds the robot and backend menus of the 3D view.
  * A template that takes a robot module runs as `<template><robot>` with the robot
  * as argument, the instance name lucy-tui and lucyctl users get too.

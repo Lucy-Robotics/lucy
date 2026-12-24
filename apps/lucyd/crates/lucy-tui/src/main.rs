@@ -1,12 +1,16 @@
 mod app;
+mod catalog;
 mod keys;
+mod last_robot;
 mod launch;
+mod links;
 mod net;
 mod rows;
 mod ui;
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use anyhow::Result;
 use clap::Parser;
@@ -18,6 +22,8 @@ use tokio::sync::mpsc::unbounded_channel;
 use app::{App, Input};
 use net::Target;
 
+const TICK: Duration = Duration::from_millis(250);
+
 #[derive(Parser)]
 #[command(version, about = "Terminal interface for lucyd")]
 struct Cli {
@@ -25,6 +31,11 @@ struct Cli {
     address: Option<SocketAddr>,
     #[arg(long)]
     workspace: Option<PathBuf>,
+}
+
+fn is_set(variable: &str) -> bool {
+    std::env::var(variable)
+        .is_ok_and(|value| matches!(value.to_lowercase().as_str(), "1" | "true" | "yes"))
 }
 
 #[tokio::main]
@@ -38,11 +49,17 @@ async fn main() -> Result<()> {
         ),
     };
     let (inputs, mut received) = unbounded_channel();
-    let commands = net::spawn(target, inputs);
+    let commands = net::spawn(target, inputs.clone());
     let mut terminal = ratatui::init();
     let mut keys = EventStream::new();
     let mut app = App::default();
+    app.launch.panel_url = std::env::var("LUCY_PANEL_URL").ok();
+    app.launch.open_panel_at_launch = !["CI", "LUCY_NO_OPEN"].into_iter().any(is_set);
+    let mut last_robot_file = None;
     let outcome = loop {
+        if let Ok(size) = terminal.size() {
+            app.fit(ui::launch_height(size.height));
+        }
         if let Err(error) = terminal.draw(|frame| ui::draw(frame, &app)) {
             break Err(error.into());
         }
@@ -52,10 +69,34 @@ async fn main() -> Result<()> {
                 None => continue,
             },
             Some(input) = received.recv() => input,
+            () = tokio::time::sleep(TICK), if app.has_timed_text() => Input::Tick,
             else => break Ok(()),
         };
+        if let (Input::Connected { workspace, .. }, None) = (&input, &last_robot_file) {
+            let file = last_robot::file(workspace);
+            match last_robot::load(&file) {
+                Ok(last) => app.launch.last = last,
+                Err(error) => app.warn(format!("cannot read {}: {error}", file.display()), 10),
+            }
+            last_robot_file = Some(file);
+        }
         for command in app.update(input) {
             let _ = commands.send(command);
+        }
+        if let (true, Some(file), Some(last)) =
+            (app.launch.last_changed, &last_robot_file, &app.launch.last)
+        {
+            app.launch.last_changed = false;
+            if let Err(error) = last_robot::save(file, last) {
+                app.warn(format!("cannot write {}: {error}", file.display()), 10);
+            }
+        }
+        if let Some(page) = app.launch.open.take() {
+            let (url, inputs) = (app.page_url(page).to_string(), inputs.clone());
+            tokio::spawn(async move {
+                let opened = links::answers(&url).await && links::open(&url);
+                let _ = inputs.send(Input::Opened { page, opened });
+            });
         }
         if !app.running {
             break Ok(());

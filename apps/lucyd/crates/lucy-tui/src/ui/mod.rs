@@ -1,4 +1,5 @@
 mod detail;
+mod footer;
 mod glyph;
 mod launch;
 mod status;
@@ -12,16 +13,20 @@ use ratatui::Frame;
 
 use crate::app::{App, Panel, Picker, Tab};
 
+const TABS_WIDTH: u16 = 16;
+
+pub fn launch_height(height: u16) -> u16 {
+    height.saturating_sub(1)
+}
+
 pub fn draw(frame: &mut Frame, app: &App) {
-    let [tabs, main, bar] = Layout::vertical([
-        Constraint::Length(1),
-        Constraint::Min(1),
-        Constraint::Length(1),
-    ])
-    .areas(frame.area());
+    let [tabs, page] =
+        Layout::vertical([Constraint::Length(1), Constraint::Min(1)]).areas(frame.area());
+    let [main, _] = Layout::vertical([Constraint::Min(1), Constraint::Length(2)]).areas(page);
     draw_tabs(frame, tabs, app);
+    let mut has_footer = true;
     match app.tab {
-        Tab::Launch => launch::draw(frame, main, app),
+        Tab::Launch => has_footer = launch::draw(frame, page, app),
         Tab::Units => {
             let [left, right] =
                 Layout::horizontal([Constraint::Percentage(40), Constraint::Percentage(60)])
@@ -33,9 +38,14 @@ pub fn draw(frame: &mut Frame, app: &App) {
             }
         }
     }
-    status::draw(frame, bar, app);
+    if has_footer {
+        footer::draw(frame, page, app);
+    }
     if let Some(picker) = &app.picker {
         draw_picker(frame, main, picker);
+    }
+    if app.launch.confirm_exit {
+        launch::draw_quit_box(frame, frame.area());
     }
 }
 
@@ -84,7 +94,23 @@ fn draw_tabs(frame: &mut Frame, area: Rect, app: &App) {
                 .add_modifier(Modifier::BOLD | Modifier::REVERSED),
         )
         .divider("│");
-    frame.render_widget(tabs, area);
+    let [left, right] =
+        Layout::horizontal([Constraint::Length(TABS_WIDTH), Constraint::Min(0)]).areas(area);
+    frame.render_widget(tabs, left);
+    status::draw(frame, right, app);
+}
+
+fn fit(text: &str, room: usize) -> String {
+    if text.chars().count() <= room {
+        return text.into();
+    }
+    let stripped = text.trim_end_matches('.');
+    if stripped.chars().count() <= room {
+        return stripped.into();
+    }
+    let kept: String = stripped.chars().take(room.saturating_sub(3)).collect();
+    let cut = format!("{}...", kept.trim_end_matches([' ', '.']));
+    cut.chars().take(room).collect()
 }
 
 #[cfg(test)]
@@ -144,24 +170,57 @@ mod tests {
     }
 
     #[test]
-    fn launch_tab_is_one_list_of_choices_with_the_state_of_each() {
+    fn launch_tab_reads_like_the_old_launcher() {
         let text = screen(&app());
-        assert!(text.contains("Launch"), "{text}");
-        assert!(text.contains("Pick a robot"), "{text}");
-        assert!(text.contains("(•) so_arm101_urdf"), "{text}");
-        assert!(text.contains("(•) emulator [RUNNING]"), "{text}");
+        for expected in [
+            "> Backend",
+            "      [x] Emulator [RUNNING]",
+            "  Robot",
+            "      [x] SO-ARM101 12 V [RUNNING]",
+            "       ↗  Add yours",
+            "  Control Interfaces",
+            "  Tools",
+            " Up/Down  Move   Space/Enter  Select   O  Open panel   Tab  Units   D  Detach   Q/X  Quit",
+        ] {
+            assert!(text.contains(expected), "{expected}: {text}");
+        }
     }
 
     #[test]
-    fn launch_tab_flags_changes_that_are_not_applied_yet() {
+    fn an_80_column_terminal_still_shows_the_open_panel_key() {
+        let mut terminal = Terminal::new(TestBackend::new(80, 30)).unwrap();
+        terminal.draw(|frame| draw(frame, &app())).unwrap();
+        let text = terminal.backend().to_string();
+        assert!(text.contains(" O  Open panel "), "{text}");
+        assert!(text.contains(" Q/X  Quit"), "{text}");
+    }
+
+    #[test]
+    fn a_folded_section_sums_up_what_is_on() {
         let mut app = app();
-        assert!(!screen(&app).contains("Unapplied"));
-        app.update(Input::Key(Key::Down));
-        app.update(Input::Key(Key::Down));
-        app.update(Input::Key(Key::Char(' ')));
+        app.update(Input::Key(Key::Left));
         let text = screen(&app);
-        assert!(text.contains("( ) emulator"), "{text}");
-        assert!(text.contains("Unapplied changes"), "{text}");
+        assert!(text.contains("> Backend  Emulator"), "{text}");
+        assert!(!text.contains("[x] Emulator"), "{text}");
+    }
+
+    #[test]
+    fn quitting_shows_what_it_stops() {
+        let mut app = app();
+        app.update(Input::Key(Key::Char('q')));
+        let text = screen(&app);
+        assert!(text.contains("Quit Lucy?"), "{text}");
+        assert!(text.contains("Stops every Lucy process"), "{text}");
+        assert!(text.contains(" Esc/N  Cancel"), "{text}");
+    }
+
+    #[test]
+    fn a_tiny_terminal_asks_for_more_room() {
+        let mut terminal = Terminal::new(TestBackend::new(39, 20)).unwrap();
+        terminal.draw(|frame| draw(frame, &app())).unwrap();
+        let text = terminal.backend().to_string();
+        assert!(text.contains("Please increase terminal size"), "{text}");
+        assert!(text.contains("(40x10 required)"), "{text}");
     }
 
     #[test]
@@ -170,6 +229,11 @@ mod tests {
         app.update(Input::Key(Key::Tab));
         let text = screen(&app);
         assert!(text.contains("▾ lucy"), "{text}");
+        app.notice = Some("no".into());
+        let text = screen(&app);
+        for expected in [" s  Start ", " x  Stop ", " D  Detach ", "Warning: no"] {
+            assert!(text.contains(expected), "{expected}: {text}");
+        }
         assert!(text.contains("emulator@so_arm101_urdf"), "{text}");
     }
 }

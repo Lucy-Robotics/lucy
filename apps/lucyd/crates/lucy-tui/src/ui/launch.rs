@@ -1,144 +1,200 @@
-use lucyd_proto::{ActiveState, UnitSummary};
-use ratatui::layout::{Constraint, Layout, Margin, Rect};
+use ratatui::layout::{Constraint, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::Paragraph;
+use ratatui::widgets::{Block, Clear, Paragraph};
 use ratatui::Frame;
 
+use super::fit;
+use super::footer::{keys_line, Keys};
 use crate::app::App;
-use crate::launch::{short_name, Entry, Target, PANEL_UNIT, PANEL_URL};
+use crate::catalog::{robot_label, unit_label, Section, PANEL_UNIT};
+use crate::launch::{Page, Row, Status};
 
-const DIM: Style = Style::new().fg(Color::DarkGray);
-const SECTION_COLORS: [Color; 5] = [
-    Color::Cyan,
-    Color::Magenta,
-    Color::Yellow,
-    Color::Green,
-    Color::Blue,
+const MIN_WIDTH: u16 = 40;
+const PLAIN: Style = Style::new();
+const DIM: Style = PLAIN.add_modifier(Modifier::DIM);
+const BOLD: Style = PLAIN.add_modifier(Modifier::BOLD);
+const YELLOW: Style = PLAIN.fg(Color::Yellow);
+const RED: Style = PLAIN.fg(Color::Red);
+const CYAN: Style = PLAIN.fg(Color::Cyan);
+const GREEN: Style = PLAIN.fg(Color::Green);
+const BAR: Color = Color::Indexed(236);
+const BAR_TEXT: Color = Color::Indexed(252);
+
+const QUIT_BOX: [&str; 5] = [
+    "Quit Lucy?",
+    "",
+    "Stops every Lucy process",
+    "and closes the launcher.",
+    "",
 ];
+const QUIT_KEYS: Keys = &[("Q/X", "Quit"), ("Esc/N", "Cancel")];
 
-pub fn draw(frame: &mut Frame, area: Rect, app: &App) {
-    let area = area.inner(Margin::new(2, 1));
-    let [list, hint] = Layout::vertical([Constraint::Min(1), Constraint::Length(1)]).areas(area);
-    let entries = app.launch_entries();
-    if entries.is_empty() {
-        let reason = if app.modules.is_empty() {
-            ""
-        } else {
-            app.no_launch_reason()
-        };
+pub fn draw(frame: &mut Frame, area: Rect, app: &App) -> bool {
+    let needed = app.min_height();
+    if (area.height as usize) < needed || area.width < MIN_WIDTH {
+        draw_too_small(frame, area, needed);
+        return false;
+    }
+    let mut y = area.y;
+    for (index, row) in app.launch_rows().iter().enumerate() {
+        if matches!(row, Row::Section(_)) && index > 0 {
+            y += 1;
+        }
+        let line = row_line(app, row, index == app.launch.cursor, area.width as usize);
         frame.render_widget(
-            Paragraph::new(Line::styled(reason, Style::new().fg(Color::Yellow))),
-            list,
+            line,
+            Rect {
+                y,
+                height: 1,
+                ..area
+            },
         );
+        y += 1;
+    }
+    true
+}
+
+fn draw_too_small(frame: &mut Frame, area: Rect, needed: usize) {
+    let lines = [
+        ("Please increase terminal size".to_string(), BOLD),
+        (format!("({MIN_WIDTH}x{} required)", needed + 1), DIM),
+    ];
+    let top = area.y + (area.height / 2).saturating_sub(1);
+    for (y, (text, style)) in (top..area.bottom()).zip(lines) {
+        frame.render_widget(
+            Line::styled(text, style).centered(),
+            Rect {
+                y,
+                height: 1,
+                ..area
+            },
+        );
+    }
+}
+
+pub fn draw_quit_box(frame: &mut Frame, area: Rect) {
+    let keys = keys_line(QUIT_KEYS);
+    let inner = QUIT_BOX.iter().map(|line| line.len()).chain([keys.width()]);
+    let width = inner.max().unwrap_or(0) as u16 + 6;
+    let popup = area.centered(
+        Constraint::Length(width),
+        Constraint::Length(QUIT_BOX.len() as u16 + 3),
+    );
+    let mut lines: Vec<Line> = QUIT_BOX.map(Line::raw).into();
+    lines[0] = Line::styled(QUIT_BOX[0], RED.add_modifier(Modifier::BOLD));
+    lines.push(keys);
+    frame.render_widget(Clear, popup);
+    frame.render_widget(
+        Paragraph::new(lines)
+            .centered()
+            .block(Block::bordered().border_style(BOLD)),
+        popup,
+    );
+}
+
+struct Writer {
+    spans: Vec<Span<'static>>,
+    room: usize,
+    lit: bool,
+}
+
+impl Writer {
+    fn lead(&mut self, text: impl Into<String>, style: Style) {
+        let text = text.into();
+        self.room = self.room.saturating_sub(text.chars().count());
+        self.spans.push(Span::styled(text, style));
+    }
+
+    fn push(&mut self, text: &str, style: Style) {
+        let style = if self.lit {
+            style.bg(BAR).fg(style.fg.unwrap_or(BAR_TEXT))
+        } else {
+            style
+        };
+        let text = fit(text, self.room);
+        self.lead(text, style);
+    }
+}
+
+fn row_line(app: &App, row: &Row, current: bool, width: usize) -> Line<'static> {
+    let mut line = Writer {
+        spans: vec![],
+        room: width - 1,
+        lit: current,
+    };
+    let pointer = if current { "> " } else { "  " };
+    if !matches!(row, Row::Section(_)) {
+        line.lead("    ", PLAIN);
+    }
+    line.lead(pointer, PLAIN);
+    match row {
+        Row::Section(section) => section_row(app, *section, &mut line),
+        Row::Link(link) => {
+            line.lead(" ", PLAIN);
+            let italic = PLAIN.add_modifier(Modifier::ITALIC);
+            line.push(&format!("↗  {}", link.name), italic);
+            match app.link_feedback(*link) {
+                Some(true) => line.push(" opened", GREEN),
+                Some(false) => line.push(" can't open", RED),
+                None => {}
+            }
+        }
+        Row::Unit(_) | Row::Robot(_) => choice_row(app, row, &mut line),
+    }
+    Line::from(line.spans)
+}
+
+fn section_row(app: &App, section: Section, line: &mut Writer) {
+    let color = match section {
+        Section::Backend | Section::Robot => YELLOW,
+        Section::Interfaces | Section::Tools => CYAN,
+    };
+    line.push(section.title(), color.add_modifier(Modifier::BOLD));
+    if !app.launch.folded.contains(&section) {
         return;
     }
-    let mut lines: Vec<Line> = Vec::new();
-    let mut selected = 0;
-    let mut section: Option<&str> = None;
-    let mut color = SECTION_COLORS[0];
-    let mut seen = 0;
-    for (index, entry) in entries.iter().enumerate() {
-        if section != Some(entry.section.as_str()) {
-            if section.is_some() {
-                lines.push(Line::raw(""));
-            }
-            section = Some(entry.section.as_str());
-            color = SECTION_COLORS[seen % SECTION_COLORS.len()];
-            seen += 1;
-            lines.push(Line::from(vec![
-                Span::styled("▌ ", Style::new().fg(color)),
-                Span::styled(
-                    title(&entry.section),
-                    Style::new().fg(color).add_modifier(Modifier::BOLD),
-                ),
-            ]));
-        }
-        if index == app.launch_cursor {
-            selected = lines.len();
-        }
-        lines.push(row(app, entry, index == app.launch_cursor, color));
-    }
-    let scroll = (selected + 1).saturating_sub(list.height as usize) as u16;
-    frame.render_widget(Paragraph::new(lines).scroll((scroll, 0)), list);
-    if app.has_unapplied() {
-        frame.render_widget(
-            Paragraph::new(Line::styled(
-                "Unapplied changes: press Enter to apply",
-                Style::new().fg(Color::Yellow),
-            )),
-            hint,
-        );
+    let on: Vec<&str> = app
+        .section_items(section)
+        .iter()
+        .filter(|row| app.is_checked(row))
+        .map(label)
+        .collect();
+    if !on.is_empty() {
+        line.push(&format!("  {}", on.join(", ")), DIM);
     }
 }
 
-fn title(section: &str) -> String {
-    match section {
-        "robot" => "Pick a backend".into(),
-        other => other.to_string(),
+fn label<'a>(row: &Row<'a>) -> &'a str {
+    match row {
+        Row::Unit(unit) => unit_label(&unit.name),
+        Row::Robot(robot) => robot_label(robot),
+        Row::Section(section) => section.title(),
+        Row::Link(link) => link.name,
     }
 }
 
-fn row<'a>(app: &App, entry: &Entry<'a>, cursor: bool, accent: Color) -> Line<'a> {
-    let (checked, name, unit) = match entry.target {
-        Target::Robot(robot) => (app.selected_robot() == Some(robot), robot.to_string(), None),
-        Target::Unit(unit) => (app.is_checked(unit), unit_name(unit), Some(unit)),
+fn choice_row(app: &App, row: &Row, line: &mut Writer) {
+    let style = if app.is_dimmed(row) { DIM } else { PLAIN };
+    let mark = if app.is_checked(row) { "[x] " } else { "[ ] " };
+    line.lead(mark, style);
+    let status = app.row_status(row);
+    let (text, color) = match status {
+        Some(Status::Running) => (" [RUNNING]", GREEN),
+        Some(Status::Loading) => (" [LOADING]", YELLOW),
+        Some(Status::Stopping) => (" [STOPPING]", YELLOW),
+        Some(Status::Calibration) => (" [CALIBRATION]", YELLOW.add_modifier(Modifier::BOLD)),
+        Some(Status::Failed) => (" [FAILED]", RED.add_modifier(Modifier::BOLD)),
+        None => ("", PLAIN),
     };
-    let mark = match (entry.radio, checked) {
-        (true, true) => "(•)",
-        (true, false) => "( )",
-        (false, true) => "[x]",
-        (false, false) => "[ ]",
-    };
-    let style = if cursor {
-        Style::new().add_modifier(Modifier::REVERSED)
-    } else {
-        Style::new()
-    };
-    let mark_style = if cursor {
-        style
-    } else {
-        Style::new().fg(accent)
-    };
-    let mut spans = vec![
-        Span::raw("  "),
-        Span::styled(mark, mark_style),
-        Span::styled(format!(" {name}"), style),
-    ];
-    if let Some(unit) = unit {
-        spans.extend(status(app, unit));
-        if unit.name == PANEL_UNIT && app.is_on(unit) {
-            spans.push(Span::styled(
-                format!(" {PANEL_URL}"),
-                Style::new().fg(Color::Cyan),
-            ));
-        }
-        if let Some(description) = &unit.description {
-            spans.push(Span::styled(format!("  {description}"), DIM));
-        }
+    let room = line.room.saturating_sub(text.len());
+    line.push(&fit(label(row), room), style);
+    line.push(text, color);
+    if let Some(stage) = app.stage_hint(row) {
+        line.push(&format!(" {stage}"), DIM);
     }
-    Line::from(spans)
-}
-
-fn unit_name(unit: &UnitSummary) -> String {
-    if unit.template {
-        short_name(unit).to_string()
-    } else {
-        unit.name.clone()
+    let is_panel = matches!(row, Row::Unit(unit) if unit.name == PANEL_UNIT);
+    if is_panel && status == Some(Status::Running) {
+        line.push(&format!(" ({})", app.page_url(Page::Panel)), CYAN);
     }
-}
-
-fn status(app: &App, unit: &UnitSummary) -> Option<Span<'static>> {
-    let state = app
-        .launch_unit(unit)
-        .and_then(|name| app.unit(&name))?
-        .state;
-    let (label, color) = match state {
-        ActiveState::Inactive => return None,
-        ActiveState::Active => (" [RUNNING]", Color::Green),
-        ActiveState::Activating => (" [LOADING]", Color::Yellow),
-        ActiveState::Deactivating => (" [STOPPING]", Color::Yellow),
-        ActiveState::Failed => (" [FAILED]", Color::Red),
-    };
-    Some(Span::styled(label, Style::new().fg(color)))
 }

@@ -1,6 +1,5 @@
 use std::net::SocketAddr;
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::time::Duration;
 
 use lucyd_proto::address::daemon_address;
@@ -51,7 +50,7 @@ async fn run(
                     version: daemon_version,
                     workspace,
                 });
-                session(Arc::new(client), events, &inputs, &mut commands).await;
+                session(client, events, &inputs, &mut commands).await;
                 let _ = inputs.send(Input::Disconnected);
             }
         }
@@ -64,11 +63,20 @@ async fn run(
 }
 
 async fn session(
-    client: Arc<Client>,
+    client: Client,
     mut events: UnboundedReceiver<Event>,
     inputs: &UnboundedSender<Input>,
     commands: &mut UnboundedReceiver<Command>,
 ) {
+    let (queue, mut queued) = unbounded_channel();
+    let answers = inputs.clone();
+    tokio::spawn(async move {
+        while let Some(command) = queued.recv().await {
+            if let Some(input) = from_reply(client.request(command).await) {
+                let _ = answers.send(input);
+            }
+        }
+    });
     loop {
         tokio::select! {
             event = events.recv() => match event {
@@ -79,13 +87,7 @@ async fn session(
             },
             command = commands.recv() => match command {
                 Some(command) => {
-                    let client = client.clone();
-                    let inputs = inputs.clone();
-                    tokio::spawn(async move {
-                        if let Some(input) = from_reply(client.request(command).await) {
-                            let _ = inputs.send(input);
-                        }
-                    });
+                    let _ = queue.send(command);
                 }
                 None => return,
             },
