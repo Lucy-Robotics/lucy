@@ -64,13 +64,17 @@ public sealed class RobotStack
         var current = board.Stacks().FirstOrDefault();
         robot ??= current != null ? board.RobotOf(current) : null;
         robot ??= Last != null && robots.Contains(Last.Robot) ? Last.Robot : null;
+        if (robot == null && backend == Catalog.Hardware && robots.Count > 1) throw new LucydException("Select a robot first");
         robot ??= robots.Contains(Catalog.DefaultRobot) ? Catalog.DefaultRobot : robots.FirstOrDefault();
         if (robot == null) throw new LucydException("No robot module is installed");
 
         var backends = board.UnitsOf(LaunchSection.Backend).Select(unit => unit.Name)
             .Where(name => Catalog.UnsupportedOnWindows(name) == null).ToList();
-        backend ??= new[] { board.RunningRobot()?.Backend, Last?.Backend }.FirstOrDefault(name => name != null && backends.Contains(name));
-        backend ??= backends.FirstOrDefault();
+        // The real robot may move: it only starts from its own row, or stays the backend while it runs.
+        var simulated = backends.Where(name => name != Catalog.Hardware).ToList();
+        backend ??= board.RunningRobot() is { } running && backends.Contains(running.Backend) ? running.Backend : null;
+        backend ??= Last != null && simulated.Contains(Last.Backend) ? Last.Backend : simulated.FirstOrDefault();
+        if (backend == null && backends.Contains(Catalog.Hardware)) throw new LucydException("Select Hardware to start the real robot");
         if (backend == null || !backends.Contains(backend)) throw new LucydException("No backend that runs on Windows is installed");
         return new RobotChoice(backend, robot);
     }

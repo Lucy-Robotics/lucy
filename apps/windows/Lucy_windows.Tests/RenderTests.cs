@@ -71,7 +71,8 @@ public class RenderTests
                 lucyd.Set("ros_gui.rviz@so_arm101_urdf", "failed");
                 Pump(TimeSpan.FromSeconds(1));
                 Assert.Equal(LaunchStatus.Loading, vm.Launcher.Item("so_arm101_urdf")!.Status);
-                Assert.False(vm.Launcher.Item(Catalog.Hardware)!.IsSupported);
+                Assert.True(vm.Launcher.Item(Catalog.Hardware)!.IsSupported);
+                Assert.False(vm.Launcher.Item(Catalog.Simulation)!.IsSupported);
                 Save(win, Path.Combine(outDir, "3-launcher.png"));
 
                 shell.Overlay = "Stopping all processes...";

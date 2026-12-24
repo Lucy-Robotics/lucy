@@ -6,6 +6,7 @@ namespace Lucy.Tests;
 public class RobotStackTests
 {
     private const string EmulatedArm = "lucy.emulator@so_arm101_urdf";
+    private const string RealArm = "lucy.hardware@so_arm101_urdf";
     private const string EmulatedInMoov = "lucy.emulator@inmoov_urdf";
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
@@ -90,15 +91,41 @@ public class RobotStackTests
         }, lucyd.Commands);
     }
 
-    [Theory]
-    [InlineData(Catalog.Hardware)]
-    [InlineData(Catalog.Simulation)]
-    public async Task HardwareAndGazebo_AreNeverStarted(string backend)
+    [Fact]
+    public async Task Gazebo_IsNeverStarted()
     {
         using var lucyd = new FakeLucyd();
         using var link = await LinkTo(lucyd);
-        await Assert.ThrowsAsync<LucydException>(() => new RobotStack(link).SwitchAsync(backend, "so_arm101_urdf"));
+        await Assert.ThrowsAsync<LucydException>(() => new RobotStack(link).SwitchAsync(Catalog.Simulation, "so_arm101_urdf"));
         Assert.Empty(lucyd.Commands);
+    }
+
+    [Fact]
+    public async Task TheRealRobot_StartsFromItsOwnRowOnly()
+    {
+        using var lucyd = new FakeLucyd();
+        using var link = await LinkTo(lucyd);
+        var stack = new RobotStack(link);
+        await Assert.ThrowsAsync<LucydException>(() => stack.SwitchAsync(Catalog.Hardware, null));
+        Assert.Empty(lucyd.Commands);
+
+        stack.Last = new RobotChoice(Catalog.Hardware, "so_arm101_urdf");
+        await stack.SwitchAsync(Catalog.Hardware, null);
+        Assert.Equal(new[] { $"start {RealArm} so_arm101_urdf" }, lucyd.Commands);
+
+        await stack.StopAsync(_ => true);
+        await stack.SwitchAsync(null, "so_arm101_urdf");
+        Assert.Equal($"start {EmulatedArm} so_arm101_urdf", lucyd.Commands[^1]);
+    }
+
+    [Fact]
+    public async Task ATool_NeverStartsTheRealRobot()
+    {
+        using var lucyd = new FakeLucyd();
+        using var link = await LinkTo(lucyd);
+        var stack = new RobotStack(link) { Last = new RobotChoice(Catalog.Hardware, "so_arm101_urdf") };
+        await stack.StartToolAsync("ros_gui.rviz@");
+        Assert.Equal($"start {EmulatedArm} so_arm101_urdf", lucyd.Commands[0]);
     }
 
     [Fact]

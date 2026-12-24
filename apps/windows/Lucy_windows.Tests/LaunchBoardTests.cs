@@ -27,6 +27,11 @@ public class LaunchBoardTests
         Assert.Equal(new[] { "inmoov_urdf", "robocar_urdf" }, board.Robots());
     }
 
+    [Theory]
+    [InlineData("so_arm101_urdf", "so_arm101")]
+    [InlineData("my_robot", "my_robot")]
+    public void ARobot_IsNamedAfterItsModule(string module, string label) => Assert.Equal(label, Catalog.RobotLabel(module));
+
     [Fact]
     public void UnitsOfModulesNotInstalled_AreHidden()
     {

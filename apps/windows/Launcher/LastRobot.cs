@@ -39,6 +39,7 @@ public static class LastRobot
             return $"{Catalog.RobotLabel(last.Robot)} last ran on {Catalog.UnitLabel(last.Backend)}, which Windows does not start";
         if (board.UnitsOf(LaunchSection.Backend).All(unit => unit.Name != last.Backend))
             return $"{Catalog.UnitLabel(last.Backend)} is no longer installed";
-        return board.Robots().Contains(last.Robot) ? null : $"{Catalog.RobotLabel(last.Robot)} is no longer installed";
+        if (!board.Robots().Contains(last.Robot)) return $"{Catalog.RobotLabel(last.Robot)} is no longer installed";
+        return last.Backend == Catalog.Hardware ? $"Select Hardware to start {Catalog.RobotLabel(last.Robot)} again" : null;
     }
 }

@@ -24,15 +24,6 @@ public static class Catalog
         ("oak_camera.camera@", "OAK Camera"),
     };
 
-    private static readonly (string Id, string Label)[] Robots =
-    {
-        ("inmoov_urdf", "InMoov"),
-        ("so_arm101_urdf", "SO-ARM101 12 V"),
-        ("so_arm101_7v4_urdf", "SO-ARM101 7.4 V"),
-        ("inmoov_i2_urdf", "InMoov i2"),
-        ("robocar_urdf", "Robocar"),
-    };
-
     private static readonly (string Id, string Label)[] Stages =
     {
         ("core.api", "Starting the Universal API"),
@@ -47,9 +38,8 @@ public static class Catalog
         section == LaunchSection.Interfaces ? "Control Interfaces" : section.ToString();
 
     public static string UnitLabel(string unit) => Label(Units, unit) ?? unit.TrimEnd('@');
-    public static string RobotLabel(string robot) => Label(Robots, robot) ?? robot;
+    public static string RobotLabel(string robot) => robot.EndsWith("_urdf", StringComparison.Ordinal) ? robot[..^"_urdf".Length] : robot;
     public static int UnitRank(string unit) => Rank(Units, unit);
-    public static int RobotRank(string robot) => Rank(Robots, robot);
 
     public static LaunchSection SectionOf(Unit unit) =>
         unit.Name == Panel ? LaunchSection.Interfaces
@@ -58,7 +48,6 @@ public static class Catalog
 
     public static string? UnsupportedOnWindows(string unit) => unit switch
     {
-        Hardware => "Windows is for visualisation only: drive a real robot from Linux",
         Simulation => "Gazebo is not supported on Windows yet: use the Control Panel 3D view",
         _ => null,
     };
