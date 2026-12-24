@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 from lucy_config_generator import actuators
-from lucy_control_supervisor.bridges import require_actuator_drivers
+from lucy_config_generator.actuators import require_actuator_drivers
 import pytest
 
 

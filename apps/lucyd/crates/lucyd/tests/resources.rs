@@ -339,7 +339,7 @@ tcp_ports = 2
     daemon.shutdown().await;
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 mod stale_snapshot {
     use super::*;
     use std::os::unix::process::CommandExt;

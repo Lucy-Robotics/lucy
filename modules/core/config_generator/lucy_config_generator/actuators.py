@@ -48,6 +48,18 @@ def models_without_driver(config: dict[str, Any]) -> list[str]:
     return [ref for ref in _models(config) if not actuator_spec(ref)]
 
 
+def require_actuator_drivers(hardware_yaml: Path) -> None:
+    """Raise ``LookupError`` when no installed driver gives the limits of an actuator model."""
+    if not hardware_yaml.is_file():
+        return
+    config = yaml.safe_load(hardware_yaml.read_text(encoding="utf-8")) or {}
+    if missing := models_without_driver(config):
+        raise LookupError(
+            f"no installed driver describes {', '.join(missing)}: check the model name "
+            "in the robot definition, or run `pixi run build`"
+        )
+
+
 def _models(config: dict[str, Any]) -> list[str]:
     return sorted({a["model"] for a in config.get("actuators", []) if a.get("model")})
 

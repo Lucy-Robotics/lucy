@@ -116,6 +116,36 @@ fn losing_a_required_unit_stops_its_dependents_as_failed() {
 }
 
 #[test]
+fn a_crashed_unit_that_restarts_replays_what_required_it() {
+    let mut sim = Sim::new(vec![
+        unit("m.control", Service),
+        unit("m.controllers", Oneshot)
+            .requires(&["m.control"])
+            .after(&["m.control"]),
+        unit("m.stack", Target).requires(&["m.control"]),
+        unit("m.bridge", Service).requires(&["m.stack"]),
+    ]);
+    start_all(
+        &mut sim,
+        &["m.control", "m.controllers", "m.stack", "m.bridge"],
+    );
+    sim.finish_oneshot("m.controllers", 0);
+    sim.started.clear();
+
+    sim.set_state("m.control", State::AutoRestart);
+    sim.settle();
+    assert!(sim.started.is_empty());
+
+    sim.send("m.control", Event::RestartTimer);
+    sim.settle();
+    assert_eq!(sim.started, ["m.controllers"]);
+    sim.finish_oneshot("m.controllers", 0);
+    assert_eq!(*sim.state("m.controllers"), State::Active);
+    assert!(!sim.stopped.contains(&"m.bridge".to_string()));
+    assert!(sim.scheduler.is_idle());
+}
+
+#[test]
 fn stop_runs_in_reverse_order() {
     let mut sim = emulator();
     start_all(&mut sim, &EMULATOR);

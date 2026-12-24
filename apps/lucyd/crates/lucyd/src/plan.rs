@@ -3,15 +3,29 @@ use std::collections::BTreeSet;
 use lucyd_proto::UnitKind;
 
 use crate::fsm::State;
-use crate::scheduler::World;
+use crate::scheduler::{Status, World};
 
 pub fn running_dependents(root: &str, world: &World) -> BTreeSet<String> {
+    dependents(root, world, |status| !status.state.is_down())
+}
+
+/// Targets are left alone: they run nothing that lost the unit, and going through them
+/// would cut the firmware bridges when only robot_state_publisher crashed.
+pub fn running_processes_requiring(root: &str, world: &World) -> BTreeSet<String> {
+    let mut found = dependents(root, world, |status| {
+        !status.state.is_down() && status.def.kind != UnitKind::Target
+    });
+    found.remove(root);
+    found
+}
+
+fn dependents(root: &str, world: &World, keep: impl Fn(&Status) -> bool) -> BTreeSet<String> {
     let mut found = BTreeSet::from([root.to_string()]);
     let mut frontier = vec![root.to_string()];
     while let Some(current) = frontier.pop() {
         for (name, status) in world {
             let requires_current = status.def.requires.iter().any(|r| r.to_string() == current);
-            if requires_current && !status.state.is_down() && found.insert(name.clone()) {
+            if requires_current && keep(status) && found.insert(name.clone()) {
                 frontier.push(name.clone());
             }
         }

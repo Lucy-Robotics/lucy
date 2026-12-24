@@ -22,6 +22,7 @@ from pathlib import Path
 import sys
 from typing import Sequence
 
+from lucy_config_generator.actuators import require_actuator_drivers
 from lucy_config_generator.data_dir import resolve_config_dir
 from lucy_config_generator.generated_files import generated_files
 from lucy_config_generator.robot_paths import load_robot_launch_defaults
@@ -46,12 +47,15 @@ def declared_bridge(robot_root: Path) -> str:
     return bridge
 
 
-def read_boards(robot_root: Path) -> dict:
-    """The ``boards`` mapping of the active hardware config (``{}`` when unreadable)."""
+def hardware_yaml_of(robot_root: Path) -> Path:
     files = generated_files(resolve_config_dir(robot_root.name))
-    path = files.source_yaml or files.ros2_control_dir / "source.yaml"
+    return files.source_yaml or files.ros2_control_dir / "source.yaml"
+
+
+def read_boards(hardware_yaml: Path) -> dict:
+    """The ``boards`` mapping of the active hardware config (``{}`` when unreadable)."""
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        data = yaml.safe_load(hardware_yaml.read_text(encoding="utf-8")) or {}
     except (OSError, yaml.YAMLError):
         return {}
     boards = data.get("boards") if isinstance(data, dict) else None
@@ -102,9 +106,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     robot_root = args.robot_root.resolve()
     try:
         bridge = declared_bridge(robot_root)
+        hardware_yaml = hardware_yaml_of(robot_root)
+        require_actuator_drivers(hardware_yaml)
         command = [
             bridge_executable(bridge),
-            *bridge_argv(bridge, args.board_id, read_boards(robot_root)),
+            *bridge_argv(bridge, args.board_id, read_boards(hardware_yaml)),
         ]
     except (ValueError, LookupError) as exc:
         print(exc, file=sys.stderr)
