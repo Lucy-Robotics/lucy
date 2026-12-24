@@ -5,6 +5,9 @@ requires = ["teleop_gamepad", "video_stream"]
 [when.hardware]
 requires = ["host"]
 
+[e2e]
+platforms = ["linux"]
+
 [[api.topic]]
 name = "/odom"
 type = "nav_msgs/msg/Odometry"

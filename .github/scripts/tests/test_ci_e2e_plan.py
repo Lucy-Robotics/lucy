@@ -106,7 +106,23 @@ def test_the_full_e2e_runs_every_platform_and_every_backend():
     result = plan([], CAT, everything=True)
     assert result["platforms"] == list(PLATFORMS.values())
     assert result["modules"] == plan(["modules/core/bringup/launch/lucy.launch.py"], CAT)["modules"]
-    assert [job["name"] for job in result["module_e2e"]] == ["gazebo (linux)", "gazebo (linux-arm)"]
+    assert [job["name"] for job in result["module_e2e"]] == [
+        "gazebo (linux)", "gazebo (linux-arm)", "robocar_urdf (linux)"]
+
+
+def test_the_gamepad_and_the_launch_module_run_the_robocar_e2e_but_core_does_not():
+    def jobs(path):
+        return [job["name"] for job in plan([path], CAT)["module_e2e"]]
+
+    assert jobs("modules/addons/teleop_gamepad/ros/lucy_teleop_gamepad/gamepad_node.py") == ["robocar_urdf (linux)"]
+    assert jobs("modules/lucy/module.toml") == ["robocar_urdf (linux)"]
+    assert jobs("modules/core/bringup/launch/lucy.launch.py") == []
+
+
+def test_the_robocar_e2e_installs_the_gamepad_addon():
+    [job] = plan(["modules/robots/robocar_urdf/scripts/robocar_emulator.py"], CAT)["module_e2e"]
+    assert job["name"] == "robocar_urdf (linux)"
+    assert {"robocar_urdf", "teleop_gamepad", "emulator", "control_panel"} <= set(job["modules"].split(","))
 
 
 def test_windows_code_adds_windows_and_macos_code_adds_macos():

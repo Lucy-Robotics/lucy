@@ -858,7 +858,12 @@
       ],
       "panel": false,
       "pixi_feature": false,
-      "e2e": null,
+      "e2e": {
+        "script": "modules/robots/robocar_urdf/ci/e2e.sh",
+        "platforms": [
+          "linux"
+        ]
+      },
       "api": {
         "topic": [
           {
