@@ -710,17 +710,27 @@
       "description": "The arm follows a SO-101 leader arm, as in LeRobot.",
       "module_type": "addon",
       "requires": [
-        "core"
+        "core",
+        "feetech",
+        "serial"
       ],
       "when": {},
       "default": false,
       "packages": [
+        "lucy_leader_firmware",
         "lucy_teleop"
       ],
       "panel": true,
       "pixi_feature": false,
       "e2e": null,
       "api": {
+        "delegate": [
+          {
+            "name": "teleop_leader",
+            "targets": "/lucy/teleop_leader/targets",
+            "follow": "/lucy/teleop_leader/follow"
+          }
+        ],
         "service": [
           {
             "name": "/lucy/teleop_leader/enable",

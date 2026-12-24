@@ -3,60 +3,22 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 import math
+import sys
 from types import SimpleNamespace
 
+from lucy_teleop import leader_arm
 from lucy_teleop.leader_arm import actuator_mappings
-from lucy_teleop.leader_arm import checksum
 from lucy_teleop.leader_arm import find_leader
 from lucy_teleop.leader_arm import follower_serials
 from lucy_teleop.leader_arm import follower_ticks_to_joint
 from lucy_teleop.leader_arm import LeaderArm
-from lucy_teleop.leader_arm import parse_words
-from lucy_teleop.leader_arm import PORT_ERRORS
-from lucy_teleop.leader_arm import sync_read_request
 from lucy_teleop.leader_arm import ticks_to_joint
 from lucy_teleop.leader_arm import to_follower_ticks
 import pytest
-import serial
-
-
-def status(servo_id: int, value: int) -> bytes:
-    body = [servo_id, 4, 0, value & 0xFF, value >> 8]
-    return bytes([0xFF, 0xFF, *body, checksum(body)])
 
 
 def port(serial_number, device="/dev/ttyACM0", vid=0x1A86, pid=0x55D3):
     return SimpleNamespace(vid=vid, pid=pid, serial_number=serial_number, device=device)
-
-
-def test_sync_read_request_matches_the_rust_driver_framing():
-    assert sync_read_request(0x38, [1, 2]) == bytes(
-        [
-            0xFF,
-            0xFF,
-            0xFE,
-            6,
-            0x82,
-            0x38,
-            2,
-            1,
-            2,
-            checksum([0xFE, 6, 0x82, 0x38, 2, 1, 2]),
-        ]
-    )
-
-
-def test_parse_words_skips_noise_bad_checksums_and_unknown_ids():
-    corrupt = bytearray(status(2, 1000))
-    corrupt[-1] ^= 0xFF
-    data = (
-        b"\x00\xff" + status(1, 2048) + bytes(corrupt) + status(9, 5) + status(3, 3000)
-    )
-    assert parse_words(data, [1, 2, 3]) == {1: 2048, 3: 3000}
-
-
-def test_parse_words_handles_a_repeated_header_byte():
-    assert parse_words(b"\xff" + status(4, 1234), [4]) == {4: 1234}
 
 
 def test_calibration_pose_is_urdf_zero():
@@ -121,14 +83,43 @@ def test_the_gripper_maps_by_share_of_each_range():
     assert to_follower_ticks(4000, leader, follower, gripper=True) == 3482
 
 
-def test_an_unplugged_leader_is_a_serial_error_not_a_crash():
-    def unplugged(*_args):
-        raise PORT_ERRORS[-1](6, "Device not configured")
+@pytest.fixture
+def firmware(monkeypatch, tmp_path):
+    """Make the leader read from a script in place of the firmware."""
 
-    arm = LeaderArm.__new__(LeaderArm)
-    arm._ids = [1, 2]
-    arm._port = SimpleNamespace(reset_input_buffer=unplugged, close=unplugged)
-    with pytest.raises(serial.SerialException):
+    def make(script):
+        path = tmp_path / "firmware.py"
+        path.write_text(script, encoding="utf-8")
+        popen = leader_arm.subprocess.Popen
+        monkeypatch.setattr(leader_arm, "firmware_path", lambda: str(path))
+        monkeypatch.setattr(
+            leader_arm.subprocess,
+            "Popen",
+            lambda args, **kwargs: popen([sys.executable, *args], **kwargs),
+        )
+        return LeaderArm("L1")
+
+    return make
+
+
+def test_the_leader_firmware_gets_the_usb_serial_and_answers_each_request(firmware):
+    arm = firmware(
+        "import sys\n"
+        "assert sys.argv[1:] == ['L1']\n"
+        "answers = {'ticks': '{\"1\":2048}', 'calibration': '{\"1\":[-3,700,3340]}'}\n"
+        "for line in sys.stdin:\n"
+        "    print(answers[line.strip()], flush=True)\n"
+    )
+    assert arm.read_ticks() == {1: 2048}
+    assert arm.calibration() == {1: (-3, 700, 3340)}
+    arm.close()
+
+
+def test_a_leader_whose_firmware_stopped_is_an_os_error_not_a_crash(firmware):
+    arm = firmware("")
+    with pytest.raises(OSError):
+        arm.read_ticks()
+    with pytest.raises(OSError):
         arm.read_ticks()
     arm.close()
 
