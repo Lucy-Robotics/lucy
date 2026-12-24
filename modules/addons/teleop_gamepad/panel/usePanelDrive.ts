@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 import type { GamepadStatus } from './gamepadNode.ts';
 import { commandFromJoy, fractionsFromJoy, joyFromFractions, releasedJoy, type DriveFractions } from './panelJoy.ts';
+import { useDrivePaused } from './settingsOpen.ts';
 import { useBrowserGamepad } from './useBrowserGamepad.ts';
 import { useKeyboardDrive } from './useKeyboardDrive.ts';
 import { usePageVisible } from './usePageVisible.ts';
@@ -31,11 +32,12 @@ function useLinger(active: boolean, ms: number) {
 /** The drive pad or the keyboard while held, else this computer's gamepad, published while driving is allowed. */
 export function usePanelDrive(status: GamepadStatus | null, allowed: boolean) {
     const pageVisible = usePageVisible();
-    const live = allowed && pageVisible && !!status?.controls;
+    const paused = useDrivePaused();
+    const live = allowed && pageVisible && !paused && !!status?.controls;
     const [pad, setPad] = useState<DriveFractions | null>(null);
     const [padTried, setPadTried] = useState(false);
     const { drive: keys, held, tried: keysTried } = useKeyboardDrive(live);
-    const gamepad = useBrowserGamepad(status?.controller ?? 'xbox');
+    const gamepad = useBrowserGamepad();
 
     useEffect(() => {
         if (live) setPadTried(false);

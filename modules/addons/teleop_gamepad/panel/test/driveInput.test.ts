@@ -20,9 +20,9 @@ const CONTROLS: Controls = {
 };
 const ROCKET: Controls = {
     ...CONTROLS,
-    deadman: 4,
+    deadman: 9,
     throttle: { axis: 5, invert: false, deadzone: 0.08 },
-    reverse: { axis: 2, invert: false, deadzone: 0.08 },
+    reverse: { axis: 4, invert: false, deadzone: 0.08 },
     steering: { axis: 0, invert: false, deadzone: 0.08 },
     boost: 1,
     stop: 0,
@@ -38,20 +38,14 @@ function pad(mapping: string, axes: number[], pressed: Record<number, number> = 
     };
 }
 
-test('a standard Xbox pad maps to joy_node order and signs', () => {
-    const joy = joyFromGamepad(pad('standard', [0, -1, 1, 0], { 5: 1, 7: 1, 8: 1, 14: 1 }), 'xbox');
-    assert.deepEqual(joy.axes, [0, 1, 1, -1, 0, -1, 1, 0]);
-    assert.deepEqual(joy.buttons, [0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0]);
-});
-
-test('PlayStation pads swap the top and left face buttons like hid-playstation', () => {
-    const joy = joyFromGamepad(pad('standard', [0, 0, 0, 0], { 3: 1, 6: 1 }), 'playstation');
-    assert.equal(joy.buttons.length, 13);
-    assert.deepEqual(joy.buttons.slice(0, 8), [0, 0, 1, 0, 0, 0, 1, 0]);
+test('a standard pad maps to game_controller_node order and signs', () => {
+    const joy = joyFromGamepad(pad('standard', [0, -1, 1, 0], { 5: 1, 7: 1, 8: 1, 14: 1 }));
+    assert.deepEqual(joy.axes, [0, 1, -1, 0, 0, -1]);
+    assert.deepEqual(joy.buttons.flatMap((on, index) => (on ? index : [])), [4, 10, 13]);
 });
 
 test('a pad without the standard mapping passes its raw indices', () => {
-    const joy = joyFromGamepad({ mapping: '', axes: [0.5, -0.25], buttons: [{ pressed: true, value: 1 }] }, 'xbox');
+    const joy = joyFromGamepad({ mapping: '', axes: [0.5, -0.25], buttons: [{ pressed: true, value: 1 }] });
     assert.deepEqual(joy, { axes: [0.5, -0.25], buttons: [1] });
 });
 
@@ -91,11 +85,11 @@ test('fractions become a Joy message the node reads back as the same command', (
 
 test('with triggers, forward and backward each pull their own one', () => {
     const forward = joyFromFractions(ROCKET, { throttle: 0.5, steering: 1 });
-    assert.equal(forward.axes[5], 0);
-    assert.equal(forward.axes[2], 1);
+    assert.equal(forward.axes[5], -0.5);
+    assert.equal(forward.axes[4], 0);
     close(commandFromJoy(forward, ROCKET, LIMITS).speed, 0.5);
     const backward = joyFromFractions(ROCKET, { throttle: -1, steering: 0 });
-    assert.equal(backward.axes[5], 1);
+    assert.equal(backward.axes[5], 0);
     close(commandFromJoy(backward, ROCKET, LIMITS).speed, -1);
 });
 

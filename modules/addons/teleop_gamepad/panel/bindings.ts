@@ -50,7 +50,7 @@ export const AXIS_ACTIONS: ActionInfo[] = [
 export const isAxisAction = (action: Action): action is AxisAction =>
     AXIS_ACTIONS.some((info) => info.action === action);
 
-const actionLabel = (action: Action) =>
+export const actionLabel = (action: Action) =>
     [...BUTTON_ACTIONS, ...AXIS_ACTIONS].find((info) => info.action === action)!.label;
 
 export interface BindResult {

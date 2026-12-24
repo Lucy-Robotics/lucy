@@ -17,8 +17,8 @@ RB = 5
 LB = 4
 B = 1
 Y = 3
-FORWARD = [0.0, 0.5, 1.0, 0.0, 0.0, 1.0]
-REST = [0.0, 0.0, 1.0, 0.0, 0.0, 1.0]
+FORWARD = [0.0, 0.5, 0.0, 0.0, 0.0, 0.0]
+REST = [0.0] * 6
 
 
 def _buttons(*held: int) -> list[int]:
@@ -155,13 +155,13 @@ def test_a_disabled_session_never_drives_from_the_panel():
     assert session.tick(PANEL) is None
 
 
-L1 = 4
+L1 = 9
 CIRCLE = 1
 
 
 def _pedals(throttle: float = 0.0, reverse: float = 0.0, left: float = 0.0) -> list:
-    """Triggers as joy_node reads them: 1 released, -1 fully pressed."""
-    return [left, 0.0, 1 - 2 * reverse, 0.0, 0.0, 1 - 2 * throttle]
+    """Triggers as game_controller_node reads them: 0 released, -1 fully pressed."""
+    return [left, 0.0, 0.0, 0.0, -reverse, -throttle]
 
 
 def _rocket(*held, source=PANEL, session=None, **pedals):
@@ -219,24 +219,9 @@ def test_the_speed_scale_limits_the_boost_too():
     assert outcome.drive.speed == pytest.approx(1.0)
 
 
-def test_a_car_trigger_never_touched_reads_half_and_does_not_drive():
+def test_a_car_trigger_never_touched_does_not_drive():
     session = _session(controls=PROFILE_DEFAULTS["xbox"])
-    untouched = [0.0] * 6
-    assert session.on_joy(_buttons(L1), untouched, False).drive is None
-    _rocket(L1, source=CAR, session=session)
-    assert _rocket(L1, throttle=0.5, source=CAR, session=session)[1].drive.speed == (
-        pytest.approx(0.5)
-    )
-
-
-def test_a_gamepad_plugged_back_waits_for_its_triggers_again():
-    session, _ = _rocket(source=CAR)
-    reverse_untouched = [0.0, 0.0, 0.0, 0.0, 0.0, 1.0]
-    session.tick(CAR)
-    session.tick(None)
-    session.on_joy(_buttons(), reverse_untouched, False)
-    assert session.on_joy(_buttons(L1), reverse_untouched, False).drive is None
-    _rocket(source=CAR, session=session)
+    assert session.on_joy(_buttons(L1), REST, False).drive is None
     assert _rocket(L1, throttle=0.5, source=CAR, session=session)[1].drive.speed == (
         pytest.approx(0.5)
     )

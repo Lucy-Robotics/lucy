@@ -40,7 +40,7 @@ from std_srvs.srv import SetBool
 
 STATUS_TOPIC = "/lucy/teleop_gamepad/status"
 JOY_TOPIC = "/joy"
-# The control panel's gamepad, drive pad and keyboard, as Joy messages in joy_node order.
+# The control panel's gamepad, drive pad and keyboard, in game_controller_node order.
 PANEL_JOY_TOPIC = "/lucy/teleop_gamepad/panel_joy"
 # Refreshes the 0.1 s mux lock between panel messages that arrive late over Wi-Fi.
 TICK_PERIOD = 0.02

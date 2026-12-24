@@ -3,20 +3,61 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { lazy } from 'react';
-import { ControlOutlined } from '@ant-design/icons';
+import { useState } from 'react';
+import Icon from '@ant-design/icons';
 import type { PanelModule } from '@panel/features/panelModules.ts';
+import { MovableModal } from '@panel/Components/MovableModal.tsx';
+import { useTopic } from '@panel/hooks/useTopic.ts';
+import { GamepadSettings } from './GamepadSettings.tsx';
+import { STATUS_TOPIC, type GamepadStatus } from './gamepadNode.ts';
+import { usePauseDrive } from './settingsOpen.ts';
 import { WheelDrive } from './WheelDrive.tsx';
 
-export default {
-    components: { wheel_drive: WheelDrive },
-    page: {
-        path: '/gamepad',
-        label: 'GAMEPAD',
-        icon: <ControlOutlined />,
-        component: lazy(() => import('./GamepadPage.tsx')),
-        removeScrollbars: false,
-        loadingLabel: 'LOADING GAMEPAD',
-        loadingDetail: 'Preparing the gamepad settings.',
-    },
-} satisfies PanelModule;
+const GamepadSvg = () => (
+    <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor"
+        strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M7 6h10a5 5 0 0 1 5 5l.6 5.4a2.3 2.3 0 0 1-4.1 1.6L16 15H8l-2.5 3a2.3 2.3 0 0 1-4.1-1.6L2 11a5 5 0 0 1 5-5z" />
+        <path d="M6 10.5h4M8 8.5v4M15.5 9.5h.01M17.5 11.5h.01" />
+    </svg>
+);
+
+function useWindow() {
+    const [status, setStatus] = useState<GamepadStatus | null>(null);
+    const [open, setOpen] = useState(false);
+
+    useTopic<{ data: string }>(STATUS_TOPIC, 'std_msgs/msg/String', true, (msg) => {
+        try {
+            setStatus(JSON.parse(msg.data) as GamepadStatus);
+        } catch {
+            setStatus(null);
+        }
+    }, { latched: true });
+    usePauseDrive(open);
+
+    return {
+        railItem: {
+            key: 'gamepad',
+            icon: <Icon component={GamepadSvg} />,
+            label: 'Gamepad: buttons and live view',
+            caption: 'GAMEPAD',
+            onClick: () => setOpen((shown) => !shown),
+            active: open,
+            disabled: status === null && !open,
+            disabledReason: 'The gamepad node is not running: start Core',
+        },
+        window: (
+            <MovableModal
+                modalName="GAMEPAD"
+                isVisible={open}
+                onClose={() => setOpen(false)}
+                initialSize={{ w: 960, h: 600 }}
+                contentPadding={16}
+                centered
+            >
+                {open && <GamepadSettings status={status} />}
+            </MovableModal>
+        ),
+    };
+}
+
+export default { useWindow, components: { wheel_drive: WheelDrive } } satisfies PanelModule;

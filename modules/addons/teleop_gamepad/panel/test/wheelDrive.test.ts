@@ -6,6 +6,7 @@ import React from 'react';
 import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
 import type { ControlPage } from '@panel/features/panelModules.ts';
 import { TAKE_CONTROL_TOOLTIP, WheelDrive } from '../WheelDrive.tsx';
+import { usePauseDrive } from '../settingsOpen.ts';
 import { REST_AFTER_CONTROL_MS, TRIED_LINGER_MS } from '../usePanelDrive.ts';
 
 // jsdom reports a hidden page unless told it is visual.
@@ -212,8 +213,11 @@ test('taking control sends the deadman released for a moment, so the first key p
     await ros.setConnection('disconnected');
 });
 
+/** W3C index of the button that is number 5 of game_controller_node, the deadman here. */
+const GUIDE = 16;
+
 test('a gamepad deadman held while taking control is never reported released', async () => {
-    const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: i === 5, value: i === 5 ? 1 : 0, touched: false }));
+    const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: i === GUIDE, value: i === GUIDE ? 1 : 0, touched: false }));
     const pad = { connected: true, id: 'pad', mapping: 'standard', axes: [0, 0, 0, 0], buttons };
     Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] });
     globalThis.requestAnimationFrame = (frame) => setTimeout(frame, 16) as unknown as number;
@@ -271,4 +275,18 @@ test('the card shows no readout rows, only the gamepad state in its header', asy
     assert.equal(icon.getAttribute('aria-label'), 'No gamepad, press a button to wake it');
     await view.unmount();
     await ros.setConnection('disconnected');
+});
+
+test('opening the gamepad settings stops the car and keeps the keys from driving it', async () => {
+    const { view, joys } = await keyboardDriving();
+    assert.equal(joys().at(-1)!.buttons[CONTROLS.deadman], 1);
+    const Settings = () => { usePauseDrive(true); return null; };
+    const settings = await render(React.createElement(Settings));
+    assert.equal(joys().at(-1)!.buttons[CONTROLS.deadman], 0);
+    const sent = joys().length;
+    await key('keydown', 'KeyW');
+    await act(() => wait(120));
+    assert.equal(joys().length, sent);
+    await settings.unmount();
+    await view.unmount();
 });
