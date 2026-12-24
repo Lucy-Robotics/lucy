@@ -88,7 +88,7 @@ fn the_address_is_the_one_the_nearest_proxy_added() {
 #[test]
 fn the_file_sits_in_the_lucy_data_folder() {
     let home = std::env::temp_dir();
-    let file = Path::new("journal").join("api.jsonl");
+    let file = Path::new("journal").join("domain_0.jsonl");
     let path = |name: &'static str, value: String| {
         default_path(move |asked| (asked == name).then(|| value.clone()), &home)
     };
@@ -104,5 +104,28 @@ fn the_file_sits_in_the_lucy_data_folder() {
     assert_eq!(
         path("XDG_DATA_HOME", xdg.display().to_string()),
         xdg.join("lucy").join(&file)
+    );
+}
+
+#[test]
+fn each_robot_has_its_own_file() {
+    let file = |set: &[(&str, &str)]| {
+        let value = |asked: &str| {
+            let found = set.iter().find(|(name, _)| *name == asked);
+            found.map(|(_, value)| (*value).to_owned())
+        };
+        let path = default_path(value, Path::new("home"));
+        path.file_name().unwrap().to_str().unwrap().to_owned()
+    };
+    let instance = ("LUCY_INSTANCE", "so_arm101_urdf");
+    assert_eq!(file(&[instance]), "so_arm101_urdf.jsonl");
+    assert_eq!(
+        file(&[instance, ("ROS_DOMAIN_ID", "3")]),
+        "so_arm101_urdf.jsonl"
+    );
+    assert_eq!(file(&[("ROS_DOMAIN_ID", "3")]), "domain_3.jsonl");
+    assert_eq!(
+        file(&[("LUCY_INSTANCE", ""), ("ROS_DOMAIN_ID", "")]),
+        "domain_0.jsonl"
     );
 }

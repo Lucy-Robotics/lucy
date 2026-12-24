@@ -254,7 +254,7 @@ tcp_ports = 1
 type = "service"
 description = "Universal API (lucy_api) for one robot instance (panel)"
 exec = ["ros2", "run", "lucy_api", "lucy-api"]
-env = { PORT_API = "%p" }
+env = { PORT_API = "%p", LUCY_INSTANCE = "%i" }
 restart_on = ["addon"]
 requires = ["core.zenohd@%i"]
 after = ["core.zenohd@%i", "core.config@%i"]
