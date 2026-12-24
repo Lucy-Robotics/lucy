@@ -1,0 +1,44 @@
+using System.Text.Json;
+using Lucy.Core;
+
+namespace Lucy.Launcher;
+
+public static class LastRobot
+{
+    private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, WriteIndented = true };
+
+    private static string FileOf(string workspace) => Path.Combine(workspace, ".lucy", "tui.json");
+
+    public static RobotChoice? Load(string workspace)
+    {
+        try
+        {
+            return File.Exists(FileOf(workspace))
+                ? JsonSerializer.Deserialize<RobotChoice>(File.ReadAllText(FileOf(workspace)), Json)
+                : null;
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            Log.Warn($"could not read the last robot: {ex.Message}");
+            return null;
+        }
+    }
+
+    public static void Save(string workspace, RobotChoice choice)
+    {
+        try { File.WriteAllText(FileOf(workspace), JsonSerializer.Serialize(choice, Json) + "\n"); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warn($"could not save the last robot: {ex.Message}");
+        }
+    }
+
+    public static string? WhyNotRestartable(RobotChoice last, LaunchBoard board)
+    {
+        if (Catalog.UnsupportedOnWindows(last.Backend) != null)
+            return $"{Catalog.RobotLabel(last.Robot)} last ran on {Catalog.UnitLabel(last.Backend)}, which Windows does not start";
+        if (board.UnitsOf(LaunchSection.Backend).All(unit => unit.Name != last.Backend))
+            return $"{Catalog.UnitLabel(last.Backend)} is no longer installed";
+        return board.Robots().Contains(last.Robot) ? null : $"{Catalog.RobotLabel(last.Robot)} is no longer installed";
+    }
+}

@@ -9,41 +9,35 @@ using Velopack;
 
 namespace Lucy.Views;
 
-public sealed record PackageSection(string Title, IReadOnlyList<PackageItem> Items);
-
-/// <summary>
-/// Replaces Lucy.py's menu (Launch / Update / Rebuild / Developer Mode / Exit) and the curses
-/// Launch Screen (launcher/tui.py) with one window, reading the same config and state files.
-/// </summary>
 public sealed class LauncherViewModel : ObservableObject, IShellPage
 {
     private readonly ShellViewModel _shell;
     private readonly DispatcherTimer _messageTimer;
+    private bool _leaving;
 
     public LauncherViewModel(ShellViewModel shell, Workspace ws)
     {
         _shell = shell;
         Workspace = ws;
-        Engine = new LauncherEngine(ws);
-        Engine.Message += (msg, warn) => ShowMessage(msg, warn);
-        Engine.StatusChanged += RefreshUnapplied;
-        Engine.TaskSessionActivated += s => SelectedSession = s;
-        Engine.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(LauncherEngine.IsBusy)) { OnPropertyChanged(nameof(IsBusy)); CommandManager.InvalidateRequerySuggested(); }
-        };
+        Launcher = new LucydLauncher(ws);
+        Launcher.Message += ShowMessage;
+        Launcher.Failed += error => LoadError = error;
+        Launcher.PropertyChanged += (_, e) => OnLauncherChanged(e.PropertyName);
+        Tasks = new TaskRunner(ws, Launcher.Sessions);
+        Tasks.Started += session => SelectedSession = session;
+        Tasks.PropertyChanged += (_, _) => { OnPropertyChanged(nameof(IsBusy)); CommandManager.InvalidateRequerySuggested(); };
         _devMode = ws.DevMode;
 
         _messageTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
         _messageTimer.Tick += (_, _) => { _messageTimer.Stop(); Message = ""; };
 
-        ToggleCommand = new RelayCommand(p => Toggle(p as PackageItem), _ => !IsBusy);
-        ApplyCommand = new AsyncCommand(ApplyAsync, () => HasUnappliedChanges && !IsBusy);
-        StopAllCommand = new AsyncCommand(StopAllAsync, () => Loaded && Engine.AnyRunning);
+        ToggleCommand = new RelayCommand(p => { if (p is LaunchItem item) _ = Launcher.ToggleAsync(item); }, _ => Loaded && !IsBusy);
+        RetryCommand = new AsyncCommand(StartLucydAsync, () => HasLoadError && !IsBusy);
+        StopAllCommand = new AsyncCommand(Launcher.StopRobotsAsync, () => Loaded && Launcher.AnyRunning);
         UpdateCommand = new AsyncCommand(() => UpdateAsync(null), () => !IsBusy);
         RebuildCommand = new AsyncCommand(RebuildAsync, () => !IsBusy);
-        StopSessionCommand = new AsyncCommand(p => StopSessionAsync(p as Session), p => p is Session { IsAlive: true });
-        CloseTabCommand = new RelayCommand(p => { if (p is Session s) Engine.RemoveSessionTab(s); }, p => p is Session s && !s.TreeAlive);
+        StopSessionCommand = new AsyncCommand(p => Launcher.StopSessionAsync((Session)p!), p => p is Session s && Launcher.CanStop(s));
+        CloseTabCommand = new RelayCommand(p => { if (p is Session s) Launcher.Close(s); }, p => p is Session s && Launcher.CanClose(s));
         OpenUrlCommand = new RelayCommand(p => { if (p is string u && u.Length > 0) Integration.OpenUrl(u); });
         OpenWorkspaceCommand = new RelayCommand(() => Integration.OpenFolder(Workspace.Root));
         OpenLogsCommand = new RelayCommand(() => Integration.OpenFolder(Log.Directory));
@@ -56,12 +50,13 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
 
     public string Subtitle => "LAUNCH SCREEN";
     public Workspace Workspace { get; }
-    public LauncherEngine Engine { get; }
-    public ObservableCollection<PackageSection> Sections { get; } = new();
-    public ObservableCollection<Session> Sessions => Engine.Sessions;
+    public LucydLauncher Launcher { get; }
+    public TaskRunner Tasks { get; }
+    public ObservableCollection<LaunchGroup> Sections => Launcher.Groups;
+    public ObservableCollection<Session> Sessions => Launcher.Sessions;
 
     public ICommand ToggleCommand { get; }
-    public ICommand ApplyCommand { get; }
+    public ICommand RetryCommand { get; }
     public ICommand StopAllCommand { get; }
     public ICommand UpdateCommand { get; }
     public ICommand RebuildCommand { get; }
@@ -72,23 +67,22 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
     public ICommand OpenLogsCommand { get; }
     public ICommand UninstallCommand { get; }
 
-    public bool IsBusy => Engine.IsBusy;
-    public bool HasUnappliedChanges => Loaded && Engine.HasUnappliedChanges;
+    public bool IsBusy => Tasks.IsBusy;
+    public bool Loaded => Launcher.IsConnected;
+    public bool IsStarting => !Loaded && !HasLoadError && !IsBusy;
 
-    private bool _shownUnapplied;
-    private void RefreshUnapplied()
+    private void OnLauncherChanged(string? property)
     {
-        OnPropertyChanged(nameof(HasUnappliedChanges));
-        if (_shownUnapplied == HasUnappliedChanges) return;
-        _shownUnapplied = HasUnappliedChanges;
+        if (property == nameof(LucydLauncher.PanelUrl)) OnPropertyChanged(nameof(ControlPanelUrl));
+        if (property == nameof(LucydLauncher.AnyRunning)) CommandManager.InvalidateRequerySuggested();
+        if (property != nameof(LucydLauncher.IsConnected)) return;
+        OnPropertyChanged(nameof(Loaded));
+        OnPropertyChanged(nameof(IsStarting));
         CommandManager.InvalidateRequerySuggested();
     }
 
-    private bool _loaded;
-    public bool Loaded { get => _loaded; private set { Set(ref _loaded, value); RefreshUnapplied(); } }
-
     private string? _loadError;
-    public string? LoadError { get => _loadError; private set { Set(ref _loadError, value); OnPropertyChanged(nameof(HasLoadError)); } }
+    public string? LoadError { get => _loadError; private set { Set(ref _loadError, value); OnPropertyChanged(nameof(HasLoadError)); OnPropertyChanged(nameof(IsStarting)); } }
     public bool HasLoadError => LoadError != null;
 
     private Session? _selectedSession;
@@ -109,17 +103,10 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
         set
         {
             if (_devMode == value) return;
-            if (Engine.AnyRunning || IsBusy)
-            {
-                ShowMessage("Stop all processes before switching developer mode.", true);
-                OnPropertyChanged();
-                return;
-            }
             DotEnv.SetDevMode(Workspace.EnvFile, value);
             _devMode = value;
             OnPropertyChanged();
-            ShowMessage(value ? "Developer mode on: nothing starts automatically." : "Developer mode off: Core + Control Panel start at launch.", false);
-            Reload();
+            ShowMessage(value ? "Developer mode on: Lucy starts nothing at the next launch." : "Developer mode off: the control panel and the last robot start at the next launch.", false);
         }
     }
 
@@ -138,9 +125,9 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
             Application.Current.Dispatcher.InvokeAsync(() => ChangeProfileAsync(previous, value));
         }
     }
-    public string ControlPanelUrl => Engine.State.Get("control_panel")?.Url ?? "";
+    public string ControlPanelUrl => Launcher.PanelUrl;
 
-    public string RunningPanelUrl => Engine.State.Get("control_panel") is { ShowUrl: true } panel ? panel.Url : "";
+    public string RunningPanelUrl => Launcher.IsPanelRunning ? Launcher.PanelUrl : "";
 
     public ObservableCollection<string> Branches { get; } = new();
     public bool CanChangeBranch => Directory.Exists(Path.Combine(Workspace.Root, ".git"));
@@ -165,36 +152,17 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
 
     private async Task InitializeAsync()
     {
-        // preflight.py guard_single_stack
-        var other = StackGuard.LiveLauncherPid(Workspace);
-        if (other != null)
-        {
-            Dialogs.Error("Lucy is already running",
-                $"Another launcher (pid {other}) is managing this workspace. Close it first.");
-            (Application.Current.MainWindow as MainWindow)?.ForceClose();
-            return;
-        }
-        var orphans = await Task.Run(() => StackGuard.FindOrphans(Workspace));
-        if (orphans.Count > 0)
-        {
-            var stop = Dialogs.Confirm("Lucy stack already running",
-                $"{orphans.Count} Lucy process(es) from an earlier session are still running in this workspace. Stop them and continue?",
-                "Stop and continue", "Exit",
-                detail: string.Join("\n", orphans.Take(6).Select(o => $"{o.Id}  {o.Name}")));
-            if (!stop)
-            {
-                (Application.Current.MainWindow as MainWindow)?.ForceClose();
-                return;
-            }
-            _shell.Overlay = "Stopping the previous Lucy stack...";
-            try { await StackGuard.SweepAsync(Workspace); }
-            finally { _shell.Overlay = null; }
-        }
-        StackGuard.WritePidFile(Workspace);
+        await Task.WhenAll(OpenLucydAsync(), CheckUpdatesAsync());
+    }
 
-        if (!Reload()) return;
-        await Engine.AutoStartProductionAsync();
+    private async Task OpenLucydAsync()
+    {
+        await StartLucydAsync();
         SelectedSession ??= Sessions.FirstOrDefault();
+    }
+
+    private async Task CheckUpdatesAsync()
+    {
         await LoadBranchesAsync();
         await CheckAppUpdateAsync();
     }
@@ -224,78 +192,20 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
         OnPropertyChanged(nameof(AppUpdateVersion));
     }
 
-    private bool Reload()
+    private async Task StartLucydAsync()
     {
-        try
-        {
-            Engine.Load();
-            Sections.Clear();
-            foreach (var (title, items) in Engine.State.Sections())
-                Sections.Add(new PackageSection(title, items));
-            LoadError = null;
-            Loaded = true;
-            OnPropertyChanged(nameof(ControlPanelUrl));
-            return true;
-        }
-        catch (Exception ex)
-        {
-            Log.Error("launcher load failed", ex);
-            LoadError = ex.Message;
-            Loaded = false;
-            return false;
-        }
+        LoadError = null;
+        await Launcher.StartAsync();
     }
 
     // ---- actions -------------------------------------------------------
 
-    private void Toggle(PackageItem? pkg)
-    {
-        if (pkg == null) return;
-        var msg = Engine.Toggle(pkg);
-        if (msg != null) ShowMessage(msg, true);
-        OnPropertyChanged(nameof(HasUnappliedChanges));
-    }
-
-    private async Task ApplyAsync()
-    {
-        await Engine.ApplyAsync();
-        ShowMessage("Configuration Applied!", false);
-        SelectedSession ??= Sessions.FirstOrDefault();
-        OnPropertyChanged(nameof(HasUnappliedChanges));
-    }
-
-    private async Task StopAllAsync()
-    {
-        foreach (var p in Engine.State.Packages) if (p.Selected && !p.Config.IsModifier) p.Selected = false;
-        foreach (var p in Engine.State.Packages.Where(p => p.Config.IsModifier && string.IsNullOrEmpty(p.Config.RequiresPkg))) p.Selected = false;
-        Engine.State.RefreshCanEnable();
-        await Engine.ApplyAsync();
-        ShowMessage("Stopping everything...", false);
-    }
-
-    private async Task StopSessionAsync(Session? s)
-    {
-        if (s == null) return;
-        var pkg = Engine.State.Get(s.Id);
-        if (pkg != null)
-        {
-            if (pkg.Selected) Engine.Toggle(pkg);
-            if (pkg.Selected) pkg.Selected = false; // robots: allow stopping core anyway
-            await Engine.ApplyAsync();
-        }
-        else
-        {
-            await s.StopAsync(TimeSpan.FromSeconds(4));
-        }
-    }
-
     private async Task<bool> EnsureStoppedForTask(string what)
     {
-        if (!Engine.AnyRunning) return true;
-        if (!Dialogs.Confirm(what, $"{what} needs the Lucy stack to be stopped. Stop all processes now?", "Stop and continue", "Cancel"))
+        if (Launcher.AnyRunning && !Dialogs.Confirm(what, $"{what} needs the Lucy stack to be stopped. Stop all processes now?", "Stop and continue", "Cancel"))
             return false;
         _shell.Overlay = "Stopping all processes...";
-        try { await Engine.StopAllAsync(); }
+        try { await Launcher.StopAsync(); }
         finally { _shell.Overlay = null; }
         return true;
     }
@@ -304,6 +214,17 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
     private async Task<bool> UpdateAsync(string? switchTo)
     {
         if (!await EnsureStoppedForTask(switchTo == null ? "Update" : "Changing the branch")) return false;
+        try { return await PullAndInstallAsync(switchTo); }
+        finally { await RestartAfterTaskAsync(); }
+    }
+
+    private async Task RestartAfterTaskAsync()
+    {
+        if (!_leaving) await StartLucydAsync();
+    }
+
+    private async Task<bool> PullAndInstallAsync(string? switchTo)
+    {
         var python = await Tooling.FindPythonAsync();
         if (!python.Found)
         {
@@ -318,24 +239,23 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
             if (env == null) return false;
             gitEnv = env;
         }
-        var steps = new List<(string, string[], IDictionary<string, string>?)>();
+        var steps = new List<TaskStep>();
         var git = ShellEnv.Which("git");
         if (git != null && CanChangeBranch)
         {
             if (switchTo != null)
-                steps.AddRange(GitBranches.SwitchArgs(Workspace.Root, switchTo).Select(args => (git, args, (IDictionary<string, string>?)null)));
-            steps.Add((git, new[] { "-C", Workspace.Root, "pull", "--ff-only" }, null));
+                steps.AddRange(GitBranches.SwitchArgs(Workspace.Root, switchTo).Select(args => new TaskStep(git, args)));
+            steps.Add(new TaskStep(git, new[] { "-C", Workspace.Root, "pull", "--ff-only" }));
         }
-        steps.Add((python.Path!, new[] { Workspace.InstallScript }, new Dictionary<string, string>(gitEnv)
+        steps.Add(new TaskStep(python.Path!, new[] { Workspace.InstallScript }, new Dictionary<string, string>(gitEnv)
         {
             ["LUCY_PIXI_AUTO_UPGRADE"] = "1",
             ["LUCY_MSVC_AUTO_INSTALL"] = "1",
             ["GIT_TERMINAL_PROMPT"] = "0",
         }));
-        var ok = await Engine.RunTaskAsync("update", "Update", steps);
+        var ok = await Tasks.RunAsync("update", "Update", steps);
         ShowMessage(ok ? "Update complete." : "Update failed — see the Update tab.", !ok);
         if (!ok) return false;
-        Reload();
         if (switchTo != null)
         {
             var settings = AppSettings.Load();
@@ -363,7 +283,8 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
         if (!Dialogs.Confirm("Update Lucy", $"Lucy.exe {version} is ready.", "Restart now", "Later",
                 detail: "Later installs it the next time Lucy starts."))
             return;
-        Engine.FinishTeardown();
+        _leaving = true;
+        Launcher.Release();
         AppUpdate.ApplyAndRestart(_branch, update);
     }
 
@@ -381,12 +302,15 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
     {
         var ok = Dialogs.Confirm("Change profile", $"Install the {next} profile?", "Install", "Cancel",
                      detail: "install.py adds or removes modules to match it, then rebuilds. This can take a while.")
-                 && await EnsureStoppedForTask("Changing the profile")
-                 && await RunInstallWithProfileAsync(next);
+                 && await EnsureStoppedForTask("Changing the profile");
+        if (ok)
+        {
+            try { ok = await RunInstallWithProfileAsync(next); }
+            finally { await RestartAfterTaskAsync(); }
+        }
         if (ok)
         {
             InstallProfiles.Save(Workspace, next);
-            Reload();
             return;
         }
         _profile = previous;
@@ -401,9 +325,9 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
             Dialogs.Error("Python not found", "Python 3 is needed to run install.py. Reinstall it, or run the installer again (Lucy.exe --install).");
             return false;
         }
-        var ok = await Engine.RunTaskAsync("profile", "Profile", new (string, string[], IDictionary<string, string>?)[]
+        var ok = await Tasks.RunAsync("profile", "Profile", new[]
         {
-            (python.Path!, new[] { Workspace.InstallScript, "--profile", profile }, new Dictionary<string, string>
+            new TaskStep(python.Path!, new[] { Workspace.InstallScript, "--profile", profile }, new Dictionary<string, string>
             {
                 ["LUCY_PIXI_AUTO_UPGRADE"] = "1",
                 ["LUCY_MSVC_AUTO_INSTALL"] = "1",
@@ -418,21 +342,26 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
     private async Task RebuildAsync()
     {
         if (!await EnsureStoppedForTask("Rebuild")) return;
+        try { await BuildAsync(); }
+        finally { await RestartAfterTaskAsync(); }
+    }
+
+    private async Task BuildAsync()
+    {
         var python = await Tooling.FindPythonAsync();
         if (!python.Found)
         {
             Dialogs.Error("Python not found", "Python 3 is needed to run install.py. Reinstall it, or run the installer again (Lucy.exe --install).");
             return;
         }
-        var ok = await Engine.RunTaskAsync("rebuild", "Rebuild", new (string, string[], IDictionary<string, string>?)[]
+        var ok = await Tasks.RunAsync("rebuild", "Rebuild", new[]
         {
-            (python.Path!, new[] { Workspace.InstallScript, "build-only" }, new Dictionary<string, string>
+            new TaskStep(python.Path!, new[] { Workspace.InstallScript, "build-only" }, new Dictionary<string, string>
             {
                 ["LUCY_PIXI_AUTO_UPGRADE"] = "1",
             }),
         });
         ShowMessage(ok ? "Rebuild complete." : "Rebuild failed — see the Rebuild tab.", !ok);
-        if (ok) Reload();
     }
 
     private void ShowMessage(string msg, bool warning)
@@ -450,32 +379,30 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
     {
         var outcome = request == CloseRequest.Quit ? CloseOutcome.Close : CloseDialog.Ask();
         if (outcome != CloseOutcome.Close) return outcome;
-        if (Engine.AnyRunning || IsBusy)
-        {
-            shell.Overlay = "Stopping all processes...";
-            try { await Engine.StopAllAsync(); }
-            finally { shell.Overlay = null; }
-        }
-        Engine.FinishTeardown();
+        await LeaveAsync();
         return CloseOutcome.Close;
     }
 
-    public void EmergencyShutdown() => Engine.KillAll();
+    private async Task LeaveAsync()
+    {
+        _leaving = true;
+        _shell.Overlay = "Stopping all processes...";
+        try
+        {
+            await Tasks.StopAsync();
+            await Launcher.StopAsync();
+        }
+        finally { _shell.Overlay = null; }
+        Launcher.Release();
+        StackGuard.PruneRosLogs();
+    }
+
+    public void EmergencyShutdown() => Launcher.Kill();
 
     /// <summary>Stop everything, remove Lucy (optionally the workspace), then exit.</summary>
     private async Task UninstallAsync()
     {
-        var window = Application.Current.MainWindow as MainWindow;
-        var removed = await Uninstaller.RunAsync(Workspace.Root, async () =>
-        {
-            if (Engine.AnyRunning || IsBusy)
-            {
-                if (window != null) window.Shell.Overlay = "Stopping all processes...";
-                try { await Engine.StopAllAsync(); }
-                finally { if (window != null) window.Shell.Overlay = null; }
-            }
-            Engine.FinishTeardown();
-        });
-        if (removed) window?.ForceClose();
+        if (await Uninstaller.RunAsync(Workspace.Root, LeaveAsync))
+            (Application.Current.MainWindow as MainWindow)?.ForceClose();
     }
 }

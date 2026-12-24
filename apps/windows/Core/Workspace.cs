@@ -17,6 +17,8 @@ public sealed class Workspace
     /// <summary>The modules install.py built (installer/module_selection.py); missing means all.</summary>
     public string InstalledModules => Path.Combine(Root, ".lucy", "installed.json");
     public string ControlPanelDir => Path.Combine(Root, "control_panel");
+    public string LucydRunDir => Path.Combine(Root, ".lucy", "run");
+    public string LucydAddressFile => Path.Combine(LucydRunDir, "lucyd.addr");
 
     /// <summary>A lucy clone (pixi.toml, install.py and launcher/config/launcher_config.json).</summary>
     public bool IsCheckout => File.Exists(Path.Combine(Root, "pixi.toml")) && File.Exists(Path.Combine(Root, InstallScript))
