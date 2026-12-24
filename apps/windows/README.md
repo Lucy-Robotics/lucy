@@ -33,7 +33,11 @@ To use it:
 - Without a developer install (`DEV` unset), Core and the Control Panel start automatically.
 
 ### Closing
-Closing the window by any route (✕, Alt+F4, Exit, logoff) stops everything Lucy started:
+Closing the window (✕, Alt+F4) asks what to do:
+- **Minimize to tray** hides the window. The robot and the control panel keep running. The icon next to the clock reopens Lucy, opens the control panel, or stops everything and quits. Starting Lucy.exe again also reopens the window.
+- **Stop everything and quit** stops everything Lucy started.
+
+Logoff and shutdown stop everything without asking. Quitting works in three steps:
 1. Lucy sends Ctrl+C first.
 2. If processes are still running after a grace period, it terminates the process tree.
 3. It then sweeps for leftover stack processes in the workspace.

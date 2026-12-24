@@ -140,6 +140,8 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
     }
     public string ControlPanelUrl => Engine.State.Get("control_panel")?.Url ?? "";
 
+    public string RunningPanelUrl => Engine.State.Get("control_panel") is { ShowUrl: true } panel ? panel.Url : "";
+
     public ObservableCollection<string> Branches { get; } = new();
     public bool CanChangeBranch => Directory.Exists(Path.Combine(Workspace.Root, ".git"));
     private string? _branch;
@@ -442,20 +444,20 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
         _messageTimer.Start();
     }
 
-    // ---- IShellPage (Q/X/Esc: "Stop all processes and exit? (y/n)") ------
+    // ---- IShellPage ------------------------------------------------------
 
-    public async Task<bool> RequestCloseAsync(ShellViewModel shell)
+    public async Task<CloseOutcome> RequestCloseAsync(ShellViewModel shell, CloseRequest request)
     {
+        var outcome = request == CloseRequest.Quit ? CloseOutcome.Close : CloseDialog.Ask();
+        if (outcome != CloseOutcome.Close) return outcome;
         if (Engine.AnyRunning || IsBusy)
         {
-            if (!Dialogs.Confirm("Exit Lucy", "Stop all processes and exit?", "Stop all & exit", "Cancel", danger: true))
-                return false;
             shell.Overlay = "Stopping all processes...";
             try { await Engine.StopAllAsync(); }
             finally { shell.Overlay = null; }
         }
         Engine.FinishTeardown();
-        return true;
+        return CloseOutcome.Close;
     }
 
     public void EmergencyShutdown() => Engine.KillAll();
