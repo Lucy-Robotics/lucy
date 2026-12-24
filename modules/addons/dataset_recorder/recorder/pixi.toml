@@ -31,10 +31,10 @@ HF_HUB_OFFLINE = "1"
 SVT_LOG = "1"
 
 [target.unix.activation.env]
-PYTHONPATH = "$PIXI_PROJECT_ROOT:$PIXI_PROJECT_ROOT/../../../core/calibration:$PIXI_PROJECT_ROOT/../../../core/config_generator"
+PYTHONPATH = "$PIXI_PROJECT_ROOT:$PIXI_PROJECT_ROOT/../../../core/calibration:$PIXI_PROJECT_ROOT/../../../core/config_generator:$PIXI_PROJECT_ROOT/../../../core/config_store"
 
 [target.win-64.activation.env]
-PYTHONPATH = "%PIXI_PROJECT_ROOT%;%PIXI_PROJECT_ROOT%/../../../core/calibration;%PIXI_PROJECT_ROOT%/../../../core/config_generator"
+PYTHONPATH = "%PIXI_PROJECT_ROOT%;%PIXI_PROJECT_ROOT%/../../../core/calibration;%PIXI_PROJECT_ROOT%/../../../core/config_generator;%PIXI_PROJECT_ROOT%/../../../core/config_store"
 
 [tasks]
 record = "python -m dataset_recorder"
