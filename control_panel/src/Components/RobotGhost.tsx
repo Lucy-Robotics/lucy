@@ -3,32 +3,49 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import React from 'react';
+import React, { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
 import type { URDFRobot } from 'urdf-loader';
 import type { JointPositions } from '../Utils/jointStateMessage';
-import { showDivergentLinks } from '../Utils/ghostLinks';
+import { fadeLinksByDistance } from '../Utils/ghostLinks';
 
-export const RobotGhost: React.FC<{ ghost: URDFRobot; robot: URDFRobot; pose: JointPositions | null }> = ({
+const FADE_S = 0.3;
+// On a demand-rendered canvas the first frame's delta is the whole idle time.
+const MAX_FRAME_S = 0.05;
+
+export const RobotGhost: React.FC<{ ghost: URDFRobot; robot: URDFRobot; pose: JointPositions | null; opacity: number }> = ({
     ghost,
     robot,
     pose,
+    opacity,
 }) => {
-    useFrame(() => {
-        if (!pose) return;
-        for (const [name, joint] of Object.entries(ghost.joints)) {
-            const real = robot.joints[name];
-            if (real) joint.setJointValue(...real.jointValue);
+    const groupRef = useRef<THREE.Group>(null);
+    const fadeRef = useRef(0);
+
+    useFrame(({ invalidate }, delta) => {
+        const group = groupRef.current;
+        if (!group || (!pose && fadeRef.current === 0)) return;
+        const step = Math.min(delta, MAX_FRAME_S) / FADE_S;
+        fadeRef.current = THREE.MathUtils.clamp(fadeRef.current + (pose ? step : -step), 0, 1);
+        group.visible = fadeRef.current > 0;
+        if (fadeRef.current !== (pose ? 1 : 0)) invalidate();
+
+        if (pose) {
+            for (const [name, joint] of Object.entries(ghost.joints)) {
+                const real = robot.joints[name];
+                if (real) joint.setJointValue(...real.jointValue);
+            }
+            // Applied last so a target also moves the joints mimicking it.
+            for (const [name, value] of Object.entries(pose)) {
+                ghost.joints[name]?.setJointValue(value);
+            }
         }
-        // Applied last so a target also moves the joints mimicking it.
-        for (const [name, value] of Object.entries(pose)) {
-            ghost.joints[name]?.setJointValue(value);
-        }
-        showDivergentLinks(ghost, robot);
+        fadeLinksByDistance(ghost, robot, opacity * fadeRef.current);
     });
 
     return (
-        <group rotation={[-Math.PI / 2, 0, 0]} visible={pose !== null}>
+        <group ref={groupRef} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
             <primitive object={ghost} />
         </group>
     );

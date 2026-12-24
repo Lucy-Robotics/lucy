@@ -11,8 +11,9 @@ const position = [new THREE.Vector3(), new THREE.Vector3()];
 const rotation = [new THREE.Quaternion(), new THREE.Quaternion()];
 const scale = new THREE.Vector3();
 
-export function linkDiverges(a: THREE.Matrix4, b: THREE.Matrix4, toleranceRad: number): boolean {
+/** How far apart two link poses are, in tolerances: up to 1 they count as the same. */
+export function linkDivergence(a: THREE.Matrix4, b: THREE.Matrix4, toleranceRad: number): number {
     a.decompose(position[0], rotation[0], scale);
     b.decompose(position[1], rotation[1], scale);
-    return position[0].distanceTo(position[1]) > LINK_TOLERANCE_M || rotation[0].angleTo(rotation[1]) > toleranceRad;
+    return Math.max(position[0].distanceTo(position[1]) / LINK_TOLERANCE_M, rotation[0].angleTo(rotation[1]) / toleranceRad);
 }
