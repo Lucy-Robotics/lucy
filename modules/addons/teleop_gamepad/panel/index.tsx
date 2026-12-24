@@ -7,10 +7,9 @@ import { useState } from 'react';
 import Icon from '@ant-design/icons';
 import type { PanelModule } from '@panel/features/panelModules.ts';
 import { MovableModal } from '@panel/Components/MovableModal.tsx';
-import { useTopic } from '@panel/hooks/useTopic.ts';
 import { GamepadSettings } from './GamepadSettings.tsx';
-import { STATUS_TOPIC, type GamepadStatus } from './gamepadNode.ts';
 import { usePauseDrive } from './settingsOpen.ts';
+import { useGamepadStatus } from './useGamepadStatus.ts';
 import { WheelDrive } from './WheelDrive.tsx';
 
 const GamepadSvg = () => (
@@ -22,16 +21,9 @@ const GamepadSvg = () => (
 );
 
 function useWindow() {
-    const [status, setStatus] = useState<GamepadStatus | null>(null);
+    const status = useGamepadStatus();
     const [open, setOpen] = useState(false);
 
-    useTopic<{ data: string }>(STATUS_TOPIC, 'std_msgs/msg/String', true, (msg) => {
-        try {
-            setStatus(JSON.parse(msg.data) as GamepadStatus);
-        } catch {
-            setStatus(null);
-        }
-    }, { latched: true });
     usePauseDrive(open);
 
     return {

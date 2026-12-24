@@ -6,6 +6,7 @@ import React from 'react';
 import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
 import type { ControlPage } from '@panel/features/panelModules.ts';
 import { TAKE_CONTROL_TOOLTIP, WheelDrive } from '../WheelDrive.tsx';
+import module from '../index.tsx';
 import { usePauseDrive } from '../settingsOpen.ts';
 import { REST_AFTER_CONTROL_MS, TRIED_LINGER_MS } from '../usePanelDrive.ts';
 
@@ -57,6 +58,22 @@ test('there is no Drive switch: the robot arms the drive when control is taken',
     await ros.receive('/lucy/teleop_gamepad/status', DRIVING);
     assert.doesNotMatch(view.container.textContent!, /Waiting for the robot to arm the drive/);
     await view.unmount();
+});
+
+test('the card opened after the gamepad window shows the speed without a new status', async () => {
+    const ros = fakeRosConnection();
+    await ros.setConnection('connected');
+    const Window = () => { module.useWindow(page(false)); return null; };
+    const window = await render(React.createElement(Window));
+    await ros.receive('/lucy/teleop_gamepad/status', DRIVING);
+    const card = await render(React.createElement(WheelDrive, { params: {}, page: page(false) }));
+    assert.match(card.container.textContent!, /Max speed 0\.5 m\/s/);
+    await card.unmount();
+    await window.unmount();
+    const later = await render(React.createElement(WheelDrive, { params: {}, page: page(false) }));
+    assert.match(later.container.textContent!, /Max speed -/);
+    await later.unmount();
+    await ros.setConnection('disconnected');
 });
 
 test('without control the card asks to take control and calls no service', async () => {

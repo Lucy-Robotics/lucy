@@ -3,15 +3,15 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { Alert, Card, Slider, Typography } from 'antd';
 import type { RobotComponentProps } from '@panel/features/panelModules.ts';
 import { ReadOnlyHint } from '@panel/Components/ControlPage/ReadOnlyHint.tsx';
 import { UI_WARNING } from '@panel/Constants/uiTheme.ts';
-import { useTopic } from '@panel/hooks/useTopic.ts';
 import { DrivePad } from './DrivePad.tsx';
 import { GamepadStatusIcon } from './GamepadStatusIcon.tsx';
-import { setSpeedScale, STATUS_TOPIC, type GamepadStatus } from './gamepadNode.ts';
+import { setSpeedScale } from './gamepadNode.ts';
+import { useGamepadStatus } from './useGamepadStatus.ts';
 import { usePanelDrive } from './usePanelDrive.ts';
 import { degrees } from './wheelDriveReadout.ts';
 
@@ -23,20 +23,15 @@ const SLOT: CSSProperties = { display: 'block', minHeight: 22, textAlign: 'cente
 const FIGURE: CSSProperties = { display: 'inline-block', textAlign: 'right', fontVariantNumeric: 'tabular-nums' };
 
 export function WheelDrive({ page: { isSending } }: RobotComponentProps) {
-    const [status, setStatus] = useState<GamepadStatus | null>(null);
+    const status = useGamepadStatus();
     const [draftSpeed, setDraftSpeed] = useState<number | null>(null);
 
-    useTopic<{ data: string }>(STATUS_TOPIC, 'std_msgs/msg/String', true, (msg) => {
-        try {
-            const next = JSON.parse(msg.data) as GamepadStatus;
-            setStatus(next);
-            // An answer to an earlier step must not pull the slider back.
-            setDraftSpeed((draft) =>
-                draft !== null && Math.abs(next.max_speed * next.speed_scale - draft) < SPEED_STEP / 2 ? null : draft);
-        } catch {
-            setStatus(null);
-        }
-    }, { latched: true });
+    useEffect(() => {
+        if (!status) return;
+        // An answer to an earlier step must not pull the slider back.
+        setDraftSpeed((draft) =>
+            draft !== null && Math.abs(status.max_speed * status.speed_scale - draft) < SPEED_STEP / 2 ? null : draft);
+    }, [status]);
     const allowed = isSending && !!status?.enabled;
     const { pad, setPad, shown, driving, gamepad, command, held, tried } = usePanelDrive(status, allowed);
     // R2 pushes back while boost is held, so the driver feels it.
