@@ -373,6 +373,20 @@ async fn a_late_client_gets_the_latched_message_of_each_publisher(url: &str, rob
     assert_eq!(received(&mut late, 2).await, ["first", "second"]);
 }
 
+async fn a_second_subscription_of_one_client_gets_the_latched_message(url: &str) {
+    let topic = format!("{PREFIX}/robots");
+    let mut socket = connect(url).await;
+    for id in ["s1", "s2"] {
+        send(
+            &mut socket,
+            json!({"op": "subscribe", "id": id, "topic": topic, "type": "std_msgs/msg/String"}),
+        )
+        .await;
+        assert_eq!(received(&mut socket, 1).await, [r#"["arm"]"#]);
+    }
+    nothing_more_arrives(&mut socket).await;
+}
+
 async fn a_topic_with_a_volatile_publisher_still_reaches_the_client(url: &str, robot: &FakeRobot) {
     let topic = format!("{PREFIX}/mixed");
     let latched = QosProfile::default().keep_last(1).transient_local();
@@ -465,6 +479,7 @@ async fn the_bridge_opens_the_declared_topics_and_gates_motion() {
     image_data_reaches_the_client_as_base64(&url).await;
     clients_of_one_topic_share_one_ros_subscription(&url, &robot).await;
     a_late_client_gets_the_latched_message_of_each_publisher(&url, &robot).await;
+    a_second_subscription_of_one_client_gets_the_latched_message(&url).await;
     a_topic_with_a_volatile_publisher_still_reaches_the_client(&url, &robot).await;
     a_throttled_or_unsubscribed_client_gets_only_what_it_asked_for(&url, &robot).await;
     a_motion_topic_takes_messages_only_from_the_client_in_control(&url, &link, &mut robot).await;

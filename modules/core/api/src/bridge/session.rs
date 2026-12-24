@@ -68,7 +68,7 @@ async fn upgrade(
 
 struct Subscription {
     ids: HashSet<String>,
-    _reading: Reading,
+    reading: Reading,
 }
 
 struct Advertised {
@@ -206,7 +206,9 @@ impl Session {
         requested: Option<QosRequest>,
     ) -> Result<(), String> {
         if let Some(existing) = self.subscriptions.get_mut(&topic) {
-            existing.ids.insert(id);
+            if existing.ids.insert(id) {
+                existing.reading.replay(&self.topics);
+            }
             return Ok(());
         }
         let msg_type = match msg_type.is_empty() {
@@ -224,13 +226,8 @@ impl Session {
         let feed = self.state.feeds.feed(&topic, &msg_type, requested).await?;
         let reading = feed.read(self.topics.clone(), throttle);
         let ids = HashSet::from([id]);
-        self.subscriptions.insert(
-            topic,
-            Subscription {
-                ids,
-                _reading: reading,
-            },
-        );
+        self.subscriptions
+            .insert(topic, Subscription { ids, reading });
         Ok(())
     }
 

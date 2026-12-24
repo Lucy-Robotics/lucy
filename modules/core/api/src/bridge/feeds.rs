@@ -27,7 +27,7 @@ pub struct Feed {
 }
 
 pub struct Reading {
-    _feed: Arc<Feed>,
+    feed: Arc<Feed>,
     _alive: Arc<()>,
 }
 
@@ -54,7 +54,7 @@ impl Feed {
     pub fn read(self: Arc<Self>, topics: TopicSender, throttle: Duration) -> Reading {
         let alive = Arc::new(());
         let mut fanout = self.fanout.lock();
-        if fanout.latched.iter().all(|text| topics.offer(text.clone())) {
+        if fanout.replay(&topics) {
             fanout.readers.push(Reader {
                 alive: Arc::downgrade(&alive),
                 topics,
@@ -64,13 +64,23 @@ impl Feed {
         }
         drop(fanout);
         Reading {
-            _feed: self,
+            feed: self,
             _alive: alive,
         }
     }
 }
 
+impl Reading {
+    pub fn replay(&self, topics: &TopicSender) {
+        self.feed.fanout.lock().replay(topics);
+    }
+}
+
 impl Fanout {
+    fn replay(&self, topics: &TopicSender) -> bool {
+        self.latched.iter().all(|text| topics.offer(text.clone()))
+    }
+
     fn send(&mut self, text: Utf8Bytes) {
         if self.keep > 0 {
             if self.latched.len() == self.keep {
