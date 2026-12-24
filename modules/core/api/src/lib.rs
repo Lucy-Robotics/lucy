@@ -16,6 +16,9 @@ mod stream;
 mod trajectories;
 #[cfg(feature = "ros")]
 pub mod video;
+pub mod video_relay;
+#[cfg(feature = "ros")]
+pub mod webrtc;
 
 use axum::routing::get;
 use axum::{Json, Router};

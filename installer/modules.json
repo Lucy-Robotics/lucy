@@ -792,6 +792,34 @@
       "path": "modules/addons/video_stream"
     },
     {
+      "id": "webrtc",
+      "name": "webrtc",
+      "description": "Smoother robot cameras over WebRTC.",
+      "module_type": "addon",
+      "requires": [
+        "core",
+        "video_stream"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_webrtc"
+      ],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {
+        "stream": [
+          {
+            "kind": "webrtc",
+            "name": "*",
+            "type": "sensor_msgs/msg/CompressedImage"
+          }
+        ]
+      },
+      "path": "modules/addons/webrtc"
+    },
+    {
       "id": "inmoov_i2_urdf",
       "name": "inmoov_i2_urdf",
       "description": "InMoov i2 humanoid.",
@@ -990,6 +1018,7 @@
       "teleop_hand",
       "teleop_leader",
       "video_stream",
+      "webrtc",
       "inmoov_i2_urdf",
       "inmoov_urdf",
       "robocar_urdf",

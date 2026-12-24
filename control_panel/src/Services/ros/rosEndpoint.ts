@@ -24,3 +24,7 @@ export function apiBasePath(rosUrl: string): string {
 export function robotStreamUrl(rosUrl: string, location: OriginLocation): string {
     return originUrl(`${apiBasePath(rosUrl)}/robot/stream`, location);
 }
+
+export function apiWebRtcUrl(topic: string): string {
+    return `/api/stream/webrtc?topic=${encodeURIComponent(topic)}`;
+}
