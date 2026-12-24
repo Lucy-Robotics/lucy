@@ -7,12 +7,12 @@ from __future__ import annotations
 import os
 import subprocess
 
+from lucy_config_generator.actuators import require_actuator_drivers
 from lucy_config_generator.data_dir import CONFIG_DIR_ENV
 from lucy_control_supervisor import bridge_process
 from lucy_control_supervisor.bridges import bridge_executable
 from lucy_control_supervisor.bridges import BRIDGE_EXECUTABLES
 from lucy_control_supervisor.bridges import bridge_processes
-from lucy_control_supervisor.bridges import require_actuator_drivers
 from lucy_control_supervisor.stack_config import _StackConfig
 
 

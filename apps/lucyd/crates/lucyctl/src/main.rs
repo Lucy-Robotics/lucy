@@ -2,11 +2,11 @@ mod print;
 mod wait;
 
 use std::net::SocketAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Result};
 use clap::{Parser, Subcommand};
-use lucyd_proto::address::{daemon_address, find_workspace};
+use lucyd_proto::address::{daemon_address, find_workspace, runtime_dir};
 use lucyd_proto::{ActiveState, Client, Command, Reply};
 
 #[derive(Parser)]
@@ -47,6 +47,11 @@ enum Action {
         unit: String,
         #[arg(long)]
         wait: bool,
+    },
+    /// Print the shell exports that let the ROS tools see a running robot:
+    /// `eval "$(lucyctl env arm)"`.
+    Env {
+        instance: String,
     },
     Reload,
     Shutdown,
@@ -121,6 +126,25 @@ async fn main() -> Result<()> {
                 wait.then_some((unit, ActiveState::Inactive)),
             )
             .await?
+        }
+        Action::Env { instance } => {
+            let Reply::Hello { workspace, .. } = hello else {
+                bail!("unexpected reply to hello");
+            };
+            let Reply::Instances { instances } = client.request(Command::Instances).await? else {
+                bail!("unexpected reply to instances");
+            };
+            if !instances.iter().any(|running| running.instance == instance) {
+                let names: Vec<&str> = instances.iter().map(|i| i.instance.as_str()).collect();
+                bail!(
+                    "no running robot `{instance}` (running: {})",
+                    names.join(", ")
+                );
+            }
+            let config = runtime_dir(Path::new(&workspace))
+                .join(instance)
+                .join("zenoh_client.json");
+            print!("{}", print::ros_exports(&config));
         }
         Action::Reload => {
             client.request(Command::Reload).await?;
