@@ -95,8 +95,9 @@ Targets go to every active `JointTrajectoryController` listed by `/controller_ma
 
 ## Journal
 
-`lucy_api` appends who did what to `<data>/journal/api.jsonl`, where `<data>` is `$LUCY_DATA_DIR`, else `$XDG_DATA_HOME/lucy`,
-else `~/.local/share/lucy`. At 5 MB the file becomes `api.jsonl.1`, replacing the older one. One JSON object per line:
+`lucy_api` appends who did what to `<data>/journal/<robot>.jsonl`, where `<data>` is `$LUCY_DATA_DIR`, else `$XDG_DATA_HOME/lucy`,
+else `~/.local/share/lucy`. `<robot>` is the `lucyd` instance, else `domain_<ROS_DOMAIN_ID>`.
+At 5 MB the file becomes `<robot>.jsonl.1`, replacing the older one. One JSON object per line:
 `{"at_ms": ..., "client": "lucy_api_1", "address": "192.168.1.20", "action": "delegate", "target": "teleop_leader", "error": ""}`.
 
 | `action` | `target` | When |
