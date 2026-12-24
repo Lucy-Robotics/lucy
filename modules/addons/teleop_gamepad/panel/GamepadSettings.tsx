@@ -162,15 +162,12 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
                         })}
                     </div>
                     {notice && <Alert type={notice.type} showIcon message={notice.text} />}
-                    <Space wrap>
+                    <Space wrap style={{ justifyContent: 'flex-end' }}>
                         <Button type="primary" loading={saving} disabled={!draft} onClick={() => apply(mapping, mapping.controller)}>
                             Save
                         </Button>
                         <Button disabled={!draft} onClick={() => { setDraft(null); setNotice(null); }}>Discard</Button>
                         <Button disabled={saving} onClick={() => apply(null, profile.id)}>Reset to defaults</Button>
-                        <Text type="secondary">
-                            Driving from this panel is paused. A gamepad on the robot still drives.
-                        </Text>
                     </Space>
                 </>
             )}

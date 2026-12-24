@@ -27,7 +27,7 @@ export function BindingRow({ info, binding, capturing, onRebind, onCancel, onCle
             data-action={info.action}
             style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 12px', padding: '4px 0' }}
         >
-            <div style={{ flex: '1 1 150px', minWidth: 0 }}>
+            <div style={{ flex: '0 0 150px' }}>
                 <Tooltip title={info.hint} placement="topLeft" trigger={['hover', 'focus']} zIndex={TOOLTIP_Z_INDEX}>
                     <Text strong tabIndex={0} style={{ cursor: 'help' }}>{info.label}</Text>
                 </Tooltip>
