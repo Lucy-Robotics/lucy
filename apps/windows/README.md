@@ -45,7 +45,7 @@ Logoff and shutdown stop everything without asking. Quitting works in three step
 Every child runs inside a Windows Job Object with *kill on close*, so even if Lucy.exe crashes or is killed, Windows ends the whole tree.
 
 ## Windows differences from Linux
-- **Hardware and Gazebo are greyed out.** Windows is for visualisation only, and `gz_ros2_control` crashes there.
+- **Gazebo is greyed out.** `gz_ros2_control` crashes on Windows.
 
 ## Files
 | What | Where |
