@@ -1,0 +1,4 @@
+# Plain meshes for RViz and Gazebo, unpacked into ~/.cache/lucy/meshes/reachy_mini_so101_humanoid_urdf/ on first use.
+url: https://github.com/Lucy-Robotics/lucy/releases/download/meshes-v1/meshes-reachy_mini_so101_humanoid_urdf.tar.zst
+sha256: 4df6dd3b12dcfe8caa02a1a557d436687b480a748c060323547eead52abebb42
+size: 6538551

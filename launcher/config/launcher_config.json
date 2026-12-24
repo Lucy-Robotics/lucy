@@ -42,7 +42,7 @@
       "description": "(robot_package:=inmoov_urdf)",
       "type": "modifier",
       "dependencies": ["core"],
-      "conflicts": ["robot_so_arm101", "robot_inmoov_i2", "robot_robocar"],
+      "conflicts": ["robot_so_arm101", "robot_inmoov_i2", "robot_robocar", "robot_zeroth_bridge", "robot_unitree_g1", "robot_unitree_r1", "robot_reachy_mini_so101_humanoid", "robot_marty"],
       "command": "robot_package:=inmoov_urdf",
       "requires_pkg": "inmoov_urdf",
       "default_on": false
@@ -53,7 +53,7 @@
       "description": "(robot_package:=so_arm101_urdf)",
       "type": "modifier",
       "dependencies": ["core"],
-      "conflicts": ["robot_inmoov", "robot_inmoov_i2", "robot_robocar"],
+      "conflicts": ["robot_inmoov", "robot_inmoov_i2", "robot_robocar", "robot_zeroth_bridge", "robot_unitree_g1", "robot_unitree_r1", "robot_reachy_mini_so101_humanoid", "robot_marty"],
       "command": "robot_package:=so_arm101_urdf",
       "requires_pkg": "so_arm101_urdf",
       "default_on": true
@@ -64,7 +64,7 @@
       "description": "(robot_package:=inmoov_i2_urdf)",
       "type": "modifier",
       "dependencies": ["core"],
-      "conflicts": ["robot_inmoov", "robot_so_arm101", "robot_robocar"],
+      "conflicts": ["robot_inmoov", "robot_so_arm101", "robot_robocar", "robot_zeroth_bridge", "robot_unitree_g1", "robot_unitree_r1", "robot_reachy_mini_so101_humanoid", "robot_marty"],
       "command": "robot_package:=inmoov_i2_urdf",
       "requires_pkg": "inmoov_i2_urdf",
       "default_on": false
@@ -75,9 +75,64 @@
       "description": "(robot_package:=robocar_urdf)",
       "type": "modifier",
       "dependencies": ["core"],
-      "conflicts": ["robot_inmoov", "robot_so_arm101", "robot_inmoov_i2"],
+      "conflicts": ["robot_inmoov", "robot_so_arm101", "robot_inmoov_i2", "robot_zeroth_bridge", "robot_unitree_g1", "robot_unitree_r1", "robot_reachy_mini_so101_humanoid", "robot_marty"],
       "command": "robot_package:=robocar_urdf",
       "requires_pkg": "robocar_urdf",
+      "default_on": false
+    },
+    {
+      "id": "robot_zeroth_bridge",
+      "name": "Zeroth BRIDGE",
+      "description": "(robot_package:=zeroth_bridge_urdf)",
+      "type": "modifier",
+      "dependencies": ["core"],
+      "conflicts": ["robot_inmoov", "robot_so_arm101", "robot_inmoov_i2", "robot_robocar", "robot_unitree_g1", "robot_unitree_r1", "robot_reachy_mini_so101_humanoid", "robot_marty"],
+      "command": "robot_package:=zeroth_bridge_urdf",
+      "requires_pkg": "zeroth_bridge_urdf",
+      "default_on": false
+    },
+    {
+      "id": "robot_unitree_g1",
+      "name": "Unitree G1",
+      "description": "(robot_package:=unitree_g1_urdf)",
+      "type": "modifier",
+      "dependencies": ["core"],
+      "conflicts": ["robot_inmoov", "robot_so_arm101", "robot_inmoov_i2", "robot_robocar", "robot_zeroth_bridge", "robot_unitree_r1", "robot_reachy_mini_so101_humanoid", "robot_marty"],
+      "command": "robot_package:=unitree_g1_urdf",
+      "requires_pkg": "unitree_g1_urdf",
+      "default_on": false
+    },
+    {
+      "id": "robot_unitree_r1",
+      "name": "Unitree R1",
+      "description": "(robot_package:=unitree_r1_urdf)",
+      "type": "modifier",
+      "dependencies": ["core"],
+      "conflicts": ["robot_inmoov", "robot_so_arm101", "robot_inmoov_i2", "robot_robocar", "robot_zeroth_bridge", "robot_unitree_g1", "robot_reachy_mini_so101_humanoid", "robot_marty"],
+      "command": "robot_package:=unitree_r1_urdf",
+      "requires_pkg": "unitree_r1_urdf",
+      "default_on": false
+    },
+    {
+      "id": "robot_reachy_mini_so101_humanoid",
+      "name": "Reachy Humanoid",
+      "description": "(robot_package:=reachy_mini_so101_humanoid_urdf)",
+      "type": "modifier",
+      "dependencies": ["core"],
+      "conflicts": ["robot_inmoov", "robot_so_arm101", "robot_inmoov_i2", "robot_robocar", "robot_zeroth_bridge", "robot_unitree_g1", "robot_unitree_r1", "robot_marty"],
+      "command": "robot_package:=reachy_mini_so101_humanoid_urdf",
+      "requires_pkg": "reachy_mini_so101_humanoid_urdf",
+      "default_on": false
+    },
+    {
+      "id": "robot_marty",
+      "name": "Marty",
+      "description": "(robot_package:=marty_urdf)",
+      "type": "modifier",
+      "dependencies": ["core"],
+      "conflicts": ["robot_inmoov", "robot_so_arm101", "robot_inmoov_i2", "robot_robocar", "robot_zeroth_bridge", "robot_unitree_g1", "robot_unitree_r1", "robot_reachy_mini_so101_humanoid"],
+      "command": "robot_package:=marty_urdf",
+      "requires_pkg": "marty_urdf",
       "default_on": false
     },
     {
@@ -166,6 +221,26 @@
       ],
       "readiness_timeout": 300,
       "default_on": false
+    },
+    {
+      "id": "panel_host_local",
+      "name": "This computer only",
+      "description": "Only this computer can open the panel",
+      "type": "option",
+      "parent": "control_panel",
+      "conflicts": ["panel_host_network"],
+      "command": "--host 127.0.0.1",
+      "default_on": false
+    },
+    {
+      "id": "panel_host_network",
+      "name": "Every network (0.0.0.0)",
+      "description": "Devices on your networks can open the panel",
+      "type": "option",
+      "parent": "control_panel",
+      "conflicts": ["panel_host_local"],
+      "command": "--host 0.0.0.0",
+      "default_on": true
     },
     {
       "id": "lucy_cli",

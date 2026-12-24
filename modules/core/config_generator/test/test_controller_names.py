@@ -50,9 +50,12 @@ def test_spawn_list_puts_the_joint_state_broadcaster_first(tmp_path: Path):
     ]
 
 
-def test_torque_controllers_are_listed_with_their_joint_count(tmp_path: Path):
+def test_torque_controllers_are_listed_with_their_joints(tmp_path: Path):
     assert torque_enable_controllers(_write(tmp_path)) == [
-        ("so_arm_torque_enable_controller", 6)
+        (
+            "so_arm_torque_enable_controller",
+            ["Rotation", "Pitch", "Elbow", "Wrist_Pitch", "Wrist_Roll", "Jaw"],
+        )
     ]
 
 

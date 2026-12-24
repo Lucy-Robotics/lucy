@@ -123,3 +123,16 @@ def test_without_a_terminal_sudo_runs_only_when_allowed(monkeypatch, capsys):
     monkeypatch.setenv("LUCY_YES", "1")
     usb.ensure_usb_access(allow_prompt=False)
     assert ["sudo", "-n", "true"] in ran
+
+
+def test_nixos_prints_the_snippet_instead_of_writing_etc_udev(monkeypatch, capsys):
+    monkeypatch.setenv("USER", "ada")
+    monkeypatch.setattr(usb, "is_nixos", lambda: True)
+    monkeypatch.setattr(usb, "lucy_udev_rules_active", lambda: False)
+    monkeypatch.setattr(usb, "_sudo", MagicMock(side_effect=AssertionError("no sudo on NixOS")))
+    assert usb.install_udev_rules(allow_prompt=False) is False
+    out = capsys.readouterr().out
+    rules = (usb.UDEV_SOURCE_DIR / "99-lucy-usb-serial.rules").resolve()
+    assert f'services.udev.extraRules = builtins.readFile "{rules}";' in out
+    assert 'users.users.ada.extraGroups = [ "dialout" ];' in out
+    assert usb.LUCY_UDEV_MARKER in rules.read_text()

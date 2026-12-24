@@ -1,0 +1,26 @@
+summary = "Colours of the robot's eye LEDs."
+
+[[api.topic]]
+name = "/eye_leds"
+type = "std_msgs/msg/UInt32MultiArray"
+access = "publish"
+
+[[api.topic]]
+name = "/eye_leds/state"
+type = "std_msgs/msg/UInt32MultiArray"
+access = "subscribe"
+
+[units."eye_leds@"]
+type = "service"
+description = "Keeps the last eye LED colours for a panel that connects later"
+exec = ["ros2", "run", "lucy_eye_leds", "eye_leds_node"]
+env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json" }
+requires = ["core.zenohd@%i"]
+after = ["core.zenohd@%i"]
+restart = "on-failure"
+restart_sec = 2
+wanted_by = ["core.addons@%i"]
+
+[units."eye_leds@".arg]
+kind = "module"
+module_type = "robot"

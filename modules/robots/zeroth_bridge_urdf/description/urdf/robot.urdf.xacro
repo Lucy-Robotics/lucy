@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://wiki.ros.org/xacro" name="bridge">
+  <xacro:arg name="base_path" default="."/>
+  <xacro:arg name="use_gazebo_sim" default="false"/>
+  <xacro:arg name="use_mock_hardware" default="false"/>
+  <xacro:arg name="controller_config" default=""/>
+  <!-- Generated in ~/.cache/lucy by the launch files. Empty: the bare description,
+       without ros2_control (rviz, joint preview, tests). -->
+  <xacro:arg name="ros2_control_dir" default=""/>
+  <xacro:arg name="ros2_control_file" default="bridge_ros2_control.xacro"/>
+
+  <xacro:include filename="../robot_description/urdf/properties.xacro"/>
+  <xacro:include filename="../robot_description/urdf/robot_description.urdf.xacro"/>
+
+  <xacro:property name="ros2_control_dir" value="$(arg ros2_control_dir)"/>
+  <xacro:if value="${ros2_control_dir != ''}">
+    <xacro:include filename="$(arg ros2_control_dir)/$(arg ros2_control_file)"/>
+  </xacro:if>
+</robot>

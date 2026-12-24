@@ -22,6 +22,7 @@ interface JointCategoryProps {
     showDegrees: boolean;
     disabled?: boolean;
     disabledReason?: string;
+    leading?: React.ReactNode;
 }
 
 export const JointCategory: React.FC<JointCategoryProps> = React.memo(({
@@ -33,6 +34,7 @@ export const JointCategory: React.FC<JointCategoryProps> = React.memo(({
     showDegrees,
     disabled = false,
     disabledReason = CONTROL_OFF_HINT,
+    leading,
 }) => {
     const handleResetCategory = useCallback(() => {
         onResetCategory(category);
@@ -46,7 +48,7 @@ export const JointCategory: React.FC<JointCategoryProps> = React.memo(({
 
     return (
         <Card
-            className="joint-category-card"
+            className={`joint-category-card${joints.some((j) => j.unreachable) ? ' joint-unreachable' : ''}`}
             style={{
                 height: '100%',
                 display: 'flex',
@@ -67,6 +69,8 @@ export const JointCategory: React.FC<JointCategoryProps> = React.memo(({
             <div
                 style={{
                     display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: 8,
                     justifyContent: 'space-between',
                     alignItems: 'center',
                     marginBottom: 12,
@@ -74,7 +78,7 @@ export const JointCategory: React.FC<JointCategoryProps> = React.memo(({
                     zIndex: 2,
                 }}
             >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
                     <CustomTitle
                         prefix=""
                         title={category.toUpperCase()}
@@ -119,6 +123,7 @@ export const JointCategory: React.FC<JointCategoryProps> = React.memo(({
                 }}
             >
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
+                    {leading}
                     {joints.map((joint) => (
                         <JointControl
                             key={joint.name}

@@ -18,6 +18,12 @@ import { JointEffortDebug } from '../Components/JointEffortDebug';
 import { overheatMock } from '../Services/overheatMock';
 import { JointReadingsLine } from '../Components/JointReadingsLine';
 import { RobotGhost } from '../Components/RobotGhost';
+import { EndEffectorMarkers } from '../Components/EndEffectorMarkers';
+import { EndEffectorReadout } from '../Components/EndEffectorReadout';
+import type { Quat } from '../Utils/phoneOrientation';
+import { useEndEffector } from '../hooks/useEndEffector';
+import { useEndEffectorVisible } from '../hooks/useEndEffectorVisible';
+import { isEditableTarget } from '../Utils/isEditableTarget';
 import { useGhostRobot } from '../hooks/useGhostRobot';
 import { setGhostVisible, useGhostVisible } from '../hooks/useGhostVisible';
 import { useTeleopGhostVisible } from '../hooks/useTeleopGhostVisible';
@@ -54,6 +60,7 @@ import {
 } from '../Utils/camera.utils';
 import { StreamSwitch } from '../Components/StreamSwitch';
 import { useRobotModel } from '../hooks/useRobotModel';
+import { useEyeLeds } from '../hooks/useEyeLeds';
 import { useRosConnection } from '../hooks/useRosConnection.hook';
 import { useThrottledJointAngles } from '../hooks/useThrottledJointAngles';
 import { useChangedJointReadings } from '../hooks/useThrottledJointReadings';
@@ -91,7 +98,7 @@ const getInitialUnselectedOpacity = (): number => {
 };
 
 const OVERLAY_MARGIN_PX = 10;
-const SETTINGS_BOX_WIDTH = 165;
+const SETTINGS_BOX_WIDTH = 145;
 const VIEW_CUBE_GAP_PX = 6;
 const FOCUS_COLOR = 'var(--color-highlight)';
 const MOUSE_HINTS = [
@@ -111,10 +118,6 @@ const savedCamera: { position: Vec3; target: Vec3; zoom?: number } = {
     target: [...DEFAULT_CAMERA.target],
 };
 let framedRobot: URDFRobot | null = null;
-
-const isEditableTarget = (target: EventTarget | null): boolean =>
-    target instanceof HTMLElement
-    && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 
 /** Shared chrome for the floating overlay panels (each adds its own position). */
 const OVERLAY_BOX: React.CSSProperties = {
@@ -538,6 +541,8 @@ export interface Robot3DViewerProps {
     onJointValueChange?: (name: string, value: number) => void;
     isHandsOn?: boolean;
     noRobot?: boolean;
+    teleopTarget?: Vec3 | null;
+    phoneOrientation?: Quat | null;
 }
 
 const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
@@ -546,6 +551,8 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     onJointValueChange,
     isHandsOn = false,
     noRobot = false,
+    teleopTarget = null,
+    phoneOrientation = null,
 }) => {
     const model = useRobotModel();
     const { progress, reload } = model;
@@ -554,6 +561,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     const error = noRobot ? null : model.error;
     const { arm: followerArm, missing: isFollowerMissing } = useFollowerArm();
     const followerSerial = followerArm?.serial;
+    useEyeLeds(robot);
     const { isConnected } = useRosConnection();
     const realArmConnected = isConnected && isRealArmSerial(followerSerial);
     const jointAngles = useThrottledJointAngles(isConnected);
@@ -565,6 +573,8 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     const isGhostVisible = useGhostVisible();
     const isTeleopGhostVisible = useTeleopGhostVisible();
     const showGhost = isHandsOn ? isTeleopGhostVisible : isGhostVisible;
+    const endEffector = useEndEffector(isConnected);
+    const isEndEffectorVisible = useEndEffectorVisible();
     const isMobile = !AntGrid.useBreakpoint().md;
 
     const [hasRosControl, setHasRosControl] = useState<boolean>(() => {
@@ -618,14 +628,11 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
         return getLinkBoundingBox(link);
     }, [robot, selectedPartName]);
 
-    const loadedOnMountRef = useRef(robot !== null && !loading);
-    const userMovedCameraRef = useRef(false);
     useEffect(() => {
-        if (!robot || loading || framedRobot === robot) return;
+        if (!robot || framedRobot === robot) return;
         framedRobot = robot;
-        if (userMovedCameraRef.current) return;
-        handleSelectView(DEFAULT_VIEW_DIRECTION.clone(), loadedOnMountRef.current);
-    }, [robot, loading, handleSelectView]);
+        handleSelectView(DEFAULT_VIEW_DIRECTION.clone(), true);
+    }, [robot, handleSelectView]);
 
     const [unselectedOpacity, setUnselectedOpacity] = useState<number>(getInitialUnselectedOpacity);
 
@@ -809,6 +816,16 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
 
                 {robot && ghost && showGhost && <RobotGhost ghost={ghost} robot={robot} pose={targetPose} opacity={ghostOpacity} />}
 
+                {robot && isEndEffectorVisible && (
+                    <EndEffectorMarkers
+                        robot={robot}
+                        ghost={targetPose ? ghost : null}
+                        target={teleopTarget}
+                        phoneOrientation={phoneOrientation}
+                        colors={themeColors}
+                    />
+                )}
+
                 {robot && showEffort && <JointEffortGauges robot={robot} efforts={efforts} heatSources={heatMap.sources} showArrows={arrowsOn} />}
 
                 <JointRotationGizmo
@@ -834,7 +851,6 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                     makeDefault
                     target={initialCamera.target}
                     onChange={handleControlsChange}
-                    onStart={() => { userMovedCameraRef.current = true; }}
                     enablePan
                     enableZoom
                     enableRotate
@@ -900,6 +916,8 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                 </div>
             </CollapsibleOverlay>
 
+            {endEffector && isEndEffectorVisible && <EndEffectorReadout position={endEffector} target={teleopTarget} />}
+
             {/* Hovered joint / followed part badge — bottom-center */}
             {hoveredPartName && hoveredJoint ? (
                 <InfoBadge label="HOVER:" partName={hoveredPartName} jointName={urdfNameOf(hoveredJoint)}>
@@ -917,7 +935,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
 
             {/* Settings — bottom-right, under the view cube */}
             <CollapsibleOverlay
-                title="VIEW SETTINGS"
+                title="3D SETTINGS"
                 style={{ left: 'auto', right: OVERLAY_MARGIN_PX, width: SETTINGS_BOX_WIDTH }}
                 gap={6}
                 boxRef={settingsRef}
@@ -926,7 +944,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                 {availableParts.length > 0 && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                            <span style={{ color: UI_TEXT_SECONDARY_MUTED, fontSize: 10 }}>PART FOCUS</span>
+                            <span style={{ color: UI_TEXT_SECONDARY_MUTED, fontSize: 10 }}>PART FOCUSED</span>
                             <select
                                 value={selectedPartName || ''}
                                 onChange={e => handlePartSelect(e.target.value)}
@@ -942,7 +960,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                                     cursor: 'pointer',
                                 }}
                             >
-                                <option value="">(None - Free view)</option>
+                                <option value="">None - Free view</option>
                                 {availableParts.map(name => (
                                     <option key={name} value={name}>{name}</option>
                                 ))}
@@ -965,6 +983,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                                 step={0.05}
                                 value={unselectedOpacity}
                                 onChange={handleUnselectedOpacityChange}
+                                disabled={!selectedPartName}
                                 style={{ margin: 0 }}
                                 tooltip={{ open: false }}
                             />

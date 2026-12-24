@@ -1,0 +1,80 @@
+/*
+ * Copyright 2025-2026 Lucy Robotics Team
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+import ROSLIB from 'roslib';
+import { RosService } from '../ros.service.ts';
+import { subscribeTopic } from '../subscribeTopic.ts';
+
+const EYE_LEDS_TOPIC = '/eye_leds';
+const EYE_LEDS_STATE_TOPIC = '/eye_leds/state';
+const EYE_LEDS_TYPE = 'std_msgs/msg/UInt32MultiArray';
+
+type Listener = (colors: readonly number[]) => void;
+
+export class EyeLedsHandler {
+    private static _instance: EyeLedsHandler | null = null;
+
+    private topic: ROSLIB.Topic | null = null;
+    private stopState: (() => void) | null = null;
+    private unsubscribeStatus: (() => void) | null = null;
+    private listeners: Set<Listener> = new Set();
+    private colors: readonly number[] = [];
+
+    private constructor() {
+        this.unsubscribeStatus = RosService.getInstance().onStatusChange((status) => {
+            if (status === 'connected') {
+                this.initTopic();
+            } else if (status === 'disconnected') {
+                this.topic = null;
+                this.setColors([]);
+            }
+        });
+        if (RosService.getInstance().isConnected) {
+            this.initTopic();
+        }
+    }
+
+    static getInstance(): EyeLedsHandler {
+        if (!EyeLedsHandler._instance) {
+            EyeLedsHandler._instance = new EyeLedsHandler();
+        }
+        return EyeLedsHandler._instance;
+    }
+
+    subscribe(cb: Listener): () => void {
+        this.listeners.add(cb);
+        cb(this.colors);
+        return () => {
+            this.listeners.delete(cb);
+        };
+    }
+
+    publish(colors: readonly number[]) {
+        this.topic?.publish(new ROSLIB.Message({ layout: { dim: [], data_offset: 0 }, data: colors }));
+    }
+
+    private setColors(colors: readonly number[]) {
+        this.colors = colors;
+        this.listeners.forEach((cb) => cb(colors));
+    }
+
+    private initTopic() {
+        const ros = RosService.getInstance().rosConnection;
+        if (!ros) return;
+        this.topic = new ROSLIB.Topic({ ros, name: EYE_LEDS_TOPIC, messageType: EYE_LEDS_TYPE });
+        // subscribeTopic follows reconnections itself, so this subscribes once.
+        this.stopState ??= subscribeTopic<{ data?: number[] }>(EYE_LEDS_STATE_TOPIC, EYE_LEDS_TYPE, ({ data }) => {
+            this.setColors(Array.isArray(data) ? data : []);
+        }, { latched: true });
+    }
+
+    static cleanup() {
+        if (EyeLedsHandler._instance) {
+            EyeLedsHandler._instance.stopState?.();
+            EyeLedsHandler._instance.unsubscribeStatus?.();
+            EyeLedsHandler._instance = null;
+        }
+    }
+}

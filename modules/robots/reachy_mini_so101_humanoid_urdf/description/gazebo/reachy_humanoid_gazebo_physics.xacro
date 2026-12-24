@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<!-- Gazebo (gz-sim) physics for Reachy Humanoid, included only when use_gazebo_sim:=true.
+     The gz_ros2_control plugin lives in the generated description/gazebo/gazebo.xacro. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- Pin the body to the world: the concept robot cannot balance. -->
+  <link name="world"/>
+  <joint name="world_to_base" type="fixed">
+    <parent link="world"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+</robot>
