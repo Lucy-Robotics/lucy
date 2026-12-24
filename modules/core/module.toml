@@ -260,7 +260,7 @@ tcp_ports = 1
 type = "service"
 description = "Universal API (lucy_api) for one robot instance (panel)"
 exec = ["ros2", "run", "lucy_api", "lucy-api"]
-env = { PORT_API = "%p", LUCY_INSTANCE = "%i", RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json" }
+env = { PORT_API = "%p", RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json" }
 requires = ["core.zenohd@%i"]
 after = ["core.zenohd@%i"]
 ready = { tcp = "%p", timeout = 60 }
