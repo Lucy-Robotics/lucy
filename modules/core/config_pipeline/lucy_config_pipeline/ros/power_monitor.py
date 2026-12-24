@@ -8,6 +8,8 @@ from control_msgs.msg import DynamicJointState
 from lucy_config_generator.actuators import actuator_values_by_joint
 import yaml
 
+VOLTAGE_HOLD_S = 0.5  # 2 missed reads in a row at 60 Hz, one read every 10 ticks
+
 
 def extract_voltages(msg: DynamicJointState) -> dict[str, float]:
     return {
@@ -16,6 +18,18 @@ def extract_voltages(msg: DynamicJointState) -> dict[str, float]:
         for name, value in zip(interfaces.interface_names, interfaces.values)
         if name == "voltage"
     }
+
+
+def hold_missed_reads(
+    volts: dict[str, float], last_reads: dict[str, tuple[float, float]], now: float
+) -> dict[str, float]:
+    held = {}
+    for joint, value in volts.items():
+        if value > 0.0:
+            last_reads[joint] = (value, now)
+        last, read_at = last_reads.get(joint, (value, now))
+        held[joint] = last if now - read_at < VOLTAGE_HOLD_S else value
+    return held
 
 
 def load_min_volts(

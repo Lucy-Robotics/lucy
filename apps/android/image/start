@@ -1,0 +1,9 @@
+#!/bin/bash
+export CONDA_PREFIX=/opt/lucy
+export PATH="$CONDA_PREFIX/bin:$PATH"
+for hook in "$CONDA_PREFIX"/etc/conda/activate.d/*.sh; do
+  . "$hook"
+done
+echo $$ > /tmp/lucy.pid
+[ "$1" = hardware ] && exec python -m lucy_hardware
+exec ros2 launch lucy_bringup lucy.launch.py "backend:=$1"
