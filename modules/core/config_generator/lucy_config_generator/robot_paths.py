@@ -28,8 +28,10 @@ def load_robot_launch_defaults(robot_root: Path) -> dict[str, str]:
     if not isinstance(data, dict):
         return {}
     out: dict[str, str] = {}
-    for key in ("urdf_path", "base_path", "bridge"):
+    for key in ("urdf_path", "base_path", "bridge", "normal_rate_hz"):
         value = data.get(key)
+        if type(value) is int:
+            value = str(value)
         if isinstance(value, str) and value.strip():
             out[key] = value.strip()
     return out

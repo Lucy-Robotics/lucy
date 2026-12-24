@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use host::bridge_link::{BridgeLink, Event};
 use host::shm::{ShmLink, node_name};
 use host::signal::{install_stop_handler, stop_requested};
-use telemetry::loop_timer::Pace;
+use telemetry::loop_timer::{LoopTimer, Pace};
 
 mod resources;
 
@@ -19,10 +19,15 @@ mod status_report;
 #[cfg(test)]
 mod test_support;
 mod usb_port;
-use config::{Telemetry, get_robot, robot_release, robot_tick, set_position_gains};
+use config::{
+    TIMING_WINDOW_TICKS, Telemetry, get_robot, robot_release, robot_tick, set_position_gains,
+    tick_period_us,
+};
 use maintenance_handler::handle_maintenance;
 
 const ADAPTER_REFRESH_TICKS: u64 = 100;
+/// Past the period, so a command slightly late is still awaited instead of skipped.
+const COMMAND_GRACE: Duration = Duration::from_millis(5);
 
 fn main() {
     let node = node_name();
@@ -30,7 +35,11 @@ fn main() {
 
     let mut robot = get_robot();
     let mut board = init();
-    let mut telemetry = Telemetry::default();
+    let rate_hz = std::env::var("LUCY_CONTROL_RATE_HZ").ok();
+    let mut telemetry = Telemetry {
+        loop_timer: LoopTimer::new(tick_period_us(rate_hz.as_deref()), TIMING_WINDOW_TICKS),
+        ..Telemetry::default()
+    };
 
     // Control must keep working without it: only calibration needs this socket.
     let socket = maintenance::socket_path(&node);
@@ -61,7 +70,7 @@ fn main() {
 
         // Commands only come from a controller that writes now, and torque drops as soon
         // as it is lost. After attach or an outage the controller hands its old payload
-        // over again (read() bumps command_seq too): BridgeLink keeps torque off until a
+        // over again: BridgeLink keeps torque off until a
         // torque-off command, so the servos never jump to a stale goal.
         match shm.step(Instant::now(), |commands| commands.write_to(&mut robot)) {
             Some(Event::Silenced) => {
@@ -134,7 +143,14 @@ fn main() {
         }
 
         match telemetry.loop_timer.end(now_us()) {
-            Pace::Wait(us) => std::thread::sleep(Duration::from_micros(us.into())),
+            Pace::Wait(us) => {
+                let period_end = Instant::now() + Duration::from_micros(us.into());
+                if shm.wait_for_command(period_end + COMMAND_GRACE) {
+                    telemetry.loop_timer.resync(now_us());
+                } else {
+                    std::thread::sleep(period_end.saturating_duration_since(Instant::now()));
+                }
+            }
             Pace::Late(us) => {
                 let _ = writeln!(
                     std::io::stderr(),

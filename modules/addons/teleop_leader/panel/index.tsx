@@ -4,6 +4,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { message } from 'antd';
 import type { ControlPage, PanelModule } from '@panel/features/panelModules.ts';
 import { MovableModal } from '@panel/Components/MovableModal.tsx';
 import { RobotStream } from '@panel/Services/api/robotStream.ts';
@@ -16,15 +17,21 @@ import { createPoseStore, railItem, type LeaderStatus } from './railItem.tsx';
 const STATUS_TOPIC = '/lucy/teleop_leader/status';
 const JOINTS_TOPIC = '/lucy/teleop_leader/joints';
 const ENABLE_SERVICE = '/lucy/teleop_leader/enable';
+const FAST_TOPIC = '/lucy/fast';
+const FAST_SERVICE = '/lucy/fast/set';
 const DELEGATION = 'teleop_leader';
 const DISPLAY_PERIOD_MS = 33;
 const FOLLOW_STEP_MS = 20;
 const REACHED_RAD = 0.3;
 
 
-function setNodeEnabled(enabled: boolean) {
-    callRosService(ENABLE_SERVICE, 'std_srvs/srv/SetBool', { data: enabled }).catch(() => {});
+function setBool(name: string, data: boolean) {
+    return callRosService<{ success: boolean; message: string }>(name, 'std_srvs/srv/SetBool', { data });
 }
+
+const setNodeEnabled = (enabled: boolean) => {
+    setBool(ENABLE_SERVICE, enabled).catch(() => {});
+};
 
 function useWindow({ isSending, joints, publishPose }: ControlPage) {
     const [status, setStatus] = useState<LeaderStatus | null>(null);
@@ -39,6 +46,17 @@ function useWindow({ isSending, joints, publishPose }: ControlPage) {
             setStatus(null);
         }
     }, { latched: true });
+
+    const [fast, setFast] = useState<boolean | null>(null);
+    const [switchingFast, setSwitchingFast] = useState(false);
+    useTopic<{ data: boolean }>(FAST_TOPIC, 'std_msgs/msg/Bool', open, (msg) => setFast(msg.data), { latched: true });
+    const switchFast = (wanted: boolean) => {
+        setSwitchingFast(true);
+        setBool(FAST_SERVICE, wanted)
+            .then((reply) => { if (!reply.success) throw new Error(reply.message); })
+            .catch((error: Error) => message.error(`Fast not changed: ${error.message}`))
+            .finally(() => setSwitchingFast(false));
+    };
 
     const holdPose = useRef<(leader: Record<string, number>) => void>(() => {});
     holdPose.current = (leader) => {
@@ -106,12 +124,15 @@ function useWindow({ isSending, joints, publishPose }: ControlPage) {
                     <LeaderHeader
                         status={status}
                         isSending={isSending}
+                        fast={fast}
+                        switchingFast={switchingFast}
+                        onFast={switchFast}
                     />
                 )}
                 isVisible={open}
                 onClose={() => setOpen(false)}
                 initialPosition={{ x: 24, y: 420 }}
-                initialSize={{ w: 360, h: 260 }}
+                initialSize={{ w: 440, h: 300 }}
                 contentPadding={0}
             >
                 {open && <LeaderBody status={status} store={hasPose ? poseStore : null} />}

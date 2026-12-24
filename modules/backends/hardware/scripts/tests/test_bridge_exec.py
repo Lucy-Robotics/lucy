@@ -48,3 +48,23 @@ def test_robot_with_an_unknown_bridge_is_refused(tmp_path):
     (tmp_path / "config" / "control.launch.yaml").write_text("bridge: usb\n")
     with pytest.raises(ValueError, match="usb"):
         bridge_exec.declared_bridge(tmp_path)
+
+
+def test_the_firmware_turns_at_the_rate_of_the_controllers(tmp_path, monkeypatch):
+    controllers = tmp_path / "controllers.yaml"
+    controllers.write_text("controller_manager: {ros__parameters: {update_rate: 60}}\n")
+    started = []
+    monkeypatch.setenv(bridge_exec.RATE_ENV, "1")
+    monkeypatch.setattr(bridge_exec, "declared_bridge", lambda root: "host")
+    monkeypatch.setattr(bridge_exec, "bridge_executable", lambda bridge: "host-firmware")
+    monkeypatch.setattr(bridge_exec, "read_boards", lambda root: {})
+    monkeypatch.setattr(
+        bridge_exec.os,
+        "execvp",
+        lambda *_: started.append(bridge_exec.os.environ[bridge_exec.RATE_ENV]),
+    )
+    argv = [str(tmp_path), "linux_so_arm", "--controllers"]
+    bridge_exec.main([*argv, str(controllers)])
+    assert started == ["60"]
+    assert bridge_exec.main([*argv, str(tmp_path / "missing.yaml")]) == 1
+    assert started == ["60"]

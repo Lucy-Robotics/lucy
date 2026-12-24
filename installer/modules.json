@@ -30,6 +30,10 @@
         ],
         "service": [
           {
+            "name": "/lucy/fast/set",
+            "type": "std_srvs/srv/SetBool"
+          },
+          {
             "name": "/lucy/get_client_count",
             "type": "lucy_msgs/srv/GetInt"
           },
@@ -96,6 +100,12 @@
             "control": false,
             "name": "/lucy/active_client",
             "type": "std_msgs/msg/String",
+            "access": "subscribe"
+          },
+          {
+            "control": false,
+            "name": "/lucy/fast",
+            "type": "std_msgs/msg/Bool",
             "access": "subscribe"
           },
           {

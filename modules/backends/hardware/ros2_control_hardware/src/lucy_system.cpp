@@ -342,17 +342,17 @@ hardware_interface::return_type LucySystemHardware::read(
     hw_positions_[i] = hw_commands_[i];
   }
 
-  auto access = SharedMemoryChannel::Access(shared_memory_channel_.value());
+  const ActuatorSharedState & state = shared_memory_channel_->state();
   for (const auto & m : mappings_) {
     const std::size_t i = m.joint_index;
-    const double servo_rad = (*access).hw_positions()[i];
+    const double servo_rad = state.hw_positions()[i];
     hw_positions_[i] = servo_rad_to_joint_position(
       m, std::isfinite(servo_rad) ? servo_rad : actuator_command_to_servo_rad(m, hw_commands_[i]));
-    hw_temperatures_[i] = (*access).hw_temperatures()[i];
-    hw_efforts_[i] = (*access).hw_efforts()[i];
-    hw_currents_[i] = (*access).hw_currents()[i];
-    hw_loads_[i] = (*access).hw_loads()[i];
-    hw_voltages_[i] = (*access).hw_voltages()[i];
+    hw_temperatures_[i] = state.hw_temperatures()[i];
+    hw_efforts_[i] = state.hw_efforts()[i];
+    hw_currents_[i] = state.hw_currents()[i];
+    hw_loads_[i] = state.hw_loads()[i];
+    hw_voltages_[i] = state.hw_voltages()[i];
   }
 
   return hardware_interface::return_type::OK;
