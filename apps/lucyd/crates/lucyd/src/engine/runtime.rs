@@ -172,6 +172,7 @@ impl Engine {
             }
             Action::StartReadyProbe => {
                 let def = unit.def.clone();
+                let def = self.with_instance_env(def);
                 let unit_name = name.to_string();
                 tokio::spawn(async move {
                     let event = match probe::wait_ready(&def).await {

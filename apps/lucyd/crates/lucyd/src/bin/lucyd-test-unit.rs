@@ -11,6 +11,10 @@ fn main() -> ExitCode {
         "exit" => return ExitCode::from(argument(1).parse::<u8>().unwrap_or(1)),
         // Fails until the file exists: a oneshot that succeeds once a test allows it.
         "exists" => return ExitCode::from(u8::from(!Path::new(argument(1)).exists())),
+        "env-is" => {
+            let matches = std::env::var(argument(1)).is_ok_and(|value| value == argument(2));
+            return ExitCode::from(u8::from(!matches));
+        }
         "sleep" => {}
         "print-env" => {
             for name in &args[1..] {
