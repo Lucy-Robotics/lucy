@@ -25,8 +25,11 @@ public sealed record LaunchBoard(DaemonState State, RobotChoice? Pending = null)
             .Where(unit => unit.Template && unit.Tags.Count > 0 && unit.ArgModuleType != null)
             .Select(unit => unit.ArgModuleType!).ToHashSet();
         return State.Modules.Where(module => types.Contains(module.ModuleType)).Select(module => module.Id)
-            .OrderBy(robot => robot, StringComparer.Ordinal).ToList();
+            .OrderBy(RobotLabel, StringComparer.Ordinal).ToList();
     }
+
+    public string RobotLabel(string robot) =>
+        State.Modules.FirstOrDefault(module => module.Id == robot)?.Name ?? Catalog.RobotLabel(robot);
 
     public IReadOnlyList<Unit> Stacks() => UnitsOf(LaunchSection.Backend)
         .SelectMany(State.InstancesOf).Where(unit => unit.IsPresent)

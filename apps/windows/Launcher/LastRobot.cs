@@ -36,10 +36,10 @@ public static class LastRobot
     public static string? WhyNotRestartable(RobotChoice last, LaunchBoard board)
     {
         if (Catalog.UnsupportedOnWindows(last.Backend) != null)
-            return $"{Catalog.RobotLabel(last.Robot)} last ran on {Catalog.UnitLabel(last.Backend)}, which Windows does not start";
+            return $"{board.RobotLabel(last.Robot)} last ran on {Catalog.UnitLabel(last.Backend)}, which Windows does not start";
         if (board.UnitsOf(LaunchSection.Backend).All(unit => unit.Name != last.Backend))
             return $"{Catalog.UnitLabel(last.Backend)} is no longer installed";
-        if (!board.Robots().Contains(last.Robot)) return $"{Catalog.RobotLabel(last.Robot)} is no longer installed";
-        return last.Backend == Catalog.Hardware ? $"Select Hardware to start {Catalog.RobotLabel(last.Robot)} again" : null;
+        if (!board.Robots().Contains(last.Robot)) return $"{board.RobotLabel(last.Robot)} is no longer installed";
+        return last.Backend == Catalog.Hardware ? $"Select Hardware to start {board.RobotLabel(last.Robot)} again" : null;
     }
 }

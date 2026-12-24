@@ -114,7 +114,11 @@ internal sealed class FakeLucyd : IDisposable
             ["units"] = new JsonArray(_units.Values.Select(unit => unit.DeepClone()).ToArray()),
         });
         foreach (var robot in new[] { "inmoov_urdf", "so_arm101_urdf" })
-            modules.Add(new JsonObject { ["id"] = robot, ["module_type"] = "robot", ["path"] = robot, ["units"] = new JsonArray() });
+        {
+            var module = new JsonObject { ["id"] = robot, ["module_type"] = "robot", ["path"] = robot, ["units"] = new JsonArray() };
+            if (robot == "so_arm101_urdf") module["name"] = "SO-ARM101";
+            modules.Add(module);
+        }
         return modules;
     }
 

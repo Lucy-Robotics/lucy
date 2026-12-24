@@ -30,7 +30,7 @@ public class LaunchBoardTests
     [Theory]
     [InlineData("so_arm101_urdf", "so_arm101")]
     [InlineData("my_robot", "my_robot")]
-    public void ARobot_IsNamedAfterItsModule(string module, string label) => Assert.Equal(label, Catalog.RobotLabel(module));
+    public void ARobotWithoutAName_IsNamedAfterItsModule(string module, string label) => Assert.Equal(label, Board().RobotLabel(module));
 
     [Fact]
     public void UnitsOfModulesNotInstalled_AreHidden()

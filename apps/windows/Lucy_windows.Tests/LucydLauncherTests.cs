@@ -28,6 +28,14 @@ public class LucydLauncherTests
     }, last: new RobotChoice(Catalog.Hardware, "inmoov_urdf"));
 
     [Fact]
+    public void ARobot_ShowsTheNameLucydGivesIt() => WithLauncher(async (launcher, _) =>
+    {
+        await launcher.StartAsync();
+        Assert.Equal("SO-ARM101", launcher.Item("so_arm101_urdf")!.Name);
+        Assert.Equal("inmoov", launcher.Item("inmoov_urdf")!.Name);
+    });
+
+    [Fact]
     public void InDeveloperMode_NothingStarts() => WithLauncher(async (launcher, lucyd) =>
     {
         await launcher.StartAsync();

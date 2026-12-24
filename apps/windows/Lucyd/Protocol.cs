@@ -31,6 +31,7 @@ public sealed record Unit
 public sealed record Module
 {
     public required string Id { get; init; }
+    public string? Name { get; init; }
     public required string ModuleType { get; init; }
     public IReadOnlyList<Unit> Units { get; init; } = Array.Empty<Unit>();
 }
