@@ -159,3 +159,13 @@ fn end_before_any_begin_does_not_panic() {
     assert!(matches!(timer.end(500), Pace::Late(_) | Pace::Wait(_)));
     assert_eq!(timer.period_us(), PERIOD);
 }
+
+#[test]
+fn resync_counts_the_next_period_from_the_new_start() {
+    let mut timer = LoopTimer::new(PERIOD, 4);
+    timer.begin(0);
+    assert_eq!(timer.end(100), Pace::Wait(900));
+    timer.resync(1_300);
+    timer.begin(1_300);
+    assert_eq!(timer.end(1_400), Pace::Wait(900));
+}
