@@ -1,4 +1,4 @@
-summary = "Physics simulation behind the control chain of the real robot."
+summary = "Physics simulation behind the real robot's control chain."
 
 requires = ["core", "hardware"]
 
@@ -15,3 +15,37 @@ mujoco-headless = { cmd = "python launcher/scripts/pixi_lucy_launch.py backend:=
 
 [e2e]
 platforms = ["linux", "macos"]
+
+[units."robot@"]
+type = "target"
+description = "MuJoCo simulation of one robot instance"
+requires = ["core.zenohd@%i", "mujoco.stack@%i"]
+wants = ["core.api@%i", "core.config@%i"]
+
+[units."robot@".arg]
+kind = "module"
+module_type = "robot"
+
+# What a config change rebuilds: the config pipeline restarts this target, not robot@.
+[units."stack@"]
+type = "target"
+description = "Robot stack of a MuJoCo instance: the simulation"
+requires = ["mujoco.sim@%i"]
+slots = ["backend"]
+
+[units."stack@".arg]
+kind = "module"
+module_type = "robot"
+
+# Known exception: launches lucy_bringup (deprecated), to be split into plain units later.
+[units."sim@"]
+type = "service"
+description = "MuJoCo and the control stack of one robot instance"
+exec = ["ros2", "launch", "lucy_bringup", "lucy.launch.py",
+        "backend:=mujoco", "headless:=true", "web_ros_api:=false", "module_nodes:=false",
+        "robot_package:=%a"]
+env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json" }
+requires = ["core.zenohd@%i"]
+after = ["core.zenohd@%i"]
+restart = "on-failure"
+restart_sec = 2

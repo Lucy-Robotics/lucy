@@ -10,8 +10,8 @@ import struct
 
 import numpy as np
 
-# Same layout and name as ActuatorSharedState (modules/core/ros2_control) and SharedTable
-# (modules/backends/hardware/common/core/src/data.rs): keep the three in step.
+# Same layout and name as ActuatorSharedState (ros2_control_hardware) and SharedTable
+# (common/core/src/data.rs) in modules/backends/hardware: keep the three in step.
 MAX_ACTUATORS_OFFSET = 136
 HEADER = {
     "command_seq": (np.uint64, 0),

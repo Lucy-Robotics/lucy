@@ -12,6 +12,7 @@ import sys
 import threading
 
 from lucy_mujoco.bridge import run
+from lucy_mujoco.parent_watch import stop_with_parent
 from lucy_mujoco.robot_description import read_robot_description
 from lucy_mujoco.simulation import Simulation
 
@@ -31,8 +32,9 @@ def _simulate_under_mjpython() -> None:
 
 def simulate(headless: bool) -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    simulation = Simulation(read_robot_description())
     stop = threading.Event()
+    stop_with_parent(stop)
+    simulation = Simulation(read_robot_description())
     for name in ("SIGINT", "SIGTERM", "SIGBREAK"):
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), lambda *_: stop.set())

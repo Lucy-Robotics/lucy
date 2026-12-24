@@ -304,7 +304,7 @@
     {
       "id": "mujoco",
       "name": "mujoco",
-      "description": "Physics simulation behind the control chain of the real robot.",
+      "description": "Physics simulation behind the real robot's control chain.",
       "module_type": "backend",
       "requires": [
         "core",
