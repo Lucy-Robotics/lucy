@@ -1,3 +1,5 @@
+summary = "Record teleoperation episodes for LeRobot."
+
 [[api.topic]]
 name = "/*/joint_trajectory"
 type = "trajectory_msgs/msg/JointTrajectory"
