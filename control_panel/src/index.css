@@ -432,6 +432,11 @@ h6 {
 .category-tab::after {
   --b: var(--border-width);
   --ci: calc(var(--chamfer) - 0.5858 * var(--b));
+  --br: var(--b);
+  /* Firefox drops a 1px right edge that falls between two pixels. */
+  @supports (-moz-appearance: none) {
+    --br: calc(var(--b) + 0.5px);
+  }
   content: "";
   position: absolute;
   inset: calc(-1 * var(--b));
@@ -449,8 +454,8 @@ h6 {
       var(--b) var(--b),
       var(--b) calc(100% - var(--b) - var(--ci)),
       calc(var(--b) + var(--ci)) calc(100% - var(--b)),
-      calc(100% - var(--b)) calc(100% - var(--b)),
-      calc(100% - var(--b)) calc(var(--b) + var(--ci)),
+      calc(100% - var(--br)) calc(100% - var(--b)),
+      calc(100% - var(--br)) calc(var(--b) + var(--ci)),
       calc(100% - var(--b) - var(--ci)) var(--b),
       var(--b) var(--b));
 }
