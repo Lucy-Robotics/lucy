@@ -24,7 +24,9 @@ def launch(tmp_path):
         (repo / name).touch()
     pixi = home / ".pixi/bin/pixi"
     pixi.parent.mkdir(parents=True)
-    pixi.write_text(f'#!/bin/sh\necho "$*" >> "{calls}"\ncase "$*" in *"$FAIL"*) exit 3;; esac\n')
+    ips, urls = repo / "launcher/network_ips.py", tmp_path / "urls"
+    ips.write_text('print("10.0.0.5 100.85.90.5")')
+    pixi.write_text(f'#!/bin/sh\necho "$LUCY_PANEL_NETWORK_URLS" > "{urls}"\necho "$*" >> "{calls}"\ncase "$*" in *"$FAIL"*) exit 3;; esac\n')
     pixi.chmod(0o755)
 
     def run(*args, terminal=True, fail="none"):
@@ -42,6 +44,7 @@ def launch(tmp_path):
             os.close(master)
         return done.returncode, calls.read_text().splitlines()
 
+    run.ips, run.urls = ips, urls
     return run
 
 
@@ -68,3 +71,14 @@ def test_tui_does_not_start_the_panel(launch):
 
 def test_the_exit_code_of_lucy_tui_is_kept(launch):
     assert launch(fail="lucy-tui") == (3, [PANEL, TUI])
+
+
+def test_lucy_tui_gets_the_panel_url_of_each_network_address(launch):
+    launch("--tui")
+    assert launch.urls.read_text().split() == ["http://10.0.0.5:4004", "http://100.85.90.5:4004"]
+
+
+def test_lucy_tui_opens_without_the_network_addresses(launch):
+    launch.ips.unlink()
+    assert launch("--tui") == (0, [TUI])
+    assert launch.urls.read_text().split() == []

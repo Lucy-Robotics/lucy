@@ -272,7 +272,7 @@ fn launch_has_the_sections_of_the_old_launcher() {
             _ => None,
         })
         .collect();
-    assert_eq!(titles, ["Backend", "Robot", "Control Interfaces", "Tools"]);
+    assert_eq!(titles, ["Backend", "Robot", "Control Interfaces"]);
     assert_eq!(app.section_items(Section::Backend).len(), 2);
     assert_eq!(app.robots(), ["inmoov_urdf", "so_arm101_urdf"]);
 }
@@ -599,7 +599,7 @@ fn the_cursor_wraps_and_sections_fold() {
 fn a_short_terminal_folds_the_last_sections_and_refuses_to_open_them() {
     let mut app = loaded();
     app.fit(app.min_height() as u16);
-    assert_eq!(app.launch_rows().len(), Section::ALL.len());
+    assert_eq!(app.launch_rows().len(), Section::ALL.len() - 1);
     press(&mut app, Key::Right);
     assert_eq!(message(&app), "Terminal too small to open Backend");
 }

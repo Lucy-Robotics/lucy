@@ -179,11 +179,47 @@ mod tests {
             "      [x] SO-ARM101 12 V [RUNNING]",
             "       ↗  Add yours",
             "  Control Interfaces",
-            "  Tools",
             " Up/Down  Move   Space/Enter  Select   O  Open panel   Tab  Units   D  Detach   Q/X  Quit",
         ] {
             assert!(text.contains(expected), "{expected}: {text}");
         }
+    }
+
+    fn with_unit(name: &str) -> App {
+        let mut app = app();
+        let mut modules = app.modules.clone();
+        modules.push(ModuleInfo {
+            id: "extra".into(),
+            module_type: "addon".into(),
+            path: "extra".into(),
+            units: vec![UnitSummary {
+                name: name.into(),
+                tags: vec!["tools".into()],
+                ..modules[0].units[1].clone()
+            }],
+        });
+        modules[1..]
+            .iter_mut()
+            .flat_map(|m| &mut m.units)
+            .for_each(|unit| unit.instance_of = None);
+        app.update(Input::Modules(modules));
+        app
+    }
+
+    #[test]
+    fn the_tools_section_shows_only_when_a_tool_is_installed() {
+        assert!(!screen(&app()).contains("  Tools"));
+        let text = screen(&with_unit("oak_camera.camera"));
+        assert!(text.contains("  Tools"), "{text}");
+    }
+
+    #[test]
+    fn a_running_panel_lists_localhost_then_each_network_address() {
+        let mut app = with_unit("control_panel.dev");
+        app.launch.panel_network_urls = vec!["http://10.0.0.5:4004".into()];
+        let text = screen(&app);
+        let row = "Control Panel [RUNNING] (http://localhost:4004  http://10.0.0.5:4004)";
+        assert!(text.contains(row), "{text}");
     }
 
     #[test]
@@ -220,7 +256,7 @@ mod tests {
         terminal.draw(|frame| draw(frame, &app())).unwrap();
         let text = terminal.backend().to_string();
         assert!(text.contains("Please increase terminal size"), "{text}");
-        assert!(text.contains("(40x10 required)"), "{text}");
+        assert!(text.contains("(40x8 required)"), "{text}");
     }
 
     #[test]

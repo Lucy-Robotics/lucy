@@ -1,37 +1,5 @@
-import functools
-import ipaddress
-import socket
-
+from .network_ips import network_ips
 from .state import _status_url
-
-CONTAINER_BRIDGES = ipaddress.ip_network("172.16.0.0/12")
-
-
-def _default_route_ip():
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
-        try:
-            probe.connect(("10.255.255.255", 1))
-        except OSError:
-            return []
-        return [probe.getsockname()[0]]
-
-
-def _hostname_ips():
-    try:
-        infos = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
-    except OSError:
-        return []
-    return [info[4][0] for info in infos]
-
-
-def reachable(ip):
-    address = ipaddress.ip_address(ip)
-    return not address.is_loopback and address not in CONTAINER_BRIDGES
-
-
-@functools.cache
-def network_ips():
-    return [ip for ip in dict.fromkeys(_default_route_ip() + _hostname_ips()) if reachable(ip)]
 
 
 def access_urls(pkg):

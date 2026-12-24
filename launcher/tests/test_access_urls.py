@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 
 from launcher import access_urls as module
-from launcher.access_urls import access_urls, reachable
+from launcher.access_urls import access_urls
 from launcher.tui import _fit as fit
 
 LOCAL = "https://localhost:4004"
@@ -34,11 +34,3 @@ def test_urls_cut_at_the_terminal_edge_end_with_dots():
     label = f" ({LOCAL}  {LAN})"
     assert fit(label, 100) == label
     assert fit(label, 30) == f" ({LOCAL}  h..."
-
-
-@pytest.mark.parametrize(
-    "ip, expected",
-    [("192.168.1.20", True), ("100.85.90.5", True), ("127.0.1.1", False), ("172.17.0.1", False)],
-)
-def test_loopback_and_container_bridges_are_not_reachable(ip, expected):
-    assert reachable(ip) is expected

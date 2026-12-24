@@ -54,6 +54,9 @@ async fn main() -> Result<()> {
     let mut keys = EventStream::new();
     let mut app = App::default();
     app.launch.panel_url = std::env::var("LUCY_PANEL_URL").ok();
+    app.launch.panel_network_urls = std::env::var("LUCY_PANEL_NETWORK_URLS")
+        .map(|urls| urls.split_whitespace().map(String::from).collect())
+        .unwrap_or_default();
     app.launch.open_panel_at_launch = !["CI", "LUCY_NO_OPEN"].into_iter().any(is_set);
     let mut last_robot_file = None;
     let outcome = loop {
