@@ -6,7 +6,6 @@ requires = ["video_stream"]
 type = "service"
 description = "Camera of the device running Lucy"
 exec = ["ros2", "launch", "lucy_device_camera", "device_camera.launch.py"]
-env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json" }
 requires = ["core.zenohd@%i"]
 after = ["core.zenohd@%i", "core.rsp@%i"]
 restart = "on-failure"

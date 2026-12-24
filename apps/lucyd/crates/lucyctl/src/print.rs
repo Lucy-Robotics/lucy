@@ -114,7 +114,11 @@ fn field(label: &str, value: &str) {
 
 pub fn ros_exports(zenoh_config: &Path) -> String {
     let quoted = zenoh_config.display().to_string().replace('\'', r"'\''");
-    format!("export RMW_IMPLEMENTATION=rmw_zenoh_cpp\nexport ZENOH_SESSION_CONFIG_URI='{quoted}'\n")
+    // LUCY_RMW: Pixi sets RMW_IMPLEMENTATION again on macOS, from this one when it is there.
+    format!(
+        "export RMW_IMPLEMENTATION=rmw_zenoh_cpp\nexport LUCY_RMW=rmw_zenoh_cpp\n\
+         export ZENOH_SESSION_CONFIG_URI='{quoted}'\n"
+    )
 }
 
 #[cfg(test)]

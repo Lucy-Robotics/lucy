@@ -12,6 +12,11 @@ fn main() -> ExitCode {
         // Fails until the file exists: a oneshot that succeeds once a test allows it.
         "exists" => return ExitCode::from(u8::from(!Path::new(argument(1)).exists())),
         "sleep" => {}
+        "print-env" => {
+            for name in &args[1..] {
+                println!("{name}={}", std::env::var(name).unwrap_or_default());
+            }
+        }
         "spawn-child" => {
             let mut child = Command::new(std::env::current_exe().expect("own path"))
                 .arg("sleep")

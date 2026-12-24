@@ -1,5 +1,7 @@
 mod support;
 
+use std::path::Path;
+
 use lucyd_proto::address::{address_file, ws_address_file};
 use lucyd_proto::{ActiveState, Command};
 use support::{exec, Daemon, Workspace};
@@ -267,6 +269,54 @@ async fn instances_command_reports_running_instances_with_ports() {
     assert_eq!(instances[0].ports.len(), 1);
     assert_eq!(instances[0].ports[0].unit, "demo.listener@one");
     assert!((21000..=21999).contains(&instances[0].ports[0].port));
+    daemon.shutdown().await;
+}
+
+#[tokio::test]
+async fn units_beside_a_zenoh_router_talk_to_it_unless_they_say_otherwise() {
+    let _guard = PORT_LOCK.lock().await;
+    let node = exec(&[
+        "print-env",
+        "RMW_IMPLEMENTATION",
+        "ZENOH_SESSION_CONFIG_URI",
+    ]);
+    let workspace = Workspace::with_module(&format!(
+        r#"
+[units."zenohd@"]
+type = "service"
+exec = {router}
+
+[units."zenohd@".resources]
+tcp_ports = 1
+
+[units."node@"]
+type = "service"
+exec = {node}
+requires = ["demo.zenohd@%i"]
+
+[units."other_rmw@"]
+type = "service"
+exec = {node}
+env = {{ RMW_IMPLEMENTATION = "mine" }}
+requires = ["demo.zenohd@%i"]
+"#,
+        router = exec(&["sleep"]),
+    ));
+    let daemon = Daemon::start(&workspace).await;
+    for unit in ["demo.node@arm", "demo.other_rmw@arm"] {
+        daemon.send(support::start(unit)).await.unwrap();
+    }
+
+    daemon
+        .wait_for_log("demo.node@arm", "RMW_IMPLEMENTATION=rmw_zenoh_cpp")
+        .await;
+    let config = Path::new("arm").join("zenoh_client.json");
+    daemon
+        .wait_for_log("demo.node@arm", &config.display().to_string())
+        .await;
+    daemon
+        .wait_for_log("demo.other_rmw@arm", "RMW_IMPLEMENTATION=mine")
+        .await;
     daemon.shutdown().await;
 }
 

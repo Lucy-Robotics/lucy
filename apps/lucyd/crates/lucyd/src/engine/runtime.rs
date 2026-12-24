@@ -4,6 +4,7 @@ use std::time::{Duration, SystemTime};
 
 use lucyd_proto::{ActiveState, JobKind};
 
+use super::commands::ZENOH_CLIENT;
 use super::{Engine, Input};
 use crate::fsm::{transition, Action, Event, Exit, Profile, State};
 use crate::logs::UnitLog;
@@ -99,6 +100,27 @@ impl Engine {
         self.deliver(name, Event::Exited(exit));
     }
 
+    /// Instanced units learn their instance (`LUCY_INSTANCE`, `LUCY_ARG`) and, when it runs a
+    /// zenoh router, talk to it unless their own `env` says otherwise.
+    fn with_instance_env(&self, mut def: UnitDef) -> UnitDef {
+        let Some(instance) = def.name.instance.clone() else {
+            return def;
+        };
+        let arg = self.registry.instance_arg(&instance).unwrap_or(&instance);
+        def.env.insert("LUCY_ARG".into(), arg.to_string());
+        if self.zenoh_router_port(&instance).is_some() {
+            let config = self.registry.runtime.join(&instance).join(ZENOH_CLIENT);
+            for (key, value) in [
+                ("RMW_IMPLEMENTATION", "rmw_zenoh_cpp".to_string()),
+                ("ZENOH_SESSION_CONFIG_URI", config.display().to_string()),
+            ] {
+                def.env.entry(key.into()).or_insert(value);
+            }
+        }
+        def.env.insert("LUCY_INSTANCE".into(), instance);
+        def
+    }
+
     fn perform(&mut self, name: &str, action: Action) {
         if matches!(
             action,
@@ -125,26 +147,18 @@ impl Engine {
                 unit.log
                     .push(format!("lucyd: starting {}", unit.def.exec.join(" ")));
                 let unit_name = name.to_string();
-                // Instanced units learn their instance: LUCY_INSTANCE / LUCY_ARG.
-                let mut def = unit.def.clone();
-                if let Ok(parsed) = crate::name::UnitName::parse(name) {
-                    if let Some(instance) = parsed.instance {
-                        def.env.insert("LUCY_INSTANCE".into(), instance.clone());
-                        let arg = self
-                            .registry
-                            .instance_arg(&instance)
-                            .map(str::to_string)
-                            .unwrap_or_else(|| instance.clone());
-                        def.env.insert("LUCY_ARG".into(), arg);
-                    }
-                }
-                let spawned = process::spawn(&def, unit.log.clone(), move |exit| {
+                let (def, log) = (unit.def.clone(), unit.log.clone());
+                let def = self.with_instance_env(def);
+                let spawned = process::spawn(&def, log, move |exit| {
                     let _ = inputs.send(Input::Exited {
                         unit: unit_name,
                         generation,
                         exit,
                     });
                 });
+                let Some(unit) = self.units.get_mut(name) else {
+                    return;
+                };
                 let event = match spawned {
                     Ok(process) => {
                         unit.process = Some(process);

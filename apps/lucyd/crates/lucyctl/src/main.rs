@@ -1,4 +1,5 @@
 mod print;
+mod robot;
 mod wait;
 
 use std::net::SocketAddr;
@@ -49,9 +50,9 @@ enum Action {
         wait: bool,
     },
     /// Print the shell exports that let the ROS tools see a running robot:
-    /// `eval "$(lucyctl env arm)"`.
+    /// `eval "$(lucyctl env)"`. Name the robot when several run.
     Env {
-        instance: String,
+        instance: Option<String>,
     },
     Reload,
     Shutdown,
@@ -134,13 +135,10 @@ async fn main() -> Result<()> {
             let Reply::Instances { instances } = client.request(Command::Instances).await? else {
                 bail!("unexpected reply to instances");
             };
-            if !instances.iter().any(|running| running.instance == instance) {
-                let names: Vec<&str> = instances.iter().map(|i| i.instance.as_str()).collect();
-                bail!(
-                    "no running robot `{instance}` (running: {})",
-                    names.join(", ")
-                );
-            }
+            let running: Vec<String> = instances.into_iter().map(|i| i.instance).collect();
+            let Some(instance) = robot::choose(&running, instance)? else {
+                return Ok(());
+            };
             let config = runtime_dir(Path::new(&workspace))
                 .join(instance)
                 .join("zenoh_client.json");

@@ -225,7 +225,7 @@ case "${1:-}" in
     exec pixi run -e "$PIXI_ENV" -- "$@"
     ;;
   --shell)
-    exec bash "${SCRIPT_DIR}/launcher/scripts/pixi_dev_shell.sh" -e "$PIXI_ENV"
+    PIXI_ENVIRONMENT_NAME="$PIXI_ENV" exec bash "${SCRIPT_DIR}/launcher/scripts/pixi_dev_shell.sh" -e "$PIXI_ENV"
     ;;
 esac
 

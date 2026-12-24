@@ -19,7 +19,6 @@ access = "subscribe"
 type = "service"
 description = "USB webcam of the robocar"
 exec = ["ros2", "launch", "robocar_urdf", "webcam.launch.py"]
-env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json" }
 requires = ["core.zenohd@%i"]
 after = ["core.zenohd@%i"]
 restart = "on-failure"
