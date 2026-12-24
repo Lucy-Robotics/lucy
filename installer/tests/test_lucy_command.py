@@ -244,9 +244,9 @@ def test_a_selection_saved_without_picks_picks_all_but_firmwares_and_drivers(clo
     root, calls = clone
     (root / ".lucy").mkdir()
     (root / ".lucy" / "installed.json").write_text(json.dumps(
-        {"modules": ["core", "hardware", "host", "feetech", "serial", "so_arm101_urdf"]}))
+        {"modules": ["core", "lucy", "hardware", "host", "feetech", "serial", "so_arm101_urdf"]}))
     assert lucy_cli.main(["remove", "hardware"]) == 0
-    assert calls == [["--modules", "core,so_arm101_urdf"]]
+    assert calls == [["--modules", "core,lucy,so_arm101_urdf"]]
 
 
 def _listed(capsys, *args):

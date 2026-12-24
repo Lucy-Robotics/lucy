@@ -247,6 +247,14 @@ fn assert_restart(sim: &Sim, root: &str, kept: &[&str], restarted: &[&str]) {
     }
 }
 
+#[test]
+fn the_api_starts_once_the_robot_config_answers() {
+    let (sim, _dir) = real_instance("lucy.emulator@arm", "so_arm101_urdf");
+    let config = UnitName::parse("core.config@arm").unwrap();
+    assert!(sim.defs["core.api@arm"].after.contains(&config));
+    assert!(sim.defs["core.config@arm"].ready.is_some());
+}
+
 const HARDWARE_STACK: [&str; 10] = [
     "hardware.stack@arm",
     "hardware.urdf@arm",

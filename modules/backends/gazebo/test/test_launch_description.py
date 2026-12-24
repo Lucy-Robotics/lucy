@@ -83,7 +83,32 @@ def test_gazebo_runs_server_only_when_headless_or_on_macos(
     timers = [a for a in actions if isinstance(a, TimerAction)]
     assert bool(timers) == gui
     if gui:
-        assert isinstance(timers[0].actions[0], ExecuteProcess)
+        assert isinstance(timers[0].actions[-1], ExecuteProcess)
+
+
+def test_supervisor_autostarts_so_the_launcher_sees_ready(monkeypatch, tmp_path):
+    nodes = []
+    monkeypatch.setattr(gl, "Node", lambda **kwargs: nodes.append(kwargs) or Node(**kwargs))
+    _description(monkeypatch, tmp_path, "linux")
+    supervisor = next(n for n in nodes if n["package"] == "lucy_control_supervisor")
+    assert supervisor["parameters"][0].get("autostart", True) is True
+
+
+def test_delayed_gz_processes_set_gz_ip_again(monkeypatch, tmp_path):
+    monkeypatch.delenv("GZ_IP", raising=False)
+    description = _description(monkeypatch, tmp_path, "darwin")
+    timers = [
+        a
+        for a in [*description.entities, *_gazebo_actions(description, "false")]
+        if isinstance(a, TimerAction)
+    ]
+    assert len(timers) == 2
+    for timer in timers:
+        context = _context(headless="false")
+        for action in timer.actions[0].execute(context):
+            action.execute(context)
+        assert context.environment["GZ_IP"] == "127.0.0.1"
+        monkeypatch.delenv("GZ_IP")
 
 
 def test_missing_ros_gz_sim_says_what_to_install(monkeypatch, tmp_path):

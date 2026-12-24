@@ -5,6 +5,9 @@ requires = ["teleop_gamepad", "video_stream"]
 [when.hardware]
 requires = ["host"]
 
+[e2e]
+platforms = ["linux"]
+
 [[api.topic]]
 name = "/odom"
 type = "nav_msgs/msg/Odometry"
@@ -19,6 +22,17 @@ access = "subscribe"
 type = "service"
 description = "USB webcam of the robocar"
 exec = ["ros2", "launch", "robocar_urdf", "webcam.launch.py"]
+env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json" }
+requires = ["core.zenohd@%i"]
+after = ["core.zenohd@%i"]
+restart = "on-failure"
+restart_sec = 2
+
+[units."emulator@"]
+type = "service"
+description = "Emulated robocar following /drive"
+exec = ["ros2", "run", "robocar_urdf", "robocar_emulator.py", "--ros-args",
+        "--params-file", "%w/modules/robots/robocar_urdf/config/emulator.yaml"]
 env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json" }
 requires = ["core.zenohd@%i"]
 after = ["core.zenohd@%i"]

@@ -187,6 +187,7 @@ def gazebo_launch_description(
                 TimerAction(
                     period=6.0,
                     actions=[
+                        OpaqueFunction(function=gpu_env_actions),
                         ExecuteProcess(
                             cmd=["gz", "sim", "-g"], name="gazebo_gui", output="screen"
                         )
@@ -198,6 +199,7 @@ def gazebo_launch_description(
     spawn_robot = TimerAction(
         period=8.0,
         actions=[
+            OpaqueFunction(function=gpu_env_actions),
             Node(
                 package="ros_gz_sim",
                 executable="create",
@@ -220,7 +222,6 @@ def gazebo_launch_description(
                 "controllers_yaml": LaunchConfiguration("controllers_yaml"),
                 "use_gazebo_sim": True,
                 "gazebo_only": True,
-                "autostart": False,
                 "ros2_control_file": LaunchConfiguration("ros2_control_file"),
                 "config_dir": str(_hardware_dir(package)),
                 "package_root": pkg_share,

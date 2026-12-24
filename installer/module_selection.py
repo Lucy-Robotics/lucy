@@ -24,6 +24,7 @@ CATALOG = Path("installer") / "modules.json"
 CONFIG = Path(".lucy") / "config.json"
 INSTALLED = Path(".lucy") / "installed.json"
 RENAMED = {"teleop": "teleop_hand"}
+ONCE_IN_CORE = ("control_panel", "emulator")
 
 
 def catalog(root: Path = ROOT) -> dict:
@@ -104,6 +105,11 @@ def load(root: Path = ROOT) -> Optional[List[str]]:
     return _current_names(modules) if isinstance(modules, list) else None
 
 
+def _saved_before_the_split(root: Path, cat: dict) -> bool:
+    saved = load(root)
+    return saved is not None and "lucy" in module_ids(cat) and "lucy" not in saved
+
+
 def picked(root: Path = ROOT, cat: Optional[dict] = None) -> List[str]:
     """What was chosen on this clone. Without a saved choice: every module but firmwares and drivers."""
     cat = cat or catalog(root)
@@ -116,6 +122,8 @@ def picked(root: Path = ROOT, cat: Optional[dict] = None) -> List[str]:
     else:
         saved = load(root)
         chosen = choosable(cat) if saved is None else [m for m in saved if m in choosable(cat)]
+    if _saved_before_the_split(root, cat):
+        chosen = [*chosen, *(m for m in ONCE_IN_CORE if m not in chosen)]
     unknown = [mid for mid in chosen if mid not in module_ids(cat)]
     if unknown:
         print(f"lucy: {CONFIG.as_posix()}: unknown module(s) {', '.join(unknown)} ignored", file=sys.stderr)
