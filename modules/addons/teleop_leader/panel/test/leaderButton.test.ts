@@ -63,7 +63,7 @@ test('Fast can be switched only with Control Robot off, and says why', async () 
         status: status(), isSending, fast: false, switchingFast: false, onFast: (fast: boolean) => asked.push(fast),
     });
     const shown = await render(header(true));
-    const toggle = () => shown.container.querySelector<HTMLButtonElement>('.tui-toggle button')!;
+    const toggle = () => shown.container.querySelector<HTMLInputElement>('input[type=checkbox]')!;
     assert.equal(toggle().disabled, true);
     assert.match(fastHint(true, false), /Release control/);
     await shown.rerender(header(false));
