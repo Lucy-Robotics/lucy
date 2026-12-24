@@ -14,8 +14,8 @@ from dataset_recorder.errors import RecorderError
 from lucy_calibration.rules.errors import CalibrationError
 from lucy_calibration.rules.ticks import TICKS_PER_TURN
 from lucy_calibration.rules.validation import load_calibration
-from lucy_calibration.store import ConfigStore
 from lucy_config_generator.data_dir import resolve_config_dir
+from lucy_config_store.store import ConfigStore
 import yaml
 
 ROBOTS = Path(__file__).resolve().parents[4] / "robots"
