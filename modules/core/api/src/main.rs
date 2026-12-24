@@ -12,8 +12,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app = {
         let ros = lucy_api::ros_link::start()?;
         let video = lucy_api::video::router(ros.node.clone(), routes.clone());
-        if let Some(home) = std::env::home_dir() {
-            let path = lucy_api::journal::default_path(|name| std::env::var(name).ok(), &home);
+        if let Some(home) = std::env::home_dir()
+            && let Some(path) =
+                lucy_api::journal::default_path(|name| std::env::var(name).ok(), &home)
+        {
             ros.link.journal.open(path);
         }
         lucy_api::ros_delegation::start(

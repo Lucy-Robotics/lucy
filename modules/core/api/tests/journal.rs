@@ -86,46 +86,32 @@ fn the_address_is_the_one_the_nearest_proxy_added() {
 }
 
 #[test]
-fn the_file_sits_in_the_lucy_data_folder() {
+fn each_robot_has_its_own_file_in_the_lucy_data_folder() {
     let home = std::env::temp_dir();
-    let file = Path::new("journal").join("domain_0.jsonl");
-    let path = |name: &'static str, value: String| {
-        default_path(move |asked| (asked == name).then(|| value.clone()), &home)
+    let file = Path::new("journal").join("so_arm101_urdf.jsonl");
+    let path = |name: &str, value: &str| {
+        let var = |asked: &str| match asked {
+            "LUCY_INSTANCE" => Some("so_arm101_urdf".into()),
+            _ => (asked == name).then(|| value.to_owned()),
+        };
+        default_path(var, &home).unwrap()
     };
     let shared = home.join(".local").join("share").join("lucy").join(&file);
-    assert_eq!(default_path(|_| None, &home), shared);
-    assert_eq!(path("LUCY_DATA_DIR", " ".into()), shared);
-    assert_eq!(path("XDG_DATA_HOME", "relative".into()), shared);
+    assert_eq!(path("", ""), shared);
+    assert_eq!(path("LUCY_DATA_DIR", " "), shared);
+    assert_eq!(path("XDG_DATA_HOME", "relative"), shared);
     assert_eq!(
-        path("LUCY_DATA_DIR", "~/data".into()),
+        path("LUCY_DATA_DIR", "~/data"),
         home.join("data").join(&file)
     );
     let xdg = home.join("xdg");
     assert_eq!(
-        path("XDG_DATA_HOME", xdg.display().to_string()),
+        path("XDG_DATA_HOME", xdg.to_str().unwrap()),
         xdg.join("lucy").join(&file)
     );
 }
 
 #[test]
-fn each_robot_has_its_own_file() {
-    let file = |set: &[(&str, &str)]| {
-        let value = |asked: &str| {
-            let found = set.iter().find(|(name, _)| *name == asked);
-            found.map(|(_, value)| (*value).to_owned())
-        };
-        let path = default_path(value, Path::new("home"));
-        path.file_name().unwrap().to_str().unwrap().to_owned()
-    };
-    let instance = ("LUCY_INSTANCE", "so_arm101_urdf");
-    assert_eq!(file(&[instance]), "so_arm101_urdf.jsonl");
-    assert_eq!(
-        file(&[instance, ("ROS_DOMAIN_ID", "3")]),
-        "so_arm101_urdf.jsonl"
-    );
-    assert_eq!(file(&[("ROS_DOMAIN_ID", "3")]), "domain_3.jsonl");
-    assert_eq!(
-        file(&[("LUCY_INSTANCE", ""), ("ROS_DOMAIN_ID", "")]),
-        "domain_0.jsonl"
-    );
+fn without_a_lucyd_instance_there_is_no_journal() {
+    assert_eq!(default_path(|_| None, Path::new("home")), None);
 }

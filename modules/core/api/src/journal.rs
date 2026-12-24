@@ -67,12 +67,13 @@ impl Journal {
     }
 }
 
-pub fn default_path(var: impl Fn(&str) -> Option<String>, home: &Path) -> PathBuf {
+pub fn default_path(var: impl Fn(&str) -> Option<String>, home: &Path) -> Option<PathBuf> {
     let set = |name| {
         var(name)
             .map(|value| value.trim().to_owned())
             .filter(|value| !value.is_empty())
     };
+    let robot = set("LUCY_INSTANCE")?;
     let data = match set("LUCY_DATA_DIR") {
         Some(dir) => match dir.strip_prefix("~/") {
             Some(rest) => home.join(rest),
@@ -84,11 +85,7 @@ pub fn default_path(var: impl Fn(&str) -> Option<String>, home: &Path) -> PathBu
             .unwrap_or_else(|| home.join(".local").join("share"))
             .join("lucy"),
     };
-    let robot = set("LUCY_INSTANCE").unwrap_or_else(|| {
-        let domain = set("ROS_DOMAIN_ID").unwrap_or_else(|| "0".into());
-        format!("domain_{domain}")
-    });
-    data.join("journal").join(format!("{robot}.jsonl"))
+    Some(data.join("journal").join(format!("{robot}.jsonl")))
 }
 
 fn shortened(text: &str) -> String {
