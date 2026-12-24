@@ -43,7 +43,7 @@ description = "Gazebo + ros_gz bridge for one robot instance"
 exec = ["ros2", "launch", "lucy_bringup", "lucy.launch.py",
         "backend:=gazebo", "headless:=true", "web_ros_api:=false", "module_nodes:=false",
         "robot_package:=%a"]
-env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json", GZ_PARTITION = "%i" }
+env = { GZ_PARTITION = "%i" }
 requires = ["core.zenohd@%i"]
 after = ["core.zenohd@%i"]
 restart = "on-failure"

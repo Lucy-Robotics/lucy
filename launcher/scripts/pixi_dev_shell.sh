@@ -17,4 +17,11 @@ echo "    LUCY_ROBOT_PACKAGE=thais_urdf pixi run gazebo-headless"
 echo "  Another robot on the network: pixi run core -- domain_id:=3"
 echo "    then ROS_DOMAIN_ID=3 for ros2 / rqt in this shell"
 echo ""
+# shellcheck source=launcher/scripts/robot_ros_env.sh
+source "${ROOT}/launcher/scripts/robot_ros_env.sh"
+if [[ -n "${robot_env:-}" ]]; then
+  echo "  Connected to the robot lucyd runs."
+  # The ros2 daemon keeps the RMW it was started with.
+  pixi run -q "$@" ros2 daemon stop >/dev/null 2>&1 || true
+fi
 exec pixi shell "$@"

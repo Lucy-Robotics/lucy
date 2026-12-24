@@ -13,7 +13,6 @@ type = "service"
 description = "ros2_control_node on the emulator hardware interface"
 exec = ["ros2", "run", "controller_manager", "ros2_control_node", "--ros-args",
         "--params-file", "%t/%i/controllers.yaml", "-r", "~/robot_description:=/robot_description"]
-env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json" }
 requires = ["core.zenohd@%i"]
 after = ["core.zenohd@%i", "core.rsp@%i"]
 restart = "on-failure"
@@ -23,7 +22,6 @@ restart_sec = 2
 type = "oneshot"
 description = "Load and activate the controllers of controllers.yaml"
 exec = ["python", "-m", "lucy_config_generator.spawn_controllers", "%t/%i/controllers.yaml"]
-env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json" }
 requires = ["emulator.control@%i"]
 after = ["core.zenohd@%i", "emulator.control@%i"]
 

@@ -18,7 +18,7 @@ type = "std_srvs/srv/SetBool"
 type = "service"
 description = "Leader-arm teleoperation node: reads the SO-101 leader and publishes its pose"
 exec = ["ros2", "run", "lucy_teleop", "leader"]
-env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json", LUCY_ROBOT_PACKAGE = "%a" }
+env = { LUCY_ROBOT_PACKAGE = "%a" }
 requires = ["core.zenohd@%i"]
 after = ["core.zenohd@%i", "core.rsp@%i"]
 restart = "on-failure"

@@ -9,5 +9,7 @@ set -euo pipefail
 ROOT="$(d="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; until [[ -f "$d/pixi.toml" || "$d" == / ]]; do d="$(dirname "$d")"; done; printf %s "$d")"
 # shellcheck source=scripts/nix_gl_env.sh
 source "${ROOT}/launcher/scripts/nix_gl_env.sh"
+# shellcheck source=launcher/scripts/robot_ros_env.sh
+source "${ROOT}/launcher/scripts/robot_ros_env.sh"
 cd "${ROOT}"
 exec "$@"

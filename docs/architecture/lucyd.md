@@ -49,7 +49,7 @@ A unit is named `<module>.<name>`, for example `core.rsp@`.
 | `wants` | Soft dependencies: started with the unit, their failure is tolerated |
 | `wanted_by` | Targets that `wants` this unit, declared by the unit itself: `<target>` or `<target>@%i`, `?` skips a missing one |
 | `after`, `before` | Start order only, between units of the same job; in a `target`, `requires` and `wants` imply `after` |
-| `env`, `cwd` | Environment added to lucyd's own, working directory (default `%m`) |
+| `env`, `cwd` | Environment added to lucyd's own, working directory (default `%m`); a unit of a robot already gets its zenoh router, `LUCY_INSTANCE` and `LUCY_ARG` |
 | `restart`, `restart_sec` | `no`, `on-failure` or `always`; delay in seconds (default 1) |
 | `relaunch` | `false` on a template: after a lucyd crash the instance's leftovers are killed but it is not started again (default `true`; `hardware.robot@` and `hardware.stack@` set it, a robot may move) |
 | `resources` | `tcp_ports = 1` allocates one port per unit and instance (`%p`; more than 1 is refused), `exclusive = [...]` values two instances may not share |
@@ -212,15 +212,17 @@ client, store); the client reconnects with a growing delay while the daemon is u
 | `pixi run lucyd` | Daemon in the foreground; Ctrl-C stops every unit |
 | `pixi run lucy-tui` | Terminal interface |
 | `pixi run lucyctl -- start emulator.robot@so_arm101_urdf --wait` | Command line |
-| `eval "$(pixi run lucyctl -- env so1)"` | In a dev shell: `ros2 topic`, rqt and lucy-cli see the robot `so1` (see below) |
+| `eval "$(pixi run lucyctl -- env)"` | In any shell: the ROS tools see the running robot (`env so1` when several run) |
 | `pixi run lucyd-test` | fmt, clippy and the Rust tests |
 
 `LUCYD_LISTEN` (or `lucyd run --listen`) changes the TCP address, `LUCYD_WS_LISTEN`
 (or `lucyd run --ws-listen`) the WebSocket one, `LUCYD_LOG` the log filter.
 
 Each robot has its own zenoh router, listening on localhost only, so two robots can use the same
-topic names without mixing. ROS tools on their default RMW therefore see nothing until `lucyctl env`
-points them at one robot. Run `ros2 daemon stop` first when the ros2 daemon was started before.
+topic names without mixing. lucyd points every unit of a robot at that router, so a `module.toml`
+does not name it. `pixi run shell`, `pixi run rqt` and `pixi run lucy-cli` connect to the running
+robot by themselves when they start; open them again after switching robots. With `lucyctl env`, run
+`ros2 daemon stop` too: the ros2 daemon keeps the RMW it was started with.
 
 ## Limits of the POC
 

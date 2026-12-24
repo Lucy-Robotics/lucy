@@ -24,6 +24,8 @@ struct InstancePlan {
     assigned: Vec<(String, u16)>,
 }
 
+pub(super) const ZENOH_CLIENT: &str = "zenoh_client.json";
+
 impl Engine {
     pub(super) fn load_plain_units(&mut self) {
         self.invalid.clear();
@@ -104,11 +106,11 @@ impl Engine {
             instance.clone(),
             InstanceEntry {
                 arg: effective_arg,
-                port_of: port_of.clone(),
+                port_of,
                 exclusive,
             },
         );
-        self.write_zenoh_client_config(&instance, &port_of);
+        self.write_zenoh_client_config(&instance);
         Ok(())
     }
 
@@ -175,16 +177,22 @@ impl Engine {
         })
     }
 
+    pub(super) fn zenoh_router_port(&self, instance: &str) -> Option<u16> {
+        let router = format!(".zenohd@{instance}");
+        self.instances
+            .get(instance)?
+            .port_of
+            .iter()
+            .find_map(|(unit, port)| unit.ends_with(&router).then_some(*port))
+    }
+
     /// When the instance runs a zenoh router (`*.zenohd@<instance>`), write the
     /// router and client configs under `%t/%i/`: the router reads
     /// `ZENOH_ROUTER_CONFIG_URI`, the other units `ZENOH_SESSION_CONFIG_URI`
     /// (spike 0.1: the router must not keep its default :7447 listener, and the
     /// ros2 daemon must be bypassed with --no-daemon).
-    fn write_zenoh_client_config(&self, instance: &str, port_of: &BTreeMap<String, u16>) {
-        let Some((_, port)) = port_of
-            .iter()
-            .find(|(unit_key, _)| unit_key.ends_with(&format!(".zenohd@{instance}")))
-        else {
+    fn write_zenoh_client_config(&self, instance: &str) {
+        let Some(port) = self.zenoh_router_port(instance) else {
             return;
         };
         let dir = self.registry.runtime.join(instance);
@@ -211,7 +219,7 @@ impl Engine {
         };
         if let Err(error) = std::fs::create_dir_all(&dir)
             .and_then(|_| write("zenoh_router.json", &router))
-            .and_then(|_| write("zenoh_client.json", &client))
+            .and_then(|_| write(ZENOH_CLIENT, &client))
         {
             tracing::warn!("cannot write zenoh configs for `{instance}`: {error}");
         }
