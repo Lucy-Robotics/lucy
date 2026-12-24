@@ -1,3 +1,5 @@
+summary = "Records SO-101 episodes as a LeRobotDataset."
+
 [[api.topic]]
 name = "/*/joint_trajectory"
 type = "trajectory_msgs/msg/JointTrajectory"

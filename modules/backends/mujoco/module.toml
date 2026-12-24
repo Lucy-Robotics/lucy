@@ -1,3 +1,8 @@
+summary = "Physics simulation of the robot with MuJoCo."
+
+# hardware: the ros2_control plugin whose shared memory it reads. feetech: the torque of the servo.
+requires = ["hardware", "feetech"]
+
 [pixi.dependencies]
 mujoco-python = ">=3.17,<4"
 

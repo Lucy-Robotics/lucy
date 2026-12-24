@@ -304,10 +304,12 @@
     {
       "id": "mujoco",
       "name": "mujoco",
-      "description": "MuJoCo backend: simulates the servos of a robot with physics, in place of the host firmware.",
+      "description": "Physics simulation of the robot with MuJoCo.",
       "module_type": "backend",
       "requires": [
-        "core"
+        "core",
+        "feetech",
+        "hardware"
       ],
       "when": {},
       "default": false,
@@ -511,7 +513,7 @@
     {
       "id": "dataset_recorder",
       "name": "dataset_recorder",
-      "description": "Records what a SO-101 does as a LeRobotDataset that LeRobot loads next to its own recordings.",
+      "description": "Records SO-101 episodes as a LeRobotDataset.",
       "module_type": "addon",
       "requires": [
         "core"
@@ -869,7 +871,7 @@
     {
       "id": "webrtc",
       "name": "webrtc",
-      "description": "WebRTC video: sends a camera to the panel as H.264 that adapts to the network.",
+      "description": "Cameras in H.264 that follow the network speed.",
       "module_type": "addon",
       "requires": [
         "core",
