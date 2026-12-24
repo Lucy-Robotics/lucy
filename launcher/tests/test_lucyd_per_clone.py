@@ -37,7 +37,7 @@ def other_clone_lucyd():
     server.close()
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="bash launcher")
+@pytest.mark.skipif(sys.platform == "win32", reason="bash scripts do not run on Windows")
 def test_a_clone_starts_its_own_lucyd_beside_the_one_of_another_clone(tmp_path, other_clone_lucyd):
     clone, home = tmp_path / "clone", tmp_path / "home"
     (clone / "install").mkdir(parents=True)
