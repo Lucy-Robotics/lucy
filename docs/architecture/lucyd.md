@@ -244,6 +244,6 @@ robot by themselves when they start; open them again after switching robots. Wit
   nodes of one instance never share a segment, and `.lucy/run` is on disk, not tmpfs. Without `LUCY_SHM_DIR` (launcher,
   `lucy_bringup`) the POSIX name `/<node>.domain<ROS_DOMAIN_ID>` is unchanged.
 - A restart of `emulator.control@` does not run `emulator.controllers@` again: restart `emulator.stack@` instead.
-- Windows runs the `emulator` backend only: `.github/scripts/ci_lucyd_smoke.py` starts
+- Windows runs the `emulator` and `hardware` backends, not `gazebo`. CI only covers the emulator: `.github/scripts/ci_lucyd_smoke.py` starts
   `lucy.emulator@so_arm101_urdf` in the full E2E and checks that `shutdown` leaves no process.
   After a crash, the instances are relaunched only within the same Windows logon session.
