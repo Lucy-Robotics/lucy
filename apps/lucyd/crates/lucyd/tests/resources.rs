@@ -321,6 +321,41 @@ requires = ["demo.zenohd@%i"]
 }
 
 #[tokio::test]
+async fn an_exec_ready_check_runs_with_the_environment_of_its_unit() {
+    let _guard = PORT_LOCK.lock().await;
+    let workspace = Workspace::with_module(&format!(
+        r#"
+[units."zenohd@"]
+type = "service"
+exec = {sleep}
+
+[units."zenohd@".resources]
+tcp_ports = 1
+
+[units."node@"]
+type = "service"
+exec = {sleep}
+ready = {{ exec = {rmw_is_zenoh}, timeout = 5 }}
+requires = ["demo.zenohd@%i"]
+
+[units."named@"]
+type = "service"
+exec = {sleep}
+ready = {{ exec = {instance_is_arm}, timeout = 5 }}
+"#,
+        sleep = exec(&["sleep"]),
+        rmw_is_zenoh = exec(&["env-is", "RMW_IMPLEMENTATION", "rmw_zenoh_cpp"]),
+        instance_is_arm = exec(&["env-is", "LUCY_INSTANCE", "arm"]),
+    ));
+    let mut daemon = Daemon::start(&workspace).await;
+    for unit in ["demo.node@arm", "demo.named@arm"] {
+        daemon.send(support::start(unit)).await.unwrap();
+        daemon.wait_for(unit, ActiveState::Active).await;
+    }
+    daemon.shutdown().await;
+}
+
+#[tokio::test]
 async fn two_units_of_one_instance_get_distinct_ports() {
     let _guard = PORT_LOCK.lock().await;
     let workspace = Workspace::with_module(&format!(
