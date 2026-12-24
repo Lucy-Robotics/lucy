@@ -812,7 +812,8 @@ def build_tasks(project_root: Path | str, io: Callable, developer: bool = False,
                 warm_up: bool = True) -> list[Task]:
     """The workspace build as tasks; `modules` None builds everything.
 
-        macos_linker ─ colcon_prepare ─┬─ firmware_setup ─ ros_build ──────────┐
+        macos_linker ─ colcon_prepare ─┬─ firmware_setup ─┬─ ros_build ────────┐
+                                       │                  └─ lucyd_build ──────┤
                                        └─ panel_install ─ panel_build ─────────┴─ realsense_optional,
                                                                                   macos_warm_up
 
@@ -830,6 +831,10 @@ def build_tasks(project_root: Path | str, io: Callable, developer: bool = False,
         if drop_foreign_overlay(Path(root), env):
             log(f"Dropped the colcon setup scripts of another Pixi environment, building in {env}.")
         pixi_run(root, ["run", "ros-build"], run_command, env)
+
+    def lucyd_build(run_command, log):
+        log("Building lucyd (cargo) ...")
+        pixi_run(root, ["run", "lucyd-build"], run_command, env)
 
     def panel_install(run_command, log):
         log("Installing control panel dependencies (yarn) ...")
@@ -850,13 +855,14 @@ def build_tasks(project_root: Path | str, io: Callable, developer: bool = False,
                 lambda rc, log: (setup_firmware_toolchain if hardware else setup_rust_toolchain)(root, rc, log, env),
                 io, needs=("colcon_prepare",), steps=int(not (hardware and env_flag("LUCY_SKIP_FIRMWARE_SETUP")))),
         io_task("ros_build", ros_build, io, needs=("firmware_setup", "colcon_prepare")),
+        io_task("lucyd_build", lucyd_build, io, needs=("firmware_setup",)),
         io_task("panel_install", panel_install, io, needs=("colcon_prepare",)),
         io_task("panel_build", panel_build, io, needs=("panel_install",), when=lambda: not developer),
         io_task("realsense_optional", lambda rc, log: build_local_realsense_optional(root, rc, log), io,
-                needs=("ros_build", "panel_build"),
+                needs=("ros_build", "lucyd_build", "panel_build"),
                 steps=int(env_flag("LUCY_BUILD_REALSENSE") and sys.platform != "win32")),
         io_task("macos_warm_up", lambda rc, log: warm_up_macos_first_launch(root, rc, log, env), io,
-                needs=("ros_build", "panel_build"), when=lambda: warm_up,
+                needs=("ros_build", "lucyd_build", "panel_build"), when=lambda: warm_up,
                 steps=int(sys.platform == "darwin" and not env_flag("LUCY_SKIP_WARM_UP"))),
     ]
 
