@@ -1,0 +1,8 @@
+summary = "Cameras in H.264 that follow the network speed."
+
+requires = ["video_stream"]
+
+[[api.stream]]
+kind = "webrtc"
+name = "*"
+type = "sensor_msgs/msg/CompressedImage"

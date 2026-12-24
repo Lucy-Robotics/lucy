@@ -106,7 +106,9 @@ def test_the_full_e2e_runs_every_platform_and_every_backend():
     result = plan([], CAT, everything=True)
     assert result["platforms"] == list(PLATFORMS.values())
     assert result["modules"] == plan(["modules/core/bringup/launch/lucy.launch.py"], CAT)["modules"]
-    assert [job["name"] for job in result["module_e2e"]] == ["gazebo (linux)", "gazebo (linux-arm)"]
+    assert [job["name"] for job in result["module_e2e"]] == [
+        "gazebo (linux)", "gazebo (linux-arm)", "mujoco (linux)", "mujoco (macos)",
+    ]
 
 
 def test_windows_code_adds_windows_and_macos_code_adds_macos():

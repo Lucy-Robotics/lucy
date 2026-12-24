@@ -38,7 +38,8 @@ PROFILES = {"minimal": ["emulator", "so_arm101_urdf"], "default": ["hardware"],
             "default_car": ["lucy", "control_panel", "emulator", "robocar_urdf", "teleop_gamepad", "video_stream"]}
 SOLVE_GROUP = "lucy"
 API_FIELDS = {"topic": {"name", "type", "access", "control"}, "service": {"name", "type"},
-              "action": {"name", "type"}, "stream": {"kind", "name", "type"}}
+              "action": {"name", "type"}, "stream": {"kind", "name", "type"},
+              "delegate": {"name", "targets", "follow"}}
 TOPIC_ACCESS = {"subscribe", "publish", "both"}
 SINGLETONS = {"modules/core": "core", "modules/lucy": "core", "control_panel": "panel"}  # modules with no type folder
 TYPES = {"backends": "backend", "firmwares": "firmware", "drivers": "driver", "addons": "addon", "robots": "robot"}
@@ -233,6 +234,7 @@ def render_modules_json(modules: list[dict]) -> str:
     envs = environments(modules)
     public = [{k: v for k, v in m.items() if not k.startswith("_")} for m in modules]
     data = {"modules": public, "environments": [{"name": n, "features": f} for n, f in envs.items()],
+            "base_features": BASE_FEATURES,
             "profiles": profiles(modules)}
     return json.dumps(data, indent=2) + "\n"
 

@@ -5,6 +5,7 @@
 
 import ROSLIB from 'roslib';
 import { RosService } from './ros.service.ts';
+import { untilDisconnected } from './untilDisconnected.ts';
 
 export function callRosService<T>(
     name: string,
@@ -14,7 +15,7 @@ export function callRosService<T>(
 ): Promise<T> {
     const ros = RosService.getInstance().rosConnection;
     if (!ros) return Promise.reject(new Error('ROS bridge is not connected.'));
-    return new Promise<T>((resolve, reject) => {
+    return untilDisconnected(new Promise<T>((resolve, reject) => {
         const timer = timeoutMs === undefined ? undefined : setTimeout(
             () => reject(new Error(`Service ${name} timed out after ${timeoutMs}ms`)),
             timeoutMs,
@@ -24,5 +25,5 @@ export function callRosService<T>(
             (response: T) => { clearTimeout(timer); resolve(response); },
             (error: string) => { clearTimeout(timer); reject(new Error(error || failure)); },
         );
-    });
+    }));
 }

@@ -521,7 +521,6 @@ h6 {
   align-items: center;
   gap: 6px;
   color: var(--color-text-secondary);
-  font-size: 12px;
   cursor: pointer;
 }
 

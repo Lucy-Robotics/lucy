@@ -7,13 +7,14 @@ import { decodeJointFrame, encodeJointFrame } from './jointFrame.ts';
 import { withClientId } from '../../Utils/clientIdentity.ts';
 
 export type ControlReply = { active_client: string; refused: string };
-type ServerText = { client_id?: unknown; active_client?: unknown; refused?: unknown };
+export type DelegationReply = { delegate: string; refused: string };
+type ServerText = { client_id?: unknown; active_client?: unknown; delegate?: unknown; refused?: unknown };
 
 export class RobotStream {
     private static instance: RobotStream | null = null;
     private socket: WebSocket | null = null;
     private url = '';
-    private pendingReplies: ((reply: ControlReply | null) => void)[] = [];
+    private pendingReplies: ((reply: ServerText | null) => void)[] = [];
     private jointOrder: string[] = [];
     private loadingJointOrder = false;
     private latestPositions = new Map<string, number>();
@@ -54,9 +55,19 @@ export class RobotStream {
         this.socket = socket;
     }
 
-    requestControl(acquire: boolean): Promise<ControlReply | null> {
+    async requestControl(acquire: boolean): Promise<ControlReply | null> {
+        const reply = await this.ask(acquire ? 'acquire' : 'release');
+        return reply && { active_client: text(reply.active_client), refused: text(reply.refused) };
+    }
+
+    async delegate(name: string | null): Promise<DelegationReply | null> {
+        const reply = await this.ask(name ? `delegate ${name}` : 'undelegate');
+        return reply && { delegate: text(reply.delegate), refused: text(reply.refused) };
+    }
+
+    private ask(command: string): Promise<ServerText | null> {
         if (!this.isOpen) return Promise.resolve(null);
-        this.socket?.send(acquire ? 'acquire' : 'release');
+        this.socket?.send(command);
         return new Promise((resolve) => this.pendingReplies.push(resolve));
     }
 
@@ -94,9 +105,8 @@ export class RobotStream {
         if (typeof message.client_id === 'string') {
             this._clientId = message.client_id;
             void this.loadJointOrder();
-        } else if (typeof message.active_client === 'string') {
-            const refused = typeof message.refused === 'string' ? message.refused : '';
-            this.pendingReplies.shift()?.({ active_client: message.active_client, refused });
+        } else {
+            this.pendingReplies.shift()?.(message);
         }
     }
 
@@ -129,4 +139,8 @@ export class RobotStream {
         RobotStream.instance?.socket?.close();
         RobotStream.instance = null;
     }
+}
+
+function text(value: unknown): string {
+    return typeof value === 'string' ? value : '';
 }

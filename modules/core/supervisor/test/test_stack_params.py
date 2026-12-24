@@ -15,6 +15,7 @@ UNCALIBRATED = "actuators:\n  - {id: elbow}\n"
 
 
 class Params(StackParams):
+    _fast = False
 
     def __init__(self, **values):
         self.values = {}
@@ -56,6 +57,12 @@ def test_hardware_reports_the_actuators_without_limits(tmp_path, hardware):
 @pytest.mark.parametrize("mode", ["use_gazebo_sim", "gazebo_only", "use_mock_hardware"])
 def test_simulated_stacks_never_wait_for_calibration(hardware, mode):
     _cfg, missing = Params(config_dir=str(hardware), **{mode: True})._load_cfg()
+    assert missing == []
+
+
+def test_a_simulated_bridge_never_waits_for_calibration(hardware, monkeypatch):
+    monkeypatch.setenv("LUCY_BRIDGE", "mujoco")
+    _cfg, missing = Params(config_dir=str(hardware))._load_cfg()
     assert missing == []
 
 

@@ -8,7 +8,7 @@ Developer install, platform notes and launch workflows. Install and the Control 
 |--------|----------|
 | [modules/core/](../modules/core/README.md) | Essential ROS 2 packages: bringup, config pipeline and generator, calibration, supervisor, ros2_control plugin, messages |
 | [modules/backends/hardware/](../modules/backends/hardware/README.md) | Embedded firmware for the hardware backend |
-| [modules/addons/](../modules/addons) | Addons: `video_stream` (camera_ros), `teleop_hand` (hand tracking), [`teleop_leader`](../modules/addons/teleop_leader/ros/README.md) (SO-101 leader arm), `poses`, `sensors`, `random`, `reset`, `cli` (lucy_cli) |
+| [modules/addons/](../modules/addons) | Addons: `video_stream` (camera_ros), `teleop_hand` (hand tracking), [`teleop_leader`](../modules/addons/teleop_leader/ros/README.md) (SO-101 leader arm), [`dataset_recorder`](../modules/addons/dataset_recorder/README.md) (LeRobot datasets), `poses`, `sensors`, `random`, `reset`, `cli` (lucy_cli) |
 | [modules/robots/](../modules/robots) | Robot description packages |
 | [control_panel/](../control_panel/README.md) | Web control panel |
 | [apps/windows/](../apps/windows/README.md) | Lucy.exe, the Windows installer and launcher |
@@ -95,6 +95,28 @@ You pick backends, robots and addons; firmwares and drivers follow the robots th
 
 **RealSense** (optional, Linux only, not in Pixi): after a normal build, run `installer/build_local_realsense.sh` or `LUCY_BUILD_REALSENSE=1 python3 install.py`.
 
+## Prebuilt Lucy (emulator and Control Panel)
+
+The default modules and the built panel also fit in one conda package, so a user needs Pixi but no clone, compiler, Rust or node. Not published yet: build it and try it locally.
+
+```bash
+pixi run prebuilt-package                              # build/prebuilt/<platform>/lucy-<version>-<build>.conda
+pixi run prebuilt-workspace https://<download folder>  # pixi.toml and pixi.lock, once the packages are at that URL
+```
+
+To install, put those two files in an empty folder and run it. An update replaces them:
+
+```bash
+curl -fsSLO "https://<download folder>/pixi.{toml,lock}" && pixi run --locked demo
+```
+
+- `lucy_api` serves the panel on `http://localhost:4004` (`PORT_CONTROL_PANEL`), from this machine only.
+- Configurations, calibration and the journal stay in `~/.local/share/lucy`; poses stay in the browser. Keep the panel's port, since the browser stores them per address.
+- Left out: firmwares (they are compiled for each board), the Control Center and `lucy add`.
+- Built and run on macOS arm64 only. Linux and Windows use the same files and are not tested.
+
+Recipe, build script and install manifest: [installer/prebuilt/](../installer/prebuilt).
+
 ## Launch
 
 ### 1. Control Center (recommended)
@@ -131,6 +153,8 @@ Run in **separate terminals**. ROS tasks go through [launcher/scripts/pixi_lucy_
 | `pixi run gazebo` | Core on the Gazebo backend, with the Gazebo window |
 | `pixi run gazebo-headless` | Core on the Gazebo backend, server only |
 | `pixi run gazebo-rviz` | Headless Gazebo + RViz (`ros_gui` module) |
+| `pixi run mujoco` | Core on the MuJoCo backend, with the MuJoCo window (`mujoco` module) |
+| `pixi run mujoco-headless` | Core on the MuJoCo backend, no window |
 | `pixi run rviz` | Core + RViz (`ros_gui` module) |
 | `pixi run hardware` | Prints the lucyd command for the hardware backend and exits non-zero (it is not a `lucy_bringup` backend) |
 | `pixi run control-panel` | Control panel (Vite dev server) |
@@ -187,6 +211,7 @@ ros2 launch lucy_bringup lucy.launch.py backend:=gazebo
 | ROS packages | `pixi run test` | each package's `test/` |
 | Firmware crates | `pixi run firmware-test` | each crate's `tests/` |
 | Control panel | `yarn lint && yarn test` in `control_panel/` | `control_panel/test` |
+| Dataset recorder | `pixi run --manifest-path modules/addons/dataset_recorder/recorder/pixi.toml test` | `modules/addons/dataset_recorder/recorder/tests` |
 | Generated module files are fresh | `pixi run python installer/gen_modules.py --check` | |
 
 Pitfalls:
@@ -205,10 +230,12 @@ Pitfalls:
 | Emulator (default) | `pixi run core` | *(nothing)* or `backend:=emulator` |
 | Emulator + RViz | `pixi run rviz` | `rviz:=true` |
 | Gazebo, headless | `pixi run gazebo-headless` | `backend:=gazebo headless:=true` |
+| MuJoCo | `pixi run mujoco` | `backend:=mujoco` |
+| MuJoCo, headless | `pixi run mujoco-headless` | `backend:=mujoco headless:=true` |
 | Hardware | `pixi run hardware` (prints the lucyd command, exits non-zero) | `backend:=hardware` is refused |
 | Another robot on the same network | `pixi run core -- domain_id:=3` | `domain_id:=3` |
 
-- Hardware is not a `lucy_bringup` backend: `backend:=hardware` (`ros2 launch`, `--legacy`, `pixi run hardware`) is refused with the command to use, because calibration and the `require_calibrated` gate are lucyd units. Start the robot's lucyd unit: `pixi run lucyctl -- start <robot_package>.robot@<instance> --arg <robot_package>` (for example `so_arm101_urdf.robot@so1 --arg so_arm101_urdf`; `inmoov_urdf` declares its own `inmoov_urdf.robot@<instance>`; `inmoov_i2_urdf` declares no units yet, use the generic `hardware.robot@<instance> --arg inmoov_i2_urdf`). The bridge of a robot (`host` for USB-serial servos, `mcu_bridge` for microcontroller boards, named by `bridge:` in `config/control.launch.yaml`) is a unit of the robot module. `headless:=true` needs `backend:=gazebo`.
+- Hardware is not a `lucy_bringup` backend: `backend:=hardware` (`ros2 launch`, `--legacy`, `pixi run hardware`) is refused with the command to use, because calibration and the `require_calibrated` gate are lucyd units. Start the robot's lucyd unit: `pixi run lucyctl -- start <robot_package>.robot@<instance> --arg <robot_package>` (for example `so_arm101_urdf.robot@so1 --arg so_arm101_urdf`; `inmoov_urdf` declares its own `inmoov_urdf.robot@<instance>`; `inmoov_i2_urdf` declares no units yet, use the generic `hardware.robot@<instance> --arg inmoov_i2_urdf`). The bridge of a robot (`host` for USB-serial servos, `mcu_bridge` for microcontroller boards, named by `bridge:` in `config/control.launch.yaml`) is a unit of the robot module. `headless:=true` needs `backend:=gazebo` or `backend:=mujoco`.
 - Known gap: `lucy_control_supervisor`'s `control_supervisor.launch.py` and `<robot> control.launch.py use_mock_hardware:=false` are not guarded; the supervisor has its own uncalibrated gate.
 - `domain_id:=` (default `$ROS_DOMAIN_ID`, else `0`) sets `ROS_DOMAIN_ID` for every process of the launch. Give each robot its own domain; tools started beside it (`ros2 topic`, rqt, lucy-cli) need `ROS_DOMAIN_ID=<n>`. In the Control Center, the **ROS domain ID** row does this (see [launcher_packages.md](launcher_packages.md#ros-domain-id)).
 

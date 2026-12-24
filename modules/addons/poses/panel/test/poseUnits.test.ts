@@ -15,7 +15,7 @@ test('a pose saved before joint angles, in servo angles, is refused', () => {
 });
 
 test('a new pose is saved in joint angles, so it can be loaded after a recalibration', async () => {
-    const pose = await storageService.savePose('wave', [{ name: 'jaw', currentValue: 0.7, targetValue: 0.7, minValue: 0.4, maxValue: 2.6, type: 'revolute' }]);
+    const pose = await storageService.savePose('wave', [{ name: 'jaw', currentValue: 0.7, targetValue: 0.7, minValue: 0.4, maxValue: 2.6, type: 'revolute' }], 'inmoov_urdf');
     assert.equal(pose.unit, 'joint');
     const stored = await storageService.loadPose(pose.id);
     assert.equal(stored?.unit, 'joint');

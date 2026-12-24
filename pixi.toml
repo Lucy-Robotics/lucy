@@ -51,6 +51,9 @@ lucy-tui = { cmd = "cargo run -q --release --manifest-path apps/lucyd/Cargo.toml
 lucyctl = { cmd = "cargo run -q --release --manifest-path apps/lucyd/Cargo.toml --bin lucyctl --", description = "Command-line client for lucyd" }
 lucyd-check = { cmd = "cargo run -q --release --manifest-path apps/lucyd/Cargo.toml --bin lucyd -- check", description = "Validate the runtime units of every module.toml" }
 lucyd-test = "cargo fmt --all --manifest-path apps/lucyd/Cargo.toml -- --check && cargo clippy --manifest-path apps/lucyd/Cargo.toml --workspace --all-targets -- -D warnings && cargo test --manifest-path apps/lucyd/Cargo.toml --workspace"
+# The default modules as a conda package in build/prebuilt/, then the pixi.toml and pixi.lock that install it.
+prebuilt-package = "pixi exec --spec rattler-build==0.81.0 rattler-build build --experimental --recipe installer/prebuilt/recipe.yaml --output-dir build/prebuilt -c https://prefix.dev/robostack-jazzy -c https://prefix.dev/conda-forge"
+prebuilt-workspace = "python installer/prebuilt/write_workspace.py"
 
 [feature.build.target.unix.tasks]
 ros-build = { cmd = "python installer/colcon_prune_stale.py && (colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev || colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev) && bash installer/macos/link_workspace_libs.sh", inputs = ["modules", "build/lucy_colcon_defaults.yaml"], env = { COLCON_DEFAULTS_FILE = "build/lucy_colcon_defaults.yaml" }, depends-on = ["colcon-defaults"] }
@@ -256,6 +259,18 @@ firmware-test = { cmd = "python modules/backends/hardware/scripts/firmware_cargo
 # serialport (firmwares/host + mcu_bridge) links libudev via pkg-config.
 libudev = "*"
 
+# --- mujoco (modules/backends/mujoco/module.toml) ---
+[feature.mujoco.dependencies]
+mujoco-python = ">=3.17,<4"
+
+[feature.mujoco.target.unix.tasks]
+mujoco = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh backend:=mujoco" }
+mujoco-headless = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh backend:=mujoco headless:=true" }
+
+[feature.mujoco.target.win-64.tasks]
+mujoco = { cmd = "python launcher/scripts/pixi_lucy_launch.py backend:=mujoco" }
+mujoco-headless = { cmd = "python launcher/scripts/pixi_lucy_launch.py backend:=mujoco headless:=true" }
+
 # --- cli (modules/addons/cli/module.toml) ---
 [feature.cli.dependencies]
 ros-jazzy-ros-gz-interfaces = "*"
@@ -304,6 +319,6 @@ py-opencv = "*"
 [environments]
 minimal = { features = ["core", "cli", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 default = { features = ["core", "hardware", "cli", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
-full = { features = ["core", "gazebo", "hardware", "cli", "navigation", "oak_camera", "ros_gui", "teleop_gamepad", "video_stream", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
+full = { features = ["core", "gazebo", "hardware", "mujoco", "cli", "navigation", "oak_camera", "ros_gui", "teleop_gamepad", "video_stream", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 minimal-e2e = { features = ["core", "cli", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 # <<< generated

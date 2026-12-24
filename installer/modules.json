@@ -302,6 +302,33 @@
       "path": "modules/backends/hardware"
     },
     {
+      "id": "mujoco",
+      "name": "mujoco",
+      "description": "Physics simulation of the robot with MuJoCo.",
+      "module_type": "backend",
+      "requires": [
+        "core",
+        "feetech",
+        "hardware"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_mujoco"
+      ],
+      "panel": false,
+      "pixi_feature": true,
+      "e2e": {
+        "script": "modules/backends/mujoco/ci/e2e.sh",
+        "platforms": [
+          "linux",
+          "macos"
+        ]
+      },
+      "api": {},
+      "path": "modules/backends/mujoco"
+    },
+    {
       "id": "arduino_mega",
       "name": "arduino_mega",
       "description": "Arduino Mega boards driving PCA9685 PWM servos.",
@@ -482,6 +509,39 @@
       "e2e": null,
       "api": {},
       "path": "modules/addons/cli"
+    },
+    {
+      "id": "dataset_recorder",
+      "name": "dataset_recorder",
+      "description": "Records SO-101 episodes as a LeRobotDataset.",
+      "module_type": "addon",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {
+        "stream": [
+          {
+            "kind": "video",
+            "name": "*",
+            "type": "sensor_msgs/msg/CompressedImage"
+          }
+        ],
+        "topic": [
+          {
+            "control": false,
+            "name": "/*/joint_trajectory",
+            "type": "trajectory_msgs/msg/JointTrajectory",
+            "access": "subscribe"
+          }
+        ]
+      },
+      "path": "modules/addons/dataset_recorder"
     },
     {
       "id": "device_camera",
@@ -721,9 +781,20 @@
       "pixi_feature": false,
       "e2e": null,
       "api": {
+        "delegate": [
+          {
+            "name": "teleop_leader",
+            "targets": "/lucy/teleop_leader/targets",
+            "follow": "/lucy/teleop_leader/follow"
+          }
+        ],
         "service": [
           {
             "name": "/lucy/teleop_leader/enable",
+            "type": "std_srvs/srv/SetBool"
+          },
+          {
+            "name": "/lucy_control/fast",
             "type": "std_srvs/srv/SetBool"
           }
         ],
@@ -738,6 +809,12 @@
             "control": false,
             "name": "/lucy/teleop_leader/joints",
             "type": "sensor_msgs/msg/JointState",
+            "access": "subscribe"
+          },
+          {
+            "control": false,
+            "name": "/lucy_control/state",
+            "type": "std_msgs/msg/String",
             "access": "subscribe"
           }
         ]
@@ -790,6 +867,34 @@
         ]
       },
       "path": "modules/addons/video_stream"
+    },
+    {
+      "id": "webrtc",
+      "name": "webrtc",
+      "description": "Cameras in H.264 that follow the network speed.",
+      "module_type": "addon",
+      "requires": [
+        "core",
+        "video_stream"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_webrtc"
+      ],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {
+        "stream": [
+          {
+            "kind": "webrtc",
+            "name": "*",
+            "type": "sensor_msgs/msg/CompressedImage"
+          }
+        ]
+      },
+      "path": "modules/addons/webrtc"
     },
     {
       "id": "inmoov_i2_urdf",
@@ -923,6 +1028,7 @@
         "core",
         "gazebo",
         "hardware",
+        "mujoco",
         "cli",
         "navigation",
         "oak_camera",
@@ -931,6 +1037,12 @@
         "video_stream"
       ]
     }
+  ],
+  "base_features": [
+    "build",
+    "panel",
+    "dev",
+    "launcher"
   ],
   "profiles": {
     "minimal": [
@@ -977,7 +1089,9 @@
       "emulator",
       "gazebo",
       "hardware",
+      "mujoco",
       "cli",
+      "dataset_recorder",
       "device_camera",
       "navigation",
       "oak_camera",
@@ -990,6 +1104,7 @@
       "teleop_hand",
       "teleop_leader",
       "video_stream",
+      "webrtc",
       "inmoov_i2_urdf",
       "inmoov_urdf",
       "robocar_urdf",

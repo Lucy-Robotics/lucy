@@ -45,6 +45,37 @@ def test_the_smallest_environment_that_holds_the_selection(modules, env):
     assert ms.environment(modules, CAT) == env
 
 
+TIERS = {
+    "modules": [
+        {"id": "core", "requires": [], "packages": [], "pixi_feature": True},
+        {"id": "hardware", "requires": ["core"], "packages": [], "pixi_feature": True},
+        {"id": "ros_gui", "requires": ["core"], "packages": [], "pixi_feature": True},
+        {"id": "gazebo", "requires": ["core"], "packages": [], "pixi_feature": True},
+    ],
+    "environments": [
+        {"name": "minimal", "features": ["core"]},
+        {"name": "default", "features": ["core", "hardware"]},
+        {"name": "full", "features": ["core", "gazebo", "hardware", "ros_gui"]},
+    ],
+    "base_features": ["build", "panel"],
+}
+
+
+@pytest.mark.parametrize("modules, env", [
+    (["core"], "minimal"),
+    (["core", "hardware"], "default"),
+    (["core", "hardware", "ros_gui"], "local"),
+    (["core", "ros_gui"], "local"),
+    (["core", "hardware", "ros_gui", "gazebo"], "full"),
+])
+def test_an_addon_outside_default_gets_a_local_environment_not_full(modules, env):
+    assert ms.environment(modules, TIERS) == env
+
+
+def test_the_local_environment_is_minimal_plus_the_selection_in_full_order_then_the_base_features():
+    assert ms.local_features(["core", "ros_gui", "hardware"], TIERS) == ["core", "hardware", "ros_gui", "build", "panel"]
+
+
 def test_no_saved_selection_means_every_module_and_a_saved_one_is_kept(tmp_path):
     assert ms.selected(tmp_path, CAT) == ms.module_ids(CAT)
     ms.save(tmp_path, ["teleop_hand", "core"], CAT)
@@ -98,8 +129,10 @@ def test_the_tracked_catalog_resolves():
     assert ms.environment(ms.resolve([], cat), cat) == "minimal"
     assert ms.environment(ms.module_ids(cat), cat) == "full"
     assert ms.environment(ms.resolve(["hardware"], cat), cat) == "default"
+    assert ms.environment(ms.resolve(["hardware", "ros_gui"], cat), cat) == "local"
+    assert "gazebo" not in ms.local_features(ms.resolve(["hardware", "ros_gui"], cat), cat)
     envs = {name: ms.environment(ms.resolve(ms.profile(name, cat), cat), cat) for name in cat["profiles"]}
-    assert envs == {"minimal": "minimal", "default": "default", "default_inmoov": "default", "default_car": "full",
+    assert envs == {"minimal": "minimal", "default": "default", "default_inmoov": "default", "default_car": "local",
                     "full": "full"}
 
 

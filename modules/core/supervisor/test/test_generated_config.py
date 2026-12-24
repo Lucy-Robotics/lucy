@@ -22,7 +22,8 @@ def _node(tmp_path: Path, config_dir: str, package_root: str = ""):
         "bridge_when_uncalibrated": False,
     }
     return SimpleNamespace(
-        get_parameter=lambda name: SimpleNamespace(value=params[name])
+        get_parameter=lambda name: SimpleNamespace(value=params[name]),
+        _fast=False,
     )
 
 

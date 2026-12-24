@@ -6,12 +6,14 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import signal
 import threading
 import time
 from typing import Optional
 
 from controller_manager_msgs.srv import ListControllers
 from lucy_control_supervisor import state_file
+from lucy_control_supervisor.control_rate import FastService
 from lucy_control_supervisor.health_watch import HealthWatch
 from lucy_control_supervisor.restart_service import RestartService
 from lucy_control_supervisor.run_context import _Ctx
@@ -35,6 +37,7 @@ from rclpy.qos import QoSProfile
 from rclpy.qos import ReliabilityPolicy
 from std_msgs.msg import Bool
 from std_msgs.msg import String
+from std_srvs.srv import SetBool
 from std_srvs.srv import Trigger
 
 
@@ -46,9 +49,11 @@ class ControlSupervisorNode(
     TorqueGate,
     StateReport,
     RestartService,
+    FastService,
     Node,
 ):
     RESTART_SERVICE = "/lucy_control/restart"
+    FAST_SERVICE = "/lucy_control/fast"
     GAZEBO_RUNNING_TOPIC = "/lucy/gazebo_running"
     STATE_TOPIC = "/lucy_control/state"
     # Latched by lucy_client_registry. Non-empty means Control Robot is ON.
@@ -82,6 +87,7 @@ class ControlSupervisorNode(
         self.ready_file = state_file.control_ready_file()
         self._runner = runner or StackRunner(self.get_logger(), graph=self)
         self._run = _Run()
+        self._fast = False
         self._ctx: Optional[_Ctx] = None
         self._executor = ThreadPoolExecutor(
             max_workers=1, thread_name_prefix="supervisor-worker"
@@ -116,6 +122,12 @@ class ControlSupervisorNode(
             Trigger,
             self.RESTART_SERVICE,
             self._on_restart,
+            callback_group=self._service_group,
+        )
+        self.create_service(
+            SetBool,
+            self.FAST_SERVICE,
+            self._on_fast,
             callback_group=self._service_group,
         )
         # Latched publisher so any late subscriber (e.g. the LCP after the web bridge reconnects)
@@ -179,6 +191,9 @@ def main() -> None:
     except KeyboardInterrupt:
         pass
     finally:
+        # A terminal's Ctrl-C also comes back through ros2 launch: the second one must not
+        # leave a bridge running, with torque on the robot.
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
         node._terminate_children()
         node.cleanup_files()
         executor.shutdown()

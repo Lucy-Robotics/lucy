@@ -17,9 +17,9 @@
 //! - copies each command under the `command_seq` seqlock and hands over only a copy that
 //!   no write overlapped.
 //!
-//! Rearm latch: `read()` and `write()` both bump `command_seq`, and `read()` leaves the
-//! payload untouched. So once the controller runs again, the payload written before the
-//! outage (or found at attach) is handed over again. From attach, silence or detach on,
+//! Rearm latch: any bump of `command_seq` hands the payload over again, and one can come
+//! without a new payload. So a payload written before the outage (or found at attach)
+//! must never bring torque back. From attach, silence or detach on,
 //! every command goes out with torque off until one has torque off on every joint; only
 //! then is a torque request honored again.
 
@@ -34,7 +34,7 @@ use firmware_core::robot::Robot;
 
 use crate::shm::{Shm, ShmLink};
 
-/// lucy_ros2_control_hardware bumps `command_seq` in `read()` and `write()`, each control cycle
+/// lucy_ros2_control_hardware bumps `command_seq` in `write()`, each control cycle
 /// (100 Hz on the SO-ARM101): it must run above 1 Hz. Well below the 2 s restart delay
 /// of hardware.control@, so a restarted controller finds the segment silent.
 pub const CONTROLLER_TIMEOUT: Duration = Duration::from_millis(1000);
@@ -51,8 +51,10 @@ const RELEASE_SILENT: bool = cfg!(windows);
 /// controller then counts as silent.
 const READ_ATTEMPTS: usize = 3;
 
+const COMMAND_POLL: Duration = Duration::from_micros(250);
+
 /// Follows the controller through `command_seq`, which lucy_ros2_control_hardware bumps before
-/// and after each `read()` and `write()` (odd while one is in progress).
+/// and after each `write()` (odd while one is in progress).
 #[derive(Debug)]
 pub struct CommandWatch {
     last_seq: u64,
@@ -266,6 +268,24 @@ impl BridgeLink {
         event
     }
 
+    /// Waits until the writing controller publishes a whole new command. False at
+    /// `deadline`, and at once while detached or silent: only [`BridgeLink::step`] sees
+    /// a controller come back.
+    pub fn wait_for_command(&self, deadline: Instant) -> bool {
+        let Some(at) = self.attached.as_ref().filter(|at| !at.watch.silent()) else {
+            return false;
+        };
+        loop {
+            if at.watch.is_new(command_seq(&at.shm)) {
+                return true;
+            }
+            if Instant::now() >= deadline {
+                return false;
+            }
+            std::thread::sleep(COMMAND_POLL);
+        }
+    }
+
     /// The segment while its controller writes: the bridge beats and publishes states
     /// on it. `None` while detached or silent.
     pub fn serving(&mut self) -> Option<&mut Shm> {
@@ -303,7 +323,7 @@ impl BridgeLink {
     /// The rearm latch holds: torque goes out off until a torque-off command. Report
     /// `link_state = Disconnected` meanwhile, so the controller sees the link down,
     /// writes torque off (which clears the latch) and requires its own rearm. A stall
-    /// that ends with `write()` instead of `read()` would otherwise go unnoticed by it.
+    /// that ends with `write()` would otherwise go unnoticed by it.
     pub fn rearm_pending(&self) -> bool {
         self.rearm
     }
@@ -470,8 +490,7 @@ mod tests {
             }
         }
 
-        /// What one SharedMemoryChannel::Access does around the payload: lucy_system.cpp
-        /// read() takes one without writing commands, write() writes them inside one.
+        /// What one SharedMemoryChannel::Access does when it leaves the payload untouched.
         fn access(controller: &Controller) {
             controller
                 .header()
@@ -530,6 +549,30 @@ mod tests {
                 now += Duration::from_millis(10);
             }
             events
+        }
+
+        #[test]
+        fn waiting_ends_with_a_whole_new_command_and_gives_up_at_the_deadline() {
+            let dir = Dir::new("wait");
+            let t0 = Instant::now();
+            let segment = dir.create();
+            let mut link = dir.link(t0);
+            let late = || Instant::now() + Duration::from_secs(5);
+            assert!(!link.wait_for_command(late()), "detached");
+            step(&mut link, t0, &mut Vec::new());
+            assert!(!link.wait_for_command(late()), "silent");
+            assert!(t0.elapsed() < Duration::from_secs(5), "neither waits");
+
+            write(&segment, 0.0);
+            step(&mut link, at(t0, 10), &mut Vec::new());
+            let deadline = Instant::now() + Duration::from_millis(2);
+            assert!(!link.wait_for_command(deadline), "already handed over");
+            assert!(Instant::now() >= deadline);
+
+            segment.header().command_seq.fetch_add(1, Ordering::SeqCst);
+            assert!(!link.wait_for_command(Instant::now()), "being written");
+            segment.header().command_seq.fetch_add(1, Ordering::SeqCst);
+            assert!(link.wait_for_command(Instant::now()));
         }
 
         #[test]
@@ -795,7 +838,7 @@ mod tests {
             assert_eq!(segment.header().link_state(), LinkState::Connected);
         }
 
-        /// lucy_system.cpp read() bumps command_seq by 2 without touching the payload.
+        /// An Access can bump command_seq by 2 without touching the payload.
         /// After a stall the pre-stall command (torque on) is handed over again; the
         /// latch keeps its torque off until the controller sends torque off.
         #[test]
@@ -820,7 +863,7 @@ mod tests {
             assert_eq!(segment.header().link_state(), LinkState::Disconnected);
             let count = applied.len();
 
-            // It runs again: read() bumps only, the payload still has torque on.
+            // It runs again: a bump only, the payload still has torque on.
             access(&segment);
             assert_eq!(
                 step(&mut link, at(t0, 1110), &mut applied),

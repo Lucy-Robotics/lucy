@@ -1,0 +1,41 @@
+# The recorder's own environment: LeRobot brings PyTorch (2 GB), which no other part of Lucy needs.
+[workspace]
+name = "dataset-recorder"
+channels = ["https://prefix.dev/conda-forge"]
+platforms = [
+  "linux-64",
+  "linux-aarch64",
+  { name = "osx-arm64-macos-14-0", subdir = "osx-arm64", macos = "14.0" },
+  { name = "osx-64-macos-14-0", subdir = "osx-64", macos = "14.0" },
+  "win-64",
+]
+requires-pixi = ">=0.85.0"
+
+[dependencies]
+lerobot = "==0.7.0"
+# lerobot[dataset] on PyPI: the conda package does not carry the limits LeRobot sets on these.
+av = ">=15,<16"
+datasets = ">=4.8,<6"
+pandas = ">=2,<3"
+pyarrow = ">=21,<30"
+# The CPU build: recording trains nothing.
+pytorch-cpu = "*"
+pyyaml = "*"
+websockets = ">=15"
+pytest = "*"
+
+# Offline, LeRobot can neither upload a dataset nor look one up on the Hugging Face Hub.
+[activation.env]
+HF_HUB_OFFLINE = "1"
+# Errors only, so the recorder's questions stay readable.
+SVT_LOG = "1"
+
+[target.unix.activation.env]
+PYTHONPATH = "$PIXI_PROJECT_ROOT:$PIXI_PROJECT_ROOT/../../../core/calibration:$PIXI_PROJECT_ROOT/../../../core/config_generator:$PIXI_PROJECT_ROOT/../../../core/config_store"
+
+[target.win-64.activation.env]
+PYTHONPATH = "%PIXI_PROJECT_ROOT%;%PIXI_PROJECT_ROOT%/../../../core/calibration;%PIXI_PROJECT_ROOT%/../../../core/config_generator;%PIXI_PROJECT_ROOT%/../../../core/config_store"
+
+[tasks]
+record = "python -m dataset_recorder"
+test = "pytest tests"

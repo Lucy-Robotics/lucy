@@ -73,6 +73,7 @@ class Host(
         self._executor = InlineExecutor()
         self._list_client = None
         self._run = _Run(cfg=cfg)
+        self._fast = False
         self._ctx = None
         self._loaded = (cfg, list(missing))
         self._active_waiter = self._pending_waiter = None

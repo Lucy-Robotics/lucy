@@ -94,17 +94,12 @@ hardware_interface::CallbackReturn LucySystemHardware::init_joint_limits()
 {
   joint_min_rad_.assign(info_.joints.size(), -std::numeric_limits<double>::infinity());
   joint_max_rad_.assign(info_.joints.size(), std::numeric_limits<double>::infinity());
-  joint_max_velocity_.assign(info_.joints.size(), std::numeric_limits<double>::quiet_NaN());
 
   for (std::size_t i = 0; i < info_.joints.size(); ++i) {
     try {
       const JointLimits limits = parse_joint_limits(info_.joints[i]);
       joint_min_rad_[i] = limits.min_rad;
       joint_max_rad_[i] = limits.max_rad;
-      const auto urdf = info_.limits.find(info_.joints[i].name);
-      if (urdf != info_.limits.end() && urdf->second.has_velocity_limits) {
-        joint_max_velocity_[i] = urdf->second.max_velocity;
-      }
     } catch (const std::exception & e) {
       RCLCPP_FATAL(
         get_logger(),
@@ -342,17 +337,17 @@ hardware_interface::return_type LucySystemHardware::read(
     hw_positions_[i] = hw_commands_[i];
   }
 
-  auto access = SharedMemoryChannel::Access(shared_memory_channel_.value());
+  const ActuatorSharedState & state = shared_memory_channel_->state();
   for (const auto & m : mappings_) {
     const std::size_t i = m.joint_index;
-    const double servo_rad = (*access).hw_positions()[i];
+    const double servo_rad = state.hw_positions()[i];
     hw_positions_[i] = servo_rad_to_joint_position(
       m, std::isfinite(servo_rad) ? servo_rad : actuator_command_to_servo_rad(m, hw_commands_[i]));
-    hw_temperatures_[i] = (*access).hw_temperatures()[i];
-    hw_efforts_[i] = (*access).hw_efforts()[i];
-    hw_currents_[i] = (*access).hw_currents()[i];
-    hw_loads_[i] = (*access).hw_loads()[i];
-    hw_voltages_[i] = (*access).hw_voltages()[i];
+    hw_temperatures_[i] = state.hw_temperatures()[i];
+    hw_efforts_[i] = state.hw_efforts()[i];
+    hw_currents_[i] = state.hw_currents()[i];
+    hw_loads_[i] = state.hw_loads()[i];
+    hw_voltages_[i] = state.hw_voltages()[i];
   }
 
   return hardware_interface::return_type::OK;
@@ -379,8 +374,7 @@ hardware_interface::return_type lucy_ros2_control_hardware::LucySystemHardware::
     const std::size_t i = m.joint_index;
     (*access).hw_commands()[i] =
       static_cast<float>(actuator_command_to_servo_rad(m, hw_commands_[i]));
-    (*access).hw_velocities()[i] =
-      static_cast<float>(servo_velocity_limit(m, hw_velocities_[i], joint_max_velocity_[i]));
+    (*access).hw_velocities()[i] = static_cast<float>(hw_velocities_[i]);
     (*access).hw_accelerations()[i] = static_cast<float>(hw_accelerations_[i]);
     (*access).hw_torque_enabled()[i] =
       torque_allowed ? static_cast<float>(hw_torque_enabled_[i]) : 0.0f;

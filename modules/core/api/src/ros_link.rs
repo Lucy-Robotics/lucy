@@ -12,8 +12,9 @@ use tokio::time::timeout;
 
 use crate::controllers::{ControllerRoute, LoadedController, routes_from};
 use crate::frame::JointFrame;
+use crate::journal::Caller;
 use crate::mesh::{self, Mesh, MeshError, MeshRequest};
-use crate::robot::{ControlReply, Request, RobotLink};
+use crate::robot::{ControlReply, DelegationRequest, Request, RobotLink};
 use crate::ros_node::NodeHandle;
 use crate::trajectories::{InterfaceClient, Trajectories};
 
@@ -29,6 +30,7 @@ const MESH_UNANSWERED: &str = "/mesh/get did not answer";
 pub struct RosLink {
     pub link: RobotLink,
     pub node: NodeHandle,
+    pub delegations: mpsc::UnboundedReceiver<DelegationRequest>,
 }
 
 pub fn start() -> r2r::Result<RosLink> {
@@ -61,6 +63,7 @@ pub fn start() -> r2r::Result<RosLink> {
     let (routes_tx, routes) = watch::channel(Vec::new());
     tokio::spawn(forward_joint_states(link.clone(), joint_states));
     tokio::spawn(track_active_client(link.clone(), active_client));
+    tokio::spawn(record_control_changes(link.clone()));
     tokio::spawn(send_heartbeats(link.clone(), heartbeat));
     tokio::spawn(handle_requests(
         link.clone(),
@@ -78,7 +81,11 @@ pub fn start() -> r2r::Result<RosLink> {
         routes,
         node.clone(),
     )));
-    Ok(RosLink { link, node })
+    Ok(RosLink {
+        link,
+        node,
+        delegations: requests.delegations,
+    })
 }
 
 async fn publish_socket_count(mut sockets: watch::Receiver<i32>, publisher: Publisher<Int32>) {
@@ -118,6 +125,22 @@ async fn forward_joint_states(link: RobotLink, mut states: impl Stream<Item = Jo
 async fn track_active_client(link: RobotLink, mut active: impl Stream<Item = RosString> + Unpin) {
     while let Some(message) = active.next().await {
         link.active_client.send_replace(message.data);
+    }
+}
+
+async fn record_control_changes(link: RobotLink) {
+    let mut active = link.active_client.subscribe();
+    let mut holder = active.borrow_and_update().clone();
+    while active.changed().await.is_ok() {
+        let client = active.borrow_and_update().clone();
+        if client != holder {
+            let caller = Caller {
+                client: client.clone(),
+                ..Default::default()
+            };
+            link.journal.record(&caller, "in_control", "", "");
+            holder = client;
+        }
     }
 }
 

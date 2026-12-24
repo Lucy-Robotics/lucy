@@ -5,14 +5,16 @@
 
 import { act, renderHook } from './react-harness.ts';
 import { renderScene } from './r3f-harness.ts';
+import { createInvalidateSpy, scene as sceneOf } from './invalidateSpy.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import * as THREE from 'three';
 import { URDFJoint, URDFLink, URDFRobot, URDFVisual } from 'urdf-loader/src/URDFClasses.js';
-import { showDivergentLinks } from '../src/Utils/ghostLinks.ts';
+import { FULL_OPACITY_DIVERGENCE, fadeLinksByDistance } from '../src/Utils/ghostLinks.ts';
 import { RobotGhost } from '../src/Components/RobotGhost.tsx';
 import { useGhostRobot } from '../src/hooks/useGhostRobot.ts';
+import { TARGET_REACHED_TOLERANCE_RAD } from '../src/Utils/robotModel.utils.ts';
 import { jointStateMessageOf, jointPositionsOf } from '../src/Utils/jointStateMessage.ts';
 
 function part() {
@@ -56,12 +58,13 @@ function arm() {
 }
 
 const visualOf = (robot: URDFRobot, linkName: string) => robot.links[linkName].children.find((c) => (c as URDFVisual).isURDFVisual)!;
+const opacityOf = (robot: URDFRobot, linkName: string) => ((visualOf(robot, linkName).children[0] as THREE.Mesh).material as THREE.Material).opacity;
 
 test('only the ghost links away from the real robot are drawn', () => {
     const { robot } = arm();
     const ghost = arm().robot;
     ghost.joints.Elbow.setJointValue(1);
-    showDivergentLinks(ghost, robot);
+    fadeLinksByDistance(ghost, robot, 0.15);
     assert.equal(visualOf(ghost, 'base').visible, false, 'a link where the robot already is stays hidden');
     assert.equal(visualOf(ghost, 'upper_arm').visible, false);
     assert.equal(visualOf(ghost, 'forearm').visible, true, 'the link moved by the target is ghosted');
@@ -71,8 +74,77 @@ test('a ghost link the robot does not have is always drawn', () => {
     const { robot } = arm();
     const ghost = arm().robot;
     delete (robot.links as Record<string, URDFLink>).forearm;
-    showDivergentLinks(ghost, robot);
+    fadeLinksByDistance(ghost, robot, 0.15);
     assert.equal(visualOf(ghost, 'forearm').visible, true);
+});
+
+test('a ghost link fades steadily as the robot closes in and is gone at the tolerance', () => {
+    const { robot } = arm();
+    const ghost = arm().robot;
+    ghost.joints.Elbow.setJointValue(1);
+    const opacityAt = (tolerancesLeft: number) => {
+        robot.joints.Elbow.setJointValue(1 - tolerancesLeft * TARGET_REACHED_TOLERANCE_RAD);
+        robot.updateMatrixWorld(true);
+        fadeLinksByDistance(ghost, robot, 0.15);
+        return opacityOf(ghost, 'forearm');
+    };
+    assert.equal(opacityAt(FULL_OPACITY_DIVERGENCE + 2), 0.15, 'far away it has the full ghost opacity');
+    let previous = opacityAt(FULL_OPACITY_DIVERGENCE);
+    assert.ok(Math.abs(previous - 0.15) < 1e-6);
+    for (let left = FULL_OPACITY_DIVERGENCE - 0.5; left > 1; left -= 0.5) {
+        const opacity = opacityAt(left);
+        assert.ok(opacity < previous, `it keeps fading at ${left} tolerances`);
+        assert.ok(previous - opacity < 0.15 / 10, `no visible step at ${left} tolerances`);
+        previous = opacity;
+    }
+    assert.ok(opacityAt(1) < 1e-6);
+    assert.equal(opacityAt(0.99), 0);
+    assert.equal(visualOf(ghost, 'forearm').visible, false);
+});
+
+test('a ghost whose target ends fades out, hides, and stops asking for frames', async () => {
+    const { robot } = arm();
+    const ghost = arm().robot;
+    const { spy, probe } = createInvalidateSpy();
+    const view = (pose: { Elbow: number } | null) => sceneOf(probe, React.createElement(RobotGhost, { ghost, robot, pose, opacity: 0.15 }));
+    const partlyThere = { Elbow: 5 * TARGET_REACHED_TOLERANCE_RAD };
+    const scene = await renderScene(view(partlyThere));
+    await scene.advanceFrames(30, 0.016);
+    const start = opacityOf(ghost, 'forearm');
+    assert.ok(start > 0 && start < 0.15, 'the link is on the distance slope');
+    const settledCalls = spy.calls;
+    await scene.advanceFrames(10, 0.016);
+    assert.equal(spy.calls, settledCalls, 'a steady ghost asks for no frame');
+
+    await scene.update(view(null));
+    await scene.advanceFrames(1, 5);
+    let previous = opacityOf(ghost, 'forearm');
+    assert.ok(previous > start / 2 && previous < start, 'the first frame after an idle canvas does not end the fade');
+    assert.equal(ghost.joints.Elbow.angle, partlyThere.Elbow, 'the ghost keeps its last pose');
+    for (let i = 0; i < 6; i++) {
+        const calls = spy.calls;
+        await scene.advanceFrames(1, 0.016);
+        const opacity = opacityOf(ghost, 'forearm');
+        assert.ok(opacity < previous && opacity > 0);
+        assert.ok(spy.calls > calls, 'the fade asks for its next frame');
+        previous = opacity;
+    }
+
+    await scene.update(view(partlyThere));
+    await scene.advanceFrames(1, 0.016);
+    const back = opacityOf(ghost, 'forearm');
+    assert.ok(back > previous && back < start, 'a new target brings it back without a jump');
+    await scene.advanceFrames(30, 0.016);
+    assert.equal(opacityOf(ghost, 'forearm'), start);
+
+    await scene.update(view(null));
+    await scene.advanceFrames(30, 0.016);
+    assert.equal(opacityOf(ghost, 'forearm'), 0);
+    assert.equal(ghost.parent!.visible, false);
+    const hiddenCalls = spy.calls;
+    await scene.advanceFrames(10, 0.016);
+    assert.equal(spy.calls, hiddenCalls, 'a hidden ghost asks for no frame');
+    await scene.unmount();
 });
 
 test('the ghost follows the real robot and takes the target only on the targeted joints', async () => {
@@ -80,14 +152,19 @@ test('the ghost follows the real robot and takes the target only on the targeted
     const ghost = arm().robot;
     robot.joints.Shoulder.setJointValue(0.4);
     const h = React.createElement;
-    const scene = await renderScene(h(RobotGhost, { ghost, robot, pose: { Elbow: 1.2 } }));
+    const scene = await renderScene(h(RobotGhost, { ghost, robot, pose: { Elbow: 1.2 }, opacity: 0.15 }));
     await scene.advanceFrames(1, 0.016);
     assert.equal(ghost.joints.Shoulder.angle, 0.4, 'an untargeted joint sits where the robot is');
     assert.equal(ghost.joints.Elbow.angle, 1.2, 'a targeted joint sits at the target');
     assert.equal(visualOf(ghost, 'forearm').visible, true);
     assert.equal(ghost.parent!.visible, true);
+    await scene.advanceFrames(30, 0.016);
+    await scene.update(h(RobotGhost, { ghost, robot, pose: { Elbow: 1.2 }, opacity: 0.5 }));
+    await scene.advanceFrames(1, 0.016);
+    assert.equal(opacityOf(ghost, 'forearm'), 0.5, 'the opacity slider applies live');
 
-    await scene.update(h(RobotGhost, { ghost, robot, pose: null }));
+    await scene.update(h(RobotGhost, { ghost, robot, pose: null, opacity: 0.15 }));
+    await scene.advanceFrames(30, 0.016);
     robot.joints.Shoulder.setJointValue(-0.4);
     await scene.advanceFrames(1, 0.016);
     assert.equal(ghost.parent!.visible, false, 'with no target there is no ghost');
@@ -95,33 +172,47 @@ test('the ghost follows the real robot and takes the target only on the targeted
     await scene.unmount();
 });
 
+test('the ghost jumps to a new target, only its opacity fades', async () => {
+    const { robot } = arm();
+    const ghost = arm().robot;
+    const { probe } = createInvalidateSpy();
+    const view = (elbow: number) => sceneOf(probe, React.createElement(RobotGhost, { ghost, robot, pose: { Elbow: elbow }, opacity: 0.15 }));
+    const scene = await renderScene(view(0.5));
+    await scene.advanceFrames(30, 0.016);
+    await scene.update(view(1));
+    await scene.advanceFrames(1, 0.016);
+    assert.equal(ghost.joints.Elbow.angle, 1);
+    await scene.unmount();
+});
+
 test('the ghost is a see-through copy that cannot be clicked and leaves the robot untouched', async () => {
     const { robot, parts } = arm();
-    const hook = await renderHook(({ color, opacity }) => useGhostRobot(robot, color, opacity), { color: '#f7f1e5', opacity: 0.15 });
+    const hook = await renderHook(({ color }) => useGhostRobot(robot, color), { color: '#f7f1e5' });
     const ghost = hook.result.current!;
     const meshes: THREE.Mesh[] = [];
     ghost.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); });
 
     assert.notEqual(ghost, robot);
     assert.equal(meshes.length, 3, 'overlays hung on links, like effort gauges, are not copied');
-    const material = meshes[0].material as THREE.MeshStandardMaterial;
-    assert.ok(meshes.every((m) => m.material === material), 'one shared ghost material');
-    assert.ok(material.transparent && material.opacity === 0.15 && !material.depthWrite);
-    assert.equal(material.color.getHexString(), 'f7f1e5');
+    const materials = meshes.map((m) => m.material as THREE.MeshStandardMaterial);
+    assert.equal(new Set(materials).size, 3, 'each link fades on its own material');
+    assert.ok(materials.every((m) => m.transparent && !m.depthWrite && m.color.getHexString() === 'f7f1e5'));
     assert.ok(meshes.every((m) => m.renderOrder === 10 && !m.castShadow));
     const hits: THREE.Intersection[] = [];
     meshes[0].raycast(new THREE.Raycaster(), hits);
     assert.equal(hits.length, 0, 'clicks go through the ghost to the robot');
-    assert.ok(parts.base.mesh.material !== material, 'the real robot keeps its own material');
+    assert.ok(!materials.includes(parts.base.mesh.material), 'the real robot keeps its own material');
 
-    await hook.rerender({ color: '#00ff41', opacity: 0.5 });
-    assert.equal(material.color.getHexString(), '00ff41', 'a new theme colour recolours the ghost');
-    assert.equal(material.opacity, 0.5, 'the opacity slider applies live');
+    await hook.rerender({ color: '#00ff41' });
+    assert.ok(materials.every((m) => m.color.getHexString() === '00ff41'), 'a new theme colour recolours the ghost');
+    let disposed = 0;
+    materials.forEach((m) => m.addEventListener('dispose', () => { disposed++; }));
     await hook.unmount();
+    assert.equal(disposed, 3, 'no ghost material is left behind');
 });
 
 test('no robot loaded means no ghost', async () => {
-    const hook = await renderHook(() => useGhostRobot(null, '#ffffff', 0.15), {});
+    const hook = await renderHook(() => useGhostRobot(null, '#ffffff'), {});
     assert.equal(hook.result.current, null);
     await hook.unmount();
 });

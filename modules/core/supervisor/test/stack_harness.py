@@ -26,6 +26,9 @@ class FakePopen:
         self.events.append(("terminate", self.cmd[0]))
         self.code = 0
 
+    def send_signal(self, _sig):
+        self.terminate()
+
     def kill(self):
         self.code = -9
 

@@ -68,7 +68,7 @@ def test_shell_repo_roots_hold_pixi_toml(script, var):
     text = script.read_text(encoding="utf-8")
     line = next(l for l in text.splitlines() if l.startswith(f"{var}="))
     line = line.replace("${BASH_SOURCE[0]}", str(script))
-    out = subprocess.run(["bash", "-c", f'SCRIPT_DIR="{script.parent}"; {line}; printf %s "${var}"'],
+    out = subprocess.run(["bash", "-c", f'SCRIPT_DIR="{script.parent}"\n{line}\nprintf %s "${var}"'],
                          capture_output=True, text=True, check=True).stdout
     assert (Path(out) / "pixi.toml").is_file(), f"{script.name} {var} = {out}"
 

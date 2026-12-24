@@ -4,6 +4,7 @@
  */
 
 import type { JointControlState, JointConfiguration } from '@panel/Constants/robotTypes.ts';
+import { isPoseOfRobot, usesAnyPose } from './poseRobot.ts';
 
 export class PoseInUseError extends Error {
   constructor(public animationNames: string[]) {
@@ -19,6 +20,7 @@ export interface SavedPose {
   date?: string;
   joints: Record<string, number>; // joint name -> value mapping
   unit?: 'joint';
+  robot?: string; // robot package, e.g. so_arm101_urdf
 }
 
 export interface SavedAnimation {
@@ -32,7 +34,7 @@ export interface SavedAnimation {
 }
 
 export interface StorageService {
-  savePose(name: string, joints: JointControlState[]): Promise<SavedPose>;
+  savePose(name: string, joints: JointControlState[], robot: string): Promise<SavedPose>;
   loadPoses(): Promise<SavedPose[]>;
   renamePose(id: string, name: string): Promise<SavedPose>;
   deletePose(id: string, force?: boolean): Promise<void>;
@@ -83,7 +85,11 @@ class LocalStorageService implements StorageService {
     }
   }
 
-  async savePose(name: string, joints: JointControlState[]): Promise<SavedPose> {
+  private posesOfSameRobot(poses: SavedPose[], pose: SavedPose | undefined): SavedPose[] {
+    return pose ? poses.filter(other => isPoseOfRobot(other, pose.robot, Object.keys(pose.joints))) : [];
+  }
+
+  async savePose(name: string, joints: JointControlState[], robot: string): Promise<SavedPose> {
     const existingPoses = this.loadPosesFromStorage();
 
     // Convert joints array to object for more efficient storage
@@ -99,10 +105,11 @@ class LocalStorageService implements StorageService {
       date: new Date().toISOString(),
       joints: jointValues,
       unit: 'joint',
+      robot,
     };
 
     // Check for duplicate names and add counter if needed
-    const existingNames = existingPoses.map(p => p.name);
+    const existingNames = this.posesOfSameRobot(existingPoses, newPose).map(p => p.name);
     let finalName = newPose.name;
     let counter = 1;
     while (existingNames.includes(finalName)) {
@@ -135,7 +142,7 @@ class LocalStorageService implements StorageService {
       throw new Error('Pose name cannot be empty');
     }
 
-    const existingNames = poses
+    const existingNames = this.posesOfSameRobot(poses, poses[poseIndex])
       .filter(pose => pose.id !== id)
       .map(pose => pose.name);
     let finalName = trimmedName;
@@ -256,7 +263,9 @@ class LocalStorageService implements StorageService {
       loopCount: animationData.loopCount ?? 0,
     };
 
-    const existingNames = animations.map(a => a.name);
+    const poses = this.loadPosesFromStorage();
+    const robotPoses = this.posesOfSameRobot(poses, poses.find(pose => newAnimation.poseIds.includes(pose.id)));
+    const existingNames = animations.filter(a => usesAnyPose(a, robotPoses)).map(a => a.name);
     let finalName = newAnimation.name;
     let counter = 1;
     while (existingNames.includes(finalName)) {
