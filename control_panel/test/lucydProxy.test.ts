@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { guardLucydRelay, isLoopbackAddress, lucydWsTarget } from '../vite.config.ts';
+import { guardLucydRelay, isLoopbackAddress, lucydWsTarget, robotApiTarget } from '../vite.config.ts';
 
 const throwingReader = () => { throw new Error('ENOENT'); };
 
@@ -14,6 +14,16 @@ test('the lucyd proxy target falls back to PORT_LUCYD then to 7421', () => {
   assert.equal(lucydWsTarget({ PORT_LUCYD: '9999' }, throwingReader), 'ws://127.0.0.1:9999');
   assert.equal(lucydWsTarget({}, throwingReader), 'ws://127.0.0.1:7421');
   assert.equal(lucydWsTarget({}, () => '  \n'), 'ws://127.0.0.1:7421');
+});
+
+test('the api proxy follows the robot lucyd runs, else the default port', () => {
+  const running = JSON.stringify([
+    { instance: 'arm', units: [], port_of: { 'core.zenohd@arm': 21000, 'core.api@arm': 21001 } },
+  ]);
+  assert.equal(robotApiTarget('9180', () => running).port, '21001');
+  assert.equal(robotApiTarget('9180', () => '[]').port, '9180');
+  assert.equal(robotApiTarget('9180', () => '{').port, '9180');
+  assert.equal(robotApiTarget('9180', throwingReader).port, '9180');
 });
 
 test('the dev server proxies ^/lucyd as a websocket and strips the prefix', async () => {

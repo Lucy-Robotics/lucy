@@ -22,7 +22,7 @@ From the repo root:
 
 The yarn scripts also run from `control_panel/` through Pixi: `pixi run yarn build` (tsc + Vite), `pixi run yarn quickbuild` (Vite only), `pixi run yarn lint`, `pixi run yarn test`.
 
-The app listens on `VITE_PORT` (default 4004). Vite proxies `/api` to lucy_api on `127.0.0.1:9180` (`PORT_API`); the panel dials `/api/ros`. It also proxies `/lucyd` to the local lucyd WebSocket, only for loopback clients: the dev server listens on the LAN and lucyd can start and stop hardware units, so open the panel on `localhost` to use the `/lucyd` relay (a LAN browser is refused). `/api` is not guarded this way.
+The app listens on `VITE_PORT` (default 4004). Vite proxies `/api` to the lucy_api of the robot lucyd runs, else to `127.0.0.1:9180` (`PORT_API`); the panel dials `/api/ros`. It also proxies `/lucyd` to the local lucyd WebSocket, only for loopback clients: the dev server listens on the LAN and lucyd can start and stop hardware units, so open the panel on `localhost` to use the `/lucyd` relay (a LAN browser is refused). `/api` is not guarded this way.
 
 ### HTTPS (self-signed certificates)
 

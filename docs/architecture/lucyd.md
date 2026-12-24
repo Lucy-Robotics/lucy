@@ -197,7 +197,8 @@ and refuses to start when another lucyd answers on the TCP address.
   panel's dev server listens on the LAN (Vite `host: true`), so its `/lucyd` relay refuses peers
   that are not on loopback (403 for HTTP, destroyed socket for an upgrade): open the panel on
   `localhost` to use it. There is no opt-out; a LAN browser would be refused by lucyd's Origin
-  check anyway. A reverse proxy on the same host connects from loopback and so bypasses this
+  check anyway. A phone still controls the robot already running: `^/api/` follows the API port of
+  the first instance in `.lucy/run/instances.json`. It cannot start or stop one. A reverse proxy on the same host connects from loopback and so bypasses this
   guard: anyone who can reach it can start/stop units. Known gap: `^/api/` and
   `^/api-port/*` (lucy_api) are still reachable from the LAN with no loopback guard.
 

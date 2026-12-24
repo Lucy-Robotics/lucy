@@ -77,6 +77,28 @@ export function lucydWsTarget(
   return `ws://127.0.0.1:${port}`;
 }
 
+const LUCYD_INSTANCES = fileURLToPath(new URL("../.lucy/run/instances.json", import.meta.url));
+
+/**
+ * Target of the ^/api proxy: the lucy_api of the first robot lucyd runs, else PORT_API.
+ * A phone cannot ask lucyd (loopback only), so this is how it reaches the robot.
+ */
+export function robotApiTarget(
+  defaultPort: string,
+  readFile: (path: string) => string = (path) => fs.readFileSync(path, "utf8"),
+): URL {
+  let port: number | undefined;
+  try {
+    const instances = JSON.parse(readFile(LUCYD_INSTANCES)) as { port_of?: Record<string, number> }[];
+    port = instances
+      .flatMap(({ port_of }) => Object.entries(port_of ?? {}))
+      .find(([unit]) => unit.startsWith("core.api@"))?.[1];
+  } catch {
+    // No lucyd, or an unreadable snapshot: the default port.
+  }
+  return new URL(`http://127.0.0.1:${port ?? defaultPort}`);
+}
+
 /** True for 127.0.0.0/8, ::1 and ::ffff:127.x.x.x (an IPv4 loopback seen on a dual-stack socket). */
 export function isLoopbackAddress(address: string | undefined): boolean {
   if (!address) return false;
@@ -229,7 +251,10 @@ export default defineConfig(({ mode }) => {
         // proxy is plain http-proxy, which has no `router` to pick the target per request.
         ...instanceProxies(),
         "^/api/": {
-          target: `http://127.0.0.1:${apiPort}`,
+          // Read at each request: robots start and stop while the panel runs.
+          get target() {
+            return robotApiTarget(apiPort);
+          },
           ws: true,
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/api/, ""),
