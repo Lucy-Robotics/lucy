@@ -10,8 +10,11 @@ import pytest
 
 # bridge_exec imports lucy_config_generator: take it from the source tree so the test
 # runs without a colcon install, as workspace-test does.
-sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "core" / "config_generator"))
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+SOURCES = [
+    str(Path(__file__).resolve().parents[1]),
+    str(Path(__file__).resolve().parents[4] / "core" / "config_generator"),
+]
+sys.path[:0] = SOURCES
 
 import bridge_exec  # noqa: E402
 
@@ -80,7 +83,7 @@ sys.exit(7)
 
 def test_a_stop_lets_the_bridge_release_the_torque_before_the_unit_exits():
     code = (
-        f"import sys; sys.path[:0] = {sys.path[:2]!r}; import bridge_exec; "
+        f"import sys; sys.path[:0] = {SOURCES!r}; import bridge_exec; "
         f"sys.exit(bridge_exec.run_bridge([sys.executable, '-c', {BRIDGE!r}]))"
     )
     windows = os.name == "nt"
