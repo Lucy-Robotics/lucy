@@ -26,6 +26,7 @@ packages=(
   "navigation modules/addons/navigation/ros lucy_navigation"
   "oak_camera modules/addons/oak_camera/ros scripts"
   "device_camera modules/addons/device_camera/ros launch"
+  "unitree_g1_urdf modules/robots/unitree_g1_urdf launch"
 )
 
 reports="$ROOT/build/coverage_reports"
