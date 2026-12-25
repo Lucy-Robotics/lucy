@@ -194,7 +194,7 @@ def test_an_interactive_task_runs_alone():
 HISTORICAL_ORDER = [
     "require_disk_space", "require_real_python", "ensure_pixi", "ensure_tmux", "ensure_egl_driver",
     "ensure_msvc", "require_prerequisites", "pixi_install", "ensure_macos_linker",
-    "setup_firmware_toolchain", "pixi ros-build", "pixi panel-install", "pixi panel-build",
+    "setup_firmware_toolchain", "pixi ros-build", "pixi lucyd-build", "pixi panel-install", "pixi panel-build",
     "build_local_realsense_optional", "warm_up_macos_first_launch", "install_lucy_command",
     "install_completions",
 ]

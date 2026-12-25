@@ -71,6 +71,7 @@ pub struct Launch {
     pub open: Option<Page>,
     pub open_panel_at_launch: bool,
     pub panel_url: Option<String>,
+    pub panel_network_urls: Vec<String>,
     feedback: Option<(Page, bool, Instant)>,
     height: Option<u16>,
     pub last: Option<LastRobot>,
@@ -166,9 +167,15 @@ impl App {
         }
     }
 
+    fn shown_sections(&self) -> impl Iterator<Item = Section> + '_ {
+        Section::ALL.into_iter().filter(|section| {
+            *section != Section::Tools || !self.launch_units(Section::Tools).is_empty()
+        })
+    }
+
     pub fn launch_rows(&self) -> Vec<Row<'_>> {
         let mut rows = vec![];
-        for section in Section::ALL {
+        for section in self.shown_sections() {
             rows.push(Row::Section(section));
             if !self.launch.folded.contains(&section) {
                 rows.extend(self.section_items(section));

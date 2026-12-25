@@ -151,10 +151,13 @@ start_panel() {
 }
 
 prepare_tui() {
-  local port
+  local port scheme ip
   port="$(vite_listen_port_from_envfile || echo 4004)"
-  LUCY_PANEL_URL="$(vite_scheme_from_envfile)://localhost:${port}"
-  export LUCY_PANEL_URL
+  scheme="$(vite_scheme_from_envfile)"
+  export LUCY_PANEL_URL="${scheme}://localhost:${port}" LUCY_PANEL_NETWORK_URLS=""
+  for ip in $(python3 "$SCRIPT_DIR/launcher/network_ips.py" 2>/dev/null); do
+    LUCY_PANEL_NETWORK_URLS+="${scheme}://${ip}:${port} "
+  done
   if host_port_in_use "$port"; then
     export LUCY_NO_OPEN=1
   fi

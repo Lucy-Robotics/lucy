@@ -195,6 +195,8 @@ fn choice_row(app: &App, row: &Row, line: &mut Writer) {
     }
     let is_panel = matches!(row, Row::Unit(unit) if unit.name == PANEL_UNIT);
     if is_panel && status == Some(Status::Running) {
-        line.push(&format!(" ({})", app.page_url(Page::Panel)), CYAN);
+        let mut urls = vec![app.page_url(Page::Panel)];
+        urls.extend(app.launch.panel_network_urls.iter().map(String::as_str));
+        line.push(&format!(" ({})", urls.join("  ")), CYAN);
     }
 }

@@ -192,10 +192,10 @@ def test_estimate_steps_follows_the_flags(monkeypatch):
     for flag in ("LUCY_BUILD_REALSENSE", "LUCY_SKIP_WARM_UP", "LUCY_SKIP_FIRMWARE_SETUP"):
         monkeypatch.delenv(flag, raising=False)
     assert install.estimate_steps("install", True, False, ["core"]) == 2
-    assert install.estimate_steps("install", False, True, ["core"]) == 5
-    assert install.estimate_steps("install", False, False, ["core", "hardware"]) == 6
-    assert install.estimate_steps("repair", False, False, ["core"]) == 8
-    assert install.estimate_steps("build-only", False, False, ["core"]) == 4
+    assert install.estimate_steps("install", False, True, ["core"]) == 6
+    assert install.estimate_steps("install", False, False, ["core", "hardware"]) == 7
+    assert install.estimate_steps("repair", False, False, ["core"]) == 9
+    assert install.estimate_steps("build-only", False, False, ["core"]) == 5
 
 
 def test_estimate_steps_counts_the_steps_that_open_only_on_some_setups(monkeypatch):
@@ -203,14 +203,14 @@ def test_estimate_steps_counts_the_steps_that_open_only_on_some_setups(monkeypat
         monkeypatch.delenv(flag, raising=False)
     modules = ["core", "hardware"]
     monkeypatch.setattr(install.sys, "platform", "darwin")
-    assert install.estimate_steps("install", False, False, modules) == 7
+    assert install.estimate_steps("install", False, False, modules) == 8
     monkeypatch.setenv("LUCY_SKIP_WARM_UP", "1")
-    assert install.estimate_steps("install", False, False, modules) == 6
+    assert install.estimate_steps("install", False, False, modules) == 7
     monkeypatch.setattr(install.sys, "platform", "linux")
     monkeypatch.setenv("LUCY_BUILD_REALSENSE", "1")
-    assert install.estimate_steps("install", False, False, modules) == 7
+    assert install.estimate_steps("install", False, False, modules) == 8
     monkeypatch.setenv("LUCY_SKIP_FIRMWARE_SETUP", "1")
-    assert install.estimate_steps("install", False, False, modules) == 6
+    assert install.estimate_steps("install", False, False, modules) == 7
 
 
 def fake_flow(seen):

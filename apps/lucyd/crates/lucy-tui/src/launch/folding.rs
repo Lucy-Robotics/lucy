@@ -2,12 +2,12 @@ use super::*;
 
 impl App {
     pub(super) fn rows_needed(&self, folded: &BTreeSet<Section>) -> usize {
-        let items: usize = Section::ALL
-            .into_iter()
+        let items: usize = self
+            .shown_sections()
             .filter(|section| !folded.contains(section))
             .map(|section| self.section_items(section).len())
             .sum();
-        2 * Section::ALL.len() + items + 1
+        2 * self.shown_sections().count() + items + 1
     }
 
     pub fn min_height(&self) -> usize {
