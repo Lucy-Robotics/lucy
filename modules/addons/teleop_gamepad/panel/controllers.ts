@@ -14,25 +14,24 @@ export interface ControllerProfile {
     glyphs: Record<number, string>;
 }
 
-const STICK_AXES = ['Left stick X', 'Left stick Y'];
-const DPAD_AXES = ['D-pad X', 'D-pad Y'];
+const STICK_AXES = ['Left stick X', 'Left stick Y', 'Right stick X', 'Right stick Y'];
+const DPAD = ['D-pad up', 'D-pad down', 'D-pad left', 'D-pad right'];
 
-// Indices of joy_node on Linux: xpad for Xbox pads and the F710 in X mode, hid-playstation for DualShock and DualSense.
+// The order of game_controller_node, the same for every gamepad: only the names change.
 export const CONTROLLERS: ControllerProfile[] = [
     {
         id: 'xbox',
         name: 'Xbox, Logitech F710 (X mode)',
-        buttons: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'Back', 'Start', 'Guide', 'Left stick press', 'Right stick press'],
-        axes: [...STICK_AXES, 'LT', 'Right stick X', 'Right stick Y', 'RT', ...DPAD_AXES],
+        buttons: ['A', 'B', 'X', 'Y', 'Back', 'Guide', 'Start', 'Left stick press', 'Right stick press', 'LB', 'RB', ...DPAD],
+        axes: [...STICK_AXES, 'LT', 'RT'],
         glyphs: {},
     },
     {
         id: 'playstation',
         name: 'PlayStation (DualShock, DualSense)',
-        buttons: ['Cross', 'Circle', 'Triangle', 'Square', 'L1', 'R1', 'L2', 'R2', 'Share', 'Options', 'PS',
-            'L3', 'R3'],
-        axes: [...STICK_AXES, 'L2', 'Right stick X', 'Right stick Y', 'R2', ...DPAD_AXES],
-        glyphs: { 0: '×', 1: '○', 2: '△', 3: '□' },
+        buttons: ['Cross', 'Circle', 'Square', 'Triangle', 'Share', 'PS', 'Options', 'L3', 'R3', 'L1', 'R1', ...DPAD],
+        axes: [...STICK_AXES, 'L2', 'R2'],
+        glyphs: { 0: '×', 1: '○', 2: '□', 3: '△' },
     },
     { id: 'generic', name: 'Other gamepad', buttons: [], axes: [], glyphs: {} },
 ];

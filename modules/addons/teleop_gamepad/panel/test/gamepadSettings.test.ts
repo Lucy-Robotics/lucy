@@ -4,8 +4,10 @@ import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
-import { MODULE_PAGES } from '@panel/features/panelModules.ts';
-import GamepadPage from '../GamepadPage.tsx';
+import type { ControlPage } from '@panel/features/panelModules.ts';
+import gamepad from '../index.tsx';
+import { controllerProfile } from '../controllers.ts';
+import { inputHint } from '../inputHint.ts';
 import { bindAxis, bindButton, capturedInput, unbindButton, type Controls } from '../bindings.ts';
 
 const STATUS_TOPIC = '/lucy/teleop_gamepad/status';
@@ -22,15 +24,24 @@ const CONTROLS: Controls = {
     navigation_toggle: null,
 };
 const STATUS = { enabled: false, max_speed: 1, speed_scale: 1, deadman: false, controller: 'xbox', controls: CONTROLS };
-const REST = { axes: [0, 0, 1, 0, 0, 1, 0, 0], buttons: Array(11).fill(0) };
+const REST = { axes: Array(6).fill(0), buttons: Array(15).fill(0) };
 const pressing = (...indices: number[]) => ({ ...REST, buttons: REST.buttons.map((_, i) => (indices.includes(i) ? 1 : 0)) });
+
+function RailAndWindow() {
+    const { railItem, window: settings } = gamepad.useWindow({} as ControlPage);
+    return React.createElement(React.Fragment, null, React.createElement('button', {
+        'data-rail': true, disabled: railItem.disabled, onClick: railItem.onClick,
+    }), settings);
+}
 
 async function renderPage(t: TestContext) {
     t.mock.timers.enable({ apis: ['setTimeout'] });
     const ros = fakeRosConnection();
     await ros.setConnection('connected');
-    const view = await render(React.createElement(GamepadPage));
+    const mounted = await render(React.createElement(RailAndWindow));
     await ros.receive(STATUS_TOPIC, STATUS);
+    await act(async () => mounted.container.querySelector<HTMLButtonElement>('button[data-rail]')!.click());
+    const view = { ...mounted, container: document.querySelector<HTMLElement>('.lucy-movable-modal')! };
     const press = (joy: typeof REST) => ros.receiveMessage('/joy', joy);
     await press(REST);
     const unplug = () => act(async () => t.mock.timers.tick(1000));
@@ -49,8 +60,24 @@ async function renderPage(t: TestContext) {
     return { ros, view, row, binding, click, clickText, press, unplug, done };
 }
 
-test('the gamepad addon adds its page to the navigation', () => {
-    assert.equal(MODULE_PAGES.find(({ path }) => path === '/gamepad')?.label, 'GAMEPAD');
+test('the rail button waits for the gamepad node', async () => {
+    const ros = fakeRosConnection();
+    await ros.setConnection('connected');
+    const view = await render(React.createElement(RailAndWindow));
+    const button = view.container.querySelector<HTMLButtonElement>('button[data-rail]')!;
+    assert.equal(button.disabled, true);
+    await ros.receive(STATUS_TOPIC, STATUS);
+    assert.equal(button.disabled, false);
+    await view.unmount();
+    await ros.setConnection('disconnected');
+});
+
+test('hovering an input tells the action it is bound to', () => {
+    const xbox = controllerProfile('xbox');
+    assert.equal(inputHint(xbox, CONTROLS, { buttons: [5] }), 'Guide: Deadman');
+    assert.equal(inputHint(xbox, CONTROLS, { buttons: [0] }), 'A: not used');
+    assert.equal(inputHint(xbox, CONTROLS, { axes: [0, 1], buttons: [7] }, 'Left stick'), 'Left stick Y: Throttle');
+    assert.equal(inputHint(xbox, CONTROLS, { buttons: [11, 12, 13, 14] }, 'D-pad'), 'D-pad: not used');
 });
 
 test('rebinding takes the first button pressed', async (t) => {
@@ -58,7 +85,7 @@ test('rebinding takes the first button pressed', async (t) => {
     await page.click('stop', 'Rebind Stop');
     assert.equal(page.binding('stop'), 'Press a button...');
     await page.press(pressing(7, 9));
-    assert.equal(page.binding('stop'), 'Start');
+    assert.equal(page.binding('stop'), 'Left stick press');
     await page.done();
 });
 
@@ -104,21 +131,21 @@ test('the live view subscribes to /joy at 20 Hz at most', async (t) => {
     await page.done();
 });
 
-test('without a gamepad the page only asks for one', async (t) => {
+test('without a gamepad the window only asks for one', async (t) => {
     const page = await renderPage(t);
     const text = () => page.view.container.textContent!;
-    assert.match(text(), /Controller.*Live.*Bindings/);
+    assert.match(text(), /Xbox.*Deadman.*Throttle.*Save/);
     await page.unplug();
     assert.match(text(), /No gamepad on the robot yet/);
-    assert.doesNotMatch(text(), /Controller|Live|Bindings|Editing|reaches the robot/);
+    assert.doesNotMatch(text(), /Xbox|Deadman|Throttle|Save|reaches the robot/);
     await page.press(REST);
-    assert.match(text(), /Bindings/);
+    assert.match(text(), /Deadman/);
     await page.done();
 });
 
 test('a resting trigger is not an axis move, a pushed stick is', () => {
     assert.equal(capturedInput('axis', REST, REST), null);
-    assert.equal(capturedInput('axis', REST, { ...REST, axes: [0, 0, -1, 0.8, 0, 1, 0, 0] }), 2);
+    assert.equal(capturedInput('axis', REST, { ...REST, axes: [0, 0, 0, 0.8, 0, 0] }), 3);
     assert.equal(capturedInput('button', pressing(5), pressing(5)), null);
 });
 

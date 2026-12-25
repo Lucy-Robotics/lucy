@@ -6,6 +6,8 @@ import React from 'react';
 import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
 import type { ControlPage } from '@panel/features/panelModules.ts';
 import { TAKE_CONTROL_TOOLTIP, WheelDrive } from '../WheelDrive.tsx';
+import module from '../index.tsx';
+import { usePauseDrive } from '../settingsOpen.ts';
 import { REST_AFTER_CONTROL_MS, TRIED_LINGER_MS } from '../usePanelDrive.ts';
 
 // jsdom reports a hidden page unless told it is visual.
@@ -56,6 +58,22 @@ test('there is no Drive switch: the robot arms the drive when control is taken',
     await ros.receive('/lucy/teleop_gamepad/status', DRIVING);
     assert.doesNotMatch(view.container.textContent!, /Waiting for the robot to arm the drive/);
     await view.unmount();
+});
+
+test('the card opened after the gamepad window shows the speed without a new status', async () => {
+    const ros = fakeRosConnection();
+    await ros.setConnection('connected');
+    const Window = () => { module.useWindow(page(false)); return null; };
+    const window = await render(React.createElement(Window));
+    await ros.receive('/lucy/teleop_gamepad/status', DRIVING);
+    const card = await render(React.createElement(WheelDrive, { params: {}, page: page(false) }));
+    assert.match(card.container.textContent!, /Max speed 0\.5 m\/s/);
+    await card.unmount();
+    await window.unmount();
+    const later = await render(React.createElement(WheelDrive, { params: {}, page: page(false) }));
+    assert.match(later.container.textContent!, /Max speed -/);
+    await later.unmount();
+    await ros.setConnection('disconnected');
 });
 
 test('without control the card asks to take control and calls no service', async () => {
@@ -212,8 +230,11 @@ test('taking control sends the deadman released for a moment, so the first key p
     await ros.setConnection('disconnected');
 });
 
+/** W3C index of the button that is number 5 of game_controller_node, the deadman here. */
+const GUIDE = 16;
+
 test('a gamepad deadman held while taking control is never reported released', async () => {
-    const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: i === 5, value: i === 5 ? 1 : 0, touched: false }));
+    const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: i === GUIDE, value: i === GUIDE ? 1 : 0, touched: false }));
     const pad = { connected: true, id: 'pad', mapping: 'standard', axes: [0, 0, 0, 0], buttons };
     Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] });
     globalThis.requestAnimationFrame = (frame) => setTimeout(frame, 16) as unknown as number;
@@ -271,4 +292,18 @@ test('the card shows no readout rows, only the gamepad state in its header', asy
     assert.equal(icon.getAttribute('aria-label'), 'No gamepad, press a button to wake it');
     await view.unmount();
     await ros.setConnection('disconnected');
+});
+
+test('opening the gamepad settings stops the car and keeps the keys from driving it', async () => {
+    const { view, joys } = await keyboardDriving();
+    assert.equal(joys().at(-1)!.buttons[CONTROLS.deadman], 1);
+    const Settings = () => { usePauseDrive(true); return null; };
+    const settings = await render(React.createElement(Settings));
+    assert.equal(joys().at(-1)!.buttons[CONTROLS.deadman], 0);
+    const sent = joys().length;
+    await key('keydown', 'KeyW');
+    await act(() => wait(120));
+    assert.equal(joys().length, sent);
+    await settings.unmount();
+    await view.unmount();
 });

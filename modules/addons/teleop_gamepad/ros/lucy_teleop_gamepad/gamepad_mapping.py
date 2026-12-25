@@ -41,11 +41,11 @@ def _stick(axes: Sequence[float], binding: AxisBinding) -> float:
 
 
 def trigger(axes: Sequence[float], binding: AxisBinding) -> float:
-    """0 released to 1 fully pressed: joy_node reads a trigger from 1 down to -1."""
+    """0 released to 1 fully pressed: game_controller_node reads a trigger from 0 down to -1."""
     if binding.axis >= len(axes):
         return 0.0
     value = float(axes[binding.axis])
-    pulled = (1.0 + value if binding.invert else 1.0 - value) / 2.0
+    pulled = value if binding.invert else -value
     return 0.0 if pulled < binding.deadzone else min(1.0, pulled)
 
 

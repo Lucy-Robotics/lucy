@@ -20,7 +20,7 @@ def command_from_axes(axes, limits, controls=GENERIC_DEFAULTS):
 
 
 def _axes(speed: float = 0.0, steering: float = 0.0) -> list[float]:
-    return [0.0, speed, 1.0, steering, 0.0, 1.0]
+    return [0.0, speed, 0.0, steering, 0.0, 0.0]
 
 
 def test_sticks_at_rest_give_a_stopped_car():
@@ -45,10 +45,6 @@ def test_out_of_range_axis_values_never_exceed_the_limits():
     command = command_from_axes(_axes(3.0, -7.0), LIMITS)
     assert command.speed == pytest.approx(1.0)
     assert command.steering_angle == pytest.approx(-0.34)
-
-
-def test_triggers_resting_at_one_do_not_move_the_car():
-    assert command_from_axes([0.0, 0.0, 1.0, 0.0, 0.0, 1.0], LIMITS) == STOP
 
 
 def test_missing_axes_give_a_stopped_car():

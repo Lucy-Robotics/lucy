@@ -84,11 +84,11 @@ def test_the_speed_scale_steps_by_a_tenth_and_stays_within_zero_to_one():
 
 def test_settings_live_in_the_lucy_state_dir():
     path = settings_file({"XDG_STATE_HOME": "/state"})
-    assert path.as_posix() == "/state/lucy/teleop_gamepad.json"
+    assert path.as_posix() == "/state/lucy/gamepad.json"
 
 
 def test_saved_settings_load_back(tmp_path):
-    path = tmp_path / "lucy" / "teleop_gamepad.json"
+    path = tmp_path / "lucy" / "gamepad.json"
     controls = parse_controls(_controls(deadman=4), "playstation")
     save_settings(path, "playstation", controls)
     assert load_settings(path) == ("playstation", controls)

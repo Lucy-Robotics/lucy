@@ -12,18 +12,15 @@ export interface DriveFractions {
     steering: number;
 }
 
-// Rest values in joy_node order: triggers rest at 1.
-const REST_AXES = [0, 0, 1, 0, 0, 1, 0, 0];
+const AXES = 6;
 
-/** What joy_node reads on a trigger pulled from 0 to 1. */
-const triggerAxis = (binding: AxisBinding, pulled: number) => (binding.invert ? 2 * pulled - 1 : 1 - 2 * pulled);
+/** What game_controller_node reads on a trigger pulled from 0 to 1. */
+const triggerAxis = (binding: AxisBinding, pulled: number) => (binding.invert ? pulled : 0 - pulled);
 
 function emptyJoy(controls: Controls): JoyState {
     const { throttle, reverse, steering } = controls;
-    const axes = [...REST_AXES];
-    while (axes.length <= Math.max(throttle.axis, steering.axis, reverse?.axis ?? 0)) axes.push(0);
-    if (reverse) for (const binding of [throttle, reverse]) axes[binding.axis] = triggerAxis(binding, 0);
-    return { axes, buttons: Array(Math.max(11, controls.deadman + 1)).fill(0) };
+    const axes = Math.max(AXES, 1 + Math.max(throttle.axis, steering.axis, reverse?.axis ?? 0));
+    return { axes: Array(axes).fill(0), buttons: Array(Math.max(11, controls.deadman + 1)).fill(0) };
 }
 
 /** A Joy message the node reads as the deadman held with these fractions, whatever the mapping. */
@@ -60,8 +57,8 @@ export function fractionsFromJoy(joy: JoyState, controls: Controls): DriveFracti
         return binding.invert ? -value : value;
     };
     const trigger = (binding: AxisBinding) => {
-        const value = joy.axes[binding.axis] ?? triggerAxis(binding, 0);
-        const pulled = (binding.invert ? 1 + value : 1 - value) / 2;
+        const value = joy.axes[binding.axis] ?? 0;
+        const pulled = binding.invert ? value : 0 - value;
         return pulled < binding.deadzone ? 0 : Math.min(1, pulled);
     };
     const throttle = controls.reverse

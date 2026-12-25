@@ -6,7 +6,6 @@ from __future__ import annotations
 
 from dataclasses import asdict
 from dataclasses import dataclass
-from dataclasses import replace
 import json
 import os
 from pathlib import Path
@@ -49,7 +48,7 @@ class Controls:
         return asdict(self)
 
 
-# joy_node indices on Linux: xpad (Xbox, F710 in X mode), hid-playstation (DualShock, DualSense).
+# Raw indices of a gamepad the browser does not know.
 GENERIC_DEFAULTS = Controls(
     deadman=5,
     throttle=AxisBinding(axis=1),
@@ -58,12 +57,13 @@ GENERIC_DEFAULTS = Controls(
     speed_down=2,
     stop=1,
 )
+# game_controller_node indices, the same for every gamepad.
 # As in Rocket League: right trigger forward, left trigger backward, left stick steers,
 # B or Circle boosts.
-XBOX_DEFAULTS = Controls(
-    deadman=4,
+GAME_CONTROLLER_DEFAULTS = Controls(
+    deadman=9,
     throttle=AxisBinding(axis=5, deadzone=0.08),
-    reverse=AxisBinding(axis=2, deadzone=0.08),
+    reverse=AxisBinding(axis=4, deadzone=0.08),
     steering=AxisBinding(axis=0, deadzone=0.08),
     boost=1,
     speed_up=3,
@@ -71,8 +71,8 @@ XBOX_DEFAULTS = Controls(
     stop=0,
 )
 PROFILE_DEFAULTS = {
-    "xbox": XBOX_DEFAULTS,
-    "playstation": replace(XBOX_DEFAULTS, speed_up=2, speed_down=3),
+    "xbox": GAME_CONTROLLER_DEFAULTS,
+    "playstation": GAME_CONTROLLER_DEFAULTS,
     "generic": GENERIC_DEFAULTS,
 }
 
@@ -152,7 +152,8 @@ def step_speed_scale(scale: float, steps: int) -> float:
 
 def settings_file(environ=os.environ) -> Path:
     base = environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
-    return Path(base) / "lucy" / "teleop_gamepad.json"
+    # Not teleop_gamepad.json: its joy_node indices would bind the deadman to another button.
+    return Path(base) / "lucy" / "gamepad.json"
 
 
 def load_settings(path: Path) -> tuple[str, Controls]:

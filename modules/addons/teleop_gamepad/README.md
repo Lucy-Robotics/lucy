@@ -2,22 +2,24 @@
 
 Drives a car-like robot on `/drive` from a gamepad on `/joy` or from the control panel, while a control panel holds Control Robot: taking control arms the drive, releasing it disarms it. A gamepad on the robot drives only then too.
 
-The addon starts `joy_node` with Lucy, so a gamepad plugged into the machine running Lucy publishes `/joy` on any robot that takes the addon.
+The addon starts `game_controller_node` with Lucy, so a gamepad plugged into the machine running Lucy publishes `/joy` on any robot that takes the addon.
+It reads every known gamepad in the same button order on Linux, macOS and Windows, and skips a gamepad SDL does not know with a warning.
 Its parameters are in `ros/config/joy.yaml`.
 
 ## Controllers and rebinding
 
-The GAMEPAD page of the control panel picks the controller: Xbox (also the Logitech F710 in X mode), PlayStation, or any other gamepad with numbered buttons.
-The page asks for a gamepad until one sends, then its drawing lights up live with the buttons and sticks pressed.
+GAMEPAD in the left bar of the control page opens a window that picks the controller: Xbox (also the Logitech F710 in X mode), PlayStation, or any other gamepad with numbered buttons.
+The window asks for a gamepad until one sends, then its drawing lights up live, and hovering a button or a stick tells its action.
+While it is open, the control panel does not drive the car.
 To rebind an action, click Rebind and press the button, or move the axis, within 5 s: Esc or Cancel keeps the old binding.
 A button already used by another action is swapped with it, like in games, and the deadman can never be left unbound.
 Throttle, reverse and steering each have an invert switch and a deadzone.
-Save applies the mapping on the robot and keeps it in `~/.local/state/lucy/teleop_gamepad.json` across restarts, and Reset to defaults restores the controller's defaults.
+Save applies the mapping on the robot and keeps it in `~/.local/state/lucy/gamepad.json` across restarts, and Reset to defaults restores the controller's defaults.
 Saving stops the car: release the deadman before driving again.
 
 ## Driving from the control panel
 
-The panel publishes `sensor_msgs/Joy` on `/lucy/teleop_gamepad/panel_joy` as soon as an input changes and at 20 Hz otherwise, in joy_node order, so the same mapping and safety rules apply.
+The panel publishes `sensor_msgs/Joy` on `/lucy/teleop_gamepad/panel_joy` as soon as an input changes and at 20 Hz otherwise, in game_controller_node order, so the same mapping and safety rules apply.
 A gamepad plugged into the device showing the panel is read with the browser Gamepad API: press a button once so the browser shows it.
 The drive pad in the wheel drive card drives while pressed: up is forward, left steers left, and releasing it stops.
 Its knob follows that gamepad and the keyboard too, gray until the deadman is held.

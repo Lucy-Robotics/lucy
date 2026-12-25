@@ -17,7 +17,6 @@ from lucy_teleop_gamepad.gamepad_mapping import command_from_axes
 from lucy_teleop_gamepad.gamepad_mapping import DriveCommand
 from lucy_teleop_gamepad.gamepad_mapping import DriveLimits
 from lucy_teleop_gamepad.gamepad_mapping import STOP
-from lucy_teleop_gamepad.gamepad_mapping import trigger
 from lucy_teleop_gamepad.joy_sources import CAR
 
 
@@ -39,7 +38,6 @@ class DriveSession:
         self._driving: DriveCommand | None = None
         self._driving_source: str | None = None
         self._buttons: dict[str, list[int]] = {}
-        self._triggers_ready = False
         self._awaiting_release = True
 
     def arm(self) -> None:
@@ -58,31 +56,17 @@ class DriveSession:
 
     def set_controls(self, controls: Controls) -> DriveCommand | None:
         self.controls = controls
-        self._triggers_ready = False
         # A new mapping under the driver's hands could move the car unexpectedly.
         return self._halt() if self.enabled else None
 
     def tick(self, active: str | None) -> DriveCommand | None:
         """Repeat the last command while its source is active, else stop once."""
-        if active != CAR:
-            self._triggers_ready = False
         if self._driving is None or self._driving_source == active:
             return self._driving
         self._driving = None
         self.deadman = False
         self.boosting = False
         return STOP
-
-    def _throttle_ready(self, axes: Sequence[float], source: str) -> bool:
-        # joy_node may read 0 for a trigger never touched, which is half throttle: the car's
-        # triggers count once both were seen released.
-        controls = self.controls
-        if source == CAR and controls.reverse is not None and not self._triggers_ready:
-            self._triggers_ready = not (
-                trigger(axes, controls.throttle) or trigger(axes, controls.reverse)
-            )
-            return self._triggers_ready
-        return True
 
     def on_joy(
         self,
@@ -122,8 +106,7 @@ class DriveSession:
                 navigation_request = not navigation_enabled
         if not deadman:
             self._awaiting_release = False
-        ready = self._throttle_ready(axes, source) and not self._awaiting_release
-        driving = self.enabled and deadman and ready
+        driving = self.enabled and deadman and not self._awaiting_release
         boosting = driving and boost_from_axes(
             axes, controls, held(buttons, controls.boost), self.boosting
         )
