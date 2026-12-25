@@ -30,7 +30,7 @@ export const ROBOT_MODULES = ['inmoov_urdf', 'marty_urdf'];
 export const INSTANCE_API_PORT = 21000;
 
 const template = (name: string): UnitSummary => (
-    { name, module: 'lucy', kind: 'target', state: 'inactive', template: true, tags: ['robot'], arg_module_type: 'robot' }
+    { name, module: 'lucy', kind: 'target', state: 'inactive', template: true, tags: ['robot'], args: [{ name: 'robot', module_type: 'robot' }] }
 );
 
 /** The `list` reply: lucy with one robot template per backend, the panel, robots and addons. */

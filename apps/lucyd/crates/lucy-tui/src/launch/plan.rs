@@ -5,12 +5,30 @@ pub(super) struct Plan {
     stops: Vec<String>,
     starts: Vec<Command>,
     held: Vec<Command>,
+    tools: Vec<Tool>,
     also_on: Vec<String>,
     robot: Option<String>,
 }
 
-fn start(unit: String, arg: Option<String>) -> Command {
-    Command::Start { unit, arg }
+fn start(unit: String) -> Command {
+    Command::Start { unit, args: vec![] }
+}
+
+fn tool(unit: &UnitSummary, robot: &str) -> Tool {
+    Tool {
+        template: unit.name.clone(),
+        args: robot_arguments(unit, robot),
+        key: format!("{}{robot}", unit.name),
+    }
+}
+
+impl Tool {
+    fn on(&self, instance: &str) -> Command {
+        Command::Start {
+            unit: format!("{}{instance}", self.template),
+            args: self.args.clone(),
+        }
+    }
 }
 
 impl App {
@@ -55,37 +73,31 @@ impl App {
                     let session = self.unit(PANEL_SESSION).is_some();
                     let name = if session { PANEL_SESSION } else { PANEL_UNIT };
                     return Ok(Plan {
-                        starts: vec![start(name.into(), None)],
+                        starts: vec![start(name.into())],
                         also_on: vec![PANEL_UNIT.into()],
                         ..Plan::default()
                     });
                 }
                 if !unit.template {
                     return Ok(Plan {
-                        starts: vec![start(unit.name.clone(), None)],
+                        starts: vec![start(unit.name.clone())],
                         ..Plan::default()
                     });
                 }
                 if let Some((_, stack)) = self.stacks().first() {
-                    let instance = instance(stack).unwrap_or_default();
-                    let tool = start(
-                        format!("{}{instance}", unit.name),
-                        takes_robot(unit).then(|| self.robot_of(stack)),
-                    );
+                    let tool = tool(unit, &self.robot_of(stack));
                     let mut plan = Plan::default();
-                    if self.launch.held.is_some() {
-                        plan.held.push(tool);
+                    if self.launch.asked.contains(stack) {
+                        plan.tools.push(tool);
                     } else {
-                        plan.starts.push(tool);
+                        let instance = instance(stack).unwrap_or_default();
+                        plan.starts.push(tool.on(instance));
                     }
                     return Ok(plan);
                 }
                 let mut plan = self.plan_stack(None, None)?;
                 let robot = plan.robot.clone().unwrap_or_default();
-                plan.held.push(start(
-                    format!("{}{robot}", unit.name),
-                    takes_robot(unit).then_some(robot),
-                ));
+                plan.tools.push(tool(unit, &robot));
                 Ok(plan)
             }
             Row::Section(_) | Row::Link(_) => Ok(Plan::default()),
@@ -134,23 +146,21 @@ impl App {
             } else {
                 "Select Hardware to start the real robot"
             })?;
-        let wanted = format!("{}{robot}", backend.name);
         let mut plan = Plan {
             stops: stacks
                 .into_iter()
+                .filter(|(unit, name)| unit.name != backend.name || self.robot_of(name) != robot)
                 .map(|(_, name)| name)
-                .filter(|name| *name != wanted)
                 .collect(),
             ..Plan::default()
         };
-        plan.held
-            .push(start(wanted, takes_robot(backend).then(|| robot.clone())));
+        plan.held.push(Command::Start {
+            unit: backend.name.clone(),
+            args: robot_arguments(backend, &robot),
+        });
         for (unit, name) in self.robot_tools() {
             if instance(&name) != Some(&robot) {
-                plan.held.push(start(
-                    format!("{}{robot}", unit.name),
-                    takes_robot(unit).then(|| robot.clone()),
-                ));
+                plan.tools.push(tool(unit, &robot));
                 plan.stops.push(name);
             }
         }
@@ -175,7 +185,7 @@ impl App {
 
     pub(super) fn keep_panel(&self) -> Option<Command> {
         let holds = self.unit(PANEL_SESSION).is_some_and(|unit| !present(unit));
-        (holds && self.is_on(PANEL_UNIT)).then(|| start(PANEL_SESSION.into(), None))
+        (holds && self.is_on(PANEL_UNIT)).then(|| start(PANEL_SESSION.into()))
     }
 
     pub(super) fn stack_is_stopping(&self) -> bool {
@@ -191,9 +201,18 @@ impl App {
 
     pub(super) fn apply(&mut self, plan: Plan) -> Vec<Command> {
         for command in plan.starts.iter().chain(&plan.held) {
-            if let Command::Start { unit, .. } = command {
-                self.launch.expects.insert(unit.clone(), true);
+            let Command::Start { unit, .. } = command else {
+                continue;
+            };
+            if let Some(key) = request_key(command) {
+                if unit.ends_with('@') {
+                    self.launch.asked.insert(key.clone());
+                }
+                self.launch.expects.insert(key, true);
             }
+        }
+        for tool in &plan.tools {
+            self.launch.expects.insert(tool.key.clone(), true);
         }
         for unit in plan.also_on {
             self.launch.expects.insert(unit, true);
@@ -202,9 +221,14 @@ impl App {
         let (mut after, mut failed) = (BTreeSet::new(), BTreeSet::new());
         for unit in plan.stops {
             if let Some(held) = self.launch.held.as_mut() {
-                let is_unit = |start: &Command| matches!(start, Command::Start { unit: held, .. } if *held == unit);
-                held.starts.retain(|start| !is_unit(start));
+                let before = held.starts.len();
+                held.starts
+                    .retain(|start| request_key(start).as_ref() != Some(&unit));
+                if held.starts.len() < before {
+                    self.launch.asked.remove(&unit);
+                }
             }
+            self.launch.tools.retain(|tool| tool.key != unit);
             if let Some(known) = self.unit(&unit).filter(|unit| present(unit)) {
                 let names = if live(known) { &mut after } else { &mut failed };
                 names.insert(unit.clone());
@@ -214,6 +238,7 @@ impl App {
                 self.launch.expects.remove(&unit);
             }
         }
+        self.launch.tools.extend(plan.tools);
         if !plan.held.is_empty() {
             let held = self.launch.held.get_or_insert_default();
             held.after.extend(after);
@@ -221,6 +246,29 @@ impl App {
             held.starts.extend(plan.held);
         }
         self.say("Applying...", 60);
+        commands.extend(self.settle(false));
+        commands
+    }
+
+    /// The start known as `asked` runs as `unit`: follow that unit from now on, and start the
+    /// tools waiting for the instance of this robot.
+    pub(crate) fn started(&mut self, asked: &str, unit: &str) -> Vec<Command> {
+        if !self.launch.asked.remove(asked) {
+            return vec![];
+        }
+        if let Some(wanted) = self.launch.expects.remove(asked) {
+            self.launch.expects.insert(unit.into(), wanted);
+        }
+        let instance = instance(unit).unwrap_or_default();
+        let mut commands = vec![Command::Instances];
+        for tool in std::mem::take(&mut self.launch.tools) {
+            let start = tool.on(instance);
+            self.launch.expects.remove(&tool.key);
+            self.launch
+                .expects
+                .insert(format!("{}{instance}", tool.template), true);
+            commands.push(start);
+        }
         commands.extend(self.settle(false));
         commands
     }

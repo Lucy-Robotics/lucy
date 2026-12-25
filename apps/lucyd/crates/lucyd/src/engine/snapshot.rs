@@ -17,11 +17,14 @@ pub struct SnapshotUnit {
     pub started: Option<String>,
 }
 
-/// Runtime snapshot of one instance: argument, allocated resources, running units.
+/// Runtime snapshot of one instance: arguments, allocated resources, running units.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct InstanceSnapshot {
     pub instance: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub args: Vec<String>,
+    /// The only argument, as written by a lucyd older than protocol 2: read into `args`.
+    #[serde(default, skip_serializing)]
     pub arg: Option<String>,
     /// unit key (`module.unit@instance`) → allocated tcp port.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -54,10 +57,16 @@ pub fn write(runtime: &Path, instances: &[InstanceSnapshot]) -> std::io::Result<
 }
 
 pub fn read(runtime: &Path) -> Vec<InstanceSnapshot> {
-    fs::read_to_string(snapshot_file(runtime))
+    let mut instances: Vec<InstanceSnapshot> = fs::read_to_string(snapshot_file(runtime))
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    for instance in &mut instances {
+        if instance.args.is_empty() {
+            instance.args.extend(instance.arg.take());
+        }
+    }
+    instances
 }
 
 /// A clean shutdown leaves nothing to restore.

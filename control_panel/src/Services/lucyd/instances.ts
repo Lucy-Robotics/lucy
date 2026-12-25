@@ -28,7 +28,7 @@ export function robotTemplates(modules: ModuleInfo[]): RobotTemplate[] {
     const templates: RobotTemplate[] = [];
     for (const module of modules) {
         for (const unit of module.units) {
-            if (unit.template && isRobotTagged(unit) && unit.arg_module_type === 'robot' && !unit.unavailable) {
+            if (unit.template && isRobotTagged(unit) && unit.args?.some(({ module_type }) => module_type === 'robot') && !unit.unavailable) {
                 templates.push({ module: module.id, template: unit.name });
             }
         }
@@ -138,7 +138,7 @@ export function startRobot(
     instance: string,
     robotModule: string,
 ): Promise<unknown> {
-    return client.request({ cmd: 'start', unit: `${template}${instance}`, arg: robotModule });
+    return client.request({ cmd: 'start', unit: `${template}${instance}`, args: [robotModule] });
 }
 
 /** Stop a robot instance. */

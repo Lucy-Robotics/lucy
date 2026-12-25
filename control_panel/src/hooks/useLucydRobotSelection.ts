@@ -9,7 +9,7 @@ import { useRobotInstancesContext } from '../contexts/RobotInstancesContext.tsx'
 import { instanceStack } from '../Services/lucyd/instances.ts';
 import { allStopped, launchRobots, launchSections, liveUnitsOf, planStart, shortName } from '../Services/lucyd/launch.ts';
 import type { StartPlan } from '../Services/lucyd/launch.ts';
-import type { UnitSummary } from '../Services/lucyd/types.ts';
+import type { Reply, UnitSummary } from '../Services/lucyd/types.ts';
 import { HARDWARE_BACKEND } from '../Utils/backendSwitchMenu.ts';
 import { lucydStackStatus } from '../Utils/lucydStackStatus.ts';
 import type { LucyModules } from '../Utils/lucyModules.ts';
@@ -26,6 +26,8 @@ interface Launch {
     robot: string;
     switches: 'robot' | 'backend';
     phase: 'stopping' | 'starting' | 'started';
+    /** The instance lucyd started, known once it answered. */
+    instance?: string;
     error: string | null;
 }
 
@@ -63,7 +65,9 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
         return null;
     }, [backends, modules, instances]);
 
-    const connectedRobot = isConnected ? instances.find(({ instance }) => instance === selected)?.arg : undefined;
+    const connectedRobot = isConnected
+        ? instances.find(({ instance }) => instance === selected)?.args?.find((arg) => available.includes(arg))
+        : undefined;
     const activeRobot = running?.robot ?? connectedRobot ?? '';
     const pickedRobot = picked.robot && available.includes(picked.robot) ? picked.robot : available[0];
     const robotPackage = activeRobot || pickedRobot;
@@ -77,12 +81,12 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
         setLaunch(next);
     }, []);
 
-    const whenDone = useCallback((plan: StartPlan, request: Promise<unknown>, onDone: (current: Launch) => void) => {
+    const whenDone = useCallback(<T,>(plan: StartPlan, request: Promise<T>, onDone: (current: Launch, reply: T) => void) => {
         const ifCurrent = (run: (current: Launch) => void) => {
             if (launchRef.current?.plan === plan) run(launchRef.current);
         };
         request.then(
-            () => ifCurrent(onDone),
+            (reply) => ifCurrent((current) => onDone(current, reply)),
             (error: unknown) => ifCurrent((current) => updateLaunch({ ...current, error: messageOf(error) })),
         );
     }, [updateLaunch]);
@@ -90,9 +94,10 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
     const start = useCallback((next: Launch) => {
         if (!client) return;
         updateLaunch({ ...next, phase: 'starting' });
-        whenDone(next.plan, client.request(next.plan.start), (current) => {
-            updateLaunch({ ...current, phase: 'started' });
-            select(current.robot);
+        whenDone(next.plan, client.request(next.plan.start), (current, reply: Reply) => {
+            const instance = (reply.kind === 'started' ? reply.unit.split('@')[1] : undefined) ?? current.robot;
+            updateLaunch({ ...current, phase: 'started', instance });
+            select(instance);
         });
     }, [client, select, updateLaunch, whenDone]);
 
@@ -116,7 +121,7 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
         if (launch?.phase === 'stopping' && !launch.error && allStopped(modules, launch.plan.stops)) start(launch);
     }, [launch, modules, start]);
 
-    const instance = launch?.robot ?? running?.instance ?? selected ?? '';
+    const instance = launch?.instance ?? launch?.robot ?? running?.instance ?? selected ?? '';
     const stack = useMemo(() => instanceStack(modules, instance), [modules, instance]);
     const isLaunchReady = launch?.phase === 'started' && stack.ready
         && running?.backend.name === launch.backend.name && running.robot === launch.robot;

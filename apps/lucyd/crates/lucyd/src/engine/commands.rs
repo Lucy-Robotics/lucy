@@ -7,7 +7,7 @@ use super::runtime::{world, UnitRuntime};
 use super::snapshot::{self, InstanceSnapshot, SnapshotUnit};
 use super::{Engine, InstanceEntry};
 use crate::graph::{closure, start_order};
-use crate::name::UnitName;
+use crate::name::{StartRequest, UnitName};
 use crate::plan::{restart_set, stop_set};
 use crate::registry::Registry;
 use crate::unit::UnitDef;
@@ -20,8 +20,6 @@ const PORT_RANGE: RangeInclusive<u16> = 21000..=21999;
 struct InstancePlan {
     exclusive: Vec<String>,
     port_of: BTreeMap<String, u16>,
-    /// Ports to write into the registry, per declaring unit.
-    assigned: Vec<(String, u16)>,
 }
 
 pub(super) const ZENOH_CLIENT: &str = "zenoh_client.json";
@@ -42,81 +40,97 @@ impl Engine {
         }
     }
 
-    pub(super) fn start(&mut self, unit: &str, arg: Option<String>) -> Result<(), String> {
+    /// Queues the start of `unit` and returns its name: with a bare template or
+    /// `<template>@<arg>:<arg>`, the instance is worked out from the arguments.
+    pub(super) fn start(&mut self, unit: &str, args: Vec<String>) -> Result<String, String> {
         self.accepting()?;
-        let name = UnitName::parse(unit).map_err(|e| e.to_string())?;
-        self.record_instance(&name, arg)?;
-        let defs = self.closure_of(&name)?;
+        let request = StartRequest::parse(unit).map_err(|e| e.to_string())?;
+        let given = match (request.args.is_empty(), args.is_empty()) {
+            (false, false) => {
+                return Err(format!(
+                    "`{unit}` already holds its arguments: give them after `@` or apart (`--arg`), not both"
+                ))
+            }
+            (false, true) => request.args,
+            (true, _) => args,
+        };
+        let (name, args) = self
+            .registry
+            .resolve_start(&request.name, given)
+            .map_err(|e| e.to_string())?;
+        let Some(instance) = name.instance.clone() else {
+            return self.queue(&name);
+        };
+        let previous = self.instances.get(&instance).cloned();
+        let queued = self
+            .record_instance(&name, &instance, args)
+            .and_then(|_| self.queue(&name));
+        match queued {
+            Ok(_) => self.write_zenoh_client_config(&instance),
+            // Nothing stays recorded after a refusal, even when the instance runs.
+            Err(_) => self.set_entry(&instance, previous),
+        }
+        queued
+    }
+
+    fn queue(&mut self, name: &UnitName) -> Result<String, String> {
+        let defs = self.closure_of(name)?;
         start_order(&defs).map_err(|e| e.to_string())?;
         for (key, def) in defs {
             self.refresh(&key, def);
             self.scheduler.start(&key);
         }
-        Ok(())
+        Ok(name.to_string())
     }
 
-    /// Records the instance argument (`%a`) and validates it against the template
-    /// declaration. `arg = None` reuses the recorded argument, so `restart` and
-    /// timers (which rebuild from the bare name) keep it. A *different* argument on
-    /// a running instance is refused, as is an exclusive resource held by another
-    /// instance. Allocates the instance's tcp ports (`%p`).
-    fn record_instance(&mut self, name: &UnitName, arg: Option<String>) -> Result<(), String> {
-        let Some(instance) = name.instance.clone() else {
-            return match arg {
-                Some(_) => Err(format!("`{name}` is not a template and takes no argument")),
-                None => Ok(()),
-            };
-        };
-        if let Some(arg) = &arg {
-            let (_, spec) = self.registry.lookup(name).map_err(|e| e.to_string())?;
-            if let Some(decl) = &spec.arg {
-                self.registry
-                    .validate_argument(&name.to_string(), decl, arg)
-                    .map_err(|e| e.to_string())?;
-            }
+    /// Replaces what is recorded for the instance, here and in the registry.
+    fn set_entry(&mut self, instance: &str, entry: Option<InstanceEntry>) {
+        let old = self.instances.remove(instance).unwrap_or_default();
+        for unit_key in old.port_of.keys() {
+            self.registry.set_instance_port(unit_key, None);
         }
-        let recorded = self.instances.get(&instance).cloned().unwrap_or_default();
-        let effective_arg = match (recorded.arg.clone(), arg) {
-            (Some(recorded), Some(arg)) if recorded != arg => {
-                return Err(format!(
-                    "instance `{instance}` is already running with argument `{recorded}`"
-                ));
+        let args = entry.as_ref().map(|entry| entry.args.clone());
+        self.registry.set_instance_args(instance, args);
+        if let Some(entry) = entry {
+            for (unit_key, port) in &entry.port_of {
+                self.registry.set_instance_port(unit_key, Some(*port));
             }
-            (recorded, arg) => arg.or(recorded),
-        };
-        // Gather the resources from the specs, per unit (the argument is known, the
-        // ports are not allocated yet: `%p` in exec/ready must not expand here). The
-        // argument has to be in the registry for the expansion, so it is put back if
-        // any check refuses the start: nothing stays recorded after a refusal.
-        let previous_arg = self.registry.instance_arg(&instance).map(str::to_string);
+            self.instances.insert(instance.to_string(), entry);
+        }
+    }
+
+    /// Records the arguments of the instance (`%1`, `%2`, ...) and allocates its tcp ports
+    /// (`%p`). Refuses an exclusive resource held by another instance; the caller puts the
+    /// previous entry back.
+    fn record_instance(
+        &mut self,
+        name: &UnitName,
+        instance: &str,
+        args: Vec<String>,
+    ) -> Result<(), String> {
+        // The checks below expand the units, so the arguments must be in the registry.
         self.registry
-            .set_instance_arg(&instance, effective_arg.clone());
-        let plan = match self.plan_instance(name, &instance, &recorded) {
-            Ok(plan) => plan,
-            Err(error) => {
-                self.registry.set_instance_arg(&instance, previous_arg);
-                return Err(error);
-            }
+            .set_instance_args(instance, Some(args.clone()));
+        let args = self
+            .registry
+            .with_member_defaults(name, args)
+            .map_err(|e| e.to_string())?;
+        self.registry
+            .set_instance_args(instance, Some(args.clone()));
+        let recorded = self.instances.get(instance).cloned().unwrap_or_default();
+        let plan = self.plan_instance(name, instance, &recorded)?;
+        let entry = InstanceEntry {
+            args,
+            port_of: plan.port_of,
+            exclusive: plan.exclusive,
         };
-        for (unit_key, port) in plan.assigned {
-            self.registry.set_instance_port(&unit_key, Some(port));
-        }
-        let (exclusive, port_of) = (plan.exclusive, plan.port_of);
-        self.instances.insert(
-            instance.clone(),
-            InstanceEntry {
-                arg: effective_arg,
-                port_of,
-                exclusive,
-            },
-        );
-        self.write_zenoh_client_config(&instance);
+        self.set_entry(instance, Some(entry));
         Ok(())
     }
 
     /// Runs every check that can refuse the start of `name` (resources, exclusive
     /// conflicts, port allocation) and returns the exclusive resources, the port of
-    /// each declaring unit and the ports to record, without recording anything.
+    /// each declaring unit, without recording anything.
     fn plan_instance(
         &self,
         name: &UnitName,
@@ -158,7 +172,6 @@ impl Engine {
             .filter(|(other, _)| other.as_str() != instance)
             .flat_map(|(_, entry)| entry.ports())
             .collect();
-        let mut assigned = Vec::new();
         for (unit_key, resources) in &gathered {
             let count = resources.tcp_ports as usize;
             if count == 0 {
@@ -168,13 +181,8 @@ impl Engine {
                 self.allocate_ports(instance, count, port_of.get(unit_key).copied(), &reserved)?;
             port_of.insert(unit_key.clone(), ports[0]);
             reserved.extend(ports.iter().copied());
-            assigned.push((unit_key.clone(), ports[0]));
         }
-        Ok(InstancePlan {
-            exclusive,
-            port_of,
-            assigned,
-        })
+        Ok(InstancePlan { exclusive, port_of })
     }
 
     pub(super) fn zenoh_router_port(&self, instance: &str) -> Option<u16> {
@@ -280,15 +288,11 @@ impl Engine {
             .cloned()
             .collect();
         for instance in released {
-            let entry = self.instances.remove(&instance).unwrap_or_default();
-            self.registry.set_instance_arg(&instance, None);
-            for unit_key in entry.port_of.keys() {
-                self.registry.set_instance_port(unit_key, None);
-            }
+            self.set_entry(&instance, None);
         }
     }
 
-    /// What the panel shows for multi-robot: running instances with arg and ports.
+    /// What the panel shows for multi-robot: running instances with arguments and ports.
     pub(super) fn instances_report(&self) -> Vec<lucyd_proto::InstanceInfo> {
         use lucyd_proto::{InstanceInfo, InstancePort};
         let mut instances: Vec<InstanceInfo> = self
@@ -296,7 +300,7 @@ impl Engine {
             .iter()
             .map(|(instance, entry)| InstanceInfo {
                 instance: instance.clone(),
-                arg: entry.arg.clone(),
+                args: entry.args.clone(),
                 ports: entry
                     .port_of
                     .iter()
@@ -342,7 +346,8 @@ impl Engine {
                     .collect();
                 Some(InstanceSnapshot {
                     instance: instance.clone(),
-                    arg: entry.arg.clone(),
+                    args: entry.args.clone(),
+                    arg: None,
                     port_of: entry.port_of.clone(),
                     exclusive: entry.exclusive.clone(),
                     boot_id: snapshot::boot_id(),
@@ -378,21 +383,14 @@ impl Engine {
                 );
                 continue;
             }
-            self.instances.insert(
-                entry.instance.clone(),
-                InstanceEntry {
-                    arg: entry.arg.clone(),
-                    port_of: entry.port_of.clone(),
-                    exclusive: entry.exclusive.clone(),
-                },
-            );
-            self.registry
-                .set_instance_arg(&entry.instance, entry.arg.clone());
-            for (unit_key, port) in &entry.port_of {
-                self.registry.set_instance_port(unit_key, Some(*port));
-            }
+            let recorded = InstanceEntry {
+                args: entry.args.clone(),
+                port_of: entry.port_of.clone(),
+                exclusive: entry.exclusive.clone(),
+            };
+            self.set_entry(&entry.instance, Some(recorded));
             for unit in &entry.units {
-                if let Err(error) = self.start(&unit.name, entry.arg.clone()) {
+                if let Err(error) = self.start(&unit.name, vec![]) {
                     tracing::warn!("cannot relaunch `{}`: {error}", unit.name);
                 }
             }
@@ -411,23 +409,23 @@ impl Engine {
         self.accepting()?;
         let key = self.loaded(unit)?;
         if self.units[&key].state.is_down() {
-            // A stopped instance forgot its argument: restarting would expand `%a` to the
-            // instance name. Make the caller say which argument to start it with.
+            // A stopped instance forgot its arguments: restarting would expand `%1` to
+            // the instance name. Make the caller say what to start it with.
             if let Ok(name) = UnitName::parse(&key) {
                 if let Some(instance) = &name.instance {
                     let needs_arg = self
                         .registry
                         .lookup(&name)
-                        .map(|(_, spec)| spec.arg.is_some())
+                        .map(|(_, spec)| !spec.args.is_empty())
                         .unwrap_or(false);
                     if needs_arg && !self.instances.contains_key(instance) {
                         return Err(format!(
-                            "instance `{instance}` is stopped: start it again with its argument"
+                            "instance `{instance}` is stopped: start it again with its arguments"
                         ));
                     }
                 }
             }
-            return self.start(&key, None);
+            return self.start(&key, vec![]).map(|_| ());
         }
         for name in restart_set(&key, &world(&self.units)) {
             self.scheduler.restart(&name);
@@ -440,10 +438,10 @@ impl Engine {
         let registry = Registry::load(&self.registry.workspace).map_err(|e| e.to_string())?;
         self.registry = registry;
         // The fresh registry lost the instance params: put them back so active
-        // instances keep their `%a` and `%p` when units are rebuilt from the bare name.
+        // instances keep their `%1` and `%p` when units are rebuilt from the bare name.
         let entries = self.instances.clone();
         for (instance, entry) in entries {
-            self.registry.set_instance_arg(&instance, entry.arg);
+            self.registry.set_instance_args(&instance, Some(entry.args));
             for (unit_key, port) in entry.port_of {
                 self.registry.set_instance_port(&unit_key, Some(port));
             }

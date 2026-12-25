@@ -42,16 +42,23 @@ pub struct ResourcesSpec {
     pub exclusive: Vec<String>,
 }
 
-/// What a template unit (`robot@`) expects as instance argument (`%a`).
-/// The argument is validated against this declaration at `start`, never
-/// interpreted: no shell, no path built from it beyond `%a` expansion.
+/// One argument of a template unit (`robot@`): the first declared is `%1`.
+/// The value is validated against this declaration at `start`, never
+/// interpreted: no shell, no path built from it beyond its expansion.
 #[derive(Deserialize, Clone, Debug, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct ArgSpec {
+    pub name: String,
     pub kind: ArgKind,
     /// With `kind = "module"`, the argument must be the id of an installed module
     /// of this type (e.g. `module_type = "robot"`).
     pub module_type: Option<String>,
+    /// With `kind = "file"`, the argument must be the name, without `.<extension>`, of a
+    /// file of this folder.
+    pub dir: Option<String>,
+    pub extension: Option<String>,
+    /// Value used when the start gives none.
+    pub default: Option<String>,
 }
 
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,6 +68,7 @@ pub enum ArgKind {
     /// The id of a module of the catalog (`installer/modules.json`), installed
     /// or not: what `lucy add` and `lucy remove` take.
     CatalogModule,
+    File,
 }
 
 #[derive(Deserialize, Clone, Debug, PartialEq)]
@@ -92,7 +100,10 @@ pub struct UnitSpec {
     pub relaunch: Option<bool>,
     pub stop_timeout: Option<f64>,
     pub ready: Option<ReadySpec>,
-    pub arg: Option<ArgSpec>,
+    #[serde(default)]
+    pub args: Vec<ArgSpec>,
+    /// Which arguments name the instance, e.g. `%1+%2`. `%1` when unset.
+    pub instance: Option<String>,
     #[serde(default)]
     pub tags: Vec<String>,
     #[serde(default)]
@@ -112,11 +123,8 @@ pub struct TagSpec {
 }
 
 impl UnitSpec {
-    pub fn arg_module_type(&self) -> Option<String> {
-        self.arg
-            .as_ref()
-            .filter(|arg| arg.kind == ArgKind::Module)
-            .and_then(|arg| arg.module_type.clone())
+    pub fn instance_pattern(&self) -> &str {
+        self.instance.as_deref().unwrap_or("%1")
     }
 }
 

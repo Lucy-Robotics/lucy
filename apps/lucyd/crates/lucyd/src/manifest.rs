@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use lucyd_proto::address::catalog_file;
@@ -70,16 +70,19 @@ pub fn load_modules(workspace: &Path) -> Result<Vec<ModuleManifest>, ManifestErr
         .collect()
 }
 
-pub fn absent_modules(workspace: &Path) -> Result<BTreeSet<String>, ManifestError> {
+/// Modules of the catalog that are not installed, with their folder.
+pub fn absent_modules(
+    workspace: &Path,
+) -> Result<BTreeMap<String, Option<PathBuf>>, ManifestError> {
     let catalog: Catalog = read_json(&catalog_file(workspace))?;
     let Some(installed) = installed_ids(workspace)? else {
-        return Ok(BTreeSet::new());
+        return Ok(BTreeMap::new());
     };
     Ok(catalog
         .modules
         .into_iter()
-        .map(|entry| entry.id)
-        .filter(|id| !installed.contains(id))
+        .filter(|entry| !installed.contains(&entry.id))
+        .map(|entry| (entry.id, entry.path.map(|path| workspace.join(path))))
         .collect())
 }
 

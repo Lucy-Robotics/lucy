@@ -5,36 +5,34 @@ use lucyd_proto::UnitKind;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
+use crate::arguments::fill_defaults;
 use crate::claim::Claim;
 use crate::graph::{closure, start_order};
 use crate::manifest::{absent_modules, load_modules, ManifestError, ModuleManifest};
 use crate::name::UnitName;
-use crate::spec::{ArgKind, ArgSpec, UnitSpec};
+use crate::spec::UnitSpec;
 use crate::specifier::Specifiers;
 use crate::unit::{relation, Paths, Resources, UnitDef, UnitError};
 use crate::wanted_by;
 
 const CHECK_INSTANCE: &str = "check";
 
-/// Per-instance argument (`%a`) recorded by the engine for a running instance.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct InstanceParams {
-    pub arg: Option<String>,
-}
-
 #[derive(Debug, Clone)]
 pub struct Registry {
     pub workspace: PathBuf,
     pub runtime: PathBuf,
     pub modules: Vec<ModuleManifest>,
-    pub absent: BTreeSet<String>,
+    /// Modules of the catalog that are not installed, with their folder.
+    pub absent: BTreeMap<String, Option<PathBuf>>,
     pub exclusive_tags: BTreeSet<String>,
     broken_links: Vec<String>,
-    /// instance name → argument. Read by `instantiate` so `reload`/`restart`/timers,
-    /// which rebuild units from their name alone, keep the argument.
-    instance_args: BTreeMap<String, String>,
+    /// instance name → arguments (`%1`, `%2`, ...). Read by `instantiate` so
+    /// `reload`/`restart`/timers, which rebuild units from their name alone, keep them.
+    instance_args: BTreeMap<String, Vec<String>>,
     /// unit key (`module.unit@instance`) → allocated tcp port (`%p` of that unit).
     instance_ports: BTreeMap<String, u16>,
+    /// The arguments are the placeholders of `lucyd check`, not values to validate.
+    probing: bool,
 }
 
 impl Registry {
@@ -43,7 +41,7 @@ impl Registry {
             .with_absent(absent_modules(workspace)?))
     }
 
-    pub fn with_absent(mut self, absent: BTreeSet<String>) -> Registry {
+    pub fn with_absent(mut self, absent: BTreeMap<String, Option<PathBuf>>) -> Registry {
         self.absent = absent;
         self
     }
@@ -61,16 +59,17 @@ impl Registry {
                 .collect(),
             broken_links,
             modules,
-            absent: BTreeSet::new(),
+            absent: BTreeMap::new(),
             instance_args: BTreeMap::new(),
             instance_ports: BTreeMap::new(),
+            probing: false,
         }
     }
 
-    pub fn set_instance_arg(&mut self, instance: &str, arg: Option<String>) {
-        match arg {
-            Some(arg) => {
-                self.instance_args.insert(instance.to_string(), arg);
+    pub fn set_instance_args(&mut self, instance: &str, args: Option<Vec<String>>) {
+        match args {
+            Some(args) => {
+                self.instance_args.insert(instance.to_string(), args);
             }
             None => {
                 self.instance_args.remove(instance);
@@ -78,8 +77,33 @@ impl Registry {
         }
     }
 
-    pub fn instance_arg(&self, instance: &str) -> Option<&str> {
-        self.instance_args.get(instance).map(String::as_str)
+    /// `None` when the instance does not run; it may run without arguments.
+    pub fn instance_args(&self, instance: &str) -> Option<&[String]> {
+        self.instance_args.get(instance).map(Vec::as_slice)
+    }
+
+    /// The arguments `name` expands with: those of its instance, then its own defaults.
+    fn arguments_of(&self, name: &UnitName, spec: &UnitSpec) -> Vec<String> {
+        let Some(instance) = &name.instance else {
+            return vec![];
+        };
+        let mut args = self.instance_args(instance).unwrap_or_default().to_vec();
+        fill_defaults(&mut args, spec);
+        args
+    }
+
+    /// `args`, completed with the defaults declared by the units `name` starts.
+    pub fn with_member_defaults(
+        &self,
+        name: &UnitName,
+        mut args: Vec<String>,
+    ) -> Result<Vec<String>, UnitError> {
+        for member in self.members_of(name)?.values() {
+            if member.instance == name.instance {
+                fill_defaults(&mut args, self.lookup(member)?.1);
+            }
+        }
+        Ok(args)
     }
 
     pub fn set_instance_port(&mut self, unit_key: &str, port: Option<u16>) {
@@ -89,49 +113,6 @@ impl Registry {
             }
             None => {
                 self.instance_ports.remove(unit_key);
-            }
-        }
-    }
-
-    /// Validates an instance argument against the template's `[units."x@".arg]`
-    /// declaration. The argument is matched against a list, never interpreted.
-    pub fn validate_argument(
-        &self,
-        unit: &str,
-        decl: &ArgSpec,
-        arg: &str,
-    ) -> Result<(), UnitError> {
-        let invalid = |message: String| UnitError::Invalid {
-            unit: unit.to_string(),
-            message,
-        };
-        match decl.kind {
-            ArgKind::Module => {
-                let module = self
-                    .modules
-                    .iter()
-                    .find(|module| module.id == arg)
-                    .ok_or_else(|| {
-                        invalid(format!("argument `{arg}` is not an installed module"))
-                    })?;
-                if let Some(module_type) = &decl.module_type {
-                    if &module.module_type != module_type {
-                        return Err(invalid(format!(
-                            "argument `{arg}` is module `{}` of type `{}`, expected type `{module_type}`",
-                            module.id, module.module_type
-                        )));
-                    }
-                }
-                Ok(())
-            }
-            ArgKind::CatalogModule => {
-                if self.module(arg).is_some() || self.absent.contains(arg) {
-                    Ok(())
-                } else {
-                    Err(invalid(format!(
-                        "argument `{arg}` is not a module of the catalog"
-                    )))
-                }
             }
         }
     }
@@ -175,21 +156,16 @@ impl Registry {
 
     pub fn instantiate(&self, name: &UnitName) -> Result<UnitDef, UnitError> {
         let (module, spec) = self.resolve(name)?;
-        // `argument` is only ever set for an instanced name.
-        let argument = name
-            .instance
-            .as_deref()
-            .and_then(|instance| self.instance_args.get(instance))
-            .map(String::as_str);
-        if let (Some(arg), Some(decl)) = (argument, &spec.arg) {
-            self.validate_argument(&name.to_string(), decl, arg)?;
+        let arguments = self.arguments_of(name, spec);
+        if !self.probing {
+            self.validate_arguments(name, module, spec, &arguments)?;
         }
         let paths = Paths {
             workspace: &self.workspace,
             runtime: &self.runtime,
         };
         let port = self.instance_ports.get(&name.to_string()).copied();
-        let mut def = UnitDef::build(name, module, spec, &paths, argument, port)?;
+        let mut def = UnitDef::build(name, module, spec, &paths, &arguments, port)?;
         let missing: BTreeSet<UnitName> = def
             .optional
             .iter()
@@ -206,7 +182,7 @@ impl Registry {
         }
         for reference in def.references() {
             self.resolve(reference).map_err(|source| match source {
-                UnitError::UnknownModule(module) if self.absent.contains(&module) => {
+                UnitError::UnknownModule(module) if self.absent.contains_key(&module) => {
                     UnitError::Unavailable {
                         unit: name.to_string(),
                         module,
@@ -243,14 +219,10 @@ impl Registry {
                 continue;
             }
             let (module, spec) = self.resolve(&name)?;
-            let argument = name
-                .instance
-                .as_deref()
-                .and_then(|instance| self.instance_args.get(instance))
-                .map(String::as_str);
+            let arguments = self.arguments_of(&name, spec);
             let specifiers = Specifiers {
                 instance: name.instance.as_deref(),
-                argument,
+                arguments: &arguments,
                 port: self.instance_ports.get(&key).copied(),
                 name: &key,
                 module_dir: &module.dir,
@@ -290,7 +262,7 @@ impl Registry {
                 let reference = UnitName::parse(&expand(&reference.to_string())?)?;
                 match self.resolve(&reference) {
                     Err(_) if optional => continue,
-                    Err(UnitError::UnknownModule(module)) if self.absent.contains(&module) => {
+                    Err(UnitError::UnknownModule(module)) if self.absent.contains_key(&module) => {
                         return Err(UnitError::Unavailable { unit: key, module });
                     }
                     _ => queue.push_back(reference),
@@ -310,13 +282,10 @@ impl Registry {
             }
             let (module, spec) = self.resolve(&name)?;
             found.insert(key.clone(), name.clone());
+            let arguments = self.arguments_of(&name, spec);
             let specifiers = Specifiers {
                 instance: name.instance.as_deref(),
-                argument: name
-                    .instance
-                    .as_deref()
-                    .and_then(|instance| self.instance_args.get(instance))
-                    .map(String::as_str),
+                arguments: &arguments,
                 port: self.instance_ports.get(&key).copied(),
                 name: &key,
                 module_dir: &module.dir,
@@ -335,7 +304,7 @@ impl Registry {
                 let reference = UnitName::parse(&expanded)?;
                 match self.resolve(&reference) {
                     Err(_) if optional => continue,
-                    Err(UnitError::UnknownModule(module)) if self.absent.contains(&module) => {
+                    Err(UnitError::UnknownModule(module)) if self.absent.contains_key(&module) => {
                         return Err(UnitError::Unavailable { unit: key, module });
                     }
                     Err(error) => return Err(error),
@@ -362,9 +331,10 @@ impl Registry {
     pub fn check(&self) -> Vec<String> {
         let mut problems = self.broken_links.clone();
         for module in &self.modules {
-            for key in module.units.keys() {
+            for (key, spec) in &module.units {
                 match UnitName::from_key(&module.id, key) {
                     Ok(name) => {
+                        problems.extend(self.check_arguments(&name, module, spec));
                         let concrete = if name.template {
                             name.with_instance(CHECK_INSTANCE)
                         } else {
@@ -407,15 +377,21 @@ impl Registry {
 
     fn instantiate_for_check(&self, name: &UnitName) -> Result<UnitDef, UnitError> {
         if name.instance.as_deref() == Some(CHECK_INSTANCE) {
-            // A read-only view with a placeholder port for the check instance.
+            // A read-only view with a placeholder port and arguments for the check instance:
+            // which arguments an instance holds depends on the unit that starts it.
             let mut probe = self.clone();
+            probe.probing = true;
+            probe.set_instance_args(CHECK_INSTANCE, Some(vec![CHECK_INSTANCE.into(); 9]));
             probe.set_instance_port(&name.to_string(), Some(21000));
             return probe.instantiate(name);
         }
         self.instantiate(name)
     }
 
-    fn resolve(&self, name: &UnitName) -> Result<(&ModuleManifest, &UnitSpec), UnitError> {
+    pub(crate) fn resolve(
+        &self,
+        name: &UnitName,
+    ) -> Result<(&ModuleManifest, &UnitSpec), UnitError> {
         if name.is_bare_template() {
             return Err(UnitError::NeedsInstance(name.to_string()));
         }

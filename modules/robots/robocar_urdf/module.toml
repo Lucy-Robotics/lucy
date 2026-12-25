@@ -45,6 +45,7 @@ requires = ["hardware.robot@%i"]
 wants = ["robocar_urdf.webcam@%i", "?oak_camera.camera@%i"]
 relaunch = false
 
-[units."robot@".arg]
+[[units."robot@".args]]
+name = "robot"
 kind = "module"
 module_type = "robot"

@@ -33,9 +33,10 @@ enum Action {
     },
     Start {
         unit: String,
-        /// Instance argument (`%a` in the template), e.g. the robot module id.
-        #[arg(long)]
-        arg: Option<String>,
+        /// Argument of the instance, once per argument and in order (`%1`, `%2`, ... in the
+        /// template), e.g. the robot module id. Same as `<template>@<arg>:<arg>`.
+        #[arg(long = "arg", value_name = "ARG")]
+        args: Vec<String>,
         #[arg(long)]
         wait: bool,
     },
@@ -98,13 +99,13 @@ async fn main() -> Result<()> {
                 print::tree(&root);
             }
         }
-        Action::Start { unit, arg, wait } => {
+        Action::Start { unit, args, wait } => {
             run_job(
                 &client,
                 &mut events,
                 Command::Start {
                     unit: unit.clone(),
-                    arg,
+                    args,
                 },
                 wait.then_some((unit, ActiveState::Active)),
             )
@@ -168,8 +169,13 @@ async fn run_job(
     if wait_for.is_some() {
         client.request(Command::Subscribe).await?;
     }
-    client.request(command).await?;
-    if let Some((unit, goal)) = wait_for {
+    let reply = client.request(command).await?;
+    if let Some((asked, goal)) = wait_for {
+        // lucyd names the instance when the start only gives its arguments.
+        let unit = match reply {
+            Reply::Started { unit } => unit,
+            _ => asked,
+        };
         if let Reply::Unit { unit: detail } =
             client.request(Command::Get { unit: unit.clone() }).await?
         {

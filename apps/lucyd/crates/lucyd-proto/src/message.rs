@@ -4,7 +4,7 @@ use crate::types::{
     ActiveState, DaemonPhase, DepNode, InstanceInfo, JobKind, ModuleInfo, UnitDetail,
 };
 
-pub const PROTO_VERSION: u32 = 1;
+pub const PROTO_VERSION: u32 = 2;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(tag = "cmd", rename_all = "snake_case")]
@@ -21,10 +21,10 @@ pub enum Command {
     },
     Start {
         unit: String,
-        /// Main argument of the instance (plan-multi-robot.md, phase 1): expands as
-        /// `%a` in the template, defaults to the instance name. Optional on the wire.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        arg: Option<String>,
+        /// Arguments of the instance, `%1` to `%9` in the template. With a bare template
+        /// (`core.rsp@`) lucyd names the instance and tells it in [`Reply::Started`].
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        args: Vec<String>,
     },
     Stop {
         unit: String,
@@ -34,7 +34,7 @@ pub enum Command {
     },
     Reload,
     Subscribe,
-    /// Running instances with their argument and allocated ports (multi-robot).
+    /// Running instances with their arguments and allocated ports (multi-robot).
     Instances,
     Shutdown,
 }
@@ -66,6 +66,10 @@ pub enum Reply {
     },
     Instances {
         instances: Vec<InstanceInfo>,
+    },
+    /// The start is queued for this unit, whose instance lucyd may have named.
+    Started {
+        unit: String,
     },
     Done,
 }
@@ -128,7 +132,7 @@ mod tests {
             id: 7,
             command: Command::Start {
                 unit: "core.rsp@arm".into(),
-                arg: None,
+                args: vec![],
             },
         };
         let line = serde_json::to_string(&request).unwrap();

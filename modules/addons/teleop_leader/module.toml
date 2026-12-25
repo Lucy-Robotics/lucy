@@ -18,13 +18,14 @@ type = "std_srvs/srv/SetBool"
 type = "service"
 description = "Leader-arm teleoperation node: reads the SO-101 leader and publishes its pose"
 exec = ["ros2", "run", "lucy_teleop", "leader"]
-env = { LUCY_ROBOT_PACKAGE = "%a" }
+env = { LUCY_ROBOT_PACKAGE = "%1" }
 requires = ["core.zenohd@%i"]
 after = ["core.zenohd@%i", "core.rsp@%i"]
 restart = "on-failure"
 restart_sec = 2
 wanted_by = ["core.addons@%i"]
 
-[units."leader@".arg]
+[[units."leader@".args]]
+name = "robot"
 kind = "module"
 module_type = "robot"

@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import {
     PANEL_UNIT,
     allStopped,
-    concreteName,
     launchRobots,
     launchSections,
     liveUnitsOf,
     planStart,
+    startCommand,
     shortName,
     stopOrder,
     unitsOf,
@@ -19,7 +19,7 @@ function unit(name: string, module: string, extra: Partial<UnitSummary> = {}): U
 }
 
 function robotTemplate(name: string): UnitSummary {
-    return unit(name, 'lucy', { template: true, tags: ['robot'], arg_module_type: 'robot', description: `${name} desc` });
+    return unit(name, 'lucy', { template: true, tags: ['robot'], args: [{ name: 'robot', module_type: 'robot' }], description: `${name} desc` });
 }
 
 function instanceOf(template: string, robot: string, state: ActiveState, job?: JobKind): UnitSummary {
@@ -87,11 +87,16 @@ test('launchRobots lists the installed modules the robot templates take', () => 
     assert.deepEqual(launchRobots(workspace()), ['koch_urdf', 'so_arm101_urdf']);
 });
 
-test('shortName and concreteName follow the lucy-tui naming', () => {
+test('startCommand gives the robot and leaves the instance name to lucyd', () => {
     assert.equal(shortName(emulator), 'emulator');
-    assert.equal(concreteName(emulator, 'koch_urdf'), 'lucy.emulator@koch_urdf');
-    assert.equal(concreteName(emulator, undefined), undefined);
-    assert.equal(concreteName(unit('foxglove.bridge', 'foxglove'), undefined), 'foxglove.bridge');
+    assert.deepEqual(startCommand(emulator, 'koch_urdf'), { cmd: 'start', unit: 'lucy.emulator@', args: ['koch_urdf'] });
+    assert.equal(startCommand(emulator, undefined), undefined);
+    assert.deepEqual(startCommand(unit('foxglove.bridge', 'foxglove'), undefined), { cmd: 'start', unit: 'foxglove.bridge' });
+    const robot = { name: 'robot', module_type: 'robot' };
+    const world = { name: 'world', choices: ['cube', 'default'], default: 'default' };
+    const argsOf = (args: UnitSummary['args']) => startCommand({ ...emulator, args }, 'koch_urdf')?.args;
+    assert.deepEqual(argsOf([robot, world]), ['koch_urdf']);
+    assert.deepEqual(argsOf([world, robot]), ['default', 'koch_urdf']);
 });
 
 test('unitsOf reads the robot from the instance arg, then from the instance name', () => {
@@ -100,7 +105,7 @@ test('unitsOf reads the robot from the instance arg, then from the instance name
         instanceOf('lucy.emulator@', 'custom', 'activating', 'start'),
         instanceOf('lucy.emulator@', 'so_arm101_urdf', 'inactive'),
     ]);
-    const instances: InstanceInfo[] = [{ instance: 'custom', arg: 'so_arm101_urdf' }];
+    const instances: InstanceInfo[] = [{ instance: 'custom', args: ['so_arm101_urdf'] }];
     assert.deepEqual(
         unitsOf(modules, instances, emulator).map((entry) => [entry.name, entry.robot]),
         [
@@ -116,12 +121,12 @@ test('a failed instance is listed but not live', () => {
     assert.equal(liveUnitsOf(modules, [], emulator).length, 0);
 });
 
-test('planStart with nothing running starts the instance with the robot as argument', () => {
+test('planStart with nothing running starts the template with the robot as argument', () => {
     const modules = workspace();
     const [backends] = launchSections(modules);
     assert.deepEqual(planStart(modules, [], backends, emulator, 'koch_urdf'), {
         stops: [],
-        start: { cmd: 'start', unit: 'lucy.emulator@koch_urdf', arg: 'koch_urdf' },
+        start: { cmd: 'start', unit: 'lucy.emulator@', args: ['koch_urdf'] },
     });
     assert.equal(planStart(modules, [], backends, emulator, undefined), undefined);
 });
@@ -138,6 +143,15 @@ test('planStart stops the other backend and the same backend on another robot', 
     ]);
     // Starting what already runs stops nothing else of itself.
     assert.deepEqual(planStart(modules, [], backends, simulation, 'koch_urdf')?.stops, ['lucy.emulator@so_arm101_urdf']);
+});
+
+test('planStart targets the instance that already runs this robot, whatever its name', () => {
+    const modules = workspace([instanceOf('lucy.emulator@', 'left', 'active')]);
+    const [backends] = launchSections(modules);
+    assert.deepEqual(planStart(modules, [{ instance: 'left', args: ['koch_urdf'] }], backends, emulator, 'koch_urdf'), {
+        stops: [],
+        start: { cmd: 'start', unit: 'lucy.emulator@left' },
+    });
 });
 
 test('planStart outside a robot section stops nothing', () => {

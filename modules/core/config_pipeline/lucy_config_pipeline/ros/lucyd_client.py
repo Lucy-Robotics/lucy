@@ -1,5 +1,5 @@
 """
-Minimal lucyd client: newline-delimited JSON over TCP (lucyd-proto, PROTO_VERSION 1).
+Minimal lucyd client: newline-delimited JSON over TCP (lucyd-proto, PROTO_VERSION 2).
 
 Used by the config pipeline to restart ``<backend>.stack@<instance>`` through lucyd
 instead of the legacy ``/lucy_control/restart`` Trigger service (multi-robot plan,
@@ -17,7 +17,7 @@ from pathlib import Path
 import socket
 import threading
 
-PROTO_VERSION = 1
+PROTO_VERSION = 2
 
 
 class LucydError(Exception):
@@ -175,10 +175,11 @@ class LucydClient:
         except (OSError, ValueError) as error:  # incl. TimeoutError, UnicodeDecodeError
             raise _TransportError(f"lucyd connection failed: {error}") from error
 
-    def start(self, unit: str, arg: str | None = None) -> dict:
+    def start(self, unit: str, args: list[str] | None = None) -> dict:
+        """Start a unit; the reply names it, as lucyd picks the instance of ``x@``."""
         command: dict = {"cmd": "start", "unit": unit}
-        if arg is not None:
-            command["arg"] = arg
+        if args:
+            command["args"] = args
         return self.request(command)
 
     def restart(self, unit: str) -> dict:

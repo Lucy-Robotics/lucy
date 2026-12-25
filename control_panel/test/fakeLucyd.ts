@@ -7,6 +7,11 @@ import { act } from './react-harness.ts';
 import type { ActiveState, ClientRequest, InstanceInfo, JobKind, Reply } from '../src/Services/lucyd/types.ts';
 import { INSTANCE_API_PORT, instanceUnit, lucydModules } from './fixtures/backendReplies.ts';
 
+/** Like lucyd, names the instance of a bare template after its first argument. */
+function startedUnit({ unit, args = [] }: { unit: string; args?: string[] }): string {
+    return unit.endsWith('@') ? `${unit}${args[0]}` : unit;
+}
+
 export function fakeLucyd(backends: string[]) {
     const modules = lucydModules(backends);
     const lucy = modules[0];
@@ -19,6 +24,7 @@ export function fakeLucyd(backends: string[]) {
         if (request.cmd === 'hello') return { kind: 'hello', daemon_version: '0', proto: request.proto, workspace: '/w', phase: 'running' };
         if (request.cmd === 'list') return structuredClone({ kind: 'modules', modules });
         if (request.cmd === 'instances') return { kind: 'instances', instances };
+        if (request.cmd === 'start') return { kind: 'started', unit: startedUnit(request) };
         return { kind: 'done' };
     };
 
@@ -45,7 +51,7 @@ export function fakeLucyd(backends: string[]) {
 
     return {
         commands: () => sent.filter(({ cmd }) => cmd === 'start' || cmd === 'stop')
-            .map((request) => `${request.cmd} ${(request as { unit: string }).unit}`),
+            .map((request) => `${request.cmd} ${startedUnit(request as { unit: string; args?: string[] })}`),
         refuseStarts: (reason: string) => { refusal = reason; },
         setUnit: (name: string, state: ActiveState, job?: JobKind) => act(async () => {
             const [, instance] = name.split('@');
@@ -54,7 +60,7 @@ export function fakeLucyd(backends: string[]) {
             else lucy.units.push(instanceUnit(name, state, job));
             instances = state === 'inactive' && !job
                 ? instances.filter((entry) => entry.instance !== instance)
-                : [{ instance, arg: instance, ports: [{ unit: `core.api@${instance}`, port: INSTANCE_API_PORT }] }];
+                : [{ instance, args: [instance], ports: [{ unit: `core.api@${instance}`, port: INSTANCE_API_PORT }] }];
             for (const socket of sockets) socket.onmessage?.({ data: JSON.stringify({ type: 'event', event: 'state', unit: name, state, job }) });
         }),
         restore: () => { globals.WebSocket = previous; },

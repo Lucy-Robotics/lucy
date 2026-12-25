@@ -61,6 +61,7 @@ description = "Real InMoov i2: hardware stack and its MCU bridges"
 requires = ["hardware.robot@%i", "inmoov_i2_urdf.bridges@%i"]
 relaunch = false
 
-[units."robot@".arg]
+[[units."robot@".args]]
+name = "robot"
 kind = "module"
 module_type = "robot"
