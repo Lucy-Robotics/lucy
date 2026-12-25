@@ -43,8 +43,6 @@ def test_progress_labels():
         "Activating controllers",
         "Ready",
     ]
-    m = in_step("sim", S.WAITING_SIM_CONTROLLERS)
-    assert m.progress() == (2, 2, "Waiting for Gazebo controllers")
 
 
 def test_progress_stopping_and_idle():

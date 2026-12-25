@@ -21,29 +21,24 @@ No callback sleeps, so `/lucy/active_client` (torque) stays responsive during a 
 ## States
 
 `STOPPED`, `PREPARING`, `STARTING_RSP`, `STARTING_CM`, `STARTING_BRIDGES`, `SPAWNING`,
-`WAITING_SIM_CONTROLLERS`, `READY`, `AWAITING_CALIBRATION`, `STOPPING`, `FAULT`.
+`READY`, `AWAITING_CALIBRATION`, `STOPPING`, `FAULT`.
 
 | Path | Plan (then terminal state) |
 |---|---|
 | real | RSP, CM, BRIDGES, SPAWNING, then `READY` |
 | mock (`use_mock_hardware`) | RSP, CM, SPAWNING, then `READY` |
 | real, not calibrated | RSP (+ BRIDGES if `bridge_when_uncalibrated`), then `AWAITING_CALIBRATION` |
-| sim (`use_gazebo_sim`) | RSP, WAITING_SIM_CONTROLLERS, then `READY` |
-| `gazebo_only` | WAITING_SIM_CONTROLLERS, then `READY` |
 
 `RESTART` is accepted in `READY`, `AWAITING_CALIBRATION`, `FAULT`, `STOPPED` and refused
 elsewhere. A failure (step error, timeout, dead child) goes to `STOPPING`, then `FAULT`
 with the reason. A foreign `controller_manager` found in `PREPARING` goes straight to
 `FAULT`. Children (RSP, CM, bridges) are watched in the startup steps, in `READY` and in
 `AWAITING_CALIBRATION`: a dead one gives `CHILD_DIED`, `STOPPING`, then `FAULT` with the
-reason `<name> exited with code X: <last log line>`. On the
-sim paths the controller manager belongs to gz_ros2_control and is not watched; our RSP is.
+reason `<name> exited with code X: <last log line>`.
 
 Deadlines: 60 s for `/robot_description` and for `list_controllers` of our CM
 (`READY_TIMEOUT_S`), 60 s + 30 s per extra controller + 10 s for the spawner, 2 s of
-discovery settle before the foreign-CM check, 2 s for the torque publishers match,
-60 s for Gazebo to report an active controller (`SIM_CONTROLLERS_TIMEOUT_S`; polled at
-most once a second through `/controller_manager/list_controllers`).
+discovery settle before the foreign-CM check, 2 s for the torque publishers match.
 
 ## State file and topic
 
@@ -90,11 +85,10 @@ joints, so it needs a human decision.
 
 Synchronous: it answers when the stack reaches `READY`, `AWAITING_CALIBRATION` or `FAULT`
 (`success` is false only for `FAULT`). During a transition it answers
-`restart already in progress`. Messages: `control stack restarted.` (plus a Gazebo note
-in sim), the `calibration requise: ...` text, or the failure reason.
+`restart already in progress`. Messages: `control stack restarted.`, the `calibration requise: ...` text, or the failure reason.
 
 ## Parameters
 
 `urdf_path`, `base_path`, `controllers_yaml`, `ros2_control_file`, `config_dir`,
-`package_root`, `use_gazebo_sim`, `use_mock_hardware`, `gazebo_only`, `autostart`
+`package_root`, `use_mock_hardware`, `autostart`
 (restart from a one-shot timer), `bridge_when_uncalibrated`, `auto_recover`, `auto_recover_max`.

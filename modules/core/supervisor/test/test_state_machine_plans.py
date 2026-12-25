@@ -18,10 +18,8 @@ def test_plan_for_paths():
 
 
 def test_plan_precedence():
-    assert plan_for(True, True, True, True) == [S.WAITING_SIM_CONTROLLERS]
-    assert plan_for(True, False, True, True) == PATHS["sim"][1]
-    assert plan_for(False, False, True, True) == PATHS["mock"][1]
-    assert terminal_for(False, False, True, True) == S.READY
+    assert plan_for(True, True) == PATHS["mock"][1]
+    assert terminal_for(True, True) == S.READY
 
 
 def test_plan_uncalibrated_with_bridge():

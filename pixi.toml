@@ -103,16 +103,12 @@ shell = "bash launcher/scripts/pixi_dev_shell.sh"
 
 [feature.launcher.target.unix.tasks]
 # lucy_bringup stacks (launcher/scripts/pixi_lucy_launch.sh; NixOS GL via launcher/scripts/nix_gl_env.sh).
-# lucy.launch.py backend:=emulator|gazebo (hardware runs under lucyd, see `hardware` below); extra args pass through, e.g. `pixi run core -- domain_id:=3`.
+# lucy.launch.py backend:=emulator (Gazebo and hardware run under lucyd); extra args pass through, e.g. `pixi run core -- domain_id:=3`.
 core = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh" }
-gazebo = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh backend:=gazebo" }
-gazebo-headless = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh backend:=gazebo headless:=true" }
 
 [feature.launcher.target.win-64.tasks]
 rcl = { cmd = "python -c 'import rclpy; print(rclpy.__file__)'" } # TMP task for testing
 core = { cmd = "python launcher/scripts/pixi_lucy_launch.py" }
-gazebo = { cmd = "python launcher/scripts/pixi_lucy_launch.py backend:=gazebo" }
-gazebo-headless = { cmd = "python launcher/scripts/pixi_lucy_launch.py backend:=gazebo headless:=true" }
 # core starts this automatically; here for running it standalone.
 joint-states = "ros2 run joint_state_publisher joint_state_publisher"
 
@@ -286,11 +282,9 @@ rqt = { cmd = "bash launcher/scripts/pixi_gui_launch.sh rqt" }
 
 [feature.ros_gui.target.unix.tasks]
 rviz = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh rviz:=true" }
-gazebo-rviz = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh backend:=gazebo headless:=true rviz:=true" }
 
 [feature.ros_gui.target.win-64.tasks]
 rviz = { cmd = "python launcher/scripts/pixi_lucy_launch.py rviz:=true" }
-gazebo-rviz = { cmd = "python launcher/scripts/pixi_lucy_launch.py backend:=gazebo headless:=true rviz:=true" }
 
 # --- teleop_gamepad (modules/addons/teleop_gamepad/module.toml) ---
 [feature.teleop_gamepad.dependencies]

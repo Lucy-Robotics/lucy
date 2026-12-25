@@ -7,8 +7,8 @@
 #   1. Prepends host GL libs (NixOS nixGL / opengl-driver, or Jetson tegra/nvidia)
 #   2. Sets EGL vendor + GZ_IP for OGRE / Gazebo transport
 #
-# Usage (via scripts/pixi_lucy_launch.sh, scripts/pixi_gui_launch.sh, launcher):
-#   pixi run gazebo
+# Sourced by scripts/pixi_lucy_launch.sh, scripts/pixi_gui_launch.sh, the launcher and
+# the gazebo.sim@ unit (modules/backends/gazebo/scripts/sim.sh).
 #
 # Do not set LUCY_NIX_GL=0 on NixOS or Jetson — EGL vars alone are not enough.
 # Override wrapper (NixOS AMD/NVIDIA): LUCY_NIX_GL_WRAPPER=nixGLIntel
@@ -103,9 +103,14 @@ _lucy_prepend_nix_gl() {
 }
 
 _lucy_nixos_gazebo_env() {
-  local vendor=/run/opengl-driver/share/glvnd/egl_vendor.d/50_mesa.json
-  if [[ -z "${__EGL_VENDOR_LIBRARY_FILENAMES:-}" ]] && [[ -f "$vendor" ]]; then
-    export __EGL_VENDOR_LIBRARY_FILENAMES="$vendor"
+  local dir=/run/opengl-driver/share/glvnd/egl_vendor.d
+  if [[ -z "${__EGL_VENDOR_LIBRARY_FILENAMES:-}" ]] && [[ -f "$dir/50_mesa.json" ]]; then
+    # Mesa cannot drive an NVIDIA GPU, which a laptop may list first.
+    if [[ -f "$dir/10_nvidia.json" ]]; then
+      export __EGL_VENDOR_LIBRARY_FILENAMES="$dir/10_nvidia.json:$dir/50_mesa.json"
+    else
+      export __EGL_VENDOR_LIBRARY_FILENAMES="$dir/50_mesa.json"
+    fi
   fi
   export GZ_IP="${GZ_IP:-127.0.0.1}"
 }

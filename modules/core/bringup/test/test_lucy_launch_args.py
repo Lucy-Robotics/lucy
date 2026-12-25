@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""lucy.launch.py argument rules: backend / headless / domain_id and the robot's bridge."""
+"""lucy.launch.py argument rules: backend / domain_id and the robot's bridge."""
 
 from __future__ import annotations
 
@@ -26,7 +26,6 @@ _LAUNCH_DIR = Path(__file__).resolve().parents[1] / "launch"
 
 DEFAULTS = {
     "backend": "emulator",
-    "headless": "false",
     "rviz": "false",
     "web_ros_api": "true",
     "domain_id": "0",
@@ -89,17 +88,10 @@ def _applied(mod, **overrides):
     return context.launch_configurations, context.environment
 
 
-@pytest.mark.parametrize(
-    "backend, gazebo, mock",
-    [("emulator", "false", "true"), ("gazebo", "true", "false")],
-)
-def test_backend_drives_gazebo_and_mock_without_a_bridge(
-    mod, robot, backend, gazebo, mock
-):
+def test_the_emulator_runs_mock_hardware_without_a_bridge(mod, robot):
     robot("bridge: host\n")
-    configs, env = _applied(mod, backend=backend)
-    assert configs["use_gazebo"] == gazebo
-    assert configs["use_mock_hardware"] == mock
+    configs, env = _applied(mod, backend="emulator")
+    assert configs["use_mock_hardware"] == "true"
     assert env["LUCY_BRIDGE"] == ""
 
 
@@ -117,8 +109,7 @@ def test_domain_id_is_exported(mod):
 @pytest.mark.parametrize(
     "overrides, message",
     [
-        ({"headless": "true"}, "headless:=true only applies to backend:=gazebo"),
-        ({"backend": "gazebo", "headless": "maybe"}, "must be true or false"),
+        ({"rviz": "maybe"}, "must be true or false"),
         ({"domain_id": "102"}, "from 0 to 101"),
         ({"domain_id": "-1"}, "from 0 to 101"),
         ({"domain_id": "abc"}, "from 0 to 101"),
@@ -130,54 +121,13 @@ def test_invalid_arguments_raise(mod, overrides, message):
         mod.launch_settings(_context(**overrides))
 
 
-@pytest.mark.parametrize(
-    "overrides, module",
-    [({"rviz": "true"}, "ros_gui"), ({"backend": "gazebo"}, "gazebo")],
-)
-def test_a_missing_module_is_named_in_the_error(mod, monkeypatch, overrides, module):
+def test_rviz_without_its_module_names_the_module(mod, monkeypatch):
     def missing(package):
         raise mod.PackageNotFoundError(package)
 
     monkeypatch.setattr(mod, "get_package_share_directory", missing)
-    with pytest.raises(RuntimeError, match=f"lucy add {module}"):
-        mod.launch_settings(_context(**overrides))
-
-
-@pytest.fixture
-def linux_egl(mod, monkeypatch, tmp_path):
-    monkeypatch.setattr(mod.sys, "platform", "linux")
-    monkeypatch.delenv("__EGL_VENDOR_LIBRARY_FILENAMES", raising=False)
-    vendors = tmp_path / "egl_vendor.d"
-    vendors.mkdir()
-    monkeypatch.setattr(mod, "EGL_VENDOR_DIRS", (str(vendors),))
-    return vendors
-
-
-def test_headless_gazebo_without_an_egl_driver_names_the_mesa_packages(mod, linux_egl):
-    with pytest.raises(
-        RuntimeError, match="sudo apt install libegl-mesa0 libgl1-mesa-dri"
-    ):
-        mod.launch_settings(_context(backend="gazebo", headless="true"))
-
-
-def test_headless_gazebo_starts_with_a_system_egl_driver(mod, linux_egl):
-    (linux_egl / "50_mesa.json").write_text("{}")
-
-    assert (
-        mod.launch_settings(_context(backend="gazebo", headless="true"))["backend"]
-        == "gazebo"
-    )
-
-
-def test_a_forced_egl_vendor_skips_the_driver_check(mod, linux_egl, monkeypatch):
-    monkeypatch.setenv(
-        "__EGL_VENDOR_LIBRARY_FILENAMES", "/usr/share/glvnd/egl_vendor.d/10_nvidia.json"
-    )
-
-    assert (
-        mod.launch_settings(_context(backend="gazebo", headless="true"))["backend"]
-        == "gazebo"
-    )
+    with pytest.raises(RuntimeError, match="lucy add ros_gui"):
+        mod.launch_settings(_context(rviz="true"))
 
 
 @pytest.mark.parametrize("value", ["mock", "sim", "real", ""])
@@ -286,28 +236,27 @@ def test_module_nodes_can_be_left_to_lucyd(mod, value, started):
     assert action.condition.evaluate(context) is started
 
 
-def test_hardware_is_refused_with_the_lucyd_command(mod, robot):
-    robot("bridge: host\n")
-    with pytest.raises(RuntimeError, match="not a lucy_bringup backend") as error:
-        mod.launch_settings(_context(backend="hardware"))
+@pytest.mark.parametrize(
+    "backend, start",
+    [("gazebo", "lucy.simulation@<robot_package>"), ("hardware", "--arg")],
+)
+def test_a_lucyd_backend_is_refused_with_its_command(mod, web, backend, start):
+    message = f"{backend} is not a lucy_bringup backend"
+    with pytest.raises(RuntimeError, match=message) as error:
+        mod.launch_settings(_context(backend=backend))
     assert "lucyctl -- start" in str(error.value)
-    assert "--arg" in str(error.value)
+    assert start in str(error.value)
+    with pytest.raises(RuntimeError, match=f"web_ros_api.launch.py: {message}"):
+        web._refuse_lucyd_backends(_context(backend=backend))
 
 
-@pytest.mark.parametrize("backend", ["emulator", "gazebo"])
-def test_other_backends_are_not_refused(mod, robot, backend):
-    robot("bridge: host\n")
-    assert mod.launch_settings(_context(backend=backend))["backend"] == backend
-
-
-def test_web_ros_api_refuses_hardware(web):
-    with pytest.raises(RuntimeError, match="web_ros_api.launch.py: hardware is not"):
-        web._refuse_hardware(_context(backend="hardware"))
-    web._refuse_hardware(_context(backend="emulator"))
+def test_the_emulator_is_not_refused(mod, web):
+    assert mod.launch_settings(_context())["backend"] == "emulator"
+    web._refuse_lucyd_backends(_context())
 
 
 @pytest.mark.parametrize("file_name", ["lucy.launch.py", "web_ros_api.launch.py"])
-def test_the_hardware_guard_comes_before_every_process_or_include(file_name):
+def test_the_lucyd_guard_comes_before_every_process_or_include(file_name):
     from launch.actions import (
         DeclareLaunchArgument,
         ExecuteProcess,
@@ -327,7 +276,7 @@ def test_the_hardware_guard_comes_before_every_process_or_include(file_name):
     guard = (
         names.index("_apply_launch_settings")
         if file_name == "lucy.launch.py"
-        else names.index("_refuse_hardware")
+        else names.index("_refuse_lucyd_backends")
     )
     assert all(isinstance(e, DeclareLaunchArgument) for e in entities[:guard])
     side_effects = (

@@ -124,12 +124,6 @@
           },
           {
             "control": false,
-            "name": "/lucy/gazebo_running",
-            "type": "std_msgs/msg/Bool",
-            "access": "subscribe"
-          },
-          {
-            "control": false,
             "name": "/lucy/stack_status",
             "type": "std_msgs/msg/String",
             "access": "subscribe"
@@ -268,7 +262,8 @@
       "when": {},
       "default": false,
       "packages": [
-        "lucy_gazebo"
+        "lucy_gazebo",
+        "lucy_gazebo_plugins"
       ],
       "panel": false,
       "pixi_feature": true,

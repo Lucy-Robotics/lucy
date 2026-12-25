@@ -16,8 +16,27 @@ if str(ROOT.parent) not in sys.path:
 os.chdir(ROOT)
 
 
-@pytest.fixture
-def isolated_state(monkeypatch):
+# A second backend with its own option: the launcher config only has the emulator.
+SECOND_BACKEND = [
+    {
+        "id": "physics",
+        "name": "Physics",
+        "type": "modifier",
+        "dependencies": ["core"],
+        "choice": "backend",
+        "command": "backend:=physics",
+    },
+    {
+        "id": "physics_option",
+        "name": "Physics option",
+        "type": "modifier",
+        "dependencies": ["physics"],
+        "command": "physics_option:=true",
+    },
+]
+
+
+def _launcher_state(monkeypatch, extra=()):
     import json
 
     from launcher import state as state_module
@@ -41,4 +60,17 @@ def isolated_state(monkeypatch):
     }.items():
         monkeypatch.setattr(target, value)
 
+    ids = [package["id"] for package in config["packages"]]
+    after_emulator = ids.index("emulator") + 1
+    config["packages"][after_emulator:after_emulator] = extra
     return LauncherState(config)
+
+
+@pytest.fixture
+def isolated_state(monkeypatch):
+    return _launcher_state(monkeypatch)
+
+
+@pytest.fixture
+def two_backends(monkeypatch):
+    return _launcher_state(monkeypatch, SECOND_BACKEND)

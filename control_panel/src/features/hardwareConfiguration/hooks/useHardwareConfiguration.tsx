@@ -6,12 +6,11 @@
 import { message } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useActiveHardwareRos } from '../../../contexts/ActiveHardwareRosContext.tsx';
-import { useGazeboRunning } from '../../../hooks/useGazeboRunning.hook.ts';
 import { useRosConnection } from '../../../hooks/useRosConnection.hook.ts';
 import { HardwareConfigHandler } from '../../../Services/ros/handlers/HardwareConfig.handler.ts';
 import { parseHardwareConfigYaml } from '../../../Utils/hardwareConfigYaml.ts';
 import { resolveGeneratedFiles } from '../../../Utils/generatedFiles.ts';
-import { computeHardwareConfigDiff } from '../model/hardwareConfigDiff.ts';
+import { newlyEnabledActuators } from '../model/newlyEnabledActuators.ts';
 import { boardsToFlashGoal } from '../utils/boardsToFlashGoal.ts';
 import { useActivateConfigureWorkflow } from './useActivateConfigureWorkflow.tsx';
 import { useHardwareConfigEditor } from './useHardwareConfigEditor.tsx';
@@ -74,17 +73,11 @@ export function useHardwareConfiguration() {
         refetchActiveHardware,
     });
 
-    const gazeboRunning = useGazeboRunning();
-    // Always carry the latest active doc in a ref so the workflow can snapshot
-    // it without re-rendering or stale closures.
+    // The latest active doc in a ref, so a check reads it without a stale closure.
     const activeHardwareDocRef = useRef<Record<string, unknown> | null>(null);
     useEffect(() => {
         activeHardwareDocRef.current = activeHardwareDoc;
     }, [activeHardwareDoc]);
-    const getPreRunActiveSnapshot = useCallback(() => {
-        const doc = activeHardwareDocRef.current;
-        return doc ? (structuredClone(doc) as Record<string, unknown>) : null;
-    }, []);
 
     const pipelineBoardIds = useMemo(
         () => editor.boardRows.map((r) => r.boardId),
@@ -119,7 +112,6 @@ export function useHardwareConfiguration() {
         workflowSteps,
         workflowOverallPercent,
         workflowLastRunSucceeded,
-        workflowLastRunDiff,
         runActivateWorkflow,
         abortWorkflow,
         resetWorkflowPresentation,
@@ -128,7 +120,6 @@ export function useHardwareConfiguration() {
         isConnected,
         robotPackageName: serverRobotPackage,
         refetchActiveHardware,
-        getPreRunActiveSnapshot,
     });
 
     useEffect(() => {
@@ -213,8 +204,7 @@ export function useHardwareConfiguration() {
                 const res = await HardwareConfigHandler.getConfig(targetConfigName);
                 if (!res.success) return null;
                 const target = parseHardwareConfigYaml(res.config_yaml || '');
-                const diff = computeHardwareConfigDiff(active, target);
-                return diff.actuatorsNewlyEnabled;
+                return newlyEnabledActuators(active, target);
             } catch {
                 return null;
             }
@@ -355,8 +345,6 @@ export function useHardwareConfiguration() {
         workflowSteps,
         workflowOverallPercent,
         workflowLastRunSucceeded,
-        workflowLastRunDiff,
-        gazeboRunning,
         modalCanRun,
         modalRunBlockedReason,
         generatedFileNames,

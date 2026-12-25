@@ -9,14 +9,14 @@ Standalone robot package (selected via `robot_package:=so_arm101_urdf`) with:
 
 - Calibrated kinematics from `so101_new_calib.urdf`
 - ros2_control + `EmulatorSystem` (emulator backend) or `LucySystemHardware` (hardware backend)
-- Gazebo Harmonic backend
+- Gazebo Harmonic backend (`lucyctl start lucy.simulation@so_arm101_urdf`)
 - Measured joint positions from the servos, and guided calibration in the control panel
 
 ## Features
 
 - 6 revolute joints: `Rotation`, `Pitch`, `Elbow`, `Wrist_Pitch`, `Wrist_Roll`, `Jaw`
 - Compressed GLB meshes under `description/robot_description/meshes/stl/{full,light}/` (shown in the control panel; RViz and Gazebo show none for now)
-- Launch files: joint preview, control, Gazebo, RViz
+- Launch files: joint preview, control, RViz
 - Robot definition (`config/robot_definition.yaml`, no physical limits) to the active preset (`~/.local/share/lucy/robots/so_arm101_urdf/hardware/active.yaml`) to ros2_control / controllers / joint limits generated in `~/.cache/lucy`
 
 ## Documentation

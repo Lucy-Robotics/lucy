@@ -18,7 +18,6 @@ def xacro_arguments(robot_root: Path, backend: str, inputs: StackInputs) -> list
     return [
         str(urdf_xacro),
         f"base_path:={base_path.as_posix()}",
-        f"use_gazebo_sim:={str(backend == 'gazebo').lower()}",
         f"use_mock_hardware:={str(backend == 'emulator').lower()}",
         f"controller_config:={inputs.controllers_yaml.as_posix()}",
         *inputs.xacro_mappings(),
@@ -31,13 +30,11 @@ def xacro_command() -> list[str]:
     return [sys.executable, "-m", "xacro"]
 
 
+def run_xacro(arguments: list[str], output: Path) -> None:
+    subprocess.run([*xacro_command(), *arguments, "-o", str(output)], check=True)
+
+
 def write_robot_urdf(
     robot_root: Path, backend: str, inputs: StackInputs, output: Path
 ) -> None:
-    command = [
-        *xacro_command(),
-        *xacro_arguments(robot_root, backend, inputs),
-        "-o",
-        str(output),
-    ]
-    subprocess.run(command, check=True)
+    run_xacro(xacro_arguments(robot_root, backend, inputs), output)

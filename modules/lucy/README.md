@@ -7,7 +7,7 @@ Each target runs in an instance named after the robot.
 | Target | Starts |
 |---|---|
 | `lucy.emulator@` | `emulator.robot@`: ros2_control on the emulator, joints echo the command |
-| `lucy.simulation@` | `gazebo.robot@`: the robot in Gazebo |
+| `lucy.simulation@` | `gazebo.robot@`: the robot in Gazebo, in the world given as second argument |
 | `lucy.hardware@` | `hardware.robot@` and the robot's bridges (`<robot>.robot@`, when the robot module has one) |
 
 All three also want `control_panel.dev` (http://localhost:4004), shared by every instance.
@@ -20,6 +20,7 @@ Start one from `lucy-tui` (Launch tab), or with lucyctl:
 
 ```sh
 lucyctl start lucy.emulator@so_arm101_urdf
+lucyctl start lucy.simulation@so_arm101_urdf:cube    # a world of modules/backends/gazebo/worlds
 ```
 
 Name the instance yourself with `lucyctl start lucy.emulator@left --arg so_arm101_urdf`.

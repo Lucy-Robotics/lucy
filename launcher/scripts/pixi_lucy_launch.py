@@ -220,31 +220,12 @@ def launch_arg(args, name: str) -> str | None:
     return value
 
 
-def gazebo_requested(args) -> bool:
-    return (launch_arg(args, "backend") or "").lower() == "gazebo"
-
-
 def apply_domain_id(args) -> None:
     """Export ``domain_id:=N`` as ROS_DOMAIN_ID, so the joint_states fallback this
     script starts beside the launch joins the same graph."""
     domain_id = launch_arg(args, "domain_id")
     if domain_id:
         os.environ["ROS_DOMAIN_ID"] = domain_id
-
-
-def refuse_gazebo_on_windows() -> None:
-    """gz_ros2_control hosts a controller_manager inside the gz server, and that
-    crashes on Windows, taking the server with it. Say so instead of hanging."""
-    print(
-        "Gazebo is not supported on Windows yet.\n"
-        "gz_ros2_control runs a controller_manager inside the Gazebo server, and\n"
-        "it dies there with an access violation: "
-        "https://github.com/pal-robotics/pal_statistics/issues/27\n\n"
-        "For the 3D view use, in two terminals:\n"
-        "  pixi run core\n"
-        "  pixi run control-panel",
-        file=sys.stderr,
-    )
 
 
 def apply_dds_scope(windows: bool = os.name == "nt") -> None:
@@ -278,10 +259,6 @@ def apply_dds_scope(windows: bool = os.name == "nt") -> None:
 
 
 def main() -> int:
-    if os.name == "nt" and gazebo_requested(sys.argv[1:]):
-        refuse_gazebo_on_windows()
-        return 1
-
     from orphan_nodes import reap_orphaned_nodes
 
     apply_dds_scope()

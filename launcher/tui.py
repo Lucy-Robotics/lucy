@@ -88,7 +88,6 @@ def _draw_pkg_row(
     y,
     x,
     prefix,
-    indent,
     checkbox,
     name,
     attr,
@@ -107,7 +106,7 @@ def _draw_pkg_row(
         "stopped": (" [STOPPED]", curses.A_DIM),
     }
     status_str, status_attr = labels.get(status, ("", curses.A_DIM))
-    head = f"{prefix}{indent}{checkbox} "
+    head = f"{prefix}{checkbox} "
     room = stdscr.getmaxyx()[1] - x - len(head) - len(status_str) - 1
     base = head + _fit(name, max(room, 0))
     stdscr.addstr(y, x, base, attr)
@@ -288,7 +287,6 @@ def draw_tui(
             else:
                 can_enable = all(state.get_by_id(dep).selected for dep in p.dependencies)
             attr = curses.A_NORMAL if can_enable else curses.A_DIM
-            indent = "    " if p.subitem else ""
             core = state.get_by_id("core")
             starts_core = bool(p.choice) and core is not None and "core" in p.dependencies
             if starts_core:
@@ -305,7 +303,6 @@ def draw_tui(
                 row + i,
                 x,
                 prefix,
-                indent,
                 checkbox,
                 p.name,
                 attr,

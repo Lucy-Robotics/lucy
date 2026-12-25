@@ -79,7 +79,7 @@ class Poller:
 
 
 @pytest.fixture
-def state(isolated_state, monkeypatch):
+def state(two_backends, monkeypatch):
     for module in (tui, domain_field, links, sections):
         monkeypatch.setattr(module, "curses", Curses())
     monkeypatch.setattr(tui, "write_stack_status", lambda _s: None)
@@ -87,7 +87,7 @@ def state(isolated_state, monkeypatch):
     monkeypatch.setattr(tui, "take_backend_request", lambda _s: None)
     monkeypatch.setattr(tui, "take_stop_request", lambda: False)
     monkeypatch.setattr(tui, "take_restart_request", lambda: False)
-    return isolated_state
+    return two_backends
 
 
 def draw(state, height=80, width=120, current=0, folded=frozenset()):

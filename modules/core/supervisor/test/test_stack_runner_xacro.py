@@ -20,9 +20,7 @@ CFG = _StackConfig(
     urdf_path=Path("robot.urdf"),
     base_path=Path("base"),
     controllers_yaml=Path("controllers.yaml"),
-    use_gazebo_sim=True,
     use_mock_hardware=False,
-    gazebo_only=False,
     ros2_control_file="r.xacro",
     generated_xacro_args=("ros2_control_dir:=/gen",),
 )
@@ -37,7 +35,7 @@ def test_xacro_falls_back_to_the_one_on_path(monkeypatch):
     monkeypatch.setattr(stack_steps.shutil, "which", lambda name: "/usr/bin/xacro")
     cmd = StackRunner(RecordingLogger()).xacro_cmd(CFG)
     assert cmd[:2] == ["xacro", "robot.urdf"]
-    assert "use_gazebo_sim:=true" in cmd
+    assert "use_mock_hardware:=false" in cmd
     assert cmd[-1] == "ros2_control_dir:=/gen"
 
 

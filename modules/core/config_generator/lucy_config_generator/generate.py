@@ -60,7 +60,6 @@ def _xacro_argv(
     tail = [
         str(urdf_xacro),
         f"base_path:={base_path}",
-        "use_gazebo_sim:=false",
         "ros2_control_dir:=",
     ]
     if controller_config is not None:

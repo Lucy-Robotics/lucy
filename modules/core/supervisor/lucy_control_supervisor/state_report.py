@@ -35,13 +35,7 @@ class StateReport:
             return self._machine.reason
         if state is State.AWAITING_CALIBRATION:
             return run.calibration
-        note = ""
-        if run.cfg is not None and run.cfg.use_gazebo_sim:
-            note = (
-                " Gazebo: if URDF hardware topology changed, restart Gazebo "
-                "(gz_ros2_control loads URDF at spawn)."
-            )
-        return f"control stack restarted.{note}"
+        return "control stack restarted."
 
     def _payload(self) -> dict:
         payload = self._machine.snapshot()

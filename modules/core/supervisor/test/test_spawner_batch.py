@@ -29,9 +29,7 @@ def test_one_spawner_for_all_controllers(tmp_path, monkeypatch):
     monkeypatch.setattr(
         controller_spawner, "controllers_to_spawn", lambda *a, **k: names
     )
-    job = runner.start_spawn(
-        SimpleNamespace(controllers_yaml="x", use_gazebo_sim=False)
-    )
+    job = runner.start_spawn(SimpleNamespace(controllers_yaml="x"))
     assert job.done.wait(2.0) and job.result() == names
     assert len(calls) == 1
     cmd, kw = calls[0]

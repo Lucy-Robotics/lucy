@@ -92,32 +92,6 @@
       "default_on": false
     },
     {
-      "id": "gazebo",
-      "name": "Gazebo",
-      "description": "(backend:=gazebo)",
-      "type": "modifier",
-      "requires_module": "gazebo",
-      "dependencies": ["core"],
-      "conflicts": [],
-      "choice": "backend",
-      "command": "backend:=gazebo",
-      "readiness_check": "bash scripts/instance_pgrep.sh -f '[g]z sim' >/dev/null 2>&1",
-      "readiness_timeout": 120,
-      "default_on": false
-    },
-    {
-      "id": "headless",
-      "name": "Headless",
-      "description": "(server-only, no GUI)",
-      "type": "modifier",
-      "requires_module": "gazebo",
-      "dependencies": ["gazebo"],
-      "conflicts": [],
-      "command": "headless:=true",
-      "subitem": true,
-      "default_on": false
-    },
-    {
       "id": "control_panel",
       "name": "Control Panel",
       "description": "Web-based UI",
