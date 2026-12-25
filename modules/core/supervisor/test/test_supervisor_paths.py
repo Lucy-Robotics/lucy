@@ -1,16 +1,6 @@
 import json
-import time
 
-from engine_setup import active_controllers
 from engine_setup import setup_node
-from fakes import controllers
-from fakes import future
-from lucy_control_supervisor.state_machine import Event
-
-GAZEBO_NOTE = (
-    " Gazebo: if URDF hardware topology changed, restart Gazebo "
-    "(gz_ros2_control loads URDF at spawn)."
-)
 
 
 def test_real_path(make_node, tmp_path):
@@ -70,53 +60,6 @@ def test_uncalibrated_path_with_and_without_bridge(make_node, tmp_path):
         " (bridge started, torque off, for the calibration wizard)"
     )
     assert runner2.calls[-2:] == ["rsp", "bridges"]
-
-
-def test_sim_path_waits_for_an_active_controller(make_node, tmp_path):
-    h, runner, _ = setup_node(make_node, tmp_path, use_gazebo_sim=True)
-    active_controllers(h)
-    assert h.restart() == (True, "control stack restarted." + GAZEBO_NOTE)
-    assert h.names()[-3:] == ["STARTING_RSP", "WAITING_SIM_CONTROLLERS", "READY"]
-    assert runner.calls == ["terminate", "xacro", "rsp"]
-    assert h.states[-1]["total"] == 2
-    assert h.states[-1]["cm_pid"] is None
-
-
-def test_gazebo_only_path(make_node, tmp_path):
-    h, runner, _ = setup_node(
-        make_node, tmp_path, use_gazebo_sim=True, gazebo_only=True
-    )
-    active_controllers(h)
-    assert h.restart() == (True, "control stack restarted." + GAZEBO_NOTE)
-    assert runner.calls == ["terminate", "xacro"]
-    assert h.states[-1]["total"] == 1
-
-
-def test_sim_polls_list_controllers_at_most_once_a_second(make_node, tmp_path):
-    h, _, _ = setup_node(make_node, tmp_path, use_gazebo_sim=True, gazebo_only=True)
-    calls = []
-
-    def none_active():
-        calls.append(time.monotonic())
-        return future(controllers("inactive"))
-
-    h.node._list_controllers_async = none_active
-    h.node._machine.dispatch(Event.RESTART)
-    assert h.tick_until(lambda: h.names()[-1] == "WAITING_SIM_CONTROLLERS")
-    h.tick_until(lambda: False, timeout=0.5)
-    assert len(calls) == 1
-
-
-def test_sim_timeout_is_a_fault(make_node, tmp_path):
-    h, _, _ = setup_node(make_node, tmp_path, use_gazebo_sim=True, gazebo_only=True)
-    h.node.SIM_CONTROLLERS_TIMEOUT_S = 0.1
-    h.node._list_controllers_async = lambda: None
-    ok, msg = h.restart()
-    assert not ok
-    assert msg == (
-        "no active controller on /controller_manager/list_controllers within 0s"
-    )
-    assert h.states[-1]["state"] == "FAULT"
 
 
 def test_foreign_controller_manager_is_a_fault_without_starting_anything(

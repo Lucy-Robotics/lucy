@@ -1,7 +1,6 @@
 import json
 import time
 
-from engine_setup import active_controllers
 from engine_setup import dead_child
 from engine_setup import setup_node
 from fakes import controllers
@@ -35,14 +34,6 @@ def test_rsp_dying_in_awaiting_calibration_is_a_fault(make_node, tmp_path):
     runner.dead = dead_child("robot_state_publisher", 1, "no urdf")
     assert h.tick_until(lambda: h.states[-1]["state"] == "FAULT")
     assert h.states[-1]["reason"] == "robot_state_publisher exited with code 1: no urdf"
-
-
-def test_sim_ready_is_watched_for_rsp(make_node, tmp_path):
-    h, runner, _ = setup_node(make_node, tmp_path, use_gazebo_sim=True)
-    active_controllers(h)
-    assert h.restart()[0]
-    runner.dead = dead_child("robot_state_publisher", 1, "")
-    assert h.tick_until(lambda: h.states[-1]["state"] == "FAULT")
 
 
 class _Offset:

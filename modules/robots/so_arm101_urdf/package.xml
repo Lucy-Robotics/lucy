@@ -3,7 +3,7 @@
 <package format="3">
   <name>so_arm101_urdf</name>
   <version>0.1.0</version>
-  <description>SO-ARM101 6-DOF follower arm description and sim/visualization launches (URDF, Gazebo, RViz, ros2_control).</description>
+  <description>SO-ARM101 6-DOF follower arm description and visualization launches (URDF, RViz, ros2_control).</description>
   <maintainer email="contact@lucy-robotics.com">Lucy Robotics Team</maintainer>
   <license>GPL-3.0-or-later</license>
 

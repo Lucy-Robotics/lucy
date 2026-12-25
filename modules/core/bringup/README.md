@@ -8,10 +8,9 @@ System launch files of Lucy (package `lucy_bringup`). The tmux helpers and the R
 
 | Argument | Default | Meaning |
 |----------|---------|---------|
-| **`backend`** | `emulator` | **`emulator`**: ros2_control on mock hardware (no robot, no simulator). **`gazebo`**: the robot package's **`gazebo.launch.py`**. **`hardware`**: the physical robot. Refused: hardware is not a lucy_bringup backend. Calibration and the `require_calibrated` gate are lucyd units, so start the robot's unit: `pixi run lucyctl -- start <robot_package>.robot@<instance> --arg <robot_package>`. |
+| **`backend`** | `emulator` | **`emulator`**: ros2_control on mock hardware (no robot, no simulator). **`gazebo`** and **`hardware`** are refused with the command to use: they run as lucyd units. Gazebo: `pixi run lucyctl -- start lucy.simulation@<robot_package>`. The physical robot, whose calibration and `require_calibrated` gate are units too: `pixi run lucyctl -- start <robot_package>.robot@<instance> --arg <robot_package>`. |
 | *robot package* `bridge:` | *(none)* | Set in the robot package's **`config/control.launch.yaml`**. **`host`**: the host drives USB-serial servos (`lucy_host`, e.g. SO-ARM101). **`mcu_bridge`**: the host relays to the microcontroller boards of the active hardware YAML (`lucy_mcu_bridge`). Under lucyd the bridges are units of the robot module, not started by this launch. |
-| **`rviz`** | `false` | RViz2 with the **`robot_package`** RViz config (sim time in **`backend:=gazebo`**). |
-| **`headless`** | `false` | **`backend:=gazebo`** only: server-only gz-sim with EGL rendering, cameras still work without an X server. |
+| **`rviz`** | `false` | RViz2 with the **`robot_package`** RViz config. |
 | **`domain_id`** | `$ROS_DOMAIN_ID`, else `0` | **`ROS_DOMAIN_ID`** (0-101) for every process of the launch. One domain per robot on a shared network; tools run beside it (`ros2 topic`, rqt, lucy-cli) need the same `ROS_DOMAIN_ID`. |
 | **`robot_package`** | sole installed robot package, else `inmoov_urdf` | **`control.launch.py`**, config paths, RViz config share |
 | **`config_dir`** | *(empty)* | Override hardware YAML dir for **lucy_config_pipeline** |
@@ -30,13 +29,11 @@ ros2 launch lucy_bringup lucy.launch.py
 # Emulator backend + RViz
 ros2 launch lucy_bringup lucy.launch.py rviz:=true
 
-# Gazebo backend, server only
-ros2 launch lucy_bringup lucy.launch.py backend:=gazebo headless:=true
-
 # Second robot on the same network
-ros2 launch lucy_bringup lucy.launch.py backend:=gazebo domain_id:=3
+ros2 launch lucy_bringup lucy.launch.py domain_id:=3
 
-# Hardware backend: not a lucy_bringup backend, start the robot's lucyd unit
+# Gazebo and hardware: not lucy_bringup backends, start the robot's lucyd units
+pixi run lucyctl -- start lucy.simulation@so_arm101_urdf
 pixi run lucyctl -- start so_arm101_urdf.robot@so1 --arg so_arm101_urdf
 ```
 
@@ -46,7 +43,7 @@ pixi run lucyctl -- start so_arm101_urdf.robot@so1 --arg so_arm101_urdf
 
 ## Launch Arguments
 
-**`lucy.launch.py`:** **`backend`**, **`rviz`**, **`headless`**, **`domain_id`**, `robot_package`, `config_dir`, `urdf_path`, `base_path`, `controllers_yaml` (see **Overview** table, or `ros2 launch lucy_bringup lucy.launch.py --show-args`).
+**`lucy.launch.py`:** **`backend`**, **`rviz`**, **`domain_id`**, `robot_package`, `config_dir`, `urdf_path`, `base_path`, `controllers_yaml` (see **Overview** table, or `ros2 launch lucy_bringup lucy.launch.py --show-args`).
 
 ## Jetson requirements
 

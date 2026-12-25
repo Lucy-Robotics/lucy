@@ -26,6 +26,6 @@ python3 Lucy.py
 
 - Never move, torque-enable or take control of a real robot. Do not pick Hardware in the launcher or run `pixi run hardware`.
 - Leave these to CI in `.github/scripts`: `ci_tmux_launcher_smoke.sh`, `ci_tui_launch_test.py`, `ci_panel_e2e_test.py`, `ci_core_bringup_test.py`, `ci_panel_checks.py`, `ci_panel_viewer.py`, `ci_stack.py` and `ci_tui_driver.py`. They start the stack, overwrite `.env` or kill tmux sessions. `ci_colcon_test.sh` and `ci_colcon_test.py` are safe: they back `pixi run test-only`.
-- Task names in `pixi.toml` (`core`, `gazebo`, `gazebo-headless`, `hardware`, `control-panel`, `panel-build`, `panel-prod`, `panel-dev`) are used by `config/launcher_config.json`, `Lucy.py`, CI and `apps/windows`. Search them before renaming one.
+- Task names in `pixi.toml` (`core`, `hardware`, `control-panel`, `panel-build`, `panel-prod`, `panel-dev`) are used by `config/launcher_config.json`, `Lucy.py`, CI and `apps/windows`. Search them before renaming one.
 - Ports 9090 and 4004 appear in `config/launcher_config.json`, `.env.example` and `Lucy.py`, which prints them.
 - Add a test in `tests` for each change to a launcher module.

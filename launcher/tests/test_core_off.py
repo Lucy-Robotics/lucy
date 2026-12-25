@@ -31,11 +31,11 @@ class _Screen:
 
 
 @pytest.fixture
-def state(isolated_state, monkeypatch):
+def state(two_backends, monkeypatch):
     for module in (tui, domain_field, links, sections):
         monkeypatch.setattr(module, "curses", _Curses())
     monkeypatch.setenv("ROS_DOMAIN_ID", "0")
-    return isolated_state
+    return two_backends
 
 
 @pytest.fixture
@@ -75,11 +75,11 @@ def test_a_kept_modifier_is_active_with_core_on(state):
 
 def test_a_nested_modifier_is_inactive_when_any_ancestor_is_off(state):
     state.toggle("core")
-    state.toggle("gazebo")
-    state.toggle("headless")
+    state.toggle("physics")
+    state.toggle("physics_option")
     state.toggle("core")
-    state.get_by_id("gazebo").selected = False
-    assert not choices.is_active(state, state.get_by_id("headless"))
+    state.get_by_id("physics").selected = False
+    assert not choices.is_active(state, state.get_by_id("physics_option"))
 
 
 def test_apply_does_not_start_a_kept_modifier_while_core_is_off(state, shell):

@@ -29,9 +29,7 @@ def stack_config(tmp_path, **overrides):
         "urdf_path": tmp_path / "robot.urdf",
         "base_path": tmp_path / "base",
         "controllers_yaml": tmp_path / "controllers.yaml",
-        "use_gazebo_sim": False,
         "use_mock_hardware": False,
-        "gazebo_only": False,
         "ros2_control_file": "robot_ros2_control.xacro",
     }
     values.update(overrides)
@@ -51,8 +49,6 @@ class Host(
     READY_TIMEOUT_S = 5.0
     DISCOVERY_SETTLE_S = 1.0
     TORQUE_MATCH_TIMEOUT_S = 2.0
-    SIM_CONTROLLERS_TIMEOUT_S = 6.0
-    SIM_POLL_PERIOD_S = 1.0
     SPAWN_MARGIN_S = 1.0
     MAX_STEPS_PER_TICK = 8
     DEGRADED_POLL_S = 5.0
@@ -92,7 +88,6 @@ class Host(
             State.STARTING_CM: self._on_starting_cm,
             State.STARTING_BRIDGES: self._on_starting_bridges,
             State.SPAWNING: self._on_spawning,
-            State.WAITING_SIM_CONTROLLERS: self._on_waiting_sim,
             State.READY: self._on_ready,
             State.FAULT: self._on_fault,
         }

@@ -6,9 +6,18 @@ import faulthandler
 import math
 import os
 import re
-import subprocess
 import time
 
+from ci_lucyd import (
+    START_TIMEOUT_S,
+    join_robot_graph,
+    lucyd_running,
+    print_unit_logs,
+    start_lucy,
+    stop_lucy,
+    wait_for,
+    zenoh_client,
+)
 from ci_stack import (
     CLEANUP_TIMEOUT_S,
     PANEL_PORT,
@@ -18,16 +27,12 @@ from ci_stack import (
     check_robot_identity,
     exit_skipping_ros_teardown,
     log,
-    port_open,
 )
 
 ROBOT = "robocar_urdf"
-RUN = ROOT / ".lucy" / "run"
-ZENOH_CLIENT = RUN / ROBOT / "zenoh_client.json"
+ZENOH_CLIENT = zenoh_client(ROBOT)
 SCREENSHOT = ROOT / "log" / f"panel_e2e_{ROBOT}.png"
 PAGE_TIMEOUT_S = 120.0
-START_TIMEOUT_S = 180.0
-MOVE_TIMEOUT_S = 20.0
 STILL_S = 2.0
 STOP_LIMIT_S = 1.0
 DEADMAN, THROTTLE = "4", "7"
@@ -70,14 +75,6 @@ class Car:
         return self.odom.twist.twist.linear.x
 
 
-def wait_for(what: str, ok, timeout_s: float = MOVE_TIMEOUT_S) -> None:
-    deadline = time.time() + timeout_s
-    while not ok():
-        if time.time() > deadline:
-            raise CheckFailed(f"never saw {what}")
-        time.sleep(0.1)
-
-
 def press(page, buttons: dict[str, float], steering: float = 0.0) -> None:
     page.evaluate(SET_GAMEPAD, {"buttons": buttons, "steering": steering})
 
@@ -88,12 +85,6 @@ def start_robocar(page) -> None:
     page.get_by_role("menuitem", name="Robocar").click()
     wait_for("the robocar's ROS graph", ZENOH_CLIENT.is_file, START_TIMEOUT_S)
     log("picked Robocar in the panel's robot menu")
-
-
-def join_robot_graph() -> Ros:
-    os.environ["RMW_IMPLEMENTATION"] = "rmw_zenoh_cpp"
-    os.environ["ZENOH_SESSION_CONFIG_URI"] = str(ZENOH_CLIENT)
-    return Ros()
 
 
 def drive(page, car: Car) -> None:
@@ -140,7 +131,7 @@ def run() -> None:
         page.add_init_script(FAKE_GAMEPAD)
         try:
             start_robocar(page)
-            ros = join_robot_graph()
+            ros = join_robot_graph(ROBOT)
             car = Car(ros)
             check_robot_identity(ros, ROBOT)
             drive(page, car)
@@ -151,25 +142,13 @@ def run() -> None:
             browser.close()
 
 
-def lucyd_running() -> bool:
-    address = RUN / "lucyd.addr"
-    return address.is_file() and port_open(int(address.read_text().rsplit(":", 1)[1]))
-
-
-def print_unit_logs() -> None:
-    for path in sorted((RUN / "logs").glob("*.log")):
-        lines = path.read_text(errors="replace").splitlines()[-30:]
-        print(f"[{path.name}]", *lines, sep="\n", flush=True)
-
-
 def main() -> int:
     if lucyd_running():
         log("FAIL: Lucy already runs in this clone, stop it first")
         return 1
     ZENOH_CLIENT.unlink(missing_ok=True)
     try:
-        subprocess.run(["bash", "launch_lucy.sh"], cwd=ROOT, check=True)
-        wait_for("the control panel", lambda: port_open(PANEL_PORT), START_TIMEOUT_S)
+        start_lucy()
         run()
     except Exception as exc:
         log(f"FAIL: {exc}")
@@ -177,8 +156,7 @@ def main() -> int:
         return 1
     finally:
         faulthandler.dump_traceback_later(CLEANUP_TIMEOUT_S, exit=True)
-        if lucyd_running():
-            subprocess.run(["pixi", "run", "-e", os.environ["PIXI_ENVIRONMENT_NAME"], "lucyctl", "--", "shutdown"], cwd=ROOT)
+        stop_lucy()
     log("PASS: the gamepad drives the emulated robocar")
     return 0
 

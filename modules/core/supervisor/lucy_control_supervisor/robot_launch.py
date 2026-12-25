@@ -91,8 +91,6 @@ def control_launch_description(
         PythonLaunchDescriptionSource(f"{share}/launch/control_supervisor.launch.py"),
         launch_arguments={
             **{name: LaunchConfiguration(name) for name in arguments},
-            "use_gazebo_sim": "false",
-            "gazebo_only": "false",
             "autostart": "true",
             "config_dir": str(config_dir),
             "package_root": str(package_root),
@@ -153,7 +151,6 @@ def joint_preview_launch_description(
                 LaunchConfiguration("urdf_path"),
                 " base_path:=",
                 LaunchConfiguration("base_path"),
-                " use_gazebo_sim:=false",
             ]
         ),
         value_type=str,

@@ -3,11 +3,10 @@
 #
 # Usage:
 #   pixi run core
-#   pixi run gazebo-headless
-#   LUCY_ROBOT_PACKAGE=thais_urdf pixi run gazebo-rviz
+#   LUCY_ROBOT_PACKAGE=thais_urdf pixi run core
 #
 # Extra ros2 launch args are forwarded:
-#   bash scripts/pixi_lucy_launch.sh backend:=gazebo headless:=true
+#   bash scripts/pixi_lucy_launch.sh rviz:=true
 #   pixi run core -- domain_id:=3
 #
 # robot_package:= is only passed when LUCY_ROBOT_PACKAGE is set; otherwise

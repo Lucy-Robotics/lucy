@@ -1,0 +1,3 @@
+# What the Gazebo backend needs to know about this robot, with physics.xacro.
+# Pose of the external camera: x y z roll pitch yaw.
+camera_pose: [-0.45, -0.45, 0.37, 0, 0.4, 0.8]

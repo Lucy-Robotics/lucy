@@ -15,7 +15,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """
-Single entry bringup for Lucy: web panel APIs, ros2_control stack, optional RViz / Gazebo.
+Single entry bringup for Lucy: web panel APIs, ros2_control stack, optional RViz.
 
 Starts ``web_ros_api`` (lucy_api + lucy_config_pipeline) unless ``web_ros_api:=false``.
 Invalid argument combinations raise a ``RuntimeError`` naming the fix before anything starts.
@@ -23,19 +23,10 @@ Invalid argument combinations raise a ``RuntimeError`` naming the fix before any
 Arguments:
 ---------
 - ``backend`` (default ``emulator``): ``emulator`` runs ros2_control on mock hardware (no
-  robot, no simulator); ``gazebo`` runs the robot package's Gazebo stack; ``hardware``
-  drives the physical robot through the host firmware its robot package names with ``bridge:`` in
-  ``config/control.launch.yaml`` (fork the package to drive it another way): ``host``
-  drives USB-serial Feetech servos from the host (``lucy_host``, one per
-  ros2_control node); ``mcu_bridge`` relays to the microcontroller boards of the active
-  hardware YAML (``lucy_mcu_bridge``, one per board).
-  ``lucy_control_supervisor`` starts them with ``ros2 run`` and restarts them with the stack.
-  ``hardware`` is refused: it is not a lucy_bringup backend (calibration and the
-  ``require_calibrated`` gate are lucyd units), start the robot's lucyd unit instead.
+  robot, no simulator). ``gazebo`` and ``hardware`` are refused with the lucyd command
+  that replaces them: both run as lucyd units.
 - ``module_nodes`` (default ``true``): nodes of the installed modules.
-- ``rviz`` (default ``false``): RViz2 with the robot package's config (sim time in ``gazebo``).
-- ``headless`` (default ``false``, ``backend:=gazebo`` only): server-only gz-sim with EGL
-  rendering, so camera sensors keep producing frames without an X server.
+- ``rviz`` (default ``false``): RViz2 with the robot package's config.
 - ``web_ros_api`` (default ``true``): ``false`` leaves lucy_api and the config pipeline
   out, for a lucyd unit whose instance runs ``core.api@`` and ``core.config@``.
 - ``domain_id`` (default ``$ROS_DOMAIN_ID``, else ``0``): ROS_DOMAIN_ID (0-101) of every
@@ -47,7 +38,6 @@ Arguments:
 Examples::
 
     ros2 launch lucy_bringup lucy.launch.py rviz:=true
-    ros2 launch lucy_bringup lucy.launch.py backend:=gazebo headless:=true
 
 """
 
@@ -69,14 +59,11 @@ from launch.actions import OpaqueFunction
 from launch.actions import SetEnvironmentVariable
 from launch.actions import SetLaunchConfiguration
 from launch.conditions import IfCondition
-from launch.conditions import UnlessCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import Command
 from launch.substitutions import EnvironmentVariable
 from launch.substitutions import LaunchConfiguration
 from launch.substitutions import PathJoinSubstitution
 from launch_ros.actions import Node
-from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 from lucy_config_generator.data_dir import resolve_config_dir
 from lucy_config_generator.ensure import ensure_generated
@@ -86,19 +73,13 @@ from lucy_config_generator.stack_inputs import StackInputs
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from android.fast_cores import pinned_on_android  # noqa: E402, I100
-from lucyd_guard import refuse_hardware  # noqa: E402, I100
+from lucyd_guard import BACKENDS, refuse_lucyd_backend  # noqa: E402, I100
 
 CORE_NODES = "lucy_core_nodes"
 CORE_LAUNCHES = "lucy_core_launches"
 
-BACKENDS = ("emulator", "gazebo", "hardware")
 # Highest ROS_DOMAIN_ID that stays clear of ephemeral ports on every platform.
 MAX_DOMAIN_ID = 101
-EGL_VENDOR_DIRS = (
-    "/etc/glvnd/egl_vendor.d",
-    "/usr/share/glvnd/egl_vendor.d",
-    "/run/opengl-driver/share/glvnd/egl_vendor.d",
-)
 _TRUE = ("true", "1", "yes")
 _FALSE = ("false", "0", "no")
 
@@ -177,10 +158,8 @@ def _resolve_robot_paths(context):
         return []
     robot_root = _robot_root(robot_package)
     urdf_path, base_path = robot_description_paths(robot_root)
-    # RViz and gz-sim cannot read the committed meshopt GLBs: point them at plain meshes.
-    if LaunchConfiguration("backend").perform(context) == "gazebo" or _flag(
-        context, "rviz"
-    ):
+    # RViz cannot read the committed meshopt GLBs: point it at plain meshes.
+    if _flag(context, "rviz"):
         base_path = ensure_sim_meshes(robot_package, robot_root) or base_path
 
     config_dir = resolve_config_dir(
@@ -196,28 +175,11 @@ def _resolve_robot_paths(context):
         "base_path": base_path.as_posix(),
         "controllers_yaml": str(inputs.controllers_yaml),
     }
-    actions = [
-        SetLaunchConfiguration("config_dir", str(config_dir)),
-        SetLaunchConfiguration(
-            "generated_xacro_args",
-            "".join(f" {arg}" for arg in inputs.xacro_mappings()),
-        ),
-    ]
+    actions = [SetLaunchConfiguration("config_dir", str(config_dir))]
     for key, default_value in defaults.items():
         if not LaunchConfiguration(key).perform(context).strip():
             actions.append(SetLaunchConfiguration(key, default_value))
     return actions
-
-
-def _has_egl_driver() -> bool:
-    if not sys.platform.startswith("linux") or os.environ.get(
-        "__EGL_VENDOR_LIBRARY_FILENAMES"
-    ):
-        return True
-    return any(
-        Path(directory).is_dir() and any(Path(directory).glob("*.json"))
-        for directory in EGL_VENDOR_DIRS
-    )
 
 
 def _flag(context, name: str) -> bool:
@@ -233,8 +195,8 @@ def launch_settings(context) -> dict:
     """
     Read and check the launch settings against backend.
 
-    backend, headless, domain_id and robot_package are checked. backend:=hardware
-    is refused first: it runs under lucyd, so no bridge is read here.
+    backend, domain_id and robot_package are checked. The backends that run under
+    lucyd are refused first, so no bridge is read here.
     """
     # ros2 launch ignores unknown arguments: the old one would silently run the default.
     if "mode" in context.launch_configurations:
@@ -247,7 +209,7 @@ def launch_settings(context) -> dict:
         raise RuntimeError(
             f"lucy.launch.py: backend:={backend!r} must be one of {', '.join(BACKENDS)}."
         )
-    refuse_hardware(backend, "lucy.launch.py")
+    refuse_lucyd_backend(backend, "lucy.launch.py")
     bridge_arg = LaunchConfiguration("bridge", default="").perform(context).strip()
     domain_id = LaunchConfiguration("domain_id").perform(context).strip()
     robot_package = LaunchConfiguration("robot_package").perform(context).strip()
@@ -256,11 +218,6 @@ def launch_settings(context) -> dict:
         raise RuntimeError(
             f"lucy.launch.py: bridge:={bridge_arg} is no longer an argument: the robot "
             "package names its bridge in config/control.launch.yaml. Drop bridge:=."
-        )
-    if _flag(context, "headless") and backend != "gazebo":
-        raise RuntimeError(
-            f"lucy.launch.py: headless:=true only applies to backend:=gazebo "
-            f"(got backend:={backend})."
         )
     if not domain_id.isdigit() or int(domain_id) > MAX_DOMAIN_ID:
         raise RuntimeError(
@@ -281,20 +238,6 @@ def launch_settings(context) -> dict:
             raise RuntimeError(
                 "lucy.launch.py: rviz:=true needs RViz, run `lucy add ros_gui`."
             ) from None
-    if backend == "gazebo":
-        try:
-            get_package_share_directory("lucy_gazebo")
-        except PackageNotFoundError:
-            raise RuntimeError(
-                "lucy.launch.py: backend:=gazebo needs Gazebo, run `lucy add gazebo`."
-            ) from None
-    if _flag(context, "headless") and not _has_egl_driver():
-        raise RuntimeError(
-            "lucy.launch.py: headless:=true Gazebo renders through a system EGL "
-            "driver and none is installed. Install Mesa: sudo apt install "
-            "libegl-mesa0 libgl1-mesa-dri (or: sudo dnf install mesa-libEGL "
-            "mesa-dri-drivers / sudo pacman -S mesa)."
-        )
     return {
         "backend": backend,
         "bridge": "",
@@ -307,7 +250,7 @@ def _apply_launch_settings(context):
     """
     Validate the arguments, then derive what the rest of the launch reads.
 
-    Internal configurations: ``use_gazebo`` / ``use_mock_hardware``.
+    Internal configuration: ``use_mock_hardware``.
     Environment, set before any process starts so every child inherits it:
     ``ROS_DOMAIN_ID``, and ``LUCY_BRIDGE`` for lucy_control_supervisor (it starts the
     bridge firmwares).
@@ -316,9 +259,6 @@ def _apply_launch_settings(context):
     backend = settings["backend"]
     bridge = settings["bridge"] or "none"
     return [
-        SetLaunchConfiguration(
-            "use_gazebo", "true" if backend == "gazebo" else "false"
-        ),
         SetLaunchConfiguration(
             "use_mock_hardware", "true" if backend == "emulator" else "false"
         ),
@@ -364,8 +304,8 @@ def generate_launch_description():
         default_value="emulator",
         choices=list(BACKENDS),
         description=(
-            "emulator: mock hardware (no robot, no simulator); gazebo: Gazebo; "
-            "hardware: physical robot through the bridge its robot package names"
+            "emulator: mock hardware (no robot, no simulator); "
+            "gazebo and hardware are refused: they run as lucyd units"
         ),
     )
 
@@ -402,7 +342,7 @@ def generate_launch_description():
     rviz_arg = DeclareLaunchArgument(
         "rviz",
         default_value="false",
-        description="If true: RViz with the robot package config (sim time in backend:=gazebo)",
+        description="If true: RViz with the robot package config",
     )
 
     web_ros_api_arg = DeclareLaunchArgument(
@@ -410,15 +350,6 @@ def generate_launch_description():
         default_value="true",
         choices=["true", "false"],
         description="If false: no lucy_api nor config pipeline (lucyd runs them per instance)",
-    )
-
-    headless_arg = DeclareLaunchArgument(
-        "headless",
-        default_value="false",
-        description=(
-            "backend:=gazebo only. Server-only gz-sim with EGL rendering "
-            "(-s -r --headless-rendering); cameras still work without an X server."
-        ),
     )
 
     urdf_path_arg = DeclareLaunchArgument(
@@ -435,8 +366,6 @@ def generate_launch_description():
         default_value="",
         description="xacro base_path. Empty -> <robot_package>/description",
     )
-    urdf_path = LaunchConfiguration("urdf_path")
-    base_path = LaunchConfiguration("base_path")
     controllers_yaml_arg = DeclareLaunchArgument(
         "controllers_yaml",
         default_value="",
@@ -472,28 +401,7 @@ def generate_launch_description():
     controllers_yaml = LaunchConfiguration("controllers_yaml")
 
     # Set by _apply_launch_settings from backend:=.
-    use_gazebo = LaunchConfiguration("use_gazebo")
     use_mock_hardware = LaunchConfiguration("use_mock_hardware")
-
-    robot_description = ParameterValue(
-        Command(
-            [
-                "xacro ",
-                urdf_path,
-                " base_path:=",
-                base_path,
-                " use_gazebo_sim:=",
-                use_gazebo,
-                " use_mock_hardware:=",
-                use_mock_hardware,
-                " controller_config:=",
-                controllers_yaml,
-                LaunchConfiguration("generated_xacro_args", default=""),
-            ]
-        ),
-        value_type=str,
-    )
-    robot_description_dict = {"robot_description": robot_description}
 
     module_nodes_arg = DeclareLaunchArgument(
         "module_nodes",
@@ -504,18 +412,6 @@ def generate_launch_description():
     module_nodes = OpaqueFunction(
         function=_module_nodes,
         condition=IfCondition(LaunchConfiguration("module_nodes")),
-    )
-
-    robot_state_publisher = Node(
-        condition=IfCondition(use_gazebo),
-        package="robot_state_publisher",
-        executable="robot_state_publisher",
-        name="robot_state_publisher",
-        output="screen",
-        parameters=[
-            robot_description_dict,
-            {"use_sim_time": use_gazebo},
-        ],
     )
 
     rviz = GroupAction(
@@ -533,40 +429,11 @@ def generate_launch_description():
                         )
                     ]
                 ),
-                launch_arguments=[
-                    ("use_sim_time", use_gazebo),
-                ],
-            ),
-        ],
-    )
-
-    gazebo = GroupAction(
-        condition=IfCondition(use_gazebo),
-        actions=[
-            IncludeLaunchDescription(
-                PythonLaunchDescriptionSource(
-                    [
-                        PathJoinSubstitution(
-                            [
-                                FindPackageShare(LaunchConfiguration("robot_package")),
-                                "launch",
-                                "gazebo.launch.py",
-                            ]
-                        )
-                    ]
-                ),
-                launch_arguments=[
-                    ("urdf_path", LaunchConfiguration("urdf_path")),
-                    ("base_path", LaunchConfiguration("base_path")),
-                    ("controllers_yaml", controllers_yaml),
-                    ("headless", LaunchConfiguration("headless")),
-                ],
             ),
         ],
     )
 
     ros2_control_launch = GroupAction(
-        condition=UnlessCondition(use_gazebo),
         actions=[
             IncludeLaunchDescription(
                 PythonLaunchDescriptionSource(
@@ -599,7 +466,6 @@ def generate_launch_description():
             rviz_arg,
             module_nodes_arg,
             web_ros_api_arg,
-            headless_arg,
             urdf_path_arg,
             base_path_arg,
             controllers_yaml_arg,
@@ -614,10 +480,8 @@ def generate_launch_description():
             LogInfo(msg="========================================"),
             web_ros_api_launch,
             module_nodes,
-            robot_state_publisher,
             pinned_on_android(ros2_control_launch),
             rviz,
-            gazebo,
             LogInfo(msg="========================================"),
         ]
     )

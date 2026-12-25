@@ -18,9 +18,7 @@ def config(config_dir):
         urdf_path=Path("robot.urdf"),
         base_path=Path("base"),
         controllers_yaml=Path("controllers.yaml"),
-        use_gazebo_sim=False,
         use_mock_hardware=False,
-        gazebo_only=False,
         ros2_control_file="r.xacro",
         config_dir=config_dir,
     )

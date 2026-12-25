@@ -60,15 +60,13 @@ Run in **separate terminals** (or use the Control Center, `python3 Lucy.py`). RO
 |------|---------|
 | Core (emulator backend) | `pixi run core` |
 | Hardware backend | `pixi run lucyctl -- start <robot_package>.robot@<instance> --arg <robot_package>` (`pixi run hardware` prints it) |
-| Gazebo GUI | `pixi run gazebo` |
-| Gazebo headless | `pixi run gazebo-headless` |
-| Gazebo + RViz (`ros_gui` module) | `pixi run gazebo-rviz` |
+| Gazebo backend | `pixi run lucyctl -- start lucy.simulation@<robot_package>` |
 | RViz (`ros_gui` module) | `pixi run rviz` |
 | Control panel | `pixi run control-panel` |
 | rqt (`ros_gui` module) | `pixi run rqt` |
 | Lucy CLI | `pixi run lucy-cli` |
 
-Robot package: `LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run gazebo-headless` (default: the only robot package installed, else `inmoov_urdf`).
+Robot package: `LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run core` (default: the only robot package installed, else `inmoov_urdf`).
 
 See [`docs/developer_lucy_packages.md`](developer_lucy_packages.md#launch) for Control Center vs Pixi workflows and the debug shell.
 
@@ -76,7 +74,7 @@ Colcon uses `--symlink-install` on Linux/macOS and `--merge-install` on Windows 
 
 Activation scripts (`install/setup.bash` or `install/setup.bat`) are wired via `[target.unix.activation]` / `[target.win.activation]` in `pixi.toml`, so `pixi run` and `pixi shell` automatically overlay the workspace. `GZ_SIM_SYSTEM_PLUGIN_PATH` points at conda Gazebo plugins. On **Linux**, `launcher/scripts/gz_rendering_env.sh` discovers ogre2 plugin/resource paths (version-agnostic).
 
-On **Jetson**, also source [`launcher/scripts/nix_gl_env.sh`](../launcher/scripts/nix_gl_env.sh) (automatic for `pixi run gazebo*`, `rqt`, `lucy-cli`, and the launcher) so Tegra/NVIDIA GL libraries precede conda Mesa. Jetson detection is implemented in [`launcher/platform.py`](../launcher/platform.py); bash scripts source [`launcher/scripts/detect_jetson.sh`](../launcher/scripts/detect_jetson.sh).
+On **Jetson**, also source [`launcher/scripts/nix_gl_env.sh`](../launcher/scripts/nix_gl_env.sh) (automatic for the Gazebo units, `rqt`, `lucy-cli`, and the launcher) so Tegra/NVIDIA GL libraries precede conda Mesa. Jetson detection is implemented in [`launcher/platform.py`](../launcher/platform.py); bash scripts source [`launcher/scripts/detect_jetson.sh`](../launcher/scripts/detect_jetson.sh).
 
 ## Lock refresh checklist
 

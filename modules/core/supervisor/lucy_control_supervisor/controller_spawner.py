@@ -31,10 +31,7 @@ class ControllerSpawner:
     SPAWNER_PER_CONTROLLER_S = 30.0
 
     def start_spawn(self, cfg: _StackConfig) -> SpawnJob:
-        names = controllers_to_spawn(
-            cfg.controllers_yaml,
-            include_torque_enable=not cfg.use_gazebo_sim,
-        )
+        names = controllers_to_spawn(cfg.controllers_yaml, include_torque_enable=True)
         if not names:
             self._logger.warning(f"no controllers to spawn in {cfg.controllers_yaml}")
             job = SpawnJob([])

@@ -15,11 +15,9 @@ rqt = { cmd = "bash launcher/scripts/pixi_gui_launch.sh rqt" }
 
 [pixi.target.unix.tasks]
 rviz = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh rviz:=true" }
-gazebo-rviz = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh backend:=gazebo headless:=true rviz:=true" }
 
 [pixi.target.win-64.tasks]
 rviz = { cmd = "python launcher/scripts/pixi_lucy_launch.py rviz:=true" }
-gazebo-rviz = { cmd = "python launcher/scripts/pixi_lucy_launch.py backend:=gazebo headless:=true rviz:=true" }
 
 [units."rviz@"]
 type = "service"
