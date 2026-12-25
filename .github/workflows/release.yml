@@ -35,7 +35,7 @@ jobs:
         run: |
           [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must look like v1.2.3, got '$VERSION'"; exit 1; }
 
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: dev
           fetch-depth: 0
@@ -67,7 +67,7 @@ jobs:
       run:
         working-directory: apps/windows
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: The tag matches version.txt
         shell: pwsh
@@ -75,7 +75,7 @@ jobs:
           $want = (Get-Content ../../version.txt -Raw).Trim()
           if ("${{ github.ref_name }}" -ne $want) { throw "tag ${{ github.ref_name }} but version.txt says $want" }
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 8.0.x
 
