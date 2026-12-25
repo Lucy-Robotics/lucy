@@ -4,8 +4,8 @@ use thiserror::Error;
 
 pub struct Specifiers<'a> {
     pub instance: Option<&'a str>,
-    /// Main argument of the instance (`%a`): falls back to the instance when unset.
-    pub argument: Option<&'a str>,
+    /// Arguments of the instance (`%1`, `%2`, ...): `%1` falls back to the instance when unset.
+    pub arguments: &'a [String],
     /// First TCP port allocated by lucyd for the instance (`%p`).
     pub port: Option<u16>,
     pub name: &'a str,
@@ -18,6 +18,10 @@ pub struct Specifiers<'a> {
 pub enum SpecifierError {
     #[error("`%{1}` in `{0}`: only a template unit (name ending in @) has an instance")]
     NoInstance(String, char),
+    #[error("`%{1}` in `{0}`: the instance has no argument {1}")]
+    NoArgument(String, char),
+    #[error("`%a` in `{0}`: arguments are numbered, use `%1`")]
+    ReplacedByNumber(String),
     #[error("`%p` in `{0}`: the instance has no allocated tcp port")]
     NoPort(String),
     #[error("unknown specifier `%{1}` in `{0}`")]
@@ -41,11 +45,19 @@ impl Specifiers<'_> {
                     self.instance
                         .ok_or_else(|| SpecifierError::NoInstance(text.to_string(), 'i'))?,
                 ),
-                Some('a') => out.push_str(
-                    self.argument
-                        .or(self.instance)
-                        .ok_or_else(|| SpecifierError::NoInstance(text.to_string(), 'a'))?,
-                ),
+                Some(digit @ '1'..='9') => {
+                    let instance = self
+                        .instance
+                        .ok_or_else(|| SpecifierError::NoInstance(text.to_string(), digit))?;
+                    let index = digit as usize - '1' as usize;
+                    let value = match self.arguments.get(index) {
+                        Some(value) => value,
+                        None if index == 0 => instance,
+                        None => return Err(SpecifierError::NoArgument(text.to_string(), digit)),
+                    };
+                    out.push_str(value);
+                }
+                Some('a') => return Err(SpecifierError::ReplacedByNumber(text.to_string())),
                 Some('p') => {
                     let port = self
                         .port
@@ -73,16 +85,16 @@ mod tests {
     use super::*;
 
     fn specifiers(instance: Option<&str>) -> Specifiers<'_> {
-        specifiers_with_arg(instance, None)
+        specifiers_with_args(instance, &[])
     }
 
-    fn specifiers_with_arg<'a>(
+    fn specifiers_with_args<'a>(
         instance: Option<&'a str>,
-        argument: Option<&'a str>,
+        arguments: &'a [String],
     ) -> Specifiers<'a> {
         Specifiers {
             instance,
-            argument,
+            arguments,
             port: None,
             name: "core.rsp@arm",
             module_dir: Path::new("/ws/core"),
@@ -105,7 +117,7 @@ mod tests {
     #[test]
     fn every_specifier_expands() {
         let text = specifiers(Some("arm"))
-            .expand("%w|%m|%t|%i|%a|%n|100%%")
+            .expand("%w|%m|%t|%i|%1|%n|100%%")
             .unwrap();
         assert_eq!(text, "/ws|/ws/core|/ws/.lucy/run|arm|arm|core.rsp@arm|100%");
     }
@@ -113,17 +125,31 @@ mod tests {
     #[test]
     fn argument_specifier_defaults_to_the_instance() {
         let text = specifiers(Some("arm"))
-            .expand("%w/modules/robots/%a")
+            .expand("%w/modules/robots/%1")
             .unwrap();
         assert_eq!(text, "/ws/modules/robots/arm");
     }
 
     #[test]
     fn argument_specifier_uses_the_explicit_argument() {
-        let text = specifiers_with_arg(Some("arm"), Some("so_arm101_urdf"))
-            .expand("%w/modules/robots/%a")
+        let text = specifiers_with_args(Some("arm"), &["so_arm101_urdf".into(), "cube".into()])
+            .expand("%w/modules/robots/%1/%2")
             .unwrap();
-        assert_eq!(text, "/ws/modules/robots/so_arm101_urdf");
+        assert_eq!(text, "/ws/modules/robots/so_arm101_urdf/cube");
+    }
+
+    #[test]
+    fn an_absent_second_argument_is_an_error() {
+        assert_eq!(
+            specifiers(Some("arm")).expand("%2.sdf"),
+            Err(SpecifierError::NoArgument("%2.sdf".into(), '2'))
+        );
+    }
+
+    #[test]
+    fn percent_a_points_to_the_numbered_argument() {
+        let error = specifiers(Some("arm")).expand("%a").unwrap_err();
+        assert!(error.to_string().contains("use `%1`"), "{error}");
     }
 
     #[test]
@@ -133,8 +159,8 @@ mod tests {
             Err(SpecifierError::NoInstance("%t/%i/robot.urdf".into(), 'i'))
         );
         assert_eq!(
-            specifiers(None).expand("%t/%a/robot.urdf"),
-            Err(SpecifierError::NoInstance("%t/%a/robot.urdf".into(), 'a'))
+            specifiers(None).expand("%t/%1/robot.urdf"),
+            Err(SpecifierError::NoInstance("%t/%1/robot.urdf".into(), '1'))
         );
     }
 

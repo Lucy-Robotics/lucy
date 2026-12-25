@@ -18,6 +18,7 @@ restart = "on-failure"
 restart_sec = 2
 tags = ["tools"]
 
-[units."nav@".arg]
+[[units."nav@".args]]
+name = "robot"
 kind = "module"
 module_type = "robot"

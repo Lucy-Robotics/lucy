@@ -2,7 +2,8 @@ use std::collections::BTreeSet;
 use std::time::UNIX_EPOCH;
 
 use lucyd_proto::{
-    ActiveState, DepNode, Dependencies, ModuleInfo, Relation, TimerDetail, UnitDetail, UnitSummary,
+    ActiveState, ArgInfo, DepNode, Dependencies, ModuleInfo, Relation, TimerDetail, UnitDetail,
+    UnitSummary,
 };
 
 use super::Engine;
@@ -33,7 +34,8 @@ impl Engine {
         let name = UnitName::parse(unit).map_err(|e| e.to_string())?;
         if name.is_bare_template() {
             let (module, spec) = self.registry.lookup(&name).map_err(|e| e.to_string())?;
-            return Ok(template_detail(&name, module, spec));
+            let args = self.registry.argument_infos(module, spec);
+            return Ok(template_detail(&name, module, spec, args));
         }
         let key = name.to_string();
         if let Some(reason) = self.invalid.get(&key) {
@@ -147,7 +149,7 @@ impl Engine {
                     None
                 },
                 tags: spec.tags.clone(),
-                arg_module_type: spec.arg_module_type(),
+                args: self.registry.argument_infos(module, spec),
             });
             if name.template {
                 let template = name.to_string();
@@ -175,7 +177,7 @@ impl Engine {
             description: def.description.clone(),
             unavailable: None,
             tags: self.registry.tags(name).to_vec(),
-            arg_module_type: None,
+            args: vec![],
         }
     }
 
@@ -189,7 +191,12 @@ impl Engine {
     }
 }
 
-fn template_detail(name: &UnitName, module: &ModuleManifest, spec: &UnitSpec) -> UnitDetail {
+fn template_detail(
+    name: &UnitName,
+    module: &ModuleManifest,
+    spec: &UnitSpec,
+    args: Vec<ArgInfo>,
+) -> UnitDetail {
     UnitDetail {
         summary: UnitSummary {
             name: name.to_string(),
@@ -202,7 +209,7 @@ fn template_detail(name: &UnitName, module: &ModuleManifest, spec: &UnitSpec) ->
             description: spec.description.clone(),
             unavailable: None,
             tags: spec.tags.clone(),
-            arg_module_type: spec.arg_module_type(),
+            args,
         },
         exec: spec.exec.clone(),
         cwd: spec.cwd.clone(),

@@ -10,9 +10,10 @@ type = "target"
 tags = ["robot"]
 description = "Robot on the emulator backend, with the control panel"
 requires = ["emulator.robot@%i"]
-wants = ["?control_panel.dev", "core.addons@%i", "?%a.emulator@%i"]
+wants = ["?control_panel.dev", "core.addons@%i", "?%1.emulator@%i"]
 
-[units."emulator@".arg]
+[[units."emulator@".args]]
+name = "robot"
 kind = "module"
 module_type = "robot"
 
@@ -23,7 +24,8 @@ description = "Robot in Gazebo, with the control panel"
 requires = ["gazebo.robot@%i"]
 wants = ["?control_panel.dev", "core.addons@%i"]
 
-[units."simulation@".arg]
+[[units."simulation@".args]]
+name = "robot"
 kind = "module"
 module_type = "robot"
 
@@ -31,11 +33,12 @@ module_type = "robot"
 type = "target"
 tags = ["robot"]
 description = "Real robot with its firmware bridges, with the control panel"
-requires = ["hardware.robot@%i", "?%a.robot@%i"]
+requires = ["hardware.robot@%i", "?%1.robot@%i"]
 wants = ["?control_panel.dev", "core.addons@%i"]
 relaunch = false
 
-[units."hardware@".arg]
+[[units."hardware@".args]]
+name = "robot"
 kind = "module"
 module_type = "robot"
 
@@ -44,15 +47,17 @@ module_type = "robot"
 [units."add@"]
 type = "oneshot"
 description = "Install a module (lucy add), with what it needs"
-exec = ["python", "%w/installer/lucy_cli.py", "add", "%a"]
+exec = ["python", "%w/installer/lucy_cli.py", "add", "%1"]
 
-[units."add@".arg]
+[[units."add@".args]]
+name = "module"
 kind = "catalog-module"
 
 [units."remove@"]
 type = "oneshot"
 description = "Remove a module (lucy remove), with what nothing needs any more"
-exec = ["python", "%w/installer/lucy_cli.py", "remove", "%a"]
+exec = ["python", "%w/installer/lucy_cli.py", "remove", "%1"]
 
-[units."remove@".arg]
+[[units."remove@".args]]
+name = "module"
 kind = "catalog-module"

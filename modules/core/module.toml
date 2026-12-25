@@ -262,7 +262,7 @@ tcp_ports = 1
 [units."config@"]
 type = "service"
 description = "Config pipeline services + ConfigurePipeline action for one instance"
-exec = ["ros2", "launch", "lucy_config_pipeline", "config_pipeline.launch.py", "robot_package:=%a"]
+exec = ["ros2", "launch", "lucy_config_pipeline", "config_pipeline.launch.py", "robot_package:=%1"]
 env = { LUCY_LUCYD_UNIT = "auto", LUCY_WORKSPACE = "%w" }
 requires = ["core.zenohd@%i"]
 after = ["core.zenohd@%i"]

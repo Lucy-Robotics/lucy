@@ -23,7 +23,8 @@ wants = ["core.api@%i", "core.config@%i"]
 # A crashed lucyd must not restart a robot that may move: the operator relaunches it.
 relaunch = false
 
-[units."robot@".arg]
+[[units."robot@".args]]
+name = "robot"
 kind = "module"
 module_type = "robot"
 
@@ -39,20 +40,21 @@ slots = ["backend"]
 wants = ["hardware.control@%i", "hardware.controllers@%i", "hardware.torque@%i"]
 relaunch = false
 
-[units."stack@".arg]
+[[units."stack@".args]]
+name = "robot"
 kind = "module"
 module_type = "robot"
 
 [units."urdf@"]
 type = "oneshot"
 description = "Write the hardware URDF and controllers.yaml of one robot instance"
-exec = ["python", "-m", "lucy_config_generator.backend_stack", "%w/modules/robots/%a", "%t/%i", "--backend", "hardware"]
+exec = ["python", "-m", "lucy_config_generator.backend_stack", "%w/modules/robots/%1", "%t/%i", "--backend", "hardware"]
 before = ["core.rsp@%i", "hardware.control@%i"]
 
 [units."calibrated@"]
 type = "oneshot"
 description = "Succeeds once every enabled actuator has physical limits; fails while waiting for calibration"
-exec = ["python", "-m", "lucy_config_generator.require_calibrated", "%w/modules/robots/%a"]
+exec = ["python", "-m", "lucy_config_generator.require_calibrated", "%w/modules/robots/%1"]
 requires = ["hardware.urdf@%i"]
 after = ["hardware.urdf@%i"]
 
@@ -93,7 +95,7 @@ restart_sec = 2
 [units."calibration@"]
 type = "service"
 description = "Calibration wizard, arm identity and control gate for one robot instance"
-exec = ["ros2", "run", "lucy_calibration", "calibration_node", "--ros-args", "-p", "robot_package:=%a"]
+exec = ["ros2", "run", "lucy_calibration", "calibration_node", "--ros-args", "-p", "robot_package:=%1"]
 # The control lock is served by the client registry, which lives in core.config@.
 requires = ["core.zenohd@%i", "core.config@%i"]
 after = ["core.zenohd@%i", "core.config@%i"]

@@ -40,7 +40,7 @@ async fn allocated_port_expands_as_percent_p_and_serves_ready() {
     daemon
         .send(Command::Start {
             unit: "demo.listener@one".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap();
@@ -57,7 +57,7 @@ async fn allocated_port_expands_as_percent_p_and_serves_ready() {
     daemon
         .send(Command::Start {
             unit: "demo.listener@two".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap();
@@ -81,7 +81,7 @@ async fn allocated_port_expands_as_percent_p_and_serves_ready() {
     daemon
         .send(Command::Start {
             unit: "demo.listener@three".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap();
@@ -99,7 +99,7 @@ async fn exclusive_resource_conflict_between_instances_is_refused() {
     daemon
         .send(Command::Start {
             unit: "demo.serial@a".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap();
@@ -109,7 +109,7 @@ async fn exclusive_resource_conflict_between_instances_is_refused() {
     let error = daemon
         .send(Command::Start {
             unit: "demo.serial@b".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap_err();
@@ -128,7 +128,7 @@ async fn exclusive_resource_conflict_between_instances_is_refused() {
     daemon
         .send(Command::Start {
             unit: "demo.serial@b".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap();
@@ -149,13 +149,13 @@ ready = {{ tcp = "%p", timeout = 5 }}
 [units."worker@".resources]
 tcp_ports = 1
 "#,
-        worker = exec(&["listen", "%p", "%a"]),
+        worker = exec(&["listen", "%p", "%1"]),
     ));
     let mut daemon = Daemon::start(&workspace).await;
     daemon
         .send(Command::Start {
             unit: "demo.worker@arm".into(),
-            arg: Some("so_arm101_urdf".into()),
+            args: vec!["so_arm101_urdf".into()],
         })
         .await
         .unwrap();
@@ -210,7 +210,7 @@ async fn clean_shutdown_leaves_no_snapshot_to_restore() {
     daemon
         .send(Command::Start {
             unit: "demo.listener@one".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap();
@@ -253,7 +253,7 @@ async fn instances_command_reports_running_instances_with_ports() {
     daemon
         .send(Command::Start {
             unit: "demo.listener@one".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap();
@@ -395,7 +395,7 @@ requires = ["demo.a@%i", "demo.b@%i"]
     daemon
         .send(Command::Start {
             unit: "demo.both@x".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap();
@@ -425,7 +425,7 @@ tcp_ports = 2
     let result = daemon
         .send(Command::Start {
             unit: "demo.greedy@x".into(),
-            arg: None,
+            args: vec![],
         })
         .await;
     assert!(result.is_err(), "tcp_ports = 2 must be refused: {result:?}");
@@ -619,26 +619,26 @@ tcp_ports = 1
 exclusive = ["/dev/ttyUSB0"]
 "#,
         sleep = exec(&["sleep"]),
-        show = exec(&["sleep", "%a"]),
-        ported = exec(&["sleep", "%a", "%p"]),
+        show = exec(&["sleep", "%1"]),
+        ported = exec(&["sleep", "%1", "%p"]),
     ));
     let mut daemon = Daemon::start(&workspace).await;
     daemon
         .send(Command::Start {
             unit: "demo.held@a".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap();
     daemon.wait_for("demo.held@a", ActiveState::Active).await;
     let before = daemon.detail("demo.show@b").await.exec;
-    assert_eq!(before[2], "b", "%a defaults to the instance: {before:?}");
+    assert_eq!(before[2], "b", "%1 defaults to the instance: {before:?}");
 
     // Refused on the exclusive resource, after the argument was already expanded.
     let error = daemon
         .send(Command::Start {
             unit: "demo.clash@b".into(),
-            arg: Some("stale".into()),
+            args: vec!["stale".into()],
         })
         .await
         .unwrap_err();
@@ -662,7 +662,7 @@ exclusive = ["/dev/ttyUSB0"]
     let error = daemon
         .send(Command::Start {
             unit: "demo.ported@b".into(),
-            arg: Some("stale".into()),
+            args: vec!["stale".into()],
         })
         .await
         .unwrap_err();
@@ -680,7 +680,7 @@ async fn a_later_unit_keeps_the_exclusive_resources_of_its_instance() {
     daemon
         .send(Command::Start {
             unit: "demo.serial@a".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap();
@@ -689,7 +689,7 @@ async fn a_later_unit_keeps_the_exclusive_resources_of_its_instance() {
     daemon
         .send(Command::Start {
             unit: "demo.listener@a".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap();
@@ -700,7 +700,7 @@ async fn a_later_unit_keeps_the_exclusive_resources_of_its_instance() {
     let error = daemon
         .send(Command::Start {
             unit: "demo.serial@b".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap_err();
@@ -728,7 +728,7 @@ exec = {sleep}
     daemon
         .send(Command::Start {
             unit: "demo.robot@arm".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap();
@@ -746,7 +746,7 @@ exec = {sleep}
     daemon
         .send(Command::Start {
             unit: "demo.sim@arm".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap();
@@ -789,7 +789,7 @@ tcp_ports = 1
     daemon
         .send(Command::Start {
             unit: "demo.robot@arm".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap();

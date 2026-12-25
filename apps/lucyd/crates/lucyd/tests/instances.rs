@@ -4,7 +4,7 @@ use lucyd_proto::{ActiveState, Command, Reply};
 use support::{exec, Daemon, Workspace};
 
 /// Workspace with a `demo` core module plus an installed robot module, so instance
-/// arguments can be validated against `[units."x@".arg] kind = "module"`.
+/// arguments can be validated against `[[units."x@".args]] kind = "module"`.
 fn robot_workspace(units_toml: &str) -> Workspace {
     let workspace = Workspace::with_module(units_toml);
     let catalog = workspace.file("installer/modules.json");
@@ -44,12 +44,13 @@ requires = ["demo.worker@%i"]
 type = "target"
 requires = ["demo.worker@%i"]
 
-[units."validated@".arg]
+[[units."validated@".args]]
+name = "robot"
 kind = "module"
 module_type = "robot"
 "#,
-        worker = exec(&["sleep", "%a", "%i"]),
-        other = exec(&["sleep", "%a", "%i"]),
+        worker = exec(&["sleep", "%1", "%i"]),
+        other = exec(&["sleep", "%1", "%i"]),
     )
 }
 
@@ -71,15 +72,15 @@ async fn the_module_list_carries_the_names_of_the_catalog() {
 }
 
 #[tokio::test]
-async fn argument_expands_as_percent_a_and_defaults_to_the_instance() {
+async fn argument_expands_as_percent_1_and_defaults_to_the_instance() {
     let workspace = robot_workspace(&template_toml());
     let mut daemon = Daemon::start(&workspace).await;
 
-    // No argument: %a falls back to %i.
+    // No argument: %1 falls back to %i.
     daemon
         .send(Command::Start {
             unit: "demo.worker@arm".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap();
@@ -89,11 +90,11 @@ async fn argument_expands_as_percent_a_and_defaults_to_the_instance() {
     let exec = exec_of(&daemon, "demo.worker@arm").await;
     assert!(exec.iter().any(|part| part == "arm"), "exec: {exec:?}");
 
-    // Explicit argument: %a is the argument, %i stays the instance.
+    // Explicit argument: %1 is the argument, %i stays the instance.
     daemon
         .send(Command::Start {
             unit: "demo.other@leg".into(),
-            arg: Some("so_arm101_urdf".into()),
+            args: vec!["so_arm101_urdf".into()],
         })
         .await
         .unwrap();
@@ -114,7 +115,7 @@ async fn a_conflicting_argument_on_a_running_instance_is_refused() {
     daemon
         .send(Command::Start {
             unit: "demo.worker@arm".into(),
-            arg: Some("so_arm101_urdf".into()),
+            args: vec!["so_arm101_urdf".into()],
         })
         .await
         .unwrap();
@@ -126,7 +127,7 @@ async fn a_conflicting_argument_on_a_running_instance_is_refused() {
     let error = daemon
         .send(Command::Start {
             unit: "demo.other@arm".into(),
-            arg: Some("inmoov_urdf".into()),
+            args: vec!["inmoov_urdf".into()],
         })
         .await
         .unwrap_err();
@@ -139,7 +140,7 @@ async fn a_conflicting_argument_on_a_running_instance_is_refused() {
     daemon
         .send(Command::Start {
             unit: "demo.other@arm".into(),
-            arg: Some("so_arm101_urdf".into()),
+            args: vec!["so_arm101_urdf".into()],
         })
         .await
         .unwrap();
@@ -149,7 +150,7 @@ async fn a_conflicting_argument_on_a_running_instance_is_refused() {
     daemon
         .send(Command::Start {
             unit: "demo.robot@arm".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap();
@@ -164,7 +165,7 @@ async fn conflicting_argument_is_refused_while_the_instance_runs() {
     daemon
         .send(Command::Start {
             unit: "demo.worker@arm".into(),
-            arg: Some("so_arm101_urdf".into()),
+            args: vec!["so_arm101_urdf".into()],
         })
         .await
         .unwrap();
@@ -176,7 +177,7 @@ async fn conflicting_argument_is_refused_while_the_instance_runs() {
     daemon
         .send(Command::Start {
             unit: "demo.other@arm".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap();
@@ -198,7 +199,7 @@ async fn argument_is_validated_against_the_template_declaration() {
     let error = daemon
         .send(Command::Start {
             unit: "demo.validated@arm".into(),
-            arg: Some("nope".into()),
+            args: vec!["nope".into()],
         })
         .await
         .unwrap_err();
@@ -208,7 +209,7 @@ async fn argument_is_validated_against_the_template_declaration() {
     let error = daemon
         .send(Command::Start {
             unit: "demo.validated@arm".into(),
-            arg: Some("demo".into()),
+            args: vec!["demo".into()],
         })
         .await
         .unwrap_err();
@@ -218,7 +219,7 @@ async fn argument_is_validated_against_the_template_declaration() {
     daemon
         .send(Command::Start {
             unit: "demo.validated@arm".into(),
-            arg: Some("so_arm101_urdf".into()),
+            args: vec!["so_arm101_urdf".into()],
         })
         .await
         .unwrap();
@@ -235,7 +236,8 @@ async fn a_catalog_module_argument_may_name_a_module_that_is_not_installed() {
 [units."add@"]
 type = "target"
 
-[units."add@".arg]
+[[units."add@".args]]
+name = "module"
 kind = "catalog-module"
 "#,
     );
@@ -247,7 +249,7 @@ kind = "catalog-module"
     let error = daemon
         .send(Command::Start {
             unit: "demo.add@nope".into(),
-            arg: Some("nope".into()),
+            args: vec!["nope".into()],
         })
         .await
         .unwrap_err();
@@ -257,7 +259,7 @@ kind = "catalog-module"
     daemon
         .send(Command::Start {
             unit: "demo.add@inmoov_urdf".into(),
-            arg: Some("inmoov_urdf".into()),
+            args: vec!["inmoov_urdf".into()],
         })
         .await
         .unwrap();
@@ -275,7 +277,7 @@ async fn argument_on_a_plain_unit_and_traversal_instance_are_refused() {
     let error = daemon
         .send(Command::Start {
             unit: "demo.plain".into(),
-            arg: Some("so_arm101_urdf".into()),
+            args: vec!["so_arm101_urdf".into()],
         })
         .await
         .unwrap_err();
@@ -284,7 +286,7 @@ async fn argument_on_a_plain_unit_and_traversal_instance_are_refused() {
     let error = daemon
         .send(Command::Start {
             unit: "demo.worker@..".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap_err();
@@ -293,7 +295,7 @@ async fn argument_on_a_plain_unit_and_traversal_instance_are_refused() {
 }
 
 #[tokio::test]
-async fn percent_a_in_a_relation_field_is_rejected() {
+async fn percent_1_in_a_relation_field_is_rejected() {
     let workspace = robot_workspace(&format!(
         r#"
 [units."worker@"]
@@ -302,7 +304,7 @@ exec = {worker}
 
 [units."greedy@"]
 type = "target"
-requires = ["demo.worker@%a"]
+requires = ["demo.worker@%1"]
 "#,
         worker = exec(&["sleep"]),
     ));
@@ -310,12 +312,12 @@ requires = ["demo.worker@%a"]
     let error = daemon
         .send(Command::Start {
             unit: "demo.greedy@arm".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap_err();
     assert!(
-        error.contains("`%a` is not allowed in `requires`"),
+        error.contains("`%1` is not allowed in `requires`"),
         "{error}"
     );
     daemon.shutdown().await;
@@ -328,14 +330,14 @@ async fn argument_survives_reload_and_restart_of_a_down_unit() {
     daemon
         .send(Command::Start {
             unit: "demo.worker@arm".into(),
-            arg: Some("so_arm101_urdf".into()),
+            args: vec!["so_arm101_urdf".into()],
         })
         .await
         .unwrap();
     daemon
         .send(Command::Start {
             unit: "demo.other@arm".into(),
-            arg: None, // records under the same instance
+            args: vec![], // records under the same instance
         })
         .await
         .unwrap();
@@ -389,7 +391,8 @@ async fn restarting_a_stopped_instance_asks_for_its_argument() {
 type = "service"
 exec = {sleep}
 
-[units."robot@".arg]
+[[units."robot@".args]]
+name = "robot"
 kind = "module"
 module_type = "robot"
 "#,
@@ -399,7 +402,7 @@ module_type = "robot"
     daemon
         .send(Command::Start {
             unit: "demo.robot@x".into(),
-            arg: Some("so_arm101_urdf".into()),
+            args: vec!["so_arm101_urdf".into()],
         })
         .await
         .unwrap();

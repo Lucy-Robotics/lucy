@@ -16,10 +16,40 @@ pub enum NameError {
     Malformed(String),
     #[error("`{0}` holds a character outside [A-Za-z0-9_-]")]
     BadCharacter(String),
+    #[error("`{0}` is not an instance name: it holds a character outside [A-Za-z0-9_.+-]")]
+    BadInstance(String),
+    #[error("`{0}` has an empty argument")]
+    EmptyArgument(String),
     #[error(
         "`{0}` is not a safe instance name: no `..`, no leading or trailing `.` (it lands in `%t/%i` paths)"
     )]
     UnsafeInstance(String),
+}
+
+/// What a client asks to start: `core.rsp@arm`, or `core.rsp@<arg>:<arg>` where the
+/// arguments replace the instance name, which lucyd then works out.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StartRequest {
+    pub name: UnitName,
+    pub args: Vec<String>,
+}
+
+impl StartRequest {
+    pub fn parse(text: &str) -> Result<Self, NameError> {
+        let (head, args) = match text.split_once('@') {
+            Some((base, args)) if args.contains(':') => (format!("{base}@"), args),
+            _ => (text.to_string(), ""),
+        };
+        let name = UnitName::parse(&head)?;
+        let args: Vec<String> = match args {
+            "" => vec![],
+            args => args.split(':').map(str::to_string).collect(),
+        };
+        if args.iter().any(String::is_empty) {
+            return Err(NameError::EmptyArgument(text.to_string()));
+        }
+        Ok(StartRequest { name, args })
+    }
 }
 
 impl UnitName {
@@ -40,9 +70,9 @@ impl UnitName {
         if let Some(instance) = &instance {
             if !instance
                 .chars()
-                .all(|c| c.is_ascii_alphanumeric() || "_-.".contains(c))
+                .all(|c| c.is_ascii_alphanumeric() || "_-.+".contains(c))
             {
-                return Err(NameError::BadCharacter(instance.clone()));
+                return Err(NameError::BadInstance(instance.clone()));
             }
             // `..` would let `%t/%i` escape the runtime directory.
             if instance.contains("..") || instance.starts_with('.') || instance.ends_with('.') {
@@ -182,5 +212,26 @@ mod tests {
             Err(NameError::UnsafeInstance(_))
         ));
         assert!(UnitName::parse("core.rsp@so_arm101-2").is_ok());
+    }
+
+    #[test]
+    fn an_instance_may_join_two_names_but_never_holds_a_colon() {
+        let name = UnitName::parse("core.rsp@left+right").unwrap();
+        assert_eq!(name.to_string(), "core.rsp@left+right");
+        assert!(UnitName::parse("core.rsp@left:right").is_err());
+        assert!(UnitName::parse("core.rsp@..+a").is_err());
+    }
+
+    #[test]
+    fn a_start_request_splits_its_arguments_from_the_template() {
+        let request = StartRequest::parse("lucy.sim@so_arm101_urdf:cube").unwrap();
+        assert!(request.name.is_bare_template());
+        assert_eq!(request.args, ["so_arm101_urdf", "cube"]);
+        let request = StartRequest::parse("lucy.sim@arm").unwrap();
+        assert_eq!(request.name.instance.as_deref(), Some("arm"));
+        assert!(request.args.is_empty());
+        for text in ["lucy.sim@:cube", "lucy.sim@arm:", "lucy.sim:cube"] {
+            assert!(StartRequest::parse(text).is_err(), "{text}");
+        }
     }
 }

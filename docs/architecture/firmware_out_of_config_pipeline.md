@@ -91,9 +91,9 @@ Exit criteria: the new tools pass the moved tests; `pixi run firmware-flash` and
 ### Phase 2: lucyd units in the hardware module
 
 1. In `backends/hardware/module.toml` add:
-   - `hardware.firmware-build@` (`oneshot`): runs `firmware_build.py --robot %a`. Idempotent,
+   - `hardware.firmware-build@` (`oneshot`): runs `firmware_build.py --robot %1`. Idempotent,
      because cargo caches.
-   - `hardware.firmware-flash@` (`oneshot`): runs `firmware_flash.py --robot %a`. **Not** in the
+   - `hardware.firmware-flash@` (`oneshot`): runs `firmware_flash.py --robot %1`. **Not** in the
      `requires` of `control@` or `robot@`. Started by the user only.
 2. The flash tool refuses to run when the serial port is held (control stack up) and says so.
    It does not assume the client stopped the stack first.
