@@ -1,5 +1,6 @@
 mod support;
 
+#[cfg(unix)]
 use lucyd_proto::address::{address_file, ws_address_file};
 use lucyd_proto::{ActiveState, Command, InstanceInfo, Reply};
 use support::{exec, Daemon, Workspace};
