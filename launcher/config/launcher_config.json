@@ -38,7 +38,6 @@
     },
     {
       "id": "robot_inmoov",
-      "name": "InMoov",
       "description": "(robot_package:=inmoov_urdf)",
       "type": "modifier",
       "dependencies": ["core"],
@@ -49,7 +48,6 @@
     },
     {
       "id": "robot_so_arm101",
-      "name": "SO-ARM101",
       "description": "(robot_package:=so_arm101_urdf)",
       "type": "modifier",
       "dependencies": ["core"],
@@ -60,7 +58,6 @@
     },
     {
       "id": "robot_inmoov_i2",
-      "name": "InMoov i2",
       "description": "(robot_package:=inmoov_i2_urdf)",
       "type": "modifier",
       "dependencies": ["core"],
@@ -71,7 +68,6 @@
     },
     {
       "id": "robot_robocar",
-      "name": "Robocar",
       "description": "(robot_package:=robocar_urdf)",
       "type": "modifier",
       "dependencies": ["core"],

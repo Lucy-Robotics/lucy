@@ -33,6 +33,7 @@ export interface UnitSummary {
 
 export interface ModuleInfo {
     id: string;
+    name?: string;
     module_type: string;
     path: string;
     units: UnitSummary[];

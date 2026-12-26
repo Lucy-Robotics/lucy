@@ -9,6 +9,6 @@ test('the robot can be switched only while nobody controls it', () => {
 });
 
 test('a switch in progress blocks another one, whoever controls', () => {
-    assert.equal(switchBlockedReason('none', 'marty_urdf'), 'Switching to Marty…');
-    assert.equal(switchBlockedReason('self', 'marty_urdf'), 'Switching to Marty…');
+    assert.equal(switchBlockedReason('none', 'Marty'), 'Switching to Marty…');
+    assert.equal(switchBlockedReason('self', 'Marty'), 'Switching to Marty…');
 });

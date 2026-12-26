@@ -21,6 +21,7 @@ impl Engine {
             .iter()
             .map(|module| ModuleInfo {
                 id: module.id.clone(),
+                name: module.name.clone(),
                 module_type: module.module_type.clone(),
                 path: module.rel_path.clone(),
                 units: self.module_units(module),

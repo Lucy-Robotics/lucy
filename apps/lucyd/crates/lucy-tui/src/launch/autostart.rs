@@ -1,5 +1,5 @@
 use super::*;
-use crate::catalog::{robot_label, unit_label};
+use crate::catalog::unit_label;
 
 impl App {
     pub(crate) fn remember_robot(&mut self) {
@@ -25,8 +25,11 @@ impl App {
             return vec![];
         };
         if backend == HARDWARE_UNIT {
-            let robot = robot_label(&robot);
-            self.say(format!("Select Hardware to start {robot} again"), 10);
+            let message = format!(
+                "Select Hardware to start {} again",
+                self.robot_label(&robot)
+            );
+            self.say(message, 10);
             return vec![];
         }
         let is_installed = self.robots().contains(&robot.as_str());
@@ -35,7 +38,7 @@ impl App {
             .into_iter()
             .find(|unit| unit.name == backend)
             .ok_or(unit_label(&backend))
-            .and_then(|unit| is_installed.then_some(unit).ok_or(robot_label(&robot)));
+            .and_then(|unit| is_installed.then_some(unit).ok_or(self.robot_label(&robot)));
         let planned = match backend {
             Ok(backend) => self.plan_stack(Some(backend), Some(&robot)),
             Err(missing) => Err(format!("{missing} is no longer installed")),

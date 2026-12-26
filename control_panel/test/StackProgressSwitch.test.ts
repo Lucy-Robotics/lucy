@@ -14,6 +14,7 @@ async function renderSwitchProgress(props: Partial<React.ComponentProps<typeof S
     const view = await render(React.createElement(StackProgress, {
         target: 'marty_urdf',
         robot: 'inmoov_urdf',
+        robotNames: { marty_urdf: 'Marty' },
         status: null,
         isConnected: true,
         timedOut: false,

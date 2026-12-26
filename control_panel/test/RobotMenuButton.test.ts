@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import { RobotMenuButton } from '../src/Components/ControlPage/RobotMenuButton.tsx';
 
-const TWO_ROBOTS = { active: 'inmoov_urdf', available: ['inmoov_urdf', 'marty_urdf'], supported: [] };
+const TWO_ROBOTS = { active: 'inmoov_urdf', available: ['inmoov_urdf', 'marty_urdf'], supported: [], names: { marty_urdf: 'Marty' } };
 
 async function renderButton(props: Partial<React.ComponentProps<typeof RobotMenuButton>> = {}) {
     const picked: string[] = [];
@@ -30,7 +30,7 @@ test('the switcher waits for the robot list', async () => {
 });
 
 test('with a single robot the menu still offers to manage robots', async () => {
-    const view = await renderButton({ robots: { active: 'inmoov_urdf', available: ['inmoov_urdf'], supported: [] } });
+    const view = await renderButton({ robots: { active: 'inmoov_urdf', available: ['inmoov_urdf'], supported: [], names: {} } });
     await act(async () => view.button.click());
     assert.ok(await waitFor(() => !!document.querySelector('.ant-dropdown-menu')));
 

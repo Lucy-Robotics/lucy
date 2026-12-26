@@ -20,7 +20,7 @@ export function robotSwitchMenu(robots: RobotList, onSelect: (robotPackage: stri
             else if (key !== robots.active) onSelect(key);
         },
         items: [
-            ...robots.available.map((robotPackage) => ({ key: robotPackage, label: robotLabel(robotPackage) })),
+            ...robots.available.map((robotPackage) => ({ key: robotPackage, label: robotLabel(robotPackage, robots.names) })),
             { key: 'robot-divider', type: 'divider' },
             { key: MANAGE_ROBOTS_KEY, label: 'Manage robots…', icon: createElement(AppstoreAddOutlined) },
         ],

@@ -1,6 +1,6 @@
 mod support;
 
-use lucyd_proto::{ActiveState, Command};
+use lucyd_proto::{ActiveState, Command, Reply};
 use support::{exec, Daemon, Workspace};
 
 /// Workspace with a `demo` core module plus an installed robot module, so instance
@@ -12,7 +12,7 @@ fn robot_workspace(units_toml: &str) -> Workspace {
         &catalog,
         r#"{"modules":[
             {"id":"demo","module_type":"core","path":"demo"},
-            {"id":"so_arm101_urdf","module_type":"robot","path":"robots/so_arm101_urdf"},
+            {"id":"so_arm101_urdf","name":"SO-ARM101","module_type":"robot","path":"robots/so_arm101_urdf"},
             {"id":"inmoov_urdf","module_type":"robot","path":"robots/inmoov_urdf"}
         ]}"#,
     )
@@ -55,6 +55,19 @@ module_type = "robot"
 
 async fn exec_of(daemon: &Daemon, unit: &str) -> Vec<String> {
     daemon.detail(unit).await.exec
+}
+
+#[tokio::test]
+async fn the_module_list_carries_the_names_of_the_catalog() {
+    let workspace = robot_workspace(&template_toml());
+    let daemon = Daemon::start(&workspace).await;
+    let Reply::Modules { modules } = daemon.client.request(Command::List).await.unwrap() else {
+        panic!("list did not answer with the modules");
+    };
+    let name = |id: &str| modules.iter().find(|m| m.id == id).unwrap().name.clone();
+    assert_eq!(name("so_arm101_urdf"), Some("SO-ARM101".into()));
+    assert_eq!(name("inmoov_urdf"), None);
+    daemon.shutdown().await;
 }
 
 #[tokio::test]

@@ -70,7 +70,7 @@ def _repo(tmp_path):
     robot = tmp_path / "modules" / "robots" / "arm"
     robot.mkdir(parents=True)
     (robot / "package.xml").write_text("<package><name>arm</name><description>\n  An\n  arm.</description></package>")
-    (robot / "module.toml").write_text('[when.hardware]\nrequires = ["bridge"]\n')
+    (robot / "module.toml").write_text('name = "The Arm"\n[when.hardware]\nrequires = ["bridge"]\n')
     ignored = tmp_path / "control_panel" / "x"
     ignored.mkdir(parents=True)
     (tmp_path / "control_panel" / "COLCON_IGNORE").write_text("")
@@ -108,6 +108,7 @@ def test_manifests_become_features_environments_and_modules_json(tmp_path):
     }
     assert by_id["core"]["path"] == "modules/core" and by_id["bridge"]["path"] == "modules/backends/hardware/firmwares/bridge"
     assert by_id["arm"]["description"] == "An arm." and by_id["arm"]["module_type"] == "robot"
+    assert by_id["arm"]["name"] == "The Arm" and by_id["bus"]["name"] == "bus"
     assert by_id["arm"]["when"] == {"hardware": ["bridge"]}
     assert by_id["bridge"]["module_type"] == "firmware" and by_id["bridge"]["requires"] == ["bus", "core", "hardware"]
     assert by_id["bridge"]["packages"] == ["lucy_bridge"] and by_id["hardware"]["packages"] == []
@@ -118,6 +119,15 @@ def test_manifests_become_features_environments_and_modules_json(tmp_path):
                                     {"name": "full", "features": ["core", "gazebo", "hardware", "video_stream"]}]
     assert data["profiles"] == {"minimal": ["core", "arm"], "default": ["core", "teleop", "hardware"],
                                 "full": ["core", "gazebo", "hardware", "teleop", "video_stream", "arm"]}
+
+
+@pytest.mark.parametrize("manifest", ["", 'name = ""\n', 'name = " "\n', "name = 3\n"])
+def test_a_robot_without_a_display_name_is_an_error(tmp_path, manifest):
+    gen = _fixture_module()
+    repo = _repo(tmp_path)
+    (repo / "modules" / "robots" / "arm" / "module.toml").write_text(manifest)
+    with pytest.raises(SystemExit, match="modules/robots/arm/module.toml: `name`"):
+        gen.outputs(repo)
 
 
 def test_a_profile_naming_an_unknown_module_is_an_error(tmp_path):
@@ -136,7 +146,7 @@ def test_a_ros_package_outside_every_module_is_an_error(tmp_path):
         gen.outputs(repo)
 
 
-@pytest.mark.parametrize("manifest", ['name = "Teleop"\n', '[when.gazebo]\nname = "x"\n'])
+@pytest.mark.parametrize("manifest", ['title = "Teleop"\n', '[when.gazebo]\nname = "x"\n'])
 def test_a_manifest_holds_only_requires_when_and_pixi_tables(tmp_path, manifest):
     gen = _fixture_module()
     repo = _repo(tmp_path)
@@ -230,7 +240,7 @@ def test_a_module_sits_in_a_folder_named_after_its_type_and_names_known_modules(
     with pytest.raises(SystemExit, match="a module is modules/core/, modules/lucy/ or control_panel/ or sits in a folder named"):
         gen.outputs(repo)
     (repo / "tools" / "x" / "module.toml").unlink()
-    (repo / "modules" / "robots" / "arm" / "module.toml").write_text('[when.hardware]\nrequires = ["nope"]\n')
+    (repo / "modules" / "robots" / "arm" / "module.toml").write_text('name = "The Arm"\n[when.hardware]\nrequires = ["nope"]\n')
     with pytest.raises(SystemExit, match="nope"):
         gen.outputs(repo)
 

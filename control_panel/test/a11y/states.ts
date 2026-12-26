@@ -4,6 +4,7 @@
  */
 
 import type { Page } from '@playwright/test';
+import { INSTANCE_API_PORT } from '../fixtures/backendReplies.ts';
 import { fakeBackend, type Connection } from './fakeBackend.ts';
 import { AUTH_PORT } from './servers.ts';
 
@@ -68,7 +69,11 @@ export const PAGE_STATES = STATES.filter((state) => !state.open && !state.firstV
 
 /** Fakes the backend, seeds the stored settings, then opens and settles the state. */
 export async function openState(page: Page, state: State) {
-    await fakeBackend(page, state.connection);
+    let onInstanceBridge = () => {};
+    const instanceBridge = new Promise<void>((resolve) => { onInstanceBridge = resolve; });
+    await fakeBackend(page, state.connection, (line) => {
+        if (line.startsWith(`/api-port/${INSTANCE_API_PORT}/ros >`)) onInstanceBridge();
+    });
     await page.addInitScript(({ theme, firstVisit }) => {
         localStorage.setItem('lucy_active_theme_id', theme);
         localStorage.setItem('lucy_custom_theme_enabled', 'true');
@@ -76,7 +81,10 @@ export async function openState(page: Page, state: State) {
     }, { theme: state.theme, firstVisit: !!state.firstVisit });
     await page.goto(state.login ? `http://localhost:${AUTH_PORT}${state.route}` : state.route);
     // The header shows the ROS bridge client count once the bridge is up.
-    if (state.connection === 'connected' && !state.login) await page.locator('.header-status-box').waitFor({ timeout: 15_000 });
+    if (state.connection === 'connected' && !state.login) {
+        await instanceBridge;
+        await page.locator('.header-status-box').waitFor({ timeout: 15_000 });
+    }
     await settle(page);
     if (state.open) {
         await state.open(page);

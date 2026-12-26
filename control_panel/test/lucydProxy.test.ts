@@ -95,14 +95,14 @@ test('the lucyd relay destroys the socket of a remote WebSocket upgrade only', (
   assert.equal(other.url, '/api/ros');
 });
 
-test('the page gets the id, type and description of every catalog module', async () => {
+test('the page gets the id, name, type and description of every catalog module', async () => {
   const { catalogModules } = await import('../vite.config.ts');
   const text = JSON.stringify({ modules: [
-    { id: 'emulator', module_type: 'backend', description: 'No hardware.', path: 'modules/backends/emulator' },
-    { id: 'marty_urdf', module_type: 'robot', description: 'Marty.', requires: ['core'] },
+    { id: 'emulator', name: 'emulator', module_type: 'backend', description: 'No hardware.', path: 'modules/backends/emulator' },
+    { id: 'marty_urdf', name: 'Marty', module_type: 'robot', description: 'Marty.', requires: ['core'] },
   ] });
   assert.deepEqual(catalogModules(text), [
-    { id: 'emulator', module_type: 'backend', description: 'No hardware.' },
-    { id: 'marty_urdf', module_type: 'robot', description: 'Marty.' },
+    { id: 'emulator', name: 'emulator', module_type: 'backend', description: 'No hardware.' },
+    { id: 'marty_urdf', name: 'Marty', module_type: 'robot', description: 'Marty.' },
   ]);
 });

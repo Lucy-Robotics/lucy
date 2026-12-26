@@ -13,6 +13,7 @@ import type { UnitSummary } from '../Services/lucyd/types.ts';
 import { HARDWARE_BACKEND } from '../Utils/backendSwitchMenu.ts';
 import { lucydStackStatus } from '../Utils/lucydStackStatus.ts';
 import type { LucyModules } from '../Utils/lucyModules.ts';
+import { moduleNames } from '../Utils/robotPackages.ts';
 import type { RobotList } from '../Utils/robotPackages.ts';
 import type { StackStatus } from '../Utils/stackStatus.ts';
 import { forgetRobotModel } from './useRobotModel.ts';
@@ -149,8 +150,8 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
     }, [backend, backends, launch, failure, running, activeRobot, isConnected, stack]);
 
     const robots = useMemo<RobotList>(
-        () => ({ active: running?.robot ?? '', available, supported: supportedRobots }),
-        [running, available],
+        () => ({ active: running?.robot ?? '', available, supported: supportedRobots, names: moduleNames(modules) }),
+        [running, available, modules],
     );
 
     const lucyModules = useMemo<LucyModules>(() => ({ modules: catalog, installed: modules.map(({ id }) => id) }), [modules]);

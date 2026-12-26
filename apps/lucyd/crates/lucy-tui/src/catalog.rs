@@ -56,14 +56,6 @@ const UNITS: [(&str, &str); 7] = [
     ("oak_camera.camera@", "OAK Camera"),
 ];
 
-const ROBOTS: [(&str, &str); 5] = [
-    ("inmoov_urdf", "InMoov"),
-    ("so_arm101_urdf", "SO-ARM101 12 V"),
-    ("so_arm101_7v4_urdf", "SO-ARM101 7.4 V"),
-    ("inmoov_i2_urdf", "InMoov i2"),
-    ("robocar_urdf", "Robocar"),
-];
-
 const STAGES: [(&str, &str); 6] = [
     ("core.api", "Starting the Universal API"),
     ("core.config", "Starting config services"),
@@ -82,16 +74,8 @@ pub fn unit_label(unit: &str) -> &str {
     find(&UNITS, unit).map_or(unit.trim_end_matches('@'), |(_, label)| label)
 }
 
-pub fn robot_label(robot: &str) -> &str {
-    find(&ROBOTS, robot).map_or(robot, |(_, label)| label)
-}
-
 pub fn unit_rank(unit: &str) -> usize {
     find(&UNITS, unit).map_or(UNITS.len(), |(rank, _)| rank)
-}
-
-pub fn robot_rank(robot: &str) -> usize {
-    find(&ROBOTS, robot).map_or(ROBOTS.len(), |(rank, _)| rank)
 }
 
 pub fn stage(unit: &str) -> Option<(usize, &'static str)> {

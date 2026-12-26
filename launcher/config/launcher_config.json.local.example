@@ -15,7 +15,6 @@
     },
     {
       "id": "robot_inmoov",
-      "name": "InMoov",
       "description": "(robot_package:=inmoov_urdf)",
       "type": "modifier",
       "dependencies": ["core"],
@@ -37,7 +36,6 @@
     },
     {
       "id": "robot_so_arm101",
-      "name": "SO-ARM101",
       "description": "(robot_package:=so_arm101_urdf)",
       "type": "modifier",
       "dependencies": ["core"],

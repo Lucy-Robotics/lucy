@@ -8,6 +8,7 @@ import { LoadingOutlined } from '@ant-design/icons';
 import { LucyLoader } from '../LucyLoader.tsx';
 import { STOPPED_KEY } from '../StopLucyButton.tsx';
 import { robotLabel } from '../../Utils/robotPackages.ts';
+import type { RobotNames } from '../../Utils/robotPackages.ts';
 import { panelProgress } from '../../Utils/stackStatus.ts';
 import type { StackStatus } from '../../Utils/stackStatus.ts';
 import { UI_ACCENT_GREEN, UI_BORDER_SOFT, UI_COLOR_TRANSPARENT, UI_TEXT_PRIMARY_ON_DARK } from '../../Constants/uiTheme.ts';
@@ -15,6 +16,7 @@ import { UI_ACCENT_GREEN, UI_BORDER_SOFT, UI_COLOR_TRANSPARENT, UI_TEXT_PRIMARY_
 interface StackProgressProps {
     target: string | null;
     robot: string | null;
+    robotNames?: RobotNames;
     status: StackStatus | null;
     isConnected: boolean;
     timedOut: boolean;
@@ -28,7 +30,7 @@ const failureOf = (status: StackStatus | null, timedOut: boolean): string | null
     return null;
 };
 
-export function StackProgress({ target, robot, status, isConnected, timedOut, connectButton, onDismiss }: StackProgressProps) {
+export function StackProgress({ target, robot, robotNames, status, isConnected, timedOut, connectButton, onDismiss }: StackProgressProps) {
     if (!isConnected && sessionStorage.getItem(STOPPED_KEY)) {
         return (
             <LucyLoader title="LUCY IS STOPPED" detail="Run lucy in a terminal to start it again." showSpinner={false} />
@@ -42,7 +44,7 @@ export function StackProgress({ target, robot, status, isConnected, timedOut, co
     return (
         <LucyLoader
             title="LUCY IS STARTING…"
-            label={robotName ? `ROBOT: ${robotLabel(robotName).toUpperCase()}` : undefined}
+            label={robotName ? `ROBOT: ${robotLabel(robotName, robotNames).toUpperCase()}` : undefined}
             detail={stage ? `${counter} ${stage.label}` : isConnected ? status?.label : connectButton ? 'Waiting for the ROS bridge' : 'Connecting to the ROS bridge'}
             showSpinner={!failure}
             connectButton={connectButton && !failure}

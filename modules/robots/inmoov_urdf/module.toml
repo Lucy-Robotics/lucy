@@ -1,3 +1,4 @@
+name = "InMoov"
 summary = "InMoov humanoid."
 
 [when.hardware]

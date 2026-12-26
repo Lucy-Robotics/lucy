@@ -66,6 +66,7 @@ def catalog_modules(*module_types: str) -> list[dict]:
         return [
             {
                 "id": m["id"],
+                "name": m.get("name", m["id"]),
                 "module_type": m["module_type"],
                 "description": m.get("description", ""),
             }
@@ -78,6 +79,10 @@ def catalog_modules(*module_types: str) -> list[dict]:
 
 def supported_robot_modules() -> list[str]:
     return [m["id"] for m in catalog_modules("robot")]
+
+
+def robot_names() -> dict[str, str]:
+    return {m["id"]: m["name"] for m in catalog_modules("robot")}
 
 
 def installed_modules() -> list[str]:
@@ -140,6 +145,7 @@ class RobotSelectNode(Node):
             "active": self._active,
             "available": self._available,
             "supported": supported_robot_modules() if supported is None else supported,
+            "names": robot_names(),
         }
         self._robots_msg = String(data=json.dumps(robots))
         self._robots_pub.publish(self._robots_msg)

@@ -11,6 +11,8 @@ import './configurationTabs.css';
 import { HardwareConfigHandler } from '../../Services/ros/handlers/HardwareConfig.handler.ts';
 import { RosService } from '../../Services/ros/ros.service.ts';
 import { useActiveHardwareRos } from '../../contexts/ActiveHardwareRosContext.tsx';
+import { useRobotInstancesContext } from '../../contexts/RobotInstancesContext.tsx';
+import { moduleNames, robotLabel } from '../../Utils/robotPackages.ts';
 import { calibrationTeaser } from './calibration/calibrationTeaser.ts';
 import { CalibrationTeaserPage } from './calibration/CalibrationTeaserPage.tsx';
 import { CalibrationWizard } from './calibration/CalibrationWizard.tsx';
@@ -44,11 +46,12 @@ const ConfigurationTabs = () => {
     const headerHeight = useContext(HeaderHeightContext);
     const screenPadding = getScreenPadding(Grid.useBreakpoint());
     const { servoControlAvailable } = useActiveHardwareRos();
+    const { modules } = useRobotInstancesContext();
 
     if (session.supported === null) return <ConfigurationPage />;
 
     const withoutRealHardware = !servoControlAvailable || isSimulatedArm(session.status);
-    const teaser = calibrationTeaser(robotPackage, session.supported, withoutRealHardware);
+    const teaser = calibrationTeaser(robotLabel(robotPackage, moduleNames(modules)), session.supported, withoutRealHardware);
     const wizard = <CalibrationWizard session={session} />;
 
     return (

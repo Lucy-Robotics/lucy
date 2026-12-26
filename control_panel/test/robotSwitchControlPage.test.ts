@@ -10,7 +10,7 @@ import { ActiveHardwareRosProvider } from '../src/contexts/ActiveHardwareRosCont
 import { PaginatedCategoriesProvider } from '../src/contexts/PaginatedCategoriesContext.tsx';
 
 const RUNNING = { robot: 'inmoov_urdf', status: 'running', ready: true, index: 8, total: 8, label: 'Running' };
-const TWO_ROBOTS = { active: 'inmoov_urdf', available: ['inmoov_urdf', 'marty_urdf'] };
+const TWO_ROBOTS = { active: 'inmoov_urdf', available: ['inmoov_urdf', 'marty_urdf'], names: { marty_urdf: 'Marty' } };
 
 async function renderRunningControlPage() {
     const ros = fakeRosConnection();
