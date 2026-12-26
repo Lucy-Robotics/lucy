@@ -49,7 +49,13 @@ public sealed class LucydClient : IDisposable
     public Task SubscribeAsync() => RequestAsync(new { cmd = "subscribe" });
     public Task ListAsync() => RequestAsync(new { cmd = "list" });
     public Task InstancesAsync() => RequestAsync(new { cmd = "instances" });
-    public Task StartAsync(string unit, string? arg) => RequestAsync(new { cmd = "start", unit, arg });
+
+    public async Task<string> StartAsync(string unit, IReadOnlyList<string> args)
+    {
+        var reply = await RequestAsync(new { cmd = "start", unit, args }).ConfigureAwait(false);
+        return reply.GetProperty("unit").GetString()!;
+    }
+
     public Task StopAsync(string unit) => RequestAsync(new { cmd = "stop", unit });
     public Task ShutdownAsync() => RequestAsync(new { cmd = "shutdown" });
 

@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Lucy.Launcher;
 using Lucy.Lucyd;
 
@@ -6,8 +7,6 @@ namespace Lucy.Tests;
 public class RobotStackTests
 {
     private const string EmulatedArm = "lucy.emulator@so_arm101_urdf";
-    private const string RealArm = "lucy.hardware@so_arm101_urdf";
-    private const string EmulatedInMoov = "lucy.emulator@inmoov_urdf";
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
     private static Task<DaemonLink> LinkTo(FakeLucyd lucyd) => DaemonLink.OpenAsync(lucyd.Address, lucyd.Workspace, Patience);
@@ -18,7 +17,7 @@ public class RobotStackTests
         using var lucyd = new FakeLucyd();
         using var link = await LinkTo(lucyd);
         await new RobotStack(link).SwitchAsync(null, null);
-        Assert.Equal(new[] { $"start {EmulatedArm} so_arm101_urdf" }, lucyd.Commands);
+        Assert.Equal(new[] { $"start {Catalog.Emulator} so_arm101_urdf" }, lucyd.Commands);
     }
 
     [Fact]
@@ -28,7 +27,7 @@ public class RobotStackTests
         using var link = await LinkTo(lucyd);
         var stack = new RobotStack(link) { Last = new RobotChoice(Catalog.Hardware, "inmoov_urdf") };
         await stack.SwitchAsync(null, null);
-        Assert.Equal(new[] { $"start {EmulatedInMoov} inmoov_urdf" }, lucyd.Commands);
+        Assert.Equal(new[] { $"start {Catalog.Emulator} inmoov_urdf" }, lucyd.Commands);
     }
 
     [Fact]
@@ -49,7 +48,7 @@ public class RobotStackTests
 
         lucyd.Set(EmulatedArm, "inactive");
         await change.WaitAsync(Patience);
-        Assert.Equal($"start {EmulatedInMoov} inmoov_urdf", lucyd.Commands[^1]);
+        Assert.Equal($"start {Catalog.Emulator} inmoov_urdf", lucyd.Commands[^1]);
         Assert.Equal(LaunchStatus.Running, stack.Board.RobotRow("inmoov_urdf").Status);
         Assert.False(stack.Board.RobotRow("so_arm101_urdf").On);
     }
@@ -81,14 +80,42 @@ public class RobotStackTests
         Assert.Equal(new[]
         {
             "start control_panel.dev",
-            $"start {EmulatedArm} so_arm101_urdf",
-            "start ros_gui.rviz@so_arm101_urdf so_arm101_urdf",
+            $"start {Catalog.Emulator} so_arm101_urdf",
+            "start ros_gui.rviz@so_arm101_urdf",
             "start control_panel.session",
             $"stop {EmulatedArm}",
             "stop ros_gui.rviz@so_arm101_urdf",
-            $"start {EmulatedInMoov} inmoov_urdf",
-            "start ros_gui.rviz@inmoov_urdf inmoov_urdf",
+            $"start {Catalog.Emulator} inmoov_urdf",
+            "start ros_gui.rviz@inmoov_urdf",
         }, lucyd.Commands);
+    }
+
+    [Fact]
+    public async Task ARobotRunningUnderAnotherInstanceName_IsNotStartedTwice()
+    {
+        using var lucyd = new FakeLucyd();
+        lucyd.Run("lucy.emulator@left", "so_arm101_urdf");
+        using var link = await LinkTo(lucyd);
+        var stack = new RobotStack(link);
+        Assert.True(stack.Board.RobotRow("so_arm101_urdf").On);
+        await stack.SwitchAsync(null, "so_arm101_urdf");
+        await stack.StartToolAsync("ros_gui.rviz@");
+        Assert.Equal(new[] { "start lucy.emulator@left", "start ros_gui.rviz@left" }, lucyd.Commands);
+    }
+
+    [Fact]
+    public async Task ARobotDeclaredAfterAnotherArgument_StartsWithTheDefaultOfThatArgument()
+    {
+        using var lucyd = new FakeLucyd();
+        lucyd.Declare(Catalog.Emulator,
+            new JsonObject { ["name"] = "world", ["choices"] = new JsonArray("cube", "empty"), ["default"] = "empty" },
+            FakeLucyd.RobotArg(),
+            new JsonObject { ["name"] = "speed", ["default"] = "1" });
+        using var link = await LinkTo(lucyd);
+        var stack = new RobotStack(link);
+        await stack.SwitchAsync(null, "inmoov_urdf");
+        Assert.Equal(new[] { $"start {Catalog.Emulator} empty inmoov_urdf" }, lucyd.Commands);
+        Assert.Equal(new RobotChoice(Catalog.Emulator, "inmoov_urdf"), stack.Board.RunningRobot());
     }
 
     [Fact]
@@ -111,11 +138,11 @@ public class RobotStackTests
 
         stack.Last = new RobotChoice(Catalog.Hardware, "so_arm101_urdf");
         await stack.SwitchAsync(Catalog.Hardware, null);
-        Assert.Equal(new[] { $"start {RealArm} so_arm101_urdf" }, lucyd.Commands);
+        Assert.Equal(new[] { $"start {Catalog.Hardware} so_arm101_urdf" }, lucyd.Commands);
 
         await stack.StopAsync(_ => true);
         await stack.SwitchAsync(null, "so_arm101_urdf");
-        Assert.Equal($"start {EmulatedArm} so_arm101_urdf", lucyd.Commands[^1]);
+        Assert.Equal($"start {Catalog.Emulator} so_arm101_urdf", lucyd.Commands[^1]);
     }
 
     [Fact]
@@ -125,7 +152,7 @@ public class RobotStackTests
         using var link = await LinkTo(lucyd);
         var stack = new RobotStack(link) { Last = new RobotChoice(Catalog.Hardware, "so_arm101_urdf") };
         await stack.StartToolAsync("ros_gui.rviz@");
-        Assert.Equal($"start {EmulatedArm} so_arm101_urdf", lucyd.Commands[0]);
+        Assert.Equal($"start {Catalog.Emulator} so_arm101_urdf", lucyd.Commands[0]);
     }
 
     [Fact]
@@ -145,7 +172,7 @@ public class RobotStackTests
     [Fact]
     public async Task ALucydOfAnotherProtocol_AsksForAnUpdate()
     {
-        using var lucyd = new FakeLucyd { Protocol = 2 };
+        using var lucyd = new FakeLucyd { Protocol = 1 };
         var refused = await Assert.ThrowsAsync<ProtocolMismatchException>(() => LinkTo(lucyd));
         Assert.Contains("Run Update", refused.Message);
     }

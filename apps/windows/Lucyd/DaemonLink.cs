@@ -40,10 +40,11 @@ public sealed class DaemonLink : IDisposable
         catch { client.Dispose(); throw; }
     }
 
-    public async Task StartAsync(string unit, string? arg = null)
+    public async Task<string> StartAsync(string unit, IReadOnlyList<string>? args = null)
     {
-        await _client.StartAsync(unit, arg).ConfigureAwait(false);
+        var started = await _client.StartAsync(unit, args ?? Array.Empty<string>()).ConfigureAwait(false);
         await RefreshAsync().ConfigureAwait(false);
+        return started;
     }
 
     public async Task StopAsync(string unit)
