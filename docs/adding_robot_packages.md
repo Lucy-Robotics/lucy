@@ -10,6 +10,7 @@ Bringup lists every installed package with a `launch/control.launch.py` and a `d
 
 | File | Purpose |
 |------|---------|
+| `module.toml` | `name`, the robot's name in every interface (required), and a `summary` |
 | `launch/control.launch.py` | Returns `control_launch_description(package, package_root)`, plus what the robot adds |
 | `description/` | Xacro tree and meshes |
 | `config/control.launch.yaml` | `urdf_path`, `base_path` and, for the hardware backend, `bridge` (`host` or `mcu_bridge`) |
@@ -27,6 +28,7 @@ Nothing generated is committed. At launch, Lucy seeds `~/.local/share/lucy/robot
 
 ```text
 modules/robots/my_robot_urdf/
+├── module.toml
 ├── package.xml
 ├── CMakeLists.txt
 ├── description/
@@ -109,7 +111,6 @@ Add a modifier to [launcher/config/launcher_config.json](../launcher/config/laun
 ```json
 {
   "id": "robot_my_robot",
-  "name": "My Robot",
   "description": "(robot_package:=my_robot_urdf)",
   "type": "modifier",
   "dependencies": ["core"],
@@ -120,7 +121,7 @@ Add a modifier to [launcher/config/launcher_config.json](../launcher/config/laun
 }
 ```
 
-Add `robot_my_robot` to the `conflicts` of the other robot entries so only one robot is selected.
+The entry has no `name`: the launcher takes it from the robot's `module.toml`. Add `robot_my_robot` to the `conflicts` of the other robot entries so only one robot is selected.
 
 ### 3.6 Build and check
 
@@ -136,6 +137,7 @@ pixi run shell              # then: ros2 launch my_robot_urdf joint_preview.laun
 
 ## 5. Checklist
 
+- [ ] `module.toml` has a `name`, and `installer/gen_modules.py` was run
 - [ ] `package.xml` and `CMakeLists.txt` install the right folders
 - [ ] The entry xacro expands for the emulator and Gazebo backends
 - [ ] Joint names match across URDF and `robot_definition.yaml`

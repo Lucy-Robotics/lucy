@@ -5,8 +5,8 @@ from the module manifests.
 A folder holding a module.toml is a module: the folder names it, the folder above gives its type
 (modules/core/ and control_panel/ are the modules without a type folder), and its package.xml, README or Cargo.toml describes it.
 A module inside another module's folder requires it. In module.toml, `requires = [...]` lists the
-modules it needs besides core, `[when.<module>] requires = [...]` what it needs once that module
-is installed too, and the `[pixi...]` tables (system packages, tasks, activation) are copied into
+modules it needs besides core, `name` is the name interfaces show (a robot must have one),
+`[when.<module>] requires = [...]` lists what it needs once that module is installed too, and the `[pixi...]` tables (system packages, tasks, activation) are copied into
 pixi.toml as the Pixi feature `[feature.<id>...]`.
 
     python installer/gen_modules.py          rewrite both files
@@ -96,6 +96,14 @@ def description(folder: Path, mine: list[Path]) -> str:
     return tomllib.loads(cargo.read_text(encoding="utf-8")).get("package", {}).get("description", "") if cargo.is_file() else ""
 
 
+def display_name(where: str, module_type: str, name: object, mid: str) -> str:
+    if name is None and module_type != "robot":
+        return mid
+    if not isinstance(name, str) or not name.strip():
+        raise SystemExit(f'{where}: `name` must be the text interfaces show, and a robot needs one: name = "My Robot"')
+    return name
+
+
 def load_manifests(root: Path) -> list[dict]:
     found = module_folders(root)
     folders = {mid: folder for mid, (_, folder) in found.items()}
@@ -108,13 +116,13 @@ def load_manifests(root: Path) -> list[dict]:
         text = path.read_text(encoding="utf-8")
         data = tomllib.loads(text)
         when = data.get("when", {})
-        if set(data) - {"summary", "requires", "when", "pixi", "e2e", "api", "units", "tags"} or any(set(t) - {"requires"} for t in when.values()):
-            raise SystemExit(f"{path}: a manifest holds only `summary`, `requires = [...]`, [when.<module>], [e2e], [api], [pixi...], [units...] and [tags...] tables")
+        if set(data) - {"name", "summary", "requires", "when", "pixi", "e2e", "api", "units", "tags"} or any(set(t) - {"requires"} for t in when.values()):
+            raise SystemExit(f"{path}: a manifest holds only `name`, `summary`, `requires = [...]`, [when.<module>], [e2e], [api], [pixi...], [units...] and [tags...] tables")
         parent = innermost(folder, folders)
         mine = sorted(d for d, m in owner.items() if m == mid)
         modules.append({
             "id": mid,
-            "name": mid,
+            "name": display_name(path.relative_to(root).as_posix(), module_type, data.get("name"), mid),
             "description": data.get("summary") or description(folder, mine),
             "module_type": module_type,
             "requires": sorted(set(data.get("requires", [])) | ({"core", parent} - {mid, None})),

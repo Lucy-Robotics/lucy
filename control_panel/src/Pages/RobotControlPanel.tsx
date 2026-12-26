@@ -75,6 +75,7 @@ import { JoystickOutlined } from '../Components/ControlPage/JoystickIcon.tsx';
 import { ControlToggleButton } from '../Components/ControlPage/ControlToggleButton.tsx';
 import { LaunchToolbar } from '../Components/ControlPage/LaunchToolbar.tsx';
 import { switchBlockedReason } from '../Utils/robotSwitchRules.ts';
+import { robotLabel } from '../Utils/robotPackages.ts';
 import { ManageModulesModal } from '../Components/ControlPage/ManageModulesModal.tsx';
 import { addonModules, backendModules, robotModules } from '../Utils/manageModules.ts';
 import { StackProgress } from '../Components/ControlPage/StackProgress.tsx';
@@ -668,6 +669,7 @@ export const RobotControlPanel: React.FC = () => {
             <StackProgress
                 target={switchingTo}
                 robot={robots?.active ?? null}
+                robotNames={robots?.names}
                 status={stackStatus}
                 isConnected={isConnected}
                 timedOut={switchTimedOut}
@@ -736,7 +738,7 @@ export const RobotControlPanel: React.FC = () => {
 
     const robotSwitchBlocked = switchBlockedReason(
         activeControllerId === '' || !isConnected ? 'none' : isSending ? 'self' : 'other',
-        switchingTo,
+        switchingTo && robotLabel(switchingTo, robots?.names),
     );
 
     const toolbarRobot = lucyd ? lucyd.robotPackage : serverRobotPackage;

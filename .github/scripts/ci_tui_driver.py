@@ -52,8 +52,8 @@ def status(name: str) -> str | None:
 
 
 def robot_label(robot: str) -> str:
-    packages = json.loads((ROOT / "launcher" / "config" / "launcher_config.json").read_text())["packages"]
-    return next(p["name"] for p in packages if p.get("command") == f"robot_package:={robot}")
+    modules = json.loads((ROOT / "installer" / "modules.json").read_text())["modules"]
+    return next(m["name"] for m in modules if m["id"] == robot)
 
 
 def wait_for(what: str, ok, timeout_s: float) -> None:

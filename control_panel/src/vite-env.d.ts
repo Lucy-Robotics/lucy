@@ -6,6 +6,6 @@
 /// <reference types="vite/client" />
 
 declare module 'virtual:lucy-catalog' {
-    const modules: { id: string; module_type: string; description: string }[];
+    const modules: { id: string; name: string; module_type: string; description: string }[];
     export default modules;
 }

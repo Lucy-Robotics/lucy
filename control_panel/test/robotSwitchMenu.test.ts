@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import type { MenuProps } from 'antd';
 import { robotSwitchMenu } from '../src/Utils/robotSwitchMenu.ts';
 
-const ROBOTS = { active: 'inmoov_urdf', available: ['inmoov_urdf', 'marty_urdf'], supported: [] };
+const ROBOTS = { active: 'inmoov_urdf', available: ['inmoov_urdf', 'marty_urdf'], supported: [], names: { marty_urdf: 'Marty 2' } };
 
 const click = (menu: MenuProps, key: string) => menu.onClick!({ key } as Parameters<NonNullable<MenuProps['onClick']>>[0]);
 
 test('the menu lists every installed robot by name', () => {
     const items = robotSwitchMenu(ROBOTS, () => {}, () => {}).items!.slice(0, -2);
-    assert.deepEqual(items.map((item) => (item as { label: string }).label), ['InMoov', 'Marty']);
+    assert.deepEqual(items.map((item) => (item as { label: string }).label), ['InMoov', 'Marty 2']);
 });
 
 test('the active robot is shown as selected', () => {

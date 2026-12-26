@@ -793,7 +793,7 @@
     },
     {
       "id": "inmoov_i2_urdf",
-      "name": "inmoov_i2_urdf",
+      "name": "InMoov i2",
       "description": "InMoov i2 humanoid.",
       "module_type": "robot",
       "requires": [
@@ -816,7 +816,7 @@
     },
     {
       "id": "inmoov_urdf",
-      "name": "inmoov_urdf",
+      "name": "InMoov",
       "description": "InMoov humanoid.",
       "module_type": "robot",
       "requires": [
@@ -839,7 +839,7 @@
     },
     {
       "id": "robocar_urdf",
-      "name": "robocar_urdf",
+      "name": "Robocar",
       "description": "Traxxas Slash 4x4 robocar.",
       "module_type": "robot",
       "requires": [
@@ -884,7 +884,7 @@
     },
     {
       "id": "so_arm101_urdf",
-      "name": "so_arm101_urdf",
+      "name": "SO-ARM101",
       "description": "SO-ARM101 6-DOF arm.",
       "module_type": "robot",
       "requires": [

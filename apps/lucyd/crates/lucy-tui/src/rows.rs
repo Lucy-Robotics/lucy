@@ -55,6 +55,7 @@ mod tests {
     fn module(id: &str, units: &[&str]) -> ModuleInfo {
         ModuleInfo {
             id: id.into(),
+            name: None,
             module_type: "core".into(),
             path: id.into(),
             units: units

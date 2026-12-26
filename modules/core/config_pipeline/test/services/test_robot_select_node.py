@@ -101,6 +101,25 @@ def test_supported_robots_come_from_the_catalog(tmp_path, monkeypatch):
     assert supported_robot_modules() == ["inmoov_urdf", "so_arm101_urdf"]
 
 
+def test_robot_names_come_from_the_catalog_and_are_published(tmp_path, monkeypatch):
+    (tmp_path / "installer").mkdir()
+    modules = [
+        {"id": "poses", "name": "Poses", "module_type": "addon"},
+        {"id": "marty_urdf", "name": "Marty", "module_type": "robot"},
+        {"id": "old_urdf", "module_type": "robot"},
+    ]
+    (tmp_path / "installer" / "modules.json").write_text(
+        json.dumps({"modules": modules})
+    )
+    monkeypatch.setenv("PIXI_PROJECT_ROOT", str(tmp_path))
+    rclpy.init()
+    n = RobotSelectNode(available=["marty_urdf"])
+    robots = json.loads(n._robots_msg.data)
+    n.destroy_node()
+    rclpy.shutdown()
+    assert robots["names"] == {"marty_urdf": "Marty", "old_urdf": "old_urdf"}
+
+
 def test_no_catalog_means_no_supported_robot(tmp_path, monkeypatch):
     monkeypatch.setenv("PIXI_PROJECT_ROOT", str(tmp_path))
     assert supported_robot_modules() == []
@@ -186,9 +205,9 @@ def test_installed_modules_are_the_picks_and_what_they_need(tmp_path, monkeypatc
     monkeypatch.setenv("PIXI_PROJECT_ROOT", str(tmp_path))
     assert installed_modules() == ["core", "poses"]
     assert catalog_modules("addon", "backend") == [
-        {"id": "gazebo", "module_type": "backend", "description": ""},
-        {"id": "poses", "module_type": "addon", "description": ""},
-        {"id": "cli", "module_type": "addon", "description": "CLI"},
+        {"id": "gazebo", "name": "gazebo", "module_type": "backend", "description": ""},
+        {"id": "poses", "name": "poses", "module_type": "addon", "description": ""},
+        {"id": "cli", "name": "cli", "module_type": "addon", "description": "CLI"},
     ]
 
 

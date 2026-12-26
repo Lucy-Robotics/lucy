@@ -39,9 +39,17 @@ fn target(name: &str, template: bool) -> UnitSummary {
 fn module(id: &str, module_type: &str, units: Vec<UnitSummary>) -> ModuleInfo {
     ModuleInfo {
         id: id.into(),
+        name: None,
         module_type: module_type.into(),
         path: id.into(),
         units,
+    }
+}
+
+fn robot(id: &str, name: &str) -> ModuleInfo {
+    ModuleInfo {
+        name: Some(name.into()),
+        ..module(id, "robot", vec![])
     }
 }
 
@@ -82,8 +90,8 @@ fn listing() -> Vec<ModuleInfo> {
                 ..unit("control_panel.dev", false, None)
             }],
         ),
-        module("inmoov_urdf", "robot", vec![]),
-        module("so_arm101_urdf", "robot", vec![]),
+        robot("inmoov_urdf", "InMoov"),
+        robot("so_arm101_urdf", "SO-ARM101"),
     ]
 }
 
@@ -274,7 +282,22 @@ fn launch_has_the_sections_of_the_old_launcher() {
         .collect();
     assert_eq!(titles, ["Backend", "Robot", "Control Interfaces"]);
     assert_eq!(app.section_items(Section::Backend).len(), 2);
-    assert_eq!(app.robots(), ["inmoov_urdf", "so_arm101_urdf"]);
+}
+
+#[test]
+fn robots_are_listed_default_first_then_by_name() {
+    let mut app = loaded();
+    let mut modules = listing();
+    modules.push(robot("a_urdf", "Zed"));
+    modules.push(module("koch_urdf", "robot", vec![]));
+    app.update(Input::Modules(modules));
+    let robots = app.robots();
+    assert_eq!(
+        robots,
+        ["so_arm101_urdf", "inmoov_urdf", "a_urdf", "koch_urdf"]
+    );
+    let labels: Vec<&str> = robots.iter().map(|robot| app.robot_label(robot)).collect();
+    assert_eq!(labels, ["SO-ARM101", "InMoov", "Zed", "koch_urdf"]);
 }
 
 #[test]
@@ -657,10 +680,7 @@ fn nothing_starts_by_itself_the_first_time_or_next_to_a_running_robot() {
 fn the_real_robot_never_starts_by_itself() {
     let mut app = after("lucy.hardware@", "so_arm101_urdf");
     assert!(app.update(Input::Modules(listing())).is_empty());
-    assert_eq!(
-        message(&app),
-        "Select Hardware to start SO-ARM101 12 V again"
-    );
+    assert_eq!(message(&app), "Select Hardware to start SO-ARM101 again");
     assert_eq!(
         choose(&mut app, "lucy.hardware@"),
         [start(
@@ -677,7 +697,7 @@ fn a_last_robot_that_was_removed_is_reported() {
     assert_eq!(message(&app), "Gazebo is no longer installed");
     let mut app = after("lucy.emulator@", "robocar_urdf");
     assert!(app.update(Input::Modules(listing())).is_empty());
-    assert_eq!(message(&app), "Robocar is no longer installed");
+    assert_eq!(message(&app), "robocar_urdf is no longer installed");
 }
 
 #[test]

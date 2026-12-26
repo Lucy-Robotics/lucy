@@ -66,6 +66,8 @@ pub struct UnitSummary {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct ModuleInfo {
     pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     pub module_type: String,
     pub path: String,
     pub units: Vec<UnitSummary>,

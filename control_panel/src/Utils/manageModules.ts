@@ -22,7 +22,7 @@ const ofType = (catalog: LucyModules | null, type: string) => (catalog?.modules 
 export const robotModules = (robots: RobotList): ManagedModules => ({
     kind: 'robot',
     modules: robots,
-    label: robotLabel,
+    label: (id) => robotLabel(id, robots.names),
     locked: { [robots.active]: 'Lucy runs on this robot: switch to another one to remove it' },
 });
 
