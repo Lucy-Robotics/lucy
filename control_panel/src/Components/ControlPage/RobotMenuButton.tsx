@@ -20,7 +20,7 @@ interface RobotMenuButtonProps {
 }
 
 export const RobotMenuButton = ({ robotPackage, robots, switchingTo, blockedReason, onSelect, onManage }: RobotMenuButtonProps) => {
-    const name = robotLabel(switchingTo ?? robotPackage);
+    const name = robotLabel(switchingTo ?? robotPackage, robots?.names);
     const reason = blockedReason ?? (robots ? null : 'Waiting for the robot list');
     const button = (
         <button

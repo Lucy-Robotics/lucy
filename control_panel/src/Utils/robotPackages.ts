@@ -3,21 +3,24 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import catalog from 'virtual:lucy-catalog';
+
+export type RobotNames = Record<string, string>;
+
 export interface RobotList {
     active: string;
     available: string[];
     supported: string[];
+    names: RobotNames;
 }
 
-const ROBOT_LABELS: Record<string, string> = {
-    inmoov_urdf: 'InMoov',
-    inmoov_i2_urdf: 'InMoov i2',
-    marty_urdf: 'Marty',
-    robocar_urdf: 'Robocar',
-    so_arm101_urdf: 'SO-ARM101',
-};
+const BUILT_IN_NAMES = new Map(catalog.map(({ id, name }) => [id, name]));
 
-export const robotLabel = (robotPackage: string): string => ROBOT_LABELS[robotPackage] ?? robotPackage;
+export const robotLabel = (robotPackage: string, names: RobotNames = {}): string =>
+    names[robotPackage] ?? BUILT_IN_NAMES.get(robotPackage) ?? robotPackage;
+
+export const moduleNames = (modules: { id: string; name?: string }[]): RobotNames =>
+    Object.fromEntries(modules.flatMap(({ id, name }) => (name ? [[id, name]] : [])));
 
 // shortcut: 5 A is the stock SO-101 supply, not the user's; derive it from the hardware the user declares once Lucy has its catalogue of supported hardware.
 const ROBOT_MAX_CURRENT_A: Record<string, number> = {
@@ -38,12 +41,15 @@ export function overCurrent(currents: ReadonlyMap<string, number>, maxAmps: numb
 const isNameList = (names: unknown): names is string[] =>
     Array.isArray(names) && names.every((name) => typeof name === 'string');
 
+const parseNames = (names: unknown): RobotNames =>
+    Object.fromEntries(Object.entries(names ?? {}).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
+
 export function parseRobotList(json: unknown): RobotList | null {
     if (typeof json !== 'string') return null;
     try {
-        const { active, available, supported = [] } = JSON.parse(json);
+        const { active, available, supported = [], names } = JSON.parse(json);
         const valid = typeof active === 'string' && isNameList(available) && isNameList(supported);
-        return valid ? { active, available, supported } : null;
+        return valid ? { active, available, supported, names: parseNames(names) } : null;
     } catch {
         return null;
     }

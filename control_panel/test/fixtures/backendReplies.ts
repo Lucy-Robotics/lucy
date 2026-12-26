@@ -24,7 +24,7 @@ export const HARDWARE_CONFIG = (hardwareYaml = HARDWARE_YAML) => (
     { success: true, robot_package: 'inmoov_urdf', config_yaml: hardwareYaml, config_name: 'active' }
 );
 
-export const ROBOT_MODULES = ['inmoov_urdf', 'marty_urdf'];
+export const ROBOT_NAMES = { inmoov_urdf: 'InMoov', marty_urdf: 'Marty' };
 
 /** The first port lucyd allocates to an instance's lucy_api. */
 export const INSTANCE_API_PORT = 21000;
@@ -36,7 +36,7 @@ const template = (name: string): UnitSummary => (
 /** The `list` reply: lucy with one robot template per backend, the panel, robots and addons. */
 export function lucydModules(backends: string[]): ModuleInfo[] {
     const lucy: ModuleInfo = { id: 'lucy', module_type: 'core', path: 'modules/lucy', units: backends.map((id) => template(`lucy.${id}@`)) };
-    const robots: ModuleInfo[] = ROBOT_MODULES.map((id) => ({ id, module_type: 'robot', path: `modules/robots/${id}`, units: [] }));
+    const robots: ModuleInfo[] = Object.entries(ROBOT_NAMES).map(([id, name]) => ({ id, name, module_type: 'robot', path: `modules/robots/${id}`, units: [] }));
     const panel: ModuleInfo = {
         id: 'control_panel', module_type: 'panel', path: 'control_panel',
         units: [

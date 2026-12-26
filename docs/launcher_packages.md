@@ -32,7 +32,7 @@ Every package entry in `launcher/config/launcher_config.json` uses the following
 | Field | Type | Description |
 | :--- | :--- | :--- |
 | `id` | `string` | A unique identifier for the package. Used internally for window names, resolving dependencies, and tracking the state. Must be unique. |
-| `name` | `string` | The display name shown in the launcher's terminal UI. |
+| `name` | `string` | The display name shown in the launcher's terminal UI. A robot leaves it out: the launcher takes the `name` of its `module.toml`. |
 | `description` | `string` | A short description shown alongside the package name. |
 | `type` | `string` | The classification of the package. It defines how the launcher handles it. Must be one of: <br> - `"core"`: The primary process. Usually only one exists. Selecting it clears and launches a base command.<br> - `"modifier"`: Arguments appended to the `"core"` command when active (e.g. `backend:=gazebo`).<br> - `"interface"`: A user interface process launched in its own dedicated tmux window (e.g. CLI tools or background web services).<br> - `"tool"`: A utility process launched in its own dedicated tmux window (e.g. ROS standard tools or terminal sessions). |
 | `dependencies` | `array` of `strings` | A list of `id`s that must be enabled before this package can be toggled on. The launcher will block you and show a warning if dependencies are missing. |

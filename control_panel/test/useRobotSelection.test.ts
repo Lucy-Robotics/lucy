@@ -7,7 +7,7 @@ import type { StackStatus } from '../src/Utils/stackStatus.ts';
 
 const ROBOTS_TOPIC = '/lucy/robots';
 const SELECT_TOPIC = '/lucy/select_robot';
-const TWO_ROBOTS = { active: 'inmoov_urdf', available: ['inmoov_urdf', 'marty_urdf'], supported: ['inmoov_urdf'] };
+const TWO_ROBOTS = { active: 'inmoov_urdf', available: ['inmoov_urdf', 'marty_urdf'], supported: ['inmoov_urdf'], names: { marty_urdf: 'Marty' } };
 
 const readyOn = (robot: string): StackStatus => (
     { robot, status: 'running', ready: true, index: 8, total: 8, label: 'Running' }

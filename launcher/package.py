@@ -7,6 +7,7 @@ import subprocess
 from . import constants
 from .constants import LOADING_TIMEOUT, REPO_ROOT
 from .config import save_state
+from .module_names import module_name
 from .shell import run_shell_command, _pane_exit_status
 from .supervisor_state import SUPERVISOR_DEFAULT_STEPS, SUPERVISOR_STAGE, supervisor_stage
 
@@ -79,7 +80,7 @@ def _pkg_for_mode(pkg_config, dev_mode):
 class Package:
     def __init__(self, data, running_modifiers):
         self.id = data["id"]
-        self.name = data["name"]
+        self.name = data.get("name") or module_name(data.get("requires_pkg") or self.id)
         self.description = data.get("description", "")
         self.type = data["type"]
         self.dependencies = data.get("dependencies", [])

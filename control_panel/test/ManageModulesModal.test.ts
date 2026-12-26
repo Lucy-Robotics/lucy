@@ -6,7 +6,7 @@ import React from 'react';
 import { ManageModulesModal } from '../src/Components/ControlPage/ManageModulesModal.tsx';
 import { addonModules, backendModules, robotModules } from '../src/Utils/manageModules.ts';
 
-const ROBOTS = { active: 'inmoov_urdf', available: ['inmoov_urdf', 'so_arm101_urdf'], supported: ['inmoov_i2_urdf', 'inmoov_urdf', 'so_arm101_urdf'] };
+const ROBOTS = { active: 'inmoov_urdf', available: ['inmoov_urdf', 'so_arm101_urdf'], supported: ['inmoov_i2_urdf', 'inmoov_urdf', 'so_arm101_urdf'], names: { inmoov_i2_urdf: 'InMoov i2' } };
 
 const box = (label: string) => [...document.querySelectorAll('label')].find((entry) => entry.textContent === label)!;
 const codes = () => [...document.querySelectorAll('code')];
