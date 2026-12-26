@@ -95,6 +95,30 @@ You pick backends, robots and addons; firmwares and drivers follow the robots th
 
 **RealSense** (optional, Linux only, not in Pixi): after a normal build, run `installer/build_local_realsense.sh` or `LUCY_BUILD_REALSENSE=1 python3 install.py`.
 
+## Prebuilt Lucy
+
+The default modules, the SO-101's host firmware and the built panel also fit in one conda package, so a user needs Pixi but no clone, compiler, Rust or node. Not published yet: build it and try it locally.
+
+```bash
+pixi run prebuilt-package                              # build/prebuilt/<platform>/lucy-<version>-<build>.conda
+pixi run prebuilt-workspace https://<download folder>  # pixi.toml, pixi.lock and the lucy launchers, once the packages are at that URL
+```
+
+To install, put those files in an empty folder and run it. An update replaces them:
+
+```bash
+curl -fsSLO "https://<download folder>/{pixi.toml,pixi.lock,lucy,lucy.cmd}" && chmod +x lucy && ./lucy
+./lucy hardware    # the SO-101 plugged in over USB instead of the emulator
+```
+
+- `lucy_api` serves the panel on `http://localhost:4004` (`PORT_CONTROL_PANEL`) and to the local network: anyone on it can take control.
+- Configurations, calibration and the journal stay in `~/.local/share/lucy`; poses stay in the browser. Keep the panel's port, since the browser stores them per address.
+- `./lucy hardware` runs the arm under the packaged `lucyd`, as `pixi run lucyctl -- start lucy.hardware@so_arm101_urdf --arg so_arm101_urdf` does in a clone.
+- The modules are in [modules.json](../installer/prebuilt/modules.json). Left out: the board firmwares (compiled for each board), the Control Center and `lucy add`.
+- Built and run on Linux arm64; built on macOS arm64 and Windows.
+
+Recipe, build script and install manifest: [installer/prebuilt/](../installer/prebuilt).
+
 ## Launch
 
 ### 1. Control Center (recommended)

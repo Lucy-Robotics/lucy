@@ -20,7 +20,7 @@ def run_flash_phase(
     data: dict,
     selected_boards: set[str] | None,
     boards_built_ok: set[str],
-    workspace_src: Path,
+    workspace_src: Path | None,
     artifact_dir: Path | None = None,
     picotool_timeout_seconds: int,
     usb_wait_seconds: int,
