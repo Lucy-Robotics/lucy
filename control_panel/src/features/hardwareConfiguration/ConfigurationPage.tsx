@@ -251,8 +251,6 @@ const ConfigurationPage = () => {
                 workflowSteps={hw.workflowSteps}
                 workflowOverallPercent={hw.workflowOverallPercent}
                 workflowLastRunSucceeded={hw.workflowLastRunSucceeded}
-                workflowLastRunDiff={hw.workflowLastRunDiff}
-                gazeboRunning={hw.gazeboRunning}
                 canRun={hw.modalCanRun && hw.isConnected}
                 runBlockedReason={hw.modalRunBlockedReason}
                 pendingEnableConfirm={hw.pendingEnableConfirm}

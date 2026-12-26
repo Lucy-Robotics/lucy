@@ -58,7 +58,7 @@ def resolved(mod, **values):
     from launch import LaunchContext
 
     context = LaunchContext()
-    base = {"robot_package": "arm_urdf", "config_dir": ""}
+    base = {"robot_package": "arm_urdf", "config_dir": "", "rviz": "false"}
     base.update({"urdf_path": "", "base_path": "", "controllers_yaml": ""})
     context.launch_configurations.update({**base, **values})
     for action in mod._resolve_robot_paths(context):
@@ -74,7 +74,6 @@ def test_launch_points_the_stack_at_the_regenerated_cache(mod, robot, tmp_path):
     assert not config_dir.exists()
     assert cfg["config_dir"] == str(config_dir)
     assert cfg["controllers_yaml"] == str(tmp_path / "user" / "generated" / "ctrl.yaml")
-    assert "ros2_control_file:=arm.xacro" in cfg["generated_xacro_args"]
     assert cfg["urdf_path"].endswith("robot.urdf.xacro")
 
 

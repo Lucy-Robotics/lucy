@@ -24,11 +24,11 @@ black --check --diff modules/core modules/addons
 - `supervisor` (`lucy_control_supervisor`): starts and restarts robot_state_publisher, ros2_control_node, bridges and spawners
 - `msgs` (`lucy_msgs`): messages, services and the pipeline action
 - Addon packages (`camera_ros`, `lucy_cli`) are in `modules/addons/video_stream/ros` and `modules/addons/cli/ros`
-- The Gazebo backend is `modules/backends/gazebo/module.toml`: dependencies only
+- The Gazebo backend is `modules/backends/gazebo`: lucyd units, worlds and plugins, never `lucy_bringup` nor the supervisor
 
 ## Always
 
-- Never move, torque-enable or take control of a real robot. Launch with `backend:=emulator` (default) or `backend:=gazebo`. Never use `backend:=hardware` and never run the pipeline flash phase against a connected board.
+- Never move, torque-enable or take control of a real robot. Launch with `backend:=emulator` (default), or `lucyctl start lucy.simulation@<robot>` for Gazebo. Never use `backend:=hardware` and never run the pipeline flash phase against a connected board.
 - `mode:=` is refused by `lucy.launch.py`. Use `backend:=`.
 - Search `control_panel` and `modules/addons` before changing `lucy_msgs` or the `/config/*`, `/lucy/*` and `/lucy_control/*` names.
 - The shared memory name and layout (`modules/backends/hardware/ros2_control_hardware/src/shared_memory_channel.cpp`) match `modules/backends/hardware/common/host` and `common/core`.

@@ -88,9 +88,7 @@ def make_cfg(tmp_path, **flags) -> _StackConfig:
         "urdf_path": tmp_path / "urdf",
         "base_path": tmp_path / "base",
         "controllers_yaml": tmp_path / "controllers",
-        "use_gazebo_sim": False,
         "use_mock_hardware": False,
-        "gazebo_only": False,
         "ros2_control_file": "x.xacro",
     }
     values.update(flags)

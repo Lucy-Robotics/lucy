@@ -37,10 +37,10 @@ class _Screen:
 
 
 @pytest.fixture
-def state(isolated_state, monkeypatch):
+def state(two_backends, monkeypatch):
     for module in (tui, domain_field, links, sections):
         monkeypatch.setattr(module, "curses", _Curses())
-    return isolated_state
+    return two_backends
 
 
 def _longest_stage(state):
@@ -103,7 +103,7 @@ def test_bottom_messages_fit_at_the_minimum_width(state, monkeypatch, kwargs):
 def test_a_long_name_is_cut_and_keeps_the_running_label_whole(monkeypatch):
     monkeypatch.setattr(tui, "curses", _Curses())
     screen = _Screen(WIDTH)
-    tui._draw_pkg_row(screen, 3, 4, "> ", "    ", "[x]", "N" * 60, 0, "running")
+    tui._draw_pkg_row(screen, 3, 4, "> ", "[x]", "N" * 60, 0, "running")
     text = "".join(t for _, _, t, _ in screen.writes)
     assert text.endswith("... [RUNNING]")
     assert len(text) + 4 <= WIDTH - 1

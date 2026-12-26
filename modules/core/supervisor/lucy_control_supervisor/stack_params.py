@@ -19,9 +19,7 @@ class StackParams:
         self.declare_parameter("urdf_path", "")
         self.declare_parameter("base_path", "")
         self.declare_parameter("controllers_yaml", "")
-        self.declare_parameter("use_gazebo_sim", False)
         self.declare_parameter("use_mock_hardware", False)
-        self.declare_parameter("gazebo_only", False)
         self.declare_parameter("autostart", True)
         self.declare_parameter("ros2_control_file", "inmoov_ros2_control.xacro")
         self.declare_parameter("config_dir", "")
@@ -49,9 +47,7 @@ class StackParams:
             urdf_path=Path(self.get_parameter("urdf_path").value).resolve(),
             base_path=Path(self.get_parameter("base_path").value).resolve(),
             controllers_yaml=inputs.controllers_yaml,
-            use_gazebo_sim=bool(self.get_parameter("use_gazebo_sim").value),
             use_mock_hardware=bool(self.get_parameter("use_mock_hardware").value),
-            gazebo_only=bool(self.get_parameter("gazebo_only").value),
             ros2_control_file=inputs.ros2_control_file,
             config_dir=config_dir,
             generated_xacro_args=inputs.xacro_args,
@@ -64,10 +60,7 @@ class StackParams:
 
     def _load_cfg(self) -> tuple[_StackConfig, list[str]]:
         cfg = self._cfg()
-        sim = cfg.use_gazebo_sim or cfg.gazebo_only
         missing = (
-            []
-            if sim or cfg.use_mock_hardware
-            else uncalibrated_actuators(cfg.hardware_yaml)
+            [] if cfg.use_mock_hardware else uncalibrated_actuators(cfg.hardware_yaml)
         )
         return cfg, missing

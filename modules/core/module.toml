@@ -107,11 +107,6 @@ type = "std_msgs/msg/Int32"
 access = "subscribe"
 
 [[api.topic]]
-name = "/lucy/gazebo_running"
-type = "std_msgs/msg/Bool"
-access = "subscribe"
-
-[[api.topic]]
 name = "/lucy/stack_status"
 type = "std_msgs/msg/String"
 access = "subscribe"
@@ -225,7 +220,8 @@ description = "Addons of one robot instance, each joining with `wanted_by`"
 [units."rsp@"]
 type = "service"
 description = "robot_state_publisher on the expanded URDF"
-exec = ["ros2", "run", "robot_state_publisher", "robot_state_publisher", "%t/%i/robot.urdf"]
+exec = ["ros2", "run", "robot_state_publisher", "robot_state_publisher", "%t/%i/robot.urdf",
+        "--ros-args", "--params-file", "%t/%i/rsp.yaml"]
 requires = ["core.zenohd@%i"]
 after = ["core.zenohd@%i"]
 restart = "on-failure"

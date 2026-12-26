@@ -142,7 +142,7 @@ def test_position_limits_match_urdf():
 
 def test_position_limits_apply_to_every_plugin_path():
     """
-    Property: ``min``/``max`` are not gated on ``use_gazebo_sim`` / ``use_mock_hardware``.
+    Property: ``min``/``max`` are not gated on ``use_mock_hardware``.
 
     All three runtime plugins (GazeboSimSystem, EmulatorSystem,
     LucySystemHardware) read the same ``<command_interface>`` block, so

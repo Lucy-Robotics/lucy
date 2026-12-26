@@ -9,7 +9,6 @@ from lucy_control_supervisor.controllers_spawn import torque_publishers_matched
 from lucy_control_supervisor.run_context import _Ctx
 from lucy_control_supervisor.stack_plan import plan_for
 from lucy_control_supervisor.stack_plan import terminal_for
-from lucy_control_supervisor.stack_steps import StackRunner
 from lucy_control_supervisor.state_machine import Event
 
 
@@ -38,7 +37,7 @@ class StartupSteps:
                 return None
             if missing:
                 return Event.STEP_FAILED, f"missing path: {missing[0]}"
-            if cfg.use_gazebo_sim or cfg.gazebo_only or run.skip_foreign:
+            if run.skip_foreign:
                 ctx.phase = "xacro"
             else:
                 ctx.phase, ctx.until = "settle", now + self.DISCOVERY_SETTLE_S
@@ -66,10 +65,10 @@ class StartupSteps:
                 return None
             run.urdf_xml = ctx.future.result()
             cfg, uncalibrated = run.cfg, bool(run.missing)
-            flags = (cfg.use_gazebo_sim, cfg.gazebo_only, cfg.use_mock_hardware)
+            mock = cfg.use_mock_hardware
             self._machine.set_plan(
-                plan_for(*flags, uncalibrated, cfg.bridge_when_uncalibrated),
-                terminal_for(*flags, uncalibrated),
+                plan_for(mock, uncalibrated, cfg.bridge_when_uncalibrated),
+                terminal_for(mock, uncalibrated),
             )
             if uncalibrated:
                 run.calibration = calibration_message(cfg, run.missing)
@@ -143,30 +142,4 @@ class StartupSteps:
                 )
             self._publish_torque_commands()
             return Event.STEP_DONE, ""
-        return None
-
-    def _on_waiting_sim(self, ctx: _Ctx, now: float):
-        if ctx.phase == "start":
-            ctx.phase, ctx.deadline = "poll", now + self.SIM_CONTROLLERS_TIMEOUT_S
-        if ctx.pending is not None:
-            if not ctx.pending.done():
-                pass
-            else:
-                pending, ctx.pending = ctx.pending, None
-                try:
-                    result = pending.result()
-                except Exception:
-                    result = None
-                if result is not None and any(
-                    c.state == "active" for c in result.controller
-                ):
-                    return Event.STEP_DONE, ""
-        elif now >= ctx.next_call:
-            ctx.next_call = now + self.SIM_POLL_PERIOD_S
-            ctx.pending = self._list_controllers_async()
-        if now >= ctx.deadline:
-            return Event.TIMEOUT, (
-                f"no active controller on {StackRunner.LIST_CONTROLLERS_SERVICE} "
-                f"within {self.SIM_CONTROLLERS_TIMEOUT_S:.0f}s"
-            )
         return None

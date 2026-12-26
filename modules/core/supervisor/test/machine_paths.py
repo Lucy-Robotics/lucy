@@ -8,17 +8,13 @@ S = State
 E = Event
 
 
-def flags(sim=False, gazebo_only=False, mock=False, uncalibrated=False):
+def flags(mock=False, uncalibrated=False):
     return {
-        "use_gazebo_sim": sim,
-        "gazebo_only": gazebo_only,
         "use_mock_hardware": mock,
         "uncalibrated": uncalibrated,
     }
 
 
-SIM = flags(sim=True)
-GZ_ONLY = flags(gazebo_only=True)
 MOCK = flags(mock=True)
 REAL = flags()
 UNCAL = flags(uncalibrated=True)
@@ -31,8 +27,6 @@ PATHS = {
     ),
     "mock": (MOCK, [S.STARTING_RSP, S.STARTING_CM, S.SPAWNING], S.READY),
     "uncal": (UNCAL, [S.STARTING_RSP], S.AWAITING_CALIBRATION),
-    "sim": (SIM, [S.STARTING_RSP, S.WAITING_SIM_CONTROLLERS], S.READY),
-    "gazebo_only": (GZ_ONLY, [S.WAITING_SIM_CONTROLLERS], S.READY),
 }
 
 

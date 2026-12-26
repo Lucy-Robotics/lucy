@@ -35,19 +35,17 @@ def test_restart_from_settled_states(start):
         S.STARTING_CM,
         S.STARTING_BRIDGES,
         S.SPAWNING,
-        S.WAITING_SIM_CONTROLLERS,
         S.STOPPING,
     ],
 )
 def test_restart_refused_in_active_states(state):
-    kind = "sim" if state is S.WAITING_SIM_CONTROLLERS else "real"
     if state is S.STOPPING:
         m = StateMachine()
         m.dispatch(E.RESTART)
     elif state is S.PREPARING:
-        m = preparing(kind)
+        m = preparing("real")
     else:
-        m = in_step(kind, state)
+        m = in_step("real", state)
     assert m.state is state
     seq = m.seq
     assert not m.dispatch(E.RESTART)
@@ -68,12 +66,12 @@ def test_failure_goes_through_stopping_to_fault(event, step):
 
 
 @pytest.mark.parametrize("event", [E.CHILD_DIED, E.TIMEOUT, E.STEP_FAILED])
-def test_failure_in_preparing_and_sim(event):
+def test_failure_in_preparing(event):
     m = preparing("real")
     assert m.dispatch(event, "xacro failed")
     m.dispatch(E.ALL_STOPPED)
     assert (m.state, m.reason) == (S.FAULT, "xacro failed")
-    m = in_step("sim", S.WAITING_SIM_CONTROLLERS)
+    m = preparing("real")
     assert m.dispatch(event)
     m.dispatch(E.ALL_STOPPED)
     assert m.state is S.FAULT

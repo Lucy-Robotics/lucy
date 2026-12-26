@@ -20,8 +20,6 @@ class TorqueGate:
 
     def _bind_torque_controllers(self, cfg: _StackConfig) -> None:
         """Create a commands publisher for each torque_enable forward controller."""
-        if cfg.use_gazebo_sim:
-            return
         for name, count in torque_enable_controllers(cfg.controllers_yaml):
             with self._torque_lock:
                 pub, _old = self._torque_pubs.get(name, (None, None))

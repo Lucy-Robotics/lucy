@@ -7,6 +7,7 @@ from pathlib import Path
 from lucy_config_generator import backend_stack
 from lucy_config_generator.generated_files import GeneratedFiles
 import pytest
+import yaml
 
 
 @pytest.fixture
@@ -42,7 +43,16 @@ def test_writes_the_urdf_and_the_controllers_into_the_run_folder(generated, tmp_
     )
 
 
-def test_refuses_an_unknown_backend(generated, tmp_path):
+@pytest.mark.parametrize("use_sim_time", [False, True])
+def test_robot_state_publisher_reads_the_urdf_of_the_run_folder(tmp_path, use_sim_time):
+    backend_stack.write_rsp_params(tmp_path, use_sim_time=use_sim_time)
+    text = (tmp_path / backend_stack.RSP_YAML).read_text(encoding="utf-8")
+    params = yaml.safe_load(text)["robot_state_publisher"]["ros__parameters"]
+    assert params["use_sim_time"] is use_sim_time
+
+
+@pytest.mark.parametrize("backend", ["mock", "gazebo"])
+def test_refuses_a_backend_it_does_not_build(generated, tmp_path, backend):
     with pytest.raises(SystemExit):
-        backend_stack.main([str(tmp_path), str(tmp_path / "run"), "--backend", "mock"])
+        backend_stack.main([str(tmp_path), str(tmp_path / "run"), "--backend", backend])
     assert generated == []

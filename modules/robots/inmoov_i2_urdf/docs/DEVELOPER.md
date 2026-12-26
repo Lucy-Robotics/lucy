@@ -10,7 +10,7 @@ ROS 2 **Jazzy**. For contributors who change URDF/xacro, meshes, RViz config, ha
 |---------|----------|
 | Robot description (xacro, meshes, materials, joint limits, collisions) | `description/` |
 | ros2_control hardware interfaces (hardware, Gazebo, emulator) | generated in `~/.cache/lucy/robots/inmoov_i2_urdf/generated/` |
-| Gazebo (gz-sim) physics tuning | `description/gazebo/inmoov_gazebo_physics.xacro` (plugin, sensors and bridge map are generated in `~/.cache/lucy`) |
+| Gazebo (gz-sim) physics tuning | `gazebo/physics.xacro`, `gazebo/gazebo.yaml` (plugin, sensors and bridge map are generated in `~/.cache/lucy`) |
 | Robot definition (boards, actuators, sensors, stock limits) | `config/robot_definition.yaml`; active preset `~/.local/share/lucy/robots/inmoov_i2_urdf/hardware/active.yaml`, see [hardware_mapping.md](hardware_mapping.md) |
 | Controller parameters | generated in `~/.cache/lucy/robots/inmoov_i2_urdf/generated/controllers.yaml` |
 | RViz saved layout | `config/inmoov_rviz.rviz` |
@@ -26,16 +26,15 @@ For the i2 boards and wiring, see [inmoov_i2.md](inmoov_i2.md).
 inmoov_i2_urdf/
 ├── package.xml / CMakeLists.txt
 ├── docs/                         # this file, hardware_mapping.md, inmoov_i2.md
-├── launch/                       # 5 entry points (see §4)
+├── launch/                       # 4 entry points (see §4)
 ├── config/                       # robot_definition.yaml, control.launch.yaml, RViz config
 ├── description/
 │   ├── urdf/inmoov.urdf.xacro    # top-level entry
-│   ├── robot_description/
-│   │   ├── urdf/properties.xacro          # model_scale (single source of truth)
-│   │   ├── urdf/robot_description.urdf.xacro
-│   │   └── meshes/{full,light}/           # 317 compressed GLBs per level (<part>.obj.glb, <part>.stl.glb)
-│   └── gazebo/                   # sim-only physics overrides
-├── worlds/default.sdf            # used by gazebo.launch.py
+│   └── robot_description/
+│       ├── urdf/properties.xacro          # model_scale (single source of truth)
+│       ├── urdf/robot_description.urdf.xacro
+│       └── meshes/{full,light}/           # 317 compressed GLBs per level (<part>.obj.glb, <part>.stl.glb)
+├── gazebo/                       # physics.xacro, gazebo.yaml: read by the Gazebo backend
 └── test/                         # pytest suite (run via colcon test)
 ```
 
@@ -43,7 +42,7 @@ inmoov_i2_urdf/
 
 ## 3. Build and install
 
-`CMakeLists.txt` installs `launch/`, `config/`, `description/`, `docs/`, `worlds/` to `share/inmoov_i2_urdf/`. Launches resolve paths from `get_package_share_directory("inmoov_i2_urdf")`.
+`CMakeLists.txt` installs `launch/`, `config/`, `description/`, `docs/`, `gazebo/` to `share/inmoov_i2_urdf/`. Launches resolve paths from `get_package_share_directory("inmoov_i2_urdf")`.
 
 ```bash
 pixi run build      # from the repository root; or, in `pixi run shell`:
@@ -61,7 +60,6 @@ No `package.xml` dependency on `lucy_ros2_control_hardware` (would cycle: `lucy_
 | Launch | What it starts | Typical use |
 |--------|----------------|-------------|
 | `control.launch.py` | `lucy_control_supervisor` → `robot_state_publisher` + `ros2_control_node` + controller spawners. Hardware backend (or the emulator with `use_mock_hardware:=true`). | Bench / Lucy bringup without the panel. |
-| `gazebo.launch.py` | `gz sim`, `/clock` + camera bridges, `create` to spawn the robot, `gz_ros2_control` plugin path, controller spawners. | Standalone Gazebo session. |
 | `joint_preview.launch.py` | `robot_state_publisher` + `joint_state_publisher_gui` + RViz. | Sweep URDF `<limit>` values with sliders, validate collisions visually. |
 | `rviz.launch.py` | RViz2 only. Forwarded by `lucy_bringup` when `rviz:=true`. | Already covered by full bringup. |
 | `rviz_standalone.launch.py` | RViz2 only. | Second-terminal view when another stack publishes `/robot_description` + `/joint_states`. |
@@ -76,7 +74,6 @@ Common arguments are listed in the root [README.md](../README.md#quick-launches)
 
 ```xml
 <xacro:arg name="base_path"        default="."/>
-<xacro:arg name="use_gazebo_sim"   default="false"/>
 <xacro:arg name="use_mock_hardware" default="false"/>
 <xacro:arg name="controller_config" default=""/>
 <!-- Empty: bare description (joint preview, tests). Launches pass ~/.cache/lucy/.../generated. -->
@@ -86,18 +83,14 @@ Common arguments are listed in the root [README.md](../README.md#quick-launches)
 <xacro:include filename="../robot_description/urdf/properties.xacro"/>
 <xacro:include filename="../robot_description/urdf/robot_description.urdf.xacro"/>
 
-<!-- hardware and emulator only; Gazebo provides its own gz_ros2_control via gazebo.xacro -->
-<xacro:if value="${ros2_control_dir != '' and not use_gazebo_sim}">
+<!-- hardware and emulator only -->
+<xacro:if value="${ros2_control_dir != ''}">
   <xacro:include filename="$(arg ros2_control_dir)/$(arg ros2_control_file)"/>
 </xacro:if>
 
-<xacro:if value="$(arg use_gazebo_sim)">
-  <xacro:include filename="../gazebo/inmoov_gazebo_physics.xacro"/>
-</xacro:if>
-<xacro:if value="${ros2_control_dir != '' and use_gazebo_sim}">
-  <xacro:include filename="$(arg ros2_control_dir)/gazebo.xacro"/>
-</xacro:if>
 ```
+
+The Gazebo backend (`lucy_gazebo.stack`) includes this entry point without `ros2_control_dir`, then `gazebo/physics.xacro` and the generated `gazebo.xacro`.
 
 | File | Responsibility |
 |------|---------------|
@@ -106,8 +99,8 @@ Common arguments are listed in the root [README.md](../README.md#quick-launches)
 | `robot_description/meshes/{full,light}/*.glb` | Compressed GLBs converted from the i2 OBJ (visual) and STL (collision) meshes. The xacro still names `meshes/<part>.obj` / `.stl`; only the control panel loads the GLBs (RViz and Gazebo download the originals, see `config/sim_meshes.yaml`). |
 | `<cache>/inmoov_ros2_control.xacro` | `<ros2_control>` block: selects `gz_ros2_control/GazeboSimSystem` (Gazebo) `lucy_emulator_control/EmulatorSystem` (emulator) or `lucy_ros2_control_hardware/LucySystemHardware` (hardware). Each `<command_interface name="position">` carries `<param name="min/max">` from the URDF `<limit>`; both Lucy plugins clamp to that envelope. The stock `gz_ros2_control` plugin in this workspace does **not** apply the clamp. |
 | `<cache>/gazebo.xacro` | gz-sim only, **generated by `lucy_config_generator`**. Declares the `gz_ros2_control` system plugin (so `controller_manager` runs inside Gazebo) plus the simulated camera sensors. Replaces the old hand-written `inmoov_gz_ros2_control.xacro`. |
-| `<cache>/gazebo_bridge.yaml` | gz-sim only, **generated** `ros_gz_bridge` config mapping gz topics to ROS topics (clock, camera images, sensor arrays). `gazebo.launch.py` republishes the raw camera topics into the compressed topics declared under `cameras:` in `active.yaml`. |
-| `gazebo/inmoov_gazebo_physics.xacro` | gz-sim only, `<static>` on the stand, body/hand friction (`mu1/mu2`), contact stiffness (`kp/kd`), `self_collide` flags. **No colours** (see §6). |
+| `<cache>/gazebo_bridge.yaml` | gz-sim only, **generated** `ros_gz_bridge` config mapping gz topics to ROS topics (clock, camera images, sensor arrays). `gazebo.cameras@` republishes the raw camera topics into the compressed topics declared under `cameras:` in `active.yaml`. |
+| `gazebo/physics.xacro` | gz-sim only, `<static>` on the stand, body/hand friction (`mu1/mu2`), contact stiffness (`kp/kd`), `self_collide` flags. **No colours** (see §6). |
 
 `<cache>` is `~/.cache/lucy/robots/inmoov_i2_urdf/generated/`. Launches regenerate it from `active.yaml` when needed (`ensure_generated`), so deleting it is always safe. Editing joint names or interfaces means editing the URDF and `config/robot_definition.yaml` together; the hardware → ros2_control generation lives in `lucy_config_generator`.
 
@@ -191,11 +184,9 @@ After calibration, validate in the full stack:
 # Emulator backend (EmulatorSystem; no Gazebo, no real motors)
 ros2 launch lucy_bringup lucy.launch.py robot_package:=inmoov_i2_urdf rviz:=true
 
-# Headless Gazebo (server-only with EGL rendering: camera sensors keep producing frames)
-ros2 launch lucy_bringup lucy.launch.py robot_package:=inmoov_i2_urdf backend:=gazebo headless:=true
-
-# Gazebo with GUI + RViz (X11 required)
-ros2 launch lucy_bringup lucy.launch.py robot_package:=inmoov_i2_urdf backend:=gazebo rviz:=true
+# Gazebo (server only: the camera sensors keep producing frames), then RViz on it
+pixi run lucyctl -- start lucy.simulation@inmoov_i2_urdf
+pixi run lucyctl -- start ros_gui.rviz@inmoov_i2_urdf
 ```
 
 Hot-reload after editing the URDF:
@@ -204,7 +195,7 @@ Hot-reload after editing the URDF:
 ros2 service call /lucy_control/restart std_srvs/srv/Trigger {}
 ```
 
-This restarts `robot_state_publisher` + `ros2_control` with the new URDF. **Caveat**: when the ros2_control topology changes (joints added/removed, hardware system swapped), Gazebo must be **relaunched**: `gz_ros2_control` loads once at world spawn and does not re-read.
+This restarts `robot_state_publisher` + `ros2_control` with the new URDF. For Gazebo, restart the simulator with the robot: `pixi run lucyctl -- restart gazebo.stack@inmoov_i2_urdf`.
 
 ---
 
@@ -230,7 +221,7 @@ colcon test-result --verbose
 
 | Test | What it checks |
 |------|----------------|
-| `test_xacro_smoke.py` | `inmoov.urdf.xacro` expands cleanly with default args and with `use_gazebo_sim:=true`. |
+| `test_xacro_smoke.py` | `inmoov.urdf.xacro` expands cleanly, bare and with the generated ros2_control. |
 | `test_joint_limits.py` | Every actuated joint has a `<limit>` and limits are within plausible ranges. |
 | `test_collisions_present.py` | Every `<visual><mesh/>` has a matching `<collision>`. |
 | `test_model_scale.py` | Every mesh scale and non-inertial `<origin xyz>` uses `${model_scale}`. |

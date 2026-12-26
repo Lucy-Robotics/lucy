@@ -16,12 +16,13 @@ Meshes are converted by `tools/mesh_tools`. CI runs its tests with `npm ci` and 
 
 ## Layout
 
-- `<robot>/description`: xacro entry and robot parts, meshes, `gazebo`; `inmoov_i2_urdf` also has `ros2_control`
+- `<robot>/description`: xacro entry and robot parts, meshes; `inmoov_i2_urdf` also has `ros2_control`
 - `<robot>/description/robot_description/meshes`: STL files and their `full/` and `light/` GLB copies
 - `<robot>/config`: `control.launch.yaml`, RViz layout, and `robot_definition.yaml` (not in `inmoov_i2_urdf`)
 - `<robot>/config/hardware`: hardware YAML, calibration profile (`inmoov_i2_urdf` has `active.yaml` and `configs`)
 - `<robot>/module.toml`: module manifest, read by the installer tools
-- `<robot>/launch`: `control`, `gazebo`, `joint_preview`, `rviz`, `rviz_standalone`
+- `<robot>/gazebo`: physics tags, camera pose and physics engine for the Gazebo backend
+- `<robot>/launch`: `control`, `joint_preview`, `rviz`, `rviz_standalone`
 - `<robot>/test`: pytest files run by colcon, with `xacro_helper.py`
 - `<robot>/scripts`: helpers (`inmoov_urdf`, `so_arm101_urdf`)
 

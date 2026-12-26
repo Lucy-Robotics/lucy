@@ -10,14 +10,25 @@ import shutil
 import sys
 from typing import Sequence
 
+import yaml
+
 from .data_dir import resolve_config_dir
 from .ensure import ensure_generated
 from .robot_urdf import write_robot_urdf
 from .stack_inputs import StackInputs
 
-BACKENDS = ("emulator", "gazebo", "hardware")
+BACKENDS = ("emulator", "hardware")
 ROBOT_URDF = "robot.urdf"
 CONTROLLERS_YAML = "controllers.yaml"
+RSP_YAML = "rsp.yaml"
+
+
+def write_rsp_params(run_dir: Path, *, use_sim_time: bool) -> None:
+    """Write the parameters ``core.rsp@`` starts robot_state_publisher with."""
+    params = {
+        "robot_state_publisher": {"ros__parameters": {"use_sim_time": use_sim_time}}
+    }
+    (run_dir / RSP_YAML).write_text(yaml.safe_dump(params), encoding="utf-8")
 
 
 def write_backend_stack(robot_root: Path, backend: str, run_dir: Path) -> None:
@@ -28,6 +39,7 @@ def write_backend_stack(robot_root: Path, backend: str, run_dir: Path) -> None:
     run_dir.mkdir(parents=True, exist_ok=True)
     write_robot_urdf(robot_root, backend, inputs, run_dir / ROBOT_URDF)
     shutil.copyfile(inputs.controllers_yaml, run_dir / CONTROLLERS_YAML)
+    write_rsp_params(run_dir, use_sim_time=False)
 
 
 def main(argv: Sequence[str] | None = None) -> int:

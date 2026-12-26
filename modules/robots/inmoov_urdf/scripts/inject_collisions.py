@@ -86,7 +86,7 @@ MALFORMED_ORIGIN = re.compile(r"<origin[a-z]")
 # Body / hand classification only used for exporting the link sets that the
 # Gazebo xacro and tests consume. Both groups now use mesh-reuse collisions;
 # the split exists purely for Gazebo physics properties (friction, kp/kd,
-# self_collide). Keep aligned with description/gazebo/inmoov_gazebo_physics.xacro.
+# self_collide). Keep aligned with gazebo/physics.xacro.
 BODY_LINKS = [
     "torso_bottom_link",
     "torso_z_link",

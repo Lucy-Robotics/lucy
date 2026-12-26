@@ -100,7 +100,6 @@ def expand_urdf() -> str:
         str(URDF_XACRO),
         f"base_path:={BASE_PATH}",
         # No ros2_control_dir: the bare description is all the sweep needs.
-        "use_gazebo_sim:=false",
     ]
     r = subprocess.run(cmd, capture_output=True, text=True, check=False)
     if r.returncode != 0:

@@ -14,26 +14,34 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """
-Refuse backend:=hardware: it is not a lucy_bringup backend.
+Refuse the backends that lucyd runs: gazebo and hardware.
 
 Hardware calibration (``hardware.calibration@``, ``hardware.calibrated@``) and the
-``require_calibrated`` gate are lucyd units. The ``ros2 launch`` path starts none of
-them, so an uncalibrated arm would stay drivable. No lucyd unit runs these launch files
-with hardware, so the refusal is unconditional.
+``require_calibrated`` gate are lucyd units: ``ros2 launch`` starts none of them, so an
+uncalibrated arm would stay drivable. Gazebo is a set of lucyd units too, from the world
+to the controllers. No unit runs these launch files, so the refusal is unconditional.
 """
 
-HARDWARE_START = (
-    "`pixi run lucyctl -- start <robot_package>.robot@<instance> --arg <robot_package>` "
-    "(or Launch in lucy-tui)"
-)
+BACKENDS = ("emulator", "gazebo", "hardware")
+LUCYD_STARTS = {
+    "gazebo": (
+        "`pixi run lucyctl -- start lucy.simulation@<robot_package>` (or "
+        "lucy.simulation@<robot_package>:<world>, or Launch in lucy-tui)."
+    ),
+    "hardware": (
+        "`pixi run lucyctl -- start <robot_package>.robot@<instance> --arg "
+        "<robot_package>` (or Launch in lucy-tui). A robot package without its own "
+        "units can use `hardware.robot@<instance> --arg <robot_package>`."
+    ),
+}
 
 
-def refuse_hardware(backend: str, launch_file: str) -> None:
-    """Raise RuntimeError when backend is hardware."""
-    if backend != "hardware":
+def refuse_lucyd_backend(backend: str, launch_file: str) -> None:
+    """Raise RuntimeError when the backend runs under lucyd."""
+    start = LUCYD_STARTS.get(backend)
+    if start is None:
         return
     raise RuntimeError(
-        f"{launch_file}: hardware is not a lucy_bringup backend; start the robot's "
-        f"lucyd unit: {HARDWARE_START}. A robot package without its own units can use "
-        "`hardware.robot@<instance> --arg <robot_package>`."
+        f"{launch_file}: {backend} is not a lucy_bringup backend; start its lucyd "
+        f"unit: {start}"
     )

@@ -3,7 +3,7 @@
 <package format="3">
   <name>lucy_bringup</name>
   <version>1.0.0</version>
-  <description>Launch files for Lucy bringup: lucy.launch.py (Jetson + optional RViz/Gazebo), web_ros_api (lucy_api + lucy_config_pipeline).</description>
+  <description>Launch files for Lucy bringup: lucy.launch.py (emulator backend, optional RViz), web_ros_api (lucy_api + lucy_config_pipeline).</description>
   
   <maintainer email="contact@lucy-robotics.com">Lucy Robotics Team</maintainer>
   <license>GPL-3.0</license>
