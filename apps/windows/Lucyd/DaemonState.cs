@@ -26,6 +26,10 @@ public sealed record DaemonState(
         .Where(unit => unit.InstanceOf == template.Name)
         .OrderBy(unit => unit.Name, StringComparer.Ordinal);
 
-    public string RobotOf(string instance) =>
-        Instances.FirstOrDefault(known => known.Instance == instance)?.Arg ?? instance;
+    public string RobotOf(Unit unit)
+    {
+        var instance = unit.Instance ?? "";
+        var position = Find(unit.InstanceOf ?? "") is { } template ? RobotArguments.PositionIn(template) : 0;
+        return Instances.FirstOrDefault(known => known.Instance == instance)?.Args.ElementAtOrDefault(position) ?? instance;
+    }
 }

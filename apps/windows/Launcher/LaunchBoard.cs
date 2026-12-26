@@ -22,8 +22,8 @@ public sealed record LaunchBoard(DaemonState State, RobotChoice? Pending = null)
     public IReadOnlyList<string> Robots()
     {
         var types = State.Units.Values
-            .Where(unit => unit.Template && unit.Tags.Count > 0 && unit.ArgModuleType != null)
-            .Select(unit => unit.ArgModuleType!).ToHashSet();
+            .Where(unit => unit.Template && unit.Tags.Count > 0)
+            .SelectMany(unit => unit.Args).Select(arg => arg.ModuleType).OfType<string>().ToHashSet();
         return State.Modules.Where(module => types.Contains(module.ModuleType)).Select(module => module.Id)
             .OrderBy(RobotLabel, StringComparer.Ordinal).ToList();
     }
@@ -38,7 +38,7 @@ public sealed record LaunchBoard(DaemonState State, RobotChoice? Pending = null)
     public IReadOnlyList<Unit> RobotTools() => UnitsOf(LaunchSection.Tools)
         .Where(tool => tool.Template).SelectMany(State.InstancesOf).Where(unit => unit.IsPresent).ToList();
 
-    public string RobotOf(Unit stack) => State.RobotOf(stack.Instance ?? "");
+    public string RobotOf(Unit stack) => State.RobotOf(stack);
 
     public RobotChoice? RunningRobot() => Stacks().FirstOrDefault(stack => stack.IsLive) is { } stack
         ? new RobotChoice(stack.InstanceOf!, RobotOf(stack))

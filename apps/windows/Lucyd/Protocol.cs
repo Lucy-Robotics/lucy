@@ -19,13 +19,20 @@ public sealed record Unit
     public UnitJob? Job { get; init; }
     public string? Unavailable { get; init; }
     public IReadOnlyList<string> Tags { get; init; } = Array.Empty<string>();
-    public string? ArgModuleType { get; init; }
+    public IReadOnlyList<UnitArgument> Args { get; init; } = Array.Empty<UnitArgument>();
 
     public string? Instance => Name.IndexOf('@') is >= 0 and var at ? Name[(at + 1)..] : null;
     public bool IsPresent => Job != null || State != UnitState.Inactive;
     public bool IsLive => Job != null || State is not (UnitState.Inactive or UnitState.Failed);
     public bool IsStopping => Job == UnitJob.Stop || State == UnitState.Deactivating;
     public bool IsLoading => !IsStopping && (Job != null || State == UnitState.Activating);
+}
+
+public sealed record UnitArgument
+{
+    public required string Name { get; init; }
+    public string? ModuleType { get; init; }
+    public string? Default { get; init; }
 }
 
 public sealed record Module
@@ -41,7 +48,7 @@ public sealed record InstancePort(string Unit, int Port);
 public sealed record RunningInstance
 {
     public required string Instance { get; init; }
-    public string? Arg { get; init; }
+    public IReadOnlyList<string> Args { get; init; } = Array.Empty<string>();
     public IReadOnlyList<InstancePort> Ports { get; init; } = Array.Empty<InstancePort>();
 }
 
@@ -60,7 +67,7 @@ public sealed class ProtocolMismatchException : Exception
 
 internal static class Wire
 {
-    public const int ProtocolVersion = 1;
+    public const int ProtocolVersion = 2;
 
     public static readonly JsonSerializerOptions Json = new()
     {
