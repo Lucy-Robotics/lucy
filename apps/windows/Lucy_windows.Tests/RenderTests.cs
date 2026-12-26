@@ -59,26 +59,20 @@ public class RenderTests
                 inst.Log.Flush();
                 Save(win, Path.Combine(outDir, "2-installer-progress.png"));
 
+                using var lucyd = new FakeLucyd { Workspace = wsDir };
+                Directory.CreateDirectory(Path.Combine(wsDir, ".lucy", "run"));
+                File.WriteAllText(Path.Combine(wsDir, ".lucy", "run", "lucyd.addr"), lucyd.Address.ToString());
                 shell.ShowLauncher(new Workspace(wsDir));
-                Pump(TimeSpan.FromSeconds(3)); // InitializeAsync: guard + Load
                 var vm = (LauncherViewModel)shell.Page!;
-                var st = vm.Engine.State;
-                st.Get("core")!.Selected = true;
-                st.Get("core")!.Status = PackageStatus.Loading;
-                st.Get("core")!.StageText = "6/8 Building robot model...";
-                st.Get("rviz")!.Selected = true;
-                st.Get("control_panel")!.Selected = true;
-                st.Get("control_panel")!.Status = PackageStatus.Running;
-                st.Get("lucy_cli")!.Status = PackageStatus.Crashed;
-                st.RefreshCanEnable();
-                var session = new Session("control_panel", "Control Panel", ConsoleMode.Captured);
-                session.Log.Append("Pixi task (panel-dev): yarn dev");
-                session.Log.Append("  VITE v5.4.14  ready in 1447 ms");
-                session.Log.Append("  ➜  Local:   http://localhost:4004/");
-                session.Log.Flush();
-                session.IsAlive = true;
-                vm.Engine.Sessions.Add(session);
-                vm.SelectedSession = session;
+                Pump(TimeSpan.FromSeconds(3));
+                Assert.True(vm.Loaded, vm.LoadError);
+                lucyd.Set("control_panel.dev", "active");
+                lucyd.Set("lucy.emulator@so_arm101_urdf", "activating");
+                lucyd.Set("ros_gui.rviz@so_arm101_urdf", "failed");
+                Pump(TimeSpan.FromSeconds(1));
+                Assert.Equal(LaunchStatus.Loading, vm.Launcher.Item("so_arm101_urdf")!.Status);
+                Assert.True(vm.Launcher.Item(Catalog.Hardware)!.IsSupported);
+                Assert.False(vm.Launcher.Item(Catalog.Simulation)!.IsSupported);
                 Save(win, Path.Combine(outDir, "3-launcher.png"));
 
                 shell.Overlay = "Stopping all processes...";
@@ -94,7 +88,7 @@ public class RenderTests
                 Save(dlg, Path.Combine(outDir, "5-dialog.png"));
                 dlg.Close();
 
-                vm.Engine.FinishTeardown();
+                vm.Launcher.Release();
                 win.ForceClose();
                 Pump(TimeSpan.FromMilliseconds(300));
                 app.Shutdown();

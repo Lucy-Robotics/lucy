@@ -1,6 +1,7 @@
 ﻿using System.Windows;
 using System.Windows.Threading;
 using Lucy.Core;
+using Lucy.Lucyd;
 using Lucy.Views;
 
 namespace Lucy;
@@ -89,9 +90,15 @@ public partial class App : System.Windows.Application
         return null;
     }
 
-    // No stack to stop here (no launcher open), so this completes synchronously.
-    private static void RunUninstall() =>
-        Uninstaller.RunAsync(AppSettings.Load().Workspace).GetAwaiter().GetResult();
+    private static void RunUninstall()
+    {
+        var workspace = AppSettings.Load().Workspace;
+        Uninstaller.RunAsync(workspace, () =>
+        {
+            if (workspace != null) Task.Run(() => LucydDaemon.StopExistingAsync(new Workspace(workspace))).Wait();
+            return Task.CompletedTask;
+        }).GetAwaiter().GetResult();
+    }
 
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
     {
