@@ -264,18 +264,6 @@ public sealed class ManagedProcess : IDisposable
         finally { Marshal.FreeHGlobal(buf); }
     }
 
-    /// <summary>Command lines of the tree's processes (for pgrep-style readiness checks).</summary>
-    public List<ProcessSnapshot> SnapshotTree()
-    {
-        var list = new List<ProcessSnapshot>();
-        foreach (var pid in GetTreeProcessIds())
-        {
-            var s = ProcessInspector.Snapshot(pid);
-            if (s != null) list.Add(s);
-        }
-        return list;
-    }
-
     /// <summary>
     /// Deliver Ctrl+C to every process on the tree's console — the Windows equivalent of
     /// `tmux send-keys C-c`, letting ros2 launch / vite shut down cleanly.

@@ -8,7 +8,6 @@ namespace Lucy.Lucyd;
 public sealed class LucydDaemon
 {
     private const int DefaultPort = 7420;
-    private const int PortsTried = 50;
     private static readonly TimeSpan AttachPatience = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan BuildPatience = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan ShutdownPatience = TimeSpan.FromSeconds(40);
@@ -41,13 +40,13 @@ public sealed class LucydDaemon
 
     public async Task<DaemonLink> StartAsync(IReadOnlyDictionary<string, string> environment, CancellationToken ct)
     {
-        var port = FirstFreePort(DefaultPort);
+        var port = LocalPorts.FirstFree(DefaultPort);
         _address = new IPEndPoint(IPAddress.Loopback, port);
         var env = new Dictionary<string, string>(environment, StringComparer.OrdinalIgnoreCase)
         {
             ["LUCY_WORKSPACE"] = _ws.Root,
             ["LUCYD_LISTEN"] = _address.ToString(),
-            ["LUCYD_WS_LISTEN"] = new IPEndPoint(IPAddress.Loopback, FirstFreePort(port + 1)).ToString(),
+            ["LUCYD_WS_LISTEN"] = new IPEndPoint(IPAddress.Loopback, LocalPorts.FirstFree(port + 1)).ToString(),
         };
         var pixi = Tooling.PixiPath() ?? throw new InvalidOperationException("pixi was not found. Run Update to reinstall it.");
         var spec = new ProcessSpec
@@ -101,7 +100,4 @@ public sealed class LucydDaemon
 
     private static bool IsNotAnswering(Exception ex) =>
         ex is IOException or SocketException or OperationCanceledException or TimeoutException or LucydException or UnauthorizedAccessException;
-
-    private static int FirstFreePort(int first) =>
-        Enumerable.Range(first, PortsTried).FirstOrDefault(port => !PortResolver.IsPortInUse(port), first);
 }

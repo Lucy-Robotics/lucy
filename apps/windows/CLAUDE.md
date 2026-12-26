@@ -1,6 +1,6 @@
 # apps/windows
 
-`Lucy.exe`, the Windows installer and launcher for Lucy: C#, .NET 8 and WPF. It clones this repo, runs `install.py`, then starts and stops the stack. Windows runs the emulator and hardware backends, not Gazebo.
+`Lucy.exe`, the Windows installer and launcher for Lucy: C#, .NET 8 and WPF. It clones this repo, runs `install.py`, then drives the stack through lucyd. Windows runs the emulator and hardware backends, not Gazebo.
 
 ## Commands
 
@@ -18,7 +18,8 @@ The installer end-to-end test runs only in `.github/workflows/e2e.yml`, job `win
 ## Layout
 
 - `Core`: processes, environment, Git, tool detection and installation
-- `Launcher`: launcher config, command mapping, readiness, state files
+- `Lucyd`: lucyd process, protocol client, state of its units, unit logs
+- `Launcher`: rows, robot switching, ROS tools, update and rebuild tasks
 - `Views`, `Controls`, `Theme`, `Mvvm`, `assets`: windows, view models and UI building blocks
 - `Lucy_windows.Tests`: xUnit tests, with `InstallerEndToEnd`
 - `Lucy_windows.sln`, `Lucy_windows.csproj`: solution and app project
@@ -27,6 +28,6 @@ The installer end-to-end test runs only in `.github/workflows/e2e.yml`, job `win
 
 - Never move, torque-enable or take control of a real robot. `LUCY_E2E` and `LUCY_INSTALL_E2E` start the stack. Set them only on a machine with no robot connected.
 - `version.txt` at the repo root must match the exe version. The csproj reads it, so do not set another version in the project.
-- `installer` and `launcher` own `install.py`, `launcher/config/launcher_config.json`, the `.env` file and the `.lucy_launcher_state.json` file. Check them before changing how Lucy.exe reads or writes them.
+- `installer` and `launcher` own `install.py`, the `.env` file and `launcher/config/`. `apps/lucyd` owns the protocol and `.lucy/`. Check them before changing how Lucy.exe reads or writes them.
 - The installer clones the repo by branch name from `git ls-remote --heads`. Do not rely on tags.
 - CI for this app runs when `apps/windows/**` or `version.txt` change.

@@ -4,7 +4,7 @@ The launcher's configuration is entirely driven by [launcher/config/launcher_con
 
 ### Local launcher overrides (`launcher/config/launcher_config.json.local`)
 
-To customize the launcher package list (add experimental tools, tweak commands, or hide entries) without editing the tracked `launcher/config/launcher_config.json`, create **`launcher/config/launcher_config.json.local`** (start from [launcher_config.json.local.example](../launcher/config/launcher_config.json.local.example)). When present it is used instead of `launcher_config.json` by the launcher and by Lucy.exe, and it is gitignored so overrides are never committed.
+To customize the launcher package list (add experimental tools, tweak commands, or hide entries) without editing the tracked `launcher/config/launcher_config.json`, create **`launcher/config/launcher_config.json.local`** (start from [launcher_config.json.local.example](../launcher/config/launcher_config.json.local.example)). When present it is used instead of `launcher_config.json` by the launcher, and it is gitignored so overrides are never committed.
 
 Use the same structure as `launcher_config.json` - copy the file and edit as needed, or include only the `packages` entries you want to change if you prefer a full replacement (the local file replaces the tracked file entirely, it is not merged).
 
@@ -82,7 +82,7 @@ Processes started by hand (`pixi run core`) belong to the first instance. Local 
 
 ### Stopping packages and exiting
 
-On **Linux and macOS**, services run in **tmux** windows. On **Windows**, Lucy.exe is the launcher and stops what it started when its window closes (see [apps/windows](../apps/windows/README.md)). The keys below are the TUI's.
+On **Linux and macOS**, services run in **tmux** windows. On **Windows**, Lucy.exe drives lucyd instead, and asks on close whether to keep it running in the tray (see [apps/windows](../apps/windows/README.md)). The keys below are the TUI's.
 
 - **Q**, **X**, or **Esc** - prompts *Stop all processes and exit?*; on **y**, every running package is torn down, then workspace-scoped orphans are killed in a **single cleanup pass** (including **Gazebo `gz sim`**, which often appears as **ruby** in `top` because Pixi wraps it), then the tmux session ends.
 - Short-lived **`gz sim server`** / **`gz sim gui`** processes often have no workspace path in their command line; cleanup also checks **cwd**, **Pixi/Conda env**, and **`GZ_SIM_*`** variables so they are still reaped safely.

@@ -47,16 +47,6 @@ public static class ProcessInspector
         finally { Native.CloseHandle(h); }
     }
 
-    public static ProcessSnapshot? Snapshot(int pid)
-    {
-        try
-        {
-            using var p = Process.GetProcessById(pid);
-            return new ProcessSnapshot(pid, p.ProcessName, GetCommandLine(pid) ?? "", GetExecutablePath(pid) ?? "");
-        }
-        catch { return null; }
-    }
-
     /// <summary>Every process we can read, with its command line.</summary>
     public static List<ProcessSnapshot> SnapshotAll()
     {
