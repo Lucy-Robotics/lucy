@@ -96,6 +96,7 @@ flowchart TB
 | `ros2 launch lucy_bringup lucy.launch.py` | Web API + control; real hardware attaches SHM consumers |
 | `ros2 launch <robot_package> control.launch.py` | Minimal control stack |
 | Gazebo launches | Sim plugins |
+| `lucy.launch.py backend:=mujoco` | `LucySystemHardware`, with `lucy_mujoco` as the SHM consumer |
 
 ---
 

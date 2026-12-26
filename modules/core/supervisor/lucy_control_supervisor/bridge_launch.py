@@ -13,6 +13,7 @@ from lucy_control_supervisor import bridge_process
 from lucy_control_supervisor.bridges import bridge_executable
 from lucy_control_supervisor.bridges import BRIDGE_EXECUTABLES
 from lucy_control_supervisor.bridges import bridge_processes
+from lucy_control_supervisor.bridges import SIMULATED_BRIDGES
 from lucy_control_supervisor.stack_config import _StackConfig
 
 
@@ -63,6 +64,12 @@ class BridgeLauncher:
             return
         try:
             require_actuator_drivers(cfg.hardware_yaml)
+        except LookupError as exc:
+            if bridge not in SIMULATED_BRIDGES:
+                log.error(str(exc))
+                return
+            log.warning(f"{exc}. Simulating these servos from the URDF limits only")
+        try:
             executable = bridge_executable(bridge)
         except LookupError as exc:
             log.error(str(exc))

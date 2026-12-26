@@ -8,9 +8,10 @@ Each target runs in an instance named after the robot.
 |---|---|
 | `lucy.emulator@` | `emulator.robot@`: ros2_control on the emulator, joints echo the command |
 | `lucy.simulation@` | `gazebo.robot@`: the robot in Gazebo |
+| `lucy.mujoco@` | `mujoco.robot@`: the robot in MuJoCo |
 | `lucy.hardware@` | `hardware.robot@` and the robot's bridges (`<robot>.robot@`, when the robot module has one) |
 
-All three also want `control_panel.dev` (http://localhost:4004), shared by every instance.
+All of them also want `control_panel.dev` (http://localhost:4004), shared by every instance.
 
 They carry the tag `robot`, declared exclusive: lucyd runs at most one of them per robot
 instance (stop the emulator before starting the hardware), and `lucy-tui` lists them in its

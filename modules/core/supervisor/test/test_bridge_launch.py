@@ -113,3 +113,21 @@ def test_bridges_run_by_lucyd_are_not_started_again(started, monkeypatch):
     r.start_bridges(config(tmp_path), "<robot/>")
     assert launched == []
     assert r.children == []
+
+
+@pytest.mark.parametrize(
+    "bridge, starts, level", [("mcu_bridge", 0, "error"), ("mujoco", 1, "warning")]
+)
+def test_an_actuator_without_its_driver_stops_real_bridges_only(
+    started, monkeypatch, bridge, starts, level
+):
+    r, launched, tmp_path = started
+
+    def missing(_hardware_yaml):
+        raise LookupError("no installed driver describes ax12/12v")
+
+    monkeypatch.setenv("LUCY_BRIDGE", bridge)
+    monkeypatch.setattr(bridge_launch, "require_actuator_drivers", missing)
+    r.start_bridges(config(tmp_path), "<robot/>")
+    assert len(launched) == starts
+    assert "no installed driver describes ax12/12v" in r._logger.at(level)[0]

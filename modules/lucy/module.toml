@@ -27,6 +27,17 @@ wants = ["?control_panel.dev", "core.addons@%i"]
 kind = "module"
 module_type = "robot"
 
+[units."mujoco@"]
+type = "target"
+tags = ["robot"]
+description = "Robot in MuJoCo, with the control panel"
+requires = ["mujoco.robot@%i"]
+wants = ["?control_panel.dev", "core.addons@%i"]
+
+[units."mujoco@".arg]
+kind = "module"
+module_type = "robot"
+
 [units."hardware@"]
 type = "target"
 tags = ["robot"]

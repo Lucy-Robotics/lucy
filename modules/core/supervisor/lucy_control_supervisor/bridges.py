@@ -1,4 +1,4 @@
-"""Host bridge firmwares (colcon packages of modules/backends/hardware) of the hardware backend."""
+"""The process behind the hardware interface: a host bridge firmware, or a simulator."""
 
 from __future__ import annotations
 
@@ -8,14 +8,16 @@ import xml.etree.ElementTree as ET
 from lucy_config_generator.schema import derive_ros2_node_name
 import yaml
 
-# Robot package `bridge:` value -> (colcon package, executable), as for `ros2 run`.
+# LUCY_BRIDGE value -> (colcon package, executable), as for `ros2 run`.
 BRIDGE_EXECUTABLES = {
     "host": ("lucy_host", "host-firmware"),
     "mcu_bridge": (
         "lucy_mcu_bridge",
         "mcu-bridge",
     ),
+    "mujoco": ("lucy_mujoco", "mujoco-bridge"),
 }
+SIMULATED_BRIDGES = ("mujoco",)
 
 
 def mcu_boards(hardware_yaml: Path) -> list[tuple[str, str]]:
@@ -50,7 +52,10 @@ def bridge_processes(
     The bridge finds its board by ``serial_id``, or takes the first RP2040/Mega it sees
     when none is given: fine for a robot with one board (SO-ARM101), ambiguous with
     several, where boards without a ``serial_id`` are left out.
+    ``mujoco``: one for the whole robot, whose links share one physics.
     """
+    if bridge == "mujoco":
+        return [("robot", [])]
     nodes = ros2_control_nodes(urdf_xml)
     if bridge == "host":
         return [(node, [node]) for node in sorted(nodes)]
