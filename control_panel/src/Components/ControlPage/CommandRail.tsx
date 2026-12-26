@@ -76,7 +76,7 @@ export const CommandRail = React.forwardRef<HTMLDivElement, CommandRailProps>(
                 disabled={item.disabled}
                 onClick={item.menu ? undefined : item.onClick}
             >
-                <span className="rail-icon">{item.icon}</span>
+                <span className="rail-icon" aria-hidden>{item.icon}</span>
                 {item.caption && <span className="rail-caption">{item.caption}</span>}
                 {item.detail && <span className="rail-detail">{item.detail}</span>}
             </button>
