@@ -105,3 +105,9 @@ jobs:
           vpk upload github --repoUrl "${{ github.server_url }}/${{ github.repository }}" --token $env:GH_TOKEN `
             --tag $tag --merge --publish --channel stable --outputDir releases
           if ($LASTEXITCODE -ne 0) { throw "Could not upload the Lucy installer to the GitHub release." }
+          # Velopack picks the installer name. Only the .nupkg and releases.stable.json serve the updates.
+          $assets = "repos/${{ github.repository }}/releases"
+          $setup = gh api "$assets/tags/$tag" --jq '.assets[] | select(.name | endswith("-stable-Setup.exe")) | .id'
+          gh release delete-asset $tag Lucy.exe --yes 2>$null
+          gh api -X PATCH "$assets/assets/$setup" -f name=Lucy.exe --silent
+          if ($LASTEXITCODE -ne 0) { throw "Could not rename the Lucy installer to Lucy.exe." }
