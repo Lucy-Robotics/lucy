@@ -61,6 +61,7 @@ test-only = "bash .github/scripts/ci_colcon_test.sh"
 ros-coverage = "bash .github/scripts/ci_ros_coverage.sh"
 
 [feature.build.target.win-64.tasks]
+lucyd = { cmd = "python launcher/scripts/windows_vc_runtime.py && cargo run -q --release --manifest-path apps/lucyd/Cargo.toml --bin lucyd -- run", description = "Run the lucyd module daemon in the foreground (Ctrl-C stops every unit)" }
 ros-build = { cmd = "python installer/colcon_prune_stale.py && python installer/pixi_colcon_build.py", inputs = ["modules", "build/lucy_colcon_defaults.yaml"], env = { COLCON_DEFAULTS_FILE = "build/lucy_colcon_defaults.yaml" }, depends-on = ["colcon-defaults"] }
 build-release = "colcon build --merge-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev"
 clean = "python installer/clean.py"

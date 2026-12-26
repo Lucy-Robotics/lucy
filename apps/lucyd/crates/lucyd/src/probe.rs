@@ -4,6 +4,7 @@ use tokio::net::TcpStream;
 use tokio::process::Command;
 use tokio::time::{sleep, timeout};
 
+use crate::process::resolve;
 use crate::unit::{Probe, UnitDef};
 
 const TCP_RETRY: Duration = Duration::from_millis(200);
@@ -36,7 +37,7 @@ async fn poll(probe: &Probe, def: &UnitDef) {
 }
 
 async fn exec_succeeds(argv: &[String], def: &UnitDef) -> bool {
-    Command::new(&argv[0])
+    Command::new(resolve(&argv[0], &def.env))
         .args(&argv[1..])
         .current_dir(&def.cwd)
         .envs(&def.env)

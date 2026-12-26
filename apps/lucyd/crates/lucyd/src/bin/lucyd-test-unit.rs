@@ -59,4 +59,13 @@ fn ignore_term() {
 }
 
 #[cfg(windows)]
-fn ignore_term() {}
+fn ignore_term() {
+    use windows_sys::Win32::System::Console::SetConsoleCtrlHandler;
+
+    unsafe extern "system" fn swallow(_event: u32) -> windows_sys::core::BOOL {
+        1
+    }
+    unsafe {
+        SetConsoleCtrlHandler(Some(swallow), 1);
+    }
+}

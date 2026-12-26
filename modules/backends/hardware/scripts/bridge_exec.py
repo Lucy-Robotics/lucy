@@ -8,7 +8,8 @@ Exec one firmware bridge of a robot board, for a lucyd unit.
 ``bridge_exec.py <robot_root> <board_id>``: the robot module declares one unit per
 board (the boards are fixed per robot), this resolves what only the runtime knows:
 the board's ``serial_id`` in the active hardware config. The bridge replaces this
-process (``execvp``), so lucyd signals and supervises the bridge itself.
+process (``execvp``), so lucyd signals and supervises the bridge itself. Windows cannot
+replace a process: there this one stays as the parent until the bridge exits.
 
 The bridge kind (``host`` or ``mcu_bridge``) is the one the robot names in
 ``config/control.launch.yaml``.
@@ -19,6 +20,8 @@ from __future__ import annotations
 import argparse
 import os
 from pathlib import Path
+import signal
+import subprocess
 import sys
 from typing import Sequence
 
@@ -98,6 +101,21 @@ def bridge_executable(bridge: str, prefixes: Sequence[str] | None = None) -> str
     )
 
 
+def run_bridge(command: Sequence[str]) -> int:
+    """
+    Hand this process over to the bridge.
+
+    On Windows ``execvp`` starts a child and exits at once, and lucyd kills what a unit
+    leaves behind: wait for the bridge instead. A stop (Ctrl+Break) reaches both
+    processes; this one ignores it so the bridge has the time to release the torque.
+    """
+    if os.name != "nt":
+        os.execvp(command[0], command)
+    for stop in (signal.SIGINT, signal.SIGBREAK):
+        signal.signal(stop, lambda *_: None)
+    return subprocess.Popen(command).wait()
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Exec the firmware bridge of one board.")
     parser.add_argument("robot_root", type=Path)
@@ -116,8 +134,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(exc, file=sys.stderr)
         return 1
     print("exec", *command, flush=True)
-    os.execvp(command[0], command)
-    return 1  # unreachable: execvp replaces the process
+    return run_bridge(command)
 
 
 if __name__ == "__main__":

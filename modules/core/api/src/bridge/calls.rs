@@ -4,10 +4,10 @@ use std::time::Duration;
 
 use futures_util::StreamExt;
 use parking_lot::Mutex;
-use r2r::ActionClientGoalUntyped;
+use r2r::{ActionClientGoalUntyped, ClientUntyped, Node};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
-use tokio::time::timeout;
+use tokio::time::{Instant, timeout, timeout_at};
 
 use super::clients::Clients;
 use super::protocol;
@@ -16,6 +16,8 @@ use crate::ros_node::{NODE_GONE, NodeHandle};
 use crate::routes::RouteTable;
 
 const DEFAULT_CALL_TIMEOUT: Duration = Duration::from_secs(120);
+/// How long a call waits for its service to show up, as while the stack is still starting.
+const SERVICE_DISCOVERY_TIMEOUT: Duration = Duration::from_secs(15);
 const GOAL_ANSWER_TIMEOUT: Duration = Duration::from_secs(10);
 const STATUS_UNKNOWN: i8 = 0;
 
@@ -53,8 +55,8 @@ impl Calls {
         args: Value,
         timeout_s: Option<f64>,
     ) {
-        let answer = match self.start_call(&service, &srv_type, args).await {
-            Ok(pending) => pending,
+        let call = match self.start_call(&service, &srv_type, args).await {
+            Ok(call) => call,
             Err(message) => {
                 let reply = protocol::service_response(id.as_deref(), &service, Err(message));
                 let _ = self.out.send(reply).await;
@@ -66,13 +68,9 @@ impl Calls {
             .map_or(DEFAULT_CALL_TIMEOUT, Duration::from_secs_f64);
         let out = self.out.clone();
         tokio::spawn(async move {
-            let answer = match answer {
+            let answer = match call {
                 Call::Answered(values) => Ok(values),
-                Call::Pending(pending) => match timeout(wait, pending).await {
-                    Ok(Ok(Ok(values))) => Ok(values),
-                    Ok(Ok(Err(e)) | Err(e)) => Err(e.to_string()),
-                    Err(_) => Err(format!("{service} did not answer within {wait:?}")),
-                },
+                Call::Request(client, args) => request(&client, &service, args, wait).await,
             };
             let _ = out
                 .send(protocol::service_response(id.as_deref(), &service, answer))
@@ -92,8 +90,7 @@ impl Calls {
             return Err(format!("{service} ({srv_type}) is not open"));
         }
         let client = self.clients.service(service, &srv_type).await?;
-        let pending = client.request(args).map_err(|e| e.to_string())?;
-        Ok(Call::Pending(Box::pin(pending)))
+        Ok(Call::Request(client, args))
     }
 
     async fn rosapi(&self, service: &str, args: &Value) -> Option<Result<Value, String>> {
@@ -233,5 +230,26 @@ impl Calls {
 
 enum Call {
     Answered(Value),
-    Pending(std::pin::Pin<Box<dyn Future<Output = r2r::Result<r2r::Result<Value>>> + Send>>),
+    Request(Arc<ClientUntyped>, Value),
+}
+
+/// ROS drops a request sent before its service is discovered, and nothing ever answers it.
+async fn request(
+    client: &ClientUntyped,
+    service: &str,
+    args: Value,
+    wait: Duration,
+) -> Result<Value, String> {
+    let deadline = Instant::now() + wait;
+    let available = Node::is_available(client).map_err(|e| e.to_string())?;
+    timeout(wait.min(SERVICE_DISCOVERY_TIMEOUT), available)
+        .await
+        .map_err(|_| format!("{service} is not reachable: no node serves it"))?
+        .map_err(|e| e.to_string())?;
+    let pending = client.request(args).map_err(|e| e.to_string())?;
+    match timeout_at(deadline, pending).await {
+        Ok(Ok(Ok(values))) => Ok(values),
+        Ok(Ok(Err(e)) | Err(e)) => Err(e.to_string()),
+        Err(_) => Err(format!("{service} did not answer within {wait:?}")),
+    }
 }

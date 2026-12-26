@@ -1,14 +1,20 @@
 """bridge_exec resolves the argv of one board's bridge from the active hardware config."""
 
+import os
 from pathlib import Path
+import signal
+import subprocess
 import sys
 
 import pytest
 
 # bridge_exec imports lucy_config_generator: take it from the source tree so the test
 # runs without a colcon install, as workspace-test does.
-sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "core" / "config_generator"))
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+SOURCES = [
+    str(Path(__file__).resolve().parents[1]),
+    str(Path(__file__).resolve().parents[4] / "core" / "config_generator"),
+]
+sys.path[:0] = SOURCES
 
 import bridge_exec  # noqa: E402
 
@@ -57,6 +63,43 @@ def test_no_bridge_starts_for_a_servo_without_driver(tmp_path, monkeypatch, caps
     hardware_yaml = tmp_path / "source.yaml"
     hardware_yaml.write_text("actuators:\n  - {id: a, model: unknown/12v}\n")
     monkeypatch.setattr(bridge_exec, "hardware_yaml_of", lambda _root: hardware_yaml)
-    monkeypatch.setattr(bridge_exec.os, "execvp", lambda *_: pytest.fail("bridge started"))
+    monkeypatch.setattr(bridge_exec, "run_bridge", lambda *_: pytest.fail("bridge started"))
     assert bridge_exec.main([str(robot), "linux_arm"]) == 1
     assert "unknown/12v" in capsys.readouterr().err
+
+
+BRIDGE = """
+import signal, sys, time
+stopped = []
+signal.signal(getattr(signal, "SIGBREAK", signal.SIGTERM), lambda *_: stopped.append(1))
+print("driving", flush=True)
+while not stopped:
+    time.sleep(0.05)
+time.sleep(0.5)
+print("torque released", flush=True)
+sys.exit(7)
+"""
+
+
+def test_a_stop_lets_the_bridge_release_the_torque_before_the_unit_exits():
+    code = (
+        f"import sys; sys.path[:0] = {SOURCES!r}; import bridge_exec; "
+        f"sys.exit(bridge_exec.run_bridge([sys.executable, '-c', {BRIDGE!r}]))"
+    )
+    windows = os.name == "nt"
+    unit = subprocess.Popen(
+        [sys.executable, "-c", code],
+        stdout=subprocess.PIPE,
+        text=True,
+        creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if windows else 0,
+    )
+    try:
+        assert unit.stdout.readline().strip() == "driving"
+        with pytest.raises(subprocess.TimeoutExpired):
+            unit.wait(timeout=0.5)
+        unit.send_signal(signal.CTRL_BREAK_EVENT if windows else signal.SIGTERM)
+        # The unit's own exit is what makes lucyd kill the rest: by then the bridge is done.
+        assert unit.wait(timeout=10) == 7
+        assert unit.stdout.read().strip() == "torque released"
+    finally:
+        unit.kill()

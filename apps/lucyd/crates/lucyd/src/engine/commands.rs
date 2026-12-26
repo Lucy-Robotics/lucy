@@ -208,9 +208,12 @@ impl Engine {
             "scouting": { "multicast": { "enabled": false } },
             "timestamping": timestamping
         });
+        // Same as rmw_zenoh's default: listening on every interface makes the nodes try each
+        // other's LAN and virtual addresses, which stalls discovery for 10 s on Windows.
         let client = serde_json::json!({
             "mode": "peer",
             "connect": { "endpoints": [format!("tcp/127.0.0.1:{port}")] },
+            "listen": { "endpoints": ["tcp/127.0.0.1:0"] },
             "scouting": { "multicast": { "enabled": false } },
             "timestamping": timestamping
         });

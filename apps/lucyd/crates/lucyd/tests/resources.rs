@@ -317,6 +317,14 @@ requires = ["demo.zenohd@%i"]
     daemon
         .wait_for_log("demo.other_rmw@arm", "RMW_IMPLEMENTATION=mine")
         .await;
+    let session =
+        std::fs::read_to_string(workspace.file(".lucy/run/arm/zenoh_client.json")).unwrap();
+    let session: serde_json::Value = serde_json::from_str(&session).unwrap();
+    assert_eq!(
+        session["listen"]["endpoints"],
+        serde_json::json!(["tcp/127.0.0.1:0"]),
+        "the nodes of a robot only listen on loopback"
+    );
     daemon.shutdown().await;
 }
 
@@ -421,6 +429,23 @@ tcp_ports = 2
         })
         .await;
     assert!(result.is_err(), "tcp_ports = 2 must be refused: {result:?}");
+    daemon.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_snapshot_from_another_boot_relaunches_nothing() {
+    let _guard = PORT_LOCK.lock().await;
+    let workspace = port_workspace();
+    let runtime = lucyd_proto::address::runtime_dir(workspace.path());
+    std::fs::create_dir_all(&runtime).unwrap();
+    let snapshot = serde_json::json!([{
+        "instance": "arm", "boot_id": "other-boot", "units": [{ "name": "demo.serial@arm" }]
+    }]);
+    let file = runtime.join("instances.json");
+    std::fs::write(&file, snapshot.to_string()).unwrap();
+    let daemon = Daemon::start(&workspace).await;
+    let left = std::fs::read_to_string(&file).unwrap_or_default();
+    assert!(!left.contains("arm"), "still recorded: {left}");
     daemon.shutdown().await;
 }
 

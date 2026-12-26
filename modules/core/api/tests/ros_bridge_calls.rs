@@ -20,6 +20,8 @@ type Socket =
 
 const WAIT: Duration = Duration::from_secs(10);
 const COUNT: &str = "/bridge_calls/count";
+const LATE: &str = "/bridge_calls/late";
+const ABSENT: &str = "/bridge_calls/absent";
 const CONFIGURE: &str = "/bridge_calls/configure";
 const STATUS_TOPIC: &str = "/bridge_calls/status";
 const FAKE_NODE: &str = "fake_bridge_calls";
@@ -75,6 +77,8 @@ async fn spawn_bridge() -> (String, NodeHandle) {
     let routes: RouteTable = serde_json::from_value(json!({
         "service": [
             {"name": COUNT, "type": "lucy_msgs/srv/GetInt"},
+            {"name": LATE, "type": "lucy_msgs/srv/GetInt"},
+            {"name": ABSENT, "type": "lucy_msgs/srv/GetInt"},
             {"name": "/rosapi/*", "type": "*"}
         ],
         "action": [{"name": CONFIGURE, "type": "lucy_msgs/action/ConfigurePipeline"}]
@@ -234,6 +238,50 @@ async fn the_bridge_answers_declared_services_actions_and_rosapi() {
     a_cancel_stops_a_running_goal(&mut socket).await;
     api.stop().await;
     servers.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_call_sent_before_its_service_exists_is_answered_once_it_does() {
+    let (url, api) = spawn_bridge().await;
+    let (mut socket, _) = tokio_tungstenite::connect_async(&url).await.unwrap();
+    let request = json!({"op": "call_service", "id": "late", "service": LATE,
+                         "type": "lucy_msgs/srv/GetInt", "args": {}});
+    send(&mut socket, request).await;
+    tokio::time::sleep(Duration::from_secs(1)).await;
+
+    let mut node = Node::create(r2r::Context::create().unwrap(), "late_service", "").unwrap();
+    let mut late = node
+        .create_service::<GetInt::Service>(LATE, QosProfile::services_default())
+        .unwrap();
+    tokio::spawn(async move {
+        while let Some(request) = late.next().await {
+            let _ = request.respond(GetInt::Response { value: 7 });
+        }
+    });
+    let server = NodeHandle::spin(node);
+
+    let answer = next_op(&mut socket, "service_response", "late").await;
+    assert_eq!(answer["values"]["value"], 7, "{answer}");
+    api.stop().await;
+    server.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_call_to_a_service_nobody_serves_says_it_is_unreachable() {
+    let (url, api) = spawn_bridge().await;
+    let (mut socket, _) = tokio_tungstenite::connect_async(&url).await.unwrap();
+    let answer = call(
+        &mut socket,
+        "absent",
+        ABSENT,
+        "lucy_msgs/srv/GetInt",
+        json!({}),
+    )
+    .await;
+    assert_eq!(answer["result"], false);
+    let message = answer["values"].as_str().unwrap();
+    assert!(message.contains("not reachable"), "{message}");
+    api.stop().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
