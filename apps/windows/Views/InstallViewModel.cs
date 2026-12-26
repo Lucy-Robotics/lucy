@@ -502,14 +502,16 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
 
     // ---- IShellPage ----------------------------------------------------
 
-    public async Task<bool> RequestCloseAsync(ShellViewModel shell)
+    public string RunningPanelUrl => "";
+
+    public async Task<CloseOutcome> RequestCloseAsync(ShellViewModel shell, CloseRequest request)
     {
         if (Phase == InstallPhase.Running)
         {
             var note = _createdFolder != null ? $"\n\nThe downloaded folder {_createdFolder} will be deleted." : "";
             if (!Dialogs.Confirm("Cancel installation", "The installation is still running. Stop it and close Lucy?" + note,
                     "Stop and close", "Keep installing", danger: true))
-                return false;
+                return CloseOutcome.Stay;
             shell.Overlay = "Stopping the installation...";
             try
             {
@@ -525,7 +527,7 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
             try { await RemoveCreatedFolderAsync(); }
             finally { shell.Overlay = null; }
         }
-        return true;
+        return CloseOutcome.Close;
     }
 
     private async Task BackAsync()
