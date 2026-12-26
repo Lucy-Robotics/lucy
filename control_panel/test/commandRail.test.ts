@@ -27,3 +27,13 @@ test('on a phone, MORE shows the hidden buttons with their short titles and clos
     assert.equal(more.getAttribute('aria-pressed'), 'false');
     await view.unmount();
 });
+
+test('a rail button is named by its label and hides its icon from screen readers', async () => {
+    const icon = React.createElement('span', { role: 'img' });
+    const groups = [{ key: 'all', label: 'All', items: [{ key: 'gamepad', icon, label: 'Gamepad' }] }];
+    const view = await render(React.createElement(CommandRail, { orientation: 'vertical', groups }));
+    const button = view.container.querySelector('button')!;
+    assert.equal(button.getAttribute('aria-label'), 'Gamepad');
+    assert.ok(button.querySelector('[role="img"]')!.closest('[aria-hidden="true"]'));
+    await view.unmount();
+});
