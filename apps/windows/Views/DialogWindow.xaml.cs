@@ -16,15 +16,15 @@ public partial class DialogWindow : Window
         Show(title, message, detail, danger, -1, buttons);
 
     /// <param name="dangerIndex">Button drawn as destructive (red), whatever its position.</param>
-    public static int Show(string title, string message, string? detail, bool danger, int dangerIndex, string[] buttons)
+    public static int Show(string title, string message, string? detail, bool danger, int dangerIndex, string[] buttons, bool dangerIsPrimary = false)
     {
         if (AutoAnswer != null) return AutoAnswer(title, buttons);
-        var dlg = Create(title, message, detail, danger, dangerIndex, buttons);
+        var dlg = Create(title, message, detail, danger, dangerIndex, buttons, dangerIsPrimary);
         dlg.ShowDialog();
         return dlg.Result;
     }
 
-    internal static DialogWindow Create(string title, string message, string? detail, bool danger, int dangerIndex, string[] buttons)
+    internal static DialogWindow Create(string title, string message, string? detail, bool danger, int dangerIndex, string[] buttons, bool dangerIsPrimary = false)
     {
         var owner = Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive)
                     ?? Application.Current?.MainWindow;
@@ -53,8 +53,9 @@ public partial class DialogWindow : Window
                 IsCancel = i == buttons.Length - 1 && buttons.Length > 1,
                 // Every button gets a theme style (a null Style falls back to WPF's grey default).
                 Style = (Style)dlg.FindResource(
-                    index == dangerIndex || (primary && danger) ? "DangerButton"
-                    : primary ? "PrimaryButton"
+                    index == dangerIndex && dangerIsPrimary ? "DangerPrimaryButton"
+                    : index == dangerIndex || (primary && danger) ? "DangerButton"
+                    : primary ? dangerIsPrimary ? "OutlineButton" : "PrimaryButton"
                     : (object)typeof(Button)),
             };
             b.Click += (_, _) => { dlg.Result = index; dlg.Close(); };
@@ -80,6 +81,9 @@ public static class Dialogs
     /// <summary>Choose, with one destructive option drawn in red.</summary>
     public static int ChooseDanger(string title, string message, string? detail, int dangerIndex, params string[] buttons) =>
         RunOnUi(() => DialogWindow.Show(title, message, detail, false, dangerIndex, buttons));
+
+    public static int ChooseDangerPrimary(string title, string message, string? detail, int dangerIndex, params string[] buttons) =>
+        RunOnUi(() => DialogWindow.Show(title, message, detail, false, dangerIndex, buttons, dangerIsPrimary: true));
 
     public static void Info(string title, string message, string? detail = null) =>
         RunOnUi(() => DialogWindow.Show(title, message, detail, false, "OK"));
