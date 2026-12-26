@@ -31,7 +31,7 @@ public sealed class RobotStack
         if (!Board.Stacks().Any(stack => stack.IsLive)) await SwitchToAsync(null, null);
         var stack = Board.Stacks().FirstOrDefault(known => known.IsLive)
                     ?? throw new LucydException("The robot did not start");
-        await StartInstanceAsync(tool, stack.Instance!, Board.RobotOf(stack));
+        await _link.StartAsync(tool + stack.Instance);
     });
 
     public Task StopToolAsync(string tool) => ExclusivelyAsync(async () =>
@@ -44,18 +44,19 @@ public sealed class RobotStack
     {
         var board = Board;
         var target = Choose(board, backend, robot);
-        var wanted = target.Backend + target.Robot;
-        var others = board.Stacks().Where(stack => stack.Name != wanted).ToList();
+        var wanted = board.Stacks().FirstOrDefault(stack => stack.InstanceOf == target.Backend && board.RobotOf(stack) == target.Robot);
+        var others = board.Stacks().Where(stack => stack != wanted).ToList();
         var tools = ToolsOf(others).ToList();
+        string started;
         SetPending(others.Count > 0 ? target : null);
         try
         {
             await StopUnitsAsync(others.Concat(tools));
-            await StartInstanceAsync(target.Backend, target.Robot, target.Robot);
+            started = await StartStackAsync(target, wanted);
         }
         finally { SetPending(null); }
         foreach (var tool in tools.Select(tool => tool.InstanceOf!).Distinct())
-            await StartInstanceAsync(tool, target.Robot, target.Robot);
+            await _link.StartAsync(tool + started[(started.IndexOf('@') + 1)..]);
     }
 
     private RobotChoice Choose(LaunchBoard board, string? backend, string? robot)
@@ -79,11 +80,9 @@ public sealed class RobotStack
         return new RobotChoice(backend, robot);
     }
 
-    private Task StartInstanceAsync(string template, string instance, string robot)
-    {
-        var takesRobot = _link.State.Find(template)?.ArgModuleType != null;
-        return _link.StartAsync(template + instance, takesRobot ? robot : null);
-    }
+    private Task<string> StartStackAsync(RobotChoice target, Unit? running) => running is { IsLive: true }
+        ? _link.StartAsync(running.Name)
+        : _link.StartAsync(target.Backend, RobotArguments.For(_link.State.Find(target.Backend)!, target.Robot));
 
     private IEnumerable<Unit> ToolsOf(IReadOnlyCollection<Unit> stacks)
     {

@@ -9,13 +9,23 @@
  * snake_case and tags replies/events/outer messages.
  */
 
-export const PROTO_VERSION = 1;
+export const PROTO_VERSION = 2;
 
 export type UnitKind = 'service' | 'oneshot' | 'target' | 'timer';
 export type ActiveState = 'inactive' | 'activating' | 'active' | 'deactivating' | 'failed';
 export type JobKind = 'start' | 'stop' | 'restart';
 export type DaemonPhase = 'loading' | 'running' | 'shutting_down';
 export type Relation = 'requires' | 'wants';
+
+/** One argument a template declares, in order (`%1`, `%2`, ...). */
+export interface ArgInfo {
+    name: string;
+    /** The argument is an installed module of this type. */
+    module_type?: string;
+    /** The files an argument of kind `file` may name. */
+    choices?: string[];
+    default?: string;
+}
 
 export interface UnitSummary {
     name: string;
@@ -28,7 +38,8 @@ export interface UnitSummary {
     description?: string;
     unavailable?: string;
     tags?: string[];
-    arg_module_type?: string;
+    /** Omitted by lucyd when the unit declares none. */
+    args?: ArgInfo[];
 }
 
 export interface ModuleInfo {
@@ -82,12 +93,12 @@ export type Command =
     | { cmd: 'list' }
     | { cmd: 'get'; unit: string }
     | { cmd: 'tree'; unit: string }
-    | { cmd: 'start'; unit: string; /** Instance argument (`%a`), e.g. the robot module id. */ arg?: string }
+    | { cmd: 'start'; unit: string; /** Arguments of the instance, e.g. the robot module id. */ args?: string[] }
     | { cmd: 'stop'; unit: string }
     | { cmd: 'restart'; unit: string }
     | { cmd: 'reload' }
     | { cmd: 'subscribe' }
-    /** Running instances with their argument and allocated ports (multi-robot). */
+    /** Running instances with their arguments and allocated ports (multi-robot). */
     | { cmd: 'instances' }
     | { cmd: 'shutdown' };
 
@@ -101,7 +112,8 @@ export interface InstancePort {
 
 export interface InstanceInfo {
     instance: string;
-    arg?: string;
+    /** Omitted by lucyd when the instance has none. */
+    args?: string[];
     /** Omitted by lucyd when the instance holds no port. */
     ports?: InstancePort[];
 }
@@ -112,6 +124,8 @@ export type Reply =
     | { kind: 'unit'; unit: UnitDetail }
     | { kind: 'tree'; root: DepNode }
     | { kind: 'instances'; instances: InstanceInfo[] }
+    /** The unit a `start` runs: lucyd names the instance of a bare template. */
+    | { kind: 'started'; unit: string }
     | { kind: 'done' };
 
 export type LucydEvent =

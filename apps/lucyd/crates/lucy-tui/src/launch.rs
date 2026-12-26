@@ -77,21 +77,62 @@ pub struct Launch {
     pub last: Option<LastRobot>,
     pub last_changed: bool,
     autostarted: bool,
+    /// Units, or keys of starts lucyd has not answered yet, that should end up on or off.
     expects: BTreeMap<String, bool>,
+    /// Keys of the starts whose unit is not known yet.
+    asked: BTreeSet<String>,
     held: Option<Held>,
+    /// Tools to start on the instance of the robot being started, once lucyd names it.
+    tools: Vec<Tool>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Tool {
+    template: String,
+    args: Vec<String>,
+    key: String,
 }
 
 impl Launch {
     pub fn forget_requests(&mut self) -> bool {
         let pending = !self.expects.is_empty() || self.held.is_some();
         self.expects.clear();
+        self.asked.clear();
         self.held = None;
+        self.tools.clear();
         pending
     }
 }
 
 fn instance(unit: &str) -> Option<&str> {
     unit.split_once('@').map(|(_, instance)| instance)
+}
+
+/// What stands for a start until lucyd tells its unit: `<template>@<arg>:<arg>`.
+pub fn request_key(command: &Command) -> Option<String> {
+    match command {
+        Command::Start { unit, args } if unit.ends_with('@') => {
+            Some(format!("{unit}{}", args.join(":")))
+        }
+        Command::Start { unit, .. } => Some(unit.clone()),
+        _ => None,
+    }
+}
+
+/// The arguments that start `unit` for `robot`: the others keep their default.
+pub fn robot_arguments(unit: &UnitSummary, robot: &str) -> Vec<String> {
+    let count = unit
+        .args
+        .iter()
+        .rposition(|arg| arg.module_type.is_some())
+        .map_or(0, |last| last + 1);
+    unit.args[..count]
+        .iter()
+        .map(|arg| match arg.module_type {
+            Some(_) => robot.to_string(),
+            None => arg.default.clone().unwrap_or_default(),
+        })
+        .collect()
 }
 
 fn present(unit: &UnitSummary) -> bool {
@@ -113,7 +154,7 @@ fn status_of(unit: &UnitSummary) -> Option<Status> {
 }
 
 fn takes_robot(unit: &UnitSummary) -> bool {
-    unit.template && unit.arg_module_type.is_some()
+    unit.template && unit.args.iter().any(|arg| arg.module_type.is_some())
 }
 
 fn section_of(unit: &UnitSummary) -> Section {
@@ -141,7 +182,8 @@ impl App {
         let types: BTreeSet<&str> = self
             .units()
             .filter(|unit| unit.template && !unit.tags.is_empty())
-            .filter_map(|unit| unit.arg_module_type.as_deref())
+            .flat_map(|unit| &unit.args)
+            .filter_map(|arg| arg.module_type.as_deref())
             .collect();
         let mut robots: Vec<&str> = self
             .modules
@@ -214,12 +256,21 @@ impl App {
     }
 
     fn robot_of(&self, unit: &str) -> String {
-        let instance = instance(unit).unwrap_or_default();
+        let Some((template, instance)) = unit.split_once('@') else {
+            return String::new();
+        };
+        let position = self
+            .unit(&format!("{template}@"))
+            .and_then(|unit| unit.args.iter().position(|arg| arg.module_type.is_some()))
+            .unwrap_or_default();
         self.instances
             .iter()
             .find(|known| known.instance == instance)
-            .and_then(|known| known.arg.clone())
-            .unwrap_or_else(|| instance.into())
+            .and_then(|known| known.args.get(position).map(String::as_str))
+            // A start lucyd has not answered yet is known by its arguments.
+            .or_else(|| instance.split(':').nth(position))
+            .unwrap_or(instance)
+            .into()
     }
 
     fn stacks(&self) -> Vec<(&UnitSummary, String)> {
@@ -281,9 +332,8 @@ impl App {
 
     fn unit_status(&self, name: &str) -> Option<Status> {
         let held = self.launch.held.as_ref().is_some_and(|held| {
-            held.starts
-                .iter()
-                .any(|start| matches!(start, Command::Start { unit, .. } if unit == name))
+            let mut starts = held.starts.iter().filter_map(request_key);
+            starts.any(|key| key == name) || self.launch.tools.iter().any(|tool| tool.key == name)
         });
         if held {
             return Some(Status::Stopping);

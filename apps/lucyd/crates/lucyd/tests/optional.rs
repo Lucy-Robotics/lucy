@@ -38,10 +38,11 @@ exec = {worker}
 
 [units."full@"]
 type = "target"
-requires = ["demo.worker@%i", "?%a.robot@%i"]
+requires = ["demo.worker@%i", "?%1.robot@%i"]
 wants = ["?nowhere.panel"]
 
-[units."full@".arg]
+[[units."full@".args]]
+name = "robot"
 kind = "module"
 module_type = "robot"
 
@@ -80,7 +81,7 @@ async fn an_optional_require_is_skipped_when_the_unit_does_not_exist() {
     daemon
         .send(Command::Start {
             unit: "demo.full@arm".into(),
-            arg: Some("so_arm101_urdf".into()),
+            args: vec!["so_arm101_urdf".into()],
         })
         .await
         .unwrap();
@@ -97,7 +98,7 @@ async fn an_optional_require_that_exists_is_started() {
     daemon
         .send(Command::Start {
             unit: "demo.full@arm".into(),
-            arg: Some("inmoov_urdf".into()),
+            args: vec!["inmoov_urdf".into()],
         })
         .await
         .unwrap();
@@ -116,7 +117,7 @@ async fn an_optional_require_that_exists_fails_the_target_when_it_fails() {
     daemon
         .send(Command::Start {
             unit: "demo.full@arm".into(),
-            arg: Some("inmoov_urdf".into()),
+            args: vec!["inmoov_urdf".into()],
         })
         .await
         .unwrap();
@@ -125,7 +126,7 @@ async fn an_optional_require_that_exists_fails_the_target_when_it_fails() {
 }
 
 #[tokio::test]
-async fn percent_a_outside_an_instance_reference_is_still_rejected() {
+async fn percent_1_outside_an_instance_reference_is_still_rejected() {
     let workspace = workspace(
         &format!(
             r#"
@@ -135,7 +136,7 @@ exec = {worker}
 
 [units."greedy@"]
 type = "target"
-requires = ["?demo.worker@%a"]
+requires = ["?demo.worker@%1"]
 "#,
             worker = exec(&["sleep"]),
         ),
@@ -145,12 +146,12 @@ requires = ["?demo.worker@%a"]
     let error = daemon
         .send(Command::Start {
             unit: "demo.greedy@arm".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap_err();
     assert!(
-        error.contains("`%a` is not allowed in `requires`"),
+        error.contains("`%1` is not allowed in `requires`"),
         "{error}"
     );
     daemon.shutdown().await;
@@ -163,7 +164,7 @@ async fn a_unit_needing_a_module_that_is_not_installed_is_unavailable() {
     let error = daemon
         .send(Command::Start {
             unit: "demo.sim@arm".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap_err();

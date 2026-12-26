@@ -5,7 +5,7 @@ requires = ["core"]
 [units."urdf@"]
 type = "oneshot"
 description = "Write the emulator URDF and controllers.yaml"
-exec = ["python", "-m", "lucy_config_generator.backend_stack", "%w/modules/robots/%a", "%t/%i", "--backend", "emulator"]
+exec = ["python", "-m", "lucy_config_generator.backend_stack", "%w/modules/robots/%1", "%t/%i", "--backend", "emulator"]
 before = ["core.rsp@%i", "emulator.control@%i"]
 
 [units."control@"]
@@ -31,7 +31,8 @@ description = "Robot driven by its controllers, joints echo the command"
 requires = ["core.zenohd@%i", "emulator.stack@%i"]
 wants = ["core.api@%i", "core.config@%i"]
 
-[units."robot@".arg]
+[[units."robot@".args]]
+name = "robot"
 kind = "module"
 module_type = "robot"
 
@@ -43,6 +44,7 @@ description = "Robot stack of an emulator instance: URDF, robot_state_publisher,
 requires = ["emulator.urdf@%i", "core.rsp@%i", "emulator.control@%i", "emulator.controllers@%i"]
 slots = ["backend"]
 
-[units."stack@".arg]
+[[units."stack@".args]]
+name = "robot"
 kind = "module"
 module_type = "robot"

@@ -80,7 +80,7 @@ pub fn exec(arguments: &[&str]) -> String {
 pub fn start(unit: &str) -> Request {
     Request::Start {
         unit: unit.into(),
-        arg: None,
+        args: vec![],
     }
 }
 

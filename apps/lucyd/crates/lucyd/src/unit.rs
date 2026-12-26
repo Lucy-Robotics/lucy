@@ -25,16 +25,25 @@ pub fn relation(text: &str) -> (bool, &str) {
     }
 }
 
-fn shares_units_across_instances(text: &str) -> bool {
+/// The argument (`1` to `9`) a reference uses outside `<...>@%i`.
+fn shares_units_across_instances(text: &str) -> Option<char> {
     let (_, reference) = relation(text);
-    let mut chars = reference.chars();
-    let mut uses_argument = false;
-    while let Some(c) = chars.next() {
-        if c == '%' && chars.next() == Some('a') {
-            uses_argument = true;
-        }
+    if reference.ends_with("@%i") {
+        return None;
     }
-    uses_argument && !reference.ends_with("@%i")
+    argument_digits(reference).next()
+}
+
+/// The arguments `text` uses: `1` and `2` for `%1+%2`.
+pub fn argument_digits(text: &str) -> impl Iterator<Item = char> + '_ {
+    let mut chars = text.chars();
+    std::iter::from_fn(move || loop {
+        if chars.next()? == '%' {
+            if let Some(digit @ '1'..='9') = chars.next() {
+                return Some(digit);
+            }
+        }
+    })
 }
 use crate::specifier::{SpecifierError, Specifiers};
 
@@ -126,13 +135,13 @@ impl UnitDef {
         module: &ModuleManifest,
         spec: &UnitSpec,
         paths: &Paths<'_>,
-        argument: Option<&str>,
+        arguments: &[String],
         port: Option<u16>,
     ) -> Result<UnitDef, UnitError> {
         let display = name.to_string();
         let specifiers = Specifiers {
             instance: name.instance.as_deref(),
-            argument,
+            arguments,
             port,
             name: &display,
             module_dir: &module.dir,
@@ -172,7 +181,7 @@ impl UnitDef {
             message: message.to_string(),
         };
 
-        // `%a` in a relation would make two instances of the template share units.
+        // `%1` in a relation would make two instances of the template share units.
         for (field, values) in [
             ("requires", &spec.requires),
             ("wants", &spec.wants),
@@ -180,12 +189,12 @@ impl UnitDef {
             ("before", &spec.before),
             ("unit", &spec.unit.iter().cloned().collect::<Vec<_>>()),
         ] {
-            if values
+            if let Some(digit) = values
                 .iter()
-                .any(|value| shares_units_across_instances(value))
+                .find_map(|value| shares_units_across_instances(value))
             {
                 return Err(invalid(&format!(
-                    "`%a` is not allowed in `{field}` outside a `<...>@%i` reference: only `%i` may vary per instance"
+                    "`%{digit}` is not allowed in `{field}` outside a `<...>@%i` reference: only `%i` may vary per instance"
                 )));
             }
         }

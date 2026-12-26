@@ -19,8 +19,10 @@ Backend section.
 Start one from `lucy-tui` (Launch tab), or with lucyctl:
 
 ```sh
-lucyctl start lucy.emulator@so_arm101_urdf --arg so_arm101_urdf
+lucyctl start lucy.emulator@so_arm101_urdf
 ```
+
+Name the instance yourself with `lucyctl start lucy.emulator@left --arg so_arm101_urdf`.
 
 `lucy.add@<module>` and `lucy.remove@<module>` run `lucy add|remove <module>` (oneshot).
 lucyd only accepts an id of `installer/modules.json` as their argument; send a `reload` once

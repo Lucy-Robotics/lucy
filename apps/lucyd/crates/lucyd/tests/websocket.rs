@@ -43,7 +43,7 @@ exec = {sleep}
     ws.request(Command::Subscribe).await.unwrap();
     ws.request(Command::Start {
         unit: "demo.svc".into(),
-        arg: None,
+        args: vec![],
     })
     .await
     .unwrap();

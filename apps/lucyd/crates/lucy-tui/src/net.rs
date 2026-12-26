@@ -7,6 +7,7 @@ use lucyd_proto::{Client, Command, Event, Reply};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 
 use crate::app::Input;
+use crate::launch::request_key;
 
 const RETRY: Duration = Duration::from_secs(1);
 
@@ -72,7 +73,8 @@ async fn session(
     let answers = inputs.clone();
     tokio::spawn(async move {
         while let Some(command) = queued.recv().await {
-            if let Some(input) = from_reply(client.request(command).await) {
+            let asked = request_key(&command);
+            if let Some(input) = from_reply(asked, client.request(command).await) {
                 let _ = answers.send(input);
             }
         }
@@ -105,12 +107,13 @@ fn from_event(event: Event) -> Input {
     }
 }
 
-fn from_reply(reply: anyhow::Result<Reply>) -> Option<Input> {
+fn from_reply(asked: Option<String>, reply: anyhow::Result<Reply>) -> Option<Input> {
     match reply {
         Ok(Reply::Modules { modules }) => Some(Input::Modules(modules)),
         Ok(Reply::Unit { unit }) => Some(Input::Detail(unit)),
         Ok(Reply::Tree { root }) => Some(Input::Tree(root)),
         Ok(Reply::Instances { instances }) => Some(Input::Instances(instances)),
+        Ok(Reply::Started { unit }) => asked.map(|asked| Input::Started { asked, unit }),
         Ok(Reply::Hello { .. } | Reply::Done) => None,
         Err(error) => Some(Input::Failed(error.to_string())),
     }

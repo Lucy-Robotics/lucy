@@ -27,7 +27,7 @@ after = ["demo.base"]
     daemon
         .send(Command::Start {
             unit: "demo.top".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap();
@@ -81,7 +81,7 @@ restart_sec = 0.5
     daemon
         .send(Command::Start {
             unit: "demo.flaky".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap();
@@ -132,7 +132,7 @@ requires = ["demo.svc@%i"]
         daemon
             .send(Command::Start {
                 unit: format!("demo.robot@{instance}"),
-                arg: None,
+                args: vec![],
             })
             .await
             .unwrap();
@@ -201,7 +201,7 @@ wants = ["demo.svc", "demo.kept"]
     daemon
         .send(Command::Start {
             unit: "demo.stack".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap();

@@ -6,7 +6,7 @@ use lucyd_proto::{
     UnitSummary,
 };
 
-use crate::launch::{Launch, Page};
+use crate::launch::{robot_arguments, Launch, Page};
 use crate::rows::{rows, shown, Row};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -78,6 +78,11 @@ pub enum Input {
         unit: String,
         state: ActiveState,
         job: Option<JobKind>,
+    },
+    /// lucyd queued the start known as `asked` (see `request_key`), for this unit.
+    Started {
+        asked: String,
+        unit: String,
     },
     Reloaded,
     Failed(String),
@@ -195,6 +200,7 @@ impl App {
             }
             Input::Instances(instances) => {
                 self.instances = instances;
+                self.remember_robot();
                 vec![]
             }
             Input::Detail(detail) => {
@@ -217,6 +223,7 @@ impl App {
                 self.open_panel_at_launch();
                 commands
             }
+            Input::Started { asked, unit } => self.started(&asked, &unit),
             Input::Reloaded => vec![Command::List, Command::Instances],
             Input::Failed(_) if self.quitting => vec![],
             Input::Failed(error) => {
@@ -322,7 +329,7 @@ impl App {
                 Some(unit) if unit.template => self.start_template(unit),
                 Some(unit) => vec![Command::Start {
                     unit: unit.name,
-                    arg: None,
+                    args: vec![],
                 }],
                 None => self.explain_no_unit(),
             },
@@ -333,10 +340,11 @@ impl App {
     }
 
     fn start_template(&mut self, unit: UnitSummary) -> Vec<Command> {
-        let Some(kind) = unit.arg_module_type.as_deref() else {
+        let kind = unit.args.iter().find_map(|arg| arg.module_type.as_deref());
+        let Some(kind) = kind else {
             return vec![Command::Start {
                 unit: unit.name,
-                arg: None,
+                args: vec![],
             }];
         };
         let robots: Vec<String> = self
@@ -369,9 +377,13 @@ impl App {
             Key::Enter | Key::Char(' ') => {
                 let picker = self.picker.take().expect("picker is open");
                 let robot = picker.robots[picker.cursor].clone();
+                let args = self
+                    .unit(&picker.template)
+                    .map(|unit| robot_arguments(unit, &robot))
+                    .unwrap_or_default();
                 return vec![Command::Start {
-                    unit: format!("{}{robot}", picker.template),
-                    arg: Some(robot),
+                    unit: picker.template,
+                    args,
                 }];
             }
             Key::Escape | Key::Char('q') => self.picker = None,

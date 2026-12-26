@@ -62,11 +62,11 @@ function withFakeWebSocket(run: () => void): void {
 test('messages sent while CONNECTING are queued and flushed on open', () => {
     withFakeWebSocket(() => {
         const transport = new WebSocketTransport('ws://panel.test/lucyd');
-        transport.send({ id: 1, cmd: 'hello', proto: 1 });
+        transport.send({ id: 1, cmd: 'hello', proto: 2 });
         const socket = FakeWebSocket.instances[0];
         assert.equal(socket.sent.length, 0, 'nothing sent before open');
         socket.open();
-        assert.deepEqual(JSON.parse(socket.sent[0]), { id: 1, cmd: 'hello', proto: 1 });
+        assert.deepEqual(JSON.parse(socket.sent[0]), { id: 1, cmd: 'hello', proto: 2 });
         transport.send({ id: 2, cmd: 'list' });
         assert.equal(socket.sent.length, 2, 'open socket sends directly');
     });

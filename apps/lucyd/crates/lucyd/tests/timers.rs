@@ -24,7 +24,7 @@ on_active_sec = 0.3
     daemon
         .send(Command::Start {
             unit: "demo.later".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap();
@@ -57,7 +57,7 @@ on_unit_active_sec = 0.3
     daemon
         .send(Command::Start {
             unit: "demo.every".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap();
@@ -87,7 +87,7 @@ on_active_sec = 0.5
     daemon
         .send(Command::Start {
             unit: "demo.later".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap();

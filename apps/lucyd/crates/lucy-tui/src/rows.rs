@@ -70,7 +70,7 @@ mod tests {
                     description: None,
                     unavailable: None,
                     tags: vec![],
-                    arg_module_type: None,
+                    args: vec![],
                 })
                 .collect(),
         }

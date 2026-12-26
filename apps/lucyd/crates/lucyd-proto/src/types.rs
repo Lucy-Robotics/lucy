@@ -59,8 +59,23 @@ pub struct UnitSummary {
     pub unavailable: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
+    /// Arguments a template declares, in order (`%1`, `%2`, ...).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub args: Vec<ArgInfo>,
+}
+
+/// One declared argument of a template.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+pub struct ArgInfo {
+    pub name: String,
+    /// The argument is an installed module of this type.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub arg_module_type: Option<String>,
+    pub module_type: Option<String>,
+    /// The files an argument of kind `file` may name.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub choices: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -142,12 +157,12 @@ pub struct InstancePort {
     pub port: u16,
 }
 
-/// A running instance: name, argument (`%a`), allocated ports.
+/// A running instance: name, arguments (`%1`, `%2`, ...), allocated ports.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct InstanceInfo {
     pub instance: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub arg: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub args: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ports: Vec<InstancePort>,
 }

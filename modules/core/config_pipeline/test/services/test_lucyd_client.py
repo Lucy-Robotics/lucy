@@ -49,7 +49,7 @@ HELLO = (
     {
         "kind": "hello",
         "daemon_version": "0.1.0",
-        "proto": 1,
+        "proto": 2,
         "workspace": "/ws",
         "phase": "running",
     },
@@ -58,10 +58,10 @@ HELLO = (
 DONE = ({"kind": "done"}, None)
 
 
-def test_hello_then_start_with_arg_round_trips():
+def test_hello_then_start_with_args_round_trips():
     daemon = FakeDaemon([HELLO, DONE])
     client = LucydClient.connect(("127.0.0.1", daemon.port))
-    client.start("emulator.stack@arm", arg="so_arm101_urdf")
+    client.start("emulator.stack@arm", args=["so_arm101_urdf"])
     client.close()
     daemon.close()
     start = daemon.requests[1]
@@ -69,11 +69,11 @@ def test_hello_then_start_with_arg_round_trips():
         "id": 2,
         "cmd": "start",
         "unit": "emulator.stack@arm",
-        "arg": "so_arm101_urdf",
+        "args": ["so_arm101_urdf"],
     }
 
 
-def test_start_without_arg_omits_the_field():
+def test_start_without_args_omits_the_field():
     daemon = FakeDaemon([HELLO, DONE])
     client = LucydClient.connect(("127.0.0.1", daemon.port))
     client.start("emulator.stack@arm")

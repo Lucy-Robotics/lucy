@@ -9,7 +9,7 @@ def units(folder):
 
 
 def test_starting_the_emulator_starts_the_node_that_drives_the_robocar():
-    assert "?%a.emulator@%i" in units("lucy")["emulator@"]["wants"]
+    assert "?%1.emulator@%i" in units("lucy")["emulator@"]["wants"]
     command = units("robots/robocar_urdf")["emulator@"]["exec"]
     assert command[2:4] == ["robocar_urdf", "robocar_emulator.py"]
     params = command[command.index("--params-file") + 1].replace("%w", str(MODULES.parent))

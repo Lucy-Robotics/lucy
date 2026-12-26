@@ -27,6 +27,7 @@ requires = ["hardware.robot@%i", "so_arm101_urdf.bridge_linux_so_arm@%i"]
 # A crashed lucyd must not restart a robot that may move: the operator relaunches it.
 relaunch = false
 
-[units."robot@".arg]
+[[units."robot@".args]]
+name = "robot"
 kind = "module"
 module_type = "robot"

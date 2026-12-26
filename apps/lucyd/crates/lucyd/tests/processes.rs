@@ -29,7 +29,7 @@ async fn shutdown_kills_the_grandchildren_of_a_service() {
     daemon
         .send(Command::Start {
             unit: "demo.parent".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap();
@@ -73,7 +73,7 @@ async fn stop_kills_a_service_that_ignores_the_terminate_signal() {
     daemon
         .send(Command::Start {
             unit: "demo.stubborn".into(),
-            arg: None,
+            args: vec![],
         })
         .await
         .unwrap();

@@ -1,11 +1,13 @@
 use std::net::SocketAddr;
 
-use lucyd_proto::{ActiveState, Command, InstanceInfo, JobKind, ModuleInfo, UnitKind, UnitSummary};
+use lucyd_proto::{
+    ActiveState, ArgInfo, Command, InstanceInfo, JobKind, ModuleInfo, UnitKind, UnitSummary,
+};
 
 use super::{App, Input, Key, Link, Panel, Tab};
 use crate::catalog::{Section, PANEL_SESSION, PANEL_UNIT};
 use crate::last_robot::LastRobot;
-use crate::launch::{Page, Row, Status};
+use crate::launch::{robot_arguments, Page, Row, Status};
 
 fn unit(name: &str, template: bool, instance_of: Option<&str>) -> UnitSummary {
     UnitSummary {
@@ -19,15 +21,23 @@ fn unit(name: &str, template: bool, instance_of: Option<&str>) -> UnitSummary {
         description: None,
         unavailable: None,
         tags: vec![],
-        arg_module_type: None,
+        args: vec![],
     }
+}
+
+fn robot_arg() -> Vec<ArgInfo> {
+    vec![ArgInfo {
+        name: "robot".into(),
+        module_type: Some("robot".into()),
+        ..ArgInfo::default()
+    }]
 }
 
 fn target(name: &str, template: bool) -> UnitSummary {
     UnitSummary {
         kind: UnitKind::Target,
         tags: vec!["robot".into()],
-        arg_module_type: template.then(|| "robot".into()),
+        args: if template { robot_arg() } else { vec![] },
         ..unit(
             name,
             template,
@@ -59,7 +69,7 @@ fn listing() -> Vec<ModuleInfo> {
             vec![
                 unit("core.api", false, None),
                 UnitSummary {
-                    arg_module_type: Some("robot".into()),
+                    args: robot_arg(),
                     ..unit("core.rsp@", true, None)
                 },
                 unit("core.rsp@so_arm101_urdf", false, Some("core.rsp@")),
@@ -161,8 +171,20 @@ fn status(app: &mut App, wanted: &str) -> Option<Status> {
 fn start(unit: &str, robot: Option<&str>) -> Command {
     Command::Start {
         unit: unit.into(),
-        arg: robot.map(Into::into),
+        args: robot.into_iter().map(Into::into).collect(),
     }
+}
+
+/// lucyd answers a start: the unit it runs.
+fn answer(app: &mut App, asked: &str, unit: &str) -> Vec<Command> {
+    let commands = app.update(Input::Started {
+        asked: asked.into(),
+        unit: unit.into(),
+    });
+    commands
+        .into_iter()
+        .filter(|command| matches!(command, Command::Start { .. } | Command::Stop { .. }))
+        .collect()
 }
 
 fn stop(unit: &str) -> Command {
@@ -195,7 +217,7 @@ fn with_rviz(app: &mut App) {
         "addon",
         vec![UnitSummary {
             tags: vec!["tools".into()],
-            arg_module_type: Some("robot".into()),
+            args: robot_arg(),
             ..unit("ros_gui.rviz@", true, None)
         }],
     ));
@@ -282,10 +304,7 @@ fn a_backend_starts_its_lucy_target_with_the_default_robot() {
     let mut app = loaded();
     assert_eq!(
         choose(&mut app, "lucy.emulator@"),
-        [start(
-            "lucy.emulator@so_arm101_urdf",
-            Some("so_arm101_urdf")
-        )]
+        [start("lucy.emulator@", Some("so_arm101_urdf"))]
     );
     assert_eq!(checked(&app), ["lucy.emulator@", "so_arm101_urdf"]);
     assert_eq!(message(&app), "Applying...");
@@ -296,7 +315,7 @@ fn a_robot_starts_on_the_emulator_when_nothing_runs() {
     let mut app = loaded();
     assert_eq!(
         choose(&mut app, "inmoov_urdf"),
-        [start("lucy.emulator@inmoov_urdf", Some("inmoov_urdf"))]
+        [start("lucy.emulator@", Some("inmoov_urdf"))]
     );
 }
 
@@ -327,10 +346,7 @@ fn switching_the_robot_waits_for_the_old_one_to_be_down() {
     assert!(state(&mut app, old, ActiveState::Inactive, Some(JobKind::Stop)).is_empty());
     assert_eq!(
         state(&mut app, old, ActiveState::Inactive, None),
-        [start(
-            "lucy.emulator@so_arm101_urdf",
-            Some("so_arm101_urdf")
-        )]
+        [start("lucy.emulator@", Some("so_arm101_urdf"))]
     );
 }
 
@@ -351,10 +367,7 @@ fn a_held_start_also_waits_for_the_units_of_the_old_robot() {
     assert!(state(&mut app, old, ActiveState::Inactive, None).is_empty());
     assert_eq!(
         state(&mut app, member, ActiveState::Inactive, None),
-        [start(
-            "lucy.hardware@so_arm101_urdf",
-            Some("so_arm101_urdf")
-        )]
+        [start("lucy.hardware@", Some("so_arm101_urdf"))]
     );
 }
 
@@ -370,10 +383,7 @@ fn leaving_a_failed_real_robot_waits_for_what_it_left_running() {
     assert!(state(&mut app, old, ActiveState::Inactive, None).is_empty());
     assert_eq!(
         state(&mut app, member, ActiveState::Inactive, None),
-        [start(
-            "lucy.emulator@so_arm101_urdf",
-            Some("so_arm101_urdf")
-        )]
+        [start("lucy.emulator@", Some("so_arm101_urdf"))]
     );
 }
 
@@ -403,10 +413,7 @@ fn another_robot_does_not_inherit_a_failed_real_backend() {
     assert_eq!(choose(&mut app, "so_arm101_urdf"), [stop(old)]);
     assert_eq!(
         state(&mut app, old, ActiveState::Inactive, None),
-        [start(
-            "lucy.emulator@so_arm101_urdf",
-            Some("so_arm101_urdf")
-        )]
+        [start("lucy.emulator@", Some("so_arm101_urdf"))]
     );
 }
 
@@ -422,7 +429,7 @@ fn the_real_robot_needs_a_chosen_robot_when_several_are_installed() {
     app.update(Input::Modules(one));
     assert_eq!(
         choose(&mut app, "lucy.hardware@"),
-        [start("lucy.hardware@inmoov_urdf", Some("inmoov_urdf"))]
+        [start("lucy.hardware@", Some("inmoov_urdf"))]
     );
 }
 
@@ -448,10 +455,7 @@ fn the_real_robot_only_starts_from_its_own_row() {
     state(&mut app, hardware, ActiveState::Inactive, None);
     assert_eq!(
         choose(&mut app, "so_arm101_urdf"),
-        [start(
-            "lucy.emulator@so_arm101_urdf",
-            Some("so_arm101_urdf")
-        )]
+        [start("lucy.emulator@", Some("so_arm101_urdf"))]
     );
 }
 
@@ -495,13 +499,84 @@ fn an_uncalibrated_real_robot_shows_calibration() {
 fn a_tool_starts_the_robot_it_needs() {
     let mut app = loaded();
     with_rviz(&mut app);
+    let robot = "lucy.emulator@so_arm101_urdf";
+    let tool = start("ros_gui.rviz@so_arm101_urdf", Some("so_arm101_urdf"));
     assert_eq!(
         choose(&mut app, "ros_gui.rviz@"),
-        [
-            start("lucy.emulator@so_arm101_urdf", Some("so_arm101_urdf")),
-            start("ros_gui.rviz@so_arm101_urdf", Some("so_arm101_urdf")),
-        ]
+        [start("lucy.emulator@", Some("so_arm101_urdf"))]
     );
+    assert_eq!(
+        checked(&app),
+        ["lucy.emulator@", "so_arm101_urdf", "ros_gui.rviz@"]
+    );
+    assert_eq!(answer(&mut app, robot, robot), [tool]);
+}
+
+#[test]
+fn a_start_is_followed_under_the_name_lucyd_gives() {
+    let mut app = loaded();
+    with_rviz(&mut app);
+    choose(&mut app, "ros_gui.rviz@");
+    let (asked, name) = ("lucy.emulator@so_arm101_urdf", "lucy.emulator@so+cube");
+    assert_eq!(
+        answer(&mut app, asked, name),
+        [start("ros_gui.rviz@so+cube", Some("so_arm101_urdf"))]
+    );
+    app.update(Input::Instances(vec![InstanceInfo {
+        instance: "so+cube".into(),
+        args: vec!["so_arm101_urdf".into(), "cube".into()],
+        ports: vec![],
+    }]));
+    run(&mut app, name, ActiveState::Active);
+    run_tool(&mut app, "ros_gui.rviz@so+cube");
+    assert_eq!(message(&app), "Configuration Applied!");
+    assert_eq!(
+        checked(&app),
+        ["lucy.emulator@", "so_arm101_urdf", "ros_gui.rviz@"]
+    );
+}
+
+#[test]
+fn a_tool_joins_the_running_instance_whatever_its_name() {
+    let mut app = loaded();
+    with_rviz(&mut app);
+    app.update(Input::Instances(vec![InstanceInfo {
+        instance: "left".into(),
+        args: vec!["inmoov_urdf".into()],
+        ports: vec![],
+    }]));
+    run(&mut app, "lucy.emulator@left", ActiveState::Active);
+    assert_eq!(
+        choose(&mut app, "ros_gui.rviz@"),
+        [start("ros_gui.rviz@left", Some("inmoov_urdf"))]
+    );
+}
+
+#[test]
+fn a_tool_waiting_for_its_robot_can_be_unticked() {
+    let mut app = loaded();
+    with_rviz(&mut app);
+    choose(&mut app, "ros_gui.rviz@");
+    assert!(choose(&mut app, "ros_gui.rviz@").is_empty());
+    let robot = "lucy.emulator@so_arm101_urdf";
+    assert!(answer(&mut app, robot, robot).is_empty());
+}
+
+#[test]
+fn the_other_arguments_keep_their_default() {
+    let world = ArgInfo {
+        name: "world".into(),
+        default: Some("default".into()),
+        ..ArgInfo::default()
+    };
+    let with = |args: Vec<ArgInfo>| UnitSummary {
+        args,
+        ..target("lucy.simulation@", true)
+    };
+    let robot_first = with([robot_arg(), vec![world.clone()]].concat());
+    assert_eq!(robot_arguments(&robot_first, "arm"), ["arm"]);
+    let world_first = with([vec![world], robot_arg()].concat());
+    assert_eq!(robot_arguments(&world_first, "arm"), ["default", "arm"]);
 }
 
 #[test]
@@ -518,10 +593,12 @@ fn tools_stop_with_their_robot_and_follow_a_switch() {
     state(&mut app, tool, ActiveState::Inactive, None);
     assert_eq!(
         state(&mut app, robot, ActiveState::Inactive, None),
-        [
-            start("lucy.emulator@so_arm101_urdf", Some("so_arm101_urdf")),
-            start("ros_gui.rviz@so_arm101_urdf", Some("so_arm101_urdf")),
-        ]
+        [start("lucy.emulator@", Some("so_arm101_urdf"))]
+    );
+    let new = "lucy.emulator@so_arm101_urdf";
+    assert_eq!(
+        answer(&mut app, new, new),
+        [start("ros_gui.rviz@so_arm101_urdf", Some("so_arm101_urdf"))]
     );
 
     let mut app = loaded();
@@ -635,7 +712,7 @@ fn after(backend: &str, robot: &str) -> App {
 #[test]
 fn the_last_robot_starts_once_with_lucy_tui() {
     let mut app = after("lucy.emulator@", "inmoov_urdf");
-    let expected = start("lucy.emulator@inmoov_urdf", Some("inmoov_urdf"));
+    let expected = start("lucy.emulator@", Some("inmoov_urdf"));
     assert!(app.update(Input::Modules(listing())).contains(&expected));
     app.launch.forget_requests();
     assert!(!app.update(Input::Modules(listing())).contains(&expected));
@@ -663,10 +740,7 @@ fn the_real_robot_never_starts_by_itself() {
     );
     assert_eq!(
         choose(&mut app, "lucy.hardware@"),
-        [start(
-            "lucy.hardware@so_arm101_urdf",
-            Some("so_arm101_urdf")
-        )]
+        [start("lucy.hardware@", Some("so_arm101_urdf"))]
     );
 }
 
@@ -737,7 +811,7 @@ fn instances_reply_is_kept_for_the_launch_tab() {
     let mut app = loaded();
     let instances = vec![InstanceInfo {
         instance: "inmoov_urdf".into(),
-        arg: Some("inmoov_urdf".into()),
+        args: vec!["inmoov_urdf".into()],
         ports: vec![],
     }];
     app.update(Input::Instances(instances.clone()));
@@ -789,7 +863,7 @@ fn start_on_a_plain_unit_sends_start() {
         press(&mut app, Key::Char('s')),
         [Command::Start {
             unit: "core.api".into(),
-            arg: None
+            args: vec![]
         }]
     );
 }
@@ -804,8 +878,8 @@ fn start_on_a_template_asks_which_robot_independently_of_the_launch_tab() {
     assert_eq!(
         press(&mut app, Key::Enter),
         [Command::Start {
-            unit: "core.rsp@so_arm101_urdf".into(),
-            arg: Some("so_arm101_urdf".into()),
+            unit: "core.rsp@".into(),
+            args: vec!["so_arm101_urdf".into()],
         }]
     );
     assert!(app.picker.is_none());

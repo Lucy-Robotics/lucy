@@ -115,7 +115,7 @@ fn fit(text: &str, room: usize) -> String {
 
 #[cfg(test)]
 mod tests {
-    use lucyd_proto::{ActiveState, InstanceInfo, ModuleInfo, UnitKind, UnitSummary};
+    use lucyd_proto::{ActiveState, ArgInfo, InstanceInfo, ModuleInfo, UnitKind, UnitSummary};
     use ratatui::backend::TestBackend;
     use ratatui::Terminal;
 
@@ -141,7 +141,15 @@ mod tests {
             description: Some("Robot on the emulator backend".into()),
             unavailable: None,
             tags: vec!["robot".into()],
-            arg_module_type: template.then(|| "robot".into()),
+            args: if template {
+                vec![ArgInfo {
+                    name: "robot".into(),
+                    module_type: Some("robot".into()),
+                    ..ArgInfo::default()
+                }]
+            } else {
+                vec![]
+            },
         };
         let mut app = App::default();
         app.update(Input::Modules(vec![
@@ -163,7 +171,7 @@ mod tests {
         ]));
         app.update(Input::Instances(vec![InstanceInfo {
             instance: "so_arm101_urdf".into(),
-            arg: Some("so_arm101_urdf".into()),
+            args: vec!["so_arm101_urdf".into()],
             ports: vec![],
         }]));
         app

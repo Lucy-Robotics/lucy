@@ -52,7 +52,7 @@ const modules: ModuleInfo[] = [
 const instances: InstanceInfo[] = [
     {
         instance: 'arm',
-        arg: 'so_arm101_urdf',
+        args: ['so_arm101_urdf'],
         ports: [
             { unit: 'core.zenohd@arm', port: 21000 },
             { unit: 'core.api@arm', port: 21001 },
@@ -66,8 +66,8 @@ const lucyModule: ModuleInfo = {
     module_type: 'core',
     path: 'modules/lucy',
     units: [
-        { name: 'lucy.simulation@', module: 'lucy', kind: 'target', state: 'inactive', template: true, tags: ['robot'], arg_module_type: 'robot' },
-        { name: 'lucy.emulator@', module: 'lucy', kind: 'target', state: 'inactive', template: true, tags: ['robot'], arg_module_type: 'robot' },
+        { name: 'lucy.simulation@', module: 'lucy', kind: 'target', state: 'inactive', template: true, tags: ['robot'], args: [{ name: 'robot', module_type: 'robot' }] },
+        { name: 'lucy.emulator@', module: 'lucy', kind: 'target', state: 'inactive', template: true, tags: ['robot'], args: [{ name: 'robot', module_type: 'robot' }] },
         {
             name: 'lucy.hardware@',
             module: 'lucy',
@@ -75,7 +75,7 @@ const lucyModule: ModuleInfo = {
             state: 'inactive',
             template: true,
             tags: ['robot'],
-            arg_module_type: 'robot',
+            args: [{ name: 'robot', module_type: 'robot' }],
             unavailable: 'needs module `hardware`',
         },
         { name: 'lucy.viewer@', module: 'lucy', kind: 'target', state: 'inactive', template: true, tags: ['robot'] },
@@ -164,7 +164,7 @@ test('startRobot sends start with unit and arg', async () => {
     const { client, sent } = fakeClient([{ kind: 'done' }]);
     await startRobot(client, 'emulator.robot@', 'arm', 'so_arm101_urdf');
     assert.deepEqual(sent, [
-        { cmd: 'start', unit: 'emulator.robot@arm', arg: 'so_arm101_urdf' },
+        { cmd: 'start', unit: 'emulator.robot@arm', args: ['so_arm101_urdf'] },
     ]);
 });
 
