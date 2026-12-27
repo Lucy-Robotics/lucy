@@ -64,6 +64,30 @@ def test_activate_keeps_flashed_fields(tmp_path: Path):
     assert store.get_flashed_at() == flashed_at
 
 
+def test_clearing_the_flash_marker_keeps_the_other_fields_after_reopening(
+    tmp_path: Path,
+):
+    store = ConfigStore(tmp_path / "hardware")
+    store.write_named_yaml("a", "version: 1\n")
+    store.activate("a")
+    before = store.read_active_meta()
+    store.record_flashed_preset("a")
+    store.clear_flashed_preset()
+
+    reopened = ConfigStore(tmp_path / "hardware")
+    assert reopened.read_active_meta() == before
+    assert (reopened.get_flashed_name(), reopened.get_flashed_at()) == ("", "")
+    assert "version: 1" in reopened.read_active_yaml()
+
+
+def test_clearing_the_flash_marker_without_an_active_preset_writes_nothing(
+    tmp_path: Path,
+):
+    store = ConfigStore(tmp_path / "hardware")
+    store.clear_flashed_preset()
+    assert not store.active_yaml.exists()
+
+
 def test_activating_a_calibrated_preset_binds_its_adapter(tmp_path: Path):
     store = ConfigStore(tmp_path / "hardware")
     store.write_named_yaml("a", "calibration:\n  adapter_serial: ABC\n")

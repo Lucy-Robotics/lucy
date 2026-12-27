@@ -29,7 +29,7 @@ def render_outputs(
     with tempfile.TemporaryDirectory(prefix="lucy_config_pipeline_") as tmp:
         out_dir = Path(tmp)
 
-        # ros2_control + controllers are always regenerated, regardless of
+        # ros2_control + controllers are always rendered here, regardless of
         # simulation_only / build_only / dry_run
         progress(
             phase="generate",
@@ -64,7 +64,7 @@ def render_outputs(
                     format_error_lines(problems),
                 )
 
-        if not request.dry_run:
+        if request.reloads:
             progress(
                 phase="generate",
                 progress=0.5,

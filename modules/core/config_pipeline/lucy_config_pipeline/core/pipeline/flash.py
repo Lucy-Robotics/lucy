@@ -9,7 +9,11 @@ import subprocess
 import threading
 import time
 
+from .flash_report import flash_failure
+from .flash_report import FlashNotConfirmed
+from .request import PipelineCancelled
 from .selection import board_build_plan
+from .selection import boards_with_serial
 from .selection import is_mega_board
 from .selection import mega_artifact_dir
 from .selection import resolve_firmware_paths
@@ -29,6 +33,10 @@ def run_flash_phase(
     feedback: Callable[..., None],
     log_error: Callable[[str], None],
     locks: ExitStack | None = None,
+    before_write: Callable[[], None] = lambda: None,
+    on_confirmed: Callable[[str], None] = lambda _board: None,
+    on_failed: Callable[[str, Exception], None] = lambda _board, _exc: None,
+    cancelled: Callable[[], bool] = lambda: False,
 ) -> tuple[list[str], list[str]]:
     """
     Flash built UF2 images with picotool.
@@ -49,125 +57,70 @@ def run_flash_phase(
     if needs_uf2 and not paths.build_dir.is_dir():
         raise FileNotFoundError(paths.build_dir)
     total = max(len(flashable), 1)
+    with_serial = boards_with_serial(data, selected_boards)
 
     failed: list[str] = []
     flashed: list[str] = []
 
     for step_i, (board, target) in enumerate(flashable):
-        row = step_i / total
-        boards_entry = data.get("boards", {}).get(board, {})
-        raw_serial = boards_entry.get("serial_id")
-        serial = str(raw_serial).strip() if raw_serial is not None else ""
-        if not serial:
+
+        def report(fraction: float, detail: str, *, row=step_i, board=board) -> None:
             feedback(
                 phase="flash",
-                progress=min(1.0, row + 0.99 / total),
-                detail=f"skip flash for {board}: no serial_id",
+                progress=min(1.0, (row + fraction) / total),
+                detail=detail,
                 board=board,
             )
-            continue
 
-        if is_mega_board(boards_entry):
-            try:
-                _flash_mega(
-                    board, serial, paths, picotool_timeout_seconds, feedback, row, locks
-                )
-                flashed.append(board)
-                feedback(
-                    phase="flash",
-                    progress=min(1.0, row + 0.95 / total),
-                    detail=f"flash completed for {board}",
-                    board=board,
-                )
-            except Exception as exc:
-                failed.append(board)
-                log_error(f"Flash failed for {board}: {exc}")
-                feedback(
-                    phase="flash",
-                    progress=min(1.0, row + 0.9 / total),
-                    detail=f"flash failed for {board}: {exc}",
-                    board=board,
-                )
+        if board not in with_serial:
+            report(0.99, f"skip flash for {board}: no serial_id")
             continue
+        if cancelled():
+            raise PipelineCancelled(f"before flashing {board}", [])
 
-        uf2 = paths.build_dir / f"{target}.uf2"
-        if not uf2.is_file():
-            msg = f"missing UF2 for flash: {uf2}"
-            log_error(f"Flash failed for {board}: {msg}")
-            failed.append(board)
-            feedback(
-                phase="flash",
-                progress=min(1.0, row + 0.5 / total),
-                detail=msg,
-                board=board,
-            )
-            continue
-
+        boards_entry = boards_map[board]
+        serial = str(boards_entry["serial_id"]).strip()
         try:
-            feedback(
-                phase="flash",
-                progress=row + 0.1 / total,
-                detail=f"picotool load {uf2.name}",
-                board=board,
-            )
-            load_progress = min(1.0, row + 0.25 / total)
-            _run_command(
-                phase="flash",
-                board=board,
-                cmd=["sudo", "picotool", "load", str(uf2), "-f", "--ser", serial],
-                cwd=paths.build_dir,
-                timeout_seconds=picotool_timeout_seconds,
-                feedback=feedback,
-                stream_progress=load_progress,
-            )
-            # ``picotool load`` already reboots the board into application mode; a
-            # follow-up ``picotool reboot`` races USB re-enumeration and often
-            # fails (e.g. exit 249) while the device is offline.
-            post_load_delay = float(
-                os.environ.get("LUCY_PIPELINE_FLASH_POST_LOAD_DELAY_SEC", "1")
-            )
-            if post_load_delay > 0:
-                time.sleep(post_load_delay)
-            feedback(
-                phase="flash",
-                progress=min(1.0, row + 0.5 / total),
-                detail=f"waiting up to {usb_wait_seconds}s for USB serial",
-                board=board,
-            )
-            if not _wait_for_usb_serial(serial, usb_wait_seconds):
-                raise TimeoutError(
-                    f"USB serial did not become ready within {usb_wait_seconds}s "
-                    f"(board {board})"
+            if is_mega_board(boards_entry):
+                _flash_mega(
+                    board,
+                    serial,
+                    paths,
+                    picotool_timeout_seconds,
+                    feedback,
+                    step_i / total,
+                    locks,
+                    before_write,
                 )
-            if wait_uptime is not None and uptime_wait_seconds > 0:
-                topic = _uptime_topic(boards_entry)
-                feedback(
-                    phase="flash",
-                    progress=min(1.0, row + 0.75 / total),
-                    detail=f"waiting for uptime on {topic} (up to {uptime_wait_seconds}s)",
-                    board=board,
+            else:
+                _flash_pico(
+                    board,
+                    serial,
+                    paths.build_dir / f"{target}.uf2",
+                    timeout_seconds=picotool_timeout_seconds,
+                    feedback=feedback,
+                    report=report,
+                    stream_progress=min(1.0, (step_i + 0.25) / total),
+                    before_write=before_write,
                 )
-                if not wait_uptime(topic, float(uptime_wait_seconds)):
-                    raise TimeoutError(
-                        f"no uptime message on {topic!r} within {uptime_wait_seconds}s "
-                        f"(board {board})"
-                    )
-            flashed.append(board)
-            feedback(
-                phase="flash",
-                progress=min(1.0, row + 0.95 / total),
-                detail=f"flash completed for {board}",
-                board=board,
-            )
+                _confirm_pico(
+                    boards_entry,
+                    serial,
+                    usb_wait_seconds=usb_wait_seconds,
+                    uptime_wait_seconds=uptime_wait_seconds,
+                    wait_uptime=wait_uptime,
+                    report=report,
+                )
         except Exception as exc:
             failed.append(board)
-            log_error(f"Flash failed for {board}: {exc}")
-            feedback(
-                phase="flash",
-                progress=min(1.0, row + 0.9 / total),
-                detail=f"flash failed for {board}: {exc}",
-                board=board,
-            )
+            on_failed(board, exc)
+            reason = flash_failure(board, exc)
+            log_error(reason)
+            report(0.9, reason)
+            continue
+        flashed.append(board)
+        on_confirmed(board)
+        report(0.95, f"flash completed for {board}")
 
     feedback(
         phase="flash",
@@ -176,6 +129,68 @@ def run_flash_phase(
         board="",
     )
     return failed, flashed
+
+
+def _flash_pico(
+    board: str,
+    serial: str,
+    uf2: Path,
+    *,
+    timeout_seconds: int,
+    feedback: Callable[..., None],
+    report: Callable[[float, str], None],
+    stream_progress: float,
+    before_write: Callable[[], None],
+) -> None:
+    if not uf2.is_file():
+        raise FileNotFoundError(f"missing UF2 for flash: {uf2}")
+    report(0.1, f"picotool load {uf2.name}")
+    before_write()
+    _run_command(
+        phase="flash",
+        board=board,
+        cmd=["sudo", "picotool", "load", str(uf2), "-f", "--ser", serial],
+        cwd=uf2.parent,
+        timeout_seconds=timeout_seconds,
+        feedback=feedback,
+        stream_progress=stream_progress,
+    )
+
+
+def _confirm_pico(
+    boards_entry: dict,
+    serial: str,
+    *,
+    usb_wait_seconds: int,
+    uptime_wait_seconds: int,
+    wait_uptime: Callable[[str, float], bool] | None,
+    report: Callable[[float, str], None],
+) -> None:
+    try:
+        # ``picotool load`` already reboots the board into application mode; a
+        # follow-up ``picotool reboot`` races USB re-enumeration and often
+        # fails (e.g. exit 249) while the device is offline.
+        post_load_delay = float(
+            os.environ.get("LUCY_PIPELINE_FLASH_POST_LOAD_DELAY_SEC", "1")
+        )
+        if post_load_delay > 0:
+            time.sleep(post_load_delay)
+        report(0.5, f"waiting up to {usb_wait_seconds}s for USB serial")
+        if not _wait_for_usb_serial(serial, usb_wait_seconds):
+            raise TimeoutError(
+                f"USB serial did not become ready within {usb_wait_seconds}s"
+            )
+        if wait_uptime is not None and uptime_wait_seconds > 0:
+            topic = _uptime_topic(boards_entry)
+            report(
+                0.75, f"waiting for uptime on {topic} (up to {uptime_wait_seconds}s)"
+            )
+            if not wait_uptime(topic, float(uptime_wait_seconds)):
+                raise TimeoutError(
+                    f"no uptime message on {topic!r} within {uptime_wait_seconds}s"
+                )
+    except Exception as exc:
+        raise FlashNotConfirmed(f"firmware was sent, but {exc}") from exc
 
 
 def _uptime_topic(boards_entry: dict) -> str:
@@ -202,6 +217,7 @@ def _flash_mega(
     feedback: Callable[..., None],
     progress: float,
     locks: ExitStack | None,
+    before_write: Callable[[], None],
 ) -> None:
     """Flash the board's ELF with avrdude onto the Mega whose USB serial is ``serial``."""
     elf = mega_artifact_dir(paths) / f"{board}.elf"
@@ -216,6 +232,7 @@ def _flash_mega(
     )
     with ExitStack() as own:
         (locks or own).enter_context(mega_flash_lock(serial))
+        before_write()
         _run_command(
             phase="flash",
             board=board,

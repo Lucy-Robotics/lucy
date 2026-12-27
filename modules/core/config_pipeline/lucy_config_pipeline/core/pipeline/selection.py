@@ -87,6 +87,15 @@ def board_build_plan(
     return plan
 
 
+def boards_with_serial(data: dict, selected_boards: set[str] | None) -> list[str]:
+    boards_map = data.get("boards", {}) or {}
+    return [
+        board
+        for board in sorted(selected_boards or boards_map)
+        if str((boards_map.get(board) or {}).get("serial_id") or "").strip()
+    ]
+
+
 def all_selected_serials_empty(data: dict, selected_boards: set[str] | None) -> bool:
     """
     Return True when every board in the flash/build set has an empty ``serial_id``.
@@ -94,17 +103,7 @@ def all_selected_serials_empty(data: dict, selected_boards: set[str] | None) -> 
     Used to skip MCU cmake/cargo build and picotool when nothing can be flashed
     (e.g. so101 host-linux path with ``serial_id: ''``).
     """
-    boards_map = data.get("boards", {}) or {}
-    board_ids = (
-        sorted(selected_boards) if selected_boards else sorted(boards_map.keys())
-    )
-    if not board_ids:
-        return True
-    for board in board_ids:
-        serial = str((boards_map.get(board) or {}).get("serial_id") or "").strip()
-        if serial:
-            return False
-    return True
+    return not boards_with_serial(data, selected_boards)
 
 
 def skip_mcu_reason(data: dict, selected_boards: set[str] | None) -> str:

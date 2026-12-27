@@ -171,6 +171,7 @@ def test_mega_board_is_flashed_with_avrdude_on_its_serial_port(
     lock = Path("/tmp/.lucy_mcu_flashing_TESTMEGA0")
     calls: list[list[str]] = []
     locked: list[bool] = []
+    commands_before_write: list[int] = []
 
     def run(*, cmd, **_k):
         calls.append(cmd)
@@ -204,6 +205,7 @@ def test_mega_board_is_flashed_with_avrdude_on_its_serial_port(
         feedback=lambda **_kwargs: None,
         log_error=lambda _msg: None,
         locks=locks,
+        before_write=lambda: commands_before_write.append(len(calls)),
     )
 
     assert (failed, flashed) == ([], ["mega_left"])
@@ -224,6 +226,7 @@ def test_mega_board_is_flashed_with_avrdude_on_its_serial_port(
         ]
     ]
     assert locked == [True]
+    assert commands_before_write == [0]
     assert lock.exists()
     locks.close()
     assert not lock.exists()
