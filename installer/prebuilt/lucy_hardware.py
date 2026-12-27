@@ -14,7 +14,7 @@ USB_ACCESS = Path(os.environ["LUCY_ROOT"], "modules/backends/hardware/scripts/fi
 
 
 def usb_is_blocked() -> bool:
-    check = subprocess.run([sys.executable, USB_ACCESS, "--check"], capture_output=True, text=True)
+    check = subprocess.run([sys.executable, USB_ACCESS, "--check"], stdout=subprocess.PIPE, text=True)
     if check.returncode != 1 or not check.stdout.strip():
         return False
     print(f"Lucy found your robot on {check.stdout.strip()}, but Linux blocks its USB port.\n"

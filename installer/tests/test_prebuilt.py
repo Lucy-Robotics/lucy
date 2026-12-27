@@ -122,6 +122,8 @@ def test_the_package_holds_the_files_its_units_run(tmp_path):
                     assert (tmp_path / word.removeprefix("%w/")).is_file(), word
     assert (tmp_path / "modules/robots/so_arm101_urdf/config/control.launch.yaml").is_file()
     assert (tmp_path / "modules/backends/hardware/udev/99-lucy-usb-serial.rules").is_file()
+    usb_access = tmp_path / "modules/backends/hardware/scripts/firmware_usb_access.py"
+    subprocess.run([sys.executable, "-c", f"import runpy; runpy.run_path({str(usb_access)!r})"], check=True)
 
 
 @pytest.mark.parametrize("found, code, blocked", [("/dev/ttyACM0", 1, True), ("", 0, False), ("", 1, False)])

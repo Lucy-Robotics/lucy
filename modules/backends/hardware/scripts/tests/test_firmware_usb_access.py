@@ -110,14 +110,13 @@ def test_ensure_usb_access_skips_sudo_when_rules_installed(monkeypatch, tmp_path
 
 
 def test_without_a_terminal_sudo_runs_only_when_allowed(monkeypatch, capsys):
-    for name in ("LUCY_YES", "CI", "LUCY_SKIP_USB_ACCESS"):
+    for name in ("LUCY_YES", "CI", "LUCY_SKIP_USB_ACCESS", "ANDROID_ROOT"):
         monkeypatch.delenv(name, raising=False)
     ran = []
     monkeypatch.setattr(usb, "_run", lambda cmd, **_: ran.append(cmd) or subprocess.CompletedProcess(cmd, 0, "", ""))
     monkeypatch.setattr(usb.platform, "system", lambda: "Linux")
     monkeypatch.setattr(usb.os, "geteuid", lambda: 1000, raising=False)
     monkeypatch.setattr(usb.shutil, "which", lambda name: f"/usr/bin/{name}")
-    monkeypatch.setattr(usb, "is_android", lambda: False)
     monkeypatch.setattr(usb, "udev_rules_installed", lambda: False)
     monkeypatch.setattr(usb, "matching_tty_nodes", lambda: [])
     usb.ensure_usb_access(allow_prompt=False)
