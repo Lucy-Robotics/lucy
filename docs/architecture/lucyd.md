@@ -52,8 +52,8 @@ A unit is named `<module>.<name>`, for example `core.rsp@`.
 | `env`, `cwd` | Environment added to lucyd's own, working directory (default `%m`); a unit of a robot already gets its zenoh router, `LUCY_INSTANCE` and `LUCY_ARG1`, `LUCY_ARG2`, ... |
 | `args`, `instance` | Templates only, the arguments of the instance and which of them name it, see [Arguments](#arguments) |
 | `restart`, `restart_sec` | `no`, `on-failure` or `always`; delay in seconds (default 1) |
-| `relaunch` | `false` on a template: after a lucyd crash the instance's leftovers are killed but it is not started again (default `true`; `hardware.robot@` and `hardware.stack@` set it, a robot may move) |
-| `resources` | `tcp_ports = 1` allocates one port per unit and instance (`%p`; more than 1 is refused), `exclusive = [...]` values two instances may not share |
+| `relaunch` | `false` on a template: after a lucyd crash the instance's leftovers are killed but it is not started again (default `true`). Starting such a unit, directly or as a dependency, bans the relaunch until the whole instance is stopped, even if that unit stops first. `hardware.robot@`, `hardware.stack@`, `hardware.control@`, `lucy.hardware@` and the `robot@` of each robot set it: a robot may move |
+| `resources` | `tcp_ports = 1` allocates one port per unit and instance (`%p`; more than 1 is refused), kept until the whole instance is stopped; `exclusive = [...]` values two instances may not share |
 | `stop_timeout` | Seconds between the terminate signal and the kill (default 10) |
 | `ready` | `{ tcp = <port> }` or `{ exec = [...] }`, plus `timeout` (default 30 s): the service stays `activating` until the probe passes |
 | `description` | Shown by the clients |
@@ -207,6 +207,10 @@ On Unix every service runs in its own process group: stop sends `SIGTERM` to the
 A bare program name such as `yarn` is looked up with `PATHEXT` there, so `yarn.cmd` runs.
 Output goes to `.lucy/run/logs/<unit>.log`; `get` returns the last lines.
 
+A shutdown has a deadline, the longest `stop_timeout` of the loaded units plus 5 s. Past it, lucyd
+logs the units still up, stops them whatever their ordering (a cycle would otherwise wait forever)
+and kills the remaining processes.
+
 ## Protocol
 
 One JSON object per message. A request carries an `id`, echoed by its response.
@@ -239,6 +243,16 @@ Events only carry changes: a client subscribes, then lists.
 The daemon writes its TCP address to `.lucy/run/lucyd.addr` and its WebSocket address to
 `.lucy/run/lucyd.ws` (both removed on stop), where clients look for them,
 and refuses to start when another lucyd answers on the TCP address.
+
+Only one lucyd runs per workspace: it holds a system lock on `.lucy/run/lucyd.lock` until it exits,
+and a second one refuses to start, even when the first no longer answers. The system releases the
+lock when lucyd dies, so the file stays there and never needs to be deleted. On a disk without file
+locks, lucyd logs a warning and starts without this protection.
+
+lucyd records the running instances in `.lucy/run/instances.json`, which it reads after a crash. When
+that file is not valid, lucyd renames it to `instances.json.invalid` (replacing an older one), logs an
+error and relaunches nothing: units of the previous lucyd may still be running. When it cannot read or
+rename the file, it refuses to start. When it cannot write it, it logs the first failure of a series.
 
 ### WebSocket listener
 

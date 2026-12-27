@@ -611,8 +611,9 @@ jobs:
       pull-requests: write
     steps:
       # Once per pull request, the free plan has few reviews. Comment the same line to get another one.
+      # CodeRabbit ignores the comments of the workflow's own token.
       - env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.PULL_REQUEST_TOKEN }}
           COMMENTS: repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments
           ASK: "@coderabbitai review"
         run: |

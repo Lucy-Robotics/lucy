@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
 use futures_util::stream::{SplitSink, SplitStream};
@@ -21,7 +21,7 @@ use tokio_tungstenite::WebSocketStream;
 
 pub const TEST_UNIT: &str = env!("CARGO_BIN_EXE_lucyd-test-unit");
 const LUCYD: &str = env!("CARGO_BIN_EXE_lucyd");
-const PATIENCE: Duration = Duration::from_secs(15);
+pub const PATIENCE: Duration = Duration::from_secs(15);
 
 pub struct Workspace {
     pub dir: TempDir,
@@ -103,8 +103,17 @@ impl Daemon {
     }
 
     pub fn spawn_with(workspace: &Workspace, run_args: &[&str]) -> Headless {
+        Daemon::launch(workspace, run_args, Stdio::inherit())
+    }
+
+    pub fn spawn_with_stderr(workspace: &Workspace, stderr: impl Into<Stdio>) -> Headless {
+        Daemon::launch(workspace, &[], stderr)
+    }
+
+    fn launch(workspace: &Workspace, run_args: &[&str], stderr: impl Into<Stdio>) -> Headless {
         Headless(Some(
             Command::new(LUCYD)
+                .stderr(stderr)
                 .arg("--workspace")
                 .arg(workspace.path())
                 .args([
@@ -122,14 +131,13 @@ impl Daemon {
     }
 
     pub async fn attach(mut headless: Headless, workspace: &Workspace) -> Daemon {
-        let process = headless.0.take().unwrap();
         let address = wait_for_address_file(&address_file(workspace.path())).await;
         let ws_address = wait_for_address_file(&ws_address_file(workspace.path())).await;
         let (client, events) = Client::connect(address).await.unwrap();
         client.hello().await.unwrap();
         client.request(Request::Subscribe).await.unwrap();
         Daemon {
-            process,
+            process: headless.0.take().unwrap(),
             client,
             ws_address,
             events,
@@ -248,14 +256,21 @@ impl Daemon {
 
 impl Drop for Daemon {
     fn drop(&mut self) {
-        terminate(&self.process);
-        let deadline = Instant::now() + PATIENCE;
-        while matches!(self.process.try_wait(), Ok(None)) && Instant::now() < deadline {
-            std::thread::sleep(Duration::from_millis(50));
-        }
-        let _ = self.process.kill();
-        let _ = self.process.wait();
+        stop(&mut self.process);
     }
+}
+
+fn stop(process: &mut Child) {
+    if !matches!(process.try_wait(), Ok(None)) {
+        return;
+    }
+    terminate(process);
+    let deadline = Instant::now() + PATIENCE;
+    while matches!(process.try_wait(), Ok(None)) && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let _ = process.kill();
+    let _ = process.wait();
 }
 
 #[cfg(unix)]
@@ -270,10 +285,27 @@ fn terminate(_process: &Child) {}
 
 pub struct Headless(Option<Child>);
 
+impl Headless {
+    pub fn exit_status(&mut self) -> Option<ExitStatus> {
+        self.0.as_mut().unwrap().try_wait().unwrap()
+    }
+
+    pub async fn wait_exit(&mut self, still_running: &str) -> ExitStatus {
+        let deadline = Instant::now() + PATIENCE;
+        loop {
+            if let Some(status) = self.exit_status() {
+                return status;
+            }
+            assert!(Instant::now() < deadline, "{still_running}");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    }
+}
+
 impl Drop for Headless {
     fn drop(&mut self) {
-        if let Some(process) = &self.0 {
-            terminate(process);
+        if let Some(process) = &mut self.0 {
+            stop(process);
         }
     }
 }

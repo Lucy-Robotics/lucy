@@ -23,4 +23,5 @@ pub mod timer;
 pub mod transport;
 pub mod unit;
 mod wanted_by;
+mod workspace_lock;
 pub mod ws;

@@ -33,6 +33,7 @@ pub struct InstanceEntry {
     /// unit key (`module.unit@instance`) → allocated tcp port (`%p` of that unit).
     pub port_of: BTreeMap<String, u16>,
     pub exclusive: Vec<String>,
+    pub no_relaunch: bool,
 }
 
 impl InstanceEntry {
@@ -99,9 +100,10 @@ pub struct Engine {
     /// State changes held until the snapshot has them: a crash relaunches what was announced.
     unsent: Vec<Event>,
     shutdown_waiters: Vec<ReplySender>,
+    snapshot_failing: bool,
 }
 
-pub fn spawn(registry: Registry) -> (EngineHandle, JoinHandle<()>) {
+pub fn spawn(registry: Registry) -> anyhow::Result<(EngineHandle, JoinHandle<()>)> {
     let (inputs, receiver) = mpsc::unbounded_channel();
     let (events, _) = broadcast::channel(EVENT_BACKLOG);
     let mut engine = Engine {
@@ -115,12 +117,13 @@ pub fn spawn(registry: Registry) -> (EngineHandle, JoinHandle<()>) {
         events: events.clone(),
         unsent: Vec::new(),
         shutdown_waiters: Vec::new(),
+        snapshot_failing: false,
     };
     engine.load_plain_units();
-    engine.restore_snapshot();
+    engine.restore_snapshot()?;
     engine.phase = DaemonPhase::Running;
     let task = tokio::spawn(engine.run(receiver));
-    (EngineHandle { inputs, events }, task)
+    Ok((EngineHandle { inputs, events }, task))
 }
 
 impl Engine {
@@ -171,6 +174,16 @@ impl Engine {
                 }
             }
             Input::ShutdownDeadline => {
+                let up: Vec<String> = self
+                    .units
+                    .iter()
+                    .filter(|(_, unit)| !unit.state.is_down())
+                    .map(|(name, _)| name.clone())
+                    .collect();
+                tracing::warn!("shutdown deadline reached, still up: {}", up.join(", "));
+                for name in up {
+                    self.deliver(&name, fsm::Event::Stop { failure: None });
+                }
                 for unit in self.units.values() {
                     if let Some(process) = &unit.process {
                         process.kill();

@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
 /// One unit of an instance, as recorded in the runtime snapshot.
@@ -56,17 +57,41 @@ pub fn write(runtime: &Path, instances: &[InstanceSnapshot]) -> std::io::Result<
     fs::rename(tmp, snapshot_file(runtime))
 }
 
-pub fn read(runtime: &Path) -> Vec<InstanceSnapshot> {
-    let mut instances: Vec<InstanceSnapshot> = fs::read_to_string(snapshot_file(runtime))
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default();
+pub fn read(runtime: &Path) -> Result<Vec<InstanceSnapshot>> {
+    let path = snapshot_file(runtime);
+    let content = match fs::read(&path) {
+        Ok(content) => content,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(error).with_context(|| format!("cannot read {}", path.display())),
+    };
+    let mut instances: Vec<InstanceSnapshot> = match serde_json::from_slice(&content) {
+        Ok(instances) => instances,
+        Err(error) => {
+            set_aside(&path, &error)?;
+            return Ok(Vec::new());
+        }
+    };
     for instance in &mut instances {
         if instance.args.is_empty() {
             instance.args.extend(instance.arg.take());
         }
     }
-    instances
+    Ok(instances)
+}
+
+fn set_aside(path: &Path, error: &serde_json::Error) -> Result<()> {
+    let kept = path.with_extension("json.invalid");
+    fs::rename(path, &kept).with_context(|| {
+        format!(
+            "cannot set the invalid snapshot {} aside ({error})",
+            path.display()
+        )
+    })?;
+    tracing::error!(
+        "invalid snapshot kept as {}: {error}; nothing is relaunched, units of the previous lucyd may still run",
+        kept.display()
+    );
+    Ok(())
 }
 
 /// A clean shutdown leaves nothing to restore.
