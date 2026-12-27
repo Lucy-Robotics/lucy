@@ -28,7 +28,9 @@ def is_candidate(pull: dict, head_sha: str, allowed: set[str]) -> bool:
 def stop_reason(commit_authors: list[str], failed: set[str], failed_on_dev: set[str]) -> str | None:
     if tries_in_a_row(commit_authors) >= MAX_TRIES:
         return f"The CI fix agent stops here: CI still fails after {MAX_TRIES} tries. A person should take over."
-    if failed and failed <= failed_on_dev:
+    if not failed:
+        return "The CI fix agent did nothing: no job failed, one was cancelled or timed out. Run it again."
+    if failed <= failed_on_dev:
         return f"The CI fix agent did nothing: dev fails the same jobs ({', '.join(sorted(failed))})."
     return None
 
