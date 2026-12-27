@@ -12,20 +12,29 @@ const ENCODING_OF_TAG: Record<number, string> = { 1: 'glb', 2: 'zlib', 3: 'utf8'
 
 async function* readFrames(body: ReadableStream<Uint8Array>): AsyncGenerator<{ tag: number; bytes: Uint8Array }> {
     const reader = body.getReader();
-    let pending = new Uint8Array(0);
-    for (;;) {
-        const { done, value } = await reader.read();
-        if (done) return;
-        const joined = new Uint8Array(pending.length + value.length);
-        joined.set(pending);
-        joined.set(value, pending.length);
-        pending = joined;
-        while (pending.length >= HEADER_BYTES) {
-            const end = HEADER_BYTES + new DataView(pending.buffer, pending.byteOffset).getUint32(1, true);
-            if (pending.length < end) break;
-            yield { tag: pending[0], bytes: pending.slice(HEADER_BYTES, end) };
-            pending = pending.subarray(end);
+    let chunk = new Uint8Array(0);
+    const take = async (size: number) => {
+        const bytes = new Uint8Array(size);
+        let filled = 0;
+        while (filled < size) {
+            if (chunk.length === 0) {
+                const { done, value } = await reader.read();
+                if (done) return null;
+                chunk = value;
+                continue;
+            }
+            const part = chunk.subarray(0, size - filled);
+            bytes.set(part, filled);
+            filled += part.length;
+            chunk = chunk.subarray(part.length);
         }
+        return bytes;
+    };
+    for (;;) {
+        const header = await take(HEADER_BYTES);
+        const bytes = header && await take(new DataView(header.buffer).getUint32(1, true));
+        if (!bytes) return;
+        yield { tag: header[0], bytes };
     }
 }
 

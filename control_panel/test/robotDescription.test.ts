@@ -5,7 +5,7 @@
 
 import './react-harness.ts';
 import assert from 'node:assert/strict';
-import { afterEach, beforeEach, test } from 'node:test';
+import { afterEach, beforeEach, mock, test } from 'node:test';
 import { RobotStream } from '../src/Services/api/robotStream.ts';
 import { RobotDescriptionHandler } from '../src/Services/ros/handlers/RobotDescription.handler.ts';
 import { RosService } from '../src/Services/ros/ros.service.ts';
@@ -13,11 +13,13 @@ import { RosService } from '../src/Services/ros/ros.service.ts';
 class FakeSocket {
     static OPEN = 1;
     static last: FakeSocket;
+    static opened = 0;
     readyState = FakeSocket.OPEN;
     onmessage: ((event: { data: unknown }) => void) | null = null;
     onclose: (() => void) | null = null;
     constructor() {
         FakeSocket.last = this;
+        FakeSocket.opened++;
     }
     close() {
         this.onclose?.();
@@ -40,6 +42,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    mock.timers.reset();
+    ros.setConnectionStatus('disconnected');
     RobotDescriptionHandler.cleanup();
     RobotStream.cleanup();
 });
@@ -65,4 +69,40 @@ test('a ROS reconnection brings the description back while the stream stays open
     ros.setConnectionStatus('connected');
     await settle();
     assert.equal(handler.urdf, urdf);
+});
+
+test('a stream lost while ROS stays connected is reopened and brings the next description', async () => {
+    const handler = RobotDescriptionHandler.getInstance();
+    ros.setConnectionStatus('connected');
+    await settle();
+    mock.timers.enable({ apis: ['setTimeout'] });
+    const opened = FakeSocket.opened;
+    urdf = '<robot name="b"/>';
+    FakeSocket.last.close();
+    assert.equal(handler.urdf, '<robot name="a"/>');
+    mock.timers.tick(2000);
+    assert.equal(FakeSocket.opened, opened + 1);
+    mock.timers.reset();
+    FakeSocket.last.receive({ client_id: 'lucy_api_1' });
+    FakeSocket.last.receive({ description: 'changed' });
+    await settle();
+    assert.equal(handler.urdf, urdf);
+});
+
+test('Retry reopens a lost stream at once', () => {
+    const handler = RobotDescriptionHandler.getInstance();
+    ros.setConnectionStatus('connected');
+    FakeSocket.last.close();
+    const opened = FakeSocket.opened;
+    handler.resubscribe();
+    assert.equal(FakeSocket.opened, opened + 1);
+});
+
+test('a stream lost with ROS is left to the ROS reconnection', () => {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    RobotDescriptionHandler.getInstance();
+    const opened = FakeSocket.opened;
+    FakeSocket.last.close();
+    mock.timers.tick(60000);
+    assert.equal(FakeSocket.opened, opened);
 });

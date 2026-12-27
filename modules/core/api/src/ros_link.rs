@@ -201,6 +201,9 @@ async fn serve_meshes(
 ) {
     stream::poll_fn(move |cx| requests.poll_recv(cx))
         .for_each_concurrent(MESHES_IN_FLIGHT, |request| async {
+            if request.reply.is_closed() {
+                return;
+            }
             let mesh = fetch_mesh(&client, request.path, request.quality).await;
             let _ = request.reply.send(mesh);
         })

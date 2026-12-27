@@ -15,7 +15,11 @@ export function openMeshSource(paths: string[], quality: MeshQuality, signal: Ab
     return (path) => {
         let mesh = asked.get(path);
         if (!mesh) {
-            mesh = Promise.resolve(streamed.get(path)).then((payload) => payload ?? MeshHandler.getMesh(path, quality));
+            mesh = Promise.resolve(streamed.get(path)).then((payload) => {
+                if (payload) return payload;
+                signal.throwIfAborted();
+                return MeshHandler.getMesh(path, quality);
+            });
             asked.set(path, mesh);
         }
         return mesh;

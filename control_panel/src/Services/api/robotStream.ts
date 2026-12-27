@@ -19,6 +19,7 @@ export class RobotStream {
     private latestPositions = new Map<string, number>();
     private descriptionListeners = new Set<() => void>();
     private descriptionAnnounced = false;
+    private closeListeners = new Set<() => void>();
     private _clientId = '';
     private seq = 0;
 
@@ -51,9 +52,20 @@ export class RobotStream {
             if (this.socket === socket) this.receive(event.data);
         };
         socket.onclose = () => {
-            if (this.socket === socket) this.reset();
+            if (this.socket !== socket) return;
+            this.reset();
+            this.closeListeners.forEach((listener) => listener());
         };
         this.socket = socket;
+    }
+
+    reopen() {
+        if (this.url) this.connect(this.url);
+    }
+
+    onClose(listener: () => void): () => void {
+        this.closeListeners.add(listener);
+        return () => this.closeListeners.delete(listener);
     }
 
     onDescription(listener: () => void): () => void {

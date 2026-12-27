@@ -19,6 +19,7 @@ export class RobotDescriptionHandler {
 
     private unsubscribeStatus: () => void;
     private unsubscribeDescription: () => void;
+    private unsubscribeClose: () => void;
     private latestFetch = 0;
     private listeners: Set<Listener> = new Set();
     private _urdf: string | null = null;
@@ -36,6 +37,9 @@ export class RobotDescriptionHandler {
             }
         });
         this.unsubscribeDescription = RobotStream.getInstance().onDescription(() => this.resubscribe());
+        this.unsubscribeClose = RobotStream.getInstance().onClose(() => {
+            if (RosService.getInstance().isConnected && this.retryTimer === null) this.scheduleRetry();
+        });
     }
 
     static getInstance(): RobotDescriptionHandler {
@@ -66,7 +70,6 @@ export class RobotDescriptionHandler {
     }
 
     private setUrdf(v: string | null) {
-        if (v !== null) this.cancelRetry();
         if (v === this._urdf) return;
         this._urdf = v;
         Diagnostics.record(
@@ -96,6 +99,7 @@ export class RobotDescriptionHandler {
 
     private async fetchUrdf(): Promise<void> {
         const fetchId = ++this.latestFetch;
+        RobotStream.getInstance().reopen();
         const urdf = await fetchRobotDescription();
         if (fetchId !== this.latestFetch) return;
         if (urdf) this.setUrdf(urdf);
@@ -106,6 +110,7 @@ export class RobotDescriptionHandler {
         if (RobotDescriptionHandler._instance) {
             RobotDescriptionHandler._instance.cancelRetry();
             RobotDescriptionHandler._instance.unsubscribeDescription();
+            RobotDescriptionHandler._instance.unsubscribeClose();
             RobotDescriptionHandler._instance.unsubscribeStatus();
             RobotDescriptionHandler._instance = null;
         }
