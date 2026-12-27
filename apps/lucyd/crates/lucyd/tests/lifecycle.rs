@@ -1,7 +1,9 @@
 mod support;
 
+use std::time::Duration;
+
 use lucyd_proto::{ActiveState, Command, Reply};
-use support::{exec, free_port, Daemon, Workspace};
+use support::{exec, free_port, is_alive, start, Daemon, Workspace};
 
 #[tokio::test]
 async fn target_starts_a_oneshot_before_the_services_ordered_after_it() {
@@ -181,4 +183,65 @@ after = ["demo.base"]
             < daemon.first_time("demo.base", ActiveState::Inactive)
     );
     daemon.shutdown().await;
+}
+
+#[tokio::test]
+async fn shutdown_ends_with_targets_ordered_after_each_other() {
+    let workspace = Workspace::with_module(
+        r#"
+[units.left]
+type = "target"
+after = ["demo.right"]
+stop_timeout = 1
+
+[units.right]
+type = "target"
+after = ["demo.left"]
+stop_timeout = 1
+"#,
+    );
+    let mut daemon = Daemon::start(&workspace).await;
+    for unit in ["demo.left", "demo.right"] {
+        daemon.send(start(unit)).await.unwrap();
+        daemon.wait_for(unit, ActiveState::Active).await;
+    }
+    tokio::time::timeout(Duration::from_secs(20), daemon.shutdown())
+        .await
+        .expect("lucyd never finished its shutdown");
+}
+
+#[tokio::test]
+async fn shutdown_kills_services_ordered_after_each_other() {
+    let workspace = Workspace::with_module(&format!(
+        r#"
+[units.left]
+type = "service"
+exec = {stubborn}
+after = ["demo.right"]
+restart = "always"
+stop_timeout = 1
+
+[units.right]
+type = "service"
+exec = {stubborn}
+after = ["demo.left"]
+restart = "always"
+stop_timeout = 1
+"#,
+        stubborn = exec(&["ignore-term"]),
+    ));
+    let mut daemon = Daemon::start(&workspace).await;
+    let mut pids = Vec::new();
+    for unit in ["demo.left", "demo.right"] {
+        daemon.send(start(unit)).await.unwrap();
+        daemon.wait_for(unit, ActiveState::Active).await;
+        daemon.wait_for_log(unit, "ready").await;
+        pids.push(daemon.detail(unit).await.pid.unwrap());
+    }
+    tokio::time::timeout(Duration::from_secs(20), daemon.shutdown())
+        .await
+        .expect("lucyd never finished its shutdown");
+    for pid in pids {
+        assert!(!is_alive(pid), "process {pid} survived the shutdown");
+    }
 }
