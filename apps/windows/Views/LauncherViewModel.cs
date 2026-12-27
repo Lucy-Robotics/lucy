@@ -210,7 +210,7 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
         return true;
     }
 
-    /// <summary>Lucy.py "Update": git pull --ff-only (when it is a clone), then install.py.</summary>
+    /// <summary>Lucy.py "Update": put back the tracked pixi.toml, git pull --ff-only (when it is a clone), then install.py.</summary>
     private async Task<bool> UpdateAsync(string? switchTo)
     {
         if (!await EnsureStoppedForTask(switchTo == null ? "Update" : "Changing the branch")) return false;
@@ -243,6 +243,8 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
         var git = ShellEnv.Which("git");
         if (git != null && CanChangeBranch)
         {
+            var restore = Path.Combine(Workspace.Root, "installer", "local_environment.py");
+            if (File.Exists(restore)) steps.Add(new TaskStep(python.Path!, new[] { restore, "restore" }));
             if (switchTo != null)
                 steps.AddRange(GitBranches.SwitchArgs(Workspace.Root, switchTo).Select(args => new TaskStep(git, args)));
             steps.Add(new TaskStep(git, new[] { "-C", Workspace.Root, "pull", "--ff-only" }));
