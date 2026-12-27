@@ -61,7 +61,7 @@ def generated(tmp_path: Path, monkeypatch):
 
 
 def test_xacro_bare_description_needs_no_generated_files():
-    r = _xacro(_package_root(), "use_gazebo_sim:=false")
+    r = _xacro(_package_root())
     assert r.returncode == 0, r.stderr + r.stdout
     for joint in _JOINTS:
         assert f'name="{joint}"' in r.stdout
@@ -75,23 +75,9 @@ def test_xacro_real_mode(generated):
         f"ros2_control_dir:={files.ros2_control_dir}",
         f"ros2_control_file:={files.ros2_control_xacro.name}",
         f"controller_config:={files.controllers_yaml}",
-        "use_gazebo_sim:=false",
         "use_mock_hardware:=true",
     )
     assert r.returncode == 0, r.stderr + r.stdout
     assert "<ros2_control" in r.stdout
     for joint in _JOINTS:
         assert f'name="{joint}"' in r.stdout
-
-
-def test_xacro_gazebo_mode(generated):
-    root, files = generated
-    r = _xacro(
-        root,
-        f"ros2_control_dir:={files.ros2_control_dir}",
-        f"controller_config:={files.controllers_yaml}",
-        "use_gazebo_sim:=true",
-        "use_mock_hardware:=false",
-    )
-    assert r.returncode == 0, r.stderr + r.stdout
-    assert "gz_ros2_control" in r.stdout or "GazeboSimSystem" in r.stdout

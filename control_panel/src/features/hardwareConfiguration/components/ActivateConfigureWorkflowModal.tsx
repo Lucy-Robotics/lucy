@@ -11,8 +11,7 @@ import {
     ThunderboltOutlined,
     WarningOutlined,
 } from '@ant-design/icons';
-import { Alert, Button, Card, Checkbox, Divider, Progress, Space, Switch, Tag, Tooltip, Typography } from 'antd';
-import type { HardwareConfigDiff } from '../model/hardwareConfigDiff.ts';
+import { Alert, Button, Card, Checkbox, Divider, Progress, Space, Switch, Tooltip, Typography } from 'antd';
 import type { GeneratedFileNames } from '../../../Utils/generatedFiles.ts';
 import { HardwareConfigPresetHeaderTag } from '../../../Components/HardwareConfigPresetTag.tsx';
 import {
@@ -75,16 +74,6 @@ export interface ActivateConfigureWorkflowModalProps {
     workflowOverallPercent: number;
     /** True once the most recent run finished successfully (and no new run started). */
     workflowLastRunSucceeded: boolean;
-    /**
-     * Structural diff between the active doc captured before the run and the
-     * target preset. `null` when not enough info to compute (e.g. server fetch failed).
-     */
-    workflowLastRunDiff: HardwareConfigDiff | null;
-    /**
-     * `true` if Gazebo is part of the active launch graph (latched signal
-     * from `lucy_control_supervisor`). `false` if known not to be. `null` if unknown.
-     */
-    gazeboRunning: boolean | null;
     canRun: boolean;
     /** Human-readable reason when RUN is disabled (empty when canRun). */
     runBlockedReason?: string;
@@ -125,8 +114,6 @@ export function ActivateConfigureWorkflowModal(props: ActivateConfigureWorkflowM
         workflowSteps,
         workflowOverallPercent,
         workflowLastRunSucceeded,
-        workflowLastRunDiff,
-        gazeboRunning,
         canRun,
         runBlockedReason = '',
         pendingEnableConfirm = null,
@@ -138,13 +125,6 @@ export function ActivateConfigureWorkflowModal(props: ActivateConfigureWorkflowM
 
     const awaitingEnableConfirm = Boolean(pendingEnableConfirm && pendingEnableConfirm.length > 0);
     const busy = workflowRunning || runPreparing;
-
-    // A pipeline run always rebuilds the model the running Gazebo loaded, so if
-    // Gazebo is up after a successful run it must be restarted regardless of diff.
-    const showGazeboRestartPrompt =
-        !workflowRunning &&
-        workflowLastRunSucceeded &&
-        gazeboRunning === true;
 
     return (
         <MovableModal
@@ -408,92 +388,7 @@ export function ActivateConfigureWorkflowModal(props: ActivateConfigureWorkflowM
                             ))}
                     </div>
                 </div>
-
-                {showGazeboRestartPrompt ? (
-                    <Alert
-                        type="warning"
-                        showIcon
-                        icon={<WarningOutlined />}
-                        message="SIMULATOR RESTART REQUIRED"
-                        description={
-                            <GazeboRestartDiffBody diff={workflowLastRunDiff} />
-                        }
-                    />
-                ) : null}
             </Space>
         </MovableModal>
-    );
-}
-
-function GazeboRestartDiffBody({ diff }: { diff: HardwareConfigDiff | null }) {
-    const noun = (n: number, s: string) => `${n} ${s}${n === 1 ? '' : 's'}`;
-    return (
-        <Space direction="vertical" size={6} style={{ width: '100%' }}>
-            <div style={{ fontSize: 12 }}>
-                <Text strong>In Lucy TUI:</Text>
-                <ol style={{ margin: '6px 0 0', paddingLeft: 18 }}>
-                    <li>Press "x" to exit</li>
-                    <li>Press "y" to confirm</li>
-                    <li>Restart the stack with the simulator</li>
-                </ol>
-            </div>
-            {diff ? (
-                <>
-                    <Divider style={{ margin: '6px 0' }} />
-                    <Space size={6} wrap>
-                        {diff.boardsAdded.length > 0 ? (
-                            <Tag color="green">+{noun(diff.boardsAdded.length, 'board')}</Tag>
-                        ) : null}
-                        {diff.boardsRemoved.length > 0 ? (
-                            <Tag color="red">-{noun(diff.boardsRemoved.length, 'board')}</Tag>
-                        ) : null}
-                        {diff.actuatorsAdded.length > 0 ? (
-                            <Tag color="green">+{noun(diff.actuatorsAdded.length, 'actuator')}</Tag>
-                        ) : null}
-                        {diff.actuatorsRemoved.length > 0 ? (
-                            <Tag color="red">-{noun(diff.actuatorsRemoved.length, 'actuator')}</Tag>
-                        ) : null}
-                        {diff.actuatorsModified.length > 0 ? (
-                            <Tag color="orange">
-                                ~{noun(diff.actuatorsModified.length, 'actuator')} modified
-                            </Tag>
-                        ) : null}
-                    </Space>
-                    <div style={{ maxHeight: 180, overflow: 'auto', fontSize: 11, lineHeight: 1.4 }}>
-                        {diff.boardsAdded.map((b) => (
-                            <div key={`b+${b}`}>
-                                <Text type="success">+ board {b}</Text>
-                            </div>
-                        ))}
-                        {diff.boardsRemoved.map((b) => (
-                            <div key={`b-${b}`}>
-                                <Text type="danger">− board {b}</Text>
-                            </div>
-                        ))}
-                        {diff.actuatorsAdded.map((a) => (
-                            <div key={`a+${a.actuatorId}`}>
-                                <Text type="success">+ actuator {a.label}</Text>
-                            </div>
-                        ))}
-                        {diff.actuatorsRemoved.map((a) => (
-                            <div key={`a-${a.actuatorId}`}>
-                                <Text type="danger">− actuator {a.label}</Text>
-                            </div>
-                        ))}
-                        {diff.actuatorsModified.map((a) => (
-                            <div key={`a~${a.actuatorId}`}>
-                                <Text type="warning">~ actuator {a.label}</Text>
-                                <span style={{ color: 'var(--color-text-secondary)' }}>
-                                    {' '}
-                                    {a.changes
-                                        .map((c) => `${c.field}: ${String(c.before ?? '∅')} → ${String(c.after ?? '∅')}`)
-                                        .join(', ')}
-                                </span>
-                            </div>
-                        ))}
-                    </div>
-                </>
-            ) : null}
-        </Space>
     );
 }

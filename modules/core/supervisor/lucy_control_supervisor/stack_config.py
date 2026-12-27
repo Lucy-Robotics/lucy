@@ -13,9 +13,7 @@ class _StackConfig:
     urdf_path: Path
     base_path: Path
     controllers_yaml: Path
-    use_gazebo_sim: bool
     use_mock_hardware: bool
-    gazebo_only: bool
     ros2_control_file: str
     config_dir: Path | None = None
     generated_xacro_args: tuple[str, ...] = ()

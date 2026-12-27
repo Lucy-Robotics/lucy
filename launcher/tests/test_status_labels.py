@@ -29,10 +29,10 @@ class _Screen:
 
 
 @pytest.fixture
-def state(isolated_state, monkeypatch):
+def state(two_backends, monkeypatch):
     for module in (tui, domain_field, links, sections):
         monkeypatch.setattr(module, "curses", _Curses())
-    return isolated_state
+    return two_backends
 
 
 def _statuses(monkeypatch, **by_id):
@@ -79,11 +79,11 @@ def test_a_crashed_non_core_row_still_shows_crashed(state, monkeypatch):
 
 
 def test_a_backend_core_is_not_running_on_shows_no_status(state, monkeypatch):
-    _statuses(monkeypatch, core="running", gazebo="running")
+    _statuses(monkeypatch, core="running", physics="running")
     state.toggle("emulator")
-    state.get_by_id("gazebo").is_running = True
+    state.get_by_id("physics").is_running = True
     assert _text(_row(state, "emulator")) == "  [x] Emulator"
-    assert _text(_row(state, "gazebo")) == "  [ ] Gazebo [RUNNING]"
+    assert _text(_row(state, "physics")) == "  [ ] Physics [RUNNING]"
 
 
 def test_the_stopped_backend_shows_stopping_until_core_is_down(state, monkeypatch):
@@ -92,4 +92,4 @@ def test_the_stopped_backend_shows_stopping_until_core_is_down(state, monkeypatc
     state.toggle("emulator")
     assert not state.get_by_id("core").selected
     assert _text(_row(state, "emulator")) == "  [ ] Emulator [STOPPING]"
-    assert _text(_row(state, "gazebo")) == "  [ ] Gazebo"
+    assert _text(_row(state, "physics")) == "  [ ] Physics"

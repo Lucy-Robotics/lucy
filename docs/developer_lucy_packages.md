@@ -39,9 +39,9 @@ Set `DEV=true` in `.env` at the repo root (template: [.env.example](../.env.exam
 
 **Wayland:** RViz and Gazebo may need `xhost +local:` or an X11 session.
 
-**Jetson (Orin, AGX, Nano, Thor):** Pixi ships conda Mesa/GLVND ahead of the Tegra driver, which breaks Gazebo ogre2. [launcher/scripts/nix_gl_env.sh](../launcher/scripts/nix_gl_env.sh) detects Jetson, prepends `/usr/lib/aarch64-linux-gnu/nvidia` and `tegra` and sets the NVIDIA EGL vendor. [launcher/scripts/gz_rendering_env.sh](../launcher/scripts/gz_rendering_env.sh) finds the ogre2 plugin paths. Use `pixi run gazebo-headless` (or Gazebo + Headless in the Control Center) without a display. Do not set `LUCY_NIX_GL=0` on Jetson. Override: `LUCY_GPU_MODE=jetson`.
+**Jetson (Orin, AGX, Nano, Thor):** Pixi ships conda Mesa/GLVND ahead of the Tegra driver, which breaks Gazebo ogre2. [launcher/scripts/nix_gl_env.sh](../launcher/scripts/nix_gl_env.sh) detects Jetson, prepends `/usr/lib/aarch64-linux-gnu/nvidia` and `tegra` and sets the NVIDIA EGL vendor. [launcher/scripts/gz_rendering_env.sh](../launcher/scripts/gz_rendering_env.sh) finds the ogre2 plugin paths. The Gazebo units need no display. Do not set `LUCY_NIX_GL=0` on Jetson. Override: `LUCY_GPU_MODE=jetson`.
 
-**NixOS:** Pixi needs the host GL libraries prepended **and** Mesa EGL. `nix_gl_env.sh` does both (launcher and `pixi run gazebo*`). Put `nixGLIntel` (or another nixGL wrapper) on PATH, or rely on the `/run/opengl-driver/lib` fallback. **Do not set `LUCY_NIX_GL=0`**: Gazebo hangs on "requesting world names". Optional overrides (`LUCY_NIX_GL_WRAPPER`, `__EGL_VENDOR_LIBRARY_FILENAMES`, `GZ_IP`) are in `.env.example`.
+**NixOS:** Pixi needs the host GL libraries prepended **and** the host EGL drivers, NVIDIA's before Mesa's when it is installed. `nix_gl_env.sh` does both (launcher and Gazebo units). Put `nixGLIntel` (or another nixGL wrapper) on PATH, or rely on the `/run/opengl-driver/lib` fallback. **Do not set `LUCY_NIX_GL=0`**: Gazebo hangs on "requesting world names". Optional overrides (`LUCY_NIX_GL_WRAPPER`, `__EGL_VENDOR_LIBRARY_FILENAMES`, `GZ_IP`) are in `.env.example`.
 
 ### macOS
 
@@ -110,7 +110,7 @@ You pick backends, robots and addons; firmwares and drivers follow the robots th
 | *(none)* | `--panel`, then `lucy-tui` instead of exiting: what `lucy` opens. Without a terminal (a script, CI), same as `--panel` |
 | `--panel` | lucyd (started in the background if not running, log in `.lucy/lucyd.log`) + the control panel (`control_panel.session`, a target that keeps `control_panel.dev` up while robots stop), then prints its URL and exits. Start a robot from the panel's robot and backend menus |
 | `--tui` | lucyd + `lucy-tui` in the terminal, without starting the control panel |
-| `--legacy` | tmux + the Python Control Center (being replaced by `lucy-tui`); `LUCY_LAUNCHER=legacy` makes it the default. Emulator and Gazebo only: there is no hardware option, start a robot with lucyd |
+| `--legacy` | tmux + the Python Control Center (being replaced by `lucy-tui`); `LUCY_LAUNCHER=legacy` makes it the default. Emulator only: Gazebo and the hardware run under lucyd |
 | `--headless <cmd>` | One-shot command (default: `ros2 doctor --report`) |
 | `--shell` | Interactive dev shell (`pixi run shell`) |
 
@@ -129,9 +129,6 @@ Run in **separate terminals**. ROS tasks go through [launcher/scripts/pixi_lucy_
 | Task | What it starts |
 |------|----------------|
 | `pixi run core` | `lucy_bringup` on the emulator backend (lucy_api, config pipeline) |
-| `pixi run gazebo` | Core on the Gazebo backend, with the Gazebo window |
-| `pixi run gazebo-headless` | Core on the Gazebo backend, server only |
-| `pixi run gazebo-rviz` | Headless Gazebo + RViz (`ros_gui` module) |
 | `pixi run rviz` | Core + RViz (`ros_gui` module) |
 | `pixi run hardware` | Prints the lucyd command for the hardware backend and exits non-zero (it is not a `lucy_bringup` backend) |
 | `pixi run control-panel` | Control panel (Vite dev server) |
@@ -141,7 +138,7 @@ Run in **separate terminals**. ROS tasks go through [launcher/scripts/pixi_lucy_
 The robot is `LUCY_ROBOT_PACKAGE` when set. Otherwise bringup takes the only robot package installed, or `inmoov_urdf` when there are several:
 
 ```bash
-LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run gazebo-headless
+LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run core
 ```
 
 ### 3. lucyd (proof of concept)
@@ -152,6 +149,8 @@ LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run gazebo-headless
 pixi run lucyd                                                    # terminal 1, Ctrl-C stops every unit
 pixi run lucy-tui                                                 # terminal 2: s start, x stop, r restart, d deps
 pixi run lucyctl -- start emulator.robot@so_arm101_urdf --wait    # or from the command line
+pixi run lucyctl -- start lucy.simulation@so_arm101_urdf:cube     # Gazebo, in modules/backends/gazebo/worlds/cube.sdf
+pixi run lucyctl -- start ros_gui.rviz@so_arm101_urdf             # RViz on that robot
 ```
 
 ### Debug shell
@@ -160,13 +159,6 @@ pixi run lucyctl -- start emulator.robot@so_arm101_urdf --wait    # or from the 
 pixi run shell          # or: launch_lucy.sh --shell
 ros2 topic list
 ros2 launch lucy_bringup lucy.launch.py rviz:=true
-```
-
-For a manual Gazebo launch outside `pixi run gazebo*`, source the GL setup first when needed (NixOS, Jetson):
-
-```bash
-source launcher/scripts/nix_gl_env.sh
-ros2 launch lucy_bringup lucy.launch.py backend:=gazebo
 ```
 
 ### Other tasks
@@ -205,11 +197,12 @@ Pitfalls:
 |---------|------|------|
 | Emulator (default) | `pixi run core` | *(nothing)* or `backend:=emulator` |
 | Emulator + RViz | `pixi run rviz` | `rviz:=true` |
-| Gazebo, headless | `pixi run gazebo-headless` | `backend:=gazebo headless:=true` |
+| Gazebo | `pixi run lucyctl -- start lucy.simulation@<robot_package>` | `backend:=gazebo` is refused |
 | Hardware | `pixi run hardware` (prints the lucyd command, exits non-zero) | `backend:=hardware` is refused |
 | Another robot on the same network | `pixi run core -- domain_id:=3` | `domain_id:=3` |
 
-- Hardware is not a `lucy_bringup` backend: `backend:=hardware` (`ros2 launch`, `--legacy`, `pixi run hardware`) is refused with the command to use, because calibration and the `require_calibrated` gate are lucyd units. Start the robot's lucyd unit: `pixi run lucyctl -- start <robot_package>.robot@<instance> --arg <robot_package>` (for example `so_arm101_urdf.robot@so1 --arg so_arm101_urdf`; `inmoov_urdf` declares its own `inmoov_urdf.robot@<instance>`; `inmoov_i2_urdf` declares no units yet, use the generic `hardware.robot@<instance> --arg inmoov_i2_urdf`). The bridge of a robot (`host` for USB-serial servos, `mcu_bridge` for microcontroller boards, named by `bridge:` in `config/control.launch.yaml`) is a unit of the robot module. `headless:=true` needs `backend:=gazebo`.
+- Hardware is not a `lucy_bringup` backend: `backend:=hardware` (`ros2 launch`, `--legacy`, `pixi run hardware`) is refused with the command to use, because calibration and the `require_calibrated` gate are lucyd units. Start the robot's lucyd unit: `pixi run lucyctl -- start <robot_package>.robot@<instance> --arg <robot_package>` (for example `so_arm101_urdf.robot@so1 --arg so_arm101_urdf`; `inmoov_urdf` declares its own `inmoov_urdf.robot@<instance>`; `inmoov_i2_urdf` declares no units yet, use the generic `hardware.robot@<instance> --arg inmoov_i2_urdf`). The bridge of a robot (`host` for USB-serial servos, `mcu_bridge` for microcontroller boards, named by `bridge:` in `config/control.launch.yaml`) is a unit of the robot module.
+- Gazebo is not one either: `backend:=gazebo` is refused with `pixi run lucyctl -- start lucy.simulation@<robot_package>`.
 - Known gap: `lucy_control_supervisor`'s `control_supervisor.launch.py` and `<robot> control.launch.py use_mock_hardware:=false` are not guarded; the supervisor has its own uncalibrated gate.
 - `domain_id:=` (default `$ROS_DOMAIN_ID`, else `0`) sets `ROS_DOMAIN_ID` for every process of the launch. Give each robot its own domain; tools started beside it (`ros2 topic`, rqt, lucy-cli) need `ROS_DOMAIN_ID=<n>`. In the Control Center, the **ROS domain ID** row does this (see [launcher_packages.md](launcher_packages.md#ros-domain-id)).
 
@@ -217,7 +210,7 @@ Pitfalls:
 
 In **Configuration → ACTIVATE**, enable **SIMULATION ONLY** to run **VALIDATE → ACTIVATE → RELOAD** without BUILD/FLASH. The pipeline writes the emulator's ros2_control files and calls `/lucy_control/restart`. The hardware backend runs the same **RELOAD** after BUILD/FLASH.
 
-**Gazebo:** joint changes in the URDF hardware blocks may need a full Gazebo restart.
+**Gazebo:** RELOAD restarts `gazebo.stack@`, simulator included: the world starts over.
 
 ### Calibration and robot settings
 

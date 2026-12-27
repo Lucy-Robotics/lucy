@@ -84,8 +84,7 @@ def _matches_orphan_signature(cmdline: str) -> bool:
     # They are reparented to init when a session is killed hard, and a survivor is
     # not merely idle waste:
     #   robot_state_publisher keeps a *latched* /robot_description alive, so the
-    #     next Gazebo run can spawn from a stale description and gz_ros2_control
-    #     then fails to load its hardware plugins;
+    #     next run can start from a stale description;
     #   a spawner holds $ROS_HOME/locks/ros2-control-controller-spawner.lock, and
     #     every later spawner gives up after 5 x 20s, leaving controllers
     #     unconfigured with no controller ever activated.

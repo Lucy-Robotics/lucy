@@ -411,13 +411,13 @@ def test_apply_changes_modifier_restart_calls_finish_teardown(monkeypatch):
         True,
         "ros2 launch lucy_bringup lucy.launch.py",
     )
-    gazebo = FakePkg("gazebo", "modifier", True, False, "backend:=gazebo")
+    physics = FakePkg("physics", "modifier", True, False, "backend:=physics")
 
     class FakeState(_SteadyDomain):
-        packages = [core, gazebo]
+        packages = [core, physics]
 
         def get_by_id(self, pid):
-            return {"core": core, "gazebo": gazebo}.get(pid)
+            return {"core": core, "physics": physics}.get(pid)
 
     monkeypatch.setattr(launcher, "_stop_core_tmux", lambda: calls.append("core_stop"))
     finish_args = []
@@ -465,7 +465,7 @@ def test_apply_changes_modifier_restart_preserves_control_panel(monkeypatch):
         True,
         "ros2 launch lucy_bringup lucy.launch.py",
     )
-    gazebo = FakePkg("gazebo", "modifier", True, False, "backend:=gazebo")
+    physics = FakePkg("physics", "modifier", True, False, "backend:=physics")
     control_panel = FakePkg(
         "control_panel",
         "interface",
@@ -476,10 +476,10 @@ def test_apply_changes_modifier_restart_preserves_control_panel(monkeypatch):
     )
 
     class FakeState(_SteadyDomain):
-        packages = [core, gazebo, control_panel]
+        packages = [core, physics, control_panel]
 
         def get_by_id(self, pid):
-            return {"core": core, "gazebo": gazebo, "control_panel": control_panel}.get(pid)
+            return {"core": core, "physics": physics, "control_panel": control_panel}.get(pid)
 
     monkeypatch.setattr(launcher, "_stop_core_tmux", lambda: None)
     monkeypatch.setattr(

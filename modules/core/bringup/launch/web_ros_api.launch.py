@@ -38,11 +38,10 @@ from launch_ros.substitutions import FindPackageShare
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from android.fast_cores import pinned_on_android  # noqa: E402, I100
-from lucyd_guard import refuse_hardware  # noqa: E402, I100
+from lucyd_guard import BACKENDS, refuse_lucyd_backend  # noqa: E402, I100
 from universal_api import start_lucy_api  # noqa: E402, I100
 
 # Kept in step with lucy.launch.py's own BACKENDS.
-BACKENDS = ("emulator", "gazebo", "hardware")
 CONFIG_GET_SERVICE = "/config/get"
 CONFIG_GET_WAIT_S = "120"
 
@@ -53,8 +52,8 @@ def _start_lucy_api_unless_shutting_down(context):
     return [pinned_on_android(action) for action in start_lucy_api(context)]
 
 
-def _refuse_hardware(context):
-    refuse_hardware(
+def _refuse_lucyd_backends(context):
+    refuse_lucyd_backend(
         LaunchConfiguration("backend").perform(context), "web_ros_api.launch.py"
     )
 
@@ -129,7 +128,7 @@ def generate_launch_description():
             robot_package_arg,
             config_dir_arg,
             backend_arg,
-            OpaqueFunction(function=_refuse_hardware),
+            OpaqueFunction(function=_refuse_lucyd_backends),
             start_lucy_api_after_waiter,
             config_get_waiter,
             config_pipeline_launch,

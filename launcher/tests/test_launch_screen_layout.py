@@ -34,10 +34,10 @@ class _Screen:
 
 
 @pytest.fixture
-def state(isolated_state, monkeypatch):
+def state(two_backends, monkeypatch):
     for module in (tui, domain_field, links, sections):
         monkeypatch.setattr(module, "curses", _Curses())
-    return isolated_state
+    return two_backends
 
 
 def _draw(state, current=0, size=(80, 120)):
@@ -137,7 +137,7 @@ def test_robot_and_interface_checkboxes_share_column_six(state, name):
     assert _col(screen, name) == 6
 
 
-@pytest.mark.parametrize("name", ["Emulator", "Gazebo"])
+@pytest.mark.parametrize("name", ["Emulator", "Physics"])
 def test_backend_checkboxes_share_column_six(state, name):
     screen, _ = _draw(state)
     assert _col(screen, name) == 6
@@ -152,12 +152,6 @@ def test_tool_checkboxes_share_column_six(state, name):
 def test_domain_label_starts_in_column_six(state):
     screen, _ = _draw(state)
     assert _col(screen, "ROS domain", "R") == 6
-
-
-@pytest.mark.parametrize("name", ["Headless"])
-def test_subitem_checkboxes_are_in_column_ten(state, name):
-    screen, _ = _draw(state)
-    assert _col(screen, name) == 10
 
 
 def test_the_screen_has_no_title_and_starts_with_the_backends(state):

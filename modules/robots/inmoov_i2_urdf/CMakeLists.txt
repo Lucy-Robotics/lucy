@@ -3,13 +3,8 @@ project(inmoov_i2_urdf)
 
 find_package(ament_cmake REQUIRED)
 
-find_package(gz-sim8 QUIET)
-if(gz-sim8_FOUND)
-  add_subdirectory(plugins)
-endif()
-
 install(
-  DIRECTORY launch config description docs worlds
+  DIRECTORY launch config description docs gazebo
   DESTINATION share/${PROJECT_NAME}/
 )
 

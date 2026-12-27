@@ -8,16 +8,10 @@ from lucy_control_supervisor.state_machine import State
 
 
 def plan_for(
-    use_gazebo_sim: bool,
-    gazebo_only: bool,
     use_mock_hardware: bool,
     uncalibrated: bool,
     bridge_when_uncalibrated: bool = False,
 ) -> list[State]:
-    if gazebo_only:
-        return [State.WAITING_SIM_CONTROLLERS]
-    if use_gazebo_sim:
-        return [State.STARTING_RSP, State.WAITING_SIM_CONTROLLERS]
     if use_mock_hardware:
         return [State.STARTING_RSP, State.STARTING_CM, State.SPAWNING]
     if uncalibrated:
@@ -34,11 +28,9 @@ def plan_for(
 
 
 def terminal_for(
-    use_gazebo_sim: bool,
-    gazebo_only: bool,
     use_mock_hardware: bool,
     uncalibrated: bool,
 ) -> State:
-    if gazebo_only or use_gazebo_sim or use_mock_hardware or not uncalibrated:
+    if use_mock_hardware or not uncalibrated:
         return State.READY
     return State.AWAITING_CALIBRATION

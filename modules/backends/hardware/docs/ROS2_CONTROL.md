@@ -68,11 +68,12 @@ flowchart TB
 
 ## 4. Hardware plugin behavior (`LucySystemHardware`)
 
-| `use_gazebo_sim` | `use_mock_hardware` | Plugin |
-|------------------|---------------------|--------|
-| `false` | `false` | `lucy_ros2_control_hardware/LucySystemHardware` |
-| `false` | `true`  | `lucy_emulator_control/EmulatorSystem` (emulator backend) |
-| `true`  | *any*   | `gz_ros2_control/GazeboSimSystem` |
+| `use_mock_hardware` | Plugin |
+|---------------------|--------|
+| `false` | `lucy_ros2_control_hardware/LucySystemHardware` |
+| `true`  | `lucy_emulator_control/EmulatorSystem` (emulator backend) |
+
+The Gazebo backend leaves this block out and adds the generated `gazebo.xacro` (`gz_ros2_control/GazeboSimSystem`).
 
 - `node_name` must match the SHM segment consumers use.
 - `write()`: URDF clamp → joint→servo mapping as needed → write `hw_commands[]` radians.
@@ -93,9 +94,9 @@ flowchart TB
 
 | Launch | Notes |
 |--------|-------|
-| `ros2 launch lucy_bringup lucy.launch.py` | Web API + control; real hardware attaches SHM consumers |
+| `ros2 launch lucy_bringup lucy.launch.py` | Web API + control on the emulator |
 | `ros2 launch <robot_package> control.launch.py` | Minimal control stack |
-| Gazebo launches | Sim plugins |
+| `lucyctl start lucy.simulation@<robot_package>` | Gazebo, with its own controller manager |
 
 ---
 
@@ -108,11 +109,10 @@ Needs active controllers, `ros2_control_node` with `LucySystemHardware` (or Gaze
 ## 7. Operational pitfalls
 
 1. Controllers inactive: `ros2 control list_controllers`.
-2. Sim URDF on hardware: `use_gazebo_sim:=false`.
-3. SHM `node_name` mismatch between HI and consumers.
-4. **Encoding:** radians in YAML, HI (`double`, imposed by ros2_control), and SHM (`f32`, narrowed by the plugin). Driver edges map to Feetech ticks / PWM pulse.
-5. Run GENERATE so URDF min/max land in xacro.
-6. SO-ARM101: host `firmwares/host` vs Servo2040 UART: pick the matching board profile.
+2. SHM `node_name` mismatch between HI and consumers.
+3. **Encoding:** radians in YAML, HI (`double`, imposed by ros2_control), and SHM (`f32`, narrowed by the plugin). Driver edges map to Feetech ticks / PWM pulse.
+4. Run GENERATE so URDF min/max land in xacro.
+5. SO-ARM101: host `firmwares/host` vs Servo2040 UART: pick the matching board profile.
 7. Agree `MAX_ACTUATORS` / `JointTable<N>` between HI and firmware consumers.
 
 ---

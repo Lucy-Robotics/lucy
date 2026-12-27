@@ -33,7 +33,6 @@ from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy
 from rclpy.qos import QoSProfile
 from rclpy.qos import ReliabilityPolicy
-from std_msgs.msg import Bool
 from std_msgs.msg import String
 from std_srvs.srv import Trigger
 
@@ -49,7 +48,6 @@ class ControlSupervisorNode(
     Node,
 ):
     RESTART_SERVICE = "/lucy_control/restart"
-    GAZEBO_RUNNING_TOPIC = "/lucy/gazebo_running"
     STATE_TOPIC = "/lucy_control/state"
     # Latched by lucy_client_registry. Non-empty means Control Robot is ON.
     ACTIVE_CLIENT_TOPIC = "/lucy/active_client"
@@ -59,8 +57,6 @@ class ControlSupervisorNode(
     CONTROLLER_MANAGER_NODE = "controller_manager"
     # ForwardCommandController ~/commands is volatile; wait for DDS match after spawn.
     TORQUE_MATCH_TIMEOUT_S = 2.0
-    SIM_CONTROLLERS_TIMEOUT_S = 60.0
-    SIM_POLL_PERIOD_S = 1.0
     SPAWN_MARGIN_S = 10.0
     MAX_STEPS_PER_TICK = 8
     DEGRADED_POLL_S = 5.0
@@ -104,7 +100,6 @@ class ControlSupervisorNode(
             State.STARTING_CM: self._on_starting_cm,
             State.STARTING_BRIDGES: self._on_starting_bridges,
             State.SPAWNING: self._on_spawning,
-            State.WAITING_SIM_CONTROLLERS: self._on_waiting_sim,
             State.READY: self._on_ready,
             State.FAULT: self._on_fault,
         }
@@ -118,18 +113,13 @@ class ControlSupervisorNode(
             self._on_restart,
             callback_group=self._service_group,
         )
-        # Latched publisher so any late subscriber (e.g. the LCP after the web bridge reconnects)
-        # immediately sees whether Gazebo is part of the current launch.
+        # Latched, so a late subscriber (the panel after a reconnection) gets the current state.
         latched_qos = QoSProfile(
             depth=1,
             reliability=ReliabilityPolicy.RELIABLE,
             durability=DurabilityPolicy.TRANSIENT_LOCAL,
         )
-        self._gazebo_running_pub = self.create_publisher(
-            Bool, self.GAZEBO_RUNNING_TOPIC, latched_qos
-        )
         self._state_pub = self.create_publisher(String, self.STATE_TOPIC, latched_qos)
-        self._publish_gazebo_running()
         self._list_client = self.create_client(
             ListControllers,
             StackRunner.LIST_CONTROLLERS_SERVICE,
@@ -150,11 +140,6 @@ class ControlSupervisorNode(
             self._autostart_timer = self.create_timer(
                 self.TICK_PERIOD_S, self._autostart, callback_group=self._tick_group
             )
-
-    def _publish_gazebo_running(self) -> None:
-        msg = Bool()
-        msg.data = bool(self.get_parameter("use_gazebo_sim").value)
-        self._gazebo_running_pub.publish(msg)
 
     def destroy_node(self) -> bool:
         self._terminate_children()

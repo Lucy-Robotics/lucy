@@ -36,8 +36,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         description="Load and activate every controller a controllers.yaml declares."
     )
     parser.add_argument("controllers_yaml", type=Path)
+    parser.add_argument(
+        "--skip-torque-enable",
+        action="store_true",
+        help="leave out the torque controllers, for joints without that interface",
+    )
     args = parser.parse_args(argv)
-    names = controllers_to_spawn(args.controllers_yaml, include_torque_enable=True)
+    names = controllers_to_spawn(
+        args.controllers_yaml, include_torque_enable=not args.skip_torque_enable
+    )
     if not names:
         print(f"no controller declared in {args.controllers_yaml}", file=sys.stderr)
         return 0 if declares_controller_manager(args.controllers_yaml) else 1

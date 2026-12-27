@@ -16,15 +16,13 @@ def _inputs() -> StackInputs:
     )
 
 
-def test_emulator_backend_selects_mock_hardware_without_gazebo(tmp_path):
+def test_emulator_backend_selects_mock_hardware(tmp_path):
     args = xacro_arguments(tmp_path, "emulator", _inputs())
     assert "use_mock_hardware:=true" in args
-    assert "use_gazebo_sim:=false" in args
 
 
-def test_gazebo_backend_selects_gazebo_without_mock_hardware(tmp_path):
-    args = xacro_arguments(tmp_path, "gazebo", _inputs())
-    assert "use_gazebo_sim:=true" in args
+def test_hardware_backend_leaves_mock_hardware_out(tmp_path):
+    args = xacro_arguments(tmp_path, "hardware", _inputs())
     assert "use_mock_hardware:=false" in args
 
 

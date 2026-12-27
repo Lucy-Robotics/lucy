@@ -43,7 +43,7 @@ def _stub_xacro_lookup(monkeypatch, on_path, module):
 
 def _xacro_head(monkeypatch, on_path, module):
     _stub_xacro_lookup(monkeypatch, on_path, module)
-    return generate_module._xacro_argv(Path("r.xacro"), Path("base"))[:-4]
+    return generate_module._xacro_argv(Path("r.xacro"), Path("base"))[:-3]
 
 
 def test_xacro_on_path_is_preferred_over_the_module_and_ros2(monkeypatch):

@@ -7,7 +7,6 @@ from types import SimpleNamespace
 
 from lucy_control_supervisor.state_machine import Event
 from lucy_control_supervisor.state_machine import State
-from mixin_fakes import done
 from mixin_host import Host
 from mixin_host import stack_config
 import pytest
@@ -130,37 +129,6 @@ def test_stopping_failure_is_logged_and_still_moves_on(host):
     restart(host)
     assert host.logger.has("error", "stopping the children failed")
     assert host.state is State.PREPARING
-
-
-def sim_host(tmp_path):
-    return Host(tmp_path / "state", cfg=stack_config(tmp_path, gazebo_only=True))
-
-
-def controllers(*states):
-    return SimpleNamespace(controller=[SimpleNamespace(state=s) for s in states])
-
-
-def test_sim_waits_for_an_active_gazebo_controller(tmp_path):
-    host = sim_host(tmp_path)
-    answers = iter([done(exc=RuntimeError()), done(controllers("active"))])
-    host._list_controllers_async = lambda: next(answers)
-    restart(host)
-    assert host.state is State.WAITING_SIM_CONTROLLERS
-    for _ in range(2):
-        host.advance(host.SIM_POLL_PERIOD_S)
-        assert host.state is State.WAITING_SIM_CONTROLLERS
-    host.advance(host.SIM_POLL_PERIOD_S)
-    assert host.state is State.READY
-
-
-def test_sim_times_out_without_an_active_controller(tmp_path):
-    host = sim_host(tmp_path)
-    host._list_controllers_async = lambda: done(controllers("inactive"))
-    restart(host)
-    for _ in range(int(host.SIM_CONTROLLERS_TIMEOUT_S)):
-        host.advance(1.0)
-    assert host.state is State.FAULT
-    assert "no active controller" in host._machine.reason
 
 
 class HeldExecutor:

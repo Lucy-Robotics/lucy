@@ -45,8 +45,7 @@ def test_post_spawn_waits_for_subscription_count():
     assert "get_subscription_count" in SPAWN_SRC
     assert "TORQUE_MATCH_TIMEOUT_S" in SRC
     spawning = SRC.index("def _on_spawning")
-    next_method = SRC.index("def _on_waiting_sim")
-    body = SRC[spawning:next_method]
+    body = SRC[spawning:]
     assert body.index("torque_publishers_matched") < body.index(
         "self._publish_torque_commands()"
     )

@@ -3,7 +3,7 @@
 <package format="3">
   <name>inmoov_i2_urdf</name>
   <version>1.0.0</version>
-  <description>InMoov i2 robot description and sim/visualization launches (URDF, Gazebo, RViz, ros2_control).</description>
+  <description>InMoov i2 robot description and visualization launches (URDF, RViz, ros2_control).</description>
   <maintainer email="contact@lucy-robotics.com">Lucy Robotics Team</maintainer>
   <license>GPL-3.0</license>
   <license file="description/robot_description/LICENSE-ASSETS.md">CC-BY-NC-4.0</license>
@@ -11,14 +11,9 @@
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 
-  <depend>simulation_interfaces</depend>
-
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>rviz2</exec_depend>
-  <exec_depend>ros_gz_sim</exec_depend>
-
-  <exec_depend>ros_gz_interfaces</exec_depend>
   <exec_depend>robot_state_publisher</exec_depend>
   <!-- No exec_depend on lucy_ros2_control_hardware: would cycle (lucy_ros2_control_hardware depends on inmoov_i2_urdf for URDF share). Controller parameters are generated in ~/.cache/lucy from active.yaml. -->
   <exec_depend>controller_manager</exec_depend>
