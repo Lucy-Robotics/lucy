@@ -13,6 +13,7 @@ export const ViewSettingsButton: React.FC<{ children: React.ReactNode }> = ({ ch
 
     const closeOnEscape = (e: React.KeyboardEvent) => {
         if (e.key !== 'Escape') return;
+        e.stopPropagation();
         setOpen(false);
         buttonRef.current?.focus();
     };
