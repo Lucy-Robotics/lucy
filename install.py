@@ -55,7 +55,7 @@ from host.unlinked_write import write_text_unlinked  # noqa: E402
 from macos import linker as macos_linker  # noqa: E402
 from legacy_config import move_legacy_config  # noqa: E402
 import module_selection  # noqa: E402
-from workspace_overlay import drop_foreign_overlay  # noqa: E402
+from workspace_overlay import built_in_another_env, drop_foreign_overlay, note_build_env  # noqa: E402
 from lanes import Lanes, io_task, shared_io  # noqa: E402
 from progress import Progress  # noqa: E402
 from tasks import Task, run_graph  # noqa: E402
@@ -796,10 +796,15 @@ def ensure_macos_linker(
 
 
 def prepare_colcon(project_root: Path | str, log: Log, selected: list[str], cat: dict) -> None:
-    """Drop the builds of unselected modules and tell colcon which modules to build.
+    """Drop the builds of another Pixi environment or of unselected modules, tell colcon which modules to build.
 
     Sets COLCON_DEFAULTS_FILE and LUCY_COLCON_DEFAULTS_WRITTEN in os.environ, so it runs before
     anything that spawns a command in parallel."""
+    env = module_selection.environment(selected, cat)
+    if built_in_another_env(Path(project_root), env):
+        log(f"The Pixi environment is now {env}: rebuilding everything from scratch.")
+        remove_build_artifacts(project_root, log)
+    note_build_env(Path(project_root), env)
     removed = module_selection.prune_unselected(project_root, selected, cat)
     if removed:
         log(f"Removed the builds of unselected modules: {', '.join(removed)}")
