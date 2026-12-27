@@ -217,7 +217,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             color: UI_TEXT_PRIMARY_ON_DARK,
                         }}
                     >
-                        Redo getting started
+                        Redo Getting Started
                     </Button>
                 </Form.Item>
 
