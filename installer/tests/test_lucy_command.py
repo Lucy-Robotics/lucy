@@ -1,5 +1,6 @@
 import json
 import os
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -201,6 +202,49 @@ def test_a_change_restarts_a_running_lucy_once_its_install_succeeds(clone, monke
     monkeypatch.setattr(lucy_cli, "install_py", lambda *a: 1)
     assert lucy_cli.main(["remove", "teleop_hand"]) == 1
     assert restarts == [1] and "Restarting" not in capsys.readouterr().out
+
+
+def _lucyd_listening(root):
+    server = socket.create_server(("127.0.0.1", 0))
+    address = f"127.0.0.1:{server.getsockname()[1]}"
+    (root / ".lucy" / "run").mkdir(parents=True)
+    (root / ".lucy" / "run" / "lucyd.addr").write_text(address)
+    return server, address
+
+
+def test_a_change_reloads_the_running_lucyd_of_this_clone(clone, monkeypatch, capsys):
+    root, calls = clone
+    _select(root, ["so_arm101_urdf"])
+    commands = []
+    monkeypatch.setattr(lucy_cli, "run", lambda command: commands.append(command) or 0)
+    monkeypatch.setattr(lucy_cli.module_selection, "current_environment", lambda root: "local")
+    server, address = _lucyd_listening(root)
+    with server:
+        assert lucy_cli.main(["add", "teleop_hand"]) == 0
+        assert commands == [["pixi", "run", "-e", "local", "lucyctl", "--", "--address", address, "reload"]]
+        assert "The running Lucy now follows the change of teleop_hand." in capsys.readouterr().out
+        monkeypatch.setattr(lucy_cli, "install_py", lambda *a: 1)
+        assert lucy_cli.main(["add", "teleop_gamepad"]) == 1
+        assert len(commands) == 1
+
+
+def test_a_refused_reload_keeps_the_install_and_says_to_restart_lucy(clone, monkeypatch, capsys):
+    root, calls = clone
+    _select(root, ["so_arm101_urdf"])
+    monkeypatch.setattr(lucy_cli, "run", lambda command: 1)
+    server, _ = _lucyd_listening(root)
+    with server:
+        assert lucy_cli.main(["add", "teleop_hand"]) == 0
+    assert "quit it and run lucy again" in capsys.readouterr().err
+
+
+def test_the_address_left_by_a_dead_lucyd_is_ignored(clone, monkeypatch):
+    root, calls = clone
+    _select(root, ["so_arm101_urdf"])
+    monkeypatch.setattr(lucy_cli, "run", lambda command: pytest.fail("no lucyd to reload"))
+    server, _ = _lucyd_listening(root)
+    server.close()
+    assert lucy_cli.main(["add", "teleop_hand"]) == 0
 
 
 def test_a_change_says_nothing_more_when_no_lucy_runs(clone, capsys):

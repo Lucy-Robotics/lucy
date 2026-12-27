@@ -15,6 +15,14 @@ fn main() -> ExitCode {
             let matches = std::env::var(argument(1)).is_ok_and(|value| value == argument(2));
             return ExitCode::from(u8::from(!matches));
         }
+        "shell-hook" => {
+            let Ok(activation) = std::fs::read_to_string("activation.json") else {
+                eprintln!("no activation");
+                return ExitCode::FAILURE;
+            };
+            print!("{activation}");
+            return ExitCode::SUCCESS;
+        }
         "sleep" => {}
         "print-env" => {
             for name in &args[1..] {

@@ -2,6 +2,7 @@ pub mod arguments;
 pub mod claim;
 pub mod daemon;
 pub mod engine;
+pub mod environment;
 pub mod fsm;
 pub mod graph;
 pub mod logs;

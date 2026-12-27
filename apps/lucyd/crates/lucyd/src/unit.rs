@@ -269,10 +269,12 @@ impl UnitDef {
         })
     }
 
+    pub fn members(&self) -> impl Iterator<Item = &UnitName> {
+        self.requires.iter().chain(&self.wants)
+    }
+
     pub fn references(&self) -> impl Iterator<Item = &UnitName> {
-        self.requires
-            .iter()
-            .chain(&self.wants)
+        self.members()
             .chain(&self.after)
             .chain(&self.before)
             .chain(self.timer.iter().map(|timer| &timer.unit))

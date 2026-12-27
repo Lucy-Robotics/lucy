@@ -121,6 +121,22 @@ impl Registry {
         self.modules.iter().find(|module| module.id == id)
     }
 
+    pub fn module_types_changed_since(&self, before: &Registry) -> BTreeSet<String> {
+        let missing_from =
+            |other: &Registry, module: &&ModuleManifest| other.module(&module.id).is_none();
+        self.modules
+            .iter()
+            .filter(|module| missing_from(before, module))
+            .chain(
+                before
+                    .modules
+                    .iter()
+                    .filter(|module| missing_from(self, module)),
+            )
+            .map(|module| module.module_type.clone())
+            .collect()
+    }
+
     pub fn tags(&self, name: &UnitName) -> &[String] {
         self.lookup(name)
             .map_or(&[], |(_, spec)| spec.tags.as_slice())

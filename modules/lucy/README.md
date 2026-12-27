@@ -26,8 +26,7 @@ lucyctl start lucy.simulation@so_arm101_urdf:cube    # a world of modules/backen
 Name the instance yourself with `lucyctl start lucy.emulator@left --arg so_arm101_urdf`.
 
 `lucy.add@<module>` and `lucy.remove@<module>` run `lucy add|remove <module>` (oneshot).
-lucyd only accepts an id of `installer/modules.json` as their argument; send a `reload` once
-they finish.
+lucyd only accepts an id of `installer/modules.json` as their argument. They end with a `reload`.
 
 A target whose backend is not installed is unavailable: `lucyd check` skips it, `start`
 refuses it, and `lucy-tui` hides it.
