@@ -5,7 +5,7 @@
 
 import React, { useRef, useState } from 'react';
 import { Button, Popover } from 'antd';
-import { SlidersOutlined } from '@ant-design/icons';
+import { MoreOutlined } from '@ant-design/icons';
 
 export const ViewSettingsButton: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [open, setOpen] = useState(false);
@@ -37,7 +37,7 @@ export const ViewSettingsButton: React.FC<{ children: React.ReactNode }> = ({ ch
                     className="nav-item-btn"
                     aria-label="View settings"
                     aria-expanded={open}
-                    icon={<SlidersOutlined />}
+                    icon={<MoreOutlined />}
                 />
             </Popover>
         </span>
