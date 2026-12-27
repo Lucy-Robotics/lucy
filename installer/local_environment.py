@@ -40,13 +40,23 @@ def ensure(root: Path, features: List[str]) -> bool:
 
 
 def restore(root: Path, run: Callable = subprocess.call) -> bool:
-    """Put back the tracked pixi.toml and pixi.lock of a git clone that holds a `local` line."""
+    """Put back the tracked pixi.toml and pixi.lock of a git clone whose only manifest edit is the `local` line.
+
+    Fetches first: offline, the clone keeps its `local` environment and still starts."""
     root = Path(root)
     manifest = root / MANIFEST
-    if not (root / ".git").exists() or not manifest.is_file() or not LOCAL_LINE.search(manifest.read_text(encoding="utf-8")):
+    if not (root / ".git").exists() or not manifest.is_file():
         return False
-    run(["git", "checkout", "--", MANIFEST, "pixi.lock"], cwd=str(root))
-    return True
+    text = manifest.read_text(encoding="utf-8")
+    tracked = LOCAL_LINE.sub("", text)
+    if tracked == text or tracked != _committed_manifest(root) or run(["git", "fetch"], cwd=str(root)) != 0:
+        return False
+    return run(["git", "checkout", "--", MANIFEST, "pixi.lock"], cwd=str(root)) == 0
+
+
+def _committed_manifest(root: Path) -> str:
+    return subprocess.run(["git", "show", f"HEAD:{MANIFEST}"], cwd=str(root), capture_output=True,
+                          encoding="utf-8").stdout
 
 
 if __name__ == "__main__":
