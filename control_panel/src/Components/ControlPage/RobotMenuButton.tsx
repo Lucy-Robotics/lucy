@@ -31,7 +31,7 @@ export const RobotMenuButton = ({ robotPackage, robots, switchingTo, blockedReas
             aria-haspopup={reason === null ? 'menu' : undefined}
         >
             {switchingTo && <LoadingOutlined className="robot-menu-icon" />}
-            {name}
+            <span className="robot-menu-name">{name}</span>
             <DownOutlined className="robot-menu-caret" />
         </button>
     );
