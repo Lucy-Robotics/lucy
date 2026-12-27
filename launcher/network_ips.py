@@ -25,7 +25,7 @@ def _hostname_ips():
 
 def reachable(ip):
     address = ipaddress.ip_address(ip)
-    return not address.is_loopback and address not in CONTAINER_BRIDGES
+    return not (address.is_loopback and address.is_link_local) and address not in CONTAINER_BRIDGES
 
 
 @functools.cache
