@@ -39,9 +39,8 @@ export const PanelHostSetting: React.FC = () => {
     return (
         <Form.Item
             label="Open the panel on"
-            extra="On a network, anyone connected to it can take control of the robot. Applies when Lucy restarts."
             tooltip={{
-                title: 'Pick an address, or type one of this device to open the panel on that network only.',
+                title: 'Pick an address, or type one of this device. Anyone on that network can control the robot.',
                 icon: <InfoCircleOutlined />,
                 zIndex: 1100,
             }}
