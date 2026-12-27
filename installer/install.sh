@@ -121,6 +121,7 @@ install_prebuilt() {
   pixi install --locked
   add_lucy_command
   echo "Lucy is installed in $PWD. To start it: $start"
+  [ "$os" != Linux ] || echo "Real arm? Run lucy allow-usb once."
 }
 
 pixi_is_recent() {

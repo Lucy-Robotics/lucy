@@ -122,7 +122,7 @@ LUCY_DIR=~/lucy-try LUCY_RELEASE=file://$PWD/build/prebuilt sh installer/install
 - `lucy` starts `lucyd`, the panel and a simulated arm. The panel stays open while robots start and stop, as in a clone; Ctrl-C stops everything.
 - `lucy-panel` serves the panel on `http://localhost:4004` (`PORT_CONTROL_PANEL`) and to the local network: anyone on it can take control.
 - Configurations, calibration and the journal stay in `~/.local/share/lucy`; poses stay in the browser. Keep the panel's port, since the browser stores them per address.
-- Linux often blocks the USB port of the arm: the panel then says to run `lucy allow-usb` once, the only step that asks for a password.
+- Linux often blocks the USB port of the arm: the installer and the panel say to run `lucy allow-usb` once, the only step that asks for a password.
 - It holds the default modules of the catalog. Left out: the board firmwares (compiled for each board), the Control Center and `lucy add`.
 - Built and run on Linux arm64; built on macOS arm64 and Windows.
 

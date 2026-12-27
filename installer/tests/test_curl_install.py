@@ -114,6 +114,14 @@ def test_a_terminal_that_finds_lucy_needs_no_change(machine):
     assert "To start it: lucy\n" in out and not (machine.root / ".bashrc").exists()
 
 
+@pytest.mark.parametrize("system, machine_type, is_told", [("Linux", "aarch64", True), ("Darwin", "arm64", False)])
+def test_only_linux_is_told_about_the_usb_port_of_a_real_arm(machine, system, machine_type, is_told):
+    machine.add("uname", f'#!/bin/sh\ncase "$1" in -s) echo {system};; -m) echo {machine_type};; esac\n')
+    machine.add("xcode-select")
+    code, out, _ = machine.install()
+    assert code == 0 and ("lucy allow-usb" in out) == is_told
+
+
 @pytest.mark.parametrize("found", [None, "0.84.9", "0.9.0"])
 def test_pixi_is_installed_when_missing_or_too_old(machine, found):
     machine.remove("pixi")
