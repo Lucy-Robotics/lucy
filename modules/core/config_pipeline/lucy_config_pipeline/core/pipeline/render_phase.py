@@ -4,7 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 import tempfile
 
-from lucy_config_generator.ensure import ensure_generated
+from lucy_config_generator.ensure import ensure_generated_from
 from lucy_config_generator.generated_files import JOINT_LIMITS_FILE
 from lucy_config_generator.limits import generated_limit_mismatches
 from lucy_config_generator.schema import resolve_generated_files
@@ -70,7 +70,7 @@ def render_outputs(
                 progress=0.5,
                 detail="updating ~/.cache/lucy from active.yaml",
             )
-            ensure_generated(paths.config_dir, paths.robot_root)
+            ensure_generated_from(config_yaml, paths.config_dir, paths.robot_root)
 
         if not request.simulation_only:
             progress(phase="generate", progress=0.7, detail="rendering firmware")

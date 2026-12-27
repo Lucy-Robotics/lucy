@@ -9,6 +9,7 @@ from lucy_config_store.store import ConfigStore
 
 from .build import build_failed_lines
 from .build import run_build_phase
+from .config_resolution import resolve_config
 from .flash import flash_picotool_timeout_seconds
 from .flash import flash_uptime_wait_seconds
 from .flash import flash_usb_wait_seconds
@@ -23,7 +24,6 @@ from .request import PipelineResult
 from .selection import all_selected_serials_empty
 from .selection import board_build_plan
 from .selection import boards_with_serial
-from .selection import resolve_mapping_input
 from .selection import select_boards_to_process
 from .selection import skip_mcu_reason
 from ..error_format import format_error_lines
@@ -99,12 +99,11 @@ def _run(
         raise PipelineAbort(refusal, format_error_lines([refusal]))
 
     start("validate")
-    result.config_name, config_yaml = resolve_mapping_input(
-        config_store, request.mapping_file
-    )
+    config = resolve_config(request, config_store, paths.robot_root)
+    result.config_name = config.name
 
     progress(phase="validate", progress=0.1, detail="schema validation")
-    data = validate_schema(config_yaml)
+    data = validate_schema(config.text)
 
     for path in (paths.urdf_xacro, paths.base_path):
         if not path.exists():
@@ -134,7 +133,7 @@ def _run(
         request,
         paths,
         data=data,
-        config_yaml=config_yaml,
+        config_yaml=config.text,
         boards_set=boards_set,
         progress=progress,
     )
