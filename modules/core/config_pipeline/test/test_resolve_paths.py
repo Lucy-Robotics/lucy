@@ -48,8 +48,5 @@ def test_an_installed_lucy_uses_the_robot_folder_of_lucyd(tmp_path, monkeypatch)
     host.mkdir(parents=True)
     (host / "module.toml").touch()
     monkeypatch.setenv("LUCY_WORKSPACE", str(tmp_path / "share" / "lucy"))
-    assert (
-        main._infer_robot_source_root("arm_urdf", tmp_path / "share" / "arm_urdf")
-        == robot
-    )
+    assert main._robot_root("arm_urdf") == robot
     assert main._find_workspace_src(robot) is None
