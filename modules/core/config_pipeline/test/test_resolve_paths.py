@@ -18,11 +18,13 @@ def workspace(tmp_path, monkeypatch):
     (robot / "config" / "robot_definition.yaml").write_text(
         "robot_name: arm\n", encoding="utf-8"
     )
+    (tmp_path / "ws" / "modules" / main.FIRMWARES).mkdir(parents=True)
     share = tmp_path / "ws" / "install" / "arm_urdf" / "share" / "arm_urdf"
     share.mkdir(parents=True)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(main, "get_package_share_directory", lambda name: str(share))
     monkeypatch.delenv("LUCY_CONFIG_DIR", raising=False)
+    monkeypatch.delenv("LUCY_WORKSPACE", raising=False)
     return robot
 
 
@@ -37,5 +39,12 @@ def test_pipeline_paths_use_the_seeded_user_config_dir(tmp_path, workspace):
     assert paths.defaults_dir == workspace / "config" / "hardware"
 
 
-def test_robot_outside_a_workspace_has_no_firmware_sources(tmp_path):
-    assert main._find_workspace_src(tmp_path / "robots" / "share" / "arm_urdf") is None
+def test_an_installed_lucy_uses_the_robot_folder_of_lucyd(tmp_path, monkeypatch):
+    robot = tmp_path / "share" / "lucy" / "modules" / "robots" / "arm_urdf"
+    robot.mkdir(parents=True)
+    monkeypatch.setenv("LUCY_WORKSPACE", str(tmp_path / "share" / "lucy"))
+    assert (
+        main._infer_robot_source_root("arm_urdf", tmp_path / "share" / "arm_urdf")
+        == robot
+    )
+    assert main._find_workspace_src(robot) is None

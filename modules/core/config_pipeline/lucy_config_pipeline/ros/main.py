@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
@@ -12,11 +13,15 @@ from .action_server import PipelineActionServer
 from .config_services_node import ConfigServicesNode
 from ..core.pipeline.models import PipelinePaths
 
+FIRMWARES = Path("backends", "hardware", "firmwares")
+
 
 def _infer_robot_source_root(robot_package: str, share_dir: Path) -> Path:
-    cwd_candidate = Path.cwd() / "modules" / "robots" / robot_package
-    if cwd_candidate.is_dir():
-        return cwd_candidate
+    # lucyd builds the URDF from its workspace: the meshes must come from the same folder.
+    workspace = Path(os.environ.get("LUCY_WORKSPACE") or Path.cwd())
+    candidate = workspace / "modules" / "robots" / robot_package
+    if candidate.is_dir():
+        return candidate
 
     for p in share_dir.parents:
         if p.name == "install":
@@ -28,7 +33,8 @@ def _infer_robot_source_root(robot_package: str, share_dir: Path) -> Path:
 
 def _find_workspace_src(robot_root: Path) -> Path | None:
     """Return the modules/ folder, where firmware.source_dir resolves, if it is there."""
-    return robot_root.parents[1] if robot_root.parent.name == "robots" else None
+    modules = robot_root.parents[1]
+    return modules if (modules / FIRMWARES).is_dir() else None
 
 
 def _resolve_paths(robot_package: str, config_dir: str) -> PipelinePaths:
