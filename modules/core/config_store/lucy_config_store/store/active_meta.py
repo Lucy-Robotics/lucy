@@ -4,6 +4,7 @@ from datetime import datetime
 
 from lucy_config_generator.definition import META_KEY
 from lucy_config_generator.root_blocks import read_root_block
+from lucy_config_store.config_lock import configuration_lock
 from lucy_config_store.seeding import with_meta
 
 from .yaml_io import atomic_write_text
@@ -39,10 +40,18 @@ class ConfigStoreActiveMetaMixin:
         self._write_active_meta(meta)
 
     def clear_flashed_preset(self) -> None:
+        with configuration_lock(self.config_dir):
+            self.clear_flashed_preset_unlocked()
+
+    def record_flashed_preset(self, config_name: str) -> None:
+        with configuration_lock(self.config_dir):
+            self.record_flashed_preset_unlocked(config_name)
+
+    def clear_flashed_preset_unlocked(self) -> None:
         if self.get_flashed_name() or self.get_flashed_at():
             self._update_active_meta(flashed_name="", flashed_at="")
 
-    def record_flashed_preset(self, config_name: str) -> None:
+    def record_flashed_preset_unlocked(self, config_name: str) -> None:
         self._update_active_meta(
             flashed_name=config_name, flashed_at=f"{datetime.utcnow().isoformat()}Z"
         )

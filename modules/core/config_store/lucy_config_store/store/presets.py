@@ -5,7 +5,6 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 import shutil
-from threading import Lock
 
 from lucy_config_generator.definition import DEFINITION_KEY
 from lucy_config_generator.definition import META_KEY
@@ -13,16 +12,12 @@ from lucy_config_generator.definition import with_actuator_models_of
 from lucy_config_generator.fitted_actuators import FITTED_ACTUATORS_KEY
 from lucy_config_generator.root_blocks import read_root_block
 from lucy_config_generator.root_blocks import strip_root_block
+from lucy_config_store.config_lock import configuration_lock
 from lucy_config_store.seeding import DEFAULT_PRESET
 from lucy_config_store.seeding import with_meta
 import yaml
 
 from .yaml_io import atomic_write_text
-
-APPLYING = (
-    "a configuration is being applied to the robot: wait for the end of the run, "
-    "then activate the preset again"
-)
 
 
 def _calibration_block(text: str) -> dict:
@@ -35,8 +30,6 @@ def _calibration_block(text: str) -> dict:
 
 
 class ConfigStorePresetsMixin:
-    apply_lock: Lock
-
     def list_configs(self) -> list[str]:
         self.ensure_layout()
         return sorted(p.stem for p in self.named_dir.glob("*.yaml"))
@@ -58,6 +51,17 @@ class ConfigStorePresetsMixin:
         return with_actuator_models_of(definition, text)
 
     def write_named_yaml(self, config_name: str, config_yaml: str) -> Path:
+        if config_name != DEFAULT_PRESET:
+            return self._write_named_yaml_unlocked(config_name, config_yaml)
+        with configuration_lock(self.config_dir):
+            return self._write_named_yaml_unlocked(config_name, config_yaml)
+
+    def save_and_activate(self, config_name: str, config_yaml: str) -> str:
+        with configuration_lock(self.config_dir):
+            self._write_named_yaml_unlocked(config_name, config_yaml)
+            return self._activate_unlocked(config_name)
+
+    def _write_named_yaml_unlocked(self, config_name: str, config_yaml: str) -> Path:
         self.ensure_layout()
         path = self._named_path(config_name)
         if config_name == DEFAULT_PRESET and read_root_block(
@@ -88,19 +92,11 @@ class ConfigStorePresetsMixin:
             return {}
         return _calibration_block(text)
 
-    def require_not_applying(self) -> None:
-        if self.apply_lock.locked():
-            raise RuntimeError(APPLYING)
-
     def activate(self, config_name: str) -> str:
-        if not self.apply_lock.acquire(blocking=False):
-            raise RuntimeError(APPLYING)
-        try:
-            return self._activate(config_name)
-        finally:
-            self.apply_lock.release()
+        with configuration_lock(self.config_dir):
+            return self._activate_unlocked(config_name)
 
-    def _activate(self, config_name: str) -> str:
+    def _activate_unlocked(self, config_name: str) -> str:
         self.ensure_layout()
         src = self._named_path(config_name)
         if not src.is_file():
@@ -132,6 +128,10 @@ class ConfigStorePresetsMixin:
         return backup_name
 
     def delete(self, config_name: str) -> None:
+        with configuration_lock(self.config_dir):
+            self._delete_unlocked(config_name)
+
+    def _delete_unlocked(self, config_name: str) -> None:
         active = self.get_active_name()
         if config_name in {"default", active}:
             raise ValueError("cannot delete default or active config")

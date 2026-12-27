@@ -24,6 +24,7 @@ def render_outputs(
     data: dict,
     config_yaml: str,
     boards_set: set[str] | None,
+    installs_firmware: bool,
     progress: Callable[..., None],
 ) -> None:
     with tempfile.TemporaryDirectory(prefix="lucy_config_pipeline_") as tmp:
@@ -82,5 +83,5 @@ def render_outputs(
                 targets={"firmware"},
                 simulation_only=False,
             )
-            if not request.dry_run:
+            if installs_firmware:
                 install_firmware_outputs(paths, out_dir, data)

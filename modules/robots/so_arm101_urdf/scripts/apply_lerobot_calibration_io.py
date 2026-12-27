@@ -17,11 +17,14 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+from contextlib import ExitStack
 from datetime import datetime
 from datetime import timezone
 from pathlib import Path
 
 from lucy_config_generator.data_dir import definition_file
+from lucy_config_store.config_lock import configuration_lock
 from lucy_config_store.seeding import with_meta
 from lucy_config_generator.definition import META_KEY
 from lucy_config_generator.definition import seeded_text
@@ -54,3 +57,15 @@ def active_text(hardware_dir: Path, preset_text: str, preset_name: str) -> str:
     meta = read_root_block(text, META_KEY)
     meta.update({'name': preset_name, 'activated_at': now()})
     return with_meta(preset_text, meta)
+
+
+@contextmanager
+def written_configs_locked(args, hardware_dir: Path):
+    targets = [Path(path).resolve() for path in args.configs or []]
+    config_dirs = {path.parent for path in targets if path.name == 'active.yaml'}
+    if not args.configs:
+        config_dirs = {hardware_dir}
+    with ExitStack() as locks:
+        for config_dir in [] if args.dry_run else sorted(config_dirs):
+            locks.enter_context(configuration_lock(config_dir))
+        yield

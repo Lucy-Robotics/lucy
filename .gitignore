@@ -34,6 +34,9 @@ launcher/config/launcher_config.json.local
 # End-user install profile (written by the Windows installer)
 launcher/config/install.profile.json
 
+# Held while firmware is built or flashed, in its source folder
+.firmware.lock
+
 # Windows executable files
 /dist/
 *.spec

@@ -138,3 +138,29 @@ def test_a_preset_calibrated_again_keeps_its_fitted_actuators(tmp_path, monkeypa
     assert mod.main([str(cal_path)]) == 0
     for path in (preset, preset.parents[1] / 'active.yaml'):
         assert yaml.safe_load(path.read_text(encoding='utf-8'))['fitted_actuators'] == fitted
+
+
+@pytest.mark.parametrize('target', ['preset', 'active'])
+def test_main_changes_nothing_while_the_configuration_is_in_use(
+    tmp_path, capsys, monkeypatch, target
+):
+    from lucy_config_store.config_lock import configuration_lock
+
+    monkeypatch.setenv('LUCY_DATA_DIR', str(tmp_path / 'data'))
+    monkeypatch.delenv('LUCY_CONFIG_DIR', raising=False)
+    cal = tmp_path / 'cal.json'
+    cal.write_text(json.dumps(REAL_CALIBRATION), encoding='utf-8')
+    hardware = tmp_path / 'data' / 'robots' / 'so_arm101_urdf' / 'hardware'
+    mod._seeding.prepare_config_dir('so_arm101_urdf', ROOT)
+    active = hardware / 'active.yaml'
+    before = active.read_bytes()
+    argv = [str(cal)] + (['--config', str(active)] if target == 'active' else [])
+
+    with configuration_lock(hardware):
+        assert mod.main(argv) == 1
+    assert 'error: the robot configuration is in use' in capsys.readouterr().err
+    assert active.read_bytes() == before
+    assert [p.name for p in (hardware / 'configs').iterdir()] == ['default.yaml']
+
+    assert mod.main(argv) == 0
+    assert active.read_bytes() != before

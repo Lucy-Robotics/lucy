@@ -4,6 +4,8 @@ Owns the truth config files under `~/.local/share/lucy`: the `ConfigStore` that 
 
 Opening a store (`lucy_config_store.store_paths.open_robot_store`) seeds the truth dir, and reseeds it, backing up the previous `active.yaml`, when the definition changes (`lucy_config_store.seeding`). `lucy_config_generator` never writes the truth dir.
 
+Every change to `active.yaml` or to the `default` preset takes `config_lock.configuration_lock`, which raises `LockBusy` at once when another process, or another part of this one, holds it. The `*_unlocked` methods are for a caller that already holds it. Seeding takes it only when it has something to write: it waits up to 5 seconds for another start to finish, then raises `LockBusy`. When only `configs/default.yaml` needs restoring and the lock is held, that waits for the next start.
+
 Depends on `lucy_config_generator` only. `lucy_config_pipeline` and `lucy_calibration` depend on this package, never the reverse.
 
 ## Layout
@@ -11,6 +13,7 @@ Depends on `lucy_config_generator` only. `lucy_config_pipeline` and `lucy_calibr
 | Path | Role |
 |------|------|
 | `store/` | `ConfigStore` over the truth dir |
+| `config_lock.py` | the lock of one configuration directory |
 | `seeding.py` | seed and reseed from `robot_definition.yaml` |
 | `store_paths.py` | `open_robot_store` |
 
