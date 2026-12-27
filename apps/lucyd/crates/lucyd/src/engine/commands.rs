@@ -184,8 +184,9 @@ impl Engine {
             if count == 0 {
                 continue;
             }
+            let preferred = recorded.port_of.get(unit_key).copied();
             let ports =
-                self.allocate_ports(instance, count, port_of.get(unit_key).copied(), &reserved)?;
+                self.allocate_ports(instance, count, preferred, &reserved, &recorded.ports())?;
             port_of.insert(unit_key.clone(), ports[0]);
             reserved.extend(ports.iter().copied());
         }
@@ -252,6 +253,7 @@ impl Engine {
         count: usize,
         preferred: Option<u16>,
         taken: &HashSet<u16>,
+        recorded: &[u16],
     ) -> Result<Vec<u16>, String> {
         if count == 0 {
             return Ok(Vec::new());
@@ -268,7 +270,8 @@ impl Engine {
             if ports.len() == count {
                 break;
             }
-            if !taken.contains(&port) && !ports.contains(&port) && port_free(port) {
+            let used = taken.contains(&port) || recorded.contains(&port) || ports.contains(&port);
+            if !used && port_free(port) {
                 ports.push(port);
             }
         }

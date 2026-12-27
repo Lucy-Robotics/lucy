@@ -979,3 +979,102 @@ exec = {sleep}
     #[cfg(not(unix))]
     daemon.shutdown().await;
 }
+
+fn silent_port_workspace() -> Workspace {
+    Workspace::with_module(&format!(
+        r#"
+[units."a@"]
+type = "service"
+exec = {sleep}
+requires = ["demo.b@%i"]
+
+[units."a@".resources]
+tcp_ports = 1
+
+[units."b@"]
+type = "service"
+exec = {sleep}
+
+[units."b@".resources]
+tcp_ports = 1
+
+[units."c@"]
+type = "service"
+exec = {sleep}
+
+[units."c@".resources]
+tcp_ports = 1
+"#,
+        sleep = exec(&["sleep", "%p"]),
+    ))
+}
+
+async fn port_of(daemon: &Daemon, unit: &str) -> u16 {
+    let reply = daemon.client.request(Command::Instances).await.unwrap();
+    let lucyd_proto::Reply::Instances { instances } = reply else {
+        panic!("expected instances, got {reply:?}");
+    };
+    instances
+        .iter()
+        .flat_map(|entry| &entry.ports)
+        .find(|entry| entry.unit == unit)
+        .unwrap_or_else(|| panic!("no port for {unit}: {instances:?}"))
+        .port
+}
+
+#[tokio::test]
+async fn a_unit_started_later_leaves_a_silent_unit_its_port() {
+    let _guard = PORT_LOCK.lock().await;
+    let workspace = silent_port_workspace();
+    let mut daemon = Daemon::start(&workspace).await;
+    daemon.send(support::start("demo.b@x")).await.unwrap();
+    daemon.wait_for("demo.b@x", ActiveState::Active).await;
+    let before = port_of(&daemon, "demo.b@x").await;
+
+    daemon.send(support::start("demo.a@x")).await.unwrap();
+    daemon.wait_for("demo.a@x", ActiveState::Active).await;
+    let a = port_of(&daemon, "demo.a@x").await;
+    let b = port_of(&daemon, "demo.b@x").await;
+    assert_ne!(a, b, "units of one instance must not share a port");
+    assert_eq!(b, before, "a running unit must keep its port");
+    let exec = daemon.detail("demo.a@x").await.exec;
+    assert_eq!(exec[2], a.to_string(), "%p is the reported port");
+    daemon.shutdown().await;
+}
+
+#[tokio::test]
+async fn an_unrelated_unit_of_the_instance_avoids_the_port_of_a_silent_unit() {
+    let _guard = PORT_LOCK.lock().await;
+    let workspace = silent_port_workspace();
+    let mut daemon = Daemon::start(&workspace).await;
+    daemon.send(support::start("demo.b@x")).await.unwrap();
+    daemon.wait_for("demo.b@x", ActiveState::Active).await;
+    let before = port_of(&daemon, "demo.b@x").await;
+
+    daemon.send(support::start("demo.c@x")).await.unwrap();
+    let c = port_of(&daemon, "demo.c@x").await;
+    let b = port_of(&daemon, "demo.b@x").await;
+    assert_eq!(b, before, "a running unit must keep its port");
+    assert_ne!(c, b, "units of one instance must not share a port");
+    daemon.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_port_recorded_twice_in_a_snapshot_is_given_to_one_unit_only() {
+    let _guard = PORT_LOCK.lock().await;
+    let workspace = silent_port_workspace();
+    let runtime = lucyd_proto::address::runtime_dir(workspace.path());
+    std::fs::create_dir_all(&runtime).unwrap();
+    let snapshot = serde_json::json!([{
+        "instance": "x",
+        "port_of": { "demo.a@x": 21500, "demo.b@x": 21500 },
+        "units": [{ "name": "demo.a@x" }]
+    }]);
+    std::fs::write(runtime.join("instances.json"), snapshot.to_string()).unwrap();
+    let daemon = Daemon::start(&workspace).await;
+    let a = port_of(&daemon, "demo.a@x").await;
+    let b = port_of(&daemon, "demo.b@x").await;
+    assert_eq!(a, 21500, "one unit keeps the recorded port");
+    assert_ne!(a, b, "units of one instance must not share a port");
+    daemon.shutdown().await;
+}
