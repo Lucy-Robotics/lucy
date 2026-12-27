@@ -1,7 +1,6 @@
 name: CI fix
 
 # Called by ci.yml when ci-ok fails on a pull request.
-# The agent runs the pull request's code, so its job can write nothing to the repository.
 
 on:
   workflow_call:
@@ -38,74 +37,20 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 
   fix:
-    name: Find the cause and fix it
+    name: Agent
     needs: gate
     if: needs.gate.outputs.run == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
     permissions:
       actions: read
       contents: read
-    outputs:
-      result: ${{ steps.claude.outputs.result }}
-    env:
-      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: prefix-dev/setup-pixi@v0.11.3
-        continue-on-error: true
-        with:
-          pixi-version: v0.86.0
-          cache: true
-          cache-write: ${{ github.ref == 'refs/heads/dev' }}
-          locked: true
-          environments: default
-      # CI tests the branch merged with its base, and a late branch does not have the prompt yet.
-      - name: Read the prompt
-        run: git fetch -q origin "$GITHUB_SHA" && git show FETCH_HEAD:.github/ci-fix-prompt.md > "$RUNNER_TEMP/prompt.md"
-      - name: Read the logs of the failed jobs
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          echo ci-failure.log >> .git/info/exclude
-          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
-            --jq '.jobs[] | select(.conclusion == "failure" and .name != "ci-ok") | "\(.id) \(.name)"' |
-            while read -r id name; do
-              echo "===== $name"
-              gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs"
-            done > ci-failure.log
-      # The credential scrub runs each command in bubblewrap, which AppArmor blocks by default on Ubuntu.
-      - name: Let Claude run commands without its credentials
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends bubblewrap socat
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - run: npm install --global @anthropic-ai/claude-code@2.1.358
-      - name: Fix with Claude
-        id: claude
-        env:
-          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
-          SCHEMA: >-
-            {"type":"object","additionalProperties":false,"required":["fixed","subject","report"],
-            "properties":{"fixed":{"type":"boolean"},"subject":{"type":"string"},"report":{"type":"string"}}}
-        run: |
-          claude -p "$(cat "$RUNNER_TEMP/prompt.md")" --model claude-opus-5-6 \
-            --setting-sources user --strict-mcp-config \
-            --allowedTools "Read,Edit,Write,Glob,Grep,Bash" \
-            --output-format json --json-schema "$SCHEMA" > "$RUNNER_TEMP/claude.json"
-          echo "result=$(jq -ce 'if type == "array" then .[-1] else . end | .structured_output' "$RUNNER_TEMP/claude.json")" >> "$GITHUB_OUTPUT"
-      - name: Keep the change as a patch
-        run: git add -A && git diff --cached --binary "$HEAD_SHA" > "$RUNNER_TEMP/fix.patch"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ci-fix
-          path: ${{ runner.temp }}/fix.patch
-          retention-days: 7
+    uses: ./.github/workflows/ci-fix-agent.yml
+    with:
+      sha: ${{ github.event.pull_request.head.sha }}
+      situation: >-
+        CI failed on a pull request, which is `git diff origin/dev...HEAD`. CI tested it merged with its base,
+        so a failure you cannot reproduce here may come from that merge (`git merge-tree` shows it).
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 
   push:
     name: Push the fix and report
@@ -134,16 +79,9 @@ jobs:
           BRANCH: ${{ github.head_ref }}
           SUBJECT: ${{ fromJSON(needs.fix.outputs.result).subject }}
         run: |
-          git apply --index "$RUNNER_TEMP/fix.patch"
-          if ! git diff --cached --quiet -- .github; then
-            echo "::error::the fix edits .github, refused"
-            exit 1
-          fi
-          [[ "$SUBJECT" =~ ^(feat|evol|fix|docs|test|chore)\([^\)]+\):\ [^[:cntrl:]]+$ ]] || SUBJECT="fix(ci): repair the failing checks"
-          git config user.name lucy-ci-fix
-          git config user.email lucy-ci-fix@lucy-robotics.com
-          git commit -s -m "$SUBJECT"
-          git push origin "HEAD:refs/heads/$BRANCH"
+          git fetch -q origin "$GITHUB_SHA"
+          git show FETCH_HEAD:.github/scripts/ci_fix_push.sh > "$RUNNER_TEMP/push.sh"
+          bash "$RUNNER_TEMP/push.sh"
       # The push cancels this run, and the report must still be posted.
       - name: Report on the pull request
         if: ${{ !failure() }}

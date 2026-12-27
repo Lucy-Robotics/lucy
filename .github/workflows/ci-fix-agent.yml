@@ -1,0 +1,96 @@
+name: CI fix agent
+
+# Looks for the cause of the jobs that failed in the calling run, and keeps its fix as the artifact `ci-fix`.
+# The agent runs the code of the branch, so its job can write nothing to the repository.
+
+on:
+  workflow_call:
+    inputs:
+      sha:
+        description: Commit that failed
+        type: string
+        required: true
+      situation:
+        description: What failed, first lines of the prompt
+        type: string
+        required: true
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: false
+    outputs:
+      result:
+        description: JSON with fixed, subject and report
+        value: ${{ jobs.fix.outputs.result }}
+
+permissions:
+  contents: read
+
+jobs:
+  fix:
+    name: Find the cause and fix it
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      result: ${{ steps.claude.outputs.result }}
+    env:
+      HEAD_SHA: ${{ inputs.sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        continue-on-error: true
+        with:
+          pixi-version: v0.86.0
+          cache: true
+          cache-write: ${{ github.ref == 'refs/heads/dev' }}
+          locked: true
+          environments: default
+      # The commit that failed can be older than the prompt.
+      - name: Read the prompt
+        run: git fetch -q origin "$GITHUB_SHA" && git show FETCH_HEAD:.github/ci-fix-prompt.md > "$RUNNER_TEMP/prompt.md"
+      - name: Read the logs of the failed jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo ci-failure.log >> .git/info/exclude
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion == "failure" and .name != "ci-ok") | "\(.id) \(.name)"' |
+            while read -r id name; do
+              echo "===== $name"
+              gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs"
+            done > ci-failure.log
+      # The credential scrub runs each command in bubblewrap, which AppArmor blocks by default on Ubuntu.
+      - name: Let Claude run commands without its credentials
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends bubblewrap socat
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: npm install --global @anthropic-ai/claude-code@2.1.358
+      - name: Fix with Claude
+        id: claude
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
+          SITUATION: ${{ inputs.situation }}
+          SCHEMA: >-
+            {"type":"object","additionalProperties":false,"required":["fixed","subject","report"],
+            "properties":{"fixed":{"type":"boolean"},"subject":{"type":"string"},"report":{"type":"string"}}}
+        run: |
+          claude -p "$SITUATION"$'\n\n'"$(cat "$RUNNER_TEMP/prompt.md")" --model claude-opus-5-6 \
+            --setting-sources user --strict-mcp-config \
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash" \
+            --output-format json --json-schema "$SCHEMA" > "$RUNNER_TEMP/claude.json"
+          echo "result=$(jq -ce 'if type == "array" then .[-1] else . end | .structured_output' "$RUNNER_TEMP/claude.json")" >> "$GITHUB_OUTPUT"
+      - name: Keep the change as a patch
+        run: git add -A && git diff --cached --binary "$HEAD_SHA" > "$RUNNER_TEMP/fix.patch"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ci-fix
+          path: ${{ runner.temp }}/fix.patch
+          retention-days: 7

@@ -370,3 +370,22 @@ jobs:
         with:
           path: .nightly-e2e-passed
           key: nightly-e2e-passed-${{ needs.changes.outputs.sha }}
+
+  dev-fix:
+    name: Dev fix
+    needs: [changes, workspace, windows-installer, modules]
+    if: >-
+      !cancelled() && contains(needs.*.result, 'failure')
+      && (github.event_name == 'schedule' || github.ref == 'refs/heads/dev')
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/dev-fix.yml
+    with:
+      sha: ${{ needs.changes.outputs.sha || github.sha }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      CI_FIX_DEPLOY_KEY: ${{ secrets.CI_FIX_DEPLOY_KEY }}
+      OPENPROJECT_TOKEN: ${{ secrets.OPENPROJECT_TOKEN }}
+      PULL_REQUEST_TOKEN: ${{ secrets.PULL_REQUEST_TOKEN }}
