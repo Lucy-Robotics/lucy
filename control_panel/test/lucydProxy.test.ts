@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { guardLucydRelay, isLoopbackAddress, lucydWsTarget, robotApiTarget } from '../vite.config.ts';
+import { guardLucydRelay, isLoopbackAddress, lucydLoopbackOnly, lucydWsTarget, robotApiTarget } from '../vite.config.ts';
 
 const throwingReader = () => { throw new Error('ENOENT'); };
 
@@ -47,17 +47,18 @@ test('only loopback peers count as local', () => {
 
 type Handler = (...args: any[]) => void; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-function fakeServer() {
+function fakeServer(guard: (server: Parameters<typeof guardLucydRelay>[0]) => void = guardLucydRelay) {
   const log: string[] = [];
   let middleware: Handler = () => {};
   let upgrade: Handler = () => {};
-  guardLucydRelay({
+  guard({
     middlewares: { use: (h) => { middleware = h; log.push('middleware'); } },
     httpServer: { prependListener: (_event, l) => { upgrade = l; log.push('upgrade'); } },
   });
   return { log, middleware: (...a: unknown[]) => middleware(...a), upgrade: (...a: unknown[]) => upgrade(...a) };
 }
-const peer = (remoteAddress: string, url = '/lucyd') => ({ url, socket: { remoteAddress } });
+const peer = (remoteAddress: string, url = '/lucyd', headers: Record<string, string> = {}) =>
+  ({ url, socket: { remoteAddress }, headers: { host: 'localhost:4004', ...headers } });
 
 test('the relay guard registers a middleware and a prepended upgrade listener', () => {
   assert.deepEqual(fakeServer().log, ['middleware', 'upgrade']);
@@ -93,6 +94,27 @@ test('the lucyd relay destroys the socket of a remote WebSocket upgrade only', (
   assert.deepEqual(calls, ['socket']);
   assert.equal(local.url, '/lucyd');
   assert.equal(other.url, '/api/ros');
+});
+
+test('the preview server guards the relay like the dev server', () => {
+  const { configureServer, configurePreviewServer } = lucydLoopbackOnly();
+  for (const hook of [configureServer, configurePreviewServer]) {
+    assert.deepEqual(fakeServer(hook).log, ['middleware', 'upgrade']);
+  }
+});
+
+test('the lucyd relay refuses what a reverse proxy on this machine forwards', () => {
+  const server = fakeServer();
+  const destroyed = (headers: Record<string, string>) => {
+    let count = 0;
+    server.upgrade(peer('127.0.0.1', '/lucyd', headers), { destroy: () => count++ });
+    return count === 1;
+  };
+  assert.ok(destroyed({ host: 'demo.example.com' }));
+  assert.ok(destroyed({ host: 'demo.example.com', origin: 'http://localhost' }));
+  assert.ok(destroyed({ host: 'localhost.example.com' }));
+  assert.ok(destroyed({ 'x-forwarded-for': '203.0.113.9' }));
+  for (const host of ['localhost', 'localhost:4004', '127.0.0.1:4004', '[::1]:4004']) assert.ok(!destroyed({ host }), host);
 });
 
 test('the page gets the id, name, type and description of every catalog module', async () => {

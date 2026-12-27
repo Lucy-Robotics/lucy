@@ -26,6 +26,10 @@ enum Action {
         /// WebSocket address for browsers, e.g. the control panel.
         #[arg(long, env = "LUCYD_WS_LISTEN")]
         ws_listen: Option<SocketAddr>,
+        /// Second WebSocket address, off by default, for the reverse proxy of a public website:
+        /// its visitors can only switch the emulated robot.
+        #[arg(long, env = "LUCYD_PUBLIC_LISTEN")]
+        public_listen: Option<SocketAddr>,
     },
     Check,
 }
@@ -53,12 +57,17 @@ fn execute(cli: Cli) -> Result<ExitCode> {
             .context("no Lucy workspace found, pass --workspace")?,
     };
     match cli.command {
-        Action::Run { listen, ws_listen } => {
+        Action::Run {
+            listen,
+            ws_listen,
+            public_listen,
+        } => {
             let runtime = tokio::runtime::Runtime::new()?;
             runtime.block_on(daemon::run(
                 &workspace,
                 listen.unwrap_or_else(default_address),
                 Some(ws_listen.unwrap_or_else(default_ws_address)),
+                public_listen,
             ))?;
             Ok(ExitCode::SUCCESS)
         }

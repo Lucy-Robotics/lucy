@@ -129,6 +129,41 @@ fn the_restricted_policy_refuses_shutdown_only() {
     assert!(CommandPolicy::Restricted.allows(&Command::Reload));
 }
 
+#[test]
+fn the_public_policy_only_looks_and_switches_the_emulated_robot() {
+    let start = |unit: &str| Command::Start {
+        unit: unit.into(),
+        args: vec!["so_arm101_urdf".into()],
+    };
+    let stop = |unit: &str| Command::Stop { unit: unit.into() };
+    for command in [
+        Command::Hello { proto: 2 },
+        Command::List,
+        Command::Subscribe,
+        Command::Instances,
+        start("lucy.emulator@"),
+        stop("lucy.emulator@so_arm101_urdf"),
+    ] {
+        assert!(CommandPolicy::Public.allows(&command), "{command:?}");
+    }
+    let unit = String::from("lucy.emulator@so_arm101_urdf");
+    for command in [
+        start("lucy.add@"),
+        start("lucy.remove@"),
+        start("lucy.hardware@"),
+        start("lucy.simulation@"),
+        start("lucy.emulator"),
+        stop("control_panel.dev"),
+        Command::Get { unit: unit.clone() },
+        Command::Tree { unit: unit.clone() },
+        Command::Restart { unit },
+        Command::Reload,
+        Command::Shutdown,
+    ] {
+        assert!(!CommandPolicy::Public.allows(&command), "{command:?}");
+    }
+}
+
 #[tokio::test]
 async fn a_session_answers_subscribe_and_list() {
     let mut session = start_session(CommandPolicy::Full);

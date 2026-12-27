@@ -15,13 +15,31 @@ pub enum CommandPolicy {
     Full,
     /// Every command except `shutdown`: a browser must not stop the daemon.
     Restricted,
+    /// Look, and switch the emulated robot: for the visitors of a public website.
+    Public,
 }
+
+/// The only unit a public visitor starts and stops: a robot without hardware.
+const PUBLIC_TEMPLATE: &str = "lucy.emulator@";
 
 impl CommandPolicy {
     pub fn allows(&self, command: &Command) -> bool {
         match self {
             CommandPolicy::Full => true,
             CommandPolicy::Restricted => !matches!(command, Command::Shutdown),
+            CommandPolicy::Public => match command {
+                Command::Hello { .. } | Command::List | Command::Subscribe | Command::Instances => {
+                    true
+                }
+                Command::Start { unit, .. } | Command::Stop { unit } => {
+                    unit.starts_with(PUBLIC_TEMPLATE)
+                }
+                Command::Get { .. }
+                | Command::Tree { .. }
+                | Command::Restart { .. }
+                | Command::Reload
+                | Command::Shutdown => false,
+            },
         }
     }
 

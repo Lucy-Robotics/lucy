@@ -107,6 +107,17 @@ export function isLoopbackAddress(address: string | undefined): boolean {
 }
 
 const LUCYD_PATH = /^\/lucyd/;
+const LOCAL_HOST = /^(localhost|127(\.\d{1,3}){3}|\[::1\])(:\d+)?$/i;
+const PROXY_HEADERS = ["forwarded", "x-forwarded-for", "x-real-ip", "via"];
+
+/** A reverse proxy on this machine also connects from loopback: its headers or the public Host tell it apart. */
+function isLocalRequest({ socket, headers }: GuardReq): boolean {
+  return (
+    isLoopbackAddress(socket?.remoteAddress) &&
+    LOCAL_HOST.test(String(headers.host)) &&
+    !PROXY_HEADERS.some((name) => name in headers)
+  );
+}
 
 interface GuardServer {
   middlewares: { use(handler: (req: GuardReq, res: GuardRes, next: () => void) => void): unknown };
@@ -116,6 +127,7 @@ interface GuardServer {
 }
 interface GuardReq {
   url?: string;
+  headers: Record<string, string | string[] | undefined>;
   socket?: { remoteAddress?: string };
 }
 interface GuardRes {
@@ -124,8 +136,9 @@ interface GuardRes {
 }
 
 /**
- * The dev server listens on the LAN (`host: true`) and lucyd can start and stop hardware units, so
- * the ^/lucyd relay only serves loopback peers: open the panel on localhost to use it. HTTP gets a
+ * The dev and preview servers listen on the LAN (`host: true`) and lucyd can start and stop hardware units,
+ * so the ^/lucyd relay only serves local requests: open the panel on localhost to use it. A proxy that sends
+ * neither the public Host nor a forwarding header looks local, so it must block /lucyd itself. HTTP gets a
  * 403, a WebSocket upgrade has its socket destroyed. The middleware is registered directly, so it runs
  * before Vite's proxy middleware; the upgrade listener is prepended and also rewrites req.url, which
  * protects in either listener order because the proxy reads req.url when it handles the event.
@@ -133,12 +146,12 @@ interface GuardRes {
  */
 export function guardLucydRelay(server: GuardServer): void {
   server.middlewares.use((req, res, next) => {
-    if (!LUCYD_PATH.test(req.url ?? "") || isLoopbackAddress(req.socket?.remoteAddress)) return next();
+    if (!LUCYD_PATH.test(req.url ?? "") || isLocalRequest(req)) return next();
     res.statusCode = 403;
     res.end("lucyd relay is limited to loopback clients");
   });
   server.httpServer?.prependListener("upgrade", (req, socket) => {
-    if (!LUCYD_PATH.test(req.url ?? "") || isLoopbackAddress(req.socket?.remoteAddress)) return;
+    if (!LUCYD_PATH.test(req.url ?? "") || isLocalRequest(req)) return;
     // destroy() does not stop Vite's own proxy upgrade listener: make its ^/lucyd match
     // fail so it cannot forward the request, whichever listener runs first.
     req.url = "/__lucyd_forbidden";
@@ -146,13 +159,9 @@ export function guardLucydRelay(server: GuardServer): void {
   });
 }
 
-function lucydLoopbackOnly(): Plugin {
-  return {
-    name: "lucyd-loopback-only",
-    configureServer(server) {
-      guardLucydRelay(server as unknown as GuardServer);
-    },
-  };
+export function lucydLoopbackOnly() {
+  const guard = (server: unknown) => guardLucydRelay(server as GuardServer);
+  return { name: "lucyd-loopback-only", configureServer: guard, configurePreviewServer: guard } satisfies Plugin;
 }
 
 const INSTANCE_PORTS = { min: 21000, max: 21999 } as const;
