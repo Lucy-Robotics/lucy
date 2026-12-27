@@ -110,6 +110,12 @@ def test_the_full_e2e_runs_every_platform_and_every_backend():
         "gazebo (linux)", "gazebo (linux-arm)", "robocar_urdf (linux)"]
 
 
+def test_the_full_e2e_runs_on_the_given_platforms_only():
+    result = plan([], CAT, everything=True, on=["linux", "windows"])
+    assert result["platforms"] == [PLATFORMS["linux"], PLATFORMS["windows"]]
+    assert {job["runner"] for job in result["module_e2e"]} <= {"ubuntu-latest", "windows-latest"}
+
+
 def test_the_gamepad_and_the_launch_module_run_the_robocar_e2e_but_core_does_not():
     def jobs(path):
         return [job["name"] for job in plan([path], CAT)["module_e2e"]]
