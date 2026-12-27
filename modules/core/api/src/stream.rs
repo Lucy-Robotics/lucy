@@ -46,6 +46,10 @@ async fn serve(mut socket: WebSocket, link: RobotLink, client_id: String) {
 
 async fn relay(socket: &mut WebSocket, link: &RobotLink, client_id: &str) {
     let mut states = link.states.subscribe();
+    let mut description = link.description.subscribe();
+    if !description.borrow().is_empty() {
+        description.mark_changed();
+    }
     loop {
         tokio::select! {
             incoming = socket.recv() => match incoming {
@@ -65,6 +69,12 @@ async fn relay(socket: &mut WebSocket, link: &RobotLink, client_id: &str) {
                 Some(Ok(_)) => {}
                 _ => return,
             },
+            Ok(()) = description.changed() => {
+                let notice = json!({ "description": "changed" }).to_string();
+                if socket.send(Message::Text(notice.into())).await.is_err() {
+                    return;
+                }
+            }
             state = states.recv() => match state {
                 Ok(state) => {
                     if socket.send(Message::Binary(state.encode().into())).await.is_err() {

@@ -1,5 +1,6 @@
 pub mod bridge;
 pub mod controllers;
+pub mod description;
 pub mod frame;
 pub mod loopback;
 pub mod mesh;
@@ -16,9 +17,10 @@ mod trajectories;
 #[cfg(feature = "ros")]
 pub mod video;
 
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use tokio::net::TcpListener;
+use tower_http::compression::CompressionLayer;
 
 use robot::RobotLink;
 
@@ -26,7 +28,15 @@ pub fn router(link: RobotLink) -> Router {
     Router::new()
         .route("/health", get(|| async { "ok" }))
         .route("/robot/joints", get(joint_names))
+        .route(
+            "/robot/description",
+            get(description::get_description).layer(CompressionLayer::new()),
+        )
         .route("/robot/mesh", get(mesh_route::get_mesh))
+        .route(
+            "/robot/meshes",
+            post(mesh_route::stream_meshes).layer(CompressionLayer::new()),
+        )
         .route("/robot/stream", get(stream::robot_stream))
         .with_state(link)
 }

@@ -7,10 +7,10 @@
  * Loads the robot model via urdf-loader (full FK, DAE/STL/OBJ loading, visual origins
  * and joint transforms).
  *
- * Both the model and its meshes come over ROS, so the viewer needs no
+ * Both the model and its meshes come from the Universal API, so the viewer needs no
  * filesystem access:
- *  - the URDF XML from the latched `/robot_description` topic (RobotDescriptionHandler);
- *  - each `<mesh>` from the `mesh/get` service (MeshHandler), parsed in a custom
+ *  - the URDF XML from RobotDescriptionHandler;
+ *  - each `<mesh>` from the mesh source (`Services/meshes`), parsed in a custom
  *    `loadMeshCb` rather than fetched as a URL.
  *
  * Module-level cache: once loaded in a browser session, subsequent mounts
@@ -29,6 +29,7 @@ import { runWithConcurrency } from '../Utils/concurrency.utils';
 import { formatCaughtError } from '../Utils/error.utils';
 import { decodeStlPayload, payloadBytes } from '../Utils/mesh.utils';
 import { parseMeshGlb } from '../Services/meshes/parseMeshGlb';
+import { openMeshSource } from '../Services/meshes/meshSource';
 import { useMeshQuality } from './useMeshQuality';
 import { lastFrameCostMs } from '../Utils/frameCost';
 import { baseFirstOrder, urdfMeshDepths } from '../Utils/urdfMeshDepths';
@@ -106,12 +107,13 @@ export function useRobotModel(): UseRobotModelReturn {
     const [error, setError] = useState<string | null>(null);
 
     // The URDF string most recently parsed — guards against re-parsing the same
-    // model when the latched topic re-delivers it (e.g. after a reconnect).
+    // model when it is delivered again (e.g. after a reconnect).
     const quality = useMeshQuality();
     const loadedUrdfRef = useRef<string | null>(globalCache.ready ? globalCache.modelKey : null);
     // Bumped by reload() to force a fresh subscription + parse.
     const [reloadToken, setReloadToken] = useState(0);
     const runRef = useRef(0);
+    const streamsRef = useRef<AbortController | null>(null);
     const robotRef = useRef<URDFRobot | null>(robot);
 
     const showRobot = useCallback((next: URDFRobot | null) => {
@@ -127,6 +129,9 @@ export function useRobotModel(): UseRobotModelReturn {
     const parseAndLoad = useCallback(async (urdf: string, modelKey: string) => {
         const run = ++runRef.current;
         const stale = () => runRef.current !== run;
+        streamsRef.current?.abort();
+        const streams = new AbortController();
+        streamsRef.current = streams;
         if (!isWebGLAvailable()) {
             setError('WebGL is not supported in this browser.');
             setLoading(false);
@@ -146,7 +151,6 @@ export function useRobotModel(): UseRobotModelReturn {
             const colladaLoader = new ColladaLoader();
             const stlLoader = new STLLoader();
             const mtlLoader = new MTLLoader();
-            const meshCache = new Map<string, Promise<MeshPayload>>(); // dedupe shared meshes
             const tasks: Array<() => Promise<void>> = [];
             let total = 0;
             let completed = 0;
@@ -165,6 +169,8 @@ export function useRobotModel(): UseRobotModelReturn {
 
             const depthOf = urdfMeshDepths(urdf);
             const taskPaths: string[] = [];
+            const baseFirst = [...depthOf].sort(([, a], [, b]) => a - b).map(([path]) => path);
+            const meshOf = openMeshSource(baseFirst, quality, streams.signal);
             const loader = new URDFLoader();
             loader.loadMeshCb = (path, _manager, done) => {
                 taskPaths.push(path);
@@ -172,12 +178,7 @@ export function useRobotModel(): UseRobotModelReturn {
                     if (stale()) return;
                     try {
                         const lower = path.toLowerCase();
-                        let cached = meshCache.get(path);
-                        if (!cached) {
-                            cached = MeshHandler.getMesh(path, quality);
-                            meshCache.set(path, cached);
-                        }
-                        const payload = await cached;
+                        const payload = await meshOf(path);
                         if (payload.encoding === 'glb_base64' || payload.encoding === 'glb') {
                             servesGlb = true;
                             done(await parseMeshGlb(payloadBytes(payload).slice().buffer));
@@ -334,6 +335,7 @@ export function useRobotModel(): UseRobotModelReturn {
         globalCache = { ready: false };
         loadedUrdfRef.current = null;
         runRef.current++;
+        streamsRef.current?.abort();
         showRobot(null);
         setLoading(true);
         setProgress(0);

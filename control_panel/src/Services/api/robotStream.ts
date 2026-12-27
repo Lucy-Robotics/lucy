@@ -7,7 +7,7 @@ import { decodeJointFrame, encodeJointFrame } from './jointFrame.ts';
 import { withClientId } from '../../Utils/clientIdentity.ts';
 
 export type ControlReply = { active_client: string; refused: string };
-type ServerText = { client_id?: unknown; active_client?: unknown; refused?: unknown };
+type ServerText = { client_id?: unknown; active_client?: unknown; refused?: unknown; description?: unknown };
 
 export class RobotStream {
     private static instance: RobotStream | null = null;
@@ -17,6 +17,9 @@ export class RobotStream {
     private jointOrder: string[] = [];
     private loadingJointOrder = false;
     private latestPositions = new Map<string, number>();
+    private descriptionListeners = new Set<() => void>();
+    private descriptionAnnounced = false;
+    private closeListeners = new Set<() => void>();
     private _clientId = '';
     private seq = 0;
 
@@ -49,9 +52,26 @@ export class RobotStream {
             if (this.socket === socket) this.receive(event.data);
         };
         socket.onclose = () => {
-            if (this.socket === socket) this.reset();
+            if (this.socket !== socket) return;
+            this.reset();
+            this.closeListeners.forEach((listener) => listener());
         };
         this.socket = socket;
+    }
+
+    reopen() {
+        if (this.url) this.connect(this.url);
+    }
+
+    onClose(listener: () => void): () => void {
+        this.closeListeners.add(listener);
+        return () => this.closeListeners.delete(listener);
+    }
+
+    onDescription(listener: () => void): () => void {
+        this.descriptionListeners.add(listener);
+        if (this.descriptionAnnounced) listener();
+        return () => this.descriptionListeners.delete(listener);
     }
 
     requestControl(acquire: boolean): Promise<ControlReply | null> {
@@ -94,6 +114,9 @@ export class RobotStream {
         if (typeof message.client_id === 'string') {
             this._clientId = message.client_id;
             void this.loadJointOrder();
+        } else if (message.description !== undefined) {
+            this.descriptionAnnounced = true;
+            this.descriptionListeners.forEach((listener) => listener());
         } else if (typeof message.active_client === 'string') {
             const refused = typeof message.refused === 'string' ? message.refused : '';
             this.pendingReplies.shift()?.({ active_client: message.active_client, refused });
@@ -120,6 +143,7 @@ export class RobotStream {
         this.socket = null;
         this.loadingJointOrder = false;
         this._clientId = '';
+        this.descriptionAnnounced = false;
         this.jointOrder = [];
         this.latestPositions.clear();
         this.pendingReplies.splice(0).forEach((resolve) => resolve(null));

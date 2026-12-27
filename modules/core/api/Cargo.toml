@@ -5,20 +5,20 @@ edition = "2024"
 license = "GPL-3.0"
 
 [features]
-ros = ["dep:r2r", "dep:futures-util"]
+ros = ["dep:r2r"]
 
 [dependencies]
 axum = { version = "0.8", features = ["ws"] }
 base64 = "0.22"
-futures-util = { version = "0.3", optional = true }
+futures-util = "0.3"
 parking_lot = "0.12"
 r2r = { version = "0.9", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time"] }
+tower-http = { version = "0.6", features = ["compression-gzip"] }
 
 [dev-dependencies]
-futures-util = "0.3"
 tokio-tungstenite = "0.26"
 
 [[example]]

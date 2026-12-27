@@ -5,7 +5,7 @@
 
 import type { Page } from '@playwright/test';
 import type { ClientRequest, InstanceInfo, Reply } from '../../src/Services/lucyd/types.ts';
-import { INSTANCE_API_PORT, ROS_SERVICES, ROS_TOPICS, instanceUnit, lucydModules } from '../fixtures/backendReplies.ts';
+import { INSTANCE_API_PORT, ROBOT_URDF, ROS_SERVICES, ROS_TOPICS, instanceUnit, lucydModules } from '../fixtures/backendReplies.ts';
 
 /**
  * unreachable: no backend at all. idle: lucyd answers, no robot runs.
@@ -71,8 +71,16 @@ export async function fakeBackend(page: Page, connection: Connection, log?: (lin
     await page.route(/\/(api|api-port\/\d+)\/ros(\?|$)/, (route) => (
         connection === 'connected' ? route.fulfill({ status: 426 }) : route.fulfill({ status: 502 })
     ));
+    await page.route(/\/robot\/description$/, (route) => (
+        connection === 'connected' ? route.fulfill({ body: ROBOT_URDF }) : route.fulfill({ status: 502 })
+    ));
     await page.routeWebSocket(/.*/, (socket) => {
         const path = new URL(socket.url()).pathname;
+        if (connection === 'connected' && path.endsWith('/robot/stream')) {
+            socket.send(JSON.stringify({ client_id: 'a11y' }));
+            socket.send(JSON.stringify({ description: 'changed' }));
+            return;
+        }
         const answer = path === '/lucyd' && connection !== 'unreachable' ? lucyd(connection)
             : connection === 'connected' && /^\/(api|api-port\/\d+)\/ros$/.test(path) ? rosbridge
                 : null;

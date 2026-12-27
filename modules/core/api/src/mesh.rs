@@ -18,6 +18,14 @@ impl MeshEncoding {
         }
     }
 
+    pub fn tag(self) -> u8 {
+        match self {
+            Self::Glb => 1,
+            Self::Zlib => 2,
+            Self::Utf8 => 3,
+        }
+    }
+
     pub fn content_type(self) -> &'static str {
         match self {
             Self::Glb => "model/gltf-binary",
@@ -43,6 +51,17 @@ pub struct MeshRequest {
     pub path: String,
     pub quality: String,
     pub reply: oneshot::Sender<Result<Mesh, MeshError>>,
+}
+
+pub const MISSING_TAG: u8 = 0;
+
+pub fn stream_frame(mesh: Option<Mesh>) -> Vec<u8> {
+    let (tag, bytes) = mesh.map_or((MISSING_TAG, Vec::new()), |m| (m.encoding.tag(), m.bytes));
+    let mut frame = Vec::with_capacity(5 + bytes.len());
+    frame.push(tag);
+    frame.extend((bytes.len() as u32).to_le_bytes());
+    frame.extend(bytes);
+    frame
 }
 
 pub fn from_service_payload(encoding: &str, data: String) -> Result<Mesh, String> {

@@ -1,7 +1,6 @@
-use std::sync::Arc;
 use std::time::Duration;
 
-use futures_util::{Stream, StreamExt};
+use futures_util::{Stream, StreamExt, stream};
 use r2r::controller_manager_msgs::srv::{ListControllers, ListHardwareInterfaces};
 use r2r::lucy_msgs::srv::{ClientControl, GetMesh};
 use r2r::sensor_msgs::msg::JointState;
@@ -24,6 +23,8 @@ const CONTROL_UNANSWERED: &str = "the client registry did not answer";
 const HOLD_UNCONFIRMED: &str =
     "the robot's current position could not be sent to its controllers, try again";
 const MESH_TIMEOUT: Duration = Duration::from_secs(30);
+/// The services QoS keeps the last 10 replies: more calls at once lose some.
+const MESHES_IN_FLIGHT: usize = 8;
 const MESH_UNANSWERED: &str = "/mesh/get did not answer";
 
 pub struct RosLink {
@@ -40,6 +41,7 @@ pub fn start() -> r2r::Result<RosLink> {
         .transient_local();
     let joint_states = node.subscribe::<JointState>("/joint_states", QosProfile::sensor_data())?;
     let active_client = node.subscribe::<RosString>("/lucy/active_client", latched.clone())?;
+    let description = node.subscribe::<RosString>("/robot_description", latched.clone())?;
     let heartbeat =
         node.create_publisher::<RosString>("/lucy/client_heartbeat", QosProfile::default())?;
     let goodbye =
@@ -60,6 +62,7 @@ pub fn start() -> r2r::Result<RosLink> {
     let node = NodeHandle::spin(node);
     let (routes_tx, routes) = watch::channel(Vec::new());
     tokio::spawn(forward_joint_states(link.clone(), joint_states));
+    tokio::spawn(track_description(link.clone(), description));
     tokio::spawn(track_active_client(link.clone(), active_client));
     tokio::spawn(send_heartbeats(link.clone(), heartbeat));
     tokio::spawn(handle_requests(
@@ -71,7 +74,7 @@ pub fn start() -> r2r::Result<RosLink> {
         Trajectories::new(link.clone(), routes.clone(), node.clone()),
     ));
     tokio::spawn(publish_socket_count(link.sockets.subscribe(), socket_count));
-    tokio::spawn(serve_meshes(Arc::new(meshes), requests.meshes));
+    tokio::spawn(serve_meshes(meshes, requests.meshes));
     tokio::spawn(refresh_routes(list, routes_tx));
     tokio::spawn(forward_targets(Trajectories::new(
         link.clone(),
@@ -79,6 +82,19 @@ pub fn start() -> r2r::Result<RosLink> {
         node.clone(),
     )));
     Ok(RosLink { link, node })
+}
+
+async fn track_description(
+    link: RobotLink,
+    mut descriptions: impl Stream<Item = RosString> + Unpin,
+) {
+    while let Some(description) = descriptions.next().await {
+        link.description.send_if_modified(|current| {
+            let changed = *current != description.data;
+            *current = description.data;
+            changed
+        });
+    }
 }
 
 async fn publish_socket_count(mut sockets: watch::Receiver<i32>, publisher: Publisher<Int32>) {
@@ -180,16 +196,18 @@ async fn handle_requests(
 }
 
 async fn serve_meshes(
-    client: Arc<Client<GetMesh::Service>>,
+    client: Client<GetMesh::Service>,
     mut requests: mpsc::UnboundedReceiver<MeshRequest>,
 ) {
-    while let Some(request) = requests.recv().await {
-        let client = client.clone();
-        tokio::spawn(async move {
+    stream::poll_fn(move |cx| requests.poll_recv(cx))
+        .for_each_concurrent(MESHES_IN_FLIGHT, |request| async {
+            if request.reply.is_closed() {
+                return;
+            }
             let mesh = fetch_mesh(&client, request.path, request.quality).await;
             let _ = request.reply.send(mesh);
-        });
-    }
+        })
+        .await;
 }
 
 async fn fetch_mesh(
