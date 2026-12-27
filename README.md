@@ -101,8 +101,8 @@ No robot needed, Lucy starts on the emulator:
 | `lucy` | Opens the Lucy TUI, and the control panel in the browser once it is ready |
 | `lucy --no-open` | Opens the Lucy TUI without opening the browser (or `LUCY_NO_OPEN=1` in `.env`) |
 | `lucy list` | Lists the modules |
-| `lucy add <module>` | Adds a module; a running Lucy loads it without a restart |
-| `lucy remove <module>` | Removes a module; a running Lucy stops only what used it |
+| `lucy add <module>` | Adds a module |
+| `lucy remove <module>` | Removes a module |
 | `lucy install` | Installs and builds your modules again, which also repairs them |
 | `lucy update` | Pulls the latest code, then runs `lucy install` |
 | `lucy build` | Rebuilds what changed |
