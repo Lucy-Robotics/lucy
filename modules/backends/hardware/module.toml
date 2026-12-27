@@ -68,6 +68,7 @@ requires = ["core.zenohd@%i", "hardware.calibrated@%i"]
 after = ["core.zenohd@%i", "core.rsp@%i", "hardware.calibrated@%i"]
 restart = "on-failure"
 restart_sec = 2
+relaunch = false
 
 [units."controllers@"]
 type = "oneshot"

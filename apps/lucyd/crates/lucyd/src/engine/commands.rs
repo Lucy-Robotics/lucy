@@ -76,6 +76,12 @@ impl Engine {
     fn queue(&mut self, name: &UnitName) -> Result<String, String> {
         let defs = self.closure_of(name)?;
         start_order(&defs).map_err(|e| e.to_string())?;
+        if defs.values().any(|def| !def.relaunch) {
+            let instance = name.instance.as_ref();
+            if let Some(entry) = instance.and_then(|name| self.instances.get_mut(name)) {
+                entry.no_relaunch = true;
+            }
+        }
         for (key, def) in defs {
             self.refresh(&key, def);
             self.scheduler.start(&key);
@@ -123,6 +129,7 @@ impl Engine {
             args,
             port_of: plan.port_of,
             exclusive: plan.exclusive,
+            no_relaunch: recorded.no_relaunch,
         };
         self.set_entry(instance, Some(entry));
         Ok(())
@@ -177,8 +184,9 @@ impl Engine {
             if count == 0 {
                 continue;
             }
+            let preferred = recorded.port_of.get(unit_key).copied();
             let ports =
-                self.allocate_ports(instance, count, port_of.get(unit_key).copied(), &reserved)?;
+                self.allocate_ports(instance, count, preferred, &reserved, &recorded.ports())?;
             port_of.insert(unit_key.clone(), ports[0]);
             reserved.extend(ports.iter().copied());
         }
@@ -245,6 +253,7 @@ impl Engine {
         count: usize,
         preferred: Option<u16>,
         taken: &HashSet<u16>,
+        recorded: &[u16],
     ) -> Result<Vec<u16>, String> {
         if count == 0 {
             return Ok(Vec::new());
@@ -261,7 +270,8 @@ impl Engine {
             if ports.len() == count {
                 break;
             }
-            if !taken.contains(&port) && !ports.contains(&port) && port_free(port) {
+            let used = taken.contains(&port) || recorded.contains(&port) || ports.contains(&port);
+            if !used && port_free(port) {
                 ports.push(port);
             }
         }
@@ -332,7 +342,7 @@ impl Engine {
                 if live.is_empty() {
                     return None;
                 }
-                let relaunch = live.iter().all(|(_, unit)| unit.def.relaunch);
+                let relaunch = !entry.no_relaunch && live.iter().all(|(_, unit)| unit.def.relaunch);
                 let units: Vec<SnapshotUnit> = live
                     .iter()
                     .map(|(key, unit)| SnapshotUnit {
@@ -387,6 +397,7 @@ impl Engine {
                 args: entry.args.clone(),
                 port_of: entry.port_of.clone(),
                 exclusive: entry.exclusive.clone(),
+                no_relaunch: false,
             };
             self.set_entry(&entry.instance, Some(recorded));
             for unit in &entry.units {
