@@ -9,6 +9,7 @@ import React, {
     useContext,
     useEffect,
     useMemo,
+    useRef,
     useState,
 } from 'react';
 import type { ControllerJointConfig } from '../Constants/rosConfig';
@@ -28,6 +29,8 @@ export type ActiveHardwareFetchOk = {
 };
 export type ActiveHardwareFetchFail = { ok: false; message: string };
 export type ActiveHardwareFetchResult = ActiveHardwareFetchOk | ActiveHardwareFetchFail;
+
+const STALE_FETCH: ActiveHardwareFetchFail = { ok: false, message: 'A newer request replaced this one.' };
 
 interface ActiveHardwareRosContextValue {
     /** ROS package wired on lucy_config_pipeline (echo of GetConfig.robot_package); empty until fetched. */
@@ -76,6 +79,7 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
     const [activeHardwareLoading, setActiveHardwareLoading] = useState(false);
     const [activeHardwareError, setActiveHardwareError] = useState<string | null>(null);
     const [epoch, setEpoch] = useState(0);
+    const latestFetch = useRef(0);
     const [serverRobotPackage, setServerRobotPackage] = useState('');
     const { jointLimits: urdfJointLimits, mockHardware } = useRobotDescription(isConnected);
     const [productionModeSetting, setProductionMode] = useState(isProductionModeEnabled);
@@ -111,10 +115,14 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
         if (!isConnected) {
             return { ok: false, message: 'Not connected to ROS bridge.' };
         }
+        // A request lost by a reconnection fails 45 s later: only the latest one may change the state.
+        const fetchId = ++latestFetch.current;
+        const isStale = () => fetchId !== latestFetch.current;
         setActiveHardwareLoading(true);
         setActiveHardwareError(null);
         try {
             const res = await HardwareConfigHandler.getConfig('');
+            if (isStale()) return STALE_FETCH;
             if (!res.success) {
                 const msg = res.message || 'Failed to load active hardware config';
                 Diagnostics.record('connection', 'hardware', 'error', msg);
@@ -145,6 +153,7 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
             setEpoch((e) => e + 1);
             return { ok: true, doc, configName: res.config_name || '' };
         } catch (e) {
+            if (isStale()) return STALE_FETCH;
             const msg = e instanceof Error ? e.message : 'Failed to load active hardware config';
             setActiveHardwareError(msg);
             setActiveHardwareDoc(null);
@@ -153,12 +162,13 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
             setServerFlashedAt('');
             return { ok: false, message: msg };
         } finally {
-            setActiveHardwareLoading(false);
+            if (!isStale()) setActiveHardwareLoading(false);
         }
     }, [isConnected]);
 
     useEffect(() => {
         if (!isConnected) {
+            latestFetch.current++;
             setActiveHardwareDoc(null);
             setActiveHardwareConfigName('');
             setServerFlashedConfigName('');
