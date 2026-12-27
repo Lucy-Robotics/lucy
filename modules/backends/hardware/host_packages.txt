@@ -1,0 +1,11 @@
+common/communication
+common/core
+drivers/feetech
+common/host
+drivers/pwm
+drivers/pwm-servo
+common/security
+drivers/serial
+common/telemetry
+firmwares/host
+firmwares/mcu_bridge

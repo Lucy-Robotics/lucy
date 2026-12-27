@@ -335,9 +335,18 @@ jobs:
       plan: ${{ needs.changes.outputs.module_e2e }}
       ref: ${{ github.event_name == 'schedule' && 'dev' || github.sha }}
 
+  firmware-macos:
+    name: "macOS: firmware host tests"
+    needs: changes
+    if: needs.changes.outputs.run == 'true' && !(github.event_name == 'push' && github.ref == 'refs/heads/dev')
+    uses: ./.github/workflows/firmware-host.yml
+    with:
+      runner: macos-latest
+      ref: ${{ github.event_name == 'schedule' && 'dev' || github.sha }}
+
   mark-tested:
     name: Mark dev's commit as passed by the nightly
-    needs: [changes, workspace, windows-installer, modules]
+    needs: [changes, workspace, windows-installer, modules, firmware-macos]
     if: >-
       always() && github.event_name == 'schedule' && needs.changes.outputs.run == 'true'
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
@@ -353,7 +362,7 @@ jobs:
 
   dev-fix:
     name: Dev fix
-    needs: [changes, workspace, windows-installer, modules]
+    needs: [changes, workspace, windows-installer, modules, firmware-macos]
     if: >-
       !cancelled() && contains(needs.*.result, 'failure')
       && (github.event_name == 'schedule' || github.ref == 'refs/heads/dev')
