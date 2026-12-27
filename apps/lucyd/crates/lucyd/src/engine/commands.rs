@@ -76,6 +76,12 @@ impl Engine {
     fn queue(&mut self, name: &UnitName) -> Result<String, String> {
         let defs = self.closure_of(name)?;
         start_order(&defs).map_err(|e| e.to_string())?;
+        if defs.values().any(|def| !def.relaunch) {
+            let instance = name.instance.as_ref();
+            if let Some(entry) = instance.and_then(|name| self.instances.get_mut(name)) {
+                entry.no_relaunch = true;
+            }
+        }
         for (key, def) in defs {
             self.refresh(&key, def);
             self.scheduler.start(&key);
@@ -123,6 +129,7 @@ impl Engine {
             args,
             port_of: plan.port_of,
             exclusive: plan.exclusive,
+            no_relaunch: recorded.no_relaunch,
         };
         self.set_entry(instance, Some(entry));
         Ok(())
@@ -332,7 +339,7 @@ impl Engine {
                 if live.is_empty() {
                     return None;
                 }
-                let relaunch = live.iter().all(|(_, unit)| unit.def.relaunch);
+                let relaunch = !entry.no_relaunch && live.iter().all(|(_, unit)| unit.def.relaunch);
                 let units: Vec<SnapshotUnit> = live
                     .iter()
                     .map(|(key, unit)| SnapshotUnit {
@@ -387,6 +394,7 @@ impl Engine {
                 args: entry.args.clone(),
                 port_of: entry.port_of.clone(),
                 exclusive: entry.exclusive.clone(),
+                no_relaunch: false,
             };
             self.set_entry(&entry.instance, Some(recorded));
             for unit in &entry.units {

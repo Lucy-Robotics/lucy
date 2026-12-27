@@ -821,3 +821,161 @@ fn snapshot_entry(snapshot: &serde_json::Value, instance: &str) -> Option<serde_
         .find(|entry| entry["instance"] == instance)
         .cloned()
 }
+
+async fn wait_for_survivor(
+    workspace: &Workspace,
+    survivor: &str,
+    stopped: &[&str],
+) -> (serde_json::Value, serde_json::Value) {
+    workspace
+        .wait_for_snapshot("the stopped units never left the snapshot", |snapshot| {
+            let arm = snapshot_entry(snapshot, "arm")?;
+            let units = arm["units"].as_array()?;
+            let recorded = |name: &str| units.iter().any(|unit| unit["name"] == name);
+            (recorded(survivor) && !stopped.iter().any(|name| recorded(name))).then_some(arm)
+        })
+        .await
+}
+
+#[cfg(unix)]
+async fn assert_a_crash_kills_the_survivor_and_relaunches_nothing(
+    workspace: &Workspace,
+    daemon: Daemon,
+    arm: &serde_json::Value,
+    survivor: &str,
+    units: &[&str],
+) {
+    let pid = arm["units"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|unit| unit["name"] == survivor)
+        .and_then(|unit| unit["pid"].as_u64())
+        .expect("the survivor has a pid") as u32;
+    unsafe {
+        libc::kill(daemon.pid() as i32, libc::SIGKILL);
+    }
+    drop(daemon);
+    let outlived_lucyd = support::is_alive(pid);
+    let _ = std::fs::remove_file(address_file(workspace.path()));
+    let _ = std::fs::remove_file(ws_address_file(workspace.path()));
+    let daemon = Daemon::start(workspace).await;
+    assert!(outlived_lucyd, "{survivor} must outlive the crash");
+
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while support::is_alive(pid) {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "{survivor} not reaped"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    let reply = daemon.client.request(Command::Instances).await.unwrap();
+    let lucyd_proto::Reply::Instances { instances } = reply else {
+        panic!("expected instances, got {reply:?}");
+    };
+    assert!(instances.is_empty(), "relaunched: {instances:?}");
+    for unit in units {
+        let state = daemon.detail(unit).await.summary.state;
+        assert_eq!(state, ActiveState::Inactive, "{unit} was relaunched");
+    }
+    daemon.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_stopping_instance_keeps_the_relaunch_prohibition_of_its_stopped_target() {
+    let _guard = PORT_LOCK.lock().await;
+    let workspace = Workspace::with_module(&format!(
+        r#"
+[units."root@"]
+type = "target"
+requires = ["demo.child@%i"]
+relaunch = false
+
+[units."child@"]
+type = "service"
+exec = {child}
+"#,
+        child = exec(&["ignore-term"]),
+    ));
+    let mut daemon = Daemon::start(&workspace).await;
+    daemon.send(support::start("demo.root@arm")).await.unwrap();
+    daemon.wait_for("demo.root@arm", ActiveState::Active).await;
+    daemon.wait_for_log("demo.child@arm", "ready").await;
+    daemon
+        .send(Command::Stop {
+            unit: "demo.root@arm".into(),
+        })
+        .await
+        .unwrap();
+
+    let (snapshot, arm) = wait_for_survivor(&workspace, "demo.child@arm", &["demo.root@arm"]).await;
+    assert_eq!(arm["relaunch"], false, "snapshot: {snapshot}");
+
+    #[cfg(unix)]
+    assert_a_crash_kills_the_survivor_and_relaunches_nothing(
+        &workspace,
+        daemon,
+        &arm,
+        "demo.child@arm",
+        &["demo.root@arm", "demo.child@arm"],
+    )
+    .await;
+    #[cfg(not(unix))]
+    daemon.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_unit_outliving_its_target_keeps_the_relaunch_prohibition() {
+    let _guard = PORT_LOCK.lock().await;
+    let workspace = Workspace::with_module(&format!(
+        r#"
+[units."stack@"]
+type = "target"
+requires = ["demo.rsp@%i"]
+wants = ["demo.control@%i"]
+relaunch = false
+
+[units."rsp@"]
+type = "service"
+exec = {sleep}
+
+[units."control@"]
+type = "service"
+exec = {sleep}
+"#,
+        sleep = exec(&["sleep"]),
+    ));
+    let mut daemon = Daemon::start(&workspace).await;
+    daemon.send(support::start("demo.stack@arm")).await.unwrap();
+    daemon.wait_for("demo.stack@arm", ActiveState::Active).await;
+    daemon
+        .wait_for("demo.control@arm", ActiveState::Active)
+        .await;
+    daemon
+        .send(Command::Stop {
+            unit: "demo.rsp@arm".into(),
+        })
+        .await
+        .unwrap();
+
+    let (snapshot, arm) = wait_for_survivor(
+        &workspace,
+        "demo.control@arm",
+        &["demo.stack@arm", "demo.rsp@arm"],
+    )
+    .await;
+    assert_eq!(arm["relaunch"], false, "snapshot: {snapshot}");
+
+    #[cfg(unix)]
+    assert_a_crash_kills_the_survivor_and_relaunches_nothing(
+        &workspace,
+        daemon,
+        &arm,
+        "demo.control@arm",
+        &["demo.stack@arm", "demo.rsp@arm", "demo.control@arm"],
+    )
+    .await;
+    #[cfg(not(unix))]
+    daemon.shutdown().await;
+}

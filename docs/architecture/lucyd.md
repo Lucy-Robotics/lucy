@@ -52,7 +52,7 @@ A unit is named `<module>.<name>`, for example `core.rsp@`.
 | `env`, `cwd` | Environment added to lucyd's own, working directory (default `%m`); a unit of a robot already gets its zenoh router, `LUCY_INSTANCE` and `LUCY_ARG1`, `LUCY_ARG2`, ... |
 | `args`, `instance` | Templates only, the arguments of the instance and which of them name it, see [Arguments](#arguments) |
 | `restart`, `restart_sec` | `no`, `on-failure` or `always`; delay in seconds (default 1) |
-| `relaunch` | `false` on a template: after a lucyd crash the instance's leftovers are killed but it is not started again (default `true`; `hardware.robot@` and `hardware.stack@` set it, a robot may move) |
+| `relaunch` | `false` on a template: after a lucyd crash the instance's leftovers are killed but it is not started again (default `true`). Starting such a unit, directly or as a dependency, bans the relaunch until the whole instance is stopped, even if that unit stops first. `hardware.robot@`, `hardware.stack@`, `hardware.control@`, `lucy.hardware@` and the `robot@` of each robot set it: a robot may move |
 | `resources` | `tcp_ports = 1` allocates one port per unit and instance (`%p`; more than 1 is refused), `exclusive = [...]` values two instances may not share |
 | `stop_timeout` | Seconds between the terminate signal and the kill (default 10) |
 | `ready` | `{ tcp = <port> }` or `{ exec = [...] }`, plus `timeout` (default 30 s): the service stays `activating` until the probe passes |
