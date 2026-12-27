@@ -150,7 +150,8 @@ def installed(tmp_path):
     run = tmp_path / ".lucy" / "run"
     run.mkdir(parents=True)
     lucyd = f"{PANEL}import pathlib, signal\npathlib.Path({str(run)!r}, 'lucyd.addr').touch()\nsignal.pause()\n"
-    for name, code in {"lucyd": lucyd, "lucyctl": ""}.items():
+    lucyctl = f"import sys\nwith open({str(tmp_path / 'started')!r}, 'a') as log: print(sys.argv[2], file=log)\n"
+    for name, code in {"lucyd": lucyd, "lucyctl": lucyctl}.items():
         (tmp_path / name).write_text(f"#!{sys.executable}\n{code}")
         (tmp_path / name).chmod(0o755)
     with socket.socket() as probe:
@@ -163,7 +164,7 @@ def installed(tmp_path):
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX stand-ins for lucyd and lucyctl")
-def test_lucy_opens_the_panel_without_a_robot_and_a_second_one_joins_it(installed):
+def test_lucy_starts_the_panel_then_a_simulated_robot_and_a_second_one_joins_it(installed, tmp_path):
     start, port = installed
     first = start()
     lines = iter(first.stdout.readline, "")
@@ -171,6 +172,8 @@ def test_lucy_opens_the_panel_without_a_robot_and_a_second_one_joins_it(installe
     second = start()
     assert f"http://localhost:{port}" in second.communicate(timeout=10)[0] and second.returncode == 0
     assert first.poll() is None
+    started = (tmp_path / "started").read_text().split()
+    assert started == ["control_panel.session", "lucy.emulator@so_arm101_urdf", "control_panel.session"]
     first.terminate()
     first.communicate(timeout=10)
 
