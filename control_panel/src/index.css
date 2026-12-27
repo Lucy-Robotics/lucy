@@ -526,15 +526,6 @@ h6 {
   min-width: calc(1em + 6px + 6ch + 3px);
 }
 
-/* The toolbar has no room for the word: the icon changes, and the button keeps its name. */
-.control-error .copy-label {
-  min-width: 0;
-}
-
-.control-error .copy-label > span:last-child {
-  display: none;
-}
-
 .copy-copied {
   color: var(--color-status-active);
 }
