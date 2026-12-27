@@ -2,11 +2,13 @@
 
 import hashlib
 import os
+import re
 import signal
 import socket
 import subprocess
 import sys
 import tarfile
+import time
 import tomllib
 from pathlib import Path
 
@@ -136,6 +138,44 @@ def test_the_package_holds_the_files_its_units_run(tmp_path):
     assert subprocess.run([sys.executable, "-c", show], check=True, capture_output=True, text=True).stdout == "lucy allow-usb\n"
 
 
+def test_the_package_holds_what_its_commands_run(tmp_path):
+    import build_workspace
+
+    build_workspace.install_commands(tmp_path)
+    tasks = tomllib.loads((PREBUILT / "workspace.toml").read_text(encoding="utf-8"))["tasks"]
+    scripts = {name: tmp_path / tasks[name]["cmd"].removeprefix("python $LUCY_ROOT/") for name in ("start", "new", "dev")}
+    folders = dict.fromkeys(("LUCY_WORKSPACE", "LUCY_ROOT", "LUCY_PANEL_DIR", "PIXI_PROJECT_ROOT"), str(tmp_path))
+    imports = "import runpy, sys; sys.path.insert(0, sys.argv[1].rpartition('/')[0]); runpy.run_path(sys.argv[1])"
+    for script in scripts.values():
+        subprocess.run([sys.executable, "-c", imports, script.as_posix()], env={**os.environ, **folders}, check=True)
+
+
+def test_the_package_holds_the_sources_of_its_panel(tmp_path):
+    import build_workspace
+
+    catalog = module_selection.catalog()
+    build_workspace.install_panel_sources(tmp_path, ["poses", "cli"], catalog)
+    assert (tmp_path / "control_panel" / "src" / "main.tsx").is_file()
+    assert (tmp_path / "modules" / "addons" / "poses" / "panel" / "index.tsx").is_file()
+    # What the panel imports from outside src/ goes with it.
+    for source in (tmp_path / "control_panel" / "src").rglob("*.tsx"):
+        for path in re.findall(r"from '([./]+/docs/[^'?]+)", source.read_text(encoding="utf-8")):
+            assert (source.parent / path).is_file(), f"{source}: {path}"
+
+
+def test_a_panel_built_again_with_an_addon_still_offers_no_module_to_add():
+    assert "\nexport VITE_CAN_ADD_MODULES=false\n" in (PREBUILT / "activate.sh").read_text(encoding="utf-8")
+    assert '\n@set "VITE_CAN_ADD_MODULES=false"\n' in (PREBUILT / "activate.bat").read_text(encoding="utf-8")
+
+
+def test_an_installed_lucy_builds_its_panel_with_the_tools_of_a_clone():
+    clone = tomllib.loads((ROOT / "pixi.toml").read_text(encoding="utf-8"))["dependencies"]
+    installed = tomllib.loads((PREBUILT / "workspace.toml").read_text(encoding="utf-8"))
+    tools = installed["feature"]["panel"]["dependencies"]
+    assert tools and tools == {name: clone[name] for name in tools}
+    assert installed["environments"]["panel"] == {"features": ["panel"], "no-default-feature": True}
+
+
 PANEL = """import os, socket
 panel = socket.socket()
 panel.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -149,13 +189,16 @@ def installed(tmp_path):
     """An installed Lucy whose lucyd opens the panel's port, then runs until it is stopped."""
     run = tmp_path / ".lucy" / "run"
     run.mkdir(parents=True)
+    (tmp_path / "installer").mkdir()
+    for name in ("installer/modules.json", ".lucy/installed.json"):
+        (tmp_path / name).write_text('{"modules": []}')
     lucyd = f"{PANEL}import pathlib, signal\npathlib.Path({str(run)!r}, 'lucyd.addr').write_text(str(os.getpid()))\nsignal.pause()\n"
     lucyctl = f"""import os, pathlib, sys
 assert 'LUCYD_ADDR' not in os.environ
 if sys.argv[1] == 'shutdown':
     os.kill(int(pathlib.Path({str(run)!r}, 'lucyd.addr').read_text()), 15)
 else:
-    with open({str(tmp_path / 'started')!r}, 'a') as log: print(sys.argv[2], file=log)
+    with open({str(tmp_path / 'started')!r}, 'a') as log: print(sys.argv[2] if sys.argv[1] == 'start' else sys.argv[1], file=log)
 """
     tui = """import os, subprocess
 print('TUI for', os.environ['LUCY_PANEL_URL'])
@@ -168,10 +211,12 @@ if os.environ['KEY'] == 'Q':
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
-    env = {**os.environ, "LUCY_WORKSPACE": str(tmp_path), "PORT_CONTROL_PANEL": str(port), "LUCYD_ADDR": "127.0.0.1:1",
+    folders = dict.fromkeys(("LUCY_WORKSPACE", "LUCY_ROOT", "LUCY_PANEL_DIR", "PIXI_PROJECT_ROOT"), str(tmp_path))
+    env = {**os.environ, **folders, "PORT_CONTROL_PANEL": str(port), "LUCYD_ADDR": "127.0.0.1:1",
            "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"}
-    def start(stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, **settings):
-        return subprocess.Popen([sys.executable, PREBUILT / "lucy_start.py"], env=env | settings, text=True,
+
+    def start(*args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, **settings):
+        return subprocess.Popen([sys.executable, PREBUILT / "lucy_start.py", *args], env=env | settings, text=True,
                                 stdin=stdin, stdout=stdout, stderr=subprocess.PIPE)
 
     return start, port
@@ -186,7 +231,8 @@ def test_a_second_lucy_joins_the_first_on_its_port_and_starts_a_robot_only_when_
     log = tmp_path / "started"
     both = ["control_panel.session", "lucy.emulator@so_arm101_urdf"]
     assert log.read_text().split() == both
-    for robots, started in (('[{"instance": "so_arm101_urdf"}]', both[:1]), ("[]", both)):
+    joined = ["control_panel.session", "reload"]
+    for robots, started in (('[{"instance": "so_arm101_urdf"}]', joined), ("[]", [*joined, both[1]])):
         (tmp_path / ".lucy" / "run" / "instances.json").write_text(robots)
         log.unlink()
         second = start(PORT_CONTROL_PANEL="1")
@@ -243,6 +289,26 @@ def test_in_a_terminal_lucy_is_the_tui_which_starts_the_last_robot_itself(instal
         os.kill(int((tmp_path / ".lucy" / "run" / "lucyd.addr").read_text()), signal.SIGTERM)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX stand-ins for lucyd and lucyctl")
+def test_lucy_dev_starts_a_robot_and_keeps_its_terminal_without_the_tui(installed, tmp_path):
+    start, _ = installed
+    (tmp_path / ".lucy" / "tui.json").touch()
+    ours, terminal = os.openpty()
+    lucy = start("--dev", stdin=terminal, stdout=terminal, KEY="Q")
+    log, deadline = tmp_path / "started", time.monotonic() + 10
+    while time.monotonic() < deadline and not (log.is_file() and "so_arm101" in log.read_text()):
+        time.sleep(0.1)
+    assert "so_arm101" in log.read_text()
+    with pytest.raises(subprocess.TimeoutExpired):
+        lucy.wait(timeout=1)
+    lucy.terminate()
+    lucy.communicate(timeout=10)
+    os.write(terminal, b"end")
+    assert os.read(ours, 4096) == b"end"
+    os.close(ours)
+    os.close(terminal)
+
+
 @pytest.fixture
 def lucy_start(tmp_path, monkeypatch):
     for name in ("LUCY_WORKSPACE", "LUCY_ROOT", "LUCY_PANEL_DIR", "PIXI_PROJECT_ROOT"):
@@ -269,6 +335,8 @@ def test_a_lucyd_that_does_not_answer_is_stopped_directly_and_listens_only_on_th
         def terminate(self):
             stopped.append("this lucyd")
 
+    monkeypatch.setattr(lucy_start.user_modules, "load", lambda: None)
+    monkeypatch.setattr(lucy_start.panel_build, "build", lambda: True)
     monkeypatch.setattr(lucy_start, "port_is_taken", lambda: False)
     monkeypatch.setattr(lucy_start, "wait_for", lambda *_: False)
     monkeypatch.setattr(lucy_start.signal, "signal", lambda *_: None)

@@ -37,7 +37,7 @@ Lucy is built on ROS 2 Jazzy, installed with [Pixi](https://pixi.prefix.dev/) an
 curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer/install.sh | sh
 ```
 
-Then start Lucy with the command it prints, usually `lucy` in a new terminal. It takes 1.1 to 1.4 GB, in the `lucy` folder. To add modules or change the code, install [from source](#from-source).
+Then start Lucy with the command it prints, usually `lucy` in a new terminal. It takes 1.1 to 1.4 GB, in the `lucy` folder. To add modules of the catalog or change the code of Lucy, install [from source](#from-source).
 
 <details>
 <summary>NixOS</summary>
@@ -87,7 +87,7 @@ No robot needed, Lucy starts on the emulator:
 
 ### Usage
 
-The TUI and the commands below come with `Lucy.exe` and the install from source.
+The TUI and the commands below come with `Lucy.exe` and the install from source. `lucy new` works with every install.
 
 #### TUI
 
@@ -108,6 +108,7 @@ The TUI and the commands below come with `Lucy.exe` and the install from source.
 | `lucy list` | Lists the modules |
 | `lucy add <module>` | Adds a module |
 | `lucy remove <module>` | Removes a module |
+| `lucy new addon <name>` | Writes an addon of your own from an example (also `robot` or `program`) |
 | `lucy install` | Installs and builds your modules again, which also repairs them |
 | `lucy update` | Pulls the latest code, then runs `lucy install` |
 | `lucy build` | Rebuilds what changed |
@@ -119,7 +120,7 @@ On Linux and macOS, Tab completes the commands and the module names in bash and 
 
 ## Addons
 
-Add anything you want to Lucy: install an addon, like `lucy add teleop_leader`, or [create your own](docs/adding_addons.md).
+Add anything you want to Lucy: install an addon, like `lucy add teleop_leader`, or [write your own](docs/adding_addons.md) with `lucy new addon my_button`.
 
 | Hand tracking | Leader arm |
 |:---:|:---:|
@@ -138,7 +139,7 @@ More addons, such as poses, sensors and video streaming, are in [modules/addons]
 | [InMoov](modules/robots/inmoov_urdf/README.md) | Experimental |
 | [InMoov i2](modules/robots/inmoov_i2_urdf/README.md) | Experimental |
 
-Your robot is not in the list? [Add it](docs/adding_robot_packages.md).
+Your robot is not in the list? [Add it](docs/adding_robot_packages.md): `lucy new robot my_arm` writes one that already works.
 
 ### Motors and boards
 

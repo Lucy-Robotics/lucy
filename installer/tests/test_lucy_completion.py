@@ -29,7 +29,11 @@ def candidates(capsys, *words):
 
 
 def test_lucy_completes_its_commands(clone, capsys):
-    assert candidates(capsys) == ["add", "remove", "install", "update", "build", "list", "doctor"]
+    assert candidates(capsys) == ["add", "remove", "install", "update", "build", "new", "list", "doctor"]
+
+
+def test_new_completes_the_kinds_of_modules(clone, capsys):
+    assert candidates(capsys, "new") == ["robot", "addon", "program"]
 
 
 def test_add_completes_the_modules_not_installed_yet(clone, capsys):

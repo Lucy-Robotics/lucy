@@ -13,7 +13,7 @@ Developer install, platform notes and launch workflows. Install and the Control 
 | [control_panel/](../control_panel/README.md) | Web control panel |
 | [apps/windows/](../apps/windows/README.md) | Lucy.exe, the Windows installer and launcher |
 | [tools/mesh_tools/](../tools/mesh_tools/README.md) | Mesh to compressed GLB converter |
-| [installer/](../installer) | `install.py` helpers, module catalog, the `lucy` command |
+| [installer/](../installer) | `install.py` helpers, module catalog, the `lucy` command, the examples of `lucy new` |
 | [launcher/](../launcher) | Control Center launcher, its config and launch scripts |
 | [docs/](../docs) | Developer docs |
 
@@ -124,6 +124,8 @@ LUCY_DIR=~/lucy-try LUCY_RELEASE=file://$PWD/build/prebuilt sh installer/install
 - `lucy-panel` serves the panel on `http://localhost:4004` (`PORT_CONTROL_PANEL`) and to the local network: anyone on it can take control.
 - Configurations, calibration and the journal stay in `~/.local/share/lucy`; poses stay in the browser. Keep the panel's port, since the browser stores them per address.
 - Linux often blocks the USB port of the arm: the installer and the panel say to run `lucy allow-usb` once, the only step that asks for a password.
+- `lucy new` writes a module of the user in `modules/` of the install folder, which an update never touches. Each start links these modules into the package and adds them to its catalog ([user_modules.py](../installer/prebuilt/user_modules.py)). One Lucy cannot read is left out, with the reason. Their `[pixi]` packages are not installed.
+- An addon with an interface is compiled into the panel: `lucy` rebuilds it when such an addon changed ([panel_build.py](../installer/prebuilt/panel_build.py)), in about 7 s, with the Node of the Pixi environment `panel`. When the build fails, the panel stays as it was. `lucy dev` serves the sources with Vite, on the port after the panel's.
 - It holds the default modules of the catalog. Left out: the board firmwares (compiled for each board), the Control Center and `lucy add`.
 - Built and run on Linux arm64; built on macOS arm64 and Windows.
 

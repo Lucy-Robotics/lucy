@@ -6,5 +6,15 @@ platforms = []
 requires-pixi = ">=0.85.0"
 
 [tasks]
-start = { cmd = "python -m lucy_start", description = "Lucy in this terminal, its Control Panel and a robot" }
+start = { cmd = "python $LUCY_ROOT/installer/prebuilt/lucy_start.py", description = "Lucy in this terminal, its Control Panel and a robot" }
+new = { cmd = "python $LUCY_ROOT/installer/prebuilt/lucy_new.py", description = "Write a robot, an addon or a program of your own, from an example" }
+dev = { cmd = "python $LUCY_ROOT/installer/prebuilt/lucy_dev.py", description = "A Control Panel that shows each change of your addons live" }
 allow-usb = { cmd = "python $LUCY_ROOT/modules/backends/hardware/scripts/firmware_usb_access.py", description = "Linux: let Lucy open the USB port of a real robot" }
+
+# What builds the Control Panel with the addons of the user, downloaded only once one has an interface.
+[feature.panel.dependencies]
+nodejs = ">=20"
+yarn = "*"
+
+[environments]
+panel = { features = ["panel"], no-default-feature = true }
