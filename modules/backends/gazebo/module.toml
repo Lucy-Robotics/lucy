@@ -21,7 +21,8 @@ description = "Gazebo simulation of one robot instance"
 requires = ["core.zenohd@%i", "gazebo.stack@%i"]
 wants = ["core.api@%i", "core.config@%i"]
 
-[units."robot@".arg]
+[[units."robot@".args]]
+name = "robot"
 kind = "module"
 module_type = "robot"
 
@@ -32,7 +33,8 @@ description = "Robot stack of a Gazebo instance: the simulation"
 requires = ["gazebo.sim@%i"]
 slots = ["backend"]
 
-[units."stack@".arg]
+[[units."stack@".args]]
+name = "robot"
 kind = "module"
 module_type = "robot"
 
@@ -42,7 +44,7 @@ type = "service"
 description = "Gazebo + ros_gz bridge for one robot instance"
 exec = ["ros2", "launch", "lucy_bringup", "lucy.launch.py",
         "backend:=gazebo", "headless:=true", "web_ros_api:=false", "module_nodes:=false",
-        "robot_package:=%a"]
+        "robot_package:=%1"]
 env = { GZ_PARTITION = "%i" }
 requires = ["core.zenohd@%i"]
 after = ["core.zenohd@%i"]

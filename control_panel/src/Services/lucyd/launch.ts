@@ -8,8 +8,8 @@
  * one section per tag. lucy-tui's Launch tab starts the same units
  * (apps/lucyd/crates/lucy-tui/src/launch.rs).
  * The robot section feeds the robot and backend menus of the 3D view.
- * A template that takes a robot module runs as `<template><robot>` with the robot
- * as argument, the instance name lucy-tui and lucyctl users get too.
+ * A template that takes a robot module starts with the robot as argument, and lucyd
+ * names the instance, as for lucy-tui and lucyctl users.
  */
 
 import type { ActiveState, Command, InstanceInfo, JobKind, ModuleInfo, UnitSummary } from './types.ts';
@@ -17,6 +17,8 @@ import type { ActiveState, Command, InstanceInfo, JobKind, ModuleInfo, UnitSumma
 /** The unit serving this page: stopping it from here would close the page. */
 export const PANEL_UNIT = 'control_panel.dev';
 const PANEL_MODULE = 'control_panel';
+
+type StartCommand = Command & { cmd: 'start' };
 
 export interface LaunchSection {
     tag: string;
@@ -35,6 +37,10 @@ export interface RunningUnit {
 
 function allUnits(modules: ModuleInfo[]): UnitSummary[] {
     return modules.flatMap((module) => module.units);
+}
+
+function robotPosition(unit: UnitSummary): number {
+    return (unit.args ?? []).findIndex((arg) => arg.module_type !== undefined);
 }
 
 export function isLive(unit: { state: ActiveState; job?: JobKind }): boolean {
@@ -67,7 +73,7 @@ export function launchSections(modules: ModuleInfo[]): LaunchSection[] {
         .map(([tag, units]) => ({
             tag,
             units,
-            takesRobot: units.some((unit) => unit.template && unit.arg_module_type !== undefined),
+            takesRobot: units.some((unit) => unit.template && robotPosition(unit) >= 0),
         }))
         .sort((a, b) => Number(b.takesRobot) - Number(a.takesRobot));
 }
@@ -76,8 +82,9 @@ export function launchSections(modules: ModuleInfo[]): LaunchSection[] {
 export function launchRobots(modules: ModuleInfo[]): string[] {
     const types = new Set(
         allUnits(modules)
-            .filter((unit) => unit.template && (unit.tags?.length ?? 0) > 0 && unit.arg_module_type)
-            .map((unit) => unit.arg_module_type as string),
+            .filter((unit) => unit.template && (unit.tags?.length ?? 0) > 0)
+            .flatMap((unit) => unit.args ?? [])
+            .flatMap((arg) => arg.module_type ?? []),
     );
     return modules
         .filter((module) => types.has(module.module_type))
@@ -85,16 +92,14 @@ export function launchRobots(modules: ModuleInfo[]): string[] {
         .sort();
 }
 
-/** The unit to start for `robot`: the template's instance, or the unit itself. */
-export function concreteName(unit: UnitSummary, robot: string | undefined): string | undefined {
-    if (!unit.template) return unit.name;
-    return robot ? `${unit.name}${robot}` : undefined;
-}
-
-export function startCommand(unit: UnitSummary, robot: string | undefined): Command | undefined {
-    const name = concreteName(unit, robot);
-    if (!name) return undefined;
-    return unit.template && unit.arg_module_type ? { cmd: 'start', unit: name, arg: robot } : { cmd: 'start', unit: name };
+/** Starts `unit` for `robot`: lucyd names the instance, the other arguments keep their default. */
+export function startCommand(unit: UnitSummary, robot: string | undefined): StartCommand | undefined {
+    if (!unit.template) return { cmd: 'start', unit: unit.name };
+    if (!robot) return undefined;
+    const declared = unit.args ?? [];
+    const last = declared.map((arg) => arg.module_type !== undefined).lastIndexOf(true);
+    const args = declared.slice(0, last + 1).map((arg) => (arg.module_type ? robot : (arg.default ?? '')));
+    return { cmd: 'start', unit: unit.name, args };
 }
 
 /**
@@ -110,7 +115,8 @@ export function unitsOf(modules: ModuleInfo[], instances: InstanceInfo[], unit: 
         .filter((candidate) => candidate.state !== 'inactive' || candidate.job)
         .map((candidate) => {
             const instance = candidate.name.slice(unit.name.length);
-            const robot = instances.find((entry) => entry.instance === instance)?.arg ?? instance;
+            const args = instances.find((entry) => entry.instance === instance)?.args;
+            const robot = args?.[Math.max(robotPosition(unit), 0)] ?? instance;
             return { name: candidate.name, state: candidate.state, job: candidate.job, robot };
         });
 }
@@ -122,7 +128,7 @@ export function liveUnitsOf(modules: ModuleInfo[], instances: InstanceInfo[], un
 export interface StartPlan {
     /** Units to stop first: lucyd refuses a second robot while one is live, even stopping. */
     stops: string[];
-    start: Command & { cmd: 'start' };
+    start: StartCommand;
 }
 
 /**
@@ -137,13 +143,13 @@ export function planStart(
     robot: string | undefined,
 ): StartPlan | undefined {
     const start = startCommand(unit, robot);
-    if (!start || start.cmd !== 'start') return undefined;
+    if (!start) return undefined;
     const peers = section.takesRobot ? section.units : [unit];
-    const stops = peers
-        .flatMap((peer) => liveUnitsOf(modules, instances, peer))
-        .map((running) => running.name)
-        .filter((name) => name !== start.unit);
-    return { stops, start };
+    const live = peers.flatMap((peer) => liveUnitsOf(modules, instances, peer).map((running) => ({ peer, running })));
+    const wanted = live.find(({ peer, running }) => peer.name === unit.name && (!unit.template || running.robot === robot));
+    const stops = live.filter((entry) => entry !== wanted).map(({ running }) => running.name);
+    // Already running, maybe under another instance name: lucyd would start a second one.
+    return { stops, start: wanted ? { cmd: 'start', unit: wanted.running.name } : start };
 }
 
 /**

@@ -34,7 +34,7 @@ function lucydReply(request: ClientRequest, connection: Connection): Reply {
     }
     if (request.cmd === 'instances') {
         const instances: InstanceInfo[] = running
-            ? [{ instance: INSTANCE, arg: INSTANCE, ports: [{ unit: `core.api@${INSTANCE}`, port: INSTANCE_API_PORT }] }]
+            ? [{ instance: INSTANCE, args: [INSTANCE], ports: [{ unit: `core.api@${INSTANCE}`, port: INSTANCE_API_PORT }] }]
             : [];
         return { kind: 'instances', instances };
     }

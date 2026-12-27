@@ -100,14 +100,20 @@ impl Engine {
         self.deliver(name, Event::Exited(exit));
     }
 
-    /// Instanced units learn their instance (`LUCY_INSTANCE`, `LUCY_ARG`) and, when it runs a
+    /// Instanced units learn their instance (`LUCY_INSTANCE`, `LUCY_ARG1`, ...) and, when it runs a
     /// zenoh router, talk to it unless their own `env` says otherwise.
     fn with_instance_env(&self, mut def: UnitDef) -> UnitDef {
         let Some(instance) = def.name.instance.clone() else {
             return def;
         };
-        let arg = self.registry.instance_arg(&instance).unwrap_or(&instance);
-        def.env.insert("LUCY_ARG".into(), arg.to_string());
+        let args = match self.registry.instance_args(&instance) {
+            Some(args) if !args.is_empty() => args,
+            _ => std::slice::from_ref(&instance),
+        };
+        for (index, arg) in args.iter().enumerate() {
+            def.env
+                .insert(format!("LUCY_ARG{}", index + 1), arg.clone());
+        }
         if self.zenoh_router_port(&instance).is_some() {
             let config = self.registry.runtime.join(&instance).join(ZENOH_CLIENT);
             for (key, value) in [

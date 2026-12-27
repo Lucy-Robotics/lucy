@@ -241,7 +241,7 @@ fn repository_registry() -> (Registry, TempDir) {
 fn real_instance(root: &str, arg: &str) -> (Sim, TempDir) {
     let (mut registry, dir) = repository_registry();
     let root = UnitName::parse(root).unwrap();
-    registry.set_instance_arg(root.instance.as_deref().unwrap(), Some(arg.into()));
+    registry.set_instance_args(root.instance.as_deref().unwrap(), Some(vec![arg.into()]));
     let mut defs = BTreeMap::new();
     let mut queue = vec![root];
     while let Some(name) = queue.pop() {

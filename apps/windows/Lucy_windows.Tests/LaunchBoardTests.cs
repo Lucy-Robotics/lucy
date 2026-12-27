@@ -5,7 +5,7 @@ namespace Lucy.Tests;
 
 public class LaunchBoardTests
 {
-    private static Unit Template(string name, string tag) => new() { Name = name, Template = true, Tags = new[] { tag }, ArgModuleType = "robot" };
+    private static Unit Template(string name, string tag) => new() { Name = name, Template = true, Tags = new[] { tag }, Args = new[] { new UnitArgument { Name = "robot", ModuleType = "robot" } } };
 
     private static Unit Running(string name, UnitState state, UnitJob? job = null) =>
         new() { Name = name, InstanceOf = name[..(name.IndexOf('@') + 1)], State = state, Job = job };

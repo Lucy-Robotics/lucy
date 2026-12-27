@@ -25,11 +25,11 @@ const EVENT_BACKLOG: usize = 1024;
 
 type ReplySender = oneshot::Sender<Result<Reply, String>>;
 
-/// Runtime state of one instance: argument (`%a`), allocated resources. Released
+/// Runtime state of one instance: arguments (`%1`, `%2`, ...), allocated resources. Released
 /// when every unit `@<instance>` is down.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InstanceEntry {
-    pub arg: Option<String>,
+    pub args: Vec<String>,
     /// unit key (`module.unit@instance`) → allocated tcp port (`%p` of that unit).
     pub port_of: BTreeMap<String, u16>,
     pub exclusive: Vec<String>,
@@ -89,8 +89,8 @@ pub struct Engine {
     registry: Registry,
     units: BTreeMap<String, UnitRuntime>,
     invalid: BTreeMap<String, String>,
-    /// Instance name → runtime entry. Mirrored into `Registry::instance_params` so
-    /// rebuilds from a bare name keep the argument and the allocated port.
+    /// Instance name → runtime entry. Mirrored into `the registry` so
+    /// rebuilds from a bare name keep the arguments and the allocated port.
     instances: BTreeMap<String, InstanceEntry>,
     scheduler: Scheduler,
     phase: DaemonPhase,
@@ -189,7 +189,9 @@ impl Engine {
                 unit: Box::new(unit),
             }),
             Command::Tree { unit } => self.tree_report(&unit).map(|root| Reply::Tree { root }),
-            Command::Start { unit, arg } => self.start(&unit, arg).map(|_| Reply::Done),
+            Command::Start { unit, args } => {
+                self.start(&unit, args).map(|unit| Reply::Started { unit })
+            }
             Command::Stop { unit } => self.stop(&unit).map(|_| Reply::Done),
             Command::Restart { unit } => self.restart(&unit).map(|_| Reply::Done),
             Command::Reload => self.reload().map(|_| Reply::Done),

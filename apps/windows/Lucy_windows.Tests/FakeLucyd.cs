@@ -11,7 +11,7 @@ internal sealed class FakeLucyd : IDisposable
 {
     private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
     private readonly SortedDictionary<string, JsonObject> _units = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, string?> _instances = new();
+    private readonly Dictionary<string, string[]> _instances = new();
     private readonly ConcurrentQueue<string> _commands = new();
     private StreamWriter? _writer;
 
@@ -26,7 +26,7 @@ internal sealed class FakeLucyd : IDisposable
     }
 
     public string Workspace { get; init; } = Path.GetTempPath();
-    public int Protocol { get; init; } = 1;
+    public int Protocol { get; init; } = 2;
     public bool HoldsStops { get; set; }
     public IPEndPoint Address => (IPEndPoint)_listener.LocalEndpoint;
     public IReadOnlyList<string> Commands => _commands.ToArray();
@@ -43,13 +43,29 @@ internal sealed class FakeLucyd : IDisposable
         }
     }
 
+    public void Run(string unit, params string[] args)
+    {
+        lock (_units)
+        {
+            _instances[InstanceIn(unit)] = args;
+            Set(unit, "active");
+        }
+    }
+
+    public void Declare(string template, params JsonObject[] args)
+    {
+        lock (_units) _units[template]["args"] = new JsonArray(args);
+    }
+
+    public static JsonObject RobotArg() => new() { ["name"] = "robot", ["module_type"] = "robot" };
+
     public void Drop() => _writer?.Dispose();
 
     private void Add(string name, string? tag, bool robotArg = false)
     {
         var unit = new JsonObject { ["name"] = name, ["module"] = "m", ["kind"] = "target", ["state"] = "inactive", ["template"] = name.EndsWith('@') };
         if (tag != null) unit["tags"] = new JsonArray(tag);
-        if (robotArg) unit["arg_module_type"] = "robot";
+        if (robotArg) unit["args"] = new JsonArray(RobotArg());
         _units[name] = unit;
     }
 
@@ -58,8 +74,21 @@ internal sealed class FakeLucyd : IDisposable
         Add(unit, null);
         _units[unit]["template"] = false;
         _units[unit]["instance_of"] = unit[..(unit.IndexOf('@') + 1)];
-        _instances.TryAdd(unit[(unit.IndexOf('@') + 1)..], null);
+        _instances.TryAdd(InstanceIn(unit), Array.Empty<string>());
     }
+
+    private static string InstanceIn(string unit) => unit[(unit.IndexOf('@') + 1)..];
+
+    private string Start(string unit, string[] args)
+    {
+        if (unit.EndsWith('@')) unit += args[RobotPositionIn(unit)];
+        if (!unit.Contains('@')) Set(unit, "active");
+        else Run(unit, args.Length > 0 ? args : _instances.GetValueOrDefault(InstanceIn(unit)) ?? new[] { InstanceIn(unit) });
+        return unit;
+    }
+
+    private int RobotPositionIn(string template) =>
+        _units[template]["args"]!.AsArray().TakeWhile(arg => arg!["module_type"] == null).Count();
 
     private async Task ServeAsync()
     {
@@ -77,8 +106,8 @@ internal sealed class FakeLucyd : IDisposable
     {
         var command = request.GetProperty("cmd").GetString()!;
         var unit = request.TryGetProperty("unit", out var named) ? named.GetString()! : "";
-        var arg = request.TryGetProperty("arg", out var given) ? given.GetString() : null;
-        if (command is "start" or "stop" or "shutdown") _commands.Enqueue($"{command} {unit} {arg}".Trim());
+        var args = request.TryGetProperty("args", out var given) ? given.Deserialize<string[]>()! : Array.Empty<string>();
+        if (command is "start" or "stop" or "shutdown") _commands.Enqueue($"{command} {unit} {string.Join(' ', args)}".Trim());
         lock (_units)
         {
             var reply = new JsonObject { ["kind"] = "done" };
@@ -94,8 +123,7 @@ internal sealed class FakeLucyd : IDisposable
                     reply = new JsonObject { ["kind"] = "instances", ["instances"] = Instances() };
                     break;
                 case "start":
-                    Set(unit, "active");
-                    if (unit.Contains('@')) _instances[unit[(unit.IndexOf('@') + 1)..]] = arg;
+                    reply = new JsonObject { ["kind"] = "started", ["unit"] = Start(unit, args) };
                     break;
                 case "stop":
                     if (HoldsStops) Set(unit, "active", "stop"); else Set(unit, "inactive");
@@ -123,7 +151,7 @@ internal sealed class FakeLucyd : IDisposable
     }
 
     private JsonArray Instances() => new(_instances
-        .Select(entry => (JsonNode)new JsonObject { ["instance"] = entry.Key, ["arg"] = entry.Value }).ToArray());
+        .Select(entry => (JsonNode)new JsonObject { ["instance"] = entry.Key, ["args"] = JsonSerializer.SerializeToNode(entry.Value) }).ToArray());
 
     private void Send(JsonObject message) => _writer?.WriteLine(message.ToJsonString());
 

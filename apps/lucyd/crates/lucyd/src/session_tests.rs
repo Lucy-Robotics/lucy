@@ -116,7 +116,7 @@ fn the_full_policy_allows_every_command() {
         Command::Reload,
         Command::Start {
             unit: "m.u".into(),
-            arg: None,
+            args: vec![],
         },
     ] {
         assert!(CommandPolicy::Full.allows(&command));

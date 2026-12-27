@@ -8,13 +8,12 @@ namespace Lucy.Tests;
 public class LucydLauncherTests
 {
     private const string EmulatedArm = "lucy.emulator@so_arm101_urdf";
-    private const string EmulatedInMoov = "lucy.emulator@inmoov_urdf";
 
     [Fact]
     public void ByDefault_ThePanelAndTheLastEmulatedRobotStart() => WithLauncher(async (launcher, lucyd) =>
     {
         await launcher.StartAsync();
-        Assert.Equal(new[] { "start control_panel.session", $"start {EmulatedInMoov} inmoov_urdf" }, lucyd.Commands);
+        Assert.Equal(new[] { "start control_panel.session", $"start {Catalog.Emulator} inmoov_urdf" }, lucyd.Commands);
     }, last: new RobotChoice(Catalog.Emulator, "inmoov_urdf"));
 
     [Fact]
@@ -48,7 +47,7 @@ public class LucydLauncherTests
     {
         lucyd.Set(EmulatedArm, "active");
         await launcher.StartAsync();
-        Assert.DoesNotContain(lucyd.Commands, command => command.Contains(EmulatedInMoov));
+        Assert.DoesNotContain(lucyd.Commands, command => command.Contains("inmoov_urdf"));
         Assert.True(launcher.Item("so_arm101_urdf")!.On);
         Assert.Equal("so_arm101_urdf", LastRobot.Load(launcher.Ws.Root)!.Robot);
     }, last: new RobotChoice(Catalog.Emulator, "inmoov_urdf"));
