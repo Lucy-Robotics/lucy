@@ -30,7 +30,13 @@ def test_without_a_network_nothing_is_listed(addresses):
 
 @pytest.mark.parametrize(
     "ip, expected",
-    [("192.168.1.20", True), ("100.85.90.5", True), ("127.0.1.1", False), ("172.17.0.1", False)],
+    [
+        ("192.168.1.20", True),
+        ("100.85.90.5", True),
+        ("127.0.1.1", False),
+        ("169.254.10.20", False),
+        ("172.17.0.1", False),
+    ],
 )
-def test_loopback_and_container_bridges_are_not_reachable(ip, expected):
+def test_loopback_link_local_and_container_bridges_are_not_reachable(ip, expected):
     assert module.reachable(ip) is expected
