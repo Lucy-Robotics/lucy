@@ -58,7 +58,7 @@ def main() -> None:
     dev_runs = api(DEV_RUNS)["workflow_runs"]
     reason = stop_reason(
         [commit["commit"]["author"]["name"] for commit in commits],
-        failed_jobs(os.environ["RUN_ID"]),
+        failed_jobs(os.environ["GITHUB_RUN_ID"]),
         failed_jobs(dev_runs[0]["id"]) if dev_runs else set(),
     )
     if reason:

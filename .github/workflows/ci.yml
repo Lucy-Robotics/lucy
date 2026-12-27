@@ -597,3 +597,18 @@ jobs:
       required_check: ci-ok
     secrets:
       OPENPROJECT_TOKEN: ${{ secrets.OPENPROJECT_TOKEN }}
+
+  ci-fix:
+    name: CI fix
+    needs: ci-ok
+    if: >-
+      !cancelled() && github.event_name == 'pull_request' && needs.ci-ok.result == 'failure'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+    uses: ./.github/workflows/ci-fix.yml
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      CI_FIX_DEPLOY_KEY: ${{ secrets.CI_FIX_DEPLOY_KEY }}
