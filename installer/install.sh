@@ -100,13 +100,16 @@ install_prebuilt() {
   if [ -f "$dir/install.py" ]; then
     die "$dir is a clone of Lucy: run 'lucy update' in it, or set LUCY_DIR to another folder."
   fi
-  if [ -d "$dir" ] && [ "$(ls -A "$dir")" ] && [ ! -f "$dir/pixi.lock" ]; then
+  if [ -d "$dir" ] && [ "$(ls -A "$dir" | grep -vx .download)" ] && [ ! -f "$dir/pixi.lock" ]; then
     die "$dir holds other files. Set LUCY_DIR to another folder."
   fi
   release=${LUCY_RELEASE:-https://github.com/Lucy-Robotics/lucy/releases/latest/download}
   mkdir -p "$dir"
   cd "$dir"
-  curl -fsSL "$release/lucy-prebuilt.tar.gz" -o .download || die "could not download $release/lucy-prebuilt.tar.gz"
+  curl -fsSL "$release/lucy-prebuilt.tar.gz" -o .download || {
+    rm -f .download
+    die "could not download $release/lucy-prebuilt.tar.gz"
+  }
   tar -xzf .download
   rm .download
   PATH="$PATH:${PIXI_HOME:-$HOME/.pixi}/bin"
@@ -116,7 +119,6 @@ install_prebuilt() {
   echo "Lucy is installed in $PWD. To start it: $start"
 }
 
-# As install.py does: the last Lucy installed gets the command.
 add_lucy_command() {
   bin=${LUCY_BIN_DIR:-$HOME/.local/bin}
   mkdir -p "$bin"

@@ -20,7 +20,6 @@ ROS_PREFIX_SCRIPTS = ("setup.*", "local_setup.*", "_local_setup_util*")
 
 
 def picks(catalog: dict) -> list[str]:
-    """The default modules, without the Control Center: build_panel builds the panel itself."""
     return [module for module in module_selection.profile("default", catalog) if module != "control_panel"]
 
 

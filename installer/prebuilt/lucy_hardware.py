@@ -2,6 +2,7 @@
 
 import os
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -11,8 +12,8 @@ ROBOT = "so_arm101_urdf"
 START = ["lucyctl", "start", f"lucy.hardware@{ROBOT}", "--arg", ROBOT]
 ATTEMPTS = 20
 RUNNING = Path(os.environ["LUCY_WORKSPACE"], ".lucy", "run", "lucyd.addr")
-# lucyd takes free ports and writes them down: on the usual ones, the arm could start in the lucyd of another Lucy.
 FREE_PORTS = {"LUCYD_LISTEN": "127.0.0.1:0", "LUCYD_WS_LISTEN": "127.0.0.1:0"}
+PORT = int(os.environ.get("PORT_CONTROL_PANEL") or 4004)
 USB_ACCESS = Path(os.environ["LUCY_ROOT"], "modules/backends/hardware/scripts/firmware_usb_access.py")
 
 
@@ -25,14 +26,25 @@ def usb_is_blocked() -> bool:
     return True
 
 
+def panel_port_is_taken() -> bool:
+    with socket.socket() as connection:
+        connection.settimeout(1)
+        if connection.connect_ex(("127.0.0.1", PORT)) != 0:
+            return False
+    print(f"Port {PORT} is already used, by another Lucy or another program. Stop it, or start this one with "
+          f"another port: PORT_CONTROL_PANEL={PORT + 1}", file=sys.stderr)
+    return True
+
+
 def main() -> int:
-    if usb_is_blocked():
+    if usb_is_blocked() or panel_port_is_taken():
         return 1
-    daemon = subprocess.Popen(["lucyd", "run"], env={**os.environ, **FREE_PORTS})
+    daemon = subprocess.Popen(["lucyd", "run"], env={**os.environ, **FREE_PORTS}, start_new_session=True)
     # Windows sends Ctrl-C to lucyd too, and terminate() there would leave the robot's programs running.
     stop = (lambda *_: None) if os.name == "nt" else (lambda *_: daemon.terminate())
-    signal.signal(signal.SIGINT, stop)
-    signal.signal(signal.SIGTERM, stop)
+    for name in ("SIGINT", "SIGTERM", "SIGHUP"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), stop)
     for _ in range(ATTEMPTS):
         if daemon.poll() is not None or (RUNNING.is_file() and subprocess.run(START).returncode == 0):
             return daemon.wait()

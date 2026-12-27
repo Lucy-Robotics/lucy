@@ -71,5 +71,4 @@ jobs:
       - run: gh release upload "$TAG" build/prebuilt/*/lucy-*.conda --clobber
       - run: pixi run --locked prebuilt-workspace "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG"
       - run: gh release upload "$TAG" build/prebuilt/lucy-prebuilt.tar.gz --clobber
-      # installer/install.sh downloads from the latest release: this one becomes it once complete.
       - run: gh release edit "$TAG" --latest

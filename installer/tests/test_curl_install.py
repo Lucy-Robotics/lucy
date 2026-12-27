@@ -132,6 +132,14 @@ def test_a_failed_download_installs_nothing(machine):
     assert code == 1 and "could not download" in out and len(log) == 1
 
 
+def test_the_same_command_works_again_after_a_download_cut_midway(machine):
+    machine.add("curl", '#!/bin/sh\nfor out; do :; done\necho half > "$out"\nexit 18\n')
+    assert machine.install()[0] == 1 and os.listdir(machine.root / "lucy") == []
+    machine.add("curl", FAKE_CURL)
+    (machine.root / "lucy" / ".download").touch()
+    assert machine.install()[0] == 0
+
+
 @pytest.mark.parametrize("file, reason", [("install.py", "is a clone"), ("mine.txt", "holds other files")])
 def test_the_prebuilt_lucy_never_lands_in_a_folder_that_is_not_its_own(machine, file, reason):
     (machine.root / "lucy").mkdir()

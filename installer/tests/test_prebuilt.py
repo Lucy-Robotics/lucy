@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import socket
 import subprocess
 import sys
 import tarfile
@@ -138,7 +139,7 @@ def test_a_blocked_usb_port_says_what_to_run(tmp_path, monkeypatch, capsys, foun
     assert ("lucy allow-usb" in capsys.readouterr().err) is blocked
 
 
-def test_the_arm_never_starts_in_the_lucyd_of_another_lucy(tmp_path, monkeypatch):
+def test_the_arm_runs_under_its_own_lucyd_that_outlives_a_closed_terminal(tmp_path, monkeypatch):
     monkeypatch.setenv("LUCY_ROOT", str(tmp_path))
     monkeypatch.setenv("LUCY_WORKSPACE", str(tmp_path))
     monkeypatch.setenv("LUCYD_LISTEN", "127.0.0.1:7420")
@@ -146,8 +147,9 @@ def test_the_arm_never_starts_in_the_lucyd_of_another_lucy(tmp_path, monkeypatch
     import lucy_hardware
 
     class Daemon:
-        def __init__(self, command, env):
+        def __init__(self, command, env, start_new_session):
             self.ports = env["LUCYD_LISTEN"], env["LUCYD_WS_LISTEN"]
+            self.has_its_own_session = start_new_session
             daemons.append(self)
 
         def poll(self):
@@ -166,9 +168,24 @@ def test_the_arm_never_starts_in_the_lucyd_of_another_lucy(tmp_path, monkeypatch
 
     daemons = []
     monkeypatch.setattr(lucy_hardware, "usb_is_blocked", lambda: False)
+    monkeypatch.setattr(lucy_hardware, "panel_port_is_taken", lambda: False)
     monkeypatch.setattr(lucy_hardware.signal, "signal", lambda *_: None)
     monkeypatch.setattr(lucy_hardware.subprocess, "Popen", Daemon)
     monkeypatch.setattr(lucy_hardware.subprocess, "run", run)
     monkeypatch.setattr(lucy_hardware.time, "sleep", sleep)
     assert lucy_hardware.main() == 0
     assert daemons[0].ports == ("127.0.0.1:0", "127.0.0.1:0")
+    assert daemons[0].has_its_own_session
+
+
+def test_a_panel_port_already_used_says_how_to_change_it(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("LUCY_ROOT", str(tmp_path))
+    monkeypatch.setenv("LUCY_WORKSPACE", str(tmp_path))
+    monkeypatch.delitem(sys.modules, "lucy_hardware", raising=False)
+    import lucy_hardware
+
+    with socket.create_server(("127.0.0.1", 0)) as other_lucy:
+        monkeypatch.setattr(lucy_hardware, "PORT", other_lucy.getsockname()[1])
+        assert lucy_hardware.panel_port_is_taken()
+        assert f"PORT_CONTROL_PANEL={lucy_hardware.PORT + 1}" in capsys.readouterr().err
+    assert not lucy_hardware.panel_port_is_taken()
