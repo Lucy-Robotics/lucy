@@ -159,7 +159,7 @@ def main() -> int:
     process = start_lucyd()
     try:
         client = connect(process)
-        client.start(f"lucy.emulator@{robot}", robot)
+        client.start(f"lucy.emulator@{robot}", [robot])
         wait_for_units(client, robot)
         check_ros_graph(robot)
         wait_for_units(client, robot)
