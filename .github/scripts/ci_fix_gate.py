@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-import json
 import os
 import subprocess
 from itertools import takewhile
+
+from github_api import api, pages
 
 FIXER = "lucy-ci-fix"
 MAX_TRIES = 2
@@ -35,17 +36,8 @@ def stop_reason(commit_authors: list[str], failed: set[str], failed_on_dev: set[
     return None
 
 
-def api(path: str, *options: str) -> dict | list:
-    command = ["gh", "api", *options, f"repos/{os.environ['GITHUB_REPOSITORY']}/{path}"]
-    return json.loads(subprocess.run(command, check=True, capture_output=True, text=True).stdout)
-
-
-def pages(path: str) -> list:
-    return api(f"{path}?per_page=100", "--paginate", "--slurp")
-
-
 def failed_jobs(run_id: str) -> set[str]:
-    jobs = [job for page in pages(f"actions/runs/{run_id}/jobs") for job in page["jobs"]]
+    jobs = pages(f"actions/runs/{run_id}/jobs", "jobs")
     return {job["name"] for job in jobs if job["conclusion"] == "failure" and job["name"] != SUMMARY_JOB}
 
 
@@ -56,10 +48,9 @@ def main() -> None:
     if not is_candidate(pull, os.environ["HEAD_SHA"], allowed):
         print(f"pull request {number} is not one to fix")
         return
-    commits = [commit for page in pages(f"pulls/{number}/commits") for commit in page]
     dev_runs = api(DEV_RUNS)["workflow_runs"]
     reason = stop_reason(
-        [commit["commit"]["author"]["name"] for commit in commits],
+        [commit["commit"]["author"]["name"] for commit in pages(f"pulls/{number}/commits")],
         failed_jobs(os.environ["GITHUB_RUN_ID"]),
         failed_jobs(dev_runs[0]["id"]) if dev_runs else set(),
     )
