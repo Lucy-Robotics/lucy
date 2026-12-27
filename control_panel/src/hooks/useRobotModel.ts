@@ -94,10 +94,13 @@ export interface UseRobotModelReturn {
     /** Mesh-load progress in [0, 1]; 0 until the first mesh is queued. */
     progress: number;
     error: string | null;
+    /** The robot publishes its description now: a model kept from before may be another robot's. */
+    isDescribed: boolean;
     reload: () => void;
 }
 
-export function useRobotModel(): UseRobotModelReturn {
+/** `isExpected` is false while no robot is there to describe itself, so its silence is no error. */
+export function useRobotModel(isExpected = true): UseRobotModelReturn {
     const [robot, setRobot] = useState<URDFRobot | null>(
         globalCache.ready ? globalCache.robot : null,
     );
@@ -105,6 +108,7 @@ export function useRobotModel(): UseRobotModelReturn {
     const [loadingStatus, setLoadingStatus] = useState('');
     const [progress, setProgress] = useState(0);
     const [error, setError] = useState<string | null>(null);
+    const [isDescribed, setIsDescribed] = useState(() => RobotDescriptionHandler.getInstance().urdf !== null);
 
     // The URDF string most recently parsed — guards against re-parsing the same
     // model when it is delivered again (e.g. after a reconnect).
@@ -285,6 +289,7 @@ export function useRobotModel(): UseRobotModelReturn {
             if (stale()) return;
             // Clear the in-flight guard so a retry (or topic re-delivery) re-parses.
             loadedUrdfRef.current = null;
+            showRobot(null);
             setError(err instanceof Error ? err.message : 'Failed to load robot model');
             setLoading(false);
         }
@@ -295,7 +300,7 @@ export function useRobotModel(): UseRobotModelReturn {
 
         // If nothing arrives in time, the robot description topic is probably
         // not being published — surface an actionable hint instead of spinning.
-        const timeout = window.setTimeout(() => {
+        const timeout = !isExpected ? undefined : window.setTimeout(() => {
             if (cancelled || globalCache.ready) return;
             setError(
                 'No URDF received on /robot_description.\n' +
@@ -307,7 +312,9 @@ export function useRobotModel(): UseRobotModelReturn {
 
         const unsubscribe = RobotDescriptionHandler.getInstance().subscribe((urdf) => {
             if (cancelled) return;
+            setIsDescribed(urdf !== null);
             if (!urdf) {
+                setError(null);
                 // Disconnected / not published yet. Keep any cached model on
                 // screen; otherwise show the waiting state.
                 if (!globalCache.ready) {
@@ -327,7 +334,7 @@ export function useRobotModel(): UseRobotModelReturn {
             window.clearTimeout(timeout);
             unsubscribe();
         };
-    }, [parseAndLoad, reloadToken, quality]);
+    }, [parseAndLoad, reloadToken, quality, isExpected]);
 
     const reload = useCallback(() => {
         // Re-running the hook alone would not touch the bridge subscription.
@@ -344,5 +351,5 @@ export function useRobotModel(): UseRobotModelReturn {
         setReloadToken(t => t + 1);
     }, [showRobot]);
 
-    return { robot, loading, loadingStatus, progress, error, reload };
+    return { robot, loading, loadingStatus, progress, error, isDescribed, reload };
 }

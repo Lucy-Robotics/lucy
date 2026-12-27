@@ -555,6 +555,9 @@ export interface Robot3DViewerProps {
     onJointValueChange?: (name: string, value: number) => void;
     isHandsOn?: boolean;
     noRobot?: boolean;
+    isStarting?: boolean;
+    /** The model still described is the one of the stack that goes away. */
+    isStale?: boolean;
 }
 
 const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
@@ -563,10 +566,12 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     onJointValueChange,
     isHandsOn = false,
     noRobot = false,
+    isStarting = false,
+    isStale = false,
 }) => {
-    const model = useRobotModel();
+    const model = useRobotModel(!noRobot && !isStarting);
     const { progress, reload } = model;
-    const robot = noRobot ? null : model.robot;
+    const robot = noRobot || isStale || !model.isDescribed ? null : model.robot;
     const loading = !noRobot && model.loading;
     const error = noRobot ? null : model.error;
     const { arm: followerArm, missing: isFollowerMissing } = useFollowerArm();
@@ -659,6 +664,13 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
 
     const [hoveredPartName, setHoveredPartName] = useState<string | null>(null);
     const [gizmoPartName, setGizmoPartName] = useState<string | null>(null);
+    useEffect(() => {
+        if (robot) return;
+        userMovedCameraRef.current = false;
+        setSelectedPartName(null);
+        setGizmoPartName(null);
+        setHoveredPartName(null);
+    }, [robot]);
 
     const handlePartClick = useCallback((name: string) => {
         if (!effectiveControlOn) return;
@@ -773,7 +785,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
             onPointerEnter={() => { isPointerInsideRef.current = true; }}
             onPointerLeave={() => { isPointerInsideRef.current = false; }}
         >
-            {loading && <LoadingBar progress={progress} />}
+            {loading && (robot || !isStarting) && <LoadingBar progress={progress} />}
             <Canvas
                 frameloop="demand"
                 style={{ width: '100%', height: '100%', background: 'var(--color-main)', flex: 1 }}

@@ -25,7 +25,7 @@ test('picking the running backend does nothing, another one selects it, manage o
 });
 
 test('the stack status carries the backends only when the launcher sends both', () => {
-    const base = { robot: 'inmoov_urdf', status: 'running', ready: true, index: 8, total: 8, label: 'Ready' };
+    const base = { robot: 'inmoov_urdf', status: 'running', ready: true, label: 'Ready' };
     assert.deepEqual(parseStackStatus(JSON.stringify({ ...base, backend: 'gazebo', backends: ['emulator', 'gazebo'] })), {
         ...base, backend: 'gazebo', backends: ['emulator', 'gazebo'],
     });
