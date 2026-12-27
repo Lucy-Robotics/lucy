@@ -3,9 +3,11 @@ pub mod controllers;
 pub mod description;
 pub mod frame;
 pub mod loopback;
+pub mod lucyd;
 pub mod mesh;
 pub mod mesh_route;
 pub mod panel;
+pub mod relay;
 pub mod robot;
 #[cfg(feature = "ros")]
 pub mod ros_link;
