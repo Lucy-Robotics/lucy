@@ -4,7 +4,7 @@ on:
   push:
     branches-ignore: [dev, master]
   pull_request:
-    types: [opened, reopened, edited, ready_for_review, converted_to_draft, closed]
+    types: [opened, reopened, edited, ready_for_review, review_requested, converted_to_draft, closed]
   pull_request_review:
     types: [submitted]
 
