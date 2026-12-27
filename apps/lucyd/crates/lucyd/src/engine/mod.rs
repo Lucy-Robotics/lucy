@@ -96,6 +96,8 @@ pub struct Engine {
     phase: DaemonPhase,
     inputs: mpsc::UnboundedSender<Input>,
     events: broadcast::Sender<Event>,
+    /// State changes held until the snapshot has them: a crash relaunches what was announced.
+    unsent: Vec<Event>,
     shutdown_waiters: Vec<ReplySender>,
 }
 
@@ -111,6 +113,7 @@ pub fn spawn(registry: Registry) -> (EngineHandle, JoinHandle<()>) {
         phase: DaemonPhase::Loading,
         inputs: inputs.clone(),
         events: events.clone(),
+        unsent: Vec::new(),
         shutdown_waiters: Vec::new(),
     };
     engine.load_plain_units();
@@ -139,8 +142,11 @@ impl Engine {
     fn tick(&mut self) {
         self.settle();
         self.release_instances();
-        self.write_snapshot();
         self.publish_changes();
+        self.write_snapshot();
+        for event in self.unsent.drain(..) {
+            let _ = self.events.send(event);
+        }
     }
 
     fn handle(&mut self, input: Input) {
@@ -278,7 +284,7 @@ impl Engine {
         if unit.published.as_ref() == Some(&published) {
             return;
         }
-        let _ = self.events.send(Event::State {
+        self.unsent.push(Event::State {
             unit: name.to_string(),
             state: published.0,
             job: published.1,
