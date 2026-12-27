@@ -389,3 +389,31 @@ jobs:
       CI_FIX_DEPLOY_KEY: ${{ secrets.CI_FIX_DEPLOY_KEY }}
       OPENPROJECT_TOKEN: ${{ secrets.OPENPROJECT_TOKEN }}
       PULL_REQUEST_TOKEN: ${{ secrets.PULL_REQUEST_TOKEN }}
+
+  # A job cancelled for want of a macOS runner says nothing about the fix.
+  fix-tested:
+    name: Mark the fix of dev ready, or say what still fails
+    needs: [workspace, windows-installer, modules]
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/heads/bot/repair-dev-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      pull-requests: write
+    env:
+      BRANCH: ${{ github.ref_name }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - id: tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          failed=$(gh api --paginate "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion == "failure") | "- " + .name')
+          if [ -z "$failed" ]; then echo passed=true >> "$GITHUB_OUTPUT"; exit 0; fi
+          gh pr comment "$BRANCH" --body "This fix stays a draft, [the end-to-end tests]($GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID) still fail:"$'\n\n'"$failed"
+      - if: steps.tests.outputs.passed
+        env:
+          # The workflow's own token would start neither CI nor CodeRabbit.
+          GH_TOKEN: ${{ secrets.PULL_REQUEST_TOKEN }}
+        run: gh pr ready "$BRANCH"
