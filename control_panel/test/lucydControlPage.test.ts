@@ -337,7 +337,7 @@ test('a real robot that does not start gives way to the simulated one, with its 
     await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'active');
     await ros.setConnection('connected');
     assert.ok(await waitFor(() => button('Backend')?.textContent === 'Emulator'));
-    assert.match(text(), /USB blocked\.\/lucy allow-usb/);
+    assert.match(text(), /USB blockedlucy allow-usb/);
     assert.doesNotMatch(text(), /lucyd: |Older run/);
 
     await pick('Backend', 'Hardware');
