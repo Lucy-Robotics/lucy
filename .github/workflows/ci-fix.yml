@@ -1,6 +1,6 @@
 name: CI fix
 
-# Called by ci.yml when ci-ok fails on a pull request.
+# Called by after-ci.yml when ci-ok fails on a pull request.
 
 on:
   workflow_call:
