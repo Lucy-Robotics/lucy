@@ -14,6 +14,8 @@ from github_api import api, graphql, pages
 
 MAX_TRIES = 3
 SUMMARY_JOB = "ci-ok"
+CI_LABEL = "ci"
+OPT_OUT_LABEL = "no-autofix"
 DEV_RUNS = "actions/workflows/ci.yml/runs?branch=dev&event=push&status=completed&per_page=1"
 NOISE = re.compile(r"<!--.*?-->|<details>.*?</details>|<[^>]+>", re.DOTALL)
 THREADS = """query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){
@@ -26,7 +28,13 @@ def tries_in_a_row(authors: list[str]) -> int:
 
 
 def is_candidate(pull: dict, allowed: set[str]) -> bool:
-    return pull["state"] == "open" and not pull["draft"] and pull["user"]["login"] in {*allowed, FIXER}
+    labels = {label["name"] for label in pull["labels"]}
+    return (
+        pull["state"] == "open"
+        and (not pull["draft"] or CI_LABEL in labels)
+        and OPT_OUT_LABEL not in labels
+        and pull["user"]["login"] in {*allowed, FIXER}
+    )
 
 
 def ci_remarks(failed: set[str], failed_on_dev: set[str]) -> list[dict]:

@@ -15,7 +15,12 @@ COPY = {"kind": "duplication", "path": "b.py", "line": 3, "text": "Twice."}
 
 
 def pull(**changes):
-    return {"state": "open", "draft": False, "head": {"sha": "abc"}, "user": {"login": "Arcod7"}} | changes
+    ready = {"state": "open", "draft": False, "labels": [], "head": {"sha": "abc"}, "user": {"login": "Arcod7"}}
+    return ready | changes
+
+
+def labels(*names):
+    return [{"name": name} for name in names]
 
 
 def test_a_ready_pull_request_of_the_team_or_of_the_fixer_is_a_candidate():
@@ -26,6 +31,12 @@ def test_a_ready_pull_request_of_the_team_or_of_the_fixer_is_a_candidate():
 @pytest.mark.parametrize("changes", [{"state": "closed"}, {"draft": True}, {"user": {"login": "someone"}}])
 def test_a_closed_draft_or_foreign_pull_request_is_not(changes):
     assert not is_candidate(pull(**changes), {"Arcod7"})
+
+
+def test_the_labels_decide_for_the_fixer():
+    assert is_candidate(pull(draft=True, labels=labels("ci")), {"Arcod7"})
+    assert not is_candidate(pull(labels=labels("no-autofix")), {"Arcod7"})
+    assert not is_candidate(pull(draft=True, labels=labels("ci", "no-autofix")), {"Arcod7"})
 
 
 def test_a_commit_from_a_person_gives_the_fixer_new_tries():

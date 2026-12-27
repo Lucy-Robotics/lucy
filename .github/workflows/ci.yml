@@ -1,6 +1,7 @@
 name: CI
 
 # Fast checks. PRs run only the jobs whose paths changed; pushes run all of them.
+# A draft runs them with the label `ci`; adding a label to a pull request starts them again.
 # `ci-ok` is the only required check: it passes when every job passed. A pull request may skip
 # the jobs its paths do not touch; a push to dev or master runs every job, so a skip there fails it.
 # Pytest runs load ci_skip_guard, which fails any skip that is not a platform skip.
@@ -8,7 +9,7 @@ name: CI
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
   push:
     branches:
       - dev
@@ -24,7 +25,7 @@ concurrency:
 jobs:
   changes:
     name: Changed paths
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'ci')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -525,7 +526,7 @@ jobs:
 
   ci-ok:
     name: ci-ok
-    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'ci'))
     needs: [changes, ros, ros-coverage, workspace, lint, panel, panel-a11y, panel-coverage, firmware, firmware-coverage, firmware-host-os, firmware-windows, mesh-tools, meshes, api, windows-app, lucyd]
     runs-on: ubuntu-latest
     steps:
