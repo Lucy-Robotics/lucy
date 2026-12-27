@@ -207,6 +207,10 @@ On Unix every service runs in its own process group: stop sends `SIGTERM` to the
 A bare program name such as `yarn` is looked up with `PATHEXT` there, so `yarn.cmd` runs.
 Output goes to `.lucy/run/logs/<unit>.log`; `get` returns the last lines.
 
+A shutdown has a deadline, the longest `stop_timeout` of the loaded units plus 5 s. Past it, lucyd
+logs the units still up, stops them whatever their ordering (a cycle would otherwise wait forever)
+and kills the remaining processes.
+
 ## Protocol
 
 One JSON object per message. A request carries an `id`, echoed by its response.

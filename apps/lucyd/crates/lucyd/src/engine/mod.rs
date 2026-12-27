@@ -166,6 +166,16 @@ impl Engine {
                 }
             }
             Input::ShutdownDeadline => {
+                let up: Vec<String> = self
+                    .units
+                    .iter()
+                    .filter(|(_, unit)| !unit.state.is_down())
+                    .map(|(name, _)| name.clone())
+                    .collect();
+                tracing::warn!("shutdown deadline reached, still up: {}", up.join(", "));
+                for name in up {
+                    self.deliver(&name, fsm::Event::Stop { failure: None });
+                }
                 for unit in self.units.values() {
                     if let Some(process) = &unit.process {
                         process.kill();
