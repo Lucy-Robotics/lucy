@@ -38,9 +38,10 @@ jobs:
         id: pull
         run: |
           pull="repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER"
-          gh api --paginate --slurp "$pull/comments?per_page=100" > "$RUNNER_TEMP/comments.json"
-          gh api "$pull" | jq --slurpfile comments "$RUNNER_TEMP/comments.json" '{title, description: .body, labels: [.labels[].name],
-            remarks: [$comments[0][][] | {author: .user.login, path, line, body}]}' > pull-request.json
+          # A remark outside the diff is in the body of its review.
+          for list in comments reviews; do gh api --paginate --slurp "$pull/$list?per_page=100"; done > "$RUNNER_TEMP/said.json"
+          gh api "$pull" | jq --slurpfile said "$RUNNER_TEMP/said.json" '{title, description: .body, labels: [.labels[].name],
+            remarks: [$said[][][] | select(.body != "") | {author: .user.login, path, line, body}]}' > pull-request.json
           jq -r '"wanted=\(.labels | index("no-claude-review") == null)"' pull-request.json >> "$GITHUB_OUTPUT"
       - name: Review with Claude
         id: claude

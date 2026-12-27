@@ -6,7 +6,8 @@ from __future__ import annotations
 import json
 import os
 import re
-import subprocess
+
+from github_api import api, pages
 
 TITLE = "Claude review"
 MAX_REMARKS = 5
@@ -41,21 +42,13 @@ def review(remarks: list[dict], files: list[dict], first: bool) -> dict | None:
     return {"body": "\n\n".join([body, *elsewhere]), "comments": comments}
 
 
-def api(path: str, *options: str, payload: dict | None = None) -> list | dict:
-    command = ["gh", "api", *options, f"repos/{os.environ['GITHUB_REPOSITORY']}/pulls/{os.environ['PR_NUMBER']}/{path}"]
-    data = json.dumps(payload) if payload else None
-    return json.loads(subprocess.run(command, check=True, capture_output=True, text=True, input=data).stdout)
-
-
-def pages(path: str) -> list:
-    return [item for page in api(f"{path}?per_page=100", "--paginate", "--slurp") for item in page]
-
-
 def main() -> None:
-    first = not any((done["body"] or "").startswith(TITLE) for done in pages("reviews"))
-    result = review(json.loads(os.environ["RESULT"])["remarks"], pages("files"), first)
+    pull = f"pulls/{os.environ['PR_NUMBER']}"
+    first = not any((done["body"] or "").startswith(TITLE) for done in pages(f"{pull}/reviews"))
+    result = review(json.loads(os.environ["RESULT"])["remarks"], pages(f"{pull}/files"), first)
     if result:
-        api("reviews", "--input", "-", payload={**result, "event": "COMMENT", "commit_id": os.environ["HEAD_SHA"]})
+        payload = {**result, "event": "COMMENT", "commit_id": os.environ["HEAD_SHA"]}
+        api(f"{pull}/reviews", "--input", "-", payload=payload)
 
 
 if __name__ == "__main__":

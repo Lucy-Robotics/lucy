@@ -1,0 +1,19 @@
+"""Call the GitHub API on this repository, through the gh command of the runner."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+
+
+def api(path: str, *options: str, payload: dict | None = None) -> dict | list:
+    command = ["gh", "api", *options, f"repos/{os.environ['GITHUB_REPOSITORY']}/{path}"]
+    data = json.dumps(payload) if payload else None
+    return json.loads(subprocess.run(command, check=True, capture_output=True, text=True, input=data).stdout)
+
+
+def pages(path: str, key: str | None = None) -> list:
+    """Every item of a list, or of the list each page holds under a key."""
+    found = api(f"{path}{'&' if '?' in path else '?'}per_page=100", "--paginate", "--slurp")
+    return [item for page in found for item in (page[key] if key else page)]
