@@ -59,3 +59,23 @@ async fn a_path_cannot_leave_the_panel_folder() {
     let (_, body) = get("escape", "/../../etc/hosts").await;
     assert_eq!(body, INDEX);
 }
+
+#[tokio::test]
+async fn a_panel_file_is_compressed_for_a_browser_that_accepts_it() {
+    let panel = built_panel("gzip");
+    let script = "start();".repeat(1000);
+    fs::write(panel.join("assets/app.js"), &script).unwrap();
+    let api = lucy_api::router(lucy_api::loopback::loopback());
+    let request = Request::get("/assets/app.js")
+        .header("accept-encoding", "gzip")
+        .body(Body::empty())
+        .unwrap();
+    let response = lucy_api::panel::router(&panel, api)
+        .oneshot(request)
+        .await
+        .unwrap();
+    assert_eq!(response.headers()["content-encoding"], "gzip");
+    let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    fs::remove_dir_all(panel).unwrap();
+    assert!(body.len() < script.len() / 10, "{} bytes", body.len());
+}

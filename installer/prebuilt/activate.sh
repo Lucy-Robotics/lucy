@@ -3,6 +3,6 @@ export LUCY_ROOT="$CONDA_PREFIX/share/lucy"
 export LUCY_WORKSPACE="$LUCY_ROOT"
 export LUCY_PANEL_DIR="$LUCY_ROOT/panel"
 if [ "$(uname -s)" = Darwin ]; then
-  export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+  export RMW_IMPLEMENTATION=${LUCY_RMW:-rmw_cyclonedds_cpp}
 fi
 . "$LUCY_ROOT/dds_env.sh"

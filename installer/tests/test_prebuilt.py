@@ -109,6 +109,6 @@ def test_the_package_holds_the_files_its_units_run(tmp_path):
         manifest = (tmp_path / module["path"] / "module.toml").read_text(encoding="utf-8")
         for unit in tomllib.loads(manifest).get("units", {}).values():
             for word in unit.get("exec", []):
-                if word.startswith("%w/modules") and "%a" not in word:
+                if word.startswith("%w/modules") and "%1" not in word:
                     assert (tmp_path / word.removeprefix("%w/")).is_file(), word
     assert (tmp_path / "modules/robots/so_arm101_urdf/config/control.launch.yaml").is_file()
