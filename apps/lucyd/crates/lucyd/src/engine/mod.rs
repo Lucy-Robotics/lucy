@@ -98,9 +98,10 @@ pub struct Engine {
     inputs: mpsc::UnboundedSender<Input>,
     events: broadcast::Sender<Event>,
     shutdown_waiters: Vec<ReplySender>,
+    snapshot_failing: bool,
 }
 
-pub fn spawn(registry: Registry) -> (EngineHandle, JoinHandle<()>) {
+pub fn spawn(registry: Registry) -> anyhow::Result<(EngineHandle, JoinHandle<()>)> {
     let (inputs, receiver) = mpsc::unbounded_channel();
     let (events, _) = broadcast::channel(EVENT_BACKLOG);
     let mut engine = Engine {
@@ -113,12 +114,13 @@ pub fn spawn(registry: Registry) -> (EngineHandle, JoinHandle<()>) {
         inputs: inputs.clone(),
         events: events.clone(),
         shutdown_waiters: Vec::new(),
+        snapshot_failing: false,
     };
     engine.load_plain_units();
-    engine.restore_snapshot();
+    engine.restore_snapshot()?;
     engine.phase = DaemonPhase::Running;
     let task = tokio::spawn(engine.run(receiver));
-    (EngineHandle { inputs, events }, task)
+    Ok((EngineHandle { inputs, events }, task))
 }
 
 impl Engine {

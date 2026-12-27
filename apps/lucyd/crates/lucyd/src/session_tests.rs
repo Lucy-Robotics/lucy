@@ -69,7 +69,8 @@ fn start_session(policy: CommandPolicy) -> Session {
         outgoing,
         write_delay: Duration::ZERO,
     };
-    let (engine, engine_task) = engine::spawn(Registry::new(Path::new("/nowhere"), vec![]));
+    let (engine, engine_task) =
+        engine::spawn(Registry::new(Path::new("/nowhere"), vec![])).unwrap();
     let (stop, stopped) = watch::channel(false);
     tokio::spawn(async move {
         run(connection, engine, policy, stopped).await;
@@ -217,7 +218,8 @@ async fn a_stopped_session_sends_the_shutdown_answer_before_returning() {
         outgoing,
         write_delay: Duration::from_millis(200),
     };
-    let (engine, engine_task) = engine::spawn(Registry::new(Path::new("/nowhere"), vec![]));
+    let (engine, engine_task) =
+        engine::spawn(Registry::new(Path::new("/nowhere"), vec![])).unwrap();
     let (stop, stopped) = watch::channel(false);
     let session = tokio::spawn(run(connection, engine, CommandPolicy::Full, stopped));
     to_session

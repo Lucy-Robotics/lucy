@@ -326,7 +326,7 @@ impl Engine {
     }
 
     /// Writes `.lucy/run/instances.json` so a daemon restart can relaunch instances.
-    pub(super) fn write_snapshot(&self) {
+    pub(super) fn write_snapshot(&mut self) {
         let instances: Vec<InstanceSnapshot> = self
             .instances
             .iter()
@@ -366,15 +366,19 @@ impl Engine {
                 })
             })
             .collect();
-        let _ = snapshot::write(&self.registry.runtime, &instances);
+        let written = snapshot::write(&self.registry.runtime, &instances);
+        if let (Err(error), false) = (&written, self.snapshot_failing) {
+            tracing::error!("cannot write the snapshot, a crash would lose the units: {error}");
+        }
+        self.snapshot_failing = written.is_err();
     }
 
     /// After a crash: kill the recorded process groups, then relaunch the instances.
     /// No process re-adoption: the recorded groups are killed, the units restarted.
-    pub(super) fn restore_snapshot(&mut self) {
-        let entries = snapshot::read(&self.registry.runtime);
+    pub(super) fn restore_snapshot(&mut self) -> anyhow::Result<()> {
+        let entries = snapshot::read(&self.registry.runtime)?;
         if entries.is_empty() {
-            return;
+            return Ok(());
         }
         tracing::warn!(
             "lucyd restarted: reaping {} recorded instance(s)",
@@ -383,7 +387,7 @@ impl Engine {
         if !snapshot::kill_leftovers(&entries) {
             tracing::warn!("snapshot is from another boot: nothing reaped, nothing relaunched");
             snapshot::clear(&self.registry.runtime);
-            return;
+            return Ok(());
         }
         for entry in entries {
             if !entry.relaunch {
@@ -406,6 +410,7 @@ impl Engine {
                 }
             }
         }
+        Ok(())
     }
 
     pub(super) fn stop(&mut self, unit: &str) -> Result<(), String> {
