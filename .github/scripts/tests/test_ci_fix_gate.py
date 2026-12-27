@@ -37,3 +37,7 @@ def test_it_stops_after_two_tries():
 def test_it_stops_when_dev_fails_every_job_the_pull_request_fails():
     assert "dev fails the same jobs (lint)" in stop_reason(["Arcod7"], {"lint"}, {"lint", "api"})
     assert stop_reason(["Arcod7"], {"lint", "panel"}, {"lint"}) is None
+
+
+def test_it_stops_when_a_job_was_cancelled_and_none_failed():
+    assert "no job failed" in stop_reason(["Arcod7"], set(), {"lint"})
