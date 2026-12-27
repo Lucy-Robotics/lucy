@@ -326,7 +326,7 @@ test('a start lucyd refuses is reported beside the menus, until it is dismissed'
 
 test('a real robot that does not start gives way to the simulated one, with its fix beside the menus', async () => {
     const { ros, lucyd, button, pick, close, text } = await renderRunningInMoov();
-    lucyd.printed('hardware.usb_access@inmoov_urdf', ['lucyd: starting usb', 'Older run', 'lucyd: exited with code 1', 'lucyd: starting usb', 'USB blocked', '$ ./lucy allow-usb', 'lucyd: exited with code 1']);
+    lucyd.printed('hardware.usb_access@inmoov_urdf', ['lucyd: starting usb', 'Older run', 'lucyd: exited with code 1', 'lucyd: starting usb', 'USB blocked', '$ lucy allow-usb', 'lucyd: exited with code 1']);
     await pick('Backend', 'Hardware');
     await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
     await lucyd.setUnit('hardware.usb_access@inmoov_urdf', 'failed');

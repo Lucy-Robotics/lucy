@@ -1,8 +1,8 @@
 """The prebuilt Lucy needs what a clone needs: these files repeat it, so they must not drift."""
 
 import hashlib
-import json
 import os
+import signal
 import socket
 import subprocess
 import sys
@@ -176,6 +176,17 @@ def test_lucy_starts_the_panel_then_a_simulated_robot_and_a_second_one_joins_it(
     assert started == ["control_panel.session", "lucy.emulator@so_arm101_urdf", "control_panel.session"]
     first.terminate()
     first.communicate(timeout=10)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX stand-ins for lucyd and lucyctl")
+def test_closing_the_terminal_stops_lucyd(installed):
+    start, port = installed
+    lucy = start()
+    assert any(f"http://localhost:{port}" in line for line in iter(lucy.stdout.readline, ""))
+    lucy.send_signal(signal.SIGHUP)
+    lucy.communicate(timeout=10)
+    with socket.socket() as panel:
+        assert panel.connect_ex(("127.0.0.1", port)) != 0
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX stand-ins for lucyd and lucyctl")

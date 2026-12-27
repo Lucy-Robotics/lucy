@@ -52,11 +52,13 @@ def main() -> int:
         print(f"Port {PORT} is already used, by another Lucy or another program. Stop it, or start this one with "
               f"another port: PORT_CONTROL_PANEL={PORT + 1}", file=sys.stderr)
         return 1
-    daemon = subprocess.Popen(["lucyd", "run"], env={**FREE_PORTS, "LUCYD_LOG": "warn", **os.environ})
+    daemon = subprocess.Popen(["lucyd", "run"], env={**FREE_PORTS, "LUCYD_LOG": "warn", **os.environ},
+                              start_new_session=True)
     # Windows sends Ctrl-C to lucyd too, and terminate() there would leave the robot's programs running.
     stop = (lambda *_: None) if os.name == "nt" else (lambda *_: daemon.terminate())
-    signal.signal(signal.SIGINT, stop)
-    signal.signal(signal.SIGTERM, stop)
+    for name in ("SIGINT", "SIGTERM", "SIGHUP"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), stop)
     if wait_for(start_panel, daemon) and wait_for(panel_answers, daemon):
         subprocess.run(START_ROBOT, stdout=subprocess.DEVNULL)
         show_panel()
