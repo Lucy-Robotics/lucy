@@ -256,12 +256,13 @@ and refuses to start when another lucyd answers on the TCP address.
   through the user's browser; it is **not** authentication. A local process can still forge a
   loopback `Origin`, or use the TCP port.
 - **Network exposure warning**: lucyd has no authentication on either transport. The control
-  panel's dev server listens on the LAN (Vite `host: true`), so its `/lucyd` relay refuses peers
-  that are not on loopback (403 for HTTP, destroyed socket for an upgrade): open the panel on
+  panel's dev and preview servers listen on the LAN (Vite `host: true`), so their `/lucyd` relay refuses
+  requests that are not local (403 for HTTP, destroyed socket for an upgrade): open the panel on
   `localhost` to use it. There is no opt-out; a LAN browser would be refused by lucyd's Origin
   check anyway. A phone still controls the robot already running: `^/api/` follows the API port of
-  the first instance in `.lucy/run/instances.json`. It cannot start or stop one. A reverse proxy on the same host connects from loopback and so bypasses this
-  guard: anyone who can reach it can start/stop units. Known gap: `^/api/` and
+  the first instance in `.lucy/run/instances.json`. It cannot start or stop one. A reverse proxy on the same host connects from loopback: the relay refuses it when
+  it sends the public `Host` or a forwarding header (`X-Forwarded-For`, `X-Real-IP`, `Forwarded`, `Via`).
+  nginx's bare `proxy_pass` sends neither and looks local, so block `/lucyd` in the proxy too. Known gap: `^/api/` and
   `^/api-port/*` (lucy_api) are still reachable from the LAN with no loopback guard.
 
 The control panel talks to this WebSocket through `control_panel/src/Services/lucyd/` (transport,
