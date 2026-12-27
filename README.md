@@ -29,24 +29,15 @@ Lucy is built on ROS 2 Jazzy, installed with [Pixi](https://pixi.prefix.dev/) an
 
 ## Quickstart
 
-### Requirements
-
-- [Git](https://git-scm.com/downloads)
-- [Python 3](https://www.python.org/downloads/)
-- [Pixi](https://pixi.prefix.dev/latest/installation/) **≥ 0.85**
-- [tmux](https://github.com/tmux/tmux/wiki/Installing) (Linux and macOS)
-
 ### Install
 
 #### Linux and macOS
 
 ```bash
-git clone https://github.com/Lucy-Robotics/lucy
-cd lucy
-python3 install.py
-
-lucy
+curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer/install.sh | sh
 ```
+
+Then run `lucy` in a new terminal. It takes 1.1 to 1.4 GB, in the `lucy` folder. To add modules or change the code, install [from source](#from-source).
 
 <details>
 <summary>NixOS</summary>
@@ -62,12 +53,24 @@ The `lucy` command works in a new terminal after the install.
 
 See [apps/windows](apps/windows/README.md).
 
+#### From source
+
+On Linux and macOS, with [Git](https://git-scm.com/downloads), [Python 3](https://www.python.org/downloads/), [Pixi](https://pixi.prefix.dev/latest/installation/) **≥ 0.85** and [tmux](https://github.com/tmux/tmux/wiki/Installing):
+
+```bash
+git clone https://github.com/Lucy-Robotics/lucy
+cd lucy
+python3 install.py
+
+lucy
+```
+
 #### With an AI coding agent
 
 Claude Code, Codex or another agent can install Lucy for you. Paste this:
 
 ```text
-Install Lucy from https://github.com/Lucy-Robotics/lucy by following the Quickstart in its README. Ask me before installing missing tools. Check the install with `lucy doctor`, then tell me how to start Lucy without a robot.
+Install Lucy from https://github.com/Lucy-Robotics/lucy by following the Quickstart in its README. Ask me before installing missing tools. Check that Lucy starts, then tell me how to start it without a robot.
 ```
 
 #### Android
@@ -83,6 +86,8 @@ No robot needed, Lucy starts on the emulator:
 3. Click **Take control** and move a slider: the arm follows.
 
 ### Usage
+
+The TUI and the commands below come with `Lucy.exe` and the install from source.
 
 #### TUI
 

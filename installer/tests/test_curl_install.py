@@ -12,7 +12,7 @@ import pytest
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Linux and macOS installer")
 
 SCRIPT = Path(__file__).resolve().parents[1] / "install.sh"
-REAL_TOOLS = ("sh", "ls", "sed", "cat", "mkdir", "chmod", "cp", "rm", "tar", "gzip")
+REAL_TOOLS = ("sh", "ls", "sed", "cat", "mkdir", "chmod", "cp", "rm", "tar", "gzip", "grep", "basename")
 FAKE_TOOL = '#!/bin/sh\necho "{name} $*" >> "$LOG"\n'
 FAKE_GIT = FAKE_TOOL.format(name="git") + """
 if [ "$1" = clone ]; then
@@ -79,9 +79,36 @@ DOWNLOAD = [f"curl -fsSL {RELEASE} -o .download", "pixi install --locked"]
 def test_by_default_it_installs_the_prebuilt_lucy_without_git_or_python(machine):
     machine.remove("git", "python3")
     code, out, log = machine.install()
-    assert code == 0 and "cd lucy && ./lucy" in out
+    assert code == 0 and f"installed in {machine.root}/lucy" in out
     assert log == DOWNLOAD
     assert sorted(os.listdir(machine.root / "lucy")) == ["lucy", "pixi.lock", "pixi.toml"]
+
+
+def test_the_lucy_command_starts_the_installed_lucy_from_any_folder(machine):
+    machine.install()
+    installed = machine.root / "lucy" / "lucy"
+    installed.write_text('#!/bin/sh\necho "started $*"\n')
+    installed.chmod(0o755)
+    command = [str(machine.root / ".local" / "bin" / "lucy"), "allow-usb", "a b"]
+    assert subprocess.run(command, cwd="/", capture_output=True, text=True, check=True).stdout == "started allow-usb a b\n"
+
+
+@pytest.mark.parametrize("shell, startup_file", [("/bin/bash", ".bashrc"), ("/usr/bin/zsh", ".zshrc"), ("/usr/bin/fish", None)])
+def test_the_folder_of_the_lucy_command_is_added_once_to_the_path(machine, shell, startup_file):
+    commands = machine.root / ".local" / "bin"
+    for _ in range(2):
+        code, out, _ = machine.install(SHELL=shell)
+        assert code == 0
+    if startup_file is None:
+        assert f"To start it: {commands}/lucy" in out and not list(machine.root.glob(".*rc"))
+        return
+    assert "To start it: lucy, in a new terminal" in out
+    assert (machine.root / startup_file).read_text().count(f'export PATH="{commands}:$PATH"') == 1
+
+
+def test_a_terminal_that_finds_lucy_needs_no_change(machine):
+    _, out, _ = machine.install(SHELL="/bin/bash", LUCY_BIN_DIR=str(machine.bin))
+    assert "To start it: lucy\n" in out and not (machine.root / ".bashrc").exists()
 
 
 def test_pixi_is_installed_when_missing(machine):

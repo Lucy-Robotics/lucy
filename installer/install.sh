@@ -9,6 +9,7 @@
 # LUCY_DIR       folder to install in (default: lucy, in the current folder)
 # LUCY_RELEASE   address of the prebuilt files (default: the latest release)
 # LUCY_BRANCH    branch to clone, with --dev
+# LUCY_BIN_DIR   folder of the lucy command (default: ~/.local/bin)
 set -eu
 
 die() {
@@ -111,7 +112,30 @@ install_prebuilt() {
   PATH="$PATH:${PIXI_HOME:-$HOME/.pixi}/bin"
   has pixi || curl -fsSL https://pixi.sh/install.sh | PIXI_VERSION=0.86.0 bash
   pixi install --locked
-  echo "Lucy is installed. To start it: cd $dir && ./lucy"
+  add_lucy_command
+  echo "Lucy is installed in $PWD. To start it: $start"
+}
+
+# As install.py does: the last Lucy installed gets the command.
+add_lucy_command() {
+  bin=${LUCY_BIN_DIR:-$HOME/.local/bin}
+  mkdir -p "$bin"
+  rm -f "$bin/lucy"
+  printf '#!/bin/sh\nexec "%s/lucy" "$@"\n' "$PWD" >"$bin/lucy"
+  chmod +x "$bin/lucy"
+  start=lucy
+  case ":$PATH:" in *":$bin:"*) return ;; esac
+  start=$bin/lucy
+  [ -z "${LUCY_BIN_DIR:-}" ] || return 0
+  case "$os $(basename "${SHELL:-none}")" in
+    *" zsh") startup=${ZDOTDIR:-$HOME}/.zshrc ;;
+    "Linux bash") startup=$HOME/.bashrc ;;
+    *) return 0 ;;
+  esac
+  line="export PATH=\"$bin:\$PATH\""
+  if grep -qsxF "$line" "$startup" || printf '\n# Lucy\n%s\n' "$line" >>"$startup"; then
+    start="lucy, in a new terminal"
+  fi
 }
 
 install_from_source() {

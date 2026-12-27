@@ -4,7 +4,7 @@ name: Release
 # 1. Run this workflow with the version (e.g. v0.4.0). It branches release/<version> off dev
 #    and writes version.txt. A person then opens the PRs to master and dev (PRs opened with
 #    GITHUB_TOKEN would not trigger ci.yml, so the required ci-ok would never report).
-# 2. After the master PR merges: gh release create <version> --target master
+# 2. After the master PR merges: gh release create <version> --target master --latest=false
 #    The tag push runs the lucy-exe job, which attaches the Lucy installer to that release.
 
 on:
@@ -99,7 +99,7 @@ jobs:
           $tag = "${{ github.ref_name }}"
           gh release view $tag 2>$null
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --title "Lucy $tag" --generate-notes
+            gh release create $tag --title "Lucy $tag" --generate-notes --latest=false
             if ($LASTEXITCODE -ne 0) { throw "Could not create the GitHub release." }
           }
           vpk upload github --repoUrl "${{ github.server_url }}/${{ github.repository }}" --token $env:GH_TOKEN `

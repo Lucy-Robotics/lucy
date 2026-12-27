@@ -15,6 +15,7 @@ import yaml
 ROOT = next(p for p in Path(__file__).resolve().parents if (p / "pixi.toml").is_file())
 PREBUILT = ROOT / "installer" / "prebuilt"
 sys.path[:0] = [str(ROOT / "installer"), str(PREBUILT)]
+import build_workspace  # noqa: E402
 import module_selection  # noqa: E402
 import write_workspace  # noqa: E402
 
@@ -37,8 +38,7 @@ def is_build_only(package):
 
 def package_module_features():
     catalog = module_selection.catalog()
-    picks = json.loads((PREBUILT / "modules.json").read_text(encoding="utf-8"))
-    installed = module_selection.resolve(picks, catalog)
+    installed = module_selection.resolve(build_workspace.picks(catalog), catalog)
     return [m["id"] for m in catalog["modules"] if m["pixi_feature"] and m["id"] in installed]
 
 
@@ -109,10 +109,8 @@ def test_launcher_runs_the_emulator_unless_given_a_task(tmp_path, args, expected
 
 
 def test_the_package_holds_the_files_its_units_run(tmp_path):
-    import build_workspace
-
     catalog = module_selection.catalog()
-    modules = module_selection.resolve(json.loads((PREBUILT / "modules.json").read_text(encoding="utf-8")), catalog)
+    modules = module_selection.resolve(build_workspace.picks(catalog), catalog)
     build_workspace.install_unit_files(tmp_path, modules, catalog)
     for module in (m for m in catalog["modules"] if m["id"] in modules):
         manifest = (tmp_path / module["path"] / "module.toml").read_text(encoding="utf-8")
@@ -132,8 +130,45 @@ def test_a_blocked_usb_port_says_what_to_run(tmp_path, monkeypatch, capsys, foun
     script.parent.mkdir(parents=True)
     script.write_text(f"print({found!r}); raise SystemExit({code})")
     monkeypatch.setenv("LUCY_ROOT", str(tmp_path))
+    monkeypatch.setenv("LUCY_WORKSPACE", str(tmp_path))
     monkeypatch.delitem(sys.modules, "lucy_hardware", raising=False)
     import lucy_hardware
 
     assert lucy_hardware.usb_is_blocked() is blocked
-    assert ("./lucy allow-usb" in capsys.readouterr().err) is blocked
+    assert ("lucy allow-usb" in capsys.readouterr().err) is blocked
+
+
+def test_the_arm_never_starts_in_the_lucyd_of_another_lucy(tmp_path, monkeypatch):
+    monkeypatch.setenv("LUCY_ROOT", str(tmp_path))
+    monkeypatch.setenv("LUCY_WORKSPACE", str(tmp_path))
+    monkeypatch.setenv("LUCYD_LISTEN", "127.0.0.1:7420")
+    monkeypatch.delitem(sys.modules, "lucy_hardware", raising=False)
+    import lucy_hardware
+
+    class Daemon:
+        def __init__(self, command, env):
+            self.ports = env["LUCYD_LISTEN"], env["LUCYD_WS_LISTEN"]
+            daemons.append(self)
+
+        def poll(self):
+            return None
+
+        def wait(self):
+            return 0
+
+    def run(command, **_):
+        assert lucy_hardware.RUNNING.is_file(), "started before this lucyd wrote its address"
+        return subprocess.CompletedProcess(command, 0)
+
+    def sleep(_):
+        lucy_hardware.RUNNING.parent.mkdir(parents=True, exist_ok=True)
+        lucy_hardware.RUNNING.touch()
+
+    daemons = []
+    monkeypatch.setattr(lucy_hardware, "usb_is_blocked", lambda: False)
+    monkeypatch.setattr(lucy_hardware.signal, "signal", lambda *_: None)
+    monkeypatch.setattr(lucy_hardware.subprocess, "Popen", Daemon)
+    monkeypatch.setattr(lucy_hardware.subprocess, "run", run)
+    monkeypatch.setattr(lucy_hardware.time, "sleep", sleep)
+    assert lucy_hardware.main() == 0
+    assert daemons[0].ports == ("127.0.0.1:0", "127.0.0.1:0")

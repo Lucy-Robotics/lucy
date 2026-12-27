@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import shutil
 import subprocess
@@ -17,8 +16,12 @@ sys.path.insert(0, str(ROOT / "installer"))
 import module_selection  # noqa: E402
 from host.unlinked_write import write_text_unlinked  # noqa: E402
 
-MODULES = HERE / "modules.json"
 ROS_PREFIX_SCRIPTS = ("setup.*", "local_setup.*", "_local_setup_util*")
+
+
+def picks(catalog: dict) -> list[str]:
+    """The default modules, without the Control Center: build_panel builds the panel itself."""
+    return [module for module in module_selection.profile("default", catalog) if module != "control_panel"]
 
 
 def ros_prefix() -> Path:
@@ -83,7 +86,7 @@ def install_activation() -> None:
 def main() -> None:
     prefix = ros_prefix()
     catalog = module_selection.catalog(ROOT)
-    module_selection.save(ROOT, json.loads(MODULES.read_text(encoding="utf-8")), catalog)
+    module_selection.save(ROOT, picks(catalog), catalog)
     modules = module_selection.selected(ROOT, catalog)
     colcon_defaults = module_selection.write_colcon_defaults(ROOT, modules, catalog)
     unlink_ros_prefix_scripts_from_cache(prefix)
