@@ -1,4 +1,4 @@
-"""Start an installed Lucy: lucyd and the Control Panel, where the user picks the robot."""
+"""Start an installed Lucy: lucyd, the Control Panel and a simulated robot."""
 
 import os
 import signal
@@ -11,6 +11,7 @@ from pathlib import Path
 
 RUNNING = Path(os.environ["LUCY_WORKSPACE"], ".lucy", "run", "lucyd.addr")
 START_PANEL = ["lucyctl", "start", "control_panel.session", "--wait"]
+START_ROBOT = ["lucyctl", "start", "lucy.emulator@so_arm101_urdf"]
 PORT = int(os.environ.get("PORT_CONTROL_PANEL") or 4004)
 URL = f"http://localhost:{PORT}"
 TIMEOUT_S = 30
@@ -38,7 +39,7 @@ def wait_for(ready, daemon=None) -> bool:
 
 
 def show_panel() -> None:
-    print(f"\nLucy is running: {URL}\nPick a robot there, simulated or real.", flush=True)
+    print(f"\nLucy is running: {URL}", flush=True)
     if sys.stdout.isatty() and not os.environ.get("LUCY_NO_OPEN"):
         webbrowser.open(URL)
 
@@ -57,6 +58,7 @@ def main() -> int:
     signal.signal(signal.SIGINT, stop)
     signal.signal(signal.SIGTERM, stop)
     if wait_for(start_panel, daemon) and wait_for(panel_answers, daemon):
+        subprocess.run(START_ROBOT, stdout=subprocess.DEVNULL)
         show_panel()
         print("Ctrl-C stops Lucy and its robot.", flush=True)
         return daemon.wait()
