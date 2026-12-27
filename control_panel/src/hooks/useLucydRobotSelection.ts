@@ -49,7 +49,7 @@ export interface LucydRobotSelection {
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelection | null {
-    const { client, status, modules, instances, selected, select } = useRobotInstancesContext();
+    const { client, status, modules, instances, isListed, selected, select } = useRobotInstancesContext();
     const [launch, setLaunch] = useState<Launch | null>(null);
     const launchRef = useRef<Launch | null>(null);
     const [picked, setPicked] = useState<{ backend?: string; robot?: string }>({});
@@ -143,13 +143,12 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
 
     const stackStatus = useMemo<StackStatus>(() => {
         const choices = { backend: backend ? shortName(backend) : '', backends: backends.map(shortName) };
-        const unstaged = { ready: false, index: 0, total: 0, ...choices };
+        const notReady = { ready: false, label: '', ...choices };
         if (launch && launch.phase !== 'started' && failure === null) {
-            const label = launch.phase === 'stopping' ? 'Stopping the running robot' : 'Waiting for lucyd';
-            return { ...unstaged, robot: launch.robot, status: 'loading', label };
+            return { ...notReady, robot: launch.robot, status: 'loading' };
         }
         if (!launch && !running) {
-            return { ...unstaged, robot: activeRobot, status: isConnected ? 'running' : 'stopped', ready: isConnected, label: '' };
+            return { ...notReady, robot: activeRobot, status: isConnected ? 'running' : 'stopped', ready: isConnected };
         }
         return { ...lucydStackStatus(launch?.robot ?? activeRobot, stack, failure), ...choices };
     }, [backend, backends, launch, failure, running, activeRobot, isConnected, stack]);
@@ -177,7 +176,7 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
     }, [updateLaunch, select]);
 
     const isServedByLucyd = switching || running !== null || selected !== undefined || !isConnected;
-    if (status !== 'connected' || backends.length === 0 || !isServedByLucyd) return null;
+    if (status !== 'connected' || !isListed || backends.length === 0 || !isServedByLucyd) return null;
     return {
         robotPackage,
         robots,

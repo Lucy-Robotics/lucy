@@ -4,7 +4,7 @@
  */
 
 import type { LucydClient } from './client.ts';
-import type { ActiveState, InstanceInfo, JobKind, ModuleInfo, UnitSummary } from './types.ts';
+import type { InstanceInfo, ModuleInfo, UnitSummary } from './types.ts';
 
 const ROBOT_TAG = 'robot';
 
@@ -89,36 +89,21 @@ export function robotTemplateOf(modules: ModuleInfo[], instance: string): string
     return root?.unit.name.slice(0, root.unit.name.length - instance.length);
 }
 
-export interface InstanceUnit {
-    name: string;
-    state: ActiveState;
-    job?: JobKind;
-}
-
-/** Where an instance's units stand, as the control page's start-up screen shows it. */
+/** Where an instance stands, as the control page shows it. */
 export interface InstanceStack {
-    units: InstanceUnit[];
     /** The unit that launched the instance is active and nothing of the instance is still starting or stopping. */
     ready: boolean;
     /** Units that failed: a target stays active when a `wants` member fails, so they must be shown. */
     failed: string[];
 }
 
-/** The concrete units of `instance` (`<module>.<unit>@<instance>`) and whether the robot is up. */
+/** Whether the robot of `instance` is up, from its concrete units (`<module>.<unit>@<instance>`). */
 export function instanceStack(modules: ModuleInfo[], instance: string): InstanceStack {
     const suffix = `@${instance}`;
-    const units: InstanceUnit[] = [];
-    for (const module of modules) {
-        for (const unit of module.units) {
-            if (!unit.template && unit.name.endsWith(suffix)) {
-                units.push({ name: unit.name, state: unit.state, job: unit.job });
-            }
-        }
-    }
+    const units = modules.flatMap((module) => module.units).filter((unit) => !unit.template && unit.name.endsWith(suffix));
     const template = robotTemplateOf(modules, instance);
     const root = template === undefined ? undefined : units.find((unit) => unit.name === `${template}${instance}`);
     return {
-        units,
         ready: root?.state === 'active' && units.every((unit) => !unit.job),
         failed: units.filter((unit) => unit.state === 'failed').map((unit) => unit.name),
     };

@@ -11,6 +11,8 @@ import { BackendMenuButton } from './BackendMenuButton.tsx';
 interface LaunchToolbarProps {
     robotSwitchBlocked: string | null;
     alerts?: ReactNode;
+    /** The names are on their way: a menu without one keeps its place. */
+    isWaiting?: boolean;
     legacy: {
         robotPackage: string | undefined;
         robots: RobotList | null;
@@ -28,7 +30,8 @@ interface LaunchToolbarProps {
     children?: ReactNode;
 }
 
-export function LaunchToolbar({ robotSwitchBlocked, alerts, legacy, backend, children }: LaunchToolbarProps) {
+export function LaunchToolbar({ robotSwitchBlocked, alerts, isWaiting, legacy, backend, children }: LaunchToolbarProps) {
+    const menuPlaceholder = isWaiting ? <span className="chamfer-box robot-menu-btn menu-placeholder" aria-hidden /> : null;
     return (
         <div className="viewer-toolbar">
             <div className="viewer-toolbar-menus">
@@ -41,7 +44,7 @@ export function LaunchToolbar({ robotSwitchBlocked, alerts, legacy, backend, chi
                         onSelect={legacy.select}
                         onManage={legacy.manage}
                     />
-                ) : null}
+                ) : menuPlaceholder}
                 {backend ? (
                     <BackendMenuButton
                         backend={backend.active}
@@ -51,7 +54,7 @@ export function LaunchToolbar({ robotSwitchBlocked, alerts, legacy, backend, chi
                         onSelect={backend.select}
                         onManage={backend.manage}
                     />
-                ) : null}
+                ) : menuPlaceholder}
             </div>
             <div className="viewer-toolbar-alerts">{alerts}</div>
             <div className="viewer-toolbar-end">{children}</div>
