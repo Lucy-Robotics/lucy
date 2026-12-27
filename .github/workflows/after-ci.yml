@@ -28,6 +28,18 @@ jobs:
     secrets:
       OPENPROJECT_TOKEN: ${{ secrets.OPENPROJECT_TOKEN }}
 
+  claude-review:
+    name: Claude review
+    if: >-
+      inputs.passed && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.type != 'Bot'
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: ./.github/workflows/claude-review.yml
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
   coderabbit:
     name: Ask CodeRabbit for a review
     if: >-

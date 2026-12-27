@@ -1,0 +1,79 @@
+name: Claude review
+
+# Called by after-ci.yml on each green CI of a pull request. It blocks nothing.
+# The agent reads the code of the branch, so its job can write nothing: another one posts its remarks.
+
+on:
+  workflow_call:
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+  PR_NUMBER: ${{ github.event.pull_request.number }}
+
+jobs:
+  review:
+    name: Read the change
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      result: ${{ steps.claude.outputs.result }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      # The label can be newer than the event.
+      - name: Read the pull request
+        id: pull
+        run: |
+          pull="repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER"
+          gh api --paginate --slurp "$pull/comments?per_page=100" > "$RUNNER_TEMP/comments.json"
+          gh api "$pull" | jq --slurpfile comments "$RUNNER_TEMP/comments.json" '{title, description: .body, labels: [.labels[].name],
+            remarks: [$comments[0][][] | {author: .user.login, path, line, body}]}' > pull-request.json
+          jq -r '"wanted=\(.labels | index("no-claude-review") == null)"' pull-request.json >> "$GITHUB_OUTPUT"
+      - name: Review with Claude
+        id: claude
+        if: steps.pull.outputs.wanted == 'true'
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          GH_TOKEN: ""
+          SCHEMA: >-
+            {"type":"object","additionalProperties":false,"required":["remarks"],"properties":{"remarks":{"type":"array",
+            "items":{"type":"object","additionalProperties":false,"required":["kind","path","line","text"],"properties":{
+            "kind":{"enum":["bug","duplication","architecture","comment"]},
+            "path":{"type":"string"},"line":{"type":"integer"},"text":{"type":"string"}}}}}}
+        run: |
+          git fetch -q origin "$GITHUB_SHA"
+          git show FETCH_HEAD:.github/scripts/run_claude.sh > "$RUNNER_TEMP/run_claude.sh"
+          bash "$RUNNER_TEMP/run_claude.sh" \
+            "The change is \`git diff origin/$BASE_REF...HEAD\`."$'\n\n'"$(git show FETCH_HEAD:.github/claude-review-prompt.md)" \
+            --effort xhigh --allowedTools "Read,Glob,Grep,Bash"
+
+  post:
+    name: Post the remarks
+    needs: review
+    if: needs.review.outputs.result
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: python3 .github/scripts/claude_review_post.py
+        env:
+          RESULT: ${{ needs.review.outputs.result }}
