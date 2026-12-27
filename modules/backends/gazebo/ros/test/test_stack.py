@@ -34,7 +34,7 @@ def test_a_robot_of_the_repo_gets_a_complete_run_folder(robot_root, tmp_path):
     plugins = [plugin.get("filename") for plugin in urdf.findall("./gazebo/plugin")]
     assert any("gz_ros2_control" in name for name in plugins)
     parameters = [node.text for node in urdf.iter("parameters")]
-    assert parameters == [str(run_dir / "controllers.yaml")]
+    assert parameters == [(run_dir / "controllers.yaml").as_posix()]
 
     rsp = yaml.safe_load((run_dir / "rsp.yaml").read_text(encoding="utf-8"))
     assert rsp["robot_state_publisher"]["ros__parameters"]["use_sim_time"] is True

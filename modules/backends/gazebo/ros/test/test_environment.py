@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 import os
+import sys
 
 from lucy_gazebo import environment
 from lucy_gazebo import sim
@@ -24,13 +25,19 @@ def test_plugins_of_the_environment_come_before_the_ones_of_the_packages():
     assert not environment.gz_plugin_path({}).startswith(os.pathsep)
 
 
-def test_each_instance_gets_a_private_runtime_folder(tmp_path):
+def test_each_instance_gets_its_own_runtime_folder(tmp_path):
     env = environment.simulator_env({"HOME": "/home/me"}, tmp_path / "arm")
     runtime = tmp_path / "arm" / "xdg"
     assert env["XDG_RUNTIME_DIR"] == str(runtime)
-    assert runtime.stat().st_mode & 0o777 == 0o700
+    assert runtime.is_dir()
     assert env["HOME"] == "/home/me"
     assert "__EGL_VENDOR_LIBRARY_FILENAMES" not in env
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows folders have no mode")
+def test_only_the_user_can_open_the_runtime_folder(tmp_path):
+    environment.simulator_env({}, tmp_path)
+    assert (tmp_path / "xdg").stat().st_mode & 0o777 == 0o700
 
 
 @pytest.mark.parametrize("mode", ["Jetson", "nvidia"])
