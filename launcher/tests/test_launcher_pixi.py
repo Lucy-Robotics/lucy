@@ -242,6 +242,7 @@ def test_stop_all_packages_single_finish_teardown(monkeypatch):
             self.type = ptype
             self.is_running = running
             self.lifecycle_hooks = {}
+            self.parent = None
 
         def is_complex_command(self):
             return False
@@ -287,6 +288,7 @@ def test_stop_all_packages_stops_running_interfaces(monkeypatch):
             self.type = ptype
             self.is_running = running
             self.lifecycle_hooks = {}
+            self.parent = None
 
         def is_complex_command(self):
             return False
@@ -322,6 +324,7 @@ def test_stop_all_packages_runs_core_teardown_when_running(monkeypatch):
             self.type = ptype
             self.is_running = running
             self.lifecycle_hooks = {}
+            self.parent = None
 
         def is_complex_command(self):
             return False
@@ -397,6 +400,7 @@ def test_apply_changes_modifier_restart_calls_finish_teardown(monkeypatch):
             self.ready = running
             self.command = command
             self.lifecycle_hooks = {}
+            self.parent = None
             self.pane_dead = False
             self.pane_exit_status = None
             self.readiness_check = None
@@ -451,6 +455,7 @@ def test_apply_changes_modifier_restart_preserves_control_panel(monkeypatch):
             self.is_running = running
             self.command = command
             self.lifecycle_hooks = {}
+            self.parent = None
             self.pane_dead = False
             self.pane_exit_status = None
             self.readiness_check = readiness_check
@@ -508,6 +513,7 @@ def test_apply_changes_stopping_core_preserves_running_control_panel(monkeypatch
             self.is_running = running
             self.command = command
             self.lifecycle_hooks = {}
+            self.parent = None
             self.pane_dead = False
             self.pane_exit_status = None
             self.readiness_check = readiness_check
@@ -678,6 +684,34 @@ def test_intended_running_package_crashes_immediately_when_not_running():
     finally:
         _intended_running.discard("real")
         _pkg_start_times.pop("real", None)
+
+
+def test_real_hardware_crash_message_comes_from_the_error_file(tmp_path, monkeypatch):
+    from launcher.package import Package
+
+    error_file = tmp_path / "error"
+    error_file.write_text(
+        "Disconnect and reconnect SO-ARM. Then relaunch Lucy.\n"
+    )
+    monkeypatch.setattr(
+        "launcher.package.pane_crash_message",
+        lambda _window: (_ for _ in ()).throw(AssertionError("pane scrape unused")),
+    )
+    pkg = Package(
+        {
+            "id": "hardware",
+            "name": "Hardware",
+            "type": "modifier",
+            "command": "backend:=hardware",
+            "readiness_check": "false",
+            "error_check": f'cat "{error_file}"',
+            "crash_log_window": "core",
+        },
+        running_modifiers=["hardware"],
+    )
+    assert pkg.crash_message == (
+        "Disconnect and reconnect SO-ARM. Then relaunch Lucy."
+    )
 
 
 def test_real_hardware_stays_loading_until_microcontroller_ready_file_exists(tmp_path):

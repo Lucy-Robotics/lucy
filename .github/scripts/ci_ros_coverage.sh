@@ -23,9 +23,18 @@ packages=(
   "inmoov_i2_urdf modules/robots/inmoov_i2_urdf launch"
   "teleop_gamepad modules/addons/teleop_gamepad/ros lucy_teleop_gamepad launch"
   "robocar_urdf modules/robots/robocar_urdf launch scripts"
+  "marty_urdf modules/robots/marty_urdf launch"
+  "reachy_mini_so101_humanoid_urdf modules/robots/reachy_mini_so101_humanoid_urdf launch"
+  "unitree_r1_urdf modules/robots/unitree_r1_urdf launch"
+  "unitree_g1_urdf modules/robots/unitree_g1_urdf launch"
+  "zeroth_bridge_urdf modules/robots/zeroth_bridge_urdf launch"
   "navigation modules/addons/navigation/ros lucy_navigation"
   "oak_camera modules/addons/oak_camera/ros scripts"
   "device_camera modules/addons/device_camera/ros launch"
+  "eye_leds modules/addons/eye_leds/ros lucy_eye_leds"
+  "kinematics modules/addons/kinematics/ros lucy_kinematics"
+  "hardware_discovery modules/addons/hardware_discovery/ros lucy_hardware_discovery"
+  "ros_api modules/addons/ros_api/ros lucy_ros_api"
 )
 
 reports="$ROOT/build/coverage_reports"

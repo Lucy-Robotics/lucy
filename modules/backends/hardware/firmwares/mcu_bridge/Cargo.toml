@@ -12,3 +12,4 @@ firmware-core = { path = "../../common/core" }
 serial = { path = "../../drivers/serial" }
 communication = { path = "../../common/communication" }
 host = { path = "../../common/host" }
+serialport = "4.10.0"

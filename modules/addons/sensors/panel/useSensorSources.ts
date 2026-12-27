@@ -4,7 +4,7 @@
  */
 
 import { useMemo } from 'react';
-import { useActiveHardwareRos } from '@panel/contexts/ActiveHardwareRosContext.tsx';
+import { useActiveHardwareRos } from '@panel/hooks/useActiveHardwareRos.ts';
 import { sensorSourcesFromHardwareYaml } from './sensorSourcesFromHardwareYaml.ts';
 import type { SensorSource } from './sensorSourcesFromHardwareYaml.ts';
 

@@ -9,10 +9,12 @@ import subprocess
 
 from lucy_config_generator.data_dir import CONFIG_DIR_ENV
 from lucy_control_supervisor import bridge_process
+from lucy_control_supervisor.bridges import board_entries
 from lucy_control_supervisor.bridges import bridge_executable
 from lucy_control_supervisor.bridges import BRIDGE_EXECUTABLES
 from lucy_control_supervisor.bridges import bridge_processes
 from lucy_control_supervisor.bridges import require_actuator_drivers
+from lucy_control_supervisor.bridges import ros2_control_nodes
 from lucy_control_supervisor.control_rate import RATE_ENV
 from lucy_control_supervisor.stack_config import _StackConfig
 
@@ -46,11 +48,23 @@ class BridgeLauncher:
                 "config_dir parameter (lucy.launch.py sets it)"
             )
             return
+        hardware_yaml = cfg.hardware_yaml
         try:
-            processes = bridge_processes(bridge, cfg.hardware_yaml, urdf_xml)
+            processes = bridge_processes(bridge, hardware_yaml, urdf_xml)
         except ValueError as exc:
             log.error(f"LUCY_BRIDGE: {exc}")
             return
+        nodes = ros2_control_nodes(urdf_xml)
+        self._hardware.reset(
+            {
+                f"{bridge}_{node}": board
+                for board, node, _, _ in board_entries(hardware_yaml)
+                if bridge == "mcu_bridge" and node in nodes
+            }
+        )
+        started = {f"{bridge}_{node}" for node, _ in processes}
+        for name in self._hardware.boards() - started:
+            self._hardware.set_unreachable(name, "no serial_id set for it")
         if not processes:
             log.warning(
                 f"{bridge}: nothing to drive in this robot"
@@ -67,17 +81,26 @@ class BridgeLauncher:
             executable = bridge_executable(bridge)
         except LookupError as exc:
             log.error(str(exc))
+            for name in started:
+                self._hardware.set_unreachable(name, str(exc))
             return
         env = os.environ.copy()
         if cfg.update_rate:
             env[RATE_ENV] = str(cfg.update_rate)
         for node_name, args in processes:
+            name = f"{bridge}_{node_name}"
             log.info(f"starting {bridge} {' '.join(args)}")
-            popen = self._popen(
-                [executable, *args],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                env=env,
-                **bridge_process.popen_kwargs(),
-            )
-            self.track(f"{bridge}_{node_name}", popen, "bridge")
+            try:
+                popen = self._popen(
+                    [executable, *args],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    env=env,
+                    **bridge_process.popen_kwargs(),
+                )
+            except OSError as e:
+                self._hardware.set_unreachable(
+                    name, f"its {bridge} failed to start ({e})"
+                )
+                continue
+            self.track(name, popen, "bridge")

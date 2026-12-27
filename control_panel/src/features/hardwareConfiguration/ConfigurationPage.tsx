@@ -13,7 +13,7 @@ import { CustomTitle } from '../../Components/CustomTitle.tsx';
 import { UNPARSED_VALIDATION_KEY, GENERAL_VALIDATION_KEY } from '../../Utils/hardwareConfigServerErrors.ts';
 import { UI_CARD_SURFACE_STYLE, UI_PRIMARY_GREEN_BUTTON_STYLE } from '../../Constants/uiTheme.ts';
 import { HeaderHeightContext } from '../../contexts/HeaderHeightContext.ts';
-import { useActiveHardwareRos } from '../../contexts/ActiveHardwareRosContext.tsx';
+import { useActiveHardwareRos } from '../../hooks/useActiveHardwareRos.ts';
 import './configuration.switch.css';
 import { ActivateConfigureWorkflowModal } from './components/ActivateConfigureWorkflowModal.tsx';
 import { useHardwareConfiguration } from './hooks/useHardwareConfiguration.tsx';

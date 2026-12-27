@@ -1,0 +1,452 @@
+# Reachy Mini SO-101 humanoid robot definition: wiring, servo types and mounting, with the offsets
+# and defaults of the standing pose until calibration replaces them in
+# ~/.local/share/lucy/robots/reachy_mini_so101_humanoid_urdf/hardware/active.yaml.
+# Everything derived from that file is generated in ~/.cache/lucy.
+
+version: 1
+robot_name: reachy_humanoid
+generated_files:
+  ros2_control_xacro: reachy_humanoid_ros2_control.xacro
+  controllers_yaml: controllers.yaml
+passive_urdf_joints: []
+ignore_urdf_joints:
+  - body_mount
+  - camera_frame
+  - camera_optical_frame
+  - closing_1_1_frame
+  - closing_1_2_frame
+  - closing_2_1_frame
+  - closing_2_2_frame
+  - closing_3_1_frame
+  - closing_3_2_frame
+  - closing_4_1_frame
+  - closing_4_2_frame
+  - closing_5_1_frame
+  - closing_5_2_frame
+  - dummy_yaw
+  - head_frame
+  - l_arm_hand_frame
+  - l_arm_mount
+  - l_leg_mount
+  - l_leg_sole_frame
+  - passive_1_x
+  - passive_1_y
+  - passive_1_z
+  - passive_2_x
+  - passive_2_y
+  - passive_2_z
+  - passive_3_x
+  - passive_3_y
+  - passive_3_z
+  - passive_4_x
+  - passive_4_y
+  - passive_4_z
+  - passive_5_x
+  - passive_5_y
+  - passive_5_z
+  - passive_6_x
+  - passive_6_y
+  - passive_6_z
+  - passive_7_x
+  - passive_7_y
+  - pelvis_mount
+  - r_arm_hand_frame
+  - r_arm_mount
+  - r_leg_mount
+  - r_leg_sole_frame
+  - stewart_1
+  - stewart_2
+  - stewart_3
+  - stewart_4
+  - stewart_5
+  - stewart_6
+
+cameras: []
+
+firmware:
+  source_dir: backends/hardware
+  build_dir: build/firmware
+
+controller_manager:
+  update_rate: 100
+
+# Placeholder boards: reachy_humanoid is a concept robot with no wiring yet; mock and Gazebo only.
+boards:
+  rp2040_body:
+    serial_id: ''
+    board_class: internal_servo_only
+    slave_address: 1
+    internal_servo_slots: 6
+    firmware_target: lucy_reachy_humanoid_body
+    compile_definition: USE_REACHY_HUMANOID_BODY
+    topic_actuators: actuators/reachy_humanoid_body
+    topic_sensors: sensors/reachy_humanoid_body
+    controller:
+      name: body_controller
+      type: joint_trajectory_controller/JointTrajectoryController
+  rp2040_arms:
+    serial_id: ''
+    board_class: internal_servo_only
+    slave_address: 1
+    internal_servo_slots: 10
+    firmware_target: lucy_reachy_humanoid_arms
+    compile_definition: USE_REACHY_HUMANOID_ARMS
+    topic_actuators: actuators/reachy_humanoid_arms
+    topic_sensors: sensors/reachy_humanoid_arms
+    controller:
+      name: arms_controller
+      type: joint_trajectory_controller/JointTrajectoryController
+  rp2040_legs:
+    serial_id: ''
+    board_class: internal_servo_only
+    slave_address: 1
+    internal_servo_slots: 10
+    firmware_target: lucy_reachy_humanoid_legs
+    compile_definition: USE_REACHY_HUMANOID_LEGS
+    topic_actuators: actuators/reachy_humanoid_legs
+    topic_sensors: sensors/reachy_humanoid_legs
+    controller:
+      name: legs_controller
+      type: joint_trajectory_controller/JointTrajectoryController
+
+actuators:
+  - id: right_antenna
+    urdf_joint: right_antenna
+    board: rp2040_body
+    virtual_pin: 0
+    physical_pin: 1
+    servo_type: '300'
+    offset: 3.1416
+    direction: 1
+    scale: 1
+    limit_min: 0
+    limit_max: 6.2832
+    default: 3.1416
+    enabled: false
+  - id: left_antenna
+    urdf_joint: left_antenna
+    board: rp2040_body
+    virtual_pin: 1
+    physical_pin: 2
+    servo_type: '300'
+    offset: 3.1416
+    direction: 1
+    scale: 1
+    limit_min: 0
+    limit_max: 6.2832
+    default: 3.1416
+    enabled: false
+  - id: yaw_body
+    urdf_joint: yaw_body
+    board: rp2040_body
+    virtual_pin: 2
+    physical_pin: 3
+    servo_type: '300'
+    offset: 2.7925
+    direction: 1
+    scale: 1
+    limit_min: 0
+    limit_max: 5.5851
+    default: 2.7925
+    enabled: false
+  - id: head_yaw
+    urdf_joint: head_yaw
+    board: rp2040_body
+    virtual_pin: 3
+    physical_pin: 4
+    servo_type: '300'
+    offset: 3.1416
+    direction: 1
+    scale: 1
+    limit_min: 0
+    limit_max: 6.2832
+    default: 3.1416
+    enabled: false
+  - id: head_pitch
+    urdf_joint: head_pitch
+    board: rp2040_body
+    virtual_pin: 4
+    physical_pin: 5
+    servo_type: '300'
+    offset: 3.1416
+    direction: 1
+    scale: 1
+    limit_min: 0
+    limit_max: 6.2832
+    default: 3.1416
+    enabled: false
+  - id: head_roll
+    urdf_joint: head_roll
+    board: rp2040_body
+    virtual_pin: 5
+    physical_pin: 6
+    servo_type: '300'
+    offset: 3.1416
+    direction: 1
+    scale: 1
+    limit_min: 0
+    limit_max: 6.2832
+    default: 3.1416
+    enabled: false
+  - id: l_leg_wrist_roll
+    urdf_joint: l_leg_wrist_roll
+    board: rp2040_legs
+    virtual_pin: 0
+    physical_pin: 1
+    servo_type: '300'
+    offset: 2.7439
+    direction: 1
+    scale: 1
+    limit_min: 0
+    limit_max: 5.5851
+    default: 2.7439
+    enabled: false
+  - id: l_leg_wrist_flex
+    urdf_joint: l_leg_wrist_flex
+    board: rp2040_legs
+    virtual_pin: 1
+    physical_pin: 2
+    servo_type: '300'
+    offset: 1.6581
+    direction: 1
+    scale: 1
+    limit_min: 0
+    limit_max: 3.3161
+    default: 1.6581
+    enabled: false
+  - id: l_leg_elbow_flex
+    urdf_joint: l_leg_elbow_flex
+    board: rp2040_legs
+    virtual_pin: 2
+    physical_pin: 3
+    servo_type: '300'
+    offset: 1.69
+    direction: 1
+    scale: 1
+    limit_min: 0
+    limit_max: 3.38
+    default: 0.4019
+    enabled: false
+  - id: l_leg_shoulder_lift
+    urdf_joint: l_leg_shoulder_lift
+    board: rp2040_legs
+    virtual_pin: 3
+    physical_pin: 4
+    servo_type: '300'
+    offset: 1.7453
+    direction: 1
+    scale: 1
+    limit_min: 0
+    limit_max: 3.4907
+    default: 1.501
+    enabled: false
+  - id: l_leg_shoulder_pan
+    urdf_joint: l_leg_shoulder_pan
+    board: rp2040_legs
+    virtual_pin: 4
+    physical_pin: 5
+    servo_type: '300'
+    offset: 1.9199
+    direction: 1
+    scale: 1
+    limit_min: 0
+    limit_max: 3.8397
+    default: 1.9199
+    enabled: false
+  - id: l_arm_wrist_roll
+    urdf_joint: l_arm_wrist_roll
+    board: rp2040_arms
+    virtual_pin: 0
+    physical_pin: 1
+    servo_type: '300'
+    offset: 2.7439
+    direction: 1
+    scale: 1
+    limit_min: 0
+    limit_max: 5.5851
+    default: 2.7439
+    enabled: false
+  - id: l_arm_wrist_flex
+    urdf_joint: l_arm_wrist_flex
+    board: rp2040_arms
+    virtual_pin: 1
+    physical_pin: 2
+    servo_type: '300'
+    offset: 1.6581
+    direction: 1
+    scale: 1
+    limit_min: 0
+    limit_max: 3.3161
+    default: 1.6581
+    enabled: false
+  - id: l_arm_elbow_flex
+    urdf_joint: l_arm_elbow_flex
+    board: rp2040_arms
+    virtual_pin: 2
+    physical_pin: 3
+    servo_type: '300'
+    offset: 1.69
+    direction: 1
+    scale: 1
+    limit_min: 0
+    limit_max: 3.38
+    default: 1.69
+    enabled: false
+  - id: l_arm_shoulder_lift
+    urdf_joint: l_arm_shoulder_lift
+    board: rp2040_arms
+    virtual_pin: 3
+    physical_pin: 4
+    servo_type: '300'
+    offset: 1.7453
+    direction: 1
+    scale: 1
+    limit_min: 0
+    limit_max: 3.4907
+    default: 0.0785
+    enabled: false
+  - id: l_arm_shoulder_pan
+    urdf_joint: l_arm_shoulder_pan
+    board: rp2040_arms
+    virtual_pin: 4
+    physical_pin: 5
+    servo_type: '300'
+    offset: 1.9199
+    direction: 1
+    scale: 1
+    limit_min: 0
+    limit_max: 3.8397
+    default: 1.9199
+    enabled: false
+  - id: r_leg_wrist_roll
+    urdf_joint: r_leg_wrist_roll
+    board: rp2040_legs
+    virtual_pin: 5
+    physical_pin: 6
+    servo_type: '300'
+    offset: 2.7439
+    direction: 1
+    scale: 1
+    limit_min: 0
+    limit_max: 5.5851
+    default: 2.7439
+    enabled: false
+  - id: r_leg_wrist_flex
+    urdf_joint: r_leg_wrist_flex
+    board: rp2040_legs
+    virtual_pin: 6
+    physical_pin: 7
+    servo_type: '300'
+    offset: 1.6581
+    direction: 1
+    scale: 1
+    limit_min: 0
+    limit_max: 3.3161
+    default: 1.6581
+    enabled: false
+  - id: r_leg_elbow_flex
+    urdf_joint: r_leg_elbow_flex
+    board: rp2040_legs
+    virtual_pin: 7
+    physical_pin: 8
+    servo_type: '300'
+    offset: 1.69
+    direction: 1
+    scale: 1
+    limit_min: 0
+    limit_max: 3.38
+    default: 0.4019
+    enabled: false
+  - id: r_leg_shoulder_lift
+    urdf_joint: r_leg_shoulder_lift
+    board: rp2040_legs
+    virtual_pin: 8
+    physical_pin: 9
+    servo_type: '300'
+    offset: 1.7453
+    direction: 1
+    scale: 1
+    limit_min: 0
+    limit_max: 3.4907
+    default: 1.501
+    enabled: false
+  - id: r_leg_shoulder_pan
+    urdf_joint: r_leg_shoulder_pan
+    board: rp2040_legs
+    virtual_pin: 9
+    physical_pin: 10
+    servo_type: '300'
+    offset: 1.9199
+    direction: 1
+    scale: 1
+    limit_min: 0
+    limit_max: 3.8397
+    default: 1.9199
+    enabled: false
+  - id: r_arm_wrist_roll
+    urdf_joint: r_arm_wrist_roll
+    board: rp2040_arms
+    virtual_pin: 5
+    physical_pin: 6
+    servo_type: '300'
+    offset: 2.7439
+    direction: 1
+    scale: 1
+    limit_min: 0
+    limit_max: 5.5851
+    default: 2.7439
+    enabled: false
+  - id: r_arm_wrist_flex
+    urdf_joint: r_arm_wrist_flex
+    board: rp2040_arms
+    virtual_pin: 6
+    physical_pin: 7
+    servo_type: '300'
+    offset: 1.6581
+    direction: 1
+    scale: 1
+    limit_min: 0
+    limit_max: 3.3161
+    default: 1.6581
+    enabled: false
+  - id: r_arm_elbow_flex
+    urdf_joint: r_arm_elbow_flex
+    board: rp2040_arms
+    virtual_pin: 7
+    physical_pin: 8
+    servo_type: '300'
+    offset: 1.69
+    direction: 1
+    scale: 1
+    limit_min: 0
+    limit_max: 3.38
+    default: 1.69
+    enabled: false
+  - id: r_arm_shoulder_lift
+    urdf_joint: r_arm_shoulder_lift
+    board: rp2040_arms
+    virtual_pin: 8
+    physical_pin: 9
+    servo_type: '300'
+    offset: 1.7453
+    direction: 1
+    scale: 1
+    limit_min: 0
+    limit_max: 3.4907
+    default: 0.0785
+    enabled: false
+  - id: r_arm_shoulder_pan
+    urdf_joint: r_arm_shoulder_pan
+    board: rp2040_arms
+    virtual_pin: 9
+    physical_pin: 10
+    servo_type: '300'
+    offset: 1.9199
+    direction: 1
+    scale: 1
+    limit_min: 0
+    limit_max: 3.8397
+    default: 1.9199
+    enabled: false
+
+sensors: []

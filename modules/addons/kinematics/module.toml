@@ -1,0 +1,35 @@
+summary = "End-effector position and inverse kinematics."
+
+[pixi.dependencies]
+# Inverse kinematics of the end-effector frame.
+pinocchio = "*"
+
+[[api.topic]]
+name = "/lucy/end_effector"
+type = "geometry_msgs/msg/PointStamped"
+access = "subscribe"
+
+[[api.topic]]
+name = "/lucy/ik/target"
+type = "geometry_msgs/msg/Point"
+access = "publish"
+
+[[api.topic]]
+name = "/lucy/ik/solution"
+type = "sensor_msgs/msg/JointState"
+access = "subscribe"
+
+[units."kinematics@"]
+type = "service"
+description = "End-effector position and inverse kinematics of one robot instance"
+exec = ["ros2", "run", "lucy_kinematics", "kinematics_node"]
+env = { RMW_IMPLEMENTATION = "rmw_zenoh_cpp", ZENOH_SESSION_CONFIG_URI = "%t/%i/zenoh_client.json" }
+requires = ["core.zenohd@%i"]
+after = ["core.zenohd@%i", "core.rsp@%i"]
+restart = "on-failure"
+restart_sec = 2
+wanted_by = ["core.addons@%i"]
+
+[units."kinematics@".arg]
+kind = "module"
+module_type = "robot"

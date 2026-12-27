@@ -1,0 +1,4 @@
+summary = "Reachy Mini SO-101 humanoid."
+
+[when.hardware]
+requires = ["rp2040"]

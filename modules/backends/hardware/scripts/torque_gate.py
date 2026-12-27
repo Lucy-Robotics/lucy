@@ -17,24 +17,31 @@ reload) does not turn torque on: the gate warns once and waits for a fresh OFF t
 a restarted ros2_control never gets torque before the operator asks again. This also holds
 when only the gate respawns (on-failure, or ``lucyctl restart hardware.torque@<instance>``)
 while control is held: it writes 0.0, the arm goes limp and needs OFF then ON. This fails safe.
+
+Joints named in the latched JSON list on ``/lucy/disabled_joints`` stay at 0.0 while
+Control Robot is ON.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 import sys
 import time
 from typing import Callable, Sequence
 
 ACTIVE_CLIENT_TOPIC = "/lucy/active_client"
+DISABLED_JOINTS_TOPIC = "/lucy/disabled_joints"
 POLL_PERIOD_S = 0.5
 LOCK_TIMEOUT_S = 3.0
 
 
-def torque_values(enabled: bool, joint_count: int) -> list[float]:
-    """Return one ``torque_enable`` command per joint: 1.0 when Control Robot is ON."""
-    return [1.0 if enabled else 0.0] * joint_count
+def torque_values(
+    enabled: bool, joints: Sequence[str], disabled: frozenset[str] = frozenset()
+) -> list[float]:
+    """Return one ``torque_enable`` command per joint: 1.0 when Control Robot is ON, unless disabled."""
+    return [1.0 if enabled and joint not in disabled else 0.0 for joint in joints]
 
 
 class TorqueGate:
@@ -42,7 +49,7 @@ class TorqueGate:
 
     def __init__(
         self,
-        controllers: Sequence[tuple[str, int]],
+        controllers: Sequence[tuple[str, Sequence[str]]],
         publish: Callable[[str, list[float]], None],
         warn: Callable[[str], None] = lambda _message: None,
         clock: Callable[[], float] = time.monotonic,
@@ -55,6 +62,7 @@ class TorqueGate:
         self._warned = False
         self._listening = {name: False for name in self._joints}
         self.enabled = False
+        self._disabled: frozenset[str] = frozenset()
         # Set once the lock is seen free: only a later ON is a fresh request.
         self._armed = False
 
@@ -85,6 +93,22 @@ class TorqueGate:
             )
         self._set(False)
 
+    def on_disabled_joints(self, data: str) -> None:
+        """Keep the listed joints limp, even with Control Robot ON."""
+        try:
+            names = json.loads(data or "[]")
+        except ValueError:
+            names = None
+        if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
+            self._warn(f"{DISABLED_JOINTS_TOPIC} must be a JSON list of joint names, got {data!r}")
+            return
+        if frozenset(names) == self._disabled:
+            return
+        self._disabled = frozenset(names)
+        if self.enabled:
+            for name in self._joints:
+                self._write(name)
+
     def _set(self, enabled: bool) -> None:
         if enabled == self.enabled:
             return
@@ -101,7 +125,7 @@ class TorqueGate:
             self._listening[name] = listening
 
     def _write(self, name: str) -> None:
-        self._publish(name, torque_values(self.enabled, self._joints[name]))
+        self._publish(name, torque_values(self.enabled, self._joints[name], self._disabled))
 
 
 def run(controllers_yaml: Path) -> int:
@@ -124,14 +148,14 @@ def run(controllers_yaml: Path) -> int:
     node = Node("lucy_torque_gate")
     pubs = {
         name: node.create_publisher(Float64MultiArray, f"/{name}/commands", 10)
-        for name, _count in controllers
+        for name, _joints in controllers
     }
 
     def publish(name: str, values: list[float]) -> None:
         msg = Float64MultiArray()
         msg.data = values
         pubs[name].publish(msg)
-        node.get_logger().info(f"{name}: torque {'ON' if values and values[0] else 'OFF'}")
+        node.get_logger().info(f"{name}: torque {'ON' if any(values) else 'OFF'}")
 
     gate = TorqueGate(controllers, publish, node.get_logger().warning)
     latched = QoSProfile(
@@ -142,6 +166,10 @@ def run(controllers_yaml: Path) -> int:
     node.create_subscription(
         String, ACTIVE_CLIENT_TOPIC, lambda msg: gate.on_active_client(msg.data), latched
     )
+    node.create_subscription(
+        String, DISABLED_JOINTS_TOPIC, lambda msg: gate.on_disabled_joints(msg.data), latched
+    )
+
     def poll() -> None:
         gate.check_lock_fresh()
         gate.on_subscribers({name: pub.get_subscription_count() for name, pub in pubs.items()})

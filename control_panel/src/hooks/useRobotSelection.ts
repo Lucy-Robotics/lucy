@@ -60,9 +60,10 @@ export function useRobotSelection(isConnected: boolean, stackStatus: StackStatus
     }, [isConnected]);
 
     useEffect(() => {
-        if (stackStatus?.ready && stackStatus.robot === switchingTo) setSwitchingTo(null);
+        // The status file can name the new robot before the old core stops: wait for the running core to be it.
+        if (stackStatus?.ready && stackStatus.robot === switchingTo && robots?.active === switchingTo) setSwitchingTo(null);
         if (stackStatus?.ready && stackStatus.backend === switchingBackend) setSwitchingBackend(null);
-    }, [stackStatus, switchingTo, switchingBackend]);
+    }, [stackStatus, switchingTo, switchingBackend, robots]);
 
     useEffect(() => {
         if (!switching) return;

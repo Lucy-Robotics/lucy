@@ -97,6 +97,8 @@ playwright = "1.61.*"
 [feature.dev.tasks]
 doctor = "python launcher/scripts/ros_doctor.py"
 setup-udev = "bash modules/backends/hardware/scripts/setup_udev.sh"
+setup-realtime = "bash installer/linux/setup_realtime.sh"
+loop-probe = "python launcher/scripts/control_loop_probe.py"
 workspace-test = "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=.github/scripts pytest installer/tests -q -p pytester -p python -p terminal -p ci_skip_guard && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=.github/scripts pytest launcher/tests -q -p pytester -p python -p terminal -p ci_skip_guard && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=.github/scripts pytest .github/scripts/tests -q -p pytester -p python -p terminal -p ci_skip_guard && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=.github/scripts pytest modules/backends/hardware/scripts/tests -q -p pytester -p python -p terminal -p ci_skip_guard"
 core-bringup-test = "bash -c 'source launcher/scripts/dds_env.sh 2>/dev/null; python .github/scripts/ci_core_bringup_test.py'"
 panel-e2e-test = "python .github/scripts/ci_panel_e2e_test.py"
@@ -275,6 +277,11 @@ mujoco-headless = { cmd = "python launcher/scripts/pixi_lucy_launch.py backend:=
 [feature.cli.dependencies]
 ros-jazzy-ros-gz-interfaces = "*"
 
+# --- kinematics (modules/addons/kinematics/module.toml) ---
+[feature.kinematics.dependencies]
+# Inverse kinematics of the end-effector frame.
+pinocchio = "*"
+
 # --- navigation (modules/addons/navigation/module.toml) ---
 [feature.navigation.dependencies]
 ros-jazzy-nav2-bringup = "*"
@@ -319,6 +326,6 @@ py-opencv = "*"
 [environments]
 minimal = { features = ["core", "cli", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 default = { features = ["core", "hardware", "cli", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
-full = { features = ["core", "gazebo", "hardware", "mujoco", "cli", "navigation", "oak_camera", "ros_gui", "teleop_gamepad", "video_stream", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
+full = { features = ["core", "gazebo", "hardware", "mujoco", "cli", "kinematics", "navigation", "oak_camera", "ros_gui", "teleop_gamepad", "video_stream", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 minimal-e2e = { features = ["core", "cli", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 # <<< generated

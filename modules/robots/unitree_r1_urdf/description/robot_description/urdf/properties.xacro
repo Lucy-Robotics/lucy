@@ -1,0 +1,4 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://wiki.ros.org/xacro" name="r1">
+  <xacro:property name="model_scale" value="1.0"/>
+</robot>

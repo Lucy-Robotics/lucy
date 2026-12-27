@@ -1,0 +1,4 @@
+# Plain meshes for RViz and Gazebo, unpacked into ~/.cache/lucy/meshes/unitree_g1_urdf/ on first use.
+url: https://github.com/Lucy-Robotics/lucy/releases/download/meshes-v1/meshes-unitree_g1_urdf.tar.zst
+sha256: d272f6fbf2250726a0346ffbbc4f57860079d5a34352f765dacedbf5ac29f135
+size: 7638720

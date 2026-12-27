@@ -13,6 +13,10 @@ use host::signal::{install_stop_handler, stop_requested};
 use host::usb_port::{ClearBuffer, UsbPort, UsbPortConfig};
 use serial::SerialChannel;
 
+mod link_file;
+mod pico_diagnosis;
+use link_file::LinkFile;
+
 /// Must match `JOINTS` in `firmwares/rp2040/src/config.rs`.
 const RP2040_JOINTS: usize = 6;
 
@@ -48,7 +52,10 @@ impl std::fmt::Display for ReplyError {
         match self {
             ReplyError::Timeout => write!(f, "no reply within {REPLY_TIMEOUT:?}"),
             ReplyError::Io(e) => write!(f, "io error ({:?}): {e}", e.kind()),
-            ReplyError::Corrupt(e) => write!(f, "corrupt frame ({e})"),
+            ReplyError::Corrupt(e) => write!(
+                f,
+                "corrupt frame ({e}); reflash the board if its firmware is older than this mcu_bridge"
+            ),
         }
     }
 }
@@ -169,7 +176,7 @@ fn connect(serial: Option<&str>, lock: Option<&Path>) -> Option<(UsbPort, Board)
     let mut said = None;
     while !stop_requested() {
         let state = if lock.is_some_and(|l| l.exists()) {
-            "is being flashed"
+            "is being flashed".to_string()
         } else {
             match [Board::Rp2040, Board::Mega]
                 .into_iter()
@@ -185,10 +192,10 @@ fn connect(serial: Option<&str>, lock: Option<&Path>) -> Option<(UsbPort, Board)
                     }
                     return Some((port, board));
                 }
-                None => "not found",
+                None => pico_diagnosis::not_found_reason(serial.unwrap_or_default()),
             }
         };
-        if said != Some(state) {
+        if said.as_deref() != Some(state.as_str()) {
             println!("Board {label} {state}, waiting");
             said = Some(state);
         }
@@ -212,7 +219,8 @@ fn wait_attach(link: &mut BridgeLink) -> Option<usize> {
 fn main() {
     install_stop_handler();
 
-    let mut link = BridgeLink::new(ShmLink::new(&node_name()), Instant::now());
+    let node = node_name();
+    let mut link = BridgeLink::new(ShmLink::new(&node), Instant::now());
     let Some(max_actuators) = wait_attach(&mut link) else {
         return;
     };
@@ -233,7 +241,7 @@ fn main() {
     macro_rules! dispatch {
         ($($w:literal)*) => {
             match width {
-                $($w => run::<$w>(link, max_actuators, port, board, serial, lock),)*
+                $($w => run::<$w>(link, max_actuators, port, board, serial, lock, LinkFile::for_node(&node)),)*
                 w => panic!("no link for {w} slots (shm declares {max_actuators} joints)"),
             }
         };
@@ -248,6 +256,7 @@ fn run<const N: usize>(
     board: Board,
     serial: Option<String>,
     lock: Option<PathBuf>,
+    mut link_file: LinkFile,
 ) {
     let joints = if board == Board::Mega {
         N - 1
@@ -331,6 +340,7 @@ fn run<const N: usize>(
                         let n = joints.min(shm.max_actuators());
                         write_states(shm, n, &states);
                     }
+                    link_file.record();
                     last_answer = Instant::now();
                     last_reply = Some(last_answer);
                     if answering != Some(true) {

@@ -52,6 +52,8 @@ lucy
 <summary>NixOS</summary>
 
 You need to enable [nix-ld](https://github.com/nix-community/nix-ld) so the Pixi binaries can load the host dynamic linker (`programs.nix-ld.enable = true;`). For Gazebo and RViz, see the [platform notes](docs/developer_lucy_packages.md#platform-setup).
+
+For the USB boards, `/etc/udev` is read-only on NixOS: run `pixi run setup-udev` and paste the snippet it prints into your NixOS configuration.
 </details>
 
 #### Windows
@@ -132,6 +134,11 @@ More addons, such as poses, sensors and video streaming, are in [modules/addons]
 | [SO-ARM101](modules/robots/so_arm101_urdf/docs/HARDWARE_SETUP.md) | Stable |
 | [InMoov](modules/robots/inmoov_urdf/README.md) | Experimental |
 | [InMoov i2](modules/robots/inmoov_i2_urdf/README.md) | Experimental |
+| [Zeroth BRIDGE](modules/robots/zeroth_bridge_urdf/README.md) | WIP, emulator only |
+| [Unitree G1](modules/robots/unitree_g1_urdf/README.md) | WIP, emulator and Gazebo only |
+| [Unitree R1](modules/robots/unitree_r1_urdf/README.md) | WIP, emulator and Gazebo only |
+| [Reachy Mini SO-101](modules/robots/reachy_mini_so101_humanoid_urdf/README.md) | WIP, emulator and Gazebo only |
+| [Robotical Marty v2](modules/robots/marty_urdf/README.md) | WIP, emulator and Gazebo only |
 
 Your robot is not in the list? [Add it](docs/adding_robot_packages.md).
 

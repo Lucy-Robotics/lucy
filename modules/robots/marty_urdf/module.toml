@@ -1,0 +1,4 @@
+summary = "Robotical Marty v2 biped."
+
+[when.hardware]
+requires = ["rp2040"]

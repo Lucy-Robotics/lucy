@@ -9,7 +9,7 @@ conventions for authors live beside them in the [guide](GUIDE.md).
 |-----|---------|
 | [overview.md](overview.md) | **System**: repo folders + external UI (`control_panel` in the browser), MCU, peripherals |
 | [lucyd.md](lucyd.md) | **lucyd** module daemon (POC): units, states, TCP protocol, TUI |
-| [docs/core/architecture/](../core/architecture/README.md) | Core charts (pipeline, SHM/Modbus) |
+| [docs/core/architecture/](../core/architecture/README.md) | Core charts (pipeline, f32 SHM, USB CDC) |
 | [modules/backends/hardware/docs/architecture/](../../modules/backends/hardware/docs/architecture/README.md) | Firmware charts (board crates, banks) |
 | [control_panel/docs/architecture/overview.md](../../control_panel/docs/architecture/overview.md) | Control panel charts (UI container) |
 

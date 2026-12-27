@@ -9,10 +9,12 @@ from torque_gate import LOCK_TIMEOUT_S  # noqa: E402
 from torque_gate import TorqueGate  # noqa: E402
 from torque_gate import torque_values  # noqa: E402
 
+ARM = ["base", "elbow", "wrist"]
+
 
 def make_gate():
     sent = []
-    gate = TorqueGate([("arm_torque", 3), ("jaw_torque", 1)], lambda n, v: sent.append((n, v)))
+    gate = TorqueGate([("arm_torque", ARM), ("jaw_torque", ["jaw"])], lambda n, v: sent.append((n, v)))
     return gate, sent
 
 
@@ -25,8 +27,31 @@ def make_armed_gate():
 
 
 def test_values_follow_the_flag_for_every_joint():
-    assert torque_values(True, 3) == [1.0, 1.0, 1.0]
-    assert torque_values(False, 2) == [0.0, 0.0]
+    assert torque_values(True, ARM) == [1.0, 1.0, 1.0]
+    assert torque_values(False, ["base", "elbow"]) == [0.0, 0.0]
+
+
+def test_a_disabled_joint_stays_limp_with_control_on():
+    gate, sent = make_armed_gate()
+    gate.on_disabled_joints('["elbow"]')
+    assert sent == []
+    gate.on_active_client("cp_1")
+    assert sent == [("arm_torque", [1.0, 0.0, 1.0]), ("jaw_torque", [1.0])]
+    sent.clear()
+    gate.on_disabled_joints("[]")
+    assert sent == [("arm_torque", [1.0] * 3), ("jaw_torque", [1.0])]
+
+
+def test_a_malformed_disabled_list_keeps_the_last_one():
+    sent, warnings = [], []
+    gate = TorqueGate([("arm_torque", ARM)], lambda n, v: sent.append(v), warnings.append)
+    gate.on_active_client("")
+    gate.on_disabled_joints('["elbow"]')
+    for bad in ("not json", '{"elbow": 1}', "[1]"):
+        gate.on_disabled_joints(bad)
+    gate.on_active_client("cp_1")
+    assert sent == [[1.0, 0.0, 1.0]]
+    assert len(warnings) == 3
 
 
 def test_nothing_is_written_before_an_event():
@@ -83,7 +108,7 @@ def test_a_lock_held_when_the_gate_starts_keeps_torque_off():
 
 def test_a_held_lock_at_startup_warns_once():
     warnings = []
-    gate = TorqueGate([("arm_torque", 3)], lambda n, v: None, warnings.append)
+    gate = TorqueGate([("arm_torque", ARM)], lambda n, v: None, warnings.append)
     gate.on_active_client("cp_1")
     gate.on_active_client("cp_1")
     assert warnings == [
@@ -97,7 +122,7 @@ def test_a_held_lock_at_startup_warns_once():
 
 def test_a_lock_taken_after_the_gate_saw_it_free_does_not_warn():
     warnings = []
-    gate = TorqueGate([("arm_torque", 3)], lambda n, v: None, warnings.append)
+    gate = TorqueGate([("arm_torque", ARM)], lambda n, v: None, warnings.append)
     gate.on_active_client("")
     gate.on_active_client("cp_1")
     assert warnings == []
@@ -139,7 +164,7 @@ def make_clocked_gate():
     clock = FakeClock()
     sent, warnings = [], []
     gate = TorqueGate(
-        [("arm_torque", 3)], lambda n, v: sent.append((n, v)), warnings.append, clock
+        [("arm_torque", ARM)], lambda n, v: sent.append((n, v)), warnings.append, clock
     )
     gate.on_active_client("")
     gate.on_active_client("cp_1")
@@ -188,7 +213,7 @@ def test_a_fresh_off_then_on_after_a_silent_registry_turns_torque_on():
 def test_no_lock_ever_seen_writes_nothing_on_poll():
     clock = FakeClock()
     sent = []
-    gate = TorqueGate([("arm_torque", 3)], lambda n, v: sent.append((n, v)), clock=clock)
+    gate = TorqueGate([("arm_torque", ARM)], lambda n, v: sent.append((n, v)), clock=clock)
     clock.now += 60.0
     gate.check_lock_fresh()
     assert sent == []

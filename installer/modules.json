@@ -130,6 +130,24 @@
           },
           {
             "control": false,
+            "name": "/lucy/hardware_warnings",
+            "type": "std_msgs/msg/String",
+            "access": "subscribe"
+          },
+          {
+            "control": false,
+            "name": "/lucy/unreachable_boards",
+            "type": "std_msgs/msg/String",
+            "access": "subscribe"
+          },
+          {
+            "control": false,
+            "name": "/lucy/disabled_joints",
+            "type": "std_msgs/msg/String",
+            "access": "both"
+          },
+          {
+            "control": false,
             "name": "/lucy/stack_status",
             "type": "std_msgs/msg/String",
             "access": "subscribe"
@@ -564,6 +582,122 @@
       "path": "modules/addons/device_camera"
     },
     {
+      "id": "eye_leds",
+      "name": "eye_leds",
+      "description": "Colours of the robot's eye LEDs.",
+      "module_type": "addon",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_eye_leds"
+      ],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {
+        "topic": [
+          {
+            "control": false,
+            "name": "/eye_leds",
+            "type": "std_msgs/msg/UInt32MultiArray",
+            "access": "publish"
+          },
+          {
+            "control": false,
+            "name": "/eye_leds/state",
+            "type": "std_msgs/msg/UInt32MultiArray",
+            "access": "subscribe"
+          }
+        ]
+      },
+      "path": "modules/addons/eye_leds"
+    },
+    {
+      "id": "hardware_discovery",
+      "name": "hardware_discovery",
+      "description": "Finds the boards and cameras plugged into the computer.",
+      "module_type": "addon",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_hardware_discovery"
+      ],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {
+        "service": [
+          {
+            "name": "/hardware/list_serial_devices",
+            "type": "std_srvs/srv/Trigger"
+          },
+          {
+            "name": "/hardware/list_cameras",
+            "type": "std_srvs/srv/Trigger"
+          },
+          {
+            "name": "/hardware/list_realsense",
+            "type": "std_srvs/srv/Trigger"
+          },
+          {
+            "name": "/hardware/match_boards",
+            "type": "std_srvs/srv/Trigger"
+          },
+          {
+            "name": "/hardware/probe_camera",
+            "type": "std_srvs/srv/Trigger"
+          }
+        ]
+      },
+      "path": "modules/addons/hardware_discovery"
+    },
+    {
+      "id": "kinematics",
+      "name": "kinematics",
+      "description": "End-effector position and inverse kinematics.",
+      "module_type": "addon",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_kinematics"
+      ],
+      "panel": false,
+      "pixi_feature": true,
+      "e2e": null,
+      "api": {
+        "topic": [
+          {
+            "control": false,
+            "name": "/lucy/end_effector",
+            "type": "geometry_msgs/msg/PointStamped",
+            "access": "subscribe"
+          },
+          {
+            "control": false,
+            "name": "/lucy/ik/target",
+            "type": "geometry_msgs/msg/Point",
+            "access": "publish"
+          },
+          {
+            "control": false,
+            "name": "/lucy/ik/solution",
+            "type": "sensor_msgs/msg/JointState",
+            "access": "subscribe"
+          }
+        ]
+      },
+      "path": "modules/addons/kinematics"
+    },
+    {
       "id": "navigation",
       "name": "navigation",
       "description": "Autonomous driving for car-like robots: SLAM and Nav2.",
@@ -653,6 +787,25 @@
       "e2e": null,
       "api": {},
       "path": "modules/addons/reset"
+    },
+    {
+      "id": "ros_api",
+      "name": "ros_api",
+      "description": "Python interface to control Lucy from another program.",
+      "module_type": "addon",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_ros_api"
+      ],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {},
+      "path": "modules/addons/ros_api"
     },
     {
       "id": "ros_gui",
@@ -906,6 +1059,7 @@
       ],
       "when": {
         "hardware": [
+          "arduino_mega",
           "rp2040"
         ]
       },
@@ -941,6 +1095,52 @@
       "e2e": null,
       "api": {},
       "path": "modules/robots/inmoov_urdf"
+    },
+    {
+      "id": "marty_urdf",
+      "name": "marty_urdf",
+      "description": "Robotical Marty v2 biped.",
+      "module_type": "robot",
+      "requires": [
+        "core"
+      ],
+      "when": {
+        "hardware": [
+          "rp2040"
+        ]
+      },
+      "default": false,
+      "packages": [
+        "marty_urdf"
+      ],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {},
+      "path": "modules/robots/marty_urdf"
+    },
+    {
+      "id": "reachy_mini_so101_humanoid_urdf",
+      "name": "reachy_mini_so101_humanoid_urdf",
+      "description": "Reachy Mini SO-101 humanoid.",
+      "module_type": "robot",
+      "requires": [
+        "core"
+      ],
+      "when": {
+        "hardware": [
+          "rp2040"
+        ]
+      },
+      "default": false,
+      "packages": [
+        "reachy_mini_so101_humanoid_urdf"
+      ],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {},
+      "path": "modules/robots/reachy_mini_so101_humanoid_urdf"
     },
     {
       "id": "robocar_urdf",
@@ -1004,6 +1204,63 @@
       "e2e": null,
       "api": {},
       "path": "modules/robots/so_arm101_urdf"
+    },
+    {
+      "id": "unitree_g1_urdf",
+      "name": "unitree_g1_urdf",
+      "description": "Unitree G1 29-DoF humanoid.",
+      "module_type": "robot",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "unitree_g1_urdf"
+      ],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {},
+      "path": "modules/robots/unitree_g1_urdf"
+    },
+    {
+      "id": "unitree_r1_urdf",
+      "name": "unitree_r1_urdf",
+      "description": "Unitree R1 26-DoF humanoid.",
+      "module_type": "robot",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "unitree_r1_urdf"
+      ],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {},
+      "path": "modules/robots/unitree_r1_urdf"
+    },
+    {
+      "id": "zeroth_bridge_urdf",
+      "name": "zeroth_bridge_urdf",
+      "description": "Zeroth BRIDGE 21-DoF humanoid.",
+      "module_type": "robot",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "zeroth_bridge_urdf"
+      ],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {},
+      "path": "modules/robots/zeroth_bridge_urdf"
     }
   ],
   "environments": [
@@ -1030,6 +1287,7 @@
         "hardware",
         "mujoco",
         "cli",
+        "kinematics",
         "navigation",
         "oak_camera",
         "ros_gui",
@@ -1093,11 +1351,15 @@
       "cli",
       "dataset_recorder",
       "device_camera",
+      "eye_leds",
+      "hardware_discovery",
+      "kinematics",
       "navigation",
       "oak_camera",
       "poses",
       "random",
       "reset",
+      "ros_api",
       "ros_gui",
       "sensors",
       "teleop_gamepad",
@@ -1107,8 +1369,13 @@
       "webrtc",
       "inmoov_i2_urdf",
       "inmoov_urdf",
+      "marty_urdf",
+      "reachy_mini_so101_humanoid_urdf",
       "robocar_urdf",
-      "so_arm101_urdf"
+      "so_arm101_urdf",
+      "unitree_g1_urdf",
+      "unitree_r1_urdf",
+      "zeroth_bridge_urdf"
     ]
   }
 }

@@ -10,8 +10,10 @@ LOCAL = "https://localhost:4004"
 LAN = "https://10.0.0.5:4004"
 
 
-def _pkg(pkg_id="control_panel"):
-    return SimpleNamespace(id=pkg_id, url=LOCAL)
+def _state(command, is_running=True):
+    panel = SimpleNamespace(id="control_panel", parent=None, url=LOCAL)
+    option = SimpleNamespace(id="host", parent="control_panel", command=command, is_running=is_running)
+    return panel, SimpleNamespace(packages=[panel, option])
 
 
 @pytest.fixture(autouse=True)
@@ -19,15 +21,15 @@ def lan(monkeypatch):
     monkeypatch.setattr(module, "network_ips", lambda: ["10.0.0.5"])
 
 
-def test_the_panel_lists_each_address_after_localhost():
-    assert access_urls(_pkg()) == [LOCAL, LAN]
+def test_every_network_lists_each_address_after_localhost():
+    panel, state = _state("--host 0.0.0.0")
+    assert access_urls(panel, state) == [LOCAL, LAN]
 
 
-
-
-
-def test_other_packages_keep_their_one_url():
-    assert access_urls(_pkg("api")) == [LOCAL]
+@pytest.mark.parametrize("command, is_running", [("--host 127.0.0.1", True), ("--host 0.0.0.0", False)])
+def test_only_the_launched_every_network_option_lists_addresses(command, is_running):
+    panel, state = _state(command, is_running)
+    assert access_urls(panel, state) == [LOCAL]
 
 
 def test_urls_cut_at_the_terminal_edge_end_with_dots():

@@ -1,0 +1,271 @@
+# Zeroth BRIDGE robot definition: wiring, servo types and mounting.
+# Physical limits (offset, limit_min, limit_max, default) are not here: calibration
+# writes them to ~/.local/share/lucy/robots/zeroth_bridge_urdf/hardware/active.yaml.
+# Everything derived from that file is generated in ~/.cache/lucy.
+
+version: 1
+robot_name: bridge
+generated_files:
+  ros2_control_xacro: bridge_ros2_control.xacro
+  controllers_yaml: controllers.yaml
+passive_urdf_joints: []
+ignore_urdf_joints: []
+cameras: []
+firmware:
+  source_dir: backends/hardware
+  build_dir: build/firmware
+controller_manager:
+  update_rate: 100
+boards:
+  linux_waist:
+    serial_id: ''
+    board_class: bus_servo_only
+    slave_address: 1
+    internal_servo_slots: 1
+    firmware_target: lucy_bridge_waist
+    compile_definition: USE_BRIDGE_WAIST
+    topic_actuators: actuators/waist
+    topic_sensors: sensors/waist
+    controller:
+      name: waist_controller
+      type: joint_trajectory_controller/JointTrajectoryController
+  linux_right_arm:
+    serial_id: ''
+    board_class: bus_servo_only
+    slave_address: 1
+    internal_servo_slots: 4
+    firmware_target: lucy_bridge_right_arm
+    compile_definition: USE_BRIDGE_RIGHT_ARM
+    topic_actuators: actuators/right_arm
+    topic_sensors: sensors/right_arm
+    controller:
+      name: right_arm_controller
+      type: joint_trajectory_controller/JointTrajectoryController
+  linux_left_arm:
+    serial_id: ''
+    board_class: bus_servo_only
+    slave_address: 1
+    internal_servo_slots: 4
+    firmware_target: lucy_bridge_left_arm
+    compile_definition: USE_BRIDGE_LEFT_ARM
+    topic_actuators: actuators/left_arm
+    topic_sensors: sensors/left_arm
+    controller:
+      name: left_arm_controller
+      type: joint_trajectory_controller/JointTrajectoryController
+  linux_right_leg:
+    serial_id: ''
+    board_class: bus_servo_only
+    slave_address: 1
+    internal_servo_slots: 6
+    firmware_target: lucy_bridge_right_leg
+    compile_definition: USE_BRIDGE_RIGHT_LEG
+    topic_actuators: actuators/right_leg
+    topic_sensors: sensors/right_leg
+    controller:
+      name: right_leg_controller
+      type: joint_trajectory_controller/JointTrajectoryController
+  linux_left_leg:
+    serial_id: ''
+    board_class: bus_servo_only
+    slave_address: 1
+    internal_servo_slots: 6
+    firmware_target: lucy_bridge_left_leg
+    compile_definition: USE_BRIDGE_LEFT_LEG
+    topic_actuators: actuators/left_leg
+    topic_sensors: sensors/left_leg
+    controller:
+      name: left_leg_controller
+      type: joint_trajectory_controller/JointTrajectoryController
+actuators:
+- id: waist_yaw
+  urdf_joint: waist_yaw
+  board: linux_waist
+  virtual_pin: 0
+  physical_pin: 1
+  servo_type: '300'
+  direction: 1
+  scale: 1
+  enabled: true
+- id: right_shoulder_pitch
+  urdf_joint: right_shoulder_pitch
+  board: linux_right_arm
+  virtual_pin: 0
+  physical_pin: 1
+  servo_type: '300'
+  direction: 1
+  scale: 1
+  enabled: true
+- id: right_shoulder_roll
+  urdf_joint: right_shoulder_roll
+  board: linux_right_arm
+  virtual_pin: 1
+  physical_pin: 2
+  servo_type: '300'
+  direction: 1
+  scale: 1
+  enabled: true
+- id: right_shoulder_yaw
+  urdf_joint: right_shoulder_yaw
+  board: linux_right_arm
+  virtual_pin: 2
+  physical_pin: 3
+  servo_type: '300'
+  direction: 1
+  scale: 1
+  enabled: true
+- id: right_elbow_pitch
+  urdf_joint: right_elbow_pitch
+  board: linux_right_arm
+  virtual_pin: 3
+  physical_pin: 4
+  servo_type: '300'
+  direction: 1
+  scale: 1
+  enabled: true
+- id: left_shoulder_pitch
+  urdf_joint: left_shoulder_pitch
+  board: linux_left_arm
+  virtual_pin: 0
+  physical_pin: 1
+  servo_type: '300'
+  direction: 1
+  scale: 1
+  enabled: true
+- id: left_shoulder_roll
+  urdf_joint: left_shoulder_roll
+  board: linux_left_arm
+  virtual_pin: 1
+  physical_pin: 2
+  servo_type: '300'
+  direction: 1
+  scale: 1
+  enabled: true
+- id: left_shoulder_yaw
+  urdf_joint: left_shoulder_yaw
+  board: linux_left_arm
+  virtual_pin: 2
+  physical_pin: 3
+  servo_type: '300'
+  direction: 1
+  scale: 1
+  enabled: true
+- id: left_elbow_pitch
+  urdf_joint: left_elbow_pitch
+  board: linux_left_arm
+  virtual_pin: 3
+  physical_pin: 4
+  servo_type: '300'
+  direction: 1
+  scale: 1
+  enabled: true
+- id: right_hip_pitch
+  urdf_joint: right_hip_pitch
+  board: linux_right_leg
+  virtual_pin: 0
+  physical_pin: 1
+  servo_type: '300'
+  direction: 1
+  scale: 1
+  enabled: true
+- id: right_hip_roll
+  urdf_joint: right_hip_roll
+  board: linux_right_leg
+  virtual_pin: 1
+  physical_pin: 2
+  servo_type: '300'
+  direction: 1
+  scale: 1
+  enabled: true
+- id: right_hip_yaw
+  urdf_joint: right_hip_yaw
+  board: linux_right_leg
+  virtual_pin: 2
+  physical_pin: 3
+  servo_type: '300'
+  direction: 1
+  scale: 1
+  enabled: true
+- id: right_knee_pitch
+  urdf_joint: right_knee_pitch
+  board: linux_right_leg
+  virtual_pin: 3
+  physical_pin: 4
+  servo_type: '300'
+  direction: 1
+  scale: 1
+  enabled: true
+- id: right_ankle_pitch
+  urdf_joint: right_ankle_pitch
+  board: linux_right_leg
+  virtual_pin: 4
+  physical_pin: 5
+  servo_type: '300'
+  direction: 1
+  scale: 1
+  enabled: true
+- id: right_ankle_roll
+  urdf_joint: right_ankle_roll
+  board: linux_right_leg
+  virtual_pin: 5
+  physical_pin: 6
+  servo_type: '300'
+  direction: 1
+  scale: 1
+  enabled: true
+- id: left_hip_pitch
+  urdf_joint: left_hip_pitch
+  board: linux_left_leg
+  virtual_pin: 0
+  physical_pin: 1
+  servo_type: '300'
+  direction: 1
+  scale: 1
+  enabled: true
+- id: left_hip_roll
+  urdf_joint: left_hip_roll
+  board: linux_left_leg
+  virtual_pin: 1
+  physical_pin: 2
+  servo_type: '300'
+  direction: 1
+  scale: 1
+  enabled: true
+- id: left_hip_yaw
+  urdf_joint: left_hip_yaw
+  board: linux_left_leg
+  virtual_pin: 2
+  physical_pin: 3
+  servo_type: '300'
+  direction: 1
+  scale: 1
+  enabled: true
+- id: left_knee_pitch
+  urdf_joint: left_knee_pitch
+  board: linux_left_leg
+  virtual_pin: 3
+  physical_pin: 4
+  servo_type: '300'
+  direction: 1
+  scale: 1
+  enabled: true
+- id: left_ankle_pitch
+  urdf_joint: left_ankle_pitch
+  board: linux_left_leg
+  virtual_pin: 4
+  physical_pin: 5
+  servo_type: '300'
+  direction: 1
+  scale: 1
+  enabled: true
+- id: left_ankle_roll
+  urdf_joint: left_ankle_roll
+  board: linux_left_leg
+  virtual_pin: 5
+  physical_pin: 6
+  servo_type: '300'
+  direction: 1
+  scale: 1
+  enabled: true
+sensors: []
+

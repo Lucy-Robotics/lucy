@@ -8,17 +8,12 @@ from sections_support import (
     draw,
     folded_titles,
     header_row,
+    robot_rows,
     row_text,
     state,
 )
 
 TITLES = ["Backend", "Robot", "Control Interfaces", "Tools", "Options"]
-
-
-def robot_rows(state):
-    return next(
-        len(items) for s, items in tui.launch_sections(state) if s.title == "Robot"
-    )
 
 
 def test_each_titled_section_has_a_header_before_its_items(state):
