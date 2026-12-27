@@ -5,5 +5,17 @@ for hook in "$CONDA_PREFIX"/etc/conda/activate.d/*.sh; do
   . "$hook"
 done
 echo $$ > /tmp/lucy.pid
-[ "$1" = hardware ] && exec python -m lucy_hardware
-exec ros2 launch lucy_bringup lucy.launch.py "backend:=$1"
+
+start_robot() {
+  until [ -s "$running" ]; do sleep 0.2; done
+  echo "Opening the Control Panel"
+  lucyctl start control_panel.session --wait || return
+  echo "Starting the arm"
+  lucyctl start "lucy.$1@so_arm101_urdf"
+}
+
+running="$LUCY_WORKSPACE/.lucy/run/lucyd.addr"
+rm -f "$running"
+start_robot "$1" &
+export LUCYD_LISTEN=127.0.0.1:0 LUCYD_WS_LISTEN=127.0.0.1:0 LUCYD_LOG=warn
+exec lucyd --workspace "$LUCY_WORKSPACE" run

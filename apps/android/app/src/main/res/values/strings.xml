@@ -7,8 +7,6 @@
     <string name="stop">Stop</string>
     <string name="installing">Installing Lucy: %1$d%%</string>
     <string name="starting">Starting Lucy</string>
-    <string name="starting_modules">Starting the modules</string>
-    <string name="starting_configuration">Reading the robot configuration</string>
     <string name="starting_panel">Opening the Control Panel</string>
     <string name="starting_arm">Waiting for the arm</string>
     <string name="stopped">Lucy stopped. Tap to start it again.</string>
