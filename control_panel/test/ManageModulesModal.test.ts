@@ -1,5 +1,6 @@
 import './withoutMessageChannel.ts';
 import { act, render, waitFor } from './react-harness.ts';
+import { fakeClipboard } from './fakeClipboard.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
@@ -89,21 +90,14 @@ for (const [kind, modules] of [
     });
 }
 
-test('clicking a lucy command copies it and says so', async () => {
-    const copied: string[] = [];
-    const execCommand = document.execCommand;
-    document.execCommand = () => {
-        copied.push(document.getSelection()!.toString());
-        return true;
-    };
+test('only the Copy button copies a lucy command, not a click on the command', async () => {
+    const copied = fakeClipboard();
     const view = await render(React.createElement(ManageModulesModal, { ...addonModules(CATALOG), onClose: () => {} }));
-    const list = codes()[0].closest<HTMLElement>('[title="Click to copy"]')!;
-    assert.match(list.textContent!, /lucy list addons.*Copy$/);
     await act(async () => codes()[0].click());
+    assert.deepEqual(copied, []);
+    await act(async () => document.querySelector<HTMLElement>('[aria-label="Copy lucy list addons"]')!.click());
     assert.deepEqual(copied, ['lucy list addons']);
-    assert.match(list.textContent!, /Copied$/);
     await view.unmount();
-    document.execCommand = execCommand;
 });
 
 const updateButton = () => [...document.querySelectorAll('button')].find((button) => button.textContent === 'Update');

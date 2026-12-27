@@ -3,9 +3,10 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { lazy, Suspense } from 'react';
-import { Button, message, Tooltip } from 'antd';
-import { followBlocker, leaderIssues, LEADER_CALIBRATE_COMMAND, type LeaderIssue, type LeaderStatus, type PoseStore } from './railItem.tsx';
+import { Fragment, lazy, Suspense } from 'react';
+import { Tooltip } from 'antd';
+import { CopyButton } from '@panel/Components/CopyButton.tsx';
+import { followBlocker, leaderIssues, type LeaderStatus, type PoseStore } from './railItem.tsx';
 
 const LeaderView = lazy(() => import('./LeaderView.tsx'));
 
@@ -19,11 +20,6 @@ const WARNING = 'var(--color-status-warning)';
 export function LeaderHeader({ status, isSending }: LeaderHeaderProps) {
     const issues = leaderIssues(status);
     const blocker = followBlocker(status, isSending);
-    const act = (issue: LeaderIssue) => {
-        if (issue.action === 'copy') {
-            void navigator.clipboard.writeText(LEADER_CALIBRATE_COMMAND).then(() => message.success('Command copied'));
-        }
-    };
     return (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             {issues.length === 0 && (
@@ -31,17 +27,13 @@ export function LeaderHeader({ status, isSending }: LeaderHeaderProps) {
                     {blocker ?? 'Following'}
                 </span>
             )}
-            {issues.map((issue) => (
-                <Tooltip key={issue.text} title={issue.hint}>
-                    <Button
-                        size="small"
-                        type="link"
-                        style={{ padding: 0, color: WARNING, cursor: issue.action === 'none' ? 'default' : 'pointer' }}
-                        onClick={() => act(issue)}
-                    >
-                        {issue.text}
-                    </Button>
-                </Tooltip>
+            {issues.map(({ text, hint, command }) => (
+                <Fragment key={text}>
+                    <Tooltip title={hint}>
+                        <span tabIndex={0} style={{ color: WARNING, fontSize: 12, whiteSpace: 'nowrap' }}>{text}</span>
+                    </Tooltip>
+                    {command && <CopyButton text={command} what="calibration command" />}
+                </Fragment>
             ))}
         </div>
     );

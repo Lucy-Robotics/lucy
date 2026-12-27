@@ -54,15 +54,16 @@ export const LEADER_CALIBRATE_COMMAND = 'lerobot-calibrate --teleop.type=so101_l
 export interface LeaderIssue {
     text: string;
     hint?: string;
-    action: 'none' | 'copy';
+    /** What the user runs in a terminal to fix it. */
+    command?: string;
 }
 
 export function leaderIssues(status: LeaderStatus | null): LeaderIssue[] {
     const issues: LeaderIssue[] = [];
-    if (!status) return [{ text: 'Leader node not running', hint: NOT_RUNNING_HINT, action: 'none' }];
-    if (!status.device) issues.push({ text: 'Leader not found', hint: status.message, action: 'none' });
+    if (!status) return [{ text: 'Leader node not running', hint: NOT_RUNNING_HINT }];
+    if (!status.device) issues.push({ text: 'Leader not found', hint: status.message });
     if (status.calibrated === false) {
-        issues.push({ text: 'Calibrate leader', hint: `Click to copy: ${LEADER_CALIBRATE_COMMAND}`, action: 'copy' });
+        issues.push({ text: 'Not calibrated', hint: LEADER_CALIBRATE_COMMAND, command: LEADER_CALIBRATE_COMMAND });
     }
     return issues;
 }

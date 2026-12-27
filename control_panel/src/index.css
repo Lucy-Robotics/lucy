@@ -492,9 +492,54 @@ h6 {
   --frame: var(--color-highlight);
 }
 
-/* A button does not inherit the font by itself. */
-.ant-typography-copy {
-  font-family: inherit;
+/* ─── Copy ─────────────────────────────────────────────────────────────────── */
+.copyable-command {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.copyable-command > code {
+  --chamfer: var(--chamfer-sm);
+  --frame: transparent;
+  --fill: var(--color-surface-3);
+  min-width: 0;
+  padding: 2px 8px;
+  overflow: hidden;
+  font: 12px/20px var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.copyable-command > .ant-btn {
+  flex-shrink: 0;
+}
+
+/* As wide as its longest word, "Copied", so the button keeps its size. */
+.copy-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: calc(1em + 6px + 6ch + 3px);
+}
+
+.copy-copied {
+  color: var(--color-status-active);
+}
+
+.copy-failed {
+  color: var(--color-status-error);
+}
+
+.screen-reader-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* ─── Ant Design Tabs ──────────────────────────────────────────────────────── */
@@ -2117,16 +2162,13 @@ h6 {
 }
 
 .board-port-tag {
+    --chamfer: var(--chamfer-sm);
+    --fill: var(--color-surface-2);
+    display: flex;
+    gap: 10px;
     transform: translateY(-24px);
-    padding: 2px 6px;
-    border-radius: 4px;
-    background: rgba(0, 0, 0, 0.75);
-    color: #fff;
-    font: 11px monospace;
+    padding: 2px 8px;
+    color: var(--color-text-primary);
+    font: 12px var(--font-mono);
     white-space: nowrap;
-}
-
-.board-port-tag span {
-    margin-left: 6px;
-    opacity: 0.6;
 }

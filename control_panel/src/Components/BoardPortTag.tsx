@@ -5,26 +5,20 @@
 
 import React, { useMemo } from 'react';
 import { Html } from '@react-three/drei';
-import { message } from 'antd';
 import * as THREE from 'three';
+import { CopyLabel } from './CopyButton';
+import type { CopyState } from '../hooks/useCopy';
 
-export function copyPort(port: string, onCopied: () => void): void {
-    navigator.clipboard.writeText(port).then(
-        onCopied,
-        () => message.error({ content: 'Could not copy the USB port', key: 'board-port' }),
-    );
-}
-
-export const BoardPortTag: React.FC<{ board: THREE.Mesh; space: THREE.Object3D; port: string; copied: boolean }> = ({ board, space, port, copied }) => {
+export const BoardPortTag: React.FC<{ board: THREE.Mesh; space: THREE.Object3D; port: string; copyState: CopyState }> = ({ board, space, port, copyState }) => {
     const position = useMemo(
-        () => space.worldToLocal(new THREE.Box3().setFromObject(board).getCenter(new THREE.Vector3())),
+        () => space.worldToLocal(new THREE.Box3().setFromObject(board).getCenter(new THREE.Vector3())).toArray(),
         [board, space],
     );
     return (
         <Html position={position} center style={{ pointerEvents: 'none' }}>
-            <div className="board-port-tag">
+            <div className="chamfer-box board-port-tag">
                 {port}
-                <span>{copied ? 'copied!' : 'click to copy port'}</span>
+                <CopyLabel state={copyState} />
             </div>
         </Html>
     );
