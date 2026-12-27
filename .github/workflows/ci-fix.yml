@@ -76,7 +76,7 @@ jobs:
             --jq '.jobs[] | select(.conclusion == "failure" and .name != "ci-ok") | "\(.id) \(.name)"' |
             while read -r id name; do
               echo "===== $name"
-              gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs"
+              gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs"
             done > ci-failure.log
       - run: npm install --global @anthropic-ai/claude-code@2.1.358
       - name: Fix with Claude
