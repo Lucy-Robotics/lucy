@@ -7,6 +7,7 @@ type = "service"
 description = "Vite dev server of the control panel"
 tags = ["tools"]
 exec = ["yarn", "dev"]
+restart_on = ["addon"]
 restart = "on-failure"
 restart_sec = 2
 

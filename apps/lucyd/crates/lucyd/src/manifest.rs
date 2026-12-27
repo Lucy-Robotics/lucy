@@ -55,6 +55,7 @@ struct CatalogEntry {
 #[derive(Deserialize)]
 struct Installed {
     modules: Vec<String>,
+    environment: Option<String>,
 }
 
 pub fn installed_file(workspace: &Path) -> PathBuf {
@@ -88,13 +89,17 @@ pub fn absent_modules(
         .collect())
 }
 
+pub fn installed_environment(workspace: &Path) -> Result<Option<String>, ManifestError> {
+    Ok(read_installed(workspace)?.and_then(|installed| installed.environment))
+}
+
 fn installed_ids(workspace: &Path) -> Result<Option<Vec<String>>, ManifestError> {
+    Ok(read_installed(workspace)?.map(|installed| installed.modules))
+}
+
+fn read_installed(workspace: &Path) -> Result<Option<Installed>, ManifestError> {
     let path = installed_file(workspace);
-    if !path.is_file() {
-        return Ok(None);
-    }
-    let installed: Installed = read_json(&path)?;
-    Ok(Some(installed.modules))
+    path.is_file().then(|| read_json(&path)).transpose()
 }
 
 fn load_module(workspace: &Path, entry: CatalogEntry) -> Result<ModuleManifest, ManifestError> {

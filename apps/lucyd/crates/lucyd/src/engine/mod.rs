@@ -1,5 +1,6 @@
 mod commands;
 mod exclusive_claims;
+mod reload;
 mod report;
 mod runtime;
 mod snapshot;
@@ -15,6 +16,7 @@ use lucyd_proto::{Command, DaemonPhase, Event, JobKind, Reply, PROTO_VERSION};
 use tokio::sync::{broadcast, mpsc, oneshot};
 use tokio::task::JoinHandle;
 
+use crate::environment::Environment;
 use crate::fsm::{self, Exit};
 use crate::registry::Registry;
 use crate::scheduler::Scheduler;
@@ -57,6 +59,10 @@ pub enum Input {
         generation: u64,
         event: fsm::Event,
     },
+    Reload {
+        environment: Result<Environment, String>,
+        reply: ReplySender,
+    },
     ShutdownDeadline,
 }
 
@@ -88,6 +94,7 @@ impl EngineHandle {
 
 pub struct Engine {
     registry: Registry,
+    environment: Environment,
     units: BTreeMap<String, UnitRuntime>,
     invalid: BTreeMap<String, String>,
     /// Instance name → runtime entry. Mirrored into `the registry` so
@@ -108,6 +115,7 @@ pub fn spawn(registry: Registry) -> anyhow::Result<(EngineHandle, JoinHandle<()>
     let (events, _) = broadcast::channel(EVENT_BACKLOG);
     let mut engine = Engine {
         registry,
+        environment: Environment::new(),
         units: BTreeMap::new(),
         invalid: BTreeMap::new(),
         instances: BTreeMap::new(),
@@ -173,6 +181,9 @@ impl Engine {
                     self.deliver(&unit, event);
                 }
             }
+            Input::Reload { environment, reply } => {
+                let _ = reply.send(self.reload(environment).map(|_| Reply::Done));
+            }
             Input::ShutdownDeadline => {
                 let up: Vec<String> = self
                     .units
@@ -213,7 +224,7 @@ impl Engine {
             }
             Command::Stop { unit } => self.stop(&unit).map(|_| Reply::Done),
             Command::Restart { unit } => self.restart(&unit).map(|_| Reply::Done),
-            Command::Reload => self.reload().map(|_| Reply::Done),
+            Command::Reload => return self.begin_reload(reply),
             Command::Subscribe => Ok(Reply::Done),
             Command::Instances => Ok(Reply::Instances {
                 instances: self.instances_report(),

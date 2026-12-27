@@ -53,6 +53,7 @@ A unit is named `<module>.<name>`, for example `core.rsp@`.
 | `args`, `instance` | Templates only, the arguments of the instance and which of them name it, see [Arguments](#arguments) |
 | `restart`, `restart_sec` | `no`, `on-failure` or `always`; delay in seconds (default 1) |
 | `relaunch` | `false` on a template: after a lucyd crash the instance's leftovers are killed but it is not started again (default `true`). Starting such a unit, directly or as a dependency, bans the relaunch until the whole instance is stopped, even if that unit stops first. `hardware.robot@`, `hardware.stack@`, `hardware.control@`, `lucy.hardware@` and the `robot@` of each robot set it: a robot may move |
+| `restart_on` | Module types (`["addon"]`) the unit reads at startup: a `reload` restarts it when a module of that type was installed or removed |
 | `resources` | `tcp_ports = 1` allocates one port per unit and instance (`%p`; more than 1 is refused), kept until the whole instance is stopped; `exclusive = [...]` values two instances may not share |
 | `stop_timeout` | Seconds between the terminate signal and the kill (default 10) |
 | `ready` | `{ tcp = <port> }` or `{ exec = [...] }`, plus `timeout` (default 30 s): the service stays `activating` until the probe passes |
@@ -229,7 +230,7 @@ The same messages travel over two transports, with the same session logic
 | `tree {unit}` | Recursive dependency tree |
 | `start {unit, args}` | `started {unit}` once the job is queued: the unit it runs, whose instance lucyd names when `unit` is a bare template (`lucy.emulator@`) or holds the arguments (`lucy.emulator@<arg>:<arg>`, then without `args`) |
 | `stop`, `restart {unit}` | Done once the job is queued, not once it has finished (nor does `start` wait): clients poll `list` until the unit is `active` with no job. `restart` of a target relaunches its running dependents and the members nothing outside needs: running members are restarted, oneshots are replayed (so generated config is rebuilt), and failed members, including those a failed dependency took down, are started again. A member left `inactive` (stopped, or exited cleanly) stays down, unless it is a oneshot. A stopped instance must be started again with its arguments |
-| `reload` | Reread the manifests |
+| `reload` | Reread the manifests, the installed modules and the Pixi environment, which the units started from then on get. Running units keep their process, except those of a removed module or robot, which stop, and those whose `restart_on` matches, which restart. Units that newly join a running target start. `lucy add` and `lucy remove` send it |
 | `subscribe` | Done; then `state`, `reloaded` and `shutting_down` events on the same connection |
 | `shutdown` | Done once every unit has stopped |
 

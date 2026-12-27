@@ -50,8 +50,7 @@ name = "robot"
 kind = "module"
 module_type = "robot"
 
-# Install or remove a module of the catalog, as `./lucy add|remove <id>` does:
-# send a reload once they finish.
+# Install or remove a module of the catalog, as `./lucy add|remove <id>` does.
 [units."add@"]
 type = "oneshot"
 description = "Install a module (lucy add), with what it needs"

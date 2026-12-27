@@ -98,6 +98,8 @@ pub struct UnitSpec {
     /// Whether lucyd relaunches this instance after it crashed (default true).
     /// `false` for a target that drives hardware: the operator starts it again.
     pub relaunch: Option<bool>,
+    #[serde(default)]
+    pub restart_on: Vec<String>,
     pub stop_timeout: Option<f64>,
     pub ready: Option<ReadySpec>,
     #[serde(default)]

@@ -103,14 +103,23 @@ impl Daemon {
     }
 
     pub fn spawn_with(workspace: &Workspace, run_args: &[&str]) -> Headless {
-        Daemon::launch(workspace, run_args, Stdio::inherit())
+        Daemon::launch(workspace, run_args, &[], Stdio::inherit())
+    }
+
+    pub fn spawn_with_env(workspace: &Workspace, env: &[(&str, &str)]) -> Headless {
+        Daemon::launch(workspace, &[], env, Stdio::inherit())
     }
 
     pub fn spawn_with_stderr(workspace: &Workspace, stderr: impl Into<Stdio>) -> Headless {
-        Daemon::launch(workspace, &[], stderr)
+        Daemon::launch(workspace, &[], &[], stderr)
     }
 
-    fn launch(workspace: &Workspace, run_args: &[&str], stderr: impl Into<Stdio>) -> Headless {
+    fn launch(
+        workspace: &Workspace,
+        run_args: &[&str],
+        env: &[(&str, &str)],
+        stderr: impl Into<Stdio>,
+    ) -> Headless {
         Headless(Some(
             Command::new(LUCYD)
                 .stderr(stderr)
@@ -124,6 +133,7 @@ impl Daemon {
                     "127.0.0.1:0",
                 ])
                 .args(run_args)
+                .envs(env.iter().copied())
                 .stdin(Stdio::null())
                 .spawn()
                 .unwrap(),

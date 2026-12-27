@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, HashSet};
 use std::ops::RangeInclusive;
 
-use lucyd_proto::{DaemonPhase, Event};
+use lucyd_proto::DaemonPhase;
 
 use super::runtime::{world, UnitRuntime};
 use super::snapshot::{self, InstanceSnapshot, SnapshotUnit};
@@ -9,7 +9,6 @@ use super::{Engine, InstanceEntry};
 use crate::graph::{closure, start_order};
 use crate::name::{StartRequest, UnitName};
 use crate::plan::{restart_set, stop_set};
-use crate::registry::Registry;
 use crate::unit::UnitDef;
 
 /// Dedicated range for per-instance TCP ports allocated by lucyd (`%p`).
@@ -449,41 +448,6 @@ impl Engine {
         Ok(())
     }
 
-    pub(super) fn reload(&mut self) -> Result<(), String> {
-        self.accepting()?;
-        let registry = Registry::load(&self.registry.workspace).map_err(|e| e.to_string())?;
-        self.registry = registry;
-        // The fresh registry lost the instance params: put them back so active
-        // instances keep their `%1` and `%p` when units are rebuilt from the bare name.
-        let entries = self.instances.clone();
-        for (instance, entry) in entries {
-            self.registry.set_instance_args(&instance, Some(entry.args));
-            for (unit_key, port) in entry.port_of {
-                self.registry.set_instance_port(&unit_key, Some(port));
-            }
-        }
-        let idle: Vec<String> = self
-            .units
-            .iter()
-            .filter(|(name, unit)| unit.state.is_down() && self.scheduler.job(name).is_none())
-            .map(|(name, _)| name.clone())
-            .collect();
-        for key in idle {
-            let fresh = UnitName::parse(&key)
-                .ok()
-                .and_then(|name| self.registry.instantiate(&name).ok());
-            match fresh {
-                Some(def) => self.refresh(&key, def),
-                None => {
-                    self.units.remove(&key);
-                }
-            }
-        }
-        self.load_plain_units();
-        let _ = self.events.send(Event::Reloaded);
-        Ok(())
-    }
-
     fn closure_of(&self, name: &UnitName) -> Result<BTreeMap<String, UnitDef>, String> {
         closure(std::slice::from_ref(name), |unit| {
             match self.units.get(&unit.to_string()) {
@@ -494,7 +458,7 @@ impl Engine {
         .map_err(|e| e.to_string())
     }
 
-    fn refresh(&mut self, key: &str, def: UnitDef) {
+    pub(super) fn refresh(&mut self, key: &str, def: UnitDef) {
         match self.units.get_mut(key) {
             Some(unit) if unit.state.is_down() => unit.def = def,
             Some(_) => {}

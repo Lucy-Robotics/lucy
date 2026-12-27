@@ -3,9 +3,9 @@
 
     lucy                    launch screen (Lucy.py), opens the control panel once ready
                             (lucy --no-open skips that, as LUCY_NO_OPEN=1 in .env does)
-    lucy add <module>       pick modules, install and build them, then restart Lucy on the added robot or backend
+    lucy add <module>       pick modules, install and build them, then load them in a running Lucy
                             (add --plain to install/update/add/remove for plain line-by-line output)
-    lucy remove <module>    unpick modules, remove what nothing needs any more, then restart a running Lucy
+    lucy remove <module>    unpick modules, remove what nothing needs any more, also from a running Lucy
     lucy install            install and build this clone's selection (also repairs it)
     lucy update             git pull, then lucy install
     lucy build              rebuild what changed (install.py build-only)
@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import os
 import shutil
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -81,6 +82,8 @@ def change_modules(add: list[str], remove: list[str], plain: bool = False) -> in
     rc = install_py("--modules", ",".join(new_picks), *plain_flag(plain))
     if rc == 0 and add:
         request_switch(add)
+    if rc == 0:
+        reload_running_lucyd(add or remove)
     if rc == 0 and restart_running_lucy():
         print(f"Restarting the running Lucy to {'load' if add else 'drop'} {', '.join(add or remove)}.")
     return rc
@@ -92,6 +95,27 @@ def request_switch(modules: list[str]) -> None:
     from launcher.added_modules import request_switch as write_request
 
     write_request(modules)
+
+
+def running_lucyd_address() -> str | None:
+    try:
+        address = (ROOT / ".lucy" / "run" / "lucyd.addr").read_text().strip()
+        host, port = address.rsplit(":", 1)
+        socket.create_connection((host.strip("[]"), int(port)), timeout=1).close()
+    except (OSError, ValueError):
+        return None
+    return address
+
+
+def reload_running_lucyd(changed: list[str]) -> None:
+    address = running_lucyd_address()
+    if address is None:
+        return
+    environment = module_selection.current_environment(ROOT)
+    if run(["pixi", "run", "-e", environment, "lucyctl", "--", "--address", address, "reload"]) == 0:
+        print(f"The running Lucy now follows the change of {', '.join(changed)}.")
+    else:
+        print("lucy: the running Lucy could not reload its modules, quit it and run lucy again", file=sys.stderr)
 
 
 def restart_running_lucy() -> bool:

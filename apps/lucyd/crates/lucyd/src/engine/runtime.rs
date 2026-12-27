@@ -127,6 +127,13 @@ impl Engine {
         def
     }
 
+    fn with_reloaded_env(&self, mut def: UnitDef) -> UnitDef {
+        for (key, value) in &self.environment {
+            def.env.entry(key.clone()).or_insert_with(|| value.clone());
+        }
+        def
+    }
+
     fn perform(&mut self, name: &str, action: Action) {
         if matches!(
             action,
@@ -154,7 +161,7 @@ impl Engine {
                     .push(format!("lucyd: starting {}", unit.def.exec.join(" ")));
                 let unit_name = name.to_string();
                 let (def, log) = (unit.def.clone(), unit.log.clone());
-                let def = self.with_instance_env(def);
+                let def = self.with_reloaded_env(self.with_instance_env(def));
                 let spawned = process::spawn(&def, log, move |exit| {
                     let _ = inputs.send(Input::Exited {
                         unit: unit_name,
@@ -178,7 +185,7 @@ impl Engine {
             }
             Action::StartReadyProbe => {
                 let def = unit.def.clone();
-                let def = self.with_instance_env(def);
+                let def = self.with_reloaded_env(self.with_instance_env(def));
                 let unit_name = name.to_string();
                 tokio::spawn(async move {
                     let event = match probe::wait_ready(&def).await {
