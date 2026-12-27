@@ -10,6 +10,7 @@ Used by ``firmware_setup`` / ``pixi run setup-udev``:
 
 Skip with ``LUCY_SKIP_USB_ACCESS=1``. Non-Linux hosts are a no-op.
 Without a terminal, sudo runs only when ``LUCY_YES=1`` (or ``CI``) allows it.
+``--check`` changes nothing: it prints the devices Linux blocks and exits with 1 when there are some.
 """
 from __future__ import annotations
 
@@ -107,6 +108,12 @@ def matching_tty_nodes() -> list[tuple[Path, str, str, str]]:
             if label:
                 found.append((node, ids[0], ids[1], label))
     return found
+
+
+def blocked_nodes() -> list[Path]:
+    """The plugged Lucy devices, when Linux lets this user open none of them."""
+    nodes = [node for node, *_ in matching_tty_nodes()]
+    return [] if any(os.access(node, os.R_OK | os.W_OK) for node in nodes) else nodes
 
 
 def udev_rules_installed() -> bool:
@@ -243,6 +250,10 @@ def ensure_usb_access(*, allow_prompt: bool | None = None) -> None:
 
 
 def main() -> int:
+    if sys.argv[1:] == ["--check"]:
+        blocked = blocked_nodes()
+        print(*blocked)
+        return 1 if blocked else 0
     enable_ansi()
     ensure_usb_access()
     return 0

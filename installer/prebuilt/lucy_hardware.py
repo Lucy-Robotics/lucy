@@ -5,13 +5,26 @@ import signal
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 ROBOT = "so_arm101_urdf"
 START = ["lucyctl", "start", f"lucy.hardware@{ROBOT}", "--arg", ROBOT]
 ATTEMPTS = 20
+USB_ACCESS = Path(os.environ["LUCY_ROOT"], "modules/backends/hardware/scripts/firmware_usb_access.py")
+
+
+def usb_is_blocked() -> bool:
+    check = subprocess.run([sys.executable, USB_ACCESS, "--check"], capture_output=True, text=True)
+    if check.returncode != 1 or not check.stdout.strip():
+        return False
+    print(f"Lucy found your robot on {check.stdout.strip()}, but Linux blocks its USB port.\n"
+          "Allow it once, then start again:\n\n    ./lucy allow-usb\n", file=sys.stderr)
+    return True
 
 
 def main() -> int:
+    if usb_is_blocked():
+        return 1
     daemon = subprocess.Popen(["lucyd", "run"])
     # Windows sends Ctrl-C to lucyd too, and terminate() there would leave the robot's programs running.
     stop = (lambda *_: None) if os.name == "nt" else (lambda *_: daemon.terminate())

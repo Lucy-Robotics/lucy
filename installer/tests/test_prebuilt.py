@@ -121,3 +121,17 @@ def test_the_package_holds_the_files_its_units_run(tmp_path):
                 if word.startswith("%w/modules") and "%1" not in word:
                     assert (tmp_path / word.removeprefix("%w/")).is_file(), word
     assert (tmp_path / "modules/robots/so_arm101_urdf/config/control.launch.yaml").is_file()
+    assert (tmp_path / "modules/backends/hardware/udev/99-lucy-usb-serial.rules").is_file()
+
+
+@pytest.mark.parametrize("found, code, blocked", [("/dev/ttyACM0", 1, True), ("", 0, False), ("", 1, False)])
+def test_a_blocked_usb_port_says_what_to_run(tmp_path, monkeypatch, capsys, found, code, blocked):
+    script = tmp_path / "modules/backends/hardware/scripts/firmware_usb_access.py"
+    script.parent.mkdir(parents=True)
+    script.write_text(f"print({found!r}); raise SystemExit({code})")
+    monkeypatch.setenv("LUCY_ROOT", str(tmp_path))
+    monkeypatch.delitem(sys.modules, "lucy_hardware", raising=False)
+    import lucy_hardware
+
+    assert lucy_hardware.usb_is_blocked() is blocked
+    assert ("./lucy allow-usb" in capsys.readouterr().err) is blocked

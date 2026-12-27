@@ -63,12 +63,12 @@ def install_runtime_files(share: Path) -> None:
 
 
 def install_unit_files(share: Path, modules: list[str], catalog: dict) -> None:
-    """What lucyd reads from a clone: the manifests, the hardware scripts and the robot descriptions."""
+    """What lucyd reads from a clone: the manifests, the hardware scripts, its USB rules and the robot descriptions."""
     for module in (m for m in catalog["modules"] if m["id"] in modules):
         source, target = ROOT / module["path"], share / module["path"]
         target.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source / "module.toml", target)
-        folders = {"robot": ("config", "description"), "backend": ("scripts",)}.get(module["module_type"], ())
+        folders = {"robot": ("config", "description"), "backend": ("scripts", "udev")}.get(module["module_type"], ())
         for folder in filter(lambda name: (source / name).is_dir(), folders):
             shutil.copytree(source / folder, target / folder, ignore=shutil.ignore_patterns("tests", "__pycache__"))
 

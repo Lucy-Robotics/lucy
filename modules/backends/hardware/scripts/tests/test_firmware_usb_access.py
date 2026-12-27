@@ -7,6 +7,8 @@ import sys
 from pathlib import Path
 from unittest.mock import MagicMock
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -123,3 +125,15 @@ def test_without_a_terminal_sudo_runs_only_when_allowed(monkeypatch, capsys):
     monkeypatch.setenv("LUCY_YES", "1")
     usb.ensure_usb_access(allow_prompt=False)
     assert ["sudo", "-n", "true"] in ran
+
+
+@pytest.mark.parametrize("writable, blocked", [([], ["a", "b"]), (["b"], []), (["a", "b"], [])])
+def test_devices_are_blocked_only_when_none_can_be_opened(monkeypatch, writable, blocked):
+    monkeypatch.setattr(usb, "matching_tty_nodes", lambda: [(Path(name), "1a86", "55d3", "Feetech") for name in ("a", "b")])
+    monkeypatch.setattr(usb.os, "access", lambda node, _: str(node) in writable)
+    assert usb.blocked_nodes() == [Path(name) for name in blocked]
+
+
+def test_nothing_plugged_is_not_blocked(monkeypatch):
+    monkeypatch.setattr(usb, "matching_tty_nodes", list)
+    assert usb.blocked_nodes() == []
