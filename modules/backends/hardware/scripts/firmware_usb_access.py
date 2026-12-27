@@ -40,7 +40,6 @@ LUCY_USB_IDS: tuple[tuple[str, str, str], ...] = (
     ("2341", "0042", "Arduino Mega 2560"),
 )
 
-WORKSPACE = Path(__file__).resolve().parents[4]
 UDEV_SOURCE_DIR = Path(__file__).resolve().parents[1] / "udev"  # the hardware module folder
 UDEV_TARGET_DIR = Path("/etc/udev/rules.d")
 WORKSPACE = Path(__file__).resolve().parents[4]
@@ -124,10 +123,9 @@ def blocked_nodes() -> list[Path]:
 def report_blocked(nodes: list[Path]) -> int:
     if not nodes:
         return 0
-    command = "pixi run setup-udev" if (WORKSPACE / "pixi.toml").is_file() else "lucy allow-usb"
     print("USB blocked")  # the control panel shows this line and the command
     print(f"Linux does not let Lucy open {', '.join(map(str, nodes))}. Run this once in the Lucy folder, then start the robot again:")
-    print(f"$ {command}")
+    print(f"$ {ALLOW_USB}")
     return 1
 
 

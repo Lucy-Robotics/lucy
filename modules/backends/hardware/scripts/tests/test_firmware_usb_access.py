@@ -147,14 +147,11 @@ def test_nothing_plugged_is_not_blocked(monkeypatch):
     assert usb.blocked_nodes() == []
 
 
-@pytest.mark.parametrize("clone, command", [(True, "$ pixi run setup-udev"), (False, "$ lucy allow-usb")])
-def test_a_blocked_robot_gets_the_command_of_its_install(monkeypatch, tmp_path, capsys, clone, command):
-    if clone:
-        (tmp_path / "pixi.toml").touch()
-    monkeypatch.setattr(usb, "WORKSPACE", tmp_path)
+def test_a_blocked_robot_gets_the_command_of_its_install(monkeypatch, capsys):
+    monkeypatch.setattr(usb, "ALLOW_USB", "lucy allow-usb")
     assert usb.report_blocked([Path("/dev/ttyACM0")]) == 1
     lines = capsys.readouterr().out.splitlines()
-    assert (lines[0], lines[-1]) == ("USB blocked", command)
+    assert (lines[0], lines[-1]) == ("USB blocked", "$ lucy allow-usb")
 
 
 def test_a_robot_that_can_be_opened_says_nothing(capsys):
