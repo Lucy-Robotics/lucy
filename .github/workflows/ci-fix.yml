@@ -78,6 +78,12 @@ jobs:
               echo "===== $name"
               gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs"
             done > ci-failure.log
+      # The credential scrub runs each command in bubblewrap, which AppArmor blocks by default on Ubuntu.
+      - name: Let Claude run commands without its credentials
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends bubblewrap socat
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: npm install --global @anthropic-ai/claude-code@2.1.358
       - name: Fix with Claude
         id: claude
