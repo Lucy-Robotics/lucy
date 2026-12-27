@@ -507,6 +507,7 @@ h6 {
   min-width: 0;
   padding: 2px 8px;
   overflow: hidden;
+  color: var(--color-text-primary);
   font: 12px/20px var(--font-mono);
   text-overflow: ellipsis;
   white-space: pre;
@@ -523,6 +524,15 @@ h6 {
   justify-content: center;
   gap: 6px;
   min-width: calc(1em + 6px + 6ch + 3px);
+}
+
+/* The toolbar has no room for the word: the icon changes, and the button keeps its name. */
+.control-error .copy-label {
+  min-width: 0;
+}
+
+.control-error .copy-label > span:last-child {
+  display: none;
 }
 
 .copy-copied {
