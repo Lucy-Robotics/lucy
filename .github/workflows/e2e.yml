@@ -34,9 +34,6 @@ jobs:
     name: Skip the nightly when dev's commit already passed
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: read
     outputs:
       run: ${{ steps.decide.outputs.run }}
       sha: ${{ steps.sha.outputs.sha }}
@@ -67,21 +64,10 @@ jobs:
           key: nightly-e2e-passed-${{ steps.sha.outputs.sha }}
           lookup-only: true
 
-      - name: Run unless a nightly or a push run passed on it
+      # A push to dev does not test macOS, so only a nightly that passed counts.
+      - name: Run unless a nightly passed on it
         id: decide
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SHA: ${{ steps.sha.outputs.sha }}
-          MARKED: ${{ steps.marker.outputs.cache-hit }}
-        run: |
-          if [ "$GITHUB_EVENT_NAME" != schedule ]; then echo run=true >> "$GITHUB_OUTPUT"; exit 0; fi
-          passed=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/e2e.yml/runs?branch=dev&status=success&head_sha=${SHA}" --jq .total_count)
-          if [ "$MARKED" = true ] || [ "$passed" -gt 0 ]; then
-            echo "dev ${SHA} already passed the E2E"
-            echo run=false >> "$GITHUB_OUTPUT"
-          else
-            echo run=true >> "$GITHUB_OUTPUT"
-          fi
+        run: echo "run=${{ steps.marker.outputs.cache-hit != 'true' }}" >> "$GITHUB_OUTPUT"
 
   workspace:
     name: Workspace (${{ matrix.runner }})
