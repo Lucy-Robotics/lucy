@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -11,7 +12,7 @@ import pytest
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Linux and macOS installer")
 
 SCRIPT = Path(__file__).resolve().parents[1] / "install.sh"
-REAL_TOOLS = ("sh", "ls", "sed", "cat", "mkdir", "chmod")
+REAL_TOOLS = ("sh", "ls", "sed", "cat", "mkdir", "chmod", "cp", "rm", "tar", "gzip")
 FAKE_TOOL = '#!/bin/sh\necho "{name} $*" >> "$LOG"\n'
 FAKE_GIT = FAKE_TOOL.format(name="git") + """
 if [ "$1" = clone ]; then
@@ -20,6 +21,9 @@ if [ "$1" = clone ]; then
 fi
 """
 FAKE_PYTHON = '#!/bin/sh\necho "python3 $* yes=${LUCY_YES:-} pixi=$LUCY_PIXI_AUTO_UPGRADE tmux=$LUCY_TMUX_AUTO_INSTALL" >> "$LOG"\n'
+FAKE_CURL = FAKE_TOOL.format(name="curl") + """
+case "$*" in *" -o "*) [ -f "$ARCHIVE" ] || exit 22; for out; do :; done; cp "$ARCHIVE" "$out";; esac
+"""
 
 
 class Machine:
@@ -35,7 +39,13 @@ class Machine:
         self.add("id", "#!/bin/sh\necho 1000\n")
         self.add("git", FAKE_GIT)
         self.add("python3", FAKE_PYTHON)
-        self.add("curl")
+        self.add("curl", FAKE_CURL)
+        self.add("pixi")
+        self.add("bash")
+        self.archive = root / "release.tar.gz"
+        with tarfile.open(self.archive, "w:gz") as archive:
+            for name in ("pixi.toml", "pixi.lock", "lucy"):
+                archive.addfile(tarfile.TarInfo(name))
 
     def add(self, name, text=None):
         path = self.bin / name
@@ -47,10 +57,13 @@ class Machine:
         for name in names:
             (self.bin / name).unlink()
 
+    def develop(self, *args, **env):
+        return self.install("--dev", *args, **env)
+
     def install(self, *args, **env):
         result = subprocess.run(
             ["/bin/sh", "-s", "--", *args], input=SCRIPT.read_text(), text=True, capture_output=True,
-            cwd=self.root, timeout=20, env={"PATH": str(self.bin), "LOG": str(self.log), **env})
+            cwd=self.root, timeout=20, env={"PATH": str(self.bin), "LOG": str(self.log), "HOME": str(self.root), "ARCHIVE": str(self.archive), **env})
         return result.returncode, result.stdout + result.stderr, self.log.read_text().splitlines()
 
 
@@ -59,16 +72,62 @@ def machine(tmp_path):
     return Machine(tmp_path)
 
 
-def test_a_ready_machine_clones_lucy_then_runs_install_py_with_the_arguments(machine):
-    code, _, log = machine.install("--profile", "minimal", LUCY_BRANCH="dev")
+RELEASE = "https://github.com/Lucy-Robotics/lucy/releases/latest/download/lucy-prebuilt.tar.gz"
+DOWNLOAD = [f"curl -fsSL {RELEASE} -o .download", "pixi install --locked"]
+
+
+def test_by_default_it_installs_the_prebuilt_lucy_without_git_or_python(machine):
+    machine.remove("git", "python3")
+    code, out, log = machine.install()
+    assert code == 0 and "cd lucy && ./lucy" in out
+    assert log == DOWNLOAD
+    assert sorted(os.listdir(machine.root / "lucy")) == ["lucy", "pixi.lock", "pixi.toml"]
+
+
+def test_pixi_is_installed_when_missing(machine):
+    machine.remove("pixi")
+    machine.add("bash", f"#!/bin/sh\ncp {machine.bin}/tool {machine.bin}/pixi\n")
+    machine.add("tool", FAKE_TOOL.format(name="pixi"))
+    code, _, log = machine.install()
+    assert code == 0 and log == [DOWNLOAD[0], "curl -fsSL https://pixi.sh/install.sh", DOWNLOAD[1]]
+
+
+def test_an_update_keeps_the_files_of_the_user(machine):
+    machine.install()
+    (machine.root / "lucy" / "modules").mkdir()
+    code, _, log = machine.install()
+    assert code == 0 and log == DOWNLOAD * 2
+    assert (machine.root / "lucy" / "modules").is_dir()
+
+
+def test_a_failed_download_installs_nothing(machine):
+    code, out, log = machine.install(ARCHIVE="/missing")
+    assert code == 1 and "could not download" in out and len(log) == 1
+
+
+@pytest.mark.parametrize("file, reason", [("install.py", "is a clone"), ("mine.txt", "holds other files")])
+def test_the_prebuilt_lucy_never_lands_in_a_folder_that_is_not_its_own(machine, file, reason):
+    (machine.root / "lucy").mkdir()
+    (machine.root / "lucy" / file).touch()
+    code, out, log = machine.install()
+    assert code == 1 and reason in out and log == []
+
+
+def test_an_unknown_argument_is_refused(machine):
+    code, out, log = machine.install("--profile", "minimal")
+    assert code == 1 and "--dev" in out and log == []
+
+
+def test_dev_clones_lucy_then_runs_install_py_with_the_arguments(machine):
+    code, _, log = machine.develop("--profile", "minimal", LUCY_BRANCH="dev")
     assert code == 0
     assert log == ["git clone -b dev https://github.com/Lucy-Robotics/lucy lucy",
                    "python3 install.py --profile minimal yes= pixi=1 tmux=1"]
 
 
 def test_an_existing_clone_is_updated_and_never_cloned_again(machine):
-    machine.install()
-    code, out, log = machine.install()
+    machine.develop()
+    code, out, log = machine.develop()
     assert code == 0 and "already in lucy" in out
     assert log[2] == "git -C lucy pull --ff-only" and len(log) == 4
 
@@ -77,7 +136,7 @@ def test_without_a_terminal_a_missing_tool_stops_with_the_command_and_never_runs
     machine.remove("git", "python3")
     machine.add("sudo")
     machine.add("apt-get")
-    code, out, log = machine.install()
+    code, out, log = machine.develop()
     assert code == 1 and log == []
     assert "sudo apt-get update && sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y git python3" in out and "LUCY_YES=1" in out
 
@@ -90,7 +149,7 @@ def test_on_a_terminal_it_asks_and_no_runs_nothing(machine):
     machine.add("dnf")
     pid, terminal = pty.fork()
     if pid == 0:
-        os.execve("/bin/sh", ["sh", str(SCRIPT)], {"PATH": str(machine.bin), "LOG": str(machine.log)})
+        os.execve("/bin/sh", ["sh", str(SCRIPT), "--dev"], {"PATH": str(machine.bin), "LOG": str(machine.log)})
     os.write(terminal, b"n\n")
     out = b""
     try:
@@ -109,7 +168,7 @@ def test_lucy_yes_installs_the_missing_tools_without_a_password_prompt(machine):
     machine.add("dnf")
     machine.add("sudo", FAKE_TOOL.format(name="sudo") + "cp_git\n")
     machine.add("cp_git", f"#!/bin/sh\ncat > {machine.bin}/git <<'EOF'\n{FAKE_GIT}EOF\nchmod +x {machine.bin}/git\n")
-    code, _, log = machine.install(LUCY_YES="1")
+    code, _, log = machine.develop(LUCY_YES="1")
     assert code == 0
     assert log[0] == "sudo -n dnf install -y git" and log[-1].startswith("python3 install.py yes=1")
 
@@ -117,14 +176,14 @@ def test_lucy_yes_installs_the_missing_tools_without_a_password_prompt(machine):
 def test_without_sudo_the_command_is_for_an_administrator(machine):
     machine.remove("git")
     machine.add("apt-get")
-    code, out, log = machine.install(LUCY_YES="1")
+    code, out, log = machine.develop(LUCY_YES="1")
     assert code == 1 and log == []
     assert "Ask an administrator to run: apt-get update && env DEBIAN_FRONTEND=noninteractive apt-get install -y git" in out
 
 
 def test_an_unknown_package_manager_names_what_to_install(machine):
     machine.remove("git", "curl")
-    code, out, _ = machine.install(LUCY_YES="1")
+    code, out, _ = machine.develop(LUCY_YES="1")
     assert code == 1 and "install git curl, then run this again" in out
 
 
@@ -135,7 +194,7 @@ def test_an_unknown_package_manager_names_what_to_install(machine):
 ])
 def test_an_unsupported_machine_is_refused_before_anything_runs(machine, system, arch, expected):
     machine.add("uname", f'#!/bin/sh\ncase "$1" in -s) echo {system};; -m) echo {arch};; esac\n')
-    code, out, log = machine.install()
+    code, out, log = machine.develop()
     assert code == 1 and expected in out and log == []
 
 
@@ -151,6 +210,6 @@ def test_a_folder_that_is_not_lucy_is_left_alone(machine):
     (machine.root / "lucy").mkdir()
     (machine.root / "lucy" / "mine.txt").write_text("keep")
     machine.add("git", "#!/bin/sh\necho 'destination path already exists' >&2\nexit 128\n")
-    code, _, log = machine.install()
+    code, _, log = machine.develop()
     assert code == 128 and log == []
     assert os.listdir(machine.root / "lucy") == ["mine.txt"]

@@ -2,10 +2,13 @@
 # Installs Lucy on Linux or macOS:
 #   curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer/install.sh | sh
 #
+# It downloads the prebuilt Lucy. To work on Lucy itself, clone and build it instead:
+#   ... | sh -s -- --dev [arguments of install.py]
+#
 # LUCY_YES=1     install the missing system tools without asking
 # LUCY_DIR       folder to install in (default: lucy, in the current folder)
-# LUCY_BRANCH    branch to clone
-# Arguments go to install.py: ... | sh -s -- --profile minimal
+# LUCY_RELEASE   address of the prebuilt files (default: the latest release)
+# LUCY_BRANCH    branch to clone, with --dev
 set -eu
 
 die() {
@@ -70,7 +73,7 @@ install_command() {
 
 install_missing_tools() {
   missing=
-  for tool in git python3 curl; do
+  for tool in "$@"; do
     has "$tool" || missing="$missing $tool"
   done
   [ "$missing" ] || return 0
@@ -92,8 +95,26 @@ install_missing_tools() {
   [ "$os" != Darwin ] || die "finish the Command Line Tools install in its window, then run this again."
 }
 
-get_lucy() {
-  dir=${LUCY_DIR:-lucy}
+install_prebuilt() {
+  if [ -f "$dir/install.py" ]; then
+    die "$dir is a clone of Lucy: run 'lucy update' in it, or set LUCY_DIR to another folder."
+  fi
+  if [ -d "$dir" ] && [ "$(ls -A "$dir")" ] && [ ! -f "$dir/pixi.lock" ]; then
+    die "$dir holds other files. Set LUCY_DIR to another folder."
+  fi
+  release=${LUCY_RELEASE:-https://github.com/Lucy-Robotics/lucy/releases/latest/download}
+  mkdir -p "$dir"
+  cd "$dir"
+  curl -fsSL "$release/lucy-prebuilt.tar.gz" -o .download || die "could not download $release/lucy-prebuilt.tar.gz"
+  tar -xzf .download
+  rm .download
+  PATH="$PATH:${PIXI_HOME:-$HOME/.pixi}/bin"
+  has pixi || curl -fsSL https://pixi.sh/install.sh | PIXI_VERSION=0.86.0 bash
+  pixi install --locked
+  echo "Lucy is installed. To start it: cd $dir && ./lucy"
+}
+
+install_from_source() {
   if [ -f "$dir/installer/lucy_cli.py" ]; then
     echo "Lucy is already in $dir."
     if [ -e "$dir/.git" ]; then
@@ -102,17 +123,24 @@ get_lucy() {
   else
     git clone ${LUCY_BRANCH:+-b "$LUCY_BRANCH"} https://github.com/Lucy-Robotics/lucy "$dir" <"$input"
   fi
-}
-
-main() {
-  check_platform
-  pick_input
-  install_missing_tools
-  get_lucy
   cd "$dir"
   # Both go to ~/.pixi without sudo, so running this script is the consent.
   export LUCY_PIXI_AUTO_UPGRADE=1 LUCY_TMUX_AUTO_INSTALL=1
   exec python3 install.py "$@" <"$input"
+}
+
+main() {
+  dir=${LUCY_DIR:-lucy}
+  check_platform
+  pick_input
+  if [ "${1:-}" = --dev ]; then
+    shift
+    install_missing_tools git python3 curl
+    install_from_source "$@"
+  fi
+  [ $# = 0 ] || die "unknown argument $1. To build Lucy from its sources: --dev"
+  install_missing_tools curl tar bash
+  install_prebuilt
 }
 
 main "$@"

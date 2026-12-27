@@ -59,13 +59,14 @@ Pixi runs Cyclone DDS on Windows too, pinned to loopback by `CYCLONEDDS_URI` in 
 ## Install from zero (`installer/install.sh`)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer/install.sh | sh                 # prebuilt, to use Lucy
+curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer/install.sh | sh -s -- --dev     # from source, to change Lucy
 ```
 
-On Linux and macOS, installs git, python3 and curl when missing, clones Lucy into `./lucy` (or updates that clone), then runs `install.py`. It shows the `sudo` command and asks first. Pixi and tmux go to `~/.pixi` without asking.
+On Linux and macOS, into `./lucy`. Run it again to update. The first one downloads the [prebuilt Lucy](#prebuilt-lucy) of the latest release and installs Pixi when it is missing. `--dev` clones Lucy (or updates that clone), then runs `install.py` with the arguments that follow.
 
-- Without a terminal (AI agent, script), it stops with the command to run. `LUCY_YES=1` lets it run `sudo`: `curl ... | LUCY_YES=1 sh`.
-- `LUCY_DIR` changes the folder, `LUCY_BRANCH` the branch. Arguments go to `install.py`: `curl ... | sh -s -- --profile minimal`.
+- It installs the missing system tools (git and python3 for `--dev`): it shows the `sudo` command and asks first. Without a terminal (AI agent, script), it stops with the command to run. `LUCY_YES=1` lets it run `sudo`: `curl ... | LUCY_YES=1 sh`.
+- `LUCY_DIR` changes the folder, `LUCY_BRANCH` the branch of `--dev`.
 
 ## Install (`install.py`)
 
@@ -108,18 +109,13 @@ You pick backends, robots and addons; firmwares and drivers follow the robots th
 
 ## Prebuilt Lucy
 
-The default modules, the SO-101's host firmware and the built panel also fit in one conda package, so a user needs Pixi but no clone, compiler, Rust or node. Not published yet: build it and try it locally.
+The default modules, the SO-101's host firmware and the built panel also fit in one conda package, so a user needs Pixi but no clone, compiler, Rust or node. Each release publishes it ([prebuilt.yml](../.github/workflows/prebuilt.yml)). To build and try one:
 
 ```bash
 pixi run prebuilt-package                              # build/prebuilt/<platform>/lucy-<version>-<build>.conda
-pixi run prebuilt-workspace https://<download folder>  # pixi.toml, pixi.lock and the lucy launchers, once the packages are at that URL
-```
-
-To install, put those files in an empty folder and run it. An update replaces them:
-
-```bash
-curl -fsSLO "https://<download folder>/{pixi.toml,pixi.lock,lucy,lucy.cmd}" && chmod +x lucy && ./lucy
-./lucy hardware    # the SO-101 plugged in over USB instead of the emulator
+pixi run prebuilt-workspace https://<download folder>  # build/prebuilt/lucy-prebuilt.tar.gz, once the packages are at that URL
+LUCY_RELEASE=file://$PWD/build/prebuilt sh installer/install.sh   # installs it in ./lucy
+cd lucy && ./lucy                                      # or ./lucy hardware: the SO-101 plugged in over USB instead of the emulator
 ```
 
 - `lucy_api` serves the panel on `http://localhost:4004` (`PORT_CONTROL_PANEL`) and to the local network: anyone on it can take control.

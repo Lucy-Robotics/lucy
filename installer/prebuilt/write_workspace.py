@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the pixi.toml and pixi.lock that install Lucy from its prebuilt packages.
+"""Write lucy-prebuilt.tar.gz: the pixi.toml, pixi.lock and launchers that install Lucy from its prebuilt packages.
 
     pixi run prebuilt-workspace <url>    url: the folder the packages of build/prebuilt/ are downloaded from
 
@@ -14,6 +14,7 @@ import json
 import shutil
 import subprocess
 import sys
+import tarfile
 import tomllib
 from pathlib import Path
 
@@ -22,6 +23,7 @@ TEMPLATE = Path(__file__).with_name("workspace.toml")
 PACKAGES = ROOT / "build" / "prebuilt"
 NO_PLATFORMS = "platforms = []"
 LAUNCHERS = ("lucy", "lucy.cmd")
+ARCHIVE = "lucy-prebuilt.tar.gz"
 
 
 def platform_entry(subdir: str) -> str:
@@ -48,6 +50,12 @@ def render(packages: list[Path], url: str) -> str:
     return manifest
 
 
+def pack(folder: Path) -> None:
+    with tarfile.open(folder / ARCHIVE, "w:gz") as archive:
+        for name in ("pixi.toml", "pixi.lock", *LAUNCHERS):
+            archive.add(folder / name, name)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("url")
@@ -60,7 +68,9 @@ def main() -> int:
     manifest.write_text(render(packages, url), encoding="utf-8")
     for launcher in LAUNCHERS:
         shutil.copy2(TEMPLATE.with_name(launcher), PACKAGES / launcher)
-    return subprocess.call(["pixi", "lock", "--manifest-path", str(manifest)])
+    subprocess.run(["pixi", "lock", "--manifest-path", str(manifest)], check=True)
+    pack(PACKAGES)
+    return 0
 
 
 if __name__ == "__main__":

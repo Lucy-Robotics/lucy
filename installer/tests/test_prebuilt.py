@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import sys
+import tarfile
 import tomllib
 from pathlib import Path
 
@@ -86,6 +87,14 @@ def test_an_installed_lucy_uses_the_dds_settings_of_a_clone():
     macos = clone["feature"]["core"]["target"]["osx-arm64"]["activation"]["env"]
     unix = (PREBUILT / "activate.sh").read_text(encoding="utf-8")
     assert f'export RMW_IMPLEMENTATION={macos["RMW_IMPLEMENTATION"]}\n' in unix
+
+
+def test_the_archive_holds_all_an_installed_lucy_needs(tmp_path):
+    for name in ("pixi.toml", "pixi.lock", *write_workspace.LAUNCHERS):
+        (tmp_path / name).write_text(name)
+    write_workspace.pack(tmp_path)
+    with tarfile.open(tmp_path / write_workspace.ARCHIVE) as archive:
+        assert archive.getnames() == ["pixi.toml", "pixi.lock", "lucy", "lucy.cmd"]
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="the POSIX launcher")
