@@ -16,13 +16,15 @@ from ..core.pipeline.models import PipelinePaths
 FIRMWARES = Path("backends", "hardware", "firmwares")
 
 
-def _infer_robot_source_root(robot_package: str, share_dir: Path) -> Path:
+def _robot_root(robot_package: str) -> Path:
     # lucyd builds the URDF from its workspace: the meshes must come from the same folder.
+    # A robot written there needs no ROS package.
     workspace = Path(os.environ.get("LUCY_WORKSPACE") or Path.cwd())
     candidate = workspace / "modules" / "robots" / robot_package
     if candidate.is_dir():
         return candidate
 
+    share_dir = Path(get_package_share_directory(robot_package))
     for p in share_dir.parents:
         if p.name == "install":
             src_candidate = p.parent / "modules" / "robots" / robot_package
@@ -38,8 +40,7 @@ def _find_workspace_src(robot_root: Path) -> Path | None:
 
 
 def _resolve_paths(robot_package: str, config_dir: str) -> PipelinePaths:
-    share_dir = Path(get_package_share_directory(robot_package))
-    robot_root = _infer_robot_source_root(robot_package, share_dir)
+    robot_root = _robot_root(robot_package)
 
     cfg_dir = prepare_config_dir(robot_package, robot_root, config_dir)
     urdf_xacro, base_path = robot_description_paths(robot_root)
