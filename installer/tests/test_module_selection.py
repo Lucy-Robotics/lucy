@@ -279,3 +279,19 @@ def test_the_list_install_py_wrote_is_kept_by_the_build_task(tmp_path, monkeypat
     monkeypatch.setenv("LUCY_COLCON_DEFAULTS_WRITTEN", "1")
     assert ms.build_defaults(tmp_path) == written
     assert json.loads(written.read_text())["build"]["packages-skip"] == ["lucy_host"]
+
+
+def test_a_change_of_pixi_environment_rebuilds_from_scratch_once(tmp_path, monkeypatch):
+    monkeypatch.setenv("COLCON_DEFAULTS_FILE", "")
+    monkeypatch.setenv("LUCY_COLCON_DEFAULTS_WRITTEN", "")
+    library = tmp_path / "install" / "lucy_msgs" / "lib.so"
+
+    def prepare(env):
+        monkeypatch.setenv("LUCY_PIXI_ENV", env)
+        install.prepare_colcon(tmp_path, lambda m: None, ms.module_ids(CAT), CAT)
+        kept = library.exists()
+        library.parent.mkdir(parents=True, exist_ok=True)
+        library.write_text("")
+        return kept
+
+    assert [prepare(env) for env in ("full", "full", "local", "local", "full")] == [False, True, False, True, False]
