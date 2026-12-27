@@ -7,13 +7,6 @@ import type { ControllerJointConfig, JointLimitRad } from '../Constants/rosConfi
 import type { UrdfJointLimitRad } from '../hooks/useUrdfJointLimits';
 import { DEFAULT_ACTUATOR_MAPPING, servoRadToJointRad } from './actuatorJointMapping.ts';
 
-/** Settings flag: on (default) = URDF joint angles (production), off = servo angles (bench). */
-export const PRODUCTION_MODE_SETTING = 'productionModeEnabled';
-export const PRODUCTION_MODE_EVENT = 'productionModeChanged';
-
-export const isProductionModeEnabled = () =>
-    localStorage.getItem(PRODUCTION_MODE_SETTING) !== 'false';
-
 export function isMockHardware(urdfXml: string): boolean {
     return /<plugin>\s*lucy_emulator_control\/EmulatorSystem\s*<\/plugin>/.test(urdfXml);
 }

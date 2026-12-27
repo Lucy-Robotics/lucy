@@ -39,7 +39,6 @@ import { PipelineDiagnostics } from './PipelineDiagnostics';
 import { refreshAllPipelines } from '../Services/pipelineProbes';
 import { usePaginatedCategories } from '../contexts/PaginatedCategoriesContext';
 
-import { isProductionModeEnabled, PRODUCTION_MODE_EVENT, PRODUCTION_MODE_SETTING } from '../Utils/productionMode';
 const { Text } = Typography;
 
 interface SettingsModalProps {
@@ -75,7 +74,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     const {
         activeHardwareConfigName,
         controllerConfigsFromActive,
-        servoControlAvailable,
     } = useActiveHardwareRos();
 
     const [rosUrl, setRosUrl] = useState(currentUrl);
@@ -84,9 +82,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     );
     const [showDegrees, setShowDegrees] = useState(
         isShowDegreesEnabled
-    );
-    const [productionMode, setProductionMode] = useState(
-        isProductionModeEnabled
     );
     const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
     const { categoriesPerPage, setCategoriesPerPage } = usePaginatedCategories();
@@ -114,14 +109,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         );
         window.dispatchEvent(new Event('showDegreesChanged'));
     }, [showDegrees]);
-
-    useEffect(() => {
-        localStorage.setItem(
-            PRODUCTION_MODE_SETTING,
-            String(productionMode)
-        );
-        window.dispatchEvent(new Event(PRODUCTION_MODE_EVENT));
-    }, [productionMode]);
 
     const handleConnectionChange = () => {
         if (isConnected) {
@@ -222,32 +209,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </Form.Item>
 
                 <Form.Item>
-                    <Space align="start" wrap>
-                        <ToggleSwitch
-                            isOn={showDegrees}
-                            onToggle={setShowDegrees}
-                            title="Angle units"
-                            textOn="DEGREES"
-                            textOff="RADIANS"
-                            width={180}
-                            isOffRed={false}
-                            centerTitle={false}
-                        />
-
-                        <span title={servoControlAvailable ? undefined : 'No robot or simulator connected: no servo to drive'}>
-                            <ToggleSwitch
-                                isOn={productionMode || !servoControlAvailable}
-                                onToggle={setProductionMode}
-                                title="Sliders (production mode)"
-                                textOn="URDF JOINTS"
-                                textOff="SERVO"
-                                width={180}
-                                isOffRed={false}
-                                centerTitle={false}
-                                disabled={!servoControlAvailable}
-                            />
-                        </span>
-                    </Space>
+                    <ToggleSwitch
+                        isOn={showDegrees}
+                        onToggle={setShowDegrees}
+                        title="Angle units"
+                        textOn="DEGREES"
+                        textOff="RADIANS"
+                        width={180}
+                        isOffRed={false}
+                        centerTitle={false}
+                    />
                 </Form.Item>
 
                 <Form.Item

@@ -45,12 +45,12 @@ const ConfigurationTabs = () => {
     const [tab, setTab] = useState('calibrate');
     const headerHeight = useContext(HeaderHeightContext);
     const screenPadding = getScreenPadding(Grid.useBreakpoint());
-    const { servoControlAvailable } = useActiveHardwareRos();
+    const { mockHardware } = useActiveHardwareRos();
     const { modules } = useRobotInstancesContext();
 
     if (session.supported === null) return <ConfigurationPage />;
 
-    const withoutRealHardware = !servoControlAvailable || isSimulatedArm(session.status);
+    const withoutRealHardware = mockHardware || isSimulatedArm(session.status);
     const teaser = calibrationTeaser(robotLabel(robotPackage, moduleNames(modules)), session.supported, withoutRealHardware);
     const wizard = <CalibrationWizard session={session} />;
 

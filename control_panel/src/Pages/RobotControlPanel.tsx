@@ -193,7 +193,6 @@ export const RobotControlPanel: React.FC = () => {
 
     const {
         controllerConfigsFromActive,
-        productionMode,
         activeHardwareLoading,
         activeHardwareError,
         refetchActiveHardware,
@@ -202,7 +201,6 @@ export const RobotControlPanel: React.FC = () => {
     } = useActiveHardwareRos();
 
     const actuatorMappingByJointRef = useRef<Map<string, ActuatorMapping>>(new Map());
-    const slidersProductionModeRef = useRef(productionMode);
 
     const [joints, setJoints] = useState<JointControlState[]>([]);
     const [jointMoveStore] = useState(createJointMoveStore);
@@ -319,7 +317,6 @@ export const RobotControlPanel: React.FC = () => {
                     minValue = lim.minRad;
                     maxValue = lim.maxRad;
                     restValue = lim.defaultRad;
-                    // Joint angles (production mode) carry an identity mapping, so never inverted there.
                     inverted = lim.mapping.direction * lim.mapping.scale < 0;
                 }
                 joints.push({
@@ -365,28 +362,15 @@ export const RobotControlPanel: React.FC = () => {
                 mapByJoint.set(name, lim?.mapping ?? DEFAULT_ACTUATOR_MAPPING);
             }
         }
-        // Switching between servo and joint sliders: carry each value over through both mappings
-        // so the servo stays where it is (keeping the raw number would move it, e.g. 170 deg -> 2.97 rad).
-        const prevMapByJoint = actuatorMappingByJointRef.current;
-        const modeSwitched = slidersProductionModeRef.current !== productionMode;
-        slidersProductionModeRef.current = productionMode;
-        const carry = (name: string, value: number) =>
-            modeSwitched
-                ? jointRadToServoRad(
-                    servoRadToJointRad(value, prevMapByJoint.get(name) ?? DEFAULT_ACTUATOR_MAPPING),
-                    mapByJoint.get(name) ?? DEFAULT_ACTUATOR_MAPPING,
-                )
-                : value;
         actuatorMappingByJointRef.current = mapByJoint;
-        if (modeSwitched) actualPositionsRef.current.clear();
         const byName = new Map(jointsRef.current.map((j) => [j.name, j]));
         const nextJoints = buildJointsFromControllerConfig(ctrls).map((j) => {
             const existing = byName.get(j.name);
             return existing
                 ? {
                     ...j,
-                    currentValue: carry(j.name, existing.currentValue),
-                    targetValue: carry(j.name, existing.targetValue),
+                    currentValue: existing.currentValue,
+                    targetValue: existing.targetValue,
                 }
                 : j;
         });
@@ -403,7 +387,6 @@ export const RobotControlPanel: React.FC = () => {
         activeHardwareLoading,
         activeHardwareError,
         controllerConfigsFromActive,
-        productionMode,
         buildJointsFromControllerConfig,
     ]);
 

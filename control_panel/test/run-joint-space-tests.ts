@@ -1,10 +1,10 @@
 /*
- * Lucy Control Panel - production mode (joint-angle sliders) checks.
+ * Lucy Control Panel - joint-angle sliders checks.
  */
 
 import assert from 'node:assert/strict';
-import { isMockHardware, toJointSpace } from '../src/Utils/productionMode.ts';
-import { jointRadToServoRad, servoRadToJointRad } from '../src/Utils/actuatorJointMapping.ts';
+import { isMockHardware, toJointSpace } from '../src/Utils/jointSpace.ts';
+import { servoRadToJointRad } from '../src/Utils/actuatorJointMapping.ts';
 
 const DEG = Math.PI / 180;
 const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-4, `${a} != ${b}`);
@@ -59,14 +59,9 @@ close(joint.jointLimits!.bare.defaultRad, 0);
 const [fresh] = toJointSpace([{ topic: '/t', joints: ['uncalibrated'], defaultCategory: 'C' }], urdf);
 close(fresh.jointLimits!.uncalibrated.maxRad, 2.07);
 
-// Switching modes carries a slider value through both mappings: the servo does not move.
-const servoBefore = 40 * DEG;
-const jointValue = jointRadToServoRad(servoRadToJointRad(servoBefore, pinkyMapping), pinky.mapping);
-close(jointRadToServoRad(jointValue, pinkyMapping), servoBefore);
-
 assert.ok(isMockHardware('<hardware>\n        <plugin>lucy_emulator_control/EmulatorSystem</plugin>\n    </hardware>'));
 assert.ok(!isMockHardware('<hardware><plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin>'
     + '<param name="node_name">left</param></hardware>'));
 assert.ok(!isMockHardware('<hardware><plugin>gz_ros2_control/GazeboSimSystem</plugin></hardware>'));
 
-console.log('production mode: all checks passed');
+console.log('joint space: all checks passed');

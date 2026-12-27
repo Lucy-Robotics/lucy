@@ -5,7 +5,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { RobotDescriptionHandler } from '../Services/ros/handlers/RobotDescription.handler';
-import { isMockHardware } from '../Utils/productionMode';
+import { isMockHardware } from '../Utils/jointSpace';
 
 export interface UrdfJointLimitRad {
   lowerRad: number;
