@@ -752,6 +752,20 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@fontsource/ibm-plex-mono@npm:^6.0.1":
+  version: 6.0.1
+  resolution: "@fontsource/ibm-plex-mono@npm:6.0.1"
+  checksum: 10c0/7a9e3de706fdf91d59b72720463cf2bb7924a38f6205e4c12067e5287d7fa7e336d6667b4365e7a8422bc8b34785daa121adf959c994cabeed958c9d904095cd
+  languageName: node
+  linkType: hard
+
+"@fontsource/orbitron@npm:^6.0.0":
+  version: 6.0.0
+  resolution: "@fontsource/orbitron@npm:6.0.0"
+  checksum: 10c0/43e9143ba3b060c5ba598fd9a594f68a8ac963638fad726895892491072cd3d38a13eab2383fc411f53ba020639cd858c88d0d4a9117f70c9764b6feccc12470
+  languageName: node
+  linkType: hard
+
 "@humanfs/core@npm:^0.19.2":
   version: 0.19.2
   resolution: "@humanfs/core@npm:0.19.2"
@@ -4004,6 +4018,8 @@ __metadata:
     "@dnd-kit/sortable": "npm:^10.0.0"
     "@dnd-kit/utilities": "npm:^3.2.2"
     "@eslint/js": "npm:^9.25.0"
+    "@fontsource/ibm-plex-mono": "npm:^6.0.1"
+    "@fontsource/orbitron": "npm:^6.0.0"
     "@mediapipe/camera_utils": "npm:^0.3.1675466862"
     "@mediapipe/drawing_utils": "npm:^0.3.1675466124"
     "@mediapipe/hands": "npm:^0.4.1675469240"
