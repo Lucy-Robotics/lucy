@@ -12,7 +12,7 @@ import pytest
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Linux and macOS installer")
 
 SCRIPT = Path(__file__).resolve().parents[1] / "install.sh"
-REAL_TOOLS = ("sh", "ls", "sed", "cat", "mkdir", "chmod", "cp", "rm", "tar", "gzip", "grep", "basename")
+REAL_TOOLS = ("sh", "ls", "sed", "cat", "mkdir", "chmod", "cp", "rm", "tar", "gzip", "grep", "basename", "sort", "head")
 FAKE_TOOL = '#!/bin/sh\necho "{name} $*" >> "$LOG"\n'
 FAKE_GIT = FAKE_TOOL.format(name="git") + """
 if [ "$1" = clone ]; then
@@ -21,6 +21,7 @@ if [ "$1" = clone ]; then
 fi
 """
 FAKE_PYTHON = '#!/bin/sh\necho "python3 $* yes=${LUCY_YES:-} pixi=$LUCY_PIXI_AUTO_UPGRADE tmux=$LUCY_TMUX_AUTO_INSTALL" >> "$LOG"\n'
+FAKE_PIXI = '#!/bin/sh\n[ "$1" = --version ] && echo "pixi {version}" && exit\necho "pixi $*" >> "$LOG"\n'
 FAKE_CURL = FAKE_TOOL.format(name="curl") + """
 case "$*" in *" -o "*) [ -f "$ARCHIVE" ] || exit 22; for out; do :; done; cp "$ARCHIVE" "$out";; esac
 """
@@ -40,11 +41,12 @@ class Machine:
         self.add("git", FAKE_GIT)
         self.add("python3", FAKE_PYTHON)
         self.add("curl", FAKE_CURL)
-        self.add("pixi")
+        self.add("pixi", FAKE_PIXI.format(version="0.100.0"))
         self.add("bash")
         self.archive = root / "release.tar.gz"
         with tarfile.open(self.archive, "w:gz") as archive:
-            for name in ("pixi.toml", "pixi.lock", "lucy"):
+            archive.add(SCRIPT.parent / "prebuilt" / "workspace.toml", "pixi.toml")
+            for name in ("pixi.lock", "lucy"):
                 archive.addfile(tarfile.TarInfo(name))
 
     def add(self, name, text=None):
@@ -111,10 +113,14 @@ def test_a_terminal_that_finds_lucy_needs_no_change(machine):
     assert "To start it: lucy\n" in out and not (machine.root / ".bashrc").exists()
 
 
-def test_pixi_is_installed_when_missing(machine):
+@pytest.mark.parametrize("found", [None, "0.84.9", "0.9.0"])
+def test_pixi_is_installed_when_missing_or_too_old(machine, found):
     machine.remove("pixi")
-    machine.add("bash", f"#!/bin/sh\ncp {machine.bin}/tool {machine.bin}/pixi\n")
-    machine.add("tool", FAKE_TOOL.format(name="pixi"))
+    if found:
+        machine.add("pixi", f"#!/bin/sh\necho pixi {found}\n")
+    home = machine.root / ".pixi" / "bin"
+    machine.add("bash", f"#!/bin/sh\nmkdir -p {home}\ncp {machine.bin}/tool {home}/pixi\n")
+    machine.add("tool", FAKE_PIXI.format(version="0.86.0"))
     code, _, log = machine.install()
     assert code == 0 and log == [DOWNLOAD[0], "curl -fsSL https://pixi.sh/install.sh", DOWNLOAD[1]]
 

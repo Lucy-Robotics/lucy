@@ -105,7 +105,7 @@ def test_launcher_runs_the_emulator_unless_given_a_task(tmp_path, args, expected
     fake.write_text('#!/bin/sh\necho "$@"\n')
     fake.chmod(0o755)
     run = subprocess.run([str(PREBUILT / "lucy"), *args], capture_output=True, text=True,
-                         env={**os.environ, "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"}, check=True)
+                         env={**os.environ, "PIXI_HOME": str(tmp_path), "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"}, check=True)
     assert run.stdout.strip() == expected
 
 
@@ -121,8 +121,10 @@ def test_the_package_holds_the_files_its_units_run(tmp_path):
                     assert (tmp_path / word.removeprefix("%w/")).is_file(), word
     assert (tmp_path / "modules/robots/so_arm101_urdf/config/control.launch.yaml").is_file()
     assert (tmp_path / "modules/backends/hardware/udev/99-lucy-usb-serial.rules").is_file()
+    assert not (tmp_path / "modules/backends/hardware/firmwares/host/Cargo.toml").exists()
     usb_access = tmp_path / "modules/backends/hardware/scripts/firmware_usb_access.py"
-    subprocess.run([sys.executable, "-c", f"import runpy; runpy.run_path({str(usb_access)!r})"], check=True)
+    show = f"import runpy; print(runpy.run_path({str(usb_access)!r})['ALLOW_USB'])"
+    assert subprocess.run([sys.executable, "-c", show], check=True, capture_output=True, text=True).stdout == "lucy allow-usb\n"
 
 
 @pytest.mark.parametrize("found, code, blocked", [("/dev/ttyACM0", 1, True), ("", 0, False), ("", 1, False)])
@@ -187,5 +189,7 @@ def test_a_panel_port_already_used_says_how_to_change_it(tmp_path, monkeypatch, 
     with socket.create_server(("127.0.0.1", 0)) as other_lucy:
         monkeypatch.setattr(lucy_hardware, "PORT", other_lucy.getsockname()[1])
         assert lucy_hardware.panel_port_is_taken()
+        monkeypatch.setattr(sys, "argv", ["lucy_hardware", "--check-port"])
+        assert lucy_hardware.main() == 1
         assert f"PORT_CONTROL_PANEL={lucy_hardware.PORT + 1}" in capsys.readouterr().err
-    assert not lucy_hardware.panel_port_is_taken()
+    assert lucy_hardware.main() == 0

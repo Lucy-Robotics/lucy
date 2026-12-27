@@ -112,11 +112,17 @@ install_prebuilt() {
   }
   tar -xzf .download
   rm .download
-  PATH="$PATH:${PIXI_HOME:-$HOME/.pixi}/bin"
-  has pixi || curl -fsSL https://pixi.sh/install.sh | PIXI_VERSION=0.86.0 bash
+  PATH="${PIXI_HOME:-$HOME/.pixi}/bin:$PATH"
+  pixi_is_recent || curl -fsSL https://pixi.sh/install.sh | PIXI_VERSION=0.86.0 bash
   pixi install --locked
   add_lucy_command
   echo "Lucy is installed in $PWD. To start it: $start"
+}
+
+pixi_is_recent() {
+  has pixi || return 1
+  oldest=$(sed -n 's/^requires-pixi = ">=\(.*\)"/\1/p' pixi.toml)
+  [ "$(printf '%s\n' "$oldest" "$(pixi --version | sed 's/^pixi //')" | sort -V | head -n 1)" = "$oldest" ]
 }
 
 add_lucy_command() {

@@ -55,6 +55,19 @@ async fn an_unknown_api_route_is_not_found_rather_than_the_index() {
 }
 
 #[tokio::test]
+async fn an_updated_panel_replaces_the_one_the_browser_kept() {
+    let panel = built_panel("update");
+    let api = lucy_api::router(lucy_api::loopback::loopback());
+    let request = Request::get("/").body(Body::empty()).unwrap();
+    let response = lucy_api::panel::router(&panel, api)
+        .oneshot(request)
+        .await
+        .unwrap();
+    fs::remove_dir_all(panel).unwrap();
+    assert_eq!(response.headers()["cache-control"], "no-cache");
+}
+
+#[tokio::test]
 async fn a_path_cannot_leave_the_panel_folder() {
     let (_, body) = get("escape", "/../../etc/hosts").await;
     assert_eq!(body, INDEX);

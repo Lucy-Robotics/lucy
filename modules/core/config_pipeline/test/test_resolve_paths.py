@@ -18,7 +18,9 @@ def workspace(tmp_path, monkeypatch):
     (robot / "config" / "robot_definition.yaml").write_text(
         "robot_name: arm\n", encoding="utf-8"
     )
-    (tmp_path / "ws" / "modules" / main.FIRMWARES).mkdir(parents=True)
+    host = tmp_path / "ws" / "modules" / main.FIRMWARES / "host"
+    host.mkdir(parents=True)
+    (host / "Cargo.toml").touch()
     share = tmp_path / "ws" / "install" / "arm_urdf" / "share" / "arm_urdf"
     share.mkdir(parents=True)
     monkeypatch.chdir(tmp_path)
@@ -42,6 +44,9 @@ def test_pipeline_paths_use_the_seeded_user_config_dir(tmp_path, workspace):
 def test_an_installed_lucy_uses_the_robot_folder_of_lucyd(tmp_path, monkeypatch):
     robot = tmp_path / "share" / "lucy" / "modules" / "robots" / "arm_urdf"
     robot.mkdir(parents=True)
+    host = tmp_path / "share" / "lucy" / "modules" / main.FIRMWARES / "host"
+    host.mkdir(parents=True)
+    (host / "module.toml").touch()
     monkeypatch.setenv("LUCY_WORKSPACE", str(tmp_path / "share" / "lucy"))
     assert (
         main._infer_robot_source_root("arm_urdf", tmp_path / "share" / "arm_urdf")

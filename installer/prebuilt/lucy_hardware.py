@@ -37,6 +37,8 @@ def panel_port_is_taken() -> bool:
 
 
 def main() -> int:
+    if sys.argv[1:] == ["--check-port"]:
+        return int(panel_port_is_taken())
     if usb_is_blocked() or panel_port_is_taken():
         return 1
     daemon = subprocess.Popen(["lucyd", "run"], env={**os.environ, **FREE_PORTS}, start_new_session=True)

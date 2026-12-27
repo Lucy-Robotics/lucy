@@ -34,7 +34,7 @@ def _infer_robot_source_root(robot_package: str, share_dir: Path) -> Path:
 def _find_workspace_src(robot_root: Path) -> Path | None:
     """Return the modules/ folder, where firmware.source_dir resolves, if it is there."""
     modules = robot_root.parents[1]
-    return modules if (modules / FIRMWARES).is_dir() else None
+    return modules if (modules / FIRMWARES / "host" / "Cargo.toml").is_file() else None
 
 
 def _resolve_paths(robot_package: str, config_dir: str) -> PipelinePaths:
