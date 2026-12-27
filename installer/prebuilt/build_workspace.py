@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import sys
+import sysconfig
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -16,10 +17,6 @@ import module_selection  # noqa: E402
 from host.unlinked_write import write_text_unlinked  # noqa: E402
 
 ROS_PREFIX_SCRIPTS = ("setup.*", "local_setup.*", "_local_setup_util*")
-
-
-def picks(catalog: dict) -> list[str]:
-    return [module for module in module_selection.profile("default", catalog) if module != "control_panel"]
 
 
 def ros_prefix() -> Path:
@@ -72,6 +69,7 @@ def install_unit_files(share: Path, modules: list[str], catalog: dict) -> None:
         folders = {"robot": ("config", "description"), "backend": ("scripts", "udev")}.get(module["module_type"], ())
         for folder in filter(lambda name: (source / name).is_dir(), folders):
             shutil.copytree(source / folder, target / folder, ignore=shutil.ignore_patterns("tests", "__pycache__"))
+    shutil.copy2(HERE / "control_panel.toml", share / "control_panel" / "module.toml")
 
 
 def install_activation() -> None:
@@ -84,7 +82,7 @@ def install_activation() -> None:
 def main() -> None:
     prefix = ros_prefix()
     catalog = module_selection.catalog(ROOT)
-    module_selection.save(ROOT, picks(catalog), catalog)
+    module_selection.save(ROOT, module_selection.profile("default", catalog), catalog)
     modules = module_selection.selected(ROOT, catalog)
     colcon_defaults = module_selection.write_colcon_defaults(ROOT, modules, catalog)
     unlink_ros_prefix_scripts_from_cache(prefix)
@@ -93,6 +91,7 @@ def main() -> None:
     build_panel()
     install_runtime_files(prefix / "share" / "lucy")
     install_unit_files(prefix / "share" / "lucy", modules, catalog)
+    shutil.copy2(HERE / "lucy_start.py", sysconfig.get_path("purelib"))
     install_activation()
 
 

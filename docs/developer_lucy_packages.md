@@ -116,12 +116,13 @@ The default modules, the SO-101's host firmware and the built panel also fit in 
 pixi run prebuilt-package                              # build/prebuilt/<platform>/lucy-<version>-<build>.conda
 pixi run prebuilt-workspace https://<download folder>  # build/prebuilt/lucy-prebuilt.tar.gz, once the packages are at that URL
 LUCY_DIR=~/lucy-try LUCY_RELEASE=file://$PWD/build/prebuilt sh installer/install.sh   # the lucy command then starts this one
-~/lucy-try/lucy                                        # starts a simulated arm and its panel
+~/lucy-try/lucy                                        # opens the panel: pick a robot, simulated or real
 ```
 
-- `lucy_api` serves the panel on `http://localhost:4004` (`PORT_CONTROL_PANEL`) and to the local network: anyone on it can take control.
+- `lucy` starts `lucyd` and the panel, without a robot. Robots start and stop from the panel, as in a clone; Ctrl-C stops everything.
+- `lucy-panel` serves the panel on `http://localhost:4004` (`PORT_CONTROL_PANEL`) and to the local network: anyone on it can take control.
 - Configurations, calibration and the journal stay in `~/.local/share/lucy`; poses stay in the browser. Keep the panel's port, since the browser stores them per address.
-- Linux often blocks the USB port of the arm: run `lucy allow-usb` once, the only step that asks for a password.
+- Linux often blocks the USB port of the arm: the panel then says to run `lucy allow-usb` once, the only step that asks for a password.
 - It holds the default modules of the catalog. Left out: the board firmwares (compiled for each board), the Control Center and `lucy add`.
 - Built and run on Linux arm64; built on macOS arm64 and Windows.
 

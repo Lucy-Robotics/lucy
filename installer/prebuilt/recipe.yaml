@@ -94,6 +94,7 @@ tests:
       files:
         exists:
           - "**/lib/lucy_api/lucy-api*"
+          - "**/lib/lucy_api/lucy-panel*"
           - "**/lib/lucy_host/host-firmware*"
           - "**/bin/lucyd*"
           - "**/bin/lucyctl*"
