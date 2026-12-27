@@ -23,6 +23,7 @@ pub async fn run(
     workspace: &Path,
     listen: SocketAddr,
     ws_listen: Option<SocketAddr>,
+    public_listen: Option<SocketAddr>,
 ) -> Result<()> {
     refuse_if_running(workspace).await?;
     let registry = Registry::load(workspace).context("cannot load the module manifests")?;
@@ -51,6 +52,15 @@ pub async fn run(
         }
     }
 
+    let mut public_listener = None;
+    if let Some(addr) = public_listen {
+        let listener = TcpListener::bind(addr)
+            .await
+            .with_context(|| format!("cannot listen on {addr} for the public"))?;
+        tracing::info!("lucyd public websocket listening on {addr}: emulated robots only");
+        public_listener = Some(listener);
+    }
+
     let (handle, mut engine_task) = engine::spawn(registry);
     let (stop, stopped) = watch::channel(false);
     let mut servers = vec![tokio::spawn(server::serve(
@@ -64,6 +74,14 @@ pub async fn run(
             WsTransport::new(listener),
             handle.clone(),
             CommandPolicy::Restricted,
+            stopped.clone(),
+        )));
+    }
+    if let Some(listener) = public_listener {
+        servers.push(tokio::spawn(server::serve(
+            WsTransport::public(listener),
+            handle.clone(),
+            CommandPolicy::Public,
             stopped,
         )));
     }

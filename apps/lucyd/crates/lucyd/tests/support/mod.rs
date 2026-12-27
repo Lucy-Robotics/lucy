@@ -99,6 +99,10 @@ impl Daemon {
     }
 
     pub fn spawn(workspace: &Workspace) -> Headless {
+        Daemon::spawn_with(workspace, &[])
+    }
+
+    pub fn spawn_with(workspace: &Workspace, run_args: &[&str]) -> Headless {
         Headless(Some(
             Command::new(LUCYD)
                 .arg("--workspace")
@@ -110,6 +114,7 @@ impl Daemon {
                     "--ws-listen",
                     "127.0.0.1:0",
                 ])
+                .args(run_args)
                 .stdin(Stdio::null())
                 .spawn()
                 .unwrap(),

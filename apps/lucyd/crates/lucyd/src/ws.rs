@@ -28,9 +28,10 @@ const ORIGIN_HEADER: &str = "origin";
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// A WebSocket listener. The handshake only accepts a loopback `Origin`
-/// (a local page); a missing one is refused.
+/// (a local page); a missing one is refused. A public listener accepts any.
 pub struct WsTransport {
     listener: TcpListener,
+    public: bool,
     /// One task per accepted socket, so a slow handshake blocks nobody.
     handshakes: JoinSet<Option<(WsConnection, SocketAddr)>>,
 }
@@ -39,7 +40,16 @@ impl WsTransport {
     pub fn new(listener: TcpListener) -> Self {
         Self {
             listener,
+            public: false,
             handshakes: JoinSet::new(),
+        }
+    }
+
+    /// For the pages of a public website: only serve it with `CommandPolicy::Public`.
+    pub fn public(listener: TcpListener) -> Self {
+        Self {
+            public: true,
+            ..Self::new(listener)
         }
     }
 }
@@ -56,7 +66,7 @@ impl Transport for WsTransport {
                     accepted = self.listener.accept() => {
                         let (stream, peer) = accepted?;
                         let _ = stream.set_nodelay(true);
-                        self.handshakes.spawn(handshake(stream, peer));
+                        self.handshakes.spawn(handshake(stream, peer, self.public));
                     }
                     Some(done) = self.handshakes.join_next() => {
                         match done {
@@ -71,8 +81,12 @@ impl Transport for WsTransport {
     }
 }
 
-async fn handshake(stream: TcpStream, peer: SocketAddr) -> Option<(WsConnection, SocketAddr)> {
-    match tokio::time::timeout(HANDSHAKE_TIMEOUT, accept(stream)).await {
+async fn handshake(
+    stream: TcpStream,
+    peer: SocketAddr,
+    public: bool,
+) -> Option<(WsConnection, SocketAddr)> {
+    match tokio::time::timeout(HANDSHAKE_TIMEOUT, accept(stream, public)).await {
         Ok(Ok(ws)) => Some((WsConnection { ws }, peer)),
         Ok(Err(error)) => {
             tracing::debug!("websocket handshake with {peer} rejected: {error}");
@@ -91,6 +105,7 @@ const MAX_MESSAGE_SIZE: usize = 1 << 20;
 
 async fn accept(
     stream: TcpStream,
+    public: bool,
 ) -> Result<WebSocketStream<TcpStream>, tokio_tungstenite::tungstenite::Error> {
     let mut config = tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default();
     config.max_message_size = Some(MAX_MESSAGE_SIZE);
@@ -98,7 +113,7 @@ async fn accept(
     accept_hdr_async_with_config(
         stream,
         |request: &HttpRequest, response: HttpResponse| {
-            if origin_allowed(request) {
+            if public || origin_allowed(request) {
                 Ok(response)
             } else {
                 Err(HttpResponse::builder()
