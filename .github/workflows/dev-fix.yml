@@ -96,8 +96,9 @@ jobs:
           bash .github/scripts/ci_fix_push.sh
           subject=$(git log -1 --format=%s)
           ticket=$(python3 .github/scripts/ci_fix_ticket.py "$subject" "$REPORT")
-          gh pr create --base dev --head "$BRANCH" --title "$subject" --body "- $ticket"$'\n\n'"$REPORT"
+          gh pr create --draft --base dev --head "$BRANCH" --title "$subject" --body "- $ticket"$'\n\n'"$REPORT"
       # A pull request only runs the Linux tests, and the failure can be on another platform.
+      # e2e.yml marks the pull request ready once they pass.
       - name: Run the end-to-end tests on the fix
         if: fromJSON(needs.fix.outputs.result).fixed
         env:
