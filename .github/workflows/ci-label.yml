@@ -1,0 +1,31 @@
+name: CI label
+
+# The label `ci` starts the tests of a pull request again, on a draft too.
+# Apart from ci.yml, because GitHub cannot filter labels: any other label would start the tests.
+
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  restart:
+    name: Start the tests
+    if: github.event.label.name == 'ci'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          for workflow in ci.yml e2e-minimal.yml; do
+            gh run list --workflow "$workflow" --commit "$HEAD_SHA" --event pull_request --limit 1 \
+              --json databaseId,status --jq '.[] | select(.status == "completed") | .databaseId' |
+              xargs -r gh run rerun
+          done
