@@ -195,53 +195,34 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             }
         >
             <Form layout="vertical">
-                <Form.Item
-                    label={
-                        <Text
-                            style={{
-                                color: UI_TEXT_PRIMARY_ON_DARK,
-                            }}
-                        >
-                            ROS Bridge URL
-                        </Text>
-                    }
-                    tooltip={{
-                        title: 'WebSocket address of the ROS bridge (e.g. ws://host:port/api/ros). Saved locally and reused on next launch.',
-                        icon: (
-                            <InfoCircleOutlined
-                                style={{
-                                    color: UI_ACCENT_BLUE,
-                                }}
-                            />
-                        ),
-                        zIndex: 1100,
-                    }}
-                >
-                    <Input
-                        value={rosUrl}
-                        onChange={(e) =>
-                            setRosUrl(e.target.value)
-                        }
-                        placeholder={originRosUrl}
-                    />
+                <Form.Item>
+                    <Button
+                        onClick={() => {
+                            localStorage.removeItem(
+                                GETTING_STARTED_COMPLETED_KEY
+                            );
+
+                            window.dispatchEvent(
+                                new Event(
+                                    REDO_GETTING_STARTED_EVENT
+                                )
+                            );
+
+                            onClose();
+                        }}
+                        style={{
+                            backgroundColor:
+                                UI_COLOR_TRANSPARENT,
+                            borderColor: UI_BORDER_SOFT,
+                            color: UI_TEXT_PRIMARY_ON_DARK,
+                        }}
+                    >
+                        Redo getting started
+                    </Button>
                 </Form.Item>
 
-                <Form.Item
-                    tooltip={{
-                        title: 'When enabled, the application will attempt to connect to the ROS bridge automatically on startup and periodically when disconnected.',
-                        icon: <InfoCircleOutlined />,
-                        zIndex: 1100,
-                    }}
-                >
-                    <Space align="center" wrap>
-                        <ToggleSwitch
-                            isOn={autoConnect}
-                            onToggle={setAutoConnect}
-                            title="Auto-connect"
-                            width={180}
-                            centerTitle={false}
-                        />
-
+                <Form.Item>
+                    <Space align="start" wrap>
                         <ToggleSwitch
                             isOn={showDegrees}
                             onToggle={setShowDegrees}
@@ -307,6 +288,78 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                 fontWeight: 'bold',
                             }}
                         >
+                            Visual Themes & Custom CSS
+                        </Text>
+                    }
+                    tooltip={{
+                        title: 'Select preset themes, load custom CSS stylesheets, or write live Quick CSS overrides.',
+                        icon: <InfoCircleOutlined />,
+                        zIndex: 1100,
+                    }}
+                >
+                    <Button
+                        icon={<BgColorsOutlined style={{ color: UI_ACCENT_GREEN }} />}
+                        onClick={() => setIsThemeModalOpen(true)}
+                        style={{
+                            width: '100%',
+                            backgroundColor: UI_COLOR_TRANSPARENT,
+                            borderColor: UI_BORDER_SOFT,
+                            color: UI_TEXT_PRIMARY_ON_DARK,
+                        }}
+                    >
+                        Configure Themes & Custom CSS
+                    </Button>
+                </Form.Item>
+
+                <Form.Item
+                    label={
+                        <Text
+                            style={{
+                                color: UI_TEXT_PRIMARY_ON_DARK,
+                            }}
+                        >
+                            ROS Bridge URL
+                        </Text>
+                    }
+                    tooltip={{
+                        title: 'WebSocket address of the ROS bridge (e.g. ws://host:port/api/ros). Saved locally and reused on next launch.',
+                        icon: (
+                            <InfoCircleOutlined
+                                style={{
+                                    color: UI_ACCENT_BLUE,
+                                }}
+                            />
+                        ),
+                        zIndex: 1100,
+                    }}
+                >
+                    <Input
+                        value={rosUrl}
+                        onChange={(e) =>
+                            setRosUrl(e.target.value)
+                        }
+                        placeholder={originRosUrl}
+                    />
+                </Form.Item>
+
+                <Form.Item>
+                    <ToggleSwitch
+                        isOn={autoConnect}
+                        onToggle={setAutoConnect}
+                        title="Auto-connect"
+                        width={180}
+                        centerTitle={false}
+                    />
+                </Form.Item>
+
+                <Form.Item
+                    label={
+                        <Text
+                            style={{
+                                color: UI_TEXT_PRIMARY_ON_DARK,
+                                fontWeight: 'bold',
+                            }}
+                        >
                             Connection Info
                         </Text>
                     }
@@ -329,63 +382,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             {activeHardwareConfigName || 'N/A'}
                         </Text>
                     </Space>
-                </Form.Item>
-
-                <Form.Item>
-                    <Button
-                        onClick={() => {
-                            localStorage.removeItem(
-                                GETTING_STARTED_COMPLETED_KEY
-                            );
-
-                            window.dispatchEvent(
-                                new Event(
-                                    REDO_GETTING_STARTED_EVENT
-                                )
-                            );
-
-                            onClose();
-                        }}
-                        style={{
-                            backgroundColor:
-                                UI_COLOR_TRANSPARENT,
-                            borderColor: UI_BORDER_SOFT,
-                            color: UI_TEXT_PRIMARY_ON_DARK,
-                        }}
-                    >
-                        Redo getting started
-                    </Button>
-                </Form.Item>
-
-                <Form.Item
-                    label={
-                        <Text
-                            style={{
-                                color: UI_TEXT_PRIMARY_ON_DARK,
-                                fontWeight: 'bold',
-                            }}
-                        >
-                            Visual Themes & Custom CSS
-                        </Text>
-                    }
-                    tooltip={{
-                        title: 'Select preset themes, load custom CSS stylesheets, or write live Quick CSS overrides.',
-                        icon: <InfoCircleOutlined />,
-                        zIndex: 1100,
-                    }}
-                >
-                    <Button
-                        icon={<BgColorsOutlined style={{ color: UI_ACCENT_GREEN }} />}
-                        onClick={() => setIsThemeModalOpen(true)}
-                        style={{
-                            width: '100%',
-                            backgroundColor: UI_COLOR_TRANSPARENT,
-                            borderColor: UI_BORDER_SOFT,
-                            color: UI_TEXT_PRIMARY_ON_DARK,
-                        }}
-                    >
-                        Configure Themes & Custom CSS
-                    </Button>
                 </Form.Item>
 
                 <Form.Item
