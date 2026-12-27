@@ -25,6 +25,7 @@ import { useGhostOpacity } from '../hooks/useGhostOpacity';
 import { GhostOpacitySlider } from '../Components/GhostOpacitySlider';
 import { useTargetPose } from '../hooks/useTargetPose';
 import { ViewCube } from '../Components/ViewCube';
+import { ViewSettingsButton } from '../Components/ViewSettingsButton';
 import { useMeasuredHeight } from '../hooks/useMeasuredHeight';
 import { CameraViewTween, type ViewRequest } from '../Components/CameraViewTween';
 import { RenderOnChange } from '../Components/RenderOnChange';
@@ -59,6 +60,7 @@ import { useThrottledJointAngles } from '../hooks/useThrottledJointAngles';
 import { useChangedJointReadings } from '../hooks/useThrottledJointReadings';
 import { subscribeToJointLoads } from '../Services/ros/handlers/DynamicJointState.handler';
 import { createEffortHeatMap } from '../Utils/effortHeatMap';
+import { canHover } from '../Utils/canHover';
 import { hasEffortFeedback, isMobileBase } from '../Utils/robotCapabilities';
 import { LOAD_NOISE } from '../Utils/servoNoise';
 import { ControlModeHandler } from '../Services/ros/handlers/ControlMode.handler';
@@ -139,7 +141,7 @@ const SwitchRow: React.FC<{
     value: boolean;
     onChange: (value: boolean) => void;
 }> = ({ label, tooltip, value, onChange }) => (
-    <Tooltip title={tooltip} placement="left">
+    <Tooltip title={canHover ? tooltip : undefined} placement="left">
         <div style={SWITCH_ROW}>
             <span style={{ color: UI_TEXT_SECONDARY_MUTED }}>{label}</span>
             <StreamSwitch value={value} onChange={onChange} />
@@ -212,6 +214,21 @@ const CollapsibleOverlay: React.FC<{
         </div>
     );
 };
+
+const ViewSettings: React.FC<{
+    isMobile: boolean;
+    boxRef: React.Ref<HTMLDivElement>;
+    children: React.ReactNode;
+}> = ({ isMobile, boxRef, children }) => (isMobile ? <ViewSettingsButton>{children}</ViewSettingsButton> : (
+    <CollapsibleOverlay
+        title="VIEW SETTINGS"
+        style={{ left: 'auto', right: OVERLAY_MARGIN_PX, width: SETTINGS_BOX_WIDTH }}
+        gap={6}
+        boxRef={boxRef}
+    >
+        {children}
+    </CollapsibleOverlay>
+));
 
 const BADGE_ROW: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, whiteSpace: 'nowrap' };
 
@@ -894,11 +911,13 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
             {debugMode && <JointEffortDebug isConnected={isConnected} />}
 
             {/* Controls hint — bottom-left */}
-            <CollapsibleOverlay title="CONTROLS (HELP)" style={{ userSelect: 'none' }}>
-                <div style={{ color: UI_TEXT_SECONDARY_MUTED, fontSize: 10, lineHeight: 1.6 }}>
-                    {MOUSE_HINTS.map(hint => <div key={hint}>• {hint}</div>)}
-                </div>
-            </CollapsibleOverlay>
+            {!isMobile && (
+                <CollapsibleOverlay title="CONTROLS (HELP)" style={{ userSelect: 'none' }}>
+                    <div style={{ color: UI_TEXT_SECONDARY_MUTED, fontSize: 10, lineHeight: 1.6 }}>
+                        {MOUSE_HINTS.map(hint => <div key={hint}>• {hint}</div>)}
+                    </div>
+                </CollapsibleOverlay>
+            )}
 
             {/* Hovered joint / followed part badge — bottom-center */}
             {hoveredPartName && hoveredJoint ? (
@@ -916,12 +935,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
             )}
 
             {/* Settings — bottom-right, under the view cube */}
-            <CollapsibleOverlay
-                title="VIEW SETTINGS"
-                style={{ left: 'auto', right: OVERLAY_MARGIN_PX, width: SETTINGS_BOX_WIDTH }}
-                gap={6}
-                boxRef={settingsRef}
-            >
+            <ViewSettings isMobile={isMobile} boxRef={settingsRef}>
                 {/* Part selector & transparency of unselected parts */}
                 {availableParts.length > 0 && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -1009,7 +1023,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                         RESET CAMERA
                     </button>
                 </div>
-            </CollapsibleOverlay>
+            </ViewSettings>
         </div>
     );
 };

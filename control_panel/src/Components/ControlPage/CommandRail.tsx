@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 import { Dropdown, Popover, Tooltip } from 'antd';
 import type { MenuProps } from 'antd';
 import { EllipsisOutlined } from '@ant-design/icons';
+import { canHover } from '../../Utils/canHover.ts';
 import { splitRailOverflow } from './railOverflow.ts';
 
 export const COMMAND_RAIL_WIDTH = 74;
@@ -32,8 +33,6 @@ export interface RailGroup {
     items: RailItem[];
     pinEnd?: boolean;
 }
-
-const canHover = typeof window !== 'undefined' && window.matchMedia?.('(hover: hover)').matches !== false;
 
 const HORIZONTAL_SLOT_PX = 56;
 /** Four 60 px buttons and their gaps: the popover opens leftwards from MORE and must fit on a phone. */
