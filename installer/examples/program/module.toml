@@ -1,0 +1,12 @@
+summary = "A ghost of the robot that waves in the 3D view."
+
+# A program that starts and stops with the robot. %m is this folder, %i the running robot.
+[units."program@"]
+type = "service"
+description = "Example Program"
+exec = ["python", "-u", "%m/program.py"]
+requires = ["core.zenohd@%i"]
+after = ["core.zenohd@%i"]
+restart = "on-failure"
+restart_sec = 2
+wanted_by = ["core.addons@%i"]

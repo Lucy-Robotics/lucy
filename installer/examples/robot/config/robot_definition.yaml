@@ -1,0 +1,49 @@
+# The motors of the robot. Every joint of description/urdf/robot.urdf.xacro that moves has one here.
+version: 1
+robot_name: example_robot
+generated_files:
+  ros2_control_xacro: example_robot_ros2_control.xacro
+
+controller_manager:
+  update_rate: 100
+
+firmware:
+  source_dir: backends/hardware
+  build_dir: build/firmware
+
+boards:
+  linux_servos:
+    serial_id: ''
+    board_class: bus_servo_only
+    slave_address: 1
+    internal_servo_slots: 2
+    firmware_target: lucy_so_arm
+    compile_definition: USE_SO_ARM
+    topic_actuators: actuators/example_robot
+    topic_sensors: sensors/example_robot
+    controller:
+      name: example_robot_controller
+      type: joint_trajectory_controller/JointTrajectoryController
+
+actuators:
+  - id: shoulder
+    urdf_joint: shoulder
+    board: linux_servos
+    virtual_pin: 0
+    physical_pin: 1
+    servo_type: '180'
+    direction: 1
+    scale: 1
+    enabled: true
+  - id: elbow
+    urdf_joint: elbow
+    board: linux_servos
+    virtual_pin: 1
+    physical_pin: 2
+    servo_type: '180'
+    direction: 1
+    scale: 1
+    enabled: true
+
+sensors: []
+cameras: []

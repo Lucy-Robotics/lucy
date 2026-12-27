@@ -82,6 +82,7 @@ jobs:
               - *shared
               - control_panel/**
               - modules/addons/*/panel/**
+              - installer/examples/**
             firmware:
               - *shared
               - .github/workflows/firmware-host.yml

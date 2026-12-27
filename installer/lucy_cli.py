@@ -6,6 +6,7 @@
     lucy add <module>       pick modules, install and build them, then load them in a running Lucy
                             (add --plain to install/update/add/remove for plain line-by-line output)
     lucy remove <module>    unpick modules, remove what nothing needs any more, also from a running Lucy
+    lucy new <kind> <name>  write a robot, an addon or a program of your own, from an example
     lucy install            install and build this clone's selection (also repairs it)
     lucy update             git pull, then lucy install
     lucy build              rebuild what changed (install.py build-only)
@@ -28,6 +29,7 @@ from pathlib import Path
 ROOT = next(p for p in Path(__file__).resolve().parents if (p / "pixi.toml").is_file())  # repo root
 import local_environment  # noqa: E402
 import module_selection  # noqa: E402
+import new_module  # noqa: E402
 
 INSTALL_ENV = {"LUCY_PIXI_AUTO_UPGRADE": "1"}
 
@@ -152,6 +154,16 @@ def list_modules(kind: str = "all") -> int:
     return 0
 
 
+def new(kind: str, name: str) -> int:
+    known = module_selection.module_ids(module_selection.catalog(ROOT))
+    folder = new_module.create(kind, name, ROOT / "modules", known)
+    env = module_selection.current_environment(ROOT)
+    rc = run(["pixi", "run", "-e", env, "python", "installer/gen_modules.py"])
+    if rc == 0:
+        print(f"Created {folder}\nInstall it: lucy add {name}")
+    return rc
+
+
 def doctor() -> int:
     env = module_selection.current_environment(ROOT)
     return run(["pixi", "run", "-e", env, "doctor"])
@@ -179,6 +191,7 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict]:
     for name, text in (("install", "install and build this clone's selection"), ("update", "git pull, then install"),
                        ("build", "rebuild what changed")):
         sub.add_parser(name, help=text).add_argument("--plain", action="store_true", help=plain_help)
+    new_module.add_arguments(sub.add_parser("new", help="write a robot, an addon or a program of your own"))
     kinds = [*module_types(), "all"]
 
     def kind(value: str) -> str:
@@ -208,6 +221,8 @@ def complete(words: list[str]) -> list[str]:
         return [m for m in module_selection.module_ids(cat) if m not in installed and m not in words]
     if words[0] == "remove":
         return [m for m in module_selection.picked(ROOT, cat) if m != "core" and m not in words]
+    if words[0] == "new" and len(words) == 1:
+        return list(new_module.FOLDERS)
     if words[0] == "list" and len(words) == 1:
         return [*module_types(), "all"]
     return []
@@ -237,6 +252,8 @@ def command(args: argparse.Namespace) -> int:
         return change_modules(args.modules, [], args.plain)
     if args.command == "remove":
         return change_modules([], args.modules, args.plain)
+    if args.command == "new":
+        return new(args.kind, args.name)
     if args.command == "install":
         return install_py(*plain_flag(args.plain))
     if args.command == "update":

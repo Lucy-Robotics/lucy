@@ -23,6 +23,9 @@ python3 install.py --skip-build
 - `completions`: bash and zsh Tab completion of `lucy`, copied to the user completion folders by `install.py`
 - `modules.json`, `default_modules.json`: module catalog and its defaults
 - `gen_modules.py`: generates `modules.json` and the pixi features and environments from the `module.toml` files
+- `module_manifest.py`: what a `module.toml` may hold
+- `new_module.py`, `examples`: `lucy new` and the modules it copies, in a clone and in an installed Lucy
+- `prebuilt`: the conda package of an installed Lucy and its commands (`lucy_start`, `lucy_new`, `lucy_dev`)
 - `colcon_prune_stale.py`, `pixi_colcon_build.py`: colcon build helpers
 - `tasks.py`: the install task graph; `lanes.py`: the `log` and `run_command` of each task running in parallel; `captured_command.py`: a command run with its output captured; `progress.py`: the live display; `terminal_text.py`: text widths and ANSI
 - `tests`: pytest unit tests, one file per script
