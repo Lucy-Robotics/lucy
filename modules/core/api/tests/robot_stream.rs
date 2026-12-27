@@ -145,3 +145,14 @@ async fn a_malformed_target_is_ignored_and_the_stream_stays_open() {
     socket.send(target(1)).await.unwrap();
     assert_eq!(next_frame(&mut socket).await.seq, 1);
 }
+
+#[tokio::test]
+async fn the_stream_tells_when_there_is_a_description_and_each_time_it_changes() {
+    let link = lucy_api::loopback::loopback();
+    link.description.send_replace("<robot/>".into());
+    let url = spawn_api_on(link.clone()).await;
+    let (mut socket, _) = connect(&url).await;
+    assert_eq!(next_text(&mut socket).await["description"], "changed");
+    link.description.send_replace("<robot name=\"b\"/>".into());
+    assert_eq!(next_text(&mut socket).await["description"], "changed");
+}

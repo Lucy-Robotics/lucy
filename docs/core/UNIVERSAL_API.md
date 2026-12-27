@@ -14,7 +14,9 @@ There are no accounts yet: any client may take control ([wp/603](https://project
 | `WS /ros` | The roslib JSON protocol on the declared routes: topics, `call_service`, `send_action_goal`, `cancel_action_goal`; `?client_id=` names the client |
 | `GET /routes` | The routes the installed modules expose (see Module routes) |
 | `GET /robot/joints` | Joint names, in the order of every frame |
+| `GET /robot/description` | The URDF, gzip; `404` until robot_state_publisher sends it. `/robot/stream` announces each new one with `{"description": "changed"}` |
 | `GET /robot/mesh?path=...&quality=...` | A URDF mesh as raw bytes from `/mesh/get`; `x-lucy-mesh-encoding` is `glb`, `zlib` or `utf8` |
+| `POST /robot/meshes` | `{"paths": [...], "quality": "..."}`: these meshes in one gzip stream, each as `tag u8` (1 glb, 2 zlib, 3 utf8, 0 missing), `length u32`, bytes |
 | `WS /robot/stream` | Binary joint targets up, joint states down. Only the latest target counts. |
 
 ## Module routes

@@ -79,6 +79,8 @@ const bridge = RosService.getInstance();
 bridge.ros = fakeRos;
 (bridge as unknown as { setConnectionStatus(status: string): void }).setConnectionStatus('connected');
 
+const { RobotDescriptionHandler } = await import('../src/Services/ros/handlers/RobotDescription.handler.ts');
+const description = RobotDescriptionHandler.getInstance() as unknown as { setUrdf: (urdf: string) => void };
 const { MemoryRouter } = await import('react-router-dom');
 const { PaginatedCategoriesProvider } = await import('../src/contexts/PaginatedCategoriesContext.tsx');
 const { ActiveHardwareRosProvider } = await import('../src/contexts/ActiveHardwareRosContext.tsx');
@@ -93,7 +95,7 @@ const page = await render(React.createElement(MemoryRouter, null, React.createEl
             React.createElement(SettingsModal, { visible: true, onClose: () => {} }))))));
 
 const describe = (realHardware: boolean) => act(async () => {
-    fakeRos.emit('/robot_description', { data: urdf(realHardware) });
+    description.setUrdf(urdf(realHardware));
 });
 const rotationDegrees = () => {
     const input = document.querySelector('.joint-control-card .ant-input-number-input') as HTMLInputElement | null;

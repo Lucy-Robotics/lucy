@@ -66,8 +66,6 @@ export const ROBOT_URDF = `<?xml version="1.0"?>
   </joint>
 </robot>`;
 
-/** rcl_interfaces/msg/ParameterType.PARAMETER_STRING */
-const PARAMETER_STRING = 4;
 
 /** Service answers of a running emulated robot, by service name. */
 export const ROS_SERVICES: Record<string, unknown> = {
@@ -77,7 +75,6 @@ export const ROS_SERVICES: Record<string, unknown> = {
     '/lucy/hardware_identity': {
         state: 'match', adapter_serial: 'emulated', matched_config: 'active', config_active: true, control_allowed: true, message: '',
     },
-    '/robot_state_publisher/get_parameters': { values: [{ type: PARAMETER_STRING, string_value: ROBOT_URDF }] },
     '/rosapi/topics_for_type': { topics: [] },
 };
 
@@ -87,7 +84,6 @@ export const ROS_TOPICS: Record<string, unknown> = {
         data: JSON.stringify({ robot: 'inmoov_urdf', status: 'running', ready: true, index: 8, total: 8, label: 'Ready', backend: 'emulator', backends: ['emulator', 'gazebo'] }),
     },
     '/lucy/client_count': { data: 1 },
-    '/robot_description': { data: ROBOT_URDF },
     '/joint_states': {
         header: { stamp: { sec: 0, nanosec: 0 }, frame_id: '' }, name: ['neck_joint'], position: [0], velocity: [], effort: [],
     },
