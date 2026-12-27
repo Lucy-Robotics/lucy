@@ -598,6 +598,27 @@ jobs:
     secrets:
       OPENPROJECT_TOKEN: ${{ secrets.OPENPROJECT_TOKEN }}
 
+  coderabbit:
+    name: Ask CodeRabbit for a review
+    needs: ci-ok
+    if: >-
+      !cancelled() && github.event_name == 'pull_request' && needs.ci-ok.result == 'success'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      # Once per pull request, the free plan has few reviews. Comment the same line to get another one.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          COMMENTS: repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments
+          ASK: "@coderabbitai review"
+        run: |
+          asked=$(gh api --paginate "$COMMENTS" --jq '.[].body' | grep -cxF "$ASK" || true)
+          [ "$asked" -gt 0 ] || gh api "$COMMENTS" -f body="$ASK"
+
   ci-fix:
     name: CI fix
     needs: ci-ok
