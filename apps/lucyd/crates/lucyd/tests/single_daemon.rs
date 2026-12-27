@@ -69,17 +69,9 @@ async fn a_daemon_refuses_a_locked_workspace_and_leaves_its_files_alone() {
 
     let stderr = workspace.file("stderr.txt");
     let mut daemon = Daemon::spawn_with_stderr(&workspace, File::create(&stderr).unwrap());
-    let deadline = Instant::now() + PATIENCE;
-    let status = loop {
-        if let Some(status) = daemon.exit_status() {
-            break status;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "lucyd started on a locked workspace"
-        );
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    };
+    let status = daemon
+        .wait_exit("lucyd started on a locked workspace")
+        .await;
 
     assert!(!status.success());
     let message = fs::read_to_string(&stderr).unwrap();

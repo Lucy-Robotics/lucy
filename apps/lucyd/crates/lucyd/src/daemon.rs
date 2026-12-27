@@ -63,7 +63,7 @@ pub async fn run(
         public_listener = Some(listener);
     }
 
-    let (handle, mut engine_task) = engine::spawn(registry);
+    let (handle, mut engine_task) = engine::spawn(registry)?;
     let (stop, stopped) = watch::channel(false);
     let mut servers = vec![tokio::spawn(server::serve(
         TcpTransport::new(listener),

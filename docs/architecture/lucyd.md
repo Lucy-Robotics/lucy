@@ -249,6 +249,11 @@ and a second one refuses to start, even when the first no longer answers. The sy
 lock when lucyd dies, so the file stays there and never needs to be deleted. On a disk without file
 locks, lucyd logs a warning and starts without this protection.
 
+lucyd records the running instances in `.lucy/run/instances.json`, which it reads after a crash. When
+that file is not valid, lucyd renames it to `instances.json.invalid` (replacing an older one), logs an
+error and relaunches nothing: units of the previous lucyd may still be running. When it cannot read or
+rename the file, it refuses to start. When it cannot write it, it logs the first failure of a series.
+
 ### WebSocket listener
 
 - Address: `127.0.0.1:7421` by default, changed by `lucyd run --ws-listen` or `LUCYD_WS_LISTEN`;
