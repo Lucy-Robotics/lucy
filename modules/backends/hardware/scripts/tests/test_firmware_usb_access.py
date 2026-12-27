@@ -147,7 +147,7 @@ def test_nothing_plugged_is_not_blocked(monkeypatch):
     assert usb.blocked_nodes() == []
 
 
-@pytest.mark.parametrize("clone, command", [(True, "$ pixi run setup-udev"), (False, "$ ./lucy allow-usb")])
+@pytest.mark.parametrize("clone, command", [(True, "$ pixi run setup-udev"), (False, "$ lucy allow-usb")])
 def test_a_blocked_robot_gets_the_command_of_its_install(monkeypatch, tmp_path, capsys, clone, command):
     if clone:
         (tmp_path / "pixi.toml").touch()
