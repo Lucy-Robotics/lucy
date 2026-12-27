@@ -1,5 +1,5 @@
-use std::collections::{BTreeMap, HashSet};
-use std::ops::RangeInclusive;
+use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use lucyd_proto::DaemonPhase;
 
@@ -9,16 +9,13 @@ use super::{Engine, InstanceEntry};
 use crate::graph::{closure, start_order};
 use crate::name::{StartRequest, UnitName};
 use crate::plan::{restart_set, stop_set};
+use crate::port_claim::{PortClaim, PORT_RANGE};
 use crate::unit::UnitDef;
-
-/// Dedicated range for per-instance TCP ports allocated by lucyd (`%p`).
-/// The real bind happens in the unit's process; `ready` stays the source of truth.
-const PORT_RANGE: RangeInclusive<u16> = 21000..=21999;
 
 /// What `record_instance` will record once every check passed.
 struct InstancePlan {
     exclusive: Vec<String>,
-    port_of: BTreeMap<String, u16>,
+    port_of: BTreeMap<String, Arc<PortClaim>>,
 }
 
 pub(super) const ZENOH_CLIENT: &str = "zenoh_client.json";
@@ -97,8 +94,9 @@ impl Engine {
         let args = entry.as_ref().map(|entry| entry.args.clone());
         self.registry.set_instance_args(instance, args);
         if let Some(entry) = entry {
-            for (unit_key, port) in &entry.port_of {
-                self.registry.set_instance_port(unit_key, Some(*port));
+            for (unit_key, claim) in &entry.port_of {
+                self.registry
+                    .set_instance_port(unit_key, Some(claim.port()));
             }
             self.instances.insert(instance.to_string(), entry);
         }
@@ -168,26 +166,16 @@ impl Engine {
                 }
             }
         }
-        // One port set per declaring unit; recorded ports are reused on relaunch.
+        // One port per declaring unit, kept until the whole instance is stopped.
         let mut port_of = recorded.port_of.clone();
-        // Ports of the other instances, plus the ones handed out in this loop, so two
-        // units of one instance never share a port (even from a stale snapshot).
-        let mut reserved: HashSet<u16> = self
-            .instances
-            .iter()
-            .filter(|(other, _)| other.as_str() != instance)
-            .flat_map(|(_, entry)| entry.ports())
-            .collect();
         for (unit_key, resources) in &gathered {
-            let count = resources.tcp_ports as usize;
-            if count == 0 {
+            if resources.tcp_ports == 0 || port_of.contains_key(unit_key) {
                 continue;
             }
-            let preferred = recorded.port_of.get(unit_key).copied();
-            let ports =
-                self.allocate_ports(instance, count, preferred, &reserved, &recorded.ports())?;
-            port_of.insert(unit_key.clone(), ports[0]);
-            reserved.extend(ports.iter().copied());
+            let claim = PortClaim::first_free().ok_or_else(|| {
+                format!("no free tcp port in {PORT_RANGE:?} for instance `{instance}`")
+            })?;
+            port_of.insert(unit_key.clone(), Arc::new(claim));
         }
         Ok(InstancePlan { exclusive, port_of })
     }
@@ -198,7 +186,7 @@ impl Engine {
             .get(instance)?
             .port_of
             .iter()
-            .find_map(|(unit, port)| unit.ends_with(&router).then_some(*port))
+            .find_map(|(unit, claim)| unit.ends_with(&router).then_some(claim.port()))
     }
 
     /// When the instance runs a zenoh router (`*.zenohd@<instance>`), write the
@@ -243,45 +231,6 @@ impl Engine {
         }
     }
 
-    /// Allocates `count` tcp ports for one unit of the instance, preferring the
-    /// recorded one. The bind check is best effort: the unit's own bind (and its
-    /// `ready`) is the source of truth.
-    fn allocate_ports(
-        &self,
-        instance: &str,
-        count: usize,
-        preferred: Option<u16>,
-        taken: &HashSet<u16>,
-        recorded: &[u16],
-    ) -> Result<Vec<u16>, String> {
-        if count == 0 {
-            return Ok(Vec::new());
-        }
-        let mut ports: Vec<u16> = Vec::new();
-        // The recorded port is trusted (it was ours; on relaunch the leftover
-        // process was just reaped). Fresh ports are probed before being handed out.
-        if let Some(port) = preferred {
-            if PORT_RANGE.contains(&port) && !taken.contains(&port) {
-                ports.push(port);
-            }
-        }
-        for port in PORT_RANGE {
-            if ports.len() == count {
-                break;
-            }
-            let used = taken.contains(&port) || recorded.contains(&port) || ports.contains(&port);
-            if !used && port_free(port) {
-                ports.push(port);
-            }
-        }
-        if ports.len() < count {
-            return Err(format!(
-                "no free tcp port in {PORT_RANGE:?} for instance `{instance}`"
-            ));
-        }
-        Ok(ports)
-    }
-
     /// Frees the instance entry once every unit `@<instance>` is down.
     pub(super) fn release_instances(&mut self) {
         let busy: Vec<String> = self
@@ -311,12 +260,9 @@ impl Engine {
                 instance: instance.clone(),
                 args: entry.args.clone(),
                 ports: entry
-                    .port_of
-                    .iter()
-                    .map(|(unit, port)| InstancePort {
-                        unit: unit.clone(),
-                        port: *port,
-                    })
+                    .ports()
+                    .into_iter()
+                    .map(|(unit, port)| InstancePort { unit, port })
                     .collect(),
             })
             .collect();
@@ -357,7 +303,7 @@ impl Engine {
                     instance: instance.clone(),
                     args: entry.args.clone(),
                     arg: None,
-                    port_of: entry.port_of.clone(),
+                    port_of: entry.ports(),
                     exclusive: entry.exclusive.clone(),
                     boot_id: snapshot::boot_id(),
                     relaunch,
@@ -398,7 +344,13 @@ impl Engine {
             }
             let recorded = InstanceEntry {
                 args: entry.args.clone(),
-                port_of: entry.port_of.clone(),
+                port_of: entry
+                    .port_of
+                    .iter()
+                    .filter_map(|(unit, port)| {
+                        Some((unit.clone(), Arc::new(PortClaim::recorded(*port)?)))
+                    })
+                    .collect(),
                 exclusive: entry.exclusive.clone(),
                 no_relaunch: false,
             };
@@ -485,8 +437,4 @@ impl Engine {
             _ => Ok(()),
         }
     }
-}
-
-fn port_free(port: u16) -> bool {
-    std::net::TcpListener::bind(("127.0.0.1", port)).is_ok()
 }

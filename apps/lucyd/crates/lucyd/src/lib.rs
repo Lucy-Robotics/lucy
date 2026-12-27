@@ -9,6 +9,7 @@ pub mod logs;
 pub mod manifest;
 pub mod name;
 pub mod plan;
+mod port_claim;
 pub mod probe;
 pub mod process;
 pub mod registry;

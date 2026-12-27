@@ -1078,3 +1078,41 @@ async fn a_port_recorded_twice_in_a_snapshot_is_given_to_one_unit_only() {
     assert_ne!(a, b, "units of one instance must not share a port");
     daemon.shutdown().await;
 }
+
+#[tokio::test]
+async fn two_lucyd_of_one_machine_never_give_the_same_port() {
+    let _guard = PORT_LOCK.lock().await;
+    let (here, there) = (silent_port_workspace(), silent_port_workspace());
+    let (first, second) = (Daemon::start(&here).await, Daemon::start(&there).await);
+    first.send(support::start("demo.b@x")).await.unwrap();
+    second.send(support::start("demo.b@x")).await.unwrap();
+    assert_ne!(
+        port_of(&first, "demo.b@x").await,
+        port_of(&second, "demo.b@x").await,
+        "a port is taken before its unit listens on it"
+    );
+    first.shutdown().await;
+    second.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_recorded_port_that_another_lucyd_took_is_replaced() {
+    let _guard = PORT_LOCK.lock().await;
+    let (here, there) = (silent_port_workspace(), silent_port_workspace());
+    let first = Daemon::start(&here).await;
+    first.send(support::start("demo.b@x")).await.unwrap();
+    let taken = port_of(&first, "demo.b@x").await;
+
+    let runtime = lucyd_proto::address::runtime_dir(there.path());
+    std::fs::create_dir_all(&runtime).unwrap();
+    let snapshot = serde_json::json!([{
+        "instance": "x",
+        "port_of": { "demo.b@x": taken },
+        "units": [{ "name": "demo.b@x" }]
+    }]);
+    std::fs::write(runtime.join("instances.json"), snapshot.to_string()).unwrap();
+    let second = Daemon::start(&there).await;
+    assert_ne!(port_of(&second, "demo.b@x").await, taken);
+    first.shutdown().await;
+    second.shutdown().await;
+}
