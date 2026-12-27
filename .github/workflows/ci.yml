@@ -583,3 +583,17 @@ jobs:
               *) exit 1 ;;
             esac
           done
+
+  openproject:
+    name: OpenProject sync
+    needs: ci-ok
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.ci-ok.result == 'success' }}
+    permissions:
+      checks: read
+      contents: read
+      pull-requests: read
+    uses: Lucy-Robotics/.github/.github/workflows/openproject-sync.yaml@master
+    with:
+      required_check: ci-ok
+    secrets:
+      OPENPROJECT_TOKEN: ${{ secrets.OPENPROJECT_TOKEN }}
