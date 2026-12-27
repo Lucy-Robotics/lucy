@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
+use axum::routing::any;
 use tower::ServiceExt;
 
 const INDEX: &str = "<div id=root></div>";
@@ -18,8 +19,8 @@ fn built_panel(test: &str) -> PathBuf {
 
 async fn get(test: &str, path: &str) -> (StatusCode, String) {
     let panel = built_panel(test);
-    let api = lucy_api::router(lucy_api::loopback::loopback());
-    let app: Router = lucy_api::panel::router(&panel, panel.join("run"), api);
+    let own_api = Router::new().route("/health", any(async || "ok"));
+    let app = lucy_api::panel::router(&panel, panel.join("run"), own_api);
     let request = Request::get(path).body(Body::empty()).unwrap();
     let response = app.oneshot(request).await.unwrap();
     let status = response.status();
@@ -62,7 +63,7 @@ async fn the_api_of_a_robot_is_unavailable_without_a_robot() {
 async fn an_updated_panel_replaces_the_one_the_browser_kept() {
     let panel = built_panel("update");
     let request = Request::get("/").body(Body::empty()).unwrap();
-    let response = lucy_api::panel::router(&panel, panel.join("run"))
+    let response = lucy_api::panel::router(&panel, panel.join("run"), Router::new())
         .oneshot(request)
         .await
         .unwrap();
@@ -81,12 +82,11 @@ async fn a_panel_file_is_compressed_for_a_browser_that_accepts_it() {
     let panel = built_panel("gzip");
     let script = "start();".repeat(1000);
     fs::write(panel.join("assets/app.js"), &script).unwrap();
-    let api = lucy_api::router(lucy_api::loopback::loopback());
     let request = Request::get("/assets/app.js")
         .header("accept-encoding", "gzip")
         .body(Body::empty())
         .unwrap();
-    let response = lucy_api::panel::router(&panel, panel.join("run"), api)
+    let response = lucy_api::panel::router(&panel, panel.join("run"), Router::new())
         .oneshot(request)
         .await
         .unwrap();
