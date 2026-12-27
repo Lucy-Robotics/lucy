@@ -50,17 +50,12 @@ jobs:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           GH_TOKEN: ""
-          SCHEMA: >-
-            {"type":"object","additionalProperties":false,"required":["remarks"],"properties":{"remarks":{"type":"array",
-            "items":{"type":"object","additionalProperties":false,"required":["kind","path","line","text"],"properties":{
-            "kind":{"enum":["bug","duplication","architecture","comment"]},
-            "path":{"type":"string"},"line":{"type":"integer"},"text":{"type":"string"}}}}}}
         run: |
           git fetch -q origin "$GITHUB_SHA"
-          git show FETCH_HEAD:.github/scripts/run_claude.sh > "$RUNNER_TEMP/run_claude.sh"
-          bash "$RUNNER_TEMP/run_claude.sh" \
-            "The change is \`git diff origin/$BASE_REF...HEAD\`."$'\n\n'"$(git show FETCH_HEAD:.github/claude-review-prompt.md)" \
-            --effort xhigh --allowedTools "Read,Glob,Grep,Bash"
+          for file in scripts/run_claude.sh scripts/review_change.sh claude-review-prompt.md; do
+            git show "FETCH_HEAD:.github/$file" > "$RUNNER_TEMP/${file#scripts/}"
+          done
+          bash "$RUNNER_TEMP/review_change.sh" "origin/$BASE_REF" "$RUNNER_TEMP/claude-review-prompt.md"
 
   post:
     name: Post the remarks

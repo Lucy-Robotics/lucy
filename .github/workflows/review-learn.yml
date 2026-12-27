@@ -1,0 +1,246 @@
+name: Review learning
+
+# Once a day at most, on a push to dev: an agent looks at what the Claude reviews missed, and rewrites their prompt.
+# The new prompt becomes a pull request only if it beats the old one on past pull requests.
+
+on:
+  push:
+    branches:
+      - dev
+
+permissions:
+  contents: read
+
+concurrency:
+  group: review-learn
+
+env:
+  BRANCH_PREFIX: bot/review-prompt-
+
+jobs:
+  cases:
+    name: Is there something new to learn
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      new: ${{ steps.wanted.outputs.new }}
+      hash: ${{ steps.cases.outputs.hash }}
+      day: ${{ steps.cases.outputs.day }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - id: cases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 .github/scripts/review_cases.py > cases.json
+          echo "hash=$(sha256sum cases.json | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - name: Marker of a try today, or on the same cases
+        id: tried
+        uses: actions/cache/restore@v4
+        with:
+          path: .review-learn
+          key: review-learn-cases-${{ steps.cases.outputs.hash }}
+          restore-keys: review-learn-day-${{ steps.cases.outputs.day }}
+          lookup-only: true
+      - id: wanted
+        if: steps.tried.outputs.cache-matched-key == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          waiting=$(gh pr list --state open --limit 200 --json headRefName \
+            --jq "any(.[]; .headRefName | startswith(\"$BRANCH_PREFIX\"))")
+          if [ "$waiting" = false ] && [ "$(jq length cases.json)" -gt 0 ]; then echo new=true >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/upload-artifact@v4
+        if: steps.wanted.outputs.new
+        with:
+          name: cases
+          path: cases.json
+
+  learn:
+    name: Rewrite the prompt
+    needs: cases
+    if: needs.cases.outputs.new
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      cases: ${{ steps.prompt.outputs.cases }}
+      indexes: ${{ steps.prompt.outputs.indexes }}
+      report: ${{ steps.prompt.outputs.report }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: cases
+      - name: Learn with Claude
+        id: claude
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          SCHEMA: >-
+            {"type":"object","additionalProperties":false,"required":["prompt","cases","report"],"properties":{
+            "prompt":{"type":"string"},"report":{"type":"string"},"cases":{"type":"array","items":{"type":"object",
+            "additionalProperties":false,"required":["number","commit","problems"],"properties":{
+            "number":{"type":"integer"},"commit":{"type":"string"},"problems":{"type":"array","items":{"type":"string"}}}}}}}
+        run: |
+          jq -r '.[] | .head, .claude_reviews[].commit, .remarks[].commit' cases.json | sort -u | xargs git fetch -q origin
+          bash .github/scripts/run_claude.sh "$(cat .github/review-learn-prompt.md)" --effort xhigh --allowedTools "Read,Glob,Grep,Bash"
+      - name: Keep a new prompt that stays short
+        id: prompt
+        env:
+          RESULT: ${{ steps.claude.outputs.result }}
+        run: |
+          jq -r '.report' <<< "$RESULT" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '.prompt' <<< "$RESULT" > new.md
+          if [ "$(jq '.cases | length' <<< "$RESULT")" -eq 0 ] || ! grep -q . new.md; then echo "nothing to learn"; exit 0; fi
+          [ "$(wc -l < new.md)" -le 40 ] || { echo "::error::the new prompt has more than 40 lines"; exit 1; }
+          cp .github/claude-review-prompt.md old.md
+          {
+            echo "cases=$(jq -c '.cases[:3]' <<< "$RESULT")"
+            echo "indexes=$(jq -c '.cases[:3] | keys' <<< "$RESULT")"
+            printf 'report<<END\n%s\nEND\n' "$(jq -r '.report' <<< "$RESULT")"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.prompt.outputs.cases
+        with:
+          name: prompts
+          path: |
+            old.md
+            new.md
+      - run: touch .review-learn
+      - uses: actions/cache/save@v4
+        with:
+          path: .review-learn
+          key: review-learn-day-${{ needs.cases.outputs.day }}
+      - uses: actions/cache/save@v4
+        with:
+          path: .review-learn
+          key: review-learn-cases-${{ needs.cases.outputs.hash }}
+
+  trial:
+    name: ${{ matrix.prompt }} prompt, case ${{ matrix.case }}, try ${{ matrix.try }}
+    needs: learn
+    if: needs.learn.outputs.cases
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      max-parallel: 4
+      matrix:
+        prompt: [old, new]
+        case: ${{ fromJSON(needs.learn.outputs.indexes) }}
+        try: [1, 2]
+    env:
+      CASE: ${{ toJSON(fromJSON(needs.learn.outputs.cases)[matrix.case]) }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: prompts
+          path: ${{ runner.temp }}
+      - name: Go back to the commit, before anybody knew the problem
+        id: past
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp -r .github/scripts "$RUNNER_TEMP/scripts"
+          commit=$(jq -r .commit <<< "$CASE")
+          git fetch -q origin "$commit"
+          echo "base=$(git merge-base origin/dev "$commit")" >> "$GITHUB_OUTPUT"
+          git checkout -q --detach "$commit"
+          git remote remove origin
+          git tag -l | xargs -r git tag -d > /dev/null
+          git branch --format='%(refname:short)' | grep -v '^(' | xargs -r git branch -qD
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$(jq .number <<< "$CASE")" \
+            --jq '{title, description: .body, remarks: []}' > pull-request.json
+      - id: claude
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          BASE: ${{ steps.past.outputs.base }}
+          PROMPT: ${{ runner.temp }}/${{ matrix.prompt }}.md
+        run: bash "$RUNNER_TEMP/scripts/review_change.sh" "$BASE" "$PROMPT"
+      - env:
+          RESULT: ${{ steps.claude.outputs.result }}
+          NAME: ${{ matrix.prompt }}-${{ matrix.case }}-${{ matrix.try }}
+        run: printf '%s' "$RESULT" > "$RUNNER_TEMP/$NAME.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trial-${{ matrix.prompt }}-${{ matrix.case }}-${{ matrix.try }}
+          path: ${{ runner.temp }}/${{ matrix.prompt }}-${{ matrix.case }}-${{ matrix.try }}.json
+
+  judge:
+    name: Compare the two prompts
+    needs: [learn, trial]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      better: ${{ steps.verdict.outputs.better }}
+      table: ${{ steps.verdict.outputs.table }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: trial-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/trials
+      - name: Judge with Claude, which does not know the prompt behind a review
+        id: claude
+        env:
+          CASES: ${{ needs.learn.outputs.cases }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          SCHEMA: >-
+            {"type":"object","additionalProperties":false,"required":["reviews"],"properties":{"reviews":{"type":"array",
+            "items":{"type":"object","additionalProperties":false,"required":["id","found","others","false_alarms"],"properties":{
+            "id":{"type":"string"},"found":{"type":"integer"},"others":{"type":"integer"},"false_alarms":{"type":"integer"}}}}}}
+        run: |
+          printf '%s' "$CASES" > "$RUNNER_TEMP/tried.json"
+          jq -r '.[].commit' "$RUNNER_TEMP/tried.json" | sort -u | xargs git fetch -q origin
+          python3 .github/scripts/review_verdict.py sheet "$RUNNER_TEMP/trials" "$RUNNER_TEMP/tried.json" > sheet.json
+          bash .github/scripts/run_claude.sh "$(cat .github/review-judge-prompt.md)" --effort high --allowedTools "Read,Glob,Grep,Bash"
+      - id: verdict
+        env:
+          RESULT: ${{ steps.claude.outputs.result }}
+        run: python3 .github/scripts/review_verdict.py decide "$RUNNER_TEMP/trials" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  propose:
+    name: Open the pull request
+    needs: [learn, judge]
+    if: needs.judge.outputs.better == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ssh-key: ${{ secrets.CI_FIX_DEPLOY_KEY }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: prompts
+          path: ${{ runner.temp }}
+      - env:
+          BRANCH: ${{ env.BRANCH_PREFIX }}${{ github.run_id }}
+          SUBJECT: "evol(ci): teach the Claude review what it missed"
+          REPORT: ${{ needs.learn.outputs.report }}
+          TABLE: ${{ needs.judge.outputs.table }}
+          # CI and CodeRabbit ignore a pull request opened with the workflow's own token.
+          GH_TOKEN: ${{ secrets.PULL_REQUEST_TOKEN }}
+          OPENPROJECT_TOKEN: ${{ secrets.OPENPROJECT_TOKEN }}
+        run: |
+          cp "$RUNNER_TEMP/new.md" .github/claude-review-prompt.md
+          git config user.name lucy-ci-fix
+          git config user.email lucy-ci-fix@lucy-robotics.com
+          git commit -q -s -am "$SUBJECT"
+          git push -q origin "HEAD:refs/heads/$BRANCH"
+          ticket=$(python3 .github/scripts/ci_fix_ticket.py "$SUBJECT" "$REPORT")
+          gh pr create --base dev --head "$BRANCH" --title "$SUBJECT" --body "- $ticket"$'\n\n'"$REPORT"$'\n\n'"$TABLE"
