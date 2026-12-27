@@ -29,7 +29,7 @@ setuptools = ">=70,<80"
 nodejs = ">=20"
 yarn = "*"
 
-rust = ">=1.85"
+rust = ">=1.89"
 
 pytest = "*"
 pytest-cov = "*"

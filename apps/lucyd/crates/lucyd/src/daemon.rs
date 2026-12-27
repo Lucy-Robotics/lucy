@@ -12,6 +12,7 @@ use tokio::time::Instant;
 use crate::registry::Registry;
 use crate::session::CommandPolicy;
 use crate::transport::TcpTransport;
+use crate::workspace_lock::WorkspaceLock;
 use crate::ws::WsTransport;
 use crate::{engine, server, signal};
 
@@ -27,6 +28,7 @@ pub async fn run(
 ) -> Result<()> {
     refuse_if_running(workspace).await?;
     let registry = Registry::load(workspace).context("cannot load the module manifests")?;
+    let _lock = WorkspaceLock::acquire(workspace)?;
     let listener = TcpListener::bind(listen)
         .await
         .with_context(|| format!("cannot listen on {listen}"))?;
