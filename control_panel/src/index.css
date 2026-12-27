@@ -1475,7 +1475,6 @@ h6 {
   --chamfer: var(--chamfer-sm);
   flex-direction: row;
   flex-wrap: nowrap;
-  justify-content: center;
   gap: 3px;
   padding: 4px;
 }
@@ -1526,6 +1525,11 @@ h6 {
 .command-rail[data-orientation="horizontal"] .rail-divider {
   width: 1px;
   height: 24px;
+}
+
+.command-rail[data-orientation="horizontal"] .rail-divider-end,
+.command-rail[data-orientation="horizontal"] .rail-group-end:first-child {
+  margin-left: auto;
 }
 
 .rail-slot {

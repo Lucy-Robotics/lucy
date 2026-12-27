@@ -34,7 +34,10 @@ export interface RailGroup {
     pinEnd?: boolean;
 }
 
-const HORIZONTAL_SLOT_PX = 56;
+/** What the horizontal rail takes in index.css: a button with its gap, a divider, both ends. */
+const HORIZONTAL_SLOT_PX = 54;
+const HORIZONTAL_DIVIDER_PX = 5;
+const HORIZONTAL_ENDS_PX = 8;
 /** Four 60 px buttons and their gaps: the popover opens leftwards from MORE and must fit on a phone. */
 const MORE_WIDTH_PX = 252;
 
@@ -59,7 +62,7 @@ export const CommandRail = React.forwardRef<HTMLDivElement, CommandRailProps>(
     ({ groups, orientation, className = '', style }, ref) => {
         const placement = orientation === 'vertical' ? 'right' : 'top';
         const viewportWidth = useViewportWidth();
-        const capacity = Math.floor(viewportWidth / HORIZONTAL_SLOT_PX) - (groups.length - 1);
+        const capacity = Math.floor((viewportWidth - HORIZONTAL_ENDS_PX - groups.length * HORIZONTAL_DIVIDER_PX) / HORIZONTAL_SLOT_PX);
         const { shown, hidden } = orientation === 'horizontal'
             ? splitRailOverflow<RailItem, RailGroup>(groups, capacity)
             : { shown: groups, hidden: [] };
@@ -100,6 +103,17 @@ export const CommandRail = React.forwardRef<HTMLDivElement, CommandRailProps>(
             );
         };
 
+        const renderGroup = (group: RailGroup) => (
+            <React.Fragment key={group.key}>
+                {group !== shown[0] && (
+                    <span className={`rail-divider${group.pinEnd ? ' rail-divider-end' : ''}`} aria-hidden />
+                )}
+                <div className={`rail-group${group.pinEnd ? ' rail-group-end' : ''}`} role="group" aria-label={group.label}>
+                    {group.items.map(renderItem)}
+                </div>
+            </React.Fragment>
+        );
+
         return (
             <div
                 ref={ref}
@@ -110,22 +124,14 @@ export const CommandRail = React.forwardRef<HTMLDivElement, CommandRailProps>(
                 className={`command-rail ${className}`.trim()}
                 style={style}
             >
-                {shown.map((group, index) => (
-                    <React.Fragment key={group.key}>
-                        {index > 0 && (
-                            <span className={`rail-divider${group.pinEnd ? ' rail-divider-end' : ''}`} aria-hidden />
-                        )}
-                        <div className="rail-group" role="group" aria-label={group.label}>
-                            {group.items.map(renderItem)}
-                        </div>
-                    </React.Fragment>
-                ))}
+                {shown.filter((group) => !group.pinEnd).map(renderGroup)}
                 {hidden.length > 0 && (
                     <>
                         <span className="rail-divider" aria-hidden />
                         <Popover
                             trigger="click"
                             placement="topRight"
+                            align={{ overflow: { shiftX: true } }}
                             open={moreOpen}
                             onOpenChange={setMoreOpen}
                             content={(
@@ -144,6 +150,7 @@ export const CommandRail = React.forwardRef<HTMLDivElement, CommandRailProps>(
                         </Popover>
                     </>
                 )}
+                {shown.filter((group) => group.pinEnd).map(renderGroup)}
             </div>
         );
     },

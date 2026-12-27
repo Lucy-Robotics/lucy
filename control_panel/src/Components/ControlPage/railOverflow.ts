@@ -16,10 +16,12 @@ export function splitRailOverflow<T, G extends OverflowGroup<T>>(
 ): { shown: G[]; hidden: T[] } {
     const total = groups.reduce((count, group) => count + group.items.length, 0);
     if (total <= capacity) return { shown: groups, hidden: [] };
-    let room = Math.max(capacity - 1, 0);
+    const pinned = groups.reduce((count, group) => count + (group.pinEnd ? group.items.length : 0), 0);
+    let room = Math.max(capacity - 1 - pinned, 0);
     const hidden: T[] = [];
     const shown = groups
         .map((group) => {
+            if (group.pinEnd) return group;
             const kept = group.items.slice(0, room);
             room -= kept.length;
             hidden.push(...group.items.slice(kept.length));
