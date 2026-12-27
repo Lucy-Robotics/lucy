@@ -365,6 +365,18 @@ async fn a_crash_relaunches_every_unit_with_the_arguments_of_the_instance() {
 }
 
 #[tokio::test]
+async fn a_unit_is_saved_before_it_is_announced() {
+    let workspace = workspace();
+    let mut daemon = Daemon::start(&workspace).await;
+    for robot in ROBOTS {
+        let unit = started(&mut daemon, "demo.tool@", &[robot]).await;
+        let saved = std::fs::read_to_string(workspace.file(".lucy/run/instances.json")).unwrap();
+        assert!(saved.contains(&unit), "{unit} is active but not in {saved}");
+    }
+    daemon.shutdown().await;
+}
+
+#[tokio::test]
 async fn a_snapshot_of_the_former_format_keeps_its_argument() {
     let workspace = workspace();
     let runtime = lucyd_proto::address::runtime_dir(workspace.path());

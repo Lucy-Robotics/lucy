@@ -371,11 +371,12 @@ jobs:
           path: .nightly-e2e-passed
           key: nightly-e2e-passed-${{ needs.changes.outputs.sha }}
 
+  # A matrix with a failed job and a cancelled one is "cancelled": dev-fix.yml looks at each job.
   dev-fix:
     name: Dev fix
     needs: [changes, workspace, windows-installer, modules]
     if: >-
-      !cancelled() && contains(needs.*.result, 'failure')
+      !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
       && (github.event_name == 'schedule' || github.ref == 'refs/heads/dev')
     permissions:
       actions: write
