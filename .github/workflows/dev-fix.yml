@@ -27,27 +27,31 @@ env:
 
 jobs:
   gate:
-    name: No fix is waiting for a review
+    name: A job failed and no fix waits for a review
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      actions: read
       pull-requests: read
     outputs:
-      waiting: ${{ steps.open.outputs.waiting }}
+      run: ${{ steps.gate.outputs.run }}
     steps:
-      - id: open
+      - id: gate
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           waiting=$(gh pr list --state open --limit 200 --json headRefName \
             --jq "any(.[]; .headRefName | startswith(\"$BRANCH_PREFIX\"))")
-          echo "waiting=$waiting" >> "$GITHUB_OUTPUT"
+          failed=$(gh api --paginate "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion == "failure") | .name')
+          echo "waiting: $waiting, failed: $failed"
+          if [ "$waiting" = false ] && [ -n "$failed" ]; then echo run=true >> "$GITHUB_OUTPUT"; fi
 
   fix:
     name: Agent
     needs: gate
-    if: needs.gate.outputs.waiting == 'false'
+    if: needs.gate.outputs.run == 'true'
     permissions:
       actions: read
       contents: read
