@@ -214,7 +214,7 @@ def test_unknown_preset_is_named(robot):
 
 
 def test_meta_only_change_is_accepted(robot):
-    robot.store.record_flashed_preset("other")
+    robot.store.record_flashed_preset_unlocked("other")
     assert robot.run("a").success
 
 

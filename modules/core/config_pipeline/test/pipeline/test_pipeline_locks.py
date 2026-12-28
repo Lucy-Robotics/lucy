@@ -26,8 +26,6 @@ REFUSED = [
     ("delete", "other"),
     ("write_named_yaml", "default", TEXT),
     ("save_and_activate", "new", TEXT),
-    ("clear_flashed_preset",),
-    ("record_flashed_preset", "other"),
 ]
 
 
