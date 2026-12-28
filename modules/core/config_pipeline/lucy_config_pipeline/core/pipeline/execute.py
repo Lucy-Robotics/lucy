@@ -246,7 +246,7 @@ def _flash(
 def _require_still_active(
     config: EffectiveConfig, config_store: ConfigStore, paths: PipelinePaths
 ) -> None:
-    """The restarted stack reads active.yaml again, not the configuration of this run."""
+    """Refuse to reload when active.yaml, which the restarted stack reads, changed since."""
     active = resolve_config(PipelineRequest(), config_store, paths.robot_root)
     if content_digest(active.text) != content_digest(config.text):
         message = (
