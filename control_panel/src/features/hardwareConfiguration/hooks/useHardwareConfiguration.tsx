@@ -24,6 +24,7 @@ export function useHardwareConfiguration() {
         activeHardwareDoc,
         activeHardwareConfigName,
         activeHardwareFetchEpoch,
+        actuatorModelChoices,
         refetchActiveHardware,
         serverRobotPackage,
         recordServerRobotPackage,
@@ -70,6 +71,7 @@ export function useHardwareConfiguration() {
         activeHardwareDoc,
         activeHardwareConfigName,
         activeHardwareFetchEpoch,
+        actuatorModelChoices,
         refetchActiveHardware,
     });
 
