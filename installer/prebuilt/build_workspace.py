@@ -48,7 +48,8 @@ def build_lucyd(prefix: Path) -> None:
 def build_panel() -> None:
     yarn = shutil.which("yarn")
     for arguments in (["install", "--immutable"], ["build"]):
-        subprocess.run([yarn, *arguments], cwd=ROOT / "control_panel", check=True)
+        subprocess.run([yarn, *arguments], cwd=ROOT / "control_panel", check=True,
+                       env={**os.environ, "VITE_CAN_ADD_MODULES": "false"})
 
 
 def install_runtime_files(share: Path) -> None:

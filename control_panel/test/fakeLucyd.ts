@@ -19,14 +19,14 @@ export function fakeLucyd(backends: string[]) {
     const sockets: FakeSocket[] = [];
     let instances: InstanceInfo[] = [];
     let refusal: string | null = null;
-    const logs: Record<string, string[]> = {};
+    const details: Record<string, Pick<UnitDetail, 'logs' | 'reason'>> = {};
 
     const replyTo = (request: ClientRequest): Reply => {
         if (request.cmd === 'hello') return { kind: 'hello', daemon_version: '0', proto: request.proto, workspace: '/w', phase: 'running' };
         if (request.cmd === 'list') return structuredClone({ kind: 'modules', modules });
         if (request.cmd === 'instances') return { kind: 'instances', instances };
         if (request.cmd === 'start') return { kind: 'started', unit: startedUnit(request) };
-        if (request.cmd === 'get') return { kind: 'unit', unit: { logs: logs[request.unit] ?? [] } as UnitDetail };
+        if (request.cmd === 'get') return { kind: 'unit', unit: (details[request.unit] ?? { logs: [] }) as UnitDetail };
         return { kind: 'done' };
     };
 
@@ -57,7 +57,7 @@ export function fakeLucyd(backends: string[]) {
     return {
         commands: () => sent.filter(({ cmd }) => cmd === 'start' || cmd === 'stop')
             .map((request) => `${request.cmd} ${startedUnit(request as { unit: string; args?: string[] })}`),
-        printed: (unit: string, lines: string[]) => { logs[unit] = lines; },
+        printed: (unit: string, logs: string[], reason?: string) => { details[unit] = { logs, reason }; },
         refuseStarts: (reason: string) => { refusal = reason; },
         setUnit: (name: string, state: ActiveState, job?: JobKind) => act(async () => {
             const [, instance] = name.split('@');

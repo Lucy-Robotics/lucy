@@ -24,6 +24,10 @@ test('picking the running backend does nothing, another one selects it, manage o
     assert.deepEqual(picked, ['hardware', 'manage']);
 });
 
+test('without modules to add, the menu only switches', () => {
+    assert.deepEqual(backendSwitchMenu('emulator', ['emulator', 'hardware'], () => {}).items!.map((item) => item!.key), ['emulator', 'hardware']);
+});
+
 test('the stack status carries the backends only when the launcher sends both', () => {
     const base = { robot: 'inmoov_urdf', status: 'running', ready: true, label: 'Ready' };
     assert.deepEqual(parseStackStatus(JSON.stringify({ ...base, backend: 'gazebo', backends: ['emulator', 'gazebo'] })), {

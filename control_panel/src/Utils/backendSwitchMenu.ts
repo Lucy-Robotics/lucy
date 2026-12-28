@@ -12,18 +12,20 @@ const MANAGE_BACKENDS_KEY = 'manage-backends';
 
 export const backendLabel = (backend: string): string => backend.charAt(0).toUpperCase() + backend.slice(1);
 
-export function backendSwitchMenu(active: string, backends: string[], onSelect: (backend: string) => void, onManage: () => void): MenuProps {
+export function backendSwitchMenu(active: string, backends: string[], onSelect: (backend: string) => void, onManage?: () => void): MenuProps {
     return {
         selectable: true,
         selectedKeys: [active],
         onClick: ({ key }) => {
-            if (key === MANAGE_BACKENDS_KEY) onManage();
+            if (key === MANAGE_BACKENDS_KEY) onManage?.();
             else if (key !== active) onSelect(key);
         },
         items: [
             ...backends.map((backend) => ({ key: backend, label: backendLabel(backend) })),
-            { key: 'backend-divider', type: 'divider' },
-            { key: MANAGE_BACKENDS_KEY, label: 'Manage backends…', icon: createElement(AppstoreAddOutlined) },
+            ...(onManage ? [
+                { key: 'backend-divider', type: 'divider' as const },
+                { key: MANAGE_BACKENDS_KEY, label: 'Manage backends…', icon: createElement(AppstoreAddOutlined) },
+            ] : []),
         ],
     };
 }
