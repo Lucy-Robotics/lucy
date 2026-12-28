@@ -240,6 +240,7 @@ export const RobotControlPanel: React.FC = () => {
     const isHeld = useSwitchHold({
         isSwitching,
         hasProblem: wait.problem !== null,
+        isWaiting: wait.reason !== '',
         isSettled: wait.reason === '' && (noRobot || (isModelSettled && (joints.length > 0 || controllerConfigsFromActive?.length === 0))),
     });
     useShareSwitchHold(isHeld);

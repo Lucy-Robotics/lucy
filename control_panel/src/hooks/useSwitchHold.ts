@@ -11,17 +11,19 @@ const SETTLE_TIMEOUT_MS = 10_000;
 interface SwitchHoldInput {
     isSwitching: boolean;
     hasProblem: boolean;
+    /** The robot cannot be driven yet: the page says what it waits for. */
+    isWaiting: boolean;
     /** What the page needs to draw the new robot is there. */
     isSettled: boolean;
 }
 
 /** True from the click on a robot or backend until the new one can be drawn: the page does not change meanwhile. */
-export function useSwitchHold({ isSwitching, hasProblem, isSettled }: SwitchHoldInput): boolean {
+export function useSwitchHold({ isSwitching, hasProblem, isWaiting, isSettled }: SwitchHoldInput): boolean {
     const [wasHeld, setWasHeld] = useState(false);
-    // Holding again once a problem clears would freeze the page on that problem.
-    const [hadProblem, setHadProblem] = useState(false);
-    const isReleased = hasProblem || (hadProblem && isSwitching);
-    if (isReleased !== hadProblem) setHadProblem(isReleased);
+    // Holding a page that shows a problem or a wait would freeze it on that for the whole switch.
+    const [wasReleased, setWasReleased] = useState(false);
+    const isReleased = hasProblem || (isSwitching ? wasReleased : isWaiting && !wasHeld);
+    if (isReleased !== wasReleased) setWasReleased(isReleased);
     const isHeld = !isReleased && (isSwitching || (wasHeld && !isSettled));
     if (isHeld !== wasHeld) setWasHeld(isHeld);
 

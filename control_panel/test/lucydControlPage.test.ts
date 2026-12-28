@@ -19,8 +19,8 @@ import { RobotInstancesProvider } from '../src/contexts/RobotInstancesContext.ts
 Object.assign(window, { WebGLRenderingContext: class {} });
 Object.assign(window.HTMLCanvasElement.prototype, { getContext: () => ({ getExtension: () => null }) });
 
-async function renderPage(backends = ['emulator', 'hardware', 'simulation'], running?: [unit: string, state: ActiveState, job?: JobKind]) {
-    const ros = fakeRosConnection();
+async function renderPage(backends = ['emulator', 'hardware', 'simulation'], running?: [unit: string, state: ActiveState, job?: JobKind], services: Record<string, unknown> = {}) {
+    const ros = fakeRosConnection({ services });
     ros.bridge.connect = (async () => undefined) as typeof ros.bridge.connect;
     ros.bridge.disconnect = () => undefined;
     await ros.setConnection('disconnected');
@@ -121,8 +121,8 @@ test('the only backend installed is not asked for', async () => {
     await close();
 });
 
-async function renderRunningInMoov() {
-    const rig = await renderPage(undefined, ['lucy.emulator@inmoov_urdf', 'active']);
+async function renderRunningInMoov(services?: Record<string, unknown>) {
+    const rig = await renderPage(undefined, ['lucy.emulator@inmoov_urdf', 'active'], services);
     await rig.ros.setConnection('connected');
     assert.ok(await waitFor(() => rig.button('Robot')?.textContent === 'InMoov'));
     return rig;
@@ -277,6 +277,22 @@ test('switching backend changes nothing but the two menus, both loading until th
     assert.deepEqual(seen, []);
     assert.equal(isWaitingForJoints(), false);
     await close();
+});
+
+test('a robot picked while the configuration of the running one still loads is shown starting', async () => {
+    const { ros, lucyd, button, pick, close, text } = await renderRunningInMoov({ '/config/get': undefined });
+    assert.match(text(), /Loading the robot configuration/);
+    await pick('Robot', 'Marty');
+    const notice = () => document.querySelector('.wait-notice')?.textContent ?? '';
+    const seen = [notice()];
+    await ros.setConnection('disconnected');
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
+    await lucyd.setUnit('lucy.emulator@marty_urdf', 'activating', 'start');
+    seen.push(notice());
+    const picked = [button('Robot')!.textContent, isLoading('Robot')];
+    await close();
+    for (const shown of seen) assert.match(shown, /Starting Marty/);
+    assert.deepEqual(picked, ['Marty', true]);
 });
 
 test('the page does not name a robot before lucyd told which one runs', async () => {
