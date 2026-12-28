@@ -334,6 +334,10 @@ h6 {
 .rail-btn,
 .category-strip,
 .category-tab {
+  --b: var(--border-width);
+  --corner: calc(var(--chamfer) + var(--b));
+  /* Inside the corner tile, a line of thickness --b along the cut. */
+  --diagonal: transparent calc(50% - 0.293 * var(--b) - 0.25px), var(--frame) calc(50% - 0.293 * var(--b) + 0.25px);
   border: var(--border-width) solid var(--frame) !important;
   border-radius: 0 !important;
   background-color: var(--fill) !important;
@@ -362,11 +366,28 @@ h6 {
 .ant-dropdown-menu,
 .ant-select-dropdown,
 .chamfer-box.chamfer-scroll,
-.command-rail {
+.command-rail,
+.chamfer-box:not(.chamfer-scroll)::after,
+.tui-container::after,
+.tui-container-dark::after,
+.ant-card::after,
+.ant-modal-content::after,
+.lucy-movable-modal::after,
+.ant-alert::after,
+.ant-table::after,
+.tui-toggle::after,
+.ant-btn::after,
+.nav-item-btn::after,
+.header-status-box::after,
+.ant-tag::after,
+.rail-btn::after,
+.category-strip::after,
+.category-tab::after {
+  /* A real border and a corner tile land on whole pixels, a clipped frame does not. */
   background-image:
-    linear-gradient(to top right, transparent calc(50% - var(--border-width)), var(--frame) calc(50% - var(--border-width))),
-    linear-gradient(to top right, var(--frame) calc(50% + var(--border-width)), transparent calc(50% + var(--border-width))) !important;
-  background-size: var(--chamfer) var(--chamfer) !important;
+    linear-gradient(to top right, var(--diagonal)),
+    linear-gradient(to bottom left, var(--diagonal)) !important;
+  background-size: var(--corner) var(--corner) !important;
   background-position: top right, bottom left !important;
   background-repeat: no-repeat !important;
   background-origin: border-box !important;
@@ -430,34 +451,13 @@ h6 {
 .rail-btn::after,
 .category-strip::after,
 .category-tab::after {
-  --b: var(--border-width);
-  --ci: calc(var(--chamfer) - 0.5858 * var(--b));
-  --br: var(--b);
-  /* Firefox drops a 1px right edge that falls between two pixels. */
-  @supports (-moz-appearance: none) {
-    --br: calc(var(--b) + 0.5px);
-  }
   content: "";
   position: absolute;
-  inset: calc(-1 * var(--b));
+  inset: calc(-1 * var(--border-width));
   z-index: 3;
   pointer-events: none;
-  background: var(--frame);
-  clip-path: polygon(evenodd,
-      0 0,
-      calc(100% - var(--chamfer)) 0,
-      100% var(--chamfer),
-      100% 100%,
-      var(--chamfer) 100%,
-      0 calc(100% - var(--chamfer)),
-      0 0,
-      var(--b) var(--b),
-      var(--b) calc(100% - var(--b) - var(--ci)),
-      calc(var(--b) + var(--ci)) calc(100% - var(--b)),
-      calc(100% - var(--br)) calc(100% - var(--b)),
-      calc(100% - var(--br)) calc(var(--b) + var(--ci)),
-      calc(100% - var(--b) - var(--ci)) var(--b),
-      var(--b) var(--b));
+  border: var(--b) solid var(--frame);
+  background-clip: padding-box;
 }
 
 .chamfer-box:not(.chamfer-scroll)::before,
@@ -751,7 +751,7 @@ h6 {
   top: 0;
   left: 0;
   width: 3px;
-  bottom: var(--chamfer);
+  bottom: 0;
   background: var(--color-highlight-fill, var(--color-highlight));
   z-index: 2;
   pointer-events: none;
@@ -865,17 +865,22 @@ h6 {
   font-family: var(--font-mono) !important;
 }
 
+/* The addon already frames the button it holds. */
+.ant-input-group-addon > .ant-btn {
+  --frame: transparent !important;
+}
+
 :is(.ant-input-number-group, .ant-input-group) > :first-child:not(:last-child) {
   border-right-width: 0 !important;
   clip-path: polygon(-1px -1px, calc(100% + 1px) -1px, calc(100% + 1px) calc(100% + 1px),
       calc(var(--chamfer) + 1px) calc(100% + 1px), -1px calc(100% - var(--chamfer) - 1px)) !important;
-  background-size: 0 0, var(--chamfer) var(--chamfer) !important;
+  background-size: 0 0, var(--corner) var(--corner) !important;
 }
 
 :is(.ant-input-number-group, .ant-input-group) > :last-child:not(:first-child) {
   clip-path: polygon(-1px -1px, calc(100% - var(--chamfer) - 1px) -1px, calc(100% + 1px) calc(var(--chamfer) + 1px),
       calc(100% + 1px) calc(100% + 1px), -1px calc(100% + 1px)) !important;
-  background-size: var(--chamfer) var(--chamfer), 0 0 !important;
+  background-size: var(--corner) var(--corner), 0 0 !important;
 }
 
 :is(.ant-input-number-group, .ant-input-group) > :not(:first-child):not(:last-child) {
@@ -1396,8 +1401,8 @@ h6 {
 
 .category-tab:focus-visible {
   --frame: var(--color-highlight) !important;
+  --b: 2px;
   outline: none;
-  box-shadow: inset 0 0 0 1px var(--color-highlight) !important;
 }
 
 /* ─── Nav Buttons Chamfer ─────────────────────────────────────────────────── */
@@ -1635,8 +1640,8 @@ h6 {
 
 .rail-btn:focus-visible {
   --frame: var(--color-highlight) !important;
+  --b: 2px;
   outline: none;
-  box-shadow: inset 0 0 0 1px var(--color-highlight) !important;
 }
 
 /* ─── Viewer toolbar ──────────────────────────────────────────────────────────── */
@@ -1685,13 +1690,12 @@ h6 {
 }
 
 .wait-notice {
+  display: flex;
   min-width: 0;
   padding: 8px 14px;
-  overflow: hidden;
   color: var(--color-text-secondary);
   font-family: var(--font-mono);
   font-size: 12px;
-  text-overflow: ellipsis;
   white-space: nowrap;
   animation: wait-notice-show 0s 2s backwards;
 }
@@ -1745,6 +1749,7 @@ h6 {
 .joint-skeleton .terminal-title-subtitle,
 .joint-skeleton .ant-tag,
 .joint-skeleton .ant-btn,
+.joint-skeleton .joint-control-card .ant-input-number-outlined,
 .joint-skeleton .joint-control-card .ant-input-number-group-addon {
   --frame: transparent;
   --fill: var(--color-surface-3);
@@ -2010,7 +2015,6 @@ h6 {
   display: inline-flex;
   font-family: var(--font-mono);
   font-size: 12px;
-  overflow: hidden;
 }
 
 .tui-toggle:hover {
@@ -2088,10 +2092,14 @@ h6 {
 
 .ant-btn:focus-visible,
 .nav-item-btn:focus-visible,
-.tui-toggle-button:focus-visible,
 .chamfer-box:focus-visible,
 .ant-card:focus-visible {
   --frame: var(--color-highlight) !important;
+  --b: 2px;
+  outline: none !important;
+}
+
+.tui-toggle-button:focus-visible {
   outline: none !important;
   box-shadow: inset 0 0 0 1px var(--color-highlight) !important;
 }

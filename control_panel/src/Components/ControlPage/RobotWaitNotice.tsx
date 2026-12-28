@@ -15,7 +15,7 @@ interface RobotWaitNoticeProps {
 }
 
 export function RobotWaitNotice({ wait: { reason, problem }, onDismiss, onRetry, onConnect }: RobotWaitNoticeProps) {
-    if (!problem) return <div className="chamfer-box wait-notice" role="status">{reason}</div>;
+    if (!problem) return <div className="chamfer-box wait-notice" role="status"><span className="wait-problem-text">{reason}</span></div>;
     return (
         <div className="chamfer-box control-error wait-problem" role="alert">
             <Tooltip title={problem.detail}>
