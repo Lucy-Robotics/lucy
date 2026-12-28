@@ -64,6 +64,9 @@ def main() -> int:
         print(f"Port {PORT} is already used, by another Lucy or another program. Stop it, or start this one with "
               f"another port: PORT_CONTROL_PANEL={PORT + 1} ROS_DOMAIN_ID=1", file=sys.stderr)
         return 1
+    if os.name == "nt":
+        # Windows would load an older Visual C++ runtime of the system before the one of Lucy.
+        subprocess.run([sys.executable, Path(os.environ["LUCY_ROOT"], "windows_vc_runtime.py")])
     daemon = subprocess.Popen(["lucyd", "run"], env={**FREE_PORTS, "LUCYD_LOG": "warn", **os.environ},
                               start_new_session=True)
     # Windows sends Ctrl-C to lucyd too, and terminate() there would leave the robot's programs running.
