@@ -707,7 +707,7 @@ export const RobotControlPanel: React.FC = () => {
     );
     const areJointsPending = wait.isStale || (isWaiting && joints.length === 0);
     const componentStack = useHeld(noRobot || (stackStatus?.status === 'stopping' && wait.isStale) ? <Card className="joint-category-card" /> : areJointsPending ? <JointPanelSkeleton /> : (
-        <RobotComponentStack components={robotComponents(activeHardwareDoc)} sliders={sliders} page={controlPage} />
+        <RobotComponentStack key={serverRobotPackage} components={robotComponents(activeHardwareDoc)} sliders={sliders} page={controlPage} />
     ), isHeld);
 
     const robotSwitchBlocked = isHeld ? switchReason : wait.isStarting

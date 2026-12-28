@@ -18,7 +18,11 @@ interface SwitchHoldInput {
 /** True from the click on a robot or backend until the new one can be drawn: the page does not change meanwhile. */
 export function useSwitchHold({ isSwitching, hasProblem, isSettled }: SwitchHoldInput): boolean {
     const [wasHeld, setWasHeld] = useState(false);
-    const isHeld = !hasProblem && (isSwitching || (wasHeld && !isSettled));
+    // Holding again once a problem clears would freeze the page on that problem.
+    const [hadProblem, setHadProblem] = useState(false);
+    const isReleased = hasProblem || (hadProblem && isSwitching);
+    if (isReleased !== hadProblem) setHadProblem(isReleased);
+    const isHeld = !isReleased && (isSwitching || (wasHeld && !isSettled));
     if (isHeld !== wasHeld) setWasHeld(isHeld);
 
     useEffect(() => {

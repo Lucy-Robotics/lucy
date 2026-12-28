@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { fakeRosConnection } from './fakeRosConnection.ts';
-import { ROBOT_URDF } from './fixtures/backendReplies.ts';
+import { HARDWARE_CONFIG, HARDWARE_YAML, ROBOT_URDF } from './fixtures/backendReplies.ts';
 import { describeRobot } from './describeRobot.ts';
 import { RobotControlPanel } from '../src/Pages/RobotControlPanel.tsx';
 import { ActiveHardwareRosProvider } from '../src/contexts/ActiveHardwareRosContext.tsx';
@@ -14,8 +14,19 @@ import { PaginatedCategoriesProvider } from '../src/contexts/PaginatedCategories
 const RUNNING = { robot: 'inmoov_urdf', status: 'running', ready: true, index: 8, total: 8, label: 'Running' };
 const TWO_ROBOTS = { active: 'inmoov_urdf', available: ['inmoov_urdf', 'marty_urdf'], names: { marty_urdf: 'Marty' } };
 
-async function renderRunningControlPage() {
-    const ros = fakeRosConnection();
+const TWO_BOARDS_YAML = `
+boards:
+  head:
+    controller: { name: head_controller }
+  arm:
+    controller: { name: arm_controller }
+actuators:
+  - { id: neck, board: head, urdf_joint: neck_joint, virtual_pin: 0 }
+  - { id: elbow, board: arm, urdf_joint: elbow_joint, virtual_pin: 0 }
+`;
+
+async function renderRunningControlPage(services: Record<string, unknown> = {}) {
+    const ros = fakeRosConnection({ services });
     await ros.setConnection('connected');
     const page = await render(React.createElement(MemoryRouter, null, React.createElement(PaginatedCategoriesProvider, null,
         React.createElement(ActiveHardwareRosProvider, null, React.createElement(RobotControlPanel)))));
@@ -79,6 +90,63 @@ test('picking a robot asks the backend for it, and only the button clicked chang
     assert.equal(control().disabled, false);
     await page.unmount();
     await ros.setConnection('disconnected');
+});
+
+test('the joints tab opened is kept across a backend switch, and a robot with fewer tabs still shows its joints', async (t) => {
+    let config = HARDWARE_CONFIG(TWO_BOARDS_YAML);
+    const { ros, page, switcher } = await renderRunningControlPage({ '/config/get': () => config });
+    t.after(async () => {
+        await page.unmount();
+        await ros.setConnection('disconnected');
+    });
+    const emulator = { ...RUNNING, backend: 'emulator', backends: ['emulator', 'hardware'] };
+    const hardware = { ...emulator, backend: 'hardware' };
+    const restart = async (status: typeof emulator) => {
+        await ros.setConnection('disconnected');
+        await ros.setConnection('connected');
+        await ros.receive('/lucy/robots', { ...TWO_ROBOTS, active: status.robot });
+        await ros.receive('/lucy/stack_status', status);
+        await describeRobot(ROBOT_URDF);
+        assert.ok(await waitFor(() => !page.container.querySelector('.switch-ring')));
+    };
+    await ros.receive('/lucy/stack_status', emulator);
+    await describeRobot(ROBOT_URDF);
+    const tabs = () => [...page.container.querySelectorAll<HTMLButtonElement>('.category-tab')];
+    assert.ok(await waitFor(() => tabs().length === 2));
+    await act(async () => tabs()[1].click());
+    assert.match(page.container.textContent!, /elbow/);
+
+    await act(async () => page.container.querySelector<HTMLButtonElement>('[aria-label="Backend: Emulator"]')!.click());
+    await clickMenuItem('Hardware');
+    await restart(hardware);
+    assert.equal(tabs()[1].getAttribute('aria-selected'), 'true');
+
+    await act(async () => switcher()!.click());
+    await clickMenuItem('Marty');
+    config = { ...HARDWARE_CONFIG(HARDWARE_YAML), robot_package: 'marty_urdf' };
+    await restart({ ...hardware, robot: 'marty_urdf' });
+    assert.equal(tabs().length, 0);
+    assert.match(page.container.textContent!, /neck/);
+});
+
+test('a robot picked while the running stack is crashed is shown starting, not failed', async (t) => {
+    const { ros, page, switcher } = await renderRunningControlPage();
+    t.after(async () => {
+        await page.unmount();
+        await ros.setConnection('disconnected');
+    });
+    await ros.receive('/lucy/stack_status', { ...RUNNING, status: 'crashed', ready: false, label: 'Crashed' });
+    await act(async () => switcher()!.click());
+    await clickMenuItem('Marty');
+    const assertStarting = (when: string) => {
+        assert.match(page.container.textContent!, /Starting (Built-in )?Marty/, when);
+        assert.doesNotMatch(page.container.textContent!, /did not start/, when);
+        assert.equal(page.container.querySelector('[aria-label="Dismiss"]'), null, when);
+    };
+    await ros.receive('/lucy/stack_status', { ...RUNNING, status: 'stopping', ready: false, label: 'Stopping' });
+    assertStarting('while the crashed stack stops');
+    await ros.setConnection('disconnected');
+    assertStarting('while the bridge is down');
 });
 
 test('picking hardware switches at once', async () => {
