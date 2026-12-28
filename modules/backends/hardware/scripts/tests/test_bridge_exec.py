@@ -12,6 +12,7 @@ import pytest
 # runs without a colcon install, as workspace-test does.
 SOURCES = [
     str(Path(__file__).resolve().parents[1]),
+    str(Path(__file__).resolve().parents[2] / "ros"),
     str(Path(__file__).resolve().parents[4] / "core" / "config_generator"),
 ]
 sys.path[:0] = SOURCES

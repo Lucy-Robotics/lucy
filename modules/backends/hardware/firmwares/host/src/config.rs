@@ -11,6 +11,7 @@ use host::usb_port::UsbPort;
 
 use core::f32::consts::{PI, TAU};
 use std::io::Write;
+use std::sync::OnceLock;
 use std::time::Instant;
 
 pub const JOINTS: usize = 6;
@@ -213,6 +214,12 @@ pub fn set_position_gains(resources: &mut Resources) -> bool {
     sent
 }
 
+static FITTED_SERVOS: OnceLock<FeetechBusConfig<6>> = OnceLock::new();
+
+pub fn fit_servos(bus: FeetechBusConfig<6>) {
+    let _ = FITTED_SERVOS.set(bus);
+}
+
 pub(crate) fn driver() -> FeetechBusDriver<UsbPort, 6> {
-    FeetechBusDriver::new(&FEETECH_0)
+    FeetechBusDriver::new(FITTED_SERVOS.get_or_init(|| FEETECH_0))
 }

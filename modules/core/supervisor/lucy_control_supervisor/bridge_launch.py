@@ -64,6 +64,13 @@ class BridgeLauncher:
         try:
             require_actuator_drivers(cfg.hardware_yaml)
             executable = bridge_executable(bridge)
+            if bridge == "host":
+                from lucy_hardware.servo_args import servo_args
+
+                processes = [
+                    (node, [*args, *servo_args(cfg.hardware_yaml, node)])
+                    for node, args in processes
+                ]
         except LookupError as exc:
             log.error(str(exc))
             return
