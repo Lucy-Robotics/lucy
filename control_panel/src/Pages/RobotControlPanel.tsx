@@ -787,7 +787,7 @@ export const RobotControlPanel: React.FC = () => {
                     available: menus.backends,
                     switchingTo: wait.problem ? null : pickedBackend,
                     select: (backend) => { if (!robotSwitchBlocked) selectBackend(backend); },
-                    manage: () => setManaging('backend'),
+                    manage: lucyModules ? () => setManaging('backend') : undefined,
                 }
                 : null}
         >

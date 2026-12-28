@@ -12,11 +12,11 @@ const printedByLastRun = (logs: string[]): string[] => logs
     .filter((line) => !line.startsWith('lucyd: '))
     .slice(-SHOWN_LINES);
 
-/** What the first failed unit that printed something said last: the units that needed it fail without a word. */
+/** What the failed unit said last. The units that needed it did not run: their log is the one of an earlier start. */
 export async function printedByFailed(client: LucydClient, units: string[]): Promise<string[]> {
     const logs = await Promise.all(units.map(async (unit) => {
         const reply = await client.request({ cmd: 'get', unit });
-        return reply.kind === 'unit' ? printedByLastRun(reply.unit.logs) : [];
+        return reply.kind === 'unit' && !reply.unit.reason?.startsWith('dependency ') ? printedByLastRun(reply.unit.logs) : [];
     }));
     return logs.find((lines) => lines.length > 0) ?? [];
 }

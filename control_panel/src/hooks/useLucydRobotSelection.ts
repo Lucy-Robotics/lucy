@@ -20,7 +20,9 @@ import type { StackStatus } from '../Utils/stackStatus.ts';
 import { forgetRobotModel } from './useRobotModel.ts';
 
 const SWITCH_TIMEOUT_MS = 180_000;
-const supportedRobots = catalog.filter(({ module_type }) => module_type === 'robot').map(({ id }) => id);
+// An installed Lucy has no `lucy add <module>` for the modules of the catalog.
+const canAddModules = import.meta.env.VITE_CAN_ADD_MODULES !== 'false';
+const supportedRobots = canAddModules ? catalog.filter(({ module_type }) => module_type === 'robot').map(({ id }) => id) : [];
 
 interface Launch {
     plan: StartPlan;
@@ -45,7 +47,7 @@ export interface LucydRobotSelection {
     /** The robot running, starting or picked; empty while there is none to name. */
     robotPackage: string;
     robots: RobotList;
-    lucyModules: LucyModules;
+    lucyModules: LucyModules | null;
     stackStatus: StackStatus;
     noRobot: boolean;
     switchingTo: string | null;
@@ -217,7 +219,10 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
         [running, available, modules],
     );
 
-    const lucyModules = useMemo<LucyModules>(() => ({ modules: catalog, installed: modules.map(({ id }) => id) }), [modules]);
+    const lucyModules = useMemo<LucyModules | null>(
+        () => (canAddModules ? { modules: catalog, installed: modules.map(({ id }) => id) } : null),
+        [modules],
+    );
 
     const selectRobot = useCallback((robot: string) => {
         forgetRobotModel();
