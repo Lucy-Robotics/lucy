@@ -114,8 +114,11 @@ def load() -> bool:
     of_lucy = names_of_lucy()
     installed = read_json(INSTALLED) if INSTALLED.is_file() else {"modules": modules_before_an_install()}
     before = {module["id"] for module in installed.get("user", [])}
-    modules = [module for module in installed["modules"] if module not in before]
-    # A clone installs what a module needs, the package only has what it came with.
+    if place.IS_CLONE:
+        modules = [module for module in installed["modules"] if module not in before]
+    else:  # `lucy add` downloads some modules of the catalog: those installed have their manifest.
+        modules = [m["id"] for m in catalog_of_lucy() if (place.ROOT / m["path"] / "module.toml").is_file()]
+    # A clone installs what a module needs, the package only has what was downloaded.
     entries = readable_entries(of_lucy, of_lucy if place.IS_CLONE else set(modules))
     if not place.IS_CLONE:
         link_all(of_lucy)

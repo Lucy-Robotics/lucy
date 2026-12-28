@@ -16,7 +16,7 @@
     lucy doctor             ROS 2 checks
     lucy allow-usb          Linux: let Lucy open the USB port of a real robot
 
-A clone builds the modules of the catalog; the prebuilt Lucy comes with some, already built.
+A clone builds the modules of the catalog; the prebuilt Lucy downloads them already built.
 """
 
 from __future__ import annotations
@@ -34,7 +34,6 @@ import new_module
 from env_file import load_dotenv
 from place import IS_CLONE, MODULES, ROOT
 
-FROM_SOURCE = "https://github.com/Lucy-Robotics/lucy#from-source"
 INSTALL_ENV = {"LUCY_PIXI_AUTO_UPGRADE": "1"}
 
 
@@ -143,15 +142,8 @@ def use_user_modules(plain: bool = False) -> int:
     return rc
 
 
-def refuse_in_package(modules: list[str]) -> int:
-    cat = module_selection.catalog(ROOT)
-    module_selection.resolve(modules, cat)
-    installed = module_selection.load(ROOT) or []
-    for module in modules:
-        print(f"lucy: {module} comes with the prebuilt Lucy, which is one block" if module in installed else
-              f"lucy: the prebuilt Lucy does not have {module}. Install Lucy from source to add it: {FROM_SOURCE}",
-              file=sys.stderr)
-    return 2
+def pick_in_package(command: str, modules: list[str]) -> int:
+    return in_lucy("installer/prebuilt/pick_modules.py", command, *modules) or use_user_modules()
 
 
 def change(command: str, of_user: list[str], of_lucy: list[str], plain: bool) -> int:
@@ -165,7 +157,7 @@ def change(command: str, of_user: list[str], of_lucy: list[str], plain: bool) ->
     if rc or not of_lucy:
         return rc
     if not IS_CLONE:
-        return refuse_in_package(of_lucy)
+        return pick_in_package(command, of_lucy)
     return change_modules(**{"add": [], "remove": [], command: of_lucy}, plain=plain)
 
 

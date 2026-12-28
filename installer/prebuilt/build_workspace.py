@@ -12,12 +12,13 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "installer"))
+import module_packages  # noqa: E402
 import module_selection  # noqa: E402
 from host.unlinked_write import write_text_unlinked  # noqa: E402
 
 COMMANDS = (*(f"installer/{name}.py" for name in (
     "env_file", "lucy_cli", "lucy_start", "lucy_dev", "module_commands", "module_manifest", "module_selection", "new_module",
-    "place", "running_lucy", "user_modules", "host/unlinked_write", "prebuilt/panel_build")),
+    "place", "running_lucy", "user_modules", "host/unlinked_write", "prebuilt/panel_build", "prebuilt/pick_modules")),
     "launcher/network_ips.py", "launcher/scripts/ros_doctor.py", "launcher/scripts/windows_vc_runtime.py")
 PANEL_SOURCES = ("src", "public", "docs/getting_started.md", "index.html", "package.json", "yarn.lock", ".yarnrc.yml",
                  "vite.config.ts", "tsconfig.json", "tsconfig.app.json", "tsconfig.node.json")
@@ -50,11 +51,12 @@ def build_lucyd_programs(prefix: Path) -> None:
                         "--path", f"apps/lucyd/crates/{program}", "--bin", program], cwd=ROOT, check=True)
 
 
-def build_panel() -> None:
+def build_panel(modules: list[str]) -> None:
+    """With the interfaces of the modules `lucy add` offers too: the panel shows those of the installed ones."""
     yarn = shutil.which("yarn")
     for arguments in (["install", "--immutable"], ["build"]):
         subprocess.run([yarn, *arguments], cwd=ROOT / "control_panel", check=True,
-                       env={**os.environ, "VITE_CAN_ADD_MODULES": "false"})
+                       env={**os.environ, "VITE_CAN_ADD_MODULES": "false", "LUCY_PANEL_MODULES": ",".join(modules)})
 
 
 def install_runtime_files(share: Path) -> None:
@@ -111,15 +113,16 @@ def main() -> None:
     catalog = module_selection.catalog(ROOT)
     module_selection.save(ROOT, module_selection.profile("default", catalog), catalog)
     modules = module_selection.selected(ROOT, catalog)
+    with_interface = [*modules, *(m["id"] for m in module_packages.packaged(catalog))]
     colcon_defaults = module_selection.write_colcon_defaults(ROOT, modules, catalog)
     unlink_ros_prefix_scripts_from_cache(prefix)
     build_ros_packages(prefix, colcon_defaults)
     build_lucyd_programs(prefix)
-    build_panel()
+    build_panel(with_interface)
     install_runtime_files(prefix / "share" / "lucy")
     install_unit_files(prefix / "share" / "lucy", modules, catalog)
     install_commands(prefix / "share" / "lucy")
-    install_panel_sources(prefix / "share" / "lucy", modules, catalog)
+    install_panel_sources(prefix / "share" / "lucy", with_interface, catalog)
     install_activation()
 
 

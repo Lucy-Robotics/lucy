@@ -37,7 +37,7 @@ Lucy is built on ROS 2 Jazzy, installed with [Pixi](https://pixi.prefix.dev/) an
 curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer/install.sh | sh
 ```
 
-Then start Lucy with the command it prints, usually `lucy` in a new terminal. It takes 1.1 to 1.4 GB, in the `lucy` folder. To add backends and robots of Lucy that it does not come with, or to change its code, install [from source](#from-source).
+Then start Lucy with the command it prints, usually `lucy` in a new terminal. It takes 1.1 to 1.4 GB, in the `lucy` folder. `lucy add robocar_urdf` downloads another robot or addon. For Gazebo or the InMoov, or to change the code of Lucy, install [from source](#from-source).
 
 <details>
 <summary>NixOS</summary>
@@ -106,7 +106,7 @@ The `lucy` command is the same however you installed Lucy.
 | `lucy` | Opens the Lucy TUI, and the control panel in the browser once it is ready |
 | `lucy --no-open` | Opens the Lucy TUI without opening the browser (or `LUCY_NO_OPEN=1` in `.env`) |
 | `lucy list` | Lists the modules |
-| `lucy add <module>` | Adds a module: a name of `lucy list` (from source only), or the address of a Git repository |
+| `lucy add <module>` | Adds a module: a name of `lucy list`, or the address of a Git repository |
 | `lucy remove <module>` | Removes a module |
 | `lucy new addon <name>` | Writes an addon of your own from an example (also `robot` or `program`) |
 | `lucy dev` | Shows each change of your modules as soon as you save it |

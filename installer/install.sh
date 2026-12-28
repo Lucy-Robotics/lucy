@@ -113,15 +113,23 @@ install_prebuilt() {
     rm -rf .download
     die "could not download $release/lucy-prebuilt.tar.gz"
   fi
+  added=$(added_modules)
   rm .download/archive
   mv -f .download/* .
   rmdir .download
   PATH="${PIXI_HOME:-$HOME/.pixi}/bin:$PATH"
   pixi_is_recent || curl -fsSL https://pixi.sh/install.sh | PIXI_VERSION=0.86.0 bash
   pixi install --locked
+  # An update replaces pixi.toml, which names them.
+  [ -z "$added" ] || ./lucy add $added </dev/null || echo "To add them again: lucy add $added"
   add_lucy_command
   echo "Lucy is installed in $PWD. To start it: $start"
   [ "$os" != Linux ] || echo "Real arm? Run once: ${start%, in a new terminal} allow-usb"
+}
+
+added_modules() {
+  [ -f pixi.toml ] || return 0
+  sed -n '/^default = { features = \[/{s/.*\[\(.*\)\].*/\1/;s/[",]//g;p;}' pixi.toml
 }
 
 pixi_is_recent() {
