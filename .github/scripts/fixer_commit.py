@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Commit a patch on the checked out commit and move the branch to it: bot_commit.py <patch> <branch> <subject> [--new].
+"""Commit a patch on the checked out commit and move the branch to it: fixer_commit.py <patch> <branch> <subject> [--new].
 
 GitHub signs a commit made through its API with the token of an app, and dev refuses unsigned commits.
 Prints the subject of the commit.
@@ -15,7 +15,7 @@ from urllib.parse import quote
 
 from github_api import api
 
-BOT = "lucy-bot[bot]"
+BOT = "lucy-fixer[bot]"
 SIGN_OFF = f"Signed-off-by: {BOT} <{BOT}@users.noreply.github.com>"
 SUBJECT = re.compile(r"(feat|evol|fix|docs|test|chore)\([^)]+\): [^\x00-\x1f]+")
 OTHER_SUBJECT = "fix(ci): repair the failing checks"

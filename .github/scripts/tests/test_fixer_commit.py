@@ -7,7 +7,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import bot_commit
+import fixer_commit
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Linux job, POSIX file modes")
 
@@ -33,7 +33,7 @@ def sent(tmp_path, monkeypatch):
         calls.append((options[1], path, payload))
         return {"sha": f"sha of {path}"}
 
-    monkeypatch.setattr(bot_commit, "api", api)
+    monkeypatch.setattr(fixer_commit, "api", api)
     return calls
 
 
@@ -41,8 +41,8 @@ def run(monkeypatch, subject, *options):
     git("add", "-A")
     Path("../fix.patch").write_text(git("diff", "--cached", "--binary"))
     git("reset", "-q", "--hard")
-    monkeypatch.setattr(sys, "argv", ["bot_commit.py", "../fix.patch", "aes/#7/a", subject, *options])
-    bot_commit.main()
+    monkeypatch.setattr(sys, "argv", ["fixer_commit.py", "../fix.patch", "aes/#7/a", subject, *options])
+    fixer_commit.main()
 
 
 def test_the_commit_holds_the_changed_new_and_deleted_files(sent, monkeypatch):
@@ -63,7 +63,7 @@ def test_the_branch_moves_only_forward_and_its_name_is_escaped(sent, monkeypatch
     head = git("rev-parse", "HEAD").strip()
     (_, _, made), moved = sent[-2:]
     assert made["parents"] == [head]
-    assert made["message"].startswith("fix(panel): label the button\n\nSigned-off-by: lucy-bot[bot] <")
+    assert made["message"].startswith("fix(panel): label the button\n\nSigned-off-by: lucy-fixer[bot] <")
     assert not {"author", "committer"} & set(made)
     assert moved == ("PATCH", "git/refs/heads/aes/%237/a", {"sha": "sha of git/commits", "force": False})
 

@@ -29,10 +29,10 @@ jobs:
       OPENPROJECT_TOKEN: ${{ secrets.OPENPROJECT_TOKEN }}
 
   claude-review:
-    name: Claude review
+    name: REVIEWER
     if: >-
       inputs.passed && github.event.pull_request.head.repo.full_name == github.repository
-      && (github.event.pull_request.user.type != 'Bot' || github.event.pull_request.user.login == 'lucy-bot[bot]')
+      && (github.event.pull_request.user.type != 'Bot' || github.event.pull_request.user.login == 'lucy-fixer[bot]')
     permissions:
       contents: read
       pull-requests: read
@@ -41,7 +41,7 @@ jobs:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 
   ci-fix:
-    name: CI fix
+    name: FIXER
     if: >-
       !inputs.passed && github.event.pull_request.head.repo.full_name == github.repository
     permissions:
@@ -51,4 +51,4 @@ jobs:
     uses: ./.github/workflows/ci-fix.yml
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-      LUCY_BOT_PRIVATE_KEY: ${{ secrets.LUCY_BOT_PRIVATE_KEY }}
+      LUCY_FIXER_PRIVATE_KEY: ${{ secrets.LUCY_FIXER_PRIVATE_KEY }}

@@ -4,11 +4,11 @@ from __future__ import annotations
 import os
 from itertools import takewhile
 
-from bot_commit import BOT
+from fixer_commit import BOT
 from github_api import api, pages
 
 MAX_TRIES = 3
-STOPPED = f"CI still fails after {MAX_TRIES} commits of the bot in a row. A person should take over."
+STOPPED = f"CI still fails after {MAX_TRIES} commits of the Fixer in a row. A person should take over."
 SUMMARY_JOB = "ci-ok"
 DEV_RUNS = "actions/workflows/ci.yml/runs?branch=dev&event=push&status=completed&per_page=1"
 
@@ -28,9 +28,9 @@ def is_candidate(pull: dict, head_sha: str, allowed: set[str]) -> bool:
 
 def stop_reason(failed: set[str], failed_on_dev: set[str]) -> str | None:
     if not failed:
-        return "The CI fix agent did nothing: no job failed, one was cancelled or timed out. Run it again."
+        return "The Fixer did nothing: no job failed, one was cancelled or timed out. Run it again."
     if failed <= failed_on_dev:
-        return f"The CI fix agent did nothing: dev fails the same jobs ({', '.join(sorted(failed))})."
+        return f"The Fixer did nothing: dev fails the same jobs ({', '.join(sorted(failed))})."
     return None
 
 

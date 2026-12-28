@@ -1,4 +1,4 @@
-name: Claude review
+name: Reviewer
 
 # Called by after-ci.yml on each green CI of a pull request. It blocks nothing.
 # The agent reads the code of the branch, so its job can write nothing: another one shows its remarks in the run,
@@ -86,7 +86,7 @@ jobs:
           path: claude-reviews.json
           key: ${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: ${{ env.CACHE_KEY }}-
-      - run: python3 .github/scripts/claude_review_report.py
+      - run: python3 .github/scripts/reviewer_report.py
         env:
           RESULT: ${{ needs.review.outputs.result }}
       - uses: actions/cache/save@v4

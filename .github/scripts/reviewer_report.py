@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Show Claude's remarks in the run and on the lines of the diff, and keep them for its next review."""
+"""Show the Reviewer's remarks in the run and on the lines of the diff, and keep them for its next review."""
 
 from __future__ import annotations
 
@@ -18,14 +18,14 @@ def escaped(text: str) -> str:
 
 def annotation(remark: dict) -> str:
     path = escaped(remark["path"]).replace(":", "%3A").replace(",", "%2C")
-    return f"::warning file={path},line={remark['line']},title=Claude {remark['kind']}::{escaped(remark['text'])}"
+    return f"::warning file={path},line={remark['line']},title=Reviewer: {remark['kind']}::{escaped(remark['text'])}"
 
 
 def summary(remarks: list[dict]) -> str:
     if not remarks:
-        return "Claude review: nothing to report."
+        return "Reviewer: nothing to report."
     rows = [f"- `{r['path']}:{r['line']}` **{r['kind'].capitalize()}**: {r['text']}" for r in remarks]
-    return "\n".join([f"Claude review: {len(remarks)} to look at. The label `no-claude-review` turns it off.", "", *rows])
+    return "\n".join([f"Reviewer: {len(remarks)} to look at. The label `no-claude-review` turns it off.", "", *rows])
 
 
 def main() -> None:

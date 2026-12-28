@@ -5,7 +5,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from bot_commit import BOT
+from fixer_commit import BOT
 from ci_fix_gate import is_candidate, stop_reason, tries_in_a_row
 
 
