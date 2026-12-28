@@ -57,7 +57,8 @@ def install_runtime_files(share: Path) -> None:
     for name in (module_selection.CATALOG, module_selection.INSTALLED):
         (share / name).parent.mkdir(parents=True)
         shutil.copy2(ROOT / name, share / name)
-    shutil.copy2(ROOT / "launcher" / "scripts" / "dds_env.sh", share)
+    for script in ("dds_env.sh", "windows_vc_runtime.py"):
+        shutil.copy2(ROOT / "launcher" / "scripts" / script, share)
 
 
 def install_unit_files(share: Path, modules: list[str], catalog: dict) -> None:
