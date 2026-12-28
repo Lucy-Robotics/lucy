@@ -767,20 +767,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
 
     const handleResetCamera = () => {
         setSelectedPartName(null);
-        if (robot) {
-            handleSelectView(DEFAULT_VIEW_DIRECTION.clone());
-            return;
-        }
-        const controls = controlsRef.current;
-        if (!controls) return;
-        controls.target.set(...DEFAULT_CAMERA.target);
-        controls.object.position.set(...DEFAULT_CAMERA.position);
-        if (controls.object instanceof THREE.OrthographicCamera) {
-            const distance = new THREE.Vector3(...DEFAULT_CAMERA.position).distanceTo(new THREE.Vector3(...DEFAULT_CAMERA.target));
-            controls.object.zoom = zoomForDistance(distance, controls.domElement?.clientHeight ?? window.innerHeight);
-            controls.object.updateProjectionMatrix();
-        }
-        controls.update();
+        handleSelectView(DEFAULT_VIEW_DIRECTION.clone());
     };
 
     return (

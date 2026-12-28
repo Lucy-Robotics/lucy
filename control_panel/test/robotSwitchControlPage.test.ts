@@ -70,6 +70,19 @@ test('picking hardware switches at once', async () => {
     await ros.setConnection('disconnected');
 });
 
+test('a backend switch never leaves the robot without a name once the bridge drops', async () => {
+    const { ros, page } = await renderRunningControlPage();
+    await ros.receive('/lucy/stack_status', { ...RUNNING, backend: 'emulator', backends: ['emulator', 'hardware'] });
+    const backendButton = () => page.container.querySelector<HTMLButtonElement>('[aria-label="Backend: Emulator"]');
+    await waitFor(() => !!backendButton());
+    await act(async () => backendButton()!.click());
+    await clickMenuItem('Hardware');
+    await ros.setConnection('disconnected');
+    const notice = page.container.querySelector('.wait-notice')!.textContent;
+    await page.unmount();
+    assert.equal(notice, 'Starting Lucy');
+});
+
 test('the Addons button at the bottom of the rail shows once the module list is known and opens the window', async () => {
     const { ros, page } = await renderRunningControlPage();
     const addons = () => page.container.querySelector<HTMLButtonElement>('.command-rail [aria-label="Manage addons"]');

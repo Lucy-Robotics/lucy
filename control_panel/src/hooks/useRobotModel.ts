@@ -301,7 +301,7 @@ export function useRobotModel(isExpected = true): UseRobotModelReturn {
         // If nothing arrives in time, the robot description topic is probably
         // not being published — surface an actionable hint instead of spinning.
         const timeout = !isExpected ? undefined : window.setTimeout(() => {
-            if (cancelled || globalCache.ready) return;
+            if (cancelled) return;
             setError(
                 'No URDF received on /robot_description.\n' +
                 'Connect to the ROS bridge and make sure robot_state_publisher is running\n' +
@@ -325,6 +325,7 @@ export function useRobotModel(isExpected = true): UseRobotModelReturn {
                 return;
             }
             window.clearTimeout(timeout);
+            setError(null);
             const modelKey = `${quality}\n${urdf}`;
             if (modelKey === loadedUrdfRef.current) return; // already parsed this model
             void parseAndLoad(urdf, modelKey);

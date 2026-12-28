@@ -49,3 +49,22 @@ test('a robot picked again after another one failed to start is loaded again', a
     assert.ok(hook.result.current.robot);
     await hook.unmount();
 });
+
+test('a robot already loaded that stays silent after a reconnection is reported, until it describes itself', async (t) => {
+    fakeRosConnection();
+    const hook = await renderHook((isExpected: boolean) => useRobotModel(isExpected), true);
+    await describeRobot(ROBOT_URDF);
+    assert.ok(await waitFor(() => hook.result.current.robot !== null && !hook.result.current.loading));
+
+    t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+    await describeRobot(null);
+    await hook.rerender(false);
+    await hook.rerender(true);
+    await act(async () => t.mock.timers.tick(20_000));
+    assert.match(hook.result.current.error ?? '', /No URDF received/);
+
+    await describeRobot(ROBOT_URDF);
+    assert.equal(hook.result.current.error, null);
+    assert.ok(hook.result.current.robot);
+    await hook.unmount();
+});
