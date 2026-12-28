@@ -20,6 +20,7 @@ import { ActiveHardwareRosProvider } from './contexts/ActiveHardwareRosContext';
 import { PaginatedCategoriesProvider } from './contexts/PaginatedCategoriesContext';
 import { useTheme } from './contexts/ThemeContext';
 import { RobotInstancesProvider } from './contexts/RobotInstancesContext';
+import { SwitchHoldProvider } from './contexts/SwitchHoldContext';
 
 /* Components */
 import { AuthForm } from './Components/AuthForm';
@@ -143,11 +144,13 @@ function App() {
                 <PaginatedCategoriesProvider>
                     <ActiveHardwareRosProvider>
                         <RobotInstancesProvider>
-                            <Layout style={{ minHeight: '100vh' }}>
-                                <RoutedPage />
-                                <GettingStartedModal />
-                                <RemoteControlBorder />
-                            </Layout>
+                            <SwitchHoldProvider>
+                                <Layout style={{ minHeight: '100vh' }}>
+                                    <RoutedPage />
+                                    <GettingStartedModal />
+                                    <RemoteControlBorder />
+                                </Layout>
+                            </SwitchHoldProvider>
                         </RobotInstancesProvider>
                     </ActiveHardwareRosProvider>
                 </PaginatedCategoriesProvider>

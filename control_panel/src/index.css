@@ -1730,6 +1730,15 @@ h6 {
   outline-offset: 2px;
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .menu-placeholder {
   --frame: transparent;
   --fill: var(--color-surface-3);
@@ -1918,9 +1927,16 @@ h6 {
 }
 
 .robot-menu-btn:disabled {
+  cursor: not-allowed;
+}
+
+.robot-menu-btn:disabled:not(.is-loading) {
   --frame: var(--color-line);
   color: var(--color-text-secondary);
-  cursor: not-allowed;
+}
+
+.robot-menu-btn.is-loading {
+  cursor: progress;
 }
 
 /* Cuts the name and not the button: the button draws its frame just outside itself. */
@@ -1930,18 +1946,12 @@ h6 {
   text-overflow: ellipsis;
 }
 
-.robot-menu-icon {
-  font-size: 15px;
-  color: var(--color-highlight);
-}
-
 .robot-menu-caret {
   font-size: 9px;
   color: var(--color-text-secondary);
 }
 
-.robot-menu-btn:disabled .robot-menu-icon,
-.robot-menu-btn:disabled .robot-menu-caret {
+.robot-menu-btn:disabled:not(.is-loading) .robot-menu-caret {
   color: var(--color-text-muted);
 }
 
@@ -1985,7 +1995,62 @@ h6 {
   font-size: 12px;
 }
 
+.switch-ring {
+  --b: 2px;
+  --chamfer: 6px;
+  --corner: calc(var(--chamfer) + var(--b));
+  --diagonal: transparent calc(50% - 0.293 * var(--b) - 0.25px), #000 calc(50% - 0.293 * var(--b) + 0.25px);
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: var(--b) solid transparent;
+  pointer-events: none;
+  clip-path: polygon(-1px -1px,
+      calc(100% - var(--chamfer) - 1px) -1px,
+      calc(100% + 1px) calc(var(--chamfer) + 1px),
+      calc(100% + 1px) calc(100% + 1px),
+      calc(var(--chamfer) + 1px) calc(100% + 1px),
+      -1px calc(100% - var(--chamfer) - 1px));
+  mask:
+    linear-gradient(to top right, var(--diagonal)) top right / var(--corner) var(--corner) no-repeat border-box,
+    linear-gradient(to bottom left, var(--diagonal)) bottom left / var(--corner) var(--corner) no-repeat border-box,
+    linear-gradient(#000 0 0) padding-box,
+    linear-gradient(#000 0 0) border-box;
+  mask-composite: add, add, exclude;
+}
+
+.viewer-toolbar-menus.is-centered .switch-ring {
+  --chamfer: 10px;
+}
+
+.switch-ring-tail,
+.switch-ring-head {
+  position: absolute;
+  transform-origin: 0 50%;
+  will-change: transform;
+}
+
+.switch-ring-tail {
+  top: calc(50% - var(--reach, 0px));
+  left: 50%;
+  width: var(--reach, 0);
+  height: calc(2 * var(--reach, 0px));
+  overflow: hidden;
+}
+
+.switch-ring-head {
+  inset: 0;
+  background: var(--color-highlight);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch-ring {
+    background: var(--color-highlight);
+  }
+}
+
 .robot-menu-slot {
+  position: relative;
   display: inline-flex;
   cursor: not-allowed;
 }
