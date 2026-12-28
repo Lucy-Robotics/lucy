@@ -12,6 +12,7 @@ For each remark:
 
 Never skip, delete or weaken a test, a lint rule, a limit or a timeout. Never edit `.github/`.
 Never change motion, torque, limits or watchdogs of the robot: that needs a person.
+Add no comment and no docstring, in tests too, except the licence of a new file: say it with names, and in `reason`.
 Do not commit or push: a later job commits what is left in the working tree. Remove your temporary files, and leave no change for a remark you do not fix.
 
 Give one verdict for each remark, `remark` is its number:

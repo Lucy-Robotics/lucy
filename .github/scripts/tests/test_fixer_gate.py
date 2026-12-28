@@ -39,11 +39,10 @@ def test_ci_is_fixed_only_when_the_pull_request_broke_it():
     assert ci_remarks(set(), {"lint"}) == []
 
 
-def test_after_too_many_tries_a_person_is_called_for_what_is_serious():
+def test_after_too_many_tries_a_person_is_called_only_when_ci_fails():
     assert json.loads(outcome([BUG, COPY], MAX_TRIES - 1)["remarks"]) == [BUG, COPY]
-    asked = outcome([BUG, COPY], MAX_TRIES)["ask"]
-    assert "a.py It breaks." in asked and "b.py" not in asked
-    assert outcome([COPY], MAX_TRIES) == {}
+    assert outcome([BUG, COPY], MAX_TRIES) == {}
+    assert outcome(ci_remarks({"lint"}, set()), MAX_TRIES)["ask"].endswith("These CI jobs failed: lint.")
     assert outcome([], 0) == {}
 
 

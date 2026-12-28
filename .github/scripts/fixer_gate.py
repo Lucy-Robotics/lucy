@@ -55,11 +55,9 @@ def coderabbit_remarks(threads: list[dict], review: int) -> list[dict]:
 def outcome(remarks: list[dict], tries: int) -> dict[str, str]:
     if remarks and tries < MAX_TRIES:
         return {"run": "true", "remarks": json.dumps(remarks)}
-    serious = [remark for remark in remarks if remark["kind"] in ("bug", "ci")]
-    if serious:
-        said = "; ".join(f"{remark['path']} {remark['text']}".strip().replace("\n", " ") for remark in serious)
-        return {"ask": f"The Fixer stops after {MAX_TRIES} commits in a row, a person should take over. What is left: {said}"}
-    return {}
+    # The remarks of a review stay visible in the run and on the diff.
+    failure = next((remark["text"] for remark in remarks if remark["kind"] == "ci"), None)
+    return {"ask": f"CI still fails after {MAX_TRIES} commits of the Fixer. {failure.split(' Their logs')[0]}"} if failure else {}
 
 
 def failed_jobs(run_id: str) -> set[str]:

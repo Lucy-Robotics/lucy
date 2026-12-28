@@ -51,6 +51,16 @@ def settled(patch_file, *verdicts, remarks=(BUG,), checks=("bash other.sh",)):
     return settle(list(remarks), {"verdicts": list(verdicts), "checks": list(checks)}, patch_file)
 
 
+def run_main(tmp_path, monkeypatch, patch_file):
+    output = tmp_path / "output"
+    monkeypatch.setenv("REMARKS", json.dumps([BUG]))
+    monkeypatch.setenv("RESULT", json.dumps({"subject": "", "checks": [], "verdicts": [verdict()]}))
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    monkeypatch.setattr(sys, "argv", ["fixer_prove.py", patch_file])
+    fixer_prove.main()
+    return output.read_text()
+
+
 def test_a_fix_whose_test_fails_before_and_passes_after_is_proved():
     assert settled(patch(add="echo $(($1 + $2))\n", test=TEST), verdict())[0]["verdict"] == "fixed"
     assert "+" in Path("add.sh").read_text()
@@ -97,7 +107,7 @@ def test_the_fix_of_a_ci_failure_can_be_in_the_test_that_failed():
     ("control_panel/src/Components/Page.tsx", False),
     ("installer/tasks.py", False),
 ])
-def test_only_code_that_can_move_the_robot_is_kept_from_the_fixer(path, moves):
+def test_code_that_can_move_the_robot_is_known_by_its_place(path, moves):
     assert can_move_the_robot(path) == moves
 
 
@@ -107,9 +117,11 @@ def test_every_place_that_can_move_the_robot_exists():
         assert list(root.glob(f"{place.rstrip('/')}*")), place
 
 
-def test_a_proved_fix_of_code_that_can_move_the_robot_is_left_to_a_person():
-    answer = settled(patch(add="echo $(($1 + $2))\n", modules__core__a="exit 0\n", test=TEST), verdict())[0]
-    assert answer["verdict"] == "human" and "can move the robot" in answer["reason"]
+def test_a_proved_fix_of_code_that_can_move_the_robot_is_fixed_and_says_so(tmp_path, monkeypatch):
+    fix = patch(add="echo $(($1 + $2))\n", modules__core__a="exit 0\n", test=TEST)
+    output = run_main(tmp_path, monkeypatch, fix)
+    assert "fixed<<END_OF_fixed\ntrue\n" in output and "robot<<END_OF_robot\ntrue\n" in output
+    assert "ask<<END_OF_ask\n\nEND_OF_ask" in output
 
 
 def test_a_ci_failure_without_a_fix_calls_a_person_and_a_remark_without_an_answer_is_left():
@@ -120,11 +132,6 @@ def test_a_ci_failure_without_a_fix_calls_a_person_and_a_remark_without_an_answe
 
 def test_an_empty_patch_is_never_a_fix(tmp_path, monkeypatch):
     Path("../fix.patch").touch()
-    output = tmp_path / "output"
-    monkeypatch.setenv("REMARKS", json.dumps([BUG]))
-    monkeypatch.setenv("RESULT", json.dumps({"subject": "", "checks": [], "verdicts": [verdict()]}))
-    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
-    monkeypatch.setattr(sys, "argv", ["fixer_prove.py", "../fix.patch"])
-    fixer_prove.main()
-    assert "fixed<<END_OF_fixed\nfalse\n" in output.read_text()
-    assert "- **Left** `add.sh:1`: Seen." in output.read_text()
+    output = run_main(tmp_path, monkeypatch, "../fix.patch")
+    assert "fixed<<END_OF_fixed\nfalse\n" in output and "robot<<END_OF_robot\nfalse\n" in output
+    assert "- **Left** `add.sh:1`: Seen." in output

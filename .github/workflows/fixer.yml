@@ -117,6 +117,26 @@ jobs:
           path: reviews.json
           key: ${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}-fixer
           restore-keys: ${{ env.CACHE_KEY }}-
+      # A push of the Fixer starts CI again; one with GITHUB_TOKEN would not.
+      - uses: actions/create-github-app-token@v3
+        id: fixer
+        with:
+          client-id: ${{ vars.LUCY_FIXER_CLIENT_ID }}
+          private-key: ${{ secrets.LUCY_FIXER_PRIVATE_KEY }}
+      - name: Keep robot code out of an approved pull request
+        if: env.FIXED == 'true' && needs.agent.outputs.robot == 'true'
+        env:
+          GH_TOKEN: ${{ steps.fixer.outputs.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ "$(gh pr view "$PR_NUMBER" --json reviewDecision --jq .reviewDecision)" = APPROVED ] || exit 0
+          if jq -en 'env.ANSWERS | fromjson | any(.verdict == "fixed" and (.kind == "bug" or .kind == "ci"))' > /dev/null; then
+            gh pr review "$PR_NUMBER" --comment --body "A tested fix of robot code waits in [this run]($RUN), as the artifact \`fix\`: this pull request is already approved, so read the fix before adding it."
+          fi
+          {
+            echo FIXED=false
+            echo "ANSWERS=$(jq -cn 'env.ANSWERS | fromjson | map(if .verdict == "fixed" then .verdict = "human" else . end)')"
+          } >> "$GITHUB_ENV"
       - name: Keep the answers in the run, and for the next review
         env:
           REPORT: ${{ needs.agent.outputs.report }}
@@ -129,12 +149,6 @@ jobs:
         with:
           path: reviews.json
           key: ${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}-fixer
-      # A push of the Fixer starts CI again; one with GITHUB_TOKEN would not.
-      - uses: actions/create-github-app-token@v3
-        id: fixer
-        with:
-          client-id: ${{ vars.LUCY_FIXER_CLIENT_ID }}
-          private-key: ${{ secrets.LUCY_FIXER_PRIVATE_KEY }}
       - name: Call a person
         if: needs.agent.outputs.ask
         run: gh pr review "$PR_NUMBER" --comment --body "$ASK"
