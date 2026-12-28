@@ -4,12 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeRosConnection } from './fakeRosConnection.ts';
 import { useRobotModel } from '../src/hooks/useRobotModel.ts';
-import { RobotDescriptionHandler } from '../src/Services/ros/handlers/RobotDescription.handler.ts';
+import { describeRobot } from './describeRobot.ts';
 import { ROBOT_URDF } from './fixtures/backendReplies.ts';
-
-const describe = (urdf: string | null) => act(async () => (
-    RobotDescriptionHandler.getInstance() as unknown as { setUrdf: (urdf: string | null) => void }
-).setUrdf(urdf));
 
 test('a robot that is still starting is not reported as silent, a started one is after 20 s', async (t) => {
     t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
@@ -28,9 +24,9 @@ test('a model stops being the one of a robot that no longer describes itself', a
     fakeRosConnection();
     const hook = await renderHook(() => useRobotModel(), undefined);
     assert.equal(hook.result.current.isDescribed, false);
-    await describe(ROBOT_URDF);
+    await describeRobot(ROBOT_URDF);
     assert.equal(hook.result.current.isDescribed, true);
-    await describe(null);
+    await describeRobot(null);
     assert.equal(hook.result.current.isDescribed, false);
     await hook.unmount();
 });

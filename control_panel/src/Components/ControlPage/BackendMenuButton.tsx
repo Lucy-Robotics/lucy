@@ -3,44 +3,26 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { Dropdown, Tooltip } from 'antd';
-import { DownOutlined, LoadingOutlined } from '@ant-design/icons';
-import { HUD_TOOLTIP_DELAY_S } from './ControlToggleButton';
+import { LaunchMenuButton } from './LaunchMenuButton.tsx';
 import { backendLabel, backendSwitchMenu } from '../../Utils/backendSwitchMenu.ts';
 
 interface BackendMenuButtonProps {
+    /** Empty while no backend is chosen. */
     backend: string;
     backends: string[];
     switchingTo: string | null;
+    isLoading?: boolean;
     blockedReason: string | null;
     onSelect: (backend: string) => void;
     onManage: () => void;
 }
 
-export const BackendMenuButton = ({ backend, backends, switchingTo, blockedReason, onSelect, onManage }: BackendMenuButtonProps) => {
-    const name = backendLabel(switchingTo ?? backend);
-    const button = (
-        <button
-            type="button"
-            className="chamfer-box robot-menu-btn"
-            disabled={blockedReason !== null}
-            aria-label={`Backend: ${name}`}
-            aria-haspopup={blockedReason === null ? 'menu' : undefined}
-        >
-            {switchingTo && <LoadingOutlined className="robot-menu-icon" />}
-            <span className="robot-menu-name">{name}</span>
-            <DownOutlined className="robot-menu-caret" />
-        </button>
-    );
-    return (
-        <Tooltip placement="bottomLeft" title={blockedReason ?? 'Switch or manage backends'} mouseEnterDelay={HUD_TOOLTIP_DELAY_S}>
-            <span className="robot-menu-slot">
-                {blockedReason === null ? (
-                    <Dropdown menu={backendSwitchMenu(backend, backends, onSelect, onManage)} trigger={['click']} placement="bottomLeft">
-                        {button}
-                    </Dropdown>
-                ) : button}
-            </span>
-        </Tooltip>
-    );
-};
+export const BackendMenuButton = ({ backend, backends, switchingTo, isLoading, blockedReason, onSelect, onManage }: BackendMenuButtonProps) => (
+    <LaunchMenuButton
+        kind="Backend"
+        name={backendLabel(switchingTo ?? backend)}
+        menu={backendSwitchMenu(backend, backends, onSelect, onManage)}
+        isLoading={isLoading}
+        blockedReason={blockedReason}
+    />
+);

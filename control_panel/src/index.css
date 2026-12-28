@@ -1940,6 +1940,46 @@ h6 {
   color: var(--color-text-muted);
 }
 
+/* The middle of the 3D view, which TAKE CONTROL and an 8px gap leave below the toolbar. */
+.viewer-toolbar-menus.is-centered {
+  position: absolute;
+  inset: 52px 0 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 16px;
+}
+
+@media (max-width: 767px) {
+  .viewer-toolbar:has(.is-centered) {
+    position: static;
+  }
+
+  .viewer-toolbar-menus.is-centered {
+    inset: 0 0 52px;
+  }
+}
+
+.viewer-toolbar-menus.is-centered .robot-menu-btn {
+  --chamfer: 10px;
+  height: 56px;
+  padding: 0 24px;
+  gap: 12px;
+  font-size: 18px;
+}
+
+.viewer-toolbar-menus.is-centered .robot-menu-btn.is-unset {
+  --frame: var(--color-highlight);
+}
+
+.viewer-toolbar-menus.is-centered .robot-menu-caret {
+  font-size: 12px;
+}
+
 .robot-menu-slot {
   display: inline-flex;
   cursor: not-allowed;

@@ -7,7 +7,6 @@ import { createElement } from 'react';
 import type { MenuProps } from 'antd';
 import { AppstoreAddOutlined } from '@ant-design/icons';
 
-export const HARDWARE_BACKEND = 'hardware';
 const MANAGE_BACKENDS_KEY = 'manage-backends';
 
 export const backendLabel = (backend: string): string => backend.charAt(0).toUpperCase() + backend.slice(1);
