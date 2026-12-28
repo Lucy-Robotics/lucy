@@ -76,7 +76,7 @@ export const LucyLoader: React.FC<LucyLoaderProps> = ({
                 {detail ? (
                     <Text
                         style={{
-                            color: 'var(--color-text-secondary)',
+                            color: 'var(--color-text-primary)',
                             fontFamily: fonts.mono,
                             fontSize: 12,
                             marginTop: 8,

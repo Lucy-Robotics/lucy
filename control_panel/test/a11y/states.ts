@@ -50,6 +50,10 @@ export const STATES: State[] = [
     )))),
     ...CVD_THEMES.map((theme) => ({ id: `control.connected.${theme}`, route: '/', connection: 'connected' as const, theme })),
     { id: 'control.unreachable.default', route: '/', connection: 'unreachable', theme: 'default' },
+    ...MAIN_THEMES.map((theme) => ({
+        id: `closed.${theme}`, route: '/', connection: 'closing' as const, theme,
+        open: (page: Page) => page.getByText('LUCY IS STOPPED').waitFor(),
+    })),
     { id: 'not-found.idle.default', route: '/does-not-exist', connection: 'idle', theme: 'default' },
     { id: 'getting-started.connected.default', route: '/', connection: 'connected', theme: 'default', firstVisit: true },
     { id: 'settings.connected.default', route: '/', connection: 'connected', theme: 'default', open: openSettings },

@@ -10,8 +10,9 @@ import { INSTANCE_API_PORT, ROBOT_URDF, ROS_SERVICES, ROS_TOPICS, instanceUnit, 
 /**
  * unreachable: no backend at all. idle: lucyd answers, no robot runs.
  * connected: lucyd runs one emulated InMoov and its ROS bridge answers.
+ * closing: lucyd answers, then says that it closes.
  */
-export type Connection = 'unreachable' | 'idle' | 'connected';
+export type Connection = 'unreachable' | 'idle' | 'connected' | 'closing';
 
 const INSTANCE = 'inmoov_urdf';
 const ROBOT_UNIT = `lucy.emulator@${INSTANCE}`;
@@ -45,7 +46,8 @@ type Answer = (text: string) => unknown[];
 
 const lucyd = (connection: Connection): Answer => (text) => {
     const request = JSON.parse(text) as ClientRequest;
-    return [{ type: 'response', id: request.id, reply: lucydReply(request, connection) }];
+    const closes = connection === 'closing' && request.cmd === 'instances';
+    return [{ type: 'response', id: request.id, reply: lucydReply(request, connection) }, ...(closes ? [{ type: 'event', event: 'shutting_down' }] : [])];
 };
 
 /** Just enough rosbridge v2 for the panel to render a connected robot. */

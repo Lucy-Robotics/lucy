@@ -66,7 +66,6 @@
     "desktop | robot-configuration.connected.lucy-light | label | td:nth-child(8) > .ant-input-number.ant-input-number-sm.ant-input-number-outlined > .ant-input-number-input-wrap > input[aria-valuemax=\"360\"][aria-valuemin=\"0\"][step=\"1\"]",
     "desktop | robot-configuration.connected.lucy-light | label | td:nth-child(9) > .ant-input-number.ant-input-number-sm.ant-input-number-outlined > .ant-input-number-input-wrap > input[aria-valuemax=\"360\"][aria-valuemin=\"0\"][step=\"1\"]",
     "desktop | robot-configuration.idle.default | color-contrast | .ant-tag-purple > span",
-    "desktop | robot-configuration.idle.default | color-contrast | .ant-typography:nth-child(3)",
     "desktop | sensors.connected.default | label | #rc-*",
     "desktop | sensors.connected.lucy-light | label | #rc-*",
     "desktop | sensors.idle.default | label | #rc-*",

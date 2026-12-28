@@ -20,6 +20,8 @@ interface RobotInstancesValue extends RobotInstances {
     status: LucydConnectionStatus;
     /** lucyd has neither answered nor failed yet: whether a robot runs is unknown. */
     isAsking: boolean;
+    /** lucyd said that it closes, and has not come back since. */
+    isClosed: boolean;
     modules: ModuleInfo[];
 }
 
@@ -34,6 +36,7 @@ const NO_INSTANCES: RobotInstancesValue = {
     client: null,
     status: 'unreachable',
     isAsking: false,
+    isClosed: false,
     modules: [],
 };
 
@@ -48,6 +51,7 @@ export const RobotInstancesProvider: React.FC<{ children: React.ReactNode }> = (
     const [client, setClient] = useState<LucydClient | null>(null);
     const [status, setStatus] = useState<LucydConnectionStatus>('connecting');
     const [hasFailed, setHasFailed] = useState(false);
+    const [isClosed, setIsClosed] = useState(false);
     const [modules, setModules] = useState<ModuleInfo[]>([]);
     // Mirror of `modules`, readable from the event handler without a state updater.
     const modulesRef = useRef<ModuleInfo[]>([]);
@@ -85,10 +89,14 @@ export const RobotInstancesProvider: React.FC<{ children: React.ReactNode }> = (
         };
         next.onStatusChange((value) => {
             setStatus(value);
-            if (value === 'connected') void loadModules();
+            if (value === 'connected') {
+                setIsClosed(false);
+                void loadModules();
+            }
             if (value === 'unreachable') setHasFailed(true);
         });
         next.onEvent((event) => {
+            if (event.event === 'shutting_down') setIsClosed(true);
             if (event.event === 'reloaded') void loadModules();
             // Keep unit states live: the control page waits for them.
             if (event.event === 'state') {
@@ -119,7 +127,7 @@ export const RobotInstancesProvider: React.FC<{ children: React.ReactNode }> = (
     }, [instances, selected, select]);
 
     return (
-        <RobotInstancesContext.Provider value={{ ...robots, client, status, isAsking: !robots.isListed && !hasFailed, modules }}>
+        <RobotInstancesContext.Provider value={{ ...robots, client, status, isAsking: !robots.isListed && !hasFailed, isClosed, modules }}>
             {children}
         </RobotInstancesContext.Provider>
     );
