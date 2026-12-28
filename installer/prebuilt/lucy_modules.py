@@ -4,6 +4,7 @@ import argparse
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -95,13 +96,21 @@ def holds_own_work(folder: Path) -> bool:
                 or git(folder, "log", "--oneline", "--branches", "--not", "--remotes"))
 
 
+def delete_read_only(delete, path: str, error: OSError) -> None:
+    """Windows does not delete a read-only file, and Git makes its objects read-only."""
+    if os.name != "nt" or not isinstance(error, PermissionError):
+        raise error
+    os.chmod(path, stat.S_IWRITE)
+    delete(path)
+
+
 def remove(name: str) -> bool:
     folder = find(name)
     if not folder:
         raise ValueError(f"no module named {name} in {user_modules.MODULES}")
     if holds_own_work(folder):
         raise ValueError(f"{name} holds work that is only on this computer. To lose it, delete {folder}")
-    shutil.rmtree(folder)
+    shutil.rmtree(folder, onexc=delete_read_only)
     print(f"Removed {name}")
     return load()
 
