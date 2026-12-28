@@ -26,6 +26,7 @@ type BridgeInternals = {
     setConnectionStatus: (status: ConnectionStatus) => void;
 };
 
+/** A service whose answer is undefined never answers. */
 export function fakeRosConnection({ hardwareYaml = HARDWARE_YAML, services = {} as Record<string, unknown> } = {}) {
     const bridge = RosService.getInstance();
     const internals = bridge as unknown as BridgeInternals;
@@ -37,6 +38,7 @@ export function fakeRosConnection({ hardwareYaml = HARDWARE_YAML, services = {} 
         if (message.op === 'call_service' && message.service! in services) {
             const answer = services[message.service!];
             const values = typeof answer === 'function' ? answer(message.args) : answer;
+            if (values === undefined) return;
             queueMicrotask(() => ros.emit(message.id!, { result: true, values }));
         } else if (message.op === 'call_service' && message.service?.endsWith('get')) {
             const values = HARDWARE_CONFIG(hardwareYaml);
