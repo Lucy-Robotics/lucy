@@ -112,9 +112,13 @@ def matching_tty_nodes() -> list[tuple[Path, str, str, str]]:
 
 
 def blocked_nodes() -> list[Path]:
-    """The plugged Lucy devices, when Linux lets this user open none of them."""
-    nodes = [node for node, *_ in matching_tty_nodes()]
-    return [] if any(os.access(node, os.R_OK | os.W_OK) for node in nodes) else nodes
+    """The plugged Lucy devices of each kind, when Linux lets this user open none of that kind."""
+    kinds: dict[tuple[str, str], list[Path]] = {}
+    for node, vid, pid, _ in matching_tty_nodes():
+        kinds.setdefault((vid, pid), []).append(node)
+    return [
+        node for nodes in kinds.values() if not any(os.access(n, os.R_OK | os.W_OK) for n in nodes) for node in nodes
+    ]
 
 
 def udev_rules_installed() -> bool:

@@ -115,8 +115,8 @@ The default modules, the SO-101's host firmware and the built panel also fit in 
 ```bash
 pixi run prebuilt-package                              # build/prebuilt/<platform>/lucy-<version>-<build>.conda
 pixi run prebuilt-workspace https://<download folder>  # build/prebuilt/lucy-prebuilt.tar.gz, once the packages are at that URL
-LUCY_RELEASE=file://$PWD/build/prebuilt sh installer/install.sh   # installs it in ./lucy
-lucy                                                   # or lucy hardware: the SO-101 plugged in over USB instead of the emulator
+LUCY_DIR=~/lucy-try LUCY_RELEASE=file://$PWD/build/prebuilt sh installer/install.sh   # the lucy command then starts this one
+~/lucy-try/lucy                                        # or ~/lucy-try/lucy hardware: the SO-101 plugged in over USB instead of the emulator
 ```
 
 - `lucy_api` serves the panel on `http://localhost:4004` (`PORT_CONTROL_PANEL`) and to the local network: anyone on it can take control.

@@ -100,18 +100,22 @@ install_prebuilt() {
   if [ -f "$dir/install.py" ]; then
     die "$dir is a clone of Lucy: run 'lucy update' in it, or set LUCY_DIR to another folder."
   fi
-  if [ -d "$dir" ] && [ "$(ls -A "$dir" | grep -vx .download)" ] && [ ! -f "$dir/pixi.lock" ]; then
+  if [ -d "$dir" ] && [ "$(ls -A "$dir" | grep -vx .download)" ] &&
+    ! { [ -f "$dir/lucy" ] && grep -qsx 'name = "lucy"' "$dir/pixi.toml"; }; then
     die "$dir holds other files. Set LUCY_DIR to another folder."
   fi
   release=${LUCY_RELEASE:-https://github.com/Lucy-Robotics/lucy/releases/latest/download}
   mkdir -p "$dir"
   cd "$dir"
-  curl -fsSL "$release/lucy-prebuilt.tar.gz" -o .download || {
-    rm -f .download
+  rm -rf .download
+  mkdir .download
+  if ! curl -fsSL "$release/lucy-prebuilt.tar.gz" -o .download/archive || ! tar -xzf .download/archive -C .download; then
+    rm -rf .download
     die "could not download $release/lucy-prebuilt.tar.gz"
-  }
-  tar -xzf .download
-  rm .download
+  fi
+  rm .download/archive
+  mv -f .download/* .
+  rmdir .download
   PATH="${PIXI_HOME:-$HOME/.pixi}/bin:$PATH"
   pixi_is_recent || curl -fsSL https://pixi.sh/install.sh | PIXI_VERSION=0.86.0 bash
   pixi install --locked
@@ -129,7 +133,8 @@ add_lucy_command() {
   bin=${LUCY_BIN_DIR:-$HOME/.local/bin}
   mkdir -p "$bin"
   rm -f "$bin/lucy"
-  printf '#!/bin/sh\nexec "%s/lucy" "$@"\n' "$PWD" >"$bin/lucy"
+  launcher=$(printf '%s\n' "$PWD/lucy" | sed "s/'/'\\\\''/g")
+  printf "#!/bin/sh\nexec '%s' \"\$@\"\n" "$launcher" >"$bin/lucy"
   chmod +x "$bin/lucy"
   start=lucy
   case ":$PATH:" in *":$bin:"*) return ;; esac

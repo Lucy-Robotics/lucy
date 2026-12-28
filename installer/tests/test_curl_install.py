@@ -12,7 +12,7 @@ import pytest
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Linux and macOS installer")
 
 SCRIPT = Path(__file__).resolve().parents[1] / "install.sh"
-REAL_TOOLS = ("sh", "ls", "sed", "cat", "mkdir", "chmod", "cp", "rm", "tar", "gzip", "grep", "basename", "sort", "head")
+REAL_TOOLS = ("sh", "ls", "sed", "cat", "mkdir", "chmod", "cp", "rm", "tar", "gzip", "grep", "mv", "rmdir", "basename", "sort", "head")
 FAKE_TOOL = '#!/bin/sh\necho "{name} $*" >> "$LOG"\n'
 FAKE_GIT = FAKE_TOOL.format(name="git") + """
 if [ "$1" = clone ]; then
@@ -75,7 +75,7 @@ def machine(tmp_path):
 
 
 RELEASE = "https://github.com/Lucy-Robotics/lucy/releases/latest/download/lucy-prebuilt.tar.gz"
-DOWNLOAD = [f"curl -fsSL {RELEASE} -o .download", "pixi install --locked"]
+DOWNLOAD = [f"curl -fsSL {RELEASE} -o .download/archive", "pixi install --locked"]
 
 
 def test_by_default_it_installs_the_prebuilt_lucy_without_git_or_python(machine):
@@ -86,9 +86,10 @@ def test_by_default_it_installs_the_prebuilt_lucy_without_git_or_python(machine)
     assert sorted(os.listdir(machine.root / "lucy")) == ["lucy", "pixi.lock", "pixi.toml"]
 
 
-def test_the_lucy_command_starts_the_installed_lucy_from_any_folder(machine):
-    machine.install()
-    installed = machine.root / "lucy" / "lucy"
+@pytest.mark.parametrize("folder", ["lucy", "l'été $HOME `id` \"x\" \\"])
+def test_the_lucy_command_starts_the_installed_lucy_from_any_folder(machine, folder):
+    assert machine.install(LUCY_DIR=folder)[0] == 0
+    installed = machine.root / folder / "lucy"
     installed.write_text('#!/bin/sh\necho "started $*"\n')
     installed.chmod(0o755)
     command = [str(machine.root / ".local" / "bin" / "lucy"), "allow-usb", "a b"]
@@ -138,11 +139,21 @@ def test_a_failed_download_installs_nothing(machine):
     assert code == 1 and "could not download" in out and len(log) == 1
 
 
-def test_the_same_command_works_again_after_a_download_cut_midway(machine):
-    machine.add("curl", '#!/bin/sh\nfor out; do :; done\necho half > "$out"\nexit 18\n')
-    assert machine.install()[0] == 1 and os.listdir(machine.root / "lucy") == []
+@pytest.mark.parametrize("is_update", [False, True])
+@pytest.mark.parametrize("curl_code", [18, 0])
+def test_a_download_cut_midway_changes_nothing_and_the_same_command_works_again(machine, is_update, curl_code):
+    if is_update:
+        machine.install()
+    lucy = machine.root / "lucy"
+    before = {file.name: file.read_bytes() for file in lucy.glob("*")}
+    half = machine.root / "half"
+    half.write_bytes(machine.archive.read_bytes()[:-40])
+    machine.add("curl", f'#!/bin/sh\nfor out; do :; done\ncp {half} "$out"\nexit {curl_code}\n')
+    code, out, _ = machine.install()
+    assert code == 1 and "could not download" in out
+    assert {file.name: file.read_bytes() for file in lucy.iterdir()} == before
     machine.add("curl", FAKE_CURL)
-    (machine.root / "lucy" / ".download").touch()
+    (lucy / ".download").mkdir()
     assert machine.install()[0] == 0
 
 
@@ -152,6 +163,15 @@ def test_the_prebuilt_lucy_never_lands_in_a_folder_that_is_not_its_own(machine, 
     (machine.root / "lucy" / file).touch()
     code, out, log = machine.install()
     assert code == 1 and reason in out and log == []
+
+
+def test_another_pixi_project_is_left_alone(machine):
+    project = machine.root / "lucy"
+    project.mkdir()
+    (project / "pixi.toml").write_text('[workspace]\nname = "lucy"\n')
+    (project / "pixi.lock").touch()
+    code, out, log = machine.install()
+    assert code == 1 and "holds other files" in out and log == []
 
 
 def test_an_unknown_argument_is_refused(machine):

@@ -27,10 +27,16 @@ def usb_is_blocked() -> bool:
 
 
 def panel_port_is_taken() -> bool:
-    with socket.socket() as connection:
+    with socket.socket() as connection, socket.socket() as panel:
         connection.settimeout(1)
-        if connection.connect_ex(("127.0.0.1", PORT)) != 0:
-            return False
+        if os.name != "nt":
+            panel.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            panel.bind(("0.0.0.0", PORT))
+            if connection.connect_ex(("127.0.0.1", PORT)) != 0:
+                return False
+        except OSError:
+            pass
     print(f"Port {PORT} is already used, by another Lucy or another program. Stop it, or start this one with "
           f"another port: PORT_CONTROL_PANEL={PORT + 1} PORT_API=9181 ROS_DOMAIN_ID=1", file=sys.stderr)
     return True
@@ -41,6 +47,7 @@ def main() -> int:
         return int(panel_port_is_taken())
     if usb_is_blocked() or panel_port_is_taken():
         return 1
+    os.environ.pop("LUCYD_ADDR", None)  # lucyctl would send the robot to another lucyd
     daemon = subprocess.Popen(["lucyd", "run"], env={**os.environ, **FREE_PORTS}, start_new_session=True)
     # Windows sends Ctrl-C to lucyd too, and terminate() there would leave the robot's programs running.
     stop = (lambda *_: None) if os.name == "nt" else (lambda *_: daemon.terminate())

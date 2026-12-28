@@ -109,6 +109,15 @@ def test_launcher_runs_the_emulator_unless_given_a_task(tmp_path, args, expected
     assert run.stdout.strip() == expected
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="the Windows launcher")
+@pytest.mark.parametrize("args, expected", [([], "run --locked emulator"), (["hardware", "x"], "run --locked hardware x")])
+def test_windows_launcher_runs_the_emulator_unless_given_a_task(tmp_path, args, expected):
+    (tmp_path / "pixi.cmd").write_text("@echo %*\n")
+    run = subprocess.run(["cmd", "/c", str(PREBUILT / "lucy.cmd"), *args], capture_output=True, text=True, check=True,
+                         env={**os.environ, "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"})
+    assert run.stdout.strip() == expected
+
+
 def test_the_package_holds_the_files_its_units_run(tmp_path):
     catalog = module_selection.catalog()
     modules = module_selection.resolve(build_workspace.picks(catalog), catalog)
@@ -145,6 +154,7 @@ def test_the_arm_runs_under_its_own_lucyd_that_outlives_a_closed_terminal(tmp_pa
     monkeypatch.setenv("LUCY_ROOT", str(tmp_path))
     monkeypatch.setenv("LUCY_WORKSPACE", str(tmp_path))
     monkeypatch.setenv("LUCYD_LISTEN", "127.0.0.1:7420")
+    monkeypatch.setenv("LUCYD_ADDR", "127.0.0.1:7420")
     monkeypatch.delitem(sys.modules, "lucy_hardware", raising=False)
     import lucy_hardware
 
@@ -162,6 +172,7 @@ def test_the_arm_runs_under_its_own_lucyd_that_outlives_a_closed_terminal(tmp_pa
 
     def run(command, **_):
         assert lucy_hardware.RUNNING.is_file(), "started before this lucyd wrote its address"
+        assert "LUCYD_ADDR" not in os.environ, "started by another lucyd"
         return subprocess.CompletedProcess(command, 0)
 
     def sleep(_):
@@ -180,13 +191,14 @@ def test_the_arm_runs_under_its_own_lucyd_that_outlives_a_closed_terminal(tmp_pa
     assert daemons[0].has_its_own_session
 
 
-def test_a_panel_port_already_used_says_how_to_change_it(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize("address", ["127.0.0.1", "0.0.0.0"])
+def test_a_panel_port_already_used_says_how_to_change_it(tmp_path, monkeypatch, capsys, address):
     monkeypatch.setenv("LUCY_ROOT", str(tmp_path))
     monkeypatch.setenv("LUCY_WORKSPACE", str(tmp_path))
     monkeypatch.delitem(sys.modules, "lucy_hardware", raising=False)
     import lucy_hardware
 
-    with socket.create_server(("127.0.0.1", 0)) as other_lucy:
+    with socket.create_server((address, 0)) as other_lucy:
         monkeypatch.setattr(lucy_hardware, "PORT", other_lucy.getsockname()[1])
         assert lucy_hardware.panel_port_is_taken()
         monkeypatch.setattr(sys, "argv", ["lucy_hardware", "--check-port"])
