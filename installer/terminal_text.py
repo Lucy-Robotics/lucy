@@ -58,5 +58,5 @@ def display_width(text: str) -> int:
 def clock_text(seconds: float) -> str:
     seconds = int(seconds)
     if seconds >= 3600:
-        return f"{seconds // 3600}:{seconds // 60:02d}:{seconds % 60:02d}"
+        return f"{seconds // 3600}:{seconds // 60 % 60:02d}:{seconds % 60:02d}"
     return f"{seconds // 60:02d}:{seconds % 60:02d}" if seconds >= 60 else f"{seconds}s"
