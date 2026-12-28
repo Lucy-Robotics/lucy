@@ -185,6 +185,11 @@ def _run(
         start("reload")
 
         def reload_applied() -> tuple[bool, str]:
+            progress(
+                phase="reload",
+                progress=0.0,
+                detail="checking the active configuration",
+            )
             _require_still_active(config, config_store, paths)
             return reload()
 

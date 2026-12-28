@@ -57,6 +57,7 @@ class Robot:
         self.table = root / "src/firmware_stub/config" / f"config_{BOARD}.c"
         self.events: list[str] = []
         self.rendered: list[str] = []
+        self.phases: list[str] = []
 
     def write_definition(self, mapping: dict) -> None:
         actuators = [
@@ -94,7 +95,7 @@ class Robot:
             PipelineRequest(mapping_file=mapping_file, **flags),
             paths=self.paths,
             config_store=self.store,
-            progress=lambda **_kw: None,
+            progress=lambda *, phase, **_kw: self.phases.append(phase),
             reload=lambda: self.events.append("reload") or (True, "ok"),
             wait_uptime=None,
             build_timeout_seconds=1,
@@ -301,6 +302,21 @@ def test_another_preset_activated_during_the_flash_is_not_loaded(
     assert not result.success
     assert f"flash done for {BOARD}" in result.message
     assert "the active configuration changed" in result.errors[0]
+
+
+@pytest.mark.parametrize("flags", APPLIES)
+def test_a_refused_reload_is_reported_in_the_reload_phase(robot, monkeypatch, flags):
+    render = execute.render_outputs
+
+    def render_then_activate(*args, **kwargs):
+        render(*args, **kwargs)
+        robot.store.activate("b")
+
+    monkeypatch.setattr(execute, "render_outputs", render_then_activate)
+    result = robot.run("a", **flags)
+    assert "the active configuration changed" in result.message
+    assert "reload" not in robot.events
+    assert robot.phases[-1] == "reload"
 
 
 def test_the_applied_preset_activated_again_during_the_flash_is_loaded(
