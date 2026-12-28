@@ -9,7 +9,7 @@ import { fakeLucyd } from './fakeLucyd.ts';
 import { describeRobot } from './describeRobot.ts';
 import { ROBOT_URDF } from './fixtures/backendReplies.ts';
 import type { ActiveState, JobKind } from '../src/Services/lucyd/types.ts';
-import { STOPPED_KEY, StopLucyButton } from '../src/Components/StopLucyButton.tsx';
+import { StopLucyButton } from '../src/Components/StopLucyButton.tsx';
 import { RobotControlPanel } from '../src/Pages/RobotControlPanel.tsx';
 import { ActiveHardwareRosProvider } from '../src/contexts/ActiveHardwareRosContext.tsx';
 import { PaginatedCategoriesProvider } from '../src/contexts/PaginatedCategoriesContext.tsx';
@@ -341,7 +341,20 @@ test('Stop Lucy stops the robot, then the panel, through lucyd', async () => {
     assert.deepEqual(lucyd.commands(), [
         'stop lucy.emulator@inmoov_urdf', 'stop control_panel.session', 'stop control_panel.dev',
     ]);
-    assert.equal(sessionStorage.getItem(STOPPED_KEY), '1');
-    sessionStorage.removeItem(STOPPED_KEY);
+    await close();
+});
+
+test('a robot started after Stop Lucy shows its progress, then its failure', async () => {
+    const { ros, lucyd, pick, close, text } = await renderRunningInMoov();
+    await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Stop Lucy"]')!.click());
+    await ros.setConnection('disconnected');
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
+    await pick('Backend', 'Emulator');
+    await pick('Robot', 'Marty');
+    assert.match(text(), /Starting Marty/);
+    await lucyd.setUnit('lucy.emulator@marty_urdf', 'activating', 'start');
+    await lucyd.setUnit('lucy.emulator@marty_urdf', 'failed');
+    assert.ok(await waitFor(() => /Marty did not start/.test(text())));
+    await dismiss();
     await close();
 });

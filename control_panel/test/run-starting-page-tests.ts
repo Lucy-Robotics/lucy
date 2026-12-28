@@ -71,10 +71,8 @@ const isWaiting = () => panel.container.querySelector('.joint-skeleton') !== nul
 assert.ok(isWaiting(), 'the control page shows its layout with placeholders while the bridge is down');
 assert.match(text(), /Connecting to Lucy/, 'the toolbar says what is awaited');
 
-sessionStorage.setItem('lucy-stopped', '1');
 await setBridgeStatus('connecting');
-assert.match(text(), /LUCY IS STOPPED.*Run lucy in a terminal/, 'after a stop the page says Lucy is stopped and how to start it');
-sessionStorage.removeItem('lucy-stopped');
+assert.match(text(), /Connecting to Lucy/, 'dialling the bridge keeps the same words');
 
 await setBridgeStatus('connected');
 await act(async () => { fakeRos.emit(STATUS_TOPIC, { data: status('Building robot model') }); });

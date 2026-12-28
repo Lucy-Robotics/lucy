@@ -4,11 +4,12 @@
  */
 
 import React, { useContext } from 'react';
-import { Button, Card, Space, Typography } from 'antd';
+import { Button, Card, Grid, Space, Typography } from 'antd';
 import { ArrowLeftOutlined, HomeOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import {
     fonts,
+    getScreenPadding,
 } from '../Constants/theme.ts';
 import { HeaderHeightContext } from '../contexts/HeaderHeightContext.ts';
 import { CustomTitle } from '../Components/CustomTitle.tsx';
@@ -18,11 +19,12 @@ const { Text } = Typography;
 export const NotFound: React.FC = () => {
     const navigate = useNavigate();
     const headerHeight = useContext(HeaderHeightContext);
+    const screenPadding = getScreenPadding(Grid.useBreakpoint());
 
     return (
         <main
             style={{
-                minHeight: `calc(100dvh - ${headerHeight}px - 46px)`,
+                minHeight: `calc(100dvh - ${headerHeight}px - ${screenPadding * 2}px)`,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',

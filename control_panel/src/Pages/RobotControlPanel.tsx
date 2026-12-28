@@ -84,8 +84,6 @@ import { ManageModulesModal } from '../Components/ControlPage/ManageModulesModal
 import { addonModules, backendModules, robotModules } from '../Utils/manageModules.ts';
 import { JointPanelSkeleton } from '../Components/ControlPage/JointPanelSkeleton.tsx';
 import { RobotWaitNotice } from '../Components/ControlPage/RobotWaitNotice.tsx';
-import { LucyStopped } from '../Components/LucyStopped.tsx';
-import { STOPPED_KEY } from '../Components/StopLucyButton.tsx';
 import { useMeasuredHeight } from '../hooks/useMeasuredHeight';
 import { ANGLE_NOISE_RAD, withinNoise } from '../Utils/servoNoise.ts';
 import { CommandRail, COMMAND_RAIL_WIDTH } from '../Components/ControlPage/CommandRail.tsx';
@@ -679,10 +677,6 @@ export const RobotControlPanel: React.FC = () => {
     const componentStack = noRobot || (stackStatus?.status === 'stopping' && wait.isStale) ? <Card className="joint-category-card" /> : areJointsPending ? <JointPanelSkeleton /> : (
         <RobotComponentStack components={robotComponents(activeHardwareDoc)} sliders={sliders} page={controlPage} />
     );
-
-    if (wait.isStarting && !isConnected && sessionStorage.getItem(STOPPED_KEY)) {
-        return <LucyStopped />;
-    }
 
     const robotSwitchBlocked = wait.isStarting
         ? wait.reason

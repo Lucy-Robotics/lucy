@@ -71,7 +71,8 @@ const RoutedPage = () => {
         removeScrollbars = false;
     }
 
-    if (isClosed) return <Page contentStyle={{ display: 'grid', placeContent: 'center' }}><LucyStopped /></Page>;
+    // With its header, which dials the bridge again once Lucy is back.
+    if (isClosed) return <Page showHeader title contentStyle={{ display: 'grid', placeContent: 'center' }}><LucyStopped /></Page>;
 
     return (
         <Page

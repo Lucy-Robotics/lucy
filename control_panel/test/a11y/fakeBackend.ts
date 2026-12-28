@@ -10,7 +10,7 @@ import { INSTANCE_API_PORT, ROBOT_URDF, ROS_SERVICES, ROS_TOPICS, instanceUnit, 
 /**
  * unreachable: no backend at all. idle: lucyd answers, no robot runs.
  * connected: lucyd runs one emulated InMoov and its ROS bridge answers.
- * closing: lucyd answers, then says that it closes.
+ * closing: lucyd answers, then says that it closes and is gone.
  */
 export type Connection = 'unreachable' | 'idle' | 'connected' | 'closing';
 
@@ -76,6 +76,7 @@ export async function fakeBackend(page: Page, connection: Connection, log?: (lin
     await page.route(/\/robot\/description$/, (route) => (
         connection === 'connected' ? route.fulfill({ body: ROBOT_URDF }) : route.fulfill({ status: 502 })
     ));
+    let isLucydGone = connection === 'unreachable';
     await page.routeWebSocket(/.*/, (socket) => {
         const path = new URL(socket.url()).pathname;
         if (connection === 'connected' && path.endsWith('/robot/stream')) {
@@ -83,7 +84,7 @@ export async function fakeBackend(page: Page, connection: Connection, log?: (lin
             socket.send(JSON.stringify({ description: 'changed' }));
             return;
         }
-        const answer = path === '/lucyd' && connection !== 'unreachable' ? lucyd(connection)
+        const answer = path === '/lucyd' && !isLucydGone ? lucyd(connection)
             : connection === 'connected' && /^\/(api|api-port\/\d+)\/ros$/.test(path) ? rosbridge
                 : null;
         if (!answer) {
@@ -93,7 +94,12 @@ export async function fakeBackend(page: Page, connection: Connection, log?: (lin
         }
         socket.onMessage((text) => {
             log?.(`${path} > ${String(text).slice(0, 300)}`);
-            for (const reply of answer(String(text))) socket.send(JSON.stringify(reply));
+            for (const reply of answer(String(text))) {
+                socket.send(JSON.stringify(reply));
+                if ((reply as { event?: string }).event !== 'shutting_down') continue;
+                isLucydGone = true;
+                void socket.close();
+            }
         });
     });
 }
