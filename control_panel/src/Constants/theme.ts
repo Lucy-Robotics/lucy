@@ -4,7 +4,7 @@
  */
 
 // Spacing constants
-export const SPACING_SCREEN_BORDER = 30; // 30px - Screen border
+export const SPACING_SCREEN_BORDER = 23; // 23px - Screen border
 export const SPACING_STANDARD = 20;      // 20px - Standard spacing
 export const SPACING_LARGE = 40;         // 40px - Large spacing
 export const SPACING_SMALL = 12;         // 12px - Small spacing
@@ -17,7 +17,7 @@ export const getScreenPadding = (screens: { md?: boolean; lg?: boolean }): numbe
 };
 
 export const spacing = {
-    screenBorder: `${SPACING_SCREEN_BORDER}px`, // 30px
+    screenBorder: `${SPACING_SCREEN_BORDER}px`, // 23px
     standard: `${SPACING_STANDARD}px`,          // 20px
     large: `${SPACING_LARGE}px`,                // 40px
     small: `${SPACING_SMALL}px`,                // 12px
@@ -26,7 +26,7 @@ export const spacing = {
     xs: '8px',
     sm: `${SPACING_SMALL}px`,                   // 12px
     md: `${SPACING_STANDARD}px`,                // 20px
-    lg: `${SPACING_SCREEN_BORDER}px`,           // 30px
+    lg: `${SPACING_SCREEN_BORDER}px`,           // 23px
     xl: `${SPACING_LARGE}px`,                   // 40px
     xxl: '60px',
 } as const;
