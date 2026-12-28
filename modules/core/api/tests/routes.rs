@@ -122,6 +122,14 @@ fn only_the_installed_modules_expose_their_routes() {
 }
 
 #[test]
+fn a_module_of_the_user_exposes_its_routes() {
+    let installed = r#"{"modules": ["core", "my_wave"], "user": [{"id": "my_wave", "api": {
+        "topic": [{"name": "/wave", "type": "std_msgs/msg/String", "access": "both"}]}}]}"#;
+    let table = loaded("user", Some(installed)).unwrap();
+    assert_eq!(topic_modules(&table), ["core", "my_wave"]);
+}
+
+#[test]
 fn without_an_install_record_the_default_modules_expose_their_routes() {
     let table = loaded("defaults", None).unwrap();
     assert_eq!(topic_modules(&table), ["core", "teleop"]);

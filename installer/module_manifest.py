@@ -1,4 +1,4 @@
-"""What a module.toml may hold, for the catalog of the repo (gen_modules.py) and of an installed Lucy (user_modules.py)."""
+"""What a module.toml may hold, for the catalog of Lucy (gen_modules.py) and the modules of the user (user_modules.py)."""
 
 from __future__ import annotations
 

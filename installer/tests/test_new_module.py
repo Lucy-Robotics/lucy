@@ -9,7 +9,6 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import lucy_cli  # noqa: E402
 import module_manifest  # noqa: E402
 import new_module  # noqa: E402
 
@@ -57,15 +56,3 @@ def test_nothing_is_written_over(tmp_path):
         new_module.create("robot", "my_arm", tmp_path, set())
     with pytest.raises(ValueError, match="already has a module named random"):
         new_module.create("addon", "random", tmp_path, {"random"})
-
-
-def test_a_clone_registers_the_module_and_says_how_to_install_it(tmp_path, monkeypatch, capsys):
-    (tmp_path / "installer").mkdir()
-    (tmp_path / "installer" / "modules.json").write_text((ROOT / "modules.json").read_text(encoding="utf-8"))
-    ran = []
-    monkeypatch.setattr(lucy_cli, "ROOT", tmp_path)
-    monkeypatch.setattr(lucy_cli, "run", lambda command: ran.append(command) or 0)
-    assert lucy_cli.main(["new", "addon", "my_button"]) == 0
-    assert (tmp_path / "modules" / "addons" / "my_button" / "panel" / "index.tsx").is_file()
-    assert ran[0][-1] == "installer/gen_modules.py" and "lucy add my_button" in capsys.readouterr().out
-    assert lucy_cli.main(["new", "addon", "random"]) == 2

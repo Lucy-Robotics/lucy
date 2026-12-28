@@ -60,17 +60,20 @@ struct CatalogEntry {
 struct Installed {
     modules: Vec<String>,
     environment: Option<String>,
+    /// The modules of the user, that the catalog does not hold.
+    #[serde(default)]
+    user: Vec<CatalogEntry>,
 }
 
 pub fn installed_file(workspace: &Path) -> PathBuf {
     workspace.join(".lucy").join("installed.json")
 }
 
-pub fn load_modules(workspace: &Path) -> Result<Vec<ModuleManifest>, ManifestError> {
-    let catalog: Catalog = read_json(&catalog_file(workspace))?;
-    let installed = installed_ids(workspace)?;
-    catalog
-        .modules
+/// The installed modules, and why those of the user that cannot be read are left out.
+pub fn load_modules(workspace: &Path) -> Result<(Vec<ModuleManifest>, Vec<String>), ManifestError> {
+    let (modules, installed) = known_modules(workspace)?;
+    let mut unreadable = Vec::new();
+    let readable = modules
         .into_iter()
         .filter(|entry| installed.as_ref().is_none_or(|ids| ids.contains(&entry.id)))
         .filter_map(|entry| {
@@ -79,24 +82,25 @@ pub fn load_modules(workspace: &Path) -> Result<Vec<ModuleManifest>, ManifestErr
                 // A mistake of the user must not stop the modules of Lucy.
                 Err(error) if user => {
                     tracing::warn!("skipped a module: {error}");
+                    unreadable.push(error.to_string());
                     None
                 }
                 loaded => Some(loaded),
             }
         })
-        .collect()
+        .collect::<Result<_, _>>()?;
+    Ok((readable, unreadable))
 }
 
 /// Modules of the catalog that are not installed, with their folder.
 pub fn absent_modules(
     workspace: &Path,
 ) -> Result<BTreeMap<String, Option<PathBuf>>, ManifestError> {
-    let catalog: Catalog = read_json(&catalog_file(workspace))?;
-    let Some(installed) = installed_ids(workspace)? else {
+    let (modules, installed) = known_modules(workspace)?;
+    let Some(installed) = installed else {
         return Ok(BTreeMap::new());
     };
-    Ok(catalog
-        .modules
+    Ok(modules
         .into_iter()
         .filter(|entry| !installed.contains(&entry.id))
         .map(|entry| (entry.id, entry.path.map(|path| workspace.join(path))))
@@ -107,8 +111,16 @@ pub fn installed_environment(workspace: &Path) -> Result<Option<String>, Manifes
     Ok(read_installed(workspace)?.and_then(|installed| installed.environment))
 }
 
-fn installed_ids(workspace: &Path) -> Result<Option<Vec<String>>, ManifestError> {
-    Ok(read_installed(workspace)?.map(|installed| installed.modules))
+/// The modules of Lucy and of the user, and the ids of the installed ones: None when all are.
+fn known_modules(
+    workspace: &Path,
+) -> Result<(Vec<CatalogEntry>, Option<Vec<String>>), ManifestError> {
+    let mut modules = read_json::<Catalog>(&catalog_file(workspace))?.modules;
+    let Some(installed) = read_installed(workspace)? else {
+        return Ok((modules, None));
+    };
+    modules.extend(installed.user);
+    Ok((modules, Some(installed.modules)))
 }
 
 fn read_installed(workspace: &Path) -> Result<Option<Installed>, ManifestError> {

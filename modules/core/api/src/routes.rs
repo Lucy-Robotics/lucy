@@ -78,14 +78,20 @@ struct CatalogModule {
 #[derive(Deserialize)]
 struct Installed {
     modules: Vec<String>,
+    #[serde(default)]
+    user: Vec<CatalogModule>,
 }
 
 impl RouteTable {
     pub fn load(root: &Path) -> Result<Self, String> {
-        let catalog: Catalog = read_json(&root.join(CATALOG))?;
+        let mut catalog: Catalog = read_json(&root.join(CATALOG))?;
         let installed = root.join(INSTALLED);
         let installed = match installed.exists() {
-            true => Some(read_json::<Installed>(&installed)?.modules),
+            true => {
+                let installed: Installed = read_json(&installed)?;
+                catalog.modules.extend(installed.user);
+                Some(installed.modules)
+            }
             false => None,
         };
         let mut table = Self::default();

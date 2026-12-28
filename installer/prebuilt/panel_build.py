@@ -1,29 +1,29 @@
-"""Rebuild the Control Panel of an installed Lucy with the addons of the user, whose interface is compiled into it."""
+"""Rebuild the Control Panel of the package with the addons of the user, whose interface is compiled into it."""
 
 from __future__ import annotations
 
 import hashlib
 import json
-import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-from user_modules import LUCY, folders, is_loaded
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import place  # noqa: E402
+from user_modules import loaded_folders  # noqa: E402
 
-SOURCES = LUCY / "control_panel"
-PANEL = Path(os.environ["LUCY_PANEL_DIR"])
-BUILT = LUCY / ".lucy" / "panel.json"
+SOURCES = place.ROOT / "control_panel"
+PANEL = place.ROOT / "panel"
+BUILT = place.ROOT / ".lucy" / "panel.json"
 NODE = ["pixi", "run", "--quiet", "--locked", "--environment", "panel",
-        "--manifest-path", str(Path(os.environ["PIXI_PROJECT_ROOT"], "pixi.toml"))]
+        "--manifest-path", str(place.MODULES.parent / "pixi.toml")]
 LIBRARIES = "node_modules"
 
 
 def interfaces() -> list[Path]:
     """Of the loaded addons only: the others are not in a build."""
-    return [folder / "panel" for folder in folders()
-            if is_loaded(folder) and (folder / "panel" / "index.tsx").is_file()]
+    return [folder / "panel" for folder in loaded_folders() if (folder / "panel" / "index.tsx").is_file()]
 
 
 def fingerprint(panels: list[Path]) -> str | None:
@@ -91,3 +91,7 @@ def build() -> bool:
     replace_panel()
     BUILT.write_text(json.dumps({"interfaces": wanted, "index": index_page()}), encoding="utf-8")
     return True
+
+
+if __name__ == "__main__":
+    sys.exit(0 if build() else 1)

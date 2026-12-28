@@ -15,8 +15,10 @@ sys.path.insert(0, str(ROOT / "installer"))
 import module_selection  # noqa: E402
 from host.unlinked_write import write_text_unlinked  # noqa: E402
 
-COMMANDS = ("module_manifest.py", "new_module.py", "host/unlinked_write.py", *(f"prebuilt/{name}.py" for name in (
-    "lucy_start", "lucy_new", "lucy_dev", "lucy_modules", "running_lucy", "user_modules", "panel_build")))
+COMMANDS = (*(f"installer/{name}.py" for name in (
+    "lucy_cli", "lucy_start", "lucy_dev", "module_commands", "module_manifest", "module_selection", "new_module",
+    "place", "running_lucy", "user_modules", "host/unlinked_write", "prebuilt/panel_build")),
+    "launcher/network_ips.py", "launcher/scripts/ros_doctor.py", "launcher/scripts/windows_vc_runtime.py")
 PANEL_SOURCES = ("src", "public", "docs/getting_started.md", "index.html", "package.json", "yarn.lock", ".yarnrc.yml",
                  "vite.config.ts", "tsconfig.json", "tsconfig.app.json", "tsconfig.node.json")
 ROS_PREFIX_SCRIPTS = ("setup.*", "local_setup.*", "_local_setup_util*")
@@ -61,8 +63,7 @@ def install_runtime_files(share: Path) -> None:
     for name in (module_selection.CATALOG, module_selection.INSTALLED):
         (share / name).parent.mkdir(parents=True)
         shutil.copy2(ROOT / name, share / name)
-    for script in ("scripts/dds_env.sh", "scripts/windows_vc_runtime.py", "network_ips.py"):
-        shutil.copy2(ROOT / "launcher" / script, share)
+    shutil.copy2(ROOT / "launcher" / "scripts" / "dds_env.sh", share)
 
 
 def install_unit_files(share: Path, modules: list[str], catalog: dict) -> None:
@@ -78,11 +79,11 @@ def install_unit_files(share: Path, modules: list[str], catalog: dict) -> None:
 
 
 def install_commands(share: Path) -> None:
-    """The scripts of workspace.toml, and what they import, where they are in a clone."""
+    """The lucy command and what it runs, where they are in a clone."""
     for name in COMMANDS:
-        target = share / "installer" / name
+        target = share / name
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(ROOT / "installer" / name, target)
+        shutil.copy2(ROOT / name, target)
     shutil.copytree(ROOT / "installer" / "examples", share / "installer" / "examples",
                     ignore=shutil.ignore_patterns("__pycache__"))
 

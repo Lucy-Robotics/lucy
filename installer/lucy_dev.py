@@ -10,11 +10,19 @@ import webbrowser
 from pathlib import Path
 
 import lucy_start
-import panel_build
+import place
 import running_lucy
 import user_modules
 
+if not place.IS_CLONE:
+    from prebuilt import panel_build
+
 PORT = lucy_start.PORT + 1
+
+
+def interfaces_to_compile() -> list[Path]:
+    """The panel of a clone already shows each change: Vite serves it."""
+    return [] if place.IS_CLONE else panel_build.interfaces()
 
 
 def start_vite(interfaces: list[Path]) -> subprocess.Popen:
@@ -64,27 +72,28 @@ def robot_files() -> dict[Path, float]:
 
 def saved_libraries() -> dict[Path, float]:
     """When each interface last saved the list of its libraries, 0 without one."""
-    saved = dict.fromkeys(panel_build.interfaces(), 0.0)
+    saved = dict.fromkeys(interfaces_to_compile(), 0.0)
     for panel in saved:
         with contextlib.suppress(FileNotFoundError):
             saved[panel] = (panel / "package.json").stat().st_mtime
     return saved
 
 
-def follow_changes(stopped: list) -> None:
+def follow_changes(stopped: list, panel_port: int) -> None:
     vite, interfaces, shown, files = None, None, None, robot_files()
     while not stopped:
         if robot_files() != files:
             files = robot_files()
             user_modules.load()
             if running_lucy.reload():
+                running_lucy.check()
                 running_lucy.restart_simulated_robot()
         if saved_libraries() != interfaces:
             interfaces = saved_libraries()
             stop(vite)
             # Without an interface, the panel of Lucy is enough, and Node is not downloaded.
             vite = start_vite(list(interfaces)) if interfaces else None
-            url = f"http://localhost:{PORT}" if vite else f"http://localhost:{lucy_start.panel_port()}"
+            url = f"http://localhost:{PORT}" if vite else lucy_start.url(panel_port)
             if url != shown:
                 show(url)
                 print("Ctrl-C ends developer mode.", flush=True)
@@ -100,23 +109,20 @@ def main() -> int:
     stopped = []
     for signum in (signal.SIGINT, signal.SIGTERM):
         signal.signal(signum, lambda *_: stopped.append(True))
-    # It ends at once when Lucy already runs.
-    lucy = subprocess.Popen([sys.executable, lucy_start.__file__, "--dev"])
+    ran_before = running_lucy.answers()
     try:
-        while not lucy_start.start_panel():
-            if lucy.poll() or stopped:
-                return 1
-            time.sleep(0.2)
-        follow_changes(stopped)
+        port = lucy_start.start()
+        if port is None:
+            return 1
+        if not ran_before:
+            lucy_start.start_robot()
+        follow_changes(stopped, port)
     except subprocess.CalledProcessError:
         return 1
     finally:
-        if lucy.poll() is None:
-            if os.name == "nt":
-                subprocess.run(["lucyctl", "shutdown"])  # terminate() would leave lucyd and its robot running
-            lucy.terminate()
-        lucy.wait()
-    return 0 if panel_build.build() else 1
+        if not ran_before:
+            running_lucy.main("stop")
+    return 0 if place.IS_CLONE or panel_build.build() else 1
 
 
 if __name__ == "__main__":
