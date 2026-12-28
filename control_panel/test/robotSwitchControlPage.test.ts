@@ -149,6 +149,52 @@ test('a robot picked while the running stack is crashed is shown starting, not f
     assertStarting('while the bridge is down');
 });
 
+for (const [menu, choice] of [['Robot', 'Marty'], ['Backend', 'Hardware']]) {
+    test(`the ${menu} menu names what was picked and loads, also when the stack left had crashed`, async (t) => {
+        const { ros, page } = await renderRunningControlPage();
+        t.after(async () => {
+            await page.unmount();
+            await ros.setConnection('disconnected');
+        });
+        const crashed = { ...RUNNING, status: 'crashed', ready: false, label: 'Crashed', backend: 'emulator', backends: ['emulator', 'hardware'] };
+        const button = () => page.container.querySelector<HTMLButtonElement>(`[aria-label^="${menu}: "]`)!;
+        await ros.receive('/lucy/stack_status', crashed);
+        await act(async () => button().click());
+        await clickMenuItem(choice);
+        await ros.receive('/lucy/stack_status', { ...crashed, status: 'stopping', label: 'Stopping' });
+        assert.match(page.container.querySelector('.wait-notice')!.textContent!, /Starting/);
+        assert.equal(button().textContent, choice);
+        assert.ok(button().parentElement!.querySelector('.switch-ring'));
+    });
+}
+
+test('the over-current warning still shows after a backend switch', async (t) => {
+    const so101 = { ...RUNNING, robot: 'so_arm101_urdf', backend: 'emulator', backends: ['emulator', 'hardware'] };
+    const services = { '/config/get': { ...HARDWARE_CONFIG(HARDWARE_YAML), robot_package: 'so_arm101_urdf' } };
+    const { ros, page } = await renderRunningControlPage(services);
+    t.after(async () => {
+        await page.unmount();
+        await ros.setConnection('disconnected');
+    });
+    const warning = () => page.container.querySelector('.power-draw-warning');
+    const drawTooMuch = (bridge: typeof ros) => bridge.receiveMessage('/dynamic_joint_states', {
+        joint_names: ['neck_joint'], interface_values: [{ interface_names: ['current'], values: [6] }],
+    });
+    await ros.receive('/lucy/stack_status', so101);
+    await describeRobot(ROBOT_URDF);
+    await act(async () => page.container.querySelector<HTMLButtonElement>('[aria-label="Backend: Emulator"]')!.click());
+    await clickMenuItem('Hardware');
+    await ros.setConnection('disconnected');
+    // Reconnecting makes a new connection object: what stays subscribed to the old one hears nothing.
+    const newBridge = fakeRosConnection({ services });
+    await newBridge.setConnection('connected');
+    await newBridge.receive('/lucy/stack_status', { ...so101, backend: 'hardware' });
+    await describeRobot(ROBOT_URDF);
+    assert.ok(await waitFor(() => !page.container.querySelector('.switch-ring')));
+    await drawTooMuch(newBridge);
+    assert.ok(await waitFor(() => !!warning()));
+});
+
 test('picking hardware switches at once', async () => {
     const { ros, page } = await renderRunningControlPage();
     await ros.receive('/lucy/stack_status', { ...RUNNING, backend: 'emulator', backends: ['emulator', 'hardware'] });
