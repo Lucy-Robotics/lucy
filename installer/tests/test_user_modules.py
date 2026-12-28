@@ -3,6 +3,7 @@
 import importlib
 import json
 import os
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -13,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "prebuilt")]
 import new_module  # noqa: E402
 
-SCRIPTS = ("user_modules", "panel_build", "running_lucy", "lucy_start", "lucy_dev", "lucy_new")
+SCRIPTS = ("user_modules", "panel_build", "running_lucy", "lucy_start", "lucy_dev", "lucy_new", "lucy_modules")
 PACKAGED = {"modules": [{"id": "core", "module_type": "core", "path": "modules/core"},
                         {"id": "random", "module_type": "addon", "path": "modules/addons/random"}]}
 
@@ -364,3 +365,91 @@ def test_lucy_dev_needs_node_only_for_an_interface(lucy, monkeypatch, capsys):
     lucy.new("robot", "my_arm")
     lucy.lucy_dev.follow_changes(stopped)
     assert started == [1, "stopped", 2, "stopped"]
+
+
+@pytest.fixture
+def shared(lucy, node, tmp_path, monkeypatch):
+    """The Git repository of another maker, who shares a program."""
+    for name in ("GIT_AUTHOR", "GIT_COMMITTER"):
+        monkeypatch.setenv(f"{name}_NAME", "maker")
+        monkeypatch.setenv(f"{name}_EMAIL", "maker@example.com")
+    monkeypatch.setattr(lucy.lucy_modules, "GIT", ["git"])
+    monkeypatch.setenv("LUCY_YES", "1")
+    repository = new_module.create("program", "my_wave", tmp_path / "maker", set()).rename(tmp_path / "My-Wave")
+
+    def publish():
+        for command in (["add", "."], ["commit", "-qm", "change"]):
+            subprocess.run(["git", *command], cwd=repository, check=True)
+
+    subprocess.run(["git", "init", "-q", repository], check=True)
+    publish()
+    return repository, publish
+
+
+def lucy_command(lucy, monkeypatch, *words):
+    monkeypatch.setattr(sys, "argv", ["lucy", *map(str, words)])
+    return lucy.lucy_modules.main()
+
+
+def test_a_shared_module_is_added_updated_then_removed(lucy, shared, monkeypatch):
+    repository, publish = shared
+    assert lucy_command(lucy, monkeypatch, "add", repository.as_uri()) == 0
+    assert lucy.installed() == ["core", "random", "my_wave"]
+    (repository / "program.py").write_text("faster")
+    publish()
+    assert lucy_command(lucy, monkeypatch, "update") == 0
+    assert (lucy.modules / "addons" / "my_wave" / "program.py").read_text() == "faster"
+    assert lucy_command(lucy, monkeypatch, "remove", "my_wave") == 0
+    assert lucy.installed() == ["core", "random"] and not (lucy.modules / "addons" / "my_wave").exists()
+
+
+def test_a_shared_robot_and_interface_land_where_lucy_reads_them(lucy, shared, monkeypatch):
+    repository, publish = shared
+    (repository / "config").mkdir()
+    (repository / "config" / "robot_definition.yaml").touch()
+    (repository / "module.toml").write_text('name = "Red Fox"')
+    (repository / "panel").mkdir()
+    (repository / "panel" / "index.tsx").touch()
+    publish()
+    assert lucy_command(lucy, monkeypatch, "add", f"{repository}/") == 0
+    assert lucy.catalog()[-1]["path"] == "modules/robots/my_wave" and lucy.panel().startswith("build")
+
+
+@pytest.mark.parametrize("answer, terminal, added", [("y", True, True), ("", True, False), ("y", False, False)])
+def test_a_module_is_added_only_once_its_author_is_trusted(lucy, shared, monkeypatch, capsys, answer, terminal, added):
+    monkeypatch.delenv("LUCY_YES")
+    monkeypatch.setattr("builtins.input", lambda _: answer)
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: terminal, raising=False)
+    assert lucy_command(lucy, monkeypatch, "add", shared[0]) == (0 if added else 1)
+    assert "can move your robot" in capsys.readouterr().out
+    assert ("my_wave" in lucy.installed()) is added
+
+
+def test_an_address_that_is_not_a_module_leaves_nothing_behind(lucy, shared, tmp_path, monkeypatch, capsys):
+    repository, publish = shared
+    (repository / "module.toml").unlink()
+    publish()
+    for address, reason in ((repository, "it has no module.toml"), (tmp_path / "missing", "Git failed"),
+                            ("--upload-pack=x", "not the address"), ("https://example.com/random", "already has")):
+        assert lucy_command(lucy, monkeypatch, "add", "--", address) == 1
+        assert reason in capsys.readouterr().err
+    assert not list(lucy.modules.iterdir())
+
+
+@pytest.mark.parametrize("work", ["file", "commit", "module"])
+def test_the_work_of_the_user_is_never_deleted(lucy, shared, monkeypatch, capsys, work):
+    lucy_command(lucy, monkeypatch, "add", shared[0])
+    folder = lucy.new("program", "mine") if work == "module" else lucy.modules / "addons" / "my_wave"
+    (folder / "program.py").write_text("mine")
+    if work == "commit":
+        subprocess.run(["git", "commit", "-qam", "mine"], cwd=folder, check=True)
+    assert lucy_command(lucy, monkeypatch, "remove", folder.name) == 1
+    assert "only on this computer" in capsys.readouterr().err and (folder / "program.py").read_text() == "mine"
+
+
+def test_a_module_git_cannot_update_stays_as_it_was(lucy, shared, monkeypatch, capsys):
+    repository, _ = shared
+    lucy_command(lucy, monkeypatch, "add", repository)
+    repository.rename(repository.with_name("gone"))
+    assert lucy_command(lucy, monkeypatch, "update") == 1
+    assert "stays as it was" in capsys.readouterr().err and "my_wave" in lucy.installed()

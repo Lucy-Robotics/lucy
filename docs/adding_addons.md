@@ -28,6 +28,17 @@ The first time, this downloads Node and the libraries of the panel, about 700 MB
 
 What the program prints is in `.pixi/envs/default/share/lucy/.lucy/run/logs/my_wave.program@<robot>.log`.
 
+## Share it
+
+1. Put the folder of your module in a Git repository of its own, with `module.toml` at its root. The name of the repository becomes the name of the module: `my-wave` is `my_wave`.
+2. Give its address. Anyone with an installed Lucy adds it, a robot too:
+
+```bash
+lucy add https://github.com/you/my-wave
+```
+
+`lucy update` updates the modules you added, and `lucy remove my_wave` removes one. A module is a program that can move the robot: add only those of people you trust.
+
 ## In a clone of Lucy
 
 `lucy new` also works, then `lucy add my_button` installs the addon. There is no `lucy dev`: the panel of a clone already shows each change you save.

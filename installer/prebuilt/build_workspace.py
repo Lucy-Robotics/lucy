@@ -16,7 +16,7 @@ import module_selection  # noqa: E402
 from host.unlinked_write import write_text_unlinked  # noqa: E402
 
 COMMANDS = ("module_manifest.py", "new_module.py", "host/unlinked_write.py", *(f"prebuilt/{name}.py" for name in (
-    "lucy_start", "lucy_new", "lucy_dev", "running_lucy", "user_modules", "panel_build")))
+    "lucy_start", "lucy_new", "lucy_dev", "lucy_modules", "running_lucy", "user_modules", "panel_build")))
 PANEL_SOURCES = ("src", "public", "docs/getting_started.md", "index.html", "package.json", "yarn.lock", ".yarnrc.yml",
                  "vite.config.ts", "tsconfig.json", "tsconfig.app.json", "tsconfig.node.json")
 ROS_PREFIX_SCRIPTS = ("setup.*", "local_setup.*", "_local_setup_util*")
