@@ -14,7 +14,12 @@ import sys
 
 TIMEOUT = 15 * 60
 # Only a person with a robot can try a change of these.
-MOVES_THE_ROBOT = ("modules/backends/hardware/", "modules/core/supervisor/lucy_control_supervisor/")
+MOVES_THE_ROBOT = (
+    "modules/robots/", "modules/backends/hardware/",
+    "modules/core/api/src/", "modules/core/calibration/", "modules/core/config_generator/", "modules/core/supervisor/",
+    "modules/addons/navigation/", "modules/addons/poses/", "modules/addons/random/", "modules/addons/reset/",
+    "modules/addons/teleop_",
+)
 
 
 class Unproved(Exception):
@@ -43,17 +48,22 @@ def prove(fixed: list[dict], checks: list[str], patch: str, changed: set[str]) -
     if not changed:
         raise Unproved("the patch is empty")
     for answer in fixed:
-        if needs_a_test(answer) and not answer["command"]:
-            raise Unproved(f"no test shows the bug of `{answer['path']}`")
+        # A test missing from the patch fails first only because its file does not exist.
+        if needs_a_test(answer) and not (answer["command"] and answer["tests"] and changed.issuperset(answer["tests"])):
+            raise Unproved(f"no test of the patch shows the bug of `{answer['path']}`")
     commands = [answer["command"] for answer in fixed if answer["command"]]
     if not commands and not checks:
         raise Unproved("no test was run")
+    # CI already failed without the tests of the patch, and the fix can be in one of them.
+    for answer in fixed:
+        if answer["kind"] == "ci" and answer["command"] and passes(answer["command"]):
+            raise Unproved(f"`{answer['command']}` already passes without the fix")
     tests = sorted({test for answer in fixed for test in answer["tests"]} & changed)
     if tests:
         git_apply(*(f"--include={test}" for test in tests), patch)
-    for command in commands:
-        if passes(command):
-            raise Unproved(f"`{command}` already passes without the fix")
+    for answer in fixed:
+        if answer["kind"] != "ci" and answer["command"] and passes(answer["command"]):
+            raise Unproved(f"`{answer['command']}` already passes without the fix")
     if changed - set(tests):
         git_apply(*(f"--exclude={test}" for test in tests), patch)
     for command in [*commands, *checks]:
@@ -68,7 +78,7 @@ def settle(remarks: list[dict], result: dict, patch: str) -> list[dict]:
     answers = [{**remark, **said.get(number, silent)} for number, remark in enumerate(remarks)]
     fixed = [answer for answer in answers if answer["verdict"] == "fixed"]
     changed = {line.split("\t")[2] for line in git_apply("--numstat", patch).splitlines()} if fixed else set()
-    if any(path.startswith(MOVES_THE_ROBOT) for path in changed):
+    if any(path.startswith(MOVES_THE_ROBOT) and not path.endswith(".md") for path in changed):
         for answer in fixed:
             answer["verdict"] = "human"
             answer["reason"] += " The fix changes code that moves the robot, try it on one: it is the artifact `fix` of the run."

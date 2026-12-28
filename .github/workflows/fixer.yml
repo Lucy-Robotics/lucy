@@ -1,7 +1,7 @@
 name: Fixer
 
-# Fixes a pull request: called by after-ci.yml when CI fails or when the Reviewer has remarks,
-# and started by a review of CodeRabbit. It pushes only what a test proves, and comments only to call a person.
+# Fixes a pull request: called by after-ci.yml and e2e-minimal.yml when tests fail, or when the
+# Reviewer has remarks, and started by a review of CodeRabbit. It pushes only what a test proves, and comments only to call a person.
 
 on:
   workflow_call:
@@ -21,8 +21,11 @@ on:
 permissions:
   contents: read
 
+# GitHub keeps one waiting run per group: a review of a person must not take the place of one of CodeRabbit.
 concurrency:
-  group: fixer-${{ github.event.pull_request.number }}
+  group: >-
+    fixer-${{ (github.event_name == 'pull_request' || github.event.review.user.login == 'coderabbitai[bot]')
+    && github.event.pull_request.number || github.run_id }}
 
 env:
   GH_REPO: ${{ github.repository }}

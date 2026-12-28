@@ -60,7 +60,9 @@ def test_a_fix_whose_test_fails_before_and_passes_after_is_proved():
     ({"add": "echo $(($1 + $2))\n", "test": "true\n"}, {}, "already passes without the fix"),
     ({"add": "echo $(($1 * $2))\n", "test": TEST}, {}, "`bash test.sh` fails with the fix"),
     ({"add": "echo 3\n", "test": TEST}, {}, "`bash other.sh` fails with the fix"),
-    ({"add": "echo $(($1 + $2))\n"}, {"tests": [], "command": ""}, "no test shows the bug"),
+    ({"add": "echo $(($1 + $2))\n"}, {"tests": [], "command": ""}, "no test of the patch"),
+    ({"add": "echo 5\n", "test": "true\n"}, {"tests": []}, "no test of the patch"),
+    ({"add": "echo 5\n", "test": "true\n"}, {"tests": ["./test.sh"]}, "no test of the patch"),
 ])
 def test_a_fix_without_a_proof_is_not_pushed(files, changes, problem):
     answer = settled(patch(**files), verdict(**changes))[0]
@@ -77,8 +79,17 @@ def test_a_cleanup_or_a_text_needs_no_test_of_its_own_but_the_checks_must_pass()
     assert "no test was run" in settled(patch(add="echo 5\n"), alone, remarks=[remark], checks=[])[0]["reason"]
 
 
-def test_code_that_moves_the_robot_is_left_to_a_person():
-    answer = settled(patch(modules__backends__hardware__drivers__a="exit 0\n", test=TEST), verdict())[0]
+def test_the_fix_of_a_ci_failure_can_be_in_the_test_that_failed():
+    Path("test.sh").write_text('[ "$(bash add.sh 2 1)" = 7 ]\n')
+    git("add", "-A")
+    git("commit", "-q", "-m", "an outdated test")
+    ci = {"kind": "ci", "path": "", "line": 0, "text": "test failed"}
+    assert settled(patch(test='[ "$(bash add.sh 2 1)" = 1 ]\n'), verdict(), remarks=[ci])[0]["verdict"] == "fixed"
+
+
+@pytest.mark.parametrize("place", ["backends__hardware__drivers", "robots__so_arm101_urdf__config", "addons__teleop_hand__ros"])
+def test_code_that_moves_the_robot_is_left_to_a_person(place):
+    answer = settled(patch(**{f"modules__{place}__a": "exit 0\n"}, test=TEST), verdict())[0]
     assert answer["verdict"] == "human" and "moves the robot" in answer["reason"]
 
 
