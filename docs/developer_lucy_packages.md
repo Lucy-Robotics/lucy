@@ -126,7 +126,7 @@ LUCY_DIR=~/lucy-try LUCY_RELEASE=file://$PWD/build/prebuilt sh installer/install
 - An addon with an interface is compiled into the panel: `lucy` rebuilds it when such an addon changed ([panel_build.py](../installer/prebuilt/panel_build.py)), in about 7 s, with the Node of the Pixi environment `panel`. When the build fails, the panel stays as it was. `lucy dev` serves the sources with Vite, on the port after the panel's.
 - `lucy add <name>` downloads a module of the catalog, already built ([module_packages.py](../installer/prebuilt/module_packages.py), [pick_modules.py](../installer/prebuilt/pick_modules.py)). Each is a feature of the installed `pixi.toml`, and adding one names it in the `default` environment. An update adds them again.
 - The prebuilt panel holds the interface of every module and shows those of the installed ones, so adding one builds nothing.
-- Left out: Gazebo, the InMoov robots, the board firmwares (compiled for each board) and the Control Center.
+- Left out: Gazebo, the firmware of the RP2040 and Arduino Mega boards, and the Control Center. The InMoov robots run in simulation only.
 - `lucy add <git address>` clones the module of another maker next to those of the user, with the Git of Pixi. `lucy remove` refuses a module that holds work of the user.
 - Built and run on Linux arm64; built on macOS arm64 and Windows.
 

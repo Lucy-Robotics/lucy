@@ -32,13 +32,15 @@ def in_lucy(catalog: dict) -> list[str]:
 
 
 def with_required(module: str, catalog: dict) -> list[str]:
-    """The module and those it requires, which the package of Lucy does not hold."""
+    """The module and those it requires, which the package of Lucy does not hold. Not the firmware of its boards, which
+    no package holds: the robot then runs in simulation only."""
     inside = in_lucy(catalog)
-    return [m for m in module_selection.resolve([*inside, module], catalog) if m not in inside]
+    firmware = {m["id"] for m in catalog["modules"] if m["module_type"] in module_selection.FOLLOWERS}
+    return [m for m in module_selection.resolve([*inside, module], catalog) if m not in inside and m not in firmware]
 
 
 def packaged(catalog: dict) -> list[dict]:
-    """The addons and robots Lucy does not hold, but for those that need a firmware compiled for their board."""
+    """The addons and robots Lucy does not hold."""
     by_id = {m["id"]: m for m in catalog["modules"] if m["module_type"] in ("addon", "robot") and not m.get("user")}
     inside = in_lucy(catalog)
     return [m for m in by_id.values() if m["id"] not in inside and by_id.keys() >= set(with_required(m["id"], catalog))]
