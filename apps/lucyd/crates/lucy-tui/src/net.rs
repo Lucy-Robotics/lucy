@@ -171,11 +171,7 @@ mod tests {
                 workspace: "/ws".into(),
                 phase: DaemonPhase::Running,
             };
-            let answer = ServerMessage::Response {
-                id: 1,
-                reply: Some(hello),
-                error: None,
-            };
+            let answer = ServerMessage::response(1, Ok(hello));
             let line = serde_json::to_string(&answer).unwrap() + "\n";
             write.write_all(line.as_bytes()).await.unwrap();
             lines.next_line().await.unwrap().unwrap()
