@@ -279,10 +279,40 @@ def test_active_edited_after_the_resolution_does_not_reach_the_outputs(
         return validate(text)
 
     monkeypatch.setattr(execute, "validate_schema", edit_then_validate)
-    assert robot.run().success
+    result = robot.run()
+    assert not result.success
+    assert "the active configuration changed" in result.message
     assert robot.rendered == ["a", "a"]
-    assert robot.events[0] == "build a"
+    assert robot.events == ["build a", "flash"]
     assert carried(robot.cache / XACRO) == carried(robot.cache / "source.yaml") == "a"
+
+
+@pytest.mark.parametrize("mapping_file", ["", "a"])
+def test_another_preset_activated_during_the_flash_is_not_loaded(
+    robot, monkeypatch, mapping_file
+):
+    def flash_then_activate(**options):
+        robot.flash(**options)
+        robot.store.activate("b")
+
+    monkeypatch.setattr(execute, "run_flash_phase", flash_then_activate)
+    result = robot.run(mapping_file)
+    assert robot.events == ["build a", "flash"]
+    assert not result.success
+    assert f"flash done for {BOARD}" in result.message
+    assert "the active configuration changed" in result.errors[0]
+
+
+def test_the_applied_preset_activated_again_during_the_flash_is_loaded(
+    robot, monkeypatch
+):
+    def flash_then_activate(**options):
+        robot.flash(**options)
+        robot.store.activate("a")
+
+    monkeypatch.setattr(execute, "run_flash_phase", flash_then_activate)
+    assert robot.run("a").success
+    assert robot.events[-1] == "reload"
 
 
 def test_package_without_a_definition_compares_presets_with_the_same_models(robot):

@@ -21,7 +21,7 @@ async function activateBoundPreset(identity: HardwareIdentity): Promise<void> {
     const { robot_package: robotPackage } = await HardwareConfigHandler.getConfig('');
     const done = await HardwareConfigHandler.activateConfig(identity.matched_config, robotPackage);
     if (!done.success) throw new Error(done.message);
-    await applyActivePreset(robotPackage);
+    await applyActivePreset(robotPackage, identity.matched_config);
 }
 
 const CALIBRATE_NOTICE = 'lucy-calibrate-notice';

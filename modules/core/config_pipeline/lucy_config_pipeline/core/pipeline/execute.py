@@ -3,6 +3,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from contextlib import ExitStack
 
+from lucy_config_generator.effective_config import content_digest
+from lucy_config_generator.effective_config import EffectiveConfig
 from lucy_config_generator.uncalibrated import require_firmware_limits
 from lucy_config_generator.uncalibrated import UncalibratedError
 from lucy_config_store.store import ConfigStore
@@ -181,7 +183,12 @@ def _run(
 
     if request.reloads and reload is not None:
         start("reload")
-        _reload(result, reload, cancelled)
+
+        def reload_applied() -> tuple[bool, str]:
+            _require_still_active(config, config_store, paths)
+            return reload()
+
+        _reload(result, reload_applied, cancelled)
 
     result.success = True
     result.message = f"pipeline completed{note}"
@@ -234,6 +241,19 @@ def _flash(
         raise PipelineAbort(report.summary(), format_error_lines(lines))
     if set(boards_with_serial(data, None)) <= set(report.confirmed):
         config_store.record_flashed_preset(result.config_name)
+
+
+def _require_still_active(
+    config: EffectiveConfig, config_store: ConfigStore, paths: PipelinePaths
+) -> None:
+    """The restarted stack reads active.yaml again, not the configuration of this run."""
+    active = resolve_config(PipelineRequest(), config_store, paths.robot_root)
+    if content_digest(active.text) != content_digest(config.text):
+        message = (
+            f"the active configuration changed while {config.name!r} was applied: "
+            "activate and apply the preset you want again"
+        )
+        raise PipelineAbort(message, format_error_lines([message]))
 
 
 def _reload(

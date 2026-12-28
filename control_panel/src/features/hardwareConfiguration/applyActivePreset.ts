@@ -9,12 +9,13 @@ import { formatPipelineFailure } from './pipelineFailure.ts';
 /** Regenerates, flashes and reloads every board from the active preset. */
 export async function applyActivePreset(
     robotPackage: string,
+    configName: string,
     onProgress?: (detail: string) => void,
 ): Promise<void> {
     const result = await startConfigurePipeline(
         {
             robot_package: robotPackage,
-            mapping_file: '',
+            mapping_file: configName,
             boards_to_flash: [],
             dry_run: false,
             build_only: false,

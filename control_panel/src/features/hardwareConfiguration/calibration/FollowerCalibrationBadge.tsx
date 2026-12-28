@@ -22,7 +22,7 @@ async function applyFromArm(robotPackage: string): Promise<void> {
     if (!read.success || !read.status?.preset) throw new Error(read.message || read.error);
     const done = await HardwareConfigHandler.activateConfig(read.status.preset, robotPackage);
     if (!done.success) throw new Error(done.message || 'Could not activate the preset.');
-    await applyActivePreset(robotPackage);
+    await applyActivePreset(robotPackage, read.status.preset);
 }
 
 export const FollowerCalibrationBadge: React.FC<{ robotPackage: string }> = ({ robotPackage }) => {

@@ -78,7 +78,7 @@ export function useCalibrationSession(robotPackage: string) {
         try {
             const done = await HardwareConfigHandler.activateConfig(status.preset, robotPackage);
             if (!done.success) throw new Error(done.message || 'Could not activate the preset.');
-            await applyActivePreset(robotPackage, setActivation);
+            await applyActivePreset(robotPackage, status.preset, setActivation);
             setActivated(true);
             return true;
         } catch (e) {
