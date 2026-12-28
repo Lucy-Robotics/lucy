@@ -49,6 +49,10 @@ def link(path: Path, folder: Path) -> None:
         path.symlink_to(folder)
 
 
+def is_loaded(folder: Path) -> bool:
+    return is_link(LUCY / folder.relative_to(MODULES.parent))
+
+
 def unlink_all() -> None:
     for path in (path for kind in TYPES for path in LUCY.glob(f"modules/{kind}/*")):
         if is_link(path):

@@ -273,6 +273,11 @@ impl UnitDef {
         self.requires.iter().chain(&self.wants)
     }
 
+    pub fn retain_members(&mut self, keep: impl Fn(&UnitName) -> bool) {
+        self.requires.retain(&keep);
+        self.wants.retain(&keep);
+    }
+
     pub fn references(&self) -> impl Iterator<Item = &UnitName> {
         self.members()
             .chain(&self.after)

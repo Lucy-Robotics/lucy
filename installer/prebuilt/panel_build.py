@@ -10,7 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from user_modules import LUCY, folders
+from user_modules import LUCY, folders, is_loaded
 
 SOURCES = LUCY / "control_panel"
 PANEL = Path(os.environ["LUCY_PANEL_DIR"])
@@ -21,7 +21,9 @@ LIBRARIES = "node_modules"
 
 
 def interfaces() -> list[Path]:
-    return [folder / "panel" for folder in folders() if (folder / "panel" / "index.tsx").is_file()]
+    """Of the loaded addons only: the others are not in a build."""
+    return [folder / "panel" for folder in folders()
+            if is_loaded(folder) and (folder / "panel" / "index.tsx").is_file()]
 
 
 def fingerprint(panels: list[Path]) -> str | None:

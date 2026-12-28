@@ -105,6 +105,7 @@ restart_sec = 2
 type = "service"
 description = "Calibration wizard, arm identity and control gate for one robot instance"
 exec = ["ros2", "run", "lucy_calibration", "calibration_node", "--ros-args", "-p", "robot_package:=%1"]
+env = { LUCY_WORKSPACE = "%w" }
 # The control lock is served by the client registry, which lives in core.config@.
 requires = ["core.zenohd@%i", "core.config@%i"]
 after = ["core.zenohd@%i", "core.config@%i"]

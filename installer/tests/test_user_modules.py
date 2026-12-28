@@ -45,6 +45,17 @@ class Installed:
     def new(self, kind, name):
         return new_module.create(kind, name, self.modules, set())
 
+    def build(self):
+        """What lucy does before it opens the panel."""
+        self.user_modules.load()
+        return self.panel_build.build()
+
+    def run(self, *units):
+        """The running units, as lucyd writes them."""
+        run = self.lucy / ".lucy" / "run"
+        (run / "lucyd.addr").touch()
+        (run / "instances.json").write_text(json.dumps([{"units": [{"name": unit} for unit in units]}]))
+
 
 @pytest.fixture
 def lucy(tmp_path, monkeypatch):
@@ -119,49 +130,95 @@ def node(lucy, monkeypatch):
 
 def test_the_panel_is_built_only_when_an_interface_changed(lucy, node):
     lucy.new("robot", "my_arm")
-    assert lucy.panel_build.build() and lucy.panel() == "packaged" and not node
+    assert lucy.build() and lucy.panel() == "packaged" and not node
     index = lucy.new("addon", "my_button") / "panel" / "index.tsx"
-    assert lucy.panel_build.build() and lucy.panel() == "build 2"
-    assert lucy.panel_build.build() and lucy.panel() == "build 2"
+    assert lucy.build() and lucy.panel() == "build 2"
+    assert lucy.build() and lucy.panel() == "build 2"
     index.write_text("changed")
-    assert lucy.panel_build.build() and lucy.panel() == "build 4"
+    assert lucy.build() and lucy.panel() == "build 4"
     lucy.update("packaged again")
-    assert lucy.panel_build.build() and lucy.panel() == "build 6"
+    assert lucy.build() and lucy.panel() == "build 6"
     index.unlink()
-    assert lucy.panel_build.build() and lucy.panel() == "build 8"
+    assert lucy.build() and lucy.panel() == "build 8"
 
 
 def test_an_addon_that_does_not_build_leaves_the_panel_as_it_was(lucy, node, capsys):
     index = lucy.new("addon", "my_button") / "panel" / "index.tsx"
     index.write_text("broken")
-    assert not lucy.panel_build.build() and lucy.panel() == "packaged"
+    assert not lucy.build() and lucy.panel() == "packaged"
     assert "did not build" in capsys.readouterr().err
     index.write_text("fixed")
-    assert lucy.panel_build.build() and lucy.panel() == "build 4"
+    assert lucy.build() and lucy.panel() == "build 4"
 
 
 def test_an_addon_brings_its_own_libraries(lucy, node):
     panel = lucy.new("addon", "my_button") / "panel"
     (panel / "package.json").write_text("{}")
-    assert lucy.panel_build.build() and ("npm", "install") in node
+    assert lucy.build() and ("npm", "install") in node
     built = lucy.panel()
-    assert lucy.panel_build.build() and lucy.panel() == built
+    assert lucy.build() and lucy.panel() == built
 
 
-@pytest.mark.skipif(os.name == "nt", reason="a POSIX stand-in for lucyctl")
-@pytest.mark.parametrize("backend, restarted", [("emulator", True), ("hardware", False)])
-def test_a_saved_file_never_restarts_a_real_robot(lucy, tmp_path, monkeypatch, backend, restarted):
-    called = tmp_path / "called"
-    (tmp_path / "lucyctl").write_text(f'#!/bin/sh\necho "$@" >> "{called}"\n')
-    (tmp_path / "lucyctl").chmod(0o755)
+def test_an_addon_left_out_of_a_build_is_built_once_lucy_can_read_it(lucy, node):
+    manifest = lucy.new("addon", "my_button") / "module.toml"
+    correct = manifest.read_text()
+    manifest.write_text("name = ")
+    assert lucy.build() and lucy.panel() == "packaged"
+    manifest.write_text(correct)
+    assert lucy.build() and lucy.panel() == "build 2"
+
+
+@pytest.fixture
+def lucyctl(lucy, tmp_path, monkeypatch):
+    """Stands for lucyctl: the commands it got, except get, which answers with the state of the unit."""
+    if os.name == "nt":
+        pytest.skip("a POSIX stand-in for lucyctl")
+
+    class Lucyctl:
+        called, state, refuses = tmp_path / "called", tmp_path / "state", tmp_path / "refuses"
+
+        def commands(self):
+            commands = self.called.read_text().splitlines() if self.called.is_file() else []
+            self.called.unlink(missing_ok=True)
+            return commands
+
+    path = tmp_path / "lucyctl"
+    path.write_text(f'''#!/bin/sh
+if [ "$1" = get ]; then echo "$2 target $(cat "{Lucyctl.state}")"; exit; fi
+echo "$@" >> "{Lucyctl.called}"
+if [ "$1" = start ] && [ -e "{Lucyctl.refuses}" ]; then exit 1; fi
+''')
+    path.chmod(0o755)
     monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
-    run = lucy.lucy / ".lucy" / "run"
-    (run / "lucyd.addr").touch()
-    (run / "instances.json").write_text(json.dumps([{"units": [{"name": f"lucy.{backend}@my_arm"}]}]))
+    return Lucyctl()
+
+
+RESTART = ["stop lucy.emulator@my_arm --wait", "start lucy.emulator@my_arm"]
+
+
+@pytest.mark.parametrize("backend, commands", [("emulator", RESTART), ("hardware", [])])
+def test_a_saved_file_never_restarts_a_real_robot(lucy, lucyctl, backend, commands):
+    lucy.run(f"lucy.{backend}@my_arm")
     assert lucy.running_lucy.reload()
     lucy.running_lucy.restart_simulated_robot()
-    restart = ["stop lucy.emulator@my_arm --wait", "start lucy.emulator@my_arm"]
-    assert called.read_text().splitlines() == ["reload", *(restart if restarted else [])]
+    assert lucyctl.commands() == ["reload", *commands]
+
+
+@pytest.mark.parametrize("refused, state, other, restarted", [
+    (False, "failed", [], True), (True, "inactive", [], True),
+    (False, "inactive", [], False), (False, "failed", ["lucy.emulator@other"], False)],
+    ids=["failed", "refused", "stopped by the user", "another robot picked"])
+def test_the_save_that_fixes_a_robot_starts_it_again(lucy, lucyctl, refused, state, other, restarted):
+    lucy.run("lucy.emulator@my_arm")
+    if refused:
+        lucyctl.refuses.touch()
+    lucy.running_lucy.restart_simulated_robot()
+    assert lucyctl.commands() == RESTART
+    lucyctl.refuses.unlink(missing_ok=True)
+    lucyctl.state.write_text(state)
+    lucy.run("core.api@my_arm", *other)
+    lucy.running_lucy.restart_simulated_robot()
+    assert (RESTART[1] in lucyctl.commands()) == restarted
 
 
 def test_lucy_dev_follows_what_a_robot_reads(lucy):

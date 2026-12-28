@@ -59,6 +59,11 @@ def robot_files() -> dict[Path, float]:
 def follow_changes(stopped: list) -> None:
     vite, interfaces, shown, files = None, None, None, robot_files()
     while not stopped:
+        if robot_files() != files:
+            files = robot_files()
+            user_modules.load()
+            if running_lucy.reload():
+                running_lucy.restart_simulated_robot()
         if panel_build.interfaces() != interfaces:
             interfaces = panel_build.interfaces()
             stop(vite)
@@ -69,11 +74,6 @@ def follow_changes(stopped: list) -> None:
                 show(url)
                 print("Ctrl-C ends developer mode.", flush=True)
                 shown = url
-        if robot_files() != files:
-            files = robot_files()
-            user_modules.load()
-            if running_lucy.reload():
-                running_lucy.restart_simulated_robot()
         if vite and vite.poll() is not None and not stopped:
             print(f"The Control Panel stopped. Is port {PORT} used by another program?", file=sys.stderr)
             break
