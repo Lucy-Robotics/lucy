@@ -6,11 +6,6 @@
 import ROSLIB from 'roslib';
 import { ROS_CONFIG, type ControllerJointConfig } from '../../../Constants/rosConfig.ts';
 import type { JointControlState } from '../../../Constants/robotTypes.ts';
-import {
-  jointConfigMetaFromControllers,
-  type JointConfigMeta,
-} from '../../../Utils/jointConfigLookup.ts';
-import { servoRadToJointRad } from '../../../Utils/actuatorJointMapping.ts';
 import { RosService } from '../ros.service.ts';
 import { Diagnostics } from '../../diagnostics.service.ts';
 import { RobotStream } from '../../api/robotStream.ts';
@@ -29,11 +24,9 @@ export class JointStateHandler {
   private topicByTopicName: Map<string, ROSLIB.Topic> = new Map();
   private unsubscribeFromStatus: (() => void) | null = null;
   private controllerConfigs: ControllerJointConfig[];
-  private jointMetaByName = new Map<string, JointConfigMeta>();
 
   private constructor(controllerConfigs: ControllerJointConfig[]) {
     this.controllerConfigs = controllerConfigs;
-    this.jointMetaByName = jointConfigMetaFromControllers(controllerConfigs);
     this.unsubscribeFromStatus = RosService.getInstance().onStatusChange((status) => {
       if (status === 'connected') {
         this.initializeTopics();
@@ -62,12 +55,7 @@ export class JointStateHandler {
   /** Update controller config (e.g. after receiving from ROS). */
   setControllerConfigs(controllerConfigs: ControllerJointConfig[]) {
     this.controllerConfigs = controllerConfigs;
-    this.jointMetaByName = jointConfigMetaFromControllers(controllerConfigs);
     this.initializeTopics();
-  }
-
-  getJointMeta(name: string): JointConfigMeta | undefined {
-    return this.jointMetaByName.get(name);
   }
 
   /** Return current actuated joints as JointControlState[] (from controller config). Used by Configuration page. */
@@ -113,8 +101,7 @@ export class JointStateHandler {
   /**
    * Subscribe to /joint_states (sensor_msgs/msg/JointState) to get actual motor positions.
    * Values are URDF radians (single source of truth for FK / 3D viewer / RViz).
-   * Slider consumers convert to servo rad at the call site via
-   * `jointRadToServoRad`. Returns a cleanup function.
+   * Returns a cleanup function.
    */
   subscribeToJointStates(
     callback: (positions: { name: string; value: number }[]) => void
@@ -210,13 +197,12 @@ export class JointStateHandler {
         const j = jointByName.get(name);
         if (j == null) continue;
         names.push(name);
-        positions.push(this.jointRad(j));
+        positions.push(j.currentValue);
       }
       if (names.length === 0) continue;
       const topic = this.topicByTopicName.get(cfg.topic);
       if (!topic) continue;
       Diagnostics.record('command', 'slider', 'ok', `${names.length} joint(s) on ${cfg.defaultCategory}`);
-      Diagnostics.record('command', 'converted', 'ok', 'servo rad -> URDF rad');
       const message = new ROSLIB.Message({
         header: { stamp: { sec: 0, nanosec: 0 }, frame_id: '' },
         joint_names: names,
@@ -227,15 +213,10 @@ export class JointStateHandler {
     }
   }
 
-  private jointRad(joint: JointControlState): number {
-    const meta = this.jointMetaByName.get(joint.name);
-    return meta ? servoRadToJointRad(joint.currentValue, meta.mapping) : joint.currentValue;
-  }
-
   private publishThroughApi(joints: JointControlState[], durationMs: number): boolean {
     const stream = RobotStream.getInstance();
     if (!stream.isOpen || ControlModeHandler.getInstance().currentControllerId !== stream.clientId) return false;
-    const positions = new Map(joints.map((joint) => [joint.name, this.jointRad(joint)]));
+    const positions = new Map(joints.map((joint) => [joint.name, joint.currentValue]));
     if (!stream.sendTarget(positions, durationMs)) return false;
     Diagnostics.record('command', 'published', 'ok', `${positions.size} joint(s) -> ${stream.basePath}/robot/stream`);
     return true;

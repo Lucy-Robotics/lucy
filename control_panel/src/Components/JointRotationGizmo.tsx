@@ -10,8 +10,7 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import * as THREE from 'three';
 import type { URDFJoint } from 'urdf-loader';
 import type { JointControlState } from '../Constants/robotTypes';
-import { DEFAULT_ACTUATOR_MAPPING, jointRadToServoRad, clampServoRad } from '../Utils/actuatorJointMapping';
-import { JointStateHandler } from '../Services/ros/handlers/JointState.handler';
+import { clampRad } from '../Utils/actuatorJointMapping';
 import type { ThemeColors3D } from '../hooks/useThemeColors3D';
 import { JointMoveContext } from '../hooks/useJointMove';
 import {
@@ -85,10 +84,8 @@ export const JointRotationGizmo: React.FC<JointRotationGizmoProps> = ({
     }, [joint]);
 
     const toSliderValue = useCallback((rad: number): number => {
-        const mapping = JointStateHandler.getInstance().getJointMeta(jointName)?.mapping ?? DEFAULT_ACTUATOR_MAPPING;
-        const servoRad = jointRadToServoRad(rad, mapping);
         const jointState = joints?.find(j => j.name === jointName);
-        return jointState ? clampServoRad(servoRad, jointState.minValue, jointState.maxValue) : servoRad;
+        return jointState ? clampRad(rad, jointState.minValue, jointState.maxValue) : rad;
     }, [joints, jointName]);
 
     const commandedValue = useCallback(() => joints?.find(j => j.name === jointName)?.currentValue, [joints, jointName]);

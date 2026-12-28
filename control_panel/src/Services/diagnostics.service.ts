@@ -44,8 +44,7 @@ const CONNECTION_STAGES: StageDef[] = [
 ];
 
 const COMMAND_STAGES: StageDef[] = [
-    { id: 'slider', label: 'Slider moved', short: 'Slider', hint: 'Panel control changed, in actuator degrees' },
-    { id: 'converted', label: 'Converted to radians', short: 'Radians', hint: 'Actuator degrees mapped to URDF radians' },
+    { id: 'slider', label: 'Slider moved', short: 'Slider', hint: 'Panel control changed' },
     { id: 'published', label: 'JointTrajectory published', short: 'Published', hint: 'Sent to the controller command topic' },
     { id: 'controller', label: 'Executed by a controller', short: 'Controller', hint: 'A ros2_control controller_manager is driving the joints' },
     { id: 'echoed', label: 'Echoed on /joint_states', short: 'Echoed', hint: 'Something reported the joint actually moved' },
