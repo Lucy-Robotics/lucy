@@ -7,7 +7,7 @@ import json
 import os
 from pathlib import Path
 
-HISTORY = Path("claude-reviews.json")
+HISTORY = Path("reviews.json")
 MAX_REMARKS = 5
 
 
@@ -33,6 +33,9 @@ def main() -> None:
     print("\n".join(map(annotation, remarks)))
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as page:
         page.write(summary(remarks) + "\n")
+    if remarks:
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+            output.write(f"remarks={json.dumps(remarks)}\n")
     earlier = json.loads(HISTORY.read_text(encoding="utf-8")) if HISTORY.exists() else []
     HISTORY.write_text(json.dumps([*earlier, {"commit": os.environ["HEAD_SHA"], "remarks": remarks}]), encoding="utf-8")
 

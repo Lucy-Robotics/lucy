@@ -28,7 +28,7 @@ jobs:
     secrets:
       OPENPROJECT_TOKEN: ${{ secrets.OPENPROJECT_TOKEN }}
 
-  claude-review:
+  reviewer:
     name: REVIEWER
     if: >-
       inputs.passed && github.event.pull_request.head.repo.full_name == github.repository
@@ -36,19 +36,23 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: ./.github/workflows/claude-review.yml
+    uses: ./.github/workflows/reviewer.yml
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 
-  ci-fix:
+  fixer:
     name: FIXER
+    needs: reviewer
     if: >-
-      !inputs.passed && github.event.pull_request.head.repo.full_name == github.repository
+      !cancelled() && github.event.pull_request.head.repo.full_name == github.repository
+      && (!inputs.passed || needs.reviewer.outputs.remarks)
     permissions:
       actions: read
       contents: read
       pull-requests: read
-    uses: ./.github/workflows/ci-fix.yml
+    uses: ./.github/workflows/fixer.yml
+    with:
+      remarks: ${{ needs.reviewer.outputs.remarks }}
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
       LUCY_FIXER_PRIVATE_KEY: ${{ secrets.LUCY_FIXER_PRIVATE_KEY }}

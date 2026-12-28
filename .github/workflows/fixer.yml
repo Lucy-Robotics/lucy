@@ -1,0 +1,159 @@
+name: Fixer
+
+# Fixes a pull request: called by after-ci.yml when CI fails or when the Reviewer has remarks,
+# and started by a review of CodeRabbit. It pushes only what a test proves, and comments only to call a person.
+
+on:
+  workflow_call:
+    inputs:
+      remarks:
+        description: JSON list of the Reviewer, empty when CI failed
+        type: string
+        required: false
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: false
+      LUCY_FIXER_PRIVATE_KEY:
+        required: false
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fixer-${{ github.event.pull_request.number }}
+
+env:
+  GH_REPO: ${{ github.repository }}
+  PR_NUMBER: ${{ github.event.pull_request.number }}
+
+jobs:
+  gate:
+    name: Is there something to fix
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository
+      && (github.event_name == 'pull_request' || github.event.review.user.login == 'coderabbitai[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+      remarks: ${{ steps.gate.outputs.remarks }}
+      sha: ${{ steps.gate.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - id: gate
+        run: python3 .github/scripts/fixer_gate.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTHORS: ${{ vars.CI_FIX_AUTHORS || 'Arcod7' }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REMARKS: ${{ inputs.remarks }}
+          REVIEW_ID: ${{ github.event.review.id }}
+      - uses: actions/create-github-app-token@v3
+        id: fixer
+        if: steps.gate.outputs.ask
+        with:
+          client-id: ${{ vars.LUCY_FIXER_CLIENT_ID }}
+          private-key: ${{ secrets.LUCY_FIXER_PRIVATE_KEY }}
+      - name: Call a person
+        if: steps.gate.outputs.ask
+        run: gh pr review "$PR_NUMBER" --comment --body "$ASK"
+        env:
+          GH_TOKEN: ${{ steps.fixer.outputs.token }}
+          ASK: ${{ steps.gate.outputs.ask }}
+
+  agent:
+    name: Agent
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/fixer-agent.yml
+    with:
+      sha: ${{ needs.gate.outputs.sha }}
+      remarks: ${{ needs.gate.outputs.remarks }}
+      situation: >-
+        The remarks are about a pull request, which is `git diff origin/${{ github.event.pull_request.base.ref }}...HEAD`.
+        CI tested it merged with its base, so a CI failure you cannot reproduce here may come from that merge
+        (`git merge-tree` shows it).
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+  push:
+    name: Push the proved fix, or call a person
+    needs: [gate, agent]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ANSWERS: ${{ needs.agent.outputs.answers }}
+      CACHE_KEY: reviews-${{ github.event.pull_request.number }}
+      FIXED: ${{ needs.agent.outputs.fixed }}
+      HEAD_SHA: ${{ needs.gate.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/cache/restore@v4
+        with:
+          path: reviews.json
+          key: ${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}-fixer
+          restore-keys: ${{ env.CACHE_KEY }}-
+      - name: Keep the answers in the run, and for the next review
+        env:
+          REPORT: ${{ needs.agent.outputs.report }}
+        run: |
+          echo "$REPORT" >> "$GITHUB_STEP_SUMMARY"
+          [ -f reviews.json ] || echo '[]' > reviews.json
+          jq -c '. + [{commit: env.HEAD_SHA, answers: (env.ANSWERS | fromjson)}]' reviews.json > "$RUNNER_TEMP/reviews.json"
+          mv "$RUNNER_TEMP/reviews.json" reviews.json
+      - uses: actions/cache/save@v4
+        with:
+          path: reviews.json
+          key: ${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}-fixer
+      # A push of the Fixer starts CI again; one with GITHUB_TOKEN would not.
+      - uses: actions/create-github-app-token@v3
+        id: fixer
+        with:
+          client-id: ${{ vars.LUCY_FIXER_CLIENT_ID }}
+          private-key: ${{ secrets.LUCY_FIXER_PRIVATE_KEY }}
+      - name: Call a person
+        if: needs.agent.outputs.ask
+        run: gh pr review "$PR_NUMBER" --comment --body "$ASK"
+        env:
+          GH_TOKEN: ${{ steps.fixer.outputs.token }}
+          ASK: ${{ needs.agent.outputs.ask }}
+      - uses: actions/download-artifact@v4
+        if: env.FIXED == 'true'
+        with:
+          name: fix
+          path: ${{ runner.temp }}
+      # The push cancels the CI run it comes from: only the threads of CodeRabbit, in a run of their own, come after.
+      - name: Commit on the branch
+        if: env.FIXED == 'true'
+        env:
+          GH_TOKEN: ${{ steps.fixer.outputs.token }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          SUBJECT: ${{ needs.agent.outputs.subject }}
+        run: |
+          git fetch -q origin "$GITHUB_SHA"
+          for file in fixer_commit.py github_api.py; do git show "FETCH_HEAD:.github/scripts/$file" > "$RUNNER_TEMP/$file"; done
+          python3 "$RUNNER_TEMP/fixer_commit.py" "$RUNNER_TEMP/fix.patch" "$BRANCH" "$SUBJECT"
+      - name: Close the threads of CodeRabbit that are fixed or wrong
+        env:
+          GH_TOKEN: ${{ steps.fixer.outputs.token }}
+        run: |
+          jq -rn 'env.ANSWERS | fromjson[] | select(.thread and (.verdict == "fixed" or .verdict == "rejected")) | .thread' |
+            while read -r thread; do
+              gh api graphql -f thread="$thread" --silent \
+                -f query='mutation($thread:ID!){resolveReviewThread(input:{threadId:$thread}){thread{id}}}'
+            done

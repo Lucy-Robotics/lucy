@@ -9,6 +9,10 @@ on:
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN:
         required: false
+    outputs:
+      remarks:
+        description: JSON list of the remarks, empty when there is none
+        value: ${{ jobs.report.outputs.remarks }}
 
 permissions:
   contents: read
@@ -37,9 +41,9 @@ jobs:
       - name: Read the earlier reviews of this pull request
         uses: actions/cache/restore@v4
         with:
-          path: claude-reviews.json
-          key: claude-reviews-${{ github.event.pull_request.number }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: claude-reviews-${{ github.event.pull_request.number }}-
+          path: reviews.json
+          key: reviews-${{ github.event.pull_request.number }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: reviews-${{ github.event.pull_request.number }}-
       # The label can be newer than the event.
       - name: Read the pull request
         id: pull
@@ -66,7 +70,7 @@ jobs:
           git fetch -q origin "$GITHUB_SHA"
           git show FETCH_HEAD:.github/scripts/run_claude.sh > "$RUNNER_TEMP/run_claude.sh"
           bash "$RUNNER_TEMP/run_claude.sh" \
-            "The change is \`git diff origin/$BASE_REF...HEAD\`."$'\n\n'"$(git show FETCH_HEAD:.github/claude-review-prompt.md)" \
+            "The change is \`git diff origin/$BASE_REF...HEAD\`."$'\n\n'"$(git show FETCH_HEAD:.github/reviewer-prompt.md)" \
             --effort xhigh --allowedTools "Read,Glob,Grep,Bash"
 
   report:
@@ -75,21 +79,24 @@ jobs:
     if: needs.review.outputs.result
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      remarks: ${{ steps.report.outputs.remarks }}
     env:
-      CACHE_KEY: claude-reviews-${{ github.event.pull_request.number }}
+      CACHE_KEY: reviews-${{ github.event.pull_request.number }}
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - uses: actions/cache/restore@v4
         with:
-          path: claude-reviews.json
+          path: reviews.json
           key: ${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: ${{ env.CACHE_KEY }}-
-      - run: python3 .github/scripts/reviewer_report.py
+      - id: report
+        run: python3 .github/scripts/reviewer_report.py
         env:
           RESULT: ${{ needs.review.outputs.result }}
       - uses: actions/cache/save@v4
         with:
-          path: claude-reviews.json
+          path: reviews.json
           key: ${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}

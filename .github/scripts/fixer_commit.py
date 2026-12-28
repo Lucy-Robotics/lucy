@@ -15,8 +15,8 @@ from urllib.parse import quote
 
 from github_api import api
 
-BOT = "lucy-fixer[bot]"
-SIGN_OFF = f"Signed-off-by: {BOT} <{BOT}@users.noreply.github.com>"
+FIXER = "lucy-fixer[bot]"
+SIGN_OFF = f"Signed-off-by: {FIXER} <{FIXER}@users.noreply.github.com>"
 SUBJECT = re.compile(r"(feat|evol|fix|docs|test|chore)\([^)]+\): [^\x00-\x1f]+")
 OTHER_SUBJECT = "fix(ci): repair the failing checks"
 
