@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import { readableError } from './calibration/calibrationModel.ts';
+
 export function formatPipelineFailure(res: {
     message?: string;
     errors?: string[];
@@ -10,19 +12,8 @@ export function formatPipelineFailure(res: {
 }): string {
     const bits: string[] = [];
     const push = (raw: string) => {
-        const t = raw.trim();
+        const t = readableError(raw);
         if (!t) return;
-        if (t.startsWith('{')) {
-            try {
-                const j = JSON.parse(t) as { message?: string };
-                if (typeof j.message === 'string' && j.message.trim()) {
-                    bits.push(j.message.trim());
-                    return;
-                }
-            } catch {
-                /* keep raw */
-            }
-        }
         bits.push(t);
     };
     if (res.message) push(res.message);
