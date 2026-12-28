@@ -16,7 +16,8 @@ actuators, pins, servo types, with no physical limits. Each arm's state and deri
 |------|-------|
 | Active preset, the single source of truth (calibration, limits) | `~/.local/share/lucy/robots/so_arm101_urdf/hardware/active.yaml` |
 | Named presets, backups | `~/.local/share/lucy/robots/so_arm101_urdf/hardware/{configs,backups}/` |
-| ros2_control xacro, controllers, Gazebo plugin + bridge, joint limits | `~/.cache/lucy/robots/so_arm101_urdf/generated/` |
+| ros2_control xacro, controllers, joint limits | `~/.cache/lucy/robots/so_arm101_urdf/generated/` |
+| Gazebo plugin + bridge, its controllers and joint limits | `~/.cache/lucy/robots/so_arm101_urdf/gazebo/` |
 
 Every launch seeds `active.yaml` from the definition when it is missing (or when the definition
 changed), then regenerates `~/.cache/lucy` if `active.yaml` changed. `rm -r ~/.cache/lucy` is always safe.  

@@ -12,27 +12,28 @@ import shutil
 import sys
 from typing import Sequence
 
-from lucy_config_generator.backend_stack import CONTROLLERS_YAML
 from lucy_config_generator.backend_stack import ROBOT_URDF
 from lucy_config_generator.backend_stack import write_rsp_params
 from lucy_config_generator.data_dir import resolve_config_dir
-from lucy_config_generator.ensure import ensure_generated
-from lucy_config_generator.generated_files import GeneratedFiles
+from lucy_config_generator.publish import PublishedFiles
 from lucy_config_generator.robot_paths import robot_description_paths
 from lucy_config_generator.robot_urdf import write_urdf
 from lucy_config_generator.sim_meshes import ensure_sim_meshes
 import yaml
 
 from .cameras import sim_camera_topics
+from .generated import BRIDGE_YAML
+from .generated import CONTROLLERS_YAML
+from .generated import ensure_gazebo_files
+from .generated import GAZEBO_XACRO
 from .robot import load_robot_gazebo
 from .robot import RobotNotSimulated
 
-BRIDGE_YAML = "gazebo_bridge.yaml"
 CAMERAS_YAML = "cameras.yaml"
 
 
 def xacro_arguments(
-    robot_root: Path, generated: GeneratedFiles, controllers_yaml: Path
+    robot_root: Path, generated: PublishedFiles, controllers_yaml: Path
 ) -> list[str]:
     _urdf_xacro, base_path = robot_description_paths(robot_root)
     # Gazebo cannot read the compressed meshes of the repo.
@@ -48,18 +49,14 @@ def xacro_arguments(
 
 def write_stack(robot_root: Path, run_dir: Path) -> None:
     robot = load_robot_gazebo(robot_root)
-    generated = ensure_generated(
-        resolve_config_dir(robot_root.name), robot_root, robot_root.name
-    )
+    generated = ensure_gazebo_files(resolve_config_dir(robot_root.name), robot_root)
     run_dir.mkdir(parents=True, exist_ok=True)
     controllers_yaml = run_dir / CONTROLLERS_YAML
-    shutil.copyfile(generated.controllers_yaml, controllers_yaml)
-    shutil.copyfile(generated.ros2_control_dir / BRIDGE_YAML, run_dir / BRIDGE_YAML)
+    shutil.copyfile(generated.folder / CONTROLLERS_YAML, controllers_yaml)
+    shutil.copyfile(generated.folder / BRIDGE_YAML, run_dir / BRIDGE_YAML)
     write_rsp_params(run_dir, use_sim_time=True)
 
-    source = {}
-    if generated.source_yaml is not None:
-        source = yaml.safe_load(generated.source_yaml.read_text(encoding="utf-8"))
+    source = yaml.safe_load(generated.source_yaml.read_text(encoding="utf-8"))
     cameras = [list(topics) for topics in sim_camera_topics(source)]
     (run_dir / CAMERAS_YAML).write_text(yaml.safe_dump(cameras), encoding="utf-8")
 
@@ -67,7 +64,7 @@ def write_stack(robot_root: Path, run_dir: Path) -> None:
         robot_root,
         xacro_arguments(robot_root, generated, controllers_yaml),
         run_dir / ROBOT_URDF,
-        extra_parts=(robot.physics_xacro, generated.ros2_control_dir / "gazebo.xacro"),
+        extra_parts=(robot.physics_xacro, generated.folder / GAZEBO_XACRO),
     )
 
 
