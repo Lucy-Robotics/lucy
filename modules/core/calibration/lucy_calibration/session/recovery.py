@@ -28,6 +28,7 @@ class SessionRecoveryMixin:
         self._accepted = {}
         self._preset = ""
         self._recording = None
+        self._forget_servo_models()
         self._forget_travel()
         self._message = message
 

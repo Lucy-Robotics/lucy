@@ -56,9 +56,11 @@ class SessionIdleCommandsMixin:
             }
         self._serial = serial
         try:
+            self._load_servo_models()
             self._write_preset(calibration, argument)
         finally:
             self._serial = ""
+            self._forget_servo_models()
         self._store.clear_journal()
         self._phase = IDLE
         self._message = "Calibration read from the arm."

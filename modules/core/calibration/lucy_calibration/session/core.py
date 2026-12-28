@@ -66,6 +66,7 @@ class Session(
         self._accepted: dict[str, list[int]] = {}
         self._preset = ""
         self._role = FOLLOWER
+        self._forget_servo_models()
         self._recording: str | None = None
         self._ranges: dict[str, list[int]] = {}
         self._last_ticks: dict[str, int] = {}
@@ -81,6 +82,7 @@ class Session(
             self._accepted = dict(journal.get("accepted") or {})
             self._preset = str(journal.get("preset") or "")
             self._role = str(journal.get("role") or FOLLOWER)
+            self._servo_models = journal.get("servo_models")
             self._message = "A calibration was interrupted: resume or restore it."
 
     @property
@@ -94,6 +96,7 @@ class Session(
             "capture_mid": self._capture_mid,
             "begin_joint": self._begin_joint,
             "accept_joint": self._accept_joint,
+            "fit_actuators": self._fit_actuators,
             "apply": self._apply,
             "cancel": self._cancel,
             "resume": self._resume,

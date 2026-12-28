@@ -9,7 +9,6 @@ from .constants import LEADER
 from .constants import MID_CHECK_POLLS
 from .constants import MID_POSE
 from .constants import RECOVERY
-from .constants import REVIEW
 from .constants import SessionError
 from .constants import VERIFY_DRIVE
 from ..firmware_client import FirmwareUnreachable
@@ -99,6 +98,7 @@ class SessionLifecycleMixin:
                 "accepted": self._accepted,
                 "preset": self._preset,
                 "role": self._role,
+                "servo_models": self._servo_models,
             }
         )
 
@@ -115,7 +115,7 @@ class SessionLifecycleMixin:
         if not self._lock.acquire():
             raise SessionError("control_active", "Turn Control Robot off first.")
         self._lock_held = True
-        self._phase = REVIEW
+        self._enter_review()
 
     def _finish(self, _argument: str) -> None:
         self._need_phase(APPLIED, VERIFY_DRIVE)

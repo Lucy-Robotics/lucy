@@ -151,12 +151,14 @@ class SessionStatusMixin:
             "recording": self._recording,
             "range": self._range,
             "accepted": self._accepted,
+            "model_choices": self._model_choices,
             "joints": [
                 {
                     "name": j["name"],
                     "min_span": j["min_span"],
                     "full_turn": bool(j.get("full_turn")),
                     "ticks": self._ticks(j["id"]),
+                    **self._servo_model_status(j["id"]),
                 }
                 for j in self._joints
             ],

@@ -103,7 +103,7 @@ class SessionApplyMixin:
                 homing_offsets=homing_offsets_by_actuator(calibration, config),
                 adapter_serial=self._serial,
             )
-            text = with_fitted_actuators(text, self._known_servo_models())
+            text = with_fitted_actuators(text, self._changed_servo_models())
             config = yaml.safe_load(text)
             validate_hardware_yaml(config)
             urdf_limits_from_config(config)

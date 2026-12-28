@@ -30,6 +30,14 @@ export function modelsForEveryActuator(choices: ActuatorModelChoices): string[] 
     return first?.options.filter((model) => others.every((choice) => choice.options.includes(model))) ?? [];
 }
 
+export function modelByActuator(
+    choices: ActuatorModelChoices,
+    actuatorIds: string[],
+    model: string,
+): Record<string, string> {
+    return Object.fromEntries(actuatorIds.map((id) => [id, model || choices[id].default]));
+}
+
 type HardwareDoc = Record<string, unknown>;
 
 function actuatorRows(doc: HardwareDoc): Record<string, unknown>[] {
@@ -42,9 +50,10 @@ export function withActuatorModel(
     actuatorIds: string[],
     model: string,
 ): HardwareDoc {
+    const models = modelByActuator(choices, actuatorIds, model);
     const actuators = actuatorRows(doc).map((row) => {
         const id = String(row.id);
-        return actuatorIds.includes(id) ? { ...row, model: model || choices[id].default } : row;
+        return actuatorIds.includes(id) ? { ...row, model: models[id] } : row;
     });
     return { ...doc, actuators };
 }

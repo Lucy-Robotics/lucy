@@ -5,6 +5,8 @@
 
 /** The wizard's pure logic: what to show for a backend state. No React, no ROS. */
 
+import type { ActuatorModelChoices } from '../../../Utils/actuatorModelChoices.ts';
+
 export const HALF_TURN_TICK = 2047;
 export const MAX_TICK = 4095;
 
@@ -30,6 +32,8 @@ export interface CalibrationJoint {
     min_span: number;
     full_turn: boolean;
     ticks: number | null;
+    actuator?: string;
+    model?: string;
 }
 
 export interface PluggedArm {
@@ -57,6 +61,7 @@ export interface CalibrationStatus {
     recording: string | null;
     range: [number, number] | null;
     accepted: Record<string, [number, number]>;
+    model_choices: ActuatorModelChoices;
     joints: CalibrationJoint[];
     identity: HardwareIdentity | null;
 }
@@ -77,6 +82,7 @@ export const EMPTY_STATUS: CalibrationStatus = {
     recording: null,
     range: null,
     accepted: {},
+    model_choices: {},
     joints: [],
     identity: null,
 };
