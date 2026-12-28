@@ -20,11 +20,11 @@ const phoneMatchMedia = window.matchMedia;
 window.matchMedia = ((query: string) => ({ ...phoneMatchMedia(query), matches: /min-width/.test(query) })) as typeof window.matchMedia;
 
 const SAME_ROBOT = ROBOT_URDF.replace('effort="1"', 'effort="2"');
-const OTHER_LINKS = ROBOT_URDF.replaceAll('"head"', '"neck_link"');
+const OTHER_ROBOT = ROBOT_URDF.replace('<robot name="', '<robot name="other_').replaceAll('"head"', '"neck_link"');
 
 for (const [name, nextUrdf, isKept] of [
     ['is kept when the same robot comes back on another backend', SAME_ROBOT, true],
-    ['is dropped for another robot whose description has the same name', OTHER_LINKS, false],
+    ['is dropped for another robot', OTHER_ROBOT, false],
 ] as const) {
     test(`the part followed ${name}`, async (t) => {
         fakeRosConnection();

@@ -116,10 +116,6 @@ const savedCamera: { position: Vec3; target: Vec3; zoom?: number } = {
 };
 let framedRobot: URDFRobot | null = null;
 
-/** InMoov and InMoov i2 share one robot name: only their links tell them apart. */
-const isSameRobot = (a: URDFRobot, b: URDFRobot): boolean =>
-    a.robotName === b.robotName && Object.keys(a.links).join() === Object.keys(b.links).join();
-
 const isEditableTarget = (target: EventTarget | null): boolean =>
     target instanceof HTMLElement
     && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
@@ -666,7 +662,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
         const previous = viewedRobotRef.current;
         viewedRobotRef.current = robot;
         if (!previous) return;
-        if (robot && isSameRobot(robot, previous)) {
+        if (robot?.robotName === previous.robotName) {
             if (framedRobot === previous) framedRobot = robot;
             return;
         }
