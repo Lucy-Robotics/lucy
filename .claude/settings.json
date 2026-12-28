@@ -1,7 +1,8 @@
 {
   "extraKnownMarketplaces": {
     "lucy-robotics": {
-      "source": { "source": "github", "repo": "Lucy-Robotics/ai-guidelines" }
+      "source": { "source": "github", "repo": "Lucy-Robotics/ai-guidelines" },
+      "autoUpdate": true
     }
   },
   "enabledPlugins": {
