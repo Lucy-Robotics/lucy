@@ -2,19 +2,19 @@
 from __future__ import annotations
 
 import os
-import subprocess
 from itertools import takewhile
 
+from bot_commit import BOT
 from github_api import api, pages
 
-FIXER = "lucy-ci-fix"
-MAX_TRIES = 2
+MAX_TRIES = 3
+STOPPED = f"CI still fails after {MAX_TRIES} commits of the bot in a row. A person should take over."
 SUMMARY_JOB = "ci-ok"
 DEV_RUNS = "actions/workflows/ci.yml/runs?branch=dev&event=push&status=completed&per_page=1"
 
 
 def tries_in_a_row(authors: list[str]) -> int:
-    return len(list(takewhile(lambda name: name == FIXER, reversed(authors))))
+    return len(list(takewhile(lambda name: name == BOT, reversed(authors))))
 
 
 def is_candidate(pull: dict, head_sha: str, allowed: set[str]) -> bool:
@@ -22,13 +22,11 @@ def is_candidate(pull: dict, head_sha: str, allowed: set[str]) -> bool:
         pull["state"] == "open"
         and not pull["draft"]
         and pull["head"]["sha"] == head_sha
-        and pull["user"]["login"] in allowed
+        and pull["user"]["login"] in {*allowed, BOT}
     )
 
 
-def stop_reason(commit_authors: list[str], failed: set[str], failed_on_dev: set[str]) -> str | None:
-    if tries_in_a_row(commit_authors) >= MAX_TRIES:
-        return f"The CI fix agent stops here: CI still fails after {MAX_TRIES} tries. A person should take over."
+def stop_reason(failed: set[str], failed_on_dev: set[str]) -> str | None:
     if not failed:
         return "The CI fix agent did nothing: no job failed, one was cancelled or timed out. Run it again."
     if failed <= failed_on_dev:
@@ -50,16 +48,16 @@ def main() -> None:
         return
     dev_runs = api(DEV_RUNS)["workflow_runs"]
     reason = stop_reason(
-        [commit["commit"]["author"]["name"] for commit in pages(f"pulls/{number}/commits")],
         failed_jobs(os.environ["GITHUB_RUN_ID"]),
         failed_jobs(dev_runs[0]["id"]) if dev_runs else set(),
     )
     if reason:
-        print(reason)
-        subprocess.run(["gh", "pr", "comment", number, "--body", reason], check=True)
+        print(f"::notice::{reason}")
         return
+    authors = [commit["commit"]["author"]["name"] for commit in pages(f"pulls/{number}/commits")]
+    outcome = "run=true" if tries_in_a_row(authors) < MAX_TRIES else f"ask={STOPPED}"
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-        output.write("run=true\n")
+        output.write(f"{outcome}\n")
 
 
 if __name__ == "__main__":

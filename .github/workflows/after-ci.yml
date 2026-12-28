@@ -32,33 +32,13 @@ jobs:
     name: Claude review
     if: >-
       inputs.passed && github.event.pull_request.head.repo.full_name == github.repository
-      && github.event.pull_request.user.type != 'Bot'
+      && (github.event.pull_request.user.type != 'Bot' || github.event.pull_request.user.login == 'lucy-bot[bot]')
     permissions:
       contents: read
-      pull-requests: write
+      pull-requests: read
     uses: ./.github/workflows/claude-review.yml
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-
-  coderabbit:
-    name: Ask CodeRabbit for a review
-    if: >-
-      inputs.passed && github.event.pull_request.head.repo.full_name == github.repository
-      && github.event.pull_request.user.type != 'Bot'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      pull-requests: write
-    steps:
-      # Once per pull request, the free plan has few reviews. Comment the same line to get another one.
-      # CodeRabbit ignores the comments of the workflow's own token.
-      - env:
-          GH_TOKEN: ${{ secrets.PULL_REQUEST_TOKEN }}
-          COMMENTS: repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments
-          ASK: "@coderabbitai review"
-        run: |
-          asked=$(gh api --paginate "$COMMENTS" --jq '.[].body' | grep -cxF "$ASK" || true)
-          [ "$asked" -gt 0 ] || gh api "$COMMENTS" -f body="$ASK"
 
   ci-fix:
     name: CI fix
@@ -67,8 +47,8 @@ jobs:
     permissions:
       actions: read
       contents: read
-      pull-requests: write
+      pull-requests: read
     uses: ./.github/workflows/ci-fix.yml
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-      CI_FIX_DEPLOY_KEY: ${{ secrets.CI_FIX_DEPLOY_KEY }}
+      LUCY_BOT_PRIVATE_KEY: ${{ secrets.LUCY_BOT_PRIVATE_KEY }}

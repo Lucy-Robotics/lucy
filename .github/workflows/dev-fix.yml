@@ -12,11 +12,9 @@ on:
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN:
         required: false
-      CI_FIX_DEPLOY_KEY:
+      LUCY_BOT_PRIVATE_KEY:
         required: false
       OPENPROJECT_TOKEN:
-        required: false
-      PULL_REQUEST_TOKEN:
         required: false
 
 permissions:
@@ -83,22 +81,27 @@ jobs:
         with:
           ref: ${{ inputs.sha }}
           fetch-depth: 0
-          ssh-key: ${{ secrets.CI_FIX_DEPLOY_KEY }}
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         if: fromJSON(needs.fix.outputs.result).fixed
         with:
           name: ci-fix
           path: ${{ runner.temp }}
+      - uses: actions/create-github-app-token@v3
+        id: bot
+        if: fromJSON(needs.fix.outputs.result).fixed
+        with:
+          client-id: ${{ vars.LUCY_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.LUCY_BOT_PRIVATE_KEY }}
       - name: Push the fix, then open its ticket and its pull request
         if: fromJSON(needs.fix.outputs.result).fixed
         env:
           BRANCH: ${{ env.BRANCH_PREFIX }}${{ github.run_id }}
-          # CI and CodeRabbit ignore a pull request opened with the workflow's own token.
-          GH_TOKEN: ${{ secrets.PULL_REQUEST_TOKEN }}
+          # CI ignores a pull request opened with the workflow's own token.
+          GH_TOKEN: ${{ steps.bot.outputs.token }}
           OPENPROJECT_TOKEN: ${{ secrets.OPENPROJECT_TOKEN }}
         run: |
-          bash .github/scripts/ci_fix_push.sh
-          subject=$(git log -1 --format=%s)
+          subject=$(python3 .github/scripts/bot_commit.py "$RUNNER_TEMP/fix.patch" "$BRANCH" "$SUBJECT" --new)
           ticket=$(python3 .github/scripts/ci_fix_ticket.py "$subject" "$REPORT")
           gh pr create --draft --base dev --head "$BRANCH" --title "$subject" --body "- $ticket"$'\n\n'"$REPORT"
       # A pull request only runs the Linux tests, and the failure can be on another platform.

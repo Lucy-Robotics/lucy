@@ -1,7 +1,8 @@
 name: Claude review
 
 # Called by after-ci.yml on each green CI of a pull request. It blocks nothing.
-# The agent reads the code of the branch, so its job can write nothing: another one posts its remarks.
+# The agent reads the code of the branch, so its job can write nothing: another one shows its remarks in the run,
+# without a comment.
 
 on:
   workflow_call:
@@ -33,6 +34,12 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Read the earlier reviews of this pull request
+        uses: actions/cache/restore@v4
+        with:
+          path: claude-reviews.json
+          key: claude-reviews-${{ github.event.pull_request.number }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: claude-reviews-${{ github.event.pull_request.number }}-
       # The label can be newer than the event.
       - name: Read the pull request
         id: pull
@@ -62,19 +69,27 @@ jobs:
             "The change is \`git diff origin/$BASE_REF...HEAD\`."$'\n\n'"$(git show FETCH_HEAD:.github/claude-review-prompt.md)" \
             --effort xhigh --allowedTools "Read,Glob,Grep,Bash"
 
-  post:
-    name: Post the remarks
+  report:
+    name: Show the remarks
     needs: review
     if: needs.review.outputs.result
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: write
+    env:
+      CACHE_KEY: claude-reviews-${{ github.event.pull_request.number }}
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - run: python3 .github/scripts/claude_review_post.py
+      - uses: actions/cache/restore@v4
+        with:
+          path: claude-reviews.json
+          key: ${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ env.CACHE_KEY }}-
+      - run: python3 .github/scripts/claude_review_report.py
         env:
           RESULT: ${{ needs.review.outputs.result }}
+      - uses: actions/cache/save@v4
+        with:
+          path: claude-reviews.json
+          key: ${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
