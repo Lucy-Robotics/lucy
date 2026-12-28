@@ -12,7 +12,7 @@ import pytest
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Linux and macOS installer")
 
 SCRIPT = Path(__file__).resolve().parents[1] / "install.sh"
-REAL_TOOLS = ("sh", "ls", "sed", "cat", "mkdir", "chmod", "cp", "rm", "tar", "gzip", "grep", "mv", "rmdir", "basename", "sort", "head")
+REAL_TOOLS = ("sh", "ls", "sed", "cat", "mkdir", "chmod", "cp", "rm", "tar", "gzip", "grep", "mv", "rmdir", "basename", "sort", "head", "mktemp")
 FAKE_TOOL = '#!/bin/sh\necho "{name} $*" >> "$LOG"\n'
 FAKE_GIT = FAKE_TOOL.format(name="git") + """
 if [ "$1" = clone ]; then
@@ -21,7 +21,7 @@ if [ "$1" = clone ]; then
 fi
 """
 FAKE_PYTHON = '#!/bin/sh\necho "python3 $* yes=${LUCY_YES:-} pixi=$LUCY_PIXI_AUTO_UPGRADE tmux=$LUCY_TMUX_AUTO_INSTALL" >> "$LOG"\n'
-FAKE_PIXI = '#!/bin/sh\n[ "$1" = --version ] && echo "pixi {version}" && exit\necho "pixi $*" >> "$LOG"\n'
+FAKE_PIXI = '#!/bin/sh\n[ "$1" = --version ] && echo "pixi {version}" && exit\ncase "$*" in *running_lucy.py*) echo "${{STATE-stopped}}"; exit;; esac\necho "pixi $*" >> "$LOG"\n'
 FAKE_CURL = FAKE_TOOL.format(name="curl") + """
 case "$*" in *" -o "*) [ -f "$ARCHIVE" ] || exit 22; for out; do :; done; cp "$ARCHIVE" "$out";; esac
 """
@@ -212,6 +212,54 @@ def test_dev_clones_lucy_then_runs_install_py_with_the_arguments(machine):
     assert code == 0
     assert log == ["git clone -b dev https://github.com/Lucy-Robotics/lucy lucy",
                    "python3 install.py --profile minimal yes= pixi=1 tmux=1"]
+
+
+CLONE = "git clone https://github.com/Lucy-Robotics/lucy "
+
+
+def test_dev_replaces_the_prebuilt_lucy_and_keeps_the_modules_of_the_user(machine):
+    machine.install()
+    lucy = machine.root / "lucy"
+    manifest = (lucy / "pixi.toml").read_text()
+    (lucy / "pixi.toml").write_text(manifest.replace("default = { ", 'default = { features = ["robocar_urdf", "navigation"], '))
+    (lucy / ".pixi").mkdir()
+    program = lucy / "modules" / "addons" / "my_wave" / "program.py"
+    program.parent.mkdir(parents=True)
+    program.write_text("mine")
+    code, out, log = machine.develop("--plain")
+    assert code == 0, out
+    assert log[-2].startswith(f"{CLONE}{lucy}.")
+    assert log[-1] == "python3 install.py --profile default --modules robocar_urdf,navigation --plain yes= pixi=1 tmux=1"
+    assert program.read_text() == "mine" and (lucy / ".git").is_dir() and (lucy / "installer" / "lucy_cli.py").is_file()
+    assert not (lucy / ".pixi").exists() and not (lucy / "pixi.lock").exists()
+    assert [path.name for path in machine.root.glob("lucy*")] == ["lucy"]
+
+
+@pytest.mark.parametrize("problem, message", [
+    ("no internet", ""), ("running", "run 'lucy stop'"), ("no answer", "could not check"), ("old folder", "lucy.old is in the way")])
+def test_the_prebuilt_lucy_stays_when_dev_cannot_replace_it(machine, problem, message):
+    machine.install()
+    lucy = machine.root / "lucy"
+    before = sorted(os.listdir(lucy))
+    if problem == "no internet":
+        machine.add("git", '#!/bin/sh\nfor dir; do :; done\n: > "$dir/half"\nexit 128\n')
+    if problem == "old folder":
+        (machine.root / "lucy.old").mkdir()
+    folders = sorted(machine.root.glob("lucy*"))
+    code, out, log = machine.develop(STATE={"running": "running", "no answer": ""}.get(problem, "stopped"))
+    assert code != 0 and message in out and sorted(os.listdir(lucy)) == before
+    assert sorted(machine.root.glob("lucy*")) == folders and not any(line.startswith("python3") for line in log)
+
+
+def test_dev_never_deletes_the_other_files_of_the_folder(machine):
+    machine.install()
+    (machine.root / "lucy" / "notes.txt").write_text("mine")
+    beside = machine.root / "lucy.source" / "notes.txt"
+    beside.parent.mkdir()
+    beside.write_text("mine")
+    code, out, _ = machine.develop()
+    assert code == 0 and f"Your other files are in {machine.root}/lucy.old." in out
+    assert os.listdir(machine.root / "lucy.old") == ["notes.txt"] and beside.read_text() == "mine"
 
 
 def test_an_existing_clone_is_updated_and_never_cloned_again(machine):

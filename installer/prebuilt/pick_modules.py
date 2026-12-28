@@ -17,7 +17,9 @@ import user_modules  # noqa: E402
 
 FOLDER = place.MODULES.parent
 MANIFEST = FOLDER / "pixi.toml"
-FROM_SOURCE = "https://github.com/Lucy-Robotics/lucy#from-source"
+# install.sh is for Linux and macOS.
+FROM_SOURCE = ("https://github.com/Lucy-Robotics/lucy#from-source" if sys.platform == "win32"
+               else "lucy install --dev (your modules stay)")
 
 
 def environments() -> dict:
@@ -31,7 +33,7 @@ def refusal(command: str, name: str, offered: list[str], picked: list[str], inst
         return f"cannot remove {name}: another module needs it"
     if name in installed:
         return f"{name} comes with the prebuilt Lucy, which is one block"
-    return f"the prebuilt Lucy does not have {name}. Install Lucy from source to add it: {FROM_SOURCE}"
+    return f"{name} needs the source code of Lucy: {FROM_SOURCE}"
 
 
 def install(picks: list[str]) -> bool:

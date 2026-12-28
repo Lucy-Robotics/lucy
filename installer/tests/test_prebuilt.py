@@ -4,6 +4,7 @@ import hashlib
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -141,6 +142,17 @@ def test_the_launcher_runs_the_lucy_command(tmp_path, args, expected):
     run = subprocess.run([str(PREBUILT / "lucy"), *args], capture_output=True, text=True,
                          env={**os.environ, "PIXI_HOME": str(tmp_path), "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"}, check=True)
     assert run.stdout.strip() == expected
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the POSIX launcher")
+def test_the_launcher_replaces_its_lucy_outside_the_environment_that_goes_away(tmp_path):
+    shutil.copy2(PREBUILT / "lucy", tmp_path)
+    script = tmp_path / ".pixi" / "envs" / "default" / "share" / "lucy" / "installer" / "install.sh"
+    script.parent.mkdir(parents=True)
+    script.write_text('echo "$LUCY_DIR $* ${PIXI_PROJECT_ROOT:-no environment}"\n')
+    env = {name: value for name, value in os.environ.items() if not name.startswith("PIXI")}
+    run = subprocess.run([str(tmp_path / "lucy"), "install", "--dev", "--plain"], cwd="/", env=env, capture_output=True, text=True, check=True)
+    assert run.stdout.strip() == f"{tmp_path.resolve()} --dev --plain no environment"
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the Windows launcher")

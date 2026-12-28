@@ -20,7 +20,7 @@ COMMANDS = (*(f"installer/{name}.py" for name in (
     "env_file", "lucy_cli", "lucy_start", "lucy_dev", "module_commands", "module_manifest", "module_selection", "new_module",
     "place", "running_lucy", "user_modules", "host/unlinked_write", "prebuilt/panel_build", "prebuilt/pick_modules",
     "prebuilt/warm_up")),
-    "launcher/network_ips.py", "launcher/scripts/ros_doctor.py", "launcher/scripts/windows_vc_runtime.py")
+    "installer/install.sh", "launcher/network_ips.py", "launcher/scripts/ros_doctor.py", "launcher/scripts/windows_vc_runtime.py")
 PANEL_SOURCES = ("src", "public", "docs/getting_started.md", "index.html", "package.json", "yarn.lock", ".yarnrc.yml",
                  "vite.config.ts", "tsconfig.json", "tsconfig.app.json", "tsconfig.node.json")
 ROS_PREFIX_SCRIPTS = ("setup.*", "local_setup.*", "_local_setup_util*")
