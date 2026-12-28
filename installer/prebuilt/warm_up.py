@@ -22,9 +22,13 @@ def main() -> int:
         os.environ |= {"PORT_CONTROL_PANEL": str(port), "ROS_DOMAIN_ID": "101", "LUCY_CACHE_DIR": settings, "LUCY_DATA_DIR": settings}
         import lucy_start
         import running_lucy
+        import user_modules
+        from prebuilt import pick_modules
 
-        if running_lucy.answers():
+        # What was added starts with the robot, and may open a camera or a USB device: only the user starts it.
+        if running_lucy.answers() or user_modules.folders() or pick_modules.environments()["default"].get("features"):
             return 0
+        print("Starting Lucy once, so that macOS checks it now and not at your first start...", flush=True)
         try:
             if lucy_start.start():
                 running_lucy.lucyctl("start", running_lucy.SIMULATED + lucy_start.SIMULATED_ARM, "--wait",
