@@ -29,10 +29,12 @@ def test_the_summary_lists_the_remarks_or_says_that_there_is_none():
 def test_the_next_review_gets_the_remarks_of_every_earlier_one(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "summary.md"))
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
     for sha, found in (("one", [remark()] * (MAX_REMARKS + 3)), ("two", [])):
         monkeypatch.setenv("HEAD_SHA", sha)
         monkeypatch.setenv("RESULT", json.dumps({"remarks": found}))
         reviewer_report.main()
     kept = json.loads(reviewer_report.HISTORY.read_text())
     assert [(review["commit"], len(review["remarks"])) for review in kept] == [("one", MAX_REMARKS), ("two", 0)]
+    assert (tmp_path / "output").read_text().count("remarks=") == 1
     assert capsys.readouterr().out.count("::warning") == MAX_REMARKS

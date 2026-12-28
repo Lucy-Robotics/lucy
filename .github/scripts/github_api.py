@@ -17,3 +17,9 @@ def pages(path: str, key: str | None = None) -> list:
     """Every item of a list, or of the list each page holds under a key."""
     found = api(f"{path}{'&' if '?' in path else '?'}per_page=100", "--paginate", "--slurp")
     return [item for page in found for item in (page[key] if key else page)]
+
+
+def graphql(query: str, **variables: str | int) -> dict:
+    data = json.dumps({"query": query, "variables": variables})
+    command = ["gh", "api", "graphql", "--input", "-"]
+    return json.loads(subprocess.run(command, check=True, capture_output=True, text=True, input=data).stdout)["data"]
