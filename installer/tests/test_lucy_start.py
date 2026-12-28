@@ -92,9 +92,10 @@ def lucy(request, tmp_path):
     class Lucy:
         calls, script = root / "calls", "lucy_start.py"
 
-        def popen(self, *args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, **settings):
+        def popen(self, *args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, start_new_session=False, **settings):
             return subprocess.Popen([sys.executable, root / "installer" / self.script, *args], env=env | settings,
-                                    text=True, stdin=stdin, stdout=stdout, stderr=subprocess.PIPE)
+                                    text=True, stdin=stdin, stdout=stdout, stderr=subprocess.PIPE,
+                                    start_new_session=start_new_session)
 
         def __call__(self, *args, **settings):
             started = self.popen(*args, **settings)
@@ -246,3 +247,18 @@ def test_lucy_dev_stops_the_lucy_it_started_and_leaves_one_that_ran(lucy):
         assert lucy.runs() if ran_before else lucy.stops()
         lucy.script = "lucy_start.py"
         (lucy.calls.parent / ".lucy" / "run" / "panel").unlink()
+
+
+def test_ctrl_c_in_lucy_dev_stops_the_lucy_it_started(lucy):
+    """A terminal sends Ctrl-C to lucy and to all it runs."""
+    folder = lucy.calls.parents[1]
+    pixi = folder / "bin" / "pixi"
+    pixi.write_text(f"#!{sys.executable}\nimport os, sys\nos.execv(sys.executable, sys.argv[sys.argv.index('python'):])\n")
+    pixi.chmod(0o755)
+    lucy.script = "lucy_cli.py"
+    dev = lucy.popen("dev", HOME=str(folder), LUCY_PIXI_ENV="default", start_new_session=True)
+    assert any("Ctrl-C ends developer mode" in line for line in iter(dev.stdout.readline, ""))
+    os.killpg(dev.pid, signal.SIGINT)
+    _, errors = dev.communicate(timeout=20)
+    assert lucy.stops() and "shutdown" in lucy.calls.read_text().splitlines()
+    assert "Traceback" not in errors

@@ -245,6 +245,58 @@ def test_a_module_git_cannot_update_stays_as_it_was(lucy, shared):
     assert updated.returncode == 1 and "stays as it was" in updated.stderr and "my_wave" in lucy.installed()["modules"]
 
 
+@pytest.mark.parametrize("lucy", ["clone"], indirect=True)
+def test_a_clone_with_its_own_environment_updates_its_shared_modules(tmp_path, shared, lucy):
+    """The pull puts back the pixi.toml of Lucy, without the `local` environment."""
+    shutil.copy2(INSTALLER / "local_environment.py", lucy.root / "installer")
+    manifest = lucy.root / "pixi.toml"
+    tracked = '[environments]\nminimal = { features = ["core"], solve-group = "lucy" }\n# <<< generated\n'
+    manifest.write_text(tracked)
+    (lucy.root / "pixi.lock").touch()
+    lucy.git("init", "-q", cwd=lucy.root)
+    lucy.git("add", "pixi.toml", "pixi.lock", cwd=lucy.root)
+    lucy.git("commit", "-qm", "base", cwd=lucy.root)
+    upstream = tmp_path / "upstream"
+    lucy.git("clone", "-q", str(lucy.root), str(upstream), cwd=tmp_path)
+    lucy.git("remote", "add", "origin", str(upstream), cwd=lucy.root)
+    lucy.git("fetch", "-q", cwd=lucy.root)
+    branch = subprocess.check_output(["git", "branch", "--show-current"], cwd=lucy.root, text=True).strip()
+    lucy.git("branch", "-q", f"--set-upstream-to=origin/{branch}", cwd=lucy.root)
+    repository, publish = shared
+    assert lucy("add", repository.as_uri()).returncode == 0
+    (repository / "program.py").write_text("faster")
+    publish()
+    catalog = json.loads(json.dumps(CATALOG))
+    catalog["environments"] = [{"name": "minimal", "features": ["core"]}, {"name": "full", "features": ["core", "random"]}]
+    (lucy.root / "installer" / "modules.json").write_text(json.dumps(catalog))
+    (lucy.root / ".lucy" / "installed.json").write_text(json.dumps({**lucy.installed(), "environment": "local"}))
+    manifest.write_text(tracked.replace("# <<<", 'local = { features = ["core"], solve-group = "lucy" }\n# <<<'))
+    pixi = tmp_path / "bin" / "pixi"
+    pixi.write_text(PIXI.replace("os.execv(", """if words[2] + " = " not in open("pixi.toml").read():
+    sys.exit(f"unknown environment '{words[2]}'")
+os.execv("""))
+    updated = lucy("update")
+    assert updated.returncode == 0, updated.stderr
+    assert (lucy.modules / "addons" / "my_wave" / "program.py").read_text() == "faster"
+
+
+def test_a_module_is_added_by_its_path_from_the_folder_of_the_user(lucy, shared, tmp_path):
+    repository, _ = shared
+    command = [sys.executable, str(lucy.root / "installer" / "lucy_cli.py")]
+    if not lucy.is_clone:
+        launcher = tmp_path / "home" / "lucy"
+        shutil.copy2(INSTALLER / "prebuilt" / "lucy", launcher)
+        pixi = tmp_path / "bin" / "pixi"
+        pixi.write_text(PIXI.replace("os.execv(", f"""if words[:3] == ["run", "--locked", "lucy"]:
+    os.execv(sys.executable, {command!r} + words[3:])
+os.execv("""))
+        command = [str(launcher)]
+    added = subprocess.run([*command, "add", "./My-Wave"], cwd=repository.parent, capture_output=True, text=True,
+                           env={**lucy.env, "PIXI_HOME": str(tmp_path / "none")}, stdin=subprocess.DEVNULL, timeout=60)
+    assert added.returncode == 0, added.stderr
+    assert (lucy.modules / "addons" / "my_wave" / "program.py").is_file()
+
+
 def test_both_have_the_same_commands(lucy):
     commands = "add remove install update build new list dev stop doctor allow-usb"
     assert lucy("__complete").stdout.split() == commands.split()

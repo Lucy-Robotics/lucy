@@ -85,6 +85,15 @@ def test_lucy_finds_pixi_before_its_folder_is_on_the_path(tmp_path, monkeypatch)
     assert lucy_cli.run(["pixi"]) == 7
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")
+def test_ctrl_c_stops_what_would_come_after_the_command(monkeypatch):
+    command = "import os, signal; os.kill(os.getppid(), signal.SIGINT); os.kill(os.getpid(), signal.SIGINT)"
+    with pytest.raises(KeyboardInterrupt):
+        lucy_cli.run([sys.executable, "-c", command])
+    monkeypatch.setattr(lucy_cli, "command", lambda args: lucy_cli.run([sys.executable, "-c", command]))
+    assert lucy_cli.main(["update"]) == 130
+
+
 @pytest.fixture
 def clone(tmp_path, monkeypatch):
     calls = []

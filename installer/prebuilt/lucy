@@ -1,4 +1,5 @@
 #!/bin/sh
+export LUCY_CALLER_DIR="$PWD"
 cd "$(dirname "$0")" || exit 1
 # The shell that installed Pixi has not read its new PATH yet.
 PATH="${PIXI_HOME:-$HOME/.pixi}/bin:$PATH"
