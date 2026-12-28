@@ -573,11 +573,6 @@ export const RobotControlPanel: React.FC = () => {
         return categories;
     }, [joints]);
 
-    const poseJoints = useMemo(
-        () => joints.map((joint) => ({ ...joint, restValue: joint.restValue ?? 0 })),
-        [joints],
-    );
-
     const withPose = useCallback(
         (prevJoints: JointControlState[], poseJoints: Record<string, number>) =>
             prevJoints.map((joint) => {
@@ -620,7 +615,7 @@ export const RobotControlPanel: React.FC = () => {
 
     const controlPage = useHeld<ControlPage>({
         isSending,
-        joints: poseJoints,
+        joints,
         loadPose: handleLoadPose,
         publishPose,
         moveJointFraction,
