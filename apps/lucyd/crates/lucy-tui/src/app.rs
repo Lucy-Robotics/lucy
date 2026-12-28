@@ -1,5 +1,4 @@
 use std::collections::BTreeSet;
-use std::net::SocketAddr;
 
 use lucyd_proto::{
     ActiveState, Command, DepNode, InstanceInfo, JobKind, ModuleInfo, UnitDetail, UnitKind,
@@ -8,18 +7,6 @@ use lucyd_proto::{
 
 use crate::launch::{robot_arguments, Launch, Page};
 use crate::rows::{rows, shown, Row};
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Link {
-    Connecting {
-        address: Option<SocketAddr>,
-    },
-    Connected {
-        address: SocketAddr,
-        version: String,
-        workspace: String,
-    },
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tab {
@@ -61,14 +48,6 @@ pub enum Key {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Input {
     Key(Key),
-    Connecting {
-        address: SocketAddr,
-    },
-    Connected {
-        address: SocketAddr,
-        version: String,
-        workspace: String,
-    },
     Disconnected,
     Modules(Vec<ModuleInfo>),
     Instances(Vec<InstanceInfo>),
@@ -102,7 +81,6 @@ pub struct Picker {
 }
 
 pub struct App {
-    pub link: Link,
     pub tab: Tab,
     pub modules: Vec<ModuleInfo>,
     pub instances: Vec<InstanceInfo>,
@@ -116,13 +94,13 @@ pub struct App {
     pub notice: Option<String>,
     pub picker: Option<Picker>,
     pub quitting: bool,
+    pub lost_lucyd: bool,
     pub running: bool,
 }
 
 impl Default for App {
     fn default() -> App {
         App {
-            link: Link::Connecting { address: None },
             tab: Tab::Launch,
             modules: Vec::new(),
             instances: Vec::new(),
@@ -136,6 +114,7 @@ impl Default for App {
             notice: None,
             picker: None,
             quitting: false,
+            lost_lucyd: false,
             running: true,
         }
     }
@@ -161,33 +140,9 @@ impl App {
     pub fn update(&mut self, input: Input) -> Vec<Command> {
         match input {
             Input::Key(key) => self.press(key),
-            Input::Connecting { address } => {
-                self.link = Link::Connecting {
-                    address: Some(address),
-                };
-                vec![]
-            }
-            Input::Connected {
-                address,
-                version,
-                workspace,
-            } => {
-                self.link = Link::Connected {
-                    address,
-                    version,
-                    workspace,
-                };
-                self.notice = None;
-                vec![Command::Subscribe, Command::List, Command::Instances]
-            }
             Input::Disconnected => {
-                self.launch.forget_requests();
-                self.running &= !self.quitting;
-                if let Link::Connected { address, .. } = self.link {
-                    self.link = Link::Connecting {
-                        address: Some(address),
-                    };
-                }
+                self.lost_lucyd = !self.quitting;
+                self.running = false;
                 vec![]
             }
             Input::Modules(modules) => {
@@ -298,11 +253,8 @@ impl App {
         match key {
             Key::Char('q' | 'Q' | 'x' | 'X' | 'y' | 'Y') => {
                 self.launch.confirm_exit = false;
-                if matches!(self.link, Link::Connected { .. }) {
-                    self.quitting = true;
-                    return vec![Command::Shutdown];
-                }
-                self.running = false;
+                self.quitting = true;
+                return vec![Command::Shutdown];
             }
             Key::Escape | Key::Char('n' | 'N') => self.launch.confirm_exit = false,
             _ => {}
