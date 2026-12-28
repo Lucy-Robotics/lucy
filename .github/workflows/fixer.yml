@@ -15,6 +15,10 @@ on:
         required: false
       LUCY_FIXER_PRIVATE_KEY:
         required: false
+    outputs:
+      pushed:
+        description: Whether a fix was pushed, which starts CI again
+        value: ${{ jobs.push.outputs.pushed }}
   pull_request_review:
     types: [submitted]
 
@@ -95,6 +99,8 @@ jobs:
     needs: [gate, agent]
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      pushed: ${{ steps.commit.outcome == 'success' }}
     env:
       ANSWERS: ${{ needs.agent.outputs.answers }}
       CACHE_KEY: reviews-${{ github.event.pull_request.number }}
@@ -142,6 +148,7 @@ jobs:
           path: ${{ runner.temp }}
       # The push cancels the CI run it comes from: only the threads of CodeRabbit, in a run of their own, come after.
       - name: Commit on the branch
+        id: commit
         if: env.FIXED == 'true'
         env:
           GH_TOKEN: ${{ steps.fixer.outputs.token }}
