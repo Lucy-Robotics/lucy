@@ -79,6 +79,7 @@ import Robot3DViewer from './Robot3DViewer.tsx';
 import ResizablePanels from '../Components/ControlPage/ResizablePanels.tsx';
 import { JoystickOutlined } from '../Components/ControlPage/JoystickIcon.tsx';
 import { ControlToggleButton } from '../Components/ControlPage/ControlToggleButton.tsx';
+import { FailedStartNotice } from '../Components/ControlPage/FailedStartNotice.tsx';
 import { LaunchToolbar } from '../Components/ControlPage/LaunchToolbar.tsx';
 import { switchBlockedReason } from '../Utils/robotSwitchRules.ts';
 import { robotLabel } from '../Utils/robotPackages.ts';
@@ -731,7 +732,7 @@ export const RobotControlPanel: React.FC = () => {
 
     const controlReason = isSending || noRobot ? '' : controlError || stackNotReady;
     const controlProblem = controlReason.charAt(0).toUpperCase() + controlReason.slice(1);
-    const hudAlerts = useHeld(isWaiting ? (
+    const stateAlerts = useHeld(isWaiting ? (
         <RobotWaitNotice
             wait={wait}
             onDismiss={dismissSwitch}
@@ -743,7 +744,7 @@ export const RobotControlPanel: React.FC = () => {
             {controlProblem !== '' && (
                 <Tooltip title={controlProblem}>
                     <div className="chamfer-box control-error" role="alert">
-                        {controlProblem}
+                        <span className="wait-problem-text">{controlProblem}</span>
                     </div>
                 </Tooltip>
             )}
@@ -756,6 +757,19 @@ export const RobotControlPanel: React.FC = () => {
             {serverRobotPackage && <PowerDrawBadge robotPackage={serverRobotPackage} />}
         </>
     ), isHeld);
+
+    const hudAlerts = (
+        <>
+            {lucyd?.failedStart && (
+                <FailedStartNotice
+                    robotName={robotLabel(lucyd.failedStart.robot, robots?.names)}
+                    lines={lucyd.failedStart.lines}
+                    onDismiss={lucyd.dismissFailedStart}
+                />
+            )}
+            {stateAlerts}
+        </>
+    );
 
     const launchToolbar = (
         <LaunchToolbar

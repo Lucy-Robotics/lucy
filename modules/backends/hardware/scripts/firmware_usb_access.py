@@ -125,8 +125,8 @@ def report_blocked(nodes: list[Path]) -> int:
     if not nodes:
         return 0
     command = "pixi run setup-udev" if (WORKSPACE / "pixi.toml").is_file() else "./lucy allow-usb"
-    print(f"Lucy found your robot on {', '.join(map(str, nodes))}, but Linux blocks its USB port.")
-    print("Run this once in the Lucy folder, then start the robot again:")
+    print("USB blocked")  # the control panel shows this line and the command
+    print(f"Linux does not let Lucy open {', '.join(map(str, nodes))}. Run this once in the Lucy folder, then start the robot again:")
     print(f"$ {command}")
     return 1
 

@@ -6,10 +6,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import catalog from 'virtual:lucy-catalog';
 import { useRobotInstancesContext } from '../contexts/RobotInstancesContext.tsx';
+import { printedByFailed } from '../Services/lucyd/failure.ts';
 import { instanceStack } from '../Services/lucyd/instances.ts';
 import { allStopped, launchRobots, launchSections, liveUnitsOf, planStart, shortName } from '../Services/lucyd/launch.ts';
 import type { StartPlan } from '../Services/lucyd/launch.ts';
 import type { Reply, UnitSummary } from '../Services/lucyd/types.ts';
+import { HARDWARE_BACKEND } from '../Utils/backendSwitchMenu.ts';
 import { lucydStackStatus } from '../Utils/lucydStackStatus.ts';
 import type { LucyModules } from '../Utils/lucyModules.ts';
 import { moduleNames } from '../Utils/robotPackages.ts';
@@ -26,9 +28,17 @@ interface Launch {
     robot: string;
     switches: 'robot' | 'backend';
     phase: 'stopping' | 'starting' | 'started';
+    /** Units lucyd reported failed since this start, the cause first. Others may still be failed from an earlier one. */
+    failed: string[];
     /** The instance lucyd started, known once it answered. */
     instance?: string;
     error: string | null;
+}
+
+interface FailedStart {
+    plan: StartPlan;
+    robot: string;
+    lines: string[];
 }
 
 export interface LucydRobotSelection {
@@ -43,6 +53,8 @@ export interface LucydRobotSelection {
     switchTimedOut: boolean;
     selectRobot: (robotPackage: string) => void;
     selectBackend: (backend: string) => void;
+    failedStart: FailedStart | null;
+    dismissFailedStart: () => void;
     dismissSwitch: () => void;
 }
 
@@ -57,6 +69,7 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
     // Chosen while no robot runs: the start waits for both.
     const [picked, setPicked] = useState(NOTHING_PICKED);
     const [switchTimedOut, setSwitchTimedOut] = useState<boolean>(false);
+    const [failedStart, setFailedStart] = useState<FailedStart | null>(null);
 
     const section = useMemo(() => launchSections(modules).find((entry) => entry.takesRobot), [modules]);
     const backends = useMemo(() => section?.units ?? [], [section]);
@@ -113,7 +126,7 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
         if (!plan) return;
         setPicked({ backend: shortName(target), robot });
         setSwitchTimedOut(false);
-        const next: Launch = { plan, backend: target, robot, switches, phase: 'stopping', error: null };
+        const next: Launch = { plan, backend: target, robot, switches, phase: 'stopping', failed: [], error: null };
         if (plan.stops.length === 0) {
             start(next);
             return;
@@ -146,8 +159,44 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
         return () => clearTimeout(timer);
     }, [switching]);
 
-    const didStartFail = launch?.phase === 'started' && running === null && stack.failed.length > 0;
-    const failure = launch?.error ?? (didStartFail ? stack.failed.join(', ') : null);
+    useEffect(() => {
+        // From the event and not from `stack`: a unit can fail again before a render shows it starting.
+        return client?.onEvent((event) => {
+            const current = launchRef.current;
+            if (!current || current.phase === 'stopping' || event.event !== 'state' || event.state !== 'failed' || event.job) return;
+            if (!current.failed.includes(event.unit)) updateLaunch({ ...current, failed: [...current.failed, event.unit] });
+        });
+    }, [client, updateLaunch]);
+    const failed = useMemo(() => (launch?.failed ?? []).filter((unit) => stack.failed.includes(unit)), [stack, launch]);
+    const didStartFail = launch?.phase === 'started' && running === null && failed.length > 0;
+    const failure = launch?.error ?? (didStartFail ? failed.join(', ') : null);
+    useEffect(() => {
+        if (!client || !launch || failure === null) return;
+        let isCurrent = true;
+        const report = (lines: string[]) => {
+            if (isCurrent) setFailedStart({ plan: launch.plan, robot: launch.robot, lines });
+        };
+        if (launch.error !== null) report([launch.error]);
+        else printedByFailed(client, failed).then(report, (error: unknown) => report([messageOf(error)]));
+        return () => {
+            isCurrent = false;
+        };
+    }, [client, launch, failure, failed]);
+
+    const dismissSwitch = useCallback(() => {
+        updateLaunch(null);
+        setPicked(({ backend: kept }) => ({ backend: kept }));
+        select(undefined);
+    }, [updateLaunch, select]);
+
+    // A robot always runs: the simulated one takes over from a real one that did not start.
+    useEffect(() => {
+        if (!launch || failedStart?.plan !== launch.plan) return;
+        dismissSwitch();
+        const simulated = backends.find((entry) => shortName(entry) !== HARDWARE_BACKEND);
+        if (simulated && shortName(launch.backend) === HARDWARE_BACKEND) switchTo(simulated, launch.robot, 'backend');
+    }, [launch, failedStart, backends, dismissSwitch, switchTo]);
+
     const noRobot = launch === null && running === null && !isConnected;
 
     const stackStatus = useMemo<StackStatus>(() => {
@@ -172,20 +221,16 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
 
     const selectRobot = useCallback((robot: string) => {
         forgetRobotModel();
+        setFailedStart(null);
         if (backend) switchTo(backend, robot, 'robot');
         else setPicked({ robot });
     }, [backend, switchTo]);
 
     const selectBackend = useCallback((id: string) => {
+        setFailedStart(null);
         if (robotPackage) switchTo(backends.find((entry) => shortName(entry) === id), robotPackage, 'backend');
         else setPicked({ backend: id });
     }, [robotPackage, backends, switchTo]);
-
-    const dismissSwitch = useCallback(() => {
-        updateLaunch(null);
-        setPicked(({ backend: kept }) => ({ backend: kept }));
-        select(undefined);
-    }, [updateLaunch, select]);
 
     const isServedByLucyd = switching || running !== null || selected !== undefined || !isConnected;
     if (status !== 'connected' || !isListed || backends.length === 0 || !isServedByLucyd) return null;
@@ -200,6 +245,8 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
         switchTimedOut,
         selectRobot,
         selectBackend,
+        failedStart,
+        dismissFailedStart: () => setFailedStart(null),
         dismissSwitch,
     };
 }
