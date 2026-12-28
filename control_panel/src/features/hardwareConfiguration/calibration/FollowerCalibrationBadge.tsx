@@ -45,10 +45,14 @@ export const FollowerCalibrationBadge: React.FC<{ robotPackage: string }> = ({ r
     );
     useEffect(() => {
         if (!isConnected) return;
-        return CalibrationHandler.subscribeStatus((status) => {
+        const unsubscribe = CalibrationHandler.subscribeStatus((status) => {
             setPhase(status.phase);
             setIdentity(status.identity);
         });
+        return () => {
+            unsubscribe();
+            setIdentity(null);
+        };
     }, [isConnected]);
 
     const apply = async () => {

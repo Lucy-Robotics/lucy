@@ -7,24 +7,28 @@ import { useEffect, useState } from 'react';
 import { useRosConnection } from '../../../hooks/useRosConnection.hook.ts';
 import { CalibrationHandler } from '../../../Services/ros/handlers/Calibration.handler.ts';
 import { followerMissing } from './calibrationGate.ts';
-import type { HardwareIdentity, PluggedArm } from './calibrationModel.ts';
+import type { CalibrationStatus, HardwareIdentity, PluggedArm } from './calibrationModel.ts';
 
-export function useFollowerArm(): { arm?: PluggedArm; missing: boolean } {
+/** What the calibration of the connected robot reports. Forgotten with the connection: the next robot may be simulated and report nothing. */
+function useCalibrationStatus(): CalibrationStatus | null {
     const { isConnected } = useRosConnection();
-    const [follower, setFollower] = useState<{ arm?: PluggedArm; missing: boolean }>({ missing: false });
+    const [status, setStatus] = useState<CalibrationStatus | null>(null);
     useEffect(() => {
         if (!isConnected) return undefined;
-        return CalibrationHandler.subscribeStatus((status) => setFollower({ arm: status.arms.find((plugged) => plugged.open), missing: followerMissing(status) }));
+        const unsubscribe = CalibrationHandler.subscribeStatus(setStatus);
+        return () => {
+            unsubscribe();
+            setStatus(null);
+        };
     }, [isConnected]);
-    return follower;
+    return status;
+}
+
+export function useFollowerArm(): { arm?: PluggedArm; missing: boolean } {
+    const status = useCalibrationStatus();
+    return { arm: status?.arms.find((plugged) => plugged.open), missing: status !== null && followerMissing(status) };
 }
 
 export function useCalibrationIdentity(): HardwareIdentity | null {
-    const { isConnected } = useRosConnection();
-    const [identity, setIdentity] = useState<HardwareIdentity | null>(null);
-    useEffect(() => {
-        if (!isConnected) return undefined;
-        return CalibrationHandler.subscribeStatus((status) => setIdentity(status.identity));
-    }, [isConnected]);
-    return identity;
+    return useCalibrationStatus()?.identity ?? null;
 }
