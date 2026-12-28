@@ -1,6 +1,7 @@
 """The prebuilt Lucy needs what a clone needs: these files repeat it, so they must not drift."""
 
 import hashlib
+import io
 import os
 import signal
 import socket
@@ -207,14 +208,33 @@ def test_lucy_does_not_open_the_panel_of_another_program(installed, address, is_
     assert lucy.returncode == 1
 
 
-def test_a_lucyd_that_does_not_answer_is_stopped_directly_and_listens_only_on_this_machine(tmp_path, monkeypatch):
+@pytest.fixture
+def lucy_start(tmp_path, monkeypatch):
     for name in ("LUCY_WORKSPACE", "LUCY_ROOT", "LUCY_PANEL_DIR", "PIXI_PROJECT_ROOT"):
         monkeypatch.setenv(name, str(tmp_path))
-    monkeypatch.setenv("LUCYD_LISTEN", "0.0.0.0:7420")
     monkeypatch.setattr(sys, "argv", ["lucy_start"])
     for name in ("lucy_start", "running_lucy", "user_modules", "panel_build"):
         monkeypatch.delitem(sys.modules, name, raising=False)
     import lucy_start
+
+    return lucy_start
+
+
+@pytest.mark.parametrize("system, display, is_opened", [("linux", "", False), ("linux", ":0", True), ("darwin", "", True)])
+def test_the_browser_opens_only_where_there_is_a_screen(lucy_start, monkeypatch, system, display, is_opened):
+    opened = []
+    monkeypatch.setattr(sys, "platform", system)
+    monkeypatch.setattr(sys, "stdout", type("Terminal", (io.StringIO,), {"isatty": lambda self: True})())
+    monkeypatch.setattr(lucy_start.webbrowser, "open", opened.append)
+    monkeypatch.delenv("LUCY_NO_OPEN", raising=False)
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    monkeypatch.setenv("DISPLAY", display)
+    lucy_start.show_panel(4005)
+    assert opened == ["http://localhost:4005"] * is_opened
+
+
+def test_a_lucyd_that_does_not_answer_is_stopped_directly_and_listens_only_on_this_machine(lucy_start, monkeypatch):
+    monkeypatch.setenv("LUCYD_LISTEN", "0.0.0.0:7420")
 
     stopped = []
 

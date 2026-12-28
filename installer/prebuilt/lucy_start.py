@@ -58,10 +58,15 @@ def wait_for(ready, daemon=None) -> bool:
     return False
 
 
+def has_browser() -> bool:
+    """Without a display, Linux would open a text browser in this terminal."""
+    return sys.platform != "linux" or bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+
+
 def show_panel(port: int) -> None:
     url = f"http://localhost:{port}"
     print(f"\nLucy is running: {url}", flush=True)
-    if sys.stdout.isatty() and not os.environ.get("LUCY_NO_OPEN"):
+    if sys.stdout.isatty() and not os.environ.get("LUCY_NO_OPEN") and has_browser():
         webbrowser.open(url)
 
 
