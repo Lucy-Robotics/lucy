@@ -228,7 +228,7 @@ export const RobotControlPanel: React.FC = () => {
         isSwitching: switchingTo !== null || switchingBackend !== null,
         switchTimedOut,
         status: stackStatus,
-        robotName: robotLabel(switchingTo ?? stackStatus?.robot ?? '', robots?.names),
+        robotName: robotLabel(switchingTo ?? stackStatus?.robot ?? '', robots?.names) || 'Lucy',
         hasConfig: controllerConfigsFromActive !== null,
         isConfigLoading: activeHardwareLoading,
         configError: activeHardwareError,
