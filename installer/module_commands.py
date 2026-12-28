@@ -93,7 +93,7 @@ def holds_own_work(folder: Path) -> bool:
     if not (folder / ".git").exists():
         return True
     return bool(git(folder, "status", "--porcelain", "--", ".", *WRITTEN_BY_NPM)
-                or git(folder, "log", "--oneline", "--branches", "--not", "--remotes"))
+                or git(folder, "log", "--oneline", "--all", "--not", "--remotes"))
 
 
 def delete_read_only(delete, path: str, error: OSError) -> None:

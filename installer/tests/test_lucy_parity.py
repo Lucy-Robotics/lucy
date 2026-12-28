@@ -28,7 +28,8 @@ CATALOG = {"modules": [
      "packages": [], "pixi_feature": False, "path": path}
     for name, kind, path in (("core", "core", "modules/core"), ("random", "addon", "modules/addons/random"),
                              ("gazebo", "backend", "modules/backends/gazebo"))],
-    "environments": [{"name": "minimal", "features": []}, {"name": "full", "features": []}]}
+    "environments": [{"name": "minimal", "features": []}, {"name": "full", "features": []}],
+    "profiles": {"default": ["random"]}}
 
 
 class Lucy:
@@ -191,15 +192,49 @@ def test_an_address_that_is_not_a_module_leaves_nothing_behind(lucy, shared, tmp
     assert [path for path in sorted(lucy.modules.rglob("*")) if path != lucy.modules] == before
 
 
-@pytest.mark.parametrize("work", ["file", "commit"])
+@pytest.mark.parametrize("work", ["file", "commit", "stash", "detached commit"])
 def test_the_work_of_the_user_is_never_deleted(lucy, shared, work):
     lucy("add", shared[0])
     program = lucy.modules / "addons" / "my_wave" / "program.py"
+    if work == "detached commit":
+        lucy.git("checkout", "-q", "--detach", cwd=program.parent)
     program.write_text("mine")
-    if work == "commit":
+    if work == "stash":
+        lucy.git("stash", cwd=program.parent)
+    elif work != "file":
         lucy.git("commit", "-qam", "mine", cwd=program.parent)
     refused = lucy("remove", "my_wave")
-    assert refused.returncode == 1 and "only on this computer" in refused.stderr and program.read_text() == "mine"
+    assert refused.returncode == 1 and "only on this computer" in refused.stderr and program.is_file()
+    assert work == "stash" or program.read_text() == "mine"
+
+
+def test_a_module_that_was_left_out_is_removed_by_its_name(lucy, shared):
+    repository, publish = shared
+    (repository / "module.toml").write_text("name = ")
+    publish()
+    assert "Skipped a module" in lucy("add", repository).stderr
+    removed = lucy("remove", "my_wave")
+    assert removed.returncode == 0, removed.stderr
+    assert not (lucy.modules / "addons" / "my_wave").exists()
+
+
+@pytest.mark.parametrize("is_built", [False, True])
+def test_a_module_written_before_the_first_install_keeps_its_default_modules(lucy, is_built):
+    """A clone built before Lucy had modules has every one of them."""
+    (lucy.root / ".lucy" / "installed.json").unlink()
+    if is_built:
+        (lucy.root / "install").mkdir()
+    assert lucy("new", "robot", "my_arm").returncode == 0
+    assert lucy.installed()["modules"] == ["core", "random", *(["gazebo"] if is_built else []), "my_arm"]
+
+
+def test_lucy_dev_reads_the_env_file_of_a_clone(lucy):
+    (lucy.root / ".env").write_text("PORT_CONTROL_PANEL=4100\nLUCY_DDS_PEERS=file\n")
+    (lucy.root / "installer" / "lucy_dev.py").write_text(
+        "import os\nprint(os.environ.get('PORT_CONTROL_PANEL'), os.environ['LUCY_DDS_PEERS'])")
+    lucy.env.pop("PORT_CONTROL_PANEL", None)
+    lucy.env["LUCY_DDS_PEERS"] = "shell"
+    assert lucy("dev").stdout.split() == ["4100" if lucy.is_clone else "None", "shell"]
 
 
 def test_a_module_git_cannot_update_stays_as_it_was(lucy, shared):

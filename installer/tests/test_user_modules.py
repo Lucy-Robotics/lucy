@@ -100,7 +100,9 @@ def test_modules_stay_after_an_update_and_leave_when_removed(lucy):
 @pytest.mark.parametrize("manifest, reason", [
     ("name = ", "module.toml: "), ("colour = 'red'", "a manifest holds only"),
     ("requires = ['gazebo']", "does not have gazebo"),
-    ("[[api.topic]]\nname = '/x'", "each [[api.topic]] has")])
+    ("[[api.topic]]\nname = '/x'", "each [[api.topic]] has"),
+    ("[api.topic]\nname = '/x'\ntype = 'x/msg/Y'\naccess = 'publish'", "each [[api.topic]] is a table"),
+    ("when = 1", "module.toml: "), ("requires = 1", "module.toml: ")])
 def test_a_broken_module_is_left_out_with_the_reason(lucy, capsys, manifest, reason):
     lucy.new("addon", "broken").joinpath("module.toml").write_text(manifest)
     lucy.new("addon", "random")

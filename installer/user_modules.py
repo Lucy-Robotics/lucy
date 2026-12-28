@@ -89,8 +89,9 @@ def readable_entries(of_lucy: set[str], usable: set[str]) -> list[dict]:
             if missing:
                 raise ValueError(f"{folder}: this Lucy does not have {', '.join(missing)}, which it needs")
             entries[folder.name] = entry
-        except (ValueError, SystemExit) as error:
-            where = f"{folder / 'module.toml'}: " if isinstance(error, tomllib.TOMLDecodeError) else ""
+        except (ValueError, TypeError, AttributeError, SystemExit) as error:  # A value of the wrong type raises the middle two.
+            unnamed = isinstance(error, (tomllib.TOMLDecodeError, TypeError, AttributeError))
+            where = f"{folder / 'module.toml'}: " if unnamed else ""
             print(f"Skipped a module. {where}{error}", file=sys.stderr)
     return list(entries.values())
 
@@ -100,10 +101,18 @@ def loaded_folders() -> list[Path]:
     return [place.MODULES.parent / module["path"] for module in installed.get("user", [])]
 
 
+def modules_before_an_install() -> list[str]:
+    """Those the first install of a new clone picks, else every module."""
+    catalog = module_selection.catalog(place.ROOT)
+    if module_selection.is_new_clone(place.ROOT):
+        return module_selection.resolve(module_selection.profile("default", catalog), catalog)
+    return module_selection.module_ids(catalog)
+
+
 def load() -> bool:
     """False when a module is left out."""
     of_lucy = names_of_lucy()
-    installed = read_json(INSTALLED) if INSTALLED.is_file() else {"modules": [m["id"] for m in catalog_of_lucy()]}
+    installed = read_json(INSTALLED) if INSTALLED.is_file() else {"modules": modules_before_an_install()}
     before = {module["id"] for module in installed.get("user", [])}
     modules = [module for module in installed["modules"] if module not in before]
     # A clone installs what a module needs, the package only has what it came with.

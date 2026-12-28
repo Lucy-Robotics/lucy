@@ -26,6 +26,7 @@ python3 install.py --skip-build
 - `module_manifest.py`: what a `module.toml` may hold
 - `lucy_cli.py`, `lucy_start.py`, `lucy_dev.py`, `running_lucy.py`: the `lucy` command, the same in a clone and in the prebuilt Lucy. `place.py` tells which one runs
 - `user_modules.py`, `module_commands.py`: the modules the user wrote or added from Git
+- `env_file.py`: reads the `.env` of a clone
 - `new_module.py`, `examples`: `lucy new` and the modules it copies
 - `prebuilt`: the conda package of Lucy, and `panel_build.py`, which compiles the addons of the user into its panel
 - `colcon_prune_stale.py`, `pixi_colcon_build.py`: colcon build helpers
