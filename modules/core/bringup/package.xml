@@ -16,7 +16,6 @@
   <exec_depend>audio_common</exec_depend>
   <exec_depend>lucy_config_generator</exec_depend>
   <exec_depend>lucy_config_pipeline</exec_depend>
-  <exec_depend>lucy_emulator</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
 
