@@ -2173,3 +2173,9 @@ h6 {
     font: 12px var(--font-mono);
     white-space: nowrap;
 }
+
+@media (pointer: coarse) {
+    .board-port-tag {
+        pointer-events: auto;
+    }
+}

@@ -254,7 +254,7 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
                 onPointerMissed={() => setHoveredBoard(null)}
             />
             {hoveredBoard && boardPort && groupRef.current && (
-                <BoardPortTag board={hoveredBoard} space={groupRef.current} port={boardPort} copyState={copyState} />
+                <BoardPortTag board={hoveredBoard} space={groupRef.current} port={boardPort} copyState={copyState} onCopy={() => void copy(boardPort)} />
             )}
         </group>
     );
