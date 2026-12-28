@@ -12,21 +12,6 @@ def _write(path: Path, text: str) -> Path:
     return path
 
 
-def test_unreadable_config_is_uncalibrated(tmp_path):
-    assert require_calibrated.uncalibrated_actuators(tmp_path / "absent.yaml") == [
-        require_calibrated.UNREADABLE_CONFIG
-    ]
-    garbage = _write(tmp_path / "garbage.yaml", "- just\n- a list\n")
-    assert require_calibrated.uncalibrated_actuators(garbage) == [
-        require_calibrated.UNREADABLE_CONFIG
-    ]
-
-
-def test_no_actuator_is_calibrated(tmp_path):
-    empty = _write(tmp_path / "empty.yaml", "actuators: []\n")
-    assert require_calibrated.uncalibrated_actuators(empty) == []
-
-
 def test_an_uncalibrated_run_folder_is_refused_by_name(tmp_path, capsys):
     _write(tmp_path / "source.yaml", "actuators: [{id: shoulder}]\n")
     assert require_calibrated.main([str(tmp_path)]) == 1

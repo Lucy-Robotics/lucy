@@ -12,21 +12,7 @@ import sys
 from typing import Sequence
 
 from lucy_config_generator.publish import SOURCE_FILE
-from lucy_config_generator.uncalibrated import missing_physical_limits
-import yaml
-
-UNREADABLE_CONFIG = "(hardware config unreadable)"
-
-
-def uncalibrated_actuators(hardware_yaml: Path) -> list[str]:
-    """List the actuators without physical limits (the whole config if unreadable)."""
-    try:
-        data = yaml.safe_load(hardware_yaml.read_text(encoding="utf-8"))
-    except (OSError, ValueError, yaml.YAMLError):
-        return [UNREADABLE_CONFIG]
-    if not isinstance(data, dict):
-        return [UNREADABLE_CONFIG]
-    return missing_physical_limits(data)
+from lucy_config_generator.uncalibrated import uncalibrated_actuators
 
 
 def main(argv: Sequence[str] | None = None) -> int:

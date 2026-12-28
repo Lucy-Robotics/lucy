@@ -127,3 +127,15 @@ def test_the_pipeline_renders_the_backend_it_reloads(server, unit, flags, backen
     server.fake._lucyd_client.side_effect = resolve
     server.execute(**flags)
     assert server.pipeline.call_args.kwargs["active_backend"] == backend
+
+
+def test_the_active_backend_is_found_without_the_reload(server):
+    server.fake._lucyd_unit = "auto"
+    server.fake._make_reload = MagicMock()
+
+    def resolve():
+        server.fake._lucyd_unit = "mujoco.stack@arm"
+
+    server.fake._lucyd_client.side_effect = resolve
+    assert server.execute().success
+    assert server.pipeline.call_args.kwargs["active_backend"] == "mujoco"

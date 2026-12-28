@@ -124,13 +124,14 @@ class PipelineActionServer(Node):
         )
 
     def _active_backend(self, request: PipelineRequest) -> str | None:
-        if request.dry_run:
-            try:
-                self._lucyd_client()
-            except LucydError:
-                return None
-        elif not request.reloads:
+        if not (request.dry_run or request.reloads):
             return None
+        try:
+            self._lucyd_client()
+        except LucydError:
+            if request.dry_run:
+                return None
+            raise
         return stack_backend(self._lucyd_unit)
 
     def _execute(self, goal_handle):
@@ -142,6 +143,7 @@ class PipelineActionServer(Node):
                 return goal_handle.is_cancel_requested
 
             try:
+                active_backend = self._active_backend(request)
                 reload = (
                     self._make_reload(progress, cancelled) if request.reloads else None
                 )
@@ -158,7 +160,7 @@ class PipelineActionServer(Node):
                 build_timeout_seconds=self._BUILD_TIMEOUT_SECONDS,
                 log_error=self.get_logger().error,
                 cancelled=cancelled,
-                active_backend=self._active_backend(request),
+                active_backend=active_backend,
             )
             if result.success:
                 goal_handle.succeed()

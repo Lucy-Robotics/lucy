@@ -16,6 +16,7 @@
   <depend>python3-yaml</depend>
   <exec_depend>lucy_config_generator</exec_depend>
   <exec_depend>lucy_emulator</exec_depend>
+  <exec_depend>lucy_hardware</exec_depend>
   <exec_depend>robot_state_publisher</exec_depend>
   <exec_depend>controller_manager</exec_depend>
   <exec_depend>controller_manager_msgs</exec_depend>

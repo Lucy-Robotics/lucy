@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
-"""Simulation-only generation keeps per-board hardware blocks and trajectory controllers."""
+"""The control targets keep per-board hardware blocks and trajectory controllers."""
 
 from __future__ import annotations
 
@@ -25,17 +25,16 @@ def _fixture_urdf_xml() -> str:
     return (_FIXTURES / "test_robot.urdf.xacro").read_text(encoding="utf-8")
 
 
-def test_simulation_only_keeps_three_controllers_and_per_board_blocks():
+def test_control_targets_keep_three_controllers_and_per_board_blocks():
     data = _load_mapping()
     out = generate_from_xacro_string_for_tests(
         data,
         _fixture_urdf_xml(),
         targets={"ros2_control", "controllers"},
-        simulation_only=True,
     )
     assert not any(
         k.startswith("config_") for k in out
-    ), "simulation_only must not produce firmware"
+    ), "the control targets must not produce firmware"
 
     xacro = out["inmoov_ros2_control.xacro"]
     expected_boards = list(data["boards"].keys())

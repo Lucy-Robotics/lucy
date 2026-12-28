@@ -25,12 +25,11 @@ def _fixture_urdf_xml() -> str:
     return (_FIXTURES / "test_robot.urdf.xacro").read_text(encoding="utf-8")
 
 
-def _render_ros2_control(simulation_only: bool) -> str:
+def _render_ros2_control() -> str:
     return generate_from_xacro_string_for_tests(
         _load_mapping(),
         _fixture_urdf_xml(),
         targets={"ros2_control"},
-        simulation_only=simulation_only,
     )["inmoov_ros2_control.xacro"]
 
 
@@ -76,7 +75,7 @@ def _expected_limits_from_urdf(urdf_xml: str) -> dict[str, tuple[float, float]]:
 def test_every_actuated_joint_emits_position_limits():
     """Property: every actuator row in the YAML gets ``min``/``max`` on its position command."""
     data = _load_mapping()
-    xacro = _render_ros2_control(simulation_only=False)
+    xacro = _render_ros2_control()
     root = _parse(xacro)
 
     actuator_joints = {a["urdf_joint"] for a in data["actuators"]}
@@ -108,7 +107,7 @@ def test_position_limits_match_urdf():
     data = _load_mapping()
     actuator_joints = {a["urdf_joint"] for a in data["actuators"]}
 
-    xacro = _render_ros2_control(simulation_only=False)
+    xacro = _render_ros2_control()
     root = _parse(xacro)
 
     for joint_el in root.iter("joint"):
@@ -120,30 +119,3 @@ def test_position_limits_match_urdf():
         params = {p.attrib["name"]: p.text for p in cmd.findall("param")}
         assert float(params["min"]) == lo_expected, name
         assert float(params["max"]) == hi_expected, name
-
-
-def test_position_limits_identical_between_simulation_and_hardware_modes():
-    """Generator must emit the same ``min``/``max`` set regardless of ``simulation_only``."""
-    xacro_hw = _render_ros2_control(simulation_only=False)
-    xacro_sim = _render_ros2_control(simulation_only=True)
-
-    def collect(xacro_xml: str) -> dict[str, tuple[str, str]]:
-        """Map joint name to (min, max) param text from generated xacro."""
-        root = _parse(xacro_xml)
-        out: dict[str, tuple[str, str]] = {}
-        for joint_el in root.iter("joint"):
-            name = joint_el.attrib.get("name")
-            if name is None:
-                continue
-            try:
-                cmd = _find_joint_command_interface(joint_el, "position")
-            except AssertionError:
-                continue
-            params = {p.attrib["name"]: p.text for p in cmd.findall("param")}
-            if "min" in params and "max" in params:
-                out[name] = (params["min"], params["max"])
-        return out
-
-    assert collect(xacro_hw) == collect(
-        xacro_sim
-    ), "URDF limits must match across simulation_only and hardware modes"

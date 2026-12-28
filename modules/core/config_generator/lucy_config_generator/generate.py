@@ -359,32 +359,27 @@ def generate(
     output_dir: Path,
     targets: set[str],
     boards_filter: set[str] | None,
-    simulation_only: bool = False,
     xacro_args: Sequence[str] = (),
 ) -> None:
     """Validate YAML and write selected artifacts into output_dir."""
     data = load_hardware_yaml(input_yaml)
     validate_hardware_yaml(data)
 
-    if simulation_only:
-        ros2_control_boards = board_ids_in_yaml_order(data)
-    else:
-        ros2_control_boards = _resolve_board_ids(data, boards_filter)
+    board_ids = _resolve_board_ids(data, boards_filter)
 
     output_dir.mkdir(parents=True, exist_ok=True)
     names = resolve_generated_files(data)
 
     urdf_xml = _expand_urdf_xacro(urdf_xacro, base_path, controller_config, xacro_args)
-    fw_boards = _resolve_board_ids(data, boards_filter)
-    if targets & {"firmware", "all"} and not simulation_only:
-        require_firmware_limits(data, fw_boards)
+    if targets & {"firmware", "all"}:
+        require_firmware_limits(data, board_ids)
     inputs = _control_inputs(data, urdf_xml)
     data, urdf_limits = inputs.data, inputs.urdf_limits
 
     env = jinja_env()
 
-    if targets & {"firmware", "all"} and not simulation_only:
-        for bid in fw_boards:
+    if targets & {"firmware", "all"}:
+        for bid in board_ids:
             if data["boards"][bid]["board_class"] == BOARD_CLASS_I2C_PWM_ONLY:
                 out = output_dir / f"config_{bid}.rs"
                 out.write_text(render_firmware_mega(data, bid, env), encoding="utf-8")
@@ -400,16 +395,14 @@ def generate(
     if targets & {"ros2_control", "all"}:
         xacro_out = output_dir / names["ros2_control_xacro"]
         xacro_out.write_text(
-            render_ros2_control_xacro(data, ros2_control_boards, urdf_limits, env),
+            render_ros2_control_xacro(data, board_ids, urdf_limits, env),
             encoding="utf-8",
         )
 
     if targets & {"controllers", "all"}:
         yaml_out = output_dir / names["controllers_yaml"]
         yaml_out.write_text(
-            render_controllers_yaml(
-                data, ros2_control_boards, inputs.extra_joints, env
-            ),
+            render_controllers_yaml(data, board_ids, inputs.extra_joints, env),
             encoding="utf-8",
         )
 
@@ -419,24 +412,18 @@ def generate_from_xacro_string_for_tests(
     urdf_xml: str,
     targets: set[str],
     boards_filter: set[str] | None = None,
-    simulation_only: bool = False,
 ) -> dict[str, str]:
     """In-process generation for unit tests (no xacro binary). Returns name->content."""
     validate_hardware_yaml(data)
-    if simulation_only:
-        board_ids = board_ids_in_yaml_order(data)
-        firmware_boards = board_ids
-    else:
-        board_ids = _resolve_board_ids(data, boards_filter)
-        firmware_boards = board_ids
+    board_ids = _resolve_board_ids(data, boards_filter)
     urdf_names, urdf_limits = _parse_urdf_joints_xml(urdf_xml)
-    data = renderable(data, urdf_limits, targets, simulation_only, firmware_boards)
+    data = renderable(data, urdf_limits, targets, board_ids)
     extra = unactuated_joints(data, urdf_names, _mimic_joint_names(urdf_xml))
     names = resolve_generated_files(data)
     env = jinja_env()
     out: dict[str, str] = {}
-    if targets & {"firmware", "all"} and not simulation_only:
-        for bid in firmware_boards:
+    if targets & {"firmware", "all"}:
+        for bid in board_ids:
             if data["boards"][bid]["board_class"] == BOARD_CLASS_I2C_PWM_ONLY:
                 out[f"config_{bid}.rs"] = render_firmware_mega(data, bid, env)
                 continue
