@@ -28,7 +28,7 @@ export const BackendMenuButton = ({ backend, backends, switchingTo, blockedReaso
             aria-haspopup={blockedReason === null ? 'menu' : undefined}
         >
             {switchingTo && <LoadingOutlined className="robot-menu-icon" />}
-            {name}
+            <span className="robot-menu-name">{name}</span>
             <DownOutlined className="robot-menu-caret" />
         </button>
     );

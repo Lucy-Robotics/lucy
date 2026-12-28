@@ -1278,6 +1278,31 @@ h6 {
   padding-top: 8px;
 }
 
+.viewer-settings-slot {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+}
+
+.viewer-settings-slot .nav-item-btn {
+  --fill: color-mix(in srgb, var(--color-surface-1) 86%, transparent);
+  width: 40px !important;
+  height: 40px !important;
+  font-size: 22px !important;
+}
+
+.viewer-settings-content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 200px;
+  max-height: calc(100dvh - 48px);
+  padding: 0 10px;
+  overflow-y: auto;
+  font-family: monospace;
+  font-size: 11px;
+}
+
 .category-strip {
   --chamfer: 8px;
   --frame: var(--color-line);
@@ -1451,7 +1476,6 @@ h6 {
   --chamfer: var(--chamfer-sm);
   flex-direction: row;
   flex-wrap: nowrap;
-  justify-content: center;
   gap: 3px;
   padding: 4px;
 }
@@ -1502,6 +1526,11 @@ h6 {
 .command-rail[data-orientation="horizontal"] .rail-divider {
   width: 1px;
   height: 24px;
+}
+
+.command-rail[data-orientation="horizontal"] .rail-divider-end,
+.command-rail[data-orientation="horizontal"] .rail-group-end:first-child {
+  margin-left: auto;
 }
 
 .rail-slot {
@@ -1662,10 +1691,6 @@ h6 {
     max-width: 100%;
   }
 
-  .viewer-toolbar-menus .robot-menu-btn {
-    overflow: hidden;
-  }
-
   .viewer-toolbar-alerts {
     grid-row: 2;
     grid-column: 1 / -1;
@@ -1796,6 +1821,13 @@ h6 {
   --frame: var(--color-line);
   color: var(--color-text-secondary);
   cursor: not-allowed;
+}
+
+/* Cuts the name and not the button: the button draws its frame just outside itself. */
+.robot-menu-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .robot-menu-icon {
