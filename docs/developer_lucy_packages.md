@@ -126,7 +126,8 @@ LUCY_DIR=~/lucy-try LUCY_RELEASE=file://$PWD/build/prebuilt sh installer/install
 - Linux often blocks the USB port of the arm: the installer and the panel say to run `lucy allow-usb` once, the only step that asks for a password.
 - `lucy new` writes a module of the user in `modules/` of the install folder, which an update never touches. Each start links these modules into the package and adds them to its catalog ([user_modules.py](../installer/prebuilt/user_modules.py)). One Lucy cannot read is left out, with the reason. Their `[pixi]` packages are not installed.
 - An addon with an interface is compiled into the panel: `lucy` rebuilds it when such an addon changed ([panel_build.py](../installer/prebuilt/panel_build.py)), in about 7 s, with the Node of the Pixi environment `panel`. When the build fails, the panel stays as it was. `lucy dev` serves the sources with Vite, on the port after the panel's.
-- It holds the default modules of the catalog. Left out: the board firmwares (compiled for each board), the Control Center and `lucy add`.
+- It holds the default modules of the catalog. Left out: the board firmwares (compiled for each board) and the Control Center.
+- `lucy add <git address>` clones the module of another maker next to those of the user, and `lucy update` and `lucy remove` handle it ([lucy_modules.py](../installer/prebuilt/lucy_modules.py)). Git comes from Pixi. `lucy remove` refuses a module that holds work of the user.
 - Built and run on Linux arm64; built on macOS arm64 and Windows.
 
 Recipe, build script and install manifest: [installer/prebuilt/](../installer/prebuilt).
