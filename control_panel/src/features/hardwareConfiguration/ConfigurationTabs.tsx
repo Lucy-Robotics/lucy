@@ -13,6 +13,8 @@ import { HardwareConfigHandler } from '../../Services/ros/handlers/HardwareConfi
 import { RosService } from '../../Services/ros/ros.service.ts';
 import { useActiveHardwareRos } from '../../contexts/ActiveHardwareRosContext.tsx';
 import { useRobotInstancesContext } from '../../contexts/RobotInstancesContext.tsx';
+import { robotTemplateOf } from '../../Services/lucyd/instances.ts';
+import { HARDWARE_BACKEND } from '../../Utils/backendSwitchMenu.ts';
 import { moduleNames, robotLabel } from '../../Utils/robotPackages.ts';
 import { calibrationTeaser } from './calibration/calibrationTeaser.ts';
 import { CalibrationTeaserPage } from './calibration/CalibrationTeaserPage.tsx';
@@ -39,11 +41,18 @@ function useRobotPackage(): string {
     return robotPackage;
 }
 
+/** The robot runs on another backend than Hardware; false when lucyd does not say. */
+function useIsSimulated(): boolean {
+    const { modules, selected } = useRobotInstancesContext();
+    return selected ? robotTemplateOf(modules, selected)?.includes(HARDWARE_BACKEND) === false : false;
+}
+
 /** The Calibrate tab leads: the wizard on real hardware, the teaser page otherwise. */
 const ConfigurationTabs = () => {
     const robotPackage = useRobotPackage();
     const session = useCalibrationSession(robotPackage);
     const [tab, setTab] = useState('calibrate');
+    const isSimulated = useIsSimulated();
     const [askedToCalibrate, setAskedToCalibrate] = useState(Boolean(useLocation().state?.calibrate));
     const headerHeight = useContext(HeaderHeightContext);
     const screenPadding = getScreenPadding(Grid.useBreakpoint());
@@ -51,7 +60,7 @@ const ConfigurationTabs = () => {
     const { modules } = useRobotInstancesContext();
 
     if (session.supported === null) {
-        const teaser = askedToCalibrate && calibrationTeaser(robotLabel(robotPackage, moduleNames(modules)), true, true);
+        const teaser = askedToCalibrate && isSimulated && calibrationTeaser(robotLabel(robotPackage, moduleNames(modules)), true, true);
         return teaser
             ? <CalibrationTeaserPage teaser={teaser} onManualConfiguration={() => setAskedToCalibrate(false)} />
             : <ConfigurationPage />;
