@@ -1,9 +1,10 @@
 import { act, render } from '@panel-test/react-harness.ts';
-import { fakeClipboard } from '@panel-test/fakeClipboard.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
-import { createPoseStore, followBlocker, NOT_RUNNING_HINT, railItem, LEADER_CALIBRATE_COMMAND } from '../railItem.tsx';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { ROUTES } from '@panel/Constants/routes.ts';
+import { createPoseStore, followBlocker, NOT_RUNNING_HINT, railItem } from '../railItem.tsx';
 import { LeaderHeader } from '../LeaderWindow.tsx';
 
 const status = (over = {}) => ({
@@ -37,15 +38,16 @@ test('the title lists what is wrong with the leader', async () => {
     assert.deepEqual(leaderIssues(null).map((i) => i.text), ['Leader node not running']);
 });
 
-test('an uncalibrated leader offers its command with a Copy button, and its title copies nothing', async () => {
-    const copied = fakeClipboard();
-    const view = await render(React.createElement(LeaderHeader, { status: status({ calibrated: false }), isSending: false }));
-    const [title] = view.container.querySelectorAll('span');
-    assert.equal(title.textContent, 'Not calibrated');
-    await act(async () => title.click());
-    assert.deepEqual(copied, []);
+test('an uncalibrated leader opens the calibration wizard on the leader', async () => {
+    const Opened = () => {
+        const { pathname, state } = useLocation();
+        return React.createElement('output', null, `${pathname} ${state?.calibrate}`);
+    };
+    const view = await render(React.createElement(MemoryRouter, null,
+        React.createElement(LeaderHeader, { status: status({ calibrated: false }), isSending: false }),
+        React.createElement(Opened)));
     await act(async () => view.container.querySelector('button')!.click());
-    assert.deepEqual(copied, [LEADER_CALIBRATE_COMMAND]);
+    assert.equal(view.container.querySelector('output')!.textContent, `${ROUTES.robotConfiguration} leader`);
     await view.unmount();
 });
 

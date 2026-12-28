@@ -4,8 +4,9 @@
  */
 
 import { Fragment, lazy, Suspense } from 'react';
-import { Tooltip } from 'antd';
-import { CopyButton } from '@panel/Components/CopyButton.tsx';
+import { useNavigate } from 'react-router-dom';
+import { Button, Tooltip } from 'antd';
+import { ROUTES } from '@panel/Constants/routes.ts';
 import { followBlocker, leaderIssues, type LeaderStatus, type PoseStore } from './railItem.tsx';
 
 const LeaderView = lazy(() => import('./LeaderView.tsx'));
@@ -18,6 +19,7 @@ export interface LeaderHeaderProps {
 const WARNING = 'var(--color-status-warning)';
 
 export function LeaderHeader({ status, isSending }: LeaderHeaderProps) {
+    const navigate = useNavigate();
     const issues = leaderIssues(status);
     const blocker = followBlocker(status, isSending);
     return (
@@ -27,12 +29,16 @@ export function LeaderHeader({ status, isSending }: LeaderHeaderProps) {
                     {blocker ?? 'Following'}
                 </span>
             )}
-            {issues.map(({ text, hint, command }) => (
+            {issues.map(({ text, hint, calibrate }) => (
                 <Fragment key={text}>
                     <Tooltip title={hint}>
                         <span tabIndex={0} style={{ color: WARNING, fontSize: 12, whiteSpace: 'nowrap' }}>{text}</span>
                     </Tooltip>
-                    {command && <CopyButton text={command} what="calibration command" />}
+                    {calibrate && (
+                        <Button size="small" onClick={() => navigate(ROUTES.robotConfiguration, { state: { calibrate: 'leader' } })}>
+                            Calibrate
+                        </Button>
+                    )}
                 </Fragment>
             ))}
         </div>
