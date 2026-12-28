@@ -21,10 +21,19 @@ export function fakeLucyd(backends: string[]) {
     let refusal: string | null = null;
     const details: Record<string, Pick<UnitDetail, 'logs' | 'reason'>> = {};
 
+    /** Like lucyd, stops what the target started; no event tells it yet, only the next list. */
+    const stopFollowers = (target: string) => {
+        const instance = target.split('@')[1];
+        for (const unit of lucy.units) {
+            if (instance && unit.name !== target && unit.name.endsWith(`@${instance}`) && unit.state === 'active') unit.job = 'stop';
+        }
+    };
+
     const replyTo = (request: ClientRequest): Reply => {
         if (request.cmd === 'hello') return { kind: 'hello', daemon_version: '0', proto: request.proto, workspace: '/w', phase: 'running' };
         if (request.cmd === 'list') return structuredClone({ kind: 'modules', modules });
         if (request.cmd === 'instances') return { kind: 'instances', instances };
+        if (request.cmd === 'stop') stopFollowers(request.unit);
         if (request.cmd === 'start') return { kind: 'started', unit: startedUnit(request) };
         if (request.cmd === 'get') return { kind: 'unit', unit: (details[request.unit] ?? { logs: [] }) as UnitDetail };
         return { kind: 'done' };
