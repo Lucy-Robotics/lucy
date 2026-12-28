@@ -6,5 +6,5 @@ platforms = []
 requires-pixi = ">=0.85.0"
 
 [tasks]
-start = { cmd = "python -m lucy_start", description = "Lucy, its Control Panel and a simulated robot" }
+start = { cmd = "python -m lucy_start", description = "Lucy in this terminal, its Control Panel and a robot" }
 allow-usb = { cmd = "python $LUCY_ROOT/modules/backends/hardware/scripts/firmware_usb_access.py", description = "Linux: let Lucy open the USB port of a real robot" }

@@ -1,7 +1,6 @@
 """The prebuilt Lucy needs what a clone needs: these files repeat it, so they must not drift."""
 
 import hashlib
-import io
 import os
 import signal
 import socket
@@ -150,9 +149,20 @@ def installed(tmp_path):
     """An installed Lucy whose lucyd opens the panel's port, then runs until it is stopped."""
     run = tmp_path / ".lucy" / "run"
     run.mkdir(parents=True)
-    lucyd = f"{PANEL}import pathlib, signal\npathlib.Path({str(run)!r}, 'lucyd.addr').touch()\nsignal.pause()\n"
-    lucyctl = f"import os, sys\nassert 'LUCYD_ADDR' not in os.environ\nwith open({str(tmp_path / 'started')!r}, 'a') as log: print(sys.argv[2], file=log)\n"
-    for name, code in {"lucyd": lucyd, "lucyctl": lucyctl}.items():
+    lucyd = f"{PANEL}import pathlib, signal\npathlib.Path({str(run)!r}, 'lucyd.addr').write_text(str(os.getpid()))\nsignal.pause()\n"
+    lucyctl = f"""import os, pathlib, sys
+assert 'LUCYD_ADDR' not in os.environ
+if sys.argv[1] == 'shutdown':
+    os.kill(int(pathlib.Path({str(run)!r}, 'lucyd.addr').read_text()), 15)
+else:
+    with open({str(tmp_path / 'started')!r}, 'a') as log: print(sys.argv[2], file=log)
+"""
+    tui = """import os, subprocess
+print('TUI for', os.environ['LUCY_PANEL_URL'])
+if os.environ['KEY'] == 'Q':
+    subprocess.run(['lucyctl', 'shutdown'])
+"""
+    for name, code in {"lucyd": lucyd, "lucyctl": lucyctl, "lucy-tui": tui}.items():
         (tmp_path / name).write_text(f"#!{sys.executable}\n{code}")
         (tmp_path / name).chmod(0o755)
     with socket.socket() as probe:
@@ -160,8 +170,11 @@ def installed(tmp_path):
         port = probe.getsockname()[1]
     env = {**os.environ, "LUCY_WORKSPACE": str(tmp_path), "PORT_CONTROL_PANEL": str(port), "LUCYD_ADDR": "127.0.0.1:1",
            "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"}
-    return lambda **settings: subprocess.Popen([sys.executable, PREBUILT / "lucy_start.py"], env=env | settings, text=True,
-                                               stdout=subprocess.PIPE, stderr=subprocess.PIPE), port
+    def start(stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, **settings):
+        return subprocess.Popen([sys.executable, PREBUILT / "lucy_start.py"], env=env | settings, text=True,
+                                stdin=stdin, stdout=stdout, stderr=subprocess.PIPE)
+
+    return start, port
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX stand-ins for lucyd and lucyctl")
@@ -208,6 +221,28 @@ def test_lucy_does_not_open_the_panel_of_another_program(installed, address, is_
     assert lucy.returncode == 1
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX stand-ins for lucyd and lucyctl")
+@pytest.mark.parametrize("key, has_last_robot", [("Q", False), ("D", True)])
+def test_in_a_terminal_lucy_is_the_tui_which_starts_the_last_robot_itself(installed, tmp_path, key, has_last_robot):
+    start, port = installed
+    if has_last_robot:
+        (tmp_path / ".lucy" / "tui.json").touch()
+    ours, terminal = os.openpty()
+    lucy = start(stdin=terminal, stdout=terminal, KEY=key)
+    assert lucy.wait(timeout=20) == 0
+    shown = os.read(ours, 4096).decode()
+    assert f"TUI for http://localhost:{port}" in shown
+    assert ("keeps running in the background" in shown) == (key == "D")
+    os.close(ours)
+    os.close(terminal)
+    robot = [] if has_last_robot else ["lucy.emulator@so_arm101_urdf"]
+    assert (tmp_path / "started").read_text().split() == ["control_panel.session", *robot]
+    with socket.socket() as panel:
+        assert (panel.connect_ex(("127.0.0.1", port)) == 0) == (key == "D")
+    if key == "D":
+        os.kill(int((tmp_path / ".lucy" / "run" / "lucyd.addr").read_text()), signal.SIGTERM)
+
+
 @pytest.fixture
 def lucy_start(tmp_path, monkeypatch):
     for name in ("LUCY_WORKSPACE", "LUCY_ROOT", "LUCY_PANEL_DIR", "PIXI_PROJECT_ROOT"):
@@ -218,19 +253,6 @@ def lucy_start(tmp_path, monkeypatch):
     import lucy_start
 
     return lucy_start
-
-
-@pytest.mark.parametrize("system, display, is_opened", [("linux", "", False), ("linux", ":0", True), ("darwin", "", True)])
-def test_the_browser_opens_only_where_there_is_a_screen(lucy_start, monkeypatch, system, display, is_opened):
-    opened = []
-    monkeypatch.setattr(sys, "platform", system)
-    monkeypatch.setattr(sys, "stdout", type("Terminal", (io.StringIO,), {"isatty": lambda self: True})())
-    monkeypatch.setattr(lucy_start.webbrowser, "open", opened.append)
-    monkeypatch.delenv("LUCY_NO_OPEN", raising=False)
-    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
-    monkeypatch.setenv("DISPLAY", display)
-    lucy_start.show_panel(4005)
-    assert opened == ["http://localhost:4005"] * is_opened
 
 
 def test_a_lucyd_that_does_not_answer_is_stopped_directly_and_listens_only_on_this_machine(lucy_start, monkeypatch):

@@ -1,4 +1,4 @@
-"""Start an installed Lucy: lucyd, the Control Panel and a simulated robot."""
+"""Start an installed Lucy: lucyd, the Control Panel and a robot, then the TUI when there is a terminal."""
 
 import json
 import os
@@ -7,12 +7,13 @@ import socket
 import subprocess
 import sys
 import time
-import webbrowser
 from pathlib import Path
 
 RUNNING = Path(os.environ["LUCY_WORKSPACE"], ".lucy", "run", "lucyd.addr")
 ROBOTS = RUNNING.with_name("instances.json")  # the running robots, written by lucyd
 PANEL_PORT = RUNNING.with_name("panel.port")  # so a later start opens the panel where this one put it
+LAST_ROBOT = RUNNING.parents[1] / "tui.json"  # the TUI starts it again, or says how when it is a real one
+LOG = RUNNING.parents[1] / "lucyd.log"
 START_PANEL = ["lucyctl", "start", "control_panel.session", "--wait"]
 START_ROBOT = ["lucyctl", "start", "lucy.emulator@so_arm101_urdf"]
 PORT = int(os.environ.get("PORT_CONTROL_PANEL") or 4004)
@@ -45,8 +46,12 @@ def start_panel() -> bool:
         return False
 
 
-def start_robot() -> None:
-    subprocess.run(START_ROBOT, stdout=subprocess.DEVNULL)
+def has_terminal() -> bool:
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
+def robot_runs() -> bool:
+    return ROBOTS.is_file() and bool(json.loads(ROBOTS.read_bytes()))
 
 
 def wait_for(ready, daemon=None) -> bool:
@@ -58,16 +63,13 @@ def wait_for(ready, daemon=None) -> bool:
     return False
 
 
-def has_browser() -> bool:
-    """Without a display, Linux would open a text browser in this terminal."""
-    return sys.platform != "linux" or bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
-
-
-def show_panel(port: int) -> None:
+def open_lucy(port: int) -> None:
     url = f"http://localhost:{port}"
+    if not robot_runs() and not (has_terminal() and LAST_ROBOT.is_file()):
+        subprocess.run(START_ROBOT, stdout=subprocess.DEVNULL)
     print(f"\nLucy is running: {url}", flush=True)
-    if sys.stdout.isatty() and not os.environ.get("LUCY_NO_OPEN") and has_browser():
-        webbrowser.open(url)
+    if has_terminal():
+        subprocess.run(["lucy-tui"], env={**os.environ, "LUCY_PANEL_URL": url})
 
 
 def main() -> int:
@@ -75,9 +77,7 @@ def main() -> int:
     if start_panel():
         port = int(PANEL_PORT.read_text()) if PANEL_PORT.is_file() else PORT
         if wait_for(lambda: panel_answers(port)):
-            if not ROBOTS.is_file() or not json.loads(ROBOTS.read_bytes()):
-                start_robot()  # "Stop Lucy" in the panel stopped it and left lucyd running
-            show_panel(port)
+            open_lucy(port)
             return 0
     if port_is_taken():
         print(f"Port {PORT} is already used, by another Lucy or another program. Stop it, or start this one with "
@@ -86,8 +86,9 @@ def main() -> int:
     if os.name == "nt":
         # Windows would load an older Visual C++ runtime of the system before the one of Lucy.
         subprocess.run([sys.executable, Path(os.environ["LUCY_ROOT"], "windows_vc_runtime.py")])
+    log = LOG.open("w") if has_terminal() else None  # its lines would cover the TUI
     daemon = subprocess.Popen(["lucyd", "run"], env={"LUCYD_LOG": "warn", **os.environ, **FREE_PORTS},
-                              start_new_session=True)
+                              start_new_session=True, stdout=log, stderr=log)
     # Windows sends Ctrl-C to lucyd too, and terminate() there would leave the robot's programs running.
     stop = (lambda *_: None) if os.name == "nt" else (lambda *_: daemon.terminate())
     for name in ("SIGINT", "SIGTERM", "SIGHUP"):
@@ -95,8 +96,13 @@ def main() -> int:
             signal.signal(getattr(signal, name), stop)
     if wait_for(start_panel, daemon) and wait_for(panel_answers, daemon):
         PANEL_PORT.write_text(str(PORT))
-        start_robot()
-        show_panel(PORT)
+        open_lucy(PORT)
+        if has_terminal():
+            try:
+                daemon.wait(timeout=1)  # Q in the TUI stopped lucyd, D left it running
+            except subprocess.TimeoutExpired:
+                print("Lucy keeps running in the background: lucy opens it again.")
+            return 0
         print("Ctrl-C stops Lucy and its robot.", flush=True)
         return daemon.wait()
     if daemon.poll() is None:
@@ -106,6 +112,8 @@ def main() -> int:
         else:
             daemon.terminate()
     daemon.wait()
+    if log:
+        print(LOG.read_text(errors="replace"), file=sys.stderr)
     return 1
 
 
