@@ -25,6 +25,7 @@ from apply_lerobot_calibration_io import preset_path
 from apply_lerobot_calibration_io import template_config
 from apply_lerobot_calibration_io import template_text
 from lucy_calibration import rules as _rules
+from lucy_config_generator.fitted_actuators import with_fitted_actuators_of
 import yaml
 
 CalibrationError = _rules.CalibrationError
@@ -75,9 +76,12 @@ def run(
                     calibration, yaml.safe_load(new_text) or {}
                 ),
             )
+            preset = preset_path(hardware_dir, preset_name)
+            if preset.is_file():
+                new_text = with_fitted_actuators_of(preset.read_text(encoding="utf-8"), new_text)
             # The preset carries no meta; active.yaml says it is the active one.
             writes = [
-                (preset_path(hardware_dir, preset_name), new_text),
+                (preset, new_text),
                 (hardware_dir / "active.yaml", active_text(hardware_dir, new_text, preset_name)),
             ]
         else:

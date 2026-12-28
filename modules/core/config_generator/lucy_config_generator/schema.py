@@ -11,6 +11,8 @@ import re
 from typing import Any
 
 from .actuators import actuator_spec
+from .fitted_actuators import FITTED_ACTUATORS_KEY
+from .fitted_actuators import validate_fitted_actuators
 from .physical_limits import has_physical_limits
 from .physical_limits import PHYSICAL_LIMIT_KEYS
 from .safe_strings import check_safe_strings
@@ -690,6 +692,8 @@ def validate_hardware_yaml(data: dict[str, Any]) -> None:
         _validate_calibration_block(data["calibration"])
     if "panel_components" in data:
         _validate_panel_components(data["panel_components"])
+    if FITTED_ACTUATORS_KEY in data:
+        validate_fitted_actuators(data)
     for key in REQUIRED_ROOT:
         if key not in data:
             raise ValueError(f"missing root key: {key}")
