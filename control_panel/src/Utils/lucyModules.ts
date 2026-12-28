@@ -14,6 +14,11 @@ export interface LucyModules {
     installed: string[];
 }
 
+/** The page of the prebuilt panel lists what `lucy add` offers. A clone offers the whole catalog. */
+export function addableModules<T extends { id: string }>(catalog: T[], addable?: string[]): T[] {
+    return addable ? catalog.filter(({ id }) => addable.includes(id)) : catalog;
+}
+
 const isModule = (module: unknown): module is LucyModule => {
     const { id, module_type, description } = (module ?? {}) as Record<string, unknown>;
     return typeof id === 'string' && typeof module_type === 'string' && typeof description === 'string';

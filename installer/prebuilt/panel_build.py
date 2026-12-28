@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -48,13 +49,17 @@ def index_page() -> str:
 
 
 def show_installed_modules() -> None:
-    """The panel holds the interface of every module of Lucy: its page says which ones to show."""
-    index = PANEL / "index.html"
-    page = index.read_text(encoding="utf-8")
+    """The panel holds the interface of every module of Lucy: its page says which ones to show, and which ones
+    `lucy add` offers. The page of the sources too, for `lucy dev`."""
     modules = json.dumps(module_selection.load(place.ROOT) or [])
-    shown = INSTALLED.sub("", page).replace("<head>", f"<head><script>globalThis.LUCY_MODULES={modules}</script>", 1)
-    if shown != page:
-        write_text_unlinked(index, shown)
+    workspace = tomllib.loads((place.MODULES.parent / "pixi.toml").read_text(encoding="utf-8"))
+    addable = json.dumps(workspace["environments"]["modules"]["features"])
+    script = f"<script>globalThis.LUCY_MODULES={modules};globalThis.LUCY_ADDABLE={addable}</script>"
+    for index in (PANEL / "index.html", SOURCES / "index.html"):
+        page = index.read_text(encoding="utf-8")
+        shown = INSTALLED.sub("", page).replace("<head>", f"<head>{script}", 1)
+        if shown != page:
+            write_text_unlinked(index, shown)
 
 
 def holds(wanted: str | None) -> bool:
