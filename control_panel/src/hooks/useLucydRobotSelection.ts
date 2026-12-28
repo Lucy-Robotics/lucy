@@ -186,7 +186,8 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
         if (!client || !launch || failure === null) return;
         let isCurrent = true;
         const report = (lines: string[]) => {
-            if (isCurrent) setFailedStart({ plan: launch.plan, robot: launch.robot, lines });
+            // When the simulated robot fails in turn, why the real one did stays.
+            if (isCurrent) setFailedStart((first) => ({ plan: launch.plan, robot: launch.robot, lines: first?.lines ?? lines }));
         };
         if (launch.error !== null) report([launch.error]);
         else printedByFailed(client, failed).then(report, (error: unknown) => report([messageOf(error)]));
