@@ -18,6 +18,17 @@ fn stays_up(scheduler: &Scheduler, key: &str, unit: &UnitRuntime) -> bool {
     !unit.state.is_down() && !stopping
 }
 
+/// Modules that left the catalog or that lucyd can no longer read. Not the robots: a typo in
+/// the manifest of a real one must not cut its firmware bridges.
+fn lost_modules(before: &Registry, now: &Registry) -> BTreeSet<String> {
+    before
+        .modules
+        .iter()
+        .filter(|module| module.module_type != "robot" && now.module(&module.id).is_none())
+        .map(|module| module.id.clone())
+        .collect()
+}
+
 impl Engine {
     pub(super) fn begin_reload(&self, reply: ReplySender) {
         let workspace = self.registry.workspace.clone();
@@ -37,11 +48,12 @@ impl Engine {
         let registry = Registry::load(&self.registry.workspace).map_err(|e| e.to_string())?;
         self.environment = environment;
         let changed_types = registry.module_types_changed_since(&self.registry);
+        let lost = lost_modules(&self.registry, &registry);
         self.registry = registry;
         self.restore_instance_parameters();
         self.refresh_idle_units();
         self.load_plain_units();
-        self.stop_units_of_absent_modules();
+        self.stop_units_of_absent_modules(&lost);
         self.start_new_members_of_running_targets();
         self.restart_units_reading(&changed_types);
         let _ = self.events.send(Event::Reloaded);
@@ -76,12 +88,16 @@ impl Engine {
         }
     }
 
-    fn stop_units_of_absent_modules(&mut self) {
+    fn stop_units_of_absent_modules(&mut self, lost: &BTreeSet<String>) {
         let world = world(&self.units);
         let stopped: BTreeSet<String> = self
             .units
             .iter()
-            .filter(|(key, unit)| self.is_live(key, unit) && self.lost_its_module(&unit.def.name))
+            .filter(|(key, unit)| {
+                let name = &unit.def.name;
+                self.is_live(key, unit)
+                    && (lost.contains(&name.module) || self.lost_its_module(name))
+            })
             .flat_map(|(key, _)| running_dependents(key, &world))
             .flat_map(|root| stop_set(&root, &world))
             .collect();

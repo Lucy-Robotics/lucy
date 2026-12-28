@@ -4,6 +4,7 @@ import importlib
 import json
 import os
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -238,6 +239,18 @@ def test_lucy_dev_follows_what_a_robot_reads(lucy):
     assert lucy.lucy_dev.robot_files() == before
     os.utime(program, (1, 1))
     assert lucy.lucy_dev.robot_files() != before
+
+
+def test_lucy_dev_does_not_restart_the_robot_for_a_file_its_program_writes(lucy):
+    folder = lucy.new("program", "my_wave")
+    unit = tomllib.loads((folder / "module.toml").read_text())["units"]["program@"]
+    run = lucy.lucy / ".lucy" / "run"
+    # As lucyd does: the folder of the module, unless the unit names another.
+    cwd = unit.get("cwd", "%m").replace("%m", str(folder)).replace("%t", str(run)).replace("%i", "my_arm")
+    Path(cwd).mkdir(parents=True, exist_ok=True)
+    before = lucy.lucy_dev.robot_files()
+    Path(cwd, "log.csv").write_text("1")
+    assert lucy.lucy_dev.robot_files() == before
 
 
 def test_a_hidden_file_in_a_subfolder_changes_nothing_for_the_robot(lucy):

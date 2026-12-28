@@ -49,13 +49,13 @@ def restore(root: Path, run: Callable = subprocess.call) -> bool:
         return False
     text = manifest.read_text(encoding="utf-8")
     tracked = LOCAL_LINE.sub("", text)
-    if tracked == text or tracked != _committed_manifest(root) or run(["git", "fetch"], cwd=str(root)) != 0:
+    if tracked == text or tracked != committed(root, MANIFEST) or run(["git", "fetch"], cwd=str(root)) != 0:
         return False
     return run(["git", "checkout", "--", MANIFEST, "pixi.lock"], cwd=str(root)) == 0
 
 
-def _committed_manifest(root: Path) -> str:
-    return subprocess.run(["git", "show", f"HEAD:{MANIFEST}"], cwd=str(root), capture_output=True,
+def committed(root: Path, name: str) -> str:
+    return subprocess.run(["git", "show", f"HEAD:{name}"], cwd=str(root), capture_output=True,
                           encoding="utf-8").stdout
 
 
