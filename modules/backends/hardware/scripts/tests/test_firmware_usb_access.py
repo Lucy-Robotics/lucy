@@ -153,7 +153,8 @@ def test_a_blocked_robot_gets_the_command_of_its_install(monkeypatch, tmp_path, 
         (tmp_path / "pixi.toml").touch()
     monkeypatch.setattr(usb, "WORKSPACE", tmp_path)
     assert usb.report_blocked([Path("/dev/ttyACM0")]) == 1
-    assert capsys.readouterr().out.splitlines()[-1] == command
+    lines = capsys.readouterr().out.splitlines()
+    assert (lines[0], lines[-1]) == ("USB blocked", command)
 
 
 def test_a_robot_that_can_be_opened_says_nothing(capsys):

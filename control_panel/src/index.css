@@ -1597,8 +1597,6 @@ h6 {
 
 .control-error {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -1624,9 +1622,17 @@ h6 {
   gap: 10px;
 }
 
+/* Cuts the text and not the box: the box draws its frame just outside itself. */
 .wait-problem-text {
+  display: block;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.wait-problem .ant-typography {
+  flex-shrink: 0;
+  font-size: 12px;
 }
 
 .wait-problem button {
@@ -1727,6 +1733,12 @@ h6 {
     padding: 2px 10px;
     letter-spacing: 0;
     white-space: normal;
+  }
+
+  .wait-problem-text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 }
 
@@ -1885,6 +1897,11 @@ h6 {
 @media (max-width: 767px) {
   .viewer-toolbar:has(.is-centered) {
     position: static;
+  }
+
+  .viewer-toolbar:has(.is-centered) .viewer-toolbar-alerts {
+    top: 8px;
+    bottom: auto;
   }
 
   .viewer-toolbar-menus.is-centered {
