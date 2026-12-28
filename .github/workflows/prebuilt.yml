@@ -67,7 +67,7 @@ jobs:
           pattern: prebuilt-*
           merge-multiple: true
           path: build/prebuilt
-      # Installed copies point to these packages, so a second run changes nothing.
+      # Installed copies point to these packages, so a second run must not replace them.
       - id: archive
         run: |
           published=$(gh release view "$TAG" --json assets --jq 'any(.assets[]; .name == "lucy-prebuilt.tar.gz" and .state == "uploaded")')
@@ -78,4 +78,9 @@ jobs:
           gh release upload "$TAG" build/prebuilt/*/lucy-*.conda --clobber
           pixi run --locked prebuilt-workspace "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG"
           gh release upload "$TAG" build/prebuilt/lucy-prebuilt.tar.gz --clobber
-          gh release edit "$TAG" --latest
+      - name: Make it the latest, unless a newer one is
+        run: |
+          latest=$(gh release view --json tagName --jq .tagName)
+          if [ "$(printf '%s\n' "$latest" "$TAG" | sort -V | tail -n 1)" = "$TAG" ]; then
+            gh release edit "$TAG" --latest
+          fi
