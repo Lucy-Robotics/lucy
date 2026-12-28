@@ -3,6 +3,7 @@
 import hashlib
 import os
 import re
+import shlex
 import signal
 import socket
 import subprocess
@@ -143,11 +144,26 @@ def test_the_package_holds_what_its_commands_run(tmp_path):
 
     build_workspace.install_commands(tmp_path)
     tasks = tomllib.loads((PREBUILT / "workspace.toml").read_text(encoding="utf-8"))["tasks"]
-    scripts = {name: tmp_path / tasks[name]["cmd"].removeprefix("python $LUCY_ROOT/") for name in ("start", "new", "dev")}
+    scripts = {name: tmp_path / shlex.split(tasks[name]["cmd"])[1].removeprefix("$LUCY_ROOT/") for name in ("start", "new", "dev")}
     folders = dict.fromkeys(("LUCY_WORKSPACE", "LUCY_ROOT", "LUCY_PANEL_DIR", "PIXI_PROJECT_ROOT"), str(tmp_path))
     imports = "import runpy, sys; sys.path.insert(0, sys.argv[1].rpartition('/')[0]); runpy.run_path(sys.argv[1])"
     for script in scripts.values():
         subprocess.run([sys.executable, "-c", imports, script.as_posix()], env={**os.environ, **folders}, check=True)
+
+
+@pytest.mark.parametrize("name", ["start", "new", "dev", "allow-usb"])
+def test_a_command_runs_from_a_folder_with_a_space(tmp_path, name):
+    command = tomllib.loads((PREBUILT / "workspace.toml").read_text(encoding="utf-8"))["tasks"][name]["cmd"]
+    folder = tmp_path / "My Robots"
+    script = folder / re.search(r"\$LUCY_ROOT/([\w/]+\.py)", command)[1]
+    script.parent.mkdir(parents=True)
+    script.write_text("import sys; print('ran', sys.argv[1:])")
+    (folder / "pixi.toml").write_text(
+        '[workspace]\nname = "lucy"\nchannels = []\nplatforms = ["linux-64", "linux-aarch64", "osx-64", "osx-arm64", "win-64"]\n'
+        f"[tasks]\n{name} = {{ cmd = '{command}' }}\n")
+    ran = subprocess.run(["pixi", "run", "--manifest-path", str(folder / "pixi.toml"), name, "my_arm"],
+                         env={**os.environ, "LUCY_ROOT": str(folder)}, capture_output=True, text=True)
+    assert "ran ['my_arm']" in ran.stdout, ran.stderr
 
 
 def test_the_package_holds_the_sources_of_its_panel(tmp_path):
@@ -319,6 +335,26 @@ def lucy_start(tmp_path, monkeypatch):
     import lucy_start
 
     return lucy_start
+
+
+def test_a_new_lucy_forgets_the_port_of_the_last_one(lucy_start, monkeypatch):
+    """lucy dev reads it as soon as lucyd answers."""
+    lucy_start.PANEL_PORT.parent.mkdir(parents=True)
+    lucy_start.PANEL_PORT.write_text("4005")
+    kept = []
+
+    def start_lucyd(*_, **__):
+        kept.append(lucy_start.PANEL_PORT.is_file())
+        raise InterruptedError
+
+    monkeypatch.setattr(lucy_start.user_modules, "load", lambda: None)
+    monkeypatch.setattr(lucy_start.panel_build, "build", lambda: None)
+    monkeypatch.setattr(lucy_start, "port_is_taken", lambda: False)
+    monkeypatch.setattr(lucy_start.subprocess, "run", lambda *_, **__: None)
+    monkeypatch.setattr(lucy_start.subprocess, "Popen", start_lucyd)
+    with pytest.raises(InterruptedError):
+        lucy_start.main()
+    assert kept == [False]
 
 
 def test_a_lucyd_that_does_not_answer_is_stopped_directly_and_listens_only_on_this_machine(lucy_start, monkeypatch):

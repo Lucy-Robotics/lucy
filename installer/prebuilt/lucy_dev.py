@@ -21,7 +21,12 @@ def start_vite(interfaces: list[Path]) -> subprocess.Popen:
     """Vite compiles the interfaces as they are saved, and shows their errors in the page.
 
     It only finds a new interface when it starts. Its log only repeats that a robot is starting."""
-    panel_build.install_libraries(interfaces)
+    try:
+        panel_build.install_libraries(interfaces)
+    except subprocess.CalledProcessError as error:
+        if "npm" not in error.cmd:
+            raise
+        print("npm could not install the libraries of an addon: fix its package.json and save it.", file=sys.stderr)
     return subprocess.Popen([*panel_build.NODE, "yarn", "dev", "--strictPort", "--logLevel", "silent"],
                             cwd=panel_build.SOURCES, env={**os.environ, "VITE_PORT": str(PORT)})
 
@@ -49,11 +54,21 @@ def robot_files() -> dict[Path, float]:
     for folder in user_modules.folders():
         for path in folder.rglob("*"):
             parts = path.relative_to(folder).parts
-            if parts[0] == "panel" or any(part.startswith((".", "__pycache__")) for part in parts):
+            # A folder changes with each hidden file written in it.
+            if path.is_dir() or parts[0] == "panel" or any(part.startswith((".", "__pycache__")) for part in parts):
                 continue
             with contextlib.suppress(FileNotFoundError):  # An editor replaces a file while it saves it.
                 files[path] = path.stat().st_mtime
     return files
+
+
+def saved_libraries() -> dict[Path, float]:
+    """When each interface last saved the list of its libraries, 0 without one."""
+    saved = dict.fromkeys(panel_build.interfaces(), 0.0)
+    for panel in saved:
+        with contextlib.suppress(FileNotFoundError):
+            saved[panel] = (panel / "package.json").stat().st_mtime
+    return saved
 
 
 def follow_changes(stopped: list) -> None:
@@ -64,12 +79,12 @@ def follow_changes(stopped: list) -> None:
             user_modules.load()
             if running_lucy.reload():
                 running_lucy.restart_simulated_robot()
-        if panel_build.interfaces() != interfaces:
-            interfaces = panel_build.interfaces()
+        if saved_libraries() != interfaces:
+            interfaces = saved_libraries()
             stop(vite)
             # Without an interface, the panel of Lucy is enough, and Node is not downloaded.
-            vite = start_vite(interfaces) if interfaces else None
-            url = f"http://localhost:{PORT}" if vite else lucy_start.URL
+            vite = start_vite(list(interfaces)) if interfaces else None
+            url = f"http://localhost:{PORT}" if vite else f"http://localhost:{lucy_start.panel_port()}"
             if url != shown:
                 show(url)
                 print("Ctrl-C ends developer mode.", flush=True)
