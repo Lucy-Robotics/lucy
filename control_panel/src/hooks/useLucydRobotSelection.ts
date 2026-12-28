@@ -77,7 +77,7 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
         : undefined;
     const activeRobot = running?.robot ?? connectedRobot ?? '';
     const pickedRobot = picked.robot && available.includes(picked.robot) ? picked.robot : '';
-    const robotPackage = activeRobot || pickedRobot;
+    const robotPackage = running?.robot || pickedRobot || activeRobot;
     const backend = running?.backend
         ?? backends.find((entry) => shortName(entry) === picked.backend)
         ?? (backends.length === 1 ? backends[0] : undefined);
@@ -177,10 +177,9 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
     }, [backend, switchTo]);
 
     const selectBackend = useCallback((id: string) => {
-        const robot = running?.robot ?? pickedRobot;
-        if (robot) switchTo(backends.find((entry) => shortName(entry) === id), robot, 'backend');
+        if (robotPackage) switchTo(backends.find((entry) => shortName(entry) === id), robotPackage, 'backend');
         else setPicked({ backend: id });
-    }, [running, pickedRobot, backends, switchTo]);
+    }, [robotPackage, backends, switchTo]);
 
     const dismissSwitch = useCallback(() => {
         updateLaunch(null);

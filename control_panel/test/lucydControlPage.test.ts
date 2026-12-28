@@ -299,17 +299,40 @@ test('a robot whose start fails is reported, and dismissing it brings the menus 
     await close();
 });
 
-test('a robot whose start failed can be started again while its API is still up', async () => {
-    const { ros, lucyd, pick, close, text } = await renderPage();
-    await pick('Backend', 'Emulator');
-    await pick('Robot', 'Marty');
-    await lucyd.setUnit('lucy.emulator@marty_urdf', 'activating', 'start');
-    await ros.setConnection('connected');
-    await lucyd.setUnit('lucy.emulator@marty_urdf', 'failed');
-    assert.ok(await waitFor(() => /Marty did not start/.test(text())));
+async function renderFailedMartyWithItsApiUp() {
+    const rig = await renderPage();
+    await rig.pick('Backend', 'Emulator');
+    await rig.pick('Robot', 'Marty');
+    await rig.lucyd.setUnit('lucy.emulator@marty_urdf', 'activating', 'start');
+    await rig.ros.setConnection('connected');
+    await rig.lucyd.setUnit('lucy.emulator@marty_urdf', 'failed');
+    assert.ok(await waitFor(() => /Marty did not start/.test(rig.text())));
     await dismiss();
+    return rig;
+}
+
+test('a robot whose start failed can be started again while its API is still up', async () => {
+    const { lucyd, pick, close } = await renderFailedMartyWithItsApiUp();
     await pick('Robot', 'Marty');
     assert.deepEqual(lucyd.commands(), ['start lucy.emulator@marty_urdf', 'start lucy.emulator@marty_urdf']);
+    await close();
+});
+
+test('a robot whose start failed starts on another backend while its API is still up', async () => {
+    const { lucyd, button, pick, close } = await renderFailedMartyWithItsApiUp();
+    assert.ok(await waitFor(() => button('Robot')?.textContent === 'Marty'));
+    await pick('Backend', 'Simulation');
+    assert.deepEqual(lucyd.commands(), ['start lucy.emulator@marty_urdf', 'start lucy.simulation@marty_urdf']);
+    await close();
+});
+
+test('a robot picked while the API of a failed one is still up is the one that starts', async () => {
+    const { ros, lucyd, button, pick, close } = await renderPage(undefined, ['lucy.emulator@marty_urdf', 'failed']);
+    await ros.setConnection('connected');
+    await pick('Robot', 'InMoov');
+    assert.equal(button('Robot')!.textContent, 'InMoov');
+    await pick('Backend', 'Simulation');
+    assert.deepEqual(lucyd.commands(), ['start lucy.simulation@inmoov_urdf']);
     await close();
 });
 
