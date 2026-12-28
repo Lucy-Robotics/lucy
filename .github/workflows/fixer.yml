@@ -1,7 +1,7 @@
 name: Fixer
 
-# Fixes a pull request: called by after-ci.yml and e2e-minimal.yml when tests fail, or when the
-# Reviewer has remarks, and started by a review of CodeRabbit. It pushes only what a test proves, and comments only to call a person.
+# Fixes a pull request: called by after-ci.yml when CI fails or when the Reviewer has remarks,
+# and started by a review of CodeRabbit. It pushes only what a test proves, and comments only to call a person.
 
 on:
   workflow_call:

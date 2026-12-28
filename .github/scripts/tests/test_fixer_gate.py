@@ -67,20 +67,18 @@ def test_the_code_quoted_by_coderabbit_is_kept():
     assert found[0]["text"] == text
 
 
-@pytest.mark.parametrize("workflow, file, known", [
-    ("E2E minimal", "e2e.yml", {"Minimal (ubuntu-latest)", "modules / gazebo (linux)"}), ("CI", "ci.yml", {"lint"}),
-])
-def test_the_jobs_that_dev_fails_are_read_in_the_matching_workflow(monkeypatch, workflow, file, known):
+def test_the_jobs_that_dev_fails_have_the_names_of_a_pull_request(monkeypatch):
     failed = {"e2e.yml": {"Workspace (ubuntu-latest)", "modules / gazebo (linux)"}, "ci.yml": {"lint"}}
     monkeypatch.setattr(fixer_gate, "api", lambda path: {"workflow_runs": [{"id": path.split("/")[2]}]})
     monkeypatch.setattr(fixer_gate, "failed_jobs", failed.get)
-    assert fixer_gate.failed_on_dev(workflow) == known
+    assert fixer_gate.failed_on_dev() == {
+        "lint", "E2E minimal / Minimal (ubuntu-latest)", "E2E minimal / modules / gazebo (linux)"}
 
 
-def test_the_workflow_name_the_gate_looks_for_exists():
+def test_the_job_names_the_gate_translates_exist():
     workflows = Path(__file__).resolve().parents[2] / "workflows"
-    assert (workflows / "e2e-minimal.yml").read_text(encoding="utf-8").startswith("name: E2E minimal\n")
-    assert "name: Workspace (${{" in (workflows / "e2e.yml").read_text(encoding="utf-8")
+    for file, name in (("ci.yml", "E2E minimal"), ("e2e-minimal.yml", "Minimal (${{"), ("e2e.yml", "Workspace (${{")):
+        assert f"    name: {name}" in (workflows / file).read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("review, runs", [("", False), ("7", True)])

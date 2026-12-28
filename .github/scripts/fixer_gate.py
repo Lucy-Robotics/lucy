@@ -67,10 +67,13 @@ def failed_jobs(run_id: str) -> set[str]:
     return {job["name"] for job in jobs if job["conclusion"] == "failure" and job["name"] != SUMMARY_JOB}
 
 
-def failed_on_dev(workflow: str) -> set[str]:
-    """The jobs that dev fails, under the names they have in this workflow of a pull request."""
-    runs = api(DEV_RUNS.format("e2e.yml" if workflow == "E2E minimal" else "ci.yml"))["workflow_runs"]
-    return {name.replace("Workspace (", "Minimal (") for name in failed_jobs(runs[0]["id"])} if runs else set()
+def failed_on_dev() -> set[str]:
+    """The jobs that dev fails, under the names they have in the CI of a pull request."""
+    failed = set()
+    for workflow, prefix in (("ci.yml", ""), ("e2e.yml", "E2E minimal / ")):
+        for run in api(DEV_RUNS.format(workflow))["workflow_runs"]:
+            failed |= {prefix + name.replace("Workspace (", "Minimal (") for name in failed_jobs(run["id"])}
+    return failed
 
 
 def find_remarks(number: str) -> list[dict]:
@@ -80,7 +83,7 @@ def find_remarks(number: str) -> list[dict]:
         owner, name = os.environ["GITHUB_REPOSITORY"].split("/")
         pull = graphql(THREADS, owner=owner, name=name, number=int(number))["repository"]["pullRequest"]
         return coderabbit_remarks(pull["reviewThreads"]["nodes"], int(os.environ["REVIEW_ID"]))
-    return ci_remarks(failed_jobs(os.environ["GITHUB_RUN_ID"]), failed_on_dev(os.environ["GITHUB_WORKFLOW"]))
+    return ci_remarks(failed_jobs(os.environ["GITHUB_RUN_ID"]), failed_on_dev())
 
 
 def main() -> None:
