@@ -25,7 +25,7 @@ export function ActuatorModelSelect({ actuatorId, model, choice, disabled = fals
             value={model}
             options={choice.options.map((option) => ({
                 value: option,
-                label: option === choice.default ? `${option} (robot default)` : option,
+                label: option === choice.default ? `${option} (default)` : option,
             }))}
             onChange={(next) => onFit([actuatorId], next === choice.default ? '' : next)}
         />

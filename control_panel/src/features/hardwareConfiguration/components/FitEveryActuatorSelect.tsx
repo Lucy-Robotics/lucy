@@ -28,7 +28,7 @@ export function FitEveryActuatorSelect({ choices, disabled, value = null, size =
             disabled={disabled}
             value={value}
             options={[
-                { value: '', label: 'Robot default' },
+                { value: '', label: 'Default' },
                 ...models.map((model) => ({ value: model, label: model })),
             ]}
             onChange={(model: string | null) => onFit(Object.keys(choices), model ?? '')}

@@ -51,14 +51,14 @@ test('only the models every actuator accepts are offered for all of them', () =>
     assert.deepEqual(modelsForEveryActuator({}), []);
 });
 
-test('each actuator fits its own model, and the robot default clears it', async () => {
+test('each actuator fits its own model, and the default clears it', async () => {
     const fitted: unknown[] = [];
     const onFit = (...call: unknown[]) => fitted.push(call);
     const props = { actuatorId: 'jaw', choice, onFit };
     const view = await render(React.createElement(ActuatorModelSelect, { ...props, model: AT_12V }));
     await choose(view.container, AT_7V4);
     await view.rerender(React.createElement(ActuatorModelSelect, { ...props, model: AT_7V4 }));
-    await choose(view.container, `${AT_12V} (robot default)`);
+    await choose(view.container, `${AT_12V} (default)`);
     assert.deepEqual(fitted, [[['jaw'], AT_7V4], [['jaw'], '']]);
     await view.unmount();
 });
@@ -75,7 +75,7 @@ test('one choice fits every actuator', async () => {
     const onFit = (...call: unknown[]) => fitted.push(call);
     const view = await render(React.createElement(FitEveryActuatorSelect, { choices, disabled: false, onFit }));
     await choose(view.container, AT_7V4);
-    await choose(view.container, 'Robot default');
+    await choose(view.container, 'Default');
     assert.deepEqual(fitted, [[['pitch', 'jaw'], AT_7V4], [['pitch', 'jaw'], '']]);
     await view.unmount();
 });
@@ -99,7 +99,7 @@ test('choosing a model edits the preset like any other field', async () => {
     await hook.unmount();
 });
 
-test('the saved block follows the rows: robot defaults and removed actuators leave it', () => {
+test('the saved block follows the rows: defaults and removed actuators leave it', () => {
     const fitted_actuators = { pitch: AT_7V4, removed: AT_7V4 };
     const jawAt = (model: string) => ({ actuators: [{ id: 'pitch', model: AT_12V }, { id: 'jaw', model }] });
     assert.deepEqual(withFittedActuators({ ...jawAt(AT_7V4), fitted_actuators }, choices), {

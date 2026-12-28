@@ -47,9 +47,9 @@ test('the model of one joint is sent for its actuator', async () => {
     await view.unmount();
 });
 
-test('going back to the robot default sends its name', async () => {
+test('going back to the default sends its name', async () => {
     const { view, sent } = await renderReview();
-    await chooseOption(view.container, 'Servo model of jaw', `${AT_12V} (robot default)`);
+    await chooseOption(view.container, 'Servo model of jaw', `${AT_12V} (default)`);
     assert.deepEqual(sent, [['fit_actuators', { jaw: AT_12V }]]);
     await view.unmount();
 });
