@@ -17,30 +17,61 @@ import xml.etree.ElementTree as ET
 
 import jinja2
 
+from lucy_config_generator.rendering import jinja_env
+from lucy_config_generator.rendering import render_controllers
 from lucy_config_generator.schema import BOARD_CLASS_BUS_SERVO_ONLY
 from lucy_config_generator.schema import BOARD_CLASS_I2C_PWM_ONLY
 from lucy_config_generator.schema import BOARD_CLASS_INTERNAL_I2C_PWM
 from lucy_config_generator.schema import BOARD_CLASS_INTERNAL_ONLY
-from lucy_config_generator.schema import derive_ros2_hardware_name
-from lucy_config_generator.schema import derive_ros2_node_name
 from lucy_config_generator.schema import resolve_generated_files
 from lucy_config_generator.schema import validate_hardware_yaml
 from lucy_config_generator.uncalibrated import renderable
+from lucy_config_generator.v1_hardware import actuators_for_board
+from lucy_config_generator.v1_hardware import board_controllers
+from lucy_config_generator.v1_hardware import board_ids_in_yaml_order
+from lucy_config_generator.v1_hardware import control_system
+from lucy_config_generator.v1_hardware import hardware_params
+from lucy_config_generator.v1_hardware import JointLayout
+from lucy_config_generator.v1_hardware import (  # noqa: F401
+    torque_enable_controller_name,
+)
+from lucy_config_generator.v1_hardware import unactuated_joints
 
 import yaml
 
-
-def _templates_dir() -> Path:
-    return Path(__file__).resolve().parent / "templates"
-
-
-def _jinja_env() -> jinja2.Environment:
-    return jinja2.Environment(
-        loader=jinja2.FileSystemLoader(str(_templates_dir())),
-        autoescape=False,
-        trim_blocks=True,
-        lstrip_blocks=True,
-    )
+_LUCY_JOINTS = JointLayout(
+    params=(
+        "type",
+        "virtual_pin",
+        "bus_id",
+        "servo_type",
+        "actuator_model",
+        "offset",
+        "direction",
+        "scale",
+        "limit_min",
+        "limit_max",
+        "default",
+    ),
+    command_interfaces=("torque_enable", "position"),
+    state_interfaces=("position", "temperature", "effort", "current", "load"),
+    position_limits=True,
+)
+_GAZEBO_JOINTS = JointLayout(
+    params=(
+        "virtual_pin",
+        "servo_type",
+        "offset",
+        "direction",
+        "scale",
+        "limit_min",
+        "limit_max",
+        "default",
+    ),
+    command_interfaces=("position",),
+    state_interfaces=("position",),
+    position_limits=False,
+)
 
 
 def load_hardware_yaml(path: Path) -> dict[str, Any]:
@@ -145,28 +176,6 @@ def urdf_joint_limits(
     return limits
 
 
-def _board_ids_in_yaml_order(data: dict[str, Any]) -> list[str]:
-    """Preserve ``boards:`` key order from YAML (PyYAML + Python 3.7+ dict order)."""
-    boards = data["boards"]
-    if not isinstance(boards, dict):
-        raise ValueError("boards must be a mapping")
-    return list(boards.keys())
-
-
-def _actuators_for_board(
-    data: dict[str, Any], board_id: str, *, enabled_only: bool
-) -> list[dict[str, Any]]:
-    out: list[dict[str, Any]] = []
-    for a in data["actuators"]:
-        if a["board"] != board_id:
-            continue
-        if enabled_only and not a.get("enabled", True):
-            continue
-        out.append(a)
-    out.sort(key=lambda x: int(x["virtual_pin"]))
-    return out
-
-
 def _sensors_for_board(data: dict[str, Any], board_id: str) -> list[dict[str, Any]]:
     out = [s for s in data["sensors"] if s["board"] == board_id]
     out.sort(key=lambda x: int(x["virtual_pin"]))
@@ -185,48 +194,6 @@ def _sensors_for_board_firmware(
     ]
     out.sort(key=lambda x: int(x["virtual_pin"]))
     return out
-
-
-def _actuator_joint_for_ros2(
-    actuator: dict[str, Any],
-    urdf_limits: dict[str, tuple[float, float]],
-    board_class: str = BOARD_CLASS_INTERNAL_ONLY,
-) -> dict[str, Any]:
-    """Copy actuator row and attach URDF command_interface min/max when present."""
-    row = dict(actuator)
-    pair = urdf_limits.get(actuator["urdf_joint"])
-    if pair is not None:
-        row["limit_lower_rad"] = pair[0]
-        row["limit_upper_rad"] = pair[1]
-    if board_class == BOARD_CLASS_BUS_SERVO_ONLY:
-        # physical_pin is the servo's id on the shared UART, not a board pin.
-        row["joint_type"] = "bus_servo"
-        row["bus_id"] = actuator["physical_pin"]
-    return row
-
-
-def _ros2_control_blocks(
-    data: dict[str, Any],
-    board_ids: list[str],
-    urdf_limits: dict[str, tuple[float, float]],
-) -> list[dict[str, Any]]:
-    blocks: list[dict[str, Any]] = []
-    for bid in board_ids:
-        bdef = data["boards"][bid]
-        joints = [
-            _actuator_joint_for_ros2(a, urdf_limits, bdef["board_class"])
-            for a in _actuators_for_board(data, bid, enabled_only=False)
-        ]
-        blocks.append(
-            {
-                "board_id": bid,
-                "hardware_name": derive_ros2_hardware_name(bid),
-                "publisher_topic": bdef["topic_actuators"],
-                "node_name": derive_ros2_node_name(bid),
-                "joints": joints,
-            }
-        )
-    return blocks
 
 
 def _gazebo_camera_entry(camera: dict[str, Any]) -> dict[str, Any] | None:
@@ -306,27 +273,6 @@ def _gazebo_sensors(data: dict[str, Any]) -> list[dict[str, Any]]:
     return sensors
 
 
-def _extra_joints(
-    data: dict[str, Any],
-    urdf_joints: set[str],
-    mimic_joints: set[str] | None = None,
-) -> list[str]:
-    """
-    Joints published at default via broadcaster, not listed on Lucy hardware blocks.
-
-    Every actuator (enabled or not) is exported under ``ros2_control`` and trajectory
-    controllers; only **non-actuator** URDF joints (passive / unmapped) need
-    ``extra_joints`` so ``joint_state_broadcaster`` can publish them for TF.
-
-    ``<mimic>`` joints are excluded: ``robot_state_publisher`` derives their position
-    from the joint they follow, but only for names absent from ``/joint_states``
-    (it inserts, it does not overwrite). Publishing them here at 0.0 would pin them.
-    """
-    actuated = {a["urdf_joint"] for a in data["actuators"]}
-    extra = sorted(urdf_joints - actuated - (mimic_joints or set()))
-    return extra
-
-
 def _mimic_joint_names(urdf_xml: str) -> set[str]:
     """Names of joints carrying a ``<mimic>`` tag (position slaved to another joint)."""
     root = ET.fromstring(urdf_xml)
@@ -348,27 +294,14 @@ def _firmware_template_for_board_class(board_class: str) -> str:
 BUS_SERVO_BLOCK = 3
 
 
-def torque_enable_controller_name(trajectory_name: str) -> str:
-    """
-    Name of the forward controller bound to ``torque_enable``.
-
-    ``so_arm_controller`` becomes ``so_arm_torque_enable_controller``.
-    """
-    suffix = "_controller"
-    if trajectory_name.endswith(suffix):
-        stem = trajectory_name[: -len(suffix)]
-        return f"{stem}_torque_enable_controller"
-    return f"{trajectory_name}_torque_enable"
-
-
 def render_firmware_rs(
     data: dict[str, Any],
     board_id: str,
     env: jinja2.Environment | None = None,
 ) -> str:
     """Render the Rust register layout for a bus-servo board."""
-    env = env or _jinja_env()
-    actuators = _actuators_for_board(data, board_id, enabled_only=False)
+    env = env or jinja_env()
+    actuators = actuators_for_board(data, board_id, enabled_only=False)
     slots = max((int(a["virtual_pin"]) for a in actuators), default=-1) + 1
     tpl = env.get_template("config_bus_servo_board.rs.j2")
     return tpl.render(
@@ -385,8 +318,8 @@ def render_firmware_mega(
     env: jinja2.Environment | None = None,
 ) -> str:
     """Render the Arduino Mega (PCA9685) board tables; only enabled actuators are driven."""
-    env = env or _jinja_env()
-    actuators = _actuators_for_board(data, board_id, enabled_only=False)
+    env = env or jinja_env()
+    actuators = actuators_for_board(data, board_id, enabled_only=False)
     tpl = env.get_template("config_i2c_pwm_board.rs.j2")
     return tpl.render(
         board_id=board_id,
@@ -420,8 +353,8 @@ def render_firmware_c(
     board_id: str,
     env: jinja2.Environment | None = None,
 ) -> str:
-    env = env or _jinja_env()
-    actuators = _actuators_for_board(data, board_id, enabled_only=True)
+    env = env or jinja_env()
+    actuators = actuators_for_board(data, board_id, enabled_only=True)
     sensors = _sensors_for_board_firmware(data, board_id)
     board_class = data["boards"][board_id]["board_class"]
     tpl_name = _firmware_template_for_board_class(board_class)
@@ -439,11 +372,17 @@ def render_ros2_control_xacro(
     urdf_limits: dict[str, tuple[float, float]],
     env: jinja2.Environment | None = None,
 ) -> str:
-    env = env or _jinja_env()
+    env = env or jinja_env()
     tpl = env.get_template("ros2_control.xacro.j2")
     return tpl.render(
         robot_name=data.get("robot_name") or "robot",
-        blocks=_ros2_control_blocks(data, board_ids, urdf_limits),
+        blocks=[
+            {
+                "system": control_system(data, bid, urdf_limits, _LUCY_JOINTS),
+                "hardware_params": hardware_params(data, bid),
+            }
+            for bid in board_ids
+        ],
     )
 
 
@@ -453,11 +392,13 @@ def render_gazebo_xacro(
     urdf_limits: dict[str, tuple[float, float]],
     env: jinja2.Environment | None = None,
 ) -> str:
-    env = env or _jinja_env()
+    env = env or jinja_env()
     tpl = env.get_template("gazebo.xacro.j2")
     return tpl.render(
         robot_name=data.get("robot_name") or "robot",
-        blocks=_ros2_control_blocks(data, board_ids, urdf_limits),
+        systems=[
+            control_system(data, bid, urdf_limits, _GAZEBO_JOINTS) for bid in board_ids
+        ],
         cameras=_gazebo_xacro_cameras(data),
         sensors=_gazebo_sensors(data),
     )
@@ -465,14 +406,11 @@ def render_gazebo_xacro(
 
 def render_gazebo_bridge(
     data: dict[str, Any],
-    board_ids: list[str],
-    urdf_limits: dict[str, tuple[float, float]],
     env: jinja2.Environment | None = None,
 ) -> str:
-    env = env or _jinja_env()
+    env = env or jinja_env()
     tpl = env.get_template("gazebo_bridge.yaml.j2")
     return tpl.render(
-        blocks=_ros2_control_blocks(data, board_ids, urdf_limits),
         cameras=_gazebo_bridge_cameras(data),
         sensors=_gazebo_sensors(data),
     )
@@ -484,34 +422,18 @@ def render_controllers_yaml(
     extra_joints: list[str],
     env: jinja2.Environment | None = None,
 ) -> str:
-    env = env or _jinja_env()
-    tpl = env.get_template("controllers.yaml.j2")
-    controllers: list[dict[str, Any]] = []
-    update_rate = int(data["controller_manager"]["update_rate"])
-    for bid in board_ids:
-        ctrl = data["boards"][bid]["controller"]
-        joints = [
-            a["urdf_joint"] for a in _actuators_for_board(data, bid, enabled_only=False)
-        ]
-        controllers.append(
-            {
-                "name": ctrl["name"],
-                "type": ctrl["type"],
-                "joints": joints,
-                "torque_name": torque_enable_controller_name(ctrl["name"]),
-            }
-        )
-    return tpl.render(
-        update_rate=update_rate,
-        controllers=controllers,
-        extra_joints=extra_joints,
+    return render_controllers(
+        int(data["controller_manager"]["update_rate"]),
+        [c for bid in board_ids for c in board_controllers(data, bid)],
+        extra_joints,
+        env,
     )
 
 
 def _resolve_board_ids(
     data: dict[str, Any], boards_filter: set[str] | None
 ) -> list[str]:
-    board_ids = _board_ids_in_yaml_order(data)
+    board_ids = board_ids_in_yaml_order(data)
     if boards_filter is not None:
         board_ids = [b for b in board_ids if b in boards_filter]
         if not board_ids:
@@ -536,7 +458,7 @@ def generate(
     validate_hardware_yaml(data)
 
     if simulation_only:
-        ros2_control_boards = _board_ids_in_yaml_order(data)
+        ros2_control_boards = board_ids_in_yaml_order(data)
     else:
         ros2_control_boards = _resolve_board_ids(data, boards_filter)
 
@@ -555,9 +477,9 @@ def generate(
 
     extra: list[str] = []
     if targets & {"controllers", "all"}:
-        extra = _extra_joints(data, urdf_names, _mimic_joint_names(urdf_xml))
+        extra = unactuated_joints(data, urdf_names, _mimic_joint_names(urdf_xml))
 
-    env = _jinja_env()
+    env = jinja_env()
 
     if targets & {"firmware", "all"} and not simulation_only:
         fw_boards = _resolve_board_ids(data, boards_filter)
@@ -596,7 +518,7 @@ def generate(
             encoding="utf-8",
         )
         bridge_out.write_text(
-            render_gazebo_bridge(data, ros2_control_boards, urdf_limits, env),
+            render_gazebo_bridge(data, env),
             encoding="utf-8",
         )
 
@@ -611,16 +533,16 @@ def generate_from_xacro_string_for_tests(
     """In-process generation for unit tests (no xacro binary). Returns name->content."""
     validate_hardware_yaml(data)
     if simulation_only:
-        board_ids = _board_ids_in_yaml_order(data)
+        board_ids = board_ids_in_yaml_order(data)
         firmware_boards = board_ids
     else:
         board_ids = _resolve_board_ids(data, boards_filter)
         firmware_boards = board_ids
     urdf_names, urdf_limits = _parse_urdf_joints_xml(urdf_xml)
     data = renderable(data, urdf_limits, targets, simulation_only, firmware_boards)
-    extra = _extra_joints(data, urdf_names, _mimic_joint_names(urdf_xml))
+    extra = unactuated_joints(data, urdf_names, _mimic_joint_names(urdf_xml))
     names = resolve_generated_files(data)
-    env = _jinja_env()
+    env = jinja_env()
     out: dict[str, str] = {}
     if targets & {"firmware", "all"} and not simulation_only:
         for bid in firmware_boards:

@@ -8,6 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 import shutil
 
+from lucy_config_generator import ensure
 from lucy_config_generator.data_dir import generated_dir_for
 from lucy_config_generator.data_dir import hardware_dir
 from lucy_config_generator.definition import generation_source
@@ -127,6 +128,28 @@ def test_an_edited_active_yaml_regenerates(robot):
     )
     ensure_generated(config_dir, root)
     assert (files.ros2_control_dir / STAMP_FILE).read_text(encoding="utf-8") != stamp
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "controller_names.py",
+        "generate.py",
+        "rendering.py",
+        "ros2_control.py",
+        "v1_hardware.py",
+        "templates/ros2_control_joint.xacro.j2",
+    ],
+)
+def test_an_updated_generator_changes_the_stamp(robot, monkeypatch, tmp_path, name):
+    _, root = robot
+    package = tmp_path / "lucy_config_generator"
+    shutil.copytree(Path(ensure.__file__).parent, package)
+    monkeypatch.setattr(ensure, "__file__", str(package / "ensure.py"))
+    before = ensure.generation_stamp("", root, root / "description")
+    with (package / name).open("a", encoding="utf-8") as module:
+        module.write("\n")
+    assert ensure.generation_stamp("", root, root / "description") != before
 
 
 def test_a_deleted_cache_comes_back(robot):

@@ -31,6 +31,14 @@ from .schema import resolve_generated_files
 
 STAMP_FILE = ".stamp"
 GAZEBO_FILES = ("gazebo.xacro", "gazebo_bridge.yaml")
+_GENERATOR_MODULES = (
+    "controller_names.py",
+    "generate.py",
+    "schema.py",
+    "rendering.py",
+    "ros2_control.py",
+    "v1_hardware.py",
+)
 _TARGETS = {"ros2_control", "controllers", "gazebo"}
 
 
@@ -78,7 +86,7 @@ def _input_files(package_root: Path, base_path: Path) -> list[Path]:
     here = Path(__file__).resolve().parent
     files = sorted(base_path.rglob("*.xacro")) + sorted(base_path.rglob("*.urdf"))
     files += sorted((here / "templates").glob("*.j2"))
-    files += [here / name for name in ("generate.py", "schema.py")]
+    files += [here / name for name in _GENERATOR_MODULES]
     files.append(stock_limits_file(package_root))
     return [f for f in files if f.is_file()]
 
