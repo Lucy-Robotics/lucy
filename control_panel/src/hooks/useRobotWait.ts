@@ -42,7 +42,7 @@ export function useRobotWait(input: RobotWaitInput): RobotWait {
         else if (!isConnected) setHasLeftOldStack(true);
     }, [isSwitching, isConnected]);
 
-    const isStarting = isSwitching || isAskingLucyd || (!isConnected && !noRobot) || status?.status === 'loading';
+    const isStarting = isSwitching || isAskingLucyd || (!isConnected && !noRobot) || status?.status === 'loading' || status?.status === 'stopping';
     if (isStarting) {
         const starting = {
             isStarting,
@@ -54,6 +54,7 @@ export function useRobotWait(input: RobotWaitInput): RobotWait {
         if (isSwitching && switchTimedOut) {
             return { ...starting, reason: `${robotName} is still not ready`, problem: { detail: `It started 3 minutes ago. ${CHECK_TUI}`, fix: 'dismiss' } };
         }
+        if (!isSwitching && status?.status === 'stopping') return { ...starting, reason: `Stopping ${robotName}`, problem: null };
         const isStackStarting = isSwitching || status?.status === 'loading';
         return { ...starting, reason: isStackStarting ? `Starting ${robotName}` : 'Connecting to Lucy', problem: null };
     }

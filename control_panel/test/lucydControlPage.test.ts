@@ -6,12 +6,18 @@ import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { fakeRosConnection } from './fakeRosConnection.ts';
 import { fakeLucyd } from './fakeLucyd.ts';
+import { describeRobot } from './describeRobot.ts';
+import { ROBOT_URDF } from './fixtures/backendReplies.ts';
 import type { ActiveState, JobKind } from '../src/Services/lucyd/types.ts';
 import { STOPPED_KEY, StopLucyButton } from '../src/Components/StopLucyButton.tsx';
 import { RobotControlPanel } from '../src/Pages/RobotControlPanel.tsx';
 import { ActiveHardwareRosProvider } from '../src/contexts/ActiveHardwareRosContext.tsx';
 import { PaginatedCategoriesProvider } from '../src/contexts/PaginatedCategoriesContext.tsx';
 import { RobotInstancesProvider } from '../src/contexts/RobotInstancesContext.tsx';
+
+// jsdom has no WebGL, and three-stdlib asks once whether a context exists: answer before the first test.
+Object.assign(window, { WebGLRenderingContext: class {} });
+Object.assign(window.HTMLCanvasElement.prototype, { getContext: () => ({ getExtension: () => null }) });
 
 async function renderPage(backends = ['emulator', 'hardware', 'simulation'], running?: [unit: string, state: ActiveState, job?: JobKind]) {
     const ros = fakeRosConnection();
@@ -44,32 +50,74 @@ async function renderPage(backends = ['emulator', 'hardware', 'simulation'], run
     return { ros, lucyd, button, pick, close, text, control, isWaitingForJoints };
 }
 
-test('with no robot running, the page offers the menus and picking a robot starts it', async () => {
-    const { lucyd, button, pick, close, text } = await renderPage();
+const isLoading = (menu: string) => document.querySelector(`[aria-label^="${menu}: "]`)!.parentElement!.querySelector('.anticon-loading') !== null;
+const viewSettings = () => document.querySelector('[aria-label="View settings"]');
+
+test('with no robot running, the middle of the page asks for a robot and a backend, and starts once it has both', async () => {
+    const { ros, lucyd, button, pick, close, text } = await renderPage();
+    const isInMiddle = (label: string) => button(label)!.closest('.is-centered') !== null;
     assert.ok(await waitFor(() => !!button('Robot')));
     assert.doesNotMatch(text(), /Starting|Connecting/);
-    assert.equal(button('Backend')!.textContent, 'Emulator');
+    assert.equal(button('Robot')!.textContent, 'Choose a robot');
+    assert.equal(button('Backend')!.textContent, 'Choose a backend');
+    assert.ok(isInMiddle('Robot') && isInMiddle('Backend'));
 
+    await pick('Backend', 'Emulator');
+    assert.deepEqual(lucyd.commands(), []);
     await pick('Robot', 'InMoov');
     assert.deepEqual(lucyd.commands(), ['start lucy.emulator@inmoov_urdf']);
     assert.match(text(), /Starting InMoov/);
+    assert.equal(viewSettings(), null, 'the view stays empty until there is a robot to draw');
+    assert.deepEqual([isLoading('Robot'), isLoading('Backend')], [true, true]);
+    assert.ok(isInMiddle('Robot') && isInMiddle('Backend'), 'the menus are seen loading where they were clicked');
+    assert.ok(await waitFor(() => !isInMiddle('Robot') && !isInMiddle('Backend')), 'then they stand in the toolbar');
+
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'active');
+    await ros.setConnection('connected');
+    await describeRobot(ROBOT_URDF);
+    assert.ok(await waitFor(() => viewSettings() !== null && !isLoading('Robot') && !isLoading('Backend')));
+    assert.equal(button('Robot')!.textContent, 'InMoov');
+    assert.equal(button('Backend')!.textContent, 'Emulator');
+
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
+    await ros.setConnection('disconnected');
+    assert.ok(await waitFor(() => button('Robot')?.textContent === 'Choose a robot'), 'a stopped robot is not proposed again');
+    assert.equal(button('Backend')!.textContent, 'Choose a backend');
     await close();
 });
 
-test('with no robot running, picking a backend starts nothing until a robot is picked', async () => {
+test('with no robot running, only the backgrounds of the joints and of the 3D view are left', async () => {
+    const { ros, lucyd, button, close, text, isWaitingForJoints } = await renderPage();
+    assert.ok(await waitFor(() => !!button('Robot')));
+    assert.doesNotMatch(text(), /not ready/);
+    assert.equal(viewSettings(), null);
+    assert.equal(isWaitingForJoints(), false);
+    assert.equal(document.querySelector('.joint-category-card')!.textContent, '');
+
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'active');
+    await ros.setConnection('connected');
+    assert.ok(await waitFor(() => /neck/.test(text())));
+    assert.equal(viewSettings(), null, 'the joints are there, the model is not');
+    await describeRobot(ROBOT_URDF);
+    assert.ok(await waitFor(() => viewSettings() !== null));
+    await close();
+});
+
+test('with no robot running, picking a robot starts nothing until a backend is picked', async () => {
     const { lucyd, button, pick, close } = await renderPage();
-    await pick('Backend', 'Simulation');
-    assert.deepEqual(lucyd.commands(), []);
-    assert.equal(button('Backend')!.textContent, 'Simulation');
     await pick('Robot', 'Marty');
+    assert.deepEqual(lucyd.commands(), []);
+    assert.equal(button('Robot')!.textContent, 'Marty');
+    await pick('Backend', 'Simulation');
     assert.deepEqual(lucyd.commands(), ['start lucy.simulation@marty_urdf']);
     await close();
 });
 
-test('hardware is not preselected while another backend is installed', async () => {
-    const { button, close } = await renderPage(['hardware', 'simulation']);
-    assert.ok(await waitFor(() => !!button('Backend')));
-    assert.equal(button('Backend')!.textContent, 'Simulation');
+test('the only backend installed is not asked for', async () => {
+    const { lucyd, button, pick, close } = await renderPage(['emulator']);
+    assert.ok(await waitFor(() => button('Backend')?.textContent === 'Emulator'));
+    await pick('Robot', 'Marty');
+    assert.deepEqual(lucyd.commands(), ['start lucy.emulator@marty_urdf']);
     await close();
 });
 
@@ -139,6 +187,21 @@ test('at first start the parts appear one by one, and take control comes last', 
     await close();
 });
 
+test('both menus load while another client, such as the TUI, starts the robot, and neither does while it stops', async () => {
+    const { ros, lucyd, button, close, text } = await renderPage(undefined, ['lucy.emulator@inmoov_urdf', 'activating', 'start']);
+    assert.ok(await waitFor(() => button('Robot')?.textContent === 'InMoov'));
+    assert.deepEqual([isLoading('Robot'), isLoading('Backend')], [true, true]);
+
+    await ros.setConnection('connected');
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'active');
+    assert.ok(await waitFor(() => !isLoading('Robot') && !isLoading('Backend')));
+
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'deactivating', 'stop');
+    assert.match(text(), /Stopping InMoov/);
+    assert.deepEqual([isLoading('Robot'), isLoading('Backend')], [false, false]);
+    await close();
+});
+
 test('a dropped connection takes the values and take control away until it is back', async () => {
     const { ros, close, text, control, isWaitingForJoints } = await renderRunningInMoov();
     assert.ok(await waitFor(() => !control().disabled));
@@ -188,15 +251,18 @@ const dismiss = () => act(async () => {
 test('a start lucyd refuses is reported, and dismissing it brings the menus back', async () => {
     const { lucyd, button, pick, close, text } = await renderPage();
     lucyd.refuseStarts('no such device');
+    await pick('Backend', 'Emulator');
     await pick('Robot', 'Marty');
     assert.ok(await waitFor(() => /Marty did not start/.test(text())));
     await dismiss();
-    assert.ok(button('Robot'));
+    assert.equal(button('Robot')!.textContent, 'Choose a robot');
+    assert.equal(button('Backend')!.textContent, 'Emulator', 'the backend is still the one to try again with');
     await close();
 });
 
 test('a robot whose start fails is reported, and dismissing it brings the menus back', async () => {
     const { lucyd, button, pick, close, text } = await renderPage();
+    await pick('Backend', 'Emulator');
     await pick('Robot', 'Marty');
     await lucyd.setUnit('lucy.emulator@marty_urdf', 'activating', 'start');
     await lucyd.setUnit('lucy.emulator@marty_urdf', 'failed');
@@ -208,6 +274,7 @@ test('a robot whose start fails is reported, and dismissing it brings the menus 
 
 test('a robot whose start failed can be started again while its API is still up', async () => {
     const { ros, lucyd, pick, close, text } = await renderPage();
+    await pick('Backend', 'Emulator');
     await pick('Robot', 'Marty');
     await lucyd.setUnit('lucy.emulator@marty_urdf', 'activating', 'start');
     await ros.setConnection('connected');

@@ -14,7 +14,7 @@ import React, {
 import { FollowerCalibrationBadge } from '../features/hardwareConfiguration/calibration/FollowerCalibrationBadge.tsx';
 import { armUnreachable, controlUnavailableReason } from '../features/hardwareConfiguration/calibration/calibrationGate.ts';
 import { useCalibrationIdentity } from '../features/hardwareConfiguration/calibration/useFollowerArm.ts';
-import { Typography, Space, Button, Grid, Tooltip, message } from 'antd';
+import { Typography, Space, Button, Card, Grid, Tooltip, message } from 'antd';
 import { ExtensionsIcon } from '../Components/ExtensionsIcon.tsx';
 
 import { JointStateHandler } from "../Services/ros/handlers/JointState.handler";
@@ -667,7 +667,7 @@ export const RobotControlPanel: React.FC = () => {
         </div>
     );
     const areJointsPending = wait.isStale || (isWaiting && joints.length === 0);
-    const componentStack = areJointsPending ? <JointPanelSkeleton /> : (
+    const componentStack = noRobot || (stackStatus?.status === 'stopping' && wait.isStale) ? <Card className="joint-category-card" /> : areJointsPending ? <JointPanelSkeleton /> : (
         <RobotComponentStack components={robotComponents(activeHardwareDoc)} sliders={sliders} page={controlPage} />
     );
 
@@ -679,7 +679,8 @@ export const RobotControlPanel: React.FC = () => {
         ? wait.reason
         : switchBlockedReason(activeControllerId === '' || !isConnected ? 'none' : isSending ? 'self' : 'other');
 
-    const toolbarRobot = lucyd ? lucyd.robotPackage : serverRobotPackage;
+    const toolbarRobot = lucyd ? lucyd.robotPackage : serverRobotPackage || null;
+    const toolbarBackend = lucyd ? lucyd.stackStatus.backend : stackStatus?.backend || undefined;
 
     const controlButton = (
         <ControlToggleButton
@@ -695,7 +696,7 @@ export const RobotControlPanel: React.FC = () => {
         />
     );
 
-    const controlReason = isSending ? '' : controlError || stackNotReady;
+    const controlReason = isSending || noRobot ? '' : controlError || stackNotReady;
     const controlProblem = controlReason.charAt(0).toUpperCase() + controlReason.slice(1);
     const hudAlerts = isWaiting ? (
         <RobotWaitNotice wait={wait} onDismiss={dismissSwitch} onRetry={() => void refetchActiveHardware()} />
@@ -722,13 +723,15 @@ export const RobotControlPanel: React.FC = () => {
         <LaunchToolbar
             alerts={hudAlerts}
             isWaiting={isWaiting}
+            isLoading={wait.problem === null && (switchingTo !== null || switchingBackend !== null || stackStatus?.status === 'loading')}
+            isCentered={noRobot}
             robotSwitchBlocked={robotSwitchBlocked}
-            legacy={toolbarRobot
+            legacy={toolbarRobot !== null
                 ? { robotPackage: toolbarRobot, robots, switchingTo: wait.problem ? null : switchingTo, select: (robotPackage) => { if (!robotSwitchBlocked) selectRobot(robotPackage); }, manage: () => setManaging('robot') }
                 : null}
-            backend={stackStatus?.backend && stackStatus.backends
+            backend={toolbarBackend !== undefined && stackStatus?.backends
                 ? {
-                    active: stackStatus.backend,
+                    active: toolbarBackend,
                     available: stackStatus.backends,
                     switchingTo: wait.problem ? null : switchingBackend,
                     select: (backend) => { if (!robotSwitchBlocked) selectBackend(backend); },
@@ -741,7 +744,7 @@ export const RobotControlPanel: React.FC = () => {
     );
 
     const viewer = (
-        <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', gap: 8, position: 'relative' }}>
             {!isMobile && launchToolbar}
             <div style={{ flex: 1, minHeight: 0 }}>
                 <Robot3DViewer
@@ -893,8 +896,8 @@ export const RobotControlPanel: React.FC = () => {
 
             {managing === 'robot' && robots && <ManageModulesModal {...robotModules(robots)} onClose={() => setManaging(null)} />}
             {managing === 'addon' && lucyModules && <ManageModulesModal {...addonModules(lucyModules)} onClose={() => setManaging(null)} />}
-            {managing === 'backend' && lucyModules && stackStatus?.backend && stackStatus.backends && (
-                <ManageModulesModal {...backendModules(lucyModules, noRobot ? '' : backendModule(stackStatus.backend), stackStatus.backends.map(backendModule))} onClose={() => setManaging(null)} />
+            {managing === 'backend' && lucyModules && stackStatus?.backends && (
+                <ManageModulesModal {...backendModules(lucyModules, noRobot || !stackStatus.backend ? '' : backendModule(stackStatus.backend), stackStatus.backends.map(backendModule))} onClose={() => setManaging(null)} />
             )}
 
             <MovableModal

@@ -47,8 +47,8 @@ test('the switcher is disabled while a reason blocks the switch', async () => {
     await view.unmount();
 });
 
-test('the switcher names the target robot and spins while switching', async () => {
-    const view = await renderButton({ switchingTo: 'marty_urdf', blockedReason: 'Switching to Marty…' });
+test('the switcher names the target robot and spins while loading', async () => {
+    const view = await renderButton({ switchingTo: 'marty_urdf', isLoading: true, blockedReason: 'Switching to Marty…' });
     assert.match(view.button.textContent!, /Marty/);
     assert.ok(view.button.querySelector('.anticon-loading'));
     await view.unmount();
