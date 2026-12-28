@@ -1,11 +1,15 @@
 import './withoutMessageChannel.ts';
-import { act, renderHook } from './react-harness.ts';
+import { act, renderHook, waitFor } from './react-harness.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeRosConnection } from './fakeRosConnection.ts';
-import { useRobotModel } from '../src/hooks/useRobotModel.ts';
+import { forgetRobotModel, useRobotModel } from '../src/hooks/useRobotModel.ts';
 import { describeRobot } from './describeRobot.ts';
 import { ROBOT_URDF } from './fixtures/backendReplies.ts';
+
+// jsdom has no WebGL, and three-stdlib asks once whether a context exists: answer before the first test.
+Object.assign(window, { WebGLRenderingContext: class {} });
+Object.assign(window.HTMLCanvasElement.prototype, { getContext: () => ({ getExtension: () => null }) });
 
 test('a robot that is still starting is not reported as silent, a started one is after 20 s', async (t) => {
     t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
@@ -28,5 +32,20 @@ test('a model stops being the one of a robot that no longer describes itself', a
     assert.equal(hook.result.current.isDescribed, true);
     await describeRobot(null);
     assert.equal(hook.result.current.isDescribed, false);
+    await hook.unmount();
+});
+
+test('a robot picked again after another one failed to start is loaded again', async () => {
+    fakeRosConnection();
+    const hook = await renderHook(() => useRobotModel(), undefined);
+    await describeRobot(ROBOT_URDF);
+    assert.ok(await waitFor(() => hook.result.current.robot !== null && !hook.result.current.loading));
+
+    forgetRobotModel();
+    await describeRobot(null);
+    assert.equal(hook.result.current.loading, true);
+    await describeRobot(ROBOT_URDF);
+    assert.ok(await waitFor(() => !hook.result.current.loading), 'the loading bar ends');
+    assert.ok(hook.result.current.robot);
     await hook.unmount();
 });
