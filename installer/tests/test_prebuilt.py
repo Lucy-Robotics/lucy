@@ -164,16 +164,21 @@ def installed(tmp_path):
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX stand-ins for lucyd and lucyctl")
-def test_lucy_starts_the_panel_then_a_simulated_robot_and_a_second_one_joins_it(installed, tmp_path):
+def test_a_second_lucy_joins_the_first_and_starts_a_robot_only_when_none_runs(installed, tmp_path):
     start, port = installed
     first = start()
     lines = iter(first.stdout.readline, "")
     assert any(f"http://localhost:{port}" in line for line in lines)
-    second = start()
-    assert f"http://localhost:{port}" in second.communicate(timeout=10)[0] and second.returncode == 0
+    log = tmp_path / "started"
+    both = ["control_panel.session", "lucy.emulator@so_arm101_urdf"]
+    assert log.read_text().split() == both
+    for robots, started in (('[{"instance": "so_arm101_urdf"}]', both[:1]), ("[]", both)):
+        (tmp_path / ".lucy" / "run" / "instances.json").write_text(robots)
+        log.unlink()
+        second = start()
+        assert f"http://localhost:{port}" in second.communicate(timeout=10)[0] and second.returncode == 0
+        assert log.read_text().split() == started
     assert first.poll() is None
-    started = (tmp_path / "started").read_text().split()
-    assert started == ["control_panel.session", "lucy.emulator@so_arm101_urdf", "control_panel.session"]
     first.terminate()
     first.communicate(timeout=10)
 

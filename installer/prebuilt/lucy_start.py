@@ -1,5 +1,6 @@
 """Start an installed Lucy: lucyd, the Control Panel and a simulated robot."""
 
+import json
 import os
 import signal
 import socket
@@ -10,6 +11,7 @@ import webbrowser
 from pathlib import Path
 
 RUNNING = Path(os.environ["LUCY_WORKSPACE"], ".lucy", "run", "lucyd.addr")
+ROBOTS = RUNNING.with_name("instances.json")  # the running robots, written by lucyd
 START_PANEL = ["lucyctl", "start", "control_panel.session", "--wait"]
 START_ROBOT = ["lucyctl", "start", "lucy.emulator@so_arm101_urdf"]
 PORT = int(os.environ.get("PORT_CONTROL_PANEL") or 4004)
@@ -43,6 +45,10 @@ def start_panel() -> bool:
         return False
 
 
+def start_robot() -> None:
+    subprocess.run(START_ROBOT, stdout=subprocess.DEVNULL)
+
+
 def wait_for(ready, daemon=None) -> bool:
     deadline = time.monotonic() + TIMEOUT_S
     while time.monotonic() < deadline and (daemon is None or daemon.poll() is None):
@@ -61,6 +67,8 @@ def show_panel() -> None:
 def main() -> int:
     os.environ.pop("LUCYD_ADDR", None)  # lucyctl would start the robot in another lucyd
     if start_panel() and wait_for(panel_answers):
+        if not ROBOTS.is_file() or not json.loads(ROBOTS.read_bytes()):
+            start_robot()  # "Stop Lucy" in the panel stopped it and left lucyd running
         show_panel()
         return 0
     if port_is_taken():
@@ -78,7 +86,7 @@ def main() -> int:
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), stop)
     if wait_for(start_panel, daemon) and wait_for(panel_answers, daemon):
-        subprocess.run(START_ROBOT, stdout=subprocess.DEVNULL)
+        start_robot()
         show_panel()
         print("Ctrl-C stops Lucy and its robot.", flush=True)
         return daemon.wait()
