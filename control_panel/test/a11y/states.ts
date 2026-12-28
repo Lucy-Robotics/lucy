@@ -103,7 +103,7 @@ export async function settle(page: Page) {
     await page.addStyleTag({
         // The dotted page grid is decoration: axe would leave all text over it undecided.
         content: `*, *::before, *::after { animation-duration: 0s !important; animation-delay: 0s !important; transition: none !important; caret-color: transparent !important; }
-            .lucy-grid-bg { background-image: none !important; }`,
+            .lucy-grid-bg, .ant-layout.lucy-grid-bg { background-image: none !important; }`,
     });
     // Robot state, stack status and service answers arrive over the fake sockets: wait
     // until the page stops changing, so a loaded machine scans the same page as an idle one.

@@ -335,18 +335,18 @@ h6 {
 .category-strip,
 .category-tab {
   --b: var(--border-width);
-  --corner: calc(var(--chamfer) + var(--b));
-  /* Inside the corner tile, a line of thickness --b along the cut. */
-  --diagonal: transparent calc(50% - 0.293 * var(--b) - 0.25px), var(--frame) calc(50% - 0.293 * var(--b) + 0.25px);
+  --hud: transparent;
   border: var(--border-width) solid var(--frame) !important;
-  border-radius: 0 !important;
+  border-radius: 0 var(--chamfer) !important;
+  corner-shape: bevel;
+  @supports not (corner-shape: bevel) {
+    border-radius: 0 !important;
+  }
   background-color: var(--fill) !important;
-  clip-path: polygon(-1px -1px,
-      calc(100% - var(--chamfer) - 1px) -1px,
-      calc(100% + 1px) calc(var(--chamfer) + 1px),
-      calc(100% + 1px) calc(100% + 1px),
-      calc(var(--chamfer) + 1px) calc(100% + 1px),
-      -1px calc(100% - var(--chamfer) - 1px)) !important;
+  background-clip: padding-box !important;
+  box-shadow: inset 0 0 0 calc(var(--b) - var(--border-width)) var(--frame) !important;
+  overflow: clip;
+  isolation: isolate;
   transition:
     --frame var(--motion-fast) var(--motion-ease),
     --fill var(--motion-fast) var(--motion-ease),
@@ -365,58 +365,6 @@ h6 {
 .ant-popover-inner,
 .ant-dropdown-menu,
 .ant-select-dropdown,
-.chamfer-box.chamfer-scroll,
-.command-rail,
-.chamfer-box:not(.chamfer-scroll)::after,
-.tui-container::after,
-.tui-container-dark::after,
-.ant-card::after,
-.ant-modal-content::after,
-.lucy-movable-modal::after,
-.ant-alert::after,
-.ant-table::after,
-.tui-toggle::after,
-.ant-btn::after,
-.nav-item-btn::after,
-.header-status-box::after,
-.ant-tag::after,
-.rail-btn::after,
-.category-strip::after,
-.category-tab::after {
-  /* A real border and a corner tile land on whole pixels, a clipped frame does not. */
-  background-image:
-    linear-gradient(to top right, var(--diagonal)),
-    linear-gradient(to bottom left, var(--diagonal)) !important;
-  background-size: var(--corner) var(--corner) !important;
-  background-position: top right, bottom left !important;
-  background-repeat: no-repeat !important;
-  background-origin: border-box !important;
-  box-shadow: none !important;
-}
-
-.chamfer-box:not(.chamfer-scroll),
-.tui-container,
-.tui-container-dark,
-.ant-card,
-.ant-modal-content,
-.lucy-movable-modal,
-.ant-alert,
-.ant-table,
-.tui-toggle,
-.ant-btn,
-.nav-item-btn,
-.header-status-box,
-.ant-tag,
-.rail-btn,
-.category-strip,
-.category-tab {
-  --hud: transparent;
-  isolation: isolate;
-  border-color: transparent !important;
-  background-clip: padding-box !important;
-  box-shadow: none !important;
-}
-
 .chamfer-box,
 .tui-container,
 .tui-container-dark,
@@ -435,31 +383,6 @@ h6 {
   position: relative;
 }
 
-.chamfer-box:not(.chamfer-scroll)::after,
-.tui-container::after,
-.tui-container-dark::after,
-.ant-card::after,
-.ant-modal-content::after,
-.lucy-movable-modal::after,
-.ant-alert::after,
-.ant-table::after,
-.tui-toggle::after,
-.ant-btn::after,
-.nav-item-btn::after,
-.header-status-box::after,
-.ant-tag::after,
-.rail-btn::after,
-.category-strip::after,
-.category-tab::after {
-  content: "";
-  position: absolute;
-  inset: calc(-1 * var(--border-width));
-  z-index: 3;
-  pointer-events: none;
-  border: var(--b) solid var(--frame);
-  background-clip: padding-box;
-}
-
 .chamfer-box:not(.chamfer-scroll)::before,
 .tui-container::before,
 .tui-container-dark::before,
@@ -471,7 +394,7 @@ h6 {
 .tui-toggle::before {
   content: "";
   position: absolute;
-  inset: calc(-1 * var(--border-width));
+  inset: 0;
   z-index: 4;
   pointer-events: none;
   background-image:
@@ -870,23 +793,13 @@ h6 {
   --frame: transparent !important;
 }
 
-:is(.ant-input-number-group, .ant-input-group) > :first-child:not(:last-child) {
+:is(.ant-input-number-group, .ant-input-group) > :not(:last-child) {
   border-right-width: 0 !important;
-  clip-path: polygon(-1px -1px, calc(100% + 1px) -1px, calc(100% + 1px) calc(100% + 1px),
-      calc(var(--chamfer) + 1px) calc(100% + 1px), -1px calc(100% - var(--chamfer) - 1px)) !important;
-  background-size: 0 0, var(--corner) var(--corner) !important;
+  border-top-right-radius: 0 !important;
 }
 
-:is(.ant-input-number-group, .ant-input-group) > :last-child:not(:first-child) {
-  clip-path: polygon(-1px -1px, calc(100% - var(--chamfer) - 1px) -1px, calc(100% + 1px) calc(var(--chamfer) + 1px),
-      calc(100% + 1px) calc(100% + 1px), -1px calc(100% + 1px)) !important;
-  background-size: var(--corner) var(--corner), 0 0 !important;
-}
-
-:is(.ant-input-number-group, .ant-input-group) > :not(:first-child):not(:last-child) {
-  border-right-width: 0 !important;
-  clip-path: none !important;
-  background-size: 0 0, 0 0 !important;
+:is(.ant-input-number-group, .ant-input-group) > :not(:first-child) {
+  border-bottom-left-radius: 0 !important;
 }
 
 .ant-select-dropdown,
