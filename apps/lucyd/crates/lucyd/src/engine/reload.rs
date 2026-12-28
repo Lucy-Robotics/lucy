@@ -115,9 +115,24 @@ impl Engine {
             if unit.def.kind != UnitKind::Target || !stays_up(&self.scheduler, key, unit) {
                 continue;
             }
-            let Ok(fresh) = self.registry.instantiate(&unit.def.name) else {
+            let Ok(mut fresh) = self.registry.instantiate(&unit.def.name) else {
                 continue;
             };
+            let may_move = unit
+                .def
+                .name
+                .instance
+                .as_ref()
+                .and_then(|instance| self.instances.get(instance))
+                .is_some_and(|entry| entry.no_relaunch);
+            if may_move {
+                // A program just written could move the robot: it waits for the next start.
+                let known: Vec<UnitName> = unit.def.members().cloned().collect();
+                fresh.retain_members(|member| {
+                    known.contains(member)
+                        || !self.registry.module(&member.module).is_some_and(|m| m.user)
+                });
+            }
             let old = std::mem::replace(&mut unit.def, fresh);
             joining.extend(
                 unit.def

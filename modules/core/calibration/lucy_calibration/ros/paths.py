@@ -4,15 +4,18 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
 
 
 def resolve_robot_root(robot_package: str) -> Path:
-    cwd_candidate = Path.cwd() / "modules" / "robots" / robot_package
-    if cwd_candidate.is_dir():
-        return cwd_candidate
+    # A robot in the workspace of lucyd needs no ROS package.
+    workspace = Path(os.environ.get("LUCY_WORKSPACE") or Path.cwd())
+    candidate = workspace / "modules" / "robots" / robot_package
+    if candidate.is_dir():
+        return candidate
 
     share_dir = Path(get_package_share_directory(robot_package))
     for p in share_dir.parents:
