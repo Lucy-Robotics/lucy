@@ -24,3 +24,16 @@ sts3215:
         armature: 0.028
         stiffness: 998.22
         velocity_gain: 2.731
+    7v4_345:
+      min_volts: 4.5
+      gear_ratio: 345
+      stall_torque_nm: 1.91
+      stall_current_a: 2.5
+      no_load_current_a: 0.15
+      # Copied from the 12 V servo, not measured at 7.4 V.
+      dynamics:
+        damping: 0.60
+        friction: 0.052
+        armature: 0.028
+        stiffness: 998.22
+        velocity_gain: 2.731
