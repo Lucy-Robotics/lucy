@@ -45,10 +45,18 @@ name = "robot"
 kind = "module"
 module_type = "robot"
 
+# First, so ros2_control never starts when Linux blocks the USB port. The control panel shows what it prints.
+[units."usb_access@"]
+type = "oneshot"
+description = "Check that Linux lets Lucy open the USB port of the robot"
+exec = ["python", "%w/modules/backends/hardware/scripts/firmware_usb_access.py", "--check"]
+
 [units."urdf@"]
 type = "oneshot"
 description = "Write the hardware URDF and controllers.yaml of one robot instance"
 exec = ["python", "-m", "lucy_config_generator.backend_stack", "%w/modules/robots/%1", "%t/%i", "--backend", "hardware"]
+requires = ["hardware.usb_access@%i"]
+after = ["hardware.usb_access@%i"]
 before = ["core.rsp@%i", "hardware.control@%i"]
 
 [units."calibrated@"]

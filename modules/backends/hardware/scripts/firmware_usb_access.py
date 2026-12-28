@@ -10,7 +10,7 @@ Used by ``firmware_setup`` / ``pixi run setup-udev``:
 
 Skip with ``LUCY_SKIP_USB_ACCESS=1``. Non-Linux hosts are a no-op.
 Without a terminal, sudo runs only when ``LUCY_YES=1`` (or ``CI``) allows it.
-``--check`` changes nothing: it prints the devices Linux blocks and exits with 1 when there are some.
+``--check`` changes nothing: when Linux blocks the plugged robot, it prints the command to run and exits with 1.
 """
 from __future__ import annotations
 
@@ -40,6 +40,7 @@ LUCY_USB_IDS: tuple[tuple[str, str, str], ...] = (
     ("2341", "0042", "Arduino Mega 2560"),
 )
 
+WORKSPACE = Path(__file__).resolve().parents[4]
 UDEV_SOURCE_DIR = Path(__file__).resolve().parents[1] / "udev"  # the hardware module folder
 UDEV_TARGET_DIR = Path("/etc/udev/rules.d")
 WORKSPACE = Path(__file__).resolve().parents[4]
@@ -118,6 +119,16 @@ def blocked_nodes() -> list[Path]:
     arms = [node for node, vid, pid, _ in plugged if (vid, pid) == ARM_USB_ID]
     nodes = arms or [node for node, *_ in plugged]
     return [] if any(os.access(node, os.R_OK | os.W_OK) for node in nodes) else nodes
+
+
+def report_blocked(nodes: list[Path]) -> int:
+    if not nodes:
+        return 0
+    command = "pixi run setup-udev" if (WORKSPACE / "pixi.toml").is_file() else "./lucy allow-usb"
+    print(f"Lucy found your robot on {', '.join(map(str, nodes))}, but Linux blocks its USB port.")
+    print("Run this once in the Lucy folder, then start the robot again:")
+    print(f"$ {command}")
+    return 1
 
 
 def udev_rules_installed() -> bool:
@@ -253,9 +264,7 @@ def ensure_usb_access(*, allow_prompt: bool | None = None) -> None:
 
 def main() -> int:
     if sys.argv[1:] == ["--check"]:
-        blocked = blocked_nodes()
-        print(*blocked)
-        return 1 if blocked else 0
+        return report_blocked(blocked_nodes())
     enable_ansi()
     ensure_usb_access()
     return 0
