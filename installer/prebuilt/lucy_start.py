@@ -87,8 +87,10 @@ def main() -> int:
         # Windows would load an older Visual C++ runtime of the system before the one of Lucy.
         subprocess.run([sys.executable, Path(os.environ["LUCY_ROOT"], "windows_vc_runtime.py")])
     log = LOG.open("w") if has_terminal() else None  # its lines would cover the TUI
+    # D in the TUI leaves lucyd running: on Windows, closing this terminal would stop it.
+    own_console = subprocess.CREATE_NO_WINDOW if os.name == "nt" and has_terminal() else 0
     daemon = subprocess.Popen(["lucyd", "run"], env={"LUCYD_LOG": "warn", **os.environ, **FREE_PORTS},
-                              start_new_session=True, stdout=log, stderr=log)
+                              start_new_session=True, stdout=log, stderr=log, creationflags=own_console)
     # Windows sends Ctrl-C to lucyd too, and terminate() there would leave the robot's programs running.
     stop = (lambda *_: None) if os.name == "nt" else (lambda *_: daemon.terminate())
     for name in ("SIGINT", "SIGTERM", "SIGHUP"):
@@ -101,7 +103,7 @@ def main() -> int:
             try:
                 daemon.wait(timeout=1)  # Q in the TUI stopped lucyd, D left it running
             except subprocess.TimeoutExpired:
-                print("Lucy keeps running in the background: lucy opens it again.")
+                print("Lucy and its robot keep running in the background. To stop them: lucy, then Q.")
             return 0
         print("Ctrl-C stops Lucy and its robot.", flush=True)
         return daemon.wait()

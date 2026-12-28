@@ -232,7 +232,7 @@ def test_in_a_terminal_lucy_is_the_tui_which_starts_the_last_robot_itself(instal
     assert lucy.wait(timeout=20) == 0
     shown = os.read(ours, 4096).decode()
     assert f"TUI for http://localhost:{port}" in shown
-    assert ("keeps running in the background" in shown) == (key == "D")
+    assert ("keep running in the background" in shown) == (key == "D")
     os.close(ours)
     os.close(terminal)
     robot = [] if has_last_robot else ["lucy.emulator@so_arm101_urdf"]
