@@ -1,6 +1,6 @@
 name: E2E full
 
-# Everything: the full Pixi environment on 4 platforms (install, build, colcon test, launch, TUI and panel E2E
+# Everything: the full Pixi environment on 4 platforms, 3 on a push to dev (install, build, colcon test, launch, TUI and panel E2E
 # with the emulator backend), headless Gazebo on Linux and the Windows installer end to end.
 # Runs on each push to dev and each night, not on PRs: start it by hand on a branch that needs every platform.
 #
@@ -34,12 +34,10 @@ jobs:
     name: Skip the nightly when dev's commit already passed
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: read
     outputs:
       run: ${{ steps.decide.outputs.run }}
       sha: ${{ steps.sha.outputs.sha }}
+      platforms: ${{ steps.plan.outputs.platforms }}
       module_e2e: ${{ steps.plan.outputs.module_e2e }}
     steps:
       - uses: actions/checkout@v5
@@ -48,7 +46,8 @@ jobs:
 
       - name: Every module's E2E
         id: plan
-        run: python3 .github/scripts/ci_e2e_plan.py --all
+        # shortcut: GitHub often has no free Mac, so pushes to dev skip macOS until a Mac of our own runs it.
+        run: python3 .github/scripts/ci_e2e_plan.py --all ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && 'linux linux-arm windows' || '' }}
 
       - name: Dev's commit
         id: sha
@@ -67,21 +66,10 @@ jobs:
           key: nightly-e2e-passed-${{ steps.sha.outputs.sha }}
           lookup-only: true
 
-      - name: Run unless a nightly or a push run passed on it
+      # A push to dev does not test macOS, so only a nightly that passed counts.
+      - name: Run unless a nightly passed on it
         id: decide
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SHA: ${{ steps.sha.outputs.sha }}
-          MARKED: ${{ steps.marker.outputs.cache-hit }}
-        run: |
-          if [ "$GITHUB_EVENT_NAME" != schedule ]; then echo run=true >> "$GITHUB_OUTPUT"; exit 0; fi
-          passed=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/e2e.yml/runs?branch=dev&status=success&head_sha=${SHA}" --jq .total_count)
-          if [ "$MARKED" = true ] || [ "$passed" -gt 0 ]; then
-            echo "dev ${SHA} already passed the E2E"
-            echo run=false >> "$GITHUB_OUTPUT"
-          else
-            echo run=true >> "$GITHUB_OUTPUT"
-          fi
+        run: echo "run=${{ steps.marker.outputs.cache-hit != 'true' }}" >> "$GITHUB_OUTPUT"
 
   workspace:
     name: Workspace (${{ matrix.runner }})
@@ -92,15 +80,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - runner: ubuntu-latest
-            pixi_platform: linux-64
-          - runner: ubuntu-24.04-arm
-            pixi_platform: linux-aarch64
-          - runner: macos-latest
-            pixi_platform: osx-arm64
-          - runner: windows-latest
-            pixi_platform: win-64
+        include: ${{ fromJSON(needs.changes.outputs.platforms) }}
     env:
       DEV: "false"
       CI: "true"
@@ -355,9 +335,18 @@ jobs:
       plan: ${{ needs.changes.outputs.module_e2e }}
       ref: ${{ github.event_name == 'schedule' && 'dev' || github.sha }}
 
+  firmware-macos:
+    name: "macOS: firmware host tests"
+    needs: changes
+    if: needs.changes.outputs.run == 'true' && !(github.event_name == 'push' && github.ref == 'refs/heads/dev')
+    uses: ./.github/workflows/firmware-host.yml
+    with:
+      runner: macos-latest
+      ref: ${{ github.event_name == 'schedule' && 'dev' || github.sha }}
+
   mark-tested:
     name: Mark dev's commit as passed by the nightly
-    needs: [changes, workspace, windows-installer, modules]
+    needs: [changes, workspace, windows-installer, modules, firmware-macos]
     if: >-
       always() && github.event_name == 'schedule' && needs.changes.outputs.run == 'true'
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
@@ -374,7 +363,7 @@ jobs:
   # A matrix with a failed job and a cancelled one is "cancelled": dev-fix.yml looks at each job.
   dev-fix:
     name: Dev fix
-    needs: [changes, workspace, windows-installer, modules]
+    needs: [changes, workspace, windows-installer, modules, firmware-macos]
     if: >-
       !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
       && (github.event_name == 'schedule' || github.ref == 'refs/heads/dev')

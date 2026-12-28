@@ -85,7 +85,9 @@ def module_jobs(tested: Iterable[str], platforms: Iterable[str], cat: dict, root
     return jobs
 
 
-def plan(paths: Iterable[str], cat: dict, root: Path = ROOT, everything: bool = False) -> dict:
+def plan(
+    paths: Iterable[str], cat: dict, root: Path = ROOT, everything: bool = False, on: Iterable[str] = PLATFORMS
+) -> dict:
     paths = [p for p in paths if can_break_e2e(p)]
     ids = [m["id"] for m in cat["modules"]]
     touched = None if everything else touched_modules(paths, root)
@@ -97,7 +99,7 @@ def plan(paths: Iterable[str], cat: dict, root: Path = ROOT, everything: bool = 
     e2e = [mid for mid in MINIMAL_E2E if mid in tested]
     robot_ids = {m["id"] for m in cat["modules"] if m["module_type"] == "robot"}
     robots = [mid for mid in e2e if mid in robot_ids] or [DEFAULT_ROBOT]
-    platforms = list(PLATFORMS) if everything else platforms_for(paths)
+    platforms = list(on) if everything else platforms_for(paths)
     module_e2e = ids if everything else modules_needing_their_e2e(changed_modules(paths, root), cat)
     return {
         "run": bool(e2e),
@@ -110,9 +112,10 @@ def plan(paths: Iterable[str], cat: dict, root: Path = ROOT, everything: bool = 
 
 def main() -> None:
     args = sys.argv[1:]
-    everything = args == ["--all"]
-    paths = [] if everything else args or sys.stdin.read().split()
-    result = plan(paths, catalog(), everything=everything)
+    if args[:1] == ["--all"]:
+        result = plan([], catalog(), everything=True, on=args[1:] or PLATFORMS)
+    else:
+        result = plan(args or sys.stdin.read().split(), catalog())
     lines = [
         f"run={str(result['run']).lower()}",
         f"modules={','.join(result['modules'])}",

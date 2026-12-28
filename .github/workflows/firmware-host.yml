@@ -1,0 +1,47 @@
+name: Firmware host tests
+
+# The serial and udev code differs per OS. ci.yml covers Linux, the nightly of e2e.yml covers macOS.
+
+on:
+  workflow_call:
+    inputs:
+      runner:
+        description: Machine that runs the tests
+        type: string
+        required: true
+      ref:
+        description: Commit or branch to test, the triggering one when empty
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ inputs.runner }}
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: modules/backends/hardware
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libudev-dev
+      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+        with:
+          workspaces: |
+            modules/backends/hardware/firmwares/host -> ../../../../../target
+            modules/backends/hardware/common/host -> ../../../../../target
+          save-if: ${{ github.ref == 'refs/heads/dev' }}
+      - name: cargo test (host)
+        run: |
+          set -e
+          for pkg in $(cat host_packages.txt); do
+            cargo test --manifest-path "$pkg/Cargo.toml"
+          done
