@@ -11,12 +11,12 @@ import { ActiveHardwareRosProvider } from '../src/contexts/ActiveHardwareRosCont
 import { RobotInstancesProvider } from '../src/contexts/RobotInstancesContext.tsx';
 import ConfigurationTabs from '../src/features/hardwareConfiguration/ConfigurationTabs.tsx';
 
-async function open(backend: string, state?: { calibrate: string }) {
+async function open(units: readonly string[], state?: { calibrate: string }) {
     const lucyd = fakeLucyd(['emulator', 'hardware']);
     const ros = fakeRosConnection();
     const page = await render(React.createElement(MemoryRouter, { initialEntries: [{ pathname: ROUTES.robotConfiguration, state }] },
         React.createElement(ActiveHardwareRosProvider, null, React.createElement(RobotInstancesProvider, null, React.createElement(ConfigurationTabs)))));
-    await lucyd.setUnit(`lucy.${backend}@inmoov_urdf`, 'active');
+    for (const unit of units) await lucyd.setUnit(`${unit}@inmoov_urdf`, 'active');
     await ros.setConnection('connected');
     const teaser = () => page.container.querySelector('[data-testid=calibration-teaser-message]')?.textContent;
     const close = async () => {
@@ -28,7 +28,7 @@ async function open(backend: string, state?: { calibrate: string }) {
 }
 
 test('Calibrate without real hardware says how to get the wizard, and still leads to the manual page', async () => {
-    const { page, teaser, close } = await open('emulator', { calibrate: 'leader' });
+    const { page, teaser, close } = await open(['lucy.emulator'], { calibrate: 'leader' });
     assert.ok(await waitFor(() => /restart the stack on the Hardware backend/.test(teaser() ?? '')));
     const manual = [...page.container.querySelectorAll('button')].find((entry) => /manual configuration/i.test(entry.textContent ?? ''))!;
     await act(async () => manual.click());
@@ -36,12 +36,13 @@ test('Calibrate without real hardware says how to get the wizard, and still lead
     await close();
 });
 
-for (const [name, backend, state] of [
-    ['opening the page itself without real hardware', 'emulator', undefined],
-    ['Calibrate on real hardware, before the calibration node answers,', 'hardware', { calibrate: 'leader' }],
+for (const [name, units, state] of [
+    ['opening the page itself without real hardware', ['lucy.emulator'], undefined],
+    ['Calibrate on real hardware, before the calibration node answers,', ['lucy.hardware', 'hardware.robot'], { calibrate: 'leader' }],
+    ['Calibrate on a real arm started without the lucy target', ['inmoov_urdf.robot', 'hardware.robot'], { calibrate: 'leader' }],
 ] as const) {
     test(`${name} asks for no other backend`, async () => {
-        const { teaser, close } = await open(backend, state);
+        const { teaser, close } = await open(units, state);
         await act(async () => new Promise((resolve) => setTimeout(resolve, 300)));
         assert.equal(teaser(), undefined);
         await close();

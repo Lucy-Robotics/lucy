@@ -13,8 +13,7 @@ import { HardwareConfigHandler } from '../../Services/ros/handlers/HardwareConfi
 import { RosService } from '../../Services/ros/ros.service.ts';
 import { useActiveHardwareRos } from '../../contexts/ActiveHardwareRosContext.tsx';
 import { useRobotInstancesContext } from '../../contexts/RobotInstancesContext.tsx';
-import { robotTemplateOf } from '../../Services/lucyd/instances.ts';
-import { HARDWARE_BACKEND } from '../../Utils/backendSwitchMenu.ts';
+import { instanceStack } from '../../Services/lucyd/instances.ts';
 import { moduleNames, robotLabel } from '../../Utils/robotPackages.ts';
 import { calibrationTeaser } from './calibration/calibrationTeaser.ts';
 import { CalibrationTeaserPage } from './calibration/CalibrationTeaserPage.tsx';
@@ -41,10 +40,11 @@ function useRobotPackage(): string {
     return robotPackage;
 }
 
-/** The robot runs on another backend than Hardware; false when lucyd does not say. */
+/** lucyd runs the robot without `hardware.robot@`, which every real robot needs. */
 function useIsSimulated(): boolean {
     const { modules, selected } = useRobotInstancesContext();
-    return selected ? robotTemplateOf(modules, selected)?.includes(HARDWARE_BACKEND) === false : false;
+    const started = selected ? instanceStack(modules, selected).units.filter(({ state, job }) => state !== 'inactive' || job) : [];
+    return started.length > 0 && !started.some(({ name }) => name === `hardware.robot@${selected}`);
 }
 
 /** The Calibrate tab leads: the wizard on real hardware, the teaser page otherwise. */
