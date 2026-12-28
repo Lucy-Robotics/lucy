@@ -1297,6 +1297,7 @@ h6 {
   gap: 12px;
   width: 200px;
   max-height: calc(100dvh - 48px);
+  padding: 0 10px;
   overflow-y: auto;
   font-family: monospace;
   font-size: 11px;
