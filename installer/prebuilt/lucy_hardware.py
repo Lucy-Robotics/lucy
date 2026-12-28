@@ -42,12 +42,19 @@ def panel_port_is_taken() -> bool:
     return True
 
 
+def arm_already_runs() -> bool:
+    if not RUNNING.is_file() or subprocess.run(["lucyctl", "status"], capture_output=True).returncode != 0:
+        return False
+    print("This Lucy already runs the arm, from another terminal. Stop it there first.", file=sys.stderr)
+    return True
+
+
 def main() -> int:
     if sys.argv[1:] == ["--check-port"]:
         return int(panel_port_is_taken())
-    if usb_is_blocked() or panel_port_is_taken():
-        return 1
     os.environ.pop("LUCYD_ADDR", None)  # lucyctl would send the robot to another lucyd
+    if arm_already_runs() or usb_is_blocked() or panel_port_is_taken():
+        return 1
     daemon = subprocess.Popen(["lucyd", "run"], env={**os.environ, **FREE_PORTS}, start_new_session=True)
     # Windows sends Ctrl-C to lucyd too, and terminate() there would leave the robot's programs running.
     stop = (lambda *_: None) if os.name == "nt" else (lambda *_: daemon.terminate())

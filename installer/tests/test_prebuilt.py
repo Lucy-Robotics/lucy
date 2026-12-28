@@ -191,6 +191,29 @@ def test_the_arm_runs_under_its_own_lucyd_that_outlives_a_closed_terminal(tmp_pa
     assert daemons[0].has_its_own_session
 
 
+@pytest.mark.parametrize("lucyd_answers", [True, False])
+def test_a_second_start_never_reaches_the_arm_of_the_first(tmp_path, monkeypatch, capsys, lucyd_answers):
+    monkeypatch.setenv("LUCY_ROOT", str(tmp_path))
+    monkeypatch.setenv("LUCY_WORKSPACE", str(tmp_path))
+    monkeypatch.delitem(sys.modules, "lucy_hardware", raising=False)
+    import lucy_hardware
+
+    commands = []
+
+    def run(command, **_):
+        commands.append(command)
+        return subprocess.CompletedProcess(command, 0 if lucyd_answers else 1)
+
+    lucy_hardware.RUNNING.parent.mkdir(parents=True)
+    lucy_hardware.RUNNING.touch()
+    monkeypatch.setattr(sys, "argv", ["lucy_hardware"])
+    monkeypatch.setattr(lucy_hardware.subprocess, "run", run)
+    monkeypatch.setattr(lucy_hardware, "usb_is_blocked", lambda: True)
+    assert lucy_hardware.main() == 1
+    assert commands == [["lucyctl", "status"]]
+    assert ("already runs the arm" in capsys.readouterr().err) is lucyd_answers
+
+
 @pytest.mark.parametrize("address", ["127.0.0.1", "0.0.0.0"])
 def test_a_panel_port_already_used_says_how_to_change_it(tmp_path, monkeypatch, capsys, address):
     monkeypatch.setenv("LUCY_ROOT", str(tmp_path))
