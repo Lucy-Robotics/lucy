@@ -2,6 +2,4 @@
 cd "$(dirname "$0")" || exit 1
 # The shell that installed Pixi has not read its new PATH yet.
 PATH="${PIXI_HOME:-$HOME/.pixi}/bin:$PATH"
-task="${1:-start}"
-[ $# -gt 0 ] && shift
-exec pixi run --locked "$task" "$@"
+exec pixi run --locked lucy "$@"

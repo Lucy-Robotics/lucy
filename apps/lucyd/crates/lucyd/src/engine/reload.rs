@@ -45,7 +45,9 @@ impl Engine {
     ) -> Result<(), String> {
         self.accepting()?;
         let environment = environment?;
-        let registry = Registry::load(&self.registry.workspace).map_err(|e| e.to_string())?;
+        let registry = Registry::load(&self.registry.workspace)
+            .map_err(|e| e.to_string())?
+            .with_removed_since(&self.registry);
         self.environment = environment;
         let changed_types = registry.module_types_changed_since(&self.registry);
         let lost = lost_modules(&self.registry, &registry);

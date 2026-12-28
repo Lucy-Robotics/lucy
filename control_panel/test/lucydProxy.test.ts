@@ -127,4 +127,6 @@ test('the page gets the id, name, type and description of every catalog module',
     { id: 'emulator', name: 'emulator', module_type: 'backend', description: 'No hardware.' },
     { id: 'marty_urdf', name: 'Marty', module_type: 'robot', description: 'Marty.' },
   ]);
+  const mine = { id: 'my_arm', name: 'My Arm', module_type: 'robot', description: '' };
+  assert.deepEqual(catalogModules(text, JSON.stringify({ modules: ['my_arm'], user: [{ ...mine, user: true }] })).at(-1), mine);
 });

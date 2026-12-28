@@ -41,9 +41,11 @@ const CATALOG_ID = "virtual:lucy-catalog";
 
 type CatalogModule = { id: string; name: string; module_type: string; description: string };
 
-export function catalogModules(text: string): CatalogModule[] {
-  const { modules } = JSON.parse(text) as { modules: CatalogModule[] };
-  return modules.map(({ id, name, module_type, description }) => ({ id, name, module_type, description }));
+/** The modules of Lucy (installer/modules.json), then those of the user (.lucy/installed.json). */
+export function catalogModules(catalog: string, installed = "{}"): CatalogModule[] {
+  const { modules } = JSON.parse(catalog) as { modules: CatalogModule[] };
+  const { user = [] } = JSON.parse(installed) as { user?: CatalogModule[] };
+  return [...modules, ...user].map(({ id, name, module_type, description }) => ({ id, name, module_type, description }));
 }
 
 function moduleCatalog(): Plugin {
@@ -52,8 +54,9 @@ function moduleCatalog(): Plugin {
     resolveId: (source) => (source === CATALOG_ID ? `\0${CATALOG_ID}` : undefined),
     load(id) {
       if (id !== `\0${CATALOG_ID}`) return;
-      this.addWatchFile(CATALOG);
-      const modules = fs.existsSync(CATALOG) ? catalogModules(fs.readFileSync(CATALOG, "utf8")) : [];
+      [CATALOG, SELECTION].forEach((file) => this.addWatchFile(file));
+      const installed = fs.existsSync(SELECTION) ? fs.readFileSync(SELECTION, "utf8") : undefined;
+      const modules = fs.existsSync(CATALOG) ? catalogModules(fs.readFileSync(CATALOG, "utf8"), installed) : [];
       return `export default ${JSON.stringify(modules)};`;
     },
   };

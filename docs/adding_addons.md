@@ -1,6 +1,6 @@
 # Create an addon
 
-An addon adds a feature to Lucy without changing its core. You need an installed Lucy, no clone and no compiler.
+An addon adds a feature to Lucy without changing its core. It works the same in an installed Lucy and in a clone, and needs no compiler.
 
 | You want | Start with | Then look at |
 |----------|------------|--------------|
@@ -31,7 +31,7 @@ What the program prints is in `.pixi/envs/default/share/lucy/.lucy/run/logs/my_w
 ## Share it
 
 1. Put the folder of your module in a Git repository of its own, with `module.toml` at its root. The name of the repository becomes the name of the module: `my-wave` is `my_wave`.
-2. Give its address. Anyone with an installed Lucy adds it, a robot too:
+2. Give its address. Anyone adds it to their Lucy, a robot too:
 
 ```bash
 lucy add https://github.com/you/my-wave
@@ -41,7 +41,9 @@ lucy add https://github.com/you/my-wave
 
 ## In a clone of Lucy
 
-`lucy new` also works, then `lucy add my_button` installs the addon. There is no `lucy dev`: the panel of a clone already shows each change you save.
+Everything above is the same, and a module can also hold ROS code: `lucy add` and `lucy install` build it. Its panel already shows each change you save, so `lucy dev` opens no second one.
+
+Your modules are not part of Lucy: Git shows them as new files and `lucy update` leaves them alone. To propose one to Lucy, run `pixi run python installer/gen_modules.py`, which adds it to the catalog.
 
 ## Go further
 

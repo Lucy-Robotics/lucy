@@ -102,7 +102,7 @@ tests:
           - "**/share/lucy/panel/index.html"
           - "**/share/lucy/installer/modules.json"
           - "**/share/lucy/.lucy/installed.json"
-          - "**/share/lucy/windows_vc_runtime.py"
+          - "**/share/lucy/launcher/scripts/windows_vc_runtime.py"
         not_exists:
           - "{,Library/}{setup,local_setup}.*"
           - "**/share/colcon-core/**"

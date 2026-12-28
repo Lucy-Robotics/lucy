@@ -1,4 +1,7 @@
-"""lucy add, update and remove: the modules other makers share, each in a Git repository of its own."""
+"""The folders of the user's modules: write one from an example, or handle those other makers share.
+
+Each shared module is a Git repository of its own. lucy_cli.py runs this, then has Lucy use the change.
+"""
 
 import argparse
 import os
@@ -10,12 +13,12 @@ import sys
 import tempfile
 from pathlib import Path
 
-import panel_build
-import running_lucy
+import new_module
+import place
 import user_modules
 
-import new_module  # user_modules adds its folder to the path
-
+NEXT = {"robot": "Pick it in the robot menu of the Control Panel.", "addon": "It has a button in the Control Panel.",
+        "program": "It starts with the robot, and shows in the 3D view."}
 GIT = ["pixi", "exec", "--spec", "git", "git"]
 WRITTEN_BY_NPM = (":!panel/package-lock.json", ":!panel/node_modules")
 
@@ -44,12 +47,10 @@ def find(name: str) -> Path | None:
     return next((folder for folder in user_modules.folders() if folder.name == name), None)
 
 
-def load() -> bool:
-    user_modules.load()
-    built = panel_build.build()
-    if running_lucy.reload():
-        running_lucy.restart_simulated_robot()
-    return built
+def new(kind: str, name: str) -> None:
+    taken = user_modules.names_of_lucy() | {folder.name for folder in user_modules.folders()}
+    folder = new_module.create(kind, name, place.MODULES, taken)
+    print(f"Created {folder}\n{NEXT[kind]}\nTo see it, and each change you save: lucy dev", flush=True)
 
 
 def add(address: str) -> bool:
@@ -60,18 +61,18 @@ def add(address: str) -> bool:
         raise ValueError(f"Lucy already has a module named {name}")
     if not trusts(name):
         return False
-    user_modules.MODULES.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=user_modules.MODULES, prefix=".") as download:
+    place.MODULES.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=place.MODULES, prefix=".") as download:
         cloned = Path(download, name)
-        git(user_modules.MODULES, "clone", "--quiet", "--depth", "1", "--", address, str(cloned))
+        git(place.MODULES, "clone", "--quiet", "--depth", "1", "--", address, str(cloned))
         if not (cloned / "module.toml").is_file():
             raise ValueError(f"{address} is not a module of Lucy: it has no module.toml")
         is_robot = (cloned / "config" / "robot_definition.yaml").is_file()
-        folder = user_modules.MODULES / ("robots" if is_robot else "addons") / name
+        folder = place.MODULES / ("robots" if is_robot else "addons") / name
         folder.parent.mkdir(exist_ok=True)
         cloned.rename(folder)
-    print(f"Added {folder}")
-    return load()
+    print(f"Added {folder}", flush=True)
+    return True
 
 
 def update() -> bool:
@@ -85,8 +86,7 @@ def update() -> bool:
         except subprocess.CalledProcessError:
             print(f"{folder.name} stays as it was: Git could not update {folder}", file=sys.stderr)
             updated = False
-    print("To update Lucy itself, run its install command again in the same folder.")
-    return load() and updated
+    return updated
 
 
 def holds_own_work(folder: Path) -> bool:
@@ -104,31 +104,33 @@ def delete_read_only(delete, path: str, error: OSError) -> None:
     delete(path)
 
 
-def remove(name: str) -> bool:
+def remove(name: str) -> None:
     folder = find(name)
     if not folder:
-        raise ValueError(f"no module named {name} in {user_modules.MODULES}")
+        raise ValueError(f"no module named {name} in {place.MODULES}")
     if holds_own_work(folder):
         raise ValueError(f"{name} holds work that is only on this computer. To lose it, delete {folder}")
     shutil.rmtree(folder, onexc=delete_read_only)
-    print(f"Removed {name}")
-    return load()
+    print(f"Removed {name}", flush=True)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(prog="lucy", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("add").add_argument("address", help="like https://github.com/someone/my_arm")
+    new_module.add_arguments(commands.add_parser("new"))
+    commands.add_parser("add").add_argument("address")
     commands.add_parser("update")
     commands.add_parser("remove").add_argument("name")
     args = vars(parser.parse_args())
-    command = {"add": add, "update": update, "remove": remove}[args.pop("command")]
+    command = {"new": new, "add": add, "update": update, "remove": remove}[args.pop("command")]
     try:
-        return 0 if command(**args) else 1
+        return 1 if command(**args) is False else 0
     except ValueError as error:
         print(f"lucy: {error}", file=sys.stderr)
     except subprocess.CalledProcessError:
         print("lucy: Git failed, see above", file=sys.stderr)
+    finally:
+        user_modules.load()
     return 1
 
 

@@ -173,7 +173,7 @@ to start does not arm `on_unit_active_sec` again: use `on_unit_inactive_sec` for
 A timer cannot start itself or another timer. `get` shows the delays and the time left.
 The timer's log, in `get`, says each time it started its unit or skipped it.
 
-`lucyd check` (`pixi run lucyd-check`) validates every manifest: unknown keys and references,
+`lucyd check` (`pixi run lucyd-check`, and `lucy` at each start or change of a module) validates every manifest: unknown keys and references,
 bad specifiers and arguments, dependency or ordering cycles.
 
 ## Unit states

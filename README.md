@@ -37,7 +37,7 @@ Lucy is built on ROS 2 Jazzy, installed with [Pixi](https://pixi.prefix.dev/) an
 curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer/install.sh | sh
 ```
 
-Then start Lucy with the command it prints, usually `lucy` in a new terminal. It takes 1.1 to 1.4 GB, in the `lucy` folder. To add modules of the catalog or change the code of Lucy, install [from source](#from-source).
+Then start Lucy with the command it prints, usually `lucy` in a new terminal. It takes 1.1 to 1.4 GB, in the `lucy` folder. To add backends and robots of Lucy that it does not come with, or to change its code, install [from source](#from-source).
 
 <details>
 <summary>NixOS</summary>
@@ -87,7 +87,7 @@ No robot needed, Lucy starts on the emulator:
 
 ### Usage
 
-The TUI and the commands below come with `Lucy.exe` and the install from source. `lucy new` works with every install.
+The `lucy` command is the same however you installed Lucy.
 
 #### TUI
 
@@ -106,15 +106,17 @@ The TUI and the commands below come with `Lucy.exe` and the install from source.
 | `lucy` | Opens the Lucy TUI, and the control panel in the browser once it is ready |
 | `lucy --no-open` | Opens the Lucy TUI without opening the browser (or `LUCY_NO_OPEN=1` in `.env`) |
 | `lucy list` | Lists the modules |
-| `lucy add <module>` | Adds a module |
+| `lucy add <module>` | Adds a module: a name of `lucy list` (from source only), or the address of a Git repository |
 | `lucy remove <module>` | Removes a module |
 | `lucy new addon <name>` | Writes an addon of your own from an example (also `robot` or `program`) |
-| `lucy install` | Installs and builds your modules again, which also repairs them |
-| `lucy update` | Pulls the latest code, then runs `lucy install` |
+| `lucy dev` | Shows each change of your modules as soon as you save it |
+| `lucy stop` | Stops Lucy and its robot |
+| `lucy install` | From source: installs and builds your modules again, which also repairs them |
+| `lucy update` | Updates the modules of other makers. From source: also pulls the latest Lucy and installs it |
 | `lucy build` | Rebuilds what changed |
-| `lucy doctor` | Checks ROS 2 and the workspace |
+| `lucy doctor` | Checks ROS 2 |
 
-On Linux and macOS, Tab completes the commands and the module names in bash and zsh: `lucy add <Tab>` lists the modules not installed yet, `lucy remove <Tab>` the ones you picked. If zsh does not complete yet, `install.py` prints the line to add to `~/.zshrc`. Not on Windows.
+From source, on Linux and macOS, Tab completes the commands and the module names in bash and zsh: `lucy add <Tab>` lists the modules not installed yet, `lucy remove <Tab>` the ones you picked. If zsh does not complete yet, `install.py` prints the line to add to `~/.zshrc`. Not on Windows.
 
 `lucy install`, `update`, `build`, `add` and `remove` show a progress bar per step and the last four lines of output. The full output goes to `~/.cache/lucy/install.log`; at the end, every warning and error line is printed again in full, ready to copy. Add `--plain` (or set `LUCY_PLAIN=1`) to print every line instead; that is also what you get in CI and pipes. With the live display, the control panel (yarn) and the ROS build run side by side; set `LUCY_JOBS=1` to run the steps one after the other (default `2`; `--plain`, CI and pipes are always sequential).
 
