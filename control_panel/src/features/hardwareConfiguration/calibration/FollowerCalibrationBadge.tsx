@@ -12,7 +12,8 @@ import { useRosConnection } from '../../../hooks/useRosConnection.hook.ts';
 import { CalibrationHandler } from '../../../Services/ros/handlers/Calibration.handler.ts';
 import { startConfigurePipeline } from '../../../Services/ros/handlers/ConfigurePipeline.handler.ts';
 import { HardwareConfigHandler } from '../../../Services/ros/handlers/HardwareConfig.handler.ts';
-import { bootRoute, readableError } from './calibrationModel.ts';
+import { bootRoute } from './calibrationModel.ts';
+import { formatPipelineFailure } from '../pipelineFailure.ts';
 import { portLost } from './calibrationGate.ts';
 import { FindFollowerModal } from './FindFollowerModal.tsx';
 import { useCalibrationStatus } from './useFollowerArm.ts';
@@ -29,7 +30,7 @@ async function applyFromArm(robotPackage: string): Promise<void> {
         dry_run: false,
         build_only: false,
     }).promise;
-    if (!result.success) throw new Error(result.errors.map(readableError).join(' ') || result.message);
+    if (!result.success) throw new Error(formatPipelineFailure(result));
 }
 
 export const FollowerCalibrationBadge: React.FC<{ robotPackage: string }> = ({ robotPackage }) => {

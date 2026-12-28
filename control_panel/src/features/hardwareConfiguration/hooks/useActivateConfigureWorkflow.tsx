@@ -164,11 +164,13 @@ export function useActivateConfigureWorkflow({
     const [steps, setSteps] = useState<WorkflowStepSlice[]>(() => initialSteps(false, false, false));
     const [lastRunSucceeded, setLastRunSucceeded] = useState(false);
     const abortRef = useRef<(() => void) | null>(null);
+    const abortRequestedRef = useRef(false);
     const runIdRef = useRef(0);
 
     const workflowOverallPercent = computeWorkflowOverallPercent(steps);
 
     const abortWorkflow = useCallback(() => {
+        abortRequestedRef.current = true;
         abortRef.current?.();
         abortRef.current = null;
     }, []);
@@ -217,6 +219,7 @@ export function useActivateConfigureWorkflow({
 
             const runId = ++runIdRef.current;
             abortRef.current = null;
+            abortRequestedRef.current = false;
             setWorkflowRunning(true);
             setLastRunSucceeded(false);
             setSteps(initialSteps(simulationOnly, buildOnly, activateOnly));
@@ -308,6 +311,11 @@ export function useActivateConfigureWorkflow({
                     await refetchActiveHardware();
                     messageApi.success('Configuration activated (generate, build, flash, and reload skipped).');
                     setLastRunSucceeded(true);
+                    return;
+                }
+
+                if (abortRequestedRef.current) {
+                    failStep('generate', 'Cancelled before generate. The preset is already active.');
                     return;
                 }
 

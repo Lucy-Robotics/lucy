@@ -11,9 +11,9 @@ import { HardwareConfigHandler } from '../../../Services/ros/handlers/HardwareCo
 import {
     EMPTY_STATUS,
     errorHint,
-    readableError,
     type CalibrationStatus,
 } from './calibrationModel.ts';
+import { formatPipelineFailure } from '../pipelineFailure.ts';
 
 export interface CalibrationError {
     code: string;
@@ -91,9 +91,7 @@ export function useCalibrationSession(robotPackage: string) {
             );
             const result = await run.promise;
             if (!result.success) {
-                throw new Error(
-                    result.errors.map(readableError).join(' ') || result.message || 'The pipeline failed.',
-                );
+                throw new Error(formatPipelineFailure(result));
             }
             setActivated(true);
             return true;

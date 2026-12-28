@@ -131,6 +131,19 @@ test('abort says the cancel was requested and that a board being written finishe
     assert.equal(harness.refetches, 2);
 });
 
+test('abort between the dry run and the wet run stops before generate', async () => {
+    await harness.run({ refreshSavedConfigs: async () => harness.current().abortWorkflow() });
+
+    const goals = harness.sent.filter((call) => call.op === 'send_action_goal');
+    assert.deepEqual(goals.map((goal) => goal.args?.dry_run), [true]);
+    assert.deepEqual(messages, ['Cancelled before generate. The preset is already active.']);
+    assert.deepEqual([status('activate'), status('generate')], ['done', 'error']);
+    assert.equal(harness.current().workflowRunning, false);
+
+    await harness.run();
+    assert.equal(harness.current().workflowLastRunSucceeded, true);
+});
+
 test('the local timeout says the run may still be going on', async () => {
     harness.wetRun = silent;
     const goal = { robot_package: 'r', mapping_file: '', boards_to_flash: [], dry_run: false, build_only: false };

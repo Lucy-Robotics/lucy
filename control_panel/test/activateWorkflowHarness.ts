@@ -70,7 +70,7 @@ export async function activateWorkflowHarness() {
         current,
         unmount: workflow.unmount,
         step: (id: string) => current().workflowSteps.find((s) => s.id === id),
-        run: (options: { buildOnly?: boolean; simulationOnly?: boolean; boardsToFlash?: string[] } = {}) =>
+        run: (options: { buildOnly?: boolean; simulationOnly?: boolean; boardsToFlash?: string[]; refreshSavedConfigs?: () => Promise<void> } = {}) =>
             act(() => current().runActivateWorkflow({
                 targetConfigName: 'default',
                 boardsToFlash: ['rp2040_left_arm'],

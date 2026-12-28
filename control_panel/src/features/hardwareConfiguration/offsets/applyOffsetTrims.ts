@@ -6,7 +6,7 @@
 import { HardwareConfigHandler } from '../../../Services/ros/handlers/HardwareConfig.handler.ts';
 import { startConfigurePipeline } from '../../../Services/ros/handlers/ConfigurePipeline.handler.ts';
 import { parseHardwareConfigYaml, stringifyHardwareConfigYaml } from '../../../Utils/hardwareConfigYaml.ts';
-import { readableError } from '../calibration/calibrationModel.ts';
+import { formatPipelineFailure } from '../pipelineFailure.ts';
 import { trimJointOffsets, type Corrections, type TrimmedActuator } from './offsetTrimModel.ts';
 
 export interface ApplyTrimsRequest {
@@ -53,9 +53,7 @@ export async function applyOffsetTrims(request: ApplyTrimsRequest): Promise<Appl
     );
     const result = await run.promise;
     if (!result.success) {
-        throw new Error(
-            result.errors.map(readableError).join(' ') || result.message || 'The pipeline failed.',
-        );
+        throw new Error(formatPipelineFailure(result));
     }
     return { configName, trimmed };
 }
