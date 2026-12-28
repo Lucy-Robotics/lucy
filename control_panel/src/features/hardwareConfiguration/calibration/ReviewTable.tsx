@@ -4,24 +4,22 @@
  */
 
 import { Button, Table } from 'antd';
-import { modelByActuator } from '../../../Utils/actuatorModelChoices.ts';
 import { FitEveryActuatorSelect } from '../components/FitEveryActuatorSelect.tsx';
 import { ActuatorModelSelect } from '../tables/ActuatorModelSelect.tsx';
 import type { CalibrationJoint, CalibrationStatus } from './calibrationModel.ts';
+import { fitActuatorsWith, type SendCommand } from './fitActuators.ts';
 
 export interface ReviewTableProps {
     status: Pick<CalibrationStatus, 'joints' | 'accepted' | 'model_choices'>;
     busy: boolean;
     redoDisabled: boolean;
-    send: (command: string, argument?: string) => Promise<boolean>;
+    send: SendCommand;
 }
 
 export function ReviewTable({ status, busy, redoDisabled, send }: ReviewTableProps) {
     const choices = status.model_choices;
     const hasModels = Object.keys(choices).length > 0;
-    const fit = (actuatorIds: string[], model: string) => {
-        void send('fit_actuators', JSON.stringify(modelByActuator(choices, actuatorIds, model)));
-    };
+    const fit = fitActuatorsWith(send, choices);
     const modelColumn = {
         title: 'Servo model',
         key: 'model',

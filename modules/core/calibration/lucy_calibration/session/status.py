@@ -32,6 +32,7 @@ class SessionStatusMixin:
             self._lock_held = self._lock.acquire()
         self._after_homing()
         self._record()
+        self._propose_servo_models()
 
     def _ticks(self, joint_id: int) -> int | None:
         for servo in (self._firmware or {}).get("servos") or []:

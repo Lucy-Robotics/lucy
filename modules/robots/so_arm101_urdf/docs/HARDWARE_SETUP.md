@@ -59,9 +59,9 @@ run the script again to add it.
 ## 4. Choose the servos
 
 The robot package declares 12 V servos (`sts3215/12v_345`). For a 7.4 V arm, set
-**SET ALL MODELS** to `sts3215/7v4_345` at the **Review** step of the calibration wizard,
-before **Save preset**. The **Servo model** column sets one joint at a time, for an arm
-with mixed servos.
+**Servo model** to `sts3215/7v4_345` at the **Prepare** step of the calibration wizard,
+under **Port**. For an arm with mixed servos, the **Servo model** column of the
+**Review** step sets one joint at a time, before **Save preset**.
 
 For an arm already calibrated, load its preset in **Robot Configuration**, make the same
 choice there, then save and activate the preset. A preset without calibration does not

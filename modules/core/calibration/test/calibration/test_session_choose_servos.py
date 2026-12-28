@@ -9,6 +9,7 @@ import pytest
 from session_support import apply_all
 from session_support import calibrate_all
 from session_support import code_of
+from session_support import patch_status
 from session_support import reborn_session
 from session_support import sweep
 from sim_backend import SIM_SERIAL
@@ -45,7 +46,6 @@ def saved(session, store) -> dict:
 
 
 def test_the_review_proposes_the_model_of_each_joint_and_its_choices(session, arm):
-    assert session.status()["model_choices"] == {}
     calibrate_all(session, arm)
     ids = ["rotation", "pitch", "wrist_roll", "jaw"]
     assert proposed(session) == dict.fromkeys(ids, AT_12V)
@@ -132,8 +132,68 @@ def test_an_unreadable_default_preset_is_reported_at_the_review(session, arm, st
     assert session.status()["phase"] == "review"
 
 
-def test_models_are_only_chosen_at_the_review(session):
+def test_models_are_not_chosen_while_the_arm_is_being_calibrated(session):
+    session.command("start")
     assert code_of(session, "fit_actuators", JAW_AT_7V4) == "wrong_phase"
+
+
+def test_a_model_chosen_before_the_start_is_saved_in_the_preset(session, arm, store):
+    session.command("fit_actuators", JAW_AT_7V4)
+    assert store.read_journal() == {}
+    calibrate_all(session, arm)
+    assert proposed(session)["jaw"] == AT_7V4
+    session.command("apply")
+    assert saved(session, store) == {"jaw": AT_7V4}
+
+
+def test_the_models_of_the_active_preset_are_proposed_before_the_start(session, store):
+    assert proposed(session)["jaw"] == AT_12V
+    text = store.read_named_yaml("default")
+    store.write_named_yaml("mine", f"{text}fitted_actuators: {JAW_AT_7V4}\n")
+    store.activate("mine")
+    session.poll()
+    assert proposed(session)["jaw"] == AT_7V4
+
+
+def test_a_choice_made_before_the_start_outlives_a_preset_change(session, store):
+    session.command("fit_actuators", JAW_AT_7V4)
+    store.write_named_yaml("other", store.read_named_yaml("default"))
+    session.poll()
+    assert proposed(session)["jaw"] == AT_7V4
+
+
+def test_another_arm_does_not_get_the_choice(session, arm):
+    session.command("fit_actuators", JAW_AT_7V4)
+    patch_status(arm, lambda status: status.update(open_serial="ANOTHERARM"))
+    session.poll()
+    assert proposed(session)["jaw"] == AT_12V
+
+
+def test_the_active_preset_is_not_adopted_with_other_servos(session, store):
+    store.write_named_yaml("mine", store.read_named_yaml("default"))
+    store.activate("mine")
+    session.command("fit_actuators", JAW_AT_7V4)
+    assert code_of(session, "adopt") == "models_changed"
+    assert store.bound_config(SIM_SERIAL) == ""
+    session.command("fit_actuators", json.dumps({"jaw": AT_12V}))
+    session.command("adopt")
+    assert store.bound_config(SIM_SERIAL) == "mine"
+
+
+def test_adopting_the_preset_of_another_arm_checks_its_own_servos(session, store):
+    text = store.read_named_yaml("default")
+    store.write_named_yaml("theirs", f"{text}fitted_actuators: {JAW_AT_7V4}\n")
+    store.bind_adapter("ANOTHERARM", "theirs")
+    store.activate("theirs")
+    session.command("fit_actuators", JAW_AT_7V4)
+    session.command("adopt")
+    assert store.bound_config(SIM_SERIAL) == "theirs"
+
+
+def test_an_unreadable_default_preset_does_not_stop_the_polling(session, store):
+    store.write_named_yaml("default", "actuators: [")
+    session.poll()
+    assert session.status()["model_choices"] == {}
 
 
 def test_the_leader_arm_has_no_model_to_choose(session, arm, store):

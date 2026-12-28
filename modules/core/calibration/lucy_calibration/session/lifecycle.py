@@ -23,6 +23,7 @@ class SessionLifecycleMixin:
             self._lock_held = False
             raise SessionError("control_active", "Turn Control Robot off first.")
         self._lock_held = True
+        self._propose_servo_models()
         if argument == LEADER:
             try:
                 self._open_leader()
@@ -31,6 +32,7 @@ class SessionLifecycleMixin:
                 self._lock_held = False
                 raise
             self._role = LEADER
+            self._forget_servo_models()
         self._phase = MID_POSE
         self._accepted = {}
         self._preset = ""
@@ -49,8 +51,18 @@ class SessionLifecycleMixin:
             )
         old = self._call(self._call_firmware(self._backend.read_homing))["homing"]
 
+        if serial != self._models_serial:
+            self._forget_servo_models()
+
         # Written first: from the next call on, this is the only copy of these values.
-        self._store.write_journal({"serial": serial, "old": old, "accepted": {}})
+        self._store.write_journal(
+            {
+                "serial": serial,
+                "old": old,
+                "accepted": {},
+                "servo_models": self._servo_models,
+            }
+        )
         try:
             reply = self._backend.set_half_turn(serial)
         except FirmwareUnreachable as e:

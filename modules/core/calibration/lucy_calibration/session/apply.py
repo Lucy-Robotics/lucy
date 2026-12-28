@@ -78,11 +78,11 @@ class SessionApplyMixin:
             )
         )
 
-    def _default_preset_name(self) -> str:
-        return f"{self._prefix}_{self._serial}"
+    def _default_preset_name(self, serial: str) -> str:
+        return f"{self._prefix}_{serial}"
 
     def _write_preset(self, calibration: dict, argument: str) -> None:
-        name = argument.strip() or self._default_preset_name()
+        name = argument.strip() or self._default_preset_name(self._serial)
         if not PRESET_NAME.fullmatch(name) or name == TEMPLATE_PRESET:
             raise SessionError("bad_preset_name", f"Not a usable preset name: {name}")
 

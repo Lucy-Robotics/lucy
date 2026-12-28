@@ -25,6 +25,7 @@ class SessionIdleCommandsMixin:
             raise SessionError(
                 "not_calibrated", "The stock preset is not calibrated for any arm."
             )
+        self._need_the_models_of(name)
         self._store.bind_adapter(serial, name)
         self._message = f"{name} is now this arm's preset."
 
@@ -56,11 +57,11 @@ class SessionIdleCommandsMixin:
             }
         self._serial = serial
         try:
-            self._load_servo_models()
+            self._load_servo_models(serial)
             self._write_preset(calibration, argument)
         finally:
             self._serial = ""
-            self._forget_servo_models()
+        self._forget_servo_models()
         self._store.clear_journal()
         self._phase = IDLE
         self._message = "Calibration read from the arm."

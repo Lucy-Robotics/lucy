@@ -21,6 +21,7 @@ import { CalibrationRobotPreview } from './CalibrationRobotPreview.tsx';
 import { EnterKeyHint } from './EnterKeyHint.tsx';
 import { JointRangeBar } from './JointRangeBar.tsx';
 import { ReviewTable } from './ReviewTable.tsx';
+import { ServoModelRow } from './ServoModelRow.tsx';
 import type { useCalibrationSession } from './useCalibrationSession.ts';
 import { useKeyboardAccept } from './useKeyboardAccept.ts';
 import { WizardFooter } from './WizardFooter.tsx';
@@ -204,6 +205,7 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
                                     busy={busy}
                                     onAssign={send}
                                 />
+                                {!leader && <ServoModelRow status={status} busy={busy} send={send} />}
                                 <Title level={4}>Calibrate this arm</Title>
                                 <Paragraph>
                                     {leader

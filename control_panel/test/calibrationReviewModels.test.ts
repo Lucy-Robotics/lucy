@@ -6,7 +6,8 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import React from 'react';
-import { act, render } from './react-harness.ts';
+import { chooseOption } from './chooseOption.ts';
+import { render } from './react-harness.ts';
 import { ReviewTable } from '../src/features/hardwareConfiguration/calibration/ReviewTable.tsx';
 
 const AT_12V = 'sts3215/12v_345';
@@ -38,37 +39,24 @@ async function renderReview(overrides: Partial<typeof status> = {}, busy = false
     return { view, sent };
 }
 
-async function choose(container: Element, label: string, option: string) {
-    const select = container.querySelector(`input[aria-label="${label}"]`)?.closest('.ant-select');
-    assert.ok(select, `${label} is shown`);
-    await act(async () => {
-        select.querySelector('.ant-select-selector')?.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true }));
-    });
-    const item = [...document.querySelectorAll('.ant-select-item-option')].find((o) => o.textContent === option);
-    assert.ok(item, `${option} is offered`);
-    await act(async () => {
-        item.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    });
-}
-
 test('the model of one joint is sent for its actuator', async () => {
     const { view, sent } = await renderReview();
     assert.match(view.container.textContent ?? '', /1900.*3300/);
-    await choose(view.container, 'Servo model of pitch', AT_7V4);
+    await chooseOption(view.container, 'Servo model of pitch', AT_7V4);
     assert.deepEqual(sent, [['fit_actuators', { pitch: AT_7V4 }]]);
     await view.unmount();
 });
 
 test('going back to the robot default sends its name', async () => {
     const { view, sent } = await renderReview();
-    await choose(view.container, 'Servo model of jaw', `${AT_12V} (robot default)`);
+    await chooseOption(view.container, 'Servo model of jaw', `${AT_12V} (robot default)`);
     assert.deepEqual(sent, [['fit_actuators', { jaw: AT_12V }]]);
     await view.unmount();
 });
 
 test('one choice sets the model of every joint', async () => {
     const { view, sent } = await renderReview();
-    await choose(view.container, 'Servo model of every actuator', AT_7V4);
+    await chooseOption(view.container, 'Servo model of every actuator', AT_7V4);
     assert.deepEqual(sent, [['fit_actuators', { pitch: AT_7V4, jaw: AT_7V4 }]]);
     await view.unmount();
 });
