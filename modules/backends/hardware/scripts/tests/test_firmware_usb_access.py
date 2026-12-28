@@ -133,11 +133,13 @@ def test_devices_are_blocked_only_when_none_can_be_opened(monkeypatch, writable,
     assert usb.blocked_nodes() == [Path(name) for name in blocked]
 
 
-def test_a_board_that_opens_does_not_hide_a_blocked_arm(monkeypatch):
-    plugged = [(Path("pico"), "2e8a", "0003", "Pico"), (Path("arm"), "1a86", "55d3", "Feetech")]
-    monkeypatch.setattr(usb, "matching_tty_nodes", lambda: plugged)
-    monkeypatch.setattr(usb.os, "access", lambda node, _: str(node) == "pico")
-    assert usb.blocked_nodes() == [Path("arm")]
+@pytest.mark.parametrize("plugged, opens, blocked", [
+    (("pico", "arm"), "pico", ["arm"]), (("pico", "arm"), "arm", []), (("pico",), None, ["pico"])])
+def test_a_plugged_arm_decides_whatever_the_other_boards_allow(monkeypatch, plugged, opens, blocked):
+    boards = {"pico": (Path("pico"), "2e8a", "0003", "Pico"), "arm": (Path("arm"), "1a86", "55d3", "Feetech")}
+    monkeypatch.setattr(usb, "matching_tty_nodes", lambda: [boards[name] for name in plugged])
+    monkeypatch.setattr(usb.os, "access", lambda node, _: str(node) == opens)
+    assert usb.blocked_nodes() == [Path(name) for name in blocked]
 
 
 def test_nothing_plugged_is_not_blocked(monkeypatch):

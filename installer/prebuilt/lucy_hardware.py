@@ -65,7 +65,10 @@ def main() -> int:
         if daemon.poll() is not None or (RUNNING.is_file() and subprocess.run(START).returncode == 0):
             return daemon.wait()
         time.sleep(0.5)
-    subprocess.run(["lucyctl", "shutdown"])
+    if RUNNING.is_file():
+        subprocess.run(["lucyctl", "shutdown"])
+    else:
+        daemon.terminate()
     daemon.wait()
     return 1
 

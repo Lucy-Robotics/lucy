@@ -191,6 +191,41 @@ def test_the_arm_runs_under_its_own_lucyd_that_outlives_a_closed_terminal(tmp_pa
     assert daemons[0].has_its_own_session
 
 
+@pytest.mark.parametrize("wrote_its_address, stops", [(True, [["lucyctl", "shutdown"]]), (False, ["terminate"])])
+def test_an_arm_that_cannot_start_stops_only_its_own_lucyd(tmp_path, monkeypatch, wrote_its_address, stops):
+    monkeypatch.setenv("LUCY_ROOT", str(tmp_path))
+    monkeypatch.setenv("LUCY_WORKSPACE", str(tmp_path))
+    monkeypatch.delitem(sys.modules, "lucy_hardware", raising=False)
+    import lucy_hardware
+
+    commands = []
+
+    class Daemon:
+        def __init__(self, *_, **__):
+            if wrote_its_address:
+                lucy_hardware.RUNNING.parent.mkdir(parents=True)
+                lucy_hardware.RUNNING.touch()
+
+        poll = wait = lambda self: None
+
+        def terminate(self):
+            commands.append("terminate")
+
+    def run(command, **_):
+        commands.append(command)
+        return subprocess.CompletedProcess(command, 1)
+
+    monkeypatch.setattr(sys, "argv", ["lucy_hardware"])
+    monkeypatch.setattr(lucy_hardware, "usb_is_blocked", lambda: False)
+    monkeypatch.setattr(lucy_hardware, "panel_port_is_taken", lambda: False)
+    monkeypatch.setattr(lucy_hardware.signal, "signal", lambda *_: None)
+    monkeypatch.setattr(lucy_hardware.subprocess, "Popen", Daemon)
+    monkeypatch.setattr(lucy_hardware.subprocess, "run", run)
+    monkeypatch.setattr(lucy_hardware.time, "sleep", lambda _: None)
+    assert lucy_hardware.main() == 1
+    assert [command for command in commands if command != lucy_hardware.START] == stops
+
+
 @pytest.mark.parametrize("lucyd_answers", [True, False])
 def test_a_second_start_never_reaches_the_arm_of_the_first(tmp_path, monkeypatch, capsys, lucyd_answers):
     monkeypatch.setenv("LUCY_ROOT", str(tmp_path))

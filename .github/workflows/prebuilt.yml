@@ -67,15 +67,15 @@ jobs:
           pattern: prebuilt-*
           merge-multiple: true
           path: build/prebuilt
-      # Installed copies point to these packages, so a second run must not replace them.
+      # Installed copies point to these packages, so a second run changes nothing.
       - id: archive
         run: |
-          published=$(gh release view "$TAG" --json assets --jq 'any(.assets[]; .name == "lucy-prebuilt.tar.gz")')
+          published=$(gh release view "$TAG" --json assets --jq 'any(.assets[]; .name == "lucy-prebuilt.tar.gz" and .state == "uploaded")')
           echo "published=$published" >> "$GITHUB_OUTPUT"
       # Pixi reads the packages at their address while it locks, so they go first.
       - if: steps.archive.outputs.published == 'false'
         run: |
           gh release upload "$TAG" build/prebuilt/*/lucy-*.conda --clobber
           pixi run --locked prebuilt-workspace "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG"
-          gh release upload "$TAG" build/prebuilt/lucy-prebuilt.tar.gz
-      - run: gh release edit "$TAG" --latest
+          gh release upload "$TAG" build/prebuilt/lucy-prebuilt.tar.gz --clobber
+          gh release edit "$TAG" --latest

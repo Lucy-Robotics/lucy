@@ -33,9 +33,10 @@ from firmware_log import get_logger
 log = get_logger()
 
 # Must match firmwares/host board.rs and firmwares/mcu_bridge / rp2040 / arduino_mega USB IDs.
+ARM_USB_ID = ("1a86", "55d3")
 LUCY_USB_IDS: tuple[tuple[str, str, str], ...] = (
     ("2e8a", "0003", "Raspberry Pi Pico CDC"),
-    ("1a86", "55d3", "Feetech USB Single Serial"),
+    (*ARM_USB_ID, "Feetech USB Single Serial"),
     ("2341", "0042", "Arduino Mega 2560"),
 )
 
@@ -112,13 +113,11 @@ def matching_tty_nodes() -> list[tuple[Path, str, str, str]]:
 
 
 def blocked_nodes() -> list[Path]:
-    """The plugged Lucy devices of each kind, when Linux lets this user open none of that kind."""
-    kinds: dict[tuple[str, str], list[Path]] = {}
-    for node, vid, pid, _ in matching_tty_nodes():
-        kinds.setdefault((vid, pid), []).append(node)
-    return [
-        node for nodes in kinds.values() if not any(os.access(n, os.R_OK | os.W_OK) for n in nodes) for node in nodes
-    ]
+    """The USB adapters of a plugged arm, or else the other Lucy boards, when Linux lets this user open none."""
+    plugged = matching_tty_nodes()
+    arms = [node for node, vid, pid, _ in plugged if (vid, pid) == ARM_USB_ID]
+    nodes = arms or [node for node, *_ in plugged]
+    return [] if any(os.access(node, os.R_OK | os.W_OK) for node in nodes) else nodes
 
 
 def udev_rules_installed() -> bool:

@@ -37,7 +37,7 @@ Lucy is built on ROS 2 Jazzy, installed with [Pixi](https://pixi.prefix.dev/) an
 curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer/install.sh | sh
 ```
 
-Then start Lucy with the command it prints: `lucy`, in a new terminal. It takes 1.1 to 1.4 GB, in the `lucy` folder. To add modules or change the code, install [from source](#from-source).
+Then start Lucy with the command it prints, usually `lucy` in a new terminal. It takes 1.1 to 1.4 GB, in the `lucy` folder. To add modules or change the code, install [from source](#from-source).
 
 <details>
 <summary>NixOS</summary>
