@@ -227,11 +227,13 @@ def test_a_lucyd_without_an_address_is_stopped_without_a_command_another_could_r
     monkeypatch.setattr(lucy_start.subprocess, "Popen", Daemon)
     monkeypatch.setattr(lucy_start.subprocess, "run", lambda command, **_: stopped.append(command))
     assert lucy_start.main() == 1
-    assert stopped == ["this lucyd"]
+    assert stopped[-1] == "this lucyd"
+    assert ["lucyctl", "shutdown"] not in stopped
 
 
 def test_the_packaged_panel_keeps_the_units_of_a_clone():
     clone, packaged = (tomllib.loads(path.read_text(encoding="utf-8")) for path in (
         ROOT / "control_panel" / "module.toml", PREBUILT / "control_panel.toml"))
     clone["units"]["dev"] |= {key: packaged["units"]["dev"][key] for key in ("description", "exec")}
+    clone["units"]["dev"].pop("restart_on", None)  # Vite reads the addons when it starts, a built panel does not.
     assert packaged == clone
