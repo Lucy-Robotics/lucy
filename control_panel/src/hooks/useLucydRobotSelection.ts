@@ -8,7 +8,7 @@ import catalog from 'virtual:lucy-catalog';
 import { useRobotInstancesContext } from '../contexts/RobotInstancesContext.tsx';
 import { printedByFailed } from '../Services/lucyd/failure.ts';
 import { instanceStack } from '../Services/lucyd/instances.ts';
-import { allStopped, launchRobots, launchSections, liveUnitsOf, planStart, shortName } from '../Services/lucyd/launch.ts';
+import { allStopped, launchRobots, launchSections, liveUnitsOf, planStart, shortName, stillStopping } from '../Services/lucyd/launch.ts';
 import type { StartPlan } from '../Services/lucyd/launch.ts';
 import type { Reply, UnitSummary } from '../Services/lucyd/types.ts';
 import { HARDWARE_BACKEND } from '../Utils/backendSwitchMenu.ts';
@@ -30,6 +30,8 @@ interface Launch {
     robot: string;
     switches: 'robot' | 'backend';
     phase: 'stopping' | 'starting' | 'started';
+    /** The units that must be down before the start, known once lucyd accepted the stops. */
+    waitsFor?: string[];
     /** Units lucyd reported failed since this start, the cause first. Others may still be failed from an earlier one. */
     failed: string[];
     /** The instance lucyd started, known once it answered. */
@@ -134,12 +136,16 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
             return;
         }
         updateLaunch(next);
-        const stops = plan.stops.map((unit) => client.request({ cmd: 'stop', unit }));
-        whenDone(plan, Promise.all(stops), () => undefined);
+        // lucyd answers a stop before it tells which units follow: only a new list has them all.
+        const stops = Promise.all(plan.stops.map((unit) => client.request({ cmd: 'stop', unit })));
+        whenDone(plan, stops.then(() => client.request({ cmd: 'list' })), (current, reply: Reply) => {
+            const followers = reply.kind === 'modules' ? stillStopping(reply.modules, plan.stops) : [];
+            updateLaunch({ ...current, waitsFor: [...plan.stops, ...followers] });
+        });
     }, [client, section, modules, instances, start, updateLaunch, whenDone]);
 
     useEffect(() => {
-        if (launch?.phase === 'stopping' && !launch.error && allStopped(modules, launch.plan.stops)) start(launch);
+        if (launch?.phase === 'stopping' && !launch.error && launch.waitsFor && allStopped(modules, launch.waitsFor)) start(launch);
     }, [launch, modules, start]);
 
     const instance = launch?.instance ?? launch?.robot ?? running?.instance ?? selected ?? '';
@@ -172,6 +178,10 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
     const failed = useMemo(() => (launch?.failed ?? []).filter((unit) => stack.failed.includes(unit)), [stack, launch]);
     const didStartFail = launch?.phase === 'started' && running === null && failed.length > 0;
     const failure = launch?.error ?? (didStartFail ? failed.join(', ') : null);
+    // A robot always runs: the simulated one takes over from a real one that did not start.
+    const fallback = launch && shortName(launch.backend) === HARDWARE_BACKEND
+        ? backends.find((entry) => shortName(entry) !== HARDWARE_BACKEND)
+        : undefined;
     useEffect(() => {
         if (!client || !launch || failure === null) return;
         let isCurrent = true;
@@ -191,28 +201,29 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
         select(undefined);
     }, [updateLaunch, select]);
 
-    // A robot always runs: the simulated one takes over from a real one that did not start.
     useEffect(() => {
         if (!launch || failedStart?.plan !== launch.plan) return;
         dismissSwitch();
-        const simulated = backends.find((entry) => shortName(entry) !== HARDWARE_BACKEND);
-        if (simulated && shortName(launch.backend) === HARDWARE_BACKEND) switchTo(simulated, launch.robot, 'backend');
-    }, [launch, failedStart, backends, dismissSwitch, switchTo]);
+        if (fallback) switchTo(fallback, launch.robot, 'backend');
+    }, [launch, failedStart, fallback, dismissSwitch, switchTo]);
 
     const noRobot = launch === null && running === null && !isConnected;
 
     const stackStatus = useMemo<StackStatus>(() => {
         const choices = { backend: backend ? shortName(backend) : '', backends: backends.map(shortName) };
         const notReady = { ready: false, label: '', ...choices };
-        if (launch && launch.phase !== 'started' && failure === null) {
+        if (launch && failure !== null && !fallback) {
+            return { ...notReady, robot: launch.robot, status: 'crashed', label: failure };
+        }
+        if (launch && launch.phase !== 'started') {
             return { ...notReady, robot: launch.robot, status: 'loading' };
         }
         if (!launch && !running) {
             return { ...notReady, robot: activeRobot, status: isConnected ? 'running' : 'stopped', ready: isConnected };
         }
         if (!launch && running?.isStopping) return { ...notReady, robot: activeRobot, status: 'stopping' };
-        return { ...lucydStackStatus(launch?.robot ?? activeRobot, stack, failure), ...choices };
-    }, [backend, backends, launch, failure, running, activeRobot, isConnected, stack]);
+        return { ...lucydStackStatus(launch?.robot ?? activeRobot, stack), ...choices };
+    }, [backend, backends, launch, failure, fallback, running, activeRobot, isConnected, stack]);
 
     const robots = useMemo<RobotList>(
         () => ({ active: running?.robot ?? '', available, supported: supportedRobots, names: moduleNames(modules) }),

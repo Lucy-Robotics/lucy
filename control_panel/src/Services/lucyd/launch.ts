@@ -175,6 +175,15 @@ export function stopOrder(modules: ModuleInfo[]): string[] {
     ].map(({ name }) => name);
 }
 
+/** What lucyd is still stopping of the instances of `stops`: a target goes down before the units it started. */
+export function stillStopping(modules: ModuleInfo[], stops: string[]): string[] {
+    const instanceOf = (name: string) => name.split('@')[1];
+    const instances = new Set(stops.map(instanceOf));
+    return allUnits(modules)
+        .filter(({ name, state, job }) => (job === 'stop' || state === 'deactivating') && instances.has(instanceOf(name)))
+        .map(({ name }) => name);
+}
+
 /** Every unit in `names` is down (inactive or failed, no job left): the held start can go. */
 export function allStopped(modules: ModuleInfo[], names: Iterable<string>): boolean {
     const units = allUnits(modules);

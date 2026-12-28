@@ -154,6 +154,20 @@ test('switching backend keeps the robot', async () => {
     await close();
 });
 
+for (const [name, state] of [['running', 'active'], ['failed', 'failed']] as const) {
+    test(`leaving a ${name} robot waits for every unit it started, so the next one reads its own description`, async () => {
+        const { lucyd, pick, close } = await renderRunningInMoov();
+        await lucyd.setUnit('core.rsp@inmoov_urdf', 'active');
+        await lucyd.setUnit('lucy.emulator@inmoov_urdf', state);
+        await pick('Backend', 'Simulation');
+        await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
+        assert.deepEqual(lucyd.commands(), ['stop lucy.emulator@inmoov_urdf']);
+        await lucyd.setUnit('core.rsp@inmoov_urdf', 'inactive');
+        assert.ok(await waitFor(() => lucyd.commands().at(-1) === 'start lucy.simulation@inmoov_urdf'));
+        await close();
+    });
+}
+
 test('the menus are locked while another client controls the robot', async () => {
     const { ros, button, close } = await renderRunningInMoov();
     await ros.receive('/lucy/active_client', 'another-panel');
@@ -335,10 +349,13 @@ test('a real robot that does not start gives way to the simulated one, with its 
     await lucyd.setUnit('lucy.hardware@inmoov_urdf', 'failed');
     assert.ok(await waitFor(() => lucyd.commands().at(-1) === 'start lucy.emulator@inmoov_urdf'));
     assert.equal(lucyd.commands().at(-2), 'stop lucy.hardware@inmoov_urdf', 'nothing of the real robot is left running');
+    assert.equal(document.querySelectorAll('[role="alert"]').length, 1, 'one notice says it');
 
     await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'active');
+    await ros.setConnection('disconnected');
     await ros.setConnection('connected');
-    assert.ok(await waitFor(() => button('Backend')?.textContent === 'Emulator'));
+    await describeRobot(ROBOT_URDF);
+    assert.ok(await waitFor(() => button('Backend')?.textContent === 'Emulator' && !button('Backend')!.disabled));
     assert.match(text(), /USB blockedlucy allow-usb/);
     assert.doesNotMatch(text(), /lucyd: |Older/);
 
