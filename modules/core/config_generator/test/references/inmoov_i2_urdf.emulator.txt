@@ -1,0 +1,264 @@
+== robot.urdf
+robot name=r6bot
+ros2_control name=LucyHardwareLeftArm type=system
+  hardware
+    plugin lucy_emulator_control/EmulatorSystem
+  joint left_shoulder_z_joint params[virtual_pin=0, servo_type=180, offset=0.87267, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.87267] command[torque_enable, position{min=-0.872665, max=0.610865}] state[position, temperature, effort, current, load]
+  joint left_shoulder_x_joint params[virtual_pin=1, servo_type=180, offset=0.34907, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.34907] command[torque_enable, position{min=-0.349066, max=2.356194}] state[position, temperature, effort, current, load]
+  joint left_elbow_x_joint params[virtual_pin=2, servo_type=180, offset=0.0, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.0] command[torque_enable, position{min=0.0, max=1.2}] state[position, temperature, effort, current, load]
+  joint left_wrist_z_joint params[virtual_pin=3, servo_type=180, offset=1.5708, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=1.5708] command[torque_enable, position{min=-1.570796, max=1.570796}] state[position, temperature, effort, current, load]
+  joint i02_leftHand_ThumbMid_joint params[virtual_pin=4, servo_type=180, offset=0.0, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.0] command[torque_enable, position{min=0.0, max=1.174}] state[position, temperature, effort, current, load]
+  joint i02_leftHand_indexPhal_joint params[virtual_pin=5, servo_type=180, offset=0.0, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.0] command[torque_enable, position{min=0.0, max=1.302}] state[position, temperature, effort, current, load]
+  joint i02_leftHand_majeurePhal_joint params[virtual_pin=6, servo_type=180, offset=0.0, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.0] command[torque_enable, position{min=0.0, max=1.26}] state[position, temperature, effort, current, load]
+  joint i02_leftHand_ringFingerPhal_joint params[virtual_pin=7, servo_type=180, offset=0.0, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.0] command[torque_enable, position{min=0.0, max=1.373}] state[position, temperature, effort, current, load]
+  joint i02_leftHand_pinkyPhal_joint params[virtual_pin=8, servo_type=180, offset=0.0, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.0] command[torque_enable, position{min=0.0, max=1.358}] state[position, temperature, effort, current, load]
+ros2_control name=LucyHardwareRightArm type=system
+  hardware
+    plugin lucy_emulator_control/EmulatorSystem
+  joint right_shoulder_z_joint params[virtual_pin=0, servo_type=180, offset=0.83776, direction=-1, scale=1, limit_min=0, limit_max=3.14159, default=0.83776] command[torque_enable, position{min=-0.610865, max=0.837758}] state[position, temperature, effort, current, load]
+  joint right_shoulder_x_joint params[virtual_pin=1, servo_type=180, offset=0.5236, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.5236] command[torque_enable, position{min=-0.523599, max=2.356194}] state[position, temperature, effort, current, load]
+  joint right_elbow_x_joint params[virtual_pin=2, servo_type=180, offset=0.0, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.0] command[torque_enable, position{min=0.0, max=1.2}] state[position, temperature, effort, current, load]
+  joint right_wrist_z_joint params[virtual_pin=3, servo_type=180, offset=1.5708, direction=-1, scale=1, limit_min=0, limit_max=3.14159, default=1.5708] command[torque_enable, position{min=-1.570796, max=1.570796}] state[position, temperature, effort, current, load]
+  joint i02_rightHand_ThumbMid_joint params[virtual_pin=4, servo_type=180, offset=0.0, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.0] command[torque_enable, position{min=0.0, max=1.149}] state[position, temperature, effort, current, load]
+  joint i02_rightHand_indexPhal_joint params[virtual_pin=5, servo_type=180, offset=0.0, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.0] command[torque_enable, position{min=0.0, max=1.268}] state[position, temperature, effort, current, load]
+  joint i02_rightHand_majeurePhal_joint params[virtual_pin=6, servo_type=180, offset=0.0, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.0] command[torque_enable, position{min=0.0, max=1.298}] state[position, temperature, effort, current, load]
+  joint i02_rightHand_ringFingerPhal_joint params[virtual_pin=7, servo_type=180, offset=0.0, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.0] command[torque_enable, position{min=0.0, max=1.316}] state[position, temperature, effort, current, load]
+  joint i02_rightHand_pinkyPhal_joint params[virtual_pin=8, servo_type=180, offset=0.0, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.0] command[torque_enable, position{min=0.0, max=1.298}] state[position, temperature, effort, current, load]
+ros2_control name=LucyHardwareTorsoHead type=system
+  hardware
+    plugin lucy_emulator_control/EmulatorSystem
+  joint left_shoulder_y_joint params[virtual_pin=0, servo_type=180, offset=0.0, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.0] command[torque_enable, position{min=0.0, max=1.134464}] state[position, temperature, effort, current, load]
+  joint right_shoulder_y_joint params[virtual_pin=1, servo_type=180, offset=0.0, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.0] command[torque_enable, position{min=0.0, max=1.22173}] state[position, temperature, effort, current, load]
+  joint torso_z_joint params[virtual_pin=2, servo_type=180, offset=0.5236, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.5236] command[torque_enable, position{min=-0.523599, max=0.523599}] state[position, temperature, effort, current, load]
+  joint torso_y_joint params[virtual_pin=3, servo_type=180, offset=0.2618, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.2618] command[torque_enable, position{min=-0.261799, max=0.261799}] state[position, temperature, effort, current, load]
+  joint i01_head_rothead_joint params[virtual_pin=4, servo_type=180, offset=1.0472, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=1.0472] command[torque_enable, position{min=-1.047198, max=0.872665}] state[position, temperature, effort, current, load]
+  joint neck_joint params[virtual_pin=5, servo_type=180, offset=0.34907, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.34907] command[torque_enable, position{min=-0.349066, max=0.349066}] state[position, temperature, effort, current, load]
+  joint i01_head_neck_001_joint params[virtual_pin=6, servo_type=180, offset=0.34907, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.34907] command[torque_enable, position{min=-0.349066, max=0.349066}] state[position, temperature, effort, current, load]
+  joint i02_head_jaw_joint params[virtual_pin=7, servo_type=180, offset=0.0, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.0] command[torque_enable, position{min=0.0, max=0.17453}] state[position, temperature, effort, current, load]
+  joint i02_head_right_eye_vertical_joint params[virtual_pin=8, servo_type=180, offset=0.2618, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.2618] command[torque_enable, position{min=-0.261799, max=0.261799}] state[position, temperature, effort, current, load]
+  joint i02_head_right_eye_horizontal_joint params[virtual_pin=9, servo_type=180, offset=0.17453, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.17453] command[torque_enable, position{min=-0.174533, max=0.174533}] state[position, temperature, effort, current, load]
+  joint i02_head_left_eye_vertical_joint params[virtual_pin=10, servo_type=180, offset=0.34907, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.34907] command[torque_enable, position{min=-0.349066, max=0.174533}] state[position, temperature, effort, current, load]
+  joint i02_head_left_eye_horizontal_joint params[virtual_pin=11, servo_type=180, offset=0.17453, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.17453] command[torque_enable, position{min=-0.174533, max=0.174533}] state[position, temperature, effort, current, load]
+  joint i02_head_right_bottom_eyelid_joint params[virtual_pin=12, servo_type=180, offset=0.2618, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.2618] command[torque_enable, position{min=-0.261799, max=0.174533}] state[position, temperature, effort, current, load]
+  joint i02_head_right_top_eyelid_joint params[virtual_pin=13, servo_type=180, offset=0.34907, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.34907] command[torque_enable, position{min=-0.349066, max=0.261799}] state[position, temperature, effort, current, load]
+  joint i02_head_right_cheek_joint params[virtual_pin=14, servo_type=180, offset=0.33161, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.33161] command[torque_enable, position{min=-0.331613, max=0.314159}] state[position, temperature, effort, current, load]
+  joint i02_head_left_cheek_joint params[virtual_pin=15, servo_type=180, offset=0.43633, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.43633] command[torque_enable, position{min=-0.436332, max=0.261799}] state[position, temperature, effort, current, load]
+  joint i02_head_upper_lip_joint params[virtual_pin=16, servo_type=180, offset=0.0, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.0] command[torque_enable, position{min=0.0, max=0.1}] state[position, temperature, effort, current, load]
+  joint i02_head_left_top_eyelid_joint params[virtual_pin=17, servo_type=180, offset=0.2618, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.2618] command[torque_enable, position{min=-0.261799, max=0.174533}] state[position, temperature, effort, current, load]
+  joint i02_head_left_bottom_eyelid_joint params[virtual_pin=18, servo_type=180, offset=0.17453, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.17453] command[torque_enable, position{min=-0.174533, max=0.174533}] state[position, temperature, effort, current, load]
+  joint i02_head_left_eyebrow_joint params[virtual_pin=19, servo_type=180, offset=0.5236, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.5236] command[torque_enable, position{min=-0.523599, max=0.349066}] state[position, temperature, effort, current, load]
+  joint i02_head_right_eyebrow_joint params[virtual_pin=20, servo_type=180, offset=0.17453, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.17453] command[torque_enable, position{min=-0.174533, max=0.436332}] state[position, temperature, effort, current, load]
+  joint i02_head_right_forehead_joint params[virtual_pin=21, servo_type=180, offset=0.0, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.0] command[torque_enable, position{min=0.0, max=0.349066}] state[position, temperature, effort, current, load]
+  joint i02_head_left_forehead_joint params[virtual_pin=22, servo_type=180, offset=0.0, direction=1, scale=1, limit_min=0, limit_max=3.14159, default=0.0] command[torque_enable, position{min=0.0, max=0.349066}] state[position, temperature, effort, current, load]
+movable joints
+  i01_head_neck_001_joint revolute limit[effort=10 lower=-0.349066 upper=0.349066 velocity=1]
+  i01_head_rothead_joint revolute limit[effort=10 lower=-1.047198 upper=0.872665 velocity=1]
+  i02_head_jaw_joint revolute limit[effort=100 lower=0 upper=0.17453 velocity=0.7854]
+  i02_head_left_bottom_eyelid_joint revolute limit[effort=50 lower=-0.174533 upper=0.174533 velocity=1]
+  i02_head_left_cheek_joint revolute limit[effort=50 lower=-0.436332 upper=0.261799 velocity=1]
+  i02_head_left_eye_horizontal_joint revolute limit[effort=100 lower=-0.174533 upper=0.174533 velocity=0.7854]
+  i02_head_left_eye_vertical_joint revolute limit[effort=100 lower=-0.349066 upper=0.174533 velocity=0.7854]
+  i02_head_left_eyebrow_joint revolute limit[effort=50 lower=-0.523599 upper=0.349066 velocity=1]
+  i02_head_left_forehead_joint revolute limit[effort=50 lower=0 upper=0.349066 velocity=1]
+  i02_head_left_top_eyelid_joint revolute limit[effort=50 lower=-0.261799 upper=0.174533 velocity=1]
+  i02_head_right_bottom_eyelid_joint revolute limit[effort=50 lower=-0.261799 upper=0.174533 velocity=1]
+  i02_head_right_cheek_joint revolute limit[effort=50 lower=-0.331613 upper=0.314159 velocity=1]
+  i02_head_right_eye_horizontal_joint revolute limit[effort=100 lower=-0.174533 upper=0.174533 velocity=0.7854]
+  i02_head_right_eye_vertical_joint revolute limit[effort=100 lower=-0.261799 upper=0.261799 velocity=0.7854]
+  i02_head_right_eyebrow_joint revolute limit[effort=50 lower=-0.174533 upper=0.436332 velocity=1]
+  i02_head_right_forehead_joint revolute limit[effort=50 lower=0 upper=0.349066 velocity=1]
+  i02_head_right_top_eyelid_joint revolute limit[effort=50 lower=-0.349066 upper=0.261799 velocity=1]
+  i02_head_upper_lip_joint revolute limit[effort=50 lower=0 upper=0.1 velocity=1]
+  i02_leftHand_ThumbMid_joint revolute limit[effort=100 lower=0 upper=1.174 velocity=0.7854]
+  i02_leftHand_ThumbTip_joint revolute limit[effort=100 lower=0 upper=1.174 velocity=0.7854] mimic[joint=i02_leftHand_ThumbMid_joint multiplier=0.6]
+  i02_leftHand_indexMid_joint revolute limit[effort=100 lower=0 upper=1.302 velocity=0.7854] mimic[joint=i02_leftHand_indexPhal_joint multiplier=0.8]
+  i02_leftHand_indexPhal_joint revolute limit[effort=100 lower=0 upper=1.302 velocity=0.7854]
+  i02_leftHand_indexTip_joint revolute limit[effort=100 lower=0 upper=1.302 velocity=0.7854] mimic[joint=i02_leftHand_indexPhal_joint multiplier=0.6]
+  i02_leftHand_majeureMid_joint revolute limit[effort=100 lower=0 upper=1.26 velocity=0.7854] mimic[joint=i02_leftHand_majeurePhal_joint multiplier=0.8]
+  i02_leftHand_majeurePhal_joint revolute limit[effort=100 lower=0 upper=1.26 velocity=0.7854]
+  i02_leftHand_majeureTip_joint revolute limit[effort=100 lower=0 upper=1.26 velocity=0.7854] mimic[joint=i02_leftHand_majeurePhal_joint multiplier=0.6]
+  i02_leftHand_pinkyMid_joint revolute limit[effort=100 lower=0 upper=1.358 velocity=0.7854] mimic[joint=i02_leftHand_pinkyPhal_joint multiplier=0.8]
+  i02_leftHand_pinkyPhal_joint revolute limit[effort=100 lower=0 upper=1.358 velocity=0.7854]
+  i02_leftHand_pinkyTip_joint revolute limit[effort=100 lower=0 upper=1.358 velocity=0.7854] mimic[joint=i02_leftHand_pinkyPhal_joint multiplier=0.6]
+  i02_leftHand_ringFingerMid_joint revolute limit[effort=100 lower=0 upper=1.373 velocity=0.7854] mimic[joint=i02_leftHand_ringFingerPhal_joint multiplier=0.8]
+  i02_leftHand_ringFingerPhal_joint revolute limit[effort=100 lower=0 upper=1.373 velocity=0.7854]
+  i02_leftHand_ringFingerTip_joint revolute limit[effort=100 lower=0 upper=1.373 velocity=0.7854] mimic[joint=i02_leftHand_ringFingerPhal_joint multiplier=0.6]
+  i02_rightHand_ThumbMid_joint revolute limit[effort=100 lower=0 upper=1.149 velocity=0.7854]
+  i02_rightHand_ThumbTip_joint revolute limit[effort=100 lower=0 upper=1.149 velocity=0.7854] mimic[joint=i02_rightHand_ThumbMid_joint multiplier=0.6]
+  i02_rightHand_indexMid_joint revolute limit[effort=100 lower=0 upper=1.268 velocity=0.7854] mimic[joint=i02_rightHand_indexPhal_joint multiplier=0.8]
+  i02_rightHand_indexPhal_joint revolute limit[effort=100 lower=0 upper=1.268 velocity=0.7854]
+  i02_rightHand_indexTip_joint revolute limit[effort=100 lower=0 upper=1.268 velocity=0.7854] mimic[joint=i02_rightHand_indexPhal_joint multiplier=0.6]
+  i02_rightHand_majeureMid_joint revolute limit[effort=100 lower=0 upper=1.298 velocity=0.7854] mimic[joint=i02_rightHand_majeurePhal_joint multiplier=0.8]
+  i02_rightHand_majeurePhal_joint revolute limit[effort=100 lower=0 upper=1.298 velocity=0.7854]
+  i02_rightHand_majeureTip_joint revolute limit[effort=100 lower=0 upper=1.298 velocity=0.7854] mimic[joint=i02_rightHand_majeurePhal_joint multiplier=0.6]
+  i02_rightHand_pinkyMid_joint revolute limit[effort=100 lower=0 upper=1.298 velocity=0.7854] mimic[joint=i02_rightHand_pinkyPhal_joint multiplier=0.8]
+  i02_rightHand_pinkyPhal_joint revolute limit[effort=100 lower=0 upper=1.298 velocity=0.7854]
+  i02_rightHand_pinkyTip_joint revolute limit[effort=100 lower=0 upper=1.298 velocity=0.7854] mimic[joint=i02_rightHand_pinkyPhal_joint multiplier=0.6]
+  i02_rightHand_ringFingerMid_joint revolute limit[effort=100 lower=0 upper=1.316 velocity=0.7854] mimic[joint=i02_rightHand_ringFingerPhal_joint multiplier=0.8]
+  i02_rightHand_ringFingerPhal_joint revolute limit[effort=100 lower=0 upper=1.316 velocity=0.7854]
+  i02_rightHand_ringFingerTip_joint revolute limit[effort=100 lower=0 upper=1.316 velocity=0.7854] mimic[joint=i02_rightHand_ringFingerPhal_joint multiplier=0.6]
+  left_elbow_x_joint revolute limit[effort=10 lower=0 upper=1.2 velocity=1]
+  left_shoulder_x_joint revolute limit[effort=10 lower=-0.349066 upper=2.356194 velocity=1]
+  left_shoulder_y_joint revolute limit[effort=10 lower=0 upper=1.134464 velocity=1]
+  left_shoulder_z_joint revolute limit[effort=10 lower=-0.872665 upper=0.610865 velocity=1]
+  left_wrist_z_joint revolute limit[effort=10 lower=-1.570796 upper=1.570796 velocity=1]
+  neck_joint revolute limit[effort=10 lower=-0.349066 upper=0.349066 velocity=1]
+  right_elbow_x_joint revolute limit[effort=10 lower=0 upper=1.2 velocity=1]
+  right_shoulder_x_joint revolute limit[effort=10 lower=-0.523599 upper=2.356194 velocity=1]
+  right_shoulder_y_joint revolute limit[effort=10 lower=0 upper=1.22173 velocity=1]
+  right_shoulder_z_joint revolute limit[effort=10 lower=-0.610865 upper=0.837758 velocity=1]
+  right_wrist_z_joint revolute limit[effort=10 lower=-1.570796 upper=1.570796 velocity=1]
+  torso_y_joint revolute limit[effort=10 lower=-0.261799 upper=0.261799 velocity=1]
+  torso_z_joint revolute limit[effort=10 lower=-0.523599 upper=0.523599 velocity=1]
+== controllers.yaml
+controller_manager:
+  ros__parameters:
+    update_rate: 100
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+    left_arm_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+    left_arm_torque_enable_controller:
+      type: forward_command_controller/ForwardCommandController
+    right_arm_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+    right_arm_torque_enable_controller:
+      type: forward_command_controller/ForwardCommandController
+    torso_head_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+    torso_head_torque_enable_controller:
+      type: forward_command_controller/ForwardCommandController
+joint_state_broadcaster:
+  ros__parameters:
+    extra_joints:
+    - NewHead_origin_joint
+    - base_node_joint
+    - i02_head_eyeAssembly_origin_joint
+    - oak_mount_joint
+    - oak_rgb_camera_optical_joint
+    - torso_bottom_joint
+left_arm_controller:
+  ros__parameters:
+    interpolate_from_desired_state: true
+    allow_nonzero_velocity_at_trajectory_end: false
+    joints:
+    - left_shoulder_z_joint
+    - left_shoulder_x_joint
+    - left_elbow_x_joint
+    - left_wrist_z_joint
+    - i02_leftHand_ThumbMid_joint
+    - i02_leftHand_indexPhal_joint
+    - i02_leftHand_majeurePhal_joint
+    - i02_leftHand_ringFingerPhal_joint
+    - i02_leftHand_pinkyPhal_joint
+    command_interfaces:
+    - position
+    state_interfaces:
+    - position
+left_arm_torque_enable_controller:
+  ros__parameters:
+    joints:
+    - left_shoulder_z_joint
+    - left_shoulder_x_joint
+    - left_elbow_x_joint
+    - left_wrist_z_joint
+    - i02_leftHand_ThumbMid_joint
+    - i02_leftHand_indexPhal_joint
+    - i02_leftHand_majeurePhal_joint
+    - i02_leftHand_ringFingerPhal_joint
+    - i02_leftHand_pinkyPhal_joint
+    interface_name: torque_enable
+right_arm_controller:
+  ros__parameters:
+    interpolate_from_desired_state: true
+    allow_nonzero_velocity_at_trajectory_end: false
+    joints:
+    - right_shoulder_z_joint
+    - right_shoulder_x_joint
+    - right_elbow_x_joint
+    - right_wrist_z_joint
+    - i02_rightHand_ThumbMid_joint
+    - i02_rightHand_indexPhal_joint
+    - i02_rightHand_majeurePhal_joint
+    - i02_rightHand_ringFingerPhal_joint
+    - i02_rightHand_pinkyPhal_joint
+    command_interfaces:
+    - position
+    state_interfaces:
+    - position
+right_arm_torque_enable_controller:
+  ros__parameters:
+    joints:
+    - right_shoulder_z_joint
+    - right_shoulder_x_joint
+    - right_elbow_x_joint
+    - right_wrist_z_joint
+    - i02_rightHand_ThumbMid_joint
+    - i02_rightHand_indexPhal_joint
+    - i02_rightHand_majeurePhal_joint
+    - i02_rightHand_ringFingerPhal_joint
+    - i02_rightHand_pinkyPhal_joint
+    interface_name: torque_enable
+torso_head_controller:
+  ros__parameters:
+    interpolate_from_desired_state: true
+    allow_nonzero_velocity_at_trajectory_end: false
+    joints:
+    - left_shoulder_y_joint
+    - right_shoulder_y_joint
+    - torso_z_joint
+    - torso_y_joint
+    - i01_head_rothead_joint
+    - neck_joint
+    - i01_head_neck_001_joint
+    - i02_head_jaw_joint
+    - i02_head_right_eye_vertical_joint
+    - i02_head_right_eye_horizontal_joint
+    - i02_head_left_eye_vertical_joint
+    - i02_head_left_eye_horizontal_joint
+    - i02_head_right_bottom_eyelid_joint
+    - i02_head_right_top_eyelid_joint
+    - i02_head_right_cheek_joint
+    - i02_head_left_cheek_joint
+    - i02_head_upper_lip_joint
+    - i02_head_left_top_eyelid_joint
+    - i02_head_left_bottom_eyelid_joint
+    - i02_head_left_eyebrow_joint
+    - i02_head_right_eyebrow_joint
+    - i02_head_right_forehead_joint
+    - i02_head_left_forehead_joint
+    command_interfaces:
+    - position
+    state_interfaces:
+    - position
+torso_head_torque_enable_controller:
+  ros__parameters:
+    joints:
+    - left_shoulder_y_joint
+    - right_shoulder_y_joint
+    - torso_z_joint
+    - torso_y_joint
+    - i01_head_rothead_joint
+    - neck_joint
+    - i01_head_neck_001_joint
+    - i02_head_jaw_joint
+    - i02_head_right_eye_vertical_joint
+    - i02_head_right_eye_horizontal_joint
+    - i02_head_left_eye_vertical_joint
+    - i02_head_left_eye_horizontal_joint
+    - i02_head_right_bottom_eyelid_joint
+    - i02_head_right_top_eyelid_joint
+    - i02_head_right_cheek_joint
+    - i02_head_left_cheek_joint
+    - i02_head_upper_lip_joint
+    - i02_head_left_top_eyelid_joint
+    - i02_head_left_bottom_eyelid_joint
+    - i02_head_left_eyebrow_joint
+    - i02_head_right_eyebrow_joint
+    - i02_head_right_forehead_joint
+    - i02_head_left_forehead_joint
+    interface_name: torque_enable
+== rsp.yaml
+robot_state_publisher:
+  ros__parameters:
+    use_sim_time: false
