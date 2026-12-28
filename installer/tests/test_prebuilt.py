@@ -202,9 +202,10 @@ def test_lucy_does_not_open_the_panel_of_another_program(installed, address, is_
     assert lucy.returncode == 1
 
 
-def test_a_lucyd_without_an_address_is_stopped_without_a_command_another_could_receive(tmp_path, monkeypatch):
+def test_a_lucyd_that_does_not_answer_is_stopped_directly_and_listens_only_on_this_machine(tmp_path, monkeypatch):
     for name in ("LUCY_WORKSPACE", "LUCY_ROOT", "LUCY_PANEL_DIR", "PIXI_PROJECT_ROOT"):
         monkeypatch.setenv(name, str(tmp_path))
+    monkeypatch.setenv("LUCYD_LISTEN", "0.0.0.0:7420")
     monkeypatch.setattr(sys, "argv", ["lucy_start"])
     for name in ("lucy_start", "running_lucy", "user_modules", "panel_build"):
         monkeypatch.delitem(sys.modules, name, raising=False)
@@ -213,8 +214,8 @@ def test_a_lucyd_without_an_address_is_stopped_without_a_command_another_could_r
     stopped = []
 
     class Daemon:
-        def __init__(self, *_, **__):
-            pass
+        def __init__(self, *_, env, **__):
+            assert env["LUCYD_LISTEN"] == "127.0.0.1:0"
 
         poll = wait = lambda self: None
 
@@ -229,6 +230,14 @@ def test_a_lucyd_without_an_address_is_stopped_without_a_command_another_could_r
     assert lucy_start.main() == 1
     assert stopped[-1] == "this lucyd"
     assert ["lucyctl", "shutdown"] not in stopped
+
+    def hang(command, timeout, **_):
+        raise subprocess.TimeoutExpired(command, timeout)
+
+    lucy_start.RUNNING.parent.mkdir(parents=True)
+    lucy_start.RUNNING.touch()
+    monkeypatch.setattr(lucy_start.subprocess, "run", hang)
+    assert not lucy_start.start_panel()
 
 
 def test_the_packaged_panel_keeps_the_units_of_a_clone():

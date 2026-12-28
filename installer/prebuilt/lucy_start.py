@@ -15,7 +15,7 @@ START_ROBOT = ["lucyctl", "start", "lucy.emulator@so_arm101_urdf"]
 PORT = int(os.environ.get("PORT_CONTROL_PANEL") or 4004)
 URL = f"http://localhost:{PORT}"
 TIMEOUT_S = 30
-# lucyd takes free ports and writes them down, so a clone can run its own beside this one.
+# lucyd takes free ports, on this machine only, and writes them down: a clone can run its own beside this one.
 FREE_PORTS = {"LUCYD_LISTEN": "127.0.0.1:0", "LUCYD_WS_LISTEN": "127.0.0.1:0"}
 
 
@@ -37,7 +37,10 @@ def port_is_taken() -> bool:
 
 
 def start_panel() -> bool:
-    return RUNNING.is_file() and subprocess.run(START_PANEL, capture_output=True).returncode == 0
+    try:
+        return RUNNING.is_file() and subprocess.run(START_PANEL, capture_output=True, timeout=TIMEOUT_S).returncode == 0
+    except subprocess.TimeoutExpired:
+        return False
 
 
 def wait_for(ready, daemon=None) -> bool:
@@ -67,7 +70,7 @@ def main() -> int:
     if os.name == "nt":
         # Windows would load an older Visual C++ runtime of the system before the one of Lucy.
         subprocess.run([sys.executable, Path(os.environ["LUCY_ROOT"], "windows_vc_runtime.py")])
-    daemon = subprocess.Popen(["lucyd", "run"], env={**FREE_PORTS, "LUCYD_LOG": "warn", **os.environ},
+    daemon = subprocess.Popen(["lucyd", "run"], env={"LUCYD_LOG": "warn", **os.environ, **FREE_PORTS},
                               start_new_session=True)
     # Windows sends Ctrl-C to lucyd too, and terminate() there would leave the robot's programs running.
     stop = (lambda *_: None) if os.name == "nt" else (lambda *_: daemon.terminate())
