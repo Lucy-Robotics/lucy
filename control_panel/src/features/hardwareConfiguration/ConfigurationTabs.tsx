@@ -4,6 +4,7 @@
  */
 
 import { useContext, useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Grid, Tabs } from 'antd';
 import { getScreenPadding } from '../../Constants/theme.ts';
 import { HeaderHeightContext } from '../../contexts/HeaderHeightContext.ts';
@@ -43,12 +44,18 @@ const ConfigurationTabs = () => {
     const robotPackage = useRobotPackage();
     const session = useCalibrationSession(robotPackage);
     const [tab, setTab] = useState('calibrate');
+    const [askedToCalibrate, setAskedToCalibrate] = useState(Boolean(useLocation().state?.calibrate));
     const headerHeight = useContext(HeaderHeightContext);
     const screenPadding = getScreenPadding(Grid.useBreakpoint());
     const { mockHardware } = useActiveHardwareRos();
     const { modules } = useRobotInstancesContext();
 
-    if (session.supported === null) return <ConfigurationPage />;
+    if (session.supported === null) {
+        const teaser = askedToCalibrate && calibrationTeaser(robotLabel(robotPackage, moduleNames(modules)), true, true);
+        return teaser
+            ? <CalibrationTeaserPage teaser={teaser} onManualConfiguration={() => setAskedToCalibrate(false)} />
+            : <ConfigurationPage />;
+    }
 
     const withoutRealHardware = mockHardware || isSimulatedArm(session.status);
     const teaser = calibrationTeaser(robotLabel(robotPackage, moduleNames(modules)), session.supported, withoutRealHardware);
