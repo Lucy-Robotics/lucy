@@ -12,6 +12,8 @@ import Robot3DViewer from '../src/Pages/Robot3DViewer.tsx';
 import { describeRobot } from './describeRobot.ts';
 import { fakeRosConnection } from './fakeRosConnection.ts';
 import { ROBOT_URDF } from './fixtures/backendReplies.ts';
+import { MotorOverheatContext } from '../src/contexts/MotorOverheatContext.ts';
+import type { JointControlState } from '../src/Constants/robotTypes.ts';
 
 // jsdom has no WebGL, and three-stdlib asks once whether a context exists: answer before the first test.
 Object.assign(window, { WebGLRenderingContext: class {} });
@@ -47,3 +49,34 @@ for (const [name, nextUrdf, isKept] of [
         assert.equal(/FOLLOWING:/.test(view.container.textContent!), isKept);
     });
 }
+
+test('the part followed keeps its joint and temperature while the next robot starts', async (t) => {
+    fakeRosConnection();
+    const viewer = (jointName: string, temperatures: Map<string, number>, isHeld: boolean) => React.createElement(
+        MotorOverheatContext.Provider,
+        { value: { temperatures, trippedJoints: new Set<string>(), canContinue: false, continueWithOverheat: () => undefined } },
+        React.createElement(Robot3DViewer, { joints: [{ name: jointName } as JointControlState], isHeld }),
+    );
+    const temperatures = new Map([['neck_joint', 41]]);
+    const view = await render(viewer('neck_joint', temperatures, false));
+    t.after(view.unmount);
+    await describeRobot(ROBOT_URDF);
+    const partSelect = () => [...view.container.querySelectorAll('select')].find((select) => select.querySelector('option[value="base_link"]'))!;
+    assert.ok(await waitFor(() => !!partSelect()?.querySelector('option[value="head"]')));
+    await act(async () => {
+        partSelect().value = 'head';
+        partSelect().dispatchEvent(new window.Event('change', { bubbles: true }));
+    });
+    const badge = () => view.container.textContent!.match(/FOLLOWING:.*?PART FOCUS/)?.[0];
+    const followed = badge();
+    assert.match(followed!, /neck_joint.*LOAD:.*TEMP:41/);
+
+    await view.rerender(viewer('neck_joint', temperatures, true));
+    await view.rerender(viewer('neck_joint', new Map(), true));
+    assert.equal(badge(), followed, 'once the bridge dropped');
+    await view.rerender(viewer('shoulder_joint', temperatures, true));
+    assert.equal(badge(), followed, 'once the joints of the next robot are there');
+
+    await view.rerender(viewer('neck_joint', new Map(), false));
+    assert.doesNotMatch(badge()!, /TEMP:/);
+});

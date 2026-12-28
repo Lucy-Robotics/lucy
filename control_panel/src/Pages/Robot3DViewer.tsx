@@ -572,7 +572,7 @@ export interface Robot3DViewerProps {
 
 const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     isControlOn: isControlOnProp,
-    joints,
+    joints: liveJoints,
     onJointValueChange,
     isHandsOn = false,
     noRobot = false,
@@ -588,6 +588,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     const robot = useHeld(noRobot || isStale || !model.isDescribed ? null : model.robot, isHeld);
     const loading = !noRobot && !isHeld && model.loading;
     const error = noRobot || isHeld ? null : model.error;
+    const joints = useHeld(liveJoints, isHeld);
     const { arm: followerArm, missing: isFollowerMissing } = useHeld(useFollowerArm(), isHeld);
     const followerSerial = followerArm?.serial;
     const { isConnected } = useRosConnection();
@@ -930,8 +931,6 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                 </div>
             )}
 
-            {debugMode && <JointEffortDebug isConnected={isConnected} />}
-
             {/* Controls hint — bottom-left */}
             {!isMobile && robot && (
                 <CollapsibleOverlay title="HELP" style={{ userSelect: 'none' }}>
@@ -941,20 +940,24 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                 </CollapsibleOverlay>
             )}
 
-            {/* Hovered joint / followed part badge — bottom-center */}
-            {hoveredPartName && hoveredJoint ? (
-                <InfoBadge label="HOVER:" partName={hoveredPartName} jointName={urdfNameOf(hoveredJoint)}>
-                    <JointTemperatureReadout jointName={urdfNameOf(hoveredJoint)} />
-                </InfoBadge>
-            ) : selectedPartName && (
-                <InfoBadge
-                    label="FOLLOWING:"
-                    partName={selectedPartName}
-                    jointName={focusedJoint ? urdfNameOf(focusedJoint) : undefined}
-                    onUnfocus={() => setSelectedPartName(null)}
-                    details={focusedJoint && <JointReadingsLine jointName={urdfNameOf(focusedJoint)} isConnected={isConnected} />}
-                />
-            )}
+            <MotorOverheatContext.Provider value={motorOverheat}>
+                {debugMode && <JointEffortDebug isConnected={isConnected} />}
+
+                {/* Hovered joint / followed part badge — bottom-center */}
+                {hoveredPartName && hoveredJoint ? (
+                    <InfoBadge label="HOVER:" partName={hoveredPartName} jointName={urdfNameOf(hoveredJoint)}>
+                        <JointTemperatureReadout jointName={urdfNameOf(hoveredJoint)} />
+                    </InfoBadge>
+                ) : selectedPartName && (
+                    <InfoBadge
+                        label="FOLLOWING:"
+                        partName={selectedPartName}
+                        jointName={focusedJoint ? urdfNameOf(focusedJoint) : undefined}
+                        onUnfocus={() => setSelectedPartName(null)}
+                        details={focusedJoint && <JointReadingsLine jointName={urdfNameOf(focusedJoint)} isConnected={isConnected} />}
+                    />
+                )}
+            </MotorOverheatContext.Provider>
 
             {/* Settings, bottom-right, beside the view cube */}
             {robot && <ViewSettings isMobile={isMobile}>
