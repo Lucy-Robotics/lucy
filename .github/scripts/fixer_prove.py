@@ -15,10 +15,14 @@ import sys
 TIMEOUT = 15 * 60
 # Only a person with a robot can try a change of these.
 MOVES_THE_ROBOT = (
-    "modules/robots/", "modules/backends/hardware/",
-    "modules/core/api/src/", "modules/core/calibration/", "modules/core/config_generator/", "modules/core/supervisor/",
-    "modules/addons/navigation/", "modules/addons/poses/", "modules/addons/random/", "modules/addons/reset/",
-    "modules/addons/teleop_",
+    "modules/",
+    "control_panel/src/Constants/rosConfig.ts",
+    "control_panel/src/Pages/RobotControlPanel.tsx",
+    "control_panel/src/Services/api/",
+    "control_panel/src/Services/ros/",
+    "control_panel/src/Utils/motorOverheat",
+    "control_panel/src/features/hardwareConfiguration/",
+    "control_panel/src/hooks/useMotorOverheatGuard.ts",
 )
 
 
@@ -38,6 +42,11 @@ def passes(command: str) -> bool:
         raise Unproved(f"`{command}` takes more than {TIMEOUT // 60} minutes") from None
     finally:
         print("::endgroup::", flush=True)
+
+
+def can_move_the_robot(path: str) -> bool:
+    harmless = path.endswith(".md") or "/test/" in path or "/tests/" in path
+    return path.startswith(MOVES_THE_ROBOT) and not harmless
 
 
 def needs_a_test(remark: dict) -> bool:
@@ -78,10 +87,10 @@ def settle(remarks: list[dict], result: dict, patch: str) -> list[dict]:
     answers = [{**remark, **said.get(number, silent)} for number, remark in enumerate(remarks)]
     fixed = [answer for answer in answers if answer["verdict"] == "fixed"]
     changed = {line.split("\t")[2] for line in git_apply("--numstat", patch).splitlines()} if fixed else set()
-    if any(path.startswith(MOVES_THE_ROBOT) and not path.endswith(".md") for path in changed):
+    if any(map(can_move_the_robot, changed)):
         for answer in fixed:
             answer["verdict"] = "human"
-            answer["reason"] += " The fix changes code that moves the robot, try it on one: it is the artifact `fix` of the run."
+            answer["reason"] += " The fix changes code that can move the robot, try it on one: it is the artifact `fix` of the run."
     elif fixed:
         try:
             prove(fixed, result["checks"], patch, changed)

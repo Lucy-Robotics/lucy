@@ -8,7 +8,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import fixer_prove
-from fixer_prove import settle
+from fixer_prove import MOVES_THE_ROBOT, can_move_the_robot, settle
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Linux job, POSIX shell")
 
@@ -87,10 +87,29 @@ def test_the_fix_of_a_ci_failure_can_be_in_the_test_that_failed():
     assert settled(patch(test='[ "$(bash add.sh 2 1)" = 1 ]\n'), verdict(), remarks=[ci])[0]["verdict"] == "fixed"
 
 
-@pytest.mark.parametrize("place", ["backends__hardware__drivers", "robots__so_arm101_urdf__config", "addons__teleop_hand__ros"])
-def test_code_that_moves_the_robot_is_left_to_a_person(place):
-    answer = settled(patch(**{f"modules__{place}__a": "exit 0\n"}, test=TEST), verdict())[0]
-    assert answer["verdict"] == "human" and "moves the robot" in answer["reason"]
+@pytest.mark.parametrize("path, moves", [
+    ("modules/backends/hardware/drivers/a.cpp", True),
+    ("modules/core/config_pipeline/lucy_config_pipeline/core/control_arbitration.py", True),
+    ("control_panel/src/Utils/motorOverheat.utils.ts", True),
+    ("control_panel/src/Services/ros/handlers/JointTorque.handler.ts", True),
+    ("modules/core/supervisor/test/test_a.py", False),
+    ("modules/core/README.md", False),
+    ("control_panel/src/Components/Page.tsx", False),
+    ("installer/tasks.py", False),
+])
+def test_only_code_that_can_move_the_robot_is_kept_from_the_fixer(path, moves):
+    assert can_move_the_robot(path) == moves
+
+
+def test_every_place_that_can_move_the_robot_exists():
+    root = Path(__file__).resolve().parents[3]
+    for place in MOVES_THE_ROBOT:
+        assert list(root.glob(f"{place.rstrip('/')}*")), place
+
+
+def test_a_proved_fix_of_code_that_can_move_the_robot_is_left_to_a_person():
+    answer = settled(patch(add="echo $(($1 + $2))\n", modules__core__a="exit 0\n", test=TEST), verdict())[0]
+    assert answer["verdict"] == "human" and "can move the robot" in answer["reason"]
 
 
 def test_a_ci_failure_without_a_fix_calls_a_person_and_a_remark_without_an_answer_is_left():

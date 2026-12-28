@@ -14,8 +14,9 @@ from github_api import api, graphql, pages
 
 MAX_TRIES = 3
 SUMMARY_JOB = "ci-ok"
-DEV_RUNS = "actions/workflows/ci.yml/runs?branch=dev&event=push&status=completed&per_page=1"
-NOISE = re.compile(r"<!--.*?-->|<details>.*?</details>|<[^>]+>", re.DOTALL)
+DEV_RUNS = "actions/workflows/{}/runs?branch=dev&event=push&status=completed&per_page=1"
+TAGS = "details|summary|picture|source|img|br|dl|dt|dd|sub|sup"
+NOISE = re.compile(rf"<!--.*?-->|<details>.*?</details>|</?(?:{TAGS})\b[^>]*>", re.DOTALL)
 THREADS = """query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){
 reviewThreads(last:100){nodes{id isResolved path line originalLine
 comments(first:1){nodes{body pullRequestReview{databaseId}}}}}}}}"""
@@ -66,6 +67,12 @@ def failed_jobs(run_id: str) -> set[str]:
     return {job["name"] for job in jobs if job["conclusion"] == "failure" and job["name"] != SUMMARY_JOB}
 
 
+def failed_on_dev(workflow: str) -> set[str]:
+    """The jobs that dev fails, under the names they have in this workflow of a pull request."""
+    runs = api(DEV_RUNS.format("e2e.yml" if workflow == "E2E minimal" else "ci.yml"))["workflow_runs"]
+    return {name.replace("Workspace (", "Minimal (") for name in failed_jobs(runs[0]["id"])} if runs else set()
+
+
 def find_remarks(number: str) -> list[dict]:
     if os.environ["REMARKS"]:
         return json.loads(os.environ["REMARKS"])
@@ -73,8 +80,7 @@ def find_remarks(number: str) -> list[dict]:
         owner, name = os.environ["GITHUB_REPOSITORY"].split("/")
         pull = graphql(THREADS, owner=owner, name=name, number=int(number))["repository"]["pullRequest"]
         return coderabbit_remarks(pull["reviewThreads"]["nodes"], int(os.environ["REVIEW_ID"]))
-    dev_runs = api(DEV_RUNS)["workflow_runs"]
-    return ci_remarks(failed_jobs(os.environ["GITHUB_RUN_ID"]), failed_jobs(dev_runs[0]["id"]) if dev_runs else set())
+    return ci_remarks(failed_jobs(os.environ["GITHUB_RUN_ID"]), failed_on_dev(os.environ["GITHUB_WORKFLOW"]))
 
 
 def main() -> None:

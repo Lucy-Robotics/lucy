@@ -61,6 +61,28 @@ def test_the_open_threads_of_one_coderabbit_review_become_remarks():
     ]
 
 
+def test_the_code_quoted_by_coderabbit_is_kept():
+    text = "Stop when `a < 3`, or `b -> c` and `Map<string, number>`."
+    found = coderabbit_remarks([thread("T1", 7, f"<sub><img src='x'></sub>{text}<br>")], 7)
+    assert found[0]["text"] == text
+
+
+@pytest.mark.parametrize("workflow, file, known", [
+    ("E2E minimal", "e2e.yml", {"Minimal (ubuntu-latest)", "modules / gazebo (linux)"}), ("CI", "ci.yml", {"lint"}),
+])
+def test_the_jobs_that_dev_fails_are_read_in_the_matching_workflow(monkeypatch, workflow, file, known):
+    failed = {"e2e.yml": {"Workspace (ubuntu-latest)", "modules / gazebo (linux)"}, "ci.yml": {"lint"}}
+    monkeypatch.setattr(fixer_gate, "api", lambda path: {"workflow_runs": [{"id": path.split("/")[2]}]})
+    monkeypatch.setattr(fixer_gate, "failed_jobs", failed.get)
+    assert fixer_gate.failed_on_dev(workflow) == known
+
+
+def test_the_workflow_name_the_gate_looks_for_exists():
+    workflows = Path(__file__).resolve().parents[2] / "workflows"
+    assert (workflows / "e2e-minimal.yml").read_text(encoding="utf-8").startswith("name: E2E minimal\n")
+    assert "name: Workspace (${{" in (workflows / "e2e.yml").read_text(encoding="utf-8")
+
+
 @pytest.mark.parametrize("review, runs", [("", False), ("7", True)])
 def test_a_newer_commit_stops_the_fix_of_a_ci_run_but_not_of_a_coderabbit_review(tmp_path, monkeypatch, review, runs):
     monkeypatch.setattr(fixer_gate, "api", lambda path: pull(head={"sha": "newer"}))
