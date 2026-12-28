@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import os
 import shutil
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -41,11 +42,20 @@ def run(command: list[str], extra_env: dict | None = None) -> int:
     sys.stdout.flush()
     # pixi's installer only adds its folder to the PATH of new interactive shells.
     path = os.pathsep.join([str(Path.home() / ".pixi" / "bin"), os.environ.get("PATH", "")])
+    interrupted = []
+    # Ctrl-C reaches the command too, which ends by itself: `lucy dev` first stops Lucy.
+    # Not SIG_IGN: the command would inherit it.
+    before = signal.signal(signal.SIGINT, lambda *_: interrupted.append(True))
     try:
-        return subprocess.call(command, cwd=ROOT, env={**os.environ, "PATH": path, **(extra_env or {})})
+        rc = subprocess.call(command, cwd=ROOT, env={**os.environ, "PATH": path, **(extra_env or {})})
     except FileNotFoundError:
         print(f"lucy: {command[0]} not found", file=sys.stderr)
         return 127
+    finally:
+        signal.signal(signal.SIGINT, before)
+    if interrupted and rc:
+        raise KeyboardInterrupt  # What would come next does not run.
+    return rc
 
 
 def in_lucy(script: str, *args: str) -> int:
@@ -160,8 +170,10 @@ def change(command: str, of_user: list[str], of_lucy: list[str], plain: bool) ->
 
 
 def add(words: list[str], plain: bool = False) -> int:
-    # The scripts run from the folder of Lucy.
-    shared = [os.path.abspath(word) if os.path.isdir(word) else word for word in words if is_address(word)]
+    # The scripts run from the folder of Lucy, and so does this one in the package: its launcher says where the user is.
+    here = os.environ.get("LUCY_CALLER_DIR", "")
+    paths = [(word, os.path.abspath(os.path.join(here, word))) for word in words if is_address(word)]
+    shared = [path if os.path.isdir(path) else word for word, path in paths]
     return change("add", shared, [word for word in words if not is_address(word)], plain)
 
 
@@ -222,6 +234,10 @@ def update(plain: bool = False) -> int:
         rc = run(["git", "pull", "--ff-only"])
         if rc != 0:
             return rc
+        if module_selection.current_environment(ROOT) == module_selection.LOCAL:
+            # The next script runs in it, before install.py.
+            cat = module_selection.catalog(ROOT)
+            local_environment.ensure(ROOT, module_selection.local_features(module_selection.selected(ROOT, cat), cat))
     updated = in_lucy("installer/module_commands.py", "update")
     if IS_CLONE:
         return install_py(*plain_flag(plain)) or updated
@@ -313,14 +329,15 @@ def main(argv: list[str] | None = None) -> int:
         except (OSError, ValueError):
             pass
         return 0
-    if not argv or argv[0].startswith("-") and argv[0] not in ("-h", "--help"):
-        return start(argv)
-    args = parse_args(argv)
     try:
-        return command(args)
+        if not argv or argv[0].startswith("-") and argv[0] not in ("-h", "--help"):
+            return start(argv)
+        return command(parse_args(argv))
     except ValueError as exc:
         print(f"lucy: {exc}", file=sys.stderr)
         return 2
+    except KeyboardInterrupt:
+        return 130
 
 
 SCRIPTS = {"dev": ("installer/lucy_dev.py",), "stop": ("installer/running_lucy.py", "stop"),

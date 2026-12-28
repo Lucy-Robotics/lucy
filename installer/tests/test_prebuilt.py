@@ -119,6 +119,14 @@ def test_the_windows_launcher_runs_the_lucy_command(tmp_path, args, expected):
     assert run.stdout.strip() == expected
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="the Windows launcher")
+def test_the_windows_launcher_says_where_the_user_is(tmp_path):
+    (tmp_path / "pixi.cmd").write_text("@echo %LUCY_CALLER_DIR%\n")
+    run = subprocess.run(["cmd", "/c", str(PREBUILT / "lucy.cmd")], cwd=tmp_path, capture_output=True, text=True, check=True,
+                         env={**os.environ, "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"})
+    assert os.path.samefile(run.stdout.strip(), tmp_path)
+
+
 def test_the_package_holds_the_files_its_units_run(tmp_path):
     catalog = module_selection.catalog()
     modules = module_selection.resolve(module_selection.profile("default", catalog), catalog)
