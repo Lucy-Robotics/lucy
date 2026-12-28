@@ -12,5 +12,5 @@ reviews:
   in_progress_fortune: false
   review_status: false
   auto_review:
-    # ci.yml asks for the review once CI is green.
+    # Few reviews in the free plan: comment `@coderabbitai review` to get one.
     enabled: false
