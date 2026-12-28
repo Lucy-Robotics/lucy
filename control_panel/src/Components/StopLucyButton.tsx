@@ -8,6 +8,8 @@ import ROSLIB from 'roslib';
 import { Button, Tooltip } from 'antd';
 import { PoweroffOutlined } from '@ant-design/icons';
 import { useRobotInstancesContext } from '../contexts/RobotInstancesContext.tsx';
+import { useIsSwitchHeld } from '../contexts/SwitchHoldContext.tsx';
+import { useHeld } from '../hooks/useSwitchHold.ts';
 import { stopOrder } from '../Services/lucyd/launch.ts';
 import { RosService } from '../Services/ros/ros.service.ts';
 
@@ -18,6 +20,7 @@ export function StopLucyButton({ isConnected }: { isConnected: boolean }) {
     const { client, status, modules, expectClose } = useRobotInstancesContext();
     const lucydUnits = client && status === 'connected' ? stopOrder(modules) : [];
     const canStop = isConnected || lucydUnits.length > 0;
+    const looksStoppable = useHeld(canStop, useIsSwitchHeld());
 
     useEffect(() => {
         const ros = RosService.getInstance().rosConnection;
@@ -32,6 +35,7 @@ export function StopLucyButton({ isConnected }: { isConnected: boolean }) {
     }, [isConnected]);
 
     const stop = () => {
+        if (!canStop) return;
         expectClose();
         if (client && lucydUnits.length > 0) {
             for (const unit of lucydUnits) {
@@ -48,7 +52,8 @@ export function StopLucyButton({ isConnected }: { isConnected: boolean }) {
                 className="nav-item-btn stop-lucy-btn"
                 aria-label="Stop Lucy"
                 icon={<PoweroffOutlined />}
-                disabled={!canStop}
+                disabled={!looksStoppable}
+                aria-disabled={!canStop}
                 onClick={stop}
             />
         </Tooltip>

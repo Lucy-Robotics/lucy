@@ -99,8 +99,11 @@ export interface UseRobotModelReturn {
     reload: () => void;
 }
 
-/** `isExpected` is false while no robot is there to describe itself, so its silence is no error. */
-export function useRobotModel(isExpected = true): UseRobotModelReturn {
+/**
+ * `isExpected` is false while no robot is there to describe itself, so its silence is no error.
+ * While `isHeld`, the next model loads out of sight and `robot` stays the one on screen.
+ */
+export function useRobotModel(isExpected = true, isHeld = false): UseRobotModelReturn {
     const [robot, setRobot] = useState<URDFRobot | null>(
         globalCache.ready ? globalCache.robot : null,
     );
@@ -119,6 +122,15 @@ export function useRobotModel(isExpected = true): UseRobotModelReturn {
     const runRef = useRef(0);
     const streamsRef = useRef<AbortController | null>(null);
     const robotRef = useRef<URDFRobot | null>(robot);
+    const isParsingRef = useRef(false);
+
+    const shownRef = useRef<URDFRobot | null>(robot);
+    const shownRobot = isHeld ? shownRef.current : robot;
+    useEffect(() => {
+        const previous = shownRef.current;
+        shownRef.current = shownRobot;
+        if (previous && previous !== shownRobot && previous !== robotRef.current) disposeRobot(previous);
+    }, [shownRobot]);
 
     const showRobot = useCallback((next: URDFRobot | null) => {
         const previous = robotRef.current;
@@ -126,7 +138,8 @@ export function useRobotModel(isExpected = true): UseRobotModelReturn {
         setRobot(next);
         if (previous && previous !== next) {
             if (globalCache.ready && globalCache.robot === previous) globalCache = { ready: false };
-            disposeRobot(previous);
+            // The one on screen is freed once it left it.
+            if (previous !== shownRef.current) disposeRobot(previous);
         }
     }, []);
 
@@ -143,6 +156,7 @@ export function useRobotModel(isExpected = true): UseRobotModelReturn {
         }
 
         try {
+            isParsingRef.current = true;
             setLoading(true);
             setProgress(0);
             setError(null);
@@ -281,12 +295,14 @@ export function useRobotModel(isExpected = true): UseRobotModelReturn {
                 `[useRobotModel] Done — ${linkCount} links, ${jointCount} joints ` +
                 `(${actuated} actuated), ${total - failed}/${total} meshes`,
             );
+            isParsingRef.current = false;
             setLoadingStatus('Done');
             setProgress(1);
             setLoading(false);
 
         } catch (err) {
             if (stale()) return;
+            isParsingRef.current = false;
             // Clear the in-flight guard so a retry (or topic re-delivery) re-parses.
             loadedUrdfRef.current = null;
             showRobot(null);
@@ -327,7 +343,10 @@ export function useRobotModel(isExpected = true): UseRobotModelReturn {
             window.clearTimeout(timeout);
             setError(null);
             const modelKey = `${quality}\n${urdf}`;
-            if (modelKey === loadedUrdfRef.current) return; // already parsed this model
+            if (modelKey === loadedUrdfRef.current) { // already parsed this model
+                if (!isParsingRef.current) setLoading(false);
+                return;
+            }
             void parseAndLoad(urdf, modelKey);
         });
 
@@ -353,5 +372,5 @@ export function useRobotModel(isExpected = true): UseRobotModelReturn {
         setReloadToken(t => t + 1);
     }, [showRobot]);
 
-    return { robot, loading, loadingStatus, progress, error, isDescribed, reload };
+    return { robot: shownRobot, loading, loadingStatus, progress, error, isDescribed, reload };
 }
