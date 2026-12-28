@@ -20,7 +20,7 @@ interface ManageModulesModalProps extends ManagedModules {
     onClose: () => void;
 }
 
-export function ManageModulesModal({ kind, modules, label = (id) => id, descriptions = {}, locked = {}, onClose }: ManageModulesModalProps) {
+export function ManageModulesModal({ kind, modules, label = (id) => id, descriptions = {}, locked = {}, fromSource = [], onClose }: ManageModulesModalProps) {
     const [wanted, setWanted] = useState<ReadonlySet<string>>(() => new Set(modules.available));
     const command = modulesCommand(modules, wanted).join('\n');
     const plural = `${kind}s`;
@@ -75,6 +75,12 @@ export function ManageModulesModal({ kind, modules, label = (id) => id, descript
                     <>
                         <CopyableCommand command={command} />
                         <Text style={{ color: UI_TEXT_SUBTLE }}>Run this in your terminal.</Text>
+                    </>
+                )}
+                {fromSource.length > 0 && (
+                    <>
+                        <Text style={{ color: UI_TEXT_SUBTLE }}>{fromSource.map(label).join(', ')} needs the source code</Text>
+                        <CopyableCommand command="lucy install --dev" />
                     </>
                 )}
             </Space>

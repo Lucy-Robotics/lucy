@@ -100,8 +100,7 @@ install_prebuilt() {
   if [ -f "$dir/install.py" ]; then
     die "$dir is a clone of Lucy: run 'lucy update' in it, or set LUCY_DIR to another folder."
   fi
-  if [ -d "$dir" ] && [ "$(ls -A "$dir" | grep -vx .download)" ] &&
-    ! { [ -f "$dir/lucy" ] && grep -qsx 'name = "lucy"' "$dir/pixi.toml"; }; then
+  if [ -d "$dir" ] && [ "$(ls -A "$dir" | grep -vx .download)" ] && ! is_prebuilt; then
     die "$dir holds other files. Set LUCY_DIR to another folder."
   fi
   release=${LUCY_RELEASE:-https://github.com/Lucy-Robotics/lucy/releases/latest/download}
@@ -125,7 +124,12 @@ install_prebuilt() {
   [ "$os" != Darwin ] || pixi run --quiet --locked sh -c 'python "$LUCY_ROOT/installer/prebuilt/warm_up.py"' </dev/null || true
   add_lucy_command
   echo "Lucy is installed in $PWD. To start it: $start"
+  echo "To change the code of Lucy itself: ${start%, in a new terminal} install --dev"
   [ "$os" != Linux ] || echo "Real arm? Run once: ${start%, in a new terminal} allow-usb"
+}
+
+is_prebuilt() {
+  [ -f "$dir/lucy" ] && [ ! -f "$dir/install.py" ] && grep -qsx 'name = "lucy"' "$dir/pixi.toml"
 }
 
 added_modules() {
@@ -161,6 +165,36 @@ add_lucy_command() {
   fi
 }
 
+clone() {
+  git clone ${LUCY_BRANCH:+-b "$LUCY_BRANCH"} https://github.com/Lucy-Robotics/lucy "$1" <"$input"
+}
+
+# The modules of the user stay. Until the clone is complete, so does the prebuilt Lucy.
+replace_prebuilt() {
+  dir=$(cd "$dir" && pwd)
+  PATH="${PIXI_HOME:-$HOME/.pixi}/bin:$PATH"
+  # A real robot may run: anything but a clear answer stops here.
+  case $(cd "$dir" && pixi run --quiet --locked sh -c 'python "$LUCY_ROOT/installer/running_lucy.py" state' </dev/null) in
+    stopped) ;;
+    running) die "Lucy is running. Quit it or run 'lucy stop', then run this again." ;;
+    *) die "could not check that Lucy is stopped. Repair it with its install command, then run this again." ;;
+  esac
+  [ ! -e "$dir.old" ] || die "$dir.old is in the way. Move it, then run this again."
+  echo "Replacing the prebuilt Lucy in $dir by its source code. Your modules stay."
+  added=$(cd "$dir" && added_modules)
+  source=$(mktemp -d "$dir.XXXXXX")
+  trap 'rm -rf "$source"' EXIT
+  trap 'exit 130' INT TERM
+  chmod 755 "$source"
+  clone "$source"
+  [ ! -d "$dir/modules" ] || cp -R "$dir/modules/." "$source/modules/"
+  mv "$dir" "$dir.old"
+  mv "$source" "$dir"
+  trap - EXIT INT TERM
+  (cd "$dir.old" && rm -rf .pixi .download .DS_Store lucy lucy.cmd pixi.toml pixi.lock modules)
+  rmdir "$dir.old" 2>/dev/null || echo "Your other files are in $dir.old."
+}
+
 install_from_source() {
   if [ -f "$dir/installer/lucy_cli.py" ]; then
     echo "Lucy is already in $dir."
@@ -168,7 +202,12 @@ install_from_source() {
       git -C "$dir" pull --ff-only <"$input" || echo "Could not update $dir, installing it as it is."
     fi
   else
-    git clone ${LUCY_BRANCH:+-b "$LUCY_BRANCH"} https://github.com/Lucy-Robotics/lucy "$dir" <"$input"
+    if is_prebuilt; then
+      replace_prebuilt
+      [ -z "$added" ] || set -- --profile default --modules "$(echo $added | sed 's/ /,/g')" "$@"
+    else
+      clone "$dir"
+    fi
   fi
   cd "$dir"
   # Both go to ~/.pixi without sudo, so running this script is the consent.

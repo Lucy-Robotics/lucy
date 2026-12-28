@@ -787,7 +787,7 @@ export const RobotControlPanel: React.FC = () => {
                     available: menus.backends,
                     switchingTo: wait.problem ? null : pickedBackend,
                     select: (backend) => { if (!robotSwitchBlocked) selectBackend(backend); },
-                    manage: lucyModules?.modules.some((m) => m.module_type === 'backend') ? () => setManaging('backend') : undefined,
+                    manage: lucyModules ? () => setManaging('backend') : undefined,
                 }
                 : null}
         >
@@ -949,7 +949,7 @@ export const RobotControlPanel: React.FC = () => {
             />
 
 
-            {managing === 'robot' && robots && <ManageModulesModal {...robotModules(robots)} onClose={() => setManaging(null)} />}
+            {managing === 'robot' && robots && <ManageModulesModal {...robotModules(robots, lucyModules)} onClose={() => setManaging(null)} />}
             {managing === 'addon' && lucyModules && <ManageModulesModal {...addonModules(lucyModules)} onClose={() => setManaging(null)} />}
             {managing === 'backend' && lucyModules && stackStatus?.backends && (
                 <ManageModulesModal {...backendModules(lucyModules, noRobot || !stackStatus.backend ? '' : backendModule(stackStatus.backend), stackStatus.backends.map(backendModule))} onClose={() => setManaging(null)} />

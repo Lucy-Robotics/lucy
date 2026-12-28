@@ -12,6 +12,7 @@
     lucy list [type]        list the modules, or one type: lucy list robots
     lucy stop               stop Lucy and its robot
     lucy install            install and build this clone's selection (also repairs it)
+    lucy install --dev      replace the prebuilt Lucy by its source code, to change Lucy itself (Linux and macOS)
     lucy build              rebuild what changed
     lucy doctor             ROS 2 checks
     lucy allow-usb          Linux: let Lucy open the USB port of a real robot
@@ -271,6 +272,8 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict]:
                        ("update", "update Lucy and the modules of other makers"),
                        ("build", "rebuild what changed")):
         sub.add_parser(name, help=text).add_argument("--plain", action="store_true", help=plain_help)
+    # The launcher of the prebuilt Lucy runs it. A clone already is what it gives.
+    sub.choices["install"].add_argument("--dev", action="store_true", help="replace the prebuilt Lucy by its source code")
     new_module.add_arguments(sub.add_parser("new", help="write a robot, an addon or a program of your own"))
     kinds = [*module_types(), "all"]
 
@@ -346,6 +349,8 @@ def command(args: argparse.Namespace) -> int:
         return list_modules(args.type)
     if args.command in ("add", "remove"):
         return {"add": add, "remove": remove}[args.command](args.modules, args.plain)
+    if args.command == "install" and args.dev and not IS_CLONE:  # Its launcher did not take it.
+        raise ValueError("on Linux and macOS, run: lucy install --dev [options]")
     return {"install": install, "update": update, "build": build}[args.command](args.plain)
 
 

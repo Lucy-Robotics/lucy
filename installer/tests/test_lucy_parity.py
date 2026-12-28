@@ -182,7 +182,7 @@ def test_the_prebuilt_lucy_stays_as_it_was_when_a_module_cannot_be_added(lucy):
     assert "one block" in lucy("add", "random").stderr and "one block" in lucy("remove", "random").stderr
     manifest.write_text(before.replace('["gazebo"]', "[]"))
     refused = lucy("add", "gazebo")
-    assert refused.returncode == 2 and "from source" in refused.stderr
+    assert refused.returncode == 2 and "lucy install --dev" in refused.stderr
 
 
 def test_a_shared_robot_lands_beside_the_robots(lucy, shared):

@@ -63,7 +63,7 @@ curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer
 curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer/install.sh | sh -s -- --dev     # from source, to change Lucy
 ```
 
-On Linux and macOS, into `./lucy`. Run it again to update. The first one downloads the [prebuilt Lucy](#prebuilt-lucy) of the latest release and installs Pixi when it is missing. `--dev` clones Lucy (or updates that clone), then runs `install.py` with the arguments that follow.
+On Linux and macOS, into `./lucy`. Run it again to update. The first one downloads the [prebuilt Lucy](#prebuilt-lucy) of the latest release and installs Pixi when it is missing. `--dev` clones Lucy (or updates that clone), then runs `install.py` with the arguments that follow. In the folder of a prebuilt Lucy, it replaces it and keeps the modules of the user, as `lucy install --dev` does.
 
 - It installs the missing system tools (git and python3 for `--dev`): it shows the `sudo` command and asks first. Without a terminal (AI agent, script), it stops with the command to run. `LUCY_YES=1` lets it run `sudo`: `curl ... | LUCY_YES=1 sh`.
 - `LUCY_DIR` changes the folder, `LUCY_BRANCH` the branch of `--dev`.
