@@ -39,8 +39,8 @@ def build_ros_packages(prefix: Path, colcon_defaults: Path) -> None:
              "CARGO_PROFILE_RELEASE_STRIP": "symbols"})
 
 
-def build_lucyd(prefix: Path) -> None:
-    for program in ("lucyd", "lucyctl"):
+def build_lucyd_programs(prefix: Path) -> None:
+    for program in ("lucyd", "lucyctl", "lucy-tui"):
         subprocess.run(["cargo", "install", "--locked", "--no-track", "--root", str(prefix),
                         "--path", f"apps/lucyd/crates/{program}", "--bin", program], cwd=ROOT, check=True)
 
@@ -89,7 +89,7 @@ def main() -> None:
     colcon_defaults = module_selection.write_colcon_defaults(ROOT, modules, catalog)
     unlink_ros_prefix_scripts_from_cache(prefix)
     build_ros_packages(prefix, colcon_defaults)
-    build_lucyd(prefix)
+    build_lucyd_programs(prefix)
     build_panel()
     install_runtime_files(prefix / "share" / "lucy")
     install_unit_files(prefix / "share" / "lucy", modules, catalog)

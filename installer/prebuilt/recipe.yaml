@@ -98,6 +98,7 @@ tests:
           - "**/lib/lucy_host/host-firmware*"
           - "**/bin/lucyd*"
           - "**/bin/lucyctl*"
+          - "**/bin/lucy-tui*"
           - "**/share/lucy/panel/index.html"
           - "**/share/lucy/installer/modules.json"
           - "**/share/lucy/.lucy/installed.json"
