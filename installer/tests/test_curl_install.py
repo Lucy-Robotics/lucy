@@ -118,8 +118,10 @@ def test_a_terminal_that_finds_lucy_needs_no_change(machine):
 def test_only_linux_is_told_about_the_usb_port_of_a_real_arm(machine, system, machine_type, is_told):
     machine.add("uname", f'#!/bin/sh\ncase "$1" in -s) echo {system};; -m) echo {machine_type};; esac\n')
     machine.add("xcode-select")
-    code, out, _ = machine.install()
+    code, out, log = machine.install()
     assert code == 0 and ("lucy allow-usb" in out) == is_told
+    # macOS checks each new program at its first start.
+    assert ("Starting Lucy once" in out and "warm_up.py" in log[-1]) != is_told
 
 
 @pytest.mark.parametrize("found", [None, "0.84.9", "0.9.0"])

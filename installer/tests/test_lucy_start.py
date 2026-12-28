@@ -77,8 +77,11 @@ def lucy(request, tmp_path):
     if request.param == "clone":
         (root / "install.py").touch()
     else:
-        (root / "panel").mkdir()
-        (root / "panel" / "index.html").touch()
+        for page in ("panel", "control_panel"):
+            (root / page).mkdir(exist_ok=True)
+            (root / page / "index.html").touch()
+        (tmp_path / "home").mkdir()
+        (tmp_path / "home" / "pixi.toml").write_text("[environments]\nmodules = { features = [] }\n")
     programs = tmp_path / "bin"
     programs.mkdir()
     for name, code in {"lucyd": LUCYD, "lucyctl": LUCYCTL, "lucy-tui": TUI, "cargo": CARGO}.items():
@@ -138,6 +141,15 @@ PANEL = "start control_panel.session --wait"
 
 
 ARM = "start lucy.emulator@so_arm101_urdf"
+
+
+@pytest.mark.parametrize("lucy", ["prebuilt"], indirect=True)
+def test_the_install_starts_lucy_once_on_a_port_of_its_own_and_stops_it(lucy):
+    lucy.script = "prebuilt/warm_up.py"
+    code, _, errors = lucy()
+    assert code == 0, errors
+    assert lucy.calls.read_text().splitlines() == [PANEL, f"{ARM} --wait", "shutdown"] and not lucy.runs()
+    assert not (lucy.calls.parent / ".lucy" / "run" / "panel.port").exists()
 
 
 def test_without_a_terminal_lucy_gives_it_back_and_keeps_running(lucy):
