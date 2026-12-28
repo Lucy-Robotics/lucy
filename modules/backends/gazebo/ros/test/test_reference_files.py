@@ -4,6 +4,7 @@
 
 from pathlib import Path
 
+from lucy_config_generator.stack_command import stack_request
 from lucy_config_generator.testing.reference_files import check_reference
 from lucy_config_generator.testing.reference_files import run_folder_summary
 from lucy_config_generator.testing.user_folders import folder_tokens
@@ -26,7 +27,7 @@ def test_robots_of_the_repo_are_found():
 def test_generated_files_match_the_reference(robot_root, tmp_path):
     run_dir = tmp_path / "run"
     try:
-        stack.write_stack(robot_root, run_dir)
+        stack.write_stack(stack_request(robot_root, run_dir))
     except RobotNotSimulated as error:
         assert not any(tmp_path.iterdir())
         summary = f"refused: {error}\n"

@@ -65,11 +65,11 @@ from launch.substitutions import LaunchConfiguration
 from launch.substitutions import PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
+from lucy_config_generator.control_files import CONTROLLERS_YAML
 from lucy_config_generator.data_dir import resolve_config_dir
-from lucy_config_generator.ensure import ensure_generated
+from lucy_config_generator.definition import generation_source
 from lucy_config_generator.robot_paths import robot_description_paths
 from lucy_config_generator.sim_meshes import ensure_sim_meshes
-from lucy_config_generator.stack_inputs import StackInputs
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from android.fast_cores import pinned_on_android  # noqa: E402, I100
@@ -165,15 +165,16 @@ def _resolve_robot_paths(context):
     config_dir = resolve_config_dir(
         robot_package, LaunchConfiguration("config_dir").perform(context)
     )
-    inputs = StackInputs.generated(
-        ensure_generated(config_dir, robot_root, robot_package)
-    )
+    source_text = generation_source(config_dir, robot_root, robot_package)
+    from lucy_emulator.generated import ensure_emulator_files
+
+    generated = ensure_emulator_files(source_text, config_dir, robot_root)
 
     defaults = {
         "urdf_path": str(urdf_path),
         # Goes into a file:// URI in the xacro, so it must be posix.
         "base_path": base_path.as_posix(),
-        "controllers_yaml": str(inputs.controllers_yaml),
+        "controllers_yaml": str(generated.folder / CONTROLLERS_YAML),
     }
     actions = [SetLaunchConfiguration("config_dir", str(config_dir))]
     for key, default_value in defaults.items():
@@ -335,7 +336,7 @@ def generate_launch_description():
             "Hardware config directory (presets, active preset, calibration). Empty -> "
             "$LUCY_CONFIG_DIR, else ${LUCY_DATA_DIR:-${XDG_DATA_HOME:-~/.local/share}/lucy}"
             "/robots/<robot_package>/hardware, seeded from the package's default preset. "
-            "Generated files go to ../generated next to it"
+            "Each backend caches its generated files in ~/.cache/lucy"
         ),
     )
 

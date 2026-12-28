@@ -13,7 +13,7 @@ from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.node import Node
 from std_srvs.srv import Trigger
 
-from .lucyd_client import LucydClient, LucydError
+from .lucyd_client import LucydClient, LucydError, stack_backend
 from .pipeline_msgs import feedback_publisher
 from .pipeline_msgs import request_from_goal
 from .pipeline_msgs import result_to_msg
@@ -21,6 +21,7 @@ from .reload_client import make_lucyd_reload, make_reload
 from .uptime_wait import make_wait_uptime
 from ..core.pipeline.execute import run_pipeline
 from ..core.pipeline.models import PipelinePaths
+from ..core.pipeline.request import PipelineRequest
 
 
 class PipelineActionServer(Node):
@@ -105,6 +106,11 @@ class PipelineActionServer(Node):
     def _make_reload(self, progress, cancelled):
         lucyd = self._lucyd_client()
         if lucyd is not None:
+            if stack_backend(self._lucyd_unit) is None:
+                raise LucydError(
+                    f"LUCY_LUCYD_UNIT is {self._lucyd_unit!r}: a reload needs "
+                    "<backend>.stack@<instance>, or auto to find it"
+                )
             return make_lucyd_reload(
                 lucyd, unit=self._lucyd_unit, progress=progress, cancelled=cancelled
             )
@@ -116,6 +122,16 @@ class PipelineActionServer(Node):
             progress=progress,
             cancelled=cancelled,
         )
+
+    def _active_backend(self, request: PipelineRequest) -> str | None:
+        if request.dry_run:
+            try:
+                self._lucyd_client()
+            except LucydError:
+                return None
+        elif not request.reloads:
+            return None
+        return stack_backend(self._lucyd_unit)
 
     def _execute(self, goal_handle):
         try:
@@ -142,6 +158,7 @@ class PipelineActionServer(Node):
                 build_timeout_seconds=self._BUILD_TIMEOUT_SECONDS,
                 log_error=self.get_logger().error,
                 cancelled=cancelled,
+                active_backend=self._active_backend(request),
             )
             if result.success:
                 goal_handle.succeed()

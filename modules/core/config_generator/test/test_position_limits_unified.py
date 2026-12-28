@@ -2,29 +2,11 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
-"""
-URDF position limits in generated ros2_control (real + mock enforcement).
-
-The generated ``inmoov_ros2_control.xacro`` is consumed by different
-``<plugin>`` implementations at xacro-expansion time:
-
-* ``gz_ros2_control/GazeboSimSystem`` (Gazebo) - receives the same ``min``/``max``
-  params but stock upstream does **not** clamp in ``write()`` (we do not patch
-  ``gz_ros2_control`` in this workspace).
-* ``lucy_emulator_control/EmulatorSystem`` (emulator) - reports the command
-  clamped to ``min``/``max`` as the joint position.
-* ``lucy_ros2_control_hardware/LucySystemHardware`` (real) - clamps ``hw_commands_`` to
-  ``min``/``max``.
-
-These tests assert that ``min``/``max`` are emitted for every actuated joint,
-match the URDF ``<limit>``, and sit **outside** any ``<xacro:if>`` so real and
-mock hardware always see the same command_interface envelope.
-"""
+"""URDF position limits in the generated ros2_control command interfaces."""
 
 from __future__ import annotations
 
 from pathlib import Path
-import re
 import xml.etree.ElementTree as ET
 
 from lucy_config_generator.generate import generate_from_xacro_string_for_tests
@@ -138,30 +120,6 @@ def test_position_limits_match_urdf():
         params = {p.attrib["name"]: p.text for p in cmd.findall("param")}
         assert float(params["min"]) == lo_expected, name
         assert float(params["max"]) == hi_expected, name
-
-
-def test_position_limits_apply_to_every_plugin_path():
-    """
-    Property: ``min``/``max`` are not gated on ``use_mock_hardware``.
-
-    All three runtime plugins (GazeboSimSystem, EmulatorSystem,
-    LucySystemHardware) read the same ``<command_interface>`` block, so
-    the limit params must sit outside every ``xacro:if`` / ``xacro:unless``.
-    """
-    xacro = _render_ros2_control(simulation_only=False)
-
-    # Strip every <xacro:if>...</xacro:if> and <xacro:unless>...</xacro:unless>
-    # subtree, then re-check that limits remain. If a limit param were nested
-    # inside one of those gates it would disappear from this stripped view.
-    stripped = re.sub(
-        r"<xacro:(if|unless)\b[^>]*>.*?</xacro:\1>",
-        "",
-        xacro,
-        flags=re.DOTALL,
-    )
-    assert stripped.count("<command_interface") == xacro.count("<command_interface")
-    assert stripped.count('<param name="min">') == xacro.count('<param name="min">')
-    assert stripped.count('<param name="max">') == xacro.count('<param name="max">')
 
 
 def test_position_limits_identical_between_simulation_and_hardware_modes():

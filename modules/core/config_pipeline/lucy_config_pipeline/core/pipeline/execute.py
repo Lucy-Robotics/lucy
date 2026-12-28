@@ -50,6 +50,7 @@ def run_pipeline(
     build_timeout_seconds: int,
     log_error: Callable[[str], None],
     cancelled: Callable[[], bool] = lambda: False,
+    active_backend: str | None = None,
 ) -> PipelineResult:
     result = PipelineResult(config_name=config_store.get_active_name())
     config_lock = (
@@ -69,6 +70,7 @@ def run_pipeline(
                 log_error=log_error,
                 cancelled=cancelled,
                 locks=run_locks,
+                active_backend=active_backend,
             )
     except PipelineAbort as abort:
         result.errors.extend(abort.errors)
@@ -101,6 +103,7 @@ def _run(
     log_error: Callable[[str], None],
     cancelled: Callable[[], bool],
     locks: ExitStack,
+    active_backend: str | None,
 ) -> None:
     def start(phase: str) -> None:
         if cancelled():
@@ -165,11 +168,13 @@ def _run(
         render_outputs(
             request,
             paths,
+            active_backend=active_backend,
             data=data,
             config_yaml=config.text,
             boards_set=boards_set,
-            installs_firmware=builds_firmware,
+            builds_firmware=builds_firmware,
             progress=progress,
+            cancelled=cancelled,
         )
         if skips_firmware:
             reason = skip_mcu_reason(data, boards)

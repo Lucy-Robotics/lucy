@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import importlib.util
 from pathlib import Path
+import sys
 
 import pytest
 
@@ -248,6 +249,14 @@ def test_a_lucyd_backend_is_refused_with_its_command(mod, web, backend, start):
     assert start in str(error.value)
     with pytest.raises(RuntimeError, match=f"web_ros_api.launch.py: {message}"):
         web._refuse_lucyd_backends(_context(backend=backend))
+
+
+def test_the_refusal_does_not_need_the_emulator_module(monkeypatch):
+    monkeypatch.setitem(sys.modules, "lucy_emulator", None)
+    monkeypatch.delitem(sys.modules, "lucy_emulator.generated", raising=False)
+    launch = _load_launch_module("lucy.launch.py")
+    with pytest.raises(RuntimeError, match="gazebo is not a lucy_bringup backend"):
+        launch.launch_settings(_context(backend="gazebo"))
 
 
 def test_the_emulator_is_not_refused(mod, web):

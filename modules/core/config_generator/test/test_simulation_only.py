@@ -40,9 +40,6 @@ def test_simulation_only_keeps_three_controllers_and_per_board_blocks():
     xacro = out["inmoov_ros2_control.xacro"]
     expected_boards = list(data["boards"].keys())
     assert xacro.count('<ros2_control name="') == len(expected_boards)
-    assert "use_mock_hardware" in xacro
-    assert "lucy_ros2_control_hardware/LucySystemHardware" in xacro
-    assert "lucy_emulator_control/EmulatorSystem" in xacro
     assert "mock_components/GenericSystem" not in xacro
 
     actuator_joints = sorted(a["urdf_joint"] for a in data["actuators"])

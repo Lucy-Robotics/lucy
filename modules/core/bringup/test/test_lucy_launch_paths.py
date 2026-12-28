@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import importlib.util
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -36,20 +37,17 @@ def mod():
 
 @pytest.fixture
 def robot(mod, tmp_path, monkeypatch):
-    from lucy_config_generator.generated_files import GeneratedFiles
-
     root = tmp_path / "arm_urdf"
     (root / "config").mkdir(parents=True)
     (root / "config" / "robot_definition.yaml").write_text("robot_name: arm\n")
     seen = []
 
-    def ensure(config_dir, robot_root, robot_package=""):
-        seen.append((config_dir, robot_root, robot_package))
-        out = config_dir.parent / "generated"
-        return GeneratedFiles(out, "arm.xacro", out / "ctrl.yaml", None)
+    def ensure(source_text, config_dir, robot_root):
+        seen.append((config_dir, robot_root))
+        return SimpleNamespace(folder=config_dir.parent / "emulator")
 
     monkeypatch.setattr(mod, "_robot_root", lambda _package: root)
-    monkeypatch.setattr(mod, "ensure_generated", ensure)
+    monkeypatch.setattr("lucy_emulator.generated.ensure_emulator_files", ensure)
     monkeypatch.delenv("LUCY_CONFIG_DIR", raising=False)
     return root, seen
 
@@ -70,10 +68,12 @@ def test_launch_points_the_stack_at_the_regenerated_cache(mod, robot, tmp_path):
     root, seen = robot
     config_dir = tmp_path / "user" / "hardware"
     cfg = resolved(mod, config_dir=str(config_dir))
-    assert seen == [(config_dir, root, "arm_urdf")]
+    assert seen == [(config_dir, root)]
     assert not config_dir.exists()
     assert cfg["config_dir"] == str(config_dir)
-    assert cfg["controllers_yaml"] == str(tmp_path / "user" / "generated" / "ctrl.yaml")
+    assert cfg["controllers_yaml"] == str(
+        tmp_path / "user" / "emulator" / "controllers.yaml"
+    )
     assert cfg["urdf_path"].endswith("robot.urdf.xacro")
 
 

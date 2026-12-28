@@ -3,8 +3,11 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 from pathlib import Path
+import re
 import shutil
+import sys
 
+from lucy_config_generator.data_dir import backend_dir_for
 from lucy_config_generator.definition import seeded_text
 from lucy_config_generator.physical_limits import PHYSICAL_LIMIT_KEYS
 from lucy_control_supervisor.calibration_status import uncalibrated_actuators
@@ -29,12 +32,12 @@ def definition(calibrated: bool, rate: int = 100) -> str:
 
 class Params(StackParams):
 
-    def __init__(self, config_dir: Path, package_root: Path):
+    def __init__(self, config_dir: Path, package_root: Path, mock: bool = False):
         values = {
             "urdf_path": "robot.urdf.xacro",
             "base_path": "base",
             "controllers_yaml": "controllers.yaml",
-            "use_mock_hardware": False,
+            "use_mock_hardware": mock,
             "ros2_control_file": "",
             "config_dir": str(config_dir),
             "package_root": str(package_root),
@@ -62,6 +65,12 @@ def write_definition(root: Path, text: str) -> None:
     (root / "config" / "robot_definition.yaml").write_text(text, encoding="utf-8")
 
 
+@pytest.fixture
+def needs_hardware():
+    pytest.importorskip("lucy_hardware")
+
+
+@pytest.mark.usefixtures("needs_hardware")
 def test_a_fresh_install_is_uncalibrated_per_the_definition(robot):
     config_dir, root = robot
     write_definition(root, definition(calibrated=False))
@@ -73,6 +82,7 @@ def test_a_fresh_install_is_uncalibrated_per_the_definition(robot):
     assert uncalibrated_actuators(cfg.source_yaml) == missing
 
 
+@pytest.mark.usefixtures("needs_hardware")
 def test_a_stale_active_yaml_does_not_hide_the_definition_limits(robot):
     config_dir, root = robot
     write_definition(root, definition(calibrated=True))
@@ -83,3 +93,34 @@ def test_a_stale_active_yaml_does_not_hide_the_definition_limits(robot):
     assert missing != []
     assert cfg.source_yaml != config_dir / "active.yaml"
     assert (config_dir / "active.yaml").read_text(encoding="utf-8") == stale
+
+
+@pytest.mark.parametrize(
+    "mock, backend, plugin",
+    [
+        (True, "emulator", "lucy_emulator_control/EmulatorSystem"),
+        (False, "hardware", "lucy_ros2_control_hardware/LucySystemHardware"),
+    ],
+)
+def test_each_mode_runs_on_the_files_of_its_backend(robot, mock, backend, plugin):
+    config_dir, root = robot
+    pytest.importorskip(f"lucy_{backend}")
+    write_definition(root, definition(calibrated=True))
+    cfg = Params(config_dir, root, mock=mock)._cfg()
+    folder = backend_dir_for(config_dir, backend)
+    assert cfg.controllers_yaml == folder / "controllers.yaml"
+    assert cfg.source_yaml == folder / "source.yaml"
+    assert f"ros2_control_dir:={folder}" in cfg.generated_xacro_args
+    text = (folder / cfg.ros2_control_file).read_text(encoding="utf-8")
+    assert set(re.findall("<plugin>(.*?)</plugin>", text)) == {plugin}
+    assert cfg.controllers_yaml.is_file()
+
+
+@pytest.mark.parametrize("mock, other", [(True, "hardware"), (False, "emulator")])
+def test_a_mode_does_not_need_the_other_backend(robot, monkeypatch, mock, other):
+    config_dir, root = robot
+    write_definition(root, definition(calibrated=True))
+    pytest.importorskip("lucy_emulator" if mock else "lucy_hardware")
+    monkeypatch.setitem(sys.modules, f"lucy_{other}", None)
+    monkeypatch.delitem(sys.modules, f"lucy_{other}.generated", raising=False)
+    assert Params(config_dir, root, mock=mock)._cfg().source_yaml.is_file()

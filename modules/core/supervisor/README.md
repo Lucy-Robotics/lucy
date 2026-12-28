@@ -15,7 +15,7 @@ through `/lucy_control/restart` (`std_srvs/Trigger`).
 | `supervisor_node.py` | The glue: a 0.1 s tick, a one-thread worker, the services and topics. |
 
 Only the tick dispatches events to the machine. The worker runs what blocks (`_cfg`
-with `ensure_generated`, xacro, terminating the children) and only returns results.
+with `backend_files`, xacro, terminating the children) and only returns results.
 No callback sleeps, so `/lucy/active_client` (torque) stays responsive during a restart.
 
 ## States

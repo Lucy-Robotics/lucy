@@ -279,9 +279,10 @@ def render_ros2_control_xacro(
     board_ids: list[str],
     urdf_limits: dict[str, tuple[float, float]],
     env: jinja2.Environment | None = None,
+    template: str = "ros2_control.xacro.j2",
 ) -> str:
     env = env or jinja_env()
-    tpl = env.get_template("ros2_control.xacro.j2")
+    tpl = env.get_template(template)
     return tpl.render(
         robot_name=data.get("robot_name") or "robot",
         blocks=[

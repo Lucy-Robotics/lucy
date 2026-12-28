@@ -54,7 +54,7 @@ exec = ["python", "%w/modules/backends/hardware/scripts/firmware_usb_access.py",
 [units."urdf@"]
 type = "oneshot"
 description = "Write the hardware URDF and controllers.yaml of one robot instance"
-exec = ["python", "-m", "lucy_config_generator.backend_stack", "%w/modules/robots/%1", "%t/%i", "--backend", "hardware"]
+exec = ["python", "-m", "lucy_hardware.stack", "%w/modules/robots/%1", "%t/%i"]
 requires = ["hardware.usb_access@%i"]
 after = ["hardware.usb_access@%i"]
 before = ["core.rsp@%i", "hardware.control@%i"]
@@ -62,7 +62,7 @@ before = ["core.rsp@%i", "hardware.control@%i"]
 [units."calibrated@"]
 type = "oneshot"
 description = "Succeeds once every enabled actuator has physical limits; fails while waiting for calibration"
-exec = ["python", "-m", "lucy_config_generator.require_calibrated", "%w/modules/robots/%1"]
+exec = ["python", "-m", "lucy_hardware.require_calibrated", "%t/%i"]
 requires = ["hardware.urdf@%i"]
 after = ["hardware.urdf@%i"]
 

@@ -46,15 +46,17 @@ def test_defaults_describe_a_real_robot_without_auto_recover():
     assert values["autostart"] is True
 
 
-def test_hardware_reports_the_actuators_without_limits(tmp_path, hardware):
-    cfg, missing = Params(config_dir=str(hardware), urdf_path="r.urdf")._load_cfg()
+def test_hardware_reports_the_actuators_without_limits(hardware):
+    values = {"controllers_yaml": "c.yaml", "urdf_path": "r.urdf"}
+    cfg, missing = Params(config_dir=str(hardware), **values)._load_cfg()
     assert cfg.config_dir == hardware
     assert cfg.urdf_path.name == "r.urdf"
     assert missing == ["elbow"]
 
 
 def test_mock_hardware_never_waits_for_calibration(hardware):
-    _cfg, missing = Params(config_dir=str(hardware), use_mock_hardware=True)._load_cfg()
+    values = {"controllers_yaml": "c.yaml", "use_mock_hardware": True}
+    _cfg, missing = Params(config_dir=str(hardware), **values)._load_cfg()
     assert missing == []
 
 
@@ -64,12 +66,21 @@ def test_the_cache_is_refreshed_only_when_the_package_is_known(
     calls = []
     monkeypatch.setattr(
         stack_params,
-        "ensure_generated",
-        lambda d, root: calls.append((d, root)) or SimpleNamespace(source_yaml=None),
+        "backend_files",
+        lambda d, root, mock: calls.append((d, root, mock))
+        or {"controllers_yaml": root, "ros2_control_file": "x.xacro"},
     )
-    Params(config_dir=str(hardware))._cfg()
+    Params(config_dir=str(hardware), controllers_yaml="c.yaml")._cfg()
     Params(config_dir=str(hardware), package_root=str(tmp_path / "pkg"))._cfg()
-    assert calls == [(hardware, tmp_path / "pkg")]
+    assert calls == [(hardware, tmp_path / "pkg", False)]
+
+
+@pytest.mark.parametrize("source", ["parameter", "environment"])
+def test_a_config_dir_alone_is_refused(hardware, monkeypatch, source):
+    monkeypatch.setenv("LUCY_CONFIG_DIR", str(hardware))
+    config_dir = str(hardware) if source == "parameter" else ""
+    with pytest.raises(ValueError, match="needs package_root.* or controllers_yaml"):
+        Params(config_dir=config_dir)._load_cfg()
 
 
 def test_an_empty_ros2_control_file_falls_back_to_the_inmoov_one(hardware):
@@ -88,7 +99,7 @@ def test_a_missing_or_broken_hardware_file_counts_as_uncalibrated(tmp_path):
 
 
 def test_without_a_package_the_hardware_file_is_active_yaml(tmp_path, hardware):
-    cfg = Params(config_dir=str(hardware))._cfg()
+    cfg = Params(config_dir=str(hardware), controllers_yaml="c.yaml")._cfg()
     assert cfg.source_yaml is None
     assert cfg.hardware_yaml == hardware / "active.yaml"
     assert Params(config_dir="")._cfg().hardware_yaml is None
