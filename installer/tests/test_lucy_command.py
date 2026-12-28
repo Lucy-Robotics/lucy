@@ -147,6 +147,68 @@ def test_update_pulls_then_installs(clone, monkeypatch):
     assert ran == [["git", "pull", "--ff-only"]] and calls == [[]]
 
 
+GENERATE = """import json, sys
+from pathlib import Path
+if Path("broken").exists():
+    sys.exit(1)
+ids = sorted(path.parent.name for path in Path("modules").glob("*/*/module.toml"))
+Path("installer/modules.json").write_text(
+    json.dumps({"modules": [{"id": name, "module_type": "addon"} for name in ids]}, indent=2))
+"""
+
+
+def _git(cwd, *args):
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", *args],
+                   cwd=cwd, check=True)
+
+
+def _add_module(root, name):
+    folder = root / "modules" / "addons" / name
+    folder.mkdir(parents=True)
+    (folder / "module.toml").touch()
+    subprocess.run([sys.executable, "installer/gen_modules.py"], cwd=root, check=True)
+
+
+@pytest.fixture
+def clone_with_own_module(tmp_path, monkeypatch):
+    """A clone with a module of `lucy new`, and an upstream that added one since."""
+    upstream, root, calls = tmp_path / "upstream", tmp_path / "clone", []
+    (upstream / "installer").mkdir(parents=True)
+    (upstream / "installer" / "gen_modules.py").write_text(GENERATE)
+    _git(upstream, "init", "-q")
+    for name in ("first", "second"):
+        _add_module(upstream, name)
+        _git(upstream, "add", ".")
+        _git(upstream, "commit", "-qm", name)
+        if name == "first":
+            _git(tmp_path, "clone", "-q", str(upstream), str(root))
+    _add_module(root, "mine")
+    monkeypatch.setattr(lucy_cli, "ROOT", root)
+    monkeypatch.setattr(lucy_cli.module_selection, "current_environment", lambda root: "local")
+    monkeypatch.setattr(lucy_cli, "install_py", lambda *a: calls.append(list(a)) or 0)
+    return root, calls
+
+
+def _catalog(root):
+    return lucy_cli.module_selection.module_ids(lucy_cli.module_selection.catalog(root))
+
+
+def test_update_keeps_a_module_of_lucy_new_when_upstream_changed_the_catalog(clone_with_own_module):
+    root, calls = clone_with_own_module
+    assert lucy_cli.main(["update"]) == 0
+    assert _catalog(root) == ["first", "mine", "second"] and calls == [[]]
+
+
+def test_an_update_that_fails_keeps_the_module_for_the_next_one(clone_with_own_module):
+    root, calls = clone_with_own_module
+    (root / "broken").touch()
+    assert lucy_cli.main(["update"]) != 0
+    assert _catalog(root) == ["first", "mine"] and not calls
+    (root / "broken").unlink()
+    assert lucy_cli.main(["update"]) == 0
+    assert _catalog(root) == ["first", "mine", "second"]
+
+
 def test_build_rebuilds_like_the_old_rebuild_entry(clone):
     _, calls = clone
     assert lucy_cli.main(["build"]) == 0

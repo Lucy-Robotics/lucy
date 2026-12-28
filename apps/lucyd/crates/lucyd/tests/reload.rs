@@ -183,6 +183,63 @@ async fn a_module_of_the_user_that_lucyd_cannot_read_is_left_out() {
     daemon.shutdown().await;
 }
 
+/// Reloads with what the user left of `pad`: nothing, or a manifest lucyd cannot read.
+async fn lose_the_module_of_the_user(workspace: &Workspace, daemon: &Daemon, deleted: bool) {
+    if !deleted {
+        add_a_module_of_the_user(workspace, daemon, Some("[units.")).await;
+        return;
+    }
+    let catalog = std::fs::read_to_string(workspace.file("installer/modules.json")).unwrap();
+    let mut catalog: serde_json::Value = serde_json::from_str(&catalog).unwrap();
+    catalog["modules"].as_array_mut().unwrap().remove(3);
+    std::fs::write(
+        workspace.file("installer/modules.json"),
+        catalog.to_string(),
+    )
+    .unwrap();
+    install(workspace, &["demo", "arm"]);
+    daemon.send(Command::Reload).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_program_the_user_deletes_or_breaks_stops_and_the_robot_keeps_running() {
+    for deleted in [true, false] {
+        let workspace = workspace(&["demo", "arm"]);
+        let mut daemon = running(&workspace, "arm").await;
+        add_a_module_of_the_user(&workspace, &daemon, None).await;
+        daemon.wait_for("pad.joy@arm", ActiveState::Active).await;
+        let motor = pid(&daemon, "demo.motor@arm").await;
+
+        lose_the_module_of_the_user(&workspace, &daemon, deleted).await;
+        daemon.wait_for("pad.joy@arm", ActiveState::Inactive).await;
+
+        assert_eq!(pid(&daemon, "demo.motor@arm").await, motor);
+        daemon.shutdown().await;
+    }
+}
+
+#[tokio::test]
+async fn a_typo_in_a_robot_of_the_user_leaves_its_running_units_alone() {
+    let workspace = workspace(&["demo", "arm"]);
+    let catalog = std::fs::read_to_string(workspace.file("installer/modules.json")).unwrap();
+    std::fs::write(
+        workspace.file("installer/modules.json"),
+        catalog.replace("addon", "robot"),
+    )
+    .unwrap();
+    let mut daemon = running(&workspace, "arm").await;
+    add_a_module_of_the_user(&workspace, &daemon, None).await;
+    daemon.wait_for("pad.joy@arm", ActiveState::Active).await;
+    let joy = pid(&daemon, "pad.joy@arm").await;
+
+    for _ in 0..2 {
+        lose_the_module_of_the_user(&workspace, &daemon, false).await;
+        let unit = daemon.detail("pad.joy@arm").await;
+        assert_eq!((unit.pid, unit.summary.job), (joy, None));
+    }
+    daemon.shutdown().await;
+}
+
 #[tokio::test]
 async fn an_added_robot_starts_without_touching_the_running_one() {
     let workspace = workspace(&["demo", "arm"]);

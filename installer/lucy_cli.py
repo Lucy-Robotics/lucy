@@ -169,10 +169,28 @@ def doctor() -> int:
     return run(["pixi", "run", "-e", env, "doctor"])
 
 
+def pull() -> int:
+    """git pull, which stops on the modules `lucy new` wrote in the tracked catalog: they are put back after it."""
+    name = module_selection.CATALOG.as_posix()
+    catalog = ROOT / name
+    tracked = local_environment.committed(ROOT, name)
+    if not tracked or catalog.read_text(encoding="utf-8") == tracked:
+        return run(["git", "pull", "--ff-only"])
+    edited = catalog.read_bytes()
+    # Not pixi run: the pull may need a newer Pixi, which install.py gets.
+    env = ROOT / ".pixi" / "envs" / module_selection.current_environment(ROOT)
+    python = env / ("python.exe" if os.name == "nt" else "bin/python")
+    rc = (run(["git", "checkout", "--", name]) or run(["git", "pull", "--ff-only"])
+          or run([str(python) if python.is_file() else sys.executable, "installer/gen_modules.py"]))
+    if rc != 0:
+        catalog.write_bytes(edited)
+    return rc
+
+
 def update(plain: bool = False) -> int:
     if (ROOT / ".git").exists():
         local_environment.restore(ROOT)
-        rc = run(["git", "pull", "--ff-only"])
+        rc = pull()
         if rc != 0:
             return rc
     return install_py(*plain_flag(plain))
