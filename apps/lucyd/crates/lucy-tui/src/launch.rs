@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use lucyd_proto::{ActiveState, Command, JobKind, UnitSummary};
 
-use crate::app::{App, Key, Link as Daemon};
+use crate::app::{App, Key};
 use crate::catalog::{
     stage, unit_rank, Link, Section, ADD_INTERFACE, ADD_ROBOT, DEFAULT_ROBOT, HARDWARE_UNIT,
     PANEL_SESSION, PANEL_UNIT, PANEL_URL,
@@ -416,9 +416,6 @@ impl App {
     }
 
     fn toggle(&mut self) -> Vec<Command> {
-        if !matches!(self.link, Daemon::Connected { .. }) {
-            return vec![];
-        }
         let rows = self.launch_rows();
         let row = rows[self.launch.cursor.min(rows.len() - 1)];
         let planned = if self.is_checked(&row) {

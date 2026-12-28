@@ -1,10 +1,8 @@
-use std::net::SocketAddr;
-
 use lucyd_proto::{
     ActiveState, ArgInfo, Command, InstanceInfo, JobKind, ModuleInfo, UnitKind, UnitSummary,
 };
 
-use super::{App, Input, Key, Link, Panel, Tab};
+use super::{App, Input, Key, Panel, Tab};
 use crate::catalog::{Section, PANEL_SESSION, PANEL_UNIT};
 use crate::last_robot::LastRobot;
 use crate::launch::{robot_arguments, Page, Row, Status};
@@ -63,10 +61,6 @@ fn robot(id: &str, name: &str) -> ModuleInfo {
     }
 }
 
-fn address() -> SocketAddr {
-    "127.0.0.1:7420".parse().unwrap()
-}
-
 fn listing() -> Vec<ModuleInfo> {
     let mut simulation = target("lucy.simulation@", true);
     simulation.unavailable = Some("needs module `gazebo`, which is not installed".into());
@@ -107,11 +101,6 @@ fn listing() -> Vec<ModuleInfo> {
 
 fn loaded() -> App {
     let mut app = App::default();
-    app.update(Input::Connected {
-        address: address(),
-        version: "0.1.0".into(),
-        workspace: "/ws".into(),
-    });
     app.update(Input::Modules(listing()));
     app
 }
@@ -255,30 +244,10 @@ fn run(app: &mut App, unit: &str, state: ActiveState) {
 }
 
 #[test]
-fn connecting_subscribes_then_lists_the_units_and_the_instances() {
-    let mut app = App::default();
-    let commands = app.update(Input::Connected {
-        address: address(),
-        version: "0.1.0".into(),
-        workspace: "/ws".into(),
-    });
-    assert_eq!(
-        commands,
-        [Command::Subscribe, Command::List, Command::Instances]
-    );
-    assert!(matches!(app.link, Link::Connected { .. }));
-}
-
-#[test]
-fn losing_the_daemon_turns_the_link_back_to_connecting() {
+fn losing_lucyd_closes_the_interface() {
     let mut app = loaded();
     app.update(Input::Disconnected);
-    assert_eq!(
-        app.link,
-        Link::Connecting {
-            address: Some(address())
-        }
-    );
+    assert!(!app.running && app.lost_lucyd);
 }
 
 #[test]
@@ -674,14 +643,6 @@ fn a_refused_start_is_unticked_with_its_reason() {
 }
 
 #[test]
-fn nothing_is_toggled_without_lucyd() {
-    let mut app = loaded();
-    app.update(Input::Disconnected);
-    assert!(choose(&mut app, "lucy.emulator@").is_empty());
-    assert!(checked(&app).is_empty());
-}
-
-#[test]
 fn the_cursor_wraps_and_sections_fold() {
     let mut app = loaded();
     press(&mut app, Key::Up);
@@ -717,14 +678,11 @@ fn quitting_asks_first_then_leaves_once_lucyd_is_gone() {
     assert_eq!(press(&mut app, Key::Char('q')), [Command::Shutdown]);
     assert!(app.running);
     app.update(Input::Disconnected);
-    assert!(!app.running);
+    assert!(!app.running && !app.lost_lucyd);
 }
 
 fn after(backend: &str, robot: &str) -> App {
-    let mut app = App {
-        link: loaded().link,
-        ..App::default()
-    };
+    let mut app = App::default();
     app.launch.last = Some(LastRobot {
         backend: backend.into(),
         robot: robot.into(),

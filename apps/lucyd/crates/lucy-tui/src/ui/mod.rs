@@ -2,7 +2,6 @@ mod detail;
 mod footer;
 mod glyph;
 mod launch;
-mod status;
 mod tree;
 
 use ratatui::layout::{Constraint, Layout, Rect};
@@ -12,8 +11,6 @@ use ratatui::widgets::{Block, Clear, Paragraph, Tabs};
 use ratatui::Frame;
 
 use crate::app::{App, Panel, Picker, Tab};
-
-const TABS_WIDTH: u16 = 16;
 
 pub fn launch_height(height: u16) -> u16 {
     height.saturating_sub(1)
@@ -94,10 +91,7 @@ fn draw_tabs(frame: &mut Frame, area: Rect, app: &App) {
                 .add_modifier(Modifier::BOLD | Modifier::REVERSED),
         )
         .divider("│");
-    let [left, right] =
-        Layout::horizontal([Constraint::Length(TABS_WIDTH), Constraint::Min(0)]).areas(area);
-    frame.render_widget(tabs, left);
-    status::draw(frame, right, app);
+    frame.render_widget(tabs, area);
 }
 
 fn fit(text: &str, room: usize) -> String {
