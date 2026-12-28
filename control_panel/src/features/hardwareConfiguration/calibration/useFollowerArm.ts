@@ -10,7 +10,7 @@ import { followerMissing } from './calibrationGate.ts';
 import type { CalibrationStatus, HardwareIdentity, PluggedArm } from './calibrationModel.ts';
 
 /** What the calibration of the connected robot reports. Forgotten with the connection: the next robot may be simulated and report nothing. */
-function useCalibrationStatus(): CalibrationStatus | null {
+export function useCalibrationStatus(): CalibrationStatus | null {
     const { isConnected } = useRosConnection();
     const [status, setStatus] = useState<CalibrationStatus | null>(null);
     useEffect(() => {

@@ -4,7 +4,7 @@
  */
 
 import './withoutMessageChannel.ts';
-import { render } from './react-harness.ts';
+import { act, render, waitFor } from './react-harness.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
@@ -30,6 +30,26 @@ test('what the real arm reported goes away with its connection, and does not com
     await ros.setConnection('disconnected');
     await ros.setConnection('connected');
     assert.equal(page.container.textContent, 'no arm, fine');
+    await page.unmount();
+    await ros.setConnection('disconnected');
+});
+
+test('a refused Apply keeps its reason on screen when the identity service fails too', async () => {
+    const ros = fakeRosConnection({ services: {
+        '/lucy/calibration/command': { success: false, error: 'servos', message: 'wrist_roll did not answer.', status_json: '' },
+        '/lucy/hardware_identity': new Error('the calibration node is restarting'),
+    } });
+    await ros.setConnection('connected');
+    const page = await render(React.createElement(MemoryRouter, null,
+        React.createElement(FollowerCalibrationBadge, { robotPackage: 'so_arm101_urdf' })));
+    await ros.receive('/lucy/calibration/status', { ...EMPTY_STATUS, identity: { state: 'offsets_differ', message: '' } });
+    const click = (selector: string) => act(async () => document.querySelector<HTMLElement>(selector)!.click());
+    await click('[data-testid="follower-calibration-badge"] button');
+    await click('.ant-popconfirm-buttons .ant-btn-primary');
+
+    await waitFor(() => ros.serviceCalls('/lucy/calibration/command').length > 0);
+    await act(async () => {});
+    assert.match(page.container.textContent!, /Not applied: wrist_roll did not answer\./);
     await page.unmount();
     await ros.setConnection('disconnected');
 });
