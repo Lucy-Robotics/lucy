@@ -23,7 +23,6 @@ def run_flash_phase(
     *,
     data: dict,
     selected_boards: set[str] | None,
-    boards_built_ok: set[str],
     workspace_src: Path | None,
     artifact_dir: Path | None = None,
     picotool_timeout_seconds: int,
@@ -37,32 +36,27 @@ def run_flash_phase(
     on_confirmed: Callable[[str], None] = lambda _board: None,
     on_failed: Callable[[str, Exception], None] = lambda _board, _exc: None,
     cancelled: Callable[[], bool] = lambda: False,
-) -> tuple[list[str], list[str]]:
+) -> None:
     """
     Flash built UF2 images with picotool.
 
-    Only boards present in ``boards_built_ok`` are considered. Boards without a
-    non-empty ``serial_id`` are skipped (not counted as failure).
+    Boards without a non-empty ``serial_id`` are skipped (not counted as failure).
 
     After USB serial re-enumeration, optionally waits for an uptime message on
     the board uptime topic (see ``_uptime_topic``) when ``wait_uptime`` is set.
 
-    Returns ``(failed_board_ids, flashed_board_ids)`` in stable board order.
+    Reports each board, in stable order, to ``on_confirmed`` or ``on_failed``.
     """
     paths = resolve_firmware_paths(data, workspace_src, artifact_dir)
     plan = board_build_plan(data, selected_boards)
-    flashable = [(b, t) for b, t in plan if b in boards_built_ok]
     boards_map = data.get("boards", {})
-    needs_uf2 = any(not is_mega_board(boards_map.get(b, {})) for b, _ in flashable)
+    needs_uf2 = any(not is_mega_board(boards_map.get(b, {})) for b, _ in plan)
     if needs_uf2 and not paths.build_dir.is_dir():
         raise FileNotFoundError(paths.build_dir)
-    total = max(len(flashable), 1)
+    total = max(len(plan), 1)
     with_serial = boards_with_serial(data, selected_boards)
 
-    failed: list[str] = []
-    flashed: list[str] = []
-
-    for step_i, (board, target) in enumerate(flashable):
+    for step_i, (board, target) in enumerate(plan):
 
         def report(fraction: float, detail: str, *, row=step_i, board=board) -> None:
             feedback(
@@ -112,13 +106,11 @@ def run_flash_phase(
                     report=report,
                 )
         except Exception as exc:
-            failed.append(board)
             on_failed(board, exc)
             reason = flash_failure(board, exc)
             log_error(reason)
             report(0.9, reason)
             continue
-        flashed.append(board)
         on_confirmed(board)
         report(0.95, f"flash completed for {board}")
 
@@ -128,7 +120,6 @@ def run_flash_phase(
         detail="flash phase completed",
         board="",
     )
-    return failed, flashed
 
 
 def _flash_pico(

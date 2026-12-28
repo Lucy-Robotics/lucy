@@ -168,7 +168,6 @@ def _run(
                 boards,
                 result,
                 config_store,
-                boards_built_ok=set(plan_boards),
                 workspace_src=paths.workspace_src,
                 artifact_dir=paths.firmware_dir,
                 wait_uptime=wait_uptime,
