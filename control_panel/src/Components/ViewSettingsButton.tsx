@@ -12,14 +12,14 @@ export const ViewSettingsButton: React.FC<{ children: React.ReactNode }> = ({ ch
     const buttonRef = useRef<HTMLButtonElement>(null);
 
     const closeOnEscape = (e: React.KeyboardEvent) => {
-        if (e.key !== 'Escape') return;
+        if (!open || e.key !== 'Escape') return;
         e.stopPropagation();
         setOpen(false);
         buttonRef.current?.focus();
     };
 
     return (
-        <span className="viewer-settings-slot">
+        <span className="viewer-settings-slot" onKeyDown={closeOnEscape}>
             <Popover
                 trigger="click"
                 placement="bottomRight"
@@ -28,7 +28,7 @@ export const ViewSettingsButton: React.FC<{ children: React.ReactNode }> = ({ ch
                 open={open}
                 onOpenChange={setOpen}
                 content={(
-                    <div role="group" aria-label="View settings" className="viewer-settings-content" onKeyDown={closeOnEscape}>
+                    <div role="group" aria-label="View settings" className="viewer-settings-content">
                         {children}
                     </div>
                 )}

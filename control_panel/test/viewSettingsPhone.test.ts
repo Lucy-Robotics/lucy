@@ -76,3 +76,19 @@ test('on a desktop the mouse help and the settings keep their boxes', async () =
     assert.match(container.textContent!, /CONTROLS \(HELP\)/);
     assert.match(container.textContent!, /VIEW SETTINGS/);
 });
+
+test('on a phone Escape closes the settings without reaching the 3D view, from their button too', async () => {
+    await openViewer(phoneMatchMedia);
+    const reached: string[] = [];
+    const listen = (e: Event) => reached.push((e.target as HTMLElement).tagName);
+    window.addEventListener('keydown', listen);
+    for (const focused of [orthoSwitch, settingsButton]) {
+        await openSettings();
+        await act(async () => focused()!.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+        assert.ok(await waitFor(() => !isOpen()));
+    }
+    assert.deepEqual(reached, []);
+    await act(async () => settingsButton()!.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    window.removeEventListener('keydown', listen);
+    assert.deepEqual(reached, ['BUTTON']);
+});
