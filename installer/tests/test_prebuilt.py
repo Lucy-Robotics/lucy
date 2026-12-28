@@ -75,11 +75,12 @@ def test_each_platform_downloads_its_own_package_and_checks_it(packages):
             "url": f"{URL}/{package.name}", "sha256": hashlib.sha256(package.name.encode()).hexdigest()}
 
 
-def test_lucy_add_offers_each_addon_and_robot_that_needs_no_board_firmware():
+def test_lucy_add_offers_every_addon_and_robot():
     catalog = module_selection.catalog()
     offered = {m["id"] for m in module_packages.packaged(catalog)}
     optional = {m["id"] for m in catalog["modules"] if m["module_type"] in ("addon", "robot")} - set(module_packages.in_lucy(catalog))
-    assert optional - offered == {"inmoov_i2_urdf", "inmoov_urdf"}
+    assert offered == optional
+    assert module_packages.with_required("inmoov_urdf", catalog) == ["inmoov_urdf"]  # In simulation: no board firmware.
     assert module_packages.with_required("robocar_urdf", catalog) == ["teleop_gamepad", "video_stream", "robocar_urdf"]
 
 

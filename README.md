@@ -37,7 +37,7 @@ Lucy is built on ROS 2 Jazzy, installed with [Pixi](https://pixi.prefix.dev/) an
 curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer/install.sh | sh
 ```
 
-Then start Lucy with the command it prints, usually `lucy` in a new terminal. It takes 1.1 to 1.4 GB, in the `lucy` folder. `lucy add robocar_urdf` downloads another robot or addon. For Gazebo or the InMoov, or to change the code of Lucy, install [from source](#from-source).
+Then start Lucy with the command it prints, usually `lucy` in a new terminal. It takes 1.1 to 1.4 GB, in the `lucy` folder. `lucy add robocar_urdf` downloads another robot or addon. For Gazebo or the boards of the InMoov, or to change the code of Lucy, install [from source](#from-source).
 
 <details>
 <summary>NixOS</summary>
