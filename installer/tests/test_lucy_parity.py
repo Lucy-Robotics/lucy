@@ -21,6 +21,19 @@ import os, sys
 words = sys.argv[1:]
 if words[0] == "exec":
     os.execvp("git", words[3:])
+if words[0] in ("workspace", "install"):
+    import json, pathlib, re
+    manifest = pathlib.Path(words[words.index("--manifest-path") + 1])
+    text = manifest.read_text()
+    if words[0] == "workspace":
+        picks = json.dumps([words[i + 1] for i, word in enumerate(words) if word == "--feature"])
+        manifest.write_text(re.sub("^default = .*", f'default = {{{{ features = {{picks}}, solve-group = "lucy" }}}}', text, flags=re.M))
+        sys.exit()
+    module = manifest.parent / "share/lucy/modules/backends/gazebo/module.toml"
+    if (manifest.parent / "offline").exists():
+        sys.exit(1)
+    module.touch() if 'default = {{ features = ["gazebo"]' in text else module.unlink(missing_ok=True)
+    sys.exit()
 os.execv(sys.executable, words[words.index("python"):])
 """
 CATALOG = {"modules": [
@@ -38,10 +51,17 @@ class Lucy:
         self.modules = self.root / "modules" if is_clone else folder / "home" / "modules"
         self.is_clone, self.builds = is_clone, self.root / "builds"
         build_workspace.install_commands(self.root)
-        for name in ("random", "gazebo"):
-            module = self.root / next(m["path"] for m in CATALOG["modules"] if m["id"] == name)
-            module.mkdir(parents=True)
-            (module / "module.toml").touch()
+        for module in CATALOG["modules"]:
+            manifest = self.root / module["path"] / "module.toml"
+            manifest.parent.mkdir(parents=True)
+            if is_clone or module["id"] != "gazebo":
+                manifest.touch()
+        if not is_clone:
+            (self.root / "panel").mkdir()
+            (self.root / "panel" / "index.html").write_text("<head></head>")
+            (folder / "home" / "pixi.lock").touch()
+            (folder / "home" / "pixi.toml").write_text(
+                '[environments]\ndefault = { solve-group = "lucy" }\nmodules = { features = ["gazebo"], solve-group = "lucy" }\n')
         (self.root / ".lucy").mkdir()
         (self.root / "installer" / "modules.json").write_text(json.dumps(CATALOG))
         (self.root / ".lucy" / "installed.json").write_text(json.dumps({"modules": ["core", "random"], "environment": "minimal"}))
@@ -142,11 +162,25 @@ def test_only_a_clone_builds_ros_code(lucy, shared):
 
 def test_a_module_of_the_catalog_is_added_by_its_name(lucy):
     added = lucy("add", "gazebo")
+    assert added.returncode == 0, added.stderr
     if lucy.is_clone:
-        assert added.returncode == 0 and lucy.builds.read_text() == "--modules core,random,gazebo\n"
-    else:
-        assert added.returncode == 2 and "from source" in added.stderr
+        assert lucy.builds.read_text() == "--modules core,random,gazebo\n"
+    else:  # Downloaded, not built.
+        assert lucy.installed()["modules"] == ["core", "random", "gazebo"]
+        assert lucy("remove", "gazebo").returncode == 0 and lucy.installed()["modules"] == ["core", "random"]
     assert "unknown module(s) nope" in lucy("add", "nope").stderr
+
+
+@pytest.mark.parametrize("lucy", ["prebuilt"], indirect=True)
+def test_the_prebuilt_lucy_stays_as_it_was_when_a_module_cannot_be_added(lucy):
+    manifest = lucy.modules.parent / "pixi.toml"
+    before = manifest.read_text()
+    (lucy.modules.parent / "offline").touch()
+    assert lucy("add", "gazebo").returncode == 1 and manifest.read_text() == before
+    assert "one block" in lucy("add", "random").stderr and "one block" in lucy("remove", "random").stderr
+    manifest.write_text(before.replace('["gazebo"]', "[]"))
+    refused = lucy("add", "gazebo")
+    assert refused.returncode == 2 and "from source" in refused.stderr
 
 
 def test_a_shared_robot_lands_beside_the_robots(lucy, shared):
@@ -225,7 +259,7 @@ def test_a_module_written_before_the_first_install_keeps_its_default_modules(luc
     if is_built:
         (lucy.root / "install").mkdir()
     assert lucy("new", "robot", "my_arm").returncode == 0
-    assert lucy.installed()["modules"] == ["core", "random", *(["gazebo"] if is_built else []), "my_arm"]
+    assert lucy.installed()["modules"] == ["core", "random", *(["gazebo"] if is_built and lucy.is_clone else []), "my_arm"]
 
 
 def test_lucy_dev_reads_the_env_file_of_a_clone(lucy):

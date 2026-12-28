@@ -14,4 +14,8 @@ nodejs = ">=20"
 yarn = "*"
 
 [environments]
+# `lucy add` names modules of the catalog here, each a feature below.
+default = { solve-group = "lucy" }
+# Never installed: it locks what every module needs, so that adding one changes no other version.
+modules = { features = [], solve-group = "lucy" }
 panel = { features = ["panel"], no-default-feature = true }

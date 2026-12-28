@@ -25,8 +25,10 @@ class Installed:
 
     def __init__(self, folder):
         self.lucy, self.modules = folder / "share" / "lucy", folder / "modules"
-        for name in ("installer", ".lucy/run", "control_panel", "modules/addons/random"):
+        for name in ("installer", ".lucy/run", "control_panel", "modules/core", "modules/addons/random"):
             (self.lucy / name).mkdir(parents=True)
+        for module in CATALOG["modules"]:
+            (self.lucy / module["path"] / "module.toml").touch()
         self.update()
 
     def update(self, panel="packaged"):
@@ -144,6 +146,19 @@ def test_the_panel_is_built_only_when_an_interface_changed(lucy, node):
     assert lucy.build() and lucy.panel() == "build 6"
     index.unlink()
     assert lucy.build() and lucy.panel() == "build 8"
+
+
+def test_a_module_of_the_catalog_is_installed_once_its_manifest_is_there(lucy, node):
+    page = "<html><head></head></html>"
+    (lucy.lucy / "panel" / "index.html").write_text(page)
+    manifest = lucy.lucy / "modules" / "addons" / "random" / "module.toml"
+    manifest.unlink()
+    assert lucy.build() and lucy.installed() == ["core"]
+    assert lucy.panel() == '<html><head><script>globalThis.LUCY_MODULES=["core"]</script></head></html>'
+    manifest.touch()
+    for _ in range(2):  # Only its page changes, once: no build.
+        assert lucy.build() and lucy.installed() == ["core", "random"] and not node
+        assert lucy.panel().count("LUCY_MODULES") == 1 and '["core", "random"]' in lucy.panel()
 
 
 def test_an_addon_that_does_not_build_leaves_the_panel_as_it_was(lucy, node, capsys):

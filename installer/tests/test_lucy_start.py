@@ -71,6 +71,9 @@ def lucy(request, tmp_path):
         {"id": name, "module_type": kind, "path": f"modules/{name}", "requires": []}
         for name, kind in (("core", "core"), ("emulator", "backend"), ("so_arm101_urdf", "robot"), ("inmoov_urdf", "robot"))]}))
     (root / ".lucy" / "installed.json").write_text(json.dumps({"modules": ["core", "emulator", "so_arm101_urdf"]}))
+    for name in ("core", "emulator", "so_arm101_urdf"):
+        (root / "modules" / name).mkdir(parents=True)
+        (root / "modules" / name / "module.toml").touch()
     if request.param == "clone":
         (root / "install.py").touch()
     else:
@@ -156,6 +159,10 @@ def test_the_simulated_arm_starts_unless_another_robot_does(lucy, modules, robot
     state = lucy.calls.parent / ".lucy"
     (state / "run").mkdir()
     (state / "installed.json").write_text(json.dumps({"modules": modules}))
+    for name in ("so_arm101_urdf", "inmoov_urdf"):  # The package holds the manifests of its modules only.
+        manifest = state.parent / "modules" / name / "module.toml"
+        manifest.parent.mkdir(exist_ok=True)
+        manifest.touch() if name in modules else manifest.unlink(missing_ok=True)
     (state / "run" / "instances.json").write_text(json.dumps(robots))
     if last:
         (state / "tui.json").touch()

@@ -110,10 +110,10 @@ You pick backends, robots and addons; firmwares and drivers follow the robots th
 
 ## Prebuilt Lucy
 
-The `lucy` command and the way Lucy starts are the same code as in a clone. [place.py](../installer/place.py) tells which one runs, and only building differs. The default modules, the SO-101's host firmware and the built panel fit in one conda package, so a user needs Pixi but no clone, compiler, Rust or node. Each release publishes it ([prebuilt.yml](../.github/workflows/prebuilt.yml)). To build and try one:
+The `lucy` command and the way Lucy starts are the same code as in a clone. [place.py](../installer/place.py) tells which one runs, and only building differs. The default modules, the SO-101's host firmware and the built panel fit in one conda package, and each other addon or robot has a small one of its own, so a user needs Pixi but no clone, compiler, Rust or node. Each release publishes it ([prebuilt.yml](../.github/workflows/prebuilt.yml)). To build and try one:
 
 ```bash
-pixi run prebuilt-package                              # build/prebuilt/<platform>/lucy-<version>-<build>.conda
+pixi run prebuilt-package                              # build/prebuilt/<platform>/lucy-*.conda
 pixi run prebuilt-workspace https://<download folder>  # build/prebuilt/lucy-prebuilt.tar.gz, once the packages are at that URL
 LUCY_DIR=~/lucy-try LUCY_RELEASE=file://$PWD/build/prebuilt sh installer/install.sh   # the lucy command then starts this one
 ~/lucy-try/lucy                                        # opens the TUI and the panel, on a simulated arm
@@ -124,7 +124,9 @@ LUCY_DIR=~/lucy-try LUCY_RELEASE=file://$PWD/build/prebuilt sh installer/install
 - Linux often blocks the USB port of the arm: the installer and the panel say to run `lucy allow-usb` once, the only step that asks for a password.
 - The modules of the user are in `modules/` of the install folder, which an update never touches. Each start links them into the package. One Lucy cannot read, or that needs a module the package does not have, is left out with the reason. Their `[pixi]` packages are not installed and their ROS code is not built.
 - An addon with an interface is compiled into the panel: `lucy` rebuilds it when such an addon changed ([panel_build.py](../installer/prebuilt/panel_build.py)), in about 7 s, with the Node of the Pixi environment `panel`. When the build fails, the panel stays as it was. `lucy dev` serves the sources with Vite, on the port after the panel's.
-- It holds the default modules of the catalog, and `lucy add <name>` cannot add the others. Left out: the board firmwares (compiled for each board) and the Control Center.
+- `lucy add <name>` downloads a module of the catalog, already built ([module_packages.py](../installer/prebuilt/module_packages.py), [pick_modules.py](../installer/prebuilt/pick_modules.py)). Each is a feature of the installed `pixi.toml`, and adding one names it in the `default` environment. An update adds them again.
+- The prebuilt panel holds the interface of every module and shows those of the installed ones, so adding one builds nothing.
+- Left out: Gazebo, the InMoov robots, the board firmwares (compiled for each board) and the Control Center.
 - `lucy add <git address>` clones the module of another maker next to those of the user, with the Git of Pixi. `lucy remove` refuses a module that holds work of the user.
 - Built and run on Linux arm64; built on macOS arm64 and Windows.
 

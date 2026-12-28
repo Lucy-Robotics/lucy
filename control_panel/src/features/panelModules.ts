@@ -84,10 +84,19 @@ export interface PanelModule {
 }
 
 // A missing module folder is simply not in the build. Core never imports a module any other way.
-const MODULES = Object.values(import.meta.glob<PanelModule>(
+const BUILT = import.meta.glob<PanelModule>(
     '../../../modules/addons/*/panel/index.tsx',
     { eager: true, import: 'default' },
-));
+);
+
+/** The prebuilt panel holds every module and its page lists the installed ones. A clone builds only those. */
+export function installedModules<T>(built: Record<string, T>, installed?: string[]): T[] {
+    return Object.entries(built)
+        .filter(([path]) => !installed || installed.includes(path.split('/').at(-3) ?? ''))
+        .map(([, module]) => module);
+}
+
+const MODULES = installedModules(BUILT, (globalThis as { LUCY_MODULES?: string[] }).LUCY_MODULES);
 
 const WINDOW_MODULES = MODULES.filter((module): module is Required<Pick<PanelModule, 'useWindow'>> => !!module.useWindow);
 

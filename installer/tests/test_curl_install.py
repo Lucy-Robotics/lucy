@@ -142,6 +142,24 @@ def test_an_update_keeps_the_files_of_the_user(machine):
     assert (machine.root / "lucy" / "modules").is_dir()
 
 
+def test_an_update_adds_again_the_modules_it_replaced(machine):
+    machine.install()
+    manifest = machine.root / "lucy" / "pixi.toml"
+    fresh = manifest.read_text()
+    picked = 'default = { features = ["robocar_urdf", "ros_gui"], solve-group = "lucy" }'
+    manifest.write_text(fresh.replace('default = { solve-group = "lucy" }', picked))
+    assert picked in manifest.read_text()
+    with tarfile.open(machine.archive, "w:gz") as archive:
+        archive.add(SCRIPT.parent / "prebuilt" / "workspace.toml", "pixi.toml")
+        archive.addfile(tarfile.TarInfo("pixi.lock"))
+        launcher = machine.root / "launcher"
+        launcher.write_text('#!/bin/sh\necho "lucy $*" >> "$LOG"\n')
+        launcher.chmod(0o755)
+        archive.add(launcher, "lucy")
+    code, _, log = machine.install()
+    assert code == 0 and log[-1] == "lucy add robocar_urdf ros_gui"
+
+
 def test_a_failed_download_installs_nothing(machine):
     code, out, log = machine.install(ARCHIVE="/missing")
     assert code == 1 and "could not download" in out and len(log) == 1

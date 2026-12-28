@@ -104,7 +104,7 @@ The `lucy` command is the same however you installed Lucy.
 | `lucy` | Opens the Lucy TUI, and the control panel in the browser once it is ready |
 | `lucy --no-open` | Opens the Lucy TUI without opening the browser (or `LUCY_NO_OPEN=1` in `.env`) |
 | `lucy list` | Lists the modules |
-| `lucy add <module>` | Adds a module: a name of `lucy list` (from source only), or the address of a Git repository |
+| `lucy add <module>` | Adds a module: a name of `lucy list`, or the address of a Git repository |
 | `lucy remove <module>` | Removes a module |
 | `lucy new addon <name>` | Writes an addon of your own from an example (also `robot` or `program`) |
 | `lucy dev` | Shows each change of your modules as soon as you save it |

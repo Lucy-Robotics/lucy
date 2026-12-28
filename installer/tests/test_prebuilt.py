@@ -18,6 +18,7 @@ PREBUILT = ROOT / "installer" / "prebuilt"
 sys.path[:0] = [str(ROOT / "installer"), str(PREBUILT)]
 import build_workspace  # noqa: E402
 import lucy_cli  # noqa: E402
+import module_packages  # noqa: E402
 import module_selection  # noqa: E402
 import write_workspace  # noqa: E402
 
@@ -72,6 +73,37 @@ def test_each_platform_downloads_its_own_package_and_checks_it(packages):
     for package in packages:
         assert manifest["target"][package.parent.name]["dependencies"]["lucy"] == {
             "url": f"{URL}/{package.name}", "sha256": hashlib.sha256(package.name.encode()).hexdigest()}
+
+
+def test_lucy_add_offers_each_addon_and_robot_that_needs_no_board_firmware():
+    catalog = module_selection.catalog()
+    offered = {m["id"] for m in module_packages.packaged(catalog)}
+    optional = {m["id"] for m in catalog["modules"] if m["module_type"] in ("addon", "robot")} - set(module_packages.in_lucy(catalog))
+    assert optional - offered == {"inmoov_i2_urdf", "inmoov_urdf"}
+    assert module_packages.with_required("robocar_urdf", catalog) == ["teleop_gamepad", "video_stream", "robocar_urdf"]
+
+
+def test_a_module_package_depends_on_what_the_module_needs():
+    catalog = module_selection.catalog()
+    outputs = {o["package"]["name"]: o for o in module_packages.recipe(catalog)["outputs"][1:]}
+    assert outputs["lucy-robocar-urdf"]["requirements"]["run"] == [
+        "lucy ==${{ version }}", "lucy-teleop-gamepad ==${{ version }}", "lucy-video-stream ==${{ version }}"]
+    assert "ros-jazzy-joy *" in outputs["lucy-teleop-gamepad"]["requirements"]["run"]
+    names = [name for m in module_packages.packaged(catalog) for name in m["packages"]]
+    assert len(names) == len(set(names)) and not {glob for o in outputs.values() for glob in o["build"]["files"]} & {"**"}
+
+
+def test_adding_a_module_only_names_its_feature(tmp_path, packages):
+    names = ("lucy-robocar-urdf", "lucy-teleop-gamepad", "lucy-video-stream")
+    modules = [tmp_path / platform / f"{name}-1-h_0.conda" for platform in ("osx-arm64", "win-64") for name in names]
+    for module in modules:
+        module.write_bytes(module.name.encode())
+    manifest = tomllib.loads(write_workspace.render(packages, URL, modules))
+    assert manifest["environments"]["modules"]["features"] == ["teleop_gamepad", "video_stream", "robocar_urdf"]
+    assert "features" not in manifest["environments"]["default"]
+    robocar = manifest["feature"]["robocar_urdf"]["target"]
+    assert set(robocar) == {"osx-arm64", "win-64"} and set(robocar["win-64"]["dependencies"]) == set(names)
+    assert robocar["win-64"]["dependencies"]["lucy-robocar-urdf"]["url"] == f"{URL}/lucy-robocar-urdf-1-h_0.conda"
 
 
 def test_an_installed_lucy_uses_the_platforms_and_channels_of_a_clone(packages):
@@ -150,7 +182,7 @@ def test_the_package_holds_what_its_commands_run(tmp_path):
     build_workspace.install_unit_files(tmp_path, ["control_panel", "hardware"], module_selection.catalog())
     task = tomllib.loads((PREBUILT / "workspace.toml").read_text(encoding="utf-8"))["tasks"]["lucy"]["cmd"]
     imports = "import runpy, sys; sys.path.insert(0, sys.argv[1].rpartition('/')[0]); runpy.run_path(sys.argv[1])"
-    for script in {shlex.split(task)[1].removeprefix("$LUCY_ROOT/"), "installer/lucy_start.py", "installer/prebuilt/panel_build.py",
+    for script in {shlex.split(task)[1].removeprefix("$LUCY_ROOT/"), "installer/lucy_start.py", "installer/prebuilt/panel_build.py", "installer/prebuilt/pick_modules.py",
                    "installer/module_commands.py", *(command[0] for command in lucy_cli.SCRIPTS.values())}:
         subprocess.run([sys.executable, "-c", imports, (tmp_path / script).as_posix()], check=True,
                        env={**os.environ, "PIXI_PROJECT_ROOT": str(tmp_path)})

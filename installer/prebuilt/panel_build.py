@@ -4,14 +4,18 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import module_selection  # noqa: E402
 import place  # noqa: E402
-from user_modules import loaded_folders  # noqa: E402
+from host.unlinked_write import write_text_unlinked  # noqa: E402
+from user_modules import loaded_folders, names_of_lucy  # noqa: E402
 
 SOURCES = place.ROOT / "control_panel"
 PANEL = place.ROOT / "panel"
@@ -19,6 +23,7 @@ BUILT = place.ROOT / ".lucy" / "panel.json"
 NODE = ["pixi", "run", "--quiet", "--locked", "--environment", "panel",
         "--manifest-path", str(place.MODULES.parent / "pixi.toml")]
 LIBRARIES = "node_modules"
+INSTALLED = re.compile(r"<script>globalThis\.LUCY_MODULES=.*?</script>")
 
 
 def interfaces() -> list[Path]:
@@ -38,7 +43,18 @@ def fingerprint(panels: list[Path]) -> str | None:
 
 def index_page() -> str:
     """It names the hashed files of the build, so it tells one build from another."""
-    return hashlib.sha256((PANEL / "index.html").read_bytes()).hexdigest()
+    page = (PANEL / "index.html").read_text(encoding="utf-8")
+    return hashlib.sha256(INSTALLED.sub("", page).encode()).hexdigest()
+
+
+def show_installed_modules() -> None:
+    """The panel holds the interface of every module of Lucy: its page says which ones to show."""
+    index = PANEL / "index.html"
+    page = index.read_text(encoding="utf-8")
+    modules = json.dumps(module_selection.load(place.ROOT) or [])
+    shown = INSTALLED.sub("", page).replace("<head>", f"<head><script>globalThis.LUCY_MODULES={modules}</script>", 1)
+    if shown != page:
+        write_text_unlinked(index, shown)
 
 
 def holds(wanted: str | None) -> bool:
@@ -49,7 +65,9 @@ def holds(wanted: str | None) -> bool:
 
 def run_node(*command: str, cwd: Path) -> None:
     """What it prints only matters when it fails."""
-    done = subprocess.run([*NODE, *command], cwd=cwd, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    modules = ",".join([*names_of_lucy(), *(folder.name for folder in loaded_folders())])
+    done = subprocess.run([*NODE, *command], cwd=cwd, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          env={**os.environ, "LUCY_PANEL_MODULES": modules})
     if done.returncode:
         print(done.stdout, file=sys.stderr)
         done.check_returncode()
@@ -74,6 +92,12 @@ def replace_panel() -> None:
 
 
 def build() -> bool:
+    built = rebuild()
+    show_installed_modules()
+    return built
+
+
+def rebuild() -> bool:
     """Rebuild the panel when an interface changed. When that fails, the panel stays as it was."""
     panels = interfaces()
     wanted = fingerprint(panels)
