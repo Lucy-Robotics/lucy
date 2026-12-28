@@ -9,6 +9,8 @@ import type { StackStatus } from '../Utils/stackStatus.ts';
 interface RobotWaitInput {
     isAskingLucyd: boolean;
     isConnected: boolean;
+    /** The bridge is down and nothing dials it: auto-connect is off. */
+    needsConnect: boolean;
     noRobot: boolean;
     isSwitching: boolean;
     switchTimedOut: boolean;
@@ -27,13 +29,13 @@ export interface RobotWait {
     isStarting: boolean;
     /** What the page holds may come from another stack than the one it waits for. */
     isStale: boolean;
-    problem: { detail: string; fix: 'dismiss' | 'retry' } | null;
+    problem: { detail: string; fix: 'dismiss' | 'retry' | 'connect' } | null;
 }
 
 const CHECK_TUI = 'Check the Lucy TUI.';
 
 export function useRobotWait(input: RobotWaitInput): RobotWait {
-    const { isAskingLucyd, isConnected, noRobot, isSwitching, switchTimedOut, status, robotName, hasConfig, isConfigLoading, configError } = input;
+    const { isAskingLucyd, isConnected, needsConnect, noRobot, isSwitching, switchTimedOut, status, robotName, hasConfig, isConfigLoading, configError } = input;
 
     // The bridge of the robot being left stays up for a moment: only what comes after it drops is new.
     const [hasLeftOldStack, setHasLeftOldStack] = useState(false);
@@ -56,6 +58,9 @@ export function useRobotWait(input: RobotWaitInput): RobotWait {
         }
         if (!isSwitching && status?.status === 'stopping') return { ...starting, reason: `Stopping ${robotName}`, problem: null };
         const isStackStarting = isSwitching || status?.status === 'loading';
+        if (needsConnect && !isStackStarting && !isAskingLucyd) {
+            return { ...starting, reason: 'Not connected to Lucy', problem: { detail: 'Auto-connect is off in the settings.', fix: 'connect' } };
+        }
         return { ...starting, reason: isStackStarting ? `Starting ${robotName}` : 'Connecting to Lucy', problem: null };
     }
 

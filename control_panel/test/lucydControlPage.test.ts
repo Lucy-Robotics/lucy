@@ -215,6 +215,33 @@ test('a dropped connection takes the values and take control away until it is ba
     await close();
 });
 
+test('with auto-connect off, a dropped connection is not said to be coming back, and can be made again', async () => {
+    const { ros, close, text } = await renderRunningInMoov();
+    const dialled: string[] = [];
+    ros.bridge.connect = (async (url: string) => { dialled.push(url); }) as typeof ros.bridge.connect;
+    const setAutoConnect = (isOn: boolean) => act(async () => {
+        localStorage.setItem('autoConnectEnabled', String(isOn));
+        window.dispatchEvent(new window.Event('autoConnectChanged'));
+    });
+    const connectButton = () => [...document.querySelectorAll('button')].find((entry) => entry.textContent === 'Connect');
+
+    await setAutoConnect(false);
+    await ros.setConnection('disconnected');
+    assert.doesNotMatch(text(), /Connecting to Lucy/);
+    assert.ok(connectButton());
+    await act(async () => connectButton()!.click());
+    assert.deepEqual(dialled, [ros.bridge.currentUrl]);
+    await ros.setConnection('connecting');
+    assert.match(text(), /Connecting to Lucy/);
+
+    await ros.setConnection('disconnected');
+    await setAutoConnect(true);
+    assert.match(text(), /Connecting to Lucy/, 'the header dials again by itself');
+    assert.equal(connectButton(), undefined);
+    localStorage.removeItem('autoConnectEnabled');
+    await close();
+});
+
 test('switching backend hides the joints of the old stack while its bridge is still up', async () => {
     const { ros, lucyd, pick, close, control, isWaitingForJoints } = await renderRunningInMoov();
     assert.ok(await waitFor(() => !control().disabled));

@@ -10,6 +10,7 @@ import React, {
     useCallback,
     useContext,
     useMemo,
+    useSyncExternalStore,
 } from 'react';
 import { FollowerCalibrationBadge } from '../features/hardwareConfiguration/calibration/FollowerCalibrationBadge.tsx';
 import { armUnreachable, controlUnavailableReason } from '../features/hardwareConfiguration/calibration/calibrationGate.ts';
@@ -20,6 +21,7 @@ import { ExtensionsIcon } from '../Components/ExtensionsIcon.tsx';
 import { JointStateHandler } from "../Services/ros/handlers/JointState.handler";
 import { JointMoveContext, createJointMoveStore } from '../hooks/useJointMove';
 import { ControlModeHandler } from "../Services/ros/handlers/ControlMode.handler";
+import { RosService } from '../Services/ros/ros.service.ts';
 
 import { useRosConnection } from "../hooks/useRosConnection.hook";
 import { robotComponents, useModuleWindows, type ControlPage } from '../features/panelModules.ts';
@@ -56,7 +58,7 @@ import { useMotorOverheatGuard } from "../hooks/useMotorOverheatGuard";
 import { takeControlFromCurrentPose } from "../Services/ros/takeControlFromCurrentPose";
 import { withJointsEncoderFeedback } from "../Utils/jointFeedback.utils";
 import { MovableModal } from '../Components/MovableModal';
-import { isShowDegreesEnabled } from '../Components/SettingsModal';
+import { isAutoConnectEnabled, isShowDegreesEnabled } from '../Components/SettingsModal';
 import type { ControllerJointConfig } from '../Constants/rosConfig';
 import {
     UI_ACCENT_GREEN,
@@ -164,12 +166,18 @@ const ControlTakenModal: React.FC<ControlTakenModalProps> = ({
     </MovableModal>
 );
 
+function subscribeAutoConnect(onChange: () => void) {
+    window.addEventListener('autoConnectChanged', onChange);
+    return () => window.removeEventListener('autoConnectChanged', onChange);
+}
+
 function warnControlReleased(reason: string) {
     message.warning({ content: `Control released: ${reason}`, key: 'control-released' });
 }
 
 export const RobotControlPanel: React.FC = () => {
-    const { isConnected } = useRosConnection();
+    const { isConnected, isDisconnected, connect } = useRosConnection();
+    const isAutoConnectOn = useSyncExternalStore(subscribeAutoConnect, isAutoConnectEnabled);
     const launcherStatus = useStackStatus(isConnected);
     const launcher = useRobotSelection(isConnected, launcherStatus);
     const lucyd = useLucydRobotSelection(isConnected);
@@ -215,6 +223,7 @@ export const RobotControlPanel: React.FC = () => {
     const wait = useRobotWait({
         isAskingLucyd,
         isConnected,
+        needsConnect: isDisconnected && !isAutoConnectOn,
         noRobot,
         isSwitching: switchingTo !== null || switchingBackend !== null,
         switchTimedOut,
@@ -699,7 +708,12 @@ export const RobotControlPanel: React.FC = () => {
     const controlReason = isSending || noRobot ? '' : controlError || stackNotReady;
     const controlProblem = controlReason.charAt(0).toUpperCase() + controlReason.slice(1);
     const hudAlerts = isWaiting ? (
-        <RobotWaitNotice wait={wait} onDismiss={dismissSwitch} onRetry={() => void refetchActiveHardware()} />
+        <RobotWaitNotice
+            wait={wait}
+            onDismiss={dismissSwitch}
+            onRetry={() => void refetchActiveHardware()}
+            onConnect={() => { connect(RosService.getInstance().currentUrl, { persist: false }).catch(() => undefined); }}
+        />
     ) : (
         <>
             {controlProblem !== '' && (

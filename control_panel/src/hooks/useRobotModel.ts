@@ -318,6 +318,7 @@ export function useRobotModel(isExpected = true): UseRobotModelReturn {
                 // Disconnected / not published yet. Keep any cached model on
                 // screen; otherwise show the waiting state.
                 if (!globalCache.ready) {
+                    loadedUrdfRef.current = null;
                     setLoading(true);
                     setLoadingStatus('Waiting for robot description from ROS…');
                 }

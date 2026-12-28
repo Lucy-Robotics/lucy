@@ -11,9 +11,10 @@ interface RobotWaitNoticeProps {
     wait: RobotWait;
     onDismiss: () => void;
     onRetry: () => void;
+    onConnect: () => void;
 }
 
-export function RobotWaitNotice({ wait: { reason, problem }, onDismiss, onRetry }: RobotWaitNoticeProps) {
+export function RobotWaitNotice({ wait: { reason, problem }, onDismiss, onRetry, onConnect }: RobotWaitNoticeProps) {
     if (!problem) return <div className="chamfer-box wait-notice" role="status">{reason}</div>;
     return (
         <div className="chamfer-box control-error wait-problem" role="alert">
@@ -22,7 +23,9 @@ export function RobotWaitNotice({ wait: { reason, problem }, onDismiss, onRetry 
             </Tooltip>
             {problem.fix === 'dismiss'
                 ? <button type="button" aria-label="Dismiss" onClick={onDismiss}><CloseOutlined /></button>
-                : <button type="button" onClick={onRetry}>Retry</button>}
+                : problem.fix === 'connect'
+                    ? <button type="button" onClick={onConnect}>Connect</button>
+                    : <button type="button" onClick={onRetry}>Retry</button>}
         </div>
     );
 }
