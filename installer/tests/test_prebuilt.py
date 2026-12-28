@@ -216,11 +216,6 @@ def test_the_package_holds_the_sources_of_its_panel(tmp_path):
             assert (source.parent / path).is_file(), f"{source}: {path}"
 
 
-def test_a_panel_built_again_with_an_addon_still_offers_no_module_to_add():
-    assert "\nexport VITE_CAN_ADD_MODULES=false\n" in (PREBUILT / "activate.sh").read_text(encoding="utf-8")
-    assert '\n@set "VITE_CAN_ADD_MODULES=false"\n' in (PREBUILT / "activate.bat").read_text(encoding="utf-8")
-
-
 def test_an_installed_lucy_builds_its_panel_with_the_tools_of_a_clone():
     clone = tomllib.loads((ROOT / "pixi.toml").read_text(encoding="utf-8"))["dependencies"]
     installed = tomllib.loads((PREBUILT / "workspace.toml").read_text(encoding="utf-8"))

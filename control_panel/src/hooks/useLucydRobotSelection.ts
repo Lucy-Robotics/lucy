@@ -13,6 +13,7 @@ import type { StartPlan } from '../Services/lucyd/launch.ts';
 import type { Reply, UnitSummary } from '../Services/lucyd/types.ts';
 import { HARDWARE_BACKEND } from '../Utils/backendSwitchMenu.ts';
 import { lucydStackStatus } from '../Utils/lucydStackStatus.ts';
+import { addableModules } from '../Utils/lucyModules.ts';
 import type { LucyModules } from '../Utils/lucyModules.ts';
 import { moduleNames } from '../Utils/robotPackages.ts';
 import type { RobotList } from '../Utils/robotPackages.ts';
@@ -20,9 +21,8 @@ import type { StackStatus } from '../Utils/stackStatus.ts';
 import { forgetRobotModel } from './useRobotModel.ts';
 
 const SWITCH_TIMEOUT_MS = 180_000;
-// An installed Lucy has no `lucy add <module>` for the modules of the catalog.
-const canAddModules = import.meta.env.VITE_CAN_ADD_MODULES !== 'false';
-const supportedRobots = canAddModules ? catalog.filter(({ module_type }) => module_type === 'robot').map(({ id }) => id) : [];
+const addable = addableModules(catalog, (globalThis as { LUCY_ADDABLE?: string[] }).LUCY_ADDABLE);
+const supportedRobots = addable.filter(({ module_type }) => module_type === 'robot').map(({ id }) => id);
 
 interface Launch {
     plan: StartPlan;
@@ -232,7 +232,7 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
     );
 
     const lucyModules = useMemo<LucyModules | null>(
-        () => (canAddModules ? { modules: catalog, installed: modules.map(({ id }) => id) } : null),
+        () => ({ modules: addable, installed: modules.map(({ id }) => id) }),
         [modules],
     );
 

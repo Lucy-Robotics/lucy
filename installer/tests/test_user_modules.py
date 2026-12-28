@@ -29,6 +29,8 @@ class Installed:
             (self.lucy / name).mkdir(parents=True)
         for module in CATALOG["modules"]:
             (self.lucy / module["path"] / "module.toml").touch()
+        (folder / "pixi.toml").write_text('[environments]\nmodules = { features = ["random"] }\n')
+        (self.lucy / "control_panel" / "index.html").write_text("<head></head>")
         self.update()
 
     def update(self, panel="packaged"):
@@ -154,7 +156,9 @@ def test_a_module_of_the_catalog_is_installed_once_its_manifest_is_there(lucy, n
     manifest = lucy.lucy / "modules" / "addons" / "random" / "module.toml"
     manifest.unlink()
     assert lucy.build() and lucy.installed() == ["core"]
-    assert lucy.panel() == '<html><head><script>globalThis.LUCY_MODULES=["core"]</script></head></html>'
+    script = '<head><script>globalThis.LUCY_MODULES=["core"];globalThis.LUCY_ADDABLE=["random"]</script></head>'
+    assert lucy.panel() == f"<html>{script}</html>"
+    assert (lucy.lucy / "control_panel" / "index.html").read_text() == script
     manifest.touch()
     for _ in range(2):  # Only its page changes, once: no build.
         assert lucy.build() and lucy.installed() == ["core", "random"] and not node

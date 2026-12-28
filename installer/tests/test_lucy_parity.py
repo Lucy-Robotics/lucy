@@ -58,7 +58,9 @@ class Lucy:
                 manifest.touch()
         if not is_clone:
             (self.root / "panel").mkdir()
-            (self.root / "panel" / "index.html").write_text("<head></head>")
+            (self.root / "control_panel").mkdir()
+            for page in ("panel", "control_panel"):
+                (self.root / page / "index.html").write_text("<head></head>")
             (folder / "home" / "pixi.lock").touch()
             (folder / "home" / "pixi.toml").write_text(
                 '[environments]\ndefault = { solve-group = "lucy" }\nmodules = { features = ["gazebo"], solve-group = "lucy" }\n')
