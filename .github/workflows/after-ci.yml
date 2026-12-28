@@ -15,19 +15,6 @@ permissions:
   contents: read
 
 jobs:
-  openproject:
-    name: OpenProject sync
-    if: inputs.passed
-    permissions:
-      checks: read
-      contents: read
-      pull-requests: read
-    uses: Lucy-Robotics/.github/.github/workflows/openproject-sync.yaml@master
-    with:
-      required_check: ci-ok
-    secrets:
-      OPENPROJECT_TOKEN: ${{ secrets.OPENPROJECT_TOKEN }}
-
   reviewer:
     name: REVIEWER
     if: >-
