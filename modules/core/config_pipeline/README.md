@@ -43,7 +43,7 @@ Two locks between processes, both refused at once with a readable message when b
 | Lock | One per | Held by |
 |------|---------|---------|
 | Configuration (`.config.lock`) | configuration directory | hardware apply and `simulation_only`, from before `active.yaml` is read until the reload returns; `config/activate`, `config/delete`, `config/save` with `activate`, a save of `default`, seeding, and `apply_lerobot_calibration.py` |
-| Firmware (`.firmware.lock`) | firmware `source_dir` | hardware apply and `build_only`, from the board tables to the last flash (released before the reload), and `pixi run firmware-flash-mega` |
+| Firmware (`.firmware.lock`) | firmware `source_dir` | hardware apply and `build_only`, from the board tables to the last flash (released before the reload, or at the end of the run when it flashes an Arduino Mega), and `pixi run firmware-flash-mega` |
 
 - Always taken in this order: configuration, firmware, then the cache lock of `ensure_generated()`. `dry_run` takes none; `simulation_only` and runs whose boards all have an empty `serial_id` do not take the firmware lock and install no board table.
 - Reading, and saving any preset other than `default`, stay possible during a run: the calibration wizard never loses its result.

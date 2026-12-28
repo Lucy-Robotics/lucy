@@ -30,6 +30,7 @@ from .request import PipelineResult
 from .selection import all_selected_serials_empty
 from .selection import board_build_plan
 from .selection import boards_with_serial
+from .selection import is_mega_board
 from .selection import resolve_firmware_paths
 from .selection import select_boards_to_process
 from .selection import skip_mcu_reason
@@ -55,7 +56,7 @@ def run_pipeline(
         configuration_lock(paths.config_dir) if request.reloads else nullcontext()
     )
     try:
-        with config_lock, ExitStack() as mega_flash_locks:
+        with config_lock, ExitStack() as run_locks:
             _run(
                 request,
                 result,
@@ -67,7 +68,7 @@ def run_pipeline(
                 build_timeout_seconds=build_timeout_seconds,
                 log_error=log_error,
                 cancelled=cancelled,
-                locks=mega_flash_locks,
+                locks=run_locks,
             )
     except PipelineAbort as abort:
         result.errors.extend(abort.errors)
@@ -152,7 +153,15 @@ def _run(
 
     start("generate")
     note = ""
-    with _firmware_sources(data, paths, plan_boards, needed=builds_firmware):
+    # A flashed Mega is kept off its port until the run ends: hold the sources as long,
+    # or another flash of that board could start and lose its port marker to this run.
+    flashes_mega = not request.build_only and any(
+        is_mega_board(data["boards"][b]) for b in boards_with_serial(data, boards)
+    )
+    with ExitStack() as until_flashed:
+        (locks if flashes_mega else until_flashed).enter_context(
+            _firmware_sources(data, paths, plan_boards, needed=builds_firmware)
+        )
         render_outputs(
             request,
             paths,

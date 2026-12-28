@@ -5,9 +5,12 @@
 from __future__ import annotations
 
 from concurrent.futures.process import BrokenProcessPool
+from contextlib import contextmanager
 
 from lucy_config_generator.file_lock import FIRMWARE_BUSY
 from lucy_config_generator.file_lock import firmware_lock
+from lucy_config_pipeline.core.pipeline import execute
+from lucy_config_pipeline.core.pipeline import flash
 from lucy_config_store.config_lock import CONFIG_BUSY
 from pipeline_rig import change
 from pipeline_rig import die_during
@@ -132,6 +135,41 @@ def test_runs_that_share_nothing_in_use_are_independent(
     )
     assert rig.run().success
     assert rig.seen == ["pipeline completed"]
+
+
+def test_the_firmware_stays_locked_while_a_mega_is_kept_off_its_port(
+    rig, elsewhere, tmp_path, monkeypatch
+):
+    data = rig.data()
+    data["boards"]["a"]["board_class"] = "i2c_pwm_only"
+    monkeypatch.setattr(execute, "validate_schema", lambda _text: data)
+    monkeypatch.setattr(execute, "run_build_phase", lambda **_kwargs: [])
+    monkeypatch.setenv("LUCY_CACHE_DIR", str(tmp_path / "cache"))
+    elf = rig.paths.firmware_dir / "arduino_mega" / "a.elf"
+    elf.parent.mkdir(parents=True)
+    elf.touch()
+    (rig.build_dir / "b.uf2").touch()
+    monkeypatch.setattr(flash, "mega_port", lambda _serial: "port")
+    in_use = []
+
+    @contextmanager
+    def port_marker(_serial):
+        in_use.append("a")
+        yield
+        assert elsewhere(run_pipeline_at, tmp_path, "second", "fw", {}) == FIRMWARE_BUSY
+        in_use.clear()
+
+    monkeypatch.setattr(flash, "mega_flash_lock", port_marker)
+    rig.during["reload"] = lambda: (
+        list(in_use),
+        elsewhere(run_pipeline_at, tmp_path, "second", "fw", {}),
+    )
+    result = rig.run()
+    assert result.success, result.errors
+    assert rig.seen == [(["a"], FIRMWARE_BUSY)]
+    assert in_use == []
+    message = elsewhere(run_pipeline_at, tmp_path, "second", "fw", {})
+    assert message == "pipeline completed"
 
 
 def test_build_only_holds_the_firmware_but_not_the_configuration(
