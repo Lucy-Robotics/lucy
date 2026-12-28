@@ -7,6 +7,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Popconfirm, Tooltip, message } from 'antd';
 import { ROUTES } from '../../../Constants/routes.ts';
+import { useIsSwitchHeld } from '../../../contexts/SwitchHoldContext.tsx';
 import { useRosConnection } from '../../../hooks/useRosConnection.hook.ts';
 import { CalibrationHandler } from '../../../Services/ros/handlers/Calibration.handler.ts';
 import { startConfigurePipeline } from '../../../Services/ros/handlers/ConfigurePipeline.handler.ts';
@@ -33,6 +34,7 @@ async function applyFromArm(robotPackage: string): Promise<void> {
 
 export const FollowerCalibrationBadge: React.FC<{ robotPackage: string }> = ({ robotPackage }) => {
     const { isConnected } = useRosConnection();
+    const isSwitchHeld = useIsSwitchHeld();
     const navigate = useNavigate();
     const status = useCalibrationStatus();
     const identity = status?.identity;
@@ -58,7 +60,7 @@ export const FollowerCalibrationBadge: React.FC<{ robotPackage: string }> = ({ r
             Calibrate
         </Button>
     );
-    if (!isConnected || !identity || bootRoute(identity) !== 'wizard') return null;
+    if (isSwitchHeld || !isConnected || !identity || bootRoute(identity) !== 'wizard') return null;
     if (status.phase === 'recovery') {
         return (
             <div className="chamfer-box no-servo-power" role="alert" data-testid="follower-calibration-badge">

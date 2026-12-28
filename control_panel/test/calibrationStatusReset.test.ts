@@ -12,6 +12,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { fakeRosConnection } from './fakeRosConnection.ts';
 import { EMPTY_STATUS } from '../src/features/hardwareConfiguration/calibration/calibrationModel.ts';
 import { useCalibrationIdentity, useFollowerArm } from '../src/features/hardwareConfiguration/calibration/useFollowerArm.ts';
+import { SwitchHoldProvider, useShareSwitchHold } from '../src/contexts/SwitchHoldContext.tsx';
 import { FollowerCalibrationBadge } from '../src/features/hardwareConfiguration/calibration/FollowerCalibrationBadge.tsx';
 
 /** The two hooks the page reads: one blocks TAKE CONTROL, the other colours the 3D arm. */
@@ -50,6 +51,25 @@ test('a refused Apply keeps its reason on screen when the identity service fails
     await waitFor(() => ros.serviceCalls('/lucy/calibration/command').length > 0);
     await act(async () => {});
     assert.match(page.container.textContent!, /Not applied: wrist_roll did not answer\./);
+    await page.unmount();
+    await ros.setConnection('disconnected');
+});
+
+test('the badge of the next robot waits for the end of the switch', async () => {
+    const ros = fakeRosConnection();
+    await ros.setConnection('connected');
+    const Page = ({ isHeld }: { isHeld: boolean }) => {
+        useShareSwitchHold(isHeld);
+        return React.createElement(FollowerCalibrationBadge, { robotPackage: 'so_arm101_urdf' });
+    };
+    const pageHeld = (isHeld: boolean) => React.createElement(MemoryRouter, null,
+        React.createElement(SwitchHoldProvider, null, React.createElement(Page, { isHeld })));
+    const page = await render(pageHeld(true));
+    await ros.receive('/lucy/calibration/status', { ...EMPTY_STATUS, identity: { state: 'unreachable', message: '' } });
+    assert.equal(page.container.textContent, '', 'while the switch runs');
+
+    await page.rerender(pageHeld(false));
+    assert.match(page.container.textContent!, /Follower not connected/);
     await page.unmount();
     await ros.setConnection('disconnected');
 });

@@ -348,6 +348,8 @@ const CameraFollowController: React.FC<CameraFollowControllerProps> = ({
     const startTargetRef = useRef<THREE.Vector3>(new THREE.Vector3());
     const desiredOffsetRef = useRef<THREE.Vector3>(new THREE.Vector3());
 
+    const framedPartRef = useRef<{ robotName: string | null; partName: string } | null>(null);
+
     const isUserInteractingRef = useRef<boolean>(false);
 
     useEffect(() => {
@@ -372,11 +374,17 @@ const CameraFollowController: React.FC<CameraFollowControllerProps> = ({
     useEffect(() => {
         if (!robot || !selectedPartName) {
             isTransitioningRef.current = false;
+            framedPartRef.current = null;
             return;
         }
 
         const link = robot.links[selectedPartName];
         if (!link) return;
+
+        // The same robot on another backend is a new model: the user keeps the zoom they chose.
+        const framed = framedPartRef.current;
+        if (framed?.robotName === robot.robotName && framed.partName === selectedPartName) return;
+        framedPartRef.current = { robotName: robot.robotName, partName: selectedPartName };
 
         robot.updateMatrixWorld(true);
         link.updateWorldMatrix(true, false);
