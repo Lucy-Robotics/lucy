@@ -3,6 +3,7 @@
 import json
 import os
 import subprocess
+import time
 from pathlib import Path
 
 RUN = Path(os.environ["LUCY_WORKSPACE"], ".lucy", "run")
@@ -30,6 +31,13 @@ def broken_robots(units: list[str]) -> list[str]:
             if robot not in units and (not accepted or has_failed(robot))]
 
 
+def stop(robot: str) -> None:
+    """Also waits for its programs: lucyd starts one that is still stopping with its old manifest."""
+    subprocess.run(["lucyctl", "stop", robot, "--wait"])
+    while b" deactivating" in subprocess.run(["lucyctl", "tree", robot], capture_output=True).stdout:
+        time.sleep(0.05)
+
+
 def restart_simulated_robot() -> None:
     """So that it runs with the change. A real robot is left alone: it could move."""
     robots = json.loads((RUN / "instances.json").read_text(encoding="utf-8"))
@@ -40,7 +48,7 @@ def restart_simulated_robot() -> None:
     for unit in simulated:
         print(f"Restarting {unit.removeprefix(SIMULATED)} with your changes.", flush=True)
         # lucyctl restart leaves out a program that was not there when the robot started.
-        subprocess.run(["lucyctl", "stop", unit, "--wait"])
+        stop(unit)
         restarted[unit] = subprocess.run(["lucyctl", "start", unit]).returncode == 0
     if units and not simulated:
         print("Your changes apply the next time you start the robot.", flush=True)

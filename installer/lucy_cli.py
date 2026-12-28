@@ -160,6 +160,9 @@ def new(kind: str, name: str) -> int:
     env = module_selection.current_environment(ROOT)
     rc = run(["pixi", "run", "-e", env, "python", "installer/gen_modules.py"])
     if rc == 0:
+        if env == module_selection.LOCAL:  # The generation drops its line from pixi.toml.
+            cat = module_selection.catalog(ROOT)
+            local_environment.ensure(ROOT, module_selection.local_features(module_selection.selected(ROOT, cat), cat))
         print(f"Created {folder}\nInstall it: lucy add {name}")
     return rc
 

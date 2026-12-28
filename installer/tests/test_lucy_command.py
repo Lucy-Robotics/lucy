@@ -9,6 +9,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+import gen_modules  # noqa: E402
 import install  # noqa: E402
 import lucy_cli  # noqa: E402
 
@@ -207,6 +208,28 @@ def test_an_update_that_fails_keeps_the_module_for_the_next_one(clone_with_own_m
     (root / "broken").unlink()
     assert lucy_cli.main(["update"]) == 0
     assert _catalog(root) == ["first", "mine", "second"]
+
+
+def test_a_new_module_keeps_the_local_environment_of_the_clone(clone, monkeypatch):
+    root, _ = clone
+    monkeypatch.delenv("LUCY_PIXI_ENV", raising=False)
+    selection = lucy_cli.module_selection
+    catalog = selection.catalog(root)
+    selection.save(root, ["video_stream"], catalog)
+    assert selection.current_environment(root) == "local"
+    manifest = root / "pixi.toml"
+    manifest.write_text((ROOT.parent / "pixi.toml").read_text(encoding="utf-8"), encoding="utf-8")
+    lucy_cli.local_environment.ensure(root, selection.local_features(selection.selected(root, catalog), catalog))
+    before = manifest.read_text(encoding="utf-8")
+
+    def generate(command):
+        modules = gen_modules.load_manifests(ROOT.parent)
+        manifest.write_text(gen_modules.render_pixi(manifest.read_text(encoding="utf-8"), modules), encoding="utf-8")
+        return 0
+
+    monkeypatch.setattr(lucy_cli, "run", generate)
+    assert lucy_cli.main(["new", "robot", "my_arm"]) == 0
+    assert "\nlocal = " in before and manifest.read_text(encoding="utf-8") == before
 
 
 def test_build_rebuilds_like_the_old_rebuild_entry(clone):
