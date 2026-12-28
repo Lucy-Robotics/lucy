@@ -371,6 +371,25 @@ test('a real robot that does not start gives way to the simulated one, with its 
     await close();
 });
 
+test('a simulated robot that fails in turn does not hide why the real one did', async () => {
+    const { lucyd, button, pick, close, text } = await renderRunningInMoov();
+    lucyd.printed('hardware.usb_access@inmoov_urdf', ['lucyd: starting usb', 'USB blocked', 'lucyd: exited with code 1']);
+    lucyd.printed('emulator.control@inmoov_urdf', ['lucyd: starting control', 'Emulator broken', 'lucyd: exited with code 1']);
+    await pick('Backend', 'Hardware');
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
+    await lucyd.setUnit('hardware.usb_access@inmoov_urdf', 'failed');
+    assert.ok(await waitFor(() => lucyd.commands().at(-1) === 'start lucy.emulator@inmoov_urdf'));
+    await lucyd.setUnit('emulator.control@inmoov_urdf', 'failed');
+    assert.ok(await waitFor(() => document.querySelector('.switch-ring') === null && !button('Backend')!.disabled));
+    assert.match(text(), /InMoov did not start: USB blocked/);
+    await pick('Backend', 'Emulator');
+    await pick('Robot', 'InMoov');
+    await lucyd.setUnit('emulator.control@inmoov_urdf', 'activating', 'start');
+    await lucyd.setUnit('emulator.control@inmoov_urdf', 'failed');
+    assert.ok(await waitFor(() => /InMoov did not start: Emulator broken/.test(text())), 'started by hand, it says its own');
+    await close();
+});
+
 async function renderFailedMartyWithItsApiUp() {
     const rig = await renderPage();
     await rig.pick('Backend', 'Emulator');
