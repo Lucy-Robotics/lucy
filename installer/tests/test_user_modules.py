@@ -179,12 +179,14 @@ def test_an_addon_left_out_of_a_build_is_built_once_lucy_can_read_it(lucy, node)
 
 @pytest.fixture
 def lucyctl(lucy, tmp_path, monkeypatch):
-    """Stands for lucyctl: the commands it got, except get, which answers with the state of the unit."""
+    """Stands for lucyctl: the commands it got, except get, which answers with the state of the unit,
+    and tree, which shows once a program that is still stopping."""
     if os.name == "nt":
         pytest.skip("a POSIX stand-in for lucyctl")
 
     class Lucyctl:
         called, state, refuses = tmp_path / "called", tmp_path / "state", tmp_path / "refuses"
+        stopping = tmp_path / "stopping"
 
         def commands(self):
             commands = self.called.read_text().splitlines() if self.called.is_file() else []
@@ -194,6 +196,11 @@ def lucyctl(lucy, tmp_path, monkeypatch):
     path = tmp_path / "lucyctl"
     path.write_text(f'''#!/bin/sh
 if [ "$1" = get ]; then echo "$2 target $(cat "{Lucyctl.state}")"; exit; fi
+if [ "$1" = tree ]; then
+  if [ -e "{Lucyctl.stopping}" ]; then rm "{Lucyctl.stopping}"; echo "my_wave.program@my_arm deactivating (wants)"; fi
+  exit
+fi
+if [ "$1" = start ] && [ -e "{Lucyctl.stopping}" ]; then echo "too early:" >> "{Lucyctl.called}"; fi
 echo "$@" >> "{Lucyctl.called}"
 if [ "$1" = start ] && [ -e "{Lucyctl.refuses}" ]; then exit 1; fi
 ''')
@@ -211,6 +218,14 @@ def test_a_saved_file_never_restarts_a_real_robot(lucy, lucyctl, backend, comman
     assert lucy.running_lucy.reload()
     lucy.running_lucy.restart_simulated_robot()
     assert lucyctl.commands() == ["reload", *commands]
+
+
+def test_a_robot_starts_again_only_once_its_programs_stopped(lucy, lucyctl):
+    """lucyd would keep the old manifest of a program that is still stopping."""
+    lucy.run("lucy.emulator@my_arm")
+    lucyctl.stopping.touch()
+    lucy.running_lucy.restart_simulated_robot()
+    assert lucyctl.commands() == RESTART
 
 
 @pytest.mark.parametrize("refused, state, other, restarted", [
