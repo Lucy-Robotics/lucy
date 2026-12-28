@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import type { ThemeColors3D } from '../hooks/useThemeColors3D';
 import { CLICK_DRAG_THRESHOLD_PX } from '../Utils/robotModel.utils';
 
-const SIZE = 90;
+const SIZE = 72;
 const CUBE_HALF_PX = SIZE / 2;
 const EDGE_GAP_PX = 10;
 const CHAMFER = 0.28;
@@ -18,7 +18,6 @@ const LABEL_OFFSET = 0.01;
 const LABEL_TEXTURE_PX = 128;
 const INNER = 1 - CHAMFER;
 const CUBE_RADIUS_PX = CUBE_HALF_PX * Math.hypot(1, INNER, INNER);
-const CUBE_MARGIN_PX = EDGE_GAP_PX + CUBE_RADIUS_PX;
 const HOVER_RADIUS_PX = CUBE_HALF_PX * Math.sqrt(3);
 const HOVER_REFRESH_ANGLE = 1e-3;
 
@@ -139,11 +138,11 @@ interface ViewCubeSceneProps {
     mainCamera: THREE.Camera;
     colors: ThemeColors3D;
     onSelectView: (direction: THREE.Vector3) => void;
-    centerRight: number;
+    rightInset: number;
     bottomInset: number;
 }
 
-const ViewCubeScene: React.FC<ViewCubeSceneProps> = ({ mainCamera, colors, onSelectView, centerRight, bottomInset }) => {
+const ViewCubeScene: React.FC<ViewCubeSceneProps> = ({ mainCamera, colors, onSelectView, rightInset, bottomInset }) => {
     const size = useThree(s => s.size);
     const gl = useThree(s => s.gl);
     const events = useThree(s => s.events);
@@ -199,9 +198,9 @@ const ViewCubeScene: React.FC<ViewCubeSceneProps> = ({ mainCamera, colors, onSel
     }, [gl]);
 
     const cubeCenter = useMemo(() => new THREE.Vector2(
-        size.width / 2 - centerRight,
+        size.width / 2 - rightInset - CUBE_RADIUS_PX,
         -size.height / 2 + bottomInset + CUBE_RADIUS_PX,
-    ), [size, centerRight, bottomInset]);
+    ), [size, rightInset, bottomInset]);
 
     useFrame(() => {
         const cube = cubeRef.current;
@@ -278,14 +277,14 @@ const ViewCubeScene: React.FC<ViewCubeSceneProps> = ({ mainCamera, colors, onSel
 export interface ViewCubeProps {
     colors: ThemeColors3D;
     onSelectView: (direction: THREE.Vector3) => void;
-    centerRight?: number;
+    rightInset?: number;
     bottomInset?: number;
 }
 
 export const ViewCube: React.FC<ViewCubeProps> = ({
     colors,
     onSelectView,
-    centerRight = CUBE_MARGIN_PX,
+    rightInset = EDGE_GAP_PX,
     bottomInset = EDGE_GAP_PX,
 }) => {
     const mainCamera = useThree(s => s.camera);
@@ -295,7 +294,7 @@ export const ViewCube: React.FC<ViewCubeProps> = ({
                 mainCamera={mainCamera}
                 colors={colors}
                 onSelectView={onSelectView}
-                centerRight={centerRight}
+                rightInset={rightInset}
                 bottomInset={bottomInset}
             />
         </Hud>

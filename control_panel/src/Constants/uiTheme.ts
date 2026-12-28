@@ -103,7 +103,7 @@ export const UI_ACCENT_BOX_SHADOW_STRONG = `0 0 16px ${rgba(HIGHLIGHT_COLOR, 0.6
 export const UI_PAGE_HEADER_BORDER_BOTTOM = '1px solid var(--color-line)';
 
 /**
- * Shared shell padding for main app pages (screen border = 30px per specification).
+ * Shared shell padding for main app pages (the screen border).
  */
 export const PAGE_CONTENT_STYLE = {
     padding: SPACING_SCREEN_BORDER,

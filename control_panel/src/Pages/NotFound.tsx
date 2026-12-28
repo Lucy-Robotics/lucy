@@ -22,7 +22,7 @@ export const NotFound: React.FC = () => {
     return (
         <main
             style={{
-                minHeight: `calc(100dvh - ${headerHeight}px - 60px)`,
+                minHeight: `calc(100dvh - ${headerHeight}px - 46px)`,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',

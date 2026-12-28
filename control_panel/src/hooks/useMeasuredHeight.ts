@@ -5,9 +5,7 @@
 
 import { useCallback, useRef, useState } from 'react';
 
-export function useMeasuredHeight<T extends HTMLElement>(
-    shouldMeasure?: (node: T) => boolean,
-): [(node: T | null) => void, number] {
+export function useMeasuredHeight<T extends HTMLElement>(): [(node: T | null) => void, number] {
     const [height, setHeight] = useState(0);
     const observerRef = useRef<ResizeObserver | null>(null);
 
@@ -16,14 +14,11 @@ export function useMeasuredHeight<T extends HTMLElement>(
         observerRef.current = null;
         if (!node) return;
 
-        const update = () => {
-            if (shouldMeasure && !shouldMeasure(node)) return;
-            setHeight(node.getBoundingClientRect().height);
-        };
+        const update = () => setHeight(node.getBoundingClientRect().height);
         update();
         observerRef.current = new ResizeObserver(update);
         observerRef.current.observe(node);
-    }, [shouldMeasure]);
+    }, []);
 
     return [measuredRef, height];
 }

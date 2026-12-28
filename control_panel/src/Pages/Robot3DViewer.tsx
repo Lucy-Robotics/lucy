@@ -9,6 +9,7 @@ import { OrbitControls, Grid, PerspectiveCamera, OrthographicCamera } from '@rea
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import * as THREE from 'three';
 import type { URDFRobot } from 'urdf-loader';
+import { MoreOutlined } from '@ant-design/icons';
 import { Grid as AntGrid, Slider, Tooltip, Typography } from 'antd';
 import { RobotFKModel } from '../Components/RobotFKModel';
 import { JointRotationGizmo } from '../Components/JointRotationGizmo';
@@ -26,7 +27,6 @@ import { GhostOpacitySlider } from '../Components/GhostOpacitySlider';
 import { useTargetPose } from '../hooks/useTargetPose';
 import { ViewCube } from '../Components/ViewCube';
 import { ViewSettingsButton } from '../Components/ViewSettingsButton';
-import { useMeasuredHeight } from '../hooks/useMeasuredHeight';
 import { CameraViewTween, type ViewRequest } from '../Components/CameraViewTween';
 import { RenderOnChange } from '../Components/RenderOnChange';
 import { MeshQualitySelect } from '../Components/MeshQualitySelect';
@@ -94,6 +94,7 @@ const getInitialUnselectedOpacity = (): number => {
 
 const OVERLAY_MARGIN_PX = 10;
 const SETTINGS_BOX_WIDTH = 165;
+const ICON_BOX_WIDTH = 44;
 const VIEW_CUBE_GAP_PX = 6;
 const FOCUS_COLOR = 'var(--color-highlight)';
 const MOUSE_HINTS = [
@@ -152,15 +153,14 @@ const SwitchRow: React.FC<{
 /** Matches the `.collapsible-body` transition in index.css. */
 const COLLAPSE_DURATION_MS = 250;
 
-const isFullyCollapsed = (box: HTMLElement) => box.classList.contains('narrow');
-
 const CollapsibleOverlay: React.FC<{
     title: string;
+    /** Stands for the title while collapsed. */
+    icon?: React.ReactNode;
     style?: React.CSSProperties;
     gap?: number;
-    boxRef?: React.Ref<HTMLDivElement>;
     children: React.ReactNode;
-}> = ({ title, style, gap = 4, boxRef, children }) => {
+}> = ({ title, icon, style, gap = 4, children }) => {
     const [expanded, setExpanded] = useState(false);
     const [narrow, setNarrow] = useState(true);
     const narrowTimerRef = useRef<number | undefined>(undefined);
@@ -177,17 +177,19 @@ const CollapsibleOverlay: React.FC<{
         }
     };
 
+    const isIconOnly = !!icon && narrow;
+
     return (
         <div
-            ref={boxRef}
             className={`chamfer-box viewer-overlay-box collapsible${expanded ? ' expanded' : ''}${narrow ? ' narrow' : ''}`}
-            style={{ ...OVERLAY_BOX, ...style }}
+            style={{ ...OVERLAY_BOX, ...style, ...(isIconOnly && { width: ICON_BOX_WIDTH }) }}
             onClick={expanded ? undefined : toggle}
         >
             <div
                 role="button"
                 tabIndex={0}
                 aria-expanded={expanded}
+                aria-label={isIconOnly ? title : undefined}
                 className="collapsible-header"
                 onClick={e => {
                     e.stopPropagation();
@@ -201,10 +203,14 @@ const CollapsibleOverlay: React.FC<{
                 }}
                 title={expanded ? `Collapse ${title.toLowerCase()}` : `Expand ${title.toLowerCase()}`}
             >
-                <span className="collapsible-chevron" aria-hidden>
-                    <svg viewBox="0 0 10 10"><path d="M1.5 0L10 5L1.5 10Z" fill="currentColor" /></svg>
-                </span>
-                <span className="collapsible-title">{title}</span>
+                {isIconOnly ? <span className="collapsible-icon">{icon}</span> : (
+                    <>
+                        <span className="collapsible-chevron" aria-hidden>
+                            <svg viewBox="0 0 10 10"><path d="M1.5 0L10 5L1.5 10Z" fill="currentColor" /></svg>
+                        </span>
+                        <span className="collapsible-title">{title}</span>
+                    </>
+                )}
             </div>
             <div className="collapsible-body">
                 <div className="collapsible-body-inner" style={{ gap }}>
@@ -217,14 +223,13 @@ const CollapsibleOverlay: React.FC<{
 
 const ViewSettings: React.FC<{
     isMobile: boolean;
-    boxRef: React.Ref<HTMLDivElement>;
     children: React.ReactNode;
-}> = ({ isMobile, boxRef, children }) => (isMobile ? <ViewSettingsButton>{children}</ViewSettingsButton> : (
+}> = ({ isMobile, children }) => (isMobile ? <ViewSettingsButton>{children}</ViewSettingsButton> : (
     <CollapsibleOverlay
         title="VIEW SETTINGS"
+        icon={<MoreOutlined />}
         style={{ left: 'auto', right: OVERLAY_MARGIN_PX, width: SETTINGS_BOX_WIDTH }}
         gap={6}
-        boxRef={boxRef}
     >
         {children}
     </CollapsibleOverlay>
@@ -625,7 +630,6 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     const showUnfound = !loading && isFollowerMissing;
     const [orthographic, setOrthographic] = usePersistentBoolean(STORAGE_KEY_ORTHOGRAPHIC);
     const [viewRequest, setViewRequest] = useState<ViewRequest | null>(null);
-    const [settingsRef, settingsHeight] = useMeasuredHeight<HTMLDivElement>(isFullyCollapsed);
 
     const handleSelectView = useCallback((direction: THREE.Vector3, instant = false) => {
         setViewRequest(prev => ({ id: (prev?.id ?? 0) + 1, direction, instant }));
@@ -800,7 +804,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                 <directionalLight position={[10, 10, 5]} intensity={1} castShadow shadow-mapSize={[2048, 2048]} />
                 <pointLight position={[-10, -10, -5]} intensity={0.5} color={themeColors.accent} />
 
-                {showGrid && (
+                {showGrid && robot && (
                     <Grid
                         args={[30, 30]}
                         cellSize={1}
@@ -880,12 +884,12 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                     getFramingBox={getFramingBox}
                     anchor={robot && mobileBase && followRobot && !selectedPartName ? robot : null}
                 />
-                {!isMobile && settingsHeight > 0 && (
+                {!isMobile && robot && (
                     <ViewCube
                         colors={themeColors}
                         onSelectView={handleSelectView}
-                        centerRight={OVERLAY_MARGIN_PX + SETTINGS_BOX_WIDTH / 2}
-                        bottomInset={OVERLAY_MARGIN_PX + settingsHeight + VIEW_CUBE_GAP_PX}
+                        rightInset={OVERLAY_MARGIN_PX + ICON_BOX_WIDTH + VIEW_CUBE_GAP_PX}
+                        bottomInset={OVERLAY_MARGIN_PX}
                     />
                 )}
             </Canvas>
@@ -923,8 +927,8 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
             {debugMode && <JointEffortDebug isConnected={isConnected} />}
 
             {/* Controls hint — bottom-left */}
-            {!isMobile && (
-                <CollapsibleOverlay title="CONTROLS (HELP)" style={{ userSelect: 'none' }}>
+            {!isMobile && robot && (
+                <CollapsibleOverlay title="HELP" style={{ userSelect: 'none' }}>
                     <div style={{ color: UI_TEXT_SECONDARY_MUTED, fontSize: 10, lineHeight: 1.6 }}>
                         {MOUSE_HINTS.map(hint => <div key={hint}>• {hint}</div>)}
                     </div>
@@ -946,8 +950,8 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                 />
             )}
 
-            {/* Settings — bottom-right, under the view cube */}
-            <ViewSettings isMobile={isMobile} boxRef={settingsRef}>
+            {/* Settings, bottom-right, beside the view cube */}
+            {robot && <ViewSettings isMobile={isMobile}>
                 {/* Part selector & transparency of unselected parts */}
                 {availableParts.length > 0 && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -1035,7 +1039,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                         RESET CAMERA
                     </button>
                 </div>
-            </ViewSettings>
+            </ViewSettings>}
         </div>
     );
 };
