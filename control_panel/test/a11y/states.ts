@@ -83,7 +83,7 @@ export async function openState(page: Page, state: State) {
     // The header shows the ROS bridge client count once the bridge is up.
     if (state.connection === 'connected' && !state.login) {
         await instanceBridge;
-        await page.locator('.header-status-box').waitFor({ timeout: 15_000 });
+        await page.locator('.header-status-box').filter({ hasText: /\d/ }).waitFor({ timeout: 15_000 });
     }
     await settle(page);
     if (state.open) {
