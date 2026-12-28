@@ -752,7 +752,7 @@ export const RobotControlPanel: React.FC = () => {
                 </div>
             )}
             {serverRobotPackage && <FollowerCalibrationBadge robotPackage={serverRobotPackage} />}
-            {serverRobotPackage && <PowerDrawBadge robotPackage={serverRobotPackage} isConnected={isConnected} />}
+            {serverRobotPackage && <PowerDrawBadge robotPackage={serverRobotPackage} />}
         </>
     ), isHeld);
 
@@ -760,17 +760,17 @@ export const RobotControlPanel: React.FC = () => {
         <LaunchToolbar
             alerts={hudAlerts}
             isWaiting={isWaiting}
-            isLoading={isHeld || (stackStatus?.status === 'loading' && wait.problem === null)}
+            isLoading={isHeld || (wait.problem === null && (isSwitching || stackStatus?.status === 'loading'))}
             isCentered={noRobot}
             robotSwitchBlocked={robotSwitchBlocked}
             legacy={menus.robotPackage !== null
-                ? { robotPackage: menus.robotPackage, robots: menus.robots, switchingTo: isHeld ? pickedRobot : null, select: (robotPackage) => { if (!robotSwitchBlocked) selectRobot(robotPackage); }, manage: () => setManaging('robot') }
+                ? { robotPackage: menus.robotPackage, robots: menus.robots, switchingTo: wait.problem ? null : pickedRobot, select: (robotPackage) => { if (!robotSwitchBlocked) selectRobot(robotPackage); }, manage: () => setManaging('robot') }
                 : null}
             backend={menus.backend !== undefined && menus.backends
                 ? {
                     active: menus.backend,
                     available: menus.backends,
-                    switchingTo: isHeld ? pickedBackend : null,
+                    switchingTo: wait.problem ? null : pickedBackend,
                     select: (backend) => { if (!robotSwitchBlocked) selectBackend(backend); },
                     manage: () => setManaging('backend'),
                 }
