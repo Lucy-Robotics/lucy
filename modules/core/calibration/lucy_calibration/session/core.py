@@ -20,6 +20,7 @@ from .leader import SessionLeaderMixin
 from .lifecycle import SessionLifecycleMixin
 from .recording import SessionRecordingMixin
 from .recovery import SessionRecoveryMixin
+from .servo_models import SessionServoModelsMixin
 from .status import SessionStatusMixin
 from ..control_lock import ControlLock
 from ..firmware_client import FirmwareUnreachable
@@ -32,6 +33,7 @@ class Session(
     SessionRecoveryMixin,
     SessionIdleCommandsMixin,
     SessionApplyMixin,
+    SessionServoModelsMixin,
     SessionLeaderMixin,
 ):
     """One arm being calibrated. Callers serialize `command` and `poll`."""

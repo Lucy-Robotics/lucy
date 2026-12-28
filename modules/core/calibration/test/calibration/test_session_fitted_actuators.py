@@ -52,3 +52,26 @@ def test_the_servos_of_another_arm_are_not_taken(session, arm, store, fitted_pre
     store.bind_adapter(SIM_SERIAL, "deleted")
     store.activate("other_arm")
     assert calibrated_jaw(session, arm, store) == AT_12V
+
+
+def test_the_active_preset_wins_over_the_one_bound_to_the_arm(
+    session, arm, store, fitted_preset
+):
+    store.write_named_yaml("bound", store.read_named_yaml("default"))
+    store.bind_adapter(SIM_SERIAL, "bound")
+    fitted_preset("staging")
+    store.activate("staging")
+    assert calibrated_jaw(session, arm, store) == AT_7V4
+
+
+def test_an_active_preset_calibrated_on_another_arm_is_not_taken(
+    session, arm, store, fitted_preset
+):
+    fitted_preset("other_arm")
+    text = store.read_named_yaml("other_arm")
+    store.write_named_yaml(
+        "other_arm", f"{text}calibration: {{adapter_serial: OTHER}}\n"
+    )
+    store.activate("other_arm")
+    store.bind_adapter("OTHER", "a_newer_preset")
+    assert calibrated_jaw(session, arm, store) == AT_12V

@@ -32,9 +32,14 @@ def fitted_models(config: Any) -> dict[str, str]:
 
 
 def with_fitted_actuators_of(previous_text: str, text: str) -> str:
-    previous = read_root_block(previous_text, FITTED_ACTUATORS_KEY)
+    return with_fitted_actuators(
+        text, read_root_block(previous_text, FITTED_ACTUATORS_KEY)
+    )
+
+
+def with_fitted_actuators(text: str, models: dict[str, str]) -> str:
     declared = models_by_id(text)
-    kept = {key: model for key, model in previous.items() if key in declared}
+    kept = {key: model for key, model in models.items() if key in declared}
     return set_root_block(text, FITTED_ACTUATORS_KEY, kept) if kept else text
 
 

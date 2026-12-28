@@ -9,7 +9,7 @@ from lucy_calibration.rules import CalibrationError
 from lucy_calibration.rules import homing_offsets_by_actuator
 from lucy_calibration.rules import set_calibration_block
 from lucy_calibration.rules import validate_calibration
-from lucy_config_generator.fitted_actuators import with_fitted_actuators_of
+from lucy_config_generator.fitted_actuators import with_fitted_actuators
 from lucy_config_generator.limits import urdf_limits_from_config
 from lucy_config_generator.schema import validate_hardware_yaml
 from lucy_config_store.store.yaml_io import atomic_write_text
@@ -78,14 +78,11 @@ class SessionApplyMixin:
             )
         )
 
-    def _previous_preset(self, name: str) -> str:
-        for previous in (self._store.bound_config(self._serial), name):
-            if previous in self._store.list_configs():
-                return self._store.read_named_yaml(previous)
-        return ""
+    def _default_preset_name(self) -> str:
+        return f"{self._prefix}_{self._serial}"
 
     def _write_preset(self, calibration: dict, argument: str) -> None:
-        name = argument.strip() or f"{self._prefix}_{self._serial}"
+        name = argument.strip() or self._default_preset_name()
         if not PRESET_NAME.fullmatch(name) or name == TEMPLATE_PRESET:
             raise SessionError("bad_preset_name", f"Not a usable preset name: {name}")
 
@@ -106,7 +103,7 @@ class SessionApplyMixin:
                 homing_offsets=homing_offsets_by_actuator(calibration, config),
                 adapter_serial=self._serial,
             )
-            text = with_fitted_actuators_of(self._previous_preset(name), text)
+            text = with_fitted_actuators(text, self._known_servo_models())
             config = yaml.safe_load(text)
             validate_hardware_yaml(config)
             urdf_limits_from_config(config)
