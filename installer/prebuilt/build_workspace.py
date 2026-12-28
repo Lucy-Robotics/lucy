@@ -18,7 +18,8 @@ from host.unlinked_write import write_text_unlinked  # noqa: E402
 
 COMMANDS = (*(f"installer/{name}.py" for name in (
     "env_file", "lucy_cli", "lucy_start", "lucy_dev", "module_commands", "module_manifest", "module_selection", "new_module",
-    "place", "running_lucy", "user_modules", "host/unlinked_write", "prebuilt/panel_build", "prebuilt/pick_modules")),
+    "place", "running_lucy", "user_modules", "host/unlinked_write", "prebuilt/panel_build", "prebuilt/pick_modules",
+    "prebuilt/warm_up")),
     "launcher/network_ips.py", "launcher/scripts/ros_doctor.py", "launcher/scripts/windows_vc_runtime.py")
 PANEL_SOURCES = ("src", "public", "docs/getting_started.md", "index.html", "package.json", "yarn.lock", ".yarnrc.yml",
                  "vite.config.ts", "tsconfig.json", "tsconfig.app.json", "tsconfig.node.json")
@@ -56,7 +57,7 @@ def build_panel(modules: list[str]) -> None:
     yarn = shutil.which("yarn")
     for arguments in (["install", "--immutable"], ["build"]):
         subprocess.run([yarn, *arguments], cwd=ROOT / "control_panel", check=True,
-                       env={**os.environ, "VITE_CAN_ADD_MODULES": "false", "LUCY_PANEL_MODULES": ",".join(modules)})
+                       env={**os.environ, "LUCY_PANEL_MODULES": ",".join(modules)})
 
 
 def install_runtime_files(share: Path) -> None:

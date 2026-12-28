@@ -122,6 +122,10 @@ install_prebuilt() {
   pixi install --locked
   # An update replaces pixi.toml, which names them.
   [ -z "$added" ] || ./lucy add $added </dev/null || echo "To add them again: lucy add $added"
+  if [ "$os" = Darwin ]; then
+    echo "Starting Lucy once, so that macOS checks it now and not at your first start..."
+    pixi run --quiet --locked sh -c 'python "$LUCY_ROOT/installer/prebuilt/warm_up.py"' </dev/null || true
+  fi
   add_lucy_command
   echo "Lucy is installed in $PWD. To start it: $start"
   [ "$os" != Linux ] || echo "Real arm? Run once: ${start%, in a new terminal} allow-usb"
