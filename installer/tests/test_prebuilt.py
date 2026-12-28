@@ -159,12 +159,12 @@ def installed(tmp_path):
         port = probe.getsockname()[1]
     env = {**os.environ, "LUCY_WORKSPACE": str(tmp_path), "PORT_CONTROL_PANEL": str(port), "LUCYD_ADDR": "127.0.0.1:1",
            "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"}
-    return lambda: subprocess.Popen([sys.executable, PREBUILT / "lucy_start.py"], env=env, text=True,
-                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE), port
+    return lambda **settings: subprocess.Popen([sys.executable, PREBUILT / "lucy_start.py"], env=env | settings, text=True,
+                                               stdout=subprocess.PIPE, stderr=subprocess.PIPE), port
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX stand-ins for lucyd and lucyctl")
-def test_a_second_lucy_joins_the_first_and_starts_a_robot_only_when_none_runs(installed, tmp_path):
+def test_a_second_lucy_joins_the_first_on_its_port_and_starts_a_robot_only_when_none_runs(installed, tmp_path):
     start, port = installed
     first = start()
     lines = iter(first.stdout.readline, "")
@@ -175,7 +175,7 @@ def test_a_second_lucy_joins_the_first_and_starts_a_robot_only_when_none_runs(in
     for robots, started in (('[{"instance": "so_arm101_urdf"}]', both[:1]), ("[]", both)):
         (tmp_path / ".lucy" / "run" / "instances.json").write_text(robots)
         log.unlink()
-        second = start()
+        second = start(PORT_CONTROL_PANEL="1")
         assert f"http://localhost:{port}" in second.communicate(timeout=10)[0] and second.returncode == 0
         assert log.read_text().split() == started
     assert first.poll() is None
