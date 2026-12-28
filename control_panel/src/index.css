@@ -93,6 +93,8 @@
 
   /* Border & Chamfer Geometric Tokens */
   --border-width: 1px;
+  /* 1 when the browser cuts and borders the corners itself, else a clip-path and a painted line do. */
+  --bevel: 0;
   --chamfer-xs: 4px;
   --chamfer-sm: 6px;
   --chamfer: 8px;
@@ -110,6 +112,12 @@
   --ui-text-on-accent: var(--color-text-on-highlight);
   --ui-switch-disabled-bg: #334455;
   --ui-switch-disabled-border: var(--color-secondary);
+}
+
+@supports (corner-shape: bevel) {
+  :root {
+    --bevel: 1;
+  }
 }
 
 /* ─── Global Reset & Body ─────────────────────────────────────────────────── */
@@ -335,18 +343,21 @@ h6 {
 .category-strip,
 .category-tab {
   --b: var(--border-width);
-  --corner: calc(var(--chamfer) + var(--b));
+  --corner: calc((1 - var(--bevel)) * (var(--chamfer) + var(--b)));
+  --cut: calc(var(--chamfer) + 1px - var(--bevel) * 1px);
+  --radius: calc(var(--bevel) * var(--chamfer));
   /* Inside the corner tile, a line of thickness --b along the cut. */
   --diagonal: transparent calc(50% - 0.293 * var(--b) - 0.25px), var(--frame) calc(50% - 0.293 * var(--b) + 0.25px);
   border: var(--border-width) solid var(--frame) !important;
-  border-radius: 0 !important;
+  border-radius: 0 var(--radius) !important;
+  corner-shape: bevel;
   background-color: var(--fill) !important;
   clip-path: polygon(-1px -1px,
-      calc(100% - var(--chamfer) - 1px) -1px,
-      calc(100% + 1px) calc(var(--chamfer) + 1px),
+      calc(100% - var(--cut)) -1px,
+      calc(100% + 1px) var(--cut),
       calc(100% + 1px) calc(100% + 1px),
-      calc(var(--chamfer) + 1px) calc(100% + 1px),
-      -1px calc(100% - var(--chamfer) - 1px)) !important;
+      var(--cut) calc(100% + 1px),
+      -1px calc(100% - var(--cut))) !important;
   transition:
     --frame var(--motion-fast) var(--motion-ease),
     --fill var(--motion-fast) var(--motion-ease),
@@ -457,6 +468,8 @@ h6 {
   z-index: 3;
   pointer-events: none;
   border: var(--b) solid var(--frame);
+  border-radius: inherit;
+  corner-shape: inherit;
   background-clip: padding-box;
 }
 
@@ -873,19 +886,22 @@ h6 {
 :is(.ant-input-number-group, .ant-input-group) > :first-child:not(:last-child) {
   border-right-width: 0 !important;
   clip-path: polygon(-1px -1px, calc(100% + 1px) -1px, calc(100% + 1px) calc(100% + 1px),
-      calc(var(--chamfer) + 1px) calc(100% + 1px), -1px calc(100% - var(--chamfer) - 1px)) !important;
+      var(--cut) calc(100% + 1px), -1px calc(100% - var(--cut))) !important;
+  border-radius: 0 0 0 var(--radius) !important;
   background-size: 0 0, var(--corner) var(--corner) !important;
 }
 
 :is(.ant-input-number-group, .ant-input-group) > :last-child:not(:first-child) {
-  clip-path: polygon(-1px -1px, calc(100% - var(--chamfer) - 1px) -1px, calc(100% + 1px) calc(var(--chamfer) + 1px),
+  clip-path: polygon(-1px -1px, calc(100% - var(--cut)) -1px, calc(100% + 1px) var(--cut),
       calc(100% + 1px) calc(100% + 1px), -1px calc(100% + 1px)) !important;
+  border-radius: 0 var(--radius) 0 0 !important;
   background-size: var(--corner) var(--corner), 0 0 !important;
 }
 
 :is(.ant-input-number-group, .ant-input-group) > :not(:first-child):not(:last-child) {
   border-right-width: 0 !important;
   clip-path: none !important;
+  border-radius: 0 !important;
   background-size: 0 0, 0 0 !important;
 }
 
