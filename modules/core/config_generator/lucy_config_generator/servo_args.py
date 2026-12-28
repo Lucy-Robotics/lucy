@@ -6,9 +6,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from lucy_config_generator.actuators import actuator_spec
-from lucy_config_generator.schema import derive_ros2_node_name
 import yaml
+
+from .actuators import actuator_spec
+from .schema import derive_ros2_node_name
 
 SERVO_KEYS = (
     "stall_torque_nm",

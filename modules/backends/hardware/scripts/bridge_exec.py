@@ -30,7 +30,7 @@ from lucy_config_generator.data_dir import resolve_config_dir
 from lucy_config_generator.generated_files import generated_files
 from lucy_config_generator.robot_paths import load_robot_launch_defaults
 from lucy_config_generator.schema import derive_ros2_node_name
-from lucy_hardware.servo_args import servo_args
+from lucy_config_generator.servo_args import servo_args
 import yaml
 
 # Robot `bridge:` value -> (colcon package, executable), as for `ros2 run`.

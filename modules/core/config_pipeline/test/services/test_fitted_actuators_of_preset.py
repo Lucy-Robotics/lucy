@@ -8,8 +8,7 @@ from lucy_config_generator import actuators
 from lucy_config_generator.data_dir import definition_file
 from lucy_config_generator.definition import generation_source
 from lucy_config_generator.fitted_actuators import models_by_id
-from lucy_config_pipeline.core.pipeline.config_resolution import resolve_config
-from lucy_config_pipeline.core.pipeline.request import PipelineRequest
+from lucy_config_pipeline.core.pipeline.selection import resolve_mapping_input
 from lucy_config_pipeline.ros.config_services_node import ConfigServicesNode
 from lucy_config_pipeline.ros.power_monitor import load_min_volts
 from lucy_config_pipeline.ros.power_monitor import supply_present
@@ -65,7 +64,8 @@ def activate(node, name: str) -> None:
     text = store.read_named_yaml("default")
     if name == "arm_7v4":
         text += f"fitted_actuators: {{jaw: {AT_7V4}}}\n"
-    store.save_and_activate(name, text)
+    store.write_named_yaml(name, text)
+    store.activate(name)
 
 
 @pytest.mark.parametrize(("name", "model"), [("arm_12v", AT_12V), ("arm_7v4", AT_7V4)])
@@ -78,8 +78,8 @@ def test_the_panel_the_pipeline_and_the_launch_use_the_models_of_the_preset(
     served = services._on_get_config(GetConfig.Request(), GetConfig.Response())
     texts = [
         served.config_yaml,
-        resolve_config(PipelineRequest(), store, robot_root).text,
-        resolve_config(PipelineRequest(mapping_file=name), store, robot_root).text,
+        resolve_mapping_input(store, "")[1],
+        resolve_mapping_input(store, name)[1],
         generation_source(store.config_dir, robot_root, "arm_urdf"),
     ]
     assert [models_by_id(text) for text in texts] == [{"jaw": model}] * 4

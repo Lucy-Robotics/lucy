@@ -9,6 +9,7 @@ import subprocess
 
 from lucy_config_generator.actuators import require_actuator_drivers
 from lucy_config_generator.data_dir import CONFIG_DIR_ENV
+from lucy_config_generator.servo_args import servo_args
 from lucy_control_supervisor import bridge_process
 from lucy_control_supervisor.bridges import bridge_executable
 from lucy_control_supervisor.bridges import BRIDGE_EXECUTABLES
@@ -65,8 +66,6 @@ class BridgeLauncher:
             require_actuator_drivers(cfg.hardware_yaml)
             executable = bridge_executable(bridge)
             if bridge == "host":
-                from lucy_hardware.servo_args import servo_args
-
                 processes = [
                     (node, [*args, *servo_args(cfg.hardware_yaml, node)])
                     for node, args in processes
