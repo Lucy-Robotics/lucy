@@ -141,6 +141,11 @@ def load(root: Path = ROOT) -> Optional[List[str]]:
     return _current_names(modules) if isinstance(modules, list) else None
 
 
+def is_new_clone(root: Path) -> bool:
+    """Never installed. A clone built before Lucy had modules saved no selection either."""
+    return load(root) is None and not (Path(root) / "install").is_dir()
+
+
 def _saved_before_the_split(root: Path, cat: dict) -> bool:
     saved = load(root)
     return saved is not None and "lucy" in module_ids(cat) and "lucy" not in saved

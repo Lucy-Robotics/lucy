@@ -16,7 +16,7 @@ import module_selection  # noqa: E402
 from host.unlinked_write import write_text_unlinked  # noqa: E402
 
 COMMANDS = (*(f"installer/{name}.py" for name in (
-    "lucy_cli", "lucy_start", "lucy_dev", "module_commands", "module_manifest", "module_selection", "new_module",
+    "env_file", "lucy_cli", "lucy_start", "lucy_dev", "module_commands", "module_manifest", "module_selection", "new_module",
     "place", "running_lucy", "user_modules", "host/unlinked_write", "prebuilt/panel_build")),
     "launcher/network_ips.py", "launcher/scripts/ros_doctor.py", "launcher/scripts/windows_vc_runtime.py")
 PANEL_SOURCES = ("src", "public", "docs/getting_started.md", "index.html", "package.json", "yarn.lock", ".yarnrc.yml",

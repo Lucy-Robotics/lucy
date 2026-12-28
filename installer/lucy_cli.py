@@ -30,7 +30,8 @@ from pathlib import Path
 
 import module_selection
 import new_module
-from place import IS_CLONE, ROOT
+from env_file import load_dotenv
+from place import IS_CLONE, MODULES, ROOT
 
 FROM_SOURCE = "https://github.com/Lucy-Robotics/lucy#from-source"
 INSTALL_ENV = {"LUCY_PIXI_AUTO_UPGRADE": "1"}
@@ -51,7 +52,9 @@ def in_lucy(script: str, *args: str) -> int:
     """Run a script of Lucy with the Python and the ROS of Lucy, which already run this one in the package."""
     if not IS_CLONE:
         return run([sys.executable, str(ROOT / script), *args])
-    return run(["pixi", "run", "-e", module_selection.current_environment(ROOT), "python", script, *args])
+    environment = module_selection.current_environment(ROOT)
+    load_dotenv(ROOT)  # Before Pixi, whose activation reads the DDS settings.
+    return run(["pixi", "run", "-e", environment, "python", script, *args])
 
 
 def plain_flag(plain: bool) -> list[str]:
@@ -163,7 +166,10 @@ def add(words: list[str], plain: bool = False) -> int:
 
 
 def remove(names: list[str], plain: bool = False) -> int:
-    of_user = module_selection.user_ids(module_selection.catalog(ROOT))
+    cat = module_selection.catalog(ROOT)
+    # A module that was left out is only a folder.
+    written = {manifest.parent.name for manifest in MODULES.glob("*/*/module.toml")}
+    of_user = {*module_selection.user_ids(cat), *written - set(module_selection.module_ids(cat))}
     return change("remove", [n for n in names if n in of_user], [n for n in names if n not in of_user], plain)
 
 

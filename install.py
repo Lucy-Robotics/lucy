@@ -53,6 +53,7 @@ from host.interpreter import UnusablePythonError, use_real_interpreter  # noqa: 
 from host.system_ros import drop_system_ros, system_ros_notice  # noqa: E402
 from host.unlinked_write import write_text_unlinked  # noqa: E402
 from macos import linker as macos_linker  # noqa: E402
+from env_file import load_dotenv  # noqa: E402
 from legacy_config import move_legacy_config  # noqa: E402
 import module_selection  # noqa: E402
 from workspace_overlay import built_in_another_env, drop_foreign_overlay, note_build_env  # noqa: E402
@@ -165,28 +166,6 @@ def safe_rmtree(path: Path | str) -> None:
         shutil.rmtree(path, ignore_errors=True)
     elif path.exists():
         path.unlink()
-
-
-def load_dotenv(root: Path, env: Optional[dict] = None) -> dict:
-    """Load <root>/.env without overriding real environment variables."""
-    target = os.environ if env is None else env
-    path = Path(root) / ".env"
-    if not path.is_file():
-        return target
-
-    for raw in path.read_text(encoding="utf-8").splitlines():
-        line = raw.strip().removeprefix("export ").strip()
-        if not line or line.startswith("#"):
-            continue
-        key, sep, value = line.partition("=")
-        if not sep:
-            continue
-        key, value = key.strip(), value.strip().strip("\r")
-        if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
-            value = value[1:-1]
-        if key and key not in target:
-            target[key] = value
-    return target
 
 
 # --- prerequisites -----------------------------------------------------------
@@ -1227,7 +1206,7 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
                              "the choice; default: the saved choice, else every module")
     args = parser.parse_args(argv)
     cat = module_selection.catalog()
-    fresh = module_selection.load(ROOT) is None and not (ROOT / "install").is_dir()
+    fresh = module_selection.is_new_clone(ROOT)
     profile = args.profile or ("default" if fresh and args.modules is None else None)
     if profile is not None or args.modules is not None:
         try:
