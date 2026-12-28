@@ -81,7 +81,7 @@ def lucy(request, tmp_path):
             (root / page).mkdir(exist_ok=True)
             (root / page / "index.html").touch()
         (tmp_path / "home").mkdir()
-        (tmp_path / "home" / "pixi.toml").write_text("[environments]\nmodules = { features = [] }\n")
+        (tmp_path / "home" / "pixi.toml").write_text("[environments]\ndefault = {}\nmodules = { features = [] }\n")
     programs = tmp_path / "bin"
     programs.mkdir()
     for name, code in {"lucyd": LUCYD, "lucyctl": LUCYCTL, "lucy-tui": TUI, "cargo": CARGO}.items():
@@ -150,6 +150,21 @@ def test_the_install_starts_lucy_once_on_a_port_of_its_own_and_stops_it(lucy):
     assert code == 0, errors
     assert lucy.calls.read_text().splitlines() == [PANEL, f"{ARM} --wait", "shutdown"] and not lucy.runs()
     assert not (lucy.calls.parent / ".lucy" / "run" / "panel.port").exists()
+
+
+@pytest.mark.parametrize("lucy", ["prebuilt"], indirect=True)
+@pytest.mark.parametrize("added", ["by its name", "by the user"])
+def test_an_update_never_starts_what_was_added_which_may_open_a_device(lucy, tmp_path, added):
+    if added == "by its name":
+        (tmp_path / "home" / "pixi.toml").write_text('[environments]\ndefault = { features = ["device_camera"] }\n')
+    else:
+        program = tmp_path / "home" / "modules" / "addons" / "my_wave" / "module.toml"
+        program.parent.mkdir(parents=True)
+        program.touch()
+    lucy.script = "prebuilt/warm_up.py"
+    code, out, errors = lucy()
+    assert code == 0 and not out, errors
+    assert not lucy.calls.exists()
 
 
 def test_without_a_terminal_lucy_gives_it_back_and_keeps_running(lucy):

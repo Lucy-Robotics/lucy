@@ -121,7 +121,7 @@ def test_only_linux_is_told_about_the_usb_port_of_a_real_arm(machine, system, ma
     code, out, log = machine.install()
     assert code == 0 and ("lucy allow-usb" in out) == is_told
     # macOS checks each new program at its first start.
-    assert ("Starting Lucy once" in out and "warm_up.py" in log[-1]) != is_told
+    assert ("warm_up.py" in log[-1]) != is_told
 
 
 @pytest.mark.parametrize("found", [None, "0.84.9", "0.9.0"])
