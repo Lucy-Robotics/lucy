@@ -25,6 +25,17 @@ def panel_answers() -> bool:
         return connection.connect_ex(("127.0.0.1", PORT)) == 0
 
 
+def port_is_taken() -> bool:
+    with socket.socket() as panel:
+        if os.name != "nt":
+            panel.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            panel.bind(("0.0.0.0", PORT))
+        except OSError:
+            return True
+    return panel_answers()
+
+
 def start_panel() -> bool:
     return RUNNING.is_file() and subprocess.run(START_PANEL, capture_output=True).returncode == 0
 
@@ -45,12 +56,13 @@ def show_panel() -> None:
 
 
 def main() -> int:
+    os.environ.pop("LUCYD_ADDR", None)  # lucyctl would start the robot in another lucyd
     if start_panel() and wait_for(panel_answers):
         show_panel()
         return 0
-    if panel_answers():
+    if port_is_taken():
         print(f"Port {PORT} is already used, by another Lucy or another program. Stop it, or start this one with "
-              f"another port: PORT_CONTROL_PANEL={PORT + 1}", file=sys.stderr)
+              f"another port: PORT_CONTROL_PANEL={PORT + 1} ROS_DOMAIN_ID=1", file=sys.stderr)
         return 1
     daemon = subprocess.Popen(["lucyd", "run"], env={**FREE_PORTS, "LUCYD_LOG": "warn", **os.environ},
                               start_new_session=True)
@@ -66,7 +78,10 @@ def main() -> int:
         return daemon.wait()
     if daemon.poll() is None:
         print("The Control Panel did not start.", file=sys.stderr)
-        subprocess.run(["lucyctl", "shutdown"])
+        if RUNNING.is_file():
+            subprocess.run(["lucyctl", "shutdown"])
+        else:
+            daemon.terminate()
     daemon.wait()
     return 1
 

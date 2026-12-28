@@ -150,14 +150,14 @@ def installed(tmp_path):
     run = tmp_path / ".lucy" / "run"
     run.mkdir(parents=True)
     lucyd = f"{PANEL}import pathlib, signal\npathlib.Path({str(run)!r}, 'lucyd.addr').touch()\nsignal.pause()\n"
-    lucyctl = f"import sys\nwith open({str(tmp_path / 'started')!r}, 'a') as log: print(sys.argv[2], file=log)\n"
+    lucyctl = f"import os, sys\nassert 'LUCYD_ADDR' not in os.environ\nwith open({str(tmp_path / 'started')!r}, 'a') as log: print(sys.argv[2], file=log)\n"
     for name, code in {"lucyd": lucyd, "lucyctl": lucyctl}.items():
         (tmp_path / name).write_text(f"#!{sys.executable}\n{code}")
         (tmp_path / name).chmod(0o755)
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
-    env = {**os.environ, "LUCY_WORKSPACE": str(tmp_path), "PORT_CONTROL_PANEL": str(port),
+    env = {**os.environ, "LUCY_WORKSPACE": str(tmp_path), "PORT_CONTROL_PANEL": str(port), "LUCYD_ADDR": "127.0.0.1:1",
            "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"}
     return lambda: subprocess.Popen([sys.executable, PREBUILT / "lucy_start.py"], env=env, text=True,
                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE), port
@@ -190,14 +190,44 @@ def test_closing_the_terminal_stops_lucyd(installed):
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX stand-ins for lucyd and lucyctl")
-def test_lucy_does_not_open_the_panel_of_another_program(installed):
+@pytest.mark.parametrize("address, is_open", [("127.0.0.1", True), ("0.0.0.0", True), ("0.0.0.0", False)])
+def test_lucy_does_not_open_the_panel_of_another_program(installed, address, is_open):
     start, port = installed
     with socket.socket() as other:
-        other.bind(("127.0.0.1", port))
-        other.listen()
+        other.bind((address, port))
+        if is_open:
+            other.listen()
         lucy = start()
         assert f"Port {port} is already used" in lucy.communicate(timeout=10)[1]
     assert lucy.returncode == 1
+
+
+def test_a_lucyd_without_an_address_is_stopped_without_a_command_another_could_receive(tmp_path, monkeypatch):
+    for name in ("LUCY_WORKSPACE", "LUCY_ROOT", "LUCY_PANEL_DIR", "PIXI_PROJECT_ROOT"):
+        monkeypatch.setenv(name, str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["lucy_start"])
+    for name in ("lucy_start", "running_lucy", "user_modules", "panel_build"):
+        monkeypatch.delitem(sys.modules, name, raising=False)
+    import lucy_start
+
+    stopped = []
+
+    class Daemon:
+        def __init__(self, *_, **__):
+            pass
+
+        poll = wait = lambda self: None
+
+        def terminate(self):
+            stopped.append("this lucyd")
+
+    monkeypatch.setattr(lucy_start, "port_is_taken", lambda: False)
+    monkeypatch.setattr(lucy_start, "wait_for", lambda *_: False)
+    monkeypatch.setattr(lucy_start.signal, "signal", lambda *_: None)
+    monkeypatch.setattr(lucy_start.subprocess, "Popen", Daemon)
+    monkeypatch.setattr(lucy_start.subprocess, "run", lambda command, **_: stopped.append(command))
+    assert lucy_start.main() == 1
+    assert stopped == ["this lucyd"]
 
 
 def test_the_packaged_panel_keeps_the_units_of_a_clone():
