@@ -230,8 +230,16 @@ def test_no_clone_or_a_broken_selection_means_no_installed_module(
     assert installed_modules() == []
 
 
-def test_modules_are_published_and_republished(node):
+@pytest.mark.parametrize("is_clone", [True, False])
+def test_only_a_clone_publishes_its_modules(tmp_path, monkeypatch, is_clone):
+    if is_clone:
+        _clone(tmp_path, ["poses"])
+    monkeypatch.setenv("PIXI_PROJECT_ROOT", str(tmp_path))
+    rclpy.init()
+    node = RobotSelectNode(available=[])
     sent = []
-    node._modules_pub.publish = lambda m: sent.append(m.data)
+    node._modules_pub.publish = lambda m: sent.append(json.loads(m.data)["installed"])
     node._republish()
-    assert set(json.loads(sent[0])) == {"modules", "installed"}
+    node.destroy_node()
+    rclpy.shutdown()
+    assert sent == ([["core", "poses"]] if is_clone else [])

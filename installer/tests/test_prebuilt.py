@@ -191,5 +191,5 @@ def test_a_panel_port_already_used_says_how_to_change_it(tmp_path, monkeypatch, 
         assert lucy_hardware.panel_port_is_taken()
         monkeypatch.setattr(sys, "argv", ["lucy_hardware", "--check-port"])
         assert lucy_hardware.main() == 1
-        assert f"PORT_CONTROL_PANEL={lucy_hardware.PORT + 1}" in capsys.readouterr().err
+        assert f"PORT_CONTROL_PANEL={lucy_hardware.PORT + 1} PORT_API=9181 ROS_DOMAIN_ID=1" in capsys.readouterr().err
     assert lucy_hardware.main() == 0

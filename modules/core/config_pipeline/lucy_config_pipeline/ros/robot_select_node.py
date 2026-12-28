@@ -150,16 +150,19 @@ class RobotSelectNode(Node):
         self._robots_msg = String(data=json.dumps(robots))
         self._robots_pub.publish(self._robots_msg)
         self._modules_pub = self.create_publisher(String, MODULES_TOPIC, _LATCHED_QOS)
-        modules = {
-            "modules": catalog_modules(*MANAGED_MODULE_TYPES),
-            "installed": installed_modules(),
-        }
+        self._modules = catalog_modules(*MANAGED_MODULE_TYPES)
+        modules = {"modules": self._modules, "installed": installed_modules()}
         self._modules_msg = String(data=json.dumps(modules))
-        self._modules_pub.publish(self._modules_msg)
+        self._publish_modules()
         self._status_pub = self.create_publisher(
             String, STACK_STATUS_TOPIC, _LATCHED_QOS
         )
         self.create_timer(STATUS_POLL_S, self._republish)
+
+    def _publish_modules(self) -> None:
+        # A prebuilt Lucy has no catalog to manage: without a list, the panel hides its button
+        if self._modules:
+            self._modules_pub.publish(self._modules_msg)
 
     def _launcher_status(self) -> dict:
         path = stack_status_file()
@@ -173,7 +176,7 @@ class RobotSelectNode(Node):
     def _republish(self) -> None:
         # The web bridge subscribes VOLATILE when it cannot see this publisher yet
         self._robots_pub.publish(self._robots_msg)
-        self._modules_pub.publish(self._modules_msg)
+        self._publish_modules()
         path = stack_status_file()
         try:
             if time.time() - path.stat().st_mtime > STATUS_STALE_S:

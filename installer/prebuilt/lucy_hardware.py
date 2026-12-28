@@ -32,7 +32,7 @@ def panel_port_is_taken() -> bool:
         if connection.connect_ex(("127.0.0.1", PORT)) != 0:
             return False
     print(f"Port {PORT} is already used, by another Lucy or another program. Stop it, or start this one with "
-          f"another port: PORT_CONTROL_PANEL={PORT + 1}", file=sys.stderr)
+          f"another port: PORT_CONTROL_PANEL={PORT + 1} PORT_API=9181 ROS_DOMAIN_ID=1", file=sys.stderr)
     return True
 
 
