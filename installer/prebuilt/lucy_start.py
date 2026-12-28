@@ -21,7 +21,6 @@ LOG = RUNNING.parents[1] / "lucyd.log"
 START_PANEL = ["lucyctl", "start", "control_panel.session", "--wait"]
 START_ROBOT = ["lucyctl", "start", "lucy.emulator@so_arm101_urdf"]
 PORT = int(os.environ.get("PORT_CONTROL_PANEL") or 4004)
-URL = f"http://localhost:{PORT}"
 TIMEOUT_S = 30
 # lucyd takes free ports, on this machine only, and writes them down: a clone can run its own beside this one.
 FREE_PORTS = {"LUCYD_LISTEN": "127.0.0.1:0", "LUCYD_WS_LISTEN": "127.0.0.1:0"}
@@ -31,6 +30,11 @@ def panel_answers(port: int = PORT) -> bool:
     with socket.socket() as connection:
         connection.settimeout(1)
         return connection.connect_ex(("127.0.0.1", port)) == 0
+
+
+def panel_port() -> int:
+    """Where the Lucy that runs put its panel."""
+    return int(PANEL_PORT.read_text() or PORT) if PANEL_PORT.is_file() else PORT  # empty while it is written
 
 
 def port_is_taken() -> bool:
@@ -95,7 +99,7 @@ def main() -> int:
     if not dev:
         panel_build.build()
     if start_panel():
-        port = int(PANEL_PORT.read_text()) if PANEL_PORT.is_file() else PORT
+        port = panel_port()
         if wait_for(lambda: panel_answers(port)):
             running_lucy.reload()
             if not dev:
@@ -112,6 +116,7 @@ def main() -> int:
     log = LOG.open("w") if has_tui else None  # its lines would cover the TUI
     # D in the TUI leaves lucyd running: on Windows, closing this terminal would stop it.
     own_console = subprocess.CREATE_NO_WINDOW if os.name == "nt" and has_tui else 0
+    PANEL_PORT.unlink(missing_ok=True)  # The port of the last Lucy, which lucy dev would open.
     daemon = subprocess.Popen(["lucyd", "run"], env={"LUCYD_LOG": "warn", **os.environ, **FREE_PORTS},
                               start_new_session=True, stdout=log, stderr=log, creationflags=own_console)
     # Windows sends Ctrl-C to lucyd too, and terminate() there would leave the robot's programs running.

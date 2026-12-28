@@ -16,8 +16,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(prog="lucy new", description=new_module.__doc__)
     new_module.add_arguments(parser)
     args = parser.parse_args()
+    taken = user_modules.names_of_lucy() | {folder.name for folder in user_modules.folders()}
     try:
-        folder = new_module.create(args.kind, args.name, user_modules.MODULES, user_modules.names_of_lucy())
+        folder = new_module.create(args.kind, args.name, user_modules.MODULES, taken)
     except ValueError as error:
         print(f"lucy: {error}", file=sys.stderr)
         return 1

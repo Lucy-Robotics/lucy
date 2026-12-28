@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "prebuilt")]
 import new_module  # noqa: E402
 
-SCRIPTS = ("user_modules", "panel_build", "running_lucy", "lucy_start", "lucy_dev")
+SCRIPTS = ("user_modules", "panel_build", "running_lucy", "lucy_start", "lucy_dev", "lucy_new")
 PACKAGED = {"modules": [{"id": "core", "module_type": "core", "path": "modules/core"},
                         {"id": "random", "module_type": "addon", "path": "modules/addons/random"}]}
 
@@ -94,6 +94,14 @@ def test_modules_stay_after_an_update_and_leave_when_removed(lucy):
     assert lucy.installed() == ["core", "random", "my_dance"]
     assert sorted(path.name for path in (lucy.lucy / "modules" / "addons").iterdir()) == ["my_dance", "random"]
     assert (lucy.modules / "addons" / "my_dance" / "program.py").is_file()
+
+
+def test_lucy_new_refuses_the_name_of_a_module_of_another_kind(lucy, monkeypatch, capsys):
+    for kind, code in (("robot", 0), ("program", 1)):
+        monkeypatch.setattr(sys, "argv", ["lucy new", kind, "my_arm"])
+        assert lucy.lucy_new.main() == code
+    assert "already has a module named my_arm" in capsys.readouterr().err
+    assert lucy.catalog()[-1]["module_type"] == "robot"
 
 
 @pytest.mark.parametrize("manifest, reason", [
@@ -232,6 +240,74 @@ def test_lucy_dev_follows_what_a_robot_reads(lucy):
     assert lucy.lucy_dev.robot_files() != before
 
 
+def test_a_hidden_file_in_a_subfolder_changes_nothing_for_the_robot(lucy):
+    config = lucy.new("robot", "my_arm") / "config"
+    os.utime(config, (1, 1))
+    before = lucy.lucy_dev.robot_files()
+    (config / ".robot_definition.yaml.swp").touch()
+    assert lucy.lucy_dev.robot_files() == before
+
+
+@pytest.fixture
+def dev(lucy, monkeypatch):
+    """Runs lucy dev with one step between two looks at the files, and a Vite that only runs."""
+    class Vite:
+        def __init__(self, *_, **__):
+            pass
+
+        def poll(self):
+            return None
+
+        def terminate(self):
+            pass
+
+        def wait(self):
+            pass
+
+    def follow(*steps):
+        stopped, left = [], iter(steps)
+        monkeypatch.setattr(lucy.lucy_dev.subprocess, "Popen", Vite)
+        monkeypatch.setattr(lucy.lucy_dev.time, "sleep", lambda _: next(left, lambda: stopped.append(True))())
+        lucy.user_modules.load()
+        lucy.lucy_dev.follow_changes(stopped)
+
+    return follow
+
+
+def test_lucy_dev_installs_the_libraries_added_while_it_runs(lucy, dev, node):
+    libraries = lucy.new("addon", "my_button") / "panel" / "package.json"
+    npm = []
+
+    def save():
+        npm.append(node.count(("npm", "install")))
+        libraries.write_text("{}")
+        os.utime(libraries, (len(npm), len(npm)))
+
+    dev(save, save, lambda: npm.append(node.count(("npm", "install"))), lambda: None)
+    assert npm == [0, 1, 2] and node.count(("npm", "install")) == 2
+
+
+def test_lucy_dev_goes_on_when_npm_cannot_install(lucy, dev, monkeypatch):
+    libraries = lucy.new("addon", "my_button") / "panel" / "package.json"
+    failed = []
+
+    def run_node(*command, cwd):
+        if command[0] == "npm":
+            failed.append(cwd)
+            raise lucy.panel_build.subprocess.CalledProcessError(1, [*lucy.panel_build.NODE, *command])
+
+    monkeypatch.setattr(lucy.panel_build, "run_node", run_node)
+    steps = []
+    dev(lambda: libraries.write_text("{"), lambda: steps.append("after"))
+    assert failed == [libraries.parent] and steps == ["after"]
+
+
+def test_lucy_dev_shows_the_panel_where_the_running_lucy_put_it(lucy, dev, capsys):
+    lucy.lucy_start.PANEL_PORT.write_text("4999")
+    dev()
+    assert "shows here: http://localhost:4999" in capsys.readouterr().out
+
+
 def test_lucy_dev_needs_node_only_for_an_interface(lucy, monkeypatch, capsys):
     started, stopped = [], []
 
@@ -247,7 +323,7 @@ def test_lucy_dev_needs_node_only_for_an_interface(lucy, monkeypatch, capsys):
 
     def next_step(_):
         if not started:
-            assert f"shows here: {lucy.lucy_start.URL}" in capsys.readouterr().out
+            assert f"shows here: http://localhost:{lucy.lucy_start.PORT}" in capsys.readouterr().out
             lucy.new("addon", "my_button")
         elif len(started) == 1:
             assert f"shows here: http://localhost:{lucy.lucy_dev.PORT}" in capsys.readouterr().out
