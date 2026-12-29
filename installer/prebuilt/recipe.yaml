@@ -103,6 +103,7 @@ tests:
           - "**/share/lucy/installer/modules.json"
           - "**/share/lucy/.lucy/installed.json"
           - "**/share/lucy/windows_vc_runtime.py"
+          - "**/share/lucy/network_ips.py"
         not_exists:
           - "{,Library/}{setup,local_setup}.*"
           - "**/share/colcon-core/**"

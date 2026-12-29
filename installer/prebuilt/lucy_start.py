@@ -63,13 +63,20 @@ def wait_for(ready, daemon=None) -> bool:
     return False
 
 
+def network_urls(port: int) -> str:
+    script = Path(os.environ["LUCY_ROOT"], "network_ips.py")
+    found = subprocess.run([sys.executable, script], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    return " ".join(f"http://{ip}:{port}" for ip in found.stdout.split())
+
+
 def open_lucy(port: int) -> None:
     url = f"http://localhost:{port}"
     if not robot_runs() and not (has_terminal() and LAST_ROBOT.is_file()):
         subprocess.run(START_ROBOT, stdout=subprocess.DEVNULL)
     print(f"\nLucy is running: {url}", flush=True)
     if has_terminal():
-        subprocess.run(["lucy-tui"], env={**os.environ, "LUCY_PANEL_URL": url})
+        subprocess.run(["lucy-tui"], env={**os.environ, "LUCY_PANEL_URL": url,
+                                           "LUCY_PANEL_NETWORK_URLS": network_urls(port)})
 
 
 def main() -> int:

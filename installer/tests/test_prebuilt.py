@@ -158,17 +158,19 @@ else:
     with open({str(tmp_path / 'started')!r}, 'a') as log: print(sys.argv[2], file=log)
 """
     tui = """import os, subprocess
-print('TUI for', os.environ['LUCY_PANEL_URL'])
+print('TUI for', os.environ['LUCY_PANEL_URL'], os.environ.get('LUCY_PANEL_NETWORK_URLS'))
 if os.environ['KEY'] == 'Q':
     subprocess.run(['lucyctl', 'shutdown'])
 """
     for name, code in {"lucyd": lucyd, "lucyctl": lucyctl, "lucy-tui": tui}.items():
         (tmp_path / name).write_text(f"#!{sys.executable}\n{code}")
         (tmp_path / name).chmod(0o755)
+    (tmp_path / "network_ips.py").write_text("print('10.0.0.5 100.85.90.5')")
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
-    env = {**os.environ, "LUCY_WORKSPACE": str(tmp_path), "PORT_CONTROL_PANEL": str(port), "LUCYD_ADDR": "127.0.0.1:1",
+    env = {**os.environ, "LUCY_WORKSPACE": str(tmp_path), "LUCY_ROOT": str(tmp_path),
+           "PORT_CONTROL_PANEL": str(port), "LUCYD_ADDR": "127.0.0.1:1",
            "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"}
     def start(stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, **settings):
         return subprocess.Popen([sys.executable, PREBUILT / "lucy_start.py"], env=env | settings, text=True,
@@ -231,7 +233,7 @@ def test_in_a_terminal_lucy_is_the_tui_which_starts_the_last_robot_itself(instal
     lucy = start(stdin=terminal, stdout=terminal, KEY=key)
     assert lucy.wait(timeout=20) == 0
     shown = os.read(ours, 4096).decode()
-    assert f"TUI for http://localhost:{port}" in shown
+    assert f"TUI for http://localhost:{port} http://10.0.0.5:{port} http://100.85.90.5:{port}" in shown
     assert ("keep running in the background" in shown) == (key == "D")
     os.close(ours)
     os.close(terminal)
