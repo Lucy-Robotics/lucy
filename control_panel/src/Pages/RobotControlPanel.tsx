@@ -224,6 +224,7 @@ export const RobotControlPanel: React.FC = () => {
         needsConnect: isDisconnected && !isAutoConnectOn,
         noRobot,
         isSwitching,
+        picked: `${switchingTo} ${switchingBackend}`,
         switchTimedOut,
         status: stackStatus,
         robotName: robotLabel(switchingTo ?? stackStatus?.robot ?? '', robots?.names) || 'Lucy',
@@ -657,9 +658,11 @@ export const RobotControlPanel: React.FC = () => {
     ), isHeld);
 
     // lucyd stops a start for another choice, the launcher finishes it first.
-    const startReason = isHeld ? switchReason : wait.isStarting ? wait.reason : null;
-    const robotSwitchBlocked = lucyd === null && startReason !== null
-        ? startReason
+    const isStartLocked = lucyd === null
+        ? isHeld || wait.isStarting
+        : wait.isStarting && !isSwitching && stackStatus?.status !== 'loading';
+    const robotSwitchBlocked = isStartLocked
+        ? (isHeld ? switchReason : wait.reason)
         : switchBlockedReason(activeControllerId === '' || !isConnected ? 'none' : isSending ? 'self' : 'other');
 
     const managingProps = {

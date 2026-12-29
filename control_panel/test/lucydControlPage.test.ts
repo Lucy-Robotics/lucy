@@ -264,6 +264,16 @@ test('the menus are locked while another client controls the robot', async () =>
     await close();
 });
 
+test('the menus are locked while the connection to a running robot is lost, as nobody knows who controls it', async () => {
+    const { ros, button, close, text } = await renderRunningInMoov();
+    await ros.receive('/lucy/active_client', 'another-panel');
+    await ros.setConnection('disconnected');
+    assert.match(text(), /Connecting to Lucy/);
+    const locked = [button('Robot')!.disabled, button('Backend')!.disabled];
+    await close();
+    assert.deepEqual(locked, [true, true]);
+});
+
 test('at first start the parts appear one by one, and take control comes last', async () => {
     const { ros, lucyd, button, close, text, control, isWaitingForJoints } = await renderPage(undefined, ['lucy.emulator@inmoov_urdf', 'activating', 'start']);
     assert.ok(await waitFor(() => button('Robot')?.textContent === 'InMoov'));
@@ -394,6 +404,19 @@ test('a robot picked while the configuration of the running one still loads is s
     await close();
     for (const shown of seen) assert.match(shown, /Starting Marty/);
     assert.deepEqual(picked, ['Marty', true]);
+});
+
+test('a robot picked while another one starts takes the joints of that one away', async () => {
+    const { ros, lucyd, pick, close, text, isWaitingForJoints } = await renderPage(undefined, ['lucy.emulator@inmoov_urdf', 'activating', 'start']);
+    await pick('Robot', 'Marty');
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
+    await lucyd.setUnit('lucy.emulator@marty_urdf', 'activating', 'start');
+    await ros.setConnection('connected');
+    assert.ok(await waitFor(() => /neck/.test(text()) && !isWaitingForJoints()));
+    await pick('Robot', 'InMoov');
+    const seen = [/Starting InMoov/.test(text()), isWaitingForJoints()];
+    await close();
+    assert.deepEqual(seen, [true, true]);
 });
 
 test('the page does not name a robot before lucyd told which one runs', async () => {

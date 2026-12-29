@@ -165,6 +165,8 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
     }, [client, section, modules, instances, start, updateLaunch, whenDone, reloadModules]);
 
     useEffect(() => {
+        // Another choice made since this render has replaced it.
+        if (launchRef.current !== launch) return;
         if (launch?.phase === 'stopping' && !launch.error && launch.waitsFor && allStopped(modules, launch.waitsFor)) start(launch);
     }, [launch, modules, start]);
 
