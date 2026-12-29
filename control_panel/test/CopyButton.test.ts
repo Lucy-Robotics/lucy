@@ -43,6 +43,21 @@ for (const [page, api] of [['https or localhost', true], ['http on the local net
     });
 }
 
+test('a slow first copy does not replace the result of a later one', async () => {
+    fakeClipboard({ refused: true });
+    const answers: ((copied: boolean) => void)[] = [];
+    const writeText = () => new Promise<void>((resolve, reject) => answers.push((copied) => (copied ? resolve() : reject(new Error('NotAllowedError')))));
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const view = await render(element);
+    const button = view.container.querySelector('button')!;
+    await click(button);
+    await click(button);
+    await act(async () => answers[1](false));
+    await act(async () => answers[0](true));
+    assert.equal(button.textContent, 'Failed');
+    await view.unmount();
+});
+
 test('a screen reader hears what the button copies, then the result', async () => {
     fakeClipboard();
     const view = await render(element);

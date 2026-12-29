@@ -16,7 +16,8 @@ export const BoardPortTag: React.FC<{ board: THREE.Mesh; space: THREE.Object3D; 
     );
     return (
         <Html position={position} center style={{ pointerEvents: 'none' }}>
-            <div
+            <button
+                type="button"
                 className="chamfer-box board-port-tag"
                 onPointerMove={(e) => e.stopPropagation()}
                 onClick={(e) => {
@@ -26,7 +27,7 @@ export const BoardPortTag: React.FC<{ board: THREE.Mesh; space: THREE.Object3D; 
             >
                 {port}
                 <CopyLabel state={copyState} />
-            </div>
+            </button>
         </Html>
     );
 };

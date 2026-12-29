@@ -13,10 +13,16 @@ export const COPY_FEEDBACK_MS = 2000;
 export function useCopy(): { state: CopyState; copy: (text: string) => Promise<void> } {
     const [state, setState] = useState<CopyState>('idle');
     const reset = useRef<ReturnType<typeof setTimeout>>(undefined);
-    useEffect(() => () => clearTimeout(reset.current), []);
+    const latest = useRef(0);
+    useEffect(() => () => {
+        latest.current++;
+        clearTimeout(reset.current);
+    }, []);
 
     const copy = async (text: string) => {
+        const attempt = ++latest.current;
         const copied = await copyText(text);
+        if (attempt !== latest.current) return;
         clearTimeout(reset.current);
         setState(copied ? 'copied' : 'failed');
         reset.current = setTimeout(() => setState('idle'), COPY_FEEDBACK_MS);
