@@ -10,6 +10,7 @@ import { describeRobot } from './describeRobot.ts';
 import { fakeLucyd } from './fakeLucyd.ts';
 import type { ActiveState, JobKind } from '../src/Services/lucyd/types.ts';
 import { StopLucyButton } from '../src/Components/StopLucyButton.tsx';
+import { RobotComponentStack } from '../src/Components/ControlPage/RobotComponentStack.tsx';
 import { RobotControlPanel } from '../src/Pages/RobotControlPanel.tsx';
 import { ActiveHardwareRosProvider } from '../src/contexts/ActiveHardwareRosContext.tsx';
 import { PaginatedCategoriesProvider } from '../src/contexts/PaginatedCategoriesContext.tsx';
@@ -502,12 +503,11 @@ test('the backend Lucy runs on cannot be removed', async () => {
     await close();
 });
 
-test('Stop Lucy stops the robot, then the panel, through lucyd', async () => {
+test('Stop Lucy stops lucyd itself, so that nothing of Lucy is left open', async () => {
     const { lucyd, close } = await renderRunningInMoov();
     await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Stop Lucy"]')!.click());
-    assert.deepEqual(lucyd.commands(), [
-        'stop lucy.emulator@inmoov_urdf', 'stop control_panel.session', 'stop control_panel.dev',
-    ]);
+    assert.equal(lucyd.isAskedToShutDown(), true);
+    assert.deepEqual(lucyd.commands(), []);
     await close();
 });
 
@@ -516,6 +516,7 @@ test('a robot started after Stop Lucy shows its progress, then its failure', asy
     await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Stop Lucy"]')!.click());
     await ros.setConnection('disconnected');
     await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
+    await lucyd.shutDown();
     await pick('Backend', 'Emulator');
     await pick('Robot', 'Marty');
     assert.match(text(), /Starting Marty/);
@@ -524,4 +525,25 @@ test('a robot started after Stop Lucy shows its progress, then its failure', asy
     assert.ok(await waitFor(() => /Marty did not start/.test(text())));
     await dismiss();
     await close();
+});
+
+test('a missing addon says to refresh the page once Lucy serves another one', async () => {
+    const script = document.head.appendChild(document.createElement('script'));
+    script.setAttribute('src', '/assets/index-1.js');
+    let served = '<script src="/assets/index-1.js"></script>';
+    const fetchBefore = globalThis.fetch;
+    globalThis.fetch = (async () => new Response(served)) as typeof fetch;
+    const lucyd = fakeLucyd(['emulator']);
+    const stack = React.createElement(RobotComponentStack, { components: [{ type: 'unknown_drive', params: {} }], sliders: null, page: {} as never });
+    const view = await render(React.createElement(RobotInstancesProvider, null, stack));
+    const text = () => view.container.textContent!;
+    assert.ok(await waitFor(() => /unknown_drive is missing from this panel build/.test(text())));
+
+    served = '<script src="/assets/index-2.js"></script>';
+    await lucyd.shutDown();
+    assert.ok(await waitFor(() => /missing from this page\. Refresh the page to load it\./.test(text())), 'once the panel is back');
+    await view.unmount();
+    script.remove();
+    lucyd.restore();
+    globalThis.fetch = fetchBefore;
 });

@@ -75,7 +75,7 @@ pub async fn run(
         servers.push(tokio::spawn(server::serve(
             WsTransport::new(listener),
             handle.clone(),
-            CommandPolicy::Restricted,
+            CommandPolicy::Full,
             stopped.clone(),
         )));
     }

@@ -113,8 +113,19 @@ install_with_packages() {
     [ "$os" != Darwin ] || pixi run --quiet --locked --manifest-path .lucy/packages/pixi.toml python installer/prebuilt/warm_up.py </dev/null || true
   fi
   add_lucy_command
-  echo "Lucy is installed in $PWD. To start it: $start"
-  [ "$os" != Linux ] || echo "Real arm? Run once: ${start%, in a new terminal} allow-usb"
+  say_installed
+}
+
+say_installed() {
+  green= bold= button= end= button_end=
+  if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+    esc=$(printf '\033')
+    green="$esc[1;32m" bold="$esc[1m" button="$esc[1;38;5;16;48;5;47m " end="$esc[0m" button_end=" $esc[0m"
+  fi
+  printf '\n%s\n\n' "${green}✔ Lucy is installed$end in $PWD"
+  printf '  %s\n' "To start it: $button$start$button_end$where"
+  [ "$os" != Linux ] || printf '  %s\n' "Real arm? Run once: $bold$start allow-usb$end"
+  echo
 }
 
 clone_with_packages() {
@@ -171,7 +182,7 @@ add_lucy_command() {
   launcher=$(printf '%s\n' "$PWD/lucy" | sed "s/'/'\\\\''/g")
   printf "#!/bin/sh\nexec '%s' \"\$@\"\n" "$launcher" >"$bin/lucy"
   chmod +x "$bin/lucy"
-  start=lucy
+  start=lucy where=
   case ":$PATH:" in *":$bin:"*) return ;; esac
   start=$bin/lucy
   [ -z "${LUCY_BIN_DIR:-}" ] || return 0
@@ -182,7 +193,7 @@ add_lucy_command() {
   esac
   line="export PATH=\"$bin:\$PATH\""
   if grep -qsxF "$line" "$startup" || printf '\n# Lucy\n%s\n' "$line" >>"$startup"; then
-    start="lucy, in a new terminal"
+    start=lucy where=" in a new terminal"
   fi
 }
 

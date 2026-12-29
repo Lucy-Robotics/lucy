@@ -48,6 +48,8 @@ pub enum Key {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Input {
     Key(Key),
+    /// Lucy was stopped from elsewhere: the panel, or `lucy stop`.
+    ShuttingDown,
     Disconnected,
     Modules(Vec<ModuleInfo>),
     Instances(Vec<InstanceInfo>),
@@ -140,6 +142,10 @@ impl App {
     pub fn update(&mut self, input: Input) -> Vec<Command> {
         match input {
             Input::Key(key) => self.press(key),
+            Input::ShuttingDown => {
+                self.quitting = true;
+                vec![]
+            }
             Input::Disconnected => {
                 self.lost_lucyd = !self.quitting;
                 self.running = false;

@@ -263,9 +263,8 @@ rename the file, it refuses to start. When it cannot write it, it logs the first
   clients can read `LUCYD_WS_ADDR` or the `lucyd.ws` file (`lucyd_proto::address::daemon_ws_address`).
   If the WebSocket port is taken (e.g. another workspace's daemon holds 7421), lucyd logs a
   warning and keeps serving TCP only.
-- **Command policy**: the TCP transport is `Full`; the WebSocket transport is `Restricted` and
-  refuses `shutdown`: a browser must not be able to stop the daemon. Everything else
-  (`start`/`stop`/`restart`/`reload`/…) is allowed.
+- **Command policy**: both transports are `Full`. *Stop Lucy* in the control panel sends `shutdown`,
+  which also closes lucy-tui.
 - **Origin check** at the handshake: the `Origin` header must be present and point at a
   loopback host (`localhost`, `127.0.0.1`, `[::1]`), otherwise the handshake is rejected with
   403. Native clients (`lucyctl`, `lucy-tui`, the config pipeline, `tools/lucy_mcp`) use the TCP

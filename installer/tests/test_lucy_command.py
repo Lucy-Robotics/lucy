@@ -299,11 +299,18 @@ def test_list_refuses_an_unknown_type_and_names_the_valid_ones(clone, capsys):
     assert "robots" in capsys.readouterr().err
 
 
+def test_the_help_lists_every_command(clone, capsys):
+    for args in (["help"], ["--help"], ["-h"]):
+        assert lucy_cli.main(args) == 0
+        out = capsys.readouterr().out
+        assert [name for name in lucy_cli.build_parser()[1] if f"\n    lucy {name} " not in out] == []
+
+
 def test_the_help_shows_the_list_types_and_an_example(clone, capsys, monkeypatch):
     monkeypatch.setenv("COLUMNS", "200")
-    for args in (["--help"], ["list", "--help"]):
-        with pytest.raises(SystemExit):
-            lucy_cli.main(args)
+    assert lucy_cli.main(["help"]) == 0
+    with pytest.raises(SystemExit):
+        lucy_cli.main(["help", "list"])
     out = capsys.readouterr().out
     assert "list the modules, or one type: lucy list robots" in out
     assert all(kind in out for kind in ("robots", "addons", "backends", "all (default: all)", "example: lucy list robots"))
