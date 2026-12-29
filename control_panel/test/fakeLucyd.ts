@@ -25,7 +25,8 @@ export function fakeLucyd(backends: string[]) {
     const stopFollowers = (target: string) => {
         const instance = target.split('@')[1];
         for (const unit of lucy.units) {
-            if (instance && unit.name !== target && unit.name.endsWith(`@${instance}`) && unit.state === 'active') unit.job = 'stop';
+            const isUp = unit.state === 'active' || unit.state === 'activating';
+            if (instance && unit.name !== target && unit.name.endsWith(`@${instance}`) && isUp) unit.job = 'stop';
         }
     };
 
@@ -67,6 +68,7 @@ export function fakeLucyd(backends: string[]) {
     return {
         commands: () => sent.filter(({ cmd }) => cmd === 'start' || cmd === 'stop')
             .map((request) => `${request.cmd} ${startedUnit(request as { unit: string; args?: string[] })}`),
+        isAskedToShutDown: () => sent.some(({ cmd }) => cmd === 'shutdown'),
         printed: (unit: string, logs: string[], reason?: string) => { details[unit] = { logs, reason }; },
         refuse: (cmd: ClientRequest['cmd'], reason: string) => { refusals[cmd] = reason; },
         refuseRobot: (template: string, robot: string) => {

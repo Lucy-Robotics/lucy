@@ -198,8 +198,8 @@ class LeaderTeleop(Node):
                 (
                     f"the leader arm on {device} does not answer: check its power supply"
                     if not ready
-                    else f"the leader arm on {device} is not calibrated: run "
-                    "lerobot-calibrate --teleop.type=so101_leader on it once"
+                    else f"the leader arm on {device} is not calibrated: "
+                    "calibrate it in the control panel's Calibrate tab"
                 ),
                 problem=True,
             )

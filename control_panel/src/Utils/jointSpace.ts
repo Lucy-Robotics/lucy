@@ -11,6 +11,11 @@ export function isMockHardware(urdfXml: string): boolean {
     return /<plugin>\s*lucy_emulator_control\/EmulatorSystem\s*<\/plugin>/.test(urdfXml);
 }
 
+/** The emulator or Gazebo moves the joints, not a real robot. */
+export function isSimulated(urdfXml: string): boolean {
+    return isMockHardware(urdfXml) || /<plugin>\s*gz_ros2_control\/GazeboSimSystem\s*<\/plugin>/.test(urdfXml);
+}
+
 const UNBOUNDED_JOINT_RANGE_RAD: UrdfJointLimitRad = { lowerRad: -Math.PI, upperRad: Math.PI };
 
 function jointSpaceLimit(lim: JointLimitRad | undefined, urdf: UrdfJointLimitRad | undefined): JointLimitRad {

@@ -106,7 +106,7 @@ fn from_event(event: Event) -> Input {
             unit, state, job, ..
         } => Input::State { unit, state, job },
         Event::Reloaded => Input::Reloaded,
-        Event::ShuttingDown => Input::Failed("lucyd is shutting down".into()),
+        Event::ShuttingDown => Input::ShuttingDown,
     }
 }
 

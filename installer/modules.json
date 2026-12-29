@@ -325,7 +325,8 @@
       "requires": [
         "core",
         "feetech",
-        "hardware"
+        "hardware",
+        "serial"
       ],
       "when": {},
       "default": false,

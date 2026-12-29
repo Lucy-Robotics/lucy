@@ -3,7 +3,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { isMockHardware, toJointSpace } from '../src/Utils/jointSpace.ts';
+import { isMockHardware, isSimulated, toJointSpace } from '../src/Utils/jointSpace.ts';
 import { servoRadToJointRad } from '../src/Utils/actuatorJointMapping.ts';
 
 const DEG = Math.PI / 180;
@@ -63,5 +63,8 @@ assert.ok(isMockHardware('<hardware>\n        <plugin>lucy_emulator_control/Emul
 assert.ok(!isMockHardware('<hardware><plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin>'
     + '<param name="node_name">left</param></hardware>'));
 assert.ok(!isMockHardware('<hardware><plugin>gz_ros2_control/GazeboSimSystem</plugin></hardware>'));
+assert.ok(isSimulated('<hardware><plugin>gz_ros2_control/GazeboSimSystem</plugin></hardware>'));
+assert.ok(isSimulated('<hardware><plugin>lucy_emulator_control/EmulatorSystem</plugin></hardware>'));
+assert.ok(!isSimulated('<hardware><plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin></hardware>'));
 
 console.log('joint space: all checks passed');

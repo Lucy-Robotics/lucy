@@ -26,6 +26,8 @@ python3 install.py --skip-build
 - `module_manifest.py`: what a `module.toml` may hold
 - `lucy_cli.py`, `lucy_start.py`, `lucy_dev.py`, `running_lucy.py`: the `lucy` command. `place.py` tells if the clone runs on packages or was compiled
 - `user_modules.py`, `module_commands.py`: the modules the user wrote or added from Git
+- `uninstall.py`: `lucy uninstall`, and what the Uninstall button of Lucy.exe removes outside the workspace. `own_work.py`: what a clone holds that is nowhere else
+- `clones.py`: the Lucys of this computer, which share the `lucy` command and the home folder
 - `env_file.py`: reads the `.env` of a clone
 - `new_module.py`, `examples`: `lucy new` and the modules it copies
 - `packages.py`: a clone on its packages, compiles only what has none or changed

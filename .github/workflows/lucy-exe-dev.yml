@@ -40,13 +40,16 @@ jobs:
         shell: pwsh
         run: ../../.github/scripts/ci_pack_lucy_exe.ps1 -Channel dev -Build $env:GITHUB_RUN_NUMBER -Output releases
 
-      - name: Replace the lucy-exe-dev pre-release
+      - name: Publish a new lucy-exe-dev pre-release, then delete the old ones
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete lucy-exe-dev --yes --cleanup-tag 2>$null
+          # Releases are immutable: the tag of a deleted one cannot be used again.
+          $old = gh release list --limit 100 --json tagName --jq '.[].tagName | select(startswith("lucy-exe-dev"))'
           vpk upload github --repoUrl "${{ github.server_url }}/${{ github.repository }}" --token $env:GH_TOKEN `
-            --tag lucy-exe-dev --releaseName "Lucy.exe dev builds" --targetCommitish $env:GITHUB_SHA `
+            --tag "lucy-exe-dev-$env:GITHUB_RUN_NUMBER" --releaseName "Lucy.exe dev build $env:GITHUB_RUN_NUMBER" --targetCommitish $env:GITHUB_SHA `
             --pre --publish --channel dev --outputDir releases
-          if ($LASTEXITCODE -ne 0) { throw "Could not upload the Lucy installer to the lucy-exe-dev pre-release." }
+          if ($LASTEXITCODE -ne 0) { throw "Could not publish the dev build of the Lucy installer." }
+          foreach ($tag in $old) { gh release delete $tag --yes --cleanup-tag }
+          exit 0

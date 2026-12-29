@@ -12,6 +12,11 @@ import install  # noqa: E402
 import lucy_cli  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def state_of_the_test(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX shim")
 def test_the_unix_shim_runs_lucy_cli_of_this_clone_with_its_arguments(tmp_path, monkeypatch):
     monkeypatch.setenv("LUCY_BIN_DIR", str(tmp_path))
@@ -299,11 +304,18 @@ def test_list_refuses_an_unknown_type_and_names_the_valid_ones(clone, capsys):
     assert "robots" in capsys.readouterr().err
 
 
+def test_the_help_lists_every_command(clone, capsys):
+    for args in (["help"], ["--help"], ["-h"]):
+        assert lucy_cli.main(args) == 0
+        out = capsys.readouterr().out
+        assert [name for name in lucy_cli.build_parser()[1] if f"\n    lucy {name} " not in out] == []
+
+
 def test_the_help_shows_the_list_types_and_an_example(clone, capsys, monkeypatch):
     monkeypatch.setenv("COLUMNS", "200")
-    for args in (["--help"], ["list", "--help"]):
-        with pytest.raises(SystemExit):
-            lucy_cli.main(args)
+    assert lucy_cli.main(["help"]) == 0
+    with pytest.raises(SystemExit):
+        lucy_cli.main(["help", "list"])
     out = capsys.readouterr().out
     assert "list the modules, or one type: lucy list robots" in out
     assert all(kind in out for kind in ("robots", "addons", "backends", "all (default: all)", "example: lucy list robots"))

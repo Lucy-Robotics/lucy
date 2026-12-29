@@ -22,8 +22,10 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import clones  # noqa: E402
 import module_selection  # noqa: E402
 import place  # noqa: E402
+from place import GIT  # noqa: E402
 from prebuilt import module_packages, panel_build  # noqa: E402
 
 ROOT, FOLDER, MANIFEST = place.ROOT, place.PACKAGES, place.PACKAGES / "pixi.toml"
@@ -32,22 +34,26 @@ COMPILED = ROOT / ".lucy" / "compiled.json"
 # Every other package is compiled against these.
 SHARED = ("pixi.toml", "modules/core/msgs/")
 LUCYD = "apps/lucyd/"
-
-
-# That of the packages: the computer may have none.
-GIT = next((str(path) for path in [Path(sys.prefix, "bin", "git")] if path.is_file()), "git")
+# install.sh writes it too.
+PUBLISHED = "refs/remotes/release/packages"
 
 
 def git(*command: str) -> str:
     return subprocess.run([GIT, *command], cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True).stdout
 
 
-def changed_files() -> list[str]:
-    """Those of Lucy that are not as in the packages."""
+def packaged_commit() -> str:
+    """What the packages were built from. A remote branch keeps it known as published, even without the packages."""
     commit = (FOLDER / "commit").read_text(encoding="utf-8").strip()
     if subprocess.run([GIT, "cat-file", "-e", f"{commit}^{{commit}}"], cwd=ROOT, stderr=subprocess.DEVNULL).returncode:
         git("fetch", "--quiet", "--depth", "1", "origin", commit)
-    listed = git("diff", "--name-only", "-z", commit) + git("ls-files", "-z", "--others", "--exclude-standard")
+    git("update-ref", PUBLISHED, commit)
+    return commit
+
+
+def changed_files() -> list[str]:
+    """Those of Lucy that are not as in the packages."""
+    listed = git("diff", "--name-only", "-z", packaged_commit()) + git("ls-files", "-z", "--others", "--exclude-standard")
     return [name for name in listed.split("\0") if name]
 
 
@@ -160,6 +166,7 @@ def compile_changes() -> bool:
 
 
 def build(names: list[str] | None = None) -> int:
+    clones.remember(ROOT)
     catalog = module_selection.catalog(ROOT)
     picks = picked(catalog) if names is None else names
     modules = module_selection.resolve(picks, catalog)
@@ -183,7 +190,7 @@ def update() -> int:
                 archive.extractall(download, filter="data")
             if git("branch", "--show-current").strip() == "master":
                 commit = Path(download, "commit").read_text(encoding="utf-8").strip()
-                git("fetch", "--quiet", "origin", commit)
+                git("fetch", "--quiet", "origin", f"+{commit}:{PUBLISHED}")
                 git("merge", "--quiet", "--ff-only", commit)
             else:
                 git("pull", "--quiet", "--ff-only")
