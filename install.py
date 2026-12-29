@@ -56,6 +56,7 @@ from macos import linker as macos_linker  # noqa: E402
 from env_file import load_dotenv  # noqa: E402
 from legacy_config import move_legacy_config  # noqa: E402
 import module_selection  # noqa: E402
+from place import lucy_bin_dir  # noqa: E402
 from workspace_overlay import built_in_another_env, drop_foreign_overlay, note_build_env  # noqa: E402
 from lanes import Lanes, io_task, shared_io  # noqa: E402
 from progress import Progress  # noqa: E402
@@ -901,11 +902,6 @@ def setup_firmware_toolchain(
 
 
 # --- lucy command -------------------------------------------------------------
-
-
-def lucy_bin_dir() -> Path:
-    """Where the `lucy` launcher goes: ~/.local/bin, like other per-user CLIs (LUCY_BIN_DIR overrides)."""
-    return Path(os.environ.get("LUCY_BIN_DIR") or Path.home() / ".local" / "bin")
 
 
 def install_lucy_command(project_root: Path | str, log: Log = print) -> Optional[str]:

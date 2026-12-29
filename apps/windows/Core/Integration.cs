@@ -77,6 +77,8 @@ public static class Integration
             dirs.Add(Path.GetFullPath(workspaceToDelete));
         if (Directory.Exists(AppPaths.LegacyExeDir))
             dirs.Add(AppPaths.LegacyExeDir);
+        if (Directory.Exists(AppPaths.DataDir))
+            dirs.Add(AppPaths.DataDir);
         var updateExe = AppUpdate.UpdateExePath;
         if (dirs.Count == 0 && updateExe == null) return;
 

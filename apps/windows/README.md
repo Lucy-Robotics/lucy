@@ -62,7 +62,7 @@ You can uninstall from:
 
 Lucy first stops everything it runs. It then removes the app, its Start Menu shortcut, the *Apps & features* entry and its settings. *Apps & features* removes the app only and keeps the workspace.
 
-**Remove all** also deletes the workspace. That option is only offered when the folder really is a Lucy clone (`pixi.toml`, `install.py` and `launcher/config/launcher_config.json`). The folders are deleted once Lucy.exe has exited.
+**Remove all** also deletes the workspace and what Lucy keeps in `%USERPROFILE%`: the `lucy` command, `.cache\lucy` and `.local\state\lucy`. It asks before it removes the robot configurations and recordings of `.local\share\lucy`. That option is only offered when the folder really is a Lucy clone (`pixi.toml`, `install.py` and `launcher/config/launcher_config.json`) without work that is only on this computer. `lucy uninstall` follows the same rules on Linux and macOS, with the same [script](../../installer/uninstall.py). The folders are deleted once Lucy.exe has exited.
 
 ## Development
 From `apps/windows/`:

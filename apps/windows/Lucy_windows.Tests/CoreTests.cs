@@ -96,4 +96,24 @@ public class UninstallTests
         Assert.False(Integration.IsSafeToDelete(@"C:\"));
         Assert.False(Integration.IsSafeToDelete(Path.Combine(dir, "missing")));
     }
+
+    [Fact]
+    public void ThePlanOfTheScriptIsRead()
+    {
+        var plan = UninstallPlan.Parse("{\"work\": [\"mine.txt\"], \"data\": \"C:\\\\Users\\\\me\\\\.local\\\\share\\\\lucy\"}\r\n");
+        Assert.Equal(new[] { "mine.txt" }, plan.Work);
+        Assert.Equal(@"C:\Users\me\.local\share\lucy", plan.Data);
+        Assert.Null(UninstallPlan.Parse("{\"work\": [], \"data\": null}").Data);
+    }
+
+    [Fact]
+    public async Task AWorkspaceThatItsScriptCannotCheckIsKept()
+    {
+        var dir = Directory.CreateTempSubdirectory("lucyuninst").FullName;
+        Assert.Empty((await UninstallScript.PlanAsync(new Workspace(dir))).Work); // older than the script
+        Directory.CreateDirectory(Path.Combine(dir, "installer"));
+        File.WriteAllText(Path.Combine(dir, "installer", "uninstall.py"), "raise SystemExit('git failed')");
+        if ((await Tooling.FindPythonAsync()).Found)
+            Assert.NotEmpty((await UninstallScript.PlanAsync(new Workspace(dir))).Work);
+    }
 }

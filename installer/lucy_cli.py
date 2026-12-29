@@ -14,6 +14,7 @@ Lucy's commands:
     lucy build              rebuild what changed
     lucy doctor             check ROS 2
     lucy allow-usb          Linux: let Lucy open the USB port of a real robot
+    lucy uninstall          remove Lucy from this computer
     lucy help <command>     explain a command
 """
 
@@ -287,6 +288,7 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict]:
     for name, text in (("dev", "show each change of your modules as soon as you save it"),
                        ("stop", "stop Lucy and its robot"), ("doctor", "check ROS 2"),
                        ("allow-usb", "Linux: let Lucy open the USB port of a real robot"),
+                       ("uninstall", "remove Lucy from this computer, after a confirmation"),
                        ("help", "list the commands, or explain one: lucy help add")):
         sub.add_parser(name, description=text)
     return parser, sub.choices
@@ -350,6 +352,10 @@ def command(args: argparse.Namespace) -> int:
         compile_changes()
     if args.command in SCRIPTS:
         return in_lucy(*SCRIPTS[args.command])
+    if args.command == "uninstall":
+        import uninstall
+
+        return uninstall.main(stop=lambda: in_lucy(*SCRIPTS["stop"]))
     if args.command == "new":
         return new(args.kind, args.name)
     if args.command == "list":

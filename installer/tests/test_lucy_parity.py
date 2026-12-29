@@ -222,7 +222,7 @@ def test_a_module_is_added_by_its_path_from_the_folder_of_the_user(lucy, shared)
 
 
 def test_the_commands_of_lucy(lucy):
-    commands = "add remove install update build new list dev stop doctor allow-usb help"
+    commands = "add remove install update build new list dev stop doctor allow-usb uninstall help"
     assert lucy("__complete").stdout.split() == commands.split()
     assert lucy("__complete", "new").stdout.split() == ["robot", "addon", "program"]
     assert "Lucy is not running." in lucy("stop").stdout
