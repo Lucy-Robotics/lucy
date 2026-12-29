@@ -98,8 +98,6 @@ The `lucy` command is the same however you installed Lucy.
 | `lucy uninstall` | Linux and macOS: removes Lucy, and asks before it removes your robot configurations. On Windows, use the **Uninstall** button |
 | `lucy help` | Lists the commands, `lucy help add` explains one |
 
-From source, `~/.cache/lucy/install.log` keeps the full output of the last install.
-
 ## Addons
 
 Add anything you want to Lucy: install an addon, like `lucy add teleop_leader`, or [write your own](docs/adding_addons.md) with `lucy new addon my_button`.
