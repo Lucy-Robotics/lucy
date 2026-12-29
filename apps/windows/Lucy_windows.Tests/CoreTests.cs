@@ -98,6 +98,32 @@ public class UninstallTests
     }
 
     [Fact]
+    public void AWorkspaceInTheFolderOfTheAppIsKept()
+    {
+        var lines = Integration.CleanupScript(42, Array.Empty<string>());
+        Assert.Contains($"rmdir \"{AppPaths.DataDir}\"", lines); // Only when empty.
+        Assert.DoesNotContain($"rmdir /s /q \"{AppPaths.DataDir}\"", lines);
+    }
+
+    [Fact]
+    public void TheOldExeGoesWithoutTheWorkspaceBesideIt()
+    {
+        var dir = Directory.CreateTempSubdirectory("lucylegacy").FullName;
+        var exe = Path.Combine(dir, "Lucy.exe");
+        var mine = Path.Combine(dir, "pixi.toml");
+        File.WriteAllText(exe, "");
+        File.WriteAllText(mine, "");
+        Integration.DeleteExe(exe);
+        Assert.False(File.Exists(exe));
+        Assert.True(File.Exists(mine));
+
+        File.Delete(mine);
+        File.WriteAllText(exe, "");
+        Integration.DeleteExe(exe);
+        Assert.False(Directory.Exists(dir));
+    }
+
+    [Fact]
     public void ThePlanOfTheScriptIsRead()
     {
         var plan = UninstallPlan.Parse("{\"work\": [\"mine.txt\"], \"data\": \"C:\\\\Users\\\\me\\\\.local\\\\share\\\\lucy\"}\r\n");
