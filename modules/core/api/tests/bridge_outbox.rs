@@ -1,14 +1,14 @@
 use std::time::Duration;
 
-use axum::extract::ws::Utf8Bytes;
+use axum::extract::ws::Message;
 use lucy_api::bridge::outbox::{QUEUED_TOPIC_BYTES, outbox};
 
-fn topic_message(tag: char, bytes: usize) -> Utf8Bytes {
+fn topic_message(tag: char, bytes: usize) -> Message {
     tag.to_string().repeat(bytes).into()
 }
 
-fn tag(text: &str) -> char {
-    text.chars().next().unwrap()
+fn tag(message: &Message) -> char {
+    message.to_text().unwrap().chars().next().unwrap()
 }
 
 #[tokio::test]
@@ -34,7 +34,7 @@ async fn a_message_bigger_than_the_budget_still_goes_out_alone() {
     topics.offer(topic_message('b', QUEUED_TOPIC_BYTES * 2));
     let written = outbox.next().await.unwrap();
     assert_eq!(
-        (tag(&written), written.len()),
+        (tag(&written), written.to_text().unwrap().len()),
         ('b', QUEUED_TOPIC_BYTES * 2)
     );
 }
@@ -44,7 +44,7 @@ async fn replies_go_out_before_queued_topic_messages() {
     let (replies, topics, mut outbox) = outbox(4);
     topics.offer(topic_message('t', 10));
     replies.send("reply".into()).await.unwrap();
-    assert_eq!(outbox.next().await.unwrap(), "reply");
+    assert_eq!(outbox.next().await.unwrap(), Message::from("reply"));
     assert_eq!(tag(&outbox.next().await.unwrap()), 't');
 }
 

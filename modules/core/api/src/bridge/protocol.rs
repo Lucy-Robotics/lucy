@@ -1,5 +1,6 @@
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use ciborium::Value as Cbor;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -14,6 +15,8 @@ pub enum ClientOp {
         msg_type: String,
         #[serde(default)]
         throttle_rate: u64,
+        #[serde(default)]
+        compression: Option<String>,
         #[serde(default)]
         qos: Option<QosRequest>,
     },
@@ -108,6 +111,19 @@ pub fn publish_with_base64(topic: &str, rest: &Value, field: &str, bytes: &[u8])
     }
     frame.push('}');
     frame
+}
+
+pub fn publish_cbor(topic: &str, msg: &Value, bytes: Option<(&str, Vec<u8>)>) -> Option<Vec<u8>> {
+    let mut fields = Cbor::serialized(msg).ok()?.into_map().ok()?;
+    fields.extend(bytes.map(|(field, bytes)| (field.into(), Cbor::Bytes(bytes))));
+    let publish = Cbor::Map(vec![
+        ("op".into(), "publish".into()),
+        ("topic".into(), topic.into()),
+        ("msg".into(), Cbor::Map(fields)),
+    ]);
+    let mut frame = Vec::new();
+    ciborium::into_writer(&publish, &mut frame).ok()?;
+    Some(frame)
 }
 
 pub fn service_response(id: Option<&str>, service: &str, answer: Result<Value, String>) -> String {
