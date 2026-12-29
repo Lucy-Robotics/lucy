@@ -28,8 +28,7 @@ build:
       - Library/local_setup.*
       - Library/_local_setup_util_*
       - Library/share/colcon-core/**
-      # Only code built against Lucy reads these: headers, the C sources rosidl compiled, the Rust bindings.
-      - "{,Library/}include/**"
+      # Nothing reads these again: the C sources rosidl compiled, the Rust bindings.
       - "{lib/python*,Lib}/site-packages/**/*.c"
       - "{,Library/}share/lucy_msgs/rust/**"
 
@@ -100,10 +99,11 @@ tests:
           - "**/bin/lucyctl*"
           - "**/bin/lucy-tui*"
           - "**/share/lucy/panel/index.html"
+          # Changing the API compiles it against these.
+          - "**/include/lucy_msgs/**/*.h"
         not_exists:
           - "{,Library/}{setup,local_setup}.*"
           - "**/share/colcon-core/**"
-          - "{,Library/}include/**"
   - script:
       - ros2 launch lucy_config_pipeline config_pipeline.launch.py --show-args
       # The launch file only names its nodes: this imports what the config node runs.
