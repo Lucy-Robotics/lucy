@@ -105,12 +105,11 @@ def local_addresses(text: str, packages: list[Path], url: str) -> str:
     return text
 
 
-def published_addresses(text: str, packages: list[Path], url: str) -> str:
+def published_addresses(lock: str, packages: list[Path], url: str) -> str:
     """Pixi writes the address of a local package in its lock as a plain path."""
     for package in packages:
-        for local in (package.as_uri(), package.as_posix()):
-            text = text.replace(local, f"{url.rstrip('/')}/{package.name}")
-    return text
+        lock = lock.replace(package.as_posix(), f"{url.rstrip('/')}/{package.name}")
+    return lock
 
 
 def pack(folder: Path) -> None:
@@ -134,8 +133,9 @@ def main() -> int:
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, check=True, capture_output=True, text=True).stdout
     (PACKAGES / "commit").write_text(commit, encoding="utf-8")
     subprocess.run(["pixi", "lock", "--manifest-path", str(manifest)], check=True)
-    for file in (manifest, PACKAGES / "pixi.lock"):
-        file.write_text(published_addresses(file.read_text(encoding="utf-8"), built, url), encoding="utf-8")
+    manifest.write_text(text, encoding="utf-8")
+    lock = PACKAGES / "pixi.lock"
+    lock.write_text(published_addresses(lock.read_text(encoding="utf-8"), built, url), encoding="utf-8")
     pack(PACKAGES)
     return 0
 

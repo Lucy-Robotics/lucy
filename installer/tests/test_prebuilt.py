@@ -177,13 +177,25 @@ def test_an_installed_lucy_compiles_and_talks_as_a_clone():
             assert value.replace("$PIXI_PROJECT_ROOT/../..", "$PIXI_PROJECT_ROOT") == env[name]
 
 
-def test_the_packages_are_locked_from_this_computer_then_named_at_their_published_address(packages):
-    manifest = write_workspace.render(packages, URL)
-    local = write_workspace.local_addresses(manifest, packages, URL)
-    assert URL not in local
-    lock = "".join(f"- conda: {package.as_posix()}\n" for package in packages)
-    assert write_workspace.published_addresses(local, packages, URL) == manifest
-    assert write_workspace.published_addresses(lock, packages, URL) == "".join(f"- conda: {URL}/{package.name}\n" for package in packages)
+def test_the_packages_are_locked_from_this_computer_then_named_at_their_published_address(tmp_path, packages, monkeypatch):
+    run = subprocess.run
+
+    def run_without_pixi(command, **options):
+        if command[0] != "pixi":
+            return run(command, **options)
+        manifest = (tmp_path / "pixi.toml").read_text(encoding="utf-8")
+        assert URL not in manifest and all(package.as_uri() in manifest for package in packages)
+        # Pixi writes the address of a local package in its lock as a plain path.
+        (tmp_path / "pixi.lock").write_text("".join(f"- conda: {package.as_posix()}\n" for package in packages), encoding="utf-8")
+
+    monkeypatch.setattr(write_workspace, "PACKAGES", tmp_path)
+    monkeypatch.setattr(sys, "argv", ["write_workspace.py", URL])
+    monkeypatch.setattr(subprocess, "run", run_without_pixi)
+    assert write_workspace.main() == 0
+    with tarfile.open(tmp_path / write_workspace.ARCHIVE) as archive:
+        published = {name: archive.extractfile(name).read().decode() for name in ("pixi.toml", "pixi.lock")}
+    assert published["pixi.toml"] == write_workspace.render(packages, URL)
+    assert published["pixi.lock"] == "".join(f"- conda: {URL}/{package.name}\n" for package in packages)
 
 
 def test_the_archive_holds_all_that_installs_the_packages(tmp_path):
