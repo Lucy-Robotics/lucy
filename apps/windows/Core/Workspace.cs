@@ -11,6 +11,8 @@ public sealed class Workspace
     public string InstallProfile => Path.Combine(ConfigDir, "install.profile.json");
     /// <summary>The modules install.py built (installer/module_selection.py); missing means all.</summary>
     public string InstalledModules => Path.Combine(Root, ".lucy", "installed.json");
+    /// <summary>What installs the packages of a Lucy that was downloaded already built (installer/place.py).</summary>
+    public string PackagesManifest => Path.Combine(Root, ".lucy", "packages", "pixi.toml");
     public string ControlPanelDir => Path.Combine(Root, "control_panel");
     public string LucydRunDir => Path.Combine(Root, ".lucy", "run");
     public string LucydAddressFile => Path.Combine(LucydRunDir, "lucyd.addr");
@@ -22,15 +24,25 @@ public sealed class Workspace
     /// <summary>install.py relative to Root (the working directory install.py runs from).</summary>
     public const string InstallScript = "install.py";
 
-    /// <summary>Built: same check as Lucy.py is_installed().</summary>
-    public bool IsInstalled =>
-        File.Exists(Path.Combine(Root, "install", "setup.bat")) || File.Exists(Path.Combine(Root, "install", "setup.bash"));
+    public bool UsesPackages => File.Exists(PackagesManifest);
+
+    /// <summary>With packages, what packages.py writes last. Compiled: same check as Lucy.py is_installed().</summary>
+    public bool IsInstalled => UsesPackages
+        ? File.Exists(Path.Combine(Root, ".lucy", "compiled.json"))
+        : File.Exists(Path.Combine(Root, "install", "setup.bat")) || File.Exists(Path.Combine(Root, "install", "setup.bash"));
 
     public bool DevMode => DotEnv.GetDevMode(EnvFile);
 
     /// <summary>The Pixi environment holding the installed modules: `pixi run -e` it, as launch_lucy.sh does.</summary>
     public string PixiEnvironment => ReadModuleSelection("environment") is { ValueKind: System.Text.Json.JsonValueKind.String } e
         ? e.GetString()! : "full";
+
+    /// <summary>`pixi run` or `pixi shell` with what is installed here.</summary>
+    public string[] PixiArguments(string command) => UsesPackages
+        ? new[] { command, "--locked", "--manifest-path", PackagesManifest }
+        : new[] { command, "-e", PixiEnvironment };
+
+    public string[] PythonOfPackages(params string[] arguments) => PixiArguments("run").Append("python").Concat(arguments).ToArray();
 
     public bool HasModule(string id) => ReadModuleSelection("modules") is not { ValueKind: System.Text.Json.JsonValueKind.Array } m
         || m.EnumerateArray().Any(e => e.ValueKind == System.Text.Json.JsonValueKind.String && e.GetString() == id);

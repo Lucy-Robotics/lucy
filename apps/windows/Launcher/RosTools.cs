@@ -48,7 +48,7 @@ public sealed class RosTools
         var spec = new ProcessSpec
         {
             FileName = pixi,
-            Arguments = Arguments(tool, _ws.PixiEnvironment),
+            Arguments = Arguments(tool, _ws),
             WorkingDirectory = _ws.Root,
             Environment = _ws.CreateEnvironment(instance == null ? null : RobotEnvironment(_ws, instance)),
             Mode = tool.Mode,
@@ -64,9 +64,9 @@ public sealed class RosTools
         Changed?.Invoke();
     }
 
-    internal static string[] Arguments(RosTool tool, string environment) => tool.Command.Length == 0
-        ? new[] { "shell", "-e", environment }
-        : new[] { "run", "-e", environment, "--" }.Concat(tool.Command).ToArray();
+    internal static string[] Arguments(RosTool tool, Workspace ws) => tool.Command.Length == 0
+        ? ws.PixiArguments("shell")
+        : ws.PixiArguments("run").Append("--").Concat(tool.Command).ToArray();
 
     internal static Dictionary<string, string> RobotEnvironment(Workspace ws, string instance) => new()
     {

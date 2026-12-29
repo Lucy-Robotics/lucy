@@ -30,9 +30,9 @@ public sealed class InstallStep : ObservableObject
 }
 
 /// <summary>
-/// Installer: host prerequisites (Git, Python, pixi, MSVC) → clone lucy → install.py
-/// (repos, pixi install, colcon build, yarn) → Start Menu integration. Every child process runs in
-/// a job object, so cancelling or closing the window kills git / pixi / colcon / yarn trees.
+/// Installer: pixi → Lucy already built → Start Menu integration. A branch or the developer mode compiles it instead:
+/// host prerequisites (Git, Python, pixi, MSVC) → clone lucy → install.py (repos, pixi install, colcon build, yarn).
+/// Every child process runs in a job object, so cancelling or closing the window kills git / pixi / colcon / yarn trees.
 /// </summary>
 public sealed class InstallViewModel : ObservableObject, IShellPage
 {
@@ -124,7 +124,15 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
     public string SelectedProfile { get => _selectedProfile; set => Set(ref _selectedProfile, value ?? InstallProfiles.Default); }
 
     private bool _developerMode;
-    public bool DeveloperMode { get => _developerMode; set => Set(ref _developerMode, value); }
+    public bool DeveloperMode { get => _developerMode; set { if (Set(ref _developerMode, value)) ValidatePath(); } }
+
+    /// <summary>The end-to-end test compiles the commit under test, which has no packages yet.</summary>
+    internal bool CompileEverything { get; set; }
+
+    /// <summary>The packages hold the last release only. A workspace that is already there stays as it was installed.</summary>
+    private bool FromPackages(Workspace ws) => ws.IsCheckout
+        ? ws.UsesPackages
+        : !CompileEverything && !DeveloperMode && SelectedBranch == AppPaths.DefaultBranch;
 
     private bool _showAdvanced;
     public bool ShowAdvanced
@@ -137,7 +145,7 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
     }
 
     private string _selectedBranch;
-    public string SelectedBranch { get => _selectedBranch; set => Set(ref _selectedBranch, value ?? AppPaths.DefaultBranch); }
+    public string SelectedBranch { get => _selectedBranch; set { if (Set(ref _selectedBranch, value ?? AppPaths.DefaultBranch)) ValidatePath(); } }
 
     private bool _loadingBranches;
     public bool LoadingBranches { get => _loadingBranches; set => Set(ref _loadingBranches, value); }
@@ -166,12 +174,12 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
             var ws = new Workspace(full);
             if (ws.IsCheckout)
                 note = ws.IsInstalled
-                    ? "An installed Lucy workspace is here: it will be updated and rebuilt."
+                    ? "Lucy is installed here: it will be updated."
                     : "A Lucy workspace is here: the installation will resume in it.";
             else if (Directory.Exists(full) && Directory.EnumerateFileSystemEntries(full).Any())
                 error = "This folder is not empty. Choose an empty folder or an existing Lucy workspace.";
             else
-                note = "Lucy will be cloned here (~15 GB once built).";
+                note = FromPackages(ws) ? "Lucy will be installed here (~2 GB)." : "Lucy will be compiled here (~15 GB once built).";
         }
         PathError = error;
         PathNote = note;
@@ -266,6 +274,11 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
         var branch = SelectedBranch;
         var dev = DeveloperMode;
         var profile = SelectedProfile;
+        if (FromPackages(ws))
+        {
+            await InstallPackagesAsync(ws, profile, ct);
+            return;
+        }
 
         var sPrereq = AddStep("prereq", "Check prerequisites", 4);
         var sGit = AddStep("git", "Git", 4);
@@ -353,41 +366,104 @@ public sealed class InstallViewModel : ObservableObject, IShellPage
             if (!ws.IsInstalled)
                 throw new InstallError("install.py finished but the workspace is not built (install\\setup.bat missing).", "See the log above.");
 
-            // 4. Finalize
-            Begin(sFinal);
-            try
-            {
-                Integration.WriteInstallProfile(ws, branch, dev);
-                InstallProfiles.Save(ws, profile);
-            }
-            catch (Exception ex)
-            {
-                Core.Log.Error("finalize failed", ex);
-                LogLine($"warning: could not save the install profile: {ex.Message}");
-            }
-            settings.InstalledAt = DateTime.Now;
-            settings.Save();
-            Complete(sFinal);
+            Finish(sFinal, ws, branch, dev, profile);
+        }
+        catch (Exception ex) { Fail(ex); }
+    }
 
-            Progress = 100;
-            Status = "Lucy is installed.";
-            Log.AppendTimestamped("Installation complete.");
-            _createdFolder = null; // installed: never delete it now
-            OnPropertyChanged(nameof(CleanupNote));
-            Phase = InstallPhase.Done;
-        }
-        catch (OperationCanceledException)
+    /// <summary>Lucy already built: no Git, Python nor compiler of the computer.</summary>
+    private async Task InstallPackagesAsync(Workspace ws, string profile, CancellationToken ct)
+    {
+        var sPixi = AddStep("pixi", "pixi (package manager)", 5);
+        var sDownload = AddStep("clone", "Download Lucy", 15);
+        var sEnv = AddStep("env", "Install the packages (ROS 2 Jazzy)", 65);
+        var sModules = AddStep("modules", "Install the modules of the profile", 10);
+        var sFinal = AddStep("final", "Create Start Menu shortcut", 5);
+        try
         {
-            Fail("Installation cancelled.", "Every process it started has been stopped.");
+            var found = await EnsureTool(sPixi, await Tooling.FindPixiAsync(ct), () => Tooling.InstallPixiAsync(LogLine, ct), () => Tooling.FindPixiAsync(ct), ct, winget: false);
+            var pixi = found.Path!;
+
+            async Task RunAsync(string what, params string[] arguments)
+            {
+                var env = ws.CreateEnvironment(new Dictionary<string, string> { ["LUCY_MSVC_AUTO_INSTALL"] = "1", ["GIT_TERMINAL_PROMPT"] = "0" });
+                var r = await ProcessRunner.RunAsync(pixi, arguments, ws.Root, env, LogLine, ct);
+                if (!r.Ok) throw new InstallError($"{what} failed (exit code {r.ExitCode}).", "See the log above; fix the problem and retry.");
+            }
+
+            var wasInstalled = ws.IsInstalled;
+            if (ws.IsCheckout) Complete(sDownload, StepState.Skipped, "existing workspace");
+            else
+            {
+                Begin(sDownload);
+                if (!Directory.Exists(ws.Root) || !Directory.EnumerateFileSystemEntries(ws.Root).Any())
+                    _createdFolder = ws.Root; // ours: safe to remove if the install is abandoned
+                if (!await PrebuiltLucy.DownloadAsync(ws, pixi, LogLine, ct))
+                    throw new InstallError("Downloading Lucy failed.", "Check your internet connection, then retry.");
+                Complete(sDownload);
+            }
+            var settings = AppSettings.Load();
+            settings.Workspace = ws.Root;
+            settings.Branch = AppPaths.DefaultBranch;
+            settings.Save();
+
+            Begin(sEnv, "Installing the packages, this can take a few minutes...");
+            await RunAsync("Installing the packages", "install", "--locked", "--manifest-path", ws.PackagesManifest);
+            Complete(sEnv);
+
+            Begin(sModules);
+            if (wasInstalled) await RunAsync("The update", ws.PythonOfPackages("installer/lucy_cli.py", "update"));
+            if (!wasInstalled || profile != InstallProfiles.Default)
+                await RunAsync("Installing the modules", ws.PythonOfPackages("installer/packages.py", "build", "--profile", profile));
+            await RunAsync("Adding the lucy command", ws.PythonOfPackages("-c", "import install; print(install.install_lucy_command('.') or '')"));
+            if (!ws.IsInstalled) throw new InstallError("The modules were not installed.", "See the log above.");
+            Complete(sModules);
+
+            Finish(sFinal, ws, AppPaths.DefaultBranch, dev: false, profile);
         }
-        catch (InstallError ex)
+        catch (Exception ex) { Fail(ex); }
+    }
+
+    private void Finish(InstallStep step, Workspace ws, string branch, bool dev, string profile)
+    {
+        Begin(step);
+        try
         {
-            Fail(ex.Message, ex.Hint);
+            Integration.WriteInstallProfile(ws, branch, dev);
+            InstallProfiles.Save(ws, profile);
         }
         catch (Exception ex)
         {
-            Core.Log.Error("install failed", ex);
-            Fail("Installation failed: " + ex.Message, "See the log for details.");
+            Core.Log.Error("finalize failed", ex);
+            LogLine($"warning: could not save the install profile: {ex.Message}");
+        }
+        var settings = AppSettings.Load();
+        settings.InstalledAt = DateTime.Now;
+        settings.Save();
+        Complete(step);
+
+        Progress = 100;
+        Status = "Lucy is installed.";
+        Log.AppendTimestamped("Installation complete.");
+        _createdFolder = null; // installed: never delete it now
+        OnPropertyChanged(nameof(CleanupNote));
+        Phase = InstallPhase.Done;
+    }
+
+    private void Fail(Exception error)
+    {
+        switch (error)
+        {
+            case OperationCanceledException:
+                Fail("Installation cancelled.", "Every process it started has been stopped.");
+                break;
+            case InstallError known:
+                Fail(known.Message, known.Hint);
+                break;
+            default:
+                Core.Log.Error("install failed", error);
+                Fail("Installation failed: " + error.Message, "See the log for details.");
+                break;
         }
     }
 
