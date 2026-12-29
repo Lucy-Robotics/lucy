@@ -264,6 +264,10 @@ firmware-test = { cmd = "python modules/backends/hardware/scripts/firmware_cargo
 # serialport (firmwares/host + mcu_bridge) links libudev via pkg-config.
 libudev = "*"
 
+# --- mujoco (modules/backends/mujoco/module.toml) ---
+[feature.mujoco.dependencies]
+mujoco-python = ">=3.17,<4"
+
 # --- cli (modules/addons/cli/module.toml) ---
 [feature.cli.dependencies]
 ros-jazzy-ros-gz-interfaces = "*"
@@ -310,7 +314,7 @@ py-opencv = "*"
 [environments]
 minimal = { features = ["core", "cli", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 default = { features = ["core", "hardware", "cli", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
-full = { features = ["core", "gazebo", "hardware", "cli", "navigation", "oak_camera", "ros_gui", "teleop_gamepad", "video_stream", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
+full = { features = ["core", "gazebo", "hardware", "mujoco", "cli", "navigation", "oak_camera", "ros_gui", "teleop_gamepad", "video_stream", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 minimal-e2e = { features = ["core", "cli", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 # <<< generated
 prebuilt = { features = ["prebuilt"], no-default-feature = true }

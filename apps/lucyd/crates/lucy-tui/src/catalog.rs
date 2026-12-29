@@ -48,9 +48,10 @@ pub const PANEL_SESSION: &str = "control_panel.session";
 pub const PANEL_URL: &str = "http://localhost:4004";
 pub const DEFAULT_ROBOT: &str = "so_arm101_urdf";
 
-const UNITS: [(&str, &str); 7] = [
+const UNITS: [(&str, &str); 8] = [
     ("lucy.emulator@", "Emulator"),
     (SIMULATION_UNIT, "Gazebo"),
+    ("lucy.mujoco@", "MuJoCo"),
     (HARDWARE_UNIT, "Hardware"),
     (PANEL_UNIT, "Control Panel"),
     ("ros_gui.rviz@", "Visualizer (RViz)"),

@@ -24,7 +24,7 @@ def generated(monkeypatch, tmp_path):
     monkeypatch.setattr(backend_stack, "ensure_generated", lambda *args: files)
     written: list[tuple[str, Path]] = []
 
-    def write_robot_urdf(robot_root, backend, inputs, output):
+    def write_robot_urdf(robot_root, backend, inputs, output, meshes):
         written.append((backend, output))
         output.write_text("<robot/>", encoding="utf-8")
 
