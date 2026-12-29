@@ -5,7 +5,7 @@
 
 import React, { useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, Space, Grid } from 'antd';
+import { Button, ConfigProvider, Space, Grid } from 'antd';
 import {
     UI_BORDER_MUTED,
     UI_CHROME_SURFACE,
@@ -37,6 +37,8 @@ const PLACEMENT_STEP = 24;
 const HEADER_HEIGHT = 40;
 const BORDER_WIDTH = 1;
 const MIN_MODAL_HEIGHT = 195;
+const CENTERED_Z_INDEX = 1100;
+const CENTERED_THEME = { token: { zIndexPopupBase: CENTERED_Z_INDEX } };
 
 const clampPosition = (position: ModalPosition, size: ModalSize): ModalPosition => {
     const maxX = Math.max(VIEWPORT_MARGIN, window.innerWidth - size.w - VIEWPORT_MARGIN);
@@ -401,7 +403,7 @@ export function MovableModal({
             style={{
                 position: 'fixed',
                 inset: 0,
-                zIndex: 1100,
+                zIndex: CENTERED_Z_INDEX,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -411,7 +413,7 @@ export function MovableModal({
                 WebkitBackdropFilter: 'blur(4px)',
             }}
         >
-            {frame}
+            <ConfigProvider theme={CENTERED_THEME}>{frame}</ConfigProvider>
         </div>,
         document.body,
     );
