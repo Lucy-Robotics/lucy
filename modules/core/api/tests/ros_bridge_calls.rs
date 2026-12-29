@@ -313,3 +313,31 @@ async fn every_service_a_module_declares_can_be_called() {
         "add their packages to IDL_PACKAGE_FILTER: {refused:#?}"
     );
 }
+
+#[tokio::test]
+async fn every_topic_a_module_declares_can_be_read() {
+    let catalog = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../installer/modules.json"
+    );
+    let catalog: Value = serde_json::from_str(&std::fs::read_to_string(catalog).unwrap()).unwrap();
+    let mut node = Node::create(r2r::Context::create().unwrap(), "declared_topics", "").unwrap();
+    let mut refused = Vec::new();
+    for module in catalog["modules"].as_array().unwrap() {
+        for topic in module["api"]["topic"].as_array().into_iter().flatten() {
+            let kind = topic["type"].as_str().unwrap();
+            let is_pattern = kind.contains('*');
+            let is_not_installed_with_lucy = kind.starts_with("audio_common_msgs/");
+            if is_pattern || is_not_installed_with_lucy {
+                continue;
+            }
+            if let Err(e) = node.subscribe_raw("/declared_topic", kind, QosProfile::default()) {
+                refused.push(format!("{kind}: {e}"));
+            }
+        }
+    }
+    assert!(
+        refused.is_empty(),
+        "add their packages to IDL_PACKAGE_FILTER: {refused:#?}"
+    );
+}
