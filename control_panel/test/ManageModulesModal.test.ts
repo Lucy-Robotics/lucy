@@ -10,7 +10,8 @@ const ROBOTS = { active: 'inmoov_urdf', available: ['inmoov_urdf', 'so_arm101_ur
 
 const box = (label: string) => [...document.querySelectorAll('label')].find((entry) => entry.textContent === label)!;
 const codes = () => [...document.querySelectorAll('code')];
-const command = () => codes()[1]?.firstChild?.textContent ?? null;
+const commands = () => codes().map((code) => code.firstChild!.textContent!);
+const command = () => commands().find((text) => /^lucy (add|remove) /.test(text)) ?? null;
 
 test('every supported robot has a box, ticked when installed', async () => {
     const view = await render(React.createElement(ManageModulesModal, { ...robotModules(ROBOTS), onClose: () => {} }));
@@ -76,15 +77,15 @@ test('the emulator stays built in when Lucy runs on it', () => {
     assert.match(backendModules(CATALOG, 'emulator', ['emulator']).locked!.emulator, /Built into Lucy core/);
 });
 
-for (const [kind, modules] of [
-    ['robot', robotModules(ROBOTS)],
-    ['backend', backendModules(CATALOG, 'hardware', ['emulator', 'hardware'])],
-    ['addon', addonModules(CATALOG)],
+for (const [kind, modules, create] of [
+    ['robot', robotModules(ROBOTS), ['lucy new robot my_arm']],
+    ['backend', backendModules(CATALOG, 'hardware', ['emulator', 'hardware']), []],
+    ['addon', addonModules(CATALOG), ['lucy new addon my_button']],
 ] as const) {
-    test(`the ${kind}s window opens with the lucy command that lists them`, async () => {
+    test(`the ${kind}s window gives the lucy commands that list them and write your own`, async () => {
         const view = await render(React.createElement(ManageModulesModal, { ...modules, onClose: () => {} }));
         assert.match(document.body.textContent!, new RegExp(`MANAGE ${kind.toUpperCase()}S`));
-        assert.deepEqual(codes().map((code) => code.firstChild!.textContent), [`lucy list ${kind}s`]);
+        assert.deepEqual(commands(), [`lucy list ${kind}s`, ...create]);
         await view.unmount();
     });
 }
