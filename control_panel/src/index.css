@@ -903,29 +903,28 @@ h6 {
 
 .slider-hover-value {
   position: absolute;
-  z-index: 3;
-  inset: -1px 0 auto;
-  height: 14px;
-  color: var(--color-text-primary);
+  inset: 0;
   pointer-events: none;
 }
 
 .slider-hover-value::before {
   content: '';
   position: absolute;
-  left: calc(var(--at) - 1px);
-  width: 2px;
-  height: 100%;
-  background-color: currentColor;
+  top: 4px;
+  left: var(--from);
+  width: max(0px, var(--to) - var(--from));
+  height: 4px;
+  background-color: color-mix(in srgb, var(--color-text-primary) 80%, var(--color-surface-2));
 }
 
 .slider-hover-value > span {
   position: absolute;
-  bottom: calc(100% + 2px);
-  left: max(var(--at), 12px);
+  z-index: 3;
+  bottom: calc(100% + 11px);
+  left: max(var(--to), 18px);
+  padding: 6px 8px;
   transform: translateX(-50%);
-  font-size: 11px;
-  line-height: 1;
+  line-height: 18px;
   white-space: nowrap;
 }
 

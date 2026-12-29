@@ -296,7 +296,7 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
               />
             </ReadOnlyHint>
             {!disabled && hoveredFraction !== null && (
-              <SliderHoverValue fraction={hoveredFraction}>
+              <SliderHoverValue from={(currentDisplay - minDisplay) / (maxDisplay - minDisplay)} to={hoveredFraction}>
                 {formatSliderValue(minDisplay + hoveredFraction * (maxDisplay - minDisplay))}
               </SliderHoverValue>
             )}

@@ -42,10 +42,11 @@ async function hoverSlider(props: { disabled?: boolean; joint?: JointControlStat
 }
 
 test('hovering a joint slider shows the angle under the cursor, to a tenth of a degree', async () => {
-    const symmetric = { ...jaw, minValue: -1.9, maxValue: 1.9 };
+    const symmetric = { ...jaw, currentValue: 0, minValue: -1.9, maxValue: 1.9 };
     const { view, slider, move, shown } = await hoverSlider({ joint: symmetric }, 150);
     try {
-        assert.equal(shown()?.style.getPropertyValue('--at'), '75%');
+        assert.equal(shown()?.style.getPropertyValue('--from'), '50%', 'the light part starts at the handle');
+        assert.equal(shown()?.style.getPropertyValue('--to'), '75%', 'and ends under the cursor');
         assert.equal(shown()?.textContent, '54.4°');
         await move(slider, 100);
         assert.equal(shown()?.textContent, '0.0°');
