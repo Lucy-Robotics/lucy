@@ -140,7 +140,7 @@ def test_a_preset_calibrated_again_keeps_its_fitted_actuators(tmp_path, monkeypa
         assert yaml.safe_load(path.read_text(encoding='utf-8'))['fitted_actuators'] == fitted
 
 
-@pytest.mark.parametrize('target', ['preset', 'active'])
+@pytest.mark.parametrize('target', ['preset', 'active', 'linked'])
 def test_main_changes_nothing_while_the_configuration_is_in_use(
     tmp_path, capsys, monkeypatch, target
 ):
@@ -153,8 +153,11 @@ def test_main_changes_nothing_while_the_configuration_is_in_use(
     hardware = tmp_path / 'data' / 'robots' / 'so_arm101_urdf' / 'hardware'
     mod._seeding.prepare_config_dir('so_arm101_urdf', ROOT)
     active = hardware / 'active.yaml'
+    if target == 'linked':
+        active.rename(hardware / 'saved.yaml')
+        active.symlink_to('saved.yaml')
     before = active.read_bytes()
-    argv = [str(cal)] + (['--config', str(active)] if target == 'active' else [])
+    argv = [str(cal)] + ([] if target == 'preset' else ['--config', str(active)])
 
     with configuration_lock(hardware):
         assert mod.main(argv) == 1

@@ -51,7 +51,7 @@ class ConfigStorePresetsMixin:
         return with_actuator_models_of(definition, text)
 
     def write_named_yaml(self, config_name: str, config_yaml: str) -> Path:
-        if config_name != DEFAULT_PRESET:
+        if not self._is_default_preset(config_name):
             return self._write_named_yaml_unlocked(config_name, config_yaml)
         with configuration_lock(self.config_dir):
             return self._write_named_yaml_unlocked(config_name, config_yaml)
@@ -61,10 +61,16 @@ class ConfigStorePresetsMixin:
             self._write_named_yaml_unlocked(config_name, config_yaml)
             return self._activate_unlocked(config_name)
 
+    def _is_default_preset(self, config_name: str) -> bool:
+        path, default = self._named_path(config_name), self._named_path(DEFAULT_PRESET)
+        if path == default:
+            return True
+        return path.exists() and default.exists() and path.samefile(default)
+
     def _write_named_yaml_unlocked(self, config_name: str, config_yaml: str) -> Path:
         self.ensure_layout()
         path = self._named_path(config_name)
-        if config_name == DEFAULT_PRESET and read_root_block(
+        if self._is_default_preset(config_name) and read_root_block(
             config_yaml, FITTED_ACTUATORS_KEY
         ):
             raise ValueError(

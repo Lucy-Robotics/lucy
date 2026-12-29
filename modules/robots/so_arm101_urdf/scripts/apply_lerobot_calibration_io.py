@@ -61,8 +61,12 @@ def active_text(hardware_dir: Path, preset_text: str, preset_name: str) -> str:
 
 @contextmanager
 def written_configs_locked(args, hardware_dir: Path):
-    targets = [Path(path).resolve() for path in args.configs or []]
-    config_dirs = {path.parent for path in targets if path.name == 'active.yaml'}
+    config_dirs = {
+        named.parent.resolve()
+        for path in map(Path, args.configs or [])
+        for named in (path, path.resolve())
+        if named.name == 'active.yaml'
+    }
     if not args.configs:
         config_dirs = {hardware_dir}
     with ExitStack() as locks:

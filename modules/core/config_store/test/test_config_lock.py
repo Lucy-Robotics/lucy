@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from contextlib import ExitStack
+import os
 
 from lucy_config_generator.file_lock import LockBusy
 from lucy_config_store import seeding
@@ -36,6 +37,16 @@ def test_saving_and_activating_is_refused_before_the_preset_is_written(config_di
     store.save_and_activate("a", "version: 2\n")
     assert store.get_active_name() == "a"
     assert "version: 2" in store.read_active_yaml()
+
+
+def test_another_name_of_the_default_preset_file_is_locked_too(config_dir):
+    store = ConfigStore(config_dir)
+    store.write_named_yaml("default", "version: 1\n")
+    os.link(store.named_dir / "default.yaml", store.named_dir / "alias.yaml")
+    with configuration_lock(config_dir):
+        with pytest.raises(LockBusy):
+            store.write_named_yaml("alias", "version: 2\n")
+    assert store.read_named_yaml("default") == "version: 1\n"
 
 
 def test_an_up_to_date_directory_is_opened_under_a_held_lock(config_dir, definition):
