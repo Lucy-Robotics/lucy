@@ -392,3 +392,15 @@ def test_only_the_errors_of_the_failed_step_are_reported():
     ui.display.close()
     assert reports(screen.getvalue())[-1]["errors"] == []
     assert screen.getvalue().endswith("Step failed: Panel\nRequestError: getaddrinfo ENOTFOUND\n")
+
+
+def test_a_warning_that_names_an_error_is_not_reported_as_one():
+    screen = Screen()
+    ui = Lanes(ReportedProgress(1, stream=screen))
+    ui.log("Building ...")
+    warning = "a.cpp:12:7: warning: unused variable 'error'"
+    with pytest.raises(subprocess.CalledProcessError):
+        ui.run_command(py(f"print({warning!r}); print('b.cpp:3:1: error: this warning is fatal'); raise SystemExit(1)"))
+    ui.display.close()
+    assert reports(screen.getvalue())[-1]["errors"] == ["b.cpp:3:1: error: this warning is fatal"]
+    assert f"\n{warning}\n" in screen.getvalue()

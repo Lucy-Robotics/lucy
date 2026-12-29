@@ -235,9 +235,9 @@ class Progress:
             return
         with self.lock:
             self.record(line, step)
-            if NOTICE_RE.search(line):
+            if notice := NOTICE_RE.search(line):
                 self._notices[line.strip()] = None
-                if "error" in line.lower():
+                if notice[1].lower() == "error":
                     step.errors[line.strip()] = None
             step.recent.append(line)
             step.tail.append(line)
