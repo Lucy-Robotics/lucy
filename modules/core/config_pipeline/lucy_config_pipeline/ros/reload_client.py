@@ -4,11 +4,7 @@ from collections.abc import Callable
 import re
 import time
 
-from rclpy.client import Client
-from std_srvs.srv import Trigger
-
 from .lucyd_client import LucydClient, LucydError
-from .ros_wait import wait_for_future
 
 # The reasons lucyd gives a unit it failed because of a dependency (`lost_reason` in
 # apps/lucyd/crates/lucyd/src/scheduler.rs): any other reason is the unit's own failure.
@@ -19,40 +15,11 @@ def _dependency_failure(reason: str | None) -> bool:
     return reason is not None and _DEPENDENCY_REASON.fullmatch(reason) is not None
 
 
-def make_reload(
-    client: Client,
-    *,
-    service: str,
-    timeout_seconds: float,
-    restart_timeout_seconds: float,
-    progress: Callable[..., None],
-    cancelled: Callable[[], bool],
-) -> Callable[[], tuple[bool, str]]:
-    def reload() -> tuple[bool, str]:
-        progress(phase="reload", progress=0.0, detail="restarting control stack")
-        if not client.wait_for_service(timeout_sec=timeout_seconds):
-            return False, f"service {service} not available"
-        if cancelled():
-            return False, "reload cancelled"
-        future = client.call_async(Trigger.Request())
-
-        # The reload client lives in its own ReentrantCallbackGroup, so the
-        # MultiThreadedExecutor can dispatch the response on a different thread
-        # while this _execute call stays parked here.
-        completed = wait_for_future(future, restart_timeout_seconds)
-        if cancelled():
-            return False, "reload cancelled"
-        if not completed:
-            return False, f"reload timed out after {restart_timeout_seconds}s"
-        resp = future.result()
-        if resp is None:
-            return False, "reload service call failed"
-        if not resp.success:
-            return False, resp.message or "reload failed"
-        progress(phase="reload", progress=1.0, detail=resp.message or "reload complete")
-        return True, resp.message or "reload complete"
-
-    return reload
+def reload_without_lucyd() -> tuple[bool, str]:
+    return (
+        False,
+        "reload needs a robot started by lucyd, for example with the lucy command",
+    )
 
 
 def make_lucyd_reload(

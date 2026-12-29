@@ -1,9 +1,8 @@
 """
 Minimal lucyd client: newline-delimited JSON over TCP (lucyd-proto, PROTO_VERSION 2).
 
-Used by the config pipeline to restart ``<backend>.stack@<instance>`` through lucyd
-instead of the legacy ``/lucy_control/restart`` Trigger service (multi-robot plan,
-phase 5). The wire format: requests are ``{"id": N, ...command}``, replies are
+Used by the config pipeline to restart ``<backend>.stack@<instance>`` through lucyd.
+The wire format: requests are ``{"id": N, ...command}``, replies are
 ``{"type": "response", "id": N, "reply": {...}}`` or ``{"type": "response", "id": N,
 "error": "..."}``; events (``{"type": "event", ...}``) may be interleaved and are
 skipped here.

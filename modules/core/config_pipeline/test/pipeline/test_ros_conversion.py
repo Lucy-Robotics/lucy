@@ -18,7 +18,7 @@ from lucy_config_pipeline.ros.pipeline_msgs import feedback_publisher  # noqa: E
 from lucy_config_pipeline.ros.pipeline_msgs import request_from_goal  # noqa: E402
 from lucy_config_pipeline.ros.pipeline_msgs import result_to_msg  # noqa: E402
 from lucy_config_pipeline.ros.reload_client import make_lucyd_reload  # noqa: E402
-from lucy_config_pipeline.ros.reload_client import make_reload  # noqa: E402
+from lucy_config_pipeline.ros.reload_client import reload_without_lucyd  # noqa: E402
 from lucy_msgs.action import ConfigurePipeline  # noqa: E402
 
 
@@ -83,71 +83,6 @@ def test_progress_is_published_as_clamped_feedback_with_json_detail():
     }
 
 
-def _client(*, available=True, success=True, message="ok"):
-    client = MagicMock()
-    client.wait_for_service.return_value = available
-    future = MagicMock()
-    future.done.return_value = True
-    future.add_done_callback.side_effect = lambda cb: cb(future)
-    future.result.return_value = MagicMock(success=success, message=message)
-    client.call_async.return_value = future
-    return client
-
-
-def _reload(client, cancelled=lambda: False, seen=None):
-    return make_reload(
-        client,
-        service="/reload",
-        timeout_seconds=0.0,
-        restart_timeout_seconds=1.0,
-        progress=lambda **kw: seen.append(kw) if seen is not None else None,
-        cancelled=cancelled,
-    )
-
-
-def test_reload_reports_the_service_as_unavailable():
-    assert _reload(_client(available=False))() == (
-        False,
-        "service /reload not available",
-    )
-
-
-def test_reload_publishes_start_and_end_progress_on_success():
-    seen: list[dict] = []
-    assert _reload(_client(), seen=seen)() == (True, "ok")
-    assert [(s["phase"], s["progress"]) for s in seen] == [
-        ("reload", 0.0),
-        ("reload", 1.0),
-    ]
-
-
-def test_reload_failure_message_is_passed_through():
-    assert _reload(_client(success=False, message="boom"))() == (False, "boom")
-
-
-def test_reload_cancel_request_wins_over_the_response():
-    client = _client()
-    assert _reload(client, cancelled=lambda: client.call_async.called)() == (
-        False,
-        "reload cancelled",
-    )
-    client.call_async.assert_called_once()
-
-
-def test_reload_announces_its_phase_before_finding_the_service_unavailable():
-    seen: list[dict] = []
-    _reload(_client(available=False), seen=seen)()
-    assert [s["phase"] for s in seen] == ["reload"]
-
-
-def test_reload_cancelled_before_the_request_restarts_nothing():
-    seen: list[dict] = []
-    client = _client()
-    assert _reload(client, cancelled=lambda: True, seen=seen)()[0] is False
-    client.call_async.assert_not_called()
-    assert [s["phase"] for s in seen] == ["reload"]
-
-
 def test_lucyd_reload_announces_its_phase_before_an_early_cancel():
     seen: list[dict] = []
     client = MagicMock()
@@ -160,3 +95,9 @@ def test_lucyd_reload_announces_its_phase_before_an_early_cancel():
     assert reload() == (False, "reload cancelled")
     client.restart.assert_not_called()
     assert [s["phase"] for s in seen] == ["reload"]
+
+
+def test_a_reload_without_lucyd_fails_and_says_what_it_needs():
+    ok, message = reload_without_lucyd()
+    assert not ok
+    assert "lucyd" in message

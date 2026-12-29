@@ -228,7 +228,7 @@ Pitfalls:
 
 ### Control panel: SIMULATION ONLY + RELOAD
 
-In **Configuration → ACTIVATE**, enable **SIMULATION ONLY** to run **VALIDATE → ACTIVATE → RELOAD** without BUILD/FLASH. The pipeline writes the emulator's ros2_control files and calls `/lucy_control/restart`. The hardware backend runs the same **RELOAD** after BUILD/FLASH.
+In **Configuration → ACTIVATE**, enable **SIMULATION ONLY** to run **VALIDATE → ACTIVATE → RELOAD** without BUILD/FLASH. The pipeline writes the emulator's ros2_control files and has lucyd restart the robot. The hardware backend runs the same **RELOAD** after BUILD/FLASH.
 
 **Gazebo:** RELOAD restarts `gazebo.stack@`, simulator included: the world starts over.
 
