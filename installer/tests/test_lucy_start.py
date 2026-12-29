@@ -158,6 +158,19 @@ def test_the_install_never_starts_what_was_added_which_may_open_a_device(lucy, a
     assert not lucy.calls.exists()
 
 
+@pytest.mark.parametrize("lucy", ["packages"], indirect=True)
+def test_lucy_exe_holds_lucyd_and_picks_its_address(lucy):
+    address = "127.0.0.1:0"
+    lucyd = lucy.popen("--lucyd", LUCYD_LISTEN=address, LUCYD_WS_LISTEN=address)
+    pid = lucy.calls.parent / ".lucy" / "run" / "pid"
+    deadline = time.monotonic() + 10
+    while not (pid.is_file() and pid.read_text()) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert lucyd.poll() is None and not lucy.calls.exists()
+    os.kill(int(pid.read_text()), signal.SIGTERM)
+    assert lucyd.wait(timeout=10) != 0
+
+
 def test_without_a_terminal_lucy_gives_it_back_and_keeps_running(lucy):
     code, out, errors = lucy()
     assert code == 0, errors

@@ -72,6 +72,7 @@ def test_each_platform_downloads_its_own_package_and_checks_it(packages):
 def test_nothing_in_the_manifest_makes_pixi_warn(packages):
     mac = [package for package in packages if package.parent.name.startswith("osx-")]
     assert "libgl-devel" not in write_workspace.render(mac, URL)
+    assert set(tomllib.loads(write_workspace.render(mac, URL))["target"]) - {p.parent.name for p in mac} == {"unix", "osx"}
     assert "[feature.gazebo.target.linux.dependencies]" in write_workspace.render(packages, URL)
     # RoboStack names conda-forge its base, which goes first (CEP 42).
     for manifest in (ROOT / "pixi.toml", PREBUILT / "workspace.toml"):
@@ -134,6 +135,7 @@ def test_an_installed_lucy_compiles_and_talks_as_a_clone():
     for table in (installed["target"]["osx"], installed["feature"]["build"]["target"]["osx-arm64"]):
         for name, value in table["activation"]["env"].items():
             assert value.replace("$PIXI_PROJECT_ROOT/../..", "$PIXI_PROJECT_ROOT") == env[name]
+    assert installed["target"]["win"]["activation"]["env"].items() <= clone["target"]["win"]["activation"]["env"].items()
 
 
 def test_the_archive_holds_all_that_installs_the_packages(tmp_path):

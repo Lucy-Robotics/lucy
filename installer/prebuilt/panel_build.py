@@ -44,7 +44,7 @@ def fingerprint(changed: list[str]) -> str | None:
 
 
 def folder() -> Path:
-    return BUILT if BUILT.is_dir() else Path(os.environ["CONDA_PREFIX"], "share", "lucy", "panel")
+    return BUILT if BUILT.is_dir() else Path(os.environ["CONDA_PREFIX"], "Library" if os.name == "nt" else "", "share", "lucy", "panel")
 
 
 def show_installed_modules() -> None:
