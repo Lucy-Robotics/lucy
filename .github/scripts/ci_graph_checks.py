@@ -4,7 +4,7 @@ import json
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import unquote
 
 from ci_lucyd import START_TIMEOUT_S, api_port, wait_for
 from ci_stack import ROOT, CheckFailed, Ros, log
@@ -47,7 +47,7 @@ def check_meshes_resolve_locally(urdf: str) -> None:
 def mesh_path(ref: str) -> Path:
     if not ref.startswith("file://"):
         return Path(ref)
-    path = unquote(urlparse(ref).path)
+    path = unquote(ref.removeprefix("file://"))
     has_drive = path[2:3] == ":"
     return Path(path[1:] if has_drive else path)
 

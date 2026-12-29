@@ -35,5 +35,6 @@ def test_a_mesh_of_another_folder_fails(tmp_path, monkeypatch):
         ci_graph_checks.check_meshes_resolve_locally(_urdf(tmp_path / "arm.stl"))
 
 
-def test_a_windows_file_uri_keeps_its_drive_and_loses_the_slash():
-    assert str(ci_graph_checks.mesh_path("file:///D:/lucy/my%20arm.stl")).replace("\\", "/") == "D:/lucy/my arm.stl"
+@pytest.mark.parametrize("uri", ["file:///D:/lucy/my%20arm.stl", "file://D:/lucy/my%20arm.stl"])
+def test_a_windows_file_uri_keeps_its_drive(uri):
+    assert str(ci_graph_checks.mesh_path(uri)).replace("\\", "/") == "D:/lucy/my arm.stl"
