@@ -24,6 +24,7 @@ from xml.etree import ElementTree
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import module_selection  # noqa: E402
 import place  # noqa: E402
+from place import GIT  # noqa: E402
 from prebuilt import module_packages, panel_build  # noqa: E402
 
 ROOT, FOLDER, MANIFEST = place.ROOT, place.PACKAGES, place.PACKAGES / "pixi.toml"
@@ -32,10 +33,6 @@ COMPILED = ROOT / ".lucy" / "compiled.json"
 # Every other package is compiled against these.
 SHARED = ("pixi.toml", "modules/core/msgs/")
 LUCYD = "apps/lucyd/"
-
-
-# That of the packages: the computer may have none.
-GIT = next((str(path) for path in [Path(sys.prefix, "bin", "git")] if path.is_file()), "git")
 
 
 def git(*command: str) -> str:

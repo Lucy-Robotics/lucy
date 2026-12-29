@@ -2,15 +2,24 @@
 
 from __future__ import annotations
 
+import os
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = ROOT / "modules"
 PACKAGES = ROOT / ".lucy" / "packages"
+# That of the packages: the computer may have none.
+GIT = next((str(path) for path in [Path(sys.prefix, "bin", "git"), Path(sys.prefix, "Library", "bin", "git.exe")] if path.is_file()), "git")
 
 
 def uses_packages() -> bool:
     return (PACKAGES / "pixi.toml").is_file()
+
+
+def lucy_bin_dir() -> Path:
+    """Where the `lucy` launcher goes: ~/.local/bin, like other per-user CLIs (LUCY_BIN_DIR overrides)."""
+    return Path(os.environ.get("LUCY_BIN_DIR") or Path.home() / ".local" / "bin")
 
 
 def pixi_run(*options: str) -> list[str]:
