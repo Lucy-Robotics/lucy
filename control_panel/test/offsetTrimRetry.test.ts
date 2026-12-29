@@ -118,12 +118,27 @@ test('resetting a correction after a failed reload puts the running offset back 
     await view.unmount();
 });
 
-test('a correction the controllers have loaded is no longer pending, even when the run was reported failed', async () => {
+test('a correction loaded by a failed reload is not added again, and APPLY still runs the pipeline', async () => {
+    const view = await openTab();
+    const goalsBefore = goals();
+    robot.reloads = false;
+    await apply();
+    await runOffset(2.9);
+    assert.deepEqual([trims.corrections, trims.pendingCount], [{}, 1]);
+
+    robot.reloads = true;
+    await apply();
+    assert.equal(goals() - goalsBefore, 2);
+    assert.equal(savedOffset(), 2.9);
+    assert.deepEqual([trims.phase, trims.pendingCount], ['applied', 0]);
+    await view.unmount();
+});
+
+test('a new correction after a failed reload that loaded the last one is relative to it', async () => {
     const view = await openTab();
     robot.reloads = false;
     await apply();
     await runOffset(2.9);
-    assert.equal(trims.pendingCount, 0);
     await act(async () => trims.setCorrection('pan_joint', 0.1));
     await apply();
     assert.equal(savedOffset().toFixed(6), '2.800000');
@@ -137,6 +152,20 @@ test('a failed reload keeps the corrections in the preview, keeps APPLY enabled 
     await apply();
     assert.deepEqual([trims.corrections, trims.pendingCount], [{ pan_joint: 0.1 }, 1]);
     assert.equal(hardware.serverFlashedConfigName, '');
+    await view.unmount();
+});
+
+test('a short connection loss keeps the corrections, and other running offsets clear them', async () => {
+    const view = await openTab();
+    await ros.setConnection('disconnected');
+    await runOffset(3);
+    await ros.setConnection('connected');
+    assert.deepEqual([trims.corrections, trims.pendingCount], [{ pan_joint: 0.1 }, 1]);
+
+    await ros.setConnection('disconnected');
+    await runOffset(2.9);
+    await ros.setConnection('connected');
+    assert.deepEqual([trims.corrections, trims.pendingCount], [{}, 0]);
     await view.unmount();
 });
 

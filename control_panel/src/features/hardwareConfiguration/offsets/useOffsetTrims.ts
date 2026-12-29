@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useActiveHardwareRos } from '../../../contexts/ActiveHardwareRosContext.tsx';
 import { useRosConnection } from '../../../hooks/useRosConnection.hook.ts';
 import { useRobotDescription } from '../../../hooks/useUrdfJointLimits.ts';
+import { sameReadings } from '../../../hooks/useThrottledJointReadings.ts';
 import { applyActivePreset } from '../applyActivePreset.ts';
 import { saveOffsetTrims, type SavedTrims } from './saveOffsetTrims.ts';
 import {
@@ -25,7 +26,7 @@ export function useOffsetTrims() {
     const [phase, setPhase] = useState<TrimPhase>('editing');
     const [detail, setDetail] = useState('');
     const [applied, setApplied] = useState<SavedTrims | null>(null);
-    /** A zero for each joint saved but not loaded: resetting it must still rewrite the preset. */
+    /** A zero for each joint saved since the last successful reload: APPLY must still save it and reload. */
     const [notLoaded, setNotLoaded] = useState<Corrections>({});
     const mounted = useRef(true);
 
@@ -36,13 +37,13 @@ export function useOffsetTrims() {
         };
     }, []);
 
-    const clearCorrections = useCallback(() => {
+    // The corrections are relative to the offsets the controllers run with, unknown while disconnected.
+    const correctedOffsets = useRef(runningOffsets);
+    useEffect(() => {
+        if (runningOffsets.size === 0 || sameReadings(correctedOffsets.current, runningOffsets)) return;
+        correctedOffsets.current = runningOffsets;
         setCorrections({});
-        setNotLoaded({});
-    }, []);
-
-    // The corrections are relative to the offsets the controllers run with.
-    useEffect(clearCorrections, [runningOffsets, clearCorrections]);
+    }, [runningOffsets]);
 
     const actuators = useMemo(() => trimmableActuators(activeHardwareDoc), [activeHardwareDoc]);
     const pending = useMemo(
@@ -72,7 +73,8 @@ export function useOffsetTrims() {
             await applyActivePreset(serverRobotPackage, onProgress).finally(refetchActiveHardware);
             if (!mounted.current) return;
             setApplied(saved);
-            clearCorrections();
+            setCorrections({});
+            setNotLoaded({});
             setPhase('applied');
             setDetail('');
         } catch (e) {
@@ -80,7 +82,7 @@ export function useOffsetTrims() {
             setPhase('failed');
             setDetail(e instanceof Error ? e.message : String(e));
         }
-    }, [pending, pendingCount, runningOffsets, clearCorrections, serverRobotPackage, refetchActiveHardware]);
+    }, [pending, pendingCount, runningOffsets, serverRobotPackage, refetchActiveHardware]);
 
     return {
         actuators,
