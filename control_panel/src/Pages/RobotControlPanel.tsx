@@ -28,6 +28,7 @@ import { robotComponents, useModuleWindows, type ControlPage } from '../features
 import { RobotComponentStack } from '../Components/ControlPage/RobotComponentStack.tsx';
 import { useCloseOnRosDisconnect } from '../hooks/useCloseOnRosDisconnect.ts';
 import { useRobotSelection } from '../hooks/useRobotSelection.ts';
+import { useIsPageOutdated } from '../hooks/useIsPageOutdated.ts';
 import { useLucyModules } from '../hooks/useLucyModules.ts';
 import { useLucydRobotSelection } from '../hooks/useLucydRobotSelection.ts';
 import { backendModule } from '../Services/lucyd/launch.ts';
@@ -178,12 +179,16 @@ export const RobotControlPanel: React.FC = () => {
     const launcherStatus = useStackStatus(isConnected);
     const launcher = useRobotSelection(isConnected, launcherStatus);
     const lucyd = useLucydRobotSelection(isConnected);
-    const { isAsking: isAskingLucyd } = useRobotInstancesContext();
+    const { isAsking: isAskingLucyd, moduleUpdate } = useRobotInstancesContext();
     const stackStatus = lucyd ? lucyd.stackStatus : launcherStatus;
     const noRobot = lucyd?.noRobot ?? false;
     const { robots, switchingTo, switchingBackend, switchTimedOut, selectRobot, selectBackend, dismissSwitch } = lucyd ?? launcher;
     const launcherModules = useLucyModules(isConnected);
     const [managing, setManaging] = useState<'robot' | 'addon' | 'backend' | null>(null);
+    const isPageOutdated = useIsPageOutdated();
+    useEffect(() => {
+        if (moduleUpdate.isDone && isPageOutdated) window.location.reload();
+    }, [moduleUpdate.isDone, isPageOutdated]);
 
     const {
         controllerConfigsFromActive,
@@ -211,7 +216,7 @@ export const RobotControlPanel: React.FC = () => {
     const stackNotReady = stackStatus && (stackStatus.status !== 'running' || !stackStatus.ready)
         ? `Lucy is not ready (${stackStatus.label || stackStatus.status})`
         : '';
-    const unavailableReason = stackNotReady || controlUnavailableReason(blockedReason, calibrationIdentity);
+    const unavailableReason = (moduleUpdate.isUpdating ? 'the modules are updating' : stackNotReady) || controlUnavailableReason(blockedReason, calibrationIdentity);
     const isSwitching = switchingTo !== null || switchingBackend !== null;
     const wait = useRobotWait({
         isAskingLucyd,
@@ -655,6 +660,12 @@ export const RobotControlPanel: React.FC = () => {
         ? wait.reason
         : switchBlockedReason(activeControllerId === '' || !isConnected ? 'none' : isSending ? 'self' : 'other');
 
+    const managingProps = {
+        updater: lucyd || moduleUpdate.isUpdating ? moduleUpdate : undefined,
+        blockedReason: robotSwitchBlocked,
+        onClose: () => setManaging(null),
+    };
+
     const isControlUnavailable = useHeld(noRobot || (!isSending && (isWaiting || unavailableReason !== '')), isHeld);
     const controlButton = (
         <ControlToggleButton
@@ -891,10 +902,10 @@ export const RobotControlPanel: React.FC = () => {
             />
 
 
-            {managing === 'robot' && robots && <ManageModulesModal {...robotModules(robots)} onClose={() => setManaging(null)} />}
-            {managing === 'addon' && lucyModules && <ManageModulesModal {...addonModules(lucyModules)} onClose={() => setManaging(null)} />}
+            {managing === 'robot' && robots && <ManageModulesModal {...robotModules(robots)} {...managingProps} />}
+            {managing === 'addon' && lucyModules && <ManageModulesModal {...addonModules(lucyModules)} {...managingProps} />}
             {managing === 'backend' && lucyModules && stackStatus?.backends && (
-                <ManageModulesModal {...backendModules(lucyModules, noRobot || !stackStatus.backend ? '' : backendModule(stackStatus.backend), stackStatus.backends.map(backendModule))} onClose={() => setManaging(null)} />
+                <ManageModulesModal {...backendModules(lucyModules, noRobot || !stackStatus.backend ? '' : backendModule(stackStatus.backend), stackStatus.backends.map(backendModule))} {...managingProps} />
             )}
 
             {lucyd?.backendChange && (

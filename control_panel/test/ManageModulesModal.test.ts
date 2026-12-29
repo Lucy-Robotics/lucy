@@ -105,3 +105,37 @@ test('clicking a lucy command copies it and says so', async () => {
     await view.unmount();
     document.execCommand = execCommand;
 });
+
+const updateButton = () => [...document.querySelectorAll('button')].find((button) => button.textContent === 'Update');
+
+test('with lucyd, Update makes the ticked changes and no command is shown', async () => {
+    const asked: unknown[] = [];
+    const updater = { isUpdating: false, problem: [], isDone: false, update: async (changes: unknown) => { asked.push(changes); } };
+    const view = await render(React.createElement(ManageModulesModal, { ...robotModules(ROBOTS), updater, onClose: () => {} }));
+    assert.ok(updateButton()!.disabled, 'nothing to change yet');
+    await act(async () => box('InMoov i2').click());
+    await act(async () => box('SO-ARM101').click());
+    assert.equal(command(), null);
+    await act(async () => updateButton()!.click());
+    assert.deepEqual(asked, [{ add: ['inmoov_i2_urdf'], remove: ['so_arm101_urdf'] }]);
+    await view.unmount();
+});
+
+test('Update waits while someone controls the robot, and the boxes while it runs', async () => {
+    const updater = { isUpdating: false, problem: [], isDone: false, update: async () => undefined };
+    const props = { ...robotModules(ROBOTS), updater, onClose: () => {} };
+    const blocked = await render(React.createElement(ManageModulesModal, { ...props, blockedReason: 'Turn CONTROL off first' }));
+    await act(async () => box('InMoov i2').click());
+    assert.ok(updateButton()!.disabled);
+    await blocked.unmount();
+    const running = await render(React.createElement(ManageModulesModal, { ...props, updater: { ...updater, isUpdating: true } }));
+    assert.ok(box('InMoov i2').querySelector('input')!.disabled);
+    await running.unmount();
+});
+
+test('a failed update shows what the command printed', async () => {
+    const updater = { isUpdating: false, problem: ['lucy: cannot remove video_stream: needed by device_camera'], isDone: false, update: async () => undefined };
+    const view = await render(React.createElement(ManageModulesModal, { ...addonModules(CATALOG), updater, onClose: () => {} }));
+    assert.match(document.querySelector('[role="alert"]')!.textContent!, /needed by device_camera/);
+    await view.unmount();
+});

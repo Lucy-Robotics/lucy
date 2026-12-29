@@ -10,6 +10,7 @@ import { applyEvent, initialUnitsView, isUnknownUnitEvent } from '../Services/lu
 import type { LucydConnectionStatus } from '../Services/lucyd/client.ts';
 import type { ModuleInfo } from '../Services/lucyd/types.ts';
 import { useRobotInstances, type RobotInstances } from '../hooks/useRobotInstances.ts';
+import { useModuleUpdate, type ModuleUpdate } from '../hooks/useModuleUpdate.ts';
 import { useRosConnection } from '../hooks/useRosConnection.hook.ts';
 
 /** Quiet delay before refetching the unit list after `state` events for unknown units. */
@@ -26,6 +27,8 @@ interface RobotInstancesValue extends RobotInstances {
     /** Lucy was told to stop: once nothing answers, it is closed rather than unreachable. */
     expectClose: () => void;
     modules: ModuleInfo[];
+    /** Here and not in the control page: an update goes on when the user opens another page. */
+    moduleUpdate: ModuleUpdate;
 }
 
 /** Without a provider (isolated renders) there is no instance: pages keep the default lucy_api path. */
@@ -42,6 +45,7 @@ const NO_INSTANCES: RobotInstancesValue = {
     isClosed: false,
     expectClose: () => undefined,
     modules: [],
+    moduleUpdate: { isUpdating: false, problem: [], isDone: false, update: async () => undefined },
 };
 
 const RobotInstancesContext = createContext<RobotInstancesValue>(NO_INSTANCES);
@@ -129,6 +133,7 @@ export const RobotInstancesProvider: React.FC<{ children: React.ReactNode }> = (
 
     const robots = useRobotInstances(client, status === 'connected', modules);
     refreshRef.current = robots.refresh;
+    const moduleUpdate = useModuleUpdate(client);
 
     const { instances, selected, select } = robots;
     useEffect(() => {
@@ -138,7 +143,7 @@ export const RobotInstancesProvider: React.FC<{ children: React.ReactNode }> = (
     }, [instances, selected, select]);
 
     return (
-        <RobotInstancesContext.Provider value={{ ...robots, client, status, isAsking: !robots.isListed && !hasFailed, isClosed, expectClose, modules }}>
+        <RobotInstancesContext.Provider value={{ ...robots, client, status, isAsking: !robots.isListed && !hasFailed, isClosed, expectClose, modules, moduleUpdate }}>
             {children}
         </RobotInstancesContext.Provider>
     );
