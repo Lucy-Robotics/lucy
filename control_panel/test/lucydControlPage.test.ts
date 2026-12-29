@@ -10,6 +10,7 @@ import { describeRobot } from './describeRobot.ts';
 import { fakeLucyd } from './fakeLucyd.ts';
 import type { ActiveState, JobKind } from '../src/Services/lucyd/types.ts';
 import { StopLucyButton } from '../src/Components/StopLucyButton.tsx';
+import { RobotComponentStack } from '../src/Components/ControlPage/RobotComponentStack.tsx';
 import { RobotControlPanel } from '../src/Pages/RobotControlPanel.tsx';
 import { ActiveHardwareRosProvider } from '../src/contexts/ActiveHardwareRosContext.tsx';
 import { PaginatedCategoriesProvider } from '../src/contexts/PaginatedCategoriesContext.tsx';
@@ -526,18 +527,20 @@ test('a robot started after Stop Lucy shows its progress, then its failure', asy
     await close();
 });
 
-test('an addon added while the page is open asks to reload it', async () => {
-    const shown = globalThis as { LUCY_MODULES?: string[] };
+test('a missing addon says to refresh the page once Lucy serves another one', async () => {
     let served = '<html></html>';
     const fetchBefore = globalThis.fetch;
-    globalThis.fetch = (async (url: string) => url === '/' ? new Response(served) : fetchBefore(url)) as typeof fetch;
-    const { lucyd, close, text } = await renderRunningInMoov();
-    assert.equal(shown.LUCY_MODULES, undefined, 'the page of the tests holds every addon');
-    assert.doesNotMatch(text(), /Reload/);
+    globalThis.fetch = (async () => new Response(served)) as typeof fetch;
+    const lucyd = fakeLucyd(['emulator']);
+    const stack = React.createElement(RobotComponentStack, { components: [{ type: 'unknown_drive', params: {} }], sliders: null, page: {} as never });
+    const view = await render(React.createElement(RobotInstancesProvider, null, stack));
+    const text = () => view.container.textContent!;
+    assert.ok(await waitFor(() => /unknown_drive is missing from this panel build/.test(text())));
 
     served = '<script>globalThis.LUCY_MODULES=["core", "poses"]</script>';
     await lucyd.shutDown();
-    assert.ok(await waitFor(() => /Control Panel updatedReload/.test(text())), 'once the panel is back');
+    assert.ok(await waitFor(() => /missing from this page\. Refresh the page to load it\./.test(text())), 'once the panel is back');
+    await view.unmount();
+    lucyd.restore();
     globalThis.fetch = fetchBefore;
-    await close();
 });
