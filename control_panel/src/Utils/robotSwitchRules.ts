@@ -9,8 +9,8 @@ export type RobotController = 'none' | 'self' | 'other';
 export const canSwitchRobot = (controller: RobotController) => controller === 'none';
 
 const BLOCKED_BY: Record<Exclude<RobotController, 'none'>, string> = {
-    self: 'Turn CONTROL off to switch robot',
-    other: 'Another client is controlling the robot: it must turn CONTROL off before the robot can be switched',
+    self: 'Turn CONTROL off first',
+    other: 'Another client is controlling the robot: it must turn CONTROL off first',
 };
 
 export function switchBlockedReason(controller: RobotController): string | null {

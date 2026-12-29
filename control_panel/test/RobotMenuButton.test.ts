@@ -42,7 +42,7 @@ test('with a single robot the menu still offers to manage robots', async () => {
 });
 
 test('the switcher is disabled while a reason blocks the switch', async () => {
-    const view = await renderButton({ blockedReason: 'Turn CONTROL off to switch robot' });
+    const view = await renderButton({ blockedReason: 'Turn CONTROL off first' });
     assert.ok(view.button.disabled);
     await view.unmount();
 });
