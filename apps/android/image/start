@@ -4,6 +4,9 @@ export PATH="$CONDA_PREFIX/bin:$PATH"
 for hook in "$CONDA_PREFIX"/etc/conda/activate.d/*.sh; do
   . "$hook"
 done
+export LUCY_ROOT="$CONDA_PREFIX/share/lucy"
+export LUCY_WORKSPACE="$LUCY_ROOT"
+. "$LUCY_ROOT/launcher/scripts/dds_env.sh"
 echo $$ > /tmp/lucy.pid
 
 start_robot() {
