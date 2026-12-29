@@ -68,3 +68,23 @@ test('a robot already loaded that stays silent after a reconnection is reported,
     assert.ok(hook.result.current.robot);
     await hook.unmount();
 });
+
+test('during a switch the next model loads out of sight, and the old one is freed once it left the screen', async () => {
+    let freed = 0;
+    fakeRosConnection();
+    const hook = await renderHook(({ isHeld }: { isHeld: boolean }) => useRobotModel(!isHeld, isHeld), { isHeld: false });
+    await describeRobot(ROBOT_URDF);
+    const old = hook.result.current.robot;
+    assert.equal(old!.robotName, 'inmoov');
+    old!.traverse((part) => (part as unknown as { geometry?: { addEventListener: (type: string, run: () => void) => void } }).geometry?.addEventListener('dispose', () => { freed++; }));
+    await hook.rerender({ isHeld: true });
+    await describeRobot(null);
+    await describeRobot(ROBOT_URDF.replace('name="inmoov"', 'name="marty"'));
+    assert.equal(hook.result.current.robot, old);
+    assert.equal(freed, 0);
+    await hook.rerender({ isHeld: false });
+    assert.equal(hook.result.current.robot!.robotName, 'marty');
+    assert.ok(freed > 0);
+    assert.equal(hook.result.current.loading, false);
+    await hook.unmount();
+});

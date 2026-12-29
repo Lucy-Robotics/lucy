@@ -57,6 +57,7 @@ import { StreamSwitch } from '../Components/StreamSwitch';
 import { useRobotModel } from '../hooks/useRobotModel';
 import { useRosConnection } from '../hooks/useRosConnection.hook';
 import { useThrottledJointAngles } from '../hooks/useThrottledJointAngles';
+import { useHeld } from '../hooks/useSwitchHold';
 import { useChangedJointReadings } from '../hooks/useThrottledJointReadings';
 import { subscribeToJointLoads } from '../Services/ros/handlers/DynamicJointState.handler';
 import { createEffortHeatMap } from '../Utils/effortHeatMap';
@@ -347,6 +348,8 @@ const CameraFollowController: React.FC<CameraFollowControllerProps> = ({
     const startTargetRef = useRef<THREE.Vector3>(new THREE.Vector3());
     const desiredOffsetRef = useRef<THREE.Vector3>(new THREE.Vector3());
 
+    const framedPartRef = useRef<{ robotName: string | null; partName: string } | null>(null);
+
     const isUserInteractingRef = useRef<boolean>(false);
 
     useEffect(() => {
@@ -371,11 +374,17 @@ const CameraFollowController: React.FC<CameraFollowControllerProps> = ({
     useEffect(() => {
         if (!robot || !selectedPartName) {
             isTransitioningRef.current = false;
+            framedPartRef.current = null;
             return;
         }
 
         const link = robot.links[selectedPartName];
         if (!link) return;
+
+        // The same robot on another backend is a new model: the user keeps the zoom they chose.
+        const framed = framedPartRef.current;
+        if (framed?.robotName === robot.robotName && framed.partName === selectedPartName) return;
+        framedPartRef.current = { robotName: robot.robotName, partName: selectedPartName };
 
         robot.updateMatrixWorld(true);
         link.updateWorldMatrix(true, false);
@@ -563,32 +572,42 @@ export interface Robot3DViewerProps {
     isStarting?: boolean;
     /** The model still described is the one of the stack that goes away. */
     isStale?: boolean;
+    /** Another robot or backend is starting: the view stays as it is until it is there. */
+    isHeld?: boolean;
+    /** Whether the model of the running robot is loaded, or failed to: tells when the hold may end. */
+    onModelSettled?: (isSettled: boolean) => void;
 }
 
 const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     isControlOn: isControlOnProp,
-    joints,
+    joints: liveJoints,
     onJointValueChange,
     isHandsOn = false,
     noRobot = false,
     isStarting = false,
     isStale = false,
+    isHeld = false,
+    onModelSettled,
 }) => {
-    const model = useRobotModel(!noRobot && !isStarting);
+    const model = useRobotModel(!noRobot && !isStarting && !isHeld, isHeld);
+    const isModelSettled = model.isDescribed && !model.loading;
+    useEffect(() => onModelSettled?.(isModelSettled), [isModelSettled, onModelSettled]);
     const { progress, reload } = model;
-    const robot = noRobot || isStale || !model.isDescribed ? null : model.robot;
-    const loading = !noRobot && model.loading;
-    const error = noRobot ? null : model.error;
-    const { arm: followerArm, missing: isFollowerMissing } = useFollowerArm();
+    const robot = useHeld(noRobot || isStale || !model.isDescribed ? null : model.robot, isHeld);
+    const loading = !noRobot && !isHeld && model.loading;
+    const error = noRobot || isHeld ? null : model.error;
+    const joints = useHeld(liveJoints, isHeld);
+    const { arm: followerArm, missing: isFollowerMissing } = useHeld(useFollowerArm(), isHeld);
     const followerSerial = followerArm?.serial;
     const { isConnected } = useRosConnection();
-    const realArmConnected = isConnected && isRealArmSerial(followerSerial);
-    const jointAngles = useThrottledJointAngles(isConnected);
+    const connectedArm = useHeld(isConnected ? followerArm : undefined, isHeld);
+    const realArmConnected = useHeld(isConnected && isRealArmSerial(followerSerial), isHeld);
+    const jointAngles = useHeld(useThrottledJointAngles(isConnected), isHeld);
     const themeColors = useThemeColors3D();
-    const motorOverheat = useContext(MotorOverheatContext);
+    const motorOverheat = useHeld(useContext(MotorOverheatContext), isHeld);
     const ghost = useGhostRobot(loading ? null : robot, themeColors.ghost);
     const ghostOpacity = useGhostOpacity();
-    const targetPose = useTargetPose(isConnected);
+    const targetPose = useHeld(useTargetPose(isConnected), isHeld);
     const isGhostVisible = useGhostVisible();
     const isTeleopGhostVisible = useTeleopGhostVisible();
     const showGhost = isHandsOn ? isTeleopGhostVisible : isGhostVisible;
@@ -622,7 +641,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     const arrowsOn = showArrows && effortSupported;
     const showEffort = heatMapOn || arrowsOn;
     const readEfforts = arrowsOn || (heatMapOn && anyoneHasControl);
-    const efforts = useChangedJointReadings(subscribeToJointLoads, isConnected && readEfforts, 10, LOAD_NOISE);
+    const efforts = useHeld(useChangedJointReadings(subscribeToJointLoads, isConnected && readEfforts, 10, LOAD_NOISE), isHeld);
     const heatMap = useMemo(createEffortHeatMap, []);
     useEffect(() => () => heatMap.material.dispose(), [heatMap]);
     const unfoundMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.7, metalness: 0 }), []);
@@ -646,6 +665,21 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
 
     const loadedOnMountRef = useRef(robot !== null && !loading);
     const userMovedCameraRef = useRef(false);
+    const viewedRobotRef = useRef<URDFRobot | null>(null);
+    // The same robot on another backend keeps the view; must run before the framing below.
+    useEffect(() => {
+        const previous = viewedRobotRef.current;
+        viewedRobotRef.current = robot;
+        if (!previous) return;
+        if (robot?.robotName === previous.robotName) {
+            if (framedRobot === previous) framedRobot = robot;
+            return;
+        }
+        userMovedCameraRef.current = false;
+        setSelectedPartName(null);
+        setGizmoPartName(null);
+        setHoveredPartName(null);
+    }, [robot]);
     useEffect(() => {
         if (!robot || loading || framedRobot === robot) return;
         framedRobot = robot;
@@ -668,13 +702,6 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
 
     const [hoveredPartName, setHoveredPartName] = useState<string | null>(null);
     const [gizmoPartName, setGizmoPartName] = useState<string | null>(null);
-    useEffect(() => {
-        if (robot) return;
-        userMovedCameraRef.current = false;
-        setSelectedPartName(null);
-        setGizmoPartName(null);
-        setHoveredPartName(null);
-    }, [robot]);
 
     const handlePartClick = useCallback((name: string) => {
         if (!effectiveControlOn) return;
@@ -808,9 +835,10 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
 
                 {robot && (
                     <RobotFKModel
+                        key={robot.uuid}
                         robot={robot}
                         jointAngles={jointAngles}
-                        arm={isConnected ? followerArm : undefined}
+                        arm={connectedArm}
                         wireframe={wireframe}
                         selectedPartName={selectedPartName}
                         unselectedOpacity={unselectedOpacity}
@@ -911,8 +939,6 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                 </div>
             )}
 
-            {debugMode && <JointEffortDebug isConnected={isConnected} />}
-
             {/* Controls hint — bottom-left */}
             {!isMobile && robot && (
                 <CollapsibleOverlay title="HELP" style={{ userSelect: 'none' }}>
@@ -922,20 +948,24 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                 </CollapsibleOverlay>
             )}
 
-            {/* Hovered joint / followed part badge — bottom-center */}
-            {hoveredPartName && hoveredJoint ? (
-                <InfoBadge label="HOVER:" partName={hoveredPartName} jointName={urdfNameOf(hoveredJoint)}>
-                    <JointTemperatureReadout jointName={urdfNameOf(hoveredJoint)} />
-                </InfoBadge>
-            ) : selectedPartName && (
-                <InfoBadge
-                    label="FOLLOWING:"
-                    partName={selectedPartName}
-                    jointName={focusedJoint ? urdfNameOf(focusedJoint) : undefined}
-                    onUnfocus={() => setSelectedPartName(null)}
-                    details={focusedJoint && <JointReadingsLine jointName={urdfNameOf(focusedJoint)} isConnected={isConnected} />}
-                />
-            )}
+            <MotorOverheatContext.Provider value={motorOverheat}>
+                {debugMode && <JointEffortDebug isConnected={isConnected} />}
+
+                {/* Hovered joint / followed part badge — bottom-center */}
+                {hoveredPartName && hoveredJoint ? (
+                    <InfoBadge label="HOVER:" partName={hoveredPartName} jointName={urdfNameOf(hoveredJoint)}>
+                        <JointTemperatureReadout jointName={urdfNameOf(hoveredJoint)} />
+                    </InfoBadge>
+                ) : selectedPartName && (
+                    <InfoBadge
+                        label="FOLLOWING:"
+                        partName={selectedPartName}
+                        jointName={focusedJoint ? urdfNameOf(focusedJoint) : undefined}
+                        onUnfocus={() => setSelectedPartName(null)}
+                        details={focusedJoint && <JointReadingsLine jointName={urdfNameOf(focusedJoint)} isConnected={isConnected} />}
+                    />
+                )}
+            </MotorOverheatContext.Provider>
 
             {/* Settings, bottom-right, beside the view cube */}
             {robot && <ViewSettings isMobile={isMobile}>
