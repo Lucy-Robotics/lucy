@@ -7,7 +7,6 @@ import os
 import shutil
 import subprocess
 import sys
-import sysconfig
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -94,7 +93,6 @@ def main() -> None:
     build_panel()
     install_runtime_files(prefix / "share" / "lucy")
     install_unit_files(prefix / "share" / "lucy", modules, catalog)
-    shutil.copy2(HERE / "lucy_hardware.py", sysconfig.get_path("purelib"))
     install_activation()
 
 
