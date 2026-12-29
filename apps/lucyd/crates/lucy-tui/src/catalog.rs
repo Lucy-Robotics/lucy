@@ -40,6 +40,8 @@ pub const ADD_INTERFACE: Link = Link {
         "https://docs.lucy-robotics.com/share/p1x9ikjkhf/p/creating-a-new-lucy-interface-aI3ImXSwM7",
 };
 
+pub const SIMULATION_UNIT: &str = "lucy.simulation@";
+pub const WINDOW_UNIT: &str = "gazebo.window@";
 pub const HARDWARE_UNIT: &str = "lucy.hardware@";
 pub const PANEL_UNIT: &str = "control_panel.dev";
 pub const PANEL_SESSION: &str = "control_panel.session";
@@ -48,7 +50,7 @@ pub const DEFAULT_ROBOT: &str = "so_arm101_urdf";
 
 const UNITS: [(&str, &str); 7] = [
     ("lucy.emulator@", "Emulator"),
-    ("lucy.simulation@", "Gazebo"),
+    (SIMULATION_UNIT, "Gazebo"),
     (HARDWARE_UNIT, "Hardware"),
     (PANEL_UNIT, "Control Panel"),
     ("ros_gui.rviz@", "Visualizer (RViz)"),
