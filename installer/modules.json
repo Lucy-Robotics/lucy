@@ -600,7 +600,9 @@
       ],
       "when": {},
       "default": false,
-      "packages": [],
+      "packages": [
+        "lucy_rviz"
+      ],
       "panel": false,
       "pixi_feature": true,
       "e2e": null,

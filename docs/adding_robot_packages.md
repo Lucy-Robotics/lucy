@@ -37,7 +37,7 @@ Bringup lists every installed package with a `launch/control.launch.py` and a `d
 
 Recommended: `gazebo/` (to run in Gazebo), `joint_preview.launch.py`, `rviz.launch.py`, an RViz config, a xacro smoke test and `docs/DEVELOPER.md`.
 
-`control`, `rviz`, `rviz_standalone` and `joint_preview` each call the function of the same name in `lucy_control_supervisor.robot_launch` (`modules/core/supervisor`). Copy them from `so_arm101_urdf`.
+`rviz`, `rviz_standalone` and `joint_preview` each call the function of the same name in `lucy_rviz.robot_launch` (`modules/addons/ros_gui/ros`), and `control` the one in `lucy_control_supervisor.robot_launch` (`modules/core/supervisor`). Copy them from `so_arm101_urdf`.
 
 Nothing generated is committed. At launch, Lucy seeds `~/.local/share/lucy/robots/<package>/hardware/active.yaml` from `robot_definition.yaml` (calibration then writes the limits there) and generates the ros2_control xacro, `controllers.yaml` and the Gazebo files into `~/.cache/lucy/robots/<package>/generated/`.
 
@@ -73,7 +73,7 @@ modules/robots/my_robot_urdf/
 
 **CMake:** install `launch`, `config`, `description`, `docs` and `gazebo` to `share/<package>/`.
 
-**package.xml:** copy `so_arm101_urdf`'s. Keep `lucy_control_supervisor`, `lucy_calibration`, `lucy_config_generator` and `lucy_config_store` as `exec_depend`. Do **not** add `lucy_ros2_control_hardware` (dependency cycle).
+**package.xml:** copy `so_arm101_urdf`'s. Keep `lucy_control_supervisor`, `lucy_calibration`, `lucy_config_generator` and `lucy_config_store` as `exec_depend`. Do **not** add `lucy_ros2_control_hardware` (dependency cycle), nor `lucy_rviz`: without the `ros_gui` module the robot would no longer build.
 
 ## 3. Steps
 

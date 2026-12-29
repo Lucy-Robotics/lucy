@@ -145,7 +145,7 @@ def test_adding_a_module_only_names_its_feature(tmp_path, packages):
     for module in modules:
         module.write_bytes(module.name.encode())
     manifest = tomllib.loads(write_workspace.render(packages, URL, modules))
-    assert manifest["environments"]["modules"]["features"] == ["teleop_gamepad", "video_stream", "robocar_urdf", "gazebo", "ros_gui", "build"]
+    assert manifest["environments"]["modules"]["features"] == ["teleop_gamepad", "video_stream", "robocar_urdf", "gazebo", "build"]
     assert "features" not in manifest["environments"]["default"]
     robocar = manifest["feature"]["robocar_urdf"]["target"]
     assert set(robocar) == {"osx-arm64", "win-64"} and set(robocar["win-64"]["dependencies"]) == set(names)
@@ -163,7 +163,6 @@ def test_a_module_without_a_package_brings_the_libraries_it_is_compiled_with(pac
     clone = tomllib.loads((ROOT / "pixi.toml").read_text(encoding="utf-8"))["feature"]
     installed = tomllib.loads(write_workspace.render(packages, URL))["feature"]
     assert installed["gazebo"] == clone["gazebo"]
-    assert installed["ros_gui"]["dependencies"] == clone["ros_gui"]["dependencies"]
 
 
 def test_an_installed_lucy_compiles_and_talks_as_a_clone():
