@@ -1,6 +1,9 @@
 """The prebuilt Lucy needs what a clone needs: these files repeat it, so they must not drift."""
 
 import hashlib
+import os
+import shutil
+import subprocess
 import sys
 import tarfile
 import tomllib
@@ -60,6 +63,44 @@ def test_the_package_depends_on_what_its_modules_need():
     assert recipe_run_dependencies() == feature_dependencies() - {"ros2-distro-mutex"} | {"python"}
     assert recipe_run_dependencies("osx") == feature_dependencies("osx-arm64")
     assert recipe_run_dependencies("win") == feature_dependencies("win-64")
+
+
+def run_recipe_ros_checks(tmp_path, broken=None):
+    """Run the recipe's own checks of the ROS packages on the sources, with one package that cannot be imported."""
+    core = ROOT / "modules" / "core"
+    share = tmp_path / "prefix" / "share"
+    index = share / "ament_index" / "resource_index" / "packages"
+    index.mkdir(parents=True)
+    (index / "lucy_config_pipeline").touch()
+    shutil.copytree(core / "config_pipeline" / "launch", share / "lucy_config_pipeline" / "launch")
+    # Colcon generates lucy_msgs: any message name exists in this one.
+    messages = tmp_path / "messages" / "lucy_msgs"
+    messages.mkdir(parents=True)
+    (messages / "__init__.py").touch()
+    for kind in ("action", "msg", "srv"):
+        (messages / f"{kind}.py").write_text("def __getattr__(name):\n    return type(name, (), {})\n", encoding="utf-8")
+    if broken:
+        package = tmp_path / "broken" / broken
+        package.mkdir(parents=True)
+        (package / "__init__.py").write_text("raise ImportError('broken package')\n", encoding="utf-8")
+    sources = [tmp_path / "broken", messages.parent, *(core / name for name in ("config_pipeline", "config_store", "config_generator"))]
+    env = {**os.environ, "ROS_LOG_DIR": str(tmp_path / "log")}
+    for name, paths in (("PYTHONPATH", sources), ("AMENT_PREFIX_PATH", [tmp_path / "prefix"])):
+        env[name] = os.pathsep.join([*map(str, paths), *filter(None, [env.get(name)])])
+    recipe = yaml.safe_load((PREBUILT / "recipe.yaml").read_text(encoding="utf-8"))
+    commands = [c for test in recipe["tests"] for c in test.get("script", []) if not c.startswith("lucyd ")]
+    return [subprocess.run(c, shell=True, cwd=tmp_path, env=env, capture_output=True, text=True) for c in commands]
+
+
+def test_the_recipe_accepts_a_working_config_pipeline(tmp_path):
+    results = run_recipe_ros_checks(tmp_path)
+    assert results and all(r.returncode == 0 for r in results), results
+
+
+@pytest.mark.parametrize("package", ["lucy_config_generator", "lucy_config_store", "lucy_msgs"])
+def test_the_recipe_refuses_a_package_the_config_pipeline_cannot_import(tmp_path, package):
+    results = run_recipe_ros_checks(tmp_path, broken=package)
+    assert any(r.returncode != 0 and "broken package" in r.stderr for r in results), results
 
 
 def test_each_platform_downloads_its_own_package_and_checks_it(packages):
