@@ -34,7 +34,7 @@ Lucy is built on ROS 2 Jazzy, installed with [Pixi](https://pixi.prefix.dev/) an
 #### Linux and macOS
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer/install.sh | sh
+curl -fsSL https://lucy-robotics.com/install | sh
 ```
 
 `lucy add robocar_urdf` adds another robot or addon, `lucy add gazebo` a simulator. The folder is a clone of Lucy: change a file, and the next `lucy` compiles what you changed.

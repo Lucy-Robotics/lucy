@@ -1,6 +1,6 @@
 #!/bin/sh
 # Installs Lucy on Linux or macOS:
-#   curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer/install.sh | sh
+#   curl -fsSL https://lucy-robotics.com/install | sh
 #
 # It clones the latest release and downloads its packages, already built. To compile all of Lucy instead:
 #   ... | sh -s -- --dev [arguments of install.py]

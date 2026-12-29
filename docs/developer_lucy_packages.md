@@ -59,8 +59,8 @@ Pixi runs Cyclone DDS on Windows too, pinned to loopback by `CYCLONEDDS_URI` in 
 ## Install from zero (`installer/install.sh`)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer/install.sh | sh                 # with the packages of the release
-curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer/install.sh | sh -s -- --dev     # compiles all of Lucy
+curl -fsSL https://lucy-robotics.com/install | sh                 # with the packages of the release
+curl -fsSL https://lucy-robotics.com/install | sh -s -- --dev     # compiles all of Lucy
 ```
 
 On Linux and macOS, into `./lucy`. The first one installs Pixi when it is missing, clones the latest release and downloads [its packages](#packages). Run it again to update. `--dev` clones Lucy (or updates that clone), then runs `install.py` with the arguments that follow.
