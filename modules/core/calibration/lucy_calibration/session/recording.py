@@ -47,7 +47,7 @@ class SessionRecordingMixin:
             return
         self._recording = None
         self._backend.begin_joint(-1)
-        self._phase = REVIEW
+        self._enter_review()
 
     def _accept_joint(self, argument: str) -> None:
         self._need_phase(JOINTS)

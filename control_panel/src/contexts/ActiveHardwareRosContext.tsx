@@ -17,6 +17,7 @@ import { useRosConnection } from '../hooks/useRosConnection.hook';
 import { HardwareConfigHandler } from '../Services/ros/handlers/HardwareConfig.handler';
 import { Diagnostics } from '../Services/diagnostics.service';
 import { parseHardwareConfigYaml } from '../Utils/hardwareConfigYaml';
+import { parseActuatorModelChoices, type ActuatorModelChoices } from '../Utils/actuatorModelChoices';
 import { parseActuatorSpecs, type ActuatorSpecs } from '../Utils/actuatorSpecs';
 import { controllerJointConfigsFromHardwareYaml } from '../Utils/hardwareControllersFromYaml.ts';
 import { useRobotDescription } from '../hooks/useUrdfJointLimits';
@@ -39,6 +40,7 @@ interface ActiveHardwareRosContextValue {
     activeHardwareDoc: Record<string, unknown> | null;
     /** Specs of the actuator models the active config uses, keyed by model (GetConfig.actuator_models_yaml). */
     actuatorSpecs: ActuatorSpecs;
+    actuatorModelChoices: ActuatorModelChoices;
     activeHardwareConfigName: string;
     /** Last preset recorded after pipeline flash (GetConfig.flashed_config_name); cleared when disconnected. */
     serverFlashedConfigName: string;
@@ -71,6 +73,7 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
     const [activeHardwareDoc, setActiveHardwareDoc] = useState<Record<string, unknown> | null>(null);
     const [activeHardwareConfigName, setActiveHardwareConfigName] = useState('');
     const [actuatorSpecs, setActuatorSpecs] = useState<ActuatorSpecs>({});
+    const [actuatorModelChoices, setActuatorModelChoices] = useState<ActuatorModelChoices>({});
     const [serverFlashedConfigName, setServerFlashedConfigName] = useState('');
     const [serverFlashedAt, setServerFlashedAt] = useState('');
     const [controllerConfigsFromActive, setControllerConfigsFromActive] = useState<
@@ -146,6 +149,7 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
             );
             setActiveHardwareDoc(doc);
             setActuatorSpecs(parseActuatorSpecs(res.actuator_models_yaml));
+            setActuatorModelChoices(parseActuatorModelChoices(res.actuator_model_choices_yaml));
             setActiveHardwareConfigName(res.config_name || '');
             setServerFlashedConfigName((res.flashed_config_name || '').trim());
             setServerFlashedAt((res.flashed_at || '').trim());
@@ -187,6 +191,7 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
             serverRobotPackage,
             activeHardwareDoc,
             actuatorSpecs,
+            actuatorModelChoices,
             activeHardwareConfigName,
             serverFlashedConfigName,
             serverFlashedAt,
@@ -204,6 +209,7 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
             serverRobotPackage,
             activeHardwareDoc,
             actuatorSpecs,
+            actuatorModelChoices,
             activeHardwareConfigName,
             serverFlashedConfigName,
             serverFlashedAt,

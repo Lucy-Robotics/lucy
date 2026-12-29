@@ -9,8 +9,10 @@ import shutil
 from lucy_config_generator.definition import DEFINITION_KEY
 from lucy_config_generator.definition import META_KEY
 from lucy_config_generator.definition import with_actuator_models_of
+from lucy_config_generator.fitted_actuators import FITTED_ACTUATORS_KEY
 from lucy_config_generator.root_blocks import read_root_block
 from lucy_config_generator.root_blocks import strip_root_block
+from lucy_config_store.seeding import DEFAULT_PRESET
 from lucy_config_store.seeding import with_meta
 import yaml
 
@@ -44,13 +46,19 @@ class ConfigStorePresetsMixin:
 
     def _with_actuator_models(self, text: str) -> str:
         default = self._named_path("default")
-        if not default.is_file():
-            return text
-        return with_actuator_models_of(default.read_text(encoding="utf-8"), text)
+        definition = default.read_text(encoding="utf-8") if default.is_file() else ""
+        return with_actuator_models_of(definition, text)
 
     def write_named_yaml(self, config_name: str, config_yaml: str) -> Path:
         self.ensure_layout()
         path = self._named_path(config_name)
+        if config_name == DEFAULT_PRESET and read_root_block(
+            config_yaml, FITTED_ACTUATORS_KEY
+        ):
+            raise ValueError(
+                f"{FITTED_ACTUATORS_KEY}: the default preset keeps the models of the "
+                "robot, save under another name"
+            )
         atomic_write_text(path, strip_root_block(config_yaml, META_KEY))
         return path
 

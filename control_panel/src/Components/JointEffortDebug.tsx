@@ -4,9 +4,11 @@
  */
 
 import React, { useContext } from 'react';
+import { useActiveHardwareRos } from '../contexts/ActiveHardwareRosContext';
 import { MotorOverheatContext } from '../contexts/MotorOverheatContext';
 import { UI_TEXT_PRIMARY_ON_DARK, UI_TEXT_SECONDARY_MUTED } from '../Constants/uiTheme.ts';
 import { useJointReadings } from '../hooks/useJointReadings';
+import { actuatorValuesByJoint } from '../Utils/actuatorSpecs';
 import { OverheatMockControls } from './OverheatMockControls';
 import { ColourLegends } from './ColourLegends';
 
@@ -26,13 +28,21 @@ const BOX: React.CSSProperties = {
 const CELL: React.CSSProperties = { padding: '0 6px', textAlign: 'right' };
 const HEAD: React.CSSProperties = { ...CELL, color: UI_TEXT_SECONDARY_MUTED, fontSize: 10 };
 
-const STS3215_NM_PER_AMP = 2.94 / 2.7;
-
 const fixed = (value: number | undefined, digits: number) => (value === undefined ? '-' : value.toFixed(digits));
 
 export const JointEffortDebug: React.FC<{ isConnected: boolean }> = ({ isConnected }) => {
     const { loads, currents, efforts, temperatures, voltages } = useJointReadings(isConnected);
     const medianTemperatures = useContext(MotorOverheatContext)?.temperatures;
+    const { activeHardwareDoc, actuatorSpecs } = useActiveHardwareRos();
+    const stallTorques = actuatorValuesByJoint(activeHardwareDoc, actuatorSpecs, 'stall_torque_nm');
+    const stallCurrents = actuatorValuesByJoint(activeHardwareDoc, actuatorSpecs, 'stall_current_a');
+    const torqueFromCurrent = (name: string) => {
+        const current = currents.get(name);
+        const stallTorque = stallTorques.get(name);
+        const stallCurrent = stallCurrents.get(name);
+        if (current === undefined || stallTorque === undefined || !stallCurrent) return undefined;
+        return current * stallTorque / stallCurrent;
+    };
     return (
         <div className="chamfer-box viewer-overlay-box" style={BOX}>
             {loads.size > 0 && <table>
@@ -55,7 +65,7 @@ export const JointEffortDebug: React.FC<{ isConnected: boolean }> = ({ isConnect
                             <td style={CELL}>{fixed(loads.get(name), 3)}</td>
                             <td style={CELL}>{fixed(currents.get(name), 3)}</td>
                             <td style={CELL}>{fixed(efforts.get(name), 3)}</td>
-                            <td style={CELL}>{fixed(currents.has(name) ? currents.get(name)! * STS3215_NM_PER_AMP : undefined, 3)}</td>
+                            <td style={CELL}>{fixed(torqueFromCurrent(name), 3)}</td>
                             <td style={CELL}>{fixed(temperatures.get(name), 0)}</td>
                             <td style={CELL}>{fixed(medianTemperatures?.get(name), 0)}</td>
                             <td style={CELL}>{fixed(voltages.get(name), 1)}</td>

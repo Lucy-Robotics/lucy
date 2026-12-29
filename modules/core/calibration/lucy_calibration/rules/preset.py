@@ -10,15 +10,20 @@ from lucy_calibration.rules.planning import _actuators_by_pin
 from lucy_config_generator.root_blocks import set_root_block
 
 
+def actuator_ids_by_servo(config: dict) -> dict[int, str]:
+    by_pin = _actuators_by_pin(config.get("actuators") or [])
+    return {servo_id: str(rows[0]["id"]) for servo_id, rows in by_pin.items()}
+
+
 def homing_offsets_by_actuator(
     calibration: dict[str, dict], config: dict
 ) -> dict[str, int]:
     """Each actuator's ``homing_offset``, keyed by actuator id (records without one skipped)."""
-    by_pin = _actuators_by_pin(config.get("actuators") or [])
+    ids = actuator_ids_by_servo(config)
     return {
-        str(by_pin[int(record["id"])][0]["id"]): int(record["homing_offset"])
+        ids[int(record["id"])]: int(record["homing_offset"])
         for record in calibration.values()
-        if "homing_offset" in record and int(record["id"]) in by_pin
+        if "homing_offset" in record and int(record["id"]) in ids
     }
 
 

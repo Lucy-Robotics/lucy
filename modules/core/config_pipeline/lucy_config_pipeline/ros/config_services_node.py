@@ -91,6 +91,9 @@ class ConfigServicesNode(Node):
             res.actuator_models_yaml = yaml.safe_dump(
                 actuator_models_used(parse_yaml_text(res.config_yaml)), sort_keys=False
             )
+            res.actuator_model_choices_yaml = yaml.safe_dump(
+                self._store.actuator_model_choices(), sort_keys=False
+            )
             res.success = True
             res.message = "ok"
         except FileNotFoundError:

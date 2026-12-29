@@ -105,7 +105,8 @@ Write `config/robot_definition.yaml` (`version: 1`) from `so_arm101_urdf`'s:
 - `boards:` topics, controller, `board_class`, slot counts;
 - `actuators:` one row per controlled URDF joint. `servo_type` must be `"180"`, `"270"` or `"300"`,
   and the optional `model` one from the driver's `actuators.yaml`, like [feetech](../modules/backends/hardware/drivers/feetech/actuators.yaml):
-  below its `min_volts` on any servo, Lucy gives no control;
+  below its `min_volts` on any servo, Lucy gives no control. It is the default: a user whose robot has other servos
+  picks them in the panel, which writes them in the `fitted_actuators:` block of the preset;
 - `sensors:` and `cameras:` lists (may be empty).
 
 Check it without launching:
