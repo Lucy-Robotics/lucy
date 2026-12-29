@@ -125,9 +125,9 @@ jobs:
         shell: bash
         run: rm -f .env .env.local || true
 
-      - name: install.py (Pixi environment only)
+      - name: install.py with every module (Pixi environment only)
         shell: bash
-        run: python3 install.py --skip-build
+        run: python3 install.py --skip-build --profile full
 
       # colcon builds the Rust firmwares, so the toolchain goes first (as install.py does).
       - name: "Linux/macOS: firmware toolchain"
