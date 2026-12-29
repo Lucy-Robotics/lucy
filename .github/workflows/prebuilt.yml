@@ -5,7 +5,7 @@ name: Prebuilt Lucy
 
 on:
   push:
-    branches: ['aes/#842/try-windows-3']
+    branches: ['aes/#842/try-windows-5']
 
 permissions:
   contents: read
@@ -21,6 +21,10 @@ jobs:
     name: "Windows: install the package with Lucy.exe, then drive the control panel"
     runs-on: windows-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2, 3, 4, 5]
     env:
       PYTHONFAULTHANDLER: "1"
       LUCY_INSTALL_E2E: D:\Lucy
@@ -44,26 +48,6 @@ jobs:
           folder=file:///$(cygpath -m "$PWD")/build/prebuilt
           pixi run --locked prebuilt-workspace "$folder/win-64"
           echo "LUCY_RELEASE=$folder" >> "$GITHUB_ENV"
+      - shell: pwsh
+        run: Get-CimInstance Win32_Processor | Select-Object Name, Description | Format-List
       - uses: ./.github/actions/windows-installer
-      - name: Use the lucy command as a user
-        if: always()
-        shell: pwsh
-        env:
-          PIXI_COLOR: never
-        run: |
-          $lucy = "$env:USERPROFILE\.local\bin\lucy.cmd"
-          Get-Content $lucy
-          foreach ($words in @("list robots", "add robocar_urdf", "new addon my_button", "build", "remove robocar_urdf", "update", "stop")) {
-            Write-Host "::group::lucy $words"; $start = Get-Date
-            cmd /c "$lucy $words"
-            Write-Host "== lucy $words -> exit $LASTEXITCODE in $([int]((Get-Date) - $start).TotalSeconds) s"; Write-Host "::endgroup::"
-          }
-          Add-Content D:\Lucy\modules\core\bringup\launch\lucy.launch.py "# mine"
-          foreach ($words in @("build", "doctor")) {
-            Write-Host "::group::lucy $words, a changed ROS module"; $start = Get-Date
-            cmd /c "$lucy $words"
-            Write-Host "== lucy $words (changed module) -> exit $LASTEXITCODE in $([int]((Get-Date) - $start).TotalSeconds) s"; Write-Host "::endgroup::"
-          }
-          cmd /c "pixi run --locked --manifest-path D:\Lucy\.lucy\packages\pixi.toml ros2 pkg prefix lucy_bringup"
-          "{0:N1} GB" -f ((Get-ChildItem -Recurse -Force D:\Lucy | Measure-Object Length -Sum).Sum / 1GB)
-
