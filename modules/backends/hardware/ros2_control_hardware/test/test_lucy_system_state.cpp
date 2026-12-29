@@ -605,6 +605,23 @@ TEST_F(LucySystemStateTest, LinkLostStaysRaisedAfterTheLinkReturnsUntilTorqueIsR
   EXPECT_EQ(value("j0", "link_lost"), 0.0);
 }
 
+TEST_F(LucySystemStateTest, FirmwareLinkWorksAgainAfterDeactivateThenActivate)
+{
+  ASSERT_TRUE(bring_up({actuated_joint("j0", 0)}));
+  ASSERT_EQ(system_.on_activate(rclcpp_lifecycle::State()), CallbackReturn::SUCCESS);
+  ASSERT_EQ(system_.on_deactivate(rclcpp_lifecycle::State()), CallbackReturn::SUCCESS);
+  EXPECT_EQ(do_read(), hardware_interface::return_type::OK);
+  EXPECT_EQ(value("j0", "link_lost"), 1.0);
+  ASSERT_EQ(system_.on_activate(rclcpp_lifecycle::State()), CallbackReturn::SUCCESS);
+
+  FirmwareMapping fw(shm_name_, joint_count_);
+  ASSERT_TRUE(fw.ok());
+  EXPECT_EQ((*fw).hw_torque_enabled()[0], 0.0f);
+  fw.tick(1);
+  ASSERT_EQ(do_read(), hardware_interface::return_type::OK);
+  EXPECT_EQ(value("j0", "link_lost"), 0.0);
+}
+
 TEST_F(LucySystemStateTest, PassiveJointReportsNoVoltage)
 {
   ASSERT_TRUE(bring_up({passive_joint("j0"), actuated_joint("j1", 0)}));
