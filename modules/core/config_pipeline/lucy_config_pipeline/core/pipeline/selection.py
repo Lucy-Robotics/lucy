@@ -37,12 +37,14 @@ def _inside(root: Path, relative: str, name: str) -> Path:
 
 
 def resolve_firmware_paths(
-    data: dict, workspace_src: Path, artifact_dir: Path | None = None
+    data: dict, workspace_src: Path | None, artifact_dir: Path | None = None
 ) -> FirmwarePaths:
     firmware = data.get("firmware", {})
     source_dir_raw = str(firmware.get("source_dir", "")).strip()
     if not source_dir_raw:
         raise ValueError("missing firmware.source_dir in mapping")
+    if workspace_src is None:
+        raise ValueError("this Lucy is installed without the firmware sources")
 
     build_dir_raw = str(firmware.get("build_dir", "")).strip() or "build"
     source_dir = _inside(workspace_src, source_dir_raw, "firmware.source_dir")

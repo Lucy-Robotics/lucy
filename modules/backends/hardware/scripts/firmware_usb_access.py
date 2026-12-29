@@ -10,6 +10,7 @@ Used by ``firmware_setup`` / ``pixi run setup-udev``:
 
 Skip with ``LUCY_SKIP_USB_ACCESS=1``. Non-Linux hosts are a no-op.
 Without a terminal, sudo runs only when ``LUCY_YES=1`` (or ``CI``) allows it.
+``--check`` changes nothing: it prints the devices Linux blocks and exits with 1 when there are some.
 """
 from __future__ import annotations
 
@@ -26,21 +27,23 @@ _SCRIPTS = Path(__file__).resolve().parent
 if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 
-from firmware_cargo_env import is_android
 from firmware_log import enable_ansi
 from firmware_log import get_logger
 
 log = get_logger()
 
 # Must match firmwares/host board.rs and firmwares/mcu_bridge / rp2040 / arduino_mega USB IDs.
+ARM_USB_ID = ("1a86", "55d3")
 LUCY_USB_IDS: tuple[tuple[str, str, str], ...] = (
     ("2e8a", "0003", "Raspberry Pi Pico CDC"),
-    ("1a86", "55d3", "Feetech USB Single Serial"),
+    (*ARM_USB_ID, "Feetech USB Single Serial"),
     ("2341", "0042", "Arduino Mega 2560"),
 )
 
 UDEV_SOURCE_DIR = Path(__file__).resolve().parents[1] / "udev"  # the hardware module folder
 UDEV_TARGET_DIR = Path("/etc/udev/rules.d")
+WORKSPACE = Path(__file__).resolve().parents[4]
+ALLOW_USB = "pixi run setup-udev" if (WORKSPACE / "pixi.toml").is_file() else "lucy allow-usb"
 OBSOLETE_RULE = UDEV_TARGET_DIR / "99-lucy-rp2040.rules"
 
 
@@ -107,6 +110,14 @@ def matching_tty_nodes() -> list[tuple[Path, str, str, str]]:
             if label:
                 found.append((node, ids[0], ids[1], label))
     return found
+
+
+def blocked_nodes() -> list[Path]:
+    """The USB adapters of a plugged arm, or else the other Lucy boards, when Linux lets this user open none."""
+    plugged = matching_tty_nodes()
+    arms = [node for node, vid, pid, _ in plugged if (vid, pid) == ARM_USB_ID]
+    nodes = arms or [node for node, *_ in plugged]
+    return [] if any(os.access(node, os.R_OK | os.W_OK) for node in nodes) else nodes
 
 
 def udev_rules_installed() -> bool:
@@ -199,7 +210,7 @@ def ensure_usb_access(*, allow_prompt: bool | None = None) -> None:
     if platform.system() != "Linux":
         log.info("USB access: not Linux — skipping udev/chmod")
         return
-    if is_android():
+    if os.environ.get("ANDROID_ROOT"):
         log.info("USB access: Android reaches USB through termux-usb, skipping udev and chmod")
         return
 
@@ -217,21 +228,19 @@ def ensure_usb_access(*, allow_prompt: bool | None = None) -> None:
             log.ok("permanent udev rules installed / reloaded")
         elif not allow_prompt:
             log.warning(
-                "permanent udev install needs sudo. Re-run interactively:\n"
-                "     pixi run setup-udev\n"
-                "   or: pixi run firmware-setup"
+                f"permanent udev install needs sudo. Re-run interactively: {ALLOW_USB}"
             )
     else:
         log.warning(
             "USB access rules need sudo, skipped without a terminal.\n"
-            "   For a real robot, run in the Lucy folder: pixi run setup-udev"
+            f"   For a real robot, run in the Lucy folder: {ALLOW_USB}"
         )
 
     plugged = matching_tty_nodes()
     if not plugged:
         log.info("no Lucy USB-serial devices plugged in right now")
         log.info("   After plugging Feetech (1a86:55d3) or Pico (2e8a:0003), re-run:")
-        log.info("     pixi run firmware-setup")
+        log.info(f"     {ALLOW_USB}")
         return
 
     fixed = apply_temporary_access(allow_prompt=allow_prompt)
@@ -239,10 +248,14 @@ def ensure_usb_access(*, allow_prompt: bool | None = None) -> None:
         log.ok(f"temporary access ready for {len(fixed)} device(s)")
     else:
         log.error("plugged Lucy USB device(s) found but not writable for this user")
-        log.info("   Fix: pixi run setup-udev   (or add your user to the dialout group)")
+        log.info(f"   Fix: {ALLOW_USB}   (or add your user to the dialout group)")
 
 
 def main() -> int:
+    if sys.argv[1:] == ["--check"]:
+        blocked = blocked_nodes()
+        print(*blocked)
+        return 1 if blocked else 0
     enable_ansi()
     ensure_usb_access()
     return 0

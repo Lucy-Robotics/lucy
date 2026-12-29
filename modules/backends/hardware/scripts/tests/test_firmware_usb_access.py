@@ -7,6 +7,8 @@ import sys
 from pathlib import Path
 from unittest.mock import MagicMock
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -108,14 +110,13 @@ def test_ensure_usb_access_skips_sudo_when_rules_installed(monkeypatch, tmp_path
 
 
 def test_without_a_terminal_sudo_runs_only_when_allowed(monkeypatch, capsys):
-    for name in ("LUCY_YES", "CI", "LUCY_SKIP_USB_ACCESS"):
+    for name in ("LUCY_YES", "CI", "LUCY_SKIP_USB_ACCESS", "ANDROID_ROOT"):
         monkeypatch.delenv(name, raising=False)
     ran = []
     monkeypatch.setattr(usb, "_run", lambda cmd, **_: ran.append(cmd) or subprocess.CompletedProcess(cmd, 0, "", ""))
     monkeypatch.setattr(usb.platform, "system", lambda: "Linux")
     monkeypatch.setattr(usb.os, "geteuid", lambda: 1000, raising=False)
     monkeypatch.setattr(usb.shutil, "which", lambda name: f"/usr/bin/{name}")
-    monkeypatch.setattr(usb, "is_android", lambda: False)
     monkeypatch.setattr(usb, "udev_rules_installed", lambda: False)
     monkeypatch.setattr(usb, "matching_tty_nodes", lambda: [])
     usb.ensure_usb_access(allow_prompt=False)
@@ -123,3 +124,24 @@ def test_without_a_terminal_sudo_runs_only_when_allowed(monkeypatch, capsys):
     monkeypatch.setenv("LUCY_YES", "1")
     usb.ensure_usb_access(allow_prompt=False)
     assert ["sudo", "-n", "true"] in ran
+
+
+@pytest.mark.parametrize("writable, blocked", [([], ["a", "b"]), (["b"], []), (["a", "b"], [])])
+def test_devices_are_blocked_only_when_none_can_be_opened(monkeypatch, writable, blocked):
+    monkeypatch.setattr(usb, "matching_tty_nodes", lambda: [(Path(name), "1a86", "55d3", "Feetech") for name in ("a", "b")])
+    monkeypatch.setattr(usb.os, "access", lambda node, _: str(node) in writable)
+    assert usb.blocked_nodes() == [Path(name) for name in blocked]
+
+
+@pytest.mark.parametrize("plugged, opens, blocked", [
+    (("pico", "arm"), "pico", ["arm"]), (("pico", "arm"), "arm", []), (("pico",), None, ["pico"])])
+def test_a_plugged_arm_decides_whatever_the_other_boards_allow(monkeypatch, plugged, opens, blocked):
+    boards = {"pico": (Path("pico"), "2e8a", "0003", "Pico"), "arm": (Path("arm"), "1a86", "55d3", "Feetech")}
+    monkeypatch.setattr(usb, "matching_tty_nodes", lambda: [boards[name] for name in plugged])
+    monkeypatch.setattr(usb.os, "access", lambda node, _: str(node) == opens)
+    assert usb.blocked_nodes() == [Path(name) for name in blocked]
+
+
+def test_nothing_plugged_is_not_blocked(monkeypatch):
+    monkeypatch.setattr(usb, "matching_tty_nodes", list)
+    assert usb.blocked_nodes() == []

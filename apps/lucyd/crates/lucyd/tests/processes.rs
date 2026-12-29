@@ -138,3 +138,22 @@ async fn a_cmd_script_on_the_path_of_the_unit_runs_by_its_bare_name() {
     daemon.wait_for_log("demo.panel", "ran dev").await;
     daemon.shutdown().await;
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_stop_after_its_terminal_closed_still_stops_the_units() {
+    let workspace = Workspace::with_module(&format!(
+        "[units.worker]\ntype = \"service\"\nexec = {}\n",
+        exec(&["sleep"])
+    ));
+    let (terminal, stderr) = std::io::pipe().unwrap();
+    let mut daemon =
+        Daemon::attach(Daemon::spawn_with_stderr(&workspace, stderr), &workspace).await;
+    daemon.send(start("demo.worker")).await.unwrap();
+    daemon.wait_for("demo.worker", ActiveState::Active).await;
+    let worker = daemon.detail("demo.worker").await.pid.unwrap();
+
+    drop(terminal);
+    assert!(daemon.terminate().await.success());
+    assert!(!is_alive(worker));
+}

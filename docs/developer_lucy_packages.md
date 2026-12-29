@@ -56,6 +56,19 @@ Pixi resolves `win-64` on Intel/AMD and on Windows-on-ARM; `pixi.lock` has no `w
 
 Pixi runs Cyclone DDS on Windows too, pinned to loopback by `CYCLONEDDS_URI` in `pixi.toml`: Fast DDS took down every node at once there, and Cyclone's own localhost setting discovers nothing on Windows. `LUCY_DDS_LOCALHOST=0` drops the pin.
 
+## Install from zero (`installer/install.sh`)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer/install.sh | sh                 # prebuilt, to use Lucy
+curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer/install.sh | sh -s -- --dev     # from source, to change Lucy
+```
+
+On Linux and macOS, into `./lucy`. Run it again to update. The first one downloads the [prebuilt Lucy](#prebuilt-lucy) of the latest release and installs Pixi when it is missing. `--dev` clones Lucy (or updates that clone), then runs `install.py` with the arguments that follow.
+
+- It installs the missing system tools (git and python3 for `--dev`): it shows the `sudo` command and asks first. Without a terminal (AI agent, script), it stops with the command to run. `LUCY_YES=1` lets it run `sudo`: `curl ... | LUCY_YES=1 sh`.
+- `LUCY_DIR` changes the folder, `LUCY_BRANCH` the branch of `--dev`.
+- The `lucy` command goes in `~/.local/bin` (`LUCY_BIN_DIR`), and starts the last Lucy installed.
+
 ## Install (`install.py`)
 
 Pixi installs RoboStack Jazzy, `colcon build --symlink-install` builds every ROS package of the repo (`modules/core/`, `modules/addons/`, `modules/backends/`, `modules/robots/`; `apps/`, `tools/` and `control_panel/` carry a `COLCON_IGNORE`), and yarn sets up the control panel.
@@ -94,6 +107,25 @@ You pick backends, robots and addons; firmwares and drivers follow the robots th
 **Dependencies.** Do not use `rosdep`. Add dependencies to `pixi.toml`, see [pixi_setup.md](pixi_setup.md).
 
 **RealSense** (optional, Linux only, not in Pixi): after a normal build, run `installer/build_local_realsense.sh` or `LUCY_BUILD_REALSENSE=1 python3 install.py`.
+
+## Prebuilt Lucy
+
+The default modules, the SO-101's host firmware and the built panel also fit in one conda package, so a user needs Pixi but no clone, compiler, Rust or node. Each release publishes it ([prebuilt.yml](../.github/workflows/prebuilt.yml)). To build and try one:
+
+```bash
+pixi run prebuilt-package                              # build/prebuilt/<platform>/lucy-<version>-<build>.conda
+pixi run prebuilt-workspace https://<download folder>  # build/prebuilt/lucy-prebuilt.tar.gz, once the packages are at that URL
+LUCY_DIR=~/lucy-try LUCY_RELEASE=file://$PWD/build/prebuilt sh installer/install.sh   # the lucy command then starts this one
+~/lucy-try/lucy                                        # starts a simulated arm and its panel
+```
+
+- `lucy_api` serves the panel on `http://localhost:4004` (`PORT_CONTROL_PANEL`) and to the local network: anyone on it can take control.
+- Configurations, calibration and the journal stay in `~/.local/share/lucy`; poses stay in the browser. Keep the panel's port, since the browser stores them per address.
+- Linux often blocks the USB port of the arm: run `lucy allow-usb` once, the only step that asks for a password.
+- It holds the default modules of the catalog. Left out: the board firmwares (compiled for each board), the Control Center and `lucy add`.
+- Built and run on Linux arm64; built on macOS arm64 and Windows.
+
+Recipe, build script and install manifest: [installer/prebuilt/](../installer/prebuilt).
 
 ## Launch
 
