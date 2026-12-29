@@ -37,8 +37,7 @@ def _python_roots():
     yield "install.ROOT", install.ROOT
     yield "launcher.constants.REPO_ROOT", constants.REPO_ROOT
     for path in (INSTALLER / "clean.py", INSTALLER / "pixi_colcon_build.py", LAUNCH_SCRIPTS / "pixi_lucy_launch.py",
-                 CI_SCRIPTS / "ci_colcon_test.py", CI_SCRIPTS / "ci_stack.py",
-                 CI_SCRIPTS / "ci_core_bringup_test.py"):
+                 CI_SCRIPTS / "ci_colcon_test.py", CI_SCRIPTS / "ci_stack.py"):
         yield f"{path.name} ROOT", _script(path).ROOT
     yield "firmware_flash_mega.ROOT", _script(HW_SCRIPTS / "firmware_flash_mega.py").ROOT
     yield "firmware_flash.UF2_DIR", _script(HW_SCRIPTS / "firmware_flash.py").UF2_DIR.parents[4]
@@ -57,7 +56,7 @@ def test_launcher_root_holds_its_config_and_sits_in_the_repo_root():
 
 @pytest.mark.skipif(sys.platform == "win32", reason="bash scripts do not run on Windows")
 @pytest.mark.parametrize("script,var", [
-    (CI_SCRIPTS / "ci_colcon_test.sh", "ROOT"), (CI_SCRIPTS / "ci_tmux_launcher_smoke.sh", "ROOT"),
+    (CI_SCRIPTS / "ci_colcon_test.sh", "ROOT"),
     (LAUNCH_SCRIPTS / "nix_gl_env.sh", "ROOT"), (LAUNCH_SCRIPTS / "pixi_dev_shell.sh", "ROOT"),
     (LAUNCH_SCRIPTS / "pixi_gui_launch.sh", "ROOT"), (LAUNCH_SCRIPTS / "pixi_lucy_launch.sh", "ROOT"),
     (INSTALLER / "macos" / "link_workspace_libs.sh", "ROOT"), (LAUNCH_SCRIPTS / "detect_jetson.sh", "_LUCY_WS_ROOT"),

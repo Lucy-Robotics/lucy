@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import time
@@ -26,8 +27,13 @@ def zenoh_client(instance: str) -> Path:
 
 def join_robot_graph(instance: str) -> Ros:
     os.environ["RMW_IMPLEMENTATION"] = "rmw_zenoh_cpp"
-    os.environ["ZENOH_SESSION_CONFIG_URI"] = str(zenoh_client(instance))
+    os.environ["ZENOH_SESSION_CONFIG_URI"] = zenoh_client(instance).as_posix()
     return Ros()
+
+
+def api_port(instance: str) -> int:
+    instances = json.loads((RUN / "instances.json").read_text(encoding="utf-8"))
+    return next(i["port_of"][f"core.api@{instance}"] for i in instances if i["instance"] == instance)
 
 
 def lucyd_running() -> bool:
@@ -53,5 +59,5 @@ def stop_lucy() -> None:
 
 def print_unit_logs() -> None:
     for path in sorted((RUN / "logs").glob("*.log")):
-        lines = path.read_text(errors="replace").splitlines()[-30:]
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()[-40:]
         print(f"[{path.name}]", *lines, sep="\n", flush=True)

@@ -25,7 +25,7 @@ def test_files_the_e2e_never_reads_run_no_e2e():
 
 
 def test_the_workflows_and_scripts_of_the_e2e_still_run_it():
-    for path in (".github/workflows/e2e-minimal.yml", ".github/workflows/e2e-modules.yml", ".github/scripts/ci_panel_e2e_test.py",
+    for path in (".github/workflows/e2e-minimal.yml", ".github/workflows/e2e-modules.yml", ".github/scripts/ci_lucyd_e2e_test.py",
                  "modules/core/ros2_control/test/test_joint_config.cpp"):
         assert plan([path], CAT)["run"] is True, path
 

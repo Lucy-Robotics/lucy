@@ -7,6 +7,7 @@ import faulthandler
 import os
 import subprocess
 
+from ci_graph_checks import check_controllers
 from ci_lucyd import (
     join_robot_graph,
     lucyctl,
@@ -34,20 +35,6 @@ def check_clock(ros: Ros) -> None:
     )
     wait_for("/clock advancing by one second", lambda: seen and seen[-1] > seen[0] + 1, START_TIMEOUT_S)
     log("/clock advances")
-
-
-def check_controllers(ros: Ros) -> None:
-    from controller_manager_msgs.srv import ListControllers
-
-    client = ros.node.create_client(ListControllers, "/controller_manager/list_controllers")
-    if not client.wait_for_service(timeout_sec=START_TIMEOUT_S):
-        raise CheckFailed("no controller manager in Gazebo")
-    answer = client.call_async(ListControllers.Request())
-    wait_for("the list of controllers", answer.done)
-    states = {controller.name: controller.state for controller in answer.result().controller}
-    if not states or set(states.values()) != {"active"}:
-        raise CheckFailed(f"controllers not active: {states}")
-    log(f"active controllers: {', '.join(sorted(states))}")
 
 
 def check_models() -> None:

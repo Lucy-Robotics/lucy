@@ -5,7 +5,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import ci_core_bringup_test as bringup  # noqa: E402
+import ci_graph_checks  # noqa: E402
+from ci_stack import CheckFailed  # noqa: E402
 
 
 def _urdf(*paths):
@@ -15,13 +16,24 @@ def _urdf(*paths):
 
 
 def test_a_mesh_with_only_its_glb_beside_resolves(tmp_path, monkeypatch):
-    monkeypatch.setattr(bringup, "ROOT", tmp_path)
+    monkeypatch.setattr(ci_graph_checks, "ROOT", tmp_path)
     (tmp_path / "meshes" / "full").mkdir(parents=True)
     (tmp_path / "meshes" / "full" / "arm.stl.glb").write_bytes(b"glb")
-    bringup.check_meshes_resolve_locally(_urdf(tmp_path / "meshes" / "arm.stl"))
+    ci_graph_checks.check_meshes_resolve_locally(_urdf(tmp_path / "meshes" / "arm.stl"))
 
 
 def test_a_mesh_with_neither_original_nor_glb_fails(tmp_path, monkeypatch):
-    monkeypatch.setattr(bringup, "ROOT", tmp_path)
-    with pytest.raises(bringup.CheckFailed, match="do not exist"):
-        bringup.check_meshes_resolve_locally(_urdf(tmp_path / "meshes" / "arm.stl"))
+    monkeypatch.setattr(ci_graph_checks, "ROOT", tmp_path)
+    with pytest.raises(CheckFailed, match="does not exist"):
+        ci_graph_checks.check_meshes_resolve_locally(_urdf(tmp_path / "meshes" / "arm.stl"))
+
+
+def test_a_mesh_of_another_folder_fails(tmp_path, monkeypatch):
+    monkeypatch.setattr(ci_graph_checks, "ROOT", tmp_path / "lucy")
+    (tmp_path / "arm.stl").write_bytes(b"stl")
+    with pytest.raises(CheckFailed, match="outside"):
+        ci_graph_checks.check_meshes_resolve_locally(_urdf(tmp_path / "arm.stl"))
+
+
+def test_a_windows_file_uri_keeps_its_drive_and_loses_the_slash():
+    assert str(ci_graph_checks.mesh_path("file:///D:/lucy/my%20arm.stl")).replace("\\", "/") == "D:/lucy/my arm.stl"

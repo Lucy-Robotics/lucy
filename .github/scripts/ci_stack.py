@@ -12,12 +12,10 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = next(p for p in Path(__file__).resolve().parents if (p / "pixi.toml").is_file())  # repo root
-API_PORT = int(os.environ.get("PORT_API", "9180"))
 PANEL_PORT = int(os.environ.get("PORT_CONTROL_PANEL") or os.environ.get("VITE_PORT", "4004"))  # as launch_lucy.sh
 MOVE_TIMEOUT_S = 20.0
 IDENTITY_TIMEOUT_S = 60.0
 CLEANUP_TIMEOUT_S = 60.0
-STACK_NODES = {"robot_state_publisher", "lucy_api"}
 
 
 class CheckFailed(Exception):
@@ -85,15 +83,6 @@ class Ros:
     def _beat(self) -> None:
         if self.backup_heartbeat and self.active_client:
             self.heartbeat.publish(self.string(data=self.active_client))
-
-    def forget_joints(self) -> None:
-        self.latest = {}
-
-    def stack_nodes(self) -> set[str]:
-        return set(self.node.get_node_names()) & STACK_NODES
-
-    def joint_states_publishers(self) -> int:
-        return self.node.count_publishers("/joint_states")
 
     def snapshot(self) -> dict[str, float]:
         return dict(self.latest)
