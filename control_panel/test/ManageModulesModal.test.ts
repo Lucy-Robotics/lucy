@@ -147,3 +147,21 @@ test('a running update takes the place of the boxes and shows its steps, bars an
     assert.equal(document.querySelector('input[type="checkbox"]'), null);
     await view.unmount();
 });
+
+test('a module installed while the window is open is ticked, and the boxes the user touched stay as they are', async () => {
+    const asked: unknown[] = [];
+    const updater = { isUpdating: false, running: null, problem: [], isDone: false, update: async (changes: unknown) => { asked.push(changes); } };
+    let install!: () => void;
+    const view = await render(React.createElement(function Probe() {
+        const [available, setAvailable] = React.useState(ROBOTS.available);
+        install = () => setAvailable([...ROBOTS.available, 'inmoov_i2_urdf']);
+        return React.createElement(ManageModulesModal, { ...robotModules({ ...ROBOTS, available }), updater, onClose: () => {} });
+    }));
+    await act(async () => install());
+    assert.ok(box('InMoov i2').querySelector('input')!.checked);
+    assert.ok(updateButton()!.disabled, 'nothing to change');
+    await act(async () => box('SO-ARM101').click());
+    await act(async () => updateButton()!.click());
+    assert.deepEqual(asked, [{ add: [], remove: ['so_arm101_urdf'] }]);
+    await view.unmount();
+});

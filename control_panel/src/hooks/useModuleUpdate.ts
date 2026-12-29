@@ -48,10 +48,14 @@ export function useModuleUpdate(client: LucydClient | null, modules: ModuleInfo[
 
     // Started before this page was loaded, or by another one.
     const unit = runningUpdate(modules);
+    const followed = useRef<string>(undefined);
     useEffect(() => {
+        // `modules` may still hold the followed change just after its end.
+        if (isUpdating || unit === followed.current) return;
+        followed.current = unit;
         if (unit) void follow((lucyd) => followUpdate(lucyd, unit, setRunning));
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [unit]);
+    }, [unit, isUpdating]);
 
     return { isUpdating, running, problem, isDone, update: (changes) => follow((lucyd) => updateModules(lucyd, changes, setRunning)) };
 }

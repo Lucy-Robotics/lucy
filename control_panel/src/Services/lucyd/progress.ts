@@ -17,7 +17,7 @@ export interface UpdateStep {
 export interface UpdateProgress {
     total: number;
     steps: UpdateStep[];
-    /** The lines that tell an error, of any step. */
+    /** The lines of the failed step that tell an error. */
     errors: string[];
 }
 

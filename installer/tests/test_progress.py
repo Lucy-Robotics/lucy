@@ -1,5 +1,6 @@
 import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -357,3 +358,37 @@ def test_a_reported_failure_ends_with_the_output_in_plain_text():
     assert last["steps"][0]["status"] == "fail" and last["errors"] == ["a.ts:3: ERROR: boom"]
     assert "\x1b" not in screen.getvalue()
     assert screen.getvalue().endswith("Step failed: Breaking\na.ts:3: ERROR: boom\nat line 3\n")
+
+
+def test_what_lucyd_reads_is_utf8_whatever_the_encoding_of_the_pipe():
+    code = ("import sys; from progress import display_class; from lanes import Lanes; ui = Lanes(display_class()(1));"
+            "ui.run_command([sys.executable, '-c', 'print(chr(0x27a4), \"Done with warnings\")']); ui.display.close()")
+    env = {**os.environ, "LUCY_PROGRESS": "json", "PYTHONIOENCODING": "cp1252"}  # as on Windows
+    done = subprocess.run(py(code), cwd=ROOT, env=env, capture_output=True)
+    assert done.returncode == 0, done.stderr.decode()
+    assert "\u27a4 Done with warnings" in done.stdout.decode("utf-8")
+
+
+def test_the_last_report_is_near_the_end_however_many_warnings_there_are():
+    screen = Screen()
+    ui = Lanes(ReportedProgress(1, stream=screen))
+    ui.log("Building ...")
+    with pytest.raises(subprocess.CalledProcessError):
+        ui.run_command(py("print('\\n'.join(f'warning {i}' for i in range(300))); print('error: boom'); raise SystemExit(1)"))
+    ui.display.close()
+    assert "\nwarning 0\n" in screen.getvalue()
+    end = "\n".join(screen.getvalue().splitlines()[-200:])  # what lucyd returns of a log
+    assert [(step["label"], step["status"]) for step in reports(end)[-1]["steps"]] == [("Building", "fail")]
+
+
+def test_only_the_errors_of_the_failed_step_are_reported():
+    screen = Screen()
+    ui = Lanes(ReportedProgress(2, stream=screen))
+    ui.log("Rust ...")
+    ui.run_command(py("print('warning: unused variable: `error`')"))
+    ui.log("Panel ...")
+    with pytest.raises(subprocess.CalledProcessError):
+        ui.run_command(py("print('RequestError: getaddrinfo ENOTFOUND'); raise SystemExit(1)"))
+    ui.display.close()
+    assert reports(screen.getvalue())[-1]["errors"] == []
+    assert screen.getvalue().endswith("Step failed: Panel\nRequestError: getaddrinfo ENOTFOUND\n")

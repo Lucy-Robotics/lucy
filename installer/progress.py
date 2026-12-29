@@ -75,6 +75,7 @@ class Step:
         self.packages = 0  # colcon packages finished
         self.recent: deque[str] = deque(maxlen=LOG_LINES)
         self.tail: deque[str] = deque(maxlen=TAIL_LINES)
+        self.errors: dict[str, None] = {}
 
     def fraction(self) -> Optional[float]:
         """Known progress in 0..1, or None when the command does not report any."""
@@ -175,10 +176,7 @@ class Progress:
             self.draw(force=True)
             self._closed = True
             self._show_cursor(True)
-            if self._notices:
-                self._write("\nWarnings and errors:\n")
-                for line in self._notices:
-                    self._write(f"{line}\n")
+            self._write_notices()
             if self._failed is not None:
                 self._write(f"\n{self._paint('31', f'Step failed: {self._failed.label}')}\n")
                 for line in self._failed.tail:
@@ -189,6 +187,13 @@ class Progress:
                 self._log_file.close()
                 self._log_file = None
             self.stream.flush()
+
+    def _write_notices(self) -> None:
+        if self._notices:
+            self._write("\nWarnings and errors:\n")
+            for line in self._notices:
+                self._write(f"{line}\n")
+            self._notices.clear()
 
     # --- steps -------------------------------------------------------------------------
 
@@ -232,6 +237,8 @@ class Progress:
             self.record(line, step)
             if NOTICE_RE.search(line):
                 self._notices[line.strip()] = None
+                if "error" in line.lower():
+                    step.errors[line.strip()] = None
             step.recent.append(line)
             step.tail.append(line)
             match = FRACTION_RE.match(line)
@@ -370,6 +377,13 @@ class ReportedProgress(Progress):
     def _show_cursor(self, visible: bool) -> None:
         pass
 
+    def close(self) -> None:
+        """The warnings come before the last report: lucyd gives only the end of a log."""
+        with self.lock:
+            self._write_notices()
+            self._reported = ""
+            super().close()
+
     def draw(self, force: bool = False) -> None:
         with self.lock:
             now = self.clock()
@@ -378,7 +392,7 @@ class ReportedProgress(Progress):
             self._last_draw = now
             steps = [{"label": step.label, "status": step.status, "fraction": step.fraction(), "count": step.count(),
                       "lines": list(step.recent) if step.status == "run" else []} for step in self.steps]
-            errors = [line for line in self._notices if "error" in line.lower()][-REPORTED_ERRORS:]
+            errors = list(self._failed.errors)[-REPORTED_ERRORS:] if self._failed else []
             report = json.dumps({"total": max(self.estimated, len(self.steps)), "steps": steps, "errors": errors})
             if report != self._reported:
                 self._reported = report
@@ -390,5 +404,6 @@ def display_class() -> Optional[type[Progress]]:
     if os.environ.get("LUCY_PROGRESS") == "json":
         # lucyd stops an update with SIGTERM: as Ctrl-C, it also ends the commands, each in its own session.
         signal.signal(signal.SIGTERM, signal.default_int_handler)
+        sys.stdout.reconfigure(encoding="utf-8")  # what lucyd reads; a pipe on Windows is cp1252
         return ReportedProgress
     return Progress if Progress.usable() else None

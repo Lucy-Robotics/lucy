@@ -45,3 +45,26 @@ test('an update that runs when the page loads is shown until it ends', async () 
     assert.ok(await waitFor(() => current.isDone && !current.isUpdating && current.running === null));
     await view.unmount();
 });
+
+test('the next change another page starts is shown too, even before the end of the first one is known', async () => {
+    const states: Record<string, string> = { 'lucy.remove@a': 'active', 'lucy.add@b': 'inactive' };
+    const request = async ({ unit }: { unit: string }) => ({ kind: 'unit', unit: { summary: { state: states[unit] }, logs: [] } });
+    const client = { request, getStatus: () => 'connected' } as unknown as LucydClient;
+    let current!: ModuleUpdate;
+    let refresh!: () => void;
+    const list = () => [{ units: Object.entries(states).map(([name, state]) => ({ name, state })) }] as unknown as ModuleInfo[];
+    const view = await render(React.createElement(function Probe() {
+        const [modules, setModules] = React.useState(list);
+        refresh = () => setModules(list());
+        current = useModuleUpdate(client, modules);
+        return null;
+    }));
+    assert.ok(await waitFor(() => current.running?.id === 'a'));
+    Object.assign(states, { 'lucy.remove@a': 'inactive', 'lucy.add@b': 'active' });
+    await act(async () => refresh());
+    assert.ok(await waitFor(() => current.isUpdating && current.running?.id === 'b'));
+    states['lucy.add@b'] = 'inactive';
+    await act(async () => refresh());
+    assert.ok(await waitFor(() => current.isDone && !current.isUpdating));
+    await view.unmount();
+});

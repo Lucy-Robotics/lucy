@@ -28,18 +28,13 @@ interface ManageModulesModalProps extends ManagedModules {
 }
 
 export function ManageModulesModal({ kind, modules, label = (id) => id, descriptions = {}, locked = {}, createCommand, updater, blockedReason, onClose }: ManageModulesModalProps) {
-    const [wanted, setWanted] = useState<ReadonlySet<string>>(() => new Set(modules.available));
+    /** Only the boxes the user touched: the others follow what is installed, which changes while the window is open. */
+    const [touched, setTouched] = useState<Record<string, boolean>>({});
+    const wanted = new Set(modules.supported.filter((id) => touched[id] ?? modules.available.includes(id)));
     const changes = moduleChanges(modules, wanted);
     const command = modulesCommand(changes).join('\n');
     const isUpdating = updater?.isUpdating ?? false;
     const plural = `${kind}s`;
-
-    const toggle = (id: string, checked: boolean) => setWanted((current) => {
-        const next = new Set(current);
-        if (checked) next.add(id);
-        else next.delete(id);
-        return next;
-    });
 
     return (
         <MovableModal
@@ -82,7 +77,7 @@ export function ManageModulesModal({ kind, modules, label = (id) => id, descript
                                 checked={wanted.has(id)}
                                 disabled={isUpdating || id in locked}
                                 label={label(id)}
-                                onChange={(checked) => toggle(id, checked)}
+                                onChange={(checked) => setTouched((current) => ({ ...current, [id]: checked }))}
                             />
                         );
                         const hint = [descriptions[id], locked[id]].filter(Boolean);
