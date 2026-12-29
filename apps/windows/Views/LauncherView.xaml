@@ -263,7 +263,7 @@
                 </Grid>
             </c:ChamferBorder>
 
-            <!-- Sessions (tmux windows) -->
+            <!-- Sessions -->
             <c:ChamferBorder Grid.Column="2" Style="{StaticResource Card}" Padding="16,12,16,16">
                 <Grid>
                     <TabControl ItemsSource="{Binding Sessions}" SelectedItem="{Binding SelectedSession}"

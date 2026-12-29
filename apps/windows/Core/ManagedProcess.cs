@@ -266,7 +266,7 @@ public sealed class ManagedProcess : IDisposable
 
     /// <summary>
     /// Deliver Ctrl+C to every process on the tree's console — the Windows equivalent of
-    /// `tmux send-keys C-c`, letting ros2 launch / vite shut down cleanly.
+    /// Ctrl-C in a terminal, letting ros2 launch / vite shut down cleanly.
     ///
     /// Sending requires attaching to the target's console, and everything attached receives the
     /// event. A short-lived helper (<c>Lucy.exe --ctrl-c PID</c>) does the attaching, so Lucy

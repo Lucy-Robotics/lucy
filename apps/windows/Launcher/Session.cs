@@ -3,7 +3,7 @@ using Lucy.Mvvm;
 
 namespace Lucy.Launcher;
 
-/// <summary>One running command (the Windows stand-in for a tmux window).</summary>
+/// <summary>One running command.</summary>
 public sealed class Session : ObservableObject
 {
     public Session(string id, string title, ConsoleMode mode)
