@@ -150,14 +150,10 @@ test('after the release, the tour goes through a backend switch and a robot swit
     assert.equal(position(), '4/5');
 
     await ros.receive('/lucy/stack_status', { ...running, backend: 'gazebo' });
-    assert.ok(await waitFor(() => /gazebo/i.test(document.querySelector('[aria-label^="Backend: "]')?.getAttribute('aria-label') ?? '')));
-    assert.equal(title(), 'Switch backend', 'only Next leaves the step');
-    await act(async () => tourButton('Next').click());
-    assert.equal(title(), 'Switch robot');
+    assert.ok(await waitFor(() => title() === 'Switch robot'));
     assert.equal(position(), '5/5');
     await ros.receive('/lucy/stack_status', running);
-    await ros.receive('/lucy/robots', { active: 'marty_urdf', available: ['inmoov_urdf', 'marty_urdf'], names: {} });
-    assert.equal(title(), 'Switch robot', 'only Next leaves the step');
+    assert.equal(title(), 'Switch robot', 'a backend already tried is not asked again');
     await act(async () => tourButton('Next').click());
     assert.equal(title(), 'You are ready');
     await close();
@@ -252,13 +248,32 @@ test('the backdrop of the last screen covers a window that grows', async () => {
 
 test('without a robot the tour counts choosing one, and keeps counting it afterwards', async () => {
     localStorage.clear();
-    const state = { hasRobot: false, hasSliders: true, isControlling: false, jointMoves: 0, robotChoices: 2, backendChoices: 2, isPaused: false };
+    const state = { hasRobot: false, hasSliders: true, isControlling: false, jointMoves: 0, robot: '', backend: '', robotChoices: 2, backendChoices: 2, isPaused: false };
     const { rerender, container, unmount } = await render(React.createElement(ControlTour, state));
     assert.equal(title(), 'Choose a robot');
     assert.equal(position(), '1/6');
     await rerender(React.createElement(ControlTour, { ...state, hasRobot: true }));
     assert.equal(title(), 'Take control');
     assert.equal(position(), '2/6');
+    await unmount();
+    container.remove();
+});
+
+test('each switch passes its own step only, even while the robot has no name yet', async () => {
+    localStorage.clear();
+    const state = { hasRobot: true, hasSliders: false, isControlling: true, jointMoves: 0, robot: 'inmoov_urdf', backend: 'emulator', robotChoices: 2, backendChoices: 2, isPaused: false };
+    const { rerender, container, unmount } = await render(React.createElement(ControlTour, state));
+    const show = (change: Partial<typeof state>) => rerender(React.createElement(ControlTour, { ...state, isControlling: false, ...change }));
+    await show({});
+    assert.equal(title(), 'Switch backend');
+    await show({ backend: 'gazebo', isPaused: true });
+    assert.equal(title(), null);
+    await show({ backend: 'gazebo', robot: '' });
+    assert.equal(title(), 'Switch robot');
+    await show({ backend: 'gazebo' });
+    assert.equal(title(), 'Switch robot', 'the same robot came back');
+    await show({ backend: 'gazebo', robot: 'marty_urdf' });
+    assert.equal(title(), 'You are ready');
     await unmount();
     container.remove();
 });

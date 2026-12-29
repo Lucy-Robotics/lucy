@@ -14,6 +14,8 @@ export interface ControlTourState {
     hasSliders: boolean;
     isControlling: boolean;
     jointMoves: number;
+    robot: string;
+    backend: string;
     robotChoices: number;
     backendChoices: number;
     isPaused: boolean;
@@ -24,17 +26,29 @@ interface Progress {
     movesAtStart: number;
     hasControlled: boolean;
     hasReleased: boolean;
+    switchedFrom: { step: TourStep; choice: string } | null;
     hasTriedBackends: boolean;
     hasTriedRobots: boolean;
     isDone: boolean;
 }
 
 const startAt = (movesAtStart: number, hasControlled: boolean): Progress => (
-    { hasRobotStep: false, movesAtStart, hasControlled, hasReleased: false, hasTriedBackends: false, hasTriedRobots: false, isDone: false }
+    { hasRobotStep: false, movesAtStart, hasControlled, hasReleased: false, switchedFrom: null, hasTriedBackends: false, hasTriedRobots: false, isDone: false }
 );
 
+const passSwitch = (progress: Progress, step: TourStep): Progress => (
+    step === 'switch-backend' ? { ...progress, hasTriedBackends: true } : { ...progress, hasTriedRobots: true }
+);
+
+function followSwitch(previous: Progress, step: TourStep, choice: string): Progress {
+    const progress = { ...previous, hasReleased: true, hasTriedBackends: step === 'switch-robot' };
+    if (!choice) return progress;
+    if (previous.switchedFrom?.step !== step) return { ...progress, switchedFrom: { step, choice } };
+    return previous.switchedFrom.choice === choice ? progress : passSwitch(progress, step);
+}
+
 export function useControlTour(state: ControlTourState) {
-    const { hasRobot, hasSliders, isControlling, jointMoves, robotChoices, backendChoices, isPaused } = state;
+    const { hasRobot, hasSliders, isControlling, jointMoves, robot, backend, robotChoices, backendChoices, isPaused } = state;
     const [isOpen, setIsOpen] = useState(() => !isTourCompleted());
     const [progress, setProgress] = useState(() => startAt(jointMoves, false));
     const [watchedMoves, setWatchedMoves] = useState(jointMoves);
@@ -65,14 +79,10 @@ export function useControlTour(state: ControlTourState) {
         if (!isOpen || isPaused) return;
         if (step === 'robot') setProgress((previous) => ({ ...previous, hasRobotStep: true }));
         if (isSwitchStep(step)) {
-            setProgress((previous) => ({
-                ...previous,
-                hasReleased: true,
-                hasTriedBackends: step === 'switch-robot',
-            }));
+            setProgress((previous) => followSwitch(previous, step, step === 'switch-backend' ? backend : robot));
         }
         if (step === 'done') setProgress((previous) => ({ ...previous, isDone: true }));
-    }, [isOpen, isPaused, step]);
+    }, [isOpen, isPaused, step, robot, backend]);
 
     useEffect(() => {
         const replay = () => {
@@ -88,9 +98,7 @@ export function useControlTour(state: ControlTourState) {
         setIsOpen(false);
     }, []);
 
-    const next = useCallback(() => setProgress((previous) => (
-        step === 'switch-backend' ? { ...previous, hasTriedBackends: true } : { ...previous, hasTriedRobots: true }
-    )), [step]);
+    const next = useCallback(() => setProgress((previous) => passSwitch(previous, step)), [step]);
 
     const steps = NUMBERED_STEPS.filter((entry) => (
         (entry !== 'robot' || step === 'robot' || progress.hasRobotStep)
