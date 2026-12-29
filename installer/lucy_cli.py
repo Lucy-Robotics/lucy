@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The `lucy` command, the same in a clone and in the prebuilt Lucy.
+"""The `lucy` command.
 
     lucy                    start Lucy: the control panel and the TUI (lucy --no-open keeps the browser closed,
                             as LUCY_NO_OPEN=1 does)
@@ -11,18 +11,19 @@
     lucy update             update Lucy and the modules of other makers
     lucy list [type]        list the modules, or one type: lucy list robots
     lucy stop               stop Lucy and its robot
-    lucy install            install and build this clone's selection (also repairs it)
-    lucy install --dev      replace the prebuilt Lucy by its source code, to change Lucy itself (Linux and macOS)
+    lucy install            install and build the selected modules (also repairs them)
     lucy build              rebuild what changed
     lucy doctor             ROS 2 checks
     lucy allow-usb          Linux: let Lucy open the USB port of a real robot
 
-A clone builds the modules of the catalog; the prebuilt Lucy downloads them already built.
+A module is downloaded already built when it has a package and you did not change it. Else it is compiled.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import os
 import shutil
 import signal
@@ -33,7 +34,7 @@ from pathlib import Path
 import module_selection
 import new_module
 from env_file import load_dotenv
-from place import IS_CLONE, MODULES, ROOT
+from place import MODULES, ROOT, pixi_run, uses_packages
 
 INSTALL_ENV = {"LUCY_PIXI_AUTO_UPGRADE": "1"}
 
@@ -59,19 +60,20 @@ def run(command: list[str], extra_env: dict | None = None) -> int:
 
 
 def in_lucy(script: str, *args: str) -> int:
-    """Run a script of Lucy with the Python and the ROS of Lucy, which already run this one in the package."""
-    if not IS_CLONE:
-        return run([sys.executable, str(ROOT / script), *args])
-    environment = module_selection.current_environment(ROOT)
+    """Run a script of Lucy with the Python and the ROS of Lucy."""
     load_dotenv(ROOT)  # Before Pixi, whose activation reads the DDS settings.
-    return run(["pixi", "run", "-e", environment, "python", script, *args])
+    pixi = pixi_run() if uses_packages() else ["pixi", "run", "-e", module_selection.current_environment(ROOT)]
+    return run([*pixi, "python", script, *args])
 
 
 def plain_flag(plain: bool) -> list[str]:
     return ["--plain"] if plain else []
 
 
-def install_py(*args: str) -> int:
+def install_modules(*args: str) -> int:
+    """Install and compile what the selection needs."""
+    if uses_packages():
+        return in_lucy("installer/packages.py", "build", *(arg for arg in args if arg not in ("build-only", "--plain")))
     return run([sys.executable, str(ROOT / "install.py"), *args], INSTALL_ENV)
 
 
@@ -92,7 +94,8 @@ def change_modules(add: list[str], remove: list[str], plain: bool = False) -> in
         print(f"lucy: cannot remove {', '.join(kept)}: needed by {', '.join(needed_by) or 'Lucy'}",
               file=sys.stderr)
         return 2
-    if set(wanted) == set(current):
+    # With packages, a firmware another module needs is compiled only once it is picked itself.
+    if set(wanted) == set(current) and not (uses_packages() and set(new_picks) - set(picks)):
         if set(new_picks) != set(picks):
             module_selection.save(ROOT, new_picks, cat)
         names = add or remove
@@ -103,7 +106,7 @@ def change_modules(add: list[str], remove: list[str], plain: bool = False) -> in
     for sign, ids in (("+", [m for m in wanted if m not in current]), ("-", [m for m in current if m not in wanted])):
         if ids:
             print(f"  {sign} {', '.join(ids)}")
-    rc = install_py("--modules", ",".join(new_picks), *plain_flag(plain))
+    rc = install_modules("--modules", ",".join(new_picks), *plain_flag(plain))
     if rc == 0 and add:
         request_switch(add)
     if rc == 0:
@@ -135,16 +138,9 @@ def needs_build() -> bool:
 
 def use_user_modules(plain: bool = False) -> int:
     """Build what the modules of the user need, then have a running Lucy follow them."""
-    if IS_CLONE:
-        rc = install_py(*plain_flag(plain)) if needs_build() else 0
-    else:
-        rc = in_lucy("installer/prebuilt/panel_build.py")
+    rc = install_modules(*plain_flag(plain)) if uses_packages() or needs_build() else 0
     in_lucy("installer/running_lucy.py", "reload", "--restart")
     return rc
-
-
-def pick_in_package(command: str, modules: list[str]) -> int:
-    return in_lucy("installer/prebuilt/pick_modules.py", command, *modules) or use_user_modules()
 
 
 def change(command: str, of_user: list[str], of_lucy: list[str], plain: bool) -> int:
@@ -157,15 +153,11 @@ def change(command: str, of_user: list[str], of_lucy: list[str], plain: bool) ->
     rc = use_user_modules(plain) if of_user else 0
     if rc or not of_lucy:
         return rc
-    if not IS_CLONE:
-        return pick_in_package(command, of_lucy)
     return change_modules(**{"add": [], "remove": [], command: of_lucy}, plain=plain)
 
 
 def add(words: list[str], plain: bool = False) -> int:
-    # The scripts run from the folder of Lucy, and so does this one in the package: its launcher says where the user is.
-    here = os.environ.get("LUCY_CALLER_DIR", "")
-    paths = [(word, os.path.abspath(os.path.join(here, word))) for word in words if is_address(word)]
+    paths = [(word, os.path.abspath(word)) for word in words if is_address(word)]  # The scripts run from the folder of Lucy.
     shared = [path if os.path.isdir(path) else word for word, path in paths]
     return change("add", shared, [word for word in words if not is_address(word)], plain)
 
@@ -209,7 +201,7 @@ def list_modules(kind: str = "all") -> int:
         mark = "x" if m["id"] in picks else "+" if m["id"] in installed else " "
         print(one_line(f"[{mark}] {m['id']:<16} {m['module_type']:<8} {m['description']}"))
     print("\n[x] picked  [+] required by a pick" + (
-        f"\nPixi environment: {module_selection.environment(installed, cat)}" if IS_CLONE else ""))
+        "" if uses_packages() else f"\nPixi environment: {module_selection.environment(installed, cat)}"))
     return 0
 
 
@@ -220,7 +212,11 @@ def new(kind: str, name: str) -> int:
 
 
 def update(plain: bool = False) -> int:
-    if IS_CLONE and (ROOT / ".git").exists():
+    if uses_packages():
+        rc = in_lucy("installer/packages.py", "update")
+        if rc:
+            return rc
+    elif (ROOT / ".git").exists():
         import local_environment
 
         local_environment.restore(ROOT)
@@ -232,29 +228,35 @@ def update(plain: bool = False) -> int:
             cat = module_selection.catalog(ROOT)
             local_environment.ensure(ROOT, module_selection.local_features(module_selection.selected(ROOT, cat), cat))
     updated = in_lucy("installer/module_commands.py", "update")
-    if IS_CLONE:
-        return install_py(*plain_flag(plain)) or updated
-    print("To update Lucy itself, run its install command again in the same folder.")
-    return use_user_modules() or updated
+    return install_modules(*plain_flag(plain)) or updated
 
 
 def install(plain: bool = False) -> int:
-    if IS_CLONE:
-        return install_py(*plain_flag(plain))
-    print("The prebuilt Lucy is installed by its install command: run it again in the same folder to repair it.")
-    return 1
+    return install_modules(*plain_flag(plain))
 
 
 def build(plain: bool = False) -> int:
-    return install_py("build-only", *plain_flag(plain)) if IS_CLONE else in_lucy("installer/prebuilt/panel_build.py")
+    return install_modules("build-only", *plain_flag(plain))
+
+
+def compile_changes() -> None:
+    """What the user edited runs without a command to build it. When it does not compile, Lucy starts without it."""
+    import packages
+    import user_modules
+
+    with contextlib.redirect_stderr(io.StringIO()):  # lucy_start.py says what it leaves out.
+        user_modules.load()
+    if not packages.is_current() and install_modules() and sys.stdin.isatty():
+        input("\nLucy starts without your last changes. Press Enter to go on.")
 
 
 def start(argv: list[str]) -> int:
-    """A clone first checks its tools and its build."""
-    if IS_CLONE:
+    if not uses_packages():  # Its tools and its build are checked first.
         return run([sys.executable, str(ROOT / "Lucy.py"), *argv])
-    args = [word for word in argv if word != "--no-open"]
-    return run([sys.executable, str(ROOT / "installer/lucy_start.py"), *args], {"LUCY_NO_OPEN": "1"} if args != argv else None)
+    compile_changes()
+    if "--no-open" in argv:
+        os.environ["LUCY_NO_OPEN"] = "1"
+    return in_lucy("installer/lucy_start.py", *(word for word in argv if word != "--no-open"))
 
 
 def build_parser() -> tuple[argparse.ArgumentParser, dict]:
@@ -272,8 +274,6 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict]:
                        ("update", "update Lucy and the modules of other makers"),
                        ("build", "rebuild what changed")):
         sub.add_parser(name, help=text).add_argument("--plain", action="store_true", help=plain_help)
-    # The launcher of the prebuilt Lucy runs it. A clone already is what it gives.
-    sub.choices["install"].add_argument("--dev", action="store_true", help="replace the prebuilt Lucy by its source code")
     new_module.add_arguments(sub.add_parser("new", help="write a robot, an addon or a program of your own"))
     kinds = [*module_types(), "all"]
 
@@ -341,6 +341,8 @@ SCRIPTS = {"dev": ("installer/lucy_dev.py",), "stop": ("installer/running_lucy.p
 
 
 def command(args: argparse.Namespace) -> int:
+    if args.command == "dev" and uses_packages():
+        compile_changes()
     if args.command in SCRIPTS:
         return in_lucy(*SCRIPTS[args.command])
     if args.command == "new":
@@ -349,8 +351,6 @@ def command(args: argparse.Namespace) -> int:
         return list_modules(args.type)
     if args.command in ("add", "remove"):
         return {"add": add, "remove": remove}[args.command](args.modules, args.plain)
-    if args.command == "install" and args.dev and not IS_CLONE:  # Its launcher did not take it.
-        raise ValueError("on Linux and macOS, run: lucy install --dev [options]")
     return {"install": install, "update": update, "build": build}[args.command](args.plain)
 
 

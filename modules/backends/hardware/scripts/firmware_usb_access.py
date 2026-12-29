@@ -42,8 +42,7 @@ LUCY_USB_IDS: tuple[tuple[str, str, str], ...] = (
 
 UDEV_SOURCE_DIR = Path(__file__).resolve().parents[1] / "udev"  # the hardware module folder
 UDEV_TARGET_DIR = Path("/etc/udev/rules.d")
-WORKSPACE = Path(__file__).resolve().parents[4]
-ALLOW_USB = "pixi run setup-udev" if (WORKSPACE / "pixi.toml").is_file() else "lucy allow-usb"
+ALLOW_USB = "lucy allow-usb"
 OBSOLETE_RULE = UDEV_TARGET_DIR / "99-lucy-rp2040.rules"
 
 

@@ -13,7 +13,7 @@ const codes = () => [...document.querySelectorAll('code')];
 const command = () => codes()[1]?.firstChild?.textContent ?? null;
 
 test('every supported robot has a box, ticked when installed', async () => {
-    const view = await render(React.createElement(ManageModulesModal, { ...robotModules(ROBOTS, null), onClose: () => {} }));
+    const view = await render(React.createElement(ManageModulesModal, { ...robotModules(ROBOTS), onClose: () => {} }));
     const ticked = ['InMoov i2', 'InMoov', 'SO-ARM101'].map((label) => box(label).querySelector('input')!.checked);
     assert.deepEqual(ticked, [false, true, true]);
     assert.equal(command(), null);
@@ -21,7 +21,7 @@ test('every supported robot has a box, ticked when installed', async () => {
 });
 
 test('ticking and unticking shows the lucy command to run', async () => {
-    const view = await render(React.createElement(ManageModulesModal, { ...robotModules(ROBOTS, null), onClose: () => {} }));
+    const view = await render(React.createElement(ManageModulesModal, { ...robotModules(ROBOTS), onClose: () => {} }));
     await act(async () => box('InMoov i2').click());
     await act(async () => box('SO-ARM101').click());
     assert.equal(command(), 'lucy add inmoov_i2_urdf\nlucy remove so_arm101_urdf');
@@ -31,7 +31,7 @@ test('ticking and unticking shows the lucy command to run', async () => {
 });
 
 test('the running robot cannot be unticked', async () => {
-    const view = await render(React.createElement(ManageModulesModal, { ...robotModules(ROBOTS, null), onClose: () => {} }));
+    const view = await render(React.createElement(ManageModulesModal, { ...robotModules(ROBOTS), onClose: () => {} }));
     await act(async () => box('InMoov').click());
     assert.ok(box('InMoov').querySelector('input')!.disabled);
     assert.equal(command(), null);
@@ -72,41 +72,12 @@ test('the built-in and the running backends cannot be unticked', async () => {
     await view.unmount();
 });
 
-test('the prebuilt Lucy shows the robots and addons it comes with, locked', async () => {
-    const catalog = {
-        modules: [...CATALOG.modules, ...ROBOTS.supported.map((id) => ({ id, module_type: 'robot', description: '' }))],
-        installed: [...CATALOG.installed, 'so_arm101_urdf'],
-        addable: ['teleop_leader', 'inmoov_i2_urdf', 'inmoov_urdf'],
-    };
-    for (const [managed, comesWithLucy, toDownload] of [
-        [robotModules({ ...ROBOTS, active: '', available: ['so_arm101_urdf'] }, catalog), 'SO-ARM101', 'InMoov'],
-        [addonModules(catalog), 'poses', 'teleop_leader'],
-    ] as const) {
-        const view = await render(React.createElement(ManageModulesModal, { ...managed, onClose: () => {} }));
-        const boxes = [comesWithLucy, toDownload].map((label) => box(label).querySelector('input')!);
-        assert.deepEqual(boxes.map((input) => [input.checked, input.disabled]), [[true, true], [false, false]]);
-        assert.equal(command(), null);
-        await view.unmount();
-    }
-});
-
-test('the prebuilt Lucy says how to get the backend it does not have', async () => {
-    const view = await render(React.createElement(ManageModulesModal, {
-        ...backendModules({ ...CATALOG, addable: ['teleop_leader'] }, 'emulator', ['emulator', 'hardware']), onClose: () => {},
-    }));
-    const boxes = ['Emulator', 'Hardware', 'Gazebo'].map((label) => box(label).querySelector('input')!);
-    assert.deepEqual(boxes.map((input) => [input.checked, input.disabled]), [[true, true], [true, true], [false, true]]);
-    assert.equal(command(), 'lucy install --dev');
-    assert.match(document.body.textContent!, /Gazebo needs the source code/);
-    await view.unmount();
-});
-
 test('the emulator stays built in when Lucy runs on it', () => {
     assert.match(backendModules(CATALOG, 'emulator', ['emulator']).locked!.emulator, /Built into Lucy core/);
 });
 
 for (const [kind, modules] of [
-    ['robot', robotModules(ROBOTS, null)],
+    ['robot', robotModules(ROBOTS)],
     ['backend', backendModules(CATALOG, 'hardware', ['emulator', 'hardware'])],
     ['addon', addonModules(CATALOG)],
 ] as const) {

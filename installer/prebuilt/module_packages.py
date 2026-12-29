@@ -27,6 +27,11 @@ def package_name(module: str) -> str:
     return f"lucy-{module.replace('_', '-')}"
 
 
+def of_lucy(catalog: dict) -> dict:
+    """Without the modules of the user: they are always installed, with what they need."""
+    return {**catalog, "modules": [m for m in catalog["modules"] if not m.get("user")]}
+
+
 def in_lucy(catalog: dict) -> list[str]:
     return module_selection.resolve(module_selection.profile("default", catalog), catalog)
 
@@ -40,8 +45,8 @@ def with_required(module: str, catalog: dict) -> list[str]:
 
 
 def packaged(catalog: dict) -> list[dict]:
-    """The addons and robots Lucy does not hold."""
-    by_id = {m["id"]: m for m in catalog["modules"] if m["module_type"] in ("addon", "robot") and not m.get("user")}
+    """The addons and robots with ROS code that Lucy does not hold."""
+    by_id = {m["id"]: m for m in catalog["modules"] if m["module_type"] in ("addon", "robot") and m["packages"]}
     inside = in_lucy(catalog)
     return [m for m in by_id.values() if m["id"] not in inside and by_id.keys() >= set(with_required(m["id"], catalog))]
 
@@ -53,10 +58,9 @@ def pixi_dependencies(module: dict) -> list[str]:
 
 
 def files(module: dict) -> list[str]:
-    """Those of its ROS packages, and what lucyd reads. The sources of its interface stay in the package of Lucy."""
-    ros = [glob for name in module["packages"] for glob in
+    """Those of its ROS packages: the clone has the others, and the panel holds every interface."""
+    return [glob for name in module["packages"] for glob in
            (f"**/{name}/**", f"**/{name}-*.egg-info/**", f"**/share/ament_index/resource_index/*/{name}")]
-    return [*ros, *(f"**/share/lucy/{module['path']}/{name}" for name in ("module.toml", "config/**", "description/**"))]
 
 
 def output(module: dict, catalog: dict) -> dict:
@@ -65,7 +69,7 @@ def output(module: dict, catalog: dict) -> dict:
             "inherit": {"from": BUILD, "run_exports": False},
             "build": {"files": files(module)},
             "requirements": {"run": [*(f"{name} ==${{{{ version }}}}" for name in ("lucy", *lucy)), *pixi_dependencies(module)]},
-            "tests": [{"package_contents": {"files": [f"**/share/lucy/{module['path']}/module.toml"]}}],
+            "tests": [{"package_contents": {"files": [f"**/share/{name}/package.xml" for name in module["packages"]]}}],
             "about": {"license": "GPL-3.0-only", "summary": module["description"]}}
 
 
@@ -86,7 +90,6 @@ def build(catalog: dict) -> None:
     prefix, modules = build_workspace.ros_prefix(), [m["id"] for m in packaged(catalog)]
     build_workspace.unlink_ros_prefix_scripts_from_cache(prefix)
     build_workspace.build_ros_packages(prefix, module_selection.write_colcon_defaults(ROOT, modules, catalog))
-    build_workspace.install_unit_files(prefix / "share" / "lucy", modules, catalog)
 
 
 def main(*command: str) -> None:

@@ -13,15 +13,11 @@ import socket
 import subprocess
 import sys
 import time
-from pathlib import Path
 
 import module_selection
 import place
 import running_lucy
 import user_modules
-
-if not place.IS_CLONE:
-    from prebuilt import panel_build
 
 sys.path.append(str(place.ROOT / "launcher"))
 from network_ips import network_ips  # noqa: E402
@@ -117,10 +113,9 @@ def start_panel() -> int | None:
 
 def start(with_panel: bool = True, has_tui: bool = False) -> int | None:
     """Start what does not run yet. Returns the port of the panel, None when Lucy or its panel did not start."""
-    if place.IS_CLONE and not build_clone():
+    if not place.uses_packages() and not build_clone():
         return None
-    # When the panel of the package does not build, it stays as it was.
-    complete = [user_modules.load(), place.IS_CLONE or panel_build.build(), running_lucy.check()]
+    complete = [user_modules.load(), running_lucy.check()]
     if has_tui and not all(complete):
         print("\nLucy starts without what is wrong above. Press Enter to go on.", flush=True)
         input()  # The TUI would cover it.

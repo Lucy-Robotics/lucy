@@ -37,7 +37,9 @@ Lucy is built on ROS 2 Jazzy, installed with [Pixi](https://pixi.prefix.dev/) an
 curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer/install.sh | sh
 ```
 
-Then start Lucy with the command it prints, usually `lucy` in a new terminal. It takes 1.1 to 1.4 GB, in the `lucy` folder. `lucy add robocar_urdf` downloads another robot or addon. `lucy install --dev` replaces it by the source code of Lucy, for Gazebo, the boards of the InMoov or to change Lucy itself. Your modules stay.
+Then start Lucy with the command it prints, usually `lucy` in a new terminal. It takes 1.2 GB, in the `lucy` folder.
+
+`lucy add robocar_urdf` adds another robot or addon, `lucy add gazebo` a simulator. The folder is a clone of Lucy: change a file, and the next `lucy` compiles what you changed.
 
 <details>
 <summary>NixOS</summary>
@@ -55,7 +57,7 @@ See [apps/windows](apps/windows/README.md).
 
 #### From source
 
-On Linux and macOS, with [Git](https://git-scm.com/downloads), [Python 3](https://www.python.org/downloads/), [Pixi](https://pixi.prefix.dev/latest/installation/) **≥ 0.85** and [tmux](https://github.com/tmux/tmux/wiki/Installing):
+To compile all of Lucy on Linux and macOS, with [Git](https://git-scm.com/downloads), [Python 3](https://www.python.org/downloads/), [Pixi](https://pixi.prefix.dev/latest/installation/) **≥ 0.85** and [tmux](https://github.com/tmux/tmux/wiki/Installing):
 
 ```bash
 git clone https://github.com/Lucy-Robotics/lucy

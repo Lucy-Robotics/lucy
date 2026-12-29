@@ -26,7 +26,7 @@ test('the module glob is narrowed to the selection, and left alone without one',
     assert.equal(narrowed(undefined), undefined);
 });
 
-test('the prebuilt panel shows the modules its page lists, a clone shows all it built', () => {
+test('the panel of the packages shows the modules its page lists, Vite shows all it built', () => {
     const built = { '../../../modules/addons/poses/panel/index.tsx': 'poses', '../../../modules/addons/teleop_leader/panel/index.tsx': 'leader' };
     assert.deepEqual(installedModules(built, ['core', 'poses']), ['poses']);
     assert.deepEqual(installedModules(built), ['poses', 'leader']);

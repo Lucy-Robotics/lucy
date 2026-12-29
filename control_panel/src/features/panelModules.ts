@@ -89,7 +89,7 @@ const BUILT = import.meta.glob<PanelModule>(
     { eager: true, import: 'default' },
 );
 
-/** The prebuilt panel holds every module and its page lists the installed ones. A clone builds only those. */
+/** The panel of the packages holds every module and its page lists the installed ones. Vite builds only those. */
 export function installedModules<T>(built: Record<string, T>, installed?: string[]): T[] {
     return Object.entries(built)
         .filter(([path]) => !installed || installed.includes(path.split('/').at(-3) ?? ''))

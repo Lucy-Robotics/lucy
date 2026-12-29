@@ -20,7 +20,6 @@ import type { StackStatus } from '../Utils/stackStatus.ts';
 import { forgetRobotModel } from './useRobotModel.ts';
 
 const SWITCH_TIMEOUT_MS = 180_000;
-const { LUCY_ADDABLE } = globalThis as { LUCY_ADDABLE?: string[] };
 const supportedRobots = catalog.filter(({ module_type }) => module_type === 'robot').map(({ id }) => id);
 
 interface Launch {
@@ -231,7 +230,7 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
     );
 
     const lucyModules = useMemo<LucyModules | null>(
-        () => ({ modules: catalog, addable: LUCY_ADDABLE, installed: modules.map(({ id }) => id) }),
+        () => ({ modules: catalog, installed: modules.map(({ id }) => id) }),
         [modules],
     );
 

@@ -1,4 +1,4 @@
-"""Rebuild the Control Panel of the package with the addons of the user, whose interface is compiled into it."""
+"""The Control Panel when Lucy runs from its packages: theirs, or one built here once an interface changed."""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -19,53 +18,43 @@ from host.unlinked_write import write_text_unlinked  # noqa: E402
 from user_modules import loaded_folders, names_of_lucy  # noqa: E402
 
 SOURCES = place.ROOT / "control_panel"
-PANEL = place.ROOT / "panel"
-BUILT = place.ROOT / ".lucy" / "panel.json"
-NODE = ["pixi", "run", "--quiet", "--locked", "--environment", "panel",
-        "--manifest-path", str(place.MODULES.parent / "pixi.toml")]
+BUILT = place.ROOT / ".lucy" / "panel"
+CONTENT = place.ROOT / ".lucy" / "panel.json"
+NODE = place.pixi_run("--environment", "panel")
 LIBRARIES = "node_modules"
 INSTALLED = re.compile(r"<script>globalThis\.LUCY_MODULES=.*?</script>")
+OF_THE_PANEL = re.compile(r"control_panel/(?!test/|module\.toml|serve\.py|.*\.md$)|modules/\w+/\w+/panel/(?!test/)")
 
 
 def interfaces() -> list[Path]:
-    """Of the loaded addons only: the others are not in a build."""
+    """Of the loaded addons of the user only: the others are not in a build."""
     return [folder / "panel" for folder in loaded_folders() if (folder / "panel" / "index.tsx").is_file()]
 
 
-def fingerprint(panels: list[Path]) -> str | None:
-    """Changes with any file of these interfaces; None without any, as in the panel Lucy comes with."""
-    digest = hashlib.sha256()
-    for panel in panels:
-        for path in sorted(panel.rglob("*")):
-            if path.is_file() and LIBRARIES not in path.parts:
-                digest.update(f"{path}\0".encode() + hashlib.sha256(path.read_bytes()).digest())
-    return digest.hexdigest() if panels else None
+def fingerprint(changed: list[str]) -> str | None:
+    """Changes with any file that is not in the panel of the packages; None without any."""
+    files = {place.ROOT / name for name in changed if OF_THE_PANEL.match(name)}
+    for panel in interfaces():
+        files |= {path for path in panel.rglob("*") if LIBRARIES not in path.parts and path.name != "package-lock.json"}  # npm writes both
+    digest = hashlib.sha256((place.PACKAGES / "commit").read_bytes())  # An update changes the rest of the panel.
+    for path in sorted(files):
+        if not path.is_dir():
+            digest.update(f"{path}\0".encode() + hashlib.sha256(path.read_bytes() if path.exists() else b"").digest())
+    return digest.hexdigest() if files else None
 
 
-def index_page() -> str:
-    """It names the hashed files of the build, so it tells one build from another."""
-    page = (PANEL / "index.html").read_text(encoding="utf-8")
-    return hashlib.sha256(INSTALLED.sub("", page).encode()).hexdigest()
+def folder() -> Path:
+    return BUILT if BUILT.is_dir() else Path(os.environ["CONDA_PREFIX"], "share", "lucy", "panel")
 
 
 def show_installed_modules() -> None:
-    """The panel holds the interface of every module of Lucy: its page says which ones to show, and which ones
-    `lucy add` offers. The page of the sources too, for `lucy dev`."""
-    modules = json.dumps(module_selection.load(place.ROOT) or [])
-    workspace = tomllib.loads((place.MODULES.parent / "pixi.toml").read_text(encoding="utf-8"))
-    addable = json.dumps(workspace["environments"]["modules"]["features"])
-    script = f"<script>globalThis.LUCY_MODULES={modules};globalThis.LUCY_ADDABLE={addable}</script>"
-    for index in (PANEL / "index.html", SOURCES / "index.html"):
-        page = index.read_text(encoding="utf-8")
-        shown = INSTALLED.sub("", page).replace("<head>", f"<head>{script}", 1)
-        if shown != page:
-            write_text_unlinked(index, shown)
-
-
-def holds(wanted: str | None) -> bool:
-    built = json.loads(BUILT.read_text(encoding="utf-8")) if BUILT.is_file() else None
-    # After an update, the panel is the one Lucy comes with again.
-    return wanted == (built["interfaces"] if built and built["index"] == index_page() else None)
+    """The panel holds the interface of every module of Lucy: its page says which ones to show."""
+    index = folder() / "index.html"
+    page = index.read_text(encoding="utf-8")
+    script = f"<script>globalThis.LUCY_MODULES={json.dumps(module_selection.load(place.ROOT) or [])}</script>"
+    shown = INSTALLED.sub("", page).replace("<head>", f"<head>{script}", 1)
+    if shown != page:
+        write_text_unlinked(index, shown)
 
 
 def run_node(*command: str, cwd: Path) -> None:
@@ -88,39 +77,22 @@ def install_libraries(panels: list[Path]) -> None:
             run_node("npm", "install", "--no-audit", "--no-fund", cwd=panel)
 
 
-def replace_panel() -> None:
-    old = PANEL.with_name("panel.old")
-    shutil.rmtree(old, ignore_errors=True)
-    PANEL.rename(old)
-    (SOURCES / "dist").rename(PANEL)
-    shutil.rmtree(old, ignore_errors=True)
-
-
-def build() -> bool:
-    built = rebuild()
-    show_installed_modules()
-    return built
-
-
-def rebuild() -> bool:
-    """Rebuild the panel when an interface changed. When that fails, the panel stays as it was."""
-    panels = interfaces()
-    wanted = fingerprint(panels)
-    if holds(wanted):
+def build(wanted: str | None) -> bool:
+    """Build the panel when an interface changed. When that fails, it stays as it was."""
+    built = json.loads(CONTENT.read_text(encoding="utf-8")) if CONTENT.is_file() and BUILT.is_dir() else None
+    if wanted == built:
         return True
-    print("Building the Control Panel with your addons.", flush=True)
-    try:
-        install_libraries(panels)
-        wanted = fingerprint(panels)  # npm writes its lock file next to the addon.
-        run_node("yarn", "quickbuild", "--logLevel", "warn", cwd=SOURCES)
-    except subprocess.CalledProcessError:
-        print("The Control Panel did not build: fix the addon named above. Until then, it stays as it was.",
-              file=sys.stderr)
-        return False
-    replace_panel()
-    BUILT.write_text(json.dumps({"interfaces": wanted, "index": index_page()}), encoding="utf-8")
+    if wanted:
+        print("Building the Control Panel with your changes.", flush=True)
+        try:
+            install_libraries(interfaces())
+            run_node("yarn", "quickbuild", "--logLevel", "warn", cwd=SOURCES)
+        except subprocess.CalledProcessError:
+            print("The Control Panel did not build: fix the file named above. Until then, it stays as it was.",
+                  file=sys.stderr)
+            return False
+    shutil.rmtree(BUILT, ignore_errors=True)
+    if wanted:
+        (SOURCES / "dist").rename(BUILT)
+    CONTENT.write_text(json.dumps(wanted), encoding="utf-8")
     return True
-
-
-if __name__ == "__main__":
-    sys.exit(0 if build() else 1)

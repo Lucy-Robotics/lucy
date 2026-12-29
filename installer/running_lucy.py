@@ -3,7 +3,6 @@
     running_lucy.py reload              it reads its modules again
     running_lucy.py reload --restart    and its simulated robot starts again with them
     running_lucy.py stop                it stops, with its robot
-    running_lucy.py state               prints running or stopped
 """
 
 from __future__ import annotations
@@ -101,8 +100,6 @@ def main(command: str, *options: str) -> int:
         if answers():
             return lucyctl("shutdown").returncode
         print("Lucy is not running.")
-    elif command == "state":
-        print("running" if answers() else "stopped")
     elif reload():
         if check():
             print("The running Lucy now follows this change.", flush=True)

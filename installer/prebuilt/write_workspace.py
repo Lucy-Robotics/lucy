@@ -12,7 +12,6 @@ import argparse
 import hashlib
 import json
 import re
-import shutil
 import subprocess
 import sys
 import tarfile
@@ -28,7 +27,6 @@ TEMPLATE = Path(__file__).with_name("workspace.toml")
 PACKAGES = ROOT / "build" / "prebuilt"
 NO_PLATFORMS = "platforms = []"
 NO_MODULES = "modules = { features = []"
-LAUNCHERS = ("lucy", "lucy.cmd")
 ARCHIVE = "lucy-prebuilt.tar.gz"
 
 
@@ -36,9 +34,27 @@ def platform_entry(subdir: str) -> str:
     """The repo's own entry for `subdir`: it carries the minimum macOS version."""
     platforms = tomllib.loads((ROOT / "pixi.toml").read_text(encoding="utf-8"))["workspace"]["platforms"]
     entry = next(p for p in platforms if p == subdir or isinstance(p, dict) and p["subdir"] == subdir)
-    if isinstance(entry, str):
-        return json.dumps(entry)
-    return "{ " + ", ".join(f"{key} = {json.dumps(value)}" for key, value in entry.items()) + " }"
+    return inline(entry)
+
+
+def inline(value: str | dict) -> str:
+    if isinstance(value, str):
+        return json.dumps(value)
+    return "{ " + ", ".join(f"{key} = {json.dumps(item)}" for key, item in value.items()) + " }"
+
+
+def render_libraries(catalog: dict) -> tuple[list[str], str]:
+    """A feature per module that has no package, with what its ROS packages need: `lucy add` compiles them."""
+    known = {*module_packages.in_lucy(catalog), *(m["id"] for m in module_packages.packaged(catalog))}
+    names, text = [], ""
+    for module in (m for m in catalog["modules"] if m["id"] not in known and m["pixi_feature"]):
+        pixi = tomllib.loads((ROOT / module["path"] / "module.toml").read_text(encoding="utf-8"))["pixi"]
+        names.append(module["id"])
+        for target, table in {"": pixi, **{f".target.{name}": table for name, table in pixi.get("target", {}).items()}}.items():
+            if table.get("dependencies"):
+                text += f"\n[feature.{module['id']}{target}.dependencies]\n" + "".join(
+                    f"{name} = {inline(version)}\n" for name, version in table["dependencies"].items())
+    return names, text
 
 
 def sha256(package: Path) -> str:
@@ -70,13 +86,14 @@ def render(packages: list[Path], url: str, modules: list[Path] = (), catalog: di
     manifest = TEMPLATE.read_text(encoding="utf-8").replace(NO_PLATFORMS, f"platforms = [{entries}]")
     for package in packages:
         manifest += f"\n[target.{package.parent.name}.dependencies]\n" + dependency("lucy", package, url)
-    built, features = render_modules(modules, url, catalog or module_selection.catalog(ROOT))
-    return manifest.replace(NO_MODULES, NO_MODULES.replace("[]", json.dumps(built))) + features
+    catalog = catalog or module_selection.catalog(ROOT)
+    (built, features), (compiled, libraries) = render_modules(modules, url, catalog), render_libraries(catalog)
+    return manifest.replace(NO_MODULES, NO_MODULES.replace("[]", json.dumps([*built, *compiled, "build"]))) + features + libraries
 
 
 def pack(folder: Path) -> None:
     with tarfile.open(folder / ARCHIVE, "w:gz") as archive:
-        for name in ("pixi.toml", "pixi.lock", *LAUNCHERS):
+        for name in ("pixi.toml", "pixi.lock", "commit"):
             archive.add(folder / name, name)
 
 
@@ -91,8 +108,8 @@ def main() -> int:
         return 1
     manifest = PACKAGES / "pixi.toml"
     manifest.write_text(render(packages, url, [p for p in built if p not in packages]), encoding="utf-8")
-    for launcher in LAUNCHERS:
-        shutil.copy2(TEMPLATE.with_name(launcher), PACKAGES / launcher)
+    commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, check=True, capture_output=True, text=True).stdout
+    (PACKAGES / "commit").write_text(commit, encoding="utf-8")
     subprocess.run(["pixi", "lock", "--manifest-path", str(manifest)], check=True)
     pack(PACKAGES)
     return 0
