@@ -63,7 +63,7 @@ Install Lucy from https://github.com/Lucy-Robotics/lucy by following the Quickst
 
 #### From source
 
-To compile all of Lucy on Linux and macOS, with [Git](https://git-scm.com/downloads), [Python 3](https://www.python.org/downloads/), [Pixi](https://pixi.prefix.dev/latest/installation/) **≥ 0.85** and [tmux](https://github.com/tmux/tmux/wiki/Installing):
+To compile all of Lucy on Linux and macOS, with [Git](https://git-scm.com/downloads), [Python 3](https://www.python.org/downloads/) and [Pixi](https://pixi.prefix.dev/latest/installation/) **≥ 0.85**:
 
 ```bash
 git clone https://github.com/Lucy-Robotics/lucy
@@ -77,29 +77,9 @@ lucy
 
 Experimental: see [Lucy on an Android phone](docs/INSTALL_ANDROID.md).
 
-### First move
-
-No robot needed, Lucy starts on the emulator:
-
-1. Run `lucy`.
-2. Open http://localhost:4004 and skip the guide.
-3. Click **Take control** and move a slider: the arm follows.
-
 ### Usage
 
 The `lucy` command is the same however you installed Lucy.
-
-#### TUI
-
-| Key | Action |
-|-----|--------|
-| **Up/Down** | Navigate |
-| **Left/Right** | Fold or open a section, change the ROS domain |
-| **Space** or **Enter** | Select an entry: Lucy starts, stops or restarts it at once |
-| **Ctrl+B** then **W** | List the tmux windows |
-| **Q**, **X** or **Esc** | Stop everything and exit |
-
-#### CLI
 
 | Command | What it does |
 |---------|--------------|
@@ -118,9 +98,7 @@ The `lucy` command is the same however you installed Lucy.
 | `lucy uninstall` | Linux and macOS: removes Lucy, and asks before it removes your robot configurations. On Windows, use the **Uninstall** button |
 | `lucy help` | Lists the commands, `lucy help add` explains one |
 
-From source, on Linux and macOS, Tab completes the commands and the module names in bash and zsh: `lucy add <Tab>` lists the modules not installed yet, `lucy remove <Tab>` the ones you picked. If zsh does not complete yet, `install.py` prints the line to add to `~/.zshrc`. Not on Windows.
-
-`lucy install`, `update`, `build`, `add` and `remove` show a progress bar per step and the last four lines of output. The full output goes to `~/.cache/lucy/install.log`; at the end, every warning and error line is printed again in full, ready to copy. Add `--plain` (or set `LUCY_PLAIN=1`) to print every line instead; that is also what you get in CI and pipes. With the live display, the control panel (yarn) and the ROS build run side by side; set `LUCY_JOBS=1` to run the steps one after the other (default `2`; `--plain`, CI and pipes are always sequential).
+From source, Tab completes the commands and the module names on Linux and macOS, and `~/.cache/lucy/install.log` keeps the full output of the last install.
 
 ## Addons
 
@@ -142,6 +120,7 @@ More addons, such as poses, sensors and video streaming, are in [modules/addons]
 | [SO-ARM101](modules/robots/so_arm101_urdf/docs/HARDWARE_SETUP.md) | Stable |
 | [InMoov](modules/robots/inmoov_urdf/README.md) | Experimental |
 | [InMoov i2](modules/robots/inmoov_i2_urdf/README.md) | Experimental |
+| [Robocar](modules/robots/robocar_urdf/README.md) | Experimental |
 
 Your robot is not in the list? [Add it](docs/adding_robot_packages.md): `lucy new robot my_arm` writes one that already works.
 
