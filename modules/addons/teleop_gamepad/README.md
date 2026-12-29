@@ -17,6 +17,20 @@ Throttle, reverse and steering each have an invert switch and a deadzone.
 Save applies the mapping on the robot and keeps it in `~/.local/state/lucy/gamepad.json` across restarts, and Reset to defaults restores the controller's defaults.
 Saving stops the car: release the deadman before driving again.
 
+## DualSense
+
+With the DualSense on the device showing the panel, GAMEPAD, "Plugged into this device", then Connect the DualSense shows:
+
+- the touchpad, with up to two fingers and its click,
+- the tilt, from the accelerometer, and the rotation speed, from the gyroscope, both without the factory calibration.
+
+It sets the light bar, the player lights, and how L2 and R2 push back: free, stiff, or a click point.
+Closing the window frees the triggers.
+This uses WebHID: Chrome or Edge, on `localhost` or `https`, not `http://<ip>`.
+
+Vibrate works with any gamepad the browser can vibrate, for half a second.
+A gamepad on the robot gives only its buttons and axes: `game_controller_node` publishes nothing else.
+
 ## Driving from the control panel
 
 The panel publishes `sensor_msgs/Joy` on `/lucy/teleop_gamepad/panel_joy` as soon as an input changes and at 20 Hz otherwise, in game_controller_node order, so the same mapping and safety rules apply.

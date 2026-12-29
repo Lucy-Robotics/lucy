@@ -10,7 +10,16 @@ import { joyFromGamepad } from './joyFromGamepad.ts';
 export interface BrowserGamepad {
     id: string;
     standard: boolean;
+    canVibrate: boolean;
     joy: JoyState;
+}
+
+const VIBRATION = { duration: 500, strongMagnitude: 1, weakMagnitude: 1 };
+
+const firstGamepad = () => [...navigator.getGamepads()].find((gamepad) => gamepad?.connected) ?? null;
+
+export function vibrate() {
+    firstGamepad()?.vibrationActuator?.playEffect('dual-rumble', VIBRATION).catch(() => {});
 }
 
 const sameJoy = (a: JoyState, b: JoyState) =>
@@ -28,10 +37,11 @@ export function useBrowserGamepad(enabled = true): BrowserGamepad | null {
         }
         let frame = 0;
         const poll = () => {
-            const found = [...navigator.getGamepads()].find((gamepad) => gamepad?.connected) ?? null;
+            const found = firstGamepad();
             const next = found && {
                 id: found.id,
                 standard: found.mapping === 'standard',
+                canVibrate: !!found.vibrationActuator,
                 joy: joyFromGamepad(found),
             };
             setPad((current) => {
