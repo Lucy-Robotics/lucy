@@ -241,9 +241,9 @@ def test_install_uses_the_display_on_a_terminal(monkeypatch, tmp_path):
     assert (tmp_path / ".cache" / "lucy" / "install.log").is_file()
 
 
-def test_lucy_cli_passes_plain_to_install_py(monkeypatch):
+def test_lucy_cli_passes_plain_to_the_install(monkeypatch):
     calls = []
-    monkeypatch.setattr(lucy_cli, "install_py", lambda *a: calls.append(list(a)) or 0)
+    monkeypatch.setattr(lucy_cli, "install_modules", lambda *a: calls.append(list(a)) or 0)
     assert lucy_cli.main(["install", "--plain"]) == 0
     assert lucy_cli.main(["install"]) == 0
     assert calls == [["--plain"], []]

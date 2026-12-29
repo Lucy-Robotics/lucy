@@ -98,7 +98,7 @@ def test_ctrl_c_stops_what_would_come_after_the_command(monkeypatch):
 def clone(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(lucy_cli, "ROOT", tmp_path)
-    monkeypatch.setattr(lucy_cli, "install_py", lambda *a: calls.append(list(a)) or 0)
+    monkeypatch.setattr(lucy_cli, "install_modules", lambda *a: calls.append(list(a)) or 0)
     monkeypatch.setattr(lucy_cli, "restart_running_lucy", lambda: False)
     monkeypatch.setattr(lucy_cli, "in_lucy", lambda *script: 0)
     (tmp_path / "installer").mkdir(parents=True)
@@ -209,7 +209,7 @@ def test_a_change_restarts_a_running_lucy_once_its_install_succeeds(clone, monke
     assert "Restarting the running Lucy to load teleop_hand." in capsys.readouterr().out
     _select(root, ["so_arm101_urdf", "teleop_hand"])
     assert lucy_cli.main(["add", "teleop_hand"]) == 0
-    monkeypatch.setattr(lucy_cli, "install_py", lambda *a: 1)
+    monkeypatch.setattr(lucy_cli, "install_modules", lambda *a: 1)
     assert lucy_cli.main(["remove", "teleop_hand"]) == 1
     assert restarts == [1] and "Restarting" not in capsys.readouterr().out
 
@@ -221,7 +221,7 @@ def test_a_change_reloads_the_running_lucy_once_its_install_succeeds(clone, monk
     monkeypatch.setattr(lucy_cli, "in_lucy", lambda *script: scripts.append(script) or 0)
     assert lucy_cli.main(["add", "teleop_hand"]) == 0
     assert scripts == [("installer/running_lucy.py", "reload")]
-    monkeypatch.setattr(lucy_cli, "install_py", lambda *a: 1)
+    monkeypatch.setattr(lucy_cli, "install_modules", lambda *a: 1)
     assert lucy_cli.main(["add", "teleop_gamepad"]) == 1 and len(scripts) == 1
 
 

@@ -269,7 +269,8 @@ async fn a_module_of_the_user_joins_and_leaves_the_running_robot() {
         .await;
     let motor = pid(&daemon, "demo.motor@arm").await;
 
-    std::fs::remove_dir_all(&folder).unwrap();
+    // Not the folder: Windows keeps the working directory of a running program.
+    std::fs::remove_file(folder.join("module.toml")).unwrap();
     install(&workspace, &["demo", "arm"]);
     daemon.send(Command::Reload).await.unwrap();
     daemon
