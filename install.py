@@ -56,6 +56,7 @@ from macos import linker as macos_linker  # noqa: E402
 from env_file import load_dotenv  # noqa: E402
 from legacy_config import move_legacy_config  # noqa: E402
 import module_selection  # noqa: E402
+import shell_startup  # noqa: E402
 from workspace_overlay import built_in_another_env, drop_foreign_overlay, note_build_env  # noqa: E402
 from lanes import Lanes, io_task, shared_io  # noqa: E402
 from progress import Progress  # noqa: E402
@@ -929,57 +930,11 @@ def install_lucy_command(project_root: Path | str, log: Log = print) -> Optional
         return None
     if sys.platform == "win32" and add_to_user_path(bin_dir):
         return f"{bin_dir} was added to your PATH: open a new terminal to use 'lucy'."
-    rc = None if os.environ.get("LUCY_BIN_DIR") else add_to_shell_path(bin_dir)
+    rc = None if os.environ.get("LUCY_BIN_DIR") else shell_startup.add_line(f'export PATH="{bin_dir}:$PATH"')
     if rc:
         return f"{bin_dir} was added to your PATH in {rc}: open a new terminal to use 'lucy'."
     return (f"{bin_dir} is not on your PATH. Add it to use 'lucy', e.g. in ~/.bashrc or ~/.zshrc:\n"
             f'    export PATH="{bin_dir}:$PATH"')
-
-
-def install_completions(project_root: Path | str, log: Log = print) -> Optional[str]:
-    if sys.platform == "win32":
-        return None
-    scripts = Path(project_root).resolve() / "installer" / "completions"
-    data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
-    zsh_dir = data / "zsh" / "site-functions"
-    for script, target in ((scripts / "lucy.bash", data / "bash-completion" / "completions" / "lucy"),
-                           (scripts / "_lucy", zsh_dir / "_lucy")):
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(script, target)
-        log(f"lucy completion: {target}")
-    if Path(os.environ.get("SHELL", "")).name != "zsh" or not shutil.which("zsh"):
-        return None
-    try:
-        lines = subprocess.run(["zsh", "-ic", "print -rl -- $fpath; (( $+functions[compdef] )) && print compdef"],
-                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                               text=True, timeout=10).stdout.splitlines()
-    except (OSError, subprocess.TimeoutExpired):
-        lines = []
-    if str(zsh_dir) in lines and "compdef" in lines:
-        return None
-    rc = Path(os.environ.get("ZDOTDIR") or "~") / ".zshrc"
-    compinit = "" if "compdef" in lines else "\n    autoload -Uz compinit && compinit"
-    return (f"Tab completion for 'lucy' in zsh: add to {rc}, before compinit or oh-my-zsh if it has them:\n"
-            f"    fpath=({zsh_dir} $fpath){compinit}")
-
-
-def add_to_shell_path(directory: Path) -> Optional[Path]:
-    """Add a folder to PATH in the zsh or Linux bash startup file; returns that file, None for other shells."""
-    shell = Path(os.environ.get("SHELL", "")).name
-    if shell == "zsh":
-        rc = Path(os.environ.get("ZDOTDIR") or Path.home()) / ".zshrc"
-    elif shell == "bash" and sys.platform.startswith("linux"):
-        rc = Path.home() / ".bashrc"
-    else:
-        return None
-    line = f'export PATH="{directory}:$PATH"'
-    try:
-        if not rc.is_file() or line not in rc.read_text(encoding="utf-8", errors="replace"):
-            with rc.open("a", encoding="utf-8") as f:
-                f.write(f"\n# Lucy\n{line}\n")
-    except OSError:
-        return None
-    return rc
 
 
 def add_to_user_path(directory: Path) -> bool:
@@ -1055,7 +1010,9 @@ def flow_tasks(root: Path, mode: InstallMode, developer: bool, skip_build: bool,
 
     def lucy_command(run_command, log):
         avr = avr_toolchain_warning(root) if "arduino_mega" in modules else None
-        return [w for w in [avr, install_lucy_command(root, log), install_completions(root, log)] if w]
+        warnings = [w for w in [avr, install_lucy_command(root, log)] if w]
+        shell_startup.turn_on_completion(log)
+        return warnings
 
     tasks = [
         io_task("disk_check", lambda rc, log: require_disk_space(root, log), io, when=lambda: not rebuild),

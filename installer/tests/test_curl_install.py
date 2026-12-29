@@ -91,6 +91,9 @@ def machine(tmp_path):
 RELEASE = "https://github.com/Lucy-Robotics/lucy/releases/latest/download/lucy-prebuilt.tar.gz"
 
 
+COMPLETION = "pixi run --quiet --locked --manifest-path .lucy/packages/pixi.toml python installer/shell_startup.py"
+
+
 def steps(machine):
     """What an install runs: the packages, the commit they were built from, then the modules."""
     folder = f"{machine.root}/lucy.tmp"
@@ -103,7 +106,7 @@ def steps(machine):
             f"{git}fetch --quiet --depth 1 origin abc123",
             f"{git}reset --quiet --hard FETCH_HEAD",
             "pixi install --locked --manifest-path .lucy/packages/pixi.toml",
-            "lucy install"]
+            "lucy install", COMPLETION]
 
 
 def test_by_default_it_clones_lucy_with_its_packages_without_git_or_python(machine):
@@ -147,7 +150,7 @@ def test_only_linux_is_told_about_the_usb_port_of_a_real_arm(machine, system, ma
     code, out, log = machine.install()
     assert code == 0 and ("lucy allow-usb" in out) == is_told
     # macOS checks each new program at its first start.
-    assert ("warm_up.py" in log[-1]) != is_told
+    assert ("warm_up.py" in log[-2]) != is_told
 
 
 @pytest.mark.parametrize("found", [None, "0.84.9", "0.9.0"])
@@ -167,7 +170,7 @@ def test_run_again_it_updates_lucy_and_keeps_the_files_of_the_user(machine):
     machine.install()
     (machine.root / "lucy" / "mine.txt").touch()
     code, _, log = machine.install()
-    assert code == 0 and log == [*steps(machine), steps(machine)[-2], "lucy update"]
+    assert code == 0 and log == [*steps(machine), steps(machine)[-3], "lucy update", COMPLETION]
     assert (machine.root / "lucy" / "mine.txt").is_file()
 
 

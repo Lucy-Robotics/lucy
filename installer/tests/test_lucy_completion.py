@@ -1,16 +1,19 @@
 import json
 import os
+import select
 import shutil
+import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import install  # noqa: E402
 import lucy_cli  # noqa: E402
+import shell_startup  # noqa: E402
 
 
 @pytest.fixture
@@ -59,54 +62,97 @@ def test_a_broken_config_completes_nothing_and_never_fails(clone, capsys):
     assert candidates(capsys, "remove") == []
 
 
-@pytest.fixture
-def home(tmp_path, monkeypatch):
-    monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("ZDOTDIR", str(tmp_path))
-    monkeypatch.delenv("XDG_DATA_HOME", raising=False)
-    monkeypatch.setattr(install.sys, "platform", "linux")
-    return tmp_path
-
-
 posix = pytest.mark.skipif(sys.platform == "win32", reason="no completion on Windows")
 
 
-@posix
-def test_the_scripts_go_to_the_user_completion_folders_only(home, monkeypatch):
-    monkeypatch.setenv("SHELL", "/bin/bash")
-    assert install.install_completions(ROOT.parent, log=lambda m: None) is None
-    share = home / ".local" / "share"
-    assert sorted(p for p in home.rglob("*") if p.is_file()) == [
-        share / "bash-completion" / "completions" / "lucy", share / "zsh" / "site-functions" / "_lucy"]
-
-
-def test_windows_gets_no_completion(home, monkeypatch):
-    monkeypatch.setattr(install.sys, "platform", "win32")
-    assert install.install_completions(ROOT.parent, log=lambda m: None) is None
-    assert not list(home.iterdir())
-
-
 @pytest.fixture
-def zsh(home, monkeypatch):
-    if shutil.which("zsh"):
-        return
-    fake = home / "bin" / "zsh"
-    fake.parent.mkdir()
-    fake.write_text('#!/bin/sh\ngrep -q compinit "$ZDOTDIR/.zshrc" || exit 0\n'
-                    'echo "$HOME/.local/share/zsh/site-functions"\necho compdef\n')
-    fake.chmod(0o755)
-    monkeypatch.setenv("PATH", f"{fake.parent}{os.pathsep}{os.environ['PATH']}")
+def home(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    for name in ("ZDOTDIR", "XDG_DATA_HOME", "LUCY_BIN_DIR"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(shell_startup.sys, "platform", "linux")
+    return tmp_path
+
+
+def turn_on(monkeypatch, shell):
+    monkeypatch.setenv("SHELL", shell)
+    said = []
+    shell_startup.turn_on_completion(said.append)
+    return said
+
+
+def fake_lucy(folder):
+    folder.mkdir(parents=True, exist_ok=True)
+    lucy = folder / "lucy"
+    lucy.write_text(f'#!/bin/sh\necho "$@" > "{folder}/args"\n[ "$2" = add ] && echo teleop_hand\n')
+    lucy.chmod(0o755)
+
+
+def press_tab(home, shell, typed, wanted):
+    """What the terminal shows after Tab, in a real shell that read its startup file."""
+    import pty  # Not on Windows.
+
+    pid, terminal = pty.fork()
+    if pid == 0:
+        os.chdir(home)
+        os.execvpe(shell, [shell, "-i"], {"HOME": str(home), "TERM": "xterm", "PATH": f"{home}/bin:{os.environ['PATH']}"})
+    shown = b""
+
+    def read_until(text):
+        nonlocal shown
+        end = time.monotonic() + 20
+        while text not in shown and time.monotonic() < end:
+            if select.select([terminal], [], [], 0.2)[0]:
+                shown += os.read(terminal, 4096)
+        return text in shown
+
+    try:
+        assert read_until(b"ready"), shown
+        os.write(terminal, typed.encode() + b"\t")
+        assert read_until(wanted.encode()), shown
+    finally:
+        os.kill(pid, signal.SIGKILL)
+        os.waitpid(pid, 0)
+        os.close(terminal)
 
 
 @posix
-def test_zsh_says_how_to_turn_completion_on_until_it_is_on(home, zsh, monkeypatch):
-    monkeypatch.setenv("SHELL", "/bin/zsh")
-    (home / ".zshrc").write_text("")
-    notice = install.install_completions(ROOT.parent, log=lambda m: None)
-    folder = home / ".local" / "share" / "zsh" / "site-functions"
-    assert f"fpath=({folder} $fpath)" in notice and "compinit" in notice
-    (home / ".zshrc").write_text(f"fpath=({folder} $fpath)\nautoload -Uz compinit && compinit -u\n")
-    assert install.install_completions(ROOT.parent, log=lambda m: None) is None
+@pytest.mark.parametrize("shell, startup_file", [("bash", ".bashrc"), ("zsh", ".zshrc")])
+def test_tab_completes_in_the_next_terminal_with_nothing_to_set_up(home, monkeypatch, shell, startup_file):
+    if not shutil.which(shell):
+        pytest.skip("zsh comes with macOS, not with every Linux")
+    fake_lucy(home / "bin")
+    (home / "my-robot").mkdir()
+    for _ in range(2):
+        turn_on(monkeypatch, f"/bin/{shell}")
+    startup = home / startup_file
+    assert startup.read_text().count("completion.") == 2, "one line, which names the script twice"
+    startup.write_text(startup.read_text() + "PS1='ready> '\n")
+    press_tab(home, shell, "lucy add tel", "teleop_hand")
+    assert (home / "bin" / "args").read_text().strip() == "__complete add"
+    press_tab(home, shell, "lucy add ./my-r", "my-robot")
+
+
+@posix
+def test_a_startup_file_survives_the_removal_of_the_script(home, monkeypatch):
+    turn_on(monkeypatch, "/bin/bash")
+    shutil.rmtree(home / ".local")
+    result = subprocess.run(["sh", "-c", f". {home}/.bashrc"], capture_output=True, text=True)
+    assert (result.returncode, result.stderr) == (0, "")
+
+
+@pytest.mark.parametrize("platform, shell, bin_dir", [("win32", "/usr/bin/bash", ""), ("linux", "/usr/bin/fish", ""),
+                                                      ("linux", "", ""), ("linux", "/bin/zsh", "/opt/bin")])
+def test_other_shells_and_a_chosen_command_folder_are_left_alone(home, monkeypatch, platform, shell, bin_dir):
+    monkeypatch.setattr(shell_startup.sys, "platform", platform)
+    monkeypatch.setenv("LUCY_BIN_DIR", bin_dir)
+    assert turn_on(monkeypatch, shell) == [] and not list(home.iterdir())
+
+
+@posix
+def test_an_install_goes_on_when_the_startup_file_cannot_be_written(home, monkeypatch):
+    (home / ".zshrc").mkdir()
+    assert turn_on(monkeypatch, "/bin/zsh") == [f"No Tab completion for lucy: cannot write {home}/.zshrc"]
 
 
 @posix

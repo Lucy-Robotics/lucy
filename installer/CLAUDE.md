@@ -20,7 +20,7 @@ python3 install.py --skip-build
 - `install.py` (repo root), `installer.py`, `lucy_cli.py`: install entry points
 - `host`: host toolchain checks (AVR, disk space, EGL driver, interpreter, system ROS)
 - `macos`, `android`: platform-only helpers
-- `completions`: bash and zsh Tab completion of `lucy`, copied to the user completion folders by `install.py`
+- `completions`: bash and zsh Tab completion of `lucy`, turned on by `shell_startup.py`, which `install.py` and `install.sh` share
 - `modules.json`, `default_modules.json`: module catalog and its defaults
 - `gen_modules.py`: generates `modules.json` and the pixi features and environments from the `module.toml` files
 - `module_manifest.py`: what a `module.toml` may hold
