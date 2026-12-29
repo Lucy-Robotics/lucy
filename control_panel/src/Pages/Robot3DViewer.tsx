@@ -25,6 +25,7 @@ import { useTeleopGhostVisible } from '../hooks/useTeleopGhostVisible';
 import { useGhostOpacity } from '../hooks/useGhostOpacity';
 import { GhostOpacitySlider } from '../Components/GhostOpacitySlider';
 import { useTargetPose } from '../hooks/useTargetPose';
+import { useIsJointMoving } from '../hooks/useJointMove';
 import { ViewCube } from '../Components/ViewCube';
 import { ViewSettingsButton } from '../Components/ViewSettingsButton';
 import { CameraViewTween, type ViewRequest } from '../Components/CameraViewTween';
@@ -605,7 +606,8 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     const jointAngles = useHeld(useThrottledJointAngles(isConnected), isHeld);
     const themeColors = useThemeColors3D();
     const motorOverheat = useHeld(useContext(MotorOverheatContext), isHeld);
-    const ghost = useGhostRobot(loading ? null : robot, themeColors.ghost);
+    const isAiming = useIsJointMoving();
+    const ghost = useGhostRobot(loading ? null : robot, isAiming ? themeColors.ghost : themeColors.accent);
     const ghostOpacity = useGhostOpacity();
     const targetPose = useHeld(useTargetPose(isConnected), isHeld);
     const isGhostVisible = useGhostVisible();
