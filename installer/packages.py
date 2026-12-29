@@ -107,12 +107,11 @@ def is_current() -> bool:
 def install(features: list[str]) -> bool:
     """On a failure, such as no internet, Lucy stays as it was."""
     declared = tomllib.loads(MANIFEST.read_text(encoding="utf-8"))["environments"]["default"].get("features", [])
+    if features == declared:
+        return True  # Already installed by the `pixi run` that started this script.
     before = {path: path.read_bytes() for path in (MANIFEST, FOLDER / "pixi.lock")}
     names = [word for feature in features for word in ("--feature", feature)]
-    commands = [["install"]]
-    if features != declared:
-        commands.insert(0, ["workspace", "environment", "add", "default", *names, "--solve-group", "lucy", "--force"])
-    for command in commands:
+    for command in (["workspace", "environment", "add", "default", *names, "--solve-group", "lucy", "--force"], ["install"]):
         if subprocess.run(["pixi", *command, "--manifest-path", str(MANIFEST)]).returncode:
             for path, content in before.items():
                 path.write_bytes(content)
