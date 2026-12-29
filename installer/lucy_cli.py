@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Lucy's commands:
+"""
+Lucy's commands:
 
     lucy                    start Lucy: the control panel and the TUI (--no-open: without the browser)
     lucy stop               stop Lucy and its robot
