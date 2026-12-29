@@ -2156,15 +2156,9 @@ h6 {
     --fill: var(--color-surface-2);
     display: flex;
     gap: 10px;
-    transform: translateY(-24px);
     padding: 2px 8px;
     color: var(--color-text-primary);
     font: 12px var(--font-mono);
     white-space: nowrap;
-}
-
-@media (pointer: coarse) {
-    .board-port-tag {
-        pointer-events: auto;
-    }
+    pointer-events: auto;
 }

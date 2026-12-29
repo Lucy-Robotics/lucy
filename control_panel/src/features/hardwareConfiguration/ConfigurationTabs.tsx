@@ -13,7 +13,6 @@ import { HardwareConfigHandler } from '../../Services/ros/handlers/HardwareConfi
 import { RosService } from '../../Services/ros/ros.service.ts';
 import { useActiveHardwareRos } from '../../contexts/ActiveHardwareRosContext.tsx';
 import { useRobotInstancesContext } from '../../contexts/RobotInstancesContext.tsx';
-import { robotTemplateOf } from '../../Services/lucyd/instances.ts';
 import { moduleNames, robotLabel } from '../../Utils/robotPackages.ts';
 import { calibrationTeaser } from './calibration/calibrationTeaser.ts';
 import { CalibrationTeaserPage } from './calibration/CalibrationTeaserPage.tsx';
@@ -40,34 +39,25 @@ function useRobotPackage(): string {
     return robotPackage;
 }
 
-/** lucyd runs the robot without `hardware.robot@`, which every real robot needs. */
-function useIsSimulated(): boolean {
-    const { modules, selected } = useRobotInstancesContext();
-    if (!selected || !robotTemplateOf(modules, selected)) return false;
-    const real = modules.flatMap(({ units }) => units).find(({ name }) => name === `hardware.robot@${selected}`);
-    return !real || (real.state === 'inactive' && !real.job);
-}
-
 /** The Calibrate tab leads: the wizard on real hardware, the teaser page otherwise. */
 const ConfigurationTabs = () => {
     const robotPackage = useRobotPackage();
     const session = useCalibrationSession(robotPackage);
     const [tab, setTab] = useState('calibrate');
-    const isSimulated = useIsSimulated();
     const [askedToCalibrate, setAskedToCalibrate] = useState(Boolean(useLocation().state?.calibrate));
     const headerHeight = useContext(HeaderHeightContext);
     const screenPadding = getScreenPadding(Grid.useBreakpoint());
-    const { mockHardware } = useActiveHardwareRos();
+    const { simulated } = useActiveHardwareRos();
     const { modules } = useRobotInstancesContext();
 
     if (session.supported === null) {
-        const teaser = askedToCalibrate && isSimulated && calibrationTeaser(robotLabel(robotPackage, moduleNames(modules)), true, true);
+        const teaser = askedToCalibrate && simulated && calibrationTeaser(robotLabel(robotPackage, moduleNames(modules)), true, true);
         return teaser
             ? <CalibrationTeaserPage teaser={teaser} onManualConfiguration={() => setAskedToCalibrate(false)} />
             : <ConfigurationPage />;
     }
 
-    const withoutRealHardware = mockHardware || isSimulatedArm(session.status);
+    const withoutRealHardware = simulated || isSimulatedArm(session.status);
     const teaser = calibrationTeaser(robotLabel(robotPackage, moduleNames(modules)), session.supported, withoutRealHardware);
     const wizard = <CalibrationWizard session={session} />;
 
