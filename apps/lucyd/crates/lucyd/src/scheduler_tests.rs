@@ -434,6 +434,8 @@ fn restarting_the_hardware_stack_restarts_the_bridges_after_the_urdf() {
             sim.scheduler.restart(&unit);
         }
         sim.settle();
+        sim.send("hardware.usb_access@arm", Event::Exited(Exit::Code(0)));
+        sim.settle();
         assert_eq!(*sim.state("hardware.urdf@arm"), State::Activating);
         for bridge in &bridges {
             assert!(sim.stopped.contains(bridge), "{bridge} kept running");
