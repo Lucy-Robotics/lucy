@@ -21,5 +21,5 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["vite.config.ts", "playwright.a11y.config.ts", "test/a11y", "test/fixtures/backendReplies.ts"]
+  "include": ["vite.config.ts", "panelHost.ts", "playwright.a11y.config.ts", "test/a11y", "test/fixtures/backendReplies.ts"]
 }

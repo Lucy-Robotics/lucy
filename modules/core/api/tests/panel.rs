@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
+use axum::routing::any;
 use tower::ServiceExt;
 
 const INDEX: &str = "<div id=root></div>";
@@ -18,7 +19,8 @@ fn built_panel(test: &str) -> PathBuf {
 
 async fn get(test: &str, path: &str) -> (StatusCode, String) {
     let panel = built_panel(test);
-    let app: Router = lucy_api::panel::router(&panel, panel.join("run"));
+    let own_api = Router::new().route("/health", any(async || "ok"));
+    let app = lucy_api::panel::router(&panel, panel.join("run"), own_api);
     let request = Request::get(path).body(Body::empty()).unwrap();
     let response = app.oneshot(request).await.unwrap();
     let status = response.status();
@@ -40,6 +42,12 @@ async fn a_panel_page_is_the_index_so_the_browser_routes_it() {
 }
 
 #[tokio::test]
+async fn the_api_answers_under_the_path_the_panel_dials() {
+    let reply = get("api", "/api/health").await;
+    assert_eq!(reply, (StatusCode::OK, "ok".into()));
+}
+
+#[tokio::test]
 async fn the_api_of_a_robot_is_unavailable_without_a_robot() {
     let reply = get("unknown", "/api/robot/joints").await;
     assert_eq!(
@@ -55,7 +63,7 @@ async fn the_api_of_a_robot_is_unavailable_without_a_robot() {
 async fn an_updated_panel_replaces_the_one_the_browser_kept() {
     let panel = built_panel("update");
     let request = Request::get("/").body(Body::empty()).unwrap();
-    let response = lucy_api::panel::router(&panel, panel.join("run"))
+    let response = lucy_api::panel::router(&panel, panel.join("run"), Router::new())
         .oneshot(request)
         .await
         .unwrap();
@@ -78,7 +86,7 @@ async fn a_panel_file_is_compressed_for_a_browser_that_accepts_it() {
         .header("accept-encoding", "gzip")
         .body(Body::empty())
         .unwrap();
-    let response = lucy_api::panel::router(&panel, panel.join("run"))
+    let response = lucy_api::panel::router(&panel, panel.join("run"), Router::new())
         .oneshot(request)
         .await
         .unwrap();

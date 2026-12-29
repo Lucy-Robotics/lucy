@@ -35,6 +35,7 @@ import {
     REDO_GETTING_STARTED_EVENT,
 } from './GettingStartedModal';
 import { MovableModal } from './MovableModal';
+import { PanelHostSetting } from './PanelHostSetting';
 import { PipelineDiagnostics } from './PipelineDiagnostics';
 import { refreshAllPipelines } from '../Services/pipelineProbes';
 import { usePaginatedCategories } from '../contexts/PaginatedCategoriesContext';
@@ -225,6 +226,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         placeholder={originRosUrl}
                     />
                 </Form.Item>
+
+                <PanelHostSetting />
 
                 <Form.Item
                     tooltip={{
