@@ -33,11 +33,24 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 
 
 @pytest.fixture
-def rclpy_init_shutdown():
-    """Fixture to initialize and shutdown rclpy for each test."""
-    rclpy.init()
-    yield
-    rclpy.shutdown()
+def expect_destroyed():
+    """Check, once rclpy is shut down, the nodes a test adds to this list."""
+    nodes = []
+    yield nodes
+    assert nodes
+    assert [list(node.publishers) for node in nodes] == [[] for _ in nodes]
+
+
+@patch("subprocess.run")
+def test_a_node_is_destroyed_with_its_test(
+    mock_subprocess, expect_destroyed, rclpy_init_shutdown
+):
+    from camera_publisher import CameraPublisher
+
+    mock_subprocess.return_value.stdout = ""
+    node = CameraPublisher()
+    assert list(node.publishers)
+    expect_destroyed.append(node)
 
 
 class TestCameraPublisher:
