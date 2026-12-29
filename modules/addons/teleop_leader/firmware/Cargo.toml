@@ -1,0 +1,14 @@
+[[bin]]
+name = "leader-firmware"
+path = "src/main.rs"
+
+[package]
+name = "leader-firmware"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+firmware-core = { path = "../../../backends/hardware/common/core" }
+feetech = { path = "../../../backends/hardware/drivers/feetech" }
+host = { path = "../../../backends/hardware/common/host" }
+serial = { path = "../../../backends/hardware/drivers/serial" }

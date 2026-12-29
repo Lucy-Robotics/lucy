@@ -1,4 +1,5 @@
 summary = "The arm follows a SO-101 leader arm, as in LeRobot."
+requires = ["feetech", "serial"]
 
 [[api.topic]]
 name = "/lucy/teleop_leader/status"
@@ -13,6 +14,11 @@ access = "subscribe"
 [[api.service]]
 name = "/lucy/teleop_leader/enable"
 type = "std_srvs/srv/SetBool"
+
+[[api.delegate]]
+name = "teleop_leader"
+targets = "/lucy/teleop_leader/targets"
+follow = "/lucy/teleop_leader/follow"
 
 [units."leader@"]
 type = "service"

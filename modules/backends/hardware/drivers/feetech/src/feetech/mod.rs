@@ -4,6 +4,7 @@ mod homing;
 mod protection;
 mod protocol;
 mod read;
+mod so101;
 mod write;
 
 pub use driver::{FeetechBusConfig, FeetechBusDriver, FeetechBusError, FeetechServoConfig};
