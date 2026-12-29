@@ -130,7 +130,10 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
     public string RunningPanelUrl => Launcher.IsPanelRunning ? Launcher.PanelUrl : "";
 
     public ObservableCollection<string> Branches { get; } = new();
-    public bool CanChangeBranch => Directory.Exists(Path.Combine(Workspace.Root, ".git"));
+    public bool CanChangeBranch => !Workspace.UsesPackages && Directory.Exists(Path.Combine(Workspace.Root, ".git"));
+    public string BranchToolTip => Workspace.UsesPackages
+        ? "For another branch, install Lucy in another folder"
+        : "Workspace branch: changing it stops Lucy, switches the branch, then runs Update. Lucy.exe follows the stable releases on master, the dev builds on any other branch";
     private string? _branch;
     public string? SelectedBranch
     {
@@ -210,7 +213,31 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
         return true;
     }
 
-    /// <summary>Lucy.py "Update": put back the tracked pixi.toml, git pull --ff-only (when it is a clone), then install.py.</summary>
+    /// <summary>
+    /// What installs or builds: a script run with the packages, or install.py with the Python of the computer.
+    /// install.py would remove the packages and compile everything. Null once the user knows what is missing.
+    /// </summary>
+    private async Task<TaskStep?> InstallerStepAsync(string[] withPackages, string[] compiled, IDictionary<string, string>? extra = null)
+    {
+        var env = new Dictionary<string, string>(extra ?? new Dictionary<string, string>())
+        {
+            ["LUCY_PIXI_AUTO_UPGRADE"] = "1",
+            ["LUCY_MSVC_AUTO_INSTALL"] = "1",
+            ["GIT_TERMINAL_PROMPT"] = "0",
+        };
+        if (Workspace.UsesPackages)
+        {
+            if (Tooling.PixiPath() is { } pixi) return new TaskStep(pixi, Workspace.PythonOfPackages(withPackages), env);
+            Dialogs.Error("pixi not found", "Run the installer again (Lucy.exe --install).");
+            return null;
+        }
+        var python = await Tooling.FindPythonAsync();
+        if (python.Found) return new TaskStep(python.Path!, compiled.Prepend(Workspace.InstallScript).ToArray(), env);
+        Dialogs.Error("Python not found", "Python 3 is needed to run install.py. Reinstall it, or run the installer again (Lucy.exe --install).");
+        return null;
+    }
+
+    /// <summary>With packages, `lucy update`. Else Lucy.py "Update": put back the tracked pixi.toml, git pull --ff-only (when it is a clone), then install.py.</summary>
     private async Task<bool> UpdateAsync(string? switchTo)
     {
         if (!await EnsureStoppedForTask(switchTo == null ? "Update" : "Changing the branch")) return false;
@@ -225,36 +252,26 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
 
     private async Task<bool> PullAndInstallAsync(string? switchTo)
     {
-        var python = await Tooling.FindPythonAsync();
-        if (!python.Found)
-        {
-            Dialogs.Error("Python not found", "Python 3 is needed to run install.py. Reinstall it, or run the installer again (Lucy.exe --install).");
-            return false;
-        }
         var gitEnv = new Dictionary<string, string>();
-        if (Workspace.DevMode)
+        if (Workspace.DevMode && !Workspace.UsesPackages)
         {
             var log = new List<string>();
             var env = await GitAccessPrompt.EnsureAsync(Workspace, log.Add);
             if (env == null) return false;
             gitEnv = env;
         }
+        if (await InstallerStepAsync(new[] { "installer/lucy_cli.py", "update" }, Array.Empty<string>(), gitEnv) is not { } install) return false;
         var steps = new List<TaskStep>();
         var git = ShellEnv.Which("git");
         if (git != null && CanChangeBranch)
         {
             var restore = Path.Combine(Workspace.Root, "installer", "local_environment.py");
-            if (File.Exists(restore)) steps.Add(new TaskStep(python.Path!, new[] { restore, "restore" }));
+            if (File.Exists(restore)) steps.Add(new TaskStep(install.File, new[] { restore, "restore" }));
             if (switchTo != null)
                 steps.AddRange(GitBranches.SwitchArgs(Workspace.Root, switchTo).Select(args => new TaskStep(git, args)));
             steps.Add(new TaskStep(git, new[] { "-C", Workspace.Root, "pull", "--ff-only" }));
         }
-        steps.Add(new TaskStep(python.Path!, new[] { Workspace.InstallScript }, new Dictionary<string, string>(gitEnv)
-        {
-            ["LUCY_PIXI_AUTO_UPGRADE"] = "1",
-            ["LUCY_MSVC_AUTO_INSTALL"] = "1",
-            ["GIT_TERMINAL_PROMPT"] = "0",
-        }));
+        steps.Add(install);
         var ok = await Tasks.RunAsync("update", "Update", steps);
         ShowMessage(ok ? "Update complete." : "Update failed — see the Update tab.", !ok);
         if (!ok) return false;
@@ -303,7 +320,9 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
     private async Task ChangeProfileAsync(string previous, string next)
     {
         var ok = Dialogs.Confirm("Change profile", $"Install the {next} profile?", "Install", "Cancel",
-                     detail: "install.py adds or removes modules to match it, then rebuilds. This can take a while.")
+                     detail: Workspace.UsesPackages
+                         ? "Modules are added or removed to match it."
+                         : "install.py adds or removes modules to match it, then rebuilds. This can take a while.")
                  && await EnsureStoppedForTask("Changing the profile");
         if (ok)
         {
@@ -321,26 +340,14 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
 
     private async Task<bool> RunInstallWithProfileAsync(string profile)
     {
-        var python = await Tooling.FindPythonAsync();
-        if (!python.Found)
-        {
-            Dialogs.Error("Python not found", "Python 3 is needed to run install.py. Reinstall it, or run the installer again (Lucy.exe --install).");
-            return false;
-        }
-        var ok = await Tasks.RunAsync("profile", "Profile", new[]
-        {
-            new TaskStep(python.Path!, new[] { Workspace.InstallScript, "--profile", profile }, new Dictionary<string, string>
-            {
-                ["LUCY_PIXI_AUTO_UPGRADE"] = "1",
-                ["LUCY_MSVC_AUTO_INSTALL"] = "1",
-                ["GIT_TERMINAL_PROMPT"] = "0",
-            }),
-        });
+        var step = await InstallerStepAsync(new[] { "installer/packages.py", "build", "--profile", profile }, new[] { "--profile", profile });
+        if (step == null) return false;
+        var ok = await Tasks.RunAsync("profile", "Profile", new[] { step });
         ShowMessage(ok ? $"Profile {profile} installed." : "Profile change failed, see the Profile tab.", !ok);
         return ok;
     }
 
-    /// <summary>Lucy.py "Rebuild": install.py build-only, which builds the installed modules.</summary>
+    /// <summary>`lucy build`: what changed over the packages, or every installed module with install.py build-only.</summary>
     private async Task RebuildAsync()
     {
         if (!await EnsureStoppedForTask("Rebuild")) return;
@@ -350,19 +357,9 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
 
     private async Task BuildAsync()
     {
-        var python = await Tooling.FindPythonAsync();
-        if (!python.Found)
-        {
-            Dialogs.Error("Python not found", "Python 3 is needed to run install.py. Reinstall it, or run the installer again (Lucy.exe --install).");
-            return;
-        }
-        var ok = await Tasks.RunAsync("rebuild", "Rebuild", new[]
-        {
-            new TaskStep(python.Path!, new[] { Workspace.InstallScript, "build-only" }, new Dictionary<string, string>
-            {
-                ["LUCY_PIXI_AUTO_UPGRADE"] = "1",
-            }),
-        });
+        var step = await InstallerStepAsync(new[] { "installer/lucy_cli.py", "build" }, new[] { "build-only" });
+        if (step == null) return;
+        var ok = await Tasks.RunAsync("rebuild", "Rebuild", new[] { step });
         ShowMessage(ok ? "Rebuild complete." : "Rebuild failed — see the Rebuild tab.", !ok);
     }
 

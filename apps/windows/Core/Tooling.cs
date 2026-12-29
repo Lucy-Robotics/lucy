@@ -10,7 +10,7 @@ public sealed record ToolStatus(string Name, bool Found, string? Path, string? V
 /// <summary>Detect and install the host prerequisites: Git, Python 3, pixi, MSVC Build Tools.</summary>
 public static class Tooling
 {
-    public static readonly Version MinPixi = new(0, 78, 0);
+    public static readonly Version MinPixi = new(0, 85, 0);
     public static readonly Version MinPython = new(3, 9);
     public const string MsvcComponent = "Microsoft.VisualStudio.Component.VC.Tools.x86.x64";
 

@@ -52,7 +52,9 @@ public sealed class LucydDaemon
         var spec = new ProcessSpec
         {
             FileName = pixi,
-            Arguments = new[] { "run", "-e", _ws.PixiEnvironment, "lucyd" },
+            Arguments = _ws.UsesPackages
+                ? _ws.PythonOfPackages("installer/lucy_start.py", "--lucyd")
+                : _ws.PixiArguments("run").Append("lucyd").ToArray(),
             WorkingDirectory = _ws.Root,
             Environment = env,
         };

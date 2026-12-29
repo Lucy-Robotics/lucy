@@ -119,7 +119,7 @@ public sealed class LucydLauncher : ObservableObject
         if (!Sessions.Contains(_daemon.Output)) Sessions.Insert(0, _daemon.Output);
         var env = Ws.CreateEnvironment();
         _panel = PanelAddress.Configured(Ws).OnFreePort();
-        env["VITE_PORT"] = _panel.Port.ToString();
+        env["VITE_PORT"] = env["PORT_CONTROL_PANEL"] = _panel.Port.ToString(); // Vite, or the panel of the packages
         OnPropertyChanged(nameof(PanelUrl));
         return await _daemon.StartAsync(env, ct);
     }

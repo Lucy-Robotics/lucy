@@ -3,6 +3,7 @@
     lucy_start.py
     lucy_start.py --panel    lucyd and the panel, then gives the terminal back
     lucy_start.py --tui      lucyd and the TUI, without the panel
+    lucy_start.py --lucyd    lucyd only, in this process: Lucy.exe picks its ports, shows its log and stops it
 """
 
 from __future__ import annotations
@@ -81,10 +82,20 @@ def build_clone() -> bool:
                            str(place.ROOT / "apps/lucyd/Cargo.toml")]).returncode == 0
 
 
-def start_lucyd() -> bool:
+def place_vc_runtime() -> None:
     if os.name == "nt":
         # Windows would load an older Visual C++ runtime of the system before the one of Lucy.
         subprocess.run([sys.executable, str(place.ROOT / "launcher/scripts/windows_vc_runtime.py")])
+
+
+def run_lucyd() -> int:
+    user_modules.load()
+    place_vc_runtime()
+    return subprocess.run([*place.program("lucyd"), "run"], cwd=place.ROOT).returncode
+
+
+def start_lucyd() -> bool:
+    place_vc_runtime()
     LOG.parent.mkdir(exist_ok=True)
     with LOG.open("w") as log:
         # On Windows, closing this terminal would stop it.
@@ -158,6 +169,8 @@ def open_tui(port: int, panel_was_open: bool) -> int:
 
 
 def main(*options: str) -> int:
+    if "--lucyd" in options:
+        return run_lucyd()
     has_terminal = sys.stdin.isatty() and sys.stdout.isatty()
     panel_was_open = running_lucy.answers() and panel_answers(panel_port())
     port = start(with_panel="--tui" not in options, has_tui=has_terminal and "--panel" not in options)

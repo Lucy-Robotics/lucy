@@ -1,6 +1,6 @@
 # apps/windows
 
-`Lucy.exe`, the Windows installer and launcher for Lucy: C#, .NET 8 and WPF. It clones this repo, runs `install.py`, then drives the stack through lucyd. Windows runs the emulator and hardware backends, not Gazebo.
+`Lucy.exe`, the Windows installer and launcher for Lucy: C#, .NET 8 and WPF. It installs Lucy already built (`Core/PrebuiltLucy.cs`), or clones this repo and runs `install.py`, then drives the stack through lucyd. Windows runs the emulator and hardware backends, not Gazebo.
 
 ## Commands
 
@@ -13,7 +13,7 @@ dotnet publish Lucy_windows.csproj --configuration Release --output publish
 
 After publish, CI checks that the product version of `publish/Lucy.exe` starts with the content of `version.txt` at the repo root, without a leading `v`.
 
-The installer end-to-end test runs only in `.github/workflows/e2e.yml`, job `windows-installer`. It runs the tests filtered on `InstallerEndToEnd` and installs Lucy from scratch into `D:\Lucy`, set by `LUCY_INSTALL_E2E`. Without that variable the test returns at once.
+The installer end-to-end test runs in `.github/workflows/e2e.yml`, job `windows-installer`, which compiles Lucy, and in `prebuilt.yml`, job `windows`, which installs its packages (`LUCY_RELEASE`). It runs the tests filtered on `InstallerEndToEnd` and installs Lucy from scratch into `D:\Lucy`, set by `LUCY_INSTALL_E2E`. Without that variable the test returns at once.
 
 ## Layout
 

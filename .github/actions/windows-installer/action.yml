@@ -1,0 +1,54 @@
+name: Install Lucy with Lucy.exe
+description: Installs Lucy from scratch into LUCY_INSTALL_E2E, starts the simulated arm and moves it from the control panel. With LUCY_RELEASE, from the packages of that folder.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 8.0.x
+    - if: ${{ !contains(fromJSON('["schedule","workflow_dispatch"]'), github.event_name) }}
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: ~/.nuget/packages
+        key: nuget-${{ runner.os }}-${{ hashFiles('apps/windows/**/*.csproj') }}
+        restore-keys: nuget-${{ runner.os }}-
+
+    - name: Build the tests (and Lucy.exe, versioned from version.txt)
+      shell: pwsh
+      working-directory: apps/windows
+      run: dotnet build Lucy_windows.Tests/Lucy_windows.Tests.csproj --configuration Release
+
+    - name: Install the E2E browser
+      shell: pwsh
+      working-directory: apps/windows
+      run: |
+        for ($i = 1; $i -le 3; $i++) {
+          pwsh Lucy_windows.Tests/bin/Release/net8.0-windows/win-x64/playwright.ps1 install chromium
+          if ($LASTEXITCODE -eq 0) { exit 0 }
+          Start-Sleep 30
+        }
+        exit 1
+
+    - name: Install from scratch, start core and the control panel, move the robot from the panel
+      shell: pwsh
+      working-directory: apps/windows
+      run: >
+        dotnet test Lucy_windows.Tests/Lucy_windows.Tests.csproj --configuration Release --no-build
+        --filter InstallerEndToEnd --logger "console;verbosity=detailed"
+
+    - name: Collect the installer logs
+      if: always()
+      shell: pwsh
+      run: |
+        New-Item -ItemType Directory -Force $env:LUCY_INSTALL_E2E_SHOTS | Out-Null
+        if (Test-Path "$env:LOCALAPPDATA\Lucy\logs") { Copy-Item -Recurse "$env:LOCALAPPDATA\Lucy\logs" "$env:LUCY_INSTALL_E2E_SHOTS\lucy-logs" }
+        if (Test-Path "$env:USERPROFILE\.ros\log") { Copy-Item -Recurse "$env:USERPROFILE\.ros\log" "$env:LUCY_INSTALL_E2E_SHOTS\ros-logs" }
+
+    - name: Upload the screenshots and logs
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: installer-e2e-${{ github.job }}-${{ github.run_attempt }}
+        path: ${{ env.LUCY_INSTALL_E2E_SHOTS }}
+        if-no-files-found: ignore

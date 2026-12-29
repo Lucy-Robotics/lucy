@@ -59,10 +59,8 @@
 
                 <TextBlock Style="{StaticResource SectionLabel}"><Run Text="// " Foreground="{StaticResource HighlightBrush}" />WHAT GETS INSTALLED</TextBlock>
                 <TextBlock Style="{StaticResource MutedText}" FontSize="12" LineHeight="20">
-                    <Run Text="&gt; " Foreground="{StaticResource HighlightBrush}" />Git, Python 3 and pixi, if missing<LineBreak />
-                    <Run Text="&gt; " Foreground="{StaticResource HighlightBrush}" />MSVC Build Tools (C++ compiler), if missing<LineBreak />
-                    <Run Text="&gt; " Foreground="{StaticResource HighlightBrush}" />The lucy repository (git clone)<LineBreak />
-                    <Run Text="&gt; " Foreground="{StaticResource HighlightBrush}" />ROS 2 Jazzy (RoboStack) in a pixi environment<LineBreak />
+                    <Run Text="&gt; " Foreground="{StaticResource HighlightBrush}" />Lucy and ROS 2 Jazzy, already built<LineBreak />
+                    <Run Text="&gt; " Foreground="{StaticResource HighlightBrush}" />pixi, if missing<LineBreak />
                     <Run Text="&gt; " Foreground="{StaticResource HighlightBrush}" />A Start Menu entry, then this window becomes the launcher
                 </TextBlock>
                 <Button Style="{StaticResource LinkButton}" Content="lucy-robotics.com/download" Command="{Binding OpenWebsiteCommand}"
@@ -96,7 +94,7 @@
                     <CheckBox IsChecked="{Binding DeveloperMode}" Margin="0,22,0,0">
                         <StackPanel>
                             <TextBlock Text="Developer mode" />
-                            <TextBlock Text="SSH remote for the repository, manual launch (DEV=true in .env)" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock Text="Compiles Lucy, SSH remote, manual launch" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
                         </StackPanel>
                     </CheckBox>
 

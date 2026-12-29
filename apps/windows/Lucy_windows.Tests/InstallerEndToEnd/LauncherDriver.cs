@@ -14,7 +14,7 @@ internal static class LauncherDriver
         install.OpenLauncherCommand.Execute(null);
         var launcher = (LauncherViewModel)shell.Page!;
         ctx.WaitUntil(() => launcher.Loaded || launcher.HasLoadError, LucydBuildTimeout, "lucyd to start");
-        Assert.False(launcher.HasLoadError, launcher.LoadError);
+        Assert.False(launcher.HasLoadError, $"{launcher.LoadError}\n{string.Join("\n", launcher.Sessions.Select(s => s.Log.AllText()))}");
         return launcher;
     }
 

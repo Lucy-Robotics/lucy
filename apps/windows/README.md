@@ -4,18 +4,22 @@
 
 ## Usage
 
-Download `LucyRobotics.Lucy-stable-Setup.exe` from the releases page and run it. It installs Lucy.exe, adds a Start Menu shortcut and an entry in *Apps & features*, then starts Lucy. No admin account is needed. Only the MSVC Build Tools installation (through winget) asks for elevation.
+Download `LucyRobotics.Lucy-stable-Setup.exe` from the releases page and run it. It installs Lucy.exe, adds a Start Menu shortcut and an entry in *Apps & features*, then starts Lucy. No admin account is needed.
 
 The `lucy-exe-dev` pre-release holds `LucyRobotics.Lucy-dev-Setup.exe`, rebuilt on every change to `apps/windows` on dev.
 
 ### First run: installer
-1. Choose the workspace folder. The default is `C:\Lucy`. `install.py` rejects paths with spaces, and folders under Program Files need admin rights, so the folder must avoid both.
-2. Lucy checks for, and installs if missing:
+1. Choose the workspace folder. The default is `C:\Lucy`. Paths with spaces and folders under Program Files are refused.
+2. Lucy installs **pixi ≥ 0.85** if it is missing (official `install.ps1`).
+3. It downloads the last release, already built: the packages in `.lucy/packages`, and a light clone of the sources. It adds the `lucy` command.
+
+**Developer mode**, or another branch under *Advanced*, compiles Lucy instead (about 15 GB):
+1. Lucy checks for, and installs if missing:
    - **Git**, installed for the current user. Lucy uses `winget Git.Git --scope user`; without winget, or if that fails, it downloads the official portable MinGit from the git-for-windows release (SHA-256 checked) into `%LOCALAPPDATA%\Programs\MinGit` and adds it to the user PATH.
    - **Python 3.9+** (`winget Python.Python.3.12`, user scope; the Microsoft Store alias is ignored)
    - **pixi ≥ 0.85** (official `install.ps1`)
-   - **MSVC Build Tools** (VS 2022 BuildTools, C++ workload)
-3. It clones `https://github.com/Lucy-Robotics/lucy` and runs `install.py`, streaming the output. `install.py` creates the pixi environment (ROS 2 Jazzy), builds with colcon and builds the control panel.
+   - **MSVC Build Tools** (VS 2022 BuildTools, C++ workload). Only this one asks for elevation.
+2. It clones `https://github.com/Lucy-Robotics/lucy` and runs `install.py`, streaming the output. `install.py` creates the pixi environment (ROS 2 Jazzy), builds with colcon and builds the control panel.
 
 If an install is interrupted, the next start offers to **resume** it. Cancelling stops every process the installer started.
 
@@ -28,8 +32,8 @@ Lucy.exe starts [lucyd](../../docs/architecture/lucyd.md), sends it the commands
 To use it:
 - Click a robot, a backend or a tool to start it, and click it again to stop it. Choosing another robot stops the first one, then starts the new one.
 - Each unit gets a log tab. Lucy CLI and Console open in their own window, connected to the running robot.
-- **Update** runs `git pull --ff-only` on the clone, then `install.py update`, then downloads the new Lucy.exe when there is one and offers to restart Lucy on it. A line under the workspace path says when a new Lucy.exe is out. **Rebuild** runs `pixi run build` and then `pixi run panel-install`.
-- **Branch** switches the workspace to another branch of the repository, then runs Update. Lucy.exe follows the stable releases on `master` and the `lucy-exe-dev` builds on any other branch.
+- **Update** runs `lucy update`. In a compiled workspace, it runs `git pull --ff-only`, then `install.py`. It then downloads the new Lucy.exe when there is one and offers to restart Lucy on it. A line under the workspace path says when a new Lucy.exe is out. **Rebuild** runs `lucy build`, which compiles what you changed.
+- **Branch**, in a compiled workspace, switches it to another branch of the repository, then runs Update. Lucy.exe follows the stable releases on `master` and the `lucy-exe-dev` builds on any other branch.
 - Without a developer install (`DEV` unset), the control panel and the last emulated robot start automatically.
 
 ### Closing
