@@ -91,6 +91,11 @@ def test_without_internet_lucy_stays_as_it_was(lucy):
     assert (lucy.packages / "pixi.toml").read_text() == WORKSPACE and lucy.installed()["modules"] == ["core", "random"]
 
 
+def test_what_is_already_installed_is_not_downloaded_again(lucy):
+    (lucy.packages / "offline").touch()
+    assert lucy("install").returncode == 0
+
+
 @pytest.fixture
 def release(lucy):
     return lucy.publish()
