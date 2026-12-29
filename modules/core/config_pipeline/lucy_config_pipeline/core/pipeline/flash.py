@@ -50,11 +50,11 @@ def run_flash_phase(
     paths = resolve_firmware_paths(data, workspace_src, artifact_dir)
     plan = board_build_plan(data, selected_boards)
     boards_map = data.get("boards", {})
-    needs_uf2 = any(not is_mega_board(boards_map.get(b, {})) for b, _ in plan)
+    with_serial = boards_with_serial(data, selected_boards)
+    needs_uf2 = any(not is_mega_board(boards_map[b]) for b in with_serial)
     if needs_uf2 and not paths.build_dir.is_dir():
         raise FileNotFoundError(paths.build_dir)
     total = max(len(plan), 1)
-    with_serial = boards_with_serial(data, selected_boards)
 
     for step_i, (board, target) in enumerate(plan):
 

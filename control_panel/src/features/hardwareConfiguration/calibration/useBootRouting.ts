@@ -9,8 +9,8 @@ import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '../../../Constants/routes.ts';
 import { useRosConnection } from '../../../hooks/useRosConnection.hook.ts';
 import { CalibrationHandler } from '../../../Services/ros/handlers/Calibration.handler.ts';
-import { startConfigurePipeline } from '../../../Services/ros/handlers/ConfigurePipeline.handler.ts';
 import { HardwareConfigHandler } from '../../../Services/ros/handlers/HardwareConfig.handler.ts';
+import { applyActivePreset } from '../applyActivePreset.ts';
 import { bootRoute, type HardwareIdentity } from './calibrationModel.ts';
 
 /** The firmware starts with the stack, so a first "not ready" answer proves nothing. */
@@ -21,14 +21,7 @@ async function activateBoundPreset(identity: HardwareIdentity): Promise<void> {
     const { robot_package: robotPackage } = await HardwareConfigHandler.getConfig('');
     const done = await HardwareConfigHandler.activateConfig(identity.matched_config, robotPackage);
     if (!done.success) throw new Error(done.message);
-    const result = await startConfigurePipeline({
-        robot_package: robotPackage,
-        mapping_file: '',
-        boards_to_flash: [],
-        dry_run: false,
-        build_only: false,
-    }).promise;
-    if (!result.success) throw new Error(result.message);
+    await applyActivePreset(robotPackage);
 }
 
 const CALIBRATE_NOTICE = 'lucy-calibrate-notice';

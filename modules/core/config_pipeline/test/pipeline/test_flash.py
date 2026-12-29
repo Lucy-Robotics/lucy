@@ -205,6 +205,37 @@ def test_mega_board_is_flashed_with_avrdude_on_its_serial_port(
     assert not lock.exists()
 
 
+def test_board_without_serial_does_not_require_the_uf2_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    (tmp_path / "fw").mkdir()
+    monkeypatch.setattr(pipeline_flash, "_flash_mega", lambda *_args: None)
+
+    failed, flashed = _flash(
+        data={
+            "firmware": {"source_dir": "fw", "build_dir": "build"},
+            "boards": {
+                "mega_left": {
+                    "serial_id": "TESTMEGA0",
+                    "board_class": "i2c_pwm_only",
+                    "firmware_target": "arduino_mega",
+                },
+                "pico_spare": {"serial_id": "", "firmware_target": "pico"},
+            },
+        },
+        selected_boards=None,
+        workspace_src=tmp_path,
+        picotool_timeout_seconds=30,
+        usb_wait_seconds=1,
+        uptime_wait_seconds=5,
+        wait_uptime=None,
+        feedback=lambda **_kwargs: None,
+        log_error=lambda _msg: None,
+    )
+
+    assert (failed, flashed) == ([], ["mega_left"])
+
+
 def test_run_flash_phase_waits_for_uptime_on_the_board_topic(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

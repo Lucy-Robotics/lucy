@@ -5,7 +5,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useActiveHardwareRos } from '../../../contexts/ActiveHardwareRosContext.tsx';
-import { applyOffsetTrims, type AppliedTrims } from './applyOffsetTrims.ts';
+import { applyActivePreset } from '../applyActivePreset.ts';
+import { saveOffsetTrims, type SavedTrims } from './saveOffsetTrims.ts';
 import {
     clampCorrection,
     pendingCorrections,
@@ -20,7 +21,9 @@ export function useOffsetTrims() {
     const [corrections, setCorrections] = useState<Corrections>({});
     const [phase, setPhase] = useState<TrimPhase>('editing');
     const [detail, setDetail] = useState('');
-    const [applied, setApplied] = useState<AppliedTrims | null>(null);
+    const [applied, setApplied] = useState<SavedTrims | null>(null);
+    /** Saved in the active preset, but the pipeline has not succeeded since. */
+    const [unapplied, setUnapplied] = useState<SavedTrims | null>(null);
     const mounted = useRef(true);
 
     useEffect(() => {
@@ -33,6 +36,7 @@ export function useOffsetTrims() {
     const actuators = useMemo(() => trimmableActuators(activeHardwareDoc), [activeHardwareDoc]);
     const pending = useMemo(() => pendingCorrections(corrections), [corrections]);
     const pendingCount = Object.keys(pending).length;
+    const canApply = pendingCount > 0 || unapplied !== null;
 
     const setCorrection = useCallback((joint: string, rad: number) => {
         setCorrections((prev) => ({ ...prev, [joint]: clampCorrection(rad) }));
@@ -45,18 +49,21 @@ export function useOffsetTrims() {
     }, []);
 
     const apply = useCallback(async () => {
-        if (pendingCount === 0) return;
+        if (!canApply) return;
+        const onProgress = (text: string) => mounted.current && setDetail(text);
         setPhase('applying');
         try {
-            const done = await applyOffsetTrims({
-                corrections: pending,
-                robotPackage: serverRobotPackage,
-                onProgress: (text) => mounted.current && setDetail(text),
-            });
-            await refetchActiveHardware();
+            let saved = unapplied;
+            if (pendingCount > 0) {
+                saved = await saveOffsetTrims({ corrections: pending, onProgress });
+                setUnapplied(saved);
+                setCorrections({});
+            }
+            onProgress('Regenerating and reloading the controllers…');
+            await applyActivePreset(serverRobotPackage, onProgress).finally(refetchActiveHardware);
             if (!mounted.current) return;
-            setApplied(done);
-            setCorrections({});
+            setApplied(saved);
+            setUnapplied(null);
             setPhase('applied');
             setDetail('');
         } catch (e) {
@@ -64,7 +71,7 @@ export function useOffsetTrims() {
             setPhase('failed');
             setDetail(e instanceof Error ? e.message : String(e));
         }
-    }, [pending, pendingCount, serverRobotPackage, refetchActiveHardware]);
+    }, [canApply, pending, pendingCount, unapplied, serverRobotPackage, refetchActiveHardware]);
 
     return {
         actuators,
@@ -76,6 +83,8 @@ export function useOffsetTrims() {
         busy: phase === 'applying',
         detail,
         applied,
+        unapplied,
+        canApply,
         apply,
     };
 }

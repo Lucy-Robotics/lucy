@@ -3,14 +3,18 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { after, test } from 'node:test';
+import { after, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, render, renderHook, waitFor } from './react-harness.ts';
+import { fakePipeline } from './fakePipeline.ts';
 import { fakeRosConnection } from './fakeRosConnection.ts';
 
 const React = await import('react');
+const { notification } = await import('antd');
 const { MemoryRouter } = await import('react-router-dom');
-const { applyOffsetTrims } = await import('../src/features/hardwareConfiguration/offsets/applyOffsetTrims.ts');
+const { ActiveHardwareRosProvider } = await import('../src/contexts/ActiveHardwareRosContext.tsx');
+const { useOffsetTrims } = await import('../src/features/hardwareConfiguration/offsets/useOffsetTrims.ts');
+const { useBootRouting } = await import('../src/features/hardwareConfiguration/calibration/useBootRouting.ts');
 const { useCalibrationSession } = await import('../src/features/hardwareConfiguration/calibration/useCalibrationSession.ts');
 const { FollowerCalibrationBadge } = await import('../src/features/hardwareConfiguration/calibration/FollowerCalibrationBadge.tsx');
 
@@ -18,37 +22,33 @@ const RELOAD_FAILED = 'flash done for board_a, but the reload failed: no answer'
 const EXPECTED = new RegExp(`${RELOAD_FAILED}[^]*Confirmed flashed: board_a`);
 const identity = { state: 'offsets_differ', adapter_serial: '', matched_config: '', config_active: false, control_allowed: false, message: '' };
 
+const services: Record<string, unknown> = {
+    '/config/save': { success: true, message: '', validation_errors: [] },
+    '/config/activate': { success: true, message: '' },
+    '/lucy/hardware_identity': identity,
+    '/lucy/calibration/command': { success: true, error: '', message: '', status_json: '{"preset":"calibrated"}' },
+};
 const ros = fakeRosConnection({
     hardwareYaml: 'actuators:\n  - { id: pan, urdf_joint: pan_joint, offset: 3, default: 3, limit_min: 2, limit_max: 4 }\n',
-    services: {
-        '/config/save': { success: true, message: '', validation_errors: [] },
-        '/config/activate': { success: true, message: '' },
-        '/lucy/hardware_identity': identity,
-        '/lucy/calibration/command': { success: true, error: '', message: '', status_json: '{"preset":"calibrated"}' },
-    },
+    services,
 });
-
-const connection = ros.bridge.rosConnection as unknown as {
-    socket: { onmessage: ((event: { data: string }) => void) | null };
-    callOnConnection: (message: { op: string; id: string }) => void;
-};
-connection.socket = { onmessage: null };
-const answerServices = connection.callOnConnection;
-connection.callOnConnection = (message) => {
-    answerServices(message);
-    if (message.op !== 'send_action_goal') return;
-    const values = { success: false, message: RELOAD_FAILED, boards_flashed: ['board_a'], errors: ['{"message":"no answer"}'] };
-    queueMicrotask(() => connection.socket.onmessage?.({
-        data: JSON.stringify({ op: 'action_result', id: message.id, result: true, values }),
-    }));
-};
+fakePipeline(ros, () => ({ success: false, message: RELOAD_FAILED, boards_flashed: ['board_a'], errors: ['{"message":"no answer"}'] }));
 await ros.setConnection('connected');
 
 after(() => { setImmediate(() => process.exit()); });
 
 test('applying offset trims tells which boards were flashed before the failure', async () => {
-    const request = { corrections: { pan_joint: 0.01 }, robotPackage: 'r', onProgress: () => {} };
-    await assert.rejects(applyOffsetTrims(request), EXPECTED);
+    let trims!: ReturnType<typeof useOffsetTrims>;
+    const Probe = () => {
+        trims = useOffsetTrims();
+        return null;
+    };
+    const view = await render(React.createElement(ActiveHardwareRosProvider, null, React.createElement(Probe)));
+    assert.ok(await waitFor(() => trims.actuators.length === 1));
+    await act(async () => trims.setCorrection('pan_joint', 0.01));
+    await act(async () => { await trims.apply(); });
+    assert.match(trims.detail, EXPECTED);
+    await view.unmount();
 });
 
 test('activating a calibration tells which boards were flashed before the failure', async () => {
@@ -68,5 +68,18 @@ test('applying the calibration of the robot tells which boards were flashed befo
     await act(async () => button('.ant-popconfirm .ant-btn-primary')!.click());
     assert.ok(await waitFor(() => failure() !== null));
     assert.match(failure()!.textContent ?? '', EXPECTED);
+    await view.unmount();
+});
+
+test('activating the preset of the plugged arm tells which boards were flashed before the failure', async () => {
+    services['/lucy/hardware_identity'] = { ...identity, state: 'match', matched_config: 'calibrated' };
+    const warning = mock.method(notification, 'warning', () => {});
+    const Probe = () => {
+        useBootRouting();
+        return null;
+    };
+    const view = await render(React.createElement(MemoryRouter, null, React.createElement(Probe)));
+    assert.ok(await waitFor(() => warning.mock.callCount() > 0));
+    assert.match(String(warning.mock.calls[0].arguments[0].description), EXPECTED);
     await view.unmount();
 });

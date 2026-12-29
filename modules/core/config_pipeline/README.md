@@ -25,7 +25,7 @@ The config store (`ConfigStore`) comes from `lucy_config_store`, which owns the 
 |---|-------|-----------|--------------|
 | 1 | **VALIDATE** | always | schema + URDF cross-check on the YAML |
 | 2 | **GENERATE** | always, but `dry_run` and `build_only` leave the cache unchanged | runs `lucy_config_generator` and installs the resulting `<robot>_ros2_control.xacro`, `controllers.yaml` and `joint_limits.yaml` (calibrated robots) into the robot's cache directory (`~/.cache/lucy/robots/<robot_package>/generated/`), so URDF limits and joint topology are up to date even when no firmware build runs. The robot package is never written to |
-| 3 | **BUILD** | hardware apply and `build_only`; skipped when every selected `serial_id` is empty (Linux host included) | builds the firmware of each selected board. One failed board stops the run before any flash |
+| 3 | **BUILD** | hardware apply and `build_only`; skipped when every selected `serial_id` is empty (Linux host included) | builds the firmware of each selected board; a hardware apply leaves out those without a `serial_id`. One failed board stops the run before any flash |
 | 4 | **FLASH** | hardware apply; skipped when every selected `serial_id` is empty | flashes each selected board that has a `serial_id` (see below). Every one of them must be confirmed, else the run fails |
 | 5 | **RELOAD** | hardware apply and `simulation_only`, once, after every earlier phase succeeded | calls `/lucy_control/restart` so `robot_state_publisher` + `ros2_control` re-read URDF + controller YAML; under lucyd it restarts the backend's `stack@`, Gazebo included |
 

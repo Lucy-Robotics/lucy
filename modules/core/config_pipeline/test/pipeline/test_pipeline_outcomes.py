@@ -206,6 +206,20 @@ def test_one_failed_build_stops_before_any_flash_or_reload(rig, flags):
     assert rig.marker() == ("old", True)
 
 
+def test_board_without_a_serial_that_cannot_build_does_not_block_the_others(rig):
+    rig.serials["b"] = ""
+    rig.failing = {"build b"}
+    result = rig.run()
+    assert (result.success, result.boards_flashed) == (True, ["a"])
+    assert rig.events == ["cache", "tables", "build a", "flash a", "reload"]
+
+
+def test_build_only_builds_the_boards_without_a_serial_too(rig):
+    rig.serials["b"] = ""
+    assert rig.run(build_only=True).success
+    assert rig.events == ["tables", "build a", "build b"]
+
+
 def test_failed_firmware_configuration_names_the_boards(rig):
     (rig.build_dir / "CMakeCache.txt").unlink()
     rig.failing = {"cmake"}

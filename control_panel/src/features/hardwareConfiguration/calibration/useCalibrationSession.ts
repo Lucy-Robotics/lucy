@@ -6,14 +6,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRosConnection } from '../../../hooks/useRosConnection.hook.ts';
 import { CalibrationHandler } from '../../../Services/ros/handlers/Calibration.handler.ts';
-import { startConfigurePipeline } from '../../../Services/ros/handlers/ConfigurePipeline.handler.ts';
 import { HardwareConfigHandler } from '../../../Services/ros/handlers/HardwareConfig.handler.ts';
 import {
     EMPTY_STATUS,
     errorHint,
     type CalibrationStatus,
 } from './calibrationModel.ts';
-import { formatPipelineFailure } from '../pipelineFailure.ts';
+import { applyActivePreset } from '../applyActivePreset.ts';
 
 export interface CalibrationError {
     code: string;
@@ -79,20 +78,7 @@ export function useCalibrationSession(robotPackage: string) {
         try {
             const done = await HardwareConfigHandler.activateConfig(status.preset, robotPackage);
             if (!done.success) throw new Error(done.message || 'Could not activate the preset.');
-            const run = startConfigurePipeline(
-                {
-                    robot_package: robotPackage,
-                    mapping_file: '',
-                    boards_to_flash: [],
-                    dry_run: false,
-                    build_only: false,
-                },
-                { onFeedback: (f) => setActivation(f.detail || f.phase) },
-            );
-            const result = await run.promise;
-            if (!result.success) {
-                throw new Error(formatPipelineFailure(result));
-            }
+            await applyActivePreset(robotPackage, setActivation);
             setActivated(true);
             return true;
         } catch (e) {

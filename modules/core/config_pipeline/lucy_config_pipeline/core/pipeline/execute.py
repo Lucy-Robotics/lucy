@@ -152,8 +152,7 @@ def _run(
         start("build")
         _build(
             data,
-            boards,
-            plan_boards,
+            plan_boards if request.build_only else boards_with_serial(data, boards),
             workspace_src=paths.workspace_src,
             artifact_dir=paths.firmware_dir,
             timeout_seconds=build_timeout_seconds,
@@ -189,17 +188,15 @@ def _run(
     result.message = f"pipeline completed{note}"
 
 
-def _build(
-    data: dict, boards: set[str] | None, plan_boards: list[str], **options
-) -> None:
+def _build(data: dict, boards: list[str], **options) -> None:
     try:
-        failed = run_build_phase(data=data, selected_boards=boards, **options)
+        failed = run_build_phase(data=data, selected_boards=set(boards), **options)
     except PipelineCancelled:
         raise
     except Exception as exc:
         raise PipelineAbort(
             f"build failed: {exc}",
-            [*build_failed_lines(plan_boards), *format_error_lines([str(exc)])],
+            [*build_failed_lines(boards), *format_error_lines([str(exc)])],
         ) from exc
     if failed:
         raise PipelineAbort("build failed", build_failed_lines(failed))
