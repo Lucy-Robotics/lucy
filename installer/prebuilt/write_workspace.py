@@ -133,9 +133,9 @@ def main() -> int:
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, check=True, capture_output=True, text=True).stdout
     (PACKAGES / "commit").write_text(commit, encoding="utf-8")
     subprocess.run(["pixi", "lock", "--manifest-path", str(manifest)], check=True)
-    manifest.write_text(text, encoding="utf-8")
+    manifest.write_text(text, encoding="utf-8", newline="\n")
     lock = PACKAGES / "pixi.lock"
-    lock.write_text(published_addresses(lock.read_text(encoding="utf-8"), built, url), encoding="utf-8")
+    lock.write_text(published_addresses(lock.read_text(encoding="utf-8"), built, url), encoding="utf-8", newline="\n")
     pack(PACKAGES)
     return 0
 
