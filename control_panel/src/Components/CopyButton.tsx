@@ -22,7 +22,7 @@ export function CopyButton({ text, what }: { text: string; what: string }) {
             <Button size="small" aria-label={`${WORD[state]} ${what}`} onClick={() => copy(text)}>
                 <CopyLabel state={state} />
             </Button>
-            <span role="status" className="screen-reader-only">{state !== 'idle' && WORD[state]}</span>
+            <span role="status" className="visually-hidden">{state !== 'idle' && WORD[state]}</span>
         </>
     );
 }
