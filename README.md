@@ -98,7 +98,7 @@ The `lucy` command is the same however you installed Lucy.
 | `lucy uninstall` | Linux and macOS: removes Lucy, and asks before it removes your robot configurations. On Windows, use the **Uninstall** button |
 | `lucy help` | Lists the commands, `lucy help add` explains one |
 
-From source, Tab completes the commands and the module names on Linux and macOS, and `~/.cache/lucy/install.log` keeps the full output of the last install.
+From source, `~/.cache/lucy/install.log` keeps the full output of the last install.
 
 ## Addons
 
