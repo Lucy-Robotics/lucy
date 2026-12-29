@@ -4,6 +4,7 @@ use std::fs::{create_dir_all, File};
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
+use lucyd_proto::address::runtime_dir;
 use lucyd_proto::ActiveState;
 use support::{exec, start, Daemon, Workspace};
 
@@ -36,7 +37,7 @@ fn written(path: &Path, age: Duration) {
 #[tokio::test]
 async fn ros_programs_log_in_the_folder_of_lucy() {
     let workspace = Workspace::with_module("");
-    let folder = workspace.file(".lucy/run").join("logs").join("ros");
+    let folder = runtime_dir(workspace.path()).join("logs").join("ros");
     write_module(
         &workspace,
         &node_logging_in(&folder.display().to_string(), ""),
