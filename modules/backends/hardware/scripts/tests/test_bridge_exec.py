@@ -49,6 +49,13 @@ def test_executable_is_looked_up_in_the_ament_prefixes(tmp_path):
         bridge_exec.bridge_executable("mcu_bridge", [str(tmp_path)])
 
 
+def test_with_packages_the_command_that_compiles_the_firmware_is_given(tmp_path, monkeypatch):
+    (tmp_path / ".lucy" / "packages").mkdir(parents=True)
+    monkeypatch.setattr(bridge_exec, "__file__", str(tmp_path / "modules/backends/hardware/scripts/bridge_exec.py"))
+    with pytest.raises(LookupError, match="lucy add mcu_bridge"):
+        bridge_exec.bridge_executable("mcu_bridge", [str(tmp_path)])
+
+
 def test_robot_with_an_unknown_bridge_is_refused(tmp_path):
     (tmp_path / "config").mkdir()
     (tmp_path / "config" / "control.launch.yaml").write_text("bridge: usb\n")

@@ -59,11 +59,11 @@ Pixi runs Cyclone DDS on Windows too, pinned to loopback by `CYCLONEDDS_URI` in 
 ## Install from zero (`installer/install.sh`)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer/install.sh | sh                 # prebuilt, to use Lucy
-curl -fsSL https://raw.githubusercontent.com/Lucy-Robotics/lucy/master/installer/install.sh | sh -s -- --dev     # from source, to change Lucy
+curl -fsSL https://lucy-robotics.com/install | sh                 # with the packages of the release
+curl -fsSL https://lucy-robotics.com/install | sh -s -- --dev     # compiles all of Lucy
 ```
 
-On Linux and macOS, into `./lucy`. Run it again to update. The first one downloads the [prebuilt Lucy](#prebuilt-lucy) of the latest release and installs Pixi when it is missing. `--dev` clones Lucy (or updates that clone), then runs `install.py` with the arguments that follow.
+On Linux and macOS, into `./lucy`. The first one installs Pixi when it is missing, clones the latest release and downloads [its packages](#packages). Run it again to update. `--dev` clones Lucy (or updates that clone), then runs `install.py` with the arguments that follow.
 
 - It installs the missing system tools (git and python3 for `--dev`): it shows the `sudo` command and asks first. Without a terminal (AI agent, script), it stops with the command to run. `LUCY_YES=1` lets it run `sudo`: `curl ... | LUCY_YES=1 sh`.
 - `LUCY_DIR` changes the folder, `LUCY_BRANCH` the branch of `--dev`.
@@ -96,7 +96,7 @@ platforms = ["linux"]
 
 A PR runs the minimal E2E on the emulator with the modules it can break: those it changes, those that require them, and all of them when it changes a file outside the modules (`.github/scripts/ci_e2e_plan.py`). It runs on Linux, plus Windows or macOS when the PR changes files of that platform. The `[e2e]` of a module runs on the PRs that change that module. A robot's also runs on the PRs that change `lucy` or an addon it requires: the robocar's starts Lucy with `launch_lucy.sh` and drives the emulated car with a gamepad from the control panel. The nightly runs everything on every platform, and each push to dev does the same without macOS.
 
-You pick backends, robots and addons; firmwares and drivers follow the robots that need them on the hardware backend, so `lucy remove hardware` drops them too. `installer/default_modules.json` lists what the portal ticks by default. `python installer/gen_modules.py` turns them into the Pixi features and environments of `pixi.toml` and into [installer/modules.json](../installer/modules.json); a workspace test fails when either is stale. `--modules` saves the choice in `.lucy/config.json` and what it resolves to in `.lucy/installed.json` (both ignored by git), installs the smallest Pixi environment that holds it (`minimal`: core only; `default`: plus hardware and video_stream; `full`: everything, as for installs made without a choice), and builds only the chosen modules: colcon skips the other packages, and the panel bundle leaves out unselected addons (`LUCY_PANEL_MODULES=a,b yarn build` does the same by hand). Later runs keep the choice; a clone without one has every module. The `lucy` command (`installer/lucy_cli.py`, put in `~/.local/bin` by `install.py`) changes it with `lucy add <module>` and `lucy remove <module>`, which print what they install and remove, then [reload](architecture/lucyd.md) a running lucyd. `.lucy/config.json` can also be edited by hand: `{"modules": ["so_arm101_urdf", "teleop_hand"]}`, then `lucy install`.
+You pick backends, robots and addons; firmwares and drivers follow the robots that need them on the hardware backend, so `lucy remove hardware` drops them too. `installer/default_modules.json` lists what the portal ticks by default. `python installer/gen_modules.py` turns them into the Pixi features and environments of `pixi.toml` and into [installer/modules.json](../installer/modules.json); a workspace test fails when either is stale. `--modules` saves the choice in `.lucy/config.json` and what it resolves to in `.lucy/installed.json` (both ignored by git), installs the smallest Pixi environment that holds it (`minimal`: core only; `default`: plus hardware and video_stream; `full`: everything, as for installs made without a choice), and builds only the chosen modules: colcon skips the other packages, and the panel bundle leaves out unselected addons (`LUCY_PANEL_MODULES=a,b yarn build` does the same by hand). Later runs keep the choice; a clone without one has every module. The `lucy` command (`installer/lucy_cli.py`, put in `~/.local/bin` by `install.py`) changes it with `lucy add <module>` and `lucy remove <module>`, which print what they install and remove, then [reload](architecture/lucyd.md) a running lucyd. The modules a user wrote or added by their Git address ([user_modules.py](../installer/user_modules.py), [module_commands.py](../installer/module_commands.py)) are not in the catalog: `.lucy/installed.json` holds them under `user`, so no tracked file changes, and they are always installed. `.lucy/config.json` can also be edited by hand: `{"modules": ["so_arm101_urdf", "teleop_hand"]}`, then `lucy install`.
 
 `--update` is kept for older callers and does the same as the default install. `--build-only` (`lucy build`, **Rebuild** in Lucy.exe) only builds: no disk check, `pixi install` or macOS warm-up. Updating the code itself is `git pull --ff-only` (`lucy update` and the **Update** button of Lucy.exe do both).
 
@@ -108,26 +108,33 @@ You pick backends, robots and addons; firmwares and drivers follow the robots th
 
 **RealSense** (optional, Linux only, not in Pixi): after a normal build, run `installer/build_local_realsense.sh` or `LUCY_BUILD_REALSENSE=1 python3 install.py`.
 
-## Prebuilt Lucy
+## Packages
 
-The default modules, the SO-101's host firmware and the built panel also fit in one conda package, so a user needs Pixi but no clone, compiler, Rust or node. Each release publishes it ([prebuilt.yml](../.github/workflows/prebuilt.yml)). To build and try one:
+`installer/install.sh` makes a light clone (one commit) that runs on conda packages, in `.lucy/packages`: one with the default modules, lucyd and the panel, and a small one for each other addon or robot with ROS code. Only what has no package, or what you changed since the release, is compiled over them ([packages.py](../installer/packages.py)). `python3 install.py` in that clone removes the packages and compiles everything, as CI and Windows do. [place.py](../installer/place.py) tells which of the two a clone does.
+
+| In a clone with packages | What happens |
+|---------|--------------|
+| `lucy add robocar_urdf` | Downloads its package |
+| `lucy add gazebo` | Has no package: downloads the compilers and Gazebo once, then compiles it |
+| `lucy add mcu_bridge rp2040` | Compiles the firmware of the InMoov boards. Without it, this robot runs in simulation |
+| `lucy` or `lucy build` after an edit | Compiles only the ROS packages, lucyd or the panel you changed |
+| An edit of `pixi.toml` or `modules/core/msgs` | Everything depends on it: `lucy` says to run `python3 install.py` |
+| `lucy update` | Goes to the commit of the next release and its packages, and keeps your modules and changes |
+
+- `.lucy/packages` holds `pixi.toml`, `pixi.lock` and `commit`, the one the packages were built from. Its `default` environment holds a feature per picked module, plus `build` when something is compiled.
+- The panel of the package holds the interface of every module and shows those of the installed ones. When one changed, [panel_build.py](../installer/prebuilt/panel_build.py) builds it again in `.lucy/panel`, with the Node of the environment `panel`. When the build fails, the panel stays as it was. `lucy dev` serves the sources with Vite, on the port after the panel's.
+- `lucy-panel` serves the panel on `http://localhost:4004` (`PORT_CONTROL_PANEL`) and to the local network: anyone on it can take control.
+- Configurations, calibration and the journal stay in `~/.local/share/lucy`. Poses stay in the browser, per address: keep the port of the panel.
+- Linux often blocks the USB port of the arm: the installer and the panel say to run `lucy allow-usb` once, the only step that asks for a password.
+- The modules you wrote or added by their Git address are in `modules/`, beside those of Lucy. One Lucy cannot read is left out with the reason. Their ROS code is compiled, their `[pixi]` packages are not installed.
+
+Each release publishes the packages ([prebuilt.yml](../.github/workflows/prebuilt.yml)). To build and try them, from a commit that is on GitHub:
 
 ```bash
-pixi run prebuilt-package                              # build/prebuilt/<platform>/lucy-<version>-<build>.conda
+pixi run prebuilt-package                              # build/prebuilt/<platform>/lucy-*.conda
 pixi run prebuilt-workspace https://<download folder>  # build/prebuilt/lucy-prebuilt.tar.gz, once the packages are at that URL
 LUCY_DIR=~/lucy-try LUCY_RELEASE=file://$PWD/build/prebuilt sh installer/install.sh   # the lucy command then starts this one
-~/lucy-try/lucy                                        # opens the TUI and the panel, on a simulated arm
 ```
-
-- `lucy` starts `lucyd`, the panel and the last simulated robot (the SO-ARM101 the first time), then opens `lucy-tui`. A real robot is never started alone. The panel stays open while robots start and stop, as in a clone.
-- In the TUI, `q` stops everything. `d` and Ctrl-C leave Lucy **and its robot** running; without a terminal, Ctrl-C stops everything.
-- `lucy-panel` serves the panel on `http://localhost:4004` (`PORT_CONTROL_PANEL`) and to the local network: anyone on it can take control.
-- Configurations, calibration and the journal stay in `~/.local/share/lucy`; poses stay in the browser. Keep the panel's port, since the browser stores them per address.
-- Linux often blocks the USB port of the arm: the installer and the panel say to run `lucy allow-usb` once, the only step that asks for a password.
-- `lucy new` writes a module of the user in `modules/` of the install folder, which an update never touches. Each start links these modules into the package and adds them to its catalog ([user_modules.py](../installer/prebuilt/user_modules.py)). One Lucy cannot read is left out, with the reason. Their `[pixi]` packages are not installed.
-- An addon with an interface is compiled into the panel: `lucy` rebuilds it when such an addon changed ([panel_build.py](../installer/prebuilt/panel_build.py)), in about 7 s, with the Node of the Pixi environment `panel`. When the build fails, the panel stays as it was. `lucy dev` serves the sources with Vite, on the port after the panel's.
-- It holds the default modules of the catalog. Left out: the board firmwares (compiled for each board), the Control Center and `lucy add`.
-- Built and run on Linux arm64; built on macOS arm64 and Windows.
 
 Recipe, build script and install manifest: [installer/prebuilt/](../installer/prebuilt).
 
@@ -143,8 +150,8 @@ Recipe, build script and install manifest: [installer/prebuilt/](../installer/pr
 
 | `launch_lucy.sh` flag | Purpose |
 |-----------------------|---------|
-| *(none)* | `--panel`, then `lucy-tui` instead of exiting: what `lucy` opens. Without a terminal (a script, CI), same as `--panel` |
-| `--panel` | lucyd (started in the background if not running, log in `.lucy/lucyd.log`) + the control panel (`control_panel.session`, a target that keeps `control_panel.dev` up while robots stop), then prints its URL and exits. Start a robot from the panel's robot and backend menus |
+| *(none)* | `--panel`, the simulated SO-ARM101 when no robot runs, then `lucy-tui`, which starts the last simulated robot instead: what `lucy` opens ([lucy_start.py](../installer/lucy_start.py)). Without a terminal, gives it back once started |
+| `--panel` | lucyd (started in the background if not running, on free ports, log in `.lucy/lucyd.log`) + the control panel (`control_panel.session`, a target that keeps `control_panel.dev` up while robots stop), then prints its URL and exits. Start a robot from the panel's robot and backend menus |
 | `--tui` | lucyd + `lucy-tui` in the terminal, without starting the control panel |
 | `--legacy` | tmux + the Python Control Center (being replaced by `lucy-tui`); `LUCY_LAUNCHER=legacy` makes it the default. Emulator only: Gazebo and the hardware run under lucyd |
 | `--headless <cmd>` | One-shot command (default: `ros2 doctor --report`) |
@@ -152,7 +159,7 @@ Recipe, build script and install manifest: [installer/prebuilt/](../installer/pr
 
 `lucy` and `Lucy.py` stop before the launch screen when git, python3, pixi or tmux (not on Windows) is missing. They offer to install pixi and tmux first.
 
-The panel starts robots from the toolbar over the 3D view, through lucyd. With no robot running, pick the backend in its menu, then the robot, which starts it; hardware is preselected only when no other backend is installed. While a robot runs, picking another robot or backend stops it first, then starts the new one. **Manage robots…**, **Manage backends…** and **Manage addons** give the `lucy add|remove` command to run in a terminal. The Stop Lucy button stops the robots, then the panel; `./lucy` starts them again. lucyd keeps running, also when the browser closes: `pixi run lucyctl -- shutdown` stops everything.
+The panel starts robots from the toolbar over the 3D view, through lucyd. With no robot running, pick the backend in its menu, then the robot, which starts it; hardware is preselected only when no other backend is installed. While a robot runs, picking another robot or backend stops it first, then starts the new one. **Manage robots…**, **Manage backends…** and **Manage addons** give the `lucy add|remove` command to run in a terminal. The Stop Lucy button stops the robots, then the panel; `./lucy` starts them again. lucyd keeps running, also when the browser closes: `lucy stop` stops everything.
 
 `lucy-tui` has two tabs (Tab switches): **Launch** has the sections, names and keys of the old launcher: Backend, Robot, Control Interfaces and Tools. Space or Enter applies at once: it starts the [lucy targets](../modules/lucy/README.md) of the row, or stops them when it is ticked. One robot runs on one backend: picking another stops the first, then starts the new one, and the tools follow. A robot picked with nothing running starts on the last simulated backend (the emulator by default); the real robot starts from the Hardware row, which needs a robot picked before when several are installed, or by picking another robot while Hardware runs. Left and Right fold a section, `R` reloads. The control panel opens in the browser once it answers, except when it was already up, and `o` opens it again. The last robot that ran starts again on its backend when `lucy-tui` opens and none runs (kept in `.lucy/tui.json`), except on Hardware: the real robot never starts by itself. **Units** shows the tree of modules and their units, with each unit's type in a column on the right (Enter folds a module, `d` shows the dependencies). Templates are not listed: `p` picks the robot (shown in the title), and each template shows as its unit for that robot, under its short name (`rsp` for `rsp@inmoov_urdf`), with the state of that unit. `q` (also `x` on Launch) asks, then stops every unit and lucyd; `D` (also `d` on Launch) or Ctrl-C detaches: it leaves the TUI with lucyd and the robots running. `lucy-tui` needs a running lucyd: without one it prints an error and exits, and it closes when lucyd stops.
 

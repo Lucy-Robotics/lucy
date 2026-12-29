@@ -1,5 +1,6 @@
 mod support;
 
+use lucyd::registry::Registry;
 use lucyd_proto::{ActiveState, Command};
 use support::{exec, start, Daemon, Workspace, TEST_UNIT};
 
@@ -179,6 +180,8 @@ async fn a_module_of_the_user_that_lucyd_cannot_read_is_left_out() {
     let mut daemon = running(&workspace, "arm").await;
     let typo = "[units.wave]\ntype = \"service\"\nexce = [\"wave\"]\n";
     add_a_module_of_the_user(&workspace, &daemon, Some(typo)).await;
+    let problems = Registry::load(workspace.path()).unwrap().check();
+    assert!(problems.iter().any(|problem| problem.contains("`exce`")));
     daemon.wait_for("demo.motor@arm", ActiveState::Active).await;
     daemon.shutdown().await;
 }
@@ -237,6 +240,72 @@ async fn a_typo_in_a_robot_of_the_user_leaves_its_running_units_alone() {
         let unit = daemon.detail("pad.joy@arm").await;
         assert_eq!((unit.pid, unit.summary.job), (joy, None));
     }
+    daemon.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_module_of_the_user_joins_and_leaves_the_running_robot() {
+    let workspace = workspace(&["demo", "arm"]);
+    let mut daemon = running(&workspace, "arm").await;
+    let folder = workspace.file("my_wave");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::copy(
+        workspace.file("pad/module.toml"),
+        folder.join("module.toml"),
+    )
+    .unwrap();
+    let installed = serde_json::json!({
+        "modules": ["demo", "arm", "my_wave"],
+        "user": [{ "id": "my_wave", "module_type": "addon", "path": "my_wave", "user": true }],
+    });
+    std::fs::write(
+        workspace.file(".lucy/installed.json"),
+        installed.to_string(),
+    )
+    .unwrap();
+    daemon.send(Command::Reload).await.unwrap();
+    daemon
+        .wait_for("my_wave.joy@arm", ActiveState::Active)
+        .await;
+    let motor = pid(&daemon, "demo.motor@arm").await;
+
+    // Not the folder: Windows keeps the working directory of a running program.
+    std::fs::remove_file(folder.join("module.toml")).unwrap();
+    install(&workspace, &["demo", "arm"]);
+    daemon.send(Command::Reload).await.unwrap();
+    daemon
+        .wait_for("my_wave.joy@arm", ActiveState::Inactive)
+        .await;
+    assert_eq!(pid(&daemon, "demo.motor@arm").await, motor);
+    daemon.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_robot_of_the_user_keeps_running_while_its_module_cannot_be_read() {
+    let workspace = workspace(&["demo", "arm"]);
+    let installed = serde_json::json!({
+        "modules": ["demo", "arm", "my_arm"],
+        "user": [{ "id": "my_arm", "module_type": "robot", "path": "my_arm", "user": true }],
+    });
+    std::fs::create_dir_all(workspace.file("my_arm")).unwrap();
+    std::fs::write(workspace.file("my_arm/module.toml"), "").unwrap();
+    std::fs::write(
+        workspace.file(".lucy/installed.json"),
+        installed.to_string(),
+    )
+    .unwrap();
+    let daemon = running(&workspace, "my_arm").await;
+    let motor = pid(&daemon, "demo.motor@my_arm").await;
+
+    install(&workspace, &["demo", "arm"]);
+    daemon.send(Command::Reload).await.unwrap();
+
+    let after = daemon.detail("demo.motor@my_arm").await;
+    assert_eq!(
+        (after.pid, after.summary.state),
+        (motor, ActiveState::Active)
+    );
+    assert!(after.summary.job.is_none());
     daemon.shutdown().await;
 }
 
@@ -353,8 +422,19 @@ async fn a_unit_stopped_by_hand_stays_stopped_after_a_reload() {
 
 #[tokio::test]
 async fn units_started_after_a_reload_get_the_new_pixi_environment() {
+    reload_gets_the_new_environment_of("pixi.toml").await;
+}
+
+#[tokio::test]
+async fn units_started_after_a_reload_get_the_new_environment_of_the_packages() {
+    reload_gets_the_new_environment_of(".lucy/packages/pixi.toml").await;
+}
+
+async fn reload_gets_the_new_environment_of(manifest: &str) {
     let workspace = workspace(&["demo", "arm"]);
-    std::fs::write(workspace.file("pixi.toml"), "").unwrap();
+    let manifest = workspace.file(manifest);
+    std::fs::create_dir_all(manifest.parent().unwrap()).unwrap();
+    std::fs::write(manifest, "").unwrap();
     let headless = Daemon::spawn_with_env(&workspace, &[("PIXI_EXE", TEST_UNIT)]);
     let mut daemon = Daemon::attach(headless, &workspace).await;
     daemon.send(start("demo.robot@arm")).await.unwrap();

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
+import { installedModules } from '../src/features/panelModules.ts';
 import { moduleSelection, selectedModules } from '../vite.config.ts';
 
 const PANEL_FEATURES = '/x/control_panel/src/features/panelModules.ts';
@@ -23,4 +24,10 @@ test('the module glob is narrowed to the selection, and left alone without one',
     assert.equal(narrowed(['poses']), "import.meta.glob('../../../modules/addons/poses/panel/index.tsx')");
     assert.equal(narrowed([]), "import.meta.glob('../../../modules/addons/__none__/panel/index.tsx')");
     assert.equal(narrowed(undefined), undefined);
+});
+
+test('the panel of the packages shows the modules its page lists, Vite shows all it built', () => {
+    const built = { '../../../modules/addons/poses/panel/index.tsx': 'poses', '../../../modules/addons/teleop_leader/panel/index.tsx': 'leader' };
+    assert.deepEqual(installedModules(built, ['core', 'poses']), ['poses']);
+    assert.deepEqual(installedModules(built), ['poses', 'leader']);
 });

@@ -102,6 +102,7 @@ instance = "%1"
 name = "robot"
 kind = "module"
 module_type = "robot"
+module_files = ["gazebo/physics.xacro", "gazebo/gazebo.yaml"]
 
 [[units."simulation@".args]]
 name = "world"
@@ -115,6 +116,7 @@ default = "default"
 |-----|---------|
 | `name` | Shown by the clients and the error messages |
 | `kind` | `module`: the id of an installed module of type `module_type`. `catalog-module`: any id of `installer/modules.json`. `file`: the name, without `.<extension>`, of a file of `dir` |
+| `module_files` | Files a `module` must hold: the start of another one is refused, and the panel greys it out |
 | `default` | Value when the start gives none |
 
 `instance` tells which arguments name the instance. It is optional with one argument (`%1`) and
@@ -173,7 +175,7 @@ to start does not arm `on_unit_active_sec` again: use `on_unit_inactive_sec` for
 A timer cannot start itself or another timer. `get` shows the delays and the time left.
 The timer's log, in `get`, says each time it started its unit or skipped it.
 
-`lucyd check` (`pixi run lucyd-check`) validates every manifest: unknown keys and references,
+`lucyd check` (`pixi run lucyd-check`, and `lucy` at each start or change of a module) validates every manifest: unknown keys and references,
 bad specifiers and arguments, dependency or ordering cycles.
 
 ## Unit states
@@ -237,7 +239,7 @@ The same messages travel over two transports, with the same session logic
 The protocol is version 2: clients refuse a daemon that speaks another one. Stop a lucyd that is
 already running before updating.
 
-A template of `list` carries its `args`, each with `name`, `module_type`, `choices` (the files lucyd
+A template of `list` carries its `args`, each with `name`, `module_type`, `refused` (the modules without the `module_files`), `choices` (the files lucyd
 found, for a `file`) and `default`. `instances` gives the `args` of each running instance.
 
 Events only carry changes: a client subscribes, then lists.

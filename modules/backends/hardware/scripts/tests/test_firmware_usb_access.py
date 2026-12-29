@@ -120,7 +120,7 @@ def test_without_a_terminal_sudo_runs_only_when_allowed(monkeypatch, capsys):
     monkeypatch.setattr(usb, "udev_rules_installed", lambda: False)
     monkeypatch.setattr(usb, "matching_tty_nodes", lambda: [])
     usb.ensure_usb_access(allow_prompt=False)
-    assert ran == [] and "pixi run setup-udev" in capsys.readouterr().out
+    assert ran == [] and "lucy allow-usb" in capsys.readouterr().out
     monkeypatch.setenv("LUCY_YES", "1")
     usb.ensure_usb_access(allow_prompt=False)
     assert ["sudo", "-n", "true"] in ran
@@ -147,8 +147,7 @@ def test_nothing_plugged_is_not_blocked(monkeypatch):
     assert usb.blocked_nodes() == []
 
 
-def test_a_blocked_robot_gets_the_command_of_its_install(monkeypatch, capsys):
-    monkeypatch.setattr(usb, "ALLOW_USB", "lucy allow-usb")
+def test_a_blocked_robot_gets_the_command_that_allows_it(capsys):
     assert usb.report_blocked([Path("/dev/ttyACM0")]) == 1
     lines = capsys.readouterr().out.splitlines()
     assert (lines[0], lines[-1]) == ("USB blocked", "$ lucy allow-usb")

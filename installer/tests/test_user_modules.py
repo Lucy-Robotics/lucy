@@ -1,8 +1,9 @@
-"""The modules of a user in an installed Lucy: loaded, compiled into the panel, and followed by lucy dev."""
+"""The modules of a user: loaded, compiled into the panel, and followed by lucy dev."""
 
 import importlib
 import json
 import os
+import socket
 import sys
 import tomllib
 from pathlib import Path
@@ -10,64 +11,68 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT), str(ROOT / "prebuilt")]
+sys.path[:0] = [str(ROOT), str(ROOT.parent / "launcher")]
 import new_module  # noqa: E402
+import place  # noqa: E402
 
-SCRIPTS = ("user_modules", "panel_build", "running_lucy", "lucy_start", "lucy_dev", "lucy_new")
-PACKAGED = {"modules": [{"id": "core", "module_type": "core", "path": "modules/core"},
-                        {"id": "random", "module_type": "addon", "path": "modules/addons/random"}]}
+SCRIPTS = ("user_modules", "running_lucy", "prebuilt.panel_build", "lucy_start", "lucy_dev")
+CATALOG = {"modules": [{"id": "core", "module_type": "core", "path": "modules/core"},
+                       {"id": "random", "module_type": "addon", "path": "modules/addons/random"}]}
 
 
 class Installed:
-    """An installed Lucy whose scripts are imported with its environment."""
+    """A Lucy with its packages, whose scripts are imported as from its folder."""
 
     def __init__(self, folder):
-        self.lucy, self.modules = folder / "share" / "lucy", folder / "modules"
-        for name in ("installer", ".lucy/run", "control_panel", "modules/addons/random"):
+        self.lucy, self.modules, self.packaged = folder / "lucy", folder / "lucy" / "modules", folder / "share" / "lucy" / "panel"
+        for name in ("installer", ".lucy/run", ".lucy/packages", "control_panel", "modules/core", "modules/addons/random"):
             (self.lucy / name).mkdir(parents=True)
+        for module in CATALOG["modules"]:
+            (self.lucy / module["path"] / "module.toml").touch()
+        self.packaged.mkdir(parents=True)
+        (self.lucy / ".lucy" / "packages" / "pixi.toml").touch()
         self.update()
 
     def update(self, panel="packaged"):
         """What an update replaces."""
-        (self.lucy / "installer" / "modules.json").write_text(json.dumps(PACKAGED))
+        (self.lucy / "installer" / "modules.json").write_text(json.dumps(CATALOG))
         (self.lucy / ".lucy" / "installed.json").write_text(json.dumps({"modules": ["core", "random"]}))
-        (self.lucy / "panel").mkdir(exist_ok=True)
-        (self.lucy / "panel" / "index.html").write_text(panel)
+        (self.lucy / ".lucy" / "packages" / "commit").write_text(panel)
+        (self.packaged / "index.html").write_text(panel)
 
-    def catalog(self):
-        return json.loads((self.lucy / "installer" / "modules.json").read_text())["modules"]
+    def read_installed(self):
+        return json.loads((self.lucy / ".lucy" / "installed.json").read_text())
 
     def installed(self):
-        return json.loads((self.lucy / ".lucy" / "installed.json").read_text())["modules"]
+        return self.read_installed()["modules"]
 
     def panel(self):
-        return (self.lucy / "panel" / "index.html").read_text()
+        return (self.panel_build.folder() / "index.html").read_text()
 
     def new(self, kind, name):
         return new_module.create(kind, name, self.modules, set())
 
-    def build(self):
+    def build(self, *changed):
         """What lucy does before it opens the panel."""
         self.user_modules.load()
-        return self.panel_build.build()
+        return self.panel_build.build(self.panel_build.fingerprint(changed))
 
     def run(self, *units):
         """The running units, as lucyd writes them."""
         run = self.lucy / ".lucy" / "run"
-        (run / "lucyd.addr").touch()
         (run / "instances.json").write_text(json.dumps([{"units": [{"name": unit} for unit in units]}]))
 
 
 @pytest.fixture
 def lucy(tmp_path, monkeypatch):
     installed = Installed(tmp_path)
-    for name, value in {"LUCY_ROOT": installed.lucy, "LUCY_WORKSPACE": installed.lucy,
-                        "LUCY_PANEL_DIR": installed.lucy / "panel", "PIXI_PROJECT_ROOT": tmp_path}.items():
-        monkeypatch.setenv(name, str(value))
+    for name, value in {"ROOT": installed.lucy, "MODULES": installed.modules, "PACKAGES": installed.lucy / ".lucy" / "packages"}.items():
+        monkeypatch.setattr(place, name, value)
+    monkeypatch.setenv("CONDA_PREFIX", str(tmp_path))
     for name in SCRIPTS:
         monkeypatch.delitem(sys.modules, name, raising=False)
     for name in SCRIPTS:
-        setattr(installed, name, importlib.import_module(name))
+        setattr(installed, name.rpartition(".")[2], importlib.import_module(name))
     yield installed
     for name in SCRIPTS:
         sys.modules.pop(name, None)
@@ -78,7 +83,7 @@ def test_a_module_of_the_user_is_found_where_lucy_reads_its_own(lucy):
     lucy.new("program", "my_wave")
     lucy.user_modules.load()
     assert lucy.installed() == ["core", "random", "my_wave", "my_arm"]
-    arm = lucy.catalog()[-1]
+    arm = lucy.read_installed()["user"][-1]
     assert (arm["name"], arm["module_type"]) == ("My Arm", "robot")
     assert (lucy.lucy / arm["path"] / "config" / "robot_definition.yaml").is_file()
 
@@ -97,20 +102,15 @@ def test_modules_stay_after_an_update_and_leave_when_removed(lucy):
     assert (lucy.modules / "addons" / "my_dance" / "program.py").is_file()
 
 
-def test_lucy_new_refuses_the_name_of_a_module_of_another_kind(lucy, monkeypatch, capsys):
-    for kind, code in (("robot", 0), ("program", 1)):
-        monkeypatch.setattr(sys, "argv", ["lucy new", kind, "my_arm"])
-        assert lucy.lucy_new.main() == code
-    assert "already has a module named my_arm" in capsys.readouterr().err
-    assert lucy.catalog()[-1]["module_type"] == "robot"
-
-
 @pytest.mark.parametrize("manifest, reason", [
     ("name = ", "module.toml: "), ("colour = 'red'", "a manifest holds only"),
-    ("[[api.topic]]\nname = '/x'", "each [[api.topic]] has")])
+    ("requires = ['gazebo']", "does not have gazebo"),
+    ("[[api.topic]]\nname = '/x'", "each [[api.topic]] has"),
+    ("[api.topic]\nname = '/x'\ntype = 'x/msg/Y'\naccess = 'publish'", "each [[api.topic]] is a table"),
+    ("when = 1", "module.toml: "), ("requires = 1", "module.toml: ")])
 def test_a_broken_module_is_left_out_with_the_reason(lucy, capsys, manifest, reason):
     lucy.new("addon", "broken").joinpath("module.toml").write_text(manifest)
-    lucy.new("addon", "random")
+    lucy.new("robot", "random")
     lucy.new("program", "my_wave")
     lucy.user_modules.load()
     errors = capsys.readouterr().err
@@ -148,7 +148,26 @@ def test_the_panel_is_built_only_when_an_interface_changed(lucy, node):
     lucy.update("packaged again")
     assert lucy.build() and lucy.panel() == "build 6"
     index.unlink()
-    assert lucy.build() and lucy.panel() == "build 8"
+    assert lucy.build() and lucy.panel() == "packaged again" and len(node) == 6
+
+
+def test_the_panel_is_built_when_a_source_of_lucy_changed(lucy, node):
+    for name in ("control_panel/src/main.tsx", "modules/addons/random/panel/index.tsx", "control_panel/test/a.test.ts"):
+        (lucy.lucy / name).parent.mkdir(parents=True, exist_ok=True)
+        (lucy.lucy / name).write_text(name)
+    assert lucy.build("control_panel/test/a.test.ts", "installer/lucy_cli.py", "control_panel/README.md") and not node
+    assert lucy.build("control_panel/src/main.tsx") and lucy.panel() == "build 2"
+    assert lucy.build("modules/addons/random/panel/index.tsx") and lucy.panel() == "build 4"
+    assert lucy.build("control_panel/src/deleted.tsx") and lucy.panel() == "build 6"
+    assert lucy.build() and lucy.panel() == "packaged"
+
+
+def test_the_page_of_the_panel_lists_the_installed_modules(lucy):
+    (lucy.packaged / "index.html").write_text("<html><head></head></html>")
+    for modules in (["core"], ["core", "random"], ["core", "random"]):
+        (lucy.lucy / ".lucy" / "installed.json").write_text(json.dumps({"modules": modules}))
+        lucy.panel_build.show_installed_modules()
+        assert lucy.panel() == f"<html><head><script>globalThis.LUCY_MODULES={json.dumps(modules)}</script></head></html>"
 
 
 def test_an_addon_that_does_not_build_leaves_the_panel_as_it_was(lucy, node, capsys):
@@ -205,6 +224,7 @@ echo "$@" >> "{Lucyctl.called}"
 if [ "$1" = start ] && [ -e "{Lucyctl.refuses}" ]; then exit 1; fi
 ''')
     path.chmod(0o755)
+    (tmp_path / "lucyd").symlink_to("/usr/bin/true")
     monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
     return Lucyctl()
 
@@ -215,8 +235,12 @@ RESTART = ["stop lucy.emulator@my_arm --wait", "start lucy.emulator@my_arm"]
 @pytest.mark.parametrize("backend, commands", [("emulator", RESTART), ("hardware", [])])
 def test_a_saved_file_never_restarts_a_real_robot(lucy, lucyctl, backend, commands):
     lucy.run(f"lucy.{backend}@my_arm")
-    assert lucy.running_lucy.reload()
-    lucy.running_lucy.restart_simulated_robot()
+    address = lucy.lucy / ".lucy" / "run" / "lucyd.addr"
+    address.write_text("127.0.0.1:1")
+    assert lucy.running_lucy.main("reload", "--restart") == 0 and lucyctl.commands() == []
+    with socket.create_server(("127.0.0.1", 0)) as lucyd:
+        address.write_text(f"127.0.0.1:{lucyd.getsockname()[1]}")
+        assert lucy.running_lucy.main("reload", "--restart") == 0
     assert lucyctl.commands() == ["reload", *commands]
 
 
@@ -297,7 +321,7 @@ def dev(lucy, monkeypatch):
         monkeypatch.setattr(lucy.lucy_dev.subprocess, "Popen", Vite)
         monkeypatch.setattr(lucy.lucy_dev.time, "sleep", lambda _: next(left, lambda: stopped.append(True))())
         lucy.user_modules.load()
-        lucy.lucy_dev.follow_changes(stopped)
+        lucy.lucy_dev.follow_changes(stopped, 4010)
 
     return follow
 
@@ -330,12 +354,6 @@ def test_lucy_dev_goes_on_when_npm_cannot_install(lucy, dev, monkeypatch):
     assert failed == [libraries.parent] and steps == ["after"]
 
 
-def test_lucy_dev_shows_the_panel_where_the_running_lucy_put_it(lucy, dev, capsys):
-    lucy.lucy_start.PANEL_PORT.write_text("4999")
-    dev()
-    assert "shows here: http://localhost:4999" in capsys.readouterr().out
-
-
 def test_lucy_dev_needs_node_only_for_an_interface(lucy, monkeypatch, capsys):
     started, stopped = [], []
 
@@ -351,7 +369,7 @@ def test_lucy_dev_needs_node_only_for_an_interface(lucy, monkeypatch, capsys):
 
     def next_step(_):
         if not started:
-            assert f"shows here: http://localhost:{lucy.lucy_start.PORT}" in capsys.readouterr().out
+            assert "shows here: http://localhost:4010" in capsys.readouterr().out
             lucy.new("addon", "my_button")
         elif len(started) == 1:
             assert f"shows here: http://localhost:{lucy.lucy_dev.PORT}" in capsys.readouterr().out
@@ -362,5 +380,5 @@ def test_lucy_dev_needs_node_only_for_an_interface(lucy, monkeypatch, capsys):
     monkeypatch.setattr(lucy.lucy_dev, "start_vite", lambda interfaces: started.append(len(interfaces)) or Vite())
     monkeypatch.setattr(lucy.lucy_dev.time, "sleep", next_step)
     lucy.new("robot", "my_arm")
-    lucy.lucy_dev.follow_changes(stopped)
+    lucy.lucy_dev.follow_changes(stopped, 4010)
     assert started == [1, "stopped", 2, "stopped"]

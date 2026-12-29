@@ -1,6 +1,5 @@
 import json
 import os
-import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -9,7 +8,6 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import gen_modules  # noqa: E402
 import install  # noqa: E402
 import lucy_cli  # noqa: E402
 
@@ -87,12 +85,22 @@ def test_lucy_finds_pixi_before_its_folder_is_on_the_path(tmp_path, monkeypatch)
     assert lucy_cli.run(["pixi"]) == 7
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")
+def test_ctrl_c_stops_what_would_come_after_the_command(monkeypatch):
+    command = "import os, signal; os.kill(os.getppid(), signal.SIGINT); os.kill(os.getpid(), signal.SIGINT)"
+    with pytest.raises(KeyboardInterrupt):
+        lucy_cli.run([sys.executable, "-c", command])
+    monkeypatch.setattr(lucy_cli, "command", lambda args: lucy_cli.run([sys.executable, "-c", command]))
+    assert lucy_cli.main(["update"]) == 130
+
+
 @pytest.fixture
 def clone(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(lucy_cli, "ROOT", tmp_path)
-    monkeypatch.setattr(lucy_cli, "install_py", lambda *a: calls.append(list(a)) or 0)
+    monkeypatch.setattr(lucy_cli, "install_modules", lambda *a: calls.append(list(a)) or 0)
     monkeypatch.setattr(lucy_cli, "restart_running_lucy", lambda: False)
+    monkeypatch.setattr(lucy_cli, "in_lucy", lambda *script: 0)
     (tmp_path / "installer").mkdir(parents=True)
     (tmp_path / "installer" / "modules.json").write_text((ROOT / "modules.json").read_text())
     return tmp_path, calls
@@ -144,92 +152,9 @@ def test_update_pulls_then_installs(clone, monkeypatch):
     (root / ".git").mkdir()
     ran = []
     monkeypatch.setattr(lucy_cli, "run", lambda cmd, env=None: ran.append(cmd) or 0)
+    monkeypatch.setattr(lucy_cli, "in_lucy", lambda *script: ran.append(list(script)) or 0)
     assert lucy_cli.main(["update"]) == 0
-    assert ran == [["git", "pull", "--ff-only"]] and calls == [[]]
-
-
-GENERATE = """import json, sys
-from pathlib import Path
-if Path("broken").exists():
-    sys.exit(1)
-ids = sorted(path.parent.name for path in Path("modules").glob("*/*/module.toml"))
-Path("installer/modules.json").write_text(
-    json.dumps({"modules": [{"id": name, "module_type": "addon"} for name in ids]}, indent=2))
-"""
-
-
-def _git(cwd, *args):
-    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", *args],
-                   cwd=cwd, check=True)
-
-
-def _add_module(root, name):
-    folder = root / "modules" / "addons" / name
-    folder.mkdir(parents=True)
-    (folder / "module.toml").touch()
-    subprocess.run([sys.executable, "installer/gen_modules.py"], cwd=root, check=True)
-
-
-@pytest.fixture
-def clone_with_own_module(tmp_path, monkeypatch):
-    """A clone with a module of `lucy new`, and an upstream that added one since."""
-    upstream, root, calls = tmp_path / "upstream", tmp_path / "clone", []
-    (upstream / "installer").mkdir(parents=True)
-    (upstream / "installer" / "gen_modules.py").write_text(GENERATE)
-    _git(upstream, "init", "-q")
-    for name in ("first", "second"):
-        _add_module(upstream, name)
-        _git(upstream, "add", ".")
-        _git(upstream, "commit", "-qm", name)
-        if name == "first":
-            _git(tmp_path, "clone", "-q", str(upstream), str(root))
-    _add_module(root, "mine")
-    monkeypatch.setattr(lucy_cli, "ROOT", root)
-    monkeypatch.setattr(lucy_cli.module_selection, "current_environment", lambda root: "local")
-    monkeypatch.setattr(lucy_cli, "install_py", lambda *a: calls.append(list(a)) or 0)
-    return root, calls
-
-
-def _catalog(root):
-    return lucy_cli.module_selection.module_ids(lucy_cli.module_selection.catalog(root))
-
-
-def test_update_keeps_a_module_of_lucy_new_when_upstream_changed_the_catalog(clone_with_own_module):
-    root, calls = clone_with_own_module
-    assert lucy_cli.main(["update"]) == 0
-    assert _catalog(root) == ["first", "mine", "second"] and calls == [[]]
-
-
-def test_an_update_that_fails_keeps_the_module_for_the_next_one(clone_with_own_module):
-    root, calls = clone_with_own_module
-    (root / "broken").touch()
-    assert lucy_cli.main(["update"]) != 0
-    assert _catalog(root) == ["first", "mine"] and not calls
-    (root / "broken").unlink()
-    assert lucy_cli.main(["update"]) == 0
-    assert _catalog(root) == ["first", "mine", "second"]
-
-
-def test_a_new_module_keeps_the_local_environment_of_the_clone(clone, monkeypatch):
-    root, _ = clone
-    monkeypatch.delenv("LUCY_PIXI_ENV", raising=False)
-    selection = lucy_cli.module_selection
-    catalog = selection.catalog(root)
-    selection.save(root, ["video_stream"], catalog)
-    assert selection.current_environment(root) == "local"
-    manifest = root / "pixi.toml"
-    manifest.write_text((ROOT.parent / "pixi.toml").read_text(encoding="utf-8"), encoding="utf-8")
-    lucy_cli.local_environment.ensure(root, selection.local_features(selection.selected(root, catalog), catalog))
-    before = manifest.read_text(encoding="utf-8")
-
-    def generate(command):
-        modules = gen_modules.load_manifests(ROOT.parent)
-        manifest.write_text(gen_modules.render_pixi(manifest.read_text(encoding="utf-8"), modules), encoding="utf-8")
-        return 0
-
-    monkeypatch.setattr(lucy_cli, "run", generate)
-    assert lucy_cli.main(["new", "robot", "my_arm"]) == 0
-    assert "\nlocal = " in before and manifest.read_text(encoding="utf-8") == before
+    assert ran == [["git", "pull", "--ff-only"], ["installer/module_commands.py", "update"]] and calls == [[]]
 
 
 def test_build_rebuilds_like_the_old_rebuild_entry(clone):
@@ -284,52 +209,20 @@ def test_a_change_restarts_a_running_lucy_once_its_install_succeeds(clone, monke
     assert "Restarting the running Lucy to load teleop_hand." in capsys.readouterr().out
     _select(root, ["so_arm101_urdf", "teleop_hand"])
     assert lucy_cli.main(["add", "teleop_hand"]) == 0
-    monkeypatch.setattr(lucy_cli, "install_py", lambda *a: 1)
+    monkeypatch.setattr(lucy_cli, "install_modules", lambda *a: 1)
     assert lucy_cli.main(["remove", "teleop_hand"]) == 1
     assert restarts == [1] and "Restarting" not in capsys.readouterr().out
 
 
-def _lucyd_listening(root):
-    server = socket.create_server(("127.0.0.1", 0))
-    address = f"127.0.0.1:{server.getsockname()[1]}"
-    (root / ".lucy" / "run").mkdir(parents=True)
-    (root / ".lucy" / "run" / "lucyd.addr").write_text(address)
-    return server, address
-
-
-def test_a_change_reloads_the_running_lucyd_of_this_clone(clone, monkeypatch, capsys):
-    root, calls = clone
+def test_a_change_reloads_the_running_lucy_once_its_install_succeeds(clone, monkeypatch):
+    root, _ = clone
     _select(root, ["so_arm101_urdf"])
-    commands = []
-    monkeypatch.setattr(lucy_cli, "run", lambda command: commands.append(command) or 0)
-    monkeypatch.setattr(lucy_cli.module_selection, "current_environment", lambda root: "local")
-    server, address = _lucyd_listening(root)
-    with server:
-        assert lucy_cli.main(["add", "teleop_hand"]) == 0
-        assert commands == [["pixi", "run", "-e", "local", "lucyctl", "--", "--address", address, "reload"]]
-        assert "The running Lucy now follows the change of teleop_hand." in capsys.readouterr().out
-        monkeypatch.setattr(lucy_cli, "install_py", lambda *a: 1)
-        assert lucy_cli.main(["add", "teleop_gamepad"]) == 1
-        assert len(commands) == 1
-
-
-def test_a_refused_reload_keeps_the_install_and_says_to_restart_lucy(clone, monkeypatch, capsys):
-    root, calls = clone
-    _select(root, ["so_arm101_urdf"])
-    monkeypatch.setattr(lucy_cli, "run", lambda command: 1)
-    server, _ = _lucyd_listening(root)
-    with server:
-        assert lucy_cli.main(["add", "teleop_hand"]) == 0
-    assert "quit it and run lucy again" in capsys.readouterr().err
-
-
-def test_the_address_left_by_a_dead_lucyd_is_ignored(clone, monkeypatch):
-    root, calls = clone
-    _select(root, ["so_arm101_urdf"])
-    monkeypatch.setattr(lucy_cli, "run", lambda command: pytest.fail("no lucyd to reload"))
-    server, _ = _lucyd_listening(root)
-    server.close()
+    scripts = []
+    monkeypatch.setattr(lucy_cli, "in_lucy", lambda *script: scripts.append(script) or 0)
     assert lucy_cli.main(["add", "teleop_hand"]) == 0
+    assert scripts == [("installer/running_lucy.py", "reload")]
+    monkeypatch.setattr(lucy_cli, "install_modules", lambda *a: 1)
+    assert lucy_cli.main(["add", "teleop_gamepad"]) == 1 and len(scripts) == 1
 
 
 def test_a_change_says_nothing_more_when_no_lucy_runs(clone, capsys):

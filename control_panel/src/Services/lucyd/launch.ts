@@ -92,6 +92,11 @@ export function launchRobots(modules: ModuleInfo[]): string[] {
         .sort();
 }
 
+/** The robot lacks what this backend needs, e.g. the physics of Gazebo. */
+export function refusesRobot(unit: UnitSummary, robot: string): boolean {
+    return (unit.args ?? []).some(({ refused }) => refused?.includes(robot));
+}
+
 /** Starts `unit` for `robot`: lucyd names the instance, the other arguments keep their default. */
 export function startCommand(unit: UnitSummary, robot: string | undefined): StartCommand | undefined {
     if (!unit.template) return { cmd: 'start', unit: unit.name };

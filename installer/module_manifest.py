@@ -1,4 +1,4 @@
-"""What a module.toml may hold, for the catalog of the repo (gen_modules.py) and of an installed Lucy (user_modules.py)."""
+"""What a module.toml may hold, for the catalog of Lucy (gen_modules.py) and the modules of the user (user_modules.py)."""
 
 from __future__ import annotations
 
@@ -34,9 +34,9 @@ def api_routes(where: str, api: dict) -> dict[str, list[dict]]:
     for kind, entries in sorted(api.items()):
         fields = API_FIELDS[kind]
         required = fields - {"control"}
-        for entry in entries if isinstance(entries, list) else [entries]:
-            if not isinstance(entry, dict):
-                raise SystemExit(f"{where}: each [[api.{kind}]] is a table")
+        if not isinstance(entries, list) or not all(isinstance(entry, dict) for entry in entries):
+            raise SystemExit(f"{where}: each [[api.{kind}]] is a table")
+        for entry in entries:
             text = all(isinstance(entry.get(f), str) and entry[f] for f in required)
             if set(entry) - fields or not text or not isinstance(entry.get("control", False), bool):
                 raise SystemExit(f"{where}: each [[api.{kind}]] has {sorted(required)} as text, no other field")

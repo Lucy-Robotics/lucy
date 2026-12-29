@@ -1,6 +1,7 @@
 """installer/install.sh, run with fake system commands and a git that writes a fake clone."""
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -12,7 +13,7 @@ import pytest
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Linux and macOS installer")
 
 SCRIPT = Path(__file__).resolve().parents[1] / "install.sh"
-REAL_TOOLS = ("sh", "ls", "sed", "cat", "mkdir", "chmod", "cp", "rm", "tar", "gzip", "grep", "mv", "rmdir", "basename", "sort", "head")
+REAL_TOOLS = ("sh", "ls", "sed", "cat", "mkdir", "chmod", "cp", "rm", "tar", "gzip", "grep", "mv", "rmdir", "basename", "sort", "head", "mktemp")
 FAKE_TOOL = '#!/bin/sh\necho "{name} $*" >> "$LOG"\n'
 FAKE_GIT = FAKE_TOOL.format(name="git") + """
 if [ "$1" = clone ]; then
@@ -21,7 +22,17 @@ if [ "$1" = clone ]; then
 fi
 """
 FAKE_PYTHON = '#!/bin/sh\necho "python3 $* yes=${LUCY_YES:-} pixi=$LUCY_PIXI_AUTO_UPGRADE tmux=$LUCY_TMUX_AUTO_INSTALL" >> "$LOG"\n'
-FAKE_PIXI = '#!/bin/sh\n[ "$1" = --version ] && echo "pixi {version}" && exit\necho "pixi $*" >> "$LOG"\n'
+# Its git puts the sources of Lucy in the folder that -C names.
+FAKE_PIXI = """#!/bin/sh
+[ "$1" = --version ] && echo "pixi {version}" && exit
+echo "pixi $*" >> "$LOG"
+case "$*" in
+  *" fetch "*) [ -z "$NO_GITHUB" ] || exit 128;;
+  *" reset "*)
+    mkdir -p "$6/installer" "$6/.git" && : > "$6/installer/lucy_cli.py"
+    printf '#!/bin/sh\\necho "lucy $*" >> "$LOG"\\necho "started $*"\\n' > "$6/lucy" && chmod +x "$6/lucy";;
+esac
+"""
 FAKE_CURL = FAKE_TOOL.format(name="curl") + """
 case "$*" in *" -o "*) [ -f "$ARCHIVE" ] || exit 22; for out; do :; done; cp "$ARCHIVE" "$out";; esac
 """
@@ -46,8 +57,10 @@ class Machine:
         self.archive = root / "release.tar.gz"
         with tarfile.open(self.archive, "w:gz") as archive:
             archive.add(SCRIPT.parent / "prebuilt" / "workspace.toml", "pixi.toml")
-            for name in ("pixi.lock", "lucy"):
-                archive.addfile(tarfile.TarInfo(name))
+            archive.addfile(tarfile.TarInfo("pixi.lock"))
+            commit = root / "commit"
+            commit.write_text("abc123\n")
+            archive.add(commit, "commit")
 
     def add(self, name, text=None):
         path = self.bin / name
@@ -65,8 +78,9 @@ class Machine:
     def install(self, *args, **env):
         result = subprocess.run(
             ["/bin/sh", "-s", "--", *args], input=SCRIPT.read_text(), text=True, capture_output=True,
-            cwd=self.root, timeout=20, env={"PATH": str(self.bin), "LOG": str(self.log), "HOME": str(self.root), "ARCHIVE": str(self.archive), **env})
-        return result.returncode, result.stdout + result.stderr, self.log.read_text().splitlines()
+            cwd=self.root, timeout=20, env={"PATH": str(self.bin), "LOG": str(self.log), "HOME": str(self.root), "ARCHIVE": str(self.archive), "NO_GITHUB": "", **env})
+        log = re.sub(r"/lucy\.\w{6}\b", "/lucy.tmp", self.log.read_text())
+        return result.returncode, result.stdout + result.stderr, log.splitlines()
 
 
 @pytest.fixture
@@ -75,32 +89,44 @@ def machine(tmp_path):
 
 
 RELEASE = "https://github.com/Lucy-Robotics/lucy/releases/latest/download/lucy-prebuilt.tar.gz"
-DOWNLOAD = [f"curl -fsSL {RELEASE} -o .download/archive", "pixi install --locked"]
 
 
-def test_by_default_it_installs_the_prebuilt_lucy_without_git_or_python(machine):
+def steps(machine):
+    """What an install runs: the packages, the commit they were built from, then the modules."""
+    folder = f"{machine.root}/lucy.tmp"
+    git = f"pixi exec --spec git git -C {folder} "
+    return [f"curl -fsSL {RELEASE} -o {folder}/.lucy/packages/archive",
+            f"{git}init --quiet --initial-branch master",
+            f"{git}remote add origin https://github.com/Lucy-Robotics/lucy",
+            f"{git}config branch.master.remote origin",
+            f"{git}config branch.master.merge refs/heads/master",
+            f"{git}fetch --quiet --depth 1 origin abc123",
+            f"{git}reset --quiet --hard FETCH_HEAD",
+            "pixi install --locked --manifest-path .lucy/packages/pixi.toml",
+            "lucy install"]
+
+
+def test_by_default_it_clones_lucy_with_its_packages_without_git_or_python(machine):
     machine.remove("git", "python3")
     code, out, log = machine.install()
-    assert code == 0 and f"installed in {machine.root}/lucy" in out
-    assert log == DOWNLOAD
-    assert sorted(os.listdir(machine.root / "lucy")) == ["lucy", "pixi.lock", "pixi.toml"]
+    assert code == 0 and f"installed in {machine.root}/lucy" in out, out
+    assert log == steps(machine)
+    assert sorted(os.listdir(machine.root / "lucy" / ".lucy" / "packages")) == ["commit", "pixi.lock", "pixi.toml"]
+    assert [path.name for path in machine.root.glob("lucy*")] == ["lucy"]
 
 
 @pytest.mark.parametrize("folder", ["lucy", "l'été $HOME `id` \"x\" \\"])
 def test_the_lucy_command_starts_the_installed_lucy_from_any_folder(machine, folder):
     assert machine.install(LUCY_DIR=folder)[0] == 0
-    installed = machine.root / folder / "lucy"
-    installed.write_text('#!/bin/sh\necho "started $*"\n')
-    installed.chmod(0o755)
     command = [str(machine.root / ".local" / "bin" / "lucy"), "allow-usb", "a b"]
-    assert subprocess.run(command, cwd="/", capture_output=True, text=True, check=True).stdout == "started allow-usb a b\n"
+    assert subprocess.run(command, cwd="/", env={"PATH": str(machine.bin), "LOG": str(machine.log)}, capture_output=True, text=True, check=True).stdout == "started allow-usb a b\n"
 
 
 @pytest.mark.parametrize("shell, startup_file", [("/bin/bash", ".bashrc"), ("/usr/bin/zsh", ".zshrc"), ("/usr/bin/fish", None)])
 def test_the_folder_of_the_lucy_command_is_added_once_to_the_path(machine, shell, startup_file):
     commands = machine.root / ".local" / "bin"
-    for _ in range(2):
-        code, out, _ = machine.install(SHELL=shell)
+    for folder in ("lucy", "other"):
+        code, out, _ = machine.install(SHELL=shell, LUCY_DIR=folder)
         assert code == 0
     if startup_file is None:
         assert f"To start it: {commands}/lucy" in out and not list(machine.root.glob(".*rc"))
@@ -118,8 +144,10 @@ def test_a_terminal_that_finds_lucy_needs_no_change(machine):
 def test_only_linux_is_told_about_the_usb_port_of_a_real_arm(machine, system, machine_type, is_told):
     machine.add("uname", f'#!/bin/sh\ncase "$1" in -s) echo {system};; -m) echo {machine_type};; esac\n')
     machine.add("xcode-select")
-    code, out, _ = machine.install()
+    code, out, log = machine.install()
     assert code == 0 and ("lucy allow-usb" in out) == is_told
+    # macOS checks each new program at its first start.
+    assert ("warm_up.py" in log[-1]) != is_told
 
 
 @pytest.mark.parametrize("found", [None, "0.84.9", "0.9.0"])
@@ -131,15 +159,16 @@ def test_pixi_is_installed_when_missing_or_too_old(machine, found):
     machine.add("bash", f"#!/bin/sh\nmkdir -p {home}\ncp {machine.bin}/tool {home}/pixi\n")
     machine.add("tool", FAKE_PIXI.format(version="0.86.0"))
     code, _, log = machine.install()
-    assert code == 0 and log == [DOWNLOAD[0], "curl -fsSL https://pixi.sh/install.sh", DOWNLOAD[1]]
+    first, *others = steps(machine)
+    assert code == 0 and log == [first, "curl -fsSL https://pixi.sh/install.sh", *others]
 
 
-def test_an_update_keeps_the_files_of_the_user(machine):
+def test_run_again_it_updates_lucy_and_keeps_the_files_of_the_user(machine):
     machine.install()
-    (machine.root / "lucy" / "modules").mkdir()
+    (machine.root / "lucy" / "mine.txt").touch()
     code, _, log = machine.install()
-    assert code == 0 and log == DOWNLOAD * 2
-    assert (machine.root / "lucy" / "modules").is_dir()
+    assert code == 0 and log == [*steps(machine), steps(machine)[-2], "lucy update"]
+    assert (machine.root / "lucy" / "mine.txt").is_file()
 
 
 def test_a_failed_download_installs_nothing(machine):
@@ -147,39 +176,26 @@ def test_a_failed_download_installs_nothing(machine):
     assert code == 1 and "could not download" in out and len(log) == 1
 
 
-@pytest.mark.parametrize("is_update", [False, True])
-@pytest.mark.parametrize("curl_code", [18, 0])
-def test_a_download_cut_midway_changes_nothing_and_the_same_command_works_again(machine, is_update, curl_code):
-    if is_update:
-        machine.install()
-    lucy = machine.root / "lucy"
-    before = {file.name: file.read_bytes() for file in lucy.glob("*")}
-    half = machine.root / "half"
-    half.write_bytes(machine.archive.read_bytes()[:-40])
-    machine.add("curl", f'#!/bin/sh\nfor out; do :; done\ncp {half} "$out"\nexit {curl_code}\n')
-    code, out, _ = machine.install()
-    assert code == 1 and "could not download" in out
-    assert {file.name: file.read_bytes() for file in lucy.iterdir()} == before
+@pytest.mark.parametrize("problem", ["curl fails", "curl stops midway", "no GitHub"])
+def test_an_install_cut_midway_leaves_nothing_and_the_same_command_works_again(machine, problem):
+    if problem != "no GitHub":
+        half = machine.root / "half"
+        half.write_bytes(machine.archive.read_bytes()[:-40])
+        machine.add("curl", f'#!/bin/sh\nfor out; do :; done\ncp {half} "$out"\nexit {18 if problem == "curl fails" else 0}\n')
+    code, out, _ = machine.install(NO_GITHUB="1" if problem == "no GitHub" else "")
+    assert code != 0 and (problem == "no GitHub" or "could not download" in out)
+    assert [path.name for path in machine.root.glob("lucy*")] == ["lucy"] and not os.listdir(machine.root / "lucy")
     machine.add("curl", FAKE_CURL)
-    (lucy / ".download").mkdir()
     assert machine.install()[0] == 0
 
 
-@pytest.mark.parametrize("file, reason", [("install.py", "is a clone"), ("mine.txt", "holds other files")])
-def test_the_prebuilt_lucy_never_lands_in_a_folder_that_is_not_its_own(machine, file, reason):
-    (machine.root / "lucy").mkdir()
-    (machine.root / "lucy" / file).touch()
+@pytest.mark.parametrize("file, reason", [("installer/lucy_cli.py", "run 'lucy update'"), ("mine.txt", "holds other files")])
+def test_it_never_lands_in_a_folder_that_holds_something(machine, file, reason):
+    path = machine.root / "lucy" / file
+    path.parent.mkdir(parents=True)
+    path.touch()
     code, out, log = machine.install()
-    assert code == 1 and reason in out and log == []
-
-
-def test_another_pixi_project_is_left_alone(machine):
-    project = machine.root / "lucy"
-    project.mkdir()
-    (project / "pixi.toml").write_text('[workspace]\nname = "lucy"\n')
-    (project / "pixi.lock").touch()
-    code, out, log = machine.install()
-    assert code == 1 and "holds other files" in out and log == []
+    assert code == 1 and reason in out and log == [] and path.is_file()
 
 
 def test_an_unknown_argument_is_refused(machine):

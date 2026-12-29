@@ -53,6 +53,9 @@ pub struct ArgSpec {
     /// With `kind = "module"`, the argument must be the id of an installed module
     /// of this type (e.g. `module_type = "robot"`).
     pub module_type: Option<String>,
+    /// With `kind = "module"`, files the module must hold, e.g. what Gazebo needs of a robot.
+    #[serde(default)]
+    pub module_files: Vec<String>,
     /// With `kind = "file"`, the argument must be the name, without `.<extension>`, of a
     /// file of this folder.
     pub dir: Option<String>,

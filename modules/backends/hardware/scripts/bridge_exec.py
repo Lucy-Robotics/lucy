@@ -95,6 +95,8 @@ def bridge_executable(bridge: str, prefixes: Sequence[str] | None = None) -> str
         for candidate in (lib_dir / executable, lib_dir / f"{executable}.exe"):
             if candidate.is_file():
                 return str(candidate)
+    if (Path(__file__).resolve().parents[4] / ".lucy" / "packages").is_dir():
+        raise LookupError(f"The firmware of this robot is not installed. To compile it: lucy add {package.removeprefix('lucy_')}")
     raise LookupError(
         f"{package} is not built (`ros2 run {package} {executable}` would fail): "
         "run `pixi run firmware-setup`, then `pixi run build`"

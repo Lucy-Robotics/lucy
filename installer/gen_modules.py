@@ -42,13 +42,18 @@ SOLVE_GROUP = "lucy"
 SINGLETONS = {"modules/core": "core", "modules/lucy": "core", "control_panel": "panel"}  # modules with no type folder
 
 
+def own_folders(dirpath: str, dirnames: list[str]) -> list[str]:
+    """Without the modules of other makers: `lucy add` clones each one with its own .git."""
+    return sorted(d for d in dirnames if d not in SKIP_DIRS and not Path(dirpath, d, ".git").exists())
+
+
 def walk(root: Path):
     """Files of the repo, skipping build outputs and COLCON_IGNORE trees."""
     for dirpath, dirnames, filenames in os.walk(root):
         if "COLCON_IGNORE" in filenames:
             dirnames[:] = []
             continue
-        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+        dirnames[:] = own_folders(dirpath, dirnames)
         for name in sorted(filenames):
             yield Path(dirpath) / name
 
@@ -61,7 +66,7 @@ def module_folders(root: Path) -> dict[str, tuple[str, Path]]:
     """{id: (module type, folder)} of every folder holding a module.toml."""
     found = {}
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+        dirnames[:] = own_folders(dirpath, dirnames)
         if "module.toml" not in filenames:
             continue
         folder = Path(dirpath)

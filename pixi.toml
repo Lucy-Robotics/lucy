@@ -2,8 +2,8 @@
 name = "lucy"
 description = "Lucy / InMoov ROS 2 Jazzy workspace (RoboStack + Pixi)"
 channels = [
-  "https://prefix.dev/robostack-jazzy",
   "https://prefix.dev/conda-forge",
+  "https://prefix.dev/robostack-jazzy",
 ]
 platforms = [
   "linux-64",
@@ -54,11 +54,14 @@ lucyd-test = "cargo fmt --all --manifest-path apps/lucyd/Cargo.toml -- --check &
 # The pixi.toml and pixi.lock that install the package of prebuilt-package.
 prebuilt-workspace = "python installer/prebuilt/write_workspace.py"
 
-# The default modules as a conda package in build/prebuilt/.
+# Conda packages in build/prebuilt/: the default modules in one, then one per module `lucy add` downloads.
 # Its own empty environment: default activates Visual Studio, and the recipe activates it again,
 # which makes PATH too long for Windows.
 [feature.prebuilt.tasks]
-prebuilt-package = "pixi exec --spec rattler-build==0.81.0 rattler-build build --experimental --recipe installer/prebuilt/recipe.yaml --output-dir build/prebuilt -c https://prefix.dev/robostack-jazzy -c https://prefix.dev/conda-forge"
+prebuilt-build = { args = ["recipe"], cmd = "pixi exec --spec rattler-build==0.81.0 rattler-build build --experimental --recipe {{ recipe }} --output-dir build/prebuilt -c https://prefix.dev/conda-forge -c https://prefix.dev/robostack-jazzy" }
+prebuilt-recipe = "pixi exec --spec python=3.13 python installer/prebuilt/module_packages.py"
+# The modules `lucy add` downloads are built against the package of Lucy.
+prebuilt-package = { depends-on = [{ task = "prebuilt-build", args = ["installer/prebuilt/recipe.yaml"] }, "prebuilt-recipe", { task = "prebuilt-build", args = ["build/prebuilt-recipe/recipe.yaml"] }] }
 
 [feature.build.target.unix.tasks]
 ros-build = { cmd = "python installer/colcon_prune_stale.py && (colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev || colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev) && bash installer/macos/link_workspace_libs.sh", inputs = ["modules", "build/lucy_colcon_defaults.yaml"], env = { COLCON_DEFAULTS_FILE = "build/lucy_colcon_defaults.yaml" }, depends-on = ["colcon-defaults"] }
@@ -171,7 +174,7 @@ jinja2 = "*"
 # Installed but NOT the default RMW: lucyd units select it per instance via env
 # RMW_IMPLEMENTATION=rmw_zenoh_cpp. Pinned to the latest robostack-jazzy build (0.2.13,
 # linux-64/linux-aarch64/osx-64/osx-arm64/win-64); ships the rmw_zenohd router binary.
-ros-jazzy-rmw-zenoh-cpp = "0.2.13"
+ros-jazzy-rmw-zenoh-cpp = "==0.2.13"
 
 # RealSense is not a Pixi dependency. Build it locally when needed:
 #   ./installer/build_local_realsense.sh  (or LUCY_BUILD_REALSENSE=1 python3 install.py)
