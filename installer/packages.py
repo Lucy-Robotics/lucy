@@ -56,6 +56,10 @@ def files_in(folder: Path) -> list[str]:
             if path.is_file() and not {".git", "node_modules", "__pycache__"} & set(path.relative_to(folder).parts)]
 
 
+def ros_packages() -> dict[str, Path]:
+    return {ElementTree.parse(path).findtext("name"): path.parent for path in ROOT.glob("modules/**/package.xml")}
+
+
 def to_compile(modules: list[str], picks: list[str], catalog: dict) -> dict:
     """The ROS packages without an up-to-date conda package, and the files that decide it."""
     changed = changed_files()
@@ -63,7 +67,7 @@ def to_compile(modules: list[str], picks: list[str], catalog: dict) -> dict:
     if shared:
         raise ValueError(f"{', '.join(shared)} changed, and every module depends on it. "
                          "To compile all of Lucy: python3 install.py")
-    folders = {ElementTree.parse(path).findtext("name"): path.parent for path in ROOT.glob("modules/**/package.xml")}
+    folders = ros_packages()
     of_lucy = module_packages.of_lucy(catalog)
     packaged = {*module_packages.in_lucy(of_lucy), *(m["id"] for m in module_packages.packaged(of_lucy))}
     ros, files = [], [name for name in changed if name.startswith(LUCYD)]
@@ -127,8 +131,10 @@ def compile_ros(names: list[str]) -> None:
     print(f"Compiling {', '.join(names)}.", flush=True)
     if any(name in names for name in ("lucy_mcu_bridge", "lucy_rp2040")):
         subprocess.run([sys.executable, "modules/backends/hardware/scripts/firmware_setup.py"], cwd=ROOT, check=True)
-    subprocess.run(["colcon", "build", "--symlink-install", "--base-paths", "modules", "--packages-select", *names,
-                    "--cmake-args", "-GNinja", "-DCMAKE_BUILD_TYPE=Release", "-Wno-dev"], cwd=ROOT, check=True)
+    # Only their folders: colcon warns about each package it sees and does not build.
+    folders = ros_packages()
+    subprocess.run(["colcon", "build", "--symlink-install", "--base-paths", *(str(folders[name]) for name in names),
+                    "--packages-select", *names, "--cmake-args", "-GNinja", "-DCMAKE_BUILD_TYPE=Release", "-Wno-dev"], cwd=ROOT, check=True)
     subprocess.run(["bash", "installer/macos/link_workspace_libs.sh"], cwd=ROOT, check=True)
 
 
