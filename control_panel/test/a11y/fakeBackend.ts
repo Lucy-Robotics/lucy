@@ -77,11 +77,18 @@ export async function fakeBackend(page: Page, connection: Connection, log?: (lin
         connection === 'connected' ? route.fulfill({ body: ROBOT_URDF }) : route.fulfill({ status: 502 })
     ));
     let isLucydGone = connection === 'unreachable';
+    const controllerWatchers: ((controller: string) => void)[] = [];
     await page.routeWebSocket(/.*/, (socket) => {
         const path = new URL(socket.url()).pathname;
         if (connection === 'connected' && path.endsWith('/robot/stream')) {
             socket.send(JSON.stringify({ client_id: 'a11y' }));
             socket.send(JSON.stringify({ description: 'changed' }));
+            socket.onMessage((text) => {
+                if (text !== 'acquire' && text !== 'release') return;
+                const controller = text === 'acquire' ? 'a11y' : '';
+                socket.send(JSON.stringify({ active_client: controller, refused: '' }));
+                controllerWatchers.forEach((tell) => tell(controller));
+            });
             return;
         }
         const answer = path === '/lucyd' && !isLucydGone ? lucyd(connection)
@@ -94,6 +101,10 @@ export async function fakeBackend(page: Page, connection: Connection, log?: (lin
         }
         socket.onMessage((text) => {
             log?.(`${path} > ${String(text).slice(0, 300)}`);
+            const { op, topic } = JSON.parse(String(text)) as Partial<RosbridgeMessage>;
+            if (op === 'subscribe' && topic === '/lucy/active_client') {
+                controllerWatchers.push((data) => socket.send(JSON.stringify({ op: 'publish', topic, msg: { data } })));
+            }
             for (const reply of answer(String(text))) {
                 socket.send(JSON.stringify(reply));
                 if ((reply as { event?: string }).event !== 'shutting_down') continue;

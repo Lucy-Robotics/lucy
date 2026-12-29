@@ -15,8 +15,9 @@ export interface State {
     route: string;
     connection: Connection;
     theme: string;
-    /** Leaves the getting-started guide open, as on a first visit. */
+    /** Leaves the control tour open, as on a first visit. */
     firstVisit?: boolean;
+    scope?: string;
     /** Opens the login build instead of the usual one. */
     login?: boolean;
     /** Brings the page to the state to scan, after it loaded. */
@@ -44,6 +45,9 @@ const openSettings = async (page: Page) => {
     await page.locator(DIALOG).first().waitFor();
 };
 
+const TOUR = '.control-tour';
+const atTourStep = (title: string) => (page: Page) => page.locator(DIALOG).getByRole('heading', { name: title }).waitFor();
+
 export const STATES: State[] = [
     ...PAGES.flatMap((route) => (['idle', 'connected'] as const).flatMap((connection) => MAIN_THEMES.map((theme) => (
         { id: `${name(route)}.${connection}.${theme}`, route, connection, theme }
@@ -55,7 +59,24 @@ export const STATES: State[] = [
         open: (page: Page) => page.getByText('LUCY IS STOPPED').waitFor(),
     })),
     { id: 'not-found.idle.default', route: '/does-not-exist', connection: 'idle', theme: 'default' },
-    { id: 'getting-started.connected.default', route: '/', connection: 'connected', theme: 'default', firstVisit: true },
+    {
+        id: 'getting-started.connected.default', route: '/', connection: 'connected', theme: 'default',
+        open: async (page) => {
+            await page.evaluate(() => window.dispatchEvent(new Event('openGettingStarted')));
+            await page.locator(DIALOG).first().waitFor();
+        },
+    },
+    { id: 'tour-robot.idle.default', route: '/', connection: 'idle', theme: 'default', firstVisit: true, scope: TOUR, open: atTourStep('Choose a robot') },
+    ...MAIN_THEMES.map((theme) => ({
+        id: `tour-control.connected.${theme}`, route: '/', connection: 'connected' as const, theme, firstVisit: true, scope: TOUR, open: atTourStep('Take control'),
+    })),
+    {
+        id: 'tour-move.connected.default', route: '/', connection: 'connected', theme: 'default', firstVisit: true, scope: TOUR,
+        open: async (page) => {
+            await page.locator('.control-toggle').press('Enter');
+            await atTourStep('Move a joint')(page);
+        },
+    },
     { id: 'settings.connected.default', route: '/', connection: 'connected', theme: 'default', open: openSettings },
     {
         id: 'themes.connected.default', route: '/', connection: 'connected', theme: 'default',
