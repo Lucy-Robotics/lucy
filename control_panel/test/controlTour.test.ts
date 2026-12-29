@@ -216,14 +216,14 @@ test('a robot whose panel shows no joint slider is never asked to drag one', asy
     await close();
 });
 
-test('Getting started on the last screen ends the tour and opens the guide', async () => {
+test('Read getting started on the last screen ends the tour and opens the guide', async () => {
     const closed: string[] = [];
     const view = await render(React.createElement(React.Fragment, null,
         React.createElement(TourDialog, { step: 'done', content: { title: 'You are ready' }, position: null, onNext: () => undefined, onClose: () => closed.push('tour') }),
         React.createElement(GettingStartedModal)));
     const guide = () => /Welcome to the Lucy control panel/.test(document.body.textContent!);
     assert.equal(guide(), false);
-    await act(async () => tourButton('Getting started').click());
+    await act(async () => tourButton('Read getting started').click());
     assert.deepEqual(closed, ['tour']);
     assert.ok(guide());
     await view.unmount();

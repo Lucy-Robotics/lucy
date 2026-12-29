@@ -52,7 +52,7 @@ export function TourDialog({ step, content, position, onNext, onClose }: TourDia
                     <div className="control-tour-actions">
                         {step === 'done' ? (
                             <>
-                                <Button onClick={openGuide}>Getting started</Button>
+                                <Button onClick={openGuide}>Read getting started</Button>
                                 <Button type="primary" onClick={onClose}>Finish</Button>
                             </>
                         ) : (
