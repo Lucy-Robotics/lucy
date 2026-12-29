@@ -1,4 +1,4 @@
-"""Starting Lucy, the same in a clone and in the prebuilt Lucy: lucyd, the panel, then the TUI."""
+"""Starting Lucy, compiled or with its packages: lucyd, the panel, then the TUI."""
 
 import contextlib
 import json
@@ -14,9 +14,6 @@ from pathlib import Path
 import pytest
 
 INSTALLER = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(INSTALLER), str(INSTALLER / "prebuilt")]
-import build_workspace  # noqa: E402
-
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="POSIX stand-ins for lucyd and lucyctl")
 
 # Opens the panel once asked to, then runs until it is stopped.
@@ -62,26 +59,22 @@ if sys.argv[1] == 'run':
 """
 
 
-@pytest.fixture(params=["clone", "prebuilt"])
+@pytest.fixture(params=["compiled", "packages"])
 def lucy(request, tmp_path):
     root = tmp_path / "lucy"
-    build_workspace.install_commands(root)
+    for name in ("installer", "launcher"):
+        shutil.copytree(INSTALLER.parent / name, root / name, ignore=shutil.ignore_patterns("tests", "__pycache__"))
     (root / ".lucy").mkdir()
     (root / "installer" / "modules.json").write_text(json.dumps({"modules": [
         {"id": name, "module_type": kind, "path": f"modules/{name}", "requires": []}
-        for name, kind in (("core", "core"), ("emulator", "backend"), ("so_arm101_urdf", "robot"), ("inmoov_urdf", "robot"))]}))
+        for name, kind in (("core", "core"), ("emulator", "backend"), ("so_arm101_urdf", "robot"), ("inmoov_urdf", "robot"))],
+        "profiles": {"default": ["emulator", "so_arm101_urdf"]}}))
     (root / ".lucy" / "installed.json").write_text(json.dumps({"modules": ["core", "emulator", "so_arm101_urdf"]}))
     for name in ("core", "emulator", "so_arm101_urdf"):
         (root / "modules" / name).mkdir(parents=True)
         (root / "modules" / name / "module.toml").touch()
-    if request.param == "clone":
-        (root / "install.py").touch()
-    else:
-        for page in ("panel", "control_panel"):
-            (root / page).mkdir(exist_ok=True)
-            (root / page / "index.html").touch()
-        (tmp_path / "home").mkdir()
-        (tmp_path / "home" / "pixi.toml").write_text("[environments]\ndefault = {}\nmodules = { features = [] }\n")
+    if request.param == "packages":
+        (root / ".lucy" / "packages").mkdir()
     programs = tmp_path / "bin"
     programs.mkdir()
     for name, code in {"lucyd": LUCYD, "lucyctl": LUCYCTL, "lucy-tui": TUI, "cargo": CARGO}.items():
@@ -90,7 +83,7 @@ def lucy(request, tmp_path):
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
-    env = {**os.environ, "PIXI_PROJECT_ROOT": str(tmp_path / "home"), "PORT_CONTROL_PANEL": str(port),
+    env = {**os.environ, "PORT_CONTROL_PANEL": str(port),
            "LUCYD_ADDR": "127.0.0.1:1", "LUCYD_LISTEN": "0.0.0.0:7420", "KEY": "D",
            "PATH": f"{programs}{os.pathsep}{os.environ['PATH']}"}
     env.pop("LUCY_NO_OPEN", None)
@@ -143,7 +136,7 @@ PANEL = "start control_panel.session --wait"
 ARM = "start lucy.emulator@so_arm101_urdf"
 
 
-@pytest.mark.parametrize("lucy", ["prebuilt"], indirect=True)
+@pytest.mark.parametrize("lucy", ["packages"], indirect=True)
 def test_the_install_starts_lucy_once_on_a_port_of_its_own_and_stops_it(lucy):
     lucy.script = "prebuilt/warm_up.py"
     code, _, errors = lucy()
@@ -152,15 +145,13 @@ def test_the_install_starts_lucy_once_on_a_port_of_its_own_and_stops_it(lucy):
     assert not (lucy.calls.parent / ".lucy" / "run" / "panel.port").exists()
 
 
-@pytest.mark.parametrize("lucy", ["prebuilt"], indirect=True)
+@pytest.mark.parametrize("lucy", ["packages"], indirect=True)
 @pytest.mark.parametrize("added", ["by its name", "by the user"])
-def test_an_update_never_starts_what_was_added_which_may_open_a_device(lucy, tmp_path, added):
-    if added == "by its name":
-        (tmp_path / "home" / "pixi.toml").write_text('[environments]\ndefault = { features = ["device_camera"] }\n')
-    else:
-        program = tmp_path / "home" / "modules" / "addons" / "my_wave" / "module.toml"
-        program.parent.mkdir(parents=True)
-        program.touch()
+def test_the_install_never_starts_what_was_added_which_may_open_a_device(lucy, added):
+    state = lucy.calls.parent / ".lucy" / "installed.json"
+    module = {"id": "my_wave", "module_type": "addon", "path": "modules/my_wave", "requires": [], "user": True}
+    state.write_text(json.dumps({"modules": ["core", "emulator", "so_arm101_urdf", "inmoov_urdf" if added == "by its name" else "my_wave"],
+                                 "user": [module] if added == "by the user" else []}))
     lucy.script = "prebuilt/warm_up.py"
     code, out, errors = lucy()
     assert code == 0 and not out, errors
@@ -186,10 +177,6 @@ def test_the_simulated_arm_starts_unless_another_robot_does(lucy, modules, robot
     state = lucy.calls.parent / ".lucy"
     (state / "run").mkdir()
     (state / "installed.json").write_text(json.dumps({"modules": modules}))
-    for name in ("so_arm101_urdf", "inmoov_urdf"):  # The package holds the manifests of its modules only.
-        manifest = state.parent / "modules" / name / "module.toml"
-        manifest.parent.mkdir(exist_ok=True)
-        manifest.touch() if name in modules else manifest.unlink(missing_ok=True)
     (state / "run" / "instances.json").write_text(json.dumps(robots))
     if last:
         (state / "tui.json").touch()

@@ -421,8 +421,19 @@ async fn a_unit_stopped_by_hand_stays_stopped_after_a_reload() {
 
 #[tokio::test]
 async fn units_started_after_a_reload_get_the_new_pixi_environment() {
+    reload_gets_the_new_environment_of("pixi.toml").await;
+}
+
+#[tokio::test]
+async fn units_started_after_a_reload_get_the_new_environment_of_the_packages() {
+    reload_gets_the_new_environment_of(".lucy/packages/pixi.toml").await;
+}
+
+async fn reload_gets_the_new_environment_of(manifest: &str) {
     let workspace = workspace(&["demo", "arm"]);
-    std::fs::write(workspace.file("pixi.toml"), "").unwrap();
+    let manifest = workspace.file(manifest);
+    std::fs::create_dir_all(manifest.parent().unwrap()).unwrap();
+    std::fs::write(manifest, "").unwrap();
     let headless = Daemon::spawn_with_env(&workspace, &[("PIXI_EXE", TEST_UNIT)]);
     let mut daemon = Daemon::attach(headless, &workspace).await;
     daemon.send(start("demo.robot@arm")).await.unwrap();

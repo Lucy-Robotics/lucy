@@ -19,7 +19,14 @@ struct Activation {
 }
 
 pub async fn activated(workspace: &Path) -> Result<Environment, String> {
-    let manifest = workspace.join("pixi.toml");
+    // Lucy runs on its packages, or on what install.py compiled (installer/place.py).
+    let packages = workspace.join(".lucy/packages/pixi.toml");
+    let has_packages = packages.is_file();
+    let manifest = if has_packages {
+        packages
+    } else {
+        workspace.join("pixi.toml")
+    };
     let Some(pixi) = std::env::var_os("PIXI_EXE").filter(|_| manifest.is_file()) else {
         return Ok(Environment::new());
     };
@@ -30,7 +37,8 @@ pub async fn activated(workspace: &Path) -> Result<Environment, String> {
         .current_dir(workspace)
         .stdin(Stdio::null())
         .kill_on_drop(true);
-    if let Some(name) = installed_environment(workspace).map_err(|e| e.to_string())? {
+    let installed = installed_environment(workspace).map_err(|e| e.to_string())?;
+    if let Some(name) = installed.filter(|_| !has_packages) {
         command.args(["--environment", &name]);
     }
     let failed = |reason: String| format!("cannot activate the Pixi environment: {reason}");

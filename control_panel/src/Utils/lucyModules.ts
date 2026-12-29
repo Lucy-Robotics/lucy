@@ -12,8 +12,6 @@ export interface LucyModule {
 export interface LucyModules {
     modules: LucyModule[];
     installed: string[];
-    /** What `lucy add` downloads in the prebuilt Lucy. A clone can add the whole catalog. */
-    addable?: string[];
 }
 
 const isModule = (module: unknown): module is LucyModule => {

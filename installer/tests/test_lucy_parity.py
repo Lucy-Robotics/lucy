@@ -1,100 +1,21 @@
-"""The same lucy command runs in a clone and in the prebuilt Lucy: each test runs in both."""
+"""The commands of lucy: each test runs in a Lucy that was compiled, and in one with its packages."""
 
 import json
-import os
 import shutil
-import subprocess
 import sys
-from pathlib import Path
 
 import pytest
+from lucy_folder import INSTALLER, PIXI, Lucy
 
-INSTALLER = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(INSTALLER), str(INSTALLER / "prebuilt")]
-import build_workspace  # noqa: E402
+sys.path.insert(0, str(INSTALLER))
 import module_commands  # noqa: E402
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="POSIX stand-in for pixi")
 
-PIXI = f"""#!{sys.executable}
-import os, sys
-words = sys.argv[1:]
-if words[0] == "exec":
-    os.execvp("git", words[3:])
-if words[0] in ("workspace", "install"):
-    import json, pathlib, re
-    manifest = pathlib.Path(words[words.index("--manifest-path") + 1])
-    text = manifest.read_text()
-    if words[0] == "workspace":
-        picks = json.dumps([words[i + 1] for i, word in enumerate(words) if word == "--feature"])
-        manifest.write_text(re.sub("^default = .*", f'default = {{{{ features = {{picks}}, solve-group = "lucy" }}}}', text, flags=re.M))
-        sys.exit()
-    module = manifest.parent / "share/lucy/modules/backends/gazebo/module.toml"
-    if (manifest.parent / "offline").exists():
-        sys.exit(1)
-    module.touch() if 'default = {{ features = ["gazebo"]' in text else module.unlink(missing_ok=True)
-    sys.exit()
-os.execv(sys.executable, words[words.index("python"):])
-"""
-CATALOG = {"modules": [
-    {"id": name, "name": name, "description": "", "module_type": kind, "requires": [] if name == "core" else ["core"],
-     "packages": [], "pixi_feature": False, "path": path}
-    for name, kind, path in (("core", "core", "modules/core"), ("random", "addon", "modules/addons/random"),
-                             ("gazebo", "backend", "modules/backends/gazebo"))],
-    "environments": [{"name": "minimal", "features": []}, {"name": "full", "features": []}],
-    "profiles": {"default": ["random"]}}
 
-
-class Lucy:
-    def __init__(self, folder, is_clone):
-        self.root = folder / "clone" if is_clone else folder / "home" / "share" / "lucy"
-        self.modules = self.root / "modules" if is_clone else folder / "home" / "modules"
-        self.is_clone, self.builds = is_clone, self.root / "builds"
-        build_workspace.install_commands(self.root)
-        for module in CATALOG["modules"]:
-            manifest = self.root / module["path"] / "module.toml"
-            manifest.parent.mkdir(parents=True)
-            if is_clone or module["id"] != "gazebo":
-                manifest.touch()
-        if not is_clone:
-            (self.root / "panel").mkdir()
-            (self.root / "control_panel").mkdir()
-            for page in ("panel", "control_panel"):
-                (self.root / page / "index.html").write_text("<head></head>")
-            (folder / "home" / "pixi.lock").touch()
-            (folder / "home" / "pixi.toml").write_text(
-                '[environments]\ndefault = { solve-group = "lucy" }\nmodules = { features = ["gazebo"], solve-group = "lucy" }\n')
-        (self.root / ".lucy").mkdir()
-        (self.root / "installer" / "modules.json").write_text(json.dumps(CATALOG))
-        (self.root / ".lucy" / "installed.json").write_text(json.dumps({"modules": ["core", "random"], "environment": "minimal"}))
-        if is_clone:
-            shutil.copytree(INSTALLER.parent / "launcher", self.root / "launcher", dirs_exist_ok=True,
-                            ignore=shutil.ignore_patterns("tests", "__pycache__"))
-            (self.root / "pixi.toml").touch()
-            (self.root / "install.py").write_text(
-                f"import pathlib, sys\npathlib.Path({str(self.builds)!r}).open('a').write(' '.join(sys.argv[1:]) + '\\n')\n")
-        pixi = folder / "bin" / "pixi"
-        pixi.parent.mkdir()
-        pixi.write_text(PIXI)
-        pixi.chmod(0o755)
-        maker = {f"GIT_{who}_{what}": "maker@example.com" for who in ("AUTHOR", "COMMITTER") for what in ("NAME", "EMAIL")}
-        self.env = {**os.environ, **maker, "HOME": str(folder), "LUCY_YES": "1", "PIXI_PROJECT_ROOT": str(folder / "home"),
-                    "PATH": f"{pixi.parent}{os.pathsep}{os.environ['PATH']}"}
-
-    def __call__(self, *words):
-        return subprocess.run([sys.executable, str(self.root / "installer" / "lucy_cli.py"), *map(str, words)],
-                              env=self.env, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
-
-    def installed(self):
-        return json.loads((self.root / ".lucy" / "installed.json").read_text())
-
-    def git(self, *command, cwd):
-        subprocess.run(["git", *command], cwd=cwd, env=self.env, check=True, capture_output=True)
-
-
-@pytest.fixture(params=["clone", "prebuilt"])
+@pytest.fixture(params=["compiled", "packages"])
 def lucy(request, tmp_path):
-    return Lucy(tmp_path, request.param == "clone")
+    return Lucy(tmp_path, has_packages=request.param == "packages")
 
 
 @pytest.fixture
@@ -114,6 +35,7 @@ def shared(lucy, tmp_path):
 
 def test_a_shared_module_is_added_by_its_address_updated_then_removed(lucy, shared):
     repository, publish = shared
+    lucy.publish()
     catalog = (lucy.root / "installer" / "modules.json").read_bytes()
     added = lucy("add", repository.as_uri())
     assert added.returncode == 0, added.stderr
@@ -148,41 +70,23 @@ def test_a_module_that_needs_one_of_the_catalog(lucy, shared):
     manifest.write_text('requires = ["gazebo"]\n' + manifest.read_text())
     publish()
     added = lucy("add", repository)
-    if lucy.is_clone:
-        assert lucy.builds.read_text() == "\n" and lucy.installed()["modules"][-1] == "my_wave"
-    else:
-        assert "does not have gazebo" in added.stderr and "my_wave" not in lucy.installed()["modules"]
+    assert added.returncode == 0, added.stderr
+    assert lucy.built() == (["lucy_gazebo"] if lucy.has_packages else [""])
 
 
-def test_only_a_clone_builds_ros_code(lucy, shared):
+def test_the_ros_code_of_a_shared_module_is_compiled(lucy, shared):
     repository, publish = shared
     (repository / "package.xml").write_text("<package><name>my_wave</name></package>")
     publish()
     assert lucy("add", repository).returncode == 0
-    assert lucy.builds.exists() == lucy.is_clone
+    assert lucy.built() == (["my_wave"] if lucy.has_packages else [""])
 
 
 def test_a_module_of_the_catalog_is_added_by_its_name(lucy):
     added = lucy("add", "gazebo")
     assert added.returncode == 0, added.stderr
-    if lucy.is_clone:
-        assert lucy.builds.read_text() == "--modules core,random,gazebo\n"
-    else:  # Downloaded, not built.
-        assert lucy.installed()["modules"] == ["core", "random", "gazebo"]
-        assert lucy("remove", "gazebo").returncode == 0 and lucy.installed()["modules"] == ["core", "random"]
+    assert lucy.built() == (["lucy_gazebo"] if lucy.has_packages else ["--modules core,random,gazebo"])
     assert "unknown module(s) nope" in lucy("add", "nope").stderr
-
-
-@pytest.mark.parametrize("lucy", ["prebuilt"], indirect=True)
-def test_the_prebuilt_lucy_stays_as_it_was_when_a_module_cannot_be_added(lucy):
-    manifest = lucy.modules.parent / "pixi.toml"
-    before = manifest.read_text()
-    (lucy.modules.parent / "offline").touch()
-    assert lucy("add", "gazebo").returncode == 1 and manifest.read_text() == before
-    assert "one block" in lucy("add", "random").stderr and "one block" in lucy("remove", "random").stderr
-    manifest.write_text(before.replace('["gazebo"]', "[]"))
-    refused = lucy("add", "gazebo")
-    assert refused.returncode == 2 and "lucy install --dev" in refused.stderr
 
 
 def test_a_shared_robot_lands_beside_the_robots(lucy, shared):
@@ -261,79 +165,63 @@ def test_a_module_written_before_the_first_install_keeps_its_default_modules(luc
     if is_built:
         (lucy.root / "install").mkdir()
     assert lucy("new", "robot", "my_arm").returncode == 0
-    assert lucy.installed()["modules"] == ["core", "random", *(["gazebo"] if is_built and lucy.is_clone else []), "my_arm"]
+    assert lucy.installed()["modules"] == ["core", "random", *(["camera", "gazebo", "board"] if is_built else []), "my_arm"]
 
 
-def test_lucy_dev_reads_the_env_file_of_a_clone(lucy):
+def test_lucy_dev_reads_the_env_file(lucy):
     (lucy.root / ".env").write_text("PORT_CONTROL_PANEL=4100\nLUCY_DDS_PEERS=file\n")
     (lucy.root / "installer" / "lucy_dev.py").write_text(
         "import os\nprint(os.environ.get('PORT_CONTROL_PANEL'), os.environ['LUCY_DDS_PEERS'])")
     lucy.env.pop("PORT_CONTROL_PANEL", None)
     lucy.env["LUCY_DDS_PEERS"] = "shell"
-    assert lucy("dev").stdout.split() == ["4100" if lucy.is_clone else "None", "shell"]
+    assert lucy("dev").stdout.split() == ["4100", "shell"]
 
 
 def test_a_module_git_cannot_update_stays_as_it_was(lucy, shared):
     repository, _ = shared
+    lucy.publish()
     lucy("add", repository)
     repository.rename(repository.with_name("gone"))
     updated = lucy("update")
     assert updated.returncode == 1 and "stays as it was" in updated.stderr and "my_wave" in lucy.installed()["modules"]
 
 
-@pytest.mark.parametrize("lucy", ["clone"], indirect=True)
+@pytest.mark.parametrize("lucy", ["compiled"], indirect=True)
 def test_a_clone_with_its_own_environment_updates_its_shared_modules(tmp_path, shared, lucy):
     """The pull puts back the pixi.toml of Lucy, without the `local` environment."""
-    shutil.copy2(INSTALLER / "local_environment.py", lucy.root / "installer")
     manifest = lucy.root / "pixi.toml"
     tracked = '[environments]\nminimal = { features = ["core"], solve-group = "lucy" }\n# <<< generated\n'
     manifest.write_text(tracked)
     (lucy.root / "pixi.lock").touch()
-    lucy.git("init", "-q", cwd=lucy.root)
-    lucy.git("add", "pixi.toml", "pixi.lock", cwd=lucy.root)
+    catalog = json.loads((lucy.root / "installer" / "modules.json").read_text())
+    catalog["environments"] = [{"name": "minimal", "features": ["core"]}, {"name": "full", "features": ["core", "random"]}]
+    (lucy.root / "installer" / "modules.json").write_text(json.dumps(catalog))
+    lucy.git("add", ".", cwd=lucy.root)
     lucy.git("commit", "-qm", "base", cwd=lucy.root)
-    upstream = tmp_path / "upstream"
-    lucy.git("clone", "-q", str(lucy.root), str(upstream), cwd=tmp_path)
-    lucy.git("remote", "add", "origin", str(upstream), cwd=lucy.root)
-    lucy.git("fetch", "-q", cwd=lucy.root)
-    branch = subprocess.check_output(["git", "branch", "--show-current"], cwd=lucy.root, text=True).strip()
-    lucy.git("branch", "-q", f"--set-upstream-to=origin/{branch}", cwd=lucy.root)
+    lucy.publish()
     repository, publish = shared
     assert lucy("add", repository.as_uri()).returncode == 0
     (repository / "program.py").write_text("faster")
     publish()
-    catalog = json.loads(json.dumps(CATALOG))
-    catalog["environments"] = [{"name": "minimal", "features": ["core"]}, {"name": "full", "features": ["core", "random"]}]
-    (lucy.root / "installer" / "modules.json").write_text(json.dumps(catalog))
     (lucy.root / ".lucy" / "installed.json").write_text(json.dumps({**lucy.installed(), "environment": "local"}))
     manifest.write_text(tracked.replace("# <<<", 'local = { features = ["core"], solve-group = "lucy" }\n# <<<'))
-    pixi = tmp_path / "bin" / "pixi"
-    pixi.write_text(PIXI.replace("os.execv(", """if words[2] + " = " not in open("pixi.toml").read():
-    sys.exit(f"unknown environment '{words[2]}'")
-os.execv("""))
+    pixi = lucy.bin / "pixi"
+    pixi.write_text(PIXI.replace("    os.execv(", """    if words[2] + " = " not in open("pixi.toml").read():
+        sys.exit(f"unknown environment '{words[2]}'")
+    os.execv("""))
     updated = lucy("update")
     assert updated.returncode == 0, updated.stderr
     assert (lucy.modules / "addons" / "my_wave" / "program.py").read_text() == "faster"
 
 
-def test_a_module_is_added_by_its_path_from_the_folder_of_the_user(lucy, shared, tmp_path):
+def test_a_module_is_added_by_its_path_from_the_folder_of_the_user(lucy, shared):
     repository, _ = shared
-    command = [sys.executable, str(lucy.root / "installer" / "lucy_cli.py")]
-    if not lucy.is_clone:
-        launcher = tmp_path / "home" / "lucy"
-        shutil.copy2(INSTALLER / "prebuilt" / "lucy", launcher)
-        pixi = tmp_path / "bin" / "pixi"
-        pixi.write_text(PIXI.replace("os.execv(", f"""if words[:3] == ["run", "--locked", "lucy"]:
-    os.execv(sys.executable, {command!r} + words[3:])
-os.execv("""))
-        command = [str(launcher)]
-    added = subprocess.run([*command, "add", "./My-Wave"], cwd=repository.parent, capture_output=True, text=True,
-                           env={**lucy.env, "PIXI_HOME": str(tmp_path / "none")}, stdin=subprocess.DEVNULL, timeout=60)
+    added = lucy("add", "./My-Wave", cwd=repository.parent)
     assert added.returncode == 0, added.stderr
     assert (lucy.modules / "addons" / "my_wave" / "program.py").is_file()
 
 
-def test_both_have_the_same_commands(lucy):
+def test_the_commands_of_lucy(lucy):
     commands = "add remove install update build new list dev stop doctor allow-usb"
     assert lucy("__complete").stdout.split() == commands.split()
     assert lucy("__complete", "new").stdout.split() == ["robot", "addon", "program"]

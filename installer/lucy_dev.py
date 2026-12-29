@@ -14,15 +14,14 @@ import place
 import running_lucy
 import user_modules
 
-if not place.IS_CLONE:
-    from prebuilt import panel_build
+from prebuilt import panel_build
 
 PORT = lucy_start.PORT + 1
 
 
 def interfaces_to_compile() -> list[Path]:
-    """The panel of a clone already shows each change: Vite serves it."""
-    return [] if place.IS_CLONE else panel_build.interfaces()
+    """The panel of a compiled clone already shows each change: Vite serves it."""
+    return panel_build.interfaces() if place.uses_packages() else []
 
 
 def start_vite(interfaces: list[Path]) -> subprocess.Popen:
@@ -122,7 +121,7 @@ def main() -> int:
     finally:
         if not ran_before:
             running_lucy.main("stop")
-    return 0 if place.IS_CLONE or panel_build.build() else 1
+    return 0
 
 
 if __name__ == "__main__":

@@ -22,11 +22,11 @@ def main() -> int:
         os.environ |= {"PORT_CONTROL_PANEL": str(port), "ROS_DOMAIN_ID": "101", "LUCY_CACHE_DIR": settings, "LUCY_DATA_DIR": settings}
         import lucy_start
         import running_lucy
-        import user_modules
-        from prebuilt import pick_modules
+        import module_selection
+        from prebuilt import module_packages
 
         # What was added starts with the robot, and may open a camera or a USB device: only the user starts it.
-        if running_lucy.answers() or user_modules.folders() or pick_modules.environments()["default"].get("features"):
+        if running_lucy.answers() or set(module_selection.load() or []) - set(module_packages.in_lucy(module_packages.of_lucy(module_selection.catalog()))):
             return 0
         print("Starting Lucy once, so that macOS checks it now and not at your first start...", flush=True)
         try:

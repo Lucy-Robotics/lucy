@@ -4,9 +4,9 @@ requires = ["core"]
 
 [units.dev]
 type = "service"
-description = "Vite dev server of the control panel"
+description = "The control panel: built, or served by Vite in a compiled clone"
 tags = ["tools"]
-exec = ["yarn", "dev"]
+exec = ["python", "serve.py"]
 restart_on = ["addon"]
 restart = "on-failure"
 restart_sec = 2

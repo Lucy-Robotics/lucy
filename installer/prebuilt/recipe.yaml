@@ -100,16 +100,13 @@ tests:
           - "**/bin/lucyctl*"
           - "**/bin/lucy-tui*"
           - "**/share/lucy/panel/index.html"
-          - "**/share/lucy/installer/modules.json"
-          - "**/share/lucy/.lucy/installed.json"
-          - "**/share/lucy/launcher/scripts/windows_vc_runtime.py"
         not_exists:
           - "{,Library/}{setup,local_setup}.*"
           - "**/share/colcon-core/**"
           - "{,Library/}include/**"
   - script:
       - ros2 launch lucy_bringup lucy.launch.py --show-args
-      - lucyd check
+      - lucyd --help
 
 about:
   homepage: https://github.com/Lucy-Robotics/lucy

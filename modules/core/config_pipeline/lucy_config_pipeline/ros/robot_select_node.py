@@ -57,7 +57,7 @@ def installed_robot_packages() -> list[str]:
 
 
 def catalog_modules(*module_types: str) -> list[dict]:
-    root = os.environ.get("PIXI_PROJECT_ROOT")
+    root = os.environ.get("LUCY_ROOT") or os.environ.get("PIXI_PROJECT_ROOT")
     if not root:
         return []
     catalog = Path(root) / "installer" / "modules.json"
@@ -86,7 +86,7 @@ def robot_names() -> dict[str, str]:
 
 
 def installed_modules() -> list[str]:
-    root = os.environ.get("PIXI_PROJECT_ROOT")
+    root = os.environ.get("LUCY_ROOT") or os.environ.get("PIXI_PROJECT_ROOT")
     if not root:
         return []
     path = Path(root) / "installer" / "module_selection.py"

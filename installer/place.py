@@ -1,19 +1,27 @@
-"""Where this Lucy is: a clone, or the prebuilt package. Everything else is the same code in both."""
+"""Where this Lucy is, and whether it runs from its packages or was compiled whole by install.py."""
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-IS_CLONE = (ROOT / "install.py").is_file()
-# An update replaces the package, so the modules of the user sit beside it. Git leaves those of a clone alone.
-MODULES = ROOT / "modules" if IS_CLONE else Path(os.environ["PIXI_PROJECT_ROOT"], "modules")
+MODULES = ROOT / "modules"
+PACKAGES = ROOT / ".lucy" / "packages"
+
+
+def uses_packages() -> bool:
+    return (PACKAGES / "pixi.toml").is_file()
+
+
+def pixi_run(*options: str) -> list[str]:
+    """What runs a command with the packages."""
+    return ["pixi", "run", "--quiet", "--locked", "--manifest-path", str(PACKAGES / "pixi.toml"), *options]
 
 
 def program(name: str) -> list[str]:
-    """The command that runs lucyd, lucyctl or lucy-tui: the package holds them, a clone builds them."""
-    if not IS_CLONE:
-        return [name]
+    """The command that runs lucyd, lucyctl or lucy-tui."""
+    if uses_packages():
+        compiled = ROOT / "apps" / "lucyd" / "target" / "release" / name
+        return [str(compiled) if compiled.is_file() else name]
     return ["cargo", "run", "--quiet", "--release", "--manifest-path", str(ROOT / "apps/lucyd/Cargo.toml"),
             "--bin", name, "--"]

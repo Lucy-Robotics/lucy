@@ -49,9 +49,10 @@ def test_executable_is_looked_up_in_the_ament_prefixes(tmp_path):
         bridge_exec.bridge_executable("mcu_bridge", [str(tmp_path)])
 
 
-def test_the_prebuilt_lucy_says_that_a_robot_only_runs_in_simulation(tmp_path, monkeypatch):
+def test_with_packages_the_command_that_compiles_the_firmware_is_given(tmp_path, monkeypatch):
+    (tmp_path / ".lucy" / "packages").mkdir(parents=True)
     monkeypatch.setattr(bridge_exec, "__file__", str(tmp_path / "modules/backends/hardware/scripts/bridge_exec.py"))
-    with pytest.raises(LookupError, match="simulation only"):
+    with pytest.raises(LookupError, match="lucy add mcu_bridge"):
         bridge_exec.bridge_executable("mcu_bridge", [str(tmp_path)])
 
 

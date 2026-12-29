@@ -1119,6 +1119,10 @@ def run_flow(
     `run_command` and `log`. `io` gives each task a lane of its own (Lanes.lane), `jobs` > 1
     lets independent tasks run together, and `cancel` kills what they run when one of them fails."""
     root = Path(project_root)
+    if (root / ".lucy" / "packages").is_dir():
+        log("Compiling all of Lucy, in place of its packages.")
+        safe_rmtree(root / ".lucy" / "packages")
+        remove_build_artifacts(root, log)
     for moved in move_legacy_config(root):
         log(f"Moved {moved.name} to {moved.parent.relative_to(root)}/ (launcher/ replaced workspace/)")
     cat = module_selection.catalog()
