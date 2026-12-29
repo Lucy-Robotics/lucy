@@ -37,6 +37,11 @@ name = "robot"
 kind = "module"
 module_type = "robot"
 
+[units."real@"]
+type = "target"
+requires = ["demo.robot@%i"]
+relaunch = false
+
 [units."motor@"]
 type = "service"
 exec = {sleep}
@@ -124,6 +129,114 @@ async fn an_added_addon_joins_the_running_robot_and_restarts_only_its_readers() 
     daemon.wait_for_log("pad.joy@arm", "LUCY_ARG1=arm").await;
     assert_eq!(pid(&daemon, "demo.motor@arm").await, motor);
     assert_ne!(pid(&daemon, "demo.api@arm").await, api);
+    daemon.shutdown().await;
+}
+
+/// Adds `pad` to the running arm as a module of the user, with `manifest` when it is given.
+async fn add_a_module_of_the_user(workspace: &Workspace, daemon: &Daemon, manifest: Option<&str>) {
+    let catalog = std::fs::read_to_string(workspace.file("installer/modules.json")).unwrap();
+    let mut catalog: serde_json::Value = serde_json::from_str(&catalog).unwrap();
+    catalog["modules"][3]["user"] = true.into();
+    std::fs::write(
+        workspace.file("installer/modules.json"),
+        catalog.to_string(),
+    )
+    .unwrap();
+    if let Some(manifest) = manifest {
+        std::fs::write(workspace.file("pad/module.toml"), manifest).unwrap();
+    }
+    install(workspace, &["demo", "arm", "pad"]);
+    daemon.send(Command::Reload).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_new_program_of_the_user_waits_for_the_next_start_of_a_real_robot() {
+    let workspace = workspace(&["demo", "arm"]);
+    let mut daemon = Daemon::start(&workspace).await;
+    daemon.send(start("demo.real@arm")).await.unwrap();
+    daemon.wait_for("demo.api@arm", ActiveState::Active).await;
+
+    for _ in 0..2 {
+        add_a_module_of_the_user(&workspace, &daemon, None).await;
+        assert_eq!(pid(&daemon, "pad.joy@arm").await, None);
+    }
+
+    for unit in ["demo.real@arm", "demo.addons@arm", "demo.motor@arm"] {
+        let unit = unit.to_string();
+        daemon.send(Command::Stop { unit }).await.unwrap();
+    }
+    daemon
+        .wait_for("demo.motor@arm", ActiveState::Inactive)
+        .await;
+    daemon.send(start("demo.real@arm")).await.unwrap();
+    daemon.wait_for("pad.joy@arm", ActiveState::Active).await;
+    daemon.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_module_of_the_user_that_lucyd_cannot_read_is_left_out() {
+    let workspace = workspace(&["demo", "arm"]);
+    let mut daemon = running(&workspace, "arm").await;
+    let typo = "[units.wave]\ntype = \"service\"\nexce = [\"wave\"]\n";
+    add_a_module_of_the_user(&workspace, &daemon, Some(typo)).await;
+    daemon.wait_for("demo.motor@arm", ActiveState::Active).await;
+    daemon.shutdown().await;
+}
+
+/// Reloads with what the user left of `pad`: nothing, or a manifest lucyd cannot read.
+async fn lose_the_module_of_the_user(workspace: &Workspace, daemon: &Daemon, deleted: bool) {
+    if !deleted {
+        add_a_module_of_the_user(workspace, daemon, Some("[units.")).await;
+        return;
+    }
+    let catalog = std::fs::read_to_string(workspace.file("installer/modules.json")).unwrap();
+    let mut catalog: serde_json::Value = serde_json::from_str(&catalog).unwrap();
+    catalog["modules"].as_array_mut().unwrap().remove(3);
+    std::fs::write(
+        workspace.file("installer/modules.json"),
+        catalog.to_string(),
+    )
+    .unwrap();
+    install(workspace, &["demo", "arm"]);
+    daemon.send(Command::Reload).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_program_the_user_deletes_or_breaks_stops_and_the_robot_keeps_running() {
+    for deleted in [true, false] {
+        let workspace = workspace(&["demo", "arm"]);
+        let mut daemon = running(&workspace, "arm").await;
+        add_a_module_of_the_user(&workspace, &daemon, None).await;
+        daemon.wait_for("pad.joy@arm", ActiveState::Active).await;
+        let motor = pid(&daemon, "demo.motor@arm").await;
+
+        lose_the_module_of_the_user(&workspace, &daemon, deleted).await;
+        daemon.wait_for("pad.joy@arm", ActiveState::Inactive).await;
+
+        assert_eq!(pid(&daemon, "demo.motor@arm").await, motor);
+        daemon.shutdown().await;
+    }
+}
+
+#[tokio::test]
+async fn a_typo_in_a_robot_of_the_user_leaves_its_running_units_alone() {
+    let workspace = workspace(&["demo", "arm"]);
+    let catalog = std::fs::read_to_string(workspace.file("installer/modules.json")).unwrap();
+    std::fs::write(
+        workspace.file("installer/modules.json"),
+        catalog.replace("addon", "robot"),
+    )
+    .unwrap();
+    let mut daemon = running(&workspace, "arm").await;
+    add_a_module_of_the_user(&workspace, &daemon, None).await;
+    daemon.wait_for("pad.joy@arm", ActiveState::Active).await;
+    let joy = pid(&daemon, "pad.joy@arm").await;
+
+    for _ in 0..2 {
+        lose_the_module_of_the_user(&workspace, &daemon, false).await;
+        let unit = daemon.detail("pad.joy@arm").await;
+        assert_eq!((unit.pid, unit.summary.job), (joy, None));
+    }
     daemon.shutdown().await;
 }
 

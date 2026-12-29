@@ -7,7 +7,6 @@ import os
 import shutil
 import subprocess
 import sys
-import sysconfig
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -16,6 +15,10 @@ sys.path.insert(0, str(ROOT / "installer"))
 import module_selection  # noqa: E402
 from host.unlinked_write import write_text_unlinked  # noqa: E402
 
+COMMANDS = ("module_manifest.py", "new_module.py", "host/unlinked_write.py", *(f"prebuilt/{name}.py" for name in (
+    "lucy_start", "lucy_new", "lucy_dev", "running_lucy", "user_modules", "panel_build")))
+PANEL_SOURCES = ("src", "public", "docs/getting_started.md", "index.html", "package.json", "yarn.lock", ".yarnrc.yml",
+                 "vite.config.ts", "tsconfig.json", "tsconfig.app.json", "tsconfig.node.json")
 ROS_PREFIX_SCRIPTS = ("setup.*", "local_setup.*", "_local_setup_util*")
 
 
@@ -74,6 +77,27 @@ def install_unit_files(share: Path, modules: list[str], catalog: dict) -> None:
     shutil.copy2(HERE / "control_panel.toml", share / "control_panel" / "module.toml")
 
 
+def install_commands(share: Path) -> None:
+    """The scripts of workspace.toml, and what they import, where they are in a clone."""
+    for name in COMMANDS:
+        target = share / "installer" / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / "installer" / name, target)
+    shutil.copytree(ROOT / "installer" / "examples", share / "installer" / "examples",
+                    ignore=shutil.ignore_patterns("__pycache__"))
+
+
+def install_panel_sources(share: Path, modules: list[str], catalog: dict) -> None:
+    """What rebuilds the panel once the user writes an addon with an interface."""
+    for name in PANEL_SOURCES:
+        source, target = ROOT / "control_panel" / name, share / "control_panel" / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(source, target) if source.is_dir() else shutil.copy2(source, target)
+    for module in (m for m in catalog["modules"] if m["id"] in modules and m["panel"]):
+        shutil.copytree(ROOT / module["path"] / "panel", share / module["path"] / "panel",
+                        ignore=shutil.ignore_patterns("test"))
+
+
 def install_activation() -> None:
     """Activation runs these scripts by name: ours last, RoboStack's opens DDS discovery to the subnet."""
     script = HERE / ("activate.bat" if sys.platform == "win32" else "activate.sh")
@@ -93,7 +117,8 @@ def main() -> None:
     build_panel()
     install_runtime_files(prefix / "share" / "lucy")
     install_unit_files(prefix / "share" / "lucy", modules, catalog)
-    shutil.copy2(HERE / "lucy_start.py", sysconfig.get_path("purelib"))
+    install_commands(prefix / "share" / "lucy")
+    install_panel_sources(prefix / "share" / "lucy", modules, catalog)
     install_activation()
 
 

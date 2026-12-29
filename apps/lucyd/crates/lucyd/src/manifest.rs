@@ -12,6 +12,8 @@ pub struct ModuleManifest {
     pub id: String,
     pub name: Option<String>,
     pub module_type: String,
+    /// Written or added by the user of Lucy.
+    pub user: bool,
     pub rel_path: String,
     pub dir: PathBuf,
     pub units: BTreeMap<String, UnitSpec>,
@@ -50,6 +52,8 @@ struct CatalogEntry {
     name: Option<String>,
     module_type: String,
     path: Option<String>,
+    #[serde(default)]
+    user: bool,
 }
 
 #[derive(Deserialize)]
@@ -69,7 +73,17 @@ pub fn load_modules(workspace: &Path) -> Result<Vec<ModuleManifest>, ManifestErr
         .modules
         .into_iter()
         .filter(|entry| installed.as_ref().is_none_or(|ids| ids.contains(&entry.id)))
-        .map(|entry| load_module(workspace, entry))
+        .filter_map(|entry| {
+            let user = entry.user;
+            match load_module(workspace, entry) {
+                // A mistake of the user must not stop the modules of Lucy.
+                Err(error) if user => {
+                    tracing::warn!("skipped a module: {error}");
+                    None
+                }
+                loaded => Some(loaded),
+            }
+        })
         .collect()
 }
 
@@ -117,6 +131,7 @@ fn load_module(workspace: &Path, entry: CatalogEntry) -> Result<ModuleManifest, 
         id: entry.id,
         name: entry.name,
         module_type: entry.module_type,
+        user: entry.user,
         rel_path,
         dir,
         units: parsed.units,

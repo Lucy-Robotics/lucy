@@ -9,7 +9,11 @@ import sys
 import time
 from pathlib import Path
 
-RUNNING = Path(os.environ["LUCY_WORKSPACE"], ".lucy", "run", "lucyd.addr")
+import panel_build
+import running_lucy
+import user_modules
+
+RUNNING = running_lucy.ADDRESS
 ROBOTS = RUNNING.with_name("instances.json")  # the running robots, written by lucyd
 PANEL_PORT = RUNNING.with_name("panel.port")  # so a later start opens the panel where this one put it
 LAST_ROBOT = RUNNING.parents[1] / "tui.json"  # the TUI starts it again, or says how when it is a real one
@@ -26,6 +30,11 @@ def panel_answers(port: int = PORT) -> bool:
     with socket.socket() as connection:
         connection.settimeout(1)
         return connection.connect_ex(("127.0.0.1", port)) == 0
+
+
+def panel_port() -> int:
+    """Where the Lucy that runs put its panel."""
+    return int(PANEL_PORT.read_text() or PORT) if PANEL_PORT.is_file() else PORT  # empty while it is written
 
 
 def port_is_taken() -> bool:
@@ -69,22 +78,33 @@ def network_urls(port: int) -> str:
     return " ".join(f"http://{ip}:{port}" for ip in found.stdout.split())
 
 
-def open_lucy(port: int) -> None:
-    url = f"http://localhost:{port}"
-    if not robot_runs() and not (has_terminal() and LAST_ROBOT.is_file()):
+def start_robot(has_tui: bool) -> None:
+    if not robot_runs() and not (has_tui and LAST_ROBOT.is_file()):
         subprocess.run(START_ROBOT, stdout=subprocess.DEVNULL)
+
+
+def open_lucy(port: int, has_tui: bool) -> None:
+    url = f"http://localhost:{port}"
     print(f"\nLucy is running: {url}", flush=True)
-    if has_terminal():
+    if has_tui:
         subprocess.run(["lucy-tui"], env={**os.environ, "LUCY_PANEL_URL": url,
                                            "LUCY_PANEL_NETWORK_URLS": network_urls(port)})
 
 
 def main() -> int:
-    os.environ.pop("LUCYD_ADDR", None)  # lucyctl would start the robot in another lucyd
+    # lucy dev builds and shows a panel of its own, in this terminal.
+    dev = "--dev" in sys.argv
+    has_tui = has_terminal() and not dev
+    user_modules.load()
+    if not dev:
+        panel_build.build()
     if start_panel():
-        port = int(PANEL_PORT.read_text()) if PANEL_PORT.is_file() else PORT
+        port = panel_port()
         if wait_for(lambda: panel_answers(port)):
-            open_lucy(port)
+            running_lucy.reload()
+            if not dev:
+                start_robot(has_tui)
+                open_lucy(port, has_tui)
             return 0
     if port_is_taken():
         print(f"Port {PORT} is already used, by another Lucy or another program. Stop it, or start this one with "
@@ -93,9 +113,10 @@ def main() -> int:
     if os.name == "nt":
         # Windows would load an older Visual C++ runtime of the system before the one of Lucy.
         subprocess.run([sys.executable, Path(os.environ["LUCY_ROOT"], "windows_vc_runtime.py")])
-    log = LOG.open("w") if has_terminal() else None  # its lines would cover the TUI
+    log = LOG.open("w") if has_tui else None  # its lines would cover the TUI
     # D in the TUI leaves lucyd running: on Windows, closing this terminal would stop it.
-    own_console = subprocess.CREATE_NO_WINDOW if os.name == "nt" and has_terminal() else 0
+    own_console = subprocess.CREATE_NO_WINDOW if os.name == "nt" and has_tui else 0
+    PANEL_PORT.unlink(missing_ok=True)  # The port of the last Lucy, which lucy dev would open.
     daemon = subprocess.Popen(["lucyd", "run"], env={"LUCYD_LOG": "warn", **os.environ, **FREE_PORTS},
                               start_new_session=True, stdout=log, stderr=log, creationflags=own_console)
     # Windows sends Ctrl-C to lucyd too, and terminate() there would leave the robot's programs running.
@@ -105,8 +126,11 @@ def main() -> int:
             signal.signal(getattr(signal, name), stop)
     if wait_for(start_panel, daemon) and wait_for(panel_answers, daemon):
         PANEL_PORT.write_text(str(PORT))
-        open_lucy(PORT)
-        if has_terminal():
+        start_robot(has_tui)
+        if dev:
+            return daemon.wait()
+        open_lucy(PORT, has_tui)
+        if has_tui:
             try:
                 daemon.wait(timeout=1)  # Q in the TUI stopped lucyd, D left it running
             except subprocess.TimeoutExpired:

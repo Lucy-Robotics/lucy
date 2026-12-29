@@ -1,5 +1,24 @@
 # Adding a robot to Lucy
 
+## Your first robot
+
+```bash
+lucy new robot my_arm
+lucy dev
+```
+
+The first command writes a small arm in `modules/robots/my_arm/` of your Lucy folder. Pick **My Arm** in the robot menu of the Control Panel. Then change a file and save it: the simulated robot restarts with it. Three files are enough:
+
+| File | Holds |
+|------|-------|
+| `module.toml` | Its name in the Control Panel |
+| `description/urdf/robot.urdf.xacro` | Its parts and joints |
+| `config/robot_definition.yaml` | Its motors, one per joint that moves |
+
+The rest of this page is for a robot that goes into Lucy itself, with Gazebo, RViz and its real motors.
+
+## A robot of the Lucy repo
+
 A robot is a ROS package under `modules/robots/` plus an entry in the Control Center config. Use [so_arm101_urdf](../modules/robots/so_arm101_urdf) as the minimal reference and [inmoov_urdf](../modules/robots/inmoov_urdf) for a full humanoid.
 
 Related: [developer_lucy_packages.md](developer_lucy_packages.md), [launcher_packages.md](launcher_packages.md), [pixi_setup.md](pixi_setup.md).

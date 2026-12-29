@@ -20,13 +20,17 @@ function roslibGlobalThis(): Plugin {
 const SRC = fileURLToPath(new URL("./src", import.meta.url));
 const ADDONS = fileURLToPath(new URL("../modules/addons/", import.meta.url)).replaceAll("\\", "/");
 
+// In an installed Lucy, the addons of the user are links to their folder, and Vite names files by their real path.
+const ADDON_FOLDERS = [ADDONS, ...fs.readdirSync(ADDONS).map((name) => `${fs.realpathSync(ADDONS + name).replaceAll("\\", "/")}/`)];
+
 // Addons (../modules/addons/*/panel) have no node_modules: resolve their packages from here.
 function addonPackages(): Plugin {
   return {
     name: "addon-packages",
     enforce: "pre",
     resolveId(source, importer, options) {
-      if (!importer?.replaceAll("\\", "/").startsWith(ADDONS) || /^[./\0]|^\w:/.test(source)) return;
+      const file = importer?.replaceAll("\\", "/");
+      if (!ADDON_FOLDERS.some((folder) => file?.startsWith(folder)) || /^[./\0]|^\w:/.test(source)) return;
       return this.resolve(source, `${SRC}/main.tsx`, { ...options, skipSelf: true });
     },
   };
