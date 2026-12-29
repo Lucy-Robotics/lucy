@@ -31,8 +31,8 @@ platforms:
 environments:
   default:
     channels:
-    - url: https://prefix.dev/robostack-jazzy/
     - url: https://prefix.dev/conda-forge/
+    - url: https://prefix.dev/robostack-jazzy/
     packages:
       linux-64:
       - conda: https://prefix.dev/conda-forge/linux-64/_openmp_mutex-4.5-8_kmp_llvm.conda
@@ -2520,8 +2520,8 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-zenoh-cpp-vendor-0.2.13-np2py314hcd79cd3_33.conda
   full:
     channels:
-    - url: https://prefix.dev/robostack-jazzy/
     - url: https://prefix.dev/conda-forge/
+    - url: https://prefix.dev/robostack-jazzy/
     packages:
       linux-64:
       - conda: https://prefix.dev/conda-forge/linux-64/_openmp_mutex-4.5-8_kmp_llvm.conda
@@ -7117,8 +7117,8 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-zstd-vendor-0.26.11-np2py314h327c029_31.conda
   minimal:
     channels:
-    - url: https://prefix.dev/robostack-jazzy/
     - url: https://prefix.dev/conda-forge/
+    - url: https://prefix.dev/robostack-jazzy/
     packages:
       linux-64:
       - conda: https://prefix.dev/conda-forge/linux-64/_openmp_mutex-4.5-8_kmp_llvm.conda
@@ -9597,8 +9597,8 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-zenoh-cpp-vendor-0.2.13-np2py314hcd79cd3_33.conda
   minimal-e2e:
     channels:
-    - url: https://prefix.dev/robostack-jazzy/
     - url: https://prefix.dev/conda-forge/
+    - url: https://prefix.dev/robostack-jazzy/
     packages:
       linux-64:
       - conda: https://prefix.dev/conda-forge/linux-64/_openmp_mutex-4.5-8_kmp_llvm.conda
@@ -12097,8 +12097,8 @@ environments:
       - conda: https://prefix.dev/robostack-jazzy/win-64/ros2-zenoh-cpp-vendor-0.2.13-np2py314hcd79cd3_33.conda
   prebuilt:
     channels:
-    - url: https://prefix.dev/robostack-jazzy/
     - url: https://prefix.dev/conda-forge/
+    - url: https://prefix.dev/robostack-jazzy/
     packages: {}
 packages:
 - conda: https://prefix.dev/conda-forge/linux-64/_openmp_mutex-4.5-8_kmp_llvm.conda

@@ -22,7 +22,7 @@ BUILD_ONLY = {"lld", "libclang", "libclang13", "pkg-config"}
 
 @pytest.fixture
 def packages(tmp_path):
-    built = [tmp_path / "osx-arm64" / "lucy-1-h1_0.conda", tmp_path / "win-64" / "lucy-1-h2_0.conda"]
+    built = [tmp_path / platform / f"lucy-1-{build}.conda" for platform, build in (("linux-64", "h0_0"), ("osx-arm64", "h1_0"), ("win-64", "h2_0"))]
     for package in built:
         package.parent.mkdir()
         package.write_bytes(package.name.encode())
@@ -67,6 +67,16 @@ def test_each_platform_downloads_its_own_package_and_checks_it(packages):
     for package in packages:
         assert manifest["target"][package.parent.name]["dependencies"]["lucy"] == {
             "url": f"{URL}/{package.name}", "sha256": hashlib.sha256(package.name.encode()).hexdigest()}
+
+
+def test_nothing_in_the_manifest_makes_pixi_warn(packages):
+    mac = [package for package in packages if package.parent.name.startswith("osx-")]
+    assert "libgl-devel" not in write_workspace.render(mac, URL)
+    assert "[feature.gazebo.target.linux.dependencies]" in write_workspace.render(packages, URL)
+    # RoboStack names conda-forge its base, which goes first (CEP 42).
+    for manifest in (ROOT / "pixi.toml", PREBUILT / "workspace.toml"):
+        channels = tomllib.loads(manifest.read_text(encoding="utf-8"))["workspace"]["channels"]
+        assert [channel.rsplit("/", 1)[1] for channel in channels] == ["conda-forge", "robostack-jazzy"]
 
 
 def test_every_addon_and_robot_with_ros_code_has_a_package():
