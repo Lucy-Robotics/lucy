@@ -159,7 +159,7 @@ access = "subscribe"
 [[api.topic]]
 name = "/*/joint_trajectory"
 type = "trajectory_msgs/msg/JointTrajectory"
-access = "publish"
+access = "both"
 control = true
 
 [[api.topic]]

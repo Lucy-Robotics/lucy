@@ -5,9 +5,23 @@ pub async fn terminated() {
         let _ = tokio::signal::ctrl_c().await;
         return;
     };
+    // Listening would undo `nohup`, which ignores the signal.
+    let mut hangup = (!is_ignored(libc::SIGHUP))
+        .then(|| signal(SignalKind::hangup()).ok())
+        .flatten();
     tokio::select! {
         _ = tokio::signal::ctrl_c() => {}
         _ = term.recv() => {}
+        Some(_) = async { hangup.as_mut()?.recv().await } => {}
+    }
+}
+
+#[cfg(unix)]
+fn is_ignored(signal: libc::c_int) -> bool {
+    unsafe {
+        let mut current: libc::sigaction = std::mem::zeroed();
+        libc::sigaction(signal, std::ptr::null(), &mut current) == 0
+            && current.sa_sigaction == libc::SIG_IGN
     }
 }
 

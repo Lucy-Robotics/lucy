@@ -63,8 +63,8 @@ A unit is named `<module>.<name>`, for example `core.rsp@`.
 | `unit`, `on_active_sec`, `on_unit_active_sec`, `on_unit_inactive_sec` | Timers only, see below |
 
 A tag declared `exclusive` at the top of a `module.toml` allows at most one running unit with
-that tag per instance: lucyd refuses to start `lucy.hardware@arm` while `lucy.emulator@arm` is
-not inactive (a robot runs on one backend at a time). Any module may declare it.
+that tag per instance: lucyd refuses to start `lucy.hardware@arm` until `lucy.emulator@arm` and every
+process it started are down (a robot runs on one backend at a time). Any module may declare it.
 
 ```toml
 [tags.robot]
@@ -311,7 +311,7 @@ client, store); the client reconnects with a growing delay while the daemon is u
 
 | Task | Purpose |
 |------|---------|
-| `pixi run lucyd` | Daemon in the foreground; Ctrl-C stops every unit |
+| `pixi run lucyd` | Daemon in the foreground; Ctrl-C or closing the terminal stops every unit, unless it runs with `nohup` |
 | `pixi run lucy-tui` | Terminal interface |
 | `pixi run lucyctl -- start emulator.robot@so_arm101_urdf --wait` | Command line |
 | `eval "$(pixi run lucyctl -- env)"` | In any shell: the ROS tools see the running robot (`env so1` when several run) |

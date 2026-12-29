@@ -179,3 +179,51 @@ async fn starting_a_part_of_the_running_robot_is_allowed() {
     daemon.send(start("demo.emulator_robot@arm")).await.unwrap();
     daemon.shutdown().await;
 }
+
+#[tokio::test]
+async fn an_exclusive_tag_is_held_until_the_last_process_has_stopped() {
+    let workspace = Workspace::with_module(&format!(
+        r#"
+[tags.robot]
+exclusive = true
+
+[units."worker@"]
+type = "service"
+exec = {worker}
+stop_timeout = 2
+
+[units."emulator@"]
+type = "target"
+tags = ["robot"]
+requires = ["demo.worker@%i"]
+
+[units."hardware@"]
+type = "target"
+tags = ["robot"]
+"#,
+        worker = exec(&["ignore-term"]),
+    ));
+    let mut daemon = Daemon::start(&workspace).await;
+    daemon.send(start("demo.emulator@arm")).await.unwrap();
+    daemon
+        .wait_for("demo.emulator@arm", ActiveState::Active)
+        .await;
+    daemon.wait_for_log("demo.worker@arm", "ready").await;
+    daemon
+        .send(Command::Stop {
+            unit: "demo.emulator@arm".into(),
+        })
+        .await
+        .unwrap();
+    daemon
+        .wait_for("demo.emulator@arm", ActiveState::Inactive)
+        .await;
+
+    let error = daemon.send(start("demo.hardware@arm")).await.unwrap_err();
+    assert!(error.contains("demo.emulator@arm still stops"), "{error}");
+    daemon
+        .wait_for("demo.worker@arm", ActiveState::Inactive)
+        .await;
+    daemon.send(start("demo.hardware@arm")).await.unwrap();
+    daemon.shutdown().await;
+}

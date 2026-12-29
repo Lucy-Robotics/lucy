@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { DRIVE_KEYS, isTyping, rampDrive, REST, type DriveKey } from './driveKeys.ts';
+import { DRIVE_KEYS, isShortcut, isTyping, rampDrive, REST, type DriveKey } from './driveKeys.ts';
 import type { DriveFractions } from './panelJoy.ts';
 
 export const STEP_MS = 20;
@@ -60,6 +60,10 @@ export function useKeyboardDrive(live: boolean) {
         };
         const onKeyDown = (event: KeyboardEvent) => {
             if (isTyping(event.target)) return;
+            if (isShortcut(event)) {
+                release();
+                return;
+            }
             if (event.code === 'Space') {
                 event.preventDefault();
                 release();

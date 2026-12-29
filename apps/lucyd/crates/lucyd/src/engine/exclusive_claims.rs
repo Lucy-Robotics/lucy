@@ -1,7 +1,10 @@
 use std::collections::BTreeMap;
 
+use lucyd_proto::JobKind;
+
 use super::Engine;
 use crate::claim::Claim;
+use crate::fsm::State;
 use crate::name::UnitName;
 
 impl Engine {
@@ -23,15 +26,13 @@ impl Engine {
         if claimed.is_empty() {
             return Ok(());
         }
-        let mut conflicts: BTreeMap<&Claim, &String> = BTreeMap::new();
+        let mut conflicts: BTreeMap<&Claim, (&String, bool)> = BTreeMap::new();
         for (key, runtime) in &self.units {
             let other = &runtime.def.name;
-            if members.contains_key(key)
-                || other.instance.as_deref() != Some(instance)
-                || !self.is_live(key, runtime)
-            {
+            if members.contains_key(key) || other.instance.as_deref() != Some(instance) {
                 continue;
             }
+            let is_live = self.is_live(key, runtime);
             let mut theirs = None;
             for claim in self.registry.exclusive_claims(other) {
                 let Some((claim, member)) = claimed.get_key_value(&claim) else {
@@ -39,16 +40,31 @@ impl Engine {
                 };
                 let theirs = theirs
                     .get_or_insert_with(|| self.registry.members_of(other).unwrap_or_default());
-                if !theirs.contains_key(*member) {
-                    conflicts.entry(claim).or_insert(key);
+                let holds = is_live || theirs.keys().any(|unit| self.is_stopping(unit));
+                if holds && !theirs.contains_key(*member) {
+                    conflicts.entry(claim).or_insert((key, is_live));
                 }
             }
         }
         match conflicts.first_key_value() {
-            Some((claim, key)) => Err(format!(
+            Some((claim, (key, true))) => Err(format!(
                 "{key} runs in instance `{instance}` and {claim} is exclusive: stop it first"
+            )),
+            Some((claim, (key, false))) => Err(format!(
+                "{key} still stops in instance `{instance}` and {claim} is exclusive: try again in a moment"
             )),
             None => Ok(()),
         }
+    }
+
+    /// A target is down before the processes it started.
+    fn is_stopping(&self, key: &str) -> bool {
+        self.units.get(key).is_some_and(|unit| {
+            let asked = self
+                .scheduler
+                .job(key)
+                .is_some_and(|job| job.kind == JobKind::Stop);
+            matches!(unit.state, State::Deactivating { .. }) || asked && !unit.state.is_down()
+        })
     }
 }

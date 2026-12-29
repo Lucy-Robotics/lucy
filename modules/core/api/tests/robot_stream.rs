@@ -156,3 +156,46 @@ async fn the_stream_tells_when_there_is_a_description_and_each_time_it_changes()
     link.description.send_replace("<robot name=\"b\"/>".into());
     assert_eq!(next_text(&mut socket).await["description"], "changed");
 }
+
+#[tokio::test]
+async fn a_new_joint_order_disconnects_the_clients_that_know_the_old_one() {
+    let link = lucy_api::loopback::loopback();
+    let url = spawn_api_on(link.clone()).await;
+    let (mut socket, _) = connect(&url).await;
+    link.joint_names
+        .send_replace(vec!["shoulder".into(), "elbow".into()]);
+    acquire(&mut socket).await;
+    link.joint_names
+        .send_replace(vec!["elbow".into(), "shoulder".into()]);
+    let _ = socket.send(target(1)).await;
+    while let Some(Ok(message)) = socket.next().await {
+        assert!(
+            !message.is_binary(),
+            "a target in the old order got through"
+        );
+    }
+    let mut active = link.active_client.subscribe();
+    timeout(Duration::from_secs(2), active.wait_for(String::is_empty))
+        .await
+        .expect("control is released")
+        .unwrap();
+}
+
+#[tokio::test]
+async fn only_a_client_that_went_silent_loses_control() {
+    let link = lucy_api::loopback::loopback();
+    let url = spawn_api_on(link.clone()).await;
+    let (mut idle, _) = connect(&url).await;
+    let (mut lost, _) = connect(&url).await;
+    acquire(&mut lost).await;
+    let reading = tokio::spawn(async move { while let Some(Ok(_)) = idle.next().await {} });
+    let mut active = link.active_client.subscribe();
+    timeout(Duration::from_secs(15), active.wait_for(String::is_empty))
+        .await
+        .expect("control is released")
+        .unwrap();
+    assert!(
+        !reading.is_finished(),
+        "a client that answers stays connected"
+    );
+}
