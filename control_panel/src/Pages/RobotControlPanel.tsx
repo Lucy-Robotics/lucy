@@ -40,13 +40,7 @@ import { useRobotInstancesContext } from '../contexts/RobotInstancesContext.tsx'
 import { useShareSwitchHold } from '../contexts/SwitchHoldContext.tsx';
 
 import type { JointControlState } from '../Constants/robotTypes';
-import {
-    DEFAULT_ACTUATOR_MAPPING,
-    clampServoRad,
-    jointRadToServoRad,
-    servoRadToJointRad,
-    type ActuatorMapping,
-} from '../Utils/actuatorJointMapping';
+import { clampRad } from '../Utils/actuatorJointMapping';
 import { describeClient } from '../Utils/clientIdentity';
 import {
     DEFAULT_JOINT_SLIDER_BOUNDS_RAD,
@@ -193,16 +187,12 @@ export const RobotControlPanel: React.FC = () => {
 
     const {
         controllerConfigsFromActive,
-        productionMode,
         activeHardwareLoading,
         activeHardwareError,
         refetchActiveHardware,
         serverRobotPackage,
         activeHardwareDoc,
     } = useActiveHardwareRos();
-
-    const actuatorMappingByJointRef = useRef<Map<string, ActuatorMapping>>(new Map());
-    const slidersProductionModeRef = useRef(productionMode);
 
     const [joints, setJoints] = useState<JointControlState[]>([]);
     const [jointMoveStore] = useState(createJointMoveStore);
@@ -314,13 +304,10 @@ export const RobotControlPanel: React.FC = () => {
                 let minValue = DEFAULT_JOINT_SLIDER_BOUNDS_RAD.min;
                 let maxValue = DEFAULT_JOINT_SLIDER_BOUNDS_RAD.max;
                 let restValue: number | undefined;
-                let inverted = false;
                 if (lim) {
                     minValue = lim.minRad;
                     maxValue = lim.maxRad;
                     restValue = lim.defaultRad;
-                    // Joint angles (production mode) carry an identity mapping, so never inverted there.
-                    inverted = lim.mapping.direction * lim.mapping.scale < 0;
                 }
                 joints.push({
                     name,
@@ -331,7 +318,6 @@ export const RobotControlPanel: React.FC = () => {
                     maxValue,
                     type: 'revolute',
                     category: c.defaultCategory,
-                    inverted,
                     ...(restValue !== undefined && { restValue }),
                 });
             }
@@ -358,35 +344,14 @@ export const RobotControlPanel: React.FC = () => {
         }
 
         JointStateHandler.getInstance(ctrls);
-        const mapByJoint = new Map<string, ActuatorMapping>();
-        for (const c of ctrls) {
-            for (const name of c.joints) {
-                const lim = c.jointLimits?.[name];
-                mapByJoint.set(name, lim?.mapping ?? DEFAULT_ACTUATOR_MAPPING);
-            }
-        }
-        // Switching between servo and joint sliders: carry each value over through both mappings
-        // so the servo stays where it is (keeping the raw number would move it, e.g. 170 deg -> 2.97 rad).
-        const prevMapByJoint = actuatorMappingByJointRef.current;
-        const modeSwitched = slidersProductionModeRef.current !== productionMode;
-        slidersProductionModeRef.current = productionMode;
-        const carry = (name: string, value: number) =>
-            modeSwitched
-                ? jointRadToServoRad(
-                    servoRadToJointRad(value, prevMapByJoint.get(name) ?? DEFAULT_ACTUATOR_MAPPING),
-                    mapByJoint.get(name) ?? DEFAULT_ACTUATOR_MAPPING,
-                )
-                : value;
-        actuatorMappingByJointRef.current = mapByJoint;
-        if (modeSwitched) actualPositionsRef.current.clear();
         const byName = new Map(jointsRef.current.map((j) => [j.name, j]));
         const nextJoints = buildJointsFromControllerConfig(ctrls).map((j) => {
             const existing = byName.get(j.name);
             return existing
                 ? {
                     ...j,
-                    currentValue: carry(j.name, existing.currentValue),
-                    targetValue: carry(j.name, existing.targetValue),
+                    currentValue: existing.currentValue,
+                    targetValue: existing.targetValue,
                 }
                 : j;
         });
@@ -403,7 +368,6 @@ export const RobotControlPanel: React.FC = () => {
         activeHardwareLoading,
         activeHardwareError,
         controllerConfigsFromActive,
-        productionMode,
         buildJointsFromControllerConfig,
     ]);
 
@@ -464,10 +428,8 @@ export const RobotControlPanel: React.FC = () => {
                 const next = prev.map((j) => {
                     const u = updates.find((x) => x.name === j.name);
                     if (!u) return j;
-                    const mapping = actuatorMappingByJointRef.current.get(j.name) ?? DEFAULT_ACTUATOR_MAPPING;
-                    const servoRad = jointRadToServoRad(u.value, mapping);
-                    if (withinNoise(j.currentValue, servoRad, ANGLE_NOISE_RAD)) return j;
-                    return { ...j, currentValue: servoRad, targetValue: servoRad };
+                    if (withinNoise(j.currentValue, u.value, ANGLE_NOISE_RAD)) return j;
+                    return { ...j, currentValue: u.value, targetValue: u.value };
                 });
                 return next.some((j, i) => j !== prev[i]) ? next : prev;
             });
@@ -480,11 +442,7 @@ export const RobotControlPanel: React.FC = () => {
         const actualPositions = actualPositionsRef.current;
         const unsubscribe = JointStateHandler.getInstance().subscribeToJointStates((positions) => {
             for (const { name, value } of positions) {
-                const mapping = actuatorMappingByJointRef.current.get(name);
-                actualPositions.set(
-                    name,
-                    mapping ? jointRadToServoRad(value, mapping) : value,
-                );
+                actualPositions.set(name, value);
             }
         });
         return () => { unsubscribe(); actualPositions.clear(); };
@@ -567,16 +525,12 @@ export const RobotControlPanel: React.FC = () => {
         setJoints((prevJoints) =>
             prevJoints.map((joint) => {
                 if (joint.name !== jointName) return joint;
-                const mapping = actuatorMappingByJointRef.current.get(joint.name) ?? DEFAULT_ACTUATOR_MAPPING;
-                const a = servoRadToJointRad(joint.minValue, mapping);
-                const b = servoRadToJointRad(joint.maxValue, mapping);
-                const lo = Math.min(a, b);
-                const servo = clampServoRad(
-                    jointRadToServoRad(lo + y * (Math.max(a, b) - lo), mapping),
+                const value = clampRad(
+                    joint.minValue + y * (joint.maxValue - joint.minValue),
                     joint.minValue,
                     joint.maxValue,
                 );
-                return { ...joint, currentValue: servo, targetValue: servo };
+                return { ...joint, currentValue: value, targetValue: value };
             })
         );
     }
@@ -619,26 +573,12 @@ export const RobotControlPanel: React.FC = () => {
         return categories;
     }, [joints]);
 
-    const poseJoints = useMemo(
-        () => joints.map((joint) => {
-            const mapping = actuatorMappingByJointRef.current.get(joint.name) ?? DEFAULT_ACTUATOR_MAPPING;
-            return {
-                ...joint,
-                currentValue: servoRadToJointRad(joint.currentValue, mapping),
-                actualValue: joint.actualValue === undefined ? undefined : servoRadToJointRad(joint.actualValue, mapping),
-                restValue: servoRadToJointRad(joint.restValue ?? 0, mapping),
-            };
-        }),
-        [joints],
-    );
-
     const withPose = useCallback(
         (prevJoints: JointControlState[], poseJoints: Record<string, number>) =>
             prevJoints.map((joint) => {
                 const jointRad = poseJoints[joint.name];
                 if (jointRad === undefined) return joint;
-                const mapping = actuatorMappingByJointRef.current.get(joint.name) ?? DEFAULT_ACTUATOR_MAPPING;
-                const value = clampServoRad(jointRadToServoRad(jointRad, mapping), joint.minValue, joint.maxValue);
+                const value = clampRad(jointRad, joint.minValue, joint.maxValue);
                 return { ...joint, currentValue: value, targetValue: value };
             }),
         []
@@ -675,7 +615,7 @@ export const RobotControlPanel: React.FC = () => {
 
     const controlPage = useHeld<ControlPage>({
         isSending,
-        joints: poseJoints,
+        joints,
         loadPose: handleLoadPose,
         publishPose,
         moveJointFraction,
