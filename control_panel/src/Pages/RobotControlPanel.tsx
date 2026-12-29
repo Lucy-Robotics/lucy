@@ -83,6 +83,7 @@ import { FailedStartNotice } from '../Components/ControlPage/FailedStartNotice.t
 import { LaunchToolbar } from '../Components/ControlPage/LaunchToolbar.tsx';
 import { switchBlockedReason } from '../Utils/robotSwitchRules.ts';
 import { robotLabel } from '../Utils/robotPackages.ts';
+import { ChangeBackendModal } from '../Components/ControlPage/ChangeBackendModal.tsx';
 import { ManageModulesModal } from '../Components/ControlPage/ManageModulesModal.tsx';
 import { addonModules, backendModules, robotModules } from '../Utils/manageModules.ts';
 import { backendLabel } from '../Utils/backendSwitchMenu.ts';
@@ -788,6 +789,7 @@ export const RobotControlPanel: React.FC = () => {
                     switchingTo: wait.problem ? null : pickedBackend,
                     select: (backend) => { if (!robotSwitchBlocked) selectBackend(backend); },
                     manage: lucyModules ? () => setManaging('backend') : undefined,
+                    refused: lucyd ? { robotName: robotLabel(lucyd.robotPackage, robots?.names), backends: lucyd.refusedBackends } : undefined,
                 }
                 : null}
         >
@@ -953,6 +955,15 @@ export const RobotControlPanel: React.FC = () => {
             {managing === 'addon' && lucyModules && <ManageModulesModal {...addonModules(lucyModules)} onClose={() => setManaging(null)} />}
             {managing === 'backend' && lucyModules && stackStatus?.backends && (
                 <ManageModulesModal {...backendModules(lucyModules, noRobot || !stackStatus.backend ? '' : backendModule(stackStatus.backend), stackStatus.backends.map(backendModule))} onClose={() => setManaging(null)} />
+            )}
+
+            {lucyd?.backendChange && (
+                <ChangeBackendModal
+                    robotName={robotLabel(lucyd.backendChange.robot, robots?.names)}
+                    from={lucyd.backendChange.from}
+                    to={lucyd.backendChange.to}
+                    onAnswer={lucyd.answerBackendChange}
+                />
             )}
 
             <MovableModal

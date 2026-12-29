@@ -19,12 +19,13 @@ import { RobotInstancesProvider } from '../src/contexts/RobotInstancesContext.ts
 Object.assign(window, { WebGLRenderingContext: class {} });
 Object.assign(window.HTMLCanvasElement.prototype, { getContext: () => ({ getExtension: () => null }) });
 
-async function renderPage(backends = ['emulator', 'hardware', 'simulation'], running?: [unit: string, state: ActiveState, job?: JobKind], services: Record<string, unknown> = {}) {
+async function renderPage(backends = ['emulator', 'hardware', 'simulation'], running?: [unit: string, state: ActiveState, job?: JobKind], services: Record<string, unknown> = {}, prepare?: (lucyd: ReturnType<typeof fakeLucyd>) => void) {
     const ros = fakeRosConnection({ services });
     ros.bridge.connect = (async () => undefined) as typeof ros.bridge.connect;
     ros.bridge.disconnect = () => undefined;
     await ros.setConnection('disconnected');
     const lucyd = fakeLucyd(backends);
+    prepare?.(lucyd);
     if (running) await lucyd.setUnit(...running);
     const page = await render(React.createElement(MemoryRouter, null, React.createElement(PaginatedCategoriesProvider, null,
         React.createElement(ActiveHardwareRosProvider, null,
@@ -143,6 +144,43 @@ test('switching robot stops the running one, and starts the new one once it is d
     await lucyd.setUnit('lucy.emulator@marty_urdf', 'active');
     await ros.setConnection('connected');
     assert.ok(await waitFor(() => button('Robot')?.textContent === 'Marty'));
+    await close();
+});
+
+test('a robot the backend does not run asks before it changes the backend too', async () => {
+    const { ros, lucyd, pick, close } = await renderPage(undefined, undefined, {}, (fake) => fake.refuseRobot('lucy.simulation@', 'marty_urdf'));
+    await lucyd.setUnit('lucy.simulation@inmoov_urdf', 'active');
+    await ros.setConnection('connected');
+    const answer = async (label: string) => {
+        const choice = () => [...document.querySelectorAll('button')].find((entry) => entry.textContent === label);
+        assert.ok(await waitFor(() => !!choice()), `${label} is offered`);
+        await act(async () => choice()!.click());
+    };
+
+    await pick('Robot', 'Marty');
+    assert.ok(await waitFor(() => /Marty does not run on Simulation/.test(document.body.textContent!)));
+    await answer('Cancel');
+    assert.deepEqual(lucyd.commands(), []);
+
+    await pick('Robot', 'Marty');
+    await answer('Switch to Emulator');
+    assert.deepEqual(lucyd.commands(), ['stop lucy.simulation@inmoov_urdf']);
+    await lucyd.setUnit('lucy.simulation@inmoov_urdf', 'inactive');
+    assert.ok(await waitFor(() => lucyd.commands().at(-1) === 'start lucy.emulator@marty_urdf'));
+
+    await close();
+});
+
+test('a backend that does not run the robot is greyed out, with the reason', async () => {
+    const { ros, lucyd, button, close } = await renderPage(undefined, undefined, {}, (fake) => fake.refuseRobot('lucy.simulation@', 'marty_urdf'));
+    await lucyd.setUnit('lucy.emulator@marty_urdf', 'active');
+    await ros.setConnection('connected');
+    assert.ok(await waitFor(() => button('Robot')?.textContent === 'Marty' && !button('Backend')!.disabled));
+    await act(async () => button('Backend')!.click());
+    const simulation = () => [...document.querySelectorAll('.ant-dropdown-menu-item')].find((entry) => entry.textContent === 'Simulation');
+    assert.ok(await waitFor(() => !!simulation()));
+    assert.equal(simulation()!.getAttribute('aria-disabled'), 'true');
+    assert.equal(simulation()!.getAttribute('title'), 'Marty does not run on Simulation');
     await close();
 });
 

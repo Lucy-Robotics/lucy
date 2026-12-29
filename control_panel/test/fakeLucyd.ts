@@ -69,6 +69,9 @@ export function fakeLucyd(backends: string[]) {
             .map((request) => `${request.cmd} ${startedUnit(request as { unit: string; args?: string[] })}`),
         printed: (unit: string, logs: string[], reason?: string) => { details[unit] = { logs, reason }; },
         refuse: (cmd: ClientRequest['cmd'], reason: string) => { refusals[cmd] = reason; },
+        refuseRobot: (template: string, robot: string) => {
+            lucy.units.find(({ name }) => name === template)!.args![0].refused = [robot];
+        },
         setUnit: (name: string, state: ActiveState, job?: JobKind) => act(async () => {
             const [, instance] = name.split('@');
             const unit = lucy.units.find((entry) => entry.name === name);
