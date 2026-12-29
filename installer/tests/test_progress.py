@@ -390,7 +390,7 @@ def test_only_the_errors_of_the_failed_step_are_reported():
     with pytest.raises(subprocess.CalledProcessError):
         ui.run_command(py("print('RequestError: getaddrinfo ENOTFOUND'); raise SystemExit(1)"))
     ui.display.close()
-    assert reports(screen.getvalue())[-1]["errors"] == []
+    assert reports(screen.getvalue())[-1]["errors"] == ["RequestError: getaddrinfo ENOTFOUND"]
     assert screen.getvalue().endswith("Step failed: Panel\nRequestError: getaddrinfo ENOTFOUND\n")
 
 
@@ -404,3 +404,38 @@ def test_a_warning_that_names_an_error_is_not_reported_as_one():
     ui.display.close()
     assert reports(screen.getvalue())[-1]["errors"] == ["b.cpp:3:1: error: this warning is fatal"]
     assert f"\n{warning}\n" in screen.getvalue()
+
+
+YARN_WITHOUT_NETWORK = """\
+\x1b[94m\u27a4\x1b[39m YN0000: \xb7 Yarn 4.18.0
+\x1b[94m\u27a4\x1b[39m \x1b[90mYN0000\x1b[39m: \u250c Resolution step
+\x1b[91m\u27a4\x1b[39m YN0001: \u2502 RequestError: getaddrinfo ENOTFOUND registry.yarnpkg.com
+    at ClientRequest.<anonymous> (/env/bin/yarn.js:148:14258)
+    at emitErrorEvent (node:_http_client:115:11)
+    at TLSSocket.socketErrorListener (node:_http_client:794:5)
+\x1b[94m\u27a4\x1b[39m \x1b[90mYN0000\x1b[39m: \u2514 Completed
+\x1b[91m\u27a4\x1b[39m YN0000: \xb7 Failed with errors in 0s 47ms
+"""
+
+
+def test_the_reason_yarn_failed_is_reported_and_not_its_summary():
+    screen = Screen()
+    ui = Lanes(ReportedProgress(1, stream=screen))
+    ui.log("Panel ...")
+    code = f"import sys; sys.stdout.buffer.write({YARN_WITHOUT_NETWORK.encode()!r}); raise SystemExit(1)"
+    with pytest.raises(subprocess.CalledProcessError):
+        ui.run_command(py(code))
+    ui.display.close()
+    assert reports(screen.getvalue())[-1]["errors"] == [
+        "\u27a4 YN0001: \u2502 RequestError: getaddrinfo ENOTFOUND registry.yarnpkg.com"]
+
+
+def test_a_crate_or_a_flag_named_after_errors_is_not_a_notice():
+    screen = Screen()
+    ui = Lanes(ReportedProgress(1, stream=screen))
+    ui.log("Building ...")
+    with pytest.raises(subprocess.CalledProcessError):
+        ui.run_command(py("print('Compiling thiserror v2.0.12'); print('c++ -Werror -c a.cpp'); raise SystemExit(1)"))
+    ui.display.close()
+    assert reports(screen.getvalue())[-1]["errors"] == []
+    assert "Warnings and errors:" not in screen.getvalue()

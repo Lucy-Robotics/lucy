@@ -50,7 +50,8 @@ REPORT_PREFIX = "progress: "  # control_panel/src/Services/lucyd/progress.ts rea
 
 FRACTION_RE = re.compile(r"^\s*\[(\d+)/(\d+)\]")  # ninja "[42/87] ...", yarn "[1/4] ..."
 PACKAGE_DONE_RE = re.compile(r"^Finished\s+<<<\s+\S+")  # colcon, one per package
-NOTICE_RE = re.compile(r"\b(warning|error)s?\b", re.IGNORECASE)
+# "RequestError" counts as an error; the crate "thiserror" and the flag "-Werror" do not.
+NOTICE_RE = re.compile(r"\b(warning|error|(?-i:[A-Z]\w*Error))s?\b", re.IGNORECASE)
 
 UTF8_GLYPHS = {"ok": "✔", "fail": "✘", "cancel": "–", "full": "█", "empty": "░", "bar": "│", "spin": "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏", "cut": "…"}
 ASCII_GLYPHS = {"ok": "v", "fail": "x", "cancel": "-", "full": "#", "empty": "-", "bar": "|", "spin": "|/-\\", "cut": "~"}
@@ -237,7 +238,7 @@ class Progress:
             self.record(line, step)
             if notice := NOTICE_RE.search(line):
                 self._notices[line.strip()] = None
-                if notice[1].lower() == "error":
+                if notice[0].lower().endswith("error"):  # "errors" only counts them: "Failed with errors"
                     step.errors[line.strip()] = None
             step.recent.append(line)
             step.tail.append(line)
