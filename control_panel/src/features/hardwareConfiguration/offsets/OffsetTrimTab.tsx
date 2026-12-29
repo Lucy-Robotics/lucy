@@ -100,15 +100,7 @@ export const OffsetTrimTab: React.FC = () => {
 const OffsetTrimFooter: React.FC<{ trims: ReturnType<typeof useOffsetTrims> }> = ({ trims }) => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {trims.phase === 'applying' && <Alert type="info" showIcon message={trims.detail || 'Applying…'} />}
-        {trims.phase === 'failed' && (
-            <Alert
-                type="error"
-                showIcon
-                message={trims.detail}
-                description={trims.pendingCount === 0 && trims.unapplied
-                    && `The corrections are saved in ${trims.unapplied.configName}. Apply again to retry.`}
-            />
-        )}
+        {trims.phase === 'failed' && <Alert type="error" showIcon message={trims.detail} />}
         {trims.phase === 'applied' && trims.applied && (
             <Alert
                 type="success"
@@ -125,7 +117,7 @@ const OffsetTrimFooter: React.FC<{ trims: ReturnType<typeof useOffsetTrims> }> =
             <Button
                 type="primary"
                 loading={trims.busy}
-                disabled={!trims.canApply}
+                disabled={trims.pendingCount === 0}
                 onClick={() => void trims.apply()}
             >
                 APPLY {trims.pendingCount > 0 ? `(${trims.pendingCount})` : ''}

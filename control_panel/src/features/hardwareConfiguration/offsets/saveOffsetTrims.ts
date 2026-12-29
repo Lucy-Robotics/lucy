@@ -9,6 +9,7 @@ import { trimJointOffsets, type Corrections, type TrimmedActuator } from './offs
 
 export interface SaveTrimsRequest {
     corrections: Corrections;
+    runningOffsets: Map<string, number>;
     onProgress: (detail: string) => void;
 }
 
@@ -18,14 +19,18 @@ export interface SavedTrims {
 }
 
 export async function saveOffsetTrims(request: SaveTrimsRequest): Promise<SavedTrims> {
-    const { corrections, onProgress } = request;
+    const { corrections, runningOffsets, onProgress } = request;
     onProgress('Reading the active preset…');
     const active = await HardwareConfigHandler.getConfig('');
     if (!active.success) throw new Error(active.message || 'Could not read the active preset.');
     const configName = active.config_name.trim();
     if (!configName) throw new Error('No preset is active.');
 
-    const { doc, trimmed } = trimJointOffsets(parseHardwareConfigYaml(active.config_yaml), corrections);
+    const { doc, trimmed } = trimJointOffsets(
+        parseHardwareConfigYaml(active.config_yaml),
+        corrections,
+        runningOffsets,
+    );
 
     onProgress(`Saving ${configName}…`);
     const saved = await HardwareConfigHandler.saveConfig(

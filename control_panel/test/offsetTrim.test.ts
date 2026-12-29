@@ -28,13 +28,16 @@ const actuator = (id: string, extra: Record<string, unknown> = {}) => ({
     ...extra,
 });
 
+/** The controllers run with the offsets of these actuators. */
+const running = (...acts: ReturnType<typeof actuator>[]) => new Map(acts.map((a) => [a.urdf_joint, a.offset]));
+
 const rows = (doc: Record<string, unknown>) => doc.actuators as Act[];
 
 test('a trimmed offset makes the same servo position read as the corrected joint angle', () => {
     for (const [direction, scale] of [[1, 1], [-1, 1], [1, 2], [-1, 0.5]]) {
         const row = actuator('pan', { direction, scale });
         const servo = Math.PI + 0.3;
-        const { doc } = trimJointOffsets({ actuators: [row] }, { pan_joint: 0.02 });
+        const { doc } = trimJointOffsets({ actuators: [row] }, { pan_joint: 0.02 }, running(row));
         near(jointRad(servo, rows(doc)[0]), jointRad(servo, row as Act) + 0.02);
     }
 });
@@ -42,7 +45,7 @@ test('a trimmed offset makes the same servo position read as the corrected joint
 test('several joints are trimmed in one document and the others are left untouched', () => {
     const untouched = actuator('wrist');
     const input = { actuators: [actuator('pan'), actuator('lift', { direction: -1 }), untouched], boards: { b: {} } };
-    const { doc, trimmed } = trimJointOffsets(input, { pan_joint: 0.01, lift_joint: -0.02, wrist_joint: 0 });
+    const { doc, trimmed } = trimJointOffsets(input, { pan_joint: 0.01, lift_joint: -0.02, wrist_joint: 0 }, running(...input.actuators));
     assert.deepEqual(trimmed.map((t) => t.id), ['pan', 'lift']);
     near(rows(doc)[0].offset, Math.PI - 0.01);
     near(rows(doc)[1].offset, Math.PI - 0.02);
@@ -52,7 +55,7 @@ test('several joints are trimmed in one document and the others are left untouch
 });
 
 test('the rest pose keeps its joint angle and the servo travel window stays put', () => {
-    const { doc } = trimJointOffsets({ actuators: [actuator('pan', { direction: -1 })] }, { pan_joint: 0.05 });
+    const { doc } = trimJointOffsets({ actuators: [actuator('pan', { direction: -1 })] }, { pan_joint: 0.05 }, running(actuator('pan')));
     const row = rows(doc)[0];
     near(row.default - row.offset, 0);
     assert.equal(row.limit_min, Math.PI - 1);
@@ -60,20 +63,20 @@ test('the rest pose keeps its joint angle and the servo travel window stays put'
 });
 
 test('the rest pose is clamped inside the servo travel window', () => {
-    const { doc } = trimJointOffsets({ actuators: [actuator('pan', { default: Math.PI + 0.99 })] }, { pan_joint: -0.1 });
+    const { doc } = trimJointOffsets({ actuators: [actuator('pan', { default: Math.PI + 0.99 })] }, { pan_joint: -0.1 }, running(actuator('pan')));
     assert.equal(rows(doc)[0].default, Math.PI + 1);
 });
 
 test('corrections are clamped to fifteen degrees', () => {
     assert.equal(clampCorrection(1), MAX_CORRECTION_RAD);
     assert.equal(clampCorrection(-1), -MAX_CORRECTION_RAD);
-    const { trimmed } = trimJointOffsets({ actuators: [actuator('pan')] }, { pan_joint: 1 });
+    const { trimmed } = trimJointOffsets({ actuators: [actuator('pan')] }, { pan_joint: 1 }, running(actuator('pan')));
     near(trimmed[0].offsetBefore - trimmed[0].offsetAfter, MAX_CORRECTION_RAD);
 });
 
 test('a correction for a joint no calibrated actuator drives is refused', () => {
     assert.throws(
-        () => trimJointOffsets({ actuators: [actuator('pan')] }, { ghost_joint: 0.1 }),
+        () => trimJointOffsets({ actuators: [actuator('pan')] }, { ghost_joint: 0.1 }, running(actuator('pan'))),
         /No calibrated actuator drives ghost_joint/,
     );
 });

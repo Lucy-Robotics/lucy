@@ -5,6 +5,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useActiveHardwareRos } from '../../../contexts/ActiveHardwareRosContext.tsx';
+import { useRosConnection } from '../../../hooks/useRosConnection.hook.ts';
+import { useRobotDescription } from '../../../hooks/useUrdfJointLimits.ts';
 import { applyActivePreset } from '../applyActivePreset.ts';
 import { saveOffsetTrims, type SavedTrims } from './saveOffsetTrims.ts';
 import {
@@ -18,12 +20,13 @@ export type TrimPhase = 'editing' | 'applying' | 'applied' | 'failed';
 
 export function useOffsetTrims() {
     const { activeHardwareDoc, serverRobotPackage, refetchActiveHardware } = useActiveHardwareRos();
+    const { runningOffsets } = useRobotDescription(useRosConnection().isConnected);
     const [corrections, setCorrections] = useState<Corrections>({});
     const [phase, setPhase] = useState<TrimPhase>('editing');
     const [detail, setDetail] = useState('');
     const [applied, setApplied] = useState<SavedTrims | null>(null);
-    /** Saved in the active preset, but the pipeline has not succeeded since. */
-    const [unapplied, setUnapplied] = useState<SavedTrims | null>(null);
+    /** A zero for each joint saved but not loaded: resetting it must still rewrite the preset. */
+    const [notLoaded, setNotLoaded] = useState<Corrections>({});
     const mounted = useRef(true);
 
     useEffect(() => {
@@ -33,10 +36,20 @@ export function useOffsetTrims() {
         };
     }, []);
 
+    const clearCorrections = useCallback(() => {
+        setCorrections({});
+        setNotLoaded({});
+    }, []);
+
+    // The corrections are relative to the offsets the controllers run with.
+    useEffect(clearCorrections, [runningOffsets, clearCorrections]);
+
     const actuators = useMemo(() => trimmableActuators(activeHardwareDoc), [activeHardwareDoc]);
-    const pending = useMemo(() => pendingCorrections(corrections), [corrections]);
+    const pending = useMemo(
+        () => ({ ...notLoaded, ...pendingCorrections(corrections) }),
+        [notLoaded, corrections],
+    );
     const pendingCount = Object.keys(pending).length;
-    const canApply = pendingCount > 0 || unapplied !== null;
 
     const setCorrection = useCallback((joint: string, rad: number) => {
         setCorrections((prev) => ({ ...prev, [joint]: clampCorrection(rad) }));
@@ -49,21 +62,17 @@ export function useOffsetTrims() {
     }, []);
 
     const apply = useCallback(async () => {
-        if (!canApply) return;
+        if (pendingCount === 0) return;
         const onProgress = (text: string) => mounted.current && setDetail(text);
         setPhase('applying');
         try {
-            let saved = unapplied;
-            if (pendingCount > 0) {
-                saved = await saveOffsetTrims({ corrections: pending, onProgress });
-                setUnapplied(saved);
-                setCorrections({});
-            }
+            const saved = await saveOffsetTrims({ corrections: pending, runningOffsets, onProgress });
+            setNotLoaded(Object.fromEntries(Object.keys(pending).map((joint) => [joint, 0])));
             onProgress('Regenerating and reloading the controllers…');
             await applyActivePreset(serverRobotPackage, onProgress).finally(refetchActiveHardware);
             if (!mounted.current) return;
             setApplied(saved);
-            setUnapplied(null);
+            clearCorrections();
             setPhase('applied');
             setDetail('');
         } catch (e) {
@@ -71,7 +80,7 @@ export function useOffsetTrims() {
             setPhase('failed');
             setDetail(e instanceof Error ? e.message : String(e));
         }
-    }, [canApply, pending, pendingCount, unapplied, serverRobotPackage, refetchActiveHardware]);
+    }, [pending, pendingCount, runningOffsets, clearCorrections, serverRobotPackage, refetchActiveHardware]);
 
     return {
         actuators,
@@ -83,8 +92,6 @@ export function useOffsetTrims() {
         busy: phase === 'applying',
         detail,
         applied,
-        unapplied,
-        canApply,
         apply,
     };
 }

@@ -6,6 +6,7 @@
 import { after, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, render, renderHook, waitFor } from './react-harness.ts';
+import { describeRobot } from './describeRobot.ts';
 import { fakePipeline } from './fakePipeline.ts';
 import { fakeRosConnection } from './fakeRosConnection.ts';
 
@@ -38,6 +39,7 @@ await ros.setConnection('connected');
 after(() => { setImmediate(() => process.exit()); });
 
 test('applying offset trims tells which boards were flashed before the failure', async () => {
+    await describeRobot('<robot><ros2_control><joint name="pan_joint"><param name="offset">3</param></joint></ros2_control></robot>');
     let trims!: ReturnType<typeof useOffsetTrims>;
     const Probe = () => {
         trims = useOffsetTrims();
