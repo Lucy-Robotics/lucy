@@ -17,6 +17,7 @@ internal static class ControlPanelDriver
         using var pw = await Playwright.CreateAsync();
         await using var browser = await pw.Chromium.LaunchAsync(new() { Headless = true });
         var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 1600, Height = 1000 } });
+        page.Response += (_, r) => { if (r.Status >= 400) ctx.Note($"HTTP {r.Status} {r.Request.Method} {r.Url} {r.Request.PostData}"); };
         page.Console += (_, m) => { if (m.Type == "error") ctx.Note("browser: " + m.Text); };
         await page.AddInitScriptAsync("localStorage.setItem('gettingStartedCompleted', 'true')");
         try

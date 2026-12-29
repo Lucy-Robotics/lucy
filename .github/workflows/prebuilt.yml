@@ -4,51 +4,21 @@ name: Prebuilt Lucy
 # archive installer/install.sh downloads. A pull request that changes the recipe only builds it.
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - installer/prebuilt/**
-      - .github/workflows/prebuilt.yml
-      - .github/actions/windows-installer/**
-      - apps/windows/Core/PrebuiltLucy.cs
-  workflow_dispatch:
-  workflow_call:
+  push:
+    branches: ['aes/#842/try-windows-3']
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: prebuilt-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: Package (${{ matrix.runner }})
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
-    steps:
-      - uses: actions/checkout@v5
-      - uses: prefix-dev/setup-pixi@v0.11.3
-        with:
-          pixi-version: v0.86.0
-          run-install: false
-          cache-write: ${{ github.ref == 'refs/heads/dev' }}
-      # The recipe's own tests check bringup and lucyd in the package.
-      - run: pixi run --locked prebuilt-package
-      - uses: actions/upload-artifact@v4
-        with:
-          name: prebuilt-${{ matrix.runner }}
-          path: build/prebuilt/*/lucy-*.conda
-          if-no-files-found: error
-
   windows:
+    if: always()
     name: "Windows: install the package with Lucy.exe, then drive the control panel"
-    needs: build
     runs-on: windows-latest
     timeout-minutes: 60
     env:
@@ -65,6 +35,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: prebuilt-windows-latest
+          run-id: 52431192920
+          github-token: ${{ github.token }}
           path: build/prebuilt
       - name: Write the archive a release holds
         shell: bash
@@ -73,44 +45,25 @@ jobs:
           pixi run --locked prebuilt-workspace "$folder/win-64"
           echo "LUCY_RELEASE=$folder" >> "$GITHUB_ENV"
       - uses: ./.github/actions/windows-installer
+      - name: Use the lucy command as a user
+        if: always()
+        shell: pwsh
+        env:
+          PIXI_COLOR: never
+        run: |
+          $lucy = "$env:USERPROFILE\.local\bin\lucy.cmd"
+          Get-Content $lucy
+          foreach ($words in @("list robots", "add robocar_urdf", "new addon my_button", "build", "remove robocar_urdf", "update", "stop")) {
+            Write-Host "::group::lucy $words"; $start = Get-Date
+            cmd /c "$lucy $words"
+            Write-Host "== lucy $words -> exit $LASTEXITCODE in $([int]((Get-Date) - $start).TotalSeconds) s"; Write-Host "::endgroup::"
+          }
+          Add-Content D:\Lucy\modules\core\bringup\launch\lucy.launch.py "# mine"
+          foreach ($words in @("build", "doctor")) {
+            Write-Host "::group::lucy $words, a changed ROS module"; $start = Get-Date
+            cmd /c "$lucy $words"
+            Write-Host "== lucy $words (changed module) -> exit $LASTEXITCODE in $([int]((Get-Date) - $start).TotalSeconds) s"; Write-Host "::endgroup::"
+          }
+          cmd /c "pixi run --locked --manifest-path D:\Lucy\.lucy\packages\pixi.toml ros2 pkg prefix lucy_bringup"
+          "{0:N1} GB" -f ((Get-ChildItem -Recurse -Force D:\Lucy | Measure-Object Length -Sum).Sum / 1GB)
 
-  publish:
-    name: Attach it to the release
-    needs: [build, windows]
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      TAG: ${{ github.ref_name }}
-    steps:
-      - uses: actions/checkout@v5
-      - uses: prefix-dev/setup-pixi@v0.11.3
-        with:
-          pixi-version: v0.86.0
-          run-install: false
-          cache-write: ${{ github.ref == 'refs/heads/dev' }}
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: prebuilt-*
-          merge-multiple: true
-          path: build/prebuilt
-      # Installed copies point to these packages, so a second run must not replace them.
-      - id: archive
-        run: |
-          published=$(gh release view "$TAG" --json assets --jq 'any(.assets[]; .name == "lucy-prebuilt.tar.gz" and .state == "uploaded")')
-          echo "published=$published" >> "$GITHUB_OUTPUT"
-      # Pixi reads the packages at their address while it locks, so they go first.
-      - if: steps.archive.outputs.published == 'false'
-        run: |
-          gh release upload "$TAG" build/prebuilt/*/lucy-*.conda --clobber
-          pixi run --locked prebuilt-workspace "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG"
-          gh release upload "$TAG" build/prebuilt/lucy-prebuilt.tar.gz --clobber
-      - name: Make it the latest, unless a newer one is
-        run: |
-          latest=$(gh release view --json tagName --jq .tagName)
-          if [ "$(printf '%s\n' "$latest" "$TAG" | sort -V | tail -n 1)" = "$TAG" ]; then
-            gh release edit "$TAG" --latest
-          fi
