@@ -109,10 +109,6 @@ function failInterruptedSteps(steps: WorkflowStepSlice[], detail: string): Workf
     );
 }
 
-function allRequestedFlashed(requested: string[], flashed: string[]): boolean {
-    return requested.length > 0 && requested.every((board) => flashed.includes(board));
-}
-
 export function computeWorkflowOverallPercent(steps: WorkflowStepSlice[]): number {
     const applicable = steps.filter((s) => s.status !== 'skipped');
     if (applicable.length === 0) return 0;
@@ -405,7 +401,7 @@ export function useActivateConfigureWorkflow({
                     if (simulationOnly) {
                         if (sawReload) failStep('reload', msg);
                         else failStep('generate', msg);
-                    } else if (sawReload || allRequestedFlashed(boardsToFlash, wetRes.boards_flashed)) {
+                    } else if (sawReload) {
                         markDone('build');
                         markDone('flash');
                         failStep('reload', msg);

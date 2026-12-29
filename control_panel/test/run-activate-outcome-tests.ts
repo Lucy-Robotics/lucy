@@ -82,14 +82,15 @@ test('a reload failure after a complete flash leaves Flash done and Reload in er
     assert.equal(harness.refetches, 2);
 });
 
-test('a reload failure without reload feedback still leaves a complete flash done', async () => {
+test('a failure after the last board but before the reload stays on Flash', async () => {
     harness.wetRun = (id) => [
         feedback(id, 'flash', 'flashing'),
-        result(id, { success: false, message: 'service not available', boards_flashed: ['rp2040_left_arm'] }, 6),
+        result(id, { success: false, message: 'pipeline failed: disk full', boards_flashed: ['rp2040_left_arm'] }, 6),
     ];
     await harness.run();
 
-    assert.deepEqual([status('flash'), status('reload')], ['done', 'error']);
+    assert.deepEqual([status('flash'), status('reload')], ['error', 'pending']);
+    assert.match(step('flash')?.detail ?? '', /disk full\nConfirmed flashed: rp2040_left_arm/);
 });
 
 test('simulation only wins over a build only choice left on', async () => {
