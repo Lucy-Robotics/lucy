@@ -43,14 +43,21 @@ def inline(value: str | dict) -> str:
     return "{ " + ", ".join(f"{key} = {json.dumps(item)}" for key, item in value.items()) + " }"
 
 
-def render_libraries(catalog: dict) -> tuple[list[str], str]:
+def is_for(target: str, platforms: set[str]) -> bool:
+    """Whether a Pixi selector (`linux`, `unix`, `win-64`) picks one of `platforms`: Pixi warns when it does not."""
+    return any(platform == target or platform.startswith(f"{target}-") or target == "unix" and not platform.startswith("win-")
+               for platform in platforms)
+
+
+def render_libraries(catalog: dict, platforms: set[str]) -> tuple[list[str], str]:
     """A feature per module that has no package, with what its ROS packages need: `lucy add` compiles them."""
     known = {*module_packages.in_lucy(catalog), *(m["id"] for m in module_packages.packaged(catalog))}
     names, text = [], ""
     for module in (m for m in catalog["modules"] if m["id"] not in known and m["pixi_feature"]):
         pixi = tomllib.loads((ROOT / module["path"] / "module.toml").read_text(encoding="utf-8"))["pixi"]
         names.append(module["id"])
-        for target, table in {"": pixi, **{f".target.{name}": table for name, table in pixi.get("target", {}).items()}}.items():
+        targets = {f".target.{name}": table for name, table in pixi.get("target", {}).items() if is_for(name, platforms)}
+        for target, table in {"": pixi, **targets}.items():
             if table.get("dependencies"):
                 text += f"\n[feature.{module['id']}{target}.dependencies]\n" + "".join(
                     f"{name} = {inline(version)}\n" for name, version in table["dependencies"].items())
@@ -87,7 +94,8 @@ def render(packages: list[Path], url: str, modules: list[Path] = (), catalog: di
     for package in packages:
         manifest += f"\n[target.{package.parent.name}.dependencies]\n" + dependency("lucy", package, url)
     catalog = catalog or module_selection.catalog(ROOT)
-    (built, features), (compiled, libraries) = render_modules(modules, url, catalog), render_libraries(catalog)
+    built, features = render_modules(modules, url, catalog)
+    compiled, libraries = render_libraries(catalog, {package.parent.name for package in packages})
     return manifest.replace(NO_MODULES, NO_MODULES.replace("[]", json.dumps([*built, *compiled, "build"]))) + features + libraries
 
 
