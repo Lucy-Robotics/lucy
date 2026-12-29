@@ -38,9 +38,9 @@ python3 install.py --skip-build
 
 ## Always
 
-- Never move, torque-enable or take control of a real robot. Do not run `pixi run hardware`.
+- Never move, torque-enable or take control of a real robot.
 - `installer/modules.json` and the generated parts of `pixi.toml` come from `gen_modules.py`. Edit a `module.toml`, then regenerate.
 - Platform-only code stays in `macos` or `android`. A new check on the host goes in `host`.
-- Task names in `pixi.toml` are used by `launcher/config/launcher_config.json`, `Lucy.py`, CI and `apps/windows`. Search them before renaming one.
+- Task names in `pixi.toml` are used by `Lucy.py`, CI and `apps/windows`. Search them before renaming one.
 - A change to the `lucy` command works in a clone on packages and in a compiled one: `tests/test_lucy_parity.py` and `tests/test_lucy_start.py` run each test in both.
 - Add a test in `tests` for each change to a script.

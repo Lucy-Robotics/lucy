@@ -7,8 +7,7 @@
 #   1. Prepends host GL libs (NixOS nixGL / opengl-driver, or Jetson tegra/nvidia)
 #   2. Sets EGL vendor + GZ_IP for OGRE / Gazebo transport
 #
-# Sourced by scripts/pixi_lucy_launch.sh, scripts/pixi_gui_launch.sh, the launcher and
-# the gazebo.sim@ unit (modules/backends/gazebo/scripts/sim.sh).
+# Sourced by scripts/pixi_gui_launch.sh and the Gazebo units (modules/backends/gazebo/scripts).
 #
 # Do not set LUCY_NIX_GL=0 on NixOS or Jetson — EGL vars alone are not enough.
 # Override wrapper (NixOS AMD/NVIDIA): LUCY_NIX_GL_WRAPPER=nixGLIntel

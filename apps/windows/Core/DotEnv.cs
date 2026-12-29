@@ -1,9 +1,9 @@
 namespace Lucy.Core;
 
-/// <summary>Workspace .env handling with the same semantics as Lucy.py / launcher/config.py.</summary>
+/// <summary>Workspace .env handling with the same semantics as launch_lucy.sh.</summary>
 public static class DotEnv
 {
-    /// <summary>Parse KEY=VALUE lines (launcher/config.py load_workspace_env).</summary>
+    /// <summary>Parse KEY=VALUE lines.</summary>
     public static Dictionary<string, string> Read(string path)
     {
         var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -22,7 +22,7 @@ public static class DotEnv
         return result;
     }
 
-    /// <summary>launcher/config.py get_dev_mode: the first DEV= line decides.</summary>
+    /// <summary>The first DEV= line decides.</summary>
     public static bool GetDevMode(string path)
     {
         if (!File.Exists(path)) return false;

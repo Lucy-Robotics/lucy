@@ -1,4 +1,4 @@
-"""Move the user's launcher files out of workspace/config, where clones before launcher/ kept them."""
+"""Move the install profile out of workspace/config, where clones before launcher/ kept them."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from pathlib import Path
 
 LEGACY_DIR = Path("workspace") / "config"
 CONFIG_DIR = Path("launcher") / "config"
-USER_FILES = ("launcher_config.json.local", "install.profile.json")
+USER_FILES = ("install.profile.json",)
 
 
 def move_legacy_config(root: Path) -> list[Path]:

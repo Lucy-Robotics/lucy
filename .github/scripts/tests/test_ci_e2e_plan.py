@@ -18,7 +18,7 @@ def test_docs_and_the_windows_app_alone_run_no_e2e():
 
 def test_files_the_e2e_never_reads_run_no_e2e():
     result = plan([".github/dependabot.yml", ".github/workflows/ci.yml", "LICENSE", "modules/robots/inmoov_urdf/.gitignore",
-                   "launcher/tests/test_status_polling.py", "modules/core/supervisor/test/test_bridge_process.py",
+                   "launcher/tests/test_network_ips.py", "modules/core/supervisor/test/test_bridge_process.py",
                    "control_panel/test/meshGlbParity.test.ts"], CAT)
     assert result["run"] is False
     assert result["module_e2e"] == []
@@ -97,7 +97,7 @@ def test_emulator_code_runs_the_minimal_e2e_but_not_the_gazebo_one():
 
 
 def test_code_shared_by_the_platforms_runs_on_linux_only():
-    for path in ("modules/core/bringup/launch/lucy.launch.py", "control_panel/yarn.lock", "pixi.lock", "launcher/state.py",
+    for path in ("modules/core/bringup/launch/lucy.launch.py", "control_panel/yarn.lock", "pixi.lock", "launcher/network_ips.py",
                  "modules/addons/poses/module.toml", "modules/core/ros2_control/src/hardware.cpp", "installer/host/system_ros.py"):
         assert runners(plan([path], CAT)) == ["ubuntu-latest"], path
 

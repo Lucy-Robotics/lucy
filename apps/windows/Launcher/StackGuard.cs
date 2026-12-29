@@ -11,18 +11,18 @@ public static class StackGuard
 
     private static readonly string[] NodeMarkers =
     {
-        "lucy-api", "lucy.launch.py", "rviz2", "robot_state_publisher", "ros2_control_node",
-        "config_pipeline_node", "client_registry_node", "parameter_bridge", "control_supervisor_node",
-        "joint_state_publisher", "joint_command_echo",
+        "lucy-api", "rviz2", "robot_state_publisher", "ros2_control_node",
+        "config_pipeline_node", "client_registry_node", "parameter_bridge",
+        "joint_state_publisher",
     };
 
-    /// <summary>process.py _matches_orphan_signature + _in_lucy_workspace, for a Windows command line.</summary>
+    /// <summary>A program of the stack started from this workspace, by its Windows command line.</summary>
     public static bool IsLucyOrphan(ProcessSnapshot p, string workspaceRoot, int selfPid)
     {
         if (p.Id == selfPid) return false;
         var cmd = p.CommandLine;
         if (string.IsNullOrEmpty(cmd)) return false;
-        if (cmd.Contains("launcher.py") || cmd.Contains("Lucy.py") || cmd.Contains("-m launcher")) return false;
+        if (cmd.Contains("Lucy.py")) return false;
         if (p.Name.Equals("Lucy", StringComparison.OrdinalIgnoreCase)) return false;
 
         var norm = cmd.Replace('\\', '/');
@@ -30,8 +30,7 @@ public static class StackGuard
         var signature = lower.Contains("gz sim")
                         || NodeMarkers.Any(m => norm.Contains(m))
                         || (norm.Contains("spawner") && norm.Contains("controller_manager"))
-                        || lower.Contains("vite")
-                        || lower.Contains("pixi_lucy_launch.py");
+                        || lower.Contains("vite");
         if (!signature) return false;
 
         var root = workspaceRoot.Replace('\\', '/').TrimEnd('/').ToLowerInvariant();
@@ -50,7 +49,7 @@ public static class StackGuard
             .ToList();
     }
 
-    /// <summary>process.py prune_ros_logs: drop ~/.ros/log entries older than 7 days.</summary>
+    /// <summary>Drop ~/.ros/log entries older than 7 days.</summary>
     public static void PruneRosLogs()
     {
         try

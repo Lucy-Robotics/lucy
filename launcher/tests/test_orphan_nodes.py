@@ -21,10 +21,10 @@ def orphans():
 
 def test_only_workspace_nodes_whose_parent_died_are_reaped(orphans):
     processes = [
-        (10, 1, "pixi run core"),
-        (11, 10, f"python {WORKSPACE}\\scripts\\pixi_lucy_launch.py"),
+        (10, 1, "pixi run lucyd"),
+        (11, 10, f"python {WORKSPACE}\\scripts\\ci_lucyd_e2e_test.py"),
         (20, 999, f"{WORKSPACE}\\install\\lib\\lucy_api\\lucy-api.exe"),
-        (21, 998, f"{WORKSPACE}\\install\\lib\\lucy_control_supervisor\\control_supervisor_node.exe"),
+        (21, 998, f"{WORKSPACE}\\install\\lib\\lucy_config_pipeline\\client_registry_node.exe"),
         (22, 11, f"{WORKSPACE}\\install\\lib\\lucy_config_pipeline\\config_pipeline_node.exe"),
         (23, 997, f"python {WORKSPACE}\\scripts\\some_tool.py"),
         (24, 996, "C:\\other_ws\\install\\lib\\pkg\\node.exe"),
@@ -34,19 +34,3 @@ def test_only_workspace_nodes_whose_parent_died_are_reaped(orphans):
 
 def test_workspace_path_matches_regardless_of_case_and_slashes(orphans):
     assert orphans.runs_workspace_node("c:/LUCY_WS/install/lib/pkg/node.exe", WORKSPACE)
-
-
-def test_windows_node_logs_end_in_crlf_so_ros2_launch_prints_them(monkeypatch):
-    launcher = _load("pixi_lucy_launch")
-    monkeypatch.delenv("RCUTILS_CONSOLE_OUTPUT_FORMAT", raising=False)
-    monkeypatch.delenv("PYTHONUNBUFFERED", raising=False)
-    launcher.apply_windows_log_output(windows=True)
-    assert launcher.os.environ["RCUTILS_CONSOLE_OUTPUT_FORMAT"].endswith("{message}\r")
-    assert launcher.os.environ["PYTHONUNBUFFERED"] == "1"
-
-
-def test_user_log_format_is_kept(monkeypatch):
-    launcher = _load("pixi_lucy_launch")
-    monkeypatch.setenv("RCUTILS_CONSOLE_OUTPUT_FORMAT", "[{severity}] {message}")
-    launcher.apply_windows_log_output(windows=True)
-    assert launcher.os.environ["RCUTILS_CONSOLE_OUTPUT_FORMAT"] == "[{severity}] {message}"

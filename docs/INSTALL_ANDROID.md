@@ -27,7 +27,7 @@ curl -fsSL lucy-robotics.com/android | sh
 lucy
 ```
 
-Start **Core**, **Emulator** and **Control Panel**, then open http://localhost:4004 in the phone's browser.
+Lucy starts the control panel and a simulated SO-ARM101: open http://localhost:4004 in the phone's browser.
 
 `lucy` keeps the phone awake while Lucy runs, and lets it sleep again once you exit the workspace.
 
@@ -46,6 +46,6 @@ You need a USB-C OTG adapter or cable, and the arm on its own power supply.
 
 3. Plug the arm in, then run `lucy`. The USB bridge follows the arm when you unplug and plug it back. Accept the USB permission prompt the first time, with **Always allow**.
 
-4. Start **Core**, **Hardware** and **Control Panel**, then open http://localhost:4004 in the phone's browser and take control.
+4. Pick **Hardware**, then the robot, and open http://localhost:4004 in the phone's browser to take control.
 
 Next time: plug the arm in, open Termux and run `lucy`.

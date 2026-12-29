@@ -19,9 +19,9 @@ The rest of this page is for a robot that goes into Lucy itself, with Gazebo, RV
 
 ## A robot of the Lucy repo
 
-A robot is a ROS package under `modules/robots/` plus an entry in the Control Center config. Use [so_arm101_urdf](../modules/robots/so_arm101_urdf) as the minimal reference and [inmoov_urdf](../modules/robots/inmoov_urdf) for a full humanoid.
+A robot is a ROS package under `modules/robots/`. Use [so_arm101_urdf](../modules/robots/so_arm101_urdf) as the minimal reference and [inmoov_urdf](../modules/robots/inmoov_urdf) for a full humanoid.
 
-Related: [developer_lucy_packages.md](developer_lucy_packages.md), [launcher_packages.md](launcher_packages.md), [pixi_setup.md](pixi_setup.md).
+Related: [developer_lucy_packages.md](developer_lucy_packages.md), [pixi_setup.md](pixi_setup.md).
 
 ## 1. What Lucy expects
 
@@ -136,30 +136,12 @@ pixi run lucyctl -- start lucy.simulation@my_robot_urdf:cube    # another world 
 
 A world is an SDF file of `modules/backends/gazebo/worlds`, available to every robot. Copy `default.sdf` to keep the world name `default`, the `camera` model and the physics plugin the backend relies on.
 
-### 3.6 Control Center entry
-
-Add a modifier to [launcher/config/launcher_config.json](../launcher/config/launcher_config.json) (or to `launcher_config.json.local` while you iterate):
-
-```json
-{
-  "id": "robot_my_robot",
-  "description": "(robot_package:=my_robot_urdf)",
-  "type": "modifier",
-  "dependencies": ["core"],
-  "conflicts": ["robot_inmoov", "robot_so_arm101", "robot_inmoov_i2"],
-  "command": "robot_package:=my_robot_urdf",
-  "requires_pkg": "my_robot_urdf",
-  "default_on": false
-}
-```
-
-The entry has no `name`: the launcher takes it from the robot's `module.toml`. Add `robot_my_robot` to the `conflicts` of the other robot entries so only one robot is selected.
-
-### 3.7 Build and check
+### 3.6 Build and check
 
 ```bash
 pixi run build
-LUCY_ROBOT_PACKAGE=my_robot_urdf pixi run core
+pixi run lucyd &
+pixi run lucyctl -- start lucy.emulator@my_robot_urdf --wait
 pixi run shell              # then: ros2 launch my_robot_urdf joint_preview.launch.py
 ```
 
@@ -175,8 +157,7 @@ pixi run shell              # then: ros2 launch my_robot_urdf joint_preview.laun
 - [ ] `lucy.simulation@<robot>` starts, when the robot has a `gazebo/` folder
 - [ ] Joint names match across URDF and `robot_definition.yaml`
 - [ ] Only GLB meshes, with `LICENSE-ASSETS.md`
-- [ ] `joint_preview` and `pixi run core` work with the new robot
-- [ ] Control Center entry and `conflicts` updated
+- [ ] `joint_preview` and `lucy.emulator@<robot>` start
 - [ ] Xacro smoke test passes (`pixi run test`)
 - [ ] No dependency on `lucy_ros2_control_hardware`
 

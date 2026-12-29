@@ -15,9 +15,9 @@ public sealed class Workspace
     public string LucydRunDir => Path.Combine(Root, ".lucy", "run");
     public string LucydAddressFile => Path.Combine(LucydRunDir, "lucyd.addr");
 
-    /// <summary>A lucy clone (pixi.toml, install.py and launcher/config/launcher_config.json).</summary>
+    /// <summary>A lucy clone (pixi.toml, install.py and installer/modules.json).</summary>
     public bool IsCheckout => File.Exists(Path.Combine(Root, "pixi.toml")) && File.Exists(Path.Combine(Root, InstallScript))
-        && File.Exists(Path.Combine(ConfigDir, "launcher_config.json"));
+        && File.Exists(Path.Combine(Root, "installer", "modules.json"));
 
     /// <summary>install.py relative to Root (the working directory install.py runs from).</summary>
     public const string InstallScript = "install.py";
@@ -45,7 +45,7 @@ public sealed class Workspace
         catch { return null; }
     }
 
-    /// <summary>Child environment: fresh PATH + workspace .env (overrides, as launcher/config.py does).</summary>
+    /// <summary>Child environment: fresh PATH + workspace .env (overrides).</summary>
     public Dictionary<string, string> CreateEnvironment(IDictionary<string, string>? extra = null)
     {
         var env = ShellEnv.Create(DotEnv.Read(EnvFile));

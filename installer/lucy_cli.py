@@ -106,21 +106,9 @@ def change_modules(add: list[str], remove: list[str], plain: bool = False) -> in
         if ids:
             print(f"  {sign} {', '.join(ids)}")
     rc = install_modules("--modules", ",".join(new_picks), *plain_flag(plain))
-    if rc == 0 and add:
-        request_switch(add)
     if rc == 0:
         in_lucy("installer/running_lucy.py", "reload")
-    if rc == 0 and restart_running_lucy():
-        print(f"Restarting the running Lucy to {'load' if add else 'drop'} {', '.join(add or remove)}.")
     return rc
-
-
-def request_switch(modules: list[str]) -> None:
-    if str(ROOT) not in sys.path:
-        sys.path.insert(0, str(ROOT))
-    from launcher.added_modules import request_switch as write_request
-
-    write_request(modules)
 
 
 def is_address(word: str) -> bool:
@@ -167,18 +155,6 @@ def remove(names: list[str], plain: bool = False) -> int:
     written = {manifest.parent.name for manifest in MODULES.glob("*/*/module.toml")}
     of_user = {*module_selection.user_ids(cat), *written - set(module_selection.module_ids(cat))}
     return change("remove", [n for n in names if n in of_user], [n for n in names if n not in of_user], plain)
-
-
-def restart_running_lucy() -> bool:
-    if str(ROOT) not in sys.path:
-        sys.path.insert(0, str(ROOT))
-    from launcher.instance import clone_launcher_running
-    from launcher.robot_switch import request_restart
-
-    if not clone_launcher_running():
-        return False
-    request_restart()
-    return True
 
 
 def module_types() -> list[str]:

@@ -56,7 +56,7 @@ flowchart TB
 | Node | Meaning |
 |------|---------|
 | `control_panel` | External UI: React app in the browser (lucy_api client) |
-| `installer`, `launcher` | Pixi env, `install.py`, Control Center / launch |
+| `installer`, `launcher` | Pixi env, `install.py`, launch scripts |
 | `core` | Bringup, ros2_control, config pipeline and generator, calibration, supervisor, msgs |
 | `modules/backends/hardware` | Firmwares and host bridges of the hardware backend |
 | `modules/backends/gazebo` | Gazebo units, worlds and plugins, shared by the robot packages |
