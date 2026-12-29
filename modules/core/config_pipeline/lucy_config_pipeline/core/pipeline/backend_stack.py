@@ -14,6 +14,8 @@ import time
 
 from lucy_config_generator.data_dir import CACHE_DIR_ENV
 from lucy_config_generator.data_dir import CONFIG_DIR_ENV
+from lucy_config_generator.data_dir import SIM_MESHES_DIR_ENV
+from lucy_config_generator.sim_meshes import sim_meshes_root
 
 from .models import PipelinePaths
 from .request import PipelineAbort
@@ -59,6 +61,7 @@ def run_backend_stack(
     config.write_text(config_yaml, encoding="utf-8")
     env = {**os.environ, CONFIG_DIR_ENV: str(paths.config_dir)}
     if not updates_cache:
+        env[SIM_MESHES_DIR_ENV] = str(sim_meshes_root())
         env[CACHE_DIR_ENV] = str(work_dir / "cache")
     command = [
         *(sys.executable, "-m", f"{package}.stack"),

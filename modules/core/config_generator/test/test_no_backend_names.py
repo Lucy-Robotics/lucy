@@ -51,5 +51,8 @@ def test_only_the_pipeline_names_the_backend_that_owns_the_firmware():
         for line in path.read_text(encoding="utf-8").splitlines()
         if named.search(config_folder.sub("", line))
     ]
-    where = "config_pipeline/lucy_config_pipeline/core/pipeline/backend_stack.py"
-    assert found == [f'{where}: FIRMWARE_BACKEND = "hardware"']
+    pipeline = "config_pipeline/lucy_config_pipeline"
+    assert sorted(found) == [
+        f'{pipeline}/core/pipeline/backend_stack.py: FIRMWARE_BACKEND = "hardware"',
+        f'{pipeline}/ros/main.py: FIRMWARES = Path("backends", "hardware", "firmwares")',
+    ]

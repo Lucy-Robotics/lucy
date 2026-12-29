@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 import json
 import os
 from pathlib import Path
@@ -81,6 +82,35 @@ def test_the_command_of_any_backend_gets_the_given_text(
     assert seen["LUCY_CONFIG_DIR"] == str(paths.config_dir)
     cache = tmp_path / "cache" if updates_cache else work / "cache"
     assert seen["LUCY_CACHE_DIR"] == str(cache)
+
+
+def test_a_run_apart_from_the_cache_keeps_the_downloaded_meshes(
+    paths, mujoco, tmp_path, monkeypatch
+):
+    robot = tmp_path / "robot"
+    (robot / "config").mkdir(parents=True)
+    url = (tmp_path / "offline.tar").as_uri()
+    manifest = {"url": url, "sha256": "a" * 64, "size": 1}
+    (robot / "config" / "sim_meshes.yaml").write_text(yaml.safe_dump(manifest))
+    monkeypatch.setenv("LUCY_CACHE_DIR", str(tmp_path / "cache"))
+    meshes = tmp_path / "cache" / "meshes" / "robot" / ("a" * 16)
+    meshes.mkdir(parents=True)
+    monkeypatch.setenv("RECORD", str(tmp_path / "seen"))
+    mujoco(
+        "import os, pathlib, sys\n"
+        "from lucy_config_generator.sim_meshes import ensure_sim_meshes\n"
+        "robot = pathlib.Path(sys.argv[1])\n"
+        "found = ensure_sim_meshes(robot.name, robot)\n"
+        "pathlib.Path(os.environ['RECORD']).write_text(str(found))\n"
+    )
+    run_backend_stack(
+        "mujoco",
+        replace(paths, robot_root=robot),
+        config_yaml="x: 1\n",
+        work_dir=tmp_path / "work",
+        updates_cache=False,
+    )
+    assert (tmp_path / "seen").read_text(encoding="utf-8") == str(meshes)
 
 
 def test_a_failure_shows_the_error_of_the_command(run, mujoco):

@@ -163,7 +163,8 @@ The pipeline never writes to the robot package. Three places, three roles:
 | **Derived** (safe to delete) | `<cache>/robots/<robot_package>/` | one folder per backend (`emulator/`, `hardware/`, `gazebo/`): `<backend>.xacro`, `controllers.yaml`, `joint_limits.yaml` (robots with stock limits), `source.yaml`, `.stamp`; `firmware/`: per-board config |
 
 `<data>` is `$LUCY_DATA_DIR`, else `$XDG_DATA_HOME/lucy`, else `~/.local/share/lucy`.
-`<cache>` is `$LUCY_CACHE_DIR`, else `$XDG_CACHE_HOME/lucy`, else `~/.cache/lucy`.
+`<cache>` is `$LUCY_CACHE_DIR`, else `$XDG_CACHE_HOME/lucy`, else `~/.cache/lucy`. The simulator
+meshes are in `<cache>/meshes`, or in `$LUCY_SIM_MESHES_DIR` when it is set.
 `$LUCY_CONFIG_DIR` (or the `config_dir` launch argument) replaces `hardware/` outright; its
 derived files then go to `<cache>/custom/<hash>/`. `lucy.launch.py` exports `LUCY_CONFIG_DIR`
 for every node it starts. The resolution lives in `lucy_config_generator.data_dir`.
