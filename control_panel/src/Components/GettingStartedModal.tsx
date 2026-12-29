@@ -5,6 +5,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button, Divider, Space, Typography } from 'antd';
+import { storedVisibility } from '../hooks/storedVisibility.ts';
 import { useRosConnection } from '../hooks/useRosConnection.hook';
 import { MovableModal } from './MovableModal.tsx';
 import { CustomTitle } from './CustomTitle.tsx';
@@ -12,8 +13,7 @@ import gettingStartedMarkdown from '../../docs/getting_started.md?raw';
 
 const { Paragraph, Text, Title } = Typography;
 
-export const GETTING_STARTED_COMPLETED_KEY = 'gettingStartedCompleted';
-export const REDO_GETTING_STARTED_EVENT = 'redoGettingStarted';
+export const gettingStartedCompleted = storedVisibility('gettingStartedCompleted', false);
 
 export interface GettingStartedSection {
     name: string;
@@ -139,32 +139,21 @@ function MarkdownContent({ content }: { content: string }) {
     return <>{blocks}</>;
 }
 
-export const isGettingStartedCompleted = () =>
-    localStorage.getItem(GETTING_STARTED_COMPLETED_KEY) === 'true';
-
 export const GettingStartedModal: React.FC = () => {
     const sections = useMemo(() => parseGettingStartedSections(gettingStartedMarkdown), []);
     const { isConnected } = useRosConnection();
+    const completed = gettingStartedCompleted.useValue();
     const [visible, setVisible] = useState(false);
     const [sectionIndex, setSectionIndex] = useState(0);
 
     useEffect(() => {
-        if (isConnected && !isGettingStartedCompleted()) setVisible(true);
-    }, [isConnected]);
-
-    useEffect(() => {
-        const redo = () => {
-            localStorage.removeItem(GETTING_STARTED_COMPLETED_KEY);
-            setSectionIndex(0);
-            if (isConnected) setVisible(true);
-        };
-        window.addEventListener(REDO_GETTING_STARTED_EVENT, redo);
-        return () => window.removeEventListener(REDO_GETTING_STARTED_EVENT, redo);
-    }, [isConnected]);
+        if (isConnected && !completed) setVisible(true);
+    }, [isConnected, completed]);
 
     const complete = () => {
-        localStorage.setItem(GETTING_STARTED_COMPLETED_KEY, 'true');
+        gettingStartedCompleted.set(true);
         setVisible(false);
+        setSectionIndex(0);
     };
     const section = sections[sectionIndex];
     if (!section) return null;

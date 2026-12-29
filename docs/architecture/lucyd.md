@@ -345,6 +345,8 @@ robot by themselves when they start; open them again after switching robots. Wit
   (`so_arm101_urdf.bridge_linux_so_arm@`, `inmoov_urdf.bridge_rp2040_*@`, `inmoov_i2_urdf.bridge_rp2040_*@`), which `bridge_exec.py` resolves (serial from the
   active hardware config) and execs, unless an actuator model has no installed driver. Start a robot through its own target, always with the robot argument:
   `lucyctl start so_arm101_urdf.robot@so1 --arg so_arm101_urdf`.
+- `hardware.usb_arm@` (`scripts/usb_arm.py`) joins `emulator.robot@` and `gazebo.robot@` when the hardware module is installed: it lists the
+  USB ports every second, never opening one, and publishes on `/lucy/hardware/usb_arm` the arm the control panel offers to connect.
 - The SHM segment of each ros2_control node is the file `%t/%i/shm/<node>.shm` (`LUCY_SHM_DIR`), not a `/dev/shm` object:
   nodes of one instance never share a segment, and `.lucy/run` is on disk, not tmpfs. Without `LUCY_SHM_DIR` (launcher,
   `lucy_bringup`) the POSIX name `/<node>.domain<ROS_DOMAIN_ID>` is unchanged.

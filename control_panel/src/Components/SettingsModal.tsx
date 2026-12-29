@@ -30,10 +30,7 @@ import {
     UI_TEXT_PRIMARY_ON_DARK,
 } from '../Constants/uiTheme';
 import { ToggleSwitch } from './ToggleSwitch';
-import {
-    GETTING_STARTED_COMPLETED_KEY,
-    REDO_GETTING_STARTED_EVENT,
-} from './GettingStartedModal';
+import { gettingStartedCompleted } from './GettingStartedModal';
 import { MovableModal } from './MovableModal';
 import { PipelineDiagnostics } from './PipelineDiagnostics';
 import { refreshAllPipelines } from '../Services/pipelineProbes';
@@ -334,16 +331,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <Form.Item>
                     <Button
                         onClick={() => {
-                            localStorage.removeItem(
-                                GETTING_STARTED_COMPLETED_KEY
-                            );
-
-                            window.dispatchEvent(
-                                new Event(
-                                    REDO_GETTING_STARTED_EVENT
-                                )
-                            );
-
+                            gettingStartedCompleted.set(false);
                             onClose();
                         }}
                         style={{
