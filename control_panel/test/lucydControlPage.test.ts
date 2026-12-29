@@ -326,7 +326,7 @@ const dismiss = () => act(async () => document.querySelector<HTMLButtonElement>(
 
 test('a start lucyd refuses is reported beside the menus, until it is dismissed', async () => {
     const { lucyd, button, pick, close, text } = await renderPage();
-    lucyd.refuseStarts('no such device');
+    lucyd.refuse('start', 'no such device');
     await pick('Backend', 'Emulator');
     await pick('Robot', 'Marty');
     assert.ok(await waitFor(() => /Marty did not start: no such device/.test(text())));
@@ -389,6 +389,21 @@ test('a simulated robot that fails in turn does not hide why the real one did', 
     assert.ok(await waitFor(() => /InMoov did not start: Emulator broken/.test(text())), 'started by hand, it says its own');
     await close();
 });
+
+for (const [why, isLogRefused] of [['printed nothing', false], ['has a log this page may not read', true]] as const) {
+    test(`a failed unit that ${why} is named`, async () => {
+        const { lucyd, pick, close, text } = await renderPage();
+        if (isLogRefused) lucyd.refuse('get', '`get` is not allowed on this transport');
+        await pick('Backend', 'Emulator');
+        await pick('Robot', 'Marty');
+        await lucyd.setUnit('emulator.control@marty_urdf', 'failed');
+        await lucyd.setUnit('lucy.emulator@marty_urdf', 'failed');
+        assert.ok(await waitFor(() => /Marty did not start/.test(text())));
+        const shown = text();
+        await close();
+        assert.match(shown, /Marty did not start: emulator\.control@marty_urdf/);
+    });
+}
 
 async function renderFailedMartyWithItsApiUp() {
     const rig = await renderPage();

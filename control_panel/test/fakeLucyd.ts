@@ -18,7 +18,7 @@ export function fakeLucyd(backends: string[]) {
     const sent: ClientRequest[] = [];
     const sockets: FakeSocket[] = [];
     let instances: InstanceInfo[] = [];
-    let refusal: string | null = null;
+    const refusals: Partial<Record<ClientRequest['cmd'], string>> = {};
     const details: Record<string, Pick<UnitDetail, 'logs' | 'reason'>> = {};
 
     /** Like lucyd, stops what the target started; no event tells it yet, only the next list. */
@@ -50,7 +50,8 @@ export function fakeLucyd(backends: string[]) {
         send(text: string) {
             const request = JSON.parse(text) as ClientRequest;
             sent.push(request);
-            const answer = request.cmd === 'start' && refusal ? { error: refusal } : { reply: replyTo(request) };
+            const refusal = refusals[request.cmd];
+            const answer = refusal ? { error: refusal } : { reply: replyTo(request) };
             queueMicrotask(() => this.onmessage?.({ data: JSON.stringify({ type: 'response', id: request.id, ...answer }) }));
         }
         close() {
@@ -67,7 +68,7 @@ export function fakeLucyd(backends: string[]) {
         commands: () => sent.filter(({ cmd }) => cmd === 'start' || cmd === 'stop')
             .map((request) => `${request.cmd} ${startedUnit(request as { unit: string; args?: string[] })}`),
         printed: (unit: string, logs: string[], reason?: string) => { details[unit] = { logs, reason }; },
-        refuseStarts: (reason: string) => { refusal = reason; },
+        refuse: (cmd: ClientRequest['cmd'], reason: string) => { refusals[cmd] = reason; },
         setUnit: (name: string, state: ActiveState, job?: JobKind) => act(async () => {
             const [, instance] = name.split('@');
             const unit = lucy.units.find((entry) => entry.name === name);

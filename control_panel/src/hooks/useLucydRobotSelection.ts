@@ -190,7 +190,8 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
             if (isCurrent) setFailedStart((first) => ({ plan: launch.plan, robot: launch.robot, lines: first?.lines ?? lines }));
         };
         if (launch.error !== null) report([launch.error]);
-        else printedByFailed(client, failed).then(report, (error: unknown) => report([messageOf(error)]));
+        // A public page may not read the logs, and a unit that could not run printed nothing.
+        else printedByFailed(client, failed).then((lines) => report(lines.length > 0 ? lines : [failure]), () => report([failure]));
         return () => {
             isCurrent = false;
         };
