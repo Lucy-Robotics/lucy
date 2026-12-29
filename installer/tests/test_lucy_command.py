@@ -12,6 +12,11 @@ import install  # noqa: E402
 import lucy_cli  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def state_of_the_test(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX shim")
 def test_the_unix_shim_runs_lucy_cli_of_this_clone_with_its_arguments(tmp_path, monkeypatch):
     monkeypatch.setenv("LUCY_BIN_DIR", str(tmp_path))

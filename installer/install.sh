@@ -153,7 +153,7 @@ clone_with_packages() {
   git_of_pixi remote add origin https://github.com/Lucy-Robotics/lucy
   git_of_pixi config branch.master.remote origin
   git_of_pixi config branch.master.merge refs/heads/master
-  git_of_pixi fetch --quiet --depth 1 origin "$(cat "$packages/commit")"
+  git_of_pixi fetch --quiet --depth 1 origin "$(cat "$packages/commit"):refs/remotes/release/packages"
   git_of_pixi reset --quiet --hard FETCH_HEAD
   rmdir "$dir"
   mv "$download" "$dir"

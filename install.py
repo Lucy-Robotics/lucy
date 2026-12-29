@@ -53,6 +53,7 @@ from host.interpreter import UnusablePythonError, use_real_interpreter  # noqa: 
 from host.system_ros import drop_system_ros, system_ros_notice  # noqa: E402
 from host.unlinked_write import write_text_unlinked  # noqa: E402
 from macos import linker as macos_linker  # noqa: E402
+import clones  # noqa: E402
 from env_file import load_dotenv  # noqa: E402
 from legacy_config import move_legacy_config  # noqa: E402
 import module_selection  # noqa: E402
@@ -906,6 +907,7 @@ def setup_firmware_toolchain(
 
 def install_lucy_command(project_root: Path | str, log: Log = print) -> Optional[str]:
     """Write the `lucy` launcher for this clone; returns a warning when its folder is not on PATH."""
+    clones.remember(Path(project_root).resolve())
     bin_dir = lucy_bin_dir()
     bin_dir.mkdir(parents=True, exist_ok=True)
     cli = Path(project_root).resolve() / "installer" / "lucy_cli.py"
