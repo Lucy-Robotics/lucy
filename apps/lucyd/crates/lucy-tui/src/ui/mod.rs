@@ -246,6 +246,25 @@ mod tests {
     }
 
     #[test]
+    fn a_folded_backend_leaves_the_headless_choice_out() {
+        let mut app = with_unit("gazebo.window@");
+        let mut modules = app.modules.clone();
+        let simulation = UnitSummary {
+            name: "lucy.simulation@".into(),
+            ..modules[0].units[0].clone()
+        };
+        modules[0].units.push(simulation);
+        app.update(Input::Modules(modules));
+        app.launch.headless = true;
+        let text = screen(&app);
+        assert!(text.contains("[x] Headless"), "{text}");
+        app.update(Input::Key(Key::Left));
+        let text = screen(&app);
+        assert!(text.contains("> Backend  Emulator"), "{text}");
+        assert!(!text.contains("Headless"), "{text}");
+    }
+
+    #[test]
     fn quitting_shows_what_it_stops() {
         let mut app = app();
         app.update(Input::Key(Key::Char('q')));

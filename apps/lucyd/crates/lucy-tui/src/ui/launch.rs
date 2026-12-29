@@ -161,7 +161,7 @@ fn section_row(app: &App, section: Section, line: &mut Writer) {
     let on: Vec<&str> = app
         .section_items(section)
         .iter()
-        .filter(|row| app.is_checked(row))
+        .filter(|row| **row != Row::Headless && app.is_checked(row))
         .map(|row| label(app, row))
         .collect();
     if !on.is_empty() {
