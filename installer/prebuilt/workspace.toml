@@ -15,6 +15,10 @@ scripts = ["../../installer/prebuilt/activate.sh"]
 scripts = ["../../installer/prebuilt/activate.sh"]
 env = { RMW_IMPLEMENTATION = "${LUCY_RMW:-rmw_cyclonedds_cpp}" }
 
+[target.win.activation]
+scripts = ["../../installer/prebuilt/activate.bat"]
+env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", CYCLONEDDS_URI = '<CycloneDDS><Domain id="any"><General><Interfaces><NetworkInterface address="127.0.0.1" multicast="true"/></Interfaces><AllowMulticast>true</AllowMulticast></General></Domain></CycloneDDS>' }
+
 # What compiles a module, downloaded only once one has to be.
 [feature.build.dependencies]
 c-compiler = "*"

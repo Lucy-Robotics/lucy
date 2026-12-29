@@ -1,6 +1,7 @@
 """Lucy from its packages, already built. A module that has none, or that changed since, is compiled over them.
 
     packages.py build [--modules a,b]    use these modules, or those already picked, and compile what they need
+    packages.py build --profile <name>   use the modules of a profile
     packages.py update                   move this clone and its packages to the last release
 
 .lucy/packages holds the pixi.toml and pixi.lock that install them, and `commit`, what they were built from.
@@ -35,7 +36,7 @@ LUCYD = "apps/lucyd/"
 
 
 # That of the packages: the computer may have none.
-GIT = next((str(path) for path in [Path(sys.prefix, "bin", "git")] if path.is_file()), "git")
+GIT = next((str(path) for path in [Path(sys.prefix, "bin", "git"), Path(sys.prefix, "Library", "bin", "git.exe")] if path.is_file()), "git")
 
 
 def git(*command: str) -> str:
@@ -132,8 +133,19 @@ def compile_ros(names: list[str]) -> None:
         subprocess.run([sys.executable, "modules/backends/hardware/scripts/firmware_setup.py"], cwd=ROOT, check=True)
     # Only their folders: colcon warns about each package it sees and does not build.
     folders = ros_packages()
-    subprocess.run(["colcon", "build", "--symlink-install", "--base-paths", *(str(folders[name]) for name in names),
-                    "--packages-select", *names, "--cmake-args", "-GNinja", "-DCMAKE_BUILD_TYPE=Release", "-Wno-dev"], cwd=ROOT, check=True)
+    selection = ["--base-paths", *(str(folders[name]) for name in names), "--packages-select", *names]
+    if os.name == "nt":
+        sys.path.insert(0, str(ROOT))
+        from install import PrerequisiteError, ensure_msvc
+
+        try:
+            ensure_msvc()
+        except PrerequisiteError as error:
+            raise ValueError(error) from error
+        subprocess.run([sys.executable, "installer/pixi_colcon_build.py", *selection], cwd=ROOT, check=True)
+        return
+    subprocess.run(["colcon", "build", "--symlink-install", *selection,
+                    "--cmake-args", "-GNinja", "-DCMAKE_BUILD_TYPE=Release", "-Wno-dev"], cwd=ROOT, check=True)
     subprocess.run(["bash", "installer/macos/link_workspace_libs.sh"], cwd=ROOT, check=True)
 
 
@@ -199,10 +211,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=["build", "compile", "update"])
     parser.add_argument("--modules", type=module_selection.parse_list)
+    parser.add_argument("--profile")
     args = parser.parse_args()
     try:
         if args.command == "build":
-            return build(args.modules)
+            return build(module_selection.profile(args.profile, module_selection.catalog(ROOT)) if args.profile else args.modules)
         return update() if args.command == "update" else 0 if compile_changes() else 1
     except (ValueError, subprocess.CalledProcessError) as error:
         print(f"lucy: {error}", file=sys.stderr)

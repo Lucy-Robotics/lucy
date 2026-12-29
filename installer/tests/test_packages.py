@@ -96,6 +96,13 @@ def test_what_is_already_installed_is_not_downloaded_again(lucy):
     assert lucy("install").returncode == 0
 
 
+def test_a_profile_gives_its_modules(lucy):
+    lucy("add", "camera")
+    command = [sys.executable, "installer/packages.py", "build", "--profile", "default"]
+    assert subprocess.run(command, cwd=lucy.root, env=lucy.env).returncode == 0
+    assert lucy.installed()["modules"] == ["core", "random"]
+
+
 @pytest.fixture
 def release(lucy):
     return lucy.publish()

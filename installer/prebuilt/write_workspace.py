@@ -49,6 +49,13 @@ def is_for(target: str, platforms: set[str]) -> bool:
                for platform in platforms)
 
 
+def template(platforms: set[str]) -> str:
+    """Without the tables of the platforms that have no package."""
+    tables = re.split(r"^(?=\[)", TEMPLATE.read_text(encoding="utf-8"), flags=re.MULTILINE)
+    targets = [re.match(r"\[(?:feature\.\w+\.)?target\.([\w-]+)", table) for table in tables]
+    return "".join(table for table, target in zip(tables, targets) if not target or is_for(target[1], platforms))
+
+
 def render_libraries(catalog: dict, platforms: set[str]) -> tuple[list[str], str]:
     """A feature per module that has no package, with what its ROS packages need: `lucy add` compiles them."""
     known = {*module_packages.in_lucy(catalog), *(m["id"] for m in module_packages.packaged(catalog))}
@@ -90,12 +97,13 @@ def render_modules(packages: list[Path], url: str, catalog: dict) -> tuple[list[
 def render(packages: list[Path], url: str, modules: list[Path] = (), catalog: dict | None = None) -> str:
     """The manifest installing each `<subdir>/<package>` on its platform, refused if the download differs."""
     entries = ", ".join(platform_entry(package.parent.name) for package in packages)
-    manifest = TEMPLATE.read_text(encoding="utf-8").replace(NO_PLATFORMS, f"platforms = [{entries}]")
+    platforms = {package.parent.name for package in packages}
+    manifest = template(platforms).replace(NO_PLATFORMS, f"platforms = [{entries}]")
     for package in packages:
         manifest += f"\n[target.{package.parent.name}.dependencies]\n" + dependency("lucy", package, url)
     catalog = catalog or module_selection.catalog(ROOT)
     built, features = render_modules(modules, url, catalog)
-    compiled, libraries = render_libraries(catalog, {package.parent.name for package in packages})
+    compiled, libraries = render_libraries(catalog, platforms)
     return manifest.replace(NO_MODULES, NO_MODULES.replace("[]", json.dumps([*built, *compiled, "build"]))) + features + libraries
 
 
