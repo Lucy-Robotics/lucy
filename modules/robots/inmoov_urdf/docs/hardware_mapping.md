@@ -75,7 +75,7 @@ With **SIMULATION ONLY** enabled in the activate workflow, `lucy_config_generato
 - One `<ros2_control>` block per board (`gz_ros2_control/GazeboSimSystem` in the generated `gazebo.xacro`, `lucy_emulator_control/EmulatorSystem` for the emulator, otherwise `lucy_ros2_control_hardware/LucySystemHardware`). URDF `min`/`max` on the command interface are enforced by **LucySystemHardware** and **EmulatorSystem**, not by the stock Gazebo plugin.
 - `controllers.yaml` with `joint_state_broadcaster` + a single `lucy_sim_controller` listing every actuator `urdf_joint`.
 
-After generation, `lucy_config_pipeline` calls **`/lucy_control/restart`** so the running stack reloads without a full `lucy.launch.py` restart. Structural joint changes still require that restart (ROS 2 does not hot-swap URDF hardware topology).
+After generation, `lucy_config_pipeline` has lucyd restart the `stack@` unit of the backend, so the running robot reloads, structural joint changes included.
 
 ## Editing
 

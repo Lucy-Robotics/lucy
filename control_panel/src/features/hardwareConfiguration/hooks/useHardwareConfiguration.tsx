@@ -193,7 +193,7 @@ export function useHardwareConfiguration() {
     /**
      * Returns the list of actuators that will transition disabled→enabled (or
      * arrive newly already-enabled) when `targetConfigName` is activated, by
-     * diffing it against the currently-active doc the supervisor reported.
+     * diffing it against the currently-active doc the pipeline reported.
      * Returns `null` when the diff cannot be computed (no active snapshot,
      * fetch failure, or unparseable YAML) so the caller can choose to
      * proceed without prompting.

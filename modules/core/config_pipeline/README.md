@@ -158,16 +158,15 @@ derived files then go to `<cache>/custom/<hash>/`. The resolution lives in `lucy
   definition changes (its hash no longer matches), `active.yaml` is backed up to `backups/` and
   reseeded, without merging: recalibrate. The actuator models (`model:`) are the exception: they are always
   read from the definition, so declaring another one keeps the calibration.
-- **Every launch** (the robots' `control` launch, the `<backend>.urdf@` units) calls
+- **Every launch** (the `<backend>.urdf@` units) calls
   `ensure_generated()`: it regenerates `<cache>/.../generated/` only when `active.yaml` (minus
   `meta:`), the package or the generator changed, then passes `ros2_control_dir:=` and
   `joint_limits_file:=` to the robot's xacro. Without `ros2_control_dir` the xacro is the bare
   description (joint preview, tests).
-- **Uncalibrated real robot**: until every enabled actuator has its four physical limits, the
-  control supervisor starts `robot_state_publisher` only, plus the firmware bridge (torque off)
-  for robots whose `control.launch.py` sets `bridge_when_uncalibrated:=true` (SO-ARM101, for the
-  calibration wizard). Its restart answer starts with `calibration requise`. Mock and Gazebo
-  start with placeholder limits. The panel's editor lists the actuators still missing limits.
+- **Uncalibrated real robot**: until every enabled actuator has its four physical limits,
+  `hardware.calibrated@` fails and ros2_control stays off, while the firmware bridge (torque off)
+  runs for the calibration wizard. The emulator and Gazebo start with placeholder limits. The
+  panel's editor lists the actuators still missing limits.
 - **Start over**: `rm -r ~/.local/share/lucy/robots/<robot_package>`, then recalibrate.
   `rm -r ~/.cache/lucy` is always safe. Configs from before this layout are not migrated.
 

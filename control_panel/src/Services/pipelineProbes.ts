@@ -12,8 +12,8 @@ const JOINT_STATE_FALLBACK = 'joint_state_publisher';
 /**
  * Distinguish real ros2_control from the stand-in.
  *
- * joint_command_echo mirrors commands straight back onto /joint_states, so the
- * command pipeline goes green whether or not anything is actually driving the
+ * joint_state_publisher answers on /joint_states by itself, so the command
+ * pipeline goes green whether or not anything is actually driving the
  * robot. Checking for controller_manager is what tells the two apart.
  */
 async function probeController(): Promise<{ status: StageStatus; detail: string }> {
@@ -32,7 +32,7 @@ async function probeController(): Promise<{ status: StageStatus; detail: string 
         return {
             status: 'warn',
             detail:
-                'no controller_manager — commands are mirrored back by joint_command_echo. ' +
+                'no controller_manager, /joint_states comes from joint_state_publisher. ' +
                 'Motion is instant and open loop: no trajectory interpolation, no hardware.',
         };
     }

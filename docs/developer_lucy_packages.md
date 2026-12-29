@@ -6,7 +6,7 @@ Developer install, platform notes and launch workflows. Install and first steps 
 
 | Folder | Contents |
 |--------|----------|
-| [modules/core/](../modules/core/README.md) | Essential ROS 2 packages: config pipeline and generator, calibration, supervisor, ros2_control plugin, messages |
+| [modules/core/](../modules/core/README.md) | Essential ROS 2 packages: config pipeline and generator, calibration, ros2_control plugin, messages |
 | [modules/backends/hardware/](../modules/backends/hardware/README.md) | Embedded firmware for the hardware backend |
 | [modules/addons/](../modules/addons) | Addons: `video_stream` (camera_ros), `teleop_hand` (hand tracking), [`teleop_leader`](../modules/addons/teleop_leader/ros/README.md) (SO-101 leader arm), `poses`, `sensors`, `random`, `reset`, `cli` (lucy_cli) |
 | [modules/robots/](../modules/robots) | Robot description packages |

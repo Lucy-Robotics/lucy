@@ -35,4 +35,4 @@ pixi run -e full firmware-test
 - The shared memory layout (`common/host`, `common/core`) matches `ros2_control_hardware`. Change both together.
 - A frame change in `common/communication` needs the bridge and both boards rebuilt together.
 - The Mega tables (`LUCY_MEGA_BOARD_CONFIG`) come from `modules/core/config_generator`. `firmwares/arduino_mega/ci/config_ci.rs` follows their shape.
-- Package names, binary names and the `/tmp/.lucy_mcu_flashing_<serial_id>` lock are used by `modules/core/supervisor`, `modules/core/config_pipeline` and `launcher`. Search them before a change.
+- Package names, binary names and the `/tmp/.lucy_mcu_flashing_<serial_id>` lock are used by the units of `modules/robots`, `modules/core/config_pipeline` and `launcher`. Search them before a change.

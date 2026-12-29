@@ -16,12 +16,11 @@ inmoov_i2_urdf/
 ├── CMakeLists.txt           # Installs launch/, config/, description/, docs/, gazebo/
 ├── docs/                    # Developer + hardware docs (see Documentation map)
 ├── launch/
-│   ├── control.launch.py        # ros2_control + spawners (hardware backend)
 │   ├── joint_preview.launch.py  # robot_state_publisher + joint_state_publisher_gui + RViz
 │   ├── rviz.launch.py           # RViz2 only (used by ros_gui.rviz@)
 │   └── rviz_standalone.launch.py # RViz2 only (manual second-terminal use)
 ├── config/
-│   ├── control.launch.yaml      # defaults for control.launch.py
+│   ├── control.launch.yaml      # entry xacro, base path and firmware bridge
 │   ├── robot_definition.yaml    # boards, actuators, sensors, stock limits; seeds active.yaml
 │   └── inmoov_rviz.rviz         # RViz layout (visual + collision overlay)
 ├── description/
@@ -67,9 +66,9 @@ colcon build --symlink-install --packages-select inmoov_i2_urdf lucy_ros2_contro
 # URDF preview with sliders + RViz (no hardware, no controllers)
 ros2 launch inmoov_i2_urdf joint_preview.launch.py
 
-# Hardware backend: ros2_control + controllers (RViz in another terminal)
-ros2 launch inmoov_i2_urdf control.launch.py
-ros2 launch inmoov_i2_urdf rviz_standalone.launch.py
+# Hardware backend, then RViz on it
+pixi run lucyctl -- start inmoov_i2_urdf.robot@robot1 --arg inmoov_i2_urdf
+pixi run lucyctl -- start ros_gui.rviz@robot1 --arg inmoov_i2_urdf
 
 # Full stack (lucy_api + web panel) on the emulator, then RViz on it
 pixi run lucyctl -- start lucy.emulator@inmoov_i2_urdf
@@ -83,7 +82,6 @@ Common arguments:
 
 | Launch | Arg | Default | Notes |
 |--------|-----|---------|-------|
-| `control.launch.py` | `urdf_path`, `base_path`, `controllers_yaml`, `use_mock_hardware` | from `config/control.launch.yaml` | `use_mock_hardware:=true` selects `EmulatorSystem` (emulator backend): the position follows the command, clamped to the URDF limits. |
 | `rviz_standalone.launch.py` | `rviz_config`, `use_sim_time` | `config/inmoov_rviz.rviz`, `false` | Use when `/robot_description` + `/joint_states` already exist. |
 | `joint_preview.launch.py` | `jsp_gui` | `true` | `false` hides sliders so an external publisher can drive `/joint_states`. |
 

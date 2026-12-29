@@ -59,7 +59,6 @@ No `package.xml` dependency on `lucy_ros2_control_hardware` (would cycle: `lucy_
 
 | Launch | What it starts | Typical use |
 |--------|----------------|-------------|
-| `control.launch.py` | `lucy_control_supervisor` → `robot_state_publisher` + `ros2_control_node` + controller spawners. Hardware backend (or the emulator with `use_mock_hardware:=true`). | Bench / Lucy bringup without the panel. |
 | `joint_preview.launch.py` | `robot_state_publisher` + `joint_state_publisher_gui` + RViz. | Sweep URDF `<limit>` values with sliders, validate collisions visually. |
 | `rviz.launch.py` | RViz2 only. Started by `ros_gui.rviz@inmoov_i2_urdf`. | View of a robot run by lucyd. |
 | `rviz_standalone.launch.py` | RViz2 only. | Second-terminal view when another stack publishes `/robot_description` + `/joint_states`. |
@@ -173,7 +172,7 @@ Workflow:
    # Quick slider preview
    ros2 launch inmoov_i2_urdf joint_preview.launch.py
    # OR in a running stack, without relaunching
-   ros2 service call /lucy_control/restart std_srvs/srv/Trigger {}
+   pixi run lucyctl -- restart emulator.stack@inmoov_i2_urdf
    ```
 
 ### 7.3 Integrated check (Gazebo + RViz)
@@ -193,7 +192,7 @@ pixi run lucyctl -- start ros_gui.rviz@inmoov_i2_urdf
 Hot-reload after editing the URDF:
 
 ```bash
-ros2 service call /lucy_control/restart std_srvs/srv/Trigger {}
+pixi run lucyctl -- restart emulator.stack@inmoov_i2_urdf
 ```
 
 This restarts `robot_state_publisher` + `ros2_control` with the new URDF. For Gazebo, restart the simulator with the robot: `pixi run lucyctl -- restart gazebo.stack@inmoov_i2_urdf`.

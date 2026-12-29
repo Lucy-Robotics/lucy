@@ -9,7 +9,6 @@ export PYTHONPATH="$ROOT/.github/scripts${PYTHONPATH:+:$PYTHONPATH}"
 export PYTEST_ADDOPTS="-p ci_skip_guard ${PYTEST_ADDOPTS:-}"
 
 packages=(
-  "supervisor modules/core/supervisor lucy_control_supervisor launch"
   "config_pipeline modules/core/config_pipeline lucy_config_pipeline launch"
   "config_generator modules/core/config_generator lucy_config_generator"
   "calibration modules/core/calibration lucy_calibration"

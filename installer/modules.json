@@ -14,7 +14,6 @@
         "lucy_config_generator",
         "lucy_config_pipeline",
         "lucy_config_store",
-        "lucy_control_supervisor",
         "lucy_msgs"
       ],
       "panel": false,

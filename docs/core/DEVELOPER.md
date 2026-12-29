@@ -12,7 +12,6 @@ Conventions follow common packaging practice ([REP-149](https://www.ros.org/reps
 | `modules/core/config_generator` | `lucy_config_generator` | Hardware YAML to per-board firmware config, `ros2_control` xacro, `controllers.yaml`. |
 | `modules/core/config_store` | `lucy_config_store` | Config store over the truth dir, and its seeding from `robot_definition.yaml`. |
 | `modules/core/calibration` | `lucy_calibration` | Calibration rules, session and `calibration_node`. |
-| `modules/core/supervisor` | `lucy_control_supervisor` | Owns `robot_state_publisher`, `ros2_control_node`, host bridges and spawners; restarts them. |
 | `modules/backends/hardware/ros2_control_hardware` | `lucy_ros2_control_hardware` | `LucySystemHardware` plugin (f32 rad shared memory, `ActuatorSharedState`). |
 | `modules/core/msgs` | `lucy_msgs` | Messages, services, actions. |
 
@@ -29,7 +28,7 @@ pixi run test                                    # build + colcon test (CI subse
 pixi run colcon test --packages-select lucy_config_pipeline --event-handlers console_direct+
 ```
 
-`pixi run test` runs `.github/scripts/ci_colcon_test.sh`, which skips `lucy_cli`, `lucy_config_pipeline`, `lucy_control_supervisor` and `camera_ros`. The `ros` job of `.github/workflows/ci.yml` tests those three (lucy_cli has no tests) in a second step.
+`pixi run test` runs `.github/scripts/ci_colcon_test.sh`, which skips `lucy_cli`, `lucy_config_pipeline` and `camera_ros`. The `ros` job of `.github/workflows/ci.yml` tests the last two (lucy_cli has no tests) in a second step.
 
 Do not use `rosdep`: add dependencies to `pixi.toml` ([pixi_setup.md](../pixi_setup.md)).
 

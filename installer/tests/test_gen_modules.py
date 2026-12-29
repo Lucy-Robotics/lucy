@@ -280,8 +280,8 @@ def test_a_robot_requires_with_hardware_the_bridge_and_board_firmwares_of_its_co
 
     catalog = module_selection.catalog()
     owner = {p: m["id"] for m in catalog["modules"] for p in m["packages"]}
-    bridges = dict(re.findall(r'"(\w+)": \(\s*"(lucy_\w+)"',
-                              (ROOT.parent / "modules/core/supervisor/lucy_control_supervisor/bridges.py").read_text()))
+    bridges = dict(re.findall(r'"(\w+)": \("(lucy_\w+)"',
+                              (ROOT.parent / "modules/backends/hardware/scripts/bridge_exec.py").read_text()))
     for robot in (m["id"] for m in catalog["modules"] if m["module_type"] == "robot"):
         config = ROOT.parent / "modules" / "robots" / robot / "config"
         bridge = re.search(r"^bridge:\s*(\w+)", (config / "control.launch.yaml").read_text(), re.M)

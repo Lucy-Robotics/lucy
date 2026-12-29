@@ -30,7 +30,7 @@ In the Control Panel, **Configuration → ACTIVATE** runs the same build and fla
 | `firmwares/arduino_mega` | Arduino Mega firmware, see its [README](firmwares/arduino_mega/README.md) |
 | `cmake/` | CMake glue that lets colcon build the Cargo packages |
 
-There is no Cargo workspace: each crate and firmware builds on its own. `lucy_control_supervisor` starts the bridge that the robot package names in `config/control.launch.yaml` (`bridge: host` or `bridge: mcu_bridge`).
+There is no Cargo workspace: each crate and firmware builds on its own. `scripts/bridge_exec.py` starts the bridge that the robot package names in `config/control.launch.yaml` (`bridge: host` or `bridge: mcu_bridge`).
 
 ## Config
 

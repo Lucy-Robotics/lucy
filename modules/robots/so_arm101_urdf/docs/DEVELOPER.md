@@ -118,12 +118,11 @@ Mock loops commands back into SHM; Gazebo physics can lag.
 | Launch | Purpose |
 |--------|---------|
 | `joint_preview.launch.py` | RSP + JSP GUI + RViz (no HW) |
-| `control.launch.py` | `lucy_control_supervisor` (RSP + CM + spawners; hardware or emulator). On the hardware backend, an uncalibrated arm starts RSP + bridge only, so the wizard can run |
 | `rviz.launch.py` / `rviz_standalone.launch.py` | RViz only |
 
 ```bash
 ros2 launch so_arm101_urdf joint_preview.launch.py
-ros2 launch so_arm101_urdf control.launch.py use_mock_hardware:=true
+pixi run lucyctl -- start lucy.emulator@so_arm101_urdf
 # Hardware backend: the package's `bridge: host` starts host-firmware
 pixi run lucyctl -- start so_arm101_urdf.robot@so1 --arg so_arm101_urdf
 ```

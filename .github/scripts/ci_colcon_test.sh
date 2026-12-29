@@ -5,7 +5,7 @@ set -euo pipefail
 ROOT="$(d="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; until [[ -f "$d/pixi.toml" || "$d" == / ]]; do d="$(dirname "$d")"; done; printf %s "$d")"
 cd "$ROOT"
 
-skip=(lucy_cli lucy_config_pipeline lucy_control_supervisor camera_ros)
+skip=(lucy_cli lucy_config_pipeline camera_ros)
 
 export PYTEST_DISABLE_PLUGIN_AUTOLOAD=1
 export PYTHONPATH="$ROOT/.github/scripts${PYTHONPATH:+:$PYTHONPATH}"
