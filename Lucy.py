@@ -51,7 +51,7 @@ def confirm(prompt):
 
 
 def windows_main():
-    """Entry point on Windows, which has neither curses for the TUI nor tmux to drive.
+    """Entry point on Windows, which has no curses.
 
     Lucy-Setup.exe is the supported installer; this covers running Lucy.py directly.
     """
@@ -73,9 +73,6 @@ def check_prereqs():
         if not install.git_available():
             install.fail("git", "git not found in PATH")
         install.ensure_pixi()
-        install.ensure_tmux()
-        if sys.platform != "win32" and not install.command_ok(["tmux", "-V"]):
-            install.fail("tmux", f"tmux is missing or does not run. Install it with: {install.tmux_manual_hint()}")
     except (install.PrerequisiteError, subprocess.CalledProcessError) as exc:
         print(exc, file=sys.stderr)
         return False

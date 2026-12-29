@@ -21,7 +21,7 @@ if [ "$1" = clone ]; then
   mkdir -p "$dir/installer" "$dir/.git" && : > "$dir/installer/lucy_cli.py"
 fi
 """
-FAKE_PYTHON = '#!/bin/sh\necho "python3 $* yes=${LUCY_YES:-} pixi=$LUCY_PIXI_AUTO_UPGRADE tmux=$LUCY_TMUX_AUTO_INSTALL" >> "$LOG"\n'
+FAKE_PYTHON = '#!/bin/sh\necho "python3 $* yes=${LUCY_YES:-} pixi=$LUCY_PIXI_AUTO_UPGRADE" >> "$LOG"\n'
 # Its git puts the sources of Lucy in the folder that -C names.
 FAKE_PIXI = """#!/bin/sh
 [ "$1" = --version ] && echo "pixi {version}" && exit
@@ -207,7 +207,7 @@ def test_dev_clones_lucy_then_runs_install_py_with_the_arguments(machine):
     code, _, log = machine.develop("--profile", "minimal", LUCY_BRANCH="dev")
     assert code == 0
     assert log == ["git clone -b dev https://github.com/Lucy-Robotics/lucy lucy",
-                   "python3 install.py --profile minimal yes= pixi=1 tmux=1"]
+                   "python3 install.py --profile minimal yes= pixi=1"]
 
 
 def test_an_existing_clone_is_updated_and_never_cloned_again(machine):

@@ -43,7 +43,6 @@ Set `DEV=true` in `.env` at the repo root (template: [.env.example](../.env.exam
 
 ### macOS
 
-- `install.py` installs tmux with `pixi global install tmux` if it is missing.
 - Pixi uses Cyclone DDS on macOS (`RMW_IMPLEMENTATION=rmw_cyclonedds_cpp` in `pixi.toml`).
 
 ### Windows
@@ -154,7 +153,7 @@ Recipe, build script and install manifest: [installer/prebuilt/](../installer/pr
 | `--headless <cmd>` | One-shot command (default: `ros2 doctor --report`) |
 | `--shell` | Interactive dev shell (`pixi run shell`) |
 
-`lucy` and `Lucy.py` stop before the launch screen when git, python3, pixi or tmux (not on Windows) is missing. They offer to install pixi and tmux first.
+`lucy` and `Lucy.py` stop before the launch screen when git, python3 or pixi is missing. They offer to install pixi first.
 
 The panel starts robots from the toolbar over the 3D view, through lucyd. With no robot running, pick the backend in its menu, then the robot, which starts it; hardware is preselected only when no other backend is installed. While a robot runs, picking another robot or backend stops it first, then starts the new one. **Manage robots…**, **Manage backends…** and **Manage addons** add and remove modules with their Update button, or give the `lucy add|remove` command to run in a terminal where lucyd does not answer, as on a phone. Nobody may control the robot meanwhile: a new addon restarts the panel. The Stop Lucy button stops the robots, then the panel; `./lucy` starts them again. lucyd keeps running, also when the browser closes: `lucy stop` stops everything.
 

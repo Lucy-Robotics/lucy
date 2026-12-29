@@ -32,7 +32,7 @@ def test_a_log_ending_in_dots_opens_a_step_and_other_logs_are_notes():
 
 
 def test_clean_label():
-    assert clean_label("install: tmux not found ... ") == "tmux not found"
+    assert clean_label("install: pixi not found ... ") == "pixi not found"
     assert clean_label("...") == "step"
 
 
@@ -153,7 +153,7 @@ def test_wrapped_prompts_run_with_the_display_suspended():
     ui.log("Asking ...")
     seen = []
     wrapped = ui.display.suspending(lambda *a: seen.append(ui.display._height) or True)
-    assert wrapped("tmux") is True and seen == [0]
+    assert wrapped("pixi") is True and seen == [0]
 
 
 def test_long_lines_are_cut_to_the_terminal_width():

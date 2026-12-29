@@ -118,8 +118,6 @@ lucy-cli = { cmd = "bash launcher/scripts/pixi_gui_launch.sh ros2 run lucy_cli t
 [target.linux.dependencies]
 binutils = "*"
 
-# tmux is a host tool (see README). Not bundled in Pixi so `pixi run` does not shadow it.
-
 # --- activation: colcon overlay + DDS scope + Gazebo plugin path ---
 [target.unix.activation]
 scripts = ["install/setup.bash", "launcher/scripts/dds_env.sh"]
