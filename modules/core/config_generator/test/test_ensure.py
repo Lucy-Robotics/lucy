@@ -16,46 +16,24 @@ from lucy_config_generator.definition import generation_source
 from lucy_config_generator.definition import seeded_text
 from lucy_config_generator.ensure import ensure_generated
 from lucy_config_generator.generated_files import generated_files
-from lucy_config_generator.physical_limits import PHYSICAL_LIMIT_KEYS
 from lucy_config_generator.publish import STAMP_FILE
 from lucy_config_generator.root_blocks import set_root_block
 from lucy_config_generator.schema import derive_ros2_node_name
 from lucy_config_generator.servo_args import servo_args
 from lucy_config_generator.testing.imports import reachable_modules
+from lucy_config_generator.testing.robot_package import folder_state
+from lucy_config_generator.testing.robot_package import uncalibrated_definition
+from lucy_config_generator.testing.robot_package import write_robot_package
 import pytest
 import yaml
 
 _FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
 
-def _definition() -> str:
-    data = yaml.safe_load((_FIXTURES / "test_mapping.yaml").read_text(encoding="utf-8"))
-    for actuator in data["actuators"]:
-        for key in PHYSICAL_LIMIT_KEYS:
-            actuator.pop(key, None)
-    return yaml.safe_dump(data, sort_keys=False)
-
-
 @pytest.fixture
 def robot(tmp_path: Path, monkeypatch) -> tuple[Path, Path]:
     monkeypatch.setenv("LUCY_CACHE_DIR", str(tmp_path / "cache"))
-    root = tmp_path / "pkg"
-    (root / "description" / "urdf").mkdir(parents=True)
-    shutil.copy(
-        _FIXTURES / "test_robot.urdf.xacro",
-        root / "description" / "urdf" / "robot.urdf.xacro",
-    )
-    (root / "config").mkdir()
-    (root / "config" / "robot_definition.yaml").write_text(
-        _definition(), encoding="utf-8"
-    )
-    config_dir = tmp_path / "hardware"
-    config_dir.mkdir()
-    (config_dir / "active.yaml").write_text(
-        set_root_block(seeded_text("pkg", _definition()), "meta", {"name": "default"}),
-        encoding="utf-8",
-    )
-    return config_dir, root
+    return write_robot_package(tmp_path, _FIXTURES)
 
 
 def test_an_empty_cache_is_generated_from_an_uncalibrated_active_yaml(robot):
@@ -82,7 +60,8 @@ def test_the_generated_names_are_known_before_active_yaml_exists(robot):
     definition = root / "config" / "robot_definition.yaml"
     names = {"ros2_control_xacro": "arm_ros2_control.xacro"}
     definition.write_text(
-        set_root_block(_definition(), "generated_files", names), encoding="utf-8"
+        set_root_block(uncalibrated_definition(_FIXTURES), "generated_files", names),
+        encoding="utf-8",
     )
     files = ensure_generated(config_dir, root)
     assert files.ros2_control_file == "arm_ros2_control.xacro"
@@ -195,7 +174,7 @@ def test_activating_a_preset_with_other_servos_changes_what_the_bridge_gets(
         f"7v4: {{stall_torque_nm: 2, {values}}}}}}}",
     )
     config_dir, root = robot
-    data = yaml.safe_load(_definition())
+    data = yaml.safe_load(uncalibrated_definition(_FIXTURES))
     servo = data["actuators"][0]
     servo["model"] = "sts/12v"
     definition = yaml.safe_dump(data, sort_keys=False)
@@ -226,14 +205,6 @@ def _add_stock_limits(root: Path) -> None:
     path.write_text("joints:\n  joint_a: [-1.0, 1.0]\n", encoding="utf-8")
 
 
-def _state(folder: Path) -> dict[str, tuple[int, str]]:
-    return {
-        path.name: (path.stat().st_mtime_ns, path.read_text(encoding="utf-8"))
-        for path in folder.iterdir()
-        if path.name not in (".lock", "source.yaml")
-    }
-
-
 @pytest.fixture
 def package(monkeypatch, tmp_path) -> Path:
     copy = tmp_path / "copy" / "lucy_config_generator"
@@ -258,11 +229,11 @@ def package(monkeypatch, tmp_path) -> Path:
 def test_a_changed_input_renders_only_when_used(robot, package, name, changes):
     config_dir, root = robot
     folder = _core(config_dir, root)
-    before = _state(folder)
+    before = folder_state(folder)
     with (package / name).open("a", encoding="utf-8") as changed:
         changed.write("\n")
     _core(config_dir, root)
-    assert (_state(folder) != before) is changes
+    assert (folder_state(folder) != before) is changes
 
 
 def test_the_stamp_covers_every_module_the_renderers_import():

@@ -11,48 +11,22 @@ from lucy_config_generator import ensure
 from lucy_config_generator import stamp as stamping
 from lucy_config_generator.data_dir import backend_dir_for
 from lucy_config_generator.data_dir import generated_dir_for
-from lucy_config_generator.definition import seeded_text
 from lucy_config_generator.ensure import ensure_generated
-from lucy_config_generator.physical_limits import PHYSICAL_LIMIT_KEYS
 from lucy_config_generator.publish import STAMP_FILE
-from lucy_config_generator.root_blocks import set_root_block
 from lucy_config_generator.testing.imports import reachable_modules
+from lucy_config_generator.testing.robot_package import folder_state
+from lucy_config_generator.testing.robot_package import write_robot_package
 from lucy_gazebo import generated
 from lucy_gazebo.generated import ensure_gazebo_files
 import pytest
-import yaml
 
 _FIXTURES = Path(__file__).resolve().parents[4] / "core/config_generator/test/fixtures"
-
-
-def _definition() -> str:
-    data = yaml.safe_load((_FIXTURES / "test_mapping.yaml").read_text(encoding="utf-8"))
-    for actuator in data["actuators"]:
-        for key in PHYSICAL_LIMIT_KEYS:
-            actuator.pop(key, None)
-    return yaml.safe_dump(data, sort_keys=False)
 
 
 @pytest.fixture
 def robot(tmp_path: Path, monkeypatch) -> tuple[Path, Path]:
     monkeypatch.setenv("LUCY_CACHE_DIR", str(tmp_path / "cache"))
-    root = tmp_path / "pkg"
-    (root / "description" / "urdf").mkdir(parents=True)
-    shutil.copy(
-        _FIXTURES / "test_robot.urdf.xacro",
-        root / "description" / "urdf" / "robot.urdf.xacro",
-    )
-    (root / "config").mkdir()
-    (root / "config" / "robot_definition.yaml").write_text(
-        _definition(), encoding="utf-8"
-    )
-    config_dir = tmp_path / "hardware"
-    config_dir.mkdir()
-    (config_dir / "active.yaml").write_text(
-        set_root_block(seeded_text("pkg", _definition()), "meta", {"name": "default"}),
-        encoding="utf-8",
-    )
-    return config_dir, root
+    return write_robot_package(tmp_path, _FIXTURES)
 
 
 PACKAGES = (Path(ensure.__file__).parent, Path(generated.__file__).parent)
@@ -64,14 +38,6 @@ def _core(config_dir: Path, root: Path) -> Path:
 
 def _gazebo(config_dir: Path, root: Path) -> Path:
     return ensure_gazebo_files(config_dir, root).folder
-
-
-def _state(folder: Path) -> dict[str, tuple[int, str]]:
-    return {
-        path.name: (path.stat().st_mtime_ns, path.read_text(encoding="utf-8"))
-        for path in folder.iterdir()
-        if path.name not in (".lock", "source.yaml")
-    }
 
 
 @pytest.fixture
@@ -120,26 +86,26 @@ def test_a_changed_input_renders_only_the_providers_that_use_it(
 ):
     config_dir, root = robot
     core, simulated = _core(config_dir, root), _gazebo(config_dir, root)
-    before = _state(core), _state(simulated)
+    before = folder_state(core), folder_state(simulated)
     with (package / name).open("a", encoding="utf-8") as changed:
         changed.write("\n")
     _core(config_dir, root)
     _gazebo(config_dir, root)
-    assert (_state(core) != before[0]) is core_changes
-    assert (_state(simulated) != before[1]) is gazebo_changes
+    assert (folder_state(core) != before[0]) is core_changes
+    assert (folder_state(simulated) != before[1]) is gazebo_changes
 
 
 def test_a_broken_gazebo_template_leaves_the_core_files_working(robot, package):
     config_dir, root = robot
     core = _core(config_dir, root)
-    before = _state(core)
+    before = folder_state(core)
     template = package / "lucy_gazebo" / "templates" / "gazebo.xacro.j2"
     template.write_text("{% broken %}", encoding="utf-8")
     with pytest.raises(Exception, match="broken"):
         _gazebo(config_dir, root)
     assert not (backend_dir_for(config_dir, "gazebo") / STAMP_FILE).exists()
     assert ensure_generated(config_dir, root).ros2_control_xacro.is_file()
-    assert _state(core) == before
+    assert folder_state(core) == before
 
 
 def test_the_stamp_covers_every_module_the_renderer_imports():

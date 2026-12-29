@@ -21,10 +21,10 @@ from lucy_config_generator.robot_urdf import write_urdf
 from lucy_config_generator.sim_meshes import ensure_sim_meshes
 import yaml
 
-from .cameras import sim_camera_topics
 from .generated import BRIDGE_YAML
 from .generated import CONTROLLERS_YAML
 from .generated import ensure_gazebo_files
+from .generated import gazebo_bridge_cameras
 from .generated import GAZEBO_XACRO
 from .robot import load_robot_gazebo
 from .robot import RobotNotSimulated
@@ -57,7 +57,10 @@ def write_stack(robot_root: Path, run_dir: Path) -> None:
     write_rsp_params(run_dir, use_sim_time=True)
 
     source = yaml.safe_load(generated.source_yaml.read_text(encoding="utf-8"))
-    cameras = [list(topics) for topics in sim_camera_topics(source)]
+    cameras = [
+        [camera["topic"], camera["compressed_topic"]]
+        for camera in gazebo_bridge_cameras(source)
+    ]
     (run_dir / CAMERAS_YAML).write_text(yaml.safe_dump(cameras), encoding="utf-8")
 
     write_urdf(

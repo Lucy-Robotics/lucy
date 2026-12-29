@@ -28,6 +28,7 @@ from lucy_config_generator.schema import resolve_generated_files
 from lucy_config_generator.schema import validate_hardware_yaml
 from lucy_config_generator.uncalibrated import fill_uncalibrated
 from lucy_config_generator.uncalibrated import renderable
+from lucy_config_generator.uncalibrated import require_firmware_limits
 from lucy_config_generator.v1_hardware import actuators_for_board
 from lucy_config_generator.v1_hardware import board_controllers
 from lucy_config_generator.v1_hardware import board_ids_in_yaml_order
@@ -335,6 +336,10 @@ def load_control_inputs(
     data = load_hardware_yaml(input_yaml)
     validate_hardware_yaml(data)
     urdf_xml = _expand_urdf_xacro(urdf_xacro, base_path, xacro_args=xacro_args)
+    return _control_inputs(data, urdf_xml)
+
+
+def _control_inputs(data: dict[str, Any], urdf_xml: str) -> ControlInputs:
     urdf_names, urdf_limits = _parse_urdf_joints_xml(urdf_xml)
     return ControlInputs(
         data=fill_uncalibrated(data, urdf_limits),
@@ -369,23 +374,15 @@ def generate(
     names = resolve_generated_files(data)
 
     urdf_xml = _expand_urdf_xacro(urdf_xacro, base_path, controller_config, xacro_args)
-    urdf_names, urdf_limits = _parse_urdf_joints_xml(urdf_xml)
-    data = renderable(
-        data,
-        urdf_limits,
-        targets,
-        simulation_only,
-        _resolve_board_ids(data, boards_filter),
-    )
-
-    extra: list[str] = []
-    if targets & {"controllers", "all"}:
-        extra = unactuated_joints(data, urdf_names, _mimic_joint_names(urdf_xml))
+    fw_boards = _resolve_board_ids(data, boards_filter)
+    if targets & {"firmware", "all"} and not simulation_only:
+        require_firmware_limits(data, fw_boards)
+    inputs = _control_inputs(data, urdf_xml)
+    data, urdf_limits = inputs.data, inputs.urdf_limits
 
     env = jinja_env()
 
     if targets & {"firmware", "all"} and not simulation_only:
-        fw_boards = _resolve_board_ids(data, boards_filter)
         for bid in fw_boards:
             if data["boards"][bid]["board_class"] == BOARD_CLASS_I2C_PWM_ONLY:
                 out = output_dir / f"config_{bid}.rs"
@@ -409,7 +406,9 @@ def generate(
     if targets & {"controllers", "all"}:
         yaml_out = output_dir / names["controllers_yaml"]
         yaml_out.write_text(
-            render_controllers_yaml(data, ros2_control_boards, extra, env),
+            render_controllers_yaml(
+                data, ros2_control_boards, inputs.extra_joints, env
+            ),
             encoding="utf-8",
         )
 

@@ -87,7 +87,7 @@ def _gazebo_camera_entry(camera: dict[str, Any]) -> dict[str, Any] | None:
     }
 
 
-def _gazebo_bridge_cameras(data: dict[str, Any]) -> list[dict[str, Any]]:
+def gazebo_bridge_cameras(data: dict[str, Any]) -> list[dict[str, Any]]:
     """Cameras bridged in sim (robot-mounted + external world cameras)."""
     cameras: list[dict[str, Any]] = []
     if "cameras" not in data:
@@ -101,7 +101,7 @@ def _gazebo_bridge_cameras(data: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _gazebo_xacro_cameras(data: dict[str, Any]) -> list[dict[str, Any]]:
     """Robot-mounted gz camera sensors only (excludes external/world cameras)."""
-    return [c for c in _gazebo_bridge_cameras(data) if not c["external"]]
+    return [c for c in gazebo_bridge_cameras(data) if not c["external"]]
 
 
 def _gazebo_sensors(data: dict[str, Any]) -> list[dict[str, Any]]:
@@ -148,7 +148,7 @@ def render_gazebo_bridge(
 ) -> str:
     tpl = env.get_template("gazebo_bridge.yaml.j2")
     return tpl.render(
-        cameras=_gazebo_bridge_cameras(data),
+        cameras=gazebo_bridge_cameras(data),
         sensors=_gazebo_sensors(data),
     )
 

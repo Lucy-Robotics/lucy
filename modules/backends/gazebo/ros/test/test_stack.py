@@ -94,6 +94,31 @@ def test_two_config_folders_stay_separate(tmp_path, monkeypatch):
         assert f"update_rate: {rate}" in controllers.read_text(encoding="utf-8")
 
 
+def test_only_bridged_cameras_get_a_compressor(tmp_path, monkeypatch):
+    def add_cameras(data):
+        data["cameras"] = [
+            {
+                "name": name,
+                "topic": f"/{name}/image",
+                "compressed_topic": f"/{name}/jpeg",
+                "message_type": "sensor_msgs/msg/CompressedImage",
+                "external": False,
+                "link": link,
+            }
+            for name, link in (("head", "base"), ("blank", " "))
+        ]
+
+    _write_active(tmp_path / "config", SO_ARM101, add_cameras)
+    monkeypatch.setenv("LUCY_CONFIG_DIR", str(tmp_path / "config"))
+    run_dir = tmp_path / "run"
+    assert stack.main([str(SO_ARM101), str(run_dir)]) == 0
+    bridge = yaml.safe_load((run_dir / "gazebo_bridge.yaml").read_text("utf-8"))
+    bridged = [e["ros_topic_name"] for e in bridge if e["gz_type_name"] == "gz.msgs.Image"]
+    assert bridged == ["/head/image"]
+    cameras = yaml.safe_load((run_dir / "cameras.yaml").read_text("utf-8"))
+    assert cameras == [["/head/image", "/head/jpeg"]]
+
+
 def test_calibrated_limits_reach_the_simulated_urdf(tmp_path, monkeypatch):
     def calibrate(data):
         data["calibration"] = {"homing_offsets": {}}

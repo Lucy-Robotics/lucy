@@ -12,6 +12,7 @@ import time
 from lucy_config_generator.publish import publish
 from lucy_config_generator.publish import STAMP_FILE
 from lucy_config_generator.robot_paths import STOCK_LIMITS_REL
+from lucy_config_generator.testing.robot_package import folder_state
 import pytest
 
 OUTPUTS = ("one.txt", "two.txt")
@@ -51,14 +52,6 @@ def run(package, renders, tmp_path):
     return run
 
 
-def _state(folder: Path) -> dict[str, tuple[int, str]]:
-    return {
-        path.name: (path.stat().st_mtime_ns, path.read_text(encoding="utf-8"))
-        for path in folder.iterdir()
-        if path.name not in (".lock", "source.yaml")
-    }
-
-
 def test_the_render_gets_the_joint_limits_that_are_published(run, renders):
     published = run()
     assert published.joint_limits == published.folder / "joint_limits.yaml"
@@ -68,10 +61,10 @@ def test_the_render_gets_the_joint_limits_that_are_published(run, renders):
 
 def test_a_warm_cache_is_not_rendered_again(run, renders):
     folder = run().folder
-    before = _state(folder)
+    before = folder_state(folder)
     assert run().folder == folder
     assert len(renders) == 1
-    assert _state(folder) == before
+    assert folder_state(folder) == before
 
 
 def test_any_deleted_file_is_generated_again(run, renders):
