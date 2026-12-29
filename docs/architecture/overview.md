@@ -57,7 +57,7 @@ flowchart TB
 |------|---------|
 | `control_panel` | External UI: React app in the browser (lucy_api client) |
 | `installer`, `launcher` | Pixi env, `install.py`, launch scripts |
-| `core` | Bringup, ros2_control, config pipeline and generator, calibration, supervisor, msgs |
+| `core` | ros2_control, config pipeline and generator, calibration, supervisor, msgs |
 | `modules/backends/hardware` | Firmwares and host bridges of the hardware backend |
 | `modules/backends/gazebo` | Gazebo units, worlds and plugins, shared by the robot packages |
 | `robots` | `*_urdf` packages (`inmoov_urdf`, `inmoov_i2_urdf`, `so_arm101_urdf`) |
@@ -74,7 +74,7 @@ flowchart TB
 | Config pipeline | `modules/backends/hardware` | Per-board YAML → Cargo build → UF2 flash |
 | ros2_control | MCU or servos | `LucySystemHardware` → SHM → host bridge (`lucy_mcu_bridge` to the MCU over USB Modbus, or `lucy_host` to USB-serial servos) |
 | MCU | Actuators | PWM and/or UART bus (plus I2C/ADC when configured) |
-| Cameras | Control panel | ROS image topics through bringup → lucy_api |
+| Cameras | Control panel | ROS image topics → lucy_api |
 | Gazebo | Robot | `gz_ros2_control`, **no** SHM/Modbus |
 
 ## Units (cross-cutting)

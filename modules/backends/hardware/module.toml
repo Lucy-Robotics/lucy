@@ -13,7 +13,6 @@ pkg-config = "*"
 # runtime directory, one file `<node>.shm` per ros2_control node (nothing in /dev/shm).
 # The firmware bridges are units of the robot module (`<robot>.robot@`, which requires
 # this target); start a robot through that one.
-# Plain units only: no lucy_bringup, no lucy_supervisor (both deprecated).
 [units."robot@"]
 type = "target"
 description = "Real robot: ros2_control on the Lucy hardware interface"

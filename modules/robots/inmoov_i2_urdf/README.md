@@ -2,9 +2,9 @@
 
 ROS 2 **Jazzy** package with the **InMoov-derived** robot description used by Lucy: **URDF/xacro**, **GLB meshes** (InMoov i2 model, converted from OBJ/STL), **ros2_control** blocks, **Gazebo (gz-sim) physics**, an **RViz** layout, and **launch files** for ros2_control + RViz / Gazebo.
 
-The web control panel (lucy_api + `/config/*` services) is **not** started from here: use `lucy_bringup` (`lucy.launch.py` or `web_ros_api.launch.py`, in [`modules/core/bringup`](../../core/bringup/README.md)).
+The web control panel (lucy_api + `/config/*` services) is **not** started from here: run [`lucy`](../../../README.md#usage), or a lucyd unit as below.
 
-> Forked from [`inmoov_urdf`](../inmoov_urdf/README.md) (InMoov i1) to carry the i2 model as its own robot package (`robot_package:=inmoov_i2_urdf`).
+> Forked from [`inmoov_urdf`](../inmoov_urdf/README.md) (InMoov i1) to carry the i2 model as its own robot package.
 >
 > The i2 model (URDF/xacro, meshes, joint limits) is the work of **Artur Fedjukevits**, vendored from [Artur-Fedjukevits/inmoov_ros2](https://github.com/Artur-Fedjukevits/inmoov_ros2/tree/main/src/inmoov_description) (`src/inmoov_description`).
 
@@ -18,7 +18,7 @@ inmoov_i2_urdf/
 ├── launch/
 │   ├── control.launch.py        # ros2_control + spawners (hardware backend)
 │   ├── joint_preview.launch.py  # robot_state_publisher + joint_state_publisher_gui + RViz
-│   ├── rviz.launch.py           # RViz2 only (used by lucy_bringup)
+│   ├── rviz.launch.py           # RViz2 only (used by ros_gui.rviz@)
 │   └── rviz_standalone.launch.py # RViz2 only (manual second-terminal use)
 ├── config/
 │   ├── control.launch.yaml      # defaults for control.launch.py
@@ -47,7 +47,7 @@ generated ros2_control xacro, controllers, Gazebo plugin and bridge map in
 
 ## Relationship to `modules/core/`
 
-This package is the robot description and its entry launches (no lucy_api). Bringup, the `LucySystemHardware` plugin and the config pipeline are in [`modules/core/`](../../core/README.md). There is **no** `package.xml` dependency on `lucy_ros2_control_hardware` (it would create a colcon cycle); both are built from this repository.
+This package is the robot description and its entry launches (no lucy_api). The backends, the `LucySystemHardware` plugin and the config pipeline are in [`modules/core/`](../../core/README.md). There is **no** `package.xml` dependency on `lucy_ros2_control_hardware` (it would create a colcon cycle); both are built from this repository.
 
 ## Build
 
@@ -71,8 +71,9 @@ ros2 launch inmoov_i2_urdf joint_preview.launch.py
 ros2 launch inmoov_i2_urdf control.launch.py
 ros2 launch inmoov_i2_urdf rviz_standalone.launch.py
 
-# Full stack (lucy_api + web panel), from lucy_bringup, on the emulator
-ros2 launch lucy_bringup lucy.launch.py robot_package:=inmoov_i2_urdf rviz:=true
+# Full stack (lucy_api + web panel) on the emulator, then RViz on it
+pixi run lucyctl -- start lucy.emulator@inmoov_i2_urdf
+pixi run lucyctl -- start ros_gui.rviz@inmoov_i2_urdf
 
 # Gazebo, with the control panel, through lucyd
 pixi run lucyctl -- start lucy.simulation@inmoov_i2_urdf
@@ -134,7 +135,7 @@ The repository CI (`.github/workflows/ci.yml`) runs these tests when `modules/ro
 | [**`docs/DEVELOPER.md`**](docs/DEVELOPER.md) | **Editing the URDF**, calibration workflow (collisions + joint limits), xacro architecture, scripts, extension checklist |
 | [`docs/hardware_mapping.md`](docs/hardware_mapping.md) | Schema for `config/robot_definition.yaml` and the active preset (boards, actuators, calibration fields) |
 | [`docs/inmoov_i2.md`](docs/inmoov_i2.md) | i2 model source, boards and wiring |
-| [`modules/core/README.md`](../../core/README.md) | Lucy bringup, hardware plugin, config pipeline |
+| [`modules/core/README.md`](../../core/README.md) | Core packages, config pipeline |
 | [Repository README](../../../README.md) | Install, launch, robot selection |
 
 ## License and assets

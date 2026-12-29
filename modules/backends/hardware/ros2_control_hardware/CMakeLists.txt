@@ -111,7 +111,7 @@ install(TARGETS lucy_ros2_control_hardware
 
 if(BUILD_TESTING)
   # cpplint excluded: noise on the inherited ros2_control style; copyright lint
-  # expects the standard GPLv3 header block (matches lucy_bringup / package.xml).
+  # expects the standard GPLv3 header block (matches package.xml).
   set(AMENT_LINT_AUTO_EXCLUDE
     ament_cmake_cpplint
   )

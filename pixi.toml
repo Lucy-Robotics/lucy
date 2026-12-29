@@ -221,7 +221,6 @@ pkg-config = "*"
 # runtime directory, one file `<node>.shm` per ros2_control node (nothing in /dev/shm).
 # The firmware bridges are units of the robot module (`<robot>.robot@`, which requires
 # this target); start a robot through that one.
-# Plain units only: no lucy_bringup, no lucy_supervisor (both deprecated).
 [feature.hardware.tasks]
 # Zero-touch: installs rustup+elf2uf2 into $CONDA_PREFIX/{cargo,rustup}.
 # firmware_cargo_env.py points cargo/rustc at that layout (multi-platform).

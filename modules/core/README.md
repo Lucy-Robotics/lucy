@@ -4,7 +4,6 @@ The essential ROS 2 Jazzy packages of Lucy. Each folder is one ament package; th
 
 | Folder | Package | Role |
 |--------|---------|------|
-| [bringup](bringup/) | `lucy_bringup` | Main launch (`lucy.launch.py`) and the web API stack (`web_ros_api.launch.py`: lucy_api and the config pipeline). |
 | [config_pipeline](config_pipeline/) | `lucy_config_pipeline` | Config and mesh services, `ConfigurePipeline` action (validate, generate, build and flash firmware). |
 | [config_generator](config_generator/) | `lucy_config_generator` | Hardware YAML to firmware config, `ros2_control` xacro and `controllers.yaml`. |
 | [config_store](config_store/) | `lucy_config_store` | Config store over the truth dir, and its seeding from `robot_definition.yaml`. |
@@ -35,5 +34,4 @@ The flash phase of `lucy_config_pipeline` needs USB access to the Pico: see [con
 | [docs/core/DEVELOPER.md](../../docs/core/DEVELOPER.md) | Package internals and extension checklist |
 | [modules/backends/hardware/docs/ROS2_CONTROL.md](../backends/hardware/docs/ROS2_CONTROL.md) | ros2_control on Lucy (`LucySystemHardware`, topics, launches) |
 | [docs/core/architecture/](../../docs/core/architecture/) | Config pipeline and shared-memory charts |
-| [bringup/README.md](bringup/README.md) | Launch arguments, devices, tmux helpers |
 | Each package README | Package details |

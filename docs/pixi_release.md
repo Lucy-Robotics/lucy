@@ -4,10 +4,10 @@ This document outlines the **deferred** end-user release path. Day-to-day develo
 
 ## Scope
 
-Full-stack artifact (not `lucy_bringup` alone):
+Full-stack artifact:
 
 - The ROS packages under `modules/core/`, `modules/addons/`, `modules/backends/` and `modules/robots/`
-- Launcher (`launcher/`) + control panel packaging strategy
+- lucyd, lucy-tui + control panel packaging strategy
 - Release CI manifest with `preview = ["pixi-build"]` only in the release workflow
 
 ## Distribution options

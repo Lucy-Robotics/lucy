@@ -168,6 +168,6 @@ pixi run shell              # then: ros2 launch my_robot_urdf joint_preview.laun
 | `xacro` fails on a missing include | Wrong relative path from the entry xacro |
 | Controller won't load | Joint name mismatch between URDF and `robot_definition.yaml` |
 | Schema error on `servo_type` | Must be `180`, `270` or `300` |
-| Bringup loads the wrong URDF | `urdf_path` missing or wrong in `config/control.launch.yaml` |
+| Lucy loads the wrong URDF | `urdf_path` missing or wrong in `config/control.launch.yaml` |
 | "no robot definition to seed it from" | `config/robot_definition.yaml` missing, or the package not rebuilt |
 | Blue dots stuck on the slider | Expected: open-loop command echo |

@@ -309,7 +309,7 @@ export function useHardwareConfiguration() {
         : !editor.selectedTargetConfigName.trim()
           ? 'Pick a TARGET configuration (LOAD a preset first).'
           : !serverRobotPackage.trim()
-            ? 'Robot package unknown — core must be launched with robot_package:=… (header shows ROBOT PACKAGE).'
+            ? 'Robot package unknown — start a robot first (header shows ROBOT PACKAGE).'
             : !(
                   activateModalSimulationOnly ||
                   pipelineBoardIds.length === 0 ||

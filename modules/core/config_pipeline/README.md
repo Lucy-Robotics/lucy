@@ -150,16 +150,15 @@ The pipeline never writes to the robot package. Three places, three roles:
 
 `<data>` is `$LUCY_DATA_DIR`, else `$XDG_DATA_HOME/lucy`, else `~/.local/share/lucy`.
 `<cache>` is `$LUCY_CACHE_DIR`, else `$XDG_CACHE_HOME/lucy`, else `~/.cache/lucy`.
-`$LUCY_CONFIG_DIR` (or the `config_dir` launch argument) replaces `hardware/` outright; its
-derived files then go to `<cache>/custom/<hash>/`. `lucy.launch.py` exports `LUCY_CONFIG_DIR`
-for every node it starts. The resolution lives in `lucy_config_generator.data_dir`.
+`$LUCY_CONFIG_DIR` replaces `hardware/` outright; its
+derived files then go to `<cache>/custom/<hash>/`. The resolution lives in `lucy_config_generator.data_dir`.
 
 - **Seeding**: when `active.yaml` is missing, it is written from the robot definition, stamped
   `definition: {package, hash}`. `configs/default.yaml` always follows the definition. When the
   definition changes (its hash no longer matches), `active.yaml` is backed up to `backups/` and
   reseeded, without merging: recalibrate. The actuator models (`model:`) are the exception: they are always
   read from the definition, so declaring another one keeps the calibration.
-- **Every launch** (`lucy.launch.py`, the robots' `control` launch, the `<backend>.urdf@` units) calls
+- **Every launch** (the robots' `control` launch, the `<backend>.urdf@` units) calls
   `ensure_generated()`: it regenerates `<cache>/.../generated/` only when `active.yaml` (minus
   `meta:`), the package or the generator changed, then passes `ros2_control_dir:=` and
   `joint_limits_file:=` to the robot's xacro. Without `ros2_control_dir` the xacro is the bare

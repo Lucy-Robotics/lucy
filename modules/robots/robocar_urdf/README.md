@@ -20,4 +20,4 @@ On every backend, `launch/webcam.launch.py` starts the USB camera when it is plu
 - Put `LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libudev.so.1` in `.env` on the Jetson: Pixi's libudev lists no USB device on its 4.9 kernel, so the OAK is never found.
 - The user needs the `video` group to read the USB camera: `sudo usermod -aG video $USER`.
 
-Start it with `ros2 launch lucy_bringup lucy.launch.py robot_package:=robocar_urdf`.
+Start it with `pixi run lucyctl -- start robocar_urdf.robot@car --arg robocar_urdf`.

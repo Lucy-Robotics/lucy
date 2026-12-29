@@ -6,7 +6,7 @@ Developer install, platform notes and launch workflows. Install and first steps 
 
 | Folder | Contents |
 |--------|----------|
-| [modules/core/](../modules/core/README.md) | Essential ROS 2 packages: bringup, config pipeline and generator, calibration, supervisor, ros2_control plugin, messages |
+| [modules/core/](../modules/core/README.md) | Essential ROS 2 packages: config pipeline and generator, calibration, supervisor, ros2_control plugin, messages |
 | [modules/backends/hardware/](../modules/backends/hardware/README.md) | Embedded firmware for the hardware backend |
 | [modules/addons/](../modules/addons) | Addons: `video_stream` (camera_ros), `teleop_hand` (hand tracking), [`teleop_leader`](../modules/addons/teleop_leader/ros/README.md) (SO-101 leader arm), `poses`, `sensors`, `random`, `reset`, `cli` (lucy_cli) |
 | [modules/robots/](../modules/robots) | Robot description packages |
@@ -259,6 +259,6 @@ Vite proxies `/api` to lucy_api on `127.0.0.1:9180`.
 | [adding_addons.md](adding_addons.md) | Create an addon |
 | [pixi_setup.md](pixi_setup.md) | Pixi and RoboStack dependencies, lock workflow |
 | [HARDWARE_CHEATSHEET.md](HARDWARE_CHEATSHEET.md) | Flashing and running the bridges by hand |
-| [modules/core/DEVELOPER.md](core/DEVELOPER.md) | Core packages: bringup, ros2_control, tests |
+| [modules/core/DEVELOPER.md](core/DEVELOPER.md) | Core packages: ros2_control, tests |
 | [modules/backends/hardware/docs/ROS2_CONTROL.md](../modules/backends/hardware/docs/ROS2_CONTROL.md) | ros2_control in Lucy |
 | [modules/robots/inmoov_urdf](../modules/robots/inmoov_urdf/docs/DEVELOPER.md), [modules/robots/inmoov_i2_urdf](../modules/robots/inmoov_i2_urdf/docs/DEVELOPER.md), [modules/robots/so_arm101_urdf](../modules/robots/so_arm101_urdf/docs/DEVELOPER.md) | Robot packages |

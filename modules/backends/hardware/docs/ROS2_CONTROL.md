@@ -94,7 +94,7 @@ The Gazebo backend leaves this block out and adds the generated `gazebo.xacro` (
 
 | Launch | Notes |
 |--------|-------|
-| `ros2 launch lucy_bringup lucy.launch.py` | Web API + control on the emulator |
+| `lucyctl start lucy.emulator@<robot_package>` | Web API + control on the emulator |
 | `ros2 launch <robot_package> control.launch.py` | Minimal control stack |
 | `lucyctl start lucy.simulation@<robot_package>` | Gazebo, with its own controller manager |
 

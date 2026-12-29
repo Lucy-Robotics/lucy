@@ -1,6 +1,6 @@
 # Developer guide: `inmoov_i2_urdf`
 
-ROS 2 **Jazzy**. For contributors who change URDF/xacro, meshes, RViz config, hardware YAML, or launch files. Bringup, the hardware plugin and the config pipeline live in [`modules/core/`](../../../core/README.md) (developer notes: [`docs/core/DEVELOPER.md`](../../../../docs/core/DEVELOPER.md)).
+ROS 2 **Jazzy**. For contributors who change URDF/xacro, meshes, RViz config, hardware YAML, or launch files. The backends, the hardware plugin and the config pipeline live in [`modules/core/`](../../../core/README.md) (developer notes: [`docs/core/DEVELOPER.md`](../../../../docs/core/DEVELOPER.md)).
 
 ---
 
@@ -61,7 +61,7 @@ No `package.xml` dependency on `lucy_ros2_control_hardware` (would cycle: `lucy_
 |--------|----------------|-------------|
 | `control.launch.py` | `lucy_control_supervisor` → `robot_state_publisher` + `ros2_control_node` + controller spawners. Hardware backend (or the emulator with `use_mock_hardware:=true`). | Bench / Lucy bringup without the panel. |
 | `joint_preview.launch.py` | `robot_state_publisher` + `joint_state_publisher_gui` + RViz. | Sweep URDF `<limit>` values with sliders, validate collisions visually. |
-| `rviz.launch.py` | RViz2 only. Forwarded by `lucy_bringup` when `rviz:=true`. | Already covered by full bringup. |
+| `rviz.launch.py` | RViz2 only. Started by `ros_gui.rviz@inmoov_i2_urdf`. | View of a robot run by lucyd. |
 | `rviz_standalone.launch.py` | RViz2 only. | Second-terminal view when another stack publishes `/robot_description` + `/joint_states`. |
 
 Common arguments are listed in the root [README.md](../README.md#quick-launches).
@@ -182,7 +182,8 @@ After calibration, validate in the full stack:
 
 ```bash
 # Emulator backend (EmulatorSystem; no Gazebo, no real motors)
-ros2 launch lucy_bringup lucy.launch.py robot_package:=inmoov_i2_urdf rviz:=true
+pixi run lucyctl -- start lucy.emulator@inmoov_i2_urdf
+pixi run lucyctl -- start ros_gui.rviz@inmoov_i2_urdf
 
 # Gazebo (server only: the camera sensors keep producing frames), then RViz on it
 pixi run lucyctl -- start lucy.simulation@inmoov_i2_urdf
@@ -242,7 +243,7 @@ The repository CI (`.github/workflows/ci.yml`) runs these tests when `modules/ro
 
 1. **New link / joint / mesh**: update the xacro, add the paired `<collision>`, run the test suite. Pick or define a `<material>` (RViz colour).
 2. **New ros2_control joint**: add it to the URDF and `config/robot_definition.yaml`; the ros2_control xacro, controllers and firmware config are generated.
-3. **New launch argument**: propagate to `lucy_bringup` if integrators set it; document in this file and the root README.
+3. **New launch argument**: document in this file and the root README.
 4. **New mesh**: verify it has triangle geometry (no `<lines>`-only) and a reasonable material.
 5. **Licensing**: InMoov-derived assets keep their CC BY-NC 4.0 attribution; add new sources to [`LICENSE-ASSETS.md`](../description/robot_description/LICENSE-ASSETS.md).
 
