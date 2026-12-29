@@ -137,9 +137,11 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
-      - run: >-
-          pipx run pytest .github/scripts/tests/test_md_links.py
-          installer/tests/test_gen_modules.py installer/tests/test_pixi_version_pin.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest
+      - run: PYTHONPATH=.github/scripts pytest -p ci_skip_guard .github/scripts/tests/test_md_links.py installer/tests/test_gen_modules.py installer/tests/test_pixi_version_pin.py
 
   ros:
     name: ROS packages (build + colcon test)
