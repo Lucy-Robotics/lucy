@@ -32,9 +32,6 @@ from lucy_config_generator.v1_hardware import board_ids_in_yaml_order
 from lucy_config_generator.v1_hardware import control_system
 from lucy_config_generator.v1_hardware import hardware_params
 from lucy_config_generator.v1_hardware import JointLayout
-from lucy_config_generator.v1_hardware import (  # noqa: F401
-    torque_enable_controller_name,
-)
 from lucy_config_generator.v1_hardware import unactuated_joints
 
 import yaml

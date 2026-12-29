@@ -15,14 +15,6 @@ ROBOTS = sorted(
 )
 
 
-@pytest.fixture(autouse=True)
-def user_folders(tmp_path, monkeypatch):
-    monkeypatch.delenv("LUCY_CONFIG_DIR", raising=False)
-    monkeypatch.setenv("LUCY_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("LUCY_CACHE_DIR", str(tmp_path / "cache"))
-    monkeypatch.setattr(stack, "ensure_sim_meshes", lambda *_args: None)
-
-
 @pytest.mark.parametrize("robot_root", ROBOTS, ids=lambda path: path.name)
 def test_a_robot_of_the_repo_gets_a_complete_run_folder(robot_root, tmp_path):
     run_dir = tmp_path / "run"

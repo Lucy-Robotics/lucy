@@ -4,7 +4,6 @@
 
 from pathlib import Path
 
-from lucy_config_generator import actuators
 from lucy_config_generator.testing.reference_files import check_reference
 from lucy_config_generator.testing.reference_files import run_folder_summary
 from lucy_gazebo import stack
@@ -16,18 +15,6 @@ ROBOTS = sorted(
     manifest.parent for manifest in REPOSITORY.glob("modules/robots/*/package.xml")
 )
 REFERENCES = Path(__file__).resolve().parent / "references"
-
-
-@pytest.fixture(autouse=True)
-def user_folders(tmp_path, monkeypatch):
-    monkeypatch.delenv("LUCY_CONFIG_DIR", raising=False)
-    monkeypatch.setenv("LUCY_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("LUCY_CACHE_DIR", str(tmp_path / "cache"))
-    monkeypatch.setenv("AMENT_PREFIX_PATH", str(tmp_path / "no_overlay"))
-    monkeypatch.setattr(stack, "ensure_sim_meshes", lambda *_args: None)
-    actuators.catalogue.cache_clear()
-    yield
-    actuators.catalogue.cache_clear()
 
 
 def test_robots_of_the_repo_are_found():

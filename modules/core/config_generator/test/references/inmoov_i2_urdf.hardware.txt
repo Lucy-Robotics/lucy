@@ -1,5 +1,5 @@
 == robot.urdf
-robot name=r6bot
+robot name=inmoov_i2_urdf
 ros2_control name=LucyHardwareLeftArm type=system
   hardware
     plugin lucy_ros2_control_hardware/LucySystemHardware

@@ -1,5 +1,5 @@
 == robot.urdf
-robot name=so_arm101
+robot name=so_arm101_urdf
 ros2_control name=LucyHardwareSoArm type=system
   hardware
     plugin lucy_emulator_control/EmulatorSystem

@@ -135,8 +135,10 @@ def test_an_edited_active_yaml_regenerates(robot):
     [
         "controller_names.py",
         "generate.py",
+        "limits.py",
         "rendering.py",
         "ros2_control.py",
+        "uncalibrated.py",
         "v1_hardware.py",
         "templates/ros2_control_joint.xacro.j2",
     ],

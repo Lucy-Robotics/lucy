@@ -1,5 +1,5 @@
 == robot.urdf
-robot name=robocar
+robot name=robocar_urdf
 ros2_control name=robocar type=system
   hardware
     plugin mock_components/GenericSystem
