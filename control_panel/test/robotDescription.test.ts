@@ -106,3 +106,22 @@ test('a stream lost with ROS is left to the ROS reconnection', () => {
     mock.timers.tick(60000);
     assert.equal(FakeSocket.opened, opened);
 });
+
+test('a request that is never answered is given up and made again', async () => {
+    const answer = globalThis.fetch;
+    let asked = 0;
+    globalThis.fetch = ((url: string, init?: RequestInit) => {
+        if (!url.endsWith('/robot/description') || ++asked > 1) return answer(url, init);
+        return init?.signal?.aborted ? Promise.reject(init.signal.reason) : new Promise(() => undefined);
+    }) as typeof fetch;
+    const timeout = mock.method(AbortSignal, 'timeout', () => AbortSignal.abort());
+    const handler = RobotDescriptionHandler.getInstance();
+    mock.timers.enable({ apis: ['setTimeout'] });
+    ros.setConnectionStatus('connected');
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(handler.urdf, null);
+    mock.timers.tick(2000);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(handler.urdf, urdf);
+    timeout.mock.restore();
+});
