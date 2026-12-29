@@ -37,10 +37,8 @@ add_custom_target(cargo_build ALL
     -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/cargo_build.cmake
   VERBATIM)
 if(WIN32)
-  set(executable lucy-api.exe)
-else()
-  set(executable lucy-api)
+  set(suffix .exe)
 endif()
-install(PROGRAMS ${target_dir}/release/${executable} DESTINATION lib/${PROJECT_NAME})
+install(PROGRAMS ${target_dir}/release/lucy-api${suffix} ${target_dir}/release/lucy-panel${suffix} DESTINATION lib/${PROJECT_NAME})
 
 ament_package()

@@ -154,6 +154,20 @@ test('switching backend keeps the robot', async () => {
     await close();
 });
 
+for (const [name, state] of [['running', 'active'], ['failed', 'failed']] as const) {
+    test(`leaving a ${name} robot waits for every unit it started, so the next one reads its own description`, async () => {
+        const { lucyd, pick, close } = await renderRunningInMoov();
+        await lucyd.setUnit('core.rsp@inmoov_urdf', 'active');
+        await lucyd.setUnit('lucy.emulator@inmoov_urdf', state);
+        await pick('Backend', 'Simulation');
+        await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
+        assert.deepEqual(lucyd.commands(), ['stop lucy.emulator@inmoov_urdf']);
+        await lucyd.setUnit('core.rsp@inmoov_urdf', 'inactive');
+        assert.ok(await waitFor(() => lucyd.commands().at(-1) === 'start lucy.simulation@inmoov_urdf'));
+        await close();
+    });
+}
+
 test('the menus are locked while another client controls the robot', async () => {
     const { ros, button, close } = await renderRunningInMoov();
     await ros.receive('/lucy/active_client', 'another-panel');
@@ -308,34 +322,88 @@ test('the page does not name a robot before lucyd told which one runs', async ()
     await close();
 });
 
-const dismiss = () => act(async () => {
-    document.querySelector<HTMLButtonElement>('[aria-label="Dismiss"]')!.click();
-});
+const dismiss = () => act(async () => document.querySelector<HTMLButtonElement>('[role="alert"] [aria-label="Dismiss"]')!.click());
 
-test('a start lucyd refuses is reported, and dismissing it brings the menus back', async () => {
+test('a start lucyd refuses is reported beside the menus, until it is dismissed', async () => {
     const { lucyd, button, pick, close, text } = await renderPage();
-    lucyd.refuseStarts('no such device');
+    lucyd.refuse('start', 'no such device');
     await pick('Backend', 'Emulator');
     await pick('Robot', 'Marty');
-    assert.ok(await waitFor(() => /Marty did not start/.test(text())));
+    assert.ok(await waitFor(() => /Marty did not start: no such device/.test(text())));
     assert.equal(document.querySelector('.switch-ring'), null, 'the ring stops with the start');
-    await dismiss();
     assert.equal(button('Robot')!.textContent, 'Choose a robot');
-    assert.equal(button('Backend')!.textContent, 'Emulator', 'the backend is still the one to try again with');
+    assert.equal(button('Backend')!.textContent, 'Emulator');
+    await dismiss();
+    assert.doesNotMatch(text(), /did not start/);
     await close();
 });
 
-test('a robot whose start fails is reported, and dismissing it brings the menus back', async () => {
-    const { lucyd, button, pick, close, text } = await renderPage();
-    await pick('Backend', 'Emulator');
-    await pick('Robot', 'Marty');
-    await lucyd.setUnit('lucy.emulator@marty_urdf', 'activating', 'start');
-    await lucyd.setUnit('lucy.emulator@marty_urdf', 'failed');
-    assert.ok(await waitFor(() => /Marty did not start/.test(text())));
-    await dismiss();
-    assert.ok(button('Robot'));
+test('a real robot that does not start gives way to the simulated one, with its fix beside the menus', async () => {
+    const { ros, lucyd, button, pick, close, text } = await renderRunningInMoov();
+    lucyd.printed('hardware.usb_access@inmoov_urdf', ['lucyd: starting usb', 'Older run', 'lucyd: exited with code 1', 'lucyd: starting usb', 'USB blocked', '$ lucy allow-usb', 'lucyd: exited with code 1']);
+    lucyd.printed('hardware.calibrated@inmoov_urdf', ['lucyd: starting calibrated', 'Older calibration'], 'dependency hardware.usb_access@inmoov_urdf failed');
+    await pick('Backend', 'Hardware');
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
+    await lucyd.setUnit('hardware.calibrated@inmoov_urdf', 'failed');
+    await lucyd.setUnit('hardware.usb_access@inmoov_urdf', 'failed');
+    await lucyd.setUnit('lucy.hardware@inmoov_urdf', 'failed');
+    assert.ok(await waitFor(() => lucyd.commands().at(-1) === 'start lucy.emulator@inmoov_urdf'));
+    assert.equal(lucyd.commands().at(-2), 'stop lucy.hardware@inmoov_urdf', 'nothing of the real robot is left running');
+    assert.equal(document.querySelectorAll('[role="alert"]').length, 1, 'one notice says it');
+
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'active');
+    await ros.setConnection('disconnected');
+    await ros.setConnection('connected');
+    await describeRobot(ROBOT_URDF);
+    assert.ok(await waitFor(() => button('Backend')?.textContent === 'Emulator' && !button('Backend')!.disabled));
+    assert.match(text(), /USB blockedlucy allow-usb/);
+    assert.doesNotMatch(text(), /lucyd: |Older/);
+
+    await pick('Backend', 'Hardware');
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
+    assert.doesNotMatch(text(), /USB blocked/);
+    assert.equal(lucyd.commands().at(-1), 'start lucy.hardware@inmoov_urdf');
+
+    await lucyd.setUnit('hardware.usb_access@inmoov_urdf', 'failed');
+    assert.ok(await waitFor(() => lucyd.commands().at(-1) === 'start lucy.emulator@inmoov_urdf'), 'failing again the same way is seen too');
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'active');
+    assert.ok(await waitFor(() => /USB blocked/.test(text())));
     await close();
 });
+
+test('a simulated robot that fails in turn does not hide why the real one did', async () => {
+    const { lucyd, button, pick, close, text } = await renderRunningInMoov();
+    lucyd.printed('hardware.usb_access@inmoov_urdf', ['lucyd: starting usb', 'USB blocked', 'lucyd: exited with code 1']);
+    lucyd.printed('emulator.control@inmoov_urdf', ['lucyd: starting control', 'Emulator broken', 'lucyd: exited with code 1']);
+    await pick('Backend', 'Hardware');
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
+    await lucyd.setUnit('hardware.usb_access@inmoov_urdf', 'failed');
+    assert.ok(await waitFor(() => lucyd.commands().at(-1) === 'start lucy.emulator@inmoov_urdf'));
+    await lucyd.setUnit('emulator.control@inmoov_urdf', 'failed');
+    assert.ok(await waitFor(() => document.querySelector('.switch-ring') === null && !button('Backend')!.disabled));
+    assert.match(text(), /InMoov did not start: USB blocked/);
+    await pick('Backend', 'Emulator');
+    await pick('Robot', 'InMoov');
+    await lucyd.setUnit('emulator.control@inmoov_urdf', 'activating', 'start');
+    await lucyd.setUnit('emulator.control@inmoov_urdf', 'failed');
+    assert.ok(await waitFor(() => /InMoov did not start: Emulator broken/.test(text())), 'started by hand, it says its own');
+    await close();
+});
+
+for (const [why, isLogRefused] of [['printed nothing', false], ['has a log this page may not read', true]] as const) {
+    test(`a failed unit that ${why} is named`, async () => {
+        const { lucyd, pick, close, text } = await renderPage();
+        if (isLogRefused) lucyd.refuse('get', '`get` is not allowed on this transport');
+        await pick('Backend', 'Emulator');
+        await pick('Robot', 'Marty');
+        await lucyd.setUnit('emulator.control@marty_urdf', 'failed');
+        await lucyd.setUnit('lucy.emulator@marty_urdf', 'failed');
+        assert.ok(await waitFor(() => /Marty did not start/.test(text())));
+        const shown = text();
+        await close();
+        assert.match(shown, /Marty did not start: emulator\.control@marty_urdf/);
+    });
+}
 
 async function renderFailedMartyWithItsApiUp() {
     const rig = await renderPage();
@@ -352,7 +420,7 @@ async function renderFailedMartyWithItsApiUp() {
 test('a robot whose start failed can be started again while its API is still up', async () => {
     const { lucyd, pick, close } = await renderFailedMartyWithItsApiUp();
     await pick('Robot', 'Marty');
-    assert.deepEqual(lucyd.commands(), ['start lucy.emulator@marty_urdf', 'start lucy.emulator@marty_urdf']);
+    assert.deepEqual(lucyd.commands(), ['start lucy.emulator@marty_urdf', 'stop lucy.emulator@marty_urdf', 'start lucy.emulator@marty_urdf']);
     await close();
 });
 
@@ -360,7 +428,7 @@ test('a robot whose start failed starts on another backend while its API is stil
     const { lucyd, button, pick, close } = await renderFailedMartyWithItsApiUp();
     assert.ok(await waitFor(() => button('Robot')?.textContent === 'Marty'));
     await pick('Backend', 'Simulation');
-    assert.deepEqual(lucyd.commands(), ['start lucy.emulator@marty_urdf', 'start lucy.simulation@marty_urdf']);
+    assert.deepEqual(lucyd.commands(), ['start lucy.emulator@marty_urdf', 'stop lucy.emulator@marty_urdf', 'start lucy.simulation@marty_urdf']);
     await close();
 });
 
@@ -370,7 +438,7 @@ test('a robot picked while the API of a failed one is still up is the one that s
     await pick('Robot', 'InMoov');
     assert.equal(button('Robot')!.textContent, 'InMoov');
     await pick('Backend', 'Simulation');
-    assert.deepEqual(lucyd.commands(), ['start lucy.simulation@inmoov_urdf']);
+    assert.deepEqual(lucyd.commands(), ['stop lucy.emulator@marty_urdf', 'start lucy.simulation@inmoov_urdf']);
     await close();
 });
 

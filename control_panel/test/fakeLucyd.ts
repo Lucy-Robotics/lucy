@@ -4,7 +4,7 @@
  */
 
 import { act } from './react-harness.ts';
-import type { ActiveState, ClientRequest, InstanceInfo, JobKind, Reply } from '../src/Services/lucyd/types.ts';
+import type { ActiveState, ClientRequest, InstanceInfo, JobKind, Reply, UnitDetail } from '../src/Services/lucyd/types.ts';
 import { INSTANCE_API_PORT, instanceUnit, lucydModules } from './fixtures/backendReplies.ts';
 
 /** Like lucyd, names the instance of a bare template after its first argument. */
@@ -18,13 +18,24 @@ export function fakeLucyd(backends: string[]) {
     const sent: ClientRequest[] = [];
     const sockets: FakeSocket[] = [];
     let instances: InstanceInfo[] = [];
-    let refusal: string | null = null;
+    const refusals: Partial<Record<ClientRequest['cmd'], string>> = {};
+    const details: Record<string, Pick<UnitDetail, 'logs' | 'reason'>> = {};
+
+    /** Like lucyd, stops what the target started; no event tells it yet, only the next list. */
+    const stopFollowers = (target: string) => {
+        const instance = target.split('@')[1];
+        for (const unit of lucy.units) {
+            if (instance && unit.name !== target && unit.name.endsWith(`@${instance}`) && unit.state === 'active') unit.job = 'stop';
+        }
+    };
 
     const replyTo = (request: ClientRequest): Reply => {
         if (request.cmd === 'hello') return { kind: 'hello', daemon_version: '0', proto: request.proto, workspace: '/w', phase: 'running' };
         if (request.cmd === 'list') return structuredClone({ kind: 'modules', modules });
         if (request.cmd === 'instances') return { kind: 'instances', instances };
+        if (request.cmd === 'stop') stopFollowers(request.unit);
         if (request.cmd === 'start') return { kind: 'started', unit: startedUnit(request) };
+        if (request.cmd === 'get') return { kind: 'unit', unit: (details[request.unit] ?? { logs: [] }) as UnitDetail };
         return { kind: 'done' };
     };
 
@@ -39,7 +50,8 @@ export function fakeLucyd(backends: string[]) {
         send(text: string) {
             const request = JSON.parse(text) as ClientRequest;
             sent.push(request);
-            const answer = request.cmd === 'start' && refusal ? { error: refusal } : { reply: replyTo(request) };
+            const refusal = refusals[request.cmd];
+            const answer = refusal ? { error: refusal } : { reply: replyTo(request) };
             queueMicrotask(() => this.onmessage?.({ data: JSON.stringify({ type: 'response', id: request.id, ...answer }) }));
         }
         close() {
@@ -55,7 +67,8 @@ export function fakeLucyd(backends: string[]) {
     return {
         commands: () => sent.filter(({ cmd }) => cmd === 'start' || cmd === 'stop')
             .map((request) => `${request.cmd} ${startedUnit(request as { unit: string; args?: string[] })}`),
-        refuseStarts: (reason: string) => { refusal = reason; },
+        printed: (unit: string, logs: string[], reason?: string) => { details[unit] = { logs, reason }; },
+        refuse: (cmd: ClientRequest['cmd'], reason: string) => { refusals[cmd] = reason; },
         setUnit: (name: string, state: ActiveState, job?: JobKind) => act(async () => {
             const [, instance] = name.split('@');
             const unit = lucy.units.find((entry) => entry.name === name);

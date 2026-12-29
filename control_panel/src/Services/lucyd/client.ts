@@ -69,8 +69,11 @@ export class LucydClient {
         return this.requestRaw(command);
     }
 
-    onEvent(callback: (event: LucydEvent) => void): void {
+    onEvent(callback: (event: LucydEvent) => void): () => void {
         this.eventCallbacks.push(callback);
+        return () => {
+            this.eventCallbacks = this.eventCallbacks.filter((entry) => entry !== callback);
+        };
     }
 
     onStatusChange(callback: (status: LucydConnectionStatus) => void): void {

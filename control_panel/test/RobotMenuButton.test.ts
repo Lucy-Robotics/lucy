@@ -30,7 +30,7 @@ test('the switcher waits for the robot list', async () => {
 });
 
 test('with a single robot the menu still offers to manage robots', async () => {
-    const view = await renderButton({ robots: { active: 'inmoov_urdf', available: ['inmoov_urdf'], supported: [], names: {} } });
+    const view = await renderButton({ robots: { active: 'inmoov_urdf', available: ['inmoov_urdf'], supported: ['marty_urdf'], names: {} } });
     await act(async () => view.button.click());
     assert.ok(await waitFor(() => !!document.querySelector('.ant-dropdown-menu')));
 

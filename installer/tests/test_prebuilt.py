@@ -2,6 +2,8 @@
 
 import hashlib
 import os
+import signal
+import socket
 import subprocess
 import sys
 import tarfile
@@ -37,7 +39,7 @@ def is_build_only(package):
 
 def package_module_features():
     catalog = module_selection.catalog()
-    installed = module_selection.resolve(build_workspace.picks(catalog), catalog)
+    installed = module_selection.resolve(module_selection.profile("default", catalog), catalog)
     return [m["id"] for m in catalog["modules"] if m["pixi_feature"] and m["id"] in installed]
 
 
@@ -97,8 +99,8 @@ def test_the_archive_holds_all_an_installed_lucy_needs(tmp_path):
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="the POSIX launcher")
-@pytest.mark.parametrize("args, expected", [([], "run --locked emulator"), (["hardware", "x"], "run --locked hardware x")])
-def test_launcher_runs_the_emulator_unless_given_a_task(tmp_path, args, expected):
+@pytest.mark.parametrize("args, expected", [([], "run --locked start"), (["allow-usb", "x"], "run --locked allow-usb x")])
+def test_launcher_starts_lucy_unless_given_a_task(tmp_path, args, expected):
     fake = tmp_path / "pixi"
     fake.write_text('#!/bin/sh\necho "$@"\n')
     fake.chmod(0o755)
@@ -108,8 +110,8 @@ def test_launcher_runs_the_emulator_unless_given_a_task(tmp_path, args, expected
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the Windows launcher")
-@pytest.mark.parametrize("args, expected", [([], "run --locked emulator"), (["hardware", "x"], "run --locked hardware x")])
-def test_windows_launcher_runs_the_emulator_unless_given_a_task(tmp_path, args, expected):
+@pytest.mark.parametrize("args, expected", [([], "run --locked start"), (["hardware", "x"], "run --locked hardware x")])
+def test_windows_launcher_starts_lucy_unless_given_a_task(tmp_path, args, expected):
     (tmp_path / "pixi.cmd").write_text("@echo %*\n")
     run = subprocess.run(["cmd", "/c", str(PREBUILT / "lucy.cmd"), *args], capture_output=True, text=True, check=True,
                          env={**os.environ, "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"})
@@ -118,7 +120,7 @@ def test_windows_launcher_runs_the_emulator_unless_given_a_task(tmp_path, args, 
 
 def test_the_package_holds_the_files_its_units_run(tmp_path):
     catalog = module_selection.catalog()
-    modules = module_selection.resolve(build_workspace.picks(catalog), catalog)
+    modules = module_selection.resolve(module_selection.profile("default", catalog), catalog)
     build_workspace.install_unit_files(tmp_path, modules, catalog)
     for module in (m for m in catalog["modules"] if m["id"] in modules):
         manifest = (tmp_path / module["path"] / "module.toml").read_text(encoding="utf-8")
@@ -132,3 +134,164 @@ def test_the_package_holds_the_files_its_units_run(tmp_path):
     usb_access = tmp_path / "modules/backends/hardware/scripts/firmware_usb_access.py"
     show = f"import runpy; print(runpy.run_path({str(usb_access)!r})['ALLOW_USB'])"
     assert subprocess.run([sys.executable, "-c", show], check=True, capture_output=True, text=True).stdout == "lucy allow-usb\n"
+
+
+PANEL = """import os, socket
+panel = socket.socket()
+panel.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+panel.bind(("127.0.0.1", int(os.environ["PORT_CONTROL_PANEL"])))
+panel.listen()
+"""
+
+
+@pytest.fixture
+def installed(tmp_path):
+    """An installed Lucy whose lucyd opens the panel's port, then runs until it is stopped."""
+    run = tmp_path / ".lucy" / "run"
+    run.mkdir(parents=True)
+    lucyd = f"{PANEL}import pathlib, signal\npathlib.Path({str(run)!r}, 'lucyd.addr').write_text(str(os.getpid()))\nsignal.pause()\n"
+    lucyctl = f"""import os, pathlib, sys
+assert 'LUCYD_ADDR' not in os.environ
+if sys.argv[1] == 'shutdown':
+    os.kill(int(pathlib.Path({str(run)!r}, 'lucyd.addr').read_text()), 15)
+else:
+    with open({str(tmp_path / 'started')!r}, 'a') as log: print(sys.argv[2], file=log)
+"""
+    tui = """import os, subprocess
+print('TUI for', os.environ['LUCY_PANEL_URL'], os.environ.get('LUCY_PANEL_NETWORK_URLS'))
+if os.environ['KEY'] == 'Q':
+    subprocess.run(['lucyctl', 'shutdown'])
+"""
+    for name, code in {"lucyd": lucyd, "lucyctl": lucyctl, "lucy-tui": tui}.items():
+        (tmp_path / name).write_text(f"#!{sys.executable}\n{code}")
+        (tmp_path / name).chmod(0o755)
+    (tmp_path / "network_ips.py").write_text("print('10.0.0.5 100.85.90.5')")
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    env = {**os.environ, "LUCY_WORKSPACE": str(tmp_path), "LUCY_ROOT": str(tmp_path),
+           "PORT_CONTROL_PANEL": str(port), "LUCYD_ADDR": "127.0.0.1:1",
+           "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"}
+    def start(stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, **settings):
+        return subprocess.Popen([sys.executable, PREBUILT / "lucy_start.py"], env=env | settings, text=True,
+                                stdin=stdin, stdout=stdout, stderr=subprocess.PIPE)
+
+    return start, port
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX stand-ins for lucyd and lucyctl")
+def test_a_second_lucy_joins_the_first_on_its_port_and_starts_a_robot_only_when_none_runs(installed, tmp_path):
+    start, port = installed
+    first = start()
+    lines = iter(first.stdout.readline, "")
+    assert any(f"http://localhost:{port}" in line for line in lines)
+    log = tmp_path / "started"
+    both = ["control_panel.session", "lucy.emulator@so_arm101_urdf"]
+    assert log.read_text().split() == both
+    for robots, started in (('[{"instance": "so_arm101_urdf"}]', both[:1]), ("[]", both)):
+        (tmp_path / ".lucy" / "run" / "instances.json").write_text(robots)
+        log.unlink()
+        second = start(PORT_CONTROL_PANEL="1")
+        assert f"http://localhost:{port}" in second.communicate(timeout=10)[0] and second.returncode == 0
+        assert log.read_text().split() == started
+    assert first.poll() is None
+    first.terminate()
+    first.communicate(timeout=10)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX stand-ins for lucyd and lucyctl")
+def test_closing_the_terminal_stops_lucyd(installed):
+    start, port = installed
+    lucy = start()
+    assert any(f"http://localhost:{port}" in line for line in iter(lucy.stdout.readline, ""))
+    lucy.send_signal(signal.SIGHUP)
+    lucy.communicate(timeout=10)
+    with socket.socket() as panel:
+        assert panel.connect_ex(("127.0.0.1", port)) != 0
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX stand-ins for lucyd and lucyctl")
+@pytest.mark.parametrize("address, is_open", [("127.0.0.1", True), ("0.0.0.0", True), ("0.0.0.0", False)])
+def test_lucy_does_not_open_the_panel_of_another_program(installed, address, is_open):
+    start, port = installed
+    with socket.socket() as other:
+        other.bind((address, port))
+        if is_open:
+            other.listen()
+        lucy = start()
+        assert f"Port {port} is already used" in lucy.communicate(timeout=10)[1]
+    assert lucy.returncode == 1
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX stand-ins for lucyd and lucyctl")
+@pytest.mark.parametrize("key, has_last_robot", [("Q", False), ("D", True)])
+def test_in_a_terminal_lucy_is_the_tui_which_starts_the_last_robot_itself(installed, tmp_path, key, has_last_robot):
+    start, port = installed
+    if has_last_robot:
+        (tmp_path / ".lucy" / "tui.json").touch()
+    ours, terminal = os.openpty()
+    lucy = start(stdin=terminal, stdout=terminal, KEY=key)
+    assert lucy.wait(timeout=20) == 0
+    shown = os.read(ours, 4096).decode()
+    assert f"TUI for http://localhost:{port} http://10.0.0.5:{port} http://100.85.90.5:{port}" in shown
+    assert ("keep running in the background" in shown) == (key == "D")
+    os.close(ours)
+    os.close(terminal)
+    robot = [] if has_last_robot else ["lucy.emulator@so_arm101_urdf"]
+    assert (tmp_path / "started").read_text().split() == ["control_panel.session", *robot]
+    with socket.socket() as panel:
+        assert (panel.connect_ex(("127.0.0.1", port)) == 0) == (key == "D")
+    if key == "D":
+        os.kill(int((tmp_path / ".lucy" / "run" / "lucyd.addr").read_text()), signal.SIGTERM)
+
+
+@pytest.fixture
+def lucy_start(tmp_path, monkeypatch):
+    for name in ("LUCY_WORKSPACE", "LUCY_ROOT", "LUCY_PANEL_DIR", "PIXI_PROJECT_ROOT"):
+        monkeypatch.setenv(name, str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["lucy_start"])
+    for name in ("lucy_start", "running_lucy", "user_modules", "panel_build"):
+        monkeypatch.delitem(sys.modules, name, raising=False)
+    import lucy_start
+
+    return lucy_start
+
+
+def test_a_lucyd_that_does_not_answer_is_stopped_directly_and_listens_only_on_this_machine(lucy_start, monkeypatch):
+    monkeypatch.setenv("LUCYD_LISTEN", "0.0.0.0:7420")
+
+    stopped = []
+
+    class Daemon:
+        def __init__(self, *_, env, **__):
+            assert env["LUCYD_LISTEN"] == "127.0.0.1:0"
+
+        poll = wait = lambda self: None
+
+        def terminate(self):
+            stopped.append("this lucyd")
+
+    monkeypatch.setattr(lucy_start, "port_is_taken", lambda: False)
+    monkeypatch.setattr(lucy_start, "wait_for", lambda *_: False)
+    monkeypatch.setattr(lucy_start.signal, "signal", lambda *_: None)
+    monkeypatch.setattr(lucy_start.subprocess, "Popen", Daemon)
+    monkeypatch.setattr(lucy_start.subprocess, "run", lambda command, **_: stopped.append(command))
+    assert lucy_start.main() == 1
+    assert stopped[-1] == "this lucyd"
+    assert ["lucyctl", "shutdown"] not in stopped
+
+    def hang(command, timeout, **_):
+        raise subprocess.TimeoutExpired(command, timeout)
+
+    lucy_start.RUNNING.parent.mkdir(parents=True)
+    lucy_start.RUNNING.touch()
+    monkeypatch.setattr(lucy_start.subprocess, "run", hang)
+    assert not lucy_start.start_panel()
+
+
+def test_the_packaged_panel_keeps_the_units_of_a_clone():
+    clone, packaged = (tomllib.loads(path.read_text(encoding="utf-8")) for path in (
+        ROOT / "control_panel" / "module.toml", PREBUILT / "control_panel.toml"))
+    clone["units"]["dev"] |= {key: packaged["units"]["dev"][key] for key in ("description", "exec")}
+    clone["units"]["dev"].pop("restart_on", None)  # Vite reads the addons when it starts, a built panel does not.
+    assert packaged == clone

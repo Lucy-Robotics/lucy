@@ -94,12 +94,16 @@ tests:
       files:
         exists:
           - "**/lib/lucy_api/lucy-api*"
+          - "**/lib/lucy_api/lucy-panel*"
           - "**/lib/lucy_host/host-firmware*"
           - "**/bin/lucyd*"
           - "**/bin/lucyctl*"
+          - "**/bin/lucy-tui*"
           - "**/share/lucy/panel/index.html"
           - "**/share/lucy/installer/modules.json"
           - "**/share/lucy/.lucy/installed.json"
+          - "**/share/lucy/windows_vc_runtime.py"
+          - "**/share/lucy/network_ips.py"
         not_exists:
           - "{,Library/}{setup,local_setup}.*"
           - "**/share/colcon-core/**"

@@ -167,7 +167,7 @@ open_tui() {
   local rc=0
   pixi run -e "$PIXI_ENV" lucy-tui || rc=$?
   if lucyd_reachable; then
-    echo "Lucy keeps running in the background: ./lucy opens it again, pixi run lucyctl -- shutdown stops it."
+    echo "Lucy keeps running in the background: lucy opens it again, pixi run lucyctl -- shutdown stops it."
   fi
   exit "$rc"
 }

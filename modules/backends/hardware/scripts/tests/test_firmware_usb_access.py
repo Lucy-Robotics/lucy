@@ -145,3 +145,15 @@ def test_a_plugged_arm_decides_whatever_the_other_boards_allow(monkeypatch, plug
 def test_nothing_plugged_is_not_blocked(monkeypatch):
     monkeypatch.setattr(usb, "matching_tty_nodes", list)
     assert usb.blocked_nodes() == []
+
+
+def test_a_blocked_robot_gets_the_command_of_its_install(monkeypatch, capsys):
+    monkeypatch.setattr(usb, "ALLOW_USB", "lucy allow-usb")
+    assert usb.report_blocked([Path("/dev/ttyACM0")]) == 1
+    lines = capsys.readouterr().out.splitlines()
+    assert (lines[0], lines[-1]) == ("USB blocked", "$ lucy allow-usb")
+
+
+def test_a_robot_that_can_be_opened_says_nothing(capsys):
+    assert usb.report_blocked([]) == 0
+    assert capsys.readouterr().out == ""

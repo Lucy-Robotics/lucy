@@ -31,7 +31,7 @@ interface LaunchToolbarProps {
         available: string[];
         switchingTo: string | null;
         select: (backend: string) => void;
-        manage: () => void;
+        manage?: () => void;
     } | null;
     children?: ReactNode;
 }

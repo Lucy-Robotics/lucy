@@ -14,7 +14,7 @@ interface BackendMenuButtonProps {
     isLoading?: boolean;
     blockedReason: string | null;
     onSelect: (backend: string) => void;
-    onManage: () => void;
+    onManage?: () => void;
 }
 
 export const BackendMenuButton = ({ backend, backends, switchingTo, isLoading, blockedReason, onSelect, onManage }: BackendMenuButtonProps) => (
