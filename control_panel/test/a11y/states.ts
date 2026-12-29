@@ -5,7 +5,7 @@
 
 import type { Page } from '@playwright/test';
 import { INSTANCE_API_PORT } from '../fixtures/backendReplies.ts';
-import { fakeBackend, type Connection } from './fakeBackend.ts';
+import { fakeBackend, type Connection, type FakeRobot } from './fakeBackend.ts';
 import { AUTH_PORT } from './servers.ts';
 
 /** What the scans open: a page, the backend it sees, a theme and maybe an open dialog. */
@@ -14,6 +14,8 @@ export interface State {
     id: string;
     route: string;
     connection: Connection;
+    /** Another robot than the usual emulated one. */
+    robot?: FakeRobot;
     theme: string;
     /** Leaves the control tour open, as on a first visit. */
     firstVisit?: boolean;
@@ -98,7 +100,7 @@ export async function openState(page: Page, state: State) {
     const instanceBridge = new Promise<void>((resolve) => { onInstanceBridge = resolve; });
     await fakeBackend(page, state.connection, (line) => {
         if (line.startsWith(`/api-port/${INSTANCE_API_PORT}/ros >`)) onInstanceBridge();
-    });
+    }, state.robot);
     await page.addInitScript(({ theme, firstVisit }) => {
         localStorage.setItem('lucy_active_theme_id', theme);
         localStorage.setItem('lucy_custom_theme_enabled', 'true');

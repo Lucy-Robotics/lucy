@@ -15,6 +15,7 @@ export interface ManagedModules {
     label?: (id: string) => string;
     descriptions?: Record<string, string>;
     locked?: Record<string, string>;
+    createCommand?: string;
 }
 
 const ofType = (catalog: LucyModules | null, type: string) => (catalog?.modules ?? []).filter((m) => m.module_type === type);
@@ -24,6 +25,7 @@ export const robotModules = (robots: RobotList): ManagedModules => ({
     modules: robots,
     label: (id) => robotLabel(id, robots.names),
     locked: { [robots.active]: 'Lucy runs on this robot: switch to another one to remove it' },
+    createCommand: 'lucy new robot my_arm',
 });
 
 export function addonModules(catalog: LucyModules | null): ManagedModules {
@@ -36,6 +38,7 @@ export function addonModules(catalog: LucyModules | null): ManagedModules {
             available: addons.filter((m) => installed.includes(m.id)).map((m) => m.id),
         },
         descriptions: Object.fromEntries(addons.map((m) => [m.id, m.description])),
+        createCommand: 'lucy new addon my_button',
     };
 }
 

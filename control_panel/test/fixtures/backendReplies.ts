@@ -84,6 +84,11 @@ export const ROS_TOPICS: Record<string, unknown> = {
         data: JSON.stringify({ robot: 'inmoov_urdf', status: 'running', ready: true, index: 8, total: 8, label: 'Ready', backend: 'emulator', backends: ['emulator', 'gazebo'] }),
     },
     '/lucy/client_count': { data: 1 },
+    '/lucy/modules': {
+        data: JSON.stringify({
+            modules: ['navigation', 'oak_camera', 'teleop_leader'].map((id) => ({ id, module_type: 'addon', description: '' })), installed: [],
+        }),
+    },
     '/joint_states': {
         header: { stamp: { sec: 0, nanosec: 0 }, frame_id: '' }, name: ['neck_joint'], position: [0], velocity: [], effort: [],
     },

@@ -15,8 +15,16 @@ public static class Integration
     public static void RemoveLegacyInstall()
     {
         RemoveLegacyEntries();
-        try { if (Directory.Exists(AppPaths.LegacyExeDir)) Directory.Delete(AppPaths.LegacyExeDir, recursive: true); }
+        try { if (File.Exists(AppPaths.LegacyExe)) DeleteExe(AppPaths.LegacyExe); }
         catch (Exception ex) { Log.Warn(ex.Message); }
+    }
+
+    /// <summary>Its folder goes only once empty: install.py advises to put the workspace there.</summary>
+    internal static void DeleteExe(string exe)
+    {
+        File.Delete(exe);
+        var folder = Path.GetDirectoryName(exe)!;
+        if (!Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
     }
 
     private static void RemoveLegacyEntries()
@@ -69,14 +77,12 @@ public static class Integration
 
     public static void Uninstall(string? workspaceToDelete)
     {
-        RemoveLegacyEntries();
+        RemoveLegacyInstall();
         ForgetSettings();
 
         var dirs = new List<string>();
         if (!string.IsNullOrEmpty(workspaceToDelete) && IsSafeToDelete(workspaceToDelete))
             dirs.Add(Path.GetFullPath(workspaceToDelete));
-        if (Directory.Exists(AppPaths.LegacyExeDir))
-            dirs.Add(AppPaths.LegacyExeDir);
         if (Directory.Exists(Log.Directory))
             dirs.Add(Log.Directory);
         var updateExe = AppUpdate.UpdateExePath;

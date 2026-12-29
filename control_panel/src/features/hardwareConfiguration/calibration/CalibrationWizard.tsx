@@ -4,7 +4,7 @@
  */
 
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Alert, Button, Card, ConfigProvider, Segmented, Steps, theme, Tooltip, Typography } from 'antd';
 import { LucyLoader } from '../../../Components/LucyLoader.tsx';
 import { ROUTES } from '../../../Constants/routes.ts';
@@ -39,7 +39,7 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
     const { robot, loading: robotLoading, reload } = useRobotModel();
     const navigate = useNavigate();
     const { token } = theme.useToken();
-    const [target, setTarget] = useState<ArmRole>('follower');
+    const [target, setTarget] = useState<ArmRole>(useLocation().state?.calibrate ?? 'follower');
     const role = status.phase === 'idle' ? target : status.role;
     const leader = role === 'leader';
     const leaderMissing = leader && !status.arms.some((arm) => arm.role === 'leader');

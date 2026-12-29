@@ -26,7 +26,7 @@ interface ManageModulesModalProps extends ManagedModules {
     onClose: () => void;
 }
 
-export function ManageModulesModal({ kind, modules, label = (id) => id, descriptions = {}, locked = {}, updater, blockedReason, onClose }: ManageModulesModalProps) {
+export function ManageModulesModal({ kind, modules, label = (id) => id, descriptions = {}, locked = {}, createCommand, updater, blockedReason, onClose }: ManageModulesModalProps) {
     const [wanted, setWanted] = useState<ReadonlySet<string>>(() => new Set(modules.available));
     const changes = moduleChanges(modules, wanted);
     const command = modulesCommand(changes).join('\n');
@@ -92,6 +92,12 @@ export function ManageModulesModal({ kind, modules, label = (id) => id, descript
                         );
                     })}
                 </div>
+                {createCommand && (
+                    <div>
+                        <Text style={{ color: UI_TEXT_SUBTLE }}>Add your own {kind}</Text>
+                        <CopyableCommand command={createCommand} />
+                    </div>
+                )}
                 {updater && updater.problem.length > 0 && (
                     <Text role="alert" style={{ color: UI_ERROR, whiteSpace: 'pre-line' }}>{updater.problem.join('\n')}</Text>
                 )}
