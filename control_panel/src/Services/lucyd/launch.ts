@@ -46,7 +46,7 @@ export function isLive(unit: { state: ActiveState; job?: JobKind }): boolean {
     return unit.job !== undefined || (unit.state !== 'inactive' && unit.state !== 'failed');
 }
 
-/** Name without its module and instance, e.g. `lucy.emulator@` -> `emulator`. */
+/** Name without its module and instance, e.g. `lucy.mock@` -> `mock`. */
 export function shortName(unit: UnitSummary): string {
     const prefix = `${unit.module}.`;
     const name = unit.name.startsWith(prefix) ? unit.name.slice(prefix.length) : unit.name;

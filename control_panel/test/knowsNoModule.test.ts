@@ -11,13 +11,13 @@ const SOURCE = new URL('../src/', import.meta.url);
 const CATALOG = new URL('../../installer/modules.json', import.meta.url);
 
 /** Module ids that are also plain words of the panel: only a reader can tell them apart. */
-const PLAIN_WORDS = ['cli', 'hardware', 'navigation', 'poses', 'random', 'reset', 'sensors'];
+const PLAIN_WORDS = ['cli', 'hardware', 'mock', 'navigation', 'poses', 'random', 'reset', 'sensors'];
 
 /** What is left to move into the modules. Never add a file here. */
 const STILL_NAMES_ONE = {
     'Services/lucyd/launch.ts': ['gazebo'],
     'Utils/generatedFiles.ts': ['inmoov'],
-    'Utils/jointSpace.ts': ['emulator', 'gazebo'],
+    'Utils/jointSpace.ts': ['gazebo'],
     'Utils/robotPackages.ts': ['so_arm101'],
 };
 

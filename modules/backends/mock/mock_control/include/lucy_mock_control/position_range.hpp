@@ -13,19 +13,19 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-#ifndef LUCY_EMULATOR_CONTROL__POSITION_RANGE_HPP_
-#define LUCY_EMULATOR_CONTROL__POSITION_RANGE_HPP_
+#ifndef LUCY_MOCK_CONTROL__POSITION_RANGE_HPP_
+#define LUCY_MOCK_CONTROL__POSITION_RANGE_HPP_
 
 #include <optional>
 
 #include "hardware_interface/hardware_info.hpp"
-#include "lucy_emulator_control/position_echo.hpp"
+#include "lucy_mock_control/position_echo.hpp"
 
-namespace lucy_emulator_control
+namespace lucy_mock_control
 {
 
 std::optional<PositionRange> position_range(const hardware_interface::ComponentInfo & joint);
 
-}  // namespace lucy_emulator_control
+}  // namespace lucy_mock_control
 
-#endif  // LUCY_EMULATOR_CONTROL__POSITION_RANGE_HPP_
+#endif  // LUCY_MOCK_CONTROL__POSITION_RANGE_HPP_

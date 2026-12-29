@@ -1,7 +1,7 @@
 name: E2E full
 
 # Everything: the full Pixi environment on 4 platforms, 3 on a push to dev (install, build, colcon test, launch, TUI and panel E2E
-# with the emulator backend), headless Gazebo on Linux and the Windows installer end to end.
+# with the mock backend), headless Gazebo on Linux and the Windows installer end to end.
 # Runs on each push to dev and each night, not on PRs: start it by hand on a branch that needs every platform.
 #
 # `schedule` and `workflow_dispatch` only fire for workflows on the default branch (master).
@@ -197,27 +197,27 @@ jobs:
         shell: bash
         run: pixi run -e full lucyd-build
 
-      - name: "Windows: lucyd starts the emulated SO101 and leaves no process behind"
+      - name: "Windows: lucyd starts the mock SO101 and leaves no process behind"
         id: lucyd_smoke
         if: runner.os == 'Windows'
         timeout-minutes: 15
         shell: bash
         run: pixi run -e full python .github/scripts/ci_lucyd_smoke.py so_arm101_urdf
 
-      - name: "Windows: control panel E2E through the launcher commands (SO101, emulator)"
+      - name: "Windows: control panel E2E through the launcher commands (SO101, mock)"
         id: e2e_so101
         if: runner.os == 'Windows' && (success() || steps.lucyd_smoke.outcome == 'failure')
         timeout-minutes: 15
         shell: bash
         run: pixi run -e full panel-e2e-test so_arm101_urdf
 
-      - name: "Windows: control panel E2E through the launcher commands (InMoov, emulator)"
+      - name: "Windows: control panel E2E through the launcher commands (InMoov, mock)"
         if: runner.os == 'Windows' && (success() || steps.e2e_so101.outcome == 'failure')
         timeout-minutes: 15
         shell: bash
         run: pixi run -e full panel-e2e-test inmoov_urdf
 
-      - name: "Linux/macOS: Lucy.py TUI, InMoov then SO101, panel E2E on each (emulator)"
+      - name: "Linux/macOS: Lucy.py TUI, InMoov then SO101, panel E2E on each (mock)"
         if: runner.os != 'Windows'
         timeout-minutes: 25
         shell: bash

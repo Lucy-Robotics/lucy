@@ -139,7 +139,7 @@ test('a first visit is guided from take control to the end, and only once', asyn
 test('after the release, the tour goes through a backend switch and a robot switch', async () => {
     localStorage.clear();
     const { ros, moveJoint, setController, close } = await renderPage();
-    const running = { ...RUNNING, backend: 'emulator', backends: ['emulator', 'gazebo'] };
+    const running = { ...RUNNING, backend: 'mock', backends: ['mock', 'gazebo'] };
     await ros.receive('/lucy/stack_status', running);
     await ros.receive('/lucy/robots', { active: 'inmoov_urdf', available: ['inmoov_urdf', 'marty_urdf'], names: {} });
     await setController(ControlModeHandler.getInstance().clientId);
@@ -162,7 +162,7 @@ test('after the release, the tour goes through a backend switch and a robot swit
 test('with one robot and one backend installed, the switch steps tell how to add others', async () => {
     localStorage.clear();
     const { ros, moveJoint, setController, close } = await renderPage();
-    await ros.receive('/lucy/stack_status', { ...RUNNING, backend: 'emulator', backends: ['emulator'] });
+    await ros.receive('/lucy/stack_status', { ...RUNNING, backend: 'mock', backends: ['mock'] });
     await ros.receive('/lucy/robots', { active: 'inmoov_urdf', available: ['inmoov_urdf'], names: {} });
     await setController(ControlModeHandler.getInstance().clientId);
     assert.ok(await waitFor(() => title() === 'Move a joint'));

@@ -21,7 +21,7 @@ def xacro_arguments(
     _urdf_xacro, base_path = robot_description_paths(robot_root)
     return [
         f"base_path:={(meshes or base_path).as_posix()}",
-        f"use_mock_hardware:={str(backend == 'emulator').lower()}",
+        f"use_mock_hardware:={str(backend == 'mock').lower()}",
         f"controller_config:={inputs.controllers_yaml.as_posix()}",
         *inputs.xacro_mappings(),
     ]

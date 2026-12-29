@@ -13,14 +13,14 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-#ifndef LUCY_EMULATOR_CONTROL__POSITION_ECHO_HPP_
-#define LUCY_EMULATOR_CONTROL__POSITION_ECHO_HPP_
+#ifndef LUCY_MOCK_CONTROL__POSITION_ECHO_HPP_
+#define LUCY_MOCK_CONTROL__POSITION_ECHO_HPP_
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
 
-namespace lucy_emulator_control
+namespace lucy_mock_control
 {
 
 struct PositionRange
@@ -41,6 +41,6 @@ inline double start_position(double initial, const PositionRange & range)
   return range.clamp(std::isfinite(initial) ? initial : 0.0);
 }
 
-}  // namespace lucy_emulator_control
+}  // namespace lucy_mock_control
 
-#endif  // LUCY_EMULATOR_CONTROL__POSITION_ECHO_HPP_
+#endif  // LUCY_MOCK_CONTROL__POSITION_ECHO_HPP_

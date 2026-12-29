@@ -6,7 +6,7 @@ public enum LaunchSection { Backend, Robot, Interfaces, Tools }
 
 public static class Catalog
 {
-    public const string Emulator = "lucy.emulator@";
+    public const string Mock = "lucy.mock@";
     public const string Simulation = "lucy.simulation@";
     public const string Hardware = "lucy.hardware@";
     public const string Panel = "control_panel.dev";
@@ -15,7 +15,7 @@ public static class Catalog
 
     private static readonly (string Id, string Label)[] Units =
     {
-        (Emulator, "Emulator"),
+        (Mock, "Mock"),
         (Simulation, "Gazebo"),
         ("lucy.mujoco@", "MuJoCo"),
         (Hardware, "Hardware"),

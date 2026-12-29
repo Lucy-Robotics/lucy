@@ -18,7 +18,7 @@ from .robot_urdf import write_robot_urdf
 from .sim_meshes import ensure_sim_meshes
 from .stack_inputs import StackInputs
 
-BACKENDS = ("emulator", "hardware")
+BACKENDS = ("mock", "hardware")
 ROBOT_URDF = "robot.urdf"
 CONTROLLERS_YAML = "controllers.yaml"
 RSP_YAML = "rsp.yaml"

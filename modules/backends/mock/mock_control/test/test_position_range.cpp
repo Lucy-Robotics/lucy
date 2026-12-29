@@ -19,11 +19,11 @@
 #include <gtest/gtest.h>
 
 #include "hardware_interface/hardware_info.hpp"
-#include "lucy_emulator_control/position_range.hpp"
+#include "lucy_mock_control/position_range.hpp"
 
 using hardware_interface::ComponentInfo;
 using hardware_interface::InterfaceInfo;
-using lucy_emulator_control::position_range;
+using lucy_mock_control::position_range;
 
 namespace
 {

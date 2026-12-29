@@ -159,7 +159,7 @@ for every node it starts. The resolution lives in `lucy_config_generator.data_di
   definition changes (its hash no longer matches), `active.yaml` is backed up to `backups/` and
   reseeded, without merging: recalibrate. The actuator models (`model:`) are the exception: they are always
   read from the definition, so declaring another one keeps the calibration.
-- **Every launch** (`lucy.launch.py`, the robots' `control` launch, the `emulator.urdf@` and `hardware.urdf@`
+- **Every launch** (`lucy.launch.py`, the robots' `control` launch, the `mock.urdf@` and `hardware.urdf@`
   units) calls `ensure_generated()`: it regenerates `<cache>/.../generated/` only when `active.yaml` (minus
   `meta:`), the package or the generator changed, then passes `ros2_control_dir:=` and
   `joint_limits_file:=` to the robot's xacro. Without `ros2_control_dir` the xacro is the bare

@@ -26,7 +26,7 @@ def test_a_robot_package_seeds_a_first_start_from_its_definition(root, tmp_path)
     definition = root / "config" / "robot_definition.yaml"
     assert definition.is_file(), (
         f"{root.name} has no config/robot_definition.yaml: its first start on the "
-        "emulator stops with 'no active.yaml and no robot definition to seed it from'"
+        "mock stops with 'no active.yaml and no robot definition to seed it from'"
     )
     empty_truth_dir = tmp_path / "hardware"
     empty_truth_dir.mkdir()
@@ -34,7 +34,7 @@ def test_a_robot_package_seeds_a_first_start_from_its_definition(root, tmp_path)
 
 
 @pytest.mark.parametrize("root", PACKAGES, ids=lambda p: p.name)
-def test_a_robot_package_generates_the_emulator_files_at_first_start(
+def test_a_robot_package_generates_the_mock_files_at_first_start(
     root, tmp_path, monkeypatch
 ):
     monkeypatch.setenv("LUCY_CACHE_DIR", str(tmp_path / "cache"))

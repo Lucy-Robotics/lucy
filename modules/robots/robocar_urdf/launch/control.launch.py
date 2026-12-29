@@ -59,9 +59,9 @@ def generate_launch_description():
         OpaqueFunction(function=_oak_camera, args=[package_root]),
         Node(
             package="robocar_urdf",
-            executable="robocar_emulator.py",
+            executable="robocar_mock.py",
             output="screen",
-            parameters=[str(package_root / "config" / "emulator.yaml")],
+            parameters=[str(package_root / "config" / "mock.yaml")],
             condition=IfCondition(LaunchConfiguration("use_mock_hardware")),
         ),
     )

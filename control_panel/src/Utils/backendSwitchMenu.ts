@@ -32,7 +32,7 @@ export function backendSwitchMenu(active: string, backends: string[], onSelect: 
             else if (key !== active) onSelect(key);
         },
         items: [
-            ...backends.map((backend) => ({
+            ...[...backends].sort((a, b) => Number(a === HARDWARE_BACKEND) - Number(b === HARDWARE_BACKEND)).map((backend) => ({
                 key: backend,
                 label: backendLabel(backend),
                 ...(refused?.backends.includes(backend) ? { disabled: true, title: notRunningOn(refused.robotName, backend) } : {}),

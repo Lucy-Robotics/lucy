@@ -142,7 +142,7 @@ def start_robot(has_tui: bool = False) -> None:
     """The panel is not empty: the simulated arm runs until a robot is picked."""
     if running_lucy.robots() or (has_tui and LAST_ROBOT.is_file()):
         return
-    if {"emulator", SIMULATED_ARM} <= set(module_selection.selected(place.ROOT)):
+    if {"mock", SIMULATED_ARM} <= set(module_selection.selected(place.ROOT)):
         running_lucy.lucyctl("start", running_lucy.SIMULATED + SIMULATED_ARM, stdout=subprocess.DEVNULL)
 
 

@@ -9,14 +9,14 @@ import { INSTANCE_API_PORT, ROBOT_URDF, ROS_SERVICES, ROS_TOPICS, instanceUnit, 
 
 /**
  * unreachable: no backend at all. idle: lucyd answers, no robot runs.
- * connected: lucyd runs one emulated InMoov and its ROS bridge answers.
+ * connected: lucyd runs one mock InMoov and its ROS bridge answers.
  * phone: the ROS bridge answers but lucyd does not, as on another device.
  * closing: lucyd answers, then says that it closes and is gone.
  */
 export type Connection = 'unreachable' | 'idle' | 'connected' | 'phone' | 'closing';
 
 const INSTANCE = 'inmoov_urdf';
-const ROBOT_UNIT = `lucy.emulator@${INSTANCE}`;
+const ROBOT_UNIT = `lucy.mock@${INSTANCE}`;
 
 interface RosbridgeMessage {
     op: string;
@@ -30,7 +30,7 @@ function lucydReply(request: ClientRequest, connection: Connection): Reply {
     const running = connection === 'connected';
     if (request.cmd === 'hello') return { kind: 'hello', daemon_version: '0', proto: request.proto, workspace: '/w', phase: 'running' };
     if (request.cmd === 'list') {
-        const modules = lucydModules(['emulator', 'gazebo']);
+        const modules = lucydModules(['mock', 'gazebo']);
         if (running) modules[0].units.push(instanceUnit(ROBOT_UNIT, 'active'));
         return { kind: 'modules', modules };
     }

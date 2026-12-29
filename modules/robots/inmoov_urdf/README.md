@@ -72,7 +72,7 @@ ros2 launch inmoov_urdf joint_preview.launch.py
 ros2 launch inmoov_urdf control.launch.py
 ros2 launch inmoov_urdf rviz_standalone.launch.py
 
-# Full stack (lucy_api + web panel), from lucy_bringup, on the emulator
+# Full stack (lucy_api + web panel), from lucy_bringup, on the mock backend
 ros2 launch lucy_bringup lucy.launch.py rviz:=true
 
 # Gazebo, with the control panel, through lucyd
@@ -83,7 +83,7 @@ Common arguments:
 
 | Launch | Arg | Default | Notes |
 |--------|-----|---------|-------|
-| `control.launch.py` | `urdf_path`, `base_path`, `controllers_yaml`, `use_mock_hardware` | from `config/control.launch.yaml` | `use_mock_hardware:=true` selects `EmulatorSystem` (emulator backend): the position follows the command, clamped to the URDF limits. |
+| `control.launch.py` | `urdf_path`, `base_path`, `controllers_yaml`, `use_mock_hardware` | from `config/control.launch.yaml` | `use_mock_hardware:=true` selects `MockSystem` (mock backend): the position follows the command, clamped to the URDF limits. |
 | `rviz_standalone.launch.py` | `rviz_config`, `use_sim_time` | `config/inmoov_rviz.rviz`, `false` | Use when `/robot_description` + `/joint_states` already exist. |
 | `joint_preview.launch.py` | `jsp_gui` | `true` | `false` hides sliders so an external publisher can drive `/joint_states`. |
 
@@ -101,7 +101,7 @@ ros2 run xacro xacro description/urdf/inmoov.urdf.xacro \
 | Argument | Default | Purpose |
 |----------|---------|---------|
 | `base_path` | `.` | Parent of `robot_description/`; the xacro appends `/robot_description/meshes/dae`. |
-| `use_mock_hardware` | `false` | `true` selects `EmulatorSystem` (emulator backend), URDF clamping still runs. |
+| `use_mock_hardware` | `false` | `true` selects `MockSystem` (mock backend), URDF clamping still runs. |
 
 `model_scale` is **not** a launch arg: it is a single xacro property in [`description/robot_description/urdf/properties.xacro`](description/robot_description/urdf/properties.xacro) (current value `0.1196`, targets a measured crown height of 1.80 m). The flat URDF is **not** committed; regenerate on demand when needed.
 

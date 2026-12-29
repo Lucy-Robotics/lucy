@@ -1,6 +1,6 @@
 # Lucy on an Android phone
 
-Run Lucy on a phone, inside an Ubuntu container in Termux: on the emulator, or driving a real SO-101 plugged into the phone's USB port. Tested on a Pixel 7.
+Run Lucy on a phone, inside an Ubuntu container in Termux: on the mock backend, or driving a real SO-101 plugged into the phone's USB port. Tested on a Pixel 7.
 
 Android support is experimental and not a priority for now. Where it is heading: [ANDROID_ROADMAP.md](ANDROID_ROADMAP.md).
 
@@ -27,7 +27,7 @@ curl -fsSL lucy-robotics.com/android | sh
 lucy
 ```
 
-Start **Core**, **Emulator** and **Control Panel**, then open http://localhost:4004 in the phone's browser.
+Start **Core**, **Mock** and **Control Panel**, then open http://localhost:4004 in the phone's browser.
 
 `lucy` keeps the phone awake while Lucy runs, and lets it sleep again once you exit the workspace.
 

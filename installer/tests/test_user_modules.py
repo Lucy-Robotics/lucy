@@ -229,10 +229,10 @@ if [ "$1" = start ] && [ -e "{Lucyctl.refuses}" ]; then exit 1; fi
     return Lucyctl()
 
 
-RESTART = ["stop lucy.emulator@my_arm --wait", "start lucy.emulator@my_arm"]
+RESTART = ["stop lucy.mock@my_arm --wait", "start lucy.mock@my_arm"]
 
 
-@pytest.mark.parametrize("backend, commands", [("emulator", RESTART), ("hardware", [])])
+@pytest.mark.parametrize("backend, commands", [("mock", RESTART), ("hardware", [])])
 def test_a_saved_file_never_restarts_a_real_robot(lucy, lucyctl, backend, commands):
     lucy.run(f"lucy.{backend}@my_arm")
     address = lucy.lucy / ".lucy" / "run" / "lucyd.addr"
@@ -246,7 +246,7 @@ def test_a_saved_file_never_restarts_a_real_robot(lucy, lucyctl, backend, comman
 
 def test_a_robot_starts_again_only_once_its_programs_stopped(lucy, lucyctl):
     """lucyd would keep the old manifest of a program that is still stopping."""
-    lucy.run("lucy.emulator@my_arm")
+    lucy.run("lucy.mock@my_arm")
     lucyctl.stopping.touch()
     lucy.running_lucy.restart_simulated_robot()
     assert lucyctl.commands() == RESTART
@@ -254,10 +254,10 @@ def test_a_robot_starts_again_only_once_its_programs_stopped(lucy, lucyctl):
 
 @pytest.mark.parametrize("refused, state, other, restarted", [
     (False, "failed", [], True), (True, "inactive", [], True),
-    (False, "inactive", [], False), (False, "failed", ["lucy.emulator@other"], False)],
+    (False, "inactive", [], False), (False, "failed", ["lucy.mock@other"], False)],
     ids=["failed", "refused", "stopped by the user", "another robot picked"])
 def test_the_save_that_fixes_a_robot_starts_it_again(lucy, lucyctl, refused, state, other, restarted):
-    lucy.run("lucy.emulator@my_arm")
+    lucy.run("lucy.mock@my_arm")
     if refused:
         lucyctl.refuses.touch()
     lucy.running_lucy.restart_simulated_robot()

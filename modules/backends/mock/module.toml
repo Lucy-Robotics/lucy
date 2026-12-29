@@ -4,13 +4,13 @@ requires = ["core"]
 
 [units."urdf@"]
 type = "oneshot"
-description = "Write the emulator URDF and controllers.yaml"
-exec = ["python", "-m", "lucy_config_generator.backend_stack", "%w/modules/robots/%1", "%t/%i", "--backend", "emulator"]
-before = ["core.rsp@%i", "emulator.control@%i"]
+description = "Write the mock URDF and controllers.yaml"
+exec = ["python", "-m", "lucy_config_generator.backend_stack", "%w/modules/robots/%1", "%t/%i", "--backend", "mock"]
+before = ["core.rsp@%i", "mock.control@%i"]
 
 [units."control@"]
 type = "service"
-description = "ros2_control_node on the emulator hardware interface"
+description = "ros2_control_node on the mock hardware interface"
 exec = ["ros2", "run", "controller_manager", "ros2_control_node", "--ros-args",
         "--params-file", "%t/%i/controllers.yaml", "-r", "~/robot_description:=/robot_description"]
 requires = ["core.zenohd@%i"]
@@ -22,13 +22,13 @@ restart_sec = 2
 type = "oneshot"
 description = "Load and activate the controllers of controllers.yaml"
 exec = ["python", "-m", "lucy_config_generator.spawn_controllers", "%t/%i/controllers.yaml"]
-requires = ["emulator.control@%i"]
-after = ["core.zenohd@%i", "emulator.control@%i"]
+requires = ["mock.control@%i"]
+after = ["core.zenohd@%i", "mock.control@%i"]
 
 [units."robot@"]
 type = "target"
 description = "Robot driven by its controllers, joints echo the command"
-requires = ["core.zenohd@%i", "emulator.stack@%i"]
+requires = ["core.zenohd@%i", "mock.stack@%i"]
 wants = ["core.api@%i", "core.config@%i"]
 
 [[units."robot@".args]]
@@ -40,8 +40,8 @@ module_type = "robot"
 # so the infra (zenohd, lucy_api, config) stays up.
 [units."stack@"]
 type = "target"
-description = "Robot stack of an emulator instance: URDF, robot_state_publisher, ros2_control, controllers"
-requires = ["emulator.urdf@%i", "core.rsp@%i", "emulator.control@%i", "emulator.controllers@%i"]
+description = "Robot stack of a mock instance: URDF, robot_state_publisher, ros2_control, controllers"
+requires = ["mock.urdf@%i", "core.rsp@%i", "mock.control@%i", "mock.controllers@%i"]
 slots = ["backend"]
 
 [[units."stack@".args]]

@@ -57,7 +57,7 @@ Your modules are not part of Lucy: Git shows them as new files and `lucy update`
 
 - Move joints with `publishPose` or `moveJointFraction`. They do nothing while **Control Robot** is off.
 - Never publish joint commands from your own node. Send the pose to the panel, as `teleop_leader` does.
-- Try it on the emulator before a real robot.
+- Try it on the mock backend before a real robot.
 
 ## Before you open a pull request
 

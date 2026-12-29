@@ -1,6 +1,6 @@
-<library path="lucy_emulator_control">
-  <class name="lucy_emulator_control/EmulatorSystem"
-         type="lucy_emulator_control::EmulatorSystem"
+<library path="lucy_mock_control">
+  <class name="lucy_mock_control/MockSystem"
+         type="lucy_mock_control::MockSystem"
          base_class_type="hardware_interface::SystemInterface">
     <description>Joints report the position they are commanded, within their URDF limits.</description>
   </class>

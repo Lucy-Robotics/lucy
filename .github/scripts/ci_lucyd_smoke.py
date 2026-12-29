@@ -21,7 +21,7 @@ BRINGUP_TIMEOUT_S = float(os.environ.get("LUCY_CI_BRINGUP_TIMEOUT", "300"))
 SHUTDOWN_TIMEOUT_S = 90.0
 EXIT_TIMEOUT_S = 15.0
 EXPECTED_UNITS = (
-    "lucy.emulator@{0}", "emulator.control@{0}", "emulator.controllers@{0}", "core.rsp@{0}",
+    "lucy.mock@{0}", "mock.control@{0}", "mock.controllers@{0}", "core.rsp@{0}",
     "core.zenohd@{0}", "core.api@{0}", "core.config@{0}", "control_panel.dev",
 )
 Process = tuple[int, int, str]
@@ -159,7 +159,7 @@ def main() -> int:
     process = start_lucyd()
     try:
         client = connect(process)
-        client.start(f"lucy.emulator@{robot}", [robot])
+        client.start(f"lucy.mock@{robot}", [robot])
         wait_for_units(client, robot)
         check_ros_graph(robot)
         wait_for_units(client, robot)

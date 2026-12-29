@@ -63,7 +63,7 @@ A unit is named `<module>.<name>`, for example `core.rsp@`.
 | `unit`, `on_active_sec`, `on_unit_active_sec`, `on_unit_inactive_sec` | Timers only, see below |
 
 A tag declared `exclusive` at the top of a `module.toml` allows at most one running unit with
-that tag per instance: lucyd refuses to start `lucy.hardware@arm` while `lucy.emulator@arm` is
+that tag per instance: lucyd refuses to start `lucy.hardware@arm` while `lucy.mock@arm` is
 not inactive (a robot runs on one backend at a time). Any module may declare it.
 
 ```toml
@@ -231,7 +231,7 @@ The same messages travel over two transports, with the same session logic
 | `list` | Modules with their units, state and job |
 | `get {unit}` | Definition, pid, exit code, dependencies and dependents, log tail |
 | `tree {unit}` | Recursive dependency tree |
-| `start {unit, args}` | `started {unit}` once the job is queued: the unit it runs, whose instance lucyd names when `unit` is a bare template (`lucy.emulator@`) or holds the arguments (`lucy.emulator@<arg>:<arg>`, then without `args`) |
+| `start {unit, args}` | `started {unit}` once the job is queued: the unit it runs, whose instance lucyd names when `unit` is a bare template (`lucy.mock@`) or holds the arguments (`lucy.mock@<arg>:<arg>`, then without `args`) |
 | `stop`, `restart {unit}` | Done once the job is queued, not once it has finished (nor does `start` wait): clients poll `list` until the unit is `active` with no job. `restart` of a target relaunches its running dependents and the members nothing outside needs: running members are restarted, oneshots are replayed (so generated config is rebuilt), and failed members, including those a failed dependency took down, are started again. A member left `inactive` (stopped, or exited cleanly) stays down, unless it is a oneshot. A stopped instance must be started again with its arguments |
 | `reload` | Reread the manifests, the installed modules and the Pixi environment, which the units started from then on get. Running units keep their process, except those of a removed module or robot, which stop, and those whose `restart_on` matches, which restart. Units that newly join a running target start. Those of a module of the user wait for the next start of an instance with `relaunch = false`: a program just written could move the robot. A module of the user that lucyd cannot read is left out, with a warning: its units stop, except those of a robot. `lucy add` and `lucy remove` send it |
 | `subscribe` | Done; then `state`, `reloaded` and `shutting_down` events on the same connection |
@@ -286,8 +286,8 @@ rename the file, it refuses to start. When it cannot write it, it logs the first
 ### Public website
 
 `LUCYD_PUBLIC_LISTEN=127.0.0.1:7422` (or `lucyd run --public-listen`) opens a second WebSocket, off by
-default, whose visitors can list the robots and switch the emulated one (`start` and `stop` of
-`lucy.emulator@`). Everything else is refused: the real robot, Gazebo, `lucy.change@`, `reload`. The rights
+default, whose visitors can list the robots and switch the mock one (`start` and `stop` of
+`lucy.mock@`). Everything else is refused: the real robot, Gazebo, `lucy.change@`, `reload`. The rights
 come from the port, not from a header a visitor could forge, so any `Origin` is accepted there.
 
 Route `/lucyd` of the site to that port, never to the panel or to 7421. With Caddy:
@@ -314,7 +314,7 @@ client, store); the client reconnects with a growing delay while the daemon is u
 |------|---------|
 | `pixi run lucyd` | Daemon in the foreground; Ctrl-C stops every unit |
 | `pixi run lucy-tui` | Terminal interface |
-| `pixi run lucyctl -- start emulator.robot@so_arm101_urdf --wait` | Command line |
+| `pixi run lucyctl -- start mock.robot@so_arm101_urdf --wait` | Command line |
 | `eval "$(pixi run lucyctl -- env)"` | In any shell: the ROS tools see the running robot (`env so1` when several run) |
 | `pixi run lucyd-test` | fmt, clippy and the Rust tests |
 
@@ -330,9 +330,9 @@ robot by themselves when they start; open them again after switching robots. Wit
 ## Limits of the POC
 
 - A lucyd killed with `SIGKILL` leaves its units running.
-- Only `core` (`rsp@`, `api@`, `config@`, `zenohd@`), the `emulator`, `hardware`, `gazebo` and `mujoco` backends and the robot modules declare units. `emulator.robot@` starts
-  the infra (`core.zenohd@`, `core.api@`, `core.config@`) and `emulator.stack@`: `emulator.urdf@` (URDF and `controllers.yaml` in `%t/%i`), `core.rsp@`, `emulator.control@` (`ros2_control_node` on
-  `lucy_emulator_control/EmulatorSystem`, whose joints echo the clamped command) and `emulator.controllers@`.
+- Only `core` (`rsp@`, `api@`, `config@`, `zenohd@`), the `mock`, `hardware`, `gazebo` and `mujoco` backends and the robot modules declare units. `mock.robot@` starts
+  the infra (`core.zenohd@`, `core.api@`, `core.config@`) and `mock.stack@`: `mock.urdf@` (URDF and `controllers.yaml` in `%t/%i`), `core.rsp@`, `mock.control@` (`ros2_control_node` on
+  `lucy_mock_control/MockSystem`, whose joints echo the clamped command) and `mock.controllers@`.
   Each backend splits its `robot@` this way: a config pipeline reload restarts `<backend>.stack@` only, so the infra, and the
   action server running the reload, stay up.
 - `gazebo.robot@<robot>:<world>` has the same shape. Its `gazebo.stack@` holds `gazebo.urdf@` (simulated URDF, `controllers.yaml`,
@@ -343,14 +343,14 @@ robot by themselves when they start; open them again after switching robots. Wit
   `gazebo.window@` (`gz sim -g`), also in the stack, shows the window, unless `.lucy/headless` exists (Headless in `lucy-tui`) or there is no screen.
 - `mujoco.robot@` runs the control chain of the hardware backend, with `mujoco.sim@` in place of the firmware bridges and no calibration.
   `mujoco.sim@` opens a window, unless `.lucy/headless` exists or there is no screen.
-- `hardware.robot@<instance> <robot>` has the same shape as the emulator, its `hardware.stack@` holding `hardware.urdf@`, `core.rsp@`, `hardware.control@` (`ros2_control_node`, `LUCY_SHM_DIR` set) `hardware.controllers@` and `hardware.torque@` (`scripts/torque_gate.py`: Control Robot ON/OFF from `/lucy/active_client` writes 1.0/0.0 on the `torque_enable` controllers when a `/lucy/active_client` message (republished at 1 Hz) turns it ON or OFF and each time a controller starts listening; off by default. A lock already held when the gate starts, as after a stack restart, needs a fresh OFF then ON, with one warning. A respawn of the gate alone (on-failure, or `lucyctl restart hardware.torque@<instance>`) while control is held therefore writes 0.0: the arm goes limp until OFF then ON, which fails safe. `hardware.torque@` is ordered only after `core.config@`, which it does not require: a stack started on its own has no lock and stays OFF), no `lucy_bringup` or supervisor. `hardware.calibrated@` (`lucy_config_generator.require_calibrated`) fails while an enabled actuator has no physical limits, and `hardware.control@` requires it: while waiting for calibration `ros2_control` stays off, and `hardware.stack@` stays up because control and controllers are `wants`, while the bridge (in `<robot>.robot@`) and `hardware.calibration@` (in `hardware.robot@`) stay outside the stack. Applying a calibration restarts `hardware.stack@`: the oneshot is replayed and now passes, and `hardware.control@` and `hardware.controllers@`, failed until then, are started again. The firmware bridges are units of the robot module, one per board
+- `hardware.robot@<instance> <robot>` has the same shape as the mock backend, its `hardware.stack@` holding `hardware.urdf@`, `core.rsp@`, `hardware.control@` (`ros2_control_node`, `LUCY_SHM_DIR` set) `hardware.controllers@` and `hardware.torque@` (`scripts/torque_gate.py`: Control Robot ON/OFF from `/lucy/active_client` writes 1.0/0.0 on the `torque_enable` controllers when a `/lucy/active_client` message (republished at 1 Hz) turns it ON or OFF and each time a controller starts listening; off by default. A lock already held when the gate starts, as after a stack restart, needs a fresh OFF then ON, with one warning. A respawn of the gate alone (on-failure, or `lucyctl restart hardware.torque@<instance>`) while control is held therefore writes 0.0: the arm goes limp until OFF then ON, which fails safe. `hardware.torque@` is ordered only after `core.config@`, which it does not require: a stack started on its own has no lock and stays OFF), no `lucy_bringup` or supervisor. `hardware.calibrated@` (`lucy_config_generator.require_calibrated`) fails while an enabled actuator has no physical limits, and `hardware.control@` requires it: while waiting for calibration `ros2_control` stays off, and `hardware.stack@` stays up because control and controllers are `wants`, while the bridge (in `<robot>.robot@`) and `hardware.calibration@` (in `hardware.robot@`) stay outside the stack. Applying a calibration restarts `hardware.stack@`: the oneshot is replayed and now passes, and `hardware.control@` and `hardware.controllers@`, failed until then, are started again. The firmware bridges are units of the robot module, one per board
   (`so_arm101_urdf.bridge_linux_so_arm@`, `inmoov_urdf.bridge_rp2040_*@`, `inmoov_i2_urdf.bridge_rp2040_*@`), which `bridge_exec.py` resolves (serial from the
   active hardware config) and execs, unless an actuator model has no installed driver. Start a robot through its own target, always with the robot argument:
   `lucyctl start so_arm101_urdf.robot@so1 --arg so_arm101_urdf`.
 - The SHM segment of each ros2_control node is the file `%t/%i/shm/<node>.shm` (`LUCY_SHM_DIR`), not a `/dev/shm` object:
   nodes of one instance never share a segment, and `.lucy/run` is on disk, not tmpfs. Without `LUCY_SHM_DIR` (launcher,
   `lucy_bringup`) the POSIX name `/<node>.domain<ROS_DOMAIN_ID>` is unchanged.
-- A restart of `emulator.control@` does not run `emulator.controllers@` again: restart `emulator.stack@` instead.
-- Windows runs the `emulator` and `hardware` backends, not `gazebo`. CI only covers the emulator: `.github/scripts/ci_lucyd_smoke.py` starts
-  `lucy.emulator@so_arm101_urdf` in the full E2E and checks that `shutdown` leaves no process.
+- A restart of `mock.control@` does not run `mock.controllers@` again: restart `mock.stack@` instead.
+- Windows runs the `mock` and `hardware` backends, not `gazebo`. CI only covers the mock backend: `.github/scripts/ci_lucyd_smoke.py` starts
+  `lucy.mock@so_arm101_urdf` in the full E2E and checks that `shutdown` leaves no process.
   After a crash, the instances are relaunched only within the same Windows logon session.

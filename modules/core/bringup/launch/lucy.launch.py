@@ -22,7 +22,7 @@ Invalid argument combinations raise a ``RuntimeError`` naming the fix before any
 
 Arguments:
 ---------
-- ``backend`` (default ``emulator``): ``emulator`` runs ros2_control on mock hardware (no
+- ``backend`` (default ``mock``): ``mock`` runs ros2_control on mock hardware (no
   robot, no simulator). ``gazebo`` and ``hardware`` are refused with the lucyd command
   that replaces them: both run as lucyd units.
 - ``module_nodes`` (default ``true``): nodes of the installed modules.
@@ -260,7 +260,7 @@ def _apply_launch_settings(context):
     bridge = settings["bridge"] or "none"
     return [
         SetLaunchConfiguration(
-            "use_mock_hardware", "true" if backend == "emulator" else "false"
+            "use_mock_hardware", "true" if backend == "mock" else "false"
         ),
         SetEnvironmentVariable("ROS_DOMAIN_ID", settings["domain_id"]),
         SetEnvironmentVariable("LUCY_BRIDGE", settings["bridge"]),
@@ -301,10 +301,10 @@ def generate_launch_description():
     """Generate launch description for Lucy robot system."""
     backend_arg = DeclareLaunchArgument(
         "backend",
-        default_value="emulator",
+        default_value="mock",
         choices=list(BACKENDS),
         description=(
-            "emulator: mock hardware (no robot, no simulator); "
+            "mock: mock hardware (no robot, no simulator); "
             "gazebo and hardware are refused: they run as lucyd units"
         ),
     )

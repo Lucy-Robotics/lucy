@@ -94,7 +94,7 @@ libudev = "*"
 platforms = ["linux"]
 ```
 
-A PR runs the minimal E2E on the emulator with the modules it can break: those it changes, those that require them, and all of them when it changes a file outside the modules (`.github/scripts/ci_e2e_plan.py`). It runs on Linux, plus Windows or macOS when the PR changes files of that platform. The `[e2e]` of a module runs on the PRs that change that module. A robot's also runs on the PRs that change `lucy` or an addon it requires: the robocar's starts Lucy with `launch_lucy.sh` and drives the emulated car with a gamepad from the control panel. The nightly runs everything on every platform, and each push to dev does the same without macOS.
+A PR runs the minimal E2E on the mock backend with the modules it can break: those it changes, those that require them, and all of them when it changes a file outside the modules (`.github/scripts/ci_e2e_plan.py`). It runs on Linux, plus Windows or macOS when the PR changes files of that platform. The `[e2e]` of a module runs on the PRs that change that module. A robot's also runs on the PRs that change `lucy` or an addon it requires: the robocar's starts Lucy with `launch_lucy.sh` and drives the mock car with a gamepad from the control panel. The nightly runs everything on every platform, and each push to dev does the same without macOS.
 
 You pick backends, robots and addons; firmwares and drivers follow the robots that need them on the hardware backend, so `lucy remove hardware` drops them too. `installer/default_modules.json` lists what the portal ticks by default. `python installer/gen_modules.py` turns them into the Pixi features and environments of `pixi.toml` and into [installer/modules.json](../installer/modules.json); a workspace test fails when either is stale. `--modules` saves the choice in `.lucy/config.json` and what it resolves to in `.lucy/installed.json` (both ignored by git), installs the smallest Pixi environment that holds it (`minimal`: core only; `default`: plus hardware and video_stream; `full`: everything, as for installs made without a choice), and builds only the chosen modules: colcon skips the other packages, and the panel bundle leaves out unselected addons (`LUCY_PANEL_MODULES=a,b yarn build` does the same by hand). Later runs keep the choice; a clone without one has every module. The `lucy` command (`installer/lucy_cli.py`, put in `~/.local/bin` by `install.py`) changes it with `lucy add <module>` and `lucy remove <module>`, which print what they install and remove, then [reload](architecture/lucyd.md) a running lucyd. The modules a user wrote or added by their Git address ([user_modules.py](../installer/user_modules.py), [module_commands.py](../installer/module_commands.py)) are not in the catalog: `.lucy/installed.json` holds them under `user`, so no tracked file changes, and they are always installed. `.lucy/config.json` can also be edited by hand: `{"modules": ["so_arm101_urdf", "teleop_hand"]}`, then `lucy install`.
 
@@ -153,7 +153,7 @@ Recipe, build script and install manifest: [installer/prebuilt/](../installer/pr
 | *(none)* | `--panel`, the simulated SO-ARM101 when no robot runs, then `lucy-tui`, which starts the last simulated robot instead: what `lucy` opens ([lucy_start.py](../installer/lucy_start.py)). Without a terminal, gives it back once started |
 | `--panel` | lucyd (started in the background if not running, on free ports, log in `.lucy/lucyd.log`) + the control panel (`control_panel.session`, a target that keeps `control_panel.dev` up while robots stop), then prints its URL and exits. Start a robot from the panel's robot and backend menus |
 | `--tui` | lucyd + `lucy-tui` in the terminal, without starting the control panel |
-| `--legacy` | tmux + the Python Control Center (being replaced by `lucy-tui`); `LUCY_LAUNCHER=legacy` makes it the default. Emulator only: Gazebo and the hardware run under lucyd |
+| `--legacy` | tmux + the Python Control Center (being replaced by `lucy-tui`); `LUCY_LAUNCHER=legacy` makes it the default. Mock only: Gazebo and the hardware run under lucyd |
 | `--headless <cmd>` | One-shot command (default: `ros2 doctor --report`) |
 | `--shell` | Interactive dev shell (`pixi run shell`) |
 
@@ -161,7 +161,7 @@ Recipe, build script and install manifest: [installer/prebuilt/](../installer/pr
 
 The panel starts robots from the toolbar over the 3D view, through lucyd. With no robot running, pick the backend in its menu, then the robot, which starts it; hardware is preselected only when no other backend is installed. While a robot runs, picking another robot or backend stops it first, then starts the new one. **Manage robots…**, **Manage backends…** and **Manage addons** add and remove modules with their Update button, or give the `lucy add|remove` command to run in a terminal where lucyd does not answer, as on a phone. Nobody may control the robot meanwhile: a new addon restarts the panel. The Stop Lucy button stops the robots, then the panel; `./lucy` starts them again. lucyd keeps running, also when the browser closes: `lucy stop` stops everything.
 
-`lucy-tui` has two tabs (Tab switches): **Launch** has the sections, names and keys of the old launcher: Backend, Robot, Control Interfaces and Tools. Space or Enter applies at once: it starts the [lucy targets](../modules/lucy/README.md) of the row, or stops them when it is ticked. One robot runs on one backend: picking another stops the first, then starts the new one, and the tools follow. A robot picked with nothing running starts on the last simulated backend (the emulator by default); the real robot starts from the Hardware row, which needs a robot picked before when several are installed, or by picking another robot while Hardware runs. Left and Right fold a section, `R` reloads. The control panel opens in the browser once it answers, except when it was already up, and `o` opens it again. The last robot that ran starts again on its backend when `lucy-tui` opens and none runs (kept in `.lucy/tui.json`), except on Hardware: the real robot never starts by itself. **Headless**, under Gazebo, runs the simulation without its window (kept in `.lucy/headless`). **Units** shows the tree of modules and their units, with each unit's type in a column on the right (Enter folds a module, `d` shows the dependencies). Templates are not listed: `p` picks the robot (shown in the title), and each template shows as its unit for that robot, under its short name (`rsp` for `rsp@inmoov_urdf`), with the state of that unit. `q` (also `x` on Launch) asks, then stops every unit and lucyd; `D` (also `d` on Launch) or Ctrl-C detaches: it leaves the TUI with lucyd and the robots running. `lucy-tui` needs a running lucyd: without one it prints an error and exits, and it closes when lucyd stops.
+`lucy-tui` has two tabs (Tab switches): **Launch** has the sections, names and keys of the old launcher: Backend, Robot, Control Interfaces and Tools. Space or Enter applies at once: it starts the [lucy targets](../modules/lucy/README.md) of the row, or stops them when it is ticked. One robot runs on one backend: picking another stops the first, then starts the new one, and the tools follow. A robot picked with nothing running starts on the last simulated backend (the mock by default); the real robot starts from the Hardware row, which needs a robot picked before when several are installed, or by picking another robot while Hardware runs. Left and Right fold a section, `R` reloads. The control panel opens in the browser once it answers, except when it was already up, and `o` opens it again. The last robot that ran starts again on its backend when `lucy-tui` opens and none runs (kept in `.lucy/tui.json`), except on Hardware: the real robot never starts by itself. **Headless**, under Gazebo, runs the simulation without its window (kept in `.lucy/headless`). **Units** shows the tree of modules and their units, with each unit's type in a column on the right (Enter folds a module, `d` shows the dependencies). Templates are not listed: `p` picks the robot (shown in the title), and each template shows as its unit for that robot, under its short name (`rsp` for `rsp@inmoov_urdf`), with the state of that unit. `q` (also `x` on Launch) asks, then stops every unit and lucyd; `D` (also `d` on Launch) or Ctrl-C detaches: it leaves the TUI with lucyd and the robots running. `lucy-tui` needs a running lucyd: without one it prints an error and exits, and it closes when lucyd stops.
 
 The legacy launcher wraps each pane in `pixi run`, forwards display and GL settings from `.env`, and sources `nix_gl_env.sh` for `ros2 launch`. Entries and options: [launcher_packages.md](launcher_packages.md).
 
@@ -171,7 +171,7 @@ Run in **separate terminals**. ROS tasks go through [launcher/scripts/pixi_lucy_
 
 | Task | What it starts |
 |------|----------------|
-| `pixi run core` | `lucy_bringup` on the emulator backend (lucy_api, config pipeline) |
+| `pixi run core` | `lucy_bringup` on the mock backend (lucy_api, config pipeline) |
 | `pixi run rviz` | Core + RViz (`ros_gui` module) |
 | `pixi run hardware` | Prints the lucyd command for the hardware backend and exits non-zero (it is not a `lucy_bringup` backend) |
 | `pixi run control-panel` | Control panel (Vite dev server) |
@@ -191,7 +191,7 @@ LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run core
 ```bash
 pixi run lucyd                                                    # terminal 1, Ctrl-C stops every unit
 pixi run lucy-tui                                                 # terminal 2: s start, x stop, r restart, d deps
-pixi run lucyctl -- start emulator.robot@so_arm101_urdf --wait    # or from the command line
+pixi run lucyctl -- start mock.robot@so_arm101_urdf --wait    # or from the command line
 pixi run lucyctl -- start lucy.simulation@so_arm101_urdf:cube     # Gazebo, in modules/backends/gazebo/worlds/cube.sdf
 pixi run lucyctl -- start ros_gui.rviz@so_arm101_urdf             # RViz on that robot
 ```
@@ -238,8 +238,8 @@ Pitfalls:
 
 | Backend | Pixi | `ros2 launch lucy_bringup lucy.launch.py …` |
 |---------|------|------|
-| Emulator (default) | `pixi run core` | *(nothing)* or `backend:=emulator` |
-| Emulator + RViz | `pixi run rviz` | `rviz:=true` |
+| Mock (default) | `pixi run core` | *(nothing)* or `backend:=mock` |
+| Mock + RViz | `pixi run rviz` | `rviz:=true` |
 | Gazebo | `pixi run lucyctl -- start lucy.simulation@<robot_package>` | `backend:=gazebo` is refused |
 | Hardware | `pixi run hardware` (prints the lucyd command, exits non-zero) | `backend:=hardware` is refused |
 | Another robot on the same network | `pixi run core -- domain_id:=3` | `domain_id:=3` |
@@ -251,7 +251,7 @@ Pitfalls:
 
 ### Control panel: SIMULATION ONLY + RELOAD
 
-In **Configuration → ACTIVATE**, enable **SIMULATION ONLY** to run **VALIDATE → ACTIVATE → RELOAD** without BUILD/FLASH. The pipeline writes the emulator's ros2_control files and calls `/lucy_control/restart`. The hardware backend runs the same **RELOAD** after BUILD/FLASH.
+In **Configuration → ACTIVATE**, enable **SIMULATION ONLY** to run **VALIDATE → ACTIVATE → RELOAD** without BUILD/FLASH. The pipeline writes the mock backend's ros2_control files and calls `/lucy_control/restart`. The hardware backend runs the same **RELOAD** after BUILD/FLASH.
 
 **Gazebo:** RELOAD restarts `gazebo.stack@`, simulator included: the world starts over.
 

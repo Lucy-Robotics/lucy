@@ -2,7 +2,7 @@
 
 The robot follows a SO-101 **leader arm** plugged in by USB, as with LeRobot's
 `lerobot-teleoperate --teleop.type=so101_leader`. It works with every backend: hardware,
-Gazebo and the emulator.
+Gazebo and the mock backend.
 
 ## Run
 

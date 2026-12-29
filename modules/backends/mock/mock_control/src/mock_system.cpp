@@ -13,15 +13,15 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-#include "lucy_emulator_control/emulator_system.hpp"
+#include "lucy_mock_control/mock_system.hpp"
 
 #include <algorithm>
 
 #include "hardware_interface/types/hardware_interface_type_values.hpp"
-#include "lucy_emulator_control/position_range.hpp"
+#include "lucy_mock_control/position_range.hpp"
 #include "rclcpp/logging.hpp"
 
-namespace lucy_emulator_control
+namespace lucy_mock_control
 {
 
 namespace
@@ -37,7 +37,7 @@ bool declares(
 
 }  // namespace
 
-hardware_interface::CallbackReturn EmulatorSystem::on_init(
+hardware_interface::CallbackReturn MockSystem::on_init(
   const hardware_interface::HardwareComponentInterfaceParams & params)
 {
   if (SystemInterface::on_init(params) != hardware_interface::CallbackReturn::SUCCESS) {
@@ -68,7 +68,7 @@ hardware_interface::CallbackReturn EmulatorSystem::on_init(
   return hardware_interface::CallbackReturn::SUCCESS;
 }
 
-hardware_interface::CallbackReturn EmulatorSystem::on_configure(const rclcpp_lifecycle::State &)
+hardware_interface::CallbackReturn MockSystem::on_configure(const rclcpp_lifecycle::State &)
 {
   for (const auto & joint : joints_) {
     set_state(joint.position, start_position(get_state(joint.position), joint.range));
@@ -79,7 +79,7 @@ hardware_interface::CallbackReturn EmulatorSystem::on_configure(const rclcpp_lif
   return hardware_interface::CallbackReturn::SUCCESS;
 }
 
-hardware_interface::return_type EmulatorSystem::read(
+hardware_interface::return_type MockSystem::read(
   const rclcpp::Time &, const rclcpp::Duration &)
 {
   for (const auto & joint : joints_) {
@@ -93,13 +93,13 @@ hardware_interface::return_type EmulatorSystem::read(
   return hardware_interface::return_type::OK;
 }
 
-hardware_interface::return_type EmulatorSystem::write(
+hardware_interface::return_type MockSystem::write(
   const rclcpp::Time &, const rclcpp::Duration &)
 {
   return hardware_interface::return_type::OK;
 }
 
-}  // namespace lucy_emulator_control
+}  // namespace lucy_mock_control
 
 #include "pluginlib/class_list_macros.hpp"
-PLUGINLIB_EXPORT_CLASS(lucy_emulator_control::EmulatorSystem, hardware_interface::SystemInterface)
+PLUGINLIB_EXPORT_CLASS(lucy_mock_control::MockSystem, hardware_interface::SystemInterface)

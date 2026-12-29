@@ -125,7 +125,7 @@ fn the_full_policy_allows_every_command() {
 }
 
 #[test]
-fn the_public_policy_only_looks_and_switches_the_emulated_robot() {
+fn the_public_policy_only_looks_and_switches_the_mock_robot() {
     let start = |unit: &str| Command::Start {
         unit: unit.into(),
         args: vec!["so_arm101_urdf".into()],
@@ -136,17 +136,17 @@ fn the_public_policy_only_looks_and_switches_the_emulated_robot() {
         Command::List,
         Command::Subscribe,
         Command::Instances,
-        start("lucy.emulator@"),
-        stop("lucy.emulator@so_arm101_urdf"),
+        start("lucy.mock@"),
+        stop("lucy.mock@so_arm101_urdf"),
     ] {
         assert!(CommandPolicy::Public.allows(&command), "{command:?}");
     }
-    let unit = String::from("lucy.emulator@so_arm101_urdf");
+    let unit = String::from("lucy.mock@so_arm101_urdf");
     for command in [
         start("lucy.change@"),
         start("lucy.hardware@"),
         start("lucy.simulation@"),
-        start("lucy.emulator"),
+        start("lucy.mock"),
         stop("control_panel.dev"),
         Command::Get { unit: unit.clone() },
         Command::Tree { unit: unit.clone() },

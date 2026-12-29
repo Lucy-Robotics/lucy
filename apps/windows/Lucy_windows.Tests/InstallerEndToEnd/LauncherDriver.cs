@@ -26,13 +26,13 @@ internal static class LauncherDriver
         ctx.WaitUntil(() => Status(Catalog.Panel) != LaunchStatus.Stopped, TimeSpan.FromSeconds(30), "the control panel to start by itself");
         var click = lucyd.ToggleAsync(lucyd.Item(Catalog.DefaultRobot)!);
         ctx.WaitUntil(() => click.IsCompleted, TimeSpan.FromMinutes(1), "the robot start to be accepted");
-        ctx.WaitUntil(() => (Status(Catalog.Emulator) == LaunchStatus.Running && Status(Catalog.Panel) == LaunchStatus.Running)
-                            || Status(Catalog.Emulator) == LaunchStatus.Crashed || Status(Catalog.Panel) == LaunchStatus.Crashed,
+        ctx.WaitUntil(() => (Status(Catalog.Mock) == LaunchStatus.Running && Status(Catalog.Panel) == LaunchStatus.Running)
+                            || Status(Catalog.Mock) == LaunchStatus.Crashed || Status(Catalog.Panel) == LaunchStatus.Crashed,
             StackTimeout, "the robot and the control panel to run", throwOnTimeout: false);
         ctx.Shot(win, "5-launcher-running.png");
-        ctx.Note($"launcher: robot={Status(Catalog.Emulator)}, control_panel={Status(Catalog.Panel)} at {launcher.ControlPanelUrl}");
+        ctx.Note($"launcher: robot={Status(Catalog.Mock)}, control_panel={Status(Catalog.Panel)} at {launcher.ControlPanelUrl}");
         foreach (var s in launcher.Sessions) File.WriteAllText(ctx.ShotPath($"session-{s.Id}.log"), s.Log.AllText());
-        Assert.Equal(LaunchStatus.Running, Status(Catalog.Emulator));
+        Assert.Equal(LaunchStatus.Running, Status(Catalog.Mock));
         Assert.Equal(LaunchStatus.Running, Status(Catalog.Panel));
     }
 

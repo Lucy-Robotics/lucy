@@ -17,11 +17,11 @@
 
 #include <gtest/gtest.h>
 
-#include "lucy_emulator_control/position_echo.hpp"
+#include "lucy_mock_control/position_echo.hpp"
 
-using lucy_emulator_control::echo_position;
-using lucy_emulator_control::PositionRange;
-using lucy_emulator_control::start_position;
+using lucy_mock_control::echo_position;
+using lucy_mock_control::PositionRange;
+using lucy_mock_control::start_position;
 
 namespace
 {

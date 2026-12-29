@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(lucy_emulator_control)
+project(lucy_mock_control)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -14,30 +14,30 @@ find_package(pluginlib REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_lifecycle REQUIRED)
 
-add_library(lucy_emulator_control SHARED
-  src/emulator_system.cpp
+add_library(lucy_mock_control SHARED
+  src/mock_system.cpp
   src/position_range.cpp
 )
-set_target_properties(lucy_emulator_control PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
-target_include_directories(lucy_emulator_control PUBLIC
+set_target_properties(lucy_mock_control PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
+target_include_directories(lucy_mock_control PUBLIC
   $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
-  $<INSTALL_INTERFACE:include/lucy_emulator_control>
+  $<INSTALL_INTERFACE:include/lucy_mock_control>
 )
-target_link_libraries(lucy_emulator_control PUBLIC
+target_link_libraries(lucy_mock_control PUBLIC
   hardware_interface::hardware_interface
   pluginlib::pluginlib
   rclcpp::rclcpp
   rclcpp_lifecycle::rclcpp_lifecycle
 )
 if(APPLE)
-  target_link_options(lucy_emulator_control PRIVATE "LINKER:-dead_strip_dylibs")
+  target_link_options(lucy_mock_control PRIVATE "LINKER:-dead_strip_dylibs")
 endif()
 
-pluginlib_export_plugin_description_file(hardware_interface lucy_emulator_control.xml)
+pluginlib_export_plugin_description_file(hardware_interface lucy_mock_control.xml)
 
-install(DIRECTORY include/ DESTINATION include/lucy_emulator_control)
-install(TARGETS lucy_emulator_control
-  EXPORT export_lucy_emulator_control
+install(DIRECTORY include/ DESTINATION include/lucy_mock_control)
+install(TARGETS lucy_mock_control
+  EXPORT export_lucy_mock_control
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib
   RUNTIME DESTINATION bin
@@ -57,10 +57,10 @@ if(BUILD_TESTING)
     target_include_directories(test_position_echo PRIVATE ${PROJECT_SOURCE_DIR}/include)
 
     ament_add_gtest(test_position_range test/test_position_range.cpp)
-    target_link_libraries(test_position_range lucy_emulator_control)
+    target_link_libraries(test_position_range lucy_mock_control)
 
-    ament_add_gtest(test_emulator_system test/test_emulator_system.cpp)
-    target_link_libraries(test_emulator_system lucy_emulator_control)
+    ament_add_gtest(test_mock_system test/test_mock_system.cpp)
+    target_link_libraries(test_mock_system lucy_mock_control)
   endif()
 endif()
 

@@ -1,4 +1,4 @@
-robocar_emulator:
+robocar_mock:
   ros__parameters:
     wheelbase: 0.325
     wheel_radius: 0.0462

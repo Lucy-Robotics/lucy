@@ -18,8 +18,8 @@ def _inputs() -> StackInputs:
     )
 
 
-def test_emulator_backend_selects_mock_hardware(tmp_path):
-    args = xacro_arguments(tmp_path, "emulator", _inputs())
+def test_mock_backend_selects_mock_hardware(tmp_path):
+    args = xacro_arguments(tmp_path, "mock", _inputs())
     assert "use_mock_hardware:=true" in args
 
 
@@ -34,7 +34,7 @@ def test_a_simulator_gets_the_meshes_it_can_read(tmp_path):
 
 
 def test_arguments_carry_the_generated_controller_and_xacro_inputs(tmp_path):
-    args = xacro_arguments(tmp_path, "emulator", _inputs())
+    args = xacro_arguments(tmp_path, "mock", _inputs())
     assert "controller_config:=/gen/controllers.yaml" in args
     assert "ros2_control_file:=/gen/ros2_control.xacro" in args
     assert args[-2:] == [

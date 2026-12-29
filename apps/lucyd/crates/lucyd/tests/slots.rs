@@ -13,14 +13,14 @@ exclusive = true
 type = "service"
 exec = {worker}
 
-[units."emulator_stack@"]
+[units."mock_stack@"]
 type = "target"
 slots = ["backend"]
 requires = ["demo.worker@%i"]
 
-[units."emulator_robot@"]
+[units."mock_robot@"]
 type = "target"
-requires = ["demo.emulator_stack@%i"]
+requires = ["demo.mock_stack@%i"]
 
 [units."hardware_stack@"]
 type = "target"
@@ -35,10 +35,10 @@ requires = ["demo.hardware_stack@%i"]
 type = "target"
 requires = ["demo.hardware_robot@%i"]
 
-[units."wrap_emulator@"]
+[units."wrap_mock@"]
 type = "target"
 tags = ["robot"]
-requires = ["demo.emulator_robot@%i"]
+requires = ["demo.mock_robot@%i"]
 
 [units."wrap_hardware@"]
 type = "target"
@@ -49,11 +49,11 @@ requires = ["demo.hardware_robot@%i"]
     )
 }
 
-async fn running_emulator(workspace: &Workspace) -> Daemon {
+async fn running_mock(workspace: &Workspace) -> Daemon {
     let mut daemon = Daemon::start(workspace).await;
-    daemon.send(start("demo.wrap_emulator@arm")).await.unwrap();
+    daemon.send(start("demo.wrap_mock@arm")).await.unwrap();
     daemon
-        .wait_for("demo.wrap_emulator@arm", ActiveState::Active)
+        .wait_for("demo.wrap_mock@arm", ActiveState::Active)
         .await;
     daemon
 }
@@ -61,12 +61,12 @@ async fn running_emulator(workspace: &Workspace) -> Daemon {
 #[tokio::test]
 async fn a_held_slot_refuses_another_backend_started_directly() {
     let workspace = Workspace::with_module(&backends_toml());
-    let daemon = running_emulator(&workspace).await;
+    let daemon = running_mock(&workspace).await;
 
     for unit in ["demo.arm_robot@arm", "demo.hardware_robot@arm"] {
         let error = daemon.send(start(unit)).await.unwrap_err();
         assert!(
-            error.contains("demo.emulator_stack@arm runs in instance `arm`")
+            error.contains("demo.mock_stack@arm runs in instance `arm`")
                 && error.contains("slot `backend` is exclusive"),
             "{error}"
         );
@@ -78,13 +78,13 @@ async fn a_held_slot_refuses_another_backend_started_directly() {
 #[tokio::test]
 async fn a_tag_conflict_is_reported_before_a_slot_conflict() {
     let workspace = Workspace::with_module(&backends_toml());
-    let daemon = running_emulator(&workspace).await;
+    let daemon = running_mock(&workspace).await;
     let error = daemon
         .send(start("demo.wrap_hardware@arm"))
         .await
         .unwrap_err();
     assert!(
-        error.contains("demo.wrap_emulator@arm runs in instance `arm`")
+        error.contains("demo.wrap_mock@arm runs in instance `arm`")
             && error.contains("tag `robot` is exclusive"),
         "{error}"
     );
@@ -94,24 +94,24 @@ async fn a_tag_conflict_is_reported_before_a_slot_conflict() {
 #[tokio::test]
 async fn starting_a_part_of_the_running_backend_is_allowed() {
     let workspace = Workspace::with_module(&backends_toml());
-    let daemon = running_emulator(&workspace).await;
-    daemon.send(start("demo.emulator_robot@arm")).await.unwrap();
-    daemon.send(start("demo.emulator_stack@arm")).await.unwrap();
+    let daemon = running_mock(&workspace).await;
+    daemon.send(start("demo.mock_robot@arm")).await.unwrap();
+    daemon.send(start("demo.mock_stack@arm")).await.unwrap();
     daemon.shutdown().await;
 }
 
 #[tokio::test]
 async fn stopping_the_backend_frees_its_slot() {
     let workspace = Workspace::with_module(&backends_toml());
-    let mut daemon = running_emulator(&workspace).await;
+    let mut daemon = running_mock(&workspace).await;
     daemon
         .send(Command::Stop {
-            unit: "demo.wrap_emulator@arm".into(),
+            unit: "demo.wrap_mock@arm".into(),
         })
         .await
         .unwrap();
     daemon
-        .wait_for("demo.emulator_stack@arm", ActiveState::Inactive)
+        .wait_for("demo.mock_stack@arm", ActiveState::Inactive)
         .await;
     daemon.send(start("demo.arm_robot@arm")).await.unwrap();
     daemon.shutdown().await;

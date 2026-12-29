@@ -39,9 +39,9 @@ WHEELS = (
 RATE_HZ = 30.0
 
 
-class RobocarEmulator(Node):
+class RobocarMock(Node):
     def __init__(self) -> None:
-        super().__init__("robocar_emulator")
+        super().__init__("robocar_mock")
         self._wheelbase, self._radius, self._limit = (
             self.declare_parameter(name, Parameter.Type.DOUBLE).value
             for name in ("wheelbase", "wheel_radius", "max_steering")
@@ -104,7 +104,7 @@ class RobocarEmulator(Node):
 
 def main() -> None:
     rclpy.init()
-    rclpy.spin(RobocarEmulator())
+    rclpy.spin(RobocarMock())
 
 
 if __name__ == "__main__":

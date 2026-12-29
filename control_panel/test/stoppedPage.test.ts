@@ -49,7 +49,7 @@ const pressStop = async ({ find }: Rig) => {
 };
 
 test('the page stays while its robot is connected, even once lucyd closes', async () => {
-    const lucyd = fakeLucyd(['emulator']);
+    const lucyd = fakeLucyd(['mock']);
     const rig = await renderApp('/');
     assert.ok(await waitFor(() => !!rig.find('[aria-label="Control Robot"]')));
     lucyd.restore(); // lucyd does not come back
@@ -88,8 +88,8 @@ test('Stop Lucy shows the stopped page from any page, until Lucy runs again', as
 });
 
 test('Stop Lucy shows the stopped page once lucyd is gone', async () => {
-    const lucyd = fakeLucyd(['emulator']);
-    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'active');
+    const lucyd = fakeLucyd(['mock']);
+    await lucyd.setUnit('lucy.mock@inmoov_urdf', 'active');
     const rig = await renderApp('/');
     assert.ok(await waitFor(() => rig.find('[aria-label^="Robot: "]')?.textContent === 'InMoov'));
     await pressStop(rig);

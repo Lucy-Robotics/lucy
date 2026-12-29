@@ -370,7 +370,7 @@ def test_golden_ros2_control():
     assert got == expected
 
 
-def test_ros2_control_selects_the_emulator_plugin_only_in_mock_mode():
+def test_ros2_control_selects_the_mock_plugin_only_in_mock_mode():
     data = _load_mapping()
     got = generate_from_xacro_string_for_tests(
         data, _fixture_urdf_xml(), {"ros2_control"}, None
@@ -380,7 +380,7 @@ def test_ros2_control_selects_the_emulator_plugin_only_in_mock_mode():
     for block in hardware_blocks:
         mock = re.search(r"<xacro:if\b.*?</xacro:if>", block, re.S)[0]
         real = re.search(r"<xacro:unless\b.*?</xacro:unless>", block, re.S)[0]
-        assert "<plugin>lucy_emulator_control/EmulatorSystem</plugin>" in mock
+        assert "<plugin>lucy_mock_control/MockSystem</plugin>" in mock
         assert "<param" not in mock
         assert "<plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin>" in real
         assert '<param name="node_name">' in real

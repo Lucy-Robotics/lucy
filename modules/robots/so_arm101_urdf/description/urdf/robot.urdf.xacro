@@ -17,7 +17,7 @@
 
   <xacro:property name="ros2_control_dir" value="$(arg ros2_control_dir)"/>
 
-  <!-- Hardware: LucySystemHardware, emulator: EmulatorSystem. The Gazebo backend includes this
+  <!-- Hardware: LucySystemHardware, mock: MockSystem. The Gazebo backend includes this
        description without ros2_control_dir and adds its own system. -->
   <xacro:if value="${ros2_control_dir != ''}">
     <xacro:include filename="$(arg ros2_control_dir)/$(arg ros2_control_file)" />

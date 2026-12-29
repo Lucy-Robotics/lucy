@@ -2,7 +2,7 @@
 robot name=inmoov_urdf
 ros2_control name=LucyHardwareLeftArm type=system
   hardware
-    plugin lucy_emulator_control/EmulatorSystem
+    plugin lucy_mock_control/MockSystem
   joint left_shoulder_z_link_joint params[virtual_pin=0, servo_type=270, offset=0.0, direction=1, scale=1, limit_min=-0.9163, limit_max=0.47124, default=0.0] command[torque_enable, position{min=-0.9163, max=0.47124}] state[position, temperature, effort, current, load]
   joint left_shoulder_x_link_joint params[virtual_pin=1, servo_type=270, offset=0.0, direction=1, scale=1, limit_min=-1.5708, limit_max=2.35619, default=0.0] command[torque_enable, position{min=-1.5708, max=2.35619}] state[position, temperature, effort, current, load]
   joint left_elbow_x_link_joint params[virtual_pin=2, servo_type=270, offset=0.0, direction=1, scale=1, limit_min=0.0, limit_max=1.5708, default=0.0] command[torque_enable, position{min=0.0, max=1.5708}] state[position, temperature, effort, current, load]
@@ -14,7 +14,7 @@ ros2_control name=LucyHardwareLeftArm type=system
   joint i01.leftHand.pinky_link_joint params[virtual_pin=8, servo_type=300, offset=0.0, direction=1, scale=1, limit_min=0.0, limit_max=1.5708, default=0.0] command[torque_enable, position{min=0.0, max=1.5708}] state[position, temperature, effort, current, load]
 ros2_control name=LucyHardwareRightArm type=system
   hardware
-    plugin lucy_emulator_control/EmulatorSystem
+    plugin lucy_mock_control/MockSystem
   joint right_shoulder_z_link_joint params[virtual_pin=0, servo_type=270, offset=0.0, direction=-1, scale=1, limit_min=-0.83776, limit_max=0.42761, default=0.0] command[torque_enable, position{min=-0.42761, max=0.83776}] state[position, temperature, effort, current, load]
   joint right_shoulder_x_link_joint params[virtual_pin=1, servo_type=270, offset=0.0, direction=1, scale=1, limit_min=-1.5708, limit_max=2.35619, default=0.0] command[torque_enable, position{min=-1.5708, max=2.35619}] state[position, temperature, effort, current, load]
   joint right_elbow_x_link_joint params[virtual_pin=2, servo_type=270, offset=0.0, direction=1, scale=1, limit_min=0.0, limit_max=1.5708, default=0.0] command[torque_enable, position{min=0.0, max=1.5708}] state[position, temperature, effort, current, load]
@@ -26,7 +26,7 @@ ros2_control name=LucyHardwareRightArm type=system
   joint i01.rightHand.pinky_link_joint params[virtual_pin=8, servo_type=300, offset=0.0, direction=1, scale=1, limit_min=0.0, limit_max=1.5708, default=0.0] command[torque_enable, position{min=0.0, max=1.5708}] state[position, temperature, effort, current, load]
 ros2_control name=LucyHardwareTorsoHead type=system
   hardware
-    plugin lucy_emulator_control/EmulatorSystem
+    plugin lucy_mock_control/MockSystem
   joint left_shoulder_y_link_joint params[virtual_pin=0, servo_type=270, offset=0.0, direction=1, scale=1, limit_min=0.0, limit_max=1.5708, default=0.0] command[torque_enable, position{min=0.0, max=1.5708}] state[position, temperature, effort, current, load]
   joint right_shoulder_y_link_joint params[virtual_pin=1, servo_type=270, offset=0.0, direction=1, scale=1, limit_min=0.0, limit_max=1.5708, default=0.0] command[torque_enable, position{min=0.0, max=1.5708}] state[position, temperature, effort, current, load]
   joint i01.torso.midStom_link_joint params[virtual_pin=2, servo_type=270, offset=0.0, direction=1, scale=1, limit_min=-1.5708, limit_max=1.5708, default=0.0] command[torque_enable, position{min=-1.5708, max=1.5708}] state[position, temperature, effort, current, load]

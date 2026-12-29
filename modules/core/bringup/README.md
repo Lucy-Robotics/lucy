@@ -8,7 +8,7 @@ System launch files of Lucy (package `lucy_bringup`). The tmux helpers and the R
 
 | Argument | Default | Meaning |
 |----------|---------|---------|
-| **`backend`** | `emulator` | **`emulator`**: ros2_control on mock hardware (no robot, no simulator). **`gazebo`** and **`hardware`** are refused with the command to use: they run as lucyd units. Gazebo: `pixi run lucyctl -- start lucy.simulation@<robot_package>`. The physical robot, whose calibration and `require_calibrated` gate are units too: `pixi run lucyctl -- start <robot_package>.robot@<instance> --arg <robot_package>`. |
+| **`backend`** | `mock` | **`mock`**: ros2_control on mock hardware (no robot, no simulator). **`gazebo`** and **`hardware`** are refused with the command to use: they run as lucyd units. Gazebo: `pixi run lucyctl -- start lucy.simulation@<robot_package>`. The physical robot, whose calibration and `require_calibrated` gate are units too: `pixi run lucyctl -- start <robot_package>.robot@<instance> --arg <robot_package>`. |
 | *robot package* `bridge:` | *(none)* | Set in the robot package's **`config/control.launch.yaml`**. **`host`**: the host drives USB-serial servos (`lucy_host`, e.g. SO-ARM101). **`mcu_bridge`**: the host relays to the microcontroller boards of the active hardware YAML (`lucy_mcu_bridge`). Under lucyd the bridges are units of the robot module, not started by this launch. |
 | **`rviz`** | `false` | RViz2 with the **`robot_package`** RViz config. |
 | **`domain_id`** | `$ROS_DOMAIN_ID`, else `0` | **`ROS_DOMAIN_ID`** (0-101) for every process of the launch. One domain per robot on a shared network; tools run beside it (`ros2 topic`, rqt, lucy-cli) need the same `ROS_DOMAIN_ID`. |
@@ -23,10 +23,10 @@ From the repo root, after `python3 install.py`. `python3 Lucy.py` starts this la
 ```bash
 pixi run shell     # ROS overlay of the repo
 
-# Emulator backend (default)
+# Mock backend (default)
 ros2 launch lucy_bringup lucy.launch.py
 
-# Emulator backend + RViz
+# Mock backend + RViz
 ros2 launch lucy_bringup lucy.launch.py rviz:=true
 
 # Second robot on the same network

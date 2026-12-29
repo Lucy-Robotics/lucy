@@ -32,7 +32,7 @@ def test_each_titled_section_has_a_header_before_its_items(state):
 def test_the_backend_header_comes_first_with_the_backends_under_it(state):
     _, display = draw(state)
     assert display[0] == SectionRow("Backend", 1)
-    assert display[1].id == "emulator"
+    assert display[1].id == "mock"
 
 
 def test_the_backend_header_is_the_first_row(state):
@@ -47,10 +47,10 @@ def test_one_blank_row_separates_two_sections(state):
 
 
 def test_the_folded_stack_summary_lists_the_ticked_names(state):
-    state.toggle("emulator")
+    state.toggle("mock")
     screen, _ = draw(state, folded={"Backend"})
     text = row_text(screen, header_row(screen, "Backend"))
-    assert text.endswith("  Emulator")
+    assert text.endswith("  Mock")
 
 
 def test_an_open_section_shows_its_bare_title_in_column_two(state):

@@ -39,9 +39,9 @@ def generated(monkeypatch, tmp_path):
 def test_writes_the_urdf_and_the_controllers_into_the_run_folder(generated, tmp_path):
     run_dir = tmp_path / "run" / "so_arm101_urdf"
     backend_stack.main(
-        [str(tmp_path / "so_arm101_urdf"), str(run_dir), "--backend", "emulator"]
+        [str(tmp_path / "so_arm101_urdf"), str(run_dir), "--backend", "mock"]
     )
-    assert generated == [("emulator", run_dir / "robot.urdf")]
+    assert generated == [("mock", run_dir / "robot.urdf")]
     assert (run_dir / "controllers.yaml").read_text(encoding="utf-8") == (
         "controller_manager: {}\n"
     )
@@ -55,14 +55,14 @@ def test_robot_state_publisher_reads_the_urdf_of_the_run_folder(tmp_path, use_si
     assert params["use_sim_time"] is use_sim_time
 
 
-@pytest.mark.parametrize("backend", ["mock", "gazebo"])
+@pytest.mark.parametrize("backend", ["emulator", "gazebo"])
 def test_refuses_a_backend_it_does_not_build(generated, tmp_path, backend):
     with pytest.raises(SystemExit):
         backend_stack.main([str(tmp_path), str(tmp_path / "run"), "--backend", backend])
     assert generated == []
 
 
-def test_calibrated_limits_reach_the_emulator_urdf(tmp_path, monkeypatch):
+def test_calibrated_limits_reach_the_mock_urdf(tmp_path, monkeypatch):
     definition = SO_ARM101 / "config" / "robot_definition.yaml"
     text = seeded_text(SO_ARM101.name, definition.read_text(encoding="utf-8"))
     data = yaml.safe_load(text)
@@ -72,7 +72,7 @@ def test_calibrated_limits_reach_the_emulator_urdf(tmp_path, monkeypatch):
     (tmp_path / "active.yaml").write_text(yaml.safe_dump(data), encoding="utf-8")
     monkeypatch.setenv("LUCY_CONFIG_DIR", str(tmp_path))
     monkeypatch.setenv("LUCY_CACHE_DIR", str(tmp_path / "cache"))
-    backend_stack.write_backend_stack(SO_ARM101, "emulator", tmp_path / "run")
+    backend_stack.write_backend_stack(SO_ARM101, "mock", tmp_path / "run")
     urdf = ET.parse(tmp_path / "run" / "robot.urdf").getroot()
     limits = [
         (float(param.text), name)

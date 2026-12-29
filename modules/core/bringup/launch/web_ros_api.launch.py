@@ -81,7 +81,7 @@ def generate_launch_description():
         "backend",
         # No default: a backend is never picked silently.
         choices=list(BACKENDS),
-        description="Backend the stack runs on: emulator, gazebo or hardware",
+        description="Backend the stack runs on: mock, gazebo or hardware",
     )
 
     config_pipeline_launch = IncludeLaunchDescription(

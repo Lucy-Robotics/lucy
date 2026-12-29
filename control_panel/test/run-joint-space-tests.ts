@@ -62,12 +62,12 @@ close(joint.jointLimits!.bare.defaultRad, 0);
 const [fresh] = toJointSpace([{ topic: '/t', joints: ['uncalibrated'], defaultCategory: 'C' }], urdf);
 close(fresh.jointLimits!.uncalibrated.maxRad, 2.07);
 
-assert.ok(isMockHardware('<hardware>\n        <plugin>lucy_emulator_control/EmulatorSystem</plugin>\n    </hardware>'));
+assert.ok(isMockHardware('<hardware>\n        <plugin>lucy_mock_control/MockSystem</plugin>\n    </hardware>'));
 assert.ok(!isMockHardware('<hardware><plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin>'
     + '<param name="node_name">left</param></hardware>'));
 assert.ok(!isMockHardware('<hardware><plugin>gz_ros2_control/GazeboSimSystem</plugin></hardware>'));
 assert.ok(isSimulated('<hardware><plugin>gz_ros2_control/GazeboSimSystem</plugin></hardware>'));
-assert.ok(isSimulated('<hardware><plugin>lucy_emulator_control/EmulatorSystem</plugin></hardware>'));
+assert.ok(isSimulated('<hardware><plugin>lucy_mock_control/MockSystem</plugin></hardware>'));
 assert.ok(!isSimulated('<hardware><plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin></hardware>'));
 assert.ok(isSimulated('<robot><lucy_capabilities effort_feedback="true" simulated="true" /><ros2_control><hardware><plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin></hardware></ros2_control></robot>'));
 assert.ok(!isSimulated('<robot><lucy_capabilities effort_feedback="true" /><ros2_control><hardware><plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin></hardware></ros2_control></robot>'));

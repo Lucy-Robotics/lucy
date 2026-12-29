@@ -71,7 +71,7 @@ flowchart TB
 | `use_mock_hardware` | Plugin |
 |---------------------|--------|
 | `false` | `lucy_ros2_control_hardware/LucySystemHardware` |
-| `true`  | `lucy_emulator_control/EmulatorSystem` (emulator backend) |
+| `true`  | `lucy_mock_control/MockSystem` (mock backend) |
 
 The Gazebo backend leaves this block out and adds the generated `gazebo.xacro` (`gz_ros2_control/GazeboSimSystem`).
 
@@ -94,7 +94,7 @@ The Gazebo backend leaves this block out and adds the generated `gazebo.xacro` (
 
 | Launch | Notes |
 |--------|-------|
-| `ros2 launch lucy_bringup lucy.launch.py` | Web API + control on the emulator |
+| `ros2 launch lucy_bringup lucy.launch.py` | Web API + control on the mock backend |
 | `ros2 launch <robot_package> control.launch.py` | Minimal control stack |
 | `lucyctl start lucy.simulation@<robot_package>` | Gazebo, with its own controller manager |
 

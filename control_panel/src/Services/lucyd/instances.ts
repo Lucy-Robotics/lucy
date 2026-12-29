@@ -8,10 +8,10 @@ import type { InstanceInfo, ModuleInfo, UnitSummary } from './types.ts';
 
 const ROBOT_TAG = 'robot';
 
-/** A whole-robot target found in the module list, e.g. `lucy.emulator@`. */
+/** A whole-robot target found in the module list, e.g. `lucy.mock@`. */
 export interface RobotTemplate {
     module: string;
-    /** Full template name including the trailing @, e.g. `lucy.emulator@`. */
+    /** Full template name including the trailing @, e.g. `lucy.mock@`. */
     template: string;
 }
 

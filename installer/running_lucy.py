@@ -18,7 +18,7 @@ import place
 
 RUN = place.ROOT / ".lucy" / "run"
 ADDRESS = RUN / "lucyd.addr"
-SIMULATED = "lucy.emulator@"
+SIMULATED = "lucy.mock@"
 os.environ.pop("LUCYD_ADDR", None)  # lucyctl would talk to another lucyd
 restarted: dict[str, bool] = {}  # the simulated robots restarted last, and whether lucyd accepted to start them
 

@@ -24,8 +24,8 @@ ROOT = Path(__file__).resolve().parents[1]
 CATALOG = Path("installer") / "modules.json"
 CONFIG = Path(".lucy") / "config.json"
 INSTALLED = Path(".lucy") / "installed.json"
-RENAMED = {"teleop": "teleop_hand"}
-ONCE_IN_CORE = ("control_panel", "emulator")
+RENAMED = {"teleop": "teleop_hand", "emulator": "mock"}
+ONCE_IN_CORE = ("control_panel", "mock")
 
 
 def catalog(root: Path = ROOT) -> dict:

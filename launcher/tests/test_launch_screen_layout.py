@@ -137,7 +137,7 @@ def test_robot_and_interface_checkboxes_share_column_six(state, name):
     assert _col(screen, name) == 6
 
 
-@pytest.mark.parametrize("name", ["Emulator", "Physics"])
+@pytest.mark.parametrize("name", ["Mock", "Physics"])
 def test_backend_checkboxes_share_column_six(state, name):
     screen, _ = _draw(state)
     assert _col(screen, name) == 6
@@ -158,7 +158,7 @@ def test_the_screen_has_no_title_and_starts_with_the_backends(state):
     screen, _ = _draw(state)
     assert not any("Lucy Launch Screen" in text for _, text, _ in screen.rows)
     assert _row(screen, "Backend") == 0
-    assert _row(screen, "Emulator") == 1
+    assert _row(screen, "Mock") == 1
 
 
 def test_footer_key_names_are_highlighted_and_their_labels_plain(state):

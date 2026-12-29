@@ -34,7 +34,7 @@ mod tests {
         let path = std::env::temp_dir().join(format!("lucy-tui-{}.json", std::process::id()));
         assert_eq!(load(&path).unwrap(), None);
         let last = LastRobot {
-            backend: "lucy.emulator@".into(),
+            backend: "lucy.mock@".into(),
             robot: "inmoov_urdf".into(),
         };
         save(&path, &last).unwrap();

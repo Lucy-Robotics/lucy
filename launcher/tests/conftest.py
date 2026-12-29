@@ -16,7 +16,7 @@ if str(ROOT.parent) not in sys.path:
 os.chdir(ROOT)
 
 
-# A second backend with its own option: the launcher config only has the emulator.
+# A second backend with its own option: the launcher config only has the mock backend.
 SECOND_BACKEND = [
     {
         "id": "physics",
@@ -61,8 +61,8 @@ def _launcher_state(monkeypatch, extra=()):
         monkeypatch.setattr(target, value)
 
     ids = [package["id"] for package in config["packages"]]
-    after_emulator = ids.index("emulator") + 1
-    config["packages"][after_emulator:after_emulator] = extra
+    after_mock = ids.index("mock") + 1
+    config["packages"][after_mock:after_mock] = extra
     return LauncherState(config)
 
 

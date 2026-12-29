@@ -13,19 +13,19 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-#ifndef LUCY_EMULATOR_CONTROL__EMULATOR_SYSTEM_HPP_
-#define LUCY_EMULATOR_CONTROL__EMULATOR_SYSTEM_HPP_
+#ifndef LUCY_MOCK_CONTROL__MOCK_SYSTEM_HPP_
+#define LUCY_MOCK_CONTROL__MOCK_SYSTEM_HPP_
 
 #include <string>
 #include <vector>
 
 #include "hardware_interface/system_interface.hpp"
-#include "lucy_emulator_control/position_echo.hpp"
+#include "lucy_mock_control/position_echo.hpp"
 
-namespace lucy_emulator_control
+namespace lucy_mock_control
 {
 
-class EmulatorSystem : public hardware_interface::SystemInterface
+class MockSystem : public hardware_interface::SystemInterface
 {
 public:
   hardware_interface::CallbackReturn on_init(
@@ -41,17 +41,17 @@ public:
     const rclcpp::Time & time, const rclcpp::Duration & period) override;
 
 private:
-  struct EmulatedJoint
+  struct MockJoint
   {
     std::string position;
     PositionRange range;
     bool commanded;
   };
 
-  std::vector<EmulatedJoint> joints_;
+  std::vector<MockJoint> joints_;
   std::vector<std::string> idle_states_;
 };
 
-}  // namespace lucy_emulator_control
+}  // namespace lucy_mock_control
 
-#endif  // LUCY_EMULATOR_CONTROL__EMULATOR_SYSTEM_HPP_
+#endif  // LUCY_MOCK_CONTROL__MOCK_SYSTEM_HPP_

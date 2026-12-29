@@ -31,7 +31,7 @@ System schematic (do not duplicate here): [`docs/architecture/overview.md`](../.
 | Concern | Lives in |
 |---------|----------|
 | Robot description (xacro, meshes, joint limits, collisions) | `description/` |
-| ros2_control hardware interfaces (hardware, emulator) | generated in `~/.cache/lucy` |
+| ros2_control hardware interfaces (hardware, mock) | generated in `~/.cache/lucy` |
 | Gazebo physics | `gazebo/physics.xacro`, `gazebo/gazebo.yaml` (the plugin + bridge are generated in `~/.cache/lucy`) |
 | Robot definition (board, actuators, encoder placeholders) | `config/robot_definition.yaml`; active: `~/.local/share/lucy/robots/so_arm101_urdf/hardware/active.yaml` |
 | Controller parameters | generated in `~/.cache/lucy/robots/so_arm101_urdf/generated/` |
@@ -119,7 +119,7 @@ Mock loops commands back into SHM; Gazebo physics can lag.
 | Launch | Purpose |
 |--------|---------|
 | `joint_preview.launch.py` | RSP + JSP GUI + RViz (no HW) |
-| `control.launch.py` | `lucy_control_supervisor` (RSP + CM + spawners; hardware or emulator). On the hardware backend, an uncalibrated arm starts RSP + bridge only, so the wizard can run |
+| `control.launch.py` | `lucy_control_supervisor` (RSP + CM + spawners; hardware or mock). On the hardware backend, an uncalibrated arm starts RSP + bridge only, so the wizard can run |
 | `rviz.launch.py` / `rviz_standalone.launch.py` | RViz only |
 
 ```bash
@@ -147,7 +147,7 @@ The launch files fill these in from `ensure_generated()`. Standalone expand:
 # Bare description
 ros2 run xacro xacro description/urdf/robot.urdf.xacro base_path:=$(pwd)/description
 # With the generated ros2_control block. Fill generated/ once first (a Gazebo start does not):
-#   ros2 launch lucy_bringup lucy.launch.py backend:=emulator robot_package:=so_arm101_urdf
+#   ros2 launch lucy_bringup lucy.launch.py backend:=mock robot_package:=so_arm101_urdf
 GEN=~/.cache/lucy/robots/so_arm101_urdf/generated
 ros2 run xacro xacro description/urdf/robot.urdf.xacro base_path:=$(pwd)/description \
   ros2_control_dir:=$GEN ros2_control_file:=so_arm101_ros2_control.xacro \

@@ -6,7 +6,7 @@
   <ros2_control name="LucyHardwareLeftArm" type="system">
     <hardware>
       <xacro:if value="$(arg use_mock_hardware)">
-        <plugin>lucy_emulator_control/EmulatorSystem</plugin>
+        <plugin>lucy_mock_control/MockSystem</plugin>
       </xacro:if>
       <xacro:unless value="$(arg use_mock_hardware)">
         <plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin>
@@ -58,7 +58,7 @@
   <ros2_control name="LucyHardwareRightArm" type="system">
     <hardware>
       <xacro:if value="$(arg use_mock_hardware)">
-        <plugin>lucy_emulator_control/EmulatorSystem</plugin>
+        <plugin>lucy_mock_control/MockSystem</plugin>
       </xacro:if>
       <xacro:unless value="$(arg use_mock_hardware)">
         <plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin>
@@ -90,7 +90,7 @@
   <ros2_control name="LucyHardwareTorsoHead" type="system">
     <hardware>
       <xacro:if value="$(arg use_mock_hardware)">
-        <plugin>lucy_emulator_control/EmulatorSystem</plugin>
+        <plugin>lucy_mock_control/MockSystem</plugin>
       </xacro:if>
       <xacro:unless value="$(arg use_mock_hardware)">
         <plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin>

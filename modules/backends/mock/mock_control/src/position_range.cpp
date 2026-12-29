@@ -13,7 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-#include "lucy_emulator_control/position_range.hpp"
+#include "lucy_mock_control/position_range.hpp"
 
 #include <algorithm>
 #include <stdexcept>
@@ -22,7 +22,7 @@
 #include "hardware_interface/lexical_casts.hpp"
 #include "hardware_interface/types/hardware_interface_type_values.hpp"
 
-namespace lucy_emulator_control
+namespace lucy_mock_control
 {
 
 namespace
@@ -58,4 +58,4 @@ std::optional<PositionRange> position_range(const hardware_interface::ComponentI
   return range;
 }
 
-}  // namespace lucy_emulator_control
+}  // namespace lucy_mock_control

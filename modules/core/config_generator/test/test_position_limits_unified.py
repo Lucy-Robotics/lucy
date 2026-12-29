@@ -11,7 +11,7 @@ The generated ``inmoov_ros2_control.xacro`` is consumed by different
 * ``gz_ros2_control/GazeboSimSystem`` (Gazebo) - receives the same ``min``/``max``
   params but stock upstream does **not** clamp in ``write()`` (we do not patch
   ``gz_ros2_control`` in this workspace).
-* ``lucy_emulator_control/EmulatorSystem`` (emulator) - reports the command
+* ``lucy_mock_control/MockSystem`` (mock) - reports the command
   clamped to ``min``/``max`` as the joint position.
 * ``lucy_ros2_control_hardware/LucySystemHardware`` (real) - clamps ``hw_commands_`` to
   ``min``/``max``.
@@ -144,7 +144,7 @@ def test_position_limits_apply_to_every_plugin_path():
     """
     Property: ``min``/``max`` are not gated on ``use_mock_hardware``.
 
-    All three runtime plugins (GazeboSimSystem, EmulatorSystem,
+    All three runtime plugins (GazeboSimSystem, MockSystem,
     LucySystemHardware) read the same ``<command_interface>`` block, so
     the limit params must sit outside every ``xacro:if`` / ``xacro:unless``.
     """

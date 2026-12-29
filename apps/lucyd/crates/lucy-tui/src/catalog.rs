@@ -49,7 +49,7 @@ pub const PANEL_URL: &str = "http://localhost:4004";
 pub const DEFAULT_ROBOT: &str = "so_arm101_urdf";
 
 const UNITS: [(&str, &str); 8] = [
-    ("lucy.emulator@", "Emulator"),
+    ("lucy.mock@", "Mock"),
     (SIMULATION_UNIT, "Gazebo"),
     ("lucy.mujoco@", "MuJoCo"),
     (HARDWARE_UNIT, "Hardware"),

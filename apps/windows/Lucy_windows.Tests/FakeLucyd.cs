@@ -17,7 +17,7 @@ internal sealed class FakeLucyd : IDisposable
 
     public FakeLucyd()
     {
-        foreach (var backend in new[] { "lucy.emulator@", "lucy.hardware@", "lucy.simulation@" }) Add(backend, "robot", robotArg: true);
+        foreach (var backend in new[] { "lucy.mock@", "lucy.hardware@", "lucy.simulation@" }) Add(backend, "robot", robotArg: true);
         Add("ros_gui.rviz@", "tools", robotArg: true);
         Add("control_panel.dev", "tools");
         Add("control_panel.session", null);

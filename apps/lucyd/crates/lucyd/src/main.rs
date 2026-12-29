@@ -27,7 +27,7 @@ enum Action {
         #[arg(long, env = "LUCYD_WS_LISTEN")]
         ws_listen: Option<SocketAddr>,
         /// Second WebSocket address, off by default, for the reverse proxy of a public website:
-        /// its visitors can only switch the emulated robot.
+        /// its visitors can only switch the mock robot.
         #[arg(long, env = "LUCYD_PUBLIC_LISTEN")]
         public_listen: Option<SocketAddr>,
     },

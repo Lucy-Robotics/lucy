@@ -11,7 +11,7 @@ const Shown = () => {
 };
 
 test('Lucy is closed from the moment lucyd says so until it answers again', async () => {
-    const lucyd = fakeLucyd(['emulator']);
+    const lucyd = fakeLucyd(['mock']);
     const page = await render(React.createElement(RobotInstancesProvider, null, React.createElement(Shown)));
     const shows = (text: string) => waitFor(() => page.container.textContent === text);
     assert.ok(await shows('open connected'));

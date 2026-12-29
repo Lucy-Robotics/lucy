@@ -77,7 +77,7 @@ test('only the new backend being ready ends a backend switch', async () => {
     await act(async () => hook.result.current.selectBackend('gazebo'));
     assert.deepEqual(ros.published('/lucy/select_backend'), ['gazebo']);
 
-    await hook.rerender({ isConnected: true, status: { ...readyOn('inmoov_urdf'), backend: 'emulator', backends: [] } });
+    await hook.rerender({ isConnected: true, status: { ...readyOn('inmoov_urdf'), backend: 'mock', backends: [] } });
     assert.equal(hook.result.current.switchingBackend, 'gazebo');
 
     await hook.rerender({ isConnected: true, status: { ...readyOn('inmoov_urdf'), backend: 'gazebo', backends: [] } });

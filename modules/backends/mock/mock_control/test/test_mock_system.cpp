@@ -27,7 +27,7 @@ namespace
 {
 const char kUrdf[] =
   R"(<?xml version="1.0"?>
-<robot name="emulated">
+<robot name="mock">
   <link name="base"/>
   <link name="arm"/>
   <link name="tip"/>
@@ -43,9 +43,9 @@ const char kUrdf[] =
     <axis xyz="0 0 1"/>
     <limit lower="-3.0" upper="3.0" effort="1" velocity="10"/>
   </joint>
-  <ros2_control name="emulated_bus" type="system">
+  <ros2_control name="mock_bus" type="system">
     <hardware>
-      <plugin>lucy_emulator_control/EmulatorSystem</plugin>
+      <plugin>lucy_mock_control/MockSystem</plugin>
     </hardware>
     <joint name="j0">
       <command_interface name="torque_enable"/>
@@ -66,12 +66,12 @@ const char kUrdf[] =
 </robot>
 )";
 
-class EmulatorSystemTest : public ::testing::Test
+class MockSystemTest : public ::testing::Test
 {
 protected:
-  EmulatorSystemTest()
+  MockSystemTest()
   : manager_(
-      kUrdf, std::make_shared<rclcpp::Clock>(), rclcpp::get_logger("test_emulator_system"), true)
+      kUrdf, std::make_shared<rclcpp::Clock>(), rclcpp::get_logger("test_mock_system"), true)
   {
   }
 
@@ -92,7 +92,7 @@ protected:
 };
 }  // namespace
 
-TEST_F(EmulatorSystemTest, ExportsEveryInterfaceTheTemplateDeclares)
+TEST_F(MockSystemTest, ExportsEveryInterfaceTheTemplateDeclares)
 {
   for (const auto & name : {"position", "torque_enable"}) {
     EXPECT_TRUE(manager_.command_interface_exists(std::string("j0/") + name)) << name;
@@ -102,18 +102,18 @@ TEST_F(EmulatorSystemTest, ExportsEveryInterfaceTheTemplateDeclares)
   }
 }
 
-TEST_F(EmulatorSystemTest, StartsAtAFinitePositionBeforeAnyCommand)
+TEST_F(MockSystemTest, StartsAtAFinitePositionBeforeAnyCommand)
 {
   EXPECT_DOUBLE_EQ(state("position"), 0.0);
 }
 
-TEST_F(EmulatorSystemTest, ReportsTheCommandedPosition)
+TEST_F(MockSystemTest, ReportsTheCommandedPosition)
 {
   command_position(0.25);
   EXPECT_DOUBLE_EQ(state("position"), 0.25);
 }
 
-TEST_F(EmulatorSystemTest, ClampsTheCommandToTheInterfaceLimits)
+TEST_F(MockSystemTest, ClampsTheCommandToTheInterfaceLimits)
 {
   command_position(2.0);
   EXPECT_DOUBLE_EQ(state("position"), 1.0);
@@ -121,7 +121,7 @@ TEST_F(EmulatorSystemTest, ClampsTheCommandToTheInterfaceLimits)
   EXPECT_DOUBLE_EQ(state("position"), -0.5);
 }
 
-TEST_F(EmulatorSystemTest, TelemetryStatesStayAtZero)
+TEST_F(MockSystemTest, TelemetryStatesStayAtZero)
 {
   command_position(0.25);
   for (const auto & name : {"temperature", "effort", "current", "load"}) {
@@ -129,7 +129,7 @@ TEST_F(EmulatorSystemTest, TelemetryStatesStayAtZero)
   }
 }
 
-TEST_F(EmulatorSystemTest, JointWithoutPositionCommandHoldsAFinitePosition)
+TEST_F(MockSystemTest, JointWithoutPositionCommandHoldsAFinitePosition)
 {
   EXPECT_DOUBLE_EQ(state("position", "passive"), 0.0);
 }

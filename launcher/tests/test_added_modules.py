@@ -17,17 +17,17 @@ def state_of(*packages):
 
 def test_the_first_added_robot_and_backend_replace_the_saved_ones():
     so101, marty, robocar = pkg("so101", True, "so_arm101_urdf"), pkg("marty", robot="marty_urdf"), pkg("car", robot="robocar_urdf")
-    emulator, gazebo, mujoco = pkg("emulator", True, backend=True), pkg("gazebo", backend_module="gazebo"), pkg("mujoco", backend_module="mujoco")
-    state = state_of(so101, marty, robocar, emulator, gazebo, mujoco)
+    mock, gazebo, mujoco = pkg("mock", True, backend=True), pkg("gazebo", backend_module="gazebo"), pkg("mujoco", backend_module="mujoco")
+    state = state_of(so101, marty, robocar, mock, gazebo, mujoco)
     switch_to_added(state, ["teleop_hand", "robocar_urdf", "mujoco", "marty_urdf", "gazebo"])
     assert [p.id for p in state.packages if p.selected] == ["car", "mujoco"]
 
 
 def test_an_addon_keeps_the_saved_robot_and_backend():
-    so101, emulator = pkg("so101", True, "so_arm101_urdf"), pkg("emulator", True, backend=True)
-    state = state_of(so101, pkg("gazebo", backend_module="gazebo"), emulator)
+    so101, mock = pkg("so101", True, "so_arm101_urdf"), pkg("mock", True, backend=True)
+    state = state_of(so101, pkg("gazebo", backend_module="gazebo"), mock)
     switch_to_added(state, ["teleop_hand"])
-    assert [p.id for p in state.packages if p.selected] == ["so101", "emulator"]
+    assert [p.id for p in state.packages if p.selected] == ["so101", "mock"]
 
 
 def test_the_request_is_read_once(tmp_path):

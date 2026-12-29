@@ -61,14 +61,14 @@ DONE = ({"kind": "done"}, None)
 def test_hello_then_start_with_args_round_trips():
     daemon = FakeDaemon([HELLO, DONE])
     client = LucydClient.connect(("127.0.0.1", daemon.port))
-    client.start("emulator.stack@arm", args=["so_arm101_urdf"])
+    client.start("mock.stack@arm", args=["so_arm101_urdf"])
     client.close()
     daemon.close()
     start = daemon.requests[1]
     assert start == {
         "id": 2,
         "cmd": "start",
-        "unit": "emulator.stack@arm",
+        "unit": "mock.stack@arm",
         "args": ["so_arm101_urdf"],
     }
 
@@ -76,10 +76,10 @@ def test_hello_then_start_with_args_round_trips():
 def test_start_without_args_omits_the_field():
     daemon = FakeDaemon([HELLO, DONE])
     client = LucydClient.connect(("127.0.0.1", daemon.port))
-    client.start("emulator.stack@arm")
+    client.start("mock.stack@arm")
     client.close()
     daemon.close()
-    assert daemon.requests[1] == {"id": 2, "cmd": "start", "unit": "emulator.stack@arm"}
+    assert daemon.requests[1] == {"id": 2, "cmd": "start", "unit": "mock.stack@arm"}
 
 
 def test_error_reply_raises_lucyd_error():
@@ -88,7 +88,7 @@ def test_error_reply_raises_lucyd_error():
     )
     client = LucydClient.connect(("127.0.0.1", daemon.port))
     with pytest.raises(LucydError, match="already running"):
-        client.restart("emulator.stack@arm")
+        client.restart("mock.stack@arm")
     client.close()
     daemon.close()
 
@@ -122,7 +122,7 @@ def test_interleaved_events_are_skipped():
     thread = threading.Thread(target=serve, daemon=True)
     thread.start()
     client = LucydClient.connect(("127.0.0.1", port))
-    assert client.restart("emulator.stack@arm") == DONE[0]
+    assert client.restart("mock.stack@arm") == DONE[0]
     client.close()
     server.close()
 
@@ -196,8 +196,8 @@ def test_find_stack_unit_empty_instance_is_an_error(monkeypatch):
 
 def test_find_stack_unit_skips_templates(monkeypatch):
     template = {"name": "hardware.stack@arm", "state": "active", "template": True}
-    reply = _modules_reply(_backend(template, _unit("emulator.stack@arm", "active")))
-    assert _find(reply, "arm", monkeypatch) == "emulator.stack@arm"
+    reply = _modules_reply(_backend(template, _unit("mock.stack@arm", "active")))
+    assert _find(reply, "arm", monkeypatch) == "mock.stack@arm"
 
 
 def test_find_stack_unit_without_stack_is_an_error(monkeypatch):
@@ -229,7 +229,7 @@ def test_find_stack_unit_ignores_other_instance_and_stale_stack(monkeypatch):
 def test_find_stack_unit_several_stacks_is_an_error(monkeypatch):
     reply = _modules_reply(
         _backend(_unit("hardware.stack@arm", "active")),
-        _backend(_unit("emulator.stack@arm", "active"), module_id="emulator"),
+        _backend(_unit("mock.stack@arm", "active"), module_id="mock"),
     )
     with pytest.raises(LucydError, match="several"):
         _find(reply, "arm", monkeypatch)
@@ -247,8 +247,8 @@ def units_reply(*units):
     )
 
 
-def stack(state, job=None, name="emulator.stack@arm"):
-    unit = {"name": name, "instance_of": "emulator.stack@", "state": state}
+def stack(state, job=None, name="mock.stack@arm"):
+    unit = {"name": name, "instance_of": "mock.stack@", "state": state}
     if job:
         unit["job"] = job
     return unit
@@ -264,7 +264,7 @@ def unit_reply(requires=()):
 def reloader(client, **kwargs):
     return make_lucyd_reload(
         client,
-        unit="emulator.stack@arm",
+        unit="mock.stack@arm",
         progress=lambda **kw: None,
         cancelled=lambda: False,
         poll_seconds=0.01,
@@ -288,7 +288,7 @@ def test_lucyd_reload_waits_until_the_target_is_active_without_job():
     progress = []
     reload = make_lucyd_reload(
         client,
-        unit="emulator.stack@arm",
+        unit="mock.stack@arm",
         progress=lambda **kw: progress.append(kw),
         cancelled=lambda: False,
         poll_seconds=0.01,
@@ -305,20 +305,20 @@ def test_lucyd_reload_fails_when_the_restart_ends_failed():
     daemon = FakeDaemon(
         [
             HELLO,
-            unit_reply(["emulator.control@arm"]),
+            unit_reply(["mock.control@arm"]),
             unit_reply(),
-            units_reply(stack("active"), stack("active", name="emulator.control@arm")),
+            units_reply(stack("active"), stack("active", name="mock.control@arm")),
             DONE,
             units_reply(
                 stack("active", job="restart"),
-                stack("failed", name="emulator.control@arm"),
+                stack("failed", name="mock.control@arm"),
             ),
-            units_reply(stack("active"), stack("failed", name="emulator.control@arm")),
+            units_reply(stack("active"), stack("failed", name="mock.control@arm")),
         ]
     )
     client = LucydClient.connect(("127.0.0.1", daemon.port))
     ok, message = reloader(client)()
-    assert not ok and "emulator.control@arm failed" in message
+    assert not ok and "mock.control@arm failed" in message
     client.close()
     daemon.close()
 
@@ -351,7 +351,7 @@ def test_lucyd_reload_cancelled():
     client = LucydClient.connect(("127.0.0.1", daemon.port))
     reload = make_lucyd_reload(
         client,
-        unit="emulator.stack@arm",
+        unit="mock.stack@arm",
         progress=lambda **kw: None,
         cancelled=lambda: True,
     )
@@ -417,7 +417,7 @@ class ReconnectingDaemon:
 def test_a_cut_socket_is_retried_once_after_reconnecting():
     daemon = ReconnectingDaemon()
     client = LucydClient.connect(("127.0.0.1", daemon.port))
-    assert client.restart("emulator.stack@arm") == DONE[0]
+    assert client.restart("mock.stack@arm") == DONE[0]
     assert daemon.restarts == 1
     client.close()
 
@@ -470,9 +470,9 @@ def test_concurrent_requests_do_not_interleave():
     daemon.close()
 
 
-STACK = "emulator.stack@arm"
-URDF = "emulator.urdf@arm"
-CONTROL = "emulator.control@arm"
+STACK = "mock.stack@arm"
+URDF = "mock.urdf@arm"
+CONTROL = "mock.control@arm"
 DEFS = {STACK: {"requires": [URDF], "wants": [CONTROL]}, URDF: {}, CONTROL: {}}
 ACTIVE = {
     STACK: {"state": "active"},

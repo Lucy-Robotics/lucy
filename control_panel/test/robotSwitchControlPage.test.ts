@@ -99,9 +99,9 @@ test('the joints tab opened is kept across a backend switch, and a robot with fe
         await page.unmount();
         await ros.setConnection('disconnected');
     });
-    const emulator = { ...RUNNING, backend: 'emulator', backends: ['emulator', 'hardware'] };
-    const hardware = { ...emulator, backend: 'hardware' };
-    const restart = async (status: typeof emulator) => {
+    const mock = { ...RUNNING, backend: 'mock', backends: ['mock', 'hardware'] };
+    const hardware = { ...mock, backend: 'hardware' };
+    const restart = async (status: typeof mock) => {
         await ros.setConnection('disconnected');
         await ros.setConnection('connected');
         await ros.receive('/lucy/robots', { ...TWO_ROBOTS, active: status.robot });
@@ -109,14 +109,14 @@ test('the joints tab opened is kept across a backend switch, and a robot with fe
         await describeRobot(ROBOT_URDF);
         assert.ok(await waitFor(() => !page.container.querySelector('.switch-ring')));
     };
-    await ros.receive('/lucy/stack_status', emulator);
+    await ros.receive('/lucy/stack_status', mock);
     await describeRobot(ROBOT_URDF);
     const tabs = () => [...page.container.querySelectorAll<HTMLButtonElement>('.category-tab')];
     assert.ok(await waitFor(() => tabs().length === 2));
     await act(async () => tabs()[1].click());
     assert.match(page.container.textContent!, /elbow/);
 
-    await act(async () => page.container.querySelector<HTMLButtonElement>('[aria-label="Backend: Emulator"]')!.click());
+    await act(async () => page.container.querySelector<HTMLButtonElement>('[aria-label="Backend: Mock"]')!.click());
     await clickMenuItem('Hardware');
     await restart(hardware);
     assert.equal(tabs()[1].getAttribute('aria-selected'), 'true');
@@ -156,7 +156,7 @@ for (const [menu, choice] of [['Robot', 'Marty'], ['Backend', 'Hardware']]) {
             await page.unmount();
             await ros.setConnection('disconnected');
         });
-        const crashed = { ...RUNNING, status: 'crashed', ready: false, label: 'Crashed', backend: 'emulator', backends: ['emulator', 'hardware'] };
+        const crashed = { ...RUNNING, status: 'crashed', ready: false, label: 'Crashed', backend: 'mock', backends: ['mock', 'hardware'] };
         const button = () => page.container.querySelector<HTMLButtonElement>(`[aria-label^="${menu}: "]`)!;
         await ros.receive('/lucy/stack_status', crashed);
         await act(async () => button().click());
@@ -169,7 +169,7 @@ for (const [menu, choice] of [['Robot', 'Marty'], ['Backend', 'Hardware']]) {
 }
 
 test('the over-current warning still shows after a backend switch', async (t) => {
-    const so101 = { ...RUNNING, robot: 'so_arm101_urdf', backend: 'emulator', backends: ['emulator', 'hardware'] };
+    const so101 = { ...RUNNING, robot: 'so_arm101_urdf', backend: 'mock', backends: ['mock', 'hardware'] };
     const services = { '/config/get': { ...HARDWARE_CONFIG(HARDWARE_YAML), robot_package: 'so_arm101_urdf' } };
     const { ros, page } = await renderRunningControlPage(services);
     t.after(async () => {
@@ -182,7 +182,7 @@ test('the over-current warning still shows after a backend switch', async (t) =>
     });
     await ros.receive('/lucy/stack_status', so101);
     await describeRobot(ROBOT_URDF);
-    await act(async () => page.container.querySelector<HTMLButtonElement>('[aria-label="Backend: Emulator"]')!.click());
+    await act(async () => page.container.querySelector<HTMLButtonElement>('[aria-label="Backend: Mock"]')!.click());
     await clickMenuItem('Hardware');
     await ros.setConnection('disconnected');
     // Reconnecting makes a new connection object: what stays subscribed to the old one hears nothing.
@@ -197,8 +197,8 @@ test('the over-current warning still shows after a backend switch', async (t) =>
 
 test('picking hardware switches at once', async () => {
     const { ros, page } = await renderRunningControlPage();
-    await ros.receive('/lucy/stack_status', { ...RUNNING, backend: 'emulator', backends: ['emulator', 'hardware'] });
-    const backendButton = () => page.container.querySelector<HTMLButtonElement>('[aria-label="Backend: Emulator"]');
+    await ros.receive('/lucy/stack_status', { ...RUNNING, backend: 'mock', backends: ['mock', 'hardware'] });
+    const backendButton = () => page.container.querySelector<HTMLButtonElement>('[aria-label="Backend: Mock"]');
     await waitFor(() => !!backendButton());
     await act(async () => backendButton()!.click());
     await clickMenuItem('Hardware');
@@ -209,8 +209,8 @@ test('picking hardware switches at once', async () => {
 
 test('a backend switch says what it waits for once the bridge drops, with no notice on screen', async () => {
     const { ros, page } = await renderRunningControlPage();
-    await ros.receive('/lucy/stack_status', { ...RUNNING, backend: 'emulator', backends: ['emulator', 'hardware'] });
-    const backendButton = () => page.container.querySelector<HTMLButtonElement>('[aria-label="Backend: Emulator"]');
+    await ros.receive('/lucy/stack_status', { ...RUNNING, backend: 'mock', backends: ['mock', 'hardware'] });
+    const backendButton = () => page.container.querySelector<HTMLButtonElement>('[aria-label="Backend: Mock"]');
     await waitFor(() => !!backendButton());
     await act(async () => backendButton()!.click());
     await clickMenuItem('Hardware');
