@@ -904,8 +904,6 @@ export const RobotControlPanel: React.FC = () => {
                 hasSliders={joints.length > 0 && components.some(({ type }) => type === JOINT_SLIDERS)}
                 isControlling={isSending}
                 jointMoves={jointMoves}
-                robot={menus.robotPackage ?? ''}
-                backend={menus.backend ?? ''}
                 robotChoices={menus.robots?.available.length ?? 0}
                 backendChoices={(menus.backends ?? []).filter((id) => !lucyd?.refusedBackends.includes(id)).length}
                 isPaused={isHeld || isWaiting || isAskingUser || cannotDrive}

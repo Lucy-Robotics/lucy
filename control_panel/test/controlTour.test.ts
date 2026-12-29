@@ -16,6 +16,7 @@ import { ActiveHardwareRosProvider } from '../src/contexts/ActiveHardwareRosCont
 import { PaginatedCategoriesProvider } from '../src/contexts/PaginatedCategoriesContext.tsx';
 import { completeTour, isTourCompleted, replayTour } from '../src/features/controlTour/tourCompletion.ts';
 import { backdropPath, dialogPosition } from '../src/features/controlTour/tourLayout.ts';
+import { ControlTour } from '../src/features/controlTour/ControlTour.tsx';
 import { TourDialog } from '../src/features/controlTour/TourDialog.tsx';
 import { tourStep } from '../src/features/controlTour/tourSteps.ts';
 import { ControlModeHandler } from '../src/Services/ros/handlers/ControlMode.handler.ts';
@@ -26,6 +27,7 @@ const RUNNING = { robot: 'inmoov_urdf', status: 'running', ready: true, index: 8
 const START = { hasRobot: true, hasSliders: true, isControlling: false, hasControlled: false, hasMoved: false, hasReleased: false, hasTriedBackends: true, hasTriedRobots: true };
 
 const title = () => document.querySelector('#control-tour-title')?.textContent ?? null;
+const position = () => document.querySelector('.control-tour-heading span')?.textContent ?? null;
 const tourButton = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('.control-tour button')].find((button) => button.textContent === name)!;
 const press = (key: string) => act(async () => {
     window.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
@@ -113,6 +115,7 @@ test('a first visit is guided from take control to the end, and only once', asyn
     localStorage.clear();
     const { ros, moveJoint, setController, close } = await renderPage();
     assert.ok(await waitFor(() => title() === 'Take control'));
+    assert.equal(position(), '1/3', 'a robot already runs: choosing one is not a step');
     assert.deepEqual(ros.operations().filter((operation) => operation.includes('/lucy/control ') || operation.endsWith('/lucy/control')), []);
 
     await setController(ControlModeHandler.getInstance().clientId);
@@ -144,12 +147,17 @@ test('after the release, the tour goes through a backend switch and a robot swit
     await moveJoint();
     await setController('');
     assert.ok(await waitFor(() => title() === 'Switch backend'));
-    assert.match(document.querySelector('.control-tour-heading')!.textContent!, /5\/6/);
+    assert.equal(position(), '4/5');
 
     await ros.receive('/lucy/stack_status', { ...running, backend: 'gazebo' });
-    assert.ok(await waitFor(() => title() === 'Switch robot'));
+    assert.ok(await waitFor(() => /gazebo/i.test(document.querySelector('[aria-label^="Backend: "]')?.getAttribute('aria-label') ?? '')));
+    assert.equal(title(), 'Switch backend', 'only Next leaves the step');
+    await act(async () => tourButton('Next').click());
+    assert.equal(title(), 'Switch robot');
+    assert.equal(position(), '5/5');
     await ros.receive('/lucy/stack_status', running);
-    assert.equal(title(), 'Switch robot', 'a backend already tried is not asked again');
+    await ros.receive('/lucy/robots', { active: 'marty_urdf', available: ['inmoov_urdf', 'marty_urdf'], names: {} });
+    assert.equal(title(), 'Switch robot', 'only Next leaves the step');
     await act(async () => tourButton('Next').click());
     assert.equal(title(), 'You are ready');
     await close();
@@ -238,6 +246,19 @@ test('the backdrop of the last screen covers a window that grows', async () => {
     await act(async () => { window.dispatchEvent(new window.Event('resize')); });
     assert.equal(backdrop(), backdropPath([], { width: width + 400, height: height + 300 }));
     Object.assign(window, { innerWidth: width, innerHeight: height });
+    await unmount();
+    container.remove();
+});
+
+test('without a robot the tour counts choosing one, and keeps counting it afterwards', async () => {
+    localStorage.clear();
+    const state = { hasRobot: false, hasSliders: true, isControlling: false, jointMoves: 0, robotChoices: 2, backendChoices: 2, isPaused: false };
+    const { rerender, container, unmount } = await render(React.createElement(ControlTour, state));
+    assert.equal(title(), 'Choose a robot');
+    assert.equal(position(), '1/6');
+    await rerender(React.createElement(ControlTour, { ...state, hasRobot: true }));
+    assert.equal(title(), 'Take control');
+    assert.equal(position(), '2/6');
     await unmount();
     container.remove();
 });
