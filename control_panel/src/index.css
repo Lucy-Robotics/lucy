@@ -911,8 +911,8 @@ h6 {
   content: '';
   position: absolute;
   top: 4px;
-  left: var(--from);
-  width: max(0px, var(--to) - var(--from));
+  left: min(var(--from), var(--to));
+  width: max(var(--to) - var(--from), var(--from) - var(--to));
   height: 4px;
   background-color: color-mix(in srgb, var(--color-text-primary) 80%, var(--color-surface-2));
 }
