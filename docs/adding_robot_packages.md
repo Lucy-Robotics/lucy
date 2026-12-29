@@ -25,7 +25,7 @@ Related: [developer_lucy_packages.md](developer_lucy_packages.md), [launcher_pac
 
 ## 1. What Lucy expects
 
-Bringup lists every installed package with a `launch/control.launch.py` and a `description/` folder as a robot package, selectable with `robot_package:=…`.
+The config pipeline lists every installed package with a `config/control.launch.yaml` and a `description/` folder as a robot package.
 
 | File | Purpose |
 |------|---------|

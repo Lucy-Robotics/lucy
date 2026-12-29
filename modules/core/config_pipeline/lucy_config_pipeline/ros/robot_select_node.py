@@ -49,7 +49,7 @@ def installed_robot_packages() -> list[str]:
     found = []
     for pkg, prefix in get_packages_with_prefixes().items():
         share = Path(prefix) / "share" / pkg
-        if (share / "launch" / "control.launch.py").is_file() and (
+        if (share / "config" / "control.launch.yaml").is_file() and (
             share / "description"
         ).is_dir():
             found.append(pkg)
