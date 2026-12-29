@@ -32,35 +32,21 @@ termux-usb ─► usb_serial_bridge ─► pty ─► /tmp/lucy_serial ─► lu
 
 ## The Lucy app
 
-A small Android app, in Kotlin, that wraps what Termux does by hand. It changes no Lucy code: the stack still runs in Ubuntu, and the panel stays the same web page.
+[apps/android](../apps/android/README.md) replaces everything the user goes through above: one app, installed from the Play Store, that runs the prebuilt Lucy in its own Ubuntu.
 
 | The app | removes |
 | --- | --- |
-| Declares the SO-101 adapter (`1a86:55d3`) in its manifest and runs the USB bridge itself (the same C code, through JNI) | Termux:API and its Play Protect block, the bridge started by hand, the USB prompt on every replug ("always open with Lucy"), and it starts Lucy when the arm is plugged in |
-| Shows the panel in a WebView | the slowdown measured above: the app that runs the stack stays on screen, so it keeps the fast cores |
-| Runs a foreground service ("Lucy is running") | Android stopping the stack when the screen turns off |
-| Installs Ubuntu and Lucy on first launch, with a progress bar | the install commands |
+| Opens the SO-101 adapter (`1a86:55d3`) through Android's USB permission and runs the USB bridge itself | Termux:API and its Play Protect block, the USB prompt on every replug |
+| Ships `proot`, Ubuntu and the prebuilt Lucy | Termux, the install commands and most of the 8 GB |
+| Shows the panel in a WebView | the slowdown measured above: the app that runs the stack stays on screen |
+| Runs a foreground service with a wake lock | Android stopping the stack when the screen turns off |
 
-What is left to unlock: unknown sources (once), and the Termux settings below while the app still relies on Termux.
-
-## Phases
-
-1. **One command in Termux.** It needs no app, takes a few days, and is a prerequisite for phase 2.
-   - Done: `lucy` in Termux starts the USB bridge, restarts it on replug, opens Ubuntu, then the launcher.
-   - Done: one curl command installs Lucy from Termux (`installer/android/install.sh`), and `lucy` runs it, without entering Ubuntu.
-   - Measure split screen (Termux and Chrome side by side). If Android keeps Termux on the fast cores there, the WebView matters less.
-2. **The Lucy app on top of Termux.** About 1 to 2 weeks.
-   - USB, WebView, foreground service and first-launch install, as above.
-   - Termux:API is gone. The app starts the stack in Termux through its `RUN_COMMAND` intent, which needs `allow-external-apps` set once in Termux.
-   - Distributed as an APK from GitHub releases.
-3. **A standalone app, no Termux.** Several weeks; only if Android becomes a product target.
-   - Android 10+ forbids running binaries the app downloads. The known workaround, used by UserLAnd and AnLinux, ships `proot` as a fake native library (`libproot.so`).
-   - The app downloads the Ubuntu rootfs and the pixi environment (several GB) on first launch.
-   - The Play Store will likely refuse it: GitHub releases or F-Droid instead.
+Termux stays the way to run modules the prebuilt package leaves out.
 
 ## Open questions
 
-- Does split screen keep Termux on the fast cores? (Phase 1 measurement.)
-- Does the phantom process killer count the stack's processes against the app once the app starts them? Today the stack runs with it turned off.
+- How well does the app keep the 10 ms control cycle on a Pixel 7, screen on and off?
+- Will Google accept the app for a public release? It is only built for the internal track so far.
+- The app starts about 10 processes, and Android 12 kills those beyond 32 over all apps: does it hold next to other apps?
 - Thermal throttling during long sessions: not measured yet.
 - 2-byte Feetech reads (current, load, EEPROM) can still shift on a slow bus. The calibration wizard should not run on the phone until they are fixed.
