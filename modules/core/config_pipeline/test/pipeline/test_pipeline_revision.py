@@ -7,14 +7,17 @@ from __future__ import annotations
 from pathlib import Path
 import shutil
 
+from lucy_config_generator.definition import generation_source
 from lucy_config_generator.definition import seeded_text
 from lucy_config_generator.ensure import ensure_generated
 from lucy_config_generator.ensure import STAMP_FILE
+from lucy_config_generator.fitted_actuators import models_by_id
 from lucy_config_generator.physical_limits import PHYSICAL_LIMIT_KEYS
 from lucy_config_generator.root_blocks import set_root_block
 from lucy_config_generator.root_blocks import strip_root_block
 from lucy_config_pipeline.core.pipeline import execute
 from lucy_config_pipeline.core.pipeline import render_phase
+from lucy_config_pipeline.core.pipeline.config_resolution import resolve_config
 from lucy_config_pipeline.core.pipeline.models import PipelinePaths
 from lucy_config_pipeline.core.pipeline.request import PipelineRequest
 from lucy_config_store.seeding import seed_config_dir
@@ -329,6 +332,25 @@ def test_the_applied_preset_activated_again_during_the_flash_is_loaded(
     monkeypatch.setattr(execute, "run_flash_phase", flash_then_activate)
     assert robot.run("a").success
     assert robot.events[-1] == "reload"
+
+
+def test_offline_run_without_a_definition_uses_the_models_of_the_default_preset(robot):
+    for name, model in (("default", "maker/current"), ("a", "maker/old")):
+        preset = yaml.safe_load(robot.preset(LIMIT["a"]))
+        for row in preset["actuators"]:
+            row["model"] = model
+        robot.store.write_named_yaml(name, yaml.safe_dump(preset, sort_keys=False))
+    robot.store.activate("a")
+    robot.definition.unlink()
+
+    def models(**flags) -> set[str]:
+        request = PipelineRequest(**flags)
+        config = resolve_config(request, robot.store, robot.root)
+        return set(models_by_id(config.text).values())
+
+    assert models(dry_run=True) == models(build_only=True) == {"maker/current"}
+    startup = generation_source(robot.paths.config_dir, robot.root, robot.root.name)
+    assert models() == set(models_by_id(startup).values())
 
 
 def test_package_without_a_definition_compares_presets_with_the_same_models(robot):

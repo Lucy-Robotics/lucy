@@ -40,7 +40,9 @@ def resolve_config(
     if source is None:
         if request.reloads:
             raise _refusal(OUTDATED)
-        source = _with_models(store, definition, active_text)
+        source = active_text
+    if not request.reloads:
+        source = _with_models(store, definition, source)
     active = EffectiveConfig(name or "default", source)
     if request.mapping_file:
         _require_active(
