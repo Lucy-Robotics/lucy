@@ -1,6 +1,6 @@
 # Developer guide: `inmoov_urdf`
 
-ROS 2 **Jazzy**. For contributors who change URDF/xacro, meshes, RViz config, hardware YAML, or launch files. The backends, the hardware plugin and the config pipeline live in [`modules/core/`](../../../core/README.md) (developer notes: [`docs/core/DEVELOPER.md`](../../../../docs/core/DEVELOPER.md)).
+ROS 2 **Jazzy**. For contributors who change URDF/xacro, meshes, RViz config, hardware YAML, or launch files. The backends and the hardware plugin live in `modules/backends/`, the config pipeline in [`modules/core/`](../../../core/README.md) (developer notes: [`docs/core/DEVELOPER.md`](../../../../docs/core/DEVELOPER.md)).
 
 ---
 

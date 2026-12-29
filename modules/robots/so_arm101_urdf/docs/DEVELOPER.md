@@ -1,7 +1,7 @@
 # Developer guide - `so_arm101_urdf`
 
 ROS 2 **Jazzy** description package for the **SO-ARM101** 6-DOF follower arm.
-The backends, the hardware plugin and the config pipeline live in [`modules/core/`](../../../core/README.md).
+The backends and the hardware plugin live in `modules/backends/`, the config pipeline in [`modules/core/`](../../../core/README.md).
 
 > **Physical SO-101:** follow [HARDWARE_SETUP.md](HARDWARE_SETUP.md) before Control Robot ON.
 > Below: package maintainer detail (calibration apply semantics, regenerate).

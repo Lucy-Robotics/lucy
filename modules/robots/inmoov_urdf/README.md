@@ -45,7 +45,7 @@ generated ros2_control xacro, controllers, Gazebo plugin and bridge map in
 
 ## Relationship to `modules/core/`
 
-This package is the robot description and its entry launches (no lucy_api). The backends, the `LucySystemHardware` plugin and the config pipeline are in [`modules/core/`](../../core/README.md). There is **no** `package.xml` dependency on `lucy_ros2_control_hardware` (it would create a colcon cycle); both are built from this repository.
+This package is the robot description and its entry launches (no lucy_api). The config pipeline is in [`modules/core/`](../../core/README.md), the backends and the `LucySystemHardware` plugin in `modules/backends/`. There is **no** `package.xml` dependency on `lucy_ros2_control_hardware` (it would create a colcon cycle); both are built from this repository.
 
 ## Build
 
