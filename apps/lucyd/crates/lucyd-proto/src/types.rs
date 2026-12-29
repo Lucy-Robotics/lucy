@@ -71,6 +71,9 @@ pub struct ArgInfo {
     /// The argument is an installed module of this type.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub module_type: Option<String>,
+    /// Installed modules of this type that the template cannot start: they lack a file it needs.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub refused: Vec<String>,
     /// The files an argument of kind `file` may name.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub choices: Vec<String>,

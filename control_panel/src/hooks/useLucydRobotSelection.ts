@@ -8,7 +8,7 @@ import catalog from 'virtual:lucy-catalog';
 import { useRobotInstancesContext } from '../contexts/RobotInstancesContext.tsx';
 import { printedByFailed } from '../Services/lucyd/failure.ts';
 import { instanceStack } from '../Services/lucyd/instances.ts';
-import { allStopped, launchRobots, launchSections, liveUnitsOf, planStart, shortName, stillStopping } from '../Services/lucyd/launch.ts';
+import { allStopped, launchRobots, launchSections, liveUnitsOf, planStart, refusesRobot, shortName, stillStopping } from '../Services/lucyd/launch.ts';
 import type { StartPlan } from '../Services/lucyd/launch.ts';
 import type { Reply, UnitSummary } from '../Services/lucyd/types.ts';
 import { HARDWARE_BACKEND } from '../Utils/backendSwitchMenu.ts';
@@ -37,6 +37,13 @@ interface Launch {
     error: string | null;
 }
 
+/** A robot picked on a backend it does not run on, with the one that would start it. */
+export interface BackendChange {
+    robot: string;
+    from: string;
+    to: string;
+}
+
 interface FailedStart {
     plan: StartPlan;
     robot: string;
@@ -55,6 +62,11 @@ export interface LucydRobotSelection {
     switchTimedOut: boolean;
     selectRobot: (robotPackage: string) => void;
     selectBackend: (backend: string) => void;
+    /** The backends that cannot start the robot of the menu. */
+    refusedBackends: string[];
+    /** Waits for the user: the robot picked only starts on another backend. */
+    backendChange: BackendChange | null;
+    answerBackendChange: (isAccepted: boolean) => void;
     failedStart: FailedStart | null;
     dismissFailedStart: () => void;
     dismissSwitch: () => void;
@@ -72,6 +84,7 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
     const [picked, setPicked] = useState(NOTHING_PICKED);
     const [switchTimedOut, setSwitchTimedOut] = useState<boolean>(false);
     const [failedStart, setFailedStart] = useState<FailedStart | null>(null);
+    const [backendChange, setBackendChange] = useState<BackendChange | null>(null);
 
     const section = useMemo(() => launchSections(modules).find((entry) => entry.takesRobot), [modules]);
     const backends = useMemo(() => section?.units ?? [], [section]);
@@ -234,18 +247,37 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
         [modules],
     );
 
-    const selectRobot = useCallback((robot: string) => {
+    const startRobot = useCallback((robot: string, target: UnitSummary | undefined) => {
         forgetRobotModel();
         setFailedStart(null);
-        if (backend) switchTo(backend, robot, 'robot');
+        if (target) switchTo(target, robot, 'robot');
         else setPicked({ robot });
-    }, [backend, switchTo]);
+    }, [switchTo]);
+
+    const selectRobot = useCallback((robot: string) => {
+        // Never the real robot: only a click on its backend starts it.
+        const other = backend && refusesRobot(backend, robot)
+            ? backends.find((entry) => shortName(entry) !== HARDWARE_BACKEND && !refusesRobot(entry, robot))
+            : undefined;
+        if (backend && other) setBackendChange({ robot, from: shortName(backend), to: shortName(other) });
+        else startRobot(robot, backend);
+    }, [backend, backends, startRobot]);
+
+    const answerBackendChange = useCallback((isAccepted: boolean) => {
+        setBackendChange(null);
+        if (isAccepted && backendChange) startRobot(backendChange.robot, backends.find((entry) => shortName(entry) === backendChange.to));
+    }, [backendChange, backends, startRobot]);
 
     const selectBackend = useCallback((id: string) => {
         setFailedStart(null);
         if (robotPackage) switchTo(backends.find((entry) => shortName(entry) === id), robotPackage, 'backend');
         else setPicked({ backend: id });
     }, [robotPackage, backends, switchTo]);
+
+    const refusedBackends = useMemo(
+        () => backends.filter((entry) => refusesRobot(entry, robotPackage)).map(shortName),
+        [backends, robotPackage],
+    );
 
     const isServedByLucyd = switching || running !== null || selected !== undefined || !isConnected;
     if (status !== 'connected' || !isListed || backends.length === 0 || !isServedByLucyd) return null;
@@ -260,6 +292,9 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
         switchTimedOut,
         selectRobot,
         selectBackend,
+        refusedBackends,
+        backendChange,
+        answerBackendChange,
         failedStart,
         dismissFailedStart: () => setFailedStart(null),
         dismissSwitch,
