@@ -50,8 +50,8 @@ interface ActiveHardwareRosContextValue {
      * In URDF joint angles, with an identity mapping.
      */
     controllerConfigsFromActive: ControllerJointConfig[] | null;
-    /** The emulator runs: no robot and no simulator. */
-    mockHardware: boolean;
+    /** The emulator or Gazebo runs, not a real robot. */
+    simulated: boolean;
     activeHardwareLoading: boolean;
     activeHardwareError: string | null;
     /** Increments on each successful `config/get` active fetch — editors may gate hydration on this. */
@@ -82,7 +82,7 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
     const [epoch, setEpoch] = useState(0);
     const latestFetch = useRef(0);
     const [serverRobotPackage, setServerRobotPackage] = useState('');
-    const { jointLimits: urdfJointLimits, mockHardware } = useRobotDescription(isConnected);
+    const { jointLimits: urdfJointLimits, simulated } = useRobotDescription(isConnected);
 
     const controllerConfigs = useMemo(
         () => controllerConfigsFromActive && toJointSpace(controllerConfigsFromActive, urdfJointLimits),
@@ -182,7 +182,7 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
             serverFlashedConfigName,
             serverFlashedAt,
             controllerConfigsFromActive: controllerConfigs,
-            mockHardware: mockHardware === true,
+            simulated,
             activeHardwareLoading,
             activeHardwareError,
             activeHardwareFetchEpoch: epoch,
@@ -199,7 +199,7 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
             serverFlashedConfigName,
             serverFlashedAt,
             controllerConfigs,
-            mockHardware,
+            simulated,
             activeHardwareLoading,
             activeHardwareError,
             epoch,

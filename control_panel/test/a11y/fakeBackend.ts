@@ -10,9 +10,10 @@ import { INSTANCE_API_PORT, ROBOT_URDF, ROS_SERVICES, ROS_TOPICS, instanceUnit, 
 /**
  * unreachable: no backend at all. idle: lucyd answers, no robot runs.
  * connected: lucyd runs one emulated InMoov and its ROS bridge answers.
+ * phone: the ROS bridge answers but lucyd does not, as on another device.
  * closing: lucyd answers, then says that it closes and is gone.
  */
-export type Connection = 'unreachable' | 'idle' | 'connected' | 'closing';
+export type Connection = 'unreachable' | 'idle' | 'connected' | 'phone' | 'closing';
 
 const INSTANCE = 'inmoov_urdf';
 const ROBOT_UNIT = `lucy.emulator@${INSTANCE}`;
@@ -42,6 +43,9 @@ function lucydReply(request: ClientRequest, connection: Connection): Reply {
     return { kind: 'done' };
 }
 
+/** What the robot says of itself: its description and its latched topics. */
+export interface FakeRobot { urdf: string; topics: Record<string, unknown> }
+
 type Answer = (text: string) => unknown[];
 
 const lucyd = (connection: Connection): Answer => (text) => {
@@ -51,15 +55,15 @@ const lucyd = (connection: Connection): Answer => (text) => {
 };
 
 /** Just enough rosbridge v2 for the panel to render a connected robot. */
-const rosbridge: Answer = (text) => {
+const rosbridge = (topics: FakeRobot['topics']): Answer => (text) => {
     const message = JSON.parse(text) as RosbridgeMessage;
     if (message.op === 'call_service') {
         // An unknown service fails, like one whose node is not running.
         const known = message.service! in ROS_SERVICES;
         return [{ op: 'service_response', id: message.id, service: message.service, values: known ? ROS_SERVICES[message.service!] : 'unknown service', result: known }];
     }
-    if (message.op === 'subscribe' && message.topic! in ROS_TOPICS) {
-        return [{ op: 'publish', topic: message.topic, msg: ROS_TOPICS[message.topic!] }];
+    if (message.op === 'subscribe' && message.topic! in topics) {
+        return [{ op: 'publish', topic: message.topic, msg: topics[message.topic!] }];
     }
     return [];
 };
@@ -68,19 +72,20 @@ const rosbridge: Answer = (text) => {
  * Fakes every socket the panel opens: the lucyd proxy, the ROS bridges and the
  * streams. A connection the state does not serve is closed, like an absent backend.
  */
-export async function fakeBackend(page: Page, connection: Connection, log?: (line: string) => void) {
+export async function fakeBackend(page: Page, connection: Connection, log?: (line: string) => void, robot: FakeRobot = { urdf: ROBOT_URDF, topics: ROS_TOPICS }) {
+    const hasRobot = connection === 'connected' || connection === 'phone';
     // The ROS service probes the bridge over HTTP before dialing it.
     await page.route(/\/(api|api-port\/\d+)\/ros(\?|$)/, (route) => (
-        connection === 'connected' ? route.fulfill({ status: 426 }) : route.fulfill({ status: 502 })
+        hasRobot ? route.fulfill({ status: 426 }) : route.fulfill({ status: 502 })
     ));
     await page.route(/\/robot\/description$/, (route) => (
-        connection === 'connected' ? route.fulfill({ body: ROBOT_URDF }) : route.fulfill({ status: 502 })
+        hasRobot ? route.fulfill({ body: robot.urdf }) : route.fulfill({ status: 502 })
     ));
-    let isLucydGone = connection === 'unreachable';
+    let isLucydGone = connection === 'unreachable' || connection === 'phone';
     const controllerWatchers: ((controller: string) => void)[] = [];
     await page.routeWebSocket(/.*/, (socket) => {
         const path = new URL(socket.url()).pathname;
-        if (connection === 'connected' && path.endsWith('/robot/stream')) {
+        if (hasRobot && path.endsWith('/robot/stream')) {
             socket.send(JSON.stringify({ client_id: 'a11y' }));
             socket.send(JSON.stringify({ description: 'changed' }));
             socket.onMessage((text) => {
@@ -92,7 +97,7 @@ export async function fakeBackend(page: Page, connection: Connection, log?: (lin
             return;
         }
         const answer = path === '/lucyd' && !isLucydGone ? lucyd(connection)
-            : connection === 'connected' && /^\/(api|api-port\/\d+)\/ros$/.test(path) ? rosbridge
+            : hasRobot && /^\/(api|api-port\/\d+)\/ros$/.test(path) ? rosbridge(robot.topics)
                 : null;
         if (!answer) {
             log?.(`${path} closed`);

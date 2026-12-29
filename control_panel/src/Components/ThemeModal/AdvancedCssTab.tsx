@@ -10,17 +10,18 @@ import {
     DownloadOutlined,
     LinkOutlined,
     CheckOutlined,
-    CopyOutlined,
     SafetyCertificateOutlined,
     SecurityScanOutlined,
     LockOutlined,
 } from '@ant-design/icons';
 import { fonts } from '../../Constants/theme';
+import { LUCY_THEME_TEMPLATE_CSS } from '../../Constants/themeTemplate';
 import {
     SecurityInspectionError,
     type CssSecurityInspectionResult,
     type FetchCssResult,
 } from '../../Services/cssSecurity.service';
+import { CopyButton } from '../CopyButton';
 import { SecurityViolationAlert, type SecurityAlertData } from './SecurityViolationAlert';
 
 const { Text, Paragraph } = Typography;
@@ -34,7 +35,6 @@ interface AdvancedCssTabProps {
     onLoadUrl: (url: string) => Promise<FetchCssResult>;
     onLoadFile: (file: File) => Promise<string>;
     onExportTemplate: () => void;
-    defaultPresetCss?: string;
 }
 
 export const AdvancedCssTab: React.FC<AdvancedCssTabProps> = ({
@@ -45,7 +45,6 @@ export const AdvancedCssTab: React.FC<AdvancedCssTabProps> = ({
     onLoadUrl,
     onLoadFile,
     onExportTemplate,
-    defaultPresetCss,
 }) => {
     const [editingCss, setEditingCss] = useState(customCss);
     const [urlInput, setUrlInput] = useState('');
@@ -336,9 +335,9 @@ export const AdvancedCssTab: React.FC<AdvancedCssTabProps> = ({
                     </span>
                 </div>
                 <Paragraph style={{ color: 'var(--color-text-secondary)', fontSize: 11, margin: '4px 0 12px' }}>
-                    Download the starter template stylesheet with documentation and tokens, or copy CSS properties directly to your clipboard.
+                    Starter stylesheet with documentation and tokens.
                 </Paragraph>
-                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
                     <Button
                         type="primary"
                         icon={<DownloadOutlined />}
@@ -352,16 +351,7 @@ export const AdvancedCssTab: React.FC<AdvancedCssTabProps> = ({
                     >
                         DOWNLOAD THEME TEMPLATE (.CSS)
                     </Button>
-                    <Button
-                        icon={<CopyOutlined />}
-                        onClick={() => {
-                            navigator.clipboard.writeText(defaultPresetCss || '');
-                            message.success('Theme CSS variables copied to clipboard');
-                        }}
-                        style={{ color: 'var(--color-text-primary)' }}
-                    >
-                        Copy Variables to Clipboard
-                    </Button>
+                    <CopyButton text={LUCY_THEME_TEMPLATE_CSS} what="theme template" />
                 </div>
             </div>
         </div>
