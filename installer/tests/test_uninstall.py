@@ -10,23 +10,26 @@ import pytest
 from lucy_folder import INSTALLER, Lucy
 
 posix = pytest.mark.skipif(sys.platform == "win32", reason="Lucy.exe asks the questions on Windows")
-HOME_FILES = (".local/state/lucy/teleop_gamepad.json", ".cache/lucy/meshes/arm.stl",
-              ".local/share/bash-completion/completions/lucy", ".local/share/zsh/site-functions/_lucy")
+HOME_FILES = (".cache/lucy/meshes/arm.stl", ".local/share/bash-completion/completions/lucy", ".local/share/zsh/site-functions/_lucy")
 CONFIG = ".local/share/lucy/robots/my_arm/hardware/active.yaml"
+GAMEPAD = ".local/state/lucy/gamepad.json"
+DATA = (CONFIG, GAMEPAD)
 
 
 @pytest.fixture(params=["compiled", "packages"])
 def lucy(request, tmp_path):
     lucy = Lucy(tmp_path, has_packages=request.param == "packages")
     for name in list(lucy.env):
-        if name.startswith("XDG_") or name in ("LUCY_BIN_DIR", "ZDOTDIR"):
+        if name.startswith("XDG_") or name in ("LUCY_BIN_DIR", "LUCY_DATA_DIR", "LUCY_CACHE_DIR", "ZDOTDIR"):
             del lucy.env[name]
     if request.param == "compiled":
         upstream = tmp_path / "upstream"
         lucy.git("clone", "-q", "--bare", str(lucy.root), str(upstream), cwd=tmp_path)
         lucy.git("remote", "add", "origin", str(upstream), cwd=lucy.root)
         lucy.git("fetch", "-q", "origin", cwd=lucy.root)
-    for name in (*HOME_FILES, CONFIG):
+    else:
+        use_packages(lucy)
+    for name in (*HOME_FILES, *DATA):
         write(tmp_path / name)
     lucy.env["USERPROFILE"] = str(tmp_path)
     if sys.platform == "win32":
@@ -34,6 +37,16 @@ def lucy(request, tmp_path):
     else:
         write(command(lucy), f"#!/bin/sh\nexec '{lucy.root}/lucy' \"$@\"\n")
     return lucy
+
+
+def use_packages(lucy):
+    """What an install and each start do."""
+    run_python(lucy, lucy.root / "installer", "import packages; packages.changed_files()")
+
+
+def run_python(lucy, folder, code):
+    subprocess.run([sys.executable, "-c", f"import sys; sys.path.insert(0, {str(folder)!r}); {code}"], cwd=lucy.root,
+                   env=lucy.env, capture_output=True, check=True)
 
 
 def write(path, text="x"):
@@ -60,7 +73,7 @@ def uninstall(lucy, *answers):
 
 
 def left(home):
-    return [name for name in (*HOME_FILES, CONFIG) if (home / name).exists()]
+    return [name for name in (*HOME_FILES, *DATA) if (home / name).exists()]
 
 
 @posix
@@ -69,7 +82,35 @@ def test_it_removes_the_folder_and_the_home_files_but_keeps_the_configurations(l
     assert result.returncode == 0, result.stderr
     assert str(lucy.root) in result.stdout and str(tmp_path / ".cache/lucy") in result.stdout
     assert not lucy.root.exists() and not command(lucy).exists()
-    assert left(tmp_path) == [CONFIG] and f"are in {tmp_path / '.local/share/lucy'}" in result.stdout
+    assert left(tmp_path) == [*DATA]
+    assert f"are in {tmp_path / '.local/share/lucy'} and {tmp_path / '.local/state/lucy'}." in result.stdout
+
+
+@posix
+def test_the_buttons_of_the_gamepad_are_kept_with_the_configurations(lucy, tmp_path):
+    assert uninstall(lucy, "y", "n").returncode == 0 and (tmp_path / GAMEPAD).exists()
+
+
+@posix
+@pytest.mark.parametrize("from_file", [False, True])
+def test_the_folders_that_the_user_chose_are_the_ones_removed(lucy, tmp_path, from_file):
+    chosen = {"LUCY_DATA_DIR": str(tmp_path / "mydata"), "LUCY_CACHE_DIR": str(tmp_path / "mycache")}
+    write(tmp_path / "mydata" / "robots" / "active.yaml")
+    write(tmp_path / "mycache" / "arm.stl")
+    if from_file:
+        (lucy.root / ".git" / "info" / "exclude").write_text(".env\n")
+        write(lucy.root / ".env", "".join(f"{name}={value}\n" for name, value in chosen.items()))
+    else:
+        lucy.env.update(chosen)
+    result = uninstall(lucy, "y", "y")
+    assert result.returncode == 0 and str(tmp_path / "mydata") in result.stdout
+    assert not (tmp_path / "mydata").exists() and not (tmp_path / "mycache").exists() and (tmp_path / CONFIG).exists()
+
+
+@posix
+def test_a_cache_folder_that_holds_the_data_is_kept(lucy, tmp_path):
+    lucy.env["LUCY_CACHE_DIR"] = str(tmp_path / ".local")
+    assert uninstall(lucy, "y", "n").returncode == 0 and (tmp_path / CONFIG).exists()
 
 
 @posix
@@ -114,6 +155,25 @@ def test_a_folder_with_work_of_the_user_is_kept(lucy, tmp_path, work):
 
 
 @posix
+def test_a_module_of_the_user_in_a_folder_without_git_is_kept(lucy, tmp_path):
+    shutil.rmtree(lucy.root / ".git")
+    mine = lucy.modules / "robots" / "my_arm"
+    write(mine / "module.toml")
+    result = uninstall(lucy, "y", "y")
+    assert result.returncode == 1 and "modules/robots/my_arm/" in result.stderr
+    assert json.loads(script(lucy, "plan"))["work"] == ["modules/robots/my_arm/"]
+    shutil.rmtree(mine)
+    assert uninstall(lucy, "y", "n").returncode == 0 and not lucy.root.exists()
+
+
+@posix
+def test_a_release_compiled_in_place_of_its_packages_is_not_work_of_the_user(lucy):
+    shutil.rmtree(lucy.packages, ignore_errors=True)  # As install.py does.
+    result = uninstall(lucy, "y", "n")
+    assert result.returncode == 0, result.stderr
+
+
+@posix
 def test_a_folder_that_git_cannot_check_is_kept(lucy, tmp_path):
     (lucy.root / ".git" / "HEAD").write_text("broken")
     result = uninstall(lucy, "y", "y")
@@ -153,6 +213,7 @@ def test_the_environment_that_the_install_writes_is_not_work_of_the_user(lucy):
     lucy.git("commit", "-qm", "manifest", cwd=lucy.root)
     if lucy.has_packages:
         (lucy.packages / "commit").write_text(lucy.git("rev-parse", "HEAD", cwd=lucy.root))
+        use_packages(lucy)
     else:
         lucy.git("push", "-q", "origin", "master", cwd=lucy.root)
     manifest.write_text('[environments]\nlocal = { features = [], solve-group = "lucy" }\n# <<< generated\n')
@@ -168,6 +229,27 @@ def test_what_another_lucy_uses_stays(lucy, tmp_path):
     result = uninstall(lucy, "y", "y")
     assert result.returncode == 0 and str(other) in result.stdout
     assert not lucy.root.exists() and command(lucy).exists() and len(left(tmp_path)) == 5
+
+
+@posix
+@pytest.mark.parametrize("folder", ["other", "l'autre"])
+@pytest.mark.parametrize("before", ["#!/bin/sh\nexec '{}/lucy' \"$@\"\n", '#!/bin/sh\nexec "python3" "{}/installer/lucy_cli.py" "$@"\n'])
+def test_the_lucy_installed_before_this_one_gets_its_command_back(lucy, tmp_path, folder, before):
+    other = tmp_path / folder
+    write(other / "installer" / "lucy_cli.py", "print('the other one')")
+    write(other / "lucy", "#!/bin/sh\necho the other one\n")
+    (other / "lucy").chmod(0o755)
+    write(command(lucy), before.format(str(other).replace("'", "'\\''") if "exec '" in before else other))
+    if lucy.has_packages:
+        assert lucy("install").returncode == 0
+        write(command(lucy), f"#!/bin/sh\nexec '{lucy.root}/lucy' \"$@\"\n")  # As install.sh does.
+    else:
+        run_python(lucy, INSTALLER.parent, f"import install; install.install_lucy_command({str(lucy.root)!r})")
+    result = uninstall(lucy, "y", "y")
+    assert result.returncode == 0 and str(other) in result.stdout, result.stderr
+    assert not lucy.root.exists() and len(left(tmp_path)) == 5
+    command(lucy).chmod(0o755)
+    assert subprocess.run([command(lucy)], env=lucy.env, capture_output=True, text=True).stdout == "the other one\n"
 
 
 @posix
@@ -204,12 +286,12 @@ def script(lucy, *words):
 
 
 def test_lucy_exe_reads_the_plan_then_removes_only_what_is_outside_the_folder(lucy, tmp_path):
-    data = str(tmp_path / ".local" / "share" / "lucy")
+    data = f"{tmp_path / '.local' / 'share' / 'lucy'} and {tmp_path / '.local' / 'state' / 'lucy'}"
     assert json.loads(script(lucy, "plan")) == {"work": [], "data": data}
     write(lucy.root / "mine.txt")
     assert json.loads(script(lucy, "plan"))["work"] == ["mine.txt"]
     script(lucy, "home")
-    assert left(tmp_path) == [CONFIG] and not command(lucy).exists()
+    assert left(tmp_path) == [*DATA] and not command(lucy).exists()
     script(lucy, "home", "--data")
     assert left(tmp_path) == [] and lucy.root.exists()
     shutil.rmtree(tmp_path / ".local")

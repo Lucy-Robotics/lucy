@@ -31,7 +31,7 @@ public static class Uninstaller
             if (choice is < 0 or 2) return false;
             if (choice == 1 && plan.Data != null)
             {
-                var data = Dialogs.ChooseDanger("Uninstall Lucy", "Also remove your robot configurations and recordings?", plan.Data, 1,
+                var data = Dialogs.ChooseDanger("Uninstall Lucy", "Also remove your robot configurations, recordings and settings?", plan.Data, 1,
                     "Keep them", "Remove them", "Cancel");
                 if (data is < 0 or 2) return false;
                 withData = data == 1;

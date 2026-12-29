@@ -98,6 +98,14 @@ public class UninstallTests
     }
 
     [Fact]
+    public void AWorkspaceInTheFolderOfTheAppIsKept()
+    {
+        var lines = Integration.CleanupScript(42, Array.Empty<string>());
+        Assert.Contains($"rmdir \"{AppPaths.DataDir}\"", lines); // Only when empty.
+        Assert.DoesNotContain($"rmdir /s /q \"{AppPaths.DataDir}\"", lines);
+    }
+
+    [Fact]
     public void ThePlanOfTheScriptIsRead()
     {
         var plan = UninstallPlan.Parse("{\"work\": [\"mine.txt\"], \"data\": \"C:\\\\Users\\\\me\\\\.local\\\\share\\\\lucy\"}\r\n");

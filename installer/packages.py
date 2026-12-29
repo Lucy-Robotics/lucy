@@ -22,6 +22,7 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import clones  # noqa: E402
 import module_selection  # noqa: E402
 import place  # noqa: E402
 from place import GIT  # noqa: E402
@@ -39,12 +40,18 @@ def git(*command: str) -> str:
     return subprocess.run([GIT, *command], cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True).stdout
 
 
-def changed_files() -> list[str]:
-    """Those of Lucy that are not as in the packages."""
+def packaged_commit() -> str:
+    """What the packages were built from. A remote branch keeps it known as published, even without the packages."""
     commit = (FOLDER / "commit").read_text(encoding="utf-8").strip()
     if subprocess.run([GIT, "cat-file", "-e", f"{commit}^{{commit}}"], cwd=ROOT, stderr=subprocess.DEVNULL).returncode:
         git("fetch", "--quiet", "--depth", "1", "origin", commit)
-    listed = git("diff", "--name-only", "-z", commit) + git("ls-files", "-z", "--others", "--exclude-standard")
+    git("update-ref", "refs/remotes/release/packages", commit)
+    return commit
+
+
+def changed_files() -> list[str]:
+    """Those of Lucy that are not as in the packages."""
+    listed = git("diff", "--name-only", "-z", packaged_commit()) + git("ls-files", "-z", "--others", "--exclude-standard")
     return [name for name in listed.split("\0") if name]
 
 
@@ -157,6 +164,7 @@ def compile_changes() -> bool:
 
 
 def build(names: list[str] | None = None) -> int:
+    clones.remember(ROOT)
     catalog = module_selection.catalog(ROOT)
     picks = picked(catalog) if names is None else names
     modules = module_selection.resolve(picks, catalog)

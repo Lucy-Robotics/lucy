@@ -66,6 +66,8 @@ class Lucy:
             for package in entry["packages"]:
                 (home / package.removeprefix("lucy_")).mkdir()
                 (home / package.removeprefix("lucy_") / "package.xml").write_text(f"<package><name>{package}</name></package>")
+        python = Path("modules", "core", "config_generator", "lucy_config_generator")
+        shutil.copytree(INSTALLER.parent / python, self.root / python, ignore=skipped)
         (self.root / "installer" / "modules.json").write_text(json.dumps(CATALOG))
         (self.root / "pixi.toml").touch()
         (self.root / ".gitignore").write_text("/.lucy/\n/install/\n/build/\n__pycache__/\n")

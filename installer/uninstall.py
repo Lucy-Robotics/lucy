@@ -11,7 +11,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -20,58 +19,45 @@ from pathlib import Path
 from typing import Callable
 
 import running_lucy
+from clones import another_lucy, home_folder, lucy_command, start_instead, started_by_command, state_folder
+from env_file import load_dotenv
 from own_work import work_in_lucy
-from place import ROOT, lucy_bin_dir
+from place import MODULES, ROOT
+
+sys.path.insert(0, str(MODULES / "core" / "config_generator"))
+from lucy_config_generator.data_dir import lucy_cache_dir, lucy_data_dir  # noqa: E402
 
 USB_RULES = Path("/etc/udev/rules.d")
-COMMAND = re.compile(r"""exec '(.+)/lucy'|"([^"\n]+)[/\\]installer[/\\]lucy_cli\.py\"""")
 SHOWN = 5
 
 
-def home_folder(variable: str, default: str) -> Path:
-    chosen = Path(os.environ.get(variable) or "")
-    return (chosen if chosen.is_absolute() else Path.home() / default) / "lucy"
-
-
 def data_folder() -> Path:
-    return home_folder("XDG_DATA_HOME", ".local/share")
-
-
-def lucy_command() -> Path:
-    return lucy_bin_dir() / ("lucy.cmd" if sys.platform == "win32" else "lucy")
-
-
-def started_by(command: Path) -> Path | None:
-    """The folder of the Lucy that this command starts, None for the command of another program."""
-    try:
-        found = COMMAND.search(command.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError):
-        return None
-    return Path((found[1] or found[2]).replace("'\\''", "'")).resolve() if found else None
-
-
-def another_lucy() -> Path | None:
-    folder = started_by(lucy_command())
-    return folder if folder and folder != ROOT and (folder / "installer" / "lucy_cli.py").is_file() else None
+    return ROOT / lucy_data_dir()
 
 
 def outside_folder() -> list[Path]:
     """What Lucy wrote outside its folder and writes again when needed. Another Lucy still uses it."""
     if another_lucy():
         return []
-    data = data_folder()
-    paths = [home_folder("XDG_STATE_HOME", ".local/state"), home_folder("XDG_CACHE_HOME", ".cache"),
-             Path.home() / ".cache" / "lucy",
-             data.parent / "bash-completion" / "completions" / "lucy", data.parent / "zsh" / "site-functions" / "_lucy"]
-    if started_by(lucy_command()):
+    shared = home_folder("XDG_DATA_HOME", ".local/share")
+    paths = [ROOT / lucy_cache_dir(), Path.home() / ".cache" / "lucy",
+             shared / "bash-completion" / "completions" / "lucy", shared / "zsh" / "site-functions" / "_lucy"]
+    if started_by_command():
         paths.insert(0, lucy_command())
-    return [path for path in dict.fromkeys(paths) if os.path.lexists(path)]
+    # LUCY_CACHE_DIR can be a folder that also holds the data.
+    kept = [folder for data in (data_folder(), state_folder()) for folder in (data, *data.parents)]
+    return [path for path in dict.fromkeys(paths) if os.path.lexists(path) and path not in kept]
 
 
-def user_data() -> Path | None:
-    """The robot configurations, the recordings and the journal."""
-    folder = data_folder()
-    return folder if not another_lucy() and folder.is_dir() and any(folder.iterdir()) else None
+def user_data() -> list[Path]:
+    """The robot configurations, the recordings and the journal, then the settings, such as the buttons of the gamepad."""
+    if another_lucy():
+        return []
+    return [folder for folder in dict.fromkeys([data_folder(), state_folder()]) if folder.is_dir() and any(folder.iterdir())]
+
+
+def names(folders: list[Path]) -> str:
+    return " and ".join(map(str, folders))
 
 
 def remove(path: Path) -> None:
@@ -82,11 +68,12 @@ def remove(path: Path) -> None:
 
 
 def remove_outside(with_data: bool) -> None:
-    data = user_data()
-    for path in outside_folder():
-        remove(path)
-    if data and with_data:
-        remove(data)
+    other = another_lucy()
+    if other and started_by_command() == ROOT:
+        start_instead(other)
+    for path in [*outside_folder(), *(user_data() if with_data else [])]:
+        if os.path.lexists(path):  # One can hold the next.
+            remove(path)
 
 
 def confirms(question: str) -> bool:
@@ -129,6 +116,7 @@ def refusal() -> str | None:
 
 
 def main(stop: Callable[[], int]) -> int:
+    load_dotenv(ROOT)
     reason = refusal()
     if reason:
         print(f"lucy: {reason}", file=sys.stderr)
@@ -139,7 +127,7 @@ def main(stop: Callable[[], int]) -> int:
         print(f"The lucy command and your settings stay, for the Lucy in {other}.")
     if not confirms("Remove Lucy?"):
         return 1
-    with_data = bool(data) and confirms(f"Also remove your robot configurations and recordings, in {data}?")
+    with_data = bool(data) and confirms(f"Also remove your robot configurations, recordings and settings, in {names(data)}?")
     if not stop_running(stop):
         print("lucy: Lucy still runs, nothing was removed. Quit it, then run lucy uninstall again.", file=sys.stderr)
         return 1
@@ -149,7 +137,7 @@ def main(stop: Callable[[], int]) -> int:
     except OSError as error:
         print(f"lucy: could not remove everything: {error}", file=sys.stderr)
         return 1
-    print("Lucy is removed." + (f" Your robot configurations and recordings are in {data}." if data and not with_data else ""))
+    print("Lucy is removed." + (f" Your robot configurations, recordings and settings are in {names(data)}." if data and not with_data else ""))
     if not other and any(USB_RULES.glob("99-lucy-*.rules")):
         print(f"The USB rule needs your password: sudo rm {USB_RULES}/99-lucy-*.rules")
     return 0
@@ -160,8 +148,8 @@ if __name__ == "__main__":
     parser.add_argument("command", choices=["plan", "home"])
     parser.add_argument("--data", action="store_true")
     arguments = parser.parse_args()
+    load_dotenv(ROOT)
     if arguments.command == "home":
         remove_outside(arguments.data)
     else:
-        folder = user_data()
-        print(json.dumps({"work": work_in_lucy(), "data": str(folder) if folder else None}))
+        print(json.dumps({"work": work_in_lucy(), "data": names(user_data()) or None}))

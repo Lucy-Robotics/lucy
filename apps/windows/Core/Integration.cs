@@ -77,8 +77,8 @@ public static class Integration
             dirs.Add(Path.GetFullPath(workspaceToDelete));
         if (Directory.Exists(AppPaths.LegacyExeDir))
             dirs.Add(AppPaths.LegacyExeDir);
-        if (Directory.Exists(AppPaths.DataDir))
-            dirs.Add(AppPaths.DataDir);
+        if (Directory.Exists(Log.Directory))
+            dirs.Add(Log.Directory);
         var updateExe = AppUpdate.UpdateExePath;
         if (dirs.Count == 0 && updateExe == null) return;
 
@@ -108,6 +108,7 @@ public static class Integration
         };
         if (updateExe != null) lines.Add($"\"{updateExe}\" --uninstall --silent");
         lines.AddRange(dirs.Select(d => $"rmdir /s /q \"{d}\""));
+        lines.Add($"rmdir \"{AppPaths.DataDir}\""); // Without /s: a workspace can be in it.
         lines.Add("(goto) 2>nul & del \"%~f0\"");
         return lines;
     }
