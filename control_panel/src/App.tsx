@@ -19,11 +19,12 @@ import { NotFound } from './Pages/NotFound';
 import { ActiveHardwareRosProvider } from './contexts/ActiveHardwareRosContext';
 import { PaginatedCategoriesProvider } from './contexts/PaginatedCategoriesContext';
 import { useTheme } from './contexts/ThemeContext';
-import { RobotInstancesProvider } from './contexts/RobotInstancesContext';
+import { RobotInstancesProvider, useRobotInstancesContext } from './contexts/RobotInstancesContext';
 
 /* Components */
 import { AuthForm } from './Components/AuthForm';
 import { LucyLoader } from './Components/LucyLoader';
+import { LucyStopped } from './Components/LucyStopped';
 import { Page } from './Components/Page';
 import { GettingStartedModal } from './Components/GettingStartedModal';
 import { RemoteControlBorder } from './Components/RemoteControlBorder';
@@ -59,6 +60,7 @@ const RoutedPage = () => {
     const { pathname } = useLocation();
     useBootRouting();
     const screens = useBreakpoint();
+    const { isClosed } = useRobotInstancesContext();
     const page = PAGE_CONFIG[pathname];
     const PageComponent = page?.component ?? NotFound;
     let removeScrollbars = page?.removeScrollbars ?? false;
@@ -68,6 +70,9 @@ const RoutedPage = () => {
     } else if (!screens.md) {
         removeScrollbars = false;
     }
+
+    // With its header, which dials the bridge again once Lucy is back.
+    if (isClosed) return <Page showHeader title contentStyle={{ display: 'grid', placeContent: 'center' }}><LucyStopped /></Page>;
 
     return (
         <Page

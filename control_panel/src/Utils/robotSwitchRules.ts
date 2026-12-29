@@ -13,7 +13,6 @@ const BLOCKED_BY: Record<Exclude<RobotController, 'none'>, string> = {
     other: 'Another client is controlling the robot: it must turn CONTROL off before the robot can be switched',
 };
 
-export function switchBlockedReason(controller: RobotController, switchingToName: string | null): string | null {
-    if (switchingToName) return `Switching to ${switchingToName}…`;
+export function switchBlockedReason(controller: RobotController): string | null {
     return controller === 'none' ? null : BLOCKED_BY[controller];
 }

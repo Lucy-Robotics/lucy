@@ -14,6 +14,8 @@ const CONNECT_RETRY_MS = 2000;
 
 export interface RobotInstances {
     instances: InstanceInfo[];
+    /** lucyd answered once: an empty list then means that no robot runs. */
+    isListed: boolean;
     selected?: string;
     error?: string;
     templates: { module: string; template: string }[];
@@ -31,6 +33,7 @@ export interface RobotInstances {
  */
 export function useRobotInstances(client: LucydClient | null, connected: boolean, modules: ModuleInfo[]): RobotInstances {
     const [instances, setInstances] = useState<InstanceInfo[]>([]);
+    const [isListed, setIsListed] = useState(false);
     const [selected, setSelected] = useState<string | undefined>(undefined);
     const [error, setError] = useState<string | undefined>(undefined);
 
@@ -41,6 +44,8 @@ export function useRobotInstances(client: LucydClient | null, connected: boolean
             setError(undefined);
         } catch (err) {
             setError(err instanceof Error ? err.message : String(err));
+        } finally {
+            setIsListed(true);
         }
     }, [client]);
 
@@ -117,6 +122,7 @@ export function useRobotInstances(client: LucydClient | null, connected: boolean
 
     return {
         instances,
+        isListed,
         selected,
         error,
         templates: robotTemplates(modules),

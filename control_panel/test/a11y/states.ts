@@ -50,6 +50,10 @@ export const STATES: State[] = [
     )))),
     ...CVD_THEMES.map((theme) => ({ id: `control.connected.${theme}`, route: '/', connection: 'connected' as const, theme })),
     { id: 'control.unreachable.default', route: '/', connection: 'unreachable', theme: 'default' },
+    ...MAIN_THEMES.map((theme) => ({
+        id: `closed.${theme}`, route: '/', connection: 'closing' as const, theme,
+        open: (page: Page) => page.getByText('LUCY IS STOPPED').waitFor(),
+    })),
     { id: 'not-found.idle.default', route: '/does-not-exist', connection: 'idle', theme: 'default' },
     { id: 'getting-started.connected.default', route: '/', connection: 'connected', theme: 'default', firstVisit: true },
     { id: 'settings.connected.default', route: '/', connection: 'connected', theme: 'default', open: openSettings },
@@ -83,7 +87,7 @@ export async function openState(page: Page, state: State) {
     // The header shows the ROS bridge client count once the bridge is up.
     if (state.connection === 'connected' && !state.login) {
         await instanceBridge;
-        await page.locator('.header-status-box').waitFor({ timeout: 15_000 });
+        await page.locator('.header-status-box').filter({ hasText: /\d/ }).waitFor({ timeout: 15_000 });
     }
     await settle(page);
     if (state.open) {
@@ -103,7 +107,7 @@ export async function settle(page: Page) {
     await page.addStyleTag({
         // The dotted page grid is decoration: axe would leave all text over it undecided.
         content: `*, *::before, *::after { animation-duration: 0s !important; animation-delay: 0s !important; transition: none !important; caret-color: transparent !important; }
-            .lucy-grid-bg { background-image: none !important; }`,
+            .lucy-grid-bg, .ant-layout.lucy-grid-bg { background-image: none !important; }`,
     });
     // Robot state, stack status and service answers arrive over the fake sockets: wait
     // until the page stops changing, so a loaded machine scans the same page as an idle one.

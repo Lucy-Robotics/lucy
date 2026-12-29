@@ -42,7 +42,10 @@ export function fakeLucyd(backends: string[]) {
             const answer = request.cmd === 'start' && refusal ? { error: refusal } : { reply: replyTo(request) };
             queueMicrotask(() => this.onmessage?.({ data: JSON.stringify({ type: 'response', id: request.id, ...answer }) }));
         }
-        close() { this.readyState = 3; }
+        close() {
+            this.readyState = 3;
+            this.onclose?.();
+        }
     }
 
     const globals = globalThis as unknown as { WebSocket: unknown };
@@ -62,6 +65,12 @@ export function fakeLucyd(backends: string[]) {
                 ? instances.filter((entry) => entry.instance !== instance)
                 : [{ instance, args: [instance], ports: [{ unit: `core.api@${instance}`, port: INSTANCE_API_PORT }] }];
             for (const socket of sockets) socket.onmessage?.({ data: JSON.stringify({ type: 'event', event: 'state', unit: name, state, job }) });
+        }),
+        shutDown: () => act(async () => {
+            for (const socket of sockets.splice(0)) {
+                socket.onmessage?.({ data: JSON.stringify({ type: 'event', event: 'shutting_down' }) });
+                socket.close();
+            }
         }),
         restore: () => { globals.WebSocket = previous; },
     };

@@ -12,22 +12,16 @@ import { stopOrder } from '../Services/lucyd/launch.ts';
 import { RosService } from '../Services/ros/ros.service.ts';
 
 const STOP_TOPIC = '/lucy/stop';
-export const STOPPED_KEY = 'lucy-stopped';
 
 export function StopLucyButton({ isConnected }: { isConnected: boolean }) {
     const topicRef = useRef<ROSLIB.Topic | null>(null);
-    const { client, status, modules } = useRobotInstancesContext();
+    const { client, status, modules, expectClose } = useRobotInstancesContext();
     const lucydUnits = client && status === 'connected' ? stopOrder(modules) : [];
     const canStop = isConnected || lucydUnits.length > 0;
 
     useEffect(() => {
-        if (status === 'connected') sessionStorage.removeItem(STOPPED_KEY);
-    }, [status]);
-
-    useEffect(() => {
         const ros = RosService.getInstance().rosConnection;
         if (!isConnected || !ros) return;
-        sessionStorage.removeItem(STOPPED_KEY);
         const topic = new ROSLIB.Topic({ ros, name: STOP_TOPIC, messageType: 'std_msgs/msg/String' });
         topic.advertise();
         topicRef.current = topic;
@@ -38,7 +32,7 @@ export function StopLucyButton({ isConnected }: { isConnected: boolean }) {
     }, [isConnected]);
 
     const stop = () => {
-        sessionStorage.setItem(STOPPED_KEY, '1');
+        expectClose();
         if (client && lucydUnits.length > 0) {
             for (const unit of lucydUnits) {
                 client.request({ cmd: 'stop', unit }).catch((error: unknown) => console.warn(`lucyd did not confirm stopping ${unit}:`, error));

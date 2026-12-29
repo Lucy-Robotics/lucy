@@ -9,8 +9,14 @@ import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import Robot3DViewer from '../src/Pages/Robot3DViewer.tsx';
+import { describeRobot } from './describeRobot.ts';
+import { fakeRosConnection } from './fakeRosConnection.ts';
+import { ROBOT_URDF } from './fixtures/backendReplies.ts';
 
 globalThis.Event = window.Event;
+// jsdom has no WebGL, and three-stdlib asks once whether a context exists: answer before the first test.
+Object.assign(window, { WebGLRenderingContext: class {} });
+Object.assign(window.HTMLCanvasElement.prototype, { getContext: () => ({ getExtension: () => null }) });
 const phoneMatchMedia = window.matchMedia;
 const desktopMatchMedia = ((query: string) => ({ ...phoneMatchMedia(query), matches: /min-width/.test(query) })) as typeof window.matchMedia;
 
@@ -18,8 +24,10 @@ let unmount = async () => {};
 async function openViewer(matchMedia: typeof window.matchMedia) {
     localStorage.clear();
     window.matchMedia = matchMedia;
-    const view = await render(React.createElement(Robot3DViewer, { noRobot: true }));
+    const view = await render(React.createElement(Robot3DViewer));
     unmount = view.unmount;
+    fakeRosConnection();
+    await describeRobot(ROBOT_URDF);
     return view.container;
 }
 afterEach(async () => {
@@ -43,7 +51,7 @@ test('on a phone the 3D view shows one settings button and no mouse help', async
     const container = await openViewer(phoneMatchMedia);
     assert.ok(settingsButton());
     assert.equal(isOpen(), false);
-    assert.doesNotMatch(container.textContent!, /CONTROLS \(HELP\)|VIEW SETTINGS/);
+    assert.doesNotMatch(container.textContent!, /HELP|VIEW SETTINGS/);
 });
 
 test('on a phone a setting changed from the settings button is applied', async () => {
@@ -70,10 +78,12 @@ test('on a phone Escape inside the settings closes them and focuses their button
     assert.equal(document.activeElement, settingsButton());
 });
 
-test('on a desktop the mouse help and the settings keep their boxes', async () => {
+test('on a desktop the mouse help keeps its box, and three dots open the one of the settings', async () => {
     const container = await openViewer(desktopMatchMedia);
     assert.equal(settingsButton(), null);
-    assert.match(container.textContent!, /CONTROLS \(HELP\)/);
+    assert.match(container.textContent!, /HELP/);
+    assert.doesNotMatch(container.textContent!, /VIEW SETTINGS/);
+    await act(async () => container.querySelector<HTMLElement>('[aria-label="VIEW SETTINGS"]')!.click());
     assert.match(container.textContent!, /VIEW SETTINGS/);
 });
 

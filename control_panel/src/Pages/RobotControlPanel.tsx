@@ -10,16 +10,18 @@ import React, {
     useCallback,
     useContext,
     useMemo,
+    useSyncExternalStore,
 } from 'react';
 import { FollowerCalibrationBadge } from '../features/hardwareConfiguration/calibration/FollowerCalibrationBadge.tsx';
 import { armUnreachable, controlUnavailableReason } from '../features/hardwareConfiguration/calibration/calibrationGate.ts';
 import { useCalibrationIdentity } from '../features/hardwareConfiguration/calibration/useFollowerArm.ts';
-import { Typography, Space, Button, Alert, Spin, Grid, Tooltip, message } from 'antd';
+import { Typography, Space, Button, Card, Grid, Tooltip, message } from 'antd';
 import { ExtensionsIcon } from '../Components/ExtensionsIcon.tsx';
 
 import { JointStateHandler } from "../Services/ros/handlers/JointState.handler";
 import { JointMoveContext, createJointMoveStore } from '../hooks/useJointMove';
 import { ControlModeHandler } from "../Services/ros/handlers/ControlMode.handler";
+import { RosService } from '../Services/ros/ros.service.ts';
 
 import { useRosConnection } from "../hooks/useRosConnection.hook";
 import { robotComponents, useModuleWindows, type ControlPage } from '../features/panelModules.ts';
@@ -30,8 +32,10 @@ import { useLucyModules } from '../hooks/useLucyModules.ts';
 import { useLucydRobotSelection } from '../hooks/useLucydRobotSelection.ts';
 import { backendModule } from '../Services/lucyd/launch.ts';
 import { useStackStatus } from '../hooks/useStackStatus.ts';
+import { useRobotWait } from '../hooks/useRobotWait.ts';
 import { usePublishTargetPose } from '../hooks/usePublishTargetPose.ts';
 import { useActiveHardwareRos } from '../contexts/ActiveHardwareRosContext';
+import { useRobotInstancesContext } from '../contexts/RobotInstancesContext.tsx';
 
 import type { JointControlState } from '../Constants/robotTypes';
 import {
@@ -54,7 +58,7 @@ import { useMotorOverheatGuard } from "../hooks/useMotorOverheatGuard";
 import { takeControlFromCurrentPose } from "../Services/ros/takeControlFromCurrentPose";
 import { withJointsEncoderFeedback } from "../Utils/jointFeedback.utils";
 import { MovableModal } from '../Components/MovableModal';
-import { isShowDegreesEnabled } from '../Components/SettingsModal';
+import { isAutoConnectEnabled, isShowDegreesEnabled } from '../Components/SettingsModal';
 import type { ControllerJointConfig } from '../Constants/rosConfig';
 import {
     UI_ACCENT_GREEN,
@@ -78,7 +82,8 @@ import { switchBlockedReason } from '../Utils/robotSwitchRules.ts';
 import { robotLabel } from '../Utils/robotPackages.ts';
 import { ManageModulesModal } from '../Components/ControlPage/ManageModulesModal.tsx';
 import { addonModules, backendModules, robotModules } from '../Utils/manageModules.ts';
-import { StackProgress } from '../Components/ControlPage/StackProgress.tsx';
+import { JointPanelSkeleton } from '../Components/ControlPage/JointPanelSkeleton.tsx';
+import { RobotWaitNotice } from '../Components/ControlPage/RobotWaitNotice.tsx';
 import { useMeasuredHeight } from '../hooks/useMeasuredHeight';
 import { ANGLE_NOISE_RAD, withinNoise } from '../Utils/servoNoise.ts';
 import { CommandRail, COMMAND_RAIL_WIDTH } from '../Components/ControlPage/CommandRail.tsx';
@@ -159,15 +164,22 @@ const ControlTakenModal: React.FC<ControlTakenModalProps> = ({
     </MovableModal>
 );
 
+function subscribeAutoConnect(onChange: () => void) {
+    window.addEventListener('autoConnectChanged', onChange);
+    return () => window.removeEventListener('autoConnectChanged', onChange);
+}
+
 function warnControlReleased(reason: string) {
     message.warning({ content: `Control released: ${reason}`, key: 'control-released' });
 }
 
 export const RobotControlPanel: React.FC = () => {
-    const { isConnected, isConnecting } = useRosConnection();
+    const { isConnected, isDisconnected, connect } = useRosConnection();
+    const isAutoConnectOn = useSyncExternalStore(subscribeAutoConnect, isAutoConnectEnabled);
     const launcherStatus = useStackStatus(isConnected);
     const launcher = useRobotSelection(isConnected, launcherStatus);
     const lucyd = useLucydRobotSelection(isConnected);
+    const { isAsking: isAskingLucyd } = useRobotInstancesContext();
     const stackStatus = lucyd ? lucyd.stackStatus : launcherStatus;
     const noRobot = lucyd?.noRobot ?? false;
     const { robots, switchingTo, switchingBackend, switchTimedOut, selectRobot, selectBackend, dismissSwitch } = lucyd ?? launcher;
@@ -192,8 +204,6 @@ export const RobotControlPanel: React.FC = () => {
     const [jointMoveStore] = useState(createJointMoveStore);
     const jointsRef = useRef<JointControlState[]>(joints);
     const actualPositionsRef = useRef<Map<string, number>>(new Map());
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState<string | null>(null);
     const [showDegrees, setShowDegrees] = useState(isShowDegreesEnabled);
     const [categoryOrder, setCategoryOrder] = useState<string[]>([]);
     const [activeControllerId, setActiveControllerId] = useState(
@@ -208,6 +218,20 @@ export const RobotControlPanel: React.FC = () => {
         ? `Lucy is not ready (${stackStatus.label || stackStatus.status})`
         : '';
     const unavailableReason = stackNotReady || controlUnavailableReason(blockedReason, calibrationIdentity);
+    const wait = useRobotWait({
+        isAskingLucyd,
+        isConnected,
+        needsConnect: isDisconnected && !isAutoConnectOn,
+        noRobot,
+        isSwitching: switchingTo !== null || switchingBackend !== null,
+        switchTimedOut,
+        status: stackStatus,
+        robotName: robotLabel(switchingTo ?? stackStatus?.robot ?? '', robots?.names) || 'Lucy',
+        hasConfig: controllerConfigsFromActive !== null,
+        isConfigLoading: activeHardwareLoading,
+        configError: activeHardwareError,
+    });
+    const isWaiting = wait.reason !== '';
     const hudBlockedReason = serverRobotPackage && armUnreachable(calibrationIdentity) ? '' : blockedReason;
     const motorOverheat = useMotorOverheatGuard(isConnected, isSending, controllerConfigsFromActive);
     const trippedJointsRef = useRef(motorOverheat.trippedJoints);
@@ -291,37 +315,22 @@ export const RobotControlPanel: React.FC = () => {
 
     useEffect(() => {
         if (!isConnected) {
-            setLoading(false);
-            setError(null);
             JointStateHandler.getInstance([]);
             setJoints([]);
             setCategoryOrder([]);
             return;
         }
 
-        if (activeHardwareLoading) {
-            setLoading(true);
-            setError(null);
-            return;
-        }
-
-        setLoading(false);
-
-        if (activeHardwareError) {
-            setError(activeHardwareError);
-            return;
-        }
+        if (activeHardwareLoading || activeHardwareError) return;
 
         const ctrls = controllerConfigsFromActive;
         if (!ctrls || ctrls.length === 0) {
-            setError(null);
             JointStateHandler.getInstance([]);
             setJoints([]);
             setCategoryOrder([]);
             return;
         }
 
-        setError(null);
         JointStateHandler.getInstance(ctrls);
         const mapByJoint = new Map<string, ActuatorMapping>();
         for (const c of ctrls) {
@@ -648,118 +657,58 @@ export const RobotControlPanel: React.FC = () => {
     const moduleWindows = useModuleWindows(controlPage);
     const windows = moduleWindows.filter(({ group }) => group !== 'pose');
     const drivingReason = moduleWindows.find((m) => m.drivingReason)?.drivingReason;
+    const lockedReason = wait.reason || drivingReason;
+    const areValuesPending = isWaiting && joints.every((joint) => joint.actualValue === undefined);
     const sliders = (
-        <PaginatedJointCategories
-            categoryOrder={categoryOrder}
-            categorizedJoints={categorizedJoints}
-            onJointValueChange={handleJointValueChange}
-            onResetCategory={handleResetCategory}
-            onResetJoint={handleResetJoint}
-            showDegrees={showDegrees}
-            disabled={!isSending || !!drivingReason}
-            disabledReason={drivingReason ?? CONTROL_OFF_HINT}
-        />
+        <div className={areValuesPending ? 'joint-values joint-values-pending' : 'joint-values'}>
+            <PaginatedJointCategories
+                categoryOrder={categoryOrder}
+                categorizedJoints={categorizedJoints}
+                onJointValueChange={handleJointValueChange}
+                onResetCategory={handleResetCategory}
+                onResetJoint={handleResetJoint}
+                showDegrees={showDegrees}
+                disabled={!isSending || !!lockedReason}
+                disabledReason={lockedReason || CONTROL_OFF_HINT}
+            />
+        </div>
     );
-    const componentStack = (
+    const areJointsPending = wait.isStale || (isWaiting && joints.length === 0);
+    const componentStack = noRobot || (stackStatus?.status === 'stopping' && wait.isStale) ? <Card className="joint-category-card" /> : areJointsPending ? <JointPanelSkeleton /> : (
         <RobotComponentStack components={robotComponents(activeHardwareDoc)} sliders={sliders} page={controlPage} />
     );
 
-    if (switchingTo || switchingBackend || (!isConnected && !noRobot) || stackStatus?.status === 'loading') {
-        return (
-            <StackProgress
-                target={switchingTo}
-                robot={robots?.active ?? null}
-                robotNames={robots?.names}
-                status={stackStatus}
-                isConnected={isConnected}
-                timedOut={switchTimedOut}
-                connectButton={!isConnected && !isConnecting}
-                onDismiss={dismissSwitch}
-            />
-        );
-    }
+    const robotSwitchBlocked = wait.isStarting
+        ? wait.reason
+        : switchBlockedReason(activeControllerId === '' || !isConnected ? 'none' : isSending ? 'self' : 'other');
 
-    if (isConnected && loading) {
-        return (
-            <>
-                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-                    <Spin size="large" />
-                    <Text style={{ color: UI_TEXT_PRIMARY_ON_DARK, marginLeft: 16 }}>
-                        Loading robot configuration...
-                    </Text>
-                </div>
-                <ControlTakenModal
-                    isVisible={showControlTakenModal}
-                    fighting={retakeCountRef.current >= 3}
-                    onClose={() => {
-                        retakeCountRef.current = 0;
-                        setShowControlTakenModal(false);
-                    }}
-                    onRetake={() => {
-                        retakeCountRef.current += 1;
-                        setShowControlTakenModal(false);
-                        applyControlToggle(true);
-                    }}
-                />
-            </>
-        );
-    }
-
-    if (isConnected && error) {
-        return (
-            <>
-                <Alert
-                    message="Error Loading Robot Configuration"
-                    description={error}
-                    type="error"
-                    showIcon
-                    action={
-                        <Button size="small" onClick={() => void refetchActiveHardware()}>
-                            Retry
-                        </Button>
-                    }
-                />
-                <ControlTakenModal
-                    isVisible={showControlTakenModal}
-                    fighting={retakeCountRef.current >= 3}
-                    onClose={() => {
-                        retakeCountRef.current = 0;
-                        setShowControlTakenModal(false);
-                    }}
-                    onRetake={() => {
-                        retakeCountRef.current += 1;
-                        setShowControlTakenModal(false);
-                        applyControlToggle(true);
-                    }}
-                />
-            </>
-        );
-    }
-
-    const robotSwitchBlocked = switchBlockedReason(
-        activeControllerId === '' || !isConnected ? 'none' : isSending ? 'self' : 'other',
-        switchingTo && robotLabel(switchingTo, robots?.names),
-    );
-
-    const toolbarRobot = lucyd ? lucyd.robotPackage : serverRobotPackage;
+    const toolbarRobot = lucyd ? lucyd.robotPackage : serverRobotPackage || null;
+    const toolbarBackend = lucyd ? lucyd.stackStatus.backend : stackStatus?.backend || undefined;
 
     const controlButton = (
         <ControlToggleButton
             isOn={isSending}
             isLoading={isTakingControl}
-            unavailable={noRobot || (!isSending && unavailableReason !== '')}
+            unavailable={noRobot || (!isSending && (isWaiting || unavailableReason !== ''))}
             onToggle={() => handleControlRobotToggle(!isSending)}
-            hint={noRobot || unavailableReason !== ''
-                ? `Control unavailable: ${noRobot ? 'no robot is running' : unavailableReason}`
+            hint={noRobot || isWaiting || unavailableReason !== ''
+                ? `Control unavailable: ${noRobot ? 'no robot is running' : wait.reason || unavailableReason}`
                 : isSending
                     ? 'You control the robot. Another client taking control releases yours.'
                     : 'Take control to move the robot. One client controls it at a time: taking control releases the other one.'}
         />
     );
 
-    const controlReason = isSending ? '' : controlError || stackNotReady;
+    const controlReason = isSending || noRobot ? '' : controlError || stackNotReady;
     const controlProblem = controlReason.charAt(0).toUpperCase() + controlReason.slice(1);
-    const hudAlerts = (
+    const hudAlerts = isWaiting ? (
+        <RobotWaitNotice
+            wait={wait}
+            onDismiss={dismissSwitch}
+            onRetry={() => void refetchActiveHardware()}
+            onConnect={() => { connect(RosService.getInstance().currentUrl, { persist: false }).catch(() => undefined); }}
+        />
+    ) : (
         <>
             {controlProblem !== '' && (
                 <Tooltip title={controlProblem}>
@@ -781,15 +730,18 @@ export const RobotControlPanel: React.FC = () => {
     const launchToolbar = (
         <LaunchToolbar
             alerts={hudAlerts}
+            isWaiting={isWaiting}
+            isLoading={wait.problem === null && (switchingTo !== null || switchingBackend !== null || stackStatus?.status === 'loading')}
+            isCentered={noRobot}
             robotSwitchBlocked={robotSwitchBlocked}
-            legacy={toolbarRobot
-                ? { robotPackage: toolbarRobot, robots, switchingTo, select: (robotPackage) => { if (!robotSwitchBlocked) selectRobot(robotPackage); }, manage: () => setManaging('robot') }
+            legacy={toolbarRobot !== null
+                ? { robotPackage: toolbarRobot, robots, switchingTo: wait.problem ? null : switchingTo, select: (robotPackage) => { if (!robotSwitchBlocked) selectRobot(robotPackage); }, manage: () => setManaging('robot') }
                 : null}
-            backend={stackStatus?.backend && stackStatus.backends
+            backend={toolbarBackend !== undefined && stackStatus?.backends
                 ? {
-                    active: stackStatus.backend,
+                    active: toolbarBackend,
                     available: stackStatus.backends,
-                    switchingTo: switchingBackend,
+                    switchingTo: wait.problem ? null : switchingBackend,
                     select: (backend) => { if (!robotSwitchBlocked) selectBackend(backend); },
                     manage: () => setManaging('backend'),
                 }
@@ -800,15 +752,17 @@ export const RobotControlPanel: React.FC = () => {
     );
 
     const viewer = (
-        <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', gap: 8, position: 'relative' }}>
             {!isMobile && launchToolbar}
             <div style={{ flex: 1, minHeight: 0 }}>
                 <Robot3DViewer
-                    isControlOn={isSending}
+                    isControlOn={isSending && !isWaiting}
                     joints={joints}
                     onJointValueChange={handleGizmoJointCommit}
                     isHandsOn={moduleWindows.some(({ handsOn }) => handsOn)}
                     noRobot={noRobot}
+                    isStarting={wait.isStarting}
+                    isStale={wait.isStale}
                 />
             </div>
             {isMobile && launchToolbar}
@@ -833,17 +787,20 @@ export const RobotControlPanel: React.FC = () => {
             key: 'addons',
             label: 'Addons',
             pinEnd: true,
-            items: lucyModules
+            items: lucyModules || isWaiting
                 ? [{ key: 'addons', icon: <ExtensionsIcon />, label: 'Manage addons', onClick: () => setManaging('addon') }]
                 : [],
         },
-    ].filter(({ items }) => items.length > 0);
+    ].filter(({ items }) => items.length > 0)
+        .map((group) => (isWaiting
+            ? { ...group, items: group.items.map((item) => ({ ...item, disabled: true, disabledReason: wait.reason })) }
+            : group));
 
     return (
         <MotorOverheatContext.Provider value={motorOverheat}>
         <JointMoveContext.Provider value={jointMoveStore}>
             <MotorOverheatAlert />
-            {moduleWindows.map(({ railItem, window }) => (
+            {!isWaiting && moduleWindows.map(({ railItem, window }) => (
                 <React.Fragment key={railItem.key}>{window}</React.Fragment>
             ))}
 
@@ -872,7 +829,7 @@ export const RobotControlPanel: React.FC = () => {
                         />
                     )}
 
-                    {isMobile && moduleWindows.map(({ railItem, mobilePanel }) => (
+                    {isMobile && !isWaiting && moduleWindows.map(({ railItem, mobilePanel }) => (
                         <React.Fragment key={railItem.key}>{mobilePanel}</React.Fragment>
                     ))}
 
@@ -931,7 +888,7 @@ export const RobotControlPanel: React.FC = () => {
             )}
 
             <ControlTakenModal
-                isVisible={showControlTakenModal}
+                isVisible={showControlTakenModal && !isWaiting}
                 fighting={retakeCountRef.current >= 3}
                 onClose={() => {
                     retakeCountRef.current = 0;
@@ -947,13 +904,13 @@ export const RobotControlPanel: React.FC = () => {
 
             {managing === 'robot' && robots && <ManageModulesModal {...robotModules(robots)} onClose={() => setManaging(null)} />}
             {managing === 'addon' && lucyModules && <ManageModulesModal {...addonModules(lucyModules)} onClose={() => setManaging(null)} />}
-            {managing === 'backend' && lucyModules && stackStatus?.backend && stackStatus.backends && (
-                <ManageModulesModal {...backendModules(lucyModules, noRobot ? '' : backendModule(stackStatus.backend), stackStatus.backends.map(backendModule))} onClose={() => setManaging(null)} />
+            {managing === 'backend' && lucyModules && stackStatus?.backends && (
+                <ManageModulesModal {...backendModules(lucyModules, noRobot || !stackStatus.backend ? '' : backendModule(stackStatus.backend), stackStatus.backends.map(backendModule))} onClose={() => setManaging(null)} />
             )}
 
             <MovableModal
                 modalName="TAKE CONTROL FROM ANOTHER CLIENT?"
-                isVisible={showConfirmTakeControlModal}
+                isVisible={showConfirmTakeControlModal && !isWaiting}
                 onClose={() => setShowConfirmTakeControlModal(false)}
                 centered
                 initialSize={{ w: 500, h: 300 }}
