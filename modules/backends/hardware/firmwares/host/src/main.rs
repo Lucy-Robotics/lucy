@@ -21,7 +21,8 @@ mod status_report;
 mod test_support;
 mod usb_port;
 use config::{
-    FEETECH_0, Telemetry, fit_servos, get_robot, robot_release, robot_tick, set_position_gains,
+    FEETECH_0, Telemetry, driver, fit_servos, get_robot, robot_release, robot_tick,
+    set_position_gains,
 };
 use maintenance_handler::handle_maintenance;
 
@@ -64,6 +65,7 @@ fn main() {
     let mut tick_count: u64 = 0;
     let mut faulted = false;
     let mut gains_set = false;
+    let mut servo_driver = driver();
 
     while !stop_requested() {
         if let Some(report) = telemetry.loop_timer.begin(now_us()) {
@@ -105,7 +107,13 @@ fn main() {
             board.refresh();
         }
 
-        robot_tick(tick_count, &mut robot, &mut board, &mut telemetry);
+        robot_tick(
+            tick_count,
+            &mut robot,
+            &mut servo_driver,
+            &mut board,
+            &mut telemetry,
+        );
 
         if !board.connected() {
             gains_set = false;

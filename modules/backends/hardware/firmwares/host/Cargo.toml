@@ -10,6 +10,7 @@ edition = "2024"
 [dependencies]
 firmware-core = { path = "../../common/core" }
 feetech = { path = "../../drivers/feetech" }
+serial = { path = "../../drivers/serial" }
 security = { path = "../../common/security" }
 host = { path = "../../common/host" }
 telemetry = { path = "../../common/telemetry" }

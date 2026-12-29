@@ -1,4 +1,5 @@
 use super::driver::{FeetechBusDriver, FeetechBusError, FeetechServoConfig};
+use super::homing::MAX_TICK;
 use super::protocol::{RequestBuilder, SYNC_WRITE};
 use serial::SerialChannel;
 
@@ -39,13 +40,14 @@ impl<S: SerialChannel, const N: usize> FeetechBusDriver<S, N> {
 
             let time: u16 = 0;
             let velocity = goal_speed(cmd.velocity, &cfg);
-            let pulse = (map_range(
+            let goal = map_range(
                 cmd.position,
                 0 as f32,
                 cfg.amplitude,
                 cfg.min_pulse as f32,
                 cfg.max_pulse as f32,
-            ) + 0.5) as u16;
+            );
+            let pulse = ((goal + 0.5) as u16).min(MAX_TICK);
 
             let [pos_l, pos_h] = pulse.to_le_bytes();
             let [time_l, time_h] = time.to_le_bytes();
