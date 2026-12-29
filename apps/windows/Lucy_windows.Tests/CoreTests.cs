@@ -79,6 +79,48 @@ public class StackGuardTests
     }
 }
 
+public class WorkspaceTests
+{
+    private static Workspace WithPackages()
+    {
+        var ws = new Workspace(Directory.CreateTempSubdirectory("lucypackages").FullName);
+        Directory.CreateDirectory(Path.GetDirectoryName(ws.PackagesManifest)!);
+        File.WriteAllText(ws.PackagesManifest, "");
+        return ws;
+    }
+
+    [Fact]
+    public void WithPackages_EveryCommandRunsInThem()
+    {
+        var ws = WithPackages();
+        Assert.Equal(new[] { "run", "--locked", "--manifest-path", ws.PackagesManifest, "python", "a.py" }, ws.PythonOfPackages("a.py"));
+        Assert.Equal(new[] { "shell", "--locked", "--manifest-path", ws.PackagesManifest }, ws.PixiArguments("shell"));
+        File.Delete(ws.PackagesManifest);
+        Assert.Equal(new[] { "run", "-e", "full" }, ws.PixiArguments("run"));
+    }
+
+    [Fact]
+    public void WithPackages_AnInterruptedInstallIsNotComplete()
+    {
+        var ws = WithPackages();
+        Assert.False(ws.IsInstalled);
+        File.WriteAllText(Path.Combine(ws.Root, ".lucy", "compiled.json"), "{}");
+        Assert.True(ws.IsInstalled);
+    }
+
+    [Fact]
+    public async Task ADownloadStartedAgain_GivesTheSameClone()
+    {
+        var git = Lucy.Core.ShellEnv.Which("git");
+        if (git == null) return;
+        var root = Directory.CreateTempSubdirectory("lucyclone").FullName;
+        for (var i = 0; i < 2; i++)
+            foreach (var command in PrebuiltLucy.CloneCommands("abc").Where(c => c[0] is "init" or "config"))
+                Assert.True((await ProcessRunner.CaptureAsync(git, command, root)).Ok, string.Join(" ", command));
+        Assert.Equal(AppPaths.RepoUrl, (await ProcessRunner.CaptureAsync(git, new[] { "remote", "get-url", "origin" }, root)).Output.Trim());
+    }
+}
+
 public class UninstallTests
 {
     [Fact]

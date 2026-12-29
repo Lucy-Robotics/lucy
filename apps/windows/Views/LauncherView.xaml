@@ -210,12 +210,12 @@
                           ToolTip="DEV=true in .env — nothing starts automatically; SSH remotes on update" />
                 <TextBlock Text="PROFILE " FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
                 <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" MinWidth="120" Margin="4,0,14,0" VerticalAlignment="Center"
-                          ToolTip="Modules installed: changing it stops Lucy, then install.py adds or removes modules and rebuilds" />
+                          ToolTip="Modules installed: changing it stops Lucy, then adds or removes modules" />
                 <TextBlock Text="BRANCH " FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
                 <ComboBox ItemsSource="{Binding Branches}" SelectedItem="{Binding SelectedBranch}" IsEnabled="{Binding CanChangeBranch}" MinWidth="120" Margin="4,0,14,0" VerticalAlignment="Center"
-                          ToolTip="Workspace branch: changing it stops Lucy, switches the branch, then runs Update. Lucy.exe follows the stable releases on master, the dev builds on any other branch" />
-                <Button Content="Update" Command="{Binding UpdateCommand}" Margin="0,0,8,0" ToolTip="git pull + install.py (repositories, pixi environment, build), then the new Lucy.exe if there is one" />
-                <Button Content="Rebuild" Command="{Binding RebuildCommand}" Margin="0,0,8,0" ToolTip="pixi run build, then pixi run panel-install" />
+                          ToolTip="{Binding BranchToolTip}" ToolTipService.ShowOnDisabled="True" />
+                <Button Content="Update" Command="{Binding UpdateCommand}" Margin="0,0,8,0" ToolTip="Update the workspace, then install the new Lucy.exe if there is one" />
+                <Button Content="Rebuild" Command="{Binding RebuildCommand}" Margin="0,0,8,0" ToolTip="Compile what changed (lucy build)" />
                 <Button Content="Uninstall" Style="{StaticResource GhostButton}" Foreground="{StaticResource ErrorBrush}" Command="{Binding UninstallCommand}"
                         Margin="4,0,0,0" ToolTip="Stop everything and remove Lucy from this computer (optionally the workspace too)" />
             </StackPanel>
