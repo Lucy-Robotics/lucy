@@ -901,6 +901,41 @@ h6 {
   box-shadow: 0 0 0 2px var(--color-highlight-fill, var(--color-highlight)) !important;
 }
 
+.slider-hover-value {
+  position: absolute;
+  z-index: 3;
+  inset: -1px 0 auto;
+  height: 14px;
+  color: var(--color-text-primary);
+  pointer-events: none;
+}
+
+.slider-hover-value::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--at) - 1px);
+  width: 2px;
+  height: 100%;
+  background-color: currentColor;
+}
+
+.slider-hover-value > span {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: max(var(--at), 12px);
+  transform: translateX(-50%);
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* A tap leaves the cursor on the slider: nothing would hide the value again. */
+@media (hover: none) {
+  .slider-hover-value {
+    display: none;
+  }
+}
+
 .joint-slider-moving .ant-slider-track {
   background-color: var(--color-ghost, var(--color-text-primary)) !important;
   box-shadow: none;

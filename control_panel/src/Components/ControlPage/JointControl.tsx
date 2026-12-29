@@ -8,6 +8,7 @@ import { Card, Slider, InputNumber, Typography, Space, Button, Tooltip } from 'a
 import { ReloadOutlined } from '@ant-design/icons';
 import type { JointControlState } from '../../Constants/robotTypes.ts';
 import { CONTROL_OFF_HINT, ReadOnlyHint } from './ReadOnlyHint.tsx';
+import { SliderHoverValue } from './SliderHoverValue.tsx';
 import { JointMoveContext, useMovingValue } from '../../hooks/useJointMove.ts';
 
 import { radianToDegree, degreeToRadian } from "../../Utils/math.utils.ts";
@@ -225,22 +226,32 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
   }, [actuatorValue, showDegrees]);
 
   const [restMarkerHovered, setRestMarkerHovered] = useState(false);
+  const [hoveredFraction, setHoveredFraction] = useState<number | null>(null);
+
+  const clearTrackHover = useCallback(() => {
+    setRestMarkerHovered(false);
+    setHoveredFraction(null);
+  }, []);
 
   const handleTrackMouseMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-    if (restBarPercent === undefined || e.buttons !== 0) {
-      setRestMarkerHovered(false);
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const half = MARKER_HIT_SIZE / 2;
+    if (e.buttons !== 0 || Math.abs(e.clientY - rect.top - SLIDER_RAIL_CENTER_PX) > half) {
+      clearTrackHover();
       return;
     }
-    const rect = e.currentTarget.getBoundingClientRect();
-    const markerX = (restBarPercent / 100) * rect.width;
-    const half = MARKER_HIT_SIZE / 2;
-    setRestMarkerHovered(
-      Math.abs(e.clientX - rect.left - markerX) <= half &&
-      Math.abs(e.clientY - rect.top - SLIDER_RAIL_CENTER_PX) <= half
-    );
-  }, [restBarPercent]);
+    setRestMarkerHovered(restBarPercent !== undefined && Math.abs(x - (restBarPercent / 100) * rect.width) <= half);
+    const isOnHandle = (e.target as Element).closest('.ant-slider-handle') !== null;
+    setHoveredFraction(isOnHandle ? null : Math.max(0, Math.min(1, x / rect.width)));
+  }, [restBarPercent, clearTrackHover]);
 
-  const handleTrackMouseLeave = useCallback(() => setRestMarkerHovered(false), []);
+  const formatSliderValue = (value: number) => {
+    const digits = showDegrees ? 1 : 3;
+    // Adding 0 turns -0 into 0, which would show as "-0.0".
+    const rounded = (Number(value.toFixed(digits)) + 0).toFixed(digits);
+    return `${rounded}${showDegrees ? '°' : ' rad'}`;
+  };
 
   const readOnlyReason = disabled ? disabledReason : undefined;
 
@@ -264,7 +275,8 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
           <div
             style={{ position: 'relative', containerType: 'inline-size' }}
             onMouseMove={handleTrackMouseMove}
-            onMouseLeave={handleTrackMouseLeave}
+            onMouseLeave={clearTrackHover}
+            onMouseDown={clearTrackHover}
           >
             <ReadOnlyHint reason={readOnlyReason} block>
               <Slider
@@ -278,11 +290,16 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
                 className={movingValue === undefined ? undefined : 'joint-slider-moving'}
                 style={{ margin: 0 }}
                 tooltip={{
-                  formatter: (value) => `${value}${showDegrees ? '°' : 'rad'}`,
+                  formatter: (value) => formatSliderValue(value ?? 0),
                   placement: 'top'
                 }}
               />
             </ReadOnlyHint>
+            {!disabled && hoveredFraction !== null && (
+              <SliderHoverValue fraction={hoveredFraction}>
+                {formatSliderValue(minDisplay + hoveredFraction * (maxDisplay - minDisplay))}
+              </SliderHoverValue>
+            )}
             {restBarPercent !== undefined && (
               <TrackMarker
                 percent={restBarPercent}

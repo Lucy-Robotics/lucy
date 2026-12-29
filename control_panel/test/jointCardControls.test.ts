@@ -27,6 +27,54 @@ test('a joint card draws its slider from the min end', async () => {
     }
 });
 
+async function hoverSlider(props: { disabled?: boolean; joint?: JointControlState; showDegrees?: boolean }, clientX: number, init: MouseEventInit = {}) {
+    const view = await render(React.createElement(JointControl, { joint: jaw, onValueChange: () => {}, showDegrees: true, ...props }));
+    const slider = view.container.querySelector('.ant-slider') as HTMLElement;
+    for (let el = slider; el !== view.container; el = el.parentElement!) {
+        el.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 12 }) as DOMRect;
+    }
+    const move = (target: Element, x: number, more: MouseEventInit = {}) => act(async () => {
+        target.dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: 6, ...more }));
+    });
+    await move(slider, clientX, init);
+    const shown = () => view.container.querySelector('.slider-hover-value') as HTMLElement | null;
+    return { view, slider, move, shown };
+}
+
+test('hovering a joint slider shows the angle under the cursor, to a tenth of a degree', async () => {
+    const symmetric = { ...jaw, minValue: -1.9, maxValue: 1.9 };
+    const { view, slider, move, shown } = await hoverSlider({ joint: symmetric }, 150);
+    try {
+        assert.equal(shown()?.style.getPropertyValue('--at'), '75%');
+        assert.equal(shown()?.textContent, '54.4°');
+        await move(slider, 100);
+        assert.equal(shown()?.textContent, '0.0°');
+        await move(slider, 99.99);
+        assert.equal(shown()?.textContent, '0.0°', 'no minus sign on zero');
+        await move(slider, 500);
+        assert.equal(shown()?.textContent, '108.9°', 'past the end it stays on the limit');
+        await move(slider, 150, { clientY: 25 });
+        assert.equal(shown(), null, 'the markers under the rail keep their own tooltip');
+        await move(slider, 150);
+        await move(slider, 150, { buttons: 1 });
+        assert.equal(shown(), null, 'a drag shows the value of the handle instead');
+        await move(slider, 150);
+        await move(slider.querySelector('.ant-slider-handle')!, 150);
+        assert.equal(shown(), null, 'the handle has its own tooltip');
+    } finally {
+        await view.unmount();
+    }
+});
+
+test('a slider in radians shows radians, and a read-only slider shows nothing on hover', async () => {
+    const radians = await hoverSlider({ showDegrees: false }, 100);
+    assert.equal(radians.shown()?.textContent, '1.500 rad');
+    await radians.view.unmount();
+    const readOnly = await hoverSlider({ disabled: true }, 100);
+    assert.equal(readOnly.shown(), null);
+    await readOnly.view.unmount();
+});
+
 test('a disabled toggle switch ignores clicks on both sides', async () => {
     const toggles: boolean[] = [];
     const view = await render(React.createElement(ToggleSwitch, {
