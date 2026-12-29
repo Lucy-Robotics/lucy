@@ -9,15 +9,18 @@ import { beforeEach, test } from 'node:test';
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import ROSLIB from 'roslib';
+import { describeRobot } from './describeRobot.ts';
 import { fakeRosConnection } from './fakeRosConnection.ts';
+import { ActiveHardwareRosProvider } from '../src/contexts/ActiveHardwareRosContext.tsx';
 import { FollowerCalibrationBadge } from '../src/features/hardwareConfiguration/calibration/FollowerCalibrationBadge.tsx';
 import { useBootRouting } from '../src/features/hardwareConfiguration/calibration/useBootRouting.ts';
 import { useCalibrationSession } from '../src/features/hardwareConfiguration/calibration/useCalibrationSession.ts';
-import { applyOffsetTrims } from '../src/features/hardwareConfiguration/offsets/applyOffsetTrims.ts';
+import { useOffsetTrims } from '../src/features/hardwareConfiguration/offsets/useOffsetTrims.ts';
 
 const PRESET = 'my_arm';
 const STATUS_TOPIC = '/lucy/calibration/status';
 const YAML = 'actuators:\n  - { id: pan, urdf_joint: pan_joint, offset: 3.0 }\n';
+const URDF = '<robot><ros2_control><joint name="pan_joint"><param name="offset">3.0</param></joint></ros2_control></robot>';
 const identity = (state: string) => (
     { state, adapter_serial: 'S', matched_config: PRESET, config_active: false, control_allowed: true, message: '' }
 );
@@ -49,8 +52,20 @@ beforeEach(() => {
 });
 
 test('trimmed offsets are applied under the name of the preset they were saved in', async () => {
-    await applyOffsetTrims({ corrections: { pan_joint: 0.01 }, robotPackage: 'r', onProgress: () => {} });
+    let trims!: ReturnType<typeof useOffsetTrims>;
+    const Probe = () => {
+        trims = useOffsetTrims();
+        return null;
+    };
+    const view = await render(React.createElement(ActiveHardwareRosProvider, null, React.createElement(Probe)));
+    await connection.setConnection('connected');
+    await describeRobot(URDF);
+    await waitFor(() => trims.actuators.length === 1);
+    await act(async () => trims.setCorrection('pan_joint', 0.01));
+    await act(async () => { await trims.apply(); });
     assert.deepEqual(applied, [PRESET]);
+    await connection.setConnection('disconnected');
+    await view.unmount();
 });
 
 test('the calibration wizard applies the preset it activated', async () => {
