@@ -25,7 +25,8 @@ export function fakeLucyd(backends: string[]) {
     const stopFollowers = (target: string) => {
         const instance = target.split('@')[1];
         for (const unit of lucy.units) {
-            if (instance && unit.name !== target && unit.name.endsWith(`@${instance}`) && unit.state === 'active') unit.job = 'stop';
+            const isUp = unit.state === 'active' || unit.state === 'activating';
+            if (instance && unit.name !== target && unit.name.endsWith(`@${instance}`) && isUp) unit.job = 'stop';
         }
     };
 

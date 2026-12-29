@@ -26,12 +26,13 @@ interface Launch {
     plan: StartPlan;
     backend: UnitSummary;
     robot: string;
-    switches: 'robot' | 'backend';
     phase: 'stopping' | 'starting' | 'started';
     /** The units that must be down before the start, known once lucyd accepted the stops. */
     waitsFor?: string[];
     /** Units lucyd reported failed since this start, the cause first. Others may still be failed from an earlier one. */
     failed: string[];
+    /** What lucyd was asked to stop or start: another choice has to stop it first. */
+    asked: Promise<string[]>;
     /** The instance lucyd started, known once it answered. */
     instance?: string;
     error: string | null;
@@ -77,7 +78,7 @@ const NOTHING_PICKED: { backend?: string; robot?: string } = {};
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelection | null {
-    const { client, status, modules, instances, isListed, selected, select } = useRobotInstancesContext();
+    const { client, status, modules, instances, isListed, selected, select, reloadModules } = useRobotInstancesContext();
     const [launch, setLaunch] = useState<Launch | null>(null);
     const launchRef = useRef<Launch | null>(null);
     // Chosen while no robot runs: the start waits for both.
@@ -105,8 +106,10 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
         : undefined;
     const activeRobot = running?.robot ?? connectedRobot ?? '';
     const pickedRobot = picked.robot && available.includes(picked.robot) ? picked.robot : '';
-    const robotPackage = running?.robot || pickedRobot || activeRobot;
-    const backend = running?.backend
+    // The last choice comes first: the robot that runs may be the one being left.
+    const robotPackage = launch?.robot ?? (running?.robot || pickedRobot || activeRobot);
+    const backend = launch?.backend
+        ?? running?.backend
         ?? backends.find((entry) => shortName(entry) === picked.backend)
         ?? (backends.length === 1 ? backends[0] : undefined);
 
@@ -127,33 +130,39 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
 
     const start = useCallback((next: Launch) => {
         if (!client) return;
-        updateLaunch({ ...next, phase: 'starting' });
-        whenDone(next.plan, client.request(next.plan.start), (current, reply: Reply) => {
+        const request = client.request(next.plan.start);
+        const asked = request.then((reply) => (reply.kind === 'started' ? [reply.unit] : []), () => []);
+        updateLaunch({ ...next, phase: 'starting', asked });
+        whenDone(next.plan, request, (current, reply: Reply) => {
             const instance = (reply.kind === 'started' ? reply.unit.split('@')[1] : undefined) ?? current.robot;
             updateLaunch({ ...current, phase: 'started', instance });
             select(instance);
         });
     }, [client, select, updateLaunch, whenDone]);
 
-    const switchTo = useCallback((target: UnitSummary | undefined, robot: string | undefined, switches: Launch['switches']) => {
-        if (!client || !section || !target || !robot || launchRef.current) return;
-        const plan = planStart(modules, instances, section, target, robot);
+    const switchTo = useCallback((target: UnitSummary | undefined, robot: string | undefined) => {
+        const interrupted = launchRef.current;
+        if (!client || !section || !target || !robot) return;
+        if (interrupted?.backend.name === target.name && interrupted.robot === robot) return;
+        const plan = planStart(modules, instances, section, target, robot, interrupted !== null);
         if (!plan) return;
         setPicked({ backend: shortName(target), robot });
         setSwitchTimedOut(false);
-        const next: Launch = { plan, backend: target, robot, switches, phase: 'stopping', failed: [], error: null };
-        if (plan.stops.length === 0) {
+        const asked = (interrupted?.asked ?? Promise.resolve([])).then((units) => [...new Set([...plan.stops, ...units])]);
+        const next: Launch = { plan, backend: target, robot, phase: 'stopping', failed: [], asked, error: null };
+        if (!interrupted && plan.stops.length === 0) {
             start(next);
             return;
         }
         updateLaunch(next);
         // lucyd answers a stop before it tells which units follow: only a new list has them all.
-        const stops = Promise.all(plan.stops.map((unit) => client.request({ cmd: 'stop', unit })));
-        whenDone(plan, stops.then(() => client.request({ cmd: 'list' })), (current, reply: Reply) => {
-            const followers = reply.kind === 'modules' ? stillStopping(reply.modules, plan.stops) : [];
-            updateLaunch({ ...current, waitsFor: [...plan.stops, ...followers] });
-        });
-    }, [client, section, modules, instances, start, updateLaunch, whenDone]);
+        const stop = async () => {
+            const units = await asked;
+            await Promise.all(units.map((unit) => client.request({ cmd: 'stop', unit })));
+            return [...units, ...stillStopping(await reloadModules(), units)];
+        };
+        whenDone(plan, stop(), (current, waitsFor) => updateLaunch({ ...current, waitsFor }));
+    }, [client, section, modules, instances, start, updateLaunch, whenDone, reloadModules]);
 
     useEffect(() => {
         if (launch?.phase === 'stopping' && !launch.error && launch.waitsFor && allStopped(modules, launch.waitsFor)) start(launch);
@@ -172,11 +181,12 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
         if (running && !switching) setPicked(NOTHING_PICKED);
     }, [running, switching]);
 
+    const plan = launch?.plan;
     useEffect(() => {
-        if (!switching) return;
+        if (!plan) return;
         const timer = setTimeout(() => setSwitchTimedOut(true), SWITCH_TIMEOUT_MS);
         return () => clearTimeout(timer);
-    }, [switching]);
+    }, [plan]);
 
     useEffect(() => {
         // From the event and not from `stack`: a unit can fail again before a render shows it starting.
@@ -217,7 +227,7 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
     useEffect(() => {
         if (!launch || failedStart?.plan !== launch.plan) return;
         dismissSwitch();
-        if (fallback) switchTo(fallback, launch.robot, 'backend');
+        if (fallback) switchTo(fallback, launch.robot);
     }, [launch, failedStart, fallback, dismissSwitch, switchTo]);
 
     const noRobot = launch === null && running === null && !isConnected;
@@ -251,7 +261,7 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
     const startRobot = useCallback((robot: string, target: UnitSummary | undefined) => {
         forgetRobotModel();
         setFailedStart(null);
-        if (target) switchTo(target, robot, 'robot');
+        if (target) switchTo(target, robot);
         else setPicked({ robot });
     }, [switchTo]);
 
@@ -271,7 +281,7 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
 
     const selectBackend = useCallback((id: string) => {
         setFailedStart(null);
-        if (robotPackage) switchTo(backends.find((entry) => shortName(entry) === id), robotPackage, 'backend');
+        if (robotPackage) switchTo(backends.find((entry) => shortName(entry) === id), robotPackage);
         else setPicked({ backend: id });
     }, [robotPackage, backends, switchTo]);
 
@@ -288,8 +298,8 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
         lucyModules,
         stackStatus,
         noRobot,
-        switchingTo: launch?.switches === 'robot' ? launch.robot : null,
-        switchingBackend: launch?.switches === 'backend' ? shortName(launch.backend) : null,
+        switchingTo: launch?.robot ?? null,
+        switchingBackend: launch ? shortName(launch.backend) : null,
         switchTimedOut,
         selectRobot,
         selectBackend,

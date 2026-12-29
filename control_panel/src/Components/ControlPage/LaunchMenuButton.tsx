@@ -15,7 +15,7 @@ interface LaunchMenuButtonProps {
     /** Empty while none is chosen. */
     name: string;
     menu: MenuProps;
-    /** The robot and its backend load as one: a ring runs around both menus, locked but not greyed. */
+    /** The robot and its backend load as one: a ring runs around both menus. */
     isLoading?: boolean;
     blockedReason: string | null;
 }

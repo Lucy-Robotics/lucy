@@ -193,6 +193,54 @@ test('switching backend keeps the robot', async () => {
     await close();
 });
 
+test('a backend then a robot picked at once start together, once the running robot is down', async () => {
+    const { lucyd, button, pick, close } = await renderRunningInMoov();
+    await pick('Backend', 'Simulation');
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'deactivating', 'stop');
+    await pick('Robot', 'Marty');
+    assert.deepEqual([button('Backend')!.textContent, button('Robot')!.textContent], ['Simulation', 'Marty']);
+    assert.ok(lucyd.commands().every((command) => command === 'stop lucy.emulator@inmoov_urdf'));
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
+    assert.deepEqual(lucyd.commands().filter((command) => command.startsWith('start')), ['start lucy.simulation@marty_urdf']);
+    await close();
+});
+
+test('a robot picked right after another was started stops that one first', async () => {
+    const { ros, lucyd, button, pick, close } = await renderRunningInMoov();
+    await pick('Backend', 'Simulation');
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
+    assert.equal(lucyd.commands().at(-1), 'start lucy.simulation@inmoov_urdf');
+    await lucyd.setUnit('core.rsp@inmoov_urdf', 'activating', 'start');
+    await pick('Robot', 'Marty');
+    assert.equal(lucyd.commands().at(-1), 'stop lucy.simulation@inmoov_urdf', 'what it started still runs');
+    await lucyd.setUnit('core.rsp@inmoov_urdf', 'inactive');
+    assert.equal(lucyd.commands().at(-1), 'start lucy.simulation@marty_urdf');
+    await lucyd.setUnit('lucy.simulation@marty_urdf', 'active');
+    await ros.setConnection('connected');
+    await describeRobot(ROBOT_URDF);
+    assert.ok(await waitFor(() => !isLoading('Robot')));
+    assert.deepEqual([button('Backend')!.textContent, button('Robot')!.textContent], ['Simulation', 'Marty']);
+    await close();
+});
+
+test('picking the first robot again while it stops brings it back', async () => {
+    const { lucyd, pick, close } = await renderRunningInMoov();
+    await pick('Robot', 'Marty');
+    await pick('Robot', 'InMoov');
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
+    assert.deepEqual(lucyd.commands().filter((command) => command.startsWith('start')), ['start lucy.emulator@inmoov_urdf']);
+    await close();
+});
+
+test('a robot another client is starting gives way to the one picked', async () => {
+    const { lucyd, pick, close } = await renderPage(undefined, ['lucy.emulator@inmoov_urdf', 'activating', 'start']);
+    await pick('Robot', 'Marty');
+    assert.deepEqual(lucyd.commands(), ['stop lucy.emulator@inmoov_urdf']);
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
+    assert.equal(lucyd.commands().at(-1), 'start lucy.emulator@marty_urdf');
+    await close();
+});
+
 for (const [name, state] of [['running', 'active'], ['failed', 'failed']] as const) {
     test(`leaving a ${name} robot waits for every unit it started, so the next one reads its own description`, async () => {
         const { lucyd, pick, close } = await renderRunningInMoov();
@@ -219,7 +267,7 @@ test('the menus are locked while another client controls the robot', async () =>
 test('at first start the parts appear one by one, and take control comes last', async () => {
     const { ros, lucyd, button, close, text, control, isWaitingForJoints } = await renderPage(undefined, ['lucy.emulator@inmoov_urdf', 'activating', 'start']);
     assert.ok(await waitFor(() => button('Robot')?.textContent === 'InMoov'));
-    assert.equal(button('Robot')!.disabled, true);
+    assert.equal(button('Robot')!.disabled, false, 'another robot can be picked instead');
     assert.ok(isWaitingForJoints());
     assert.ok(control().disabled);
 

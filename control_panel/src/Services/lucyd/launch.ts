@@ -141,6 +141,7 @@ export interface StartPlan {
 /**
  * Starting `unit` for `robot`: in a robot section, whatever else of the section
  * is live or failed (another backend, or this one with another robot) is stopped first.
+ * While another start is being interrupted, what is wanted may be stopping already: it starts anew.
  */
 export function planStart(
     modules: ModuleInfo[],
@@ -148,12 +149,13 @@ export function planStart(
     section: LaunchSection,
     unit: UnitSummary,
     robot: string | undefined,
+    isInterrupting = false,
 ): StartPlan | undefined {
     const start = startCommand(unit, robot);
     if (!start) return undefined;
     const peers = section.takesRobot ? section.units : [unit];
     const up = peers.flatMap((peer) => unitsOf(modules, instances, peer).map((running) => ({ peer, running })));
-    const wanted = up.find(({ peer, running }) => isLive(running) && peer.name === unit.name && (!unit.template || running.robot === robot));
+    const wanted = isInterrupting ? undefined : up.find(({ peer, running }) => isLive(running) && peer.name === unit.name && (!unit.template || running.robot === robot));
     const stops = up.filter((entry) => entry !== wanted).map(({ running }) => running.name);
     // Already running, maybe under another instance name: lucyd would start a second one.
     return { stops, start: wanted ? { cmd: 'start', unit: wanted.running.name } : start };
