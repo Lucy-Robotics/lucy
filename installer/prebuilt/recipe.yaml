@@ -105,7 +105,7 @@ tests:
           - "**/share/colcon-core/**"
           - "{,Library/}include/**"
   - script:
-      - ros2 launch lucy_bringup lucy.launch.py --show-args
+      - ros2 launch lucy_config_pipeline config_pipeline.launch.py --show-args
       - lucyd --help
 
 about:
