@@ -75,7 +75,7 @@ hardware_interface::CallbackReturn LucySystemHardware::on_init(
   hw_efforts_.resize(info_.joints.size(), 0);
   hw_currents_.resize(info_.joints.size(), 0);
   hw_loads_.resize(info_.joints.size(), 0);
-  hw_voltages_.resize(info_.joints.size(), 0);
+  hw_voltages_.resize(info_.joints.size(), std::numeric_limits<double>::quiet_NaN());
   hw_link_lost_.resize(info_.joints.size(), 1.0);
   // torque_enable is claimed by a forward_command_controller. Stay off until it writes.
   hw_torque_enabled_.resize(info_.joints.size(), 0.0);

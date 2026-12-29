@@ -1,3 +1,4 @@
+import math
 import time
 
 from lucy_config_pipeline.core.control_arbitration import ARM_NOT_ANSWERING
@@ -243,6 +244,21 @@ class TestServoPower:
         _supply(node, 12.2, 0.0)
 
         assert node._active_client == "cp_1"
+
+    def test_boards_that_do_not_measure_the_supply_can_be_controlled(
+        self, powered_node
+    ):
+        _supply(powered_node, math.nan, math.nan)
+
+        assert _control(powered_node, "cp_1", True).active_client == "cp_1"
+
+    def test_unmeasured_joints_do_not_hide_a_supply_unplugged(self, node):
+        _supply(node, math.nan, 12.2)
+        _control(node, "cp_1", True)
+
+        _supply(node, math.nan, 0.0)
+
+        assert node._blocked_reason == NO_SERVO_POWER
 
     def test_unreadable_config_still_sees_a_supply_unplugged(self, rclpy_init_shutdown):
         def missing():

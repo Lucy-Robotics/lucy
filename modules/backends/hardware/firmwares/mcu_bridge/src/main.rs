@@ -79,6 +79,7 @@ fn write_states<const N: usize>(shm: &mut SharedTable, n: usize, states: &JointS
     shm.hw_efforts_mut()[..n].copy_from_slice(&states.efforts[..n]);
     shm.hw_currents_mut()[..n].copy_from_slice(&states.currents[..n]);
     shm.hw_loads_mut()[..n].copy_from_slice(&states.loads[..n]);
+    shm.hw_voltages_mut().fill(f32::NAN);
     shm.header().state_seq.fetch_add(1, Ordering::SeqCst);
 }
 
@@ -501,6 +502,7 @@ mod tests {
         assert_eq!(shm.hw_efforts(), [0.1, 0.2, 0.0]);
         assert_eq!(shm.hw_currents(), [1.0, 2.0, 0.0]);
         assert_eq!(shm.hw_loads(), [-1.0, -2.0, 0.0]);
+        assert!(shm.hw_voltages().iter().all(|volts| volts.is_nan()));
         assert_eq!(shm.header().state_seq.load(Ordering::SeqCst), 2);
     }
 

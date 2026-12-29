@@ -25,6 +25,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <limits>
@@ -602,4 +603,16 @@ TEST_F(LucySystemStateTest, LinkLostStaysRaisedAfterTheLinkReturnsUntilTorqueIsR
   command_torque("j0", 0.0);
   ASSERT_EQ(do_write(), hardware_interface::return_type::OK);
   EXPECT_EQ(value("j0", "link_lost"), 0.0);
+}
+
+TEST_F(LucySystemStateTest, PassiveJointReportsNoVoltage)
+{
+  ASSERT_TRUE(bring_up({passive_joint("j0"), actuated_joint("j1", 0)}));
+  FirmwareMapping fw(shm_name_, joint_count_);
+  ASSERT_TRUE(fw.ok());
+  (*fw).hw_voltages()[1] = 12.2f;
+
+  ASSERT_EQ(do_read(), hardware_interface::return_type::OK);
+  EXPECT_TRUE(std::isnan(value("j0", "voltage")));
+  EXPECT_FLOAT_EQ(value("j1", "voltage"), 12.2f);
 }
