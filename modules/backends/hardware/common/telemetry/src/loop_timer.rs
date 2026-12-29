@@ -132,6 +132,10 @@ impl LoopTimer {
         Pace::Late(remaining.wrapping_neg())
     }
 
+    pub fn resync(&mut self, now_us: u32) {
+        self.deadline = now_us;
+    }
+
     fn record_period(&mut self, period: u32, now: u32) -> Option<LoopReport> {
         let deviation = period.abs_diff(self.period_us);
         let window = &mut self.window;
