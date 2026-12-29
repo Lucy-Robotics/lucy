@@ -12,7 +12,7 @@ SectionRow = namedtuple("SectionRow", "title color")
 
 
 def fold_change(key, folded):
-    if key == ord(" "):
+    if key in (ord(" "), ord("\n")):
         return not folded
     if key == curses.KEY_LEFT:
         return True
@@ -25,7 +25,7 @@ def rows_needed(titled, folded):
     shown = sum(
         0 if section.title in folded else len(items) for section, items in titled
     )
-    return 2 * len(titled) + shown + 4
+    return 2 * len(titled) + shown + 1
 
 
 def fold_to_fit(titled, folded, height):
@@ -49,8 +49,7 @@ def section_summary(items, state):
 
 
 def draw_section_header(stdscr, y, section, current, folded, summary, fit):
-    chevron = "▸" if folded else "▾"
-    head = f"{chevron} {section.title}"
+    head = section.title
     stdscr.addstr(y, 0, "> " if current else "  ")
     stdscr.addstr(y, 2, head, curses.A_BOLD | curses.color_pair(section.color))
     room = stdscr.getmaxyx()[1] - 2 - len(head) - 1

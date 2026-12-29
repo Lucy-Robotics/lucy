@@ -3,12 +3,16 @@ using Lucy.Mvvm;
 
 namespace Lucy.Views;
 
+public enum CloseRequest { Ask, Quit }
+
+public enum CloseOutcome { Stay, Hide, Close }
+
 /// <summary>A page hosted by the main window (installer or launcher).</summary>
 public interface IShellPage
 {
     string Subtitle { get; }
-    /// <summary>Called when the window is asked to close. Clean up and return true to let it close.</summary>
-    Task<bool> RequestCloseAsync(ShellViewModel shell);
+    string RunningPanelUrl { get; }
+    Task<CloseOutcome> RequestCloseAsync(ShellViewModel shell, CloseRequest request);
     /// <summary>Logoff / shutdown: no time for graceful stops.</summary>
     void EmergencyShutdown();
 }

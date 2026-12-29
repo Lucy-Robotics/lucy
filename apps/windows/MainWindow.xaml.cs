@@ -10,6 +10,7 @@ public partial class MainWindow : Window
 {
     private bool _closeAllowed;
     private bool _closing;
+    private readonly TrayPresence _tray;
 
     public MainWindow(ShellViewModel shell)
     {
@@ -17,9 +18,25 @@ public partial class MainWindow : Window
         Shell = shell;
         DataContext = shell;
         StateChanged += (_, _) => OnStateChanged();
+        _tray = new TrayPresence(this, () => Shell.Page?.RunningPanelUrl ?? "", Quit);
+        Closed += (_, _) => _tray.Dispose();
     }
 
     public ShellViewModel Shell { get; }
+
+    public void Reopen() => _tray.Restore();
+
+    private void Quit()
+    {
+        _tray.Restore();
+        BeginShutdown(CloseRequest.Quit);
+    }
+
+    public void EndSession()
+    {
+        _closeAllowed = true;
+        Shell.Page?.EmergencyShutdown();
+    }
 
     /// <summary>
     /// Every way of closing (✕, Alt+F4, taskbar "Close window", Exit buttons) ends here. The page
@@ -29,18 +46,24 @@ public partial class MainWindow : Window
     {
         if (_closeAllowed) { base.OnClosing(e); return; }
         e.Cancel = true;
+        BeginShutdown(CloseRequest.Ask);
+    }
+
+    private void BeginShutdown(CloseRequest request)
+    {
         if (_closing) return;
         _closing = true;
         // Close() cannot be called again from inside OnClosing: run the shutdown afterwards.
-        Dispatcher.BeginInvoke(new Action(async () => await ShutdownAsync()), DispatcherPriority.Normal);
+        Dispatcher.BeginInvoke(new Action(async () => await ShutdownAsync(request)), DispatcherPriority.Normal);
     }
 
-    private async Task ShutdownAsync()
+    private async Task ShutdownAsync(CloseRequest request)
     {
         try
         {
-            var ok = Shell.Page == null || await Shell.Page.RequestCloseAsync(Shell);
-            if (ok) ForceClose();
+            var outcome = Shell.Page == null ? CloseOutcome.Close : await Shell.Page.RequestCloseAsync(Shell, request);
+            if (outcome == CloseOutcome.Close) ForceClose();
+            else if (outcome == CloseOutcome.Hide) _tray.Hide();
         }
         catch (Exception ex)
         {

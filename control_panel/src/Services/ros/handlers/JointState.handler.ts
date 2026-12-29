@@ -6,17 +6,14 @@
 import ROSLIB from 'roslib';
 import { ROS_CONFIG, type ControllerJointConfig } from '../../../Constants/rosConfig.ts';
 import type { JointControlState } from '../../../Constants/robotTypes.ts';
-import {
-  jointConfigMetaFromControllers,
-  type JointConfigMeta,
-} from '../../../Utils/jointConfigLookup.ts';
-import { servoRadToJointRad } from '../../../Utils/actuatorJointMapping.ts';
-import { RosBridgeService } from '../ros.service.ts';
+import { RosService } from '../ros.service.ts';
 import { Diagnostics } from '../../diagnostics.service.ts';
+import { RobotStream } from '../../api/robotStream.ts';
+import { ControlModeHandler } from './ControlMode.handler.ts';
 
 export const COMMAND_DURATION_MS = 800;
 
-/** A ROS Duration: whole seconds plus nanoseconds under 1e9, both integers (rosbridge rejects a float). */
+/** A ROS Duration: whole seconds plus nanoseconds under 1e9, both integers (the bridge rejects a float). */
 export function durationMsg(ms: number): { sec: number; nanosec: number } {
   const whole = Math.max(0, Math.round(ms));
   return { sec: Math.floor(whole / 1000), nanosec: (whole % 1000) * 1e6 };
@@ -27,12 +24,10 @@ export class JointStateHandler {
   private topicByTopicName: Map<string, ROSLIB.Topic> = new Map();
   private unsubscribeFromStatus: (() => void) | null = null;
   private controllerConfigs: ControllerJointConfig[];
-  private jointMetaByName = new Map<string, JointConfigMeta>();
 
   private constructor(controllerConfigs: ControllerJointConfig[]) {
     this.controllerConfigs = controllerConfigs;
-    this.jointMetaByName = jointConfigMetaFromControllers(controllerConfigs);
-    this.unsubscribeFromStatus = RosBridgeService.getInstance().onStatusChange((status) => {
+    this.unsubscribeFromStatus = RosService.getInstance().onStatusChange((status) => {
       if (status === 'connected') {
         this.initializeTopics();
       } else if (status === 'disconnected') {
@@ -44,7 +39,7 @@ export class JointStateHandler {
   }
 
   private initializeTopics() {
-    const ros = RosBridgeService.getInstance().rosConnection;
+    const ros = RosService.getInstance().rosConnection;
     if (!ros) return;
     this.topicByTopicName.forEach((t) => t.unsubscribe());
     this.topicByTopicName.clear();
@@ -60,12 +55,7 @@ export class JointStateHandler {
   /** Update controller config (e.g. after receiving from ROS). */
   setControllerConfigs(controllerConfigs: ControllerJointConfig[]) {
     this.controllerConfigs = controllerConfigs;
-    this.jointMetaByName = jointConfigMetaFromControllers(controllerConfigs);
     this.initializeTopics();
-  }
-
-  getJointMeta(name: string): JointConfigMeta | undefined {
-    return this.jointMetaByName.get(name);
   }
 
   /** Return current actuated joints as JointControlState[] (from controller config). Used by Configuration page. */
@@ -111,20 +101,19 @@ export class JointStateHandler {
   /**
    * Subscribe to /joint_states (sensor_msgs/msg/JointState) to get actual motor positions.
    * Values are URDF radians (single source of truth for FK / 3D viewer / RViz).
-   * Slider consumers convert to servo rad at the call site via
-   * `jointRadToServoRad`. Returns a cleanup function.
+   * Returns a cleanup function.
    */
   subscribeToJointStates(
     callback: (positions: { name: string; value: number }[]) => void
   ): () => void {
-    const ros = RosBridgeService.getInstance().rosConnection;
+    const ros = RosService.getInstance().rosConnection;
     if (!ros) return () => { };
 
     const sub = new ROSLIB.Topic({
       ros,
       name: '/joint_states',
       messageType: 'sensor_msgs/msg/JointState',
-      // Raise once meshes no longer share the rosbridge websocket.
+      // Raise once meshes no longer share the ROS bridge websocket.
       throttle_rate: 33,
       queue_length: 1,
     });
@@ -154,7 +143,7 @@ export class JointStateHandler {
   subscribeToPositions(
     callback: (updates: { name: string; value: number }[]) => void
   ): () => void {
-    const ros = RosBridgeService.getInstance().rosConnection;
+    const ros = RosService.getInstance().rosConnection;
     if (!ros || this.controllerConfigs.length === 0) return () => { };
 
     const subs: ROSLIB.Topic[] = [];
@@ -188,7 +177,8 @@ export class JointStateHandler {
    * Uses a small non-zero time_from_start (0.2s) so the controller accepts the goal (some drop points with t=0).
    */
   publishJointStates(joints: JointControlState[], seedDurationMs?: number) {
-    const ros = RosBridgeService.getInstance().rosConnection;
+    if (this.publishThroughApi(joints, seedDurationMs ?? COMMAND_DURATION_MS)) return;
+    const ros = RosService.getInstance().rosConnection;
     if (!ros) {
       console.warn('Cannot publish joint states: ROS connection not available');
       return;
@@ -207,17 +197,12 @@ export class JointStateHandler {
         const j = jointByName.get(name);
         if (j == null) continue;
         names.push(name);
-        const meta = this.jointMetaByName.get(name);
-        const jointRad = meta
-          ? servoRadToJointRad(j.currentValue, meta.mapping)
-          : j.currentValue;
-        positions.push(jointRad);
+        positions.push(j.currentValue);
       }
       if (names.length === 0) continue;
       const topic = this.topicByTopicName.get(cfg.topic);
       if (!topic) continue;
       Diagnostics.record('command', 'slider', 'ok', `${names.length} joint(s) on ${cfg.defaultCategory}`);
-      Diagnostics.record('command', 'converted', 'ok', 'servo rad -> URDF rad');
       const message = new ROSLIB.Message({
         header: { stamp: { sec: 0, nanosec: 0 }, frame_id: '' },
         joint_names: names,
@@ -226,5 +211,14 @@ export class JointStateHandler {
       topic.publish(message);
       Diagnostics.record('command', 'published', 'ok', `${names.length} joint(s) -> ${cfg.topic}`);
     }
+  }
+
+  private publishThroughApi(joints: JointControlState[], durationMs: number): boolean {
+    const stream = RobotStream.getInstance();
+    if (!stream.isOpen || ControlModeHandler.getInstance().currentControllerId !== stream.clientId) return false;
+    const positions = new Map(joints.map((joint) => [joint.name, joint.currentValue]));
+    if (!stream.sendTarget(positions, durationMs)) return false;
+    Diagnostics.record('command', 'published', 'ok', `${positions.size} joint(s) -> ${stream.basePath}/robot/stream`);
+    return true;
   }
 }

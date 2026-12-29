@@ -15,9 +15,10 @@ Want help before you start? [Open an issue](https://github.com/Lucy-Robotics/luc
 1. Copy the closest driver in `modules/backends/hardware/drivers/`: `feetech` for motors on a serial bus, `pwm-servo` for PWM.
 2. Implement `ActuatorGroup` ([actuator.rs](../modules/backends/hardware/common/core/src/actuator.rs)). At each tick, `update` sends the `Command` of each joint to the motors and fills its `State`. Positions are in radians: convert to motor units inside the driver.
 3. Reach the motor through `SerialChannel` or `PwmChannel`, never through a port directly, so the same driver runs on the computer and on a board.
-4. List the channel your driver needs in its `module.toml`, for example `requires = ["serial"]`.
-5. Call the driver from `robot_tick` in the firmware's `src/config.rs`, and add it to that firmware's `Cargo.toml` and `module.toml`.
-6. Test it without a motor, against a fake bus, like [feetech/tests](../modules/backends/hardware/drivers/feetech/tests). Run `pixi run firmware-test`.
+4. Describe the motors it drives in an `actuators.yaml`, like [feetech](../modules/backends/hardware/drivers/feetech/actuators.yaml), and register it with the same `CMakeLists.txt` and `package.xml`. Robots then pick one with `model: <type>/<variant>`.
+5. List the channel your driver needs in its `module.toml`, for example `requires = ["serial"]`.
+6. Call the driver from `robot_tick` in the firmware's `src/config.rs`, and add it to that firmware's `Cargo.toml` and `module.toml`.
+7. Test it without a motor, against a fake bus, like [feetech/tests](../modules/backends/hardware/drivers/feetech/tests). Run `pixi run firmware-test`.
 
 ## Add a board
 

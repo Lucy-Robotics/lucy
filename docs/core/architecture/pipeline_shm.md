@@ -31,10 +31,11 @@ flowchart LR
 | Package | Role |
 |---------|------|
 | `lucy_config_generator` | pure Python; reads the truth dir (`~/.local/share/lucy`) or `robot_definition.yaml`, writes only the cache (`~/.cache/lucy`) |
-| `lucy_calibration` | owns the truth dir: `ConfigStore` seeds it from `robot_definition.yaml` (and reseeds when the definition changes) when a node opens the store; also the calibration rules, session and `calibration_node` |
-| `lucy_config_pipeline` | `modules/core/` (pure, `run_pipeline`) and `ros/` (nodes, action server); uses the store from `lucy_calibration` |
+| `lucy_config_store` | pure Python; owns the truth dir: `ConfigStore` seeds it from `robot_definition.yaml` (and reseeds when the definition changes) when a node opens the store |
+| `lucy_calibration` | the calibration rules, session and `calibration_node`; uses the store from `lucy_config_store` |
+| `lucy_config_pipeline` | `modules/core/` (pure, `run_pipeline`) and `ros/` (nodes, action server); uses the store from `lucy_config_store` |
 
-Dependency direction: `lucy_config_pipeline` -> `lucy_calibration` -> `lucy_config_generator`. The generator never writes the share dir.
+Dependency direction: `lucy_config_pipeline` -> `lucy_config_store` -> `lucy_config_generator`, and `lucy_calibration` -> `lucy_config_store`. The generator never writes the share dir.
 
 ## Generator outputs
 

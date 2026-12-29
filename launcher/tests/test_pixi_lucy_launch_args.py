@@ -18,20 +18,6 @@ def launcher():
 
 
 @pytest.mark.parametrize(
-    "args, sim",
-    [
-        (["backend:=gazebo", "headless:=true"], True),
-        (["backend:=GAZEBO"], True),
-        (["backend:=hardware"], False),
-        (["rviz:=true"], False),
-        (["backend:=gazebo", "backend:=emulator"], False),
-    ],
-)
-def test_gazebo_requested_follows_backend(launcher, args, sim):
-    assert launcher.gazebo_requested(args) is sim
-
-
-@pytest.mark.parametrize(
     "args, fallback",
     [([], True), (["backend:=emulator"], True), (["backend:=hardware"], False)],
 )
@@ -43,11 +29,11 @@ def test_no_joint_states_stand_in_on_real_hardware(launcher, monkeypatch, args, 
 
 def test_domain_id_arg_is_exported(launcher, monkeypatch):
     monkeypatch.setenv("ROS_DOMAIN_ID", "0")
-    launcher.apply_domain_id(["backend:=gazebo", "domain_id:=7"])
+    launcher.apply_domain_id(["backend:=emulator", "domain_id:=7"])
     assert launcher.os.environ["ROS_DOMAIN_ID"] == "7"
 
 
 def test_no_domain_id_arg_keeps_the_environment(launcher, monkeypatch):
     monkeypatch.setenv("ROS_DOMAIN_ID", "4")
-    launcher.apply_domain_id(["backend:=gazebo"])
+    launcher.apply_domain_id(["backend:=emulator"])
     assert launcher.os.environ["ROS_DOMAIN_ID"] == "4"

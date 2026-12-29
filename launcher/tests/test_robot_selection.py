@@ -36,12 +36,12 @@ CONFIG = {
             "requires_pkg": "b_urdf",
         },
         {
-            "id": "gazebo",
-            "name": "Gazebo",
+            "id": "physics",
+            "name": "Physics",
             "type": "modifier",
             "dependencies": ["core"],
             "conflicts": [],
-            "command": "backend:=gazebo",
+            "command": "backend:=physics",
         },
     ]
 }
@@ -87,10 +87,10 @@ def test_switching_robots_keeps_exactly_one(monkeypatch):
 
 def test_non_robot_modifiers_still_toggle_off(monkeypatch):
     state = _state(monkeypatch)
-    state.toggle("gazebo")
-    assert state.get_by_id("gazebo").selected
-    assert state.toggle("gazebo") is None
-    assert not state.get_by_id("gazebo").selected
+    state.toggle("physics")
+    assert state.get_by_id("physics").selected
+    assert state.toggle("physics") is None
+    assert not state.get_by_id("physics").selected
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="read-only blocks os.replace on Windows")

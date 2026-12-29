@@ -6,26 +6,35 @@
 import * as THREE from 'three';
 import type { URDFRobot } from 'urdf-loader';
 import { TARGET_REACHED_TOLERANCE_RAD, isURDFVisual } from './robotModel.utils';
-import { linkDiverges } from './linkDivergence';
+import { linkDivergence } from './linkDivergence';
+
+// Wide because a far link is still about 3 tolerances off when its joints count as arrived.
+export const FULL_OPACITY_DIVERGENCE = 10;
 
 const ghostRoot = new THREE.Matrix4();
 const robotRoot = new THREE.Matrix4();
 const ghostLink = new THREE.Matrix4();
 const robotLink = new THREE.Matrix4();
 
-export function showDivergentLinks(ghost: URDFRobot, robot: URDFRobot): void {
+export function fadeLinksByDistance(ghost: URDFRobot, robot: URDFRobot, opacity: number): void {
     ghost.updateMatrixWorld(true);
     ghostRoot.copy(ghost.matrixWorld).invert();
     robotRoot.copy(robot.matrixWorld).invert();
     for (const [name, link] of Object.entries(ghost.links)) {
         const real = robot.links[name];
-        const shown = !real || linkDiverges(
+        const divergence = !real ? Infinity : linkDivergence(
             ghostLink.multiplyMatrices(ghostRoot, link.matrixWorld),
             robotLink.multiplyMatrices(robotRoot, real.matrixWorld),
             TARGET_REACHED_TOLERANCE_RAD,
         );
+        const linkOpacity = opacity * THREE.MathUtils.smoothstep(divergence, 1, FULL_OPACITY_DIVERGENCE);
         for (const child of link.children) {
-            if (isURDFVisual(child)) child.visible = shown;
+            if (!isURDFVisual(child)) continue;
+            child.visible = linkOpacity > 0;
+            child.traverse(obj => {
+                const mesh = obj as THREE.Mesh;
+                if (mesh.isMesh) (mesh.material as THREE.Material).opacity = linkOpacity;
+            });
         }
     }
 }

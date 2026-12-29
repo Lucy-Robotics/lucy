@@ -9,6 +9,7 @@ import React, {
     useContext,
     useEffect,
     useMemo,
+    useRef,
     useState,
 } from 'react';
 import type { ControllerJointConfig } from '../Constants/rosConfig';
@@ -16,10 +17,11 @@ import { useRosConnection } from '../hooks/useRosConnection.hook';
 import { HardwareConfigHandler } from '../Services/ros/handlers/HardwareConfig.handler';
 import { Diagnostics } from '../Services/diagnostics.service';
 import { parseHardwareConfigYaml } from '../Utils/hardwareConfigYaml';
-import { parseMotorSpecs, type MotorSpecs } from '../Utils/motorSpecs';
+import { parseActuatorModelChoices, type ActuatorModelChoices } from '../Utils/actuatorModelChoices';
+import { parseActuatorSpecs, type ActuatorSpecs } from '../Utils/actuatorSpecs';
 import { controllerJointConfigsFromHardwareYaml } from '../Utils/hardwareControllersFromYaml.ts';
 import { useRobotDescription } from '../hooks/useUrdfJointLimits';
-import { isProductionModeEnabled, PRODUCTION_MODE_EVENT, toJointSpace } from '../Utils/productionMode';
+import { toJointSpace } from '../Utils/jointSpace';
 
 export type ActiveHardwareFetchOk = {
     ok: true;
@@ -29,26 +31,27 @@ export type ActiveHardwareFetchOk = {
 export type ActiveHardwareFetchFail = { ok: false; message: string };
 export type ActiveHardwareFetchResult = ActiveHardwareFetchOk | ActiveHardwareFetchFail;
 
+const STALE_FETCH: ActiveHardwareFetchFail = { ok: false, message: 'A newer request replaced this one.' };
+
 interface ActiveHardwareRosContextValue {
     /** ROS package wired on lucy_config_pipeline (echo of GetConfig.robot_package); empty until fetched. */
     serverRobotPackage: string;
     /** Parsed active.yaml / pipeline active preset — system truth after successful fetch; cleared when disconnected. */
     activeHardwareDoc: Record<string, unknown> | null;
-    /** Specs of the motors the active config uses, keyed by motor ref (GetConfig.motors_yaml). */
-    motorSpecs: MotorSpecs;
+    /** Specs of the actuator models the active config uses, keyed by model (GetConfig.actuator_models_yaml). */
+    actuatorSpecs: ActuatorSpecs;
+    actuatorModelChoices: ActuatorModelChoices;
     activeHardwareConfigName: string;
     /** Last preset recorded after pipeline flash (GetConfig.flashed_config_name); cleared when disconnected. */
     serverFlashedConfigName: string;
     serverFlashedAt: string;
     /**
      * Derived joint/command routing when connected and fetch succeeded (possibly empty array).
-     * Servo angles by default; URDF joint angles with an identity mapping in production mode.
+     * In URDF joint angles, with an identity mapping.
      */
     controllerConfigsFromActive: ControllerJointConfig[] | null;
-    /** controllerConfigsFromActive is in URDF joint angles (production) rather than servo angles. */
-    productionMode: boolean;
-    /** False on mock hardware (no robot, no simulator): there is no servo to drive, so URDF only. */
-    servoControlAvailable: boolean;
+    /** The emulator or Gazebo runs, not a real robot. */
+    simulated: boolean;
     activeHardwareLoading: boolean;
     activeHardwareError: string | null;
     /** Increments on each successful `config/get` active fetch — editors may gate hydration on this. */
@@ -67,7 +70,8 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
     const { isConnected } = useRosConnection();
     const [activeHardwareDoc, setActiveHardwareDoc] = useState<Record<string, unknown> | null>(null);
     const [activeHardwareConfigName, setActiveHardwareConfigName] = useState('');
-    const [motorSpecs, setMotorSpecs] = useState<MotorSpecs>({});
+    const [actuatorSpecs, setActuatorSpecs] = useState<ActuatorSpecs>({});
+    const [actuatorModelChoices, setActuatorModelChoices] = useState<ActuatorModelChoices>({});
     const [serverFlashedConfigName, setServerFlashedConfigName] = useState('');
     const [serverFlashedAt, setServerFlashedAt] = useState('');
     const [controllerConfigsFromActive, setControllerConfigsFromActive] = useState<
@@ -76,24 +80,13 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
     const [activeHardwareLoading, setActiveHardwareLoading] = useState(false);
     const [activeHardwareError, setActiveHardwareError] = useState<string | null>(null);
     const [epoch, setEpoch] = useState(0);
+    const latestFetch = useRef(0);
     const [serverRobotPackage, setServerRobotPackage] = useState('');
-    const { jointLimits: urdfJointLimits, mockHardware } = useRobotDescription(isConnected);
-    const [productionModeSetting, setProductionMode] = useState(isProductionModeEnabled);
-    const servoControlAvailable = mockHardware !== true;
-    const productionMode = productionModeSetting || !servoControlAvailable;
-
-    useEffect(() => {
-        const onChange = () => setProductionMode(isProductionModeEnabled());
-        window.addEventListener(PRODUCTION_MODE_EVENT, onChange);
-        return () => window.removeEventListener(PRODUCTION_MODE_EVENT, onChange);
-    }, []);
+    const { jointLimits: urdfJointLimits, simulated } = useRobotDescription(isConnected);
 
     const controllerConfigs = useMemo(
-        () =>
-            controllerConfigsFromActive && productionMode
-                ? toJointSpace(controllerConfigsFromActive, urdfJointLimits)
-                : controllerConfigsFromActive,
-        [controllerConfigsFromActive, productionMode, urdfJointLimits],
+        () => controllerConfigsFromActive && toJointSpace(controllerConfigsFromActive, urdfJointLimits),
+        [controllerConfigsFromActive, urdfJointLimits],
     );
 
     const recordServerRobotPackage = useCallback((robotPackage: string) => {
@@ -111,10 +104,14 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
         if (!isConnected) {
             return { ok: false, message: 'Not connected to ROS bridge.' };
         }
+        // A request lost by a reconnection fails 45 s later: only the latest one may change the state.
+        const fetchId = ++latestFetch.current;
+        const isStale = () => fetchId !== latestFetch.current;
         setActiveHardwareLoading(true);
         setActiveHardwareError(null);
         try {
             const res = await HardwareConfigHandler.getConfig('');
+            if (isStale()) return STALE_FETCH;
             if (!res.success) {
                 const msg = res.message || 'Failed to load active hardware config';
                 Diagnostics.record('connection', 'hardware', 'error', msg);
@@ -137,7 +134,8 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
                 `${ctrls.reduce((n, c) => n + c.joints.length, 0)} joints`,
             );
             setActiveHardwareDoc(doc);
-            setMotorSpecs(parseMotorSpecs(res.motors_yaml));
+            setActuatorSpecs(parseActuatorSpecs(res.actuator_models_yaml));
+            setActuatorModelChoices(parseActuatorModelChoices(res.actuator_model_choices_yaml));
             setActiveHardwareConfigName(res.config_name || '');
             setServerFlashedConfigName((res.flashed_config_name || '').trim());
             setServerFlashedAt((res.flashed_at || '').trim());
@@ -145,6 +143,7 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
             setEpoch((e) => e + 1);
             return { ok: true, doc, configName: res.config_name || '' };
         } catch (e) {
+            if (isStale()) return STALE_FETCH;
             const msg = e instanceof Error ? e.message : 'Failed to load active hardware config';
             setActiveHardwareError(msg);
             setActiveHardwareDoc(null);
@@ -153,12 +152,13 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
             setServerFlashedAt('');
             return { ok: false, message: msg };
         } finally {
-            setActiveHardwareLoading(false);
+            if (!isStale()) setActiveHardwareLoading(false);
         }
     }, [isConnected]);
 
     useEffect(() => {
         if (!isConnected) {
+            latestFetch.current++;
             setActiveHardwareDoc(null);
             setActiveHardwareConfigName('');
             setServerFlashedConfigName('');
@@ -176,13 +176,13 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
         (): ActiveHardwareRosContextValue => ({
             serverRobotPackage,
             activeHardwareDoc,
-            motorSpecs,
+            actuatorSpecs,
+            actuatorModelChoices,
             activeHardwareConfigName,
             serverFlashedConfigName,
             serverFlashedAt,
             controllerConfigsFromActive: controllerConfigs,
-            productionMode,
-            servoControlAvailable,
+            simulated,
             activeHardwareLoading,
             activeHardwareError,
             activeHardwareFetchEpoch: epoch,
@@ -193,13 +193,13 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
         [
             serverRobotPackage,
             activeHardwareDoc,
-            motorSpecs,
+            actuatorSpecs,
+            actuatorModelChoices,
             activeHardwareConfigName,
             serverFlashedConfigName,
             serverFlashedAt,
             controllerConfigs,
-            productionMode,
-            servoControlAvailable,
+            simulated,
             activeHardwareLoading,
             activeHardwareError,
             epoch,

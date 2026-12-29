@@ -5,12 +5,14 @@
 
 import React, { useEffect, useState } from 'react';
 import { useJointReadings } from '../hooks/useJointReadings';
+import { useRosConnection } from '../hooks/useRosConnection.hook';
 import { overCurrent, robotMaxCurrent } from '../Utils/robotPackages';
 
 /** A peak lasts milliseconds: keep the warning up long enough to be read. */
 const SHOWN_FOR_MS = 3000;
 
-export const PowerDrawBadge: React.FC<{ robotPackage: string; isConnected: boolean }> = ({ robotPackage, isConnected }) => {
+export const PowerDrawBadge: React.FC<{ robotPackage: string }> = ({ robotPackage }) => {
+    const { isConnected } = useRosConnection();
     const { currents } = useJointReadings(isConnected);
     const maxAmps = robotMaxCurrent(robotPackage);
     const total = overCurrent(currents, maxAmps);

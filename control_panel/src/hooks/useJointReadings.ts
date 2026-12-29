@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import { useIsSwitchHeld } from '../contexts/SwitchHoldContext';
+import { useHeld } from './useSwitchHold';
 import { useThrottledReadings } from './useThrottledJointReadings';
 import { subscribeToJointInterfaces } from '../Services/ros/handlers/DynamicJointState.handler';
 
@@ -16,5 +18,5 @@ const subscribeToReadings = subscribeToJointInterfaces({
 const NO_READINGS = { loads: new Map(), currents: new Map(), efforts: new Map(), temperatures: new Map(), voltages: new Map() };
 
 export function useJointReadings(isConnected: boolean) {
-    return useThrottledReadings(subscribeToReadings, isConnected, NO_READINGS);
+    return useHeld(useThrottledReadings(subscribeToReadings, isConnected, NO_READINGS), useIsSwitchHeld());
 }

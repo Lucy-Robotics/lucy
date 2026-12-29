@@ -9,12 +9,15 @@ Used by ``firmware_setup`` / ``pixi run setup-udev``:
    so the current session works without replug / dialout.
 
 Skip with ``LUCY_SKIP_USB_ACCESS=1``. Non-Linux hosts are a no-op.
+Without a terminal, sudo runs only when ``LUCY_YES=1`` (or ``CI``) allows it.
+``--check`` changes nothing: when Linux blocks the plugged robot, it prints the command to run and exits with 1.
 """
 from __future__ import annotations
 
 import filecmp
 import os
 import platform
+import shlex
 import shutil
 import subprocess
 import sys
@@ -24,21 +27,22 @@ _SCRIPTS = Path(__file__).resolve().parent
 if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 
-from firmware_cargo_env import is_android
 from firmware_log import enable_ansi
 from firmware_log import get_logger
 
 log = get_logger()
 
 # Must match firmwares/host board.rs and firmwares/mcu_bridge / rp2040 / arduino_mega USB IDs.
+ARM_USB_ID = ("1a86", "55d3")
 LUCY_USB_IDS: tuple[tuple[str, str, str], ...] = (
     ("2e8a", "0003", "Raspberry Pi Pico CDC"),
-    ("1a86", "55d3", "Feetech USB Single Serial"),
+    (*ARM_USB_ID, "Feetech USB Single Serial"),
     ("2341", "0042", "Arduino Mega 2560"),
 )
 
 UDEV_SOURCE_DIR = Path(__file__).resolve().parents[1] / "udev"  # the hardware module folder
 UDEV_TARGET_DIR = Path("/etc/udev/rules.d")
+ALLOW_USB = "lucy allow-usb"
 OBSOLETE_RULE = UDEV_TARGET_DIR / "99-lucy-rp2040.rules"
 
 
@@ -50,8 +54,12 @@ def _run(cmd: list[str], *, check: bool = False) -> subprocess.CompletedProcess[
     return subprocess.run(cmd, check=check, capture_output=True, text=True)
 
 
+def _silent_sudo_allowed() -> bool:
+    return env_flag("LUCY_YES") or env_flag("CI")
+
+
 def _sudo_available_noninteractive() -> bool:
-    if shutil.which("sudo") is None:
+    if not _silent_sudo_allowed() or shutil.which("sudo") is None:
         return False
     return _run(["sudo", "-n", "true"]).returncode == 0
 
@@ -61,6 +69,8 @@ def _sudo(cmd: list[str], *, allow_prompt: bool) -> subprocess.CompletedProcess[
         return _run(cmd)
     if shutil.which("sudo") is None:
         return subprocess.CompletedProcess(cmd, 127, "", "sudo not found")
+    if not allow_prompt and not _silent_sudo_allowed():
+        return subprocess.CompletedProcess(cmd, 1, "", f"run: sudo {shlex.join(cmd)}")
     prefix = ["sudo"] if allow_prompt else ["sudo", "-n"]
     return _run(prefix + cmd)
 
@@ -99,6 +109,23 @@ def matching_tty_nodes() -> list[tuple[Path, str, str, str]]:
             if label:
                 found.append((node, ids[0], ids[1], label))
     return found
+
+
+def blocked_nodes() -> list[Path]:
+    """The USB adapters of a plugged arm, or else the other Lucy boards, when Linux lets this user open none."""
+    plugged = matching_tty_nodes()
+    arms = [node for node, vid, pid, _ in plugged if (vid, pid) == ARM_USB_ID]
+    nodes = arms or [node for node, *_ in plugged]
+    return [] if any(os.access(node, os.R_OK | os.W_OK) for node in nodes) else nodes
+
+
+def report_blocked(nodes: list[Path]) -> int:
+    if not nodes:
+        return 0
+    print("USB blocked")  # the control panel shows this line and the command
+    print(f"Linux does not let Lucy open {', '.join(map(str, nodes))}. Run this once in the Lucy folder, then start the robot again:")
+    print(f"$ {ALLOW_USB}")
+    return 1
 
 
 def udev_rules_installed() -> bool:
@@ -191,7 +218,7 @@ def ensure_usb_access(*, allow_prompt: bool | None = None) -> None:
     if platform.system() != "Linux":
         log.info("USB access: not Linux — skipping udev/chmod")
         return
-    if is_android():
+    if os.environ.get("ANDROID_ROOT"):
         log.info("USB access: Android reaches USB through termux-usb, skipping udev and chmod")
         return
 
@@ -209,21 +236,19 @@ def ensure_usb_access(*, allow_prompt: bool | None = None) -> None:
             log.ok("permanent udev rules installed / reloaded")
         elif not allow_prompt:
             log.warning(
-                "permanent udev install needs sudo. Re-run interactively:\n"
-                "     pixi run setup-udev\n"
-                "   or: pixi run firmware-setup"
+                f"permanent udev install needs sudo. Re-run interactively: {ALLOW_USB}"
             )
     else:
         log.warning(
-            "sudo not available non-interactively; skipping permanent udev rules.\n"
-            "   Run later: pixi run setup-udev"
+            "USB access rules need sudo, skipped without a terminal.\n"
+            f"   For a real robot, run in the Lucy folder: {ALLOW_USB}"
         )
 
     plugged = matching_tty_nodes()
     if not plugged:
         log.info("no Lucy USB-serial devices plugged in right now")
         log.info("   After plugging Feetech (1a86:55d3) or Pico (2e8a:0003), re-run:")
-        log.info("     pixi run firmware-setup")
+        log.info(f"     {ALLOW_USB}")
         return
 
     fixed = apply_temporary_access(allow_prompt=allow_prompt)
@@ -231,10 +256,12 @@ def ensure_usb_access(*, allow_prompt: bool | None = None) -> None:
         log.ok(f"temporary access ready for {len(fixed)} device(s)")
     else:
         log.error("plugged Lucy USB device(s) found but not writable for this user")
-        log.info("   Fix: pixi run setup-udev   (or add your user to the dialout group)")
+        log.info(f"   Fix: {ALLOW_USB}   (or add your user to the dialout group)")
 
 
 def main() -> int:
+    if sys.argv[1:] == ["--check"]:
+        return report_blocked(blocked_nodes())
     enable_ansi()
     ensure_usb_access()
     return 0

@@ -53,9 +53,8 @@ def test_hardware_reports_the_actuators_without_limits(tmp_path, hardware):
     assert missing == ["elbow"]
 
 
-@pytest.mark.parametrize("mode", ["use_gazebo_sim", "gazebo_only", "use_mock_hardware"])
-def test_simulated_stacks_never_wait_for_calibration(hardware, mode):
-    _cfg, missing = Params(config_dir=str(hardware), **{mode: True})._load_cfg()
+def test_mock_hardware_never_waits_for_calibration(hardware):
+    _cfg, missing = Params(config_dir=str(hardware), use_mock_hardware=True)._load_cfg()
     assert missing == []
 
 

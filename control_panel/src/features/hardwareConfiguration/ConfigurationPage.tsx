@@ -17,6 +17,7 @@ import { HeaderHeightContext } from '../../contexts/HeaderHeightContext.ts';
 import { useRosConnection } from '../../hooks/useRosConnection.hook.ts';
 import './configuration.switch.css';
 import { ActivateConfigureWorkflowModal } from './components/ActivateConfigureWorkflowModal.tsx';
+import { FitEveryActuatorSelect } from './components/FitEveryActuatorSelect.tsx';
 import { useHardwareConfiguration } from './hooks/useHardwareConfiguration.tsx';
 
 const { Text, Title } = Typography;
@@ -251,8 +252,6 @@ const ConfigurationPage = () => {
                 workflowSteps={hw.workflowSteps}
                 workflowOverallPercent={hw.workflowOverallPercent}
                 workflowLastRunSucceeded={hw.workflowLastRunSucceeded}
-                workflowLastRunDiff={hw.workflowLastRunDiff}
-                gazeboRunning={hw.gazeboRunning}
                 canRun={hw.modalCanRun && hw.isConnected}
                 runBlockedReason={hw.modalRunBlockedReason}
                 pendingEnableConfirm={hw.pendingEnableConfirm}
@@ -290,6 +289,11 @@ const ConfigurationPage = () => {
                                     onChange={(e) => hw.setActuatorSearchQuery(e.target.value)}
                                     style={{ width: isMobile ? '100%' : 200 }}
                                     allowClear
+                                />
+                                <FitEveryActuatorSelect
+                                    choices={hw.actuatorModelChoices}
+                                    disabled={editorLocked || !hw.yamlDoc}
+                                    onFit={hw.fitActuators}
                                 />
                                 <Button
                                     type="default"

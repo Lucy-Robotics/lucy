@@ -370,8 +370,7 @@ def test_golden_ros2_control():
     assert got == expected
 
 
-def test_ros2_control_keeps_node_name_in_mock_mode():
-    """Each block needs its own shm in mock mode too, or the blocks overwrite each other."""
+def test_ros2_control_selects_the_emulator_plugin_only_in_mock_mode():
     data = _load_mapping()
     got = generate_from_xacro_string_for_tests(
         data, _fixture_urdf_xml(), {"ros2_control"}, None
@@ -379,10 +378,14 @@ def test_ros2_control_keeps_node_name_in_mock_mode():
     hardware_blocks = re.findall(r"<hardware>.*?</hardware>", got, re.S)
     assert hardware_blocks
     for block in hardware_blocks:
-        unconditional = re.sub(
-            r"<xacro:(if|unless)\b.*?</xacro:\1>", "", block, flags=re.S
-        )
-        assert '<param name="node_name">' in unconditional
+        mock = re.search(r"<xacro:if\b.*?</xacro:if>", block, re.S)[0]
+        real = re.search(r"<xacro:unless\b.*?</xacro:unless>", block, re.S)[0]
+        assert "<plugin>lucy_emulator_control/EmulatorSystem</plugin>" in mock
+        assert "<param" not in mock
+        assert "<plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin>" in real
+        assert '<param name="node_name">' in real
+        assert '<param name="publisher_topic">' in real
+        assert block.count("<plugin>") == 2
 
 
 def test_ros2_control_emits_urdf_limits_on_command_interface():

@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
 
 def _module():
@@ -70,7 +71,7 @@ def _repo(tmp_path):
     robot = tmp_path / "modules" / "robots" / "arm"
     robot.mkdir(parents=True)
     (robot / "package.xml").write_text("<package><name>arm</name><description>\n  An\n  arm.</description></package>")
-    (robot / "module.toml").write_text('[when.hardware]\nrequires = ["bridge"]\n')
+    (robot / "module.toml").write_text('name = "The Arm"\n[when.hardware]\nrequires = ["bridge"]\n')
     ignored = tmp_path / "control_panel" / "x"
     ignored.mkdir(parents=True)
     (tmp_path / "control_panel" / "COLCON_IGNORE").write_text("")
@@ -104,9 +105,11 @@ def test_manifests_become_features_environments_and_modules_json(tmp_path):
     assert by_id["core"]["description"] == "The essential packages." and by_id["core"]["module_type"] == "core"
     assert by_id["teleop"] == {
         "id": "teleop", "name": "teleop", "description": "", "module_type": "addon", "requires": ["core", "gazebo"],
-        "when": {}, "default": True, "packages": [], "panel": True, "pixi_feature": False, "e2e": None,
+        "when": {}, "default": True, "packages": [], "panel": True, "pixi_feature": False, "e2e": None, "api": {}, "path": "modules/addons/teleop",
     }
+    assert by_id["core"]["path"] == "modules/core" and by_id["bridge"]["path"] == "modules/backends/hardware/firmwares/bridge"
     assert by_id["arm"]["description"] == "An arm." and by_id["arm"]["module_type"] == "robot"
+    assert by_id["arm"]["name"] == "The Arm" and by_id["bus"]["name"] == "bus"
     assert by_id["arm"]["when"] == {"hardware": ["bridge"]}
     assert by_id["bridge"]["module_type"] == "firmware" and by_id["bridge"]["requires"] == ["bus", "core", "hardware"]
     assert by_id["bridge"]["packages"] == ["lucy_bridge"] and by_id["hardware"]["packages"] == []
@@ -117,6 +120,15 @@ def test_manifests_become_features_environments_and_modules_json(tmp_path):
                                     {"name": "full", "features": ["core", "gazebo", "hardware", "video_stream"]}]
     assert data["profiles"] == {"minimal": ["core", "arm"], "default": ["core", "teleop", "hardware"],
                                 "full": ["core", "gazebo", "hardware", "teleop", "video_stream", "arm"]}
+
+
+@pytest.mark.parametrize("manifest", ["", 'name = ""\n', 'name = " "\n', "name = 3\n"])
+def test_a_robot_without_a_display_name_is_an_error(tmp_path, manifest):
+    gen = _fixture_module()
+    repo = _repo(tmp_path)
+    (repo / "modules" / "robots" / "arm" / "module.toml").write_text(manifest)
+    with pytest.raises(SystemExit, match="modules/robots/arm/module.toml: `name`"):
+        gen.outputs(repo)
 
 
 def test_a_profile_naming_an_unknown_module_is_an_error(tmp_path):
@@ -135,12 +147,65 @@ def test_a_ros_package_outside_every_module_is_an_error(tmp_path):
         gen.outputs(repo)
 
 
-@pytest.mark.parametrize("manifest", ['name = "Teleop"\n', '[when.gazebo]\nname = "x"\n'])
+@pytest.mark.parametrize("manifest", ['title = "Teleop"\n', '[when.gazebo]\nname = "x"\n'])
 def test_a_manifest_holds_only_requires_when_and_pixi_tables(tmp_path, manifest):
     gen = _fixture_module()
     repo = _repo(tmp_path)
     (repo / "modules" / "addons" / "teleop" / "module.toml").write_text(manifest)
     with pytest.raises(SystemExit, match="only"):
+        gen.outputs(repo)
+
+
+TELEOP_API = """
+[[api.topic]]
+name = "/teleop/joints"
+type = "sensor_msgs/msg/JointState"
+access = "subscribe"
+
+[[api.topic]]
+name = "/*/commands"
+type = "std_msgs/msg/Float64MultiArray"
+access = "publish"
+control = true
+
+[[api.service]]
+name = "/teleop/enable"
+type = "std_srvs/srv/SetBool"
+
+[[api.stream]]
+kind = "video"
+name = "*"
+type = "sensor_msgs/msg/CompressedImage"
+"""
+
+
+def test_a_module_api_routes_reach_modules_json(tmp_path):
+    gen = _fixture_module()
+    repo = _repo(tmp_path)
+    (repo / "modules" / "addons" / "teleop" / "module.toml").write_text('requires = ["gazebo"]\n' + TELEOP_API)
+    data = json.loads(next(t for p, t in gen.outputs(repo).items() if p.name == "modules.json"))
+    api = {m["id"]: m["api"] for m in data["modules"]}["teleop"]
+    assert api["topic"] == [
+        {"control": False, "name": "/teleop/joints", "type": "sensor_msgs/msg/JointState", "access": "subscribe"},
+        {"control": True, "name": "/*/commands", "type": "std_msgs/msg/Float64MultiArray", "access": "publish"},
+    ]
+    assert api["service"] == [{"name": "/teleop/enable", "type": "std_srvs/srv/SetBool"}]
+    assert api["stream"] == [{"kind": "video", "name": "*", "type": "sensor_msgs/msg/CompressedImage"}]
+
+
+@pytest.mark.parametrize(("route", "message"), [
+    ('[[api.topic]]\nname = "/a"\ntype = "std_msgs/msg/String"\naccess = "write"\n', "access"),
+    ('[[api.topic]]\nname = "/a"\naccess = "subscribe"\n', "has"),
+    ('[[api.service]]\nname = "/a"\ntype = "x/srv/Y"\nrate = "1"\n', "no other field"),
+    ('[[api.topic]]\nname = "/a"\ntype = "x/msg/Y"\naccess = "publish"\ncontrol = "yes"\n', "has"),
+    ('[[api.parameter]]\nname = "/a"\n', "holds only"),
+    ('[api]\ntopic = ["/a"]\n', "is a table"),
+])
+def test_a_malformed_api_route_names_its_manifest(tmp_path, route, message):
+    gen = _fixture_module()
+    repo = _repo(tmp_path)
+    (repo / "modules" / "addons" / "teleop" / "module.toml").write_text(route)
+    with pytest.raises(SystemExit, match=rf"modules/addons/teleop/module.toml.*{message}"):
         gen.outputs(repo)
 
 
@@ -173,10 +238,10 @@ def test_a_module_sits_in_a_folder_named_after_its_type_and_names_known_modules(
     repo = _repo(tmp_path)
     (repo / "tools" / "x").mkdir(parents=True)
     (repo / "tools" / "x" / "module.toml").write_text("")
-    with pytest.raises(SystemExit, match="a module is modules/core/ or sits in a folder named"):
+    with pytest.raises(SystemExit, match="a module is modules/core/, modules/lucy/ or control_panel/ or sits in a folder named"):
         gen.outputs(repo)
     (repo / "tools" / "x" / "module.toml").unlink()
-    (repo / "modules" / "robots" / "arm" / "module.toml").write_text('[when.hardware]\nrequires = ["nope"]\n')
+    (repo / "modules" / "robots" / "arm" / "module.toml").write_text('name = "The Arm"\n[when.hardware]\nrequires = ["nope"]\n')
     with pytest.raises(SystemExit, match="nope"):
         gen.outputs(repo)
 
@@ -226,3 +291,39 @@ def test_a_robot_requires_with_hardware_the_bridge_and_board_firmwares_of_its_co
                 needed |= {BOARD_FIRMWARE[c] for c in re.findall(r"^\s*board_class:\s*(\w+)", yaml.read_text(), re.M)}
         needed.discard(None)
         assert needed <= set(module_selection.resolve([robot, "hardware"], catalog)), robot
+
+
+def test_every_module_says_what_it_does_in_one_short_line():
+    catalog = json.loads((ROOT / "modules.json").read_text(encoding="utf-8"))
+    long_or_empty = [m["id"] for m in catalog["modules"] if not 0 < len(m["description"]) <= 60]
+    assert long_or_empty == []
+
+
+def test_units_tables_are_allowed_and_stay_out_of_pixi_toml(tmp_path):
+    gen = _fixture_module()
+    repo = _repo(tmp_path)
+    (repo / "modules" / "addons" / "video_stream" / "module.toml").write_text(
+        '[pixi.dependencies]\ngst = "*"\n\n[units.camera]\ntype = "service"\nexec = ["camera"]\n')
+    out = {p.name: text for p, text in gen.outputs(repo).items()}
+    pixi = tomllib.loads(out["pixi.toml"])
+    assert pixi["feature"]["video_stream"] == {"dependencies": {"gst": "*"}}
+    assert "units" not in out["pixi.toml"]
+
+
+def test_tags_tables_are_allowed_and_stay_out_of_pixi_toml(tmp_path):
+    gen = _fixture_module()
+    repo = _repo(tmp_path)
+    (repo / "modules" / "addons" / "video_stream" / "module.toml").write_text(
+        '[pixi.dependencies]\ngst = "*"\n\n[tags.robot]\nexclusive = true\n')
+    out = {p.name: text for p, text in gen.outputs(repo).items()}
+    assert "tags" not in tomllib.loads(out["pixi.toml"])["feature"]["video_stream"]
+
+
+def test_the_module_of_another_maker_stays_out_of_the_catalog(tmp_path):
+    root = _repo(tmp_path)
+    before = _fixture_module().outputs(root)
+    shared = root / "modules" / "addons" / "my_wave"
+    (shared / ".git").mkdir(parents=True)
+    (shared / "module.toml").write_text('colour = "red"')
+    (shared / "package.xml").write_text("<package><name>my_wave</name></package>")
+    assert _fixture_module().outputs(root) == before

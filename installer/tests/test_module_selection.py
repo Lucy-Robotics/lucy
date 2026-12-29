@@ -45,6 +45,37 @@ def test_the_smallest_environment_that_holds_the_selection(modules, env):
     assert ms.environment(modules, CAT) == env
 
 
+TIERS = {
+    "modules": [
+        {"id": "core", "requires": [], "packages": [], "pixi_feature": True},
+        {"id": "hardware", "requires": ["core"], "packages": [], "pixi_feature": True},
+        {"id": "ros_gui", "requires": ["core"], "packages": [], "pixi_feature": True},
+        {"id": "gazebo", "requires": ["core"], "packages": [], "pixi_feature": True},
+    ],
+    "environments": [
+        {"name": "minimal", "features": ["core"]},
+        {"name": "default", "features": ["core", "hardware"]},
+        {"name": "full", "features": ["core", "gazebo", "hardware", "ros_gui"]},
+    ],
+    "base_features": ["build", "panel"],
+}
+
+
+@pytest.mark.parametrize("modules, env", [
+    (["core"], "minimal"),
+    (["core", "hardware"], "default"),
+    (["core", "hardware", "ros_gui"], "local"),
+    (["core", "ros_gui"], "local"),
+    (["core", "hardware", "ros_gui", "gazebo"], "full"),
+])
+def test_an_addon_outside_default_gets_a_local_environment_not_full(modules, env):
+    assert ms.environment(modules, TIERS) == env
+
+
+def test_the_local_environment_is_minimal_plus_the_selection_in_full_order_then_the_base_features():
+    assert ms.local_features(["core", "ros_gui", "hardware"], TIERS) == ["core", "hardware", "ros_gui", "build", "panel"]
+
+
 def test_no_saved_selection_means_every_module_and_a_saved_one_is_kept(tmp_path):
     assert ms.selected(tmp_path, CAT) == ms.module_ids(CAT)
     ms.save(tmp_path, ["teleop_hand", "core"], CAT)
@@ -61,6 +92,16 @@ def test_a_selection_saved_before_teleop_became_teleop_hand_keeps_it(tmp_path):
     (tmp_path / ms.INSTALLED).write_text(json.dumps({"modules": ["core", "teleop", "cli"]}))
     assert ms.picked(tmp_path, CAT) == ["teleop_hand", "cli"]
     assert ms.load(tmp_path) == ["core", "teleop_hand", "cli"]
+
+
+def test_a_selection_saved_when_core_held_the_emulator_and_panel_keeps_them(tmp_path):
+    cat = ms.catalog()
+    (tmp_path / ".lucy").mkdir()
+    (tmp_path / ms.CONFIG).write_text(json.dumps({"modules": ["so_arm101_urdf"]}))
+    (tmp_path / ms.INSTALLED).write_text(json.dumps({"modules": ["core", "so_arm101_urdf"]}))
+    assert {"emulator", "control_panel"} <= set(ms.selected(tmp_path, cat))
+    ms.save(tmp_path, ["so_arm101_urdf"], cat)
+    assert not {"emulator", "control_panel"} & set(ms.selected(tmp_path, cat))
 
 
 @pytest.mark.parametrize("text", ['{"modules": "teleop_hand"}', '{"modules": ["teleop_hand",]}', "[]"])
@@ -98,8 +139,11 @@ def test_the_tracked_catalog_resolves():
     assert ms.environment(ms.resolve([], cat), cat) == "minimal"
     assert ms.environment(ms.module_ids(cat), cat) == "full"
     assert ms.environment(ms.resolve(["hardware"], cat), cat) == "default"
+    assert ms.environment(ms.resolve(["hardware", "ros_gui"], cat), cat) == "local"
+    assert "gazebo" not in ms.local_features(ms.resolve(["hardware", "ros_gui"], cat), cat)
     envs = {name: ms.environment(ms.resolve(ms.profile(name, cat), cat), cat) for name in cat["profiles"]}
-    assert envs == {"minimal": "minimal", "default": "default", "default_inmoov": "default", "full": "full"}
+    assert envs == {"minimal": "minimal", "default": "default", "default_inmoov": "default", "default_car": "local",
+                    "full": "full"}
 
 
 def test_install_modules_flag_resolves_and_rejects_unknown_ids(capsys, monkeypatch):
@@ -129,6 +173,7 @@ def test_minimal_build_skips_firmware_and_writes_colcon_defaults(tmp_path, monke
                             modules=["core", "emulator"])
     assert ["pixi", "run", "-e", "minimal", "ros-build"] in calls
     assert not any("firmware-setup" in c for c in calls)
+    assert calls.index(["pixi", "run", "-e", "minimal", "rust-setup"]) < calls.index(["pixi", "run", "-e", "minimal", "ros-build"])
     skipped = json.loads(Path(install.os.environ.pop("COLCON_DEFAULTS_FILE")).read_text())["build"]["packages-skip"]
     assert "lucy_host" in skipped and "lucy_msgs" not in skipped
 
@@ -175,9 +220,9 @@ def test_a_when_requirement_comes_once_its_module_is_in():
 
 def test_a_robot_brings_its_firmware_and_drivers_only_with_hardware():
     cat = ms.catalog()
-    assert ms.resolve(["so_arm101_urdf"], cat) == ["core", "so_arm101_urdf"]
+    assert ms.resolve(["so_arm101_urdf"], cat) == ["core", "lucy", "so_arm101_urdf"]
     assert ms.resolve(["so_arm101_urdf", "hardware"], cat) == [
-        "core", "hardware", "host", "feetech", "serial", "so_arm101_urdf"]
+        "core", "lucy", "hardware", "host", "feetech", "serial", "so_arm101_urdf"]
 
 
 def test_adding_an_addon_without_ros_packages_leaves_the_colcon_build_cached(tmp_path):
@@ -234,3 +279,19 @@ def test_the_list_install_py_wrote_is_kept_by_the_build_task(tmp_path, monkeypat
     monkeypatch.setenv("LUCY_COLCON_DEFAULTS_WRITTEN", "1")
     assert ms.build_defaults(tmp_path) == written
     assert json.loads(written.read_text())["build"]["packages-skip"] == ["lucy_host"]
+
+
+def test_a_change_of_pixi_environment_rebuilds_from_scratch_once(tmp_path, monkeypatch):
+    monkeypatch.setenv("COLCON_DEFAULTS_FILE", "")
+    monkeypatch.setenv("LUCY_COLCON_DEFAULTS_WRITTEN", "")
+    library = tmp_path / "install" / "lucy_msgs" / "lib.so"
+
+    def prepare(env):
+        monkeypatch.setenv("LUCY_PIXI_ENV", env)
+        install.prepare_colcon(tmp_path, lambda m: None, ms.module_ids(CAT), CAT)
+        kept = library.exists()
+        library.parent.mkdir(parents=True, exist_ok=True)
+        library.write_text("")
+        return kept
+
+    assert [prepare(env) for env in ("full", "full", "local", "local", "full")] == [False, True, False, True, False]

@@ -14,25 +14,39 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+import json
+
 import cv2
+from rcl_interfaces.msg import SetParametersResult
 import rclpy
 from rclpy.node import Node
+from rclpy.qos import QoSDurabilityPolicy
+from rclpy.qos import QoSProfile
 from sensor_msgs.msg import CompressedImage
-from std_msgs.msg import Int32
+from std_msgs.msg import String
 from std_srvs.srv import SetBool
+from v4l2_frame_sizes import mjpeg_frame_sizes
 
 FPS = 10.0
 CAMERA_DEVICE = "/dev/video0"
+CAMERA_FPS = 30
+# A frame may come this much early (s): without it 30 fps out of a 30 fps camera skips half.
+FRAME_JITTER = 0.01
+RETRY_PERIOD = 1.0
+WATCH_PERIOD = 1.0
+RELEASE_DELAY = 2.0
+UNPLUGGED_LOG_PERIOD = 60.0
+JPEG_START = b"\xff\xd8"
+LATCHED = QoSProfile(depth=1, durability=QoSDurabilityPolicy.TRANSIENT_LOCAL)
 
 
 class CameraPublisher(Node):
     """
-    Zero-copy MJPEG camera publisher using GStreamer pipeline.
+    Zero-copy MJPEG camera publisher.
 
     Publishes compressed JPEG images from camera with zero CPU transcoding overhead.
     Supports service-based streaming control (start_streaming/stop_streaming).
-    Automatically activates when clients are detected and pauses when no clients are present.
-    Listens to /lucy/client_count topic for automatic activation/deactivation.
+    Opens the camera while its image topic has a subscriber, releases it when none is left.
     """
 
     def __init__(self):
@@ -40,6 +54,8 @@ class CameraPublisher(Node):
 
         self.declare_parameter("fps", FPS)
         self.declare_parameter("device", CAMERA_DEVICE)
+        self.width = self.declare_parameter("width", 1920).value
+        self.height = self.declare_parameter("height", 1080).value
         self.declare_parameter("vendor_id", "")
         self.declare_parameter("product_id", "")
         self.declare_parameter("serial_number", "")
@@ -58,11 +74,14 @@ class CameraPublisher(Node):
         self.serial_number = (
             self.get_parameter("serial_number").get_parameter_value().string_value
         )
+        self.system_camera = self.camera_device.isdigit()
 
         # Find camera by vendor ID/serial if provided, or by default look for
         # "webcamproduct: usb-webcam". If no specific ID provided, try to find
         # the external webcam by name
-        if self.vendor_id or self.product_id or self.serial_number:
+        if self.system_camera:
+            self.get_logger().info(f"Using system camera {self.camera_device}")
+        elif self.vendor_id or self.product_id or self.serial_number:
             detected_device = self.find_camera_by_id(
                 self.vendor_id, self.product_id, self.serial_number
             )
@@ -88,27 +107,22 @@ class CameraPublisher(Node):
                     f"Using default device path: {self.camera_device}"
                 )
 
-        # Initialize camera hardware
-        self.init_cap()
-
-        # Create publisher
+        self.sizes = [] if self.system_camera else mjpeg_frame_sizes(self.camera_device)
         self.jpg_pub = self.create_publisher(CompressedImage, "ext_camera/jpg", 10)
+        self.frame_size_pub = self.create_publisher(String, "~/frame_size", LATCHED)
+        self.cap = None
+        self.publish_frame_size()
+        self.add_on_set_parameters_callback(self.on_set_parameters)
 
-        # Streaming state
-        self.is_streaming = False
-        self.client_count = 0
-        self.last_publish_time = 0.0
-
-        # Create timer for frame publishing (will be started/stopped by services)
+        self.is_streaming = True
+        self.next_publish_at = 0.0
+        self.retry_at = 0.0
+        self.last_viewer_at = 0.0
         self.timer = None
 
-        # Create services for streaming control
-        self.create_service(SetBool, "start_streaming", self.start_streaming_callback)
-        self.create_service(SetBool, "stop_streaming", self.stop_streaming_callback)
-        # Subscribe to client count for automatic control
-        self.create_subscription(
-            Int32, "/lucy/client_count", self.client_count_callback, 10
-        )
+        self.create_service(SetBool, "~/start_streaming", self.start_streaming_callback)
+        self.create_service(SetBool, "~/stop_streaming", self.stop_streaming_callback)
+        self.create_timer(WATCH_PERIOD, self.watch_viewers)
 
         self.get_logger().info(
             f"Camera publisher node started using device {self.camera_device} "
@@ -119,9 +133,6 @@ class CameraPublisher(Node):
         """Service: Start streaming."""
         if not self.is_streaming:
             self.is_streaming = True
-            # Start the timer if not already running
-            if self.timer is None:
-                self.timer = self.create_timer(0.01, self.publish_frame)  # 100Hz timer
             self.get_logger().info("Streaming started via service")
             response.success = True
             response.message = "Streaming started"
@@ -134,45 +145,27 @@ class CameraPublisher(Node):
         """Service: Stop streaming."""
         if self.is_streaming:
             self.is_streaming = False
-            if self.timer is not None:
-                self.timer.cancel()
-                self.timer = None
             self.get_logger().info("Streaming stopped via service")
         response.success = True
         response.message = "Streaming stopped"
         return response
 
-    def start_streaming_internal(self):
-        """Start streaming internally."""
-        if not self.is_streaming:
-            self.is_streaming = True
-            if self.timer is None:
+    def watch_viewers(self):
+        now = self.get_clock().now().nanoseconds / 1e9
+        if self.is_streaming and self.jpg_pub.get_subscription_count() > 0:
+            self.last_viewer_at = now
+            if self.cap is None:
+                self.init_cap()
                 self.timer = self.create_timer(0.01, self.publish_frame)
-            self.get_logger().info(
-                f"{self.client_count} client(s) detected - starting camera "
-                f"streaming on {self.camera_device}"
-            )
+        elif self.cap is not None and now - self.last_viewer_at >= RELEASE_DELAY:
+            self.release()
 
-    def stop_streaming_internal(self):
-        """Stop streaming internally."""
-        if self.is_streaming:
-            self.is_streaming = False
-            if self.timer is not None:
-                self.timer.cancel()
-                self.timer = None
-            self.get_logger().info(
-                f"No clients detected - stopping camera streaming on "
-                f"{self.camera_device}"
-            )
-
-    def client_count_callback(self, msg):
-        """Automatically start/stop streaming based on client count."""
-        self.client_count = msg.data
-
-        if msg.data > 0 and not self.is_streaming:
-            self.start_streaming_internal()
-        elif msg.data == 0 and self.is_streaming:
-            self.stop_streaming_internal()
+    def release(self):
+        self.destroy_timer(self.timer)
+        self.timer = None
+        self.cap.release()
+        self.cap = None
+        self.get_logger().info(f"No viewer left, camera {self.camera_device} released")
 
     def set_fps(self, fps):
         self.target_fps = max(1.0, min(30.0, fps))
@@ -283,62 +276,110 @@ class CameraPublisher(Node):
             return None
 
     def init_cap(self):
-        # Create GStreamer pipeline with parameterized device
-        # Optimized for 1920x1080 at 30 FPS
-        gst_pipeline = (
-            f"v4l2src device={self.camera_device} ! "
-            "image/jpeg,width=1920,height=1080,framerate=30/1 ! "
-            "jpegparse ! "
-            "appsink drop=true emit-signals=true sync=false"
-        )
-
-        self.cap = cv2.VideoCapture(gst_pipeline, cv2.CAP_GSTREAMER)
-
-        if not self.cap.isOpened():
-            self.get_logger().error(
-                f"Failed to open camera on {self.camera_device} "
-                f"with GStreamer pipeline"
-            )
-            return
+        if self.system_camera:
+            self.cap = cv2.VideoCapture(int(self.camera_device))
         else:
+            # V4L2 without conversion hands over the camera's own JPEG: nothing is decoded here.
+            self.cap = cv2.VideoCapture(self.camera_device, cv2.CAP_V4L2)
+            self.cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+            self.cap.set(cv2.CAP_PROP_CONVERT_RGB, 0)
+        self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
+        self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
+        self.cap.set(cv2.CAP_PROP_FPS, CAMERA_FPS)
+        self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+        if self.cap.isOpened():
             self.get_logger().info(
                 f"Camera on {self.camera_device} opened successfully"
             )
+        else:
+            self.get_logger().error(
+                f"Failed to open camera on {self.camera_device}",
+                throttle_duration_sec=UNPLUGGED_LOG_PERIOD,
+            )
+        self.publish_frame_size()
 
-        # Optimize OpenCV settings for Jetson
-        try:
-            self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-            self.cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
-        except Exception:
-            pass
+    def active_size(self):
+        if self.cap is None:
+            return self.width, self.height
+        return (
+            int(self.cap.get(cv2.CAP_PROP_FRAME_WIDTH)),
+            int(self.cap.get(cv2.CAP_PROP_FRAME_HEIGHT)),
+        )
+
+    def publish_frame_size(self):
+        width, height = self.active_size()
+        status = {
+            "topic": self.jpg_pub.topic_name,
+            "width": width,
+            "height": height,
+            "sizes": self.sizes,
+        }
+        self.frame_size_pub.publish(String(data=json.dumps(status)))
+
+    def reopen(self, width, height):
+        self.cap.release()
+        self.width, self.height = width, height
+        self.init_cap()
+        return self.cap.isOpened() and self.active_size() == (width, height)
+
+    def on_set_parameters(self, parameters):
+        asked = {p.name: p.value for p in parameters}
+        if "width" not in asked and "height" not in asked:
+            return SetParametersResult(successful=True)
+        previous = (self.width, self.height)
+        size = (asked.get("width", self.width), asked.get("height", self.height))
+        if self.cap is None:
+            self.width, self.height = size
+            self.publish_frame_size()
+            return SetParametersResult(successful=True)
+        if size == previous or self.reopen(*size):
+            return SetParametersResult(successful=True)
+        got = "{}x{}".format(*self.active_size())
+        self.reopen(*previous)
+        return SetParametersResult(
+            successful=False,
+            reason=f"{self.camera_device} gave {got} for {size[0]}x{size[1]}, "
+            f"kept {previous[0]}x{previous[1]}",
+        )
+
+    def jpeg(self, frame):
+        if self.system_camera:
+            return cv2.imencode(".jpg", frame)[1].tobytes()
+        return frame.tobytes()
 
     def publish_frame(self):
-        if not self.is_streaming:
+        now = self.get_clock().now().nanoseconds / 1e9
+        if not self.is_streaming or self.cap is None or now < self.retry_at:
             return
-
-        current_time = self.get_clock().now().nanoseconds / 1e9
-        if current_time - self.last_publish_time < (1.0 / self.target_fps):
-            return
-
+        # Every frame is read, at the camera's own pace, so the one published is never an old one.
         ret, frame = self.cap.read()
         if not ret or frame is None:
             self.get_logger().error(
-                f"Frame read failed on {self.camera_device}, " f"reconnecting camera..."
+                f"Frame read failed on {self.camera_device}, reconnecting camera...",
+                throttle_duration_sec=UNPLUGGED_LOG_PERIOD,
             )
             self.cap.release()
             self.init_cap()
+            self.retry_at = now + RETRY_PERIOD
             return
 
-        if frame.shape[0] == 1:  # Raw JPEG data
-            msg = CompressedImage()
-            msg.header.stamp = self.get_clock().now().to_msg()
-            msg.format = "jpeg"
-            msg.data = frame.flatten().tobytes()
-            self.jpg_pub.publish(msg)
-
-            self.last_publish_time = current_time
-        else:
-            self.get_logger().error(f"Unexpected frame shape: {frame.shape}")
+        now = self.get_clock().now().nanoseconds / 1e9
+        if now + FRAME_JITTER < self.next_publish_at:
+            return
+        data = self.jpeg(frame)
+        if not data.startswith(JPEG_START):
+            self.get_logger().error(
+                f"{self.camera_device} does not send JPEG", throttle_duration_sec=5.0
+            )
+            return
+        msg = CompressedImage()
+        msg.header.stamp = self.get_clock().now().to_msg()
+        msg.format = "jpeg"
+        msg.data = data
+        self.jpg_pub.publish(msg)
+        period = 1.0 / self.target_fps
+        on_schedule = now - self.next_publish_at < period
+        self.next_publish_at = (self.next_publish_at if on_schedule else now) + period
 
 
 def main(args=None):

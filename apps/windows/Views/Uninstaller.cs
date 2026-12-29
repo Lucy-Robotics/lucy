@@ -11,21 +11,31 @@ public static class Uninstaller
     /// <returns>True when Lucy was removed: the caller must exit right away.</returns>
     public static async Task<bool> RunAsync(string? workspace, Func<Task>? stopStack = null)
     {
-        var canDeleteWs = workspace != null && Integration.IsSafeToDelete(workspace);
-        string detail;
-        if (workspace == null)
-            detail = "This removes the app, its Start Menu shortcut and settings.";
-        else if (canDeleteWs)
-            detail = $"This removes the app, its Start Menu shortcut and settings.\n\n\"Remove all\" also deletes the workspace {workspace} (sources, build, pixi environment, several GB). That deletion runs in the background after Lucy closes and can take a few minutes.";
-        else
-            detail = $"This removes the app, its Start Menu shortcut and settings. The workspace {workspace} is kept.";
+        var ws = workspace != null && Integration.IsSafeToDelete(workspace) ? new Workspace(workspace) : null;
+        var plan = ws != null ? await UninstallScript.PlanAsync(ws) : UninstallPlan.Empty;
+        var canDeleteWs = ws != null && plan.Work.Length == 0;
+        var detail = "This removes the app, its Start Menu shortcut and settings.";
+        if (canDeleteWs)
+            detail += $"\n\n\"Remove all\" also deletes the workspace {workspace} and what Lucy keeps in your user folder. This can take a few minutes after Lucy closes.";
+        else if (plan.Work.Length > 0)
+            detail += $"\n\nThe workspace {workspace} is kept. It holds work that is only on this computer:\n{ShortList(plan.Work)}";
+        else if (workspace != null)
+            detail += $" The workspace {workspace} is kept.";
 
         int choice;
+        var withData = false;
         if (canDeleteWs)
         {
             choice = Dialogs.ChooseDanger("Uninstall Lucy", "Remove Lucy from this computer?", detail, 1,
                 "Remove app only", "Remove all", "Cancel");
             if (choice is < 0 or 2) return false;
+            if (choice == 1 && plan.Data != null)
+            {
+                var data = Dialogs.ChooseDanger("Uninstall Lucy", "Also remove your robot configurations, recordings and settings?", plan.Data, 1,
+                    "Keep them", "Remove them", "Cancel");
+                if (data is < 0 or 2) return false;
+                withData = data == 1;
+            }
         }
         else
         {
@@ -41,6 +51,7 @@ public static class Uninstaller
             if (workspace != null)
                 foreach (var o in StackGuard.FindOrphans(new Workspace(workspace))) ProcessInspector.KillTree(o.Id);
 
+            if (choice == 1) await UninstallScript.RemoveOutsideWorkspaceAsync(ws!, withData);
             Integration.Uninstall(choice == 1 ? workspace : null);
             Log.Info($"uninstalled ({(choice == 1 ? "app + workspace" : "app only")})");
             if (choice == 1)
@@ -58,4 +69,7 @@ public static class Uninstaller
             return false;
         }
     }
+
+    private static string ShortList(string[] items) =>
+        string.Join("\n", items.Take(5)) + (items.Length > 5 ? $"\nand {items.Length - 5} more" : "");
 }

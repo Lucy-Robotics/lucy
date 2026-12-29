@@ -7,7 +7,7 @@ previous calibration.
 
 from __future__ import annotations
 
-from lucy_calibration.store import ConfigStore
+from lucy_config_store.store import ConfigStore
 
 from .apply import SessionApplyMixin
 from .constants import FOLLOWER
@@ -20,6 +20,7 @@ from .leader import SessionLeaderMixin
 from .lifecycle import SessionLifecycleMixin
 from .recording import SessionRecordingMixin
 from .recovery import SessionRecoveryMixin
+from .servo_models import SessionServoModelsMixin
 from .status import SessionStatusMixin
 from ..control_lock import ControlLock
 from ..firmware_client import FirmwareUnreachable
@@ -32,6 +33,7 @@ class Session(
     SessionRecoveryMixin,
     SessionIdleCommandsMixin,
     SessionApplyMixin,
+    SessionServoModelsMixin,
     SessionLeaderMixin,
 ):
     """One arm being calibrated. Callers serialize `command` and `poll`."""
@@ -64,6 +66,7 @@ class Session(
         self._accepted: dict[str, list[int]] = {}
         self._preset = ""
         self._role = FOLLOWER
+        self._forget_servo_models()
         self._recording: str | None = None
         self._ranges: dict[str, list[int]] = {}
         self._last_ticks: dict[str, int] = {}
@@ -79,6 +82,7 @@ class Session(
             self._accepted = dict(journal.get("accepted") or {})
             self._preset = str(journal.get("preset") or "")
             self._role = str(journal.get("role") or FOLLOWER)
+            self._servo_models = journal.get("servo_models")
             self._message = "A calibration was interrupted: resume or restore it."
 
     @property
@@ -92,6 +96,7 @@ class Session(
             "capture_mid": self._capture_mid,
             "begin_joint": self._begin_joint,
             "accept_joint": self._accept_joint,
+            "fit_actuators": self._fit_actuators,
             "apply": self._apply,
             "cancel": self._cancel,
             "resume": self._resume,

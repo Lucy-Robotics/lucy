@@ -1,11 +1,14 @@
 """Core readiness written for the control panel (relayed by the lucy_robot_select node)."""
 
+from __future__ import annotations
+
 import json
 import os
 import tempfile
 import time
 from pathlib import Path
 
+from .robot_switch import backend_packages
 from .state import get_pkg_status
 
 _last_written = None
@@ -27,9 +30,12 @@ def stack_status(state) -> dict | None:
         return None
     status = get_pkg_status(core)
     robot = next((p.requires_pkg for p in state._robot_packages() if p.selected), "")
+    backends = backend_packages(state)
     stage = core.stage if status in ("loading", "calibration", "failed") else None
     result = {
         "robot": robot,
+        "backend": next((p.id for p in backends if p.selected), ""),
+        "backends": [p.id for p in backends],
         "status": status,
         "ready": status == "running",
         "index": stage["index"] if stage else 0,

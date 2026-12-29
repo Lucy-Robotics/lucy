@@ -112,7 +112,7 @@ def test_guard_runs_before_the_tui_takes_the_terminal():
 
     src = Path(__file__).resolve().parents[1] / "__main__.py"
     text = src.read_text()
-    assert text.index("guard_single_stack()") < text.index("curses.wrapper(main)")
+    assert text.index("guard_single_stack(") < text.index("curses.wrapper(main)")
 
 
 @posix_only
@@ -184,7 +184,7 @@ def test_pidfile_round_trips(tmp_path, monkeypatch):
     pidfile = tmp_path / "launcher.lucy_ws_0.pid"
     monkeypatch.setattr(preflight, "LAUNCHER_PIDFILE", pidfile)
     preflight.claim_launcher_pidfile()
-    assert pidfile.read_text().strip() == str(os.getpid())
+    assert pidfile.read_text().splitlines()[0] == str(os.getpid())
     preflight.release_launcher_pidfile()
     assert not pidfile.exists()
 
@@ -197,3 +197,57 @@ def test_launch_script_recreates_a_missing_control_center_window():
     script = (Path(__file__).resolve().parents[2] / "launch_lucy.sh").read_text()
     assert "tmux new-window" in script and "-n Lucy" in script
     assert "send-keys -t ${TMUX_SESSION}:Lucy" not in script
+
+
+def test_a_dead_tmux_window_is_not_a_running_stack(monkeypatch):
+    from types import SimpleNamespace
+
+    from launcher import preflight
+
+    monkeypatch.setattr("launcher.config.load_config", lambda: {"packages": [{"id": "core"}, {"id": "control_panel"}]})
+    panes = "Lucy 0\ncore 1\ncontrol_panel 0\n"
+    monkeypatch.setattr(preflight.subprocess, "run", lambda *a, **k: SimpleNamespace(stdout=panes))
+    assert preflight.running_stack_windows() == ["control_panel"]
+
+
+def test_quitting_hands_the_terminal_back_with_the_message(monkeypatch):
+    from launcher import preflight
+
+    calls = []
+    monkeypatch.setenv("TMUX", "/tmp/tmux-501/default,1,0")
+    monkeypatch.setattr(preflight.subprocess, "run", lambda cmd, **k: calls.append(cmd))
+    preflight.leave_terminal("Leaving it alone")
+    assert calls[0][:4] == ["tmux", "detach-client", "-s", f"={preflight.TMUX_SESSION}"]
+    assert "Leaving it alone" in calls[0][-1]
+
+
+def test_y_starts_a_new_lucy_beside_the_leftover_stack():
+    started = []
+    proceed, stopped, _ = _guard(processes=PROCS, answer="y", beside=started.append)
+    assert (proceed, stopped) == (False, False)
+    assert started == [PROCS]
+
+
+def test_x_stops_the_leftover_stack_and_n_quits():
+    assert _guard(processes=PROCS, answer="x")[:2] == (True, True)
+    assert _guard(processes=PROCS, answer="n")[:2] == (False, False)
+
+
+def test_the_new_lucy_avoids_the_domains_of_the_leftover_stack(monkeypatch):
+    from launcher import preflight
+    from launcher.domain import taken_domains
+
+    envs = {4242: {"ROS_DOMAIN_ID": "1"}, 4243: {}}
+    monkeypatch.setattr(preflight, "read_proc_environ", lambda pid: envs[pid])
+    assert preflight.leftover_domains(PROCS) == [1]
+    monkeypatch.setenv("LUCY_TAKEN_DOMAINS", "1,x,3")
+    assert taken_domains() == {1, 3}
+
+
+def test_one_key_answers_and_an_arrow_key_is_ignored(capsys):
+    from launcher import preflight
+
+    keys = iter(["\x1b", "m", "X"])
+    assert preflight._ask("?", read_key=lambda: next(keys)) == "x"
+    assert preflight._ask("?", read_key=lambda: "\r") == "n"
+    assert preflight._ask("?", read_key=lambda: "y") == "y"

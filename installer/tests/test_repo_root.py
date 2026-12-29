@@ -55,7 +55,7 @@ def test_launcher_root_holds_its_config_and_sits_in_the_repo_root():
     assert constants.REPO_ROOT == constants.LAUNCHER_ROOT.parent == REPO
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="bash scripts")
+@pytest.mark.skipif(sys.platform == "win32", reason="bash scripts do not run on Windows")
 @pytest.mark.parametrize("script,var", [
     (CI_SCRIPTS / "ci_colcon_test.sh", "ROOT"), (CI_SCRIPTS / "ci_tmux_launcher_smoke.sh", "ROOT"),
     (LAUNCH_SCRIPTS / "nix_gl_env.sh", "ROOT"), (LAUNCH_SCRIPTS / "pixi_dev_shell.sh", "ROOT"),
@@ -74,5 +74,5 @@ def test_shell_repo_roots_hold_pixi_toml(script, var):
 
 
 def test_the_root_lucy_wrapper_runs_an_existing_script():
-    script = re.search(r'"\$\(dirname "\$0"\)/([^"]+)"', (REPO / "lucy").read_text()).group(1)
+    script = re.search(r'^exec .*"\$\(dirname "\$0"\)/([^"]+)"', (REPO / "lucy").read_text(), re.M).group(1)
     assert (REPO / script).is_file(), script

@@ -1,10 +1,11 @@
+summary = "Launch, API, robot selection and calibration of Lucy."
+
 [pixi.dependencies]
 # Pin distro mutex so all RoboStack packages come from the same rebuild cycle.
 # See: https://github.com/RoboStack/ros-jazzy/issues/125
 ros2-distro-mutex = ">=0.21,<0.22"
 ros-jazzy-ros-core = "*"
 ros-jazzy-robot-state-publisher = "*"
-ros-jazzy-rosbridge-suite = "*"
 ros-jazzy-ros2-control = "*"
 ros-jazzy-joint-trajectory-controller = "*"
 ros-jazzy-joint-state-broadcaster = "*"
@@ -13,8 +14,14 @@ ros-jazzy-simulation-interfaces = "*"
 ros-jazzy-backward-ros = "*"
 # Robot descriptions are xacro; Gazebo used to bring it in.
 ros-jazzy-xacro = "*"
+ros-jazzy-joint-state-publisher = "*"
 pyyaml = "*"
 jinja2 = "*"
+# Multi-robot (plan-multi-robot.md, phase 0.1): per-instance rmw_zenoh router.
+# Installed but NOT the default RMW: lucyd units select it per instance via env
+# RMW_IMPLEMENTATION=rmw_zenoh_cpp. Pinned to the latest robostack-jazzy build (0.2.13,
+# linux-64/linux-aarch64/osx-64/osx-arm64/win-64); ships the rmw_zenohd router binary.
+ros-jazzy-rmw-zenoh-cpp = "==0.2.13"
 
 # RealSense is not a Pixi dependency. Build it locally when needed:
 #   ./installer/build_local_realsense.sh  (or LUCY_BUILD_REALSENSE=1 python3 install.py)
@@ -27,17 +34,20 @@ ros-jazzy-rmw-cyclonedds-cpp = "*"
 lld = "*"
 ros-jazzy-rmw-cyclonedds-cpp = "*"
 
+[pixi.target.linux.dependencies]
+# bindgen, which r2r (lucy_api) runs, loads libclang.so.
+libclang13 = "*"
+
 [pixi.target.osx-arm64.activation]
-env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFLAGS", CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER = "$PIXI_PROJECT_ROOT/installer/macos/lld_cc.sh" }
+env = { RMW_IMPLEMENTATION = "${LUCY_RMW:-rmw_cyclonedds_cpp}", LDFLAGS = "-fuse-ld=lld $LDFLAGS", CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER = "$PIXI_PROJECT_ROOT/installer/macos/lld_cc.sh" }
 
 [pixi.target.osx-64.activation]
-env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFLAGS", CARGO_TARGET_X86_64_APPLE_DARWIN_LINKER = "$PIXI_PROJECT_ROOT/installer/macos/lld_cc.sh" }
+env = { RMW_IMPLEMENTATION = "${LUCY_RMW:-rmw_cyclonedds_cpp}", LDFLAGS = "-fuse-ld=lld $LDFLAGS", CARGO_TARGET_X86_64_APPLE_DARWIN_LINKER = "$PIXI_PROJECT_ROOT/installer/macos/lld_cc.sh" }
 
 [pixi.target.win-64.dependencies]
 libblas = { version = "*", build = "*openblas" }
-# Stands in for joint_state_broadcaster when no controller publishes /joint_states.
-# joint_state_publisher supplies it from the URDF (viewer only, not driveable).
-ros-jazzy-joint-state-publisher = "*"
+# r2r (lucy_api) generates its bindings with bindgen, which loads libclang.dll.
+libclang = "22.*"
 # 0.17.x imports em.OVERRIDE_OPT and cannot load extensions against empy 4.
 colcon-core = ">=0.19"
 colcon-defaults = ">=0.2.8,<0.3"
@@ -55,3 +65,204 @@ colcon-recursive-crawl = ">=0.2.3,<0.3"
 colcon-ros = ">=0.5.0,<0.6"
 colcon-ros-domain-id-coordinator = ">=0.2.1,<0.3"
 colcon-test-result = ">=0.3.8,<0.4"
+
+[[api.topic]]
+name = "/joint_states"
+type = "sensor_msgs/msg/JointState"
+access = "subscribe"
+
+[[api.topic]]
+name = "/dynamic_joint_states"
+type = "control_msgs/msg/DynamicJointState"
+access = "subscribe"
+
+[[api.topic]]
+name = "/robot_description"
+type = "std_msgs/msg/String"
+access = "subscribe"
+
+[[api.topic]]
+name = "/lucy/active_client"
+type = "std_msgs/msg/String"
+access = "subscribe"
+
+[[api.topic]]
+name = "/lucy/control_blocked"
+type = "std_msgs/msg/String"
+access = "subscribe"
+
+[[api.topic]]
+name = "/lucy/client_heartbeat"
+type = "std_msgs/msg/String"
+access = "publish"
+
+[[api.topic]]
+name = "/lucy/client_goodbye"
+type = "std_msgs/msg/String"
+access = "publish"
+
+[[api.topic]]
+name = "/lucy/client_count"
+type = "std_msgs/msg/Int32"
+access = "subscribe"
+
+[[api.topic]]
+name = "/lucy/stack_status"
+type = "std_msgs/msg/String"
+access = "subscribe"
+
+[[api.topic]]
+name = "/lucy/robots"
+type = "std_msgs/msg/String"
+access = "subscribe"
+
+[[api.topic]]
+name = "/lucy/modules"
+type = "std_msgs/msg/String"
+access = "subscribe"
+
+[[api.topic]]
+name = "/lucy/select_robot"
+type = "std_msgs/msg/String"
+access = "publish"
+
+[[api.topic]]
+name = "/lucy/select_backend"
+type = "std_msgs/msg/String"
+access = "publish"
+
+[[api.topic]]
+name = "/lucy/stop"
+type = "std_msgs/msg/String"
+access = "publish"
+
+[[api.topic]]
+name = "/lucy/target_pose"
+type = "sensor_msgs/msg/JointState"
+access = "both"
+
+[[api.topic]]
+name = "/lucy/calibration/status"
+type = "std_msgs/msg/String"
+access = "subscribe"
+
+[[api.topic]]
+name = "/mic_audio"
+type = "audio_common_msgs/msg/AudioStamped"
+access = "publish"
+
+[[api.topic]]
+name = "/audio"
+type = "audio_common_msgs/msg/AudioStamped"
+access = "subscribe"
+
+[[api.topic]]
+name = "/*/joint_trajectory"
+type = "trajectory_msgs/msg/JointTrajectory"
+access = "publish"
+control = true
+
+[[api.topic]]
+name = "/*/commands"
+type = "std_msgs/msg/Float64MultiArray"
+access = "publish"
+control = true
+
+[[api.service]]
+name = "/lucy/get_client_count"
+type = "lucy_msgs/srv/GetInt"
+
+[[api.service]]
+name = "/lucy/calibration/command"
+type = "lucy_msgs/srv/CalibrationCommand"
+
+[[api.service]]
+name = "/lucy/hardware_identity"
+type = "lucy_msgs/srv/GetHardwareIdentity"
+
+[[api.service]]
+name = "/mesh/get"
+type = "lucy_msgs/srv/GetMesh"
+
+[[api.service]]
+name = "/robot_state_publisher/get_parameters"
+type = "rcl_interfaces/srv/GetParameters"
+
+[[api.service]]
+name = "/config/*"
+type = "lucy_msgs/srv/*Config*"
+
+[[api.service]]
+name = "/rosapi/nodes"
+type = "rosapi_msgs/srv/Nodes"
+
+[[api.service]]
+name = "/rosapi/publishers"
+type = "rosapi_msgs/srv/Publishers"
+
+[[api.service]]
+name = "/rosapi/topics_for_type"
+type = "rosapi_msgs/srv/TopicsForType"
+
+[[api.action]]
+name = "/configure_pipeline"
+type = "lucy_msgs/action/ConfigurePipeline"
+
+[[api.stream]]
+kind = "joints"
+name = "/joint_states"
+type = "sensor_msgs/msg/JointState"
+
+[units."addons@"]
+type = "target"
+description = "Addons of one robot instance, each joining with `wanted_by`"
+
+[units."rsp@"]
+type = "service"
+description = "robot_state_publisher on the expanded URDF"
+exec = ["ros2", "run", "robot_state_publisher", "robot_state_publisher", "%t/%i/robot.urdf",
+        "--ros-args", "--params-file", "%t/%i/rsp.yaml"]
+requires = ["core.zenohd@%i"]
+after = ["core.zenohd@%i"]
+restart = "on-failure"
+restart_sec = 2
+
+[units."zenohd@"]
+type = "service"
+description = "rmw_zenoh router for one robot instance (multi-robot isolation)"
+# Config file written by lucyd at %t/%i/zenoh_router.json: mode router, listen
+# tcp/127.0.0.1:%p only (no default :7447 listener), multicast scouting off.
+exec = ["ros2", "run", "rmw_zenoh_cpp", "rmw_zenohd"]
+env = { ZENOH_ROUTER_CONFIG_URI = "%t/%i/zenoh_router.json" }
+ready = { tcp = "%p", timeout = 10 }
+restart = "on-failure"
+restart_sec = 2
+
+[units."zenohd@".resources]
+tcp_ports = 1
+
+[units."api@"]
+type = "service"
+description = "Universal API (lucy_api) for one robot instance (panel)"
+exec = ["ros2", "run", "lucy_api", "lucy-api"]
+env = { PORT_API = "%p" }
+restart_on = ["addon"]
+requires = ["core.zenohd@%i"]
+after = ["core.zenohd@%i", "core.config@%i"]
+ready = { tcp = "%p", timeout = 60 }
+restart = "on-failure"
+restart_sec = 2
+
+[units."api@".resources]
+tcp_ports = 1
+
+[units."config@"]
+type = "service"
+description = "Config pipeline services + ConfigurePipeline action for one instance"
+exec = ["ros2", "launch", "lucy_config_pipeline", "config_pipeline.launch.py", "robot_package:=%1"]
+env = { LUCY_LUCYD_UNIT = "auto", LUCY_WORKSPACE = "%w" }
+requires = ["core.zenohd@%i"]
+after = ["core.zenohd@%i"]
+ready = { exec = ["ros2", "service", "call", "/config/get", "lucy_msgs/srv/GetConfig"], timeout = 60 }
+restart = "on-failure"
+restart_sec = 2

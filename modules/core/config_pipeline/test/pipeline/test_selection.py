@@ -1,12 +1,12 @@
 from pathlib import Path
 
-from lucy_calibration.store import ConfigStore
 from lucy_config_pipeline.core.pipeline.selection import all_selected_serials_empty
 from lucy_config_pipeline.core.pipeline.selection import board_build_plan
 from lucy_config_pipeline.core.pipeline.selection import is_mega_board
 from lucy_config_pipeline.core.pipeline.selection import resolve_firmware_paths
 from lucy_config_pipeline.core.pipeline.selection import resolve_mapping_input
 from lucy_config_pipeline.core.pipeline.selection import select_boards_to_process
+from lucy_config_store.store import ConfigStore
 import pytest
 
 
@@ -63,6 +63,11 @@ def test_resolve_firmware_paths_relative(tmp_path: Path):
 def test_resolve_firmware_paths_requires_source_dir(tmp_path: Path):
     with pytest.raises(ValueError, match="missing firmware.source_dir"):
         resolve_firmware_paths({"firmware": {}}, tmp_path)
+
+
+def test_resolve_firmware_paths_says_when_the_sources_are_not_installed():
+    with pytest.raises(ValueError, match="without the firmware sources"):
+        resolve_firmware_paths({"firmware": {"source_dir": "fw"}}, None)
 
 
 def test_board_build_plan_all_and_selected():

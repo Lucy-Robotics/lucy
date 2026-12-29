@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Text.RegularExpressions;
 
 namespace Lucy.Core;
 
@@ -98,19 +97,5 @@ public static class ShellEnv
             }
         }
         return null;
-    }
-
-    private static readonly Regex VarRef = new(@"\$\{(?<name>[A-Za-z_][A-Za-z0-9_]*)(?::-(?<def>[^}]*))?\}|\$(?<bare>[A-Za-z_][A-Za-z0-9_]*)", RegexOptions.Compiled);
-
-    /// <summary>POSIX-style ${VAR}, ${VAR:-default}, $VAR expansion. Unset vars stay unexpanded.</summary>
-    public static string Expand(string text, IDictionary<string, string> env)
-    {
-        return VarRef.Replace(text, m =>
-        {
-            var name = m.Groups["name"].Success ? m.Groups["name"].Value : m.Groups["bare"].Value;
-            if (env.TryGetValue(name, out var v) && v.Length > 0) return v;
-            if (m.Groups["def"].Success) return m.Groups["def"].Value;
-            return m.Value;
-        });
     }
 }

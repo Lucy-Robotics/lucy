@@ -1,0 +1,7 @@
+<library path="lucy_emulator_control">
+  <class name="lucy_emulator_control/EmulatorSystem"
+         type="lucy_emulator_control::EmulatorSystem"
+         base_class_type="hardware_interface::SystemInterface">
+    <description>Joints report the position they are commanded, within their URDF limits.</description>
+  </class>
+</library>

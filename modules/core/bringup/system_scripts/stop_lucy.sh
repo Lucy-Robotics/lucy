@@ -39,7 +39,7 @@ fi
 sleep 1
 
 # Stop ROS nodes (pane 0): ros2 launch often needs a second SIGINT to tear down nested
-# launches (e.g. rosbridge spawned via ExecuteProcess/shell).
+# launches (e.g. nodes started from an OnProcessExit handler).
 echo -e "${BLUE}  → Stopping ROS2 nodes...${NC}"
 tmux send-keys -t $SESSION_NAME:0.0 C-c 2>/dev/null || true
 sleep 3
@@ -58,12 +58,10 @@ sleep 1
 
 # Fallback: processes launched under shell wrappers sometimes survive tmux teardown.
 echo -e "${BLUE}  → Cleaning up orphaned Lucy launch helpers (if any)...${NC}"
-pkill -TERM -f rosbridge_websocket 2>/dev/null || true
-pkill -TERM -f rosbridge_websocket_launch 2>/dev/null || true
+pkill -TERM -f "lucy_api/[l]ucy-api" 2>/dev/null || true
 pkill -TERM -f micro_ros_agent 2>/dev/null || true
 sleep 2
-pkill -KILL -f rosbridge_websocket 2>/dev/null || true
-pkill -KILL -f rosbridge_websocket_launch 2>/dev/null || true
+pkill -KILL -f "lucy_api/[l]ucy-api" 2>/dev/null || true
 
 echo ""
 echo -e "${GREEN}========================================${NC}"

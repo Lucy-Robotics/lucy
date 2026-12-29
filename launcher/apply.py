@@ -87,6 +87,7 @@ def _mark_stopped(pkg):
     """Forget a package's run: it is restarted by the start loop of apply_changes."""
     pkg.is_running = False
     pkg.ready = False
+    _pkg_stop_times.pop(pkg.id, None)
     _pkg_start_times.pop(pkg.id, None)
     _intended_running.discard(pkg.id)
 
@@ -128,6 +129,8 @@ def apply_changes(state):
         _mark_stopped(pkg)
 
     if (modifiers_changed or domain_changed) and core_pkg and core_pkg.selected:
+        # The teardown takes seconds: without this the old stack still shows RUNNING meanwhile.
+        _pkg_stop_times[core_pkg.id] = time.time()
         launcher._stop_core_tmux()
         launcher._finish_teardown(
             preserve_package_windows=frozenset(preserve_windows),

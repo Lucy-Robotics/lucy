@@ -17,26 +17,9 @@ const jaw: JointControlState = {
     minValue: 0.4, maxValue: 2.6, type: 'revolute', category: 'Head', restValue: 1.6,
 };
 
-async function renderJoint(joint: JointControlState) {
-    return render(React.createElement(JointControl, { joint, onValueChange: () => {}, showDegrees: true }));
-}
-
-test('an inverted joint card says so and draws its slider from the max end', async () => {
-    const view = await renderJoint({ ...jaw, inverted: true });
+test('a joint card draws its slider from the min end', async () => {
+    const view = await render(React.createElement(JointControl, { joint: jaw, onValueChange: () => {}, showDegrees: true }));
     try {
-        assert.match(view.container.textContent ?? '', /inverted/i);
-        const handle = view.container.querySelector('.ant-slider-handle') as HTMLElement;
-        assert.ok(handle.style.right, 'a reversed slider places its handle from the right');
-        assert.equal(handle.style.left, '');
-    } finally {
-        await view.unmount();
-    }
-});
-
-test('a normal joint card shows no inverted badge and grows from the left', async () => {
-    const view = await renderJoint(jaw);
-    try {
-        assert.doesNotMatch(view.container.textContent ?? '', /inverted/i);
         const handle = view.container.querySelector('.ant-slider-handle') as HTMLElement;
         assert.ok(handle.style.left);
     } finally {

@@ -7,7 +7,9 @@ from __future__ import annotations
 import os
 import subprocess
 
+from lucy_config_generator.actuators import require_actuator_drivers
 from lucy_config_generator.data_dir import CONFIG_DIR_ENV
+from lucy_config_generator.servo_args import servo_args
 from lucy_control_supervisor import bridge_process
 from lucy_control_supervisor.bridges import bridge_executable
 from lucy_control_supervisor.bridges import BRIDGE_EXECUTABLES
@@ -15,10 +17,20 @@ from lucy_control_supervisor.bridges import bridge_processes
 from lucy_control_supervisor.stack_config import _StackConfig
 
 
+# Set by lucyd (hardware.control@): the bridges are units of the robot module, not
+# children of this supervisor.
+BRIDGES_EXTERNAL_ENV = "LUCY_BRIDGES_EXTERNAL"
+
+
 class BridgeLauncher:
 
     def start_bridges(self, cfg: _StackConfig, urdf_xml: str) -> None:
         log = self._logger
+        if os.environ.get(BRIDGES_EXTERNAL_ENV):
+            log.info(
+                f"{BRIDGES_EXTERNAL_ENV} is set: the bridges run as their own units"
+            )
+            return
         bridge = os.environ.get("LUCY_BRIDGE", "").strip()
         if not bridge:
             log.warning(
@@ -51,7 +63,13 @@ class BridgeLauncher:
             )
             return
         try:
+            require_actuator_drivers(cfg.hardware_yaml)
             executable = bridge_executable(bridge)
+            if bridge == "host":
+                processes = [
+                    (node, [*args, *servo_args(cfg.hardware_yaml, node)])
+                    for node, args in processes
+                ]
         except LookupError as exc:
             log.error(str(exc))
             return

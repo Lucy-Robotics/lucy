@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from 'react';
 import type ROSLIB from 'roslib';
-import { RosBridgeService } from '../Services/ros/ros.service';
+import { RosService } from '../Services/ros/ros.service';
 import { targetPoseTopic } from '../Services/ros/targetPoseTopic';
 import { samePoseWithinNoise } from '../Utils/servoNoise';
 import { jointPositionsOf, type JointPositions, type JointStateMessage } from '../Utils/jointStateMessage';
@@ -16,7 +16,7 @@ export function useTargetPose(isConnected: boolean): JointPositions | null {
     const [pose, setPose] = useState<JointPositions | null>(null);
 
     useEffect(() => {
-        const ros = RosBridgeService.getInstance().rosConnection;
+        const ros = RosService.getInstance().rosConnection;
         if (!isConnected || !ros) return;
 
         const topic = targetPoseTopic(ros);

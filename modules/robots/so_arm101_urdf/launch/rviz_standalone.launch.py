@@ -14,60 +14,8 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""
-RViz2 only — no robot_state_publisher, no ros2_control, no Gazebo.
-
-Use when another stack already publishes /robot_description and /joint_states
-(e.g. lucy_bringup lucy.launch.py).
-
-Terminal 1:
-  ros2 launch lucy_bringup lucy.launch.py
-
-Terminal 2:
-  ros2 launch so_arm101_urdf rviz_standalone.launch.py
-
-For a single machine that starts control, RViz, and the **web panel** together, use
-``lucy_bringup`` ``lucy.launch.py`` with ``backend:=emulator`` and ``rviz:=true`` (includes
-``web_ros_api``).
-"""
-
-import os
-
-from ament_index_python.packages import get_package_share_directory
-
-from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument
-from launch.substitutions import LaunchConfiguration
-from launch_ros.actions import Node
+from lucy_control_supervisor.robot_launch import rviz_standalone_launch_description
 
 
 def generate_launch_description():
-    default_rviz = os.path.join(
-        get_package_share_directory("so_arm101_urdf"),
-        "config",
-        "so_arm101_rviz.rviz",
-    )
-
-    return LaunchDescription(
-        [
-            DeclareLaunchArgument(
-                "rviz_config",
-                default_value=default_rviz,
-                description=(
-                    "Display config .rviz path "
-                    "(default: so_arm101_rviz.rviz in this package)"
-                ),
-            ),
-            Node(
-                package="rviz2",
-                executable="rviz2",
-                name="rviz2",
-                output="screen",
-                arguments=[
-                    "--display-config",
-                    LaunchConfiguration("rviz_config"),
-                ],
-                parameters=[{"use_sim_time": False}],
-            ),
-        ]
-    )
+    return rviz_standalone_launch_description("so_arm101_urdf", "so_arm101_rviz.rviz")

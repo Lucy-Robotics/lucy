@@ -1,18 +1,24 @@
 #!/usr/bin/env bash
-# Start the Lucy stack (ROS 2 Jazzy + Control Center launcher) via Pixi.
+# Start the Lucy stack (ROS 2 Jazzy) via Pixi.
 #
 # Prerequisite: python3 install.py
 #
 # Usage:
-#   ./launch_lucy.sh                tmux + Control Center launcher (default)
+#   ./launch_lucy.sh                lucyd (started in the background if not running) + the control
+#                                   panel + a simulated arm + lucy-tui, the terminal interface
+#                                   (default; without lucy-tui when there is no terminal)
+#   ./launch_lucy.sh --tui          lucyd + lucy-tui, without starting the control panel
+#   ./launch_lucy.sh --panel        lucyd + the control panel, then gives the terminal back
+#   ./launch_lucy.sh --legacy       tmux + Control Center launcher (Python, being replaced; no backend:=hardware)
+#                                   LUCY_LAUNCHER=legacy makes it the default (Lucy.py Launch, CI)
 #   ./launch_lucy.sh --headless <cmd>  run a single command, e.g. ros2 doctor --report
 #   ./launch_lucy.sh --shell          interactive pixi shell (ros2 launch hints)
 #
 # Dev mode (DEV=true in env or .env): drop into an interactive Jazzy shell with the control
 # panel running in background; you launch the ROS stack yourself (handy commands are printed).
 #
-# Ports published on the host: rosbridge 9090, control panel PORT_CONTROL_PANEL (defaults to
-# VITE_PORT from control_panel/.env, else 4004). Vite proxies /rosbridge to the bridge.
+# Ports published on the host: lucy_api PORT_API (9180), control panel PORT_CONTROL_PANEL (defaults
+# to VITE_PORT from control_panel/.env, else 4004). Vite proxies /api to lucy_api.
 #
 
 set -e
@@ -104,9 +110,18 @@ if [[ ! -f "$REPO_ROOT/install/setup.bash" && ! -f "$REPO_ROOT/install/setup.bat
   exit 1
 fi
 
-# Control Center instance. A launcher already shown in a terminal belongs to
+if [[ $# -eq 0 && "${LUCY_LAUNCHER:-}" == legacy ]]; then
+  set -- --legacy
+fi
+case "${1:-}" in
+  --legacy) shift ;;
+  --headless|--shell) ;;
+  *) exec pixi run -e "$PIXI_ENV" python installer/lucy_start.py "$@" ;;
+esac
+
+# Control Center instance (--legacy). A launcher already shown in a terminal belongs to
 # someone: another ./launch_lucy.sh starts a second instance beside it instead of
-# joining it, in tmux session lucy_ws_<n>, with rosbridge and control panel ports
+# joining it, in tmux session lucy_ws_<n>, with API and control panel ports
 # shifted by <n> and the next free ROS domain (picked by the launcher, see
 # launcher/instance.py). A detached instance is re-attached. LUCY_TMUX_SESSION
 # pins the session.
@@ -146,17 +161,16 @@ if [[ -z "$PORT_CONTROL_PANEL_CONTAINER" ]]; then
   fi
 fi
 PORT_CONTROL_PANEL="$(resolve_host_port 'control panel' "$(( ${PORT_CONTROL_PANEL:-$PORT_CONTROL_PANEL_CONTAINER} + INSTANCE ))")"
-# rosbridge falls back to a free port itself; this keeps instances off each other's.
-PORT_ROSBRIDGE="$(( ${PORT_ROSBRIDGE:-9090} + INSTANCE ))"
+PORT_API="$(( ${PORT_API:-9180} + INSTANCE ))"
 LCP_SCHEME="${LUCY_LCP_SCHEME:-$(vite_scheme_from_envfile)}"
 
 export LUCY_LCP_PUBLISHED_HOST_PORT="$PORT_CONTROL_PANEL"
 export LUCY_LCP_CONTAINER_PORT="$PORT_CONTROL_PANEL_CONTAINER"
 export LUCY_LCP_SCHEME="$LCP_SCHEME"
-export PORT_ROSBRIDGE
+export PORT_API
 
 if (( INSTANCE > 0 )); then
-  echo "Lucy instance ${INSTANCE}: tmux session ${TMUX_SESSION}, rosbridge port ${PORT_ROSBRIDGE}"
+  echo "Lucy instance ${INSTANCE}: tmux session ${TMUX_SESSION}, API port ${PORT_API}"
 fi
 echo "Control panel: ${LCP_SCHEME}://localhost:${PORT_CONTROL_PANEL}"
 
@@ -169,7 +183,7 @@ case "${1:-}" in
     exec pixi run -e "$PIXI_ENV" -- "$@"
     ;;
   --shell)
-    exec bash "${SCRIPT_DIR}/launcher/scripts/pixi_dev_shell.sh" -e "$PIXI_ENV"
+    PIXI_ENVIRONMENT_NAME="$PIXI_ENV" exec bash "${SCRIPT_DIR}/launcher/scripts/pixi_dev_shell.sh" -e "$PIXI_ENV"
     ;;
 esac
 
@@ -182,9 +196,11 @@ case "$(uname -s)" in
       export LUCY_TMUX_SESSION="$TMUX_SESSION"
       # Passed on the command line: a session created on a running tmux server
       # starts from the server's environment, i.e. the first instance's.
-      INSTANCE_ENV="LUCY_TMUX_SESSION=${TMUX_SESSION} PORT_ROSBRIDGE=${PORT_ROSBRIDGE}"
+      INSTANCE_ENV="LUCY_TMUX_SESSION=${TMUX_SESSION} PORT_API=${PORT_API}"
       INSTANCE_ENV+=" LUCY_LCP_PUBLISHED_HOST_PORT=${LUCY_LCP_PUBLISHED_HOST_PORT}"
       INSTANCE_ENV+=" LUCY_LCP_CONTAINER_PORT=${LUCY_LCP_CONTAINER_PORT} LUCY_LCP_SCHEME=${LUCY_LCP_SCHEME}"
+      INSTANCE_ENV+=" LUCY_NO_OPEN=${LUCY_NO_OPEN:-}"
+      INSTANCE_ENV+=" LUCY_TAKEN_DOMAINS=${LUCY_TAKEN_DOMAINS:-}"
       LAUNCH_CMD="cd \"${SCRIPT_DIR}\" && env ${INSTANCE_ENV} pixi run -e ${PIXI_ENV} -- python -m launcher"
       # Package windows keep the session alive after the Control Center exits, so
       # "session exists" does not imply "Lucy window exists".

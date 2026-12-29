@@ -87,6 +87,7 @@ const findAvailablePosition = (preferredPosition: ModalPosition, size: ModalSize
 interface MovableModalProps {
     children: ReactNode;
     header?: ReactNode;
+    headerActions?: ReactNode;
     footer?: ReactNode;
     modalName: string;
     isVisible: boolean;
@@ -106,6 +107,7 @@ interface MovableModalProps {
 export function MovableModal({
     children,
     header,
+    headerActions,
     footer,
     modalName,
     isVisible,
@@ -274,7 +276,6 @@ export function MovableModal({
                 maxHeight: centered ? '100%' : undefined,
                 marginBottom: isLocked ? 12 : undefined,
                 zIndex: centered ? undefined : isLocked ? 1 : 1000,
-                overflow: 'hidden',
                 overscrollBehavior: 'contain',
                 display: 'flex',
                 flexDirection: 'column',
@@ -310,6 +311,7 @@ export function MovableModal({
                     {header}
                 </div>
                 <Space size={6} align="center" style={{ marginLeft: 16 }}>
+                    {headerActions}
                     <Button
                         type="text"
                         size="small"

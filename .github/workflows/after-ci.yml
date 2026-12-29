@@ -1,0 +1,58 @@
+name: After CI
+
+# What follows the tests of a pull request, called by ci.yml.
+# Apart from it because a change of ci.yml runs every test.
+
+on:
+  workflow_call:
+    inputs:
+      passed:
+        description: Whether ci-ok succeeded
+        type: boolean
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  openproject:
+    name: OpenProject sync
+    if: inputs.passed
+    permissions:
+      checks: read
+      contents: read
+      pull-requests: read
+    uses: Lucy-Robotics/.github/.github/workflows/openproject-sync.yaml@master
+    with:
+      required_check: ci-ok
+    secrets:
+      OPENPROJECT_TOKEN: ${{ secrets.OPENPROJECT_TOKEN }}
+
+  reviewer:
+    name: REVIEWER
+    if: >-
+      inputs.passed && github.event.pull_request.head.repo.full_name == github.repository
+      && (github.event.pull_request.user.type != 'Bot' || github.event.pull_request.user.login == 'lucy-fixer[bot]')
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/reviewer.yml
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+  fixer:
+    name: FIXER
+    needs: reviewer
+    if: >-
+      !cancelled() && github.event.pull_request.head.repo.full_name == github.repository
+      && (!inputs.passed || needs.reviewer.outputs.remarks)
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/fixer.yml
+    with:
+      remarks: ${{ needs.reviewer.outputs.remarks }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      LUCY_FIXER_PRIVATE_KEY: ${{ secrets.LUCY_FIXER_PRIVATE_KEY }}

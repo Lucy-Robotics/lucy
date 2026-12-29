@@ -13,7 +13,7 @@ termux-usb ─► usb_serial_bridge ─► pty ─► /tmp/lucy_serial ─► lu
 
 - `modules/backends/hardware/android/usb_serial_bridge.c` drives the USB adapter from the file descriptor `termux-usb` hands over, and exposes it as a pty.
 - `lucy_host` opens that pty when it runs under Android (`ANDROID_ROOT` is set).
-- `bringup/launch/android/` keeps rosbridge, ros2_control, `lucy_host` and their proot on the fast cores.
+- `bringup/launch/android/` keeps lucy_api, ros2_control, `lucy_host` and their proot on the fast cores.
 
 ### What the user goes through today
 

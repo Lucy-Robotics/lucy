@@ -1,4 +1,4 @@
-# RosBridgeService
+# RosService
 
 **File:** `src/Services/ros/ros.service.ts`
 
@@ -9,7 +9,7 @@ It is the single source of truth for connection state and the `ROSLIB.Ros` objec
 
 ## Purpose
 
-- Open, maintain, and close the WebSocket connection to `rosbridge_server`.
+- Open, maintain, and close the WebSocket connection to lucy_api's `/api/ros`.
 - Broadcast `ConnectionStatus` changes to any number of subscribers (handlers, hooks, UI).
 - Enforce a 10 s connection timeout so a hung handshake does not leave the app stuck in `'connecting'`.
 - Provide a stable `rosConnection` reference that handlers can read at any time.
@@ -34,12 +34,12 @@ type ConnectionStatus = 'disconnected' | 'connecting' | 'connected';
 
 ## API
 
-### `getInstance(): RosBridgeService` *(static)*
+### `getInstance(): RosService` *(static)*
 
 Returns (or lazily creates) the singleton instance.
 
 ```typescript
-const service = RosBridgeService.getInstance();
+const service = RosService.getInstance();
 ```
 
 ---
@@ -54,7 +54,7 @@ Opens a WebSocket connection to the given ROS Bridge URL.
 - Resolves on `connection`, rejects on `error`.
 
 ```typescript
-await RosBridgeService.getInstance().connect('ws://robot.local:9090');
+await RosService.getInstance().connect('ws://robot.local:4004/api/ros');
 ```
 
 ---

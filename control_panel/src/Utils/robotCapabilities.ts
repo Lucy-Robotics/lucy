@@ -24,3 +24,7 @@ function readFlag(robotNode: Element | null | undefined, attribute: string): boo
 export function hasEffortFeedback(robotNode: Element | null | undefined): boolean {
     return readFlag(robotNode, 'effort_feedback');
 }
+
+export function isMobileBase(robotNode: Element | null | undefined): boolean {
+    return readFlag(robotNode, 'mobile');
+}

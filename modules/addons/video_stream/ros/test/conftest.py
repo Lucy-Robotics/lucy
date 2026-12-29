@@ -18,6 +18,9 @@
 from pathlib import Path
 import sys
 
+import pytest
+import rclpy
+
 # Set up Python path at module level to ensure it's available before any imports
 # This is needed when running tests directly (not through colcon test)
 workspace_path = Path("/home/dev/lucy_ws")
@@ -37,3 +40,23 @@ package_path = Path(__file__).parent.parent
 scripts_path = package_path / "scripts"
 if scripts_path.exists() and str(scripts_path) not in sys.path:
     sys.path.insert(0, str(scripts_path))
+
+
+@pytest.fixture
+def rclpy_init_shutdown(monkeypatch):
+    """Run rclpy for one test; a node left to the garbage collector can hang a later one."""
+    import camera_publisher
+
+    nodes = []
+    create = camera_publisher.CameraPublisher
+
+    def create_tracked():
+        nodes.append(create())
+        return nodes[-1]
+
+    monkeypatch.setattr(camera_publisher, "CameraPublisher", create_tracked)
+    rclpy.init()
+    yield
+    for node in nodes:
+        node.destroy_node()
+    rclpy.shutdown()

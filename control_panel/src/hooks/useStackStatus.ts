@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from 'react';
 import ROSLIB from 'roslib';
-import { RosBridgeService } from '../Services/ros/ros.service';
+import { RosService } from '../Services/ros/ros.service';
 import { parseStackStatus } from '../Utils/stackStatus';
 import type { StackStatus } from '../Utils/stackStatus';
 
@@ -19,7 +19,7 @@ export function useStackStatus(isConnected: boolean): StackStatus | null {
             setStatus(null);
             return;
         }
-        const ros = RosBridgeService.getInstance().rosConnection;
+        const ros = RosService.getInstance().rosConnection;
         if (!ros) return;
 
         const topic = new ROSLIB.Topic({ ros, name: STACK_STATUS_TOPIC, messageType: 'std_msgs/msg/String' });

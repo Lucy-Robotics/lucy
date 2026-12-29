@@ -9,7 +9,7 @@ import ROSLIB from 'roslib';
 
 type FakeCall = { op: string; id: string; args?: { dry_run?: boolean } };
 
-const { RosBridgeService } = await import('../src/Services/ros/ros.service.ts');
+const { RosService } = await import('../src/Services/ros/ros.service.ts');
 const { useActivateConfigureWorkflow } = await import('../src/features/hardwareConfiguration/hooks/useActivateConfigureWorkflow.tsx');
 
 const fakeRos = new ROSLIB.Ros({});
@@ -41,7 +41,7 @@ fakeRos.callOnConnection = (call: FakeCall) => {
         }
     });
 };
-const bridge = RosBridgeService.getInstance();
+const bridge = RosService.getInstance();
 bridge.ros = fakeRos;
 (bridge as unknown as { setConnectionStatus(status: string): void }).setConnectionStatus('connected');
 

@@ -3,17 +3,19 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Popconfirm, Tooltip, message } from 'antd';
 import { ROUTES } from '../../../Constants/routes.ts';
+import { useIsSwitchHeld } from '../../../contexts/SwitchHoldContext.tsx';
 import { useRosConnection } from '../../../hooks/useRosConnection.hook.ts';
 import { CalibrationHandler } from '../../../Services/ros/handlers/Calibration.handler.ts';
 import { startConfigurePipeline } from '../../../Services/ros/handlers/ConfigurePipeline.handler.ts';
 import { HardwareConfigHandler } from '../../../Services/ros/handlers/HardwareConfig.handler.ts';
-import { bootRoute, readableError, type HardwareIdentity } from './calibrationModel.ts';
+import { bootRoute, readableError } from './calibrationModel.ts';
 import { portLost } from './calibrationGate.ts';
 import { FindFollowerModal } from './FindFollowerModal.tsx';
+import { useCalibrationStatus } from './useFollowerArm.ts';
 
 async function applyFromArm(robotPackage: string): Promise<void> {
     const read = await CalibrationHandler.command('from_arm');
@@ -32,24 +34,13 @@ async function applyFromArm(robotPackage: string): Promise<void> {
 
 export const FollowerCalibrationBadge: React.FC<{ robotPackage: string }> = ({ robotPackage }) => {
     const { isConnected } = useRosConnection();
+    const isSwitchHeld = useIsSwitchHeld();
     const navigate = useNavigate();
-    const [identity, setIdentity] = useState<HardwareIdentity | null>(null);
+    const status = useCalibrationStatus();
+    const identity = status?.identity;
     const [applying, setApplying] = useState(false);
-    const [phase, setPhase] = useState('');
     const [finding, setFinding] = useState(false);
     const [failure, setFailure] = useState('');
-
-    const check = useCallback(
-        () => CalibrationHandler.identity().then(setIdentity, () => setIdentity(null)),
-        [],
-    );
-    useEffect(() => {
-        if (!isConnected) return;
-        return CalibrationHandler.subscribeStatus((status) => {
-            setPhase(status.phase);
-            setIdentity(status.identity);
-        });
-    }, [isConnected]);
 
     const apply = async () => {
         setApplying(true);
@@ -61,7 +52,6 @@ export const FollowerCalibrationBadge: React.FC<{ robotPackage: string }> = ({ r
             setFailure(e instanceof Error ? e.message : String(e));
         } finally {
             setApplying(false);
-            void check();
         }
     };
 
@@ -70,8 +60,8 @@ export const FollowerCalibrationBadge: React.FC<{ robotPackage: string }> = ({ r
             Calibrate
         </Button>
     );
-    if (!isConnected || !identity || bootRoute(identity) !== 'wizard') return null;
-    if (phase === 'recovery') {
+    if (isSwitchHeld || !isConnected || !identity || bootRoute(identity) !== 'wizard') return null;
+    if (status.phase === 'recovery') {
         return (
             <div className="chamfer-box no-servo-power" role="alert" data-testid="follower-calibration-badge">
                 Calibration interrupted

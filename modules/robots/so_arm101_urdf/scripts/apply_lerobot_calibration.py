@@ -55,12 +55,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
     from lucy_calibration import rules as _rules
 except ImportError:  # Unsourced checkout: the packages live in the repo's modules/core/.
-    for _folder in ('calibration', 'config_generator'):
+    for _folder in ('calibration', 'config_generator', 'config_store'):
         sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'core' / _folder))
     from lucy_calibration import rules as _rules
-from lucy_calibration import seeding as _seeding  # noqa: E402
 from lucy_config_generator import data_dir as _data_dir  # noqa: E402
 from lucy_config_generator import limits as _limits  # noqa: E402
+from lucy_config_store import seeding as _seeding  # noqa: E402
 
 from apply_lerobot_calibration_apply import run  # noqa: E402 (needs the path fix above)
 from apply_lerobot_calibration_cli import build_parser  # noqa: E402

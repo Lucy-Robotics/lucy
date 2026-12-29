@@ -1,15 +1,14 @@
-﻿using System.Diagnostics;
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Threading;
 using Lucy.Core;
+using Lucy.Lucyd;
 using Lucy.Views;
 
 namespace Lucy;
 
 public partial class App : System.Windows.Application
 {
-    private const string MutexName = @"Local\Lucy.Windows.SingleInstance";
-    private Mutex? _mutex;
+    private SingleInstance? _instance;
     private ShellViewModel? _shell;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -22,10 +21,10 @@ public partial class App : System.Windows.Application
         var args = e.Args.Select(a => a.ToLowerInvariant()).ToHashSet();
         Log.Info($"Lucy {Integration.Version} starting ({string.Join(' ', e.Args)})");
 
-        _mutex = new Mutex(true, MutexName, out var first);
-        if (!first)
+        _instance = new SingleInstance();
+        if (!_instance.IsFirst)
         {
-            ActivateOtherInstance();
+            _instance.ReopenFirst();
             Shutdown();
             return;
         }
@@ -42,7 +41,6 @@ public partial class App : System.Windows.Application
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown; // the dialogs must not end the app
             RunUninstall();
-            Shutdown();
             return;
         }
 
@@ -60,6 +58,7 @@ public partial class App : System.Windows.Application
             _shell.ShowLauncher(ws);
 
         window.Show();
+        _instance.OnReopen(() => Dispatcher.BeginInvoke(window.Reopen));
     }
 
     /// <summary>The configured workspace, or C:\Lucy / the exe's own folder when they hold a checkout.</summary>
@@ -90,34 +89,29 @@ public partial class App : System.Windows.Application
         return null;
     }
 
-    private static void ActivateOtherInstance()
+    private async void RunUninstall()
     {
-        var me = Process.GetCurrentProcess();
-        foreach (var p in Process.GetProcessesByName(me.ProcessName))
+        var workspace = AppSettings.Load().Workspace;
+        try
         {
-            if (p.Id == me.Id || p.MainWindowHandle == IntPtr.Zero) continue;
-            if (Native.IsIconic(p.MainWindowHandle)) Native.ShowWindow(p.MainWindowHandle, Native.SW_RESTORE);
-            Native.SetForegroundWindow(p.MainWindowHandle);
-            break;
+            await Uninstaller.RunAsync(workspace, () =>
+                workspace != null ? LucydDaemon.StopExistingAsync(new Workspace(workspace)) : Task.CompletedTask);
         }
+        finally { Shutdown(); }
     }
-
-    // No stack to stop here (no launcher open), so this completes synchronously.
-    private static void RunUninstall() =>
-        Uninstaller.RunAsync(AppSettings.Load().Workspace).GetAwaiter().GetResult();
 
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
     {
         // Logoff / shutdown: kill everything now (the job objects would do it anyway).
         Log.Info("session ending");
-        _shell?.Page?.EmergencyShutdown();
+        (MainWindow as MainWindow)?.EndSession();
         base.OnSessionEnding(e);
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
         Log.Info("exit");
-        _mutex?.Dispose();
+        _instance?.Dispose();
         base.OnExit(e);
     }
 

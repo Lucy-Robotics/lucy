@@ -16,7 +16,7 @@ from ci_stack import (
     CLEANUP_TIMEOUT_S,
     PANEL_PORT,
     ROOT,
-    ROSBRIDGE_PORT,
+    API_PORT,
     CheckFailed,
     Ros,
     check_robot_identity,
@@ -96,12 +96,12 @@ def wait_for_stack(ros: Ros, procs: dict[str, subprocess.Popen]) -> None:
         if dead:
             raise CheckFailed(f"exited before the stack came up: {dead}")
         fail_on_death()
-        if port_open(ROSBRIDGE_PORT) and port_open(PANEL_PORT) and ros.snapshot():
-            log("rosbridge, panel and /joint_states are up")
+        if port_open(API_PORT) and port_open(PANEL_PORT) and ros.snapshot():
+            log("lucy_api, panel and /joint_states are up")
             return
         time.sleep(2.0)
     raise CheckFailed(
-        f"stack not up within {BRINGUP_TIMEOUT_S:.0f}s (rosbridge={port_open(ROSBRIDGE_PORT)}, "
+        f"stack not up within {BRINGUP_TIMEOUT_S:.0f}s (lucy_api={port_open(API_PORT)}, "
         f"panel={port_open(PANEL_PORT)}, joint_states={bool(ros.snapshot())})"
     )
 
@@ -123,7 +123,7 @@ def main() -> int:
     try:
         wait_for_previous_stack(ros)
         procs = {"core": start(f"core {launch_args}")}
-        wait_for_port(ROSBRIDGE_PORT, procs)
+        wait_for_port(API_PORT, procs)
         procs["control-panel"] = start("control-panel")
         log(f"started pixi run core {launch_args}, then pixi run control-panel")
         wait_for_stack(ros, procs)

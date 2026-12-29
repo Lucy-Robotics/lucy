@@ -1,3 +1,7 @@
+summary = "RViz, rqt and the joint-state publisher GUI."
+
+requires = ["core"]
+
 [pixi.dependencies]
 ros-jazzy-rviz2 = "*"
 ros-jazzy-joint-state-publisher-gui = "*"
@@ -11,8 +15,22 @@ rqt = { cmd = "bash launcher/scripts/pixi_gui_launch.sh rqt" }
 
 [pixi.target.unix.tasks]
 rviz = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh rviz:=true" }
-gazebo-rviz = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh backend:=gazebo headless:=true rviz:=true" }
 
 [pixi.target.win-64.tasks]
 rviz = { cmd = "python launcher/scripts/pixi_lucy_launch.py rviz:=true" }
-gazebo-rviz = { cmd = "python launcher/scripts/pixi_lucy_launch.py backend:=gazebo headless:=true rviz:=true" }
+
+[units."rviz@"]
+type = "service"
+description = "RViz2 on one robot instance, with the robot package's config"
+tags = ["tools"]
+exec = ["ros2", "launch", "%1", "rviz.launch.py"]
+env = { QT_PLUGIN_PATH = "", QT_QPA_PLATFORMTHEME = "", QT_STYLE_OVERRIDE = "" }
+requires = ["core.zenohd@%i"]
+after = ["core.zenohd@%i"]
+restart = "on-failure"
+restart_sec = 2
+
+[[units."rviz@".args]]
+name = "robot"
+kind = "module"
+module_type = "robot"

@@ -8,7 +8,7 @@ import ast
 from pathlib import Path
 
 PACKAGE = Path(__file__).resolve().parent.parent / "lucy_config_generator"
-FORBIDDEN = ("lucy_calibration", "lucy_config_pipeline")
+FORBIDDEN = ("lucy_calibration", "lucy_config_pipeline", "lucy_config_store")
 
 
 def _is_forbidden(name: str) -> bool:

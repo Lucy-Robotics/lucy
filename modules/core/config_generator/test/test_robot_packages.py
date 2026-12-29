@@ -6,12 +6,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from lucy_config_generator.actuators import models_without_driver
 from lucy_config_generator.definition import generation_source
 from lucy_config_generator.ensure import ensure_generated
 import pytest
+import yaml
 
 ROBOTS = Path(__file__).resolve().parents[3] / "robots"
 PACKAGES = sorted(p.parent for p in ROBOTS.glob("*/package.xml"))
+DRIVERS = ROBOTS.parent / "backends" / "hardware" / "drivers"
 
 
 def test_the_robot_packages_are_found():
@@ -40,3 +43,13 @@ def test_a_robot_package_generates_the_emulator_files_at_first_start(
     files = ensure_generated(empty_truth_dir, root)
     assert files.ros2_control_xacro.is_file()
     assert files.controllers_yaml.is_file()
+
+
+@pytest.mark.parametrize("root", PACKAGES, ids=lambda p: p.name)
+def test_a_driver_of_the_repo_describes_every_actuator_of_a_robot(
+    root, install_actuators
+):
+    for path in DRIVERS.glob("*/actuators.yaml"):
+        install_actuators(path.parent.name, path.read_text(encoding="utf-8"))
+    definition = (root / "config" / "robot_definition.yaml").read_text(encoding="utf-8")
+    assert models_without_driver(yaml.safe_load(definition)) == []

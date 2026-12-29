@@ -8,7 +8,7 @@ import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import ROSLIB from 'roslib';
 
-const { RosBridgeService } = await import('../src/Services/ros/ros.service.ts');
+const { RosService } = await import('../src/Services/ros/ros.service.ts');
 const { useMotorOverheatGuard } = await import('../src/hooks/useMotorOverheatGuard.ts');
 const { OVERHEAT_CELSIUS, OVERHEAT_REARM_CELSIUS } = await import('../src/Utils/motorOverheat.utils.ts');
 
@@ -22,7 +22,7 @@ const MEDIAN_WINDOW_MS = 4000;
 let calls: FakeCall[] = [];
 const fakeRos = new ROSLIB.Ros({});
 fakeRos.callOnConnection = (call: FakeCall) => calls.push(call);
-RosBridgeService.getInstance().ros = fakeRos;
+RosService.getInstance().ros = fakeRos;
 const torquePublishes = () => calls.filter((c) => c.op === 'publish' && c.topic === TORQUE_TOPIC).map((c) => c.msg?.data);
 
 let nowMs = 0;

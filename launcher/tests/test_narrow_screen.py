@@ -5,12 +5,12 @@ import pytest
 from launcher import domain_field, links, sections, tui
 
 WIDTH = 40
-FOOTER_WIDTH = 58
+FOOTER_WIDTH = 51
 STATUSES = ["loading", "crashed", "stopping", "running", "stopped"]
 
 
 class _Curses:
-    A_BOLD, A_DIM, A_NORMAL = 1, 2, 0
+    A_BOLD, A_DIM, A_NORMAL, A_REVERSE = 1, 2, 0, 4
     error = Exception
 
     def color_pair(self, n):
@@ -37,10 +37,10 @@ class _Screen:
 
 
 @pytest.fixture
-def state(isolated_state, monkeypatch):
+def state(two_backends, monkeypatch):
     for module in (tui, domain_field, links, sections):
         monkeypatch.setattr(module, "curses", _Curses())
-    return isolated_state
+    return two_backends
 
 
 def _longest_stage(state):
@@ -52,7 +52,7 @@ def _longest_stage(state):
 def _stress(state, monkeypatch):
     cycle = itertools.cycle(STATUSES)
     monkeypatch.setattr(tui, "get_pkg_status", lambda _p: next(cycle))
-    monkeypatch.setattr(tui, "_status_url", lambda _p: "http://localhost:5173/panel")
+    monkeypatch.setattr(tui, "access_urls", lambda _p: ["http://localhost:5173/panel"])
     monkeypatch.setattr(tui, "_nav_hint", lambda _p: "(tmux ctrl-b 1)")
     stage = _longest_stage(state)
     for pkg in state.packages:
@@ -103,7 +103,7 @@ def test_bottom_messages_fit_at_the_minimum_width(state, monkeypatch, kwargs):
 def test_a_long_name_is_cut_and_keeps_the_running_label_whole(monkeypatch):
     monkeypatch.setattr(tui, "curses", _Curses())
     screen = _Screen(WIDTH)
-    tui._draw_pkg_row(screen, 3, 4, "> ", "    ", "[x]", "N" * 60, 0, "running")
+    tui._draw_pkg_row(screen, 3, 4, "> ", "[x]", "N" * 60, 0, "running")
     text = "".join(t for _, _, t, _ in screen.writes)
     assert text.endswith("... [RUNNING]")
     assert len(text) + 4 <= WIDTH - 1
@@ -112,13 +112,13 @@ def test_a_long_name_is_cut_and_keeps_the_running_label_whole(monkeypatch):
 @pytest.mark.parametrize("width", [40, FOOTER_WIDTH - 1])
 def test_the_short_footer_is_used_when_the_full_one_does_not_fit(state, width):
     screen, _ = _draw(state, width)
-    assert _row_text(screen, 39) == tui.SHORT_FOOTER
+    assert _row_text(screen, 39) == tui._keys_text(tui.SHORT_FOOTER)
 
 
 @pytest.mark.parametrize("width", [FOOTER_WIDTH, 120])
 def test_the_full_footer_is_used_once_it_fits(state, width):
     screen, _ = _draw(state, width)
-    assert _row_text(screen, 39) == tui.FOOTER
+    assert _row_text(screen, 39) == tui._keys_text(tui.FOOTER)
 
 
 def test_a_long_warning_is_cut_to_fit(state):
@@ -141,4 +141,4 @@ def test_one_column_below_the_minimum_draws_the_too_small_message(state):
 
 
 def test_the_full_footer_threshold_is_its_length_plus_three_columns():
-    assert len(tui.FOOTER) + 3 == FOOTER_WIDTH
+    assert len(tui._keys_text(tui.FOOTER)) + 3 == FOOTER_WIDTH

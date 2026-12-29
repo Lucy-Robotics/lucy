@@ -2,8 +2,8 @@ import base64
 from pathlib import Path
 import zlib
 
-from lucy_calibration.store import ConfigStore
 from lucy_config_pipeline.ros import config_services_node as csn
+from lucy_config_store.store import ConfigStore
 import pytest
 import rclpy
 

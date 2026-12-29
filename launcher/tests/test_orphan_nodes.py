@@ -5,7 +5,6 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKSPACE = "C:\\lucy_ws"
-ENV_LIB = "C:\\lucy_ws\\.pixi\\envs\\default\\Library\\lib"
 
 
 def _load(name):
@@ -24,7 +23,7 @@ def test_only_workspace_nodes_whose_parent_died_are_reaped(orphans):
     processes = [
         (10, 1, "pixi run core"),
         (11, 10, f"python {WORKSPACE}\\scripts\\pixi_lucy_launch.py"),
-        (20, 999, f'"{ENV_LIB}\\..\\..\\python.exe" "{ENV_LIB}\\rosbridge_server\\rosbridge_websocket"'),
+        (20, 999, f"{WORKSPACE}\\install\\lib\\lucy_api\\lucy-api.exe"),
         (21, 998, f"{WORKSPACE}\\install\\lib\\lucy_control_supervisor\\control_supervisor_node.exe"),
         (22, 11, f"{WORKSPACE}\\install\\lib\\lucy_config_pipeline\\config_pipeline_node.exe"),
         (23, 997, f"python {WORKSPACE}\\scripts\\some_tool.py"),

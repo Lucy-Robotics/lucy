@@ -49,7 +49,7 @@ class HealthWatch:
             self._recover_count = 0
         run = self._run
         cfg = run.cfg
-        if cfg is None or cfg.use_gazebo_sim or cfg.gazebo_only or run.n_active <= 0:
+        if cfg is None or run.n_active <= 0:
             return None
         if ctx.pending is not None:
             if not ctx.pending.done():

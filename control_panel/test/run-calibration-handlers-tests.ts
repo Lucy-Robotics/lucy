@@ -1,7 +1,7 @@
 /*
  * Lucy Control Panel - Calibration Wizard ROS Handler Test Runner
  * Covers Calibration.handler.ts and ControlMode.handler.ts against a mocked
- * rosbridge connection, loaded through a real Vite SSR module graph.
+ * ROS bridge connection, loaded through a real Vite SSR module graph.
  */
 
 globalThis.window ??= {
@@ -45,7 +45,7 @@ try {
     const fakeRos = new ROSLIB.Ros({});
     let onCall: ((call: FakeCall) => void) | null = null;
     fakeRos.callOnConnection = (call: FakeCall) => onCall?.(call);
-    rosServiceMod.RosBridgeService.getInstance().ros = fakeRos;
+    rosServiceMod.RosService.getInstance().ros = fakeRos;
 
     onCall = (call) => {
         if (call.op === 'call_service') {
@@ -79,7 +79,7 @@ try {
     const identity = await calibMod.CalibrationHandler.identity();
     check('CalibrationHandler.identity resolves the raw identity payload', identity.state === 'match' && identity.adapter_serial === 'XYZ');
 
-    rosServiceMod.RosBridgeService.getInstance().ros = null;
+    rosServiceMod.RosService.getInstance().ros = null;
     let unsubscribeCalledWithNoRos = false;
     try {
         calibMod.CalibrationHandler.subscribeStatus(() => {})();
@@ -89,8 +89,8 @@ try {
     }
     check('CalibrationHandler.subscribeStatus is a harmless no-op with no ROS connection', unsubscribeCalledWithNoRos);
 
-    rosServiceMod.RosBridgeService.getInstance().ros = fakeRos;
-    (rosServiceMod.RosBridgeService.getInstance() as unknown as { _connectionStatus: string })._connectionStatus = 'connected';
+    rosServiceMod.RosService.getInstance().ros = fakeRos;
+    (rosServiceMod.RosService.getInstance() as unknown as { _connectionStatus: string })._connectionStatus = 'connected';
     const subscribes: FakeCall[] = [];
     onCall = (call) => {
         if (call.op === 'subscribe') subscribes.push(call);
@@ -102,9 +102,9 @@ try {
     fakeRos.emit(STATUS_TOPIC, { data: '{"phase":"review"}' });
     check('CalibrationHandler.subscribeStatus delivers parsed status updates', receivedStatus?.phase === 'review');
     const qos = (subscribes[0] as FakeCall & { qos?: { durability?: string } } | undefined)?.qos;
-    check('CalibrationHandler.subscribeStatus asks rosbridge for the latched status', qos?.durability === 'transient_local');
+    check('CalibrationHandler.subscribeStatus asks the bridge for the latched status', qos?.durability === 'transient_local');
     unsubscribe();
-    (rosServiceMod.RosBridgeService.getInstance() as unknown as { _connectionStatus: string })._connectionStatus = 'disconnected';
+    (rosServiceMod.RosService.getInstance() as unknown as { _connectionStatus: string })._connectionStatus = 'disconnected';
 
     receivedStatus = null;
     fakeRos.emit(STATUS_TOPIC, { data: 'not json' });

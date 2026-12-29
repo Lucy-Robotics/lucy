@@ -64,20 +64,6 @@ def test_active_state_is_offset_by_the_preceding_stages(monkeypatch, tmp_path):
     assert _stage_hint(pkg, _status(pkg)) == "4/6 Starting controller manager..."
 
 
-def test_sim_path_has_its_own_total(monkeypatch, tmp_path):
-    pkg = _supervisor_pkg(
-        monkeypatch,
-        tmp_path,
-        {
-            "state": "WAITING_SIM_CONTROLLERS",
-            "index": 2,
-            "total": 2,
-            "label": "Waiting for Gazebo controllers",
-        },
-    )
-    assert pkg.stage["index"] == 4 and pkg.stage["total"] == 4
-
-
 def test_preparing_shows_the_base_with_a_label(monkeypatch, tmp_path):
     pkg = _supervisor_pkg(
         monkeypatch,

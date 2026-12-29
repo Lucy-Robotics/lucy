@@ -6,7 +6,7 @@
 import { useEffect, useMemo } from 'react';
 import ROSLIB from 'roslib';
 import type { JointControlState } from '../Constants/robotTypes';
-import { RosBridgeService } from '../Services/ros/ros.service';
+import { RosService } from '../Services/ros/ros.service';
 import { targetPoseTopic } from '../Services/ros/targetPoseTopic';
 import { jointStateMessageOf, type JointPositions } from '../Utils/jointStateMessage';
 import { useActiveTargetPose } from './useActiveTargetPose';
@@ -21,7 +21,7 @@ function publish(topic: ROSLIB.Topic, pose: JointPositions | null) {
 export function usePublishTargetPose(store: JointMoveStore, joints: JointControlState[], isSending: boolean): void {
     const pose = useActiveTargetPose(store, joints, isSending);
     const isActive = pose !== null;
-    const ros = RosBridgeService.getInstance().rosConnection;
+    const ros = RosService.getInstance().rosConnection;
     const topic = useMemo(() => (ros ? targetPoseTopic(ros) : null), [ros]);
 
     useEffect(() => {

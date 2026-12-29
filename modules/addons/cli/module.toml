@@ -1,2 +1,4 @@
+summary = "Command-line tools for Lucy."
+
 [pixi.dependencies]
 ros-jazzy-ros-gz-interfaces = "*"

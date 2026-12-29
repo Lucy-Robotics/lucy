@@ -43,7 +43,7 @@ function so101Shoulder() {
     const { useMotorTemperatureMaterials } = await import('../src/hooks/useMotorTemperatureMaterials.ts');
     const { JointReadingsLine } = await import('../src/Components/JointReadingsLine.tsx');
     const { MotorOverheatContext } = await import('../src/contexts/MotorOverheatContext.ts');
-    const { RosBridgeService } = await import('../src/Services/ros/ros.service.ts');
+    const { RosService } = await import('../src/Services/ros/ros.service.ts');
 
     {
         const { robot, motorMesh } = so101Shoulder();
@@ -66,7 +66,7 @@ function so101Shoulder() {
     {
         const fakeRos = new ROSLIB.Ros({});
         fakeRos.callOnConnection = () => {};
-        RosBridgeService.getInstance().ros = fakeRos;
+        RosService.getInstance().ros = fakeRos;
         const overheat = { temperatures: new Map([['Pitch', 45]]), trippedJoints: new Set(), canContinue: false, continueWithOverheat: () => {} };
         const line = await render(React.createElement(
             MotorOverheatContext.Provider,

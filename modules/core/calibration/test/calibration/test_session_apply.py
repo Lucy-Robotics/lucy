@@ -11,11 +11,11 @@ from lucy_calibration.session import APPLIED
 from lucy_calibration.session import HALF_TURN_TICK
 from lucy_calibration.session import REVIEW
 from lucy_calibration.session import SessionError
-from lucy_calibration.sim_backend import SIM_SERIAL
 import pytest
 from session_support import apply_all
 from session_support import calibrate_all
 from session_support import code_of
+from sim_backend import SIM_SERIAL
 import yaml
 
 

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { beforeEach, test } from 'node:test';
 import './react-harness.ts';
-import { RosBridgeService } from '../src/Services/ros/ros.service.ts';
+import { RosService } from '../src/Services/ros/ros.service.ts';
 
 const { MeshHandler } = await import('../src/Services/ros/handlers/Mesh.handler.ts');
 
@@ -17,7 +17,7 @@ type Msg = { id: string; timeout: number };
 type FakeRos = EventEmitter & { idCounter: number; callOnConnection: (m: Msg) => void };
 const handlerFlag = MeshHandler as unknown as { serverTakesQuality: boolean };
 
-/** Replies are consumed in order; returns the rosbridge timeout of each call. */
+/** Replies are consumed in order; returns the bridge timeout of each call. */
 function fakeServer(replies: { result: boolean; values: unknown }[]) {
     const timeouts: number[] = [];
     const ros = new EventEmitter() as FakeRos;
@@ -29,7 +29,7 @@ function fakeServer(replies: { result: boolean; values: unknown }[]) {
         if (!answer) throw new Error('unexpected extra call');
         queueMicrotask(() => ros.emit(m.id, answer));
     };
-    (RosBridgeService.getInstance() as unknown as { ros: FakeRos }).ros = ros;
+    (RosService.getInstance() as unknown as { ros: FakeRos }).ros = ros;
     return timeouts;
 }
 
@@ -38,13 +38,13 @@ const ok = { result: true, values: { success: true, ...PAYLOAD } };
 
 beforeEach(() => { handlerFlag.serverTakesQuality = true; });
 
-test('the first mesh/get call asks rosbridge for 3 s', async () => {
+test('the first mesh/get call asks the bridge for 3 s', async () => {
     const timeouts = fakeServer([ok]);
     await MeshHandler.getMesh('a.glb');
     assert.deepEqual(timeouts, [3]);
 });
 
-test('a failed first reply is retried with a 10 s rosbridge timeout', async () => {
+test('a failed first reply is retried with a 10 s bridge timeout', async () => {
     const timeouts = fakeServer([fail, ok]);
     assert.deepEqual(await MeshHandler.getMesh('a.glb'), PAYLOAD);
     assert.deepEqual(timeouts, [3, 10]);

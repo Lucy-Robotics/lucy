@@ -23,7 +23,7 @@ pixi run firmware-build-host
 
 ## 3. Calibrate in the control panel
 
-Start the stack on the hardware backend (`robot_package:=so_arm101_urdf backend:=hardware`), then open
+Start the robot with lucyd (`pixi run lucyctl -- start so_arm101_urdf.robot@so1 --arg so_arm101_urdf`, with `pixi run lucyd` running), then open
 **Robot Configuration → Calibrate** and follow the wizard. It takes a few minutes:
 
 1. **Health checks**: adapter, servos, torque off.
@@ -56,13 +56,32 @@ Then in the control panel: **VALIDATE → ACTIVATE → RELOAD**, and on the Cali
 script have no `calibration:` block, so activating them restores the stock URDF limits:
 run the script again to add it.
 
-## 4. Run
+## 4. Choose the servos
+
+The robot package declares 12 V servos (`sts3215/12v_345`). For a 7.4 V arm, set
+**Servo model** to `sts3215/7v4_345` at the **Prepare** step of the calibration wizard,
+under **Port**. For an arm with mixed servos, the **Servo model** column of the
+**Review** step sets one joint at a time, before **Save preset**.
+
+For an arm already calibrated, load its preset in **Robot Configuration**, make the same
+choice there, then save and activate the preset. A preset without calibration does not
+start the arm.
+
+Each preset has its own servos, so two arms can differ. Calibrating the arm again
+proposes the servos of the active preset. The `default` preset always has the servos of
+the robot package. The preset stores only what differs from it:
+
+```yaml
+fitted_actuators:
+  jaw: sts3215/7v4_345
+```
+
+## 5. Run
 
 ```bash
-LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run hardware
-# = ros2 launch lucy_bringup lucy.launch.py robot_package:=so_arm101_urdf backend:=hardware
+pixi run lucyctl -- start so_arm101_urdf.robot@so1 --arg so_arm101_urdf
 ```
 
 The package names its bridge (`bridge: host` in `config/control.launch.yaml`), so
-`lucy_control_supervisor` starts `host-firmware so_arm` with the stack.
+the robot module starts its `host-firmware so_arm` bridge unit with the robot.
 Control panel: start the stack → **Control Robot ON** → move joints.

@@ -20,7 +20,7 @@ def posix(monkeypatch):
     """Linux host, clean install env flags, no real PATH changes."""
     monkeypatch.setattr(install.sys, "platform", "linux")
     monkeypatch.setattr(install, "prepend_pixi_to_path", lambda: None)
-    for name in ("CI", "LUCY_TMUX_AUTO_INSTALL", "LUCY_SKIP_TMUX_INSTALL"):
+    for name in ("CI", "LUCY_YES", "LUCY_TMUX_AUTO_INSTALL", "LUCY_SKIP_TMUX_INSTALL"):
         monkeypatch.delenv(name, raising=False)
     return monkeypatch
 
@@ -60,8 +60,9 @@ def test_windows_never_installs_tmux(posix):
     assert commands == []
 
 
-def test_missing_tmux_is_installed_with_pixi_global(posix):
-    posix.setenv("LUCY_TMUX_AUTO_INSTALL", "1")
+@pytest.mark.parametrize("opt_in", ["LUCY_TMUX_AUTO_INSTALL", "LUCY_YES"])
+def test_missing_tmux_is_installed_with_pixi_global(posix, opt_in):
+    posix.setenv(opt_in, "1")
     fake_which(posix, [None, PIXI_TMUX])
     commands, run = recorder()
 
@@ -88,14 +89,13 @@ def test_declined_prompt_warns(posix):
     assert commands == []
 
 
-def test_non_interactive_without_opt_in_warns_instead_of_failing(posix):
-    """The build is still worth finishing: tmux is only needed to launch."""
+def test_with_nobody_to_ask_the_install_stops_and_names_the_opt_in(posix):
     fake_which(posix, [None])
     posix.setattr(install.sys, "stdin", None)
     commands, run = recorder()
 
-    warning = install.ensure_tmux(run, lambda _m: None)
-    assert "LUCY_TMUX_AUTO_INSTALL=1" in warning
+    with pytest.raises(install.PrerequisiteError, match="LUCY_YES=1"):
+        install.ensure_tmux(run, lambda _m: None)
     assert commands == []
 
 

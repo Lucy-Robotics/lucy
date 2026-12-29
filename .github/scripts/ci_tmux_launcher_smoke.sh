@@ -65,7 +65,7 @@ wait_for() {
   echo "ci_tmux_launcher_smoke: ${label} up (${elapsed}s)"
 }
 
-wait_for '[r]osbridge_websocket' 'rosbridge' 180
+wait_for 'lucy_api/[l]ucy-api' 'Universal API' 180
 wait_for '[v]ite' 'control panel (vite)' 180
 
 pixi run -e "$(python3 installer/module_selection.py env)" -- python3 <<'PY'

@@ -4,6 +4,7 @@ use firmware_core::robot::Robot;
 use feetech::feetech::{FeetechBusConfig, FeetechBusDriver, FeetechServoConfig, PositionGains};
 use security::limits::PositionLimitGuard;
 use security::thermal::{ThermalGuard, ThermalLimit};
+use serial::SerialChannel;
 use telemetry::loop_timer::LoopTimer;
 
 use crate::resources::Resources;
@@ -11,6 +12,7 @@ use host::usb_port::UsbPort;
 
 use core::f32::consts::{PI, TAU};
 use std::io::Write;
+use std::sync::OnceLock;
 use std::time::Instant;
 
 pub const JOINTS: usize = 6;
@@ -158,23 +160,33 @@ impl Default for Telemetry {
 pub fn robot_tick(
     tick: u64,
     robot: &mut LucyRobot,
+    driver: &mut FeetechBusDriver<UsbPort, 6>,
     resources: &mut Resources,
     telemetry: &mut Telemetry,
 ) {
     let Some(usb) = resources.usb0.as_mut() else {
         return;
     };
-    let seen = robot.tick(|command, state| {
-        let mut seen = [false; 6];
-        let _ = driver().update_tracked(tick, usb, &mut command[0..6], &mut state[0..6], &mut seen);
-        seen
-    });
+    let seen = update_servos(tick, robot, driver, usb);
     let now = Instant::now();
     for (last, seen) in telemetry.last_seen.iter_mut().zip(seen) {
         if seen {
             *last = Some(now);
         }
     }
+}
+
+fn update_servos<S: SerialChannel>(
+    tick: u64,
+    robot: &mut LucyRobot,
+    driver: &mut FeetechBusDriver<S, 6>,
+    bus: &mut S,
+) -> [bool; 6] {
+    robot.tick(|command, state| {
+        let mut seen = [false; 6];
+        let _ = driver.update_tracked(tick, bus, &mut command[0..6], &mut state[0..6], &mut seen);
+        seen
+    })
 }
 
 pub fn robot_release(resources: &mut Resources) {
@@ -213,6 +225,84 @@ pub fn set_position_gains(resources: &mut Resources) -> bool {
     sent
 }
 
+static FITTED_SERVOS: OnceLock<FeetechBusConfig<6>> = OnceLock::new();
+
+pub fn fit_servos(bus: FeetechBusConfig<6>) {
+    let _ = FITTED_SERVOS.set(bus);
+}
+
 pub(crate) fn driver() -> FeetechBusDriver<UsbPort, 6> {
-    FeetechBusDriver::new(&FEETECH_0)
+    FeetechBusDriver::new(FITTED_SERVOS.get_or_init(|| FEETECH_0))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::VecDeque;
+
+    const SYNC_READ: u8 = 0x82;
+    const REG_PRESENT_VOLTAGE: u8 = 0x3E;
+
+    struct FakeServos {
+        powered: bool,
+        replies: VecDeque<u8>,
+    }
+
+    impl SerialChannel for FakeServos {
+        type Error = ();
+
+        fn write(&mut self, frame: &[u8]) -> Result<(), ()> {
+            if !self.powered || frame[4] != SYNC_READ {
+                return Ok(());
+            }
+            let (register, length) = (frame[5], frame[6]);
+            let value = if register == REG_PRESENT_VOLTAGE {
+                122
+            } else {
+                0
+            };
+            for &id in &frame[7..frame.len() - 1] {
+                let mut body = vec![id, length + 2, 0];
+                body.extend(vec![value; length as usize]);
+                let sum = body.iter().fold(0u8, |sum, byte| sum.wrapping_add(*byte));
+                self.replies.extend([0xFF, 0xFF]);
+                self.replies.extend(body);
+                self.replies.push_back(!sum);
+            }
+            Ok(())
+        }
+
+        fn read(&mut self, buffer: &mut [u8]) -> Result<usize, ()> {
+            for byte in buffer.iter_mut() {
+                *byte = self.replies.pop_front().ok_or(())?;
+            }
+            Ok(buffer.len())
+        }
+
+        fn clear(&mut self) -> Result<(), ()> {
+            self.replies.clear();
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn servos_that_lose_their_supply_read_zero_volts_after_two_voltage_reads() {
+        let mut robot = get_robot();
+        let mut driver = FeetechBusDriver::new(&FEETECH_0);
+        let mut bus = FakeServos {
+            powered: true,
+            replies: VecDeque::new(),
+        };
+        let mut volts_after = |ticks: std::ops::Range<u64>, powered| {
+            bus.powered = powered;
+            for tick in ticks {
+                update_servos(tick, &mut robot, &mut driver, &mut bus);
+            }
+            robot.states().iter().map(|s| s.voltage).collect::<Vec<_>>()
+        };
+
+        assert_eq!(volts_after(0..10, true), [12.2; JOINTS]);
+        assert_eq!(volts_after(10..20, false), [12.2; JOINTS]);
+        assert_eq!(volts_after(20..30, false), [0.0; JOINTS]);
+    }
 }

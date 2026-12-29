@@ -5,7 +5,7 @@
 
 import ROSLIB from 'roslib';
 import { SENSOR_FLOAT32_ARRAY_MESSAGE_TYPE } from './sensorSourcesFromHardwareYaml.ts';
-import { RosBridgeService } from '@panel/Services/ros/ros.service.ts';
+import { RosService } from '@panel/Services/ros/ros.service.ts';
 
 export type SensorSampleCallback = (value: number, timestampMs: number) => void;
 
@@ -30,7 +30,7 @@ export class SensorHandler {
     private unsubscribeFromStatus: (() => void) | null = null;
 
     private constructor() {
-        this.unsubscribeFromStatus = RosBridgeService.getInstance().onStatusChange((status) => {
+        this.unsubscribeFromStatus = RosService.getInstance().onStatusChange((status) => {
             if (status === 'disconnected') {
                 this.teardownAll();
             }
@@ -62,7 +62,7 @@ export class SensorHandler {
         const existing = this.topics.get(topicName);
         if (existing) return existing;
 
-        const ros = RosBridgeService.getInstance().rosConnection;
+        const ros = RosService.getInstance().rosConnection;
         if (!ros) {
             console.warn('[SensorHandler] Cannot subscribe: ROS connection not available');
             return null;

@@ -32,3 +32,7 @@ def place_env_vc_runtime(prefix: Path) -> None:
                 os.link(dll, target)
             except OSError:
                 shutil.copy2(dll, target)
+
+
+if __name__ == "__main__":
+    place_env_vc_runtime(Path(os.environ["CONDA_PREFIX"]))

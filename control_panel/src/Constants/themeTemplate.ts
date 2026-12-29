@@ -59,7 +59,7 @@ export const LUCY_THEME_TEMPLATE_CSS = `/**
   --font-mono: 'IBM Plex Mono', monospace;
 
   /* Layout Spacing */
-  --spacing-screen: 30px;
+  --spacing-screen: 23px;
   --spacing-standard: 20px;
   --spacing-large: 40px;
   --spacing-small: 12px;

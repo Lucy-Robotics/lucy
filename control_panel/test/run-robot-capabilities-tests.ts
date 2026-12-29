@@ -4,8 +4,9 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
-import { hasEffortFeedback } from '../src/Utils/robotCapabilities.ts';
+import { hasEffortFeedback, isMobileBase } from '../src/Utils/robotCapabilities.ts';
 
 const { DOMParser } = new JSDOM().window;
 
@@ -37,7 +38,25 @@ function onlyADirectChildOfRobotCounts() {
     assert.equal(hasEffortFeedback(robotNode('<link name="a"><lucy_capabilities effort_feedback="true"/></link>')), false);
 }
 
+function mobileFollowsTheAttribute() {
+    assert.equal(isMobileBase(robotNode('<lucy_capabilities mobile="true"/>')), true);
+    assert.equal(isMobileBase(robotNode('<lucy_capabilities effort_feedback="true"/>')), false);
+    assert.equal(isMobileBase(null), false);
+}
+
+function onlyTheRobocarIsMobile() {
+    const entry = (pkg: string, file: string) => new DOMParser().parseFromString(
+        readFileSync(new URL(`../../modules/robots/${pkg}/description/urdf/${file}`, import.meta.url), 'utf8'),
+        'text/xml',
+    ).documentElement;
+    assert.equal(isMobileBase(entry('robocar_urdf', 'robot.urdf.xacro')), true);
+    assert.equal(isMobileBase(entry('so_arm101_urdf', 'robot.urdf.xacro')), false);
+    assert.equal(isMobileBase(entry('inmoov_urdf', 'inmoov.urdf.xacro')), false);
+}
+
 const checks = [
+    mobileFollowsTheAttribute,
+    onlyTheRobocarIsMobile,
     robotsWithoutTheTagReportNoEffort,
     aTagWithoutTheAttributeReportsNoEffort,
     effortFeedbackFollowsTheAttribute,

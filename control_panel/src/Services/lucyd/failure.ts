@@ -1,0 +1,22 @@
+/*
+ * Copyright 2026 Lucy Robotics Team
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+import type { LucydClient } from './client.ts';
+
+const SHOWN_LINES = 5;
+/** lucyd adds its own lines to a unit's log, and keeps the log of the earlier runs above the last `starting`. */
+const printedByLastRun = (logs: string[]): string[] => logs
+    .slice(logs.map((line) => line.startsWith('lucyd: starting ')).lastIndexOf(true) + 1)
+    .filter((line) => !line.startsWith('lucyd: '))
+    .slice(-SHOWN_LINES);
+
+/** What the failed unit said last. The units that needed it did not run: their log is the one of an earlier start. */
+export async function printedByFailed(client: LucydClient, units: string[]): Promise<string[]> {
+    const logs = await Promise.all(units.map(async (unit) => {
+        const reply = await client.request({ cmd: 'get', unit });
+        return reply.kind === 'unit' && !reply.unit.reason?.startsWith('dependency ') ? printedByLastRun(reply.unit.logs) : [];
+    }));
+    return logs.find((lines) => lines.length > 0) ?? [];
+}

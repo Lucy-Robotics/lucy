@@ -26,7 +26,7 @@ Both need `avr-gcc` and `avrdude` on the host and find the Mega by its USB seria
 
 ## Run
 
-`lucy.launch.py backend:=hardware` starts one bridge per Mega board that has a `serial_id`:
+The robot's lucyd unit (`pixi run lucyctl -- start <robot_package>.robot@<instance> --arg <robot_package>`) starts one bridge per Mega board that has a `serial_id`:
 
 ```sh
 mcu-bridge <node_name> <serial_id>   # e.g. right 1453230323235110C0D0

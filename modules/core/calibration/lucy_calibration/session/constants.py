@@ -7,7 +7,7 @@ from datetime import timezone
 import math
 import re
 
-from lucy_calibration.store import ConfigStore
+from lucy_config_store.store import ConfigStore
 import yaml
 
 

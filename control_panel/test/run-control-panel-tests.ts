@@ -15,7 +15,7 @@ const actuator = (id: string, joint: string, pin: number) => `
     virtual_pin: ${pin}
     physical_pin: ${pin + 1}
     servo_type: '300'
-    motor: sts3215/12v_345
+    model: sts3215/12v_345
     offset: 3.14159
     direction: 1
     scale: 1
@@ -37,7 +37,7 @@ actuators:${actuator('rotation', 'Rotation', 0)}${actuator('pitch', 'Pitch', 1)}
 
 type FakeCall = { op: string; id?: string; topic?: string; service?: string; msg?: Record<string, unknown> };
 
-const { RosBridgeService } = await import('../src/Services/ros/ros.service.ts');
+const { RosService } = await import('../src/Services/ros/ros.service.ts');
 const { ControlModeHandler } = await import('../src/Services/ros/handlers/ControlMode.handler.ts');
 const calls: FakeCall[] = [];
 const fakeRos = new ROSLIB.Ros({});
@@ -53,12 +53,12 @@ fakeRos.callOnConnection = (call: FakeCall) => {
             result: true,
             values: {
                 success: true, message: '', config_yaml: SO101_YAML, config_name: 'default', robot_package: 'so_arm101_urdf',
-                motors_yaml: 'sts3215/12v_345:\n  min_volts: 6.0\n',
+                actuator_models_yaml: 'sts3215/12v_345:\n  min_volts: 6.0\n',
             },
         }));
     }
 };
-const bridge = RosBridgeService.getInstance();
+const bridge = RosService.getInstance();
 bridge.ros = fakeRos;
 (bridge as unknown as { setConnectionStatus(status: string): void }).setConnectionStatus('connected');
 

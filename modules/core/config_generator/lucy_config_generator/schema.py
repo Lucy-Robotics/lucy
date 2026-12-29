@@ -10,7 +10,9 @@ import math
 import re
 from typing import Any
 
-from .motors import motor_spec
+from .actuators import actuator_spec
+from .fitted_actuators import FITTED_ACTUATORS_KEY
+from .fitted_actuators import validate_fitted_actuators
 from .physical_limits import has_physical_limits
 from .physical_limits import PHYSICAL_LIMIT_KEYS
 from .safe_strings import check_safe_strings
@@ -449,12 +451,12 @@ def _validate_actuator(
         )
         valid = False
 
-    motor = actuator.get("motor")
-    if motor is not None:
+    actuator_model = actuator.get("model")
+    if actuator_model is not None:
         try:
-            motor_spec(str(motor))
+            actuator_spec(str(actuator_model))
         except KeyError:
-            errors.append(f"actuator {aid}: unknown motor {motor!r}")
+            errors.append(f"actuator {aid}: unknown actuator model {actuator_model!r}")
             valid = False
 
     servo_type = str(actuator["servo_type"]).strip('"')
@@ -670,11 +672,28 @@ def _validate_calibration_block(block: Any) -> None:
         raise ValueError("calibration.homing_offsets must map actuator ids to integers")
 
 
+def _validate_panel_components(components: Any) -> None:
+    if not isinstance(components, list):
+        raise ValueError("panel_components must be a list")
+    for i, component in enumerate(components):
+        if not isinstance(component, dict):
+            raise ValueError(f"panel_components[{i}] must be a map")
+        kind = component.get("type")
+        if not isinstance(kind, str) or not kind.strip():
+            raise ValueError(f"panel_components[{i}].type must be a non-empty string")
+        if not isinstance(component.get("params", {}), dict):
+            raise ValueError(f"panel_components[{i}].params must be a map")
+
+
 def validate_hardware_yaml(data: dict[str, Any]) -> None:
     """Raise ValueError if the mapping is structurally invalid."""
     check_safe_strings(data)
     if "calibration" in data:
         _validate_calibration_block(data["calibration"])
+    if "panel_components" in data:
+        _validate_panel_components(data["panel_components"])
+    if FITTED_ACTUATORS_KEY in data:
+        validate_fitted_actuators(data)
     for key in REQUIRED_ROOT:
         if key not in data:
             raise ValueError(f"missing root key: {key}")
@@ -694,8 +713,8 @@ def validate_hardware_yaml(data: dict[str, Any]) -> None:
                 raise ValueError(f"{passive_key}[{i}] must be a non-empty string")
 
     boards: dict[str, Any] = data["boards"]
-    if not isinstance(boards, dict) or not boards:
-        raise ValueError("boards must be a non-empty map")
+    if not isinstance(boards, dict):
+        raise ValueError("boards must be a map")
 
     errors: list[str] = []
     _validate_boards(boards, errors)

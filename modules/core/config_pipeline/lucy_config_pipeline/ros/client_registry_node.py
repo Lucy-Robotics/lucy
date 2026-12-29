@@ -3,13 +3,12 @@ Transport-agnostic client presence and control arbitration.
 
 See lucy_cli/developer.md for the protocol. Clients register by heart-beating
 their id; this node is the single writer of the connected-client count and the
-active controller, so the web panel (rosbridge) and the CLI (DDS) behave alike.
+active controller, so the web panel (lucy_api) and the CLI (DDS) behave alike.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
-import os
 import threading
 import time
 
@@ -37,7 +36,7 @@ from ..core.control_arbitration import decide_control_lock
 
 HEARTBEAT_TOPIC = "/lucy/client_heartbeat"
 GOODBYE_TOPIC = "/lucy/client_goodbye"
-BRIDGE_CLIENT_COUNT_TOPIC = "/client_count"
+API_SOCKET_COUNT_TOPIC = "/lucy/socket_count"
 CLIENT_COUNT_TOPIC = "/lucy/client_count"
 ACTIVE_CLIENT_TOPIC = "/lucy/active_client"
 CONTROL_BLOCKED_TOPIC = "/lucy/control_blocked"
@@ -56,7 +55,7 @@ _LATCHED_QOS = QoSProfile(
     reliability=QoSReliabilityPolicy.RELIABLE,
     durability=QoSDurabilityPolicy.TRANSIENT_LOCAL,
 )
-# Volatile keeps us compatible with rosbridge's default publisher QoS.
+# Volatile keeps us compatible with the web bridge's default publisher QoS.
 _HEARTBEAT_QOS = QoSProfile(
     history=QoSHistoryPolicy.KEEP_LAST,
     depth=10,
@@ -71,7 +70,6 @@ class ClientRegistryNode(Node):
     def __init__(
         self,
         read_active_config: Callable[[], str] | None = None,
-        hardware: bool = True,
     ) -> None:
         super().__init__("lucy_client_registry")
 
@@ -83,13 +81,11 @@ class ClientRegistryNode(Node):
         # While set, nobody can take control: torque must stay off, e.g. with the
         # arm in someone's hands during calibration.
         self._lock_owner: str = ""
-        self._bridge_clients: int | None = None
-        self._servo_powered = True
-        self._arm_answering = True
+        self._socket_count: int | None = None
         self._blocked_reason = ""
         self._read_active_config = read_active_config
         self._min_volts: dict[str, float] = {}
-        self._motor_specs_error = ""
+        self._actuator_specs_error = ""
         self._state_lock = threading.Lock()
         self._reload_min_volts()
 
@@ -108,15 +104,14 @@ class ClientRegistryNode(Node):
             String, GOODBYE_TOPIC, self._on_goodbye, _HEARTBEAT_QOS
         )
         self.create_subscription(
-            Int32, BRIDGE_CLIENT_COUNT_TOPIC, self._on_bridge_client_count, _LATCHED_QOS
+            Int32, API_SOCKET_COUNT_TOPIC, self._on_socket_count, _LATCHED_QOS
         )
-        if hardware:
-            self.create_subscription(
-                DynamicJointState,
-                DYNAMIC_JOINT_STATES_TOPIC,
-                self._on_dynamic_joint_states,
-                10,
-            )
+        self.create_subscription(
+            DynamicJointState,
+            DYNAMIC_JOINT_STATES_TOPIC,
+            self._on_dynamic_joint_states,
+            10,
+        )
         self.create_service(GetInt, GET_CLIENT_COUNT_SERVICE, self._on_get_client_count)
         self.create_service(ClientControl, CONTROL_SERVICE, self._on_control)
         self.create_service(ControlLock, CONTROL_LOCK_SERVICE, self._on_control_lock)
@@ -157,9 +152,9 @@ class ClientRegistryNode(Node):
         self._publish_count()
         self._publish_active()
 
-    def _on_bridge_client_count(self, msg: Int32) -> None:
-        dropped = self._bridge_clients is not None and msg.data < self._bridge_clients
-        self._bridge_clients = msg.data
+    def _on_socket_count(self, msg: Int32) -> None:
+        dropped = self._socket_count is not None and msg.data < self._socket_count
+        self._socket_count = msg.data
         if not dropped:
             return
         dropped_at = time.monotonic()
@@ -195,11 +190,11 @@ class ClientRegistryNode(Node):
         if self._read_active_config is None:
             return
         min_volts, error = load_min_volts(self._read_active_config)
-        if error and error != self._motor_specs_error:
+        if error and error != self._actuator_specs_error:
             self.get_logger().warning(
-                f"Motor specs unavailable, no power check: {error}"
+                f"Actuator specs unavailable, no power check: {error}"
             )
-        self._motor_specs_error = error
+        self._actuator_specs_error = error
         with self._state_lock:
             self._min_volts = min_volts
 
@@ -207,12 +202,9 @@ class ClientRegistryNode(Node):
         answering = arm_answering(msg)
         volts = extract_voltages(msg)
         with self._state_lock:
-            if answering is not None:
-                self._arm_answering = answering
-            if volts:
-                self._servo_powered = supply_present(volts, self._min_volts)
             reason = blocked_reason(
-                arm_answering=self._arm_answering, servo_powered=self._servo_powered
+                arm_answering=answering,
+                servo_powered=supply_present(volts, self._min_volts),
             )
             reason_changed = reason != self._blocked_reason
             self._blocked_reason = reason
@@ -228,7 +220,7 @@ class ClientRegistryNode(Node):
     def _on_tick(self) -> None:
         self._reload_min_volts()
         self._drop_silent_since(time.monotonic() - CLIENT_TTL_S, "expired")
-        # Republish so volatile subscribers (web via rosbridge) converge without a
+        # Republish so volatile subscribers (web via lucy_api) converge without a
         # dedicated query; subscribers dedupe by value.
         self._publish_count()
         self._publish_blocked()
@@ -328,10 +320,7 @@ def main() -> None:  # pragma: no cover
     config_dir = bootstrap.declare_parameter("config_dir", "").value
     bootstrap.destroy_node()
     store = open_store(_resolve_paths(robot_package, config_dir))
-    node = ClientRegistryNode(
-        read_active_config=store.read_active_yaml,
-        hardware=bool(os.environ.get("LUCY_BRIDGE", "").strip()),
-    )
+    node = ClientRegistryNode(read_active_config=store.read_active_yaml)
     try:
         rclpy.spin(node)
     except (KeyboardInterrupt, ExternalShutdownException):

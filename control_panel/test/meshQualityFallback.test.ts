@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { beforeEach, test } from 'node:test';
 import './react-harness.ts';
-import { RosBridgeService } from '../src/Services/ros/ros.service.ts';
+import { RosService } from '../src/Services/ros/ros.service.ts';
 
 const { MeshHandler } = await import('../src/Services/ros/handlers/Mesh.handler.ts');
 
@@ -27,7 +27,7 @@ function fakeServer(reply: (args: Args) => { result: boolean; values: unknown })
         const answer = reply(m.args);
         queueMicrotask(() => ros.emit(m.id, answer));
     };
-    (RosBridgeService.getInstance() as unknown as { ros: FakeRos }).ros = ros;
+    (RosService.getInstance() as unknown as { ros: FakeRos }).ros = ros;
     return sent;
 }
 

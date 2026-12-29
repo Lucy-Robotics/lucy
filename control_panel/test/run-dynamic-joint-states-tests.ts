@@ -7,13 +7,13 @@ import { act, renderHook, wait } from './react-harness.ts';
 import assert from 'node:assert/strict';
 import ROSLIB from 'roslib';
 
-const { RosBridgeService } = await import('../src/Services/ros/ros.service.ts');
+const { RosService } = await import('../src/Services/ros/ros.service.ts');
 const { subscribeToJointTemperatures } = await import('../src/Services/ros/handlers/DynamicJointState.handler.ts');
 const { RobotDescriptionHandler } = await import('../src/Services/ros/handlers/RobotDescription.handler.ts');
 const { interfaceValuesByJoint } = await import('../src/Utils/dynamicJointState.utils.ts');
 const { useThrottledJointReadings } = await import('../src/hooks/useThrottledJointReadings.ts');
 
-const bridge = RosBridgeService.getInstance();
+const bridge = RosService.getInstance();
 bridge.ros = null;
 assert.doesNotThrow(() => subscribeToJointTemperatures(() => {})(), 'the subscription is a no-op without ROS');
 
@@ -31,8 +31,8 @@ assert.equal(temperatures[0].size, 0, 'temperatures wait for a full median windo
 unsubscribe();
 
 const description = RobotDescriptionHandler.getInstance() as unknown as { setUrdf: (urdf: string | null) => void };
-const MOCK_URDF = '<robot><ros2_control><hardware><param name="publish_actuators">false</param></hardware></ros2_control></robot>';
-const HARDWARE_URDF = '<robot><ros2_control><hardware><param name="publish_actuators">true</param></hardware></ros2_control></robot>';
+const MOCK_URDF = '<robot><ros2_control><hardware><plugin>lucy_emulator_control/EmulatorSystem</plugin></hardware></ros2_control></robot>';
+const HARDWARE_URDF = '<robot><ros2_control><hardware><plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin></hardware></ros2_control></robot>';
 const heard: Map<string, number>[] = [];
 const emitTemperature = () => fakeRos.emit('/dynamic_joint_states', {
     joint_names: ['Pitch'],

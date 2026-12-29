@@ -56,9 +56,8 @@ class FakeStore:
         return self._bound
 
 
-def make_gate(*, real=True, backend=None, lock=None, store=None, control_allowed=True):
+def make_gate(*, backend=None, lock=None, store=None, control_allowed=True):
     return ControlGate(
-        real=real,
         backend=backend or FakeBackend(),
         lock=lock or FakeLock(),
         store=store or FakeStore(),
@@ -184,19 +183,9 @@ def test_restore_selection_prefers_the_chosen_adapter_over_the_calibrated_one():
     assert backend.selected == ["LEADER"]
 
 
-def test_update_does_nothing_in_simulation():
-    lock = FakeLock()
-    gate = make_gate(real=False, lock=lock, control_allowed=False)
-
-    gate.update(IDLE)
-
-    assert lock.acquired == 0
-    assert lock.released == 0
-
-
 def test_update_does_nothing_outside_idle():
     lock = FakeLock()
-    gate = make_gate(real=True, lock=lock, control_allowed=False)
+    gate = make_gate(lock=lock, control_allowed=False)
 
     gate.update("joints")
 
@@ -206,7 +195,7 @@ def test_update_does_nothing_outside_idle():
 
 def test_update_releases_the_lock_when_control_is_allowed():
     lock = FakeLock()
-    gate = make_gate(real=True, lock=lock, control_allowed=True)
+    gate = make_gate(lock=lock, control_allowed=True)
 
     gate.update(IDLE)
 
@@ -216,7 +205,7 @@ def test_update_releases_the_lock_when_control_is_allowed():
 
 def test_update_acquires_the_lock_when_control_is_not_allowed():
     lock = FakeLock()
-    gate = make_gate(real=True, lock=lock, control_allowed=False)
+    gate = make_gate(lock=lock, control_allowed=False)
 
     gate.update(IDLE)
 

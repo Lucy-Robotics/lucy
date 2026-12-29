@@ -1,3 +1,4 @@
+import math
 import time
 
 from lucy_config_pipeline.core.control_arbitration import ARM_NOT_ANSWERING
@@ -136,15 +137,15 @@ class TestClientRegistryNode:
     def test_socket_drop_removes_only_the_client_that_stopped_beating(self, node):
         node._on_heartbeat(String(data="cp_closed"))
         node._on_heartbeat(String(data="cp_open"))
-        node._on_bridge_client_count(Int32(data=2))
-        node._on_bridge_client_count(Int32(data=1))
+        node._on_socket_count(Int32(data=2))
+        node._on_socket_count(Int32(data=1))
         self._spin_past_grace(node, ["cp_open"])
         assert "cp_closed" not in node._last_seen
         assert "cp_open" in node._last_seen
 
-    def test_first_bridge_count_is_not_a_drop(self, node):
+    def test_first_socket_count_is_not_a_drop(self, node):
         node._on_heartbeat(String(data="cp_quiet"))
-        node._on_bridge_client_count(Int32(data=0))
+        node._on_socket_count(Int32(data=0))
         self._spin_past_grace(node, [])
         assert "cp_quiet" in node._last_seen
 
@@ -173,17 +174,17 @@ def _control(node, client_id, acquire):
     )
 
 
-MOTORS_ON_J0_J1 = (
+MODELS_ON_J0_J1 = (
     "actuators:\n"
-    "  - {id: a, urdf_joint: j0, motor: sts3215/12v_345}\n"
-    "  - {id: b, urdf_joint: j1, motor: sts3215/12v_345}\n"
+    "  - {id: a, urdf_joint: j0, model: sts3215/12v_345}\n"
+    "  - {id: b, urdf_joint: j1, model: sts3215/12v_345}\n"
     "  - {id: c, urdf_joint: j2}\n"
 )
 
 
 @pytest.fixture
-def powered_node(rclpy_init_shutdown):
-    n = ClientRegistryNode(read_active_config=lambda: MOTORS_ON_J0_J1)
+def powered_node(rclpy_init_shutdown, feetech_installed):
+    n = ClientRegistryNode(read_active_config=lambda: MODELS_ON_J0_J1)
     yield n
     n.destroy_node()
 
@@ -220,12 +221,14 @@ class TestServoPower:
 
         assert node._active_client == ""
 
-    def test_without_motor_specs_any_voltage_counts_as_powered(self, node):
+    def test_without_actuator_specs_any_voltage_counts_as_powered(self, node):
         _supply(node, 4.0, 12.0)
 
         assert _control(node, "cp_1", True).active_client == "cp_1"
 
-    def test_every_servo_at_zero_volts_releases_control_without_motor_specs(self, node):
+    def test_every_servo_at_zero_volts_releases_control_without_actuator_specs(
+        self, node
+    ):
         _supply(node, 12.2, 12.2)
         _control(node, "cp_1", True)
 
@@ -234,13 +237,28 @@ class TestServoPower:
         assert node._active_client == ""
         assert node._blocked_reason == NO_SERVO_POWER
 
-    def test_one_silent_servo_alone_keeps_control_without_motor_specs(self, node):
+    def test_one_silent_servo_alone_keeps_control_without_actuator_specs(self, node):
         _supply(node, 12.2, 12.2)
         _control(node, "cp_1", True)
 
         _supply(node, 12.2, 0.0)
 
         assert node._active_client == "cp_1"
+
+    def test_boards_that_do_not_measure_the_supply_can_be_controlled(
+        self, powered_node
+    ):
+        _supply(powered_node, math.nan, math.nan)
+
+        assert _control(powered_node, "cp_1", True).active_client == "cp_1"
+
+    def test_unmeasured_joints_do_not_hide_a_supply_unplugged(self, node):
+        _supply(node, math.nan, 12.2)
+        _control(node, "cp_1", True)
+
+        _supply(node, math.nan, 0.0)
+
+        assert node._blocked_reason == NO_SERVO_POWER
 
     def test_unreadable_config_still_sees_a_supply_unplugged(self, rclpy_init_shutdown):
         def missing():
@@ -308,11 +326,11 @@ class TestArmAnswering:
 
         assert _control(node, "cp_1", True).active_client == "cp_1"
 
-    def test_states_without_link_lost_leave_control_alone(self, node):
+    def test_states_without_link_lost_count_as_answering(self, node):
         _report(node, [12.0], [1.0])
         _supply(node, 12.0)
 
-        assert node._blocked_reason == ARM_NOT_ANSWERING
+        assert node._blocked_reason == ""
 
     def test_not_answering_wins_over_no_power(self, powered_node):
         _report(powered_node, [0.0, 0.0], [1.0, 1.0])
@@ -335,17 +353,57 @@ class TestArmAnswering:
         assert published == [ARM_NOT_ANSWERING, ""]
 
 
+def _simulated(node):
+    from control_msgs.msg import DynamicJointState
+    from control_msgs.msg import InterfaceValue
+
+    node._on_dynamic_joint_states(
+        DynamicJointState(
+            joint_names=["j0"],
+            interface_values=[
+                InterfaceValue(
+                    interface_names=["position", "velocity"], values=[0.1, 0.0]
+                )
+            ],
+        )
+    )
+
+
+@pytest.mark.parametrize(
+    ("volts", "link_lost", "hardware_reason"),
+    [
+        pytest.param(12.0, 1.0, ARM_NOT_ANSWERING, id="link lost"),
+        pytest.param(0.0, 0.0, NO_SERVO_POWER, id="power off"),
+        pytest.param(0.0, 1.0, ARM_NOT_ANSWERING, id="link lost and power off"),
+    ],
+)
+def test_switching_to_a_simulated_backend_unblocks_control(
+    powered_node, volts, link_lost, hardware_reason
+):
+    published = []
+    powered_node._blocked_pub.publish = lambda msg: published.append(msg.data)
+
+    _report(powered_node, [volts], [link_lost])
+    _simulated(powered_node)
+
+    assert published == [hardware_reason, ""]
+    assert _control(powered_node, "cp_1", True).active_client == "cp_1"
+
+
 def _listens_to_dynamic_joint_states(node):
     return any(s.topic_name == DYNAMIC_JOINT_STATES_TOPIC for s in node.subscriptions)
 
 
-def test_mock_skips_the_dynamic_joint_states_stream(rclpy_init_shutdown):
-    node = ClientRegistryNode(hardware=False)
-    try:
-        assert not _listens_to_dynamic_joint_states(node)
-    finally:
-        node.destroy_node()
-
-
-def test_hardware_reads_the_dynamic_joint_states_stream(node):
+def test_reads_the_dynamic_joint_states_stream_whatever_the_backend(node):
     assert _listens_to_dynamic_joint_states(node)
+
+
+def test_simulated_joint_states_without_link_or_voltage_never_block(node):
+    published = []
+    node._blocked_pub.publish = lambda msg: published.append(msg.data)
+    node._active_client = "panel"
+
+    _simulated(node)
+
+    assert published == []
+    assert node._active_client == "panel"

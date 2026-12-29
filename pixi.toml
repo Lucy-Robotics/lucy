@@ -2,8 +2,8 @@
 name = "lucy"
 description = "Lucy / InMoov ROS 2 Jazzy workspace (RoboStack + Pixi)"
 channels = [
-  "https://prefix.dev/robostack-jazzy",
   "https://prefix.dev/conda-forge",
+  "https://prefix.dev/robostack-jazzy",
 ]
 platforms = [
   "linux-64",
@@ -29,6 +29,8 @@ setuptools = ">=70,<80"
 nodejs = ">=20"
 yarn = "*"
 
+rust = ">=1.89"
+
 pytest = "*"
 pytest-cov = "*"
 pytest-mock = "*"
@@ -41,6 +43,25 @@ ros-jazzy-rclpy = ">=7.1.11,<8"
 build = { depends-on = ["ros-build", "panel-build"] }
 # Written before ros-build so its cache sees the current module selection.
 colcon-defaults = "python installer/module_selection.py colcon-defaults"
+# Cargo for lucy_api and the host firmwares, in the Pixi env.
+rust-setup = "python installer/rust_toolchain.py"
+lucyd-build = { cmd = "cargo build --release --manifest-path apps/lucyd/Cargo.toml", inputs = ["apps/lucyd/Cargo.toml", "apps/lucyd/Cargo.lock", "apps/lucyd/crates"] }
+lucyd = { cmd = "cargo run -q --release --manifest-path apps/lucyd/Cargo.toml --bin lucyd -- run", description = "Run the lucyd module daemon in the foreground (Ctrl-C stops every unit)" }
+lucy-tui = { cmd = "cargo run -q --release --manifest-path apps/lucyd/Cargo.toml --bin lucy-tui --", description = "Terminal interface for lucyd" }
+lucyctl = { cmd = "cargo run -q --release --manifest-path apps/lucyd/Cargo.toml --bin lucyctl --", description = "Command-line client for lucyd" }
+lucyd-check = { cmd = "cargo run -q --release --manifest-path apps/lucyd/Cargo.toml --bin lucyd -- check", description = "Validate the runtime units of every module.toml" }
+lucyd-test = "cargo fmt --all --manifest-path apps/lucyd/Cargo.toml -- --check && cargo clippy --manifest-path apps/lucyd/Cargo.toml --workspace --all-targets -- -D warnings && cargo test --manifest-path apps/lucyd/Cargo.toml --workspace"
+# The pixi.toml and pixi.lock that install the package of prebuilt-package.
+prebuilt-workspace = "python installer/prebuilt/write_workspace.py"
+
+# Conda packages in build/prebuilt/: the default modules in one, then one per module `lucy add` downloads.
+# Its own empty environment: default activates Visual Studio, and the recipe activates it again,
+# which makes PATH too long for Windows.
+[feature.prebuilt.tasks]
+prebuilt-build = { args = ["recipe"], cmd = "pixi exec --spec rattler-build==0.81.0 rattler-build build --experimental --recipe {{ recipe }} --output-dir build/prebuilt -c https://prefix.dev/conda-forge -c https://prefix.dev/robostack-jazzy" }
+prebuilt-recipe = "pixi exec --spec python=3.13 python installer/prebuilt/module_packages.py"
+# The modules `lucy add` downloads are built against the package of Lucy.
+prebuilt-package = { depends-on = [{ task = "prebuilt-build", args = ["installer/prebuilt/recipe.yaml"] }, "prebuilt-recipe", { task = "prebuilt-build", args = ["build/prebuilt-recipe/recipe.yaml"] }] }
 
 [feature.build.target.unix.tasks]
 ros-build = { cmd = "python installer/colcon_prune_stale.py && (colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev || colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev) && bash installer/macos/link_workspace_libs.sh", inputs = ["modules", "build/lucy_colcon_defaults.yaml"], env = { COLCON_DEFAULTS_FILE = "build/lucy_colcon_defaults.yaml" }, depends-on = ["colcon-defaults"] }
@@ -51,6 +72,7 @@ test-only = "bash .github/scripts/ci_colcon_test.sh"
 ros-coverage = "bash .github/scripts/ci_ros_coverage.sh"
 
 [feature.build.target.win-64.tasks]
+lucyd = { cmd = "python launcher/scripts/windows_vc_runtime.py && cargo run -q --release --manifest-path apps/lucyd/Cargo.toml --bin lucyd -- run", description = "Run the lucyd module daemon in the foreground (Ctrl-C stops every unit)" }
 ros-build = { cmd = "python installer/colcon_prune_stale.py && python installer/pixi_colcon_build.py", inputs = ["modules", "build/lucy_colcon_defaults.yaml"], env = { COLCON_DEFAULTS_FILE = "build/lucy_colcon_defaults.yaml" }, depends-on = ["colcon-defaults"] }
 build-release = "colcon build --merge-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev"
 clean = "python installer/clean.py"
@@ -59,6 +81,8 @@ test-only = "python .github/scripts/ci_colcon_test.py --merge-install"
 
 [feature.panel.tasks]
 panel-install = { cmd = "yarn install", cwd = "control_panel" }
+panel-lint = { cmd = "yarn lint", cwd = "control_panel", depends-on = ["panel-install"] }
+panel-coverage = { cmd = "yarn coverage", cwd = "control_panel", depends-on = ["panel-install"] }
 robot-glb = { cmd = "npm ci --prefix tools/mesh_tools --no-audit --no-fund && node tools/mesh_tools/src/cli.ts modules/robots/{{ robot }}", args = ["robot"], description = "Write the GLB meshes of a robot in modules/robots/ (needs its original meshes)" }
 panel-dev = { cmd = "yarn dev", cwd = "control_panel" }
 panel-build = { cmd = "yarn build", cwd = "control_panel", depends-on = ["panel-install"], inputs = [
@@ -82,7 +106,7 @@ playwright = "1.61.*"
 [feature.dev.tasks]
 doctor = "python launcher/scripts/ros_doctor.py"
 setup-udev = "bash modules/backends/hardware/scripts/setup_udev.sh"
-workspace-test = "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest installer/tests -q -p pytester -p python -p terminal && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest launcher/tests -q -p pytester -p python -p terminal && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest .github/scripts/tests -q -p pytester -p python -p terminal && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest modules/backends/hardware/scripts/tests -q -p pytester -p python -p terminal"
+workspace-test = "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=.github/scripts pytest installer/tests -q -p pytester -p python -p terminal -p ci_skip_guard && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=.github/scripts pytest launcher/tests -q -p pytester -p python -p terminal -p ci_skip_guard && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=.github/scripts pytest .github/scripts/tests -q -p pytester -p python -p terminal -p ci_skip_guard && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=.github/scripts pytest modules/backends/hardware/scripts/tests -q -p pytester -p python -p terminal -p ci_skip_guard"
 core-bringup-test = "bash -c 'source launcher/scripts/dds_env.sh 2>/dev/null; python .github/scripts/ci_core_bringup_test.py'"
 panel-e2e-test = "python .github/scripts/ci_panel_e2e_test.py"
 tui-launch-test = "python .github/scripts/ci_tui_launch_test.py"
@@ -90,22 +114,18 @@ shell = "bash launcher/scripts/pixi_dev_shell.sh"
 
 [feature.launcher.target.unix.tasks]
 # lucy_bringup stacks (launcher/scripts/pixi_lucy_launch.sh; NixOS GL via launcher/scripts/nix_gl_env.sh).
-# lucy.launch.py backend:=emulator|gazebo|hardware; extra args pass through, e.g. `pixi run core -- domain_id:=3`.
+# lucy.launch.py backend:=emulator (Gazebo and hardware run under lucyd); extra args pass through, e.g. `pixi run core -- domain_id:=3`.
 core = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh" }
-gazebo = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh backend:=gazebo" }
-gazebo-headless = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh backend:=gazebo headless:=true" }
-# Real robot: host drives USB-serial servos (SO-ARM101) / host relays to microcontroller boards.
-hardware = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh backend:=hardware" }
 
 [feature.launcher.target.win-64.tasks]
 rcl = { cmd = "python -c 'import rclpy; print(rclpy.__file__)'" } # TMP task for testing
 core = { cmd = "python launcher/scripts/pixi_lucy_launch.py" }
-gazebo = { cmd = "python launcher/scripts/pixi_lucy_launch.py backend:=gazebo" }
-gazebo-headless = { cmd = "python launcher/scripts/pixi_lucy_launch.py backend:=gazebo headless:=true" }
 # core starts this automatically; here for running it standalone.
 joint-states = "ros2 run joint_state_publisher joint_state_publisher"
 
 [feature.launcher.tasks]
+# Not a lucy_bringup backend: the task prints the lucyd command and exits non-zero.
+hardware = { cmd = "python -c \"import sys; print('hardware is not a lucy_bringup backend. Start the robot with lucyd: pixi run lucyctl -- start <robot_package>.robot@<instance> --arg <robot_package>', file=sys.stderr); sys.exit(1)\"" }
 # Standalone components (run in separate terminals alongside core / gazebo-*)
 control-panel = { cmd = "yarn dev", cwd = "control_panel" }
 lucy-cli = { cmd = "bash launcher/scripts/pixi_gui_launch.sh ros2 run lucy_cli tui" }
@@ -139,7 +159,6 @@ env = { GZ_SIM_SYSTEM_PLUGIN_PATH = "%CONDA_PREFIX%/Library/bin", RMW_IMPLEMENTA
 ros2-distro-mutex = ">=0.21,<0.22"
 ros-jazzy-ros-core = "*"
 ros-jazzy-robot-state-publisher = "*"
-ros-jazzy-rosbridge-suite = "*"
 ros-jazzy-ros2-control = "*"
 ros-jazzy-joint-trajectory-controller = "*"
 ros-jazzy-joint-state-broadcaster = "*"
@@ -148,8 +167,14 @@ ros-jazzy-simulation-interfaces = "*"
 ros-jazzy-backward-ros = "*"
 # Robot descriptions are xacro; Gazebo used to bring it in.
 ros-jazzy-xacro = "*"
+ros-jazzy-joint-state-publisher = "*"
 pyyaml = "*"
 jinja2 = "*"
+# Multi-robot (plan-multi-robot.md, phase 0.1): per-instance rmw_zenoh router.
+# Installed but NOT the default RMW: lucyd units select it per instance via env
+# RMW_IMPLEMENTATION=rmw_zenoh_cpp. Pinned to the latest robostack-jazzy build (0.2.13,
+# linux-64/linux-aarch64/osx-64/osx-arm64/win-64); ships the rmw_zenohd router binary.
+ros-jazzy-rmw-zenoh-cpp = "==0.2.13"
 
 # RealSense is not a Pixi dependency. Build it locally when needed:
 #   ./installer/build_local_realsense.sh  (or LUCY_BUILD_REALSENSE=1 python3 install.py)
@@ -162,17 +187,20 @@ ros-jazzy-rmw-cyclonedds-cpp = "*"
 lld = "*"
 ros-jazzy-rmw-cyclonedds-cpp = "*"
 
+[feature.core.target.linux.dependencies]
+# bindgen, which r2r (lucy_api) runs, loads libclang.so.
+libclang13 = "*"
+
 [feature.core.target.osx-arm64.activation]
-env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFLAGS", CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER = "$PIXI_PROJECT_ROOT/installer/macos/lld_cc.sh" }
+env = { RMW_IMPLEMENTATION = "${LUCY_RMW:-rmw_cyclonedds_cpp}", LDFLAGS = "-fuse-ld=lld $LDFLAGS", CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER = "$PIXI_PROJECT_ROOT/installer/macos/lld_cc.sh" }
 
 [feature.core.target.osx-64.activation]
-env = { RMW_IMPLEMENTATION = "rmw_cyclonedds_cpp", LDFLAGS = "-fuse-ld=lld $LDFLAGS", CARGO_TARGET_X86_64_APPLE_DARWIN_LINKER = "$PIXI_PROJECT_ROOT/installer/macos/lld_cc.sh" }
+env = { RMW_IMPLEMENTATION = "${LUCY_RMW:-rmw_cyclonedds_cpp}", LDFLAGS = "-fuse-ld=lld $LDFLAGS", CARGO_TARGET_X86_64_APPLE_DARWIN_LINKER = "$PIXI_PROJECT_ROOT/installer/macos/lld_cc.sh" }
 
 [feature.core.target.win-64.dependencies]
 libblas = { version = "*", build = "*openblas" }
-# Stands in for joint_state_broadcaster when no controller publishes /joint_states.
-# joint_state_publisher supplies it from the URDF (viewer only, not driveable).
-ros-jazzy-joint-state-publisher = "*"
+# r2r (lucy_api) generates its bindings with bindgen, which loads libclang.dll.
+libclang = "22.*"
 # 0.17.x imports em.OVERRIDE_OPT and cannot load extensions against empy 4.
 colcon-core = ">=0.19"
 colcon-defaults = ">=0.2.8,<0.3"
@@ -205,8 +233,13 @@ libgl-devel = "*"
 python = ">=3.10"             # for setup/flash scripts
 pyserial = "*"                # serial port detection and communication
 pkg-config = "*"
-# No boost-cpp here (conflicts with RoboStack libboost).
 
+# Multi-robot hardware target: one instance per robot, isolated by its own zenoh
+# router (core.zenohd@%i) and its own SHM segments: LUCY_SHM_DIR is the instance's
+# runtime directory, one file `<node>.shm` per ros2_control node (nothing in /dev/shm).
+# The firmware bridges are units of the robot module (`<robot>.robot@`, which requires
+# this target); start a robot through that one.
+# Plain units only: no lucy_bringup, no lucy_supervisor (both deprecated).
 [feature.hardware.tasks]
 # Zero-touch: installs rustup+elf2uf2 into $CONDA_PREFIX/{cargo,rustup}.
 # firmware_cargo_env.py points cargo/rustc at that layout (multi-platform).
@@ -235,6 +268,17 @@ libudev = "*"
 [feature.cli.dependencies]
 ros-jazzy-ros-gz-interfaces = "*"
 
+# --- navigation (modules/addons/navigation/module.toml) ---
+[feature.navigation.dependencies]
+ros-jazzy-nav2-bringup = "*"
+ros-jazzy-nav2-smac-planner = "*"
+ros-jazzy-nav2-regulated-pure-pursuit-controller = "*"
+ros-jazzy-slam-toolbox = "*"
+
+# --- oak_camera (modules/addons/oak_camera/module.toml) ---
+[feature.oak_camera.target.linux.dependencies]
+ros-jazzy-depthai-ros-driver = ">=2.12.2,<3"
+
 # --- ros_gui (modules/addons/ros_gui/module.toml) ---
 [feature.ros_gui.dependencies]
 ros-jazzy-rviz2 = "*"
@@ -249,23 +293,24 @@ rqt = { cmd = "bash launcher/scripts/pixi_gui_launch.sh rqt" }
 
 [feature.ros_gui.target.unix.tasks]
 rviz = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh rviz:=true" }
-gazebo-rviz = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh backend:=gazebo headless:=true rviz:=true" }
 
 [feature.ros_gui.target.win-64.tasks]
 rviz = { cmd = "python launcher/scripts/pixi_lucy_launch.py rviz:=true" }
-gazebo-rviz = { cmd = "python launcher/scripts/pixi_lucy_launch.py backend:=gazebo headless:=true rviz:=true" }
+
+# --- teleop_gamepad (modules/addons/teleop_gamepad/module.toml) ---
+[feature.teleop_gamepad.dependencies]
+ros-jazzy-ackermann-msgs = "*"
+ros-jazzy-joy = "*"
 
 # --- video_stream (modules/addons/video_stream/module.toml) ---
 [feature.video_stream.dependencies]
 ros-jazzy-cv-bridge = "*"
 py-opencv = "*"
 
-[feature.video_stream.target.linux.dependencies]
-gstreamer = "*"
-
 [environments]
 minimal = { features = ["core", "cli", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 default = { features = ["core", "hardware", "cli", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
-full = { features = ["core", "gazebo", "hardware", "cli", "ros_gui", "video_stream", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
+full = { features = ["core", "gazebo", "hardware", "cli", "navigation", "oak_camera", "ros_gui", "teleop_gamepad", "video_stream", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 minimal-e2e = { features = ["core", "cli", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 # <<< generated
+prebuilt = { features = ["prebuilt"], no-default-feature = true }

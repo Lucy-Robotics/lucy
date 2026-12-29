@@ -14,8 +14,11 @@ from lucy_config_generator.definition import generation_source
 from lucy_config_generator.definition import seeded_text
 from lucy_config_generator.ensure import ensure_generated
 from lucy_config_generator.ensure import STAMP_FILE
+from lucy_config_generator.generated_files import generated_files
 from lucy_config_generator.physical_limits import PHYSICAL_LIMIT_KEYS
 from lucy_config_generator.root_blocks import set_root_block
+from lucy_config_generator.schema import derive_ros2_node_name
+from lucy_config_generator.servo_args import servo_args
 import pytest
 import yaml
 
@@ -68,6 +71,19 @@ def test_the_generation_source_is_kept_in_the_cache(robot):
     source = generation_source(config_dir, root, root.name)
     assert files.source_yaml == generated_dir_for(config_dir) / "source.yaml"
     assert files.source_yaml.read_text(encoding="utf-8") == source
+
+
+def test_the_generated_names_are_known_before_active_yaml_exists(robot):
+    config_dir, root = robot
+    (config_dir / "active.yaml").unlink()
+    definition = root / "config" / "robot_definition.yaml"
+    names = {"ros2_control_xacro": "arm_ros2_control.xacro"}
+    definition.write_text(
+        set_root_block(_definition(), "generated_files", names), encoding="utf-8"
+    )
+    files = ensure_generated(config_dir, root)
+    assert files.ros2_control_file == "arm_ros2_control.xacro"
+    assert generated_files(config_dir) == files
 
 
 def test_a_deleted_source_is_written_again(robot):
@@ -174,3 +190,31 @@ def test_an_up_to_date_active_yaml_is_the_source(robot):
     ensure_generated(config_dir, root)
     assert (first.ros2_control_dir / STAMP_FILE).read_text(encoding="utf-8") != stamp
     assert "update_rate: 50" in first.controllers_yaml.read_text(encoding="utf-8")
+
+
+def test_activating_a_preset_with_other_servos_changes_what_the_bridge_gets(
+    robot, install_actuators
+):
+    values = "stall_current_a: 2, no_load_current_a: 0.2, current_lsb_a: 0.01"
+    install_actuators(
+        "lucy_drivers",
+        f"sts: {{variants: {{12v: {{stall_torque_nm: 3, {values}}}, "
+        f"7v4: {{stall_torque_nm: 2, {values}}}}}}}",
+    )
+    config_dir, root = robot
+    data = yaml.safe_load(_definition())
+    servo = data["actuators"][0]
+    servo["model"] = "sts/12v"
+    definition = yaml.safe_dump(data, sort_keys=False)
+    (root / "config" / "robot_definition.yaml").write_text(definition, encoding="utf-8")
+    at_12v = seeded_text("pkg", definition)
+    at_7v4 = set_root_block(at_12v, "fitted_actuators", {servo["id"]: "sts/7v4"})
+    node = derive_ros2_node_name(servo["board"])
+
+    torques = []
+    for preset in (at_12v, at_7v4, at_12v):
+        (config_dir / "active.yaml").write_text(preset, encoding="utf-8")
+        source = ensure_generated(config_dir, root).source_yaml
+        [arg] = servo_args(source, node)
+        torques.append(arg.split(",")[1])
+    assert torques == ["stall_torque_nm=3", "stall_torque_nm=2", "stall_torque_nm=3"]

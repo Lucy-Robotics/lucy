@@ -13,7 +13,6 @@ class State(str, Enum):
     STARTING_CM = "STARTING_CM"
     STARTING_BRIDGES = "STARTING_BRIDGES"
     SPAWNING = "SPAWNING"
-    WAITING_SIM_CONTROLLERS = "WAITING_SIM_CONTROLLERS"
     READY = "READY"
     AWAITING_CALIBRATION = "AWAITING_CALIBRATION"
     STOPPING = "STOPPING"
@@ -38,7 +37,6 @@ STEP_STATES = frozenset(
         State.STARTING_CM,
         State.STARTING_BRIDGES,
         State.SPAWNING,
-        State.WAITING_SIM_CONTROLLERS,
     }
 )
 ACTIVE_STATES = frozenset({State.PREPARING, State.STOPPING}) | STEP_STATES
@@ -55,7 +53,6 @@ LABELS = {
     State.STARTING_CM: "Starting controller manager",
     State.STARTING_BRIDGES: "Starting bridges",
     State.SPAWNING: "Activating controllers",
-    State.WAITING_SIM_CONTROLLERS: "Waiting for Gazebo controllers",
     State.READY: "Ready",
     State.AWAITING_CALIBRATION: "Awaiting calibration",
     State.STOPPING: "Restarting…",

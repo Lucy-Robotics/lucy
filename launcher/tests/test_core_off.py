@@ -2,11 +2,11 @@ import pytest
 
 import launcher
 from launcher import choices, domain_field, links, sections, tui
-from launcher.state import _has_unapplied_changes
+from launcher.state import _has_unapplied_changes, get_pkg_status
 
 
 class _Curses:
-    A_BOLD, A_DIM, A_NORMAL = 1, 2, 0
+    A_BOLD, A_DIM, A_NORMAL, A_REVERSE = 1, 2, 0, 4
     error = Exception
 
     def color_pair(self, n):
@@ -31,11 +31,11 @@ class _Screen:
 
 
 @pytest.fixture
-def state(isolated_state, monkeypatch):
+def state(two_backends, monkeypatch):
     for module in (tui, domain_field, links, sections):
         monkeypatch.setattr(module, "curses", _Curses())
     monkeypatch.setenv("ROS_DOMAIN_ID", "0")
-    return isolated_state
+    return two_backends
 
 
 @pytest.fixture
@@ -75,11 +75,11 @@ def test_a_kept_modifier_is_active_with_core_on(state):
 
 def test_a_nested_modifier_is_inactive_when_any_ancestor_is_off(state):
     state.toggle("core")
-    state.toggle("gazebo")
-    state.toggle("headless")
+    state.toggle("physics")
+    state.toggle("physics_option")
     state.toggle("core")
-    state.get_by_id("gazebo").selected = False
-    assert not choices.is_active(state, state.get_by_id("headless"))
+    state.get_by_id("physics").selected = False
+    assert not choices.is_active(state, state.get_by_id("physics_option"))
 
 
 def test_apply_does_not_start_a_kept_modifier_while_core_is_off(state, shell):
@@ -129,3 +129,17 @@ def test_a_robot_kept_while_core_is_off_reads_unticked_like_a_backend(state):
 
 def test_an_unticked_stopped_row_shows_no_label(state):
     assert not _label(state, "robot_so_arm101")[0].strip().endswith("]")
+
+
+def test_a_robot_switch_never_shows_the_old_stack_as_running(state, shell, monkeypatch):
+    core = state.get_by_id("core")
+    old, new = state.get_by_id("robot_inmoov"), state.get_by_id("robot_so_arm101")
+    core.selected = core.is_running = core.ready = True
+    old.is_running, new.selected = True, True
+    old.selected = False
+    seen = []
+    monkeypatch.setattr(launcher, "_stop_core_tmux", lambda: seen.append(get_pkg_status(core)))
+    monkeypatch.setattr(launcher, "_finish_teardown", lambda **k: seen.append(get_pkg_status(core)))
+    launcher.apply_changes(state)
+    assert seen == ["stopping", "stopping"]
+    assert get_pkg_status(core) == "loading"

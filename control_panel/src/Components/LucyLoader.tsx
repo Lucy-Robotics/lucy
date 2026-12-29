@@ -7,6 +7,7 @@ import React from 'react';
 import { Button, Typography } from 'antd';
 import { ThunderboltOutlined } from '@ant-design/icons';
 import { useRosConnection } from '../hooks/useRosConnection.hook.ts';
+import { RosService } from '../Services/ros/ros.service';
 import {
     fonts,
 } from '../Constants/theme.ts';
@@ -27,7 +28,6 @@ export interface LucyLoaderProps {
     compact?: boolean;
     /** Show the spinner animation. */
     showSpinner?: boolean;
-    children?: React.ReactNode;
 }
 
 /**
@@ -41,9 +41,8 @@ export const LucyLoader: React.FC<LucyLoaderProps> = ({
     detail,
     compact = false,
     showSpinner = true,
-    children,
 }) => {
-    const { connect, currentUrl, connectionStatus } = useRosConnection();
+    const { connect, connectionStatus } = useRosConnection();
 
     return (
         <div className={`lucy-loader${compact ? ' lucy-loader-compact' : ''}`}>
@@ -77,7 +76,7 @@ export const LucyLoader: React.FC<LucyLoaderProps> = ({
                 {detail ? (
                     <Text
                         style={{
-                            color: 'var(--color-text-secondary)',
+                            color: 'var(--color-text-primary)',
                             fontFamily: fonts.mono,
                             fontSize: 12,
                             marginTop: 8,
@@ -93,7 +92,7 @@ export const LucyLoader: React.FC<LucyLoaderProps> = ({
                     <Button
                         type="primary"
                         icon={<ThunderboltOutlined />}
-                        onClick={() => connect(currentUrl)}
+                        onClick={() => { connect(RosService.getInstance().currentUrl, { persist: false }).catch(() => undefined); }}
                         loading={connectionStatus === 'connecting'}
                         style={{
                             marginTop: 24,
@@ -108,7 +107,6 @@ export const LucyLoader: React.FC<LucyLoaderProps> = ({
                         CONNECT
                     </Button>
                 )}
-                {children}
             </div>
         </div>
     );

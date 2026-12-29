@@ -50,10 +50,11 @@ public class InstallerEndToEndTests
         {
             var install = InstallerDriver.Install(ctx, shell, win, target);
             launcher = LauncherDriver.OpenLauncher(ctx, shell, install);
-            LauncherDriver.StartCoreAndPanel(ctx, launcher, win);
+            LauncherDriver.StartRobotAndPanel(ctx, launcher, win);
 
             var url = launcher.ControlPanelUrl;
-            var drive = Task.Run(() => ControlPanelDriver.MoveTheRobotAsync(ctx, url));
+            var api = launcher.Launcher.PortOf("core.api") ?? throw new InvalidOperationException("lucyd allocated no API port");
+            var drive = Task.Run(() => ControlPanelDriver.MoveTheRobotAsync(ctx, url, api));
             ctx.WaitUntil(() => drive.IsCompleted, TimeSpan.FromMinutes(10), "the control panel checks");
             drive.GetAwaiter().GetResult();
         }

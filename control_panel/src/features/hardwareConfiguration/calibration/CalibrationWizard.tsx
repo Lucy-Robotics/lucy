@@ -4,8 +4,8 @@
  */
 
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Alert, Button, Card, ConfigProvider, Segmented, Steps, Table, theme, Tooltip, Typography } from 'antd';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Alert, Button, Card, ConfigProvider, Segmented, Steps, theme, Tooltip, Typography } from 'antd';
 import { LucyLoader } from '../../../Components/LucyLoader.tsx';
 import { ROUTES } from '../../../Constants/routes.ts';
 import { UI_CARD_SURFACE_STYLE } from '../../../Constants/uiTheme.ts';
@@ -20,6 +20,8 @@ import { CalibrationHealthChecks } from './CalibrationHealthChecks.tsx';
 import { CalibrationRobotPreview } from './CalibrationRobotPreview.tsx';
 import { EnterKeyHint } from './EnterKeyHint.tsx';
 import { JointRangeBar } from './JointRangeBar.tsx';
+import { ReviewTable } from './ReviewTable.tsx';
+import { ServoModelRow } from './ServoModelRow.tsx';
 import type { useCalibrationSession } from './useCalibrationSession.ts';
 import { useKeyboardAccept } from './useKeyboardAccept.ts';
 import { WizardFooter } from './WizardFooter.tsx';
@@ -37,7 +39,7 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
     const { robot, loading: robotLoading, reload } = useRobotModel();
     const navigate = useNavigate();
     const { token } = theme.useToken();
-    const [target, setTarget] = useState<ArmRole>('follower');
+    const [target, setTarget] = useState<ArmRole>(useLocation().state?.calibrate ?? 'follower');
     const role = status.phase === 'idle' ? target : status.role;
     const leader = role === 'leader';
     const leaderMissing = leader && !status.arms.some((arm) => arm.role === 'leader');
@@ -203,6 +205,7 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
                                     busy={busy}
                                     onAssign={send}
                                 />
+                                {!leader && <ServoModelRow status={status} busy={busy} send={send} />}
                                 <Title level={4}>Calibrate this arm</Title>
                                 <Paragraph>
                                     {leader
@@ -342,34 +345,7 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
                 <>
                     <div style={stepBody}>
                         <Title level={4}>Review</Title>
-                        <Table
-                            size="small"
-                            pagination={false}
-                            rowKey="name"
-                            dataSource={status.joints.map((j) => ({
-                                name: j.name,
-                                low: status.accepted[j.name]?.[0],
-                                high: status.accepted[j.name]?.[1],
-                            }))}
-                            columns={[
-                                { title: 'Joint', dataIndex: 'name' },
-                                { title: 'Lowest tick', dataIndex: 'low' },
-                                { title: 'Highest tick', dataIndex: 'high' },
-                                {
-                                    title: '',
-                                    key: 'redo',
-                                    render: (_, row) => (
-                                        <Button
-                                            size="small"
-                                            disabled={busy || blocked}
-                                            onClick={() => void send('begin_joint', row.name)}
-                                        >
-                                            Redo
-                                        </Button>
-                                    ),
-                                },
-                            ]}
-                        />
+                        <ReviewTable status={status} busy={busy} redoDisabled={busy || blocked} send={send} />
                     </div>
                     <WizardFooter
                         left={cancelButton}
@@ -389,7 +365,7 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
                         <Title level={4}>Activate {status.preset}</Title>
                         <Paragraph>
                             Saved. Activating regenerates the robot&apos;s configuration and restarts its control
-                            stack, then opens the control page. Torque stays off until you turn Control Robot on.
+                            stack, then opens the control page. Torque stays off until you take control.
                         </Paragraph>
                         {activation && (
                             <div style={{ marginBottom: 12 }}>

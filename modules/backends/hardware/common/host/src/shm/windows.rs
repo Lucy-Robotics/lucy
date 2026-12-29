@@ -9,6 +9,15 @@ use windows_sys::Win32::System::Memory::{
 
 use super::Shm;
 
+/// A named mapping cannot be replaced while a handle to it is open: there is nothing
+/// to compare, the bridge leaves it when the controller goes silent instead.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Identity;
+
+pub(super) fn current_identity(_name: &str) -> Result<Option<Identity>, String> {
+    Ok(Some(Identity))
+}
+
 pub(super) struct Mapping {
     handle: HANDLE,
     view: MEMORY_MAPPED_VIEW_ADDRESS,
@@ -47,7 +56,11 @@ pub(super) fn try_attach(name: &str) -> Result<Shm, String> {
     let table = unsafe { SharedTable::from_raw(view.Value.cast(), info.RegionSize) }
         .map_err(str::to_string)?;
 
-    Ok(Shm { table, _map: map })
+    Ok(Shm {
+        table,
+        identity: Identity,
+        _map: map,
+    })
 }
 
 #[cfg(test)]

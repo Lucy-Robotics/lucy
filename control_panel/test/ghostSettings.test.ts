@@ -14,7 +14,7 @@ import { createJointMoveStore } from '../src/hooks/useJointMove.ts';
 import { QuickColorsTab } from '../src/Components/ThemeModal/QuickColorsTab.tsx';
 import { themeService, type QuickColors } from '../src/Services/theme.service.ts';
 import { TEXT_PRIMARY } from '../src/Constants/theme.ts';
-import { RosBridgeService } from '../src/Services/ros/ros.service.ts';
+import { RosService } from '../src/Services/ros/ros.service.ts';
 import { useTargetPose } from '../src/hooks/useTargetPose.ts';
 
 function withBrokenStorage(run: () => void) {
@@ -116,7 +116,7 @@ test('the ghost colour is saved in the theme, and a theme without one uses its t
 test('the target pose shared over ROS is shown, cleared on an empty message, and dropped once stale', async () => {
     const fakeRos = new ROSLIB.Ros({});
     fakeRos.callOnConnection = () => {};
-    const bridge = RosBridgeService.getInstance();
+    const bridge = RosService.getInstance();
     bridge.ros = fakeRos;
     const hook = await renderHook(({ connected }) => useTargetPose(connected), { connected: true });
     const send = (name: string[], position: number[]) => act(async () => fakeRos.emit('/lucy/target_pose', { name, position }));

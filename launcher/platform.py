@@ -68,6 +68,7 @@ def read_proc_environ_darwin(pid: int) -> dict[str, str]:
         "PWD",
         "PIXI_PROJECT_NAME",
         "LUCY_TMUX_SESSION",
+        "ROS_DOMAIN_ID",
     )
     env = {}
     for key in keys:

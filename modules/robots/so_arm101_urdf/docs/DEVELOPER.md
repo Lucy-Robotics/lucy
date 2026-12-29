@@ -31,7 +31,7 @@ System schematic (do not duplicate here): [`docs/architecture/overview.md`](../.
 |---------|----------|
 | Robot description (xacro, meshes, joint limits, collisions) | `description/` |
 | ros2_control hardware interfaces (hardware, emulator) | generated in `~/.cache/lucy` |
-| Gazebo physics | `description/gazebo/` (the plugin + bridge are generated in `~/.cache/lucy`) |
+| Gazebo physics | `gazebo/physics.xacro`, `gazebo/gazebo.yaml` (the plugin + bridge are generated in `~/.cache/lucy`) |
 | Robot definition (board, actuators, encoder placeholders) | `config/robot_definition.yaml`; active: `~/.local/share/lucy/robots/so_arm101_urdf/hardware/active.yaml` |
 | Controller parameters | generated in `~/.cache/lucy/robots/so_arm101_urdf/generated/` |
 | RViz layout | `config/so_arm101_rviz.rviz` |
@@ -57,7 +57,7 @@ so_arm101_urdf/
 ├── docs/
 │   ├── DEVELOPER.md              # this file (technical)
 │   └── HARDWARE_SETUP.md         # plug / calibrate / run checklist
-├── launch/                 # control, gazebo, joint_preview, rviz, rviz_standalone
+├── launch/                 # control, joint_preview, rviz, rviz_standalone
 ├── config/
 │   ├── control.launch.yaml
 │   ├── robot_definition.yaml     # seeds active.yaml in ~/.local/share/lucy
@@ -67,12 +67,11 @@ so_arm101_urdf/
 │       └── urdf_limits_stock.yaml  # default URDF limits (joint_limits_file overrides)
 ├── description/
 │   ├── urdf/robot.urdf.xacro
-│   ├── robot_description/
-│   │   ├── urdf/properties.xacro
-│   │   ├── urdf/robot_description.urdf.xacro
-│   │   └── meshes/stl/{full,light}/   # 13 compressed GLBs per level
-│   └── gazebo/so_arm101_gazebo_physics.xacro
-├── worlds/default.sdf
+│   └── robot_description/
+│       ├── urdf/properties.xacro
+│       ├── urdf/robot_description.urdf.xacro
+│       └── meshes/stl/{full,light}/   # 13 compressed GLBs per level
+├── gazebo/                 # physics.xacro, gazebo.yaml: read by the Gazebo backend
 ├── scripts/apply_lerobot_calibration.py
 └── test/                   # test_xacro_smoke.py, apply_lerobot_calibration/
 ```
@@ -120,14 +119,13 @@ Mock loops commands back into SHM; Gazebo physics can lag.
 |--------|---------|
 | `joint_preview.launch.py` | RSP + JSP GUI + RViz (no HW) |
 | `control.launch.py` | `lucy_control_supervisor` (RSP + CM + spawners; hardware or emulator). On the hardware backend, an uncalibrated arm starts RSP + bridge only, so the wizard can run |
-| `gazebo.launch.py` | gz-sim + spawn + controllers |
 | `rviz.launch.py` / `rviz_standalone.launch.py` | RViz only |
 
 ```bash
 ros2 launch so_arm101_urdf joint_preview.launch.py
 ros2 launch so_arm101_urdf control.launch.py use_mock_hardware:=true
-# Hardware backend (backend:=hardware): the package's `bridge: host` starts host-firmware
-LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run hardware
+# Hardware backend (under lucyd, not lucy_bringup): the package's `bridge: host` starts host-firmware
+pixi run lucyctl -- start so_arm101_urdf.robot@so1 --arg so_arm101_urdf
 ```
 
 ---
@@ -138,8 +136,8 @@ LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run hardware
 
 - Includes properties + body
 - `ros2_control_dir:=` empty (default): bare description, no `<ros2_control>` (joint preview, tests)
-- `ros2_control_dir:=<cache>` and not `use_gazebo_sim`: includes `$(arg ros2_control_dir)/$(arg ros2_control_file)`
-- `ros2_control_dir:=<cache>` and `use_gazebo_sim`: includes the physics + `$(arg ros2_control_dir)/gazebo.xacro`
+- `ros2_control_dir:=<cache>`: includes `$(arg ros2_control_dir)/$(arg ros2_control_file)`
+- Gazebo: the backend includes this entry without `ros2_control_dir`, then `gazebo/physics.xacro` and the generated `gazebo.xacro`
 - Joint limits: `joint_limits_file:=` (default: the package's stock limits)
 
 The launch files fill these in from `ensure_generated()`. Standalone expand:
@@ -226,12 +224,12 @@ pixi run generate_config \
 ## 10. Build and test
 
 ```bash
-colcon build --symlink-install --packages-select so_arm101_urdf lucy_ros2_control
+colcon build --symlink-install --packages-select so_arm101_urdf lucy_ros2_control_hardware
 source install/setup.bash
 colcon test --packages-select so_arm101_urdf --event-handlers console_direct+
 ```
 
-No `package.xml` dependency on `lucy_ros2_control` (avoid cycles). Keep both
+No `package.xml` dependency on `lucy_ros2_control_hardware` (avoid cycles). Keep both
 packages built in the same workspace for control launches.
 
 ---

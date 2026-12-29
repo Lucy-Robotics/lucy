@@ -78,7 +78,7 @@ def _input_files(package_root: Path, base_path: Path) -> list[Path]:
     here = Path(__file__).resolve().parent
     files = sorted(base_path.rglob("*.xacro")) + sorted(base_path.rglob("*.urdf"))
     files += sorted((here / "templates").glob("*.j2"))
-    files += [here / name for name in ("generate.py", "schema.py", "motors.yaml")]
+    files += [here / name for name in ("generate.py", "schema.py")]
     files.append(stock_limits_file(package_root))
     return [f for f in files if f.is_file()]
 

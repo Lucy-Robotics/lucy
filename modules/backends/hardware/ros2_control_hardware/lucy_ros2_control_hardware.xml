@@ -1,0 +1,9 @@
+<library path="lucy_ros2_control_hardware">
+  <class name="lucy_ros2_control_hardware/LucySystemHardware"
+         type="lucy_ros2_control_hardware::LucySystemHardware"
+         base_class_type="hardware_interface::SystemInterface">
+    <description>
+    Our LucySystemHardware.
+    </description>
+  </class>
+</library>

@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 import launcher
-from launcher import config, instance, process
+from launcher import config, constants, instance, process
 from launcher.state import LauncherState
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,6 +62,16 @@ def test_second_instance_gets_its_own_markers_and_gazebo_partition():
     assert "lucy_ws_1" in env["LUCY_CLI_READY_FILE"]
 
 
+def test_two_instances_never_share_the_files_the_panel_reads_and_writes():
+    first, second = {}, {}
+    instance.export_instance_env("lucy_ws_1", first)
+    instance.export_instance_env("lucy_ws_2", second)
+    for key in constants.INSTANCE_FILES:
+        assert first[key] != second[key]
+        assert first[key].endswith(".lucy_ws_1")
+        assert key in constants.INSTANCE_ENV_KEYS
+
+
 def test_default_instance_keeps_stock_settings():
     env = {}
     instance.export_instance_env("lucy_ws_0", env)
@@ -96,19 +106,19 @@ def test_orphan_cleanup_leaves_other_instances_alone(monkeypatch):
 
 def test_windows_receive_the_instance(monkeypatch):
     monkeypatch.setenv("LUCY_TMUX_SESSION", "lucy_ws_1")
-    monkeypatch.setenv("PORT_ROSBRIDGE", "9091")
+    monkeypatch.setenv("PORT_API", "9181")
     exports = launcher._gui_env_exports()
     assert "export LUCY_TMUX_SESSION=lucy_ws_1" in exports
-    assert "export PORT_ROSBRIDGE=9091" in exports
+    assert "export PORT_API=9181" in exports
 
 
 def test_dotenv_does_not_override_the_instance_ports(tmp_path, monkeypatch):
-    (tmp_path / ".env").write_text("PORT_ROSBRIDGE=9090\nOTHER_SETTING=1\n")
+    (tmp_path / ".env").write_text("PORT_API=9180\nOTHER_SETTING=1\n")
     monkeypatch.setattr(launcher, "REPO_ROOT", tmp_path)
-    monkeypatch.setenv("PORT_ROSBRIDGE", "9091")
+    monkeypatch.setenv("PORT_API", "9181")
     monkeypatch.delenv("OTHER_SETTING", raising=False)
     config.load_workspace_env()
-    assert os.environ["PORT_ROSBRIDGE"] == "9091"
+    assert os.environ["PORT_API"] == "9181"
     assert os.environ["OTHER_SETTING"] == "1"
     monkeypatch.delenv("OTHER_SETTING")
 
@@ -154,7 +164,7 @@ def test_core_claims_both_domains_until_restarted(monkeypatch):
     assert state.claimed_domains() == {0, 1}
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="bash + pgrep")
+@pytest.mark.skipif(sys.platform == "win32", reason="bash and pgrep are not on Windows")
 def test_instance_pgrep_only_sees_its_instance():
     marker = f"lucy_instance_pgrep_{os.getpid()}"
     env = {**os.environ, "LUCY_TMUX_SESSION": "lucy_ws_7"}
@@ -178,3 +188,13 @@ def test_instance_pgrep_only_sees_its_instance():
     finally:
         child.kill()
         child.wait()
+
+
+def test_lucy_add_finds_the_launcher_of_its_clone_in_any_instance(tmp_path):
+    alive = os.getpid()
+    (tmp_path / "launcher.lucy_ws_0.pid").write_text(f"{alive}\n0\n/other/clone\n")
+    assert not instance.clone_launcher_running(tmp_path, repo="/this/clone")
+    (tmp_path / "launcher.lucy_ws_1.pid").write_text("999999999\n1\n/this/clone\n")  # dead
+    assert not instance.clone_launcher_running(tmp_path, repo="/this/clone")
+    (tmp_path / "launcher.lucy_ws_2.pid").write_text(f"{alive}\n2\n/this/clone\n")
+    assert instance.clone_launcher_running(tmp_path, repo="/this/clone")

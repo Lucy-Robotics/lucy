@@ -14,27 +14,10 @@ function isOverlay(obj: THREE.Object3D): boolean {
     return obj.parent !== null && isURDFLink(obj.parent) && !isURDFJoint(obj) && !isURDFVisual(obj);
 }
 
-export function useGhostRobot(robot: URDFRobot | null, color: string, opacity: number): URDFRobot | null {
-    const material = useMemo(() => new THREE.MeshStandardMaterial({
-        transparent: true,
-        depthWrite: false,
-        emissiveIntensity: 0.6,
-        side: THREE.DoubleSide,
-    }), []);
-
-    useEffect(() => () => material.dispose(), [material]);
-
-    useEffect(() => {
-        material.color.set(color);
-        material.emissive.set(color);
-    }, [material, color]);
-
-    useEffect(() => {
-        material.opacity = opacity;
-    }, [material, opacity]);
-
-    return useMemo(() => {
-        if (!robot) return null;
+export function useGhostRobot(robot: URDFRobot | null, color: string): URDFRobot | null {
+    const { ghost, materials } = useMemo(() => {
+        const materials: THREE.MeshStandardMaterial[] = [];
+        if (!robot) return { ghost: null, materials };
         const ghost = robot.clone();
         const overlays: THREE.Object3D[] = [];
         ghost.traverse(obj => {
@@ -44,12 +27,30 @@ export function useGhostRobot(robot: URDFRobot | null, color: string, opacity: n
         ghost.traverse(obj => {
             const mesh = obj as THREE.Mesh;
             if (!mesh.isMesh) return;
+            const material = new THREE.MeshStandardMaterial({
+                transparent: true,
+                depthWrite: false,
+                emissiveIntensity: 0.6,
+                side: THREE.DoubleSide,
+            });
+            materials.push(material);
             mesh.material = material;
             mesh.castShadow = false;
             mesh.receiveShadow = false;
             mesh.renderOrder = 10;
             mesh.raycast = noRaycast;
         });
-        return ghost;
-    }, [robot, material]);
+        return { ghost, materials };
+    }, [robot]);
+
+    useEffect(() => () => materials.forEach(material => material.dispose()), [materials]);
+
+    useEffect(() => {
+        materials.forEach(material => {
+            material.color.set(color);
+            material.emissive.set(color);
+        });
+    }, [materials, color]);
+
+    return ghost;
 }

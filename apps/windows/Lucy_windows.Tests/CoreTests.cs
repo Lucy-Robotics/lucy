@@ -1,5 +1,3 @@
-using System.Net;
-using System.Net.Sockets;
 using Lucy.Core;
 using Lucy.Launcher;
 
@@ -12,10 +10,10 @@ public class DotEnvTests
     {
         var path = Path.Combine(Directory.CreateTempSubdirectory("lucyenv").FullName, ".env");
         Assert.False(DotEnv.GetDevMode(path));
-        File.WriteAllText(path, "PORT_ROSBRIDGE=9090\n# comment\n");
+        File.WriteAllText(path, "PORT_API=9180\n# comment\n");
         DotEnv.SetDevMode(path, true);
         Assert.True(DotEnv.GetDevMode(path));
-        Assert.Equal("9090", DotEnv.Read(path)["PORT_ROSBRIDGE"]);
+        Assert.Equal("9180", DotEnv.Read(path)["PORT_API"]);
         DotEnv.SetDevMode(path, false);
         Assert.False(DotEnv.GetDevMode(path));
         Assert.Single(File.ReadAllLines(path), l => l.StartsWith("DEV="));
@@ -42,101 +40,26 @@ public class CommandLineTests
     [InlineData(@"C:\dir with space\", "\"C:\\dir with space\\\\\"")]
     [InlineData("", "\"\"")]
     public void QuotesLikeCommandLineToArgv(string input, string expected) => Assert.Equal(expected, CommandLine.Quote(input));
-
-    [Fact]
-    public void TokenizesShellStyle()
-    {
-        Assert.Equal(new[] { "pgrep", "-f", "bin/[r]os2 launch" }, CommandLine.Tokenize("pgrep -f 'bin/[r]os2 launch'"));
-        Assert.Equal(new[] { "echo", "a \"b\"" }, CommandLine.Tokenize("echo \"a \\\"b\\\"\""));
-    }
-
-    [Fact]
-    public void ExpandsPosixDefaults()
-    {
-        var env = new Dictionary<string, string> { ["A"] = "1" };
-        Assert.Equal("1 9090 ${B}", ShellEnv.Expand("${A} ${PORT:-9090} ${B}", env));
-    }
 }
 
-public class PortResolverTests
+public class PanelAddressTests
 {
     [Fact]
     public void SkipsBusyPortsAndReadsPanelEnv()
     {
-        var dir = Directory.CreateTempSubdirectory("lucyports").FullName;
-        var ws = new Workspace(dir);
+        var ws = new Workspace(Directory.CreateTempSubdirectory("lucyports").FullName);
         Directory.CreateDirectory(ws.ControlPanelDir);
         File.WriteAllText(Path.Combine(ws.ControlPanelDir, ".env"), "VITE_PORT=5000\nVITE_HTTPS=true\n");
-        var r = PortResolver.Resolve(ws, new Dictionary<string, string>(), p => p is 5000 or 5001);
-        Assert.Equal(5002, r.HostPort);
-        Assert.Equal(5000, r.ContainerPort);
-        Assert.Equal("https", r.Scheme);
+        var panel = PanelAddress.Configured(ws);
+        Assert.Equal("https://localhost:5000", panel.Url);
+        Assert.Equal("https://localhost:5002", panel.OnFreePort(port => port is 5000 or 5001).Url);
     }
 
     [Fact]
     public void DefaultsTo4004Http()
     {
         var ws = new Workspace(Directory.CreateTempSubdirectory("lucyports").FullName);
-        var r = PortResolver.Resolve(ws, new Dictionary<string, string>(), _ => false);
-        Assert.Equal(4004, r.HostPort);
-        Assert.Equal("http", r.Scheme);
-        Assert.Equal("4004", r.Env["LUCY_LCP_PUBLISHED_HOST_PORT"]);
-    }
-}
-
-public class ReadinessTests
-{
-    private static ProbeContext Ctx(params string[] cmdlines) => new(
-        new Dictionary<string, string>(), @"C:\Lucy",
-        () => cmdlines.Select((c, i) => new ProcessSnapshot(i + 1, Path.GetFileNameWithoutExtension(c.Split(' ')[0].Trim('"')), c, "")).ToList());
-
-    [Fact]
-    public void PgrepMatchesWindowsCommandLines()
-    {
-        var ctx = Ctx(@"""C:\Lucy\.pixi\envs\default\Scripts\ros2.exe"" launch lucy_bringup lucy.launch.py robot_package:=inmoov_urdf",
-                      @"C:\Lucy\.pixi\envs\default\python.exe C:\Lucy\.pixi\envs\default\Library\lib\rosbridge_server\rosbridge_websocket --ros-args");
-        Assert.True(ReadinessProbe.Evaluate("pgrep -f 'bin/[r]os2 launch lucy_bringup' >/dev/null 2>&1", ctx));
-        Assert.True(ReadinessProbe.Evaluate("pgrep -f '[r]osbridge_websocket' >/dev/null 2>&1", ctx));
-        Assert.False(ReadinessProbe.Evaluate("pgrep -f '[c]onfig_pipeline_node' >/dev/null 2>&1", ctx));
-    }
-
-    [Fact]
-    public void PgrepExactMatchesImageName()
-    {
-        var ctx = Ctx(@"C:\Lucy\.pixi\envs\default\Library\bin\rviz2.exe -d foo.rviz");
-        Assert.True(ReadinessProbe.Evaluate("pgrep -x rviz2 >/dev/null 2>&1", ctx));
-        Assert.False(ReadinessProbe.Evaluate("pgrep -x rqt", ctx));
-    }
-
-    [Fact]
-    public void PosixOnlyChecksPass()
-    {
-        var ctx = Ctx();
-        Assert.True(ReadinessProbe.Evaluate("bash scripts/controllers_active.sh 1", ctx));
-        Assert.True(ReadinessProbe.Evaluate("test -f /tmp/lucy_cli.ready", ctx));
-    }
-
-    [Fact]
-    public void AndChainsRequireEveryPart()
-    {
-        var ctx = Ctx("foo.exe lucy_embedded_firmware_sim");
-        Assert.True(ReadinessProbe.Evaluate("test -f /tmp/.lucy_real_hardware_ready && pgrep -f '[l]ucy_embedded_firmware_sim' >/dev/null 2>&1", ctx));
-        Assert.False(ReadinessProbe.Evaluate("test -f /tmp/x && pgrep -f '[n]ope'", ctx));
-    }
-
-    [Fact]
-    public void PortCheckConnects()
-    {
-        var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        try
-        {
-            var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-            var ctx = new ProbeContext(new Dictionary<string, string> { ["P"] = port.ToString() }, @"C:\Lucy", () => new());
-            Assert.True(ReadinessProbe.Evaluate("bash scripts/port_open.sh ${P:-1}", ctx));
-        }
-        finally { listener.Stop(); }
-        Assert.False(ReadinessProbe.IsPortOpen(1, 200));
+        Assert.Equal("http://localhost:4004", PanelAddress.Configured(ws).Url);
     }
 }
 
@@ -147,8 +70,8 @@ public class StackGuardTests
     {
         var root = @"C:\Lucy";
         ProcessSnapshot P(string cmd, string exe = "") => new(42, "python", cmd, exe);
-        Assert.True(StackGuard.IsLucyOrphan(P(@"C:\Lucy\.pixi\envs\default\python.exe C:\Lucy\.pixi\envs\default\Library\lib\rosbridge_server\rosbridge_websocket"), root, 1));
-        Assert.False(StackGuard.IsLucyOrphan(P(@"C:\Other\python.exe rosbridge_websocket"), root, 1));
+        Assert.True(StackGuard.IsLucyOrphan(P(@"C:\Lucy\install\lib\lucy_api\lucy-api.exe"), root, 1));
+        Assert.False(StackGuard.IsLucyOrphan(P(@"C:\Other\install\lib\lucy_api\lucy-api.exe"), root, 1));
         Assert.True(StackGuard.IsLucyOrphan(P(@"node C:\Lucy\control_panel\node_modules\vite\bin\vite.js"), root, 1));
         Assert.False(StackGuard.IsLucyOrphan(P(@"node C:\Lucy\docs\vite.js"), root, 1));
         Assert.False(StackGuard.IsLucyOrphan(P(@"C:\Lucy\.pixi\envs\default\python.exe -m launcher"), root, 1));
@@ -172,5 +95,51 @@ public class UninstallTests
         Assert.True(Integration.IsSafeToDelete(dir + "\\"));
         Assert.False(Integration.IsSafeToDelete(@"C:\"));
         Assert.False(Integration.IsSafeToDelete(Path.Combine(dir, "missing")));
+    }
+
+    [Fact]
+    public void AWorkspaceInTheFolderOfTheAppIsKept()
+    {
+        var lines = Integration.CleanupScript(42, Array.Empty<string>());
+        Assert.Contains($"rmdir \"{AppPaths.DataDir}\"", lines); // Only when empty.
+        Assert.DoesNotContain($"rmdir /s /q \"{AppPaths.DataDir}\"", lines);
+    }
+
+    [Fact]
+    public void TheOldExeGoesWithoutTheWorkspaceBesideIt()
+    {
+        var dir = Directory.CreateTempSubdirectory("lucylegacy").FullName;
+        var exe = Path.Combine(dir, "Lucy.exe");
+        var mine = Path.Combine(dir, "pixi.toml");
+        File.WriteAllText(exe, "");
+        File.WriteAllText(mine, "");
+        Integration.DeleteExe(exe);
+        Assert.False(File.Exists(exe));
+        Assert.True(File.Exists(mine));
+
+        File.Delete(mine);
+        File.WriteAllText(exe, "");
+        Integration.DeleteExe(exe);
+        Assert.False(Directory.Exists(dir));
+    }
+
+    [Fact]
+    public void ThePlanOfTheScriptIsRead()
+    {
+        var plan = UninstallPlan.Parse("{\"work\": [\"mine.txt\"], \"data\": \"C:\\\\Users\\\\me\\\\.local\\\\share\\\\lucy\"}\r\n");
+        Assert.Equal(new[] { "mine.txt" }, plan.Work);
+        Assert.Equal(@"C:\Users\me\.local\share\lucy", plan.Data);
+        Assert.Null(UninstallPlan.Parse("{\"work\": [], \"data\": null}").Data);
+    }
+
+    [Fact]
+    public async Task AWorkspaceThatItsScriptCannotCheckIsKept()
+    {
+        var dir = Directory.CreateTempSubdirectory("lucyuninst").FullName;
+        Assert.Empty((await UninstallScript.PlanAsync(new Workspace(dir))).Work); // older than the script
+        Directory.CreateDirectory(Path.Combine(dir, "installer"));
+        File.WriteAllText(Path.Combine(dir, "installer", "uninstall.py"), "raise SystemExit('git failed')");
+        if ((await Tooling.FindPythonAsync()).Found)
+            Assert.NotEmpty((await UninstallScript.PlanAsync(new Workspace(dir))).Work);
     }
 }

@@ -4,6 +4,7 @@
  */
 
 import type { JointControlState } from '../../Constants/robotTypes.ts';
+import { RobotStream } from '../api/robotStream.ts';
 import { ControlModeHandler } from './handlers/ControlMode.handler.ts';
 import { JointStateHandler } from './handlers/JointState.handler.ts';
 
@@ -14,7 +15,7 @@ const SEED_GIVE_UP_MS = 3000;
 
 export function takeControlFromCurrentPose(encoderPose: () => JointControlState[]): () => void {
   const control = ControlModeHandler.getInstance();
-  if (control.currentControllerId !== '') {
+  if (control.currentControllerId !== '' || RobotStream.getInstance().isOpen) {
     control.takeControl();
     return () => { };
   }

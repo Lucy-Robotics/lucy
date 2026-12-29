@@ -52,8 +52,8 @@ def status(name: str) -> str | None:
 
 
 def robot_label(robot: str) -> str:
-    packages = json.loads((ROOT / "launcher" / "config" / "launcher_config.json").read_text())["packages"]
-    return next(p["name"] for p in packages if p.get("command") == f"robot_package:={robot}")
+    modules = json.loads((ROOT / "installer" / "modules.json").read_text())["modules"]
+    return next(m["name"] for m in modules if m["id"] == robot)
 
 
 def wait_for(what: str, ok, timeout_s: float) -> None:
@@ -77,9 +77,7 @@ def select_robot(robot: str) -> bool:
             if re.search(rf"\[x\] {label}(?: \[|$)", lines[row]):
                 return False
             tmux("send-keys", "-t", f"{SESSION}:Lucy", "Space")
-            time.sleep(0.5)
-            tmux("send-keys", "-t", f"{SESSION}:Lucy", "Enter")
-            log(f"TUI: selected {robot_label(robot)} and applied")
+            log(f"TUI: selected {robot_label(robot)}, applied at once")
             return True
         tmux("send-keys", "-t", f"{SESSION}:Lucy", "Down" if row > cursor else "Up")
         time.sleep(0.3)

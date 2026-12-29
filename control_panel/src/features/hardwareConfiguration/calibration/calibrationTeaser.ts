@@ -9,11 +9,11 @@ export type CalibrationTeaser =
 
 /** What the Calibrate tab teases instead of the wizard, or null when the wizard is usable. */
 export function calibrationTeaser(
-    robotPackage: string,
+    robotName: string,
     supported: boolean,
     mockHardware: boolean,
 ): CalibrationTeaser | null {
-    const robot = robotPackage.replace(/_urdf$/, '') || 'robot';
+    const robot = robotName || 'robot';
     if (!supported) {
         return { kind: 'coming-soon', message: `Calibration is coming soon for your ${robot} !` };
     }

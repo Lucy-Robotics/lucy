@@ -12,12 +12,11 @@ sudo picotool load -fx install/lucy_rp2040/share/lucy_rp2040/firmware/rp2040.uf2
 
 ## Run
 
-1. Run core on the hardware backend. The robot package names its bridge with `bridge:` in
-   `config/control.launch.yaml`: `linux` drives USB-serial servos from the host (SO-ARM101),
-   `mcu_bridge` relays to the microcontroller boards. Fork the package to drive it another way.
-   lucy_control_supervisor starts the host firmware (`lucy_host` or `lucy_mcu_bridge` package) with the stack.
-LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run hardware
-# or: ros2 launch lucy_bringup lucy.launch.py robot_package:=so_arm101_urdf backend:=hardware
+1. Start the robot with lucyd (calibration and the `require_calibrated` gate are lucyd units). The robot
+   package names its bridge with `bridge:` in `config/control.launch.yaml`: `host` drives USB-serial servos
+   from the host (SO-ARM101), `mcu_bridge` relays to the microcontroller boards. The bridges are units of
+   the robot module. `inmoov_urdf` declares its own `inmoov_urdf.robot@<instance>`. `inmoov_i2_urdf` declares no units yet: use `hardware.robot@<instance> --arg inmoov_i2_urdf`.
+pixi run lucyctl -- start so_arm101_urdf.robot@so1 --arg so_arm101_urdf
 
 2. Run control panel
 pixi run panel-dev

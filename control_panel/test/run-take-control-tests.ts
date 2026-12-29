@@ -16,7 +16,7 @@ import ROSLIB from 'roslib';
 type FakeCall = { op: string; topic?: string; msg?: Record<string, unknown> };
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const { RosBridgeService } = await import('../src/Services/ros/ros.service.ts');
+const { RosService } = await import('../src/Services/ros/ros.service.ts');
 const { JointStateHandler, COMMAND_DURATION_MS } = await import('../src/Services/ros/handlers/JointState.handler.ts');
 const { ControlModeHandler } = await import('../src/Services/ros/handlers/ControlMode.handler.ts');
 const { takeControlFromCurrentPose } = await import('../src/Services/ros/takeControlFromCurrentPose.ts');
@@ -24,7 +24,7 @@ const { takeControlFromCurrentPose } = await import('../src/Services/ros/takeCon
 const calls: FakeCall[] = [];
 const fakeRos = new ROSLIB.Ros({});
 fakeRos.callOnConnection = (call: FakeCall) => calls.push(call);
-RosBridgeService.getInstance().ros = fakeRos;
+RosService.getInstance().ros = fakeRos;
 const published = (topic: string) => calls.filter((c) => c.op === 'publish' && c.topic === topic);
 
 const handler = JointStateHandler.getInstance();
@@ -75,6 +75,14 @@ const seededBeforeRefusal = seeds.length;
 await wait(120);
 assert.equal(seeds.length, seededBeforeRefusal, 'a refused request ends the seeding');
 
+
+const { RobotStream } = await import('../src/Services/api/robotStream.ts');
+takeControlCalls = 0;
+Object.defineProperty(RobotStream.getInstance(), 'isOpen', { get: () => true });
+const seededBefore = seeds.length;
+takeControlFromCurrentPose(() => [pitch])();
+assert.equal(takeControlCalls, 1, 'an open stream is asked for control right away');
+assert.equal(seeds.length, seededBefore, 'lucy_api holds the arm itself, the panel sends no seed');
 
 console.log('take control tests passed');
 process.exit(0);

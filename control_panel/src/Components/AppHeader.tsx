@@ -7,31 +7,32 @@ import React, { useEffect, useState, useRef } from 'react';
 import { Button, Tooltip, Typography, Grid } from 'antd';
 import { SettingOutlined, ReadOutlined, ExportOutlined, UserOutlined } from '@ant-design/icons';
 import { useRosConnection } from '../hooks/useRosConnection.hook';
+import { useHeld } from '../hooks/useSwitchHold';
+import { useIsSwitchHeld } from '../contexts/SwitchHoldContext';
+import { useRobotInstancesContext } from '../contexts/RobotInstancesContext';
+import { RosService } from '../Services/ros/ros.service';
 import { ConnectedClientsHandler } from '../Services/ros/handlers/ConnectedClients.handler';
 import {
     fonts,
 } from '../Constants/theme';
 import { SettingsModal, isAutoConnectEnabled } from './SettingsModal';
+import { StopLucyButton } from './StopLucyButton.tsx';
 
 const { Text } = Typography;
 const { useBreakpoint } = Grid;
 
 export const AppHeader: React.FC = () => {
-    const { connectionStatus, isConnected, connect, currentUrl } = useRosConnection();
+    const { connectionStatus, isConnected, connect } = useRosConnection();
+    const { isAsking: isAskingLucyd } = useRobotInstancesContext();
     const [countState, setCountState] = useState<number>(0);
     const [isSettingsModalVisible, setIsSettingsModalVisible] = useState(false);
     const connectionStatusRef = useRef(connectionStatus);
-    const currentUrlRef = useRef(currentUrl);
     const screens = useBreakpoint();
     const isMobile = !screens.lg;
 
     useEffect(() => {
         connectionStatusRef.current = connectionStatus;
     }, [connectionStatus]);
-
-    useEffect(() => {
-        currentUrlRef.current = currentUrl;
-    }, [currentUrl]);
 
     useEffect(() => {
         const handler = new ConnectedClientsHandler((count: number) => {
@@ -43,11 +44,16 @@ export const AppHeader: React.FC = () => {
     }, []);
 
     useEffect(() => {
+        // lucyd names the robot's own bridge: dialling the default one first would drop it a moment later.
+        if (isAskingLucyd) return;
         let timer: ReturnType<typeof setInterval> | null = null;
 
         const checkAutoConnect = () => {
             if (isAutoConnectEnabled() && connectionStatusRef.current === 'disconnected') {
-                connect(currentUrlRef.current).catch(() => { });
+                // Live target, not a render snapshot: during an instance switch the render
+                // still holds the previous URL and would supersede the probe in flight.
+                // A retry never persists, so an instance URL cannot become the default.
+                connect(RosService.getInstance().currentUrl, { persist: false }).catch(() => { });
             }
         };
 
@@ -66,9 +72,12 @@ export const AppHeader: React.FC = () => {
             if (timer) clearInterval(timer);
             window.removeEventListener('autoConnectChanged', handleAutoConnectChange);
         };
-    }, [connect]);
+    }, [connect, isAskingLucyd]);
 
-    const bridgeColor = countState > 1 ? 'var(--color-status-warning)' : 'var(--color-highlight)';
+    const shown = useHeld({ isConnected, count: countState }, useIsSwitchHeld());
+    // Always drawn, a dash as wide as a digit: the buttons beside it must not move once the count is known.
+    const isCountKnown = shown.isConnected && shown.count > 0;
+    const bridgeColor = !isCountKnown ? 'var(--color-text-muted)' : shown.count > 1 ? 'var(--color-status-warning)' : 'var(--color-highlight)';
 
     const statusStyle: React.CSSProperties = {
         display: 'inline-flex',
@@ -82,7 +91,7 @@ export const AppHeader: React.FC = () => {
     const statusFrame = (color: string) =>
         ({ ...statusStyle, '--frame': `color-mix(in srgb, ${color} 45%, transparent)`, '--status-color': color }) as React.CSSProperties;
 
-    const statusIndicators = isConnected && (
+    const statusIndicators = (
         <Tooltip title="Number of connected clients to the ROS Bridge.">
             <div style={statusFrame(bridgeColor)} className="header-status-box">
                 <Text
@@ -94,7 +103,7 @@ export const AppHeader: React.FC = () => {
                         lineHeight: 1,
                     }}
                 >
-                    <UserOutlined style={{ marginRight: 4 }} />{countState}
+                    <UserOutlined style={{ marginRight: 4 }} />{isCountKnown ? shown.count : '–'}
                 </Text>
             </div>
         </Tooltip>
@@ -125,6 +134,7 @@ export const AppHeader: React.FC = () => {
                 visible={isSettingsModalVisible}
                 onClose={() => setIsSettingsModalVisible(false)}
             />
+            <StopLucyButton isConnected={isConnected} />
         </>
     );
 

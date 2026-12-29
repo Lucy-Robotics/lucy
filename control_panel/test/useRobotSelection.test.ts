@@ -1,22 +1,22 @@
 import { act, renderHook } from './react-harness.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fakeRosBridge } from './fakeRosBridge.ts';
+import { fakeRosConnection } from './fakeRosConnection.ts';
 import { useRobotSelection } from '../src/hooks/useRobotSelection.ts';
 import type { StackStatus } from '../src/Utils/stackStatus.ts';
 
 const ROBOTS_TOPIC = '/lucy/robots';
 const SELECT_TOPIC = '/lucy/select_robot';
-const TWO_ROBOTS = { active: 'inmoov_urdf', available: ['inmoov_urdf', 'marty_urdf'] };
+const TWO_ROBOTS = { active: 'inmoov_urdf', available: ['inmoov_urdf', 'marty_urdf'], supported: ['inmoov_urdf'], names: { marty_urdf: 'Marty' } };
 
 const readyOn = (robot: string): StackStatus => (
-    { robot, status: 'running', ready: true, index: 8, total: 8, label: 'Running' }
+    { robot, status: 'running', ready: true, label: 'Running' }
 );
 
 interface Props { isConnected: boolean; status: StackStatus | null }
 
 async function renderSelection(props: Props = { isConnected: true, status: null }) {
-    const ros = fakeRosBridge();
+    const ros = fakeRosConnection();
     const hook = await renderHook(({ isConnected, status }: Props) => useRobotSelection(isConnected, status), props);
     const select = (robot: string) => act(async () => hook.result.current.selectRobot(robot));
     return { ros, hook, select };
@@ -33,6 +33,13 @@ test('the installed robots come from the robots topic', async () => {
     const { ros, hook } = await renderSelection();
     await ros.receive(ROBOTS_TOPIC, TWO_ROBOTS);
     assert.deepEqual(hook.result.current.robots, TWO_ROBOTS);
+    await hook.unmount();
+});
+
+test('a robot list without supported robots lists none', async () => {
+    const { ros, hook } = await renderSelection();
+    await ros.receive(ROBOTS_TOPIC, { active: 'inmoov_urdf', available: ['inmoov_urdf'] });
+    assert.deepEqual(hook.result.current.robots?.supported, []);
     await hook.unmount();
 });
 
@@ -62,6 +69,19 @@ test('only the new robot being ready ends the switch', async () => {
 
     await hook.rerender({ isConnected: true, status: readyOn('marty_urdf') });
     assert.equal(hook.result.current.switchingTo, null);
+    await hook.unmount();
+});
+
+test('only the new backend being ready ends a backend switch', async () => {
+    const { ros, hook } = await renderSelection();
+    await act(async () => hook.result.current.selectBackend('gazebo'));
+    assert.deepEqual(ros.published('/lucy/select_backend'), ['gazebo']);
+
+    await hook.rerender({ isConnected: true, status: { ...readyOn('inmoov_urdf'), backend: 'emulator', backends: [] } });
+    assert.equal(hook.result.current.switchingBackend, 'gazebo');
+
+    await hook.rerender({ isConnected: true, status: { ...readyOn('inmoov_urdf'), backend: 'gazebo', backends: [] } });
+    assert.equal(hook.result.current.switchingBackend, null);
     await hook.unmount();
 });
 

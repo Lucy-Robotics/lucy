@@ -45,7 +45,6 @@ class StackRunner(ChildProcesses, BridgeLauncher, ControllerSpawner):
             str(cfg.urdf_path),
             f"base_path:={cfg.base_path}",
             f"controller_config:={cfg.controllers_yaml}",
-            f"use_gazebo_sim:={'true' if cfg.use_gazebo_sim else 'false'}",
             f"use_mock_hardware:={'true' if cfg.use_mock_hardware else 'false'}",
             f"ros2_control_file:={cfg.ros2_control_file}",
             *cfg.generated_xacro_args,
@@ -70,7 +69,6 @@ class StackRunner(ChildProcesses, BridgeLauncher, ControllerSpawner):
             "robot_state_publisher": {
                 "ros__parameters": {
                     "robot_description": urdf_xml,
-                    "use_sim_time": bool(cfg.use_gazebo_sim),
                 }
             }
         }

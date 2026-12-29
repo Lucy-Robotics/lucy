@@ -4,13 +4,16 @@
  */
 
 import { useContext, useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Grid, Tabs } from 'antd';
 import { getScreenPadding } from '../../Constants/theme.ts';
 import { HeaderHeightContext } from '../../contexts/HeaderHeightContext.ts';
 import './configurationTabs.css';
 import { HardwareConfigHandler } from '../../Services/ros/handlers/HardwareConfig.handler.ts';
-import { RosBridgeService } from '../../Services/ros/ros.service.ts';
+import { RosService } from '../../Services/ros/ros.service.ts';
 import { useActiveHardwareRos } from '../../contexts/ActiveHardwareRosContext.tsx';
+import { useRobotInstancesContext } from '../../contexts/RobotInstancesContext.tsx';
+import { moduleNames, robotLabel } from '../../Utils/robotPackages.ts';
 import { calibrationTeaser } from './calibration/calibrationTeaser.ts';
 import { CalibrationTeaserPage } from './calibration/CalibrationTeaserPage.tsx';
 import { CalibrationWizard } from './calibration/CalibrationWizard.tsx';
@@ -29,7 +32,7 @@ function useRobotPackage(): string {
                 .then((config) => setRobotPackage(config.robot_package))
                 .catch(() => setRobotPackage(''));
         };
-        const service = RosBridgeService.getInstance();
+        const service = RosService.getInstance();
         load(service.isConnected);
         return service.onStatusChange((status) => load(status === 'connected'));
     }, []);
@@ -41,14 +44,21 @@ const ConfigurationTabs = () => {
     const robotPackage = useRobotPackage();
     const session = useCalibrationSession(robotPackage);
     const [tab, setTab] = useState('calibrate');
+    const [askedToCalibrate, setAskedToCalibrate] = useState(Boolean(useLocation().state?.calibrate));
     const headerHeight = useContext(HeaderHeightContext);
     const screenPadding = getScreenPadding(Grid.useBreakpoint());
-    const { servoControlAvailable } = useActiveHardwareRos();
+    const { simulated } = useActiveHardwareRos();
+    const { modules } = useRobotInstancesContext();
 
-    if (session.supported === null) return <ConfigurationPage />;
+    if (session.supported === null) {
+        const teaser = askedToCalibrate && simulated && calibrationTeaser(robotLabel(robotPackage, moduleNames(modules)), true, true);
+        return teaser
+            ? <CalibrationTeaserPage teaser={teaser} onManualConfiguration={() => setAskedToCalibrate(false)} />
+            : <ConfigurationPage />;
+    }
 
-    const withoutRealHardware = !servoControlAvailable || isSimulatedArm(session.status);
-    const teaser = calibrationTeaser(robotPackage, session.supported, withoutRealHardware);
+    const withoutRealHardware = simulated || isSimulatedArm(session.status);
+    const teaser = calibrationTeaser(robotLabel(robotPackage, moduleNames(modules)), session.supported, withoutRealHardware);
     const wizard = <CalibrationWizard session={session} />;
 
     return (

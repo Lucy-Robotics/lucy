@@ -5,9 +5,10 @@
 
 import React, { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Dropdown, Tooltip } from 'antd';
+import { Dropdown, Popover, Tooltip } from 'antd';
 import type { MenuProps } from 'antd';
 import { EllipsisOutlined } from '@ant-design/icons';
+import { canHover } from '../../Utils/canHover.ts';
 import { splitRailOverflow } from './railOverflow.ts';
 
 export const COMMAND_RAIL_WIDTH = 74;
@@ -16,7 +17,7 @@ export interface RailItem {
     key: string;
     icon: ReactNode;
     label: string;
-    caption: string;
+    caption?: string;
     detail?: string;
     onClick?: () => void;
     active?: boolean;
@@ -33,9 +34,12 @@ export interface RailGroup {
     pinEnd?: boolean;
 }
 
-const canHover = typeof window !== 'undefined' && window.matchMedia?.('(hover: hover)').matches !== false;
-
-const HORIZONTAL_SLOT_PX = 56;
+/** What the horizontal rail takes in index.css: a button with its gap, a divider, both ends. */
+const HORIZONTAL_SLOT_PX = 54;
+const HORIZONTAL_DIVIDER_PX = 5;
+const HORIZONTAL_ENDS_PX = 8;
+/** Four 60 px buttons and their gaps: the popover opens leftwards from MORE and must fit on a phone. */
+const MORE_WIDTH_PX = 252;
 
 function useViewportWidth(): number {
     const [width, setWidth] = useState(() => window.innerWidth);
@@ -45,31 +49,6 @@ function useViewportWidth(): number {
         return () => window.removeEventListener('resize', onResize);
     }, []);
     return width;
-}
-
-function overflowItem(hidden: RailItem[]): RailItem {
-    const menuItems: MenuProps['items'] = hidden.map((item) => ({
-        key: item.key,
-        icon: item.icon,
-        label: item.active ? `${item.label} (on)` : item.label,
-        disabled: item.disabled,
-        children: item.menu?.items,
-    }));
-    return {
-        key: 'rail-more',
-        icon: <EllipsisOutlined />,
-        label: 'More',
-        caption: 'MORE',
-        menu: {
-            items: menuItems,
-            onClick: (info) => {
-                const owner = hidden.find((item) => info.keyPath.includes(item.key));
-                if (!owner) return;
-                if (owner.menu) owner.menu.onClick?.(info);
-                else owner.onClick?.();
-            },
-        },
-    };
 }
 
 interface CommandRailProps {
@@ -83,31 +62,30 @@ export const CommandRail = React.forwardRef<HTMLDivElement, CommandRailProps>(
     ({ groups, orientation, className = '', style }, ref) => {
         const placement = orientation === 'vertical' ? 'right' : 'top';
         const viewportWidth = useViewportWidth();
-        const capacity = Math.floor(viewportWidth / HORIZONTAL_SLOT_PX) - (groups.length - 1);
+        const capacity = Math.floor((viewportWidth - HORIZONTAL_ENDS_PX - groups.length * HORIZONTAL_DIVIDER_PX) / HORIZONTAL_SLOT_PX);
         const { shown, hidden } = orientation === 'horizontal'
             ? splitRailOverflow<RailItem, RailGroup>(groups, capacity)
             : { shown: groups, hidden: [] };
-        const shownGroups = hidden.length > 0
-            ? [...shown, { key: 'rail-more', label: 'More', items: [overflowItem(hidden)] }]
-            : shown;
+        const [moreOpen, setMoreOpen] = useState(false);
+
+        const renderButton = (item: RailItem) => (
+            <button
+                type="button"
+                className={`rail-btn${item.danger ? ' rail-btn-danger' : ''}`}
+                aria-label={item.label}
+                aria-pressed={item.active}
+                aria-haspopup={item.menu ? 'menu' : undefined}
+                disabled={item.disabled}
+                onClick={item.menu ? undefined : item.onClick}
+            >
+                <span className="rail-icon" aria-hidden>{item.icon}</span>
+                {item.caption && <span className="rail-caption">{item.caption}</span>}
+                {item.detail && <span className="rail-detail">{item.detail}</span>}
+            </button>
+        );
 
         const renderItem = (item: RailItem) => {
-            const button = (
-                <button
-                    type="button"
-                    className={`rail-btn${item.danger ? ' rail-btn-danger' : ''}`}
-                    aria-label={item.label}
-                    aria-pressed={item.active}
-                    aria-haspopup={item.menu ? 'menu' : undefined}
-                    disabled={item.disabled}
-                    onClick={item.menu ? undefined : item.onClick}
-                >
-                    <span className="rail-icon">{item.icon}</span>
-                    <span className="rail-caption">{item.caption}</span>
-                    {item.detail && <span className="rail-detail">{item.detail}</span>}
-                </button>
-            );
-
+            const button = renderButton(item);
             return (
                 <Tooltip
                     key={item.key}
@@ -125,6 +103,17 @@ export const CommandRail = React.forwardRef<HTMLDivElement, CommandRailProps>(
             );
         };
 
+        const renderGroup = (group: RailGroup) => (
+            <React.Fragment key={group.key}>
+                {group !== shown[0] && (
+                    <span className={`rail-divider${group.pinEnd ? ' rail-divider-end' : ''}`} aria-hidden />
+                )}
+                <div className={`rail-group${group.pinEnd ? ' rail-group-end' : ''}`} role="group" aria-label={group.label}>
+                    {group.items.map(renderItem)}
+                </div>
+            </React.Fragment>
+        );
+
         return (
             <div
                 ref={ref}
@@ -135,16 +124,33 @@ export const CommandRail = React.forwardRef<HTMLDivElement, CommandRailProps>(
                 className={`command-rail ${className}`.trim()}
                 style={style}
             >
-                {shownGroups.map((group, index) => (
-                    <React.Fragment key={group.key}>
-                        {index > 0 && (
-                            <span className={`rail-divider${group.pinEnd ? ' rail-divider-end' : ''}`} aria-hidden />
-                        )}
-                        <div className="rail-group" role="group" aria-label={group.label}>
-                            {group.items.map(renderItem)}
-                        </div>
-                    </React.Fragment>
-                ))}
+                {shown.filter((group) => !group.pinEnd).map(renderGroup)}
+                {hidden.length > 0 && (
+                    <>
+                        <span className="rail-divider" aria-hidden />
+                        <Popover
+                            trigger="click"
+                            placement="topRight"
+                            align={{ overflow: { shiftX: true } }}
+                            open={moreOpen}
+                            onOpenChange={setMoreOpen}
+                            content={(
+                                <div role="group" aria-label="More" style={{ display: 'flex', flexWrap: 'wrap', gap: 4, maxWidth: MORE_WIDTH_PX }}>
+                                    {hidden.map((item) => renderItem({
+                                        ...item,
+                                        caption: item.caption ?? item.label,
+                                        onClick: () => { setMoreOpen(false); item.onClick?.(); },
+                                    }))}
+                                </div>
+                            )}
+                        >
+                            <span className="rail-slot">
+                                {renderButton({ key: 'rail-more', icon: <EllipsisOutlined />, label: 'More', caption: 'MORE', active: moreOpen })}
+                            </span>
+                        </Popover>
+                    </>
+                )}
+                {shown.filter((group) => group.pinEnd).map(renderGroup)}
             </div>
         );
     },

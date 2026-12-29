@@ -4,8 +4,8 @@
 
 from __future__ import annotations
 
+from lucy_config_generator.controller_names import torque_enable_controllers
 from lucy_control_supervisor.controllers_spawn import torque_command_values
-from lucy_control_supervisor.controllers_spawn import torque_enable_controllers
 from lucy_control_supervisor.stack_config import _StackConfig
 from std_msgs.msg import Float64MultiArray
 from std_msgs.msg import String
@@ -20,8 +20,6 @@ class TorqueGate:
 
     def _bind_torque_controllers(self, cfg: _StackConfig) -> None:
         """Create a commands publisher for each torque_enable forward controller."""
-        if cfg.use_gazebo_sim:
-            return
         for name, count in torque_enable_controllers(cfg.controllers_yaml):
             with self._torque_lock:
                 pub, _old = self._torque_pubs.get(name, (None, None))

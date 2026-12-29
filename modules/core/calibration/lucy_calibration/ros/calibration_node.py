@@ -11,9 +11,9 @@ from dataclasses import asdict
 import json
 import threading
 
+from lucy_config_store.store_paths import open_robot_store
 from lucy_msgs.srv import CalibrationCommand
 from lucy_msgs.srv import GetHardwareIdentity
-from rcl_interfaces.msg import ParameterDescriptor
 import rclpy
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
 from rclpy.callback_groups import ReentrantCallbackGroup
@@ -38,8 +38,6 @@ from ..session import IDLE
 from ..session import load_profile
 from ..session import Session
 from ..session import SessionError
-from ..sim_backend import SimBackend
-from ..store_paths import open_robot_store
 
 COMMAND_SERVICE = "/lucy/calibration/command"
 STATUS_TOPIC = "/lucy/calibration/status"
@@ -62,14 +60,10 @@ class CalibrationNode(Node):
         super().__init__("lucy_calibration")
         self.declare_parameter("robot_package", "so_arm101_urdf")
         self.declare_parameter("config_dir", "")
-        # Fail-safe default: the simulated arm must be asked for, never fallen into.
-        self.declare_parameter("real", True, ParameterDescriptor(dynamic_typing=True))
         robot_package = (
             self.get_parameter("robot_package").get_parameter_value().string_value
         )
         config_dir = self.get_parameter("config_dir").get_parameter_value().string_value
-        real = self.get_parameter("real").value
-        self._real = str(real).strip().lower() not in ("false", "0", "no")
 
         self._store = open_robot_store(
             robot_package, resolve_robot_root(robot_package), config_dir
@@ -78,7 +72,7 @@ class CalibrationNode(Node):
         self._mutex = threading.Lock()
         self._polls = 0
         self._session: Session | None = None
-        self._backend: FirmwareBackend | SimBackend | None = None
+        self._backend: FirmwareBackend | None = None
         self._last_identity = Identity("unreachable")
 
         reentrant = ReentrantCallbackGroup()
@@ -100,12 +94,7 @@ class CalibrationNode(Node):
             self.get_logger().info(f"{robot_package} has no calibration profile")
             return
 
-        ids = [j["id"] for j in self._profile["joints"]]
-        self._backend = (
-            FirmwareBackend(str(self._profile["host_node"]))
-            if self._real
-            else SimBackend(ids)
-        )
+        self._backend = FirmwareBackend(str(self._profile["host_node"]))
         self._lock = RegistryLock(self, reentrant)
         self._session = Session(
             backend=self._backend,
@@ -114,7 +103,6 @@ class CalibrationNode(Node):
             lock=self._lock,
         )
         self._gate = ControlGate(
-            real=self._real,
             backend=self._backend,
             lock=self._lock,
             store=self._store,
@@ -127,9 +115,7 @@ class CalibrationNode(Node):
             callback_group=request_group,
         )
         self.create_timer(ACTIVE_PERIOD_S, self._on_timer, callback_group=poll_group)
-        self.get_logger().info(
-            f"Calibration ready ({'real hardware' if self._real else 'simulated arm'})"
-        )
+        self.get_logger().info("Calibration ready")
 
     def destroy_node(self) -> bool:
         if self._session is not None:
@@ -177,7 +163,6 @@ class CalibrationNode(Node):
     def _identity(self) -> Identity:
         self._last_identity = resolve_identity(
             profile=self._profile,
-            real=self._real,
             backend=self._backend,
             store=self._store,
         )

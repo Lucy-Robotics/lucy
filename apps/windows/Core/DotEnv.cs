@@ -22,7 +22,7 @@ public static class DotEnv
         return result;
     }
 
-    /// <summary>Lucy.py get_dev_mode: the first DEV= line decides.</summary>
+    /// <summary>launcher/config.py get_dev_mode: the first DEV= line decides.</summary>
     public static bool GetDevMode(string path)
     {
         if (!File.Exists(path)) return false;
@@ -36,7 +36,7 @@ public static class DotEnv
         return false;
     }
 
-    /// <summary>Lucy.py set_dev_mode: rewrite every DEV= line, append one if missing.</summary>
+    /// <summary>Rewrite every DEV= line, append one if missing.</summary>
     public static void SetDevMode(string path, bool enabled) => SetValue(path, "DEV", enabled ? "true" : "false");
 
     public static void SetValue(string path, string key, string value)

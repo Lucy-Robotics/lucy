@@ -7,10 +7,10 @@
  * Loads the robot model via urdf-loader (full FK, DAE/STL/OBJ loading, visual origins
  * and joint transforms).
  *
- * Both the model and its meshes come over ROS, so the viewer needs no
+ * Both the model and its meshes come from the Universal API, so the viewer needs no
  * filesystem access:
- *  - the URDF XML from the latched `/robot_description` topic (RobotDescriptionHandler);
- *  - each `<mesh>` from the `mesh/get` service (MeshHandler), parsed in a custom
+ *  - the URDF XML from RobotDescriptionHandler;
+ *  - each `<mesh>` from the mesh source (`Services/meshes`), parsed in a custom
  *    `loadMeshCb` rather than fetched as a URL.
  *
  * Module-level cache: once loaded in a browser session, subsequent mounts
@@ -27,8 +27,9 @@ import { MeshHandler } from '../Services/ros/handlers/Mesh.handler';
 import type { MeshPayload } from '../Services/ros/handlers/Mesh.handler';
 import { runWithConcurrency } from '../Utils/concurrency.utils';
 import { formatCaughtError } from '../Utils/error.utils';
-import { base64ToUint8Array, decodeStlPayload } from '../Utils/mesh.utils';
+import { decodeStlPayload, payloadBytes } from '../Utils/mesh.utils';
 import { parseMeshGlb } from '../Services/meshes/parseMeshGlb';
+import { openMeshSource } from '../Services/meshes/meshSource';
 import { useMeshQuality } from './useMeshQuality';
 import { lastFrameCostMs } from '../Utils/frameCost';
 import { baseFirstOrder, urdfMeshDepths } from '../Utils/urdfMeshDepths';
@@ -93,10 +94,16 @@ export interface UseRobotModelReturn {
     /** Mesh-load progress in [0, 1]; 0 until the first mesh is queued. */
     progress: number;
     error: string | null;
+    /** The robot publishes its description now: a model kept from before may be another robot's. */
+    isDescribed: boolean;
     reload: () => void;
 }
 
-export function useRobotModel(): UseRobotModelReturn {
+/**
+ * `isExpected` is false while no robot is there to describe itself, so its silence is no error.
+ * While `isHeld`, the next model loads out of sight and `robot` stays the one on screen.
+ */
+export function useRobotModel(isExpected = true, isHeld = false): UseRobotModelReturn {
     const [robot, setRobot] = useState<URDFRobot | null>(
         globalCache.ready ? globalCache.robot : null,
     );
@@ -104,15 +111,26 @@ export function useRobotModel(): UseRobotModelReturn {
     const [loadingStatus, setLoadingStatus] = useState('');
     const [progress, setProgress] = useState(0);
     const [error, setError] = useState<string | null>(null);
+    const [isDescribed, setIsDescribed] = useState(() => RobotDescriptionHandler.getInstance().urdf !== null);
 
     // The URDF string most recently parsed — guards against re-parsing the same
-    // model when the latched topic re-delivers it (e.g. after a reconnect).
+    // model when it is delivered again (e.g. after a reconnect).
     const quality = useMeshQuality();
     const loadedUrdfRef = useRef<string | null>(globalCache.ready ? globalCache.modelKey : null);
     // Bumped by reload() to force a fresh subscription + parse.
     const [reloadToken, setReloadToken] = useState(0);
     const runRef = useRef(0);
+    const streamsRef = useRef<AbortController | null>(null);
     const robotRef = useRef<URDFRobot | null>(robot);
+    const isParsingRef = useRef(false);
+
+    const shownRef = useRef<URDFRobot | null>(robot);
+    const shownRobot = isHeld ? shownRef.current : robot;
+    useEffect(() => {
+        const previous = shownRef.current;
+        shownRef.current = shownRobot;
+        if (previous && previous !== shownRobot && previous !== robotRef.current) disposeRobot(previous);
+    }, [shownRobot]);
 
     const showRobot = useCallback((next: URDFRobot | null) => {
         const previous = robotRef.current;
@@ -120,13 +138,17 @@ export function useRobotModel(): UseRobotModelReturn {
         setRobot(next);
         if (previous && previous !== next) {
             if (globalCache.ready && globalCache.robot === previous) globalCache = { ready: false };
-            disposeRobot(previous);
+            // The one on screen is freed once it left it.
+            if (previous !== shownRef.current) disposeRobot(previous);
         }
     }, []);
 
     const parseAndLoad = useCallback(async (urdf: string, modelKey: string) => {
         const run = ++runRef.current;
         const stale = () => runRef.current !== run;
+        streamsRef.current?.abort();
+        const streams = new AbortController();
+        streamsRef.current = streams;
         if (!isWebGLAvailable()) {
             setError('WebGL is not supported in this browser.');
             setLoading(false);
@@ -134,6 +156,7 @@ export function useRobotModel(): UseRobotModelReturn {
         }
 
         try {
+            isParsingRef.current = true;
             setLoading(true);
             setProgress(0);
             setError(null);
@@ -146,7 +169,6 @@ export function useRobotModel(): UseRobotModelReturn {
             const colladaLoader = new ColladaLoader();
             const stlLoader = new STLLoader();
             const mtlLoader = new MTLLoader();
-            const meshCache = new Map<string, Promise<MeshPayload>>(); // dedupe shared meshes
             const tasks: Array<() => Promise<void>> = [];
             let total = 0;
             let completed = 0;
@@ -165,6 +187,8 @@ export function useRobotModel(): UseRobotModelReturn {
 
             const depthOf = urdfMeshDepths(urdf);
             const taskPaths: string[] = [];
+            const baseFirst = [...depthOf].sort(([, a], [, b]) => a - b).map(([path]) => path);
+            const meshOf = openMeshSource(baseFirst, quality, streams.signal);
             const loader = new URDFLoader();
             loader.loadMeshCb = (path, _manager, done) => {
                 taskPaths.push(path);
@@ -172,15 +196,10 @@ export function useRobotModel(): UseRobotModelReturn {
                     if (stale()) return;
                     try {
                         const lower = path.toLowerCase();
-                        let cached = meshCache.get(path);
-                        if (!cached) {
-                            cached = MeshHandler.getMesh(path, quality);
-                            meshCache.set(path, cached);
-                        }
-                        const payload = await cached;
-                        if (payload.encoding === 'glb_base64') {
+                        const payload = await meshOf(path);
+                        if (payload.encoding === 'glb_base64' || payload.encoding === 'glb') {
                             servesGlb = true;
-                            done(await parseMeshGlb(base64ToUint8Array(payload.data).slice().buffer));
+                            done(await parseMeshGlb(payloadBytes(payload).slice().buffer));
                         } else if (lower.endsWith('.dae')) {
                             done(colladaLoader.parse(utf8Text(payload, path), '').scene);
                         } else if (lower.endsWith('.stl')) {
@@ -276,14 +295,17 @@ export function useRobotModel(): UseRobotModelReturn {
                 `[useRobotModel] Done — ${linkCount} links, ${jointCount} joints ` +
                 `(${actuated} actuated), ${total - failed}/${total} meshes`,
             );
+            isParsingRef.current = false;
             setLoadingStatus('Done');
             setProgress(1);
             setLoading(false);
 
         } catch (err) {
             if (stale()) return;
+            isParsingRef.current = false;
             // Clear the in-flight guard so a retry (or topic re-delivery) re-parses.
             loadedUrdfRef.current = null;
+            showRobot(null);
             setError(err instanceof Error ? err.message : 'Failed to load robot model');
             setLoading(false);
         }
@@ -294,8 +316,8 @@ export function useRobotModel(): UseRobotModelReturn {
 
         // If nothing arrives in time, the robot description topic is probably
         // not being published — surface an actionable hint instead of spinning.
-        const timeout = window.setTimeout(() => {
-            if (cancelled || globalCache.ready) return;
+        const timeout = !isExpected ? undefined : window.setTimeout(() => {
+            if (cancelled) return;
             setError(
                 'No URDF received on /robot_description.\n' +
                 'Connect to the ROS bridge and make sure robot_state_publisher is running\n' +
@@ -306,18 +328,25 @@ export function useRobotModel(): UseRobotModelReturn {
 
         const unsubscribe = RobotDescriptionHandler.getInstance().subscribe((urdf) => {
             if (cancelled) return;
+            setIsDescribed(urdf !== null);
             if (!urdf) {
+                setError(null);
                 // Disconnected / not published yet. Keep any cached model on
                 // screen; otherwise show the waiting state.
                 if (!globalCache.ready) {
+                    loadedUrdfRef.current = null;
                     setLoading(true);
                     setLoadingStatus('Waiting for robot description from ROS…');
                 }
                 return;
             }
             window.clearTimeout(timeout);
+            setError(null);
             const modelKey = `${quality}\n${urdf}`;
-            if (modelKey === loadedUrdfRef.current) return; // already parsed this model
+            if (modelKey === loadedUrdfRef.current) { // already parsed this model
+                if (!isParsingRef.current) setLoading(false);
+                return;
+            }
             void parseAndLoad(urdf, modelKey);
         });
 
@@ -326,14 +355,15 @@ export function useRobotModel(): UseRobotModelReturn {
             window.clearTimeout(timeout);
             unsubscribe();
         };
-    }, [parseAndLoad, reloadToken, quality]);
+    }, [parseAndLoad, reloadToken, quality, isExpected]);
 
     const reload = useCallback(() => {
-        // Re-running the hook alone would not touch the rosbridge subscription.
+        // Re-running the hook alone would not touch the bridge subscription.
         RobotDescriptionHandler.getInstance().resubscribe();
         globalCache = { ready: false };
         loadedUrdfRef.current = null;
         runRef.current++;
+        streamsRef.current?.abort();
         showRobot(null);
         setLoading(true);
         setProgress(0);
@@ -342,5 +372,5 @@ export function useRobotModel(): UseRobotModelReturn {
         setReloadToken(t => t + 1);
     }, [showRobot]);
 
-    return { robot, loading, loadingStatus, progress, error, reload };
+    return { robot: shownRobot, loading, loadingStatus, progress, error, isDescribed, reload };
 }

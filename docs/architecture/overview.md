@@ -35,7 +35,7 @@ flowchart TB
     Gazebo["Gazebo_RViz"]
   end
 
-  LCP -->|"WebSocket rosbridge\nROS topics actions"| ROS
+  LCP -->|"WebSocket /api/ros\nROS topics actions"| ROS
   Pixi -.->|"serve / launch"| LCP
   Pixi --> ROS
   Pixi --> FW
@@ -55,10 +55,11 @@ flowchart TB
 
 | Node | Meaning |
 |------|---------|
-| `control_panel` | External UI: React app in the browser (rosbridge client) |
+| `control_panel` | External UI: React app in the browser (lucy_api client) |
 | `installer`, `launcher` | Pixi env, `install.py`, Control Center / launch |
 | `core` | Bringup, ros2_control, config pipeline and generator, calibration, supervisor, msgs |
 | `modules/backends/hardware` | Firmwares and host bridges of the hardware backend |
+| `modules/backends/gazebo` | Gazebo units, worlds and plugins, shared by the robot packages |
 | `robots` | `*_urdf` packages (`inmoov_urdf`, `inmoov_i2_urdf`, `so_arm101_urdf`) |
 | `MCU` | Microcontrollers |
 | `Actuators` | PWM and/or UART bus motors (and related I2C/ADC devices when configured) |
@@ -68,12 +69,12 @@ flowchart TB
 
 | From | To | Path |
 |------|-----|------|
-| `control_panel` (browser) | `core` | rosbridge WebSocket: trajectories, config services/actions, camera subscribe |
+| `control_panel` (browser) | `core` | lucy_api WebSocket: trajectories, config services/actions, camera subscribe |
 | Robot packages (`modules/robots/*_urdf`) | `core` | URDF + `config/robot_definition.yaml`; calibrated limits in `~/.local/share/lucy/robots/<pkg>/hardware/active.yaml` (radians) |
 | Config pipeline | `modules/backends/hardware` | Per-board YAML → Cargo build → UF2 flash |
 | ros2_control | MCU or servos | `LucySystemHardware` → SHM → host bridge (`lucy_mcu_bridge` to the MCU over USB Modbus, or `lucy_host` to USB-serial servos) |
 | MCU | Actuators | PWM and/or UART bus (plus I2C/ADC when configured) |
-| Cameras | Control panel | ROS image topics through bringup → rosbridge |
+| Cameras | Control panel | ROS image topics through bringup → lucy_api |
 | Gazebo | Robot | `gz_ros2_control`, **no** SHM/Modbus |
 
 ## Units (cross-cutting)
@@ -93,6 +94,6 @@ hardware config the stack uses. `domain_id:=` keeps several robots apart on one 
 
 - [Architecture index](README.md)
 - [Architecture guide](GUIDE.md)
-- [ros2_control notes](../core/ROS2_CONTROL.md)
+- [ros2_control notes](../../modules/backends/hardware/docs/ROS2_CONTROL.md)
 - [Pipeline / SHM](../core/architecture/pipeline_shm.md)
 - [Firmware](../../modules/backends/hardware/docs/architecture/firmware.md)

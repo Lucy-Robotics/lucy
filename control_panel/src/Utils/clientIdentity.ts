@@ -13,6 +13,13 @@
  *   - Lucy CLI:          `cli_<epoch seconds>_<4 digits>`
  */
 
+/** This page's ID, stable for its lifetime and given on every socket, so the API knows who holds control. */
+export const CLIENT_ID = `cp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+
+export function withClientId(url: string): string {
+    return `${url}${url.includes('?') ? '&' : '?'}client_id=${CLIENT_ID}`;
+}
+
 const CLIENT_KINDS: Record<string, string> = {
     cp: 'another control panel',
     cli: 'the Lucy CLI',

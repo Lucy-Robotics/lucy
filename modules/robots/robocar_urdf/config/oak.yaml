@@ -1,0 +1,23 @@
+# Colour only, 720p: the OAK makes the JPEG itself, so the Jetson Nano neither decodes nor encodes.
+/**:
+  ros__parameters:
+    camera:
+      i_pipeline_type: RGB
+      i_nn_type: none
+      i_enable_imu: false
+      i_enable_ir: false
+      # The Nano's hub drops everything on it when the camera asks for more.
+      i_usb_speed: HIGH
+      i_enable_diagnostics: true
+      i_restart_on_diagnostics_error: true
+    rgb:
+      i_resolution: 1080P
+      i_set_isp_scale: true
+      i_isp_num: 2
+      i_isp_den: 3
+      i_fps: 30.0
+      i_low_bandwidth: true
+      # 4 is MJPEG
+      i_low_bandwidth_profile: 4
+      i_low_bandwidth_quality: 80
+      i_publish_compressed: true

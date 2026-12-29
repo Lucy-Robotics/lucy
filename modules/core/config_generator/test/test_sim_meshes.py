@@ -100,7 +100,7 @@ def test_no_manifest_means_no_simulator_meshes(tmp_path):
     assert sim_meshes.ensure_sim_meshes("robot", tmp_path) is None
 
 
-@pytest.mark.parametrize("robot", ["so_arm101_urdf", "inmoov_urdf"])
+@pytest.mark.parametrize("robot", ["so_arm101_urdf", "inmoov_urdf", "inmoov_i2_urdf"])
 def test_robot_manifests_are_complete(robot):
     manifest = sim_meshes.load_manifest(ROBOTS / robot)
     assert manifest["url"].startswith("https://")

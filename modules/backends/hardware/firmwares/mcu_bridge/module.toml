@@ -1,1 +1,3 @@
+summary = "Host link to an rp2040 or Arduino Mega board."
+
 requires = ["serial"]

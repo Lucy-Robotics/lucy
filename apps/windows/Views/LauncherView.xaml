@@ -6,7 +6,6 @@
              xmlns:l="clr-namespace:Lucy.Launcher">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
-        <v:IndentConverter x:Key="Indent" />
 
         <!-- Status LED: 8x8 square with glow (.status-led) -->
         <Style x:Key="Led" TargetType="Rectangle">
@@ -103,8 +102,8 @@
             </Setter>
         </Style>
 
-        <DataTemplate x:Key="PackageRow" DataType="{x:Type l:PackageItem}">
-            <Button Style="{StaticResource RowButton}" Margin="{Binding IndentLevel, Converter={StaticResource Indent}}"
+        <DataTemplate x:Key="LaunchRow" DataType="{x:Type l:LaunchItem}">
+            <Button Style="{StaticResource RowButton}" Margin="0,0,0,2"
                     Command="{Binding DataContext.ToggleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                     CommandParameter="{Binding}" IsEnabled="{Binding IsSupported}" ToolTip="{Binding UnsupportedReason}">
                 <Grid x:Name="Row">
@@ -131,10 +130,7 @@
                 </Grid>
             </Button>
             <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding Config.IsCore}" Value="True">
-                    <Setter TargetName="Name" Property="FontWeight" Value="Bold" />
-                </DataTrigger>
-                <DataTrigger Binding="{Binding CanEnable}" Value="False">
+                <DataTrigger Binding="{Binding IsDimmed}" Value="True">
                     <Setter TargetName="Row" Property="Opacity" Value="0.6" />
                 </DataTrigger>
             </DataTemplate.Triggers>
@@ -238,12 +234,12 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding Loaded, Converter={StaticResource BoolToVis}}">
                         <ItemsControl ItemsSource="{Binding Sections}">
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="{x:Type v:PackageSection}">
+                                <DataTemplate DataType="{x:Type l:LaunchGroup}">
                                     <StackPanel Margin="0,0,0,14">
                                         <TextBlock Style="{StaticResource SectionLabel}" Margin="6,0,0,6">
                                             <Run Text="// " Foreground="{StaticResource HighlightBrush}" /><Run Text="{Binding Title, Mode=OneWay, Converter={x:Static v:UpperConverter.Instance}}" />
                                         </TextBlock>
-                                        <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource PackageRow}" />
+                                        <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource LaunchRow}" />
                                     </StackPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -251,9 +247,18 @@
                     </ScrollViewer>
 
                     <StackPanel VerticalAlignment="Center" Margin="10" Visibility="{Binding HasLoadError, Converter={StaticResource BoolToVis}}">
-                        <TextBlock FontSize="13" FontWeight="Bold" Foreground="{StaticResource ErrorBrush}" Text="Could not load the launcher" />
+                        <TextBlock FontSize="13" FontWeight="Bold" Foreground="{StaticResource ErrorBrush}" Text="Lucy could not start" />
                         <TextBlock Text="{Binding LoadError}" Style="{StaticResource MutedText}" Margin="0,8,0,14" />
-                        <Button Content="Run Update" Style="{StaticResource PrimaryButton}" Command="{Binding UpdateCommand}" HorizontalAlignment="Left" />
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Retry" Style="{StaticResource PrimaryButton}" Command="{Binding RetryCommand}" Margin="0,0,8,0" />
+                            <Button Content="Run Update" Command="{Binding UpdateCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="{Binding IsStarting, Converter={StaticResource BoolToVis}}">
+                        <v:Spinner Width="22" Height="22" />
+                        <TextBlock Text="Starting lucyd" FontSize="13" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,12,0,0" />
+                        <TextBlock Text="The first start can take several minutes." Style="{StaticResource MutedText}" Margin="0,8,0,0" HorizontalAlignment="Center" />
                     </StackPanel>
                 </Grid>
             </c:ChamferBorder>
@@ -269,7 +274,7 @@
                             <Run Text="&gt; " Foreground="{StaticResource HighlightBrush}" />Nothing running
                         </TextBlock>
                         <TextBlock Style="{StaticResource MutedText}" Margin="0,8,0,0" HorizontalAlignment="Center" TextAlignment="Center">
-                            Tick packages on the left, then press APPLY.<LineBreak />Each process gets a log tab here.
+                            Click a robot on the left to start it.<LineBreak />Each process gets a log tab here.
                         </TextBlock>
                     </StackPanel>
                 </Grid>
@@ -296,35 +301,10 @@
                         </Style>
                     </TextBlock.Style>
                 </TextBlock>
-                <c:ChamferBorder Chamfer="{StaticResource ChamferSm}" BorderBrush="{StaticResource WarningBrush}" BorderThickness="1"
-                                 Padding="12,6" HorizontalAlignment="Left" VerticalAlignment="Center">
-                    <c:ChamferBorder.Style>
-                        <Style TargetType="c:ChamferBorder">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                            <Style.Triggers>
-                                <MultiDataTrigger>
-                                    <MultiDataTrigger.Conditions>
-                                        <Condition Binding="{Binding HasUnappliedChanges}" Value="True" />
-                                        <Condition Binding="{Binding HasMessage}" Value="False" />
-                                    </MultiDataTrigger.Conditions>
-                                    <Setter Property="Visibility" Value="Visible" />
-                                </MultiDataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </c:ChamferBorder.Style>
-                    <TextBlock Text="Unapplied changes, press Enter to apply" FontSize="12" Foreground="{StaticResource WarningBrush}" />
-                </c:ChamferBorder>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal">
                 <Button Content="Logs" Style="{StaticResource GhostButton}" Command="{Binding OpenLogsCommand}" Margin="0,0,8,0" ToolTip="Open Lucy's log folder" />
-                <Button Content="Stop all" Style="{StaticResource DangerButton}" Command="{Binding StopAllCommand}" Margin="0,0,8,0" />
-                <Button x:Name="Apply" Style="{StaticResource PrimaryButton}" Command="{Binding ApplyCommand}" MinWidth="150" MinHeight="38" ToolTip="Enter">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="APPLY" FontWeight="Bold" VerticalAlignment="Center" />
-                        <Path Data="M0.75,0.75 H17.25 L21.25,4.75 V15.25 H4.75 L0.75,11.25 Z M15,4.5 V9 H7 M9.5,6.5 L7,9 L9.5,11.5" Width="22" Height="16"
-                              Stroke="{Binding Foreground, ElementName=Apply}" StrokeThickness="1.5" Margin="8,0,0,0" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
+                <Button Content="Stop all" Style="{StaticResource DangerButton}" Command="{Binding StopAllCommand}" ToolTip="Stop the robot, its tools and the control panel" />
             </StackPanel>
         </Grid>
     </Grid>

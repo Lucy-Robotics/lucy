@@ -28,11 +28,10 @@ on:
         required: false
         type: boolean
         default: false
-      all_platforms:
-        description: scan every platform, not only linux-64
-        required: false
-        type: boolean
-        default: true
+      platforms:
+        description: pixi platforms to scan, as a JSON list
+        required: true
+        type: string
       ref:
         description: branch to scan, the triggering ref when empty
         required: false
@@ -45,7 +44,9 @@ permissions:
 jobs:
   scan:
     name: ${{ matrix.platform }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: >-
+      ${{ fromJSON('{"linux-64": "ubuntu-latest", "linux-aarch64": "ubuntu-24.04-arm", "osx-64": "macos-15-intel",
+      "osx-arm64": "macos-latest", "win-64": "windows-latest"}')[matrix.platform] }}
     timeout-minutes: 60
     permissions:
       contents: read
@@ -53,14 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: >-
-          ${{ fromJSON(inputs.all_platforms && '[
-          {"platform": "linux-64", "runner": "ubuntu-latest"},
-          {"platform": "linux-aarch64", "runner": "ubuntu-24.04-arm"},
-          {"platform": "osx-64", "runner": "macos-15-intel"},
-          {"platform": "osx-arm64", "runner": "macos-latest"},
-          {"platform": "win-64", "runner": "windows-latest"}
-          ]' || '[{"platform": "linux-64", "runner": "ubuntu-latest"}]') }}
+        platform: ${{ fromJSON(inputs.platforms) }}
     defaults:
       run:
         shell: bash
@@ -78,6 +72,7 @@ jobs:
           environments: ${{ inputs.environment }}
           locked: true
           cache: true
+          cache-write: ${{ github.ref == 'refs/heads/dev' }}
 
       - name: Day of the vulnerability database
         id: day

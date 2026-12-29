@@ -1,1 +1,3 @@
+summary = "Arduino Mega boards driving PCA9685 PWM servos."
+
 requires = ["mcu_bridge", "pwm", "pwm-servo"]

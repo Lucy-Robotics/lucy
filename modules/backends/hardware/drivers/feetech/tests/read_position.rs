@@ -230,6 +230,28 @@ fn effort_scales_with_gear_ratio() {
 }
 
 #[test]
+fn effort_of_a_7v4_servo_uses_its_own_stall_values() {
+    static FITTED: FeetechBusConfig<1> = FeetechBusConfig {
+        servos: [FeetechServoConfig {
+            torque: 1.91,
+            stall_current: 2.5,
+            no_load_current: 0.15,
+            ..servo(1)
+        }],
+    };
+    let mut bus = MockBus {
+        rx: [status(1, 200), status(1, 0)].concat().into(),
+    };
+    let mut state = [State::default(); 1];
+    assert!(
+        FeetechBusDriver::<MockBus, 1>::new(&FITTED)
+            .read_effort(&mut bus, &mut state)
+            .is_ok()
+    );
+    assert!((state[0].effort - 1.15 * 1.91 / 2.5).abs() < EPS);
+}
+
+#[test]
 fn current_is_signed_and_not_offset_by_no_load() {
     let rx = effort_replies(
         [status(1, 20), status(2, 200), status(3, 0x8000 | 200)].concat(),
@@ -280,7 +302,7 @@ fn byte_status(id: u8, value: u8) -> Vec<u8> {
 }
 
 #[test]
-fn silent_servo_drops_its_last_voltage() {
+fn servo_keeps_its_voltage_through_one_lost_reply_not_two() {
     let mut driver = FeetechBusDriver::<MockBus, 3>::new(&CONFIG);
     let mut state = [State::default(); 3];
     let powered = [
@@ -293,14 +315,15 @@ fn silent_servo_drops_its_last_voltage() {
     driver.read_voltage(&mut bus, &mut state).unwrap();
     assert!(state.iter().all(|s| (s.voltage - 12.2).abs() < EPS));
 
-    let mut bus = MockBus {
-        rx: byte_status(2, 121).into(),
-    };
-    assert!(driver.read_voltage(&mut bus, &mut state).is_err());
-    let volts: Vec<f32> = state.iter().map(|s| s.voltage).collect();
-    assert_eq!(volts[0], 0.0);
-    assert!((volts[1] - 12.1).abs() < EPS);
-    assert_eq!(volts[2], 0.0);
+    for silent_volts in [12.2, 0.0] {
+        let mut bus = MockBus {
+            rx: byte_status(2, 121).into(),
+        };
+        assert!(driver.read_voltage(&mut bus, &mut state).is_err());
+        for (servo, volts) in state.iter().zip([silent_volts, 12.1, silent_volts]) {
+            assert!((servo.voltage - volts).abs() < EPS);
+        }
+    }
 }
 
 #[test]

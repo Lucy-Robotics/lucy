@@ -6,9 +6,9 @@ from urllib.request import url2pathname
 import zlib
 
 from ament_index_python.packages import get_package_share_directory
-from lucy_calibration.store import ConfigStore
-from lucy_config_generator.motors import motors_used
+from lucy_config_generator.actuators import actuator_models_used
 from lucy_config_generator.sim_meshes import description_path
+from lucy_config_store.store import ConfigStore
 from lucy_msgs.srv import ActivateConfig
 from lucy_msgs.srv import DeleteConfig
 from lucy_msgs.srv import GetConfig
@@ -88,8 +88,11 @@ class ConfigServicesNode(Node):
             res.robot_package = self._robot_package
             res.flashed_config_name = self._store.get_flashed_name()
             res.flashed_at = self._store.get_flashed_at()
-            res.motors_yaml = yaml.safe_dump(
-                motors_used(parse_yaml_text(res.config_yaml)), sort_keys=False
+            res.actuator_models_yaml = yaml.safe_dump(
+                actuator_models_used(parse_yaml_text(res.config_yaml)), sort_keys=False
+            )
+            res.actuator_model_choices_yaml = yaml.safe_dump(
+                self._store.actuator_model_choices(), sort_keys=False
             )
             res.success = True
             res.message = "ok"
@@ -211,7 +214,7 @@ class ConfigServicesNode(Node):
                 res.encoding = ""
                 res.data = ""
                 return res
-            # COLLADA/DAE as UTF-8. Binary STL as zlib+base64 so rosbridge can
+            # COLLADA/DAE as UTF-8. Binary STL as zlib+base64 so the web bridge can
             # carry large meshes in a string field without locale corruption.
             suffix = candidate.suffix.lower()
             if glb is not None:

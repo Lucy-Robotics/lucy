@@ -8,7 +8,7 @@ import os
 import threading
 from typing import List
 
-from lucy_control_supervisor.controllers_spawn import controllers_to_spawn
+from lucy_config_generator.controller_names import controllers_to_spawn
 from lucy_control_supervisor.node_exec import node_argv
 from lucy_control_supervisor.stack_config import _StackConfig
 
@@ -31,10 +31,7 @@ class ControllerSpawner:
     SPAWNER_PER_CONTROLLER_S = 30.0
 
     def start_spawn(self, cfg: _StackConfig) -> SpawnJob:
-        names = controllers_to_spawn(
-            cfg.controllers_yaml,
-            include_torque_enable=not cfg.use_gazebo_sim,
-        )
+        names = controllers_to_spawn(cfg.controllers_yaml, include_torque_enable=True)
         if not names:
             self._logger.warning(f"no controllers to spawn in {cfg.controllers_yaml}")
             job = SpawnJob([])

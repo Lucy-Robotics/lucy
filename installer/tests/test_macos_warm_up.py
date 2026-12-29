@@ -27,9 +27,9 @@ def test_installed_robot_prefers_so101_then_falls_back_to_what_is_installed(tmp_
 
 def test_warm_up_runs_on_its_own_domain_port_and_ready_file(tmp_path, monkeypatch):
     monkeypatch.setenv("ROS_DOMAIN_ID", "0")
-    env = warm_up.warm_up_environment(tmp_path / "ready", 45678)
+    env = warm_up.warm_up_environment(tmp_path / "ready", 45679)
     assert env["ROS_DOMAIN_ID"] == warm_up.WARM_UP_DOMAIN_ID != "0"
-    assert env["PORT_ROSBRIDGE"] == "45678"
+    assert env["PORT_API"] == "45679"
     assert env["LUCY_CONTROL_READY_FILE"] == str(tmp_path / "ready")
     assert env["LUCY_TMUX_SESSION"] != install.os.environ.get("LUCY_TMUX_SESSION", "lucy_ws_0")
 
@@ -87,6 +87,13 @@ def test_wait_until_ready_gives_up_at_the_timeout(tmp_path):
 def test_main_skips_without_a_robot_package(tmp_path, monkeypatch):
     monkeypatch.setattr(warm_up.subprocess, "Popen", lambda *a, **k: pytest.fail("launched"))
     assert warm_up.main(tmp_path) == 0
+
+
+def test_main_skips_without_the_emulator_module(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(warm_up.subprocess, "Popen", lambda *a, **k: pytest.fail("launched"))
+    make_installed(tmp_path, "so_arm101_urdf")
+    assert warm_up.main(tmp_path) == 0
+    assert "emulator module is not installed" in capsys.readouterr().out
 
 
 @pytest.fixture

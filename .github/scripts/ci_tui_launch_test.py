@@ -13,7 +13,7 @@ from ci_panel_checks import exercise_panel
 from ci_stack import (
     CLEANUP_TIMEOUT_S,
     ROOT,
-    ROSBRIDGE_PORT,
+    API_PORT,
     CheckFailed,
     Ros,
     check_robot_identity,
@@ -31,15 +31,15 @@ STEADY_S = 20.0
 MAX_LAUNCHER_CPU_S = 5.0
 BACKEND = "Emulator"
 CORE_PATTERN = "bin/[r]os2 launch lucy_bringup"
-STACK_PATTERNS = (CORE_PATTERN, "[r]osbridge_websocket", "[r]obot_state_publisher", "[r]os2_control_node", "[v]ite/bin/vite")
+STACK_PATTERNS = (CORE_PATTERN, "lucy_api/[l]ucy-api", "[r]obot_state_publisher", "[r]os2_control_node", "[v]ite/bin/vite")
 
 
-def rosbridge_up() -> bool:
-    return bool(pids(CORE_PATTERN)) and port_open(ROSBRIDGE_PORT)
+def api_up() -> bool:
+    return bool(pids(CORE_PATTERN)) and port_open(API_PORT)
 
 
 def core_up(ros: Ros) -> bool:
-    return rosbridge_up() and ros.joint_states_publishers() > 0
+    return api_up() and ros.joint_states_publishers() > 0
 
 
 def check_feedback_matches(ros: Ros) -> None:
@@ -49,8 +49,8 @@ def check_feedback_matches(ros: Ros) -> None:
         core, panel = status(BACKEND), status("Control Panel")
         is_core_up, is_panel_up = core_up(ros), panel_serves()
         if core == "RUNNING" and not is_core_up:
-            if not rosbridge_up():
-                raise CheckFailed("TUI says Core RUNNING but rosbridge is down")
+            if not api_up():
+                raise CheckFailed("TUI says Core RUNNING but lucy_api is down")
             wait_for("/joint_states to be discovered after the TUI said Core RUNNING",
                      lambda: ros.joint_states_publishers() > 0, DISCOVERY_LAG_S)
         if panel == "RUNNING" and not is_panel_up:
@@ -96,11 +96,11 @@ def check_steady() -> None:
 
 
 def check_crash_reported() -> None:
-    for pid in pids("[r]osbridge_websocket"):
+    for pid in pids("lucy_api/[l]ucy-api"):
         os.kill(pid, signal.SIGKILL)
-    wait_for("the TUI to stop calling Core RUNNING after rosbridge died",
+    wait_for("the TUI to stop calling Core RUNNING after lucy_api died",
              lambda: status(BACKEND) not in ("RUNNING", None), FEEDBACK_LAG_S)
-    log(f"rosbridge killed, TUI shows Core {status(BACKEND)}")
+    log(f"lucy_api killed, TUI shows Core {status(BACKEND)}")
 
 
 def check_exit_cleans_up() -> None:
@@ -118,16 +118,15 @@ def check_exit_cleans_up() -> None:
 
 def main() -> int:
     robots = sys.argv[1:] or ["inmoov_urdf", "so_arm101_urdf"]
-    env = {k: v for k, v in os.environ.items() if k != "TMUX"}
+    # This test drives the Python launcher; lucy-tui, the default since lucyd, has no E2E yet.
+    env = {**{k: v for k, v in os.environ.items() if k != "TMUX"}, "LUCY_LAUNCHER": "legacy"}
     tmux("kill-server", outer=True)
     subprocess.run(
         ["tmux", "-L", OUTER_SOCKET, "new-session", "-d", "-x", "200", "-y", "50",
          f"unset TMUX; cd '{ROOT}' && python3 Lucy.py"],
         check=True, env=env,
     )
-    wait_for("the Lucy.py menu", lambda: "Launch" in tmux("capture-pane", "-p", outer=True), 60.0)
-    tmux("send-keys", "Enter", outer=True)
-    log("Lucy.py: Launch")
+    log("Lucy.py: straight to the launch screen")
 
     ros = Ros()
     try:

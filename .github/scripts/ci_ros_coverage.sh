@@ -5,17 +5,27 @@ ROOT="$(d="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; until [[ -f "$d/pixi.
 cd "$ROOT"
 
 export PYTEST_DISABLE_PLUGIN_AUTOLOAD=1
+export PYTHONPATH="$ROOT/.github/scripts${PYTHONPATH:+:$PYTHONPATH}"
+export PYTEST_ADDOPTS="-p ci_skip_guard ${PYTEST_ADDOPTS:-}"
 
 packages=(
   "supervisor modules/core/supervisor lucy_control_supervisor launch"
   "config_pipeline modules/core/config_pipeline lucy_config_pipeline launch"
   "config_generator modules/core/config_generator lucy_config_generator"
   "calibration modules/core/calibration lucy_calibration"
+  "config_store modules/core/config_store lucy_config_store"
   "bringup modules/core/bringup launch"
+  "gazebo modules/backends/gazebo/ros lucy_gazebo"
   "video_stream modules/addons/video_stream/ros launch scripts"
   "teleop_leader modules/addons/teleop_leader/ros lucy_teleop"
   "so_arm101_urdf modules/robots/so_arm101_urdf launch scripts"
   "inmoov_urdf modules/robots/inmoov_urdf launch scripts"
+  "inmoov_i2_urdf modules/robots/inmoov_i2_urdf launch"
+  "teleop_gamepad modules/addons/teleop_gamepad/ros lucy_teleop_gamepad launch"
+  "robocar_urdf modules/robots/robocar_urdf launch scripts"
+  "navigation modules/addons/navigation/ros lucy_navigation"
+  "oak_camera modules/addons/oak_camera/ros scripts"
+  "device_camera modules/addons/device_camera/ros launch"
 )
 
 reports="$ROOT/build/coverage_reports"

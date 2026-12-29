@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { isMockHardware } from '../../Utils/productionMode.ts';
+import { isMockHardware } from '../../Utils/jointSpace.ts';
 import { RobotDescriptionHandler } from './handlers/RobotDescription.handler.ts';
 
 export function whileHardware(start: () => () => void): () => void {

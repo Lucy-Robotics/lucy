@@ -179,13 +179,8 @@ internal static class Native
     public static extern bool QueryFullProcessImageName(IntPtr hProcess, int flags, System.Text.StringBuilder exeName, ref int size);
 
     // ---- Windows -----------------------------------------------------------
-    [DllImport("user32.dll")]
-    public static extern bool SetForegroundWindow(IntPtr hWnd);
+    public const int ASFW_ANY = -1;
 
     [DllImport("user32.dll")]
-    public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
-    public const int SW_RESTORE = 9;
-
-    [DllImport("user32.dll")]
-    public static extern bool IsIconic(IntPtr hWnd);
+    public static extern bool AllowSetForegroundWindow(int processId);
 }

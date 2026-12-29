@@ -124,3 +124,17 @@ def test_main_refuses_stock_preset_name(tmp_path, capsys):
     err = capsys.readouterr().err
     assert rc == 1
     assert 'default' in err
+
+
+def test_a_preset_calibrated_again_keeps_its_fitted_actuators(tmp_path, monkeypatch):
+    monkeypatch.setenv('LUCY_DATA_DIR', str(tmp_path / 'data'))
+    cal_path = tmp_path / 'cal.json'
+    cal_path.write_text(json.dumps(REAL_CALIBRATION), encoding='utf-8')
+    assert mod.main([str(cal_path)]) == 0
+    preset = next((tmp_path / 'data').rglob('my_custom_so101_config.yaml'))
+    fitted = {'jaw': 'sts3215/7v4_345'}
+    with preset.open('a', encoding='utf-8') as f:
+        f.write(yaml.safe_dump({'fitted_actuators': fitted}))
+    assert mod.main([str(cal_path)]) == 0
+    for path in (preset, preset.parents[1] / 'active.yaml'):
+        assert yaml.safe_load(path.read_text(encoding='utf-8'))['fitted_actuators'] == fitted

@@ -84,8 +84,11 @@ tmux resize-pane -t $SESSION_NAME:0.1 -x 20
 # PANE 0 (Top - 60%): ROS2 Launch File
 # ============================================
 echo -e "${BLUE}🤖 Setting up ROS2 nodes pane...${NC}"
-tmux send-keys -t $SESSION_NAME:0.0 "source $WORKSPACE/install/setup.zsh" C-m
-tmux send-keys -t $SESSION_NAME:0.0 "ros2 launch lucy_bringup lucy.launch.py backend:=hardware" C-m
+# The hardware stack runs under lucyd (not lucy_bringup): pane 0 runs the daemon from the
+# repo root (LUCY_WS), pane 2 starts the robot's unit once it is up.
+LUCY_ROBOT_PACKAGE="${LUCY_ROBOT_PACKAGE:-so_arm101_urdf}"
+LUCY_INSTANCE="${LUCY_INSTANCE:-robot1}"
+tmux send-keys -t $SESSION_NAME:0.0 "cd $WORKSPACE && pixi run lucyd" C-m
 
 # ============================================
 # PANE 1 (Bottom-Left): Web Interface
@@ -106,7 +109,7 @@ fi
 # ============================================
 echo -e "${BLUE}📟 Setting up debug terminal pane...${NC}"
 tmux send-keys -t $SESSION_NAME:0.2 "source $WORKSPACE/install/setup.zsh" C-m
-tmux send-keys -t $SESSION_NAME:0.2 "clear" C-m
+tmux send-keys -t $SESSION_NAME:0.2 "cd $WORKSPACE && sleep 5 && pixi run lucyctl -- start ${LUCY_ROBOT_PACKAGE}.robot@${LUCY_INSTANCE} --arg ${LUCY_ROBOT_PACKAGE}" C-m
 
 # Select the ROS pane as default
 tmux select-pane -t $SESSION_NAME:0.0
@@ -128,9 +131,9 @@ echo "  Zoom pane:          Ctrl+B then Z (toggle fullscreen)"
 echo "  Scroll/search:      Ctrl+B then [ (then q to exit)"
 echo ""
 echo -e "${BLUE}Pane Layout:${NC}"
-echo "  Pane 0 (Top 60%):        ROS2 nodes"
+echo "  Pane 0 (Top 60%):        lucyd daemon"
 echo "  Pane 1 (Bottom-L ~12%):  Web interface"
-echo "  Pane 2 (Bottom-R ~88%):  Debug terminal"
+echo "  Pane 2 (Bottom-R ~88%):  Debug terminal (starts the robot unit)"
 echo ""
 echo -e "${YELLOW}Attaching to session in 2 seconds...${NC}"
 sleep 2

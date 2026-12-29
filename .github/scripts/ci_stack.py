@@ -12,12 +12,12 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = next(p for p in Path(__file__).resolve().parents if (p / "pixi.toml").is_file())  # repo root
-ROSBRIDGE_PORT = int(os.environ.get("PORT_ROSBRIDGE", "9090"))
+API_PORT = int(os.environ.get("PORT_API", "9180"))
 PANEL_PORT = int(os.environ.get("PORT_CONTROL_PANEL") or os.environ.get("VITE_PORT", "4004"))  # as launch_lucy.sh
 MOVE_TIMEOUT_S = 20.0
 IDENTITY_TIMEOUT_S = 60.0
 CLEANUP_TIMEOUT_S = 60.0
-STACK_NODES = {"robot_state_publisher", "rosbridge_websocket"}
+STACK_NODES = {"robot_state_publisher", "lucy_api"}
 
 
 class CheckFailed(Exception):

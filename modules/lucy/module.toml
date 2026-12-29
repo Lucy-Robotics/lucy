@@ -1,0 +1,72 @@
+summary = "Starts a whole robot, its panel and its backend."
+
+requires = ["core"]
+
+[tags.robot]
+exclusive = true
+
+[units."emulator@"]
+type = "target"
+tags = ["robot"]
+description = "Robot on the emulator backend, with the control panel"
+requires = ["emulator.robot@%i"]
+wants = ["?control_panel.dev", "core.addons@%i", "?%1.emulator@%i"]
+
+[[units."emulator@".args]]
+name = "robot"
+kind = "module"
+module_type = "robot"
+
+[units."simulation@"]
+type = "target"
+tags = ["robot"]
+description = "Robot in Gazebo, with the control panel"
+instance = "%1"
+requires = ["gazebo.robot@%i"]
+wants = ["?control_panel.dev", "core.addons@%i"]
+
+[[units."simulation@".args]]
+name = "robot"
+kind = "module"
+module_type = "robot"
+module_files = ["gazebo/physics.xacro", "gazebo/gazebo.yaml"]
+
+[[units."simulation@".args]]
+name = "world"
+kind = "file"
+dir = "%w/modules/backends/gazebo/worlds"
+extension = "sdf"
+default = "default"
+
+[units."hardware@"]
+type = "target"
+tags = ["robot"]
+description = "Real robot with its firmware bridges, with the control panel"
+requires = ["hardware.robot@%i", "?%1.robot@%i"]
+wants = ["?control_panel.dev", "core.addons@%i"]
+relaunch = false
+
+[[units."hardware@".args]]
+name = "robot"
+kind = "module"
+module_type = "robot"
+
+# Install or remove a module of the catalog, as `./lucy add|remove <id>` does.
+# Not a oneshot, which stays active once done: starting it again would do nothing.
+[units."add@"]
+type = "service"
+description = "Install a module (lucy add), with what it needs"
+exec = ["python", "%w/installer/lucy_cli.py", "add", "%1"]
+
+[[units."add@".args]]
+name = "module"
+kind = "catalog-module"
+
+[units."remove@"]
+type = "service"
+description = "Remove a module (lucy remove), with what nothing needs any more"
+exec = ["python", "%w/installer/lucy_cli.py", "remove", "%1"]
+
+[[units."remove@".args]]
+name = "module"
+kind = "catalog-module"

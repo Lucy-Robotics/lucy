@@ -8,6 +8,8 @@ export interface StreamSource {
     name: string;
     topic: string;
     messageType: string;
+    /** The addon that publishes it: the camera is listed only when that addon is installed. */
+    module?: string;
 }
 
 const CAMERA_META_KEYS = new Set([
@@ -18,6 +20,7 @@ const CAMERA_META_KEYS = new Set([
     'external',
     'link',
     'sim_gz_topic',
+    'module',
 ]);
 
 const DEFAULT_CAMERA_MESSAGE_TYPE = 'sensor_msgs/msg/CompressedImage';
@@ -60,7 +63,20 @@ export function streamSourcesFromHardwareYaml(doc: Record<string, unknown>): Str
             name,
             topic,
             messageType,
+            ...(typeof entry.module === 'string' && entry.module.trim() ? { module: entry.module.trim() } : {}),
         });
     }
     return out;
+}
+
+/** Drop the cameras whose addon is known not to be installed. */
+export function installedSources(sources: StreamSource[], installed: string[] | undefined): StreamSource[] {
+    return installed ? sources.filter((s) => !s.module || installed.includes(s.module)) : sources;
+}
+
+/** "/device_camera/jpg" -> "Device camera": a readable name for a stream the config does not declare. */
+export function streamName(topic: string): string {
+    const first = topic.split('/').find(Boolean) ?? topic;
+    const words = first.replace(/_/g, ' ');
+    return words.charAt(0).toUpperCase() + words.slice(1);
 }
