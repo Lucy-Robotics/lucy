@@ -26,5 +26,12 @@ pixi exec --spec micromamba==2.10.0 micromamba create --yes --no-rc --root-prefi
   -c "file://$work/channel" -c https://prefix.dev/robostack-jazzy -c https://prefix.dev/conda-forge lucy
 
 (cd "$work/root$PREFIX" && rm -rf include share/doc share/man && find lib -name "*.a" -delete)
+# The package runs the files of the clone: those of the modules it holds, and an empty manifest that says so.
+lucy="$work/root$PREFIX/share/lucy"
+git -C "$here/../../.." archive HEAD installer launcher control_panel/module.toml control_panel/serve.py \
+  modules ':!modules/robots/inmoov*' ':!modules/robots/robocar*' | tar -x -C "$lucy"
+mkdir -p "$lucy/.lucy/packages"
+touch "$lucy/.lucy/packages/pixi.toml"
+(cd "$lucy/installer" && python3 -c 'import module_selection as m; c = m.catalog(); m.save(m.ROOT, m.profile("default", c), c)')
 install -m755 "$here/start" "$work/root$PREFIX/start"
 tar -C "$work/root" --hard-dereference --owner=0 --group=0 -cf - . | gzip -9 > "$output"
