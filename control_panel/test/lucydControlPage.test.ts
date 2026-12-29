@@ -528,7 +528,9 @@ test('a robot started after Stop Lucy shows its progress, then its failure', asy
 });
 
 test('a missing addon says to refresh the page once Lucy serves another one', async () => {
-    let served = '<html></html>';
+    const script = document.head.appendChild(document.createElement('script'));
+    script.setAttribute('src', '/assets/index-1.js');
+    let served = '<script src="/assets/index-1.js"></script>';
     const fetchBefore = globalThis.fetch;
     globalThis.fetch = (async () => new Response(served)) as typeof fetch;
     const lucyd = fakeLucyd(['emulator']);
@@ -537,10 +539,11 @@ test('a missing addon says to refresh the page once Lucy serves another one', as
     const text = () => view.container.textContent!;
     assert.ok(await waitFor(() => /unknown_drive is missing from this panel build/.test(text())));
 
-    served = '<script>globalThis.LUCY_MODULES=["core", "poses"]</script>';
+    served = '<script src="/assets/index-2.js"></script>';
     await lucyd.shutDown();
     assert.ok(await waitFor(() => /missing from this page\. Refresh the page to load it\./.test(text())), 'once the panel is back');
     await view.unmount();
+    script.remove();
     lucyd.restore();
     globalThis.fetch = fetchBefore;
 });
