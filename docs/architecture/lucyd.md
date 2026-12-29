@@ -208,7 +208,8 @@ On Unix every service runs in its own process group: stop sends `SIGTERM` to the
 `SIGKILL` after `stop_timeout`. On Windows each service gets a Job Object: stop sends
 `CTRL_BREAK`, then the whole job is terminated once the service exits or `stop_timeout` elapses.
 A bare program name such as `yarn` is looked up with `PATHEXT` there, so `yarn.cmd` runs.
-Output goes to `.lucy/run/logs/<unit>.log`; `get` returns the last lines.
+Output goes to `.lucy/run/logs/<unit>.log`; `get` returns the last lines. The logs that ROS writes go to
+`.lucy/run/logs/ros`, unless `ROS_LOG_DIR` is set; lucyd removes those older than 7 days when it starts.
 
 A shutdown has a deadline, the longest `stop_timeout` of the loaded units plus 5 s. Past it, lucyd
 logs the units still up, stops them whatever their ordering (a cycle would otherwise wait forever)
