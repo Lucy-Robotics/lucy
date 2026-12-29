@@ -256,7 +256,7 @@ for (const state of DIALOGS) {
 }
 
 test('getting-started.connected.default dialog works with the keyboard', async ({ page }, testInfo) => {
-    const state = STATES.find((entry) => entry.firstVisit)!;
+    const state = STATES.find((entry) => entry.id === 'getting-started.connected.default')!;
     await openState(page, state);
     const dialog = page.locator(DIALOG).first();
     await dialog.waitFor();
@@ -271,5 +271,31 @@ test('getting-started.connected.default dialog works with the keyboard', async (
     report(testInfo, {
         check: 'keyboard', state: state.id, project: testInfo.project.name, url: page.url(),
         issues, toReview: [], passed: 2 - issues.length,
+    });
+});
+
+test('the control tour works with the keyboard', async ({ page }, testInfo) => {
+    const state = STATES.find((entry) => entry.id === 'tour-control.connected.default')!;
+    await openState(page, state);
+    const dialog = page.locator(DIALOG).first();
+    const issues: Issue[] = [];
+    if (!(await dialog.evaluate((node) => node.contains(document.activeElement)))) {
+        issues.push(ownIssue('kbd-dialog-focus', '2.4.3', 'Opening a dialog moves focus into it', ['control tour']));
+    }
+    const reached = new Set<string>();
+    for (let press = 0; press < 4; press++) {
+        await page.keyboard.press('Tab');
+        reached.add(await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? ''));
+    }
+    if ([...reached].sort().join() !== 'Control Robot,Skip tour') {
+        issues.push(ownIssue('kbd-tour-reach', '2.1.1', 'Tab reaches the control of the step and the tour, not the blurred page', [...reached]));
+    }
+    await page.keyboard.press('Escape');
+    if (!(await dialog.waitFor({ state: 'hidden', timeout: 2000 }).then(() => true, () => false))) {
+        issues.push(ownIssue('kbd-dialog-escape', '2.1.2', 'Escape closes a dialog', ['control tour']));
+    }
+    report(testInfo, {
+        check: 'keyboard', state: state.id, project: testInfo.project.name, url: page.url(),
+        issues, toReview: [], passed: 3 - issues.length,
     });
 });

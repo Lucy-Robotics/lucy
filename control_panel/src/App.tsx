@@ -7,6 +7,7 @@
 import { ConfigProvider, Layout, Grid } from 'antd';
 import { BrowserRouter as Router, useLocation } from 'react-router-dom';
 import { useBootRouting } from './features/hardwareConfiguration/calibration/useBootRouting.ts';
+import { useTourReplayRoute } from './features/controlTour/useTourReplayRoute.ts';
 import { useState, useEffect, lazy, Suspense } from 'react';
 import type { ComponentType } from 'react';
 
@@ -60,6 +61,7 @@ const PAGE_CONFIG: Record<string, {
 const RoutedPage = () => {
     const { pathname } = useLocation();
     useBootRouting();
+    useTourReplayRoute();
     const screens = useBreakpoint();
     const { isClosed } = useRobotInstancesContext();
     const page = PAGE_CONFIG[pathname];
