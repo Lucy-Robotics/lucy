@@ -6,8 +6,8 @@
 import { theme } from 'antd';
 
 export const AXIS_ROW = 13;
-const CENTRE = 112;
-const REACH = 88;
+const CENTRE = 118;
+const REACH = 82;
 
 export function AxisBar({ y, label, value, text }: { y: number; label: string; value: number; text: string }) {
     const { token } = theme.useToken();
