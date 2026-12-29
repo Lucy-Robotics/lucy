@@ -9,6 +9,8 @@ on:
     paths:
       - installer/prebuilt/**
       - .github/workflows/prebuilt.yml
+      - .github/actions/windows-installer/**
+      - apps/windows/Core/PrebuiltLucy.cs
   workflow_dispatch:
   workflow_call:
 
@@ -44,9 +46,37 @@ jobs:
           path: build/prebuilt/*/lucy-*.conda
           if-no-files-found: error
 
+  windows:
+    name: "Windows: install the package with Lucy.exe, then drive the control panel"
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      PYTHONFAULTHANDLER: "1"
+      LUCY_INSTALL_E2E: D:\Lucy
+      PIXI_CACHE_DIR: D:\pixi-cache
+      LUCY_INSTALL_E2E_SHOTS: C:\lucy-installer-e2e
+    steps:
+      - uses: actions/checkout@v5
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: v0.86.0
+          run-install: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: prebuilt-windows-latest
+          path: build/prebuilt
+      - name: Write the archive a release holds
+        shell: bash
+        run: |
+          folder=file:///$(cygpath -m "$PWD")/build/prebuilt
+          pixi run --locked prebuilt-workspace "$folder/win-64"
+          echo "LUCY_RELEASE=$folder" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/windows-installer
+
   publish:
     name: Attach it to the release
-    needs: build
+    needs: [build, windows]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 30
