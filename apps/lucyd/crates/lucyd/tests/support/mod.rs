@@ -261,7 +261,7 @@ impl Daemon {
         self.exited().await
     }
 
-    async fn exited(mut self) -> ExitStatus {
+    pub async fn exited(mut self) -> ExitStatus {
         let deadline = Instant::now() + PATIENCE;
         loop {
             if let Some(status) = self.process.try_wait().unwrap() {

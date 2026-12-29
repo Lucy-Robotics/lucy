@@ -115,6 +115,7 @@ The `lucy` command is the same however you installed Lucy.
 | `lucy update` | Updates the modules of other makers. From source: also pulls the latest Lucy and installs it |
 | `lucy build` | Rebuilds what changed |
 | `lucy doctor` | Checks ROS 2 |
+| `lucy help` | Lists the commands, `lucy help add` explains one |
 
 From source, on Linux and macOS, Tab completes the commands and the module names in bash and zsh: `lucy add <Tab>` lists the modules not installed yet, `lucy remove <Tab>` the ones you picked. If zsh does not complete yet, `install.py` prints the line to add to `~/.zshrc`. Not on Windows.
 

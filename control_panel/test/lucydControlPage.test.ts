@@ -502,12 +502,11 @@ test('the backend Lucy runs on cannot be removed', async () => {
     await close();
 });
 
-test('Stop Lucy stops the robot, then the panel, through lucyd', async () => {
+test('Stop Lucy stops lucyd itself, so that nothing of Lucy is left open', async () => {
     const { lucyd, close } = await renderRunningInMoov();
     await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Stop Lucy"]')!.click());
-    assert.deepEqual(lucyd.commands(), [
-        'stop lucy.emulator@inmoov_urdf', 'stop control_panel.session', 'stop control_panel.dev',
-    ]);
+    assert.equal(lucyd.isAskedToShutDown(), true);
+    assert.deepEqual(lucyd.commands(), []);
     await close();
 });
 
@@ -516,6 +515,7 @@ test('a robot started after Stop Lucy shows its progress, then its failure', asy
     await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Stop Lucy"]')!.click());
     await ros.setConnection('disconnected');
     await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
+    await lucyd.shutDown();
     await pick('Backend', 'Emulator');
     await pick('Robot', 'Marty');
     assert.match(text(), /Starting Marty/);
@@ -523,5 +523,21 @@ test('a robot started after Stop Lucy shows its progress, then its failure', asy
     await lucyd.setUnit('lucy.emulator@marty_urdf', 'failed');
     assert.ok(await waitFor(() => /Marty did not start/.test(text())));
     await dismiss();
+    await close();
+});
+
+test('an addon added while the page is open asks to reload it', async () => {
+    const shown = globalThis as { LUCY_MODULES?: string[] };
+    let served = '<html></html>';
+    const fetchBefore = globalThis.fetch;
+    globalThis.fetch = (async (url: string) => url === '/' ? new Response(served) : fetchBefore(url)) as typeof fetch;
+    const { lucyd, close, text } = await renderRunningInMoov();
+    assert.equal(shown.LUCY_MODULES, undefined, 'the page of the tests holds every addon');
+    assert.doesNotMatch(text(), /Reload/);
+
+    served = '<script>globalThis.LUCY_MODULES=["core", "poses"]</script>';
+    await lucyd.shutDown();
+    assert.ok(await waitFor(() => /Control Panel updatedReload/.test(text())), 'once the panel is back');
+    globalThis.fetch = fetchBefore;
     await close();
 });

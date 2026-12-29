@@ -32,6 +32,7 @@ import { useLucyModules } from '../hooks/useLucyModules.ts';
 import { useLucydRobotSelection } from '../hooks/useLucydRobotSelection.ts';
 import { backendModule } from '../Services/lucyd/launch.ts';
 import { useStackStatus } from '../hooks/useStackStatus.ts';
+import { useIsPageOutdated } from '../hooks/useIsPageOutdated.ts';
 import { useRobotWait } from '../hooks/useRobotWait.ts';
 import { useHeld, useSwitchHold } from '../hooks/useSwitchHold.ts';
 import { usePublishTargetPose } from '../hooks/usePublishTargetPose.ts';
@@ -74,6 +75,7 @@ import ResizablePanels from '../Components/ControlPage/ResizablePanels.tsx';
 import { JoystickOutlined } from '../Components/ControlPage/JoystickIcon.tsx';
 import { ControlToggleButton } from '../Components/ControlPage/ControlToggleButton.tsx';
 import { FailedStartNotice } from '../Components/ControlPage/FailedStartNotice.tsx';
+import { OutdatedPageNotice } from '../Components/ControlPage/OutdatedPageNotice.tsx';
 import { LaunchToolbar } from '../Components/ControlPage/LaunchToolbar.tsx';
 import { switchBlockedReason } from '../Utils/robotSwitchRules.ts';
 import { robotLabel } from '../Utils/robotPackages.ts';
@@ -179,6 +181,7 @@ export const RobotControlPanel: React.FC = () => {
     const launcher = useRobotSelection(isConnected, launcherStatus);
     const lucyd = useLucydRobotSelection(isConnected);
     const { isAsking: isAskingLucyd } = useRobotInstancesContext();
+    const isPageOutdated = useIsPageOutdated();
     const stackStatus = lucyd ? lucyd.stackStatus : launcherStatus;
     const noRobot = lucyd?.noRobot ?? false;
     const { robots, switchingTo, switchingBackend, switchTimedOut, selectRobot, selectBackend, dismissSwitch } = lucyd ?? launcher;
@@ -648,7 +651,7 @@ export const RobotControlPanel: React.FC = () => {
     );
     const areJointsPending = wait.isStale || (isWaiting && joints.length === 0);
     const componentStack = useHeld(noRobot || (stackStatus?.status === 'stopping' && wait.isStale) ? <Card className="joint-category-card" /> : areJointsPending ? <JointPanelSkeleton /> : (
-        <RobotComponentStack key={serverRobotPackage} components={robotComponents(activeHardwareDoc)} sliders={sliders} page={controlPage} />
+        <RobotComponentStack key={serverRobotPackage} components={robotComponents(activeHardwareDoc)} sliders={sliders} page={controlPage} isPageOutdated={isPageOutdated} />
     ), isHeld);
 
     const robotSwitchBlocked = isHeld ? switchReason : wait.isStarting
@@ -701,6 +704,7 @@ export const RobotControlPanel: React.FC = () => {
 
     const hudAlerts = (
         <>
+            {isPageOutdated && <OutdatedPageNotice />}
             {lucyd?.failedStart && (
                 <FailedStartNotice
                     robotName={robotLabel(lucyd.failedStart.robot, robots?.names)}

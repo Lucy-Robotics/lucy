@@ -253,6 +253,15 @@ fn losing_lucyd_closes_the_interface() {
 }
 
 #[test]
+fn stopping_lucy_from_the_panel_closes_the_interface_without_an_error() {
+    let mut app = loaded();
+    app.update(Input::ShuttingDown);
+    assert!(app.running, "it shows that Lucy stops until it has");
+    app.update(Input::Disconnected);
+    assert!(!app.running && !app.lost_lucyd);
+}
+
+#[test]
 fn tab_switches_between_launch_and_units() {
     let mut app = loaded();
     assert_eq!(app.tab, Tab::Launch);

@@ -1,22 +1,19 @@
 #!/usr/bin/env python3
-"""The `lucy` command.
+"""Lucy's commands:
 
-    lucy                    start Lucy: the control panel and the TUI (lucy --no-open keeps the browser closed,
-                            as LUCY_NO_OPEN=1 does)
-    lucy add <module>       add modules: of the catalog by name, of another maker by the address of its Git repository
-                            (add --plain to install/update/add/remove for plain line-by-line output)
+    lucy                    start Lucy: the control panel and the TUI (--no-open: without the browser)
+    lucy stop               stop Lucy and its robot
+    lucy list [type]        list the modules, or one type: lucy list robots
+    lucy add <module>       add modules: a name of `lucy list`, or the address of a Git repository
     lucy remove <module>    remove modules, and what nothing needs any more
     lucy new <kind> <name>  write a robot, an addon or a program of your own, from an example
     lucy dev                show each change of your modules as soon as you save it
     lucy update             update Lucy and the modules of other makers
-    lucy list [type]        list the modules, or one type: lucy list robots
-    lucy stop               stop Lucy and its robot
     lucy install            install and build the selected modules (also repairs them)
     lucy build              rebuild what changed
-    lucy doctor             ROS 2 checks
+    lucy doctor             check ROS 2
     lucy allow-usb          Linux: let Lucy open the USB port of a real robot
-
-A module is downloaded already built when it has a package and you did not change it. Else it is compiled.
+    lucy help <command>     explain a command
 """
 
 from __future__ import annotations
@@ -260,21 +257,21 @@ def start(argv: list[str]) -> int:
 
 
 def build_parser() -> tuple[argparse.ArgumentParser, dict]:
-    parser = argparse.ArgumentParser(prog="lucy", description="Lucy robot workspace. Without a command, opens the launch screen.")
+    parser = argparse.ArgumentParser(prog="lucy", usage="lucy [command]")
     parser.add_argument("--no-open", action="store_true",
                         help="launch screen without opening the control panel in the browser (or LUCY_NO_OPEN=1)")
-    sub = parser.add_subparsers(dest="command")
+    sub = parser.add_subparsers(dest="command", prog="lucy")
     plain_help = "print every line of output instead of the live progress display"
     for name, text in (("add", "add modules: a name of `lucy list`, or the address of a Git repository"),
                        ("remove", "remove modules, and what nothing needs any more")):
-        p = sub.add_parser(name, help=text)
+        p = sub.add_parser(name, description=text)
         p.add_argument("modules", nargs="+", metavar="module")
         p.add_argument("--plain", action="store_true", help=plain_help)
-    for name, text in (("install", "install and build this clone's selection"),
+    for name, text in (("install", "install and build the selected modules (also repairs them)"),
                        ("update", "update Lucy and the modules of other makers"),
                        ("build", "rebuild what changed")):
-        sub.add_parser(name, help=text).add_argument("--plain", action="store_true", help=plain_help)
-    new_module.add_arguments(sub.add_parser("new", help="write a robot, an addon or a program of your own"))
+        sub.add_parser(name, description=text).add_argument("--plain", action="store_true", help=plain_help)
+    new_module.add_arguments(sub.add_parser("new", description="write a robot, an addon or a program of your own"))
     kinds = [*module_types(), "all"]
 
     def kind(value: str) -> str:
@@ -283,14 +280,14 @@ def build_parser() -> tuple[argparse.ArgumentParser, dict]:
             raise argparse.ArgumentTypeError(f"unknown {value!r}, choose from {', '.join(kinds)}")
         return plural
 
-    p = sub.add_parser("list", help="list the modules, or one type: lucy list robots",
-                       description="List the modules, or only one type of them.", epilog="example: lucy list robots")
+    p = sub.add_parser("list", description="list the modules, or only one type of them", epilog="example: lucy list robots")
     p.add_argument("type", nargs="?", default="all", type=kind,
                    help=f"the type of module to list: {', '.join(kinds)} (default: all)")
     for name, text in (("dev", "show each change of your modules as soon as you save it"),
                        ("stop", "stop Lucy and its robot"), ("doctor", "check ROS 2"),
-                       ("allow-usb", "Linux: let Lucy open the USB port of a real robot")):
-        sub.add_parser(name, help=text)
+                       ("allow-usb", "Linux: let Lucy open the USB port of a real robot"),
+                       ("help", "list the commands, or explain one: lucy help add")):
+        sub.add_parser(name, description=text)
     return parser, sub.choices
 
 
@@ -308,6 +305,8 @@ def complete(words: list[str]) -> list[str]:
     if words[0] == "remove":
         removable = [*module_selection.picked(ROOT, cat), *module_selection.user_ids(cat)]
         return [m for m in removable if m != "core" and m not in words]
+    if words[0] == "help" and len(words) == 1:
+        return list(build_parser()[1])
     if words[0] == "new" and len(words) == 1:
         return list(new_module.FOLDERS)
     if words[0] == "list" and len(words) == 1:
@@ -324,8 +323,13 @@ def main(argv: list[str] | None = None) -> int:
         except (OSError, ValueError):
             pass
         return 0
+    if argv[:1] == ["help"]:
+        argv = [*argv[1:2], "--help"]
+    if argv[:1] in (["-h"], ["--help"]):
+        print(__doc__.strip())
+        return 0
     try:
-        if not argv or argv[0].startswith("-") and argv[0] not in ("-h", "--help"):
+        if not argv or argv[0].startswith("-"):
             return start(argv)
         return command(parse_args(argv))
     except ValueError as exc:

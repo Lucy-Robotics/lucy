@@ -1616,6 +1616,15 @@ h6 {
   from { visibility: hidden; }
 }
 
+.outdated-page {
+  min-width: 0;
+  padding: 8px 14px;
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .wait-problem {
   display: flex;
   align-items: center;
