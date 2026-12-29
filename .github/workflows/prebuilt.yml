@@ -1,7 +1,6 @@
 name: Prebuilt Lucy
 
-# Builds the conda package of installer/prebuilt on each platform. A release publishes it, with the
-# archive installer/install.sh downloads. A pull request that changes the recipe only builds it.
+# Builds the conda packages of installer/prebuilt on each platform. release.yml calls it and publishes them.
 
 on:
   pull_request:
@@ -43,44 +42,3 @@ jobs:
           name: prebuilt-${{ matrix.runner }}
           path: build/prebuilt/*/lucy-*.conda
           if-no-files-found: error
-
-  publish:
-    name: Attach it to the release
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      TAG: ${{ github.ref_name }}
-    steps:
-      - uses: actions/checkout@v5
-      - uses: prefix-dev/setup-pixi@v0.11.3
-        with:
-          pixi-version: v0.86.0
-          run-install: false
-          cache-write: ${{ github.ref == 'refs/heads/dev' }}
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: prebuilt-*
-          merge-multiple: true
-          path: build/prebuilt
-      # Installed copies point to these packages, so a second run must not replace them.
-      - id: archive
-        run: |
-          published=$(gh release view "$TAG" --json assets --jq 'any(.assets[]; .name == "lucy-prebuilt.tar.gz" and .state == "uploaded")')
-          echo "published=$published" >> "$GITHUB_OUTPUT"
-      # Pixi reads the packages at their address while it locks, so they go first.
-      - if: steps.archive.outputs.published == 'false'
-        run: |
-          gh release upload "$TAG" build/prebuilt/*/lucy-*.conda --clobber
-          pixi run --locked prebuilt-workspace "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG"
-          gh release upload "$TAG" build/prebuilt/lucy-prebuilt.tar.gz --clobber
-      - name: Make it the latest, unless a newer one is
-        run: |
-          latest=$(gh release view --json tagName --jq .tagName)
-          if [ "$(printf '%s\n' "$latest" "$TAG" | sort -V | tail -n 1)" = "$TAG" ]; then
-            gh release edit "$TAG" --latest
-          fi

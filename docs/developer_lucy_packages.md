@@ -128,11 +128,11 @@ You pick backends, robots and addons; firmwares and drivers follow the robots th
 - Linux often blocks the USB port of the arm: the installer and the panel say to run `lucy allow-usb` once, the only step that asks for a password.
 - The modules you wrote or added by their Git address are in `modules/`, beside those of Lucy. One Lucy cannot read is left out with the reason. Their ROS code is compiled, their `[pixi]` packages are not installed.
 
-Each release publishes the packages ([prebuilt.yml](../.github/workflows/prebuilt.yml)). To build and try them, from a commit that is on GitHub:
+Each release publishes the packages ([release.yml](../.github/workflows/release.yml)). To build and try them, from a commit that is on GitHub:
 
 ```bash
 pixi run prebuilt-package                              # build/prebuilt/<platform>/lucy-*.conda
-pixi run prebuilt-workspace https://<download folder>  # build/prebuilt/lucy-prebuilt.tar.gz, once the packages are at that URL
+pixi run prebuilt-workspace https://<download folder>  # build/prebuilt/lucy-prebuilt.tar.gz, then upload it with the packages to that URL
 LUCY_DIR=~/lucy-try LUCY_RELEASE=file://$PWD/build/prebuilt sh installer/install.sh   # the lucy command then starts this one
 ```
 

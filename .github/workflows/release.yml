@@ -4,8 +4,10 @@ name: Release
 # 1. Run this workflow with the version (e.g. v0.4.0). It branches release/<version> off dev
 #    and writes version.txt. A person then opens the PRs to master and dev (PRs opened with
 #    GITHUB_TOKEN would not trigger ci.yml, so the required ci-ok would never report).
-# 2. After the master PR merges: gh release create <version> --target master --latest=false
-#    The tag push runs the lucy-exe job, which attaches the Lucy installer to that release.
+# 2. After the master PR merges, push the tag <version> on master. It builds Lucy.exe and the
+#    packages, attaches them to a draft release, then publishes it. To write the notes first:
+#    gh release create <version> --draft. Never publish it by hand: a published release is
+#    frozen (immutable releases) and its tag name cannot be used again.
 
 on:
   workflow_dispatch:
@@ -58,11 +60,9 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   lucy-exe:
-    name: Build the Lucy installer and attach it to the release
+    name: Build the Lucy installer
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: windows-latest
-    permissions:
-      contents: write
     defaults:
       run:
         working-directory: apps/windows
@@ -91,24 +91,44 @@ jobs:
           name: Lucy
           path: apps/windows/releases
 
-      - name: Create or update the GitHub release
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $tag = "${{ github.ref_name }}"
-          gh release view $tag 2>$null
-          if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --title "Lucy $tag" --generate-notes --latest=false
-            if ($LASTEXITCODE -ne 0) { throw "Could not create the GitHub release." }
-          }
-          vpk upload github --repoUrl "${{ github.server_url }}/${{ github.repository }}" --token $env:GH_TOKEN `
-            --tag $tag --merge --publish --channel stable --outputDir releases
-          if ($LASTEXITCODE -ne 0) { throw "Could not upload the Lucy installer to the GitHub release." }
-
   prebuilt:
     name: Prebuilt Lucy
-    needs: lucy-exe
+    if: startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/prebuilt.yml
+
+  publish:
+    name: Publish the release
+    needs: [lucy-exe, prebuilt]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write
-    uses: ./.github/workflows/prebuilt.yml
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: v0.86.0
+          run-install: false
+          cache-write: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: prebuilt-*
+          merge-multiple: true
+          path: build/prebuilt
+      - uses: actions/download-artifact@v4
+        with:
+          name: Lucy
+          path: build/lucy-exe
+      - run: pixi run --locked prebuilt-workspace "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG"
+      - name: Attach every file to the draft, then publish it
+        run: |
+          mv build/lucy-exe/*-Setup.exe build/lucy-exe/Lucy.exe
+          newest=$(printf '%s\n' "$(gh release view --json tagName --jq .tagName)" "$TAG" | sort -V | tail -n 1)
+          gh release view "$TAG" > /dev/null 2>&1 ||
+            gh release create "$TAG" --draft --verify-tag --title "Lucy $TAG" --generate-notes
+          gh release upload "$TAG" --clobber build/prebuilt/*/lucy-*.conda build/prebuilt/lucy-prebuilt.tar.gz \
+            build/lucy-exe/Lucy.exe build/lucy-exe/*.nupkg build/lucy-exe/releases.stable.json
+          gh release edit "$TAG" --draft=false --latest="$([ "$newest" = "$TAG" ] && echo true || echo false)"

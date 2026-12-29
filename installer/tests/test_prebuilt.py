@@ -177,6 +177,15 @@ def test_an_installed_lucy_compiles_and_talks_as_a_clone():
             assert value.replace("$PIXI_PROJECT_ROOT/../..", "$PIXI_PROJECT_ROOT") == env[name]
 
 
+def test_the_packages_are_locked_from_this_computer_then_named_at_their_published_address(packages):
+    manifest = write_workspace.render(packages, URL)
+    local = write_workspace.local_addresses(manifest, packages, URL)
+    assert URL not in local
+    lock = "".join(f"- conda: {package.as_posix()}\n" for package in packages)
+    assert write_workspace.published_addresses(local, packages, URL) == manifest
+    assert write_workspace.published_addresses(lock, packages, URL) == "".join(f"- conda: {URL}/{package.name}\n" for package in packages)
+
+
 def test_the_archive_holds_all_that_installs_the_packages(tmp_path):
     for name in ("pixi.toml", "pixi.lock", "commit"):
         (tmp_path / name).write_text(name)
