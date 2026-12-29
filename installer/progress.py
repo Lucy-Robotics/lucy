@@ -19,14 +19,17 @@ interleaving would leave a line of the old frame behind.
 
 Only the standard library: install.py runs on the system Python, before Pixi exists.
 Without a terminal (CI, pipes, `--plain`, LUCY_PLAIN=1) `Progress.usable()` is False and
-install.py keeps its line-by-line output.
+install.py keeps its line-by-line output. With LUCY_PROGRESS=json, `ReportedProgress` prints the same
+steps as JSON lines: lucyd keeps them, and the Control Panel draws them.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
+import signal
 import sys
 import threading
 import time
@@ -41,6 +44,9 @@ from terminal_text import ANSI_RE, clock_text, display_width, enable_ansi, fit
 LOG_LINES = 4  # lines of output shown under the running step
 TAIL_LINES = 40  # lines of the failed step reprinted at the end
 FRAME_INTERVAL = 0.05  # seconds between two redraws while output flows
+REPORT_INTERVAL = 0.5  # seconds between two JSON lines while output flows
+REPORTED_ERRORS = 5
+REPORT_PREFIX = "progress: "  # control_panel/src/Services/lucyd/progress.ts reads it
 
 FRACTION_RE = re.compile(r"^\s*\[(\d+)/(\d+)\]")  # ninja "[42/87] ...", yarn "[1/4] ..."
 PACKAGE_DONE_RE = re.compile(r"^Finished\s+<<<\s+\S+")  # colcon, one per package
@@ -75,6 +81,11 @@ class Step:
         if self.status == "ok":
             return 1.0
         return self.done / self.total if self.total else None
+
+    def count(self) -> str:
+        if self.status == "ok":
+            return ""
+        return f"{self.done}/{self.total}" if self.total else f"{self.packages} pkgs" if self.packages else ""
 
     def elapsed(self, now: float) -> float:
         return (self.ended if self.ended is not None else now) - self.started
@@ -113,7 +124,7 @@ class Progress:
             self.log_path.parent.mkdir(parents=True, exist_ok=True)
             self._log_file = open(self.log_path, "w", encoding="utf-8", errors="replace")
             self.record(f"# lucy install, {datetime.now():%Y-%m-%d %H:%M:%S}")
-        self._write("\x1b[?25l")  # hide the cursor while the display is live
+        self._show_cursor(False)  # while the display is live
 
     # --- entry points used by install.py -----------------------------------------------
 
@@ -132,14 +143,14 @@ class Progress:
         """Clear the display and show the cursor, for a prompt or a program that needs the terminal."""
         with self.lock:
             self._erase()
-            self._write("\x1b[?25h")
+            self._show_cursor(True)
             self._suspended += 1
         try:
             yield
         finally:
             with self.lock:
                 self._suspended -= 1
-                self._write("\x1b[?25l")
+                self._show_cursor(False)
                 self.draw(force=True)
 
     def suspending(self, function: Callable) -> Callable:
@@ -163,7 +174,7 @@ class Progress:
                     self.finish(step, "cancel" if self._failed or self._cancelled else "ok")
             self.draw(force=True)
             self._closed = True
-            self._write("\x1b[?25h")
+            self._show_cursor(True)
             if self._notices:
                 self._write("\nWarnings and errors:\n")
                 for line in self._notices:
@@ -244,6 +255,9 @@ class Progress:
         with self.lock:
             self.stream.write(text)
             self.stream.flush()
+
+    def _show_cursor(self, visible: bool) -> None:
+        self._write("\x1b[?25h" if visible else "\x1b[?25l")
 
     def _erase(self) -> None:
         with self.lock:
@@ -336,15 +350,45 @@ class Progress:
             icon = self._paint("36", spin[int(now * 10) % len(spin)])
         label = fit(step.label, label_width, glyphs["cut"])
         label += " " * (label_width - display_width(label))
-        extra = ""
-        if step.status != "ok":
-            if step.total:
-                extra = f"{step.done}/{step.total}  "
-            elif step.packages:
-                extra = f"{step.packages} pkgs  "
+        extra = f"{step.count()}  " if step.count() else ""
         fraction = step.fraction()
         if fraction is None and step.status in ("fail", "cancel"):
             fraction = 0.0  # a step that is over stops moving
         bar = self._bar(fraction, bar_width, now)
         index = f"{number}/{total}".ljust(index_width)
         return f"{icon} {index} {label} [{bar}]  {extra}{clock_text(step.elapsed(now))}"
+
+
+class ReportedProgress(Progress):
+    """One JSON line each time the steps change, instead of a frame."""
+
+    def __init__(self, estimated_steps: int, **options):
+        self._reported = ""
+        super().__init__(estimated_steps, **options)
+        self.colour = False
+
+    def _show_cursor(self, visible: bool) -> None:
+        pass
+
+    def draw(self, force: bool = False) -> None:
+        with self.lock:
+            now = self.clock()
+            if self._closed or (not force and now - self._last_draw < REPORT_INTERVAL):
+                return
+            self._last_draw = now
+            steps = [{"label": step.label, "status": step.status, "fraction": step.fraction(), "count": step.count(),
+                      "lines": list(step.recent) if step.status == "run" else []} for step in self.steps]
+            errors = [line for line in self._notices if "error" in line.lower()][-REPORTED_ERRORS:]
+            report = json.dumps({"total": max(self.estimated, len(self.steps)), "steps": steps, "errors": errors})
+            if report != self._reported:
+                self._reported = report
+                self._write(f"{REPORT_PREFIX}{report}\n")
+
+
+def display_class() -> Optional[type[Progress]]:
+    """The display that fits who reads the output; None for plain lines."""
+    if os.environ.get("LUCY_PROGRESS") == "json":
+        # lucyd stops an update with SIGTERM: as Ctrl-C, it also ends the commands, each in its own session.
+        signal.signal(signal.SIGTERM, signal.default_int_handler)
+        return ReportedProgress
+    return Progress if Progress.usable() else None

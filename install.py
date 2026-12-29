@@ -60,7 +60,7 @@ import module_selection  # noqa: E402
 from place import lucy_bin_dir  # noqa: E402
 from workspace_overlay import built_in_another_env, drop_foreign_overlay, note_build_env  # noqa: E402
 from lanes import Lanes, io_task, shared_io  # noqa: E402
-from progress import Progress  # noqa: E402
+from progress import Progress, display_class  # noqa: E402
 from tasks import Task, run_graph  # noqa: E402
 import local_environment  # noqa: E402
 
@@ -1234,13 +1234,14 @@ def main(argv: Optional[list[str]] = None) -> int:
     display = None
     lanes = None
     close_display = lambda: display.close() if display else None  # noqa: E731
-    if not args.plain and Progress.usable():
+    shown = None if args.plain else display_class()
+    if shown:
         load_dotenv(ROOT)
         cat = module_selection.catalog()
         modules = args.modules if args.modules is not None else module_selection.selected(ROOT, cat)
         developer = True if args.developer else env_flag("DEV")
-        display = Progress(estimate_steps(args.mode, args.skip_build, developer, modules),
-                           log_path=Path.home() / ".cache" / "lucy" / "install.log")
+        display = shown(estimate_steps(args.mode, args.skip_build, developer, modules),
+                        log_path=Path.home() / ".cache" / "lucy" / "install.log")
         lanes = Lanes(display)
         flow = {"run_command": lanes.run_command, "log": lanes.log, "io": lanes.lane,
                 "jobs": parallel_jobs(), "cancel": lanes.cancel}

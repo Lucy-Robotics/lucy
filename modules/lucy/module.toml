@@ -57,6 +57,7 @@ module_type = "robot"
 type = "service"
 description = "Install a module (lucy add), with what it needs"
 exec = ["python", "%w/installer/lucy_cli.py", "add", "%1"]
+env = { LUCY_PROGRESS = "json" }
 
 [[units."add@".args]]
 name = "module"
@@ -66,6 +67,7 @@ kind = "catalog-module"
 type = "service"
 description = "Remove a module (lucy remove), with what nothing needs any more"
 exec = ["python", "%w/installer/lucy_cli.py", "remove", "%1"]
+env = { LUCY_PROGRESS = "json" }
 
 [[units."remove@".args]]
 name = "module"

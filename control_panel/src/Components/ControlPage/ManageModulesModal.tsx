@@ -9,6 +9,7 @@ import { AppstoreAddOutlined } from '@ant-design/icons';
 import { MovableModal } from '../MovableModal.tsx';
 import { ChamferCheckbox } from '../ChamferCheckbox.tsx';
 import { CopyableCommand } from '../CopyableCommand.tsx';
+import { ModuleUpdateProgress } from './ModuleUpdateProgress.tsx';
 import type { ManagedModules } from '../../Utils/manageModules.ts';
 import { moduleChanges, modulesCommand } from '../../Utils/modulesCommand.ts';
 import type { ModuleUpdate } from '../../hooks/useModuleUpdate.ts';
@@ -71,7 +72,7 @@ export function ManageModulesModal({ kind, modules, label = (id) => id, descript
                 </Button>,
             ]}
         >
-            <Space direction="vertical" style={{ width: '100%' }} size="middle">
+            {updater?.running ? <ModuleUpdateProgress change={updater.running} label={label} /> : <Space direction="vertical" style={{ width: '100%' }} size="middle">
                 <CopyableCommand command={`lucy list ${plural}`} />
                 {modules.supported.length === 0 && <Text style={{ color: UI_TEXT_SUBTLE }}>Lucy did not send its list of supported {plural}.</Text>}
                 <div style={TWO_COLUMNS}>
@@ -107,7 +108,7 @@ export function ManageModulesModal({ kind, modules, label = (id) => id, descript
                         <Text style={{ color: UI_TEXT_SUBTLE }}>Run this in your terminal.</Text>
                     </>
                 )}
-            </Space>
+            </Space>}
         </MovableModal>
     );
 }

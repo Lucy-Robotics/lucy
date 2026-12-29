@@ -1,4 +1,5 @@
 import io
+import json
 import re
 import subprocess
 import sys
@@ -14,7 +15,7 @@ if str(ROOT.parent) not in sys.path:
 
 import install  # noqa: E402
 import lucy_cli  # noqa: E402
-from progress import Progress, clean_label  # noqa: E402
+from progress import REPORT_PREFIX, Progress, ReportedProgress, clean_label  # noqa: E402
 from lanes import Lanes  # noqa: E402
 from terminal_text import ANSI_RE, display_width  # noqa: E402
 
@@ -320,3 +321,39 @@ def test_the_step_total_reads_dev_from_the_env_file(tmp_path, monkeypatch):
     monkeypatch.setattr(install, "estimate_steps", lambda mode, skip, developer, modules: developers.append(developer) or 1)
     assert install.main(["--skip-build", "--modules", "core"]) == 0
     assert developers == [True]
+
+
+def reports(printed: str) -> list[dict]:
+    return [json.loads(line.removeprefix(REPORT_PREFIX)) for line in printed.splitlines() if line.startswith(REPORT_PREFIX)]
+
+
+def test_the_reported_steps_hold_what_the_terminal_shows():
+    screen = Screen()
+    ui = Lanes(ReportedProgress(3, stream=screen))
+    ui.log("Installing ...")
+    ui.log("Building ...")
+    ui.run_command(py("print('[1/4] a'); print('[3/4] b')"))
+    assert reports(screen.getvalue())[-1] == {"total": 3, "steps": [
+        {"label": "Installing", "status": "ok", "fraction": 1.0, "count": "", "lines": []},
+        {"label": "Building", "status": "run", "fraction": 0.75, "count": "3/4", "lines": ["[1/4] a", "[3/4] b"]}], "errors": []}
+
+
+def test_a_step_that_prints_nothing_is_reported_once():
+    screen = Screen()
+    ui = Lanes(ReportedProgress(1, stream=screen))
+    ui.log("Waiting ...")
+    ui.run_command(py("import time; time.sleep(1.5)"))
+    assert len(reports(screen.getvalue())) == 1
+
+
+def test_a_reported_failure_ends_with_the_output_in_plain_text():
+    screen = Screen()
+    ui = Lanes(ReportedProgress(1, stream=screen))
+    ui.log("Breaking ...")
+    with pytest.raises(subprocess.CalledProcessError):
+        ui.run_command(py("print('a.ts:3: ERROR: boom'); print('at line 3'); raise SystemExit(3)"))
+    ui.display.close()
+    last = reports(screen.getvalue())[-1]
+    assert last["steps"][0]["status"] == "fail" and last["errors"] == ["a.ts:3: ERROR: boom"]
+    assert "\x1b" not in screen.getvalue()
+    assert screen.getvalue().endswith("Step failed: Breaking\na.ts:3: ERROR: boom\nat line 3\n")

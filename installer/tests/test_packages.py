@@ -124,3 +124,19 @@ def test_an_update_that_fails_changes_nothing(lucy, release, problem):
     updated = lucy("update")
     assert updated.returncode == 1 and "stays as it was" in updated.stderr
     assert git(lucy.root, "rev-parse", "HEAD") == head and (lucy.packages / "pixi.lock").read_text() == ""
+
+
+def steps_of(printed):
+    """The label and the end of each step, as the panel gets them."""
+    last = [line for line in printed.splitlines() if line.startswith("progress: ")][-1]
+    return [(step["label"], step["status"]) for step in json.loads(last.removeprefix("progress: "))["steps"]]
+
+
+def test_the_panel_is_told_the_steps_of_a_change(lucy):
+    assert "progress: " not in lucy("add", "camera").stdout
+    lucy.env["LUCY_PROGRESS"] = "json"
+    assert steps_of(lucy("remove", "camera").stdout) == [("Installing packages", "ok")]
+    assert steps_of(lucy("add", "gazebo").stdout) == [("Installing packages", "ok"), ("Building what changed", "ok")]
+    (lucy.packages / "offline").touch()
+    failed = lucy("add", "camera")
+    assert failed.returncode == 1 and steps_of(failed.stdout) == [("Installing packages", "fail")]
