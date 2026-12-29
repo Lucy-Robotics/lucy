@@ -224,6 +224,7 @@ export const RobotControlPanel: React.FC = () => {
         needsConnect: isDisconnected && !isAutoConnectOn,
         noRobot,
         isSwitching,
+        picked: `${switchingTo} ${switchingBackend}`,
         switchTimedOut,
         status: stackStatus,
         robotName: robotLabel(switchingTo ?? stackStatus?.robot ?? '', robots?.names) || 'Lucy',
@@ -250,9 +251,9 @@ export const RobotControlPanel: React.FC = () => {
     // The switch ends before the page can draw the new robot: the button clicked keeps its name until then.
     const pickedRobot = useHeld(switchingTo, isHeld && !isSwitching);
     const pickedBackend = useHeld(switchingBackend, isHeld && !isSwitching);
-    const switchReason = pickedBackend !== null
-        ? `Switching to ${backendLabel(pickedBackend)}`
-        : `Starting ${robotLabel(pickedRobot ?? '', menus.robots?.names)}`;
+    const switchReason = pickedRobot !== null || pickedBackend === null
+        ? `Starting ${robotLabel(pickedRobot ?? '', menus.robots?.names)}`
+        : `Switching to ${backendLabel(pickedBackend)}`;
     const hudBlockedReason = serverRobotPackage && armUnreachable(calibrationIdentity) ? '' : blockedReason;
     const motorOverheat = useMotorOverheatGuard(isConnected, isSending, controllerConfigsFromActive);
     const trippedJointsRef = useRef(motorOverheat.trippedJoints);
@@ -656,8 +657,12 @@ export const RobotControlPanel: React.FC = () => {
         <RobotComponentStack key={serverRobotPackage} components={robotComponents(activeHardwareDoc)} sliders={sliders} page={controlPage} />
     ), isHeld);
 
-    const robotSwitchBlocked = isHeld ? switchReason : wait.isStarting
-        ? wait.reason
+    // lucyd stops a start for another choice, the launcher finishes it first.
+    const isStartLocked = lucyd === null
+        ? isHeld || wait.isStarting
+        : wait.isStarting && !isSwitching && stackStatus?.status !== 'loading';
+    const robotSwitchBlocked = isStartLocked
+        ? (isHeld ? switchReason : wait.reason)
         : switchBlockedReason(activeControllerId === '' || !isConnected ? 'none' : isSending ? 'self' : 'other');
 
     const managingProps = {
