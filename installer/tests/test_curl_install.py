@@ -100,7 +100,7 @@ def steps(machine):
             f"{git}remote add origin https://github.com/Lucy-Robotics/lucy",
             f"{git}config branch.master.remote origin",
             f"{git}config branch.master.merge refs/heads/master",
-            f"{git}fetch --quiet --depth 1 origin abc123",
+            f"{git}fetch --quiet --depth 1 origin abc123:refs/remotes/release/packages",
             f"{git}reset --quiet --hard FETCH_HEAD",
             "pixi install --locked --manifest-path .lucy/packages/pixi.toml",
             "lucy install"]

@@ -96,7 +96,9 @@ def test_the_buttons_of_the_gamepad_are_kept_with_the_configurations(lucy, tmp_p
 def test_the_folders_that_the_user_chose_are_the_ones_removed(lucy, tmp_path, from_file):
     chosen = {"LUCY_DATA_DIR": str(tmp_path / "mydata"), "LUCY_CACHE_DIR": str(tmp_path / "mycache")}
     write(tmp_path / "mydata" / "robots" / "active.yaml")
-    write(tmp_path / "mycache" / "arm.stl")
+    write(tmp_path / "mycache" / "meshes" / "arm.stl")
+    write(tmp_path / "mycache" / "of_another_program")
+    write(tmp_path / "mydata" / "of_another_program")
     if from_file:
         (lucy.root / ".git" / "info" / "exclude").write_text(".env\n")
         write(lucy.root / ".env", "".join(f"{name}={value}\n" for name, value in chosen.items()))
@@ -104,13 +106,47 @@ def test_the_folders_that_the_user_chose_are_the_ones_removed(lucy, tmp_path, fr
         lucy.env.update(chosen)
     result = uninstall(lucy, "y", "y")
     assert result.returncode == 0 and str(tmp_path / "mydata") in result.stdout
-    assert not (tmp_path / "mydata").exists() and not (tmp_path / "mycache").exists() and (tmp_path / CONFIG).exists()
+    assert os.listdir(tmp_path / "mydata") == os.listdir(tmp_path / "mycache") == ["of_another_program"]
+    assert (tmp_path / CONFIG).exists()
 
 
 @posix
 def test_a_cache_folder_that_holds_the_data_is_kept(lucy, tmp_path):
     lucy.env["LUCY_CACHE_DIR"] = str(tmp_path / ".local")
     assert uninstall(lucy, "y", "n").returncode == 0 and (tmp_path / CONFIG).exists()
+
+
+@posix
+def test_the_recordings_stay_when_the_cache_is_in_the_same_folder(lucy, tmp_path):
+    lucy.env.update(LUCY_CACHE_DIR=str(tmp_path / "both"), LUCY_DATA_DIR=str(tmp_path / "both"))
+    write(tmp_path / "both" / "robots" / "active.yaml")
+    assert uninstall(lucy, "y", "n").returncode == 0 and (tmp_path / "both" / "robots" / "active.yaml").exists()
+
+
+@posix
+def test_a_folder_of_lucy_that_holds_the_data_is_kept(lucy, tmp_path):
+    lucy.env["LUCY_DATA_DIR"] = ".lucy/data"
+    mine = lucy.root / ".lucy" / "data" / "recordings" / "wave.jsonl"
+    write(mine)
+    (lucy.root / ".git" / "info" / "exclude").write_text(".lucy\n")
+    result = uninstall(lucy, "y", "n")
+    assert result.returncode == 1 and ".lucy/data" in result.stderr and mine.exists()
+    assert [item for item in json.loads(script(lucy, "plan"))["work"] if item.endswith(".lucy/data")]
+
+
+@posix
+def test_nothing_is_asked_about_data_that_does_not_exist(lucy, tmp_path):
+    shutil.rmtree(tmp_path / ".local" / "share" / "lucy")
+    shutil.rmtree(tmp_path / ".local" / "state" / "lucy")
+    run_python(lucy, lucy.root / "installer", "import clones; clones.remember(clones.ROOT)")
+    assert json.loads(script(lucy, "plan"))["data"] is None
+    result = uninstall(lucy, "y")
+    assert result.returncode == 0 and "configurations" not in result.stdout
+    assert not (tmp_path / ".local" / "state" / "lucy").exists()
+
+
+def test_it_runs_on_a_python_without_tomllib(lucy):
+    run_python(lucy, lucy.root / "installer", "sys.modules['tomllib'] = None; import uninstall; uninstall.work(); uninstall.user_data()")
 
 
 @posix
@@ -236,7 +272,7 @@ def test_what_another_lucy_uses_stays(lucy, tmp_path):
 @pytest.mark.parametrize("before", ["#!/bin/sh\nexec '{}/lucy' \"$@\"\n", '#!/bin/sh\nexec "python3" "{}/installer/lucy_cli.py" "$@"\n'])
 def test_the_lucy_installed_before_this_one_gets_its_command_back(lucy, tmp_path, folder, before):
     other = tmp_path / folder
-    write(other / "installer" / "lucy_cli.py", "print('the other one')")
+    write(other / "installer" / "lucy_cli.py", "raise SystemExit('not with this Python')")
     write(other / "lucy", "#!/bin/sh\necho the other one\n")
     (other / "lucy").chmod(0o755)
     write(command(lucy), before.format(str(other).replace("'", "'\\''") if "exec '" in before else other))

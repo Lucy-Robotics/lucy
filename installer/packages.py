@@ -34,6 +34,8 @@ COMPILED = ROOT / ".lucy" / "compiled.json"
 # Every other package is compiled against these.
 SHARED = ("pixi.toml", "modules/core/msgs/")
 LUCYD = "apps/lucyd/"
+# install.sh writes it too.
+PUBLISHED = "refs/remotes/release/packages"
 
 
 def git(*command: str) -> str:
@@ -45,7 +47,7 @@ def packaged_commit() -> str:
     commit = (FOLDER / "commit").read_text(encoding="utf-8").strip()
     if subprocess.run([GIT, "cat-file", "-e", f"{commit}^{{commit}}"], cwd=ROOT, stderr=subprocess.DEVNULL).returncode:
         git("fetch", "--quiet", "--depth", "1", "origin", commit)
-    git("update-ref", "refs/remotes/release/packages", commit)
+    git("update-ref", PUBLISHED, commit)
     return commit
 
 
@@ -188,7 +190,7 @@ def update() -> int:
                 archive.extractall(download, filter="data")
             if git("branch", "--show-current").strip() == "master":
                 commit = Path(download, "commit").read_text(encoding="utf-8").strip()
-                git("fetch", "--quiet", "origin", commit)
+                git("fetch", "--quiet", "origin", f"+{commit}:{PUBLISHED}")
                 git("merge", "--quiet", "--ff-only", commit)
             else:
                 git("pull", "--quiet", "--ff-only")

@@ -34,9 +34,13 @@ def started_by_command() -> Path | None:
     return Path((found[1] or found[2]).replace("'\\''", "'")).resolve() if found else None
 
 
+def clones_file() -> Path:
+    return state_folder() / "clones"
+
+
 def known() -> list[Path]:
     """The one of the command comes last. It can be older than the list."""
-    file = state_folder() / "clones"
+    file = clones_file()
     listed = [Path(line) for line in file.read_text(encoding="utf-8").splitlines()] if file.is_file() else []
     current = started_by_command()
     return [folder for folder in listed if folder != current] + ([current] if current else [])
@@ -46,7 +50,7 @@ def remember(root: Path) -> None:
     """Called before the command starts `root`, which hides the Lucy it started."""
     folders = [folder for folder in known() if folder != root] + [root]
     state_folder().mkdir(parents=True, exist_ok=True)
-    (state_folder() / "clones").write_text("".join(f"{folder}\n" for folder in folders), encoding="utf-8")
+    clones_file().write_text("".join(f"{folder}\n" for folder in folders), encoding="utf-8")
 
 
 def another_lucy() -> Path | None:
@@ -56,8 +60,10 @@ def another_lucy() -> Path | None:
 
 def start_instead(other: Path) -> None:
     """The command that starts this Lucy starts the other one."""
-    text = lucy_command().read_text(encoding="utf-8")
-    found = STARTS.search(text)
-    folder = str(other).replace("'", "'\\''") if found[1] else str(other)
+    if sys.platform == "win32":
+        text = lucy_command().read_text(encoding="utf-8")
+        text = text.replace(STARTS.search(text)[2], str(other))
+    else:  # As install.sh: that script finds the Python of a Lucy on packages and of a compiled one.
+        text = "#!/bin/sh\nexec '{}' \"$@\"\n".format(str(other / "lucy").replace("'", "'\\''"))
     with lucy_command().open("w", encoding="utf-8", newline="") as command:
-        command.write(text.replace(found[1] or found[2], folder))
+        command.write(text)
