@@ -506,11 +506,10 @@ h6 {
   --fill: var(--color-surface-3);
   min-width: 0;
   padding: 2px 8px;
-  overflow: hidden;
   color: var(--color-text-primary);
   font: 12px/20px var(--font-mono);
-  text-overflow: ellipsis;
-  white-space: pre;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .copyable-command > .ant-btn {

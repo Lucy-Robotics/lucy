@@ -10,9 +10,10 @@ import { INSTANCE_API_PORT, ROBOT_URDF, ROS_SERVICES, ROS_TOPICS, instanceUnit, 
 /**
  * unreachable: no backend at all. idle: lucyd answers, no robot runs.
  * connected: lucyd runs one emulated InMoov and its ROS bridge answers.
+ * phone: the ROS bridge answers but lucyd does not, as on another device.
  * closing: lucyd answers, then says that it closes and is gone.
  */
-export type Connection = 'unreachable' | 'idle' | 'connected' | 'closing';
+export type Connection = 'unreachable' | 'idle' | 'connected' | 'phone' | 'closing';
 
 const INSTANCE = 'inmoov_urdf';
 const ROBOT_UNIT = `lucy.emulator@${INSTANCE}`;
@@ -69,18 +70,19 @@ const rosbridge: Answer = (text) => {
  * streams. A connection the state does not serve is closed, like an absent backend.
  */
 export async function fakeBackend(page: Page, connection: Connection, log?: (line: string) => void) {
+    const hasRobot = connection === 'connected' || connection === 'phone';
     // The ROS service probes the bridge over HTTP before dialing it.
     await page.route(/\/(api|api-port\/\d+)\/ros(\?|$)/, (route) => (
-        connection === 'connected' ? route.fulfill({ status: 426 }) : route.fulfill({ status: 502 })
+        hasRobot ? route.fulfill({ status: 426 }) : route.fulfill({ status: 502 })
     ));
     await page.route(/\/robot\/description$/, (route) => (
-        connection === 'connected' ? route.fulfill({ body: ROBOT_URDF }) : route.fulfill({ status: 502 })
+        hasRobot ? route.fulfill({ body: ROBOT_URDF }) : route.fulfill({ status: 502 })
     ));
-    let isLucydGone = connection === 'unreachable';
+    let isLucydGone = connection === 'unreachable' || connection === 'phone';
     const controllerWatchers: ((controller: string) => void)[] = [];
     await page.routeWebSocket(/.*/, (socket) => {
         const path = new URL(socket.url()).pathname;
-        if (connection === 'connected' && path.endsWith('/robot/stream')) {
+        if (hasRobot && path.endsWith('/robot/stream')) {
             socket.send(JSON.stringify({ client_id: 'a11y' }));
             socket.send(JSON.stringify({ description: 'changed' }));
             socket.onMessage((text) => {
@@ -92,7 +94,7 @@ export async function fakeBackend(page: Page, connection: Connection, log?: (lin
             return;
         }
         const answer = path === '/lucyd' && !isLucydGone ? lucyd(connection)
-            : connection === 'connected' && /^\/(api|api-port\/\d+)\/ros$/.test(path) ? rosbridge
+            : hasRobot && /^\/(api|api-port\/\d+)\/ros$/.test(path) ? rosbridge
                 : null;
         if (!answer) {
             log?.(`${path} closed`);

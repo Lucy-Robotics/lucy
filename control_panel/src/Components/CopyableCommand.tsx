@@ -8,7 +8,7 @@ import { CopyButton } from './CopyButton';
 export function CopyableCommand({ command }: { command: string }) {
     return (
         <div className="copyable-command">
-            <code className="chamfer-box" title={command}>{command}</code>
+            <code className="chamfer-box">{command}</code>
             <CopyButton key={command} text={command} what={command} />
         </div>
     );
