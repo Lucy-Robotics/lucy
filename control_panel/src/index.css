@@ -879,6 +879,21 @@ h6 {
   z-index: 2;
 }
 
+/* Invisible, so that the slider is easy to grab: 28 px around the handle, 24 px along the rail. */
+.joint-control-card .ant-slider:not(.ant-slider-disabled) .ant-slider-handle::before {
+  width: 28px !important;
+  height: 28px !important;
+  inset-inline-start: -9px !important;
+  inset-block-start: -9px !important;
+  cursor: pointer;
+}
+
+.joint-control-card .ant-slider:not(.ant-slider-disabled)::before {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
+}
+
 .joint-control-card .ant-slider-handle::after {
   width: 6px !important;
   height: 6px !important;
@@ -917,22 +932,66 @@ h6 {
   background-color: color-mix(in srgb, var(--color-text-primary) 80%, var(--color-surface-2));
 }
 
+/* Left of the handle, the colored track shows through. */
+.slider-hover-back::before {
+  background-color: color-mix(in srgb, black 60%, transparent);
+}
+
 .slider-hover-value > span {
   position: absolute;
   z-index: 3;
   bottom: calc(100% + 11px);
-  left: 0;
+  left: var(--to);
   padding: 6px 8px;
-  /* Centred on the cursor, but never past the left end of the rail: the card would clip it. */
-  transform: translateX(max(0px, var(--to) - 50%));
+  transform: translateX(max(-50%, -11px - var(--to)));
   line-height: 18px;
   white-space: nowrap;
 }
 
 /* A tap leaves the cursor on the slider: nothing would hide the value again. */
 @media (hover: none) {
-  .slider-hover-value {
+  .joint-control-card:not(:has(.ant-slider-handle-dragging)) .slider-hover-value {
     display: none;
+  }
+}
+
+.joint-rest-mark {
+  position: absolute;
+  top: -1px;
+  width: 2px;
+  height: 14px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background-color: var(--color-text-secondary);
+  box-shadow: 0 0 0 1px var(--color-main);
+  pointer-events: none;
+}
+
+.joint-control-card:has(.joint-reset:enabled:is(:hover, :focus-visible)) .joint-rest-mark {
+  background-color: var(--color-text-primary);
+}
+
+.joint-rest-value {
+  display: none;
+}
+
+.joint-control-card:has(.joint-reset:enabled:is(:hover, :focus-visible)) .joint-rest-value {
+  display: block;
+}
+
+@keyframes joint-rest-pulse {
+  from { transform: none; }
+  60% { transform: scaleY(1.7); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .joint-rest-mark {
+    transition: transform 150ms ease-out;
+  }
+
+  .joint-control-card:has(.joint-reset:enabled:is(:hover, :focus-visible)) .joint-rest-mark {
+    transform: scaleY(1.4);
+    animation: joint-rest-pulse 150ms ease-out;
   }
 }
 
