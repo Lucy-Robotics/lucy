@@ -7,9 +7,12 @@ import type { LucydClient } from './client.ts';
 import { isReport } from './progress.ts';
 
 const SHOWN_LINES = 5;
+
+export const isRunStart = (line: string): boolean => line.startsWith('lucyd: starting ');
+
 /** lucyd adds its own lines to a unit's log, and keeps the log of the earlier runs above the last `starting`. */
 export const printedByLastRun = (logs: string[]): string[] => logs
-    .slice(logs.map((line) => line.startsWith('lucyd: starting ')).lastIndexOf(true) + 1)
+    .slice(logs.map(isRunStart).lastIndexOf(true) + 1)
     .filter((line) => !line.startsWith('lucyd: '));
 
 /** What the failed unit said last. The units that needed it did not run: their log is the one of an earlier start. */

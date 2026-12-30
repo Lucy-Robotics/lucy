@@ -64,6 +64,15 @@ test('each poll shows the last report of this run, and none of an earlier one', 
     assert.deepEqual(shown.at(-1)!.progress, { total: 2, steps: [step], errors: [] });
 });
 
+test('the last report is kept once it has left the log, but not when the unit starts again', async () => {
+    const start = 'lucyd: starting `lucy.add@poses`';
+    const logs = [[start, report()], ['no report any more'], [report(), 'lucyd: killed by a signal', start]];
+    const request = async () => ({ kind: 'unit', unit: { summary: { state: logs.length > 1 ? 'active' : 'inactive' }, logs: logs.shift() } });
+    const shown: RunningChange[] = [];
+    await followUpdate({ request } as unknown as LucydClient, 'lucy.add@poses', (change) => shown.push(change), 0);
+    assert.deepEqual(shown.slice(1).map(({ progress }) => progress !== null), [true, true, false]);
+});
+
 test('a failure names the step that failed, and leaves the reports out of what was printed', async () => {
     const { client } = lucyd({ 'lucy.add@poses': ['failed'] },
         ['no space left', report({ label: 'Installing packages', status: 'fail', fraction: null, count: '', lines: [] })]);

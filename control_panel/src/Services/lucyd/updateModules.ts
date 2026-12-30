@@ -5,7 +5,7 @@
 
 import type { ModuleChanges } from '../../Utils/modulesCommand.ts';
 import type { LucydClient } from './client.ts';
-import { printedByFailed, printedByLastRun } from './failure.ts';
+import { isRunStart, printedByFailed, printedByLastRun } from './failure.ts';
 import { isLive } from './launch.ts';
 import { lastReport, type UpdateProgress } from './progress.ts';
 import type { ModuleInfo } from './types.ts';
@@ -22,9 +22,10 @@ export interface RunningChange {
 
 type Show = (change: RunningChange) => void;
 
+const unitsOf = (modules: ModuleInfo[]) => modules.flatMap(({ units }) => units);
+
 /** The module change lucyd runs now, whoever started it. */
-export const runningUpdate = (modules: ModuleInfo[]): string | undefined => modules
-    .flatMap(({ units }) => units)
+export const runningUpdate = (modules: ModuleInfo[]): string | undefined => unitsOf(modules)
     .find((unit) => UPDATE_UNIT.test(unit.name) && isLive(unit))?.name;
 
 /**
@@ -42,14 +43,24 @@ export async function followUpdate(client: LucydClient, unit: string, show: Show
             return null;
         });
         if (reply?.kind !== 'unit') continue;
-        progress = lastReport(printedByLastRun(reply.unit.logs)) ?? progress;
+        const { summary, logs } = reply.unit;
+        // lucyd gives only the end of a log. Once the start of the run has left it, so may have its last report.
+        progress = lastReport(printedByLastRun(logs)) ?? (logs.some(isRunStart) ? null : progress);
         show({ action, id, progress });
-        const { summary } = reply.unit;
         if (isLive(summary)) continue;
         if (summary.state !== 'failed') return [];
         const step = progress?.steps.find(({ status }) => status === 'fail');
         const reason = step && progress?.errors.length ? progress.errors : await printedByFailed(client, [unit]);
         return [step ? `${step.label} failed` : `lucy ${action} ${id} failed`, ...reason];
+    }
+}
+
+/** For a visitor of the public website, whom lucyd refuses `get`: only the state of the change is known. */
+export async function followState(unit: string, modules: () => ModuleInfo[], pollMs = POLL_MS): Promise<string[]> {
+    for (;;) {
+        const listed = unitsOf(modules()).find(({ name }) => name === unit);
+        if (!listed || !isLive(listed)) return listed?.state === 'failed' ? [unit.replace(UPDATE_UNIT, 'lucy $1 $2 failed')] : [];
+        await new Promise((resolve) => setTimeout(resolve, pollMs));
     }
 }
 

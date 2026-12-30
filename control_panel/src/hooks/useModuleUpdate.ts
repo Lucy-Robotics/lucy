@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { LucydClient } from '../Services/lucyd/client.ts';
 import type { ModuleInfo } from '../Services/lucyd/types.ts';
-import { followUpdate, runningUpdate, updateModules, type RunningChange } from '../Services/lucyd/updateModules.ts';
+import { followState, followUpdate, runningUpdate, updateModules, type RunningChange } from '../Services/lucyd/updateModules.ts';
 import type { ModuleChanges } from '../Utils/modulesCommand.ts';
 
 export interface ModuleUpdate {
@@ -26,6 +26,8 @@ export function useModuleUpdate(client: LucydClient | null, modules: ModuleInfo[
     const [problem, setProblem] = useState<string[]>([]);
     const [isDone, setIsDone] = useState(false);
     const isBusy = useRef(false);
+    const latestModules = useRef(modules);
+    latestModules.current = modules;
 
     const follow = async (run: (client: LucydClient) => Promise<string[]>) => {
         if (!client || isBusy.current) return;
@@ -53,7 +55,7 @@ export function useModuleUpdate(client: LucydClient | null, modules: ModuleInfo[
         // `modules` may still hold the followed change just after its end.
         if (isUpdating || unit === followed.current) return;
         followed.current = unit;
-        if (unit) void follow((lucyd) => followUpdate(lucyd, unit, setRunning));
+        if (unit) void follow((lucyd) => followUpdate(lucyd, unit, setRunning).catch(() => followState(unit, () => latestModules.current)));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [unit, isUpdating]);
 

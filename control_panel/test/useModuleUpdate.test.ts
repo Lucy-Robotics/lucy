@@ -1,4 +1,4 @@
-import { act, render, waitFor } from './react-harness.ts';
+import { act, render, wait, waitFor } from './react-harness.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
@@ -66,5 +66,42 @@ test('the next change another page starts is shown too, even before the end of t
     states['lucy.add@b'] = 'inactive';
     await act(async () => refresh());
     assert.ok(await waitFor(() => current.isDone && !current.isUpdating));
+    await view.unmount();
+});
+
+for (const end of ['inactive', 'failed']) {
+    test(`a visitor of the public website follows the update of the owner until it is ${end}, without an error of its own`, async () => {
+        const request = async () => { throw '`get` is not allowed on this transport'; };
+        const client = { request, getStatus: () => 'connected' } as unknown as LucydClient;
+        const list = (state: string) => [{ units: [{ name: 'lucy.add@poses', state }] }] as unknown as ModuleInfo[];
+        const seen: ModuleUpdate[] = [];
+        let setState!: (state: string) => void;
+        const view = await render(React.createElement(function Probe() {
+            const [modules, setModules] = React.useState(() => list('active'));
+            setState = (state) => setModules(list(state));
+            seen.push(useModuleUpdate(client, modules));
+            return null;
+        }));
+        await act(() => wait(1500));
+        assert.deepEqual(seen.at(-1)!.running, { action: 'add', id: 'poses', progress: null });
+        assert.ok(seen.every(({ problem }) => problem.length === 0));
+        await act(async () => setState(end));
+        assert.ok(await waitFor(() => !seen.at(-1)!.isUpdating));
+        assert.deepEqual(seen.at(-1)!.problem, end === 'failed' ? ['lucy add poses failed'] : []);
+        await view.unmount();
+    });
+}
+
+test('the owner who reloads the page during an update still sees why it failed', async () => {
+    const request = async () => ({ kind: 'unit', unit: { summary: { state: 'failed' }, logs: ['no internet'] } });
+    const client = { request, getStatus: () => 'connected' } as unknown as LucydClient;
+    const modules = [{ units: [{ name: 'lucy.add@poses', state: 'active' }] }] as unknown as ModuleInfo[];
+    let current!: ModuleUpdate;
+    const view = await render(React.createElement(function Probe() {
+        current = useModuleUpdate(client, modules);
+        return null;
+    }));
+    assert.ok(await waitFor(() => current.problem.length > 0));
+    assert.deepEqual(current.problem, ['lucy add poses failed', 'no internet']);
     await view.unmount();
 });
