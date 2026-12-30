@@ -943,7 +943,8 @@ h6 {
   bottom: calc(100% + 11px);
   left: var(--to);
   padding: 6px 8px;
-  transform: translateX(max(-50%, -11px - var(--to)));
+  /* Not `transform`: .ant-tooltip-inner animates it, and the value would trail the cursor. */
+  translate: max(-50%, -11px - var(--to));
   line-height: 18px;
   white-space: nowrap;
 }
