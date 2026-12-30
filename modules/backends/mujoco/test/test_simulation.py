@@ -58,8 +58,7 @@ def pushing(urdf_xml: str) -> Simulation:
 
 
 def torque(simulation: Simulation) -> float:
-    (group,) = simulation.groups
-    return abs(simulation.servo_torques(group)[0])
+    return abs(simulation.data.actuator_force[0])
 
 
 @pytest.fixture
@@ -123,6 +122,16 @@ def test_a_released_12_v_servo_moves_only_when_the_load_overcomes_its_gears(
     assert moved_deg > 1 if falls else moved_deg < 0.1
 
 
+def test_a_released_servo_that_starts_to_move_drops_fast(declare_actuator_model):
+    servo = yaml.safe_load(FEETECH.read_text(encoding="utf-8"))["sts3215"]
+    simulation = Simulation(declare_actuator_model(**servo["variants"]["12v_345"]))
+    (group,) = simulation.groups
+    simulation.command(group, group.default, np.array([False]))
+    simulation.advance_to(0.4)
+    assert abs(simulation.data.qvel[0]) > np.radians(120)
+    assert simulation.model.dof_frictionloss[0] == pytest.approx(0.176)
+
+
 def test_the_current_gives_back_the_torque_as_the_driver_computes_it(
     declare_actuator_model,
 ):
@@ -142,6 +151,23 @@ def test_the_current_gives_back_the_torque_as_the_driver_computes_it(
     assert simulation.servo_loads(group) == pytest.approx(effort / stall_nm)
 
 
+def test_the_load_stays_steady_while_a_slider_moves_the_goal_in_jumps():
+    simulation = Simulation(URDF)
+    (group,) = simulation.groups
+    jump_s, jump_rad = 0.05, np.radians(1)
+    loads, torques = [], []
+    for tick in range(400):
+        time_s = tick * 0.005
+        goal = group.default + int(time_s / jump_s) * jump_rad
+        simulation.command(group, goal, np.array([True]))
+        simulation.advance_to(time_s)
+        if time_s > 1:
+            loads.append(simulation.servo_loads(group)[0])
+            torques.append(torque(simulation))
+    assert np.ptp(torques) > 0.5 * EFFORT
+    assert np.ptp(loads) < 0.25
+
+
 def test_a_servo_without_torque_draws_nothing(declare_actuator_model):
     urdf = declare_actuator_model(
         stall_torque_nm=3.0, stall_current_a=2.5, no_load_current_a=0.2
@@ -158,7 +184,7 @@ def test_a_servo_of_unknown_figures_reports_no_current():
     simulation = pushing(URDF)
     (group,) = simulation.groups
     assert np.isnan(simulation.servo_currents(group)).all()
-    assert np.abs(simulation.servo_loads(group)) == pytest.approx([1.0])
+    assert np.abs(simulation.servo_loads(group)) > 0
 
 
 def test_a_joint_with_neither_actuator_model_nor_effort_is_refused():

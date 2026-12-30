@@ -62,6 +62,17 @@ def stall_and_no_load_amps(actuator_model: str | None) -> tuple[float, float]:
     )
 
 
+def released_dynamics(actuator_model: str | None) -> tuple[float, float, float]:
+    """Return the damping without power, the friction once moving and the speed it starts at."""
+    figures = actuator_spec(actuator_model) if actuator_model else {}
+    dynamics = figures.get("dynamics", {})
+    return (
+        dynamics.get("released_damping", dynamics.get("damping", 0.0)),
+        dynamics.get("moving_friction", 0.0),
+        dynamics.get("moving_rad_s", math.inf),
+    )
+
+
 def _add_servo(spec: mujoco.MjSpec, name: str, actuator_model: str | None) -> None:
     joint = spec.joint(name)
     figures = actuator_spec(actuator_model) if actuator_model else {}
