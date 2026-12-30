@@ -3,55 +3,63 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { CheckOutlined, CloseOutlined, LoadingOutlined, MinusOutlined } from '@ant-design/icons';
+import { CaretRightOutlined, CheckOutlined, CloseOutlined, MinusOutlined } from '@ant-design/icons';
 import { Typography } from 'antd';
 import { UI_ACCENT_GREEN, UI_ERROR, UI_TEXT_PRIMARY_ON_DARK, UI_TEXT_SECONDARY_MUTED } from '../../Constants/uiTheme.ts';
 import type { UpdateStep } from '../../Services/lucyd/progress.ts';
 import type { RunningChange } from '../../Services/lucyd/updateModules.ts';
-import { LoadingBar } from '../LoadingBar.tsx';
+import { ChamferBar } from '../ChamferBar.tsx';
 
 const { Text } = Typography;
 const ICONS = {
-    run: <LoadingOutlined style={{ color: UI_ACCENT_GREEN }} />,
+    wait: null,
+    run: <CaretRightOutlined style={{ color: UI_ACCENT_GREEN }} />,
     ok: <CheckOutlined style={{ color: UI_ACCENT_GREEN }} />,
     fail: <CloseOutlined style={{ color: UI_ERROR }} />,
     cancel: <MinusOutlined style={{ color: UI_TEXT_SECONDARY_MUTED }} />,
 };
-const LINE = 18;
-/** As many as installer/progress.py keeps, so that the window does not move as they come. */
+const LINES = 4;
+const LINE_HEIGHT = 18;
 const LINES_STYLE = {
-    height: 4 * LINE, lineHeight: `${LINE}px`, margin: '6px 0 0', overflow: 'hidden', whiteSpace: 'pre', textOverflow: 'ellipsis',
-    fontSize: 11, color: UI_TEXT_SECONDARY_MUTED,
+    height: LINES * LINE_HEIGHT, lineHeight: `${LINE_HEIGHT}px`, margin: 0, overflow: 'hidden', whiteSpace: 'pre', textOverflow: 'ellipsis',
+    fontFamily: 'inherit', fontSize: 11, color: UI_TEXT_SECONDARY_MUTED,
 } as const;
+/** About what the usual steps take, so that the window does not shrink until they are known. */
+const USUAL_HEIGHT = 366;
 
-function Step({ label, status, fraction, count, lines }: UpdateStep) {
+/** Its height never changes: the bar has its place before it is there. */
+function Step({ number, step: { label, status, fraction, count } }: { number: number; step: UpdateStep }) {
+    const isRunning = status === 'run';
     return (
-        <div>
-            <div style={{ display: 'flex', gap: 8, color: UI_TEXT_PRIMARY_ON_DARK }}>
-                {ICONS[status]}
-                <span style={{ flex: 1 }}>{label}</span>
-                <span style={{ color: UI_TEXT_SECONDARY_MUTED }}>{count}</span>
-            </div>
-            {status === 'run' && (
-                <>
-                    <div role="progressbar" aria-label={label} aria-valuenow={fraction === null ? undefined : Math.round(fraction * 100)} style={{ marginTop: 6 }}>
-                        <LoadingBar progress={fraction ?? 0} />
-                    </div>
-                    <pre style={LINES_STYLE}>{lines.join('\n')}</pre>
-                </>
-            )}
-        </div>
+        <li style={{ display: 'grid', gridTemplateColumns: '14px 16px minmax(0, 1fr) auto', columnGap: 6, gridTemplateRows: '20px 12px', fontSize: 13, lineHeight: '20px', color: isRunning || status === 'fail' ? UI_TEXT_PRIMARY_ON_DARK : UI_TEXT_SECONDARY_MUTED }}>
+            <span>{ICONS[status]}</span>
+            <span>{number}</span>
+            <span title={label} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
+            <span style={{ color: UI_TEXT_SECONDARY_MUTED }}>{count}</span>
+            {isRunning && fraction !== null && <div style={{ gridColumn: '3 / -1' }}><ChamferBar fraction={fraction} label={label} isThin /></div>}
+        </li>
     );
 }
 
-export function ModuleUpdateProgress({ change: { action, id, progress }, label }: { change: RunningChange; label: (id: string) => string }) {
+export function ModuleUpdateProgress({ change: { add, remove, progress }, label }: { change: RunningChange; label: (id: string) => string }) {
+    const title = [...(add.length > 0 ? [`Adding ${add.map(label).join(', ')}`] : []), ...(remove.length > 0 ? [`Removing ${remove.map(label).join(', ')}`] : [])].join('. ');
+    const steps = progress?.steps ?? [];
+    const running = steps.filter(({ status }) => status === 'run');
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <Text strong role="status" style={{ color: UI_TEXT_PRIMARY_ON_DARK }}>{action === 'add' ? 'Adding' : 'Removing'} {label(id)}</Text>
-                {progress && progress.total > 1 && <Text style={{ color: UI_TEXT_SECONDARY_MUTED }}>{progress.steps.filter(({ status }) => status === 'ok').length}/{progress.total} steps</Text>}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minHeight: steps.length > 0 ? undefined : USUAL_HEIGHT }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                <Text strong role="status" style={{ color: UI_TEXT_PRIMARY_ON_DARK }}>{title}</Text>
+                <Text style={{ color: UI_TEXT_SECONDARY_MUTED, whiteSpace: 'nowrap' }}>{steps.length > 0 && `${steps.filter(({ status }) => status === 'ok').length}/${steps.length} steps`}</Text>
             </div>
-            {progress?.steps.map((step, index) => <Step key={index} {...step} />)}
+            {steps.length > 0 && (
+                <>
+                    <ChamferBar fraction={steps.reduce((sum, { fraction }) => sum + (fraction ?? 0), 0) / steps.length} label={title} />
+                    <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                        {steps.map((step, index) => <Step key={index} number={index + 1} step={step} />)}
+                    </ol>
+                    <pre style={LINES_STYLE}>{running.flatMap(({ lines }) => lines.slice(-Math.floor(LINES / running.length))).join('\n')}</pre>
+                </>
+            )}
         </div>
     );
 }

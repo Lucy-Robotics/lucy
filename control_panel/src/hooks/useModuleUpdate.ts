@@ -11,9 +11,9 @@ import type { ModuleChanges } from '../Utils/modulesCommand.ts';
 
 export interface ModuleUpdate {
     isUpdating: boolean;
-    /** The change being made, null before the first one starts. */
+    /** The changes being made, null before they start. */
     running: RunningChange | null;
-    /** What the change that failed printed. */
+    /** What the failed update printed. */
     problem: string[];
     /** The last update made every change. */
     isDone: boolean;

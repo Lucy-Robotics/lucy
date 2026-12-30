@@ -158,6 +158,13 @@ def test_remove_drops_a_module_and_refuses_core(clone, capsys):
     assert "core is always installed" in capsys.readouterr().err
 
 
+def test_the_panel_adds_and_removes_modules_in_one_install(clone):
+    root, calls = clone
+    _select(root, ["teleop_hand", "poses", "so_arm101_urdf"])
+    assert lucy_cli.main(["__change", "random+-poses+reset+-teleop_hand"]) == 0
+    assert calls == [["--modules", "so_arm101_urdf,random,reset"]]
+
+
 def test_without_a_saved_selection_remove_starts_from_every_module(clone):
     root, calls = clone
     assert lucy_cli.main(["remove", "gazebo"]) == 0

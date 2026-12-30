@@ -11,7 +11,7 @@ from pathlib import Path
 INSTALLER = Path(__file__).resolve().parents[1]
 # `pixi exec` runs git, `pixi run` runs the command, the others only change or read the manifest of the packages.
 PIXI = f"""#!{sys.executable}
-import json, os, pathlib, re, signal, sys, time
+import json, os, pathlib, re, signal, subprocess, sys, time
 words = sys.argv[1:]
 if words[0] == "exec":
     os.execvp("git", words[3:])
@@ -27,7 +27,8 @@ if words[0] == "workspace":
 elif (manifest.parent / "offline").exists():
     sys.exit(1)
 elif (manifest.parent / "stopped").exists():
-    os.kill(os.getppid(), signal.SIGTERM)
+    packages = subprocess.check_output(["ps", "-o", "ppid=", "-p", str(os.getppid())])  # the parent of pixi_install.py
+    os.kill(int(packages), signal.SIGTERM)
     time.sleep(30)
 """
 WORKSPACE = """[environments]

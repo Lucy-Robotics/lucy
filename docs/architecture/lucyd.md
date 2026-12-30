@@ -115,7 +115,7 @@ default = "default"
 | Key | Meaning |
 |-----|---------|
 | `name` | Shown by the clients and the error messages |
-| `kind` | `module`: the id of an installed module of type `module_type`. `catalog-module`: any id of `installer/modules.json`. `file`: the name, without `.<extension>`, of a file of `dir` |
+| `kind` | `module`: the id of an installed module of type `module_type`. `catalog-module`: ids of `installer/modules.json`, joined by `+`, with a `-` before one to remove. `file`: the name, without `.<extension>`, of a file of `dir` |
 | `module_files` | Files a `module` must hold: the start of another one is refused, and the panel greys it out |
 | `default` | Value when the start gives none |
 
@@ -286,7 +286,7 @@ rename the file, it refuses to start. When it cannot write it, it logs the first
 
 `LUCYD_PUBLIC_LISTEN=127.0.0.1:7422` (or `lucyd run --public-listen`) opens a second WebSocket, off by
 default, whose visitors can list the robots and switch the emulated one (`start` and `stop` of
-`lucy.emulator@`). Everything else is refused: the real robot, Gazebo, `lucy.add@`, `reload`. The rights
+`lucy.emulator@`). Everything else is refused: the real robot, Gazebo, `lucy.change@`, `reload`. The rights
 come from the port, not from a header a visitor could forge, so any `Origin` is accepted there.
 
 Route `/lucyd` of the site to that port, never to the panel or to 7421. With Caddy:

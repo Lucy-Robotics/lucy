@@ -136,14 +136,18 @@ test('a failed update shows what the command printed', async () => {
 });
 
 test('a running update takes the place of the boxes and shows its steps, bars and last lines', async () => {
-    const running = { action: 'add' as const, id: 'inmoov_i2_urdf', progress: { total: 3, steps: [
+    const running = { add: ['inmoov_i2_urdf'], remove: ['robocar_urdf'], progress: { steps: [
         { label: 'Installing packages', status: 'ok' as const, fraction: 1, count: '', lines: [] },
+        { label: 'Building the panel', status: 'run' as const, fraction: null, count: '', lines: ['transforming...'] },
         { label: 'Building', status: 'run' as const, fraction: 0.5, count: '42/84', lines: ['[42/84] foo.cpp'] },
+        { label: 'Warming up', status: 'wait' as const, fraction: null, count: '', lines: [] },
     ], errors: [] } };
     const updater = { isUpdating: true, running, problem: [], isDone: false, update: async () => undefined };
     const view = await render(React.createElement(ManageModulesModal, { ...robotModules(ROBOTS), updater, onClose: () => {} }));
-    assert.match(document.body.textContent!, /Adding InMoov i2[\s\S]*1\/3 steps[\s\S]*Installing packages[\s\S]*Building[\s\S]*42\/84[\s\S]*\[42\/84\] foo\.cpp/);
-    assert.equal(document.querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow'), '50');
+    assert.match(document.body.textContent!, /Adding InMoov i2\. Removing robocar_urdf1\/4 steps1Installing packages2Building the panel3Building42\/844Warming up[\s\S]*\[42\/84\] foo\.cpp/);
+    const bars = [...document.querySelectorAll('[role="progressbar"]')].map((bar) => [bar.getAttribute('aria-label'), bar.getAttribute('aria-valuenow')]);
+    assert.deepEqual(bars, [['Adding InMoov i2. Removing robocar_urdf', '38'], ['Building', '50']], 'no bar for a step that does not count');
+    assert.equal(document.querySelectorAll('.anticon-spin').length, 1, 'only the Update button spins');
     assert.equal(document.querySelector('input[type="checkbox"]'), null);
     await view.unmount();
 });

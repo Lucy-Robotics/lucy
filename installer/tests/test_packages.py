@@ -149,7 +149,7 @@ def test_the_panel_is_told_the_steps_of_a_change(lucy):
     assert steps_of(lucy("add", "gazebo").stdout) == [("Installing packages", "ok"), ("Building what changed", "ok")]
     (lucy.packages / "offline").touch()
     failed = lucy("add", "camera")
-    assert failed.returncode == 1 and steps_of(failed.stdout) == [("Installing packages", "fail")]
+    assert failed.returncode == 1 and steps_of(failed.stdout) == [("Installing packages", "fail"), ("Building what changed", "wait")]
     log = lucy.root / ".lucy" / "install.log"
     assert f"Full log: {log.resolve()}" in failed.stdout and "$ pixi workspace" in log.read_text()
 
@@ -157,7 +157,7 @@ def test_the_panel_is_told_the_steps_of_a_change(lucy):
 @pytest.mark.parametrize("stop, status", [("raise KeyboardInterrupt", "cancel"), ("run(['no-such-command'])", "fail")])
 def test_a_step_that_stops_is_not_reported_as_done(lucy, stop, status):
     code = ("import sys; sys.path.insert(0, 'installer'); import packages\n"
-            f"with packages.steps(1) as (log, run):\n    log('Installing ...')\n    {stop}")
+            f"with packages.steps([]) as (log, run):\n    log('Installing ...')\n    {stop}")
     stopped = subprocess.run([sys.executable, "-c", code], cwd=lucy.root, env={**lucy.env, "LUCY_PROGRESS": "json"},
                              capture_output=True, text=True)
     assert steps_of(stopped.stdout) == [("Installing", status)]

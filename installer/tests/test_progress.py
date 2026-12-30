@@ -48,7 +48,7 @@ def test_the_display_keeps_only_the_last_four_lines_of_the_running_step(tmp_path
 
 
 def test_only_the_running_step_shows_log_lines():
-    ui, screen = make()
+    ui, screen = make(planned=["First", "Second", "Third", "Fourth"])
     ui.log("First ...")
     ui.run_command(py("print('from first')"))
     ui.log("Second ...")
@@ -69,8 +69,10 @@ def test_the_step_bar_follows_ninja_and_yarn_counters():
 def test_colcon_finished_packages_are_counted():
     ui, _ = make()
     ui.log("Building ...")
-    ui.run_command(py("print('Starting >>> a'); print('Finished <<< a [1s]'); print('Finished <<< b [2s]')"))
-    assert ui.display.steps[0].packages == 2
+    ui.run_command(py("print('Packages to compile: 4'); print('Finished <<< a [1s]'); print('[1/9] of the compiler');"
+                      "print('Finished <<< b [2s]'); print('Finished <<< a [0s]')"))
+    step = ui.display.steps[0]
+    assert (step.count(), step.fraction()) == ("2/4", 0.5), "a second try of colcon finishes the same packages again"
 
 
 def test_carriage_return_progress_lines_are_split():
@@ -125,8 +127,8 @@ def test_a_command_without_a_log_gets_its_own_step():
     assert len(ui.display.steps) == 1
 
 
-def test_the_total_grows_when_more_steps_show_up_than_estimated():
-    ui, screen = make(steps=1)
+def test_the_total_grows_when_more_steps_show_up_than_planned():
+    ui, screen = make(planned=["A"])
     for name in ("A", "B", "C"):
         ui.log(f"{name} ...")
     ui.display.close()
@@ -167,7 +169,7 @@ def test_long_lines_are_cut_to_the_terminal_width():
 
 def test_older_steps_are_folded_when_the_terminal_is_short():
     screen = Screen()
-    ui = Lanes(Progress(30, stream=screen, columns=lambda: (100, 14)))
+    ui = Lanes(Progress(stream=screen, columns=lambda: (100, 14)))
     for number in range(12):
         ui.log(f"Step {number} ...")
     frame = last_frame(screen)
@@ -189,30 +191,46 @@ def test_usable_is_false_without_a_terminal_or_with_lucy_plain(monkeypatch):
     assert Progress.usable(Tty()) is False
 
 
-def test_estimate_steps_follows_the_flags(monkeypatch):
-    monkeypatch.setattr(install.sys, "platform", "linux")
-    for flag in ("LUCY_BUILD_REALSENSE", "LUCY_SKIP_WARM_UP", "LUCY_SKIP_FIRMWARE_SETUP"):
-        monkeypatch.delenv(flag, raising=False)
-    assert install.estimate_steps("install", True, False, ["core"]) == 2
-    assert install.estimate_steps("install", False, True, ["core"]) == 6
-    assert install.estimate_steps("install", False, False, ["core", "hardware"]) == 7
-    assert install.estimate_steps("repair", False, False, ["core"]) == 9
-    assert install.estimate_steps("build-only", False, False, ["core"]) == 5
+PLANNED = ["Checking free disk space", "Pixi install", "Rust toolchain", "Building ROS workspace", "Building lucyd",
+           "Installing control panel dependencies", "Building the control panel"]
 
 
-def test_estimate_steps_counts_the_steps_that_open_only_on_some_setups(monkeypatch):
-    for flag in ("LUCY_BUILD_REALSENSE", "LUCY_SKIP_WARM_UP", "LUCY_SKIP_FIRMWARE_SETUP"):
-        monkeypatch.delenv(flag, raising=False)
-    modules = ["core", "hardware"]
-    monkeypatch.setattr(install.sys, "platform", "darwin")
-    assert install.estimate_steps("install", False, False, modules) == 8
-    monkeypatch.setenv("LUCY_SKIP_WARM_UP", "1")
-    assert install.estimate_steps("install", False, False, modules) == 7
+@pytest.fixture
+def plan(monkeypatch):
     monkeypatch.setattr(install.sys, "platform", "linux")
+    for flag in ("LUCY_BUILD_REALSENSE", "LUCY_SKIP_WARM_UP"):
+        monkeypatch.delenv(flag, raising=False)
+    return lambda mode="install", skip_build=False, developer=False, modules=("core",), env="full": install.planned_steps(
+        mode, skip_build, developer, list(modules), env)
+
+
+def test_the_planned_steps_follow_the_flags(plan):
+    assert plan() == PLANNED
+    assert plan(skip_build=True) == PLANNED[:2]
+    assert plan(developer=True) == PLANNED[:-1]
+    assert plan("build-only") == PLANNED[2:]
+    assert plan("repair") == [PLANNED[0], "Removing the old builds", "Solving the packages again", *PLANNED[1:]]
+    assert plan(env="local") == [PLANNED[0], "Solving the packages of the modules", *PLANNED[1:]]
+    assert plan(modules=["core", "hardware"])[2] == "Firmware toolchain"
+
+
+def test_the_planned_steps_hold_those_of_some_setups_only(plan, monkeypatch):
     monkeypatch.setenv("LUCY_BUILD_REALSENSE", "1")
-    assert install.estimate_steps("install", False, False, modules) == 8
-    monkeypatch.setenv("LUCY_SKIP_FIRMWARE_SETUP", "1")
-    assert install.estimate_steps("install", False, False, modules) == 7
+    assert plan() == [*PLANNED, "Building librealsense"]
+    monkeypatch.delenv("LUCY_BUILD_REALSENSE")
+    monkeypatch.setattr(install.sys, "platform", "darwin")
+    assert plan() == [*PLANNED, "Warming up the first launch"]
+    monkeypatch.setenv("LUCY_SKIP_WARM_UP", "1")
+    assert plan() == PLANNED
+
+
+def test_the_planned_steps_are_shown_from_the_start_and_one_that_was_not_comes_before_the_next():
+    ui, screen = make(planned=["Installing", "Building"])
+    ui.log("Installing ...")
+    assert "○ 2/2 Building" in last_frame(screen)[-1]
+    ui.log("Installing tmux ...")
+    ui.log("Building ...")
+    assert [(step.label, step.status) for step in ui.display.steps] == [("Installing", "ok"), ("Installing tmux", "ok"), ("Building", "run")]
 
 
 def fake_flow(seen):
@@ -273,7 +291,7 @@ def test_no_line_is_wider_than_the_terminal_with_several_steps_running():
 
 def test_the_height_is_shared_between_the_running_steps_and_folds_the_finished_ones():
     screen = Screen()
-    ui = Lanes(Progress(30, stream=screen, columns=lambda: (100, 16)))
+    ui = Lanes(Progress(stream=screen, columns=lambda: (100, 16)))
     for number in range(6):
         ui.log(f"Done {number} ...")
     lanes = [ui.lane(), ui.lane()]
@@ -286,7 +304,7 @@ def test_the_height_is_shared_between_the_running_steps_and_folds_the_finished_o
 
 
 def test_the_overall_bar_counts_finished_steps_and_the_fractions_of_running_ones():
-    ui, screen = make(steps=4)
+    ui, screen = make(planned=["Done", "A", "B", "Later"])
     done, a, b = ui.lane(), ui.lane(), ui.lane()
     done.log("Done ...")
     done.close(True)
@@ -301,7 +319,7 @@ def test_the_overall_bar_counts_finished_steps_and_the_fractions_of_running_ones
 
 
 def test_the_overall_bar_never_goes_past_full():
-    ui, _ = make(steps=1)
+    ui, _ = make()
     for name in "ABC":
         lane = ui.lane()
         lane.log(f"{name} ...")
@@ -309,7 +327,7 @@ def test_the_overall_bar_never_goes_past_full():
     assert ui.display.overall() <= 1.0
 
 
-def test_the_step_total_reads_dev_from_the_env_file(tmp_path, monkeypatch):
+def test_the_planned_steps_read_dev_from_the_env_file(tmp_path, monkeypatch):
     monkeypatch.setattr(install.os, "environ", {k: v for k, v in install.os.environ.items() if k != "DEV"})
     (tmp_path / ".env").write_text("DEV=true\n")
     monkeypatch.setattr(install, "ROOT", tmp_path)
@@ -319,7 +337,7 @@ def test_the_step_total_reads_dev_from_the_env_file(tmp_path, monkeypatch):
     monkeypatch.setattr(install, "confirm_install", install.confirm_install)
     monkeypatch.setattr(install, "print_prerequisite_report", install.print_prerequisite_report)
     developers = []
-    monkeypatch.setattr(install, "estimate_steps", lambda mode, skip, developer, modules: developers.append(developer) or 1)
+    monkeypatch.setattr(install, "planned_steps", lambda mode, skip, developer, modules, env: developers.append(developer) or [])
     assert install.main(["--skip-build", "--modules", "core"]) == 0
     assert developers == [True]
 
@@ -330,18 +348,19 @@ def reports(printed: str) -> list[dict]:
 
 def test_the_reported_steps_hold_what_the_terminal_shows():
     screen = Screen()
-    ui = Lanes(ReportedProgress(3, stream=screen))
+    ui = Lanes(ReportedProgress(["Installing", "Building", "Later"], stream=screen))
     ui.log("Installing ...")
     ui.log("Building ...")
     ui.run_command(py("print('[1/4] a'); print('[3/4] b')"))
-    assert reports(screen.getvalue())[-1] == {"total": 3, "steps": [
+    assert reports(screen.getvalue())[-1] == {"steps": [
         {"label": "Installing", "status": "ok", "fraction": 1.0, "count": "", "lines": []},
-        {"label": "Building", "status": "run", "fraction": 0.75, "count": "3/4", "lines": ["[1/4] a", "[3/4] b"]}], "errors": []}
+        {"label": "Building", "status": "run", "fraction": 0.75, "count": "3/4", "lines": ["[1/4] a", "[3/4] b"]},
+        {"label": "Later", "status": "wait", "fraction": None, "count": "", "lines": []}], "errors": []}
 
 
 def test_the_log_keeps_the_output_next_to_the_reports():
     screen = Screen()
-    ui = Lanes(ReportedProgress(1, stream=screen))
+    ui = Lanes(ReportedProgress(stream=screen))
     ui.log("Building ...")
     ui.run_command(py("print('\\n'.join(f'\\x1b[32mline {i}\\x1b[0m' for i in range(10)))"))
     printed = [line for line in screen.getvalue().splitlines() if not line.startswith(REPORT_PREFIX)]
@@ -350,7 +369,7 @@ def test_the_log_keeps_the_output_next_to_the_reports():
 
 def test_a_step_that_prints_nothing_is_reported_once():
     screen = Screen()
-    ui = Lanes(ReportedProgress(1, stream=screen))
+    ui = Lanes(ReportedProgress(stream=screen))
     ui.log("Waiting ...")
     ui.run_command(py("import time; time.sleep(1.5)"))
     assert len(reports(screen.getvalue())) == 1
@@ -359,7 +378,7 @@ def test_a_step_that_prints_nothing_is_reported_once():
 def test_a_reported_failure_leaves_each_line_once_in_plain_text(tmp_path):
     screen = Screen()
     log = tmp_path / "install.log"
-    ui = Lanes(ReportedProgress(1, stream=screen, log_path=log))
+    ui = Lanes(ReportedProgress(stream=screen, log_path=log))
     ui.log("Breaking ...")
     with pytest.raises(subprocess.CalledProcessError):
         ui.run_command(py("print('a.ts:3: ERROR: boom'); print('at line 3'); raise SystemExit(3)"))
@@ -372,7 +391,7 @@ def test_a_reported_failure_leaves_each_line_once_in_plain_text(tmp_path):
 
 
 def test_what_lucyd_reads_is_utf8_whatever_the_encoding_of_the_pipe():
-    code = ("import sys; from progress import display_class; from lanes import Lanes; ui = Lanes(display_class()(1));"
+    code = ("import sys; from progress import display_class; from lanes import Lanes; ui = Lanes(display_class()());"
             "ui.run_command([sys.executable, '-c', 'print(chr(0x27a4), \"Done with warnings\")']); ui.display.close()")
     env = {**os.environ, "LUCY_PROGRESS": "json", "PYTHONIOENCODING": "cp1252"}  # as on Windows
     done = subprocess.run(py(code), cwd=ROOT, env=env, capture_output=True)
@@ -396,7 +415,7 @@ except KeyboardInterrupt:
 
 def test_the_last_report_is_near_the_end_however_many_warnings_there_are():
     screen = Screen()
-    ui = Lanes(ReportedProgress(1, stream=screen))
+    ui = Lanes(ReportedProgress(stream=screen))
     ui.log("Building ...")
     with pytest.raises(subprocess.CalledProcessError):
         ui.run_command(py("print('\\n'.join(f'warning {i}' for i in range(300))); print('error: boom'); raise SystemExit(1)"))
@@ -408,7 +427,7 @@ def test_the_last_report_is_near_the_end_however_many_warnings_there_are():
 
 def test_only_the_errors_of_the_failed_step_are_reported():
     screen = Screen()
-    ui = Lanes(ReportedProgress(2, stream=screen))
+    ui = Lanes(ReportedProgress(stream=screen))
     ui.log("Rust ...")
     ui.run_command(py("print('warning: unused variable: `error`')"))
     ui.log("Panel ...")
@@ -421,7 +440,7 @@ def test_only_the_errors_of_the_failed_step_are_reported():
 
 def test_a_warning_that_names_an_error_is_not_reported_as_one():
     screen = Screen()
-    ui = Lanes(ReportedProgress(1, stream=screen))
+    ui = Lanes(ReportedProgress(stream=screen))
     ui.log("Building ...")
     warning = "a.cpp:12:7: warning: unused variable 'error'"
     with pytest.raises(subprocess.CalledProcessError):
@@ -445,7 +464,7 @@ YARN_WITHOUT_NETWORK = """\
 
 def test_the_reason_yarn_failed_is_reported_and_not_its_summary():
     screen = Screen()
-    ui = Lanes(ReportedProgress(1, stream=screen))
+    ui = Lanes(ReportedProgress(stream=screen))
     ui.log("Panel ...")
     code = f"import sys; sys.stdout.buffer.write({YARN_WITHOUT_NETWORK.encode()!r}); raise SystemExit(1)"
     with pytest.raises(subprocess.CalledProcessError):
@@ -481,7 +500,7 @@ CMake Error at CMakeLists.txt:9 (find_package):
 ])
 def test_an_error_over_several_lines_is_reported_with_its_cause(printed, reported):
     screen = Screen()
-    ui = Lanes(ReportedProgress(1, stream=screen))
+    ui = Lanes(ReportedProgress(stream=screen))
     ui.log("Building ...")
     with pytest.raises(subprocess.CalledProcessError):
         ui.run_command(py(f"import sys; sys.stdout.buffer.write({printed.encode()!r}); raise SystemExit(1)"))
@@ -491,7 +510,7 @@ def test_an_error_over_several_lines_is_reported_with_its_cause(printed, reporte
 
 def test_a_crate_or_a_flag_named_after_errors_is_not_a_notice():
     screen = Screen()
-    ui = Lanes(ReportedProgress(1, stream=screen))
+    ui = Lanes(ReportedProgress(stream=screen))
     ui.log("Building ...")
     with pytest.raises(subprocess.CalledProcessError):
         ui.run_command(py("print('Compiling thiserror v2.0.12'); print('c++ -Werror -c a.cpp'); raise SystemExit(1)"))

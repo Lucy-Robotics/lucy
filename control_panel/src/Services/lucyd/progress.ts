@@ -5,7 +5,7 @@
 
 export interface UpdateStep {
     label: string;
-    status: 'run' | 'ok' | 'fail' | 'cancel';
+    status: 'wait' | 'run' | 'ok' | 'fail' | 'cancel';
     /** From 0 to 1, null while the command does not tell. */
     fraction: number | null;
     /** What the fraction counts, e.g. `42/87`. */
@@ -15,7 +15,6 @@ export interface UpdateStep {
 }
 
 export interface UpdateProgress {
-    total: number;
     steps: UpdateStep[];
     /** The lines of the failed step that tell an error. */
     errors: string[];

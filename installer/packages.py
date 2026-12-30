@@ -119,12 +119,12 @@ def run_shown(command: list[str]) -> None:
 
 
 @contextlib.contextmanager
-def steps(total: int) -> Iterator[tuple[Callable, Callable]]:
+def steps(planned: list[str]) -> Iterator[tuple[Callable, Callable]]:
     """`log`, which opens a step, and what runs a command in it. In a terminal, Pixi and colcon show their own progress."""
     if display_class() is not ReportedProgress:
         yield lambda message: None, run_shown
         return
-    lanes = Lanes(ReportedProgress(total, log_path=INSTALL_LOG))
+    lanes = Lanes(ReportedProgress(planned, log_path=INSTALL_LOG))
     lane = lanes.lane()
     try:
         yield lane.log, lane.run_command
@@ -146,8 +146,9 @@ def install(features: list[str], run: Callable) -> bool:
     before = {path: path.read_bytes() for path in (MANIFEST, FOLDER / "pixi.lock")}
     names = [word for feature in features for word in ("--feature", feature)]
     try:
-        for command in (["workspace", "environment", "add", "default", *names, "--solve-group", "lucy", "--force"], ["install"]):
-            run(["pixi", *command, "--manifest-path", str(MANIFEST)])
+        for command in (["pixi", "workspace", "environment", "add", "default", *names, "--solve-group", "lucy", "--force"],
+                        [sys.executable, str(ROOT / "installer" / "pixi_install.py")]):
+            run([*command, "--manifest-path", str(MANIFEST)])
     except BaseException as error:
         for path, content in before.items():
             path.write_bytes(content)
@@ -165,7 +166,7 @@ def compile_ros(names: list[str]) -> None:
     if not names:
         shutil.rmtree(ROOT / "install", ignore_errors=True)
         return
-    print(f"Compiling {', '.join(names)}.", flush=True)
+    print(f"Packages to compile: {len(names)} ({', '.join(names)})", flush=True)
     if any(name in names for name in ("lucy_mcu_bridge", "lucy_rp2040")):
         subprocess.run([sys.executable, "modules/backends/hardware/scripts/firmware_setup.py"], cwd=ROOT, check=True)
     # Only their folders: colcon warns about each package it sees and does not build.
@@ -206,13 +207,14 @@ def build(names: list[str] | None = None) -> int:
     offered = tomllib.loads(MANIFEST.read_text(encoding="utf-8"))["environments"]["modules"]["features"]
     needs_tools = wanted["ros"] or any(name.startswith(LUCYD) for name in wanted["files"])
     needs_build = needs_tools or wanted["panel"]
-    with steps(2 if needs_build else 1) as (log, run):
-        log("Installing packages ...")
+    installing, building = "Installing packages", "Building what changed"
+    with steps([installing, building] if needs_build else [installing]) as (log, run):
+        log(f"{installing} ...")
         if not install([m for m in modules if m in offered] + (["build"] if needs_tools else []), run):
             return 1
         module_selection.save(ROOT, picks, catalog)
         if needs_build:
-            log("Building what changed ...")
+            log(f"{building} ...")
         # In a new process: this one was started without the tools that were just installed.
         try:
             run([*place.pixi_run(), "python", "installer/packages.py", "compile"])

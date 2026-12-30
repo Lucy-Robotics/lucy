@@ -731,10 +731,9 @@ def pixi_install(
     env: str = "full",
 ) -> None:
     if not (Path(project_root) / "pixi.lock").is_file():
-        log("No pixi.lock - running pixi lock (solves every platform in pixi.toml) ...")
+        log("No pixi.lock - running pixi lock, which solves every platform in pixi.toml")
         pixi_run(project_root, ["lock"], run_command)
-    log(f"Pixi install (RoboStack Jazzy, environment {env}) ...")
-    pixi_run(project_root, ["install"], run_command, env)
+    run_command([sys.executable, "installer/pixi_install.py", *pixi_command(["install"], env)[2:]], cwd=str(project_root))
     ensure_windows_libexec_shims(project_root, log)
     patch_windows_rpyutils_dll_lock(project_root, log)
 
@@ -749,7 +748,6 @@ def build_local_realsense_optional(
     if sys.platform == "win32":
         log("RealSense: LUCY_BUILD_REALSENSE set but the local build is Linux-only; skipping.")
         return
-    log("LUCY_BUILD_REALSENSE enabled - building librealsense locally ...")
     script = Path(project_root) / "installer" / "build_local_realsense.sh"
     run_command(["bash", str(script)], cwd=str(project_root))
 
@@ -814,43 +812,39 @@ def build_tasks(project_root: Path | str, io: Callable, developer: bool = False,
     hardware = modules is None or "hardware" in modules
 
     def ros_build(run_command, log):
-        log(f"Building ROS workspace (colcon), modules: {', '.join(selected)} ...")
         if drop_foreign_overlay(Path(root), env):
             log(f"Dropped the colcon setup scripts of another Pixi environment, building in {env}.")
         pixi_run(root, ["run", "ros-build"], run_command, env)
 
     def lucyd_build(run_command, log):
-        log("Building lucyd (cargo) ...")
         pixi_run(root, ["run", "lucyd-build"], run_command, env)
 
     def panel_install(run_command, log):
-        log("Installing control panel dependencies (yarn) ...")
         pixi_run(root, ["run", "panel-install"], run_command, env)
 
     def panel_build(run_command, log):
-        log("Building the control panel for production ...")
         pixi_run(root, ["run", "panel-build"], run_command, env)
 
     return [
         # The prompt and sudo of a macOS linker fix need the bare terminal.
         io_task("macos_linker", lambda rc, log: ensure_macos_linker(root, rc, log, env), io,
-                needs=needs, interactive=True, steps=0),
+                needs=needs, interactive=True),
         io_task("colcon_prepare", lambda rc, log: prepare_colcon(root, log, selected, cat), io,
-                needs=("macos_linker",), steps=0),
+                needs=("macos_linker",)),
         # colcon builds lucy_api and the Rust firmwares, so cargo must exist first.
         io_task("firmware_setup",
-                lambda rc, log: (setup_firmware_toolchain if hardware else setup_rust_toolchain)(root, rc, log, env),
-                io, needs=("colcon_prepare",), steps=int(not (hardware and env_flag("LUCY_SKIP_FIRMWARE_SETUP")))),
-        io_task("ros_build", ros_build, io, needs=("firmware_setup", "colcon_prepare")),
-        io_task("lucyd_build", lucyd_build, io, needs=("firmware_setup",)),
-        io_task("panel_install", panel_install, io, needs=("colcon_prepare",)),
-        io_task("panel_build", panel_build, io, needs=("panel_install",), when=lambda: not developer),
+                lambda rc, log: setup_firmware_toolchain(root, rc, log, env) if hardware else pixi_run(root, ["run", "rust-setup"], rc, env),
+                io, "Firmware toolchain" if hardware else "Rust toolchain", needs=("colcon_prepare",)),
+        io_task("ros_build", ros_build, io, "Building ROS workspace", needs=("firmware_setup", "colcon_prepare")),
+        io_task("lucyd_build", lucyd_build, io, "Building lucyd", needs=("firmware_setup",)),
+        io_task("panel_install", panel_install, io, "Installing control panel dependencies", needs=("colcon_prepare",)),
+        io_task("panel_build", panel_build, io, "Building the control panel", needs=("panel_install",), when=lambda: not developer),
         io_task("realsense_optional", lambda rc, log: build_local_realsense_optional(root, rc, log), io,
-                needs=("ros_build", "lucyd_build", "panel_build"),
-                steps=int(env_flag("LUCY_BUILD_REALSENSE") and sys.platform != "win32")),
-        io_task("macos_warm_up", lambda rc, log: warm_up_macos_first_launch(root, rc, log, env), io,
-                needs=("ros_build", "lucyd_build", "panel_build"), when=lambda: warm_up,
-                steps=int(sys.platform == "darwin" and not env_flag("LUCY_SKIP_WARM_UP"))),
+                "Building librealsense" if env_flag("LUCY_BUILD_REALSENSE") and sys.platform != "win32" else "",
+                needs=("ros_build", "lucyd_build", "panel_build")),
+        io_task("macos_warm_up", lambda rc, log: warm_up_macos_first_launch(root, rc, env), io,
+                "Warming up the first launch" if sys.platform == "darwin" and not env_flag("LUCY_SKIP_WARM_UP") else "",
+                needs=("ros_build", "lucyd_build", "panel_build"), when=lambda: warm_up),
     ]
 
 
@@ -866,22 +860,13 @@ def build_workspace(
 
 
 def warm_up_macos_first_launch(
-    project_root: Path | str, run_command: Callable = default_run_command, log: Log = print,
-    env: str = "full",
+    project_root: Path | str, run_command: Callable = default_run_command, env: str = "full",
 ) -> None:
+    """macOS checks every new library once."""
     if sys.platform != "darwin" or env_flag("LUCY_SKIP_WARM_UP"):
         return
-    log("Warming up the first launch (macOS checks every new library once) ...")
     run_command(pixi_command(["run", "python", "installer/macos/warm_up.py"], env),
                 check=False, cwd=str(project_root))
-
-
-def setup_rust_toolchain(
-    project_root: Path | str, run_command: Callable = default_run_command, log: Log = print,
-    env: str = "full",
-) -> None:
-    log("Rust toolchain (pixi run rust-setup) ...")
-    pixi_run(project_root, ["run", "rust-setup"], run_command, env)
 
 
 def setup_firmware_toolchain(
@@ -898,7 +883,6 @@ def setup_firmware_toolchain(
     if env_flag("LUCY_SKIP_FIRMWARE_SETUP"):
         log("Firmware toolchain: LUCY_SKIP_FIRMWARE_SETUP set — skipping")
         return
-    log("Firmware toolchain (pixi run firmware-setup) ...")
     pixi_run(project_root, ["run", "firmware-setup"], run_command, env)
 
 
@@ -1006,10 +990,9 @@ def add_to_user_path(directory: Path) -> bool:
 # --- flow --------------------------------------------------------------------
 
 
-def require_disk_space(project_root: Path, log: Log = print) -> None:
+def require_disk_space(project_root: Path) -> None:
     if env_flag("LUCY_SKIP_DISK_CHECK"):
         return
-    log(f"Checking free disk space on {project_root} ...")
     shortfalls = disk_space_shortfalls(project_root)
     if shortfalls:
         fail("disk-space", disk_space_help(shortfalls))
@@ -1048,7 +1031,6 @@ def flow_tasks(root: Path, mode: InstallMode, developer: bool, skip_build: bool,
 
     def local_lock(run_command, log):
         if local_environment.ensure(root, module_selection.local_features(modules, module_selection.catalog())):
-            log("Pixi lock (environment local: the selected modules' features) ...")
             pixi_run(root, ["lock"], run_command)
 
     def lucy_command(run_command, log):
@@ -1056,43 +1038,41 @@ def flow_tasks(root: Path, mode: InstallMode, developer: bool, skip_build: bool,
         return [w for w in [avr, install_lucy_command(root, log), install_completions(root, log)] if w]
 
     tasks = [
-        io_task("disk_check", lambda rc, log: require_disk_space(root, log), io, when=lambda: not rebuild),
-        Task("real_python", require_real_python, steps=0),
-        io_task("system_ros", system_ros, io, steps=0),
+        io_task("disk_check", lambda rc, log: require_disk_space(root), io, "Checking free disk space", when=lambda: not rebuild),
+        Task("real_python", require_real_python),
+        io_task("system_ros", system_ros, io),
         io_task("ensure_pixi", lambda rc, log: ensure_pixi(rc, log), io,
-                needs=("disk_check", "real_python", "system_ros"), interactive=True, steps=0),
+                needs=("disk_check", "real_python", "system_ros"), interactive=True),
         # After ensure_pixi: pixi global binaries need nix-ld on NixOS.
-        Task("nix_ld", check_nix_ld, needs=("ensure_pixi",), steps=0),
+        Task("nix_ld", check_nix_ld, needs=("ensure_pixi",)),
         io_task("tmux", lambda rc, log: ensure_tmux(rc, log), io,
-                needs=("nix_ld",), interactive=True, steps=0),
+                needs=("nix_ld",), interactive=True),
         io_task("egl", lambda rc, log: ensure_egl_driver(modules, rc, log), io,
-                needs=("nix_ld",), interactive=True, steps=0),
+                needs=("nix_ld",), interactive=True),
         io_task("msvc", lambda rc, log: ensure_msvc(rc, log), io,
-                needs=("nix_ld",), when=lambda: not skip_build, interactive=True, steps=0),
+                needs=("nix_ld",), when=lambda: not skip_build, interactive=True),
         io_task("prerequisites",
                 lambda rc, log: require_prerequisites(developer=developer, project_root=root,
                                                       require_build_tools=not skip_build),
-                io, needs=("tmux", "egl", "msvc"), interactive=True, steps=0),
+                io, needs=("tmux", "egl", "msvc"), interactive=True),
         io_task("repair_clean",
-                lambda rc, log: (log("Repair: removing colcon artifacts (build/, install/, log/) ..."),
-                                 remove_build_artifacts(root, log)),
-                io, needs=("prerequisites",), when=lambda: repair),
+                lambda rc, log: remove_build_artifacts(root, log),
+                io, "Removing the old builds", needs=("prerequisites",), when=lambda: repair),
         io_task("repair_lock",
-                lambda rc, log: (log("Repair: re-solving Pixi lock (pixi lock) ..."),
-                                 pixi_run(root, ["lock"], rc)),
-                io, needs=("repair_clean",), when=lambda: repair),
-        io_task("local_environment", local_lock, io,
-                needs=("repair_lock",), when=lambda: not rebuild and env == module_selection.LOCAL, steps=0),
-        io_task("pixi_install", lambda rc, log: pixi_install(root, rc, log, env), io,
+                lambda rc, log: pixi_run(root, ["lock"], rc),
+                io, "Solving the packages again", needs=("repair_clean",), when=lambda: repair),
+        io_task("local_environment", local_lock, io, "Solving the packages of the modules",
+                needs=("repair_lock",), when=lambda: not rebuild and env == module_selection.LOCAL),
+        io_task("pixi_install", lambda rc, log: pixi_install(root, rc, log, env), io, "Pixi install",
                 needs=("local_environment",), when=lambda: not rebuild),
     ]
     if skip_build:
         tasks.append(io_task("skip_build", lambda rc, log: log("Skipping workspace build (--skip-build)."),
-                             io, needs=("pixi_install",), steps=0))
+                             io, needs=("pixi_install",)))
     else:
         tasks += build_tasks(root, io, developer, modules, needs=("pixi_install",), warm_up=not rebuild)
         tasks.append(io_task("lucy_command", lucy_command, io,
-                             needs=("realsense_optional", "macos_warm_up"), steps=0))
+                             needs=("realsense_optional", "macos_warm_up")))
     return tasks
 
 
@@ -1141,13 +1121,10 @@ def run_flow(
             "skip_build": skip_build, "warnings": warnings}
 
 
-def estimate_steps(mode: InstallMode, skip_build: bool, developer: bool, modules: list[str]) -> int:
-    """How many steps run_flow will open (a `log("... ...")` each), for the display's total.
-
-    Counted on the task graph: what each active task says it opens. A guess: the display raises
-    it when more steps show up."""
-    tasks = flow_tasks(ROOT, mode, developer, skip_build, modules, "full", shared_io(print, print))
-    return sum(task.steps for task in tasks if task.when())
+def planned_steps(mode: InstallMode, skip_build: bool, developer: bool, modules: list[str], env: str) -> list[str]:
+    """What run_flow will do. The display adds what only shows up on the way, such as a missing tmux."""
+    tasks = flow_tasks(ROOT, mode, developer, skip_build, modules, env, shared_io(print, print))
+    return [task.step for task in tasks if task.step and task.when()]
 
 
 DEFAULT_JOBS = 2  # the panel next to the ROS build: the graph has no wider stage
@@ -1238,9 +1215,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     if shown:
         load_dotenv(ROOT)
         cat = module_selection.catalog()
-        modules = args.modules if args.modules is not None else module_selection.selected(ROOT, cat)
+        modules = module_selection.selected(ROOT, cat) if args.modules is None else module_selection.resolve(args.modules, cat)
         developer = True if args.developer else env_flag("DEV")
-        display = shown(estimate_steps(args.mode, args.skip_build, developer, modules), log_path=INSTALL_LOG)
+        env = module_selection.environment(modules, cat)
+        display = shown(planned_steps(args.mode, args.skip_build, developer, modules, env), log_path=INSTALL_LOG)
         lanes = Lanes(display)
         flow = {"run_command": lanes.run_command, "log": lanes.log, "io": lanes.lane,
                 "jobs": parallel_jobs(), "cancel": lanes.cancel}

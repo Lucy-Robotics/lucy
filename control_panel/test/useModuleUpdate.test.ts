@@ -8,7 +8,7 @@ import type { LucydClient } from '../src/Services/lucyd/client.ts';
 import type { Command, ModuleInfo } from '../src/Services/lucyd/types.ts';
 
 test('an update is done only when it made every change, and a refused one can be tried again', async () => {
-    let refusal: string | null = '`lucy.add@poses` is not allowed';
+    let refusal: string | null = '`lucy.change@poses` is not allowed';
     const request = async ({ cmd }: Command) => {
         if (cmd === 'start' && refusal) throw refusal;
         return { kind: 'unit', unit: { summary: { state: 'inactive' }, logs: [] } };
@@ -34,20 +34,20 @@ test('an update that runs when the page loads is shown until it ends', async () 
     let state = 'active';
     const request = async () => ({ kind: 'unit', unit: { summary: { state }, logs: [] } });
     const client = { request, getStatus: () => 'connected' } as unknown as LucydClient;
-    const modules = [{ units: [{ name: 'lucy.add@poses', state: 'active' }] }] as unknown as ModuleInfo[];
+    const modules = [{ units: [{ name: 'lucy.change@poses', state: 'active' }] }] as unknown as ModuleInfo[];
     let current!: ModuleUpdate;
     const view = await render(React.createElement(function Probe() {
         current = useModuleUpdate(client, modules);
         return null;
     }));
-    assert.ok(await waitFor(() => current.running?.id === 'poses'));
+    assert.ok(await waitFor(() => current.running?.add[0] === 'poses'));
     state = 'inactive';
     assert.ok(await waitFor(() => current.isDone && !current.isUpdating && current.running === null));
     await view.unmount();
 });
 
 test('the next change another page starts is shown too, even before the end of the first one is known', async () => {
-    const states: Record<string, string> = { 'lucy.remove@a': 'active', 'lucy.add@b': 'inactive' };
+    const states: Record<string, string> = { 'lucy.change@-a': 'active', 'lucy.change@b': 'inactive' };
     const request = async ({ unit }: { unit: string }) => ({ kind: 'unit', unit: { summary: { state: states[unit] }, logs: [] } });
     const client = { request, getStatus: () => 'connected' } as unknown as LucydClient;
     let current!: ModuleUpdate;
@@ -59,11 +59,11 @@ test('the next change another page starts is shown too, even before the end of t
         current = useModuleUpdate(client, modules);
         return null;
     }));
-    assert.ok(await waitFor(() => current.running?.id === 'a'));
-    Object.assign(states, { 'lucy.remove@a': 'inactive', 'lucy.add@b': 'active' });
+    assert.ok(await waitFor(() => current.running?.remove[0] === 'a'));
+    Object.assign(states, { 'lucy.change@-a': 'inactive', 'lucy.change@b': 'active' });
     await act(async () => refresh());
-    assert.ok(await waitFor(() => current.isUpdating && current.running?.id === 'b'));
-    states['lucy.add@b'] = 'inactive';
+    assert.ok(await waitFor(() => current.isUpdating && current.running?.add[0] === 'b'));
+    states['lucy.change@b'] = 'inactive';
     await act(async () => refresh());
     assert.ok(await waitFor(() => current.isDone && !current.isUpdating));
     await view.unmount();
@@ -73,7 +73,7 @@ for (const end of ['inactive', 'failed']) {
     test(`a visitor of the public website follows the update of the owner until it is ${end}, without an error of its own`, async () => {
         const request = async () => { throw '`get` is not allowed on this transport'; };
         const client = { request, getStatus: () => 'connected' } as unknown as LucydClient;
-        const list = (state: string) => [{ units: [{ name: 'lucy.add@poses', state }] }] as unknown as ModuleInfo[];
+        const list = (state: string) => [{ units: [{ name: 'lucy.change@poses', state }] }] as unknown as ModuleInfo[];
         const seen: ModuleUpdate[] = [];
         let setState!: (state: string) => void;
         const view = await render(React.createElement(function Probe() {
@@ -83,7 +83,7 @@ for (const end of ['inactive', 'failed']) {
             return null;
         }));
         await act(() => wait(1500));
-        assert.deepEqual(seen.at(-1)!.running, { action: 'add', id: 'poses', progress: null });
+        assert.deepEqual(seen.at(-1)!.running, { add: ['poses'], remove: [], progress: null });
         assert.ok(seen.every(({ problem }) => problem.length === 0));
         await act(async () => setState(end));
         assert.ok(await waitFor(() => !seen.at(-1)!.isUpdating));
@@ -95,7 +95,7 @@ for (const end of ['inactive', 'failed']) {
 test('the owner who reloads the page during an update still sees why it failed', async () => {
     const request = async () => ({ kind: 'unit', unit: { summary: { state: 'failed' }, logs: ['no internet'] } });
     const client = { request, getStatus: () => 'connected' } as unknown as LucydClient;
-    const modules = [{ units: [{ name: 'lucy.add@poses', state: 'active' }] }] as unknown as ModuleInfo[];
+    const modules = [{ units: [{ name: 'lucy.change@poses', state: 'active' }] }] as unknown as ModuleInfo[];
     let current!: ModuleUpdate;
     const view = await render(React.createElement(function Probe() {
         current = useModuleUpdate(client, modules);

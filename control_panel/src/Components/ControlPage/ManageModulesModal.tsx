@@ -68,6 +68,9 @@ export function ManageModulesModal({ kind, modules, label = (id) => id, descript
             ]}
         >
             {updater?.running ? <ModuleUpdateProgress change={updater.running} label={label} /> : <Space direction="vertical" style={{ width: '100%' }} size="middle">
+                {updater && updater.problem.length > 0 && (
+                    <Text role="alert" style={{ color: UI_ERROR, whiteSpace: 'pre-line' }}>{updater.problem.join('\n')}</Text>
+                )}
                 <CopyableCommand command={`lucy list ${plural}`} />
                 {modules.supported.length === 0 && <Text style={{ color: UI_TEXT_SUBTLE }}>Lucy did not send its list of supported {plural}.</Text>}
                 <div style={TWO_COLUMNS}>
@@ -93,9 +96,6 @@ export function ManageModulesModal({ kind, modules, label = (id) => id, descript
                         <Text style={{ color: UI_TEXT_SUBTLE }}>Add your own {kind}</Text>
                         <CopyableCommand command={createCommand} />
                     </div>
-                )}
-                {updater && updater.problem.length > 0 && (
-                    <Text role="alert" style={{ color: UI_ERROR, whiteSpace: 'pre-line' }}>{updater.problem.join('\n')}</Text>
                 )}
                 {!updater && command && (
                     <>

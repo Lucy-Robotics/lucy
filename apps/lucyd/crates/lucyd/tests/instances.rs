@@ -230,14 +230,14 @@ async fn argument_is_validated_against_the_template_declaration() {
 }
 
 #[tokio::test]
-async fn a_catalog_module_argument_may_name_a_module_that_is_not_installed() {
+async fn a_catalog_module_argument_names_modules_that_may_not_be_installed() {
     let workspace = robot_workspace(
         r#"
-[units."add@"]
+[units."change@"]
 type = "target"
 
-[[units."add@".args]]
-name = "module"
+[[units."change@".args]]
+name = "modules"
 kind = "catalog-module"
 "#,
     );
@@ -248,23 +248,29 @@ kind = "catalog-module"
 
     let error = daemon
         .send(Command::Start {
-            unit: "demo.add@nope".into(),
-            args: vec!["nope".into()],
+            unit: "demo.change@".into(),
+            args: vec!["inmoov_urdf+nope".into()],
         })
         .await
         .unwrap_err();
-    assert!(error.contains("not a module of the catalog"), "{error}");
+    assert!(
+        error.contains("`nope` is not a module of the catalog"),
+        "{error}"
+    );
 
-    // In the catalog, not installed.
+    // The first is in the catalog, not installed.
     daemon
         .send(Command::Start {
-            unit: "demo.add@inmoov_urdf".into(),
-            args: vec!["inmoov_urdf".into()],
+            unit: "demo.change@".into(),
+            args: vec!["inmoov_urdf+-so_arm101_urdf".into()],
         })
         .await
         .unwrap();
     daemon
-        .wait_for("demo.add@inmoov_urdf", ActiveState::Active)
+        .wait_for(
+            "demo.change@inmoov_urdf+-so_arm101_urdf",
+            ActiveState::Active,
+        )
         .await;
     daemon.shutdown().await;
 }
