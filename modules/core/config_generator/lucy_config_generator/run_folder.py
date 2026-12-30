@@ -70,7 +70,8 @@ def staged_run_folder(
             )
             yield staging
             require_unchanged(generated)
-        _replace_files(staging, run_dir)
+        with locked_dir(run_dir):
+            _replace_files(staging, run_dir)
 
 
 def write_control_stack(

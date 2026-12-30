@@ -8,7 +8,7 @@ from pathlib import Path
 
 from lucy_control_supervisor.backend_files import backend_files
 from lucy_control_supervisor.backend_files import config_dir_or_env
-from lucy_control_supervisor.backend_files import existing_files_args
+from lucy_control_supervisor.backend_files import existing_files
 from lucy_control_supervisor.calibration_status import uncalibrated_actuators
 from lucy_control_supervisor.stack_config import _StackConfig
 
@@ -21,7 +21,7 @@ class StackParams:
         self.declare_parameter("controllers_yaml", "")
         self.declare_parameter("use_mock_hardware", False)
         self.declare_parameter("autostart", True)
-        self.declare_parameter("ros2_control_file", "inmoov_ros2_control.xacro")
+        self.declare_parameter("ros2_control_file", "")
         self.declare_parameter("config_dir", "")
         self.declare_parameter("package_root", "")
         self.declare_parameter("bridge_when_uncalibrated", False)
@@ -39,20 +39,19 @@ class StackParams:
                     "config_dir needs package_root to generate the ros2_control files, "
                     "or controllers_yaml to use existing ones"
                 )
-        files = {
-            "controllers_yaml": Path(
-                self.get_parameter("controllers_yaml").value
-            ).resolve(),
-            "ros2_control_file": str(
-                self.get_parameter("ros2_control_file").value
-                or "inmoov_ros2_control.xacro"
-            ).strip(),
-        }
-        if config_dir is not None and package_root is not None:
+        controllers_yaml = Path(self.get_parameter("controllers_yaml").value).resolve()
+        ros2_control_file = str(self.get_parameter("ros2_control_file").value).strip()
+        if config_dir is None:
+            files = {
+                "controllers_yaml": controllers_yaml,
+                "ros2_control_file": ros2_control_file or "inmoov_ros2_control.xacro",
+            }
+        elif package_root is None:
+            files = existing_files(
+                controllers_yaml, ros2_control_file, mock=use_mock_hardware
+            )
+        else:
             files = backend_files(config_dir, package_root, mock=use_mock_hardware)
-        elif config_dir is not None:
-            folder = files["controllers_yaml"].parent
-            files["generated_xacro_args"] = existing_files_args(folder)
         return _StackConfig(
             urdf_path=Path(self.get_parameter("urdf_path").value).resolve(),
             base_path=Path(self.get_parameter("base_path").value).resolve(),

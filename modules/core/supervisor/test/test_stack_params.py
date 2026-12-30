@@ -40,14 +40,15 @@ def hardware(tmp_path, monkeypatch):
 
 def test_defaults_describe_a_real_robot_without_auto_recover():
     values = Params().values
-    assert values["ros2_control_file"] == "inmoov_ros2_control.xacro"
     assert values["auto_recover"] is False
     assert values["auto_recover_max"] == 3
     assert values["autostart"] is True
 
 
 def test_hardware_reports_the_actuators_without_limits(hardware):
-    values = {"controllers_yaml": "c.yaml", "urdf_path": "r.urdf"}
+    (hardware / "source.yaml").write_text(UNCALIBRATED, encoding="utf-8")
+    controllers = str(hardware / "controllers.yaml")
+    values = {"controllers_yaml": controllers, "urdf_path": "r.urdf"}
     cfg, missing = Params(config_dir=str(hardware), **values)._load_cfg()
     assert cfg.config_dir == hardware
     assert cfg.urdf_path.name == "r.urdf"
@@ -104,9 +105,22 @@ def test_existing_files_give_the_xacro_their_folder(
     assert list(cfg.generated_xacro_args) == expected
 
 
-def test_an_empty_ros2_control_file_falls_back_to_the_inmoov_one(hardware):
-    cfg = Params(ros2_control_file="")._cfg()
-    assert cfg.ros2_control_file == "inmoov_ros2_control.xacro"
+def test_without_a_config_dir_the_control_file_is_the_inmoov_one(hardware):
+    assert Params()._cfg().ros2_control_file == "inmoov_ros2_control.xacro"
+
+
+@pytest.mark.parametrize("mock, backend", [(True, "emulator"), (False, "hardware")])
+def test_existing_files_use_the_control_file_of_the_backend(hardware, mock, backend):
+    values = {
+        "config_dir": str(hardware),
+        "controllers_yaml": "c.yaml",
+        "use_mock_hardware": mock,
+    }
+    assert Params(**values)._cfg().ros2_control_file == f"{backend}.xacro"
+    mine = Params(**values, ros2_control_file="mine.xacro")._cfg()
+    assert mine.ros2_control_file == "mine.xacro"
+    generated = pytest.importorskip(f"lucy_{backend}.generated")
+    assert getattr(generated, f"{backend.upper()}_XACRO") == f"{backend}.xacro"
 
 
 def test_a_missing_or_broken_hardware_file_counts_as_uncalibrated(tmp_path):
@@ -119,10 +133,27 @@ def test_a_missing_or_broken_hardware_file_counts_as_uncalibrated(tmp_path):
     assert uncalibrated_actuators(active) != []
 
 
-def test_without_a_package_the_hardware_file_is_active_yaml(tmp_path, hardware):
-    cfg = Params(config_dir=str(hardware), controllers_yaml="c.yaml")._cfg()
-    assert cfg.source_yaml is None
-    assert cfg.hardware_yaml == hardware / "active.yaml"
+def test_existing_files_are_checked_against_their_own_source(tmp_path, hardware):
+    calibrated = (
+        "actuators:\n"
+        "  - {id: elbow, offset: 0, limit_min: -1, limit_max: 1, default: 0}\n"
+    )
+    (hardware / "active.yaml").write_text(calibrated, encoding="utf-8")
+    folder = tmp_path / "mine"
+    folder.mkdir()
+    params = Params(
+        config_dir=str(hardware), controllers_yaml=str(folder / "controllers.yaml")
+    )
+    assert params._load_cfg()[1] != []
+    (folder / "source.yaml").write_text(UNCALIBRATED, encoding="utf-8")
+    cfg, missing = params._load_cfg()
+    assert cfg.hardware_yaml == folder / "source.yaml"
+    assert missing == ["elbow"]
+    (folder / "source.yaml").write_text(calibrated, encoding="utf-8")
+    assert params._load_cfg()[1] == []
+
+
+def test_without_a_config_dir_there_is_no_hardware_file(hardware):
     assert Params(config_dir="")._cfg().hardware_yaml is None
 
 

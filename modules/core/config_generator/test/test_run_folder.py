@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
+from dataclasses import replace as replace_fields
 from pathlib import Path
 import threading
 
@@ -30,7 +31,11 @@ def generated(tmp_path):
 
 
 def _texts(folder: Path) -> dict[str, str]:
-    return {path.name: path.read_text("utf-8") for path in folder.iterdir()}
+    return {
+        path.name: path.read_text("utf-8")
+        for path in folder.iterdir()
+        if path.name != ".lock"
+    }
 
 
 @pytest.mark.parametrize("use_sim_time", [False, True])
@@ -118,6 +123,44 @@ def test_the_cache_cannot_change_and_change_back_during_a_run(
     other_command.join()
     texts = _texts(request_.run_dir)
     assert (texts["controllers.yaml"], texts["robot.urdf"]) == ("one\n", "one\n")
+
+
+def test_two_commands_do_not_mix_their_files_in_one_run_folder(
+    request_, generated, tmp_path, monkeypatch
+):
+    other_folder = tmp_path / "other"
+    other_folder.mkdir()
+    for path in generated.folder.iterdir():
+        (other_folder / path.name).write_bytes(path.read_bytes())
+    commands = {
+        "one": generated,
+        "two": PublishedFiles(other_folder, other_folder / "source.yaml", None, "one"),
+    }
+    first_replaced, second_done = threading.Event(), threading.Event()
+    replace = run_folder.replace_file
+
+    def replace_slowly(source, target):
+        replace(source, target)
+        if threading.current_thread().name == "one" and not first_replaced.is_set():
+            first_replaced.set()
+            second_done.wait(timeout=0.5)
+
+    def write(name):
+        request = replace_fields(request_, source_text=f"{name}\n")
+        with run_folder.staged_run_folder(
+            request, commands[name], use_sim_time=False
+        ) as out:
+            (out / "a.urdf").write_text(f"{name}\n", encoding="utf-8")
+
+    monkeypatch.setattr(run_folder, "replace_file", replace_slowly)
+    first = threading.Thread(target=write, args=("one",), name="one")
+    first.start()
+    assert first_replaced.wait(timeout=10)
+    write("two")
+    second_done.set()
+    first.join()
+    texts = _texts(request_.run_dir)
+    assert (texts["a.urdf"], texts["source.yaml"]) == ("two\n", "two\n")
 
 
 @pytest.mark.parametrize("missing", [None, "controllers.yaml"])

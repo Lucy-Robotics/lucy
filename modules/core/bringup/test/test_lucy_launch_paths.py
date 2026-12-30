@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import importlib.util
 from pathlib import Path
-from types import SimpleNamespace
+import sys
 
 import pytest
 
@@ -40,16 +40,10 @@ def robot(mod, tmp_path, monkeypatch):
     root = tmp_path / "arm_urdf"
     (root / "config").mkdir(parents=True)
     (root / "config" / "robot_definition.yaml").write_text("robot_name: arm\n")
-    seen = []
-
-    def ensure(source_text, config_dir, robot_root):
-        seen.append((config_dir, robot_root))
-        return SimpleNamespace(folder=config_dir.parent / "emulator")
-
     monkeypatch.setattr(mod, "_robot_root", lambda _package: root)
-    monkeypatch.setattr("lucy_emulator.generated.ensure_emulator_files", ensure)
+    monkeypatch.setitem(sys.modules, "lucy_emulator", None)
+    monkeypatch.delitem(sys.modules, "lucy_emulator.generated", raising=False)
     monkeypatch.delenv("LUCY_CONFIG_DIR", raising=False)
-    return root, seen
 
 
 def resolved(mod, **values):
@@ -65,10 +59,8 @@ def resolved(mod, **values):
 
 
 def test_launch_leaves_the_generated_files_to_the_supervisor(mod, robot, tmp_path):
-    _root, seen = robot
     config_dir = tmp_path / "user" / "hardware"
     cfg = resolved(mod, config_dir=str(config_dir))
-    assert seen == []
     assert not config_dir.exists()
     assert cfg["config_dir"] == str(config_dir)
     assert cfg["base_path"].endswith("/description")
@@ -87,4 +79,3 @@ def test_missing_robot_package_resolves_nothing(mod, robot):
     context = LaunchContext()
     context.launch_configurations.update({"robot_package": " "})
     assert mod._resolve_robot_paths(context) == []
-    assert robot[1] == []

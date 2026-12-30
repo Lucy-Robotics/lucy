@@ -11,6 +11,7 @@ from lucy_config_generator.control_files import CONTROLLERS_YAML
 from lucy_config_generator.data_dir import CONFIG_DIR_ENV
 from lucy_config_generator.definition import generation_source
 from lucy_config_generator.joint_limits import JOINT_LIMITS_FILE
+from lucy_config_generator.publish import SOURCE_FILE
 
 
 def config_dir_or_env(value: str) -> Path | None:
@@ -18,12 +19,21 @@ def config_dir_or_env(value: str) -> Path | None:
     return Path(chosen).expanduser().resolve() if chosen else None
 
 
-def existing_files_args(folder: Path) -> tuple[str, ...]:
+def existing_files(
+    controllers_yaml: Path, ros2_control_file: str, *, mock: bool
+) -> dict:
+    folder = controllers_yaml.parent
     limits = folder / JOINT_LIMITS_FILE
     args = [f"ros2_control_dir:={folder}"]
     if limits.is_file():
         args.append(f"joint_limits_file:={limits.as_posix()}")
-    return tuple(args)
+    return {
+        "controllers_yaml": controllers_yaml,
+        "ros2_control_file": ros2_control_file
+        or ("emulator.xacro" if mock else "hardware.xacro"),
+        "generated_xacro_args": tuple(args),
+        "source_yaml": folder / SOURCE_FILE,
+    }
 
 
 def backend_files(config_dir: Path, package_root: Path, *, mock: bool) -> dict:
