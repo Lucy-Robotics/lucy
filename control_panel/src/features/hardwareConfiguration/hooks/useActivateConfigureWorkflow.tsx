@@ -337,7 +337,7 @@ export function useActivateConfigureWorkflow({
                 const wet = startConfigurePipeline(
                     {
                         robot_package: rp,
-                        mapping_file: buildOnly ? targetConfigName.trim() : '',
+                        mapping_file: targetConfigName.trim(),
                         boards_to_flash: boardsToFlash,
                         dry_run: false,
                         build_only: buildOnly,

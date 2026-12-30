@@ -3,18 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from lucy_config_generator.schema import BOARD_CLASS_I2C_PWM_ONLY
-from lucy_config_store.store import ConfigStore
 
 from .models import FirmwarePaths
-
-
-def resolve_mapping_input(store: ConfigStore, mapping_file: str) -> tuple[str, str]:
-    if mapping_file:
-        mapping_path = Path(mapping_file)
-        if mapping_file.endswith(".yaml") and mapping_path.is_file():
-            return mapping_path.stem, mapping_path.read_text(encoding="utf-8")
-        return mapping_file, store.read_named_yaml(mapping_file)
-    return store.get_active_name(), store.read_active_yaml()
 
 
 def select_boards_to_process(data: dict, requested: list[str]) -> set[str] | None:

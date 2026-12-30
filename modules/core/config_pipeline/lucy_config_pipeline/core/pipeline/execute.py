@@ -3,12 +3,15 @@ from __future__ import annotations
 from collections.abc import Callable
 from contextlib import ExitStack
 
+from lucy_config_generator.effective_config import content_digest
+from lucy_config_generator.effective_config import EffectiveConfig
 from lucy_config_generator.uncalibrated import require_firmware_limits
 from lucy_config_generator.uncalibrated import UncalibratedError
 from lucy_config_store.store import ConfigStore
 
 from .build import build_failed_lines
 from .build import run_build_phase
+from .config_resolution import resolve_config
 from .flash import flash_picotool_timeout_seconds
 from .flash import flash_uptime_wait_seconds
 from .flash import flash_usb_wait_seconds
@@ -23,7 +26,6 @@ from .request import PipelineResult
 from .selection import all_selected_serials_empty
 from .selection import board_build_plan
 from .selection import boards_with_serial
-from .selection import resolve_mapping_input
 from .selection import select_boards_to_process
 from .selection import skip_mcu_reason
 from ..error_format import format_error_lines
@@ -44,8 +46,10 @@ def run_pipeline(
     cancelled: Callable[[], bool] = lambda: False,
 ) -> PipelineResult:
     result = PipelineResult(config_name=config_store.get_active_name())
-    mega_flash_locks = ExitStack()
+    locks = ExitStack()
     try:
+        if request.reloads:
+            locks.enter_context(config_store.apply_lock)
         _run(
             request,
             result,
@@ -57,7 +61,7 @@ def run_pipeline(
             build_timeout_seconds=build_timeout_seconds,
             log_error=log_error,
             cancelled=cancelled,
-            locks=mega_flash_locks,
+            locks=locks,
         )
     except PipelineAbort as abort:
         result.errors.extend(abort.errors)
@@ -72,7 +76,7 @@ def run_pipeline(
         result.errors.extend(format_error_lines(raw))
         result.message = f"pipeline failed: {e}"
     finally:
-        mega_flash_locks.close()
+        locks.close()
     return result
 
 
@@ -99,12 +103,11 @@ def _run(
         raise PipelineAbort(refusal, format_error_lines([refusal]))
 
     start("validate")
-    result.config_name, config_yaml = resolve_mapping_input(
-        config_store, request.mapping_file
-    )
+    config = resolve_config(request, config_store, paths.robot_root)
+    result.config_name = config.name
 
     progress(phase="validate", progress=0.1, detail="schema validation")
-    data = validate_schema(config_yaml)
+    data = validate_schema(config.text)
 
     for path in (paths.urdf_xacro, paths.base_path):
         if not path.exists():
@@ -134,7 +137,7 @@ def _run(
         request,
         paths,
         data=data,
-        config_yaml=config_yaml,
+        config_yaml=config.text,
         boards_set=boards_set,
         progress=progress,
     )
@@ -182,7 +185,17 @@ def _run(
 
     if request.reloads and reload is not None:
         start("reload")
-        _reload(result, reload, cancelled)
+
+        def reload_applied() -> tuple[bool, str]:
+            progress(
+                phase="reload",
+                progress=0.0,
+                detail="checking the active configuration",
+            )
+            _require_still_active(config, config_store, paths)
+            return reload()
+
+        _reload(result, reload_applied, cancelled)
 
     result.success = True
     result.message = f"pipeline completed{note}"
@@ -235,6 +248,19 @@ def _flash(
         raise PipelineAbort(report.summary(), format_error_lines(lines))
     if set(boards_with_serial(data, None)) <= set(report.confirmed):
         config_store.record_flashed_preset(result.config_name)
+
+
+def _require_still_active(
+    config: EffectiveConfig, config_store: ConfigStore, paths: PipelinePaths
+) -> None:
+    """Refuse to reload when active.yaml, which the restarted stack reads, changed since."""
+    active = resolve_config(PipelineRequest(), config_store, paths.robot_root)
+    if content_digest(active.text) != content_digest(config.text):
+        message = (
+            f"the active configuration changed while {config.name!r} was applied: "
+            "activate and apply the preset you want again"
+        )
+        raise PipelineAbort(message, format_error_lines([message]))
 
 
 def _reload(

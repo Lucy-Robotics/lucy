@@ -70,7 +70,7 @@ export function useOffsetTrims() {
             const saved = await saveOffsetTrims({ corrections: pending, runningOffsets, onProgress });
             setNotLoaded(Object.fromEntries(Object.keys(pending).map((joint) => [joint, 0])));
             onProgress('Regenerating and reloading the controllers…');
-            await applyActivePreset(serverRobotPackage, onProgress).finally(refetchActiveHardware);
+            await applyActivePreset(serverRobotPackage, saved.configName, onProgress).finally(refetchActiveHardware);
             if (!mounted.current) return;
             setApplied(saved);
             setCorrections({});

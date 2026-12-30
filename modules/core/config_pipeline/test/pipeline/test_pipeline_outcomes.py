@@ -114,7 +114,7 @@ def rig(tmp_path, monkeypatch) -> Rig:
     monkeypatch.setattr(execute, "require_firmware_limits", lambda *a: None)
     monkeypatch.setattr(render_phase, "generate_to_dir", lambda *a, **k: None)
     monkeypatch.setattr(
-        render_phase, "ensure_generated", lambda *a: rig.record("cache")
+        render_phase, "ensure_generated_from", lambda *a: rig.record("cache")
     )
     monkeypatch.setattr(
         render_phase, "install_firmware_outputs", lambda *a: rig.record("tables")

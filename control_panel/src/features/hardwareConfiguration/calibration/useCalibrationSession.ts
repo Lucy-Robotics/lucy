@@ -6,13 +6,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRosConnection } from '../../../hooks/useRosConnection.hook.ts';
 import { CalibrationHandler } from '../../../Services/ros/handlers/Calibration.handler.ts';
-import { HardwareConfigHandler } from '../../../Services/ros/handlers/HardwareConfig.handler.ts';
 import {
     EMPTY_STATUS,
     errorHint,
     type CalibrationStatus,
 } from './calibrationModel.ts';
-import { applyActivePreset } from '../applyActivePreset.ts';
+import { activateAndApplyPreset } from '../applyActivePreset.ts';
 
 export interface CalibrationError {
     code: string;
@@ -76,9 +75,7 @@ export function useCalibrationSession(robotPackage: string) {
         setError(null);
         setActivation('Activating the new preset…');
         try {
-            const done = await HardwareConfigHandler.activateConfig(status.preset, robotPackage);
-            if (!done.success) throw new Error(done.message || 'Could not activate the preset.');
-            await applyActivePreset(robotPackage, setActivation);
+            await activateAndApplyPreset(robotPackage, status.preset, setActivation);
             setActivated(true);
             return true;
         } catch (e) {

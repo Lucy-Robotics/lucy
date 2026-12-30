@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 import shutil
+from threading import Lock
 
 from lucy_config_generator.definition import DEFINITION_KEY
 from lucy_config_generator.definition import META_KEY
@@ -18,6 +19,11 @@ import yaml
 
 from .yaml_io import atomic_write_text
 
+APPLYING = (
+    "a configuration is being applied to the robot: wait for the end of the run, "
+    "then activate the preset again"
+)
+
 
 def _calibration_block(text: str) -> dict:
     try:
@@ -29,6 +35,8 @@ def _calibration_block(text: str) -> dict:
 
 
 class ConfigStorePresetsMixin:
+    apply_lock: Lock
+
     def list_configs(self) -> list[str]:
         self.ensure_layout()
         return sorted(p.stem for p in self.named_dir.glob("*.yaml"))
@@ -37,14 +45,14 @@ class ConfigStorePresetsMixin:
         path = self._named_path(config_name)
         if not path.is_file():
             raise FileNotFoundError(path)
-        return self._with_actuator_models(path.read_text(encoding="utf-8"))
+        return self.with_actuator_models(path.read_text(encoding="utf-8"))
 
     def read_active_yaml(self) -> str:
         if not self.active_yaml.is_file():
             raise FileNotFoundError(self.active_yaml)
-        return self._with_actuator_models(self.active_yaml.read_text(encoding="utf-8"))
+        return self.with_actuator_models(self.active_yaml.read_text(encoding="utf-8"))
 
-    def _with_actuator_models(self, text: str) -> str:
+    def with_actuator_models(self, text: str) -> str:
         default = self._named_path("default")
         definition = default.read_text(encoding="utf-8") if default.is_file() else ""
         return with_actuator_models_of(definition, text)
@@ -80,7 +88,19 @@ class ConfigStorePresetsMixin:
             return {}
         return _calibration_block(text)
 
+    def require_not_applying(self) -> None:
+        if self.apply_lock.locked():
+            raise RuntimeError(APPLYING)
+
     def activate(self, config_name: str) -> str:
+        if not self.apply_lock.acquire(blocking=False):
+            raise RuntimeError(APPLYING)
+        try:
+            return self._activate(config_name)
+        finally:
+            self.apply_lock.release()
+
+    def _activate(self, config_name: str) -> str:
         self.ensure_layout()
         src = self._named_path(config_name)
         if not src.is_file():

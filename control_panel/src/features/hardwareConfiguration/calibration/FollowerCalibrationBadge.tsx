@@ -10,9 +10,8 @@ import { ROUTES } from '../../../Constants/routes.ts';
 import { useIsSwitchHeld } from '../../../contexts/SwitchHoldContext.tsx';
 import { useRosConnection } from '../../../hooks/useRosConnection.hook.ts';
 import { CalibrationHandler } from '../../../Services/ros/handlers/Calibration.handler.ts';
-import { HardwareConfigHandler } from '../../../Services/ros/handlers/HardwareConfig.handler.ts';
 import { bootRoute } from './calibrationModel.ts';
-import { applyActivePreset } from '../applyActivePreset.ts';
+import { activateAndApplyPreset } from '../applyActivePreset.ts';
 import { portLost } from './calibrationGate.ts';
 import { FindFollowerModal } from './FindFollowerModal.tsx';
 import { useCalibrationStatus } from './useFollowerArm.ts';
@@ -20,9 +19,7 @@ import { useCalibrationStatus } from './useFollowerArm.ts';
 async function applyFromArm(robotPackage: string): Promise<void> {
     const read = await CalibrationHandler.command('from_arm');
     if (!read.success || !read.status?.preset) throw new Error(read.message || read.error);
-    const done = await HardwareConfigHandler.activateConfig(read.status.preset, robotPackage);
-    if (!done.success) throw new Error(done.message || 'Could not activate the preset.');
-    await applyActivePreset(robotPackage);
+    await activateAndApplyPreset(robotPackage, read.status.preset);
 }
 
 export const FollowerCalibrationBadge: React.FC<{ robotPackage: string }> = ({ robotPackage }) => {

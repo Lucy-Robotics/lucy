@@ -24,6 +24,13 @@ harness.wetRun = linuxHostRun;
 
 await harness.run({ boardsToFlash: ['linux_so_arm'] });
 
+const goals = harness.sent.filter((call) => call.op === 'send_action_goal');
+assert.deepEqual(
+    goals.map(({ args }) => [args?.dry_run, args?.mapping_file]),
+    [[true, 'default'], [false, 'default']],
+    'the run after the activation names the preset it activated',
+);
+
 assert.deepEqual(messages, [], 'the workflow runs without errors');
 assert.deepEqual([step('build')?.status, step('build')?.detail], ['skipped', 'Skipped (host firmware is prebuilt)'], 'a skipped build is shown as skipped');
 assert.deepEqual([step('flash')?.status, step('flash')?.detail], ['skipped', 'Skipped (Linux host firmware (linux_so_arm))'], 'a Linux host board shows Flash as skipped, even after the run finishes');
