@@ -22,6 +22,8 @@ ARMATURE_KG_M2 = 0.01
 # MuJoCo's softer default lets a joint held by friction slide slowly under its load:
 # https://mujoco.readthedocs.io/en/stable/modeling.html#friction
 FRICTION_IMPEDANCE = 0.9999
+# The viewer of MuJoCo hides this group until its key, 3, is pressed.
+COLLISION_GROUP = 3
 # A joint turns by the gain of its servo's angle: the power of that gain which divides each
 # figure of the servo to give the one of the joint.
 DYNAMICS_GAIN_POWERS = {
@@ -43,6 +45,7 @@ def build_model(urdf_xml: str, groups: Sequence[ServoGroup]) -> mujoco.MjModel:
     spec.compiler.fusestatic = False
     # Stays stable with stiff servos on links this light.
     spec.option.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
+    _draw_visuals_instead_of_collisions(spec)
     _ignore_contacts_across_joints(spec)
     _apply_self_collide(spec, urdf_xml)
     _ignore_contacts_at_default_pose(spec, groups)
@@ -53,6 +56,20 @@ def build_model(urdf_xml: str, groups: Sequence[ServoGroup]) -> mujoco.MjModel:
         ):
             _add_servo(spec, name, actuator_model, gain)
     return spec.compile()
+
+
+def _draw_visuals_instead_of_collisions(spec: mujoco.MjSpec) -> None:
+    for body in spec.bodies:
+        visuals = [geom for geom in body.geoms if not geom.contype]
+        for geom in visuals:
+            if geom.type == mujoco.mjtGeom.mjGEOM_MESH:
+                # MuJoCo refuses a mesh without volume, as a flat cover, unless it is a shell.
+                mesh = spec.mesh(geom.meshname)
+                mesh.inertia = mujoco.mjtMeshInertia.mjMESH_INERTIA_SHELL
+        if visuals:
+            for geom in body.geoms:
+                if geom.contype:
+                    geom.group = COLLISION_GROUP
 
 
 def _ignore_contacts_across_joints(spec: mujoco.MjSpec) -> None:
@@ -68,7 +85,8 @@ def _apply_self_collide(spec: mujoco.MjSpec, urdf_xml: str) -> None:
     links = {
         tag.get("reference")
         for tag in ET.fromstring(urdf_xml).iterfind("gazebo[self_collide]")
-        if tag.findtext("self_collide").strip() == "false"
+        # A boolean that goes through a xacro macro comes out as "False".
+        if tag.findtext("self_collide").strip().lower() == "false"
     }
     for body in spec.bodies:
         if body.name in links:

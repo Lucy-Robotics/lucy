@@ -30,7 +30,9 @@ def mark_as_simulated(urdf: Path, robot_root: Path) -> None:
     """Add what sets this URDF apart from the real robot's, whose plugin it shares."""
     robot = ET.parse(urdf)
     # The extension MuJoCo defines for URDF, which isSimulated() of the panel looks for.
-    ET.SubElement(robot.getroot(), "mujoco")
+    extension = ET.SubElement(robot.getroot(), "mujoco")
+    # MuJoCo keeps only the collision shapes of a URDF by default.
+    ET.SubElement(extension, "compiler", discardvisual="false")
     robot.getroot().extend(self_collide_tags(robot_root))
     robot.write(urdf, encoding="utf-8", xml_declaration=True)
 

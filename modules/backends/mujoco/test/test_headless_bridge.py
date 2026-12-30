@@ -30,9 +30,14 @@ def stop():
 
 
 @pytest.fixture
-def bridge(stop, hardware_interface):
+def simulation():
+    return Simulation(URDF)
+
+
+@pytest.fixture
+def bridge(simulation, stop, hardware_interface):
     thread = threading.Thread(
-        target=run, args=(Simulation(URDF), stop, lambda: None), daemon=True
+        target=run, args=(simulation, stop, lambda: None), daemon=True
     )
     thread.start()
     yield thread
@@ -92,6 +97,13 @@ def test_the_heartbeat_stops_with_the_controller(linked):
     beat = int(linked.table["heartbeat"])
     time.sleep(0.3)
     assert linked.table["heartbeat"] == beat
+
+
+def test_the_arm_falls_once_its_controller_is_silent(linked, simulation):
+    linked.command(-0.8, torque_on=True)
+    assert wait_until(lambda: abs(linked.joint_angle() + 0.8) < CLOSE_RAD)
+    linked.stop_controller()
+    assert wait_until(lambda: simulation.data.joint("Shoulder").qpos[0] > 1.0)
 
 
 def test_the_bridge_follows_a_restarted_controller_to_its_new_segment(linked):

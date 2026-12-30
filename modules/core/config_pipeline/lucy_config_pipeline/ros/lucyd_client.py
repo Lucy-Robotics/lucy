@@ -11,7 +11,6 @@ skipped here.
 
 from __future__ import annotations
 
-from contextlib import closing
 import json
 import os
 from pathlib import Path
@@ -19,7 +18,6 @@ import socket
 import threading
 
 PROTO_VERSION = 2
-REAL_ROBOT_STACK = "hardware.stack@"
 
 
 class LucydError(Exception):
@@ -240,17 +238,3 @@ class LucydClient:
             self._file.close()
         finally:
             self._sock.close()
-
-
-def runs_a_simulator() -> bool:
-    """Tell whether another backend stands in for the robot; False when lucyd cannot say."""
-    try:
-        with closing(
-            LucydClient.from_environment(
-                os.environ.get("LUCY_WORKSPACE", "."), timeout=0.5
-            )
-        ) as client:
-            stack = client.find_stack_unit(os.environ.get("LUCY_INSTANCE", ""))
-    except LucydError:
-        return False
-    return not stack.startswith(REAL_ROBOT_STACK)

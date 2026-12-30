@@ -6,11 +6,7 @@ import json
 import socket
 import threading
 
-from lucy_config_pipeline.ros.lucyd_client import (
-    LucydClient,
-    LucydError,
-    runs_a_simulator,
-)
+from lucy_config_pipeline.ros.lucyd_client import LucydClient, LucydError
 from lucy_config_pipeline.ros.reload_client import make_lucyd_reload
 
 import pytest
@@ -237,24 +233,6 @@ def test_find_stack_unit_several_stacks_is_an_error(monkeypatch):
     )
     with pytest.raises(LucydError, match="several"):
         _find(reply, "arm", monkeypatch)
-
-
-@pytest.mark.parametrize(
-    ("stack", "simulated"),
-    [("mujoco.stack@arm", True), ("hardware.stack@arm", False)],
-)
-def test_only_the_hardware_backend_is_a_real_robot(monkeypatch, stack, simulated):
-    daemon = FakeDaemon([HELLO, _modules_reply(_backend(_unit(stack, "activating")))])
-    monkeypatch.setenv("LUCYD_ADDR", f"127.0.0.1:{daemon.port}")
-    monkeypatch.setenv("LUCY_INSTANCE", "arm")
-    assert runs_a_simulator() is simulated
-    daemon.close()
-
-
-def test_without_lucyd_the_robot_counts_as_real(monkeypatch, tmp_path):
-    monkeypatch.delenv("LUCYD_ADDR", raising=False)
-    monkeypatch.setenv("LUCY_WORKSPACE", str(tmp_path))
-    assert runs_a_simulator() is False
 
 
 def units_reply(*units):

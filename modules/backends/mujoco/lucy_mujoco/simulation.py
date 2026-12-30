@@ -56,7 +56,7 @@ class Simulation:
             self.data.qpos[self._angle_index[servos]] = group.joint_angles(
                 group.default
             )
-            self.command(group, group.default, np.zeros(len(group.joints), dtype=bool))
+            self.release(group)
         mujoco.mj_forward(self.model, self.data)
 
     @property
@@ -75,6 +75,9 @@ class Simulation:
         self.model.dof_damping[self._dofs] = np.where(
             self._released, self._released_damping, self._damping
         )
+
+    def release(self, group: ServoGroup) -> None:
+        self.command(group, group.default, np.zeros(len(group.joints), dtype=bool))
 
     def advance_to(self, time_s: float) -> None:
         share = self.model.opt.timestep / TORQUE_AVERAGE_S

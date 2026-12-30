@@ -9,6 +9,8 @@ from lucy_config_pipeline.ros.client_registry_node import DYNAMIC_JOINT_STATES_T
 from lucy_config_pipeline.ros.client_registry_node import SOCKET_DROP_GRACE_S
 import pytest
 import rclpy
+from rclpy.qos import QoSDurabilityPolicy
+from rclpy.qos import QoSProfile
 from std_msgs.msg import Int32
 from std_msgs.msg import String
 
@@ -354,16 +356,42 @@ class TestArmAnswering:
         assert published == [ARM_NOT_ANSWERING, ""]
 
 
-def test_a_simulated_arm_that_does_not_answer_is_still_starting(rclpy_init_shutdown):
-    node = ClientRegistryNode(is_simulated=lambda: True)
-    try:
-        _report(node, [0.0], [1.0])
-        assert _control(node, "cp_1", True).message == SIMULATION_STARTING
+def _describe(node, urdf):
+    latched = QoSProfile(depth=1, durability=QoSDurabilityPolicy.TRANSIENT_LOCAL)
+    publisher = node.create_publisher(String, "/robot_description", latched)
+    publisher.publish(String(data=urdf))
+    deadline = time.monotonic() + 1.0
+    while time.monotonic() < deadline:
+        rclpy.spin_once(node, timeout_sec=0.05)
 
-        _report(node, [12.0], [0.0])
-        assert _control(node, "cp_1", True).active_client == "cp_1"
-    finally:
-        node.destroy_node()
+
+MUJOCO_URDF = '<robot name="arm"><mujoco><compiler/></mujoco></robot>'
+REAL_ROBOT_URDF = '<robot name="arm"/>'
+
+
+def test_a_simulated_arm_that_does_not_answer_is_still_starting(node):
+    _describe(node, MUJOCO_URDF)
+    _report(node, [0.0], [1.0])
+    assert _control(node, "cp_1", True).message == SIMULATION_STARTING
+
+    _report(node, [12.0], [0.0])
+    assert _control(node, "cp_1", True).active_client == "cp_1"
+
+
+def test_a_description_that_comes_late_corrects_the_reason(node):
+    _report(node, [0.0], [1.0])
+    assert _control(node, "cp_1", True).message == ARM_NOT_ANSWERING
+
+    _describe(node, MUJOCO_URDF)
+    _report(node, [0.0], [1.0])
+    assert _control(node, "cp_1", True).message == SIMULATION_STARTING
+
+
+def test_the_real_robot_after_a_simulation_is_asked_for_its_cable(node):
+    _describe(node, MUJOCO_URDF)
+    _describe(node, REAL_ROBOT_URDF)
+    _report(node, [0.0], [1.0])
+    assert _control(node, "cp_1", True).message == ARM_NOT_ANSWERING
 
 
 def _simulated(node):

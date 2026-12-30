@@ -54,11 +54,13 @@ def _simulate(
 ) -> None:
     pace = RealTimePace()
     while not stop.wait(TICK_S):
-        tables = [
-            (group, table)
-            for group, link in links
-            if (table := link.follow()) is not None
-        ]
+        tables = []
+        for group, link in links:
+            table = link.follow()
+            if table is None:
+                simulation.release(group)
+            else:
+                tables.append((group, table))
         for group, table in tables:
             command = table.read_command()
             if command is not None:
