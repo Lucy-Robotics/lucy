@@ -47,6 +47,18 @@ def test_the_active_configuration_is_the_default(run, requests, robot_root, tmp_
     assert yaml.safe_load(request.source_text)["definition"]["package"] == "arm_urdf"
 
 
+def test_a_configuration_without_an_update_rate_is_refused(
+    run, requests, tmp_path, capsys
+):
+    data = yaml.safe_load(MAPPING.read_text(encoding="utf-8"))
+    data["controller_manager"] = {}
+    config = tmp_path / "candidate.yaml"
+    config.write_text(yaml.safe_dump(data), encoding="utf-8")
+    assert run("--config", config) == 1
+    assert capsys.readouterr().err.startswith("error: controller_manager.update_rate")
+    assert requests == []
+
+
 def test_a_given_configuration_is_used_word_for_word(run, requests, tmp_path):
     text = "# mine\n" + MAPPING.read_text(encoding="utf-8")
     config = tmp_path / "candidate.yaml"

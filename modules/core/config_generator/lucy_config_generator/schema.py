@@ -687,6 +687,14 @@ def _validate_cameras(cameras: Any) -> None:
             raise ValueError(f"cameras[{i}].name must be a non-empty string")
 
 
+def _validate_controller_manager(block: Any) -> None:
+    rate = block.get("update_rate") if isinstance(block, dict) else None
+    if isinstance(rate, bool) or not isinstance(rate, int) or rate <= 0:
+        raise ValueError(
+            f"controller_manager.update_rate must be a positive integer, got {rate!r}"
+        )
+
+
 def validate_hardware_yaml(data: dict[str, Any]) -> None:
     """Raise ValueError if the mapping is structurally invalid."""
     check_safe_strings(data)
@@ -704,6 +712,7 @@ def validate_hardware_yaml(data: dict[str, Any]) -> None:
     if data["version"] != 1:
         raise ValueError("version must be 1")
 
+    _validate_controller_manager(data["controller_manager"])
     resolve_generated_files(data)
 
     for passive_key in URDF_PASSIVE_LIST_KEYS + URDF_IGNORE_LIST_KEYS:
