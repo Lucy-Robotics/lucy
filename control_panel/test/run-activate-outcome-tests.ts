@@ -50,6 +50,18 @@ test('build only shows Reload as skipped before, during and after the run', asyn
     assert.equal(harness.current().workflowLastRunSucceeded, true);
 });
 
+test('build only builds the chosen preset without activating it', async () => {
+    await harness.run({ buildOnly: true });
+
+    const goals = harness.sent.filter((call) => call.op === 'send_action_goal');
+    assert.deepEqual(goals.map(({ args }) => [args?.dry_run, args?.mapping_file]), [[true, 'default'], [false, 'default']]);
+    assert.deepEqual(harness.sent.filter((call) => call.service === '/config/activate'), []);
+    assert.deepEqual([status('activate'), step('activate')?.detail], ['skipped', 'Skipped (build only)']);
+
+    await harness.run();
+    assert.equal(harness.sent.filter((call) => call.service === '/config/activate').length, 1);
+});
+
 test('a partial flash shows the confirmed boards and the errors, then refetches the active hardware', async () => {
     harness.wetRun = (id) => [
         feedback(id, 'flash', 'flashing'),

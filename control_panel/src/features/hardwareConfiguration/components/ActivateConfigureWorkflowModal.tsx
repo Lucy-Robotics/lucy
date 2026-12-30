@@ -297,13 +297,7 @@ export function ActivateConfigureWorkflowModal(props: ActivateConfigureWorkflowM
                                 onChange={onActivateModalBuildOnlyChange}
                                 disabled={workflowRunning}
                             />
-                            <Text style={{ marginLeft: 8 }}>BUILD ONLY (NO FLASH / RELOAD)</Text>
-                            <Text
-                                type="secondary"
-                                style={{ display: 'block', marginTop: 6, marginLeft: 28, fontSize: 12 }}
-                            >
-                                The preset is still activated before the build.
-                            </Text>
+                            <Text style={{ marginLeft: 8 }}>BUILD ONLY (NO ACTIVATE / FLASH / RELOAD)</Text>
                         </div>
                     </>
                 ) : null}

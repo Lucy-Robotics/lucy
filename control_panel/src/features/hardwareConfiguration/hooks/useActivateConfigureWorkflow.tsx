@@ -57,7 +57,13 @@ function initialSteps(
 
     return [
         { id: 'validate', title: 'VALIDATE', status: 'pending', fraction: 0, detail: '' },
-        { id: 'activate', title: 'ACTIVATE', status: 'pending', fraction: 0, detail: '' },
+        {
+            id: 'activate',
+            title: 'ACTIVATE',
+            status: buildOnly ? 'skipped' : 'pending',
+            fraction: 0,
+            detail: buildOnly ? 'Skipped (build only)' : '',
+        },
         {
             id: 'generate',
             title: 'GENERATE',
@@ -266,22 +272,24 @@ export function useActivateConfigureWorkflow({
                 }
                 patchStep('validate', { status: 'done', fraction: 1, detail: 'OK' });
 
-                patchStep('activate', { status: 'running', fraction: 0.5, detail: '/config/activate…' });
+                if (!buildOnly) {
+                    patchStep('activate', { status: 'running', fraction: 0.5, detail: '/config/activate…' });
 
-                const act = await HardwareConfigHandler.activateConfig(targetConfigName.trim(), rp);
-                if (!shouldContinue()) return;
-                if (!act.success) {
-                    failStep('activate', act.message || 'Activate failed');
-                    return;
+                    const act = await HardwareConfigHandler.activateConfig(targetConfigName.trim(), rp);
+                    if (!shouldContinue()) return;
+                    if (!act.success) {
+                        failStep('activate', act.message || 'Activate failed');
+                        return;
+                    }
+                    const backup = act.backup_name?.trim();
+                    patchStep('activate', {
+                        status: 'done',
+                        fraction: 1,
+                        detail: backup ? `Backup: ${backup}` : 'OK',
+                    });
+                    await params.refreshSavedConfigs();
+                    await refetchActiveHardware();
                 }
-                const backup = act.backup_name?.trim();
-                patchStep('activate', {
-                    status: 'done',
-                    fraction: 1,
-                    detail: backup ? `Backup: ${backup}` : 'OK',
-                });
-                await params.refreshSavedConfigs();
-                await refetchActiveHardware();
 
                 if (activateOnly && !simulationOnly) {
                     patchStep('generate', {
@@ -329,7 +337,7 @@ export function useActivateConfigureWorkflow({
                 const wet = startConfigurePipeline(
                     {
                         robot_package: rp,
-                        mapping_file: '',
+                        mapping_file: buildOnly ? targetConfigName.trim() : '',
                         boards_to_flash: boardsToFlash,
                         dry_run: false,
                         build_only: buildOnly,

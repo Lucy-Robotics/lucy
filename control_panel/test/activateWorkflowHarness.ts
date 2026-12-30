@@ -6,7 +6,7 @@
 import { act, renderHook } from './react-harness.ts';
 import ROSLIB from 'roslib';
 
-type FakeCall = { op: string; id: string; args?: { dry_run?: boolean; build_only?: boolean } };
+type FakeCall = { op: string; id: string; service?: string; args?: { dry_run?: boolean; build_only?: boolean; mapping_file?: string } };
 type BridgeMessage = Record<string, unknown>;
 export type PipelineRun = (id: string) => BridgeMessage[];
 
