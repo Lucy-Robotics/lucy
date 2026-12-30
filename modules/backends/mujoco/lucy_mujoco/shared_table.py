@@ -85,11 +85,16 @@ class SharedTable:
         segment.close()
         return None
 
+    @property
+    def command_seq(self) -> int:
+        """Return the counter each cycle of the controller moves, odd while it writes."""
+        return int(self._table["command_seq"])
+
     def read_command(self) -> tuple[np.ndarray, np.ndarray] | None:
-        seq = int(self._table["command_seq"])
+        seq = self.command_seq
         goals = self._table["commands"].copy()
         torque_on = self._table["torque_enabled"] >= 0.5
-        if seq % 2 or seq != int(self._table["command_seq"]):
+        if seq % 2 or seq != self.command_seq:
             return None
         return goals, torque_on
 

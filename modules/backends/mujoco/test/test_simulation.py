@@ -39,6 +39,38 @@ def test_the_link_on_the_fixed_base_does_not_collide_with_it(simulation):
     assert simulation.data.ncon == 0
 
 
+def with_a_hand(xyz: str) -> str:
+    return URDF.replace(
+        '<link name="root"/>',
+        f"""
+        <link name="root"/>
+        <link name="hand">
+          <inertial>
+            <mass value="0.01"/>
+            <inertia ixx="0.001" iyy="0.001" izz="0.001" ixy="0" ixz="0" iyz="0"/>
+          </inertial>
+          <collision><geometry><box size="0.1 0.1 0.1"/></geometry></collision>
+        </link>
+        <joint name="arm_to_hand" type="fixed">
+          <origin xyz="{xyz}"/><parent link="arm"/><child link="hand"/>
+        </joint>
+        """,
+    )
+
+
+def test_links_that_overlap_at_the_default_pose_do_not_push_their_servo_away():
+    simulation = Simulation(with_a_hand("0.04 0 0"))
+    (group,) = simulation.groups
+    simulation.command(group, group.default, np.array([True]))
+    simulation.advance_to(1.0)
+    assert simulation.servo_angles(group) == pytest.approx([DEFAULT], abs=0.005)
+    assert simulation.data.ncon == 0
+
+
+def test_a_link_on_the_floor_at_the_default_pose_still_touches_it():
+    assert Simulation(with_a_hand("0 0 -1.2")).data.ncon > 0
+
+
 ACTUATOR_MODEL = "fictional/strong"
 DYNAMICS = {
     "damping": 0.3,
@@ -130,6 +162,38 @@ def test_a_released_servo_that_starts_to_move_drops_fast(declare_actuator_model)
     simulation.advance_to(0.4)
     assert abs(simulation.data.qvel[0]) > np.radians(120)
     assert simulation.model.dof_frictionloss[0] == pytest.approx(0.176)
+
+
+def test_a_geared_joint_gets_the_torque_and_the_dynamics_of_its_servo_at_the_joint(
+    declare_actuator_model,
+):
+    urdf = declare_actuator_model(
+        stall_torque_nm=3.0,
+        dynamics={
+            **DYNAMICS,
+            "released_damping": 0.05,
+            "moving_friction": 0.06,
+            "moving_rad_s": 0.2,
+        },
+    ).replace('<param name="scale">1<', '<param name="scale">0.5<')
+    simulation = pushing(urdf)
+    assert torque(simulation) == pytest.approx(6.0)
+    model = simulation.model
+    assert model.dof_damping == pytest.approx([DYNAMICS["damping"] * 4])
+    assert model.dof_armature == pytest.approx([DYNAMICS["armature"] * 4])
+    assert model.dof_frictionloss == pytest.approx([DYNAMICS["friction"] * 2])
+    assert model.actuator_gainprm[0, 0] == pytest.approx(DYNAMICS["stiffness"] * 4)
+    assert model.actuator_biasprm[0, 2] == pytest.approx(
+        -DYNAMICS["velocity_gain"] * 4
+    )
+    (group,) = simulation.groups
+    share = simulation.servo_torques(group) / 3.0
+    assert simulation.servo_loads(group) == pytest.approx(share)
+    simulation.command(group, group.default, np.array([False]))
+    assert model.dof_damping == pytest.approx([0.05 * 4])
+    simulation.data.qvel[0] = 0.11
+    simulation.advance_to(simulation.time_s + model.opt.timestep)
+    assert model.dof_frictionloss == pytest.approx([0.06 * 2])
 
 
 def test_the_current_gives_back_the_torque_as_the_driver_computes_it(

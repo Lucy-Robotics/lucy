@@ -4,11 +4,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Sequence
 import logging
 import math
 
 from lucy_config_generator.actuators import actuator_spec
+from lucy_mujoco.servo_group import ServoGroup
 import mujoco
 
 log = logging.getLogger(__name__)
@@ -20,11 +21,21 @@ ARMATURE_KG_M2 = 0.01
 # MuJoCo's softer default lets a joint held by friction slide slowly under its load:
 # https://mujoco.readthedocs.io/en/stable/modeling.html#friction
 FRICTION_IMPEDANCE = 0.9999
+# A joint turns by the gain of its servo's angle: the power of that gain which divides each
+# figure of the servo to give the one of the joint.
+DYNAMICS_GAIN_POWERS = {
+    "damping": 2,
+    "released_damping": 2,
+    "friction": 1,
+    "moving_friction": 1,
+    "moving_rad_s": -1,
+    "armature": 2,
+    "stiffness": 2,
+    "velocity_gain": 2,
+}
 
 
-def build_model(
-    urdf_xml: str, actuator_models: Mapping[str, str | None]
-) -> mujoco.MjModel:
+def build_model(urdf_xml: str, groups: Sequence[ServoGroup]) -> mujoco.MjModel:
     # MuJoCo opens mesh paths, not URIs.
     spec = mujoco.MjSpec.from_string(urdf_xml.replace("file://", ""))
     # Keeps the base a body of its own, which _ignore_contacts_across_joints needs.
@@ -32,9 +43,13 @@ def build_model(
     # Stays stable with stiff servos on links this light.
     spec.option.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
     _ignore_contacts_across_joints(spec)
+    _ignore_contacts_at_default_pose(spec, groups)
     _add_floor_and_light(spec)
-    for name, actuator_model in actuator_models.items():
-        _add_servo(spec, name, actuator_model)
+    for group in groups:
+        for name, actuator_model, gain in zip(
+            group.joints, group.actuator_models, group.gain
+        ):
+            _add_servo(spec, name, actuator_model, gain)
     return spec.compile()
 
 
@@ -44,6 +59,26 @@ def _ignore_contacts_across_joints(spec: mujoco.MjSpec) -> None:
         link = joint.parent
         if link.parent.name != "world":
             spec.add_exclude(bodyname1=link.parent.name, bodyname2=link.name)
+
+
+def _ignore_contacts_at_default_pose(
+    spec: mujoco.MjSpec, groups: Sequence[ServoGroup]
+) -> None:
+    """Links that overlap at rest, as a jaw inside its head, would push their servos away."""
+    model = spec.compile()
+    data = mujoco.MjData(model)
+    for group in groups:
+        for name, angle in zip(group.joints, group.joint_angles(group.default)):
+            data.joint(name).qpos = angle
+    mujoco.mj_forward(model, data)
+    touching = {
+        tuple(sorted(int(model.geom_bodyid[geom]) for geom in contact.geom))
+        for contact in data.contact
+    }
+    for body1, body2 in sorted(touching):
+        spec.add_exclude(
+            bodyname1=model.body(body1).name, bodyname2=model.body(body2).name
+        )
 
 
 def _add_floor_and_light(spec: mujoco.MjSpec) -> None:
@@ -62,10 +97,19 @@ def stall_and_no_load_amps(actuator_model: str | None) -> tuple[float, float]:
     )
 
 
-def released_dynamics(actuator_model: str | None) -> tuple[float, float, float]:
-    """Return the damping without power, the friction once moving and the speed it starts at."""
+def _joint_dynamics(actuator_model: str | None, gain: float) -> dict[str, float]:
     figures = actuator_spec(actuator_model) if actuator_model else {}
-    dynamics = figures.get("dynamics", {})
+    return {
+        name: value / abs(gain) ** DYNAMICS_GAIN_POWERS[name]
+        for name, value in figures.get("dynamics", {}).items()
+    }
+
+
+def released_dynamics(
+    actuator_model: str | None, gain: float
+) -> tuple[float, float, float]:
+    """Return the damping without power, the friction once moving and the speed it starts at."""
+    dynamics = _joint_dynamics(actuator_model, gain)
     return (
         dynamics.get("released_damping", dynamics.get("damping", 0.0)),
         dynamics.get("moving_friction", 0.0),
@@ -73,7 +117,9 @@ def released_dynamics(actuator_model: str | None) -> tuple[float, float, float]:
     )
 
 
-def _add_servo(spec: mujoco.MjSpec, name: str, actuator_model: str | None) -> None:
+def _add_servo(
+    spec: mujoco.MjSpec, name: str, actuator_model: str | None, gain: float
+) -> None:
     joint = spec.joint(name)
     figures = actuator_spec(actuator_model) if actuator_model else {}
     if actuator_model and not figures:
@@ -82,8 +128,10 @@ def _add_servo(spec: mujoco.MjSpec, name: str, actuator_model: str | None) -> No
             name,
             actuator_model,
         )
-    # actfrcrange holds the effort limit of the URDF.
-    max_torque = figures.get("stall_torque_nm", joint.actfrcrange[1])
+    if "stall_torque_nm" in figures:
+        max_torque = figures["stall_torque_nm"] / abs(gain)
+    else:
+        max_torque = joint.actfrcrange[1]  # The effort limit of the URDF.
     if max_torque <= 0:
         raise ValueError(
             f"joint {name}: no actuator model declared and no effort in its URDF"
@@ -95,7 +143,7 @@ def _add_servo(spec: mujoco.MjSpec, name: str, actuator_model: str | None) -> No
         forcelimited=True,
         forcerange=[-max_torque, max_torque],
     )
-    if dynamics := figures.get("dynamics"):
+    if dynamics := _joint_dynamics(actuator_model, gain):
         joint.damping = [dynamics["damping"], 0, 0]
         joint.frictionloss = dynamics["friction"]
         joint.solimp_friction[:2] = FRICTION_IMPEDANCE

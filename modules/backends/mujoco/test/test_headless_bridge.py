@@ -43,6 +43,7 @@ def bridge(stop, hardware_interface):
 @pytest.fixture
 def linked(bridge, hardware_interface):
     hardware_interface.initialise()
+    hardware_interface.start_controller()
     assert wait_until(lambda: hardware_interface.table["link_state"] == 1)
     return hardware_interface
 
@@ -73,6 +74,33 @@ def test_a_holding_servo_reports_its_load_but_no_temperature(linked):
     linked.command(-0.8, torque_on=True)
     assert wait_until(lambda: abs(linked.table["loads"][0]) > 0.05)
     assert math.isnan(linked.table["temperatures"][0])
+
+
+def test_the_leftover_of_a_dead_controller_is_not_kept_alive(
+    bridge, hardware_interface
+):
+    hardware_interface.initialise()
+    hardware_interface.command(-0.8, torque_on=True)
+    time.sleep(0.3)
+    assert hardware_interface.table["heartbeat"] == 0
+    assert hardware_interface.table["state_seq"] == 0
+
+
+def test_the_heartbeat_stops_with_the_controller(linked):
+    linked.stop_controller()
+    assert wait_until(lambda: linked.table["link_state"] == 0)
+    beat = int(linked.table["heartbeat"])
+    time.sleep(0.3)
+    assert linked.table["heartbeat"] == beat
+
+
+def test_the_bridge_follows_a_restarted_controller_to_its_new_segment(linked):
+    linked.restart()
+    linked.initialise()
+    linked.start_controller()
+    assert wait_until(lambda: linked.table["link_state"] == 1)
+    linked.command(-0.8, torque_on=True)
+    assert wait_until(lambda: abs(linked.joint_angle() + 0.8) < CLOSE_RAD)
 
 
 def test_stopping_ends_the_bridge_and_reports_the_link_down(linked, bridge, stop):

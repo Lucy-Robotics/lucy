@@ -20,14 +20,7 @@ class Simulation:
 
     def __init__(self, urdf_xml: str) -> None:
         self.groups = servo_groups(urdf_xml)
-        self.model = build_model(
-            urdf_xml,
-            {
-                joint: actuator_model
-                for group in self.groups
-                for joint, actuator_model in zip(group.joints, group.actuator_models)
-            },
-        )
+        self.model = build_model(urdf_xml, self.groups)
         self.data = mujoco.MjData(self.model)
         self._gains = self.model.actuator_gainprm.copy()
         self._biases = self.model.actuator_biasprm.copy()
@@ -44,9 +37,9 @@ class Simulation:
         self._friction = self.model.dof_frictionloss[self._dofs].copy()
         self._released_damping, self._moving_friction, self._moving_speed = np.array(
             [
-                released_dynamics(actuator_model)
+                released_dynamics(actuator_model, gain)
                 for group in self.groups
-                for actuator_model in group.actuator_models
+                for actuator_model, gain in zip(group.actuator_models, group.gain)
             ]
         ).T
         self._torques = np.zeros(self.model.nu)

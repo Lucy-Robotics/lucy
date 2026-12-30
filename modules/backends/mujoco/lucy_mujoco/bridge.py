@@ -8,13 +8,12 @@ from collections.abc import Callable
 import logging
 import threading
 
+from lucy_mujoco.controller_link import ControllerLink
 from lucy_mujoco.real_time_pace import RealTimePace
 from lucy_mujoco.servo_group import ServoGroup
-from lucy_mujoco.shared_table import SharedTable
 from lucy_mujoco.simulation import Simulation
 
 TICK_S = 0.005
-ATTACH_RETRY_S = 0.1
 SUPPLY_VOLTS = 12.0
 
 log = logging.getLogger(__name__)
@@ -23,37 +22,43 @@ log = logging.getLogger(__name__)
 def run(
     simulation: Simulation, stop: threading.Event, on_tick: Callable[[], None]
 ) -> None:
-    tables: list[tuple[ServoGroup, SharedTable]] = []
+    links = [
+        (group, ControllerLink(group.node, len(group.joints)))
+        for group in simulation.groups
+    ]
     try:
-        for group in simulation.groups:
-            table = _wait_for_table(group, stop)
-            if table is None:
-                return
-            tables.append((group, table))
-        log.info("simulating %s", ", ".join(group.node for group, _ in tables))
-        _simulate(simulation, tables, stop, on_tick)
+        _wait_for_controllers(links, stop)
+        if stop.is_set():
+            return
+        log.info("simulating %s", ", ".join(group.node for group, _ in links))
+        _simulate(simulation, links, stop, on_tick)
     finally:
-        for _, table in tables:
-            table.close()
+        for _, link in links:
+            link.close()
 
 
-def _wait_for_table(group: ServoGroup, stop: threading.Event) -> SharedTable | None:
-    while not stop.is_set():
-        table = SharedTable.attach(group.node, len(group.joints))
-        if table is not None:
-            return table
-        stop.wait(ATTACH_RETRY_S)
-    return None
+def _wait_for_controllers(
+    links: list[tuple[ServoGroup, ControllerLink]], stop: threading.Event
+) -> None:
+    waiting = True
+    while waiting and not stop.wait(TICK_S):
+        tables = [link.follow() for _, link in links]
+        waiting = None in tables
 
 
 def _simulate(
     simulation: Simulation,
-    tables: list[tuple[ServoGroup, SharedTable]],
+    links: list[tuple[ServoGroup, ControllerLink]],
     stop: threading.Event,
     on_tick: Callable[[], None],
 ) -> None:
     pace = RealTimePace()
     while not stop.wait(TICK_S):
+        tables = [
+            (group, table)
+            for group, link in links
+            if (table := link.follow()) is not None
+        ]
         for group, table in tables:
             command = table.read_command()
             if command is not None:
