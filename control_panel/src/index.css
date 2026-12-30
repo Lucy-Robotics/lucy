@@ -1718,6 +1718,11 @@ h6 {
   display: contents;
 }
 
+/* Follows the page and not the name, so that a change of robot moves nothing. */
+.viewer-toolbar-menus > * {
+  width: clamp(104px, 9.5vw, 200px);
+}
+
 .viewer-toolbar-alerts {
   display: flex;
   flex: 1;
@@ -1725,6 +1730,10 @@ h6 {
   align-items: center;
   justify-content: center;
   gap: 8px;
+}
+
+.viewer-toolbar-alerts:empty {
+  display: none;
 }
 
 .viewer-toolbar-end {
@@ -1808,7 +1817,6 @@ h6 {
 .menu-placeholder {
   --frame: transparent;
   --fill: var(--color-surface-3);
-  width: 112px;
 }
 
 .joint-values {
@@ -1851,19 +1859,14 @@ h6 {
     gap: 8px;
   }
 
-  .viewer-toolbar-menus > *,
-  .viewer-toolbar-menus .robot-menu-btn {
-    max-width: 100%;
+  .viewer-toolbar-menus > * {
+    width: min(100%, 150px);
   }
 
   .viewer-toolbar-alerts {
     grid-row: 2;
     grid-column: 1 / -1;
     flex-wrap: wrap;
-  }
-
-  .viewer-toolbar-alerts:empty {
-    display: none;
   }
 
   /* Over the 3D view, above its help and settings buttons: a row of its own would shrink the view. */
@@ -1991,6 +1994,7 @@ h6 {
 }
 
 .robot-menu-btn {
+  gap: 6px;
   --frame: var(--color-line-strong);
   --fill: color-mix(in srgb, var(--color-surface-1) 92%, transparent);
   color: var(--color-text-primary);
@@ -2011,10 +2015,16 @@ h6 {
   cursor: progress;
 }
 
+.robot-menu-slot .robot-menu-btn {
+  width: 100%;
+}
+
 /* Cuts the name and not the button: the button draws its frame just outside itself. */
 .robot-menu-name {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
+  text-align: left;
   text-overflow: ellipsis;
 }
 
@@ -2054,6 +2064,10 @@ h6 {
   .viewer-toolbar-menus.is-centered {
     inset: 0 0 52px;
   }
+}
+
+.viewer-toolbar-menus.is-centered > * {
+  width: min(100%, 280px);
 }
 
 .viewer-toolbar-menus.is-centered .robot-menu-btn {
