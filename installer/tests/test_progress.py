@@ -234,13 +234,13 @@ def test_install_uses_the_display_on_a_terminal(monkeypatch, tmp_path):
     seen = {}
     monkeypatch.setattr(install, "run_flow", fake_flow(seen))
     monkeypatch.setattr(install.Progress, "usable", staticmethod(lambda stream=None: True))
-    monkeypatch.setattr(install.Path, "home", staticmethod(lambda: tmp_path))
+    monkeypatch.setattr(install, "INSTALL_LOG", tmp_path / "install.log")
     # main() wraps these two for the prompts; monkeypatch restores the originals afterwards.
     monkeypatch.setattr(install, "confirm_install", install.confirm_install)
     monkeypatch.setattr(install, "print_prerequisite_report", install.print_prerequisite_report)
     assert install.main(["--skip-build", "--modules", "core"]) == 0
     assert callable(seen["run_command"]) and callable(seen["log"])
-    assert (tmp_path / ".cache" / "lucy" / "install.log").is_file()
+    assert (tmp_path / "install.log").is_file()
 
 
 def test_lucy_cli_passes_plain_to_the_install(monkeypatch):
@@ -315,7 +315,7 @@ def test_the_step_total_reads_dev_from_the_env_file(tmp_path, monkeypatch):
     monkeypatch.setattr(install, "ROOT", tmp_path)
     monkeypatch.setattr(install, "run_flow", fake_flow({}))
     monkeypatch.setattr(install.Progress, "usable", staticmethod(lambda stream=None: True))
-    monkeypatch.setattr(install.Path, "home", staticmethod(lambda: tmp_path))
+    monkeypatch.setattr(install, "INSTALL_LOG", tmp_path / "install.log")
     monkeypatch.setattr(install, "confirm_install", install.confirm_install)
     monkeypatch.setattr(install, "print_prerequisite_report", install.print_prerequisite_report)
     developers = []
@@ -367,6 +367,20 @@ def test_what_lucyd_reads_is_utf8_whatever_the_encoding_of_the_pipe():
     done = subprocess.run(py(code), cwd=ROOT, env=env, capture_output=True)
     assert done.returncode == 0, done.stderr.decode()
     assert "\u27a4 Done with warnings" in done.stdout.decode("utf-8")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")
+def test_a_second_sigterm_does_not_cut_the_end_of_the_commands_short():
+    code = """import os, signal
+from progress import display_class
+display_class()
+try:
+    os.kill(os.getpid(), signal.SIGTERM)
+except KeyboardInterrupt:
+    os.kill(os.getpid(), signal.SIGTERM)
+    print("commands ended")"""
+    stopped = subprocess.run(py(code), cwd=ROOT, env={**os.environ, "LUCY_PROGRESS": "json"}, capture_output=True, text=True)
+    assert stopped.stdout == "commands ended\n", stopped.stderr
 
 
 def test_the_last_report_is_near_the_end_however_many_warnings_there_are():

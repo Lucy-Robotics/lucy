@@ -42,18 +42,21 @@ def run(command: list[str], extra_env: dict | None = None) -> int:
     sys.stdout.flush()
     # pixi's installer only adds its folder to the PATH of new interactive shells.
     path = os.pathsep.join([str(Path.home() / ".pixi" / "bin"), os.environ.get("PATH", "")])
-    interrupted = []
-    # Ctrl-C reaches the command too, which ends by itself: `lucy dev` first stops Lucy.
+    received = []
+    # Ctrl-C, and the SIGTERM of lucyd, reach the command too, which ends by itself: `lucy dev` first stops Lucy.
     # Not SIG_IGN: the command would inherit it.
-    before = signal.signal(signal.SIGINT, lambda *_: interrupted.append(True))
+    before = {number: signal.signal(number, lambda caught, _: received.append(caught)) for number in (signal.SIGINT, signal.SIGTERM)}
     try:
         rc = subprocess.call(command, cwd=ROOT, env={**os.environ, "PATH": path, **(extra_env or {})})
     except FileNotFoundError:
         print(f"lucy: {command[0]} not found", file=sys.stderr)
         return 127
     finally:
-        signal.signal(signal.SIGINT, before)
-    if interrupted and rc:
+        for number, handler in before.items():
+            signal.signal(number, handler)
+    if signal.SIGTERM in received:
+        sys.exit(128 + signal.SIGTERM)
+    if received and rc:
         raise KeyboardInterrupt  # What would come next does not run.
     return rc
 

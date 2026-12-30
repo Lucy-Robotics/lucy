@@ -39,8 +39,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Iterator, Optional, TextIO
 
+from place import ROOT
 from terminal_text import ANSI_RE, clock_text, display_width, enable_ansi, fit
 
+INSTALL_LOG = ROOT / ".lucy" / "install.log"  # another Lucy of this computer can update at the same time
 LOG_LINES = 4  # lines of output shown under the running step
 TAIL_LINES = 40  # lines of the failed step reprinted at the end
 FRAME_INTERVAL = 0.05  # seconds between two redraws while output flows
@@ -400,11 +402,17 @@ class ReportedProgress(Progress):
                 self._write(f"{REPORT_PREFIX}{report}\n")
 
 
+def interrupt_once(*_) -> None:
+    """`pixi run` passes on the SIGTERM its command already got: a second one would cut the end of the commands short."""
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    raise KeyboardInterrupt
+
+
 def display_class() -> Optional[type[Progress]]:
     """The display that fits who reads the output; None for plain lines."""
     if os.environ.get("LUCY_PROGRESS") == "json":
         # lucyd stops an update with SIGTERM: as Ctrl-C, it also ends the commands, each in its own session.
-        signal.signal(signal.SIGTERM, signal.default_int_handler)
+        signal.signal(signal.SIGTERM, interrupt_once)
         sys.stdout.reconfigure(encoding="utf-8")  # what lucyd reads; a pipe on Windows is cp1252
         return ReportedProgress
     return Progress if Progress.usable() else None

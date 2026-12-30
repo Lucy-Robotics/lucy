@@ -140,3 +140,13 @@ def test_the_panel_is_told_the_steps_of_a_change(lucy):
     (lucy.packages / "offline").touch()
     failed = lucy("add", "camera")
     assert failed.returncode == 1 and steps_of(failed.stdout) == [("Installing packages", "fail")]
+    log = lucy.root / ".lucy" / "install.log"
+    assert f"Full log: {log.resolve()}" in failed.stdout and "$ pixi workspace" in log.read_text()
+
+
+def test_an_interrupted_step_is_not_reported_as_done(lucy):
+    code = ("import sys; sys.path.insert(0, 'installer'); import packages\n"
+            "with packages.steps(1) as (log, run):\n    log('Installing ...')\n    raise KeyboardInterrupt")
+    stopped = subprocess.run([sys.executable, "-c", code], cwd=lucy.root, env={**lucy.env, "LUCY_PROGRESS": "json"},
+                             capture_output=True, text=True)
+    assert steps_of(stopped.stdout) == [("Installing", "cancel")]

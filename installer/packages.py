@@ -30,7 +30,7 @@ import place  # noqa: E402
 from lanes import Lanes  # noqa: E402
 from place import GIT  # noqa: E402
 from prebuilt import module_packages, panel_build  # noqa: E402
-from progress import ReportedProgress, display_class  # noqa: E402
+from progress import INSTALL_LOG, ReportedProgress, display_class  # noqa: E402
 
 ROOT, FOLDER, MANIFEST = place.ROOT, place.PACKAGES, place.PACKAGES / "pixi.toml"
 RELEASE = "https://github.com/Lucy-Robotics/lucy/releases/latest/download"
@@ -124,9 +124,12 @@ def steps(total: int) -> Iterator[tuple[Callable, Callable]]:
     if display_class() is not ReportedProgress:
         yield lambda message: None, run_shown
         return
-    lanes = Lanes(ReportedProgress(total))
+    lanes = Lanes(ReportedProgress(total, log_path=INSTALL_LOG))
     try:
         yield lanes.log, lanes.run_command
+    except BaseException:
+        lanes.cancel()
+        raise
     finally:
         lanes.display.close()
 

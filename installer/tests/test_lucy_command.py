@@ -99,6 +99,18 @@ def test_ctrl_c_stops_what_would_come_after_the_command(monkeypatch):
     assert lucy_cli.main(["update"]) == 130
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")
+def test_lucy_ends_after_the_command_that_lucyd_stops(tmp_path):
+    """lucyd kills the rest of the group as soon as lucy ends."""
+    ended = tmp_path / "ended"
+    command = ("import os, pathlib, signal, sys, time;"
+               f"signal.signal(signal.SIGTERM, lambda *_: (time.sleep(0.3), pathlib.Path({str(ended)!r}).touch(), sys.exit(0)));"
+               "os.killpg(0, signal.SIGTERM); time.sleep(5)")
+    lucy = f"import sys; sys.path.insert(0, {str(ROOT)!r}); import lucy_cli; lucy_cli.run([sys.executable, '-c', {command!r}])"
+    stopped = subprocess.run([sys.executable, "-c", lucy], start_new_session=True)
+    assert ended.is_file() and stopped.returncode == 143
+
+
 @pytest.fixture
 def clone(tmp_path, monkeypatch):
     calls = []
