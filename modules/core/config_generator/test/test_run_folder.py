@@ -3,8 +3,10 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 from pathlib import Path
+import threading
 
 from lucy_config_generator import run_folder
+from lucy_config_generator.file_lock import locked_dir
 from lucy_config_generator.publish import PublishedFiles
 from lucy_config_generator.publish import STAMP_FILE
 from lucy_config_generator.stack_command import StackRequest
@@ -88,3 +90,51 @@ def test_the_other_files_of_the_run_folder_stay(request_, generated, previous):
         pass
     assert segment.read_text(encoding="utf-8") == "live"
     assert (request_.run_dir / "source.yaml").read_text("utf-8") == "robot: new\n"
+
+
+def test_the_cache_cannot_change_and_change_back_during_a_run(
+    request_, generated, previous
+):
+    controllers = generated.folder / "controllers.yaml"
+
+    def publish_two_then_one():
+        for stamp in ("two", "one"):
+            with locked_dir(generated.folder):
+                controllers.write_text(f"{stamp}\n", encoding="utf-8")
+                (generated.folder / STAMP_FILE).write_text(f"{stamp}\n", "utf-8")
+            published[stamp].set()
+            read.wait(timeout=10)
+
+    controllers.write_text("one\n", encoding="utf-8")
+    published = {"two": threading.Event(), "one": threading.Event()}
+    read = threading.Event()
+    other_command = threading.Thread(target=publish_two_then_one)
+    with run_folder.staged_run_folder(request_, generated, use_sim_time=False) as out:
+        other_command.start()
+        published["two"].wait(timeout=0.5)
+        (out / "robot.urdf").write_text(controllers.read_text("utf-8"), "utf-8")
+        read.set()
+        published["one"].wait(timeout=0.5)
+    other_command.join()
+    texts = _texts(request_.run_dir)
+    assert (texts["controllers.yaml"], texts["robot.urdf"]) == ("one\n", "one\n")
+
+
+@pytest.mark.parametrize("missing", [None, "controllers.yaml"])
+def test_a_file_that_cannot_be_replaced_brings_the_others_back(
+    request_, generated, previous, missing
+):
+    if missing:
+        (request_.run_dir / missing).unlink()
+        del previous[missing]
+    blocked = request_.run_dir / "source.yaml"
+    blocked.unlink()
+    blocked.mkdir()
+    del previous["source.yaml"]
+    with pytest.raises(OSError):
+        with run_folder.staged_run_folder(
+            request_, generated, use_sim_time=False
+        ) as out:
+            (out / "robot.urdf").write_text("new\n", encoding="utf-8")
+    blocked.rmdir()
+    assert _texts(request_.run_dir) == previous

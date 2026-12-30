@@ -52,12 +52,13 @@ def write_stack(request: StackRequest) -> None:
         [camera["topic"], camera["compressed_topic"]]
         for camera in gazebo_bridge_cameras(yaml.safe_load(request.source_text))
     ]
+    arguments = xacro_arguments(robot_root, generated, run_dir / CONTROLLERS_YAML)
     with staged_run_folder(request, generated, use_sim_time=True) as staging:
         shutil.copyfile(generated.folder / BRIDGE_YAML, staging / BRIDGE_YAML)
         (staging / CAMERAS_YAML).write_text(yaml.safe_dump(cameras), encoding="utf-8")
         write_urdf(
             robot_root,
-            xacro_arguments(robot_root, generated, run_dir / CONTROLLERS_YAML),
+            arguments,
             staging / ROBOT_URDF,
             extra_parts=(robot.physics_xacro, generated.folder / GAZEBO_XACRO),
         )
