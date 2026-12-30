@@ -139,19 +139,21 @@ def steps(total: int) -> Iterator[tuple[Callable, Callable]]:
 
 
 def install(features: list[str], run: Callable) -> bool:
-    """On a failure, such as no internet, Lucy stays as it was."""
+    """On a failure, such as no internet, or when it is stopped, Lucy stays as it was."""
     declared = tomllib.loads(MANIFEST.read_text(encoding="utf-8"))["environments"]["default"].get("features", [])
     if features == declared:
         return True  # Already installed by the `pixi run` that started this script.
     before = {path: path.read_bytes() for path in (MANIFEST, FOLDER / "pixi.lock")}
     names = [word for feature in features for word in ("--feature", feature)]
-    for command in (["workspace", "environment", "add", "default", *names, "--solve-group", "lucy", "--force"], ["install"]):
-        try:
+    try:
+        for command in (["workspace", "environment", "add", "default", *names, "--solve-group", "lucy", "--force"], ["install"]):
             run(["pixi", *command, "--manifest-path", str(MANIFEST)])
-        except subprocess.CalledProcessError:
-            for path, content in before.items():
-                path.write_bytes(content)
+    except BaseException as error:
+        for path, content in before.items():
+            path.write_bytes(content)
+        if isinstance(error, subprocess.CalledProcessError):
             return False
+        raise
     return True
 
 

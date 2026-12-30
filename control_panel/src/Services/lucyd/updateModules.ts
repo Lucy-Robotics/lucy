@@ -6,7 +6,7 @@
 import type { ModuleChanges } from '../../Utils/modulesCommand.ts';
 import type { LucydClient } from './client.ts';
 import { isRunStart, printedByFailed, printedByLastRun } from './failure.ts';
-import { isLive } from './launch.ts';
+import { allUnits, isLive } from './launch.ts';
 import { lastReport, type UpdateProgress } from './progress.ts';
 import type { ModuleInfo } from './types.ts';
 
@@ -22,10 +22,8 @@ export interface RunningChange {
 
 type Show = (change: RunningChange) => void;
 
-const unitsOf = (modules: ModuleInfo[]) => modules.flatMap(({ units }) => units);
-
 /** The module change lucyd runs now, whoever started it. */
-export const runningUpdate = (modules: ModuleInfo[]): string | undefined => unitsOf(modules)
+export const runningUpdate = (modules: ModuleInfo[]): string | undefined => allUnits(modules)
     .find((unit) => UPDATE_UNIT.test(unit.name) && isLive(unit))?.name;
 
 /**
@@ -58,7 +56,7 @@ export async function followUpdate(client: LucydClient, unit: string, show: Show
 /** For a visitor of the public website, whom lucyd refuses `get`: only the state of the change is known. */
 export async function followState(unit: string, modules: () => ModuleInfo[], pollMs = POLL_MS): Promise<string[]> {
     for (;;) {
-        const listed = unitsOf(modules()).find(({ name }) => name === unit);
+        const listed = allUnits(modules()).find(({ name }) => name === unit);
         if (!listed || !isLive(listed)) return listed?.state === 'failed' ? [unit.replace(UPDATE_UNIT, 'lucy $1 $2 failed')] : [];
         await new Promise((resolve) => setTimeout(resolve, pollMs));
     }

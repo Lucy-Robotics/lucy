@@ -339,6 +339,15 @@ def test_the_reported_steps_hold_what_the_terminal_shows():
         {"label": "Building", "status": "run", "fraction": 0.75, "count": "3/4", "lines": ["[1/4] a", "[3/4] b"]}], "errors": []}
 
 
+def test_the_log_keeps_the_output_next_to_the_reports():
+    screen = Screen()
+    ui = Lanes(ReportedProgress(1, stream=screen))
+    ui.log("Building ...")
+    ui.run_command(py("print('\\n'.join(f'\\x1b[32mline {i}\\x1b[0m' for i in range(10)))"))
+    printed = [line for line in screen.getvalue().splitlines() if not line.startswith(REPORT_PREFIX)]
+    assert printed == [f"line {i}" for i in range(10)]
+
+
 def test_a_step_that_prints_nothing_is_reported_once():
     screen = Screen()
     ui = Lanes(ReportedProgress(1, stream=screen))
@@ -442,6 +451,40 @@ def test_the_reason_yarn_failed_is_reported_and_not_its_summary():
     ui.display.close()
     assert reports(screen.getvalue())[-1]["errors"] == [
         "\u27a4 YN0001: \u2502 RequestError: getaddrinfo ENOTFOUND registry.yarnpkg.com"]
+
+
+@pytest.mark.parametrize("printed, reported", [
+    ("""\
+CMake Error at CMakeLists.txt:9 (find_package):
+  By not providing "FindFoo.cmake" in CMAKE_MODULE_PATH this project has
+  asked CMake to find a package configuration file provided by "Foo".
+
+-- Configuring incomplete, errors occurred!
+""", ["CMake Error at CMakeLists.txt:9 (find_package):",
+      'By not providing "FindFoo.cmake" in CMAKE_MODULE_PATH this project has',
+      'asked CMake to find a package configuration file provided by "Foo".']),
+    ("""\
+Error:   \u00d7 failed to solve the conda requirements
+  \u2570\u2500\u25b6 Cannot solve the request because of: No candidates were found for foo *.
+""", ["Error:   \u00d7 failed to solve the conda requirements",
+      "\u2570\u2500\u25b6 Cannot solve the request because of: No candidates were found for foo *."]),
+    ("""\
+CMake Error at CMakeLists.txt:9 (find_package):
+  one
+  two
+  three
+  four
+  five
+""", ["CMake Error at CMakeLists.txt:9 (find_package):", "one", "two", "three", "four"]),
+])
+def test_an_error_over_several_lines_is_reported_with_its_cause(printed, reported):
+    screen = Screen()
+    ui = Lanes(ReportedProgress(1, stream=screen))
+    ui.log("Building ...")
+    with pytest.raises(subprocess.CalledProcessError):
+        ui.run_command(py(f"import sys; sys.stdout.buffer.write({printed.encode()!r}); raise SystemExit(1)"))
+    ui.display.close()
+    assert reports(screen.getvalue())[-1]["errors"] == reported
 
 
 def test_a_crate_or_a_flag_named_after_errors_is_not_a_notice():

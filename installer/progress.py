@@ -48,12 +48,14 @@ TAIL_LINES = 40  # lines of the failed step reprinted at the end
 FRAME_INTERVAL = 0.05  # seconds between two redraws while output flows
 REPORT_INTERVAL = 0.5  # seconds between two JSON lines while output flows
 REPORTED_ERRORS = 5
-REPORT_PREFIX = "progress: "  # control_panel/src/Services/lucyd/progress.ts reads it
+# control_panel/src/Services/lucyd/progress.ts reads it; UnitDetail::printed (lucyd-proto) and UnitLogTail.cs leave it out.
+REPORT_PREFIX = "progress: "
 
 FRACTION_RE = re.compile(r"^\s*\[(\d+)/(\d+)\]")  # ninja "[42/87] ...", yarn "[1/4] ..."
 PACKAGE_DONE_RE = re.compile(r"^Finished\s+<<<\s+\S+")  # colcon, one per package
 # "RequestError" counts as an error; the crate "thiserror" and the flag "-Werror" do not.
 NOTICE_RE = re.compile(r"\b(warning|error|(?-i:[A-Z]\w*Error))s?\b", re.IGNORECASE)
+STACK_FRAME_RE = re.compile(r"\s+at ")  # of Node
 
 UTF8_GLYPHS = {"ok": "✔", "fail": "✘", "cancel": "–", "full": "█", "empty": "░", "bar": "│", "spin": "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏", "cut": "…"}
 ASCII_GLYPHS = {"ok": "v", "fail": "x", "cancel": "-", "full": "#", "empty": "-", "bar": "|", "spin": "|/-\\", "cut": "~"}
@@ -79,6 +81,7 @@ class Step:
         self.recent: deque[str] = deque(maxlen=LOG_LINES)
         self.tail: deque[str] = deque(maxlen=TAIL_LINES)
         self.errors: dict[str, None] = {}
+        self.is_in_error = False  # the indented lines after an error tell its cause
 
     def fraction(self) -> Optional[float]:
         """Known progress in 0..1, or None when the command does not report any."""
@@ -238,10 +241,14 @@ class Progress:
             return
         with self.lock:
             self.record(line, step)
-            if notice := NOTICE_RE.search(line):
+            notice = NOTICE_RE.search(line)
+            if notice:
                 self._notices[line.strip()] = None
-                if notice[0].lower().endswith("error"):  # "errors" only counts them: "Failed with errors"
-                    step.errors[line.strip()] = None
+            step.is_in_error = (
+                bool(notice) and notice[0].lower().endswith("error")  # "errors" only counts them: "Failed with errors"
+                or step.is_in_error and line[0].isspace() and not STACK_FRAME_RE.match(line))
+            if step.is_in_error:
+                step.errors[line.strip()] = None
             step.recent.append(line)
             step.tail.append(line)
             match = FRACTION_RE.match(line)
@@ -370,7 +377,7 @@ class Progress:
 
 
 class ReportedProgress(Progress):
-    """One JSON line each time the steps change, instead of a frame."""
+    """The output as it comes, and one JSON line each time the steps change, instead of a frame."""
 
     def __init__(self, estimated_steps: int, **options):
         self._reported = ""
@@ -387,6 +394,13 @@ class ReportedProgress(Progress):
             self._reported = ""
             super().close()
 
+    def ingest(self, line: str, step: Step) -> None:
+        text = ANSI_RE.sub("", line).rstrip()
+        with self.lock:
+            if text:
+                self._write(f"{text}\n")
+            super().ingest(line, step)
+
     def draw(self, force: bool = False) -> None:
         with self.lock:
             now = self.clock()
@@ -395,7 +409,7 @@ class ReportedProgress(Progress):
             self._last_draw = now
             steps = [{"label": step.label, "status": step.status, "fraction": step.fraction(), "count": step.count(),
                       "lines": list(step.recent) if step.status == "run" else []} for step in self.steps]
-            errors = list(self._failed.errors)[-REPORTED_ERRORS:] if self._failed else []
+            errors = list(self._failed.errors)[:REPORTED_ERRORS] if self._failed else []
             report = json.dumps({"total": max(self.estimated, len(self.steps)), "steps": steps, "errors": errors})
             if report != self._reported:
                 self._reported = report

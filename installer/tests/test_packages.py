@@ -91,6 +91,16 @@ def test_without_internet_lucy_stays_as_it_was(lucy):
     assert (lucy.packages / "pixi.toml").read_text() == WORKSPACE and lucy.installed()["modules"] == ["core", "random"]
 
 
+def test_a_stopped_change_leaves_lucy_as_it_was(lucy):
+    assert lucy("add", "camera").returncode == 0
+    before = (lucy.packages / "pixi.toml").read_text()
+    lucy.env["LUCY_PROGRESS"] = "json"  # as lucyd, which stops it with SIGTERM
+    (lucy.packages / "stopped").touch()
+    stopped = lucy("remove", "camera")
+    assert stopped.returncode != 0 and steps_of(stopped.stdout) == [("Installing packages", "cancel")]
+    assert (lucy.packages / "pixi.toml").read_text() == before and "camera" in lucy.installed()["modules"]
+
+
 def test_what_is_already_installed_is_not_downloaded_again(lucy):
     (lucy.packages / "offline").touch()
     assert lucy("install").returncode == 0
