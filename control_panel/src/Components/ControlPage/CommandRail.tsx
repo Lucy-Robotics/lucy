@@ -72,6 +72,7 @@ export const CommandRail = React.forwardRef<HTMLDivElement, CommandRailProps>(
             ? splitRailOverflow<RailItem, RailGroup>(groups, capacity)
             : { shown: groups, hidden: [] };
         const [moreOpen, setMoreOpen] = useState(false);
+        const isMoreNew = hidden.some(({ isNew }) => isNew);
 
         const renderButton = (item: RailItem) => (
             <button
@@ -83,7 +84,6 @@ export const CommandRail = React.forwardRef<HTMLDivElement, CommandRailProps>(
                 disabled={item.disabled}
                 onClick={item.menu ? undefined : item.onClick}
             >
-                {item.isNew && <NewDot />}
                 <span className="rail-icon" aria-hidden>{item.icon}</span>
                 {item.caption && <span className="rail-caption">{item.caption}</span>}
                 {item.detail && <span className="rail-detail">{item.detail}</span>}
@@ -104,6 +104,7 @@ export const CommandRail = React.forwardRef<HTMLDivElement, CommandRailProps>(
                                 {button}
                             </Dropdown>
                         ) : button}
+                        {item.isNew && <NewDot />}
                     </span>
                 </Tooltip>
             );
@@ -151,7 +152,8 @@ export const CommandRail = React.forwardRef<HTMLDivElement, CommandRailProps>(
                             )}
                         >
                             <span className="rail-slot">
-                                {renderButton({ key: 'rail-more', icon: <EllipsisOutlined />, label: 'More', caption: 'MORE', active: moreOpen, isNew: hidden.some(({ isNew }) => isNew) })}
+                                {renderButton({ key: 'rail-more', icon: <EllipsisOutlined />, label: 'More', caption: 'MORE', active: moreOpen, isNew: isMoreNew })}
+                                {isMoreNew && <NewDot />}
                             </span>
                         </Popover>
                     </>

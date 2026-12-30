@@ -53,12 +53,12 @@ export const LaunchMenuButton = ({ kind, name, menu, isLoading = false, blockedR
                             if (performance.now() - openedAt.current < OPENING_CLICK_MS) setIsOpen(true);
                         }}
                     >
-                        {hasNew && <NewDot />}
                         <span className="robot-menu-name">{label}</span>
                         <DownOutlined className="robot-menu-caret" />
                     </button>
                 </Dropdown>
                 {isLoading && <SwitchRing />}
+                {hasNew && <NewDot />}
             </span>
         </Tooltip>
     );

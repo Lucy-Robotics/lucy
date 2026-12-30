@@ -126,7 +126,7 @@ test('the only backend installed is not asked for', async () => {
 test('a robot and a backend installed since the last visit carry a dot until they are used', async () => {
     localStorage.setItem('lucy_seen_modules', JSON.stringify(['lucy', 'control_panel', 'inmoov_urdf', 'emulator']));
     const { button, pick, close } = await renderPage(['emulator', 'simulation']);
-    const dotted = () => [button('Robot')!, button('Backend')!].map((element) => element.querySelector('.new-dot') !== null);
+    const dotted = () => [button('Robot')!, button('Backend')!].map((element) => element.parentElement!.querySelector('.new-dot') !== null);
     assert.ok(await waitFor(() => !!button('Robot') && dotted().every(Boolean)));
 
     await pick('Robot', 'Marty, new');

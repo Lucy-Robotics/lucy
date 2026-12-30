@@ -19,7 +19,7 @@ test('the button of an addon installed since the last visit carries a dot until 
     const page = await render(React.createElement(MemoryRouter, null, React.createElement(PaginatedCategoriesProvider, null,
         React.createElement(ActiveHardwareRosProvider, null, React.createElement(RobotInstancesProvider, null, React.createElement(RobotControlPanel))))));
     const button = () => page.container.querySelector<HTMLButtonElement>('.rail-btn[aria-label^="Manage poses"]')!;
-    const hasDot = () => button().querySelector('.new-dot') !== null;
+    const hasDot = () => button().parentElement!.querySelector('.new-dot') !== null;
     const wasNew = await waitFor(() => !!button() && hasDot());
     const label = button().getAttribute('aria-label')!;
     await act(async () => button().click());

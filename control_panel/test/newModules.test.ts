@@ -75,7 +75,7 @@ test('a new addon hidden behind MORE puts the dot on MORE', async () => {
     window.innerWidth = 200;
     const items = ['a', 'b', 'c', 'd', 'e', 'f'].map((key) => ({ key, icon: null, label: key, isNew: key === 'f' }));
     const view = await render(React.createElement(CommandRail, { orientation: 'horizontal', groups: [{ key: 'g', label: 'G', items }] }));
-    const dotted = [...view.container.querySelectorAll('.rail-btn:has(.new-dot)')].map((button) => button.getAttribute('aria-label'));
+    const dotted = [...view.container.querySelectorAll('.rail-slot:has(.new-dot) .rail-btn')].map((button) => button.getAttribute('aria-label'));
     await view.unmount();
     window.innerWidth = width;
     assert.deepEqual(dotted, ['More, new']);
