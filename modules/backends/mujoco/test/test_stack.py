@@ -1,0 +1,62 @@
+# Copyright 2026 Lucy Robotics Team
+#
+# SPDX-License-Identifier: GPL-3.0-only
+
+import os
+from pathlib import Path
+import shlex
+import subprocess
+import sys
+import tomllib
+import xml.etree.ElementTree as ET
+
+from lucy_mujoco.simulation import Simulation
+import numpy as np
+import pytest
+
+MODULE = Path(__file__).resolve().parents[1]
+ROBOTS = MODULE.parents[1] / "robots"
+
+
+@pytest.fixture(scope="module")
+def write_urdf(tmp_path_factory):
+    """Run the unit of module.toml that writes the URDF, as lucyd does."""
+
+    def write(robot: str) -> str:
+        run_dir = tmp_path_factory.mktemp(robot)
+        units = tomllib.loads((MODULE / "module.toml").read_text(encoding="utf-8"))
+        command = shlex.join(units["units"]["urdf@"]["exec"])
+        command = command.replace("%w/modules/robots/%1", str(ROBOTS / robot))
+        _python, *arguments = shlex.split(command.replace("%t/%i", str(run_dir)))
+        # Not the calibration of whoever runs the tests.
+        env = {
+            **os.environ,
+            "LUCY_CACHE_DIR": str(run_dir / "cache"),
+            "LUCY_DATA_DIR": str(run_dir / "data"),
+        }
+        subprocess.run([sys.executable, *arguments], check=True, env=env)
+        return (run_dir / "robot.urdf").read_text(encoding="utf-8")
+
+    return write
+
+
+def test_the_urdf_tells_the_panel_that_the_robot_is_simulated(write_urdf):
+    robot = ET.fromstring(write_urdf("so_arm101_urdf"))
+    assert robot.find("mujoco") is not None
+    assert robot.find("link[@name='world']") is None
+
+
+def test_the_shoulders_of_inmoov_i2_reach_their_limits(write_urdf):
+    simulation = Simulation(write_urdf("inmoov_i2_urdf"))
+    shoulders = ("left_shoulder_y_joint", "right_shoulder_y_joint")
+    limits = [simulation.model.joint(name).range[1] for name in shoulders]
+    for group in simulation.groups:
+        goal = group.joint_angles(group.default)
+        for name, limit in zip(shoulders, limits):
+            if name in group.joints:
+                goal[group.joints.index(name)] = limit
+        torque_on = np.ones(len(group.joints), dtype=bool)
+        simulation.command(group, group.servo_angles(goal), torque_on)
+    simulation.advance_to(3.0)
+    angles = [simulation.data.joint(name).qpos[0] for name in shoulders]
+    assert angles == pytest.approx(limits, abs=np.radians(2))

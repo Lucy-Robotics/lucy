@@ -35,9 +35,8 @@ module_type = "robot"
 
 [units."urdf@"]
 type = "oneshot"
-description = "Write the hardware URDF, with meshes MuJoCo can read, and controllers.yaml"
-exec = ["python", "-m", "lucy_config_generator.backend_stack", "%w/modules/robots/%1", "%t/%i",
-        "--backend", "hardware", "--plain-meshes"]
+description = "Write the hardware URDF, marked as simulated and with meshes MuJoCo can read, and controllers.yaml"
+exec = ["python", "-m", "lucy_mujoco.stack", "%w/modules/robots/%1", "%t/%i"]
 before = ["core.rsp@%i", "mujoco.control@%i", "mujoco.sim@%i"]
 
 [units."control@"]

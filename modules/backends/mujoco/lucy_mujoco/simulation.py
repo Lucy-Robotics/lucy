@@ -35,13 +35,16 @@ class Simulation:
         self._dofs = self.model.jnt_dofadr[self.model.actuator_trnid[:, 0]]
         self._damping = self.model.dof_damping[self._dofs].copy()
         self._friction = self.model.dof_frictionloss[self._dofs].copy()
-        self._released_damping, self._moving_friction, self._moving_speed = np.array(
+        released_damping, self._moving_friction, self._moving_speed = np.array(
             [
                 released_dynamics(actuator_model, gain)
                 for group in self.groups
                 for actuator_model, gain in zip(group.actuator_models, group.gain)
             ]
         ).T
+        self._released_damping = np.where(
+            np.isnan(released_damping), self._damping, released_damping
+        )
         self._torques = np.zeros(self.model.nu)
         self._released = np.ones(self.model.nu, dtype=bool)
         self._servos = {}

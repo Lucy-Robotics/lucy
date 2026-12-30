@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 import logging
 import math
+import xml.etree.ElementTree as ET
 
 from lucy_config_generator.actuators import actuator_spec
 from lucy_mujoco.servo_group import ServoGroup
@@ -43,6 +44,7 @@ def build_model(urdf_xml: str, groups: Sequence[ServoGroup]) -> mujoco.MjModel:
     # Stays stable with stiff servos on links this light.
     spec.option.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
     _ignore_contacts_across_joints(spec)
+    _apply_self_collide(spec, urdf_xml)
     _ignore_contacts_at_default_pose(spec, groups)
     _add_floor_and_light(spec)
     for group in groups:
@@ -59,6 +61,19 @@ def _ignore_contacts_across_joints(spec: mujoco.MjSpec) -> None:
         link = joint.parent
         if link.parent.name != "world":
             spec.add_exclude(bodyname1=link.parent.name, bodyname2=link.name)
+
+
+def _apply_self_collide(spec: mujoco.MjSpec, urdf_xml: str) -> None:
+    """As in SDF, two links collide unless both declare ``self_collide`` false."""
+    links = {
+        tag.get("reference")
+        for tag in ET.fromstring(urdf_xml).iterfind("gazebo[self_collide]")
+        if tag.findtext("self_collide").strip() == "false"
+    }
+    for body in spec.bodies:
+        if body.name in links:
+            for geom in body.geoms:
+                geom.conaffinity = 0
 
 
 def _ignore_contacts_at_default_pose(
@@ -108,10 +123,14 @@ def _joint_dynamics(actuator_model: str | None, gain: float) -> dict[str, float]
 def released_dynamics(
     actuator_model: str | None, gain: float
 ) -> tuple[float, float, float]:
-    """Return the damping without power, the friction once moving and the speed it starts at."""
+    """
+    Return the damping without power, the friction once moving and the speed it starts at.
+
+    The damping is NaN when the servo has no figure of its own without power.
+    """
     dynamics = _joint_dynamics(actuator_model, gain)
     return (
-        dynamics.get("released_damping", dynamics.get("damping", 0.0)),
+        dynamics.get("released_damping", math.nan),
         dynamics.get("moving_friction", 0.0),
         dynamics.get("moving_rad_s", math.inf),
     )
@@ -136,6 +155,7 @@ def _add_servo(
         raise ValueError(
             f"joint {name}: no actuator model declared and no effort in its URDF"
         )
+    joint.actfrcrange = [-max_torque, max_torque]
     servo = spec.add_actuator(
         name=name,
         target=name,

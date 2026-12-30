@@ -18,6 +18,8 @@ window, create the file `.lucy/headless` first.
 
 The model is built at each start from the robot's URDF, the one the other backends use. Each joint
 uses the actuator model its robot package declares, else the limits of its URDF.
+Two links that both set `self_collide` to false in `gazebo/physics.xacro` of the robot do not collide,
+as in Gazebo.
 The driver of the servo describes that model: without it, the simulation warns and uses the URDF
 limits too.
 

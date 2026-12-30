@@ -28,7 +28,11 @@ def main() -> None:
 def _has_screen() -> bool:
     if not sys.platform.startswith("linux"):
         return True
-    return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+    # Imported here: only a window needs it.
+    import glfw
+
+    # A set DISPLAY can outlive its session, and MuJoCo exits when no window can open.
+    return bool(glfw.init())
 
 
 def _simulate_under_mjpython(urdf: str) -> None:

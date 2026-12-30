@@ -1,0 +1,47 @@
+# Copyright 2026 Lucy Robotics Team
+#
+# SPDX-License-Identifier: GPL-3.0-only
+
+"""``python -m lucy_mujoco.stack <robot package> <run dir>``: what the robot runs on."""
+
+from __future__ import annotations
+
+from pathlib import Path
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+from lucy_config_generator import backend_stack
+from lucy_config_generator.robot_urdf import xacro_command
+
+
+def self_collide_tags(robot_root: Path) -> list[ET.Element]:
+    # Only these tags: the file also fixes the base to a world link, which the real robot lacks.
+    physics = robot_root / "gazebo/physics.xacro"
+    if not physics.is_file():
+        return []
+    expanded = subprocess.run(
+        [*xacro_command(), str(physics)], check=True, stdout=subprocess.PIPE
+    ).stdout
+    return ET.fromstring(expanded).findall("gazebo[self_collide]")
+
+
+def mark_as_simulated(urdf: Path, robot_root: Path) -> None:
+    """Add what sets this URDF apart from the real robot's, whose plugin it shares."""
+    robot = ET.parse(urdf)
+    # The extension MuJoCo defines for URDF, which isSimulated() of the panel looks for.
+    ET.SubElement(robot.getroot(), "mujoco")
+    robot.getroot().extend(self_collide_tags(robot_root))
+    robot.write(urdf, encoding="utf-8", xml_declaration=True)
+
+
+def main() -> None:
+    robot_root, run_dir = (Path(argument).resolve() for argument in sys.argv[1:])
+    backend_stack.main(
+        [str(robot_root), str(run_dir), "--backend", "hardware", "--plain-meshes"]
+    )
+    mark_as_simulated(run_dir / backend_stack.ROBOT_URDF, robot_root)
+
+
+if __name__ == "__main__":
+    main()

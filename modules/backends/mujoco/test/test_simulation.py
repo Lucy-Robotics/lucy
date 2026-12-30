@@ -67,6 +67,42 @@ def test_links_that_overlap_at_the_default_pose_do_not_push_their_servo_away():
     assert simulation.data.ncon == 0
 
 
+def swinging_into_a_wall(*self_collide_false: str) -> Simulation:
+    """Swing the arm into a wall that it does not touch at rest."""
+    tags = "".join(
+        f'<gazebo reference="{link}"><self_collide>false</self_collide></gazebo>'
+        for link in self_collide_false
+    )
+    urdf = URDF.replace(
+        '<link name="root"/>',
+        f"""
+        <link name="root"/>
+        <link name="wall">
+          <collision><geometry><box size="0.1 0.1 0.1"/></geometry></collision>
+        </link>
+        <joint name="root_to_wall" type="fixed">
+          <origin xyz="0.05 0 0.8"/><parent link="root"/><child link="wall"/>
+        </joint>
+        {tags}
+        """,
+    )
+    simulation = Simulation(urdf)
+    (group,) = simulation.groups
+    simulation.command(group, group.servo_angles(np.array([1.4])), np.array([True]))
+    simulation.advance_to(2.0)
+    return simulation
+
+
+@pytest.mark.parametrize("declared", [(), ("arm",), ("wall",)])
+def test_links_collide_while_one_of_them_may(declared):
+    assert swinging_into_a_wall(*declared).data.joint("Shoulder").qpos < 1.2
+
+
+def test_links_that_both_refuse_self_collisions_cross_each_other():
+    simulation = swinging_into_a_wall("arm", "wall")
+    assert simulation.data.joint("Shoulder").qpos == pytest.approx(1.4, abs=0.02)
+
+
 def test_a_link_on_the_floor_at_the_default_pose_still_touches_it():
     assert Simulation(with_a_hand("0 0 -1.2")).data.ncon > 0
 
@@ -120,6 +156,23 @@ def test_a_declared_actuator_model_gives_the_joint_its_torque_and_dynamics(
     assert simulation.model.dof_frictionloss == pytest.approx([DYNAMICS["friction"]])
     assert simulation.model.dof_armature == pytest.approx([DYNAMICS["armature"]])
     assert simulation.model.actuator_gainprm[0, 0] == DYNAMICS["stiffness"]
+
+
+def test_a_declared_actuator_model_replaces_the_effort_of_the_urdf(
+    declare_actuator_model,
+):
+    urdf = declare_actuator_model(stall_torque_nm=3.0)
+    simulation = pushing(urdf.replace(f'effort="{EFFORT}"', 'effort="1"'))
+    assert abs(simulation.data.qfrc_actuator[0]) == pytest.approx(3.0)
+
+
+def test_a_released_joint_keeps_the_damping_of_its_urdf():
+    simulation = Simulation(
+        URDF.replace("<limit effort", '<dynamics damping="0.7"/><limit effort')
+    )
+    (group,) = simulation.groups
+    simulation.command(group, group.default, np.array([False]))
+    assert simulation.model.dof_damping == pytest.approx([0.7])
 
 
 def test_an_actuator_model_of_unknown_dynamics_still_gives_its_torque(

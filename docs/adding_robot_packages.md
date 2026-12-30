@@ -126,7 +126,7 @@ Copy them from `so_arm101_urdf` and replace the package name, the entry xacro an
 
 The robot package has no launch file, world or plugin for Gazebo: `modules/backends/gazebo` owns them. The robot only provides two files, and without them lucyd refuses to simulate it:
 
-- `gazebo/physics.xacro`: the links, joints and `<gazebo reference="…">` tags added to the description in the simulation only: friction, contact stiffness, `self_collide`, a base fixed to the world.
+- `gazebo/physics.xacro`: the links, joints and `<gazebo reference="…">` tags added to the description in the simulation only: friction, contact stiffness, `self_collide`, a base fixed to the world. MuJoCo reads only `self_collide` from it.
 - `gazebo/gazebo.yaml`: `camera_pose: [x, y, z, roll, pitch, yaw]` of the external camera, and optionally `physics_engine`, a gz-physics plugin other than the default.
 
 ```bash
