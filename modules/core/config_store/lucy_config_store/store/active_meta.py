@@ -38,6 +38,10 @@ class ConfigStoreActiveMetaMixin:
         meta.update(fields)
         self._write_active_meta(meta)
 
+    def clear_flashed_preset(self) -> None:
+        if self.get_flashed_name() or self.get_flashed_at():
+            self._update_active_meta(flashed_name="", flashed_at="")
+
     def record_flashed_preset(self, config_name: str) -> None:
         self._update_active_meta(
             flashed_name=config_name, flashed_at=f"{datetime.utcnow().isoformat()}Z"

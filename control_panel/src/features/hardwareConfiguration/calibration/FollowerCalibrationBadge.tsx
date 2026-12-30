@@ -10,9 +10,9 @@ import { ROUTES } from '../../../Constants/routes.ts';
 import { useIsSwitchHeld } from '../../../contexts/SwitchHoldContext.tsx';
 import { useRosConnection } from '../../../hooks/useRosConnection.hook.ts';
 import { CalibrationHandler } from '../../../Services/ros/handlers/Calibration.handler.ts';
-import { startConfigurePipeline } from '../../../Services/ros/handlers/ConfigurePipeline.handler.ts';
 import { HardwareConfigHandler } from '../../../Services/ros/handlers/HardwareConfig.handler.ts';
-import { bootRoute, readableError } from './calibrationModel.ts';
+import { bootRoute } from './calibrationModel.ts';
+import { applyActivePreset } from '../applyActivePreset.ts';
 import { portLost } from './calibrationGate.ts';
 import { FindFollowerModal } from './FindFollowerModal.tsx';
 import { useCalibrationStatus } from './useFollowerArm.ts';
@@ -22,14 +22,7 @@ async function applyFromArm(robotPackage: string): Promise<void> {
     if (!read.success || !read.status?.preset) throw new Error(read.message || read.error);
     const done = await HardwareConfigHandler.activateConfig(read.status.preset, robotPackage);
     if (!done.success) throw new Error(done.message || 'Could not activate the preset.');
-    const result = await startConfigurePipeline({
-        robot_package: robotPackage,
-        mapping_file: '',
-        boards_to_flash: [],
-        dry_run: false,
-        build_only: false,
-    }).promise;
-    if (!result.success) throw new Error(result.errors.map(readableError).join(' ') || result.message);
+    await applyActivePreset(robotPackage);
 }
 
 export const FollowerCalibrationBadge: React.FC<{ robotPackage: string }> = ({ robotPackage }) => {

@@ -15,19 +15,24 @@ Service/action layer for the hardware config workflow.
 - `lucy_config_pipeline/core/`: pure Python, no ROS import. `core/pipeline/` holds the phases (validate, generate, build, flash), `core/validation.py` the schema and URDF checks.
 - `lucy_config_pipeline/ros/`: the nodes (config services, client registry, robot select, power monitor) and the `ConfigurePipeline` action server, which only adapts ROS types to the core.
 
-`core.pipeline.execute.run_pipeline(request, *, paths, config_store, progress, reload, wait_uptime, build_timeout_seconds, log_error)` runs the phases and returns a `PipelineResult`. `request` is a `PipelineRequest`, `paths` a `PipelinePaths`, and `progress`, `reload`, `wait_uptime` and `log_error` are callbacks, so it runs without rclpy.
+`core.pipeline.execute.run_pipeline(request, *, paths, config_store, progress, reload, wait_uptime, build_timeout_seconds, log_error, cancelled)` runs the phases and returns a `PipelineResult`. `request` is a `PipelineRequest`, `paths` a `PipelinePaths`, and `progress`, `reload`, `wait_uptime`, `log_error` and `cancelled` are callbacks, so it runs without rclpy.
 
 The config store (`ConfigStore`) comes from `lucy_config_store`, which owns the truth dir and its seeding. This package depends on `lucy_config_store`, which depends on `lucy_config_generator`. It does not depend on `lucy_calibration`.
 
 ### Phases
 
-| # | Phase | Always runs? | What it does |
-|---|-------|--------------|--------------|
-| 1 | **VALIDATE** | yes | schema + URDF cross-check on the YAML |
-| 2 | **GENERATE** | **yes - including `simulation_only`** | runs `lucy_config_generator` and installs the resulting `<robot>_ros2_control.xacro`, `controllers.yaml` and `joint_limits.yaml` (calibrated robots) into the robot's cache directory (`~/.cache/lucy/robots/<robot_package>/generated/`), so URDF limits and joint topology are up to date even when no firmware build runs. The robot package is never written to |
-| 3 | **BUILD** | skipped in `simulation_only` / `build_only=false` | Cargo build (`thumbv6m-none-eabi`) + `elf2uf2-rs` per selected board |
-| 4 | **FLASH** | skipped in `simulation_only` / `build_only=true` | `picotool load` (no sudo by default) per board (see below) |
-| 5 | **RELOAD** | yes | calls `/lucy_control/restart` so `robot_state_publisher` + `ros2_control` re-read URDF + controller YAML; under lucyd it restarts the backend's `stack@`, Gazebo included |
+| # | Phase | Runs when | What it does |
+|---|-------|-----------|--------------|
+| 1 | **VALIDATE** | always | schema + URDF cross-check on the YAML |
+| 2 | **GENERATE** | always, but `dry_run` and `build_only` leave the cache unchanged | runs `lucy_config_generator` and installs the resulting `<robot>_ros2_control.xacro`, `controllers.yaml` and `joint_limits.yaml` (calibrated robots) into the robot's cache directory (`~/.cache/lucy/robots/<robot_package>/generated/`), so URDF limits and joint topology are up to date even when no firmware build runs. The robot package is never written to |
+| 3 | **BUILD** | hardware apply and `build_only`; skipped when every selected `serial_id` is empty (Linux host included) | builds the firmware of each selected board; a hardware apply leaves out those without a `serial_id`. One failed board stops the run before any flash |
+| 4 | **FLASH** | hardware apply; skipped when every selected `serial_id` is empty | flashes each selected board that has a `serial_id` (see below). Every one of them must be confirmed, else the run fails |
+| 5 | **RELOAD** | hardware apply and `simulation_only`, once, after every earlier phase succeeded | calls `/lucy_control/restart` so `robot_state_publisher` + `ros2_control` re-read URDF + controller YAML; under lucyd it restarts the backend's `stack@`, Gazebo included |
+
+- `dry_run` wins over the other flags and has no effect on the robot, the cache or the firmware. Without it, `build_only` with `simulation_only` is refused.
+- **Flash marker** (`flashed_name`, `flashed_at` in `active.yaml`): cleared just before the first write, and set again only when every board of the robot with a `serial_id` was confirmed in the same run. A partial selection leaves it empty.
+- **Failures**: `boards_flashed` keeps the boards confirmed before the failure. A USB or uptime timeout means the flash is not confirmed; the board may have been written. A failed reload after a complete flash keeps the marker.
+- **Cancel**: checked before each phase and before each board. The running command finishes, no later step starts, and the goal ends as canceled. After the last flash, only the reload is skipped.
 
 Decoupling **GENERATE** from **BUILD** is what lets the LCP "SIMULATION ONLY" toggle update URDF limits and ros2_control wiring without a firmware build.
 
