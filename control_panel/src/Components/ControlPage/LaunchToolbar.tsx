@@ -26,6 +26,7 @@ interface LaunchToolbarProps {
         switchingTo: string | null;
         select: (robotPackage: string) => void;
         manage: () => void;
+        newModules?: string[];
     } | null;
     backend?: {
         active: string;
@@ -34,6 +35,7 @@ interface LaunchToolbarProps {
         select: (backend: string) => void;
         manage?: () => void;
         refused?: RefusedBackends;
+        newModules?: string[];
     } | null;
     children?: ReactNode;
 }
@@ -57,6 +59,7 @@ export function LaunchToolbar({ robotSwitchBlocked, alerts, isWaiting, isLoading
                         blockedReason={robotSwitchBlocked}
                         onSelect={legacy.select}
                         onManage={legacy.manage}
+                        newModules={legacy.newModules}
                     />
                 ) : menuPlaceholder}
                 {backend ? (
@@ -69,6 +72,7 @@ export function LaunchToolbar({ robotSwitchBlocked, alerts, isWaiting, isLoading
                         onSelect={backend.select}
                         onManage={backend.manage}
                         refused={backend.refused}
+                        newBackends={backend.newModules}
                     />
                 ) : menuPlaceholder}
             </div>

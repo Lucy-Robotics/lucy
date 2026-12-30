@@ -31,6 +31,7 @@ import { useCloseOnRosDisconnect } from '../hooks/useCloseOnRosDisconnect.ts';
 import { useRobotSelection } from '../hooks/useRobotSelection.ts';
 import { useIsPageOutdated } from '../hooks/useIsPageOutdated.ts';
 import { useLucyModules } from '../hooks/useLucyModules.ts';
+import { useNewModules } from '../hooks/useNewModules.ts';
 import { useLucydRobotSelection } from '../hooks/useLucydRobotSelection.ts';
 import { backendModule } from '../Services/lucyd/launch.ts';
 import { useStackStatus } from '../hooks/useStackStatus.ts';
@@ -180,12 +181,16 @@ export const RobotControlPanel: React.FC = () => {
     const launcherStatus = useStackStatus(isConnected);
     const launcher = useRobotSelection(isConnected, launcherStatus);
     const lucyd = useLucydRobotSelection(isConnected);
-    const { isAsking: isAskingLucyd, moduleUpdate } = useRobotInstancesContext();
+    const { isAsking: isAskingLucyd, modules, moduleUpdate } = useRobotInstancesContext();
     const stackStatus = lucyd ? lucyd.stackStatus : launcherStatus;
     const noRobot = lucyd?.noRobot ?? false;
     const { robots, switchingTo, switchingBackend, switchTimedOut, selectRobot, selectBackend, dismissSwitch } = lucyd ?? launcher;
     const launcherModules = useLucyModules(isConnected);
     const [managing, setManaging] = useState<'robot' | 'addon' | 'backend' | null>(null);
+    const { newModules, markSeen } = useNewModules(
+        modules.map(({ id }) => id),
+        [lucyd?.robotPackage, lucyd?.backendChange?.robot, backendModule(lucyd?.stackStatus.backend ?? '')].filter((id) => !!id) as string[],
+    );
     const isPageOutdated = useIsPageOutdated();
     useEffect(() => {
         if (moduleUpdate.isDone && isPageOutdated) window.location.reload();
@@ -738,7 +743,7 @@ export const RobotControlPanel: React.FC = () => {
             isCentered={noRobot}
             robotSwitchBlocked={robotSwitchBlocked}
             legacy={menus.robotPackage !== null
-                ? { robotPackage: menus.robotPackage, robots: menus.robots, switchingTo: wait.problem ? null : pickedRobot, select: (robotPackage) => { if (!robotSwitchBlocked) selectRobot(robotPackage); }, manage: () => setManaging('robot') }
+                ? { robotPackage: menus.robotPackage, robots: menus.robots, switchingTo: wait.problem ? null : pickedRobot, select: (robotPackage) => { if (!robotSwitchBlocked) selectRobot(robotPackage); }, manage: () => setManaging('robot'), newModules }
                 : null}
             backend={menus.backend !== undefined && menus.backends
                 ? {
@@ -748,6 +753,7 @@ export const RobotControlPanel: React.FC = () => {
                     select: (backend) => { if (!robotSwitchBlocked) selectBackend(backend); },
                     manage: lucyModules ? () => setManaging('backend') : undefined,
                     refused: lucyd ? { robotName: robotLabel(lucyd.robotPackage, robots?.names), backends: lucyd.refusedBackends } : undefined,
+                    newModules: menus.backends.filter((id) => newModules.includes(backendModule(id))),
                 }
                 : null}
         >
@@ -778,19 +784,22 @@ export const RobotControlPanel: React.FC = () => {
     const isAskingUser = showControlTakenModal || showConfirmTakeControlModal || managing !== null || !!lucyd?.backendChange || !!lucyd?.failedStart;
     const cannotDrive = !noRobot && (isControlUnavailable || controlProblem !== '' || !!drivingReason);
 
+    const railItemOf = ({ id, railItem }: (typeof moduleWindows)[number]) => (newModules.includes(id)
+        ? { ...railItem, isNew: true, onClick: () => { markSeen(id); railItem.onClick?.(); } }
+        : railItem);
     const windowsLabel = windows.map(({ railItem }) => (railItem.caption ?? railItem.label).toLowerCase()).join(' & ');
     const railGroups: RailGroup[] = [
         {
             key: 'pose',
             label: 'Pose',
-            items: moduleWindows.filter(({ group }) => group === 'pose').sort((a, b) => Number(!!b.first) - Number(!!a.first)).map(({ railItem, movesJoints }) => (
-                movesJoints && drivingReason ? { ...railItem, disabled: true, disabledReason: drivingReason } : railItem
+            items: moduleWindows.filter(({ group }) => group === 'pose').sort((a, b) => Number(!!b.first) - Number(!!a.first)).map((moduleWindow) => (
+                moduleWindow.movesJoints && drivingReason ? { ...railItemOf(moduleWindow), disabled: true, disabledReason: drivingReason } : railItemOf(moduleWindow)
             )),
         },
         {
             key: 'windows',
             label: windowsLabel.charAt(0).toUpperCase() + windowsLabel.slice(1),
-            items: windows.map(({ railItem }) => railItem),
+            items: windows.map(railItemOf),
         },
         {
             key: 'addons',

@@ -2019,6 +2019,29 @@ h6 {
   width: 100%;
 }
 
+/* In the padding of its button or menu entry: it moves nothing. A border, unlike a background, stays in forced colours. */
+.new-dot {
+  position: absolute;
+  top: calc(50% - 3px);
+  left: 3px;
+  border: 3px solid var(--color-status-warning);
+  border-radius: 50%;
+}
+
+.new-label {
+  position: relative;
+}
+
+.new-label .new-dot {
+  left: -9px;
+}
+
+.rail-btn .new-dot {
+  top: 6px;
+  right: 6px;
+  left: auto;
+}
+
 /* Cuts the name and not the button: the button draws its frame just outside itself. */
 .robot-menu-name {
   flex: 1;
@@ -2080,6 +2103,10 @@ h6 {
 
 .viewer-toolbar-menus.is-centered .robot-menu-btn.is-unset {
   --frame: var(--color-highlight);
+}
+
+.viewer-toolbar-menus.is-centered .new-dot {
+  left: 11px;
 }
 
 .viewer-toolbar-menus.is-centered .robot-menu-caret {

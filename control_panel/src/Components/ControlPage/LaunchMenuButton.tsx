@@ -9,6 +9,7 @@ import { DownOutlined } from '@ant-design/icons';
 import { canHover } from '../../Utils/canHover.ts';
 import { HUD_TOOLTIP_DELAY_S } from './ControlToggleButton';
 import { SwitchRing } from './SwitchRing.tsx';
+import { NewDot } from '../NewDot.tsx';
 
 /** A click this soon after hovering opened the menu was meant to open it. */
 const OPENING_CLICK_MS = 300;
@@ -21,9 +22,11 @@ interface LaunchMenuButtonProps {
     /** The robot and its backend load as one: a ring runs around both menus. */
     isLoading?: boolean;
     blockedReason: string | null;
+    /** The menu holds a module that was just installed. */
+    hasNew?: boolean;
 }
 
-export const LaunchMenuButton = ({ kind, name, menu, isLoading = false, blockedReason }: LaunchMenuButtonProps) => {
+export const LaunchMenuButton = ({ kind, name, menu, isLoading = false, blockedReason, hasNew = false }: LaunchMenuButtonProps) => {
     const [isOpen, setIsOpen] = useState(false);
     const openedAt = useRef(0);
     const isBlocked = blockedReason !== null;
@@ -43,13 +46,14 @@ export const LaunchMenuButton = ({ kind, name, menu, isLoading = false, blockedR
                         type="button"
                         className={`chamfer-box robot-menu-btn${isLoading ? ' is-loading' : ''}${name ? '' : ' is-unset'}`}
                         disabled={isBlocked}
-                        aria-label={`${kind}: ${label}`}
+                        aria-label={`${kind}: ${label}${hasNew ? `, new ${kind.toLowerCase()} in the menu` : ''}`}
                         aria-busy={isLoading}
                         aria-haspopup={isBlocked ? undefined : 'menu'}
                         onClick={() => {
                             if (performance.now() - openedAt.current < OPENING_CLICK_MS) setIsOpen(true);
                         }}
                     >
+                        {hasNew && <NewDot />}
                         <span className="robot-menu-name">{label}</span>
                         <DownOutlined className="robot-menu-caret" />
                     </button>

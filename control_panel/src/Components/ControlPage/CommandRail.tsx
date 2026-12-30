@@ -10,6 +10,7 @@ import type { MenuProps } from 'antd';
 import { EllipsisOutlined } from '@ant-design/icons';
 import { canHover } from '../../Utils/canHover.ts';
 import { splitRailOverflow } from './railOverflow.ts';
+import { NewDot } from '../NewDot.tsx';
 
 export const COMMAND_RAIL_WIDTH = 74;
 
@@ -25,7 +26,11 @@ export interface RailItem {
     disabledReason?: string;
     danger?: boolean;
     menu?: MenuProps;
+    /** Just installed, and not used yet. */
+    isNew?: boolean;
 }
+
+const itemName = ({ label, isNew }: RailItem) => (isNew ? `${label}, new` : label);
 
 export interface RailGroup {
     key: string;
@@ -72,12 +77,13 @@ export const CommandRail = React.forwardRef<HTMLDivElement, CommandRailProps>(
             <button
                 type="button"
                 className={`rail-btn${item.danger ? ' rail-btn-danger' : ''}`}
-                aria-label={item.label}
+                aria-label={itemName(item)}
                 aria-pressed={item.active}
                 aria-haspopup={item.menu ? 'menu' : undefined}
                 disabled={item.disabled}
                 onClick={item.menu ? undefined : item.onClick}
             >
+                {item.isNew && <NewDot />}
                 <span className="rail-icon" aria-hidden>{item.icon}</span>
                 {item.caption && <span className="rail-caption">{item.caption}</span>}
                 {item.detail && <span className="rail-detail">{item.detail}</span>}
@@ -90,7 +96,7 @@ export const CommandRail = React.forwardRef<HTMLDivElement, CommandRailProps>(
                 <Tooltip
                     key={item.key}
                     placement={placement}
-                    title={item.disabled ? (item.disabledReason ?? item.label) : (canHover ? item.label : undefined)}
+                    title={item.disabled ? (item.disabledReason ?? item.label) : (canHover ? itemName(item) : undefined)}
                 >
                     <span className="rail-slot">
                         {item.menu && !item.disabled ? (
@@ -145,7 +151,7 @@ export const CommandRail = React.forwardRef<HTMLDivElement, CommandRailProps>(
                             )}
                         >
                             <span className="rail-slot">
-                                {renderButton({ key: 'rail-more', icon: <EllipsisOutlined />, label: 'More', caption: 'MORE', active: moreOpen })}
+                                {renderButton({ key: 'rail-more', icon: <EllipsisOutlined />, label: 'More', caption: 'MORE', active: moreOpen, isNew: hidden.some(({ isNew }) => isNew) })}
                             </span>
                         </Popover>
                     </>
