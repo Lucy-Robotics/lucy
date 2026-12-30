@@ -214,16 +214,17 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
     return Math.max(0, Math.min(100, pct));
   }, [joint.restValue, minDisplay, maxDisplay, showDegrees, actuatorValue]);
 
-  const formatMarkerValue = useCallback((value: number): string => {
-    if (actuatorValue) {
-      const displayValue = showDegrees ? value : degreeToRadian(value);
-      return `${Math.round(displayValue * (showDegrees ? 10 : 1000)) / (showDegrees ? 10 : 1000)}${showDegrees ? '°' : ' rad'}`;
-    }
-    if (showDegrees) {
-      return `${Math.round(radianToDegree(value) * 10) / 10}°`;
-    }
-    return `${Math.round(value * 1000) / 1000} rad`;
-  }, [actuatorValue, showDegrees]);
+  const formatDisplayValue = (value: number): string => {
+    const digits = showDegrees ? 1 : 3;
+    // Adding 0 turns -0 into 0, which would show as "-0.0".
+    const rounded = (Number(value.toFixed(digits)) + 0).toFixed(digits);
+    return `${rounded}${showDegrees ? '°' : ' rad'}`;
+  };
+
+  const formatMarkerValue = (value: number): string => {
+    if (actuatorValue) return formatDisplayValue(showDegrees ? value : degreeToRadian(value));
+    return formatDisplayValue(showDegrees ? radianToDegree(value) : value);
+  };
 
   const [restMarkerHovered, setRestMarkerHovered] = useState(false);
   const [hoveredFraction, setHoveredFraction] = useState<number | null>(null);
@@ -246,11 +247,15 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
     setHoveredFraction(isOnHandle ? null : Math.max(0, Math.min(1, x / rect.width)));
   }, [restBarPercent, clearTrackHover]);
 
-  const formatSliderValue = (value: number) => {
-    const digits = showDegrees ? 1 : 3;
-    // Adding 0 turns -0 into 0, which would show as "-0.0".
-    const rounded = (Number(value.toFixed(digits)) + 0).toFixed(digits);
-    return `${rounded}${showDegrees ? '°' : ' rad'}`;
+  const step = showDegrees ? 0.1 : 0.001;
+
+  /** The value a click there sends. Like the Slider: whole steps from the minimum, or the maximum when it is nearer. */
+  const sliderValueAt = (fraction: number): number => {
+    const value = minDisplay + fraction * (maxDisplay - minDisplay);
+    const stepped = minDisplay + Math.round((value - minDisplay) / step) * step;
+    const snapped = maxDisplay - value <= Math.abs(stepped - value) ? maxDisplay : stepped;
+    // The limits have at most this many digits: the rest is floating point noise, which could tip the display rounding.
+    return Number(snapped.toFixed(showDegrees ? 2 : 3));
   };
 
   const readOnlyReason = disabled ? disabledReason : undefined;
@@ -282,7 +287,7 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
               <Slider
                 min={minDisplay}
                 max={maxDisplay}
-                step={showDegrees ? 0.1 : 0.001}
+                step={step}
                 value={currentDisplay}
                 onChange={(value) => handleSliderChange(convertInputValue(value))}
                 onChangeComplete={(value) => handleSliderAfterChange(convertInputValue(value))}
@@ -290,14 +295,14 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
                 className={movingValue === undefined ? undefined : 'joint-slider-moving'}
                 style={{ margin: 0 }}
                 tooltip={{
-                  formatter: (value) => formatSliderValue(value ?? 0),
+                  formatter: (value) => formatDisplayValue(value ?? 0),
                   placement: 'top'
                 }}
               />
             </ReadOnlyHint>
             {!disabled && hoveredFraction !== null && (
               <SliderHoverValue from={(currentDisplay - minDisplay) / (maxDisplay - minDisplay)} to={hoveredFraction}>
-                {formatSliderValue(minDisplay + hoveredFraction * (maxDisplay - minDisplay))}
+                {formatDisplayValue(sliderValueAt(hoveredFraction))}
               </SliderHoverValue>
             )}
             {restBarPercent !== undefined && (
@@ -329,7 +334,7 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
             <InputNumber
               min={minDisplay}
               max={maxDisplay}
-              step={showDegrees ? 0.1 : 0.001}
+              step={step}
               value={currentDisplay}
               onChange={(value) => handleInputChange(convertInputValue(value || 0))}
               disabled={disabled}

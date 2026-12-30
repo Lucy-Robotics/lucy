@@ -27,7 +27,7 @@ test('a joint card draws its slider from the min end', async () => {
     }
 });
 
-async function hoverSlider(props: { disabled?: boolean; joint?: JointControlState; showDegrees?: boolean }, clientX: number, init: MouseEventInit = {}) {
+async function hoverSlider(props: Partial<React.ComponentProps<typeof JointControl>>, clientX: number, init: MouseEventInit = {}) {
     const view = await render(React.createElement(JointControl, { joint: jaw, onValueChange: () => {}, showDegrees: true, ...props }));
     const slider = view.container.querySelector('.ant-slider') as HTMLElement;
     for (let el = slider; el !== view.container; el = el.parentElement!) {
@@ -45,13 +45,11 @@ test('hovering a joint slider shows the angle under the cursor, to a tenth of a 
     const symmetric = { ...jaw, currentValue: 0, minValue: -1.9, maxValue: 1.9 };
     const { view, slider, move, shown } = await hoverSlider({ joint: symmetric }, 150);
     try {
-        assert.equal(shown()?.style.getPropertyValue('--from'), '50%', 'the light part starts at the handle');
-        assert.equal(shown()?.style.getPropertyValue('--to'), '75%', 'and ends under the cursor');
+        assert.equal(shown()?.style.getPropertyValue('--from'), '50cqw', 'the light part starts at the handle');
+        assert.equal(shown()?.style.getPropertyValue('--to'), '75cqw', 'and ends under the cursor');
         assert.equal(shown()?.textContent, '54.4°');
         await move(slider, 100);
         assert.equal(shown()?.textContent, '0.0°');
-        await move(slider, 99.99);
-        assert.equal(shown()?.textContent, '0.0°', 'no minus sign on zero');
         await move(slider, 500);
         assert.equal(shown()?.textContent, '108.9°', 'past the end it stays on the limit');
         await move(slider, 150, { clientY: 25 });
@@ -62,6 +60,48 @@ test('hovering a joint slider shows the angle under the cursor, to a tenth of a 
         await move(slider, 150);
         await move(slider.querySelector('.ant-slider-handle')!, 150);
         assert.equal(shown(), null, 'the handle has its own tooltip');
+    } finally {
+        await view.unmount();
+    }
+});
+
+test('a slider step just under zero shows no minus sign', async () => {
+    // Steps of 0.1 from -108.84: the one nearest to the middle is -0.04.
+    const joint = { ...jaw, currentValue: 50, minValue: -108.84, maxValue: 108.84, valueInActuatorDegrees: true };
+    const { view, shown } = await hoverSlider({ joint }, 100);
+    try {
+        assert.equal(shown()?.textContent, '0.0°');
+    } finally {
+        await view.unmount();
+    }
+});
+
+test('the angle shown on hover is the one a click there sends', async () => {
+    const ranges = [[-103.89, 96.11], [-103.85, 96.2], [0.4, 10.05]];
+    for (const [minValue, maxValue] of ranges) {
+        const sent: number[] = [];
+        const joint = { ...jaw, currentValue: 5, minValue, maxValue, valueInActuatorDegrees: true };
+        const { view, slider, move, shown } = await hoverSlider({ joint, onValueChange: (_name, value) => sent.push(value) }, 0);
+        try {
+            for (const x of [2.642, 31.37, 77.7, 120.06, 163.33, 199.93, 200]) {
+                await move(slider, x);
+                const hovered = shown()?.textContent;
+                await act(async () => { slider.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, clientX: x, clientY: 6 })); });
+                await act(async () => { document.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true })); });
+                assert.equal(hovered, `${sent.pop()?.toFixed(1)}°`, `at ${x} px of 200, from ${minValue} to ${maxValue}`);
+            }
+        } finally {
+            await view.unmount();
+        }
+    }
+});
+
+test('the default marker and the slider write the same angle the same way', async () => {
+    const joint = { ...jaw, currentValue: 0, minValue: 0, maxValue: 100, restValue: 50, actualValue: 50, valueInActuatorDegrees: true };
+    const { view, shown } = await hoverSlider({ joint }, 100);
+    try {
+        const markers = [...view.container.querySelectorAll('[role=img][aria-label]')].map((marker) => marker.getAttribute('aria-label')!);
+        assert.equal(markers.filter((label) => label.includes(`: ${shown()!.textContent}.`)).length, 2, markers.join('\n'));
     } finally {
         await view.unmount();
     }

@@ -921,9 +921,10 @@ h6 {
   position: absolute;
   z-index: 3;
   bottom: calc(100% + 11px);
-  left: max(var(--to), 18px);
+  left: 0;
   padding: 6px 8px;
-  transform: translateX(-50%);
+  /* Centred on the cursor, but never past the left end of the rail: the card would clip it. */
+  transform: translateX(max(0px, var(--to) - 50%));
   line-height: 18px;
   white-space: nowrap;
 }
