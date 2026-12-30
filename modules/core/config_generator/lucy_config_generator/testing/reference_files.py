@@ -164,6 +164,20 @@ def run_folder_summary(run_dir: Path, tokens: Mapping[Path, str]) -> str:
     return "".join(sections)
 
 
+def robots_of(repository: Path) -> list[Path]:
+    manifests = repository.glob("modules/robots/*/package.xml")
+    return sorted(manifest.parent for manifest in manifests)
+
+
+def check_every_robot_has_a_reference(
+    references: Path, repository: Path, backend: str
+) -> None:
+    robots = robots_of(repository)
+    assert robots
+    expected = {f"{robot.name}.{backend}.txt" for robot in robots}
+    assert {path.name for path in references.iterdir()} == expected
+
+
 def check_reference(summary: str, reference: Path) -> None:
     hint = f"run the tests with {UPDATE_ENV}=1 to rewrite the references"
     if os.environ.get(UPDATE_ENV) == "1":

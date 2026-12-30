@@ -12,7 +12,9 @@ from typing import Sequence
 import pytest
 import yaml
 
+from .reference_files import check_every_robot_has_a_reference
 from .reference_files import check_reference
+from .reference_files import robots_of
 from .reference_files import run_folder_summary
 from .user_folders import folder_tokens
 from ..data_dir import hardware_dir
@@ -50,11 +52,6 @@ def _files(folder: Path) -> dict[str, bytes]:
     return {path.name: path.read_bytes() for path in folder.iterdir()}
 
 
-def _robots(repository: Path) -> list[Path]:
-    manifests = repository.glob("modules/robots/*/package.xml")
-    return sorted(manifest.parent for manifest in manifests)
-
-
 class ControlBackendTests:
     backend: str
     main: Main
@@ -64,7 +61,7 @@ class ControlBackendTests:
 
     def pytest_generate_tests(self, metafunc: pytest.Metafunc) -> None:
         if "any_robot" in metafunc.fixturenames:
-            robots = _robots(self.repository)
+            robots = robots_of(self.repository)
             metafunc.parametrize("any_robot", robots, ids=[r.name for r in robots])
 
     def test_generated_files_match_the_reference(self, any_robot, tmp_path):
@@ -75,10 +72,9 @@ class ControlBackendTests:
         check_reference(run_folder_summary(run_dir, tokens), reference)
 
     def test_every_robot_has_a_reference_and_no_other_exists(self):
-        robots = _robots(self.repository)
-        assert robots
-        expected = {f"{robot.name}.{self.backend}.txt" for robot in robots}
-        assert {path.name for path in self.references.iterdir()} == expected
+        check_every_robot_has_a_reference(
+            self.references, self.repository, self.backend
+        )
 
     def test_a_given_configuration_replaces_the_active_one(self, tmp_path):
         active = hardware_dir(self.robot_root.name) / "active.yaml"
