@@ -167,3 +167,13 @@ def test_main_changes_nothing_while_the_configuration_is_in_use(
 
     assert mod.main(argv) == 0
     assert active.read_bytes() != before
+
+
+def test_a_mistyped_config_path_creates_no_folder(tmp_path, monkeypatch):
+    monkeypatch.setenv('LUCY_DATA_DIR', str(tmp_path / 'data'))
+    monkeypatch.delenv('LUCY_CONFIG_DIR', raising=False)
+    cal = tmp_path / 'cal.json'
+    cal.write_text(json.dumps(REAL_CALIBRATION), encoding='utf-8')
+    with pytest.raises(FileNotFoundError):
+        mod.main([str(cal), '--config', str(tmp_path / 'typo' / 'hardware' / 'active.yaml')])
+    assert not (tmp_path / 'typo').exists()

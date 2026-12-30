@@ -65,7 +65,7 @@ def written_configs_locked(args, hardware_dir: Path):
         named.parent.resolve()
         for path in map(Path, args.configs or [])
         for named in (path, path.resolve())
-        if named.name == 'active.yaml'
+        if named.name == 'active.yaml' and named.parent.is_dir()
     }
     if not args.configs:
         config_dirs = {hardware_dir}
