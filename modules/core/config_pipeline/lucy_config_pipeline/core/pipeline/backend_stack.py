@@ -18,6 +18,8 @@ from lucy_config_generator.data_dir import SIM_MESHES_DIR_ENV
 from lucy_config_generator.sim_meshes import sim_meshes_root
 
 from .models import PipelinePaths
+from .process_tree import kill_tree
+from .process_tree import own_group
 from .request import PipelineAbort
 from .request import PipelineCancelled
 from .request import PipelineRequest
@@ -70,14 +72,16 @@ def run_backend_stack(
     log = work_dir / "stderr.log"
     with log.open("wb") as stderr:
         process = subprocess.Popen(
-            command, env=env, stdout=subprocess.DEVNULL, stderr=stderr
+            command,
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=stderr,
+            **own_group(),
         )
         try:
             code = _wait(process, backend, cancelled, timeout_seconds)
         finally:
-            if process.poll() is None:
-                process.kill()
-                process.wait()
+            kill_tree(process)
     if code != 0:
         lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
         lines = [line.strip() for line in lines if line.strip()]

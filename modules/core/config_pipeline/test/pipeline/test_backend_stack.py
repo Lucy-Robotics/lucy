@@ -160,6 +160,33 @@ def test_a_cancel_stops_the_command(run, mujoco):
     assert time.monotonic() - start < 30
 
 
+@pytest.mark.parametrize("reason", ["timeout", "cancel"])
+def test_a_stopped_command_takes_its_children_along(
+    run, mujoco, tmp_path, monkeypatch, reason
+):
+    beats = tmp_path / "beats"
+    monkeypatch.setenv("BEATS", str(beats))
+    mujoco(
+        "import subprocess, sys, time\n"
+        "child = '''import os, time\n"
+        "for _ in range(600):\n"
+        "    with open(os.environ['BEATS'], 'a') as beats:\n"
+        "        beats.write('.')\n"
+        "    time.sleep(0.05)'''\n"
+        "subprocess.Popen([sys.executable, '-c', child])\n"
+        "time.sleep(60)\n"
+    )
+    if reason == "timeout":
+        with pytest.raises(PipelineAbort, match="no answer after 3s"):
+            run(timeout_seconds=3)
+    else:
+        with pytest.raises(PipelineCancelled):
+            run(cancelled=beats.exists)
+    beaten = beats.stat().st_size
+    time.sleep(0.5)
+    assert beats.stat().st_size == beaten
+
+
 def _calibrated() -> str:
     definition = SO_ARM101 / "config" / "robot_definition.yaml"
     text = seeded_text(SO_ARM101.name, definition.read_text(encoding="utf-8"))
