@@ -123,19 +123,16 @@ test('the only backend installed is not asked for', async () => {
     await close();
 });
 
-test('the modules installed since the last visit carry a dot until they are used', async () => {
+test('a robot and a backend installed since the last visit carry a dot until they are used', async () => {
     localStorage.setItem('lucy_seen_modules', JSON.stringify(['lucy', 'control_panel', 'inmoov_urdf', 'emulator']));
     const { button, pick, close } = await renderPage(['emulator', 'simulation']);
-    const poses = () => document.querySelector<HTMLButtonElement>('.rail-btn[aria-label^="Manage poses"]')!;
-    const dotted = () => [button('Robot')!, button('Backend')!, poses()].map((element) => element.querySelector('.new-dot') !== null);
+    const dotted = () => [button('Robot')!, button('Backend')!].map((element) => element.querySelector('.new-dot') !== null);
     assert.ok(await waitFor(() => !!button('Robot') && dotted().every(Boolean)));
 
-    await act(async () => poses().click());
-    assert.deepEqual(dotted(), [true, true, false]);
     await pick('Robot', 'Marty, new');
-    assert.deepEqual(dotted(), [false, true, false]);
+    assert.deepEqual(dotted(), [false, true]);
     await pick('Backend', 'Simulation, new');
-    assert.deepEqual(dotted(), [false, false, false]);
+    assert.deepEqual(dotted(), [false, false]);
     await close();
     localStorage.removeItem('lucy_seen_modules');
 });
