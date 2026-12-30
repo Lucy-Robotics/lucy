@@ -38,6 +38,8 @@ COMPILED = ROOT / ".lucy" / "compiled.json"
 # Every other package is compiled against these.
 SHARED = ("pixi.toml", "modules/core/msgs/")
 LUCYD = "apps/lucyd/"
+# What is built, in this order, and the step that shows it.
+PARTS = {"ros": "Building ROS packages", "lucyd": "Building lucyd", "panel": "Building the control panel"}
 # install.sh writes it too.
 PUBLISHED = "refs/remotes/release/packages"
 
@@ -183,19 +185,28 @@ def compile_lucyd(changed: bool) -> None:
         shutil.rmtree(ROOT / LUCYD / "target", ignore_errors=True)
 
 
-def compile_changes() -> bool:
-    catalog, picks = module_selection.catalog(ROOT), module_selection.picked(ROOT)
-    wanted = to_compile(module_selection.selected(ROOT, catalog), picks, catalog)
+def needs_build(part: str, wanted: dict) -> bool:
+    return any(name.startswith(LUCYD) for name in wanted["files"]) if part == "lucyd" else bool(wanted[part])
+
+
+def build_part(part: str, wanted: dict) -> bool:
+    """Build it, or remove what was built of it when the packages have it as it is."""
+    if part == "panel":
+        return panel_build.build(wanted["panel"])
     try:
-        compile_ros(wanted["ros"])
-        compile_lucyd(any(name.startswith(LUCYD) for name in wanted["files"]))
+        if part == "ros":
+            compile_ros(wanted["ros"])
+        else:
+            compile_lucyd(needs_build(part, wanted))
     except subprocess.CalledProcessError:
         print("Lucy did not compile: fix what is wrong above, then run lucy build.", file=sys.stderr)
         return False
-    if not panel_build.build(wanted["panel"]):
-        return False
-    COMPILED.write_text(json.dumps(wanted, indent=2) + "\n", encoding="utf-8")
     return True
+
+
+def build_installed(part: str) -> bool:
+    catalog, picks = module_selection.catalog(ROOT), module_selection.picked(ROOT)
+    return build_part(part, to_compile(module_selection.selected(ROOT, catalog), picks, catalog))
 
 
 def build(names: list[str] | None = None) -> int:
@@ -205,21 +216,25 @@ def build(names: list[str] | None = None) -> int:
     modules = module_selection.resolve(picks, catalog)
     wanted = to_compile(modules, picks, catalog)
     offered = tomllib.loads(MANIFEST.read_text(encoding="utf-8"))["environments"]["modules"]["features"]
-    needs_tools = wanted["ros"] or any(name.startswith(LUCYD) for name in wanted["files"])
-    needs_build = needs_tools or wanted["panel"]
-    installing, building = "Installing packages", "Building what changed"
-    with steps([installing, building] if needs_build else [installing]) as (log, run):
+    needed = [part for part in PARTS if needs_build(part, wanted)]
+    needs_tools = "ros" in needed or "lucyd" in needed
+    installing = "Installing packages"
+    with steps([installing, *(PARTS[part] for part in needed)]) as (log, run):
         log(f"{installing} ...")
         if not install([m for m in modules if m in offered] + (["build"] if needs_tools else []), run):
             return 1
         module_selection.save(ROOT, picks, catalog)
-        if needs_build:
-            log(f"{building} ...")
-        # In a new process: this one was started without the tools that were just installed.
-        try:
-            run([*place.pixi_run(), "python", "installer/packages.py", "compile"])
-        except subprocess.CalledProcessError:
-            return 1
+        for part in PARTS:
+            if part not in needed:
+                build_part(part, wanted)
+                continue
+            log(f"{PARTS[part]} ...")
+            # In a new process: this one was started without the tools that were just installed.
+            try:
+                run([*place.pixi_run(), "python", "installer/packages.py", part])
+            except subprocess.CalledProcessError:
+                return 1
+    COMPILED.write_text(json.dumps(wanted, indent=2) + "\n", encoding="utf-8")
     return 0
 
 
@@ -247,13 +262,13 @@ def update() -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["build", "compile", "update"])
+    parser.add_argument("command", choices=["build", "update", *PARTS])
     parser.add_argument("--modules", type=module_selection.parse_list)
     args = parser.parse_args()
     try:
         if args.command == "build":
             return build(args.modules)
-        return update() if args.command == "update" else 0 if compile_changes() else 1
+        return update() if args.command == "update" else 0 if build_installed(args.command) else 1
     except (ValueError, subprocess.CalledProcessError) as error:
         print(f"lucy: {error}", file=sys.stderr)
         return 1

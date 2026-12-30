@@ -91,7 +91,7 @@ class Lucy:
         (self.bin / "pixi").write_text(PIXI)
         # What it compiles lands in install/, as with colcon.
         self.log_as(self.bin / "colcon", "sys.argv[sys.argv.index('--packages-select') + 1:sys.argv.index('--cmake-args')]",
-                    "    pathlib.Path('install', word).mkdir(parents=True, exist_ok=True)")
+                    "    pathlib.Path('install', word).mkdir(parents=True, exist_ok=True)\n    print('Finished <<<', word)")
         for tool in ("pixi", "colcon"):
             (self.bin / tool).chmod(0o755)
         self.env = {**os.environ, **MAKER, "HOME": str(folder), "LUCY_YES": "1", "CONDA_PREFIX": str(folder / "prefix"),

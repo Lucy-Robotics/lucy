@@ -136,22 +136,41 @@ def test_an_update_that_fails_changes_nothing(lucy, release, problem):
     assert git(lucy.root, "rev-parse", "HEAD") == head and (lucy.packages / "pixi.lock").read_text() == ""
 
 
+def last_report(printed):
+    last = [line for line in printed.splitlines() if line.startswith("progress: ")][-1]
+    return json.loads(last.removeprefix("progress: "))["steps"]
+
+
 def steps_of(printed):
     """The label and the end of each step, as the panel gets them."""
-    last = [line for line in printed.splitlines() if line.startswith("progress: ")][-1]
-    return [(step["label"], step["status"]) for step in json.loads(last.removeprefix("progress: "))["steps"]]
+    return [(step["label"], step["status"]) for step in last_report(printed)]
 
 
 def test_the_panel_is_told_the_steps_of_a_change(lucy):
     assert "progress: " not in lucy("add", "camera").stdout
     lucy.env["LUCY_PROGRESS"] = "json"
     assert steps_of(lucy("remove", "camera").stdout) == [("Installing packages", "ok")]
-    assert steps_of(lucy("add", "gazebo").stdout) == [("Installing packages", "ok"), ("Building what changed", "ok")]
+    assert steps_of(lucy("add", "gazebo").stdout) == [("Installing packages", "ok"), ("Building ROS packages", "ok")]
     (lucy.packages / "offline").touch()
     failed = lucy("add", "camera")
-    assert failed.returncode == 1 and steps_of(failed.stdout) == [("Installing packages", "fail"), ("Building what changed", "wait")]
+    assert failed.returncode == 1 and steps_of(failed.stdout) == [("Installing packages", "fail"), ("Building ROS packages", "wait")]
     log = lucy.root / ".lucy" / "install.log"
     assert f"Full log: {log.resolve()}" in failed.stdout and "$ pixi workspace" in log.read_text()
+
+
+@pytest.mark.parametrize("changed, step", [("apps/lucyd/main.rs", "Building lucyd"),
+                                           ("control_panel/src/main.tsx", "Building the control panel")])
+def test_the_count_of_the_ros_packages_does_not_fill_the_bar_of_the_next_build(lucy, changed, step):
+    (lucy.bin / "cargo").write_text("#!/bin/sh\nexit 1\n")  # The stand-in for yarn fails too: the last report is in that build.
+    (lucy.bin / "cargo").chmod(0o755)
+    for name in (CAMERA, changed):
+        (lucy.root / name).parent.mkdir(parents=True, exist_ok=True)
+        (lucy.root / name).write_text("mine")
+    lucy.env["LUCY_PROGRESS"] = "json"
+    printed = lucy("add", "camera").stdout
+    assert lucy.built() == ["lucy_camera"]
+    assert last_report(printed)[-1]["fraction"] is None
+    assert steps_of(printed) == [("Installing packages", "ok"), ("Building ROS packages", "ok"), (step, "fail")]
 
 
 @pytest.mark.parametrize("stop, status", [("raise KeyboardInterrupt", "cancel"), ("run(['no-such-command'])", "fail")])
