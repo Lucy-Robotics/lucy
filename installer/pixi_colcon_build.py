@@ -10,6 +10,7 @@ Studio developer environment). Retries once on failure (RoboStack typesupport fl
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -18,7 +19,7 @@ ROOT = next(p for p in Path(__file__).resolve().parents if (p / "pixi.toml").is_
 if str(ROOT) not in sys.path:  # import root of install.py
     sys.path.insert(0, str(ROOT))
 
-from install import msvc_available, msvc_environment  # noqa: E402
+from install import msvc_environment  # noqa: E402
 
 COLCON_ARGS = [
     "build",
@@ -35,9 +36,17 @@ def build_env() -> dict:
     if sys.platform != "win32":
         return dict(os.environ)
 
-    msvc = msvc_environment()
+    try:
+        msvc = msvc_environment()
+    except RuntimeError as error:
+        if not shutil.which("cl"):
+            raise SystemExit(
+                f"error: the MSVC compiler cannot be used: {error}\n"
+                "       Repair the Visual Studio Build Tools ('Desktop development with C++' workload) and retry."
+            ) from error
+        msvc = None
     if msvc is None:
-        if msvc_available():
+        if shutil.which("cl"):
             return dict(os.environ)  # already inside a developer prompt
         print(
             "warning: MSVC toolchain not found; C++ packages will fail to configure.\n"
