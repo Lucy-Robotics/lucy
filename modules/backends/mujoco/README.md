@@ -25,4 +25,5 @@ Limits:
 
 - Simulated time follows the wall clock, as the controllers do; there is no `/clock`.
 - The speed and acceleration commands of the controllers are ignored, only the position is used.
+- The servos report a torque, a current and a load, but no temperature: nothing simulates it.
 - MuJoCo reads STL and OBJ meshes: a robot with `.dae` ones (`inmoov_urdf`) does not load.

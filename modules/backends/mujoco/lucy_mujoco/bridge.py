@@ -61,9 +61,11 @@ def _simulate(
         simulation.advance_to(pace.due(simulation.time_s))
         for group, table in tables:
             table.write_state(
-                simulation.servo_angles(group),
-                simulation.servo_torques(group),
-                SUPPLY_VOLTS,
+                positions=simulation.servo_angles(group),
+                efforts=simulation.servo_torques(group),
+                currents=simulation.servo_currents(group),
+                loads=simulation.servo_loads(group),
+                volts=SUPPLY_VOLTS,
             )
         on_tick()
     log.info(

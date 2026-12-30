@@ -3,6 +3,7 @@ import time
 
 from lucy_config_pipeline.core.control_arbitration import ARM_NOT_ANSWERING
 from lucy_config_pipeline.core.control_arbitration import NO_SERVO_POWER
+from lucy_config_pipeline.core.control_arbitration import SIMULATION_STARTING
 from lucy_config_pipeline.ros.client_registry_node import ClientRegistryNode
 from lucy_config_pipeline.ros.client_registry_node import DYNAMIC_JOINT_STATES_TOPIC
 from lucy_config_pipeline.ros.client_registry_node import SOCKET_DROP_GRACE_S
@@ -351,6 +352,18 @@ class TestArmAnswering:
         _report(node, [12.0], [0.0])
 
         assert published == [ARM_NOT_ANSWERING, ""]
+
+
+def test_a_simulated_arm_that_does_not_answer_is_still_starting(rclpy_init_shutdown):
+    node = ClientRegistryNode(is_simulated=lambda: True)
+    try:
+        _report(node, [0.0], [1.0])
+        assert _control(node, "cp_1", True).message == SIMULATION_STARTING
+
+        _report(node, [12.0], [0.0])
+        assert _control(node, "cp_1", True).active_client == "cp_1"
+    finally:
+        node.destroy_node()
 
 
 def _simulated(node):

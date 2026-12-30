@@ -2,6 +2,8 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
+from pathlib import Path
+
 from lucy_mujoco import scene
 from lucy_mujoco.simulation import Simulation
 import numpy as np
@@ -11,6 +13,13 @@ from one_joint_robot import EFFORT
 from one_joint_robot import OFFSET
 from one_joint_robot import URDF
 import pytest
+import yaml
+
+FEETECH = (
+    Path(__file__).resolve().parents[2] / "hardware/drivers/feetech/actuators.yaml"
+)
+GRAVITY = 9.81
+ARM_M = 0.2
 
 
 @pytest.fixture
@@ -88,6 +97,68 @@ def test_an_actuator_model_of_unknown_dynamics_still_gives_its_torque(
     assert torque(
         pushing(declare_actuator_model(stall_torque_nm=3.0))
     ) == pytest.approx(3.0)
+
+
+@pytest.mark.parametrize(
+    ("load_nm", "falls"),
+    [
+        pytest.param(0.24, False, id="just under what the gears hold"),
+        pytest.param(0.26, True, id="just over"),
+    ],
+)
+def test_a_released_12_v_servo_moves_only_when_the_load_overcomes_its_gears(
+    declare_actuator_model, load_nm, falls
+):
+    servo = yaml.safe_load(FEETECH.read_text(encoding="utf-8"))["sts3215"]
+    urdf = declare_actuator_model(**servo["variants"]["12v_345"])
+    level_load_nm = load_nm / np.cos(DEFAULT - OFFSET)
+    arm_kg = level_load_nm / (GRAVITY * ARM_M)
+    simulation = Simulation(
+        urdf.replace('<mass value="0.6"/>', f'<mass value="{arm_kg}"/>')
+    )
+    (group,) = simulation.groups
+    simulation.command(group, group.default, np.array([False]))
+    simulation.advance_to(10.0)
+    moved_deg = np.degrees(abs(simulation.servo_angles(group)[0] - DEFAULT))
+    assert moved_deg > 1 if falls else moved_deg < 0.1
+
+
+def test_the_current_gives_back_the_torque_as_the_driver_computes_it(
+    declare_actuator_model,
+):
+    stall_nm, stall_a, no_load_a = 3.0, 2.5, 0.2
+    urdf = declare_actuator_model(
+        stall_torque_nm=stall_nm, stall_current_a=stall_a, no_load_current_a=no_load_a
+    )
+    simulation = Simulation(urdf)
+    (group,) = simulation.groups
+    simulation.command(group, group.default, np.array([True]))
+    simulation.advance_to(2.0)
+    effort = simulation.servo_torques(group)
+    amps = simulation.servo_currents(group)
+    assert np.abs(effort) > 0.5
+    driver_effort = np.sign(amps) * (np.abs(amps) - no_load_a) * stall_nm / stall_a
+    assert driver_effort == pytest.approx(effort)
+    assert simulation.servo_loads(group) == pytest.approx(effort / stall_nm)
+
+
+def test_a_servo_without_torque_draws_nothing(declare_actuator_model):
+    urdf = declare_actuator_model(
+        stall_torque_nm=3.0, stall_current_a=2.5, no_load_current_a=0.2
+    )
+    simulation = Simulation(urdf)
+    (group,) = simulation.groups
+    simulation.command(group, group.default, np.array([False]))
+    simulation.advance_to(0.1)
+    assert simulation.servo_currents(group) == [0.0]
+    assert simulation.servo_loads(group) == [0.0]
+
+
+def test_a_servo_of_unknown_figures_reports_no_current():
+    simulation = pushing(URDF)
+    (group,) = simulation.groups
+    assert np.isnan(simulation.servo_currents(group)).all()
+    assert np.abs(simulation.servo_loads(group)) == pytest.approx([1.0])
 
 
 def test_a_joint_with_neither_actuator_model_nor_effort_is_refused():

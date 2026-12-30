@@ -59,14 +59,13 @@ import { useRobotModel } from '../hooks/useRobotModel';
 import { useRosConnection } from '../hooks/useRosConnection.hook';
 import { useThrottledJointAngles } from '../hooks/useThrottledJointAngles';
 import { useHeld } from '../hooks/useSwitchHold';
-import { useChangedJointReadings } from '../hooks/useThrottledJointReadings';
-import { subscribeToJointLoads } from '../Services/ros/handlers/DynamicJointState.handler';
+import { useChangedJointReadings, useThrottledReadings } from '../hooks/useThrottledJointReadings';
+import { subscribeToEffortReporting, subscribeToJointLoads } from '../Services/ros/handlers/DynamicJointState.handler';
 import { createEffortHeatMap } from '../Utils/effortHeatMap';
 import { canHover } from '../Utils/canHover';
 import { hasEffortFeedback, isMobileBase } from '../Utils/robotCapabilities';
 import { LOAD_NOISE } from '../Utils/servoNoise';
 import { ControlModeHandler } from '../Services/ros/handlers/ControlMode.handler';
-import { isRealArmSerial } from '../Utils/armIdentity';
 import { useFollowerArm } from '../features/hardwareConfiguration/calibration/useFollowerArm';
 import type { JointControlState } from '../Constants/robotTypes';
 import {
@@ -599,10 +598,9 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     const error = noRobot || isHeld ? null : model.error;
     const joints = useHeld(liveJoints, isHeld);
     const { arm: followerArm, missing: isFollowerMissing } = useHeld(useFollowerArm(), isHeld);
-    const followerSerial = followerArm?.serial;
     const { isConnected } = useRosConnection();
     const connectedArm = useHeld(isConnected ? followerArm : undefined, isHeld);
-    const realArmConnected = useHeld(isConnected && isRealArmSerial(followerSerial), isHeld);
+    const isEffortReported = useHeld(useThrottledReadings(subscribeToEffortReporting, isConnected, false), isHeld);
     const jointAngles = useHeld(useThrottledJointAngles(isConnected), isHeld);
     const themeColors = useThemeColors3D();
     const motorOverheat = useHeld(useContext(MotorOverheatContext), isHeld);
@@ -639,7 +637,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     const effortSupported = useMemo(() => hasEffortFeedback(robot?.urdfRobotNode), [robot]);
     const mobileBase = useMemo(() => isMobileBase(robot?.urdfRobotNode), [robot]);
     const [followRobot, setFollowRobot] = useState(true);
-    const heatMapOn = showHeatMap && effortSupported && !loading && realArmConnected;
+    const heatMapOn = showHeatMap && effortSupported && !loading && isEffortReported;
     const arrowsOn = showArrows && effortSupported;
     const showEffort = heatMapOn || arrowsOn;
     const readEfforts = arrowsOn || (heatMapOn && anyoneHasControl);

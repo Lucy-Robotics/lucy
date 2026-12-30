@@ -94,11 +94,20 @@ class SharedTable:
         return goals, torque_on
 
     def write_state(
-        self, positions: np.ndarray, efforts: np.ndarray, volts: float
+        self,
+        *,
+        positions: np.ndarray,
+        efforts: np.ndarray,
+        currents: np.ndarray,
+        loads: np.ndarray,
+        volts: float,
     ) -> None:
         self._table["state_seq"] += 1
         self._table["positions"] = positions
         self._table["efforts"] = efforts
+        self._table["currents"] = currents
+        self._table["loads"] = loads
+        self._table["temperatures"] = np.nan  # MuJoCo simulates none.
         self._table["voltages"] = volts
         self._table["state_seq"] += 1
         self._table["link_state"] = 1

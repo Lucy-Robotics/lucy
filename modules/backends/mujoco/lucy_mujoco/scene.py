@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 import logging
+import math
 
 from lucy_config_generator.actuators import actuator_spec
 import mujoco
@@ -16,6 +17,9 @@ log = logging.getLogger(__name__)
 FULL_TORQUE_ERROR_RAD = 0.02
 # Keeps the lightest links steady: an eyelid has 1e-7.
 ARMATURE_KG_M2 = 0.01
+# MuJoCo's softer default lets a joint held by friction slide slowly under its load:
+# https://mujoco.readthedocs.io/en/stable/modeling.html#friction
+FRICTION_IMPEDANCE = 0.9999
 
 
 def build_model(
@@ -49,6 +53,15 @@ def _add_floor_and_light(spec: mujoco.MjSpec) -> None:
     spec.worldbody.add_light(pos=[0, 0, 3], dir=[0, 0, -1])
 
 
+def stall_and_no_load_amps(actuator_model: str | None) -> tuple[float, float]:
+    """Return NaN when no installed driver gives the figures of the servo."""
+    figures = actuator_spec(actuator_model) if actuator_model else {}
+    return (
+        figures.get("stall_current_a", math.nan),
+        figures.get("no_load_current_a", math.nan),
+    )
+
+
 def _add_servo(spec: mujoco.MjSpec, name: str, actuator_model: str | None) -> None:
     joint = spec.joint(name)
     figures = actuator_spec(actuator_model) if actuator_model else {}
@@ -74,6 +87,7 @@ def _add_servo(spec: mujoco.MjSpec, name: str, actuator_model: str | None) -> No
     if dynamics := figures.get("dynamics"):
         joint.damping = [dynamics["damping"], 0, 0]
         joint.frictionloss = dynamics["friction"]
+        joint.solimp_friction[:2] = FRICTION_IMPEDANCE
         joint.armature = dynamics["armature"]
         servo.set_to_position(kp=dynamics["stiffness"], kv=dynamics["velocity_gain"])
     else:

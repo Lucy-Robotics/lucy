@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
+import math
 import threading
 import time
 
@@ -66,6 +67,12 @@ def test_the_heartbeat_keeps_going_and_the_servos_report_a_supply(linked):
     beat = int(linked.table["heartbeat"])
     assert wait_until(lambda: linked.table["heartbeat"] > beat + 5)
     assert linked.table["voltages"][0] > 0.0
+
+
+def test_a_holding_servo_reports_its_load_but_no_temperature(linked):
+    linked.command(-0.8, torque_on=True)
+    assert wait_until(lambda: abs(linked.table["loads"][0]) > 0.05)
+    assert math.isnan(linked.table["temperatures"][0])
 
 
 def test_stopping_ends_the_bridge_and_reports_the_link_down(linked, bridge, stop):

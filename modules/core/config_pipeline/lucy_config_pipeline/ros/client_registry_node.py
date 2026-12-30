@@ -27,6 +27,7 @@ from std_msgs.msg import Int32
 from std_msgs.msg import String
 
 from .link_health import arm_answering
+from .lucyd_client import runs_a_simulator
 from .power_monitor import extract_voltages
 from .power_monitor import load_min_volts
 from .power_monitor import supply_present
@@ -70,6 +71,7 @@ class ClientRegistryNode(Node):
     def __init__(
         self,
         read_active_config: Callable[[], str] | None = None,
+        is_simulated: Callable[[], bool] = runs_a_simulator,
     ) -> None:
         super().__init__("lucy_client_registry")
 
@@ -83,6 +85,9 @@ class ClientRegistryNode(Node):
         self._lock_owner: str = ""
         self._socket_count: int | None = None
         self._blocked_reason = ""
+        self._is_simulated = is_simulated
+        self._simulated = False
+        self._arm_answering = True
         self._read_active_config = read_active_config
         self._min_volts: dict[str, float] = {}
         self._actuator_specs_error = ""
@@ -201,10 +206,14 @@ class ClientRegistryNode(Node):
     def _on_dynamic_joint_states(self, msg: DynamicJointState) -> None:
         answering = arm_answering(msg)
         volts = extract_voltages(msg)
+        if self._arm_answering and not answering:
+            self._simulated = self._is_simulated()
+        self._arm_answering = answering
         with self._state_lock:
             reason = blocked_reason(
                 arm_answering=answering,
                 servo_powered=supply_present(volts, self._min_volts),
+                simulated=self._simulated,
             )
             reason_changed = reason != self._blocked_reason
             self._blocked_reason = reason
