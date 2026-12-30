@@ -125,10 +125,14 @@ def steps(total: int) -> Iterator[tuple[Callable, Callable]]:
         yield lambda message: None, run_shown
         return
     lanes = Lanes(ReportedProgress(total, log_path=INSTALL_LOG))
+    lane = lanes.lane()
     try:
-        yield lanes.log, lanes.run_command
-    except BaseException:
+        yield lane.log, lane.run_command
+    except KeyboardInterrupt:
         lanes.cancel()
+        raise
+    except BaseException:
+        lane.close(False)
         raise
     finally:
         lanes.display.close()
