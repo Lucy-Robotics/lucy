@@ -5,7 +5,7 @@
 
 import { useState } from 'react';
 import Icon from '@ant-design/icons';
-import type { PanelModule } from '@panel/features/panelModules.ts';
+import type { ControlPage, PanelModule } from '@panel/features/panelModules.ts';
 import { MovableModal } from '@panel/Components/MovableModal.tsx';
 import { GamepadSettings } from './GamepadSettings.tsx';
 import { usePauseDrive } from './settingsOpen.ts';
@@ -20,7 +20,7 @@ const GamepadSvg = () => (
     </svg>
 );
 
-function useWindow() {
+function useWindow({ isSending }: ControlPage) {
     const status = useGamepadStatus();
     const [open, setOpen] = useState(false);
 
@@ -46,7 +46,7 @@ function useWindow() {
                 contentPadding={16}
                 centered
             >
-                {open && <GamepadSettings status={status} />}
+                {open && <GamepadSettings status={status} isSending={isSending} />}
             </MovableModal>
         ),
     };

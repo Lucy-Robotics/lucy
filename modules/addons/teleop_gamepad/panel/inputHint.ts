@@ -8,6 +8,11 @@ import { axisName, buttonName, type ControllerProfile } from './controllers.ts';
 
 interface Inputs { buttons?: number[]; axes?: number[] }
 
+export const actionsOf = (controls: Controls, { buttons = [], axes = [] }: Inputs) => [
+    ...BUTTON_ACTIONS.filter(({ action }) => buttons.includes(controls[action as ButtonAction] ?? -1)),
+    ...AXIS_ACTIONS.filter(({ action }) => axes.includes(controls[action as AxisAction]?.axis ?? -1)),
+].map(({ label }) => label).join(', ');
+
 /** What one part of the gamepad does, such as "RB: Deadman". */
 export function inputHint(profile: ControllerProfile, controls: Controls, { buttons = [], axes = [] }: Inputs, name?: string): string {
     const bound = [

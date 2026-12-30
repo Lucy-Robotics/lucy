@@ -16,6 +16,7 @@ import { axisName, buttonName, controllerProfile, CONTROLLERS } from './controll
 import { DualSensePanel } from './DualSensePanel.tsx';
 import { isDualSenseId } from './dualsenseReport.ts';
 import { JOY_TOPIC, setControls, type GamepadStatus } from './gamepadNode.ts';
+import { OnScreenGamepad } from './OnScreenGamepad.tsx';
 import { useBindingCapture } from './useBindingCapture.ts';
 import { useBrowserGamepad, vibrate } from './useBrowserGamepad.ts';
 
@@ -23,7 +24,7 @@ const { Text } = Typography;
 const JOY_THROTTLE_MS = 50;
 /** game_controller_node repeats its last message, so a silent /joy means an unplugged gamepad. */
 const JOY_LOST_MS = 1000;
-const SOURCES = { car: 'Plugged into the robot', browser: 'Plugged into this device' };
+const SOURCES = { car: 'Plugged into the robot', browser: 'Plugged into this device', screen: 'On-screen gamepad' };
 const FOLLOWED = { car: 'its own gamepad', panel: 'the control panel' };
 type Source = keyof typeof SOURCES;
 
@@ -37,7 +38,7 @@ interface Notice {
     text: string;
 }
 
-export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
+export function GamepadSettings({ status, isSending }: { status: GamepadStatus | null; isSending: boolean }) {
     const [carJoy, setCarJoy] = useState<JoyState | null>(null);
     const [source, setSource] = useState<Source>('car');
     const [draft, setDraft] = useState<Mapping | null>(null);
@@ -114,7 +115,9 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
                 )}
                 {browser?.canVibrate && <Button onClick={vibrate}>Vibrate</Button>}
             </Space>
-            {!joy && <Text type="secondary">{noInput}</Text>}
+            {source === 'screen'
+                ? status?.controls && <OnScreenGamepad status={status} isSending={isSending} onClose={() => setSource('car')} />
+                : !joy && <Text type="secondary">{noInput}</Text>}
             {joy && (
                 <>
                     {browser && isDualSenseId(browser.id) && <DualSensePanel />}

@@ -10,7 +10,7 @@ Its parameters are in `ros/config/joy.yaml`.
 
 GAMEPAD in the left bar of the control page opens a window that picks the controller: Xbox (also the Logitech F710 in X mode), PlayStation, or any gamepad as raw values: each numbered button on or off, and a bar per axis.
 The window asks for a gamepad until one sends, then its drawing lights up live, and hovering a button or a stick tells its action.
-While it is open, the control panel does not drive the car.
+While it is open, the control panel does not drive the car, except with the on-screen gamepad.
 To rebind an action, click Rebind and press the button, or move the axis, within 5 s: Esc or Cancel keeps the old binding.
 A button already used by another action is swapped with it, like in games, and the deadman can never be left unbound.
 Throttle, reverse and steering each have an invert switch and a deadzone.
@@ -30,6 +30,14 @@ This uses WebHID: Chrome or Edge, on `localhost` or `https`, not `http://<ip>`.
 
 Vibrate works with any gamepad the browser can vibrate, for half a second.
 A gamepad on the robot gives only its buttons and axes: `game_controller_node` publishes nothing else.
+
+## On-screen gamepad
+
+GAMEPAD, "On-screen gamepad" draws a gamepad to move with the fingers, best on a phone, where it fills the screen.
+Open the panel on the phone at the address of the robot's computer, `http://<ip>:4004`, and take control first: without it, nothing is sent.
+A finger on a stick or a trigger holds the deadman; lifting the last one releases it, as does a rotation, a hidden page or a lost focus.
+A trigger starts at zero where the finger lands and is pulled by sliding up: half its height is a full pull.
+The screen stays on by itself only on `https` or `localhost`.
 
 ## Driving from the control panel
 
