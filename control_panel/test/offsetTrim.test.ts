@@ -74,6 +74,19 @@ test('corrections are clamped to fifteen degrees', () => {
     near(trimmed[0].offsetBefore - trimmed[0].offsetAfter, MAX_CORRECTION_RAD);
 });
 
+test('a trim is refused while the controllers run with another calibration', () => {
+    const trim = (scale: number, runningOffset: number) => () => trimJointOffsets(
+        { actuators: [actuator('pan', { scale })] },
+        { pan_joint: 0.05 },
+        new Map([['pan_joint', runningOffset]]),
+    );
+    const refused = /run pan_joint with another calibration than the preset: activate the preset again first/;
+    assert.throws(trim(1, 0), refused);
+    assert.throws(trim(2, Math.PI - MAX_CORRECTION_RAD), refused);
+    assert.doesNotThrow(trim(1, Math.PI - MAX_CORRECTION_RAD));
+    assert.doesNotThrow(trim(-0.5, Math.PI + 2 * MAX_CORRECTION_RAD));
+});
+
 test('a correction for a joint no calibrated actuator drives is refused', () => {
     assert.throws(
         () => trimJointOffsets({ actuators: [actuator('pan')] }, { ghost_joint: 0.1 }, running(actuator('pan'))),

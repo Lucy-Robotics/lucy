@@ -81,6 +81,14 @@ function trimRow(row: Row, correctionRad: number, runningOffset: number): Row {
     };
 }
 
+const ROUNDING_RAD = 1e-6;
+
+/** A failed APPLY leaves at most one correction between them: a larger gap is another calibration. */
+function sameCalibration(row: Row, runningOffset: number): boolean {
+    const largestTrim = MAX_CORRECTION_RAD / Math.abs(nonZeroOr(row.scale, 1));
+    return Math.abs(Number(row.offset) - runningOffset) <= largestTrim + ROUNDING_RAD;
+}
+
 /** A correction is relative to the offset the joint runs with, which the preset may no longer hold. */
 export function trimJointOffsets(
     doc: Row,
@@ -94,6 +102,11 @@ export function trimJointOffsets(
         const offsetBefore = runningOffsets.get(jointOf(row));
         if (offsetBefore === undefined) {
             throw new Error(`The running controllers give no offset for ${jointOf(row)}.`);
+        }
+        if (!sameCalibration(row, offsetBefore)) {
+            throw new Error(
+                `The controllers run ${jointOf(row)} with another calibration than the preset: activate the preset again first.`,
+            );
         }
         if (corrections[jointOf(row)] === 0 && row.offset === offsetBefore) return;
         const next = trimRow(row, corrections[jointOf(row)], offsetBefore);

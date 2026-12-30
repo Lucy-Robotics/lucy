@@ -169,6 +169,19 @@ test('a short connection loss keeps the corrections, and other running offsets c
     await view.unmount();
 });
 
+test('a preset activated without a reload keeps its calibration when APPLY is pressed', async () => {
+    const view = await openTab();
+    const goalsBefore = goals();
+    await runOffset(0);
+    await act(async () => trims.setCorrection('pan_joint', 0.05));
+    await apply();
+    assert.equal(trims.phase, 'failed');
+    assert.match(trims.detail, /activate the preset again first/);
+    assert.equal(savedOffset(), 3);
+    assert.equal(goals(), goalsBefore);
+    await view.unmount();
+});
+
 test('a refused save keeps the corrections and does not run the pipeline', async () => {
     const view = await openTab();
     const goalsBefore = goals();
