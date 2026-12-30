@@ -20,7 +20,10 @@ EXPORT_AS = "export it as triangles placed by a <matrix>"
 
 def read_collada(path: Path) -> tuple[np.ndarray, np.ndarray]:
     """Return the points in meters and the triangles of a .dae file, which MuJoCo cannot read."""
-    root = ET.parse(path).getroot()
+    try:
+        root = ET.parse(path).getroot()
+    except ET.ParseError as error:
+        raise ValueError(f"{path}: {error}") from error
     unit = root.find("c:asset/c:unit", NS)
     meters = float(unit.get("meter", 1)) if unit is not None else 1.0
     meshes = {

@@ -8,6 +8,7 @@ from lucy_mujoco.robot_gaps import fill_gaps
 from lucy_mujoco.simulation import Simulation
 from one_joint_robot import URDF
 import pytest
+from test_collada import DAE
 
 HAND = """
 <link name="hand">{shapes}</link>
@@ -53,3 +54,72 @@ def test_a_mesh_that_mujoco_cannot_read_is_named_and_replaced_by_the_visual(capl
     model = Simulation(with_a_hand(LOST + BALL)).model
     assert caplog.messages[0].endswith("/none/hand.glb")
     assert model.body("hand").geomnum == 1
+
+
+BOX = '<collision><geometry><box size="0.1 0.1 0.1"/></geometry></collision>'
+WEDGE = "v 0 0 0\nv {0} 0 0\nv 0 {0} 0\nv 0 0 {0}\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n"
+FLAT = "v 0 0 0\nv 0.1 0 0\nv 0 0.1 0\nv 0.1 0.1 0\nf 1 2 3\nf 2 4 3\n"
+
+
+def mesh(kind: str, file, content: str) -> str:
+    file.parent.mkdir(exist_ok=True)
+    file.write_text(content, encoding="utf-8")
+    return f'<{kind}><geometry><mesh filename="file://{file}"/></geometry></{kind}>'
+
+
+def test_two_meshes_of_the_same_name_keep_their_own_shape(tmp_path):
+    large = mesh("collision", tmp_path / "left/finger.obj", WEDGE.format(0.1))
+    small = mesh("collision", tmp_path / "right/finger.obj", WEDGE.format(0.05))
+    masses = [Simulation(with_a_hand(large + small)).model.body("hand").mass[0]]
+    masses += [
+        Simulation(with_a_hand(shape)).model.body("hand").mass[0]
+        for shape in (large, small)
+    ]
+    assert masses[0] == pytest.approx(masses[1] + masses[2])
+    assert masses[1] == pytest.approx(8 * masses[2])
+
+
+@pytest.mark.parametrize(
+    ("kind", "other_shape", "mass_kg"),
+    [
+        pytest.param("visual", BOX, 1.0, id="drawn over a box that weighs the link"),
+        pytest.param("visual", "", 0.01, id="alone"),
+        pytest.param("collision", "", 0.01, id="touched"),
+    ],
+)
+def test_a_flat_mesh_loads_on_a_link_without_a_mass(
+    tmp_path, kind, other_shape, mass_kg
+):
+    flat = mesh(kind, tmp_path / "flat.obj", FLAT)
+    model = Simulation(with_a_hand(flat + other_shape)).model
+    assert model.body("hand").mass[0] == pytest.approx(mass_kg)
+
+
+def test_a_mesh_weighs_its_link_by_its_volume_even_if_another_link_only_draws_it(
+    tmp_path,
+):
+    wedge = mesh("visual", tmp_path / "wedge.obj", WEDGE.format(0.1))
+    drawn_on_the_arm = with_a_hand(wedge).replace(
+        '<link name="arm">', f'<link name="arm">{wedge}'
+    )
+    model = Simulation(drawn_on_the_arm).model
+    assert model.body("hand").mass[0] == pytest.approx(1000 * 0.1**3 / 6)
+
+
+@pytest.mark.parametrize(
+    ("file", "content", "reason"),
+    [
+        ("part.dae", DAE.format(shape="polylist"), "<polylist> is not read"),
+        ("part.dae", "<COLLADA>", "no element found"),
+        ("part.stl", "broken", "stl"),
+    ],
+    ids=["polylist", "cut xml", "broken stl"],
+)
+def test_a_refused_mesh_is_left_out_and_its_reason_logged(
+    tmp_path, caplog, file, content, reason
+):
+    part = mesh("visual", tmp_path / file, content)
+    model = Simulation(with_a_hand(part + BOX)).model
+    assert model.body("hand").geomnum == 1
+    assert f"{tmp_path / file}: " in caplog.messages[0]
+    assert reason in caplog.messages[0].lower()
