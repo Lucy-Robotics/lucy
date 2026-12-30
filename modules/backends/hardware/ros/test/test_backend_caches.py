@@ -5,6 +5,7 @@
 from pathlib import Path
 import shutil
 
+from lucy_config_generator import rendering
 from lucy_config_generator.data_dir import backend_dir_for
 from lucy_config_generator.publish import STAMP_FILE
 from lucy_hardware import generated
@@ -56,3 +57,20 @@ def test_a_backend_writes_only_its_own_cache(stacks, tmp_path, backend):
     assert _run(stacks[backend], tmp_path / "run") == 0
     caches = backend_dir_for(tmp_path / "config", backend).parent
     assert [path.name for path in caches.iterdir()] == [backend]
+
+
+@pytest.mark.parametrize("backend", ["emulator", "hardware"])
+def test_the_control_backends_render_the_shared_template(
+    stacks, tmp_path, monkeypatch, backend
+):
+    shared = tmp_path / "templates"
+    shutil.copytree(rendering._SHARED_TEMPLATES, shared)
+    template = shared / "ros2_control.xacro.j2"
+    text = template.read_text(encoding="utf-8")
+    assert "  </ros2_control>" in text
+    template.write_text(
+        text.replace("  </ros2_control>", "    <shared/>\n  </ros2_control>"), "utf-8"
+    )
+    monkeypatch.setattr(rendering, "_SHARED_TEMPLATES", shared)
+    assert _run(stacks[backend], tmp_path / "run") == 0
+    assert "<shared/>" in (tmp_path / "run" / "robot.urdf").read_text("utf-8")

@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import shutil
 
+from lucy_config_generator import control_files
 from lucy_config_generator.data_dir import backend_dir_for
 from lucy_config_generator.definition import generation_source
 from lucy_config_generator.definition import META_KEY
@@ -380,7 +381,7 @@ def test_wrong_generated_limits_stop_before_the_build(robot, edit_template):
     robot.events.clear()
     call = "{{ control_joint(joint) }}"
     wrong = "{{ control_joint(joint) | replace('\"limit_max\">', '\"limit_max\">9') }}"
-    edit_template(hardware, "hardware.xacro.j2", call, wrong)
+    edit_template(control_files, "ros2_control.xacro.j2", call, wrong)
     result = robot.run()
     assert not result.success
     assert "generated limits do not match the calibration" in result.message

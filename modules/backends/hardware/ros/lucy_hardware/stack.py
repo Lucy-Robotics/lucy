@@ -15,14 +15,12 @@ from lucy_config_generator.stack_command import StackRequest
 
 from .generated import ensure_hardware_files
 from .generated import HARDWARE_XACRO
-from .limits import require_calibrated_limits
 
 
 def write_stack(request: StackRequest) -> None:
     generated = ensure_hardware_files(
         request.source_text, request.config_dir, request.robot_root
     )
-    require_calibrated_limits(request.source_text, generated, HARDWARE_XACRO)
     write_control_stack(request, generated, HARDWARE_XACRO)
 
 

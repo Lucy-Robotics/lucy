@@ -5,7 +5,9 @@
 from pathlib import Path
 import shutil
 
+from lucy_config_generator import rendering
 from lucy_config_generator.definition import seeded_text
+from lucy_config_generator.errors import CalibrationError
 from lucy_hardware import generated
 from lucy_hardware import stack
 import pytest
@@ -79,13 +81,14 @@ def test_an_invalid_configuration_keeps_the_previous_run_folder(tmp_path, capsys
 def wrong_limits(tmp_path, monkeypatch):
     package = tmp_path / "lucy_hardware"
     shutil.copytree(Path(generated.__file__).parent, package)
-    template = package / "templates" / "hardware.xacro.j2"
-    text = template.read_text(encoding="utf-8")
+    shared = Path(rendering.__file__).parent / "templates" / "ros2_control.xacro.j2"
+    text = shared.read_text(encoding="utf-8")
     wrong = (
         "{{ control_joint(joint) | replace('\"limit_max\">0.1', '\"limit_max\">9') }}"
     )
     assert "{{ control_joint(joint) }}" in text
-    _write(template, text.replace("{{ control_joint(joint) }}", wrong))
+    text = text.replace("{{ control_joint(joint) }}", wrong)
+    _write(package / "templates" / shared.name, text)
     monkeypatch.setattr(generated, "_PACKAGE_DIR", package)
 
 
@@ -104,15 +107,23 @@ def test_a_wrong_generated_limit_stops_the_stack(wrong_limits, tmp_path, capsys)
         assert not (tmp_path / "run").exists()
 
 
+def test_no_caller_gets_files_with_a_wrong_limit(wrong_limits, tmp_path):
+    source = _config(_calibrate)
+    with pytest.raises(CalibrationError, match="limit_max is 9, expected 0.1"):
+        generated.ensure_hardware_files(source, tmp_path / "config", SO_ARM101)
+
+
 def test_a_cache_rendered_meanwhile_is_not_taken_for_a_wrong_limit(
     wrong_limits, tmp_path, monkeypatch, capsys
 ):
-    def ensure(*args):
-        files = generated.ensure_hardware_files(*args)
+    render = generated.ensure_control_files
+
+    def ensure(*args, **options):
+        files = render(*args, **options)
         _write(files.folder / ".stamp", "another configuration")
         return files
 
-    monkeypatch.setattr(stack, "ensure_hardware_files", ensure)
+    monkeypatch.setattr(generated, "ensure_control_files", ensure)
     given = _write(tmp_path / "given.yaml", _config(_calibrate))
     assert _run(tmp_path / "run", "--config", given) == 1
     error = capsys.readouterr().err
