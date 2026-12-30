@@ -675,13 +675,12 @@ export const RobotControlPanel: React.FC = () => {
         onClose: () => setManaging(null),
     };
 
-    const isControlUnavailable = useHeld(noRobot || (!isSending && (isWaiting || unavailableReason !== '')), isHeld);
+    const isControlUnavailable = isHeld || noRobot || (!isSending && (isWaiting || unavailableReason !== ''));
     const controlButton = (
         <ControlToggleButton
             isOn={isSending}
             isLoading={isTakingControl}
             unavailable={isControlUnavailable}
-            isPaused={isHeld}
             onToggle={() => handleControlRobotToggle(!isSending)}
             hint={isHeld ? `Control unavailable: ${switchReason}` : noRobot || isWaiting || unavailableReason !== ''
                 ? `Control unavailable: ${noRobot ? 'no robot is running' : wait.reason || unavailableReason}`

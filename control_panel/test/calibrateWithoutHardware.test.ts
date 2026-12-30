@@ -10,6 +10,7 @@ import { fakeRosConnection } from './fakeRosConnection.ts';
 import { ROUTES } from '../src/Constants/routes.ts';
 import { ActiveHardwareRosProvider } from '../src/contexts/ActiveHardwareRosContext.tsx';
 import { RobotInstancesProvider } from '../src/contexts/RobotInstancesContext.tsx';
+import { SwitchHoldProvider, useShareSwitchHold } from '../src/contexts/SwitchHoldContext.tsx';
 import { Navigation } from '../src/Components/Navigation.tsx';
 import ConfigurationTabs from '../src/features/hardwareConfiguration/ConfigurationTabs.tsx';
 
@@ -74,6 +75,32 @@ for (const [backend, description] of [['Gazebo', GAZEBO], ['real hardware', REAL
         await close();
     });
 }
+
+test('the configuration button waits for the robot to be loaded, and goes away during a switch', async () => {
+    const ros = fakeRosConnection();
+    let setHeld: (isHeld: boolean) => void;
+    const Holder = () => {
+        const [isHeld, set] = React.useState(false);
+        setHeld = set;
+        useShareSwitchHold(isHeld);
+        return null;
+    };
+    const page = await render(React.createElement(MemoryRouter, null, React.createElement(ActiveHardwareRosProvider, null,
+        React.createElement(SwitchHoldProvider, null, React.createElement(Navigation), React.createElement(Holder)))));
+    const link = () => page.container.querySelector(`nav a[href="${ROUTES.robotConfiguration}"]`);
+    assert.equal(link(), null, 'not connected');
+    await ros.setConnection('connected');
+    assert.equal(link(), null, 'connected, robot still loading');
+    await describeRobot(REAL);
+    assert.ok(link());
+    await act(async () => setHeld(true));
+    assert.equal(link(), null, 'switching, the robot being left still described');
+    await act(async () => setHeld(false));
+    assert.ok(link());
+    await page.unmount();
+    await describeRobot(null);
+    await ros.setConnection('disconnected');
+});
 
 for (const [backend, description] of [['the emulator', EMULATOR], ['Gazebo', GAZEBO]]) {
     test(`Calibrate on ${backend} says how to get the wizard on a device lucyd does not answer`, async () => {

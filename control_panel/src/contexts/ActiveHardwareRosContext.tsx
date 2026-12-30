@@ -50,6 +50,8 @@ interface ActiveHardwareRosContextValue {
      * In URDF joint angles, with an identity mapping.
      */
     controllerConfigsFromActive: ControllerJointConfig[] | null;
+    /** The robot is loaded: until then `simulated` and `emulated` are false for any backend. */
+    described: boolean;
     /** The emulator or Gazebo runs, not a real robot. */
     simulated: boolean;
     emulated: boolean;
@@ -83,7 +85,7 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
     const [epoch, setEpoch] = useState(0);
     const latestFetch = useRef(0);
     const [serverRobotPackage, setServerRobotPackage] = useState('');
-    const { jointLimits: urdfJointLimits, simulated, emulated } = useRobotDescription(isConnected);
+    const { jointLimits: urdfJointLimits, described, simulated, emulated } = useRobotDescription(isConnected);
 
     const controllerConfigs = useMemo(
         () => controllerConfigsFromActive && toJointSpace(controllerConfigsFromActive, urdfJointLimits),
@@ -183,6 +185,7 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
             serverFlashedConfigName,
             serverFlashedAt,
             controllerConfigsFromActive: controllerConfigs,
+            described,
             simulated,
             emulated,
             activeHardwareLoading,
@@ -201,6 +204,7 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
             serverFlashedConfigName,
             serverFlashedAt,
             controllerConfigs,
+            described,
             simulated,
             emulated,
             activeHardwareLoading,
