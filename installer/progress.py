@@ -182,11 +182,7 @@ class Progress:
             self.draw(force=True)
             self._closed = True
             self._show_cursor(True)
-            self._write_notices()
-            if self._failed is not None:
-                self._write(f"\n{self._paint('31', f'Step failed: {self._failed.label}')}\n")
-                for line in self._failed.tail:
-                    self._write(f"{line}\n")
+            self._reprint()
             if self.log_path:
                 self._write(f"Full log: {self.log_path}\n")
             if self._log_file:
@@ -194,12 +190,16 @@ class Progress:
                 self._log_file = None
             self.stream.flush()
 
-    def _write_notices(self) -> None:
+    def _reprint(self) -> None:
+        """The output the frame did not leave on the screen: the warnings, and the end of the failed step."""
         if self._notices:
             self._write("\nWarnings and errors:\n")
             for line in self._notices:
                 self._write(f"{line}\n")
-            self._notices.clear()
+        if self._failed is not None:
+            self._write(f"\n{self._paint('31', f'Step failed: {self._failed.label}')}\n")
+            for line in self._failed.tail:
+                self._write(f"{line}\n")
 
     # --- steps -------------------------------------------------------------------------
 
@@ -382,17 +382,12 @@ class ReportedProgress(Progress):
     def __init__(self, estimated_steps: int, **options):
         self._reported = ""
         super().__init__(estimated_steps, **options)
-        self.colour = False
 
     def _show_cursor(self, visible: bool) -> None:
         pass
 
-    def close(self) -> None:
-        """The warnings come before the last report: lucyd gives only the end of a log."""
-        with self.lock:
-            self._write_notices()
-            self._reported = ""
-            super().close()
+    def _reprint(self) -> None:
+        pass  # the log already has every line
 
     def ingest(self, line: str, step: Step) -> None:
         text = ANSI_RE.sub("", line).rstrip()

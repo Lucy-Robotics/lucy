@@ -356,9 +356,10 @@ def test_a_step_that_prints_nothing_is_reported_once():
     assert len(reports(screen.getvalue())) == 1
 
 
-def test_a_reported_failure_ends_with_the_output_in_plain_text():
+def test_a_reported_failure_leaves_each_line_once_in_plain_text(tmp_path):
     screen = Screen()
-    ui = Lanes(ReportedProgress(1, stream=screen))
+    log = tmp_path / "install.log"
+    ui = Lanes(ReportedProgress(1, stream=screen, log_path=log))
     ui.log("Breaking ...")
     with pytest.raises(subprocess.CalledProcessError):
         ui.run_command(py("print('a.ts:3: ERROR: boom'); print('at line 3'); raise SystemExit(3)"))
@@ -366,7 +367,8 @@ def test_a_reported_failure_ends_with_the_output_in_plain_text():
     last = reports(screen.getvalue())[-1]
     assert last["steps"][0]["status"] == "fail" and last["errors"] == ["a.ts:3: ERROR: boom"]
     assert "\x1b" not in screen.getvalue()
-    assert screen.getvalue().endswith("Step failed: Breaking\na.ts:3: ERROR: boom\nat line 3\n")
+    printed = [line for line in screen.getvalue().splitlines() if not line.startswith(REPORT_PREFIX)]
+    assert printed == ["a.ts:3: ERROR: boom", "at line 3", f"Full log: {log}"]
 
 
 def test_what_lucyd_reads_is_utf8_whatever_the_encoding_of_the_pipe():
@@ -414,7 +416,7 @@ def test_only_the_errors_of_the_failed_step_are_reported():
         ui.run_command(py("print('RequestError: getaddrinfo ENOTFOUND'); raise SystemExit(1)"))
     ui.display.close()
     assert reports(screen.getvalue())[-1]["errors"] == ["RequestError: getaddrinfo ENOTFOUND"]
-    assert screen.getvalue().endswith("Step failed: Panel\nRequestError: getaddrinfo ENOTFOUND\n")
+    assert screen.getvalue().count("\nRequestError: getaddrinfo ENOTFOUND\n") == 1
 
 
 def test_a_warning_that_names_an_error_is_not_reported_as_one():
