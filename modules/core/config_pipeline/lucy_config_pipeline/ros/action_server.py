@@ -32,10 +32,17 @@ class PipelineActionServer(Node):
     _RELOAD_TIMEOUT_SECONDS = 15.0
     _RELOAD_RESTART_TIMEOUT_SECONDS = 90.0
 
-    def __init__(self, *, paths: PipelinePaths, config_store: ConfigStore):
+    def __init__(
+        self,
+        *,
+        paths: PipelinePaths,
+        config_store: ConfigStore,
+        launch_backend: str | None = None,
+    ):
         super().__init__("lucy_config_pipeline")
         self._paths = paths
         self._store = config_store
+        self._launch_backend = launch_backend
         self._busy_lock = threading.Lock()
         self._busy = False
         # The action's _execute callback blocks while waiting for the reload
@@ -132,6 +139,8 @@ class PipelineActionServer(Node):
             if request.dry_run:
                 return None
             raise
+        if not self._lucyd_unit:
+            return self._launch_backend
         return stack_backend(self._lucyd_unit)
 
     def _execute(self, goal_handle):

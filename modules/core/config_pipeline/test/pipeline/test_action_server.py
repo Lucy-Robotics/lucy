@@ -22,6 +22,7 @@ from lucy_msgs.action import ConfigurePipeline  # noqa: E402
 @pytest.fixture
 def server(monkeypatch):
     fake = MagicMock(_busy_lock=threading.Lock(), _busy=True, _lucyd_unit="x.stack@i")
+    fake._launch_backend = None
     fake._make_reload = lambda *a: action_server.PipelineActionServer._make_reload(
         fake, *a
     )
@@ -139,3 +140,18 @@ def test_the_active_backend_is_found_without_the_reload(server):
     server.fake._lucyd_client.side_effect = resolve
     assert server.execute().success
     assert server.pipeline.call_args.kwargs["active_backend"] == "mujoco"
+
+
+@pytest.mark.parametrize("flags", [{}, {"simulation_only": True}, {"dry_run": True}])
+def test_without_lucyd_the_backend_of_the_launch_is_rendered(server, flags):
+    server.fake._lucyd_unit = ""
+    server.fake._launch_backend = "emulator"
+    server.fake._lucyd_client.return_value = None
+    server.execute(**flags)
+    assert server.pipeline.call_args.kwargs["active_backend"] == "emulator"
+
+
+def test_lucyd_wins_over_the_backend_of_the_launch(server):
+    server.fake._launch_backend = "emulator"
+    server.execute()
+    assert server.pipeline.call_args.kwargs["active_backend"] == "x"

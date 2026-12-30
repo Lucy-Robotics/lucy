@@ -36,7 +36,7 @@ DEFAULTS = {
 
 def _load_launch_module(file_name):
     spec = importlib.util.spec_from_file_location(
-        file_name.replace(".", "_"), _LAUNCH_DIR / file_name
+        Path(file_name).name.replace(".", "_"), _LAUNCH_DIR / file_name
     )
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
@@ -299,3 +299,38 @@ def test_the_lucyd_guard_comes_before_every_process_or_include(file_name):
     assert any(isinstance(e, side_effects) for e in entities[guard + 1 :])
     assert not any(isinstance(e, side_effects) for e in entities[:guard])
     assert isinstance(entities[guard], OpaqueFunction)
+
+
+def test_the_config_pipeline_is_told_the_backend(web):
+    from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+    from launch.utilities import normalize_to_list_of_substitutions
+    from launch.utilities import perform_substitutions
+    from launch_ros.actions import Node
+
+    context = _context(backend="emulator", config_dir="")
+
+    def text(value):
+        return perform_substitutions(context, normalize_to_list_of_substitutions(value))
+
+    include = next(
+        e
+        for e in web.generate_launch_description().entities
+        if isinstance(e, IncludeLaunchDescription)
+    )
+    given = {text(name): text(value) for name, value in include.launch_arguments}
+    source = _LAUNCH_DIR.parents[1] / "config_pipeline/launch/config_pipeline.launch.py"
+    pipeline = _load_launch_module(source).generate_launch_description().entities
+    context.launch_configurations.clear()
+    for entity in pipeline:
+        if isinstance(entity, DeclareLaunchArgument):
+            context.launch_configurations[entity.name] = given.get(
+                entity.name, text(entity.default_value)
+            )
+    node = next(
+        e
+        for e in pipeline
+        if isinstance(e, Node) and e.node_executable == "config_pipeline_node"
+    )
+    [parameters] = node._Node__parameters
+    values = {text(name): text(value) for name, value in parameters.items()}
+    assert values.get("backend") == "emulator"

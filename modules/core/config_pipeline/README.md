@@ -40,13 +40,13 @@ The config store (`ConfigStore`) comes from `lucy_config_store`, which owns the 
 
 The pipeline runs `python -m lucy_<backend>.stack <robot folder> <temporary folder> --config <file>` (`core/pipeline/backend_stack.py`). A failure stops the run before any build, flash or reload and shows the error lines of the command. The files the robot runs on are written later, by `<backend>.urdf@` during the reload.
 
-| Request | Active backend known to lucyd | No lucyd (legacy reload) |
+| Request | Active backend known to lucyd | No lucyd (legacy reload), `backend:=` of the launch |
 |---------|-------------------------------|--------------------------|
-| hardware apply, `dry_run` | the active one, then `hardware` (once if it is the active one) | `hardware` |
-| `simulation_only`, with or without `dry_run` | the active one | none: validation only |
+| hardware apply, `dry_run` | the active one, then `hardware` (once if it is the active one) | the same with the backend of the launch |
+| `simulation_only`, with or without `dry_run` | the active one | the backend of the launch |
 | `build_only` | `hardware` | `hardware` |
 
-- The active backend is the prefix of the unit the reload restarts, `<backend>.stack@<instance>`. When lucyd is used but cannot name it, a run that reloads is refused before any phase, and a `dry_run` goes on without it. A `dry_run` renders in a temporary cache.
+- The active backend is the prefix of the unit the reload restarts, `<backend>.stack@<instance>`. When lucyd is used but cannot name it, a run that reloads is refused before any phase, and a `dry_run` goes on without it. Without lucyd it is the `backend` argument of `config_pipeline.launch.py`, which `lucy.launch.py` fills; empty, none is active. A `dry_run` renders in a temporary cache.
 - `hardware` is rendered whenever firmware is, because it checks the generated limits against the calibration. Without the hardware module it is skipped when no firmware is built (`dry_run`, or every selected `serial_id` empty), and a request that builds firmware is refused.
 - The command has 180 s, and a cancel stops it.
 
