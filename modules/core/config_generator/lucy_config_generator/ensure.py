@@ -17,9 +17,6 @@ from .generated_files import GeneratedFiles
 from .publish import publish
 from .robot_paths import robot_description_paths
 from .schema import resolve_generated_files
-from .stamp import package_files
-
-PROVIDER_FILES = ("ensure.py", "templates/ros2_control.xacro.j2")
 
 
 def ensure_generated(
@@ -55,7 +52,6 @@ def ensure_generated_from(
         generated_dir_for(config_dir),
         source_text=source_text,
         package_root=package_root,
-        provider_files=package_files(Path(__file__).resolve().parent, *PROVIDER_FILES),
         outputs=(names["ros2_control_xacro"], names["controllers_yaml"]),
         render=render,
     )

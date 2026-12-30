@@ -44,7 +44,6 @@ def run(package, renders, tmp_path):
             tmp_path / "out",
             source_text=source_text,
             package_root=package,
-            provider_files={},
             outputs=OUTPUTS,
             render=render,
         )

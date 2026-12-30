@@ -20,7 +20,6 @@ from lucy_config_generator.publish import STAMP_FILE
 from lucy_config_generator.root_blocks import set_root_block
 from lucy_config_generator.schema import derive_ros2_node_name
 from lucy_config_generator.servo_args import servo_args
-from lucy_config_generator.testing.imports import reachable_modules
 from lucy_config_generator.testing.robot_package import folder_state
 from lucy_config_generator.testing.robot_package import uncalibrated_definition
 from lucy_config_generator.testing.robot_package import write_robot_package
@@ -209,36 +208,30 @@ def _add_stock_limits(root: Path) -> None:
 def package(monkeypatch, tmp_path) -> Path:
     copy = tmp_path / "copy" / "lucy_config_generator"
     shutil.copytree(PACKAGE, copy, ignore=shutil.ignore_patterns("__pycache__"))
-    for module in (ensure, stamping):
-        monkeypatch.setattr(module, "__file__", str(copy / Path(module.__file__).name))
+    monkeypatch.setattr(stamping, "__file__", str(copy / "stamp.py"))
     return copy
 
 
 @pytest.mark.parametrize(
-    "name, changes",
+    "name",
     [
-        ("ensure.py", True),
-        ("templates/ros2_control.xacro.j2", True),
-        ("templates/ros2_control_joint.xacro.j2", True),
-        ("templates/controllers.yaml.j2", True),
-        ("generate.py", True),
-        ("uncalibrated.py", True),
-        ("templates/config_bus_servo_board.rs.j2", False),
+        "ensure.py",
+        "publish.py",
+        "templates/ros2_control.xacro.j2",
+        "templates/ros2_control_joint.xacro.j2",
+        "templates/controllers.yaml.j2",
+        "generate.py",
+        "uncalibrated.py",
     ],
 )
-def test_a_changed_input_renders_only_when_used(robot, package, name, changes):
+def test_a_changed_generator_file_renders_again(robot, package, name):
     config_dir, root = robot
     folder = _core(config_dir, root)
     before = folder_state(folder)
     with (package / name).open("a", encoding="utf-8") as changed:
         changed.write("\n")
     _core(config_dir, root)
-    assert (folder_state(folder) != before) is changes
-
-
-def test_the_stamp_covers_every_module_the_renderers_import():
-    used = reachable_modules(PACKAGE / "generate.py", PACKAGE / "joint_limits.py")
-    assert used | {"generate.py", "joint_limits.py"} <= set(stamping.SHARED_FILES)
+    assert folder_state(folder) != before
 
 
 def test_the_stamp_tells_apart_files_of_the_same_name(robot):
@@ -247,14 +240,14 @@ def test_the_stamp_tells_apart_files_of_the_same_name(robot):
     for path, text in ((one, "<one/>"), (two, "<two/>")):
         path.parent.mkdir()
         path.write_text(text, encoding="utf-8")
-    before = stamping.generation_stamp("", root, {})
+    before = stamping.generation_stamp("", root)
     one.rename(root / "swap")
     two.rename(one)
     (root / "swap").rename(two)
-    stamps = [before, stamping.generation_stamp("", root, {})]
+    stamps = [before, stamping.generation_stamp("", root)]
     for path in (one, two):
         path.write_text("<changed/>", encoding="utf-8")
-        stamps.append(stamping.generation_stamp("", root, {}))
+        stamps.append(stamping.generation_stamp("", root))
     assert len(set(stamps)) == len(stamps)
 
 
@@ -263,11 +256,11 @@ def test_another_urdf_of_the_same_folder_changes_the_stamp(robot):
     urdf = root / "description" / "urdf"
     other = urdf / "other.urdf.xacro"
     other.write_text("<robot/>", encoding="utf-8")
-    before = stamping.generation_stamp("", root, {})
+    before = stamping.generation_stamp("", root)
     (root / "config" / "control.launch.yaml").write_text(
         "urdf_path: description/urdf/other.urdf.xacro\n", encoding="utf-8"
     )
-    assert stamping.generation_stamp("", root, {}) != before
+    assert stamping.generation_stamp("", root) != before
 
 
 def test_two_config_folders_stay_separate(robot, tmp_path):

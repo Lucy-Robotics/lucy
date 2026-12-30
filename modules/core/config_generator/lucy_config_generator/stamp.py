@@ -6,38 +6,19 @@ from __future__ import annotations
 
 import hashlib
 from pathlib import Path
-from typing import Mapping
 
 from .definition import META_KEY
 from .robot_paths import robot_description_paths
 from .robot_paths import stock_limits_file
 from .root_blocks import strip_root_block
 
-SHARED_FILES = (
-    "actuators.py",
-    "atomic_write.py",
-    "controller_names.py",
-    "errors.py",
-    "fitted_actuators.py",
-    "generate.py",
-    "joint_limits.py",
-    "limits.py",
-    "physical_limits.py",
-    "rendering.py",
-    "robot_paths.py",
-    "root_blocks.py",
-    "ros2_control.py",
-    "safe_strings.py",
-    "schema.py",
-    "uncalibrated.py",
-    "v1_hardware.py",
-    "templates/controllers.yaml.j2",
-    "templates/ros2_control_joint.xacro.j2",
-)
 
-
-def package_files(package_dir: Path, *names: str) -> dict[str, Path]:
-    return {f"{package_dir.name}/{name}": package_dir / name for name in names}
+def _package_files(package_dir: Path) -> dict[str, Path]:
+    return {
+        f"{package_dir.name}/{path.relative_to(package_dir).as_posix()}": path
+        for pattern in ("*.py", "templates/*.j2")
+        for path in package_dir.glob(pattern)
+    }
 
 
 def _robot_files(package_root: Path) -> dict[str, Path]:
@@ -50,12 +31,12 @@ def _robot_files(package_root: Path) -> dict[str, Path]:
 
 
 def generation_stamp(
-    source_text: str, package_root: Path, provider_files: Mapping[str, Path]
+    source_text: str, package_root: Path, provider_dir: Path | None = None
 ) -> str:
     files = {
         **_robot_files(package_root),
-        **package_files(Path(__file__).resolve().parent, *SHARED_FILES),
-        **provider_files,
+        **_package_files(Path(__file__).resolve().parent),
+        **(_package_files(provider_dir) if provider_dir else {}),
     }
     digest = hashlib.sha256(strip_root_block(source_text, META_KEY).encode("utf-8"))
     for label, path in sorted(files.items()):

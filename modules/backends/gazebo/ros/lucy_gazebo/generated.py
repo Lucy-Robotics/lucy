@@ -17,7 +17,6 @@ from lucy_config_generator.publish import publish
 from lucy_config_generator.publish import PublishedFiles
 from lucy_config_generator.rendering import jinja_env
 from lucy_config_generator.robot_paths import robot_description_paths
-from lucy_config_generator.stamp import package_files
 from lucy_config_generator.v1_hardware import control_system
 from lucy_config_generator.v1_hardware import JointLayout
 
@@ -26,11 +25,6 @@ BRIDGE_YAML = "gazebo_bridge.yaml"
 CONTROLLERS_YAML = "controllers.yaml"
 
 _PACKAGE_DIR = Path(__file__).resolve().parent
-_PROVIDER_FILES = (
-    Path(__file__).name,
-    "templates/gazebo.xacro.j2",
-    "templates/gazebo_bridge.yaml.j2",
-)
 _GAZEBO_JOINTS = JointLayout(
     params=(
         "virtual_pin",
@@ -174,7 +168,7 @@ def ensure_gazebo_files(config_dir: Path, package_root: Path) -> PublishedFiles:
         backend_dir_for(config_dir, "gazebo"),
         source_text=generation_source(config_dir, package_root, package_root.name),
         package_root=package_root,
-        provider_files=package_files(_PACKAGE_DIR, *_PROVIDER_FILES),
+        provider_dir=_PACKAGE_DIR,
         outputs=(GAZEBO_XACRO, BRIDGE_YAML, CONTROLLERS_YAML),
         render=render,
     )

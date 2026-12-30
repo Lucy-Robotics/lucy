@@ -9,7 +9,6 @@ import os
 from pathlib import Path
 import tempfile
 from typing import Callable
-from typing import Mapping
 from typing import Sequence
 
 import yaml
@@ -46,14 +45,14 @@ def publish(
     *,
     source_text: str,
     package_root: Path,
-    provider_files: Mapping[str, Path],
     outputs: Sequence[str],
     render: Render,
+    provider_dir: Path | None = None,
 ) -> PublishedFiles:
     data = yaml.safe_load(source_text)
     if not isinstance(data, dict):
         raise ValueError("YAML root must be a mapping")
-    stamp = generation_stamp(source_text, package_root, provider_files)
+    stamp = generation_stamp(source_text, package_root, provider_dir)
     stamp_file = out_dir / STAMP_FILE
     source_file = out_dir / SOURCE_FILE
     limits_file = out_dir / JOINT_LIMITS_FILE
