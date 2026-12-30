@@ -40,9 +40,16 @@ impl Engine {
                 };
                 let theirs = theirs
                     .get_or_insert_with(|| self.registry.members_of(other).unwrap_or_default());
-                let holds = is_live || theirs.keys().any(|unit| self.is_stopping(unit));
-                if holds && !theirs.contains_key(*member) {
-                    conflicts.entry(claim).or_insert((key, is_live));
+                if theirs.contains_key(*member) {
+                    continue;
+                }
+                // A robot that failed leaves the rest of its programs running.
+                let runs = is_live
+                    || theirs.keys().any(|unit| {
+                        !members.contains_key(unit) && self.is_up(unit) && !self.is_stopping(unit)
+                    });
+                if runs || theirs.keys().any(|unit| self.is_stopping(unit)) {
+                    conflicts.entry(claim).or_insert((key, runs));
                 }
             }
         }
@@ -55,6 +62,12 @@ impl Engine {
             )),
             None => Ok(()),
         }
+    }
+
+    fn is_up(&self, key: &str) -> bool {
+        self.units
+            .get(key)
+            .is_some_and(|unit| !unit.state.is_down())
     }
 
     /// A target is down before the processes it started.

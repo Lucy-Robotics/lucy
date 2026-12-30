@@ -227,3 +227,61 @@ tags = ["robot"]
     daemon.send(start("demo.hardware@arm")).await.unwrap();
     daemon.shutdown().await;
 }
+
+#[tokio::test]
+async fn a_robot_that_failed_holds_its_tag_while_its_programs_run() {
+    let workspace = Workspace::with_module(&format!(
+        r#"
+[tags.robot]
+exclusive = true
+
+[units."shared@"]
+type = "service"
+exec = {sleep}
+
+[units."control@"]
+type = "service"
+exec = {sleep}
+
+[units."calibration@"]
+type = "service"
+exec = {exit}
+after = ["demo.control@%i"]
+
+[units."hardware@"]
+type = "target"
+tags = ["robot"]
+requires = ["demo.shared@%i", "demo.control@%i", "demo.calibration@%i"]
+
+[units."emulator@"]
+type = "target"
+tags = ["robot"]
+requires = ["demo.shared@%i"]
+"#,
+        sleep = exec(&["sleep"]),
+        exit = exec(&["exit", "1"]),
+    ));
+    let mut daemon = Daemon::start(&workspace).await;
+    daemon.send(start("demo.hardware@arm")).await.unwrap();
+    daemon
+        .wait_for("demo.hardware@arm", ActiveState::Failed)
+        .await;
+    assert_eq!(daemon.states["demo.control@arm"], ActiveState::Active);
+
+    let error = daemon.send(start("demo.emulator@arm")).await.unwrap_err();
+    assert!(error.contains("stop it first"), "{error}");
+    daemon
+        .send(Command::Stop {
+            unit: "demo.hardware@arm".into(),
+        })
+        .await
+        .unwrap();
+    daemon
+        .wait_for("demo.control@arm", ActiveState::Inactive)
+        .await;
+    daemon
+        .wait_for("demo.shared@arm", ActiveState::Inactive)
+        .await;
+    daemon.send(start("demo.emulator@arm")).await.unwrap();
+    daemon.shutdown().await;
+}
