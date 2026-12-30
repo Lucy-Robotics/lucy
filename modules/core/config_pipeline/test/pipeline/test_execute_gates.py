@@ -4,7 +4,6 @@
 
 from __future__ import annotations
 
-from contextlib import nullcontext
 from pathlib import Path
 
 from lucy_config_generator.effective_config import EffectiveConfig
@@ -25,8 +24,6 @@ def request(**flags) -> PipelineRequest:
 
 
 class Store:
-    apply_lock = nullcontext()
-
     def get_active_name(self):
         return "default"
 

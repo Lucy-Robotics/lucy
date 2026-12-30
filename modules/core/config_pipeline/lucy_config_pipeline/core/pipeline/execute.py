@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 from contextlib import ExitStack
+from contextlib import nullcontext
 
-from lucy_config_generator.effective_config import content_digest
-from lucy_config_generator.effective_config import EffectiveConfig
+from lucy_config_generator.file_lock import firmware_lock
+from lucy_config_generator.file_lock import LockBusy
 from lucy_config_generator.uncalibrated import require_firmware_limits
 from lucy_config_generator.uncalibrated import UncalibratedError
+from lucy_config_store.config_lock import configuration_lock
 from lucy_config_store.store import ConfigStore
 
 from .build import build_failed_lines
@@ -17,6 +20,7 @@ from .flash import flash_uptime_wait_seconds
 from .flash import flash_usb_wait_seconds
 from .flash import run_flash_phase
 from .flash_report import FlashReport
+from .frozen_config import require_unchanged
 from .models import PipelinePaths
 from .render_phase import render_outputs
 from .request import PipelineAbort
@@ -26,6 +30,8 @@ from .request import PipelineResult
 from .selection import all_selected_serials_empty
 from .selection import board_build_plan
 from .selection import boards_with_serial
+from .selection import is_mega_board
+from .selection import resolve_firmware_paths
 from .selection import select_boards_to_process
 from .selection import skip_mcu_reason
 from ..error_format import format_error_lines
@@ -46,23 +52,24 @@ def run_pipeline(
     cancelled: Callable[[], bool] = lambda: False,
 ) -> PipelineResult:
     result = PipelineResult(config_name=config_store.get_active_name())
-    locks = ExitStack()
+    config_lock = (
+        configuration_lock(paths.config_dir) if request.reloads else nullcontext()
+    )
     try:
-        if request.reloads:
-            locks.enter_context(config_store.apply_lock)
-        _run(
-            request,
-            result,
-            paths=paths,
-            config_store=config_store,
-            progress=progress,
-            reload=reload,
-            wait_uptime=wait_uptime,
-            build_timeout_seconds=build_timeout_seconds,
-            log_error=log_error,
-            cancelled=cancelled,
-            locks=locks,
-        )
+        with config_lock, ExitStack() as run_locks:
+            _run(
+                request,
+                result,
+                paths=paths,
+                config_store=config_store,
+                progress=progress,
+                reload=reload,
+                wait_uptime=wait_uptime,
+                build_timeout_seconds=build_timeout_seconds,
+                log_error=log_error,
+                cancelled=cancelled,
+                locks=run_locks,
+            )
     except PipelineAbort as abort:
         result.errors.extend(abort.errors)
         result.message = abort.message
@@ -70,13 +77,14 @@ def run_pipeline(
         if result.cancelled and result.boards_flashed:
             flashed = ", ".join(result.boards_flashed)
             result.message += f", boards already flashed: {flashed}"
+    except LockBusy as busy:
+        result.errors.extend(format_error_lines([str(busy)]))
+        result.message = str(busy)
     except Exception as e:  # pragma: no cover - top-level action guard
         lines = [line for line in str(e).splitlines() if line.strip()]
         raw = lines if lines else [str(e)]
         result.errors.extend(format_error_lines(raw))
         result.message = f"pipeline failed: {e}"
-    finally:
-        locks.close()
     return result
 
 
@@ -132,44 +140,67 @@ def _run(
             ) from exc
     plan_boards = [b for b, _ in board_build_plan(data, boards)]
 
-    start("generate")
-    render_outputs(
-        request,
-        paths,
-        data=data,
-        config_yaml=config.text,
-        boards_set=boards_set,
-        progress=progress,
-    )
+    writes_firmware = not (request.dry_run or request.simulation_only)
+    skips_firmware = writes_firmware and all_selected_serials_empty(data, boards)
+    builds_firmware = writes_firmware and not skips_firmware
 
-    note = ""
-    if request.dry_run or request.simulation_only:
-        pass
-    elif all_selected_serials_empty(data, boards):
-        reason = skip_mcu_reason(data, boards)
-        progress(phase="build", progress=0.85, detail=f"skip build: {reason}")
-        progress(phase="flash", progress=0.9, detail=f"skip flash: {reason}")
-        skipped = "build" if request.build_only else "build and flash"
-        note = f", {skipped} skipped for {', '.join(plan_boards)}: {reason}"
-    else:
-        start("build")
-        _build(
-            data,
-            plan_boards if request.build_only else boards_with_serial(data, boards),
-            workspace_src=paths.workspace_src,
-            artifact_dir=paths.firmware_dir,
-            timeout_seconds=build_timeout_seconds,
-            feedback=progress,
-            log_error=log_error,
-            cancelled=cancelled,
+    def check_unchanged() -> None:
+        require_unchanged(
+            config,
+            lambda: resolve_config(PipelineRequest(), config_store, paths.robot_root),
+            result.boards_flashed,
         )
-        if not request.build_only:
+
+    start("generate")
+    note = ""
+    # A flashed Mega is kept off its port until the run ends: hold the sources as long,
+    # or another flash of that board could start and lose its port marker to this run.
+    flashes_mega = not request.build_only and any(
+        is_mega_board(data["boards"][b]) for b in boards_with_serial(data, boards)
+    )
+    with ExitStack() as until_flashed:
+        (locks if flashes_mega else until_flashed).enter_context(
+            _firmware_sources(data, paths, plan_boards, needed=builds_firmware)
+        )
+        render_outputs(
+            request,
+            paths,
+            data=data,
+            config_yaml=config.text,
+            boards_set=boards_set,
+            installs_firmware=builds_firmware,
+            progress=progress,
+        )
+        if skips_firmware:
+            reason = skip_mcu_reason(data, boards)
+            progress(phase="build", progress=0.85, detail=f"skip build: {reason}")
+            progress(phase="flash", progress=0.9, detail=f"skip flash: {reason}")
+            skipped = "build" if request.build_only else "build and flash"
+            note = f", {skipped} skipped for {', '.join(plan_boards)}: {reason}"
+        if builds_firmware:
+            start("build")
+            _build(
+                data,
+                (
+                    plan_boards
+                    if request.build_only
+                    else boards_with_serial(data, boards)
+                ),
+                workspace_src=paths.workspace_src,
+                artifact_dir=paths.firmware_dir,
+                timeout_seconds=build_timeout_seconds,
+                feedback=progress,
+                log_error=log_error,
+                cancelled=cancelled,
+            )
+        if builds_firmware and not request.build_only:
             start("flash")
             _flash(
                 data,
                 boards,
                 result,
                 config_store,
+                check_unchanged,
                 workspace_src=paths.workspace_src,
                 artifact_dir=paths.firmware_dir,
                 wait_uptime=wait_uptime,
@@ -192,7 +223,7 @@ def _run(
                 progress=0.0,
                 detail="checking the active configuration",
             )
-            _require_still_active(config, config_store, paths)
+            check_unchanged()
             return reload()
 
         _reload(result, reload_applied, cancelled)
@@ -201,16 +232,34 @@ def _run(
     result.message = f"pipeline completed{note}"
 
 
+def _firmware_sources(
+    data: dict, paths: PipelinePaths, plan_boards: list[str], *, needed: bool
+) -> AbstractContextManager[None]:
+    if not needed:
+        return nullcontext()
+    try:
+        source_dir = resolve_firmware_paths(data, paths.workspace_src).source_dir
+        if not source_dir.is_dir():
+            raise FileNotFoundError(source_dir)
+    except (OSError, ValueError) as exc:
+        raise _build_failure(plan_boards, exc) from exc
+    return firmware_lock(source_dir)
+
+
+def _build_failure(boards: list[str], exc: Exception) -> PipelineAbort:
+    return PipelineAbort(
+        f"build failed: {exc}",
+        [*build_failed_lines(boards), *format_error_lines([str(exc)])],
+    )
+
+
 def _build(data: dict, boards: list[str], **options) -> None:
     try:
         failed = run_build_phase(data=data, selected_boards=set(boards), **options)
     except PipelineCancelled:
         raise
     except Exception as exc:
-        raise PipelineAbort(
-            f"build failed: {exc}",
-            [*build_failed_lines(boards), *format_error_lines([str(exc)])],
-        ) from exc
+        raise _build_failure(boards, exc) from exc
     if failed:
         raise PipelineAbort("build failed", build_failed_lines(failed))
 
@@ -220,8 +269,10 @@ def _flash(
     boards: set[str] | None,
     result: PipelineResult,
     config_store: ConfigStore,
+    check_unchanged: Callable[[], None],
     **options,
 ) -> None:
+    check_unchanged()
     report = FlashReport(boards_with_serial(data, boards), result.boards_flashed)
     try:
         run_flash_phase(
@@ -230,7 +281,7 @@ def _flash(
             picotool_timeout_seconds=flash_picotool_timeout_seconds(),
             usb_wait_seconds=flash_usb_wait_seconds(),
             uptime_wait_seconds=flash_uptime_wait_seconds(),
-            before_write=config_store.clear_flashed_preset,
+            before_write=config_store.clear_flashed_preset_unlocked,
             on_confirmed=report.confirmed.append,
             on_failed=report.failures.__setitem__,
             **options,
@@ -247,20 +298,8 @@ def _flash(
     if lines:
         raise PipelineAbort(report.summary(), format_error_lines(lines))
     if set(boards_with_serial(data, None)) <= set(report.confirmed):
-        config_store.record_flashed_preset(result.config_name)
-
-
-def _require_still_active(
-    config: EffectiveConfig, config_store: ConfigStore, paths: PipelinePaths
-) -> None:
-    """Refuse to reload when active.yaml, which the restarted stack reads, changed since."""
-    active = resolve_config(PipelineRequest(), config_store, paths.robot_root)
-    if content_digest(active.text) != content_digest(config.text):
-        message = (
-            f"the active configuration changed while {config.name!r} was applied: "
-            "activate and apply the preset you want again"
-        )
-        raise PipelineAbort(message, format_error_lines([message]))
+        check_unchanged()
+        config_store.record_flashed_preset_unlocked(result.config_name)
 
 
 def _reload(

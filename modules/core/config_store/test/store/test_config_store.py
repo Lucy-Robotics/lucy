@@ -34,7 +34,7 @@ def test_activate_preserves_flashed_meta(tmp_path: Path):
     store.ensure_layout()
     store.write_named_yaml("a", "version: 1\nrobot_name: x\n")
     store.activate("a")
-    store.record_flashed_preset("a")
+    store.record_flashed_preset_unlocked("a")
     assert store.get_flashed_name() == "a"
     assert store.get_flashed_at()
 
@@ -57,7 +57,7 @@ def test_activate_keeps_flashed_fields(tmp_path: Path):
     store = ConfigStore(tmp_path / "hardware")
     store.write_named_yaml("a", "version: 1\n")
     store.activate("a")
-    store.record_flashed_preset("a")
+    store.record_flashed_preset_unlocked("a")
     flashed_at = store.get_flashed_at()
     store.activate("a")
     assert store.get_flashed_name() == "a"
@@ -71,8 +71,8 @@ def test_clearing_the_flash_marker_keeps_the_other_fields_after_reopening(
     store.write_named_yaml("a", "version: 1\n")
     store.activate("a")
     before = store.read_active_meta()
-    store.record_flashed_preset("a")
-    store.clear_flashed_preset()
+    store.record_flashed_preset_unlocked("a")
+    store.clear_flashed_preset_unlocked()
 
     reopened = ConfigStore(tmp_path / "hardware")
     assert reopened.read_active_meta() == before
@@ -84,7 +84,7 @@ def test_clearing_the_flash_marker_without_an_active_preset_writes_nothing(
     tmp_path: Path,
 ):
     store = ConfigStore(tmp_path / "hardware")
-    store.clear_flashed_preset()
+    store.clear_flashed_preset_unlocked()
     assert not store.active_yaml.exists()
 
 
