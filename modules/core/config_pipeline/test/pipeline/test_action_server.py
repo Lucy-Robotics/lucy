@@ -155,3 +155,12 @@ def test_lucyd_wins_over_the_backend_of_the_launch(server):
     server.fake._launch_backend = "emulator"
     server.execute()
     assert server.pipeline.call_args.kwargs["active_backend"] == "x"
+
+
+def test_a_stopping_node_cancels_its_run(server):
+    server.execute()
+    cancelled = server.pipeline.call_args.kwargs["cancelled"]
+    server.fake.context.ok.return_value = True
+    assert not cancelled()
+    server.fake.context.ok.return_value = False
+    assert cancelled()

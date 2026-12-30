@@ -149,7 +149,7 @@ class PipelineActionServer(Node):
             request = request_from_goal(goal_handle.request)
 
             def cancelled() -> bool:
-                return goal_handle.is_cancel_requested
+                return goal_handle.is_cancel_requested or not self.context.ok()
 
             try:
                 active_backend = self._active_backend(request)
