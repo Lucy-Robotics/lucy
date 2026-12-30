@@ -8,6 +8,7 @@ from pathlib import Path
 
 from lucy_control_supervisor.backend_files import backend_files
 from lucy_control_supervisor.backend_files import config_dir_or_env
+from lucy_control_supervisor.backend_files import existing_files_args
 from lucy_control_supervisor.calibration_status import uncalibrated_actuators
 from lucy_control_supervisor.stack_config import _StackConfig
 
@@ -49,6 +50,9 @@ class StackParams:
         }
         if config_dir is not None and package_root is not None:
             files = backend_files(config_dir, package_root, mock=use_mock_hardware)
+        elif config_dir is not None:
+            folder = files["controllers_yaml"].parent
+            files["generated_xacro_args"] = existing_files_args(folder)
         return _StackConfig(
             urdf_path=Path(self.get_parameter("urdf_path").value).resolve(),
             base_path=Path(self.get_parameter("base_path").value).resolve(),

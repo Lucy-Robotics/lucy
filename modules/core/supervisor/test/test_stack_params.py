@@ -83,6 +83,27 @@ def test_a_config_dir_alone_is_refused(hardware, monkeypatch, source):
         Params(config_dir=config_dir)._load_cfg()
 
 
+@pytest.mark.parametrize("mock", [True, False])
+@pytest.mark.parametrize("has_limits", [True, False])
+def test_existing_files_give_the_xacro_their_folder(
+    tmp_path, hardware, mock, has_limits
+):
+    folder = tmp_path / "mine"
+    folder.mkdir()
+    limits = folder / "joint_limits.yaml"
+    if has_limits:
+        limits.touch()
+    cfg = Params(
+        config_dir=str(hardware),
+        controllers_yaml=str(folder / "controllers.yaml"),
+        use_mock_hardware=mock,
+    )._cfg()
+    expected = [f"ros2_control_dir:={folder}"]
+    if has_limits:
+        expected.append(f"joint_limits_file:={limits.as_posix()}")
+    assert list(cfg.generated_xacro_args) == expected
+
+
 def test_an_empty_ros2_control_file_falls_back_to_the_inmoov_one(hardware):
     cfg = Params(ros2_control_file="")._cfg()
     assert cfg.ros2_control_file == "inmoov_ros2_control.xacro"

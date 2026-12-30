@@ -10,11 +10,20 @@ from pathlib import Path
 from lucy_config_generator.control_files import CONTROLLERS_YAML
 from lucy_config_generator.data_dir import CONFIG_DIR_ENV
 from lucy_config_generator.definition import generation_source
+from lucy_config_generator.joint_limits import JOINT_LIMITS_FILE
 
 
 def config_dir_or_env(value: str) -> Path | None:
     chosen = str(value).strip() or os.environ.get(CONFIG_DIR_ENV, "").strip()
     return Path(chosen).expanduser().resolve() if chosen else None
+
+
+def existing_files_args(folder: Path) -> tuple[str, ...]:
+    limits = folder / JOINT_LIMITS_FILE
+    args = [f"ros2_control_dir:={folder}"]
+    if limits.is_file():
+        args.append(f"joint_limits_file:={limits.as_posix()}")
+    return tuple(args)
 
 
 def backend_files(config_dir: Path, package_root: Path, *, mock: bool) -> dict:
