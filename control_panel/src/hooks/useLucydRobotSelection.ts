@@ -54,6 +54,8 @@ interface FailedStart {
 export interface LucydRobotSelection {
     /** The robot running, starting or picked; empty while there is none to name. */
     robotPackage: string;
+    /** What lucyd runs behind the lucy_api of the page, null while it runs none. */
+    served: { robot: string; backend: string } | null;
     robots: RobotList;
     lucyModules: LucyModules | null;
     stackStatus: StackStatus;
@@ -296,6 +298,7 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
     if (status !== 'connected' || !isListed || backends.length === 0 || !isServedByLucyd) return null;
     return {
         robotPackage,
+        served: running && running.instance === selected ? { robot: running.robot, backend: shortName(running.backend) } : null,
         robots,
         lucyModules,
         stackStatus,

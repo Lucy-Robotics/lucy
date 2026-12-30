@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { fakeRosConnection } from './fakeRosConnection.ts';
-import { ROBOT_URDF } from './fixtures/backendReplies.ts';
+import { HARDWARE_CONFIG, ROBOT_URDF } from './fixtures/backendReplies.ts';
 import { describeRobot } from './describeRobot.ts';
 import { fakeLucyd } from './fakeLucyd.ts';
 import type { ActiveState, JobKind } from '../src/Services/lucyd/types.ts';
@@ -15,6 +15,7 @@ import { RobotControlPanel } from '../src/Pages/RobotControlPanel.tsx';
 import { ActiveHardwareRosProvider } from '../src/contexts/ActiveHardwareRosContext.tsx';
 import { PaginatedCategoriesProvider } from '../src/contexts/PaginatedCategoriesContext.tsx';
 import { RobotInstancesProvider } from '../src/contexts/RobotInstancesContext.tsx';
+import { ControlModeHandler } from '../src/Services/ros/handlers/ControlMode.handler.ts';
 
 // jsdom has no WebGL, and three-stdlib asks once whether a context exists: answer before the first test.
 Object.assign(window, { WebGLRenderingContext: class {} });
@@ -274,6 +275,45 @@ test('the menus are locked while the connection to a running robot is lost, as n
     assert.deepEqual(locked, [true, true]);
 });
 
+const drivenBy = (plugin: string) => ROBOT_URDF.replace('</robot>', `<ros2_control><hardware><plugin>${plugin}</plugin></hardware></ros2_control></robot>`);
+const EMULATED = drivenBy('lucy_emulator_control/EmulatorSystem');
+const REAL = drivenBy('lucy_ros2_control_hardware/LucySystemHardware');
+
+for (const [answer, backend, urdf, robot] of [
+    ['a real robot instead of the emulated one', 'emulator', REAL, 'inmoov_urdf'],
+    ['an emulated robot instead of the real one', 'hardware', EMULATED, 'inmoov_urdf'],
+    ['another robot', 'emulator', EMULATED, 'marty_urdf'],
+]) {
+    test(`the page neither takes nor keeps control when lucy_api answers for ${answer}`, async () => {
+        const { ros, control, close, text } = await renderPage(undefined, [`lucy.${backend}@inmoov_urdf`, 'active'], { '/config/get': { ...HARDWARE_CONFIG(), robot_package: robot } });
+        await ros.setConnection('connected');
+        await describeRobot(urdf);
+        assert.ok(await waitFor(() => /Not your robot/.test(text())));
+        assert.ok(control().disabled);
+
+        await ros.receive('/lucy/active_client', ControlModeHandler.getInstance().clientId);
+        assert.equal(control().getAttribute('aria-pressed'), 'false');
+        assert.deepEqual(ros.serviceCalls('/lucy/control').map((call) => call!.acquire), [false]);
+        await describeRobot(null);
+        await close();
+    });
+}
+
+for (const [backend, urdf] of [['emulator', EMULATED], ['hardware', REAL]]) {
+    test(`the robot lucyd runs on ${backend} can be controlled`, async () => {
+        const { ros, control, close } = await renderPage(undefined, [`lucy.${backend}@inmoov_urdf`, 'active']);
+        await ros.setConnection('connected');
+        await describeRobot(urdf);
+        assert.ok(await waitFor(() => !control().disabled));
+        await ros.receive('/lucy/active_client', ControlModeHandler.getInstance().clientId);
+        assert.equal(control().getAttribute('aria-pressed'), 'true');
+        assert.deepEqual(ros.serviceCalls('/lucy/control'), []);
+        await ros.receive('/lucy/active_client', '');
+        await describeRobot(null);
+        await close();
+    });
+}
+
 test('at first start the parts appear one by one, and take control comes last', async () => {
     const { ros, lucyd, button, close, text, control, isWaitingForJoints } = await renderPage(undefined, ['lucy.emulator@inmoov_urdf', 'activating', 'start']);
     assert.ok(await waitFor(() => button('Robot')?.textContent === 'InMoov'));
@@ -382,7 +422,7 @@ test('switching backend changes nothing but the two menus, both loading until th
     assertUnchanged('while the stack is up but not its bridge');
     await ros.setConnection('connected');
     assertUnchanged('while the 3D model is not there');
-    await describeRobot(ROBOT_URDF);
+    await describeRobot(drivenBy('gz_ros2_control/GazeboSimSystem'));
     assert.ok(await waitFor(() => !document.querySelector('.switch-ring') && !control().disabled));
     record.disconnect();
     assert.deepEqual(seen, []);

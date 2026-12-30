@@ -82,7 +82,7 @@ import { robotLabel } from '../Utils/robotPackages.ts';
 import { ChangeBackendModal } from '../Components/ControlPage/ChangeBackendModal.tsx';
 import { ManageModulesModal } from '../Components/ControlPage/ManageModulesModal.tsx';
 import { addonModules, backendModules, robotModules } from '../Utils/manageModules.ts';
-import { backendLabel } from '../Utils/backendSwitchMenu.ts';
+import { backendLabel, HARDWARE_BACKEND } from '../Utils/backendSwitchMenu.ts';
 import { JointPanelSkeleton } from '../Components/ControlPage/JointPanelSkeleton.tsx';
 import { RobotWaitNotice } from '../Components/ControlPage/RobotWaitNotice.tsx';
 import { useMeasuredHeight } from '../hooks/useMeasuredHeight';
@@ -198,7 +198,15 @@ export const RobotControlPanel: React.FC = () => {
         refetchActiveHardware,
         serverRobotPackage,
         activeHardwareDoc,
+        described,
+        simulated,
     } = useActiveHardwareRos();
+    // Two lucyds can give their lucy_api the same port.
+    const served = lucyd?.served;
+    const isAnotherLucy = !!served && (
+        (serverRobotPackage !== '' && serverRobotPackage !== served.robot)
+        || (described && simulated === (served.backend === HARDWARE_BACKEND))
+    );
 
     const [joints, setJoints] = useState<JointControlState[]>([]);
     const [jointMoveStore] = useState(createJointMoveStore);
@@ -209,14 +217,19 @@ export const RobotControlPanel: React.FC = () => {
     const [activeControllerId, setActiveControllerId] = useState(
         () => ControlModeHandler.getInstance().currentControllerId
     );
-    const isSending = activeControllerId === ControlModeHandler.getInstance().clientId;
+    const hasControl = activeControllerId === ControlModeHandler.getInstance().clientId;
+    const isSending = hasControl && !isAnotherLucy;
+    useEffect(() => {
+        if (hasControl && isAnotherLucy) ControlModeHandler.getInstance().releaseControl();
+    }, [hasControl, isAnotherLucy]);
     const [blockedReason, setBlockedReason] = useState(
         () => ControlModeHandler.getInstance().blockedReason
     );
     const calibrationIdentity = useCalibrationIdentity();
-    const stackNotReady = stackStatus && (stackStatus.status !== 'running' || !stackStatus.ready)
+    const lucyNotReady = stackStatus && (stackStatus.status !== 'running' || !stackStatus.ready)
         ? `Lucy is not ready (${stackStatus.label || stackStatus.status})`
         : '';
+    const stackNotReady = isAnotherLucy ? 'not your robot, start it again' : lucyNotReady;
     const unavailableReason = (moduleUpdate.isUpdating ? 'the modules are updating' : stackNotReady) || controlUnavailableReason(blockedReason, calibrationIdentity);
     const isSwitching = switchingTo !== null || switchingBackend !== null;
     const wait = useRobotWait({
