@@ -179,7 +179,7 @@ pixi run shell              # then: ros2 launch my_robot_urdf joint_preview.laun
 - [ ] `joint_preview` and `pixi run core` work with the new robot
 - [ ] Control Center entry and `conflicts` updated
 - [ ] Xacro smoke test passes (`pixi run test`)
-- [ ] Reference files of the robot written with `LUCY_UPDATE_REFERENCES=1` by both `test_reference_files.py` (`config_generator` and `gazebo`), then read and committed
+- [ ] Reference files of the robot written with `LUCY_UPDATE_REFERENCES=1` by the tests of the `emulator`, `gazebo` and `hardware` backends, then read and committed
 - [ ] No dependency on `lucy_ros2_control_hardware`
 
 ## 6. Troubleshooting
