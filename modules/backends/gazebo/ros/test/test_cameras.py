@@ -19,7 +19,7 @@ def test_only_simulated_cameras_with_both_topics_get_a_compressor():
         "not a camera",
     ]
     for index, camera in enumerate(cameras[:-1]):
-        camera.update(name=f"camera{index}", message_type="sensor_msgs/msg/Image")
+        camera.update(name=f"camera{index}")
     simulated = gazebo_bridge_cameras({"cameras": cameras})
     assert [(c["topic"], c["compressed_topic"]) for c in simulated] == [
         ("/head/image", "/head/jpeg"),

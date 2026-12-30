@@ -81,7 +81,6 @@ def _gazebo_camera_entry(camera: dict[str, Any]) -> dict[str, Any] | None:
         "topic": topic,
         "compressed_topic": compressed_topic,
         "gz_topic": gz_topic,
-        "message_type": camera["message_type"],
         "external": external,
         "link": link,
     }
