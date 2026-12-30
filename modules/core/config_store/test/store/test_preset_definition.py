@@ -54,7 +54,7 @@ def test_definition_hash_falls_back_to_the_active_preset(tmp_path):
 def test_recording_a_flash_without_an_active_preset_writes_nothing(tmp_path):
     store = ConfigStore(tmp_path / "hardware")
     store.ensure_layout()
-    store.record_flashed_preset("default")
+    store.record_flashed_preset_unlocked("default")
     assert not store.active_yaml.exists()
     assert store.get_flashed_name() == ""
 
@@ -62,7 +62,7 @@ def test_recording_a_flash_without_an_active_preset_writes_nothing(tmp_path):
 def test_recording_a_flash_keeps_the_preset_body(tmp_path):
     store = store_with_default(tmp_path, "h")
     store.activate("default")
-    store.record_flashed_preset("default")
+    store.record_flashed_preset_unlocked("default")
     text = store.active_yaml.read_text(encoding="utf-8")
     assert "robot_name: d" in text
     assert read_root_block(text, META_KEY)["flashed_name"] == "default"

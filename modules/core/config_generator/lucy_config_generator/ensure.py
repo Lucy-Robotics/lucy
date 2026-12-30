@@ -105,6 +105,12 @@ def ensure_generated(
     source_text = generation_source(
         config_dir, package_root, robot_package or package_root.name
     )
+    return ensure_generated_from(source_text, config_dir, package_root)
+
+
+def ensure_generated_from(
+    source_text: str, config_dir: Path, package_root: Path
+) -> GeneratedFiles:
     data = yaml.safe_load(source_text)
     if not isinstance(data, dict):
         raise ValueError("YAML root must be a mapping")

@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
+from lucy_config_generator.effective_config import EffectiveConfig
 from lucy_config_pipeline.core.pipeline.execute import run_pipeline
 from lucy_config_pipeline.core.pipeline.models import PipelinePaths
 from lucy_config_pipeline.core.pipeline.request import PipelineRequest
@@ -74,8 +75,8 @@ def test_empty_serials_skip_build_flash_and_reload(
 
     with (
         patch(
-            "lucy_config_pipeline.core.pipeline.execute.resolve_mapping_input",
-            return_value=("default", config_yaml),
+            "lucy_config_pipeline.core.pipeline.execute.resolve_config",
+            return_value=EffectiveConfig("default", config_yaml),
         ),
         patch(
             "lucy_config_pipeline.core.pipeline.execute.validate_schema",
@@ -83,7 +84,7 @@ def test_empty_serials_skip_build_flash_and_reload(
         ),
         patch("lucy_config_pipeline.core.pipeline.execute.urdf_crosscheck") as cross,
         patch("lucy_config_pipeline.core.pipeline.generate_phase.generate") as gen,
-        patch("lucy_config_pipeline.core.pipeline.render_phase.ensure_generated"),
+        patch("lucy_config_pipeline.core.pipeline.render_phase.ensure_generated_from"),
         patch("lucy_config_pipeline.core.pipeline.execute.run_build_phase") as build,
         patch("lucy_config_pipeline.core.pipeline.execute.run_flash_phase") as flash,
     ):

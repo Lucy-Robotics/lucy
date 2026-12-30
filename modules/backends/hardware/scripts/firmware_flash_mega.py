@@ -105,6 +105,17 @@ def flash_lock(serial_id: str):
         lock.unlink(missing_ok=True)
 
 
+@contextmanager
+def firmware_sources():
+    from lucy_config_generator.file_lock import LockBusy, firmware_lock
+
+    try:
+        with firmware_lock(MEGA_CRATE.parents[1]):
+            yield
+    except LockBusy as busy:
+        raise SystemExit(str(busy))
+
+
 def run(cmd: list[str], cwd: Path | None = None) -> None:
     log.info("$ " + " ".join(cmd))
     if subprocess.run(cmd, cwd=cwd, check=False).returncode != 0:
@@ -138,21 +149,22 @@ def main() -> int:
         validate_hardware_yaml(data)
     except ValueError as e:
         raise SystemExit(f"invalid hardware YAML: {e}")
-    MEGA_ARTIFACTS.mkdir(parents=True, exist_ok=True)
-    config = MEGA_ARTIFACTS / f"config_{args.board}.rs"
-    config.write_text(render_firmware_mega(data, args.board), encoding="utf-8")
-    os.environ["LUCY_MEGA_BOARD_CONFIG"] = str(config)
+    with firmware_sources():
+        MEGA_ARTIFACTS.mkdir(parents=True, exist_ok=True)
+        config = MEGA_ARTIFACTS / f"config_{args.board}.rs"
+        config.write_text(render_firmware_mega(data, args.board), encoding="utf-8")
+        os.environ["LUCY_MEGA_BOARD_CONFIG"] = str(config)
 
-    # The crate's rust-toolchain.toml and .cargo/config.toml resolve from cwd, not --manifest-path.
-    configure_cargo_homes(require_pixi_env())
-    run(["cargo", "build", "--release"], cwd=MEGA_CRATE)
-    if port is None:
-        return 0
+        # The crate's rust-toolchain.toml and .cargo/config.toml resolve from cwd, not --manifest-path.
+        configure_cargo_homes(require_pixi_env())
+        run(["cargo", "build", "--release"], cwd=MEGA_CRATE)
+        if port is None:
+            return 0
 
-    # Same programmer settings ravedude uses for mega2560 (stk500v2 bootloader at 115200).
-    with flash_lock(str(board.get("serial_id") or "").strip()):
-        run(["avrdude", "-p", "atmega2560", "-c", "wiring", "-P", port, "-b", "115200", "-D",
-             "-U", f"flash:w:{MEGA_ELF}:e"])
+        # Same programmer settings ravedude uses for mega2560 (stk500v2 bootloader at 115200).
+        with flash_lock(str(board.get("serial_id") or "").strip()):
+            run(["avrdude", "-p", "atmega2560", "-c", "wiring", "-P", port, "-b", "115200", "-D",
+                 "-U", f"flash:w:{MEGA_ELF}:e"])
     log.info(f"Flashed {args.board} on {port}")
     return 0
 

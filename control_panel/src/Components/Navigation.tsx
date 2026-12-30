@@ -9,6 +9,7 @@ import { Button, Space, Grid, Tooltip } from 'antd';
 import { ControlOutlined, EditOutlined } from '@ant-design/icons';
 import { ROUTES } from '../Constants/routes.ts';
 import { MODULE_PAGES } from '../features/panelModules.ts';
+import { useActiveHardwareRos } from '../contexts/ActiveHardwareRosContext.tsx';
 
 const { useBreakpoint } = Grid;
 
@@ -57,13 +58,14 @@ const NavItem: React.FC<NavItemProps> = ({ to, label, icon, compact }) => {
 
 export const Navigation: React.FC = () => {
     const screens = useBreakpoint();
+    const { emulated } = useActiveHardwareRos();
 
     const compact = !screens.xl;
 
     return (
         <nav style={{ display: 'flex', justifyContent: screens.md ? 'center' : 'flex-start', gridColumn: 2 }}>
             <Space size={8}>
-                {navigationItems.map(item => (
+                {navigationItems.filter(({ to }) => !emulated || to !== ROUTES.robotConfiguration).map(item => (
                     <NavItem key={item.to} {...item} compact={compact} />
                 ))}
             </Space>

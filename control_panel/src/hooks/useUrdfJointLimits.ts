@@ -5,7 +5,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { RobotDescriptionHandler } from '../Services/ros/handlers/RobotDescription.handler';
-import { isSimulated } from '../Utils/jointSpace';
+import { isMockHardware, isSimulated } from '../Utils/jointSpace';
 
 export interface UrdfJointLimitRad {
   lowerRad: number;
@@ -44,15 +44,29 @@ export function parseUrdfJointLimits(urdfXml: string): Map<string, UrdfJointLimi
   return out;
 }
 
+/** The servo offset (radians) each joint runs with, from the ros2_control block. */
+function parseRunningOffsets(urdfXml: string): Map<string, number> {
+  const out = new Map<string, number>();
+  if (!urdfXml.trim()) return out;
+  const doc = new DOMParser().parseFromString(urdfXml, 'text/xml');
+  doc.querySelectorAll('ros2_control joint').forEach((joint) => {
+    const offset = parseFloat(joint.querySelector('param[name="offset"]')?.textContent ?? '');
+    if (Number.isFinite(offset)) out.set(joint.getAttribute('name') ?? '', offset);
+  });
+  return out;
+}
+
 export interface RobotDescription {
   jointLimits: Map<string, UrdfJointLimitRad>;
+  runningOffsets: Map<string, number>;
   /** False until /robot_description arrives. */
   simulated: boolean;
+  emulated: boolean;
 }
 
 /**
- * Follow the robot description and expose URDF joint limits in radians
- * and whether the robot is simulated.
+ * Follow the robot description and expose URDF joint limits in radians,
+ * the offsets the controllers run with and whether the robot is simulated.
  */
 export function useRobotDescription(isConnected: boolean): RobotDescription {
   const [urdf, setUrdf] = useState('');
@@ -67,6 +81,8 @@ export function useRobotDescription(isConnected: boolean): RobotDescription {
 
   return useMemo(() => ({
     jointLimits: parseUrdfJointLimits(urdf),
+    runningOffsets: parseRunningOffsets(urdf),
     simulated: isSimulated(urdf),
+    emulated: isMockHardware(urdf),
   }), [urdf]);
 }
