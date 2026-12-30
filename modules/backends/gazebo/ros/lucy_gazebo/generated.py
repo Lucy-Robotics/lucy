@@ -19,9 +19,11 @@ from lucy_config_generator.rendering import jinja_env
 from lucy_config_generator.robot_paths import robot_description_paths
 from lucy_config_generator.v1_hardware import control_system
 from lucy_config_generator.v1_hardware import JointLayout
+import yaml
 
 GAZEBO_XACRO = "gazebo.xacro"
 BRIDGE_YAML = "gazebo_bridge.yaml"
+CAMERAS_YAML = "cameras.yaml"
 
 _PACKAGE_DIR = Path(__file__).resolve().parent
 _GAZEBO_JOINTS = JointLayout(
@@ -145,6 +147,15 @@ def render_gazebo_bridge(
     )
 
 
+def render_cameras(data: dict[str, Any]) -> str:
+    return yaml.safe_dump(
+        [
+            [camera["topic"], camera["compressed_topic"]]
+            for camera in gazebo_bridge_cameras(data)
+        ]
+    )
+
+
 def ensure_gazebo_files(
     source_text: str, config_dir: Path, package_root: Path
 ) -> PublishedFiles:
@@ -158,6 +169,7 @@ def ensure_gazebo_files(
                 inputs.data, inputs.board_ids, inputs.urdf_limits, env
             ),
             BRIDGE_YAML: render_gazebo_bridge(inputs.data, env),
+            CAMERAS_YAML: render_cameras(inputs.data),
             CONTROLLERS_YAML: render_controllers_yaml(
                 inputs.data, inputs.board_ids, inputs.extra_joints, env
             ),
@@ -170,6 +182,6 @@ def ensure_gazebo_files(
         source_text=source_text,
         package_root=package_root,
         provider_dir=_PACKAGE_DIR,
-        outputs=(GAZEBO_XACRO, BRIDGE_YAML, CONTROLLERS_YAML),
+        outputs=(GAZEBO_XACRO, BRIDGE_YAML, CAMERAS_YAML, CONTROLLERS_YAML),
         render=render,
     )
