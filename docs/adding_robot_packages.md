@@ -121,7 +121,7 @@ or use Control Panel **VALIDATE → ACTIVATE → RELOAD** with the new robot sel
 
 ### 3.4 Launch files
 
-Copy them from `so_arm101_urdf` and replace the package name, the entry xacro and the RViz config. `control.launch.py` forwards `urdf_path`, `base_path`, `controllers_yaml`, `use_mock_hardware` and `ros2_control_file` to `lucy_control_supervisor`.
+Copy them from `so_arm101_urdf` and replace the package name, the entry xacro and the RViz config. `control.launch.py` forwards `urdf_path`, `base_path` and `use_mock_hardware` to `lucy_control_supervisor`.
 
 ### 3.5 Gazebo
 

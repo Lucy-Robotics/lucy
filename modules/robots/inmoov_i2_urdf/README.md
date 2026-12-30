@@ -82,7 +82,7 @@ Common arguments:
 
 | Launch | Arg | Default | Notes |
 |--------|-----|---------|-------|
-| `control.launch.py` | `urdf_path`, `base_path`, `controllers_yaml`, `use_mock_hardware` | from `config/control.launch.yaml` | `use_mock_hardware:=true` selects `EmulatorSystem` (emulator backend): the position follows the command, clamped to the URDF limits. |
+| `control.launch.py` | `urdf_path`, `base_path`, `use_mock_hardware` | from `config/control.launch.yaml` | `use_mock_hardware:=true` selects `EmulatorSystem` (emulator backend): the position follows the command, clamped to the URDF limits. |
 | `rviz_standalone.launch.py` | `rviz_config`, `use_sim_time` | `config/inmoov_rviz.rviz`, `false` | Use when `/robot_description` + `/joint_states` already exist. |
 | `joint_preview.launch.py` | `jsp_gui` | `true` | `false` hides sliders so an external publisher can drive `/joint_states`. |
 

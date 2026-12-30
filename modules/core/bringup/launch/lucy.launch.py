@@ -32,7 +32,7 @@ Arguments:
 - ``domain_id`` (default ``$ROS_DOMAIN_ID``, else ``0``): ROS_DOMAIN_ID (0-101) of every
   process this launch starts. Run tools beside it (rqt, ``ros2 topic``, lucy-cli) with
   the same ``ROS_DOMAIN_ID`` to see the graph. One domain per robot on a shared network.
-- ``robot_package``, ``config_dir``, ``urdf_path``, ``base_path``, ``controllers_yaml``:
+- ``robot_package``, ``config_dir``, ``urdf_path``, ``base_path``:
   robot selection and path overrides (empty = robot package defaults).
 
 Examples::
@@ -65,9 +65,7 @@ from launch.substitutions import LaunchConfiguration
 from launch.substitutions import PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
-from lucy_config_generator.control_files import CONTROLLERS_YAML
 from lucy_config_generator.data_dir import resolve_config_dir
-from lucy_config_generator.definition import generation_source
 from lucy_config_generator.robot_paths import robot_description_paths
 from lucy_config_generator.sim_meshes import ensure_sim_meshes
 
@@ -143,14 +141,13 @@ def _robot_root(robot_package: str) -> Path:
 
 def _resolve_robot_paths(context):
     """
-    Fill urdf_path / base_path / controllers_yaml from the selected robot_package.
+    Fill urdf_path / base_path from the selected robot_package.
 
     Prefers ``config/control.launch.yaml`` in the robot package (relative paths
     resolved against the package root). Falls back to the historical
     ``description/urdf/inmoov.urdf.xacro`` layout when that file is absent.
 
-    Explicit ``urdf_path`` / ``base_path`` / ``controllers_yaml`` overrides
-    (non-empty) are left untouched.
+    Explicit ``urdf_path`` / ``base_path`` overrides (non-empty) are left untouched.
     """
     robot_package = LaunchConfiguration("robot_package").perform(context).strip()
     if not robot_package:
@@ -165,16 +162,10 @@ def _resolve_robot_paths(context):
     config_dir = resolve_config_dir(
         robot_package, LaunchConfiguration("config_dir").perform(context)
     )
-    source_text = generation_source(config_dir, robot_root, robot_package)
-    from lucy_emulator.generated import ensure_emulator_files
-
-    generated = ensure_emulator_files(source_text, config_dir, robot_root)
-
     defaults = {
         "urdf_path": str(urdf_path),
         # Goes into a file:// URI in the xacro, so it must be posix.
         "base_path": base_path.as_posix(),
-        "controllers_yaml": str(generated.folder / CONTROLLERS_YAML),
     }
     actions = [SetLaunchConfiguration("config_dir", str(config_dir))]
     for key, default_value in defaults.items():
@@ -367,14 +358,6 @@ def generate_launch_description():
         default_value="",
         description="xacro base_path. Empty -> <robot_package>/description",
     )
-    controllers_yaml_arg = DeclareLaunchArgument(
-        "controllers_yaml",
-        default_value="",
-        description=(
-            "controllers.yaml path. Empty -> the one generated from config_dir "
-            "in ~/.cache/lucy"
-        ),
-    )
 
     apply_settings = OpaqueFunction(function=_apply_launch_settings)
     resolve_robot_paths = OpaqueFunction(function=_resolve_robot_paths)
@@ -398,8 +381,6 @@ def generate_launch_description():
         ],
         condition=IfCondition(LaunchConfiguration("web_ros_api")),
     )
-
-    controllers_yaml = LaunchConfiguration("controllers_yaml")
 
     # Set by _apply_launch_settings from backend:=.
     use_mock_hardware = LaunchConfiguration("use_mock_hardware")
@@ -451,7 +432,6 @@ def generate_launch_description():
                 launch_arguments=[
                     ("urdf_path", LaunchConfiguration("urdf_path")),
                     ("base_path", LaunchConfiguration("base_path")),
-                    ("controllers_yaml", controllers_yaml),
                     ("use_mock_hardware", use_mock_hardware),
                 ],
             ),
@@ -469,7 +449,6 @@ def generate_launch_description():
             web_ros_api_arg,
             urdf_path_arg,
             base_path_arg,
-            controllers_yaml_arg,
             # First: validates, then sets ROS_DOMAIN_ID / LUCY_BRIDGE before any process.
             apply_settings,
             resolve_robot_paths,

@@ -67,20 +67,12 @@ def control_launch_description(
     urdf, base = _description_paths(package_root)
     config_dir = resolve_config_dir(package)
     arguments = {
-        "controllers_yaml": (
-            "",
-            "Unused: the supervisor generates it in ~/.cache/lucy before each start",
-        ),
         "urdf_path": (urdf, "Top-level robot xacro path"),
         "base_path": (base, "Base path for xacro mesh_dir"),
         "use_mock_hardware": (
             "false",
             "Forwarded to xacro: EmulatorSystem from the emulator backend "
             "(position follows the command, clamped to the URDF limits)",
-        ),
-        "ros2_control_file": (
-            "",
-            "Unused: the supervisor generates it in ~/.cache/lucy before each start",
         ),
     }
     share = get_package_share_directory("lucy_control_supervisor")
