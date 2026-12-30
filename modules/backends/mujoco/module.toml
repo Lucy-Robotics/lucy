@@ -25,7 +25,9 @@ module_type = "robot"
 type = "target"
 description = "Robot stack of a MuJoCo instance: URDF, ros2_control, controllers, torque gate, simulation"
 requires = ["mujoco.urdf@%i", "core.rsp@%i", "mujoco.control@%i", "mujoco.controllers@%i",
-            "mujoco.torque@%i", "mujoco.sim@%i"]
+            "mujoco.sim@%i"]
+# Only a want: the gate leaves at once when the robot has no motor.
+wants = ["mujoco.torque@%i"]
 slots = ["backend"]
 
 [[units."stack@".args]]

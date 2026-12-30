@@ -50,4 +50,5 @@ def servo_groups(urdf_xml: str) -> list[ServoGroup]:
             default=_values(block, "default"),
         )
         for block in ET.fromstring(urdf_xml).iterfind("ros2_control")
+        if block.find("hardware/param[@name='node_name']") is not None
     ]

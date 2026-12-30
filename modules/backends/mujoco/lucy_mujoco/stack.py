@@ -39,8 +39,8 @@ def mark_as_simulated(urdf: Path, robot_root: Path) -> None:
 
 def main() -> None:
     robot_root, run_dir = (Path(argument).resolve() for argument in sys.argv[1:])
-    backend_stack.main(
-        [str(robot_root), str(run_dir), "--backend", "hardware", "--plain-meshes"]
+    backend_stack.write_backend_stack(
+        robot_root, "hardware", run_dir, plain_meshes=True
     )
     mark_as_simulated(run_dir / backend_stack.ROBOT_URDF, robot_root)
 

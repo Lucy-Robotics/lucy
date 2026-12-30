@@ -23,9 +23,12 @@ as in Gazebo.
 The driver of the servo describes that model: without it, the simulation warns and uses the URDF
 limits too.
 
+A robot needs nothing written for MuJoCo. At each start, the log of `mujoco.sim@` names what it lacks:
+meshes, collision shapes, masses or motors.
+
 Limits:
 
 - Simulated time follows the wall clock, as the controllers do; there is no `/clock`.
 - The speed and acceleration commands of the controllers are ignored, only the position is used.
 - The servos report a torque, a current and a load, but no temperature: nothing simulates it.
-- MuJoCo reads STL and OBJ meshes: a robot with `.dae` ones (`inmoov_urdf`) does not load.
+- Meshes are STL, OBJ or `.dae` files, the last ones exported as triangles.

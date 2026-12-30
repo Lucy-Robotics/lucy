@@ -41,7 +41,7 @@ class Simulation:
                 for group in self.groups
                 for actuator_model, gain in zip(group.actuator_models, group.gain)
             ]
-        ).T
+        ).reshape(-1, 3).T
         self._released_damping = np.where(
             np.isnan(released_damping), self._damping, released_damping
         )

@@ -6,11 +6,15 @@
 import { createElement } from 'react';
 import type { MenuProps } from 'antd';
 import { AppstoreAddOutlined } from '@ant-design/icons';
+import { robotLabel } from './robotPackages.ts';
 
 export const HARDWARE_BACKEND = 'hardware';
 const MANAGE_BACKENDS_KEY = 'manage-backends';
 
-export const backendLabel = (backend: string): string => backend === 'mujoco' ? 'MuJoCo' : backend.charAt(0).toUpperCase() + backend.slice(1);
+export const backendLabel = (backend: string): string => {
+    const name = robotLabel(backend);
+    return name.charAt(0).toUpperCase() + name.slice(1);
+};
 
 export const notRunningOn = (robotName: string, backend: string): string => `${robotName} does not run on ${backendLabel(backend)}`;
 

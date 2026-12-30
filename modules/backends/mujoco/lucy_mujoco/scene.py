@@ -7,11 +7,15 @@ from __future__ import annotations
 from collections.abc import Sequence
 import logging
 import math
+from pathlib import Path
 import xml.etree.ElementTree as ET
 
 from lucy_config_generator.actuators import actuator_spec
+from lucy_mujoco.collada import read_collada
+from lucy_mujoco.robot_gaps import fill_gaps
 from lucy_mujoco.servo_group import ServoGroup
 import mujoco
+import numpy as np
 
 log = logging.getLogger(__name__)
 
@@ -19,6 +23,11 @@ log = logging.getLogger(__name__)
 FULL_TORQUE_ERROR_RAD = 0.02
 # Keeps the lightest links steady: an eyelid has 1e-7.
 ARMATURE_KG_M2 = 0.01
+GUESSED_DENSITY_KG_M3 = 1000
+LEAST_MASS_KG = 1e-4
+LEAST_INERTIA_KG_M2 = 1e-9
+FLATNESS = 1e-4
+FLAT_PART_THICKNESS_M = 0.001
 # MuJoCo's softer default lets a joint held by friction slide slowly under its load:
 # https://mujoco.readthedocs.io/en/stable/modeling.html#friction
 FRICTION_IMPEDANCE = 0.9999
@@ -39,8 +48,22 @@ DYNAMICS_GAIN_POWERS = {
 
 
 def build_model(urdf_xml: str, groups: Sequence[ServoGroup]) -> mujoco.MjModel:
-    # MuJoCo opens mesh paths, not URIs.
-    spec = mujoco.MjSpec.from_string(urdf_xml.replace("file://", ""))
+    driven_joints = {name for group in groups for name in group.joints}
+    loadable_urdf, gaps = fill_gaps(urdf_xml, driven_joints)
+    for gap in gaps:
+        log.warning("%s", gap)
+    spec = mujoco.MjSpec.from_string(loadable_urdf)
+    for mesh in spec.meshes:
+        # The exact volume of an open part can be null, which MuJoCo refuses.
+        mesh.inertia = mujoco.mjtMeshInertia.mjMESH_INERTIA_CONVEX
+        if mesh.file.lower().endswith(".dae"):
+            points, faces = read_collada(Path(mesh.file))
+            mesh.uservert = _with_thickness(points).ravel()
+            mesh.userface = faces.ravel()
+            mesh.file = ""
+    # A moving link without a mass nor a shape, such as a steering pivot.
+    spec.compiler.boundmass = LEAST_MASS_KG
+    spec.compiler.boundinertia = LEAST_INERTIA_KG_M2
     # Keeps the base a body of its own, which _ignore_contacts_across_joints needs.
     spec.compiler.fusestatic = False
     # Stays stable with stiff servos on links this light.
@@ -61,8 +84,11 @@ def build_model(urdf_xml: str, groups: Sequence[ServoGroup]) -> mujoco.MjModel:
 def _draw_visuals_instead_of_collisions(spec: mujoco.MjSpec) -> None:
     for body in spec.bodies:
         visuals = [geom for geom in body.geoms if not geom.contype]
+        if not body.explicitinertial and len(visuals) == len(body.geoms):
+            for geom in visuals:
+                geom.density = GUESSED_DENSITY_KG_M3
         for geom in visuals:
-            if geom.type == mujoco.mjtGeom.mjGEOM_MESH:
+            if geom.type == mujoco.mjtGeom.mjGEOM_MESH and body.explicitinertial:
                 # MuJoCo refuses a mesh without volume, as a flat cover, unless it is a shell.
                 mesh = spec.mesh(geom.meshname)
                 mesh.inertia = mujoco.mjtMeshInertia.mjMESH_INERTIA_SHELL
@@ -70,6 +96,14 @@ def _draw_visuals_instead_of_collisions(spec: mujoco.MjSpec) -> None:
             for geom in body.geoms:
                 if geom.contype:
                     geom.group = COLLISION_GROUP
+
+
+def _with_thickness(points: np.ndarray) -> np.ndarray:
+    """Give a flat part, such as a screen, the second side its convex hull needs."""
+    _, spans, axes = np.linalg.svd(points - points.mean(axis=0), full_matrices=False)
+    if spans[2] > spans[0] * FLATNESS:
+        return points
+    return np.concatenate([points, points + axes[2] * FLAT_PART_THICKNESS_M])
 
 
 def _ignore_contacts_across_joints(spec: mujoco.MjSpec) -> None:

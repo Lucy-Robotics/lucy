@@ -31,8 +31,13 @@ def _has_screen() -> bool:
     # Imported here: only a window needs it.
     import glfw
 
-    # A set DISPLAY can outlive its session, and MuJoCo exits when no window can open.
-    return bool(glfw.init())
+    # A set DISPLAY can outlive its session or lack OpenGL, and MuJoCo exits without a window.
+    if not glfw.init():
+        return False
+    glfw.window_hint(glfw.VISIBLE, glfw.FALSE)
+    window = glfw.create_window(1, 1, "", None, None)
+    glfw.terminate()  # Also drops the hint, which would hide the window of MuJoCo.
+    return bool(window)
 
 
 def _simulate_under_mjpython(urdf: str) -> None:

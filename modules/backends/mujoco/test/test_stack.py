@@ -16,14 +16,16 @@ import pytest
 
 MODULE = Path(__file__).resolve().parents[1]
 ROBOTS = MODULE.parents[1] / "robots"
+EXAMPLE = MODULE.parents[2] / "installer/examples/robot"
 
 
 @pytest.fixture(scope="module")
 def write_urdf(tmp_path_factory):
     """Run the unit of module.toml that writes the URDF, as lucyd does."""
+    cache = tmp_path_factory.mktemp("cache")
 
     def write(robot: str) -> str:
-        run_dir = tmp_path_factory.mktemp(robot)
+        run_dir = tmp_path_factory.mktemp(Path(robot).name)
         units = tomllib.loads((MODULE / "module.toml").read_text(encoding="utf-8"))
         command = shlex.join(units["units"]["urdf@"]["exec"])
         command = command.replace("%w/modules/robots/%1", str(ROBOTS / robot))
@@ -31,13 +33,36 @@ def write_urdf(tmp_path_factory):
         # Not the calibration of whoever runs the tests.
         env = {
             **os.environ,
-            "LUCY_CACHE_DIR": str(run_dir / "cache"),
+            "LUCY_CACHE_DIR": str(cache),
             "LUCY_DATA_DIR": str(run_dir / "data"),
         }
         subprocess.run([sys.executable, *arguments], check=True, env=env)
         return (run_dir / "robot.urdf").read_text(encoding="utf-8")
 
     return write
+
+
+@pytest.mark.parametrize(
+    "robot",
+    [*sorted(file.parent for file in ROBOTS.glob("*/package.xml")), EXAMPLE],
+    ids=lambda robot: robot.name,
+)
+def test_every_robot_is_shown_and_stands_still(robot, write_urdf):
+    simulation = Simulation(write_urdf(str(robot)))
+    for group in simulation.groups:
+        simulation.command(group, group.default, np.ones(len(group.joints), dtype=bool))
+    simulation.advance_to(0.5)
+    assert simulation.model.ngeom > 1  # More than the floor.
+    assert not simulation.data.warning.number.any()
+    for group in simulation.groups:
+        angles = simulation.servo_angles(group)
+        assert angles == pytest.approx(group.default, abs=np.radians(1))
+
+
+def test_the_stack_outlives_the_torque_gate_which_leaves_a_robot_without_motors():
+    units = tomllib.loads((MODULE / "module.toml").read_text(encoding="utf-8"))["units"]
+    assert "mujoco.torque@%i" in units["stack@"]["wants"]
+    assert "mujoco.torque@%i" not in units["stack@"]["requires"]
 
 
 def test_the_urdf_tells_the_panel_that_the_robot_is_simulated(write_urdf):
