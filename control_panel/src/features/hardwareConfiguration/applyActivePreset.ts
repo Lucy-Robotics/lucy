@@ -4,7 +4,18 @@
  */
 
 import { startConfigurePipeline } from '../../Services/ros/handlers/ConfigurePipeline.handler.ts';
+import { HardwareConfigHandler } from '../../Services/ros/handlers/HardwareConfig.handler.ts';
 import { formatPipelineFailure } from './pipelineFailure.ts';
+
+export async function activateAndApplyPreset(
+    robotPackage: string,
+    configName: string,
+    onProgress?: (detail: string) => void,
+): Promise<void> {
+    const done = await HardwareConfigHandler.activateConfig(configName, robotPackage);
+    if (!done.success) throw new Error(done.message || 'Could not activate the preset.');
+    await applyActivePreset(robotPackage, configName, onProgress);
+}
 
 /** Regenerates, flashes and reloads every board from the active preset. */
 export async function applyActivePreset(

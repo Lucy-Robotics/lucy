@@ -10,7 +10,7 @@ import { ROUTES } from '../../../Constants/routes.ts';
 import { useRosConnection } from '../../../hooks/useRosConnection.hook.ts';
 import { CalibrationHandler } from '../../../Services/ros/handlers/Calibration.handler.ts';
 import { HardwareConfigHandler } from '../../../Services/ros/handlers/HardwareConfig.handler.ts';
-import { applyActivePreset } from '../applyActivePreset.ts';
+import { activateAndApplyPreset } from '../applyActivePreset.ts';
 import { bootRoute, type HardwareIdentity } from './calibrationModel.ts';
 
 /** The firmware starts with the stack, so a first "not ready" answer proves nothing. */
@@ -19,9 +19,7 @@ const RETRY_MS = 3000;
 
 async function activateBoundPreset(identity: HardwareIdentity): Promise<void> {
     const { robot_package: robotPackage } = await HardwareConfigHandler.getConfig('');
-    const done = await HardwareConfigHandler.activateConfig(identity.matched_config, robotPackage);
-    if (!done.success) throw new Error(done.message);
-    await applyActivePreset(robotPackage, identity.matched_config);
+    await activateAndApplyPreset(robotPackage, identity.matched_config);
 }
 
 const CALIBRATE_NOTICE = 'lucy-calibrate-notice';

@@ -131,6 +131,8 @@ class ConfigServicesNode(Node):
                 res.message = "validation failed"
                 return res
 
+            if req.activate:
+                self._store.require_not_applying()
             self._store.write_named_yaml(req.config_name, req.config_yaml)
             if req.activate:
                 self._store.activate(req.config_name)

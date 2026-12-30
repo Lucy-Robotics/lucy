@@ -54,6 +54,7 @@ class Robot:
             workspace_src=root / "src",
         )
         self.store = ConfigStore(self.paths.config_dir)
+        self.other_process = ConfigStore(self.paths.config_dir)
         self.seed()
         for name, limit in LIMIT.items():
             self.save(name, limit)
@@ -293,13 +294,62 @@ def test_active_edited_after_the_resolution_does_not_reach_the_outputs(
     assert carried(robot.cache / XACRO) == carried(robot.cache / "source.yaml") == "a"
 
 
+def activate_during(robot, monkeypatch, step: str) -> list[str]:
+    """Activate b from the service's store in this step, and collect the refusals."""
+    original, refusals = getattr(execute, step), []
+
+    def step_then_activate(*args, **kwargs):
+        result = original(*args, **kwargs)
+        try:
+            robot.store.activate("b")
+        except RuntimeError as refusal:
+            refusals.append(str(refusal))
+        return result
+
+    monkeypatch.setattr(execute, step, step_then_activate)
+    return refusals
+
+
+@pytest.mark.parametrize(
+    "step, flags",
+    [("run_flash_phase", {}), ("render_outputs", {"simulation_only": True})],
+)
+def test_no_preset_is_activated_while_another_one_is_applied(
+    robot, monkeypatch, step, flags
+):
+    refusals = activate_during(robot, monkeypatch, step)
+    result = robot.run("a", **flags)
+    assert (result.success, robot.store.get_active_name()) == (True, "a"), result.errors
+    assert robot.events[-1] == "reload"
+    assert ["being applied" in refusal for refusal in refusals] == [True]
+    robot.store.activate("b")
+    assert robot.store.get_active_name() == "b"
+
+
+def test_a_failed_run_lets_the_next_preset_be_activated(robot, monkeypatch):
+    def fail(**_options):
+        raise RuntimeError("no board")
+
+    monkeypatch.setattr(execute, "run_flash_phase", fail)
+    assert not robot.run("a").success
+    robot.store.activate("b")
+    assert robot.store.get_active_name() == "b"
+
+
+@pytest.mark.parametrize("flags", OFFLINE)
+def test_a_preset_can_be_activated_during_an_offline_run(robot, monkeypatch, flags):
+    refusals = activate_during(robot, monkeypatch, "render_outputs")
+    assert robot.run("a", **flags).success
+    assert (refusals, robot.store.get_active_name()) == ([], "b")
+
+
 @pytest.mark.parametrize("mapping_file", ["", "a"])
 def test_another_preset_activated_during_the_flash_is_not_loaded(
     robot, monkeypatch, mapping_file
 ):
     def flash_then_activate(**options):
         robot.flash(**options)
-        robot.store.activate("b")
+        robot.other_process.activate("b")
 
     monkeypatch.setattr(execute, "run_flash_phase", flash_then_activate)
     result = robot.run(mapping_file)
@@ -315,7 +365,7 @@ def test_a_refused_reload_is_reported_in_the_reload_phase(robot, monkeypatch, fl
 
     def render_then_activate(*args, **kwargs):
         render(*args, **kwargs)
-        robot.store.activate("b")
+        robot.other_process.activate("b")
 
     monkeypatch.setattr(execute, "render_outputs", render_then_activate)
     result = robot.run("a", **flags)
@@ -329,7 +379,7 @@ def test_the_applied_preset_activated_again_during_the_flash_is_loaded(
 ):
     def flash_then_activate(**options):
         robot.flash(**options)
-        robot.store.activate("a")
+        robot.other_process.activate("a")
 
     monkeypatch.setattr(execute, "run_flash_phase", flash_then_activate)
     assert robot.run("a").success

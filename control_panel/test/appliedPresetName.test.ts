@@ -4,6 +4,7 @@
  */
 
 import { act, render, renderHook, waitFor } from './react-harness.ts';
+import { notification } from 'antd';
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import React from 'react';
@@ -27,18 +28,18 @@ const identity = (state: string) => (
 
 let connection: ReturnType<typeof fakeRosConnection>;
 let applied: unknown[];
+let answers: Record<string, unknown>;
 
 beforeEach(() => {
     applied = [];
-    connection = fakeRosConnection({
-        services: {
-            '/config/get': { success: true, robot_package: 'r', config_name: PRESET, config_yaml: YAML },
-            '/config/save': { success: true },
-            '/config/activate': { success: true },
-            '/lucy/hardware_identity': identity('match'),
-            '/lucy/calibration/command': { success: true, error: '', message: '', status_json: JSON.stringify({ preset: PRESET }) },
-        },
-    });
+    answers = {
+        '/config/get': { success: true, robot_package: 'r', config_name: PRESET, config_yaml: YAML },
+        '/config/save': { success: true },
+        '/config/activate': { success: true },
+        '/lucy/hardware_identity': identity('match'),
+        '/lucy/calibration/command': { success: true, error: '', message: '', status_json: JSON.stringify({ preset: PRESET }) },
+    };
+    connection = fakeRosConnection({ services: answers });
     const ros = connection.bridge.rosConnection as ROSLIB.Ros;
     const socket = { onmessage: null as ((event: { data: string }) => void) | null };
     const callService = ros.callOnConnection;
@@ -87,6 +88,22 @@ test('connecting a known arm applies the preset bound to it', async () => {
     await connection.setConnection('connected');
     await waitFor(() => applied.length > 0);
     assert.deepEqual(applied, [PRESET]);
+    await connection.setConnection('disconnected');
+    await view.unmount();
+});
+
+test('a preset refused without a reason when connecting an arm says so and is not applied', async (t) => {
+    const warning = t.mock.method(notification, 'warning', () => {});
+    answers['/config/activate'] = { success: false, message: '' };
+    const Probe = () => {
+        useBootRouting();
+        return null;
+    };
+    const view = await render(React.createElement(MemoryRouter, null, React.createElement(Probe)));
+    await connection.setConnection('connected');
+    await waitFor(() => warning.mock.callCount() > 0);
+    assert.match(String(warning.mock.calls[0]?.arguments[0].description), /Could not activate the preset\./);
+    assert.deepEqual(applied, []);
     await connection.setConnection('disconnected');
     await view.unmount();
 });

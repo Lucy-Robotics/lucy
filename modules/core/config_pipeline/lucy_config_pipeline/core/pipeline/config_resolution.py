@@ -66,10 +66,9 @@ def _read_requested(store: ConfigStore, mapping_file: str) -> tuple[str, str]:
 
 
 def _with_models(store: ConfigStore, definition: str | None, text: str) -> str:
-    default = store.named_dir / "default.yaml"
-    if definition is None and default.is_file():
-        definition = default.read_text(encoding="utf-8")
-    return with_actuator_models_of(definition or "", text)
+    if definition is None:
+        return store.with_actuator_models(text)
+    return with_actuator_models_of(definition, text)
 
 
 def _require_active(

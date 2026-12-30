@@ -46,8 +46,10 @@ def run_pipeline(
     cancelled: Callable[[], bool] = lambda: False,
 ) -> PipelineResult:
     result = PipelineResult(config_name=config_store.get_active_name())
-    mega_flash_locks = ExitStack()
+    locks = ExitStack()
     try:
+        if request.reloads:
+            locks.enter_context(config_store.apply_lock)
         _run(
             request,
             result,
@@ -59,7 +61,7 @@ def run_pipeline(
             build_timeout_seconds=build_timeout_seconds,
             log_error=log_error,
             cancelled=cancelled,
-            locks=mega_flash_locks,
+            locks=locks,
         )
     except PipelineAbort as abort:
         result.errors.extend(abort.errors)
@@ -74,7 +76,7 @@ def run_pipeline(
         result.errors.extend(format_error_lines(raw))
         result.message = f"pipeline failed: {e}"
     finally:
-        mega_flash_locks.close()
+        locks.close()
     return result
 
 
