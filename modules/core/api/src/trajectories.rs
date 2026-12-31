@@ -68,7 +68,9 @@ impl Trajectories {
             self.publishers.insert(route.topic.clone(), publisher);
         }
         let publisher = &self.publishers[&route.topic];
-        let received = publisher.get_inter_process_subscription_count().ok()? > 0;
+        // A panel that follows the arm reads this topic through our own node: it is not the controller.
+        let readers = publisher.get_inter_process_subscription_count().ok()?;
+        let received = readers > self.node.own_readers_of(&route.topic);
         let sent = publisher.publish(&trajectory(route, positions, frame.duration_ms));
         Some(received && sent.is_ok())
     }
