@@ -144,10 +144,11 @@ function robotsOf(modules: ModuleInfo[], instances: InstanceInfo[], unitsOfBacke
     )));
 }
 
-/** The robot of the `selected` instance if it runs, else the first one that does. */
+/** The robot of the `selected` instance, null once it failed; the first one that runs when that instance has none. */
 export function runningRobot(modules: ModuleInfo[], instances: InstanceInfo[], selected?: string): RunningRobot | null {
     const running = robotsOf(modules, instances, liveUnitsOf);
-    return running.find(({ instance }) => instance === selected) ?? running[0] ?? null;
+    const hasRobot = selected !== undefined && robotOfInstance(modules, instances, selected) !== undefined;
+    return (hasRobot ? running.find(({ instance }) => instance === selected) : running[0]) ?? null;
 }
 
 /** The robot `instance` was started with, even one that failed: its API may still answer. */

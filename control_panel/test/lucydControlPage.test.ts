@@ -345,6 +345,20 @@ test('a robot that failed is said to have failed while its API is still up', asy
     assert.deepEqual({ isSaid, isLocked }, { isSaid: true, isLocked: true });
 });
 
+test('a robot that failed is still the one shown, and not controlled, while another robot runs', async () => {
+    const { ros, lucyd, button, control, close, text } = await renderPage(undefined, ['lucy.hardware@inmoov_urdf', 'failed']);
+    await lucyd.setUnit('lucy.emulator@marty_urdf', 'active');
+    await act(() => wait(300)); // The page asks for the list again to know it.
+    await ros.setConnection('connected');
+    await describeRobot(REAL);
+    const isSaid = await waitFor(() => /Lucy is not ready \(lucy\.hardware@inmoov_urdf\)/.test(text()));
+    const isLocked = control().disabled;
+    const robot = button('Robot')!.textContent;
+    await describeRobot(null);
+    await close();
+    assert.deepEqual({ isSaid, isLocked, robot }, { isSaid: true, isLocked: true, robot: 'InMoov' });
+});
+
 test('control cannot be taken until the robot that answers is known to be the one lucyd runs', async () => {
     const { ros, control, close } = await renderPage(undefined, ['lucy.emulator@inmoov_urdf', 'active']);
     await ros.setConnection('connected');

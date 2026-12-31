@@ -54,7 +54,7 @@ A unit is named `<module>.<name>`, for example `core.rsp@`.
 | `restart`, `restart_sec` | `no`, `on-failure` or `always`; delay in seconds (default 1) |
 | `relaunch` | `false` on a template: after a lucyd crash the instance's leftovers are killed but it is not started again (default `true`). Starting such a unit, directly or as a dependency, bans the relaunch until the whole instance is stopped, even if that unit stops first. `hardware.robot@`, `hardware.stack@`, `hardware.control@`, `lucy.hardware@` and the `robot@` of each robot set it: a robot may move |
 | `restart_on` | Module types (`["addon"]`) the unit reads at startup: a `reload` restarts it when a module of that type was installed or removed |
-| `resources` | `tcp_ports = 1` allocates one port per unit and instance (`%p`; more than 1 is refused), kept until the whole instance is stopped; `exclusive = [...]` values two instances may not share |
+| `resources` | `tcp_ports = 1` allocates one port per unit and instance (`%p`; more than 1 is refused), kept until the whole instance is stopped, unless another program took it while the unit was down; `exclusive = [...]` values two instances may not share |
 | `stop_timeout` | Seconds between the terminate signal and the kill (default 10) |
 | `ready` | `{ tcp = <port> }` or `{ exec = [...] }`, plus `timeout` (default 30 s): the service stays `activating` until the probe passes |
 | `description` | Shown by the clients |

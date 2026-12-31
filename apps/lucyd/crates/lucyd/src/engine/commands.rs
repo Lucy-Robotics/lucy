@@ -168,7 +168,7 @@ impl Engine {
                 }
             }
         }
-        // One port set per declaring unit; recorded ports are reused on relaunch.
+        // One port set per declaring unit; recorded ports are reused on relaunch if still free.
         let mut port_of = recorded.port_of.clone();
         // Ports of the other instances, plus the ones handed out in this loop, so two
         // units of one instance never share a port (even from a stale snapshot).
@@ -183,7 +183,16 @@ impl Engine {
             if count == 0 {
                 continue;
             }
-            let preferred = recorded.port_of.get(unit_key).copied();
+            // While the unit is down, another program may have taken its port.
+            let is_up = self
+                .units
+                .get(unit_key)
+                .is_some_and(|unit| !unit.state.is_down());
+            let preferred = recorded
+                .port_of
+                .get(unit_key)
+                .copied()
+                .filter(|port| is_up || port_free(*port));
             let ports =
                 self.allocate_ports(instance, count, preferred, &reserved, &recorded.ports())?;
             port_of.insert(unit_key.clone(), ports[0]);
@@ -263,8 +272,7 @@ impl Engine {
             return Ok(Vec::new());
         }
         let mut ports: Vec<u16> = Vec::new();
-        // The recorded port is trusted (it was ours; on relaunch the leftover
-        // process was just reaped). Fresh ports are probed before being handed out.
+        // The caller checked the preferred port. Fresh ones are probed before being handed out.
         if let Some(port) = preferred {
             if PORT_RANGE.contains(&port) && !taken.contains(&port) {
                 ports.push(port);
