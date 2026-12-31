@@ -41,7 +41,7 @@ Replace `Component` / the parenthetical with the matching UML kind and a short s
 ## UML-style conventions in Mermaid
 
 - **Actors / external systems:** Outside the system (or package) boundary subgraph; capital noun names (`Browser`, `MCU`).
-- **Components:** Folder, package id or PascalCase (`core`, `lucy_bringup`); no implementation detail on system diagrams.
+- **Components:** Folder, package id or PascalCase (`core`, `lucy_msgs`); no implementation detail on system diagrams.
 - **Connectors:** Labeled edges with protocol or artifact (`"USB CDC Modbus RTU"`, `"active.yaml"`). Solid `-->` for runtime; dotted `-.->` for generate / build / config.
 - **Boundary:** One subgraph = one UML component (or system) boundary.
 - **Stereotypes:** Optional rare text tags in labels (`«firmware»`, `«robot»`).

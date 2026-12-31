@@ -74,7 +74,6 @@ public class StackGuardTests
         Assert.False(StackGuard.IsLucyOrphan(P(@"C:\Other\install\lib\lucy_api\lucy-api.exe"), root, 1));
         Assert.True(StackGuard.IsLucyOrphan(P(@"node C:\Lucy\control_panel\node_modules\vite\bin\vite.js"), root, 1));
         Assert.False(StackGuard.IsLucyOrphan(P(@"node C:\Lucy\docs\vite.js"), root, 1));
-        Assert.False(StackGuard.IsLucyOrphan(P(@"C:\Lucy\.pixi\envs\default\python.exe -m launcher"), root, 1));
         Assert.False(StackGuard.IsLucyOrphan(P(@"notepad C:\Lucy\README.md"), root, 1));
     }
 }
@@ -89,8 +88,8 @@ public class UninstallTests
         File.WriteAllText(Path.Combine(dir, "pixi.toml"), "");
         File.WriteAllText(Path.Combine(dir, "install.py"), "");
         Assert.False(Integration.IsSafeToDelete(dir));            // pixi.toml + install.py is not enough
-        Directory.CreateDirectory(Path.Combine(dir, "launcher", "config"));
-        File.WriteAllText(Path.Combine(dir, "launcher", "config", "launcher_config.json"), "");
+        Directory.CreateDirectory(Path.Combine(dir, "installer"));
+        File.WriteAllText(Path.Combine(dir, "installer", "modules.json"), "");
         Assert.True(Integration.IsSafeToDelete(dir));             // lucy checkout
         Assert.True(Integration.IsSafeToDelete(dir + "\\"));
         Assert.False(Integration.IsSafeToDelete(@"C:\"));

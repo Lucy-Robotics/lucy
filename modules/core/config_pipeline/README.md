@@ -27,7 +27,7 @@ The config store (`ConfigStore`) comes from `lucy_config_store`, which owns the 
 | 2 | **GENERATE** | always, but `dry_run` and `build_only` leave the cache unchanged | runs `lucy_config_generator` and installs the resulting `<robot>_ros2_control.xacro`, `controllers.yaml` and `joint_limits.yaml` (calibrated robots) into the robot's cache directory (`~/.cache/lucy/robots/<robot_package>/generated/`), so URDF limits and joint topology are up to date even when no firmware build runs. The robot package is never written to |
 | 3 | **BUILD** | hardware apply and `build_only`; skipped when every selected `serial_id` is empty (Linux host included) | builds the firmware of each selected board; a hardware apply leaves out those without a `serial_id`. One failed board stops the run before any flash |
 | 4 | **FLASH** | hardware apply; skipped when every selected `serial_id` is empty | flashes each selected board that has a `serial_id` (see below). Every one of them must be confirmed, else the run fails |
-| 5 | **RELOAD** | hardware apply and `simulation_only`, once, after every earlier phase succeeded | calls `/lucy_control/restart` so `robot_state_publisher` + `ros2_control` re-read URDF + controller YAML; under lucyd it restarts the backend's `stack@`, Gazebo included |
+| 5 | **RELOAD** | hardware apply and `simulation_only`, once, after every earlier phase succeeded | has lucyd restart the `stack@` unit of the backend, so `robot_state_publisher` + `ros2_control` (or Gazebo) re-read URDF + controller YAML. Without lucyd it fails and says so |
 
 - `dry_run` wins over the other flags and has no effect on the robot, the cache or the firmware. Without it, `build_only` with `simulation_only` is refused.
 - **Stale preset**: hardware apply and `simulation_only` use the active configuration only, frozen once for validation, renders, firmware and cache. An empty `mapping_file` means the active one. A preset must match its name and content (`meta:`, comments and key order are ignored), a YAML path its content. Otherwise the run is refused before any write and never activates anything: activate the preset again. When `active.yaml` does not match the current robot definition, activating is not enough: restart the configuration service, which reseeds it, then calibrate again if needed. `dry_run` and `build_only` accept a preset that is not active.
@@ -150,25 +150,23 @@ The pipeline never writes to the robot package. Three places, three roles:
 
 `<data>` is `$LUCY_DATA_DIR`, else `$XDG_DATA_HOME/lucy`, else `~/.local/share/lucy`.
 `<cache>` is `$LUCY_CACHE_DIR`, else `$XDG_CACHE_HOME/lucy`, else `~/.cache/lucy`.
-`$LUCY_CONFIG_DIR` (or the `config_dir` launch argument) replaces `hardware/` outright; its
-derived files then go to `<cache>/custom/<hash>/`. `lucy.launch.py` exports `LUCY_CONFIG_DIR`
-for every node it starts. The resolution lives in `lucy_config_generator.data_dir`.
+`$LUCY_CONFIG_DIR` replaces `hardware/` outright; its
+derived files then go to `<cache>/custom/<hash>/`. The resolution lives in `lucy_config_generator.data_dir`.
 
 - **Seeding**: when `active.yaml` is missing, it is written from the robot definition, stamped
   `definition: {package, hash}`. `configs/default.yaml` always follows the definition. When the
   definition changes (its hash no longer matches), `active.yaml` is backed up to `backups/` and
   reseeded, without merging: recalibrate. The actuator models (`model:`) are the exception: they are always
   read from the definition, so declaring another one keeps the calibration.
-- **Every launch** (`lucy.launch.py`, the robots' `control` launch, the `<backend>.urdf@` units) calls
+- **Every launch** (the `<backend>.urdf@` units) calls
   `ensure_generated()`: it regenerates `<cache>/.../generated/` only when `active.yaml` (minus
   `meta:`), the package or the generator changed, then passes `ros2_control_dir:=` and
   `joint_limits_file:=` to the robot's xacro. Without `ros2_control_dir` the xacro is the bare
   description (joint preview, tests).
-- **Uncalibrated real robot**: until every enabled actuator has its four physical limits, the
-  control supervisor starts `robot_state_publisher` only, plus the firmware bridge (torque off)
-  for robots whose `control.launch.py` sets `bridge_when_uncalibrated:=true` (SO-ARM101, for the
-  calibration wizard). Its restart answer starts with `calibration requise`. Mock and Gazebo
-  start with placeholder limits. The panel's editor lists the actuators still missing limits.
+- **Uncalibrated real robot**: until every enabled actuator has its four physical limits,
+  `hardware.calibrated@` fails and ros2_control stays off, while the firmware bridge (torque off)
+  runs for the calibration wizard. The emulator and Gazebo start with placeholder limits. The
+  panel's editor lists the actuators still missing limits.
 - **Start over**: `rm -r ~/.local/share/lucy/robots/<robot_package>`, then recalibrate.
   `rm -r ~/.cache/lucy` is always safe. Configs from before this layout are not migrated.
 

@@ -8,7 +8,6 @@
   <license>GPL-3.0</license>
 
   <depend>rclpy</depend>
-  <depend>std_srvs</depend>
   <depend>std_msgs</depend>
   <depend>rcl_interfaces</depend>
   <depend>lucy_msgs</depend>

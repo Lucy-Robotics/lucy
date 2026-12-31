@@ -6,13 +6,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from legacy_config import move_legacy_config  # noqa: E402
 
 
-def test_launcher_override_left_in_workspace_config_moves_to_launcher_config(tmp_path):
-    old = tmp_path / "workspace" / "config" / "launcher_config.json.local"
+def test_the_install_profile_left_in_workspace_config_moves_to_launcher_config(tmp_path):
+    old = tmp_path / "workspace" / "config" / "install.profile.json"
     old.parent.mkdir(parents=True)
-    old.write_text('{"packages": []}')
-    assert move_legacy_config(tmp_path) == [tmp_path / "launcher" / "config" / "launcher_config.json.local"]
-    assert not old.exists()
-    assert (tmp_path / "launcher" / "config" / "launcher_config.json.local").read_text() == '{"packages": []}'
+    old.write_text('{"profile": "full"}')
+    moved = tmp_path / "launcher" / "config" / "install.profile.json"
+    assert move_legacy_config(tmp_path) == [moved]
+    assert not old.exists() and moved.read_text() == '{"profile": "full"}'
 
 
 def test_a_newer_file_in_launcher_config_is_never_overwritten(tmp_path):

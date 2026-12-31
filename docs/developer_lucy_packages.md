@@ -1,12 +1,12 @@
 # Lucy developer guide
 
-Developer install, platform notes and launch workflows. Install and the Control Center basics are in the top-level [README](../README.md).
+Developer install, platform notes and launch workflows. Install and first steps are in the top-level [README](../README.md).
 
 ## Repository layout
 
 | Folder | Contents |
 |--------|----------|
-| [modules/core/](../modules/core/README.md) | Essential ROS 2 packages: bringup, config pipeline and generator, calibration, supervisor, ros2_control plugin, messages |
+| [modules/core/](../modules/core/README.md) | Essential ROS 2 packages: config pipeline and generator, calibration, ros2_control plugin, messages |
 | [modules/backends/hardware/](../modules/backends/hardware/README.md) | Embedded firmware for the hardware backend |
 | [modules/addons/](../modules/addons) | Addons: `video_stream` (camera_ros), `teleop_hand` (hand tracking), [`teleop_leader`](../modules/addons/teleop_leader/ros/README.md) (SO-101 leader arm), `poses`, `sensors`, `random`, `reset`, `cli` (lucy_cli) |
 | [modules/robots/](../modules/robots) | Robot description packages |
@@ -14,7 +14,7 @@ Developer install, platform notes and launch workflows. Install and the Control 
 | [apps/windows/](../apps/windows/README.md) | Lucy.exe, the Windows installer and launcher |
 | [tools/mesh_tools/](../tools/mesh_tools/README.md) | Mesh to compressed GLB converter |
 | [installer/](../installer) | `install.py` helpers, module catalog, the `lucy` command, the examples of `lucy new` |
-| [launcher/](../launcher) | Control Center launcher, its config and launch scripts |
+| [launcher/](../launcher) | Shell environment and launch scripts of the programs |
 | [docs/](../docs) | Developer docs |
 
 ## Developer install
@@ -24,13 +24,11 @@ Set `DEV=true` in `.env` at the repo root (template: [.env.example](../.env.exam
 | Effect | |
 |--------|--|
 | Control panel | Vite dev server instead of a production build |
-| Control Center | Core and Control Panel are not started on Launch; your saved selection is |
 
 ### Local overrides (gitignored)
 
 | File | Purpose |
 |------|---------|
-| `launcher/config/launcher_config.json.local` | Replaces [launcher_config.json](../launcher/config/launcher_config.json), for example to add a robot while you work on it. Start from [launcher_config.json.local.example](../launcher/config/launcher_config.json.local.example). |
 | `.env` (repo root) | Ports, GUI overrides, `DEV=` |
 
 ## Platform setup
@@ -41,16 +39,15 @@ Set `DEV=true` in `.env` at the repo root (template: [.env.example](../.env.exam
 
 **Jetson (Orin, AGX, Nano, Thor):** Pixi ships conda Mesa/GLVND ahead of the Tegra driver, which breaks Gazebo ogre2. [launcher/scripts/nix_gl_env.sh](../launcher/scripts/nix_gl_env.sh) detects Jetson, prepends `/usr/lib/aarch64-linux-gnu/nvidia` and `tegra` and sets the NVIDIA EGL vendor. [launcher/scripts/gz_rendering_env.sh](../launcher/scripts/gz_rendering_env.sh) finds the ogre2 plugin paths. The Gazebo units need no display. Do not set `LUCY_NIX_GL=0` on Jetson. Override: `LUCY_GPU_MODE=jetson`.
 
-**NixOS:** Pixi needs the host GL libraries prepended **and** the host EGL drivers, NVIDIA's before Mesa's when it is installed. `nix_gl_env.sh` does both (launcher and Gazebo units). Put `nixGLIntel` (or another nixGL wrapper) on PATH, or rely on the `/run/opengl-driver/lib` fallback. **Do not set `LUCY_NIX_GL=0`**: Gazebo hangs on "requesting world names". Optional overrides (`LUCY_NIX_GL_WRAPPER`, `__EGL_VENDOR_LIBRARY_FILENAMES`, `GZ_IP`) are in `.env.example`.
+**NixOS:** Pixi needs the host GL libraries prepended **and** the host EGL drivers, NVIDIA's before Mesa's when it is installed. `nix_gl_env.sh` does both (Gazebo units, `rqt` and `lucy-cli`). Put `nixGLIntel` (or another nixGL wrapper) on PATH, or rely on the `/run/opengl-driver/lib` fallback. **Do not set `LUCY_NIX_GL=0`**: Gazebo hangs on "requesting world names". Optional overrides (`LUCY_NIX_GL_WRAPPER`, `__EGL_VENDOR_LIBRARY_FILENAMES`, `GZ_IP`) are in `.env.example`.
 
 ### macOS
 
-- `install.py` installs tmux with `pixi global install tmux` if it is missing.
 - Pixi uses Cyclone DDS on macOS (`RMW_IMPLEMENTATION=rmw_cyclonedds_cpp` in `pixi.toml`).
 
 ### Windows
 
-Lucy.exe installs and launches, see [apps/windows](../apps/windows/README.md). `python Lucy.py` also works: it runs `install.py` when nothing is built, then lists the `pixi run` tasks. There is no TUI on Windows (no curses, no tmux).
+Lucy.exe installs and launches, see [apps/windows](../apps/windows/README.md). `python Lucy.py` also works: it runs `install.py` when nothing is built, then lists the `pixi run` tasks to start Lucy.
 
 Pixi resolves `win-64` on Intel/AMD and on Windows-on-ARM; `pixi.lock` has no `win-arm64`. Colcon uses `--merge-install` there.
 
@@ -140,11 +137,11 @@ Recipe, build script and install manifest: [installer/prebuilt/](../installer/pr
 
 ## Launch
 
-### 1. Control Center (recommended)
+### 1. The `lucy` command (recommended)
 
 | Entry | Command |
 |-------|---------|
-| Launch screen | `lucy` or `python3 Lucy.py` |
+| `lucy` | `lucy` or `python3 Lucy.py` |
 | Direct | `launch_lucy.sh` |
 | Windows | Lucy.exe |
 
@@ -153,38 +150,26 @@ Recipe, build script and install manifest: [installer/prebuilt/](../installer/pr
 | *(none)* | `--panel`, the simulated SO-ARM101 when no robot runs, then `lucy-tui`, which starts the last simulated robot instead: what `lucy` opens ([lucy_start.py](../installer/lucy_start.py)). Without a terminal, gives it back once started |
 | `--panel` | lucyd (started in the background if not running, on free ports, log in `.lucy/lucyd.log`) + the control panel (`control_panel.session`, a target that keeps `control_panel.dev` up while robots stop), then prints its URL and exits. Start a robot from the panel's robot and backend menus |
 | `--tui` | lucyd + `lucy-tui` in the terminal, without starting the control panel |
-| `--legacy` | tmux + the Python Control Center (being replaced by `lucy-tui`); `LUCY_LAUNCHER=legacy` makes it the default. Emulator only: Gazebo and the hardware run under lucyd |
 | `--headless <cmd>` | One-shot command (default: `ros2 doctor --report`) |
 | `--shell` | Interactive dev shell (`pixi run shell`) |
 
-`lucy` and `Lucy.py` stop before the launch screen when git, python3, pixi or tmux (not on Windows) is missing. They offer to install pixi and tmux first.
+`lucy` and `Lucy.py` stop before the launch screen when git, python3 or pixi is missing. They offer to install pixi first.
 
 The panel starts robots from the toolbar over the 3D view, through lucyd. With no robot running, pick the backend in its menu, then the robot, which starts it; hardware is preselected only when no other backend is installed. While a robot runs, picking another robot or backend stops it first, then starts the new one. **Manage robots…**, **Manage backends…** and **Manage addons** add and remove modules with their Update button, or give the `lucy add|remove` command to run in a terminal where lucyd does not answer, as on a phone. Nobody may control the robot meanwhile: a new addon restarts the panel. The Stop Lucy button stops the robots, then the panel; `./lucy` starts them again. lucyd keeps running, also when the browser closes: `lucy stop` stops everything.
 
-`lucy-tui` has two tabs (Tab switches): **Launch** has the sections, names and keys of the old launcher: Backend, Robot, Control Interfaces and Tools. Space or Enter applies at once: it starts the [lucy targets](../modules/lucy/README.md) of the row, or stops them when it is ticked. One robot runs on one backend: picking another stops the first, then starts the new one, and the tools follow. A robot picked with nothing running starts on the last simulated backend (the emulator by default); the real robot starts from the Hardware row, which needs a robot picked before when several are installed, or by picking another robot while Hardware runs. Left and Right fold a section, `R` reloads. The control panel opens in the browser once it answers, except when it was already up, and `o` opens it again. The last robot that ran starts again on its backend when `lucy-tui` opens and none runs (kept in `.lucy/tui.json`), except on Hardware: the real robot never starts by itself. **Headless**, under Gazebo, runs the simulation without its window (kept in `.lucy/headless`). **Units** shows the tree of modules and their units, with each unit's type in a column on the right (Enter folds a module, `d` shows the dependencies). Templates are not listed: `p` picks the robot (shown in the title), and each template shows as its unit for that robot, under its short name (`rsp` for `rsp@inmoov_urdf`), with the state of that unit. `q` (also `x` on Launch) asks, then stops every unit and lucyd; `D` (also `d` on Launch) or Ctrl-C detaches: it leaves the TUI with lucyd and the robots running. `lucy-tui` needs a running lucyd: without one it prints an error and exits, and it closes when lucyd stops.
-
-The legacy launcher wraps each pane in `pixi run`, forwards display and GL settings from `.env`, and sources `nix_gl_env.sh` for `ros2 launch`. Entries and options: [launcher_packages.md](launcher_packages.md).
+`lucy-tui` has two tabs (Tab switches): **Launch** has these sections: Backend, Robot, Control Interfaces and Tools. Space or Enter applies at once: it starts the [lucy targets](../modules/lucy/README.md) of the row, or stops them when it is ticked. One robot runs on one backend: picking another stops the first, then starts the new one, and the tools follow. A robot picked with nothing running starts on the last simulated backend (the emulator by default); the real robot starts from the Hardware row, which needs a robot picked before when several are installed, or by picking another robot while Hardware runs. Left and Right fold a section, `R` reloads. The control panel opens in the browser once it answers, except when it was already up, and `o` opens it again. The last robot that ran starts again on its backend when `lucy-tui` opens and none runs (kept in `.lucy/tui.json`), except on Hardware: the real robot never starts by itself. **Headless**, under Gazebo, runs the simulation without its window (kept in `.lucy/headless`). **Units** shows the tree of modules and their units, with each unit's type in a column on the right (Enter folds a module, `d` shows the dependencies). Templates are not listed: `p` picks the robot (shown in the title), and each template shows as its unit for that robot, under its short name (`rsp` for `rsp@inmoov_urdf`), with the state of that unit. `q` (also `x` on Launch) asks, then stops every unit and lucyd; `D` (also `d` on Launch) or Ctrl-C detaches: it leaves the TUI with lucyd and the robots running. `lucy-tui` needs a running lucyd: without one it prints an error and exits, and it closes when lucyd stops.
 
 ### 2. Pixi tasks
 
-Run in **separate terminals**. ROS tasks go through [launcher/scripts/pixi_lucy_launch.sh](../launcher/scripts/pixi_lucy_launch.sh).
+Run in **separate terminals**, next to a robot started by lucyd:
 
 | Task | What it starts |
 |------|----------------|
-| `pixi run core` | `lucy_bringup` on the emulator backend (lucy_api, config pipeline) |
-| `pixi run rviz` | Core + RViz (`ros_gui` module) |
-| `pixi run hardware` | Prints the lucyd command for the hardware backend and exits non-zero (it is not a `lucy_bringup` backend) |
 | `pixi run control-panel` | Control panel (Vite dev server) |
-| `pixi run rqt` | rqt (`ros_gui` module, needs core) |
-| `pixi run lucy-cli` | `ros2 run lucy_cli tui` (needs core) |
+| `pixi run rqt` | rqt (`ros_gui` module) |
+| `pixi run lucy-cli` | `ros2 run lucy_cli tui` |
 
-The robot is `LUCY_ROBOT_PACKAGE` when set. Otherwise bringup takes the only robot package installed, or `inmoov_urdf` when there are several:
-
-```bash
-LUCY_ROBOT_PACKAGE=so_arm101_urdf pixi run core
-```
-
-### 3. lucyd (proof of concept)
+### 3. lucyd
 
 `lucyd` runs the units each module declares in its `module.toml`; see [architecture/lucyd.md](architecture/lucyd.md).
 
@@ -201,7 +186,6 @@ pixi run lucyctl -- start ros_gui.rviz@so_arm101_urdf             # RViz on that
 ```bash
 pixi run shell          # or: launch_lucy.sh --shell
 ros2 topic list
-ros2 launch lucy_bringup lucy.launch.py rviz:=true
 ```
 
 ### Other tasks
@@ -232,26 +216,19 @@ Pitfalls:
 - Scripts find the repo root as the first parent folder holding `pixi.toml`; keep that idiom when adding one, `installer/tests/test_repo_root.py` checks each.
 - `install.py` points the `lucy` command at the clone it runs in, so a test install in another clone takes it over.
 
-### `ros2 launch` arguments
+### Backends
 
-`lucy_bringup` brings up lucy_api and the `/config/*` services. The backend is picked with the `backend:=` argument (`mode:=` is refused):
+| Backend | Command |
+|---------|---------|
+| Emulator | `pixi run lucyctl -- start lucy.emulator@<robot_package>` |
+| Gazebo | `pixi run lucyctl -- start lucy.simulation@<robot_package>` |
+| Hardware | `pixi run lucyctl -- start <robot_package>.robot@<instance> --arg <robot_package>`, for example `so_arm101_urdf.robot@so1 --arg so_arm101_urdf` |
 
-| Backend | Pixi | `ros2 launch lucy_bringup lucy.launch.py …` |
-|---------|------|------|
-| Emulator (default) | `pixi run core` | *(nothing)* or `backend:=emulator` |
-| Emulator + RViz | `pixi run rviz` | `rviz:=true` |
-| Gazebo | `pixi run lucyctl -- start lucy.simulation@<robot_package>` | `backend:=gazebo` is refused |
-| Hardware | `pixi run hardware` (prints the lucyd command, exits non-zero) | `backend:=hardware` is refused |
-| Another robot on the same network | `pixi run core -- domain_id:=3` | `domain_id:=3` |
-
-- Hardware is not a `lucy_bringup` backend: `backend:=hardware` (`ros2 launch`, `--legacy`, `pixi run hardware`) is refused with the command to use, because calibration and the `require_calibrated` gate are lucyd units. Start the robot's lucyd unit: `pixi run lucyctl -- start <robot_package>.robot@<instance> --arg <robot_package>` (for example `so_arm101_urdf.robot@so1 --arg so_arm101_urdf`; `inmoov_urdf` declares its own `inmoov_urdf.robot@<instance>`; `inmoov_i2_urdf` declares no units yet, use the generic `hardware.robot@<instance> --arg inmoov_i2_urdf`). The bridge of a robot (`host` for USB-serial servos, `mcu_bridge` for microcontroller boards, named by `bridge:` in `config/control.launch.yaml`) is a unit of the robot module.
-- Gazebo is not one either: `backend:=gazebo` is refused with `pixi run lucyctl -- start lucy.simulation@<robot_package>`.
-- Known gap: `lucy_control_supervisor`'s `control_supervisor.launch.py` and `<robot> control.launch.py use_mock_hardware:=false` are not guarded; the supervisor has its own uncalibrated gate.
-- `domain_id:=` (default `$ROS_DOMAIN_ID`, else `0`) sets `ROS_DOMAIN_ID` for every process of the launch. Give each robot its own domain; tools started beside it (`ros2 topic`, rqt, lucy-cli) need `ROS_DOMAIN_ID=<n>`. In the Control Center, the **ROS domain ID** row does this (see [launcher_packages.md](launcher_packages.md#ros-domain-id)).
+`ROS_DOMAIN_ID=<n>` in the environment of lucyd gives a robot its own domain. `pixi run shell`, `rqt` and `lucy-cli` join the robot lucyd runs.
 
 ### Control panel: SIMULATION ONLY + RELOAD
 
-In **Configuration → ACTIVATE**, enable **SIMULATION ONLY** to run **VALIDATE → ACTIVATE → RELOAD** without BUILD/FLASH. The pipeline writes the emulator's ros2_control files and calls `/lucy_control/restart`. The hardware backend runs the same **RELOAD** after BUILD/FLASH.
+In **Configuration → ACTIVATE**, enable **SIMULATION ONLY** to run **VALIDATE → ACTIVATE → RELOAD** without BUILD/FLASH. The pipeline writes the emulator's ros2_control files and has lucyd restart the robot. The hardware backend runs the same **RELOAD** after BUILD/FLASH.
 
 **Gazebo:** RELOAD restarts `gazebo.stack@`, simulator included: the world starts over.
 
@@ -264,14 +241,13 @@ Calibration and the active hardware config live in `~/.local/share/lucy/robots/<
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `DEV` | unset | `true`: developer install |
-| `PORT_CONTROL_PANEL` | `4004` (+ instance number) | Host port of the control panel |
-| `PORT_API` | `9180` (+ instance number) | Universal API (lucy_api), proxied by Vite at `/api` |
-| `LUCY_ROBOT_PACKAGE` | see above | Robot package for the `pixi run` tasks |
-| `LUCY_NO_OPEN` | unset | `1`: the launcher does not open the control panel in the browser (`lucy --no-open`) |
+| `PORT_CONTROL_PANEL` | `4004` | Host port of the control panel |
+| `PORT_API` | `9180` | Universal API (lucy_api), proxied by Vite at `/api` |
+| `LUCY_NO_OPEN` | unset | `1`: Lucy does not open the control panel in the browser (`lucy --no-open`) |
 | `LUCY_NIX_GL` | `auto` | `0` skips the host GL prepend (**breaks Gazebo on NixOS**) |
 | `LUCY_NIX_GL_WRAPPER` | auto | `nixGLIntel`, `nixGLDefault` or `nixGL` |
 
-Vite proxies `/api` to lucy_api on `127.0.0.1:9180`. The launcher sets the `LUCY_LCP_*` variables for the panel URL, see [launch_lucy.sh](../launch_lucy.sh).
+Vite proxies `/api` to lucy_api on `127.0.0.1:9180`.
 
 ## More
 
@@ -281,9 +257,8 @@ Vite proxies `/api` to lucy_api on `127.0.0.1:9180`. The launcher sets the `LUCY
 | [adding_robot_packages.md](adding_robot_packages.md) | Add a robot |
 | [adding_hardware.md](adding_hardware.md) | Add a motor or a board |
 | [adding_addons.md](adding_addons.md) | Create an addon |
-| [launcher_packages.md](launcher_packages.md) | Control Center entries |
 | [pixi_setup.md](pixi_setup.md) | Pixi and RoboStack dependencies, lock workflow |
 | [HARDWARE_CHEATSHEET.md](HARDWARE_CHEATSHEET.md) | Flashing and running the bridges by hand |
-| [modules/core/DEVELOPER.md](core/DEVELOPER.md) | Core packages: bringup, ros2_control, tests |
+| [modules/core/DEVELOPER.md](core/DEVELOPER.md) | Core packages: ros2_control, tests |
 | [modules/backends/hardware/docs/ROS2_CONTROL.md](../modules/backends/hardware/docs/ROS2_CONTROL.md) | ros2_control in Lucy |
 | [modules/robots/inmoov_urdf](../modules/robots/inmoov_urdf/docs/DEVELOPER.md), [modules/robots/inmoov_i2_urdf](../modules/robots/inmoov_i2_urdf/docs/DEVELOPER.md), [modules/robots/so_arm101_urdf](../modules/robots/so_arm101_urdf/docs/DEVELOPER.md) | Robot packages |

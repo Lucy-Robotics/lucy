@@ -10,12 +10,10 @@
       "default": true,
       "packages": [
         "lucy_api",
-        "lucy_bringup",
         "lucy_calibration",
         "lucy_config_generator",
         "lucy_config_pipeline",
         "lucy_config_store",
-        "lucy_control_supervisor",
         "lucy_msgs"
       ],
       "panel": false,

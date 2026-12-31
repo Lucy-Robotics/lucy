@@ -19,6 +19,6 @@ def test_the_script_starts_lucy_as_the_lucy_command_does(tmp_path, args):
     pixi.parent.mkdir(parents=True)
     pixi.write_text('#!/bin/sh\necho "$*"\nexit 3\n')
     pixi.chmod(0o755)
-    env = {k: v for k, v in os.environ.items() if k != "LUCY_LAUNCHER"} | {"HOME": str(tmp_path)}
+    env = os.environ | {"HOME": str(tmp_path)}
     done = subprocess.run(["bash", str(repo / "launch_lucy.sh"), *args], env=env, capture_output=True, text=True, timeout=30)
     assert (done.returncode, done.stdout.split()) == (3, ["run", "-e", "full", "python", "installer/lucy_start.py", *args])

@@ -35,7 +35,7 @@ jobs:
           pixi-version: v0.86.0
           run-install: false
           cache-write: ${{ github.ref == 'refs/heads/dev' }}
-      # The recipe's own tests check bringup and lucyd in the package.
+      # The recipe's own tests check the ROS packages and lucyd in the package.
       - run: pixi run --locked prebuilt-package
       - uses: actions/upload-artifact@v4
         with:

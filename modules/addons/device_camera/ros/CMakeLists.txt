@@ -3,8 +3,6 @@ project(lucy_device_camera)
 
 find_package(ament_cmake REQUIRED)
 
-ament_index_register_resource(lucy_core_launches CONTENT "device_camera.launch.py")
-
 install(DIRECTORY
   launch
   DESTINATION share/${PROJECT_NAME}/

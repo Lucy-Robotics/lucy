@@ -192,7 +192,7 @@ def test_an_interactive_task_runs_alone():
 
 
 HISTORICAL_ORDER = [
-    "require_disk_space", "require_real_python", "ensure_pixi", "ensure_tmux", "ensure_egl_driver",
+    "require_disk_space", "require_real_python", "ensure_pixi", "ensure_egl_driver",
     "ensure_msvc", "require_prerequisites", "pixi_install", "ensure_macos_linker",
     "setup_firmware_toolchain", "pixi ros-build", "pixi lucyd-build", "pixi panel-install", "pixi panel-build",
     "build_local_realsense_optional", "warm_up_macos_first_launch", "install_lucy_command",
@@ -212,8 +212,7 @@ def patch_flow(monkeypatch, calls, tmp_path, pixi_run=None):
                  "build_local_realsense_optional", "warm_up_macos_first_launch", "install_lucy_command",
                  "install_completions", "remove_build_artifacts"):
         monkeypatch.setattr(install, name, note(name))
-    monkeypatch.setattr(install, "ensure_tmux", note("ensure_tmux", "tmux warning"))
-    monkeypatch.setattr(install, "ensure_egl_driver", note("ensure_egl_driver"))
+    monkeypatch.setattr(install, "ensure_egl_driver", note("ensure_egl_driver", "egl warning"))
     monkeypatch.setattr(install, "install_lucy_command", note("install_lucy_command", "path warning"))
     monkeypatch.setattr(install, "drop_system_ros", lambda: [])
     monkeypatch.setattr(install, "system_ros_notice", lambda dropped: None)
@@ -232,7 +231,7 @@ def test_the_flow_runs_the_steps_in_the_historical_order(monkeypatch, tmp_path):
     summary = install.run_flow(tmp_path, "install", developer=False, modules=["core", "hardware"],
                                run_command=lambda *a, **k: 0, log=lambda m: None)
     assert calls == HISTORICAL_ORDER
-    assert summary["warnings"] == ["tmux warning", "path warning"]
+    assert summary["warnings"] == ["egl warning", "path warning"]
 
 
 def test_developer_mode_has_no_production_panel_build(monkeypatch, tmp_path):

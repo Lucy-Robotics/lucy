@@ -23,7 +23,6 @@ for p in (str(REPO), str(INSTALLER), str(CI_SCRIPTS), str(HW_SCRIPTS)):
         sys.path.insert(0, p)
 
 import install  # noqa: E402
-from launcher import constants  # noqa: E402
 
 
 def _script(path):
@@ -35,8 +34,7 @@ def _script(path):
 
 def _python_roots():
     yield "install.ROOT", install.ROOT
-    yield "launcher.constants.REPO_ROOT", constants.REPO_ROOT
-    for path in (INSTALLER / "clean.py", INSTALLER / "pixi_colcon_build.py", LAUNCH_SCRIPTS / "pixi_lucy_launch.py",
+    for path in (INSTALLER / "clean.py", INSTALLER / "pixi_colcon_build.py",
                  CI_SCRIPTS / "ci_colcon_test.py", CI_SCRIPTS / "ci_stack.py"):
         yield f"{path.name} ROOT", _script(path).ROOT
     yield "firmware_flash_mega.ROOT", _script(HW_SCRIPTS / "firmware_flash_mega.py").ROOT
@@ -49,16 +47,15 @@ def test_python_repo_roots_hold_pixi_toml(name, root):
     assert (Path(root) / "pixi.toml").is_file(), f"{name} = {root}"
 
 
-def test_launcher_root_holds_its_config_and_sits_in_the_repo_root():
-    assert (constants.LAUNCHER_ROOT / "config" / "launcher_config.json").is_file()
-    assert constants.REPO_ROOT == constants.LAUNCHER_ROOT.parent == REPO
+def test_an_installed_lucy_exe_of_0_4_still_recognises_this_clone():
+    assert all((REPO / name).is_file() for name in ("pixi.toml", "install.py", "launcher/config/launcher_config.json"))
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="bash scripts do not run on Windows")
 @pytest.mark.parametrize("script,var", [
     (CI_SCRIPTS / "ci_colcon_test.sh", "ROOT"),
     (LAUNCH_SCRIPTS / "nix_gl_env.sh", "ROOT"), (LAUNCH_SCRIPTS / "pixi_dev_shell.sh", "ROOT"),
-    (LAUNCH_SCRIPTS / "pixi_gui_launch.sh", "ROOT"), (LAUNCH_SCRIPTS / "pixi_lucy_launch.sh", "ROOT"),
+    (LAUNCH_SCRIPTS / "pixi_gui_launch.sh", "ROOT"),
     (INSTALLER / "macos" / "link_workspace_libs.sh", "ROOT"), (LAUNCH_SCRIPTS / "detect_jetson.sh", "_LUCY_WS_ROOT"),
     (INSTALLER / "build_local_realsense.sh", "ROOT"), (REPO / "launch_lucy.sh", "REPO_ROOT"),
 ], ids=lambda v: v.name if isinstance(v, Path) else v)

@@ -320,8 +320,7 @@ export function useRobotModel(isExpected = true, isHeld = false): UseRobotModelR
             if (cancelled) return;
             setError(
                 'No URDF received on /robot_description.\n' +
-                'Connect to the ROS bridge and make sure robot_state_publisher is running\n' +
-                '(e.g. the Lucy bringup launch).',
+                'Connect to the ROS bridge and make sure robot_state_publisher is running.',
             );
             setLoading(false);
         }, ROBOT_DESCRIPTION_TIMEOUT_MS);

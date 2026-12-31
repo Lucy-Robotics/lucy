@@ -18,7 +18,7 @@ def test_docs_and_the_windows_app_alone_run_no_e2e():
 
 def test_files_the_e2e_never_reads_run_no_e2e():
     result = plan([".github/dependabot.yml", ".github/workflows/ci.yml", "LICENSE", "modules/robots/inmoov_urdf/.gitignore",
-                   "launcher/tests/test_status_polling.py", "modules/core/supervisor/test/test_bridge_process.py",
+                   "launcher/tests/test_network_ips.py", "modules/core/calibration/test/test_flake8.py",
                    "control_panel/test/meshGlbParity.test.ts"], CAT)
     assert result["run"] is False
     assert result["module_e2e"] == []
@@ -44,7 +44,7 @@ def test_a_robot_is_tested_on_itself_only():
 
 
 def test_core_runs_every_minimal_module_and_no_backend_e2e():
-    result = plan(["modules/core/bringup/launch/lucy.launch.py"], CAT)
+    result = plan(["modules/core/api/src/main.rs"], CAT)
     assert result["modules"] == [
         "core", "lucy", "control_panel", "emulator", "cli", "poses", "random", "reset", "sensors", "teleop_hand",
         "inmoov_urdf", "so_arm101_urdf",
@@ -97,7 +97,7 @@ def test_emulator_code_runs_the_minimal_e2e_but_not_the_gazebo_one():
 
 
 def test_code_shared_by_the_platforms_runs_on_linux_only():
-    for path in ("modules/core/bringup/launch/lucy.launch.py", "control_panel/yarn.lock", "pixi.lock", "launcher/state.py",
+    for path in ("modules/core/api/src/main.rs", "control_panel/yarn.lock", "pixi.lock", "launcher/network_ips.py",
                  "modules/addons/poses/module.toml", "modules/core/ros2_control/src/hardware.cpp", "installer/host/system_ros.py"):
         assert runners(plan([path], CAT)) == ["ubuntu-latest"], path
 
@@ -105,7 +105,7 @@ def test_code_shared_by_the_platforms_runs_on_linux_only():
 def test_the_full_e2e_runs_every_platform_and_every_backend():
     result = plan([], CAT, everything=True)
     assert result["platforms"] == list(PLATFORMS.values())
-    assert result["modules"] == plan(["modules/core/bringup/launch/lucy.launch.py"], CAT)["modules"]
+    assert result["modules"] == plan(["modules/core/api/src/main.rs"], CAT)["modules"]
     assert [job["name"] for job in result["module_e2e"]] == [
         "gazebo (linux)", "gazebo (linux-arm)", "robocar_urdf (linux)"]
 
@@ -122,7 +122,7 @@ def test_the_gamepad_and_the_launch_module_run_the_robocar_e2e_but_core_does_not
 
     assert jobs("modules/addons/teleop_gamepad/ros/lucy_teleop_gamepad/gamepad_node.py") == ["robocar_urdf (linux)"]
     assert jobs("modules/lucy/module.toml") == ["robocar_urdf (linux)"]
-    assert jobs("modules/core/bringup/launch/lucy.launch.py") == []
+    assert jobs("modules/core/api/src/main.rs") == []
 
 
 def test_the_robocar_e2e_installs_the_gamepad_addon():

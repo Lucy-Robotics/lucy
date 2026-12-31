@@ -52,8 +52,8 @@ def test_ros_coverage_script_covers_every_package_that_has_python_tests():
 
 def test_colcon_only_selects_the_named_packages_instead_of_skipping():
     module = _module()
-    selection = module.package_selection({"CI_COLCON_ONLY": "lucy_control_supervisor camera_ros"})
-    assert selection == ["--packages-select", "lucy_control_supervisor", "camera_ros"]
+    selection = module.package_selection({"CI_COLCON_ONLY": "lucy_config_pipeline camera_ros"})
+    assert selection == ["--packages-select", "lucy_config_pipeline", "camera_ros"]
 
 
 def test_without_colcon_only_the_base_skip_list_is_skipped():
@@ -105,4 +105,4 @@ def test_colcon_wrapper_skips_the_base_packages_without_selection(tmp_path):
     out = _colcon_wrapper_run(tmp_path, {"CI_COLCON_ONLY": ""})
     assert "ADDOPTS=-p ci_skip_guard" in out
     assert "pytest_cov" not in out
-    assert "--packages-skip lucy_cli lucy_config_pipeline lucy_control_supervisor camera_ros" in out
+    assert "--packages-skip lucy_cli lucy_config_pipeline camera_ros" in out

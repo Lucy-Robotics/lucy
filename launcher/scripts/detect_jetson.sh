@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Bash helpers for Jetson detection. Logic lives in launcher/platform.py.
+# Bash helpers for Jetson detection. Logic lives in launcher/jetson.py.
 
 _LUCY_WS_ROOT="$(d="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; until [[ -f "$d/pixi.toml" || "$d" == / ]]; do d="$(dirname "$d")"; done; printf %s "$d")"
 
@@ -20,15 +20,5 @@ _lucy_jetson_py() {
 }
 
 lucy_is_jetson() {
-  _lucy_jetson_py -c "from launcher.platform import is_jetson; import sys; sys.exit(0 if is_jetson() else 1)"
-}
-
-lucy_headless_runtime_dir() {
-  _lucy_jetson_py -c "from launcher.platform import headless_runtime_dir; print(headless_runtime_dir(), end='')"
-}
-
-lucy_ensure_headless_runtime_dir() {
-  local dir
-  dir="$(_lucy_jetson_py -c "from launcher.platform import ensure_headless_runtime_dir; print(ensure_headless_runtime_dir(), end='')")"
-  export XDG_RUNTIME_DIR="$dir"
+  _lucy_jetson_py -c "from launcher.jetson import is_jetson; import sys; sys.exit(0 if is_jetson() else 1)"
 }

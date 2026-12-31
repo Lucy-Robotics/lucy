@@ -20,8 +20,8 @@ const status = (label: string, extra: object = {}) => JSON.stringify({
     robot: 'inmoov_urdf', status: 'loading', ready: false, index: 5, total: 8, label, ...extra,
 });
 
-assert.deepEqual(parseStackStatus(status('Starting control supervisor')), {
-    robot: 'inmoov_urdf', status: 'loading', ready: false, label: 'Starting control supervisor',
+assert.deepEqual(parseStackStatus(status('Starting controllers')), {
+    robot: 'inmoov_urdf', status: 'loading', ready: false, label: 'Starting controllers',
 }, 'a launcher stage is read as is');
 for (const [bad, why] of [
     [42, 'a non-string message'],

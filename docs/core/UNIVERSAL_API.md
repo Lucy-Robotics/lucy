@@ -1,8 +1,8 @@
 # Universal API
 
 `modules/core/api` (`lucy-api`, Rust) is the Universal API, the stack's web gateway to ROS 2
-([wp/114](https://projects.lucy-robotics.com/wp/114)). `web_ros_api.launch.py` starts it once `/config/get` exists, on
-`127.0.0.1`, port `PORT_API` (9180, plus the instance number), so each instance has its own. The control panel's
+([wp/114](https://projects.lucy-robotics.com/wp/114)). The `core.api@` unit starts it once `/config/get` exists, on
+`127.0.0.1`, on a port lucyd picks for each robot (`PORT_API`). The control panel's
 Vite server proxies it at `/api`, for instance `ws://<panel>/api/robot/stream`.
 
 An installed Lucy has no Vite server: `lucy-panel`, in the same crate, serves the built panel (`LUCY_PANEL_DIR`) on port

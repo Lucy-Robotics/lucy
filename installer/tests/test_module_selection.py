@@ -8,7 +8,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import module_selection as ms  # noqa: E402
 import install  # noqa: E402
-from launcher import package  # noqa: E402
 
 CAT = {
     "modules": [
@@ -164,6 +163,16 @@ def test_pixi_commands_always_name_the_environment():
     assert install.pixi_command(["lock"], "gazebo") == ["pixi", "lock"]
 
 
+@pytest.mark.parametrize("developer, builds_panel", [(True, False), (False, True)])
+def test_install_builds_the_panel_outside_developer_mode(monkeypatch, tmp_path, developer, builds_panel):
+    commands = []
+    monkeypatch.setenv("COLCON_DEFAULTS_FILE", "")
+    for name in ("build_local_realsense_optional", "ensure_macos_linker", "setup_firmware_toolchain"):
+        monkeypatch.setattr(install, name, lambda *a, **k: None)
+    install.build_workspace(tmp_path, lambda cmd, **_k: commands.append(cmd) or 0, lambda _m: None, developer=developer)
+    assert any(cmd[-1] == "panel-build" for cmd in commands) == builds_panel
+
+
 def test_minimal_build_skips_firmware_and_writes_colcon_defaults(tmp_path, monkeypatch):
     calls = []
     for name in ("ensure_macos_linker", "build_local_realsense_optional", "warm_up_macos_first_launch"):
@@ -176,16 +185,6 @@ def test_minimal_build_skips_firmware_and_writes_colcon_defaults(tmp_path, monke
     assert calls.index(["pixi", "run", "-e", "minimal", "rust-setup"]) < calls.index(["pixi", "run", "-e", "minimal", "ros-build"])
     skipped = json.loads(Path(install.os.environ.pop("COLCON_DEFAULTS_FILE")).read_text())["build"]["packages-skip"]
     assert "lucy_host" in skipped and "lucy_msgs" not in skipped
-
-
-def test_launcher_hides_packages_of_unselected_modules(tmp_path, monkeypatch):
-    selection = tmp_path / "installed.json"
-    monkeypatch.setattr(package.constants, "INSTALLED_MODULES_FILE", selection)
-    gazebo = {"id": "gazebo", "requires_module": "gazebo"}
-    assert package._pkg_visible(gazebo, dev_mode=False)
-    selection.write_text(json.dumps({"modules": ["core"]}))
-    assert not package._pkg_visible(gazebo, dev_mode=False)
-    assert package._pkg_visible({"id": "core"}, dev_mode=False)
 
 
 def test_hardware_sets_up_the_firmware_toolchain_in_the_selected_environment(tmp_path, monkeypatch):

@@ -1,11 +1,11 @@
 # SO-ARM101 URDF
 
 ROS 2 **Jazzy** description package for the **SO-ARM101** 6-DOF follower arm
-(STS3215 smart servos), integrated with Lucy bringup / ros2_control / Gazebo.
+(STS3215 smart servos), integrated with Lucy / ros2_control / Gazebo.
 
 ## Overview
 
-Standalone robot package (selected via `robot_package:=so_arm101_urdf`) with:
+Standalone robot package (selected in `lucy`) with:
 
 - Calibrated kinematics from `so101_new_calib.urdf`
 - ros2_control + `EmulatorSystem` (emulator backend) or `LucySystemHardware` (hardware backend)

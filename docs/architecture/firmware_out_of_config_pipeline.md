@@ -179,7 +179,3 @@ These came up while reading the code and are independent of this plan:
   own it.
 - The calibration session journal (`.calibration_session.yaml`) survives a normal restart after
   a successful apply and shows "calibration interrupted"; fix at startup.
-- Removing `lucy_bringup` and `lucy_control_supervisor` is a larger migration that depends on
-  lucyd reaching parity (see `docs/architecture/lucyd.md`, status: proof of concept). The
-  supervisor also carries the control gate and `/lucy_control/restart`, which `config_pipeline`
-  uses to reload.

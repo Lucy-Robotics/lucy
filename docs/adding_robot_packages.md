@@ -19,9 +19,9 @@ The rest of this page is for a robot that goes into Lucy itself, with Gazebo, RV
 
 ## A robot of the Lucy repo
 
-A robot is a ROS package under `modules/robots/` plus an entry in the Control Center config. Use [so_arm101_urdf](../modules/robots/so_arm101_urdf) as the minimal reference and [inmoov_urdf](../modules/robots/inmoov_urdf) for a full humanoid.
+A robot is a ROS package under `modules/robots/`. Use [so_arm101_urdf](../modules/robots/so_arm101_urdf) as the minimal reference and [inmoov_urdf](../modules/robots/inmoov_urdf) for a full humanoid.
 
-Related: [developer_lucy_packages.md](developer_lucy_packages.md), [launcher_packages.md](launcher_packages.md), [pixi_setup.md](pixi_setup.md).
+Related: [developer_lucy_packages.md](developer_lucy_packages.md), [pixi_setup.md](pixi_setup.md).
 
 ## 1. What Lucy expects
 
@@ -30,14 +30,13 @@ The config pipeline lists every installed package with a `config/control.launch.
 | File | Purpose |
 |------|---------|
 | `module.toml` | `name`, the robot's name in every interface (required), and a `summary` |
-| `launch/control.launch.py` | Returns `control_launch_description(package, package_root)`, plus what the robot adds |
 | `description/` | Xacro tree and meshes |
 | `config/control.launch.yaml` | `urdf_path`, `base_path` and, for the hardware backend, `bridge` (`host` or `mcu_bridge`) |
 | `config/robot_definition.yaml` | Boards, actuators, sensors, cameras and firmware: the robot's wiring, without calibration |
 
 Recommended: `gazebo/` (to run in Gazebo), `joint_preview.launch.py`, `rviz.launch.py`, an RViz config, a xacro smoke test and `docs/DEVELOPER.md`.
 
-`rviz`, `rviz_standalone` and `joint_preview` each call the function of the same name in `lucy_rviz.robot_launch` (`modules/addons/ros_gui/ros`), and `control` the one in `lucy_control_supervisor.robot_launch` (`modules/core/supervisor`). Copy them from `so_arm101_urdf`.
+`rviz`, `rviz_standalone` and `joint_preview` each call the function of the same name in `lucy_rviz.robot_launch` (`modules/addons/ros_gui/ros`). Copy them from `so_arm101_urdf`.
 
 Nothing generated is committed. At launch, Lucy seeds `~/.local/share/lucy/robots/<package>/hardware/active.yaml` from `robot_definition.yaml` (calibration then writes the limits there) and generates the ros2_control xacro, `controllers.yaml` and the Gazebo files into `~/.cache/lucy/robots/<package>/generated/`.
 
@@ -59,7 +58,6 @@ modules/robots/my_robot_urdf/
 │   ├── physics.xacro
 │   └── gazebo.yaml
 ├── launch/
-│   ├── control.launch.py
 │   ├── joint_preview.launch.py
 │   ├── rviz.launch.py
 │   └── rviz_standalone.launch.py
@@ -73,7 +71,7 @@ modules/robots/my_robot_urdf/
 
 **CMake:** install `launch`, `config`, `description`, `docs` and `gazebo` to `share/<package>/`.
 
-**package.xml:** copy `so_arm101_urdf`'s. Keep `lucy_control_supervisor`, `lucy_calibration`, `lucy_config_generator` and `lucy_config_store` as `exec_depend`. Do **not** add `lucy_ros2_control_hardware` (dependency cycle), nor `lucy_rviz`: without the `ros_gui` module the robot would no longer build.
+**package.xml:** copy `so_arm101_urdf`'s. Keep `lucy_calibration`, `lucy_config_generator` and `lucy_config_store` as `exec_depend`. Do **not** add `lucy_ros2_control_hardware` (dependency cycle), nor `lucy_rviz`: without the `ros_gui` module the robot would no longer build.
 
 ## 3. Steps
 
@@ -120,7 +118,7 @@ or use Control Panel **VALIDATE → ACTIVATE → RELOAD** with the new robot sel
 
 ### 3.4 Launch files
 
-Copy them from `so_arm101_urdf` and replace the package name, the entry xacro and the RViz config. `control.launch.py` forwards `urdf_path`, `base_path`, `controllers_yaml`, `use_mock_hardware` and `ros2_control_file` to `lucy_control_supervisor`.
+Copy them from `so_arm101_urdf` and replace the package name, the entry xacro and the RViz config. The backends start the controllers: a robot has no launch file for them.
 
 ### 3.5 Gazebo
 
@@ -136,30 +134,12 @@ pixi run lucyctl -- start lucy.simulation@my_robot_urdf:cube    # another world 
 
 A world is an SDF file of `modules/backends/gazebo/worlds`, available to every robot. Copy `default.sdf` to keep the world name `default`, the `camera` model and the physics plugin the backend relies on.
 
-### 3.6 Control Center entry
-
-Add a modifier to [launcher/config/launcher_config.json](../launcher/config/launcher_config.json) (or to `launcher_config.json.local` while you iterate):
-
-```json
-{
-  "id": "robot_my_robot",
-  "description": "(robot_package:=my_robot_urdf)",
-  "type": "modifier",
-  "dependencies": ["core"],
-  "conflicts": ["robot_inmoov", "robot_so_arm101", "robot_inmoov_i2"],
-  "command": "robot_package:=my_robot_urdf",
-  "requires_pkg": "my_robot_urdf",
-  "default_on": false
-}
-```
-
-The entry has no `name`: the launcher takes it from the robot's `module.toml`. Add `robot_my_robot` to the `conflicts` of the other robot entries so only one robot is selected.
-
-### 3.7 Build and check
+### 3.6 Build and check
 
 ```bash
 pixi run build
-LUCY_ROBOT_PACKAGE=my_robot_urdf pixi run core
+pixi run lucyd &
+pixi run lucyctl -- start lucy.emulator@my_robot_urdf --wait
 pixi run shell              # then: ros2 launch my_robot_urdf joint_preview.launch.py
 ```
 
@@ -175,8 +155,7 @@ pixi run shell              # then: ros2 launch my_robot_urdf joint_preview.laun
 - [ ] `lucy.simulation@<robot>` starts, when the robot has a `gazebo/` folder
 - [ ] Joint names match across URDF and `robot_definition.yaml`
 - [ ] Only GLB meshes, with `LICENSE-ASSETS.md`
-- [ ] `joint_preview` and `pixi run core` work with the new robot
-- [ ] Control Center entry and `conflicts` updated
+- [ ] `joint_preview` and `lucy.emulator@<robot>` start
 - [ ] Xacro smoke test passes (`pixi run test`)
 - [ ] No dependency on `lucy_ros2_control_hardware`
 
@@ -187,6 +166,6 @@ pixi run shell              # then: ros2 launch my_robot_urdf joint_preview.laun
 | `xacro` fails on a missing include | Wrong relative path from the entry xacro |
 | Controller won't load | Joint name mismatch between URDF and `robot_definition.yaml` |
 | Schema error on `servo_type` | Must be `180`, `270` or `300` |
-| Bringup loads the wrong URDF | `urdf_path` missing or wrong in `config/control.launch.yaml` |
+| Lucy loads the wrong URDF | `urdf_path` missing or wrong in `config/control.launch.yaml` |
 | "no robot definition to seed it from" | `config/robot_definition.yaml` missing, or the package not rebuilt |
 | Blue dots stuck on the slider | Expected: open-loop command echo |

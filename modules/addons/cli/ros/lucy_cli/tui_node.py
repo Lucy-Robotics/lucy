@@ -6,7 +6,6 @@ Entry point for the Lucy CLI TUI actuator node: connects the ROS layer
 import argparse
 from collections import deque
 import math
-import os
 import re
 import sys
 import time
@@ -568,29 +567,8 @@ def parse_sensors_yaml(yaml_string: str) -> dict:
         return {}
 
 
-# The file the launcher's readiness_check tests for: created only once the TUI is up, so the launcher reports LOADING during startup and RUNNING from the main menu on.
-# A second launcher instance sets LUCY_CLI_READY_FILE so it waits on its own lucy_cli.
-READY_MARKER = os.environ.get("LUCY_CLI_READY_FILE") or "/tmp/lucy_cli.ready"
-
-
-def _set_ready_marker():
-    try:
-        with open(READY_MARKER, "w") as f:
-            f.write(str(os.getpid()))
-    except OSError:
-        pass
-
-
-def _clear_ready_marker():
-    try:
-        os.remove(READY_MARKER)
-    except OSError:
-        pass
-
-
 def _fail(ros: LucyROSInterface, message: str):
     """Reports a startup failure, tears down ROS, and exits non-zero."""
-    _clear_ready_marker()
     print(message)
     ros.shutdown()
     rclpy.try_shutdown()
@@ -608,9 +586,6 @@ def main(args=None):
 
     sys_args = sys.argv[1:] if args is None else args
     parsed_args, ros_args = parser.parse_known_args(sys_args)
-
-    # Drop any stale marker from a previous run before we start fetching, so the launcher shows LOADING until this run reaches the main menu.
-    _clear_ready_marker()
 
     rclpy.init(args=ros_args)
     ros_interface = LucyROSInterface()
@@ -658,15 +633,11 @@ def main(args=None):
     print("Fetching initial client count...")
     ros_interface.get_initial_client_count()
 
-    # Config and client count are in; the main menu is about to render.
-    _set_ready_marker()
-
     try:
         run_tui(ros_interface, actuators, sensors, parsed_args.autorefresh)
     except KeyboardInterrupt:
         pass
     finally:
-        _clear_ready_marker()
         print("\nShutting down...")
         ros_interface.shutdown()
         rclpy.try_shutdown()

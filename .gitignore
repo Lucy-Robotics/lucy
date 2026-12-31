@@ -24,7 +24,7 @@ __pycache__/
 .env
 .env.local
 
-# Local launcher override (package list/toggles; takes precedence over config/launcher_config.json)
+# Override of the launcher that lucyd replaced, still in older clones
 launcher/config/launcher_config.json.local
 
 # Modules chosen on this clone (config.json) and what they resolve to (installed.json)

@@ -24,10 +24,6 @@ Pixi must be >= LUCY_PIXI_MIN_VERSION (default 0.85.0); when it is missing or to
 old install.py offers to run the official installer. LUCY_PIXI_AUTO_UPGRADE=1
 skips the prompt, LUCY_SKIP_PIXI_UPGRADE=1 fails instead.
 
-On Linux/macOS a missing tmux (needed by launch_lucy.sh) is installed with
-`pixi global install tmux`; an existing tmux is never replaced.
-LUCY_TMUX_AUTO_INSTALL=1 skips the prompt, LUCY_SKIP_TMUX_INSTALL=1 only warns.
-
 LUCY_YES=1 answers yes to every prompt, sudo included. Without a terminal and without it,
 the install stops at the first missing tool it would have asked about.
 
@@ -77,7 +73,6 @@ REQUIREMENT_DOCS = {
     "python": ("Python 3", "https://www.python.org/downloads/"),
     "git": ("Git", "https://git-scm.com/downloads"),
     "pixi": ("Pixi", "https://pixi.prefix.dev/latest/installation/"),
-    "tmux": ("tmux", "https://github.com/tmux/tmux/wiki/Installing"),
     "mesa": ("Mesa EGL driver", "https://docs.mesa3d.org/install.html"),
     "msvc": ("Visual Studio Build Tools (Desktop development with C++)",
              "https://visualstudio.microsoft.com/downloads/#build-tools-for-visual-studio-2022"),
@@ -491,63 +486,6 @@ def ensure_pixi(run_command: Callable = default_run_command, log: Log = print) -
                      f"{', '.join(str(d) for d in pixi_bin_dirs())} to PATH and re-run.")
     if not version_at_least(current, minimum):
         fail("pixi", f"pixi {current} still below {minimum} after install.")
-
-
-TMUX_INSTALL_COMMAND = ["pixi", "global", "install", "tmux"]
-
-
-def tmux_manual_hint() -> str:
-    if sys.platform == "darwin":
-        return "pixi global install tmux   (or: brew install tmux)"
-    return ("pixi global install tmux   "
-            "(or: sudo apt install tmux / sudo dnf install tmux / sudo pacman -S tmux)")
-
-
-def ensure_tmux(run_command: Callable = default_run_command, log: Log = print) -> Optional[str]:
-    """Install tmux with `pixi global` when it is missing. Linux/macOS only.
-
-    Any tmux already on PATH (system, Homebrew, an earlier pixi global install) is
-    kept as is: a second copy in ~/.pixi/bin would shadow it, since launch_lucy.sh
-    and Lucy.py put that directory first, and a tmux client cannot talk to a
-    server started by another version. pixi global needs neither sudo nor a
-    system package manager, and pixi is already there by now (ensure_pixi).
-
-    tmux is only needed to launch, so a declined or failed install does not stop
-    the build: the warning is returned, to be repeated at the end of the install.
-    With nobody to ask, it stops like a missing pixi: Lucy would not start.
-    """
-    if sys.platform == "win32":
-        return None
-    prepend_pixi_to_path()
-    if shutil.which("tmux"):
-        return None
-
-    def warn(reason: str) -> str:
-        message = (f"{reason} './launch_lucy.sh' (Launch in Lucy.py) needs tmux on Linux/macOS. "
-                   f"Install it with: {tmux_manual_hint()}")
-        log(f"WARNING: {message}")
-        return message
-
-    if env_flag("LUCY_SKIP_TMUX_INSTALL"):
-        return warn("tmux not found and LUCY_SKIP_TMUX_INSTALL is set.")
-
-    log("install: tmux not found - installing it with 'pixi global install tmux' (no sudo) ...")
-    log("install: (LUCY_SKIP_TMUX_INSTALL=1 to skip; LUCY_TMUX_AUTO_INSTALL=1 to skip prompt)")
-    try:
-        if not confirm_install("tmux", "Install tmux via pixi global?", "LUCY_TMUX_AUTO_INSTALL",
-                               default=True):
-            return warn("tmux install declined.")
-        run_command(TMUX_INSTALL_COMMAND)
-    except subprocess.CalledProcessError as exc:
-        return warn(f"'pixi global install tmux' failed (exit code {exc.returncode}).")
-
-    prepend_pixi_to_path()
-    tmux_path = shutil.which("tmux")
-    if not tmux_path:
-        return warn("'pixi global install tmux' finished but tmux is not on PATH "
-                    "(is PIXI_HOME set to somewhere other than ~/.pixi?).")
-    log(f"install: tmux ready ({tmux_path}).")
-    return None
 
 
 def ensure_egl_driver(
@@ -1032,11 +970,11 @@ def flow_tasks(root: Path, mode: InstallMode, developer: bool, skip_build: bool,
     """Every task of an install, declared in the order they always ran in.
 
         disk_check, real_python, system_ros
-          └ ensure_pixi ─ nix_ld ─ tmux, egl, msvc ─ prerequisites ─ [repair_clean ─ repair_lock] ─ [local_environment] ─ pixi_install
+          └ ensure_pixi ─ nix_ld ─ egl, msvc ─ prerequisites ─ [repair_clean ─ repair_lock] ─ [local_environment] ─ pixi_install
               └ (build_tasks: linker, colcon_prepare, then firmware + ROS and the panel together)
                   └ lucy_command
 
-    tmux, egl, msvc and everything that prompts are `interactive`: they run alone."""
+    egl, msvc and everything that prompts are `interactive`: they run alone."""
     skip_build = bool(skip_build)
     repair = mode == "repair"
     rebuild = mode == "build-only"
@@ -1063,8 +1001,6 @@ def flow_tasks(root: Path, mode: InstallMode, developer: bool, skip_build: bool,
                 needs=("disk_check", "real_python", "system_ros"), interactive=True, steps=0),
         # After ensure_pixi: pixi global binaries need nix-ld on NixOS.
         Task("nix_ld", check_nix_ld, needs=("ensure_pixi",), steps=0),
-        io_task("tmux", lambda rc, log: ensure_tmux(rc, log), io,
-                needs=("nix_ld",), interactive=True, steps=0),
         io_task("egl", lambda rc, log: ensure_egl_driver(modules, rc, log), io,
                 needs=("nix_ld",), interactive=True, steps=0),
         io_task("msvc", lambda rc, log: ensure_msvc(rc, log), io,
@@ -1072,7 +1008,7 @@ def flow_tasks(root: Path, mode: InstallMode, developer: bool, skip_build: bool,
         io_task("prerequisites",
                 lambda rc, log: require_prerequisites(developer=developer, project_root=root,
                                                       require_build_tools=not skip_build),
-                io, needs=("tmux", "egl", "msvc"), interactive=True, steps=0),
+                io, needs=("egl", "msvc"), interactive=True, steps=0),
         io_task("repair_clean",
                 lambda rc, log: (log("Repair: removing colcon artifacts (build/, install/, log/) ..."),
                                  remove_build_artifacts(root, log)),
@@ -1135,7 +1071,7 @@ def run_flow(
     tasks = flow_tasks(root, mode, developer, skip_build, modules, env, io or shared_io(run_command, log))
     results = run_graph(tasks, jobs if io else 1, cancel)
 
-    warnings = [w for w in [results.get("tmux"), results.get("egl")] if w]
+    warnings = [results["egl"]] if results.get("egl") else []
     warnings.extend(results.get("lucy_command") or [])
     return {"mode": mode, "developer": developer, "modules": modules, "environment": env,
             "skip_build": skip_build, "warnings": warnings}

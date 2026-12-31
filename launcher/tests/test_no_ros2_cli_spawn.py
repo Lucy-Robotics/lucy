@@ -19,8 +19,6 @@ SKIP_DIRS = {".pixi", "src", "build", "install", "log", "node_modules", ".git", 
 
 # Deliberate uses, with the reason each one cannot orphan a node or block.
 ALLOWED = {
-    # Top-level blocking call: launch owns the terminal and its own shutdown.
-    ("launcher/scripts/pixi_lucy_launch.py", "launch"),
     # Output is inherited, not piped, so nothing can block on a surviving child.
     ("launcher/scripts/ros_doctor.py", "doctor"),
 }

@@ -208,7 +208,7 @@ install_from_source() {
   fi
   cd "$dir"
   # Both go to ~/.pixi without sudo, so running this script is the consent.
-  export LUCY_PIXI_AUTO_UPGRADE=1 LUCY_TMUX_AUTO_INSTALL=1
+  export LUCY_PIXI_AUTO_UPGRADE=1
   exec python3 install.py "$@" <"$input"
 }
 

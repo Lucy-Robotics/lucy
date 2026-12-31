@@ -9,15 +9,13 @@ from rclpy.action import ActionServer
 from rclpy.action import CancelResponse
 from rclpy.action import GoalResponse
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
-from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.node import Node
-from std_srvs.srv import Trigger
 
 from .lucyd_client import LucydClient, LucydError
 from .pipeline_msgs import feedback_publisher
 from .pipeline_msgs import request_from_goal
 from .pipeline_msgs import result_to_msg
-from .reload_client import make_lucyd_reload, make_reload
+from .reload_client import make_lucyd_reload, reload_without_lucyd
 from .uptime_wait import make_wait_uptime
 from ..core.pipeline.execute import run_pipeline
 from ..core.pipeline.models import PipelinePaths
@@ -27,9 +25,6 @@ class PipelineActionServer(Node):
     _BUILD_TIMEOUT_SECONDS = int(
         os.environ.get("LUCY_PIPELINE_BUILD_TIMEOUT_SEC", "300")
     )
-    _RELOAD_SERVICE = "/lucy_control/restart"
-    _RELOAD_TIMEOUT_SECONDS = 15.0
-    _RELOAD_RESTART_TIMEOUT_SECONDS = 90.0
 
     def __init__(self, *, paths: PipelinePaths, config_store: ConfigStore):
         super().__init__("lucy_config_pipeline")
@@ -37,20 +32,9 @@ class PipelineActionServer(Node):
         self._store = config_store
         self._busy_lock = threading.Lock()
         self._busy = False
-        # The action's _execute callback blocks while waiting for the reload
-        # service response. To avoid a single-callback-group deadlock (and the
-        # related corruption from re-entering the executor via
-        # spin_until_future_complete), give the action and the reload client
-        # independent callback groups so the response can be dispatched on a
-        # different thread while _execute is still running.
         self._action_cb_group = MutuallyExclusiveCallbackGroup()
-        self._reload_cb_group = ReentrantCallbackGroup()
-        self._reload_client = self.create_client(
-            Trigger, self._RELOAD_SERVICE, callback_group=self._reload_cb_group
-        )
-        # Multi-robot (plan phase 5): when LUCY_LUCYD_UNIT is set, reload means
-        # "lucyd restarts <backend>.stack@<instance>" instead of the legacy
-        # Trigger service. "auto" finds the active *.stack@<LUCY_INSTANCE>.
+        # A reload is "lucyd restarts <backend>.stack@<instance>": LUCY_LUCYD_UNIT names
+        # the unit, "auto" finds the active *.stack@<LUCY_INSTANCE>.
         # Connected on the first reload, not here: config@ starts with robot@, so
         # stack@ may not be listed yet. Failing here killed the node and with it
         # /config/get.
@@ -67,7 +51,7 @@ class PipelineActionServer(Node):
         )
 
     def _lucyd_client(self) -> LucydClient | None:
-        """Return the lucyd client for reloads, connected on first use; None in legacy mode."""
+        """Return the lucyd client for reloads, connected on first use; None without a unit."""
         if not self._lucyd_unit:
             return None
         if self._lucyd is None:
@@ -108,14 +92,7 @@ class PipelineActionServer(Node):
             return make_lucyd_reload(
                 lucyd, unit=self._lucyd_unit, progress=progress, cancelled=cancelled
             )
-        return make_reload(
-            self._reload_client,
-            service=self._RELOAD_SERVICE,
-            timeout_seconds=self._RELOAD_TIMEOUT_SECONDS,
-            restart_timeout_seconds=self._RELOAD_RESTART_TIMEOUT_SECONDS,
-            progress=progress,
-            cancelled=cancelled,
-        )
+        return reload_without_lucyd
 
     def _execute(self, goal_handle):
         try:

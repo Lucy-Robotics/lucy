@@ -2,10 +2,8 @@
 
 import argparse
 import os
-import re
 import subprocess
 import sys
-import shutil
 
 try:
     import curses
@@ -30,29 +28,14 @@ def is_installed():
     return any(os.path.isfile(f) for f in ("install/setup.bash", "install/setup.bat"))
 
 PIXI_TASKS = (
-    ("pixi run core", "robot stack + Universal API on 9180"),
-    ("pixi run control-panel", "web UI on http://localhost:4004"),
-    ("pixi run rviz", "optional viewer, lucy add ros_gui"),
+    ("pixi run lucyd", "module daemon, Ctrl-C stops everything"),
+    ("pixi run lucyctl -- start control_panel.dev", "web UI on http://localhost:4004"),
+    ("pixi run lucyctl -- start lucy.emulator@so_arm101_urdf", "simulated robot"),
 )
-
-
-def ws_session(value):
-    """`-ws 2` or `-ws lucy_ws_2` -> lucy_ws_2: the Control Center instance to use.
-
-    The number shifts the instance's ports (launch_lucy.sh), so it is required."""
-    match = re.fullmatch(r"(?:lucy_ws_)?(\d+)", value.strip())
-    if not match:
-        raise argparse.ArgumentTypeError(f"expected N or lucy_ws_N, got {value!r}")
-    return f"lucy_ws_{int(match.group(1))}"
 
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="Lucy: install if needed, then the launch screen")
-    parser.add_argument(
-        "-ws", "--ws", type=ws_session, metavar="N",
-        help="Control Center instance to launch or join (lucy_ws_N, ports shifted by N); "
-        "default: lucy_ws_0, or the next free one",
-    )
     parser.add_argument("--no-open", action="store_true", help="do not open the control panel in the browser")
     return parser.parse_args(argv)
 
@@ -68,7 +51,7 @@ def confirm(prompt):
 
 
 def windows_main():
-    """Entry point on Windows, which has neither curses for the TUI nor tmux to drive.
+    """Entry point on Windows, which has no curses.
 
     Lucy-Setup.exe is the supported installer; this covers running Lucy.py directly.
     """
@@ -81,7 +64,7 @@ def windows_main():
 
     print("\nLucy is installed. Start each component in its own terminal:")
     for command, purpose in PIXI_TASKS:
-        print(f"  {command:<24} {purpose}")
+        print(f"  {command:<56} {purpose}")
     return 0
 
 
@@ -90,9 +73,6 @@ def check_prereqs():
         if not install.git_available():
             install.fail("git", "git not found in PATH")
         install.ensure_pixi()
-        install.ensure_tmux()
-        if sys.platform != "win32" and not install.command_ok(["tmux", "-V"]):
-            install.fail("tmux", f"tmux is missing or does not run. Install it with: {install.tmux_manual_hint()}")
     except (install.PrerequisiteError, subprocess.CalledProcessError) as exc:
         print(exc, file=sys.stderr)
         return False
@@ -174,9 +154,6 @@ if __name__ == "__main__":
     ros_notice = system_ros_notice(drop_system_ros())
     if ros_notice:
         print(f"NOTE: {ros_notice}")
-    if args.ws:
-        # launch_lucy.sh pins this session instead of picking the next free one.
-        os.environ["LUCY_TMUX_SESSION"] = args.ws
     if args.no_open:
         os.environ["LUCY_NO_OPEN"] = "1"
 

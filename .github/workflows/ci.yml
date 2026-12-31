@@ -100,8 +100,6 @@ jobs:
               - modules/backends/hardware/**
               - modules/core/calibration/lucy_calibration/firmware_link/**
               - modules/core/calibration/test/firmware_link/**
-              - modules/core/supervisor/lucy_control_supervisor/bridge_process/**
-              - modules/core/supervisor/test/test_bridge_process.py
             api:
               - *shared
               - modules/core/api/**
@@ -169,7 +167,7 @@ jobs:
       # ci_colcon_test.sh skips these; the old lucy_ros_packages CI tested them (lucy_cli has no tests).
       - name: colcon test (packages the workspace subset skips)
         env:
-          CI_COLCON_ONLY: lucy_config_pipeline lucy_control_supervisor camera_ros
+          CI_COLCON_ONLY: lucy_config_pipeline camera_ros
         run: pixi run -e full test-only --event-handlers console_direct+
       - run: pixi run -e full ros-coverage
       - uses: actions/upload-artifact@v4
@@ -379,7 +377,7 @@ jobs:
       runner: ubuntu-24.04-arm
 
   firmware-windows:
-    name: "Windows: host bridges, pipe client and bridge stop"
+    name: "Windows: host bridges and pipe client"
     needs: changes
     if: needs.changes.outputs.firmware_windows == 'true'
     runs-on: windows-latest
@@ -412,11 +410,6 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}/.github/scripts
         run: python -m pytest -q -p no:cacheprovider -p ci_skip_guard test/firmware_link
-      - name: pytest (bridge stop)
-        working-directory: modules/core/supervisor
-        env:
-          PYTHONPATH: ${{ github.workspace }}/.github/scripts
-        run: python -m pytest -q -p no:cacheprovider -p ci_skip_guard --noconftest test/test_bridge_process.py
 
   firmware-coverage:
     name: Firmware (upload coverage)

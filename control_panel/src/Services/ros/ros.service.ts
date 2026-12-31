@@ -19,7 +19,7 @@ export const ROS_URL_KEY = 'rosUrl';
 /**
  * roslib forwards the raw websocket `error` Event when the bridge is
  * unreachable, which stringifies as "[object Event]" — useless for users.
- * Turn it into actionable guidance that points at the Lucy bringup launch.
+ * Turn it into a message that names the address and the cause.
  */
 function describeRosFailure(error: unknown, url: string, opts?: { timeout?: boolean }): string {
     const detail = (() => {

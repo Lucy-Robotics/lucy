@@ -8,12 +8,10 @@ Conventions follow common packaging practice ([REP-149](https://www.ros.org/reps
 
 | Folder | Package | Responsibility |
 |--------|---------|----------------|
-| `modules/core/bringup` | `lucy_bringup` | `lucy.launch.py` (emulator backend, RViz, domain; Gazebo and hardware run under lucyd) and `web_ros_api.launch.py` (lucy_api + config pipeline). |
 | `modules/core/config_pipeline` | `lucy_config_pipeline` | Config and mesh services, `ConfigurePipeline` (validate, generate, build, flash, reload). |
 | `modules/core/config_generator` | `lucy_config_generator` | Hardware YAML to per-board firmware config, `ros2_control` xacro, `controllers.yaml`. |
 | `modules/core/config_store` | `lucy_config_store` | Config store over the truth dir, and its seeding from `robot_definition.yaml`. |
 | `modules/core/calibration` | `lucy_calibration` | Calibration rules, session and `calibration_node`. |
-| `modules/core/supervisor` | `lucy_control_supervisor` | Owns `robot_state_publisher`, `ros2_control_node`, host bridges and spawners; restarts them. |
 | `modules/backends/hardware/ros2_control_hardware` | `lucy_ros2_control_hardware` | `LucySystemHardware` plugin (f32 rad shared memory, `ActuatorSharedState`). |
 | `modules/core/msgs` | `lucy_msgs` | Messages, services, actions. |
 
@@ -25,12 +23,12 @@ From the repo root:
 
 ```bash
 pixi run build                                   # installed modules and panel, only what changed (-e full: every package)
-pixi run colcon build --symlink-install --packages-select lucy_bringup   # one package
+pixi run colcon build --symlink-install --packages-select lucy_calibration   # one package
 pixi run test                                    # build + colcon test (CI subset)
 pixi run colcon test --packages-select lucy_config_pipeline --event-handlers console_direct+
 ```
 
-`pixi run test` runs `.github/scripts/ci_colcon_test.sh`, which skips `lucy_cli`, `lucy_config_pipeline`, `lucy_control_supervisor` and `camera_ros`. The `ros` job of `.github/workflows/ci.yml` tests those three (lucy_cli has no tests) in a second step.
+`pixi run test` runs `.github/scripts/ci_colcon_test.sh`, which skips `lucy_cli`, `lucy_config_pipeline` and `camera_ros`. The `ros` job of `.github/workflows/ci.yml` tests the last two (lucy_cli has no tests) in a second step.
 
 Do not use `rosdep`: add dependencies to `pixi.toml` ([pixi_setup.md](../pixi_setup.md)).
 
@@ -42,11 +40,6 @@ Do not use `rosdep`: add dependencies to `pixi.toml` ([pixi_setup.md](../pixi_se
 - **Version**: the only version is the root `version.txt`.
 
 ## 3. Package notes
-
-### `lucy_bringup`
-
-- Launch: `ros2 launch lucy_bringup lucy.launch.py --show-args`. Arguments are listed in [modules/core/bringup/README.md](../../modules/core/bringup/README.md).
-- See `AUDIO.md` in the package. `realsense.launch.py` is in `camera_ros`, not included by `lucy.launch.py`.
 
 ### `lucy_ros2_control_hardware`
 

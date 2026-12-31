@@ -148,18 +148,6 @@ If you have multiple RealSense cameras:
 ros2 launch camera_ros realsense.launch.py serial_no:=<CAMERA_SERIAL_NUMBER>
 ```
 
-### Launch Full Lucy System
-
-The RealSense camera is automatically launched as part of the full Lucy system:
-
-```bash
-# Using launch script
-~/launch_lucy.sh
-
-# Or using ROS2 launch directly
-ros2 launch lucy_bringup lucy.launch.py
-```
-
 ## Published Topics
 
 All topics are published under the `/realsense` namespace.
@@ -208,26 +196,6 @@ ros2 service call /realsense/realsense2_camera/device_info realsense2_camera_msg
 ```
 
 ## Integration with Lucy System
-
-### Launch File Integration
-
-The RealSense camera is integrated into the main Lucy launch file (`lucy.launch.py`):
-
-```python
-# RealSense D435i Camera (replaces camera_ros)
-realsense_launch = IncludeLaunchDescription(
-    PythonLaunchDescriptionSource([
-        PathJoinSubstitution([
-            FindPackageShare('camera_ros'),
-            'launch',
-            'realsense.launch.py'
-        ])
-    ]),
-    launch_arguments={
-        'serial_no': LaunchConfiguration('realsense_serial'),
-    }.items()
-)
-```
 
 ### Namespace
 
