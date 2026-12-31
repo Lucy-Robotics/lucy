@@ -32,7 +32,8 @@ def mark_as_simulated(urdf: Path, robot_root: Path) -> None:
     capabilities = robot.find("lucy_capabilities")
     if capabilities is None:
         capabilities = ET.SubElement(robot.getroot(), "lucy_capabilities")
-    capabilities.set("simulated", "true")  # Read by isSimulated() of the panel.
+    # Read by isSimulated() of the panel and by the client registry.
+    capabilities.set("simulated", "true")
     # The extension MuJoCo defines for URDF.
     extension = ET.SubElement(robot.getroot(), "mujoco")
     # MuJoCo keeps only the collision shapes of a URDF by default.
