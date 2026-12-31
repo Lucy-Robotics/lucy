@@ -50,11 +50,11 @@ interface ActiveHardwareRosContextValue {
      * In URDF joint angles, with an identity mapping.
      */
     controllerConfigsFromActive: ControllerJointConfig[] | null;
-    /** The robot is loaded: until then `simulated` and `emulated` are false for any backend. */
-    described: boolean;
     /** The emulator or Gazebo runs, not a real robot. */
     simulated: boolean;
     emulated: boolean;
+    /** The robot is loaded: until then `simulated` and `emulated` are false for any backend. */
+    described: boolean;
     activeHardwareLoading: boolean;
     activeHardwareError: string | null;
     /** Increments on each successful `config/get` active fetch — editors may gate hydration on this. */
