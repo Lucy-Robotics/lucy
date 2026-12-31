@@ -121,8 +121,8 @@ Needs active controllers, `ros2_control_node` with `LucySystemHardware` (or Gaze
 
 | Path | Purpose |
 |------|---------|
-| `modules/backends/hardware/ros2_control_hardware/src/lucy_system.cpp` | HI plugin |
-| `modules/backends/hardware/ros2_control_hardware/src/include/shared_memory_channel.hpp` | f32 SHM layout |
+| `modules/drivers/control_chain/ros2_control_hardware/src/lucy_system.cpp` | HI plugin |
+| `modules/drivers/control_chain/ros2_control_hardware/src/include/shared_memory_channel.hpp` | f32 SHM layout |
 | Generator templates | xacro / board YAML / controllers |
 | `modules/backends/hardware/` | RP2040 Servo2040 + host Feetech |
 

@@ -14,7 +14,7 @@ import yaml
 
 ROBOTS = Path(__file__).resolve().parents[3] / "robots"
 PACKAGES = sorted(p.parent for p in ROBOTS.glob("*/package.xml"))
-DRIVERS = ROBOTS.parent / "backends" / "hardware" / "drivers"
+DRIVERS = ROBOTS.parent / "drivers" / "control_chain"
 
 
 def test_the_robot_packages_are_found():

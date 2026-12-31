@@ -201,7 +201,7 @@ def test_removing_hardware_drops_the_firmwares_and_drivers_it_brought(clone, cap
     assert "cannot remove feetech: needed by host" in capsys.readouterr().err
     assert lucy_cli.main(["remove", "hardware"]) == 0
     assert calls == [["--modules", "so_arm101_urdf"]]
-    assert "- hardware, host, feetech, serial" in capsys.readouterr().out
+    assert "- hardware, host, control_chain, feetech, serial" in capsys.readouterr().out
 
 
 def test_adding_an_installed_module_or_removing_a_missing_one_does_nothing(clone, capsys):

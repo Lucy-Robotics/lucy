@@ -15,7 +15,7 @@ sys.path[:0] = [
 import bridge_exec  # noqa: E402
 from lucy_config_generator import actuators  # noqa: E402
 
-FEETECH = Path(__file__).resolve().parents[2] / "drivers" / "feetech" / "actuators.yaml"
+FEETECH = Path(__file__).resolve().parents[4] / "drivers" / "control_chain" / "feetech" / "actuators.yaml"
 SOURCE = """
 boards: {linux_arm: {}, rp2040_hand: {serial_id: S}}
 actuators:

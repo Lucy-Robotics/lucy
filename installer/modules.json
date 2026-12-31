@@ -283,13 +283,12 @@
       "description": "Drives the real robot: firmwares and host bridges.",
       "module_type": "backend",
       "requires": [
+        "control_chain",
         "core"
       ],
       "when": {},
       "default": false,
-      "packages": [
-        "lucy_ros2_control_hardware"
-      ],
+      "packages": [],
       "panel": false,
       "pixi_feature": true,
       "e2e": null,
@@ -302,6 +301,7 @@
       "description": "Physics simulation behind the real robot's control chain.",
       "module_type": "backend",
       "requires": [
+        "control_chain",
         "core",
         "hardware"
       ],
@@ -411,6 +411,26 @@
       "path": "modules/backends/hardware/firmwares/rp2040"
     },
     {
+      "id": "control_chain",
+      "name": "control_chain",
+      "description": "What the real robot and MuJoCo share to drive the motors.",
+      "module_type": "driver",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_feetech",
+        "lucy_ros2_control_hardware"
+      ],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {},
+      "path": "modules/drivers/control_chain"
+    },
+    {
       "id": "feetech",
       "name": "feetech",
       "description": "Feetech bus servos, with EEPROM homing.",
@@ -422,9 +442,7 @@
       ],
       "when": {},
       "default": false,
-      "packages": [
-        "lucy_feetech"
-      ],
+      "packages": [],
       "panel": false,
       "pixi_feature": false,
       "e2e": null,
