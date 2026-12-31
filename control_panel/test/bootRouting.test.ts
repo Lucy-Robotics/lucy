@@ -3,13 +3,13 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { act, openPageAt, render, wait, waitFor } from './react-harness.ts';
+import { act, render, wait, waitFor } from './react-harness.ts';
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { describeRobot } from './describeRobot.ts';
-import { fakeLucyd, refusingLucyd } from './fakeLucyd.ts';
+import { fakeLucyd } from './fakeLucyd.ts';
 import { fakePipeline } from './fakePipeline.ts';
 import { fakeRosConnection } from './fakeRosConnection.ts';
 import { HARDWARE_CONFIG } from './fixtures/backendReplies.ts';
@@ -27,8 +27,9 @@ const Boot = () => {
     return null;
 };
 
-/** Opens the panel connected to a real arm of `robot` whose bound preset is not active. */
-async function openPanel(robot: string) {
+/** Connects to a real arm of `robot` whose bound preset is not active, while lucyd runs `unit` for inmoov_urdf. */
+async function plugArm(unit: string | null, robot = 'inmoov_urdf') {
+    const lucyd = fakeLucyd(['emulator', 'hardware']);
     const ros = fakeRosConnection({ services: {
         '/config/get': { ...HARDWARE_CONFIG(), robot_package: robot },
         '/config/activate': { success: true, message: '' },
@@ -37,23 +38,17 @@ async function openPanel(robot: string) {
     fakePipeline(ros, () => ({ success: true, message: '', boards_flashed: [], errors: [] }));
     const page = await render(React.createElement(MemoryRouter, null, React.createElement(ActiveHardwareRosProvider, null,
         React.createElement(RobotInstancesProvider, null, React.createElement(Boot)))));
+    if (unit) await lucyd.setUnit(`${unit}@inmoov_urdf`, 'active');
+    await ros.setConnection('connected');
     const activations = () => ros.serviceCalls('/config/activate').length;
     const settle = () => act(() => wait(300));
     const close = async () => {
         await page.unmount();
         await describeRobot(null);
         await ros.setConnection('disconnected');
+        lucyd.restore();
     };
-    return { connect: () => ros.setConnection('connected'), activations, settle, close };
-}
-
-/** Connects to an arm of `robot` while lucyd runs `unit` for inmoov_urdf. */
-async function plugArm(unit: string | null, robot = 'inmoov_urdf') {
-    const lucyd = fakeLucyd(['emulator', 'hardware']);
-    const { connect, activations, settle, close } = await openPanel(robot);
-    if (unit) await lucyd.setUnit(`${unit}@inmoov_urdf`, 'active');
-    await connect();
-    return { lucyd, activations, settle, close: () => close().then(lucyd.restore) };
+    return { lucyd, activations, settle, close };
 }
 
 for (const [answer, unit, robot] of [
@@ -88,24 +83,5 @@ for (const [name, unit] of [
         const count = activations();
         await close();
         assert.deepEqual({ isActivated, count }, { isActivated: true, count: 1 });
-    });
-}
-
-for (const [page, url, expected] of [
-    ['a phone, which cannot know whose robot answers, activates no preset', 'http://192.168.1.20:4004/', 0],
-    ['this machine without lucyd activates the bound preset once', 'http://localhost:4004/', 1],
-] as const) {
-    test(`connecting from ${page}`, async () => {
-        const lucyd = refusingLucyd();
-        openPageAt(url);
-        const { connect, activations, settle, close } = await openPanel('inmoov_urdf');
-        await connect();
-        await describeRobot(REAL);
-        await settle();
-        const count = activations();
-        await close();
-        openPageAt('http://localhost/');
-        lucyd.restore();
-        assert.equal(count, expected);
     });
 }

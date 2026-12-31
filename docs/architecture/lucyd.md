@@ -276,9 +276,7 @@ rename the file, it refuses to start. When it cannot write it, it logs the first
   requests that are not local (403 for HTTP, destroyed socket for an upgrade): open the panel on
   `localhost` to use it. There is no opt-out; a LAN browser would be refused by lucyd's Origin
   check anyway. A phone still controls the robot already running: `^/api/` follows the API port of
-  the first instance in `.lucy/run/instances.json`. It cannot start or stop one, and as it cannot
-  tell whether the robot is the one lucyd runs, opening the panel there does not activate the preset bound to the arm:
-  activate it from Configuration. A reverse proxy on the same host connects from loopback: the relay refuses it when
+  the first instance in `.lucy/run/instances.json`. It cannot start or stop one. A reverse proxy on the same host connects from loopback: the relay refuses it when
   it sends the public `Host` or a forwarding header (`X-Forwarded-For`, `X-Real-IP`, `Forwarded`, `Via`).
   nginx's bare `proxy_pass` sends neither and looks local, so block `/lucyd` in the proxy, or route it as in
   [Public website](#public-website). Known gap: `^/api/` and
