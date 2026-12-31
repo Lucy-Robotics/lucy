@@ -58,6 +58,7 @@ def test_a_mesh_that_mujoco_cannot_read_is_named_and_replaced_by_the_visual(capl
 
 BOX = '<collision><geometry><box size="0.1 0.1 0.1"/></geometry></collision>'
 WEDGE = "v 0 0 0\nv {0} 0 0\nv 0 {0} 0\nv 0 0 {0}\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n"
+TRIANGLES = DAE.format(shape="triangles")
 FLAT = "v 0 0 0\nv 0.1 0 0\nv 0 0.1 0\nv 0.1 0.1 0\nf 1 2 3\nf 2 4 3\n"
 
 
@@ -111,9 +112,15 @@ def test_a_mesh_weighs_its_link_by_its_volume_even_if_another_link_only_draws_it
     [
         ("part.dae", DAE.format(shape="polylist"), "<polylist> is not read"),
         ("part.dae", "<COLLADA>", "no element found"),
+        ("part.dae", TRIANGLES.replace("#part", "#gone"), "#gone"),
+        ("part.dae", TRIANGLES.replace("#points", "#gone"), "not valid"),
+        ("part.dae", TRIANGLES.replace("0 7 1", "9 7 1"), "index 9"),
         ("part.stl", "broken", "stl"),
     ],
-    ids=["polylist", "cut xml", "broken stl"],
+    ids=[
+        *("polylist", "cut xml", "unknown geometry", "unknown points"),
+        *("unknown corner", "broken stl"),
+    ],
 )
 def test_a_refused_mesh_is_left_out_and_its_reason_logged(
     tmp_path, caplog, file, content, reason

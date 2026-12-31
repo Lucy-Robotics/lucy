@@ -40,3 +40,14 @@ def test_a_shape_that_is_not_read_names_its_file(tmp_path):
     file.write_text(DAE.format(shape="polylist"), encoding="utf-8")
     with pytest.raises(ValueError, match="part.dae: <polylist> is not read"):
         read_collada(file)
+
+
+@pytest.mark.parametrize("indices", ["", "<p/>"], ids=["no indices", "empty indices"])
+def test_a_shape_without_triangles_leaves_the_rest_of_its_part(tmp_path, indices):
+    whole = DAE.format(shape="triangles")
+    empty = f"""<triangles count="0">
+      <input semantic="VERTEX" source="#corners" offset="0"/>{indices}
+    </triangles>"""
+    file = tmp_path / "part.dae"
+    file.write_text(whole.replace("</mesh>", f"{empty}</mesh>"), encoding="utf-8")
+    assert len(read_collada(file)[1]) == 1
