@@ -44,15 +44,15 @@ impl Engine {
                 if theirs.contains_key(*member) {
                     continue;
                 }
+                let mut only_theirs = theirs.keys().filter(|unit| !members.contains_key(*unit));
                 // A robot that failed leaves the rest of its programs running.
                 let runs = is_live
-                    || theirs.keys().any(|unit| {
-                        !members.contains_key(unit)
-                            && self.is_up(unit)
+                    || only_theirs.clone().any(|unit| {
+                        self.is_up(unit)
                             && !self.is_stopping(unit)
                             && (has_failed || self.requires_other_than(unit, &members))
                     });
-                if runs || theirs.keys().any(|unit| self.is_stopping(unit)) {
+                if runs || only_theirs.any(|unit| self.is_stopping(unit)) {
                     conflicts.entry(claim).or_insert((key, runs));
                 }
             }
