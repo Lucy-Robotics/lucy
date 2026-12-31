@@ -9,6 +9,7 @@ import {
     effortRatio,
     FULL_HEAT_LOAD,
     loadsByJoint,
+    reportsEffort,
 } from '../src/Utils/jointEffort.utils.ts';
 
 
@@ -46,7 +47,24 @@ function loadsAreReadFromTheDynamicJointState() {
     assert.deepEqual([...loads], [['a', -0.25], ['b', 0]]);
 }
 
+const stateWith = (values: Record<string, number>) => ({
+    joint_names: ['a'],
+    interface_values: [{ interface_names: Object.keys(values), values: Object.values(values) }],
+});
+
+function effortIsReportedByAnArmThatAnswersRealOrSimulated() {
+    assert.equal(reportsEffort(stateWith({ position: 1, load: 0, link_lost: 0 })), true);
+    assert.equal(reportsEffort(stateWith({ position: 1, load: 0.2, link_lost: 1 })), false);
+}
+
+function aBackendWithoutLoadsReportsNoEffort() {
+    assert.equal(reportsEffort(stateWith({ position: 1, effort: 0 })), false);
+    assert.equal(reportsEffort({}), false);
+}
+
 const checks = [
+    effortIsReportedByAnArmThatAnswersRealOrSimulated,
+    aBackendWithoutLoadsReportsNoEffort,
     ratioIsTheLoadWhateverTheDirection,
     ratioStaysAtOneAboveFullLoad,
     heatIsFullAtFullHeatLoadInEitherDirection,

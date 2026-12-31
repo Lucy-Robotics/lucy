@@ -132,10 +132,9 @@ class ConfigServicesNode(Node):
                 return res
 
             if req.activate:
-                self._store.require_not_applying()
-            self._store.write_named_yaml(req.config_name, req.config_yaml)
-            if req.activate:
-                self._store.activate(req.config_name)
+                self._store.save_and_activate(req.config_name, req.config_yaml)
+            else:
+                self._store.write_named_yaml(req.config_name, req.config_yaml)
             res.success = True
             res.message = "saved"
         except ValueError as e:

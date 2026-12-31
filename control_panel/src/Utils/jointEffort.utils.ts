@@ -20,3 +20,9 @@ export function effortHeat(load: number): number {
 export function loadsByJoint(state: DynamicJointState): Map<string, number> {
     return interfaceValuesByJoint(state, 'load');
 }
+
+/** False for a backend that simulates no effort, and while the arm does not answer: its last loads are stale. */
+export function reportsEffort(state: DynamicJointState): boolean {
+    const isLinkLost = [...interfaceValuesByJoint(state, 'link_lost').values()].some((lost) => lost >= 0.5);
+    return loadsByJoint(state).size > 0 && !isLinkLost;
+}

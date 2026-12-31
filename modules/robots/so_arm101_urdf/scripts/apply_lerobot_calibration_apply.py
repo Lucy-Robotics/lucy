@@ -25,6 +25,7 @@ from apply_lerobot_calibration_io import preset_path
 from apply_lerobot_calibration_io import template_config
 from apply_lerobot_calibration_io import template_text
 from lucy_calibration import rules as _rules
+from lucy_config_generator.atomic_write import atomic_write_text
 from lucy_config_generator.fitted_actuators import with_fitted_actuators_of
 import yaml
 
@@ -118,7 +119,7 @@ def run(
         if unchanged:
             print(f"{path}: already up to date")
         else:
-            path.write_text(text, encoding="utf-8")
+            atomic_write_text(path.resolve(), text)
             print(f"{path}: {'created' if not exists else 'updated'}")
 
     if use_new_preset:

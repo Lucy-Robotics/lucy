@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable
 import threading
 import time
+import xml.etree.ElementTree as ET
 
 from control_msgs.msg import DynamicJointState
 from lucy_msgs.srv import ClientControl
@@ -43,6 +44,7 @@ CONTROL_BLOCKED_TOPIC = "/lucy/control_blocked"
 GET_CLIENT_COUNT_SERVICE = "/lucy/get_client_count"
 CONTROL_SERVICE = "/lucy/control"
 DYNAMIC_JOINT_STATES_TOPIC = "/dynamic_joint_states"
+ROBOT_DESCRIPTION_TOPIC = "/robot_description"
 CONTROL_LOCK_SERVICE = "/lucy/control_lock"
 
 TICK_PERIOD_S = 1.0
@@ -83,6 +85,7 @@ class ClientRegistryNode(Node):
         self._lock_owner: str = ""
         self._socket_count: int | None = None
         self._blocked_reason = ""
+        self._simulated = False
         self._read_active_config = read_active_config
         self._min_volts: dict[str, float] = {}
         self._actuator_specs_error = ""
@@ -111,6 +114,9 @@ class ClientRegistryNode(Node):
             DYNAMIC_JOINT_STATES_TOPIC,
             self._on_dynamic_joint_states,
             10,
+        )
+        self.create_subscription(
+            String, ROBOT_DESCRIPTION_TOPIC, self._on_robot_description, _LATCHED_QOS
         )
         self.create_service(GetInt, GET_CLIENT_COUNT_SERVICE, self._on_get_client_count)
         self.create_service(ClientControl, CONTROL_SERVICE, self._on_control)
@@ -198,6 +204,10 @@ class ClientRegistryNode(Node):
         with self._state_lock:
             self._min_volts = min_volts
 
+    def _on_robot_description(self, msg: String) -> None:
+        # MuJoCo runs the plugin of the real robot: only its tag tells them apart.
+        self._simulated = ET.fromstring(msg.data).find("mujoco") is not None
+
     def _on_dynamic_joint_states(self, msg: DynamicJointState) -> None:
         answering = arm_answering(msg)
         volts = extract_voltages(msg)
@@ -205,6 +215,7 @@ class ClientRegistryNode(Node):
             reason = blocked_reason(
                 arm_answering=answering,
                 servo_powered=supply_present(volts, self._min_volts),
+                simulated=self._simulated,
             )
             reason_changed = reason != self._blocked_reason
             self._blocked_reason = reason

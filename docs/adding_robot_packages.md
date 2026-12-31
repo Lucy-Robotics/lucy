@@ -95,7 +95,7 @@ modules/robots/my_robot_urdf/
 
 The repo holds compressed GLBs only: `full/` and `light/` variants per mesh, served to the control panel. Convert your originals with [tools/mesh_tools](../tools/mesh_tools/README.md) where they live, and commit only the GLBs. Put the mesh license in `description/robot_description/LICENSE-ASSETS.md`.
 
-RViz and the Gazebo backend need the original files, which are not in the repo: publish them as an archive and list it in `config/sim_meshes.yaml` (url, sha256, size), they are downloaded on first use.
+RViz and the Gazebo and MuJoCo backends need the original files, which are not in the repo: publish them as an archive and list it in `config/sim_meshes.yaml` (url, sha256, size), they are downloaded on first use.
 
 ### 3.3 Robot definition
 
@@ -126,7 +126,7 @@ Copy them from `so_arm101_urdf` and replace the package name, the entry xacro an
 
 The robot package has no launch file, world or plugin for Gazebo: `modules/backends/gazebo` owns them. The robot only provides two files, and without them lucyd refuses to simulate it:
 
-- `gazebo/physics.xacro`: the links, joints and `<gazebo reference="…">` tags added to the description in the simulation only: friction, contact stiffness, `self_collide`, a base fixed to the world.
+- `gazebo/physics.xacro`: the links, joints and `<gazebo reference="…">` tags added to the description in the simulation only: friction, contact stiffness, `self_collide`, a base fixed to the world. MuJoCo reads only `self_collide` from it.
 - `gazebo/gazebo.yaml`: `camera_pose: [x, y, z, roll, pitch, yaw]` of the external camera, and optionally `physics_engine`, a gz-physics plugin other than the default.
 
 ```bash

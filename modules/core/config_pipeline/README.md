@@ -31,11 +31,24 @@ The config store (`ConfigStore`) comes from `lucy_config_store`, which owns the 
 
 - `dry_run` wins over the other flags and has no effect on the robot, the cache or the firmware. Without it, `build_only` with `simulation_only` is refused.
 - **Stale preset**: hardware apply and `simulation_only` use the active configuration only, frozen once for validation, renders, firmware and cache. An empty `mapping_file` means the active one. A preset must match its name and content (`meta:`, comments and key order are ignored), a YAML path its content. Otherwise the run is refused before any write and never activates anything: activate the preset again. When `active.yaml` does not match the current robot definition, activating is not enough: restart the configuration service, which reseeds it, then calibrate again if needed. `dry_run` and `build_only` accept a preset that is not active.
-- **Changed during the run**: `config/activate`, and `config/save` with `activate`, are refused until a hardware apply or `simulation_only` run ends. The restarted stack reads `active.yaml` again. When another process edited it and its content is no longer the one the run applied, the reload is refused and the run fails; boards already flashed keep the applied configuration.
 - **Limit**: the panel sends three separate requests (dry run, activate, apply) without a revision token. A preset saved and activated again under the same name between two of them is applied without having been checked by the dry run.
 - **Flash marker** (`flashed_name`, `flashed_at` in `active.yaml`): cleared just before the first write, and set again only when every board of the robot with a `serial_id` was confirmed in the same run. A partial selection leaves it empty.
 - **Failures**: `boards_flashed` keeps the boards confirmed before the failure. A USB or uptime timeout means the flash is not confirmed; the board may have been written. A failed reload after a complete flash keeps the marker.
 - **Cancel**: checked before each phase and before each board. The running command finishes, no later step starts, and the goal ends as canceled. After the last flash, only the reload is skipped.
+
+### Locks
+
+Two locks between processes, both refused at once with a readable message when busy, and freed by the system when their holder dies:
+
+| Lock | One per | Held by |
+|------|---------|---------|
+| Configuration (`.config.lock`) | configuration directory | hardware apply and `simulation_only`, from before `active.yaml` is read until the reload returns; `config/activate`, `config/delete`, `config/save` with `activate`, a save of `default`, seeding, and `apply_lerobot_calibration.py` |
+| Firmware (`.firmware.lock`) | firmware `source_dir` | hardware apply and `build_only`, from the board tables to the last flash (released before the reload, or at the end of the run when it flashes an Arduino Mega), and `pixi run firmware-flash-mega` |
+
+- Always taken in this order: configuration, firmware, then the cache lock of `ensure_generated()`. `dry_run` takes none; `simulation_only` and runs whose boards all have an empty `serial_id` do not take the firmware lock and install no board table.
+- Reading, and saving any preset other than `default`, stay possible during a run: the calibration wizard never loses its result.
+- The processes restarted by the reload do not need the configuration lock, unless the robot definition changed. See `lucy_config_store` for seeding under a held lock.
+- **Limit**: an editor or script that writes `active.yaml` directly ignores the lock. The run checks the active name and content again before the first flash, before it writes the flash marker and before the reload. If they changed, it stops, keeps the confirmed boards and reports the state as not confirmed. A write between one of these checks and the next step is not seen. Other firmware builds (`firmware-build-*`, `colcon`, `make`) do not take the firmware lock.
 
 Decoupling **GENERATE** from **BUILD** is what lets the LCP "SIMULATION ONLY" toggle update URDF limits and ros2_control wiring without a firmware build.
 

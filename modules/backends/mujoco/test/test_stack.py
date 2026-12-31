@@ -1,0 +1,115 @@
+# Copyright 2026 Lucy Robotics Team
+#
+# SPDX-License-Identifier: GPL-3.0-only
+
+import os
+from pathlib import Path
+import shlex
+import subprocess
+import sys
+import tomllib
+import xml.etree.ElementTree as ET
+
+from lucy_mujoco.simulation import Simulation
+import numpy as np
+import pytest
+
+MODULE = Path(__file__).resolve().parents[1]
+ROBOTS = MODULE.parents[1] / "robots"
+EXAMPLE = MODULE.parents[2] / "installer/examples/robot"
+
+
+@pytest.fixture(scope="module")
+def write_urdf(tmp_path_factory):
+    """Run the unit of module.toml that writes the URDF, as lucyd does."""
+    cache = tmp_path_factory.mktemp("cache")
+
+    def write(robot: str) -> str:
+        run_dir = tmp_path_factory.mktemp(Path(robot).name)
+        units = tomllib.loads((MODULE / "module.toml").read_text(encoding="utf-8"))
+        command = shlex.join(units["units"]["urdf@"]["exec"])
+        command = command.replace("%w/modules/robots/%1", str(ROBOTS / robot))
+        _python, *arguments = shlex.split(command.replace("%t/%i", str(run_dir)))
+        # Not the calibration of whoever runs the tests.
+        env = {
+            **os.environ,
+            "LUCY_CACHE_DIR": str(cache),
+            "LUCY_DATA_DIR": str(run_dir / "data"),
+        }
+        subprocess.run([sys.executable, *arguments], check=True, env=env)
+        return (run_dir / "robot.urdf").read_text(encoding="utf-8")
+
+    return write
+
+
+@pytest.mark.parametrize(
+    "robot",
+    [*sorted(file.parent for file in ROBOTS.glob("*/package.xml")), EXAMPLE],
+    ids=lambda robot: robot.name,
+)
+def test_every_robot_is_shown_and_stands_still(robot, write_urdf):
+    simulation = Simulation(write_urdf(str(robot)))
+    for group in simulation.groups:
+        simulation.command(group, group.default, np.ones(len(group.joints), dtype=bool))
+    simulation.advance_to(0.5)
+    assert simulation.model.ngeom > 1  # More than the floor.
+    assert not simulation.data.warning.number.any()
+    for group in simulation.groups:
+        angles = simulation.servo_angles(group)
+        assert angles == pytest.approx(group.default, abs=np.radians(1))
+
+
+def test_the_stack_outlives_the_torque_gate_which_leaves_a_robot_without_motors():
+    units = tomllib.loads((MODULE / "module.toml").read_text(encoding="utf-8"))["units"]
+    assert "mujoco.torque@%i" in units["stack@"]["wants"]
+    assert "mujoco.torque@%i" not in units["stack@"]["requires"]
+
+
+def test_the_urdf_tells_the_panel_that_the_robot_is_simulated(write_urdf):
+    robot = ET.fromstring(write_urdf("so_arm101_urdf"))
+    assert robot.find("mujoco") is not None
+    assert robot.find("link[@name='world']") is None
+
+
+def test_the_shoulders_of_inmoov_i2_reach_their_limits(write_urdf):
+    simulation = Simulation(write_urdf("inmoov_i2_urdf"))
+    shoulders = ("left_shoulder_y_joint", "right_shoulder_y_joint")
+    limits = [simulation.model.joint(name).range[1] for name in shoulders]
+    for group in simulation.groups:
+        goal = group.joint_angles(group.default)
+        for name, limit in zip(shoulders, limits):
+            if name in group.joints:
+                goal[group.joints.index(name)] = limit
+        torque_on = np.ones(len(group.joints), dtype=bool)
+        simulation.command(group, group.servo_angles(goal), torque_on)
+    simulation.advance_to(3.0)
+    angles = [simulation.data.joint(name).qpos[0] for name in shoulders]
+    assert angles == pytest.approx(limits, abs=np.radians(2))
+
+
+def test_the_lower_arm_of_so_arm101_crosses_its_shoulder_as_in_gazebo(write_urdf):
+    simulation = Simulation(write_urdf("so_arm101_urdf"))
+    (group,) = simulation.groups
+    # The wrist folds so that the gripper stays clear of the floor.
+    pose = {"Pitch": 23, "Elbow": 90, "Wrist_Pitch": -90}
+    goal = np.radians([pose.get(name, 0) for name in group.joints])
+    torque_on = np.ones(len(group.joints), dtype=bool)
+    simulation.command(group, group.servo_angles(goal), torque_on)
+    simulation.advance_to(3.0)
+    angles = [simulation.data.joint(name).qpos[0] for name in group.joints]
+    assert angles == pytest.approx(goal, abs=np.radians(1))
+
+
+def test_the_window_draws_the_visuals_of_inmoov_i2_and_not_its_collisions(write_urdf):
+    urdf = write_urdf("inmoov_i2_urdf")
+    model = Simulation(urdf).model
+    drawn_by_default = model.geom_group < 3
+    of_the_robot = model.geom_bodyid > 0  # Leaves the floor out.
+    drawn = np.flatnonzero(drawn_by_default & of_the_robot)
+    assert not model.geom_contype[drawn].any()
+    links = [model.body(model.geom_bodyid[geom]).name for geom in drawn]
+    assert sorted(links) == sorted(
+        link.get("name")
+        for link in ET.fromstring(urdf).iterfind("link")
+        for _ in link.iterfind("visual")
+    )
