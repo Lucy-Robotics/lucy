@@ -224,7 +224,9 @@ export const RobotControlPanel: React.FC = () => {
         ? `Lucy is not ready (${stackStatus.label || stackStatus.status})`
         : '';
     const stackNotReady = isAnotherLucy ? 'not your robot, start it again' : lucyNotReady;
-    const unavailableReason = (moduleUpdate.isUpdating ? 'the modules are updating' : stackNotReady) || controlUnavailableReason(blockedReason, calibrationIdentity);
+    const unavailableReason = (moduleUpdate.isUpdating ? 'the modules are updating' : stackNotReady)
+        || (isAnotherLucy === null ? 'checking that this is your robot' : '')
+        || controlUnavailableReason(blockedReason, calibrationIdentity);
     const isSwitching = switchingTo !== null || switchingBackend !== null;
     const wait = useRobotWait({
         isAskingLucyd,

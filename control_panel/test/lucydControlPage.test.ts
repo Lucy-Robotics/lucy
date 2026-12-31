@@ -300,6 +300,17 @@ for (const [answer, backend, urdf, robot] of [
     });
 }
 
+test('control cannot be taken until the robot that answers is known to be the one lucyd runs', async () => {
+    const { ros, control, close } = await renderPage(undefined, ['lucy.emulator@inmoov_urdf', 'active']);
+    await ros.setConnection('connected');
+    const isOpenedTooEarly = await waitFor(() => !control().disabled, 1000);
+    await describeRobot(EMULATED);
+    const isOpenedOnceKnown = await waitFor(() => !control().disabled);
+    await describeRobot(null);
+    await close();
+    assert.deepEqual({ isOpenedTooEarly, isOpenedOnceKnown }, { isOpenedTooEarly: false, isOpenedOnceKnown: true });
+});
+
 for (const [robot, isShown] of [['inmoov_urdf', true], ['marty_urdf', false]] as const) {
     test(`the calibration badge is ${isShown ? 'shown for the robot lucyd runs' : 'hidden when lucy_api answers for another real robot'}`, async () => {
         const { ros, close } = await renderPage(undefined, ['lucy.hardware@inmoov_urdf', 'active'], { '/config/get': { ...HARDWARE_CONFIG(), robot_package: robot } });
@@ -346,9 +357,11 @@ test('at first start the parts appear one by one, and take control comes last', 
     assert.ok(control().disabled);
 
     await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'active');
+    await describeRobot(EMULATED);
     assert.ok(await waitFor(() => !control().disabled));
     assert.equal(button('Robot')!.disabled, false);
     assert.doesNotMatch(text(), /Starting/);
+    await describeRobot(null);
     await close();
 });
 
@@ -369,6 +382,7 @@ test('both menus load while another client, such as the TUI, starts the robot, a
 
 test('a dropped connection takes the values and take control away until it is back', async () => {
     const { ros, close, text, control, isWaitingForJoints } = await renderRunningInMoov();
+    await describeRobot(EMULATED);
     assert.ok(await waitFor(() => !control().disabled));
     await ros.setConnection('disconnected');
     assert.ok(control().disabled);
@@ -376,6 +390,7 @@ test('a dropped connection takes the values and take control away until it is ba
     assert.match(text(), /Connecting to Lucy/);
 
     await ros.setConnection('connected');
+    await describeRobot(EMULATED);
     assert.ok(await waitFor(() => !control().disabled && !isWaitingForJoints()));
     await close();
 });
@@ -409,6 +424,7 @@ test('with auto-connect off, a dropped connection is not said to be coming back,
 
 test('switching backend changes nothing but the two menus, both loading until the new stack is ready', async () => {
     const { ros, lucyd, button, pick, close, text, control, isWaitingForJoints } = await renderRunningInMoov();
+    await describeRobot(EMULATED);
     assert.ok(await waitFor(() => !control().disabled));
     const seen: string[] = [];
     const page = document.querySelector('.viewer-toolbar')!.parentElement!;
