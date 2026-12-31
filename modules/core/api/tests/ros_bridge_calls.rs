@@ -331,7 +331,9 @@ async fn every_topic_a_module_declares_can_be_read() {
             if is_pattern || is_not_installed_with_lucy {
                 continue;
             }
-            if let Err(e) = node.subscribe_raw("/declared_topic", kind, QosProfile::default()) {
+            if let Err(e) =
+                node.subscribe_raw(&format!("/declared/{kind}"), kind, QosProfile::default())
+            {
                 refused.push(format!("{kind}: {e}"));
             }
         }
