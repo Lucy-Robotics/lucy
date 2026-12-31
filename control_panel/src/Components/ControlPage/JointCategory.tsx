@@ -101,7 +101,7 @@ export const JointCategory: React.FC<JointCategoryProps> = React.memo(({
                         }}
                         title={disabled ? undefined : `Reset all ${category} joints to their rest value`}
                     >
-                        Reset
+                        Reset all
                     </Button>
                 </ReadOnlyHint>
             </div>
