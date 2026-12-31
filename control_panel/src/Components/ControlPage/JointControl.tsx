@@ -177,8 +177,8 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
     const markFraction = MARKER_HIT_SIZE / 2 / e.currentTarget.getBoundingClientRect().width;
     const target = targetAt(e);
     const isOnRest = !disabled && target === restFraction;
-    // One step more: the slider rounds the angle of the press.
-    restSnapDistance.current = isOnRest ? markFraction * (maxDisplay - minDisplay) + step : 0;
+    const roundingOfSlider = step;
+    restSnapDistance.current = isOnRest ? markFraction * (maxDisplay - minDisplay) + roundingOfSlider : 0;
     // The press brings the handle under the mouse.
     if (target !== null) setHovered('handle');
   };

@@ -175,7 +175,6 @@ test('a click on the rest mark sets exactly the default value, a drag from it mo
 
 test('a click anywhere on the rest mark sends the default that its bubble says', async () => {
     const joint = { ...jaw, currentValue: 1, restValue: 0, minValue: -103.9 * Math.PI / 180, maxValue: 95.1 * Math.PI / 180 };
-    // The mark is at 104.42 px of 200, and 6 px wide on each side.
     for (const x of [98.43, 98.5, 100, 110.35, 110.41]) {
         const sent: number[] = [];
         const { view, slider, press, release, shown } = await hoverSlider({ joint, onValueChange: (_, value) => sent.push(value) }, x);

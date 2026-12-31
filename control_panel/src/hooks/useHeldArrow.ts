@@ -82,8 +82,8 @@ export function useHeldArrow({ shown, step, toDisplayValue, toJointValue, onMove
         e.stopPropagation();
         e.preventDefault();
         let held = heldArrow.current;
-        // Down before the slider had the focus, to drive the robot for example.
-        if (e.repeat && (held?.key !== e.key || held.isReleased)) return;
+        const wasPressedOutsideSlider = e.repeat && (held?.key !== e.key || held.isReleased);
+        if (wasPressedOutsideSlider) return;
         if (!held || !e.repeat) {
             held = {
                 key: e.key,

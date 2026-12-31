@@ -9,7 +9,7 @@ import type { DriveFractions } from './panelJoy.ts';
 
 export const STEP_MS = 20;
 
-/** Racing-game keys captured page-wide while `live`, else only noted in `tried`; `drive` is null while no drive key is held. A keyup is caught before the page can stop it: it stops the robot. */
+/** Racing-game keys captured page-wide while `live`, else only noted in `tried`; `drive` is null while no drive key is held. */
 export function useKeyboardDrive(live: boolean) {
     const [drive, setDrive] = useState<DriveFractions | null>(null);
     const [held, setHeld] = useState<ReadonlySet<DriveKey>>(new Set());
@@ -29,11 +29,11 @@ export function useKeyboardDrive(live: boolean) {
         };
         const onKeyUp = (event: KeyboardEvent) => down.delete(event.code) && down.size === 0 && release();
         window.addEventListener('keydown', onKeyDown);
-        window.addEventListener('keyup', onKeyUp, true);
+        window.addEventListener('keyup', onKeyUp, { capture: true });
         window.addEventListener('blur', release);
         return () => {
             window.removeEventListener('keydown', onKeyDown);
-            window.removeEventListener('keyup', onKeyUp, true);
+            window.removeEventListener('keyup', onKeyUp, { capture: true });
             window.removeEventListener('blur', release);
             release();
         };
@@ -80,12 +80,12 @@ export function useKeyboardDrive(live: boolean) {
         };
         const onVisibility = () => document.hidden && release();
         window.addEventListener('keydown', onKeyDown);
-        window.addEventListener('keyup', onKeyUp, true);
+        window.addEventListener('keyup', onKeyUp, { capture: true });
         window.addEventListener('blur', release);
         document.addEventListener('visibilitychange', onVisibility);
         return () => {
             window.removeEventListener('keydown', onKeyDown);
-            window.removeEventListener('keyup', onKeyUp, true);
+            window.removeEventListener('keyup', onKeyUp, { capture: true });
             window.removeEventListener('blur', release);
             document.removeEventListener('visibilitychange', onVisibility);
             release();
