@@ -475,6 +475,30 @@ test('an arrow key pressed at the limit is over: once the joint is moved elsewhe
     }
 });
 
+test('an arrow key held at the limit while the joint is moved elsewhere leaves nothing: the next press is one step from there', async () => {
+    for (const isLetGoFirst of [true, false]) {
+        const sent: number[] = [];
+        const props = { joint: { ...jaw, currentValue: 1.9, minValue: -1.9, maxValue: 1.9 }, onValueChange: (_: string, value: number) => sent.push(value), showDegrees: true };
+        const view = await render(React.createElement(JointControl, props));
+        const key = async (type: string, name: string) => {
+            await act(async () => {
+                view.container.querySelector('.ant-slider-handle')!.dispatchEvent(new window.KeyboardEvent(type, { key: name, bubbles: true }));
+            });
+            await wait();
+        };
+        try {
+            await key('keydown', 'ArrowRight');
+            await view.rerender(React.createElement(JointControl, { ...props, joint: { ...props.joint, currentValue: 0 } }));
+            if (isLetGoFirst) await key('keyup', 'ArrowRight');
+            await key('keydown', 'ArrowLeft');
+            await key('keyup', 'ArrowLeft');
+            assert.deepEqual(sent.map((value) => (value * 180 / Math.PI).toFixed(1)), ['-0.1'], isLetGoFirst ? 'after letting go' : 'while still held');
+        } finally {
+            await view.unmount();
+        }
+    }
+});
+
 test('a disabled toggle switch ignores clicks on both sides', async () => {
     const toggles: boolean[] = [];
     const view = await render(React.createElement(ToggleSwitch, {

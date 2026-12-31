@@ -86,7 +86,7 @@ export function useHeldArrow({ shown, step, toDisplayValue, toJointValue, onMove
             held = {
                 key: e.key,
                 since: e.timeStamp,
-                start: held ? toDisplayValue(held.jointValue) : shown,
+                start: held?.hasMoved ? toDisplayValue(held.jointValue) : shown,
                 jointValue: 0,
                 hasMoved: Boolean(held?.hasMoved && !held.isSent),
                 isReleased: false,
