@@ -68,11 +68,10 @@ impl Trajectories {
             self.publishers.insert(route.topic.clone(), publisher);
         }
         let publisher = &self.publishers[&route.topic];
-        // A panel that follows the arm reads this topic through our own node: it is not the controller.
         let readers = publisher.get_inter_process_subscription_count().ok()?;
-        let received = readers > self.node.own_readers_of(&route.topic);
+        let is_read_by_controller = readers > self.node.own_readers_of(&route.topic);
         let sent = publisher.publish(&trajectory(route, positions, frame.duration_ms));
-        Some(received && sent.is_ok())
+        Some(is_read_by_controller && sent.is_ok())
     }
 
     pub async fn hold_before_control(&mut self, interfaces: &InterfaceClient) -> bool {

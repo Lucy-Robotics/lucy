@@ -35,7 +35,6 @@ impl NodeHandle {
         }
     }
 
-    /// Counts this node as a reader of `topic` for as long as the answer is kept.
     pub fn read_by_us(&self, topic: &str) -> Arc<()> {
         let mut readers = self.own_readers.lock();
         Arc::clone(readers.entry(topic.to_owned()).or_default())

@@ -108,7 +108,6 @@ async fn control_is_given_on_a_robot_without_actuators() {
     assert!(asked, "the registry was never asked");
 }
 
-/// An arm whose controller is listed as active, and reads its topic or not yet.
 fn spawn_arm(controller: &'static str, controller_reads: bool) -> NodeHandle {
     let mut node = Node::create(r2r::Context::create().unwrap(), "fake_arm", "").unwrap();
     let mut list = node
@@ -156,9 +155,6 @@ fn spawn_arm(controller: &'static str, controller_reads: bool) -> NodeHandle {
     NodeHandle::spin(node)
 }
 
-/// Asks for control while a panel follows the arm, until the panel has seen the pose sent to hold it,
-/// then once more just after the panel left.
-/// A stopped node stays in the ROS graph: each test names its own `controller`.
 async fn acquire_followed_arm(controller: &'static str, controller_reads: bool) -> [Value; 2] {
     let _alone = ONE_ROBOT_AT_A_TIME.lock().await;
     let registry = spawn_robot(Arc::default(), Some(&["elbow/position"]));

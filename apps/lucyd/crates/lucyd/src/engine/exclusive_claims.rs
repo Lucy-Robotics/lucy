@@ -44,8 +44,7 @@ impl Engine {
                 if theirs.contains_key(*member) {
                     continue;
                 }
-                // A robot that failed leaves the rest of its programs running. Once it is stopped, a
-                // part started alone, such as a camera, holds nothing unless it needs its other parts.
+                // A robot that failed leaves the rest of its programs running.
                 let runs = is_live
                     || theirs.keys().any(|unit| {
                         !members.contains_key(unit)
