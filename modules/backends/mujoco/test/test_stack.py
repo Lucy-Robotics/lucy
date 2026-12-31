@@ -4,7 +4,6 @@
 
 import os
 from pathlib import Path
-import shlex
 import subprocess
 import sys
 import tomllib
@@ -27,9 +26,12 @@ def write_urdf(tmp_path_factory):
     def write(robot: str) -> str:
         run_dir = tmp_path_factory.mktemp(Path(robot).name)
         units = tomllib.loads((MODULE / "module.toml").read_text(encoding="utf-8"))
-        command = shlex.join(units["units"]["urdf@"]["exec"])
-        command = command.replace("%w/modules/robots/%1", str(ROBOTS / robot))
-        _python, *arguments = shlex.split(command.replace("%t/%i", str(run_dir)))
+        _python, *arguments = (
+            argument.replace("%w/modules/robots/%1", str(ROBOTS / robot)).replace(
+                "%t/%i", str(run_dir)
+            )
+            for argument in units["units"]["urdf@"]["exec"]
+        )
         # Not the calibration of whoever runs the tests.
         env = {
             **os.environ,
