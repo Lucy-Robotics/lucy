@@ -205,8 +205,10 @@ class ClientRegistryNode(Node):
             self._min_volts = min_volts
 
     def _on_robot_description(self, msg: String) -> None:
-        # MuJoCo runs the plugin of the real robot: only its tag tells them apart.
-        self._simulated = ET.fromstring(msg.data).find("mujoco") is not None
+        # A simulator may run the plugin of the real robot: it declares itself.
+        capabilities = ET.fromstring(msg.data).find("lucy_capabilities")
+        flag = "" if capabilities is None else capabilities.get("simulated", "")
+        self._simulated = flag.strip().lower() in ("true", "1")
 
     def _on_dynamic_joint_states(self, msg: DynamicJointState) -> None:
         answering = arm_answering(msg)
