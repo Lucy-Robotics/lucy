@@ -698,7 +698,10 @@ export const ManagePosesModal: React.FC<ManagePosesModalProps> = ({
                                             <Text style={{ color: UI_TEXT_PRIMARY_ON_DARK }}>Loop playback</Text>
                                             <ToggleSwitch title="Loop" titlePlacement="inline" isOn={loop} onToggle={setLoop} textOn="ON" textOff="OFF" width={150} />
                                             <Text style={{ color: UI_TEXT_PRIMARY_ON_DARK }}>Loop count</Text>
-                                            <InputNumber min={0} max={999} value={loopCount} disabled={!loop} onChange={value => setLoopCount(value ?? 0)} addonAfter="0 = infinite" style={{ width: '100%' }} />
+                                            <Space.Compact style={{ width: '100%' }}>
+                                                <InputNumber min={0} max={999} value={loopCount} disabled={!loop} onChange={value => setLoopCount(value ?? 0)} style={{ width: '100%' }} />
+                                                <Space.Addon>0 = infinite</Space.Addon>
+                                            </Space.Compact>
                                         </div>
                                         {animationValidationError && (
                                             <Text type="danger">{animationValidationError}</Text>

@@ -308,17 +308,18 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
             style={{ display: 'flex', alignItems: 'center', gap: 8, position: 'relative', zIndex: 3 }}
           >
           <ReadOnlyHint reason={readOnlyReason}>
-            <InputNumber
-              min={minDisplay}
-              max={maxDisplay}
-              step={step}
-              value={currentDisplay}
-              onChange={(value) => onValueChange(joint.name, toJointValue(value || 0))}
-              disabled={disabled}
-              size="small"
-              style={{ width: 100 }}
-              addonAfter={showDegrees ? '°' : 'rad'}
-            />
+            <Space.Compact size="small" style={{ width: 100 }}>
+              <InputNumber
+                min={minDisplay}
+                max={maxDisplay}
+                step={step}
+                value={currentDisplay}
+                onChange={(value) => onValueChange(joint.name, toJointValue(value || 0))}
+                disabled={disabled}
+                style={{ width: '100%' }}
+              />
+              <Space.Addon>{showDegrees ? '°' : 'rad'}</Space.Addon>
+            </Space.Compact>
           </ReadOnlyHint>
 
           {onReset && (
