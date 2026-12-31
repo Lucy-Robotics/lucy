@@ -154,7 +154,7 @@ export const RobotInstancesProvider: React.FC<{ children: React.ReactNode }> = (
         if (reachable) select(reachable.instance);
     }, [instances, selected, select]);
 
-    const running = useMemo(() => runningRobot(modules, instances), [modules, instances]);
+    const running = useMemo(() => runningRobot(modules, instances, selected), [modules, instances, selected]);
 
     return (
         <RobotInstancesContext.Provider value={{ ...robots, client, status, isAsking: !robots.isListed && !hasFailed, isClosed, expectClose, modules, running, reloadModules, moduleUpdate }}>

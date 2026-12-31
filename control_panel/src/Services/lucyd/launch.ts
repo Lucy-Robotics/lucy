@@ -137,16 +137,23 @@ export interface RunningRobot {
     isStopping: boolean;
 }
 
-export function runningRobot(modules: ModuleInfo[], instances: InstanceInfo[]): RunningRobot | null {
+function robotsOf(modules: ModuleInfo[], instances: InstanceInfo[], unitsOfBackend: typeof unitsOf): RunningRobot[] {
     const backends = launchSections(modules).find(({ takesRobot }) => takesRobot)?.units ?? [];
-    for (const backend of backends) {
-        const unit = liveUnitsOf(modules, instances, backend).find((entry) => entry.robot);
-        if (unit?.robot) {
-            const isStopping = unit.job === 'stop' || unit.state === 'deactivating';
-            return { backend, robot: unit.robot, instance: unit.name.slice(backend.name.length), isStopping };
-        }
-    }
-    return null;
+    return backends.flatMap((backend) => unitsOfBackend(modules, instances, backend).flatMap(({ name, state, job, robot }) => (
+        robot ? [{ backend, robot, instance: name.slice(backend.name.length), isStopping: job === 'stop' || state === 'deactivating' }] : []
+    )));
+}
+
+/** The robot of the `selected` instance if it runs, else the first one that does. */
+export function runningRobot(modules: ModuleInfo[], instances: InstanceInfo[], selected?: string): RunningRobot | null {
+    const running = robotsOf(modules, instances, liveUnitsOf);
+    return running.find(({ instance }) => instance === selected) ?? running[0] ?? null;
+}
+
+/** The robot `instance` was started with, even one that failed: its API may still answer. */
+export function robotOfInstance(modules: ModuleInfo[], instances: InstanceInfo[], instance: string): RunningRobot | undefined {
+    return [...robotsOf(modules, instances, liveUnitsOf), ...robotsOf(modules, instances, unitsOf)]
+        .find((robot) => robot.instance === instance);
 }
 
 export interface StartPlan {

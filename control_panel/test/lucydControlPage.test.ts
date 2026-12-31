@@ -1,5 +1,5 @@
 import './withoutMessageChannel.ts';
-import { act, render, waitFor } from './react-harness.ts';
+import { act, render, wait, waitFor } from './react-harness.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
@@ -299,6 +299,51 @@ for (const [answer, backend, urdf, robot] of [
         await close();
     });
 }
+
+test('a robot whose port another Lucy answers on can be started again, even while a client of that one controls it', async () => {
+    const { ros, lucyd, button, close, text } = await renderPage(undefined, ['lucy.emulator@inmoov_urdf', 'active']);
+    await ros.setConnection('connected');
+    await describeRobot(REAL);
+    assert.ok(await waitFor(() => /Not your robot/.test(text())));
+    await ros.receive('/lucy/active_client', 'client-of-the-other-lucy');
+    const areMenusLocked = button('Robot')!.disabled || button('Backend')!.disabled;
+    const restart = () => [...document.querySelectorAll('button')].find((entry) => entry.textContent === 'Restart');
+    await act(async () => restart()?.click());
+    const isStillOffered = restart() !== undefined;
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
+    await waitFor(() => lucyd.commands().length === 2);
+    const commands = lucyd.commands();
+    await ros.receive('/lucy/active_client', '');
+    await describeRobot(null);
+    await close();
+    assert.deepEqual({ areMenusLocked, isStillOffered, commands }, {
+        areMenusLocked: false, isStillOffered: false, commands: ['stop lucy.emulator@inmoov_urdf', 'start lucy.emulator@inmoov_urdf'],
+    });
+});
+
+test('with two robots running, the one of the selected instance is compared with the robot that answers', async () => {
+    const { ros, lucyd, button, control, close, text } = await renderPage(undefined, ['lucy.simulation@inmoov_urdf', 'active']);
+    // Listed second, but its backend comes first in the menu.
+    await lucyd.setUnit('lucy.emulator@marty_urdf', 'active');
+    await act(() => wait(300)); // The page asks for the list again to know it.
+    await ros.setConnection('connected');
+    await describeRobot(REAL);
+    const isSeen = await waitFor(() => /Not your robot/.test(text()));
+    const isLocked = control().disabled;
+    const robot = button('Robot')!.textContent;
+    await describeRobot(null);
+    await close();
+    assert.deepEqual({ isSeen, isLocked, robot }, { isSeen: true, isLocked: true, robot: 'InMoov' });
+});
+
+test('a robot that failed is said to have failed while its API is still up', async () => {
+    const { ros, control, close, text } = await renderPage(undefined, ['lucy.emulator@inmoov_urdf', 'failed']);
+    await ros.setConnection('connected');
+    const isSaid = await waitFor(() => /Lucy is not ready \(lucy\.emulator@inmoov_urdf\)/.test(text()));
+    const isLocked = control().disabled;
+    await close();
+    assert.deepEqual({ isSaid, isLocked }, { isSaid: true, isLocked: true });
+});
 
 test('control cannot be taken until the robot that answers is known to be the one lucyd runs', async () => {
     const { ros, control, close } = await renderPage(undefined, ['lucy.emulator@inmoov_urdf', 'active']);

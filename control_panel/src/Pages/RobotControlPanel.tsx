@@ -672,9 +672,10 @@ export const RobotControlPanel: React.FC = () => {
     const isStartLocked = lucyd === null
         ? isHeld || wait.isStarting
         : wait.isStarting && !isSwitching && stackStatus?.status !== 'loading';
+    // Whoever controls the robot of another Lucy does not control ours.
     const robotSwitchBlocked = isStartLocked
         ? (isHeld ? switchReason : wait.reason)
-        : switchBlockedReason(activeControllerId === '' || !isConnected ? 'none' : isSending ? 'self' : 'other');
+        : switchBlockedReason(activeControllerId === '' || !isConnected || isAnotherLucy ? 'none' : isSending ? 'self' : 'other');
 
     const managingProps = {
         updater: lucyd || moduleUpdate.isUpdating ? moduleUpdate : undefined,
@@ -697,7 +698,7 @@ export const RobotControlPanel: React.FC = () => {
         />
     );
 
-    const controlReason = isSending || noRobot ? '' : controlError || stackNotReady;
+    const controlReason = isSending || noRobot || isAnotherLucy ? '' : controlError || stackNotReady;
     const controlProblem = controlReason.charAt(0).toUpperCase() + controlReason.slice(1);
     const stateAlerts = useHeld(isWaiting ? (
         <RobotWaitNotice
@@ -733,6 +734,12 @@ export const RobotControlPanel: React.FC = () => {
                     lines={lucyd.failedStart.lines}
                     onDismiss={lucyd.dismissFailedStart}
                 />
+            )}
+            {isAnotherLucy && !isHeld && !isWaiting && (
+                <div className="chamfer-box control-error wait-problem" role="alert">
+                    <span className="wait-problem-text">Not your robot, start it again</span>
+                    {lucyd?.restartRobot && <button type="button" onClick={lucyd.restartRobot}>Restart</button>}
+                </div>
             )}
             {stateAlerts}
         </>

@@ -69,30 +69,42 @@ export function apiWsUrl(port: number, origin?: { protocol: string; host: string
     return `${where.protocol === 'https:' ? 'wss:' : 'ws:'}//${where.host}/api-port/${port}/ros`;
 }
 
+function robotUnitOf(modules: ModuleInfo[], instance: string, isCandidate: (unit: UnitSummary) => boolean): UnitSummary | undefined {
+    const suffix = `@${instance}`;
+    const candidates = modules.flatMap((module) =>
+        module.units
+            .filter((unit) => unit.name.endsWith(suffix) && isCandidate(unit))
+            .map((unit) => ({ unit, moduleType: module.module_type })),
+    );
+    const robotTarget = ({ unit }: { unit: UnitSummary }) => unit.name.endsWith(`.robot${suffix}`);
+    const root =
+        candidates.find(({ unit }) => isRobotTagged(unit)) ??
+        candidates.find((entry) => robotTarget(entry) && entry.moduleType === 'robot') ??
+        candidates.find(robotTarget);
+    return root?.unit;
+}
+
+/** lucyd told which unit launched `instance`: it is live, or it failed. */
+export function isRobotListed(modules: ModuleInfo[], instance: string): boolean {
+    return robotUnitOf(modules, instance, (unit) => isLive(unit) || unit.state === 'failed') !== undefined;
+}
+
 /**
  * The template of the unit that launched `instance`, so Stop takes the whole
  * instance down: its live `robot`-tagged target (`lucy.hardware@arm` ->
  * `lucy.hardware@`), else its live robot module target, else any live `*.robot@`.
  */
 export function robotTemplateOf(modules: ModuleInfo[], instance: string): string | undefined {
-    const suffix = `@${instance}`;
-    const live = modules.flatMap((module) =>
-        module.units
-            .filter((unit) => unit.name.endsWith(suffix) && isLive(unit))
-            .map((unit) => ({ unit, moduleType: module.module_type })),
-    );
-    const robotTarget = ({ unit }: { unit: UnitSummary }) => unit.name.endsWith(`.robot${suffix}`);
-    const root =
-        live.find(({ unit }) => isRobotTagged(unit)) ??
-        live.find((entry) => robotTarget(entry) && entry.moduleType === 'robot') ??
-        live.find(robotTarget);
-    return root?.unit.name.slice(0, root.unit.name.length - instance.length);
+    const root = robotUnitOf(modules, instance, isLive);
+    return root?.name.slice(0, root.name.length - instance.length);
 }
 
 /** Where an instance stands, as the control page shows it. */
 export interface InstanceStack {
     /** The unit that launched the instance is active and nothing of the instance is still starting or stopping. */
     ready: boolean;
+    /** The unit that launched the instance failed: what it started may still run. */
+    hasCrashed: boolean;
     /** Units that failed: a target stays active when a `wants` member fails, so they must be shown. */
     failed: string[];
 }
@@ -105,6 +117,7 @@ export function instanceStack(modules: ModuleInfo[], instance: string): Instance
     const root = template === undefined ? undefined : units.find((unit) => unit.name === `${template}${instance}`);
     return {
         ready: root?.state === 'active' && units.every((unit) => !unit.job),
+        hasCrashed: template === undefined && isRobotListed(modules, instance),
         failed: units.filter((unit) => unit.state === 'failed').map((unit) => unit.name),
     };
 }

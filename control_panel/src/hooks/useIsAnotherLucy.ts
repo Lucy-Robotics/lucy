@@ -5,8 +5,8 @@
 
 import { useActiveHardwareRos } from '../contexts/ActiveHardwareRosContext.tsx';
 import { useRobotInstancesContext } from '../contexts/RobotInstancesContext.tsx';
-import { robotTemplateOf } from '../Services/lucyd/instances.ts';
-import { shortName } from '../Services/lucyd/launch.ts';
+import { isRobotListed } from '../Services/lucyd/instances.ts';
+import { robotOfInstance, shortName } from '../Services/lucyd/launch.ts';
 import { HARDWARE_BACKEND } from '../Utils/backendSwitchMenu.ts';
 
 /**
@@ -15,17 +15,17 @@ import { HARDWARE_BACKEND } from '../Utils/backendSwitchMenu.ts';
  * A phone never reaches lucyd: false too, or its own arm would wait for a preset nobody activates.
  */
 export function useIsAnotherLucy(): boolean | null {
-    const { status, isAsking, modules, running, selected } = useRobotInstancesContext();
+    const { status, isAsking, modules, instances, running, selected } = useRobotInstancesContext();
     const { serverRobotPackage, described, simulated } = useActiveHardwareRos();
     if (isAsking) return null;
-    if (!running) {
+    const robot = selected === undefined ? running : robotOfInstance(modules, instances, selected);
+    if (!robot) {
         // lucyd lists an instance before its units: until they are there, a robot may be running.
-        const isLoading = modules.length === 0 || (selected !== undefined && robotTemplateOf(modules, selected) === undefined);
+        const isLoading = modules.length === 0 || (selected !== undefined && !isRobotListed(modules, selected));
         return status === 'connected' && isLoading ? null : false;
     }
     if (status !== 'connected' || selected === undefined) return null;
-    if (running.instance !== selected) return false;
-    if (serverRobotPackage !== '' && serverRobotPackage !== running.robot) return true;
-    if (described && simulated === (shortName(running.backend) === HARDWARE_BACKEND)) return true;
+    if (serverRobotPackage !== '' && serverRobotPackage !== robot.robot) return true;
+    if (described && simulated === (shortName(robot.backend) === HARDWARE_BACKEND)) return true;
     return serverRobotPackage !== '' && described ? false : null;
 }

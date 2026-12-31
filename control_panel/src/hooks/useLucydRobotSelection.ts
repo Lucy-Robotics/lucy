@@ -63,6 +63,8 @@ export interface LucydRobotSelection {
     switchTimedOut: boolean;
     selectRobot: (robotPackage: string) => void;
     selectBackend: (backend: string) => void;
+    /** Stops the robot of the selected instance and starts it again; null while it does not run. */
+    restartRobot: (() => void) | null;
     /** The backends that cannot start the robot of the menu. */
     refusedBackends: string[];
     /** Waits for the user: the robot picked only starts on another backend. */
@@ -130,12 +132,9 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
         });
     }, [client, select, updateLaunch, whenDone]);
 
-    const switchTo = useCallback((target: UnitSummary | undefined, robot: string | undefined) => {
+    const follow = useCallback((plan: StartPlan, target: UnitSummary, robot: string) => {
         const interrupted = launchRef.current;
-        if (!client || !section || !target || !robot) return;
-        if (interrupted?.backend.name === target.name && interrupted.robot === robot) return;
-        const plan = planStart(modules, instances, section, target, robot, interrupted !== null);
-        if (!plan) return;
+        if (!client) return;
         setPicked({ backend: shortName(target), robot });
         setSwitchTimedOut(false);
         const asked = (interrupted?.asked ?? Promise.resolve([])).then((units) => [...new Set([...plan.stops, ...units])]);
@@ -152,7 +151,15 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
             return [...units, ...stillStopping(await reloadModules(), units)];
         };
         whenDone(plan, stop(), (current, waitsFor) => updateLaunch({ ...current, waitsFor }));
-    }, [client, section, modules, instances, start, updateLaunch, whenDone, reloadModules]);
+    }, [client, start, updateLaunch, whenDone, reloadModules]);
+
+    const switchTo = useCallback((target: UnitSummary | undefined, robot: string | undefined) => {
+        const interrupted = launchRef.current;
+        if (!section || !target || !robot) return;
+        if (interrupted?.backend.name === target.name && interrupted.robot === robot) return;
+        const plan = planStart(modules, instances, section, target, robot, interrupted !== null);
+        if (plan) follow(plan, target, robot);
+    }, [section, modules, instances, follow]);
 
     useEffect(() => {
         // Another choice made since this render has replaced it.
@@ -233,6 +240,9 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
         if (launch && launch.phase !== 'started') {
             return { ...notReady, robot: launch.robot, status: 'loading' };
         }
+        if (!launch && !running && isConnected && stack.hasCrashed) {
+            return { ...notReady, robot: activeRobot, status: 'crashed', label: stack.failed.join(', ') };
+        }
         if (!launch && !running) {
             return { ...notReady, robot: activeRobot, status: isConnected ? 'running' : 'stopped', ready: isConnected };
         }
@@ -277,6 +287,15 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
         else setPicked({ backend: id });
     }, [robotPackage, backends, switchTo]);
 
+    const restart = useCallback(() => {
+        if (!running || launchRef.current) return;
+        forgetRobotModel();
+        setFailedStart(null);
+        const unit = `${running.backend.name}${running.instance}`;
+        const args = instances.find((entry) => entry.instance === running.instance)?.args;
+        follow({ stops: [unit], start: { cmd: 'start', unit, args } }, running.backend, running.robot);
+    }, [running, instances, follow]);
+
     const refusedBackends = useMemo(
         () => backends.filter((entry) => refusesRobot(entry, robotPackage)).map(shortName),
         [backends, robotPackage],
@@ -295,6 +314,7 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
         switchTimedOut,
         selectRobot,
         selectBackend,
+        restartRobot: running && running.instance === selected ? restart : null,
         refusedBackends,
         backendChange,
         answerBackendChange,
