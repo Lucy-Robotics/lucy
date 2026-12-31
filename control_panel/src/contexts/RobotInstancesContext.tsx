@@ -3,9 +3,10 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { LucydClient } from '../Services/lucyd/client.ts';
 import { apiPort } from '../Services/lucyd/instances.ts';
+import { runningRobot, type RunningRobot } from '../Services/lucyd/launch.ts';
 import { applyEvent, initialUnitsView, isUnknownUnitEvent } from '../Services/lucyd/store.ts';
 import type { LucydConnectionStatus } from '../Services/lucyd/client.ts';
 import type { ModuleInfo } from '../Services/lucyd/types.ts';
@@ -27,6 +28,7 @@ interface RobotInstancesValue extends RobotInstances {
     /** Lucy was told to stop: once nothing answers, it is closed rather than unreachable. */
     expectClose: () => void;
     modules: ModuleInfo[];
+    running: RunningRobot | null;
     /** Asks lucyd again, for the units no event has told yet; `modules` holds the answer by then. */
     reloadModules: () => Promise<ModuleInfo[]>;
     /** Here and not in the control page: an update goes on when the user opens another page. */
@@ -47,6 +49,7 @@ const NO_INSTANCES: RobotInstancesValue = {
     isClosed: false,
     expectClose: () => undefined,
     modules: [],
+    running: null,
     reloadModules: async () => [],
     moduleUpdate: { isUpdating: false, problem: [], isDone: false, update: async () => undefined },
 };
@@ -151,8 +154,10 @@ export const RobotInstancesProvider: React.FC<{ children: React.ReactNode }> = (
         if (reachable) select(reachable.instance);
     }, [instances, selected, select]);
 
+    const running = useMemo(() => runningRobot(modules, instances), [modules, instances]);
+
     return (
-        <RobotInstancesContext.Provider value={{ ...robots, client, status, isAsking: !robots.isListed && !hasFailed, isClosed, expectClose, modules, reloadModules, moduleUpdate }}>
+        <RobotInstancesContext.Provider value={{ ...robots, client, status, isAsking: !robots.isListed && !hasFailed, isClosed, expectClose, modules, running, reloadModules, moduleUpdate }}>
             {children}
         </RobotInstancesContext.Provider>
     );

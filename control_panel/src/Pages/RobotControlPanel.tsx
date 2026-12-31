@@ -29,6 +29,7 @@ import { JOINT_SLIDERS, robotComponents, useModuleWindows, type ControlPage } fr
 import { RobotComponentStack } from '../Components/ControlPage/RobotComponentStack.tsx';
 import { useCloseOnRosDisconnect } from '../hooks/useCloseOnRosDisconnect.ts';
 import { useRobotSelection } from '../hooks/useRobotSelection.ts';
+import { useIsAnotherLucy } from '../hooks/useIsAnotherLucy.ts';
 import { useIsPageOutdated } from '../hooks/useIsPageOutdated.ts';
 import { useLucyModules } from '../hooks/useLucyModules.ts';
 import { useLucydRobotSelection } from '../hooks/useLucydRobotSelection.ts';
@@ -82,7 +83,7 @@ import { robotLabel } from '../Utils/robotPackages.ts';
 import { ChangeBackendModal } from '../Components/ControlPage/ChangeBackendModal.tsx';
 import { ManageModulesModal } from '../Components/ControlPage/ManageModulesModal.tsx';
 import { addonModules, backendModules, robotModules } from '../Utils/manageModules.ts';
-import { backendLabel, HARDWARE_BACKEND } from '../Utils/backendSwitchMenu.ts';
+import { backendLabel } from '../Utils/backendSwitchMenu.ts';
 import { JointPanelSkeleton } from '../Components/ControlPage/JointPanelSkeleton.tsx';
 import { RobotWaitNotice } from '../Components/ControlPage/RobotWaitNotice.tsx';
 import { useMeasuredHeight } from '../hooks/useMeasuredHeight';
@@ -181,6 +182,7 @@ export const RobotControlPanel: React.FC = () => {
     const launcher = useRobotSelection(isConnected, launcherStatus);
     const lucyd = useLucydRobotSelection(isConnected);
     const { isAsking: isAskingLucyd, moduleUpdate } = useRobotInstancesContext();
+    const isAnotherLucy = useIsAnotherLucy();
     const stackStatus = lucyd ? lucyd.stackStatus : launcherStatus;
     const noRobot = lucyd?.noRobot ?? false;
     const { robots, switchingTo, switchingBackend, switchTimedOut, selectRobot, selectBackend, dismissSwitch } = lucyd ?? launcher;
@@ -198,15 +200,7 @@ export const RobotControlPanel: React.FC = () => {
         refetchActiveHardware,
         serverRobotPackage,
         activeHardwareDoc,
-        described,
-        simulated,
     } = useActiveHardwareRos();
-    // Two lucyds can give their lucy_api the same port.
-    const served = lucyd?.served;
-    const isAnotherLucy = !!served && (
-        (serverRobotPackage !== '' && serverRobotPackage !== served.robot)
-        || (described && simulated === (served.backend === HARDWARE_BACKEND))
-    );
 
     const [joints, setJoints] = useState<JointControlState[]>([]);
     const [jointMoveStore] = useState(createJointMoveStore);
@@ -726,7 +720,7 @@ export const RobotControlPanel: React.FC = () => {
                     {hudBlockedReason.charAt(0).toUpperCase() + hudBlockedReason.slice(1)}
                 </div>
             )}
-            {serverRobotPackage && <FollowerCalibrationBadge robotPackage={serverRobotPackage} />}
+            {serverRobotPackage && !isAnotherLucy && <FollowerCalibrationBadge robotPackage={serverRobotPackage} />}
             {serverRobotPackage && <PowerDrawBadge robotPackage={serverRobotPackage} />}
         </>
     ), isHeld);

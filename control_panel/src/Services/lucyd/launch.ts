@@ -129,6 +129,26 @@ export function liveUnitsOf(modules: ModuleInfo[], instances: InstanceInfo[], un
     return unitsOf(modules, instances, unit).filter(isLive);
 }
 
+/** The robot lucyd runs, on which backend and under which instance name. */
+export interface RunningRobot {
+    backend: UnitSummary;
+    robot: string;
+    instance: string;
+    isStopping: boolean;
+}
+
+export function runningRobot(modules: ModuleInfo[], instances: InstanceInfo[]): RunningRobot | null {
+    const backends = launchSections(modules).find(({ takesRobot }) => takesRobot)?.units ?? [];
+    for (const backend of backends) {
+        const unit = liveUnitsOf(modules, instances, backend).find((entry) => entry.robot);
+        if (unit?.robot) {
+            const isStopping = unit.job === 'stop' || unit.state === 'deactivating';
+            return { backend, robot: unit.robot, instance: unit.name.slice(backend.name.length), isStopping };
+        }
+    }
+    return null;
+}
+
 export interface StartPlan {
     /**
      * Units to stop first: lucyd refuses a second robot while one is live, even stopping,

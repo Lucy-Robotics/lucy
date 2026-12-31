@@ -15,6 +15,7 @@ import { RobotControlPanel } from '../src/Pages/RobotControlPanel.tsx';
 import { ActiveHardwareRosProvider } from '../src/contexts/ActiveHardwareRosContext.tsx';
 import { PaginatedCategoriesProvider } from '../src/contexts/PaginatedCategoriesContext.tsx';
 import { RobotInstancesProvider } from '../src/contexts/RobotInstancesContext.tsx';
+import { EMPTY_STATUS } from '../src/features/hardwareConfiguration/calibration/calibrationModel.ts';
 import { ControlModeHandler } from '../src/Services/ros/handlers/ControlMode.handler.ts';
 
 // jsdom has no WebGL, and three-stdlib asks once whether a context exists: answer before the first test.
@@ -296,6 +297,19 @@ for (const [answer, backend, urdf, robot] of [
         assert.deepEqual(ros.serviceCalls('/lucy/control').map((call) => call!.acquire), [false]);
         await describeRobot(null);
         await close();
+    });
+}
+
+for (const [robot, isShown] of [['inmoov_urdf', true], ['marty_urdf', false]] as const) {
+    test(`the calibration badge is ${isShown ? 'shown for the robot lucyd runs' : 'hidden when lucy_api answers for another real robot'}`, async () => {
+        const { ros, close } = await renderPage(undefined, ['lucy.hardware@inmoov_urdf', 'active'], { '/config/get': { ...HARDWARE_CONFIG(), robot_package: robot } });
+        await ros.setConnection('connected');
+        await describeRobot(REAL);
+        await ros.receive('/lucy/calibration/status', { ...EMPTY_STATUS, identity: { state: 'offsets_differ', message: '' } });
+        const isBadgeShown = await waitFor(() => !!document.querySelector('[data-testid="follower-calibration-badge"]'));
+        await describeRobot(null);
+        await close();
+        assert.equal(isBadgeShown, isShown);
     });
 }
 

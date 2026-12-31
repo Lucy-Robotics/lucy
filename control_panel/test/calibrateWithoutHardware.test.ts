@@ -7,6 +7,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describeRobot } from './describeRobot.ts';
 import { fakeLucyd } from './fakeLucyd.ts';
 import { fakeRosConnection } from './fakeRosConnection.ts';
+import { HARDWARE_CONFIG } from './fixtures/backendReplies.ts';
 import { ROUTES } from '../src/Constants/routes.ts';
 import { ActiveHardwareRosProvider } from '../src/contexts/ActiveHardwareRosContext.tsx';
 import { RobotInstancesProvider } from '../src/contexts/RobotInstancesContext.tsx';
@@ -19,9 +20,9 @@ const EMULATOR = urdf('lucy_emulator_control/EmulatorSystem');
 const GAZEBO = urdf('gz_ros2_control/GazeboSimSystem');
 const REAL = urdf('lucy_ros2_control_hardware/LucySystemHardware');
 
-async function open(description: string, units: readonly string[], state?: { calibrate: string }) {
+async function open(description: string, units: readonly string[], state?: { calibrate: string }, services: Record<string, unknown> = {}) {
     const lucyd = fakeLucyd(['emulator', 'hardware']);
-    const ros = fakeRosConnection();
+    const ros = fakeRosConnection({ services });
     const page = await render(React.createElement(MemoryRouter, { initialEntries: [{ pathname: ROUTES.robotConfiguration, state }] },
         React.createElement(ActiveHardwareRosProvider, null, React.createElement(RobotInstancesProvider, null,
             React.createElement(Navigation),
@@ -73,6 +74,19 @@ for (const [backend, description] of [['Gazebo', GAZEBO], ['real hardware', REAL
         assert.ok(link());
         assert.equal(control(), null);
         await close();
+    });
+}
+
+for (const [answer, backend, robot] of [
+    ['a real robot instead of the emulated one', 'emulator', 'inmoov_urdf'],
+    ['another real robot', 'hardware', 'marty_urdf'],
+]) {
+    test(`no configuration when lucy_api answers for ${answer}`, async () => {
+        const { link, control, close } = await open(REAL, [`lucy.${backend}`], undefined, { '/config/get': { ...HARDWARE_CONFIG(), robot_package: robot } });
+        const isLeft = await waitFor(() => control() !== null);
+        const hasLink = link() !== null;
+        await close();
+        assert.deepEqual({ isLeft, hasLink }, { isLeft: true, hasLink: false });
     });
 }
 

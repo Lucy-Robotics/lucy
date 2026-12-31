@@ -11,6 +11,7 @@ import { ROUTES } from '../Constants/routes.ts';
 import { MODULE_PAGES } from '../features/panelModules.ts';
 import { useActiveHardwareRos } from '../contexts/ActiveHardwareRosContext.tsx';
 import { useIsSwitchHeld } from '../contexts/SwitchHoldContext.tsx';
+import { useIsAnotherLucy } from '../hooks/useIsAnotherLucy.ts';
 
 const { useBreakpoint } = Grid;
 
@@ -60,9 +61,10 @@ const NavItem: React.FC<NavItemProps> = ({ to, label, icon, compact }) => {
 export const Navigation: React.FC = () => {
     const screens = useBreakpoint();
     const { described, emulated } = useActiveHardwareRos();
+    const isAnotherLucy = useIsAnotherLucy();
     // During a switch, the description is still the one of the robot being left.
     const isSwitchHeld = useIsSwitchHeld();
-    const hasConfiguration = described && !emulated && !isSwitchHeld;
+    const hasConfiguration = described && !emulated && !isAnotherLucy && !isSwitchHeld;
 
     const compact = !screens.xl;
 
