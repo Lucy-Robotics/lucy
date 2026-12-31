@@ -75,8 +75,11 @@ def apply_calibration_of_the_arm(page) -> None:
 
     page.get_by_text(re.compile("^configuration$", re.I)).first.wait_for()
     badge = page.get_by_test_id("follower-calibration-badge")
+    presses = 0
 
     def is_confirmed() -> bool:
+        nonlocal presses
+        presses += 1
         try:
             badge.get_by_role("button", name="Apply").click(timeout=CLICK_TIMEOUT_MS)
             page.locator(".ant-popconfirm").get_by_role("button", name="Apply").click(timeout=CLICK_TIMEOUT_MS)
@@ -85,6 +88,7 @@ def apply_calibration_of_the_arm(page) -> None:
         return True
 
     wait_for("the calibration of the arm confirmed", is_confirmed, START_TIMEOUT_S)
+    log(f"calibration confirmed, presses of Apply: {presses}")
     badge.wait_for(state="detached")
 
 
