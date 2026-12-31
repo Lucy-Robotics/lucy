@@ -285,3 +285,101 @@ requires = ["demo.shared@%i"]
     daemon.send(start("demo.emulator@arm")).await.unwrap();
     daemon.shutdown().await;
 }
+
+#[tokio::test]
+async fn a_robot_that_stopped_frees_its_tag_while_one_of_its_parts_runs_alone() {
+    let workspace = Workspace::with_module(&format!(
+        r#"
+[tags.robot]
+exclusive = true
+
+[units."camera@"]
+type = "service"
+exec = {sleep}
+
+[units."hardware@"]
+type = "target"
+tags = ["robot"]
+wants = ["demo.camera@%i"]
+
+[units."emulator@"]
+type = "target"
+tags = ["robot"]
+"#,
+        sleep = exec(&["sleep"]),
+    ));
+    let mut daemon = Daemon::start(&workspace).await;
+    daemon.send(start("demo.hardware@arm")).await.unwrap();
+    daemon
+        .wait_for("demo.camera@arm", ActiveState::Active)
+        .await;
+    daemon
+        .send(Command::Stop {
+            unit: "demo.hardware@arm".into(),
+        })
+        .await
+        .unwrap();
+    daemon
+        .wait_for("demo.camera@arm", ActiveState::Inactive)
+        .await;
+    assert_eq!(daemon.states["demo.hardware@arm"], ActiveState::Inactive);
+
+    daemon.send(start("demo.camera@arm")).await.unwrap();
+    daemon
+        .wait_for("demo.camera@arm", ActiveState::Active)
+        .await;
+    daemon.send(start("demo.emulator@arm")).await.unwrap();
+    daemon.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_robot_that_stopped_holds_its_tag_while_its_stack_runs_without_it() {
+    let workspace = Workspace::with_module(&format!(
+        r#"
+[tags.robot]
+exclusive = true
+
+[units."urdf@"]
+type = "oneshot"
+exec = {exit}
+
+[units."control@"]
+type = "service"
+exec = {sleep}
+requires = ["demo.urdf@%i"]
+
+[units."hardware@"]
+type = "target"
+tags = ["robot"]
+wants = ["demo.control@%i"]
+
+[units."emulator@"]
+type = "target"
+tags = ["robot"]
+"#,
+        sleep = exec(&["sleep"]),
+        exit = exec(&["exit", "0"]),
+    ));
+    let mut daemon = Daemon::start(&workspace).await;
+    daemon.send(start("demo.hardware@arm")).await.unwrap();
+    daemon
+        .wait_for("demo.control@arm", ActiveState::Active)
+        .await;
+    daemon
+        .send(Command::Stop {
+            unit: "demo.hardware@arm".into(),
+        })
+        .await
+        .unwrap();
+    daemon
+        .wait_for("demo.control@arm", ActiveState::Inactive)
+        .await;
+
+    daemon.send(start("demo.control@arm")).await.unwrap();
+    daemon
+        .wait_for("demo.control@arm", ActiveState::Active)
+        .await;
+    let error = daemon.send(start("demo.emulator@arm")).await.unwrap_err();
+    assert!(error.contains("stop it first"), "{error}");
+    daemon.shutdown().await;
+}
