@@ -68,12 +68,6 @@ impl Engine {
         }
     }
 
-    fn is_up(&self, key: &str) -> bool {
-        self.units
-            .get(key)
-            .is_some_and(|unit| !unit.state.is_down())
-    }
-
     fn requires_other_than(&self, key: &str, members: &BTreeMap<String, UnitName>) -> bool {
         self.units.get(key).is_some_and(|unit| {
             let mut required = unit.def.requires.iter();

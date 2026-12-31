@@ -184,15 +184,11 @@ impl Engine {
                 continue;
             }
             // While the unit is down, another program may have taken its port.
-            let is_up = self
-                .units
-                .get(unit_key)
-                .is_some_and(|unit| !unit.state.is_down());
             let preferred = recorded
                 .port_of
                 .get(unit_key)
                 .copied()
-                .filter(|port| is_up || port_free(*port));
+                .filter(|port| self.is_up(unit_key) || port_free(*port));
             let ports =
                 self.allocate_ports(instance, count, preferred, &reserved, &recorded.ports())?;
             port_of.insert(unit_key.clone(), ports[0]);
