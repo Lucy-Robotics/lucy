@@ -5,14 +5,26 @@
 
 import { useActiveHardwareRos } from '../contexts/ActiveHardwareRosContext.tsx';
 import { useRobotInstancesContext } from '../contexts/RobotInstancesContext.tsx';
+import { robotTemplateOf } from '../Services/lucyd/instances.ts';
 import { shortName } from '../Services/lucyd/launch.ts';
 import { HARDWARE_BACKEND } from '../Utils/backendSwitchMenu.ts';
 
-/** The robot that answers is not the one lucyd runs: two lucyds can give their lucy_api the same port. */
-export function useIsAnotherLucy(): boolean {
-    const { status, running, selected } = useRobotInstancesContext();
+/**
+ * The robot that answers is not the one lucyd runs: two lucyds can give their lucy_api the same port.
+ * Null until lucyd and the robot have told enough to know. Without lucyd there is nothing to compare: false.
+ */
+export function useIsAnotherLucy(): boolean | null {
+    const { status, isAsking, modules, running, selected } = useRobotInstancesContext();
     const { serverRobotPackage, described, simulated } = useActiveHardwareRos();
-    if (status !== 'connected' || !running || running.instance !== selected) return false;
-    return (serverRobotPackage !== '' && serverRobotPackage !== running.robot)
-        || (described && simulated === (shortName(running.backend) === HARDWARE_BACKEND));
+    if (isAsking) return null;
+    if (!running) {
+        // lucyd lists an instance before its units: until they are there, a robot may be running.
+        const isLoading = modules.length === 0 || (selected !== undefined && robotTemplateOf(modules, selected) === undefined);
+        return status === 'connected' && isLoading ? null : false;
+    }
+    if (status !== 'connected' || selected === undefined) return null;
+    if (running.instance !== selected) return false;
+    if (serverRobotPackage !== '' && serverRobotPackage !== running.robot) return true;
+    if (described && simulated === (shortName(running.backend) === HARDWARE_BACKEND)) return true;
+    return serverRobotPackage !== '' && described ? false : null;
 }

@@ -7,6 +7,7 @@ import { createElement, useEffect } from 'react';
 import { Button, message, notification } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '../../../Constants/routes.ts';
+import { useIsAnotherLucy } from '../../../hooks/useIsAnotherLucy.ts';
 import { useRosConnection } from '../../../hooks/useRosConnection.hook.ts';
 import { CalibrationHandler } from '../../../Services/ros/handlers/Calibration.handler.ts';
 import { HardwareConfigHandler } from '../../../Services/ros/handlers/HardwareConfig.handler.ts';
@@ -41,13 +42,14 @@ function offerCalibration(text: string, open: () => void): void {
     });
 }
 
-/** On connecting, act on which arm is plugged in. Mock and simulation route nowhere. */
+/** On connecting to our own robot, act on which arm is plugged in. Mock and simulation route nowhere. */
 export function useBootRouting(): void {
     const navigate = useNavigate();
     const { isConnected } = useRosConnection();
+    const isOurRobot = useIsAnotherLucy() === false;
 
     useEffect(() => {
-        if (!isConnected) return;
+        if (!isConnected || !isOurRobot) return;
         let cancelled = false;
         let timer: number | undefined;
 
@@ -88,5 +90,5 @@ export function useBootRouting(): void {
             cancelled = true;
             window.clearTimeout(timer);
         };
-    }, [isConnected, navigate]);
+    }, [isConnected, isOurRobot, navigate]);
 }

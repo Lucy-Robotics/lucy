@@ -10,10 +10,10 @@ type Goal = { op: string; id: string };
 /** Answers each ConfigurePipeline goal of a fake connection with what `answer` returns. */
 export function fakePipeline(ros: ReturnType<typeof fakeRosConnection>, answer: () => Record<string, unknown>): void {
     const connection = ros.bridge.rosConnection as unknown as {
-        socket: { onmessage: ((event: { data: string }) => void) | null };
+        socket: { onmessage: ((event: { data: string }) => void) | null; close: () => void };
         callOnConnection: (message: Goal) => void;
     };
-    connection.socket = { onmessage: null };
+    connection.socket = { onmessage: null, close: () => undefined };
     const answerServices = connection.callOnConnection;
     connection.callOnConnection = (message) => {
         answerServices(message);
