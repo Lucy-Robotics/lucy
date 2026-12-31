@@ -93,6 +93,10 @@ class Simulation:
             self._released & is_moving, self._moving_friction, self._friction
         )
 
+    def lower_and_upper_limits(self, group: ServoGroup) -> np.ndarray:
+        joints = self.model.actuator_trnid[self._servos[group.node], 0]
+        return self.model.jnt_range[joints].T
+
     def servo_angles(self, group: ServoGroup) -> np.ndarray:
         index = self._angle_index[self._servos[group.node]]
         return group.servo_angles(self.data.qpos[index])

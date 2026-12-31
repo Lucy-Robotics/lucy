@@ -42,12 +42,18 @@ def mark_as_simulated(urdf: Path, robot_root: Path) -> None:
     robot.write(urdf, encoding="utf-8", xml_declaration=True)
 
 
-def main() -> None:
-    robot_root, run_dir = (Path(argument).resolve() for argument in sys.argv[1:])
+def write_simulated_stack(robot_root: Path, run_dir: Path) -> Path:
     backend_stack.write_backend_stack(
         robot_root, "hardware", run_dir, plain_meshes=True
     )
-    mark_as_simulated(run_dir / backend_stack.ROBOT_URDF, robot_root)
+    urdf = run_dir / backend_stack.ROBOT_URDF
+    mark_as_simulated(urdf, robot_root)
+    return urdf
+
+
+def main() -> None:
+    robot_root, run_dir = (Path(argument).resolve() for argument in sys.argv[1:])
+    write_simulated_stack(robot_root, run_dir)
 
 
 if __name__ == "__main__":

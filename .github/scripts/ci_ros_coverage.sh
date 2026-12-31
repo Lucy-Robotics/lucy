@@ -17,6 +17,7 @@ packages=(
   "bringup modules/core/bringup launch"
   "gazebo modules/backends/gazebo/ros lucy_gazebo"
   "mujoco modules/backends/mujoco lucy_mujoco"
+  "emulated_hardware modules/backends/emulated_hardware lucy_emulated_hardware"
   "video_stream modules/addons/video_stream/ros launch scripts"
   "teleop_leader modules/addons/teleop_leader/ros lucy_teleop"
   "so_arm101_urdf modules/robots/so_arm101_urdf launch scripts"
