@@ -17,6 +17,7 @@
 #define LUCY_ROS2_CONTROL_HARDWARE__SHARED_MEMORY_CHANNEL_HPP_
 
 #include <atomic>
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <cstdint>
@@ -24,70 +25,64 @@
 #include <span>
 
 #include "shared_memory_segment.hpp"
+#include "shm_layout.hpp"
 
 struct ActuatorSharedState
 {
   alignas(64) std::atomic<uint64_t> command_seq{0};
+  std::atomic<uint32_t> layout_version{0};
   alignas(64) std::atomic<uint64_t> state_seq{0};
   alignas(64) std::atomic<uint64_t> heartbeat{0};
   uint32_t max_actuators{0};
   std::atomic<uint32_t> link_state{0};
-  float payload[0];
+  shm_layout::Element payload[0];
 
-  static constexpr std::size_t kArrays = 10;
+  std::span<float> hw_commands() {return column(shm_layout::kCommands);}
+  std::span<float> hw_velocities() {return column(shm_layout::kVelocities);}
+  std::span<float> hw_accelerations() {return column(shm_layout::kAccelerations);}
+  std::span<float> hw_torque_enabled() {return column(shm_layout::kTorqueEnabled);}
+  std::span<float> hw_positions() {return column(shm_layout::kPositions);}
+  std::span<float> hw_temperatures() {return column(shm_layout::kTemperatures);}
+  std::span<float> hw_efforts() {return column(shm_layout::kEfforts);}
+  std::span<float> hw_currents() {return column(shm_layout::kCurrents);}
+  std::span<float> hw_loads() {return column(shm_layout::kLoads);}
+  std::span<float> hw_voltages() {return column(shm_layout::kVoltages);}
 
-  std::span<float> hw_commands() {return {payload, max_actuators};}
-  std::span<float> hw_velocities() {return {payload + max_actuators, max_actuators};}
-  std::span<float> hw_accelerations() {return {payload + 2 * max_actuators, max_actuators};}
-  std::span<float> hw_torque_enabled() {return {payload + 3 * max_actuators, max_actuators};}
-  std::span<float> hw_positions() {return {payload + 4 * max_actuators, max_actuators};}
-  std::span<float> hw_temperatures() {return {payload + 5 * max_actuators, max_actuators};}
-  std::span<float> hw_efforts() {return {payload + 6 * max_actuators, max_actuators};}
-  std::span<float> hw_currents() {return {payload + 7 * max_actuators, max_actuators};}
-  std::span<float> hw_loads() {return {payload + 8 * max_actuators, max_actuators};}
-  std::span<float> hw_voltages() {return {payload + 9 * max_actuators, max_actuators};}
-
-
-  std::span<const float> hw_commands() const {return {payload, max_actuators};}
-  std::span<const float> hw_velocities() const {return {payload + max_actuators, max_actuators};}
-  std::span<const float> hw_accelerations() const
-  {
-    return {payload + 2 * max_actuators, max_actuators};
-  }
-  std::span<const float> hw_torque_enabled() const
-  {
-    return {payload + 3 * max_actuators, max_actuators};
-  }
-  std::span<const float> hw_positions() const
-  {
-    return {payload + 4 * max_actuators, max_actuators};
-  }
-  std::span<const float> hw_temperatures() const
-  {
-    return {payload + 5 * max_actuators, max_actuators};
-  }
-  std::span<const float> hw_efforts() const
-  {
-    return {payload + 6 * max_actuators, max_actuators};
-  }
-  std::span<const float> hw_currents() const
-  {
-    return {payload + 7 * max_actuators, max_actuators};
-  }
-  std::span<const float> hw_loads() const
-  {
-    return {payload + 8 * max_actuators, max_actuators};
-  }
-  std::span<const float> hw_voltages() const
-  {
-    return {payload + 9 * max_actuators, max_actuators};
-  }
+  std::span<const float> hw_commands() const {return column(shm_layout::kCommands);}
+  std::span<const float> hw_velocities() const {return column(shm_layout::kVelocities);}
+  std::span<const float> hw_accelerations() const {return column(shm_layout::kAccelerations);}
+  std::span<const float> hw_torque_enabled() const {return column(shm_layout::kTorqueEnabled);}
+  std::span<const float> hw_positions() const {return column(shm_layout::kPositions);}
+  std::span<const float> hw_temperatures() const {return column(shm_layout::kTemperatures);}
+  std::span<const float> hw_efforts() const {return column(shm_layout::kEfforts);}
+  std::span<const float> hw_currents() const {return column(shm_layout::kCurrents);}
+  std::span<const float> hw_loads() const {return column(shm_layout::kLoads);}
+  std::span<const float> hw_voltages() const {return column(shm_layout::kVoltages);}
 
   static constexpr std::size_t size_for(std::size_t max_actuators)
   {
-    return sizeof(ActuatorSharedState) + kArrays * max_actuators * sizeof(float);
+    return sizeof(ActuatorSharedState) + shm_layout::kColumns * max_actuators *
+           sizeof(shm_layout::Element);
+  }
+
+private:
+  std::span<float> column(std::size_t index)
+  {
+    return {payload + index * max_actuators, max_actuators};
+  }
+  std::span<const float> column(std::size_t index) const
+  {
+    return {payload + index * max_actuators, max_actuators};
   }
 };
+
+static_assert(offsetof(ActuatorSharedState, command_seq) == shm_layout::kCommandSeqOffset);
+static_assert(offsetof(ActuatorSharedState, layout_version) == shm_layout::kLayoutVersionOffset);
+static_assert(offsetof(ActuatorSharedState, state_seq) == shm_layout::kStateSeqOffset);
+static_assert(offsetof(ActuatorSharedState, heartbeat) == shm_layout::kHeartbeatOffset);
+static_assert(offsetof(ActuatorSharedState, max_actuators) == shm_layout::kMaxActuatorsOffset);
+static_assert(offsetof(ActuatorSharedState, link_state) == shm_layout::kLinkStateOffset);
+static_assert(offsetof(ActuatorSharedState, payload) == shm_layout::kPayloadOffset);
 
 static_assert(std::atomic<uint64_t>::is_always_lock_free, "uint64_t must be lock-free");
 static_assert(std::atomic<uint32_t>::is_always_lock_free, "uint32_t must be lock-free");

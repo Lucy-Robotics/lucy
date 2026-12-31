@@ -192,8 +192,10 @@ std::optional<SharedMemoryChannel> SharedMemoryChannel::create(
   channel.segment_ = std::move(segment);
   channel.actuators_state_->max_actuators = static_cast<uint32_t>(max_actuators);
   std::fill_n(
-    channel.actuators_state_->payload, ActuatorSharedState::kArrays * max_actuators, 0.0f);
+    channel.actuators_state_->payload, shm_layout::kColumns * max_actuators, 0.0f);
   std::ranges::fill(channel.actuators_state_->hw_positions(), std::nanf(""));
+  channel.actuators_state_->layout_version.store(
+    shm_layout::kLayoutVersion, std::memory_order_release);
   return channel;
 }
 

@@ -193,6 +193,8 @@ mod tests {
     #[cfg(unix)]
     use firmware_core::data::ShmHeader;
 
+    #[cfg(unix)]
+    use super::posix::write_layout_version;
     use super::{ShmLink, shm_name, shm_name_in_domain, shm_name_with_override, windows_name};
 
     fn test_node(case: &str) -> String {
@@ -242,8 +244,9 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("arm.shm");
         let create = || {
-            let file = std::fs::File::create(&path).unwrap();
+            let file = std::fs::File::create_new(&path).unwrap();
             file.set_len(ShmHeader::size_for(0) as u64).unwrap();
+            write_layout_version(&file);
         };
         create();
         let mut link = ShmLink::at(path.to_str().unwrap());
@@ -370,8 +373,9 @@ mod tests {
             last_error: String::new(),
         };
         assert!(link.try_attach().is_none(), "no file yet");
-        let file = std::fs::File::create(&path).unwrap();
+        let file = std::fs::File::create_new(&path).unwrap();
         file.set_len(ShmHeader::size_for(0) as u64).unwrap();
+        write_layout_version(&file);
         assert!(link.try_attach().is_some());
         std::fs::remove_dir_all(&dir).unwrap();
     }

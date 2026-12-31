@@ -16,11 +16,8 @@
 /// @file test_shared_memory_channel.cpp
 /// @brief Unit tests for the ActuatorSharedState layout and SharedMemoryChannel.
 ///
-/// The layout is the ABI shared with the firmware (``modules/backends/hardware/common/core/src/data.rs``):
-/// a 144-byte header followed by ``kArrays`` arrays of ``max_actuators`` floats,
-/// in the order commands, velocities, accelerations, torque_enabled, positions,
-/// temperatures, efforts, currents, loads. These tests pin that contract so a
-/// change on one side fails here before it corrupts data at runtime.
+/// The layout is generated from ``modules/backends/hardware/common/shm_layout.toml``. These
+/// tests pin its values, so that a change of the contract is a deliberate one.
 
 #include <cmath>
 #include <cstddef>
@@ -44,30 +41,12 @@
 
 namespace
 {
-/// Mirrors ``SHM_PAYLOAD_OFFSET`` / ``SHM_ARRAYS`` in the firmware ``modules/backends/hardware/common/core/src/data.rs``.
-constexpr std::size_t kRustPayloadOffset = 144;
-constexpr std::size_t kRustArrays = 10;
-/// ``size_of::<f32>()``: stride of the payload arrays.
-constexpr std::size_t kRustElementSize = 4;
-
-/// Array slot indices, in ABI order.
-enum Slot : std::size_t
-{
-  kCommands = 0,
-  kVelocities,
-  kAccelerations,
-  kTorqueEnabled,
-  kPositions,
-  kTemperatures,
-  kEfforts,
-  kCurrents,
-  kLoads,
-};
+using namespace shm_layout;  // NOLINT(build/namespaces)
 
 /// Raw byte offset of ``payload[slot * n + i]`` from the start of the segment.
 std::size_t raw_offset(std::size_t slot, std::size_t n, std::size_t i)
 {
-  return kRustPayloadOffset + (slot * n + i) * kRustElementSize;
+  return kPayloadOffset + (slot * n + i) * sizeof(Element);
 }
 
 /// Second mapping of an existing segment, standing in for the firmware process.
@@ -91,14 +70,17 @@ public:
     return v;
   }
   void write(std::size_t offset, float v) {std::memcpy(base_ + offset, &v, sizeof(v));}
-  std::uint32_t max_actuators() const
+  std::uint32_t max_actuators() const {return read_u32(kMaxActuatorsOffset);}
+  std::uint32_t layout_version() const {return read_u32(kLayoutVersionOffset);}
+
+private:
+  std::uint32_t read_u32(std::size_t offset) const
   {
     std::uint32_t v;
-    std::memcpy(&v, base_ + offsetof(ActuatorSharedState, max_actuators), sizeof(v));
+    std::memcpy(&v, base_ + offset, sizeof(v));
     return v;
   }
 
-private:
   std::optional<SharedMemorySegment> segment_;
   std::uint8_t * base_{nullptr};
 };
@@ -122,35 +104,24 @@ protected:
 // Static layout (ABI with embed-rs)
 // ---------------------------------------------------------------------------
 
-TEST(ActuatorSharedStateLayout, ArrayCountMatchesFirmware)
-{
-  EXPECT_EQ(ActuatorSharedState::kArrays, kRustArrays);
-}
-
-TEST(ActuatorSharedStateLayout, PayloadElementSizeMatchesFirmware)
-{
-  EXPECT_EQ(sizeof(ActuatorSharedState::payload[0]), kRustElementSize);
-}
-
-TEST(ActuatorSharedStateLayout, HeaderOffsetsMatchFirmware)
+TEST(ActuatorSharedStateLayout, KeepsItsOffsetsAndColumns)
 {
   EXPECT_EQ(offsetof(ActuatorSharedState, command_seq), 0u);
+  EXPECT_EQ(offsetof(ActuatorSharedState, layout_version), 8u);
   EXPECT_EQ(offsetof(ActuatorSharedState, state_seq), 64u);
   EXPECT_EQ(offsetof(ActuatorSharedState, heartbeat), 128u);
   EXPECT_EQ(offsetof(ActuatorSharedState, max_actuators), 136u);
   EXPECT_EQ(offsetof(ActuatorSharedState, link_state), 140u);
-  EXPECT_EQ(offsetof(ActuatorSharedState, payload), kRustPayloadOffset);
+  EXPECT_EQ(offsetof(ActuatorSharedState, payload), 144u);
+  EXPECT_EQ(sizeof(Element), 4u);
+  EXPECT_EQ(static_cast<std::size_t>(kColumns), 10u);
 }
 
-TEST(ActuatorSharedStateLayout, SizeForCoversAllArrays)
+TEST(ActuatorSharedStateLayout, SizeForCoversAllColumns)
 {
-  // Rust: (SHM_PAYLOAD_OFFSET + 63) / 64 * 64 + SHM_ARRAYS * n * 4
   for (std::size_t n : {0u, 1u, 6u, 32u}) {
-    const std::size_t rust_size =
-      (kRustPayloadOffset + 63) / 64 * 64 + kRustArrays * n * kRustElementSize;
-    EXPECT_EQ(ActuatorSharedState::size_for(n), rust_size) << "n=" << n;
-    // The last array must end inside the segment.
-    EXPECT_LE(raw_offset(kLoads, n, n), ActuatorSharedState::size_for(n)) << "n=" << n;
+    EXPECT_EQ(ActuatorSharedState::size_for(n), 192u + 10u * n * 4u) << "n=" << n;
+    EXPECT_LE(raw_offset(kVoltages, n, n), ActuatorSharedState::size_for(n)) << "n=" << n;
   }
 }
 
@@ -210,8 +181,8 @@ TEST_F(ActuatorSharedStateSpans, ArraysAreContiguousAndDisjoint)
     state_->hw_loads().data(),
     state_->hw_voltages().data(),
   };
-  static_assert(std::size(expected) == ActuatorSharedState::kArrays);
-  for (std::size_t slot = 0; slot < ActuatorSharedState::kArrays; ++slot) {
+  static_assert(std::size(expected) == kColumns);
+  for (std::size_t slot = 0; slot < kColumns; ++slot) {
     EXPECT_EQ(expected[slot], state_->payload + slot * kN) << "slot=" << slot;
   }
 }
@@ -246,7 +217,8 @@ TEST_F(SharedMemoryChannelTest, CreateZeroFillsEveryArrayButMarksPositionsUnrepo
   ExternalMapping ext(name_, ActuatorSharedState::size_for(kN));
   ASSERT_TRUE(ext.ok());
   EXPECT_EQ(ext.max_actuators(), kN);
-  for (std::size_t slot = 0; slot < ActuatorSharedState::kArrays; ++slot) {
+  EXPECT_EQ(ext.layout_version(), kLayoutVersion);
+  for (std::size_t slot = 0; slot < kColumns; ++slot) {
     for (std::size_t i = 0; i < kN; ++i) {
       const float value = ext.read(raw_offset(slot, kN, i));
       if (slot == kPositions) {

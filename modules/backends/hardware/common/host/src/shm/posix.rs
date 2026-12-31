@@ -58,13 +58,21 @@ pub(super) fn try_attach(name: &str) -> Result<Shm, String> {
 
     let mut map = unsafe { memmap2::MmapMut::map_mut(&file) }.map_err(|e| e.to_string())?;
     let table =
-        unsafe { SharedTable::from_raw(map.as_mut_ptr(), map.len()) }.map_err(str::to_string)?;
+        unsafe { SharedTable::from_raw(map.as_mut_ptr(), map.len()) }.map_err(|e| e.to_string())?;
 
     Ok(Shm {
         table,
         identity,
         _map: map,
     })
+}
+
+#[cfg(test)]
+pub(crate) fn write_layout_version(file: &File) {
+    use firmware_core::shm_layout::{LAYOUT_VERSION, LAYOUT_VERSION_OFFSET};
+
+    let mut map = unsafe { memmap2::MmapMut::map_mut(file) }.unwrap();
+    map[LAYOUT_VERSION_OFFSET..][..4].copy_from_slice(&LAYOUT_VERSION.to_ne_bytes());
 }
 
 #[cfg(test)]
@@ -78,7 +86,7 @@ impl Segment {
         assert_ne!(fd, -1, "{}", std::io::Error::last_os_error());
         let size = ShmHeader::size_for(0) as libc::off_t;
         assert_eq!(unsafe { libc::ftruncate(fd, size) }, 0);
-        unsafe { libc::close(fd) };
+        write_layout_version(&unsafe { File::from_raw_fd(fd) });
         Self(name)
     }
 }
