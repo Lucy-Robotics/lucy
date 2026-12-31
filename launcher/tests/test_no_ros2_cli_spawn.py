@@ -23,8 +23,6 @@ ALLOWED = {
     ("launcher/scripts/pixi_lucy_launch.py", "launch"),
     # Output is inherited, not piped, so nothing can block on a surviving child.
     ("launcher/scripts/ros_doctor.py", "doctor"),
-    # Own process group signalled as a whole, output to /dev/null: no orphan, no pipe.
-    ("installer/macos/warm_up.py", "launch"),
 }
 
 

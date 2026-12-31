@@ -114,44 +114,14 @@ jobs:
         shell: bash
         run: bash launch_lucy.sh --headless python launcher/scripts/ros_doctor.py
 
-      - name: "Linux/macOS: install tmux"
-        if: runner.os != 'Windows'
-        shell: bash
-        run: command -v tmux || { [ "$RUNNER_OS" = macOS ] && brew install tmux || sudo apt-get install -y tmux; }
-
-      - name: "Linux/macOS: launcher tmux smoke"
-        if: runner.os != 'Windows'
-        timeout-minutes: 10
-        shell: bash
-        run: LUCY_CI_ROBOT="${ROBOTS%% *}" bash .github/scripts/ci_tmux_launcher_smoke.sh
-
-      - name: "Linux/macOS: core bringup graph checks"
-        if: runner.os != 'Windows'
-        timeout-minutes: 10
-        shell: bash
-        run: LUCY_CI_ROBOT="${ROBOTS%% *}" pixi run -e "$PIXI_ENV" core-bringup-test
-
       - name: Install the E2E browser
         shell: bash
         run: for i in 1 2 3; do pixi run -e "$PIXI_ENV" python -m playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium && exit 0; sleep 30; done; exit 1
 
-      - name: "Windows: control panel E2E through the launcher commands, each planned robot (emulator)"
-        if: runner.os == 'Windows'
-        timeout-minutes: 30
+      - name: lucyd runs each planned robot, driven from the control panel (emulator)
+        timeout-minutes: 40
         shell: bash
-        run: |
-          status=0
-          for robot in $ROBOTS; do pixi run -e "$PIXI_ENV" panel-e2e-test "$robot" || status=1; done
-          exit $status
-
-      - name: "Linux/macOS: Lucy.py TUI, panel E2E on each planned robot (emulator)"
-        if: runner.os != 'Windows'
-        timeout-minutes: 25
-        shell: bash
-        run: |
-          rm -f .env
-          rm -rf "${XDG_STATE_HOME:-$HOME/.local/state}/lucy"
-          pixi run -e "$PIXI_ENV" tui-launch-test $ROBOTS
+        run: pixi run -e "$PIXI_ENV" lucyd-e2e-test $ROBOTS
 
       - name: Upload the ROS logs and the screenshots of a failed run
         if: failure()
@@ -160,7 +130,9 @@ jobs:
           name: ros-logs-minimal-${{ matrix.pixi_platform }}
           path: |
             ~/.ros/log
+            .lucy/run/logs
             log/panel_e2e_*.png
+          include-hidden-files: true
           if-no-files-found: ignore
 
   modules:

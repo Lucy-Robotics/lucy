@@ -7,6 +7,7 @@ import tomllib
 from lucy_config_pipeline.ros import robot_select_node
 from lucy_config_pipeline.ros.robot_select_node import catalog_modules
 from lucy_config_pipeline.ros.robot_select_node import installed_modules
+from lucy_config_pipeline.ros.robot_select_node import installed_robot_packages
 from lucy_config_pipeline.ros.robot_select_node import RobotSelectNode
 from lucy_config_pipeline.ros.robot_select_node import supported_robot_modules
 import pytest
@@ -85,6 +86,26 @@ def test_a_stack_status_file_left_by_a_dead_launcher_is_not_relayed(node, tmp_pa
     os.utime(path, (old, old))
     node._republish()
     assert status == []
+
+
+def test_a_robot_is_a_package_with_its_launch_paths_and_a_description(
+    tmp_path, monkeypatch
+):
+    for package, folders in {
+        "arm_urdf": ("config", "description"),
+        "camera": ("config",),
+        "meshes": ("description",),
+    }.items():
+        for folder in folders:
+            (tmp_path / "share" / package / folder).mkdir(parents=True)
+        if "config" in folders:
+            config = tmp_path / "share" / package / "config" / "control.launch.yaml"
+            config.write_text("bridge: host\n")
+    packages = dict.fromkeys(["arm_urdf", "camera", "meshes"], str(tmp_path))
+    monkeypatch.setattr(
+        robot_select_node, "get_packages_with_prefixes", lambda: packages
+    )
+    assert installed_robot_packages() == ["arm_urdf"]
 
 
 def test_supported_robots_come_from_the_catalog(tmp_path, monkeypatch):

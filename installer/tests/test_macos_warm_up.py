@@ -1,5 +1,6 @@
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -25,29 +26,6 @@ def test_installed_robot_prefers_so101_then_falls_back_to_what_is_installed(tmp_
     assert warm_up.installed_robot(tmp_path) == "so_arm101_urdf"
 
 
-def test_warm_up_runs_on_its_own_domain_port_and_ready_file(tmp_path, monkeypatch):
-    monkeypatch.setenv("ROS_DOMAIN_ID", "0")
-    env = warm_up.warm_up_environment(tmp_path / "ready", 45679)
-    assert env["ROS_DOMAIN_ID"] == warm_up.WARM_UP_DOMAIN_ID != "0"
-    assert env["PORT_API"] == "45679"
-    assert env["LUCY_CONTROL_READY_FILE"] == str(tmp_path / "ready")
-    assert env["LUCY_TMUX_SESSION"] != install.os.environ.get("LUCY_TMUX_SESSION", "lucy_ws_0")
-
-
-def test_emulator_launch_command_never_drives_hardware():
-    assert "backend:=emulator" in warm_up.emulator_launch_command("inmoov_urdf")
-
-
-class FakeProcess:
-    def __init__(self, exits_after=None):
-        self.polls = 0
-        self.exits_after = exits_after
-
-    def poll(self):
-        self.polls += 1
-        return 1 if self.exits_after is not None and self.polls > self.exits_after else None
-
-
 class FakeClock:
     def __init__(self):
         self.now = 0.0
@@ -59,40 +37,100 @@ class FakeClock:
         self.now += seconds
 
 
-def test_wait_until_ready_returns_once_the_supervisor_writes_the_ready_file(tmp_path):
-    clock = FakeClock()
-    ready = tmp_path / "ready"
+class FakeLucy:
+    def __init__(self, *start_codes):
+        self.start_codes = list(start_codes)
+        self.runs = False
+        self.calls = []
 
-    def nap(seconds):
-        clock.nap(seconds)
-        if clock.now >= 3:
-            ready.write_text("123 2")
+    def start(self, with_panel):
+        assert not with_panel
+        self.runs = True
+        return 4004
 
-    assert warm_up.wait_until_ready(FakeProcess(), ready, 60, clock, nap)
-    assert clock.now == 3
+    def lucyctl(self, *command, **_options):
+        self.calls.append(command)
+        code = self.start_codes.pop(0) if len(self.start_codes) > 1 else self.start_codes[0]
+        return SimpleNamespace(returncode=code)
 
-
-def test_wait_until_ready_gives_up_when_the_launch_exits(tmp_path):
-    clock = FakeClock()
-    assert not warm_up.wait_until_ready(FakeProcess(exits_after=2), tmp_path / "ready", 60, clock, clock.nap)
-    assert clock.now == 2
-
-
-def test_wait_until_ready_gives_up_at_the_timeout(tmp_path):
-    clock = FakeClock()
-    assert not warm_up.wait_until_ready(FakeProcess(), tmp_path / "ready", 5, clock, clock.nap)
-    assert clock.now == 5
+    def main(self, command):
+        self.calls.append((command,))
+        self.runs = False
 
 
-def test_main_skips_without_a_robot_package(tmp_path, monkeypatch):
-    monkeypatch.setattr(warm_up.subprocess, "Popen", lambda *a, **k: pytest.fail("launched"))
+@pytest.fixture
+def lucy(tmp_path, monkeypatch):
+    fake = FakeLucy(0)
+    monkeypatch.setattr(warm_up.lucy_start, "start", fake.start)
+    monkeypatch.setattr(warm_up.lucy_start, "PANEL_PORT", tmp_path / "panel.port")
+    monkeypatch.setattr(warm_up.running_lucy, "answers", lambda: fake.runs)
+    monkeypatch.setattr(warm_up.running_lucy, "lucyctl", fake.lucyctl)
+    monkeypatch.setattr(warm_up.running_lucy, "main", fake.main)
+    monkeypatch.setattr(warm_up, "RETRY_S", 0)
+    for name in warm_up.settings_of_its_own(""):
+        monkeypatch.setenv(name, "the user's")
+    return fake
+
+
+def test_the_emulated_robot_starts_without_the_addons_then_lucy_stops(tmp_path, lucy, capsys):
+    make_installed(tmp_path, "inmoov_urdf", warm_up.EMULATOR_PACKAGE)
     assert warm_up.main(tmp_path) == 0
+    assert lucy.calls == [
+        ("start", "emulator.robot@inmoov_urdf", "--arg", "inmoov_urdf", "--wait"),
+        ("start", "core.api@inmoov_urdf", "--wait"), ("start", "core.config@inmoov_urdf", "--wait"), ("stop",),
+    ]
+    assert "Warm-up done" in capsys.readouterr().out
 
 
-def test_main_skips_without_the_emulator_module(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(warm_up.subprocess, "Popen", lambda *a, **k: pytest.fail("launched"))
+def test_the_warm_up_leaves_the_settings_of_the_user_alone(tmp_path, lucy):
+    make_installed(tmp_path, "so_arm101_urdf", warm_up.EMULATOR_PACKAGE)
+    warm_up.main(tmp_path)
+    assert "the user's" not in [install.os.environ[name] for name in warm_up.settings_of_its_own("")]
+
+
+def test_a_robot_that_fails_on_a_slow_first_load_is_started_again(tmp_path, lucy, capsys):
+    lucy.start_codes = [1, 0]
+    make_installed(tmp_path, "so_arm101_urdf", warm_up.EMULATOR_PACKAGE)
+    warm_up.main(tmp_path)
+    robot = "emulator.robot@so_arm101_urdf"
+    assert [call[1:2] for call in lucy.calls][:3] == [(robot,), (robot,), ("core.api@so_arm101_urdf",)]
+    assert "Warm-up done" in capsys.readouterr().out
+
+
+def test_a_config_that_never_loads_is_not_a_warm_up(lucy, monkeypatch):
+    lucy.runs = True
+    monkeypatch.setattr(warm_up.running_lucy, "lucyctl",
+                        lambda *command, **_options: SimpleNamespace(returncode=int("core.config@" in command[1])))
+    clock = FakeClock()
+    monkeypatch.setattr(warm_up, "RETRY_S", 2)
+    assert not warm_up.start_robot("so_arm101_urdf", 5, clock, clock.nap)
+
+
+def test_a_robot_that_never_starts_ends_at_the_timeout(lucy, monkeypatch):
+    clock = FakeClock()
+    lucy.start_codes, lucy.runs = [1], True
+    monkeypatch.setattr(warm_up, "RETRY_S", 2)
+    assert not warm_up.start_robot("so_arm101_urdf", 5, clock, clock.nap)
+    assert clock.now == 6
+
+
+def test_a_running_lucy_is_never_stopped(tmp_path, lucy, capsys):
+    lucy.runs = True
+    make_installed(tmp_path, "so_arm101_urdf", warm_up.EMULATOR_PACKAGE)
+    assert warm_up.main(tmp_path) == 0
+    assert lucy.calls == [] and lucy.runs
+    assert "Lucy is running" in capsys.readouterr().out
+
+
+def test_main_skips_without_a_robot_package(tmp_path, lucy):
+    assert warm_up.main(tmp_path) == 0
+    assert lucy.calls == []
+
+
+def test_main_skips_without_the_emulator_module(tmp_path, lucy, capsys):
     make_installed(tmp_path, "so_arm101_urdf")
     assert warm_up.main(tmp_path) == 0
+    assert lucy.calls == []
     assert "emulator module is not installed" in capsys.readouterr().out
 
 

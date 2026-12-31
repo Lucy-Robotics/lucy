@@ -125,9 +125,9 @@ jobs:
         shell: bash
         run: rm -f .env .env.local || true
 
-      - name: install.py (Pixi environment only)
+      - name: install.py with every module (Pixi environment only)
         shell: bash
-        run: python3 install.py --skip-build
+        run: python3 install.py --skip-build --profile full
 
       # colcon builds the Rust firmwares, so the toolchain goes first (as install.py does).
       - name: "Linux/macOS: firmware toolchain"
@@ -160,8 +160,12 @@ jobs:
         shell: bash
         run: bash launch_lucy.sh --headless python launcher/scripts/ros_doctor.py
 
-      # What install.py runs last on macOS. It waits for the supervisor's ready marker,
-      # so it takes about a minute; the cap keeps a regression from costing 10.
+      - name: Build lucyd
+        timeout-minutes: 15
+        shell: bash
+        run: pixi run -e full lucyd-build
+
+      # What install.py runs last on macOS. The cap keeps a regression from costing 10 minutes.
       - name: "macOS: install warm-up"
         if: runner.os == 'macOS'
         timeout-minutes: 5
@@ -170,61 +174,14 @@ jobs:
           pixi run -e full python installer/macos/warm_up.py | tee warm_up.log
           grep -q 'Warm-up done' warm_up.log
 
-      - name: "Linux/macOS: install tmux"
-        if: runner.os != 'Windows'
-        shell: bash
-        run: command -v tmux || { [ "$RUNNER_OS" = macOS ] && brew install tmux || sudo apt-get install -y tmux; }
-
-      - name: "Linux/macOS: launcher tmux smoke"
-        if: runner.os != 'Windows'
-        shell: bash
-        run: bash .github/scripts/ci_tmux_launcher_smoke.sh
-
-      # The smoke above answers "did the processes start". This asks whether the
-      # graph they formed is one the control panel and RViz can actually use.
-      - name: "Linux/macOS: core bringup graph checks"
-        if: runner.os != 'Windows'
-        shell: bash
-        run: pixi run -e full core-bringup-test
-
       - name: Install the E2E browser
         shell: bash
         run: for i in 1 2 3; do pixi run -e full python -m playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium && exit 0; sleep 30; done; exit 1
 
-      - name: "Windows: build lucyd"
-        if: runner.os == 'Windows'
-        timeout-minutes: 15
+      - name: lucyd runs InMoov then SO101, each driven from the control panel (emulator)
+        timeout-minutes: 40
         shell: bash
-        run: pixi run -e full lucyd-build
-
-      - name: "Windows: lucyd starts the emulated SO101 and leaves no process behind"
-        id: lucyd_smoke
-        if: runner.os == 'Windows'
-        timeout-minutes: 15
-        shell: bash
-        run: pixi run -e full python .github/scripts/ci_lucyd_smoke.py so_arm101_urdf
-
-      - name: "Windows: control panel E2E through the launcher commands (SO101, emulator)"
-        id: e2e_so101
-        if: runner.os == 'Windows' && (success() || steps.lucyd_smoke.outcome == 'failure')
-        timeout-minutes: 15
-        shell: bash
-        run: pixi run -e full panel-e2e-test so_arm101_urdf
-
-      - name: "Windows: control panel E2E through the launcher commands (InMoov, emulator)"
-        if: runner.os == 'Windows' && (success() || steps.e2e_so101.outcome == 'failure')
-        timeout-minutes: 15
-        shell: bash
-        run: pixi run -e full panel-e2e-test inmoov_urdf
-
-      - name: "Linux/macOS: Lucy.py TUI, InMoov then SO101, panel E2E on each (emulator)"
-        if: runner.os != 'Windows'
-        timeout-minutes: 25
-        shell: bash
-        run: |
-          rm -f .env
-          rm -rf "${XDG_STATE_HOME:-$HOME/.local/state}/lucy"
-          pixi run -e full tui-launch-test inmoov_urdf so_arm101_urdf
+        run: pixi run -e full lucyd-e2e-test inmoov_urdf so_arm101_urdf
 
       - name: Name the E2E screenshots after their platform
         if: always()
@@ -257,7 +214,10 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ros-logs-${{ matrix.pixi_platform }}
-          path: ~/.ros/log
+          path: |
+            ~/.ros/log
+            .lucy/run/logs
+          include-hidden-files: true
           if-no-files-found: ignore
 
 

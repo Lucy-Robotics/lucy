@@ -23,6 +23,7 @@ packages=(
   "inmoov_i2_urdf modules/robots/inmoov_i2_urdf launch"
   "teleop_gamepad modules/addons/teleop_gamepad/ros lucy_teleop_gamepad launch"
   "robocar_urdf modules/robots/robocar_urdf launch scripts"
+  "ros_gui modules/addons/ros_gui/ros lucy_rviz"
   "navigation modules/addons/navigation/ros lucy_navigation"
   "oak_camera modules/addons/oak_camera/ros scripts"
   "device_camera modules/addons/device_camera/ros launch"

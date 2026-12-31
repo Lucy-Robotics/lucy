@@ -1,27 +1,32 @@
 #!/usr/bin/env python3
+"""Run each emulated robot under lucyd, drive it from the panel, then check that nothing is left."""
 
 from __future__ import annotations
 
 import os
+import signal
 import subprocess
 import sys
 import threading
 import time
 
-from ci_stack import PANEL_PORT, ROOT, CheckFailed, Ros, exit_skipping_ros_teardown, log, path_outside, port_open
+from ci_lucyd import RUN, print_unit_logs, wait_for
+from ci_stack import PANEL_PORT, ROOT, CheckFailed, log, path_outside, port_open
 
 sys.path.insert(0, str(ROOT / "modules/core/config_pipeline/lucy_config_pipeline/ros"))
 sys.path.insert(0, str(ROOT / "launcher/scripts"))
 from lucyd_client import LucydClient, LucydError  # noqa: E402
 from orphan_nodes import windows_processes  # noqa: E402
 
-RUNTIME = ROOT / ".lucy" / "run"
+BACKEND = "emulator"
 START_TIMEOUT_S = 120.0
 BRINGUP_TIMEOUT_S = float(os.environ.get("LUCY_CI_BRINGUP_TIMEOUT", "300"))
 SHUTDOWN_TIMEOUT_S = 90.0
 EXIT_TIMEOUT_S = 15.0
+ROBOT_CHECKS_TIMEOUT_S = 900.0
+RESTART_TIMEOUT_S = 30.0
 EXPECTED_UNITS = (
-    "lucy.emulator@{0}", "emulator.control@{0}", "emulator.controllers@{0}", "core.rsp@{0}",
+    f"lucy.{BACKEND}@{{0}}", f"{BACKEND}.control@{{0}}", f"{BACKEND}.controllers@{{0}}", "core.rsp@{0}",
     "core.zenohd@{0}", "core.api@{0}", "core.config@{0}", "control_panel.dev",
 )
 Process = tuple[int, int, str]
@@ -79,7 +84,7 @@ def connect(process: subprocess.Popen) -> LucydClient:
         if process.poll() is not None:
             raise CheckFailed(f"lucyd exited with {process.returncode}")
         try:
-            return LucydClient.from_address_file(RUNTIME / "lucyd.addr", timeout=SHUTDOWN_TIMEOUT_S)
+            return LucydClient.from_address_file(RUN / "lucyd.addr", timeout=SHUTDOWN_TIMEOUT_S)
         except LucydError:
             time.sleep(0.5)
     raise CheckFailed(f"lucyd does not answer after {START_TIMEOUT_S:.0f}s")
@@ -99,21 +104,38 @@ def wait_for_units(client: LucydClient, robot: str) -> None:
         time.sleep(1.0)
 
 
-def check_ros_graph(robot: str) -> None:
-    os.environ["RMW_IMPLEMENTATION"] = "rmw_zenoh_cpp"
-    os.environ["ZENOH_SESSION_CONFIG_URI"] = (RUNTIME / robot / "zenoh_client.json").as_posix()
-    ros = Ros()
-    try:
-        joints = ros.wait_for("any joint", bool, timeout_s=60.0)
-        log(f"/joint_states carries {len(joints)} joints")
-        deadline = time.time() + 60.0
-        while not any(name.startswith("/config/") for name, _ in ros.node.get_service_names_and_types()):
-            if time.time() > deadline:
-                raise CheckFailed("the config pipeline serves no /config/ service")
-            time.sleep(1.0)
-        log("the config pipeline serves /config/")
-    finally:
-        ros.close()
+def check_robot(robot: str) -> None:
+    script = ROOT / ".github" / "scripts" / "ci_robot_checks.py"
+    if subprocess.run([sys.executable, str(script), robot], cwd=ROOT, timeout=ROBOT_CHECKS_TIMEOUT_S).returncode:
+        raise CheckFailed(f"the checks of {robot} failed")
+
+
+def still_up(units: list[dict], robot: str) -> list[str]:
+    return [unit["name"] for unit in units
+            if unit["name"].endswith(f"@{robot}") and (unit["state"] not in ("inactive", "failed") or unit.get("job"))]
+
+
+def stop_robot(client: LucydClient, robot: str) -> None:
+    client.stop(f"lucy.{BACKEND}@{robot}")
+    wait_for(f"every unit of {robot} stopped", lambda: not still_up(client.list_units(), robot), SHUTDOWN_TIMEOUT_S)
+    log(f"every unit of {robot} stopped")
+
+
+def api_processes(table: list[Process]) -> set[int]:
+    root = str(ROOT).replace("\\", "/").lower()
+    commands = ((pid, command.replace("\\", "/").lower().strip('"')) for pid, _, command in table)
+    return {pid for pid, command in commands if command.startswith(f"{root}/install/") and "/lucy-api" in command}
+
+
+def check_api_restarts_after_a_crash(client: LucydClient, robot: str) -> None:
+    crashed = api_processes(processes())
+    if not crashed:
+        raise CheckFailed("no lucy_api process to kill")
+    for pid in crashed:
+        os.kill(pid, signal.SIGTERM if os.name == "nt" else signal.SIGKILL)
+    wait_for("lucy_api started again after a crash", lambda: api_processes(processes()) - crashed, RESTART_TIMEOUT_S)
+    wait_for_units(client, robot)
+    log("lucyd started lucy_api again after a crash")
 
 
 def shut_down(client: LucydClient, process: subprocess.Popen) -> None:
@@ -137,12 +159,6 @@ def check_nothing_left(before: list[Process]) -> None:
     log("no process left")
 
 
-def dump_unit_logs() -> None:
-    for path in sorted((RUNTIME / "logs").glob("*.log")):
-        tail = path.read_text(encoding="utf-8", errors="replace").splitlines()[-40:]
-        print(f"--- {path.name}", *tail, sep="\n", flush=True)
-
-
 def kill(process: subprocess.Popen) -> None:
     if process.poll() is not None:
         return
@@ -152,28 +168,31 @@ def kill(process: subprocess.Popen) -> None:
         process.terminate()
 
 
-def main() -> int:
-    robot = sys.argv[1] if len(sys.argv) > 1 else "so_arm101_urdf"
-    sys.stdout.reconfigure(errors="replace")
+def main(robots: list[str]) -> int:
     before = processes()
     process = start_lucyd()
     try:
         client = connect(process)
-        client.start(f"lucy.emulator@{robot}", [robot])
-        wait_for_units(client, robot)
-        check_ros_graph(robot)
-        wait_for_units(client, robot)
+        for previous, robot in zip([None, *robots], robots):
+            if previous:
+                stop_robot(client, previous)
+            client.start(f"lucy.{BACKEND}@{robot}", [robot])
+            wait_for_units(client, robot)
+            check_robot(robot)
+            wait_for_units(client, robot)
+        check_api_restarts_after_a_crash(client, robots[-1])
         shut_down(client, process)
         check_nothing_left(before)
     except Exception as error:
         log(f"FAIL: {error}")
-        dump_unit_logs()
+        print_unit_logs()
         return 1
     finally:
         kill(process)
-    log(f"PASS ({robot})")
+    log(f"PASS ({', '.join(robots)})")
     return 0
 
 
 if __name__ == "__main__":
-    exit_skipping_ros_teardown(main())
+    sys.stdout.reconfigure(errors="replace")
+    sys.exit(main(sys.argv[1:] or ["so_arm101_urdf"]))

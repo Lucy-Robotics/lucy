@@ -1,70 +1,67 @@
 from __future__ import annotations
 
 import os
-import signal
-import socket
 import subprocess
 import sys
 import tempfile
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import lucy_start  # noqa: E402
+import place  # noqa: E402
+import running_lucy  # noqa: E402
+
 ROBOT_PACKAGES = ("so_arm101_urdf", "inmoov_urdf", "inmoov_i2_urdf")
 EMULATOR_PACKAGE = "lucy_emulator_control"
 WARM_UP_DOMAIN_ID = "101"
 READY_TIMEOUT_S = 600
-STOP_TIMEOUT_S = 30
+RETRY_S = 2
 
 
 def installed_robot(project_root: Path) -> str | None:
     return next((p for p in ROBOT_PACKAGES if (project_root / "install" / p).is_dir()), None)
 
 
-def free_port() -> int:
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
+def settings_of_its_own(folder: str) -> dict[str, str]:
+    return {"ROS_DOMAIN_ID": WARM_UP_DOMAIN_ID, "LUCY_DATA_DIR": f"{folder}/data", "LUCY_CACHE_DIR": f"{folder}/cache"}
 
 
-def emulator_launch_command(robot: str) -> list[str]:
-    return ["ros2", "launch", "lucy_bringup", "lucy.launch.py", f"robot_package:={robot}", "backend:=emulator"]
+def commands(robot: str) -> list[tuple[str, ...]]:
+    """The robot counts as started even when its API or its config failed, so they are waited for too."""
+    return [("start", f"emulator.robot@{robot}", "--arg", robot, "--wait"),
+            *(("start", f"core.{unit}@{robot}", "--wait") for unit in ("api", "config"))]
 
 
-def warm_up_environment(ready_file: Path, api_port: int) -> dict[str, str]:
-    return {
-        **os.environ,
-        "ROS_DOMAIN_ID": WARM_UP_DOMAIN_ID,
-        "PORT_API": str(api_port),
-        "LUCY_CONTROL_READY_FILE": str(ready_file),
-        "LUCY_TMUX_SESSION": "lucy_warm_up",
-    }
-
-
-def wait_until_ready(process, ready_file: Path, timeout_s: float, clock=time.monotonic, nap=time.sleep) -> bool:
+def start_robot(robot: str, timeout_s: float, clock=time.monotonic, nap=time.sleep) -> bool:
     deadline = clock() + timeout_s
-    while clock() < deadline:
-        if ready_file.is_file():
-            return True
-        if process.poll() is not None:
+    return all(start(command, deadline, clock, nap) for command in commands(robot))
+
+
+def start(command: tuple[str, ...], deadline: float, clock, nap) -> bool:
+    """Start again after a failure: a first load can outlast the time a unit has to be ready."""
+    while (left := deadline - clock()) > 0 and running_lucy.answers():
+        try:
+            started = running_lucy.lucyctl(*command, stdout=subprocess.DEVNULL, timeout=left)
+        except subprocess.TimeoutExpired:
             return False
-        nap(1.0)
+        if started.returncode == 0:
+            return True
+        nap(RETRY_S)
     return False
 
 
-def stop(process) -> None:
-    for sig in (signal.SIGINT, signal.SIGKILL):
-        try:
-            os.killpg(process.pid, sig)
-        except ProcessLookupError:
-            return
-        try:
-            process.wait(timeout=STOP_TIMEOUT_S)
-            return
-        except subprocess.TimeoutExpired:
-            continue
+def warm_up(robot: str) -> bool:
+    try:
+        return lucy_start.start(with_panel=False) is not None and start_robot(robot, READY_TIMEOUT_S)
+    finally:
+        if running_lucy.answers():
+            running_lucy.main("stop")
+        lucy_start.PANEL_PORT.unlink(missing_ok=True)
 
 
-def main(project_root: Path) -> int:
+def main(project_root: Path = place.ROOT) -> int:
     robot = installed_robot(project_root)
     if robot is None:
         print("Warm-up skipped: no robot package installed.", flush=True)
@@ -72,24 +69,19 @@ def main(project_root: Path) -> int:
     if not (project_root / "install" / EMULATOR_PACKAGE).is_dir():
         print("Warm-up skipped: the emulator module is not installed.", flush=True)
         return 0
+    if running_lucy.answers():
+        print("Warm-up skipped: Lucy is running.", flush=True)
+        return 0
     print(f"Starting Lucy once on the emulator ({robot}) so macOS runs its first-load security "
           "checks now, not at your first launch ...", flush=True)
     started = time.monotonic()
-    with tempfile.TemporaryDirectory() as tmp:
-        ready_file = Path(tmp) / "control_ready"
-        process = subprocess.Popen(
-            emulator_launch_command(robot), cwd=str(project_root),
-            env=warm_up_environment(ready_file, free_port()),
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
-        )
-        try:
-            ready = wait_until_ready(process, ready_file, READY_TIMEOUT_S)
-        finally:
-            stop(process)
+    with tempfile.TemporaryDirectory() as folder:
+        os.environ.update(settings_of_its_own(folder))
+        ready = warm_up(robot)
     outcome = "done" if ready else "stopped before the robot was ready"
     print(f"Warm-up {outcome} in {time.monotonic() - started:.0f}s.", flush=True)
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(next(p for p in Path(__file__).resolve().parents if (p / "pixi.toml").is_file())))
+    sys.exit(main())
