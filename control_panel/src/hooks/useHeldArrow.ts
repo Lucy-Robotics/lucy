@@ -82,7 +82,9 @@ export function useHeldArrow({ shown, step, toDisplayValue, toJointValue, onMove
         e.stopPropagation();
         e.preventDefault();
         let held = heldArrow.current;
-        if (held?.key !== e.key || held.isReleased || !e.repeat) {
+        // Down before the slider had the focus, to drive the robot for example.
+        if (e.repeat && (held?.key !== e.key || held.isReleased)) return;
+        if (!held || !e.repeat) {
             held = {
                 key: e.key,
                 since: e.timeStamp,

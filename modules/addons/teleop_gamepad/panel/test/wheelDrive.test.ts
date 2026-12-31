@@ -4,6 +4,7 @@ import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
+import { JointControl } from '@panel/Components/ControlPage/JointControl.tsx';
 import type { ControlPage } from '@panel/features/panelModules.ts';
 import { TAKE_CONTROL_TOOLTIP, WheelDrive } from '../WheelDrive.tsx';
 import module from '../index.tsx';
@@ -262,6 +263,27 @@ test('a window blur releases the keys and stops publishing', async () => {
     await act(async () => { window.dispatchEvent(new window.Event('focus')); });
     await view.unmount();
     await ros.setConnection('disconnected');
+});
+
+test('a drive key let go on a joint slider stops the robot', async () => {
+    const { ros, view, joys } = await keyboardDriving();
+    const joint = { name: 'jaw', currentValue: 0, targetValue: 0, minValue: -1, maxValue: 1, type: 'revolute' as const, category: 'Head' };
+    const card = await render(React.createElement(JointControl, { joint, onValueChange: () => {} }));
+    try {
+        await key('keydown', 'ArrowUp');
+        await key('keyup', 'KeyW');
+        assert.equal(joys().at(-1)!.buttons[CONTROLS.deadman], 1);
+        await act(async () => {
+            card.container.querySelector('.ant-slider-handle')!
+                .dispatchEvent(new window.KeyboardEvent('keyup', { key: 'ArrowUp', code: 'ArrowUp', bubbles: true }));
+        });
+        await act(() => wait(120));
+        assert.equal(joys().at(-1)!.buttons[CONTROLS.deadman], 0);
+    } finally {
+        await card.unmount();
+        await view.unmount();
+        await ros.setConnection('disconnected');
+    }
 });
 
 test('Space stops at once while the key is still down', async () => {
