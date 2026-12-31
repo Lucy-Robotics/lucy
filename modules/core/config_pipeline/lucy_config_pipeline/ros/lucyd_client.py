@@ -203,7 +203,8 @@ class LucydClient:
         template name and says nothing about the instance). The robot target is not
         used: a hardware instance also runs ``<robot>.robot@``, and only the stack
         (urdf, rsp, control, controllers) is what a reload must restart. An inactive
-        or failed unit is a stale entry. None or several matches is a LucydError.
+        or failed unit is a stale entry, unless its start is still queued: it waits for
+        its members. None or several matches is a LucydError.
         """
         if not instance:
             raise LucydError("no instance given to find the stack unit")
@@ -218,7 +219,10 @@ class LucydClient:
                 if (
                     name.endswith(suffix)
                     and not unit.get("template")
-                    and unit.get("state") not in ("inactive", "failed")
+                    and (
+                        unit.get("state") not in ("inactive", "failed")
+                        or unit.get("job") in ("start", "restart")
+                    )
                 ):
                     found.append(name)
         if len(found) > 1:
