@@ -34,7 +34,7 @@ export interface RunningUnit {
     robot?: string;
 }
 
-function allUnits(modules: ModuleInfo[]): UnitSummary[] {
+export function allUnits(modules: ModuleInfo[]): UnitSummary[] {
     return modules.flatMap((module) => module.units);
 }
 

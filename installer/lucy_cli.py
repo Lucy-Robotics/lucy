@@ -42,18 +42,21 @@ def run(command: list[str], extra_env: dict | None = None) -> int:
     sys.stdout.flush()
     # pixi's installer only adds its folder to the PATH of new interactive shells.
     path = os.pathsep.join([str(Path.home() / ".pixi" / "bin"), os.environ.get("PATH", "")])
-    interrupted = []
-    # Ctrl-C reaches the command too, which ends by itself: `lucy dev` first stops Lucy.
+    received = []
+    # Ctrl-C, and the SIGTERM of lucyd, reach the command too, which ends by itself: `lucy dev` first stops Lucy.
     # Not SIG_IGN: the command would inherit it.
-    before = signal.signal(signal.SIGINT, lambda *_: interrupted.append(True))
+    before = {number: signal.signal(number, lambda caught, _: received.append(caught)) for number in (signal.SIGINT, signal.SIGTERM)}
     try:
         rc = subprocess.call(command, cwd=ROOT, env={**os.environ, "PATH": path, **(extra_env or {})})
     except FileNotFoundError:
         print(f"lucy: {command[0]} not found", file=sys.stderr)
         return 127
     finally:
-        signal.signal(signal.SIGINT, before)
-    if interrupted and rc:
+        for number, handler in before.items():
+            signal.signal(number, handler)
+    if signal.SIGTERM in received:
+        sys.exit(128 + signal.SIGTERM)
+    if received and rc:
         raise KeyboardInterrupt  # What would come next does not run.
     return rc
 
@@ -78,6 +81,8 @@ def install_modules(*args: str) -> int:
 
 def change_modules(add: list[str], remove: list[str], plain: bool = False) -> int:
     """Pick `add`, unpick `remove`, print what that installs and removes, then install."""
+    if not add and not remove:
+        return 0
     if "core" in remove:
         print("lucy: core is always installed", file=sys.stderr)
         return 2
@@ -142,31 +147,29 @@ def use_user_modules(plain: bool = False) -> int:
     return rc
 
 
-def change(command: str, of_user: list[str], of_lucy: list[str], plain: bool) -> int:
-    for module in of_user:
+def change_user_modules(command: str, modules: list[str], plain: bool) -> int:
+    for module in modules:
         rc = in_lucy("installer/module_commands.py", command, "--", module)
         if rc:
-            if module != of_user[0]:
+            if module != modules[0]:
                 use_user_modules(plain)  # Those before it are in place.
             return rc
-    rc = use_user_modules(plain) if of_user else 0
-    if rc or not of_lucy:
-        return rc
-    return change_modules(**{"add": [], "remove": [], command: of_lucy}, plain=plain)
+    return use_user_modules(plain) if modules else 0
 
 
 def add(words: list[str], plain: bool = False) -> int:
     paths = [(word, os.path.abspath(word)) for word in words if is_address(word)]  # The scripts run from the folder of Lucy.
     shared = [path if os.path.isdir(path) else word for word, path in paths]
-    return change("add", shared, [word for word in words if not is_address(word)], plain)
+    return change_user_modules("add", shared, plain) or change_modules([word for word in words if not is_address(word)], [], plain)
 
 
-def remove(names: list[str], plain: bool = False) -> int:
+def remove(names: list[str], plain: bool = False, add: list[str] | None = None) -> int:
     cat = module_selection.catalog(ROOT)
     # A module that was left out is only a folder.
     written = {manifest.parent.name for manifest in MODULES.glob("*/*/module.toml")}
     of_user = {*module_selection.user_ids(cat), *written - set(module_selection.module_ids(cat))}
-    return change("remove", [n for n in names if n in of_user], [n for n in names if n not in of_user], plain)
+    return (change_user_modules("remove", [n for n in names if n in of_user], plain)
+            or change_modules(add or [], [n for n in names if n not in of_user], plain))
 
 
 def restart_running_lucy() -> bool:
@@ -334,6 +337,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if not argv or argv[0].startswith("-"):
             return start(argv)
+        if argv[0] == "__change":  # The unit lucy.change@ of modules/lucy.
+            words = argv[1].split("+")
+            return remove([word[1:] for word in words if word.startswith("-")], add=[word for word in words if not word.startswith("-")])
         return command(parse_args(argv))
     except ValueError as exc:
         print(f"lucy: {exc}", file=sys.stderr)
