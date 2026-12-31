@@ -23,7 +23,12 @@ export function useKeyboardDrive(live: boolean) {
             setTried(false);
         };
         const onKeyDown = (event: KeyboardEvent) => {
-            if (isTyping(event.target) || !DRIVE_KEYS[event.code]) return;
+            if (isTyping(event.target)) return;
+            if (isShortcut(event)) {
+                release();
+                return;
+            }
+            if (!DRIVE_KEYS[event.code]) return;
             down.add(event.code);
             setTried(true);
         };

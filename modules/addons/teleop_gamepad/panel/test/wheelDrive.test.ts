@@ -38,8 +38,8 @@ async function renderWheelDrive(isSending: boolean, status: object = STATUS) {
     return { ros, view, joys };
 }
 
-const key = (type: 'keydown' | 'keyup', code: string) => act(async () => {
-    window.dispatchEvent(new window.KeyboardEvent(type, { code, bubbles: true }));
+const key = (type: 'keydown' | 'keyup', code: string, modifiers: KeyboardEventInit = {}) => act(async () => {
+    window.dispatchEvent(new window.KeyboardEvent(type, { code, bubbles: true, ...modifiers }));
 });
 
 async function keyboardDriving() {
@@ -114,6 +114,24 @@ test('a key typed in a text field does not turn the hint orange', async () => {
     input.remove();
     await view.unmount();
     await ros.setConnection('disconnected');
+});
+
+test('a shortcut does not turn the hint orange, and forgets the key held before it', async () => {
+    const { ros, view } = await renderWheelDrive(false, DRIVING);
+    await key('keydown', 'KeyA', { metaKey: true });
+    const afterShortcut = hint(view).style.color;
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+        await key('keydown', 'KeyW');
+        await key('keydown', 'KeyA', { metaKey: true });
+        await act(async () => mock.timers.tick(TRIED_LINGER_MS));
+    } finally {
+        mock.timers.reset();
+    }
+    const afterHeldKey = hint(view).style.color;
+    await view.unmount();
+    await ros.setConnection('disconnected');
+    assert.deepEqual({ afterShortcut, afterHeldKey }, { afterShortcut: '', afterHeldKey: '' });
 });
 
 test('pressing the pad without control turns the hint orange and publishes nothing', async () => {
