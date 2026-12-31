@@ -94,13 +94,15 @@ def shared_io(run_command: Callable, log: Callable[[str], None]) -> Callable:
     return lambda: lane
 
 
-def io_task(name: str, function: Callable, io: Callable, **options) -> Task:
+def io_task(name: str, function: Callable, io: Callable, step: str = "", **options) -> Task:
     """A task running `function(run_command, log)` on a lane of its own.
 
     With the live display a lane is the pair of `log` and `run_command` bound to the steps of
     this task alone, so tasks running together do not share a "current step"."""
     def run():
         lane = io()
+        if step:
+            lane.log(f"{step} ...")
         try:
             result = function(lane.run_command, lane.log)
         except BaseException:
@@ -108,4 +110,4 @@ def io_task(name: str, function: Callable, io: Callable, **options) -> Task:
             raise
         lane.close(True)
         return result
-    return Task(name, run, **options)
+    return Task(name, run, step=step, **options)

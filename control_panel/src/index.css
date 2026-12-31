@@ -443,6 +443,23 @@ h6 {
   --fill: var(--color-surface-1);
 }
 
+.chamfer-bar {
+  --chamfer: var(--chamfer-xs);
+  --frame: var(--color-secondary);
+  height: 12px;
+}
+
+.chamfer-bar.thin {
+  height: 8px;
+}
+
+.chamfer-bar > div {
+  height: 100%;
+  background: var(--color-highlight-fill, var(--color-highlight));
+  clip-path: polygon(0 0, calc(100% - var(--chamfer)) 0, 100% var(--chamfer), 100% 100%, var(--chamfer) 100%, 0 calc(100% - var(--chamfer)));
+  transition: width 0.3s ease;
+}
+
 /* ChamferCheckbox: the square checkbox of apps/windows/Theme/Controls.xaml. */
 .chamfer-checkbox {
   display: inline-flex;

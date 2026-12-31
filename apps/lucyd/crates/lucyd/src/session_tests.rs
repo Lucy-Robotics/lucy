@@ -143,8 +143,7 @@ fn the_public_policy_only_looks_and_switches_the_emulated_robot() {
     }
     let unit = String::from("lucy.emulator@so_arm101_urdf");
     for command in [
-        start("lucy.add@"),
-        start("lucy.remove@"),
+        start("lucy.change@"),
         start("lucy.hardware@"),
         start("lucy.simulation@"),
         start("lucy.emulator"),

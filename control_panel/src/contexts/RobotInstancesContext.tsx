@@ -48,7 +48,7 @@ const NO_INSTANCES: RobotInstancesValue = {
     expectClose: () => undefined,
     modules: [],
     reloadModules: async () => [],
-    moduleUpdate: { isUpdating: false, problem: [], isDone: false, update: async () => undefined },
+    moduleUpdate: { isUpdating: false, running: null, problem: [], isDone: false, update: async () => undefined },
 };
 
 const RobotInstancesContext = createContext<RobotInstancesValue>(NO_INSTANCES);
@@ -142,7 +142,7 @@ export const RobotInstancesProvider: React.FC<{ children: React.ReactNode }> = (
 
     const robots = useRobotInstances(client, status === 'connected', modules);
     refreshRef.current = robots.refresh;
-    const moduleUpdate = useModuleUpdate(client);
+    const moduleUpdate = useModuleUpdate(client, modules);
 
     const { instances, selected, select } = robots;
     useEffect(() => {

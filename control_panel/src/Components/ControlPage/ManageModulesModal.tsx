@@ -9,6 +9,7 @@ import { AppstoreAddOutlined } from '@ant-design/icons';
 import { MovableModal } from '../MovableModal.tsx';
 import { ChamferCheckbox } from '../ChamferCheckbox.tsx';
 import { CopyableCommand } from '../CopyableCommand.tsx';
+import { ModuleUpdateProgress } from './ModuleUpdateProgress.tsx';
 import type { ManagedModules } from '../../Utils/manageModules.ts';
 import { moduleChanges, modulesCommand } from '../../Utils/modulesCommand.ts';
 import type { ModuleUpdate } from '../../hooks/useModuleUpdate.ts';
@@ -27,18 +28,13 @@ interface ManageModulesModalProps extends ManagedModules {
 }
 
 export function ManageModulesModal({ kind, modules, label = (id) => id, descriptions = {}, locked = {}, createCommand, updater, blockedReason, onClose }: ManageModulesModalProps) {
-    const [wanted, setWanted] = useState<ReadonlySet<string>>(() => new Set(modules.available));
+    /** Only the boxes the user touched: the others follow what is installed, which changes while the window is open. */
+    const [touched, setTouched] = useState<Record<string, boolean>>({});
+    const wanted = new Set(modules.supported.filter((id) => touched[id] ?? modules.available.includes(id)));
     const changes = moduleChanges(modules, wanted);
     const command = modulesCommand(changes).join('\n');
     const isUpdating = updater?.isUpdating ?? false;
     const plural = `${kind}s`;
-
-    const toggle = (id: string, checked: boolean) => setWanted((current) => {
-        const next = new Set(current);
-        if (checked) next.add(id);
-        else next.delete(id);
-        return next;
-    });
 
     return (
         <MovableModal
@@ -71,7 +67,10 @@ export function ManageModulesModal({ kind, modules, label = (id) => id, descript
                 </Button>,
             ]}
         >
-            <Space direction="vertical" style={{ width: '100%' }} size="middle">
+            {updater?.running ? <ModuleUpdateProgress change={updater.running} label={label} /> : <Space direction="vertical" style={{ width: '100%' }} size="middle">
+                {updater && updater.problem.length > 0 && (
+                    <Text role="alert" style={{ color: UI_ERROR, whiteSpace: 'pre-line' }}>{updater.problem.join('\n')}</Text>
+                )}
                 <CopyableCommand command={`lucy list ${plural}`} />
                 {modules.supported.length === 0 && <Text style={{ color: UI_TEXT_SUBTLE }}>Lucy did not send its list of supported {plural}.</Text>}
                 <div style={TWO_COLUMNS}>
@@ -81,7 +80,7 @@ export function ManageModulesModal({ kind, modules, label = (id) => id, descript
                                 checked={wanted.has(id)}
                                 disabled={isUpdating || id in locked}
                                 label={label(id)}
-                                onChange={(checked) => toggle(id, checked)}
+                                onChange={(checked) => setTouched((current) => ({ ...current, [id]: checked }))}
                             />
                         );
                         const hint = [descriptions[id], locked[id]].filter(Boolean);
@@ -98,16 +97,13 @@ export function ManageModulesModal({ kind, modules, label = (id) => id, descript
                         <CopyableCommand command={createCommand} />
                     </div>
                 )}
-                {updater && updater.problem.length > 0 && (
-                    <Text role="alert" style={{ color: UI_ERROR, whiteSpace: 'pre-line' }}>{updater.problem.join('\n')}</Text>
-                )}
                 {!updater && command && (
                     <>
                         <CopyableCommand command={command} />
                         <Text style={{ color: UI_TEXT_SUBTLE }}>Run this in your terminal.</Text>
                     </>
                 )}
-            </Space>
+            </Space>}
         </MovableModal>
     );
 }

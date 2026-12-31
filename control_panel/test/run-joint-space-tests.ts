@@ -66,5 +66,6 @@ assert.ok(!isMockHardware('<hardware><plugin>gz_ros2_control/GazeboSimSystem</pl
 assert.ok(isSimulated('<hardware><plugin>gz_ros2_control/GazeboSimSystem</plugin></hardware>'));
 assert.ok(isSimulated('<hardware><plugin>lucy_emulator_control/EmulatorSystem</plugin></hardware>'));
 assert.ok(!isSimulated('<hardware><plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin></hardware>'));
+assert.ok(isSimulated('<robot><mujoco /><ros2_control><hardware><plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin></hardware></ros2_control></robot>'));
 
 console.log('joint space: all checks passed');

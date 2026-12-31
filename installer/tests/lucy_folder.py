@@ -11,7 +11,7 @@ from pathlib import Path
 INSTALLER = Path(__file__).resolve().parents[1]
 # `pixi exec` runs git, `pixi run` runs the command, the others only change or read the manifest of the packages.
 PIXI = f"""#!{sys.executable}
-import json, os, pathlib, re, sys
+import json, os, pathlib, re, signal, subprocess, sys, time
 words = sys.argv[1:]
 if words[0] == "exec":
     os.execvp("git", words[3:])
@@ -26,6 +26,10 @@ if words[0] == "workspace":
     manifest.write_text(text)
 elif (manifest.parent / "offline").exists():
     sys.exit(1)
+elif (manifest.parent / "stopped").exists():
+    packages = subprocess.check_output(["ps", "-o", "ppid=", "-p", str(os.getppid())])  # the parent of pixi_install.py
+    os.kill(int(packages), signal.SIGTERM)
+    time.sleep(30)
 """
 WORKSPACE = """[environments]
 default = { solve-group = "lucy" }
@@ -87,7 +91,7 @@ class Lucy:
         (self.bin / "pixi").write_text(PIXI)
         # What it compiles lands in install/, as with colcon.
         self.log_as(self.bin / "colcon", "sys.argv[sys.argv.index('--packages-select') + 1:sys.argv.index('--cmake-args')]",
-                    "    pathlib.Path('install', word).mkdir(parents=True, exist_ok=True)")
+                    "    pathlib.Path('install', word).mkdir(parents=True, exist_ok=True)\n    print('Finished <<<', word)")
         for tool in ("pixi", "colcon"):
             (self.bin / tool).chmod(0o755)
         self.env = {**os.environ, **MAKER, "HOME": str(folder), "LUCY_YES": "1", "CONDA_PREFIX": str(folder / "prefix"),

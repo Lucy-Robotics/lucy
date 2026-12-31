@@ -90,7 +90,7 @@ async fn a_website_visitor_switches_the_emulated_robot_and_nothing_else() {
     wait_for(&mut visitor, "lucy.emulator@car", ActiveState::Active).await;
 
     for refused in [
-        start("lucy.add@", "arm"),
+        start("lucy.change@", "arm"),
         Command::Reload,
         Command::Shutdown,
     ] {

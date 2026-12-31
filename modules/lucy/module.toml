@@ -38,6 +38,18 @@ dir = "%w/modules/backends/gazebo/worlds"
 extension = "sdf"
 default = "default"
 
+[units."mujoco@"]
+type = "target"
+tags = ["robot"]
+description = "Robot in MuJoCo, with the control panel"
+requires = ["mujoco.robot@%i"]
+wants = ["?control_panel.dev", "core.addons@%i"]
+
+[[units."mujoco@".args]]
+name = "robot"
+kind = "module"
+module_type = "robot"
+
 [units."hardware@"]
 type = "target"
 tags = ["robot"]
@@ -51,22 +63,14 @@ name = "robot"
 kind = "module"
 module_type = "robot"
 
-# Install or remove a module of the catalog, as `./lucy add|remove <id>` does.
+# Install and remove modules of the catalog in one run: `random+-poses` adds `random` and removes `poses`.
 # Not a oneshot, which stays active once done: starting it again would do nothing.
-[units."add@"]
+[units."change@"]
 type = "service"
-description = "Install a module (lucy add), with what it needs"
-exec = ["python", "%w/installer/lucy_cli.py", "add", "%1"]
+description = "Install and remove modules (lucy add, lucy remove), with what they need"
+exec = ["python", "%w/installer/lucy_cli.py", "__change", "%1"]
+env = { LUCY_PROGRESS = "json" }
 
-[[units."add@".args]]
-name = "module"
-kind = "catalog-module"
-
-[units."remove@"]
-type = "service"
-description = "Remove a module (lucy remove), with what nothing needs any more"
-exec = ["python", "%w/installer/lucy_cli.py", "remove", "%1"]
-
-[[units."remove@".args]]
-name = "module"
+[[units."change@".args]]
+name = "modules"
 kind = "catalog-module"

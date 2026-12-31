@@ -105,7 +105,7 @@ const updateButton = () => [...document.querySelectorAll('button')].find((button
 
 test('with lucyd, Update makes the ticked changes and no command is shown', async () => {
     const asked: unknown[] = [];
-    const updater = { isUpdating: false, problem: [], isDone: false, update: async (changes: unknown) => { asked.push(changes); } };
+    const updater = { isUpdating: false, running: null, problem: [], isDone: false, update: async (changes: unknown) => { asked.push(changes); } };
     const view = await render(React.createElement(ManageModulesModal, { ...robotModules(ROBOTS), updater, onClose: () => {} }));
     assert.ok(updateButton()!.disabled, 'nothing to change yet');
     await act(async () => box('InMoov i2').click());
@@ -117,7 +117,7 @@ test('with lucyd, Update makes the ticked changes and no command is shown', asyn
 });
 
 test('Update waits while someone controls the robot, and the boxes while it runs', async () => {
-    const updater = { isUpdating: false, problem: [], isDone: false, update: async () => undefined };
+    const updater = { isUpdating: false, running: null, problem: [], isDone: false, update: async () => undefined };
     const props = { ...robotModules(ROBOTS), updater, onClose: () => {} };
     const blocked = await render(React.createElement(ManageModulesModal, { ...props, blockedReason: 'Turn CONTROL off first' }));
     await act(async () => box('InMoov i2').click());
@@ -129,8 +129,43 @@ test('Update waits while someone controls the robot, and the boxes while it runs
 });
 
 test('a failed update shows what the command printed', async () => {
-    const updater = { isUpdating: false, problem: ['lucy: cannot remove video_stream: needed by device_camera'], isDone: false, update: async () => undefined };
+    const updater = { isUpdating: false, running: null, problem: ['lucy: cannot remove video_stream: needed by device_camera'], isDone: false, update: async () => undefined };
     const view = await render(React.createElement(ManageModulesModal, { ...addonModules(CATALOG), updater, onClose: () => {} }));
     assert.match(document.querySelector('[role="alert"]')!.textContent!, /needed by device_camera/);
+    await view.unmount();
+});
+
+test('a running update takes the place of the boxes and shows its steps, bars and last lines', async () => {
+    const running = { add: ['inmoov_i2_urdf'], remove: ['robocar_urdf'], progress: { steps: [
+        { label: 'Installing packages', status: 'ok' as const, fraction: 1, count: '', lines: [] },
+        { label: 'Building the panel', status: 'run' as const, fraction: null, count: '', lines: ['transforming...'] },
+        { label: 'Building', status: 'run' as const, fraction: 0.5, count: '42/84', lines: ['[42/84] foo.cpp'] },
+        { label: 'Warming up', status: 'wait' as const, fraction: null, count: '', lines: [] },
+    ], errors: [] } };
+    const updater = { isUpdating: true, running, problem: [], isDone: false, update: async () => undefined };
+    const view = await render(React.createElement(ManageModulesModal, { ...robotModules(ROBOTS), updater, onClose: () => {} }));
+    assert.match(document.body.textContent!, /Adding InMoov i2\. Removing robocar_urdf1\/4 steps1Installing packages2Building the panel3Building42\/844Warming up[\s\S]*\[42\/84\] foo\.cpp/);
+    const bars = [...document.querySelectorAll('[role="progressbar"]')].map((bar) => [bar.getAttribute('aria-label'), bar.getAttribute('aria-valuenow')]);
+    assert.deepEqual(bars, [['Adding InMoov i2. Removing robocar_urdf', '38'], ['Building', '50']], 'no bar for a step that does not count');
+    assert.equal(document.querySelectorAll('.anticon-spin').length, 1, 'only the Update button spins');
+    assert.equal(document.querySelector('input[type="checkbox"]'), null);
+    await view.unmount();
+});
+
+test('a module installed while the window is open is ticked, and the boxes the user touched stay as they are', async () => {
+    const asked: unknown[] = [];
+    const updater = { isUpdating: false, running: null, problem: [], isDone: false, update: async (changes: unknown) => { asked.push(changes); } };
+    let install!: () => void;
+    const view = await render(React.createElement(function Probe() {
+        const [available, setAvailable] = React.useState(ROBOTS.available);
+        install = () => setAvailable([...ROBOTS.available, 'inmoov_i2_urdf']);
+        return React.createElement(ManageModulesModal, { ...robotModules({ ...ROBOTS, available }), updater, onClose: () => {} });
+    }));
+    await act(async () => install());
+    assert.ok(box('InMoov i2').querySelector('input')!.checked);
+    assert.ok(updateButton()!.disabled, 'nothing to change');
+    await act(async () => box('SO-ARM101').click());
+    await act(async () => updateButton()!.click());
+    assert.deepEqual(asked, [{ add: [], remove: ['so_arm101_urdf'] }]);
     await view.unmount();
 });

@@ -19,14 +19,17 @@ interleaving would leave a line of the old frame behind.
 
 Only the standard library: install.py runs on the system Python, before Pixi exists.
 Without a terminal (CI, pipes, `--plain`, LUCY_PLAIN=1) `Progress.usable()` is False and
-install.py keeps its line-by-line output.
+install.py keeps its line-by-line output. With LUCY_PROGRESS=json, `ReportedProgress` prints the same
+steps as JSON lines: lucyd keeps them, and the Control Panel draws them.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
+import signal
 import sys
 import threading
 import time
@@ -34,20 +37,29 @@ from collections import deque
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
-from typing import Callable, Iterator, Optional, TextIO
+from typing import Callable, Iterator, Optional, Sequence, TextIO
 
+from place import ROOT
 from terminal_text import ANSI_RE, clock_text, display_width, enable_ansi, fit
 
+INSTALL_LOG = ROOT / ".lucy" / "install.log"  # another Lucy of this computer can update at the same time
 LOG_LINES = 4  # lines of output shown under the running step
 TAIL_LINES = 40  # lines of the failed step reprinted at the end
 FRAME_INTERVAL = 0.05  # seconds between two redraws while output flows
+REPORT_INTERVAL = 0.5  # seconds between two JSON lines while output flows
+REPORTED_ERRORS = 5
+# control_panel/src/Services/lucyd/progress.ts reads it; UnitDetail::printed (lucyd-proto) and UnitLogTail.cs leave it out.
+REPORT_PREFIX = "progress: "
 
 FRACTION_RE = re.compile(r"^\s*\[(\d+)/(\d+)\]")  # ninja "[42/87] ...", yarn "[1/4] ..."
-PACKAGE_DONE_RE = re.compile(r"^Finished\s+<<<\s+\S+")  # colcon, one per package
-NOTICE_RE = re.compile(r"\b(warning|error)s?\b", re.IGNORECASE)
+PACKAGES_RE = re.compile(r"^Packages to compile: (\d+)")  # colcon_prune_stale.py and packages.py, before colcon
+PACKAGE_DONE_RE = re.compile(r"^Finished\s+<<<\s+(\S+)")  # colcon, one per package
+# "RequestError" counts as an error; the crate "thiserror" and the flag "-Werror" do not.
+NOTICE_RE = re.compile(r"\b(warning|error|(?-i:[A-Z]\w*Error))s?\b", re.IGNORECASE)
+STACK_FRAME_RE = re.compile(r"\s+at ")  # of Node
 
-UTF8_GLYPHS = {"ok": "✔", "fail": "✘", "cancel": "–", "full": "█", "empty": "░", "bar": "│", "spin": "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏", "cut": "…"}
-ASCII_GLYPHS = {"ok": "v", "fail": "x", "cancel": "-", "full": "#", "empty": "-", "bar": "|", "spin": "|/-\\", "cut": "~"}
+UTF8_GLYPHS = {"wait": "○", "ok": "✔", "fail": "✘", "cancel": "–", "full": "█", "empty": "░", "bar": "│", "spin": "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏", "cut": "…"}
+ASCII_GLYPHS = {"wait": "o", "ok": "v", "fail": "x", "cancel": "-", "full": "#", "empty": "-", "bar": "|", "spin": "|/-\\", "cut": "~"}
 
 
 def clean_label(message: str) -> str:
@@ -59,22 +71,29 @@ def clean_label(message: str) -> str:
 
 
 class Step:
-    def __init__(self, label: str, started: float):
+    def __init__(self, label: str):
         self.label = label
-        self.started = started
+        self.started = 0.0
         self.ended: Optional[float] = None
-        self.status = "run"  # run | ok | fail | cancel
-        self.done = 0  # "[done/total]" lines seen
-        self.total = 0
-        self.packages = 0  # colcon packages finished
+        self.status = "wait"  # wait | run | ok | fail | cancel
+        self.done = 0
+        self.total = 0  # 0 when the command does not say
+        self.compiled: Optional[set[str]] = None  # colcon packages finished: a second try finishes them again
         self.recent: deque[str] = deque(maxlen=LOG_LINES)
         self.tail: deque[str] = deque(maxlen=TAIL_LINES)
+        self.errors: dict[str, None] = {}
+        self.is_in_error = False  # the indented lines after an error tell its cause
 
     def fraction(self) -> Optional[float]:
         """Known progress in 0..1, or None when the command does not report any."""
         if self.status == "ok":
             return 1.0
         return self.done / self.total if self.total else None
+
+    def count(self) -> str:
+        if self.status == "ok":
+            return ""
+        return f"{self.done}/{self.total}" if self.total else ""
 
     def elapsed(self, now: float) -> float:
         return (self.ended if self.ended is not None else now) - self.started
@@ -83,7 +102,7 @@ class Step:
 class Progress:
     def __init__(
         self,
-        estimated_steps: int,
+        planned: Sequence[str] = (),
         *,
         stream: Optional[TextIO] = None,
         log_path: Optional[Path | str] = None,
@@ -91,10 +110,9 @@ class Progress:
         columns: Optional[Callable[[], tuple[int, int]]] = None,
     ):
         self.stream = stream or sys.stdout
-        self.estimated = max(1, estimated_steps)
         self.clock = clock
         self._size = columns or (lambda: tuple(shutil.get_terminal_size((100, 30))))
-        self.steps: list[Step] = []
+        self.steps = [Step(label) for label in planned]
         self.started = clock()
         self.lock = threading.RLock()  # state and screen: every change and every write
         self._height = 0  # lines of the display currently on screen
@@ -113,7 +131,7 @@ class Progress:
             self.log_path.parent.mkdir(parents=True, exist_ok=True)
             self._log_file = open(self.log_path, "w", encoding="utf-8", errors="replace")
             self.record(f"# lucy install, {datetime.now():%Y-%m-%d %H:%M:%S}")
-        self._write("\x1b[?25l")  # hide the cursor while the display is live
+        self._show_cursor(False)  # while the display is live
 
     # --- entry points used by install.py -----------------------------------------------
 
@@ -132,14 +150,14 @@ class Progress:
         """Clear the display and show the cursor, for a prompt or a program that needs the terminal."""
         with self.lock:
             self._erase()
-            self._write("\x1b[?25h")
+            self._show_cursor(True)
             self._suspended += 1
         try:
             yield
         finally:
             with self.lock:
                 self._suspended -= 1
-                self._write("\x1b[?25l")
+                self._show_cursor(False)
                 self.draw(force=True)
 
     def suspending(self, function: Callable) -> Callable:
@@ -163,15 +181,8 @@ class Progress:
                     self.finish(step, "cancel" if self._failed or self._cancelled else "ok")
             self.draw(force=True)
             self._closed = True
-            self._write("\x1b[?25h")
-            if self._notices:
-                self._write("\nWarnings and errors:\n")
-                for line in self._notices:
-                    self._write(f"{line}\n")
-            if self._failed is not None:
-                self._write(f"\n{self._paint('31', f'Step failed: {self._failed.label}')}\n")
-                for line in self._failed.tail:
-                    self._write(f"{line}\n")
+            self._show_cursor(True)
+            self._reprint()
             if self.log_path:
                 self._write(f"Full log: {self.log_path}\n")
             if self._log_file:
@@ -179,14 +190,29 @@ class Progress:
                 self._log_file = None
             self.stream.flush()
 
+    def _reprint(self) -> None:
+        """The output the frame did not leave on the screen: the warnings, and the end of the failed step."""
+        if self._notices:
+            self._write("\nWarnings and errors:\n")
+            for line in self._notices:
+                self._write(f"{line}\n")
+        if self._failed is not None:
+            self._write(f"\n{self._paint('31', f'Step failed: {self._failed.label}')}\n")
+            for line in self._failed.tail:
+                self._write(f"{line}\n")
+
     # --- steps -------------------------------------------------------------------------
 
     def open_step(self, label: str, previous: Optional[Step] = None) -> Step:
         with self.lock:
             if previous is not None and previous.status == "run":
                 self.finish(previous, "ok")
-            step = Step(label, self.clock())
-            self.steps.append(step)
+            waiting = [step for step in self.steps if step.status == "wait"]
+            step = next((step for step in waiting if step.label == label), None)
+            if step is None:
+                step = Step(label)
+                self.steps.insert(self.steps.index(waiting[0]) if waiting else len(self.steps), step)
+            step.status, step.started = "run", self.clock()
             self.draw(force=True)
             return step
 
@@ -219,15 +245,24 @@ class Progress:
             return
         with self.lock:
             self.record(line, step)
-            if NOTICE_RE.search(line):
+            notice = NOTICE_RE.search(line)
+            if notice:
                 self._notices[line.strip()] = None
+            step.is_in_error = (
+                bool(notice) and notice[0].lower().endswith("error")  # "errors" only counts them: "Failed with errors"
+                or step.is_in_error and line[0].isspace() and not STACK_FRAME_RE.match(line))
+            if step.is_in_error:
+                step.errors[line.strip()] = None
             step.recent.append(line)
             step.tail.append(line)
-            match = FRACTION_RE.match(line)
-            if match and 0 < int(match[2]) and int(match[1]) <= int(match[2]):
+            if match := PACKAGES_RE.match(line):
+                step.done, step.total, step.compiled = 0, int(match[1]), set()
+            elif step.compiled is not None:
+                if match := PACKAGE_DONE_RE.match(line):
+                    step.compiled.add(match[1])
+                    step.done = min(len(step.compiled), step.total)
+            elif (match := FRACTION_RE.match(line)) and 0 < int(match[2]) and int(match[1]) <= int(match[2]):
                 step.done, step.total = int(match[1]), int(match[2])
-            elif PACKAGE_DONE_RE.match(line):
-                step.packages += 1
             self.draw()
 
     def record(self, text: str, step: Optional[Step] = None) -> None:
@@ -244,6 +279,9 @@ class Progress:
         with self.lock:
             self.stream.write(text)
             self.stream.flush()
+
+    def _show_cursor(self, visible: bool) -> None:
+        self._write("\x1b[?25h" if visible else "\x1b[?25l")
 
     def _erase(self) -> None:
         with self.lock:
@@ -280,16 +318,15 @@ class Progress:
 
     def overall(self) -> float:
         """Share of the work done: the finished steps plus what the running ones report."""
-        total = max(self.estimated, len(self.steps))
         finished = sum(1 for s in self.steps if s.status == "ok")
         partial = sum(s.fraction() or 0.0 for s in self.steps if s.status == "run")
-        return min(1.0, (finished + partial) / total)
+        return (finished + partial) / max(1, len(self.steps))
 
     def _frame(self, now: float) -> list[str]:
         columns, rows = self._size()
         columns = max(columns, 40)
         bar_width = 20 if columns >= 70 else 10
-        total = max(self.estimated, len(self.steps))
+        total = len(self.steps)
         finished = sum(1 for s in self.steps if s.status == "ok")
         head = (f"Lucy  [{self._bar(self.overall(), bar_width, now)}]  {finished}/{total} steps  "
                 f"{clock_text(now - self.started)}")
@@ -303,8 +340,13 @@ class Progress:
         # over take a line each and fold into one line when they are too many; what remains is
         # split between the running ones, each a line and up to LOG_LINES of its output.
         running = [s for s in self.steps if s.status == "run"]
-        over = [s for s in self.steps if s.status != "run"]
+        over = [s for s in self.steps if s.status not in ("wait", "run")]
+        waiting = len(self.steps) - len(running) - len(over)
         room = rows - 3
+        if waiting + len(over) + len(running) * (1 + LOG_LINES) <= room:
+            room -= waiting
+        else:
+            waiting = 0
         over_room = max(1, room - len(running) * (1 + LOG_LINES))
         hidden: set[int] = set()
         if len(over) > over_room:
@@ -315,6 +357,10 @@ class Progress:
 
         for number, step in enumerate(self.steps, start=1):
             if id(step) in hidden:
+                continue
+            if step.status == "wait":
+                if waiting:
+                    lines.append(self._paint("2", f"{self.glyphs['wait']} {f'{number}/{total}'.ljust(index_width)} {fit(step.label, label_width, self.glyphs['cut'])}"))
                 continue
             lines.append(self._step_line(step, number, total, index_width, label_width, bar_width, now))
             if step.status == "run":
@@ -336,15 +382,61 @@ class Progress:
             icon = self._paint("36", spin[int(now * 10) % len(spin)])
         label = fit(step.label, label_width, glyphs["cut"])
         label += " " * (label_width - display_width(label))
-        extra = ""
-        if step.status != "ok":
-            if step.total:
-                extra = f"{step.done}/{step.total}  "
-            elif step.packages:
-                extra = f"{step.packages} pkgs  "
+        extra = f"{step.count()}  " if step.count() else ""
         fraction = step.fraction()
         if fraction is None and step.status in ("fail", "cancel"):
             fraction = 0.0  # a step that is over stops moving
         bar = self._bar(fraction, bar_width, now)
         index = f"{number}/{total}".ljust(index_width)
         return f"{icon} {index} {label} [{bar}]  {extra}{clock_text(step.elapsed(now))}"
+
+
+class ReportedProgress(Progress):
+    """The output as it comes, and one JSON line each time the steps change, instead of a frame."""
+
+    def __init__(self, planned: Sequence[str] = (), **options):
+        self._reported = ""
+        super().__init__(planned, **options)
+
+    def _show_cursor(self, visible: bool) -> None:
+        pass
+
+    def _reprint(self) -> None:
+        pass  # the log already has every line
+
+    def ingest(self, line: str, step: Step) -> None:
+        text = ANSI_RE.sub("", line).rstrip()
+        with self.lock:
+            if text:
+                self._write(f"{text}\n")
+            super().ingest(line, step)
+
+    def draw(self, force: bool = False) -> None:
+        with self.lock:
+            now = self.clock()
+            if self._closed or (not force and now - self._last_draw < REPORT_INTERVAL):
+                return
+            self._last_draw = now
+            steps = [{"label": step.label, "status": step.status, "fraction": step.fraction(), "count": step.count(),
+                      "lines": list(step.recent) if step.status == "run" else []} for step in self.steps]
+            errors = list(self._failed.errors)[:REPORTED_ERRORS] if self._failed else []
+            report = json.dumps({"steps": steps, "errors": errors})
+            if report != self._reported:
+                self._reported = report
+                self._write(f"{REPORT_PREFIX}{report}\n")
+
+
+def interrupt_once(*_) -> None:
+    """`pixi run` passes on the SIGTERM its command already got: a second one would cut the end of the commands short."""
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    raise KeyboardInterrupt
+
+
+def display_class() -> Optional[type[Progress]]:
+    """The display that fits who reads the output; None for plain lines."""
+    if os.environ.get("LUCY_PROGRESS") == "json":
+        # lucyd stops an update with SIGTERM: as Ctrl-C, it also ends the commands, each in its own session.
+        signal.signal(signal.SIGTERM, interrupt_once)
+        sys.stdout.reconfigure(encoding="utf-8")  # what lucyd reads; a pipe on Windows is cp1252
+        return ReportedProgress
+    return Progress if Progress.usable() else None

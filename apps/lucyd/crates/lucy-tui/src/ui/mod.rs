@@ -109,7 +109,10 @@ fn fit(text: &str, room: usize) -> String {
 
 #[cfg(test)]
 mod tests {
-    use lucyd_proto::{ActiveState, ArgInfo, InstanceInfo, ModuleInfo, UnitKind, UnitSummary};
+    use lucyd_proto::{
+        ActiveState, ArgInfo, Dependencies, InstanceInfo, ModuleInfo, UnitDetail, UnitKind,
+        UnitSummary,
+    };
     use ratatui::backend::TestBackend;
     use ratatui::Terminal;
 
@@ -209,6 +212,29 @@ mod tests {
             .for_each(|unit| unit.instance_of = None);
         app.update(Input::Modules(modules));
         app
+    }
+
+    #[test]
+    fn the_log_of_a_unit_leaves_out_the_reports_for_the_panel() {
+        let mut app = with_unit("oak_camera.camera");
+        app.tab = Tab::Units;
+        app.detail = Some(UnitDetail {
+            summary: app.modules[0].units[1].clone(),
+            exec: vec![],
+            cwd: None,
+            pid: None,
+            since_unix_ms: None,
+            exit_code: None,
+            reason: None,
+            timer: None,
+            dependencies: Dependencies::default(),
+            logs: vec!["Compiling".into(), r#"progress: {"total": 1}"#.into()],
+        });
+        let text = screen(&app);
+        assert!(
+            text.contains("Compiling") && !text.contains("progress: "),
+            "{text}"
+        );
     }
 
     #[test]
