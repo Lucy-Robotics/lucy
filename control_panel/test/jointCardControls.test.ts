@@ -170,6 +170,46 @@ test('a click on the rest mark sets exactly the default value, a drag from it mo
     }
 });
 
+test('losing the control during a press on the rest mark leaves the number box exact', async () => {
+    for (const currentValue of [0.4, 0]) {
+        const sent: number[] = [];
+        const joint = { ...jaw, currentValue, restValue: 0, minValue: -1.9, maxValue: 1.9 };
+        const onValueChange = (_: string, value: number) => sent.push(value);
+        const { view, slider, press, release } = await hoverSlider({ joint, onValueChange }, 100);
+        const show = (disabled: boolean) => view.rerender(React.createElement(JointControl, { joint, onValueChange, showDegrees: true, disabled }));
+        try {
+            await press(slider, 100);
+            await show(true);
+            await release();
+            await show(false);
+            sent.length = 0;
+            const box = view.container.querySelector('.ant-input-number-input') as HTMLInputElement;
+            await act(async () => {
+                Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(box, '5');
+                box.dispatchEvent(new window.Event('input', { bubbles: true }));
+            });
+            assert.deepEqual(sent.map((value) => (value * 180 / Math.PI).toFixed(1)), ['5.0'], `pressed with the joint at ${currentValue} rad`);
+        } finally {
+            await view.unmount();
+        }
+    }
+});
+
+test('the bubble stays above the handle when the joint is past its limit', async () => {
+    for (const currentValue of [1.2, -1.2]) {
+        const { view, slider, move, shown } = await hoverSlider({ joint: { ...jaw, currentValue, minValue: -1, maxValue: 1 } }, 100);
+        try {
+            const handle = slider.querySelector('.ant-slider-handle') as HTMLElement;
+            assert.equal(parseFloat(shown()!.style.getPropertyValue('--from')), parseFloat(handle.style.left), 'the light part starts at the handle');
+            await move(handle, 100);
+            assert.equal(parseFloat(shown()!.style.getPropertyValue('--to')), parseFloat(handle.style.left));
+            assert.equal(shown()!.textContent, currentValue > 0 ? '68.8°' : '-68.8°', 'with the real angle');
+        } finally {
+            await view.unmount();
+        }
+    }
+});
+
 test('grabbing the handle off its center does not move the joint, then the handle follows the mouse', async () => {
     const sent: number[] = [];
     const { view, slider, move, press, release } = await hoverSlider({ joint: uneven, onValueChange: (_, value) => sent.push(value) }, 20);

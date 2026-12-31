@@ -58,3 +58,18 @@ test('the value over a joint slider follows the cursor without delay', async ({ 
     const box = (await value.boundingBox())!;
     expect(Math.abs(box.x + box.width / 2 - rail.x - rail.width * 0.75), 'px between the value and the cursor').toBeLessThan(1);
 });
+
+test('the Actual marker right under the handle opens its tooltip from its whole zone', async ({ page }) => {
+    const { card } = await openFirstJoint(page, 'slider-hover.actual');
+    const marker = (await card.getByRole('img', { name: /^Actual:/ }).boundingBox())!;
+    const handle = (await card.locator('.ant-slider-handle').boundingBox())!;
+    const x = marker.x + marker.width / 2;
+    expect(Math.abs(handle.x + handle.width / 2 - x), 'px between the handle and the marker').toBeLessThan(1);
+    const tooltip = page.locator('.ant-tooltip:not(.ant-tooltip-hidden)', { hasText: 'Actual:' });
+    for (const y of [1, marker.height / 2, marker.height - 1]) {
+        await page.mouse.move(x, handle.y - 60);
+        await expect(tooltip).toHaveCount(0);
+        await page.mouse.move(x, marker.y + y);
+        await expect(tooltip, `${y} px below the top of the marker`).toHaveCount(1);
+    }
+});

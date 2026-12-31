@@ -42,7 +42,7 @@ import { useRobotInstancesContext } from '../contexts/RobotInstancesContext.tsx'
 import { useShareSwitchHold } from '../contexts/SwitchHoldContext.tsx';
 
 import type { JointControlState } from '../Constants/robotTypes';
-import { clampRad } from '../Utils/actuatorJointMapping';
+import { clampRad, restValueOf } from '../Utils/actuatorJointMapping';
 import { describeClient } from '../Utils/clientIdentity';
 import {
     DEFAULT_JOINT_SLIDER_BOUNDS_RAD,
@@ -548,9 +548,8 @@ export const RobotControlPanel: React.FC = () => {
         setJoints((prevJoints) =>
             prevJoints.map((joint) => {
                 if (joint.name === name) {
-                    const rest = joint.restValue ?? 0;
-                    const clamped = Math.max(joint.minValue, Math.min(joint.maxValue, rest));
-                    return { ...joint, currentValue: clamped, targetValue: clamped };
+                    const rest = restValueOf(joint);
+                    return { ...joint, currentValue: rest, targetValue: rest };
                 }
                 return joint;
             })
@@ -561,9 +560,8 @@ export const RobotControlPanel: React.FC = () => {
         setJoints((prevJoints) =>
             prevJoints.map((joint) => {
                 if (joint.category === category) {
-                    const rest = joint.restValue ?? 0;
-                    const clamped = Math.max(joint.minValue, Math.min(joint.maxValue, rest));
-                    return { ...joint, currentValue: clamped, targetValue: clamped };
+                    const rest = restValueOf(joint);
+                    return { ...joint, currentValue: rest, targetValue: rest };
                 }
                 return joint;
             })

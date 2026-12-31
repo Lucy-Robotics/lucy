@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import React, { useMemo, useCallback, useState, useEffect, useContext, useRef } from 'react';
+import React, { useCallback, useState, useEffect, useContext, useRef } from 'react';
 import { Card, Slider, InputNumber, Typography, Space, Button, Tooltip } from 'antd';
 import { ReloadOutlined } from '@ant-design/icons';
 import type { JointControlState } from '../../Constants/robotTypes.ts';
@@ -13,6 +13,7 @@ import { useHeldArrow } from '../../hooks/useHeldArrow.ts';
 import { JointMoveContext, useMovingValue } from '../../hooks/useJointMove.ts';
 
 import { radianToDegree, degreeToRadian } from "../../Utils/math.utils.ts";
+import { clampRad, restValueOf } from '../../Utils/actuatorJointMapping.ts';
 import {
   UI_ACCENT_BLUE,
   UI_BORDER_SOFT,
@@ -62,6 +63,8 @@ const TrackMarker = React.memo(({ percent, top, color, label, valueText, descrip
       aria-label={`${label}: ${valueText}. ${description}`}
       style={{
         position: 'absolute',
+        // Above the zone of the handle, which covers it when the joint is where it was sent.
+        zIndex: 2,
         left: 0,
         top,
         width: MARKER_HIT_SIZE,
@@ -136,7 +139,8 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
 
   const minDisplay = toDisplayValue(joint.minValue);
   const maxDisplay = toDisplayValue(joint.maxValue);
-  const currentDisplay = toDisplayValue(movingValue ?? localValue);
+  const shownValue = movingValue ?? localValue;
+  const currentDisplay = toDisplayValue(shownValue);
 
   const convertInputValue = useCallback((displayValue: number): number => {
     if (actuatorValue) {
@@ -145,24 +149,12 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
     return showDegrees ? degreeToRadian(displayValue) : displayValue;
   }, [showDegrees, actuatorValue]);
 
-  const actualBarPercent = useMemo(() => {
-    if (joint.actualValue === undefined) return undefined;
-    const actualDisplay = actuatorValue
-      ? showDegrees
-        ? Math.round(joint.actualValue * 100) / 100
-        : Math.round(degreeToRadian(joint.actualValue) * 1000) / 1000
-      : showDegrees
-        ? Math.round(radianToDegree(joint.actualValue) * 100) / 100
-        : Math.round(joint.actualValue * 1000) / 1000;
-    const pct = ((actualDisplay - minDisplay) / (maxDisplay - minDisplay)) * 100;
-    return Math.max(0, Math.min(100, pct));
-  }, [joint.actualValue, minDisplay, maxDisplay, showDegrees, actuatorValue]);
+  /** Where the slider puts a joint value on its rail, from 0 to 1. */
+  const toFraction = (jointValue: number) => clampRad((toDisplayValue(jointValue) - minDisplay) / (maxDisplay - minDisplay), 0, 1);
 
-  const restValue = Math.max(joint.minValue, Math.min(joint.maxValue, joint.restValue ?? 0));
+  const restValue = restValueOf(joint);
   const restDisplay = toDisplayValue(restValue);
-  const restFraction = joint.restValue === undefined
-    ? undefined
-    : (restDisplay - minDisplay) / (maxDisplay - minDisplay);
+  const restFraction = joint.restValue === undefined ? undefined : toFraction(restValue);
 
   const [hovered, setHovered] = useState<'handle' | number | null>(null);
 
@@ -212,7 +204,10 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
   }, [joint.currentValue, jointMove, forgetHeldArrow]);
 
   useEffect(() => {
-    if (disabled && isSliderHeld) cancelHold();
+    if (!disabled) return;
+    // The slider is mounted again: it never ends the press that set this.
+    restSnapDistance.current = 0;
+    if (isSliderHeld) cancelHold();
   }, [disabled, isSliderHeld, cancelHold]);
 
   const formatSliderValue = (value: number) => {
@@ -225,7 +220,7 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
   const restText = formatSliderValue(restDisplay);
   const defaultText = `Default: ${restText}`;
 
-  const handleFraction = (currentDisplay - minDisplay) / (maxDisplay - minDisplay);
+  const handleFraction = toFraction(shownValue);
   // One bubble for the rail, the handle and the drag: it never closes between two of them.
   const bubbleAt = isSliderHeld || hovered === 'handle' ? handleFraction : hovered;
   const bubbleText = (fraction: number) => {
@@ -300,13 +295,13 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
                 )}
               </>
             )}
-            {actualBarPercent !== undefined && (
+            {joint.actualValue !== undefined && (
               <TrackMarker
-                percent={actualBarPercent}
+                percent={toFraction(joint.actualValue) * 100}
                 top={19}
                 color={UI_ACCENT_BLUE}
                 label="Actual"
-                valueText={formatSliderValue(toDisplayValue(joint.actualValue!))}
+                valueText={formatSliderValue(toDisplayValue(joint.actualValue))}
                 description="Real position reported by the simulator: it may lag behind the value you command."
               />
             )}
