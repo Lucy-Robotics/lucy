@@ -73,3 +73,15 @@ test('the Actual marker right under the handle opens its tooltip from its whole 
         await expect(tooltip, `${y} px below the top of the marker`).toHaveCount(1);
     }
 });
+
+test('arrow keys that come faster than the page never turn it black', async ({ page }) => {
+    const { card, rail } = await openFirstJoint(page, 'slider-hover.fast-keys');
+    await page.mouse.click(rail.x + rail.width * 0.3, rail.y + rail.height / 2);
+    const box = card.locator('.ant-input-number-input');
+    const before = Number(await box.inputValue());
+    const keyboard = await page.context().newCDPSession(page);
+    const arrow = { key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39, nativeVirtualKeyCode: 39 };
+    await Promise.all(Array.from({ length: 300 }, () => ['rawKeyDown', 'keyUp'] as const).flat()
+        .map((type) => keyboard.send('Input.dispatchKeyEvent', { type, ...arrow })));
+    await expect(box).toHaveValue((before + 30).toFixed(1));
+});

@@ -149,6 +149,9 @@ test('the rest mark says Default in the only bubble of the slider', async () => 
     }
 });
 
+/** The slider follows the arrow keys once their events are over. */
+const wait = () => act(async () => { await new Promise((done) => setTimeout(done, 5)); });
+
 const uneven = { ...jaw, currentValue: 0.4, restValue: 0.1, minValue: -0.523, maxValue: 0.611 };
 const markX = (0.1 + 0.523) / 1.134 * 200;
 
@@ -260,6 +263,7 @@ test('a joint slider moves by tenths of a degree, and its ends are the exact lim
         }
         const before = degrees(sent.at(-1)!);
         await pressArrowRight();
+        await wait();
         assert.equal((degrees(sent.at(-1)!) - before).toFixed(6), '0.100000', 'an arrow key moves by 0.1°');
         assert.equal(await click(200), 1.27);
         assert.equal(await click(0), -1.9);
@@ -281,7 +285,6 @@ test('a held arrow key speeds up with the time, whatever its repeat rate, and st
         Object.defineProperty(event, 'timeStamp', { value: 1000 + at });
         handle().dispatchEvent(event);
     });
-    const wait = () => act(async () => { await new Promise((done) => setTimeout(done, 5)); });
     const repeat = async (ms: number, every: number) => { for (let at = 0; at <= ms; at += every) await key('keydown', at, at > 0); };
     const hold = async (ms: number, every: number) => { await repeat(ms, every); await wait(); };
     try {
@@ -303,15 +306,18 @@ test('a held arrow key speeds up with the time, whatever its repeat rate, and st
         assert.equal(shown(), 0, 'a move that still waits goes away with the control');
         await repeat(8000, 50);
         await key('keyup', 8000);
-        assert.deepEqual(sent, [1.27], 'it stops on the exact limit, sent without waiting');
+        await wait();
+        assert.deepEqual(sent, [1.27], 'it stops on the exact limit');
         await view.rerender(React.createElement(JointControl, { ...props, joint: { ...wide, currentValue: 0.5 } }));
         await key('keydown', 9000);
         await key('keyup', 9010);
+        await wait();
         assert.equal((sent[1]! * 180 / Math.PI).toFixed(6), '28.700000', 'the next press is one step again');
         await view.rerender(React.createElement(JointControl, { ...props, joint: { ...wide, currentValue: 0.6 } }));
         await key('keydown', 10000);
         await key('keydown', 15000);
         await key('keyup', 15010);
+        await wait();
         assert.equal((sent[2]! * 180 / Math.PI).toFixed(6), '34.600000', 'macOS sends no keyup after Cmd + arrow: the next press is still one step');
     } finally {
         await view.unmount();
@@ -351,6 +357,7 @@ test('a click after an arrow key pressed at the limit goes where it points', asy
                 slider.querySelector('.ant-slider-handle')!.dispatchEvent(new window.KeyboardEvent(type, { key: 'ArrowRight', keyCode: 39, which: 39, bubbles: true }));
             });
         }
+        await wait();
         assert.deepEqual(sent, [], 'the joint is at its limit already');
         await move(slider, 150);
         await act(async () => { slider.dispatchEvent(new window.Event('pointerdown', { bubbles: true })); });
@@ -362,19 +369,27 @@ test('a click after an arrow key pressed at the limit goes where it points', asy
     }
 });
 
-test('the repeats of a held arrow key that come together move the joint once', async () => {
+test('the arrow keys that come together move the joint once, and each press counts', async () => {
     const moves: number[] = [];
+    const sent: number[] = [];
     const store = { get: () => null, move: (_: string, value: number) => moves.push(value), release: () => {}, subscribe: () => () => {} };
     const view = await render(React.createElement(JointMoveContext.Provider, { value: store },
-        React.createElement(JointControl, { joint: { ...jaw, currentValue: 0.5 }, onValueChange: () => {}, showDegrees: true })));
+        React.createElement(JointControl, { joint: { ...jaw, currentValue: 0.5 }, onValueChange: (_: string, value: number) => sent.push(value), showDegrees: true })));
     const handle = view.container.querySelector('.ant-slider-handle')!;
-    const press = (isRepeat = false) => handle.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', keyCode: 39, which: 39, bubbles: true, repeat: isRepeat }));
+    const key = (type: string, isRepeat = false) => handle.dispatchEvent(new window.KeyboardEvent(type, { key: 'ArrowRight', keyCode: 39, which: 39, bubbles: true, repeat: isRepeat }));
+    const degrees = () => sent.map((value) => (value * 180 / Math.PI).toFixed(1));
     try {
-        await act(async () => { press(); });
-        assert.equal(moves.length, 1, 'the press itself moves at once');
-        await act(async () => { for (let i = 0; i < 30; i++) press(true); });
-        await act(async () => { await new Promise((done) => setTimeout(done, 5)); });
+        await act(async () => {
+            for (let i = 0; i < 100; i++) { key('keydown'); key('keyup'); }
+            assert.equal(moves.length, 0, 'an update in each key event turns a slow page black');
+        });
+        await wait();
+        assert.equal(moves.length, 1);
+        assert.deepEqual(degrees(), ['38.6'], '100 steps from 28.6°');
+        await act(async () => { key('keydown'); for (let i = 0; i < 30; i++) key('keydown', true); });
+        await wait();
         assert.equal(moves.length, 2);
+        assert.equal(sent.length, 1, 'nothing is sent before the key is let go');
     } finally {
         await view.unmount();
     }
@@ -392,11 +407,13 @@ test('the bubble of the handle shows while an arrow key is held, and never stays
         assert.ok(document.activeElement === handle());
         assert.ok(bubble() === null, 'the window giving the focus back shows nothing');
         await key('keydown');
+        await wait();
         assert.equal(bubble()?.textContent, '68.9°');
         await key('keyup');
         assert.ok(await waitFor(() => bubble() === null), 'letting go hides it, though the handle keeps the focus');
         assert.ok(document.activeElement === handle());
         await key('keydown');
+        await wait();
         await view.rerender(React.createElement(JointControl, { joint: jaw, onValueChange: () => {}, showDegrees: true, disabled: true }));
         await view.rerender(React.createElement(JointControl, { joint: jaw, onValueChange: () => {}, showDegrees: true }));
         assert.ok(await waitFor(() => bubble() === null), 'losing control while a key is held hides it for good');
@@ -431,6 +448,28 @@ test('the reset button of a joint category says that it resets them all', async 
         const button = [...view.container.querySelectorAll('button')].find((b) => b.textContent === 'Reset all')!;
         await act(async () => button.click());
         assert.deepEqual(reset, ['Head']);
+    } finally {
+        await view.unmount();
+    }
+});
+
+test('an arrow key pressed at the limit is over: once the joint is moved elsewhere, the next press is one step from there', async () => {
+    const sent: number[] = [];
+    const props = { joint: { ...jaw, currentValue: 1.9, minValue: -1.9, maxValue: 1.9 }, onValueChange: (_: string, value: number) => sent.push(value), showDegrees: true };
+    const view = await render(React.createElement(JointControl, props));
+    const press = async () => {
+        for (const type of ['keydown', 'keyup']) {
+            await act(async () => {
+                view.container.querySelector('.ant-slider-handle')!.dispatchEvent(new window.KeyboardEvent(type, { key: 'ArrowRight', keyCode: 39, which: 39, bubbles: true }));
+            });
+        }
+        await wait();
+    };
+    try {
+        await press();
+        await view.rerender(React.createElement(JointControl, { ...props, joint: { ...props.joint, currentValue: 0 } }));
+        await press();
+        assert.deepEqual(sent.map((value) => (value * 180 / Math.PI).toFixed(1)), ['0.1']);
     } finally {
         await view.unmount();
     }

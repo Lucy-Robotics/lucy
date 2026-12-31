@@ -193,7 +193,7 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
 
   const step = showDegrees ? 0.1 : 0.001;
 
-  const heldArrow = useHeldArrow({ shown: currentDisplay, step, toDisplayValue, toJointValue, onMove: handleSliderChange });
+  const heldArrow = useHeldArrow({ shown: currentDisplay, step, toDisplayValue, toJointValue, onMove: handleSliderChange, onRelease: handleSliderAfterChange });
   const { forget: forgetHeldArrow } = heldArrow;
 
   const cancelHold = useCallback(() => {
@@ -207,8 +207,9 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
     if (!disabled) return;
     // The slider is mounted again: it never ends the press that set this.
     restSnapDistance.current = 0;
+    forgetHeldArrow();
     if (isSliderHeld) cancelHold();
-  }, [disabled, isSliderHeld, cancelHold]);
+  }, [disabled, isSliderHeld, cancelHold, forgetHeldArrow]);
 
   const formatSliderValue = (value: number) => {
     const digits = showDegrees ? 1 : 3;
@@ -252,12 +253,10 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
             style={{ position: 'relative', containerType: 'inline-size' }}
             onMouseMove={handleTrackMouseMove}
             onMouseLeave={() => setHovered(null)}
-            // An arrow let go at a limit does not end its hold, which would answer for the pointer.
-            onPointerDownCapture={heldArrow.forget}
+            onPointerDownCapture={heldArrow.finish}
             onMouseDownCapture={handleTrackMouseDown}
-            onKeyDownCapture={heldArrow.handleKeyDown}
-            // The slider sends its value for any arrow key let go, moved or not.
-            onKeyUpCapture={(e) => { if (!isSliderHeld && e.key.startsWith('Arrow')) e.stopPropagation(); }}
+            onKeyDownCapture={disabled ? undefined : heldArrow.handleKeyDown}
+            onKeyUpCapture={heldArrow.handleKeyUp}
             onBlur={() => heldArrow.isHeld() && cancelHold()}
           >
             <ReadOnlyHint reason={readOnlyReason} block>
@@ -266,11 +265,8 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
                 max={maxDisplay}
                 step={step}
                 value={currentDisplay}
-                onChange={(value) => handleSliderChange(heldArrow.firstStep(value) ?? toJointValue(value))}
-                onChangeComplete={(value) => {
-                  handleSliderAfterChange(heldArrow.lastValue() ?? toJointValue(value));
-                  heldArrow.forget();
-                }}
+                onChange={(value) => handleSliderChange(toJointValue(value))}
+                onChangeComplete={(value) => handleSliderAfterChange(toJointValue(value))}
                 disabled={disabled}
                 className={movingValue === undefined ? undefined : 'joint-slider-moving'}
                 style={{ margin: 0 }}
