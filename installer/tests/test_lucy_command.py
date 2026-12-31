@@ -204,6 +204,21 @@ def test_removing_hardware_drops_the_firmwares_and_drivers_it_brought(clone, cap
     assert "- hardware, host, control_chain, feetech, serial" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("removed, kept, dropped", [
+    ("hardware", "mujoco", "hardware, host, feetech, serial"),
+    ("mujoco", "hardware", "mujoco"),
+])
+def test_the_control_chain_stays_for_the_backend_that_stays(clone, capsys, removed, kept, dropped):
+    root, calls = clone
+    _select(root, ["hardware", "mujoco", "so_arm101_urdf"])
+    assert lucy_cli.main(["remove", removed]) == 0
+    assert calls == [["--modules", f"{kept},so_arm101_urdf"]]
+    assert f"  - {dropped}\n" in capsys.readouterr().out
+    _select(root, [kept, "so_arm101_urdf"])
+    assert lucy_cli.main(["remove", kept]) == 0
+    assert "control_chain" in capsys.readouterr().out
+
+
 def test_adding_an_installed_module_or_removing_a_missing_one_does_nothing(clone, capsys):
     root, calls = clone
     _select(root, ["teleop_hand"])

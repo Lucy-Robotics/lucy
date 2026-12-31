@@ -302,8 +302,7 @@
       "module_type": "backend",
       "requires": [
         "control_chain",
-        "core",
-        "hardware"
+        "core"
       ],
       "when": {},
       "default": false,

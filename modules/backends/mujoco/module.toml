@@ -1,7 +1,7 @@
 name = "MuJoCo"
 summary = "Physics simulation behind the real robot's control chain."
 
-requires = ["core", "hardware", "control_chain"]
+requires = ["core", "control_chain"]
 
 [pixi.dependencies]
 mujoco-python = ">=3.17,<4"

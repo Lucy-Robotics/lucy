@@ -146,9 +146,9 @@ def is_new_clone(root: Path) -> bool:
     return load(root) is None and not (Path(root) / "install").is_dir()
 
 
-def _saved_before_the_split(root: Path, cat: dict) -> bool:
+def _saved_before(module: str, root: Path, cat: dict) -> bool:
     saved = load(root)
-    return saved is not None and "lucy" in module_ids(cat) and "lucy" not in saved
+    return saved is not None and module in module_ids(cat) and module not in saved
 
 
 def picked(root: Path = ROOT, cat: Optional[dict] = None) -> List[str]:
@@ -163,8 +163,10 @@ def picked(root: Path = ROOT, cat: Optional[dict] = None) -> List[str]:
     else:
         saved = load(root)
         chosen = choosable(cat) if saved is None else [m for m in saved if m in choosable(cat)]
-    if _saved_before_the_split(root, cat):
+    if _saved_before("lucy", root, cat):
         chosen = [*chosen, *(m for m in ONCE_IN_CORE if m not in chosen)]
+    if _saved_before("control_chain", root, cat) and "hardware" in load(root) and "hardware" not in chosen:
+        chosen = [*chosen, "hardware"]
     unknown = [mid for mid in chosen if mid not in module_ids(cat)]
     if unknown:
         print(f"lucy: {CONFIG.as_posix()}: unknown module(s) {', '.join(unknown)} ignored", file=sys.stderr)
