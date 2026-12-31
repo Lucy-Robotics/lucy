@@ -34,6 +34,8 @@ globals.IS_REACT_ACT_ENVIRONMENT = true;
 const React = await import('react');
 const { createRoot } = await import('react-dom/client');
 
+/** Moves the page to another address, as when a phone opens it. */
+export const openPageAt = (url: string) => dom.reconfigure({ url });
 export const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 export const act = React.act;
 

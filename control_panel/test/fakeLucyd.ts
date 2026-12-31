@@ -12,6 +12,21 @@ function startedUnit({ unit, args = [] }: { unit: string; args?: string[] }): st
     return unit.endsWith('@') ? `${unit}${args[0]}` : unit;
 }
 
+/** Every connection to lucyd is closed at once, as when it does not run or the panel refuses to relay a phone. */
+export function refusingLucyd() {
+    const globals = globalThis as unknown as { WebSocket: unknown };
+    const previous = globals.WebSocket;
+    globals.WebSocket = class {
+        static OPEN = 1;
+        readyState = 3;
+        onclose: (() => void) | null = null;
+        constructor() { queueMicrotask(() => this.onclose?.()); }
+        send() {}
+        close() {}
+    };
+    return { restore: () => { globals.WebSocket = previous; } };
+}
+
 export function fakeLucyd(backends: string[]) {
     const modules = lucydModules(backends);
     const lucy = modules[0];

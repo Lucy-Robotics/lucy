@@ -2,6 +2,7 @@ import { defineConfig, loadEnv, type Plugin, type ProxyOptions } from "vite";
 import react from "@vitejs/plugin-react";
 import fs from "fs";
 import { fileURLToPath } from "url";
+import { LOCAL_HOST } from "./src/Services/lucyd/localHost.ts";
 
 const ROSLIB_THIS = "var ROSLIB = this.ROSLIB ||";
 
@@ -114,7 +115,6 @@ export function isLoopbackAddress(address: string | undefined): boolean {
 }
 
 const LUCYD_PATH = /^\/lucyd/;
-const LOCAL_HOST = /^(localhost|127(\.\d{1,3}){3}|\[::1\])(:\d+)?$/i;
 const PROXY_HEADERS = ["forwarded", "x-forwarded-for", "x-real-ip", "via"];
 
 /** A reverse proxy on this machine also connects from loopback: its headers or the public Host tell it apart. */
