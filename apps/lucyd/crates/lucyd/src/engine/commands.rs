@@ -496,6 +496,6 @@ impl Engine {
     }
 }
 
-fn port_free(port: u16) -> bool {
+pub(super) fn port_free(port: u16) -> bool {
     std::net::TcpListener::bind(("127.0.0.1", port)).is_ok()
 }
