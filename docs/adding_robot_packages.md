@@ -90,6 +90,17 @@ modules/robots/my_robot_urdf/
    ```
    With `effort_feedback="false"` the control panel hides the effort HEATMAP and ARROWS views. It defaults to `true`.
    A robot that drives around adds `mobile="true"`: the 3D view then shows a floor grid without edges and a FOLLOW camera button, on by default, that keeps the robot in view as it drives.
+7. An arm names its tool center point (TCP), the point of its tool that works, with an empty link on a fixed joint and a `<lucy_tcp>` child of `<robot>` in the entry xacro. A robot with several tools adds one per tool:
+   ```xml
+   <link name="tcp"/>
+   <joint name="gripper_to_tcp" type="fixed">
+     <parent link="gripper"/>
+     <child link="tcp"/>
+     <origin xyz="0 0 -0.098" rpy="0 3.14159 0"/>
+   </joint>
+   <lucy_tcp name="gripper" link="tcp"/>
+   ```
+   Attach it to the part that stays still when the gripper opens.
 
 ### 3.2 Meshes
 
