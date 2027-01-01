@@ -17,6 +17,11 @@ const sameJoy = (a: JoyState, b: JoyState) =>
     a.axes.length === b.axes.length && a.buttons.length === b.buttons.length
     && a.axes.every((value, i) => value === b.axes[i]) && a.buttons.every((value, i) => value === b.buttons[i]);
 
+export function readBrowserGamepad(): BrowserGamepad | null {
+    const found = [...(navigator.getGamepads?.() ?? [])].find((gamepad) => gamepad?.connected);
+    return found ? { id: found.id, standard: found.mapping === 'standard', joy: joyFromGamepad(found) } : null;
+}
+
 /** Polls the first gamepad paired to this computer every frame; null while there is none. */
 export function useBrowserGamepad(enabled = true): BrowserGamepad | null {
     const [pad, setPad] = useState<BrowserGamepad | null>(null);
@@ -28,12 +33,7 @@ export function useBrowserGamepad(enabled = true): BrowserGamepad | null {
         }
         let frame = 0;
         const poll = () => {
-            const found = [...navigator.getGamepads()].find((gamepad) => gamepad?.connected) ?? null;
-            const next = found && {
-                id: found.id,
-                standard: found.mapping === 'standard',
-                joy: joyFromGamepad(found),
-            };
+            const next = readBrowserGamepad();
             setPad((current) => {
                 if (!next || !current) return next;
                 return current.id === next.id && sameJoy(current.joy, next.joy) ? current : next;

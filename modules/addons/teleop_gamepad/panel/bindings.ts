@@ -18,6 +18,8 @@ export interface ActionInfo {
     label: string;
     hint: string;
     required?: boolean;
+    joint?: string;
+    degrees_per_s?: number;
 }
 
 export const axisOf = (controls: Controls, action: string) => controls[action] as AxisBinding | null;

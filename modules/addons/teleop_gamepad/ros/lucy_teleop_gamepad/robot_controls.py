@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from dataclasses import field
+from math import isfinite
 from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
@@ -31,6 +32,9 @@ def _checked_action(action: dict) -> dict:
         raise ValueError(f"{action} has no {sorted(missing)[0]}")
     if action["input"] not in INPUTS:
         raise ValueError(f"{action['action']} input must be button or axis")
+    speed = action.get("degrees_per_s")
+    if "joint" in action and not (isinstance(speed, (int, float)) and isfinite(speed)):
+        raise ValueError(f"{action['action']} degrees_per_s must be a number")
     return action
 
 

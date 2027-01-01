@@ -5,10 +5,11 @@
 
 import { useState } from 'react';
 import Icon from '@ant-design/icons';
-import type { PanelModule } from '@panel/features/panelModules.ts';
+import type { ControlPage, PanelModule } from '@panel/features/panelModules.ts';
 import { MovableModal } from '@panel/Components/MovableModal.tsx';
 import { GamepadSettings } from './GamepadSettings.tsx';
 import { usePauseDrive } from './settingsOpen.ts';
+import { DRIVING_REASON, useJointDrive } from './useJointDrive.ts';
 import { useGamepadStatus } from './useGamepadStatus.ts';
 import { WheelDrive } from './WheelDrive.tsx';
 
@@ -20,13 +21,15 @@ const GamepadSvg = () => (
     </svg>
 );
 
-function useWindow() {
+function useWindow(page: ControlPage) {
     const status = useGamepadStatus();
     const [open, setOpen] = useState(false);
 
     usePauseDrive(open);
+    const driving = useJointDrive(page, status, open);
 
     return {
+        drivingReason: driving ? DRIVING_REASON : undefined,
         railItem: {
             key: 'gamepad',
             icon: <Icon component={GamepadSvg} />,
