@@ -206,10 +206,12 @@ async function checkWidgets(page: Page): Promise<{ issues: Issue[]; checked: num
             failing.push(stableTarget(await widget.evaluate((node) => node.outerHTML.slice(0, 80))));
             continue;
         }
-        await page.keyboard.press('ArrowRight');
+        // A slider moves once the key events are over.
+        const press = async (key: string) => { await page.keyboard.press(key); await page.waitForTimeout(50); };
+        await press('ArrowRight');
         let after = await describe();
         if (before.role === 'slider' && after.value === before.value) {
-            await page.keyboard.press('ArrowLeft');
+            await press('ArrowLeft');
             after = await describe();
         }
         const moved = before.role === 'slider' ? after.value !== before.value : !after.focused;

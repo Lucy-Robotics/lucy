@@ -10,7 +10,16 @@ import { joyFromGamepad } from './joyFromGamepad.ts';
 export interface BrowserGamepad {
     id: string;
     standard: boolean;
+    canVibrate: boolean;
     joy: JoyState;
+}
+
+const VIBRATION = { duration: 500, strongMagnitude: 1, weakMagnitude: 1 };
+
+const firstGamepad = () => [...(navigator.getGamepads?.() ?? [])].find((gamepad) => gamepad?.connected) ?? null;
+
+export function vibrate() {
+    firstGamepad()?.vibrationActuator?.playEffect('dual-rumble', VIBRATION).catch(() => {});
 }
 
 const sameJoy = (a: JoyState, b: JoyState) =>
@@ -18,8 +27,13 @@ const sameJoy = (a: JoyState, b: JoyState) =>
     && a.axes.every((value, i) => value === b.axes[i]) && a.buttons.every((value, i) => value === b.buttons[i]);
 
 export function readBrowserGamepad(): BrowserGamepad | null {
-    const found = [...(navigator.getGamepads?.() ?? [])].find((gamepad) => gamepad?.connected);
-    return found ? { id: found.id, standard: found.mapping === 'standard', joy: joyFromGamepad(found) } : null;
+    const found = firstGamepad();
+    return found && {
+        id: found.id,
+        standard: found.mapping === 'standard',
+        canVibrate: !!found.vibrationActuator,
+        joy: joyFromGamepad(found),
+    };
 }
 
 /** Polls the first gamepad paired to this computer every frame; null while there is none. */

@@ -105,11 +105,11 @@ test('a released Joy message drives nothing', () => {
 });
 
 test('the DualSense light bar report sets the colour, over USB and over Bluetooth with its CRC', () => {
-    const usb = effectsReport([0, 255, 0], false, false);
+    const usb = effectsReport({ colour: [0, 255, 0], r2: 'free' }, false);
     assert.equal(usb.reportId, 0x02);
     assert.equal(usb.data.length, 47);
     assert.deepEqual([...usb.data.subarray(44, 47)], [0, 255, 0]);
-    const bluetooth = effectsReport([0, 255, 0], false, true, 3);
+    const bluetooth = effectsReport({ colour: [0, 255, 0], r2: 'free' }, true, 3);
     assert.equal(bluetooth.reportId, 0x31);
     assert.equal(bluetooth.data.length, 77);
     assert.equal(bluetooth.data[0], 0x30);
@@ -123,9 +123,9 @@ test('crc32 matches the standard check value', () => {
 });
 
 test('R2 resists over its whole travel during boost and is free otherwise', () => {
-    assert.deepEqual([...effectsReport([0, 0, 0], true, false).data.subarray(10, 13)], [0x01, 0, 255]);
-    assert.deepEqual([...effectsReport([0, 0, 0], false, false).data.subarray(10, 13)], [0, 0, 0]);
-    assert.deepEqual([...effectsReport([0, 0, 0], true, true).data.subarray(12, 15)], [0x01, 0, 255]);
+    assert.deepEqual([...effectsReport({ colour: [0, 0, 0], r2: 'stiff' }, false).data.subarray(10, 13)], [0x01, 0, 255]);
+    assert.deepEqual([...effectsReport({ colour: [0, 0, 0], r2: 'free' }, false).data.subarray(10, 13)], [0, 0, 0]);
+    assert.deepEqual([...effectsReport({ colour: [0, 0, 0], r2: 'stiff' }, true).data.subarray(12, 15)], [0x01, 0, 255]);
 });
 
 test('the chosen top speed caps reverse without slowing it below', () => {
