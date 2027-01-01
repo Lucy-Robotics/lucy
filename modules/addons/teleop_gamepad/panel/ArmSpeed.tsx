@@ -13,8 +13,7 @@ export function ArmSpeed({ status }: { status: GamepadStatus }) {
     const isStraight = status.actions.some(({ along }) => along);
     const unit = isStraight ? 'mm/s' : '°/s';
     const step = isStraight ? 15 : 5;
-    const speeds = status.actions.flatMap(({ mm_per_s, degrees_per_s, released_at }) =>
-        (released_at ? [] : Math.abs((isStraight ? mm_per_s : degrees_per_s) ?? 0)));
+    const speeds = status.actions.map(({ mm_per_s, degrees_per_s }) => Math.abs((isStraight ? mm_per_s : degrees_per_s) ?? 0));
     const { slider } = useSpeedSlider(status, Math.max(...speeds), step);
     return (
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, padding: '4px 0' }}>

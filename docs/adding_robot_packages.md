@@ -147,7 +147,7 @@ actions:
 defaults: {deadman: 9, throttle: {axis: 1}, steering: {axis: 0}}
 ```
 
-An arm has no `drive`: an action names the joint it moves and its speed with the stick full up or left, times `speed_scale` (0 to 1, which the user changes in GAMEPAD). A trigger counts as down, and a button as full up. With `released_at: max`, the joint goes where the trigger is instead: its upper limit once released, its lower one fully pressed, `degrees_per_s` at most (`min` is the other way round). `stop`, `slow` (an axis) and `fine` (a button) work on any arm.
+An arm has no `drive`: an action names the joint it moves and its speed with the stick full up or left, times `speed_scale` (0 to 1, which the user changes in GAMEPAD). A trigger counts as down, and a button as full up. With `released_at: max` and no speed, the joint goes straight where the trigger is instead: its upper limit once released, its lower one fully pressed (`min` is the other way round). `stop`, `slow` (an axis) and `fine` (a button) work on any arm.
 
 To move the tool center point in a straight line instead, an action goes `along` an axis of the robot base: `mm_per_s` for a stick, `step_mm` for a button that moves it once per press. The panel then turns the joints of the arm that no other action names. `lowest_mm` is the height, in the frame of the root link, under which these actions never take the point. As in [so_arm101_urdf](../modules/robots/so_arm101_urdf/config/gamepad.yaml):
 
@@ -158,7 +158,7 @@ actions:
   - {action: deadman, input: button, label: Deadman, hint: Hold to move the arm., required: true}
   - {action: height, input: axis, label: Up and down, hint: Moves the gripper in a straight line., along: z, mm_per_s: 225}
   - {action: wrist_pitch, input: axis, label: Wrist pitch, hint: "Left: down, right: up.", joint: Wrist_Pitch, degrees_per_s: 90}
-  - {action: jaw, input: axis, label: Jaw, hint: "A trigger: released, the jaw opens.", joint: Jaw, degrees_per_s: 120, released_at: max}
+  - {action: jaw, input: axis, label: Jaw, hint: "A trigger: released, the jaw opens.", joint: Jaw, released_at: max}
 defaults: {deadman: 9, height: {axis: 3, deadzone: 0.15}, wrist_pitch: {axis: 2, deadzone: 0.15}, jaw: {axis: 5}}
 ```
 

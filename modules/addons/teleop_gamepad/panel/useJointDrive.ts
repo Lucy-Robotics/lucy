@@ -4,14 +4,15 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import type { JointControlState } from '@panel/Constants/robotTypes.ts';
 import type { ControlPage } from '@panel/features/panelModules.ts';
 import { useTopic } from '@panel/hooks/useTopic.ts';
 import { RobotDescriptionHandler } from '@panel/Services/ros/handlers/RobotDescription.handler.ts';
 import type { JoyState } from './bindings.ts';
 import { JOY_TOPIC, type GamepadStatus } from './gamepadNode.ts';
 import { gripperArm } from './gripperSpeeds.ts';
-import { gripperVelocity, isHeld, jointSpeeds, triggerSpeeds } from './jointSpeeds.ts';
-import { jointTarget, type Angles } from './jointTarget.ts';
+import { gripperVelocity, isHeld, jointSpeeds, triggerAngles } from './jointSpeeds.ts';
+import { jointTarget, triggerGoals, type Angles } from './jointTarget.ts';
 import { readBrowserGamepad } from './useBrowserGamepad.ts';
 import { usePageVisible } from './usePageVisible.ts';
 
@@ -61,8 +62,7 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
         if (!live) return;
         measured.current.clear();
         const target = jointTarget();
-        const gripping = () => new Set(latest.current.status?.actions.flatMap(({ joint, released_at }) => (joint && released_at ? [joint] : [])));
-        let met = new Set<string>();
+        const triggers = triggerGoals();
         let armed = { robot: false, browser: false };
         let stepped: string[] = [];
         let previous: JoyState | null = null;
@@ -72,12 +72,13 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
 
         const jointsNow = () => latest.current.page.joints
             .map((joint) => ({ ...joint, actualValue: measured.current.get(joint.name) ?? joint.actualValue }));
-        const settle = (pose: Angles | null) => {
+        const settle = (pose: Angles) => {
             const { page } = latest.current;
-            if (!pose || !page.isSending) return;
+            if (Object.keys(pose).length === 0 || !page.isSending) return;
             page.publishPose(pose, REACH_MS);
             page.loadPose(pose);
         };
+        const stop = (joints: JointControlState[]) => settle({ ...target.stop(joints), ...triggers.stop(joints) });
         const tick = () => {
             const { page, status, paused } = latest.current;
             const { controls, actions, speed_scale } = status!;
@@ -102,27 +103,27 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
             const before = previous;
             previous = joy;
             if (!joy || !drives) {
-                met = new Set();
-                settle(target.stop(joints, gripping()));
+                stop(joints);
                 return;
             }
             const { velocity, isStep } = gripperVelocity(joy, before, controls, actions, seconds, isFine, speed_scale);
-            const own = {
-                ...jointSpeeds(joy, controls, actions, isFine, speed_scale),
-                ...triggerSpeeds(joy, controls, actions, joints, target.of, met, seconds),
-            };
+            const own = jointSpeeds(joy, controls, actions, isFine, speed_scale);
             const ownJoints = new Set(actions.flatMap(({ joint }) => joint ?? []));
             const reach = arm.current?.speeds(velocity, own, ownJoints, joints, target.of, seconds) ?? {};
             const speeds = { ...own, ...reach };
-            const pose = target.advance(speeds, joints, seconds, new Set([...gripping(), ...stepped]));
+            const moved = target.advance(speeds, joints, seconds, stepped);
             stepped = isStep ? Object.keys(reach) : [];
-            if (Object.keys(speeds).length === 0) settle(pose);
-            else if (pose) page.publishPose(pose, REACH_MS);
+            const goals = triggerAngles(joy, controls, actions, joints);
+            const isFollowing = triggers.follow(goals, joints);
+            if (!moved && !isFollowing) return;
+            const pose = { ...moved, ...goals };
+            if (isFollowing || Object.keys(speeds).length === 0) settle(pose);
+            else page.publishPose(pose, REACH_MS);
         };
         const timer = setInterval(tick, TICK_MS);
         return () => {
             clearInterval(timer);
-            settle(target.stop(jointsNow(), gripping()));
+            stop(jointsNow());
             setDriving(false);
             setFine(false);
         };
