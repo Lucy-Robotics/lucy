@@ -1,0 +1,25 @@
+summary = "Joint moves timed on the robot side."
+
+[[api.service]]
+name = "/lucy/plan_move"
+type = "lucy_msgs/srv/PlanMove"
+
+[[api.action]]
+name = "/lucy/move_joints"
+type = "lucy_msgs/action/MoveJoints"
+control = true
+
+[units."planner@"]
+type = "service"
+description = "Timed joint motion for one robot instance"
+exec = ["ros2", "run", "lucy_planner", "lucy-planner"]
+requires = ["core.zenohd@%i"]
+after = ["core.zenohd@%i"]
+restart = "on-failure"
+restart_sec = 2
+wanted_by = ["core.addons@%i"]
+
+[[units."planner@".args]]
+name = "robot"
+kind = "module"
+module_type = "robot"

@@ -34,11 +34,13 @@ set(target_dir ${CMAKE_BINARY_DIR}/cargo)
 add_custom_target(cargo_build ALL
   ${cargo_env} ${CMAKE_COMMAND}
     -DCARGO=${CARGO_EXECUTABLE} -DTARGET_DIR=${target_dir} -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}
-    -P ${CMAKE_CURRENT_SOURCE_DIR}/../api/cmake/cargo_build.cmake
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/../../../core/api/cmake/cargo_build.cmake
   VERBATIM)
 if(WIN32)
   set(suffix .exe)
 endif()
 install(PROGRAMS ${target_dir}/release/lucy-planner${suffix} DESTINATION lib/${PROJECT_NAME})
+
+ament_index_register_resource("lucy_core_nodes" CONTENT "lucy-planner")
 
 ament_package()

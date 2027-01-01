@@ -23,7 +23,7 @@ const TCP: &str = r#"<joint name="gripper_to_tcp" type="fixed">
 pub fn urdf() -> String {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../robots/so_arm101_urdf/description/robot_description/urdf/robot_description.urdf.xacro"
+        "/../../../robots/so_arm101_urdf/description/robot_description/urdf/robot_description.urdf.xacro"
     );
     let parts = fs::read_to_string(path).unwrap();
     let joints: String = parts
