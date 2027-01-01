@@ -12,7 +12,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-INTERVAL = 0.5  # seconds between two lines: hundreds of small packages can come at once
+INTERVAL = 0.5  # seconds
 
 
 def records(environment: str, manifest: Path) -> list[Path]:
@@ -35,20 +35,22 @@ def main(options: list[str]) -> int:
     command = ["pixi", "install", *options]
     if sys.stdout.isatty():
         return subprocess.call(command)
-    missing = [record for record in records(args.environment, args.manifest_path) if not record.exists()]
+    listed = records(args.environment, args.manifest_path)
+    missing = [record for record in listed if not record.exists()]
     total = len(missing)
     if total:
         print(f"[0/{total}] packages to install", flush=True)
+    elif listed:
+        print("All packages are here, checking them", flush=True)
     installing = subprocess.Popen(command)
     while True:
         try:
             code = installing.wait(INTERVAL)
         except subprocess.TimeoutExpired:
             code = None
-        came = [record for record in missing if record.exists()]
-        if came:
-            missing = [record for record in missing if record not in came]
-            print(f"[{total - len(missing)}/{total}] {came[-1].stem}", flush=True)
+        for record in [record for record in missing if record.exists()]:
+            missing.remove(record)
+            print(f"[{total - len(missing)}/{total}] {record.stem}", flush=True)
         if code is not None:
             return code
 
