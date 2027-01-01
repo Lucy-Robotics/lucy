@@ -75,11 +75,11 @@ def _xacro_argv(
 ) -> list[str]:
     tail = [
         str(urdf_xacro),
-        f"base_path:={base_path}",
+        f"base_path:={base_path.as_posix()}",
         "ros2_control_dir:=",
     ]
     if controller_config is not None:
-        tail.append(f"controller_config:={controller_config}")
+        tail.append(f"controller_config:={controller_config.as_posix()}")
     tail.extend(xacro_args)
     if shutil.which("xacro") is not None:
         return ["xacro", *tail]

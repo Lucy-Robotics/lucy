@@ -2,7 +2,9 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
+from dataclasses import replace
 from pathlib import Path
+from pathlib import PureWindowsPath
 import subprocess
 import sys
 from types import SimpleNamespace
@@ -37,6 +39,18 @@ def test_xacro_falls_back_to_the_one_on_path(monkeypatch):
     assert cmd[:2] == ["xacro", "robot.urdf"]
     assert "use_mock_hardware:=false" in cmd
     assert cmd[-1] == "ros2_control_dir:=/gen"
+
+
+def test_xacro_gets_windows_paths_without_backslashes(monkeypatch):
+    monkeypatch.setattr(stack_steps, "node_argv", lambda *a: ["/x/xacro"])
+    cfg = replace(
+        CFG,
+        base_path=PureWindowsPath(r"C:\lucy\description"),
+        controllers_yaml=PureWindowsPath(r"C:\lucy\controllers.yaml"),
+    )
+    cmd = StackRunner(RecordingLogger()).xacro_cmd(cfg)
+    assert "base_path:=C:/lucy/description" in cmd
+    assert "controller_config:=C:/lucy/controllers.yaml" in cmd
 
 
 def test_missing_xacro_is_an_error(monkeypatch):
