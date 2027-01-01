@@ -40,5 +40,8 @@ export function controllerProfile(id: string): ControllerProfile {
     return CONTROLLERS.find((profile) => profile.id === id) ?? CONTROLLERS[CONTROLLERS.length - 1];
 }
 
+export const drawnLayout = (saved: string, gamepadId: string) =>
+    (saved === 'xbox' && /054c|dualsense|dualshock/i.test(gamepadId) ? 'playstation' : saved);
+
 export const buttonName = (profile: ControllerProfile, index: number) => profile.buttons[index] ?? `Button ${index}`;
 export const axisName = (profile: ControllerProfile, index: number) => profile.axes[index] ?? `Axis ${index}`;

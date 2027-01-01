@@ -116,6 +116,14 @@ test('the triggers and the lights follow the choices and are released on closing
     assert.deepEqual([released[21], released[10], released[43]], [0, 0, 0]);
 });
 
+test('opening the panel leaves the lights and the triggers as they are until a setting is chosen', async (t) => {
+    const { sent } = plugDualSense(t);
+    const view = await render(React.createElement(DualSensePanel));
+    assert.ok(view.container.querySelector('[aria-label="Touchpad"]'));
+    await view.unmount();
+    assert.deepEqual(sent, []);
+});
+
 test('vibrating lasts half a second and publishes nothing to the robot', async (t) => {
     const played: unknown[][] = [];
     const pad = {
