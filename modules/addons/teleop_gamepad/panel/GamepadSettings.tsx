@@ -11,9 +11,11 @@ import { axisOf, bindAxis, bindButton, type ActionInfo, type Controls, type JoyS
 import { BindingRow } from './BindingRow.tsx';
 import { ControllerDrawing } from './ControllerDrawing.tsx';
 import { axisName, buttonName, controllerProfile, CONTROLLERS } from './controllers.ts';
+import { DualSensePanel } from './DualSensePanel.tsx';
+import { isDualSenseId } from './dualsenseReport.ts';
 import { JOY_TOPIC, setControls, type GamepadStatus } from './gamepadNode.ts';
 import { useBindingCapture } from './useBindingCapture.ts';
-import { useBrowserGamepad } from './useBrowserGamepad.ts';
+import { useBrowserGamepad, vibrate } from './useBrowserGamepad.ts';
 
 const { Text } = Typography;
 const JOY_THROTTLE_MS = 50;
@@ -112,10 +114,12 @@ export function GamepadSettings({ status, fine }: { status: GamepadStatus | null
                         options={CONTROLLERS.map(({ id, name }) => ({ value: id, label: name }))}
                     />
                 )}
+                {browser?.canVibrate && <Button onClick={vibrate}>Vibrate</Button>}
             </Space>
             {!joy && <Text type="secondary">{noInput}</Text>}
             {joy && (
                 <>
+                    {browser && isDualSenseId(browser.id) && <DualSensePanel />}
                     {source === 'browser' && browser && !browser.standard && (
                         <Alert type="warning" showIcon message={`${browser.id}: unknown layout, its raw indices are shown and bound.`} />
                     )}

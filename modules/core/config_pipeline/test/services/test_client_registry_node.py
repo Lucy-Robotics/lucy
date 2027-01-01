@@ -365,12 +365,14 @@ def _describe(node, urdf):
         rclpy.spin_once(node, timeout_sec=0.05)
 
 
-MUJOCO_URDF = '<robot name="arm"><mujoco><compiler/></mujoco></robot>'
-REAL_ROBOT_URDF = '<robot name="arm"/>'
+SIMULATED_URDF = '<robot name="arm"><lucy_capabilities simulated="true"/></robot>'
+REAL_ROBOT_URDF = (
+    '<robot name="arm"><lucy_capabilities effort_feedback="true"/></robot>'
+)
 
 
 def test_a_simulated_arm_that_does_not_answer_is_still_starting(node):
-    _describe(node, MUJOCO_URDF)
+    _describe(node, SIMULATED_URDF)
     _report(node, [0.0], [1.0])
     assert _control(node, "cp_1", True).message == SIMULATION_STARTING
 
@@ -378,17 +380,31 @@ def test_a_simulated_arm_that_does_not_answer_is_still_starting(node):
     assert _control(node, "cp_1", True).active_client == "cp_1"
 
 
+@pytest.mark.parametrize(
+    ("body", "simulated"),
+    [
+        ('<lucy_capabilities simulated=" True "/>', True),
+        ('<lucy_capabilities simulated="1"/>', True),
+        ('<lucy_capabilities simulated="false"/>', False),
+        ("", False),
+    ],
+)
+def test_the_simulated_flag_is_read_like_in_the_panel(node, body, simulated):
+    node._on_robot_description(String(data=f'<robot name="arm">{body}</robot>'))
+    assert node._simulated is simulated
+
+
 def test_a_description_that_comes_late_corrects_the_reason(node):
     _report(node, [0.0], [1.0])
     assert _control(node, "cp_1", True).message == ARM_NOT_ANSWERING
 
-    _describe(node, MUJOCO_URDF)
+    _describe(node, SIMULATED_URDF)
     _report(node, [0.0], [1.0])
     assert _control(node, "cp_1", True).message == SIMULATION_STARTING
 
 
 def test_the_real_robot_after_a_simulation_is_asked_for_its_cable(node):
-    _describe(node, MUJOCO_URDF)
+    _describe(node, SIMULATED_URDF)
     _describe(node, REAL_ROBOT_URDF)
     _report(node, [0.0], [1.0])
     assert _control(node, "cp_1", True).message == ARM_NOT_ANSWERING

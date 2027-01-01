@@ -21,7 +21,7 @@ def test_generated_files_point_into_the_cache(monkeypatch, tmp_path):
     assert files.ros2_control_dir == out
     assert files.controllers_yaml == out / "controllers.yaml"
     assert files.joint_limits is None
-    assert files.xacro_args() == [f"ros2_control_dir:={out}"]
+    assert files.xacro_args() == [f"ros2_control_dir:={out.as_posix()}"]
 
 
 def test_generated_files_use_the_active_preset_names(monkeypatch, tmp_path):
@@ -41,16 +41,19 @@ def test_generated_files_use_the_active_preset_names(monkeypatch, tmp_path):
     assert files.ros2_control_xacro == out / "so_arm101_ros2_control.xacro"
     assert files.controllers_yaml == out / "arm_controllers.yaml"
     assert files.xacro_args() == [
-        f"ros2_control_dir:={out}",
+        f"ros2_control_dir:={out.as_posix()}",
         f"joint_limits_file:={(out / 'joint_limits.yaml').as_posix()}",
     ]
 
 
-def test_joint_limits_arg_has_no_backslash_for_the_xacro_python_expression():
+def test_paths_have_no_backslash_for_the_xacro_python_expression():
     files = GeneratedFiles(
-        ros2_control_dir=Path("out"),
+        ros2_control_dir=PureWindowsPath(r"C:\Users\lucy\generated"),
         ros2_control_file="x.xacro",
         controllers_yaml=Path("out/c.yaml"),
         joint_limits=PureWindowsPath(r"C:\Users\lucy\joint_limits.yaml"),
     )
-    assert files.xacro_args()[1] == "joint_limits_file:=C:/Users/lucy/joint_limits.yaml"
+    assert files.xacro_args() == [
+        "ros2_control_dir:=C:/Users/lucy/generated",
+        "joint_limits_file:=C:/Users/lucy/joint_limits.yaml",
+    ]
