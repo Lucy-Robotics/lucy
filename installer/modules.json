@@ -671,6 +671,23 @@
       "path": "modules/addons/sensors"
     },
     {
+      "id": "tcp_lock",
+      "name": "tcp_lock",
+      "description": "Keep the tool in place while you move the joints.",
+      "module_type": "addon",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [],
+      "panel": true,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {},
+      "path": "modules/addons/tcp_lock"
+    },
+    {
       "id": "teleop_gamepad",
       "name": "teleop_gamepad",
       "description": "Drive a car-like robot with a gamepad.",
@@ -1032,6 +1049,7 @@
       "reset",
       "ros_gui",
       "sensors",
+      "tcp_lock",
       "teleop_gamepad",
       "teleop_hand",
       "teleop_leader",

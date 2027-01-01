@@ -48,6 +48,7 @@ Your modules are not part of Lucy: Git shows them as new files and `lucy update`
 ## Go further
 
 - **Everything the panel gives you** is in [panelModules.ts](../control_panel/src/features/panelModules.ts): read the joints, send a pose, open a window, add a page.
+- **Keep a link in place** while the user moves a joint, by returning a `jointConstraint`, like [tcp_lock](../modules/addons/tcp_lock).
 - **A library** of npm goes in a `package.json` next to `index.tsx`, under `dependencies`. Lucy installs it. Use the React, antd and three of the panel, without listing them.
 - **System packages** (only in a clone) go in `module.toml`, under `[pixi.dependencies]`, like [video_stream](../modules/addons/video_stream/module.toml). If your addon needs another one, add `requires = ["its_name"]`.
 - **Start a program with a robot** by declaring a unit with `wanted_by = ["core.addons@%i"]` in `module.toml`, like [device_camera](../modules/addons/device_camera/module.toml). Use `tags = ["tools"]` instead when the user starts it by hand, like [navigation](../modules/addons/navigation/module.toml).
