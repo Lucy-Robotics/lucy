@@ -3,6 +3,8 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use lucyd_proto::{ActiveState, JobKind};
+use tokio::task::AbortHandle;
+use tokio::time::Instant;
 
 use super::commands::ZENOH_CLIENT;
 use super::{Engine, Input};
@@ -19,6 +21,9 @@ pub struct UnitRuntime {
     pub state: State,
     pub generation: u64,
     pub process: Option<Supervised>,
+    ready_probe: Option<AbortHandle>,
+    /// Kept across automatic restarts, so a service that crashes at each start ends up failed.
+    ready_deadline: Option<Instant>,
     pub since: SystemTime,
     pub exit_code: Option<i32>,
     pub log: Arc<UnitLog>,
@@ -33,6 +38,8 @@ impl UnitRuntime {
             state: State::Inactive,
             generation: 0,
             process: None,
+            ready_probe: None,
+            ready_deadline: None,
             since: SystemTime::now(),
             exit_code: None,
             log: Arc::default(),
@@ -70,12 +77,20 @@ impl Engine {
         let Some(unit) = self.units.get_mut(name) else {
             return;
         };
+        if matches!(event, Event::Start | Event::Ready) {
+            unit.ready_deadline = None;
+        }
         let (state, actions) = transition(&unit.state, &unit.profile(), event);
         let changed = state.public() != unit.state.public();
         if changed {
             unit.since = SystemTime::now();
         }
         unit.state = state;
+        if unit.state != State::Activating {
+            if let Some(probe) = unit.ready_probe.take() {
+                probe.abort();
+            }
+        }
         if changed {
             self.publish(name);
             self.notify_timers(name);
@@ -198,10 +213,16 @@ impl Engine {
             }
             Action::StartReadyProbe => {
                 let def = unit.def.clone();
+                let Some(readiness) = &def.ready else {
+                    return;
+                };
+                let deadline = *unit
+                    .ready_deadline
+                    .get_or_insert_with(|| Instant::now() + readiness.timeout);
                 let def = self.with_run_env(def);
                 let unit_name = name.to_string();
-                tokio::spawn(async move {
-                    let event = match probe::wait_ready(&def).await {
+                let probe = tokio::spawn(async move {
+                    let event = match probe::wait_ready(&def, deadline).await {
                         true => Event::Ready,
                         false => Event::ReadyTimeout,
                     };
@@ -211,6 +232,9 @@ impl Engine {
                         event,
                     });
                 });
+                if let Some(unit) = self.units.get_mut(name) {
+                    unit.ready_probe = Some(probe.abort_handle());
+                }
             }
             Action::Terminate => {
                 if let Some(process) = &unit.process {
@@ -229,13 +253,17 @@ impl Engine {
                 unit.def.stop_timeout,
                 Event::StopTimeout,
             ),
-            Action::ArmRestartTimer => arm(
-                inputs,
-                name,
-                generation,
-                unit.def.restart_sec,
-                Event::RestartTimer,
-            ),
+            Action::ArmRestartTimer => {
+                let restart_sec = unit.def.restart_sec;
+                let ready_left = unit
+                    .ready_deadline
+                    .map(|deadline| deadline.saturating_duration_since(Instant::now()));
+                let (delay, event) = match ready_left {
+                    Some(left) if left <= restart_sec => (left, Event::ReadyTimeout),
+                    _ => (restart_sec, Event::RestartTimer),
+                };
+                arm(inputs, name, generation, delay, event);
+            }
             Action::ArmInitial
             | Action::ArmAfterActive
             | Action::ArmAfterInactive

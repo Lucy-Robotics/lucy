@@ -3,7 +3,7 @@ mod support;
 use std::time::{Duration, Instant};
 
 use lucyd_proto::{ActiveState, Command};
-use support::{exec, Daemon, Workspace};
+use support::{exec, free_port, start, Daemon, Workspace};
 
 const STARTING: &str = "lucyd: starting";
 
@@ -237,5 +237,110 @@ wants = ["demo.svc", "demo.kept"]
         daemon.count_logged("demo.kept", STARTING).await,
         kept_starts
     );
+    daemon.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_service_that_crashes_at_each_start_fails_once_its_ready_timeout_passed() {
+    let workspace = Workspace::with_module(&format!(
+        r#"
+[units.crashing]
+type = "service"
+exec = {fail}
+ready = {{ exec = {fail}, timeout = 2 }}
+restart = "on-failure"
+restart_sec = 0.2
+
+[units.robot]
+type = "target"
+requires = ["demo.crashing"]
+"#,
+        fail = exec(&["exit", "1"]),
+    ));
+    let mut daemon = Daemon::start(&workspace).await;
+    daemon.send(start("demo.robot")).await.unwrap();
+    daemon.wait_for("demo.crashing", ActiveState::Failed).await;
+    daemon.wait_for("demo.robot", ActiveState::Failed).await;
+    assert!(daemon.count_logged("demo.crashing", STARTING).await > 1);
+    daemon.shutdown().await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_service_that_crashes_once_ready_gets_its_whole_ready_timeout_again() {
+    let workspace = Workspace::with_module(&format!(
+        r#"
+[units.steady]
+type = "service"
+exec = {sleep}
+ready = {{ exec = {pass}, timeout = 2 }}
+restart = "on-failure"
+restart_sec = 0.2
+"#,
+        sleep = exec(&["sleep"]),
+        pass = exec(&["exit", "0"]),
+    ));
+    let mut daemon = Daemon::start(&workspace).await;
+    daemon.send(start("demo.steady")).await.unwrap();
+    daemon.wait_for("demo.steady", ActiveState::Active).await;
+    tokio::time::sleep(Duration::from_millis(2500)).await;
+    let pid = daemon.detail("demo.steady").await.pid.unwrap();
+    unsafe {
+        libc::kill(pid as i32, libc::SIGKILL);
+    }
+    daemon
+        .wait_for("demo.steady", ActiveState::Activating)
+        .await;
+    daemon.wait_for("demo.steady", ActiveState::Active).await;
+    daemon.shutdown().await;
+}
+
+async fn assert_nothing_probes(port: u16) {
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
+        .await
+        .unwrap();
+    let probed = tokio::time::timeout(Duration::from_secs(1), listener.accept()).await;
+    assert!(probed.is_err(), "the ready probe still runs");
+}
+
+#[tokio::test]
+async fn the_ready_probe_ends_with_the_process_it_waits_for() {
+    let (stopped, crashed) = (free_port(), free_port());
+    let workspace = Workspace::with_module(&format!(
+        r#"
+[units.stopped]
+type = "service"
+exec = {sleep}
+ready = {{ tcp = {stopped}, timeout = 60 }}
+
+[units.crashed]
+type = "service"
+exec = {fail}
+ready = {{ tcp = {crashed}, timeout = 60 }}
+restart = "on-failure"
+restart_sec = 30
+"#,
+        sleep = exec(&["sleep"]),
+        fail = exec(&["exit", "1"]),
+    ));
+    let mut daemon = Daemon::start(&workspace).await;
+    daemon.send(start("demo.crashed")).await.unwrap();
+    daemon
+        .wait_for_log("demo.crashed", "exited with code 1")
+        .await;
+    assert_nothing_probes(crashed).await;
+
+    daemon.send(start("demo.stopped")).await.unwrap();
+    daemon
+        .wait_for("demo.stopped", ActiveState::Activating)
+        .await;
+    daemon
+        .send(Command::Stop {
+            unit: "demo.stopped".into(),
+        })
+        .await
+        .unwrap();
+    daemon.wait_for("demo.stopped", ActiveState::Inactive).await;
+    assert_nothing_probes(stopped).await;
     daemon.shutdown().await;
 }
