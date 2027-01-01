@@ -17,8 +17,8 @@ defaults:
   deadman: 9
   stop: 0
   fine: 10
-  roll_left: 2
-  roll_right: 1
+  roll_left: 1
+  roll_right: 2
   rotation: {axis: 0, deadzone: 0.15}
   pitch: {axis: 1, deadzone: 0.15}
   elbow: {axis: 3, deadzone: 0.15}
