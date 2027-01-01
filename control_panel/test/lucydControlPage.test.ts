@@ -370,6 +370,24 @@ test('control cannot be taken until the robot that answers is known to be the on
     assert.deepEqual({ isOpenedTooEarly, isOpenedOnceKnown }, { isOpenedTooEarly: false, isOpenedOnceKnown: true });
 });
 
+test('without lucyd, control can still be taken on the robot it confirmed, not on one connected afterwards', async () => {
+    const { ros, lucyd, control, close } = await renderPage(undefined, ['lucy.emulator@inmoov_urdf', 'active']);
+    await ros.setConnection('connected');
+    await describeRobot(EMULATED);
+    const isOpen = await waitFor(() => !control().disabled);
+    lucyd.refuse('hello', 'gone');
+    await lucyd.shutDown();
+    const isOpenWithoutLucyd = !control().disabled;
+    await ros.setConnection('disconnected');
+    await describeRobot(null);
+    await ros.setConnection('connected');
+    await describeRobot(EMULATED);
+    const isOpenAfterReconnection = await waitFor(() => !control().disabled, 1000);
+    await describeRobot(null);
+    await close();
+    assert.deepEqual({ isOpen, isOpenWithoutLucyd, isOpenAfterReconnection }, { isOpen: true, isOpenWithoutLucyd: true, isOpenAfterReconnection: false });
+});
+
 for (const [dialog, answer, isOurs] of [
     ['to take control from another client', 'Take Control Anyway', false],
     ['to retake control', 'Retake Control', true],
