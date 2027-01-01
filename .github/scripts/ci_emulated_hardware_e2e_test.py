@@ -12,10 +12,13 @@ import tempfile
 import threading
 from contextlib import contextmanager
 
+from ci_calibration_wizard import calibrate, interrupt_then_restore
 from ci_lucyd import RUN, join_robot_graph, lucyctl, lucyd_running, print_unit_logs, stop_lucy, wait_for
 from ci_lucyd_smoke import check_nothing_left, connect, kill, processes, start_lucyd
+from ci_panel_checks import drag_slider
 from ci_stack import (
     CLEANUP_TIMEOUT_S,
+    MOVE_TIMEOUT_S,
     PANEL_PORT,
     ROOT,
     CheckFailed,
@@ -36,21 +39,23 @@ EMULATED_USB = ROOT / ".lucy" / "emulated_usb"
 USB_OF_THE_BACKEND = RUN / ROBOT / "emulated_usb"
 HOLD = "servos that hold"
 STILL_RAD = 0.03
+DRIVEN_RAD = 0.3
 START_TIMEOUT_S = 180.0
 PAGE_TIMEOUT_S = 60.0
 CLICK_TIMEOUT_MS = 5000
 
 
 class PluggedArm:
+    command = f"ros2 run lucy_emulated_hardware simulated-arm modules/robots/{ROBOT} .lucy/headless"
 
     def __init__(self) -> None:
-        command = f"ros2 run lucy_emulated_hardware simulated-arm modules/robots/{ROBOT} .lucy/headless"
         self.process = subprocess.Popen(
-            command.split(), cwd=ROOT, start_new_session=True,
+            self.command.split(), cwd=ROOT, start_new_session=True, stdin=subprocess.PIPE,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
         )
         self.is_holding = False
         self.is_plugged_in = threading.Event()
+        self.is_hand_there = threading.Event()
         threading.Thread(target=self._listen, daemon=True).start()
         if not self.is_plugged_in.wait(START_TIMEOUT_S):
             raise CheckFailed("the simulated arm never plugged in")
@@ -60,12 +65,33 @@ class PluggedArm:
             log(f"arm: {line.strip()}")
             if "plugged in" in line:
                 self.is_plugged_in.set()
+            if "hand is there" in line:
+                self.is_hand_there.set()
             if HOLD in line:
                 self.is_holding = "limp" not in line
 
     def unplug(self) -> None:
+        if self.process.poll() is not None:
+            return
         os.killpg(self.process.pid, signal.SIGHUP)
         self.process.wait(CLEANUP_TIMEOUT_S)
+
+
+class NewArmInHand(PluggedArm):
+    command = f"python .github/scripts/ci_arm_in_hand.py modules/robots/{ROBOT}"
+
+    def _ask(self, line: str) -> None:
+        self.process.stdin.write(f"{line}\n")
+        self.process.stdin.flush()
+
+    def move(self, joint: str, place: str) -> None:
+        self.is_hand_there.clear()
+        self._ask(f"{joint} {place}")
+        if not self.is_hand_there.wait(MOVE_TIMEOUT_S):
+            raise CheckFailed(f"the hand never brought {joint} to {place}")
+
+    def let_go(self) -> None:
+        self._ask("release")
 
 
 class ArmOfTheBackend:
@@ -166,6 +192,32 @@ def run_from_the_menu(page, plugged: PluggedArm) -> None:
     log("the backend of the menu drove its own arm only")
 
 
+def drive_then_release(page, arm: PluggedArm) -> None:
+    with robot_graph() as ros:
+        take_control(page, arm, ros)
+        start = ros.snapshot()
+        drag_slider(page, 0, 0.7)
+        ros.wait_for("the arm following its slider", lambda now: diff(start, now) > DRIVEN_RAD)
+    page.locator("button[aria-label='Control Robot']").click()
+    wait_for("the arm limp once released", lambda: not arm.is_holding)
+    log("the calibrated arm followed a slider")
+
+
+def restart_hardware() -> None:
+    lucyctl("stop", HARDWARE, "--wait")
+    lucyctl("start", HARDWARE, "--wait")
+
+
+def calibrate_a_new_arm(page, arm: NewArmInHand) -> None:
+    lucyctl("start", HARDWARE, "--wait")
+    calibrate(page, arm)
+    arm.let_go()
+    drive_then_release(page, arm)
+    interrupt_then_restore(page, arm, EMULATED_USB / "servo_memory", restart_hardware)
+    arm.let_go()
+    page.get_by_role("link", name="CONTROL", exact=True).click()
+
+
 def stop_lucyd(lucyd: subprocess.Popen, arm: PluggedArm) -> None:
     os.killpg(lucyd.pid, signal.SIGTERM)
     wait_for("the arm limp once lucyd is told to stop", lambda: not arm.is_holding)
@@ -193,7 +245,16 @@ def exercise(lucyd: subprocess.Popen, arm: PluggedArm) -> None:
         lucyctl("start", HARDWARE, "--wait")
         with robot_graph() as ros:
             take_control(second, arm, ros)
-            stop_lucyd(lucyd, arm)
+        lucyctl("stop", HARDWARE, "--wait")
+        arm.unplug()
+        new_arm = NewArmInHand()
+        try:
+            calibrate_a_new_arm(second, new_arm)
+            with robot_graph() as ros:
+                take_control(second, new_arm, ros)
+            stop_lucyd(lucyd, new_arm)
+        finally:
+            new_arm.unplug()
 
 
 def main() -> int:
@@ -202,6 +263,7 @@ def main() -> int:
         return 1
     os.environ["LUCY_EMULATED_USB"] = str(EMULATED_USB)
     shutil.rmtree(USB_OF_THE_BACKEND, ignore_errors=True)
+    shutil.rmtree(EMULATED_USB, ignore_errors=True)
     calibrations = tempfile.TemporaryDirectory()
     os.environ["LUCY_DATA_DIR"] = calibrations.name
     arm = lucyd = None
