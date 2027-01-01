@@ -12,7 +12,7 @@ const READINGS_KEPT = 5;
 const STILL_RAD = Math.PI / 180;
 const SAME_GOAL_RAD = 1e-3;
 const FREE_GAP_RAD = 5 * Math.PI / 180;
-const FULL_GAP_RAD = 40 * Math.PI / 180;
+const FULL_GAP_RAD = 20 * Math.PI / 180;
 const TRAVEL_WEIGHT = 10;
 
 export type Angles = Record<string, number>;
