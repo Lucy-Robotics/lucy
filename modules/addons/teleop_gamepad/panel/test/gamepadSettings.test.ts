@@ -8,7 +8,7 @@ import type { ControlPage } from '@panel/features/panelModules.ts';
 import gamepad from '../index.tsx';
 import { controllerProfile } from '../controllers.ts';
 import { inputHint } from '../inputHint.ts';
-import { bindAxis, bindButton, capturedInput, unbindButton, type Controls } from '../bindings.ts';
+import { axisOf, bindAxis, bindButton, capturedInput, type ActionInfo, type Controls } from '../bindings.ts';
 
 const STATUS_TOPIC = '/lucy/teleop_gamepad/status';
 const SET_PARAMETERS = '/lucy_teleop_gamepad/set_parameters_atomically';
@@ -23,14 +23,25 @@ const CONTROLS: Controls = {
     stop: 1,
     navigation_toggle: null,
 };
-const STATUS = { enabled: false, max_speed: 1, speed_scale: 1, deadman: false, controller: 'xbox', controls: CONTROLS };
+const action = (name: string, label: string, input: ActionInfo['input'], required = false): ActionInfo =>
+    ({ action: name, label, input, hint: `${label} hint`, required });
+const ACTIONS = [
+    action('deadman', 'Deadman', 'button', true),
+    action('boost', 'Boost', 'button'),
+    action('stop', 'Stop', 'button'),
+    action('speed_up', 'Speed up', 'button'),
+    action('throttle', 'Throttle', 'axis', true),
+    action('reverse', 'Reverse', 'axis'),
+    action('steering', 'Steering', 'axis', true),
+];
+const STATUS = { enabled: false, max_speed: 1, speed_scale: 1, deadman: false, controller: 'xbox', controls: CONTROLS, actions: ACTIONS };
 const REST = { axes: Array(6).fill(0), buttons: Array(15).fill(0) };
 const pressing = (...indices: number[]) => ({ ...REST, buttons: REST.buttons.map((_, i) => (indices.includes(i) ? 1 : 0)) });
 
 function RailAndWindow() {
     const { railItem, window: settings } = gamepad.useWindow({} as ControlPage);
     return React.createElement(React.Fragment, null, React.createElement('button', {
-        'data-rail': true, disabled: railItem.disabled, onClick: railItem.onClick,
+        'data-rail': true, title: railItem.disabledReason, disabled: railItem.disabled, onClick: railItem.onClick,
     }), settings);
 }
 
@@ -78,12 +89,24 @@ test('the rail button waits for the gamepad node', async () => {
     await ros.setConnection('disconnected');
 });
 
+test('a robot that describes no gamepad controls says so', async () => {
+    const ros = fakeRosConnection();
+    await ros.setConnection('connected');
+    const view = await render(React.createElement(RailAndWindow));
+    await ros.receive(STATUS_TOPIC, { actions: [], controller: 'xbox', controls: {} });
+    const button = view.container.querySelector<HTMLButtonElement>('button[data-rail]')!;
+    assert.equal(button.disabled, true);
+    assert.equal(button.title, 'This robot has no gamepad controls');
+    await view.unmount();
+    await ros.setConnection('disconnected');
+});
+
 test('hovering an input tells the action it is bound to', () => {
     const xbox = controllerProfile('xbox');
-    assert.equal(inputHint(xbox, CONTROLS, { buttons: [5] }), 'Guide: Deadman');
-    assert.equal(inputHint(xbox, CONTROLS, { buttons: [0] }), 'A: not used');
-    assert.equal(inputHint(xbox, CONTROLS, { axes: [0, 1], buttons: [7] }, 'Left stick'), 'Left stick Y: Throttle');
-    assert.equal(inputHint(xbox, CONTROLS, { buttons: [11, 12, 13, 14] }, 'D-pad'), 'D-pad: not used');
+    assert.equal(inputHint(xbox, ACTIONS, CONTROLS, { buttons: [5] }), 'Guide: Deadman');
+    assert.equal(inputHint(xbox, ACTIONS, CONTROLS, { buttons: [0] }), 'A: not used');
+    assert.equal(inputHint(xbox, ACTIONS, CONTROLS, { axes: [0, 1], buttons: [7] }, 'Left stick'), 'Left stick Y: Throttle');
+    assert.equal(inputHint(xbox, ACTIONS, CONTROLS, { buttons: [11, 12, 13, 14] }, 'D-pad'), 'D-pad: not used');
 });
 
 test('rebinding takes the first button pressed', async (t) => {
@@ -175,23 +198,22 @@ test('a resting trigger is not an axis move, a pushed stick is', () => {
     assert.equal(capturedInput('button', pressing(5), pressing(5)), null);
 });
 
-test('the deadman is never left unbound by a swap or a clear', () => {
+test('the deadman is never left unbound by a swap', () => {
     const noStop = { ...CONTROLS, stop: null };
-    assert.equal(bindButton(noStop, 'stop', 5).controls, noStop);
-    assert.equal(unbindButton(CONTROLS, 'deadman'), CONTROLS);
-    assert.equal(bindButton(CONTROLS, 'stop', 5).controls.deadman, 1);
+    assert.equal(bindButton(noStop, ACTIONS, 'stop', 5).controls, noStop);
+    assert.equal(bindButton(CONTROLS, ACTIONS, 'stop', 5).controls.deadman, 1);
 });
 
-test('reverse can be bound and cleared, and never steals a used axis', () => {
-    const { controls } = bindAxis(CONTROLS, 'reverse', 2);
-    assert.equal(controls.reverse?.axis, 2);
-    const taken = bindAxis(CONTROLS, 'reverse', 1);
+test('reverse can be bound, and never steals a used axis', () => {
+    const { controls } = bindAxis(CONTROLS, ACTIONS, 'reverse', 2);
+    assert.equal(axisOf(controls, 'reverse')?.axis, 2);
+    const taken = bindAxis(CONTROLS, ACTIONS, 'reverse', 1);
     assert.equal(taken.controls, CONTROLS);
     assert.match(taken.message!, /Throttle already uses that axis/);
 });
 
 test('binding the throttle to the steering axis swaps the two axes', () => {
-    const { controls } = bindAxis(CONTROLS, 'throttle', 3);
-    assert.equal(controls.throttle.axis, 3);
-    assert.equal(controls.steering.axis, 1);
+    const { controls } = bindAxis(CONTROLS, ACTIONS, 'throttle', 3);
+    assert.equal(axisOf(controls, 'throttle')?.axis, 3);
+    assert.equal(axisOf(controls, 'steering')?.axis, 1);
 });

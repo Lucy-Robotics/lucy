@@ -7,8 +7,36 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Sequence
 
-from lucy_teleop_gamepad.controls import AxisBinding
-from lucy_teleop_gamepad.controls import Controls
+
+@dataclass(frozen=True)
+class AxisBinding:
+    axis: int
+    invert: bool = False
+    deadzone: float = 0.05
+
+
+@dataclass(frozen=True)
+class Controls:
+    """With `reverse` bound, throttle and reverse are triggers; else throttle is a stick."""
+
+    deadman: int
+    throttle: AxisBinding
+    steering: AxisBinding
+    reverse: AxisBinding | None = None
+    boost: int | None = None
+    speed_up: int | None = None
+    speed_down: int | None = None
+    stop: int | None = None
+    navigation_toggle: int | None = None
+
+
+def drive_controls(controls: dict) -> Controls:
+    return Controls(
+        **{
+            action: AxisBinding(**bound) if isinstance(bound, dict) else bound
+            for action, bound in controls.items()
+        }
+    )
 
 
 @dataclass(frozen=True)

@@ -34,8 +34,8 @@ function useWindow() {
             caption: 'GAMEPAD',
             onClick: () => setOpen((shown) => !shown),
             active: open,
-            disabled: status === null && !open,
-            disabledReason: 'The gamepad node is not running: start Core',
+            disabled: !status?.actions.length && !open,
+            disabledReason: status ? 'This robot has no gamepad controls' : 'The gamepad node is not running: start Core',
         },
         window: (
             <MovableModal

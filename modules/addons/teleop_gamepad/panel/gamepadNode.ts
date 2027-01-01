@@ -5,7 +5,8 @@
 
 import { callRosService } from '@panel/Services/ros/callRosService.ts';
 import { RosService } from '@panel/Services/ros/ros.service.ts';
-import type { Controls } from './bindings.ts';
+import type { ActionInfo, Controls } from './bindings.ts';
+import type { DriveControls } from './panelJoy.ts';
 
 export const STATUS_TOPIC = '/lucy/teleop_gamepad/status';
 export const JOY_TOPIC = '/joy';
@@ -15,6 +16,14 @@ const PARAMETER_DOUBLE = 3;
 const PARAMETER_STRING = 4;
 
 export interface GamepadStatus {
+    actions: ActionInfo[];
+    controller: string;
+    controls: Controls;
+    source?: 'car' | 'panel' | null;
+}
+
+export interface DriveStatus extends GamepadStatus {
+    controls: DriveControls;
     enabled: boolean;
     max_speed: number;
     max_reverse: number;
@@ -23,10 +32,6 @@ export interface GamepadStatus {
     speed_scale: number;
     deadman: boolean;
     boosting: boolean;
-    /** The Joy source the node follows: the gamepad on the car or this panel. */
-    source: 'car' | 'panel' | null;
-    controller: string;
-    controls: Controls;
 }
 
 export function setSpeedScale(scale: number, onError: () => void) {

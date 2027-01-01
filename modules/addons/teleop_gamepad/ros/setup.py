@@ -25,7 +25,7 @@ setup(
     zip_safe=True,
     maintainer="Lucy Robotics Team",
     maintainer_email="contact@lucy-robotics.com",
-    description="Gamepad teleoperation: drives a car-like robot on /drive from /joy.",
+    description="Gamepad teleoperation: controls the robot with the buttons its module describes.",
     license="GPL-3.0",
     entry_points={
         "console_scripts": ["gamepad = lucy_teleop_gamepad.gamepad_node:main"],
