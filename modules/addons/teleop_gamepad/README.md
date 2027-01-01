@@ -11,8 +11,8 @@ Its parameters are in `ros/config/joy.yaml`.
 ## Controllers and rebinding
 
 GAMEPAD in the left bar of the control page opens a window that picks the controller: Xbox (also the Logitech F710 in X mode), PlayStation, or any gamepad as raw values: each numbered button on or off, and a bar per axis.
-It opens on the gamepad of this device once the browser sees one, else on the robot's, until you choose.
-A Sony gamepad on this device is drawn as a PlayStation one, without changing what is saved.
+From another computer, you choose between the gamepad of the robot and the one of this device: the window opens on the first that sends, and only you change it.
+A Sony or an Xbox gamepad on this device is drawn as itself, without changing what is saved.
 The window asks for a gamepad until one sends, then its drawing lights up live, and hovering a button or a stick tells its action.
 While it is open, the control panel does not drive the car, except with the on-screen gamepad.
 To rebind an action, click Rebind and press the button, or move the axis, within 5 s: Esc or Cancel keeps the old binding.
@@ -23,7 +23,8 @@ Saving stops the car: release the deadman before driving again.
 
 ## DualSense
 
-Open GAMEPAD and press a button on the DualSense of the device showing the panel, then Connect the DualSense: next times it connects by itself.
+Plug the DualSense into the device showing the panel, open GAMEPAD, then Connect the DualSense: next times it connects by itself.
+The browser asks once per address, port included.
 It shows:
 
 - the touchpad, with up to two fingers and its click,
@@ -34,7 +35,7 @@ They change only when you pick a setting, and closing the window frees the trigg
 This uses WebHID: Chrome or Edge, on `localhost` or `https`, not `http://<ip>`.
 
 Vibrate works with any gamepad the browser can vibrate, for half a second.
-A gamepad on the robot gives only its buttons and axes: `game_controller_node` publishes nothing else.
+A gamepad on a robot elsewhere gives only its buttons and axes: `game_controller_node` publishes nothing else.
 
 ## On-screen gamepad
 

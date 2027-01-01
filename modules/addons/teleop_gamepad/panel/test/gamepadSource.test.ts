@@ -21,12 +21,12 @@ const CONTROLS = {
 };
 const REST = { axes: Array(6).fill(0), buttons: Array(15).fill(0) };
 
-async function openWindow(t: TestContext, { plugged = null as string | null, controller = 'xbox' } = {}) {
+async function openWindow(t: TestContext, { plugged = null as string | null, controller = 'xbox', lucyOn = '10.9.8.7' } = {}) {
     let pads: object[] = [];
     let pressed = -1;
     const plug = (id: string | null, mapping = 'standard') => act(async () => {
         pads = id ? [{
-            id, connected: true, mapping, axes: [0, 0, 0, 0],
+            id, connected: true, mapping, vibrationActuator: {}, axes: [0, 0, 0, 0],
             get buttons() { return Array.from({ length: 17 }, (_, i) => ({ pressed: i === pressed, value: Number(i === pressed) })); },
         }] : [];
         await wait(20);
@@ -34,6 +34,7 @@ async function openWindow(t: TestContext, { plugged = null as string | null, con
     Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => pads });
     const ros = fakeRosConnection({ services: { [SET_PARAMETERS]: { result: { successful: true, reason: '' } } } });
     await ros.setConnection('connected');
+    Object.assign(ros.bridge, { url: `ws://${lucyOn}:4173/api/ros` });
     if (plugged) await plug(plugged);
     const status = { controller, controls: CONTROLS, actions: [{ action: 'stop', input: 'button', label: 'Stop', hint: '' }] } as unknown as GamepadStatus;
     const view = await render(React.createElement(GamepadSettings, { status }));
@@ -46,7 +47,8 @@ async function openWindow(t: TestContext, { plugged = null as string | null, con
     return {
         ros, plug,
         text: () => view.container.textContent!,
-        source: () => view.container.querySelector<HTMLInputElement>('input[type="radio"]:checked')!.value,
+        source: () => view.container.querySelector<HTMLInputElement>('input[type="radio"]:checked')?.value,
+        button: (label: string) => [...view.container.querySelectorAll('button')].find((button) => button.textContent === label),
         drawing: () => view.container.querySelector('svg[aria-label$="gamepad"], svg[aria-label^="Raw"]')?.getAttribute('aria-label'),
         choose: (source: string) => click(`input[value="${source}"]`),
         click,
@@ -67,21 +69,40 @@ async function openWindow(t: TestContext, { plugged = null as string | null, con
     };
 }
 
-test('the window opens on the gamepad of this device, else on the one of the robot', async (t) => {
+test('the window opens on the gamepad that sends, the one of this device first', async (t) => {
     const page = await openWindow(t, { plugged: DUALSENSE });
+    await page.robotGamepad();
     assert.equal(page.source(), 'browser');
-    await page.plug(null);
-    assert.equal(page.source(), 'car');
     assert.deepEqual(page.sent(), []);
 });
 
-test('a gamepad that appears on this device is shown, even while the one of the robot sends', async (t) => {
+test('the window never goes to the other gamepad by itself', async (t) => {
     const page = await openWindow(t);
     await page.robotGamepad();
-    assert.equal(page.source(), 'car');
     await page.plug(DUALSENSE);
+    assert.equal(page.source(), 'car');
+    await page.choose('browser');
+    await page.plug(null);
+    await page.robotGamepad();
     assert.equal(page.source(), 'browser');
-    assert.deepEqual(page.sent(), []);
+    assert.match(page.text(), /No gamepad yet/);
+});
+
+for (const lucyOn of ['localhost', '127.0.0.1', '[::1]']) {
+    test(`on the computer that runs Lucy, at ${lucyOn}, there is one gamepad and no choice`, async (t) => {
+        const page = await openWindow(t, { lucyOn });
+        await page.robotGamepad();
+        assert.match(page.drawing()!, /Xbox/);
+        await page.plug(DUALSENSE);
+        assert.equal(page.source(), undefined);
+        assert.match(page.drawing()!, /PlayStation/);
+        assert.match(page.text(), /touchpad, motion and lights/);
+    });
+}
+
+test('there, a gamepad that only the browser reads is shown too', async (t) => {
+    const page = await openWindow(t, { plugged: XBOX, lucyOn: 'localhost' });
+    assert.match(page.drawing()!, /Xbox/);
 });
 
 test('a source chosen by hand stays when a gamepad comes or goes', async (t) => {
@@ -90,9 +111,6 @@ test('a source chosen by hand stays when a gamepad comes or goes', async (t) => 
     await page.plug(null);
     await page.plug(DUALSENSE);
     assert.equal(page.source(), 'car');
-    await page.choose('browser');
-    await page.plug(null);
-    assert.equal(page.source(), 'browser');
 });
 
 test('a gamepad that appears during a rebind does not answer for the one of the robot', async (t) => {
@@ -125,24 +143,40 @@ test('a layout chosen by hand stays, and saves', async (t) => {
     assert.deepEqual(page.saved(), ['xbox']);
 });
 
-test('only a Sony gamepad changes the drawing, and raw values stay raw', async (t) => {
+test('a Sony or an Xbox gamepad is drawn as itself, and raw values stay raw', async (t) => {
     assert.equal(drawnLayout('xbox', 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)'), 'playstation');
     assert.equal(drawnLayout('xbox', '054c-0ce6-DualSense Wireless Controller'), 'playstation');
     assert.equal(drawnLayout('xbox', XBOX), 'xbox');
-    assert.equal(drawnLayout('playstation', XBOX), 'playstation');
+    assert.equal(drawnLayout('playstation', XBOX), 'xbox');
+    assert.equal(drawnLayout('playstation', 'Logitech Gamepad F710'), 'playstation');
     assert.equal(drawnLayout('generic', DUALSENSE), 'generic');
     const page = await openWindow(t);
     await page.plug(DUALSENSE, '');
     assert.match(page.drawing()!, /Xbox/);
 });
 
-test('a DualSense read through the robot tells where its touchpad is, only when this device sees it', async (t) => {
+test('the DualSense panel and Vibrate stay whichever source is chosen', async (t) => {
     const page = await openWindow(t, { plugged: DUALSENSE });
-    const hint = /Touchpad and sensors: choose "Plugged into this device"\./;
-    assert.doesNotMatch(page.text(), hint);
-    await page.choose('car');
-    await page.robotGamepad();
-    assert.match(page.text(), hint);
+    for (const source of ['browser', 'car']) {
+        await page.choose(source);
+        await page.robotGamepad();
+        assert.match(page.text(), /touchpad, motion and lights/);
+        assert.ok(page.button('Vibrate'));
+    }
     await page.plug(XBOX);
-    assert.doesNotMatch(page.text(), hint);
+    assert.doesNotMatch(page.text(), /touchpad/);
+});
+
+test('the DualSense can be connected before any press, unless the gamepad is on another computer', async (t) => {
+    const hid = Object.assign(new EventTarget(), { getDevices: async () => [], requestDevice: async () => [] });
+    Object.defineProperty(navigator, 'hid', { configurable: true, value: hid });
+    t.after(() => Reflect.deleteProperty(navigator, 'hid'));
+    const here = await openWindow(t, { lucyOn: 'localhost' });
+    assert.ok(here.button('Connect the DualSense'));
+    await here.robotGamepad();
+    assert.ok(here.button('Connect the DualSense'));
+    const away = await openWindow(t);
+    assert.ok(away.button('Connect the DualSense'));
+    await away.robotGamepad();
+    assert.equal(away.button('Connect the DualSense'), undefined);
 });

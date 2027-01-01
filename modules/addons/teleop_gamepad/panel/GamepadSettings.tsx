@@ -12,8 +12,9 @@ import { BindingRow } from './BindingRow.tsx';
 import { ControllerDrawing } from './ControllerDrawing.tsx';
 import { axisName, buttonName, controllerProfile, CONTROLLERS, drawnLayout } from './controllers.ts';
 import { DualSensePanel } from './DualSensePanel.tsx';
+import { useDualSenseDevice } from './dualSenseDevice.ts';
 import { isDualSenseId } from './dualsenseReport.ts';
-import { isDriveStatus, JOY_TOPIC, setControls, type GamepadStatus } from './gamepadNode.ts';
+import { isDriveStatus, JOY_TOPIC, robotIsHere, setControls, type GamepadStatus } from './gamepadNode.ts';
 import { OnScreenGamepad } from './OnScreenGamepad.tsx';
 import { useBindingCapture } from './useBindingCapture.ts';
 import { useBrowserGamepad, vibrate } from './useBrowserGamepad.ts';
@@ -38,7 +39,7 @@ interface Notice {
 
 export function GamepadSettings({ status, fine, isSending }: { status: GamepadStatus | null; fine: boolean; isSending: boolean }) {
     const [carJoy, setCarJoy] = useState<JoyState | null>(null);
-    const [chosen, setSource] = useState<Source | null>(null);
+    const [source, setSource] = useState<Source | null>(null);
     const [draft, setDraft] = useState<Mapping | null>(null);
     const [layout, setLayout] = useState<string | null>(null);
     const [notice, setNotice] = useState<Notice | null>(null);
@@ -54,14 +55,19 @@ export function GamepadSettings({ status, fine, isSending }: { status: GamepadSt
     const saved: Mapping | null = status?.controls ? { controller: status.controller, controls: status.controls } : null;
     const mapping = draft ?? saved;
     const seen = useBrowserGamepad();
-    const source = chosen ?? (seen ? 'browser' : 'car');
-    const browser = source === 'browser' ? seen : null;
+    const { supported, device } = useDualSenseDevice();
+    const sending = seen ? 'browser' : carJoy ? 'car' : null;
+    if (!source && sending) setSource(sending);
+    const oneGamepad = robotIsHere();
+    const onScreen = source === 'screen' && isDriveStatus(status);
+    const options = Object.entries(SOURCES)
+        .filter(([value]) => (value === 'car' ? !oneGamepad : value !== 'screen' || isDriveStatus(status)))
+        .map(([value, label]) => ({ value, label }));
+    const browser = oneGamepad || source === 'browser' ? seen : null;
     const controllerId = mapping?.controller ?? 'xbox';
     const profile = controllerProfile(layout ?? (browser?.standard ? drawnLayout(controllerId, browser.id) : controllerId));
-    const joy = source === 'car' ? carJoy : browser?.joy ?? null;
-    const noInput = source === 'car'
-        ? 'No gamepad on the robot yet: plug it in, then press a button.'
-        : 'No gamepad on this device yet: pair it, then press a button so the browser shows it.';
+    const joy = onScreen ? null : (oneGamepad || source !== 'browser' ? carJoy : null) ?? browser?.joy ?? null;
+    const showDualSense = !onScreen && (device || (seen ? isDualSenseId(seen.id) : supported && (oneGamepad || !joy)));
 
     const edit = (controls: Controls, message?: string) => {
         if (!mapping) return;
@@ -74,11 +80,6 @@ export function GamepadSettings({ status, fine, isSending }: { status: GamepadSt
         const result = (input === 'axis' ? bindAxis : bindButton)(mapping.controls, actions, action, index);
         edit(result.controls, result.message);
     });
-
-    const rebind = (info: ActionInfo) => {
-        setSource(source);
-        capture.start(info);
-    };
 
     const apply = async (next: Mapping | null, controller: string) => {
         setSaving(true);
@@ -101,7 +102,7 @@ export function GamepadSettings({ status, fine, isSending }: { status: GamepadSt
         binding,
         isOn: fine && info.action === 'fine',
         capturing: capture.capturing?.action === info.action,
-        onRebind: () => rebind(info),
+        onRebind: () => capture.start(info),
         onCancel: capture.cancel,
         onClear: info.required ? undefined : () => edit({ ...mapping.controls, [info.action]: null }),
     });
@@ -109,12 +110,14 @@ export function GamepadSettings({ status, fine, isSending }: { status: GamepadSt
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <Space wrap size={[16, 8]}>
-                <Radio.Group
-                    aria-label="Show the gamepad"
-                    value={source}
-                    onChange={(event) => setSource(event.target.value as Source)}
-                    options={Object.entries(SOURCES).filter(([value]) => value !== 'screen' || isDriveStatus(status)).map(([value, label]) => ({ value, label }))}
-                />
+                {options.length > 1 && (
+                    <Radio.Group
+                        aria-label="Show the gamepad"
+                        value={onScreen ? 'screen' : oneGamepad ? 'browser' : source ?? 'car'}
+                        onChange={(event) => setSource(event.target.value as Source)}
+                        options={options}
+                    />
+                )}
                 {joy && (
                     <Select
                         aria-label="Controller"
@@ -127,18 +130,14 @@ export function GamepadSettings({ status, fine, isSending }: { status: GamepadSt
                         options={CONTROLLERS.map(({ id, name }) => ({ value: id, label: name }))}
                     />
                 )}
-                {browser?.canVibrate && <Button onClick={vibrate}>Vibrate</Button>}
+                {!onScreen && seen?.canVibrate && <Button onClick={vibrate}>Vibrate</Button>}
             </Space>
-            {source === 'screen'
-                ? isDriveStatus(status) && <OnScreenGamepad status={status} isSending={isSending} onClose={() => setSource('car')} />
-                : !joy && <Text type="secondary">{noInput}</Text>}
+            {showDualSense && <DualSensePanel />}
+            {onScreen && <OnScreenGamepad status={status} isSending={isSending} onClose={() => setSource('car')} />}
+            {!onScreen && !joy && <Text type="secondary">No gamepad yet: plug it in or pair it, then press a button.</Text>}
             {joy && (
                 <>
-                    {browser && isDualSenseId(browser.id) && <DualSensePanel />}
-                    {source === 'car' && seen && isDualSenseId(seen.id) && (
-                        <Text type="secondary">{`Touchpad and sensors: choose "${SOURCES.browser}".`}</Text>
-                    )}
-                    {source === 'browser' && browser && !browser.standard && (
+                    {browser?.joy === joy && !browser.standard && (
                         <Alert type="warning" showIcon message={`${browser.id}: unknown layout, its raw indices are shown and bound.`} />
                     )}
                     {/* Reversed, so that a narrow screen shows the gamepad above its bindings. */}
