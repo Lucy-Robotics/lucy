@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import { Vector3 } from 'three';
 import type { JointControlState } from '@panel/Constants/robotTypes.ts';
 import { axisOf, type ActionInfo, type Controls, type JoyState } from './bindings.ts';
 
@@ -33,14 +34,33 @@ function pulled(joy: JoyState, controls: Controls, action: string): number {
     return Math.min(1, Math.max(0, (value - binding.deadzone) / (1 - binding.deadzone)));
 }
 
+const pace = (joy: JoyState, controls: Controls, fine: boolean, speedScale: number) =>
+    (1 - pulled(joy, controls, 'slow') * (1 - SLOWEST_SCALE)) * (fine ? FINE_SCALE : 1) * speedScale;
+
 export function jointSpeeds(joy: JoyState, controls: Controls, actions: ActionInfo[], fine = false, speedScale = 1): Record<string, number> {
-    const scale = (1 - pulled(joy, controls, 'slow') * (1 - SLOWEST_SCALE)) * (fine ? FINE_SCALE : 1) * speedScale * DEGREE;
+    const scale = pace(joy, controls, fine, speedScale) * DEGREE;
     const speeds: Record<string, number> = {};
     for (const info of actions) {
         if (!info.joint || !info.degrees_per_s || info.released_at) continue;
         speeds[info.joint] = (speeds[info.joint] ?? 0) + push(joy, controls, info) * info.degrees_per_s * scale;
     }
     return Object.fromEntries(Object.entries(speeds).filter(([, speed]) => speed !== 0));
+}
+
+export function gripperVelocity(
+    joy: JoyState, previous: JoyState | null, controls: Controls, actions: ActionInfo[], seconds: number, fine = false, speedScale = 1,
+): { velocity: Vector3; isStep: boolean } {
+    const velocity = new Vector3();
+    const step = new Vector3();
+    const scale = pace(joy, controls, fine, speedScale) / 1000;
+    for (const info of actions) {
+        if (!info.along) continue;
+        velocity[info.along] += push(joy, controls, info) * (info.mm_per_s ?? 0) * scale;
+        if (info.step_mm && isHeld(joy, controls, info.action) && !isHeld(previous, controls, info.action)) {
+            step[info.along] += info.step_mm * (fine ? FINE_SCALE : 1) / 1000 / Math.max(seconds, REACHED_RAD);
+        }
+    }
+    return { velocity: velocity.add(step), isStep: step.lengthSq() > 0 };
 }
 
 export function triggerSpeeds(

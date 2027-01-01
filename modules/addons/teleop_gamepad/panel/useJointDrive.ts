@@ -6,9 +6,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ControlPage } from '@panel/features/panelModules.ts';
 import { useTopic } from '@panel/hooks/useTopic.ts';
+import { RobotDescriptionHandler } from '@panel/Services/ros/handlers/RobotDescription.handler.ts';
 import type { JoyState } from './bindings.ts';
 import { JOY_TOPIC, type GamepadStatus } from './gamepadNode.ts';
-import { isHeld, jointSpeeds, triggerSpeeds } from './jointSpeeds.ts';
+import { gripperArm } from './gripperSpeeds.ts';
+import { gripperVelocity, isHeld, jointSpeeds, triggerSpeeds } from './jointSpeeds.ts';
 import { jointTarget, type Angles } from './jointTarget.ts';
 import { readBrowserGamepad } from './useBrowserGamepad.ts';
 import { usePageVisible } from './usePageVisible.ts';
@@ -31,7 +33,9 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
     const latest = useRef({ page, status, paused });
     latest.current = { page, status, paused };
     const robotJoy = useRef<{ joy: JoyState; at: number } | null>(null);
-    const live = usePageVisible() && page.isSending && !!status?.actions.some(({ joint }) => joint);
+    const live = usePageVisible() && page.isSending && !!status?.actions.some(({ joint, along }) => joint || along);
+    const lowest = status?.lowest_mm;
+    const arm = useRef<ReturnType<typeof gripperArm>>(null);
 
     useTopic<JoyState>(JOY_TOPIC, 'sensor_msgs/msg/Joy', live, (joy) => {
         robotJoy.current = { joy, at: performance.now() };
@@ -43,12 +47,25 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
     }, { throttleMs: JOINT_STATES_MS });
 
     useEffect(() => {
+        if (!live || typeof lowest !== 'number') return;
+        const unsubscribe = RobotDescriptionHandler.getInstance().subscribe((urdf) => {
+            arm.current = urdf ? gripperArm(urdf, lowest / 1000) : null;
+        });
+        return () => {
+            unsubscribe();
+            arm.current = null;
+        };
+    }, [live, lowest]);
+
+    useEffect(() => {
         if (!live) return;
         measured.current.clear();
         const target = jointTarget();
         const gripping = () => new Set(latest.current.status?.actions.flatMap(({ joint, released_at }) => (joint && released_at ? [joint] : [])));
         let met = new Set<string>();
         let armed = { robot: false, browser: false };
+        let stepped: string[] = [];
+        let previous: JoyState | null = null;
         let isFine = false;
         let wasFineHeld = true;
         let last = performance.now();
@@ -82,16 +99,23 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
             armed = { robot: armedNow('robot'), browser: armedNow('browser') };
             const drives = armed[source] && isHeld(joy, controls, 'deadman') && page.drivingReasons.every((reason) => reason === DRIVING_REASON);
             setDriving(drives);
+            const before = previous;
+            previous = joy;
             if (!joy || !drives) {
                 met = new Set();
                 settle(target.stop(joints, gripping()));
                 return;
             }
-            const speeds = {
+            const { velocity, isStep } = gripperVelocity(joy, before, controls, actions, seconds, isFine, speed_scale);
+            const own = {
                 ...jointSpeeds(joy, controls, actions, isFine, speed_scale),
                 ...triggerSpeeds(joy, controls, actions, joints, target.of, met, seconds),
             };
-            const pose = target.advance(speeds, joints, seconds, gripping());
+            const ownJoints = new Set(actions.flatMap(({ joint }) => joint ?? []));
+            const reach = arm.current?.speeds(velocity, own, ownJoints, joints, target.of, seconds) ?? {};
+            const speeds = { ...own, ...reach };
+            const pose = target.advance(speeds, joints, seconds, new Set([...gripping(), ...stepped]));
+            stepped = isStep ? Object.keys(reach) : [];
             if (Object.keys(speeds).length === 0) settle(pose);
             else if (pose) page.publishPose(pose, REACH_MS);
         };

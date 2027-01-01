@@ -137,7 +137,7 @@ export function GamepadSettings({ status, fine }: { status: GamepadStatus | null
                         </div>
                     </div>
                     <div>
-                        {status && actions.some(({ joint }) => joint) && <ArmSpeed status={status} />}
+                        {status && actions.some(({ joint, along }) => joint || along) && <ArmSpeed status={status} />}
                         {actions.filter(({ input }) => input === 'axis').map((info) => {
                             const axis = axisOf(mapping.controls, info.action);
                             return (

@@ -1,4 +1,5 @@
 speed_scale: 0.667
+lowest_mm: 15
 
 actions:
   - {action: deadman, input: button, label: Deadman, hint: Hold to move the arm. Required., required: true}
@@ -6,9 +7,13 @@ actions:
   - {action: fine, input: button, label: Fine, hint: A tenth of the speed. Press again for full speed.}
   - {action: roll_left, input: button, label: Wrist roll left, hint: Turns while held., joint: Wrist_Roll, degrees_per_s: 90}
   - {action: roll_right, input: button, label: Wrist roll right, hint: Turns while held., joint: Wrist_Roll, degrees_per_s: -90}
-  - {action: rotation, input: axis, label: Base, hint: Left and right., joint: Rotation, degrees_per_s: -90}
-  - {action: pitch, input: axis, label: Shoulder, hint: Forward and backward., joint: Pitch, degrees_per_s: 90}
-  - {action: elbow, input: axis, label: Elbow, hint: Up and down., joint: Elbow, degrees_per_s: -90}
+  - {action: step_forward, input: button, label: Step forward, hint: Moves the gripper by 5 mm., along: y, step_mm: -5}
+  - {action: step_back, input: button, label: Step back, hint: Moves the gripper by 5 mm., along: y, step_mm: 5}
+  - {action: step_left, input: button, label: Step left, hint: Moves the gripper by 5 mm., along: x, step_mm: 5}
+  - {action: step_right, input: button, label: Step right, hint: Moves the gripper by 5 mm., along: x, step_mm: -5}
+  - {action: side, input: axis, label: Left and right, hint: Moves the gripper in a straight line., along: x, mm_per_s: 225}
+  - {action: forward, input: axis, label: Forward, hint: Moves the gripper in a straight line., along: y, mm_per_s: -225}
+  - {action: height, input: axis, label: Up and down, hint: Moves the gripper in a straight line., along: z, mm_per_s: 225}
   - {action: wrist_pitch, input: axis, label: Wrist pitch, hint: "Left: down, right: up.", joint: Wrist_Pitch, degrees_per_s: 90}
   - {action: slow, input: axis, label: Slow, hint: "A trigger: fully pressed, a fifth of the speed."}
   - {action: jaw, input: axis, label: Jaw, hint: "A trigger: released, the jaw opens.", joint: Jaw, degrees_per_s: 120, released_at: max}
@@ -19,9 +24,13 @@ defaults:
   fine: 10
   roll_left: 1
   roll_right: 2
-  rotation: {axis: 0, deadzone: 0.15}
-  pitch: {axis: 1, deadzone: 0.15}
-  elbow: {axis: 3, deadzone: 0.15}
+  step_forward: 11
+  step_back: 12
+  step_left: 13
+  step_right: 14
+  side: {axis: 0, deadzone: 0.15}
+  forward: {axis: 1, deadzone: 0.15}
+  height: {axis: 3, deadzone: 0.15}
   wrist_pitch: {axis: 2, deadzone: 0.15}
   slow: {axis: 4, deadzone: 0.08}
   jaw: {axis: 5, deadzone: 0.08}
@@ -29,6 +38,6 @@ defaults:
 generic_defaults:
   deadman: 5
   stop: 1
-  rotation: {axis: 0, deadzone: 0.15}
-  pitch: {axis: 1, deadzone: 0.15}
-  elbow: {axis: 3, deadzone: 0.15}
+  side: {axis: 0, deadzone: 0.15}
+  forward: {axis: 1, deadzone: 0.15}
+  height: {axis: 3, deadzone: 0.15}

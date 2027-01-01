@@ -21,6 +21,9 @@ export interface ActionInfo {
     joint?: string;
     degrees_per_s?: number;
     released_at?: 'min' | 'max';
+    along?: 'x' | 'y' | 'z';
+    mm_per_s?: number;
+    step_mm?: number;
 }
 
 export const axisOf = (controls: Controls, action: string) => controls[action] as AxisBinding | null;

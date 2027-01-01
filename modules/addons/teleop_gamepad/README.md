@@ -46,8 +46,10 @@ Every action but the deadman and stop works only while Drive is on.
 
 The control panel moves the joints, as its sliders do, from a gamepad plugged into the device showing it or into the robot.
 
-- Hold the deadman and push a stick: the joint turns at the speed set in GAMEPAD (60 degrees per second on the SO-ARM101, 90 at most, until Lucy restarts), slower near the center of the stick. The trigger of Slow divides it by up to five. Fine is a switch: a tenth of the speed until it is pressed again, or until control or the gamepad is lost.
+- Hold the deadman and push a stick: the gripper of the SO-ARM101 moves in a straight line, or the joint turns, at the speed set in GAMEPAD (150 mm per second on the SO-ARM101, 225 at most, until Lucy restarts), slower near the center of the stick. The D-pad moves the gripper by 5 mm per press. The trigger of Slow divides it by up to five. Fine is a switch: a tenth of the speed until it is pressed again, or until control or the gamepad is lost.
 - The jaw goes where its trigger is: released is open, fully pressed is closed. Releasing the deadman keeps its grip. When the deadman is pressed again with the trigger released, it opens at a quarter of its speed.
+- No joint goes faster than 90 degrees per second to move the gripper. Near full reach and at a joint limit the gripper slows to a stop, up to 4 cm off its straight line.
+- The tool point of the SO-ARM101 stays 15 mm above the base of the arm: its fingertip goes down to 9 mm when it points straight down. With every stick pushed at once, it went down to 11 mm in simulation. The moving jaw and a table higher than the base are not taken into account.
 - The target stays within 10 degrees of the measured joint and within its limits, so an arm against an obstacle does not build up a jump.
 - Releasing the deadman, Stop, a hidden tab and a gamepad that is unplugged or silent for 0.2 s stop the arm where it is. After the last four, and after taking control, release the deadman before moving again.
 - The sliders are locked meanwhile, and the gamepad waits while the leader arm moves the robot.

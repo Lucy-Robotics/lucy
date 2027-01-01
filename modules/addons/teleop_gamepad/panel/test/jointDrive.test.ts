@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
 import type { ControlPage } from '@panel/features/panelModules.ts';
+import { RobotDescriptionHandler } from '@panel/Services/ros/handlers/RobotDescription.handler.ts';
 import gamepad from '../index.tsx';
+import { ARM_URDF } from './armUrdf.ts';
 import { DRIVING_REASON, TICK_MS } from '../useJointDrive.ts';
 
 const DEADMAN = 9;
@@ -251,5 +253,49 @@ test('fine is a switch, shown in the window, and off again once the gamepad is l
         await robot.send(joyOf(0));
         assert.equal(fineShown(), 'RB');
     }
+    await robot.done();
+});
+
+test('a stick moves the gripper, and a D-pad press moves it by one step that stays', async (t) => {
+    t.mock.method(RobotDescriptionHandler.getInstance(), 'subscribe', (listener: (urdf: string) => void) => { listener(ARM_URDF); return () => {}; });
+    const robot = await arm(t);
+    const at: Record<string, number> = { Base: 0, Shoulder: 0.2, Elbow: 0.2, Wrist: 0 };
+    robot.page.joints = Object.entries(at).map(([name, value]) => ({ ...robot.joint, name, currentValue: value, actualValue: value, minValue: -1.7, maxValue: 1.7 }));
+    robot.page.publishPose = (pose) => {
+        const late = robot.published.at(-1);
+        robot.published.push(pose);
+        for (const joint of robot.page.joints) joint.actualValue = late?.[joint.name] ?? joint.actualValue;
+    };
+    const arrive = () => { for (const joint of robot.page.joints) joint.actualValue = robot.published.at(-1)![joint.name] ?? joint.actualValue; };
+    robot.page.loadPose = (pose) => { for (const joint of robot.page.joints) joint.currentValue = pose[joint.name] ?? joint.currentValue; };
+    await robot.ros.receive('/lucy/teleop_gamepad/status', {
+        ...STATUS,
+        lowest_mm: 0,
+        actions: [
+            ...STATUS.actions.slice(0, 3),
+            { action: 'side', input: 'axis', label: 'Side', hint: '', along: 'y', mm_per_s: 100 },
+            { action: 'tilt', input: 'button', label: 'Tilt', hint: '', joint: 'Wrist', degrees_per_s: 60 },
+            { action: 'step', input: 'button', label: 'Step', hint: '', along: 'y', step_mm: 5 },
+        ],
+        controls: { deadman: DEADMAN, stop: STOP, fine: FINE, side: { axis: 3, invert: false, deadzone: 0.15 }, step: 12, tilt: 1 },
+    });
+    const side = () => {
+        const [base, shoulder, elbow] = robot.page.joints.map((joint) => joint.actualValue!);
+        return 100 * Math.sin(base) * (Math.sin(shoulder) + 1.5 * Math.cos(shoulder + elbow));
+    };
+    await robot.send(joyOf(0, 12));
+    await robot.send(joyOf(0, DEADMAN, 12), 3);
+    assert.equal(robot.published.length, 0);
+    await robot.send(joyOf(0, DEADMAN));
+    await robot.send(joyOf(0, DEADMAN, 12), 5);
+    arrive();
+    assert.ok(Math.abs(side() - 5) < 0.3, `${side()}`);
+    await robot.send(joyOf(0, DEADMAN), 5);
+    assert.ok(Math.abs(side() - 5) < 0.3, `${side()}`);
+    await robot.send(joyOf(1, DEADMAN), 10);
+    assert.ok(side() > 45 && side() < 56, `${side()}`);
+    const sent = robot.published.length;
+    await robot.send(joyOf(1), 5);
+    assert.equal(robot.published.length, sent + 1);
     await robot.done();
 });

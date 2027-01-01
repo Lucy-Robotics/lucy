@@ -58,6 +58,7 @@ class GamepadSettings(Node):
             "controller": self._controller,
             "controls": self._controls,
             "speed_scale": self._speed_scale,
+            "lowest_mm": self._described.lowest_mm,
         }
 
     def _publish_status(self) -> None:
