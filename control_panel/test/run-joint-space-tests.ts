@@ -3,8 +3,11 @@
  */
 
 import assert from 'node:assert/strict';
+import { JSDOM } from 'jsdom';
 import { isMockHardware, isSimulated, toJointSpace } from '../src/Utils/jointSpace.ts';
 import { servoRadToJointRad } from '../src/Utils/actuatorJointMapping.ts';
+
+globalThis.DOMParser = new JSDOM().window.DOMParser;
 
 const DEG = Math.PI / 180;
 const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-4, `${a} != ${b}`);
@@ -66,6 +69,12 @@ assert.ok(!isMockHardware('<hardware><plugin>gz_ros2_control/GazeboSimSystem</pl
 assert.ok(isSimulated('<hardware><plugin>gz_ros2_control/GazeboSimSystem</plugin></hardware>'));
 assert.ok(isSimulated('<hardware><plugin>lucy_emulator_control/EmulatorSystem</plugin></hardware>'));
 assert.ok(!isSimulated('<hardware><plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin></hardware>'));
-assert.ok(isSimulated('<robot><mujoco /><ros2_control><hardware><plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin></hardware></ros2_control></robot>'));
+assert.ok(isSimulated('<robot><lucy_capabilities effort_feedback="true" simulated="true" /><ros2_control><hardware><plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin></hardware></ros2_control></robot>'));
+assert.ok(!isSimulated('<robot><lucy_capabilities effort_feedback="true" /><ros2_control><hardware><plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin></hardware></ros2_control></robot>'));
+assert.ok(isSimulated('<robot><lucy_capabilities simulated="1"/></robot>'));
+assert.ok(isSimulated("<robot><lucy_capabilities simulated=' True '/></robot>"));
+assert.ok(!isSimulated('<robot><lucy_capabilities simulated="false"/></robot>'));
+assert.ok(!isSimulated('<robot><!-- <lucy_capabilities simulated="true"/> --></robot>'));
+assert.ok(!isSimulated(''));
 
 console.log('joint space: all checks passed');
