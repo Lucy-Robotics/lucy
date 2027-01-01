@@ -12,7 +12,6 @@ import { callRosService } from '@panel/Services/ros/callRosService.ts';
 
 const ACTION = '/lucy/move_joints';
 const ACTION_TYPE = 'lucy_msgs/action/MoveJoints';
-const SUCCEEDED = 4;
 const PLAN_SERVICE = '/lucy/plan_move';
 const PLAN_TYPE = 'lucy_msgs/srv/PlanMove';
 const PLAN_TIMEOUT_MS = 2000;
@@ -49,7 +48,8 @@ export async function requestPlan(goal: MoveGoal): Promise<JointPositions | null
 
 function failureOf(msg: Record<string, unknown>): string | undefined {
     if (typeof msg.values === 'string') return msg.values;
-    return msg.status === SUCCEEDED ? undefined : (msg.values as { message: string }).message;
+    const { success, message } = msg.values as { success: boolean; message: string };
+    return success ? undefined : message;
 }
 
 /** Asks the planner to move one joint. Returns how to cancel the move. */

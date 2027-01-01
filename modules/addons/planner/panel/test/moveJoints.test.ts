@@ -37,6 +37,14 @@ test('a move asks the planner to hold the link, and tells its feedback until the
     assert.deepEqual(heard.heard, ['b', { a: 0.5 }, 'done']);
 });
 
+test('a move that ran but left a joint short of its target says so', () => {
+    const { sent, answer } = fakeBridge();
+    const heard = listener();
+    sendMoveGoal(GOAL, heard);
+    answer({ op: 'action_result', id: sent[0].id, status: 4, result: true, values: { success: false, message: 'a did not reach its target' } });
+    assert.deepEqual(heard.heard, ['a did not reach its target']);
+});
+
 test('a move the planner gives up says why, and can be cancelled', () => {
     const { sent, answer } = fakeBridge();
     const heard = listener();
