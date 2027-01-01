@@ -10,14 +10,16 @@ import { DRIVING_REASON, TICK_MS } from '../useJointDrive.ts';
 
 const DEADMAN = 9;
 const STOP = 0;
+const FINE = 10;
 const STATUS = {
     actions: [
         { action: 'deadman', input: 'button', label: 'Deadman', hint: '', required: true },
         { action: 'stop', input: 'button', label: 'Stop', hint: '' },
+        { action: 'fine', input: 'button', label: 'Fine', hint: '' },
         { action: 'elbow', input: 'axis', label: 'Elbow', hint: '', joint: 'Elbow', degrees_per_s: 30 },
     ],
     controller: 'xbox',
-    controls: { deadman: DEADMAN, stop: STOP, elbow: { axis: 3, invert: false, deadzone: 0.15 } },
+    controls: { deadman: DEADMAN, stop: STOP, fine: FINE, elbow: { axis: 3, invert: false, deadzone: 0.15 } },
 };
 const joyOf = (stick: number, ...pressed: number[]) =>
     ({ axes: [0, 0, 0, stick, 0, 0], buttons: Array.from({ length: 15 }, (_, i) => Number(pressed.includes(i))) });
@@ -172,5 +174,32 @@ test('the gamepad window rebinds without moving the arm', async (t) => {
     await robot.send(joyOf(0));
     await robot.send(joyOf(1, DEADMAN), 3);
     assert.deepEqual(robot.published, []);
+    await robot.done();
+});
+
+test('fine is a switch, shown in the window, and off again once the gamepad is lost', async (t) => {
+    const robot = await arm(t);
+    const fineShown = () => document.querySelector('[data-action="fine"] .ant-tag')?.textContent;
+    const step = async () => {
+        await robot.send(joyOf(1, DEADMAN), 2);
+        const [before, after] = robot.published.slice(-2);
+        return Math.round((after.Elbow - before.Elbow) / 0.05 * 180 / Math.PI);
+    };
+    await robot.send(joyOf(0));
+    assert.equal(await step(), 30);
+    await robot.send(joyOf(0, DEADMAN, FINE), 3);
+    assert.equal(await step(), 3);
+    await robot.send(joyOf(0, FINE));
+    await robot.send(joyOf(0));
+    assert.equal(await step(), 30);
+    await robot.send(joyOf(0, FINE));
+    await act(async () => robot.view.container.querySelector<HTMLButtonElement>('button[data-rail]')!.click());
+    await robot.send(joyOf(0));
+    assert.equal(fineShown(), 'RB (on)');
+    for (let lost = 0; lost < 2; lost += 1) {
+        await robot.ticks(5);
+        await robot.send(joyOf(0));
+        assert.equal(fineShown(), 'RB');
+    }
     await robot.done();
 });

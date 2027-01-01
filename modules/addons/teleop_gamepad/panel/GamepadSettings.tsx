@@ -32,7 +32,7 @@ interface Notice {
     text: string;
 }
 
-export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
+export function GamepadSettings({ status, fine }: { status: GamepadStatus | null; fine: boolean }) {
     const [carJoy, setCarJoy] = useState<JoyState | null>(null);
     const [source, setSource] = useState<Source>('car');
     const [draft, setDraft] = useState<Mapping | null>(null);
@@ -86,6 +86,7 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
     const row = (info: ActionInfo, binding: string | null) => ({
         info,
         binding,
+        isOn: fine && info.action === 'fine',
         capturing: capture.capturing?.action === info.action,
         onRebind: () => capture.start(info),
         onCancel: capture.cancel,

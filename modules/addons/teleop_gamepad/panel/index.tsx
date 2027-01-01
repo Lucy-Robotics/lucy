@@ -26,7 +26,7 @@ function useWindow(page: ControlPage) {
     const [open, setOpen] = useState(false);
 
     usePauseDrive(open);
-    const driving = useJointDrive(page, status, open);
+    const { driving, fine } = useJointDrive(page, status, open);
 
     return {
         drivingReason: driving ? DRIVING_REASON : undefined,
@@ -49,7 +49,7 @@ function useWindow(page: ControlPage) {
                 contentPadding={16}
                 centered
             >
-                {open && <GamepadSettings status={status} />}
+                {open && <GamepadSettings status={status} fine={fine} />}
             </MovableModal>
         ),
     };

@@ -35,6 +35,8 @@ def _checked_action(action: dict) -> dict:
     speed = action.get("degrees_per_s")
     if "joint" in action and not (isinstance(speed, (int, float)) and isfinite(speed)):
         raise ValueError(f"{action['action']} degrees_per_s must be a number")
+    if action.get("released_at", "min") not in ("min", "max"):
+        raise ValueError(f"{action['action']} released_at must be min or max")
     return action
 
 

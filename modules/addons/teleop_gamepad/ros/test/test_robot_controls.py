@@ -79,6 +79,10 @@ def test_a_robot_without_a_description_has_no_controls(tmp_path):
             "{action: up, input: axis, label: U, hint: U, joint: Elbow, degrees_per_s: .nan}",
             "must be a number",
         ),
+        (
+            "{action: up, input: axis, label: U, hint: U, released_at: open}",
+            "must be min or max",
+        ),
     ],
 )
 def test_a_malformed_action_is_refused(tmp_path, action, message):

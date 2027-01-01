@@ -20,6 +20,7 @@ export interface ActionInfo {
     required?: boolean;
     joint?: string;
     degrees_per_s?: number;
+    released_at?: 'min' | 'max';
 }
 
 export const axisOf = (controls: Controls, action: string) => controls[action] as AxisBinding | null;
