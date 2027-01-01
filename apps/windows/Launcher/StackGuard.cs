@@ -7,8 +7,6 @@ namespace Lucy.Launcher;
 /// </summary>
 public static class StackGuard
 {
-    private const int RosLogRetentionDays = 7;
-
     private static readonly string[] NodeMarkers =
     {
         "lucy-api", "lucy.launch.py", "rviz2", "robot_state_publisher", "ros2_control_node",
@@ -48,26 +46,5 @@ public static class StackGuard
         return ProcessInspector.SnapshotAll()
             .Where(p => IsLucyOrphan(p, ws.Root, self))
             .ToList();
-    }
-
-    /// <summary>process.py prune_ros_logs: drop ~/.ros/log entries older than 7 days.</summary>
-    public static void PruneRosLogs()
-    {
-        try
-        {
-            var dir = Path.Combine(ShellEnv.UserProfile, ".ros", "log");
-            if (!Directory.Exists(dir)) return;
-            var cutoff = DateTime.Now.AddDays(-RosLogRetentionDays);
-            foreach (var d in new DirectoryInfo(dir).EnumerateFileSystemInfos())
-            {
-                if (d.Name == "latest" || d.LastWriteTime >= cutoff) continue;
-                try
-                {
-                    if (d is DirectoryInfo di) di.Delete(true); else d.Delete();
-                }
-                catch { /* in use */ }
-            }
-        }
-        catch (Exception ex) { Log.Warn($"ros log prune: {ex.Message}"); }
     }
 }
