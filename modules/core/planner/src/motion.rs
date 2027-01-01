@@ -17,6 +17,7 @@ pub struct Goal {
 pub struct Path {
     pub poses: Vec<Pose>,
     pub stops_at: Option<String>,
+    pub curved: bool,
 }
 
 fn held_path(goal: &Goal, urdf: &str, limits: &Limits, from: &Pose) -> Result<Path, String> {
@@ -27,6 +28,9 @@ fn held_path(goal: &Goal, urdf: &str, limits: &Limits, from: &Pose) -> Result<Pa
         .ok_or_else(|| format!("no chain of joints leads to {}", goal.held_link))?;
     if !chain.moving().any(|joint| joint == name) {
         return Err(format!("{name} does not move {}", goal.held_link));
+    }
+    if let Some(joint) = chain.moving().find(|joint| !from.contains_key(*joint)) {
+        return Err(format!("no trajectory controller drives {joint}"));
     }
     let point = chain.end(from).point;
     let held = hold_point(&chain, point, limits, from, name, *value);
@@ -44,6 +48,7 @@ fn held_path(goal: &Goal, urdf: &str, limits: &Limits, from: &Pose) -> Result<Pa
     Ok(Path {
         poses,
         stops_at: (!held.reached).then(|| name.clone()),
+        curved: true,
     })
 }
 
@@ -68,6 +73,7 @@ fn waypoint_path(goal: &Goal, limits: &Limits, from: &Pose) -> Result<Path, Stri
     Ok(Path {
         poses,
         stops_at: None,
+        curved: false,
     })
 }
 

@@ -12,6 +12,24 @@ pub struct Limit {
 
 pub type Limits = BTreeMap<String, Limit>;
 
+pub type Speeds = BTreeMap<String, f64>;
+
+pub fn speeds_of(urdf: &str) -> Result<Speeds, roxmltree::Error> {
+    let document = roxmltree::Document::parse(urdf)?;
+    let joints = document
+        .root_element()
+        .children()
+        .filter(|n| n.has_tag_name("joint"));
+    Ok(joints
+        .filter_map(|joint| {
+            let limit = joint.children().find(|n| n.has_tag_name("limit"))?;
+            let speed: f64 = limit.attribute("velocity")?.parse().ok()?;
+            let name = joint.attribute("name")?.to_owned();
+            (speed > 0.0).then_some((name, speed))
+        })
+        .collect())
+}
+
 pub fn limits_of(urdf: &str) -> Result<Limits, roxmltree::Error> {
     let document = roxmltree::Document::parse(urdf)?;
     let joints = document
