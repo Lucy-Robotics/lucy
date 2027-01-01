@@ -11,6 +11,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "action/ConfigurePipeline.action"
   "action/MoveJoints.action"
   "srv/GetInt.srv"
+  "srv/PlanMove.srv"
   "srv/ClientControl.srv"
   "srv/ControlLock.srv"
   "srv/CalibrationCommand.srv"

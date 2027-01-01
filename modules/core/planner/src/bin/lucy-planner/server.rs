@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use futures_util::StreamExt;
 use futures_util::stream::{self, BoxStream};
 use r2r::lucy_msgs::action::MoveJoints;
+use r2r::lucy_msgs::srv::PlanMove;
 use r2r::uuid::Uuid;
 use r2r::{ActionServerGoalRequest, Node, QosProfile};
 use tokio::time::MissedTickBehavior;
@@ -28,6 +29,7 @@ enum Event {
     Reference(Box<r2r::control_msgs::msg::JointTrajectoryControllerState>),
     Client(String),
     Urdf(String),
+    Preview(Box<r2r::ServiceRequest<PlanMove::Service>>),
     Tick,
 }
 
@@ -41,6 +43,8 @@ pub async fn serve() -> r2r::Result<()> {
     let clients =
         node.subscribe::<r2r::std_msgs::msg::String>("/lucy/active_client", latched.clone())?;
     let urdfs = node.subscribe::<r2r::std_msgs::msg::String>("/robot_description", latched)?;
+    let previews = node
+        .create_service::<PlanMove::Service>("/lucy/plan_move", QosProfile::services_default())?;
     let list = node.create_client(
         "/controller_manager/list_controllers",
         QosProfile::services_default(),
@@ -62,6 +66,7 @@ pub async fn serve() -> r2r::Result<()> {
             node: node.clone(),
         },
         references: Default::default(),
+        routes: Vec::new(),
         urdf: String::new(),
         client: String::new(),
         motion: None,
@@ -77,6 +82,7 @@ pub async fn serve() -> r2r::Result<()> {
     events.push(goals.map(Event::Goal).boxed());
     events.push(clients.map(|m| Event::Client(m.data)).boxed());
     events.push(urdfs.map(|m| Event::Urdf(m.data)).boxed());
+    events.push(previews.map(|r| Event::Preview(Box::new(r))).boxed());
     events.push(ticks.boxed());
     let mut watched = std::collections::BTreeSet::new();
     let mut ticked = 0_u64;
@@ -111,10 +117,15 @@ pub async fn serve() -> r2r::Result<()> {
                 planner.abort("the robot changed");
                 planner.urdf = urdf;
             }
+            Event::Preview(request) => {
+                let response = planner.preview(&request.message);
+                let _ = request.respond(response);
+            }
             Event::Tick => {
                 ticked += 1;
                 if planner.motion.is_none() && ticked.is_multiple_of(DISCOVERY_TICKS) {
-                    for route in planner.controllers.routes().await.unwrap_or_default() {
+                    planner.routes = planner.controllers.routes().await.unwrap_or_default();
+                    for route in &planner.routes {
                         let topic = route
                             .topic
                             .replace("/joint_trajectory", "/controller_state");

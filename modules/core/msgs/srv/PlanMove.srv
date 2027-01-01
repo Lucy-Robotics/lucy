@@ -1,0 +1,9 @@
+string[] joint_names
+float64[] positions
+string held_link
+---
+bool success
+string message
+string[] joint_names
+float64[] positions
+string blocked_joint

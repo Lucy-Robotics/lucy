@@ -5,11 +5,13 @@
 use std::time::Instant;
 
 use lucy_api::controllers::ControllerRoute;
-use lucy_planner::limits::limits_of;
-use lucy_planner::motion::Goal;
+use lucy_planner::Pose;
+use lucy_planner::limits::{Limits, limits_of};
+use lucy_planner::motion::{Goal, path_of};
 use lucy_planner::run::Run;
 use r2r::ActionServerGoal;
 use r2r::lucy_msgs::action::MoveJoints;
+use r2r::lucy_msgs::srv::PlanMove;
 use r2r::uuid::Uuid;
 
 use crate::arm::{Controllers, References};
@@ -35,6 +37,7 @@ pub struct Planner {
     pub epoch: Instant,
     pub controllers: Controllers,
     pub references: References,
+    pub routes: Vec<ControllerRoute>,
     pub urdf: String,
     pub client: String,
     pub motion: Option<Motion>,
@@ -78,11 +81,7 @@ impl Planner {
             .routes()
             .await
             .ok_or("the controllers do not answer")?;
-        let from = self
-            .references
-            .pose(&routes)
-            .ok_or("the controllers do not say where the joints are")?;
-        let limits = limits_of(&self.urdf).map_err(|_| "there is no robot description yet")?;
+        let (from, limits) = self.inputs(&routes)?;
         let asked = Goal {
             joint_names: goal.joint_names.clone(),
             positions: goal.positions.clone(),
@@ -101,6 +100,44 @@ impl Planner {
             .filter(|route| route.joints.iter().any(|j| run.moved.contains(j)))
             .collect();
         Ok((run, routes))
+    }
+
+    fn inputs(&self, routes: &[ControllerRoute]) -> Result<(Pose, Limits), String> {
+        let from = self
+            .references
+            .pose(routes)
+            .ok_or("the controllers do not say where the joints are")?;
+        let limits = limits_of(&self.urdf).map_err(|_| "there is no robot description yet")?;
+        Ok((from, limits))
+    }
+
+    pub fn preview(&self, asked: &PlanMove::Request) -> PlanMove::Response {
+        let goal = Goal {
+            joint_names: asked.joint_names.clone(),
+            positions: asked.positions.clone(),
+            held_link: asked.held_link.clone(),
+        };
+        let planned = self.inputs(&self.routes).and_then(|(from, limits)| {
+            let path = path_of(&goal, &self.urdf, &limits, &from)?;
+            let end = path.poses.last().cloned().unwrap_or(from);
+            Ok((end, path.stops_at))
+        });
+        match planned {
+            Ok((end, stops_at)) => {
+                let (joint_names, positions) = end.into_iter().unzip();
+                PlanMove::Response {
+                    success: true,
+                    message: String::new(),
+                    joint_names,
+                    positions,
+                    blocked_joint: stops_at.unwrap_or_default(),
+                }
+            }
+            Err(message) => PlanMove::Response {
+                message,
+                ..Default::default()
+            },
+        }
     }
 
     pub fn abort(&mut self, message: &str) {

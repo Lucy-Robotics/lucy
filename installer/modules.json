@@ -37,6 +37,10 @@
         ],
         "service": [
           {
+            "name": "/lucy/plan_move",
+            "type": "lucy_msgs/srv/PlanMove"
+          },
+          {
             "name": "/lucy/get_client_count",
             "type": "lucy_msgs/srv/GetInt"
           },
