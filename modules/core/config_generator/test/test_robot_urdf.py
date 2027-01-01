@@ -28,6 +28,11 @@ def test_hardware_backend_leaves_mock_hardware_out(tmp_path):
     assert "use_mock_hardware:=false" in args
 
 
+def test_a_simulator_gets_the_meshes_it_can_read(tmp_path):
+    args = xacro_arguments(tmp_path, "hardware", _inputs(), Path("/cache/meshes"))
+    assert args[0] == "base_path:=/cache/meshes"
+
+
 def test_arguments_carry_the_generated_controller_and_xacro_inputs(tmp_path):
     args = xacro_arguments(tmp_path, "emulator", _inputs())
     assert "controller_config:=/gen/controllers.yaml" in args

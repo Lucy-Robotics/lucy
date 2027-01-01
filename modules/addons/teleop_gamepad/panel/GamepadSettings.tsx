@@ -6,16 +6,14 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Radio, Select, Space, Typography } from 'antd';
 import { useTopic } from '@panel/hooks/useTopic.ts';
-import {
-    AXIS_ACTIONS, BUTTON_ACTIONS, bindAxis, bindButton, isAxisAction, unbindButton,
-    type AxisAction, type ButtonAction, type Controls, type JoyState,
-} from './bindings.ts';
+import { ArmSpeed } from './ArmSpeed.tsx';
+import { axisOf, bindAxis, bindButton, type ActionInfo, type Controls, type JoyState } from './bindings.ts';
 import { BindingRow } from './BindingRow.tsx';
 import { ControllerDrawing } from './ControllerDrawing.tsx';
 import { axisName, buttonName, controllerProfile, CONTROLLERS } from './controllers.ts';
 import { DualSensePanel } from './DualSensePanel.tsx';
 import { isDualSenseId } from './dualsenseReport.ts';
-import { JOY_TOPIC, setControls, type GamepadStatus } from './gamepadNode.ts';
+import { isDriveStatus, JOY_TOPIC, setControls, type GamepadStatus } from './gamepadNode.ts';
 import { OnScreenGamepad } from './OnScreenGamepad.tsx';
 import { useBindingCapture } from './useBindingCapture.ts';
 import { useBrowserGamepad, vibrate } from './useBrowserGamepad.ts';
@@ -38,7 +36,7 @@ interface Notice {
     text: string;
 }
 
-export function GamepadSettings({ status, isSending }: { status: GamepadStatus | null; isSending: boolean }) {
+export function GamepadSettings({ status, fine, isSending }: { status: GamepadStatus | null; fine: boolean; isSending: boolean }) {
     const [carJoy, setCarJoy] = useState<JoyState | null>(null);
     const [source, setSource] = useState<Source>('car');
     const [draft, setDraft] = useState<Mapping | null>(null);
@@ -66,11 +64,10 @@ export function GamepadSettings({ status, isSending }: { status: GamepadStatus |
         setDraft({ controller: mapping.controller, controls });
         setNotice(message ? { type: 'info', text: message } : null);
     };
-    const capture = useBindingCapture(joy, (action, index) => {
+    const actions = status?.actions ?? [];
+    const capture = useBindingCapture(joy, ({ action, input }, index) => {
         if (!mapping) return;
-        const result = isAxisAction(action)
-            ? bindAxis(mapping.controls, action, index)
-            : bindButton(mapping.controls, action, index);
+        const result = (input === 'axis' ? bindAxis : bindButton)(mapping.controls, actions, action, index);
         edit(result.controls, result.message);
     });
 
@@ -90,10 +87,15 @@ export function GamepadSettings({ status, isSending }: { status: GamepadStatus |
         return <Alert type="info" showIcon message="Waiting for the teleop_gamepad node on the robot." />;
     }
 
-    const bindingName = (action: ButtonAction) => {
-        const index = mapping.controls[action];
-        return index === null ? null : buttonName(profile, index);
-    };
+    const row = (info: ActionInfo, binding: string | null) => ({
+        info,
+        binding,
+        isOn: fine && info.action === 'fine',
+        capturing: capture.capturing?.action === info.action,
+        onRebind: () => capture.start(info),
+        onCancel: capture.cancel,
+        onClear: info.required ? undefined : () => edit({ ...mapping.controls, [info.action]: null }),
+    });
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -102,7 +104,7 @@ export function GamepadSettings({ status, isSending }: { status: GamepadStatus |
                     aria-label="Show the gamepad"
                     value={source}
                     onChange={(event) => setSource(event.target.value as Source)}
-                    options={Object.entries(SOURCES).map(([value, label]) => ({ value, label }))}
+                    options={Object.entries(SOURCES).filter(([value]) => value !== 'screen' || isDriveStatus(status)).map(([value, label]) => ({ value, label }))}
                 />
                 {joy && (
                     <Select
@@ -116,7 +118,7 @@ export function GamepadSettings({ status, isSending }: { status: GamepadStatus |
                 {browser?.canVibrate && <Button onClick={vibrate}>Vibrate</Button>}
             </Space>
             {source === 'screen'
-                ? status?.controls && <OnScreenGamepad status={status} isSending={isSending} onClose={() => setSource('car')} />
+                ? isDriveStatus(status) && <OnScreenGamepad status={status} isSending={isSending} onClose={() => setSource('car')} />
                 : !joy && <Text type="secondary">{noInput}</Text>}
             {joy && (
                 <>
@@ -127,43 +129,30 @@ export function GamepadSettings({ status, isSending }: { status: GamepadStatus |
                     {/* Reversed, so that a narrow screen shows the gamepad above its bindings. */}
                     <div style={{ display: 'flex', flexWrap: 'wrap-reverse', alignItems: 'center', gap: '12px 24px' }}>
                         <div style={{ flex: '1 1 380px', minWidth: 0 }}>
-                            {BUTTON_ACTIONS.map((info) => {
-                                const action = info.action as ButtonAction;
-                                return (
-                                    <BindingRow
-                                        key={action}
-                                        info={info}
-                                        binding={bindingName(action)}
-                                        capturing={capture.capturing === action}
-                                        onRebind={() => capture.start(action)}
-                                        onCancel={capture.cancel}
-                                        onClear={action === 'deadman' ? undefined : () => edit(unbindButton(mapping.controls, action))}
-                                    />
-                                );
+                            {actions.filter(({ input }) => input === 'button').map((info) => {
+                                const button = mapping.controls[info.action] as number | null;
+                                return <BindingRow key={info.action} {...row(info, button === null ? null : buttonName(profile, button))} />;
                             })}
                         </div>
                         <div style={{ flex: '1 1 300px', maxWidth: 380, margin: '0 auto', textAlign: 'center' }}>
-                            <ControllerDrawing profile={profile} controls={mapping.controls} joy={joy} />
-                            <Text type="secondary">
-                                {status?.source ? `The robot follows ${FOLLOWED[status.source]}.` : 'No gamepad input reaches the robot.'}
-                            </Text>
+                            <ControllerDrawing profile={profile} actions={actions} controls={mapping.controls} joy={joy} />
+                            {status?.source !== undefined && (
+                                <Text type="secondary">
+                                    {status.source ? `The robot follows ${FOLLOWED[status.source]}.` : 'No gamepad input reaches the robot.'}
+                                </Text>
+                            )}
                         </div>
                     </div>
                     <div>
-                        {AXIS_ACTIONS.map((info) => {
-                            const action = info.action as AxisAction;
-                            const axis = mapping.controls[action];
+                        {status && actions.some(({ joint, along }) => joint || along) && <ArmSpeed status={status} />}
+                        {actions.filter(({ input }) => input === 'axis').map((info) => {
+                            const axis = axisOf(mapping.controls, info.action);
                             return (
                                 <BindingRow
-                                    key={action}
-                                    info={info}
-                                    binding={axis && axisName(profile, axis.axis)}
-                                    capturing={capture.capturing === action}
-                                    onRebind={() => capture.start(action)}
-                                    onCancel={capture.cancel}
-                                    onClear={action === 'reverse' ? () => edit({ ...mapping.controls, reverse: null }) : undefined}
+                                    key={info.action}
+                                    {...row(info, axis && axisName(profile, axis.axis))}
                                     axis={axis}
-                                    onAxisChange={(next) => edit({ ...mapping.controls, [action]: next })}
+                                    onAxisChange={(next) => edit({ ...mapping.controls, [info.action]: next })}
                                 />
                             );
                         })}

@@ -8,12 +8,12 @@ from dataclasses import dataclass
 from dataclasses import replace
 from typing import Sequence
 
-from lucy_teleop_gamepad.controls import Controls
 from lucy_teleop_gamepad.controls import held
 from lucy_teleop_gamepad.controls import pressed
 from lucy_teleop_gamepad.controls import step_speed_scale
 from lucy_teleop_gamepad.gamepad_mapping import boost_from_axes
 from lucy_teleop_gamepad.gamepad_mapping import command_from_axes
+from lucy_teleop_gamepad.gamepad_mapping import Controls
 from lucy_teleop_gamepad.gamepad_mapping import DriveCommand
 from lucy_teleop_gamepad.gamepad_mapping import DriveLimits
 from lucy_teleop_gamepad.gamepad_mapping import STOP

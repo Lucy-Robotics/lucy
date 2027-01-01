@@ -102,42 +102,51 @@ class PipelineActionServer(Node):
     def _cancel_callback(self, _goal_handle) -> CancelResponse:
         return CancelResponse.ACCEPT
 
+    def _make_reload(self, progress, cancelled):
+        lucyd = self._lucyd_client()
+        if lucyd is not None:
+            return make_lucyd_reload(
+                lucyd, unit=self._lucyd_unit, progress=progress, cancelled=cancelled
+            )
+        return make_reload(
+            self._reload_client,
+            service=self._RELOAD_SERVICE,
+            timeout_seconds=self._RELOAD_TIMEOUT_SECONDS,
+            restart_timeout_seconds=self._RELOAD_RESTART_TIMEOUT_SECONDS,
+            progress=progress,
+            cancelled=cancelled,
+        )
+
     def _execute(self, goal_handle):
         try:
             progress = feedback_publisher(goal_handle)
+            request = request_from_goal(goal_handle.request)
+
+            def cancelled() -> bool:
+                return goal_handle.is_cancel_requested
+
             try:
-                lucyd = self._lucyd_client()
+                reload = (
+                    self._make_reload(progress, cancelled) if request.reloads else None
+                )
             except LucydError as error:
                 goal_handle.abort()
                 return ConfigurePipeline.Result(success=False, message=str(error))
             result = run_pipeline(
-                request_from_goal(goal_handle.request),
+                request,
                 paths=self._paths,
                 config_store=self._store,
                 progress=progress,
-                reload=(
-                    make_lucyd_reload(
-                        lucyd,
-                        unit=self._lucyd_unit,
-                        progress=progress,
-                        cancelled=lambda: goal_handle.is_cancel_requested,
-                    )
-                    if lucyd is not None
-                    else make_reload(
-                        self._reload_client,
-                        service=self._RELOAD_SERVICE,
-                        timeout_seconds=self._RELOAD_TIMEOUT_SECONDS,
-                        restart_timeout_seconds=self._RELOAD_RESTART_TIMEOUT_SECONDS,
-                        progress=progress,
-                        cancelled=lambda: goal_handle.is_cancel_requested,
-                    )
-                ),
+                reload=reload,
                 wait_uptime=make_wait_uptime(self),
                 build_timeout_seconds=self._BUILD_TIMEOUT_SECONDS,
                 log_error=self.get_logger().error,
+                cancelled=cancelled,
             )
             if result.success:
                 goal_handle.succeed()
+            elif result.cancelled:
+                goal_handle.canceled()
             else:
                 goal_handle.abort()
             return result_to_msg(result)

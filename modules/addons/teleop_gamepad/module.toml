@@ -1,4 +1,4 @@
-summary = "Drive a car-like robot with a gamepad."
+summary = "Control the robot with a gamepad."
 
 [pixi.dependencies]
 ros-jazzy-ackermann-msgs = "*"
@@ -32,6 +32,7 @@ type = "rcl_interfaces/srv/SetParametersAtomically"
 type = "service"
 description = "Gamepad teleoperation node of one robot instance"
 exec = ["ros2", "run", "lucy_teleop_gamepad", "gamepad"]
+env = { LUCY_ROBOT_PACKAGE = "%1" }
 requires = ["core.zenohd@%i"]
 after = ["core.zenohd@%i", "core.rsp@%i"]
 restart = "on-failure"

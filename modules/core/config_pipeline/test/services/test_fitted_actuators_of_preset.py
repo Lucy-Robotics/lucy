@@ -8,7 +8,8 @@ from lucy_config_generator import actuators
 from lucy_config_generator.data_dir import definition_file
 from lucy_config_generator.definition import generation_source
 from lucy_config_generator.fitted_actuators import models_by_id
-from lucy_config_pipeline.core.pipeline.selection import resolve_mapping_input
+from lucy_config_pipeline.core.pipeline.config_resolution import resolve_config
+from lucy_config_pipeline.core.pipeline.request import PipelineRequest
 from lucy_config_pipeline.ros.config_services_node import ConfigServicesNode
 from lucy_config_pipeline.ros.power_monitor import load_min_volts
 from lucy_config_pipeline.ros.power_monitor import supply_present
@@ -76,13 +77,17 @@ def test_the_panel_the_pipeline_and_the_launch_use_the_models_of_the_preset(
     activate(services, name)
     store = services._store
     served = services._on_get_config(GetConfig.Request(), GetConfig.Response())
+    requests = [
+        PipelineRequest(mapping_file=mapping_file, dry_run=dry_run)
+        for mapping_file in ("", name)
+        for dry_run in (False, True)
+    ]
     texts = [
         served.config_yaml,
-        resolve_mapping_input(store, "")[1],
-        resolve_mapping_input(store, name)[1],
+        *(resolve_config(request, store, robot_root).text for request in requests),
         generation_source(store.config_dir, robot_root, "arm_urdf"),
     ]
-    assert [models_by_id(text) for text in texts] == [{"jaw": model}] * 4
+    assert [models_by_id(text) for text in texts] == [{"jaw": model}] * 6
     assert yaml.safe_load(served.actuator_model_choices_yaml) == {
         "jaw": {"default": AT_12V, "options": [AT_12V, AT_7V4]}
     }

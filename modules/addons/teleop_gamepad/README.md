@@ -1,6 +1,8 @@
 # teleop_gamepad
 
-Drives a car-like robot on `/drive` from a gamepad on `/joy` or from the control panel, while a control panel holds Control Robot: taking control arms the drive, releasing it disarms it. A gamepad on the robot drives only then too.
+Controls the robot with the gamepad actions its module describes in [`config/gamepad.yaml`](../../../docs/adding_robot_packages.md#35-gamepad). A robot without that file has no gamepad controls, and GAMEPAD says so.
+
+A robot with a `drive` block drives on `/drive` from a gamepad on `/joy` or from the control panel, while a control panel holds Control Robot: taking control arms the drive, releasing it disarms it. A gamepad on the robot drives only then too.
 
 The addon starts `game_controller_node` with Lucy, so a gamepad plugged into the machine running Lucy publishes `/joy` on any robot that takes the addon.
 It reads every known gamepad in the same button order on Linux, macOS and Windows, and skips a gamepad SDL does not know with a warning.
@@ -14,7 +16,7 @@ While it is open, the control panel does not drive the car, except with the on-s
 To rebind an action, click Rebind and press the button, or move the axis, within 5 s: Esc or Cancel keeps the old binding.
 A button already used by another action is swapped with it, like in games, and the deadman can never be left unbound.
 Throttle, reverse and steering each have an invert switch and a deadzone.
-Save applies the mapping on the robot and keeps it in `~/.local/state/lucy/gamepad.json` across restarts, and Reset to defaults restores the controller's defaults.
+Save applies the mapping on the robot and keeps it in `~/.local/state/lucy/gamepad/<robot>.json` across restarts, and Reset to defaults restores the controller's defaults.
 Saving stops the car: release the deadman before driving again.
 
 ## DualSense
@@ -33,7 +35,7 @@ A gamepad on the robot gives only its buttons and axes: `game_controller_node` p
 
 ## On-screen gamepad
 
-GAMEPAD, "On-screen gamepad" draws a gamepad to move with the fingers, best on a phone, where it fills the screen.
+On a robot that drives, GAMEPAD, "On-screen gamepad" draws a gamepad to move with the fingers, best on a phone, where it fills the screen.
 Open the panel on the phone at the address of the robot's computer, `http://<ip>:4004`, and take control first: without it, nothing is sent.
 A finger on a stick or a trigger holds the deadman; lifting the last one releases it, as does a rotation, a hidden page or a lost focus.
 A trigger starts at zero where the finger lands and is pulled by sliding up: half its height is a full pull.
@@ -51,7 +53,7 @@ A source silent for 0.2 s is ignored and stops the car, so a frozen tab or a dro
 When the link comes back, the inputs it held back for over 0.2 s count as the deadman released: the car never replays them.
 The panel sends one released message when the tab is hidden, the window loses focus or its gamepad disconnects.
 
-## Actions
+## Actions of a robot that drives
 
 - Deadman (LB or L1 by default): hold it to drive. It also publishes the mux lock `drive_enable`, so nothing else on `/drive` or `/nav_drive` moves the robot while it is released.
 - Throttle and reverse (right and left triggers by default) and steering (left stick), as in Rocket League. With Reverse cleared, the throttle is a stick: up is forward, down is backward. The defaults of "Any gamepad" start that way.
@@ -61,3 +63,15 @@ The panel sends one released message when the tab is hidden, the window loses fo
 - Navigation on/off (unbound by default): switches the `navigation` addon's bridge on or off.
 
 Every action but the deadman and stop works only while Drive is on.
+
+## Moving an arm
+
+The control panel moves the joints, as its sliders do, from a gamepad plugged into the device showing it or into the robot.
+
+- Hold the deadman and push a stick: the gripper of the SO-ARM101 moves in a straight line, or the joint turns, at the speed set in GAMEPAD (150 mm per second on the SO-ARM101, 225 at most, until Lucy restarts), slower near the center of the stick. The D-pad moves the gripper by 5 mm per press. The trigger of Slow divides it by up to five. Fine is a switch: a tenth of the speed until it is pressed again, or until control or the gamepad is lost.
+- The jaw goes where its trigger is: released is open, fully pressed is closed. Releasing the deadman keeps its grip. When the deadman is pressed again with the trigger released, it opens at a quarter of its speed.
+- No joint goes faster than 90 degrees per second to move the gripper. Near full reach and at a joint limit the gripper slows to a stop, up to 4 cm off its straight line.
+- The tool point of the SO-ARM101 stays 15 mm above the base of the arm: its fingertip goes down to 9 mm when it points straight down. With every stick pushed at once, it went down to 11 mm in simulation. The moving jaw and a table higher than the base are not taken into account.
+- The target stays within 10 degrees of the measured joint and within its limits, so an arm against an obstacle does not build up a jump.
+- Releasing the deadman, Stop, a hidden tab and a gamepad that is unplugged or silent for 0.2 s stop the arm where it is. After the last four, and after taking control, release the deadman before moving again.
+- The sliders are locked meanwhile, and the gamepad waits while the leader arm moves the robot.

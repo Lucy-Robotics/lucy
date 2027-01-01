@@ -9,6 +9,7 @@ import type { ControlPage, PanelModule } from '@panel/features/panelModules.ts';
 import { MovableModal } from '@panel/Components/MovableModal.tsx';
 import { GamepadSettings } from './GamepadSettings.tsx';
 import { usePauseDrive } from './settingsOpen.ts';
+import { DRIVING_REASON, useJointDrive } from './useJointDrive.ts';
 import { useGamepadStatus } from './useGamepadStatus.ts';
 import { WheelDrive } from './WheelDrive.tsx';
 
@@ -20,13 +21,15 @@ const GamepadSvg = () => (
     </svg>
 );
 
-function useWindow({ isSending }: ControlPage) {
+function useWindow(page: ControlPage) {
     const status = useGamepadStatus();
     const [open, setOpen] = useState(false);
 
     usePauseDrive(open);
+    const { driving, fine } = useJointDrive(page, status, open);
 
     return {
+        drivingReason: driving ? DRIVING_REASON : undefined,
         railItem: {
             key: 'gamepad',
             icon: <Icon component={GamepadSvg} />,
@@ -34,8 +37,8 @@ function useWindow({ isSending }: ControlPage) {
             caption: 'GAMEPAD',
             onClick: () => setOpen((shown) => !shown),
             active: open,
-            disabled: status === null && !open,
-            disabledReason: 'The gamepad node is not running: start Core',
+            disabled: !status?.actions.length && !open,
+            disabledReason: status ? 'This robot has no gamepad controls' : 'The gamepad node is not running: start Core',
         },
         window: (
             <MovableModal
@@ -46,7 +49,7 @@ function useWindow({ isSending }: ControlPage) {
                 contentPadding={16}
                 centered
             >
-                {open && <GamepadSettings status={status} isSending={isSending} />}
+                {open && <GamepadSettings status={status} fine={fine} isSending={page.isSending} />}
             </MovableModal>
         ),
     };

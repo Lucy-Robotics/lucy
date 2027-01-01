@@ -12,10 +12,15 @@ class PipelineRequest:
     build_only: bool = False
     simulation_only: bool = False
 
+    @property
+    def reloads(self) -> bool:
+        return not self.dry_run and not self.build_only
+
 
 @dataclass
 class PipelineResult:
     success: bool = False
+    cancelled: bool = False
     message: str = ""
     config_name: str = ""
     boards_flashed: list[str] = field(default_factory=list)
@@ -27,3 +32,8 @@ class PipelineAbort(Exception):
         super().__init__(message)
         self.message = message
         self.errors = errors
+
+
+class PipelineCancelled(PipelineAbort):
+    def __init__(self, step: str, errors: list[str]):
+        super().__init__(f"pipeline cancelled {step}", errors)

@@ -22,7 +22,13 @@ const CONTROLS = {
     deadman: LB, throttle: axis(5), reverse: axis(4), steering: axis(0),
     boost: 1, speed_up: 3, speed_down: 2, stop: 0, navigation_toggle: null,
 };
+const ACTIONS = [
+    { action: 'deadman', input: 'button', label: 'Deadman', hint: '', required: true },
+    { action: 'boost', input: 'button', label: 'Boost', hint: '' },
+    { action: 'throttle', input: 'axis', label: 'Throttle', hint: '' },
+];
 const STATUS = {
+    actions: ACTIONS,
     enabled: true, max_speed: 4, max_reverse: 0.8, boost_speed: 4, max_steering: 0.34, speed_scale: 0.5,
     deadman: false, boosting: false, source: 'panel', controller: 'xbox', controls: CONTROLS,
 };
@@ -84,7 +90,7 @@ function Page({ sending }: { sending: boolean }) {
     return React.createElement(React.Fragment, null, React.createElement('button', { 'data-rail': true, onClick: railItem.onClick }), settings);
 }
 
-async function openGamepad(t: TestContext, sending: boolean, phone = false) {
+async function openWindow(t: TestContext, sending: boolean, phone = false, status: object = STATUS) {
     const matchMedia = window.matchMedia;
     const list = { addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} };
     window.matchMedia = ((query: string) => ({ ...list, matches: phone && query === '(pointer: coarse)' })) as unknown as typeof matchMedia;
@@ -96,9 +102,14 @@ async function openGamepad(t: TestContext, sending: boolean, phone = false) {
         await ros.setConnection('disconnected');
         window.matchMedia = matchMedia;
     });
-    await ros.receive(STATUS_TOPIC, STATUS);
+    await ros.receive(STATUS_TOPIC, status);
     const rail = () => act(async () => page.container.querySelector<HTMLButtonElement>('[data-rail]')!.click());
     await rail();
+    return { ros, rail };
+}
+
+async function openGamepad(t: TestContext, sending: boolean, phone = false) {
+    const { ros, rail } = await openWindow(t, sending, phone);
     const choose = (name: string) => act(async () => {
         [...document.querySelectorAll('label')].find((label) => label.textContent === name)!.querySelector('input')!.click();
     });
@@ -210,4 +221,17 @@ test('on a phone the gamepad covers the page, and its cross goes back to the win
     assert.equal(document.querySelector('[aria-label="On-screen gamepad"]'), null);
     assert.ok(document.querySelector('.lucy-movable-modal'));
     atRest(joys().at(-1)!);
+});
+
+test('each drawn control names the actions of the robot', async (t) => {
+    await openGamepad(t, true);
+    assert.match(document.querySelector('[aria-label^="RT"]')!.textContent!, /Throttle/);
+    assert.match(document.querySelector('[aria-label^="B:"]')!.textContent!, /Boost/);
+});
+
+test('an arm, which does not read the panel gamepad, does not offer the on-screen one', async (t) => {
+    const { actions, controller, controls, speed_scale } = STATUS;
+    await openWindow(t, true, false, { actions, controller, controls, speed_scale });
+    const sources = [...document.querySelectorAll('.lucy-movable-modal label')].map((label) => label.textContent);
+    assert.deepEqual(sources, ['Plugged into the robot', 'Plugged into this device']);
 });

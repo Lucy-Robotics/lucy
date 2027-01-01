@@ -1,0 +1,132 @@
+/*
+ * Copyright 2026 Lucy Robotics Team
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+import { useEffect, useRef, useState } from 'react';
+import type { ControlPage } from '@panel/features/panelModules.ts';
+import { useTopic } from '@panel/hooks/useTopic.ts';
+import { RobotDescriptionHandler } from '@panel/Services/ros/handlers/RobotDescription.handler.ts';
+import type { JoyState } from './bindings.ts';
+import { JOY_TOPIC, type GamepadStatus } from './gamepadNode.ts';
+import { gripperArm } from './gripperSpeeds.ts';
+import { gripperVelocity, isHeld, jointSpeeds, triggerSpeeds } from './jointSpeeds.ts';
+import { jointTarget, type Angles } from './jointTarget.ts';
+import { readBrowserGamepad } from './useBrowserGamepad.ts';
+import { usePageVisible } from './usePageVisible.ts';
+
+export const TICK_MS = 50;
+const REACH_MS = 2 * TICK_MS;
+const JOY_LOST_MS = 200;
+const JOINT_STATES_MS = 33;
+
+interface JointState {
+    name: string[];
+    position: number[];
+}
+
+export const DRIVING_REASON = 'The gamepad moves the arm: release the deadman to use the sliders';
+
+export function useJointDrive(page: ControlPage, status: GamepadStatus | null, paused: boolean): { driving: boolean; fine: boolean } {
+    const [driving, setDriving] = useState(false);
+    const [fine, setFine] = useState(false);
+    const latest = useRef({ page, status, paused });
+    latest.current = { page, status, paused };
+    const robotJoy = useRef<{ joy: JoyState; at: number } | null>(null);
+    const live = usePageVisible() && page.isSending && !!status?.actions.some(({ joint, along }) => joint || along);
+    const lowest = status?.lowest_mm;
+    const arm = useRef<ReturnType<typeof gripperArm>>(null);
+
+    useTopic<JoyState>(JOY_TOPIC, 'sensor_msgs/msg/Joy', live, (joy) => {
+        robotJoy.current = { joy, at: performance.now() };
+    });
+
+    const measured = useRef(new Map<string, number>());
+    useTopic<JointState>('/joint_states', 'sensor_msgs/msg/JointState', live, ({ name, position }) => {
+        name.forEach((joint, i) => measured.current.set(joint, position[i]));
+    }, { throttleMs: JOINT_STATES_MS });
+
+    useEffect(() => {
+        if (!live || typeof lowest !== 'number') return;
+        const unsubscribe = RobotDescriptionHandler.getInstance().subscribe((urdf) => {
+            arm.current = urdf ? gripperArm(urdf, lowest / 1000) : null;
+        });
+        return () => {
+            unsubscribe();
+            arm.current = null;
+        };
+    }, [live, lowest]);
+
+    useEffect(() => {
+        if (!live) return;
+        measured.current.clear();
+        const target = jointTarget();
+        const gripping = () => new Set(latest.current.status?.actions.flatMap(({ joint, released_at }) => (joint && released_at ? [joint] : [])));
+        let met = new Set<string>();
+        let armed = { robot: false, browser: false };
+        let stepped: string[] = [];
+        let previous: JoyState | null = null;
+        let isFine = false;
+        let wasFineHeld = true;
+        let last = performance.now();
+
+        const jointsNow = () => latest.current.page.joints
+            .map((joint) => ({ ...joint, actualValue: measured.current.get(joint.name) ?? joint.actualValue }));
+        const settle = (pose: Angles | null) => {
+            const { page } = latest.current;
+            if (!pose || !page.isSending) return;
+            page.publishPose(pose, REACH_MS);
+            page.loadPose(pose);
+        };
+        const tick = () => {
+            const { page, status, paused } = latest.current;
+            const { controls, actions, speed_scale } = status!;
+            const joints = jointsNow();
+            const now = performance.now();
+            const seconds = Math.min(now - last, REACH_MS) / 1000;
+            last = now;
+            const onRobot = robotJoy.current && now - robotJoy.current.at < JOY_LOST_MS ? robotJoy.current.joy : null;
+            const joys = { robot: onRobot, browser: readBrowserGamepad()?.joy ?? null };
+            const source = isHeld(joys.robot, controls, 'deadman') || !joys.browser ? 'robot' : 'browser';
+            const joy = joys[source];
+            const isFineHeld = !joy || !!isHeld(joy, controls, 'fine');
+            isFine = !!joy && (isFineHeld && !wasFineHeld ? !isFine : isFine);
+            wasFineHeld = isFineHeld;
+            setFine(isFine);
+            const isStopped = paused || Object.values(joys).some((each) => isHeld(each, controls, 'stop'));
+            const armedNow = (each: keyof typeof joys) =>
+                !!joys[each] && !isStopped && (armed[each] || !isHeld(joys[each], controls, 'deadman'));
+            armed = { robot: armedNow('robot'), browser: armedNow('browser') };
+            const drives = armed[source] && isHeld(joy, controls, 'deadman') && page.drivingReasons.every((reason) => reason === DRIVING_REASON);
+            setDriving(drives);
+            const before = previous;
+            previous = joy;
+            if (!joy || !drives) {
+                met = new Set();
+                settle(target.stop(joints, gripping()));
+                return;
+            }
+            const { velocity, isStep } = gripperVelocity(joy, before, controls, actions, seconds, isFine, speed_scale);
+            const own = {
+                ...jointSpeeds(joy, controls, actions, isFine, speed_scale),
+                ...triggerSpeeds(joy, controls, actions, joints, target.of, met, seconds),
+            };
+            const ownJoints = new Set(actions.flatMap(({ joint }) => joint ?? []));
+            const reach = arm.current?.speeds(velocity, own, ownJoints, joints, target.of, seconds) ?? {};
+            const speeds = { ...own, ...reach };
+            const pose = target.advance(speeds, joints, seconds, new Set([...gripping(), ...stepped]));
+            stepped = isStep ? Object.keys(reach) : [];
+            if (Object.keys(speeds).length === 0) settle(pose);
+            else if (pose) page.publishPose(pose, REACH_MS);
+        };
+        const timer = setInterval(tick, TICK_MS);
+        return () => {
+            clearInterval(timer);
+            settle(target.stop(jointsNow(), gripping()));
+            setDriving(false);
+            setFine(false);
+        };
+    }, [live]);
+
+    return { driving, fine };
+}

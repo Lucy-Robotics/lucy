@@ -107,7 +107,7 @@ const OffsetTrimFooter: React.FC<{ trims: ReturnType<typeof useOffsetTrims> }> =
                 showIcon
                 message={`${trims.applied.configName}: ${trims.applied.trimmed
                     .map((t) => `${t.id} ${deg(t.offsetBefore)} → ${deg(t.offsetAfter)}`)
-                    .join(', ')}`}
+                    .join(', ') || 'controllers reloaded'}`}
             />
         )}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>

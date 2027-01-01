@@ -20,6 +20,7 @@ export interface ControlPage {
     publishPose: (joints: Record<string, number>, durationMs?: number) => void;
     /** Sets a joint to a fraction (0 to 1) of its range; does nothing while Control Robot is OFF. */
     moveJointFraction: (fraction: number, jointName: string) => void;
+    drivingReasons: string[];
 }
 
 export interface ModuleWindow {

@@ -90,12 +90,24 @@ modules/robots/my_robot_urdf/
    ```
    With `effort_feedback="false"` the control panel hides the effort HEATMAP and ARROWS views. It defaults to `true`.
    A robot that drives around adds `mobile="true"`: the 3D view then shows a floor grid without edges and a FOLLOW camera button, on by default, that keeps the robot in view as it drives.
+   A backend that runs the ros2_control plugin of the real robot adds `simulated="true"` to the URDF it writes: never declare it in the robot.
+7. An arm names its tool center point (TCP), the point of its tool that works, with an empty link on a fixed joint and a `<lucy_tcp>` child of `<robot>` in the entry xacro. A robot with several tools adds one per tool:
+   ```xml
+   <link name="tcp"/>
+   <joint name="gripper_to_tcp" type="fixed">
+     <parent link="gripper"/>
+     <child link="tcp"/>
+     <origin xyz="0 0 -0.098" rpy="0 3.14159 0"/>
+   </joint>
+   <lucy_tcp name="gripper" link="tcp"/>
+   ```
+   Attach it to the part that stays still when the gripper opens.
 
 ### 3.2 Meshes
 
 The repo holds compressed GLBs only: `full/` and `light/` variants per mesh, served to the control panel. Convert your originals with [tools/mesh_tools](../tools/mesh_tools/README.md) where they live, and commit only the GLBs. Put the mesh license in `description/robot_description/LICENSE-ASSETS.md`.
 
-RViz and the Gazebo backend need the original files, which are not in the repo: publish them as an archive and list it in `config/sim_meshes.yaml` (url, sha256, size), they are downloaded on first use.
+RViz and the Gazebo and MuJoCo backends need the original files, which are not in the repo: publish them as an archive and list it in `config/sim_meshes.yaml` (url, sha256, size), they are downloaded on first use.
 
 ### 3.3 Robot definition
 
@@ -122,11 +134,41 @@ or use Control Panel **VALIDATE → ACTIVATE → RELOAD** with the new robot sel
 
 Copy them from `so_arm101_urdf` and replace the package name, the entry xacro and the RViz config. `control.launch.py` forwards `urdf_path`, `base_path`, `controllers_yaml`, `use_mock_hardware` and `ros2_control_file` to `lucy_control_supervisor`.
 
-### 3.5 Gazebo
+### 3.5 Gamepad
+
+`config/gamepad.yaml` lists what a gamepad does on this robot, for the [teleop_gamepad](../modules/addons/teleop_gamepad/README.md) addon. Without it, GAMEPAD says the robot has no gamepad controls. For a robot on wheels, with the values of [robocar_urdf](../modules/robots/robocar_urdf/config/gamepad.yaml):
+
+```yaml
+drive: {max_speed: 4.0, max_reverse: 0.8, boost_speed: 4.0, max_steering: 0.34}
+actions:
+  - {action: deadman, input: button, label: Deadman, hint: Hold to drive., required: true}
+  - {action: throttle, input: axis, label: Throttle, hint: Forward and backward., required: true}
+  - {action: steering, input: axis, label: Steering, hint: Left and right., required: true}
+defaults: {deadman: 9, throttle: {axis: 1}, steering: {axis: 0}}
+```
+
+An arm has no `drive`: an action names the joint it moves and its speed with the stick full up or left, times `speed_scale` (0 to 1, which the user changes in GAMEPAD). A trigger counts as down, and a button as full up. With `released_at: max`, the joint goes where the trigger is instead: its upper limit once released, its lower one fully pressed, `degrees_per_s` at most (`min` is the other way round). `stop`, `slow` (an axis) and `fine` (a button) work on any arm.
+
+To move the tool center point in a straight line instead, an action goes `along` an axis of the robot base: `mm_per_s` for a stick, `step_mm` for a button that moves it once per press. The panel then turns the joints of the arm that no other action names. `lowest_mm` is the height, in the frame of the root link, under which these actions never take the point. As in [so_arm101_urdf](../modules/robots/so_arm101_urdf/config/gamepad.yaml):
+
+```yaml
+speed_scale: 0.667
+lowest_mm: 15
+actions:
+  - {action: deadman, input: button, label: Deadman, hint: Hold to move the arm., required: true}
+  - {action: height, input: axis, label: Up and down, hint: Moves the gripper in a straight line., along: z, mm_per_s: 225}
+  - {action: wrist_pitch, input: axis, label: Wrist pitch, hint: "Left: down, right: up.", joint: Wrist_Pitch, degrees_per_s: 90}
+  - {action: jaw, input: axis, label: Jaw, hint: "A trigger: released, the jaw opens.", joint: Jaw, degrees_per_s: 120, released_at: max}
+defaults: {deadman: 9, height: {axis: 3, deadzone: 0.15}, wrist_pitch: {axis: 2, deadzone: 0.15}, jaw: {axis: 5}}
+```
+
+`label` and `hint` are shown in GAMEPAD, where the user rebinds each action. Buttons and axes are numbered as `game_controller_node` does, on every gamepad; `generic_defaults` may give other ones for a gamepad with an unknown layout.
+
+### 3.6 Gazebo
 
 The robot package has no launch file, world or plugin for Gazebo: `modules/backends/gazebo` owns them. The robot only provides two files, and without them lucyd refuses to simulate it:
 
-- `gazebo/physics.xacro`: the links, joints and `<gazebo reference="…">` tags added to the description in the simulation only: friction, contact stiffness, `self_collide`, a base fixed to the world.
+- `gazebo/physics.xacro`: the links, joints and `<gazebo reference="…">` tags added to the description in the simulation only: friction, contact stiffness, `self_collide`, a base fixed to the world. MuJoCo reads only `self_collide` from it.
 - `gazebo/gazebo.yaml`: `camera_pose: [x, y, z, roll, pitch, yaw]` of the external camera, and optionally `physics_engine`, a gz-physics plugin other than the default.
 
 ```bash
@@ -136,7 +178,7 @@ pixi run lucyctl -- start lucy.simulation@my_robot_urdf:cube    # another world 
 
 A world is an SDF file of `modules/backends/gazebo/worlds`, available to every robot. Copy `default.sdf` to keep the world name `default`, the `camera` model and the physics plugin the backend relies on.
 
-### 3.6 Control Center entry
+### 3.7 Control Center entry
 
 Add a modifier to [launcher/config/launcher_config.json](../launcher/config/launcher_config.json) (or to `launcher_config.json.local` while you iterate):
 
@@ -155,7 +197,7 @@ Add a modifier to [launcher/config/launcher_config.json](../launcher/config/laun
 
 The entry has no `name`: the launcher takes it from the robot's `module.toml`. Add `robot_my_robot` to the `conflicts` of the other robot entries so only one robot is selected.
 
-### 3.7 Build and check
+### 3.8 Build and check
 
 ```bash
 pixi run build

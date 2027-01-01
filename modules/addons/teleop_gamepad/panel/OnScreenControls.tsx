@@ -6,12 +6,11 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Button, Typography } from 'antd';
 import { CloseOutlined } from '@ant-design/icons';
-import type { Controls } from './bindings.ts';
 import { axisName, buttonName, controllerProfile } from './controllers.ts';
-import type { GamepadStatus } from './gamepadNode.ts';
+import type { DriveStatus } from './gamepadNode.ts';
 import { actionsOf, inputHint } from './inputHint.ts';
 import { PadButton, PadStick, PadTrigger } from './PadControls.tsx';
-import { commandFromJoy } from './panelJoy.ts';
+import { commandFromJoy, type DriveControls } from './panelJoy.ts';
 import { joyFromTouches, NO_TOUCH } from './touchJoy.ts';
 import { useMedia } from './useMedia.ts';
 import { usePanelJoyPublisher } from './usePanelJoyPublisher.ts';
@@ -41,8 +40,8 @@ const Square = ({ area, children, style }: { area: string; children: ReactNode; 
 );
 
 interface OnScreenControlsProps {
-    status: GamepadStatus;
-    controls: Controls;
+    status: DriveStatus;
+    controls: DriveControls;
     isSending: boolean;
     live: boolean;
     onClose?: () => void;
@@ -56,7 +55,7 @@ export function OnScreenControls({ status, controls, isSending, live, onClose }:
 
     const profile = controllerProfile(status.controller === 'playstation' ? 'playstation' : 'xbox');
     const describe = (inputs: { buttons?: number[]; axes?: number[] }, name?: string) =>
-        ({ hint: inputHint(profile, controls, inputs, name), action: actionsOf(controls, inputs) });
+        ({ hint: inputHint(profile, status.actions, controls, inputs, name), action: actionsOf(status.actions, controls, inputs) });
 
     const button = (index: number, style: CSSProperties, fontSize?: number) => (
         <PadButton

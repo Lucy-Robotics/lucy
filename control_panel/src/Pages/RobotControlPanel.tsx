@@ -42,7 +42,7 @@ import { useRobotInstancesContext } from '../contexts/RobotInstancesContext.tsx'
 import { useShareSwitchHold } from '../contexts/SwitchHoldContext.tsx';
 
 import type { JointControlState } from '../Constants/robotTypes';
-import { clampRad } from '../Utils/actuatorJointMapping';
+import { clampRad, restValueOf } from '../Utils/actuatorJointMapping';
 import { describeClient } from '../Utils/clientIdentity';
 import {
     DEFAULT_JOINT_SLIDER_BOUNDS_RAD,
@@ -548,9 +548,8 @@ export const RobotControlPanel: React.FC = () => {
         setJoints((prevJoints) =>
             prevJoints.map((joint) => {
                 if (joint.name === name) {
-                    const rest = joint.restValue ?? 0;
-                    const clamped = Math.max(joint.minValue, Math.min(joint.maxValue, rest));
-                    return { ...joint, currentValue: clamped, targetValue: clamped };
+                    const rest = restValueOf(joint);
+                    return { ...joint, currentValue: rest, targetValue: rest };
                 }
                 return joint;
             })
@@ -561,9 +560,8 @@ export const RobotControlPanel: React.FC = () => {
         setJoints((prevJoints) =>
             prevJoints.map((joint) => {
                 if (joint.category === category) {
-                    const rest = joint.restValue ?? 0;
-                    const clamped = Math.max(joint.minValue, Math.min(joint.maxValue, rest));
-                    return { ...joint, currentValue: clamped, targetValue: clamped };
+                    const rest = restValueOf(joint);
+                    return { ...joint, currentValue: rest, targetValue: rest };
                 }
                 return joint;
             })
@@ -622,12 +620,14 @@ export const RobotControlPanel: React.FC = () => {
 
     usePublishTargetPose(jointMoveStore, joints, isSending);
 
+    const drivingReasonsRef = useRef<string[]>([]);
     const controlPage = useHeld<ControlPage>({
         isSending,
         joints,
         loadPose: handleLoadPose,
         publishPose,
         moveJointFraction,
+        drivingReasons: drivingReasonsRef.current,
     }, isHeld);
     const liveWindows = useModuleWindows(controlPage);
     const heldWindows = useHeld(liveWindows, isHeld);
@@ -638,7 +638,8 @@ export const RobotControlPanel: React.FC = () => {
         return { ...live, railItem: { ...live.railItem, disabled, disabledReason, onClick: live.railItem.disabled ? undefined : onClick } };
     });
     const windows = moduleWindows.filter(({ group }) => group !== 'pose');
-    const drivingReason = moduleWindows.find((m) => m.drivingReason)?.drivingReason;
+    drivingReasonsRef.current = moduleWindows.flatMap((m) => m.drivingReason ?? []);
+    const [drivingReason] = drivingReasonsRef.current;
     const lockedReason = wait.reason || drivingReason;
     const areValuesPending = isWaiting && joints.every((joint) => joint.actualValue === undefined);
     const sliders = (

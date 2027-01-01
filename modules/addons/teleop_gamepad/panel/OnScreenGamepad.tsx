@@ -4,14 +4,14 @@
  */
 
 import { Typography } from 'antd';
-import type { GamepadStatus } from './gamepadNode.ts';
+import type { DriveStatus } from './gamepadNode.ts';
 import { OnScreenControls } from './OnScreenControls.tsx';
 import { phoneAddress } from './phoneAddress.ts';
 import { PhoneLayer } from './PhoneLayer.tsx';
 import { useMedia } from './useMedia.ts';
 import { usePageVisible } from './usePageVisible.ts';
 
-export function OnScreenGamepad({ status, isSending, onClose }: { status: GamepadStatus; isSending: boolean; onClose: () => void }) {
+export function OnScreenGamepad({ status, isSending, onClose }: { status: DriveStatus; isSending: boolean; onClose: () => void }) {
     const touch = useMedia('(pointer: coarse)');
     const pageVisible = usePageVisible();
     const live = isSending && status.enabled && pageVisible;

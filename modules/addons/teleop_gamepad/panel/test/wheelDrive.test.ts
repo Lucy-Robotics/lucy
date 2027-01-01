@@ -13,7 +13,7 @@ import { REST_AFTER_CONTROL_MS, TRIED_LINGER_MS } from '../usePanelDrive.ts';
 // jsdom reports a hidden page unless told it is visual.
 Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
 
-const STATUS = { enabled: false, max_speed: 1, max_reverse: 0.8, boost_speed: 4, speed_scale: 0.5, deadman: false, boosting: false };
+const STATUS = { actions: [], enabled: false, max_speed: 1, max_reverse: 0.8, boost_speed: 4, speed_scale: 0.5, deadman: false, boosting: false };
 const CONTROLS = {
     deadman: 5,
     throttle: { axis: 1, invert: false, deadzone: 0.05 },

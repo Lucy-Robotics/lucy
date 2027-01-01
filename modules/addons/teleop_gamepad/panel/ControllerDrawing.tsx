@@ -4,7 +4,7 @@
  */
 
 import { theme, Tooltip } from 'antd';
-import type { Controls, JoyState } from './bindings.ts';
+import type { ActionInfo, Controls, JoyState } from './bindings.ts';
 import { RawGamepad } from './RawGamepad.tsx';
 import { TOOLTIP_Z_INDEX } from './tooltip.ts';
 import { inputHint } from './inputHint.ts';
@@ -42,12 +42,13 @@ const STICK_TRAVEL = 8;
 
 interface ControllerDrawingProps {
     profile: ControllerProfile;
+    actions: ActionInfo[];
     controls: Controls;
     joy?: JoyState | null;
     width?: number | string;
 }
 
-export function ControllerDrawing({ profile, controls, joy, width = '100%' }: ControllerDrawingProps) {
+export function ControllerDrawing({ profile, actions, controls, joy, width = '100%' }: ControllerDrawingProps) {
     const { token } = theme.useToken();
     const button = (index: number) => !!joy?.buttons[index];
     const axis = (index: number) => joy?.axes[index] ?? 0;
@@ -57,7 +58,7 @@ export function ControllerDrawing({ profile, controls, joy, width = '100%' }: Co
     const line = { stroke: token.colorBorder, strokeWidth: 1.5 };
     const label = (index: number) => profile.glyphs[index] ?? buttonName(profile, index);
 
-    const hint = (inputs: { buttons?: number[]; axes?: number[] }, name?: string) => inputHint(profile, controls, inputs, name);
+    const hint = (inputs: { buttons?: number[]; axes?: number[] }, name?: string) => inputHint(profile, actions, controls, inputs, name);
 
     if (profile.id === 'generic') return <RawGamepad hint={hint} joy={joy} width={width} />;
     const layout = LAYOUTS[profile.id];
