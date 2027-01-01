@@ -396,7 +396,6 @@ public sealed class LauncherViewModel : ObservableObject, IShellPage
         }
         finally { _shell.Overlay = null; }
         Launcher.Release();
-        StackGuard.PruneRosLogs();
     }
 
     public void EmergencyShutdown() => Launcher.Kill();
