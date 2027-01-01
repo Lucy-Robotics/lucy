@@ -318,11 +318,11 @@ test('a simulation that does not answer shows the loader of a start and no messa
     await describeRobot(ROBOT_URDF.replace('</robot>', '<lucy_capabilities simulated="true"/></robot>'));
     assert.ok(await waitFor(() => !control().disabled));
 
-    await ros.receive('/lucy/control_blocked', 'the simulation is still starting');
+    await ros.receive('/lucy/control_blocked', 'the simulation is not answering');
     assert.deepEqual([isLoading('Robot'), isLoading('Backend')], [true, true]);
     assert.ok(control().disabled);
     assert.match(text(), /Starting InMoov/);
-    assert.doesNotMatch(text(), /still starting/);
+    assert.doesNotMatch(text(), /not answering/);
     assert.equal(document.querySelector('.viewer-toolbar-alerts [role="alert"]'), null);
 
     await ros.receive('/lucy/control_blocked', '');
@@ -337,12 +337,12 @@ test('a simulation that never answers ends its loader in the failed start, said 
     assert.ok(await waitFor(() => lucyd.commands().at(-1) === 'start lucy.simulation@inmoov_urdf'));
     await lucyd.setUnit('lucy.simulation@inmoov_urdf', 'activating', 'start');
     await describeRobot(ROBOT_URDF.replace('</robot>', '<lucy_capabilities simulated="true"/></robot>'));
-    await ros.receive('/lucy/control_blocked', 'the simulation is still starting');
+    await ros.receive('/lucy/control_blocked', 'the simulation is not answering');
     assert.deepEqual([isLoading('Robot'), isLoading('Backend')], [true, true]);
 
     await lucyd.setUnit('lucy.simulation@inmoov_urdf', 'failed');
     assert.ok(await waitFor(() => /InMoov did not start/.test(text()) && !isLoading('Robot') && !isLoading('Backend')));
-    assert.doesNotMatch(text(), /still starting|Starting/);
+    assert.doesNotMatch(text(), /not answering|Starting/);
     await ros.receive('/lucy/control_blocked', '');
     await close();
 });
