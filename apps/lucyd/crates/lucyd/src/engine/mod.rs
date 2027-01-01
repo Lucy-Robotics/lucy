@@ -35,6 +35,7 @@ pub struct InstanceEntry {
     /// unit key (`module.unit@instance`) → allocated tcp port (`%p` of that unit).
     pub port_of: BTreeMap<String, u16>,
     pub exclusive: Vec<String>,
+    pub env: Environment,
     pub no_relaunch: bool,
 }
 

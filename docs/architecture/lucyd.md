@@ -49,7 +49,7 @@ A unit is named `<module>.<name>`, for example `core.rsp@`.
 | `wants` | Soft dependencies: started with the unit, their failure is tolerated |
 | `wanted_by` | Targets that `wants` this unit, declared by the unit itself: `<target>` or `<target>@%i`, `?` skips a missing one |
 | `after`, `before` | Start order only, between units of the same job; in a `target`, `requires` and `wants` imply `after` |
-| `env`, `cwd` | Environment added to lucyd's own, working directory (default `%m`); a unit of a robot already gets its zenoh router, `LUCY_INSTANCE` and `LUCY_ARG1`, `LUCY_ARG2`, ... |
+| `env`, `cwd` | Environment added to lucyd's own, working directory (default `%m`); a unit of a robot already gets its zenoh router, `LUCY_INSTANCE` and `LUCY_ARG1`, `LUCY_ARG2`, ... . The `env` of a target goes to every unit of its instance. It cannot change while a target of the instance runs or one of its units stops, and such an instance is left stopped after a crash of lucyd |
 | `args`, `instance` | Templates only, the arguments of the instance and which of them name it, see [Arguments](#arguments) |
 | `restart`, `restart_sec` | `no`, `on-failure` or `always`; delay in seconds (default 1) |
 | `relaunch` | `false` on a template: after a lucyd crash the instance's leftovers are killed but it is not started again (default `true`). Starting such a unit, directly or as a dependency, bans the relaunch until the whole instance is stopped, even if that unit stops first. `hardware.robot@`, `hardware.stack@`, `hardware.control@`, `lucy.hardware@` and the `robot@` of each robot set it: a robot may move |

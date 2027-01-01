@@ -114,6 +114,11 @@ impl Engine {
             def.env
                 .insert(format!("LUCY_ARG{}", index + 1), arg.clone());
         }
+        if let Some(entry) = self.instances.get(&instance) {
+            for (key, value) in &entry.env {
+                def.env.entry(key.clone()).or_insert_with(|| value.clone());
+            }
+        }
         if self.zenoh_router_port(&instance).is_some() {
             let config = self.registry.runtime.join(&instance).join(ZENOH_CLIENT);
             for (key, value) in [
