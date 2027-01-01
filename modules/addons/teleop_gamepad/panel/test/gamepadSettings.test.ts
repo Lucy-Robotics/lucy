@@ -165,7 +165,7 @@ test('without a gamepad the window only asks for one', async (t) => {
     const text = () => page.view.container.textContent!;
     assert.match(text(), /Xbox.*Deadman.*Throttle.*Save/);
     await page.unplug();
-    assert.match(text(), /No gamepad on the robot yet/);
+    assert.match(text(), /No gamepad yet/);
     assert.doesNotMatch(text(), /Xbox|Deadman|Throttle|Save|reaches the robot/);
     await page.press(REST);
     assert.match(text(), /Deadman/);

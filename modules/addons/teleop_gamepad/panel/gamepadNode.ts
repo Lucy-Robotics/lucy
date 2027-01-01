@@ -35,6 +35,8 @@ export interface DriveStatus extends GamepadStatus {
     boosting: boolean;
 }
 
+export const robotIsHere = () => /^wss?:\/\/(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(RosService.getInstance().currentUrl);
+
 export function setSpeedScale(scale: number, onError: () => void) {
     callRosService<{ results: { successful: boolean }[] }>(SET_PARAMETERS_SERVICE, 'rcl_interfaces/srv/SetParameters', {
         parameters: [{ name: 'speed_scale', value: { type: PARAMETER_DOUBLE, double_value: scale } }],
