@@ -27,14 +27,11 @@ const sameJoy = (a: JoyState, b: JoyState) =>
     && a.axes.every((value, i) => value === b.axes[i]) && a.buttons.every((value, i) => value === b.buttons[i]);
 
 /** Polls the first gamepad paired to this computer every frame; null while there is none. */
-export function useBrowserGamepad(enabled = true): BrowserGamepad | null {
+export function useBrowserGamepad(): BrowserGamepad | null {
     const [pad, setPad] = useState<BrowserGamepad | null>(null);
 
     useEffect(() => {
-        if (!enabled || typeof navigator.getGamepads !== 'function') {
-            setPad(null);
-            return;
-        }
+        if (typeof navigator.getGamepads !== 'function') return;
         let frame = 0;
         const poll = () => {
             const found = firstGamepad();
@@ -52,7 +49,7 @@ export function useBrowserGamepad(enabled = true): BrowserGamepad | null {
         };
         poll();
         return () => cancelAnimationFrame(frame);
-    }, [enabled]);
+    }, []);
 
     return pad;
 }

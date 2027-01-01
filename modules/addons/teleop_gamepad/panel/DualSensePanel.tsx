@@ -3,11 +3,10 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { Button, Tooltip, Typography } from 'antd';
+import { Button, Typography } from 'antd';
 import { DualSenseEffects } from './DualSenseEffects.tsx';
 import { DualSenseSensors } from './DualSenseSensors.tsx';
 import { useDualSenseDevice } from './dualSenseDevice.ts';
-import { TOOLTIP_Z_INDEX } from './tooltip.ts';
 
 const { Text } = Typography;
 
@@ -19,9 +18,10 @@ export function DualSensePanel() {
     }
     if (!device) {
         return (
-            <Tooltip zIndex={TOOLTIP_Z_INDEX} title="Shows the touchpad and the motion, sets the lights and the triggers.">
-                <Button style={{ alignSelf: 'flex-start' }} onClick={connect}>Connect the DualSense</Button>
-            </Tooltip>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 12px' }}>
+                <Button type="primary" onClick={connect}>Connect the DualSense</Button>
+                <Text>Touchpad, motion, lights and triggers</Text>
+            </div>
         );
     }
     return (
