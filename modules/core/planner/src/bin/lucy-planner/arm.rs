@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
 use lucy_api::controllers::{ControllerRoute, LoadedController, routes_from};
@@ -16,15 +16,29 @@ use r2r::{Publisher, QosProfile};
 
 const STALE: Duration = Duration::from_secs(1);
 const ANSWER: Duration = Duration::from_secs(2);
+const REACHED_RAD: f64 = 0.06;
+
+struct Reading {
+    at: Instant,
+    reference: f64,
+    measured: Option<f64>,
+}
 
 #[derive(Default)]
-pub struct References(BTreeMap<String, (Instant, f64)>);
+pub struct References(BTreeMap<String, Reading>);
 
 impl References {
     pub fn record(&mut self, state: JointTrajectoryControllerState) {
         let now = Instant::now();
-        for (name, position) in state.joint_names.into_iter().zip(state.reference.positions) {
-            self.0.insert(name, (now, position));
+        let measured = state.feedback.positions;
+        let joints = state.joint_names.into_iter().zip(state.reference.positions);
+        for (i, (name, reference)) in joints.enumerate() {
+            let reading = Reading {
+                at: now,
+                reference,
+                measured: measured.get(i).copied(),
+            };
+            self.0.insert(name, reading);
         }
     }
 
@@ -32,38 +46,49 @@ impl References {
         routes
             .iter()
             .flat_map(|route| &route.joints)
-            .map(|joint| {
-                let (at, position) = self.0.get(joint)?;
-                (at.elapsed() < STALE).then(|| (joint.clone(), *position))
-            })
+            .map(|joint| Some((joint.clone(), self.fresh(joint)?.reference)))
             .collect()
+    }
+
+    fn fresh(&self, joint: &str) -> Option<&Reading> {
+        self.0
+            .get(joint)
+            .filter(|reading| reading.at.elapsed() < STALE)
+    }
+
+    pub fn lagging(&self, target: &Pose, moved: &BTreeSet<String>) -> Option<Option<String>> {
+        for joint in moved {
+            let measured = self.fresh(joint)?.measured?;
+            if (measured - target[joint]).abs() > REACHED_RAD {
+                return Some(Some(joint.clone()));
+            }
+        }
+        Some(None)
     }
 }
 
+pub type ListClient = r2r::Client<ListControllers::Service>;
+
+pub async fn routes(list: &ListClient) -> Option<Vec<ControllerRoute>> {
+    let pending = list.request(&ListControllers::Request::default()).ok()?;
+    let answer = tokio::time::timeout(ANSWER, pending).await.ok()?.ok()?;
+    Some(routes_from(answer.controller.iter().map(|c| {
+        LoadedController {
+            name: &c.name,
+            state: &c.state,
+            kind: &c.type_,
+            claimed_interfaces: &c.claimed_interfaces,
+        }
+    })))
+}
+
 pub struct Controllers {
-    pub list: r2r::Client<ListControllers::Service>,
     pub publishers: BTreeMap<String, Publisher<JointTrajectory>>,
     pub node: crate::server::SharedNode,
 }
 
 impl Controllers {
-    pub async fn routes(&self) -> Option<Vec<ControllerRoute>> {
-        let pending = self
-            .list
-            .request(&ListControllers::Request::default())
-            .ok()?;
-        let answer = tokio::time::timeout(ANSWER, pending).await.ok()?.ok()?;
-        Some(routes_from(answer.controller.iter().map(|c| {
-            LoadedController {
-                name: &c.name,
-                state: &c.state,
-                kind: &c.type_,
-                claimed_interfaces: &c.claimed_interfaces,
-            }
-        })))
-    }
-
-    pub fn send(&mut self, routes: &[ControllerRoute], points: &[Point]) -> r2r::Result<()> {
+    pub fn prepare(&mut self, routes: &[ControllerRoute]) -> r2r::Result<()> {
         for route in routes {
             if !self.publishers.contains_key(&route.topic) {
                 let publisher = self
@@ -73,6 +98,13 @@ impl Controllers {
                     .create_publisher(&route.topic, QosProfile::default())?;
                 self.publishers.insert(route.topic.clone(), publisher);
             }
+        }
+        Ok(())
+    }
+
+    pub fn send(&mut self, routes: &[ControllerRoute], points: &[Point]) -> r2r::Result<()> {
+        self.prepare(routes)?;
+        for route in routes {
             self.publishers[&route.topic].publish(&trajectory(route, points))?;
         }
         Ok(())

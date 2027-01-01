@@ -327,3 +327,23 @@ def test_the_module_of_another_maker_stays_out_of_the_catalog(tmp_path):
     (shared / "module.toml").write_text('colour = "red"')
     (shared / "package.xml").write_text("<package><name>my_wave</name></package>")
     assert _fixture_module().outputs(root) == before
+
+
+@pytest.mark.parametrize(("line", "control"), [("control = true\n", True), ("control = false\n", False), ("", False)])
+def test_an_action_says_in_modules_json_whether_it_moves_the_robot(tmp_path, line, control):
+    gen = _fixture_module()
+    repo = _repo(tmp_path)
+    route = '[[api.action]]\nname = "/arm/move"\ntype = "x/action/Move"\n'
+    (repo / "modules" / "addons" / "teleop" / "module.toml").write_text(route + line)
+    data = json.loads(next(t for p, t in gen.outputs(repo).items() if p.name == "modules.json"))
+    api = {m["id"]: m["api"] for m in data["modules"]}["teleop"]
+    assert api["action"] == [{"control": control, "name": "/arm/move", "type": "x/action/Move"}]
+
+
+def test_an_action_control_that_is_not_true_or_false_is_refused(tmp_path):
+    gen = _fixture_module()
+    repo = _repo(tmp_path)
+    route = '[[api.action]]\nname = "/arm/move"\ntype = "x/action/Move"\ncontrol = "yes"\n'
+    (repo / "modules" / "addons" / "teleop" / "module.toml").write_text(route)
+    with pytest.raises(SystemExit, match="has"):
+        gen.outputs(repo)

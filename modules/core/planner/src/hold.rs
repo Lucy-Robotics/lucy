@@ -85,11 +85,9 @@ pub fn hold_point(
         .collect();
     let free: Vec<String> = moving.iter().filter(|j| *j != name).cloned().collect();
     let mut pose = from.clone();
-    for joint in chain.moving() {
-        pose.entry(joint.to_owned()).or_insert(0.0);
-    }
     let mut path = Vec::new();
-    let Some(limit) = limits.get(name).filter(|_| pose.contains_key(name)) else {
+    let known = pose.contains_key(name) && chain.moving().all(|j| pose.contains_key(j));
+    let Some(limit) = limits.get(name).filter(|_| known) else {
         return Held {
             path,
             reached: false,

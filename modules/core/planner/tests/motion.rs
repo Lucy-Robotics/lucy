@@ -6,6 +6,7 @@ mod common;
 
 use common::{limits, pose, urdf};
 use lucy_planner::chain::Chain;
+use lucy_planner::limits::Speeds;
 use lucy_planner::motion::{Goal, path_of};
 use lucy_planner::profile::Profile;
 
@@ -29,7 +30,7 @@ fn a_goal_is_reached_from_rest_to_rest_within_the_speed_asked_for() {
         &from,
     )
     .unwrap();
-    let profile = Profile::new(path.poses, 0.5).unwrap();
+    let profile = Profile::new(&path, 0.5, &Speeds::new()).unwrap();
     let mut previous = profile.pose(0.0);
     assert_eq!(previous, from);
     for i in 1..=(profile.duration() / STEP) as usize + 1 {
@@ -46,7 +47,7 @@ fn a_goal_is_reached_from_rest_to_rest_within_the_speed_asked_for() {
 fn braking_ends_at_rest_on_the_same_path() {
     let from = pose([0.0; 5]);
     let path = path_of(&goal(&["Pitch"], &[1.5], ""), &urdf(), &limits(), &from).unwrap();
-    let profile = Profile::new(path.poses, 0.8).unwrap();
+    let profile = Profile::new(&path, 0.8, &Speeds::new()).unwrap();
     let braked = profile.braked(1.0).unwrap();
     assert_eq!(braked.pose(0.0), profile.pose(1.0));
     let end = braked.pose(braked.duration())["Pitch"];
@@ -60,7 +61,7 @@ fn a_held_goal_keeps_the_tool_in_place_at_every_moment() {
     let chain = Chain::to_link(&urdf(), "tcp").unwrap();
     let point = chain.end(&from).point;
     let path = path_of(&goal(&["Pitch"], &[0.0], "tcp"), &urdf(), &limits(), &from).unwrap();
-    let profile = Profile::new(path.poses, 0.8).unwrap();
+    let profile = Profile::new(&path, 0.8, &Speeds::new()).unwrap();
     for i in 0..=(profile.duration() / STEP) as usize + 1 {
         assert!((chain.end(&profile.pose(i as f64 * STEP)).point - point).norm() < 1e-3);
     }

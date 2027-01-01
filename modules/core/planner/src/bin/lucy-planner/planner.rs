@@ -17,6 +17,7 @@ use r2r::uuid::Uuid;
 use crate::arm::{Controllers, References};
 
 const NOBODY: &str = "nobody holds control of the robot";
+const SETTLE_S: f64 = 1.0;
 
 type Handle = ActionServerGoal<MoveJoints::Action>;
 
@@ -31,6 +32,7 @@ pub struct Motion {
     routes: Vec<ControllerRoute>,
     handle: Handle,
     ending: Ending,
+    over_since: Option<f64>,
 }
 
 pub struct Planner {
@@ -56,14 +58,15 @@ impl Planner {
         self.epoch.elapsed().as_secs_f64()
     }
 
-    async fn start(&mut self, mut handle: Handle, goal: MoveJoints::Goal) {
-        match self.plan(&goal).await {
+    fn start(&mut self, mut handle: Handle, goal: MoveJoints::Goal) {
+        match self.plan(&goal) {
             Ok((run, routes)) => {
                 self.motion = Some(Motion {
                     run,
                     routes,
                     handle,
                     ending: Ending::Reached,
+                    over_since: None,
                 });
             }
             Err(message) => {
@@ -72,16 +75,14 @@ impl Planner {
         }
     }
 
-    async fn plan(&self, goal: &MoveJoints::Goal) -> Result<(Run, Vec<ControllerRoute>), String> {
+    fn plan(&self, goal: &MoveJoints::Goal) -> Result<(Run, Vec<ControllerRoute>), String> {
         if self.client.is_empty() {
             return Err(NOBODY.into());
         }
-        let routes = self
-            .controllers
-            .routes()
-            .await
-            .ok_or("the controllers do not answer")?;
-        let (from, limits) = self.inputs(&routes)?;
+        if self.routes.is_empty() {
+            return Err("the controllers do not answer".into());
+        }
+        let (from, limits) = self.inputs(&self.routes)?;
         let asked = Goal {
             joint_names: goal.joint_names.clone(),
             positions: goal.positions.clone(),
@@ -95,9 +96,11 @@ impl Planner {
             &from,
             self.now(),
         )?;
-        let routes = routes
-            .into_iter()
+        let routes = self
+            .routes
+            .iter()
             .filter(|route| route.joints.iter().any(|j| run.moved.contains(j)))
+            .cloned()
             .collect();
         Ok((run, routes))
     }
@@ -142,6 +145,9 @@ impl Planner {
 
     pub fn abort(&mut self, message: &str) {
         if let Some(mut motion) = self.motion.take() {
+            if let Ok(points) = motion.run.stop(self.now()) {
+                let _ = self.controllers.send(&motion.routes, &points);
+            }
             let _ = motion.handle.abort(result(false, message));
         }
         if let Some((mut handle, _)) = self.next.take() {
@@ -174,9 +180,15 @@ impl Planner {
         }
     }
 
-    pub async fn queue(&mut self, handle: Handle, goal: MoveJoints::Goal) {
+    pub fn discover(&mut self, routes: Vec<ControllerRoute>) -> r2r::Result<()> {
+        self.controllers.prepare(&routes)?;
+        self.routes = routes;
+        Ok(())
+    }
+
+    pub fn queue(&mut self, handle: Handle, goal: MoveJoints::Goal) {
         if self.motion.is_none() {
-            return self.start(handle, goal).await;
+            return self.start(handle, goal);
         }
         if let Some((mut dropped, _)) = self.next.replace((handle, goal)) {
             let _ = dropped.abort(result(false, "replaced by a newer goal"));
@@ -184,7 +196,7 @@ impl Planner {
         self.brake(Ending::Replaced);
     }
 
-    pub async fn tick(&mut self) {
+    pub fn tick(&mut self) {
         let now = self.now();
         let Some(motion) = &mut self.motion else {
             return;
@@ -205,6 +217,18 @@ impl Planner {
         if !motion.run.is_over(now) {
             return;
         }
+        let mut lagging = None;
+        if matches!(motion.ending, Ending::Reached) && motion.run.blocked_joint.is_none() {
+            let over_since = *motion.over_since.get_or_insert(now);
+            match self
+                .references
+                .lagging(&motion.run.pose(now), &motion.run.moved)
+            {
+                None => return self.abort("the controllers stopped saying where the joints are"),
+                Some(Some(_)) if now - over_since < SETTLE_S => return,
+                Some(joint) => lagging = joint,
+            }
+        }
         let Some(mut motion) = self.motion.take() else {
             return;
         };
@@ -217,10 +241,16 @@ impl Planner {
                 let message = format!("{joint} cannot go further");
                 motion.handle.succeed(result(false, &message))
             }
-            (Ending::Reached, None) => motion.handle.succeed(result(true, "")),
+            (Ending::Reached, None) => match lagging {
+                Some(joint) => {
+                    let message = format!("{joint} did not reach its target");
+                    motion.handle.succeed(result(false, &message))
+                }
+                None => motion.handle.succeed(result(true, "")),
+            },
         };
         if let Some((handle, goal)) = self.next.take() {
-            self.start(handle, goal).await;
+            self.start(handle, goal);
         }
     }
 }

@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 
 use crate::Pose;
-use crate::limits::Limits;
+use crate::limits::{Limits, speeds_of};
 use crate::motion::{Goal, path_of};
 use crate::profile::Profile;
 
@@ -45,8 +45,9 @@ impl Run {
             true => max_velocity.min(MAX_VELOCITY),
             false => DEFAULT_VELOCITY,
         };
+        let speeds = speeds_of(urdf).map_err(|e| e.to_string())?;
         Ok(Self {
-            profile: Profile::new(path.poses, velocity).map_err(|e| format!("{e:?}"))?,
+            profile: Profile::new(&path, velocity, &speeds).map_err(|e| format!("{e:?}"))?,
             started_s: now_s,
             moved,
             blocked_joint: path.stops_at,
@@ -65,8 +66,8 @@ impl Run {
         now_s - self.started_s >= self.profile.duration()
     }
 
-    pub fn horizon(&self, now_s: f64) -> Vec<Point> {
-        (1..=POINTS)
+    fn points(&self, now_s: f64, count: u32) -> Vec<Point> {
+        (1..=count)
             .map(|i| {
                 let after_s = f64::from(i) * POINT_SPACING_S;
                 Point {
@@ -75,6 +76,16 @@ impl Run {
                 }
             })
             .collect()
+    }
+
+    pub fn horizon(&self, now_s: f64) -> Vec<Point> {
+        self.points(now_s, POINTS)
+    }
+
+    pub fn stop(&mut self, now_s: f64) -> Result<Vec<Point>, String> {
+        self.brake(now_s)?;
+        let count = (self.profile.duration() / POINT_SPACING_S).ceil().max(1.0);
+        Ok(self.points(now_s, count as u32))
     }
 
     pub fn brake(&mut self, now_s: f64) -> Result<(), String> {

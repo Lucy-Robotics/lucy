@@ -5,20 +5,30 @@
 use rsruckig::prelude::*;
 
 use crate::Pose;
+use crate::curve::{Curve, parts};
+use crate::limits::Speeds;
+use crate::motion::Path;
 
 const MAX_ACCELERATION: f64 = 4.0;
 const MAX_JERK: f64 = 40.0;
+const STRAIGHT_TURN_RAD: f64 = 1e-4;
+const CORNER_TURN_RAD: f64 = 0.17;
 
-pub struct Profile {
-    path: Vec<Pose>,
-    lengths: Vec<f64>,
+struct Leg {
+    curve: Curve,
     trajectory: Trajectory<1>,
 }
 
-fn distance(a: &Pose, b: &Pose) -> f64 {
-    a.iter()
-        .map(|(name, value)| (b[name] - value).abs())
-        .fold(0.0, f64::max)
+pub struct Profile {
+    legs: Vec<Leg>,
+    before: f64,
+    length: f64,
+}
+
+struct At<'a> {
+    leg: &'a Leg,
+    time: f64,
+    before: f64,
 }
 
 fn calculate(input: &InputParameter<1>) -> Result<Trajectory<1>, RuckigError> {
@@ -27,71 +37,118 @@ fn calculate(input: &InputParameter<1>) -> Result<Trajectory<1>, RuckigError> {
     Ok(trajectory)
 }
 
-impl Profile {
-    pub fn new(path: Vec<Pose>, max_velocity: f64) -> Result<Self, RuckigError> {
-        let mut lengths = vec![0.0];
-        for pair in path.windows(2) {
-            lengths.push(lengths[lengths.len() - 1] + distance(&pair[0], &pair[1]));
+fn steepest(curve: &Curve) -> f64 {
+    let steepest = curve.steepest().into_values().fold(0.0, f64::max);
+    if steepest > 0.0 { steepest } else { 1.0 }
+}
+
+impl Leg {
+    fn new(curve: Curve, max_velocity: f64, speeds: &Speeds) -> Result<Self, RuckigError> {
+        let bend = curve.sharpest();
+        let mut velocity = curve
+            .steepest()
+            .iter()
+            .filter(|(_, slope)| **slope > 0.0)
+            .map(|(name, slope)| {
+                let limit = speeds.get(name).copied().unwrap_or(f64::INFINITY);
+                limit.min(max_velocity) / slope
+            })
+            .reduce(f64::min)
+            .unwrap_or(max_velocity);
+        if bend > 0.0 {
+            velocity = velocity.min((MAX_ACCELERATION / bend).sqrt());
         }
         let mut input = InputParameter::new(None);
-        input.target_position[0] = lengths[lengths.len() - 1];
-        input.max_velocity[0] = max_velocity;
-        input.max_acceleration[0] = MAX_ACCELERATION;
-        input.max_jerk[0] = MAX_JERK;
+        input.target_position[0] = curve.length();
+        input.max_velocity[0] = velocity;
+        input.max_acceleration[0] = MAX_ACCELERATION / steepest(&curve);
+        input.max_jerk[0] = MAX_JERK / steepest(&curve);
         let trajectory = calculate(&input)?;
+        Ok(Self { curve, trajectory })
+    }
+
+    fn travelled(&self, time: f64) -> f64 {
+        let time = time.clamp(0.0, self.trajectory.get_duration());
+        self.trajectory.state_at(time).position[0].clamp(0.0, self.curve.length())
+    }
+}
+
+impl Profile {
+    pub fn new(path: &Path, max_velocity: f64, speeds: &Speeds) -> Result<Self, RuckigError> {
+        let turn = match path.curved {
+            true => CORNER_TURN_RAD,
+            false => STRAIGHT_TURN_RAD,
+        };
+        let legs = parts(path.poses.clone(), turn)
+            .into_iter()
+            .map(|part| Leg::new(Curve::new(part), max_velocity, speeds))
+            .collect::<Result<Vec<_>, _>>()?;
+        let length = legs.iter().map(|leg| leg.curve.length()).sum();
         Ok(Self {
-            path,
-            lengths,
-            trajectory,
+            legs,
+            before: 0.0,
+            length,
         })
     }
 
     pub fn duration(&self) -> f64 {
-        self.trajectory.get_duration()
+        self.legs
+            .iter()
+            .map(|leg| leg.trajectory.get_duration())
+            .sum()
     }
 
-    fn length(&self) -> f64 {
-        self.lengths[self.lengths.len() - 1]
-    }
-
-    fn travelled(&self, time: f64) -> f64 {
-        self.trajectory.state_at(time.min(self.duration())).position[0].clamp(0.0, self.length())
+    fn at(&self, time: f64) -> At<'_> {
+        let mut at = At {
+            leg: &self.legs[0],
+            time,
+            before: self.before,
+        };
+        for leg in &self.legs[1..] {
+            let duration = at.leg.trajectory.get_duration();
+            if at.time <= duration {
+                break;
+            }
+            at = At {
+                time: at.time - duration,
+                before: at.before + at.leg.curve.length(),
+                leg,
+            };
+        }
+        at
     }
 
     pub fn progress(&self, time: f64) -> f64 {
-        match self.length() > 0.0 {
-            true => self.travelled(time) / self.length(),
+        let at = self.at(time);
+        match self.length > 0.0 {
+            true => (at.before + at.leg.travelled(at.time)) / self.length,
             false => 1.0,
         }
     }
 
     pub fn pose(&self, time: f64) -> Pose {
-        let travelled = self.travelled(time);
-        let next = self.lengths.partition_point(|&at| at < travelled);
-        if next == 0 {
-            return self.path[0].clone();
-        }
-        let (from, to) = (&self.path[next - 1], &self.path[next]);
-        let part =
-            (travelled - self.lengths[next - 1]) / (self.lengths[next] - self.lengths[next - 1]);
-        from.iter()
-            .map(|(name, value)| (name.clone(), value + part * (to[name] - value)))
-            .collect()
+        let at = self.at(time);
+        at.leg.curve.at(at.leg.travelled(at.time))
     }
 
     pub fn braked(&self, time: f64) -> Result<Self, RuckigError> {
-        let state = self.trajectory.state_at(time.min(self.duration()));
+        let at = self.at(time);
+        let time = at.time.clamp(0.0, at.leg.trajectory.get_duration());
+        let state = at.leg.trajectory.state_at(time);
         let mut input = InputParameter::new(None);
         input.control_interface = ControlInterface::Velocity;
         input.current_position[0] = state.position[0];
         input.current_velocity[0] = state.velocity[0];
         input.current_acceleration[0] = state.acceleration[0];
-        input.max_acceleration[0] = MAX_ACCELERATION;
-        input.max_jerk[0] = MAX_JERK;
+        input.max_acceleration[0] = MAX_ACCELERATION / steepest(&at.leg.curve);
+        input.max_jerk[0] = MAX_JERK / steepest(&at.leg.curve);
         Ok(Self {
-            path: self.path.clone(),
-            lengths: self.lengths.clone(),
-            trajectory: calculate(&input)?,
+            legs: vec![Leg {
+                curve: at.leg.curve.clone(),
+                trajectory: calculate(&input)?,
+            }],
+            before: at.before,
+            length: self.length,
         })
     }
 }
