@@ -22,6 +22,7 @@ class Simulation:
         self.groups = servo_groups(urdf_xml)
         self.model = build_model(urdf_xml, self.groups)
         self.data = mujoco.MjData(self.model)
+        self.mouse = mujoco.MjvPerturb()
         self._gains = self.model.actuator_gainprm.copy()
         self._biases = self.model.actuator_biasprm.copy()
         self._angle_index = self.model.jnt_qposadr[self.model.actuator_trnid[:, 0]]

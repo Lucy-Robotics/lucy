@@ -18,6 +18,7 @@ from lucy_config_generator.data_dir import CONFIG_DIR_ENV
 from lucy_emulated_hardware.feetech_servos import FeetechServos
 from lucy_emulated_hardware.feetech_servos import from_sign_magnitude
 from lucy_emulated_hardware.feetech_servos import sign_magnitude
+from lucy_emulated_hardware.hand import Hand
 from lucy_emulated_hardware.servo_memory import ServoMemory
 from lucy_emulated_hardware.virtual_usb_port import plugged_in
 from lucy_mujoco import stack
@@ -61,6 +62,7 @@ class SimulatedArm:
         self._current_lsb = np.array(
             [actuator_spec(m)["current_lsb_a"] for m in self._group.actuator_models]
         )
+        self._hand = Hand(simulation)
         self._torque_on = np.zeros(len(self._group.joints), dtype=bool)
         self.servos = FeetechServos(len(self._group.joints))
         self._store_calibration()
@@ -102,6 +104,7 @@ class SimulatedArm:
             self._simulation.servo_angles(self._group) + errors,
             torque_on,
         )
+        self._hand.hold(torque_on)
         if (torque_on != self._torque_on).any():
             holding = " ".join(str(servo + 1) for servo in np.flatnonzero(torque_on))
             log.info("servos that hold: %s", holding or "none, the arm is limp")

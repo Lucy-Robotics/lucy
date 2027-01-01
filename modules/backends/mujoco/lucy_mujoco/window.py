@@ -18,6 +18,7 @@ class Window:
         self._viewer = mujoco.viewer.launch_passive(
             simulation.model, simulation.data, show_left_ui=False, show_right_ui=False
         )
+        simulation.mouse = self._viewer.perturb
         self._next_frame = 0.0
 
     def refresh(self) -> None:
