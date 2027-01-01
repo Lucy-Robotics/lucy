@@ -10,6 +10,7 @@ import type { JointConstraint } from '@panel/features/jointConstraint.ts';
 import { CONTROL_OFF_HINT } from '@panel/Components/ControlPage/ReadOnlyHint.tsx';
 import { RobotDescriptionHandler } from '@panel/Services/ros/handlers/RobotDescription.handler.ts';
 import { robotTcps } from '@panel/Utils/robotTcps.ts';
+import { requestPlan, sendMoveGoal } from '../../planner/panel/moveJoints.ts';
 import { chainTo, endOf, type Chain } from './chain.ts';
 import { LockedPoint } from './LockedPoint.tsx';
 import { TcpLockOutlined } from './TcpLockIcon.tsx';
@@ -41,12 +42,15 @@ interface Lock {
 
 function lockAt(tcp: Tcp, joints: ControlPage['joints']): Lock {
     const point = endOf(tcp.chain, Object.fromEntries(joints.map(({ name, currentValue }) => [name, currentValue])));
+    const goalOf = (name: string, value: number) =>
+        ({ name, value, heldLink: tcp.chain.some((joint) => joint.name === name) ? tcp.link : '' });
     return {
         tcp,
         point,
         constraint: {
             reason: 'The TCP is locked',
-            heldLinkFor: (name) => (tcp.chain.some((joint) => joint.name === name) ? tcp.link : ''),
+            move: (name, value, listener) => sendMoveGoal(goalOf(name, value), listener),
+            preview: (name, value) => requestPlan(goalOf(name, value)),
             blockedMessage: (name) => `TCP locked: ${joints.find((joint) => joint.name === name)?.displayName ?? name} cannot go further`,
         },
     };

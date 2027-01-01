@@ -5,28 +5,27 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 import type { JointConstraint } from '../features/jointConstraint.ts';
-import { sendMoveGoal } from '../Services/ros/handlers/MoveJoints.handler.ts';
 import type { JointPositions } from '../Utils/jointStateMessage.ts';
 
-interface PlannedMoveOptions {
+interface ConstrainedMoveOptions {
     constraint: JointConstraint | undefined;
     isSending: boolean;
-    /** Shows where the planner asks the joints to be: nothing is published. */
+    /** Shows where the move asks the joints to be: nothing is published. */
     followPose: (pose: JointPositions) => void;
-    /** While true, the planner alone commands the joints. */
-    onPlanning: (planning: boolean) => void;
+    /** While true, the constraint alone commands the joints. */
+    onMoving: (moving: boolean) => void;
     warn: (text: string) => void;
 }
 
-/** Hands the moves made under a constraint to the planner, and cancels them when the constraint or our control ends. */
-export function usePlannedMove({ constraint, isSending, followPose, onPlanning, warn }: PlannedMoveOptions) {
+/** Hands the moves made under a constraint to it, and cancels them when the constraint or our control ends. */
+export function useConstrainedMove({ constraint, isSending, followPose, onMoving, warn }: ConstrainedMoveOptions) {
     const current = useRef<{ cancel: () => void; cancelled: boolean } | null>(null);
 
     const end = useCallback(() => {
         if (!current.current) return;
         current.current = null;
-        onPlanning(false);
-    }, [onPlanning]);
+        onMoving(false);
+    }, [onMoving]);
 
     const cancel = useCallback(() => {
         const move = current.current;
@@ -49,8 +48,8 @@ export function usePlannedMove({ constraint, isSending, followPose, onPlanning, 
         const isLatest = () => current.current === move;
         let warned = false;
         current.current = move;
-        onPlanning(true);
-        move.cancel = sendMoveGoal({ name, value, heldLink: constraint.heldLinkFor(name) }, {
+        onMoving(true);
+        move.cancel = constraint.move(name, value, {
             onPose: (pose) => { if (isLatest()) followPose(pose); },
             onBlocked: (joint) => {
                 if (!isLatest() || warned) return;
@@ -63,5 +62,5 @@ export function usePlannedMove({ constraint, isSending, followPose, onPlanning, 
                 end();
             },
         });
-    }, [constraint, followPose, onPlanning, end, warn]);
+    }, [constraint, followPose, onMoving, end, warn]);
 }

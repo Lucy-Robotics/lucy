@@ -18,8 +18,8 @@ export function useActiveTargetPose(
     preview?: JointPositions | null,
 ): JointPositions | null {
     const move = useJointMove(store);
-    const isPlanned = preview !== undefined;
-    const target = isPlanned ? { ...targetPoseOf(joints, null), ...preview } : targetPoseOf(joints, move);
+    const isPreviewed = preview !== undefined;
+    const target = isPreviewed ? { ...targetPoseOf(joints, null), ...preview } : targetPoseOf(joints, move);
     const isPending = isSending && preview !== null && (move !== null || !isPoseReached(target, actualPoseOf(joints)));
     const key = isPending ? JSON.stringify(target) : null;
     const [expiredKey, setExpiredKey] = useState<string | null>(null);

@@ -2,96 +2,100 @@ import { act, render, renderHook } from './react-harness.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
-import { usePlannedMove } from '../src/hooks/usePlannedMove.ts';
+import { useConstrainedMove } from '../src/hooks/useConstrainedMove.ts';
 import { useWindowsOf, type ControlPage, type ModuleWindow } from '../src/features/panelModules.ts';
-import type { JointConstraint } from '../src/features/jointConstraint.ts';
-import { RosService } from '../src/Services/ros/ros.service.ts';
+import type { JointConstraint, MoveListener } from '../src/features/jointConstraint.ts';
 import { JointCategory } from '../src/Components/ControlPage/JointCategory.tsx';
 import type { JointControlState } from '../src/Constants/robotTypes.ts';
 
 const joint = (name: string): JointControlState => ({ name, currentValue: 0, targetValue: 0, minValue: -1, maxValue: 1, type: 'revolute', category: 'Arm' });
-const opposite: JointConstraint = {
-    reason: 'a and b are tied',
-    heldLinkFor: (name) => (name === 'a' ? 'tip' : ''),
-    blockedMessage: (name) => `${name} is stuck`,
-};
 
-function fakeBridge() {
-    const sent: Record<string, unknown>[] = [];
-    const socket: { onmessage: ((event: { data: string }) => void) | null } = { onmessage: null };
-    const ros = { socket, callOnConnection: (msg: Record<string, unknown>) => { sent.push(msg); } };
-    Object.defineProperty(RosService.getInstance(), 'rosConnection', { get: () => ros, configurable: true });
-    const answer = (msg: Record<string, unknown>) => act(async () => socket.onmessage!({ data: JSON.stringify(msg) }));
-    const feedback = (id: unknown, a: number) => answer({ op: 'action_feedback', id, values: { joint_names: ['a'], positions: [a], blocked_joint: '' } });
-    return { sent, answer, feedback };
+function fakeConstraint() {
+    const moves: { name: string; value: number; listener: MoveListener; cancelled: boolean }[] = [];
+    const constraint: JointConstraint = {
+        reason: 'a and b are tied',
+        move: (name, value, listener) => {
+            const move = { name, value, listener, cancelled: false };
+            moves.push(move);
+            return () => { move.cancelled = true; };
+        },
+        preview: async () => null,
+        blockedMessage: (name) => `${name} is stuck`,
+    };
+    return { constraint, moves };
 }
 
 function moveHarness() {
     const followed: Record<string, number>[] = [];
-    const planning: boolean[] = [];
+    const moving: boolean[] = [];
+    const warned: string[] = [];
     const followPose = (pose: Record<string, number>) => { followed.push(pose); };
-    const onPlanning = (on: boolean) => { planning.push(on); };
-    const warn = () => {};
-    const props = (constraint: JointConstraint | undefined, isSending = true) => ({ constraint, isSending, followPose, onPlanning, warn });
-    return { followed, planning, props };
+    const onMoving = (on: boolean) => { moving.push(on); };
+    const warn = (text: string) => { warned.push(text); };
+    const props = (constraint: JointConstraint | undefined, isSending = true) => ({ constraint, isSending, followPose, onMoving, warn });
+    return { followed, moving, warned, props };
 }
 
-test('a move under a constraint asks the planner to hold the link, and follows it to the end', async () => {
-    const { sent, answer, feedback } = fakeBridge();
-    const { followed, planning, props } = moveHarness();
-    const hook = await renderHook(usePlannedMove, props(opposite));
+test('a move under a constraint is made by it, and followed to the end', async () => {
+    const { constraint, moves } = fakeConstraint();
+    const { followed, moving, warned, props } = moveHarness();
+    const hook = await renderHook(useConstrainedMove, props(constraint));
     await act(async () => hook.result.current('a', 1));
-    assert.deepEqual(sent[0].args, { joint_names: ['a'], positions: [1], held_link: 'tip', max_velocity: 0 });
-    await feedback(sent[0].id, 0.5);
-    await answer({ op: 'action_result', id: sent[0].id, status: 4, result: true, values: { success: true, message: '' } });
+    assert.deepEqual([moves[0].name, moves[0].value], ['a', 1]);
+    await act(async () => moves[0].listener.onPose({ a: 0.5 }));
+    await act(async () => moves[0].listener.onBlocked('a'));
+    await act(async () => moves[0].listener.onEnd('a did not move'));
     assert.deepEqual(followed, [{ a: 0.5 }]);
-    assert.deepEqual(planning, [true, false]);
+    assert.deepEqual(moving, [true, false]);
+    assert.deepEqual(warned, ['a is stuck']);
     await hook.unmount();
 });
 
-test('what the planner still says about a replaced move is ignored', async () => {
-    const { sent, answer, feedback } = fakeBridge();
-    const { followed, planning, props } = moveHarness();
-    const hook = await renderHook(usePlannedMove, props(opposite));
+test('what is still said about a replaced move is ignored', async () => {
+    const { constraint, moves } = fakeConstraint();
+    const { followed, moving, props } = moveHarness();
+    const hook = await renderHook(useConstrainedMove, props(constraint));
     await act(async () => hook.result.current('a', 1));
     await act(async () => hook.result.current('a', -1));
-    await feedback(sent[0].id, 0.5);
-    await answer({ op: 'action_result', id: sent[0].id, status: 6, result: true, values: { success: false, message: 'replaced' } });
+    await act(async () => moves[0].listener.onPose({ a: 0.5 }));
+    await act(async () => moves[0].listener.onEnd('replaced'));
     assert.deepEqual(followed, []);
-    assert.equal(planning.includes(false), false);
+    assert.equal(moving.includes(false), false);
     await hook.unmount();
 });
 
-test('a move whose constraint ends is cancelled, and followed until the planner has braked', async () => {
-    const { sent, answer, feedback } = fakeBridge();
-    const { followed, planning, props } = moveHarness();
-    const hook = await renderHook(usePlannedMove, props(opposite));
+test('a move whose constraint ends is cancelled, and followed until it has stopped', async () => {
+    const { constraint, moves } = fakeConstraint();
+    const { followed, moving, warned, props } = moveHarness();
+    const hook = await renderHook(useConstrainedMove, props(constraint));
     await act(async () => hook.result.current('a', 1));
     await hook.rerender(props(undefined));
-    assert.deepEqual(sent.map(({ op }) => op), ['send_action_goal', 'cancel_action_goal']);
-    await feedback(sent[0].id, 0.2);
+    assert.equal(moves[0].cancelled, true);
+    await act(async () => moves[0].listener.onPose({ a: 0.2 }));
     assert.deepEqual(followed, [{ a: 0.2 }]);
-    assert.deepEqual(planning, [true], 'the planner still commands the joints');
-    await answer({ op: 'action_result', id: sent[0].id, status: 5, result: true, values: { success: false, message: 'cancelled' } });
-    assert.deepEqual(planning, [true, false]);
+    assert.deepEqual(moving, [true], 'the constraint still commands the joints');
+    await act(async () => moves[0].listener.onEnd('cancelled'));
+    assert.deepEqual(moving, [true, false]);
+    assert.deepEqual(warned, []);
     await hook.unmount();
 });
 
 test('a move is given up at once when control is lost', async () => {
-    const { sent } = fakeBridge();
-    const { planning, props } = moveHarness();
-    const hook = await renderHook(usePlannedMove, props(opposite));
+    const { constraint, moves } = fakeConstraint();
+    const { moving, props } = moveHarness();
+    const hook = await renderHook(useConstrainedMove, props(constraint));
     await act(async () => hook.result.current('a', 1));
-    await hook.rerender(props(opposite, false));
-    assert.deepEqual(sent.map(({ op }) => op), ['send_action_goal', 'cancel_action_goal']);
-    assert.deepEqual(planning, [true, false]);
+    await hook.rerender(props(constraint, false));
+    assert.equal(moves[0].cancelled, true);
+    assert.deepEqual(moving, [true, false]);
     await hook.unmount();
 });
 
 test('while a module ties the joints, the other modules see Control Robot OFF and cannot move them', async () => {
     const moved: string[] = [];
+    const { constraint: opposite } = fakeConstraint();
     const page: ControlPage = {
-        isSending: true, joints: [], loadPose: () => moved.push('load'), publishPose: () => moved.push('publish'), moveJointFraction: () => moved.push('fraction'),
+        warn: () => {}, isSending: true, joints: [], loadPose: () => moved.push('load'), publishPose: () => moved.push('publish'), moveJointFraction: () => moved.push('fraction'),
     };
     const seen: Record<string, ControlPage> = {};
     const module = (key: string, jointConstraint?: JointConstraint) => ({

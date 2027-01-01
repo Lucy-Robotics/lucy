@@ -5,24 +5,23 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { JointConstraint } from '../features/jointConstraint.ts';
-import { requestPlan, type MoveGoal } from '../Services/ros/handlers/MoveJoints.handler.ts';
 import type { JointPositions } from '../Utils/jointStateMessage.ts';
 import { useJointMove, type JointMoveStore } from './useJointMove.ts';
 
-interface PlannedPreviewOptions {
+interface ConstrainedPreviewOptions {
     store: JointMoveStore;
     constraint: JointConstraint | undefined;
     isSending: boolean;
 }
 
 /**
- * Where the planner would end a move made under a constraint. `preview` is undefined without a constraint,
- * null until the planner answers; `ask` is for a move that ends without the slider being held.
+ * Where a move made under a constraint would end. `preview` is undefined without a constraint,
+ * null until the constraint answers; `ask` is for a move that ends without the slider being held.
  */
-export function usePlannedPreview({ store, constraint, isSending }: PlannedPreviewOptions) {
+export function useConstrainedPreview({ store, constraint, isSending }: ConstrainedPreviewOptions) {
     const held = useJointMove(store);
     const [planned, setPlanned] = useState<JointPositions | null>(null);
-    const wanted = useRef<MoveGoal | null>(null);
+    const wanted = useRef<(() => Promise<JointPositions | null>) | null>(null);
     const asking = useRef(false);
     const epoch = useRef(0);
     const sent = useRef(false);
@@ -38,10 +37,10 @@ export function usePlannedPreview({ store, constraint, isSending }: PlannedPrevi
         if (asking.current) return;
         asking.current = true;
         while (wanted.current) {
-            const goal = wanted.current;
+            const preview = wanted.current;
             const asked = epoch.current;
             wanted.current = null;
-            const pose = await requestPlan(goal);
+            const pose = await preview();
             if (asked === epoch.current) setPlanned(pose);
         }
         asking.current = false;
@@ -49,7 +48,7 @@ export function usePlannedPreview({ store, constraint, isSending }: PlannedPrevi
 
     const request = useCallback((name: string, value: number) => {
         if (!constraint || !isSending) return;
-        wanted.current = { name, value, heldLink: constraint.heldLinkFor(name) };
+        wanted.current = () => constraint.preview(name, value);
         void flush();
     }, [constraint, isSending, flush]);
 

@@ -37,8 +37,8 @@ import { useStackStatus } from '../hooks/useStackStatus.ts';
 import { useRobotWait } from '../hooks/useRobotWait.ts';
 import { useHeld, useSwitchHold } from '../hooks/useSwitchHold.ts';
 import { useHudWarning } from '../hooks/useHudWarning.ts';
-import { usePlannedMove } from '../hooks/usePlannedMove.ts';
-import { usePlannedPreview } from '../hooks/usePlannedPreview.ts';
+import { useConstrainedMove } from '../hooks/useConstrainedMove.ts';
+import { useConstrainedPreview } from '../hooks/useConstrainedPreview.ts';
 import { usePublishTargetPose } from '../hooks/usePublishTargetPose.ts';
 import { useActiveHardwareRos } from '../contexts/ActiveHardwareRosContext';
 import { useRobotInstancesContext } from '../contexts/RobotInstancesContext.tsx';
@@ -633,9 +633,9 @@ export const RobotControlPanel: React.FC = () => {
 
     const followPose = useCallback((poseJoints: Record<string, number>) => { showPose(poseJoints, true); }, [showPose]);
 
-    const onPlanning = useCallback((planning: boolean) => {
-        lastStreamedRef.current = planning ? Infinity : performance.now();
-        if (!planning) setJoints(jointsRef.current);
+    const onMoving = useCallback((moving: boolean) => {
+        lastStreamedRef.current = moving ? Infinity : performance.now();
+        if (!moving) setJoints(jointsRef.current);
     }, []);
 
     const { warning, warn } = useHudWarning();
@@ -649,13 +649,13 @@ export const RobotControlPanel: React.FC = () => {
     }, isHeld);
     const liveWindows = useModuleWindows(controlPage);
     const constraint = liveWindows.find(({ jointConstraint }) => jointConstraint)?.jointConstraint;
-    const { preview, ask } = usePlannedPreview({ store: jointMoveStore, constraint, isSending });
+    const { preview, ask } = useConstrainedPreview({ store: jointMoveStore, constraint, isSending });
     usePublishTargetPose(jointMoveStore, joints, isSending, preview);
-    const planMove = usePlannedMove({ constraint, isSending, followPose, onPlanning, warn });
+    const moveConstrained = useConstrainedMove({ constraint, isSending, followPose, onMoving, warn });
     moveConstrainedRef.current = (name, value) => {
         if (!constraint || !isSendingRef.current) return false;
         ask(name, value);
-        planMove(name, value);
+        moveConstrained(name, value);
         return true;
     };
     const heldWindows = useHeld(liveWindows, isHeld);

@@ -4,10 +4,11 @@
  */
 
 import type ROSLIB from 'roslib';
-import type { JointPositions } from '../../../Utils/jointStateMessage.ts';
-import { RosService } from '../ros.service.ts';
-import { tapRosJson } from '../tapRosJson.ts';
-import { callRosService } from '../callRosService.ts';
+import type { MoveListener } from '@panel/features/jointConstraint.ts';
+import type { JointPositions } from '@panel/Utils/jointStateMessage.ts';
+import { RosService } from '@panel/Services/ros/ros.service.ts';
+import { tapRosJson } from '@panel/Services/ros/tapRosJson.ts';
+import { callRosService } from '@panel/Services/ros/callRosService.ts';
 
 const ACTION = '/lucy/move_joints';
 const ACTION_TYPE = 'lucy_msgs/action/MoveJoints';
@@ -20,13 +21,6 @@ export interface MoveGoal {
     name: string;
     value: number;
     heldLink: string;
-}
-
-export interface MoveListener {
-    onPose: (pose: JointPositions) => void;
-    onBlocked: (joint: string) => void;
-    /** With why, when the move did not run to its end. */
-    onEnd: (failure?: string) => void;
 }
 
 type Bridge = ROSLIB.Ros & { callOnConnection: (message: Record<string, unknown>) => void };
