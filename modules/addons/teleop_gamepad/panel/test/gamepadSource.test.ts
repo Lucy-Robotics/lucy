@@ -11,7 +11,7 @@ import type { GamepadStatus } from '../gamepadNode.ts';
 globalThis.requestAnimationFrame = (frame) => setTimeout(() => frame(0), 0) as unknown as number;
 globalThis.cancelAnimationFrame = (frame) => clearTimeout(frame);
 
-const DUALSENSE = 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)';
+const DUALSENSE = 'DualSense Wireless Controller (STANDARD GAMEPAD)';
 const XBOX = 'Xbox 360 Controller (XInput STANDARD GAMEPAD)';
 const SET_PARAMETERS = '/lucy_teleop_gamepad/set_parameters_atomically';
 const axis = (index: number) => ({ axis: index, invert: false, deadzone: 0.08 });
@@ -149,6 +149,8 @@ test('a layout chosen by hand stays, and saves', async (t) => {
 test('a Sony or an Xbox gamepad is drawn as itself, and raw values stay raw', async (t) => {
     assert.equal(drawnLayout('xbox', 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)'), 'playstation');
     assert.equal(drawnLayout('xbox', '054c-0ce6-DualSense Wireless Controller'), 'playstation');
+    assert.equal(drawnLayout('xbox', 'DUALSHOCK 4 Wireless Controller (STANDARD GAMEPAD)'), 'playstation');
+    assert.equal(drawnLayout('playstation', 'Xbox Wireless Controller (STANDARD GAMEPAD)'), 'xbox');
     assert.equal(drawnLayout('xbox', XBOX), 'xbox');
     assert.equal(drawnLayout('playstation', XBOX), 'xbox');
     assert.equal(drawnLayout('playstation', 'Logitech Gamepad F710'), 'playstation');

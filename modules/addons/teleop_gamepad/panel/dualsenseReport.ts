@@ -5,7 +5,7 @@
 
 export const SONY_VENDOR_ID = 0x054c;
 export const DUALSENSE_PRODUCT_IDS = [0x0ce6, 0x0df2];
-export const isDualSenseId = (id: string) => /054c.*(0ce6|0df2)/i.test(id);
+export const isDualSenseId = (id: string) => /dualsense|054c.*(0ce6|0df2)/i.test(id);
 export const USB_REPORT_ID = 0x02;
 export const BLUETOOTH_REPORT_ID = 0x31;
 
