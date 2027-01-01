@@ -790,7 +790,10 @@ export const RobotControlPanel: React.FC = () => {
         </div>
     );
 
-    const isAskingUser = showControlTakenModal || showConfirmTakeControlModal || managing !== null || !!lucyd?.backendChange || !!lucyd?.failedStart;
+    const canAskForControl = !isWaiting && isAnotherLucy === false;
+    const isRetakeOffered = showControlTakenModal && canAskForControl;
+    const isTakeoverAsked = showConfirmTakeControlModal && canAskForControl;
+    const isAskingUser = isRetakeOffered || isTakeoverAsked || managing !== null || !!lucyd?.backendChange || !!lucyd?.failedStart;
     const cannotDrive = !noRobot && (isControlUnavailable || controlProblem !== '' || !!drivingReason);
 
     const windowsLabel = windows.map(({ railItem }) => (railItem.caption ?? railItem.label).toLowerCase()).join(' & ');
@@ -925,7 +928,7 @@ export const RobotControlPanel: React.FC = () => {
             />
 
             <ControlTakenModal
-                isVisible={showControlTakenModal && !isWaiting}
+                isVisible={isRetakeOffered}
                 fighting={retakeCountRef.current >= 3}
                 onClose={() => {
                     retakeCountRef.current = 0;
@@ -956,7 +959,7 @@ export const RobotControlPanel: React.FC = () => {
 
             <MovableModal
                 modalName="TAKE CONTROL FROM ANOTHER CLIENT?"
-                isVisible={showConfirmTakeControlModal && !isWaiting}
+                isVisible={isTakeoverAsked}
                 onClose={() => setShowConfirmTakeControlModal(false)}
                 centered
                 initialSize={{ w: 500, h: 300 }}

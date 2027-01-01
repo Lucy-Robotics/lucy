@@ -370,6 +370,29 @@ test('control cannot be taken until the robot that answers is known to be the on
     assert.deepEqual({ isOpenedTooEarly, isOpenedOnceKnown }, { isOpenedTooEarly: false, isOpenedOnceKnown: true });
 });
 
+for (const [dialog, answer, isOurs] of [
+    ['to take control from another client', 'Take Control Anyway', false],
+    ['to retake control', 'Retake Control', true],
+] as const) {
+    test(`the question ${dialog} goes away when the robot that answers is not yours any more`, async () => {
+        const { ros, control, close } = await renderPage(undefined, ['lucy.emulator@inmoov_urdf', 'active']);
+        const button = () => [...document.querySelectorAll('button')].find(({ textContent }) => textContent === answer);
+        await ros.setConnection('connected');
+        await describeRobot(EMULATED);
+        await waitFor(() => !control().disabled);
+        if (isOurs) await ros.receive('/lucy/active_client', ControlModeHandler.getInstance().clientId);
+        await ros.receive('/lucy/active_client', 'another-panel');
+        if (!isOurs) await act(async () => control().click());
+        const isAsked = await waitFor(() => !!button());
+        await describeRobot(REAL);
+        const isStillAsked = !!button();
+        await ros.receive('/lucy/active_client', '');
+        await describeRobot(null);
+        await close();
+        assert.deepEqual({ isAsked, isStillAsked }, { isAsked: true, isStillAsked: false });
+    });
+}
+
 for (const [robot, isShown] of [['inmoov_urdf', true], ['marty_urdf', false]] as const) {
     test(`the calibration badge is ${isShown ? 'shown for the robot lucyd runs' : 'hidden when lucy_api answers for another real robot'}`, async () => {
         const { ros, close } = await renderPage(undefined, ['lucy.hardware@inmoov_urdf', 'active'], { '/config/get': { ...HARDWARE_CONFIG(), robot_package: robot } });
