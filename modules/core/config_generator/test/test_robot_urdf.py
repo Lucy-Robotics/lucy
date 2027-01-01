@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 from pathlib import Path
+from pathlib import PureWindowsPath
 import xml.etree.ElementTree as ET
 
 from lucy_config_generator.publish import PublishedFiles
@@ -27,10 +28,19 @@ def test_arguments_carry_the_files_of_the_backend(tmp_path):
     args = xacro_arguments(tmp_path, _generated(), "some.xacro")
     assert "controller_config:=/gen/controllers.yaml" in args
     assert args[-3:] == [
-        f"ros2_control_dir:={_generated().folder}",
+        f"ros2_control_dir:={_generated().folder.as_posix()}",
         "ros2_control_file:=some.xacro",
         "joint_limits_file:=/gen/joint_limits.yaml",
     ]
+
+
+def test_paths_have_no_backslash_for_the_xacro_python_expression(tmp_path):
+    folder = PureWindowsPath(r"C:\Users\lucy\generated")
+    generated = PublishedFiles(
+        folder, folder / "source.yaml", folder / "joint_limits.yaml", stamp=""
+    )
+    args = xacro_arguments(tmp_path, generated, "some.xacro")
+    assert not [arg for arg in args[1:] if "\\" in arg]
 
 
 def test_two_robots_whose_descriptions_share_a_name_get_their_own(tmp_path):

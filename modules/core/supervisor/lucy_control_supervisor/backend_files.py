@@ -24,7 +24,7 @@ def existing_files(
 ) -> dict:
     folder = controllers_yaml.parent
     limits = folder / JOINT_LIMITS_FILE
-    args = [f"ros2_control_dir:={folder}"]
+    args = [f"ros2_control_dir:={folder.as_posix()}"]
     if limits.is_file():
         args.append(f"joint_limits_file:={limits.as_posix()}")
     return {
@@ -49,7 +49,7 @@ def backend_files(config_dir: Path, package_root: Path, *, mock: bool) -> dict:
         "controllers_yaml": files.folder / CONTROLLERS_YAML,
         "ros2_control_file": xacro,
         "generated_xacro_args": (
-            f"ros2_control_dir:={files.folder}",
+            f"ros2_control_dir:={files.folder.as_posix()}",
             *files.joint_limits_args(),
         ),
         "source_yaml": files.source_yaml,

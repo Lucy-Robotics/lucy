@@ -27,7 +27,7 @@ def xacro_arguments(
     return [
         f"base_path:={(meshes or base_path).as_posix()}",
         f"controller_config:={controllers_yaml.as_posix()}",
-        f"ros2_control_dir:={generated.folder}",
+        f"ros2_control_dir:={generated.folder.as_posix()}",
         f"ros2_control_file:={ros2_control_xacro}",
         *generated.joint_limits_args(),
     ]

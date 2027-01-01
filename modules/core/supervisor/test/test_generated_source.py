@@ -110,7 +110,7 @@ def test_each_mode_runs_on_the_files_of_its_backend(robot, mock, backend, plugin
     folder = backend_dir_for(config_dir, backend)
     assert cfg.controllers_yaml == folder / "controllers.yaml"
     assert cfg.source_yaml == folder / "source.yaml"
-    assert f"ros2_control_dir:={folder}" in cfg.generated_xacro_args
+    assert f"ros2_control_dir:={folder.as_posix()}" in cfg.generated_xacro_args
     text = (folder / cfg.ros2_control_file).read_text(encoding="utf-8")
     assert set(re.findall("<plugin>(.*?)</plugin>", text)) == {plugin}
     assert cfg.controllers_yaml.is_file()

@@ -99,7 +99,7 @@ def test_existing_files_give_the_xacro_their_folder(
         controllers_yaml=str(folder / "controllers.yaml"),
         use_mock_hardware=mock,
     )._cfg()
-    expected = [f"ros2_control_dir:={folder}"]
+    expected = [f"ros2_control_dir:={folder.as_posix()}"]
     if has_limits:
         expected.append(f"joint_limits_file:={limits.as_posix()}")
     assert list(cfg.generated_xacro_args) == expected
