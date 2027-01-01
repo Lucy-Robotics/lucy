@@ -31,6 +31,7 @@ from .registry_lock import RegistryLock
 from ..firmware_client import FirmwareBackend
 from ..gate import ControlGate
 from ..gate import gate_due
+from ..homing_reader import HomingReader
 from ..identity import Identity
 from ..identity import plugged_arms
 from ..identity import resolve_identity
@@ -74,6 +75,7 @@ class CalibrationNode(Node):
         self._session: Session | None = None
         self._backend: FirmwareBackend | None = None
         self._last_identity = Identity("unreachable")
+        self._homing = HomingReader()
 
         reentrant = ReentrantCallbackGroup()
         # Requests and polling in separate groups, serialized by self._mutex instead: the
@@ -146,6 +148,7 @@ class CalibrationNode(Node):
     ) -> CalibrationCommand.Response:
         with self._mutex:
             try:
+                self._homing.forget()
                 self._session.command(req.command, req.argument)
                 res.success = True
             except SessionError as e:
@@ -165,6 +168,7 @@ class CalibrationNode(Node):
             profile=self._profile,
             backend=self._backend,
             store=self._store,
+            homing=self._homing,
         )
         return self._last_identity
 
