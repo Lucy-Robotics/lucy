@@ -13,7 +13,8 @@ const TRIGGERS: { value: TriggerEffect; label: string }[] = [
     { value: 'free', label: 'Free' }, { value: 'stiff', label: 'Stiff' }, { value: 'click', label: 'Click' },
 ];
 const PLAYERS = [0, 0b00100, 0b01010, 0b10101, 0b11011, 0b11111].map((value, player) => ({ value, label: player ? `${player}` : 'Off' }));
-const START: Required<Effects> = { colour: [0, 0, 255], playerLights: 0, l2: 'free', r2: 'free' };
+type Choices = Required<Effects> & Record<'l2' | 'r2', TriggerEffect>;
+const START: Choices = { colour: [0, 0, 255], playerLights: 0, l2: 'free', r2: 'free' };
 
 const toHex = (colour: Rgb) => `#${colour.map((part) => part.toString(16).padStart(2, '0')).join('')}`;
 const toRgb = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)) as unknown as Rgb;
@@ -27,7 +28,7 @@ const Setting = ({ label, children }: { label: string; children: ReactNode }) =>
 
 export function DualSenseEffects({ device }: { device: HidDevice }) {
     const [effects, setEffects] = useState(START);
-    const change = (next: Partial<Effects>) => setEffects((current) => ({ ...current, ...next }));
+    const change = (next: Partial<Choices>) => setEffects((current) => ({ ...current, ...next }));
     const touched = effects !== START;
 
     useEffect(() => {

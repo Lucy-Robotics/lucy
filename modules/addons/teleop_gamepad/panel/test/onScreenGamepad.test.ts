@@ -158,7 +158,7 @@ const RELEASES: [string, (page: Awaited<ReturnType<typeof openGamepad>>) => Prom
     ['a resize', () => act(async () => { window.dispatchEvent(new window.Event('resize')); })],
     ['a rotation', () => act(async () => { window.dispatchEvent(new window.Event('orientationchange')); })],
     ['a hidden page', () => showPage(true)],
-    ['another source', ({ choose }) => choose('Plugged into the robot')],
+    ['another source', ({ choose }) => choose('Robot (host)')],
     ['a closed window', ({ rail }) => rail()],
     ['a lost control', () => act(async () => setSending(false))],
     ['a robot that disarms', ({ ros }) => ros.receive(STATUS_TOPIC, { ...STATUS, enabled: false })],
@@ -235,11 +235,10 @@ const sources = () => [...document.querySelectorAll('.lucy-movable-modal label')
 test('an arm, which does not read the panel gamepad, does not offer the on-screen one', async (t) => {
     const { actions, controller, controls, speed_scale } = STATUS;
     await openWindow(t, true, false, { actions, controller, controls, speed_scale });
-    assert.deepEqual(sources(), ['Plugged into the robot', 'Plugged into this device']);
+    assert.deepEqual(sources(), ['Robot (host)', 'Web browser (this device)']);
 });
 
-test('on the computer that runs Lucy, the on-screen gamepad stays beside the only other one', async (t) => {
+test('on the computer that runs Lucy, the on-screen gamepad is offered too', async (t) => {
     await openWindow(t, true, false, STATUS, 'ws://localhost:4173/api/ros');
-    assert.deepEqual(sources(), ['Plugged into this device', 'On-screen gamepad']);
-    assert.equal(document.querySelector<HTMLInputElement>('input[type="radio"]:checked')!.value, 'browser');
+    assert.deepEqual(sources(), ['Robot (host)', 'Web browser (this device)', 'On-screen gamepad']);
 });
