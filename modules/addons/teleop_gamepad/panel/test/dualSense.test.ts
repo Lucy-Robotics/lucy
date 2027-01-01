@@ -85,6 +85,10 @@ test('the driving feedback leaves L2 and the player lights alone', () => {
 
 test('only a DualSense gets the DualSense view', () => {
     assert.equal(isDualSenseId(DUALSENSE_ID), true);
+    assert.equal(isDualSenseId('DualSense Wireless Controller (STANDARD GAMEPAD)'), true);
+    assert.equal(isDualSenseId('DualSense Edge Wireless Controller (STANDARD GAMEPAD)'), true);
+    assert.equal(isDualSenseId('054c-0ce6-Wireless Controller'), true);
+    assert.equal(isDualSenseId('DUALSHOCK 4 Wireless Controller (STANDARD GAMEPAD)'), false);
     assert.equal(isDualSenseId('Xbox 360 Controller (XInput STANDARD GAMEPAD)'), false);
 });
 
