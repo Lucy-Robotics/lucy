@@ -62,4 +62,5 @@ def start_lucy_api(_context):
             additional_env={"PORT_API": str(port)},
             on_exit=Shutdown(reason="lucy_api stopped") if serves_panel else None,
         ),
+        Node(package="lucy_planner", executable="lucy-planner", output="screen"),
     ]

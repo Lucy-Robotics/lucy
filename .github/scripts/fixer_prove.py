@@ -16,7 +16,7 @@ TIMEOUT = 15 * 60
 # Only a person with a robot can try a change of these.
 MOVES_THE_ROBOT = (
     "modules/robots/", "modules/backends/hardware/",
-    "modules/core/api/src/", "modules/core/calibration/", "modules/core/config_generator/", "modules/core/supervisor/",
+    "modules/core/api/src/", "modules/core/planner/src/", "modules/core/calibration/", "modules/core/config_generator/", "modules/core/supervisor/",
     "modules/addons/navigation/", "modules/addons/poses/", "modules/addons/random/", "modules/addons/reset/",
     "modules/addons/teleop_",
 )

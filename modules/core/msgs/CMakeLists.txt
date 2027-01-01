@@ -9,6 +9,7 @@ find_package(builtin_interfaces REQUIRED)
 rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/RawSensor.msg"
   "action/ConfigurePipeline.action"
+  "action/MoveJoints.action"
   "srv/GetInt.srv"
   "srv/ClientControl.srv"
   "srv/ControlLock.srv"

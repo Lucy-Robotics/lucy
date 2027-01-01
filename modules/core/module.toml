@@ -208,6 +208,11 @@ type = "rosapi_msgs/srv/TopicsForType"
 name = "/configure_pipeline"
 type = "lucy_msgs/action/ConfigurePipeline"
 
+[[api.action]]
+name = "/lucy/move_joints"
+type = "lucy_msgs/action/MoveJoints"
+control = true
+
 [[api.stream]]
 kind = "joints"
 name = "/joint_states"
@@ -248,6 +253,7 @@ exec = ["ros2", "run", "lucy_api", "lucy-api"]
 env = { PORT_API = "%p" }
 restart_on = ["addon"]
 requires = ["core.zenohd@%i"]
+wants = ["core.planner@%i"]
 after = ["core.zenohd@%i", "core.config@%i"]
 ready = { tcp = "%p", timeout = 60 }
 restart = "on-failure"
@@ -255,6 +261,15 @@ restart_sec = 2
 
 [units."api@".resources]
 tcp_ports = 1
+
+[units."planner@"]
+type = "service"
+description = "Timed joint motion (lucy_planner) for one robot instance"
+exec = ["ros2", "run", "lucy_planner", "lucy-planner"]
+requires = ["core.zenohd@%i"]
+after = ["core.zenohd@%i"]
+restart = "on-failure"
+restart_sec = 2
 
 [units."config@"]
 type = "service"

@@ -16,7 +16,8 @@
         "lucy_config_pipeline",
         "lucy_config_store",
         "lucy_control_supervisor",
-        "lucy_msgs"
+        "lucy_msgs",
+        "lucy_planner"
       ],
       "panel": false,
       "pixi_feature": true,
@@ -27,6 +28,11 @@
             "control": false,
             "name": "/configure_pipeline",
             "type": "lucy_msgs/action/ConfigurePipeline"
+          },
+          {
+            "control": true,
+            "name": "/lucy/move_joints",
+            "type": "lucy_msgs/action/MoveJoints"
           }
         ],
         "service": [
