@@ -37,14 +37,11 @@ export function readBrowserGamepad(): BrowserGamepad | null {
 }
 
 /** Polls the first gamepad paired to this computer every frame; null while there is none. */
-export function useBrowserGamepad(enabled = true): BrowserGamepad | null {
+export function useBrowserGamepad(): BrowserGamepad | null {
     const [pad, setPad] = useState<BrowserGamepad | null>(null);
 
     useEffect(() => {
-        if (!enabled || typeof navigator.getGamepads !== 'function') {
-            setPad(null);
-            return;
-        }
+        if (typeof navigator.getGamepads !== 'function') return;
         let frame = 0;
         const poll = () => {
             const next = readBrowserGamepad();
@@ -56,7 +53,7 @@ export function useBrowserGamepad(enabled = true): BrowserGamepad | null {
         };
         poll();
         return () => cancelAnimationFrame(frame);
-    }, [enabled]);
+    }, []);
 
     return pad;
 }

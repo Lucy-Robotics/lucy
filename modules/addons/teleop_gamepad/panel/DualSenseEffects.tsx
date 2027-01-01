@@ -28,9 +28,14 @@ const Setting = ({ label, children }: { label: string; children: ReactNode }) =>
 export function DualSenseEffects({ device }: { device: HidDevice }) {
     const [effects, setEffects] = useState(START);
     const change = (next: Partial<Effects>) => setEffects((current) => ({ ...current, ...next }));
+    const touched = effects !== START;
 
-    useEffect(() => sendEffects(device, effects), [device, effects]);
-    useEffect(() => () => sendEffects(device, START), [device]);
+    useEffect(() => {
+        if (touched) sendEffects(device, effects);
+    }, [device, effects, touched]);
+    useEffect(() => {
+        if (touched) return () => sendEffects(device, START);
+    }, [device, touched]);
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

@@ -11,6 +11,8 @@ Its parameters are in `ros/config/joy.yaml`.
 ## Controllers and rebinding
 
 GAMEPAD in the left bar of the control page opens a window that picks the controller: Xbox (also the Logitech F710 in X mode), PlayStation, or any gamepad as raw values: each numbered button on or off, and a bar per axis.
+It opens on the gamepad of this device once the browser sees one, else on the robot's, until you choose.
+A Sony gamepad on this device is drawn as a PlayStation one, without changing what is saved.
 The window asks for a gamepad until one sends, then its drawing lights up live, and hovering a button or a stick tells its action.
 While it is open, the control panel does not drive the car.
 To rebind an action, click Rebind and press the button, or move the axis, within 5 s: Esc or Cancel keeps the old binding.
@@ -21,13 +23,14 @@ Saving stops the car: release the deadman before driving again.
 
 ## DualSense
 
-With the DualSense on the device showing the panel, GAMEPAD, "Plugged into this device", then Connect the DualSense shows:
+Open GAMEPAD and press a button on the DualSense of the device showing the panel, then Connect the DualSense: next times it connects by itself.
+It shows:
 
 - the touchpad, with up to two fingers and its click,
 - the tilt, from the accelerometer, and the rotation speed, from the gyroscope, both without the factory calibration.
 
 It sets the light bar, the player lights, and how L2 and R2 push back: free, stiff, or a click point.
-Closing the window frees the triggers.
+They change only when you pick a setting, and closing the window frees the triggers.
 This uses WebHID: Chrome or Edge, on `localhost` or `https`, not `http://<ip>`.
 
 Vibrate works with any gamepad the browser can vibrate, for half a second.
