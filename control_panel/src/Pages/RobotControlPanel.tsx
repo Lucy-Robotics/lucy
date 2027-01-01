@@ -36,6 +36,7 @@ import { backendModule } from '../Services/lucyd/launch.ts';
 import { useStackStatus } from '../hooks/useStackStatus.ts';
 import { useRobotWait } from '../hooks/useRobotWait.ts';
 import { useHeld, useSwitchHold } from '../hooks/useSwitchHold.ts';
+import { useHudWarning } from '../hooks/useHudWarning.ts';
 import { usePlannedMove } from '../hooks/usePlannedMove.ts';
 import { usePlannedPreview } from '../hooks/usePlannedPreview.ts';
 import { usePublishTargetPose } from '../hooks/usePublishTargetPose.ts';
@@ -637,8 +638,10 @@ export const RobotControlPanel: React.FC = () => {
         if (!planning) setJoints(jointsRef.current);
     }, []);
 
+    const { warning, warn } = useHudWarning();
     const controlPage = useHeld<ControlPage>({
         isSending,
+        warn,
         joints,
         loadPose: handleLoadPose,
         publishPose,
@@ -648,7 +651,7 @@ export const RobotControlPanel: React.FC = () => {
     const constraint = liveWindows.find(({ jointConstraint }) => jointConstraint)?.jointConstraint;
     const { preview, ask } = usePlannedPreview({ store: jointMoveStore, constraint, isSending });
     usePublishTargetPose(jointMoveStore, joints, isSending, preview);
-    const planMove = usePlannedMove({ constraint, isSending, followPose, onPlanning });
+    const planMove = usePlannedMove({ constraint, isSending, followPose, onPlanning, warn });
     moveConstrainedRef.current = (name, value) => {
         if (!constraint || !isSendingRef.current) return false;
         ask(name, value);
@@ -734,6 +737,9 @@ export const RobotControlPanel: React.FC = () => {
                         <span className="wait-problem-text">{controlProblem}</span>
                     </div>
                 </Tooltip>
+            )}
+            {warning !== '' && (
+                <div className="chamfer-box hud-warning" role="alert">{warning}</div>
             )}
             {hudBlockedReason !== '' && (
                 <div className="chamfer-box no-servo-power" role="alert">

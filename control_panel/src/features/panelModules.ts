@@ -11,6 +11,8 @@ import type { JointConstraint } from './jointConstraint.ts';
 
 /** What the control page lends to a module's window. Joint limits and arbitration stay in the page. */
 export interface ControlPage {
+    /** Shows a warning above the 3D view for a while. */
+    warn: (text: string) => void;
     /** Control Robot is ON: this client drives the robot. */
     isSending: boolean;
     /** The joints, with `currentValue`, `restValue` and the measured `actualValue` in joint radians. */

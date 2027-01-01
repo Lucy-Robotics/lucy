@@ -5,7 +5,6 @@ import { describeRobot } from '@panel-test/describeRobot.ts';
 import { after, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
-import { message } from 'antd';
 import { MemoryRouter } from 'react-router-dom';
 import { RobotControlPanel } from '@panel/Pages/RobotControlPanel.tsx';
 import { ActiveHardwareRosProvider } from '@panel/contexts/ActiveHardwareRosContext.tsx';
@@ -70,8 +69,7 @@ const type = (name: string, degrees: number) => act(async () => {
     Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(field, String(degrees));
     field.dispatchEvent(new window.Event('input', { bubbles: true }));
 });
-const warnings: string[] = [];
-message.warning = ((shown: { content: string } | string) => { warnings.push(typeof shown === 'string' ? shown : shown.content); }) as unknown as typeof message.warning;
+const warnings = () => [...page.container.querySelectorAll('.hud-warning')].map((box) => box.textContent);
 const goals = () => ros.sentMessages('send_action_goal');
 const planner = (msg: Record<string, unknown>) => act(async () => socket.onmessage!({ data: JSON.stringify({ id: goals().at(-1)!.id, ...msg }) }));
 const plannerAt = (pose: Record<string, number>, blocked = '') => planner({
@@ -122,7 +120,7 @@ test('a joint that cannot go further says so', async () => {
     await type('Rotation', 80);
     await plannerAt(POSE, 'Rotation');
     await plannerDone();
-    assert.ok(warnings.includes('TCP locked: Rotation cannot go further'));
+    assert.ok(await waitFor(() => warnings().includes('TCP locked: Rotation cannot go further')), 'above the 3D view');
 });
 
 test('with the TCP locked, the ghost shows the whole pose the planner would end in', async () => {

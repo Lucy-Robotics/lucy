@@ -4,7 +4,6 @@
  */
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { message } from 'antd';
 import type { Vector3 } from 'three';
 import type { ControlPage, ModuleWindow, PanelModule } from '@panel/features/panelModules.ts';
 import type { JointConstraint } from '@panel/features/jointConstraint.ts';
@@ -54,7 +53,7 @@ function lockAt(tcp: Tcp, joints: ControlPage['joints']): Lock {
 }
 
 /** TCP LOCK: the tool stays where it is, the other joints follow the one the user moves. */
-function useWindow({ isSending, joints }: ControlPage): ModuleWindow {
+function useWindow({ isSending, joints, warn }: ControlPage): ModuleWindow {
     const urdf = useSyncExternalStore(subscribeToUrdf, currentUrdf);
     const tcp = useMemo(() => tcpOf(urdf), [urdf]);
     const [lock, setLock] = useState<Lock | null>(null);
@@ -69,8 +68,8 @@ function useWindow({ isSending, joints }: ControlPage): ModuleWindow {
         const pose = Object.fromEntries(joints.map(({ name, currentValue }) => [name, currentValue]));
         if (endOf(held.tcp.chain, pose).distanceTo(held.point) < LOST_M) return;
         setLock(null);
-        message.warning('TCP unlocked: the arm moved');
-    }, [held, joints]);
+        warn('TCP unlocked: the arm moved');
+    }, [held, joints, warn]);
 
     return {
         group: 'pose',

@@ -4,7 +4,6 @@
  */
 
 import { useCallback, useEffect, useRef } from 'react';
-import { message } from 'antd';
 import type { JointConstraint } from '../features/jointConstraint.ts';
 import { sendMoveGoal } from '../Services/ros/handlers/MoveJoints.handler.ts';
 import type { JointPositions } from '../Utils/jointStateMessage.ts';
@@ -16,10 +15,11 @@ interface PlannedMoveOptions {
     followPose: (pose: JointPositions) => void;
     /** While true, the planner alone commands the joints. */
     onPlanning: (planning: boolean) => void;
+    warn: (text: string) => void;
 }
 
 /** Hands the moves made under a constraint to the planner, and cancels them when the constraint or our control ends. */
-export function usePlannedMove({ constraint, isSending, followPose, onPlanning }: PlannedMoveOptions) {
+export function usePlannedMove({ constraint, isSending, followPose, onPlanning, warn }: PlannedMoveOptions) {
     const current = useRef<{ cancel: () => void; cancelled: boolean } | null>(null);
 
     const end = useCallback(() => {
@@ -55,13 +55,13 @@ export function usePlannedMove({ constraint, isSending, followPose, onPlanning }
             onBlocked: (joint) => {
                 if (!isLatest() || warned) return;
                 warned = true;
-                message.warning({ content: constraint.blockedMessage(joint), key: 'joint-constraint' });
+                warn(constraint.blockedMessage(joint));
             },
             onEnd: (failure) => {
                 if (!isLatest()) return;
-                if (failure && !warned && !move.cancelled) message.warning({ content: failure, key: 'joint-constraint' });
+                if (failure && !warned && !move.cancelled) warn(failure);
                 end();
             },
         });
-    }, [constraint, followPose, onPlanning, end]);
+    }, [constraint, followPose, onPlanning, end, warn]);
 }

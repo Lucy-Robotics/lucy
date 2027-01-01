@@ -31,7 +31,8 @@ function moveHarness() {
     const planning: boolean[] = [];
     const followPose = (pose: Record<string, number>) => { followed.push(pose); };
     const onPlanning = (on: boolean) => { planning.push(on); };
-    const props = (constraint: JointConstraint | undefined, isSending = true) => ({ constraint, isSending, followPose, onPlanning });
+    const warn = () => {};
+    const props = (constraint: JointConstraint | undefined, isSending = true) => ({ constraint, isSending, followPose, onPlanning, warn });
     return { followed, planning, props };
 }
 
