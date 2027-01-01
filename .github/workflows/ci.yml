@@ -105,7 +105,7 @@ jobs:
             api:
               - *shared
               - modules/core/api/**
-              - modules/core/planner/**
+              - modules/addons/planner/ros/**
             mesh_tools:
               - *shared
               - tools/mesh_tools/**
@@ -505,11 +505,11 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
       - run: cargo fmt -- --check
-        working-directory: modules/core/planner
+        working-directory: modules/addons/planner/ros
       - run: cargo clippy --all-targets -- -D warnings
-        working-directory: modules/core/planner
+        working-directory: modules/addons/planner/ros
       - run: cargo test
-        working-directory: modules/core/planner
+        working-directory: modules/addons/planner/ros
 
   # Only dev writes the Pixi caches, pull requests read them: a copy per pull request overflows GitHub's 10 GB.
   # No other job of a push installs minimal-e2e, the environment of the pull requests' E2E.
