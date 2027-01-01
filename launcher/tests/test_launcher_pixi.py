@@ -576,6 +576,7 @@ def test_orphan_signature_covers_latching_and_locking_nodes():
     assert _matches_orphan_signature(f"{ws}/install/lucy_config_pipeline/lib/config_pipeline_node")
     assert _matches_orphan_signature(f"{ws}/install/lucy_api/lib/lucy_api/lucy-api")
     assert not _matches_orphan_signature("/usr/bin/lucy-api-docs")
+    assert _matches_orphan_signature(f"{ws}/install/lucy_planner/lib/lucy_planner/lucy-planner")
     # The launcher itself must never match, or it would reap its own process.
     assert not _matches_orphan_signature(f"python -m launcher")
     assert not _matches_orphan_signature(f"{ws}/Lucy.py")

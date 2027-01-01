@@ -72,6 +72,7 @@ public class StackGuardTests
         ProcessSnapshot P(string cmd, string exe = "") => new(42, "python", cmd, exe);
         Assert.True(StackGuard.IsLucyOrphan(P(@"C:\Lucy\install\lib\lucy_api\lucy-api.exe"), root, 1));
         Assert.False(StackGuard.IsLucyOrphan(P(@"C:\Other\install\lib\lucy_api\lucy-api.exe"), root, 1));
+        Assert.True(StackGuard.IsLucyOrphan(P(@"C:\Lucy\install\lib\lucy_planner\lucy-planner.exe"), root, 1));
         Assert.True(StackGuard.IsLucyOrphan(P(@"node C:\Lucy\control_panel\node_modules\vite\bin\vite.js"), root, 1));
         Assert.False(StackGuard.IsLucyOrphan(P(@"node C:\Lucy\docs\vite.js"), root, 1));
         Assert.False(StackGuard.IsLucyOrphan(P(@"C:\Lucy\.pixi\envs\default\python.exe -m launcher"), root, 1));
