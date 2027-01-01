@@ -21,7 +21,7 @@ export interface HidDevice extends EventTarget {
     receiveFeatureReport(reportId: number): Promise<DataView>;
 }
 
-interface Hid {
+interface Hid extends EventTarget {
     getDevices(): Promise<HidDevice[]>;
     requestDevice(options: { filters: { vendorId: number; productId: number }[] }): Promise<HidDevice[]>;
 }
@@ -59,13 +59,23 @@ function openDualSense(find: (api: Hid) => Promise<HidDevice[]>) {
     opening ??= openFirst(find(api)).catch(() => setCurrent(null)).finally(() => { opening = null; });
 }
 
+const openGranted = () => openDualSense((api) => api.getDevices());
 const connect = () => openDualSense((api) => api.requestDevice({
     filters: DUALSENSE_PRODUCT_IDS.map((productId) => ({ vendorId: SONY_VENDOR_ID, productId })),
 }));
 
 export function useDualSenseDevice() {
     const device = useSyncExternalStore(subscribe, () => current);
-    useEffect(() => openDualSense((api) => api.getDevices()), []);
+    useEffect(() => {
+        openGranted();
+        const api = hid();
+        api?.addEventListener('connect', openGranted);
+        api?.addEventListener('disconnect', openGranted);
+        return () => {
+            api?.removeEventListener('connect', openGranted);
+            api?.removeEventListener('disconnect', openGranted);
+        };
+    }, []);
     return { supported: !!hid(), device, connect };
 }
 
