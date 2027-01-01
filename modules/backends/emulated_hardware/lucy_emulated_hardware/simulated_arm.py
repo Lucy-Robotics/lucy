@@ -27,7 +27,7 @@ from lucy_mujoco.real_time_pace import RealTimePace
 from lucy_mujoco.simulation import Simulation
 import numpy as np
 
-FOLDER = Path(".lucy/emulated_usb")
+USB_FOLDER_ENV = "LUCY_EMULATED_USB"
 SERIAL_NUMBER = "SIMULATED-ARM"
 ROOM_CELSIUS = 25
 TICKS_PER_TURN = 4096
@@ -123,11 +123,8 @@ def run(
 ) -> None:
     arm = SimulatedArm(simulation)
     pace = RealTimePace()
-    with plugged_in(FOLDER, SERIAL_NUMBER) as port:
-        log.info(
-            "simulated arm plugged in, start Lucy with LUCY_EMULATED_USB=%s",
-            FOLDER.absolute(),
-        )
+    with plugged_in(usb_folder(), SERIAL_NUMBER) as port:
+        log.info("simulated arm plugged in")
         while not stop.is_set():
             if select.select([port], [], [], TICK_S)[0]:
                 os.write(port, arm.servos.answer(os.read(port, 4096)))
@@ -135,8 +132,14 @@ def run(
             on_tick()
 
 
+def usb_folder() -> Path:
+    return Path(os.environ[USB_FOLDER_ENV])
+
+
 def main() -> None:
-    robot_root = Path(sys.argv[1]).resolve()
-    os.environ[CONFIG_DIR_ENV] = str(FOLDER.absolute() / "as_built")
-    urdf = stack.write_simulated_stack(robot_root, FOLDER)
-    open_simulation(__name__, str(urdf), Path(".lucy/headless").exists())
+    robot_root, headless_marker = (
+        Path(argument).resolve() for argument in sys.argv[1:]
+    )
+    os.environ[CONFIG_DIR_ENV] = str(usb_folder().absolute() / "as_built")
+    urdf = stack.write_simulated_stack(robot_root, usb_folder())
+    open_simulation(__name__, str(urdf), headless_marker.exists())

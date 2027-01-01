@@ -11,7 +11,7 @@ import { instanceStack } from '../Services/lucyd/instances.ts';
 import { allStopped, launchRobots, launchSections, liveUnitsOf, planStart, refusesRobot, shortName, stillStopping } from '../Services/lucyd/launch.ts';
 import type { StartPlan } from '../Services/lucyd/launch.ts';
 import type { Reply, UnitSummary } from '../Services/lucyd/types.ts';
-import { HARDWARE_BACKEND } from '../Utils/backendSwitchMenu.ts';
+import { runsHardwareStack } from '../Utils/backendSwitchMenu.ts';
 import { lucydStackStatus } from '../Utils/lucydStackStatus.ts';
 import type { LucyModules } from '../Utils/lucyModules.ts';
 import { moduleNames } from '../Utils/robotPackages.ts';
@@ -202,8 +202,8 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
     const didStartFail = launch?.phase === 'started' && running === null && failed.length > 0;
     const failure = launch?.error ?? (didStartFail ? failed.join(', ') : null);
     // A robot always runs: the simulated one takes over from a real one that did not start.
-    const fallback = launch && shortName(launch.backend) === HARDWARE_BACKEND
-        ? backends.find((entry) => shortName(entry) !== HARDWARE_BACKEND)
+    const fallback = launch && runsHardwareStack(shortName(launch.backend))
+        ? backends.find((entry) => !runsHardwareStack(shortName(entry)))
         : undefined;
     useEffect(() => {
         if (!client || !launch || failure === null) return;
@@ -270,7 +270,7 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
     const selectRobot = useCallback((robot: string) => {
         // Never the real robot: only a click on its backend starts it.
         const other = backend && refusesRobot(backend, robot)
-            ? backends.find((entry) => shortName(entry) !== HARDWARE_BACKEND && !refusesRobot(entry, robot))
+            ? backends.find((entry) => !runsHardwareStack(shortName(entry)) && !refusesRobot(entry, robot))
             : undefined;
         if (backend && other) setBackendChange({ robot, from: shortName(backend), to: shortName(other) });
         else startRobot(robot, backend);

@@ -481,6 +481,17 @@ test('a real robot that does not start gives way to the simulated one, with its 
     await close();
 });
 
+test('the emulated hardware never takes over from a real robot that does not start', async () => {
+    const { ros, lucyd, button, pick, close } = await renderPage(['emulated_hardware', 'emulator', 'hardware'], ['lucy.emulator@inmoov_urdf', 'active']);
+    await ros.setConnection('connected');
+    assert.ok(await waitFor(() => button('Robot')?.textContent === 'InMoov'));
+    await pick('Backend', 'Hardware');
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
+    await lucyd.setUnit('lucy.hardware@inmoov_urdf', 'failed');
+    assert.ok(await waitFor(() => lucyd.commands().at(-1) === 'start lucy.emulator@inmoov_urdf'));
+    await close();
+});
+
 test('a simulated robot that fails in turn does not hide why the real one did', async () => {
     const { lucyd, button, pick, close, text } = await renderRunningInMoov();
     lucyd.printed('hardware.usb_access@inmoov_urdf', ['lucyd: starting usb', 'USB blocked', 'lucyd: exited with code 1']);

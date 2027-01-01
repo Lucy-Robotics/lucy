@@ -50,6 +50,20 @@ name = "robot"
 kind = "module"
 module_type = "robot"
 
+[units."emulated_hardware@"]
+type = "target"
+tags = ["robot"]
+description = "Real robot stack on emulated servos in MuJoCo, with the control panel"
+requires = ["emulated_hardware.robot@%i"]
+wants = ["?control_panel.dev", "core.addons@%i"]
+relaunch = false
+
+[[units."emulated_hardware@".args]]
+name = "robot"
+kind = "module"
+module_type = "robot"
+module_files = ["config/hardware/calibration_profile.yaml"]
+
 [units."hardware@"]
 type = "target"
 tags = ["robot"]
