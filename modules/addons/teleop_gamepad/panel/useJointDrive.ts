@@ -14,6 +14,7 @@ import { gripperArm } from './gripperSpeeds.ts';
 import { gripperVelocity, isHeld, jointSpeeds, triggerAngles } from './jointSpeeds.ts';
 import { jointTarget, triggerGoals, type Angles } from './jointTarget.ts';
 import { readBrowserGamepad } from './useBrowserGamepad.ts';
+import { useGripFeel } from './useGripFeel.ts';
 import { usePageVisible } from './usePageVisible.ts';
 
 export const TICK_MS = 50;
@@ -34,6 +35,7 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
     const latest = useRef({ page, status, paused });
     latest.current = { page, status, paused };
     const robotJoy = useRef<{ joy: JoyState; at: number } | null>(null);
+    const feel = useGripFeel();
     const live = usePageVisible() && page.isSending && !!status?.actions.some(({ joint, along }) => joint || along);
     const lowest = status?.lowest_mm;
     const arm = useRef<ReturnType<typeof gripperArm>>(null);
@@ -103,6 +105,7 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
             const before = previous;
             previous = joy;
             if (!joy || !drives) {
+                feel(0);
                 stop(joints);
                 return;
             }
@@ -115,6 +118,7 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
             stepped = isStep ? Object.keys(reach) : [];
             const goals = triggerAngles(joy, controls, actions, joints);
             const isFollowing = triggers.follow(goals, joints);
+            feel(isHeld(joys.browser, controls, 'deadman') ? triggers.pressure(actions) : 0);
             if (!moved && !isFollowing) return;
             const pose = { ...moved, ...goals };
             if (isFollowing || Object.keys(speeds).length === 0) settle(pose);
@@ -123,11 +127,12 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
         const timer = setInterval(tick, TICK_MS);
         return () => {
             clearInterval(timer);
+            feel(0);
             stop(jointsNow());
             setDriving(false);
             setFine(false);
         };
-    }, [live]);
+    }, [live, feel]);
 
     return { driving, fine };
 }
