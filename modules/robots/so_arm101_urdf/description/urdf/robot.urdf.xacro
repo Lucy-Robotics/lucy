@@ -11,7 +11,7 @@
   <xacro:property name="mesh_dir" value="file://$(arg base_path)/robot_description/meshes/stl"/>
 
   <lucy_capabilities effort_feedback="true"/>
-  <lucy_object name="cube" xyz="0 -0.265 0.015" size="0.03 0.03 0.03" mass="0.05"/>
+  <lucy_object name="cube" xyz="0.2 0 0.015" size="0.03 0.03 0.03" mass="0.05"/>
 
   <xacro:include filename="../robot_description/urdf/properties.xacro"/>
   <xacro:include filename="../robot_description/urdf/robot_description.urdf.xacro"/>

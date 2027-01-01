@@ -93,7 +93,7 @@ modules/robots/my_robot_urdf/
    A backend that runs the ros2_control plugin of the real robot adds `simulated="true"` to the URDF it writes: never declare it in the robot.
 7. Optional: declare a box to grab, in meters from the root link and in kilograms. Only MuJoCo reads it:
    ```xml
-   <lucy_object name="cube" xyz="0 -0.265 0.015" size="0.03 0.03 0.03" mass="0.05"/>
+   <lucy_object name="cube" xyz="0.2 0 0.015" size="0.03 0.03 0.03" mass="0.05"/>
    ```
 
 ### 3.2 Meshes
