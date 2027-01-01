@@ -83,7 +83,7 @@ export function WheelDrive({ page: { isSending } }: RobotComponentProps) {
                     <Alert
                         type="warning"
                         showIcon
-                        message={`${gamepad.id}: unknown layout, its raw buttons are used. Check the bindings in GAMEPAD.`}
+                        title={`${gamepad.id}: unknown layout, its raw buttons are used. Check the bindings in GAMEPAD.`}
                     />
                 )}
             </div>

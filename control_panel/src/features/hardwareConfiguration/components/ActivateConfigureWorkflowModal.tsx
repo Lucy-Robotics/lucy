@@ -200,13 +200,13 @@ export function ActivateConfigureWorkflowModal(props: ActivateConfigureWorkflowM
                 </>
             }
         >
-            <Space direction="vertical" style={{ width: '100%' }} size="middle">
+            <Space orientation="vertical" style={{ width: '100%' }} size="middle">
                 {awaitingEnableConfirm ? (
                     <Alert
                         type="error"
                         showIcon
                         icon={<WarningOutlined />}
-                        message="ENABLE ACTUATORS ON REAL HARDWARE?"
+                        title="ENABLE ACTUATORS ON REAL HARDWARE?"
                         description={
                             <div>
                                 <p style={{ marginTop: 0 }}>
@@ -308,14 +308,14 @@ export function ActivateConfigureWorkflowModal(props: ActivateConfigureWorkflowM
                         label="TARGET"
                         value={selectedTargetConfigName || ''}
                     />
-                    <Divider type="vertical" />
+                    <Divider orientation="vertical" />
                     <Text strong style={{ color: UI_TEXT_PRIMARY_ON_DARK }}>
                         ROBOT PACKAGE:{' '}
                     </Text>
                     <Text style={{ color: UI_ACCENT_GREEN }}>{serverRobotPackage || '—'}</Text>
                 </Card>
                 {!canRun && runBlockedReason && !workflowRunning ? (
-                    <Alert type="warning" showIcon message={runBlockedReason} />
+                    <Alert type="warning" showIcon title={runBlockedReason} />
                 ) : null}
 
                 <Divider style={{ margin: '8px 0' }} />
@@ -355,7 +355,7 @@ export function ActivateConfigureWorkflowModal(props: ActivateConfigureWorkflowM
                                         opacity: s.status === 'pending' ? 0.75 : 1,
                                     }}
                                 >
-                                    <Space direction="vertical" size={4} style={{ width: '100%' }}>
+                                    <Space orientation="vertical" size={4} style={{ width: '100%' }}>
                                         <Space size={6}>
                                             {stepIcon(s.status)}
                                             <Text strong style={{ color: UI_TEXT_PRIMARY_ON_DARK, fontSize: 12 }}>

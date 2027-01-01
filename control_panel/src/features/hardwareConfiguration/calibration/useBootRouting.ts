@@ -27,10 +27,10 @@ const CALIBRATE_NOTICE = 'lucy-calibrate-notice';
 function offerCalibration(text: string, open: () => void): void {
     notification.warning({
         key: CALIBRATE_NOTICE,
-        message: 'The robot needs calibration',
+        title: 'The robot needs calibration',
         description: text,
         duration: 0,
-        btn: createElement(Button, {
+        actions: createElement(Button, {
             type: 'primary',
             size: 'small',
             onClick: () => {

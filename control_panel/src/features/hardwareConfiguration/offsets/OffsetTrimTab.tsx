@@ -99,13 +99,13 @@ export const OffsetTrimTab: React.FC = () => {
 
 const OffsetTrimFooter: React.FC<{ trims: ReturnType<typeof useOffsetTrims> }> = ({ trims }) => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {trims.phase === 'applying' && <Alert type="info" showIcon message={trims.detail || 'Applying…'} />}
-        {trims.phase === 'failed' && <Alert type="error" showIcon message={trims.detail} />}
+        {trims.phase === 'applying' && <Alert type="info" showIcon title={trims.detail || 'Applying…'} />}
+        {trims.phase === 'failed' && <Alert type="error" showIcon title={trims.detail} />}
         {trims.phase === 'applied' && trims.applied && (
             <Alert
                 type="success"
                 showIcon
-                message={`${trims.applied.configName}: ${trims.applied.trimmed
+                title={`${trims.applied.configName}: ${trims.applied.trimmed
                     .map((t) => `${t.id} ${deg(t.offsetBefore)} → ${deg(t.offsetAfter)}`)
                     .join(', ') || 'controllers reloaded'}`}
             />

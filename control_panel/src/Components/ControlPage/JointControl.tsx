@@ -241,7 +241,7 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
       }}
       styles={{ body: { padding: 12 } }}
     >
-      <Space direction="vertical" style={{ width: '100%' }} size="small">
+      <Space orientation="vertical" style={{ width: '100%' }} size="small">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <Text strong style={{ color: UI_TEXT_PRIMARY_ON_DARK, fontSize: '12px' }}>
             {joint.displayName ?? joint.name}

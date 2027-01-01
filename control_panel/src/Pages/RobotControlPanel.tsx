@@ -148,7 +148,7 @@ const ControlTakenModal: React.FC<ControlTakenModalProps> = ({
             </>
         }
     >
-        <Space direction="vertical" style={{ width: '100%' }} size="middle">
+        <Space orientation="vertical" style={{ width: '100%' }} size="middle">
             <Text style={{ color: UI_TEXT_PRIMARY_ON_DARK }}>
                 {fighting
                     ? 'You and another client keep taking control from each other. Maybe… talk it out?'
@@ -973,7 +973,7 @@ export const RobotControlPanel: React.FC = () => {
                     </Button>,
                 ]}
             >
-                <Space direction="vertical" style={{ width: '100%' }} size="middle">
+                <Space orientation="vertical" style={{ width: '100%' }} size="middle">
                     <Text style={{ color: UI_TEXT_PRIMARY_ON_DARK }}>
                         The robot is currently controlled by {describeClient(controllerToPreempt)}.
                     </Text>

@@ -109,6 +109,10 @@ function App() {
     const [authError, setAuthError] = useState<string>('');
 
     useEffect(() => {
+        ConfigProvider.config({ holderRender: (notice) => <ConfigProvider theme={antdThemeConfig}>{notice}</ConfigProvider> });
+    }, [antdThemeConfig]);
+
+    useEffect(() => {
         const savedAuth = localStorage.getItem('lucy_auth');
         if (savedAuth) {
             try {
