@@ -18,6 +18,7 @@ from lucy_config_generator.data_dir import CONFIG_DIR_ENV
 from lucy_emulated_hardware.feetech_servos import FeetechServos
 from lucy_emulated_hardware.feetech_servos import from_sign_magnitude
 from lucy_emulated_hardware.feetech_servos import sign_magnitude
+from lucy_emulated_hardware.servo_memory import ServoMemory
 from lucy_emulated_hardware.virtual_usb_port import plugged_in
 from lucy_mujoco import stack
 from lucy_mujoco.bridge import SUPPLY_VOLTS
@@ -54,7 +55,7 @@ log = logging.getLogger(__name__)
 
 class SimulatedArm:
 
-    def __init__(self, simulation: Simulation) -> None:
+    def __init__(self, simulation: Simulation, memory_file: Path) -> None:
         self._simulation = simulation
         (self._group,) = simulation.groups
         self._current_lsb = np.array(
@@ -63,6 +64,7 @@ class SimulatedArm:
         self._torque_on = np.zeros(len(self._group.joints), dtype=bool)
         self.servos = FeetechServos(len(self._group.joints))
         self._store_calibration()
+        self._memory = ServoMemory(memory_file, self.servos)
         self._sense()
         self.servos.set_words(GOAL_POSITION, self.servos.words(PRESENT_POSITION))
 
@@ -76,6 +78,7 @@ class SimulatedArm:
         self.servos.set_words(HOMING_OFFSET, np.full(len(stops[0]), MOUNTING_TICKS))
 
     def follow_registers(self, time_s: float) -> None:
+        self._memory.save()
         self._obey()
         self._simulation.advance_to(time_s)
         self._sense()
@@ -121,7 +124,7 @@ class SimulatedArm:
 def run(
     simulation: Simulation, stop: threading.Event, on_tick: Callable[[], None]
 ) -> None:
-    arm = SimulatedArm(simulation)
+    arm = SimulatedArm(simulation, usb_folder() / "servo_memory")
     pace = RealTimePace()
     with plugged_in(usb_folder(), SERIAL_NUMBER) as port:
         log.info("simulated arm plugged in")
