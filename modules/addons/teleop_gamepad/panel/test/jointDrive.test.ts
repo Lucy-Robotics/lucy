@@ -311,7 +311,7 @@ test('the gamepad vibrates on an object, harder with the trigger, and only with 
     Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] });
     t.after(() => Reflect.deleteProperty(navigator, 'getGamepads'));
     robot.jaw.actualValue = 1;
-    buttons[7].value = 0.7;
+    buttons[7].value = 0.6;
     await robot.ticks(8);
     assert.deepEqual(played, []);
     buttons[4].pressed = true;
