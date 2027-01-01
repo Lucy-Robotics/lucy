@@ -7,7 +7,7 @@ import { createElement, useEffect, useRef } from 'react';
 import { Button, message, notification } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '../../../Constants/routes.ts';
-import { useIsAnotherLucy } from '../../../hooks/useIsAnotherLucy.ts';
+import { useRobotInstancesContext } from '../../../contexts/RobotInstancesContext.tsx';
 import { useRosConnection } from '../../../hooks/useRosConnection.hook.ts';
 import { CalibrationHandler } from '../../../Services/ros/handlers/Calibration.handler.ts';
 import { HardwareConfigHandler } from '../../../Services/ros/handlers/HardwareConfig.handler.ts';
@@ -41,7 +41,7 @@ function offerCalibration(text: string, open: () => void): void {
 export function useBootRouting(): void {
     const navigate = useNavigate();
     const { isConnected } = useRosConnection();
-    const isOurRobot = useIsAnotherLucy() === false;
+    const isOurRobot = useRobotInstancesContext().isAnotherLucy === false;
     const activationInFlight = useRef(Promise.resolve());
 
     useEffect(() => {

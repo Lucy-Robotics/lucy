@@ -14,7 +14,6 @@ import { HardwareConfigHandler } from '../../Services/ros/handlers/HardwareConfi
 import { RosService } from '../../Services/ros/ros.service.ts';
 import { useActiveHardwareRos } from '../../contexts/ActiveHardwareRosContext.tsx';
 import { useRobotInstancesContext } from '../../contexts/RobotInstancesContext.tsx';
-import { useIsAnotherLucy } from '../../hooks/useIsAnotherLucy.ts';
 import { moduleNames, robotLabel } from '../../Utils/robotPackages.ts';
 import { calibrationTeaser } from './calibration/calibrationTeaser.ts';
 import { CalibrationTeaserPage } from './calibration/CalibrationTeaserPage.tsx';
@@ -50,8 +49,7 @@ const ConfigurationTabs = () => {
     const headerHeight = useContext(HeaderHeightContext);
     const screenPadding = getScreenPadding(Grid.useBreakpoint());
     const { simulated, emulated } = useActiveHardwareRos();
-    const { modules } = useRobotInstancesContext();
-    const isAnotherLucy = useIsAnotherLucy();
+    const { modules, isAnotherLucy } = useRobotInstancesContext();
 
     if (isAnotherLucy) return <Navigate to={ROUTES.control} replace />;
 

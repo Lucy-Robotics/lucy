@@ -22,6 +22,14 @@ import { ControlModeHandler } from '../src/Services/ros/handlers/ControlMode.han
 Object.assign(window, { WebGLRenderingContext: class {} });
 Object.assign(window.HTMLCanvasElement.prototype, { getContext: () => ({ getExtension: () => null }) });
 
+let setPageOpen: (isOpen: boolean) => void;
+/** The control page, which another page of the panel can replace. */
+const ControlRoute = () => {
+    const [isOpen, setIsOpen] = React.useState(true);
+    setPageOpen = setIsOpen;
+    return isOpen ? React.createElement(RobotControlPanel) : null;
+};
+
 async function renderPage(backends = ['emulator', 'hardware', 'simulation'], running?: [unit: string, state: ActiveState, job?: JobKind], services: Record<string, unknown> = {}, prepare?: (lucyd: ReturnType<typeof fakeLucyd>) => void) {
     const ros = fakeRosConnection({ services });
     ros.bridge.connect = (async () => undefined) as typeof ros.bridge.connect;
@@ -32,7 +40,7 @@ async function renderPage(backends = ['emulator', 'hardware', 'simulation'], run
     if (running) await lucyd.setUnit(...running);
     const page = await render(React.createElement(MemoryRouter, null, React.createElement(PaginatedCategoriesProvider, null,
         React.createElement(ActiveHardwareRosProvider, null,
-            React.createElement(RobotInstancesProvider, null, React.createElement(StopLucyButton, { isConnected: false }), React.createElement(RobotControlPanel))))));
+            React.createElement(RobotInstancesProvider, null, React.createElement(StopLucyButton, { isConnected: false }), React.createElement(ControlRoute))))));
     const button = (label: string) => page.container.querySelector<HTMLButtonElement>(`[aria-label^="${label}: "]`);
     const pick = async (menu: string, choice: string) => {
         await waitFor(() => !!button(menu) && !button(menu)!.disabled);
@@ -387,6 +395,27 @@ test('without lucyd, control can still be taken on the robot it confirmed, not o
     await close();
     assert.deepEqual({ isOpen, isOpenWithoutLucyd, isOpenAfterReconnection }, { isOpen: true, isOpenWithoutLucyd: true, isOpenAfterReconnection: false });
 });
+
+for (const [whose, urdf, isOurs] of [['confirmed', EMULATED, true], ['known as not yours', REAL, false]] as const) {
+    test(`without lucyd, a robot ${whose} still is after another page was opened`, async () => {
+        const { ros, lucyd, control, close, text } = await renderPage(undefined, ['lucy.emulator@inmoov_urdf', 'active']);
+        const shown = () => ({ isOpen: !control().disabled, isRefused: /Not your robot/.test(text()) });
+        await ros.setConnection('connected');
+        await describeRobot(urdf);
+        await waitFor(() => shown().isOpen || shown().isRefused);
+        lucyd.refuse('hello', 'gone');
+        await lucyd.shutDown();
+        const before = shown();
+        await act(async () => setPageOpen(false));
+        await act(async () => setPageOpen(true));
+        await waitFor(() => shown().isOpen || shown().isRefused, 1000);
+        const after = shown();
+        await describeRobot(null);
+        await close();
+        const expected = { isOpen: isOurs, isRefused: !isOurs };
+        assert.deepEqual({ before, after }, { before: expected, after: expected });
+    });
+}
 
 for (const [dialog, answer, isOurs] of [
     ['to take control from another client', 'Take Control Anyway', false],
@@ -776,7 +805,7 @@ test('a missing addon says to refresh the page once Lucy serves another one', as
     globalThis.fetch = (async () => new Response(served)) as typeof fetch;
     const lucyd = fakeLucyd(['emulator']);
     const stack = React.createElement(RobotComponentStack, { components: [{ type: 'unknown_drive', params: {} }], sliders: null, page: {} as never });
-    const view = await render(React.createElement(RobotInstancesProvider, null, stack));
+    const view = await render(React.createElement(ActiveHardwareRosProvider, null, React.createElement(RobotInstancesProvider, null, stack)));
     const text = () => view.container.textContent!;
     assert.ok(await waitFor(() => /unknown_drive is missing from this panel build/.test(text())));
 
