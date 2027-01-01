@@ -8,11 +8,11 @@ import { Alert, Button, Radio, Select, Space, Typography } from 'antd';
 import { useTopic } from '@panel/hooks/useTopic.ts';
 import {
     AXIS_ACTIONS, BUTTON_ACTIONS, bindAxis, bindButton, isAxisAction, unbindButton,
-    type AxisAction, type ButtonAction, type Controls, type JoyState,
+    type Action, type AxisAction, type ButtonAction, type Controls, type JoyState,
 } from './bindings.ts';
 import { BindingRow } from './BindingRow.tsx';
 import { ControllerDrawing } from './ControllerDrawing.tsx';
-import { axisName, buttonName, controllerProfile, CONTROLLERS } from './controllers.ts';
+import { axisName, buttonName, controllerProfile, CONTROLLERS, drawnLayout } from './controllers.ts';
 import { DualSensePanel } from './DualSensePanel.tsx';
 import { isDualSenseId } from './dualsenseReport.ts';
 import { JOY_TOPIC, setControls, type GamepadStatus } from './gamepadNode.ts';
@@ -39,8 +39,9 @@ interface Notice {
 
 export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
     const [carJoy, setCarJoy] = useState<JoyState | null>(null);
-    const [source, setSource] = useState<Source>('car');
+    const [chosen, setSource] = useState<Source | null>(null);
     const [draft, setDraft] = useState<Mapping | null>(null);
+    const [layout, setLayout] = useState<string | null>(null);
     const [notice, setNotice] = useState<Notice | null>(null);
     const [saving, setSaving] = useState(false);
 
@@ -53,8 +54,11 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
 
     const saved: Mapping | null = status?.controls ? { controller: status.controller, controls: status.controls } : null;
     const mapping = draft ?? saved;
-    const profile = controllerProfile(mapping?.controller ?? 'xbox');
-    const browser = useBrowserGamepad(source === 'browser');
+    const seen = useBrowserGamepad();
+    const source = chosen ?? (seen ? 'browser' : 'car');
+    const browser = source === 'browser' ? seen : null;
+    const controllerId = mapping?.controller ?? 'xbox';
+    const profile = controllerProfile(layout ?? (browser?.standard ? drawnLayout(controllerId, browser.id) : controllerId));
     const joy = source === 'car' ? carJoy : browser?.joy ?? null;
     const noInput = source === 'car'
         ? 'No gamepad on the robot yet: plug it in, then press a button.'
@@ -72,6 +76,11 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
             : bindButton(mapping.controls, action, index);
         edit(result.controls, result.message);
     });
+
+    const rebind = (action: Action) => {
+        setSource(source);
+        capture.start(action);
+    };
 
     const apply = async (next: Mapping | null, controller: string) => {
         setSaving(true);
@@ -108,7 +117,10 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
                         aria-label="Controller"
                         style={{ width: 280, maxWidth: '100%' }}
                         value={profile.id}
-                        onChange={(controller) => setDraft({ controller, controls: mapping.controls })}
+                        onChange={(controller) => {
+                            setLayout(controller);
+                            setDraft({ controller, controls: mapping.controls });
+                        }}
                         options={CONTROLLERS.map(({ id, name }) => ({ value: id, label: name }))}
                     />
                 )}
@@ -118,6 +130,9 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
             {joy && (
                 <>
                     {browser && isDualSenseId(browser.id) && <DualSensePanel />}
+                    {source === 'car' && seen && isDualSenseId(seen.id) && (
+                        <Text type="secondary">{`Touchpad and sensors: choose "${SOURCES.browser}".`}</Text>
+                    )}
                     {source === 'browser' && browser && !browser.standard && (
                         <Alert type="warning" showIcon message={`${browser.id}: unknown layout, its raw indices are shown and bound.`} />
                     )}
@@ -132,7 +147,7 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
                                         info={info}
                                         binding={bindingName(action)}
                                         capturing={capture.capturing === action}
-                                        onRebind={() => capture.start(action)}
+                                        onRebind={() => rebind(action)}
                                         onCancel={capture.cancel}
                                         onClear={action === 'deadman' ? undefined : () => edit(unbindButton(mapping.controls, action))}
                                     />
@@ -156,7 +171,7 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
                                     info={info}
                                     binding={axis && axisName(profile, axis.axis)}
                                     capturing={capture.capturing === action}
-                                    onRebind={() => capture.start(action)}
+                                    onRebind={() => rebind(action)}
                                     onCancel={capture.cancel}
                                     onClear={action === 'reverse' ? () => edit({ ...mapping.controls, reverse: null }) : undefined}
                                     axis={axis}
@@ -170,8 +185,8 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
                         <Button type="primary" loading={saving} disabled={!draft} onClick={() => apply(mapping, mapping.controller)}>
                             Save
                         </Button>
-                        <Button disabled={!draft} onClick={() => { setDraft(null); setNotice(null); }}>Discard</Button>
-                        <Button disabled={saving} onClick={() => apply(null, profile.id)}>Reset to defaults</Button>
+                        <Button disabled={!draft} onClick={() => { setDraft(null); setLayout(null); setNotice(null); }}>Discard</Button>
+                        <Button disabled={saving} onClick={() => apply(null, controllerId)}>Reset to defaults</Button>
                     </Space>
                 </>
             )}
