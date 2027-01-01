@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+from contextlib import contextmanager
 
 from ci_lucyd import RUN, join_robot_graph, lucyctl, lucyd_running, print_unit_logs, stop_lucy, wait_for
 from ci_lucyd_smoke import check_nothing_left, connect, kill, processes, start_lucyd
@@ -105,8 +106,20 @@ def apply_calibration_of_the_arm(page) -> None:
     badge.wait_for(state="detached")
 
 
+@contextmanager
+def robot_graph():
+    ros = join_robot_graph(ROBOT)
+    import rclpy
+
+    ros.backup_heartbeat = sys.platform != "linux"
+    try:
+        yield ros
+    finally:
+        ros.close()
+        rclpy.shutdown()
+
+
 def take_control(page, arm: PluggedArm | ArmOfTheBackend, ros: Ros) -> None:
-    ros.forget_joints()
     ros.wait_for("the arm", bool, START_TIMEOUT_S)
     before = ros.wait_settled()
     page.locator("button[aria-label='Control Robot']:enabled").click()
@@ -139,11 +152,12 @@ def switch_to_the_emulator(client, arm: PluggedArm) -> None:
     log("the arm was limp when the emulator started")
 
 
-def run_from_the_menu(page, plugged: PluggedArm, ros: Ros) -> None:
+def run_from_the_menu(page, plugged: PluggedArm) -> None:
     lucyctl("start", EMULATED_HARDWARE, "--wait")
     apply_calibration_of_the_arm(page)
     arm = ArmOfTheBackend()
-    take_control(page, arm, ros)
+    with robot_graph() as ros:
+        take_control(page, arm, ros)
     if plugged.is_holding:
         raise CheckFailed("the backend reached an arm plugged in elsewhere")
     lucyctl("stop", EMULATED_HARDWARE, "--wait")
@@ -165,21 +179,21 @@ def exercise(lucyd: subprocess.Popen, arm: PluggedArm) -> None:
     lucyctl("start", "control_panel.session", "--wait")
     lucyctl("start", HARDWARE, "--wait")
     wait_for("the control panel", lambda: port_open(PANEL_PORT), START_TIMEOUT_S)
-    ros = join_robot_graph(ROBOT)
-    ros.backup_heartbeat = sys.platform != "linux"
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         first = open_panel(browser)
         apply_calibration_of_the_arm(first)
-        take_control(first, arm, ros)
-        second = open_panel(browser)
-        take_control(second, arm, ros)
-        switch_to_the_emulator(client, arm)
+        with robot_graph() as ros:
+            take_control(first, arm, ros)
+            second = open_panel(browser)
+            take_control(second, arm, ros)
+            switch_to_the_emulator(client, arm)
         lucyctl("stop", EMULATOR, "--wait")
-        run_from_the_menu(second, arm, ros)
+        run_from_the_menu(second, arm)
         lucyctl("start", HARDWARE, "--wait")
-        take_control(second, arm, ros)
-        stop_lucyd(lucyd, arm)
+        with robot_graph() as ros:
+            take_control(second, arm, ros)
+            stop_lucyd(lucyd, arm)
 
 
 def main() -> int:
