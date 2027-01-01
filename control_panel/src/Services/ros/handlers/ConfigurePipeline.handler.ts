@@ -22,6 +22,7 @@ import type {
     ConfigurePipelineResultNormalized,
 } from '../../../Constants/hardwareConfigTypes.ts';
 import { RosService } from '../ros.service.ts';
+import { tapRosJson } from '../tapRosJson.ts';
 
 const DEFAULT_GOAL_TIMEOUT_MS = 720_000; // firmware build + flash can be slow
 
@@ -101,43 +102,6 @@ export interface RunConfigurePipelineCallbacks {
 export interface ConfigurePipelineRunHandle {
     promise: Promise<ConfigurePipelineResultNormalized>;
     abort: () => void;
-}
-
-type WebSocketWithPrev = WebSocket & { __lucyPrevOnMessage?: ((ev: MessageEvent) => void) | null };
-
-/** Bridge JSON ops are not forwarded by roslib's SocketAdapter; tap the socket after roslib runs. */
-function tapRosJson(
-    ros: RosWithConnection,
-    onJson: (msg: Record<string, unknown>) => void,
-): () => void {
-    const sock = (ros as unknown as { socket?: WebSocket }).socket;
-    if (!sock) {
-        return () => { };
-    }
-    const ws = sock as WebSocketWithPrev;
-    const prev = ws.onmessage;
-    ws.__lucyPrevOnMessage = prev ?? null;
-    ws.onmessage = (event: MessageEvent) => {
-        if (typeof prev === 'function') {
-            try {
-                prev.call(ws, event);
-            } catch {
-                /* roslib */
-            }
-        }
-        try {
-            const text = typeof event.data === 'string' ? event.data : '';
-            if (!text) return;
-            const msg = JSON.parse(text) as Record<string, unknown>;
-            onJson(msg);
-        } catch {
-            /* non-JSON / binary */
-        }
-    };
-    return () => {
-        ws.onmessage = ws.__lucyPrevOnMessage ?? prev;
-        delete ws.__lucyPrevOnMessage;
-    };
 }
 
 let configurePipelineRunLock = false;

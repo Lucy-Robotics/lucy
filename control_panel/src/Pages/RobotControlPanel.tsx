@@ -36,6 +36,8 @@ import { backendModule } from '../Services/lucyd/launch.ts';
 import { useStackStatus } from '../hooks/useStackStatus.ts';
 import { useRobotWait } from '../hooks/useRobotWait.ts';
 import { useHeld, useSwitchHold } from '../hooks/useSwitchHold.ts';
+import { usePlannedMove } from '../hooks/usePlannedMove.ts';
+import { usePlannedPreview } from '../hooks/usePlannedPreview.ts';
 import { usePublishTargetPose } from '../hooks/usePublishTargetPose.ts';
 import { useActiveHardwareRos } from '../contexts/ActiveHardwareRosContext';
 import { useRobotInstancesContext } from '../contexts/RobotInstancesContext.tsx';
@@ -518,14 +520,17 @@ export const RobotControlPanel: React.FC = () => {
         applyControlToggle(shouldControl);
     }, [applyControlToggle]);
 
+    const moveConstrainedRef = useRef<(name: string, value: number) => boolean>(() => false);
+
     const handleJointValueChange = useCallback((name: string, value: number) => {
-        setJoints((prevJoints) => withJointValue(prevJoints, name, value));
         if (isSendingRef.current) setJointMoves((count) => count + 1);
+        if (moveConstrainedRef.current(name, value)) return false;
+        setJoints((prevJoints) => withJointValue(prevJoints, name, value));
+        return true;
     }, []);
 
     const handleGizmoJointCommit = useCallback((name: string, value: number) => {
-        handleJointValueChange(name, value);
-        if (!isSendingRef.current) return;
+        if (!handleJointValueChange(name, value) || !isSendingRef.current) return;
         JointStateHandler.getInstance().publishJointStates(withJointValue(jointsRef.current, name, value));
     }, [handleJointValueChange]);
 
@@ -545,6 +550,8 @@ export const RobotControlPanel: React.FC = () => {
     }
 
     const handleResetJoint = useCallback((name: string) => {
+        const reset = jointsRef.current.find((joint) => joint.name === name);
+        if (reset && moveConstrainedRef.current(name, restValueOf(reset))) return;
         setJoints((prevJoints) =>
             prevJoints.map((joint) => {
                 if (joint.name === name) {
@@ -602,23 +609,33 @@ export const RobotControlPanel: React.FC = () => {
         [withPose]
     );
 
-    const publishPose = useCallback((poseJoints: Record<string, number>, durationMs?: number) => {
-        if (!isSendingRef.current) return;
+    const showPose = useCallback((poseJoints: Record<string, number>, streamed: boolean) => {
         const next = withPose(jointsRef.current, poseJoints);
         jointsRef.current = next;
         const now = performance.now();
         const rendered = renderedJointsRef.current;
         const moved = next.some((j, i) => !withinNoise(rendered[i]?.currentValue, j.currentValue, ANGLE_NOISE_RAD));
-        if (durationMs === undefined || (moved && now - lastSliderRenderRef.current >= SLIDER_RENDER_MS)) {
+        if (!streamed || (moved && now - lastSliderRenderRef.current >= SLIDER_RENDER_MS)) {
             lastSliderRenderRef.current = now;
             renderedJointsRef.current = next;
             setJoints(next);
         }
-        if (durationMs !== undefined) lastStreamedRef.current = performance.now() + durationMs;
-        JointStateHandler.getInstance().publishJointStates(next, durationMs);
+        return next;
     }, [withPose]);
 
-    usePublishTargetPose(jointMoveStore, joints, isSending);
+    const publishPose = useCallback((poseJoints: Record<string, number>, durationMs?: number) => {
+        if (!isSendingRef.current) return;
+        const next = showPose(poseJoints, durationMs !== undefined);
+        if (durationMs !== undefined) lastStreamedRef.current = performance.now() + durationMs;
+        JointStateHandler.getInstance().publishJointStates(next, durationMs);
+    }, [showPose]);
+
+    const followPose = useCallback((poseJoints: Record<string, number>) => { showPose(poseJoints, true); }, [showPose]);
+
+    const onPlanning = useCallback((planning: boolean) => {
+        lastStreamedRef.current = planning ? Infinity : performance.now();
+        if (!planning) setJoints(jointsRef.current);
+    }, []);
 
     const controlPage = useHeld<ControlPage>({
         isSending,
@@ -628,13 +645,23 @@ export const RobotControlPanel: React.FC = () => {
         moveJointFraction,
     }, isHeld);
     const liveWindows = useModuleWindows(controlPage);
+    const constraint = liveWindows.find(({ jointConstraint }) => jointConstraint)?.jointConstraint;
+    const { preview, ask } = usePlannedPreview({ store: jointMoveStore, constraint, isSending });
+    usePublishTargetPose(jointMoveStore, joints, isSending, preview);
+    const planMove = usePlannedMove({ constraint, isSending, followPose, onPlanning });
+    moveConstrainedRef.current = (name, value) => {
+        if (!constraint || !isSendingRef.current) return false;
+        ask(name, value);
+        planMove(name, value);
+        return true;
+    };
     const heldWindows = useHeld(liveWindows, isHeld);
     // The buttons keep their look during a switch; one that lost its robot meanwhile does nothing.
-    const moduleWindows = !isHeld ? liveWindows : liveWindows.map((live, i) => {
+    const moduleWindows = (!isHeld ? liveWindows : liveWindows.map((live, i) => {
         const { disabled, disabledReason } = heldWindows[i].railItem;
         const { onClick } = live.railItem;
         return { ...live, railItem: { ...live.railItem, disabled, disabledReason, onClick: live.railItem.disabled ? undefined : onClick } };
-    });
+    })).filter(({ hidden }) => !hidden);
     const windows = moduleWindows.filter(({ group }) => group !== 'pose');
     const drivingReason = moduleWindows.find((m) => m.drivingReason)?.drivingReason;
     const lockedReason = wait.reason || drivingReason;
@@ -650,6 +677,7 @@ export const RobotControlPanel: React.FC = () => {
                 showDegrees={showDegrees}
                 disabled={!isSending || !!lockedReason}
                 disabledReason={lockedReason || CONTROL_OFF_HINT}
+                resetLockedReason={constraint?.reason}
             />
         </div>
     );
@@ -763,6 +791,7 @@ export const RobotControlPanel: React.FC = () => {
                     isControlOn={isSending && !isWaiting && !isHeld}
                     joints={joints}
                     onJointValueChange={handleGizmoJointCommit}
+                    scene={moduleWindows.find(({ scene }) => scene)?.scene}
                     isHandsOn={moduleWindows.some(({ handsOn }) => handsOn)}
                     noRobot={noRobot}
                     isStarting={wait.isStarting}
@@ -783,9 +812,10 @@ export const RobotControlPanel: React.FC = () => {
         {
             key: 'pose',
             label: 'Pose',
-            items: moduleWindows.filter(({ group }) => group === 'pose').sort((a, b) => Number(!!b.first) - Number(!!a.first)).map(({ railItem, movesJoints }) => (
-                movesJoints && drivingReason ? { ...railItem, disabled: true, disabledReason: drivingReason } : railItem
-            )),
+            items: moduleWindows.filter(({ group }) => group === 'pose').sort((a, b) => Number(!!b.first) - Number(!!a.first)).map(({ railItem, movesJoints, jointConstraint }) => {
+                const poseLock = (constraint && !jointConstraint && constraint.reason) || (movesJoints && drivingReason);
+                return poseLock ? { ...railItem, disabled: true, disabledReason: poseLock } : railItem;
+            }),
         },
         {
             key: 'windows',

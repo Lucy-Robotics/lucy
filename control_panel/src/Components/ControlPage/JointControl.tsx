@@ -26,7 +26,8 @@ const { Text } = Typography;
 
 interface JointControlProps {
   joint: JointControlState;
-  onValueChange: (name: string, value: number) => void;
+  /** Returns false when the joint does not go straight to `value`: the slider then follows the joint. */
+  onValueChange: (name: string, value: number) => boolean | void;
   onReset?: (name: string) => void;
   showDegrees?: boolean;
   disabled?: boolean;
@@ -118,11 +119,11 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
   }, [joint.name, jointMove]);
 
   const handleSliderAfterChange = useCallback((value: number) => {
-    onValueChange(joint.name, value);
+    if (onValueChange(joint.name, value) === false) setLocalValue(joint.currentValue);
     jointMove?.release();
     setIsSliderHeld(false);
     restSnapDistance.current = 0;
-  }, [joint.name, onValueChange, jointMove]);
+  }, [joint.name, joint.currentValue, onValueChange, jointMove]);
 
   const handleReset = useCallback(() => {
     onReset?.(joint.name);

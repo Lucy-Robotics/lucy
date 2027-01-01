@@ -16,13 +16,15 @@ export type CategorizedJoints = Record<string, JointControlState[]>;
 export interface PaginatedJointCategoriesProps {
     categoryOrder: string[];
     categorizedJoints: CategorizedJoints;
-    onJointValueChange: (name: string, value: number) => void;
+    onJointValueChange: (name: string, value: number) => boolean | void;
     onResetCategory: (category: string) => void;
     onResetJoint?: (name: string) => void;
     showDegrees: boolean;
     disabled: boolean;
     /** Why the joints are read-only, shown on hover; Control Robot OFF when omitted. */
     disabledReason?: string;
+    /** Why `Reset all` is locked while the joints are not. */
+    resetLockedReason?: string;
 }
 
 const { useBreakpoint } = Grid;
@@ -36,6 +38,7 @@ const PaginatedJointCategories = ({
     showDegrees,
     disabled,
     disabledReason,
+    resetLockedReason,
 }: PaginatedJointCategoriesProps) => {
     const [categoryPage, setCategoryPage] = useState<number>(1);
     const { categoriesPerPage } = usePaginatedCategories();
@@ -127,6 +130,7 @@ const PaginatedJointCategories = ({
                             showDegrees={showDegrees}
                             disabled={disabled}
                             disabledReason={disabledReason}
+                            resetLockedReason={resetLockedReason}
                         />
                     </div>
                 ))}
