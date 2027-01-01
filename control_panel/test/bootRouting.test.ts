@@ -28,14 +28,19 @@ const Boot = () => {
 };
 
 /** Connects to a real arm of `robot` whose bound preset is not active, while lucyd runs `unit` for inmoov_urdf. */
-async function plugArm(unit: string | null, robot = 'inmoov_urdf') {
+async function plugArm(unit: string | null, robot = 'inmoov_urdf', flashing = Promise.resolve()) {
     const lucyd = fakeLucyd(['emulator', 'hardware']);
+    let isFlashed = false;
     const ros = fakeRosConnection({ services: {
         '/config/get': { ...HARDWARE_CONFIG(), robot_package: robot },
         '/config/activate': { success: true, message: '' },
-        '/lucy/hardware_identity': { state: 'match', adapter_serial: 'S', matched_config: 'bound', config_active: false, control_allowed: false, message: '' },
+        '/lucy/hardware_identity': () => ({ state: 'match', adapter_serial: 'S', matched_config: 'bound', config_active: isFlashed, control_allowed: false, message: '' }),
     } });
-    fakePipeline(ros, () => ({ success: true, message: '', boards_flashed: [], errors: [] }));
+    fakePipeline(ros, async () => {
+        await flashing;
+        isFlashed = true;
+        return { success: true, message: '', boards_flashed: [], errors: [] };
+    });
     const page = await render(React.createElement(MemoryRouter, null, React.createElement(ActiveHardwareRosProvider, null,
         React.createElement(RobotInstancesProvider, null, React.createElement(Boot)))));
     if (unit) await lucyd.setUnit(`${unit}@inmoov_urdf`, 'active');
@@ -48,7 +53,7 @@ async function plugArm(unit: string | null, robot = 'inmoov_urdf') {
         await ros.setConnection('disconnected');
         lucyd.restore();
     };
-    return { lucyd, activations, settle, close };
+    return { ros, lucyd, activations, settle, close };
 }
 
 for (const [answer, unit, robot] of [
@@ -85,3 +90,18 @@ for (const [name, unit] of [
         assert.deepEqual({ isActivated, count }, { isActivated: true, count: 1 });
     });
 }
+
+test('an arm that reconnects while its preset is being activated does not have it activated again', async () => {
+    let endFlash = () => {};
+    const { ros, activations, settle, close } = await plugArm(null, undefined, new Promise((resolve) => { endFlash = resolve; }));
+    const isActivated = await waitFor(() => activations() > 0);
+    await ros.setConnection('disconnected');
+    await ros.setConnection('connected');
+    await settle();
+    const whileFlashing = activations();
+    endFlash();
+    await settle();
+    const count = activations();
+    await close();
+    assert.deepEqual({ isActivated, whileFlashing, count }, { isActivated: true, whileFlashing: 1, count: 1 });
+});

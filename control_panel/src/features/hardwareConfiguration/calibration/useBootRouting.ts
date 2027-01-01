@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { createElement, useEffect } from 'react';
+import { createElement, useEffect, useRef } from 'react';
 import { Button, message, notification } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '../../../Constants/routes.ts';
@@ -17,11 +17,6 @@ import { bootRoute, type HardwareIdentity } from './calibrationModel.ts';
 /** The firmware starts with the stack, so a first "not ready" answer proves nothing. */
 const ATTEMPTS = 5;
 const RETRY_MS = 3000;
-
-async function activateBoundPreset(identity: HardwareIdentity): Promise<void> {
-    const { robot_package: robotPackage } = await HardwareConfigHandler.getConfig('');
-    await activateAndApplyPreset(robotPackage, identity.matched_config);
-}
 
 const CALIBRATE_NOTICE = 'lucy-calibrate-notice';
 
@@ -47,13 +42,33 @@ export function useBootRouting(): void {
     const navigate = useNavigate();
     const { isConnected } = useRosConnection();
     const isOurRobot = useIsAnotherLucy() === false;
+    const activationInFlight = useRef(Promise.resolve());
 
     useEffect(() => {
         if (!isConnected || !isOurRobot) return;
         let cancelled = false;
         let timer: number | undefined;
 
+        const activateBoundPreset = async ({ matched_config: preset }: HardwareIdentity) => {
+            const done = message.loading(`Activating ${preset} for this arm…`, 0);
+            try {
+                const { robot_package: robotPackage } = await HardwareConfigHandler.getConfig('');
+                if (cancelled) return;
+                await activateAndApplyPreset(robotPackage, preset);
+                message.success(`${preset} is active.`);
+            } catch (e) {
+                offerCalibration(
+                    `Could not activate the arm's preset: ${String(e)}`,
+                    () => navigate(ROUTES.robotConfiguration),
+                );
+            } finally {
+                done();
+            }
+        };
+
         const check = async (attempt: number) => {
+            await activationInFlight.current;
+            if (cancelled) return;
             let identity: HardwareIdentity;
             try {
                 identity = await CalibrationHandler.identity();
@@ -70,18 +85,7 @@ export function useBootRouting(): void {
                 }
                 return;
             } else if (route === 'activate') {
-                const done = message.loading(`Activating ${identity.matched_config} for this arm…`, 0);
-                try {
-                    await activateBoundPreset(identity);
-                    message.success(`${identity.matched_config} is active.`);
-                } catch (e) {
-                    offerCalibration(
-                        `Could not activate the arm's preset: ${String(e)}`,
-                        () => navigate(ROUTES.robotConfiguration),
-                    );
-                } finally {
-                    done();
-                }
+                activationInFlight.current = activateBoundPreset(identity);
             }
         };
 
