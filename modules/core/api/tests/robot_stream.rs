@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use lucy_api::frame::JointFrame;
-use lucy_api::robot::RobotLink;
+use lucy_api::robot::{ControlReply, Request, RobotLink};
 use serde_json::Value;
 use tokio::time::timeout;
 use tokio_tungstenite::tungstenite::Message;
@@ -179,6 +179,34 @@ async fn a_new_joint_order_disconnects_the_clients_that_know_the_old_one() {
         .await
         .expect("control is released")
         .unwrap();
+    assert!(
+        link.targets.borrow().is_none(),
+        "a target in the old order was accepted"
+    );
+}
+
+#[tokio::test]
+async fn a_joint_order_that_changes_during_a_request_disconnects_the_client() {
+    let (link, mut requests) = RobotLink::new();
+    let (mut socket, _) = connect(&spawn_api_on(link.clone()).await).await;
+    socket.send(Message::Text("acquire".into())).await.unwrap();
+    let Some(Request::Control { reply, .. }) = requests.control.recv().await else {
+        panic!("control was not asked")
+    };
+    for order in [["shoulder", "elbow"], ["elbow", "shoulder"]] {
+        link.joint_names
+            .send_replace(order.map(String::from).into());
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let _ = reply.send(ControlReply {
+        active_client: String::new(),
+        refused: String::new(),
+    });
+    let _ = socket.send(target(1)).await;
+    let is_closed = async { while let Some(Ok(_)) = socket.next().await {} };
+    let is_closed = timeout(Duration::from_secs(1), is_closed).await.is_ok();
+    let is_accepted = link.targets.borrow().is_some();
+    assert_eq!((is_closed, is_accepted), (true, false));
 }
 
 #[tokio::test]

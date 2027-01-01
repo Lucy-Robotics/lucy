@@ -39,14 +39,30 @@ pub async fn robot_stream(
 
 async fn serve(mut socket: WebSocket, link: RobotLink, client_id: String) {
     link.socket_opened(&client_id);
+    let order_replaced = joint_order_replaced(&link);
     let hello = json!({ "client_id": client_id }).to_string();
     if socket.send(Message::Text(hello.into())).await.is_ok() {
-        relay(&mut socket, &link, &client_id).await;
+        tokio::select! {
+            biased;
+            () = order_replaced => {}
+            () = relay(&mut socket, &link, &client_id) => {}
+        }
     }
     if !link.socket_closed(&client_id) {
         return;
     }
     let _ = link.requests.send(Request::Goodbye(client_id));
+}
+
+fn joint_order_replaced(link: &RobotLink) -> impl Future<Output = ()> + use<> {
+    let mut joints = link.joint_names.subscribe();
+    let knows_first_order = !joints.borrow_and_update().is_empty();
+    async move {
+        if !knows_first_order {
+            let _ = joints.changed().await;
+        }
+        let _ = joints.changed().await;
+    }
 }
 
 async fn relay(socket: &mut WebSocket, link: &RobotLink, client_id: &str) {
@@ -55,8 +71,6 @@ async fn relay(socket: &mut WebSocket, link: &RobotLink, client_id: &str) {
     if !description.borrow().is_empty() {
         description.mark_changed();
     }
-    let mut joints = link.joint_names.subscribe();
-    let mut knows_joints = !joints.borrow_and_update().is_empty();
     let mut pings = interval_at(Instant::now() + PING_PERIOD, PING_PERIOD);
     let mut last_heard = Instant::now();
     loop {
@@ -64,9 +78,6 @@ async fn relay(socket: &mut WebSocket, link: &RobotLink, client_id: &str) {
             incoming = socket.recv() => {
                 let goes_on = match incoming {
                     Some(Ok(Message::Binary(bytes))) => {
-                        if knows_joints && joints.has_changed().unwrap_or(true) {
-                            return;
-                        }
                         if let Ok(frame) = JointFrame::decode(&bytes) {
                             link.targets.send_replace(Some(Target { client_id: client_id.to_owned(), frame }));
                         }
@@ -85,11 +96,6 @@ async fn relay(socket: &mut WebSocket, link: &RobotLink, client_id: &str) {
                 };
                 last_heard = Instant::now();
                 goes_on
-            }
-            // Frames hold no names: a client with the old order would move the wrong joints.
-            Ok(()) = joints.changed() => {
-                let had_order = std::mem::replace(&mut knows_joints, true);
-                !had_order
             }
             Ok(()) = description.changed() => {
                 let notice = json!({ "description": "changed" }).to_string();
