@@ -91,6 +91,10 @@ modules/robots/my_robot_urdf/
    With `effort_feedback="false"` the control panel hides the effort HEATMAP and ARROWS views. It defaults to `true`.
    A robot that drives around adds `mobile="true"`: the 3D view then shows a floor grid without edges and a FOLLOW camera button, on by default, that keeps the robot in view as it drives.
    A backend that runs the ros2_control plugin of the real robot adds `simulated="true"` to the URDF it writes: never declare it in the robot.
+7. Optional: declare a box to grab, in meters from the root link and in kilograms. Only MuJoCo reads it:
+   ```xml
+   <lucy_object name="cube" xyz="0 -0.27 0.015" size="0.03 0.03 0.03" mass="0.05"/>
+   ```
 
 ### 3.2 Meshes
 

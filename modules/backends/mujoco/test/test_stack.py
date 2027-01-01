@@ -101,7 +101,9 @@ def test_the_shoulders_of_inmoov_i2_reach_their_limits(write_urdf):
 
 
 def test_the_lower_arm_of_so_arm101_crosses_its_shoulder_as_in_gazebo(write_urdf):
-    simulation = Simulation(write_urdf("so_arm101_urdf"))
+    robot = ET.fromstring(write_urdf("so_arm101_urdf"))
+    robot.remove(robot.find("lucy_object"))
+    simulation = Simulation(ET.tostring(robot, encoding="unicode"))
     (group,) = simulation.groups
     # The wrist folds so that the gripper stays clear of the floor.
     pose = {"Pitch": 23, "Elbow": 90, "Wrist_Pitch": -90}
@@ -111,6 +113,52 @@ def test_the_lower_arm_of_so_arm101_crosses_its_shoulder_as_in_gazebo(write_urdf
     simulation.advance_to(3.0)
     angles = [simulation.data.joint(name).qpos[0] for name in group.joints]
     assert angles == pytest.approx(goal, abs=np.radians(1))
+
+
+def test_the_jaw_of_so_arm101_lifts_its_cube_turns_it_and_drops_it(write_urdf):
+    simulation = Simulation(write_urdf("so_arm101_urdf"))
+    (group,) = simulation.groups
+    jaw = group.joints.index("Jaw")
+    cube = simulation.data.body("cube")
+    gripper = simulation.data.body("gripper")
+    pose = dict.fromkeys(group.joints, 0.0)
+
+    def move(**degrees):
+        start = np.radians([pose[name] for name in group.joints])
+        pose.update(degrees)
+        goal = np.radians([pose[name] for name in group.joints])
+        torque_on = np.ones(len(group.joints), dtype=bool)
+        for share in np.linspace(0, 1, 200):
+            angles = start + (goal - start) * share
+            simulation.command(group, group.servo_angles(angles), torque_on)
+            simulation.advance_to(simulation.time_s + 0.005)
+        simulation.advance_to(simulation.time_s + 0.5)
+
+    def place_in_the_gripper():
+        return (cube.xpos - gripper.xpos) @ gripper.xmat.reshape(3, 3)
+
+    move(Rotation=90, Wrist_Pitch=70, Jaw=60)
+    move(Pitch=28)
+    assert abs(simulation.servo_loads(group)[jaw]) < 0.1
+    move(Jaw=0)
+    move(Pitch=0)
+    assert simulation.servo_loads(group)[jaw] == pytest.approx(-1, abs=0.01)
+    assert cube.xpos[2] > 0.08
+    lifted = place_in_the_gripper()
+    move(Rotation=0)
+    simulation.advance_to(simulation.time_s + 20)
+    assert place_in_the_gripper() == pytest.approx(lifted, abs=0.002)
+    move(Jaw=60)
+    assert cube.xpos[2] == pytest.approx(0.015, abs=0.001)
+
+
+def test_so_arm101_falls_beside_its_cube_while_nobody_controls_it(write_urdf):
+    simulation = Simulation(write_urdf("so_arm101_urdf"))
+    cube = simulation.data.body("cube")
+    start = cube.xpos.copy()
+    simulation.advance_to(3.0)
+    assert simulation.data.body("gripper").xpos[2] < 0.1
+    assert cube.xpos == pytest.approx(start, abs=0.001)
 
 
 def test_the_window_draws_the_visuals_of_inmoov_i2_and_not_its_collisions(write_urdf):

@@ -10,6 +10,7 @@ import math
 import xml.etree.ElementTree as ET
 
 from lucy_config_generator.actuators import actuator_spec
+from lucy_mujoco.objects import add_objects
 from lucy_mujoco.robot_gaps import fill_gaps
 from lucy_mujoco.servo_group import ServoGroup
 import mujoco
@@ -66,6 +67,7 @@ def build_model(urdf_xml: str, groups: Sequence[ServoGroup]) -> mujoco.MjModel:
     _apply_self_collide(spec, urdf_xml)
     _ignore_contacts_at_default_pose(spec, groups)
     _add_floor_and_light(spec)
+    add_objects(spec, urdf_xml)
     for group in groups:
         for name, actuator_model, gain in zip(
             group.joints, group.actuator_models, group.gain

@@ -282,10 +282,28 @@
       </geometry>
       <material name="3d_printed"/>
     </visual>
-    <collision>
-      <origin xyz="5.55112e-17 -0.000218214 0.000949706" rpy="-3.14159 -5.55112e-17 -9.17912e-24"/>
+    <collision name="palm">
+      <origin xyz="-0.0026 -0.002 -0.0175"/>
       <geometry>
-        <mesh filename="${mesh_dir}/wrist_roll_follower_so101_v1.stl"/>
+        <box size="0.065 0.052 0.037"/>
+      </geometry>
+    </collision>
+    <collision name="finger_root">
+      <origin xyz="-0.023 0 -0.05"/>
+      <geometry>
+        <box size="0.02 0.022 0.028"/>
+      </geometry>
+    </collision>
+    <collision name="finger">
+      <origin xyz="-0.017 0 -0.079"/>
+      <geometry>
+        <box size="0.012 0.016 0.03"/>
+      </geometry>
+    </collision>
+    <collision name="fingertip">
+      <origin xyz="-0.0115 0 -0.099"/>
+      <geometry>
+        <box size="0.007 0.011 0.01"/>
       </geometry>
     </collision>
   </link>
