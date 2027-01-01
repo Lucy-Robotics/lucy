@@ -9,7 +9,7 @@ import { useTopic } from '@panel/hooks/useTopic.ts';
 import { axisOf, bindAxis, bindButton, type ActionInfo, type Controls, type JoyState } from './bindings.ts';
 import { BindingRow } from './BindingRow.tsx';
 import { ControllerDrawing } from './ControllerDrawing.tsx';
-import { axisName, buttonName, controllerProfile, CONTROLLERS } from './controllers.ts';
+import { axisName, buttonName, controllerProfile, CONTROLLERS, recognisedController } from './controllers.ts';
 import { JOY_TOPIC, setControls, type GamepadStatus } from './gamepadNode.ts';
 import { useBindingCapture } from './useBindingCapture.ts';
 import { useBrowserGamepad } from './useBrowserGamepad.ts';
@@ -18,6 +18,7 @@ const { Text } = Typography;
 const JOY_THROTTLE_MS = 50;
 /** game_controller_node repeats its last message, so a silent /joy means an unplugged gamepad. */
 const JOY_LOST_MS = 1000;
+const PICKS_KEY = 'gamepad_controllers';
 const SOURCES = { car: 'Plugged into the robot', browser: 'Plugged into this device' };
 const FOLLOWED = { car: 'its own gamepad', panel: 'the control panel' };
 type Source = keyof typeof SOURCES;
@@ -34,7 +35,8 @@ interface Notice {
 
 export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
     const [carJoy, setCarJoy] = useState<JoyState | null>(null);
-    const [source, setSource] = useState<Source>('car');
+    const [chosenSource, setChosenSource] = useState<Source | null>(null);
+    const [picks, setPicks] = useState<Record<string, string>>(() => JSON.parse(localStorage.getItem(PICKS_KEY) ?? '{}'));
     const [draft, setDraft] = useState<Mapping | null>(null);
     const [notice, setNotice] = useState<Notice | null>(null);
     const [saving, setSaving] = useState(false);
@@ -48,8 +50,11 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
 
     const saved: Mapping | null = status?.controls ? { controller: status.controller, controls: status.controls } : null;
     const mapping = draft ?? saved;
-    const profile = controllerProfile(mapping?.controller ?? 'xbox');
-    const browser = useBrowserGamepad(source === 'browser');
+    const connected = useBrowserGamepad();
+    const source = chosenSource ?? (connected ? 'browser' : 'car');
+    const browser = source === 'browser' ? connected : null;
+    const savedController = mapping?.controller ?? 'xbox';
+    const profile = controllerProfile(browser ? picks[browser.id] ?? recognisedController(browser, savedController) : savedController);
     const joy = source === 'car' ? carJoy : browser?.joy ?? null;
     const noInput = source === 'car'
         ? 'No gamepad on the robot yet: plug it in, then press a button.'
@@ -66,6 +71,16 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
         const result = (input === 'axis' ? bindAxis : bindButton)(mapping.controls, actions, action, index);
         edit(result.controls, result.message);
     });
+
+    const pickController = (controller: string) => {
+        if (!browser) {
+            setDraft({ controller, controls: mapping!.controls });
+            return;
+        }
+        const next = { ...picks, [browser.id]: controller };
+        localStorage.setItem(PICKS_KEY, JSON.stringify(next));
+        setPicks(next);
+    };
 
     const apply = async (next: Mapping | null, controller: string) => {
         setSaving(true);
@@ -98,7 +113,7 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
                 <Radio.Group
                     aria-label="Show the gamepad"
                     value={source}
-                    onChange={(event) => setSource(event.target.value as Source)}
+                    onChange={(event) => setChosenSource(event.target.value as Source)}
                     options={Object.entries(SOURCES).map(([value, label]) => ({ value, label }))}
                 />
                 {joy && (
@@ -106,7 +121,7 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
                         aria-label="Controller"
                         style={{ width: 280, maxWidth: '100%' }}
                         value={profile.id}
-                        onChange={(controller) => setDraft({ controller, controls: mapping.controls })}
+                        onChange={pickController}
                         options={CONTROLLERS.map(({ id, name }) => ({ value: id, label: name }))}
                     />
                 )}
@@ -114,7 +129,7 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
             {!joy && <Text type="secondary">{noInput}</Text>}
             {joy && (
                 <>
-                    {source === 'browser' && browser && !browser.standard && (
+                    {browser && !browser.standard && (
                         <Alert type="warning" showIcon message={`${browser.id}: unknown layout, its raw indices are shown and bound.`} />
                     )}
                     {/* Reversed, so that a narrow screen shows the gamepad above its bindings. */}

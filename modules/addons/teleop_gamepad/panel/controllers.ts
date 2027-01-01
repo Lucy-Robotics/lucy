@@ -40,5 +40,12 @@ export function controllerProfile(id: string): ControllerProfile {
     return CONTROLLERS.find((profile) => profile.id === id) ?? CONTROLLERS[CONTROLLERS.length - 1];
 }
 
+export function recognisedController({ id, standard }: { id: string; standard: boolean }, saved: string): string {
+    if (!standard) return 'generic';
+    if (/(Vendor: |^)0?54c\b|dualshock|dualsense/i.test(id)) return 'playstation';
+    if (/(Vendor: |^)0?45e\b|x-?box|xinput|f710|c21f/i.test(id)) return 'xbox';
+    return saved;
+}
+
 export const buttonName = (profile: ControllerProfile, index: number) => profile.buttons[index] ?? `Button ${index}`;
 export const axisName = (profile: ControllerProfile, index: number) => profile.axes[index] ?? `Axis ${index}`;
