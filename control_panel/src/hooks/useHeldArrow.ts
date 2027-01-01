@@ -82,9 +82,7 @@ export function useHeldArrow({ shown, step, toDisplayValue, toJointValue, onMove
         e.stopPropagation();
         e.preventDefault();
         let held = heldArrow.current;
-        const wasPressedOutsideSlider = e.repeat && (held?.key !== e.key || held.isReleased);
-        if (wasPressedOutsideSlider) return;
-        if (!held || !e.repeat) {
+        if (held?.key !== e.key || held.isReleased || !e.repeat) {
             held = {
                 key: e.key,
                 since: e.timeStamp,

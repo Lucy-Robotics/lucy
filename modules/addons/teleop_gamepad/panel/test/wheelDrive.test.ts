@@ -286,6 +286,43 @@ test('a drive key let go on a joint slider stops the robot', async () => {
     }
 });
 
+test('a held drive key does not operate a control focused meanwhile, a new press does', async () => {
+    const { ros, view, joys } = await keyboardDriving();
+    const sent: number[] = [];
+    const joint = { name: 'jaw', currentValue: 0, targetValue: 0, minValue: -1, maxValue: 1, type: 'revolute' as const, category: 'Head' };
+    const card = await render(React.createElement(JointControl, { joint, onValueChange: (_: string, value: number) => sent.push(value) }));
+    const jointSlider = card.container.querySelector<HTMLElement>('.ant-slider-handle')!;
+    const angleBox = card.container.querySelector<HTMLElement>('.ant-input-number-input')!;
+    const maxSpeed = view.container.querySelector<HTMLElement>('.ant-slider-handle')!;
+    const arrowUp = (target: HTMLElement, type: 'keydown' | 'keyup', repeat = false) => act(async () => {
+        target.dispatchEvent(new window.KeyboardEvent(type, { key: 'ArrowUp', code: 'ArrowUp', keyCode: 38, which: 38, repeat, bubbles: true, cancelable: true }));
+    });
+    try {
+        await key('keyup', 'KeyW');
+        for (const control of [jointSlider, angleBox, maxSpeed]) {
+            await arrowUp(document.body, 'keydown');
+            await act(async () => control.focus());
+            for (let i = 0; i < 3; i++) await arrowUp(control, 'keydown', true);
+            await act(() => wait(120));
+            assert.deepEqual([sent, maxSpeed.getAttribute('aria-valuenow')], [[], '0.5']);
+            assert.equal(joys().at(-1)!.buttons[CONTROLS.deadman], 1, 'the key still drives');
+            await arrowUp(control, 'keyup');
+            assert.equal(joys().at(-1)!.buttons[CONTROLS.deadman], 0);
+        }
+        for (const control of [jointSlider, angleBox, maxSpeed]) {
+            await arrowUp(control, 'keydown');
+            await arrowUp(control, 'keyup');
+            await act(() => wait(20));
+        }
+        assert.equal(sent.length, 2);
+        assert.equal(maxSpeed.getAttribute('aria-valuenow'), '0.6');
+    } finally {
+        await card.unmount();
+        await view.unmount();
+        await ros.setConnection('disconnected');
+    }
+});
+
 test('Space stops at once while the key is still down', async () => {
     const { ros, view, joys } = await keyboardDriving();
     await key('keydown', 'Space');

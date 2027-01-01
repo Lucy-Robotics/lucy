@@ -432,30 +432,6 @@ test('a press beside the slider while an arrow key is held gives up the move, fo
     }
 });
 
-test('an arrow key already down when the slider gets the focus, to drive the robot, does not move the joint', async () => {
-    const moves: number[] = [];
-    const sent: number[] = [];
-    const store = { get: () => null, move: (_: string, value: number) => moves.push(value), release: () => {}, subscribe: () => () => {} };
-    const view = await render(React.createElement(JointMoveContext.Provider, { value: store },
-        React.createElement(JointControl, { joint: { ...jaw, currentValue: 0.5 }, onValueChange: (_: string, value: number) => sent.push(value), showDegrees: true })));
-    const key = (type: string, repeat = false) => act(async () => {
-        view.container.querySelector('.ant-slider-handle')!.dispatchEvent(new window.KeyboardEvent(type, { key: 'ArrowRight', bubbles: true, repeat }));
-    });
-    try {
-        await key('keydown', true);
-        await key('keydown', true);
-        await key('keyup');
-        await wait();
-        assert.deepEqual([moves, sent], [[], []]);
-        await key('keydown');
-        await key('keyup');
-        await wait();
-        assert.equal(sent.length, 1, 'a new press moves it');
-    } finally {
-        await view.unmount();
-    }
-});
-
 test('the arrow keys that come together move the joint once, and each press counts', async () => {
     const moves: number[] = [];
     const sent: number[] = [];

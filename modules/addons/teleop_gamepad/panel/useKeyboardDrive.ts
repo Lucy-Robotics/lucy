@@ -78,12 +78,19 @@ export function useKeyboardDrive(live: boolean) {
             if (down.size === 0) release();
             else step();
         };
+        const keepRepeatsFromControls = (event: KeyboardEvent) => {
+            if (!event.repeat || !down.has(event.code)) return;
+            event.preventDefault();
+            event.stopPropagation();
+        };
         const onVisibility = () => document.hidden && release();
+        window.addEventListener('keydown', keepRepeatsFromControls, { capture: true });
         window.addEventListener('keydown', onKeyDown);
         window.addEventListener('keyup', onKeyUp, { capture: true });
         window.addEventListener('blur', release);
         document.addEventListener('visibilitychange', onVisibility);
         return () => {
+            window.removeEventListener('keydown', keepRepeatsFromControls, { capture: true });
             window.removeEventListener('keydown', onKeyDown);
             window.removeEventListener('keyup', onKeyUp, { capture: true });
             window.removeEventListener('blur', release);
