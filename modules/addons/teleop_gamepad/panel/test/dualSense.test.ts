@@ -37,14 +37,19 @@ function plugDualSense(t: TestContext, { granted = true } = {}) {
         sendReport: async (_: number, data: Uint8Array) => { sent.push(data); },
         receiveFeatureReport: async () => new DataView(new ArrayBuffer(41)),
     });
-    const hid = { getDevices: async () => (granted ? [device] : []), requestDevice: async () => [device] };
+    let plugged = granted;
+    const hid = Object.assign(new EventTarget(), { getDevices: async () => (plugged ? [device] : []), requestDevice: async () => [device] });
+    const plug = (next: boolean) => act(async () => {
+        plugged = next;
+        hid.dispatchEvent(new Event(next ? 'connect' : 'disconnect'));
+    });
     Object.defineProperty(navigator, 'hid', { configurable: true, value: hid });
     t.after(() => Reflect.deleteProperty(navigator, 'hid'));
     const report = (data: DataView) => act(async () => {
         device.dispatchEvent(Object.assign(new Event('inputreport'), { reportId: 0x01, data }));
         await new Promise((resolve) => requestAnimationFrame(resolve));
     });
-    return { sent, report };
+    return { sent, report, plug, device, hid };
 }
 
 const choose = (view: { container: HTMLElement }, group: string, label: string) => act(async () => {
@@ -102,6 +107,24 @@ test('a click connects the DualSense, then the touchpad shows the finger and the
     await view.unmount();
 });
 
+test('a DualSense that does not open says so by the button, and closing the window of the browser says nothing', async (t) => {
+    const { device, hid } = plugDualSense(t, { granted: false });
+    const { open } = device;
+    const view = await render(React.createElement(DualSensePanel));
+    const click = () => act(async () => view.container.querySelector('button')!.click());
+    hid.requestDevice = async () => [];
+    await click();
+    assert.doesNotMatch(view.container.textContent!, /Not connected/);
+    hid.requestDevice = async () => [device];
+    device.open = async () => { throw new DOMException('Failed to open the device.', 'NotAllowedError'); };
+    await click();
+    assert.match(view.container.textContent!, /Connect the DualSense.*Not connected: another program may be using it/);
+    device.open = open;
+    await click();
+    assert.ok(view.container.querySelector('[aria-label="Touchpad"]'));
+    await view.unmount();
+});
+
 test('the triggers and the lights follow the choices and are released on closing', async (t) => {
     const { sent } = plugDualSense(t);
     const view = await render(React.createElement(DualSensePanel));
@@ -124,6 +147,18 @@ test('opening the panel leaves the lights and the triggers as they are until a s
     assert.deepEqual(sent, []);
 });
 
+test('an unplugged DualSense leaves the panel, and comes back by itself', async (t) => {
+    const { plug } = plugDualSense(t);
+    const view = await render(React.createElement(DualSensePanel));
+    const touchpad = () => view.container.querySelector('[aria-label="Touchpad"]');
+    assert.ok(touchpad());
+    await plug(false);
+    assert.equal(touchpad(), null);
+    await plug(true);
+    assert.ok(touchpad());
+    await view.unmount();
+});
+
 test('vibrating lasts half a second and publishes nothing to the robot', async (t) => {
     const played: unknown[][] = [];
     const pad = {
@@ -138,7 +173,6 @@ test('vibrating lasts half a second and publishes nothing to the robot', async (
     const axis = { axis: 0, invert: false, deadzone: 0 };
     const controls = { deadman: 9, throttle: axis, steering: axis, reverse: null, boost: null, speed_up: null, speed_down: null, stop: null, navigation_toggle: null };
     const view = await render(React.createElement(GamepadSettings, { status: { controller: 'playstation', controls } as unknown as GamepadStatus }));
-    await act(async () => view.container.querySelector<HTMLInputElement>('input[value="browser"]')!.click());
     const vibrate = [...view.container.querySelectorAll('button')].find((button) => button.textContent === 'Vibrate')!;
     await act(async () => vibrate.click());
     assert.deepEqual(played, [['dual-rumble', { duration: 500, strongMagnitude: 1, weakMagnitude: 1 }]]);

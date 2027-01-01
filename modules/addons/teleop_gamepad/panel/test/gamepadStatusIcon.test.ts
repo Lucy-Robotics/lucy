@@ -10,7 +10,7 @@ const colour = (view: { container: HTMLElement }) => view.container.querySelecto
 
 function fakeHid() {
     const asked: unknown[] = [];
-    const hid = { getDevices: async () => [], requestDevice: async (options: unknown) => { asked.push(options); return []; } };
+    const hid = Object.assign(new EventTarget(), { getDevices: async () => [], requestDevice: async (options: unknown) => { asked.push(options); return []; } });
     Object.defineProperty(navigator, 'hid', { configurable: true, value: hid });
     return { asked, restore: () => Reflect.deleteProperty(navigator, 'hid') };
 }

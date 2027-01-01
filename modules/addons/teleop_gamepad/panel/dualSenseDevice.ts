@@ -21,7 +21,7 @@ export interface HidDevice extends EventTarget {
     receiveFeatureReport(reportId: number): Promise<DataView>;
 }
 
-interface Hid {
+interface Hid extends EventTarget {
     getDevices(): Promise<HidDevice[]>;
     requestDevice(options: { filters: { vendorId: number; productId: number }[] }): Promise<HidDevice[]>;
 }
@@ -33,7 +33,7 @@ const overBluetooth = (device: HidDevice) =>
     device.collections.some((collection) => collection.outputReports?.some((report) => report.reportId === BLUETOOTH_REPORT_ID));
 
 let current: HidDevice | null = null;
-let opening: Promise<void> | null = null;
+let opening: Promise<boolean> | null = null;
 let sequence = 0;
 const listeners = new Set<() => void>();
 
@@ -56,16 +56,30 @@ async function openFirst(devices: Promise<HidDevice[]>) {
 function openDualSense(find: (api: Hid) => Promise<HidDevice[]>) {
     const api = hid();
     if (!api) return;
-    opening ??= openFirst(find(api)).catch(() => setCurrent(null)).finally(() => { opening = null; });
+    opening ??= openFirst(find(api)).then(() => true, () => {
+        setCurrent(null);
+        return false;
+    }).finally(() => { opening = null; });
+    return opening;
 }
 
+const openGranted = () => openDualSense((api) => api.getDevices());
 const connect = () => openDualSense((api) => api.requestDevice({
     filters: DUALSENSE_PRODUCT_IDS.map((productId) => ({ vendorId: SONY_VENDOR_ID, productId })),
 }));
 
 export function useDualSenseDevice() {
     const device = useSyncExternalStore(subscribe, () => current);
-    useEffect(() => openDualSense((api) => api.getDevices()), []);
+    useEffect(() => {
+        openGranted();
+        const api = hid();
+        api?.addEventListener('connect', openGranted);
+        api?.addEventListener('disconnect', openGranted);
+        return () => {
+            api?.removeEventListener('connect', openGranted);
+            api?.removeEventListener('disconnect', openGranted);
+        };
+    }, []);
     return { supported: !!hid(), device, connect };
 }
 
