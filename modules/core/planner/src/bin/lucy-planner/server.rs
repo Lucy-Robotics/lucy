@@ -13,13 +13,14 @@ use r2r::uuid::Uuid;
 use r2r::{ActionServerGoalRequest, Node, QosProfile};
 use tokio::time::MissedTickBehavior;
 
-use crate::arm::Controllers;
+use crate::arm::{Controllers, routes};
 use crate::planner::Planner;
+use lucy_api::controllers::ControllerRoute;
 
 pub type SharedNode = Arc<Mutex<Node>>;
 
 const TICK: Duration = Duration::from_millis(50);
-const DISCOVERY_TICKS: u64 = 20;
+const DISCOVERY: Duration = Duration::from_secs(1);
 
 type Request = ActionServerGoalRequest<MoveJoints::Action>;
 
@@ -31,6 +32,7 @@ enum Event {
     Urdf(String),
     Preview(Box<r2r::ServiceRequest<PlanMove::Service>>),
     Tick,
+    Routes(Vec<ControllerRoute>),
 }
 
 pub async fn serve() -> r2r::Result<()> {
@@ -61,7 +63,6 @@ pub async fn serve() -> r2r::Result<()> {
     let mut planner = Planner {
         epoch: Instant::now(),
         controllers: Controllers {
-            list,
             publishers: Default::default(),
             node: node.clone(),
         },
@@ -84,8 +85,14 @@ pub async fn serve() -> r2r::Result<()> {
     events.push(urdfs.map(|m| Event::Urdf(m.data)).boxed());
     events.push(previews.map(|r| Event::Preview(Box::new(r))).boxed());
     events.push(ticks.boxed());
+    let discovery = tokio::time::interval(DISCOVERY);
+    let found = stream::unfold((list, discovery), |(list, mut every)| async {
+        every.tick().await;
+        let found = routes(&list).await.unwrap_or_default();
+        Some((Event::Routes(found), (list, every)))
+    });
+    events.push(found.boxed());
     let mut watched = std::collections::BTreeSet::new();
-    let mut ticked = 0_u64;
 
     while let Some(event) = events.next().await {
         match event {
@@ -100,7 +107,7 @@ pub async fn serve() -> r2r::Result<()> {
                         .map(move |cancel| Event::Cancel(uuid, cancel))
                         .boxed(),
                 );
-                planner.queue(handle, goal).await;
+                planner.queue(handle, goal);
             }
             Event::Cancel(goal, request) => {
                 request.accept();
@@ -121,25 +128,23 @@ pub async fn serve() -> r2r::Result<()> {
                 let response = planner.preview(&request.message);
                 let _ = request.respond(response);
             }
-            Event::Tick => {
-                ticked += 1;
-                if planner.motion.is_none() && ticked.is_multiple_of(DISCOVERY_TICKS) {
-                    planner.routes = planner.controllers.routes().await.unwrap_or_default();
-                    for route in &planner.routes {
-                        let topic = route
-                            .topic
-                            .replace("/joint_trajectory", "/controller_state");
-                        if watched.insert(topic.clone()) {
-                            let states = node
-                                .lock()
-                                .unwrap()
-                                .subscribe(&topic, QosProfile::default())?;
-                            events.push(states.map(|m| Event::Reference(Box::new(m))).boxed());
-                        }
+            Event::Routes(found) => {
+                for route in &found {
+                    let Some(controller) = route.topic.strip_suffix("/joint_trajectory") else {
+                        continue;
+                    };
+                    let topic = format!("{controller}/controller_state");
+                    if watched.insert(topic.clone()) {
+                        let states = node
+                            .lock()
+                            .unwrap()
+                            .subscribe(&topic, QosProfile::default())?;
+                        events.push(states.map(|m| Event::Reference(Box::new(m))).boxed());
                     }
                 }
-                planner.tick().await;
+                planner.discover(found)?;
             }
+            Event::Tick => planner.tick(),
         }
     }
     Ok(())
