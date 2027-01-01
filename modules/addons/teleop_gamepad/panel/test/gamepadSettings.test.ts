@@ -6,7 +6,7 @@ import React from 'react';
 import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
 import type { ControlPage } from '@panel/features/panelModules.ts';
 import gamepad from '../index.tsx';
-import { controllerProfile, recognisedController } from '../controllers.ts';
+import { controllerProfile } from '../controllers.ts';
 import { inputHint } from '../inputHint.ts';
 import { axisOf, bindAxis, bindButton, capturedInput, type ActionInfo, type Controls } from '../bindings.ts';
 
@@ -46,7 +46,6 @@ function RailAndWindow() {
 }
 
 async function renderPage(t: TestContext) {
-    t.mock.timers.reset();
     t.mock.timers.enable({ apis: ['setTimeout'] });
     const ros = fakeRosConnection();
     await ros.setConnection('connected');
@@ -71,12 +70,11 @@ async function renderPage(t: TestContext) {
         const option = [...document.querySelectorAll<HTMLElement>('.ant-select-item-option')].find((item) => item.textContent === name)!;
         await act(async () => option.click());
     };
-    const save = () => [...view.container.querySelectorAll('button')].find((button) => button.textContent === 'Save')!;
     const done = async () => {
         await view.unmount();
         await ros.setConnection('disconnected');
     };
-    return { ros, view, row, binding, click, clickText, choose, press, unplug, save, done };
+    return { ros, view, row, binding, click, clickText, choose, press, unplug, done };
 }
 
 test('the rail button waits for the gamepad node', async () => {
@@ -109,77 +107,6 @@ test('hovering an input tells the action it is bound to', () => {
     assert.equal(inputHint(xbox, ACTIONS, CONTROLS, { buttons: [0] }), 'A: not used');
     assert.equal(inputHint(xbox, ACTIONS, CONTROLS, { axes: [0, 1], buttons: [7] }, 'Left stick'), 'Left stick Y: Throttle');
     assert.equal(inputHint(xbox, ACTIONS, CONTROLS, { buttons: [11, 12, 13, 14] }, 'D-pad'), 'D-pad: not used');
-});
-
-const DUALSENSE = {
-    chrome: 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)',
-    firefox: '054c-0ce6-DualSense Wireless Controller',
-    safari: 'DualSense Wireless Controller Extended Gamepad',
-};
-
-let frame: () => void;
-const nextFrame = () => act(async () => frame());
-
-function plugIn(t: TestContext, id: string, mapping = 'standard') {
-    const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
-    const pad = { id, mapping, connected: true, axes: [0, 0, 0, 0], buttons };
-    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] });
-    Object.assign(globalThis, { requestAnimationFrame: (poll: () => void) => { frame = poll; }, cancelAnimationFrame: () => {} });
-    t.after(() => {
-        Reflect.deleteProperty(navigator, 'getGamepads');
-        localStorage.clear();
-    });
-}
-
-test('a gamepad is recognised from the name each browser gives it', () => {
-    const recognised = (id: string, standard = true) => recognisedController({ id, standard }, 'saved');
-    for (const id of Object.values(DUALSENSE)) assert.equal(recognised(id), 'playstation', id);
-    assert.equal(recognised('54c-9cc-Wireless Controller'), 'playstation');
-    assert.equal(recognised('Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)'), 'playstation');
-    assert.equal(recognised('Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)'), 'xbox');
-    assert.equal(recognised('45e-b13-Wireless Controller'), 'xbox');
-    assert.equal(recognised('Xbox 360 Controller (XInput STANDARD GAMEPAD)'), 'xbox');
-    assert.equal(recognised('046d-c21f-Logitech Gamepad F710'), 'xbox');
-    assert.equal(recognised('Pad (STANDARD GAMEPAD Vendor: 1234 Product: 054c)'), 'saved');
-    assert.equal(recognised(DUALSENSE.chrome, false), 'generic');
-});
-
-test('a DualSense is named and drawn by itself, with nothing to save', async (t) => {
-    plugIn(t, DUALSENSE.chrome);
-    const page = await renderPage(t);
-    assert.equal(page.binding('stop'), 'Circle');
-    assert.ok(page.view.container.querySelector('svg[aria-label^="PlayStation"]'));
-    assert.equal(page.save().disabled, true);
-    await page.click('stop', 'Clear Stop');
-    await page.clickText('Save');
-    const [request] = page.ros.serviceCalls(SET_PARAMETERS) as { parameters: { value: { string_value: string } }[] }[];
-    assert.equal(request.parameters[0].value.string_value, 'xbox');
-    assert.deepEqual(JSON.parse(request.parameters[1].value.string_value), { ...CONTROLS, stop: null });
-    await page.done();
-});
-
-test('the controller picked for a gamepad wins over the recognised one, and is kept for it alone', async (t) => {
-    plugIn(t, DUALSENSE.chrome);
-    const first = await renderPage(t);
-    await first.choose('Xbox, Logitech F710 (X mode)');
-    assert.equal(first.binding('stop'), 'B');
-    assert.equal(first.save().disabled, true);
-    await first.done();
-    const again = await renderPage(t);
-    assert.equal(again.binding('stop'), 'B');
-    plugIn(t, DUALSENSE.firefox);
-    await nextFrame();
-    assert.equal(again.binding('stop'), 'Circle');
-    await again.done();
-});
-
-test('the gamepad of the robot keeps the saved controller, and picking one waits for Save', async (t) => {
-    const page = await renderPage(t);
-    assert.equal(page.binding('stop'), 'B');
-    await page.choose('PlayStation (DualShock, DualSense)');
-    assert.equal(page.binding('stop'), 'Circle');
-    assert.equal(page.save().disabled, false);
-    await page.done();
 });
 
 test('rebinding takes the first button pressed', async (t) => {

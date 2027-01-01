@@ -10,9 +10,7 @@ Its parameters are in `ros/config/joy.yaml`.
 
 ## Controllers and rebinding
 
-GAMEPAD in the left bar of the control page opens a window that draws the controller: Xbox (also the Logitech F710 in X mode), PlayStation, or any gamepad as raw values: each numbered button on or off, and a bar per axis.
-A gamepad plugged into the device showing the panel is recognised, and picking another controller in the list is kept for it in that browser.
-`/joy` does not name a gamepad plugged into the robot: pick it in the list, then Save.
+GAMEPAD in the left bar of the control page opens a window that picks the controller: Xbox (also the Logitech F710 in X mode), PlayStation, or any gamepad as raw values: each numbered button on or off, and a bar per axis.
 The window asks for a gamepad until one sends, then its drawing lights up live, and hovering a button or a stick tells its action.
 While it is open, the control panel does not drive the car.
 To rebind an action, click Rebind and press the button, or move the axis, within 5 s: Esc or Cancel keeps the old binding.
