@@ -24,7 +24,7 @@ const { Text } = Typography;
 const JOY_THROTTLE_MS = 50;
 /** game_controller_node repeats its last message, so a silent /joy means an unplugged gamepad. */
 const JOY_LOST_MS = 1000;
-const SOURCES = { car: 'Plugged into the robot', browser: 'Plugged into this device' };
+const SOURCES = { car: 'Robot (host)', browser: 'Web browser (this device)' };
 const FOLLOWED = { car: 'its own gamepad', panel: 'the control panel' };
 type Source = keyof typeof SOURCES;
 
@@ -59,12 +59,12 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
     const { supported, device } = useDualSenseDevice();
     const sending = seen ? 'browser' : carJoy ? 'car' : null;
     if (!source && sending) setSource(sending);
-    const oneGamepad = robotIsHere();
-    const browser = oneGamepad || source === 'browser' ? seen : null;
+    const robotHere = robotIsHere();
+    const drawn = robotHere || source === 'browser' ? seen : null;
     const controllerId = mapping?.controller ?? 'xbox';
-    const profile = controllerProfile(layout ?? (browser?.standard ? drawnLayout(controllerId, browser.id) : controllerId));
-    const joy = (oneGamepad || source !== 'browser' ? carJoy : null) ?? browser?.joy ?? null;
-    const showDualSense = device || (seen ? isDualSenseId(seen.id) : supported && (oneGamepad || !joy));
+    const profile = controllerProfile(layout ?? (drawn?.standard ? drawnLayout(controllerId, drawn.id) : controllerId));
+    const joy = source === 'browser' ? seen?.joy ?? null : carJoy;
+    const showDualSense = device || (seen ? isDualSenseId(seen.id) : supported && (robotHere || !joy));
 
     const edit = (controls: Controls, message?: string) => {
         if (!mapping) return;
@@ -103,14 +103,12 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <Space wrap size={[16, 8]}>
-                {!oneGamepad && (
-                    <Radio.Group
-                        aria-label="Show the gamepad"
-                        value={source ?? 'car'}
-                        onChange={(event) => setSource(event.target.value as Source)}
-                        options={Object.entries(SOURCES).map(([value, label]) => ({ value, label }))}
-                    />
-                )}
+                <Radio.Group
+                    aria-label="Show the gamepad"
+                    value={source ?? 'car'}
+                    onChange={(event) => setSource(event.target.value as Source)}
+                    options={Object.entries(SOURCES).map(([value, label]) => ({ value, label }))}
+                />
                 {joy && (
                     <Select
                         aria-label="Controller"
@@ -129,8 +127,8 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
             {!joy && <Text type="secondary">No gamepad yet: plug it in or pair it, then press a button.</Text>}
             {joy && (
                 <>
-                    {browser?.joy === joy && !browser.standard && (
-                        <Alert type="warning" showIcon message={`${browser.id}: unknown layout, its raw indices are shown and bound.`} />
+                    {source === 'browser' && seen && !seen.standard && (
+                        <Alert type="warning" showIcon message={`${seen.id}: unknown layout, its raw indices are shown and bound.`} />
                     )}
                     {/* Reversed, so that a narrow screen shows the gamepad above its bindings. */}
                     <div style={{ display: 'flex', flexWrap: 'wrap-reverse', alignItems: 'center', gap: '12px 24px' }}>

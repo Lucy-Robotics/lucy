@@ -9,8 +9,8 @@ Its parameters are in `ros/config/joy.yaml`.
 ## Controllers and rebinding
 
 GAMEPAD in the left bar of the control page opens a window that picks the controller: Xbox (also the Logitech F710 in X mode), PlayStation, or any gamepad as raw values: each numbered button on or off, and a bar per axis.
-From another computer, you choose between the gamepad of the robot and the one of this device: the window opens on the first that sends, and only you change it.
-A Sony or an Xbox gamepad on this device is drawn as itself, without changing what is saved.
+You choose between the gamepad of the robot (host), the computer that runs Lucy, and the one of the web browser (this device): the window opens on the first that sends, and only you change it.
+A Sony or an Xbox gamepad that the web browser sees is drawn as itself, without changing what is saved.
 The window asks for a gamepad until one sends, then its drawing lights up live, and hovering a button or a stick tells its action.
 While it is open, the control panel does not drive the car.
 To rebind an action, click Rebind and press the button, or move the axis, within 5 s: Esc or Cancel keeps the old binding.
@@ -38,11 +38,11 @@ A gamepad on a robot elsewhere gives only its buttons and axes: `game_controller
 ## Driving from the control panel
 
 The panel publishes `sensor_msgs/Joy` on `/lucy/teleop_gamepad/panel_joy` as soon as an input changes and at 20 Hz otherwise, in game_controller_node order, so the same mapping and safety rules apply.
-A gamepad plugged into the device showing the panel is read with the browser Gamepad API: press a button once so the browser shows it.
+The gamepad of the web browser (this device) is read with the Gamepad API: press a button once so the browser shows it.
 The drive pad in the wheel drive card drives while pressed: up is forward, left steers left, and releasing it stops.
 Its knob follows that gamepad and the keyboard too, gray until the deadman is held.
 W or Up and S or Down drive, A or Left and D or Right steer, and Space stops; keys typed in a text field are ignored.
-The gamepad plugged into the robot wins while its deadman is held, otherwise the panel does.
+The gamepad of the robot (host) wins while its deadman is held, otherwise the panel does.
 A source silent for 0.2 s is ignored and stops the car, so a frozen tab or a dropped Wi-Fi link stops it too.
 When the link comes back, the inputs it held back for over 0.2 s count as the deadman released: the car never replays them.
 The panel sends one released message when the tab is hidden, the window loses focus or its gamepad disconnects.

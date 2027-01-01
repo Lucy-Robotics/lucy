@@ -89,19 +89,22 @@ test('the window never goes to the other gamepad by itself', async (t) => {
 });
 
 for (const lucyOn of ['localhost', '127.0.0.1', '[::1]']) {
-    test(`on the computer that runs Lucy, at ${lucyOn}, there is one gamepad and no choice`, async (t) => {
+    test(`on the computer that runs Lucy, at ${lucyOn}, both choices know the gamepad`, async (t) => {
         const page = await openWindow(t, { lucyOn });
+        assert.match(page.text(), /^Robot \(host\)Web browser \(this device\)/);
         await page.robotGamepad();
-        assert.match(page.drawing()!, /Xbox/);
         await page.plug(DUALSENSE);
-        assert.equal(page.source(), undefined);
+        assert.equal(page.source(), 'car');
         assert.match(page.drawing()!, /PlayStation/);
-        assert.match(page.text(), /touchpad, motion and lights/);
+        await page.choose('browser');
+        assert.match(page.drawing()!, /PlayStation/);
     });
 }
 
-test('there, a gamepad that only the browser reads is shown too', async (t) => {
-    const page = await openWindow(t, { plugged: XBOX, lucyOn: 'localhost' });
+test('there, a gamepad that only the browser reads opens on the web browser', async (t) => {
+    const page = await openWindow(t, { lucyOn: 'localhost' });
+    await page.plug(XBOX);
+    assert.equal(page.source(), 'browser');
     assert.match(page.drawing()!, /Xbox/);
 });
 
