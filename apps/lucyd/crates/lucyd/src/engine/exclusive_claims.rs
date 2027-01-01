@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use lucyd_proto::JobKind;
+use lucyd_proto::{JobKind, UnitKind};
 
 use super::Engine;
 use crate::claim::Claim;
@@ -49,6 +49,7 @@ impl Engine {
                 let runs = is_live
                     || only_theirs.clone().any(|unit| {
                         self.is_up(unit)
+                            && !self.is_finished_oneshot(unit)
                             && !self.is_stopping(unit)
                             && (has_failed || self.requires_other_than(unit, &members))
                     });
@@ -66,6 +67,12 @@ impl Engine {
             )),
             None => Ok(()),
         }
+    }
+
+    fn is_finished_oneshot(&self, key: &str) -> bool {
+        self.units
+            .get(key)
+            .is_some_and(|unit| unit.def.kind == UnitKind::Oneshot && unit.state == State::Active)
     }
 
     fn requires_other_than(&self, key: &str, members: &BTreeMap<String, UnitName>) -> bool {

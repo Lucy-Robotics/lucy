@@ -441,3 +441,52 @@ tags = ["robot"]
     assert!(error.contains("stop it first"), "{error}");
     daemon.shutdown().await;
 }
+
+#[tokio::test]
+async fn a_robot_that_stopped_frees_its_tag_after_one_of_its_oneshots_ran_alone() {
+    let workspace = Workspace::with_module(&format!(
+        r#"
+[tags.robot]
+exclusive = true
+
+[units."usb_access@"]
+type = "oneshot"
+exec = {exit}
+
+[units."urdf@"]
+type = "oneshot"
+exec = {exit}
+requires = ["demo.usb_access@%i"]
+after = ["demo.usb_access@%i"]
+
+[units."hardware@"]
+type = "target"
+tags = ["robot"]
+requires = ["demo.urdf@%i"]
+
+[units."emulator@"]
+type = "target"
+tags = ["robot"]
+"#,
+        exit = exec(&["exit", "0"]),
+    ));
+    let mut daemon = Daemon::start(&workspace).await;
+    daemon.send(start("demo.hardware@arm")).await.unwrap();
+    daemon
+        .wait_for("demo.hardware@arm", ActiveState::Active)
+        .await;
+    daemon
+        .send(Command::Stop {
+            unit: "demo.hardware@arm".into(),
+        })
+        .await
+        .unwrap();
+    daemon
+        .wait_for("demo.usb_access@arm", ActiveState::Inactive)
+        .await;
+
+    daemon.send(start("demo.urdf@arm")).await.unwrap();
+    daemon.wait_for("demo.urdf@arm", ActiveState::Active).await;
+    daemon.send(start("demo.emulator@arm")).await.unwrap();
+    daemon.shutdown().await;
+}
