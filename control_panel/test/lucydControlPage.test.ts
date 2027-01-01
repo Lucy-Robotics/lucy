@@ -313,6 +313,52 @@ test('both menus load while another client, such as the TUI, starts the robot, a
     await close();
 });
 
+test('a simulation that does not answer shows the loader of a start and no message, until it answers', async () => {
+    const { ros, close, text, control } = await renderRunningInMoov();
+    await describeRobot(ROBOT_URDF.replace('</robot>', '<lucy_capabilities simulated="true"/></robot>'));
+    assert.ok(await waitFor(() => !control().disabled));
+
+    await ros.receive('/lucy/control_blocked', 'the simulation is still starting');
+    assert.deepEqual([isLoading('Robot'), isLoading('Backend')], [true, true]);
+    assert.ok(control().disabled);
+    assert.match(text(), /Starting InMoov/);
+    assert.doesNotMatch(text(), /still starting/);
+    assert.equal(document.querySelector('.viewer-toolbar-alerts [role="alert"]'), null);
+
+    await ros.receive('/lucy/control_blocked', '');
+    assert.ok(await waitFor(() => !control().disabled && !isLoading('Robot') && !isLoading('Backend')));
+    await close();
+});
+
+test('a simulation that never answers ends its loader in the failed start, said once', async () => {
+    const { ros, lucyd, pick, close, text } = await renderRunningInMoov();
+    await pick('Backend', 'Simulation');
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
+    assert.ok(await waitFor(() => lucyd.commands().at(-1) === 'start lucy.simulation@inmoov_urdf'));
+    await lucyd.setUnit('lucy.simulation@inmoov_urdf', 'activating', 'start');
+    await describeRobot(ROBOT_URDF.replace('</robot>', '<lucy_capabilities simulated="true"/></robot>'));
+    await ros.receive('/lucy/control_blocked', 'the simulation is still starting');
+    assert.deepEqual([isLoading('Robot'), isLoading('Backend')], [true, true]);
+
+    await lucyd.setUnit('lucy.simulation@inmoov_urdf', 'failed');
+    assert.ok(await waitFor(() => /InMoov did not start/.test(text()) && !isLoading('Robot') && !isLoading('Backend')));
+    assert.doesNotMatch(text(), /still starting|Starting/);
+    await ros.receive('/lucy/control_blocked', '');
+    await close();
+});
+
+test('a real arm that does not answer keeps its message and no loader', async () => {
+    const { ros, close, text, control } = await renderRunningInMoov();
+    await describeRobot(ROBOT_URDF);
+    assert.ok(await waitFor(() => !control().disabled));
+    await ros.receive('/lucy/control_blocked', 'the arm is not answering, check its USB cable');
+    assert.ok(control().disabled);
+    assert.match(text(), /The arm is not answering, check its USB cable/);
+    assert.deepEqual([isLoading('Robot'), isLoading('Backend')], [false, false]);
+    await ros.receive('/lucy/control_blocked', '');
+    await close();
+});
+
 test('a dropped connection takes the values and take control away until it is back', async () => {
     const { ros, close, text, control, isWaitingForJoints } = await renderRunningInMoov();
     assert.ok(await waitFor(() => !control().disabled));
