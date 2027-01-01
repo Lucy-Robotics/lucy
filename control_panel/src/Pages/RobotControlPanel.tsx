@@ -181,7 +181,7 @@ export const RobotControlPanel: React.FC = () => {
     const launcherStatus = useStackStatus(isConnected);
     const launcher = useRobotSelection(isConnected, launcherStatus);
     const lucyd = useLucydRobotSelection(isConnected);
-    const { isAsking: isAskingLucyd, modules, moduleUpdate } = useRobotInstancesContext();
+    const { isAsking: isAskingLucyd, status: lucydStatus, modules, moduleUpdate } = useRobotInstancesContext();
     const stackStatus = lucyd ? lucyd.stackStatus : launcherStatus;
     const noRobot = lucyd?.noRobot ?? false;
     const { robots, switchingTo, switchingBackend, switchTimedOut, selectRobot, selectBackend, dismissSwitch } = lucyd ?? launcher;
@@ -638,8 +638,11 @@ export const RobotControlPanel: React.FC = () => {
         return { ...live, railItem: { ...live.railItem, disabled, disabledReason, onClick: live.railItem.disabled ? undefined : onClick } };
     });
     const openWindows = liveWindows.filter(({ railItem }) => railItem.active).map(({ id }) => id);
+    // lucyd refuses a browser of another machine. While it may still answer, the older list of the launcher would forget modules.
+    const isLucydListing = isAskingLucyd || lucydStatus === 'connected' || modules.length > 0;
+    const installed = isLucydListing ? modules.map(({ id }) => id) : launcherModules?.installed ?? [];
     const { newModules, markSeen } = useNewModules(
-        modules.map(({ id }) => id),
+        installed,
         [liveMenus.robotPackage, lucyd?.backendChange?.robot, backendModule(liveMenus.backend ?? ''), ...openWindows].filter((id) => !!id) as string[],
     );
     const windows = moduleWindows.filter(({ group }) => group !== 'pose');

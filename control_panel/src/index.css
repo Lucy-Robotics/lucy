@@ -2048,7 +2048,6 @@ h6 {
   right: -9px;
   border-width: 3px;
   box-shadow: none;
-  pointer-events: auto;
 }
 
 /* Cuts the name and not the button: the button draws its frame just outside itself. */

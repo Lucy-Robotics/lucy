@@ -18,6 +18,7 @@ export function fakeLucyd(backends: string[]) {
     const sent: ClientRequest[] = [];
     const sockets: FakeSocket[] = [];
     let instances: InstanceInfo[] = [];
+    let isSilent = false;
     const refusals: Partial<Record<ClientRequest['cmd'], string>> = {};
     const details: Record<string, Pick<UnitDetail, 'logs' | 'reason'>> = {};
 
@@ -51,6 +52,7 @@ export function fakeLucyd(backends: string[]) {
         send(text: string) {
             const request = JSON.parse(text) as ClientRequest;
             sent.push(request);
+            if (isSilent) return;
             const refusal = refusals[request.cmd];
             const answer = refusal ? { error: refusal } : { reply: replyTo(request) };
             queueMicrotask(() => this.onmessage?.({ data: JSON.stringify({ type: 'response', id: request.id, ...answer }) }));
@@ -71,6 +73,7 @@ export function fakeLucyd(backends: string[]) {
         isAskedToShutDown: () => sent.some(({ cmd }) => cmd === 'shutdown'),
         printed: (unit: string, logs: string[], reason?: string) => { details[unit] = { logs, reason }; },
         install: (addon: string) => { modules.push({ id: addon, module_type: 'addon', path: `modules/addons/${addon}`, units: [] }); },
+        keepSilent: () => { isSilent = true; },
         refuse: (cmd: ClientRequest['cmd'], reason: string) => { refusals[cmd] = reason; },
         refuseRobot: (template: string, robot: string) => {
             lucy.units.find(({ name }) => name === template)!.args![0].refused = [robot];

@@ -152,6 +152,18 @@ test('a robot and a backend started outside lucyd lose their dot too', async () 
     assert.deepEqual([wereNew, isRunning, areUsed], [true, true, true]);
 });
 
+test('the older list of the launcher forgets no module seen while lucyd has not answered', async () => {
+    const seen = JSON.stringify(['core', 'inmoov_urdf', 'marty_urdf']);
+    localStorage.setItem('lucy_seen_modules', seen);
+    const { ros, close } = await renderPage(undefined, undefined, {}, (lucyd) => lucyd.keepSilent());
+    await ros.setConnection('connected');
+    await ros.receive('/lucy/modules', { modules: [], installed: ['core', 'inmoov_urdf'] });
+    const kept = localStorage.getItem('lucy_seen_modules');
+    await close();
+    localStorage.removeItem('lucy_seen_modules');
+    assert.equal(kept, seen);
+});
+
 async function renderRunningInMoov(services?: Record<string, unknown>) {
     const rig = await renderPage(undefined, ['lucy.emulator@inmoov_urdf', 'active'], services);
     await rig.ros.setConnection('connected');

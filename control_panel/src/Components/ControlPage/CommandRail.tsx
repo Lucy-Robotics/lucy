@@ -31,8 +31,6 @@ export interface RailItem {
     onSeen?: () => void;
 }
 
-const itemName = ({ label, isNew }: RailItem) => (isNew ? `${label}, new` : label);
-
 export interface RailGroup {
     key: string;
     label: string;
@@ -79,7 +77,7 @@ export const CommandRail = React.forwardRef<HTMLDivElement, CommandRailProps>(
             <button
                 type="button"
                 className={`rail-btn${item.danger ? ' rail-btn-danger' : ''}`}
-                aria-label={itemName(item)}
+                aria-label={item.isNew ? `${item.label}, new` : item.label}
                 aria-pressed={item.active}
                 aria-haspopup={item.menu ? 'menu' : undefined}
                 disabled={item.disabled}
@@ -97,7 +95,7 @@ export const CommandRail = React.forwardRef<HTMLDivElement, CommandRailProps>(
                 <Tooltip
                     key={item.key}
                     placement={placement}
-                    title={item.disabled ? (item.disabledReason ?? item.label) : (canHover ? itemName(item) : undefined)}
+                    title={item.disabled ? (item.disabledReason ?? item.label) : (canHover ? item.label : undefined)}
                     onOpenChange={(isOpen) => { if (isOpen) item.onSeen?.(); }}
                 >
                     <span className="rail-slot">

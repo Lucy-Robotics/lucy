@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { canHover } from '../Utils/canHover.ts';
 
 /** Takes no room: what carries it stays where it is. */
-export const NewDot = () => <span className="new-dot" title="New" aria-hidden />;
+export const NewDot = () => <span className="new-dot" aria-hidden />;
 
 export const NewLabel = ({ children, onSeen }: { children?: ReactNode; onSeen?: () => void }) => (
     <div onMouseEnter={canHover ? onSeen : undefined} onClick={onSeen}>
