@@ -11,7 +11,7 @@ const { Text } = Typography;
 const SPEED_STEP = 5;
 
 export function ArmSpeed({ status }: { status: GamepadStatus }) {
-    const speeds = status.actions.flatMap(({ degrees_per_s, released_at }) => (released_at ? [] : Math.abs(degrees_per_s ?? 0)));
+    const speeds = status.actions.map(({ degrees_per_s = 0 }) => Math.abs(degrees_per_s));
     const { slider } = useSpeedSlider(status, Math.max(...speeds), SPEED_STEP);
     return (
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, padding: '4px 0' }}>

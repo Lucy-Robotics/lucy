@@ -11,7 +11,7 @@ actions:
   - {action: elbow, input: axis, label: Elbow, hint: Up and down., joint: Elbow, degrees_per_s: -90}
   - {action: wrist_pitch, input: axis, label: Wrist pitch, hint: "Left: down, right: up.", joint: Wrist_Pitch, degrees_per_s: 90}
   - {action: slow, input: axis, label: Slow, hint: "A trigger: fully pressed, a fifth of the speed."}
-  - {action: jaw, input: axis, label: Jaw, hint: "A trigger: released, the jaw opens.", joint: Jaw, degrees_per_s: 120, released_at: max}
+  - {action: jaw, input: axis, label: Jaw, hint: "A trigger: released, the jaw opens.", joint: Jaw, released_at: max}
 
 defaults:
   deadman: 9

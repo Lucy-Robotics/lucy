@@ -80,6 +80,10 @@ def test_a_robot_without_a_description_has_no_controls(tmp_path):
             "must be a number",
         ),
         (
+            "{action: up, input: axis, label: U, hint: U, joint: Elbow}",
+            "must be a number",
+        ),
+        (
             "{action: up, input: axis, label: U, hint: U, released_at: open}",
             "must be min or max",
         ),
