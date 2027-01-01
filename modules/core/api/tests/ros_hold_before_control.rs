@@ -29,7 +29,10 @@ fn spawn_robot(asked: Arc<AtomicBool>, commands: Option<&[&str]>) -> NodeHandle 
     tokio::spawn(async move {
         while let Some(request) = control.next().await {
             asked.store(true, Ordering::SeqCst);
-            let active_client = request.message.client_id.clone();
+            let active_client = match request.message.acquire {
+                true => request.message.client_id.clone(),
+                false => String::new(),
+            };
             let _ = request.respond(ClientControl::Response {
                 success: true,
                 active_client,
@@ -192,8 +195,8 @@ async fn acquire_followed_arm(controller: &'static str, controller_reads: bool) 
         .await
         .unwrap();
     socket.next().await.unwrap().unwrap();
-    let mut ask = async || -> Value {
-        socket.send(Message::Text("acquire".into())).await.unwrap();
+    let mut ask = async |command: &'static str| -> Value {
+        socket.send(Message::Text(command.into())).await.unwrap();
         loop {
             match socket.next().await.unwrap().unwrap() {
                 Message::Text(text) if text.contains("refused") => {
@@ -206,7 +209,7 @@ async fn acquire_followed_arm(controller: &'static str, controller_reads: bool) 
     let followed = tokio::time::timeout(Duration::from_secs(20), async {
         loop {
             let was_held = is_held.load(Ordering::SeqCst);
-            let reply = ask().await;
+            let reply = ask("acquire").await;
             if was_held || reply["refused"] == "" {
                 return reply;
             }
@@ -216,7 +219,8 @@ async fn acquire_followed_arm(controller: &'static str, controller_reads: bool) 
     .expect("the pose that holds the arm was never sent");
     panel.abort();
     tokio::time::sleep(Duration::from_millis(300)).await;
-    let left = ask().await;
+    ask("release").await;
+    let left = ask("acquire").await;
     ros.node.stop().await;
     arm.stop().await;
     registry.stop().await;
