@@ -4,13 +4,13 @@
 
 import os
 from pathlib import Path
-import shlex
 import subprocess
 import sys
 import tomllib
 import xml.etree.ElementTree as ET
 
 from lucy_mujoco.simulation import Simulation
+from lucy_mujoco.stack import mark_as_simulated
 import numpy as np
 import pytest
 
@@ -27,9 +27,12 @@ def write_urdf(tmp_path_factory):
     def write(robot: str) -> str:
         run_dir = tmp_path_factory.mktemp(Path(robot).name)
         units = tomllib.loads((MODULE / "module.toml").read_text(encoding="utf-8"))
-        command = shlex.join(units["units"]["urdf@"]["exec"])
-        command = command.replace("%w/modules/robots/%1", str(ROBOTS / robot))
-        _python, *arguments = shlex.split(command.replace("%t/%i", str(run_dir)))
+        _python, *arguments = (
+            argument.replace("%w/modules/robots/%1", str(ROBOTS / robot)).replace(
+                "%t/%i", str(run_dir)
+            )
+            for argument in units["units"]["urdf@"]["exec"]
+        )
         # Not the calibration of whoever runs the tests.
         env = {
             **os.environ,
@@ -68,7 +71,17 @@ def test_the_stack_outlives_the_torque_gate_which_leaves_a_robot_without_motors(
 def test_the_urdf_tells_the_panel_that_the_robot_is_simulated(write_urdf):
     robot = ET.fromstring(write_urdf("so_arm101_urdf"))
     assert robot.find("mujoco") is not None
+    [capabilities] = robot.findall("lucy_capabilities")
+    assert capabilities.attrib == {"effort_feedback": "true", "simulated": "true"}
     assert robot.find("link[@name='world']") is None
+
+
+def test_a_robot_that_declares_no_capability_is_marked_as_simulated_too(tmp_path):
+    urdf = tmp_path / "robot.urdf"
+    urdf.write_text('<robot name="arm"/>', encoding="utf-8")
+    mark_as_simulated(urdf, tmp_path)
+    capabilities = ET.parse(urdf).find("lucy_capabilities")
+    assert capabilities.attrib == {"simulated": "true"}
 
 
 def test_the_shoulders_of_inmoov_i2_reach_their_limits(write_urdf):

@@ -2,6 +2,8 @@ import './withoutMessageChannel.ts';
 import { act, renderHook, waitFor } from './react-harness.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as THREE from 'three';
 import { fakeRosConnection } from './fakeRosConnection.ts';
 import { forgetRobotModel, useRobotModel } from '../src/hooks/useRobotModel.ts';
 import { describeRobot } from './describeRobot.ts';
@@ -86,5 +88,24 @@ test('during a switch the next model loads out of sight, and the old one is free
     assert.equal(hook.result.current.robot!.robotName, 'marty');
     assert.ok(freed > 0);
     assert.equal(hook.result.current.loading, false);
+    await hook.unmount();
+});
+
+test('the URDF colour goes on a mesh without its own material, a scene keeps its own', async () => {
+    const glb = (path: string) => fs.readFileSync(new URL(`./fixtures/meshes/${path}.full.glb`, import.meta.url)).toString('base64');
+    fakeRosConnection({
+        services: { '/mesh/get': ({ path }: { path: string }) => ({ success: true, encoding: 'glb_base64', data: glb(path.split('/').pop()!) }) },
+    });
+    const visual = (file: string) => `<visual><geometry><mesh filename="package://arm/${file}"/></geometry><material name="blue"><color rgba="0 0 1 1"/></material></visual>`;
+    const hook = await renderHook(() => useRobotModel(), undefined);
+    await describeRobot(`<robot name="arm"><link name="base">${visual('part.stl')}${visual('part.dae')}</link></robot>`);
+    assert.ok(await waitFor(() => hook.result.current.robot?.robotName === 'arm' && !hook.result.current.loading));
+    assert.equal(hook.result.current.error, null);
+
+    const colours: string[] = [];
+    hook.result.current.robot!.traverse((part) => {
+        if (part instanceof THREE.Mesh) colours.push((part.material as THREE.MeshPhongMaterial).color.getHexString());
+    });
+    assert.deepEqual(colours.sort(), ['0000ff', '00ff00']);
     await hook.unmount();
 });
