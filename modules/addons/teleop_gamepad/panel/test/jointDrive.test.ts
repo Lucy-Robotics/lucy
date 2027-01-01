@@ -299,3 +299,51 @@ test('a stick moves the gripper, and a D-pad press moves it by one step that sta
     assert.equal(robot.published.length, sent + 1);
     await robot.done();
 });
+
+const withJaw = {
+    ...STATUS,
+    actions: [
+        ...STATUS.actions,
+        { action: 'slow', input: 'axis', label: 'Slow', hint: '' },
+        { action: 'jaw', input: 'axis', label: 'Jaw', hint: '', joint: 'Jaw', released_at: 'max' },
+    ],
+    controls: { ...STATUS.controls, slow: { axis: 4, invert: false, deadzone: 0 }, jaw: { axis: 5, invert: false, deadzone: 0 } },
+};
+
+async function jawed(t: TestContext) {
+    const robot = await arm(t);
+    const jaw = { ...robot.joint, name: 'Jaw', currentValue: 0, targetValue: 0, actualValue: 0, minValue: 0, maxValue: 2 };
+    robot.page.joints.push(jaw);
+    const shown: number[] = [];
+    robot.page.loadPose = (pose) => {
+        if (pose.Jaw === undefined) return;
+        jaw.currentValue = pose.Jaw;
+        shown.push(pose.Jaw);
+    };
+    await robot.ros.receive('/lucy/teleop_gamepad/status', { ...withJaw, speed_scale: 0.1 });
+    const squeeze = (pull: number, ...pressed: number[]) => robot.send({ ...joyOf(0, ...pressed), axes: [0, 0, 0, 0, -1, 0 - pull] });
+    return { ...robot, jaw, shown, squeeze, sent: () => robot.published.map(({ Jaw }) => Jaw) };
+}
+
+test('the jaw and its slider are where the trigger is at the next reading, whatever the speed and the distance', async (t) => {
+    const robot = await jawed(t);
+    await robot.squeeze(0);
+    for (const pull of [0, 1, 0.25, 1, 0]) await robot.squeeze(pull, DEADMAN);
+    assert.deepEqual(robot.sent(), [2, 0, 1.5, 0, 2]);
+    assert.deepEqual(robot.shown, robot.sent());
+    await robot.done();
+});
+
+test('the trigger moves nothing without the deadman, and a release keeps the grip once', async (t) => {
+    const robot = await jawed(t);
+    await robot.squeeze(1);
+    await robot.squeeze(0);
+    assert.deepEqual(robot.published, []);
+    robot.jaw.currentValue = 2;
+    robot.jaw.actualValue = 1;
+    for (let i = 0; i < 6; i += 1) await robot.squeeze(1, DEADMAN);
+    await robot.squeeze(0);
+    await robot.squeeze(0);
+    assert.deepEqual(robot.sent(), [0, 0]);
+    await robot.done();
+});

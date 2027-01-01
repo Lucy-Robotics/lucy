@@ -11,6 +11,8 @@ Its parameters are in `ros/config/joy.yaml`.
 ## Controllers and rebinding
 
 GAMEPAD in the left bar of the control page opens a window that picks the controller: Xbox (also the Logitech F710 in X mode), PlayStation, or any gamepad as raw values: each numbered button on or off, and a bar per axis.
+It opens on the gamepad of this device once the browser sees one, else on the robot's, until you choose.
+A Sony gamepad on this device is drawn as a PlayStation one, without changing what is saved.
 The window asks for a gamepad until one sends, then its drawing lights up live, and hovering a button or a stick tells its action.
 While it is open, the control panel does not drive the car, except with the on-screen gamepad.
 To rebind an action, click Rebind and press the button, or move the axis, within 5 s: Esc or Cancel keeps the old binding.
@@ -21,13 +23,14 @@ Saving stops the car: release the deadman before driving again.
 
 ## DualSense
 
-With the DualSense on the device showing the panel, GAMEPAD, "Plugged into this device", then Connect the DualSense shows:
+Open GAMEPAD and press a button on the DualSense of the device showing the panel, then Connect the DualSense: next times it connects by itself.
+It shows:
 
 - the touchpad, with up to two fingers and its click,
 - the tilt, from the accelerometer, and the rotation speed, from the gyroscope, both without the factory calibration.
 
 It sets the light bar, the player lights, and how L2 and R2 push back: free, stiff, or a click point.
-Closing the window frees the triggers.
+They change only when you pick a setting, and closing the window frees the triggers.
 This uses WebHID: Chrome or Edge, on `localhost` or `https`, not `http://<ip>`.
 
 Vibrate works with any gamepad the browser can vibrate, for half a second.
@@ -69,9 +72,9 @@ Every action but the deadman and stop works only while Drive is on.
 The control panel moves the joints, as its sliders do, from a gamepad plugged into the device showing it or into the robot.
 
 - Hold the deadman and push a stick: the gripper of the SO-ARM101 moves in a straight line, or the joint turns, at the speed set in GAMEPAD (150 mm per second on the SO-ARM101, 225 at most, until Lucy restarts), slower near the center of the stick. The D-pad moves the gripper by 5 mm per press. The trigger of Slow divides it by up to five. Fine is a switch: a tenth of the speed until it is pressed again, or until control or the gamepad is lost.
-- The jaw goes where its trigger is: released is open, fully pressed is closed. Releasing the deadman keeps its grip. When the deadman is pressed again with the trigger released, it opens at a quarter of its speed.
+- The jaw goes straight where its trigger is, at the full speed of its motor: released is open, fully pressed is closed. Slow, Fine and Speed do not change it. Releasing the deadman keeps its grip, and pressing it again with the trigger released opens the jaw at once.
 - No joint goes faster than 90 degrees per second to move the gripper. Near full reach and at a joint limit the gripper slows to a stop, up to 4 cm off its straight line.
 - The tool point of the SO-ARM101 stays 15 mm above the base of the arm: its fingertip goes down to 9 mm when it points straight down. With every stick pushed at once, it went down to 11 mm in simulation. The moving jaw and a table higher than the base are not taken into account.
-- The target stays within 10 degrees of the measured joint and within its limits, so an arm against an obstacle does not build up a jump.
+- Except for the jaw, the target stays within 10 degrees of the measured joint and within its limits, so an arm against an obstacle does not build up a jump.
 - Releasing the deadman, Stop, a hidden tab and a gamepad that is unplugged or silent for 0.2 s stop the arm where it is. After the last four, and after taking control, release the deadman before moving again.
 - The sliders are locked meanwhile, and the gamepad waits while the leader arm moves the robot.

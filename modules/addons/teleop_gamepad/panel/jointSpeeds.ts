@@ -6,13 +6,12 @@
 import { Vector3 } from 'three';
 import type { JointControlState } from '@panel/Constants/robotTypes.ts';
 import { axisOf, type ActionInfo, type Controls, type JoyState } from './bindings.ts';
+import type { Angles } from './jointTarget.ts';
 
 const CURVE = 1.5;
 const SLOWEST_SCALE = 0.2;
 const FINE_SCALE = 0.1;
-const RELEASE_SCALE = 0.25;
-const REACHED_RAD = 1e-3;
-const MET_RAD = Math.PI / 180;
+const SHORTEST_S = 1e-3;
 const DEGREE = Math.PI / 180;
 
 export const isHeld = (joy: JoyState | null, controls: Controls, action: string) =>
@@ -41,7 +40,7 @@ export function jointSpeeds(joy: JoyState, controls: Controls, actions: ActionIn
     const scale = pace(joy, controls, fine, speedScale) * DEGREE;
     const speeds: Record<string, number> = {};
     for (const info of actions) {
-        if (!info.joint || !info.degrees_per_s || info.released_at) continue;
+        if (!info.joint || !info.degrees_per_s) continue;
         speeds[info.joint] = (speeds[info.joint] ?? 0) + push(joy, controls, info) * info.degrees_per_s * scale;
     }
     return Object.fromEntries(Object.entries(speeds).filter(([, speed]) => speed !== 0));
@@ -57,26 +56,18 @@ export function gripperVelocity(
         if (!info.along) continue;
         velocity[info.along] += push(joy, controls, info) * (info.mm_per_s ?? 0) * scale;
         if (info.step_mm && isHeld(joy, controls, info.action) && !isHeld(previous, controls, info.action)) {
-            step[info.along] += info.step_mm * (fine ? FINE_SCALE : 1) / 1000 / Math.max(seconds, REACHED_RAD);
+            step[info.along] += info.step_mm * (fine ? FINE_SCALE : 1) / 1000 / Math.max(seconds, SHORTEST_S);
         }
     }
     return { velocity: velocity.add(step), isStep: step.lengthSq() > 0 };
 }
 
-export function triggerSpeeds(
-    joy: JoyState, controls: Controls, actions: ActionInfo[], joints: JointControlState[],
-    targetOf: (joint: JointControlState) => number, met: Set<string>, seconds: number,
-): Record<string, number> {
-    const speeds: Record<string, number> = {};
-    for (const info of actions) {
+export function triggerAngles(joy: JoyState, controls: Controls, actions: ActionInfo[], joints: JointControlState[]): Angles {
+    return Object.fromEntries(actions.flatMap((info) => {
         const joint = joints.find(({ name }) => name === info.joint);
-        if (!joint || !info.released_at || !info.degrees_per_s || !axisOf(controls, info.action)) continue;
-        const [released, pressed] = info.released_at === 'max' ? [joint.maxValue, joint.minValue] : [joint.minValue, joint.maxValue];
-        const distance = released + pulled(joy, controls, info.action) * (pressed - released) - targetOf(joint);
-        if (Math.abs(distance) < MET_RAD || distance * (pressed - released) > 0) met.add(joint.name);
-        if (Math.abs(distance) < REACHED_RAD) continue;
-        const fastest = info.degrees_per_s * DEGREE * (met.has(joint.name) ? 1 : RELEASE_SCALE);
-        speeds[joint.name] = Math.sign(distance) * Math.min(fastest, Math.abs(distance) / Math.max(seconds, REACHED_RAD));
-    }
-    return speeds;
+        if (joint?.actualValue === undefined || !info.released_at || !axisOf(controls, info.action)) return [];
+        const { minValue, maxValue } = joint;
+        const [released, pressed] = info.released_at === 'max' ? [maxValue, minValue] : [minValue, maxValue];
+        return [[joint.name, released + pulled(joy, controls, info.action) * (pressed - released)]];
+    }));
 }

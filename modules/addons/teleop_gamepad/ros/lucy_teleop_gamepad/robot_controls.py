@@ -40,7 +40,9 @@ def _checked_action(action: dict) -> dict:
         raise ValueError(f"{action} has no {sorted(missing)[0]}")
     if action["input"] not in INPUTS:
         raise ValueError(f"{action['action']} input must be button or axis")
-    if "joint" in action and not _is_number(action.get("degrees_per_s")):
+    follows_trigger = "released_at" in action
+    has_speed = follows_trigger or _is_number(action.get("degrees_per_s"))
+    if "joint" in action and not has_speed:
         raise ValueError(f"{action['action']} degrees_per_s must be a number")
     if action.get("released_at", "min") not in ("min", "max"):
         raise ValueError(f"{action['action']} released_at must be min or max")
