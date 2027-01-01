@@ -54,7 +54,7 @@ import { PowerDrawBadge } from "../Components/PowerDrawBadge";
 import { MotorOverheatContext } from "../contexts/MotorOverheatContext";
 import { useMotorOverheatGuard } from "../hooks/useMotorOverheatGuard";
 import { takeControlFromCurrentPose } from "../Services/ros/takeControlFromCurrentPose";
-import { withJointsEncoderFeedback } from "../Utils/jointFeedback.utils";
+import { withJointsEncoderFeedback, withSlidersWhereTheArmIs } from "../Utils/jointFeedback.utils";
 import { MovableModal } from '../Components/MovableModal';
 import { isAutoConnectEnabled, isShowDegreesEnabled } from '../Components/SettingsModal';
 import type { ControllerJointConfig } from '../Constants/rosConfig';
@@ -479,10 +479,17 @@ export const RobotControlPanel: React.FC = () => {
             return;
         }
 
-        const interval = setInterval(() => {
-            if (performance.now() - lastStreamedRef.current < STREAM_QUIET_MS) return;
+        const publishJoints = () => {
             if (jointsRef.current.every((joint) => joint.actualValue === undefined)) return;
             JointStateHandler.getInstance().publishJointStates(jointsRef.current);
+        };
+        jointsRef.current = withSlidersWhereTheArmIs(jointsRef.current, actualPositionsRef.current);
+        setJoints(jointsRef.current);
+        publishJoints();
+
+        const interval = setInterval(() => {
+            if (performance.now() - lastStreamedRef.current < STREAM_QUIET_MS) return;
+            publishJoints();
         }, REFRESH_RATE);
 
         return () => clearInterval(interval);
