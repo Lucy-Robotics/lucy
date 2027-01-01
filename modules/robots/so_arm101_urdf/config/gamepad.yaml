@@ -1,13 +1,15 @@
+speed_scale: 0.667
+
 actions:
   - {action: deadman, input: button, label: Deadman, hint: Hold to move the arm. Required., required: true}
   - {action: stop, input: button, label: Stop, hint: Stops the arm. Release the deadman to move it again.}
   - {action: fine, input: button, label: Fine, hint: A tenth of the speed. Press again for full speed.}
-  - {action: roll_left, input: button, label: Wrist roll left, hint: Turns while held., joint: Wrist_Roll, degrees_per_s: 60}
-  - {action: roll_right, input: button, label: Wrist roll right, hint: Turns while held., joint: Wrist_Roll, degrees_per_s: -60}
-  - {action: rotation, input: axis, label: Base, hint: Left and right., joint: Rotation, degrees_per_s: -30}
-  - {action: pitch, input: axis, label: Shoulder, hint: Forward and backward., joint: Pitch, degrees_per_s: 30}
-  - {action: elbow, input: axis, label: Elbow, hint: Up and down., joint: Elbow, degrees_per_s: -30}
-  - {action: wrist_pitch, input: axis, label: Wrist pitch, hint: "Left: down, right: up.", joint: Wrist_Pitch, degrees_per_s: 30}
+  - {action: roll_left, input: button, label: Wrist roll left, hint: Turns while held., joint: Wrist_Roll, degrees_per_s: 90}
+  - {action: roll_right, input: button, label: Wrist roll right, hint: Turns while held., joint: Wrist_Roll, degrees_per_s: -90}
+  - {action: rotation, input: axis, label: Base, hint: Left and right., joint: Rotation, degrees_per_s: -90}
+  - {action: pitch, input: axis, label: Shoulder, hint: Forward and backward., joint: Pitch, degrees_per_s: 90}
+  - {action: elbow, input: axis, label: Elbow, hint: Up and down., joint: Elbow, degrees_per_s: -90}
+  - {action: wrist_pitch, input: axis, label: Wrist pitch, hint: "Left: down, right: up.", joint: Wrist_Pitch, degrees_per_s: 90}
   - {action: slow, input: axis, label: Slow, hint: "A trigger: fully pressed, a fifth of the speed."}
   - {action: jaw, input: axis, label: Jaw, hint: "A trigger: released, the jaw opens.", joint: Jaw, degrees_per_s: 120, released_at: max}
 

@@ -6,7 +6,7 @@
 import type { JointControlState } from '@panel/Constants/robotTypes.ts';
 
 export const MAX_LEAD_RAD = 10 * Math.PI / 180;
-const TARGETS_ON_THE_WAY = 3;
+const TARGETS_ON_THE_WAY = 2;
 const SAMPLES_KEPT = 5;
 const STILL_RAD = Math.PI / 180;
 

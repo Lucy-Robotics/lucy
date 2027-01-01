@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Radio, Select, Space, Typography } from 'antd';
 import { useTopic } from '@panel/hooks/useTopic.ts';
+import { ArmSpeed } from './ArmSpeed.tsx';
 import { axisOf, bindAxis, bindButton, type ActionInfo, type Controls, type JoyState } from './bindings.ts';
 import { BindingRow } from './BindingRow.tsx';
 import { ControllerDrawing } from './ControllerDrawing.tsx';
@@ -136,6 +137,7 @@ export function GamepadSettings({ status, fine }: { status: GamepadStatus | null
                         </div>
                     </div>
                     <div>
+                        {status && actions.some(({ joint }) => joint) && <ArmSpeed status={status} />}
                         {actions.filter(({ input }) => input === 'axis').map((info) => {
                             const axis = axisOf(mapping.controls, info.action);
                             return (

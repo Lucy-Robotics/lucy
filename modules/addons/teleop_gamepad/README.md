@@ -46,7 +46,7 @@ Every action but the deadman and stop works only while Drive is on.
 
 The control panel moves the joints, as its sliders do, from a gamepad plugged into the device showing it or into the robot.
 
-- Hold the deadman and push a stick: the joint turns at the speed the robot describes, slower near the center of the stick. The trigger of Slow divides it by up to five. Fine is a switch: a tenth of the speed until it is pressed again, or until control or the gamepad is lost.
+- Hold the deadman and push a stick: the joint turns at the speed set in GAMEPAD (60 degrees per second on the SO-ARM101, 90 at most, until Lucy restarts), slower near the center of the stick. The trigger of Slow divides it by up to five. Fine is a switch: a tenth of the speed until it is pressed again, or until control or the gamepad is lost.
 - The jaw goes where its trigger is: released is open, fully pressed is closed. Releasing the deadman keeps its grip. When the deadman is pressed again with the trigger released, it opens at a quarter of its speed.
 - The target stays within 10 degrees of the measured joint and within its limits, so an arm against an obstacle does not build up a jump.
 - Releasing the deadman, Stop, a hidden tab and a gamepad that is unplugged or silent for 0.2 s stop the arm where it is. After the last four, and after taking control, release the deadman before moving again.

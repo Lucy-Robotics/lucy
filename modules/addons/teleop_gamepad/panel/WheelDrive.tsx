@@ -3,15 +3,16 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { useEffect, useState, type CSSProperties } from 'react';
+import type { CSSProperties } from 'react';
 import { Alert, Card, Slider, Typography } from 'antd';
 import type { RobotComponentProps } from '@panel/features/panelModules.ts';
 import { ReadOnlyHint } from '@panel/Components/ControlPage/ReadOnlyHint.tsx';
 import { UI_WARNING } from '@panel/Constants/uiTheme.ts';
 import { DrivePad } from './DrivePad.tsx';
 import { GamepadStatusIcon } from './GamepadStatusIcon.tsx';
-import { setSpeedScale, type DriveStatus } from './gamepadNode.ts';
+import type { DriveStatus } from './gamepadNode.ts';
 import { useGamepadStatus } from './useGamepadStatus.ts';
+import { useSpeedSlider } from './useSpeedSlider.ts';
 import { usePanelDrive } from './usePanelDrive.ts';
 import { degrees } from './wheelDriveReadout.ts';
 
@@ -24,21 +25,12 @@ const FIGURE: CSSProperties = { display: 'inline-block', textAlign: 'right', fon
 
 export function WheelDrive({ page: { isSending } }: RobotComponentProps) {
     const status = useGamepadStatus() as DriveStatus | null;
-    const [draftSpeed, setDraftSpeed] = useState<number | null>(null);
-
-    useEffect(() => {
-        if (!status) return;
-        // An answer to an earlier step must not pull the slider back.
-        setDraftSpeed((draft) =>
-            draft !== null && Math.abs(status.max_speed * status.speed_scale - draft) < SPEED_STEP / 2 ? null : draft);
-    }, [status]);
+    const { speed: maxSpeed, slider } = useSpeedSlider(status, status?.max_speed ?? 1, SPEED_STEP);
     const allowed = isSending && !!status?.enabled;
     const { pad, setPad, shown, driving, gamepad, command, held, tried } = usePanelDrive(status, allowed);
     // R2 pushes back while boost is held, so the driver feels it.
     const boostHeld = allowed && !!status?.boosting && !!gamepad?.joy.buttons[status.controls.boost ?? -1];
 
-    const topSpeed = status?.max_speed ?? 1;
-    const maxSpeed = topSpeed * (status?.speed_scale ?? 1);
     const shownCommand = command ?? IDLE_COMMAND;
     const reason = isSending ? undefined : TAKE_CONTROL_TOOLTIP;
 
@@ -54,12 +46,8 @@ export function WheelDrive({ page: { isSending } }: RobotComponentProps) {
                     <Slider
                         aria-label="Max speed"
                         min={0}
-                        max={topSpeed}
-                        step={SPEED_STEP}
-                        value={draftSpeed ?? maxSpeed}
                         disabled={!isSending || !status}
-                        onChange={setDraftSpeed}
-                        onChangeComplete={(value) => setSpeedScale(value / topSpeed, () => setDraftSpeed(null))}
+                        {...slider}
                     />
                 </ReadOnlyHint>
                 <ReadOnlyHint reason={reason} block>

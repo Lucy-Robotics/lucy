@@ -98,8 +98,8 @@ test('a joint stops where it is when its stick is released, while another one go
     const arm = [joint({ actualValue: 0 }), joint({ name: 'Roll' })];
     for (let i = 0; i < 5; i += 1) target.advance({ Elbow: 0.4, Roll: 0.4 }, arm, 0.05, NOTHING_GRIPS);
     near(target.of(arm[0]), 0.1);
-    near(target.advance({ Roll: 0.4 }, arm, 0.05, NOTHING_GRIPS)!.Elbow, 0.04);
-    near(target.advance({ Roll: 0.4 }, arm, 0.05, NOTHING_GRIPS)!.Elbow, 0.04);
+    near(target.advance({ Roll: 0.4 }, arm, 0.05, NOTHING_GRIPS)!.Elbow, 0.02);
+    near(target.advance({ Roll: 0.4 }, arm, 0.05, NOTHING_GRIPS)!.Elbow, 0.02);
 });
 
 test('a joint against an obstacle stops at its measured angle', () => {

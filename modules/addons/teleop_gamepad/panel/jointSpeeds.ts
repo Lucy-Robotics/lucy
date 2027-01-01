@@ -33,8 +33,8 @@ function pulled(joy: JoyState, controls: Controls, action: string): number {
     return Math.min(1, Math.max(0, (value - binding.deadzone) / (1 - binding.deadzone)));
 }
 
-export function jointSpeeds(joy: JoyState, controls: Controls, actions: ActionInfo[], fine = false): Record<string, number> {
-    const scale = (1 - pulled(joy, controls, 'slow') * (1 - SLOWEST_SCALE)) * (fine ? FINE_SCALE : 1) * DEGREE;
+export function jointSpeeds(joy: JoyState, controls: Controls, actions: ActionInfo[], fine = false, speedScale = 1): Record<string, number> {
+    const scale = (1 - pulled(joy, controls, 'slow') * (1 - SLOWEST_SCALE)) * (fine ? FINE_SCALE : 1) * speedScale * DEGREE;
     const speeds: Record<string, number> = {};
     for (const info of actions) {
         if (!info.joint || !info.degrees_per_s || info.released_at) continue;
