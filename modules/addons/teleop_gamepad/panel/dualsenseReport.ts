@@ -13,8 +13,8 @@ export type Rgb = readonly [number, number, number];
 export type TriggerEffect = keyof typeof TRIGGER_EFFECTS;
 
 export interface Effects {
-    colour: Rgb;
-    r2: TriggerEffect;
+    colour?: Rgb;
+    r2: TriggerEffect | number;
     l2?: TriggerEffect;
     playerLights?: number;
 }
@@ -47,16 +47,17 @@ const BLUETOOTH_CRC_SEED = 0xa2;
 function common({ colour, r2, l2, playerLights }: Effects): Uint8Array {
     const report = new Uint8Array(COMMON_LENGTH);
     report[VALID_FLAG0] = RIGHT_TRIGGER_ENABLE;
-    report.set(TRIGGER_EFFECTS[r2], RIGHT_TRIGGER);
+    report.set(typeof r2 === 'number' ? [0x01, 0, Math.round(r2 * 255)] : TRIGGER_EFFECTS[r2], RIGHT_TRIGGER);
     if (l2) {
         report[VALID_FLAG0] |= LEFT_TRIGGER_ENABLE;
         report.set(TRIGGER_EFFECTS[l2], LEFT_TRIGGER);
     }
-    report[VALID_FLAG1] = LIGHTBAR_CONTROL_ENABLE;
     if (playerLights !== undefined) {
-        report[VALID_FLAG1] |= PLAYER_LIGHTS_ENABLE;
+        report[VALID_FLAG1] = PLAYER_LIGHTS_ENABLE;
         report[PLAYER_LIGHTS] = playerLights;
     }
+    if (!colour) return report;
+    report[VALID_FLAG1] |= LIGHTBAR_CONTROL_ENABLE;
     // Ends the power-on light animation, which otherwise keeps the bar blue.
     report[VALID_FLAG2] = LIGHTBAR_SETUP_CONTROL_ENABLE;
     report[LIGHTBAR_SETUP] = LIGHTBAR_OUT;

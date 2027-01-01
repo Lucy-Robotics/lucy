@@ -125,7 +125,7 @@ export function GamepadSettings({ status, fine }: { status: GamepadStatus | null
                         options={CONTROLLERS.map(({ id, name }) => ({ value: id, label: name }))}
                     />
                 )}
-                {seen?.canVibrate && <Button onClick={vibrate}>Vibrate</Button>}
+                {seen?.canVibrate && <Button onClick={() => vibrate()}>Vibrate</Button>}
             </Space>
             {showDualSense && <DualSensePanel />}
             {!joy && <Text type="secondary">No gamepad yet: plug it in or pair it, then press a button.</Text>}
