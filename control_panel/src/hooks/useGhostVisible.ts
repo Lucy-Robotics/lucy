@@ -5,7 +5,7 @@
 
 import { storedVisibility } from './storedVisibility';
 
-const ghostVisibility = storedVisibility('ghostVisible');
+const ghostVisibility = storedVisibility('ghostPreview');
 
 export const setGhostVisible = ghostVisibility.set;
 export const useGhostVisible = ghostVisibility.useValue;

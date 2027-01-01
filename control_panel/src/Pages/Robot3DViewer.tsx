@@ -998,7 +998,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                     </div>
                 )}
 
-                <SwitchRow label="GHOST" tooltip="Show where the robot is heading" value={isGhostVisible} onChange={setGhostVisible} />
+                <SwitchRow label="GHOST" tooltip="Show where the robot is heading. Off: the robot moves while you drag." value={isGhostVisible} onChange={setGhostVisible} />
                 <GhostOpacitySlider enabled={isGhostVisible} />
                 <SwitchRow label="WIRE" tooltip="Show the robot as a wireframe" value={wireframe} onChange={setWireframe} />
                 <SwitchRow label="GRID" tooltip="Show the floor grid" value={showGrid} onChange={setShowGrid} />
