@@ -90,11 +90,12 @@ function Page({ sending }: { sending: boolean }) {
     return React.createElement(React.Fragment, null, React.createElement('button', { 'data-rail': true, onClick: railItem.onClick }), settings);
 }
 
-async function openWindow(t: TestContext, sending: boolean, phone = false, status: object = STATUS) {
+async function openWindow(t: TestContext, sending: boolean, phone = false, status: object = STATUS, url = 'ws://10.9.8.7:4173/api/ros') {
     const matchMedia = window.matchMedia;
     const list = { addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} };
     window.matchMedia = ((query: string) => ({ ...list, matches: phone && query === '(pointer: coarse)' })) as unknown as typeof matchMedia;
     const ros = fakeRosConnection();
+    Object.assign(ros.bridge, { url });
     await ros.setConnection('connected');
     const page = await render(React.createElement(Page, { sending }));
     t.after(async () => {
@@ -229,9 +230,16 @@ test('each drawn control names the actions of the robot', async (t) => {
     assert.match(document.querySelector('[aria-label^="B:"]')!.textContent!, /Boost/);
 });
 
+const sources = () => [...document.querySelectorAll('.lucy-movable-modal label')].map((label) => label.textContent);
+
 test('an arm, which does not read the panel gamepad, does not offer the on-screen one', async (t) => {
     const { actions, controller, controls, speed_scale } = STATUS;
     await openWindow(t, true, false, { actions, controller, controls, speed_scale });
-    const sources = [...document.querySelectorAll('.lucy-movable-modal label')].map((label) => label.textContent);
-    assert.deepEqual(sources, ['Plugged into the robot', 'Plugged into this device']);
+    assert.deepEqual(sources(), ['Plugged into the robot', 'Plugged into this device']);
+});
+
+test('on the computer that runs Lucy, the on-screen gamepad stays beside the only other one', async (t) => {
+    await openWindow(t, true, false, STATUS, 'ws://localhost:4173/api/ros');
+    assert.deepEqual(sources(), ['Plugged into this device', 'On-screen gamepad']);
+    assert.equal(document.querySelector<HTMLInputElement>('input[type="radio"]:checked')!.value, 'browser');
 });
