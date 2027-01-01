@@ -29,7 +29,7 @@ test('a joint card draws its slider from the min end', async () => {
     }
 });
 
-async function hoverSlider(props: { onValueChange?: (name: string, value: number) => void; disabled?: boolean; joint?: JointControlState; showDegrees?: boolean }, clientX: number, init: MouseEventInit = {}) {
+async function hoverSlider(props: { onValueChange?: (name: string, value: number) => boolean | void; disabled?: boolean; joint?: JointControlState; showDegrees?: boolean }, clientX: number, init: MouseEventInit = {}) {
     const view = await render(React.createElement(JointControl, { joint: jaw, onValueChange: () => {}, showDegrees: true, ...props }));
     const slider = view.container.querySelector('.ant-slider') as HTMLElement;
     for (let el = slider; el !== view.container; el = el.parentElement!) {
@@ -545,4 +545,16 @@ test('dragging or resizing a modal does not start a text selection in its select
     } finally {
         await view.unmount();
     }
+});
+
+test('a slider whose joint refuses the value goes back to the one it is given', async () => {
+    const { view, slider, press, release, move } = await hoverSlider({ joint: { ...jaw, currentValue: 0.5 }, onValueChange: () => false }, 150);
+    const place = () => (slider.querySelector('.ant-slider-handle') as HTMLElement).style.left;
+    const before = place();
+    await press(slider, 150);
+    await move(slider, 180, { buttons: 1 });
+    assert.notEqual(place(), before);
+    await release();
+    assert.equal(place(), before);
+    await view.unmount();
 });

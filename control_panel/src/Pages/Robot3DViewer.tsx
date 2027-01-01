@@ -546,6 +546,8 @@ export interface Robot3DViewerProps {
     isControlOn?: boolean;
     joints?: JointControlState[];
     onJointValueChange?: (name: string, value: number) => void;
+    /** Drawn with the robot, in the frame of its root link. */
+    scene?: React.ReactNode;
     isHandsOn?: boolean;
     noRobot?: boolean;
     isStarting?: boolean;
@@ -561,6 +563,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     isControlOn: isControlOnProp,
     joints: liveJoints,
     onJointValueChange,
+    scene,
     isHandsOn = false,
     noRobot = false,
     isStarting = false,
@@ -835,6 +838,8 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                 )}
 
                 {robot && ghost && showGhost && <RobotGhost ghost={ghost} robot={robot} pose={targetPose} opacity={ghostOpacity} />}
+
+                {robot && scene && <group rotation={[-Math.PI / 2, 0, 0]}>{scene}</group>}
 
                 {robot && showEffort && <JointEffortGauges robot={robot} efforts={efforts} heatSources={heatMap.sources} showArrows={arrowsOn} />}
 

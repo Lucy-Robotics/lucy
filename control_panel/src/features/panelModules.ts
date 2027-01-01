@@ -3,13 +3,16 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import type { ComponentType, ReactNode } from 'react';
+import { useState, type ComponentType, type ReactNode } from 'react';
 import type { URDFRobot } from 'urdf-loader';
 import type { RailItem } from '../Components/ControlPage/CommandRail.tsx';
 import type { JointControlState } from '../Constants/robotTypes.ts';
+import type { JointConstraint } from './jointConstraint.ts';
 
 /** What the control page lends to a module's window. Joint limits and arbitration stay in the page. */
 export interface ControlPage {
+    /** Shows a warning above the 3D view for a while. */
+    warn: (text: string) => void;
     /** Control Robot is ON: this client drives the robot. */
     isSending: boolean;
     /** The joints, with `currentValue`, `restValue` and the measured `actualValue` in joint radians. */
@@ -37,6 +40,15 @@ export interface ModuleWindow {
     handsOn?: boolean;
     /** Set while this module moves the robot: why the joint sliders are locked meanwhile. */
     drivingReason?: string;
+    /**
+     * Set while this module ties the joints together: each joint the user moves goes through it.
+     * The other modules get a page whose Control Robot is OFF meanwhile. Keep the same object between renders.
+     */
+    jointConstraint?: JointConstraint;
+    /** Drawn in the 3D viewer, in meters in the frame of the robot's root link. */
+    scene?: ReactNode;
+    /** The module has nothing to offer on this robot: no button. */
+    hidden?: boolean;
 }
 
 /** A page of its own: a route and its header navigation button, after CONTROL. */
@@ -115,8 +127,20 @@ export function armLookBuilder(role: ArmLookRole) {
     return MODULES.find((module) => module.armLooks?.[role])?.armLooks?.[role];
 }
 
+const ignore = () => {};
+
+/** The windows of `modules`. While one sets a `jointConstraint`, the others cannot move the joints. */
+export function useWindowsOf(modules: Required<Pick<PanelModule, 'useWindow'>>[], page: ControlPage): ModuleWindow[] {
+    const [holder, setHolder] = useState(-1);
+    const lockedPage = { ...page, isSending: false, loadPose: ignore, publishPose: ignore, moveJointFraction: ignore };
+    const windows = modules.map((module, i) => module.useWindow(holder === -1 || holder === i ? page : lockedPage));
+    const nextHolder = windows.findIndex(({ jointConstraint }) => jointConstraint);
+    if (nextHolder !== holder) setHolder(nextHolder);
+    return windows;
+}
+
 export function useModuleWindows(page: ControlPage) {
-    return WINDOW_MODULES.map((module) => module.useWindow(page));
+    return useWindowsOf(WINDOW_MODULES, page);
 }
 
 

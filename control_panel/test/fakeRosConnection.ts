@@ -18,6 +18,7 @@ interface SentMessage {
     service?: string;
     msg?: { data: string };
     args?: Record<string, unknown>;
+    action?: string;
     throttle_rate?: number;
 }
 
@@ -50,6 +51,7 @@ export function fakeRosConnection({ hardwareYaml = HARDWARE_YAML, services = {} 
 
     return {
         bridge,
+        sentMessages: (op: string) => sent.filter((message) => message.op === op),
         operations: () => sent.map((message) => `${message.op} ${message.topic ?? message.service}`),
         published: (topic: string) => sent
             .filter((message) => message.op === 'publish' && message.topic === topic)

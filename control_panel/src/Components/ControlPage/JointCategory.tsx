@@ -16,12 +16,14 @@ import {
 interface JointCategoryProps {
     category: string;
     joints: JointControlState[];
-    onJointValueChange: (name: string, value: number) => void;
+    onJointValueChange: (name: string, value: number) => boolean | void;
     onResetCategory: (category: string) => void;
     onResetJoint?: (name: string) => void;
     showDegrees: boolean;
     disabled?: boolean;
     disabledReason?: string;
+    /** Why `Reset all` is locked while the joints are not. */
+    resetLockedReason?: string;
 }
 
 export const JointCategory: React.FC<JointCategoryProps> = React.memo(({
@@ -33,6 +35,7 @@ export const JointCategory: React.FC<JointCategoryProps> = React.memo(({
     showDegrees,
     disabled = false,
     disabledReason = CONTROL_OFF_HINT,
+    resetLockedReason,
 }) => {
     const handleResetCategory = useCallback(() => {
         onResetCategory(category);
@@ -85,11 +88,11 @@ export const JointCategory: React.FC<JointCategoryProps> = React.memo(({
                     <ReadOnlyTag reason={readOnlyReason} />
                 </div>
 
-                <ReadOnlyHint reason={readOnlyReason}>
+                <ReadOnlyHint reason={readOnlyReason ?? resetLockedReason}>
                     <Button
                         size="small"
                         icon={<ReloadOutlined />}
-                        disabled={disabled}
+                        disabled={disabled || !!resetLockedReason}
                         onClick={(e) => {
                             e.stopPropagation();
                             handleResetCategory();
@@ -99,7 +102,7 @@ export const JointCategory: React.FC<JointCategoryProps> = React.memo(({
                             borderColor: 'var(--color-line)',
                             color: 'var(--color-text-primary)',
                         }}
-                        title={disabled ? undefined : `Reset all ${category} joints to their rest value`}
+                        title={disabled || resetLockedReason ? undefined : `Reset all ${category} joints to their rest value`}
                     >
                         Reset all
                     </Button>

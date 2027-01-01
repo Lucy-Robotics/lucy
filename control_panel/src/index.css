@@ -1732,6 +1732,7 @@ h6 {
 }
 
 .no-servo-power,
+.hud-warning,
 .control-error {
   --frame: var(--color-status-error);
   --fill: color-mix(in srgb, var(--color-status-error) 14%, var(--color-surface-1));

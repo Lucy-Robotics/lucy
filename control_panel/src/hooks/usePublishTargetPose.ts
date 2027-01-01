@@ -18,8 +18,8 @@ function publish(topic: ROSLIB.Topic, pose: JointPositions | null) {
     topic.publish(new ROSLIB.Message(jointStateMessageOf(pose)));
 }
 
-export function usePublishTargetPose(store: JointMoveStore, joints: JointControlState[], isSending: boolean): void {
-    const pose = useActiveTargetPose(store, joints, isSending);
+export function usePublishTargetPose(store: JointMoveStore, joints: JointControlState[], isSending: boolean, preview?: JointPositions | null): void {
+    const pose = useActiveTargetPose(store, joints, isSending, preview);
     const isActive = pose !== null;
     const ros = RosService.getInstance().rosConnection;
     const topic = useMemo(() => (ros ? targetPoseTopic(ros) : null), [ros]);

@@ -13,6 +13,7 @@ import '@fontsource/ibm-plex-mono/latin-700.css';
 import '@fontsource/orbitron/latin-400.css';
 import '@fontsource/orbitron/latin-700.css';
 import './index.css';
+import './Utils/antdOnReact19.ts';
 import App from './App.tsx';
 import { ThemeProvider } from './contexts/ThemeContext.tsx';
 import { themeService } from './Services/theme.service.ts';
