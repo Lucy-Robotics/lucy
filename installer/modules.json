@@ -662,7 +662,7 @@
     {
       "id": "teleop_gamepad",
       "name": "teleop_gamepad",
-      "description": "Drive a car-like robot with a gamepad.",
+      "description": "Control the robot with a gamepad.",
       "module_type": "addon",
       "requires": [
         "core"

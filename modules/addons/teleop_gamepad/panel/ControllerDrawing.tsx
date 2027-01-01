@@ -4,7 +4,8 @@
  */
 
 import { theme, Tooltip } from 'antd';
-import type { Controls, JoyState } from './bindings.ts';
+import type { ActionInfo, Controls, JoyState } from './bindings.ts';
+import { RawGamepad } from './RawGamepad.tsx';
 import { TOOLTIP_Z_INDEX } from './tooltip.ts';
 import { inputHint } from './inputHint.ts';
 import { axisName, buttonName, type ControllerId, type ControllerProfile } from './controllers.ts';
@@ -33,7 +34,7 @@ const LAYOUTS: Record<Exclude<ControllerId, 'generic'>, PadLayout> = {
         dpad: { x: 60, y: 70 },
     },
 };
-const BODY = 'M76 36 Q120 30 164 36 C196 38 210 50 217 78 L232 132 C238 154 232 170 216 171 C202 172 194 162 186 150 '
+export const BODY = 'M76 36 Q120 30 164 36 C196 38 210 50 217 78 L232 132 C238 154 232 170 216 171 C202 172 194 162 186 150 '
     + 'C180 140 172 136 160 136 H80 C68 136 60 140 54 150 C46 162 38 172 24 171 C8 170 2 154 8 132 L23 78 C30 50 44 38 76 36 Z';
 const DPAD = 'M-5 -17 H5 V-5 H17 V5 H5 V17 H-5 V5 H-17 V-5 H-5 Z';
 const STICK_RADIUS = 13;
@@ -41,12 +42,13 @@ const STICK_TRAVEL = 8;
 
 interface ControllerDrawingProps {
     profile: ControllerProfile;
+    actions: ActionInfo[];
     controls: Controls;
     joy?: JoyState | null;
     width?: number | string;
 }
 
-export function ControllerDrawing({ profile, controls, joy, width = '100%' }: ControllerDrawingProps) {
+export function ControllerDrawing({ profile, actions, controls, joy, width = '100%' }: ControllerDrawingProps) {
     const { token } = theme.useToken();
     const button = (index: number) => !!joy?.buttons[index];
     const axis = (index: number) => joy?.axes[index] ?? 0;
@@ -56,9 +58,9 @@ export function ControllerDrawing({ profile, controls, joy, width = '100%' }: Co
     const line = { stroke: token.colorBorder, strokeWidth: 1.5 };
     const label = (index: number) => profile.glyphs[index] ?? buttonName(profile, index);
 
-    const hint = (inputs: { buttons?: number[]; axes?: number[] }, name?: string) => inputHint(profile, controls, inputs, name);
+    const hint = (inputs: { buttons?: number[]; axes?: number[] }, name?: string) => inputHint(profile, actions, controls, inputs, name);
 
-    if (profile.id === 'generic') return <GenericDrawing hint={hint} joy={joy} width={width} fill={fill} ink={ink} />;
+    if (profile.id === 'generic') return <RawGamepad hint={hint} joy={joy} width={width} />;
     const layout = LAYOUTS[profile.id];
 
     return (
@@ -106,46 +108,6 @@ export function ControllerDrawing({ profile, controls, joy, width = '100%' }: Co
                     <text x={x} y={y + 3} fontSize={8} textAnchor="middle" fill={ink(button(index))}>{label(index)}</text>
                 </g></Tooltip>
             ))}
-        </svg>
-    );
-}
-
-const GENERIC_BUTTONS = 12;
-const GENERIC_AXES = 8;
-
-function GenericDrawing({ hint, joy, width, fill, ink }: {
-    hint: (inputs: { buttons?: number[]; axes?: number[] }) => string;
-    joy?: JoyState | null;
-    width: number | string;
-    fill: (on: boolean) => string;
-    ink: (on: boolean) => string;
-}) {
-    const buttons = Math.max(GENERIC_BUTTONS, joy?.buttons.length ?? 0);
-    const axes = Math.max(GENERIC_AXES, joy?.axes.length ?? 0);
-    return (
-        <svg viewBox="0 0 240 152" width={width} role="img" aria-label="Other gamepad">
-            {Array.from({ length: buttons }, (_, index) => {
-                const on = !!joy?.buttons[index];
-                const x = 20 + (index % 8) * 28;
-                const y = 18 + Math.floor(index / 8) * 26;
-                return (
-                    <Tooltip zIndex={TOOLTIP_Z_INDEX} key={`b${index}`} title={hint({ buttons: [index] })}><g>
-                        <circle cx={x} cy={y} r={10} fill={fill(on)} />
-                        <text x={x} y={y + 3} fontSize={8} textAnchor="middle" fill={ink(on)}>{index}</text>
-                    </g></Tooltip>
-                );
-            })}
-            {Array.from({ length: axes }, (_, index) => {
-                const value = Math.max(-1, Math.min(1, joy?.axes[index] ?? 0));
-                const y = 76 + index * 9;
-                return (
-                    <Tooltip zIndex={TOOLTIP_Z_INDEX} key={`a${index}`} title={hint({ axes: [index] })}><g>
-                        <text x={8} y={y + 6} fontSize={7} fill={ink(false)}>{index}</text>
-                        <rect x={20} y={y} width={200} height={6} rx={3} fill={fill(false)} />
-                        <rect x={120 + Math.min(0, value) * 100} y={y} width={Math.abs(value) * 100} height={6} fill={fill(true)} />
-                    </g></Tooltip>
-                );
-            })}
         </svg>
     );
 }

@@ -1,0 +1,34 @@
+drive:
+  max_speed: 4.0
+  max_reverse: 0.8
+  boost_speed: 4.0
+  max_steering: 0.34
+
+actions:
+  - {action: deadman, input: button, label: Deadman, hint: Hold to drive. Required., required: true}
+  - {action: boost, input: button, label: Boost, hint: Top speed until the throttle is released.}
+  - {action: stop, input: button, label: Stop, hint: Stops the car and navigation. Release the deadman to drive again.}
+  - {action: speed_up, input: button, label: Speed up, hint: Max speed up by a tenth of the top speed.}
+  - {action: speed_down, input: button, label: Speed down, hint: Max speed down by a tenth of the top speed.}
+  - {action: navigation_toggle, input: button, label: Navigation on/off, hint: Needs the navigation addon.}
+  - {action: throttle, input: axis, label: Throttle, hint: "Forward: a trigger, or a stick when Reverse is unbound.", required: true}
+  - {action: reverse, input: axis, label: Reverse, hint: "Backward, on the other trigger."}
+  - {action: steering, input: axis, label: Steering, hint: Left and right., required: true}
+
+defaults:
+  deadman: 9
+  boost: 1
+  stop: 0
+  speed_up: 3
+  speed_down: 2
+  throttle: {axis: 5, deadzone: 0.08}
+  reverse: {axis: 4, deadzone: 0.08}
+  steering: {axis: 0, deadzone: 0.08}
+
+generic_defaults:
+  deadman: 5
+  stop: 1
+  speed_up: 3
+  speed_down: 2
+  throttle: {axis: 1, deadzone: 0.05}
+  steering: {axis: 3, deadzone: 0.05}

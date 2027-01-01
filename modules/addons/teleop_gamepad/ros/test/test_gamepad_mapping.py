@@ -4,8 +4,8 @@
 
 from dataclasses import replace
 
-from lucy_teleop_gamepad.controls import AxisBinding
-from lucy_teleop_gamepad.controls import GENERIC_DEFAULTS
+from car import GENERIC_DEFAULTS
+from lucy_teleop_gamepad.gamepad_mapping import AxisBinding
 from lucy_teleop_gamepad.gamepad_mapping import command_from_axes as _command
 from lucy_teleop_gamepad.gamepad_mapping import DriveLimits
 from lucy_teleop_gamepad.gamepad_mapping import speed_scale_valid

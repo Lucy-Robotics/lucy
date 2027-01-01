@@ -9,49 +9,24 @@ export interface AxisBinding {
     deadzone: number;
 }
 
-export interface Controls {
-    deadman: number;
-    throttle: AxisBinding;
-    steering: AxisBinding;
-    /** Bound: throttle and reverse are triggers. Null: the throttle is a stick, down is backward. */
-    reverse: AxisBinding | null;
-    boost: number | null;
-    speed_up: number | null;
-    speed_down: number | null;
-    stop: number | null;
-    navigation_toggle: number | null;
-}
-
-export type ButtonAction = 'deadman' | 'boost' | 'speed_up' | 'speed_down' | 'stop' | 'navigation_toggle';
-export type AxisAction = 'throttle' | 'reverse' | 'steering';
-export type Action = ButtonAction | AxisAction;
+export type Binding = number | AxisBinding | null;
+export type Controls = Record<string, Binding>;
 
 export interface ActionInfo {
-    action: Action;
+    action: string;
+    input: 'button' | 'axis';
     label: string;
     hint: string;
+    required?: boolean;
+    joint?: string;
+    degrees_per_s?: number;
+    released_at?: 'min' | 'max';
+    along?: 'x' | 'y' | 'z';
+    mm_per_s?: number;
+    step_mm?: number;
 }
 
-export const BUTTON_ACTIONS: ActionInfo[] = [
-    { action: 'deadman', label: 'Deadman', hint: 'Hold to drive. Required.' },
-    { action: 'boost', label: 'Boost', hint: 'Top speed until the throttle is released.' },
-    { action: 'stop', label: 'Stop', hint: 'Stops the car and navigation. Release the deadman to drive again.' },
-    { action: 'speed_up', label: 'Speed up', hint: 'Max speed up by a tenth of the top speed.' },
-    { action: 'speed_down', label: 'Speed down', hint: 'Max speed down by a tenth of the top speed.' },
-    { action: 'navigation_toggle', label: 'Navigation on/off', hint: 'Needs the navigation addon.' },
-];
-
-export const AXIS_ACTIONS: ActionInfo[] = [
-    { action: 'throttle', label: 'Throttle', hint: 'Forward: a trigger, or a stick when Reverse is unbound.' },
-    { action: 'reverse', label: 'Reverse', hint: 'Backward, on the other trigger.' },
-    { action: 'steering', label: 'Steering', hint: 'Left and right.' },
-];
-
-export const isAxisAction = (action: Action): action is AxisAction =>
-    AXIS_ACTIONS.some((info) => info.action === action);
-
-export const actionLabel = (action: Action) =>
-    [...BUTTON_ACTIONS, ...AXIS_ACTIONS].find((info) => info.action === action)!.label;
+export const axisOf = (controls: Controls, action: string) => controls[action] as AxisBinding | null;
 
 export interface BindResult {
     controls: Controls;
@@ -59,36 +34,30 @@ export interface BindResult {
     message?: string;
 }
 
-export function bindButton(controls: Controls, action: ButtonAction, index: number): BindResult {
-    const other = BUTTON_ACTIONS.map(({ action: a }) => a as ButtonAction)
-        .find((a) => a !== action && controls[a] === index);
+export function bindButton(controls: Controls, actions: ActionInfo[], action: string, index: number): BindResult {
+    const other = actions.find((info) => info.input === 'button' && info.action !== action && controls[info.action] === index);
     if (!other) return { controls: { ...controls, [action]: index } };
     const freed = controls[action];
-    if (other === 'deadman' && freed === null) {
-        return { controls, message: `That button is the deadman: rebind the deadman first.` };
+    if (other.required && freed === null) {
+        return { controls, message: `That button is ${other.label}: rebind it first.` };
     }
     return {
-        controls: { ...controls, [action]: index, [other]: freed },
-        message: `${actionLabel(other)} ${freed === null ? 'is now unbound' : 'took the previous button'}.`,
+        controls: { ...controls, [action]: index, [other.action]: freed },
+        message: `${other.label} ${freed === null ? 'is now unbound' : 'took the previous button'}.`,
     };
-}
-
-export function unbindButton(controls: Controls, action: ButtonAction): Controls {
-    return action === 'deadman' ? controls : { ...controls, [action]: null };
 }
 
 const NEW_AXIS = { invert: false, deadzone: 0.08 };
 
-export function bindAxis(controls: Controls, action: AxisAction, axis: number): BindResult {
-    const next = { ...controls, [action]: { ...(controls[action] ?? NEW_AXIS), axis } };
-    const other = AXIS_ACTIONS.map((info) => info.action as AxisAction)
-        .find((a) => a !== action && controls[a]?.axis === axis);
+export function bindAxis(controls: Controls, actions: ActionInfo[], action: string, axis: number): BindResult {
+    const freed = axisOf(controls, action);
+    const next = { ...controls, [action]: { ...(freed ?? NEW_AXIS), axis } };
+    const other = actions.find((info) => info.input === 'axis' && info.action !== action && axisOf(controls, info.action)?.axis === axis);
     if (!other) return { controls: next };
-    const freed = controls[action];
-    if (!freed) return { controls, message: `${actionLabel(other)} already uses that axis: rebind it first.` };
+    if (!freed) return { controls, message: `${other.label} already uses that axis: rebind it first.` };
     return {
-        controls: { ...next, [other]: { ...controls[other]!, axis: freed.axis } },
-        message: `${actionLabel(other)} took the previous axis.`,
+        controls: { ...next, [other.action]: { ...axisOf(controls, other.action)!, axis: freed.axis } },
+        message: `${other.label} took the previous axis.`,
     };
 }
 

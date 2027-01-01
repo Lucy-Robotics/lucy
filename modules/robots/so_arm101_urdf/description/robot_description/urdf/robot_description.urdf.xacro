@@ -330,6 +330,13 @@
     </collision>
   </link>
 
+  <link name="tcp"/>
+  <joint name="gripper_to_tcp" type="fixed">
+    <parent link="gripper"/>
+    <child link="tcp"/>
+    <origin xyz="-0.0079 -0.000218121 -0.0981274" rpy="0 3.14159 0"/>
+  </joint>
+
   <!-- Joints (proximal → distal order) -->
   <joint name="Rotation" type="revolute">
     <origin xyz="0.0207909 -0.0230745 0.0948817" rpy="-3.14159 6.03684e-16 1.5708"/>

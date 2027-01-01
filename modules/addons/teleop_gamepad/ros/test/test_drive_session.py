@@ -4,8 +4,8 @@
 
 from dataclasses import replace
 
-from lucy_teleop_gamepad.controls import GENERIC_DEFAULTS
-from lucy_teleop_gamepad.controls import PROFILE_DEFAULTS
+from car import GAMEPAD_DEFAULTS
+from car import GENERIC_DEFAULTS
 from lucy_teleop_gamepad.drive_session import DriveSession
 from lucy_teleop_gamepad.gamepad_mapping import DriveLimits
 from lucy_teleop_gamepad.gamepad_mapping import STOP
@@ -165,7 +165,7 @@ def _pedals(throttle: float = 0.0, reverse: float = 0.0, left: float = 0.0) -> l
 
 
 def _rocket(*held, source=PANEL, session=None, **pedals):
-    session = session or _session(controls=PROFILE_DEFAULTS["playstation"])
+    session = session or _session(controls=GAMEPAD_DEFAULTS)
     outcome = session.on_joy(_buttons(*held), _pedals(**pedals), False, source)
     return session, outcome
 
@@ -213,14 +213,14 @@ def test_boost_ends_with_the_deadman_reverse_or_a_silent_source(ended_by):
 
 
 def test_the_speed_scale_limits_the_boost_too():
-    session = _session(controls=PROFILE_DEFAULTS["playstation"])
+    session = _session(controls=GAMEPAD_DEFAULTS)
     session.limits = DriveLimits(max_speed=1.0, speed_scale=0.25)
     outcome = _rocket(L1, CIRCLE, throttle=1.0, session=session)[1]
     assert outcome.drive.speed == pytest.approx(1.0)
 
 
 def test_a_car_trigger_never_touched_does_not_drive():
-    session = _session(controls=PROFILE_DEFAULTS["xbox"])
+    session = _session(controls=GAMEPAD_DEFAULTS)
     assert session.on_joy(_buttons(L1), REST, False).drive is None
     assert _rocket(L1, throttle=0.5, source=CAR, session=session)[1].drive.speed == (
         pytest.approx(0.5)

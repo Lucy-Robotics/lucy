@@ -620,12 +620,14 @@ export const RobotControlPanel: React.FC = () => {
 
     usePublishTargetPose(jointMoveStore, joints, isSending);
 
+    const drivingReasonsRef = useRef<string[]>([]);
     const controlPage = useHeld<ControlPage>({
         isSending,
         joints,
         loadPose: handleLoadPose,
         publishPose,
         moveJointFraction,
+        drivingReasons: drivingReasonsRef.current,
     }, isHeld);
     const liveWindows = useModuleWindows(controlPage);
     const heldWindows = useHeld(liveWindows, isHeld);
@@ -636,7 +638,8 @@ export const RobotControlPanel: React.FC = () => {
         return { ...live, railItem: { ...live.railItem, disabled, disabledReason, onClick: live.railItem.disabled ? undefined : onClick } };
     });
     const windows = moduleWindows.filter(({ group }) => group !== 'pose');
-    const drivingReason = moduleWindows.find((m) => m.drivingReason)?.drivingReason;
+    drivingReasonsRef.current = moduleWindows.flatMap((m) => m.drivingReason ?? []);
+    const [drivingReason] = drivingReasonsRef.current;
     const lockedReason = wait.reason || drivingReason;
     const areValuesPending = isWaiting && joints.every((joint) => joint.actualValue === undefined);
     const sliders = (

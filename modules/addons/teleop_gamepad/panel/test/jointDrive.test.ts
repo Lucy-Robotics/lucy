@@ -1,0 +1,301 @@
+import '@panel-test/withoutMessageChannel.ts';
+import { act, render } from '@panel-test/react-harness.ts';
+import { test, type TestContext } from 'node:test';
+import assert from 'node:assert/strict';
+import React from 'react';
+import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
+import type { ControlPage } from '@panel/features/panelModules.ts';
+import { RobotDescriptionHandler } from '@panel/Services/ros/handlers/RobotDescription.handler.ts';
+import gamepad from '../index.tsx';
+import { ARM_URDF } from './armUrdf.ts';
+import { DRIVING_REASON, TICK_MS } from '../useJointDrive.ts';
+
+const DEADMAN = 9;
+const STOP = 0;
+const FINE = 10;
+const STATUS = {
+    actions: [
+        { action: 'deadman', input: 'button', label: 'Deadman', hint: '', required: true },
+        { action: 'stop', input: 'button', label: 'Stop', hint: '' },
+        { action: 'fine', input: 'button', label: 'Fine', hint: '' },
+        { action: 'elbow', input: 'axis', label: 'Elbow', hint: '', joint: 'Elbow', degrees_per_s: 30 },
+    ],
+    controller: 'xbox',
+    controls: { deadman: DEADMAN, stop: STOP, fine: FINE, elbow: { axis: 3, invert: false, deadzone: 0.15 } },
+};
+const joyOf = (stick: number, ...pressed: number[]) =>
+    ({ axes: [0, 0, 0, stick, 0, 0], buttons: Array.from({ length: 15 }, (_, i) => Number(pressed.includes(i))) });
+
+async function arm(t: TestContext, { drivingReasons = [] as string[] } = {}) {
+    t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+    let hidden = false;
+    t.mock.getter(document, 'hidden', () => hidden);
+    let now = 0;
+    t.mock.method(performance, 'now', () => now);
+    const ros = fakeRosConnection();
+    await ros.setConnection('connected');
+    const published: Record<string, number>[] = [];
+    const joint = { name: 'Elbow', currentValue: 0.5, targetValue: 0.5, actualValue: 0.48, minValue: -1, maxValue: 1, type: 'revolute' as const, category: 'arm' };
+    const page: ControlPage = {
+        isSending: true,
+        joints: [joint],
+        loadPose: (pose) => { joint.currentValue = pose.Elbow; },
+        publishPose: (pose) => { published.push(pose); joint.actualValue = pose.Elbow - 0.02; },
+        moveJointFraction: () => {},
+        drivingReasons,
+    };
+    let reason: string | undefined;
+    const Page = () => {
+        const { drivingReason, railItem, window } = gamepad.useWindow(page);
+        reason = drivingReason;
+        return React.createElement('div', null, React.createElement('button', { 'data-rail': true, onClick: railItem.onClick }), window);
+    };
+    const element = () => React.createElement(Page);
+    const view = await render(element());
+    await ros.receive('/lucy/teleop_gamepad/status', STATUS);
+    const ticks = (count: number) => act(async () => {
+        for (let i = 0; i < count; i += 1) {
+            now += TICK_MS;
+            t.mock.timers.tick(TICK_MS);
+        }
+    });
+    const send = async (joy: ReturnType<typeof joyOf>, count = 1) => {
+        for (let i = 0; i < count; i += 1) {
+            await ros.receiveMessage('/joy', joy);
+            await ticks(1);
+        }
+    };
+    const done = async () => {
+        await view.unmount();
+        await ros.setConnection('disconnected');
+    };
+    const hide = () => act(async () => {
+        hidden = true;
+        document.dispatchEvent(new window.Event('visibilitychange'));
+    });
+    const rerender = () => view.rerender(element());
+    return { ros, view, page, published, joint, send, ticks, rerender, hide, reason: () => reason, done };
+}
+
+test('only a stick pushed with the deadman held moves the arm, from the pose it holds', async (t) => {
+    const robot = await arm(t);
+    await robot.send(joyOf(1), 5);
+    assert.deepEqual(robot.published, []);
+    await robot.send(joyOf(0, DEADMAN), 5);
+    assert.deepEqual(robot.published, []);
+    assert.equal(robot.reason(), DRIVING_REASON);
+    await robot.send(joyOf(1, DEADMAN));
+    assert.ok(Math.abs(robot.published[0].Elbow - (0.5 + 30 * Math.PI / 180 * 0.05)) < 1e-9);
+    await robot.done();
+});
+
+test('releasing the deadman stops the arm where it is, once, then nothing is sent', async (t) => {
+    const robot = await arm(t);
+    await robot.send(joyOf(0));
+    await robot.send(joyOf(1, DEADMAN), 4);
+    const sent = robot.published.length;
+    const last = robot.published[sent - 1].Elbow;
+    robot.joint.actualValue = last - 0.1;
+    await robot.send(joyOf(1), 5);
+    assert.equal(robot.published.length, sent + 1);
+    const stopped = robot.published[sent].Elbow;
+    assert.ok(stopped < last && stopped >= last - 0.1, `${stopped} ${last}`);
+    assert.equal(robot.joint.currentValue, stopped);
+    assert.equal(robot.reason(), undefined);
+    await robot.done();
+});
+
+test('a silent or unplugged gamepad stops the arm until the deadman is released', async (t) => {
+    const robot = await arm(t);
+    await robot.send(joyOf(0));
+    await robot.send(joyOf(1, DEADMAN), 2);
+    await robot.ticks(5);
+    const sent = robot.published.length;
+    await robot.send(joyOf(1, DEADMAN), 3);
+    assert.equal(robot.published.length, sent);
+    await robot.send(joyOf(0));
+    await robot.send(joyOf(1, DEADMAN));
+    assert.equal(robot.published.length, sent + 1);
+    await robot.done();
+});
+
+test('a second gamepad at rest does not stand for the released deadman of the first one', async (t) => {
+    const robot = await arm(t);
+    const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
+    const pad = { id: 'pad', mapping: 'standard', connected: true, axes: [0, 0, 0, -1], buttons };
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] });
+    t.after(() => Reflect.deleteProperty(navigator, 'getGamepads'));
+    await robot.send(joyOf(0));
+    buttons[4].pressed = true;
+    await robot.send(joyOf(0), 2);
+    const moving = robot.published.length;
+    assert.ok(moving > 0);
+    pad.connected = false;
+    await robot.send(joyOf(0), 3);
+    const sent = robot.published.length;
+    pad.connected = true;
+    await robot.send(joyOf(0), 3);
+    assert.equal(robot.published.length, sent);
+    await robot.done();
+});
+
+test('stop holds the arm until the deadman is released', async (t) => {
+    const robot = await arm(t);
+    await robot.send(joyOf(0));
+    await robot.send(joyOf(1, DEADMAN), 2);
+    const moving = robot.published.length;
+    await robot.send(joyOf(1, DEADMAN, STOP));
+    const sent = robot.published.length;
+    assert.equal(sent, moving + 1);
+    await robot.send(joyOf(1, DEADMAN), 3);
+    assert.equal(robot.published.length, sent);
+    await robot.done();
+});
+
+test('a deadman already held when control is taken does not move the arm', async (t) => {
+    const robot = await arm(t);
+    await robot.send(joyOf(1, DEADMAN), 5);
+    assert.deepEqual(robot.published, []);
+    await robot.done();
+});
+
+test('without control nothing is sent, not even a stop', async (t) => {
+    const robot = await arm(t);
+    await robot.send(joyOf(0));
+    await robot.send(joyOf(1, DEADMAN), 2);
+    const sent = robot.published.length;
+    robot.page.isSending = false;
+    await robot.rerender();
+    await robot.send(joyOf(1, DEADMAN), 3);
+    assert.equal(robot.published.length, sent);
+    await robot.done();
+});
+
+test('a hidden tab stops the arm', async (t) => {
+    const robot = await arm(t);
+    await robot.send(joyOf(0));
+    await robot.send(joyOf(1, DEADMAN), 2);
+    const sent = robot.published.length;
+    await robot.hide();
+    await robot.send(joyOf(1, DEADMAN), 3);
+    assert.equal(robot.published.length, sent + 1);
+    await robot.done();
+});
+
+test('the gamepad waits while another module moves the robot', async (t) => {
+    const robot = await arm(t, { drivingReasons: ['The leader arm is moving the robot'] });
+    await robot.send(joyOf(0));
+    await robot.send(joyOf(1, DEADMAN), 3);
+    assert.deepEqual(robot.published, []);
+    await robot.done();
+});
+
+test('the gamepad window rebinds without moving the arm', async (t) => {
+    const robot = await arm(t);
+    await act(async () => robot.view.container.querySelector<HTMLButtonElement>('button[data-rail]')!.click());
+    await robot.send(joyOf(0));
+    await robot.send(joyOf(1, DEADMAN), 3);
+    assert.deepEqual(robot.published, []);
+    await robot.done();
+});
+
+test('the speed set in the window is sent to the robot, and the arm moves at the speed it answers', async (t) => {
+    const robot = await arm(t);
+    await act(async () => robot.view.container.querySelector<HTMLButtonElement>('button[data-rail]')!.click());
+    await robot.send(joyOf(0));
+    const slider = document.querySelector<HTMLElement>('[role="slider"][aria-label="Speed"]')!;
+    assert.deepEqual(['aria-valuenow', 'aria-valuemax'].map((name) => slider.getAttribute(name)), ['30', '30']);
+    for (const type of ['keydown', 'keyup']) {
+        await act(async () => { slider.dispatchEvent(new window.KeyboardEvent(type, { key: 'ArrowLeft', keyCode: 37, which: 37, bubbles: true })); });
+    }
+    const [{ parameters }] = robot.ros.serviceCalls('/lucy_teleop_gamepad/set_parameters') as { parameters: { name: string; value: { double_value: number } }[] }[];
+    assert.equal(parameters[0].name, 'speed_scale');
+    assert.equal(parameters[0].value.double_value * 30, 25);
+    await act(async () => document.querySelector<HTMLButtonElement>('.lucy-movable-modal button[aria-label^="Close"]')!.click());
+    await robot.ros.receive('/lucy/teleop_gamepad/status', { ...STATUS, speed_scale: 0.5 });
+    await robot.send(joyOf(0));
+    await robot.send(joyOf(1, DEADMAN), 2);
+    const [before, after] = robot.published.slice(-2);
+    assert.equal(Math.round((after.Elbow - before.Elbow) / 0.05 * 180 / Math.PI), 15);
+    await robot.done();
+});
+
+test('the target follows the joint states of the robot, fresher than those of the page', async (t) => {
+    const robot = await arm(t);
+    await robot.send(joyOf(0));
+    await robot.ros.receiveMessage('/joint_states', { name: ['Elbow'], position: [0.4] });
+    await robot.send(joyOf(1, DEADMAN), 20);
+    assert.ok(Math.abs(robot.published.at(-1)!.Elbow - (0.4 + 10 * Math.PI / 180)) < 1e-9);
+    await robot.done();
+});
+
+test('fine is a switch, shown in the window, and off again once the gamepad is lost', async (t) => {
+    const robot = await arm(t);
+    const fineShown = () => document.querySelector('[data-action="fine"] .ant-tag')?.textContent;
+    const step = async () => {
+        await robot.send(joyOf(1, DEADMAN), 2);
+        const [before, after] = robot.published.slice(-2);
+        return Math.round((after.Elbow - before.Elbow) / 0.05 * 180 / Math.PI);
+    };
+    await robot.send(joyOf(0));
+    assert.equal(await step(), 30);
+    await robot.send(joyOf(0, DEADMAN, FINE), 3);
+    assert.equal(await step(), 3);
+    await robot.send(joyOf(0, FINE));
+    await robot.send(joyOf(0));
+    assert.equal(await step(), 30);
+    await robot.send(joyOf(0, FINE));
+    await act(async () => robot.view.container.querySelector<HTMLButtonElement>('button[data-rail]')!.click());
+    await robot.send(joyOf(0));
+    assert.equal(fineShown(), 'RB (on)');
+    for (let lost = 0; lost < 2; lost += 1) {
+        await robot.ticks(5);
+        await robot.send(joyOf(0));
+        assert.equal(fineShown(), 'RB');
+    }
+    await robot.done();
+});
+
+test('a stick moves the gripper, and a D-pad press moves it by one step that stays', async (t) => {
+    t.mock.method(RobotDescriptionHandler.getInstance(), 'subscribe', (listener: (urdf: string) => void) => { listener(ARM_URDF); return () => {}; });
+    const robot = await arm(t);
+    const at: Record<string, number> = { Base: 0, Shoulder: 0.2, Elbow: 0.2, Wrist: 0 };
+    robot.page.joints = Object.entries(at).map(([name, value]) => ({ ...robot.joint, name, currentValue: value, actualValue: value, minValue: -1.7, maxValue: 1.7 }));
+    robot.page.publishPose = (pose) => {
+        const late = robot.published.at(-1);
+        robot.published.push(pose);
+        for (const joint of robot.page.joints) joint.actualValue = late?.[joint.name] ?? joint.actualValue;
+    };
+    const arrive = () => { for (const joint of robot.page.joints) joint.actualValue = robot.published.at(-1)![joint.name] ?? joint.actualValue; };
+    robot.page.loadPose = (pose) => { for (const joint of robot.page.joints) joint.currentValue = pose[joint.name] ?? joint.currentValue; };
+    await robot.ros.receive('/lucy/teleop_gamepad/status', {
+        ...STATUS,
+        lowest_mm: 0,
+        actions: [
+            ...STATUS.actions.slice(0, 3),
+            { action: 'side', input: 'axis', label: 'Side', hint: '', along: 'y', mm_per_s: 100 },
+            { action: 'tilt', input: 'button', label: 'Tilt', hint: '', joint: 'Wrist', degrees_per_s: 60 },
+            { action: 'step', input: 'button', label: 'Step', hint: '', along: 'y', step_mm: 5 },
+        ],
+        controls: { deadman: DEADMAN, stop: STOP, fine: FINE, side: { axis: 3, invert: false, deadzone: 0.15 }, step: 12, tilt: 1 },
+    });
+    const side = () => {
+        const [base, shoulder, elbow] = robot.page.joints.map((joint) => joint.actualValue!);
+        return 100 * Math.sin(base) * (Math.sin(shoulder) + 1.5 * Math.cos(shoulder + elbow));
+    };
+    await robot.send(joyOf(0, 12));
+    await robot.send(joyOf(0, DEADMAN, 12), 3);
+    assert.equal(robot.published.length, 0);
+    await robot.send(joyOf(0, DEADMAN));
+    await robot.send(joyOf(0, DEADMAN, 12), 5);
+    arrive();
+    assert.ok(Math.abs(side() - 5) < 0.3, `${side()}`);
+    await robot.send(joyOf(0, DEADMAN), 5);
+    assert.ok(Math.abs(side() - 5) < 0.3, `${side()}`);
+    await robot.send(joyOf(1, DEADMAN), 10);
+    assert.ok(side() > 45 && side() < 56, `${side()}`);
+    const sent = robot.published.length;
+    await robot.send(joyOf(1), 5);
+    assert.equal(robot.published.length, sent + 1);
+    await robot.done();
+});

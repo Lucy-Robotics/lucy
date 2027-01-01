@@ -15,6 +15,7 @@
 
 """Generate URDF with xacro (no Gazebo / ROS nodes). Uses install share when available."""
 from pathlib import Path
+import xml.etree.ElementTree as ET
 
 import pytest
 
@@ -66,6 +67,18 @@ def test_xacro_bare_description_needs_no_generated_files():
     for joint in _JOINTS:
         assert f'name="{joint}"' in r.stdout
     assert "<ros2_control" not in r.stdout
+
+
+def test_tcp_is_fixed_to_the_still_jaw():
+    r = _xacro(_package_root())
+    assert r.returncode == 0, r.stderr + r.stdout
+    robot = ET.fromstring(r.stdout)
+    tcp = robot.find("lucy_tcp").get("link")
+    joint = next(
+        j for j in robot.iterfind("joint") if j.find("child").get("link") == tcp
+    )
+    assert joint.get("type") == "fixed"
+    assert joint.find("parent").get("link") == "gripper"
 
 
 def test_xacro_real_mode(generated):

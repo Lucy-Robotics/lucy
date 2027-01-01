@@ -4,19 +4,19 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { capturedInput, isAxisAction, type Action, type JoyState } from './bindings.ts';
+import { capturedInput, type ActionInfo, type JoyState } from './bindings.ts';
 
 export const CAPTURE_TIMEOUT_MS = 5000;
 
 /** Waits for the next button press (or axis move, for an axis action) on the gamepad. Esc cancels. */
-export function useBindingCapture(joy: JoyState | null, onCapture: (action: Action, index: number) => void) {
-    const [capturing, setCapturing] = useState<Action | null>(null);
+export function useBindingCapture(joy: JoyState | null, onCapture: (action: ActionInfo, index: number) => void) {
+    const [capturing, setCapturing] = useState<ActionInfo | null>(null);
     const baseline = useRef<JoyState | null>(null);
     const handler = useRef(onCapture);
     handler.current = onCapture;
 
     const cancel = useCallback(() => setCapturing(null), []);
-    const start = useCallback((action: Action) => {
+    const start = useCallback((action: ActionInfo) => {
         baseline.current = joy;
         setCapturing(action);
     }, [joy]);
@@ -28,7 +28,7 @@ export function useBindingCapture(joy: JoyState | null, onCapture: (action: Acti
             baseline.current = joy;
             return;
         }
-        const index = capturedInput(isAxisAction(capturing) ? 'axis' : 'button', baseline.current, joy);
+        const index = capturedInput(capturing.input, baseline.current, joy);
         if (index === null) return;
         setCapturing(null);
         handler.current(capturing, index);
