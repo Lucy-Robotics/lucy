@@ -115,7 +115,7 @@ export const QuickColorsTab: React.FC<QuickColorsTabProps> = ({
         },
         {
             title: 'INTENT / GHOST',
-            subtitle: 'Ghost, slider and gizmo while you drag them',
+            subtitle: 'Ghost and slider while you drag them',
             value: colorGhost,
             fallback: TEXT_PRIMARY,
             setter: setColorGhost,

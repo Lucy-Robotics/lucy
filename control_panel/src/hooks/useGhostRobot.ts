@@ -8,7 +8,12 @@ import * as THREE from 'three';
 import type { URDFRobot } from 'urdf-loader';
 import { isURDFJoint, isURDFLink, isURDFVisual } from '../Utils/robotModel.utils';
 
-const noRaycast = () => {};
+function raycastWhenShown(this: THREE.Mesh, raycaster: THREE.Raycaster, hits: THREE.Intersection[]): void {
+    for (let node: THREE.Object3D | null = this; node; node = node.parent) {
+        if (!node.visible) return;
+    }
+    THREE.Mesh.prototype.raycast.call(this, raycaster, hits);
+}
 
 function isOverlay(obj: THREE.Object3D): boolean {
     return obj.parent !== null && isURDFLink(obj.parent) && !isURDFJoint(obj) && !isURDFVisual(obj);
@@ -38,7 +43,7 @@ export function useGhostRobot(robot: URDFRobot | null, color: string): URDFRobot
             mesh.castShadow = false;
             mesh.receiveShadow = false;
             mesh.renderOrder = 10;
-            mesh.raycast = noRaycast;
+            mesh.raycast = raycastWhenShown;
         });
         return { ghost, materials };
     }, [robot]);

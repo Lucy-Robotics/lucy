@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import type { URDFJoint } from 'urdf-loader';
 import { getJointAngle, getLinkBoundingBox, isURDFLink } from './robotModel.utils';
 
-export function jointRingRadius(joint: URDFJoint): number {
+export function jointGaugeRadius(joint: URDFJoint): number {
     let maxDim = 0.2;
     for (const child of joint.children) {
         if (isURDFLink(child)) {
@@ -17,7 +17,7 @@ export function jointRingRadius(joint: URDFJoint): number {
             if (d > 0.02) maxDim = Math.max(maxDim, d);
         }
     }
-    return THREE.MathUtils.clamp(maxDim * 0.42, 0.11, 0.32);
+    return THREE.MathUtils.clamp(maxDim * 0.168, 0.044, 0.128);
 }
 
 export function jointZeroBasis(joint: URDFJoint): THREE.Quaternion {

@@ -14,7 +14,6 @@ const { JointEffortGauges } = await import('../src/Components/JointEffortGauges.
 const { RobotFKModel } = await import('../src/Components/RobotFKModel.tsx');
 const { effortHeat } = await import('../src/Utils/jointEffort.utils.ts');
 const { effortColor } = await import('../src/Utils/effortArrow.utils.ts');
-const { JointRotationGizmo } = await import('../src/Components/JointRotationGizmo.tsx');
 
 const GREY = 0x555555;
 
@@ -79,18 +78,6 @@ function so101Shoulder() {
 }
 
 {
-    const { joint } = so101Shoulder();
-    const colors = { accent: '#00ff00', active: '#ffffff', warning: '#ffaa00', text: '#ffffff', surface: '#111111', border: '#333333' };
-    const scene = await renderScene(React.createElement(JointRotationGizmo, { joint, isControlOn: true, controlsRef: { current: null }, colors }));
-    await scene.advanceFrames(1, 0.016);
-    const ring = scene.scene.children[0].instance as THREE.Object3D;
-    assert.ok(ring.position.distanceTo(joint.getWorldPosition(new THREE.Vector3())) < 1e-6, 'the gizmo sits on its joint');
-    await scene.update(React.createElement(JointRotationGizmo, { joint: null, isControlOn: true, controlsRef: { current: null }, colors }));
-    assert.equal(scene.scene.children.length, 0, 'no gizmo without a selected joint');
-    await scene.unmount();
-}
-
-{
     const { robot, motorMesh, plasticMesh } = so101Shoulder();
     const loadedMotor = motorMesh.material as THREE.MeshStandardMaterial;
     const loadedPlastic = plasticMesh.material;
@@ -123,7 +110,7 @@ function so101Shoulder() {
         robot, jointAngles: new Map(), focusColor: '#00ff00', onPartHover: (name: string | null) => hovers.push(name), ...props,
     });
     const scene = await renderScene(model({}));
-    const robotNode = scene.scene.children[0].children[0];
+    const robotNode = scene.scene.children[0];
     await scene.fireEvent(robotNode, 'onPointerMove', { intersections: [{ object: plasticMesh }] });
     assert.deepEqual(hovers, ['upper_arm'], 'moving over a part reports it');
 
@@ -135,12 +122,6 @@ function so101Shoulder() {
     await scene.advanceFrames(1, 0.016);
     const plasticShell = shells.find((shell) => shell.geometry === plasticMesh.geometry)!;
     assert.ok(plasticShell.matrix.equals(plasticMesh.matrixWorld), 'the glow follows the part as it moves');
-    const glowOpacity = (plasticShell.material as THREE.Material).opacity;
-
-    const gizmoHit = new THREE.Mesh();
-    gizmoHit.userData.isGizmoHit = true;
-    await scene.fireEvent(robotNode, 'onPointerMove', { intersections: [{ object: gizmoHit }, { object: plasticMesh }] });
-    assert.ok((plasticShell.material as THREE.Material).opacity < glowOpacity, 'the glow dims when the gizmo is in front');
     await scene.fireEvent(robotNode, 'onPointerOut', { intersections: [] });
     assert.equal(hovers.at(-1), null, 'leaving the robot clears the hover');
 
@@ -156,7 +137,7 @@ function so101Shoulder() {
     const scene = await renderScene(React.createElement(RobotFKModel, {
         robot, jointAngles: new Map(), focusColor: '#00ff00', arm: { serial: '5A7A016372', port: '/dev/cu.usbmodem1' },
     }));
-    const robotNode = scene.scene.children[0].children[0];
+    const robotNode = scene.scene.children[0];
     const tap = () => scene.fireEvent(robotNode, 'onClick', { delta: 0, nativeEvent: { detail: 1 }, intersections: [{ object: board }] });
     await tap();
     assert.deepEqual(copied, [], 'a first tap on the board only shows its port');

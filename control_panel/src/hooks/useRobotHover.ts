@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import type * as THREE from 'three';
 import type { ThreeEvent } from '@react-three/fiber';
 import type { URDFRobot } from 'urdf-loader';
@@ -14,11 +14,10 @@ export function useRobotHover(
     robot: URDFRobot,
     partNameOf: (object: THREE.Object3D) => string | null,
     onPartHover?: (partName: string | null) => void,
-    clickable = true,
+    draggable = true,
 ) {
     const lastHoverRef = useRef<string | null>(null);
     const draggingRef = useRef(false);
-    const [gizmoUnderPointer, setGizmoUnderPointer] = useState(false);
 
     useEffect(() => {
         const startDrag = () => {
@@ -32,7 +31,6 @@ export function useRobotHover(
         const endDrag = () => { draggingRef.current = false; };
         const leavePage = () => {
             endDrag();
-            setGizmoUnderPointer(false);
             if (lastHoverRef.current === null) return;
             lastHoverRef.current = null;
             onPartHover?.(null);
@@ -53,7 +51,7 @@ export function useRobotHover(
     }, [canvas, onPartHover]);
 
     const reportHover = (name: string | null) => {
-        canvas.style.cursor = name && clickable ? 'pointer' : 'auto';
+        canvas.style.cursor = name && draggable ? 'grab' : 'auto';
         if (lastHoverRef.current === name) return;
         lastHoverRef.current = name;
         onPartHover?.(name);
@@ -61,16 +59,14 @@ export function useRobotHover(
 
     const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
         if (draggingRef.current) return;
-        setGizmoUnderPointer(e.intersections.some(i => i.object.userData?.isGizmoHit));
         const hit = e.intersections.find(i => findParentLink(i.object, robot));
         reportHover(hit ? partNameOf(hit.object) : null);
     };
 
     const handlePointerOut = (e: ThreeEvent<PointerEvent>) => {
-        if (e.intersections.some(i => findParentLink(i.object, robot))) return;
-        setGizmoUnderPointer(false);
+        if (draggingRef.current || e.intersections.some(i => findParentLink(i.object, robot))) return;
         reportHover(null);
     };
 
-    return { handlePointerMove, handlePointerOut, gizmoUnderPointer };
+    return { handlePointerMove, handlePointerOut };
 }

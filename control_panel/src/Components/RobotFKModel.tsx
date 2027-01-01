@@ -55,7 +55,6 @@ export interface RobotFKModelProps {
     selectedPartName?: string | null;
     unselectedOpacity?: number;
     focusColor: string;
-    onPartClick?: (partName: string) => void;
     onPartDoubleClick?: (partName: string) => void;
     onPartHover?: (partName: string | null) => void;
     actuatedJointNames?: ActuatedJointNames;
@@ -63,8 +62,9 @@ export interface RobotFKModelProps {
     heatMaterial?: THREE.Material;
     motorTemperatures?: ReadonlyMap<string, number>;
     hoveredPartName?: string | null;
-    partsClickable?: boolean;
+    partsDraggable?: boolean;
     arm?: ArmIdentity | null;
+    children?: React.ReactNode;
 }
 
 export const RobotFKModel: React.FC<RobotFKModelProps> = ({
@@ -74,7 +74,6 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
     selectedPartName = null,
     unselectedOpacity = 0.25,
     focusColor,
-    onPartClick,
     onPartDoubleClick,
     onPartHover,
     actuatedJointNames,
@@ -82,8 +81,9 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
     heatMaterial,
     motorTemperatures,
     hoveredPartName = null,
-    partsClickable = true,
+    partsDraggable = false,
     arm = null,
+    children,
 }) => {
     const boardColor = armColor(arm?.serial);
     const boardPort = copyablePort(arm);
@@ -200,7 +200,6 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
 
 
     const handleClick = (e: ThreeEvent<MouseEvent>) => {
-        // Ring drags end past the threshold; plain clicks on the ring pass through
         if (e.delta > CLICK_DRAG_THRESHOLD_PX) return;
         // Second click of a double-click: the dblclick handler owns it
         if (e.nativeEvent.detail > 1) return;
@@ -213,8 +212,6 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
             return;
         }
         setHoveredBoard(null);
-        const name = partNameOf(e.object);
-        if (name) onPartClick?.(name);
     };
 
     const handleDoubleClick = (e: ThreeEvent<MouseEvent>) => {
@@ -223,12 +220,13 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
         if (name) onPartDoubleClick?.(name);
     };
 
-    const { handlePointerMove, handlePointerOut, gizmoUnderPointer } = useRobotHover(gl.domElement, robot, partNameOf, onPartHover, partsClickable);
-    useHoverGlow(robot, hoveredPartName, partNameOf, focusColor, gizmoUnderPointer);
+    const { handlePointerMove, handlePointerOut } = useRobotHover(gl.domElement, robot, partNameOf, onPartHover, partsDraggable);
+    useHoverGlow(robot, hoveredPartName, partNameOf, focusColor);
     const groupRef = useRef<THREE.Group>(null);
     const [hoveredBoard, setHoveredBoard] = useState<THREE.Mesh | null>(null);
     const { state: copyState, copy } = useCopy();
     const handleMove = (e: ThreeEvent<PointerEvent>) => {
+        if (e.buttons) return;
         handlePointerMove(e);
         const first = e.intersections[0]?.object;
         const board = boardPort && isBoardMesh(robot, first) ? first : null;
@@ -244,18 +242,20 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
     // urdf-loader emits geometry in URDF/ROS Z-up space.
     // Rx(-π/2) converts to Three.js Y-up — matching robot_viewer's world rotation.
     return (
-        <group ref={groupRef} rotation={[-Math.PI / 2, 0, 0]}>
-            <primitive
-                object={robot}
-                onClick={handleClick}
-                onDoubleClick={handleDoubleClick}
-                onPointerMove={handleMove}
-                onPointerOut={handleOut}
-                onPointerMissed={() => setHoveredBoard(null)}
-            />
-            {hoveredBoard && boardPort && groupRef.current && (
-                <BoardPortTag board={hoveredBoard} space={groupRef.current} port={boardPort} copyState={copyState} onCopy={() => void copy(boardPort)} />
-            )}
+        <group
+            onClick={handleClick}
+            onDoubleClick={handleDoubleClick}
+            onPointerMove={handleMove}
+            onPointerOut={handleOut}
+            onPointerMissed={() => setHoveredBoard(null)}
+        >
+            <group ref={groupRef} rotation={[-Math.PI / 2, 0, 0]}>
+                <primitive object={robot} />
+                {hoveredBoard && boardPort && groupRef.current && (
+                    <BoardPortTag board={hoveredBoard} space={groupRef.current} port={boardPort} copyState={copyState} onCopy={() => void copy(boardPort)} />
+                )}
+            </group>
+            {children}
         </group>
     );
 };

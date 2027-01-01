@@ -172,7 +172,7 @@ test('the ghost follows the real robot and takes the target only on the targeted
     await scene.unmount();
 });
 
-test('the ghost is a see-through copy that cannot be clicked and leaves the robot untouched', async () => {
+test('the ghost is a see-through copy that leaves the robot untouched', async () => {
     const { robot, parts } = arm();
     const hook = await renderHook(({ color }) => useGhostRobot(robot, color), { color: '#f7f1e5' });
     const ghost = hook.result.current!;
@@ -185,9 +185,13 @@ test('the ghost is a see-through copy that cannot be clicked and leaves the robo
     assert.equal(new Set(materials).size, 3, 'each link fades on its own material');
     assert.ok(materials.every((m) => m.transparent && !m.depthWrite && m.color.getHexString() === 'f7f1e5'));
     assert.ok(meshes.every((m) => m.renderOrder === 10 && !m.castShadow));
-    const hits: THREE.Intersection[] = [];
-    meshes[0].raycast(new THREE.Raycaster(), hits);
-    assert.equal(hits.length, 0, 'clicks go through the ghost to the robot');
+    const hitsOn = (name: string) => {
+        ghost.updateMatrixWorld(true);
+        return new THREE.Raycaster(new THREE.Vector3(0, 0, 5), new THREE.Vector3(0, 0, -1)).intersectObject(visualOf(ghost, name)).length;
+    };
+    assert.ok(hitsOn('forearm') > 0, 'a ghost part on screen can be grabbed');
+    visualOf(ghost, 'forearm').visible = false;
+    assert.equal(hitsOn('forearm'), 0, 'the pointer goes through a hidden ghost part to the robot');
     assert.ok(!materials.includes(parts.base.mesh.material), 'the real robot keeps its own material');
 
     await hook.rerender({ color: '#00ff41' });

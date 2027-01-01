@@ -13,7 +13,6 @@ import { URDFJoint, URDFLink, URDFRobot } from 'urdf-loader/src/URDFClasses.js';
 import { createInvalidateSpy, scene } from './invalidateSpy.ts';
 import { JointEffortGauges } from '../src/Components/JointEffortGauges.tsx';
 import { RobotFKModel } from '../src/Components/RobotFKModel.tsx';
-import { JointRotationGizmo } from '../src/Components/JointRotationGizmo.tsx';
 import { CameraViewTween } from '../src/Components/CameraViewTween.tsx';
 import { effortHeat } from '../src/Utils/jointEffort.utils.ts';
 
@@ -89,20 +88,5 @@ test('the effort arrow keeps requesting frames while its load settles, then stop
     await view.advanceFrames(300, FRAME_S);
     assert.ok(Math.abs(sources[0].w - effortHeat(0.4)) < 0.02, 'the arrow reached the load');
     assert.equal(await framesRequested(view, spy, 30), 0, 'no frame is requested once the load is steady');
-    await view.unmount();
-});
-
-test('the joint ring keeps requesting frames while it fades in, then stops fully visible', async () => {
-    const { joint } = shoulder();
-    const { spy, probe } = createInvalidateSpy();
-    const colors = { accent: '#00ff00', active: '#ffffff', warning: '#ffaa00', text: '#ffffff', surface: '#111111', border: '#333333' };
-    const gizmo = React.createElement(JointRotationGizmo, { joint, isControlOn: true, controlsRef: { current: null }, colors });
-    const view = await renderScene(scene(probe, gizmo));
-    const ring = (view.scene.children[0].children[0].instance as THREE.Mesh).material as THREE.Material;
-    assert.ok(await framesRequested(view, spy, 2) > 0, 'frames are requested during the fade');
-    assert.ok(ring.opacity < 0.55, 'the ring is only partly visible');
-    await view.advanceFrames(20, FRAME_S);
-    assert.ok(Math.abs(ring.opacity - 0.55) < 1e-6, 'the ring ends fully visible');
-    assert.equal(await framesRequested(view, spy, 30), 0, 'no frame is requested after the fade');
     await view.unmount();
 });

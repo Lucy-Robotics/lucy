@@ -41,11 +41,11 @@ function jointWithChild(childOffset: THREE.Vector3 | null): { joint: URDFJoint; 
 }
 
 {
-    const { jointRingRadius, jointZeroBasis, placeAtJoint } = await import('../src/Utils/jointFrame.utils.ts');
+    const { jointGaugeRadius, jointZeroBasis, placeAtJoint } = await import('../src/Utils/jointFrame.utils.ts');
 
     const { joint } = jointWithChild(new THREE.Vector3(0.5, 0, 0));
-    assert.ok(Math.abs(jointRingRadius(joint) - 0.4 * 0.42) < 1e-6, 'the ring scales with the child link size');
-    assert.equal(jointRingRadius(jointWithChild(null).joint), 0.11, 'a joint without a child link gets the smallest ring');
+    assert.ok(Math.abs(jointGaugeRadius(joint) - 0.4 * 0.168) < 1e-6, 'the gauge scales with the child link size');
+    assert.equal(jointGaugeRadius(jointWithChild(null).joint), 0.044, 'a joint without a child link gets the smallest gauge');
 
     assert.ok(joint.setJointValue(Math.PI / 2), 'the test joint turns');
     joint.updateMatrixWorld(true);

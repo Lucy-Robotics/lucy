@@ -114,19 +114,19 @@ const meshCount = (root: THREE.Object3D) => {
         const partNameOf = robotPartNames(robot);
         const onPartHover = (name: string | null) => hovers.push(name);
         const hover = await renderHook(
-            ({ clickable }: { clickable: boolean }) => useRobotHover(canvas, robot, partNameOf, onPartHover, clickable),
-            { clickable: true },
+            ({ draggable }: { draggable: boolean }) => useRobotHover(canvas, robot, partNameOf, onPartHover, draggable),
+            { draggable: true },
         );
         const moveOver = (intersections: { object: THREE.Object3D }[]) =>
             act(async () => hover.result.current.handlePointerMove({ intersections } as never));
 
         await moveOver([{ object: upperArmMesh }]);
         assert.deepEqual(hovers, ['upper_arm'], 'hovering a part reports it');
-        assert.equal(canvas.style.cursor, 'pointer', 'a clickable part shows the click cursor');
+        assert.equal(canvas.style.cursor, 'grab', 'a part that can be dragged shows the grab cursor');
 
-        await hover.rerender({ clickable: false });
+        await hover.rerender({ draggable: false });
         await moveOver([{ object: upperArmMesh }]);
-        assert.equal(canvas.style.cursor, 'auto', 'parts are not clickable without control');
+        assert.equal(canvas.style.cursor, 'auto', 'parts cannot be dragged without control');
 
         await act(async () => { canvas.dispatchEvent(new window.Event('pointerdown')); });
         assert.equal(hovers.at(-1), null, 'dragging clears the hover');
@@ -136,14 +136,8 @@ const meshCount = (root: THREE.Object3D) => {
         await moveOver([{ object: upperArmMesh }]);
         assert.equal(hovers.at(-1), 'upper_arm', 'hover comes back after the drag');
 
-        const gizmo = new THREE.Mesh();
-        gizmo.userData.isGizmoHit = true;
-        await moveOver([{ object: gizmo }, { object: upperArmMesh }]);
-        assert.equal(hover.result.current.gizmoUnderPointer, true, 'a gizmo in front of the part is noticed');
-
         await act(async () => { window.dispatchEvent(new window.Event('blur')); });
         assert.equal(hovers.at(-1), null, 'leaving the window clears the hover');
-        assert.equal(hover.result.current.gizmoUnderPointer, false, 'leaving the window forgets the gizmo');
 
         await moveOver([{ object: upperArmMesh }]);
         Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
