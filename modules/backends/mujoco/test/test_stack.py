@@ -138,7 +138,7 @@ def test_the_jaw_of_so_arm101_lifts_its_cube_turns_it_and_drops_it(write_urdf):
         return (cube.xpos - gripper.xpos) @ gripper.xmat.reshape(3, 3)
 
     move(Rotation=90, Wrist_Pitch=70, Jaw=60)
-    move(Pitch=28)
+    move(Pitch=22)
     assert abs(simulation.servo_loads(group)[jaw]) < 0.1
     move(Jaw=0)
     move(Pitch=0)
