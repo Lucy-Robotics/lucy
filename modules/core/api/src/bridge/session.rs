@@ -185,8 +185,9 @@ impl Session {
                 args,
                 feedback,
             } => {
+                let holds_control = self.holds_control();
                 self.calls
-                    .send_goal(id, action, action_type, args, feedback)
+                    .send_goal(id, action, action_type, args, feedback, holds_control)
                     .await;
                 Ok(())
             }

@@ -24,6 +24,7 @@
       "api": {
         "action": [
           {
+            "control": false,
             "name": "/configure_pipeline",
             "type": "lucy_msgs/action/ConfigurePipeline"
           }
