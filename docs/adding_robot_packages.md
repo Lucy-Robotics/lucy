@@ -39,7 +39,7 @@ Recommended: `gazebo/` (to run in Gazebo), `joint_preview.launch.py`, `rviz.laun
 
 `control`, `rviz`, `rviz_standalone` and `joint_preview` each call the function of the same name in `lucy_control_supervisor.robot_launch` (`modules/core/supervisor`). Copy them from `so_arm101_urdf`.
 
-Nothing generated is committed. At launch, Lucy seeds `~/.local/share/lucy/robots/<package>/hardware/active.yaml` from `robot_definition.yaml` (calibration then writes the limits there) and generates the ros2_control xacro, `controllers.yaml` and the Gazebo files into `~/.cache/lucy/robots/<package>/generated/`.
+Nothing generated is committed. At launch, Lucy seeds `~/.local/share/lucy/robots/<package>/hardware/active.yaml` from `robot_definition.yaml` (calibration then writes the limits there) and generates the ros2_control xacro and `controllers.yaml` into `~/.cache/lucy/robots/<package>/generated/`. The Gazebo backend writes its own files into `~/.cache/lucy/robots/<package>/gazebo/`.
 
 ## 2. Layout
 

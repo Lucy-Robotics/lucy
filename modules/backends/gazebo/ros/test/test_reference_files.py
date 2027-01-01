@@ -6,6 +6,7 @@ from pathlib import Path
 
 from lucy_config_generator.testing.reference_files import check_reference
 from lucy_config_generator.testing.reference_files import run_folder_summary
+from lucy_config_generator.testing.user_folders import folder_tokens
 from lucy_gazebo import stack
 from lucy_gazebo.robot import RobotNotSimulated
 import pytest
@@ -30,12 +31,7 @@ def test_generated_files_match_the_reference(robot_root, tmp_path):
         assert not any(tmp_path.iterdir())
         summary = f"refused: {error}\n"
     else:
-        tokens = {
-            run_dir: "<run>",
-            tmp_path / "cache": "<cache>",
-            tmp_path / "data": "<data>",
-            REPOSITORY: "<repo>",
-        }
+        tokens = folder_tokens(tmp_path, run_dir, REPOSITORY)
         summary = run_folder_summary(run_dir, tokens)
     check_reference(summary, REFERENCES / f"{robot_root.name}.gazebo.txt")
 

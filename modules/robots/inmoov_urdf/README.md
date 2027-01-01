@@ -37,8 +37,8 @@ inmoov_urdf/
 
 **Per-robot state** lives outside the package: the active preset (single source of truth, limits
 entered in the control panel) in `~/.local/share/lucy/robots/inmoov_urdf/hardware/active.yaml`, and the
-generated ros2_control xacro, controllers, Gazebo plugin and bridge map in
-`~/.cache/lucy/robots/inmoov_urdf/generated/`. Launches regenerate the cache when `active.yaml` changes.
+generated ros2_control xacro and controllers in `~/.cache/lucy/robots/inmoov_urdf/generated/`
+(Gazebo plugin and bridge map in `~/.cache/lucy/robots/inmoov_urdf/gazebo/`). Launches regenerate the cache when `active.yaml` changes.
 
 **Install**: `launch/`, `config/`, `description/`, `docs/`, `gazebo/` install to `share/inmoov_urdf/`. The combo launches resolve defaults from `get_package_share_directory("inmoov_urdf")`; override only for custom trees.
 

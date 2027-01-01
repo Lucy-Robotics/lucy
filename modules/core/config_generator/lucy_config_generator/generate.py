@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 import importlib.util
 from pathlib import Path
 import shutil
@@ -25,7 +26,9 @@ from lucy_config_generator.schema import BOARD_CLASS_INTERNAL_I2C_PWM
 from lucy_config_generator.schema import BOARD_CLASS_INTERNAL_ONLY
 from lucy_config_generator.schema import resolve_generated_files
 from lucy_config_generator.schema import validate_hardware_yaml
+from lucy_config_generator.uncalibrated import fill_uncalibrated
 from lucy_config_generator.uncalibrated import renderable
+from lucy_config_generator.uncalibrated import require_firmware_limits
 from lucy_config_generator.v1_hardware import actuators_for_board
 from lucy_config_generator.v1_hardware import board_controllers
 from lucy_config_generator.v1_hardware import board_ids_in_yaml_order
@@ -53,21 +56,6 @@ _LUCY_JOINTS = JointLayout(
     command_interfaces=("torque_enable", "position"),
     state_interfaces=("position", "temperature", "effort", "current", "load"),
     position_limits=True,
-)
-_GAZEBO_JOINTS = JointLayout(
-    params=(
-        "virtual_pin",
-        "servo_type",
-        "offset",
-        "direction",
-        "scale",
-        "limit_min",
-        "limit_max",
-        "default",
-    ),
-    command_interfaces=("position",),
-    state_interfaces=("position",),
-    position_limits=False,
 )
 
 
@@ -193,83 +181,6 @@ def _sensors_for_board_firmware(
     return out
 
 
-def _gazebo_camera_entry(camera: dict[str, Any]) -> dict[str, Any] | None:
-    """One Gazebo-sim camera for bridge/republish, or None when not simulated."""
-    if not isinstance(camera, dict):
-        return None
-
-    topic = camera.get("topic")
-    if not isinstance(topic, str) or not topic.strip():
-        return None
-    topic = topic.strip()
-
-    compressed_topic = camera.get("compressed_topic")
-    if not isinstance(compressed_topic, str) or not compressed_topic.strip():
-        return None
-    compressed_topic = compressed_topic.strip()
-
-    external = bool(camera.get("external"))
-    if external:
-        gz_topic = camera.get("sim_gz_topic")
-        if not isinstance(gz_topic, str) or not gz_topic.strip():
-            return None
-        gz_topic = gz_topic.strip()
-        link = None
-    else:
-        link = camera.get("link")
-        if not isinstance(link, str) or not link.strip():
-            return None
-        gz_topic = topic
-        link = link.strip()
-    return {
-        "name": camera["name"],
-        "topic": topic,
-        "compressed_topic": compressed_topic,
-        "gz_topic": gz_topic,
-        "message_type": camera["message_type"],
-        "external": external,
-        "link": link,
-    }
-
-
-def _gazebo_bridge_cameras(data: dict[str, Any]) -> list[dict[str, Any]]:
-    """Cameras bridged in sim (robot-mounted + external world cameras)."""
-    cameras: list[dict[str, Any]] = []
-    if "cameras" not in data:
-        return cameras
-    for camera in data["cameras"]:
-        entry = _gazebo_camera_entry(camera)
-        if entry is not None:
-            cameras.append(entry)
-    return cameras
-
-
-def _gazebo_xacro_cameras(data: dict[str, Any]) -> list[dict[str, Any]]:
-    """Robot-mounted gz camera sensors only (excludes external/world cameras)."""
-    return [c for c in _gazebo_bridge_cameras(data) if not c["external"]]
-
-
-def _gazebo_sensors(data: dict[str, Any]) -> list[dict[str, Any]]:
-    sensors: list[dict[str, Any]] = []
-    if "sensors" not in data:
-        return sensors
-
-    tmp_dict: dict[str, list[dict[str, Any]]] = {}
-    for sensor in data["sensors"]:
-        if not sensor.get("enabled", True):
-            continue
-        board_name = sensor["board"]
-        tmp_dict.setdefault(board_name, []).append({})
-
-    for board_name, board_data in data["boards"].items():
-        if board_name not in tmp_dict:
-            continue
-        sensors.append(
-            {"topic": board_data["topic_sensors"], "sensors": tmp_dict[board_name]}
-        )
-    return sensors
-
-
 def _mimic_joint_names(urdf_xml: str) -> set[str]:
     """Names of joints carrying a ``<mimic>`` tag (position slaved to another joint)."""
     root = ET.fromstring(urdf_xml)
@@ -383,36 +294,6 @@ def render_ros2_control_xacro(
     )
 
 
-def render_gazebo_xacro(
-    data: dict[str, Any],
-    board_ids: list[str],
-    urdf_limits: dict[str, tuple[float, float]],
-    env: jinja2.Environment | None = None,
-) -> str:
-    env = env or jinja_env()
-    tpl = env.get_template("gazebo.xacro.j2")
-    return tpl.render(
-        robot_name=data.get("robot_name") or "robot",
-        systems=[
-            control_system(data, bid, urdf_limits, _GAZEBO_JOINTS) for bid in board_ids
-        ],
-        cameras=_gazebo_xacro_cameras(data),
-        sensors=_gazebo_sensors(data),
-    )
-
-
-def render_gazebo_bridge(
-    data: dict[str, Any],
-    env: jinja2.Environment | None = None,
-) -> str:
-    env = env or jinja_env()
-    tpl = env.get_template("gazebo_bridge.yaml.j2")
-    return tpl.render(
-        cameras=_gazebo_bridge_cameras(data),
-        sensors=_gazebo_sensors(data),
-    )
-
-
 def render_controllers_yaml(
     data: dict[str, Any],
     board_ids: list[str],
@@ -436,6 +317,36 @@ def _resolve_board_ids(
         if not board_ids:
             raise ValueError("no boards left after --boards filter")
     return board_ids
+
+
+@dataclass(frozen=True)
+class ControlInputs:
+    data: dict[str, Any]
+    board_ids: list[str]
+    urdf_limits: dict[str, tuple[float, float]]
+    extra_joints: list[str]
+
+
+def load_control_inputs(
+    input_yaml: Path,
+    urdf_xacro: Path,
+    base_path: Path,
+    xacro_args: Sequence[str] = (),
+) -> ControlInputs:
+    data = load_hardware_yaml(input_yaml)
+    validate_hardware_yaml(data)
+    urdf_xml = _expand_urdf_xacro(urdf_xacro, base_path, xacro_args=xacro_args)
+    return _control_inputs(data, urdf_xml)
+
+
+def _control_inputs(data: dict[str, Any], urdf_xml: str) -> ControlInputs:
+    urdf_names, urdf_limits = _parse_urdf_joints_xml(urdf_xml)
+    return ControlInputs(
+        data=fill_uncalibrated(data, urdf_limits),
+        board_ids=board_ids_in_yaml_order(data),
+        urdf_limits=urdf_limits,
+        extra_joints=unactuated_joints(data, urdf_names, _mimic_joint_names(urdf_xml)),
+    )
 
 
 def generate(
@@ -463,23 +374,15 @@ def generate(
     names = resolve_generated_files(data)
 
     urdf_xml = _expand_urdf_xacro(urdf_xacro, base_path, controller_config, xacro_args)
-    urdf_names, urdf_limits = _parse_urdf_joints_xml(urdf_xml)
-    data = renderable(
-        data,
-        urdf_limits,
-        targets,
-        simulation_only,
-        _resolve_board_ids(data, boards_filter),
-    )
-
-    extra: list[str] = []
-    if targets & {"controllers", "all"}:
-        extra = unactuated_joints(data, urdf_names, _mimic_joint_names(urdf_xml))
+    fw_boards = _resolve_board_ids(data, boards_filter)
+    if targets & {"firmware", "all"} and not simulation_only:
+        require_firmware_limits(data, fw_boards)
+    inputs = _control_inputs(data, urdf_xml)
+    data, urdf_limits = inputs.data, inputs.urdf_limits
 
     env = jinja_env()
 
     if targets & {"firmware", "all"} and not simulation_only:
-        fw_boards = _resolve_board_ids(data, boards_filter)
         for bid in fw_boards:
             if data["boards"][bid]["board_class"] == BOARD_CLASS_I2C_PWM_ONLY:
                 out = output_dir / f"config_{bid}.rs"
@@ -503,19 +406,9 @@ def generate(
     if targets & {"controllers", "all"}:
         yaml_out = output_dir / names["controllers_yaml"]
         yaml_out.write_text(
-            render_controllers_yaml(data, ros2_control_boards, extra, env),
-            encoding="utf-8",
-        )
-
-    if targets & {"gazebo", "all"}:
-        xacro_out = output_dir / "gazebo.xacro"
-        bridge_out = output_dir / "gazebo_bridge.yaml"
-        xacro_out.write_text(
-            render_gazebo_xacro(data, ros2_control_boards, urdf_limits, env),
-            encoding="utf-8",
-        )
-        bridge_out.write_text(
-            render_gazebo_bridge(data, env),
+            render_controllers_yaml(
+                data, ros2_control_boards, inputs.extra_joints, env
+            ),
             encoding="utf-8",
         )
 

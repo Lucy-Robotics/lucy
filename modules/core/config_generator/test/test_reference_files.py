@@ -4,11 +4,12 @@
 
 from pathlib import Path
 
-from lucy_config_generator import actuators
 from lucy_config_generator import backend_stack
 from lucy_config_generator.testing.reference_files import check_reference
 from lucy_config_generator.testing.reference_files import run_folder_summary
 from lucy_config_generator.testing.reference_files import UPDATE_ENV
+from lucy_config_generator.testing.user_folders import folder_tokens
+from lucy_config_generator.testing.user_folders import isolated_user_folders
 import pytest
 
 REPOSITORY = Path(__file__).resolve().parents[4]
@@ -30,22 +31,8 @@ URDF = """<robot name="arm">
 
 @pytest.fixture(autouse=True)
 def user_folders(tmp_path, monkeypatch):
-    monkeypatch.delenv("LUCY_CONFIG_DIR", raising=False)
-    monkeypatch.setenv("LUCY_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("LUCY_CACHE_DIR", str(tmp_path / "cache"))
-    monkeypatch.setenv("AMENT_PREFIX_PATH", str(tmp_path / "no_overlay"))
-    actuators.catalogue.cache_clear()
-    yield
-    actuators.catalogue.cache_clear()
-
-
-def tokens(tmp_path, run_dir):
-    return {
-        run_dir: "<run>",
-        tmp_path / "cache": "<cache>",
-        tmp_path / "data": "<data>",
-        REPOSITORY: "<repo>",
-    }
+    with isolated_user_folders(tmp_path, monkeypatch):
+        yield
 
 
 def test_robots_of_the_repo_are_found():
@@ -58,7 +45,7 @@ def test_generated_files_match_the_reference(robot_root, backend, tmp_path):
     run_dir = tmp_path / "run"
     backend_stack.write_backend_stack(robot_root, backend, run_dir)
     check_reference(
-        run_folder_summary(run_dir, tokens(tmp_path, run_dir)),
+        run_folder_summary(run_dir, folder_tokens(tmp_path, run_dir, REPOSITORY)),
         REFERENCES / f"{robot_root.name}.{backend}.txt",
     )
 

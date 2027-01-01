@@ -146,7 +146,7 @@ The pipeline never writes to the robot package. Three places, three roles:
 |------|-------|---------|
 | **Definition** (read-only, versioned) | robot package `config/robot_definition.yaml` | boards, actuators, pins, servo types, actuator models, cameras, firmware, `generated_files`. **No** physical limits (`offset`, `limit_min`, `limit_max`, `default`) |
 | **Source of truth** (user data, back it up) | `<data>/robots/<robot_package>/hardware/` | `active.yaml` (definition + calibration + `definition:` and `meta:` blocks), `configs/`, `backups/`, `adapter_bindings.yaml`, `.calibration_session.yaml` |
-| **Derived** (safe to delete) | `<cache>/robots/<robot_package>/` | `generated/`: `<robot>_ros2_control.xacro`, `controllers.yaml`, `joint_limits.yaml`, `gazebo.xacro`, `gazebo_bridge.yaml`, `.stamp`; `firmware/`: per-board config |
+| **Derived** (safe to delete) | `<cache>/robots/<robot_package>/` | `generated/`: `<robot>_ros2_control.xacro`, `controllers.yaml`, `joint_limits.yaml`, `.stamp`; `gazebo/`: what the Gazebo backend generates for itself; `firmware/`: per-board config |
 
 `<data>` is `$LUCY_DATA_DIR`, else `$XDG_DATA_HOME/lucy`, else `~/.local/share/lucy`.
 `<cache>` is `$LUCY_CACHE_DIR`, else `$XDG_CACHE_HOME/lucy`, else `~/.cache/lucy`.
@@ -159,11 +159,11 @@ for every node it starts. The resolution lives in `lucy_config_generator.data_di
   definition changes (its hash no longer matches), `active.yaml` is backed up to `backups/` and
   reseeded, without merging: recalibrate. The actuator models (`model:`) are the exception: they are always
   read from the definition, so declaring another one keeps the calibration.
-- **Every launch** (`lucy.launch.py`, the robots' `control` launch, the `<backend>.urdf@` units) calls
-  `ensure_generated()`: it regenerates `<cache>/.../generated/` only when `active.yaml` (minus
+- **Every launch** (`lucy.launch.py`, the robots' `control` launch, the `emulator.urdf@` and `hardware.urdf@`
+  units) calls `ensure_generated()`: it regenerates `<cache>/.../generated/` only when `active.yaml` (minus
   `meta:`), the package or the generator changed, then passes `ros2_control_dir:=` and
   `joint_limits_file:=` to the robot's xacro. Without `ros2_control_dir` the xacro is the bare
-  description (joint preview, tests).
+  description (joint preview, tests). `gazebo.urdf@` does the same for `<cache>/.../gazebo/`.
 - **Uncalibrated real robot**: until every enabled actuator has its four physical limits, the
   control supervisor starts `robot_state_publisher` only, plus the firmware bridge (torque off)
   for robots whose `control.launch.py` sets `bridge_when_uncalibrated:=true` (SO-ARM101, for the
