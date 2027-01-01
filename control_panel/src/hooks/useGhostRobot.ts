@@ -9,10 +9,9 @@ import type { URDFRobot } from 'urdf-loader';
 import { isURDFJoint, isURDFLink, isURDFVisual } from '../Utils/robotModel.utils';
 
 function raycastWhenShown(this: THREE.Mesh, raycaster: THREE.Raycaster, hits: THREE.Intersection[]): void {
-    for (let node: THREE.Object3D | null = this; node; node = node.parent) {
-        if (!node.visible) return;
-    }
-    THREE.Mesh.prototype.raycast.call(this, raycaster, hits);
+    let isShown = this.visible;
+    this.traverseAncestors(ancestor => { isShown &&= ancestor.visible; });
+    if (isShown) THREE.Mesh.prototype.raycast.call(this, raycaster, hits);
 }
 
 function isOverlay(obj: THREE.Object3D): boolean {

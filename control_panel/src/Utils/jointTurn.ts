@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import type { URDFJoint } from 'urdf-loader';
 
 const SIDE_VIEW_COS = 0.3;
-const MIN_LEVER_M = 0.01;
+const MIN_LEVER_M = 0.02;
 
 export interface JointTurn {
     plane: THREE.Plane;
