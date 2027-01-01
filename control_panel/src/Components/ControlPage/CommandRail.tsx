@@ -26,8 +26,9 @@ export interface RailItem {
     disabledReason?: string;
     danger?: boolean;
     menu?: MenuProps;
-    /** Just installed, and not used yet. */
+    /** Just installed, and not looked at yet. */
     isNew?: boolean;
+    onSeen?: () => void;
 }
 
 const itemName = ({ label, isNew }: RailItem) => (isNew ? `${label}, new` : label);
@@ -97,6 +98,7 @@ export const CommandRail = React.forwardRef<HTMLDivElement, CommandRailProps>(
                     key={item.key}
                     placement={placement}
                     title={item.disabled ? (item.disabledReason ?? item.label) : (canHover ? itemName(item) : undefined)}
+                    onOpenChange={(isOpen) => { if (isOpen) item.onSeen?.(); }}
                 >
                     <span className="rail-slot">
                         {item.menu && !item.disabled ? (

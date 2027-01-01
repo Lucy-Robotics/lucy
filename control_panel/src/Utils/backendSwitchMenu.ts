@@ -24,7 +24,7 @@ export interface RefusedBackends {
     backends: string[];
 }
 
-export function backendSwitchMenu(active: string, backends: string[], onSelect: (backend: string) => void, onManage?: () => void, refused?: RefusedBackends, newBackends: string[] = []): MenuProps {
+export function backendSwitchMenu(active: string, backends: string[], onSelect: (backend: string) => void, onManage?: () => void, refused?: RefusedBackends, newBackends: string[] = [], onSeen?: (backend: string) => void): MenuProps {
     return {
         selectable: true,
         selectedKeys: [active],
@@ -35,7 +35,7 @@ export function backendSwitchMenu(active: string, backends: string[], onSelect: 
         items: [
             ...backends.map((backend) => ({
                 key: backend,
-                label: newBackends.includes(backend) ? createElement(NewLabel, null, backendLabel(backend)) : backendLabel(backend),
+                label: newBackends.includes(backend) ? createElement(NewLabel, { onSeen: () => onSeen?.(backend) }, backendLabel(backend)) : backendLabel(backend),
                 ...(refused?.backends.includes(backend) ? { disabled: true, title: notRunningOn(refused.robotName, backend) } : {}),
             })),
             ...(onManage ? [

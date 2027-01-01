@@ -137,6 +137,21 @@ test('a robot and a backend installed since the last visit carry a dot until the
     localStorage.removeItem('lucy_seen_modules');
 });
 
+test('a robot and a backend started outside lucyd lose their dot too', async () => {
+    localStorage.setItem('lucy_seen_modules', JSON.stringify(['lucy', 'control_panel', 'marty_urdf', 'simulation']));
+    const { ros, button, close } = await renderPage(['emulator', 'simulation']);
+    const dotted = () => [button('Robot')!, button('Backend')!].map((element) => element.parentElement!.querySelector('.new-dot') !== null);
+    const wereNew = await waitFor(() => !!button('Robot') && dotted().every(Boolean));
+    await ros.setConnection('connected');
+    await ros.receive('/lucy/robots', { active: 'inmoov_urdf', available: ['inmoov_urdf', 'marty_urdf'], names: { inmoov_urdf: 'InMoov', marty_urdf: 'Marty' } });
+    await ros.receive('/lucy/stack_status', { robot: 'inmoov_urdf', status: 'running', ready: true, index: 8, total: 8, label: 'Running', backend: 'emulator', backends: ['emulator'] });
+    const isRunning = await waitFor(() => button('Robot')?.textContent === 'InMoov' && button('Backend')?.textContent === 'Emulator');
+    const areUsed = await waitFor(() => !dotted().some(Boolean));
+    await close();
+    localStorage.removeItem('lucy_seen_modules');
+    assert.deepEqual([wereNew, isRunning, areUsed], [true, true, true]);
+});
+
 async function renderRunningInMoov(services?: Record<string, unknown>) {
     const rig = await renderPage(undefined, ['lucy.emulator@inmoov_urdf', 'active'], services);
     await rig.ros.setConnection('connected');

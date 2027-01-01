@@ -12,7 +12,7 @@ import { NewLabel } from '../Components/NewDot.tsx';
 
 const MANAGE_ROBOTS_KEY = 'manage-robots';
 
-export function robotSwitchMenu(robots: RobotList, onSelect: (robotPackage: string) => void, onManage: () => void, newModules: string[] = []): MenuProps {
+export function robotSwitchMenu(robots: RobotList, onSelect: (robotPackage: string) => void, onManage: () => void, newModules: string[] = [], onSeen?: (robotPackage: string) => void): MenuProps {
     const label = (robotPackage: string) => robotLabel(robotPackage, robots.names);
     return {
         selectable: true,
@@ -22,7 +22,7 @@ export function robotSwitchMenu(robots: RobotList, onSelect: (robotPackage: stri
             else if (key !== robots.active) onSelect(key);
         },
         items: [
-            ...robots.available.map((robotPackage) => ({ key: robotPackage, label: newModules.includes(robotPackage) ? createElement(NewLabel, null, label(robotPackage)) : label(robotPackage) })),
+            ...robots.available.map((robotPackage) => ({ key: robotPackage, label: newModules.includes(robotPackage) ? createElement(NewLabel, { onSeen: () => onSeen?.(robotPackage) }, label(robotPackage)) : label(robotPackage) })),
             ...(robots.supported.length > 0 ? [
                 { key: 'robot-divider', type: 'divider' as const },
                 { key: MANAGE_ROBOTS_KEY, label: 'Manage robots…', icon: createElement(AppstoreAddOutlined) },

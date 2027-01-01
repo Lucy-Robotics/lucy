@@ -20,7 +20,7 @@ function readSeen(): string[] | null {
 const stillSeen = (seen: string[] | null, installed: string[], used: string[]): string[] =>
     installed.filter((id) => !seen || seen.includes(id) || used.includes(id));
 
-/** The modules installed since this browser last saw the list, until they are used. */
+/** The modules installed since this browser last saw the list, until they are looked at or used. */
 export function useNewModules(installed: string[], used: string[]) {
     const [seen, setSeen] = useState(readSeen);
     // Empty until lucyd answers.

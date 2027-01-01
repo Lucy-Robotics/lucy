@@ -70,6 +70,7 @@ export function fakeLucyd(backends: string[]) {
             .map((request) => `${request.cmd} ${startedUnit(request as { unit: string; args?: string[] })}`),
         isAskedToShutDown: () => sent.some(({ cmd }) => cmd === 'shutdown'),
         printed: (unit: string, logs: string[], reason?: string) => { details[unit] = { logs, reason }; },
+        install: (addon: string) => { modules.push({ id: addon, module_type: 'addon', path: `modules/addons/${addon}`, units: [] }); },
         refuse: (cmd: ClientRequest['cmd'], reason: string) => { refusals[cmd] = reason; },
         refuseRobot: (template: string, robot: string) => {
             lucy.units.find(({ name }) => name === template)!.args![0].refused = [robot];

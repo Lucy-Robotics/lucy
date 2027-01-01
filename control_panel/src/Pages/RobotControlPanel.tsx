@@ -187,10 +187,6 @@ export const RobotControlPanel: React.FC = () => {
     const { robots, switchingTo, switchingBackend, switchTimedOut, selectRobot, selectBackend, dismissSwitch } = lucyd ?? launcher;
     const launcherModules = useLucyModules(isConnected);
     const [managing, setManaging] = useState<'robot' | 'addon' | 'backend' | null>(null);
-    const { newModules, markSeen } = useNewModules(
-        modules.map(({ id }) => id),
-        [lucyd?.robotPackage, lucyd?.backendChange?.robot, backendModule(lucyd?.stackStatus.backend ?? '')].filter((id) => !!id) as string[],
-    );
     const isPageOutdated = useIsPageOutdated();
     useEffect(() => {
         if (moduleUpdate.isDone && isPageOutdated) window.location.reload();
@@ -248,12 +244,13 @@ export const RobotControlPanel: React.FC = () => {
     useShareSwitchHold(isHeld);
     const isWaiting = !isHeld && wait.reason !== '';
     const lucyModules = useHeld(lucyd ? lucyd.lucyModules : launcherModules, isHeld);
-    const menus = useHeld({
+    const liveMenus = {
         robotPackage: lucyd ? lucyd.robotPackage : serverRobotPackage || null,
         robots,
         backend: lucyd ? lucyd.stackStatus.backend : stackStatus?.backend || undefined,
         backends: stackStatus?.backends,
-    }, isHeld);
+    };
+    const menus = useHeld(liveMenus, isHeld);
     // The switch ends before the page can draw the new robot: the button clicked keeps its name until then.
     const pickedRobot = useHeld(switchingTo, isHeld && !isSwitching);
     const pickedBackend = useHeld(switchingBackend, isHeld && !isSwitching);
@@ -640,6 +637,11 @@ export const RobotControlPanel: React.FC = () => {
         const { onClick } = live.railItem;
         return { ...live, railItem: { ...live.railItem, disabled, disabledReason, onClick: live.railItem.disabled ? undefined : onClick } };
     });
+    const openWindows = liveWindows.filter(({ railItem }) => railItem.active).map(({ id }) => id);
+    const { newModules, markSeen } = useNewModules(
+        modules.map(({ id }) => id),
+        [liveMenus.robotPackage, lucyd?.backendChange?.robot, backendModule(liveMenus.backend ?? ''), ...openWindows].filter((id) => !!id) as string[],
+    );
     const windows = moduleWindows.filter(({ group }) => group !== 'pose');
     const drivingReason = moduleWindows.find((m) => m.drivingReason)?.drivingReason;
     const lockedReason = wait.reason || drivingReason;
@@ -743,7 +745,7 @@ export const RobotControlPanel: React.FC = () => {
             isCentered={noRobot}
             robotSwitchBlocked={robotSwitchBlocked}
             legacy={menus.robotPackage !== null
-                ? { robotPackage: menus.robotPackage, robots: menus.robots, switchingTo: wait.problem ? null : pickedRobot, select: (robotPackage) => { if (!robotSwitchBlocked) selectRobot(robotPackage); }, manage: () => setManaging('robot'), newModules }
+                ? { robotPackage: menus.robotPackage, robots: menus.robots, switchingTo: wait.problem ? null : pickedRobot, select: (robotPackage) => { if (!robotSwitchBlocked) selectRobot(robotPackage); }, manage: () => setManaging('robot'), newModules, onSeen: markSeen }
                 : null}
             backend={menus.backend !== undefined && menus.backends
                 ? {
@@ -754,6 +756,7 @@ export const RobotControlPanel: React.FC = () => {
                     manage: lucyModules ? () => setManaging('backend') : undefined,
                     refused: lucyd ? { robotName: robotLabel(lucyd.robotPackage, robots?.names), backends: lucyd.refusedBackends } : undefined,
                     newModules: menus.backends.filter((id) => newModules.includes(backendModule(id))),
+                    onSeen: (id) => markSeen(backendModule(id)),
                 }
                 : null}
         >
@@ -785,7 +788,7 @@ export const RobotControlPanel: React.FC = () => {
     const cannotDrive = !noRobot && (isControlUnavailable || controlProblem !== '' || !!drivingReason);
 
     const railItemOf = ({ id, railItem }: (typeof moduleWindows)[number]) => (newModules.includes(id)
-        ? { ...railItem, isNew: true, onClick: () => { markSeen(id); railItem.onClick?.(); } }
+        ? { ...railItem, isNew: true, onSeen: () => markSeen(id), onClick: () => { markSeen(id); railItem.onClick?.(); } }
         : railItem);
     const windowsLabel = windows.map(({ railItem }) => (railItem.caption ?? railItem.label).toLowerCase()).join(' & ');
     const railGroups: RailGroup[] = [

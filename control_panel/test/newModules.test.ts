@@ -70,6 +70,20 @@ test('the robot button and the entry of the new robot say that it is new', async
     await view.unmount();
 });
 
+const pointAt = (element: Element) => act(async () => {
+    element.dispatchEvent(new window.MouseEvent('mouseover', { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 150));
+});
+
+test('a new addon that cannot be used now is seen once pointed at', async () => {
+    const seen: string[] = [];
+    const items = [{ key: 'stream', icon: null, label: 'Stream', disabled: true, isNew: true, onSeen: () => seen.push('stream') }];
+    const view = await render(React.createElement(CommandRail, { orientation: 'vertical', groups: [{ key: 'g', label: 'G', items }] }));
+    await pointAt(view.container.querySelector('.rail-slot')!);
+    await view.unmount();
+    assert.deepEqual(seen, ['stream']);
+});
+
 test('a new addon hidden behind MORE puts the dot on MORE', async () => {
     const width = window.innerWidth;
     window.innerWidth = 200;
