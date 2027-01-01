@@ -347,3 +347,28 @@ test('the trigger moves nothing without the deadman, and a release keeps the gri
     assert.deepEqual(robot.sent(), [0, 0]);
     await robot.done();
 });
+
+test('the gamepad vibrates on an object, harder with the trigger, and only with the deadman held', async (t) => {
+    const robot = await jawed(t);
+    const played: number[] = [];
+    const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
+    const vibrationActuator = { playEffect: async (_: string, { strongMagnitude }: { strongMagnitude: number }) => { played.push(strongMagnitude); } };
+    const pad = { id: 'pad', mapping: 'standard', connected: true, axes: [0, 0, 0, 0], buttons, vibrationActuator };
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] });
+    t.after(() => Reflect.deleteProperty(navigator, 'getGamepads'));
+    robot.jaw.actualValue = 1;
+    buttons[7].value = 0.7;
+    await robot.ticks(8);
+    assert.deepEqual(played, []);
+    buttons[4].pressed = true;
+    await robot.ticks(8);
+    const soft = played.at(-1)!;
+    buttons[7].value = 1;
+    await robot.ticks(8);
+    assert.ok(soft > 0 && played.at(-1)! > soft, `${soft} ${played.at(-1)}`);
+    const count = played.length;
+    buttons[4].pressed = false;
+    await robot.ticks(8);
+    assert.equal(played.length, count);
+    await robot.done();
+});
