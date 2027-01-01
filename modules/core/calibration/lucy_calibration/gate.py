@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 
 from lucy_config_store.store import ConfigStore
 
@@ -62,10 +63,17 @@ class ControlGate:
         except FirmwareUnreachable:
             pass
 
-    def update(self, phase: str) -> None:
+    def update(self, phase: str) -> Identity:
+        """Read who the arm is, and allow control only once the lock is released."""
+        identity = self._identity_fn()
         if phase != IDLE:
-            return
-        if self._identity_fn().control_allowed:
-            self._lock.release()
-        else:
+            return identity
+        if not identity.control_allowed:
             self._lock.acquire()
+        elif not self._lock.release():
+            return replace(
+                identity,
+                control_allowed=False,
+                message="Control is still locked by the calibration.",
+            )
+        return identity

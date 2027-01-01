@@ -6,7 +6,9 @@ import json
 import threading
 import time
 
+from lucy_calibration.identity import Identity
 from lucy_msgs.srv import CalibrationCommand
+from lucy_msgs.srv import GetHardwareIdentity
 import pytest
 
 rclpy = pytest.importorskip("rclpy")
@@ -46,12 +48,14 @@ class SlowFirmware(SimBackend):
 
 class AlwaysLock:
     def __init__(self, *_args) -> None:
-        pass
+        self.held = False
 
     def acquire(self) -> bool:
+        self.held = True
         return True
 
     def release(self) -> bool:
+        self.held = False
         return True
 
 
@@ -117,3 +121,20 @@ def test_the_arm_may_not_be_driven_before_anyone_asks_who_it_is(node):
     )
     assert received.wait(REPLY_TIMEOUT_S)
     assert statuses[0]["identity"]["control_allowed"] is False
+
+
+def test_the_identity_service_allows_control_only_with_the_lock_released(
+    node, monkeypatch
+):
+    def ask() -> bool:
+        reply = GetHardwareIdentity.Response()
+        return node._on_identity(GetHardwareIdentity.Request(), reply).control_allowed
+
+    arm = [Identity("unreachable")]
+    monkeypatch.setattr(node._gate, "_identity_fn", lambda: arm[0])
+    assert not ask()
+    assert node._lock.held
+
+    arm[0] = Identity("matched", control_allowed=True)
+    assert ask()
+    assert not node._lock.held
