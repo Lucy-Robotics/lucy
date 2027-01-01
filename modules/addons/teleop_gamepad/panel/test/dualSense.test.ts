@@ -49,7 +49,7 @@ function plugDualSense(t: TestContext, { granted = true } = {}) {
         device.dispatchEvent(Object.assign(new Event('inputreport'), { reportId: 0x01, data }));
         await new Promise((resolve) => requestAnimationFrame(resolve));
     });
-    return { sent, report, plug };
+    return { sent, report, plug, device, hid };
 }
 
 const choose = (view: { container: HTMLElement }, group: string, label: string) => act(async () => {
@@ -104,6 +104,24 @@ test('a click connects the DualSense, then the touchpad shows the finger and the
     await report(inputReport({ clicked: true }));
     assert.equal(view.container.querySelector('[data-finger]'), null);
     assert.ok(view.container.querySelector('[aria-label="Touchpad pressed"]'));
+    await view.unmount();
+});
+
+test('a DualSense that does not open says so by the button, and closing the window of the browser says nothing', async (t) => {
+    const { device, hid } = plugDualSense(t, { granted: false });
+    const { open } = device;
+    const view = await render(React.createElement(DualSensePanel));
+    const click = () => act(async () => view.container.querySelector('button')!.click());
+    hid.requestDevice = async () => [];
+    await click();
+    assert.doesNotMatch(view.container.textContent!, /Not connected/);
+    hid.requestDevice = async () => [device];
+    device.open = async () => { throw new DOMException('Failed to open the device.', 'NotAllowedError'); };
+    await click();
+    assert.match(view.container.textContent!, /Connect the DualSense.*Not connected: another program may be using it/);
+    device.open = open;
+    await click();
+    assert.ok(view.container.querySelector('[aria-label="Touchpad"]'));
     await view.unmount();
 });
 
