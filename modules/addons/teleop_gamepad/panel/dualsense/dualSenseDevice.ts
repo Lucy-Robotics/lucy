@@ -3,13 +3,11 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { useEffect, useState, useSyncExternalStore } from 'react';
-import {
-    BLUETOOTH_REPORT_ID, DUALSENSE_PRODUCT_IDS, effectsReport, SONY_VENDOR_ID, type Effects,
-} from './dualsenseReport.ts';
-import { readSensors, type DualSenseInput } from './sensorsReport.ts';
+import { useEffect, useSyncExternalStore } from 'react';
 
-const CALIBRATION_REPORT_ID = 0x05;
+const SONY_VENDOR_ID = 0x054c;
+const DUALSENSE_PRODUCT_IDS = [0x0ce6, 0x0df2];
+export const isDualSenseId = (id: string) => /dualsense|054c.*(0ce6|0df2)/i.test(id);
 
 export interface HidDevice extends EventTarget {
     opened: boolean;
@@ -21,6 +19,8 @@ export interface HidDevice extends EventTarget {
     receiveFeatureReport(reportId: number): Promise<DataView>;
 }
 
+type DualSense = typeof import('./parts.ts') & { hid: HidDevice };
+
 interface Hid extends EventTarget {
     getDevices(): Promise<HidDevice[]>;
     requestDevice(options: { filters: { vendorId: number; productId: number }[] }): Promise<HidDevice[]>;
@@ -29,17 +29,18 @@ interface Hid extends EventTarget {
 const hid = (): Hid | undefined => (navigator as unknown as { hid?: Hid }).hid;
 const isDualSense = (device: HidDevice) =>
     device.vendorId === SONY_VENDOR_ID && DUALSENSE_PRODUCT_IDS.includes(device.productId);
-const overBluetooth = (device: HidDevice) =>
-    device.collections.some((collection) => collection.outputReports?.some((report) => report.reportId === BLUETOOTH_REPORT_ID));
 
-let current: HidDevice | null = null;
+let current: DualSense | null = null;
 let opening: Promise<boolean> | null = null;
-let sequence = 0;
 const listeners = new Set<() => void>();
 
-function setCurrent(device: HidDevice | null) {
+function setCurrent(device: DualSense | null) {
     current = device;
     listeners.forEach((listener) => listener());
+}
+
+export function dropDualSense(device: HidDevice) {
+    if (current?.hid === device) setCurrent(null);
 }
 
 function subscribe(listener: () => void) {
@@ -50,7 +51,7 @@ function subscribe(listener: () => void) {
 async function openFirst(devices: Promise<HidDevice[]>) {
     const found = (await devices).find(isDualSense) ?? null;
     if (found && !found.opened) await found.open();
-    setCurrent(found);
+    setCurrent(found && { ...await import('./parts.ts'), hid: found });
 }
 
 function openDualSense(find: (api: Hid) => Promise<HidDevice[]>) {
@@ -81,36 +82,4 @@ export function useDualSenseDevice() {
         };
     }, []);
     return { supported: !!hid(), device, connect };
-}
-
-export function sendEffects(device: HidDevice, effects: Effects) {
-    const { reportId, data } = effectsReport(effects, overBluetooth(device), sequence++);
-    device.sendReport(reportId, data).catch(() => { if (current === device) setCurrent(null); });
-}
-
-export function useDualSenseSensors(device: HidDevice): DualSenseInput | null {
-    const [input, setInput] = useState<DualSenseInput | null>(null);
-
-    useEffect(() => {
-        let frame = 0;
-        let latest: DualSenseInput | null = null;
-        const read = (event: Event) => {
-            const { reportId, data } = event as Event & { reportId: number; data: DataView };
-            const sensors = readSensors(reportId, data);
-            if (!sensors) return;
-            latest = sensors;
-            frame ||= requestAnimationFrame(() => {
-                frame = 0;
-                setInput(latest);
-            });
-        };
-        device.addEventListener('inputreport', read);
-        device.receiveFeatureReport(CALIBRATION_REPORT_ID).catch(() => {});
-        return () => {
-            device.removeEventListener('inputreport', read);
-            cancelAnimationFrame(frame);
-        };
-    }, [device]);
-
-    return input;
 }

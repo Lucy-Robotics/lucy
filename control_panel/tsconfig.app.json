@@ -29,5 +29,5 @@
     "noUncheckedSideEffectImports": true
   },
   "include": ["src", "../modules/addons/*/panel", "../installer/examples/*/panel"],
-  "exclude": ["../modules/addons/*/panel/test"]
+  "exclude": ["../modules/addons/*/panel/**/test"]
 }
