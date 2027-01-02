@@ -1,11 +1,25 @@
 use tokio::sync::mpsc;
 
-use crate::robot::{ControlReply, Request, RobotLink};
+use crate::robot::{ControlReply, DelegationRequest, Request, RobotLink};
+
+const NO_DELEGATION: &str = "the loopback robot has nothing to delegate to";
 
 pub fn loopback() -> RobotLink {
     let (link, requests) = RobotLink::new();
     tokio::spawn(run_loopback(link.clone(), requests.control));
+    tokio::spawn(refuse_delegations(requests.delegations));
     link
+}
+
+async fn refuse_delegations(mut requests: mpsc::UnboundedReceiver<DelegationRequest>) {
+    while let Some(request) = requests.recv().await {
+        let refused = if request.name.is_some() {
+            NO_DELEGATION
+        } else {
+            ""
+        };
+        let _ = request.reply.send(refused.into());
+    }
 }
 
 async fn run_loopback(link: RobotLink, mut requests: mpsc::UnboundedReceiver<Request>) {

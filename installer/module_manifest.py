@@ -7,7 +7,8 @@ from pathlib import Path
 TYPES = {"backends": "backend", "firmwares": "firmware", "drivers": "driver", "addons": "addon", "robots": "robot"}
 TABLES = {"name", "summary", "requires", "when", "pixi", "e2e", "api", "units", "tags"}
 API_FIELDS = {"topic": {"name", "type", "access", "control"}, "service": {"name", "type"},
-              "action": {"name", "type"}, "stream": {"kind", "name", "type"}}
+              "action": {"name", "type"}, "stream": {"kind", "name", "type"},
+              "delegate": {"name", "targets", "follow"}}
 TOPIC_ACCESS = {"subscribe", "publish", "both"}
 
 

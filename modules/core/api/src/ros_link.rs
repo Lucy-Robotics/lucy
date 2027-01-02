@@ -12,7 +12,7 @@ use tokio::time::timeout;
 use crate::controllers::{ControllerRoute, LoadedController, routes_from};
 use crate::frame::JointFrame;
 use crate::mesh::{self, Mesh, MeshError, MeshRequest};
-use crate::robot::{ControlReply, Request, RobotLink};
+use crate::robot::{ControlReply, DelegationRequest, Request, RobotLink};
 use crate::ros_node::NodeHandle;
 use crate::trajectories::{InterfaceClient, Trajectories};
 
@@ -30,6 +30,7 @@ const MESH_UNANSWERED: &str = "/mesh/get did not answer";
 pub struct RosLink {
     pub link: RobotLink,
     pub node: NodeHandle,
+    pub delegations: mpsc::UnboundedReceiver<DelegationRequest>,
 }
 
 pub fn start() -> r2r::Result<RosLink> {
@@ -81,7 +82,11 @@ pub fn start() -> r2r::Result<RosLink> {
         routes,
         node.clone(),
     )));
-    Ok(RosLink { link, node })
+    Ok(RosLink {
+        link,
+        node,
+        delegations: requests.delegations,
+    })
 }
 
 async fn track_description(
