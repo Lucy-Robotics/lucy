@@ -13,6 +13,8 @@ from .atomic_write import atomic_write_text
 from .limits import urdf_limits_from_config
 from .robot_paths import stock_limits_file
 
+JOINT_LIMITS_FILE = "joint_limits.yaml"
+
 
 def read_stock_limits(path: Path) -> dict[str, tuple[float, float]]:
     try:

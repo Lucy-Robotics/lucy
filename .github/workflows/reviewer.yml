@@ -33,13 +33,13 @@ jobs:
     outputs:
       result: ${{ steps.claude.outputs.result }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Read the earlier reviews of this pull request
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: reviews.json
           key: reviews-${{ github.event.pull_request.number }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -84,10 +84,10 @@ jobs:
     env:
       CACHE_KEY: reviews-${{ github.event.pull_request.number }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with:
           path: reviews.json
           key: ${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -96,7 +96,7 @@ jobs:
         run: python3 .github/scripts/reviewer_report.py
         env:
           RESULT: ${{ needs.review.outputs.result }}
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         with:
           path: reviews.json
           key: ${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}

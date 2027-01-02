@@ -39,7 +39,7 @@ fn mapping_name(name: &str) -> Result<CString, String> {
 pub(super) fn try_attach(name: &str) -> Result<Shm, String> {
     let mapping_name = mapping_name(name)?;
     let handle = unsafe { OpenFileMappingA(FILE_MAP_ALL_ACCESS, 0, mapping_name.as_ptr().cast()) };
-    if handle == 0 {
+    if handle.is_null() {
         return Err(std::io::Error::last_os_error().to_string());
     }
     let view = unsafe { MapViewOfFile(handle, FILE_MAP_ALL_ACCESS, 0, 0, 0) };
@@ -85,7 +85,7 @@ impl Segment {
                 name.as_ptr().cast(),
             )
         };
-        assert_ne!(handle, 0, "{}", std::io::Error::last_os_error());
+        assert!(!handle.is_null(), "{}", std::io::Error::last_os_error());
         Self(handle)
     }
 }

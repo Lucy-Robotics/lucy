@@ -22,15 +22,20 @@ class WebSocket:
             raise ConnectionError(head.split(b"\r\n", 1)[0].decode(errors="replace"))
 
     def send_text(self, text: str) -> None:
-        payload = text.encode()
+        self._send(0x81, text.encode())
+
+    def send_binary(self, payload: bytes) -> None:
+        self._send(0x82, payload)
+
+    def _send(self, first: int, payload: bytes) -> None:
         mask = os.urandom(4)
         size = len(payload)
         if size < 126:
-            header = struct.pack("!BB", 0x81, 0x80 | size)
+            header = struct.pack("!BB", first, 0x80 | size)
         elif size < 1 << 16:
-            header = struct.pack("!BBH", 0x81, 0x80 | 126, size)
+            header = struct.pack("!BBH", first, 0x80 | 126, size)
         else:
-            header = struct.pack("!BBQ", 0x81, 0x80 | 127, size)
+            header = struct.pack("!BBQ", first, 0x80 | 127, size)
         self.sock.sendall(header + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(payload)))
 
     def _exactly(self, size: int) -> bytes:

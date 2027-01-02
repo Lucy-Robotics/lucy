@@ -56,7 +56,6 @@ export function LeaderArm({ leader, store, serial, device }: LeaderArmProps) {
             robot={leader.model}
             jointAngles={NO_ANGLES}
             focusColor={focusColor}
-            partsClickable={false}
             arm={serial ? { serial, port: device ?? '' } : null}
         />
     );

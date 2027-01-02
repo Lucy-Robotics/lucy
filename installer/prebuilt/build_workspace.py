@@ -14,7 +14,6 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "installer"))
-import module_packages  # noqa: E402
 import module_selection  # noqa: E402
 from host.unlinked_write import write_text_unlinked  # noqa: E402
 
@@ -60,12 +59,11 @@ def main() -> None:
     catalog = module_selection.catalog(ROOT)
     module_selection.save(ROOT, module_selection.profile("default", catalog), catalog)
     modules = module_selection.selected(ROOT, catalog)
-    with_interface = [*modules, *(m["id"] for m in module_packages.packaged(catalog))]
     colcon_defaults = module_selection.write_colcon_defaults(ROOT, modules, catalog)
     unlink_ros_prefix_scripts_from_cache(prefix)
     build_ros_packages(prefix, colcon_defaults)
     build_lucyd_programs(prefix)
-    build_panel(with_interface)
+    build_panel([m["id"] for m in catalog["modules"] if m["panel"]])
     shutil.copytree(ROOT / "control_panel" / "dist", prefix / "share" / "lucy" / "panel")
 
 

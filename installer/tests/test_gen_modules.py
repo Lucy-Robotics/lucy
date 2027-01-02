@@ -3,6 +3,7 @@ import json
 import re
 import sys
 import tomllib
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
@@ -293,6 +294,18 @@ def test_a_robot_requires_with_hardware_the_bridge_and_board_firmwares_of_its_co
         assert needed <= set(module_selection.resolve([robot, "hardware"], catalog)), robot
 
 
+def test_a_backend_depends_on_the_package_of_its_ros2_control_plugin():
+    missing, backends = {}, set()
+    for template in (ROOT.parent / "modules" / "backends").rglob("templates/*.xacro.j2"):
+        package = ET.parse(template.parents[2] / "package.xml").getroot()
+        plugins = re.findall(r"(?:<plugin>|{% block plugin %})(\w+)/", template.read_text(encoding="utf-8"))
+        backends.add(package.findtext("name"))
+        if undeclared := set(plugins) - {d.text for tag in ("depend", "exec_depend") for d in package.iter(tag)}:
+            missing[package.findtext("name")] = undeclared
+    assert {"lucy_emulator", "lucy_gazebo", "lucy_hardware", "lucy_mujoco"} <= backends
+    assert not missing
+
+
 def test_every_module_says_what_it_does_in_one_short_line():
     catalog = json.loads((ROOT / "modules.json").read_text(encoding="utf-8"))
     long_or_empty = [m["id"] for m in catalog["modules"] if not 0 < len(m["description"]) <= 60]
@@ -327,3 +340,9 @@ def test_the_module_of_another_maker_stays_out_of_the_catalog(tmp_path):
     (shared / "module.toml").write_text('colour = "red"')
     (shared / "package.xml").write_text("<package><name>my_wave</name></package>")
     assert _fixture_module().outputs(root) == before
+
+
+def test_every_profile_can_start_a_robot_and_the_panel():
+    profiles = json.loads((ROOT / "modules.json").read_text(encoding="utf-8"))["profiles"]
+    for name, picks in profiles.items():
+        assert {"lucy", "control_panel", "emulator"} <= set(picks), name

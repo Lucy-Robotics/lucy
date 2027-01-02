@@ -26,6 +26,30 @@ CORE = "core"
 IGNORED_DIRS = ("docs/", "apps/")
 IGNORED_NAMES = (".gitignore", "LICENSE", "codecov.yml", "dependabot.yml")
 E2E_WORKFLOWS = (".github/workflows/e2e-minimal.yml", ".github/workflows/e2e-modules.yml")
+TWO_CLIENTS_CODE = (
+    ".github/scripts/ci_two_clients.py",
+    "control_panel/src/Pages/RobotControlPanel.tsx",
+    "control_panel/src/Services/api/jointFrame.ts",
+    "control_panel/src/Services/api/robotStream.ts",
+    "control_panel/src/Services/ros/handlers/ControlMode.handler.ts",
+    "control_panel/src/Services/ros/handlers/JointState.handler.ts",
+    "control_panel/src/Services/ros/ros.service.ts",
+    "control_panel/src/Services/ros/subscribeTopic.ts",
+    "control_panel/src/Services/ros/takeControlFromCurrentPose.ts",
+    "control_panel/src/Utils/clientIdentity.ts",
+    "control_panel/src/Utils/jointFeedback.utils.ts",
+    "modules/core/api/src/bridge/",
+    "modules/core/api/src/controllers.rs",
+    "modules/core/api/src/robot.rs",
+    "modules/core/api/src/ros_link.rs",
+    "modules/core/api/src/routes.rs",
+    "modules/core/api/src/stream.rs",
+    "modules/core/api/src/trajectories.rs",
+    "modules/core/config_pipeline/lucy_config_pipeline/core/control_arbitration.py",
+    "modules/core/config_pipeline/lucy_config_pipeline/ros/client_registry_node.py",
+    "modules/core/module.toml",
+    "modules/core/msgs/srv/ClientControl.srv",
+)
 UNIT_TEST = re.compile(r"(^|/)tests?/.*\.(py|ts)$")
 
 
@@ -106,6 +130,7 @@ def plan(
         "modules": resolve(e2e + [MINIMAL_BACKEND, PANEL] + PANEL_E2E_ADDONS + robots, cat) if e2e else [],
         "robots": robots if e2e else [],
         "platforms": [PLATFORMS[p] for p in platforms],
+        "two_clients": everything or any(p.startswith(TWO_CLIENTS_CODE) for p in paths),
         "module_e2e": module_jobs(module_e2e, platforms, cat, root),
     }
 
@@ -121,6 +146,7 @@ def main() -> None:
         f"modules={','.join(result['modules'])}",
         f"robots={' '.join(result['robots'])}",
         f"platforms={json.dumps(result['platforms'], separators=(',', ':'))}",
+        f"two_clients={str(result['two_clients']).lower()}",
         f"module_e2e={json.dumps(result['module_e2e'], separators=(',', ':'))}",
     ]
     print("\n".join(lines))
