@@ -17,7 +17,8 @@ import { isDualSenseId } from './dualsenseReport.ts';
 import { isDriveStatus, JOY_TOPIC, robotIsHere, setControls, type GamepadStatus } from './gamepadNode.ts';
 import { OnScreenGamepad } from './OnScreenGamepad.tsx';
 import { useBindingCapture } from './useBindingCapture.ts';
-import { useBrowserGamepad, vibrate } from './useBrowserGamepad.ts';
+import { useBrowserGamepad } from './useBrowserGamepad.ts';
+import { VibrationTest } from './VibrationTest.tsx';
 
 const { Text } = Typography;
 const JOY_THROTTLE_MS = 50;
@@ -65,6 +66,7 @@ export function GamepadSettings({ status, fine, isSending }: { status: GamepadSt
     const profile = controllerProfile(layout ?? (drawn?.standard ? drawnLayout(controllerId, drawn.id) : controllerId));
     const joy = onScreen ? null : source === 'browser' ? seen?.joy ?? null : carJoy;
     const showDualSense = !onScreen && (device || (seen ? isDualSenseId(seen.id) : supported && (robotHere || !joy)));
+    const showVibration = !onScreen && (seen ? seen.canVibrate : device || (robotHere && carJoy));
 
     const edit = (controls: Controls, message?: string) => {
         if (!mapping) return;
@@ -125,7 +127,7 @@ export function GamepadSettings({ status, fine, isSending }: { status: GamepadSt
                         options={CONTROLLERS.map(({ id, name }) => ({ value: id, label: name }))}
                     />
                 )}
-                {!onScreen && seen?.canVibrate && <Button onClick={() => vibrate()}>Vibrate</Button>}
+                {showVibration && <VibrationTest ready={!!seen} />}
             </Space>
             {showDualSense && <DualSensePanel />}
             {onScreen && <OnScreenGamepad status={status} isSending={isSending} onClose={() => setSource('car')} />}
