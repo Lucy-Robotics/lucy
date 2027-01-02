@@ -85,7 +85,7 @@ def main() -> None:
     if outdated or not is_candidate(pull, {login.strip() for login in os.environ["AUTHORS"].split(",")}):
         print(f"::notice::the Fixer does not work on pull request {number}")
         return
-    authors = [commit["commit"]["author"]["name"] for commit in pages(f"pulls/{number}/commits")]
+    authors = [commit["commit"]["author"]["name"] for commit in pages(f"pulls/{number}/commits") if len(commit["parents"]) == 1]
     found = outcome(find_remarks(number), tries_in_a_row(authors))
     print(f"::notice::{found or 'nothing to fix'}")
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:

@@ -29,9 +29,9 @@ def send(path: str, payload: dict, method: str = "POST") -> dict:
     return api(path, "-X", method, "--input", "-", payload=payload)
 
 
-def staged() -> list[dict]:
+def staged(against: str = "HEAD") -> list[dict]:
     """The staged files as entries of a tree, a deleted one without content."""
-    fields = git("diff", "--cached", "--raw", "--no-renames", "--no-abbrev", "-z", "HEAD").decode().split("\0")
+    fields = git("diff", "--cached", "--raw", "--no-renames", "--no-abbrev", "-z", against).decode().split("\0")
     entries = []
     for change, path in zip(fields[::2], fields[1::2]):
         old_mode, mode, _, blob, status = change.lstrip(":").split()
@@ -42,21 +42,32 @@ def staged() -> list[dict]:
     return entries
 
 
+def create(message: str, base_tree: str, entries: list[dict], parents: list[str]) -> str:
+    tree = send("git/trees", {"base_tree": base_tree, "tree": entries})["sha"]
+    return send("git/commits", {"message": f"{message}\n\n{SIGN_OFF}", "tree": tree, "parents": parents})["sha"]
+
+
+def upload(entries: list[dict]) -> None:
+    for entry in filter(lambda entry: entry["sha"], entries):
+        content = base64.b64encode(git("cat-file", "blob", entry["sha"])).decode()
+        send("git/blobs", {"content": content, "encoding": "base64"})
+
+
+def fast_forward(branch: str, sha: str) -> None:
+    send(f"git/refs/heads/{quote(branch)}", {"sha": sha, "force": False}, "PATCH")
+
+
 def commit(branch: str, subject: str, new: bool) -> None:
     entries = staged()
     if not entries or any(entry["path"].startswith(".github/") for entry in entries):
         sys.exit("::error::the fix is empty or edits .github, refused")
-    for entry in filter(lambda entry: entry["sha"], entries):
-        content = base64.b64encode(git("cat-file", "blob", entry["sha"])).decode()
-        send("git/blobs", {"content": content, "encoding": "base64"})
+    upload(entries)
     head, base_tree = git("rev-parse", "HEAD", "HEAD^{tree}").decode().split()
-    tree = send("git/trees", {"base_tree": base_tree, "tree": entries})["sha"]
-    made = send("git/commits", {"message": f"{subject}\n\n{SIGN_OFF}", "tree": tree, "parents": [head]})["sha"]
+    made = create(subject, base_tree, entries, [head])
     if new:
         send("git/refs", {"ref": f"refs/heads/{branch}", "sha": made})
     else:
-        # Refused when someone pushed meanwhile: the commit no longer follows the branch.
-        send(f"git/refs/heads/{quote(branch)}", {"sha": made, "force": False}, "PATCH")
+        fast_forward(branch, made)
 
 
 def main() -> None:

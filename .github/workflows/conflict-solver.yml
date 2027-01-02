@@ -1,0 +1,158 @@
+name: Conflict solver
+
+on:
+  workflow_call:
+    inputs:
+      number:
+        description: Pull request in conflict
+        type: number
+        required: true
+      branch:
+        description: Its branch
+        type: string
+        required: true
+      base_ref:
+        description: Branch it merges into
+        type: string
+        required: true
+      head:
+        description: Commit of its branch
+        type: string
+        required: true
+      base:
+        description: Commit of its base
+        type: string
+        required: true
+      claude:
+        description: Whether a file other than a lock file is in conflict
+        type: boolean
+        required: true
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: true
+      LUCY_FIXER_PRIVATE_KEY:
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  HEAD: ${{ inputs.head }}
+  BASE: ${{ inputs.base }}
+  LOCKS_ONLY: '{"solved":true,"reason":"only lock files, generated again.","checks":[]}'
+
+jobs:
+  agent:
+    name: Solve, without running any code
+    if: inputs.claude
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      result: ${{ steps.claude.outputs.result }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Lay out the merge
+        run: |
+          cp -r .github/scripts .github/conflict-prompt.md "$RUNNER_TEMP"
+          python3 "$RUNNER_TEMP/scripts/conflict_merge.py" "$HEAD" "$BASE" "$RUNNER_TEMP/conflict"
+      - name: Solve with Claude
+        id: claude
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          TOOLS: Read,Edit,Write,Glob,Grep
+          SCHEMA: >-
+            {"type":"object","additionalProperties":false,"required":["solved","reason","checks"],"properties":{
+            "solved":{"type":"boolean"},"reason":{"type":"string"},"checks":{"type":"array","items":{"type":"string"}}}}
+        run: |
+          prompt=$(sed "s|{folder}|$RUNNER_TEMP/conflict|g" "$RUNNER_TEMP/conflict-prompt.md")
+          bash "$RUNNER_TEMP/scripts/run_claude.sh" "$prompt" --restricted --tools "$TOOLS" --allowedTools "$TOOLS" \
+            --add-dir "$RUNNER_TEMP/conflict"
+      - name: Keep the solution as a patch
+        run: |
+          git add -A
+          git diff --cached --binary --no-renames "$(cat "$RUNNER_TEMP/conflict/tree.txt")" > "$RUNNER_TEMP/solution.patch"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: solution-${{ inputs.number }}
+          path: ${{ runner.temp }}/solution.patch
+          retention-days: 7
+
+  prove:
+    name: Test the merge, without a secret
+    needs: agent
+    if: "!cancelled() && needs.agent.result != 'failure'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      problem: ${{ steps.prove.outputs.problem }}
+      proved: ${{ steps.prove.outputs.proved }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: v0.86.0
+          run-install: false
+          cache: false
+      - uses: actions/download-artifact@v4
+        if: inputs.claude
+        with:
+          name: solution-${{ inputs.number }}
+          path: ${{ runner.temp }}
+      - name: Run the tests as a user without rights
+        id: prove
+        env:
+          RESULT: ${{ needs.agent.outputs.result || env.LOCKS_ONLY }}
+        run: |
+          sudo useradd --create-home tester
+          sudo install "$(command -v pixi)" /usr/local/bin/pixi
+          cp -r .github/scripts "$RUNNER_TEMP"
+          touch "$RUNNER_TEMP/solution.patch"
+          python3 "$RUNNER_TEMP/scripts/conflict_prove.py" "$RUNNER_TEMP/solution.patch" "$RUNNER_TEMP/merge.patch"
+      - uses: actions/upload-artifact@v4
+        if: steps.prove.outputs.proved == 'true'
+        with:
+          name: merge-${{ inputs.number }}
+          path: ${{ runner.temp }}/merge.patch
+          retention-days: 7
+
+  push:
+    name: Push the merge, or ask a person
+    needs: [agent, prove]
+    if: "!cancelled()"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        if: needs.prove.outputs.proved == 'true'
+        with:
+          name: merge-${{ inputs.number }}
+          path: ${{ runner.temp }}
+      - uses: actions/create-github-app-token@v3
+        id: fixer
+        with:
+          client-id: ${{ vars.LUCY_FIXER_CLIENT_ID }}
+          private-key: ${{ secrets.LUCY_FIXER_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Push the merge, or ask a person
+        env:
+          NUMBER: ${{ inputs.number }}
+          BRANCH: ${{ inputs.branch }}
+          BASE_REF: ${{ inputs.base_ref }}
+          GH_TOKEN: ${{ steps.fixer.outputs.token }}
+          PROBLEM: ${{ needs.prove.outputs.problem }}
+          PROVED: ${{ needs.prove.outputs.proved }}
+          RESULT: ${{ needs.agent.outputs.result || env.LOCKS_ONLY }}
+        run: |
+          cp -r .github/scripts "$RUNNER_TEMP"
+          python3 "$RUNNER_TEMP/scripts/conflict_push.py" "$RUNNER_TEMP/merge.patch"
