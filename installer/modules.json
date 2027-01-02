@@ -243,6 +243,7 @@
       "when": {},
       "default": true,
       "packages": [
+        "lucy_emulator",
         "lucy_emulator_control"
       ],
       "panel": false,
@@ -288,6 +289,7 @@
       "when": {},
       "default": false,
       "packages": [
+        "lucy_hardware",
         "lucy_ros2_control_hardware"
       ],
       "panel": false,

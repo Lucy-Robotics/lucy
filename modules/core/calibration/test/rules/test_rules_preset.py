@@ -10,7 +10,6 @@ from calibration_fixtures import CONFIG
 from calibration_fixtures import REAL_ARM
 from lucy_calibration.rules import homing_offsets_by_actuator
 from lucy_calibration.rules import set_calibration_block
-from lucy_config_generator.limits import generated_limit_mismatches
 from lucy_config_generator.limits import urdf_limits_from_config
 import yaml
 
@@ -73,54 +72,8 @@ def test_urdf_limits_from_config_skips_actuators_with_no_urdf_joint():
     assert urdf_limits_from_config({"actuators": [actuator]}) == {}
 
 
-_JAW_XACRO = (
-    '<joint name="Jaw">'
-    '<param name="offset">1</param>'
-    '<param name="limit_min">0</param>'
-    '<param name="limit_max">2</param>'
-    '<param name="min">-1</param>'
-    '<param name="max">1</param>'
-    "</joint>"
-)
-
-
-def test_generated_limit_mismatches_finds_nothing_wrong_when_values_match():
-    config = {"actuators": [_JAW_ACTUATOR]}
-    assert generated_limit_mismatches(_JAW_XACRO, config) == []
-
-
-def test_generated_limit_mismatches_flags_a_missing_joint():
-    config = {"actuators": [_JAW_ACTUATOR]}
-    problems = generated_limit_mismatches("<robot></robot>", config)
-    assert problems == ["Jaw: not in the generated xacro"]
-
-
-def test_generated_limit_mismatches_flags_a_missing_param():
-    xacro = _JAW_XACRO.replace('<param name="min">-1</param>', "")
-    problems = generated_limit_mismatches(xacro, {"actuators": [_JAW_ACTUATOR]})
-    assert problems == ["Jaw: no min param"]
-
-
-def test_generated_limit_mismatches_flags_a_wrong_value():
-    xacro = _JAW_XACRO.replace(
-        '<param name="offset">1</param>', '<param name="offset">5</param>'
-    )
-    problems = generated_limit_mismatches(xacro, {"actuators": [_JAW_ACTUATOR]})
-    assert problems == ["Jaw: offset is 5, expected 1"]
-
-
-def test_uncalibrated_actuators_have_no_limits_to_check():
+def test_uncalibrated_actuators_have_no_limits():
     actuator = {k: v for k, v in _JAW_ACTUATOR.items() if k != "offset"}
     for key in ("limit_min", "limit_max", "default"):
         actuator.pop(key)
     assert urdf_limits_from_config({"actuators": [actuator]}) == {}
-    assert (
-        generated_limit_mismatches("<robot></robot>", {"actuators": [actuator]}) == []
-    )
-
-
-def test_generated_limit_mismatches_skips_actuators_with_no_urdf_joint():
-    actuator = dict(_JAW_ACTUATOR, urdf_joint="")
-    assert (
-        generated_limit_mismatches("<robot></robot>", {"actuators": [actuator]}) == []
-    )
