@@ -20,7 +20,7 @@ export const RosConnectionAlert: React.FC<RosConnectionAlertProps> = ({ message 
         <Alert
             type="warning"
             showIcon
-            message={isConnecting ? 'Connecting to the ROS bridge...' : message}
+            title={isConnecting ? 'Connecting to the ROS bridge...' : message}
             style={{ marginBottom: 16 }}
         />
     );

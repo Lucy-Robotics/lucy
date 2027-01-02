@@ -26,54 +26,38 @@ left_arm_controller:
   ros__parameters:
     interpolate_from_desired_state: true
     allow_nonzero_velocity_at_trajectory_end: false
-    joints:
-      - left_a_joint
-      - left_disabled_joint
-    command_interfaces:
-      - position
-    state_interfaces:
-      - position
+    joints: ["left_a_joint", "left_disabled_joint"]
+    command_interfaces: ["position"]
+    state_interfaces: ["position"]
 
 left_arm_torque_enable_controller:
   ros__parameters:
-    joints:
-      - left_a_joint
-      - left_disabled_joint
-    interface_name: torque_enable
+    joints: ["left_a_joint", "left_disabled_joint"]
+    interface_name: "torque_enable"
 
 right_arm_controller:
   ros__parameters:
     interpolate_from_desired_state: true
     allow_nonzero_velocity_at_trajectory_end: false
-    joints:
-      - right_a_joint
-    command_interfaces:
-      - position
-    state_interfaces:
-      - position
+    joints: ["right_a_joint"]
+    command_interfaces: ["position"]
+    state_interfaces: ["position"]
 
 right_arm_torque_enable_controller:
   ros__parameters:
-    joints:
-      - right_a_joint
-    interface_name: torque_enable
+    joints: ["right_a_joint"]
+    interface_name: "torque_enable"
 
 torso_head_controller:
   ros__parameters:
     interpolate_from_desired_state: true
     allow_nonzero_velocity_at_trajectory_end: false
-    joints:
-      - left_shoulder_y_link_joint
-      - right_shoulder_y_link_joint
-    command_interfaces:
-      - position
-    state_interfaces:
-      - position
+    joints: ["left_shoulder_y_link_joint", "right_shoulder_y_link_joint"]
+    command_interfaces: ["position"]
+    state_interfaces: ["position"]
 
 torso_head_torque_enable_controller:
   ros__parameters:
-    joints:
-      - left_shoulder_y_link_joint
-      - right_shoulder_y_link_joint
-    interface_name: torque_enable
+    joints: ["left_shoulder_y_link_joint", "right_shoulder_y_link_joint"]
+    interface_name: "torque_enable"
 

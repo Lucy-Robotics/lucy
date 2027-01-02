@@ -12,7 +12,7 @@ const ENCODING_OF_TAG: Record<number, string> = { 1: 'glb', 2: 'zlib', 3: 'utf8'
 
 async function* readFrames(body: ReadableStream<Uint8Array>): AsyncGenerator<{ tag: number; bytes: Uint8Array }> {
     const reader = body.getReader();
-    let chunk = new Uint8Array(0);
+    let chunk: Uint8Array = new Uint8Array(0);
     const take = async (size: number) => {
         const bytes = new Uint8Array(size);
         let filled = 0;

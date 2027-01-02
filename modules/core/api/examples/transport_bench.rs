@@ -89,6 +89,15 @@ fn decode_reply(reply: Message) -> usize {
     }
 }
 
+async fn next_reply(socket: &mut Socket) -> Message {
+    loop {
+        let message = socket.next().await.unwrap().unwrap();
+        if message.is_text() || message.is_binary() {
+            return message;
+        }
+    }
+}
+
 async fn round_trips(
     socket: &mut Socket,
     messages: impl Iterator<Item = Message>,
@@ -102,8 +111,7 @@ async fn round_trips(
         wire += message.len();
         let sent = Instant::now();
         socket.send(message).await.unwrap();
-        let reply = socket.next().await.unwrap().unwrap();
-        decode_reply(reply);
+        decode_reply(next_reply(socket).await);
         samples.push(sent.elapsed().as_secs_f64() * 1e3);
     }
     (samples, wire)

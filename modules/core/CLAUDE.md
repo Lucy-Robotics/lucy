@@ -31,7 +31,7 @@ black --check --diff modules/core modules/addons
 - Never move, torque-enable or take control of a real robot. Launch with `backend:=emulator` (default), or `lucyctl start lucy.simulation@<robot>` for Gazebo. Never use `backend:=hardware` and never run the pipeline flash phase against a connected board.
 - `mode:=` is refused by `lucy.launch.py`. Use `backend:=`.
 - Search `control_panel` and `modules/addons` before changing `lucy_msgs` or the `/config/*`, `/lucy/*` and `/lucy_control/*` names.
-- The shared memory name and layout (`modules/backends/hardware/ros2_control_hardware/src/shared_memory_channel.cpp`) match `modules/backends/hardware/common/host` and `common/core`.
+- The shared memory name and layout (`modules/drivers/control_chain/ros2_control_hardware/src/shared_memory_channel.cpp`) match `modules/backends/hardware/common/host` and `common/core`.
 - Host bridge names (`supervisor/lucy_control_supervisor/bridges.py`) match the firmware packages in `modules/backends/hardware/firmwares`.
 - The hardware YAML schema (`config_generator/lucy_config_generator`) is read by `robots` and `control_panel`.
 - rosbridge listens on 9090 by default (`PORT_ROSBRIDGE`). `web_ros_api.launch.py` is used by the panel and by `launcher`.

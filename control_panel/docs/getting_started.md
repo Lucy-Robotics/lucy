@@ -72,9 +72,9 @@ The animation system uses the saved poses.
 
 <-- Sensors -->
 
-For this part, we will need to travel a bit.
+The Sensors page is an addon: add it with `lucy add sensors`.
 
-- In the header at the top of the page, you will find the navigation bar, select the second option 'Sensors'.
+- In the navigation bar at the top of the page, select 'Sensors'.
 
 > It sure look empty, let's fix it!
 

@@ -100,6 +100,16 @@ def test_an_interrupted_render_is_not_taken_for_valid(run, renders, monkeypatch)
         assert (folder / name).read_text(encoding="utf-8") == "robot: one\n"
 
 
+@pytest.mark.parametrize("warm", [True, False])
+def test_the_folder_of_a_killed_render_is_removed(run, warm):
+    folder = run().folder
+    killed = folder / ".gen.killed"
+    killed.mkdir()
+    (killed / "one.txt").touch()
+    run("robot: one\n" if warm else "robot: two\n")
+    assert not killed.exists()
+
+
 def test_concurrent_callers_render_once(run, renders):
     with ThreadPoolExecutor(max_workers=4) as pool:
         list(pool.map(lambda _: run(), range(4)))

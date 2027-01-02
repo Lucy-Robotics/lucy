@@ -25,10 +25,10 @@ type Doc = Record<string, unknown>;
 
 afterEach(() => document.body.replaceChildren());
 
-async function choose(select: Element, label: string) {
-    const selector = select.querySelector('.ant-select-selector') ?? select;
+async function choose(container: Element, label: string) {
+    const select = container.querySelector('.ant-select') ?? container;
     await act(async () => {
-        selector.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true }));
+        select.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true }));
     });
     const option = [...document.querySelectorAll('.ant-select-item-option')].find((item) => item.textContent === label);
     assert.ok(option, `${label} is offered`);
