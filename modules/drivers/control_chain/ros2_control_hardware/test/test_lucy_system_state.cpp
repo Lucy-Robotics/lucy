@@ -361,6 +361,22 @@ TEST_F(LucySystemStateTest, ReadKeepsTelemetryArraysSeparate)
   EXPECT_FLOAT_EQ(value("j0", "load"), 0.66f);
 }
 
+TEST_F(LucySystemStateTest, UnknownServoPositionReadsAsTheCommandOfItsJoint)
+{
+  ComponentInfo joint = actuated_joint("j0", 0);
+  joint.parameters["default"] = "1.5";
+  ASSERT_TRUE(bring_up({joint, actuated_joint("j1", 1)}));
+  FirmwareMapping fw(shm_name_, joint_count_);
+  ASSERT_TRUE(fw.ok());
+
+  (*fw).hw_positions()[0] = std::numeric_limits<float>::quiet_NaN();
+  (*fw).hw_positions()[1] = 0.5f;
+
+  ASSERT_EQ(do_read(), hardware_interface::return_type::OK);
+  EXPECT_FLOAT_EQ(value("j0", hardware_interface::HW_IF_POSITION), 1.5f);
+  EXPECT_FLOAT_EQ(value("j1", hardware_interface::HW_IF_POSITION), 0.5f);
+}
+
 TEST_F(LucySystemStateTest, ReadIndexesShmByJointIndexNotVirtualPin)
 {
   // Pins in reverse order: mappings_ get sorted by pin, but shm is indexed by joint.

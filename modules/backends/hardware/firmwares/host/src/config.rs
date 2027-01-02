@@ -245,6 +245,7 @@ mod tests {
 
     struct FakeServos {
         powered: bool,
+        unplugged: Option<u8>,
         replies: VecDeque<u8>,
     }
 
@@ -261,7 +262,8 @@ mod tests {
             } else {
                 0
             };
-            for &id in &frame[7..frame.len() - 1] {
+            let ids = &frame[7..frame.len() - 1];
+            for &id in ids.iter().filter(|&&id| Some(id) != self.unplugged) {
                 let mut body = vec![id, length + 2, 0];
                 body.extend(vec![value; length as usize]);
                 let sum = body.iter().fold(0u8, |sum, byte| sum.wrapping_add(*byte));
@@ -291,6 +293,7 @@ mod tests {
         let mut driver = FeetechBusDriver::new(&FEETECH_0);
         let mut bus = FakeServos {
             powered: true,
+            unplugged: None,
             replies: VecDeque::new(),
         };
         let mut volts_after = |ticks: std::ops::Range<u64>, powered| {
@@ -304,5 +307,27 @@ mod tests {
         assert_eq!(volts_after(0..10, true), [12.2; JOINTS]);
         assert_eq!(volts_after(10..20, false), [12.2; JOINTS]);
         assert_eq!(volts_after(20..30, false), [0.0; JOINTS]);
+    }
+
+    #[test]
+    fn a_servo_has_no_position_until_it_answers() {
+        let mut robot = get_robot();
+        let mut driver = FeetechBusDriver::new(&FEETECH_0);
+        let mut bus = FakeServos {
+            powered: true,
+            unplugged: None,
+            replies: VecDeque::new(),
+        };
+        let mut positions_known_at = |tick, unplugged| {
+            bus.unplugged = unplugged;
+            update_servos(tick, &mut robot, &mut driver, &mut bus);
+            robot.states().map(|s| s.position.is_finite())
+        };
+
+        assert_eq!(
+            positions_known_at(0, Some(4)),
+            [true, true, true, false, true, true]
+        );
+        assert_eq!(positions_known_at(1, None), [true; JOINTS]);
     }
 }

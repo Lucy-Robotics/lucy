@@ -61,7 +61,7 @@ flowchart TB
 ```
 
 - **`/joint_states`**: from **`joint_state_broadcaster`** (reads HI state interfaces via CM).
-- **SHM:** `/{node_name}` segment; `hw_commands[]` / `hw_positions[]` as **radians**; `command_seq` / `state_seq` / `heartbeat`.
+- **SHM:** `/{node_name}` segment; `hw_commands[]` / `hw_positions[]` as **radians**, a position is NaN until its servo answers; `command_seq` / `state_seq` / `heartbeat`.
 - **YAML:** angles in **radians** (degrees only at LCP UI).
 
 ---
