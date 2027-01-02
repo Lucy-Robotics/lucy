@@ -1,0 +1,6 @@
+string topic
+string offer
+---
+bool success
+string answer
+string message

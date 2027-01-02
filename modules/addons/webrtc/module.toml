@@ -1,0 +1,7 @@
+summary = "Smoother robot cameras over WebRTC."
+requires = ["video_stream"]
+
+[[api.stream]]
+kind = "webrtc"
+name = "*"
+type = "sensor_msgs/msg/CompressedImage"
