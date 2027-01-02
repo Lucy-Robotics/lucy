@@ -12,7 +12,6 @@ import {
     WarningOutlined,
 } from '@ant-design/icons';
 import { Alert, Button, Card, Checkbox, Divider, Progress, Space, Switch, Tooltip, Typography } from 'antd';
-import type { GeneratedFileNames } from '../../../Utils/generatedFiles.ts';
 import { HardwareConfigPresetHeaderTag } from '../../../Components/HardwareConfigPresetTag.tsx';
 import {
     UI_ACCENT_GREEN,
@@ -83,12 +82,6 @@ export interface ActivateConfigureWorkflowModalProps {
     runPreparing?: boolean;
     onConfirmPendingEnable?: () => void | Promise<void>;
     onCancelPendingEnable?: () => void;
-    /**
-     * Generated-artifact filenames resolved from the active hardware doc
-     * (`generated_files` in the YAML). Keeps the regenerate copy in sync with
-     * what the pipeline actually writes instead of hardcoding names.
-     */
-    generatedFileNames: GeneratedFileNames;
 }
 
 export function ActivateConfigureWorkflowModal(props: ActivateConfigureWorkflowModalProps) {
@@ -120,7 +113,6 @@ export function ActivateConfigureWorkflowModal(props: ActivateConfigureWorkflowM
         runPreparing = false,
         onConfirmPendingEnable,
         onCancelPendingEnable,
-        generatedFileNames,
     } = props;
 
     const awaitingEnableConfirm = Boolean(pendingEnableConfirm && pendingEnableConfirm.length > 0);
@@ -250,9 +242,8 @@ export function ActivateConfigureWorkflowModal(props: ActivateConfigureWorkflowM
                             type="secondary"
                             style={{ display: 'block', marginTop: 6, marginLeft: 28, fontSize: 12 }}
                         >
-                            Regenerates {generatedFileNames.ros2ControlXacro} and{' '}
-                            {generatedFileNames.controllersYaml}, then reloads the
-                            control stack — no firmware build or flash.
+                            Regenerates the control files of the running backend, then
+                            reloads the control stack. No firmware build or flash.
                         </Text>
                     ) : null}
                 </div>

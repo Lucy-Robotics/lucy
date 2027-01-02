@@ -15,7 +15,7 @@ through `/lucy_control/restart` (`std_srvs/Trigger`).
 | `supervisor_node.py` | The glue: a 0.1 s tick, a one-thread worker, the services and topics. |
 
 Only the tick dispatches events to the machine. The worker runs what blocks (`_cfg`
-with `ensure_generated`, xacro, terminating the children) and only returns results.
+with `backend_files`, xacro, terminating the children) and only returns results.
 No callback sleeps, so `/lucy/active_client` (torque) stays responsive during a restart.
 
 ## States
@@ -92,3 +92,7 @@ Synchronous: it answers when the stack reaches `READY`, `AWAITING_CALIBRATION` o
 `urdf_path`, `base_path`, `controllers_yaml`, `ros2_control_file`, `config_dir`,
 `package_root`, `use_mock_hardware`, `autostart`
 (restart from a one-shot timer), `bridge_when_uncalibrated`, `auto_recover`, `auto_recover_max`.
+
+With `config_dir` but no `package_root`, the supervisor uses the folder of `controllers_yaml` as it is:
+it also reads `source.yaml` (calibration), `joint_limits.yaml` and, unless `ros2_control_file` is set,
+`hardware.xacro` or `emulator.xacro` there. Without `source.yaml`, a real robot stays uncalibrated.

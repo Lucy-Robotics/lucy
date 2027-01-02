@@ -258,7 +258,6 @@ const ConfigurationPage = () => {
                 runPreparing={hw.runPreparing}
                 onConfirmPendingEnable={hw.confirmPendingEnableAndRun}
                 onCancelPendingEnable={hw.cancelPendingEnableConfirm}
-                generatedFileNames={hw.generatedFileNames}
             />
 
             {hw.yamlDoc ? (

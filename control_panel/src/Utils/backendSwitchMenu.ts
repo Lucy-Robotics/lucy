@@ -7,6 +7,7 @@ import { createElement } from 'react';
 import type { MenuProps } from 'antd';
 import { AppstoreAddOutlined } from '@ant-design/icons';
 import { robotLabel } from './robotPackages.ts';
+import { NewLabel } from '../Components/NewDot.tsx';
 
 export const HARDWARE_BACKEND = 'hardware';
 const MANAGE_BACKENDS_KEY = 'manage-backends';
@@ -23,7 +24,7 @@ export interface RefusedBackends {
     backends: string[];
 }
 
-export function backendSwitchMenu(active: string, backends: string[], onSelect: (backend: string) => void, onManage?: () => void, refused?: RefusedBackends): MenuProps {
+export function backendSwitchMenu(active: string, backends: string[], onSelect: (backend: string) => void, onManage?: () => void, refused?: RefusedBackends, newBackends: string[] = [], onSeen?: (backend: string) => void): MenuProps {
     return {
         selectable: true,
         selectedKeys: [active],
@@ -34,7 +35,7 @@ export function backendSwitchMenu(active: string, backends: string[], onSelect: 
         items: [
             ...backends.map((backend) => ({
                 key: backend,
-                label: backendLabel(backend),
+                label: newBackends.includes(backend) ? createElement(NewLabel, { onSeen: () => onSeen?.(backend) }, backendLabel(backend)) : backendLabel(backend),
                 ...(refused?.backends.includes(backend) ? { disabled: true, title: notRunningOn(refused.robotName, backend) } : {}),
             })),
             ...(onManage ? [
