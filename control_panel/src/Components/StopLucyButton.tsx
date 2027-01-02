@@ -10,16 +10,15 @@ import { PoweroffOutlined } from '@ant-design/icons';
 import { useRobotInstancesContext } from '../contexts/RobotInstancesContext.tsx';
 import { useIsSwitchHeld } from '../contexts/SwitchHoldContext.tsx';
 import { useHeld } from '../hooks/useSwitchHold.ts';
-import { stopOrder } from '../Services/lucyd/launch.ts';
 import { RosService } from '../Services/ros/ros.service.ts';
 
 const STOP_TOPIC = '/lucy/stop';
 
 export function StopLucyButton({ isConnected }: { isConnected: boolean }) {
     const topicRef = useRef<ROSLIB.Topic | null>(null);
-    const { client, status, modules, expectClose } = useRobotInstancesContext();
-    const lucydUnits = client && status === 'connected' ? stopOrder(modules) : [];
-    const canStop = isConnected || lucydUnits.length > 0;
+    const { client, status, expectClose } = useRobotInstancesContext();
+    const lucyd = status === 'connected' ? client : null;
+    const canStop = isConnected || lucyd !== null;
     const looksStoppable = useHeld(canStop, useIsSwitchHeld());
 
     useEffect(() => {
@@ -37,10 +36,8 @@ export function StopLucyButton({ isConnected }: { isConnected: boolean }) {
     const stop = () => {
         if (!canStop) return;
         expectClose();
-        if (client && lucydUnits.length > 0) {
-            for (const unit of lucydUnits) {
-                client.request({ cmd: 'stop', unit }).catch((error: unknown) => console.warn(`lucyd did not confirm stopping ${unit}:`, error));
-            }
+        if (lucyd) {
+            lucyd.request({ cmd: 'shutdown' }).catch((error: unknown) => console.warn('lucyd did not confirm that it stops:', error));
             return;
         }
         topicRef.current?.publish(new ROSLIB.Message({ data: 'stop' }));

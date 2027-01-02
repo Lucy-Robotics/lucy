@@ -4,7 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 import tempfile
 
-from lucy_config_generator.ensure import ensure_generated
+from lucy_config_generator.ensure import ensure_generated_from
 from lucy_config_generator.generated_files import JOINT_LIMITS_FILE
 from lucy_config_generator.limits import generated_limit_mismatches
 from lucy_config_generator.schema import resolve_generated_files
@@ -24,12 +24,13 @@ def render_outputs(
     data: dict,
     config_yaml: str,
     boards_set: set[str] | None,
+    installs_firmware: bool,
     progress: Callable[..., None],
 ) -> None:
     with tempfile.TemporaryDirectory(prefix="lucy_config_pipeline_") as tmp:
         out_dir = Path(tmp)
 
-        # ros2_control + controllers are always regenerated, regardless of
+        # ros2_control + controllers are always rendered here, regardless of
         # simulation_only / build_only / dry_run
         progress(
             phase="generate",
@@ -64,13 +65,13 @@ def render_outputs(
                     format_error_lines(problems),
                 )
 
-        if not request.dry_run:
+        if request.reloads:
             progress(
                 phase="generate",
                 progress=0.5,
                 detail="updating ~/.cache/lucy from active.yaml",
             )
-            ensure_generated(paths.config_dir, paths.robot_root)
+            ensure_generated_from(config_yaml, paths.config_dir, paths.robot_root)
 
         if not request.simulation_only:
             progress(phase="generate", progress=0.7, detail="rendering firmware")
@@ -82,5 +83,5 @@ def render_outputs(
                 targets={"firmware"},
                 simulation_only=False,
             )
-            if not request.dry_run:
+            if installs_firmware:
                 install_firmware_outputs(paths, out_dir, data)

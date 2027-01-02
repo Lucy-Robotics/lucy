@@ -7,6 +7,8 @@ public sealed class UnitLogTail
 {
     private const int FirstReadBytes = 64 * 1024;
     private const int ReadBytes = 1024 * 1024;
+    // What installer/progress.py reports to the control panel, next to the output.
+    private const string ReportPrefix = "progress: ";
     private static readonly Regex Ansi = new(@"\x1B\[[0-?]*[ -/]*[@-~]", RegexOptions.Compiled);
 
     private readonly string _path;
@@ -42,6 +44,7 @@ public sealed class UnitLogTail
         return Encoding.UTF8.GetString(bytes, 0, end).Split('\n')
             .Skip(skipsFirstLine ? 1 : 0)
             .Select(line => Ansi.Replace(line.TrimEnd('\r'), ""))
+            .Where(line => !line.StartsWith(ReportPrefix, StringComparison.Ordinal))
             .ToList();
     }
 }

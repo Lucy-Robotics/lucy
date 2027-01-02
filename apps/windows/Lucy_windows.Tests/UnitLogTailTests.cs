@@ -29,6 +29,13 @@ public class UnitLogTailTests
     }
 
     [Fact]
+    public void TheReportsForThePanel_AreLeftOut()
+    {
+        File.WriteAllText(_path, "one\nprogress: {\"total\": 1}\ntwo\n");
+        Assert.Equal(new[] { "one", "two" }, new UnitLogTail(_path).ReadNew());
+    }
+
+    [Fact]
     public void ABigLog_OpensOnItsLastLines()
     {
         File.WriteAllLines(_path, Enumerable.Range(0, 50_000).Select(line => $"line {line}"));

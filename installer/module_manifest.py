@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import tomllib
 from pathlib import Path
 
 TYPES = {"backends": "backend", "firmwares": "firmware", "drivers": "driver", "addons": "addon", "robots": "robot"}
@@ -13,6 +12,8 @@ TOPIC_ACCESS = {"subscribe", "publish", "both"}
 
 
 def read_manifest(path: Path) -> dict:
+    import tomllib  # Python 3.11: `lucy uninstall` also runs on the older ones that Lucy accepts.
+
     data = tomllib.loads(path.read_text(encoding="utf-8"))
     if set(data) - TABLES or any(set(t) - {"requires"} for t in data.get("when", {}).values()):
         raise SystemExit(f"{path}: a manifest holds only `name`, `summary`, `requires = [...]`, [when.<module>], [e2e], [api], [pixi...], [units...] and [tags...] tables")

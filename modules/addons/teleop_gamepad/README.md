@@ -23,7 +23,8 @@ The panel publishes `sensor_msgs/Joy` on `/lucy/teleop_gamepad/panel_joy` as soo
 A gamepad plugged into the device showing the panel is read with the browser Gamepad API: press a button once so the browser shows it.
 The drive pad in the wheel drive card drives while pressed: up is forward, left steers left, and releasing it stops.
 Its knob follows that gamepad and the keyboard too, gray until the deadman is held.
-W or Up and S or Down drive, A or Left and D or Right steer, and Space stops; keys typed in a text field are ignored.
+W or Up and S or Down drive, A or Left and D or Right steer, and Space stops.
+Keys that a text field or a slider uses do not drive, but while a drive key is held, these keys and Space only act on the robot.
 The gamepad plugged into the robot wins while its deadman is held, otherwise the panel does.
 A source silent for 0.2 s is ignored and stops the car, so a frozen tab or a dropped Wi-Fi link stops it too.
 When the link comes back, the inputs it held back for over 0.2 s count as the deadman released: the car never replays them.

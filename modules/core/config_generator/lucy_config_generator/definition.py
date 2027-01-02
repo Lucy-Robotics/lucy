@@ -57,21 +57,30 @@ def _stamped(text: str, robot_package: str, definition_id: str) -> str:
     return set_root_block(text, DEFINITION_KEY, stamp)
 
 
+def read_definition(package_root: Path) -> str | None:
+    path = definition_file(package_root)
+    return path.read_text(encoding="utf-8") if path.is_file() else None
+
+
+def active_source(active_text: str, definition_text: str | None) -> str | None:
+    if definition_text is None:
+        return active_text
+    stamped = read_root_block(active_text, DEFINITION_KEY).get("hash")
+    if stamped != definition_hash(definition_text):
+        return None
+    return with_actuator_models_of(definition_text, active_text)
+
+
 def generation_source(config_dir: Path, package_root: Path, robot_package: str) -> str:
     active = config_dir / "active.yaml"
-    definition = definition_file(package_root)
+    definition = read_definition(package_root)
     if active.is_file():
-        active_text = active.read_text(encoding="utf-8")
-        if not definition.is_file():
-            return active_text
-        stamped = read_root_block(active_text, DEFINITION_KEY).get("hash")
-        text = definition.read_text(encoding="utf-8")
-        if stamped == definition_hash(text):
-            return with_actuator_models_of(text, active_text)
-        return seeded_text(robot_package, text)
-    if definition.is_file():
-        return seeded_text(robot_package, definition.read_text(encoding="utf-8"))
+        source = active_source(active.read_text(encoding="utf-8"), definition)
+        if source is not None:
+            return source
+    if definition is not None:
+        return seeded_text(robot_package, definition)
     raise FileNotFoundError(
         f"no {active} and no robot definition to seed it "
-        f"from ({definition} is missing; rebuild {robot_package}?)"
+        f"from ({definition_file(package_root)} is missing; rebuild {robot_package}?)"
     )

@@ -15,10 +15,12 @@ from .robot_paths import robot_description_paths
 from .stack_inputs import StackInputs
 
 
-def xacro_arguments(robot_root: Path, backend: str, inputs: StackInputs) -> list[str]:
+def xacro_arguments(
+    robot_root: Path, backend: str, inputs: StackInputs, meshes: Path | None = None
+) -> list[str]:
     _urdf_xacro, base_path = robot_description_paths(robot_root)
     return [
-        f"base_path:={base_path.as_posix()}",
+        f"base_path:={(meshes or base_path).as_posix()}",
         f"use_mock_hardware:={str(backend == 'emulator').lower()}",
         f"controller_config:={inputs.controllers_yaml.as_posix()}",
         *inputs.xacro_mappings(),
@@ -55,6 +57,10 @@ def write_urdf(
 
 
 def write_robot_urdf(
-    robot_root: Path, backend: str, inputs: StackInputs, output: Path
+    robot_root: Path,
+    backend: str,
+    inputs: StackInputs,
+    output: Path,
+    meshes: Path | None = None,
 ) -> None:
-    write_urdf(robot_root, xacro_arguments(robot_root, backend, inputs), output)
+    write_urdf(robot_root, xacro_arguments(robot_root, backend, inputs, meshes), output)

@@ -2,15 +2,16 @@
 string robot_package          # e.g. "inmoov_urdf"
 string mapping_file           # config name or path (empty = active config)
 string[] boards_to_flash      # board names to flash (empty = all boards)
-bool dry_run                  # validate + generate only, no build/flash
-bool build_only               # validate + generate + build, no flash
-bool simulation_only          # skip build/flash; generate sim ros2_control + reload
+bool dry_run                  # validate + render only; wins over the other flags, changes nothing
+bool build_only               # validate + render + build; no cache update, flash or reload.
+                              # Refused with simulation_only
+bool simulation_only          # generate sim ros2_control + reload; no build/flash
 ---
 # Result
-bool success
+bool success                  # true only if every requested phase completed
 string message
 string config_name            # name of the config that was applied
-string[] boards_flashed       # board names that were successfully flashed
+string[] boards_flashed       # boards confirmed flashed, also filled when success is false
 string[] errors               # per-phase error messages (if any)
 ---
 # Feedback

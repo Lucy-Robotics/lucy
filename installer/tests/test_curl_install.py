@@ -78,7 +78,7 @@ class Machine:
     def install(self, *args, **env):
         result = subprocess.run(
             ["/bin/sh", "-s", "--", *args], input=SCRIPT.read_text(), text=True, capture_output=True,
-            cwd=self.root, timeout=20, env={"PATH": str(self.bin), "LOG": str(self.log), "HOME": str(self.root), "ARCHIVE": str(self.archive), "NO_GITHUB": "", **env})
+            cwd=self.root, timeout=20, env={"PATH": str(self.bin), "LOG": str(self.log), "HOME": str(self.root), "ARCHIVE": str(self.archive), "NO_GITHUB": "", "LANG": "en_US.UTF-8", **env})
         log = re.sub(r"/lucy\.\w{6}\b", "/lucy.tmp", self.log.read_text())
         return result.returncode, result.stdout + result.stderr, log.splitlines()
 
@@ -103,7 +103,7 @@ def steps(machine):
             f"{git}remote add origin https://github.com/Lucy-Robotics/lucy",
             f"{git}config branch.master.remote origin",
             f"{git}config branch.master.merge refs/heads/master",
-            f"{git}fetch --quiet --depth 1 origin abc123",
+            f"{git}fetch --quiet --depth 1 origin abc123:refs/remotes/release/packages",
             f"{git}reset --quiet --hard FETCH_HEAD",
             "pixi install --locked --manifest-path .lucy/packages/pixi.toml",
             "lucy install", COMPLETION]
@@ -134,7 +134,7 @@ def test_the_folder_of_the_lucy_command_is_added_once_to_the_path(machine, shell
     if startup_file is None:
         assert f"To start it: {commands}/lucy" in out and not list(machine.root.glob(".*rc"))
         return
-    assert "To start it: lucy, in a new terminal" in out
+    assert "To start it: lucy in a new terminal\n" in out
     assert (machine.root / startup_file).read_text().count(f'export PATH="{commands}:$PATH"') == 1
 
 
