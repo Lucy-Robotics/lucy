@@ -36,10 +36,8 @@ FULL_ONLY_FEATURES = ["e2e"]
 TEST_ENVIRONMENTS = {"minimal-e2e": "minimal"}
 ENVIRONMENTS = {"minimal": ["cli"], "default": ["cli", "hardware", "mujoco"]}
 PROFILES = {"minimal": ["emulator", "so_arm101_urdf"], "default": ["hardware", "mujoco"],
-            "default_phone": ["hardware"],  # MuJoCo does not run on a phone
             "default_inmoov": ["lucy", "control_panel", "emulator", "inmoov_urdf", "hardware", "reset"],
             "default_car": ["lucy", "control_panel", "emulator", "robocar_urdf", "teleop_gamepad", "video_stream"]}
-TICKED_PROFILES = {"default", "default_phone"}
 SOLVE_GROUP = "lucy"
 SINGLETONS = {"modules/core": "core", "modules/lucy": "core", "control_panel": "panel"}  # modules with no type folder
 
@@ -202,13 +200,13 @@ def render_pixi(current: str, modules: list[dict]) -> str:
 
 
 def profiles(modules: list[dict]) -> dict[str, list[str]]:
-    """The modules each profile picks: those of TICKED_PROFILES add the portal's, `full` every module a user chooses."""
+    """The modules each profile picks: `default` adds the portal's, `full` every module a user chooses."""
     ids = [m["id"] for m in modules]
     for name, picks in PROFILES.items():
         if set(picks) - set(ids):
             raise SystemExit(f"profile {name}: unknown modules {sorted(set(picks) - set(ids))}")
     ticked = [m["id"] for m in modules if m["default"]]
-    picked = {n: list(dict.fromkeys([*(ticked if n in TICKED_PROFILES else ["core"]), *p])) for n, p in PROFILES.items()}
+    picked = {n: list(dict.fromkeys([*(ticked if n == "default" else ["core"]), *p])) for n, p in PROFILES.items()}
     return {**picked, "full": [m["id"] for m in modules if m["module_type"] not in ("firmware", "driver")]}
 
 

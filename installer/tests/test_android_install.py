@@ -1,53 +1,78 @@
-"""installer/android/install.sh, run with fake Termux commands."""
-
-import json
-import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT), str(ROOT.parent)]
-import gen_modules  # noqa: E402
-import install  # noqa: E402
-import module_selection  # noqa: E402
+INSTALLER = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(INSTALLER))
+import local_environment  # noqa: E402
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="POSIX stand-ins for the Termux commands")
 
-
-def modules_installed(tmp_path, *args, answer=""):
-    """The modules that the install.py command run in the Ubuntu container installs."""
-    log = tmp_path / "log"
-    for name in ("pkg", "proot-distro", "termux-wake-lock", "install", "clang"):
-        (tmp_path / name).write_text(f'#!/bin/sh\necho "{name} $*" >> "{log}"\n')
-        (tmp_path / name).chmod(0o755)
-    script = (ROOT / "android" / "install.sh").read_text().replace("</dev/tty", "")  # The tests have no terminal.
-    subprocess.run(["/bin/sh", "-c", script, "sh", *args], input=answer, text=True, check=True, timeout=20,
-                   env={"PATH": f"{tmp_path}:/usr/bin:/bin", "PREFIX": str(tmp_path)})
-    text = log.read_text()
-    options = re.search(r"python3 install\.py (.*)", text).group(1).split()
-    cat = module_selection.catalog()
-    return module_selection.resolve(install.parse_args(options).modules, cat), "usb_serial_bridge" in text
+MANIFEST = f"[environments]\n{local_environment.END}\n"
+INSTALL_PY = """import sys
+from pathlib import Path
+Path("installed").write_text(" ".join([Path("version").read_text().strip(), *sys.argv[1:]]))
+"""
 
 
-@pytest.mark.parametrize("args, answer", [(["--hardware"], ""), ([], "y\n")])
-def test_a_phone_that_drives_an_arm_gets_the_default_addons_and_hardware_without_a_simulator(tmp_path, args, answer):
-    modules, usb_bridge = modules_installed(tmp_path, *args, answer=answer)
-    assert usb_bridge and {"control_panel", "emulator", "hardware", "host", "so_arm101_urdf", "poses"} <= set(modules)
-    assert not {"mujoco", "gazebo"} & set(modules)
+def git(folder, *command):
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", *command],
+                   cwd=folder, check=True)
 
 
-def test_a_phone_that_drives_an_arm_gets_an_addon_later_ticked_by_default(tmp_path, monkeypatch):
-    modules = gen_modules.load_manifests(ROOT.parent)
-    addon = next(m for m in modules if m["module_type"] == "addon" and not m["default"])
-    addon["default"] = True
-    cat = json.loads(gen_modules.render_modules_json(modules))
-    monkeypatch.setattr(module_selection, "catalog", lambda *_: cat)
-    assert addon["id"] in modules_installed(tmp_path, "--hardware")[0]
+def release(repo, version):
+    (repo / "version").write_text(version)
+    (repo / "pixi.toml").write_text(f"{MANIFEST}# {version}\n")
+    (repo / "pixi.lock").write_text(version)
+    git(repo, "add", ".")
+    git(repo, "commit", "-qm", version)
 
 
-def test_a_phone_without_an_arm_gets_no_hardware(tmp_path):
-    modules, usb_bridge = modules_installed(tmp_path, answer="n\n")
-    assert not usb_bridge and "emulator" in modules and "hardware" not in modules
+@pytest.fixture
+def outdated_phone(tmp_path):
+    repo = tmp_path / "github"
+    (repo / "installer").mkdir(parents=True)
+    shutil.copy(INSTALLER / "local_environment.py", repo / "installer")
+    (repo / "install.py").write_text(INSTALL_PY)
+    git(repo, "init", "-q")
+    release(repo, "old")
+    (tmp_path / "home").mkdir()
+    git(tmp_path, "clone", "-q", str(repo), "home/lucy")
+    release(repo, "new")
+    commands = tmp_path / "commands"
+    commands.mkdir()
+    for name in ("pkg", "termux-wake-lock", "install", "clang", "apt"):
+        (commands / name).write_text(f'#!/bin/sh\necho "{name} $*" >> "{tmp_path}/log"\n')
+    (commands / "proot-distro").write_text('#!/bin/sh\n[ "$1" = login ] || exit 0\nshift 3\nexec "$@"\n')
+    for command in commands.iterdir():
+        command.chmod(0o755)
+    (commands / "python3").symlink_to(sys.executable)
+    return tmp_path
+
+
+def run_installer(outdated_phone, *args, answer=""):
+    script = (INSTALLER / "android" / "install.sh").read_text().replace("</dev/tty", "")
+    subprocess.run(["/bin/sh", "-c", script, "sh", *args], input=answer, text=True, check=True, timeout=60,
+                   env={"PATH": f"{outdated_phone / 'commands'}:/usr/bin:/bin", "PREFIX": str(outdated_phone), "HOME": str(outdated_phone / "home")})
+    return (outdated_phone / "home" / "lucy" / "installed").read_text(), "usb_serial_bridge" in (outdated_phone / "log").read_text()
+
+
+@pytest.mark.parametrize("args, answer, profile, usb_bridge", [
+    (["--hardware"], "", "default", True), ([], "y\n", "default", True), ([], "n\n", "minimal", False)])
+def test_a_phone_gets_the_default_install_and_the_usb_bridge_only_to_drive_an_arm(outdated_phone, args, answer, profile, usb_bridge):
+    assert run_installer(outdated_phone, *args, answer=answer) == (f"new --profile {profile}", usb_bridge)
+
+
+def test_a_phone_with_a_local_environment_is_updated_before_the_install(outdated_phone):
+    clone = outdated_phone / "home" / "lucy"
+    local_environment.ensure(clone, ["core", "teleop_gamepad"])
+    (clone / "pixi.lock").write_text("relocked")
+    assert run_installer(outdated_phone, "--hardware")[0].startswith("new ")
+
+
+def test_a_phone_without_internet_installs_the_clone_it_has(outdated_phone):
+    (outdated_phone / "github").rename(outdated_phone / "offline")
+    assert run_installer(outdated_phone, "--hardware")[0] == "old --profile default"
