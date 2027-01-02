@@ -257,6 +257,37 @@ test('a gamepad deadman held while taking control is never reported released, an
     }
 });
 
+test('without a choice, the panel sends its gamepad only when the window would show it, and the keys always drive', async () => {
+    let pads: object[] = [];
+    const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: i === GUIDE, value: i === GUIDE ? 1 : 0, touched: false }));
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => pads });
+    globalThis.requestAnimationFrame = (frame) => setTimeout(frame, 16) as unknown as number;
+    globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
+    localStorage.clear();
+    const { ros, view, joys } = await renderWheelDrive(true, DRIVING);
+    try {
+        const robotGamepad = () => ros.receive('/joy', { axes: Array(6).fill(0), buttons: Array(15).fill(0) });
+        const sendsDeadman = () => joys().at(-1)?.buttons[5] === 1;
+        await robotGamepad();
+        pads = [{ connected: true, id: 'pad', mapping: 'standard', axes: [0, 0, 0, 0], buttons }];
+        await act(() => wait(60));
+        await robotGamepad();
+        await act(() => wait(120));
+        assert.equal(joys().filter((joy) => joy.buttons[5] === 1).length, 0);
+        await key('keydown', 'KeyW');
+        assert.ok(await waitFor(sendsDeadman));
+        await key('keyup', 'KeyW');
+        assert.ok(await waitFor(() => !sendsDeadman()));
+        assert.ok(await waitFor(sendsDeadman));
+    } finally {
+        await view.unmount();
+        await ros.setConnection('disconnected');
+        Reflect.deleteProperty(navigator, 'getGamepads');
+        Reflect.deleteProperty(globalThis, 'requestAnimationFrame');
+        Reflect.deleteProperty(globalThis, 'cancelAnimationFrame');
+    }
+});
+
 test('a window blur releases the keys and stops publishing', async () => {
     const { ros, view, joys } = await keyboardDriving();
     await act(async () => { window.dispatchEvent(new window.Event('blur')); });

@@ -17,8 +17,6 @@ class AxisBinding:
 
 @dataclass(frozen=True)
 class Controls:
-    """With `reverse` bound, throttle and reverse are triggers; else throttle is a stick."""
-
     deadman: int
     throttle: AxisBinding
     steering: AxisBinding
