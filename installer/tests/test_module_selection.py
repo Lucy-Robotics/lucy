@@ -237,6 +237,19 @@ def test_mujoco_brings_the_control_chain_and_nothing_of_the_real_boards():
     assert {"lucy_ros2_control_hardware", "lucy_feetech"} <= {p for m in brought for p in m["packages"]}
 
 
+@pytest.mark.parametrize("backend", ["mujoco", "emulator", "hardware"])
+def test_the_leader_arm_has_its_serial_library_with_every_backend(backend, monkeypatch):
+    import tomllib
+
+    monkeypatch.delenv("LUCY_PIXI_ENV", raising=False)
+    cat = ms.catalog()
+    modules = ms.resolve([backend, "teleop_leader", "so_arm101_urdf"], cat)
+    name = ms.environment(modules, cat)
+    features = next((e["features"] for e in cat["environments"] if e["name"] == name), ms.local_features(modules, cat))
+    pixi = tomllib.loads((ROOT.parent / "pixi.toml").read_text())
+    assert any("pyserial" in pixi["feature"][f].get("dependencies", {}) for f in features), name
+
+
 def test_an_update_keeps_the_hardware_backend_that_came_with_mujoco_until_it_is_removed(tmp_path):
     cat = ms.catalog()
     (tmp_path / ".lucy").mkdir()

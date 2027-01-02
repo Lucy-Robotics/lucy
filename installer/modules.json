@@ -760,7 +760,7 @@
         "lucy_teleop"
       ],
       "panel": true,
-      "pixi_feature": false,
+      "pixi_feature": true,
       "e2e": null,
       "api": {
         "service": [
@@ -961,7 +961,8 @@
       "features": [
         "core",
         "hardware",
-        "cli"
+        "cli",
+        "teleop_leader"
       ]
     },
     {
@@ -976,6 +977,7 @@
         "oak_camera",
         "ros_gui",
         "teleop_gamepad",
+        "teleop_leader",
         "video_stream"
       ]
     }
