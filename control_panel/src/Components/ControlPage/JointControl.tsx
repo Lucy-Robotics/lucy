@@ -13,6 +13,7 @@ import { useHeldArrow } from '../../hooks/useHeldArrow.ts';
 import { JointMoveContext, useMovingValue } from '../../hooks/useJointMove.ts';
 
 import { radianToDegree, degreeToRadian } from "../../Utils/math.utils.ts";
+import { DEFAULT_ARROW_STEP, storedArrowStep } from '../../Utils/arrowStep.ts';
 import { shownAngleText, toShownAngle } from '../../Utils/jointAngleText.ts';
 import { clampRad, restValueOf } from '../../Utils/actuatorJointMapping.ts';
 import {
@@ -191,7 +192,13 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
     return convertInputValue(shown);
   };
 
-  const heldArrow = useHeldArrow({ shown: currentDisplay, step, toDisplayValue, toJointValue, onMove: handleSliderChange, onRelease: handleSliderAfterChange });
+  const getPressStep = () => {
+    const degrees = storedArrowStep();
+    if (degrees === DEFAULT_ARROW_STEP) return step;
+    return showDegrees ? degrees : degreeToRadian(degrees);
+  };
+
+  const heldArrow = useHeldArrow({ shown: currentDisplay, step, getPressStep, toDisplayValue, toJointValue, onMove: handleSliderChange, onRelease: handleSliderAfterChange });
   const { forget: forgetHeldArrow } = heldArrow;
 
   const cancelHold = useCallback(() => {

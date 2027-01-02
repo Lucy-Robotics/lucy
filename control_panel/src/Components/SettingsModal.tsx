@@ -35,6 +35,7 @@ import { replayTour } from '../features/controlTour/tourCompletion.ts';
 import { MovableModal } from './MovableModal';
 import { PipelineDiagnostics } from './PipelineDiagnostics';
 import { refreshAllPipelines } from '../Services/pipelineProbes';
+import { ARROW_STEP_SETTING, DEFAULT_ARROW_STEP, MAX_ARROW_STEP, storedArrowStep } from '../Utils/arrowStep.ts';
 import { usePaginatedCategories } from '../contexts/PaginatedCategoriesContext';
 
 const { Text } = Typography;
@@ -74,6 +75,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         isAutoConnectEnabled
     );
     const showDegrees = useShowDegrees();
+    const [arrowStep, setArrowStep] = useState(storedArrowStep);
     const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
     const { categoriesPerPage, setCategoriesPerPage } = usePaginatedCategories();
 
@@ -193,6 +195,43 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         isOffRed={false}
                         centerTitle={false}
                     />
+                </Form.Item>
+
+                <Form.Item
+                    label={
+                        <Text
+                            style={{
+                                color: UI_TEXT_PRIMARY_ON_DARK,
+                                fontWeight: 'bold',
+                            }}
+                        >
+                            Arrow key step
+                        </Text>
+                    }
+                    tooltip={{
+                        title: 'How far one press of an arrow key moves a joint slider.',
+                        icon: <InfoCircleOutlined />,
+                        zIndex: 1100,
+                    }}
+                >
+                    <Space.Compact block>
+                        <InputNumber
+                            aria-label="Arrow key step"
+                            min={DEFAULT_ARROW_STEP}
+                            max={MAX_ARROW_STEP}
+                            step={0.1}
+                            precision={1}
+                            value={arrowStep}
+                            onChange={(value) => {
+                                if (value !== null) {
+                                    setArrowStep(value);
+                                    localStorage.setItem(ARROW_STEP_SETTING, String(value));
+                                }
+                            }}
+                            style={{ width: '100%' }}
+                        />
+                        <Space.Addon>°</Space.Addon>
+                    </Space.Compact>
                 </Form.Item>
 
                 <Form.Item

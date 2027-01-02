@@ -23,6 +23,7 @@ interface HeldArrowOptions {
     /** What the slider shows, in the unit of `step`. */
     shown: number;
     step: number;
+    getPressStep: () => number;
     toDisplayValue: (jointValue: number) => number;
     toJointValue: (displayValue: number) => number;
     onMove: (jointValue: number) => void;
@@ -33,7 +34,7 @@ const DIRECTIONS: Record<string, number> = { ArrowRight: 1, ArrowUp: 1, ArrowLef
 const OTHER_SLIDER_KEYS = ['Home', 'End', 'PageUp', 'PageDown'];
 
 /** The arrow keys of a slider, in its place: one step for a press, then the time held makes the others, faster and faster. */
-export function useHeldArrow({ shown, step, toDisplayValue, toJointValue, onMove, onRelease }: HeldArrowOptions) {
+export function useHeldArrow({ shown, step, getPressStep, toDisplayValue, toJointValue, onMove, onRelease }: HeldArrowOptions) {
     const heldArrow = useRef<HeldArrow | null>(null);
 
     const forget = useCallback(() => {
@@ -95,7 +96,8 @@ export function useHeldArrow({ shown, step, toDisplayValue, toJointValue, onMove
             };
             heldArrow.current = held;
         }
-        held.jointValue = toJointValue(held.start + direction * heldSteps(e.timeStamp - held.since) * step);
+        const stepsAfterPress = heldSteps(e.timeStamp - held.since) - 1;
+        held.jointValue = toJointValue(held.start + direction * (getPressStep() + stepsAfterPress * step));
         held.hasMoved ||= toDisplayValue(held.jointValue) !== held.start;
         sendSoon();
     };
