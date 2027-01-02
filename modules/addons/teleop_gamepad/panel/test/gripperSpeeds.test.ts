@@ -28,7 +28,7 @@ function tipOf([base, shoulder, elbow, wrist]: number[]): Vector3 {
     return new Vector3(reach * Math.cos(base), reach * Math.sin(base), height);
 }
 
-function drive(start: number[], velocity: Vector3, seconds: number, others: Record<string, number> = {}, sag = 0) {
+function drive(start: number[], velocity: Vector3, seconds: number, others: Record<string, number> = {}, sag = 0, isWristJammed = false) {
     const arm = gripperArm(ARM_URDF, LOWEST_M)!;
     let angles = start;
     let fastest = 0;
@@ -39,6 +39,7 @@ function drive(start: number[], velocity: Vector3, seconds: number, others: Reco
         const speeds = arm.speeds(velocity, others, WRIST, states, at, TICK_S);
         fastest = Math.max(fastest, ...Object.values(speeds).map(Math.abs));
         angles = states.map(({ name, currentValue }) => Math.min(LIMIT, Math.max(-LIMIT, currentValue + ({ ...others, ...speeds }[name] ?? 0) * TICK_S)));
+        if (isWristJammed) angles[3] = start[3];
         lowest = Math.min(lowest, tipOf([angles[0], angles[1] + sag, angles[2], angles[3]]).z);
     }
     return { angles, tip: tipOf(angles), fastest, lowest };
@@ -112,6 +113,11 @@ test('whatever the sticks and the wrist do together, the tool stays above the lo
 test('an arm that hangs under its target stops on its measured height', () => {
     const sagging = drive(ABOVE_THE_TABLE, new Vector3(0, 0, -0.1), 2, {}, 0.05);
     assert.ok(sagging.lowest > LOWEST_M - 0.002, `${sagging.lowest}`);
+});
+
+test('a wrist that should lift the tool but is jammed does not let the arm go down in its place', () => {
+    const jammed = drive(ABOVE_THE_TABLE, new Vector3(0.1, 0, -0.1), 4, { Wrist: -3 }, 0, true);
+    assert.ok(jammed.lowest > LOWEST_M - 0.002, `${jammed.lowest}`);
 });
 
 test('the tool goes down more slowly as its measured height gets near the lowest one', () => {
