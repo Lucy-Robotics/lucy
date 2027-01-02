@@ -56,7 +56,7 @@ test('the switcher is free while nobody controls and locks while another client 
     await ros.setConnection('disconnected');
 });
 
-test('picking a robot asks the backend for it, and only the button clicked changes until the robot is there', async () => {
+test('picking a robot asks the backend for it, and only the button clicked and a grey take control change until the robot is there', async () => {
     const { ros, page, switcher } = await renderRunningControlPage();
     await act(async () => switcher()!.click());
     await clickMenuItem('Marty');
@@ -74,7 +74,7 @@ test('picking a robot asks the backend for it, and only the button clicked chang
         assert.equal(page.container.querySelector('.joint-skeleton, .wait-notice, .menu-placeholder, .lucy-loader'), null, when);
         assert.match(page.container.textContent!, /neck/, when);
         assert.equal(control().disabled, true, when);
-        assert.ok(!control().classList.contains('is-unavailable'), `${when}, take control is not greyed`);
+        assert.ok(control().classList.contains('is-unavailable'), `${when}, take control is greyed`);
     };
     assertUnchanged('after the click');
     await ros.setConnection('disconnected');
@@ -88,6 +88,7 @@ test('picking a robot asks the backend for it, and only the button clicked chang
     assert.ok(await waitFor(() => !page.container.querySelector('.switch-ring')));
     assert.equal(page.container.querySelector('.joint-skeleton, .wait-notice'), null);
     assert.equal(control().disabled, false);
+    assert.ok(!control().classList.contains('is-unavailable'));
     await page.unmount();
     await ros.setConnection('disconnected');
 });
@@ -233,4 +234,16 @@ test('the Addons button at the bottom of the rail shows once the module list is 
     assert.match(document.body.textContent!, /MANAGE ADDONS/);
     await page.unmount();
     await ros.setConnection('disconnected');
+});
+
+test('a browser that lucyd refuses, as on a phone, shows the dot of a new module from the list of the launcher', async () => {
+    localStorage.setItem('lucy_seen_modules', JSON.stringify(['core', 'inmoov_urdf']));
+    const { ros, page, switcher } = await renderRunningControlPage();
+    const hasDot = () => switcher()!.parentElement!.querySelector('.new-dot') !== null;
+    await ros.receive('/lucy/modules', JSON.stringify({ modules: [], installed: ['core', 'inmoov_urdf', 'marty_urdf'] }));
+    const isNew = await waitFor(hasDot);
+    await page.unmount();
+    await ros.setConnection('disconnected');
+    localStorage.removeItem('lucy_seen_modules');
+    assert.ok(isNew);
 });

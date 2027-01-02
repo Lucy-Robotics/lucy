@@ -19,9 +19,7 @@ def generate_launch_description():
             DeclareLaunchArgument("controllers_yaml", default_value=""),
             DeclareLaunchArgument("use_mock_hardware", default_value="false"),
             DeclareLaunchArgument("autostart", default_value="true"),
-            DeclareLaunchArgument(
-                "ros2_control_file", default_value="inmoov_ros2_control.xacro"
-            ),
+            DeclareLaunchArgument("ros2_control_file", default_value=""),
             DeclareLaunchArgument("config_dir", default_value=""),
             DeclareLaunchArgument("package_root", default_value=""),
             DeclareLaunchArgument("bridge_when_uncalibrated", default_value="false"),

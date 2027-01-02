@@ -4,7 +4,7 @@ import copy
 from pathlib import Path
 
 from lucy_config_generator.generate import generate_from_xacro_string_for_tests
-from lucy_config_generator.generated_files import resolve_generated_files
+from lucy_config_generator.schema import resolve_generated_files
 from lucy_config_generator.schema import validate_hardware_yaml
 
 import pytest

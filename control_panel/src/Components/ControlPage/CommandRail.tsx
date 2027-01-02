@@ -10,6 +10,7 @@ import type { MenuProps } from 'antd';
 import { EllipsisOutlined } from '@ant-design/icons';
 import { canHover } from '../../Utils/canHover.ts';
 import { splitRailOverflow } from './railOverflow.ts';
+import { NewDot } from '../NewDot.tsx';
 
 export const COMMAND_RAIL_WIDTH = 74;
 
@@ -25,6 +26,9 @@ export interface RailItem {
     disabledReason?: string;
     danger?: boolean;
     menu?: MenuProps;
+    /** Just installed, and not looked at yet. */
+    isNew?: boolean;
+    onSeen?: () => void;
 }
 
 export interface RailGroup {
@@ -67,12 +71,13 @@ export const CommandRail = React.forwardRef<HTMLDivElement, CommandRailProps>(
             ? splitRailOverflow<RailItem, RailGroup>(groups, capacity)
             : { shown: groups, hidden: [] };
         const [moreOpen, setMoreOpen] = useState(false);
+        const isMoreNew = hidden.some(({ isNew }) => isNew);
 
         const renderButton = (item: RailItem) => (
             <button
                 type="button"
                 className={`rail-btn${item.danger ? ' rail-btn-danger' : ''}`}
-                aria-label={item.label}
+                aria-label={item.isNew ? `${item.label}, new` : item.label}
                 aria-pressed={item.active}
                 aria-haspopup={item.menu ? 'menu' : undefined}
                 disabled={item.disabled}
@@ -91,6 +96,7 @@ export const CommandRail = React.forwardRef<HTMLDivElement, CommandRailProps>(
                     key={item.key}
                     placement={placement}
                     title={item.disabled ? (item.disabledReason ?? item.label) : (canHover ? item.label : undefined)}
+                    onOpenChange={(isOpen) => { if (isOpen) item.onSeen?.(); }}
                 >
                     <span className="rail-slot">
                         {item.menu && !item.disabled ? (
@@ -98,6 +104,7 @@ export const CommandRail = React.forwardRef<HTMLDivElement, CommandRailProps>(
                                 {button}
                             </Dropdown>
                         ) : button}
+                        {item.isNew && <NewDot />}
                     </span>
                 </Tooltip>
             );
@@ -145,7 +152,8 @@ export const CommandRail = React.forwardRef<HTMLDivElement, CommandRailProps>(
                             )}
                         >
                             <span className="rail-slot">
-                                {renderButton({ key: 'rail-more', icon: <EllipsisOutlined />, label: 'More', caption: 'MORE', active: moreOpen })}
+                                {renderButton({ key: 'rail-more', icon: <EllipsisOutlined />, label: 'More', caption: 'MORE', active: moreOpen, isNew: isMoreNew })}
+                                {isMoreNew && <NewDot />}
                             </span>
                         </Popover>
                     </>

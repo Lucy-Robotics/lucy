@@ -345,6 +345,10 @@ fn restart_the_hardware_stack(sim: &mut Sim, gate: i32) {
         sim.scheduler.restart(&unit);
     }
     sim.settle();
+    finish_the_hardware_start(sim, gate);
+}
+
+fn finish_the_hardware_start(sim: &mut Sim, gate: i32) {
     loop {
         let pending: Vec<String> = sim
             .states
@@ -412,6 +416,36 @@ fn restarting_the_still_uncalibrated_hardware_stack_leaves_ros2_control_failed()
     assert_eq!(*sim.state("hardware.stack@arm"), State::Active);
     for unit in kept_with_the_wizard() {
         assert!(!sim.started.iter().any(|s| s == unit), "{unit} restarted");
+    }
+}
+
+#[test]
+fn restarting_the_hardware_stack_restarts_the_bridges_after_the_urdf() {
+    for robot in ["so_arm101_urdf", "inmoov_urdf", "inmoov_i2_urdf"] {
+        let (mut sim, _dir) = real_instance("lucy.hardware@arm", robot);
+        let bridges: Vec<String> = sim
+            .defs
+            .keys()
+            .filter(|name| name.starts_with(&format!("{robot}.bridge_")))
+            .cloned()
+            .collect();
+        assert!(!bridges.is_empty(), "{robot}");
+        for unit in restart_set("hardware.stack@arm", &sim.world()) {
+            sim.scheduler.restart(&unit);
+        }
+        sim.settle();
+        sim.send("hardware.usb_access@arm", Event::Exited(Exit::Code(0)));
+        sim.settle();
+        assert_eq!(*sim.state("hardware.urdf@arm"), State::Activating);
+        for bridge in &bridges {
+            assert!(sim.stopped.contains(bridge), "{bridge} kept running");
+            assert!(!sim.started.contains(bridge), "{bridge} before the urdf");
+        }
+        finish_the_hardware_start(&mut sim, 0);
+        for bridge in &bridges {
+            assert!(sim.started.contains(bridge), "{bridge} not started");
+            assert_eq!(*sim.state(bridge), State::Active, "{bridge}");
+        }
     }
 }
 

@@ -18,26 +18,30 @@ sys.path[:0] = SOURCES
 
 import bridge_exec  # noqa: E402
 
+RUN_DIR = Path("run") / "left"
+
 
 def test_host_bridge_takes_the_node_only():
     boards = {"linux_so_arm": {"serial_id": "S1"}}
-    assert bridge_exec.bridge_argv("host", "linux_so_arm", boards) == ["so_arm"]
+    assert bridge_exec.bridge_argv("host", "linux_so_arm", boards, RUN_DIR) == ["so_arm"]
 
 
 def test_mcu_bridge_takes_the_only_board_without_serial():
     boards = {"rp2040_arm": {}}
-    assert bridge_exec.bridge_argv("mcu_bridge", "rp2040_arm", boards) == ["arm"]
+    assert bridge_exec.bridge_argv("mcu_bridge", "rp2040_arm", boards, RUN_DIR) == ["arm"]
 
 
 def test_mcu_bridge_passes_the_serial_of_its_board():
     boards = {"rp2040_arm": {"serial_id": " S1 "}, "rp2040_head": {"serial_id": "S2"}}
-    assert bridge_exec.bridge_argv("mcu_bridge", "rp2040_head", boards) == ["head", "S2"]
+    assert bridge_exec.bridge_argv("mcu_bridge", "rp2040_head", boards, RUN_DIR) == ["head", "S2"]
 
 
 def test_mcu_bridge_refuses_a_board_without_serial_among_several():
     boards = {"rp2040_arm": {"serial_id": "S1"}, "rp2040_head": {}}
-    with pytest.raises(ValueError, match="rp2040_head"):
-        bridge_exec.bridge_argv("mcu_bridge", "rp2040_head", boards)
+    with pytest.raises(ValueError, match="rp2040_head: no serial_id") as refusal:
+        bridge_exec.bridge_argv("mcu_bridge", "rp2040_head", boards, RUN_DIR)
+    assert str(RUN_DIR / "source.yaml") in str(refusal.value)
+    assert "restart hardware.stack@left," in str(refusal.value)
 
 
 def test_executable_is_looked_up_in_the_ament_prefixes(tmp_path):
@@ -67,12 +71,53 @@ def test_no_bridge_starts_for_a_servo_without_driver(tmp_path, monkeypatch, caps
     robot = tmp_path / "arm_urdf"
     (robot / "config").mkdir(parents=True)
     (robot / "config" / "control.launch.yaml").write_text("bridge: host\n")
-    hardware_yaml = tmp_path / "source.yaml"
-    hardware_yaml.write_text("actuators:\n  - {id: a, model: unknown/12v}\n")
-    monkeypatch.setattr(bridge_exec, "hardware_yaml_of", lambda _root: hardware_yaml)
+    (tmp_path / "source.yaml").write_text(
+        "boards: {linux_arm: {}}\nactuators:\n  - {id: a, model: unknown/12v}\n"
+    )
     monkeypatch.setattr(bridge_exec, "run_bridge", lambda *_: pytest.fail("bridge started"))
-    assert bridge_exec.main([str(robot), "linux_arm"]) == 1
+    assert bridge_exec.main([str(robot), "linux_arm", str(tmp_path)]) == 1
     assert "unknown/12v" in capsys.readouterr().err
+
+
+@pytest.fixture
+def mcu_robot(tmp_path, monkeypatch):
+    robot = tmp_path / "arms_urdf"
+    (robot / "config").mkdir(parents=True)
+    (robot / "config" / "control.launch.yaml").write_text("bridge: mcu_bridge\n")
+    started = []
+    monkeypatch.setattr(bridge_exec, "bridge_executable", lambda _bridge: "mcu")
+    monkeypatch.setattr(bridge_exec, "run_bridge", lambda argv: started.append(argv) or 0)
+    return robot, started
+
+
+def test_the_serial_comes_from_the_run_folder(mcu_robot, tmp_path):
+    robot, started = mcu_robot
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    (run_dir / "source.yaml").write_text(
+        "boards: {rp2040_arm: {serial_id: S1}, rp2040_head: {serial_id: S2}}\n"
+    )
+    assert bridge_exec.main([str(robot), "rp2040_head", str(run_dir)]) == 0
+    assert started == [["mcu", "head", "S2"]]
+
+
+@pytest.mark.parametrize(
+    "source, message",
+    [
+        (None, "source.yaml is missing: hardware.urdf@ writes it"),
+        ("[: broken", "source.yaml is unreadable"),
+        ("- a list\n", "source.yaml has no boards"),
+    ],
+)
+def test_no_bridge_starts_without_a_readable_config(
+    mcu_robot, tmp_path, capsys, source, message
+):
+    robot, started = mcu_robot
+    if source is not None:
+        (tmp_path / "source.yaml").write_text(source)
+    assert bridge_exec.main([str(robot), "rp2040_head", str(tmp_path)]) == 1
+    assert message in capsys.readouterr().err
+    assert started == []
 
 
 BRIDGE = """

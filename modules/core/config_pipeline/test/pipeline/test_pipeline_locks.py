@@ -36,7 +36,7 @@ def store(rig):
     return store
 
 
-@pytest.mark.parametrize("event", ["cache", "build a", "flash b", "reload"])
+@pytest.mark.parametrize("event", ["hardware files", "build a", "flash b", "reload"])
 def test_other_processes_cannot_change_the_configuration_during_a_run(
     rig, store, elsewhere, event
 ):
@@ -193,7 +193,7 @@ def test_boards_without_a_serial_ignore_a_busy_firmware(rig, tmp_path):
         ("build b", {}, []),
         ("flash b", {}, ["a", "b"]),
         ("flash a", {"boards_to_flash": ("a",)}, ["a"]),
-        ("cache", {"simulation_only": True}, []),
+        ("hardware files", {"simulation_only": True}, []),
     ],
 )
 @pytest.mark.parametrize(

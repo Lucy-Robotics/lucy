@@ -7,9 +7,11 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describeRobot } from './describeRobot.ts';
 import { fakeLucyd } from './fakeLucyd.ts';
 import { fakeRosConnection } from './fakeRosConnection.ts';
+import { HARDWARE_CONFIG } from './fixtures/backendReplies.ts';
 import { ROUTES } from '../src/Constants/routes.ts';
 import { ActiveHardwareRosProvider } from '../src/contexts/ActiveHardwareRosContext.tsx';
 import { RobotInstancesProvider } from '../src/contexts/RobotInstancesContext.tsx';
+import { SwitchHoldProvider, useShareSwitchHold } from '../src/contexts/SwitchHoldContext.tsx';
 import { Navigation } from '../src/Components/Navigation.tsx';
 import ConfigurationTabs from '../src/features/hardwareConfiguration/ConfigurationTabs.tsx';
 
@@ -18,9 +20,9 @@ const EMULATOR = urdf('lucy_emulator_control/EmulatorSystem');
 const GAZEBO = urdf('gz_ros2_control/GazeboSimSystem');
 const REAL = urdf('lucy_ros2_control_hardware/LucySystemHardware');
 
-async function open(description: string, units: readonly string[], state?: { calibrate: string }) {
+async function open(description: string, units: readonly string[], state?: { calibrate: string }, services: Record<string, unknown> = {}) {
     const lucyd = fakeLucyd(['emulator', 'hardware']);
-    const ros = fakeRosConnection();
+    const ros = fakeRosConnection({ services });
     const page = await render(React.createElement(MemoryRouter, { initialEntries: [{ pathname: ROUTES.robotConfiguration, state }] },
         React.createElement(ActiveHardwareRosProvider, null, React.createElement(RobotInstancesProvider, null,
             React.createElement(Navigation),
@@ -74,6 +76,45 @@ for (const [backend, description] of [['Gazebo', GAZEBO], ['real hardware', REAL
         await close();
     });
 }
+
+for (const [answer, backend, robot] of [
+    ['a real robot instead of the emulated one', 'emulator', 'inmoov_urdf'],
+    ['another real robot', 'hardware', 'marty_urdf'],
+]) {
+    test(`no configuration when lucy_api answers for ${answer}`, async () => {
+        const { link, control, close } = await open(REAL, [`lucy.${backend}`], undefined, { '/config/get': { ...HARDWARE_CONFIG(), robot_package: robot } });
+        const isLeft = await waitFor(() => control() !== null);
+        const hasLink = link() !== null;
+        await close();
+        assert.deepEqual({ isLeft, hasLink }, { isLeft: true, hasLink: false });
+    });
+}
+
+test('the configuration button waits for the robot to be loaded, and goes away during a switch', async () => {
+    const ros = fakeRosConnection();
+    let setHeld: (isHeld: boolean) => void;
+    const Holder = () => {
+        const [isHeld, set] = React.useState(false);
+        setHeld = set;
+        useShareSwitchHold(isHeld);
+        return null;
+    };
+    const page = await render(React.createElement(MemoryRouter, null, React.createElement(ActiveHardwareRosProvider, null,
+        React.createElement(SwitchHoldProvider, null, React.createElement(Navigation), React.createElement(Holder)))));
+    const link = () => page.container.querySelector(`nav a[href="${ROUTES.robotConfiguration}"]`);
+    assert.equal(link(), null, 'not connected');
+    await ros.setConnection('connected');
+    assert.equal(link(), null, 'connected, robot still loading');
+    await describeRobot(REAL);
+    assert.ok(link());
+    await act(async () => setHeld(true));
+    assert.equal(link(), null, 'switching, the robot being left still described');
+    await act(async () => setHeld(false));
+    assert.ok(link());
+    await page.unmount();
+    await describeRobot(null);
+    await ros.setConnection('disconnected');
+});
 
 for (const [backend, description] of [['the emulator', EMULATOR], ['Gazebo', GAZEBO]]) {
     test(`Calibrate on ${backend} says how to get the wizard on a device lucyd does not answer`, async () => {

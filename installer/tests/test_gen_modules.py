@@ -327,3 +327,9 @@ def test_the_module_of_another_maker_stays_out_of_the_catalog(tmp_path):
     (shared / "module.toml").write_text('colour = "red"')
     (shared / "package.xml").write_text("<package><name>my_wave</name></package>")
     assert _fixture_module().outputs(root) == before
+
+
+def test_every_profile_can_start_a_robot_and_the_panel():
+    profiles = json.loads((ROOT / "modules.json").read_text(encoding="utf-8"))["profiles"]
+    for name, picks in profiles.items():
+        assert {"lucy", "control_panel", "emulator"} <= set(picks), name
