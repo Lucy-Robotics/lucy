@@ -214,7 +214,8 @@ def test_an_existing_clone_is_updated_and_never_cloned_again(machine):
     machine.develop()
     code, out, log = machine.develop()
     assert code == 0 and "already in lucy" in out
-    assert log[2] == "git -C lucy pull --ff-only" and len(log) == 4
+    assert log[2].startswith("python3 installer/local_environment.py restore ")
+    assert log[3] == "git pull --ff-only" and len(log) == 5
 
 
 def test_without_a_terminal_a_missing_tool_stops_with_the_command_and_never_runs_sudo(machine):
