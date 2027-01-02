@@ -28,9 +28,12 @@ interface Motion {
 const isFar = ({ currentValue, actualValue }: JointControlState, lead: number) =>
     actualValue === undefined || Math.abs(currentValue - actualValue) > lead;
 
-function heldPose(joints: JointControlState[]): Angles {
+const isStill = (angles: number[]) => Math.max(...angles) - Math.min(...angles) < STILL_RAD;
+const isGripping = (angles: number[] = []) => angles.length === LOADED_READINGS && isStill(angles);
+
+function heldPose(joints: JointControlState[], grips: Record<string, number[]>): Angles {
     return Object.fromEntries(joints
-        .filter((joint) => joint.actualValue !== undefined && isFar(joint, 1.5 * MAX_LEAD_RAD))
+        .filter((joint) => joint.actualValue !== undefined && isFar(joint, 1.5 * MAX_LEAD_RAD) && !isGripping(grips[joint.name]))
         .map(({ name, actualValue }) => [name, actualValue!]));
 }
 
@@ -52,13 +55,22 @@ const stoppedAngle = ({ slack, targets }: Motion, measured: number) =>
 export function jointTarget() {
     let target: Angles | null = null;
     let moving: Record<string, Motion> = {};
+    let grips: Record<string, number[]> = {};
 
     return {
+        watchGrips(loaded: string[], joints: JointControlState[]) {
+            grips = Object.fromEntries(joints
+                .filter(({ name, actualValue }) => loaded.includes(name) && actualValue !== undefined)
+                .map(({ name, actualValue }) => [name, [...grips[name] ?? [], actualValue!].slice(-LOADED_READINGS)]));
+        },
+
+        hold: (joints: JointControlState[]): Angles => (target ??= heldPose(joints, grips)),
+
         of: ({ name, currentValue }: JointControlState) => target?.[name] ?? currentValue,
 
         advance(speeds: Angles, joints: JointControlState[], seconds: number, stepped: string[] = [], together: string[] = []): Angles | null {
             if (!target && Object.keys(speeds).length === 0) return null;
-            target ??= heldPose(joints);
+            target ??= heldPose(joints, grips);
             const from = (joint: JointControlState) => target![joint.name] ?? joint.currentValue;
             const share = Math.min(1, ...joints
                 .filter(({ name, actualValue }) => together.includes(name) && actualValue !== undefined)
@@ -94,6 +106,9 @@ export function jointTarget() {
     };
 }
 
+export const loadedJaws = (actions: ActionInfo[], loads: ReadonlyMap<string, number>): string[] =>
+    actions.flatMap(({ joint, released_at }) => (joint && released_at && Math.abs(loads.get(joint) ?? 1) > GRIP_LOAD ? [joint] : []));
+
 const anglesOf = (joints: JointControlState[], goals: Angles, key: 'currentValue' | 'actualValue'): Angles =>
     Object.fromEntries(joints.filter(({ name }) => name in goals).map((joint) => [joint.name, joint[key]!]));
 
@@ -127,14 +142,15 @@ export function triggerGoals() {
         },
 
         stop(joints: JointControlState[], isLifted = false): Angles {
-            const [first] = readings;
+            const recent = readings.slice(-LOADED_READINGS);
             const last = readings.at(-1);
             readings = [];
-            if (!first || !last) return {};
+            if (!last) return {};
             if (isLifted) return last.goals;
-            const measured = anglesOf(joints, first.goals, 'actualValue');
+            const [{ goals }] = recent;
+            const measured = anglesOf(joints, goals, 'actualValue');
             return Object.fromEntries(Object.entries(measured).map(([name, angle]) =>
-                [name, Math.abs(angle - first.measured[name]) < STILL_RAD ? first.goals[name] : angle]));
+                [name, isStill([...recent.map((reading) => reading.measured[name]), angle]) ? goals[name] : angle]));
         },
     };
 }
