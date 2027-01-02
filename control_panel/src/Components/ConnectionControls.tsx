@@ -75,7 +75,7 @@ export const ConnectionControls: React.FC = () => {
             </div>
             {connectionError && (
                 <Alert
-                    message="CONNECTION ERROR"
+                    title="CONNECTION ERROR"
                     description={
                         <div style={{ whiteSpace: 'pre-line', fontFamily: 'monospace' }}>
                             {connectionError}

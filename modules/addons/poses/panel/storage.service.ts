@@ -79,7 +79,7 @@ class LocalStorageService implements StorageService {
     } catch (error) {
       console.error('Failed to save poses to localStorage:', error);
       if (error instanceof Error && error.name === 'QuotaExceededError') {
-        throw new Error('Storage quota exceeded. Please delete some poses to free up space.');
+        throw new Error('Storage quota exceeded. Please delete some poses to free up space.', { cause: error });
       }
       throw error;
     }
@@ -227,7 +227,7 @@ class LocalStorageService implements StorageService {
     } catch (error) {
       console.error('Failed to save animations to localStorage:', error);
       if (error instanceof Error && error.name === 'QuotaExceededError') {
-        throw new Error('Storage quota exceeded. Please delete some items to free up space.');
+        throw new Error('Storage quota exceeded. Please delete some items to free up space.', { cause: error });
       }
       throw error;
     }

@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { URDFJoint, URDFLink, URDFRobot, URDFVisual } from 'urdf-loader/src/URDFClasses.js';
 import { FULL_OPACITY_DIVERGENCE, fadeLinksByDistance } from '../src/Utils/ghostLinks.ts';
 import { RobotGhost } from '../src/Components/RobotGhost.tsx';
+import { JointMoveContext, createJointMoveStore } from '../src/hooks/useJointMove.ts';
 import { useGhostRobot } from '../src/hooks/useGhostRobot.ts';
 import { TARGET_REACHED_TOLERANCE_RAD } from '../src/Utils/robotModel.utils.ts';
 import { jointStateMessageOf, jointPositionsOf } from '../src/Utils/jointStateMessage.ts';
@@ -172,7 +173,31 @@ test('the ghost follows the real robot and takes the target only on the targeted
     await scene.unmount();
 });
 
-test('the ghost is a see-through copy that cannot be clicked and leaves the robot untouched', async () => {
+test('the ghost of a dragged part follows the pointer and is clearly seen from the first degrees', async () => {
+    const { robot } = arm();
+    const ghost = arm().robot;
+    const store = createJointMoveStore();
+    const view = (isDragged: boolean, opacity: number) => React.createElement(JointMoveContext.Provider, { value: store },
+        React.createElement(RobotGhost, { ghost, robot, pose: { Shoulder: 0.5 }, opacity, isDragged }));
+    await act(async () => store.move('Elbow', TARGET_REACHED_TOLERANCE_RAD));
+    const scene = await renderScene(view(true, 0.05));
+    await scene.advanceFrames(30, 0.016);
+    assert.equal(ghost.joints.Elbow.angle, TARGET_REACHED_TOLERANCE_RAD);
+    assert.equal(ghost.joints.Shoulder.angle, 0.5, 'the other targets stay shown');
+    assert.equal(opacityOf(ghost, 'forearm'), 0.4);
+    await act(async () => store.move('Elbow', 1));
+    await scene.advanceFrames(1, 0.016);
+    assert.equal(ghost.joints.Elbow.angle, 1);
+    await scene.update(view(true, 0.7));
+    await scene.advanceFrames(1, 0.016);
+    assert.equal(opacityOf(ghost, 'forearm'), 0.7, 'a stronger ghost stays as it is set');
+    await scene.update(view(false, 0.05));
+    await scene.advanceFrames(1, 0.016);
+    assert.equal(opacityOf(ghost, 'forearm'), 0.05, 'after the release, the setting decides');
+    await scene.unmount();
+});
+
+test('the ghost is a see-through copy that leaves the robot untouched', async () => {
     const { robot, parts } = arm();
     const hook = await renderHook(({ color }) => useGhostRobot(robot, color), { color: '#f7f1e5' });
     const ghost = hook.result.current!;
@@ -185,9 +210,13 @@ test('the ghost is a see-through copy that cannot be clicked and leaves the robo
     assert.equal(new Set(materials).size, 3, 'each link fades on its own material');
     assert.ok(materials.every((m) => m.transparent && !m.depthWrite && m.color.getHexString() === 'f7f1e5'));
     assert.ok(meshes.every((m) => m.renderOrder === 10 && !m.castShadow));
-    const hits: THREE.Intersection[] = [];
-    meshes[0].raycast(new THREE.Raycaster(), hits);
-    assert.equal(hits.length, 0, 'clicks go through the ghost to the robot');
+    const hitsOn = (name: string) => {
+        ghost.updateMatrixWorld(true);
+        return new THREE.Raycaster(new THREE.Vector3(0, 0, 5), new THREE.Vector3(0, 0, -1)).intersectObject(visualOf(ghost, name)).length;
+    };
+    assert.ok(hitsOn('forearm') > 0, 'a ghost part on screen can be grabbed');
+    visualOf(ghost, 'forearm').visible = false;
+    assert.equal(hitsOn('forearm'), 0, 'the pointer goes through a hidden ghost part to the robot');
     assert.ok(!materials.includes(parts.base.mesh.material), 'the real robot keeps its own material');
 
     await hook.rerender({ color: '#00ff41' });

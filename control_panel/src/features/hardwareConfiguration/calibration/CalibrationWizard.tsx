@@ -142,15 +142,15 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
                     showIcon
                     data-testid="calibration-error"
                     data-code={error.code}
-                    message={error.message}
+                    title={error.message}
                     style={{ marginBottom: 12 }}
                 />
             )}
             {status.warnings.map((warning) => (
-                <Alert key={warning} type="warning" showIcon message={warning} style={{ marginBottom: 12 }} />
+                <Alert key={warning} type="warning" showIcon title={warning} style={{ marginBottom: 12 }} />
             ))}
             {status.message && status.phase !== 'recovery' && (
-                <Alert type="info" showIcon message={status.message} style={{ marginBottom: 12 }} />
+                <Alert type="info" showIcon title={status.message} style={{ marginBottom: 12 }} />
             )}
 
             {blocked && status.phase !== 'idle' && (
@@ -162,7 +162,7 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
                     <Alert
                         type="warning"
                         showIcon
-                        message={status.message}
+                        title={status.message}
                         description="Resume to carry on where it stopped. Restore to put the servos back as they were. Discard to drop it without touching the servos."
                         style={{ marginBottom: 12 }}
                     />
@@ -255,7 +255,7 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
                                     type="warning"
                                     showIcon
                                     style={{ marginBottom: 12 }}
-                                    message="Torque is off: the arm is limp and can drop"
+                                    title="Torque is off: the arm is limp and can drop"
                                     description="Support it, and hold it in the middle of each joint's travel, like the 3D view."
                                 />
                                 <ArmCards arms={status.arms.filter((arm) => arm.open)} joints={status.joints} />

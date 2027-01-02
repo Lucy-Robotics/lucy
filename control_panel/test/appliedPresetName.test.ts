@@ -84,7 +84,7 @@ test('connecting a known arm applies the preset bound to it', async () => {
         useBootRouting();
         return null;
     };
-    const view = await render(React.createElement(MemoryRouter, null, React.createElement(Probe)));
+    const view = await render(React.createElement(MemoryRouter, null, React.createElement(ActiveHardwareRosProvider, null, React.createElement(Probe))));
     await connection.setConnection('connected');
     await waitFor(() => applied.length > 0);
     assert.deepEqual(applied, [PRESET]);
@@ -99,7 +99,7 @@ test('a preset refused without a reason when connecting an arm says so and is no
         useBootRouting();
         return null;
     };
-    const view = await render(React.createElement(MemoryRouter, null, React.createElement(Probe)));
+    const view = await render(React.createElement(MemoryRouter, null, React.createElement(ActiveHardwareRosProvider, null, React.createElement(Probe))));
     await connection.setConnection('connected');
     await waitFor(() => warning.mock.callCount() > 0);
     assert.match(String(warning.mock.calls[0]?.arguments[0].description), /Could not activate the preset\./);

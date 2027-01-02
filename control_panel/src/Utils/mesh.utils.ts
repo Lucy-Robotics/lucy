@@ -55,6 +55,7 @@ export async function decodeStlPayload(payload: MeshPayload): Promise<ArrayBuffe
         } catch (e) {
             throw new Error(
                 `failed to inflate zlib_base64 STL: ${formatCaughtError(e)}`,
+                { cause: e },
             );
         }
     }
