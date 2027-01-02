@@ -54,6 +54,7 @@ export const STATUS_ACTIVE = '#00FF41';
 export const STATUS_ERROR = '#FF4343';
 export const STATUS_WARNING = '#FFAA00';
 export const STATUS_INFO = '#00D8FF';
+export const OVERHEATED_COLOR = '#ff2020';
 
 export function hexToRgb(hex: string): { r: number; g: number; b: number } {
     const clean = hex.replace('#', '');

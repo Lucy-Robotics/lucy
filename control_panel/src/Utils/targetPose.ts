@@ -5,6 +5,7 @@
 
 import type { JointControlState } from '../Constants/robotTypes';
 import { TARGET_REACHED_TOLERANCE_RAD } from './robotModel.utils.ts';
+import { ANGLE_NOISE_RAD } from './servoNoise.ts';
 import type { JointMove } from '../hooks/useJointMove';
 import type { JointPositions } from './jointStateMessage';
 
@@ -19,6 +20,16 @@ export function actualPoseOf(joints: JointControlState[]): JointPositions {
     return Object.fromEntries(joints.flatMap(joint => (
         joint.actualValue === undefined ? [] : [[joint.name, joint.actualValue]]
     )));
+}
+
+export function targetsOverheatedJoint(
+    target: JointPositions | null,
+    actual: ReadonlyMap<string, number>,
+    overheated: ReadonlySet<string> = new Set(),
+): boolean {
+    return target !== null && [...overheated].some((name) => (
+        target[name] !== undefined && Math.abs(target[name] - (actual.get(name) ?? 0)) > 2 * ANGLE_NOISE_RAD
+    ));
 }
 
 export function isPoseReached(target: JointPositions, actual: JointPositions): boolean {

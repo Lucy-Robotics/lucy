@@ -36,6 +36,8 @@ import { RenderOnChange } from '../Components/RenderOnChange';
 import { MeshQualitySelect } from '../Components/MeshQualitySelect';
 import { usePersistentBoolean } from '../hooks/usePersistentBoolean';
 import { useThemeColors3D } from '../hooks/useThemeColors3D';
+import { OVERHEATED_COLOR } from '../Constants/theme';
+import { targetsOverheatedJoint } from '../Utils/targetPose';
 import { MotorOverheatContext } from '../contexts/MotorOverheatContext';
 import {
     findJointForLink,
@@ -591,9 +593,11 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     const themeColors = useThemeColors3D();
     const motorOverheat = useHeld(useContext(MotorOverheatContext), isHeld);
     const isAiming = useIsJointMoving();
-    const ghost = useGhostRobot(loading ? null : robot, isAiming ? themeColors.ghost : themeColors.accent);
-    const ghostOpacity = useGhostOpacity();
     const targetPose = useHeld(useTargetPose(isConnected), isHeld);
+    const overheatedJoints = motorOverheat?.trippedJoints;
+    const isGhostOverheated = useHeld(targetsOverheatedJoint(targetPose, jointAngles, overheatedJoints), targetPose === null);
+    const ghost = useGhostRobot(loading ? null : robot, isGhostOverheated ? OVERHEATED_COLOR : isAiming ? themeColors.ghost : themeColors.accent);
+    const ghostOpacity = useGhostOpacity();
     const isGhostVisible = useGhostVisible();
     const isTeleopGhostVisible = useTeleopGhostVisible();
     const [isDraggingPart, setIsDraggingPart] = useState(false);
@@ -819,7 +823,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                             hoveredPartName={hoveredPartName}
                             partCursor={!effectiveControlOn ? 'auto' : isGizmoOn ? 'pointer' : 'grab'}
                             actuatedJointNames={actuatedJointNames}
-                            overheatedJointNames={motorOverheat?.trippedJoints}
+                            overheatedJointNames={overheatedJoints}
                             heatMaterial={heatMapOn ? heatMap.material : showUnfound ? unfoundMaterial : undefined}
                             motorTemperatures={heatMapOn ? motorOverheat?.temperatures : undefined}
                         >
@@ -827,7 +831,15 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                         </RobotFKModel>
                     </JointDrag>
                 )}
-                {isGizmoOn && <JointRotationGizmo {...jointDragOptions} joint={gizmoJoint} colors={themeColors} />}
+                {isGizmoOn && (
+                    <JointRotationGizmo
+                        {...jointDragOptions}
+                        joint={gizmoJoint}
+                        colors={gizmoJoint && overheatedJoints?.has(urdfNameOf(gizmoJoint))
+                            ? { ...themeColors, accent: OVERHEATED_COLOR, active: OVERHEATED_COLOR, ghost: OVERHEATED_COLOR }
+                            : themeColors}
+                    />
+                )}
 
                 {robot && showEffort && <JointEffortGauges robot={robot} efforts={efforts} heatSources={heatMap.sources} showArrows={arrowsOn} />}
 

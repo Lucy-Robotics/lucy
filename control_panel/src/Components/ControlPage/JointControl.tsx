@@ -11,6 +11,8 @@ import { CONTROL_OFF_HINT, ReadOnlyHint } from './ReadOnlyHint.tsx';
 import { SliderHoverValue } from './SliderHoverValue.tsx';
 import { useHeldArrow } from '../../hooks/useHeldArrow.ts';
 import { JointMoveContext, useMovingValue } from '../../hooks/useJointMove.ts';
+import { MotorOverheatContext } from '../../contexts/MotorOverheatContext.ts';
+import { OVERHEATED_COLOR } from '../../Constants/theme.ts';
 
 import { radianToDegree, degreeToRadian } from "../../Utils/math.utils.ts";
 import { shownAngleText, toShownAngle } from '../../Utils/jointAngleText.ts';
@@ -105,6 +107,7 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
   const [localValue, setLocalValue] = useState(joint.currentValue);
   const movingValue = useMovingValue(joint.name);
   const jointMove = useContext(JointMoveContext);
+  const isOverheated = useContext(MotorOverheatContext)?.trippedJoints.has(joint.name);
   const restSnapDistance = useRef(0);
   const [isSliderHeld, setIsSliderHeld] = useState(false);
 
@@ -228,10 +231,11 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
   return (
     <Card
       size="small"
-      className="joint-control-card"
+      className={isOverheated ? 'joint-control-card joint-overheated' : 'joint-control-card'}
       style={{
         marginBottom: 8,
-      }}
+        '--color-overheated': OVERHEATED_COLOR,
+      } as React.CSSProperties}
       styles={{ body: { padding: 12 } }}
     >
       <Space orientation="vertical" style={{ width: '100%' }} size="small">

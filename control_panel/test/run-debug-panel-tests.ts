@@ -15,10 +15,13 @@ const { MotorOverheatContext } = await import('../src/contexts/MotorOverheatCont
 const { overheatMock } = await import('../src/Services/overheatMock.ts');
 
 const ACTUATORS_YAML = `
+boards:
+  arm:
+    controller: { name: arm_controller }
 actuators:
-  - { id: pitch, urdf_joint: Pitch, model: sts3215/12v_345 }
-  - { id: elbow, urdf_joint: Elbow, model: sts3215/7v4_345 }
-  - { id: jaw, urdf_joint: Jaw }
+  - { id: pitch, board: arm, virtual_pin: 0, urdf_joint: Pitch, model: sts3215/12v_345 }
+  - { id: elbow, board: arm, virtual_pin: 1, urdf_joint: Elbow, model: sts3215/7v4_345 }
+  - { id: jaw, board: arm, virtual_pin: 2, urdf_joint: Jaw }
 `;
 const ACTUATOR_MODELS_YAML = `
 sts3215/12v_345: { stall_torque_nm: 2.94, stall_current_a: 2.7 }
@@ -33,6 +36,8 @@ const panel = await render(React.createElement(ActiveHardwareRosProvider, null,
     React.createElement(MotorOverheatContext.Provider, { value: overheat }, React.createElement(JointEffortDebug, { isConnected: true }))));
 await connection.setConnection('connected');
 assert.equal(panel.container.querySelector('table'), null, 'no table before the first reading');
+const button = (label: string) => [...panel.container.querySelectorAll('button')].find((b) => b.textContent === label) as HTMLButtonElement;
+assert.ok(await waitFor(() => button('OVERHEAT 52') !== undefined), 'a robot that reports no temperature can be overheated too');
 
 await connection.receiveMessage('/dynamic_joint_states', {
     joint_names: ['Pitch', 'Elbow', 'Jaw'],
@@ -48,7 +53,6 @@ assert.deepEqual(cells(0), ['Pitch', '0.250', '2.700', '1.500', '2.940', '45', '
 assert.equal(cells(1)[4], '1.910', 'I×Kt uses the servo fitted on the joint');
 assert.equal(cells(2)[4], '-', 'no I×Kt for a joint whose actuator has no known model');
 
-const button = (label: string) => [...panel.container.querySelectorAll('button')].find((b) => b.textContent === label) as HTMLButtonElement;
 assert.ok(button('CLEAR').disabled, 'nothing to clear before a mock');
 await act(async () => button('OVERHEAT 52').click());
 assert.deepEqual([...overheatMock.get()], [['Pitch', 52]], 'a mock button overheats the selected joint');

@@ -4,12 +4,13 @@
  */
 
 import * as THREE from 'three';
+import { OVERHEATED_COLOR } from '../Constants/theme.ts';
 
 const SELECTED_EMISSIVE_INTENSITY = 0.25;
 const OVERHEATED_EMISSIVE_INTENSITY = 0.6;
 const NO_EMISSIVE = new THREE.Color(0x000000);
 const UNSELECTED_COLOR = new THREE.Color(0xffffff);
-const OVERHEATED_COLOR = new THREE.Color(0xff2020);
+const OVERHEATED = new THREE.Color(OVERHEATED_COLOR);
 
 export type PartStyle = 'normal' | 'selected' | 'unselected' | 'overheated';
 
@@ -25,7 +26,7 @@ function colorFor(style: PartStyle, original: THREE.Color, focus: THREE.Color): 
     switch (style) {
         case 'selected': return focus;
         case 'unselected': return UNSELECTED_COLOR;
-        case 'overheated': return OVERHEATED_COLOR;
+        case 'overheated': return OVERHEATED;
         default: return original;
     }
 }
@@ -51,7 +52,7 @@ export function applyStyle(
             display.emissive.copy(focus);
             display.emissiveIntensity = SELECTED_EMISSIVE_INTENSITY;
         } else if (style === 'overheated') {
-            display.emissive.copy(OVERHEATED_COLOR);
+            display.emissive.copy(OVERHEATED);
             display.emissiveIntensity = OVERHEATED_EMISSIVE_INTENSITY;
         } else if (style === 'unselected') {
             display.emissive.copy(NO_EMISSIVE);
