@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+import xml.etree.ElementTree as ET
+
 from lucy_mujoco.scene import build_model
 from lucy_mujoco.scene import released_dynamics
 from lucy_mujoco.scene import stall_and_no_load_amps
@@ -57,6 +59,9 @@ class Simulation:
                 group.default
             )
             self.release(group)
+        for pose in ET.fromstring(urdf_xml).iterfind("lucy_start_pose"):
+            for joint, angle in pose.attrib.items():
+                self.data.joint(joint).qpos = float(angle)
         mujoco.mj_forward(self.model, self.data)
 
     @property

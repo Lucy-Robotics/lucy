@@ -24,7 +24,8 @@ The driver of the servo describes that model: without it, the simulation warns a
 limits too.
 
 A robot can declare boxes to grab with `lucy_object`, as the SO-ARM101 does with a cube. They show in
-the window of MuJoCo, not in the panel. `lucyctl restart mujoco.sim@<instance>` puts them back in place.
+the window of MuJoCo, not in the panel. With `lucy_start_pose`, its joints start at the angles it gives, such as around the cube.
+`lucyctl restart mujoco.sim@<instance>` puts the boxes and the joints back in place.
 
 A robot needs nothing written for MuJoCo. At each start, the log of `mujoco.sim@` names what it lacks:
 meshes, collision shapes, masses or motors.

@@ -106,6 +106,10 @@ modules/robots/my_robot_urdf/
    ```xml
    <lucy_object name="cube" xyz="0.2 0 0.015" size="0.03 0.03 0.03" mass="0.05"/>
    ```
+9. Optional: give the angles, in radians, at which the joints start. Only MuJoCo reads it. The arm is limp until someone takes control, so choose a pose where it rests. A joint left out starts at its default:
+   ```xml
+   <lucy_start_pose Pitch="0.07" Elbow="0.47" Wrist_Pitch="1.05" Jaw="1.745"/>
+   ```
 
 ### 3.2 Meshes
 

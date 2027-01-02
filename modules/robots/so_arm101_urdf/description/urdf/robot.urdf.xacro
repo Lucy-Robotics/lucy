@@ -13,6 +13,7 @@
   <lucy_capabilities effort_feedback="true"/>
   <lucy_tcp name="gripper" link="tcp"/>
   <lucy_object name="cube" xyz="0.2 0 0.015" size="0.03 0.03 0.03" mass="0.05"/>
+  <lucy_start_pose Pitch="0.07" Elbow="0.47" Wrist_Pitch="1.05" Jaw="1.745"/>
 
   <xacro:include filename="../robot_description/urdf/properties.xacro"/>
   <xacro:include filename="../robot_description/urdf/robot_description.urdf.xacro"/>
