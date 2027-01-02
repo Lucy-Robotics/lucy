@@ -33,18 +33,18 @@ export function useJointDrag(
 
     useEffect(() => () => cancelRef.current?.(), [draggable, isControlOn, isDraggedLost]);
 
-    const startDrag = (press: ThreeEvent<PointerEvent>, joint: URDFJoint, grabbed = press.point) => {
+    const startDrag = (press: ThreeEvent<PointerEvent>, joint: URDFJoint) => {
         const isCameraGesture = !press.isPrimary || press.button !== 0 || press.shiftKey || press.ctrlKey || press.metaKey;
         const range = joints?.find(({ name }) => name === urdfNameOf(joint));
         if (!isControlOn || isCameraGesture || !range) return;
 
         const canvas = get().gl.domElement;
         const controls = get().controls as OrbitControls | null;
-        const turn = jointTurnOf(joint, grabbed, press.ray.direction);
+        const turn = jointTurnOf(joint, press.point, press.ray.direction);
         const raycaster = new THREE.Raycaster();
         const listeners = new AbortController();
         let angle = getJointAngle(joint);
-        let lastPoint = grabbed.clone();
+        let lastPoint = press.point.clone();
         let target: number | null = null;
 
         const stop = () => {

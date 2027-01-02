@@ -58,13 +58,14 @@ const pitch = (limits: Partial<JointControlState> = {}): JointControlState => ({
 
 const colors = { accent: '#00ff00', active: '#ffffff', ghost: '#ffffff', warning: '#ffaa00', text: '#ffffff', surface: '#111111', border: '#333333' };
 
-async function openDrag(t: TestContext, props: Partial<JointDragProps> = {}, isGizmo = false) {
-    const model = arm();
+async function openDrag(t: TestContext, props: Partial<JointDragProps> = {}, isGizmo = false, axis?: THREE.Vector3) {
+    const model = arm(axis);
     const store = createJointMoveStore();
     const sent: [string, number][] = [];
     const dragging: boolean[] = [];
     const { spy, probe } = createInvalidateSpy();
     const controls = Object.assign(new THREE.EventDispatcher(), { enableRotate: true });
+    let canvas!: HTMLCanvasElement;
     const Camera: React.FC = () => {
         const { camera, gl, set } = useThree();
         React.useMemo(() => {
@@ -74,7 +75,8 @@ async function openDrag(t: TestContext, props: Partial<JointDragProps> = {}, isG
             camera.lookAt(0, 0, 0);
             (camera as THREE.PerspectiveCamera).updateProjectionMatrix();
             camera.updateMatrixWorld();
-            Object.assign(gl.domElement, { getBoundingClientRect: () => SIZE, setPointerCapture: () => {}, style: { cursor: 'auto' } });
+            canvas = gl.domElement;
+            Object.assign(canvas, { getBoundingClientRect: () => SIZE, setPointerCapture: () => {}, style: { cursor: 'auto' } });
         }, [camera, gl, set]);
         return null;
     };
@@ -102,7 +104,7 @@ async function openDrag(t: TestContext, props: Partial<JointDragProps> = {}, isG
         window.dispatchEvent(Object.assign(new window.Event(type), { pointerId: 1, isPrimary: true, ...event }));
     });
     return {
-        ...model, store, sent, dragging, controls, spy, view, press, fire,
+        ...model, canvas, store, sent, dragging, controls, spy, view, press, fire,
         update: (next: Partial<JointDragProps>) => view.update(element(next)),
         moveTo: (x: number, y: number) => fire('pointermove', px(x, y)),
     };
@@ -146,6 +148,39 @@ test('the ring turns its joint like a grabbed part: only on release, never witho
     await drag.fire('pointerup');
     assert.equal(drag.store.get(), null, 'the loss of the control cancels the drag');
     assert.equal(drag.sent.length, 1, 'and sends nothing');
+});
+
+test('the ring seen at an angle does not jump when it is grabbed by its thick edge', async (t) => {
+    const drag = await openDrag(t, {}, true, new THREE.Vector3(1, 0, 1).normalize());
+    const edge = new THREE.Vector3(0, 1, 0.3);
+    const underPointer = CAMERA_DISTANCE / (CAMERA_DISTANCE - edge.z);
+    await drag.press(drag.armMesh, 0, underPointer, { point: edge });
+    await drag.moveTo(0.3, underPointer);
+    assert.ok(Math.abs(drag.store.get()!.value) > 0.1, 'the joint follows the pointer');
+    await drag.moveTo(0, underPointer);
+    close(drag.store.get()?.value, 0, 'the pointer is back where it pressed');
+});
+
+test('the hand stays closed when a drag leaves the ring, and opens into an arrow without a drag', async (t) => {
+    const drag = await openDrag(t, {}, true);
+    const ring = drag.view.scene.find(({ instance }) => instance.userData.isGizmoHit);
+    // React Three Fiber leaves the ring with the event that entered it: no button was down.
+    const entered = { buttons: 0, point: new THREE.Vector3(1, 0, 0) };
+    const cursor = () => drag.canvas.style.cursor;
+    await drag.view.fireEvent(ring, 'onPointerMove', entered);
+    assert.equal(cursor(), 'grab');
+    await drag.view.fireEvent(ring, 'onPointerOut', entered);
+    assert.equal(cursor(), 'auto');
+
+    await drag.view.fireEvent(ring, 'onPointerMove', entered);
+    await drag.press(drag.armMesh, 1, 0);
+    await drag.view.fireEvent(ring, 'onPointerOut', entered);
+    assert.equal(cursor(), 'grabbing', 'before the drag passes the threshold');
+    await drag.moveTo(0, 1);
+    await drag.view.fireEvent(ring, 'onPointerOut', entered);
+    assert.equal(cursor(), 'grabbing', 'during the drag');
+    await drag.fire('pointerup');
+    assert.equal(cursor(), 'auto');
 });
 
 test('a click on a part shows its ring, a second one or the loss of the control hides it', async () => {

@@ -765,29 +765,6 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     };
 
     const jointDragOptions = { isControlOn: effectiveControlOn, joints, onJointValueChange, onDraggingChange: setIsDraggingPart };
-    const robotModel = robot && (
-        <RobotFKModel
-            key={robot.uuid}
-            robot={robot}
-            jointAngles={jointAngles}
-            arm={connectedArm}
-            wireframe={wireframe}
-            selectedPartName={selectedPartName}
-            unselectedOpacity={unselectedOpacity}
-            focusColor={themeColors.accent}
-            onPartClick={toggleGizmo}
-            onPartDoubleClick={handlePartDoubleClick}
-            onPartHover={setHoveredPartName}
-            hoveredPartName={hoveredPartName}
-            partCursor={!effectiveControlOn ? 'auto' : isGizmoOn ? 'pointer' : 'grab'}
-            actuatedJointNames={actuatedJointNames}
-            overheatedJointNames={motorOverheat?.trippedJoints}
-            heatMaterial={heatMapOn ? heatMap.material : showUnfound ? unfoundMaterial : undefined}
-            motorTemperatures={heatMapOn ? motorOverheat?.temperatures : undefined}
-        >
-            {ghost && showGhost && <RobotGhost ghost={ghost} robot={robot} pose={targetPose} opacity={ghostOpacity} isDragged={isDraggingPart} />}
-        </RobotFKModel>
-    );
 
     return (
         <div
@@ -825,16 +802,32 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                     />
                 )}
 
-                {robot && (isGizmoOn ? (
-                    <>
-                        {robotModel}
-                        <JointRotationGizmo {...jointDragOptions} joint={gizmoJoint} colors={themeColors} />
-                    </>
-                ) : (
-                    <JointDrag {...jointDragOptions} robot={robot} ghost={ghost} actuatedJointNames={actuatedJointNames}>
-                        {robotModel}
+                {robot && (
+                    <JointDrag {...jointDragOptions} isControlOn={effectiveControlOn && !isGizmoOn} robot={robot} ghost={ghost} actuatedJointNames={actuatedJointNames}>
+                        <RobotFKModel
+                            key={robot.uuid}
+                            robot={robot}
+                            jointAngles={jointAngles}
+                            arm={connectedArm}
+                            wireframe={wireframe}
+                            selectedPartName={selectedPartName}
+                            unselectedOpacity={unselectedOpacity}
+                            focusColor={themeColors.accent}
+                            onPartClick={toggleGizmo}
+                            onPartDoubleClick={handlePartDoubleClick}
+                            onPartHover={setHoveredPartName}
+                            hoveredPartName={hoveredPartName}
+                            partCursor={!effectiveControlOn ? 'auto' : isGizmoOn ? 'pointer' : 'grab'}
+                            actuatedJointNames={actuatedJointNames}
+                            overheatedJointNames={motorOverheat?.trippedJoints}
+                            heatMaterial={heatMapOn ? heatMap.material : showUnfound ? unfoundMaterial : undefined}
+                            motorTemperatures={heatMapOn ? motorOverheat?.temperatures : undefined}
+                        >
+                            {ghost && showGhost && <RobotGhost ghost={ghost} robot={robot} pose={targetPose} opacity={ghostOpacity} isDragged={isDraggingPart} />}
+                        </RobotFKModel>
                     </JointDrag>
-                ))}
+                )}
+                {isGizmoOn && <JointRotationGizmo {...jointDragOptions} joint={gizmoJoint} colors={themeColors} />}
 
                 {robot && showEffort && <JointEffortGauges robot={robot} efforts={efforts} heatSources={heatMap.sources} showArrows={arrowsOn} />}
 

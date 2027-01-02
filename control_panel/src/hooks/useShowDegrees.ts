@@ -3,21 +3,9 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { useSyncExternalStore } from 'react';
+import { storedVisibility } from './storedVisibility';
 
-const SHOW_DEGREES_SETTING = 'showDegreesEnabled';
-const CHANGED_EVENT = 'showDegreesChanged';
+const showDegrees = storedVisibility('showDegreesEnabled');
 
-const isShowDegreesEnabled = () => localStorage.getItem(SHOW_DEGREES_SETTING) !== 'false';
-
-const subscribe = (listener: () => void) => {
-    window.addEventListener(CHANGED_EVENT, listener);
-    return () => window.removeEventListener(CHANGED_EVENT, listener);
-};
-
-export function setShowDegrees(next: boolean): void {
-    localStorage.setItem(SHOW_DEGREES_SETTING, String(next));
-    window.dispatchEvent(new Event(CHANGED_EVENT));
-}
-
-export const useShowDegrees = (): boolean => useSyncExternalStore(subscribe, isShowDegreesEnabled);
+export const setShowDegrees = showDegrees.set;
+export const useShowDegrees = showDegrees.useValue;

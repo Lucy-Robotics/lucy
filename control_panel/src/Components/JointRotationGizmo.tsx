@@ -28,8 +28,6 @@ function overlayMaterial(opacity: number) {
     });
 }
 
-const onRingPlane = (ring: THREE.Object3D, point: THREE.Vector3) => ring.localToWorld(ring.worldToLocal(point.clone()).setZ(0));
-
 function angleOnRing(ring: THREE.Object3D, point: THREE.Vector3): number {
     const { x, y } = ring.worldToLocal(point.clone());
     return Math.atan2(y, x);
@@ -80,7 +78,7 @@ export const JointRotationGizmo: React.FC<JointRotationGizmoProps> = ({ joint, c
         const group = groupRef.current;
         if (!joint || !group) return;
         pressRef.current = { knobAngle: angleOnRing(group, press.point), jointAngle: getJointAngle(joint) };
-        startDrag(press, joint, onRingPlane(group, press.point));
+        startDrag(press, joint);
     };
 
     const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
@@ -91,9 +89,9 @@ export const JointRotationGizmo: React.FC<JointRotationGizmoProps> = ({ joint, c
         setIsHovered(true);
     };
 
-    const handlePointerOut = (e: ThreeEvent<PointerEvent>) => {
+    const handlePointerOut = () => {
         setIsHovered(false);
-        if (!e.buttons) canvas.style.cursor = 'auto';
+        if (canvas.style.cursor === 'grab') canvas.style.cursor = 'auto';
     };
 
     useFrame(({ invalidate }, delta) => {
