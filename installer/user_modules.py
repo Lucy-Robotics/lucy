@@ -41,8 +41,9 @@ def catalog_entry(folder: Path) -> dict:
     module_type = TYPES[folder.parent.name]
     return {"id": folder.name, "name": display_name(str(folder), module_type, data.get("name"), folder.name),
             "description": data.get("summary", ""), "module_type": module_type,
-            "requires": sorted({"core", *data.get("requires", [])}),
-            "when": {condition: sorted(table.get("requires", [])) for condition, table in data.get("when", {}).items()},
+            "requires": sorted({"core", *module_selection.current_names(data.get("requires", []))}),
+            "when": {module_selection.RENAMED.get(condition, condition): sorted(module_selection.current_names(table.get("requires", [])))
+                     for condition, table in data.get("when", {}).items()},
             "packages": [], "pixi_feature": False,
             "api": api_routes(str(folder), data.get("api", {})),
             "path": folder.relative_to(place.MODULES.parent).as_posix(), "user": True}

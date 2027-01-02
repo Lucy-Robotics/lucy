@@ -102,6 +102,16 @@ def test_modules_stay_after_an_update_and_leave_when_removed(lucy):
     assert (lucy.modules / "addons" / "my_dance" / "program.py").is_file()
 
 
+def test_a_module_that_needs_a_renamed_one_stays(lucy):
+    renamed = [{"id": name, "path": f"modules/{name}"} for name in ("mock", "teleop_hand")]
+    (lucy.lucy / "installer" / "modules.json").write_text(json.dumps({"modules": CATALOG["modules"] + renamed}))
+    lucy.new("addon", "my_wave").joinpath("module.toml").write_text(
+        "requires = ['emulator']\n[when.emulator]\nrequires = ['teleop']")
+    assert lucy.user_modules.load()
+    [wave] = lucy.read_installed()["user"]
+    assert (wave["requires"], wave["when"]) == (["core", "mock"], {"mock": ["teleop_hand"]})
+
+
 @pytest.mark.parametrize("manifest, reason", [
     ("name = ", "module.toml: "), ("colour = 'red'", "a manifest holds only"),
     ("requires = ['gazebo']", "does not have gazebo"),

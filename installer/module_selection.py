@@ -131,14 +131,14 @@ def _read(root: Path, name: Path) -> Optional[dict]:
     return data if isinstance(data, dict) else None
 
 
-def _current_names(modules: List[str]) -> List[str]:
+def current_names(modules: List[str]) -> List[str]:
     return [RENAMED.get(m, m) for m in modules]
 
 
 def load(root: Path = ROOT) -> Optional[List[str]]:
     """The saved selection, or None when this clone never saved one."""
     modules = (_read(root, INSTALLED) or {}).get("modules")
-    return _current_names(modules) if isinstance(modules, list) else None
+    return current_names(modules) if isinstance(modules, list) else None
 
 
 def is_new_clone(root: Path) -> bool:
@@ -159,7 +159,7 @@ def picked(root: Path = ROOT, cat: Optional[dict] = None) -> List[str]:
         chosen = (_read(root, CONFIG) or {}).get("modules")
         if not isinstance(chosen, list) or not all(isinstance(m, str) for m in chosen):
             raise ValueError(f'{config} is not {{"modules": ["<module>", ...]}}')
-        chosen = _current_names(chosen)
+        chosen = current_names(chosen)
     else:
         saved = load(root)
         chosen = choosable(cat) if saved is None else [m for m in saved if m in choosable(cat)]
