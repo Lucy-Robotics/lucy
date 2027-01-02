@@ -50,6 +50,8 @@ class Simulation:
         )
         self._torques = np.zeros(self.model.nu)
         self._released = np.ones(self.model.nu, dtype=bool)
+        self._restart = None
+        self._is_parked = False
         self._servos = {}
         first = 0
         for group in self.groups:
@@ -60,12 +62,12 @@ class Simulation:
                 group.default
             )
             self.release(group)
-        self._restart = None
         for pose in ET.fromstring(urdf_xml).iterfind("lucy_start_pose"):
             for joint, angle in pose.attrib.items():
                 self.data.joint(joint).qpos = float(angle)
+            self._is_parked = True
             if (self.model.jnt_type == mujoco.mjtJoint.mjJNT_FREE).any():
-                self._restart = SceneRestart(self.model, self.data, self._angle_index)
+                self._restart = SceneRestart(self.data, self._angle_index, self._dofs)
         mujoco.mj_forward(self.model, self.data)
 
     @property
@@ -81,6 +83,7 @@ class Simulation:
         self.model.actuator_biasprm[servos] = self._biases[servos] * torque_on[:, None]
         self._torques[servos] *= torque_on
         self._released[servos] = ~torque_on
+        self._is_parked &= not torque_on.any()
         self.model.dof_damping[self._dofs] = np.where(
             self._released, self._released_damping, self._damping
         )
@@ -99,6 +102,10 @@ class Simulation:
 
     def _ease_released_gears(self) -> None:
         """Gears resist more to start than to keep turning: a released arm holds, then drops."""
+        if self._is_parked:
+            stall_torques = self.model.actuator_forcerange[:, 1]
+            self.model.dof_frictionloss[self._dofs] = stall_torques
+            return
         is_moving = np.abs(self.data.qvel[self._dofs]) > self._moving_speed
         self.model.dof_frictionloss[self._dofs] = np.where(
             self._released & is_moving, self._moving_friction, self._friction

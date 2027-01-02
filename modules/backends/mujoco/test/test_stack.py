@@ -143,9 +143,17 @@ def test_so_arm101_starts_around_its_cube_without_touching_it(write_urdf, limp_s
     (group,) = simulation.groups
     cube = simulation.data.body("cube")
     start = cube.xpos.copy()
+    pose = simulation.servo_angles(group)
     simulation.advance_to(limp_s)
+    assert simulation.servo_angles(group) == pytest.approx(pose, abs=0.002)
     mover(simulation, group)()
-    assert cube.xpos == pytest.approx(start, abs=0.001)
+    assert cube.xpos == pytest.approx(start, abs=0.0001)
+    fingers_on_cube = {
+        frozenset(simulation.model.geom_bodyid[contact.geom])
+        for contact in simulation.data.contact
+        if 0 not in simulation.model.geom_bodyid[contact.geom]
+    }
+    assert not fingers_on_cube
     assert np.abs(simulation.servo_loads(group)).max() < 0.3
 
 
@@ -170,6 +178,30 @@ def test_so_arm101_holds_its_cube_from_inside_and_finds_it_again_at_its_start_po
         for _ in range(200):
             simulation.advance_to(simulation.time_s + 0.01)
         assert cube.xpos == pytest.approx(start, abs=0.002)
+
+
+def test_so_arm101_and_its_cube_return_wherever_they_are(write_urdf):
+    simulation = Simulation(write_urdf("so_arm101_urdf"))
+    (group,) = simulation.groups
+    start = simulation.data.qpos.copy()
+    home = group.joint_angles(simulation.servo_angles(group))
+    cube = simulation.data.joint(simulation.model.body("cube").jntadr[0])
+    torque_on = np.ones(len(home), dtype=bool)
+    random = np.random.default_rng(3)
+
+    def follow(goals):
+        for goal in goals:
+            simulation.command(group, group.servo_angles(goal), torque_on)
+            simulation.advance_to(simulation.time_s + 0.005)
+
+    for _ in range(12):
+        away = home - random.uniform(0, 0.8, len(home))
+        follow([away] * 200)
+        cube.qpos[:3] = random.uniform([0.1, -0.1, 0.05], [0.3, 0.1, 0.2])
+        cube.qpos[3:] = random.normal(size=4)
+        follow([away] * 100)
+        follow(home + (away - home) * 0.985**tick for tick in range(500))
+        assert simulation.data.qpos == pytest.approx(start, abs=0.02)
 
 
 def test_the_cube_of_so_arm101_is_drawn_from_its_mesh_at_the_size_of_its_box(write_urdf):

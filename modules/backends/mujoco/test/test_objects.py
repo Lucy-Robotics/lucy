@@ -51,7 +51,7 @@ def test_an_object_returns_when_the_robot_is_back_at_its_start_pose_or_blocked_a
     send(0.6, 1)
     too_heavy_to_turn = 1e6
     simulation.model.dof_armature[simulation.model.joint("Shoulder").dofadr] = too_heavy_to_turn
-    send(0.3, 1.4)
+    send(0.3, 0.2)
     assert ballast.qpos[2] == pytest.approx(0.05, abs=0.001)
     send(0.3, 0.12)
     assert ballast.qpos == pytest.approx(place, abs=0.01)

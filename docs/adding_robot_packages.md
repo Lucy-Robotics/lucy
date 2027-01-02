@@ -107,7 +107,7 @@ modules/robots/my_robot_urdf/
    <lucy_object name="cube" xyz="0.2 0 0.025" rpy="0 0 0.785" size="0.05 0.05 0.05" mass="0.04" mesh="objects/hollow_cube.stl"/>
    ```
    `rpy` and `mesh` are optional. `mesh` is an STL file of `description/`, drawn at the size of the box. Its contacts are the convex hulls of its eight octants: a tunnel through the center stays open for a finger.
-9. Optional: give the angles, in radians, at which the joints start. Only MuJoCo reads it. The arm is limp until someone takes control, so choose a pose where it rests. A joint left out starts at its default:
+9. Optional: give the angles, in radians, at which the joints start. Only MuJoCo reads it. The joints hold it until someone takes control. A joint left out starts at its default:
    ```xml
    <lucy_start_pose Pitch="0.273" Elbow="0.033" Wrist_Pitch="1.265" Jaw="1.745"/>
    ```
