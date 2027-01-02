@@ -26,6 +26,20 @@ test('a theme is told the new names of the parts of a select and of the open tab
     );
 });
 
+test('a theme is told the new names of the parts of a notice, a search field, a popover, a progress bar and the steps', () => {
+    assert.deepEqual(
+        renamedAntdClasses('.ant-notification-notice-message {} .ant-input-group-addon {} .ant-popover-inner-content {} .ant-progress-inner .ant-progress-bg {} .ant-steps-item-tail {}'),
+        [
+            '.ant-notification-notice-message is now .ant-notification-notice-title',
+            '.ant-input-group-addon is now .ant-input-search-btn, in a search field',
+            '.ant-popover-inner-content is now .ant-popover-content',
+            '.ant-progress-inner is now .ant-progress-rail, or .ant-progress-body in a circle',
+            '.ant-progress-bg is now .ant-progress-track',
+            '.ant-steps-item-tail is now .ant-steps-item-rail',
+        ],
+    );
+});
+
 test('a theme that uses current names, or only looks like an old one, is told nothing', () => {
     assert.deepEqual(renamedAntdClasses(':root { --x: 1 } .ant-modal-container {} .ant-modal-contents {} .ant-btn {}'), []);
     assert.deepEqual(renamedAntdClasses(''), []);
