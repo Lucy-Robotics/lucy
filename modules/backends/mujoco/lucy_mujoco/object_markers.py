@@ -38,6 +38,10 @@ def object_markers(simulation: Simulation) -> list[Marker]:
         )
         marker.scale = Vector3(**dict(zip("xyz", (2 * box.size).tolist())))
         marker.color = ColorRGBA(**dict(zip("rgba", box.rgba.tolist())))
+        drawn = model.geom(model.body_geomadr[body] + model.body_geomnum[body] - 1)
+        if drawn.type == mujoco.mjtGeom.mjGEOM_MESH:
+            marker.type = Marker.MESH_RESOURCE
+            marker.mesh_resource = model.mesh(drawn.dataid[0]).name
         markers.append(marker)
     return markers
 

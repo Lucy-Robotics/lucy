@@ -3,15 +3,17 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { act } from './react-harness.ts';
+import { act, wait } from './react-harness.ts';
 import { renderScene } from './r3f-harness.ts';
 import { createInvalidateSpy, scene as sceneOf } from './invalidateSpy.ts';
 import { fakeRosConnection } from './fakeRosConnection.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { deflateSync } from 'node:zlib';
 import React from 'react';
 import * as THREE from 'three';
 import { SceneObjects } from '../src/Components/SceneObjects.tsx';
+import { RobotStream } from '../src/Services/api/robotStream.ts';
 
 const TOPIC = '/lucy/scene_objects';
 const box = (x: number) => ({
@@ -50,5 +52,45 @@ test('the boxes of a simulation show at their place, follow it, and go when it s
 
     await act(async () => t.mock.timers.tick(1500));
     assert.equal(meshes().length, 0);
+    await view.unmount();
+});
+
+function stlOf(points: number[][]) {
+    const bytes = Buffer.alloc(84 + 50);
+    bytes.writeUInt32LE(1, 80);
+    points.flat().forEach((value, i) => bytes.writeFloatLE(value, 96 + 4 * i));
+    return bytes;
+}
+
+test('an object with a mesh is drawn from its file, at the size of its box', async () => {
+    Object.defineProperty(RobotStream.getInstance(), 'isOpen', { get: () => true, configurable: true });
+    Object.defineProperty(RobotStream.getInstance(), 'basePath', { get: () => '/api', configurable: true });
+    const asked: string[] = [];
+    let served = false;
+    globalThis.fetch = (async (url: string) => {
+        asked.push(decodeURIComponent(url));
+        if (!served || url.endsWith('/robot/meshes')) return new Response('', { status: 404 });
+        return new Response(deflateSync(stlOf([[0, 0, 0], [40, 0, 40], [0, 20, 10]])), { headers: { 'x-lucy-mesh-encoding': 'zlib' } });
+    }) as typeof fetch;
+    const { setConnection, receiveMessage } = fakeRosConnection();
+    await setConnection('connected');
+    const view = await renderScene(React.createElement(SceneObjects));
+    const mesh = () => view.scene.findAllByType('Mesh')[0].instance as unknown as THREE.Mesh;
+    const drawn = (file: string) => ({ markers: [{ ...box(1).markers[0], type: 10, mesh_resource: `file:///robot/${file}` }] });
+
+    await receiveMessage(TOPIC, drawn('lost.stl'));
+    await act(async () => wait(50));
+    assert.equal(mesh().geometry.type, 'BoxGeometry', 'a file that does not come leaves the box');
+
+    served = true;
+    await receiveMessage(TOPIC, drawn('cube.stl'));
+    await act(async () => wait(50));
+    assert.ok(asked.some((url) => url.includes('file:///robot/cube.stl')));
+    assert.notEqual(mesh().geometry.type, 'BoxGeometry');
+    mesh().geometry.computeBoundingBox();
+    const { min, max } = mesh().geometry.boundingBox!;
+    const rounded = (corner: THREE.Vector3) => corner.toArray().map((value) => +value.toFixed(6));
+    assert.deepEqual([rounded(min), rounded(max)], [[-0.5, -0.5, -0.5], [0.5, 0.5, 0.5]]);
+    assert.deepEqual(mesh().scale.toArray(), [0.2, 0.4, 0.1]);
     await view.unmount();
 });
