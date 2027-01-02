@@ -8,7 +8,7 @@ Its parameters are in `ros/config/joy.yaml`.
 
 ## Controllers and rebinding
 
-GAMEPAD in the left bar of the control page opens a window that picks the controller: Xbox (also the Logitech F710 in X mode), PlayStation, or any other gamepad with numbered buttons.
+GAMEPAD in the left bar of the control page opens a window that picks the controller: Xbox (also the Logitech F710 in X mode), PlayStation, or any gamepad as raw values: each numbered button on or off, and a bar per axis.
 The window asks for a gamepad until one sends, then its drawing lights up live, and hovering a button or a stick tells its action.
 While it is open, the control panel does not drive the car.
 To rebind an action, click Rebind and press the button, or move the axis, within 5 s: Esc or Cancel keeps the old binding.
@@ -33,7 +33,7 @@ The panel sends one released message when the tab is hidden, the window loses fo
 ## Actions
 
 - Deadman (LB or L1 by default): hold it to drive. It also publishes the mux lock `drive_enable`, so nothing else on `/drive` or `/nav_drive` moves the robot while it is released.
-- Throttle and reverse (right and left triggers by default) and steering (left stick), as in Rocket League. With Reverse cleared, the throttle is a stick: up is forward, down is backward. A controller of the "Other" kind starts that way.
+- Throttle and reverse (right and left triggers by default) and steering (left stick), as in Rocket League. With Reverse cleared, the throttle is a stick: up is forward, down is backward. The defaults of "Any gamepad" start that way.
 - Boost (B or Circle by default): goes to `boost_speed` (4 m/s) as soon as the throttle is pressed, even lightly. It lasts until the throttle or the deadman is released, or reverse is pulled. On a DualSense connected by a click on the gamepad icon in the wheel drive card header, R2 pushes back while boost is held.
 - Stop (A or Cross by default): stops the car and navigation; release the deadman to drive again.
 - Speed up and speed down (Y and X by default): change the max speed by 0.4 m/s. The Max speed slider in the wheel drive card sets it from 0 to `max_speed` (4 m/s, the value at start). It limits the boost and reverse too, and reverse never exceeds 0.8 m/s.

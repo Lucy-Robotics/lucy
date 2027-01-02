@@ -34,7 +34,7 @@ BASE_FEATURES = ["build", "panel", "dev", "launcher"]
 E2E_PLATFORMS = {"linux", "linux-arm", "macos", "windows"}
 FULL_ONLY_FEATURES = ["e2e"]
 TEST_ENVIRONMENTS = {"minimal-e2e": "minimal"}
-ENVIRONMENTS = {"minimal": ["cli"], "default": ["cli", "hardware", "mujoco"]}
+ENVIRONMENTS = {"minimal": ["cli"], "default": ["cli", "hardware", "mujoco", "teleop_leader"]}
 PROFILES = {"minimal": ["lucy", "control_panel", "emulator", "so_arm101_urdf"], "default": ["hardware", "mujoco"],
             "default_inmoov": ["lucy", "control_panel", "emulator", "inmoov_urdf", "hardware", "reset"],
             "default_car": ["lucy", "control_panel", "emulator", "robocar_urdf", "teleop_gamepad", "video_stream"]}

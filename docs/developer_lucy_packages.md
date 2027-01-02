@@ -6,8 +6,9 @@ Developer install, platform notes and launch workflows. Install and the Control 
 
 | Folder | Contents |
 |--------|----------|
-| [modules/core/](../modules/core/README.md) | Essential ROS 2 packages: bringup, config pipeline and generator, calibration, supervisor, ros2_control plugin, messages |
+| [modules/core/](../modules/core/README.md) | Essential ROS 2 packages: bringup, config pipeline and generator, calibration, supervisor, messages |
 | [modules/backends/hardware/](../modules/backends/hardware/README.md) | Embedded firmware for the hardware backend |
+| [modules/drivers/control_chain/](../modules/drivers/control_chain) | What the hardware and MuJoCo backends share: ros2_control plugin, torque gate, servo figures |
 | [modules/addons/](../modules/addons) | Addons: `video_stream` (camera_ros), `teleop_hand` (hand tracking), [`teleop_leader`](../modules/addons/teleop_leader/ros/README.md) (SO-101 leader arm), `poses`, `sensors`, `random`, `reset`, `cli` (lucy_cli) |
 | [modules/robots/](../modules/robots) | Robot description packages |
 | [control_panel/](../control_panel/README.md) | Web control panel |
@@ -71,7 +72,7 @@ On Linux and macOS, into `./lucy`. The first one installs Pixi when it is missin
 
 ## Install (`install.py`)
 
-Pixi installs RoboStack Jazzy, `colcon build --symlink-install` builds every ROS package of the repo (`modules/core/`, `modules/addons/`, `modules/backends/`, `modules/robots/`; `apps/`, `tools/` and `control_panel/` carry a `COLCON_IGNORE`), and yarn sets up the control panel.
+Pixi installs RoboStack Jazzy, `colcon build --symlink-install` builds every ROS package of the repo (`modules/core/`, `modules/addons/`, `modules/backends/`, `modules/drivers/`, `modules/robots/`; `apps/`, `tools/` and `control_panel/` carry a `COLCON_IGNORE`), and yarn sets up the control panel.
 
 | Command | What it does |
 |---------|--------------|
@@ -81,7 +82,7 @@ Pixi installs RoboStack Jazzy, `colcon build --symlink-install` builds every ROS
 | `python3 install.py --developer` | Developer install (see above) |
 | `python3 install.py --modules a,b` | Install only these modules (Core and dependencies are added) and save the choice |
 
-**Modules.** A module is anything you can install and remove: a folder holding a `module.toml`. The folder names it and the folder above gives its type: `modules/core/`, then `modules/backends/`, `modules/backends/hardware/firmwares/`, `modules/backends/hardware/drivers/`, `modules/addons/` and `modules/robots/`. A module inside another one's folder requires it. `module.toml` holds a `summary` of at most 60 characters, shown by `lucy list`. A robot's also holds a `name`, the one every interface shows; the folder name stays its id in commands, paths and config. It may hold:
+**Modules.** A module is anything you can install and remove: a folder holding a `module.toml`. The folder names it and the folder above gives its type: `modules/core/`, then `modules/backends/`, `modules/backends/hardware/firmwares/`, `modules/backends/hardware/drivers/`, `modules/drivers/`, `modules/addons/` and `modules/robots/`. A module inside another one's folder requires it. `module.toml` holds a `summary` of at most 60 characters, shown by `lucy list`. A robot's also holds a `name`, the one every interface shows; the folder name stays its id in commands, paths and config. It may hold:
 
 ```toml
 summary = "rp2040 board driving Feetech servos."
@@ -96,7 +97,7 @@ platforms = ["linux"]
 
 A PR runs the minimal E2E on the emulator with the modules it can break: those it changes, those that require them, and all of them when it changes a file outside the modules (`.github/scripts/ci_e2e_plan.py`). It runs on Linux, plus Windows or macOS when the PR changes files of that platform. The `[e2e]` of a module runs on the PRs that change that module. A robot's also runs on the PRs that change `lucy` or an addon it requires: the robocar's starts Lucy with `launch_lucy.sh` and drives the emulated car with a gamepad from the control panel. The nightly runs everything on every platform, and each push to dev does the same without macOS.
 
-You pick backends, robots and addons; firmwares and drivers follow the robots that need them on the hardware backend, so removing it drops them too: `lucy remove mujoco hardware`, as MuJoCo needs it. `installer/default_modules.json` lists what the portal ticks by default. `python installer/gen_modules.py` turns them into the Pixi features and environments of `pixi.toml` and into [installer/modules.json](../installer/modules.json); a workspace test fails when either is stale. `--modules` saves the choice in `.lucy/config.json` and what it resolves to in `.lucy/installed.json` (both ignored by git), installs the smallest Pixi environment that holds it (`minimal`: core only; `default`: plus hardware and MuJoCo; `full`: everything, as for installs made without a choice), and builds only the chosen modules: colcon skips the other packages, and the panel bundle leaves out unselected addons (`LUCY_PANEL_MODULES=a,b yarn build` does the same by hand). Later runs keep the choice; a clone without one has every module. The `lucy` command (`installer/lucy_cli.py`, put in `~/.local/bin` by `install.py`) changes it with `lucy add <module>` and `lucy remove <module>`, which print what they install and remove, then [reload](architecture/lucyd.md) a running lucyd. The modules a user wrote or added by their Git address ([user_modules.py](../installer/user_modules.py), [module_commands.py](../installer/module_commands.py)) are not in the catalog: `.lucy/installed.json` holds them under `user`, so no tracked file changes, and they are always installed. `.lucy/config.json` can also be edited by hand: `{"modules": ["so_arm101_urdf", "teleop_hand"]}`, then `lucy install`.
+You pick backends, robots and addons; firmwares and drivers follow the robots that need them on the hardware backend, so `lucy remove hardware` drops them too. `control_chain` stays as long as the hardware or MuJoCo backend does. `installer/default_modules.json` lists what the portal ticks by default. `python installer/gen_modules.py` turns them into the Pixi features and environments of `pixi.toml` and into [installer/modules.json](../installer/modules.json); a workspace test fails when either is stale. `--modules` saves the choice in `.lucy/config.json` and what it resolves to in `.lucy/installed.json` (both ignored by git), installs the smallest Pixi environment that holds it (`minimal`: core only; `default`: plus hardware, mujoco and teleop_leader; `full`: everything, as for installs made without a choice), and builds only the chosen modules: colcon skips the other packages, and the panel bundle leaves out unselected addons (`LUCY_PANEL_MODULES=a,b yarn build` does the same by hand). Later runs keep the choice; a clone without one has every module. The `lucy` command (`installer/lucy_cli.py`, put in `~/.local/bin` by `install.py`) changes it with `lucy add <module>` and `lucy remove <module>`, which print what they install and remove, then [reload](architecture/lucyd.md) a running lucyd. The modules a user wrote or added by their Git address ([user_modules.py](../installer/user_modules.py), [module_commands.py](../installer/module_commands.py)) are not in the catalog: `.lucy/installed.json` holds them under `user`, so no tracked file changes, and they are always installed. `.lucy/config.json` can also be edited by hand: `{"modules": ["so_arm101_urdf", "teleop_hand"]}`, then `lucy install`.
 
 `--update` is kept for older callers and does the same as the default install. `--build-only` (`lucy build`, **Rebuild** in Lucy.exe) only builds: no disk check, `pixi install` or macOS warm-up. Updating the code itself is `git pull --ff-only` (`lucy update` and the **Update** button of Lucy.exe do both).
 
@@ -219,7 +220,7 @@ ros2 launch lucy_bringup lucy.launch.py rviz:=true
 
 | What | Command | Tests live in |
 |------|---------|---------------|
-| Installer, launcher, CI and firmware scripts, doc links | `pixi run workspace-test` | `installer/tests`, `launcher/tests`, `.github/scripts/tests`, `modules/backends/hardware/scripts/tests` |
+| Installer, launcher, CI and firmware scripts, doc links | `pixi run workspace-test` | `installer/tests`, `launcher/tests`, `.github/scripts/tests`, `modules/backends/hardware/scripts/tests`, `modules/drivers/control_chain/scripts/tests` |
 | ROS packages | `pixi run test` | each package's `test/` |
 | Firmware crates | `pixi run firmware-test` | each crate's `tests/` |
 | Control panel | `yarn lint && yarn test` in `control_panel/` | `control_panel/test` |

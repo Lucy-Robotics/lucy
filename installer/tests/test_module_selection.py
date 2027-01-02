@@ -235,7 +235,49 @@ def test_a_robot_brings_its_firmware_and_drivers_only_with_hardware():
     cat = ms.catalog()
     assert ms.resolve(["so_arm101_urdf"], cat) == ["core", "lucy", "so_arm101_urdf"]
     assert ms.resolve(["so_arm101_urdf", "hardware"], cat) == [
-        "core", "lucy", "hardware", "host", "feetech", "serial", "so_arm101_urdf"]
+        "core", "lucy", "hardware", "host", "control_chain", "feetech", "serial", "so_arm101_urdf"]
+
+
+def test_mujoco_brings_the_control_chain_and_nothing_of_the_real_boards():
+    cat = ms.catalog()
+    robots = [m["id"] for m in cat["modules"] if m["module_type"] == "robot"]
+    brought = [m for m in cat["modules"] if m["id"] in ms.resolve(["mujoco", *robots], cat)]
+    assert not [m["id"] for m in brought if m["path"].startswith("modules/backends/hardware")]
+    assert {"lucy_ros2_control_hardware", "lucy_feetech"} <= {p for m in brought for p in m["packages"]}
+
+
+@pytest.mark.parametrize("backend", ["mujoco", "emulator", "hardware"])
+def test_the_leader_arm_has_its_serial_library_with_every_backend(backend, monkeypatch):
+    import tomllib
+
+    monkeypatch.delenv("LUCY_PIXI_ENV", raising=False)
+    cat = ms.catalog()
+    modules = ms.resolve([backend, "teleop_leader", "so_arm101_urdf"], cat)
+    name = ms.environment(modules, cat)
+    features = next((e["features"] for e in cat["environments"] if e["name"] == name), ms.local_features(modules, cat))
+    pixi = tomllib.loads((ROOT.parent / "pixi.toml").read_text())
+    assert any("pyserial" in pixi["feature"][f].get("dependencies", {}) for f in features), name
+
+
+def test_an_update_keeps_the_hardware_backend_that_came_with_mujoco_until_it_is_removed(tmp_path):
+    cat = ms.catalog()
+    (tmp_path / ".lucy").mkdir()
+    (tmp_path / ms.CONFIG).write_text(json.dumps({"modules": ["mujoco", "so_arm101_urdf"]}))
+    (tmp_path / ms.INSTALLED).write_text(json.dumps(
+        {"modules": ["core", "lucy", "hardware", "mujoco", "host", "feetech", "serial", "so_arm101_urdf"]}))
+    ms.save(tmp_path, ms.picked(tmp_path, cat), cat)
+    assert {"hardware", "host", "control_chain"} <= set(ms.selected(tmp_path, cat))
+    ms.save(tmp_path, ["mujoco", "so_arm101_urdf"], cat)
+    assert ms.selected(tmp_path, cat) == ["core", "lucy", "mujoco", "control_chain", "so_arm101_urdf"]
+
+
+def test_an_update_does_not_bring_back_a_hardware_backend_taken_out_by_hand(tmp_path):
+    cat = ms.catalog()
+    (tmp_path / ".lucy").mkdir()
+    (tmp_path / ms.CONFIG).write_text(json.dumps({"modules": ["so_arm101_urdf"]}))
+    (tmp_path / ms.INSTALLED).write_text(json.dumps(
+        {"modules": ["core", "lucy", "hardware", "host", "feetech", "serial", "so_arm101_urdf"]}))
+    assert ms.picked(tmp_path, cat) == ["so_arm101_urdf"]
 
 
 def test_adding_an_addon_without_ros_packages_leaves_the_colcon_build_cached(tmp_path):

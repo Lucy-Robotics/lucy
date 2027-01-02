@@ -57,7 +57,8 @@ import { useMotorOverheatGuard } from "../hooks/useMotorOverheatGuard";
 import { takeControlFromCurrentPose } from "../Services/ros/takeControlFromCurrentPose";
 import { withJointsEncoderFeedback, withSlidersWhereTheArmIs } from "../Utils/jointFeedback.utils";
 import { MovableModal } from '../Components/MovableModal';
-import { isAutoConnectEnabled, isShowDegreesEnabled } from '../Components/SettingsModal';
+import { isAutoConnectEnabled } from '../Components/SettingsModal';
+import { useShowDegrees } from '../hooks/useShowDegrees';
 import type { ControllerJointConfig } from '../Constants/rosConfig';
 import {
     UI_ACCENT_GREEN,
@@ -149,7 +150,7 @@ const ControlTakenModal: React.FC<ControlTakenModalProps> = ({
             </>
         }
     >
-        <Space direction="vertical" style={{ width: '100%' }} size="middle">
+        <Space orientation="vertical" style={{ width: '100%' }} size="middle">
             <Text style={{ color: UI_TEXT_PRIMARY_ON_DARK }}>
                 {fighting
                     ? 'You and another client keep taking control from each other. Maybe… talk it out?'
@@ -206,7 +207,7 @@ export const RobotControlPanel: React.FC = () => {
     const [jointMoveStore] = useState(createJointMoveStore);
     const jointsRef = useRef<JointControlState[]>(joints);
     const actualPositionsRef = useRef<Map<string, number>>(new Map());
-    const [showDegrees, setShowDegrees] = useState(isShowDegreesEnabled);
+    const showDegrees = useShowDegrees();
     const [categoryOrder, setCategoryOrder] = useState<string[]>([]);
     const [activeControllerId, setActiveControllerId] = useState(
         () => ControlModeHandler.getInstance().currentControllerId
@@ -306,12 +307,6 @@ export const RobotControlPanel: React.FC = () => {
         setControllerToPreempt('');
         setShowConfirmTakeControlModal(false);
     });
-
-    useEffect(() => {
-        const handleShowDegreesChange = () => setShowDegrees(isShowDegreesEnabled());
-        window.addEventListener('showDegreesChanged', handleShowDegreesChange);
-        return () => window.removeEventListener('showDegreesChanged', handleShowDegreesChange);
-    }, []);
 
     const buildJointsFromControllerConfig = useCallback((
         configs: ControllerJointConfig[],
@@ -1012,7 +1007,7 @@ export const RobotControlPanel: React.FC = () => {
                     </Button>,
                 ]}
             >
-                <Space direction="vertical" style={{ width: '100%' }} size="middle">
+                <Space orientation="vertical" style={{ width: '100%' }} size="middle">
                     <Text style={{ color: UI_TEXT_PRIMARY_ON_DARK }}>
                         The robot is currently controlled by {describeClient(controllerToPreempt)}.
                     </Text>
