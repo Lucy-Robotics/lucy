@@ -126,14 +126,12 @@ export function triggerGoals() {
             }));
         },
 
-        keep() {
-            readings = [];
-        },
-
-        stop(joints: JointControlState[]): Angles {
+        stop(joints: JointControlState[], isLifted = false): Angles {
             const [first] = readings;
+            const last = readings.at(-1);
             readings = [];
-            if (!first) return {};
+            if (!first || !last) return {};
+            if (isLifted) return last.goals;
             const measured = anglesOf(joints, first.goals, 'actualValue');
             return Object.fromEntries(Object.entries(measured).map(([name, angle]) =>
                 [name, Math.abs(angle - first.measured[name]) < STILL_RAD ? first.goals[name] : angle]));

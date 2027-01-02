@@ -96,7 +96,7 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
             page.publishPose(pose, REACH_MS);
             page.loadPose(pose);
         };
-        const stop = (joints: JointControlState[]) => settle({ ...target.stop(joints), ...triggers.stop(joints) });
+        const stop = (joints: JointControlState[], isLifted = false) => settle({ ...target.stop(joints), ...triggers.stop(joints, isLifted) });
         const tick = () => {
             const { page, status, paused } = latest.current;
             const { controls, actions, speed_scale } = status!;
@@ -123,8 +123,7 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
             if (!joy || !drives) {
                 feel(0);
                 view.release();
-                if (joys.screen?.isLifted && !isStopped) triggers.keep();
-                stop(joints);
+                stop(joints, !!joys.screen?.isLifted && !isStopped);
                 return;
             }
             const { velocity, isStep } = gripperVelocity(joy, before, controls, actions, seconds, isFine, speed_scale);
