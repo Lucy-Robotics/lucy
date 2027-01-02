@@ -234,7 +234,7 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
       }}
       styles={{ body: { padding: 12 } }}
     >
-      <Space direction="vertical" style={{ width: '100%' }} size="small">
+      <Space orientation="vertical" style={{ width: '100%' }} size="small">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <Text strong style={{ color: UI_TEXT_PRIMARY_ON_DARK, fontSize: '12px' }}>
             {joint.displayName ?? joint.name}
@@ -301,17 +301,18 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
             style={{ display: 'flex', alignItems: 'center', gap: 8, position: 'relative', zIndex: 3 }}
           >
           <ReadOnlyHint reason={readOnlyReason}>
-            <InputNumber
-              min={minDisplay}
-              max={maxDisplay}
-              step={step}
-              value={currentDisplay}
-              onChange={(value) => value !== null && onValueChange(joint.name, toJointValue(value))}
-              disabled={disabled}
-              size="small"
-              style={{ width: 100 }}
-              addonAfter={showDegrees ? '°' : 'rad'}
-            />
+            <Space.Compact size="small" style={{ width: 100 }}>
+              <InputNumber
+                min={minDisplay}
+                max={maxDisplay}
+                step={step}
+                value={currentDisplay}
+                onChange={(value) => value !== null && onValueChange(joint.name, toJointValue(value))}
+                disabled={disabled}
+                style={{ width: '100%' }}
+              />
+              <Space.Addon>{showDegrees ? '°' : 'rad'}</Space.Addon>
+            </Space.Compact>
           </ReadOnlyHint>
 
           {onReset && (

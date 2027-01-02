@@ -29,7 +29,7 @@ export const JointAngleLabel: React.FC<{ joint: URDFJoint; angle: number }> = ({
             style={{ pointerEvents: 'none', userSelect: 'none' }}
             zIndexRange={[20, 0]}
         >
-            <div className="ant-tooltip-inner value-bubble">
+            <div className="ant-tooltip-container value-bubble">
                 {shownAngleText(toShownAngle(angle, showDegrees), showDegrees)}
             </div>
         </Html>

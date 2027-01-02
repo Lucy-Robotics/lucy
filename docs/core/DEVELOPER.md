@@ -14,7 +14,7 @@ Conventions follow common packaging practice ([REP-149](https://www.ros.org/reps
 | `modules/core/config_store` | `lucy_config_store` | Config store over the truth dir, and its seeding from `robot_definition.yaml`. |
 | `modules/core/calibration` | `lucy_calibration` | Calibration rules, session and `calibration_node`. |
 | `modules/core/supervisor` | `lucy_control_supervisor` | Owns `robot_state_publisher`, `ros2_control_node`, host bridges and spawners; restarts them. |
-| `modules/backends/hardware/ros2_control_hardware` | `lucy_ros2_control_hardware` | `LucySystemHardware` plugin (f32 rad shared memory, `ActuatorSharedState`). |
+| `modules/drivers/control_chain/ros2_control_hardware` | `lucy_ros2_control_hardware` | `LucySystemHardware` plugin (f32 rad shared memory, `ActuatorSharedState`). |
 | `modules/backends/emulator/ros` | `lucy_emulator` | Emulator backend: its ros2_control template, cache and `stack` command. |
 | `modules/backends/hardware/ros` | `lucy_hardware` | Hardware backend: its ros2_control template, cache and `stack` command, limits check and calibration gate. |
 | `modules/backends/gazebo/ros` | `lucy_gazebo` | Gazebo backend: its templates, cache, `stack` command, world and cameras. |
@@ -55,7 +55,7 @@ Do not use `rosdep`: add dependencies to `pixi.toml` ([pixi_setup.md](../pixi_se
 
 - Plugin `lucy_ros2_control_hardware/LucySystemHardware` (`lucy_ros2_control_hardware.xml`), C++ under `src/`, gtests under `test/`.
 - Robot packages do not install controller YAML any more: each backend writes `controllers.yaml` and its ros2_control xacro into its cache (`~/.cache/lucy/robots/<robot_package>/<backend>/`).
-- Lives in the hardware backend, `modules/backends/hardware/ros2_control_hardware`: [ROS2_CONTROL.md](../../modules/backends/hardware/docs/ROS2_CONTROL.md).
+- Lives in `modules/drivers/control_chain`, which the hardware and MuJoCo backends require: [ROS2_CONTROL.md](../../modules/backends/hardware/docs/ROS2_CONTROL.md).
 
 ### `lucy_config_generator`
 
