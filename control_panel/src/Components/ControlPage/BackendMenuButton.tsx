@@ -18,13 +18,16 @@ interface BackendMenuButtonProps {
     onSelect: (backend: string) => void;
     onManage?: () => void;
     refused?: RefusedBackends;
+    newBackends?: string[];
+    onSeen?: (backend: string) => void;
 }
 
-export const BackendMenuButton = ({ backend, backends, switchingTo, isLoading, blockedReason, onSelect, onManage, refused, tags }: BackendMenuButtonProps) => (
+export const BackendMenuButton = ({ backend, backends, switchingTo, isLoading, blockedReason, onSelect, onManage, refused, newBackends = [], onSeen, tags }: BackendMenuButtonProps) => (
     <LaunchMenuButton
         kind="Backend"
         name={backendLabel(switchingTo ?? backend)}
-        menu={groupBackends(backendSwitchMenu(switchingTo ?? backend, backends, onSelect, onManage, refused), tags)}
+        menu={groupBackends(backendSwitchMenu(switchingTo ?? backend, backends, onSelect, onManage, refused, newBackends, onSeen), tags)}
+        hasNew={newBackends.length > 0}
         isLoading={isLoading}
         blockedReason={blockedReason}
     />

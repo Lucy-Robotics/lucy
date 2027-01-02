@@ -123,6 +123,47 @@ test('the only backend installed is not asked for', async () => {
     await close();
 });
 
+test('a robot and a backend installed since the last visit carry a dot until they are used', async () => {
+    localStorage.setItem('lucy_seen_modules', JSON.stringify(['lucy', 'control_panel', 'inmoov_urdf', 'emulator']));
+    const { button, pick, close } = await renderPage(['emulator', 'simulation']);
+    const dotted = () => [button('Robot')!, button('Backend')!].map((element) => element.parentElement!.querySelector('.new-dot') !== null);
+    assert.ok(await waitFor(() => !!button('Robot') && dotted().every(Boolean)));
+
+    await pick('Robot', 'Marty, new');
+    assert.deepEqual(dotted(), [false, true]);
+    await pick('Backend', 'Gazebo, new');
+    assert.deepEqual(dotted(), [false, false]);
+    await close();
+    localStorage.removeItem('lucy_seen_modules');
+});
+
+test('a robot and a backend started outside lucyd lose their dot too', async () => {
+    localStorage.setItem('lucy_seen_modules', JSON.stringify(['lucy', 'control_panel', 'marty_urdf', 'simulation']));
+    const { ros, button, close } = await renderPage(['emulator', 'simulation']);
+    const dotted = () => [button('Robot')!, button('Backend')!].map((element) => element.parentElement!.querySelector('.new-dot') !== null);
+    const wereNew = await waitFor(() => !!button('Robot') && dotted().every(Boolean));
+    await ros.setConnection('connected');
+    await ros.receive('/lucy/robots', { active: 'inmoov_urdf', available: ['inmoov_urdf', 'marty_urdf'], names: { inmoov_urdf: 'InMoov', marty_urdf: 'Marty' } });
+    await ros.receive('/lucy/stack_status', { robot: 'inmoov_urdf', status: 'running', ready: true, index: 8, total: 8, label: 'Running', backend: 'emulator', backends: ['emulator'] });
+    const isRunning = await waitFor(() => button('Robot')?.textContent === 'InMoov' && button('Backend')?.textContent === 'Emulator');
+    const areUsed = await waitFor(() => !dotted().some(Boolean));
+    await close();
+    localStorage.removeItem('lucy_seen_modules');
+    assert.deepEqual([wereNew, isRunning, areUsed], [true, true, true]);
+});
+
+test('the older list of the launcher forgets no module seen while lucyd has not answered', async () => {
+    const seen = JSON.stringify(['core', 'inmoov_urdf', 'marty_urdf']);
+    localStorage.setItem('lucy_seen_modules', seen);
+    const { ros, close } = await renderPage(undefined, undefined, {}, (lucyd) => lucyd.keepSilent());
+    await ros.setConnection('connected');
+    await ros.receive('/lucy/modules', { modules: [], installed: ['core', 'inmoov_urdf'] });
+    const kept = localStorage.getItem('lucy_seen_modules');
+    await close();
+    localStorage.removeItem('lucy_seen_modules');
+    assert.equal(kept, seen);
+});
+
 async function renderRunningInMoov(services?: Record<string, unknown>) {
     const rig = await renderPage(undefined, ['lucy.emulator@inmoov_urdf', 'active'], services);
     await rig.ros.setConnection('connected');
@@ -310,6 +351,59 @@ test('both menus load while another client, such as the TUI, starts the robot, a
     await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'deactivating', 'stop');
     assert.match(text(), /Stopping InMoov/);
     assert.deepEqual([isLoading('Robot'), isLoading('Backend')], [false, false]);
+    await close();
+});
+
+test('a simulation that hangs says so, and one that restarts loads until it answers', async () => {
+    const { ros, lucyd, close, text, control } = await renderRunningInMoov();
+    await describeRobot(ROBOT_URDF.replace('</robot>', '<lucy_capabilities simulated="true"/></robot>'));
+    await lucyd.setUnit('emulator.sim@inmoov_urdf', 'active');
+    assert.ok(await waitFor(() => !control().disabled));
+
+    await ros.receive('/lucy/control_blocked', 'the simulation is not answering');
+    assert.deepEqual([isLoading('Robot'), isLoading('Backend')], [false, false]);
+    assert.ok(control().disabled);
+    assert.match(text(), /The simulation is not answering/);
+    assert.doesNotMatch(text(), /Starting/);
+
+    await lucyd.setUnit('emulator.sim@inmoov_urdf', 'activating');
+    assert.ok(await waitFor(() => isLoading('Robot') && isLoading('Backend')));
+    assert.ok(control().disabled);
+    assert.match(text(), /Starting InMoov/);
+    assert.doesNotMatch(text(), /not answering/);
+
+    await lucyd.setUnit('emulator.sim@inmoov_urdf', 'active');
+    await ros.receive('/lucy/control_blocked', '');
+    assert.ok(await waitFor(() => !control().disabled && !isLoading('Robot') && !isLoading('Backend')));
+    await close();
+});
+
+test('a simulation that never answers ends its loader in the failed start, said once', async () => {
+    const { ros, lucyd, pick, close, text } = await renderRunningInMoov();
+    await pick('Backend', 'Gazebo');
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
+    assert.ok(await waitFor(() => lucyd.commands().at(-1) === 'start lucy.simulation@inmoov_urdf'));
+    await lucyd.setUnit('lucy.simulation@inmoov_urdf', 'activating', 'start');
+    await describeRobot(ROBOT_URDF.replace('</robot>', '<lucy_capabilities simulated="true"/></robot>'));
+    await ros.receive('/lucy/control_blocked', 'the simulation is not answering');
+    assert.deepEqual([isLoading('Robot'), isLoading('Backend')], [true, true]);
+
+    await lucyd.setUnit('lucy.simulation@inmoov_urdf', 'failed');
+    assert.ok(await waitFor(() => /InMoov did not start/.test(text()) && !isLoading('Robot') && !isLoading('Backend')));
+    assert.doesNotMatch(text(), /not answering|Starting/);
+    await ros.receive('/lucy/control_blocked', '');
+    await close();
+});
+
+test('a real arm that does not answer keeps its message and no loader', async () => {
+    const { ros, close, text, control } = await renderRunningInMoov();
+    await describeRobot(ROBOT_URDF);
+    assert.ok(await waitFor(() => !control().disabled));
+    await ros.receive('/lucy/control_blocked', 'the arm is not answering, check its USB cable');
+    assert.ok(control().disabled);
+    assert.match(text(), /The arm is not answering, check its USB cable/);
+    assert.deepEqual([isLoading('Robot'), isLoading('Backend')], [false, false]);
+    await ros.receive('/lucy/control_blocked', '');
     await close();
 });
 

@@ -12,6 +12,7 @@ def clean_env(monkeypatch, tmp_path):
         "LUCY_DATA_DIR",
         "LUCY_CACHE_DIR",
         "LUCY_CONFIG_DIR",
+        "LUCY_SIM_MESHES_DIR",
         "XDG_DATA_HOME",
         "XDG_CACHE_HOME",
     ):

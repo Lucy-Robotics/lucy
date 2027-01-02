@@ -84,7 +84,7 @@ def test_empty_serials_skip_build_flash_and_reload(
         ),
         patch("lucy_config_pipeline.core.pipeline.execute.urdf_crosscheck") as cross,
         patch("lucy_config_pipeline.core.pipeline.generate_phase.generate") as gen,
-        patch("lucy_config_pipeline.core.pipeline.render_phase.ensure_generated_from"),
+        patch("lucy_config_pipeline.core.pipeline.render_phase.run_backend_stack"),
         patch("lucy_config_pipeline.core.pipeline.execute.run_build_phase") as build,
         patch("lucy_config_pipeline.core.pipeline.execute.run_flash_phase") as flash,
     ):

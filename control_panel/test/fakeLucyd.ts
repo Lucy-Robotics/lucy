@@ -18,13 +18,16 @@ export function fakeLucyd(backends: string[]) {
     const sent: ClientRequest[] = [];
     const sockets: FakeSocket[] = [];
     let instances: InstanceInfo[] = [];
+    let isSilent = false;
     const refusals: Partial<Record<ClientRequest['cmd'], string>> = {};
     const details: Record<string, Pick<UnitDetail, 'logs' | 'reason'>> = {};
+
+    const allUnits = () => modules.flatMap(({ units }) => units);
 
     /** Like lucyd, stops what the target started; no event tells it yet, only the next list. */
     const stopFollowers = (target: string) => {
         const instance = target.split('@')[1];
-        for (const unit of lucy.units) {
+        for (const unit of allUnits()) {
             const isUp = unit.state === 'active' || unit.state === 'activating';
             if (instance && unit.name !== target && unit.name.endsWith(`@${instance}`) && isUp) unit.job = 'stop';
         }
@@ -51,6 +54,7 @@ export function fakeLucyd(backends: string[]) {
         send(text: string) {
             const request = JSON.parse(text) as ClientRequest;
             sent.push(request);
+            if (isSilent) return;
             const refusal = refusals[request.cmd];
             const answer = refusal ? { error: refusal } : { reply: replyTo(request) };
             queueMicrotask(() => this.onmessage?.({ data: JSON.stringify({ type: 'response', id: request.id, ...answer }) }));
@@ -70,6 +74,8 @@ export function fakeLucyd(backends: string[]) {
             .map((request) => `${request.cmd} ${startedUnit(request as { unit: string; args?: string[] })}`),
         isAskedToShutDown: () => sent.some(({ cmd }) => cmd === 'shutdown'),
         printed: (unit: string, logs: string[], reason?: string) => { details[unit] = { logs, reason }; },
+        install: (addon: string) => { modules.push({ id: addon, module_type: 'addon', path: `modules/addons/${addon}`, units: [] }); },
+        keepSilent: () => { isSilent = true; },
         refuse: (cmd: ClientRequest['cmd'], reason: string) => { refusals[cmd] = reason; },
         refuseRobot: (template: string, robot: string) => {
             lucy.units.find(({ name }) => name === template)!.args![0].refused = [robot];
@@ -79,9 +85,10 @@ export function fakeLucyd(backends: string[]) {
         },
         setUnit: (name: string, state: ActiveState, job?: JobKind) => act(async () => {
             const [, instance] = name.split('@');
-            const unit = lucy.units.find((entry) => entry.name === name);
+            const owner = modules.find(({ id }) => name.startsWith(`${id}.`)) ?? lucy;
+            const unit = allUnits().find((entry) => entry.name === name);
             if (unit) Object.assign(unit, { state, job });
-            else lucy.units.push(instanceUnit(name, state, job));
+            else owner.units.push(instanceUnit(name, state, job));
             instances = state === 'inactive' && !job
                 ? instances.filter((entry) => entry.instance !== instance)
                 : [{ instance, args: [instance], ports: [{ unit: `core.api@${instance}`, port: INSTANCE_API_PORT }] }];

@@ -56,7 +56,7 @@ A unit is named `<module>.<name>`, for example `core.rsp@`.
 | `restart_on` | Module types (`["addon"]`) the unit reads at startup: a `reload` restarts it when a module of that type was installed or removed |
 | `resources` | `tcp_ports = 1` allocates one port per unit and instance (`%p`; more than 1 is refused), kept until the whole instance is stopped; `exclusive = [...]` values two instances may not share |
 | `stop_timeout` | Seconds between the terminate signal and the kill (default 10) |
-| `ready` | `{ tcp = <port> }` or `{ exec = [...] }`, plus `timeout` (default 30 s): the service stays `activating` until the probe passes |
+| `ready` | `{ tcp = <port> }` or `{ exec = [...] }`, plus `timeout` (default 30 s): the service stays `activating` until the probe passes. A service that exits 5 times in a row before that is `failed`, whatever its `restart` |
 | `description` | Shown by the clients |
 | `tags` | Labels clients group units by (`["robot"]`, `["tools"]`); an instance has its template's. `lucy-tui` lists `robot` units under Backend on its Launch page, the control panel under Control Interfaces and the others under Tools. On a `robot` unit, `simulation` says that it never moves a real robot, and `no-physics` that its joints only follow the commands: without `simulation`, the backend menu of the control panel lists it under Real robot |
 | `slots` | Values at most one running unit per instance may hold, hidden from the clients: each backend's `stack@` holds `backend`, so a backend started directly is refused beside another one |
@@ -198,6 +198,7 @@ stateDiagram-v2
   Activating --> AutoRestart: exited, restart policy matches
   AutoRestart --> Activating: restart_sec elapsed
   AutoRestart --> Inactive: stop
+  Activating --> Failed: 5th exit before ready
   Failed --> Inactive: stop
 ```
 
@@ -331,7 +332,7 @@ robot by themselves when they start; open them again after switching robots. Wit
 
 - A lucyd killed with `SIGKILL` leaves its units running.
 - Only `core` (`rsp@`, `api@`, `config@`, `zenohd@`), the `emulator`, `hardware`, `gazebo` and `mujoco` backends and the robot modules declare units. `emulator.robot@` starts
-  the infra (`core.zenohd@`, `core.api@`, `core.config@`) and `emulator.stack@`: `emulator.urdf@` (URDF and `controllers.yaml` in `%t/%i`), `core.rsp@`, `emulator.control@` (`ros2_control_node` on
+  the infra (`core.zenohd@`, `core.api@`, `core.config@`) and `emulator.stack@`: `emulator.urdf@` (URDF, `controllers.yaml` and the `source.yaml` they come from in `%t/%i`), `core.rsp@`, `emulator.control@` (`ros2_control_node` on
   `lucy_emulator_control/EmulatorSystem`, whose joints echo the clamped command) and `emulator.controllers@`.
   Each backend splits its `robot@` this way: a config pipeline reload restarts `<backend>.stack@` only, so the infra, and the
   action server running the reload, stay up.
@@ -343,10 +344,13 @@ robot by themselves when they start; open them again after switching robots. Wit
   `gazebo.window@` (`gz sim -g`), also in the stack, shows the window, unless `.lucy/headless` exists (Headless in `lucy-tui`) or there is no screen.
 - `mujoco.robot@` runs the control chain of the hardware backend, with `mujoco.sim@` in place of the firmware bridges and no calibration.
   `mujoco.sim@` opens a window, unless `.lucy/headless` exists or there is no screen.
-- `hardware.robot@<instance> <robot>` has the same shape as the emulator, its `hardware.stack@` holding `hardware.urdf@`, `core.rsp@`, `hardware.control@` (`ros2_control_node`, `LUCY_SHM_DIR` set) `hardware.controllers@` and `hardware.torque@` (`scripts/torque_gate.py`: Control Robot ON/OFF from `/lucy/active_client` writes 1.0/0.0 on the `torque_enable` controllers when a `/lucy/active_client` message (republished at 1 Hz) turns it ON or OFF and each time a controller starts listening; off by default. A lock already held when the gate starts, as after a stack restart, needs a fresh OFF then ON, with one warning. A respawn of the gate alone (on-failure, or `lucyctl restart hardware.torque@<instance>`) while control is held therefore writes 0.0: the arm goes limp until OFF then ON, which fails safe. `hardware.torque@` is ordered only after `core.config@`, which it does not require: a stack started on its own has no lock and stays OFF), no `lucy_bringup` or supervisor. `hardware.calibrated@` (`lucy_config_generator.require_calibrated`) fails while an enabled actuator has no physical limits, and `hardware.control@` requires it: while waiting for calibration `ros2_control` stays off, and `hardware.stack@` stays up because control and controllers are `wants`, while the bridge (in `<robot>.robot@`) and `hardware.calibration@` (in `hardware.robot@`) stay outside the stack. Applying a calibration restarts `hardware.stack@`: the oneshot is replayed and now passes, and `hardware.control@` and `hardware.controllers@`, failed until then, are started again. The firmware bridges are units of the robot module, one per board
+- `hardware.robot@<instance> <robot>` has the same shape as the emulator, its `hardware.stack@` holding `hardware.urdf@`, `core.rsp@`, `hardware.control@` (`ros2_control_node`, `LUCY_SHM_DIR` set) `hardware.controllers@` and `hardware.torque@` (`scripts/torque_gate.py`: Control Robot ON/OFF from `/lucy/active_client` writes 1.0/0.0 on the `torque_enable` controllers when a `/lucy/active_client` message (republished at 1 Hz) turns it ON or OFF and each time a controller starts listening; off by default. A lock already held when the gate starts, as after a stack restart, needs a fresh OFF then ON, with one warning. A respawn of the gate alone (on-failure, or `lucyctl restart hardware.torque@<instance>`) while control is held therefore writes 0.0: the arm goes limp until OFF then ON, which fails safe. `hardware.torque@` is ordered only after `core.config@`, which it does not require: a stack started on its own has no lock and stays OFF), no `lucy_bringup` or supervisor. `hardware.calibrated@` (`lucy_hardware.require_calibrated`, on the `source.yaml` of `%t/%i`) fails while an enabled actuator has no physical limits, and `hardware.control@` requires it: while waiting for calibration `ros2_control` stays off, and `hardware.stack@` stays up because control and controllers are `wants`, while the bridge (in `<robot>.robot@`) and `hardware.calibration@` (in `hardware.robot@`) stay outside the stack. Applying a calibration restarts `hardware.stack@`: the oneshot is replayed and now passes, and `hardware.control@` and `hardware.controllers@`, failed until then, are started again. The firmware bridges are units of the robot module, one per board
   (`so_arm101_urdf.bridge_linux_so_arm@`, `inmoov_urdf.bridge_rp2040_*@`, `inmoov_i2_urdf.bridge_rp2040_*@`), which `bridge_exec.py` resolves (serial from the
-  active hardware config) and execs, unless an actuator model has no installed driver. Start a robot through its own target, always with the robot argument:
+  `source.yaml` that `hardware.urdf@` wrote in `%t/%i`) and execs, unless an actuator model has no installed driver. Start a robot through its own target, always with the robot argument:
   `lucyctl start so_arm101_urdf.robot@so1 --arg so_arm101_urdf`.
+- Each backend generates its own files: `python -m lucy_<backend>.stack <robot folder> <run folder> [--config <yaml>]` renders the active configuration, or the
+  given one, and replaces the files of the run folder only once all of them are written. An error is one message on stderr and exit code 1.
+  `hardware.urdf@` also refuses generated limits that do not match the calibration.
 - The SHM segment of each ros2_control node is the file `%t/%i/shm/<node>.shm` (`LUCY_SHM_DIR`), not a `/dev/shm` object:
   nodes of one instance never share a segment, and `.lucy/run` is on disk, not tmpfs. Without `LUCY_SHM_DIR` (launcher,
   `lucy_bringup`) the POSIX name `/<node>.domain<ROS_DOMAIN_ID>` is unchanged.
