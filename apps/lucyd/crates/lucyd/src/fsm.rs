@@ -2,8 +2,6 @@ use lucyd_proto::{ActiveState, UnitKind};
 
 use crate::spec::RestartPolicy;
 
-const NOT_READY: &str = "not ready before its timeout";
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum State {
     Inactive,
@@ -127,7 +125,6 @@ pub fn transition(state: &State, profile: &Profile, event: Event) -> (State, Vec
         }
         (State::AutoRestart, Event::RestartTimer) => (State::Activating, vec![Action::Spawn]),
         (State::AutoRestart, Event::Stop { failure }) => (settled(failure), vec![]),
-        (State::AutoRestart, Event::ReadyTimeout) => (settled(Some(NOT_READY.into())), vec![]),
 
         (State::Activating, Event::SpawnFailed(reason)) => (State::Failed { reason }, vec![]),
         (State::Activating, Event::Spawned) if oneshot => (State::Activating, vec![]),
@@ -136,7 +133,9 @@ pub fn transition(state: &State, profile: &Profile, event: Event) -> (State, Vec
         }
         (State::Activating, Event::Spawned) => (State::Active, vec![]),
         (State::Activating, Event::Ready) if !oneshot => (State::Active, vec![]),
-        (State::Activating, Event::ReadyTimeout) if !oneshot => terminate(Some(NOT_READY.into())),
+        (State::Activating, Event::ReadyTimeout) if !oneshot => {
+            terminate(Some("not ready before its timeout".into()))
+        }
         (State::Activating, Event::Exited(exit)) if oneshot && exit.success() => {
             (State::Active, vec![])
         }

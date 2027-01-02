@@ -241,13 +241,13 @@ wants = ["demo.svc", "demo.kept"]
 }
 
 #[tokio::test]
-async fn a_service_that_crashes_at_each_start_fails_once_its_ready_timeout_passed() {
+async fn a_service_that_crashes_at_each_start_fails_with_its_last_exit() {
     let workspace = Workspace::with_module(&format!(
         r#"
 [units.crashing]
 type = "service"
 exec = {fail}
-ready = {{ exec = {fail}, timeout = 2 }}
+ready = {{ exec = {fail}, timeout = 60 }}
 restart = "on-failure"
 restart_sec = 0.2
 
@@ -261,21 +261,25 @@ requires = ["demo.crashing"]
     daemon.send(start("demo.robot")).await.unwrap();
     daemon.wait_for("demo.crashing", ActiveState::Failed).await;
     daemon.wait_for("demo.robot", ActiveState::Failed).await;
-    assert!(daemon.count_logged("demo.crashing", STARTING).await > 1);
+    assert_eq!(daemon.count_logged("demo.crashing", STARTING).await, 5);
+    assert_eq!(
+        daemon.detail("demo.crashing").await.reason.as_deref(),
+        Some("exited with code 1")
+    );
     daemon.shutdown().await;
 }
 
 #[cfg(unix)]
 #[tokio::test]
-async fn a_service_that_crashes_once_ready_gets_its_whole_ready_timeout_again() {
+async fn a_service_that_crashes_after_it_was_ready_always_restarts() {
     let workspace = Workspace::with_module(&format!(
         r#"
 [units.steady]
 type = "service"
 exec = {sleep}
-ready = {{ exec = {pass}, timeout = 2 }}
+ready = {{ exec = {pass}, timeout = 10 }}
 restart = "on-failure"
-restart_sec = 0.2
+restart_sec = 0.1
 "#,
         sleep = exec(&["sleep"]),
         pass = exec(&["exit", "0"]),
@@ -283,15 +287,16 @@ restart_sec = 0.2
     let mut daemon = Daemon::start(&workspace).await;
     daemon.send(start("demo.steady")).await.unwrap();
     daemon.wait_for("demo.steady", ActiveState::Active).await;
-    tokio::time::sleep(Duration::from_millis(2500)).await;
-    let pid = daemon.detail("demo.steady").await.pid.unwrap();
-    unsafe {
-        libc::kill(pid as i32, libc::SIGKILL);
+    for _ in 0..6 {
+        let pid = daemon.detail("demo.steady").await.pid.unwrap();
+        unsafe {
+            libc::kill(pid as i32, libc::SIGKILL);
+        }
+        daemon
+            .wait_for("demo.steady", ActiveState::Activating)
+            .await;
+        daemon.wait_for("demo.steady", ActiveState::Active).await;
     }
-    daemon
-        .wait_for("demo.steady", ActiveState::Activating)
-        .await;
-    daemon.wait_for("demo.steady", ActiveState::Active).await;
     daemon.shutdown().await;
 }
 

@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use tokio::net::TcpStream;
 use tokio::process::Command;
-use tokio::time::{sleep, timeout_at, Instant};
+use tokio::time::{sleep, timeout};
 
 use crate::process::resolve;
 use crate::unit::{Probe, UnitDef};
@@ -10,11 +10,11 @@ use crate::unit::{Probe, UnitDef};
 const TCP_RETRY: Duration = Duration::from_millis(200);
 const EXEC_RETRY: Duration = Duration::from_millis(500);
 
-pub async fn wait_ready(def: &UnitDef, deadline: Instant) -> bool {
+pub async fn wait_ready(def: &UnitDef) -> bool {
     let Some(readiness) = &def.ready else {
         return true;
     };
-    timeout_at(deadline, poll(&readiness.probe, def))
+    timeout(readiness.timeout, poll(&readiness.probe, def))
         .await
         .is_ok()
 }
