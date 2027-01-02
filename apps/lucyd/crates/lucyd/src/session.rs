@@ -96,7 +96,6 @@ pub async fn run<C: Connection>(
                     0,
                     Err(format!("bad request: {error}")),
                 ));
-                // A web page can POST to the TCP port: its headers come first, commands may follow.
                 if !speaks_lucyd {
                     break;
                 }

@@ -53,7 +53,6 @@ interface ActiveHardwareRosContextValue {
     /** A simulator runs, not a real robot. */
     simulated: boolean;
     emulated: boolean;
-    /** The robot is loaded: until then `simulated` and `emulated` are false for any backend. */
     described: boolean;
     activeHardwareLoading: boolean;
     activeHardwareError: string | null;

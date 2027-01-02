@@ -2,7 +2,6 @@ name: Fixer
 
 # Fixes a pull request: called by after-ci.yml and e2e-minimal.yml when tests fail, or when the
 # Reviewer has remarks, and started by a review of CodeRabbit. It pushes only what a test proves, and comments only to call a person.
-# It leaves the release/* branches and the pull requests to master alone: fixer_gate.py.
 
 on:
   workflow_call:

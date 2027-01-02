@@ -96,7 +96,6 @@ async fn a_unit_started_again_leaves_a_port_another_program_took_meanwhile() {
     let _guard = PORT_LOCK.lock().await;
     let workspace = port_workspace();
     let mut daemon = Daemon::start(&workspace).await;
-    // `serial` stays up, so the instance keeps the ports it recorded.
     for unit in ["demo.serial@one", "demo.listener@one"] {
         daemon.send(start(unit)).await.unwrap();
         daemon.wait_for(unit, ActiveState::Active).await;

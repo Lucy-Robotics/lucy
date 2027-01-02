@@ -62,7 +62,6 @@ export const Navigation: React.FC = () => {
     const screens = useBreakpoint();
     const { described, emulated } = useActiveHardwareRos();
     const { isAnotherLucy } = useRobotInstancesContext();
-    // During a switch, the description is still the one of the robot being left.
     const isSwitchHeld = useIsSwitchHeld();
     const hasConfiguration = described && !emulated && !isAnotherLucy && !isSwitchHeld;
 

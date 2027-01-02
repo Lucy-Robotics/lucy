@@ -30,7 +30,6 @@ export interface RobotInstancesValue extends RobotInstances {
     expectClose: () => void;
     modules: ModuleInfo[];
     running: RunningRobot | null;
-    /** The robot that answers is not the one lucyd runs; null until it is known. */
     isAnotherLucy: boolean | null;
     /** Asks lucyd again, for the units no event has told yet; `modules` holds the answer by then. */
     reloadModules: () => Promise<ModuleInfo[]>;

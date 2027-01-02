@@ -679,7 +679,6 @@ export const RobotControlPanel: React.FC = () => {
     const isStartLocked = lucyd === null
         ? isHeld || wait.isStarting
         : wait.isStarting && !isSwitching && stackStatus?.status !== 'loading';
-    // Whoever controls the robot of another Lucy does not control ours.
     const robotSwitchBlocked = isStartLocked
         ? (isHeld ? switchReason : wait.reason)
         : switchBlockedReason(activeControllerId === '' || !isConnected || isAnotherLucy ? 'none' : isSending ? 'self' : 'other');

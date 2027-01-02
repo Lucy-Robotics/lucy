@@ -28,7 +28,6 @@ build:
       - Library/local_setup.*
       - Library/_local_setup_util_*
       - Library/share/colcon-core/**
-      # Nothing reads these again: the C sources rosidl compiled, the Rust bindings.
       - "{lib/python*,Lib}/site-packages/**/*.c"
       - "{,Library/}share/lucy_msgs/rust/**"
 
@@ -99,7 +98,6 @@ tests:
           - "**/bin/lucyctl*"
           - "**/bin/lucy-tui*"
           - "**/share/lucy/panel/index.html"
-          # Changing the API compiles it against these.
           - "**/include/lucy_msgs/**/*.h"
         not_exists:
           - "{,Library/}{setup,local_setup}.*"

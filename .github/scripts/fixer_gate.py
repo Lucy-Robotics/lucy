@@ -26,7 +26,6 @@ def tries_in_a_row(authors: list[str]) -> int:
 
 
 def is_candidate(pull: dict, allowed: set[str]) -> bool:
-    """Not a release: a push would remove its approvals."""
     release = pull["base"]["ref"] == "master" or pull["head"]["ref"].startswith("release/")
     return pull["state"] == "open" and not pull["draft"] and not release and pull["user"]["login"] in {*allowed, FIXER}
 

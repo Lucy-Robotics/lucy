@@ -84,7 +84,6 @@ function robotUnitOf(modules: ModuleInfo[], instance: string, isCandidate: (unit
     return root?.unit;
 }
 
-/** lucyd told which unit launched `instance`: it is live, or it failed. */
 export function isRobotListed(modules: ModuleInfo[], instance: string): boolean {
     return robotUnitOf(modules, instance, (unit) => isLive(unit) || unit.state === 'failed') !== undefined;
 }
@@ -103,7 +102,6 @@ export function robotTemplateOf(modules: ModuleInfo[], instance: string): string
 export interface InstanceStack {
     /** The unit that launched the instance is active, nothing of the instance has a pending job and its backend restarts no unit. */
     ready: boolean;
-    /** The unit that launched the instance failed: what it started may still run. */
     hasCrashed: boolean;
     /** Units that failed: a target stays active when a `wants` member fails, so they must be shown. */
     failed: string[];

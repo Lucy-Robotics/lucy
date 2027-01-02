@@ -45,7 +45,6 @@ impl Engine {
                     continue;
                 }
                 let mut only_theirs = theirs.keys().filter(|unit| !members.contains_key(*unit));
-                // A robot that failed leaves the rest of its programs running.
                 let runs = is_live
                     || only_theirs.clone().any(|unit| {
                         self.is_up(unit)
@@ -82,7 +81,6 @@ impl Engine {
         })
     }
 
-    /// A target is down before the processes it started.
     fn is_stopping(&self, key: &str) -> bool {
         self.units.get(key).is_some_and(|unit| {
             let asked = self

@@ -7,7 +7,6 @@ import type { fakeRosConnection } from './fakeRosConnection.ts';
 
 type Goal = { op: string; id: string };
 
-/** Answers each ConfigurePipeline goal of a fake connection with what `answer` returns, once it is there. */
 export function fakePipeline(ros: ReturnType<typeof fakeRosConnection>, answer: () => Record<string, unknown> | Promise<Record<string, unknown>>): void {
     const connection = ros.bridge.rosConnection as unknown as {
         socket: { onmessage: ((event: { data: string }) => void) | null; close: () => void };

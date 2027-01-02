@@ -9,7 +9,6 @@ PLATFORM = "linux-64"
 
 
 def locked_packages():
-    """{name: names it depends on} of the environment that holds every module."""
     lock = yaml.load((ROOT / "pixi.lock").read_text(encoding="utf-8"), getattr(yaml, "CSafeLoader", yaml.SafeLoader))
     records = {record["conda"]: record for record in lock["packages"] if "conda" in record}
     urls = [p["conda"] for p in lock["environments"]["full"]["packages"][PLATFORM] if "conda" in p]

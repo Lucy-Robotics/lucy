@@ -17,7 +17,6 @@ function useComparisonWithLucyd({ status, isAsking, modules, instances, running,
     if (isAsking) return null;
     const robot = selected === undefined ? running : robotOfInstance(modules, instances, selected);
     if (!robot) {
-        // lucyd lists an instance before its units: until they are there, a robot may be running.
         const isLoading = modules.length === 0 || (selected !== undefined && !isRobotListed(modules, selected));
         return status === 'connected' && isLoading ? null : false;
     }
@@ -27,12 +26,6 @@ function useComparisonWithLucyd({ status, isAsking, modules, instances, running,
     return serverRobotPackage !== '' && described ? false : null;
 }
 
-/**
- * The robot that answers is not the one lucyd runs: two lucyds can give their lucy_api the same port.
- * Null until lucyd and the robot have told enough to know. Without lucyd there is nothing to compare: false.
- * A phone never reaches lucyd: false too, or its own arm would wait for a preset nobody activates.
- * Only for RobotInstancesProvider: it remembers the last answer, which a page would lose when it closes.
- */
 export function useIsAnotherLucy(lucyd: LucydRobots): boolean | null {
     const { serverRobotPackage, described } = useActiveHardwareRos();
     const compared = useComparisonWithLucyd(lucyd);

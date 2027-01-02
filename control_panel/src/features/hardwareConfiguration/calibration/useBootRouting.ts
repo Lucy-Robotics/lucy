@@ -37,7 +37,6 @@ function offerCalibration(text: string, open: () => void): void {
     });
 }
 
-/** On connecting to our own robot, act on which arm is plugged in. Mock and simulation route nowhere. */
 export function useBootRouting(): void {
     const navigate = useNavigate();
     const { isConnected } = useRosConnection();

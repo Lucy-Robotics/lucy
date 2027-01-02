@@ -31,7 +31,6 @@ export function rampDrive(state: DriveFractions, keys: ReadonlySet<DriveKey>, dt
     };
 }
 
-/** With Cmd held, a Mac never tells that a key was released. */
 export function isShortcut(event: Pick<KeyboardEvent, 'metaKey' | 'ctrlKey' | 'altKey'>): boolean {
     return event.metaKey || event.ctrlKey || event.altKey;
 }

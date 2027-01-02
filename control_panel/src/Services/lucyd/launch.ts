@@ -129,7 +129,6 @@ export function liveUnitsOf(modules: ModuleInfo[], instances: InstanceInfo[], un
     return unitsOf(modules, instances, unit).filter(isLive);
 }
 
-/** The robot lucyd runs, on which backend and under which instance name. */
 export interface RunningRobot {
     backend: UnitSummary;
     robot: string;
@@ -144,14 +143,12 @@ function robotsOf(modules: ModuleInfo[], instances: InstanceInfo[], unitsOfBacke
     )));
 }
 
-/** The robot of the `selected` instance, null once it failed; the first one that runs when that instance has none. */
 export function runningRobot(modules: ModuleInfo[], instances: InstanceInfo[], selected?: string): RunningRobot | null {
     const running = robotsOf(modules, instances, liveUnitsOf);
     const hasRobot = selected !== undefined && robotOfInstance(modules, instances, selected) !== undefined;
     return (hasRobot ? running.find(({ instance }) => instance === selected) : running[0]) ?? null;
 }
 
-/** The robot `instance` was started with, even one that failed: its API may still answer. */
 export function robotOfInstance(modules: ModuleInfo[], instances: InstanceInfo[], instance: string): RunningRobot | undefined {
     return [...robotsOf(modules, instances, liveUnitsOf), ...robotsOf(modules, instances, unitsOf)]
         .find((robot) => robot.instance === instance);

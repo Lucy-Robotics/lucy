@@ -210,7 +210,7 @@ async fn a_joint_order_that_changes_during_a_request_disconnects_the_client() {
 }
 
 #[tokio::test]
-async fn only_a_client_that_went_silent_loses_control() {
+async fn only_a_client_that_went_silent_as_without_network_loses_control() {
     let link = lucy_api::loopback::loopback();
     let url = spawn_api_on(link.clone()).await;
     let (mut idle, _) = connect(&url).await;

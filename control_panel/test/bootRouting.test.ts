@@ -19,7 +19,6 @@ import { useBootRouting } from '../src/features/hardwareConfiguration/calibratio
 
 const REAL = '<robot name="arm"><ros2_control><hardware><plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin></hardware></ros2_control></robot>';
 
-// The messages of antd keep timers.
 after(() => { setImmediate(() => process.exit()); });
 
 const Boot = () => {
@@ -27,7 +26,6 @@ const Boot = () => {
     return null;
 };
 
-/** Connects to a real arm of `robot` whose bound preset is not active, while lucyd runs `unit` for inmoov_urdf. */
 async function plugArm(unit: string | null, robot = 'inmoov_urdf', flashing = Promise.resolve()) {
     const lucyd = fakeLucyd(['emulator', 'hardware']);
     let isFlashed = false;

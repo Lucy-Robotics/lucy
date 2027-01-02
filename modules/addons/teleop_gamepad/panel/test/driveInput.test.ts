@@ -143,7 +143,7 @@ test('the knob follows the triggers and the stick, deadman held or not', () => {
     assert.deepEqual(fractionsFromJoy(joy, ROCKET), { throttle: 0.5, steering: -1 });
 });
 
-test('a key held with Cmd, Ctrl or Alt does not drive', () => {
+test('a key held with Cmd, Ctrl or Alt does not drive, as a Mac never tells that it was released', () => {
     const plain = { metaKey: false, ctrlKey: false, altKey: false };
     assert.equal(isShortcut(plain), false);
     for (const key of ['metaKey', 'ctrlKey', 'altKey']) assert.equal(isShortcut({ ...plain, [key]: true }), true);

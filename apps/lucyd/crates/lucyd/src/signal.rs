@@ -5,7 +5,6 @@ pub async fn terminated() {
         let _ = tokio::signal::ctrl_c().await;
         return;
     };
-    // Listening would undo `nohup`, which ignores the signal.
     let mut hangup = (!is_ignored(libc::SIGHUP))
         .then(|| signal(SignalKind::hangup()).ok())
         .flatten();

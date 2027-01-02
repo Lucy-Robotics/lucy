@@ -16,7 +16,6 @@ use crate::robot::{ControlReply, Request, RobotLink, Target};
 static NEXT_CLIENT: AtomicU32 = AtomicU32::new(1);
 const NO_ROBOT: &str = "the robot link is not running";
 const PING_PERIOD: Duration = Duration::from_secs(2);
-/// A client that lost its network is still connected for TCP: it would keep control for minutes.
 const LONGEST_SILENCE: Duration = Duration::from_secs(10);
 
 #[derive(Deserialize)]

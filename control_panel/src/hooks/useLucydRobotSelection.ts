@@ -63,7 +63,6 @@ export interface LucydRobotSelection {
     switchTimedOut: boolean;
     selectRobot: (robotPackage: string) => void;
     selectBackend: (backend: string) => void;
-    /** Stops the robot of the selected instance and starts it again; null while it does not run. */
     restartRobot: (() => void) | null;
     /** The backends that cannot start the robot of the menu. */
     refusedBackends: string[];

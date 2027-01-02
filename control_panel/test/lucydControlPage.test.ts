@@ -23,7 +23,6 @@ Object.assign(window, { WebGLRenderingContext: class {} });
 Object.assign(window.HTMLCanvasElement.prototype, { getContext: () => ({ getExtension: () => null }) });
 
 let setPageOpen: (isOpen: boolean) => void;
-/** The control page, which another page of the panel can replace. */
 const ControlRoute = () => {
     const [isOpen, setIsOpen] = React.useState(true);
     setPageOpen = setIsOpen;
@@ -331,9 +330,8 @@ test('a robot whose port another Lucy answers on can be started again, even whil
 
 test('with two robots running, the one of the selected instance is compared with the robot that answers', async () => {
     const { ros, lucyd, button, control, close, text } = await renderPage(undefined, ['lucy.simulation@inmoov_urdf', 'active']);
-    // Listed second, but its backend comes first in the menu.
     await lucyd.setUnit('lucy.emulator@marty_urdf', 'active');
-    await act(() => wait(300)); // The page asks for the list again to know it.
+    await act(() => wait(300));
     await ros.setConnection('connected');
     await describeRobot(REAL);
     const isSeen = await waitFor(() => /Not your robot/.test(text()));
@@ -356,7 +354,7 @@ test('a robot that failed is said to have failed while its API is still up', asy
 test('a robot that failed is still the one shown, and not controlled, while another robot runs', async () => {
     const { ros, lucyd, button, control, close, text } = await renderPage(undefined, ['lucy.hardware@inmoov_urdf', 'failed']);
     await lucyd.setUnit('lucy.emulator@marty_urdf', 'active');
-    await act(() => wait(300)); // The page asks for the list again to know it.
+    await act(() => wait(300));
     await ros.setConnection('connected');
     await describeRobot(REAL);
     const isSaid = await waitFor(() => /Lucy is not ready \(lucy\.hardware@inmoov_urdf\)/.test(text()));

@@ -59,7 +59,6 @@ function parseRunningOffsets(urdfXml: string): Map<string, number> {
 export interface RobotDescription {
   jointLimits: Map<string, UrdfJointLimitRad>;
   runningOffsets: Map<string, number>;
-  /** /robot_description arrived: what runs is known. */
   described: boolean;
   /** False until /robot_description arrives. */
   simulated: boolean;
