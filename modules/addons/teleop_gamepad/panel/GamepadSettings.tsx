@@ -16,7 +16,8 @@ import { useDualSenseDevice } from './dualSenseDevice.ts';
 import { isDualSenseId } from './dualsenseReport.ts';
 import { JOY_TOPIC, robotIsHere, setControls, type GamepadStatus } from './gamepadNode.ts';
 import { useBindingCapture } from './useBindingCapture.ts';
-import { useBrowserGamepad, vibrate } from './useBrowserGamepad.ts';
+import { useBrowserGamepad } from './useBrowserGamepad.ts';
+import { VibrationTest } from './VibrationTest.tsx';
 
 const { Text } = Typography;
 const JOY_THROTTLE_MS = 50;
@@ -63,6 +64,7 @@ export function GamepadSettings({ status, fine }: { status: GamepadStatus | null
     const profile = controllerProfile(layout ?? (drawn?.standard ? drawnLayout(controllerId, drawn.id) : controllerId));
     const joy = source === 'browser' ? seen?.joy ?? null : carJoy;
     const showDualSense = device || (seen ? isDualSenseId(seen.id) : supported && (robotHere || !joy));
+    const showVibration = seen ? seen.canVibrate : device || (robotHere && carJoy);
 
     const edit = (controls: Controls, message?: string) => {
         if (!mapping) return;
@@ -123,7 +125,7 @@ export function GamepadSettings({ status, fine }: { status: GamepadStatus | null
                         options={CONTROLLERS.map(({ id, name }) => ({ value: id, label: name }))}
                     />
                 )}
-                {seen?.canVibrate && <Button onClick={() => vibrate()}>Vibrate</Button>}
+                {showVibration && <VibrationTest ready={!!seen} />}
             </Space>
             {showDualSense && <DualSensePanel />}
             {!joy && <Text type="secondary">No gamepad yet: plug it in or pair it, then press a button.</Text>}
