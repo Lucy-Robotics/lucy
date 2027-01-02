@@ -75,8 +75,12 @@ def plain_flag(plain: bool) -> list[str]:
 def install_modules(*args: str) -> int:
     """Install and compile what the selection needs."""
     if uses_packages():
-        return in_lucy("installer/packages.py", "build", *(arg for arg in args if arg not in ("build-only", "--plain")))
-    return run([sys.executable, str(ROOT / "install.py"), *args], INSTALL_ENV)
+        rc = in_lucy("installer/packages.py", "build", *(arg for arg in args if arg not in ("build-only", "--plain")))
+    else:
+        rc = run([sys.executable, str(ROOT / "install.py"), *args], INSTALL_ENV)
+    if rc == 0:
+        in_lucy("installer/module_sizes.py")
+    return rc
 
 
 def change_modules(add: list[str], remove: list[str], plain: bool = False) -> int:

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import catalog from 'virtual:lucy-catalog';
 import { robotLabel } from './robotPackages.ts';
 import type { RobotList } from './robotPackages.ts';
 import { backendLabel } from './backendSwitchMenu.ts';
@@ -17,6 +18,10 @@ export interface ManagedModules {
     locked?: Record<string, string>;
     createCommand?: string;
 }
+
+const BACKENDS = new Set(catalog.filter(({ module_type }) => module_type === 'backend').map(({ id }) => id));
+
+export const moduleLabel = (id: string): string => (BACKENDS.has(id) ? backendLabel(id) : robotLabel(id));
 
 const ofType = (catalog: LucyModules | null, type: string) => (catalog?.modules ?? []).filter((m) => m.module_type === type);
 

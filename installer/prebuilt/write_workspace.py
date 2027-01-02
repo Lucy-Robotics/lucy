@@ -51,7 +51,7 @@ def is_for(target: str, platforms: set[str]) -> bool:
 
 def render_libraries(catalog: dict, platforms: set[str]) -> tuple[list[str], str]:
     """A feature per module that has no package, with what its ROS packages need: `lucy add` compiles them."""
-    known = {*module_packages.in_lucy(catalog), *(m["id"] for m in module_packages.packaged(catalog))}
+    known = module_packages.built(catalog)
     names, text = [], ""
     for module in (m for m in catalog["modules"] if m["id"] not in known and m["pixi_feature"]):
         pixi = tomllib.loads((ROOT / module["path"] / "module.toml").read_text(encoding="utf-8"))["pixi"]

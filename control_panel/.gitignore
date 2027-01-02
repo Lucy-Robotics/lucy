@@ -48,3 +48,5 @@ dist-a11y-auth
 a11y-report/
 test-results/
 playwright-report/
+
+/public/module_sizes.json

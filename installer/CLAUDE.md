@@ -32,6 +32,7 @@ python3 install.py --skip-build
 - `new_module.py`, `examples`: `lucy new` and the modules it copies
 - `packages.py`: a clone on its packages, compiles only what has none or changed
 - `prebuilt`: how these packages are made, and `panel_build.py`, which builds the panel again when an interface changed
+- `module_sizes.py`: the size of each module, which the Manage windows show, from the Pixi lock and `extraction_ratios.json`. Measure these ratios again with `prebuilt/extraction.py` when `pixi.lock` gets new large packages
 - `colcon_prune_stale.py`, `pixi_colcon_build.py`: colcon build helpers. `pixi_install.py`: `pixi install` with a count of the packages
 - `tasks.py`: the install task graph; `lanes.py`: the `log` and `run_command` of each task running in parallel; `captured_command.py`: a command run with its output captured; `progress.py`: the live display; `terminal_text.py`: text widths and ANSI
 - `tests`: pytest unit tests, one file per script
