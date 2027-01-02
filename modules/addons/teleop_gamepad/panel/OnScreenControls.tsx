@@ -49,6 +49,9 @@ export interface OnScreenControlsProps {
     fine: boolean;
     fillsScreen?: boolean;
     close?: ReactNode;
+    robotName?: string;
+    alerts?: ReactNode;
+    takeControl?: ReactNode;
 }
 
 export function OnScreenControls(props: OnScreenControlsProps) {
@@ -57,7 +60,7 @@ export function OnScreenControls(props: OnScreenControlsProps) {
     return <Pad key={String(live)} {...props} live={live} />;
 }
 
-function Pad({ status, joints, isSending, fine, fillsScreen = false, close, live }: OnScreenControlsProps & { live: boolean }) {
+function Pad({ status, joints, isSending, fine, fillsScreen = false, close, robotName = '', alerts, takeControl, live }: OnScreenControlsProps & { live: boolean }) {
     const { actions, controls } = status;
     const tall = useMedia('(orientation: portrait), (max-width: 560px)');
     const { touches, isLifted, hold } = useTouches();
@@ -120,7 +123,7 @@ function Pad({ status, joints, isSending, fine, fillsScreen = false, close, live
 
     const waiting = drive ? 'Take control to drive.' : 'Take control to move the robot.';
     const state = !isSending ? waiting
-        : !drive ? ''
+        : !drive ? robotName
             : !drive.enabled ? 'Waiting for the robot to arm the drive.'
                 : drive.source === 'car' ? 'The robot follows its own gamepad.'
                     : `${commandFromJoy(joy, drive.controls, drive, drive.boosting).speed.toFixed(2)} m/s`;
@@ -129,9 +132,12 @@ function Pad({ status, joints, isSending, fine, fillsScreen = false, close, live
 
     return (
         <div onContextMenu={(event) => event.preventDefault()} style={{ display: 'grid', gap: 10, height, ...(tall ? TALL : WIDE), ...NO_SELECTION }}>
-            <div style={{ gridArea: 'bar', display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Text aria-label="State" style={{ flex: 1, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{state}</Text>
+            <div style={{ gridArea: 'bar', position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+                {isSending || !takeControl
+                    ? <Text aria-label="State" style={{ flex: 1, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{state}</Text>
+                    : takeControl}
                 {close}
+                <div style={{ position: 'absolute', top: '100%', zIndex: 1 }}>{alerts}</div>
             </div>
             <div style={{ gridArea: 'menu', display: 'flex', gap: 10 }}>
                 {[4, 5, 6].map((index) => button(index, { flex: 1 }))}

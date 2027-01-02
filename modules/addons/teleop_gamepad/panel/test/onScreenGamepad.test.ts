@@ -3,6 +3,7 @@ import { act, render, wait } from '@panel-test/react-harness.ts';
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
 import gamepad from '../index.tsx';
 import { joyFromGamepad } from '../joyFromGamepad.ts';
@@ -80,7 +81,7 @@ test('the deadman is released with the last finger, and a released finger does n
 test('the address for the phone is unknown on localhost', () => {
     assert.equal(phoneAddress(new URL('http://localhost:4004/')), null);
     assert.equal(phoneAddress(new URL('http://127.0.0.1:4004/')), null);
-    assert.equal(phoneAddress(new URL('http://192.168.1.20:4004/')), 'http://192.168.1.20:4004');
+    assert.equal(phoneAddress(new URL('http://192.168.1.20:4004/')), 'http://192.168.1.20:4004/controller');
 });
 
 const published: Record<string, number>[] = [];
@@ -112,14 +113,14 @@ function Page({ sending }: { sending: boolean }) {
 
 type Phone = false | 'landscape' | 'portrait';
 
-async function openWindow(t: TestContext, sending: boolean, phone: Phone = false, status: object = STATUS, url = 'ws://10.9.8.7:4173/api/ros') {
+async function openWindow(t: TestContext, sending: boolean, phone: Phone = false, status: object = STATUS, url = 'ws://10.9.8.7:4173/api/ros', path = '/') {
     const matchMedia = window.matchMedia;
     const list = { addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} };
     window.matchMedia = ((query: string) => ({ ...list, matches: !!phone && ['(pointer: coarse)', `(orientation: ${phone})`].some((each) => query.includes(each)) })) as unknown as typeof matchMedia;
     const ros = fakeRosConnection();
     Object.assign(ros.bridge, { url });
     await ros.setConnection('connected');
-    const page = await render(React.createElement(Page, { sending }));
+    const page = await render(React.createElement(MemoryRouter, { initialEntries: [path] }, React.createElement(Page, { sending })));
     t.after(async () => {
         await page.unmount();
         await ros.setConnection('disconnected');
@@ -127,7 +128,7 @@ async function openWindow(t: TestContext, sending: boolean, phone: Phone = false
     });
     await ros.receive(STATUS_TOPIC, status);
     const rail = () => act(async () => page.container.querySelector<HTMLButtonElement>('[data-rail]')!.click());
-    await rail();
+    if (path === '/') await rail();
     return { ros, rail };
 }
 
@@ -241,7 +242,7 @@ test('on a phone GAMEPAD opens the gamepad on the whole page, and its cross goes
     assert.equal(document.querySelector('.lucy-movable-modal'), null);
     await pointer('pointerdown', 'RT', 1, 50, 100);
     await pointer('pointermove', 'RT', 1, 50, 0);
-    await act(async () => phonePage()!.querySelector<HTMLButtonElement>('button[aria-label="Close the on-screen gamepad"]')!.click());
+    await act(async () => phonePage()!.querySelector<HTMLButtonElement>('button[aria-label="Back to the panel"]')!.click());
     assert.equal(phonePage(), null);
     assert.ok(document.querySelector('.lucy-movable-modal'));
     atRest(joys().at(-1)!);
@@ -445,4 +446,14 @@ test('a robot without gamepad controls says so', async (t) => {
     const { ros } = await openArm(t);
     await ros.receive(STATUS_TOPIC, { ...ARM, actions: [] });
     assert.match(phonePage()!.textContent!, /This robot has no gamepad controls/);
+});
+
+test('the address opens the gamepad by itself, takes no control, and its cross shows the panel alone', async (t) => {
+    await openWindow(t, false, 'landscape', ARM, undefined, '/controller');
+    await act(() => wait(120));
+    assert.ok(phonePage());
+    assert.deepEqual(published, []);
+    await act(async () => phonePage()!.querySelector<HTMLButtonElement>('button[aria-label="Back to the panel"]')!.click());
+    assert.equal(phonePage(), null);
+    assert.equal(document.querySelector('.lucy-movable-modal'), null);
 });

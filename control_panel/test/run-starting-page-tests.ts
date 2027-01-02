@@ -6,6 +6,7 @@
 import { act, render, renderHook } from './react-harness.ts';
 import assert from 'node:assert/strict';
 import React from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import ROSLIB from 'roslib';
 
 const { RosService } = await import('../src/Services/ros/ros.service.ts');
@@ -65,7 +66,7 @@ const setBridgeStatus = (next: string) => act(async () => {
     (bridge as unknown as { setConnectionStatus: (s: string) => void }).setConnectionStatus(next);
 });
 const panel = await render(React.createElement(PaginatedCategoriesProvider, null,
-    React.createElement(ActiveHardwareRosProvider, null, React.createElement(RobotControlPanel))));
+    React.createElement(ActiveHardwareRosProvider, null, React.createElement(MemoryRouter, null, React.createElement(RobotControlPanel)))));
 const text = () => panel.container.textContent!;
 const isWaiting = () => panel.container.querySelector('.joint-skeleton') !== null;
 assert.ok(isWaiting(), 'the control page shows its layout with placeholders while the bridge is down');

@@ -53,7 +53,8 @@ A gamepad on a robot elsewhere gives only its buttons and axes: `game_controller
 
 GAMEPAD, "On-screen gamepad" draws a gamepad to move with the fingers, with the robot's action on each control. It sends what a real one sends, so the same mapping and safety rules apply.
 On a phone without a gamepad, GAMEPAD opens it at once on the whole screen, upright or in landscape as the phone is held. Its cross goes back to the window.
-Open the panel on the phone at the address of the robot's computer, `http://<ip>:4004`, and take control first: without it, nothing is sent.
+`http://<ip>:4004/controller`, with the address of the robot's computer, opens straight on it: a link to send. It shows the robot and TAKE CONTROL, and the link alone never takes control: until you do, nothing is sent.
+The first touch fills the screen, because a browser refuses it before one.
 A finger on a stick, a trigger or a button that moves a joint holds the deadman; lifting the last one releases it, as does a rotation, a hidden page or a lost focus.
 A trigger is not pulled where the finger lands, only by sliding up: half its height is a full pull, and it springs back when the finger lifts.
 The one of a jaw (`released_at`) shows the goal of the jaw, and a line shows the finger: its whole height is the whole travel, and it stays where the finger leaves it, so the grip holds. Slide down to open.

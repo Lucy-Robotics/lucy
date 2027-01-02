@@ -3,6 +3,7 @@ import { act, render } from '@panel-test/react-harness.ts';
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
 import type { ControlPage } from '@panel/features/panelModules.ts';
 import { DualSensePanel } from '../DualSensePanel.tsx';
@@ -70,7 +71,7 @@ async function openPage(t: TestContext, { isSending = false, granted = true, ope
     const dualSense = plugDualSense(t, { granted });
     const ros = fakeRosConnection();
     await ros.setConnection('connected');
-    const mounted = await render(React.createElement(Page, { isSending }));
+    const mounted = await render(React.createElement(MemoryRouter, null, React.createElement(Page, { isSending })));
     await ros.receive('/lucy/teleop_gamepad/status', { controller: 'playstation', controls: CONTROLS, actions: ACTIONS });
     const toggle = () => act(async () => mounted.container.querySelector<HTMLButtonElement>('[data-rail]')!.click());
     if (opened) await toggle();
@@ -82,7 +83,7 @@ async function openPage(t: TestContext, { isSending = false, granted = true, ope
     return {
         ...dualSense, ros, toggle, unmount: mounted.unmount,
         container: document.querySelector<HTMLElement>('.lucy-movable-modal')!,
-        control: (next: boolean) => mounted.rerender(React.createElement(Page, { isSending: next })),
+        control: (next: boolean) => mounted.rerender(React.createElement(MemoryRouter, null, React.createElement(Page, { isSending: next }))),
         lights: () => dualSense.sent.splice(0).filter((data) => data[1] & 0x04).map((data) => [...data.subarray(44, 47)]),
     };
 }

@@ -3,9 +3,10 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef } from 'react';
 import { Button, Typography } from 'antd';
 import { CloseOutlined } from '@ant-design/icons';
+import { ControlBarContext } from '@panel/contexts/ControlBarContext.ts';
 import { OnScreenControls, type OnScreenControlsProps } from './OnScreenControls.tsx';
 import { usePageVisible } from './usePageVisible.ts';
 
@@ -31,6 +32,7 @@ interface ControllerPageProps extends Omit<OnScreenControlsProps, 'status'> {
 }
 
 export function ControllerPage({ status, onClose, ...pad }: ControllerPageProps) {
+    const bar = useContext(ControlBarContext);
     const isFilled = useRef(false);
     useAwake();
     useEffect(() => () => { if (document.fullscreenElement) void document.exitFullscreen(); }, []);
@@ -41,7 +43,7 @@ export function ControllerPage({ status, onClose, ...pad }: ControllerPageProps)
         fillTheScreen().catch(() => {});
     };
     const close = (
-        <Button aria-label="Close the on-screen gamepad" icon={<CloseOutlined />} style={{ flex: '0 0 44px', height: 44 }} onClick={onClose} />
+        <Button aria-label="Back to the panel" icon={<CloseOutlined />} style={{ flex: '0 0 44px', height: 44 }} onClick={onClose} />
     );
 
     return (
@@ -63,10 +65,11 @@ export function ControllerPage({ status, onClose, ...pad }: ControllerPageProps)
             }}
         >
             {status?.actions.length
-                ? <OnScreenControls {...pad} status={status} fillsScreen close={close} />
+                ? <OnScreenControls {...pad} status={status} fillsScreen close={close} robotName={bar?.robotName} alerts={bar?.alerts} takeControl={bar?.button} />
                 : (
                     <div style={{ height: '100%', display: 'grid', placeContent: 'center', justifyItems: 'center', gap: 16 }}>
-                        <Typography.Text>{status ? 'This robot has no gamepad controls' : 'No robot answers'}</Typography.Text>
+                        <Typography.Text>{status ? `${bar?.robotName || 'This robot'} has no gamepad controls` : 'No robot answers'}</Typography.Text>
+                        {bar?.alerts}
                         {close}
                     </div>
                 )}
