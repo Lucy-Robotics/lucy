@@ -46,11 +46,15 @@ class GamepadSettings(Node):
     def _load_settings(self, robot: str) -> tuple[str, dict]:
         actions, defaults = self._described.actions, self._described.defaults
         self._settings_file, shared_before = settings_files(robot)
-        for path in (self._settings_file, shared_before):
-            if not path.is_file():
-                continue
+        is_first = not self._settings_file.is_file()
+        path = shared_before if is_first else self._settings_file
+        if actions and path.is_file():
             try:
-                return load_settings(path, actions, defaults)
+                settings = load_settings(path, actions, defaults)
+                if is_first:
+                    save_settings(self._settings_file, *settings)
+                    path.unlink()
+                return settings
             except (OSError, ValueError, KeyError, TypeError) as error:
                 self.get_logger().warning(f"{path} ignored: {error}")
         return DEFAULT_CONTROLLER, defaults[DEFAULT_CONTROLLER]
