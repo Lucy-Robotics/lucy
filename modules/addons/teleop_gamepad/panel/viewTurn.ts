@@ -8,7 +8,7 @@ import { savedCamera } from '@panel/Utils/camera.utils.ts';
 import type { ActionInfo } from './bindings.ts';
 
 const UP = new Vector3(0, 0, 1);
-const FROM_ABOVE = 1e-4;
+const FROM_ABOVE = 1e-7;
 
 function angleToView(actions: ActionInfo[]): number | null {
     const forward = actions.find(({ action }) => action === 'forward');

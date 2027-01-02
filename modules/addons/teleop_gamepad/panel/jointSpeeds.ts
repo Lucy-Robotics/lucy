@@ -11,7 +11,7 @@ import type { Angles } from './jointTarget.ts';
 const CURVE = 1.5;
 const SLOWEST_SCALE = 0.2;
 const FINE_SCALE = 0.1;
-const SHORTEST_S = 1e-3;
+const STEP_M_PER_S = 0.1;
 const DEGREE = Math.PI / 180;
 
 export const isHeld = (joy: JoyState | null, controls: Controls, action: string) =>
@@ -47,8 +47,8 @@ export function jointSpeeds(joy: JoyState, controls: Controls, actions: ActionIn
 }
 
 export function gripperVelocity(
-    joy: JoyState, previous: JoyState | null, controls: Controls, actions: ActionInfo[], seconds: number, fine = false, speedScale = 1,
-): { velocity: Vector3; isStep: boolean } {
+    joy: JoyState, previous: JoyState | null, controls: Controls, actions: ActionInfo[], fine = false, speedScale = 1,
+): { velocity: Vector3; step: Vector3 } {
     const velocity = new Vector3();
     const step = new Vector3();
     const scale = pace(joy, controls, fine, speedScale) / 1000;
@@ -56,10 +56,23 @@ export function gripperVelocity(
         if (!info.along) continue;
         velocity[info.along] += push(joy, controls, info) * (info.mm_per_s ?? 0) * scale;
         if (info.step_mm && isHeld(joy, controls, info.action) && !isHeld(previous, controls, info.action)) {
-            step[info.along] += info.step_mm * (fine ? FINE_SCALE : 1) / 1000 / Math.max(seconds, SHORTEST_S);
+            step[info.along] += info.step_mm * (fine ? FINE_SCALE : 1) / 1000;
         }
     }
-    return { velocity: velocity.add(step), isStep: step.lengthSq() > 0 };
+    return { velocity, step };
+}
+
+export function pacedSteps() {
+    const left = new Vector3();
+
+    return {
+        velocity(step: Vector3, seconds: number): Vector3 {
+            const now = left.add(step).clone().clampLength(0, STEP_M_PER_S * seconds);
+            left.sub(now);
+            return now.lengthSq() > 0 ? now.divideScalar(seconds) : now;
+        },
+        drop: () => { left.set(0, 0, 0); },
+    };
 }
 
 export function triggerAngles(joy: JoyState, controls: Controls, actions: ActionInfo[], joints: JointControlState[]): Angles {

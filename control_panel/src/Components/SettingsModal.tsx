@@ -309,7 +309,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         </Text>
                     }
                 >
-                    <Space direction="vertical">
+                    <Space orientation="vertical">
                         <Text
                             style={{
                                 color: UI_TEXT_PRIMARY_ON_DARK,

@@ -13,7 +13,9 @@ const DAMPING_M = 0.02;
 const FASTEST_RAD_PER_S = Math.PI / 2;
 const AT_LIMIT_RAD = 1e-3;
 const LIFT_M_PER_S = 0.05;
-const TOO_LOW_M = 0.003;
+const FLOOR_SLACK_M = 0.001;
+const HALVINGS = 6;
+const KEPT_STILL = 1e-6;
 const OFF_LINE_WEIGHT = 5;
 const STRETCHED_SHARE = 0.1;
 const EASY_SHARE = 0.5;
@@ -42,6 +44,17 @@ function speedsAlong(columns: Vector3[], wanted: Vector3): number[] {
     const weighted = columns.map((column) => column.clone().multiplyScalar(OFF_LINE_WEIGHT)
         .addScaledVector(line, (1 - OFF_LINE_WEIGHT) * line.dot(column)));
     return dampedSpeeds(weighted, wanted);
+}
+
+function largestShare(isFine: (share: number) => boolean): number {
+    if (isFine(1)) return 1;
+    let [fine, tooMuch] = [KEPT_STILL, 1];
+    for (let i = 0; i < HALVINGS; i += 1) {
+        const middle = (fine + tooMuch) / 2;
+        if (isFine(middle)) fine = middle;
+        else tooMuch = middle;
+    }
+    return fine;
 }
 
 const moved = (columns: Vector3[], speeds: number[]) =>
@@ -88,7 +101,8 @@ export function gripperArm(urdf: string, lowestM: number) {
             const lowering = moved(columns, otherSpeeds).z;
             const wanted = velocity.clone();
             wanted.z = Math.max(wanted.z, Math.min(LIFT_M_PER_S, (lowestM - height) / Math.max(seconds, 1e-3)) - lowering);
-            if (wanted.lengthSq() === 0) return {};
+            const angleAfter = (speed: number, i: number) =>
+                Math.min(states[i]!.maxValue, Math.max(states[i]!.minValue, angles[i] + speed * seconds));
 
             const solve = (from: number[], at: Vector3[]) => {
                 const pushed = new Map<number, number>();
@@ -104,18 +118,25 @@ export function gripperArm(urdf: string, lowestM: number) {
                 const tipSpeed = moved(free(), found);
                 return { found: found.map((speed, i) => pushed.get(i) ?? speed), tipSpeed, share: tipSpeed.dot(wanted) / wanted.lengthSq() };
             };
-            const here = solve(angles, columns);
-            const cap = Math.min(1, FASTEST_RAD_PER_S / Math.max(...here.found.map(Math.abs)));
-            const next = angles.map((angle, i) =>
-                Math.min(states[i]!.maxValue, Math.max(states[i]!.minValue, angle + here.found[i] * cap * seconds)));
-            const { share } = solve(next, tipAt(next).columns);
-            const ease = share < here.share ? Math.min(1, Math.max(HOLDING, (share - STRETCHED_SHARE) / (EASY_SHARE - STRETCHED_SHARE))) : 1;
-
-            const isSinking = height < lowestM - TOO_LOW_M && here.tipSpeed.z * cap * ease + lowering < 0;
-            return Object.fromEntries(turning.flatMap(({ urdfName }, i) => {
-                if (!ownJoints.has(urdfName)) return [[urdfName, here.found[i] * cap * ease]];
-                return isSinking && columns[i].z * otherSpeeds[i] < 0 ? [[urdfName, 0]] : [];
-            }));
+            const armSpeeds = () => {
+                if (wanted.lengthSq() === 0) return turning.map(() => 0);
+                const here = solve(angles, columns);
+                const cap = Math.min(1, FASTEST_RAD_PER_S / Math.max(...here.found.map(Math.abs)));
+                const next = here.found.map((speed, i) => angleAfter(speed * cap, i));
+                const { share } = solve(next, tipAt(next).columns);
+                const ease = share < here.share ? Math.min(1, Math.max(HOLDING, (share - STRETCHED_SHARE) / (EASY_SHARE - STRETCHED_SHARE))) : 1;
+                return here.found.map((speed) => speed * cap * ease);
+            };
+            const arm = armSpeeds();
+            const isOwn = turning.map(({ urdfName }) => ownJoints.has(urdfName));
+            const all = arm.map((speed, i) => (isOwn[i] ? otherSpeeds[i] : speed));
+            const lowest = Math.min(lowestM - FLOOR_SLACK_M, height) + point.z - height;
+            const staysAbove = (speeds: number[]) => tipAt(speeds.map(angleAfter)).point.z >= lowest;
+            const slowed = (share: number) => all.map((speed, i) => (columns[i].z * speed < 0 ? speed * share : speed));
+            const share = largestShare((each) => staysAbove(slowed(each)));
+            const safe = share > KEPT_STILL || staysAbove(slowed(0)) ? slowed(share) : all.map((speed) => speed * KEPT_STILL);
+            const isLow = share < 1 || !staysAbove(otherSpeeds);
+            return Object.fromEntries(turning.flatMap(({ urdfName }, i) => (isLow || !isOwn[i] && wanted.lengthSq() > 0 ? [[urdfName, safe[i]]] : [])));
         },
     };
 }
