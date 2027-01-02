@@ -405,7 +405,10 @@ mod tests {
         use std::os::unix::fs::FileExt;
         use std::path::PathBuf;
 
-        use firmware_core::data::{SHM_PAYLOAD_OFFSET, ShmHeader};
+        use firmware_core::data::ShmHeader;
+        use firmware_core::shm_layout::{
+            LAYOUT_VERSION, LAYOUT_VERSION_OFFSET, MAX_ACTUATORS_OFFSET, PAYLOAD_OFFSET,
+        };
 
         use super::*;
 
@@ -427,12 +430,13 @@ mod tests {
                 self.0.join("arm.shm")
             }
 
-            /// What lucy_ros2_control_hardware's create does: a new file, header zeroed.
+            /// What lucy_ros2_control_hardware's create does: a new file, its version written last.
             fn create(&self) -> Controller {
                 let file = File::create_new(self.path()).unwrap();
                 file.set_len(ShmHeader::size_for(JOINTS) as u64).unwrap();
-                let max_actuators = core::mem::offset_of!(ShmHeader, max_actuators);
-                file.write_all_at(&(JOINTS as u32).to_ne_bytes(), max_actuators as u64)
+                file.write_all_at(&(JOINTS as u32).to_ne_bytes(), MAX_ACTUATORS_OFFSET as u64)
+                    .unwrap();
+                file.write_all_at(&LAYOUT_VERSION.to_ne_bytes(), LAYOUT_VERSION_OFFSET as u64)
                     .unwrap();
                 Controller {
                     shm: ShmLink::at(self.path().to_str().unwrap())
@@ -487,7 +491,7 @@ mod tests {
                 .iter()
                 .flat_map(|t| t.to_ne_bytes())
                 .collect();
-            let torque_enabled = SHM_PAYLOAD_OFFSET + 3 * JOINTS * size_of::<f32>();
+            let torque_enabled = PAYLOAD_OFFSET + 3 * JOINTS * size_of::<f32>();
             controller
                 .file
                 .write_all_at(&bytes, torque_enabled as u64)

@@ -1,0 +1,25 @@
+# Shared memory between ros2_control and the bridges: one segment per ros2_control node.
+# After a change, run: python modules/backends/hardware/scripts/generate_shm_layout.py
+# Every payload column holds max_actuators elements.
+payload_offset = 144
+element = "f32"
+columns = [
+  "commands",
+  "velocities",
+  "accelerations",
+  "torque_enabled",
+  "positions",
+  "temperatures",
+  "efforts",
+  "currents",
+  "loads",
+  "voltages",
+]
+
+[header]
+command_seq = { type = "u64", offset = 0 }
+layout_version = { type = "u32", offset = 8 }
+state_seq = { type = "u64", offset = 64 }
+heartbeat = { type = "u64", offset = 128 }
+max_actuators = { type = "u32", offset = 136 }
+link_state = { type = "u32", offset = 140 }

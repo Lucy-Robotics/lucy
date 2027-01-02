@@ -8,13 +8,13 @@ Detail for **`modules/backends/hardware/`**.
 
 ## Control path
 
-Host `LucySystemHardware` exchanges **`f32` radians** with POSIX SHM (`ActuatorSharedState` / `JointTable`). The MCU never mmaps host SHM.
+Host `LucySystemHardware` exchanges **`f32` radians** with POSIX SHM (`ActuatorSharedState` / `SharedTable`). The MCU never mmaps host SHM.
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"darkMode": true, "background": "#0d1117", "mainBkg": "#21262d", "primaryColor": "#21262d", "primaryTextColor": "#f0f6fc", "primaryBorderColor": "#00FF41", "secondaryColor": "#161b22", "secondaryTextColor": "#f0f6fc", "secondaryBorderColor": "#00FF41", "tertiaryColor": "#161b22", "tertiaryTextColor": "#f0f6fc", "tertiaryBorderColor": "#00FF41", "lineColor": "#00FF41", "textColor": "#f0f6fc", "nodeTextColor": "#f0f6fc", "edgeLabelBackground": "#161b22", "clusterBkg": "#0d1117", "clusterBorder": "#00FF41", "titleColor": "#f0f6fc"}}}%%
 flowchart TB
   HI["LucySystemHardware"]
-  SHM["POSIX_SHM_f32_JointTable"]
+  SHM["POSIX_SHM_f32"]
   HostFW["firmwares_host"]
   Bridge["host_to_MCU_bridge"]
   S2040["rp2040_servo2040"]
@@ -36,7 +36,7 @@ flowchart TB
 
 Feetech on Servo2040 is **UART half-duplex** (GPIO0 TX, GPIO1 RX, GPIO2 DIR @ 1 Mbaud), not “Bus” as a protocol name beyond the bank type.
 
-**ABI:** ros `ActuatorSharedState` (`modules/backends/hardware/ros2_control_hardware/src/include/shared_memory_channel.hpp`) uses flat `double[MAX_ACTUATORS]` (`MAX_ACTUATORS=32`). Firmware `JointTable<N>` nests `CommandBlock` / `StateBlock` / `HeartbeatBlock`. Field sets match for the same `N`; agree `N` before overlaying host and MCU consumers.
+**ABI:** `ActuatorSharedState` (C++) and `SharedTable` (Rust and Python) share the layout of [`shm_layout.toml`](../../common/shm_layout.toml): a header, then `f32` columns of `max_actuators` values. After a change, run `python modules/backends/hardware/scripts/generate_shm_layout.py`, then rebuild the plugin and the bridges together: a bridge refuses a segment whose `layout_version` is not its own.
 
 ## Crate layout
 
@@ -118,7 +118,7 @@ Rust names: `BusBank` = UART0 Feetech/STS; `I2cPwmBank` = PCA9685 over **I2C**. 
 | Layer | Unit |
 |-------|------|
 | Robot YAML / HI command interfaces | **radians** |
-| Host SHM (`ActuatorSharedState` / `JointTable`) | **`f32` radians** + sequence counters |
+| Host SHM (`ActuatorSharedState` / `SharedTable`) | **`f32` radians** + sequence counters |
 | Feetech / PWM drivers | rad ↔ STS ticks or PWM pulse at the driver edge |
 
 ## Related

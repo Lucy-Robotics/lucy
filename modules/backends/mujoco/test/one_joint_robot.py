@@ -11,6 +11,7 @@ import time
 from lucy_mujoco.shared_table import open_segment
 from lucy_mujoco.shared_table import table_layout
 from lucy_mujoco.shared_table import windows_name
+from lucy_mujoco.shm_layout import LAYOUT_VERSION
 import numpy as np
 
 NODE = "pendulum"
@@ -89,6 +90,7 @@ class HardwareInterface:
     def initialise(self) -> None:
         self.table["max_actuators"] = 1
         self.table["positions"] = np.nan
+        self.table["layout_version"] = LAYOUT_VERSION
 
     def start_controller(self) -> None:
         self._cycles.start()

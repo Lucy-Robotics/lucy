@@ -54,7 +54,7 @@ pub(super) fn try_attach(name: &str) -> Result<Shm, String> {
         return Err(std::io::Error::last_os_error().to_string());
     }
     let table = unsafe { SharedTable::from_raw(view.Value.cast(), info.RegionSize) }
-        .map_err(str::to_string)?;
+        .map_err(|e| e.to_string())?;
 
     Ok(Shm {
         table,
@@ -69,7 +69,10 @@ pub(super) struct Segment(HANDLE);
 #[cfg(test)]
 impl Segment {
     pub(super) fn create(name: &str) -> Self {
+        use std::sync::atomic::Ordering;
+
         use firmware_core::data::ShmHeader;
+        use firmware_core::shm_layout::LAYOUT_VERSION;
         use windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
         use windows_sys::Win32::System::Memory::{CreateFileMappingA, PAGE_READWRITE};
 
@@ -86,6 +89,13 @@ impl Segment {
             )
         };
         assert_ne!(handle, 0, "{}", std::io::Error::last_os_error());
+        let view = unsafe { MapViewOfFile(handle, FILE_MAP_ALL_ACCESS, 0, 0, 0) };
+        assert!(!view.Value.is_null(), "{}", std::io::Error::last_os_error());
+        let header = unsafe { &*(view.Value as *const ShmHeader) };
+        header
+            .layout_version
+            .store(LAYOUT_VERSION, Ordering::Release);
+        unsafe { UnmapViewOfFile(view) };
         Self(handle)
     }
 }

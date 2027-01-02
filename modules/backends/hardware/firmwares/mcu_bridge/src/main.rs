@@ -466,15 +466,21 @@ impl ProblemLog {
 mod tests {
     use super::*;
     use firmware_core::data::ShmHeader;
+    use firmware_core::shm_layout::{LAYOUT_VERSION, PAYLOAD_OFFSET};
 
     #[test]
     fn shm_round_trip_forwards_only_the_linked_joints() {
         let n = 3;
         let mut mem = vec![0u64; ShmHeader::size_for(n).div_ceil(8)];
         let base = mem.as_mut_ptr() as *mut u8;
-        unsafe { (*(base as *mut ShmHeader)).max_actuators = n as u32 };
+        let header = unsafe { &mut *(base as *mut ShmHeader) };
+        header.max_actuators = n as u32;
+        header
+            .layout_version
+            .store(LAYOUT_VERSION, Ordering::Release);
         let mut shm = unsafe { SharedTable::from_raw(base, mem.len() * 8) }.unwrap();
-        let payload = unsafe { std::slice::from_raw_parts_mut(base.add(144) as *mut f32, 5 * n) };
+        let payload =
+            unsafe { std::slice::from_raw_parts_mut(base.add(PAYLOAD_OFFSET) as *mut f32, 5 * n) };
         payload[..n].copy_from_slice(&[1.0, 2.0, 3.0]);
         payload[3 * n..4 * n].copy_from_slice(&[1.0, 0.0, 1.0]);
 

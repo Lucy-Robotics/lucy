@@ -76,6 +76,10 @@ jobs:
               - '**/*.md'
               - .github/scripts/**
               - modules/backends/hardware/scripts/**
+              - modules/backends/hardware/common/shm_layout.toml
+              - modules/backends/hardware/common/core/src/shm_layout.rs
+              - modules/backends/hardware/ros2_control_hardware/src/include/shm_layout.hpp
+              - modules/backends/mujoco/lucy_mujoco/shm_layout.py
               - installer/**
               - launcher/**
               - install.py

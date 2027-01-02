@@ -59,7 +59,7 @@ flowchart TB
   Clients["Clients"]
   CM["controller_manager"]
   HI["LucySystemHardware"]
-  SHM["POSIX_SHM_f32_JointTable"]
+  SHM["POSIX_SHM_f32"]
   LinuxFW["firmwares_linux"]
   Bridge["host_to_MCU_bridge"]
   FW["rp2040_servo2040"]
@@ -76,17 +76,7 @@ flowchart TB
   linkStyle default stroke:#00FF41,stroke-width:2px
 ```
 
-```text
-ActuatorSharedState / JointTable  (alignas 64; N = MAX_ACTUATORS or const N)
-  command_seq:            atomic u64
-  hw_commands[N]:         f32 / float    // radians
-  hw_velocities[N]:       f32 / float
-  hw_accelerations[N]:    f32 / float
-  hw_torque_enabled[N]:   f32 / float
-  state_seq:              atomic u64
-  hw_positions[N]:        f32 / float    // radians
-  heartbeat:              atomic u64
-```
+The segment is a header of counters, then one `f32` column of `max_actuators` values per quantity. [`shm_layout.toml`](../../../modules/backends/hardware/common/shm_layout.toml) lists the fields, their offsets and the order of the columns. `generate_shm_layout.py` writes the constants of C++, Rust and Python from it, and a workspace test fails when one of the generated files is stale.
 
 | Item | Notes |
 |------|--------|
@@ -94,7 +84,7 @@ ActuatorSharedState / JointTable  (alignas 64; N = MAX_ACTUATORS or const N)
 | Angle encoding | **`f32` radians** in SHM; YAML / HI joint space also radians |
 | Host Feetech | `firmwares/host` mmaps SHM → USB serial STS (SO-ARM101) |
 | Servo2040 | Host↔MCU bridge carries commands; **UF2 never mmaps POSIX SHM** |
-| ABI | Nested Rust `JointTable<N>` vs flat C++ `ActuatorSharedState`: agree `N` |
+| Layout check | The plugin writes `layout_version` last; a bridge built with another layout refuses the segment and leaves the motors alone |
 
 ## Related
 

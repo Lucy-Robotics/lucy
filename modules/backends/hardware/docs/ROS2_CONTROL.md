@@ -15,7 +15,7 @@ ROS 2 **Jazzy**. Hardware plugin, f32 SHM contract, YAML, and launch. URDF / xac
 
 Layer between high-level motion and hardware (or sim): controller manager, controllers, broadcasters, and a hardware interface plugin (`read()` / `write()`).
 
-Clients talk to **controllers**, not microcontrollers. On Lucy, the plugin writes **`f32` radians** into POSIX SHM (`ActuatorSharedState` / `JointTable`). Host consumers (`firmwares/host` for USB Feetech, or a host↔MCU bridge into Servo2040) read that SHM. The MCU does **not** mmap host SHM.
+Clients talk to **controllers**, not microcontrollers. On Lucy, the plugin writes **`f32` radians** into POSIX SHM (`ActuatorSharedState` / `SharedTable`). Host consumers (`firmwares/host` for USB Feetech, or a host↔MCU bridge into Servo2040) read that SHM. The MCU does **not** mmap host SHM.
 
 ---
 
@@ -115,7 +115,7 @@ Needs active controllers, `ros2_control_node` with `LucySystemHardware` (or Gaze
 3. **Encoding:** radians in YAML, HI (`double`, imposed by ros2_control), and SHM (`f32`, narrowed by the plugin). Driver edges map to Feetech ticks / PWM pulse.
 4. Run GENERATE so URDF min/max land in xacro.
 5. SO-ARM101: host `firmwares/host` vs Servo2040 UART: pick the matching board profile.
-7. Agree `MAX_ACTUATORS` / `JointTable<N>` between HI and firmware consumers.
+7. Rebuild the plugin and the bridges together: a bridge refuses a segment of another `layout_version`.
 
 ---
 

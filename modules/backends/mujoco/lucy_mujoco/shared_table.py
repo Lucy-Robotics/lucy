@@ -8,41 +8,40 @@ import mmap
 from multiprocessing.shared_memory import SharedMemory
 import os
 from pathlib import Path
-import struct
 
+from lucy_mujoco import shm_layout
 import numpy as np
 
-# Same layout and name as ActuatorSharedState (ros2_control_hardware) and SharedTable
-# (common/core/src/data.rs) in modules/backends/hardware: keep the three in step.
-MAX_ACTUATORS_OFFSET = 136
-HEADER = {
-    "command_seq": (np.uint64, 0),
-    "state_seq": (np.uint64, 64),
-    "heartbeat": (np.uint64, 128),
-    "max_actuators": (np.uint32, MAX_ACTUATORS_OFFSET),
-    "link_state": (np.uint32, 140),
-}
-PAYLOAD_OFFSET = 144
-PAYLOAD = (
-    "commands",
-    "velocities",
-    "accelerations",
-    "torque_enabled",
-    "positions",
-    "temperatures",
-    "efforts",
-    "currents",
-    "loads",
-    "voltages",
-)
+
+class LayoutMismatch(Exception):
+    pass
 
 
 def table_layout(actuators: int) -> np.dtype:
-    column = np.dtype((np.float32, actuators))
-    fields = dict(HEADER)
-    for index, name in enumerate(PAYLOAD):
-        fields[name] = (column, PAYLOAD_OFFSET + index * column.itemsize)
+    column = np.dtype((shm_layout.ELEMENT, actuators))
+    fields = dict(shm_layout.HEADER)
+    for index, name in enumerate(shm_layout.COLUMNS):
+        fields[name] = (column, shm_layout.PAYLOAD_OFFSET + index * column.itemsize)
     return np.dtype(fields)
+
+
+def header_field(view: memoryview, name: str) -> int:
+    dtype, offset = shm_layout.HEADER[name]
+    return int(np.frombuffer(view, dtype, count=1, offset=offset)[0])
+
+
+def check_version(view: memoryview) -> None:
+    found = header_field(view, "layout_version")
+    if found == 0:
+        raise LayoutMismatch(
+            "no layout version yet: the controller is starting, or"
+            " lucy_ros2_control_hardware is older than this bridge and must be rebuilt"
+        )
+    if found != shm_layout.LAYOUT_VERSION:
+        raise LayoutMismatch(
+            f"layout {found:#010x}, this bridge expects {shm_layout.LAYOUT_VERSION:#010x}:"
+            " rebuild lucy_ros2_control_hardware and the bridge together"
+        )
 
 
 def windows_name(node: str, shm_dir: str) -> str:
@@ -77,13 +76,17 @@ class SharedTable:
             segment, view = open_segment(node)
         except (FileNotFoundError, ValueError):  # ValueError: created, still empty
             return None
-        if len(view) >= table_layout(actuators).itemsize:
-            (declared,) = struct.unpack_from("=I", view, MAX_ACTUATORS_OFFSET)
-            if declared == actuators:
-                return cls(segment, view, actuators)
-        view.release()
-        segment.close()
-        return None
+        table = None
+        try:
+            if len(view) >= table_layout(actuators).itemsize:
+                check_version(view)
+                if header_field(view, "max_actuators") == actuators:
+                    table = cls(segment, view, actuators)
+            return table
+        finally:
+            if table is None:
+                view.release()
+                segment.close()
 
     @property
     def command_seq(self) -> int:
