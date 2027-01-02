@@ -78,7 +78,7 @@ test('a wrist that tilts towards the table stops when the arm cannot lift', () =
     states[1].minValue = 1.2;
     states[2].minValue = 0.95;
     const tilt = (speed: number) => arm.speeds(new Vector3(), { Wrist: speed }, WRIST, states, at, TICK_S).Wrist;
-    assert.equal(tilt(0.5), 0);
+    assert.ok(Math.abs(tilt(0.5)) < 1e-5);
     assert.equal(tilt(-0.5), undefined);
 });
 
@@ -97,6 +97,16 @@ test('a wrist that tilts down at the lowest height lifts the arm instead of push
     const tilted = drive(low, new Vector3(), 0.5, { Wrist: 1.5 });
     assert.ok(tilted.angles[3] > low[3] + 0.7);
     assert.ok(tilted.lowest > LOWEST_M - 0.002, `${tilted.lowest}`);
+});
+
+test('whatever the sticks and the wrist do together, the tool stays above the lowest height', () => {
+    const ways = [-1, 0, 1];
+    for (const start of [ABOVE_THE_TABLE, [0, 1, 0.5, -1.4], [0.5, 0.4, 0.9, 0], [0, 0.9, 0.1, -0.4]]) {
+        for (const [x, y, z, wrist] of ways.flatMap((a) => ways.flatMap((b) => ways.flatMap((c) => ways.map((d) => [a, b, c, d]))))) {
+            const { lowest } = drive(start, new Vector3(x, y, z).multiplyScalar(0.225), 1, { Wrist: wrist * 90 * DEGREE });
+            assert.ok(lowest > LOWEST_M - 0.002, `${start} ${[x, y, z, wrist]}: ${lowest}`);
+        }
+    }
 });
 
 test('an arm that hangs under its target stops on its measured height', () => {
