@@ -25,10 +25,10 @@ limits too.
 
 A robot can declare boxes to grab with `lucy_object`, as the SO-ARM101 does with a cube. They show in
 the window of MuJoCo and in the 3D view of the panel. With `lucy_start_pose`, its joints start at the
-angles it gives, such as around the cube.
+angles it gives, such as around the cube, each kept within the limits of its joint.
 **Reset**, in the panel, sends the joints back there and puts the boxes back in place. An arm that a
-box blocks on the way jumps there. The boxes stay in place until the goals settle: a joint still a
-few degrees away would push them.
+box blocks on the way jumps there. Only that exact pose does it: an arm driven close to it leaves the
+boxes where they are.
 
 In the window, the key 3 shows the shapes that collide.
 

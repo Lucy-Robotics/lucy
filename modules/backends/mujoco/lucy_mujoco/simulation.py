@@ -65,6 +65,13 @@ class Simulation:
         for pose in ET.fromstring(urdf_xml).iterfind("lucy_start_pose"):
             for joint, angle in pose.attrib.items():
                 self.data.joint(joint).qpos = float(angle)
+            joints = self.model.actuator_trnid[:, 0]
+            angles = self.data.qpos[self._angle_index]
+            self.data.qpos[self._angle_index] = np.where(
+                self.model.jnt_limited[joints],
+                angles.clip(*self.model.jnt_range[joints].T),
+                angles,
+            )
             self._is_parked = True
             if (self.model.jnt_type == mujoco.mjtJoint.mjJNT_FREE).any():
                 self._restart = SceneRestart(self.data, self._angle_index, self._dofs)
