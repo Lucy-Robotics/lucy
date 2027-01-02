@@ -912,6 +912,10 @@ h6 {
   --fill: var(--color-surface-2);
 }
 
+.ant-select-dropdown {
+  transition: none !important;
+}
+
 .ant-select-item-option-active:not(.ant-select-item-option-disabled),
 .ant-dropdown-menu-item:hover {
   background-color: var(--color-surface-3) !important;
