@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from dataclasses import field
 from pathlib import Path
 
-from ament_index_python.packages import get_package_share_directory
+from lucy_calibration.ros.paths import resolve_robot_root
 from lucy_teleop_gamepad.controls import checked_controls
 import yaml
 
@@ -51,5 +51,4 @@ def read_robot_controls(path: Path) -> RobotControls:
 def robot_controls(robot: str) -> RobotControls:
     if not robot:
         return RobotControls()
-    share = Path(get_package_share_directory(robot))
-    return read_robot_controls(share / "config" / "gamepad.yaml")
+    return read_robot_controls(resolve_robot_root(robot) / "config" / "gamepad.yaml")
