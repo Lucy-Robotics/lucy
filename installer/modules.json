@@ -24,6 +24,7 @@
       "api": {
         "action": [
           {
+            "control": false,
             "name": "/configure_pipeline",
             "type": "lucy_msgs/action/ConfigurePipeline"
           }
@@ -568,6 +569,39 @@
       "path": "modules/addons/oak_camera"
     },
     {
+      "id": "planner",
+      "name": "planner",
+      "description": "Joint moves timed on the robot side.",
+      "module_type": "addon",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_planner"
+      ],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {
+        "action": [
+          {
+            "control": true,
+            "name": "/lucy/move_joints",
+            "type": "lucy_msgs/action/MoveJoints"
+          }
+        ],
+        "service": [
+          {
+            "name": "/lucy/plan_move",
+            "type": "lucy_msgs/srv/PlanMove"
+          }
+        ]
+      },
+      "path": "modules/addons/planner"
+    },
+    {
       "id": "poses",
       "name": "poses",
       "description": "Save robot poses and play them back.",
@@ -1017,6 +1051,7 @@
       "device_camera",
       "navigation",
       "oak_camera",
+      "planner",
       "poses",
       "random",
       "reset",

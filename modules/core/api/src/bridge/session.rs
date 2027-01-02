@@ -185,8 +185,11 @@ impl Session {
                 args,
                 feedback,
             } => {
+                let link = self.state.link.clone();
+                let client_id = self.client_id.clone();
+                let holds_control = move || !client_id.is_empty() && link.is_active(&client_id);
                 self.calls
-                    .send_goal(id, action, action_type, args, feedback)
+                    .send_goal(id, action, action_type, args, feedback, holds_control)
                     .await;
                 Ok(())
             }

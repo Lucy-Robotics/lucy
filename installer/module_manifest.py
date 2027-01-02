@@ -7,7 +7,7 @@ from pathlib import Path
 TYPES = {"backends": "backend", "firmwares": "firmware", "drivers": "driver", "addons": "addon", "robots": "robot"}
 TABLES = {"name", "summary", "requires", "when", "pixi", "e2e", "api", "units", "tags"}
 API_FIELDS = {"topic": {"name", "type", "access", "control"}, "service": {"name", "type"},
-              "action": {"name", "type"}, "stream": {"kind", "name", "type"}}
+              "action": {"name", "type", "control"}, "stream": {"kind", "name", "type"}}
 TOPIC_ACCESS = {"subscribe", "publish", "both"}
 
 
@@ -43,5 +43,6 @@ def api_routes(where: str, api: dict) -> dict[str, list[dict]]:
                 raise SystemExit(f"{where}: each [[api.{kind}]] has {sorted(required)} as text, no other field")
             if kind == "topic" and entry["access"] not in TOPIC_ACCESS:
                 raise SystemExit(f"{where}: a topic's access is one of {sorted(TOPIC_ACCESS)}")
-        routes[kind] = [{**({"control": False} if kind == "topic" else {}), **e} for e in entries]
+        unchecked = {"control": False} if "control" in fields else {}
+        routes[kind] = [{**unchecked, **e} for e in entries]
     return routes

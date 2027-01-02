@@ -1,0 +1,17 @@
+# One value per joint for each point, in radians, points one after the other
+string[] joint_names
+float64[] positions
+# Link that stays in place while the one joint given moves; empty for none
+string held_link
+# rad/s, 0 for the default
+float64 max_velocity
+---
+bool success
+string message
+---
+float64 progress
+# Where the joints are asked to be now
+string[] joint_names
+float64[] positions
+# Joint the held link stops short of its goal, empty when it reaches it
+string blocked_joint

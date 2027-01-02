@@ -1,0 +1,21 @@
+[package]
+name = "lucy-planner"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0"
+
+[features]
+ros = ["dep:r2r", "dep:futures-util", "dep:tokio", "dep:lucy-api"]
+
+[dependencies]
+nalgebra = "0.33"
+roxmltree = "0.20"
+rsruckig = "=3.3.1"
+lucy-api = { path = "../../../core/api", optional = true }
+r2r = { version = "0.9", optional = true }
+futures-util = { version = "0.3", optional = true }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"], optional = true }
+
+[[bin]]
+name = "lucy-planner"
+required-features = ["ros"]

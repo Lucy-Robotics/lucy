@@ -155,11 +155,17 @@ impl Calls {
         action_type: String,
         args: Value,
         feedback: bool,
+        holds_control: impl Fn() -> bool,
     ) {
-        let pending = self
-            .goal_client(&action, &action_type)
-            .await
-            .and_then(|client| client.send_goal_request(args).map_err(|e| e.to_string()));
+        let pending =
+            self.goal_client(&action, &action_type)
+                .await
+                .and_then(|(client, moves_the_robot)| {
+                    if moves_the_robot && !holds_control() {
+                        return Err(format!("{action} moves the robot: take control first"));
+                    }
+                    client.send_goal_request(args).map_err(|e| e.to_string())
+                });
         let pending = match pending {
             Ok(pending) => pending,
             Err(message) => {
@@ -212,12 +218,13 @@ impl Calls {
         &self,
         action: &str,
         action_type: &str,
-    ) -> Result<Arc<r2r::ActionClientUntyped>, String> {
+    ) -> Result<(Arc<r2r::ActionClientUntyped>, bool), String> {
         let action_type = protocol::full_type(action_type, "action");
-        if self.routes.action(action, &action_type).is_none() {
+        let Some(route) = self.routes.action(action, &action_type) else {
             return Err(format!("{action} ({action_type}) is not open"));
-        }
-        self.clients.action(action, &action_type).await
+        };
+        let client = self.clients.action(action, &action_type).await?;
+        Ok((client, route.control))
     }
 
     pub fn cancel_goal(&self, id: &str) {

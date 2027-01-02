@@ -36,6 +36,8 @@ pub struct NamedRoute {
     #[serde(rename = "type")]
     pub interface: String,
     #[serde(default)]
+    pub control: bool,
+    #[serde(default)]
     pub module: String,
 }
 

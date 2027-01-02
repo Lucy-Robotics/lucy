@@ -23,6 +23,7 @@ const COUNT: &str = "/bridge_calls/count";
 const LATE: &str = "/bridge_calls/late";
 const ABSENT: &str = "/bridge_calls/absent";
 const CONFIGURE: &str = "/bridge_calls/configure";
+const MOVE: &str = "/bridge_calls/move";
 const STATUS_TOPIC: &str = "/bridge_calls/status";
 const FAKE_NODE: &str = "fake_bridge_calls";
 
@@ -81,7 +82,10 @@ async fn spawn_bridge() -> (String, NodeHandle) {
             {"name": ABSENT, "type": "lucy_msgs/srv/GetInt"},
             {"name": "/rosapi/*", "type": "*"}
         ],
-        "action": [{"name": CONFIGURE, "type": "lucy_msgs/action/ConfigurePipeline"}]
+        "action": [
+            {"name": CONFIGURE, "type": "lucy_msgs/action/ConfigurePipeline"},
+            {"name": MOVE, "type": "lucy_msgs/action/ConfigurePipeline", "control": true}
+        ]
     }))
     .unwrap();
     let ros = lucy_api::ros_link::start().unwrap();
@@ -224,6 +228,18 @@ async fn a_cancel_stops_a_running_goal(socket: &mut Socket) {
     assert_eq!(result["status"], 5);
 }
 
+async fn a_goal_that_moves_the_robot_is_refused_without_control(socket: &mut Socket) {
+    let goal = json!({"op": "send_action_goal", "id": "g3", "action": MOVE,
+                      "action_type": "lucy_msgs/action/ConfigurePipeline", "args": {}});
+    send(socket, goal).await;
+    let result = next_op(socket, "action_result", "g3").await;
+    assert_eq!(result["result"], false);
+    assert!(
+        result["values"].to_string().contains("take control"),
+        "{result}"
+    );
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn the_bridge_answers_declared_services_actions_and_rosapi() {
     let servers = spawn_fake_servers();
@@ -236,6 +252,7 @@ async fn the_bridge_answers_declared_services_actions_and_rosapi() {
     rosapi_lists_the_topics_of_a_type(&mut socket).await;
     an_action_goal_streams_feedback_then_its_result(&mut socket).await;
     a_cancel_stops_a_running_goal(&mut socket).await;
+    a_goal_that_moves_the_robot_is_refused_without_control(&mut socket).await;
     api.stop().await;
     servers.stop().await;
 }
