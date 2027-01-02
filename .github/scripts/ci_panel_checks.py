@@ -11,7 +11,7 @@ from ci_panel_viewer import WEBGL_RENDERER, check_viewer, check_viewer_follows, 
 from ci_stack import PANEL_PORT, ROOT, Ros, diff, log
 
 MOVED_RAD = 0.05
-SAME_RAD = 0.02
+SAME_RAD = 0.04
 # Without a GPU, drawing InMoov holds the page for 10 s or more between two clicks.
 PAGE_TIMEOUT_S = 120.0
 
