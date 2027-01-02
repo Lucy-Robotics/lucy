@@ -14,7 +14,7 @@ export function useRobotHover(
     robot: URDFRobot,
     partNameOf: (object: THREE.Object3D) => string | null,
     onPartHover?: (partName: string | null) => void,
-    clickable = true,
+    partCursor: 'grab' | 'pointer' | 'auto' = 'auto',
 ) {
     const lastHoverRef = useRef<string | null>(null);
     const draggingRef = useRef(false);
@@ -53,7 +53,7 @@ export function useRobotHover(
     }, [canvas, onPartHover]);
 
     const reportHover = (name: string | null) => {
-        canvas.style.cursor = name && clickable ? 'pointer' : 'auto';
+        canvas.style.cursor = name ? partCursor : 'auto';
         if (lastHoverRef.current === name) return;
         lastHoverRef.current = name;
         onPartHover?.(name);
@@ -61,13 +61,15 @@ export function useRobotHover(
 
     const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
         if (draggingRef.current) return;
-        setGizmoUnderPointer(e.intersections.some(i => i.object.userData?.isGizmoHit));
         const hit = e.intersections.find(i => findParentLink(i.object, robot));
         reportHover(hit ? partNameOf(hit.object) : null);
+        const isOnGizmo = e.intersections.some(i => i.object.userData?.isGizmoHit);
+        setGizmoUnderPointer(isOnGizmo);
+        if (isOnGizmo) canvas.style.cursor = 'grab';
     };
 
     const handlePointerOut = (e: ThreeEvent<PointerEvent>) => {
-        if (e.intersections.some(i => findParentLink(i.object, robot))) return;
+        if (draggingRef.current || e.intersections.some(i => findParentLink(i.object, robot))) return;
         setGizmoUnderPointer(false);
         reportHover(null);
     };

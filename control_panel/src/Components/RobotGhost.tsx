@@ -3,25 +3,35 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import React, { useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import React, { useContext, useEffect, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { URDFRobot } from 'urdf-loader';
 import type { JointPositions } from '../Utils/jointStateMessage';
 import { fadeLinksByDistance } from '../Utils/ghostLinks';
+import { JointMoveContext, useJointMove } from '../hooks/useJointMove';
 
 const FADE_S = 0.3;
+const MIN_DRAG_OPACITY = 0.4;
 // On a demand-rendered canvas the first frame's delta is the whole idle time.
 const MAX_FRAME_S = 0.05;
 
-export const RobotGhost: React.FC<{ ghost: URDFRobot; robot: URDFRobot; pose: JointPositions | null; opacity: number }> = ({
-    ghost,
-    robot,
-    pose,
-    opacity,
-}) => {
+export interface RobotGhostProps {
+    ghost: URDFRobot;
+    robot: URDFRobot;
+    pose: JointPositions | null;
+    opacity: number;
+    isDragged?: boolean;
+}
+
+export const RobotGhost: React.FC<RobotGhostProps> = ({ ghost, robot, pose: sharedPose, opacity, isDragged = false }) => {
+    const requestFrame = useThree((state) => state.invalidate);
+    const move = useJointMove(useContext(JointMoveContext));
+    const pose = move ? { ...sharedPose, [move.name]: move.value } : sharedPose;
     const groupRef = useRef<THREE.Group>(null);
     const fadeRef = useRef(0);
+
+    useEffect(() => requestFrame(), [requestFrame, move, isDragged]);
 
     useFrame(({ invalidate }, delta) => {
         const group = groupRef.current;
@@ -41,7 +51,8 @@ export const RobotGhost: React.FC<{ ghost: URDFRobot; robot: URDFRobot; pose: Jo
                 ghost.joints[name]?.setJointValue(value);
             }
         }
-        fadeLinksByDistance(ghost, robot, opacity * fadeRef.current);
+        const shownOpacity = isDragged ? Math.max(opacity, MIN_DRAG_OPACITY) : opacity;
+        fadeLinksByDistance(ghost, robot, shownOpacity * fadeRef.current, isDragged);
     });
 
     return (
