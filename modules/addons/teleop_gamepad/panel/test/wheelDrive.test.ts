@@ -277,6 +277,28 @@ test('a gamepad deadman held while taking control is never reported released, an
     }
 });
 
+test('a gamepad left aside for the one of the robot says so, without a warning on its layout', async () => {
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [{ connected: true, id: 'pad', mapping: '', axes: [0, 0], buttons: [] }] });
+    globalThis.requestAnimationFrame = () => 0;
+    globalThis.cancelAnimationFrame = () => {};
+    const { ros, view } = await renderWheelDrive(true, DRIVING);
+    Object.assign(ros.bridge, { url: 'ws://10.9.8.7:4173/api/ros' });
+    try {
+        await act(async () => chooseSource('car'));
+        assert.ok(view.container.querySelector('[aria-label^="pad connected, not used"]'));
+        assert.doesNotMatch(view.container.textContent!, /unknown layout/);
+        await act(async () => chooseSource('browser'));
+        assert.match(view.container.textContent!, /pad: unknown layout/);
+    } finally {
+        await view.unmount();
+        await ros.setConnection('disconnected');
+        localStorage.clear();
+        Reflect.deleteProperty(navigator, 'getGamepads');
+        Reflect.deleteProperty(globalThis, 'requestAnimationFrame');
+        Reflect.deleteProperty(globalThis, 'cancelAnimationFrame');
+    }
+});
+
 test('without a choice, the panel sends its gamepad only when the window would show it, and the keys always drive', async () => {
     let pads: object[] = [];
     const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: i === GUIDE, value: i === GUIDE ? 1 : 0, touched: false }));

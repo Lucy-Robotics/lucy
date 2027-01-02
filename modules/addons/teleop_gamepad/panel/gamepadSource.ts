@@ -9,7 +9,7 @@ export type GamepadSource = 'car' | 'browser';
 
 const STORAGE_KEY = 'gamepadSource';
 const listeners = new Set<() => void>();
-let taken: GamepadSource = 'car';
+let taken: GamepadSource | null = null;
 
 export function chosenSource(): GamepadSource | null {
     const stored = localStorage.getItem(STORAGE_KEY);
@@ -32,9 +32,10 @@ function subscribe(listener: () => void) {
 
 export const useChosenSource = () => useSyncExternalStore(subscribe, chosenSource);
 
-export function drivingSource(connected: Record<GamepadSource, boolean>): GamepadSource {
+export function drivingSource(connected: Record<GamepadSource, boolean | null>): GamepadSource {
     const chosen = chosenSource();
     if (chosen) return chosen;
-    if (!connected[taken] && (connected.car || connected.browser)) taken = connected.browser ? 'browser' : 'car';
-    return taken;
+    const isGone = !taken || connected[taken] === false;
+    if (isGone && (connected.car || connected.browser)) taken = connected.browser ? 'browser' : 'car';
+    return taken ?? 'car';
 }
