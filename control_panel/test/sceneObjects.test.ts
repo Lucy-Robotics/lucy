@@ -9,6 +9,7 @@ import { createInvalidateSpy, scene as sceneOf } from './invalidateSpy.ts';
 import { fakeRosConnection } from './fakeRosConnection.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
 import { deflateSync } from 'node:zlib';
 import React from 'react';
 import * as THREE from 'three';
@@ -65,11 +66,13 @@ function stlOf(points: number[][]) {
 test('an object with a mesh is drawn from its file, at the size of its box', async () => {
     Object.defineProperty(RobotStream.getInstance(), 'isOpen', { get: () => true, configurable: true });
     Object.defineProperty(RobotStream.getInstance(), 'basePath', { get: () => '/api', configurable: true });
+    const glb = await fs.readFile(new URL('../../modules/robots/so_arm101_urdf/description/objects/light/hollow_cube.stl.glb', import.meta.url));
     const asked: string[] = [];
     let served = false;
     globalThis.fetch = (async (url: string) => {
         asked.push(decodeURIComponent(url));
         if (!served || url.endsWith('/robot/meshes')) return new Response('', { status: 404 });
+        if (decodeURIComponent(url).includes('compressed')) return new Response(glb, { headers: { 'x-lucy-mesh-encoding': 'glb' } });
         return new Response(deflateSync(stlOf([[0, 0, 0], [40, 0, 40], [0, 20, 10]])), { headers: { 'x-lucy-mesh-encoding': 'zlib' } });
     }) as typeof fetch;
     const { setConnection, receiveMessage } = fakeRosConnection();
@@ -83,14 +86,16 @@ test('an object with a mesh is drawn from its file, at the size of its box', asy
     assert.equal(mesh().geometry.type, 'BoxGeometry', 'a file that does not come leaves the box');
 
     served = true;
-    await receiveMessage(TOPIC, drawn('cube.stl'));
-    await act(async () => wait(50));
-    assert.ok(asked.some((url) => url.includes('file:///robot/cube.stl')));
-    assert.notEqual(mesh().geometry.type, 'BoxGeometry');
-    mesh().geometry.computeBoundingBox();
-    const { min, max } = mesh().geometry.boundingBox!;
-    const rounded = (corner: THREE.Vector3) => corner.toArray().map((value) => +value.toFixed(6));
-    assert.deepEqual([rounded(min), rounded(max)], [[-0.5, -0.5, -0.5], [0.5, 0.5, 0.5]]);
-    assert.deepEqual(mesh().scale.toArray(), [0.2, 0.4, 0.1]);
+    for (const file of ['cube.stl', 'compressed.stl']) {
+        await receiveMessage(TOPIC, drawn(file));
+        await act(async () => wait(50));
+        assert.ok(asked.some((url) => url.includes(`file:///robot/${file}`)));
+        assert.notEqual(mesh().geometry.type, 'BoxGeometry', file);
+        mesh().geometry.computeBoundingBox();
+        const { min, max } = mesh().geometry.boundingBox!;
+        const rounded = (corner: THREE.Vector3) => corner.toArray().map((value) => +value.toFixed(6));
+        assert.deepEqual([rounded(min), rounded(max)], [[-0.5, -0.5, -0.5], [0.5, 0.5, 0.5]]);
+        assert.deepEqual(mesh().scale.toArray(), [0.2, 0.4, 0.1]);
+    }
     await view.unmount();
 });

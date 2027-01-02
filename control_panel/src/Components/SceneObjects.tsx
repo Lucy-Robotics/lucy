@@ -9,7 +9,8 @@ import { STLLoader } from 'three-stdlib';
 import { useMeshQuality } from '../hooks/useMeshQuality';
 import { useTopic } from '../hooks/useTopic';
 import { openMeshSource } from '../Services/meshes/meshSource';
-import { decodeStlPayload } from '../Utils/mesh.utils';
+import { parseMeshGlb } from '../Services/meshes/parseMeshGlb';
+import { decodeStlPayload, payloadBytes } from '../Utils/mesh.utils';
 
 const CUBE = 1;
 const MESH_RESOURCE = 10;
@@ -29,7 +30,10 @@ interface Marker {
 const cssColor = ({ r, g, b }: Marker['color']) => `rgb(${[r, g, b].map((share) => Math.round(share * 255)).join(', ')})`;
 
 async function loadUnitMesh(path: string, signal: AbortSignal, quality: ReturnType<typeof useMeshQuality>): Promise<THREE.BufferGeometry> {
-    const geometry = new STLLoader().parse(await decodeStlPayload(await openMeshSource([path], quality, signal)(path)));
+    const payload = await openMeshSource([path], quality, signal)(path);
+    const geometry = payload.encoding.startsWith('glb')
+        ? (await parseMeshGlb(payloadBytes(payload).slice().buffer) as THREE.Mesh).geometry
+        : new STLLoader().parse(await decodeStlPayload(payload));
     geometry.center().computeBoundingBox();
     const { min, max } = geometry.boundingBox!;
     return geometry.scale(1 / (max.x - min.x), 1 / (max.y - min.y), 1 / (max.z - min.z));
