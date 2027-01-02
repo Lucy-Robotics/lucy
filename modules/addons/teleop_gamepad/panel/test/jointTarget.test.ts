@@ -74,6 +74,14 @@ test('a joint without feedback, or far out of its limits, does not move', () => 
     assert.deepEqual(outside, { Elbow: -2 });
 });
 
+test('a joint that rests just past its limit does not hold the others back', () => {
+    for (const end of [1, -1]) {
+        const at = joint({ currentValue: 1.0005 * end, actualValue: 1.0005 * end });
+        const pose = jointTarget().advance({ Elbow: end, Roll: 1 }, [at, joint({ name: 'Roll' })], 0.05, [], ['Elbow', 'Roll']);
+        assert.deepEqual(pose, { Elbow: end, Roll: 0.05 });
+    }
+});
+
 test('a joint still on its way to another pose is held where it is', () => {
     const pose = jointTarget().advance({ Roll: 1 }, [joint({ currentValue: 0.9, actualValue: 0.2 }), joint({ name: 'Roll' })], 0.05);
     assert.deepEqual(pose, { Elbow: 0.2, Roll: 0.05 });

@@ -7,6 +7,7 @@ import type { JointControlState } from '@panel/Constants/robotTypes.ts';
 import type { ActionInfo } from './bindings.ts';
 
 export const MAX_LEAD_RAD = 10 * Math.PI / 180;
+const JUST_OUTSIDE_RAD = Math.PI / 180;
 const TARGETS_ON_THE_WAY = 2;
 const READINGS_KEPT = 5;
 const STILL_RAD = Math.PI / 180;
@@ -35,6 +36,11 @@ function heldPose(joints: JointControlState[], grips: Record<string, number[]>):
     return Object.fromEntries(joints
         .filter((joint) => joint.actualValue !== undefined && isFar(joint, 1.5 * MAX_LEAD_RAD) && !isGripping(grips[joint.name]))
         .map(({ name, actualValue }) => [name, actualValue!]));
+}
+
+function startAngle(angle: number, { minValue, maxValue }: JointControlState): number {
+    const inside = Math.min(maxValue, Math.max(minValue, angle));
+    return Math.abs(inside - angle) <= JUST_OUTSIDE_RAD ? inside : angle;
 }
 
 function nextAngle(from: number, step: number, { actualValue, minValue, maxValue }: JointControlState): number {
@@ -66,12 +72,12 @@ export function jointTarget() {
 
         hold: (joints: JointControlState[]): Angles => (target ??= heldPose(joints, grips)),
 
-        of: ({ name, currentValue }: JointControlState) => target?.[name] ?? currentValue,
+        of: (joint: JointControlState) => startAngle(target?.[joint.name] ?? joint.currentValue, joint),
 
         advance(speeds: Angles, joints: JointControlState[], seconds: number, stepped: string[] = [], together: string[] = []): Angles | null {
             if (!target && Object.keys(speeds).length === 0) return null;
             target ??= heldPose(joints, grips);
-            const from = (joint: JointControlState) => target![joint.name] ?? joint.currentValue;
+            const from = (joint: JointControlState) => startAngle(target![joint.name] ?? joint.currentValue, joint);
             const share = Math.min(1, ...joints
                 .filter(({ name, actualValue }) => together.includes(name) && actualValue !== undefined)
                 .map((joint) => possibleShare(from(joint), speeds[joint.name] * seconds, joint)));
