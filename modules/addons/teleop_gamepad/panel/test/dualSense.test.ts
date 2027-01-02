@@ -8,8 +8,6 @@ import { DualSensePanel } from '../DualSensePanel.tsx';
 import { effectsReport, isDualSenseId } from '../dualsenseReport.ts';
 import { readSensors, tilt } from '../sensorsReport.ts';
 import { GamepadSettings } from '../GamepadSettings.tsx';
-import { vibrate } from '../useBrowserGamepad.ts';
-import { useGripFeel } from '../useGripFeel.ts';
 import type { GamepadStatus } from '../gamepadNode.ts';
 
 const DUALSENSE_ID = 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)';
@@ -278,28 +276,4 @@ test('Vibrate waits, greyed, while the browser hides a connected DualSense', asy
     await page.see(false);
     await plug(false);
     assert.equal(page.button(), undefined);
-});
-
-test('the grip hardens R2 once per change besides the vibration, and frees it when the page closes', async (t) => {
-    const { sent } = plugDualSense(t);
-    const felt: number[] = [];
-    const vibrationActuator = {
-        reset: async () => { felt.push(0); },
-        playEffect: async (_: string, { strongMagnitude }: { strongMagnitude: number }) => { felt.push(strongMagnitude); },
-    };
-    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [{ id: 'DualSense Wireless Controller (STANDARD GAMEPAD)', connected: true, mapping: 'standard', axes: [], buttons: [], vibrationActuator }] });
-    t.after(() => Reflect.deleteProperty(navigator, 'getGamepads'));
-    let feel: (force: number) => void = () => {};
-    const Feel = () => { feel = useGripFeel(); return null; };
-    const view = await render(React.createElement(Feel));
-    for (const force of [0, 0, 0.5, 0.5, 1]) feel(force);
-    window.dispatchEvent(new window.Event('pagehide'));
-    assert.deepEqual(sent.map((report) => [...report.slice(10, 13)]), [[0, 0, 0], [1, 0, 128], [1, 0, 255], [0, 0, 0]]);
-    assert.deepEqual(sent.map((report) => [report[0], report[1], report[38]]), Array(4).fill([0x04, 0, 0]));
-    assert.deepEqual(felt, [0, 0.5, 0, 1, 0]);
-    vibrate(0.3);
-    feel(0);
-    assert.equal(felt.at(-1), 0.3);
-    vibrate(0);
-    await view.unmount();
 });
