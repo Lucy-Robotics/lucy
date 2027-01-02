@@ -2,17 +2,26 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
-"""``python -m lucy_mujoco.stack <robot package> <run dir>``: what the robot runs on."""
+"""Write what the robot simulated in MuJoCo runs on: URDF, controllers and their source."""
 
 from __future__ import annotations
 
 from pathlib import Path
 import subprocess
 import sys
+from typing import Sequence
 import xml.etree.ElementTree as ET
 
-from lucy_config_generator import backend_stack
+from lucy_config_generator.robot_urdf import write_robot_urdf
 from lucy_config_generator.robot_urdf import xacro_command
+from lucy_config_generator.run_folder import ROBOT_URDF
+from lucy_config_generator.run_folder import staged_run_folder
+from lucy_config_generator.sim_meshes import ensure_sim_meshes
+from lucy_config_generator.stack_command import run_stack_command
+from lucy_config_generator.stack_command import StackRequest
+
+from .generated import ensure_mujoco_files
+from .generated import MUJOCO_XACRO
 
 
 def self_collide_tags(robot_root: Path) -> list[ET.Element]:
@@ -42,13 +51,19 @@ def mark_as_simulated(urdf: Path, robot_root: Path) -> None:
     robot.write(urdf, encoding="utf-8", xml_declaration=True)
 
 
-def main() -> None:
-    robot_root, run_dir = (Path(argument).resolve() for argument in sys.argv[1:])
-    backend_stack.write_backend_stack(
-        robot_root, "hardware", run_dir, plain_meshes=True
-    )
-    mark_as_simulated(run_dir / backend_stack.ROBOT_URDF, robot_root)
+def write_stack(request: StackRequest) -> None:
+    robot_root = request.robot_root
+    meshes = ensure_sim_meshes(robot_root.name, robot_root)
+    generated = ensure_mujoco_files(request.source_text, request.config_dir, robot_root)
+    with staged_run_folder(request, generated, use_sim_time=False) as staging:
+        urdf = staging / ROBOT_URDF
+        write_robot_urdf(robot_root, generated, MUJOCO_XACRO, urdf, meshes)
+        mark_as_simulated(urdf, robot_root)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    return run_stack_command(__doc__, write_stack, argv)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

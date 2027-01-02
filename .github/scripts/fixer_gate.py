@@ -27,7 +27,8 @@ def tries_in_a_row(authors: list[str]) -> int:
 
 
 def is_candidate(pull: dict, allowed: set[str]) -> bool:
-    return pull["state"] == "open" and not pull["draft"] and pull["user"]["login"] in {*allowed, FIXER}
+    release = pull["base"]["ref"] == "master" or pull["head"]["ref"].startswith("release/")
+    return pull["state"] == "open" and not pull["draft"] and not release and pull["user"]["login"] in {*allowed, FIXER}
 
 
 def ci_remarks(failed: set[str], failed_on_dev: set[str]) -> list[dict]:
@@ -55,7 +56,6 @@ def coderabbit_remarks(threads: list[dict], review: int) -> list[dict]:
 def outcome(remarks: list[dict], tries: int) -> dict[str, str]:
     if remarks and tries < MAX_TRIES:
         return {"run": "true", "remarks": json.dumps(remarks)}
-    # The remarks of a review stay visible in the run and on the diff.
     failure = next((remark["text"] for remark in remarks if remark["kind"] == "ci"), None)
     return {"ask": f"CI still fails after {MAX_TRIES} commits of the Fixer. {failure.split(' Their logs')[0]}"} if failure else {}
 
@@ -66,7 +66,6 @@ def failed_jobs(run_id: str) -> set[str]:
 
 
 def failed_on_dev() -> set[str]:
-    """The jobs that dev fails, under the names they have in the CI of a pull request."""
     failed = set()
     for workflow, prefix in (("ci.yml", ""), ("e2e.yml", "E2E minimal / ")):
         for run in api(DEV_RUNS.format(workflow))["workflow_runs"]:

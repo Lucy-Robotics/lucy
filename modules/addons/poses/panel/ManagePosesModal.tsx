@@ -446,7 +446,7 @@ export const ManagePosesModal: React.FC<ManagePosesModalProps> = ({
                 header={<SettingOutlined style={{ color: UI_ACCENT_GREEN }} />}
                 footer={<Button onClick={() => setVisible(false)}>CLOSE</Button>}
             >
-                <Space direction="vertical" size="large" style={{ width: '100%' }}>
+                <Space orientation="vertical" size="large" style={{ width: '100%' }}>
                     <section>
                         <CustomTitle prefix="" title="SAVE POSE" level={4} style={{ marginBottom: 12 }} />
                         <Space.Compact style={{ width: '100%' }}>
@@ -477,7 +477,7 @@ export const ManagePosesModal: React.FC<ManagePosesModalProps> = ({
                     <section>
                         <CustomTitle prefix="" title="LOAD POSE" level={4} style={{ marginBottom: 12 }} />
                         {poses.length === 0 ? <Empty description="No saved poses yet" /> : (
-                            <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+                            <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
                                 <Input.Search
                                     value={poseSearch}
                                     allowClear
@@ -545,7 +545,7 @@ export const ManagePosesModal: React.FC<ManagePosesModalProps> = ({
 
                     <section>
                         <CustomTitle prefix="" title="ANIMATIONS" level={4} style={{ marginBottom: 12 }} />
-                        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+                        <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
                             <Tooltip
                                 placement="bottomLeft"
                                 title={canCreateAnimation ? undefined : 'Save at least two poses to create an animation.'}
@@ -640,7 +640,7 @@ export const ManagePosesModal: React.FC<ManagePosesModalProps> = ({
                             {editorOpen && canCreateAnimation && (
                                 <div ref={editorRef} style={{ scrollMarginTop: 8 }}>
                                     <Divider style={{ borderColor: UI_BORDER_MUTED, margin: '0 0 12px' }} />
-                                    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+                                    <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
                                         <Text strong style={{ color: UI_TEXT_PRIMARY_ON_DARK }}>
                                             {selectedAnimationId ? 'EDIT ANIMATION' : 'NEW ANIMATION'}
                                         </Text>
@@ -698,7 +698,10 @@ export const ManagePosesModal: React.FC<ManagePosesModalProps> = ({
                                             <Text style={{ color: UI_TEXT_PRIMARY_ON_DARK }}>Loop playback</Text>
                                             <ToggleSwitch title="Loop" titlePlacement="inline" isOn={loop} onToggle={setLoop} textOn="ON" textOff="OFF" width={150} />
                                             <Text style={{ color: UI_TEXT_PRIMARY_ON_DARK }}>Loop count</Text>
-                                            <InputNumber min={0} max={999} value={loopCount} disabled={!loop} onChange={value => setLoopCount(value ?? 0)} addonAfter="0 = infinite" style={{ width: '100%' }} />
+                                            <Space.Compact style={{ width: '100%' }}>
+                                                <InputNumber min={0} max={999} value={loopCount} disabled={!loop} onChange={value => setLoopCount(value ?? 0)} style={{ width: '100%' }} />
+                                                <Space.Addon>0 = infinite</Space.Addon>
+                                            </Space.Compact>
                                         </div>
                                         {animationValidationError && (
                                             <Text type="danger">{animationValidationError}</Text>

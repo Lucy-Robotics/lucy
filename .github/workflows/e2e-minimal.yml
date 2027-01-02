@@ -1,6 +1,6 @@
 name: E2E minimal
 
-# Called by ci.yml on every PR, on Linux, plus Windows when it changes files of that platform: install.py with the
+# Every PR, on Linux, plus Windows when it changes files of that platform: install.py with the
 # modules the PR can break, from core, the addons and the InMoov and SO101 robots (ci_e2e_plan.py), then the
 # TUI and panel E2E on the emulator, and the E2E of the backends it changes (e2e-modules.yml).
 # e2e.yml tests every platform and module after the merge and each night.
@@ -23,9 +23,10 @@ jobs:
       modules: ${{ steps.plan.outputs.modules }}
       robots: ${{ steps.plan.outputs.robots }}
       platforms: ${{ steps.plan.outputs.platforms }}
+      two_clients: ${{ steps.plan.outputs.two_clients }}
       module_e2e: ${{ steps.plan.outputs.module_e2e }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -58,10 +59,11 @@ jobs:
       PIXI_ENV: minimal-e2e
       MODULES: ${{ needs.plan.outputs.modules }}
       ROBOTS: ${{ needs.plan.outputs.robots }}
+      LUCY_E2E_TWO_CLIENTS: ${{ needs.plan.outputs.two_clients }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: prefix-dev/setup-pixi@v0.11.3
+      - uses: prefix-dev/setup-pixi@v0.11.4
         with:
           pixi-version: v0.86.0
           cache: ${{ matrix.pixi_platform != 'win-64' }}

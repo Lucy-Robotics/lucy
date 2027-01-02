@@ -59,12 +59,12 @@ jobs:
     outputs:
       result: ${{ steps.claude.outputs.result }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: prefix-dev/setup-pixi@v0.11.3
+      - uses: prefix-dev/setup-pixi@v0.11.4
         continue-on-error: true
         with:
           pixi-version: v0.86.0
@@ -108,7 +108,7 @@ jobs:
           bash "$RUNNER_TEMP/run_claude.sh" "$SITUATION"$'\n\n'"$(cat "$RUNNER_TEMP/prompt.md")" --settings "$HOOKS" --allowedTools "Read,Edit,Write,Glob,Grep,Bash"
       - name: Keep the change as a patch
         run: git add -A && git diff --cached --binary --no-renames "$HEAD_SHA" > "$RUNNER_TEMP/fix.patch"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fix
           path: ${{ runner.temp }}/fix.patch
@@ -127,19 +127,19 @@ jobs:
       report: ${{ steps.prove.outputs.report }}
       ask: ${{ steps.prove.outputs.ask }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: prefix-dev/setup-pixi@v0.11.3
+      - uses: prefix-dev/setup-pixi@v0.11.4
         with:
           pixi-version: v0.86.0
           cache: true
           cache-write: ${{ github.ref == 'refs/heads/dev' }}
           locked: true
           environments: default
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: fix
           path: ${{ runner.temp }}

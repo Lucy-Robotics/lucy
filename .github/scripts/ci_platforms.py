@@ -12,6 +12,5 @@ WINDOWS_SUFFIXES = (".ps1", ".bat", ".cmd", ".cs")
 
 
 def platforms_for(paths: Iterable[str]) -> List[str]:
-    """macOS is left to the night: GitHub often has no Mac to lend, and a pull request would wait for it."""
     windows = any("windows" in p or p.endswith(WINDOWS_SUFFIXES) for p in map(str.lower, paths))
     return ["linux", "windows"] if windows else ["linux"]

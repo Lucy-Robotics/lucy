@@ -15,7 +15,8 @@ COPY = {"kind": "duplication", "path": "b.py", "line": 3, "text": "Twice."}
 
 
 def pull(**changes):
-    return {"state": "open", "draft": False, "head": {"sha": "abc"}, "user": {"login": "Arcod7"}} | changes
+    head = {"sha": "abc", "ref": "aes/#1/fix"}
+    return {"state": "open", "draft": False, "head": head, "base": {"ref": "dev"}, "user": {"login": "Arcod7"}} | changes
 
 
 def test_a_ready_pull_request_of_the_team_or_of_the_fixer_is_a_candidate():
@@ -25,6 +26,11 @@ def test_a_ready_pull_request_of_the_team_or_of_the_fixer_is_a_candidate():
 
 @pytest.mark.parametrize("changes", [{"state": "closed"}, {"draft": True}, {"user": {"login": "someone"}}])
 def test_a_closed_draft_or_foreign_pull_request_is_not(changes):
+    assert not is_candidate(pull(**changes), {"Arcod7"})
+
+
+@pytest.mark.parametrize("changes", [{"base": {"ref": "master"}}, {"head": {"sha": "abc", "ref": "release/v1.0.0"}}])
+def test_the_fixer_leaves_release_branches_and_master_alone(changes):
     assert not is_candidate(pull(**changes), {"Arcod7"})
 
 
@@ -82,7 +88,7 @@ def test_the_job_names_the_gate_translates_exist():
 
 @pytest.mark.parametrize("review, runs", [("", False), ("7", True)])
 def test_a_newer_commit_stops_the_fix_of_a_ci_run_but_not_of_a_coderabbit_review(tmp_path, monkeypatch, review, runs):
-    monkeypatch.setattr(fixer_gate, "api", lambda path: pull(head={"sha": "newer"}))
+    monkeypatch.setattr(fixer_gate, "api", lambda path: pull(head={"sha": "newer", "ref": "aes/#1/fix"}))
     monkeypatch.setattr(fixer_gate, "pages", lambda path: [])
     monkeypatch.setattr(fixer_gate, "find_remarks", lambda number: [BUG])
     output = tmp_path / "output"

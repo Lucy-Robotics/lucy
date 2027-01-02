@@ -46,6 +46,12 @@ fn the_core_routes_open_the_joint_states_and_gate_motion() {
         Access::Publish,
     );
     assert!(motion.is_some_and(|r| r.control && r.module == "core"));
+    let followed = table.topic(
+        "/arm_controller/joint_trajectory",
+        trajectory,
+        Access::Subscribe,
+    );
+    assert!(followed.is_some(), "a panel follows the client in control");
     assert!(
         table
             .service("/config/list", "lucy_msgs/srv/ListConfigs")

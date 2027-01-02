@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""Hook on the answer of the Fixer: refuse it once when its change adds comments to the code.
-
-A Stop hook runs too late: the answer is already given.
-"""
-
 from __future__ import annotations
 
 import re
@@ -17,7 +12,6 @@ CODE = re.compile(r"\.(py|tsx?|jsx?|mjs|css|rs|cpp|hpp|c|h|ino|cs|sh|ps1|ya?ml|t
 
 
 def added_comments(diff: str) -> list[str]:
-    """A comment that only moved is not an added one."""
     removed = {line[1:].strip() for line in diff.splitlines() if line.startswith("-")}
     found, path = [], ""
     for line in diff.splitlines():

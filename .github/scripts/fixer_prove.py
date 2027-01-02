@@ -2,7 +2,6 @@
 """Check the work of the Fixer without AI: fixer_prove.py <patch>.
 
 The test of each fix must fail on the commit, then pass with the whole patch, and so must the related tests.
-Reads $REMARKS and the $RESULT of the agent, writes the outputs fixed, robot, subject, answers, report and ask.
 """
 
 from __future__ import annotations
@@ -13,7 +12,6 @@ import subprocess
 import sys
 
 TIMEOUT = 15 * 60
-# An approved pull request gets no change of these: nobody would read it before the merge.
 MOVES_THE_ROBOT = (
     "modules/",
     "control_panel/src/Constants/rosConfig.ts",

@@ -99,6 +99,9 @@ def test_the_fix_of_a_ci_failure_can_be_in_the_test_that_failed():
 
 @pytest.mark.parametrize("path, moves", [
     ("modules/backends/hardware/drivers/a.cpp", True),
+    ("modules/drivers/control_chain/scripts/a.sh", True),
+    ("modules/robots/so_arm101_urdf/config/a.yaml", True),
+    ("modules/addons/teleop_hand/ros/a.py", True),
     ("modules/core/config_pipeline/lucy_config_pipeline/core/control_arbitration.py", True),
     ("control_panel/src/Utils/motorOverheat.utils.ts", True),
     ("control_panel/src/Services/ros/handlers/JointTorque.handler.ts", True),
