@@ -3,6 +3,7 @@ import { act, render } from '@panel-test/react-harness.ts';
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
 import type { ControlPage } from '@panel/features/panelModules.ts';
 import { savedCamera } from '@panel/Utils/camera.utils.ts';
@@ -54,7 +55,7 @@ async function arm(t: TestContext, { drivingReasons = [] as string[] } = {}) {
         reason = drivingReason;
         return React.createElement('div', null, React.createElement('button', { 'data-rail': true, onClick: railItem.onClick }), window);
     };
-    const element = () => React.createElement(Page);
+    const element = () => React.createElement(MemoryRouter, null, React.createElement(Page));
     const view = await render(element());
     await ros.receive('/lucy/teleop_gamepad/status', STATUS);
     const ticks = (count: number) => act(async () => {

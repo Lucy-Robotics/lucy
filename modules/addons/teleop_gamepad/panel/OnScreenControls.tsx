@@ -123,7 +123,7 @@ function Pad({ status, joints, isSending, fine, sideways = false, height = '100%
     };
 
     const waiting = drive ? 'Take control to drive.' : 'Take control to move the robot.';
-    const state = !isSending ? waiting
+    const state = !isSending ? (bar ? '' : waiting)
         : !drive ? ''
             : !drive.enabled ? 'Waiting for the robot to arm the drive.'
                 : drive.source === 'car' ? 'The robot follows its own gamepad.'

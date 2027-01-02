@@ -3,6 +3,7 @@ import { act, render } from '@panel-test/react-harness.ts';
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
 import type { ControlPage } from '@panel/features/panelModules.ts';
 import gamepad from '../index.tsx';
@@ -49,7 +50,7 @@ async function renderPage(t: TestContext) {
     t.mock.timers.enable({ apis: ['setTimeout'] });
     const ros = fakeRosConnection();
     await ros.setConnection('connected');
-    const mounted = await render(React.createElement(RailAndWindow));
+    const mounted = await render(React.createElement(MemoryRouter, null, React.createElement(RailAndWindow)));
     await ros.receive(STATUS_TOPIC, STATUS);
     await act(async () => mounted.container.querySelector<HTMLButtonElement>('button[data-rail]')!.click());
     const view = { ...mounted, container: document.querySelector<HTMLElement>('.lucy-movable-modal')! };
@@ -80,7 +81,7 @@ async function renderPage(t: TestContext) {
 test('the rail button waits for the gamepad node', async () => {
     const ros = fakeRosConnection();
     await ros.setConnection('connected');
-    const view = await render(React.createElement(RailAndWindow));
+    const view = await render(React.createElement(MemoryRouter, null, React.createElement(RailAndWindow)));
     const button = view.container.querySelector<HTMLButtonElement>('button[data-rail]')!;
     assert.equal(button.disabled, true);
     await ros.receive(STATUS_TOPIC, STATUS);
@@ -92,7 +93,7 @@ test('the rail button waits for the gamepad node', async () => {
 test('a robot that describes no gamepad controls says so', async () => {
     const ros = fakeRosConnection();
     await ros.setConnection('connected');
-    const view = await render(React.createElement(RailAndWindow));
+    const view = await render(React.createElement(MemoryRouter, null, React.createElement(RailAndWindow)));
     await ros.receive(STATUS_TOPIC, { actions: [], controller: 'xbox', controls: {} });
     const button = view.container.querySelector<HTMLButtonElement>('button[data-rail]')!;
     assert.equal(button.disabled, true);

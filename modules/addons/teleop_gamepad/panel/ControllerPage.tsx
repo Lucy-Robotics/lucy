@@ -3,9 +3,10 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useContext, useEffect, useRef, type CSSProperties } from 'react';
 import { Button, Typography } from 'antd';
 import { CloseOutlined } from '@ant-design/icons';
+import { ControlBarContext } from '@panel/contexts/ControlBarContext.ts';
 import { OnScreenControls, type OnScreenControlsProps } from './OnScreenControls.tsx';
 import { useMedia } from './useMedia.ts';
 import { usePageVisible } from './usePageVisible.ts';
@@ -37,6 +38,7 @@ interface ControllerPageProps extends Omit<OnScreenControlsProps, 'status'> {
 
 export function ControllerPage({ status, onClose, ...pad }: ControllerPageProps) {
     const sideways = useMedia('(orientation: portrait)');
+    const controlBar = useContext(ControlBarContext);
     const isFilled = useRef(false);
     useAwake();
     useEffect(() => () => { if (document.fullscreenElement) void document.exitFullscreen(); }, []);
@@ -47,7 +49,10 @@ export function ControllerPage({ status, onClose, ...pad }: ControllerPageProps)
         fillTheScreen().catch(() => {});
     };
     const bar = (
-        <Button aria-label="Close the on-screen gamepad" icon={<CloseOutlined />} style={{ flex: '0 0 44px', height: 44 }} onClick={onClose} />
+        <>
+            {controlBar}
+            <Button aria-label="Back to the panel" icon={<CloseOutlined />} style={{ flex: '0 0 44px', height: 44 }} onClick={onClose} />
+        </>
     );
 
     return (
@@ -75,7 +80,7 @@ export function ControllerPage({ status, onClose, ...pad }: ControllerPageProps)
                         : (
                             <div style={{ height: '100%', display: 'grid', placeContent: 'center', justifyItems: 'center', gap: 16 }}>
                                 <Typography.Text>{status ? 'This robot has no gamepad controls' : 'No robot answers'}</Typography.Text>
-                                <div style={{ display: 'flex', gap: 8 }}>{bar}</div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>{bar}</div>
                             </div>
                         )}
                 </div>
