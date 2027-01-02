@@ -21,10 +21,12 @@ export function fakeLucyd(backends: string[]) {
     const refusals: Partial<Record<ClientRequest['cmd'], string>> = {};
     const details: Record<string, Pick<UnitDetail, 'logs' | 'reason'>> = {};
 
+    const allUnits = () => modules.flatMap(({ units }) => units);
+
     /** Like lucyd, stops what the target started; no event tells it yet, only the next list. */
     const stopFollowers = (target: string) => {
         const instance = target.split('@')[1];
-        for (const unit of lucy.units) {
+        for (const unit of allUnits()) {
             const isUp = unit.state === 'active' || unit.state === 'activating';
             if (instance && unit.name !== target && unit.name.endsWith(`@${instance}`) && isUp) unit.job = 'stop';
         }
@@ -77,9 +79,10 @@ export function fakeLucyd(backends: string[]) {
         },
         setUnit: (name: string, state: ActiveState, job?: JobKind) => act(async () => {
             const [, instance] = name.split('@');
-            const unit = lucy.units.find((entry) => entry.name === name);
+            const owner = modules.find(({ id }) => name.startsWith(`${id}.`)) ?? lucy;
+            const unit = allUnits().find((entry) => entry.name === name);
             if (unit) Object.assign(unit, { state, job });
-            else lucy.units.push(instanceUnit(name, state, job));
+            else owner.units.push(instanceUnit(name, state, job));
             instances = state === 'inactive' && !job
                 ? instances.filter((entry) => entry.instance !== instance)
                 : [{ instance, args: [instance], ports: [{ unit: `core.api@${instance}`, port: INSTANCE_API_PORT }] }];
