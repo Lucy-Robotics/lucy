@@ -88,7 +88,8 @@ after = ["core.zenohd@%i", "hardware.control@%i"]
 [units."torque@"]
 type = "service"
 description = "Torque gate: Control Robot ON/OFF writes the torque_enable controllers"
-exec = ["python", "%w/modules/drivers/control_chain/scripts/torque_gate.py", "%t/%i/controllers.yaml"]
+exec = ["python", "%w/modules/drivers/control_chain/scripts/torque_gate.py", "%t/%i/controllers.yaml", "%p"]
+ready = { tcp = "%p", timeout = 60 }
 # The control lock (/lucy/active_client) comes from the client registry in core.config@,
 # which hardware.robot@ wants. Only ordered after it: a dependency would make config@ a
 # member of hardware.stack@, and a reload must never restart the config pipeline.
@@ -100,6 +101,9 @@ requires = ["core.zenohd@%i", "hardware.urdf@%i", "hardware.control@%i"]
 after = ["core.zenohd@%i", "core.config@%i", "hardware.urdf@%i"]
 restart = "on-failure"
 restart_sec = 2
+
+[units."torque@".resources]
+tcp_ports = 1
 
 [units."calibration@"]
 type = "service"
