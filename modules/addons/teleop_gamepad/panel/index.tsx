@@ -7,11 +7,14 @@ import { useState } from 'react';
 import Icon from '@ant-design/icons';
 import type { ControlPage, PanelModule } from '@panel/features/panelModules.ts';
 import { MovableModal } from '@panel/Components/MovableModal.tsx';
+import { ControllerPage, fillTheScreen } from './ControllerPage.tsx';
 import { useDualSenseDevice } from './dualsense/index.ts';
 import { GamepadSettings } from './GamepadSettings.tsx';
 import { usePauseDrive } from './settingsOpen.ts';
 import { DRIVING_REASON, useJointDrive } from './useJointDrive.ts';
+import { readBrowserGamepad } from './useBrowserGamepad.ts';
 import { useGamepadStatus } from './useGamepadStatus.ts';
+import { useMedia } from './useMedia.ts';
 import { WheelDrive } from './WheelDrive.tsx';
 
 const GamepadSvg = () => (
@@ -25,10 +28,18 @@ const GamepadSvg = () => (
 function useWindow(page: ControlPage) {
     const status = useGamepadStatus();
     const [open, setOpen] = useState(false);
+    const [isController, setIsController] = useState(false);
+    const isPhone = useMedia('(pointer: coarse)');
+    const openController = () => {
+        fillTheScreen().catch(() => {});
+        setOpen(false);
+        setIsController(true);
+    };
 
-    usePauseDrive(open);
+    usePauseDrive(open || isController);
     const { device } = useDualSenseDevice();
-    const { driving, fine } = useJointDrive(page, status, open);
+    const { driving, fine } = useJointDrive(page, status, open || isController);
+    const pad = { joints: page.joints, isSending: page.isSending, fine };
 
     return {
         drivingReason: driving ? DRIVING_REASON : undefined,
@@ -37,7 +48,7 @@ function useWindow(page: ControlPage) {
             icon: <Icon component={GamepadSvg} />,
             label: 'Gamepad: buttons and live view',
             caption: 'GAMEPAD',
-            onClick: () => setOpen((shown) => !shown),
+            onClick: () => (isPhone && !readBrowserGamepad() ? openController() : setOpen((shown) => !shown)),
             active: open,
             disabled: !status?.actions.length && !open,
             disabledReason: status ? 'This robot has no gamepad controls' : 'The gamepad node is not running: start Core',
@@ -45,6 +56,7 @@ function useWindow(page: ControlPage) {
         window: (
             <>
                 {device && <device.ControlLight device={device.hid} inControl={page.isSending} />}
+                {isController && <ControllerPage {...pad} status={status} onClose={() => { setIsController(false); setOpen(true); }} />}
                 <MovableModal
                     modalName="GAMEPAD"
                     isVisible={open}
@@ -53,7 +65,7 @@ function useWindow(page: ControlPage) {
                     contentPadding={16}
                     centered
                 >
-                    {open && <GamepadSettings status={status} fine={fine} isSending={page.isSending} />}
+                    {open && <GamepadSettings status={status} pad={pad} onPhone={isPhone ? openController : undefined} />}
                 </MovableModal>
             </>
         ),

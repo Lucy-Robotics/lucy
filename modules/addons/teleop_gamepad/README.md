@@ -51,10 +51,11 @@ A gamepad on a robot elsewhere gives only its buttons and axes: `game_controller
 
 ## On-screen gamepad
 
-On a robot that drives, GAMEPAD, "On-screen gamepad" draws a gamepad to move with the fingers, best on a phone, where it fills the screen.
+GAMEPAD, "On-screen gamepad" draws a gamepad to move with the fingers, with only the controls that the robot uses. It sends what a real one sends, so the same mapping and safety rules apply.
+On a phone without a gamepad, GAMEPAD opens it at once on the whole screen, in landscape: where the browser cannot turn the page, the gamepad is drawn on its side. Its cross goes back to the window.
 Open the panel on the phone at the address of the robot's computer, `http://<ip>:4004`, and take control first: without it, nothing is sent.
-A finger on a stick or a trigger holds the deadman; lifting the last one releases it, as does a rotation, a hidden page or a lost focus.
-A trigger starts at zero where the finger lands and is pulled by sliding up: half its height is a full pull.
+A finger on a stick, a trigger or a button that moves a joint holds the deadman; lifting the last one releases it, as does a rotation, a hidden page or a lost focus.
+A trigger is not pulled where the finger lands, only by sliding down: 100 pixels is a full pull. It springs back when the finger lifts, but the one of a jaw (`released_at`) stays there, so the grip holds; slide up to open.
 The screen stays on by itself only on `https` or `localhost`.
 
 ## Driving from the control panel

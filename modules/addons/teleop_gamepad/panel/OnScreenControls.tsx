@@ -4,128 +4,146 @@
  */
 
 import type { CSSProperties, ReactNode } from 'react';
-import { Button, Typography } from 'antd';
-import { CloseOutlined } from '@ant-design/icons';
+import { Typography } from 'antd';
+import type { JointControlState } from '@panel/Constants/robotTypes.ts';
 import { axisName, buttonName, controllerProfile } from './controllers.ts';
-import type { DriveStatus } from './gamepadNode.ts';
+import { isDriveStatus, type GamepadStatus } from './gamepadNode.ts';
 import { actionsOf, inputHint } from './inputHint.ts';
+import { heldPulls } from './jointSpeeds.ts';
 import { PadButton, PadStick, PadTrigger } from './PadControls.tsx';
-import { commandFromJoy, type DriveControls } from './panelJoy.ts';
+import { commandFromJoy } from './panelJoy.ts';
+import { useScreenJoy } from './screenJoy.ts';
 import { joyFromTouches, NO_TOUCH } from './touchJoy.ts';
-import { useMedia } from './useMedia.ts';
+import { usePageVisible } from './usePageVisible.ts';
 import { usePanelJoyPublisher } from './usePanelJoyPublisher.ts';
 import { useTouches } from './useTouches.ts';
 
 const { Text } = Typography;
 
-const WIDE: CSSProperties = {
-    gridTemplateColumns: 'clamp(56px, 10vw, 88px) 1.5fr 1fr 1fr 1.5fr clamp(56px, 10vw, 88px)',
-    gridTemplateRows: '48px 40px minmax(0, 1fr)',
-    gridTemplateAreas: '"lt lb bar bar rb rt" "lt ls menu menu face rt" "lt ls dpad rs face rt"',
-};
-const TALL: CSSProperties = {
-    gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
-    gridTemplateRows: '44px 40px minmax(0, 1fr) 48px minmax(0, 0.8fr) minmax(0, 1.2fr)',
-    gridTemplateAreas: '"bar bar" "menu menu" "dpad rs" "lb rb" "lt rt" "ls face"',
+const LAYOUT: CSSProperties = {
+    display: 'grid',
+    gap: 8,
+    gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 2.4fr) minmax(0, 1fr)',
+    gridTemplateRows: 'clamp(48px, 18%, 72px) 44px minmax(0, 1fr)',
+    gridTemplateAreas: '"lt bar rt" "lb menu rb" "pads pads pads"',
 };
 const NO_SELECTION: CSSProperties = { touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' } as CSSProperties;
 const FACE = { up: 3, left: 2, right: 1, down: 0 };
 const DPAD = { up: 11, left: 13, right: 14, down: 12 };
 const DPAD_ARROWS: Record<number, string> = { 11: '▲', 12: '▼', 13: '◀', 14: '▶' };
 
-const Square = ({ area, children, style }: { area: string; children: ReactNode; style?: CSSProperties }) => (
-    <div style={{ gridArea: area, containerType: 'size', display: 'grid', placeItems: 'center' }}>
+const Square = ({ side, children, style }: { side: 'start' | 'end'; children: ReactNode; style?: CSSProperties }) => (
+    <div style={{ containerType: 'size', display: 'grid', placeItems: `center ${side}` }}>
         <div style={{ width: 'min(100cqw, 100cqh)', aspectRatio: '1', ...style }}>{children}</div>
     </div>
 );
 
-interface OnScreenControlsProps {
-    status: DriveStatus;
-    controls: DriveControls;
+const Half = ({ children }: { children: ReactNode[] }) => (
+    <div style={{ display: 'grid', gap: 12, gridTemplateColumns: `repeat(${children.filter(Boolean).length || 1}, minmax(0, 1fr))` }}>{children}</div>
+);
+
+export interface OnScreenControlsProps {
+    status: GamepadStatus;
+    joints: JointControlState[];
     isSending: boolean;
-    live: boolean;
-    onClose?: () => void;
+    fine: boolean;
+    sideways?: boolean;
+    height?: CSSProperties['height'];
+    bar?: ReactNode;
 }
 
-export function OnScreenControls({ status, controls, isSending, live, onClose }: OnScreenControlsProps) {
-    const tall = useMedia('(orientation: portrait), (max-width: 560px)');
-    const { touches, hold } = useTouches();
-    const joy = joyFromTouches(touches, controls.deadman);
-    usePanelJoyPublisher(live ? joy : null, joyFromTouches(NO_TOUCH, controls.deadman));
+export function OnScreenControls(props: OnScreenControlsProps) {
+    const { status, isSending } = props;
+    const live = usePageVisible() && isSending && (!isDriveStatus(status) || status.enabled);
+    return <Pad key={String(live)} {...props} live={live} />;
+}
+
+function Pad({ status, joints, isSending, fine, sideways = false, height = '100%', bar, live }: OnScreenControlsProps & { live: boolean }) {
+    const { actions, controls } = status;
+    const { touches, hold } = useTouches(sideways);
+    const rest = {
+        deadman: controls.deadman as number,
+        movers: actions.flatMap(({ action, input, joint, along }) => (input === 'button' && (joint || along) ? controls[action] as number ?? [] : [])),
+        pulls: heldPulls(controls, actions, joints),
+    };
+    const joy = joyFromTouches(touches, rest);
+    const drive = isDriveStatus(status) ? status : null;
+    useScreenJoy(live ? joy : null);
+    usePanelJoyPublisher(live && drive ? joy : null, joyFromTouches(NO_TOUCH, rest));
 
     const profile = controllerProfile(status.controller === 'playstation' ? 'playstation' : 'xbox');
     const describe = (inputs: { buttons?: number[]; axes?: number[] }, name?: string) =>
-        ({ hint: inputHint(profile, status.actions, controls, inputs, name), action: actionsOf(status.actions, controls, inputs) });
+        ({ hint: inputHint(profile, actions, controls, inputs, name), action: actionsOf(actions, controls, inputs) });
 
-    const button = (index: number, style: CSSProperties, fontSize?: number) => (
-        <PadButton
-            key={index}
-            {...describe({ buttons: [index] })}
-            handlers={hold({ button: index })}
-            label={profile.glyphs[index] ?? DPAD_ARROWS[index] ?? buttonName(profile, index)}
-            on={!!joy.buttons[index]}
-            fontSize={fontSize}
-            style={style}
-        />
-    );
-    const cluster = (area: string, { up, left, right, down }: typeof FACE) => (
-        <Square area={area} style={{ display: 'grid', gridTemplate: 'repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr))' }}>
-            {button(up, { gridArea: '1 / 2' }, 16)}
-            {button(left, { gridArea: '2 / 1' }, 16)}
-            {button(right, { gridArea: '2 / 3' }, 16)}
-            {button(down, { gridArea: '3 / 2' }, 16)}
-        </Square>
-    );
-    const trigger = (area: string, axis: 4 | 5) => (
-        <PadTrigger
-            {...describe({ axes: [axis] })}
-            handlers={hold({ trigger: axis })}
-            label={axisName(profile, axis)}
-            pulled={0 - joy.axes[axis]}
-            style={{ gridArea: area }}
-        />
-    );
-    const stick = (area: string, axis: 0 | 2, name: string) => (
-        <Square area={area}>
-            <PadStick
-                {...describe({ axes: [axis, axis + 1] }, name)}
-                handlers={hold({ stick: axis })}
-                held={[...touches.values()].some(({ input }) => 'stick' in input && input.stick === axis)}
-                x={joy.axes[axis]}
-                y={joy.axes[axis + 1]}
+    const button = (index: number, style: CSSProperties, round = false) => {
+        const described = describe({ buttons: [index] });
+        return described.action && (
+            <PadButton
+                key={index}
+                {...described}
+                handlers={hold({ button: index })}
+                label={profile.glyphs[index] ?? DPAD_ARROWS[index] ?? buttonName(profile, index)}
+                on={!!joy.buttons[index] || (fine && controls.fine === index)}
+                round={round}
+                style={style}
             />
-        </Square>
-    );
+        );
+    };
+    const cluster = (side: 'start' | 'end', { up, left, right, down }: typeof FACE, round = false) => {
+        const buttons = [
+            button(up, { gridArea: '1 / 2' }, round), button(left, { gridArea: '2 / 1' }, round),
+            button(right, { gridArea: '2 / 3' }, round), button(down, { gridArea: '3 / 2' }, round),
+        ];
+        return buttons.some(Boolean) && (
+            <Square key={`cluster ${up}`} side={side} style={{ display: 'grid', gap: 2, gridTemplate: 'repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr))' }}>
+                {buttons}
+            </Square>
+        );
+    };
+    const trigger = (area: string, axis: 4 | 5) => {
+        const described = describe({ axes: [axis] });
+        const pulled = 0 - joy.axes[axis];
+        return described.action && (
+            <PadTrigger {...described} handlers={hold({ trigger: axis }, rest.pulls[axis] && pulled)} label={axisName(profile, axis)} pulled={pulled} style={{ gridArea: area }} />
+        );
+    };
+    const stick = (side: 'start' | 'end', axis: 0 | 2, name: string) => {
+        const described = describe({ axes: [axis, axis + 1] }, name);
+        return described.action && (
+            <Square key={name} side={side}>
+                <PadStick
+                    {...described}
+                    handlers={hold({ stick: axis })}
+                    held={[...touches.values()].some(({ input }) => 'stick' in input && input.stick === axis)}
+                    x={joy.axes[axis]}
+                    y={joy.axes[axis + 1]}
+                />
+            </Square>
+        );
+    };
 
-    const state = !isSending ? 'Take control to drive.'
-        : !status.enabled ? 'Waiting for the robot to arm the drive.'
-            : status.source === 'car' ? 'The robot follows its own gamepad.'
-                : `${commandFromJoy(joy, controls, status, status.boosting).speed.toFixed(2)} m/s`;
-
-    const height = onClose ? '100%' : tall ? 600 : 'clamp(320px, 56vh, 400px)';
+    const waiting = drive ? 'Take control to drive.' : 'Take control to move the robot.';
+    const state = !isSending ? waiting
+        : !drive ? ''
+            : !drive.enabled ? 'Waiting for the robot to arm the drive.'
+                : drive.source === 'car' ? 'The robot follows its own gamepad.'
+                    : `${commandFromJoy(joy, drive.controls, drive, drive.boosting).speed.toFixed(2)} m/s`;
 
     return (
-        <div
-            onContextMenu={(event) => event.preventDefault()}
-            style={{ display: 'grid', gap: 10, height, ...(tall ? TALL : WIDE), ...NO_SELECTION }}
-        >
-            <div style={{ gridArea: 'bar', display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Text aria-label="State" style={{ flex: 1, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{state}</Text>
-                {onClose && (
-                    <Button autoFocus aria-label="Close the on-screen gamepad" icon={<CloseOutlined />} style={{ flex: '0 0 44px', height: 44 }} onClick={onClose} />
-                )}
-            </div>
-            <div style={{ gridArea: 'menu', display: 'flex', gap: 10 }}>
-                {[4, 5, 6].map((index) => button(index, { flex: 1 }, 12))}
-            </div>
+        <div onContextMenu={(event) => event.preventDefault()} style={{ ...LAYOUT, height, ...NO_SELECTION }}>
             {trigger('lt', 4)}
+            <div style={{ gridArea: 'bar', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, minWidth: 0 }}>{bar}</div>
             {trigger('rt', 5)}
             {button(9, { gridArea: 'lb' })}
+            <div style={{ gridArea: 'menu', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+                {[4, 5, 6].map((index) => button(index, { flex: '0 1 96px', height: '100%' }))}
+                {state && <Text aria-label="State" style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{state}</Text>}
+            </div>
             {button(10, { gridArea: 'rb' })}
-            {stick('ls', 0, 'Left stick')}
-            {stick('rs', 2, 'Right stick')}
-            {cluster('dpad', DPAD)}
-            {cluster('face', FACE)}
+            <div style={{ gridArea: 'pads', display: 'grid', gap: 24, gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+                <Half>{[stick('start', 0, 'Left stick'), cluster('start', DPAD)]}</Half>
+                <Half>{[cluster('end', FACE, true), stick('end', 2, 'Right stick')]}</Half>
+            </div>
         </div>
     );
 }

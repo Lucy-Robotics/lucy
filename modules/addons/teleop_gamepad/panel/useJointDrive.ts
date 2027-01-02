@@ -16,6 +16,7 @@ import { gripperArm } from './gripperSpeeds.ts';
 import { gripperVelocity, isHeld, jointSpeeds, triggerAngles } from './jointSpeeds.ts';
 import { jointTarget, triggerGoals, type Angles } from './jointTarget.ts';
 import { readBrowserGamepad } from './useBrowserGamepad.ts';
+import { readScreenJoy } from './screenJoy.ts';
 import { useGripFeel } from './useGripFeel.ts';
 import { viewTurn } from './viewTurn.ts';
 
@@ -80,7 +81,7 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
         const target = jointTarget();
         const triggers = triggerGoals();
         const view = viewTurn();
-        let armed = { car: false, browser: false };
+        let armed = { car: false, browser: false, screen: false };
         let stepped: string[] = [];
         let previous: JoyState | null = null;
         let isFine = false;
@@ -104,17 +105,17 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
             const seconds = Math.min(now - last, REACH_MS) / 1000;
             last = now;
             const onRobot = robotJoy.current && now - robotJoy.current.at < JOY_LOST_MS ? robotJoy.current.joy : null;
-            const joys = { car: onRobot, browser: document.hidden ? null : readBrowserGamepad()?.joy ?? null };
-            const source = drivingSource({ car: !!joys.car, browser: !!joys.browser });
+            const joys = { car: onRobot, browser: document.hidden ? null : readBrowserGamepad()?.joy ?? null, screen: readScreenJoy() };
+            const source = joys.screen ? 'screen' : drivingSource({ car: !!joys.car, browser: !!joys.browser });
             const joy = joys[source];
             const isFineHeld = !joy || !!isHeld(joy, controls, 'fine');
             isFine = !!joy && (isFineHeld && !wasFineHeld ? !isFine : isFine);
             wasFineHeld = isFineHeld;
             setFine(isFine);
-            const isStopped = paused || Object.values(joys).some((each) => isHeld(each, controls, 'stop'));
+            const isStopped = (paused && !joys.screen) || Object.values(joys).some((each) => isHeld(each, controls, 'stop'));
             const armedNow = (each: keyof typeof joys) =>
                 !!joys[each] && !isStopped && (armed[each] || !isHeld(joys[each], controls, 'deadman'));
-            armed = { car: armedNow('car'), browser: armedNow('browser') };
+            armed = { car: armedNow('car'), browser: armedNow('browser'), screen: armedNow('screen') };
             const drives = armed[source] && isHeld(joy, controls, 'deadman') && page.drivingReasons.every((reason) => reason === DRIVING_REASON);
             setDriving(drives);
             const before = previous;

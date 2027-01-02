@@ -229,7 +229,7 @@ async function openVibration(t: TestContext, { canReset = true } = {}) {
         document.dispatchEvent(new window.Event('visibilitychange'));
     });
     await showPage(true);
-    const view = await render(React.createElement(GamepadSettings, { status: { controller: 'playstation', controls: CONTROLS, actions: ACTIONS } as unknown as GamepadStatus }));
+    const view = await render(React.createElement(GamepadSettings, { pad: { joints: [], isSending: false, fine: false }, status: { controller: 'playstation', controls: CONTROLS, actions: ACTIONS } as unknown as GamepadStatus }));
     t.after(async () => {
         await view.unmount();
         await ros.setConnection('disconnected');

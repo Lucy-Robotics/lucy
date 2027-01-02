@@ -39,7 +39,7 @@ async function openWindow(t: TestContext, { plugged = null as string | null, con
     localStorage.clear();
     if (plugged) await plug(plugged);
     const status = { controller, controls: CONTROLS, actions: [{ action: 'stop', input: 'button', label: 'Stop', hint: '' }] } as unknown as GamepadStatus;
-    let view = await render(React.createElement(GamepadSettings, { status }));
+    let view = await render(React.createElement(GamepadSettings, { status, pad: { joints: [], isSending: false, fine: false } }));
     t.after(async () => {
         await view.unmount();
         await ros.setConnection('disconnected');
@@ -50,7 +50,7 @@ async function openWindow(t: TestContext, { plugged = null as string | null, con
         ros, plug,
         reopen: async () => {
             await view.unmount();
-            view = await render(React.createElement(GamepadSettings, { status }));
+            view = await render(React.createElement(GamepadSettings, { status, pad: { joints: [], isSending: false, fine: false } }));
         },
         text: () => view.container.textContent!,
         source: () => view.container.querySelector<HTMLInputElement>('input[type="radio"]:checked')?.value,
