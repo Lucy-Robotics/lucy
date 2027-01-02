@@ -33,7 +33,7 @@ The window shows:
 - the touchpad, with up to two fingers and its click,
 - the tilt, from the accelerometer, and the rotation speed, from the gyroscope, both without the factory calibration.
 
-It sets the light bar and the player lights, and tries each effect of L2 and R2 (formats and ranges: [Nielk1's trigger effect notes](https://gist.github.com/Nielk1/6d54cc2c00d2201ccb8c2720ad7538db) and [dualsensectl](https://github.com/nowrep/dualsensectl)):
+It sets the light bar and the player lights, and tries each effect of L2 and R2 (formats and ranges: [Nielk1's trigger effect notes](https://gist.github.com/Nielk1/6d54cc2c00d2201ccb8c2720ad7538db) and [dualsensectl](https://github.com/nowrep/dualsensectl), byte offsets: `hid-playstation` of Linux):
 
 - Stiff: resists from Start to the end of the travel,
 - Click: resists from Start to End, then gives way,
@@ -56,7 +56,7 @@ The gamepad of the web browser (this device) is read with the Gamepad API: press
 The drive pad in the wheel drive card drives while pressed: up is forward, left steers left, and releasing it stops.
 Its knob follows that gamepad and the keyboard too, gray until the deadman is held.
 W or Up and S or Down drive, A or Left and D or Right steer, and Space stops; keys typed in a text field are ignored.
-With Robot (host) chosen, the panel does not send the gamepad of the web browser.
+While GAMEPAD shows Robot (host), chosen or not, the panel does not send the gamepad of the web browser.
 The gamepad of the robot (host) wins while its deadman is held, whatever the choice, otherwise the panel does.
 A source silent for 0.2 s is ignored and stops the car, so a frozen tab or a dropped Wi-Fi link stops it too.
 When the link comes back, the inputs it held back for over 0.2 s count as the deadman released: the car never replays them.

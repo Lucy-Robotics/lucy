@@ -9,7 +9,6 @@ export type DriveControls = {
     deadman: number;
     throttle: AxisBinding;
     steering: AxisBinding;
-    /** Bound: throttle and reverse are triggers. Null: the throttle is a stick, down is backward. */
     reverse: AxisBinding | null;
     boost: number | null;
     speed_up: number | null;
