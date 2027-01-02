@@ -4,8 +4,9 @@
  */
 
 import { useEffect, useSyncExternalStore } from 'react';
-import { sendEffects, useDualSenseDevice } from './dualSenseDevice.ts';
+import type { HidDevice } from './dualSenseDevice.ts';
 import type { Rgb } from './dualsenseReport.ts';
+import { sendEffects } from './sendEffects.ts';
 
 const CONNECTED: Rgb = [0, 0, 255];
 const IN_CONTROL: Rgb = [0, 255, 65];
@@ -29,15 +30,12 @@ export function pickLight(colour: Rgb | null) {
 
 export const useLight = () => useSyncExternalStore(subscribe, light);
 
-export function useControlLight(inControl: boolean) {
-    const { device } = useDualSenseDevice();
-
+export function ControlLight({ device, inControl }: { device: HidDevice; inControl: boolean }) {
     useEffect(() => {
         state = inControl ? IN_CONTROL : CONNECTED;
         tellListeners();
     }, [inControl]);
     useEffect(() => {
-        if (!device) return;
         let late: ReturnType<typeof setTimeout>;
         const show = () => sendEffects(device, { colour: light() });
         const showAgain = () => { if (!document.hidden) show(); };
@@ -59,4 +57,6 @@ export function useControlLight(inControl: boolean) {
             leave();
         };
     }, [device]);
+
+    return null;
 }

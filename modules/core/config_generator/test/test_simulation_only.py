@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from lucy_config_generator.generate import generate_from_xacro_string_for_tests
-from lucy_config_generator.generate import torque_enable_controller_name
+from lucy_config_generator.v1_hardware import torque_enable_controller_name
 
 import yaml
 

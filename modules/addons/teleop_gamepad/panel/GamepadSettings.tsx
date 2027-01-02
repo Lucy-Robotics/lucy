@@ -11,11 +11,7 @@ import { axisOf, bindAxis, bindButton, type ActionInfo, type Controls, type JoyS
 import { BindingRow } from './BindingRow.tsx';
 import { ControllerDrawing } from './ControllerDrawing.tsx';
 import { axisName, buttonName, controllerProfile, CONTROLLERS, drawnLayout } from './controllers.ts';
-import { DualSenseEffects } from './DualSenseEffects.tsx';
-import { DualSensePanel } from './DualSensePanel.tsx';
-import { DualSenseSensors } from './DualSenseSensors.tsx';
-import { useDualSenseDevice } from './dualSenseDevice.ts';
-import { isDualSenseId } from './dualsenseReport.ts';
+import { DualSensePanel, isDualSenseId, useDualSenseDevice } from './dualsense/index.ts';
 import { chooseSource, drivingSource, useChosenSource, type GamepadSource } from './gamepadSource.ts';
 import { isDriveStatus, JOY_TOPIC, robotIsHere, setControls, type GamepadStatus } from './gamepadNode.ts';
 import { OnScreenGamepad } from './OnScreenGamepad.tsx';
@@ -175,13 +171,13 @@ export function GamepadSettings({ status, fine, isSending }: { status: GamepadSt
                                     <ControllerDrawing profile={profile} actions={actions} controls={mapping.controls} joy={joy} marks={device ? [marks.l2, marks.r2] : undefined} />
                                 </div>
                             )}
-                            {device && <DualSenseSensors device={device} />}
+                            {device && <device.Sensors device={device.hid} />}
                         </div>
                     </Part>
                 )}
                 {(showVibration || device) && (
                     <Part title="Effects" width="584px">
-                        {device ? <DualSenseEffects device={device} onMarks={(trigger, next) => setMarks((kept) => ({ ...kept, [trigger]: next }))}>{vibration}</DualSenseEffects> : vibration}
+                        {device ? <device.Effects device={device.hid} onMarks={(trigger, next) => setMarks((kept) => ({ ...kept, [trigger]: next }))}>{vibration}</device.Effects> : vibration}
                     </Part>
                 )}
                 {joy && (

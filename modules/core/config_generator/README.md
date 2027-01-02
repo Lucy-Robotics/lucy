@@ -74,6 +74,7 @@ Jinja2 sources live under `lucy_config_generator/lucy_config_generator/templates
 | `config_internal_i2c_board.c.j2` | Firmware config for `internal_servo_i2c_pwm` boards (radians) |
 | `config_bus_servo_board.rs.j2` | Rust register layout for `bus_servo_only` boards |
 | `ros2_control.xacro.j2` | One `<ros2_control>` block per board; emits `offset` / `limit_min` / `limit_max` / `default`. Mock hardware selects `lucy_emulator_control/EmulatorSystem` |
+| `ros2_control_joint.xacro.j2` | Macro rendering one joint, shared by the ros2_control templates |
 | `controllers.yaml.j2` | `controller_manager` + per-board trajectory and `torque_enable` forward controllers + `extra_joints` |
 
 ### Board class and firmware target
