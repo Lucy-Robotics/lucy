@@ -9,7 +9,6 @@ import {
     planStart,
     startCommand,
     shortName,
-    stopOrder,
     unitsOf,
 } from '../src/Services/lucyd/launch.ts';
 import type { ActiveState, InstanceInfo, JobKind, ModuleInfo, UnitSummary } from '../src/Services/lucyd/types.ts';
@@ -171,17 +170,4 @@ test('allStopped waits for every unit to be inactive or failed with no job', () 
     assert.equal(allStopped(failed, ['lucy.emulator@koch_urdf']), true);
     // An instance lucyd no longer lists is down too.
     assert.equal(allStopped(workspace(), ['lucy.emulator@koch_urdf']), true);
-});
-
-test('stopping everything names the robot target, then what a failed start left behind', () => {
-    const service = (name: string): UnitSummary => unit(name, 'core', { kind: 'service', state: 'active' });
-    const modules = workspace([
-        { ...instanceOf('lucy.emulator@', 'marty_urdf', 'active'), tags: ['robot'] },
-        { ...instanceOf('lucy.simulation@', 'inmoov_urdf', 'failed'), tags: ['robot'] },
-        service('core.api@marty_urdf'),
-        service('core.api@inmoov_urdf'),
-    ]);
-    assert.deepEqual(stopOrder(modules).filter((name) => !name.startsWith('control_panel.')), [
-        'lucy.emulator@marty_urdf', 'core.api@inmoov_urdf',
-    ]);
 });

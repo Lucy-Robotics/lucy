@@ -1,5 +1,6 @@
 mod app;
 mod catalog;
+mod headless;
 mod keys;
 mod last_robot;
 mod launch;
@@ -57,6 +58,7 @@ async fn main() -> Result<()> {
     };
     let connection = net::connect(target.address()).await?;
     let last_robot_file = last_robot::file(&connection.workspace);
+    let headless_file = headless::file(&connection.workspace);
     let (inputs, mut received) = unbounded_channel();
     let commands = net::spawn(connection, inputs.clone());
     let mut terminal = ratatui::init();
@@ -68,6 +70,7 @@ async fn main() -> Result<()> {
         .unwrap_or_default();
     app.launch.open_panel_at_launch = !["CI", "LUCY_NO_OPEN"].into_iter().any(is_set);
     load_last_robot(&mut app, &last_robot_file);
+    app.launch.headless = headless_file.exists();
     let outcome = loop {
         if let Ok(size) = terminal.size() {
             app.fit(ui::launch_height(size.height));
@@ -84,7 +87,16 @@ async fn main() -> Result<()> {
             () = tokio::time::sleep(TICK), if app.has_timed_text() => Input::Tick,
             else => break Ok(()),
         };
-        for command in app.update(input) {
+        let was_headless = app.launch.headless;
+        let asked = app.update(input);
+        // Before the commands: the window reads it when it starts.
+        if app.launch.headless != was_headless {
+            if let Err(error) = headless::save(&headless_file, app.launch.headless) {
+                let file = headless_file.display();
+                app.warn(format!("cannot write {file}: {error}"), 10);
+            }
+        }
+        for command in asked {
             let _ = commands.send(command);
         }
         if let (true, Some(last)) = (app.launch.last_changed, &app.launch.last) {

@@ -96,11 +96,12 @@ fn detail_lines(detail: &UnitDetail, height: usize) -> Vec<Line<'static>> {
     }
     lines.push(Line::raw(""));
     let room = height.saturating_sub(lines.len() + 2);
-    let skip = detail.logs.len().saturating_sub(room);
+    let printed = detail.printed();
+    let skip = printed.len().saturating_sub(room);
     lines.extend(
-        detail.logs[skip..]
+        printed[skip..]
             .iter()
-            .map(|line| Line::styled(line.clone(), Style::new().fg(Color::Gray))),
+            .map(|line| Line::styled(line.to_string(), Style::new().fg(Color::Gray))),
     );
     lines
 }

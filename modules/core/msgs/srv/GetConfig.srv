@@ -12,3 +12,4 @@ string config_yaml            # full YAML content as string
 string flashed_config_name
 string flashed_at             # ISO-8601 UTC timestamp; empty if unknown / never flashed
 string actuator_models_yaml  # specs of the actuator models the config uses, by model
+string actuator_model_choices_yaml  # by actuator id: the robot's `default` model and the `options` that can replace it

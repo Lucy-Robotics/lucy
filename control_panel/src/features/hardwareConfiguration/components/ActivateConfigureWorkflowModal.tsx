@@ -297,7 +297,7 @@ export function ActivateConfigureWorkflowModal(props: ActivateConfigureWorkflowM
                                 onChange={onActivateModalBuildOnlyChange}
                                 disabled={workflowRunning}
                             />
-                            <Text style={{ marginLeft: 8 }}>BUILD ONLY (NO FLASH)</Text>
+                            <Text style={{ marginLeft: 8 }}>BUILD ONLY (NO ACTIVATE / FLASH / RELOAD)</Text>
                         </div>
                     </>
                 ) : null}

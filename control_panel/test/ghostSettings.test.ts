@@ -151,11 +151,13 @@ test('moving a joint slider shares the move for the ghost, and letting go commit
         const handle = view.container.querySelector('.ant-slider-handle') as HTMLElement;
         await act(async () => {
             handle.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', keyCode: 39, which: 39, bubbles: true }));
+            await new Promise((done) => setTimeout(done, 5));
         });
         assert.equal((moves[0] as { name: string }).name, 'Elbow', 'the move is shared while the slider is held');
         assert.ok(view.container.querySelector('.joint-slider-moving'), 'the moving slider wears the intent colour');
         await act(async () => {
             handle.dispatchEvent(new window.KeyboardEvent('keyup', { key: 'ArrowRight', keyCode: 39, which: 39, bubbles: true }));
+            await new Promise((done) => setTimeout(done, 5));
         });
         assert.equal(store.get(), null, 'letting go ends the move');
         assert.equal(committed.at(-1)?.[0], 'Elbow', 'letting go commits the value');

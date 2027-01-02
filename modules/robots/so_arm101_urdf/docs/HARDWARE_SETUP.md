@@ -56,7 +56,27 @@ Then in the control panel: **VALIDATE → ACTIVATE → RELOAD**, and on the Cali
 script have no `calibration:` block, so activating them restores the stock URDF limits:
 run the script again to add it.
 
-## 4. Run
+## 4. Choose the servos
+
+The robot package declares 12 V servos (`sts3215/12v_345`). For a 7.4 V arm, set
+**Servo model** to `sts3215/7v4_345` at the **Prepare** step of the calibration wizard,
+under **Port**. For an arm with mixed servos, the **Servo model** column of the
+**Review** step sets one joint at a time, before **Save preset**.
+
+For an arm already calibrated, load its preset in **Robot Configuration**, make the same
+choice there, then save and activate the preset. A preset without calibration does not
+start the arm.
+
+Each preset has its own servos, so two arms can differ. Calibrating the arm again
+proposes the servos of the active preset. The `default` preset always has the servos of
+the robot package. The preset stores only what differs from it:
+
+```yaml
+fitted_actuators:
+  jaw: sts3215/7v4_345
+```
+
+## 5. Run
 
 ```bash
 pixi run lucyctl -- start so_arm101_urdf.robot@so1 --arg so_arm101_urdf

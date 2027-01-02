@@ -13,6 +13,8 @@ interface RobotWaitInput {
     needsConnect: boolean;
     noRobot: boolean;
     isSwitching: boolean;
+    /** The robot and backend being switched to: another choice leaves another stack. */
+    picked: string;
     switchTimedOut: boolean;
     status: StackStatus | null;
     /** The robot being started, as the menus name it. */
@@ -35,20 +37,20 @@ export interface RobotWait {
 const CHECK_TUI = 'Check the Lucy TUI.';
 
 export function useRobotWait(input: RobotWaitInput): RobotWait {
-    const { isAskingLucyd, isConnected, needsConnect, noRobot, isSwitching, switchTimedOut, status, robotName, hasConfig, isConfigLoading, configError } = input;
+    const { isAskingLucyd, isConnected, needsConnect, noRobot, isSwitching, picked, switchTimedOut, status, robotName, hasConfig, isConfigLoading, configError } = input;
 
     // The bridge of the robot being left stays up for a moment: only what comes after it drops is new.
-    const [hasLeftOldStack, setHasLeftOldStack] = useState(false);
+    const [leftOldStackFor, setLeftOldStackFor] = useState<string | null>(null);
     useEffect(() => {
-        if (!isSwitching) setHasLeftOldStack(false);
-        else if (!isConnected) setHasLeftOldStack(true);
-    }, [isSwitching, isConnected]);
+        if (isSwitching && !isConnected) setLeftOldStackFor(picked);
+        else setLeftOldStackFor((kept) => (isSwitching && kept === picked ? kept : null));
+    }, [isSwitching, picked, isConnected]);
 
     const isStarting = isSwitching || isAskingLucyd || (!isConnected && !noRobot) || status?.status === 'loading' || status?.status === 'stopping';
     if (isStarting) {
         const starting = {
             isStarting,
-            isStale: !isConnected || isAskingLucyd || (isSwitching && !hasLeftOldStack),
+            isStale: !isConnected || isAskingLucyd || (isSwitching && leftOldStackFor !== picked),
         };
         if (isSwitching && status?.status === 'crashed') {
             return { ...starting, reason: `${robotName} did not start`, problem: { detail: `${status.label}. ${CHECK_TUI}`, fix: 'dismiss' } };

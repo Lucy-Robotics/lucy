@@ -13,7 +13,7 @@ libgl-devel = "*"
 platforms = ["linux", "linux-arm"]
 
 # One simulator per robot instance, isolated by its zenoh router (core.zenohd@%i) and
-# GZ_PARTITION=%i. Server only: no Gazebo window.
+# GZ_PARTITION=%i. The simulator is a server, its window is a unit of its own.
 [units."urdf@"]
 type = "oneshot"
 description = "Write the simulated URDF, controllers.yaml, the bridge and the cameras"
@@ -42,6 +42,16 @@ exec = ["ros2", "run", "ros_gz_sim", "create", "-world", "default", "-name", "%1
 env = { GZ_PARTITION = "%i", GZ_IP = "127.0.0.1" }
 requires = ["gazebo.sim@%i"]
 after = ["core.zenohd@%i", "core.rsp@%i", "gazebo.sim@%i"]
+
+# No restart: closing the window is a choice of the user.
+[units."window@"]
+type = "service"
+description = "Gazebo window, unless Headless is ticked in lucy-tui"
+exec = ["bash", "%m/scripts/window.sh", "%w"]
+env = { GZ_PARTITION = "%i", GZ_IP = "127.0.0.1", QT_PLUGIN_PATH = "", QT_QPA_PLATFORMTHEME = "", QT_STYLE_OVERRIDE = "" }
+requires = ["gazebo.sim@%i"]
+after = ["gazebo.sim@%i"]
+restart = "no"
 
 [units."controllers@"]
 type = "oneshot"
@@ -97,7 +107,7 @@ description = "Robot stack of a Gazebo instance: world, simulator, robot, contro
 instance = "%1"
 requires = ["gazebo.urdf@%i", "core.rsp@%i", "gazebo.world@%i", "gazebo.sim@%i",
             "gazebo.spawn@%i", "gazebo.controllers@%i"]
-wants = ["gazebo.bridge@%i", "gazebo.cameras@%i"]
+wants = ["gazebo.bridge@%i", "gazebo.cameras@%i", "gazebo.window@%i"]
 slots = ["backend"]
 
 [[units."stack@".args]]

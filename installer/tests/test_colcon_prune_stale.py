@@ -49,3 +49,11 @@ def test_merge_install_drops_every_index_entry_of_a_removed_package(tmp_path):
 
     assert stale == [share / "colcon-core/packages/old", share / "old",
                      share / "ament_index/resource_index/packages/old"]
+
+
+def test_the_packages_colcon_leaves_out_are_not_counted(tmp_path):
+    defaults = tmp_path / "defaults.yaml"
+    defaults.write_text('{"build": {"packages-skip": ["camera_ros"]}}')
+    packages = {name: tmp_path / name for name in ("lucy_msgs", "camera_ros", "lucy_api")}
+    assert _module().to_build(packages, str(defaults)) == ["lucy_msgs", "lucy_api"]
+    assert len(_module().to_build(packages, None)) == 3

@@ -60,9 +60,10 @@ pub fn detail(unit: &UnitDetail) {
             field(label, &names.join(", "));
         }
     }
-    if !unit.logs.is_empty() {
+    let printed = unit.printed();
+    if !printed.is_empty() {
         println!();
-        for line in &unit.logs {
+        for line in printed {
             println!("  {line}");
         }
     }

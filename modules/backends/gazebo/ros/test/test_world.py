@@ -42,6 +42,7 @@ def test_every_world_takes_the_camera_and_the_engine_of_the_robot(
     # The units and the bridge address the world by this name.
     assert root.find("world").get("name") == "default"
     assert root.find("./world/model[@name='camera']/pose").text == "1 0 2.5 0 0.3 3"
+    assert root.find("./world/gui//camera_pose").text == "1 0 2.5 0 0.3 3"
     assert [engine.text for engine in root.iter("filename")] == [BULLET]
 
 
@@ -49,7 +50,7 @@ def test_the_engine_is_the_default_one_unless_the_robot_names_another(
     robot_root, tmp_path
 ):
     settings(robot_root, "camera_pose: [0, 0, 0, 0, 0, 0]\n")
-    assert rendered(WORLDS[0], robot_root, tmp_path).find(".//engine") is None
+    assert rendered(WORLDS[0], robot_root, tmp_path).find("./world/plugin/engine") is None
 
 
 def test_only_the_cube_world_has_a_cube():

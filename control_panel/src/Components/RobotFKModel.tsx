@@ -40,7 +40,8 @@ const NO_TEMPERATURES: ReadonlyMap<string, number> = new Map();
 import { getMaterialState, robotMaterialStates } from '../Utils/robotMaterialState';
 import { isBoard, isBoardMesh, paintBoard } from '../Utils/paintBoard';
 import { armColor, copyablePort, type ArmIdentity } from '../Utils/armIdentity';
-import { BoardPortTag, copyPort } from './BoardPortTag';
+import { BoardPortTag } from './BoardPortTag';
+import { useCopy } from '../hooks/useCopy';
 
 
 const ANGLE_SMOOTHING_RATE = 12;
@@ -204,10 +205,14 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
         // Second click of a double-click: the dblclick handler owns it
         if (e.nativeEvent.detail > 1) return;
         e.stopPropagation();
-        if (boardPort && isBoardMesh(robot, e.intersections[0]?.object)) {
-            copyPort(boardPort, () => setBoardCopied(true));
+        const board = e.intersections[0]?.object;
+        if (boardPort && isBoardMesh(robot, board)) {
+            // A finger does not hover: its first tap shows what the next one copies.
+            if (hoveredBoard === board) void copy(boardPort);
+            else setHoveredBoard(board);
             return;
         }
+        setHoveredBoard(null);
         const name = partNameOf(e.object);
         if (name) onPartClick?.(name);
     };
@@ -222,8 +227,7 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
     useHoverGlow(robot, hoveredPartName, partNameOf, focusColor, gizmoUnderPointer);
     const groupRef = useRef<THREE.Group>(null);
     const [hoveredBoard, setHoveredBoard] = useState<THREE.Mesh | null>(null);
-    const [boardCopied, setBoardCopied] = useState(false);
-    useEffect(() => setBoardCopied(false), [hoveredBoard]);
+    const { state: copyState, copy } = useCopy();
     const handleMove = (e: ThreeEvent<PointerEvent>) => {
         handlePointerMove(e);
         const first = e.intersections[0]?.object;
@@ -247,9 +251,10 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
                 onDoubleClick={handleDoubleClick}
                 onPointerMove={handleMove}
                 onPointerOut={handleOut}
+                onPointerMissed={() => setHoveredBoard(null)}
             />
             {hoveredBoard && boardPort && groupRef.current && (
-                <BoardPortTag board={hoveredBoard} space={groupRef.current} port={boardPort} copied={boardCopied} />
+                <BoardPortTag board={hoveredBoard} space={groupRef.current} port={boardPort} copyState={copyState} onCopy={() => void copy(boardPort)} />
             )}
         </group>
     );

@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 
 HISTORY = Path("reviews.json")
-MAX_REMARKS = 5
+MAX_REMARKS = 10
 
 
 def escaped(text: str) -> str:

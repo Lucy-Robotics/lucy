@@ -153,7 +153,6 @@ export const ThemeModal: React.FC<ThemeModalProps> = ({ visible, onClose }) => {
                                     onLoadUrl={loadThemeFromUrl}
                                     onLoadFile={loadThemeFromFile}
                                     onExportTemplate={exportTemplate}
-                                    defaultPresetCss={themePresets[0]?.css}
                                 />
                             ),
                         },

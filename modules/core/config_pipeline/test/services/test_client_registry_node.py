@@ -1,12 +1,16 @@
+import math
 import time
 
 from lucy_config_pipeline.core.control_arbitration import ARM_NOT_ANSWERING
 from lucy_config_pipeline.core.control_arbitration import NO_SERVO_POWER
+from lucy_config_pipeline.core.control_arbitration import SIMULATION_STARTING
 from lucy_config_pipeline.ros.client_registry_node import ClientRegistryNode
 from lucy_config_pipeline.ros.client_registry_node import DYNAMIC_JOINT_STATES_TOPIC
 from lucy_config_pipeline.ros.client_registry_node import SOCKET_DROP_GRACE_S
 import pytest
 import rclpy
+from rclpy.qos import QoSDurabilityPolicy
+from rclpy.qos import QoSProfile
 from std_msgs.msg import Int32
 from std_msgs.msg import String
 
@@ -244,6 +248,21 @@ class TestServoPower:
 
         assert node._active_client == "cp_1"
 
+    def test_boards_that_do_not_measure_the_supply_can_be_controlled(
+        self, powered_node
+    ):
+        _supply(powered_node, math.nan, math.nan)
+
+        assert _control(powered_node, "cp_1", True).active_client == "cp_1"
+
+    def test_unmeasured_joints_do_not_hide_a_supply_unplugged(self, node):
+        _supply(node, math.nan, 12.2)
+        _control(node, "cp_1", True)
+
+        _supply(node, math.nan, 0.0)
+
+        assert node._blocked_reason == NO_SERVO_POWER
+
     def test_unreadable_config_still_sees_a_supply_unplugged(self, rclpy_init_shutdown):
         def missing():
             raise FileNotFoundError("active.yaml")
@@ -335,6 +354,60 @@ class TestArmAnswering:
         _report(node, [12.0], [0.0])
 
         assert published == [ARM_NOT_ANSWERING, ""]
+
+
+def _describe(node, urdf):
+    latched = QoSProfile(depth=1, durability=QoSDurabilityPolicy.TRANSIENT_LOCAL)
+    publisher = node.create_publisher(String, "/robot_description", latched)
+    publisher.publish(String(data=urdf))
+    deadline = time.monotonic() + 1.0
+    while time.monotonic() < deadline:
+        rclpy.spin_once(node, timeout_sec=0.05)
+
+
+SIMULATED_URDF = '<robot name="arm"><lucy_capabilities simulated="true"/></robot>'
+REAL_ROBOT_URDF = (
+    '<robot name="arm"><lucy_capabilities effort_feedback="true"/></robot>'
+)
+
+
+def test_a_simulated_arm_that_does_not_answer_is_still_starting(node):
+    _describe(node, SIMULATED_URDF)
+    _report(node, [0.0], [1.0])
+    assert _control(node, "cp_1", True).message == SIMULATION_STARTING
+
+    _report(node, [12.0], [0.0])
+    assert _control(node, "cp_1", True).active_client == "cp_1"
+
+
+@pytest.mark.parametrize(
+    ("body", "simulated"),
+    [
+        ('<lucy_capabilities simulated=" True "/>', True),
+        ('<lucy_capabilities simulated="1"/>', True),
+        ('<lucy_capabilities simulated="false"/>', False),
+        ("", False),
+    ],
+)
+def test_the_simulated_flag_is_read_like_in_the_panel(node, body, simulated):
+    node._on_robot_description(String(data=f'<robot name="arm">{body}</robot>'))
+    assert node._simulated is simulated
+
+
+def test_a_description_that_comes_late_corrects_the_reason(node):
+    _report(node, [0.0], [1.0])
+    assert _control(node, "cp_1", True).message == ARM_NOT_ANSWERING
+
+    _describe(node, SIMULATED_URDF)
+    _report(node, [0.0], [1.0])
+    assert _control(node, "cp_1", True).message == SIMULATION_STARTING
+
+
+def test_the_real_robot_after_a_simulation_is_asked_for_its_cable(node):
+    _describe(node, SIMULATED_URDF)
+    _describe(node, REAL_ROBOT_URDF)
+    _report(node, [0.0], [1.0])
+    assert _control(node, "cp_1", True).message == ARM_NOT_ANSWERING
 
 
 def _simulated(node):

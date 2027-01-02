@@ -40,6 +40,18 @@ def actuator_spec(ref: str) -> dict[str, Any]:
     return {**shared, **variants[variant]}
 
 
+def interchangeable_models(ref: str) -> list[str]:
+    family = catalogue().get(ref.partition("/")[0])
+    if family is None:
+        return []
+    return [
+        f"{actuator_type}/{variant}"
+        for actuator_type, other in catalogue().items()
+        if other.get("protocol") == family.get("protocol")
+        for variant in other.get("variants", {})
+    ]
+
+
 def actuator_models_used(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return {ref: spec for ref in _models(config) if (spec := actuator_spec(ref))}
 
