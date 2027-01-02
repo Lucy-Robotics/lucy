@@ -1,11 +1,18 @@
 """Torque gate: when the torque_enable commands are written."""
 
 from pathlib import Path
+import socket
 import sys
+from types import ModuleType
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from torque_gate import LOCK_TIMEOUT_S  # noqa: E402
+from torque_gate import run  # noqa: E402
 from torque_gate import TorqueGate  # noqa: E402
 from torque_gate import torque_values  # noqa: E402
 
@@ -192,3 +199,46 @@ def test_no_lock_ever_seen_writes_nothing_on_poll():
     clock.now += 60.0
     gate.check_lock_fresh()
     assert sent == []
+
+
+def listens(port):
+    with socket.socket() as client:
+        return client.connect_ex(("127.0.0.1", port)) == 0
+
+
+def fake_ros(monkeypatch, spin):
+    node = MagicMock()
+    rclpy = MagicMock()
+    rclpy.node.Node.return_value = node
+    rclpy.spin = lambda _node: spin(node.create_subscription.call_args.args[2])
+    names = ModuleType("controller_names")
+    names.torque_enable_controllers = lambda _path: [("arm_torque", 3)]
+    for name, module in {
+        "rclpy": rclpy,
+        "rclpy.node": rclpy.node,
+        "rclpy.qos": rclpy.qos,
+        "std_msgs": MagicMock(),
+        "std_msgs.msg": MagicMock(),
+        "lucy_config_generator": ModuleType("lucy_config_generator"),
+        "lucy_config_generator.controller_names": names,
+    }.items():
+        monkeypatch.setitem(sys.modules, name, module)
+
+
+@pytest.mark.parametrize("holder", ["", "cp_1"])
+def test_the_gate_is_ready_once_it_heard_the_lock_free_or_held(monkeypatch, holder):
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        port = free.getsockname()[1]
+    seen = []
+
+    def spin(on_lock):
+        seen.append(listens(port))
+        on_lock(SimpleNamespace(data=holder))
+        on_lock(SimpleNamespace(data=holder))
+        seen.append(listens(port))
+
+    fake_ros(monkeypatch, spin)
+    assert run(Path("controllers.yaml"), port) == 0
+    assert seen == [False, True]
+    assert not listens(port)

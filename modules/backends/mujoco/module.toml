@@ -75,8 +75,12 @@ after = ["core.zenohd@%i", "mujoco.control@%i"]
 [units."torque@"]
 type = "service"
 description = "Torque gate: Control Robot ON/OFF writes the torque_enable controllers"
-exec = ["python", "%w/modules/drivers/control_chain/scripts/torque_gate.py", "%t/%i/controllers.yaml"]
+exec = ["python", "%w/modules/drivers/control_chain/scripts/torque_gate.py", "%t/%i/controllers.yaml", "%p"]
+ready = { tcp = "%p", timeout = 60 }
 requires = ["core.zenohd@%i", "mujoco.control@%i"]
 after = ["core.zenohd@%i", "core.config@%i", "mujoco.urdf@%i"]
 restart = "on-failure"
 restart_sec = 2
+
+[units."torque@".resources]
+tcp_ports = 1

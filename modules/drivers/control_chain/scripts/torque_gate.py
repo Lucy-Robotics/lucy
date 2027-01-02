@@ -5,7 +5,7 @@
 """
 Torque gate of the hardware backend, for a lucyd unit.
 
-``torque_gate.py <controllers.yaml>``: Control Robot ON (a client holds the control
+``torque_gate.py <controllers.yaml> <ready_port>``: Control Robot ON (a client holds the control
 lock, published latched on ``/lucy/active_client``) writes 1.0 on every joint of each
 ``torque_enable`` forward controller, OFF writes 0.0. Torque is off until a client
 takes control. The registry republishes the lock every second: the commands are only
@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
+import socket
 import sys
 import time
 from typing import Callable, Sequence
@@ -104,7 +105,7 @@ class TorqueGate:
         self._publish(name, torque_values(self.enabled, self._joints[name]))
 
 
-def run(controllers_yaml: Path) -> int:
+def run(controllers_yaml: Path, ready_port: int) -> int:
     import rclpy
     from rclpy.node import Node
     from rclpy.qos import DurabilityPolicy
@@ -139,9 +140,16 @@ def run(controllers_yaml: Path) -> int:
         reliability=ReliabilityPolicy.RELIABLE,
         durability=DurabilityPolicy.TRANSIENT_LOCAL,
     )
-    node.create_subscription(
-        String, ACTIVE_CLIENT_TOPIC, lambda msg: gate.on_active_client(msg.data), latched
-    )
+    ready = socket.socket()
+    ready.bind(("127.0.0.1", ready_port))
+
+    def on_lock(msg: String) -> None:
+        gate.on_active_client(msg.data)
+        ready.listen()
+
+    node.create_subscription(String, ACTIVE_CLIENT_TOPIC, on_lock, latched)
+    node.get_logger().info(f"waiting for the control lock on {ACTIVE_CLIENT_TOPIC}")
+
     def poll() -> None:
         gate.check_lock_fresh()
         gate.on_subscribers({name: pub.get_subscription_count() for name, pub in pubs.items()})
@@ -152,6 +160,7 @@ def run(controllers_yaml: Path) -> int:
     except KeyboardInterrupt:
         pass
     finally:
+        ready.close()
         node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()
@@ -161,7 +170,9 @@ def run(controllers_yaml: Path) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("controllers_yaml", type=Path)
-    return run(parser.parse_args(argv).controllers_yaml)
+    parser.add_argument("ready_port", type=int)
+    args = parser.parse_args(argv)
+    return run(args.controllers_yaml, args.ready_port)
 
 
 if __name__ == "__main__":
