@@ -321,7 +321,16 @@
           "macos"
         ]
       },
-      "api": {},
+      "api": {
+        "topic": [
+          {
+            "control": false,
+            "name": "/odom",
+            "type": "nav_msgs/msg/Odometry",
+            "access": "subscribe"
+          }
+        ]
+      },
       "path": "modules/backends/mujoco"
     },
     {

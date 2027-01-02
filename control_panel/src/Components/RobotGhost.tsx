@@ -42,6 +42,8 @@ export const RobotGhost: React.FC<RobotGhostProps> = ({ ghost, robot, pose: shar
         if (fadeRef.current !== (pose ? 1 : 0)) invalidate();
 
         if (pose) {
+            ghost.position.copy(robot.position);
+            ghost.quaternion.copy(robot.quaternion);
             for (const [name, joint] of Object.entries(ghost.joints)) {
                 const real = robot.joints[name];
                 if (real) joint.setJointValue(...real.jointValue);

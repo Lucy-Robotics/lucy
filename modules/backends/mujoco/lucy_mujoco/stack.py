@@ -48,6 +48,9 @@ def mark_as_simulated(urdf: Path, robot_root: Path) -> None:
     # MuJoCo keeps only the collision shapes of a URDF by default.
     ET.SubElement(extension, "compiler", discardvisual="false")
     robot.getroot().extend(self_collide_tags(robot_root))
+    scene = robot_root / "mujoco/scene.xml"
+    if scene.is_file():
+        ET.SubElement(robot.getroot(), "lucy_scene", file=scene.as_posix())
     robot.write(urdf, encoding="utf-8", xml_declaration=True)
 
 

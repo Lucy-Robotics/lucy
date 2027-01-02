@@ -16,6 +16,7 @@ from lucy_config_generator.testing.user_folders import isolated_user_folders
 from lucy_mujoco import stack
 from lucy_mujoco.simulation import Simulation
 from lucy_mujoco.stack import mark_as_simulated
+import mujoco
 import numpy as np
 import pytest
 
@@ -78,6 +79,31 @@ def test_every_robot_is_shown_and_stands_still(robot, write_urdf):
     for group in simulation.groups:
         angles = simulation.servo_angles(group)
         assert angles == pytest.approx(group.default, abs=np.radians(1))
+
+
+@pytest.mark.parametrize(
+    "robot", sorted(file.parent.name for file in ROBOTS.glob("*/package.xml"))
+)
+def test_only_a_robot_with_a_scene_has_a_free_base(robot, write_urdf):
+    model = Simulation(write_urdf(robot)).model
+    has_scene = (ROBOTS / robot / "mujoco/scene.xml").is_file()
+    assert has_scene == (robot == "unitree_g1_urdf")
+    assert (mujoco.mjtJoint.mjJNT_FREE in model.jnt_type) == has_scene
+    assert (model.ntendon > 0) == has_scene
+
+
+def test_unitree_g1_hangs_from_its_stand_with_its_feet_off_the_floor(write_urdf):
+    simulation = Simulation(write_urdf("unitree_g1_urdf"))
+    model, data = simulation.model, simulation.data
+    simulation.advance_to(15.0)
+    assert np.abs(data.qvel).max() < 0.05
+    assert data.body("base_link").xpos[2] == pytest.approx(0.1, abs=0.03)
+    bodies = model.geom_bodyid[data.contact.geom].flat
+    touching = {model.body(body).name for body in bodies}
+    assert touching.isdisjoint({"world", "scene/stand"})
+    assert not data.warning.number.any()
+    straps = data.ten_length - model.tendon_range[:, 1]
+    assert straps == pytest.approx([0, 0], abs=0.01)
 
 
 def test_the_stack_outlives_the_torque_gate_which_leaves_a_robot_without_motors():

@@ -58,6 +58,7 @@ modules/robots/my_robot_urdf/
 ├── gazebo/                                     # only to run in Gazebo
 │   ├── physics.xacro
 │   └── gazebo.yaml
+├── mujoco/scene.xml                            # only for a robot MuJoCo must not fix to the world
 ├── launch/
 │   ├── control.launch.py
 │   ├── joint_preview.launch.py
@@ -71,7 +72,7 @@ modules/robots/my_robot_urdf/
 └── test/test_xacro_smoke.py
 ```
 
-**CMake:** install `launch`, `config`, `description`, `docs` and `gazebo` to `share/<package>/`.
+**CMake:** install `launch`, `config`, `description`, `docs`, `gazebo` and `mujoco` if any to `share/<package>/`.
 
 **package.xml:** copy `so_arm101_urdf`'s. Keep `lucy_control_supervisor`, `lucy_calibration`, `lucy_config_generator` and `lucy_config_store` as `exec_depend`. Do **not** add `lucy_ros2_control_hardware` (dependency cycle).
 

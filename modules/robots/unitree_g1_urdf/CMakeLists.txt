@@ -4,7 +4,7 @@ project(unitree_g1_urdf)
 find_package(ament_cmake REQUIRED)
 
 install(
-  DIRECTORY launch config description docs gazebo
+  DIRECTORY launch config description docs gazebo mujoco
   DESTINATION share/${PROJECT_NAME}/
 )
 

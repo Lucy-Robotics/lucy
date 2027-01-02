@@ -26,6 +26,11 @@ limits too.
 A robot needs nothing written for MuJoCo. At each start, the log of `mujoco.sim@` names what it lacks:
 meshes, collision shapes, masses or motors.
 
+Its base is fixed to the world, unless its package has a `mujoco/scene.xml`, as the Unitree G1 does for
+the stand it hangs from. A body of that file named as a link of the robot gives it its joints and its
+sites: a free joint on the base lets it move, and a tendon ties a site to another. The pose of a free
+base goes out on `/odom`, which the 3D view follows.
+
 Limits:
 
 - Simulated time follows the wall clock, as the controllers do; there is no `/clock`.

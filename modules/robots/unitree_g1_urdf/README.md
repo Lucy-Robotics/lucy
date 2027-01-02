@@ -9,7 +9,9 @@ Add it to Lucy with `lucy add unitree_g1_urdf`. The package holds:
 
 - Kinematics, inertia and meshes from Unitree's official `g1_29dof_rev_1_0.urdf`
 - The mock backend, without physics
-- Gazebo and MuJoCo simulation, the pelvis held in place: no walking
+- Gazebo simulation, the pelvis held in place
+- MuJoCo simulation, hanging from a stand by two straps
+- No balance controller yet: the robot does not walk
 - One controller per limb: left/right leg, waist, left/right arm
 
 Real-robot control (Unitree SDK2 / DDS low-level bridge) is not part of this package yet.

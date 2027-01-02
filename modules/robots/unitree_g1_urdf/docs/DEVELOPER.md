@@ -20,6 +20,7 @@ variant only needs its URDF body and meshes swapped in.
 | Description (xacro, 35 meshes as GLBs) | `description/robot_description/` |
 | ros2_control, controllers, Gazebo plugin (generated) | `~/.cache/lucy/robots/unitree_g1_urdf/` |
 | Gazebo base joint and camera, links that do not collide | `gazebo/` |
+| Stand the robot hangs from in MuJoCo | `mujoco/scene.xml` |
 | Robot definition | `config/robot_definition.yaml` |
 | RViz layout | `config/g1_rviz.rviz` |
 
@@ -50,8 +51,9 @@ Simulation only: the hardware backend needs a Unitree SDK2 (DDS `rt/lowcmd` / `r
 `robot.urdf.xacro` roots the model at `base_link` on the floor, with `pelvis` 0.793 m above it
 (feet on the ground in the zero pose). Gazebo fixes `base_link` 0.1 m above the floor: the
 robot does not fall without a balance controller, and the feet never jam on the floor.
-MuJoCo holds `base_link` on the floor: the joints hang without power until you take control, and a
-straight leg that swings or an ankle that bends pushes against the floor.
+In MuJoCo nothing holds `base_link`: two straps hang the torso from the stand of `mujoco/scene.xml`, the
+feet 0.1 m above the floor. The joints hang without power until you take control, and a limb that
+moves fast makes the robot swing. The `damping` of the free joint in that file calms the swing.
 
 ## 5. Generated files
 
