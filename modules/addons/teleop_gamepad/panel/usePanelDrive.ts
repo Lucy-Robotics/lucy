@@ -6,9 +6,10 @@
 import { useEffect, useState } from 'react';
 import type { GamepadStatus } from './gamepadNode.ts';
 import { commandFromJoy, fractionsFromJoy, joyFromFractions, releasedJoy, type DriveFractions } from './panelJoy.ts';
-import { useChosenSource } from './gamepadSource.ts';
+import { drivingSource, useChosenSource } from './gamepadSource.ts';
 import { useDrivePaused } from './settingsOpen.ts';
 import { useBrowserGamepad } from './useBrowserGamepad.ts';
+import { useCarJoy } from './useCarJoy.ts';
 import { useKeyboardDrive } from './useKeyboardDrive.ts';
 import { usePageVisible } from './usePageVisible.ts';
 import { usePanelJoyPublisher } from './usePanelJoyPublisher.ts';
@@ -39,7 +40,9 @@ export function usePanelDrive(status: GamepadStatus | null, allowed: boolean) {
     const [padTried, setPadTried] = useState(false);
     const { drive: keys, held, tried: keysTried } = useKeyboardDrive(live);
     const gamepad = useBrowserGamepad();
-    const ownJoy = useChosenSource() === 'car' ? undefined : gamepad?.joy;
+    const carJoy = useCarJoy(!useChosenSource());
+    const source = drivingSource({ car: !!carJoy, browser: !!gamepad });
+    const ownJoy = source === 'browser' ? gamepad?.joy : undefined;
 
     useEffect(() => {
         if (live) setPadTried(false);

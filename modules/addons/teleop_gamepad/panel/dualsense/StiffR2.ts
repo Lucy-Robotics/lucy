@@ -10,10 +10,11 @@ import { sendEffects } from './sendEffects.ts';
 
 export function StiffR2({ device, stiff }: { device: HidDevice; stiff: boolean }) {
     const paused = useDrivePaused();
+    const isStiff = stiff && !paused;
 
     useEffect(() => {
-        if (!paused) sendEffects(device, { r2: stiff ? 'stiff' : 'free' });
-    }, [device, paused, stiff]);
+        sendEffects(device, { r2: isStiff ? 'stiff' : 'free' });
+    }, [device, isStiff]);
 
     return null;
 }
