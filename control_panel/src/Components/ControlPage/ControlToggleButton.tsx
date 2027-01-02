@@ -13,13 +13,11 @@ interface ControlToggleButtonProps {
     isOn: boolean;
     isLoading?: boolean;
     unavailable?: boolean;
-    /** Locked for the time of a switch, but drawn as before. */
-    isPaused?: boolean;
     onToggle: () => void;
     hint: string;
 }
 
-export const ControlToggleButton = ({ isOn, isLoading = false, unavailable = false, isPaused = false, onToggle, hint }: ControlToggleButtonProps) => (
+export const ControlToggleButton = ({ isOn, isLoading = false, unavailable = false, onToggle, hint }: ControlToggleButtonProps) => (
     <Tooltip placement="bottomRight" title={hint} mouseEnterDelay={HUD_TOOLTIP_DELAY_S}>
         <span className="control-toggle-anchor">
         <button
@@ -28,7 +26,7 @@ export const ControlToggleButton = ({ isOn, isLoading = false, unavailable = fal
             aria-label="Control Robot"
             aria-pressed={isOn}
             aria-busy={isLoading}
-            disabled={isLoading || unavailable || isPaused}
+            disabled={isLoading || unavailable}
             onClick={onToggle}
         >
             {isLoading
