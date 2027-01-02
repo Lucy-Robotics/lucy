@@ -10,6 +10,8 @@ import { ControlOutlined, EditOutlined } from '@ant-design/icons';
 import { ROUTES } from '../Constants/routes.ts';
 import { MODULE_PAGES } from '../features/panelModules.ts';
 import { useActiveHardwareRos } from '../contexts/ActiveHardwareRosContext.tsx';
+import { useIsSwitchHeld } from '../contexts/SwitchHoldContext.tsx';
+import { useHeld } from '../hooks/useSwitchHold.ts';
 
 const { useBreakpoint } = Grid;
 
@@ -58,7 +60,8 @@ const NavItem: React.FC<NavItemProps> = ({ to, label, icon, compact }) => {
 
 export const Navigation: React.FC = () => {
     const screens = useBreakpoint();
-    const { emulated } = useActiveHardwareRos();
+    const { emulated: isLiveEmulated } = useActiveHardwareRos();
+    const emulated = useHeld(isLiveEmulated, useIsSwitchHeld());
 
     const compact = !screens.xl;
     const pages = navigationItems.filter(({ to }) => !emulated || to !== ROUTES.robotConfiguration);
