@@ -38,7 +38,7 @@ There is no Cargo workspace: each crate and firmware builds on its own. `lucy_co
 
 ## Measured figures of the STS3215
 
-`drivers/feetech/actuators.yaml` cites the files its `dynamics` come from. For a gripper, with P the 16 of `PositionGains::SO101` in `gains.rs`:
+`../../drivers/control_chain/feetech/actuators.yaml` cites the files its `dynamics` come from. For a gripper, with P the 16 of `PositionGains::SO101` in `gains.rs`:
 
 - `measured_stiffness`: 0.166 * error_gain_ratio * P * 12 V * kt / R
 - `measured_velocity_gain`: kt^2 / R
