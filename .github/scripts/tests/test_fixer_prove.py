@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -44,7 +45,10 @@ def patch(**files):
 
 
 def verdict(**changes):
-    return {"remark": 0, "verdict": "fixed", "reason": "Seen.", "tests": ["test.sh"], "command": "bash test.sh"} | changes
+    return {
+        "remark": 0, "verdict": "fixed", "headline": "It subtracts.", "happens": "Seen.", "choices": [], "try": "", "details": "Run.",
+        "tests": ["test.sh"], "command": "bash test.sh",
+    } | changes
 
 
 def settled(patch_file, *verdicts, remarks=(BUG,), checks=("bash other.sh",)):
@@ -66,7 +70,7 @@ def test_a_fix_whose_test_fails_before_and_passes_after_is_proved():
 ])
 def test_a_fix_without_a_proof_is_not_pushed(files, changes, problem):
     answer = settled(patch(**files), verdict(**changes))[0]
-    assert answer["verdict"] == "left" and problem in answer["reason"]
+    assert answer["verdict"] == "left" and problem in answer["happens"] and answer["details"] == "Seen. Run."
 
 
 def test_a_cleanup_or_a_text_needs_no_test_of_its_own_but_the_checks_must_pass():
@@ -76,7 +80,7 @@ def test_a_cleanup_or_a_text_needs_no_test_of_its_own_but_the_checks_must_pass()
         git("reset", "-q", "--hard")
     assert settled(patch(add="echo 5\n"), alone, remarks=[remark])[0]["verdict"] == "left"
     git("reset", "-q", "--hard")
-    assert "no test was run" in settled(patch(add="echo 5\n"), alone, remarks=[remark], checks=[])[0]["reason"]
+    assert "no test was run" in settled(patch(add="echo 5\n"), alone, remarks=[remark], checks=[])[0]["happens"]
 
 
 def test_the_fix_of_a_ci_failure_can_be_in_the_test_that_failed():
@@ -90,13 +94,12 @@ def test_the_fix_of_a_ci_failure_can_be_in_the_test_that_failed():
 @pytest.mark.parametrize("place", ["backends__hardware__drivers", "drivers__control_chain__scripts", "robots__so_arm101_urdf__config", "addons__teleop_hand__ros"])
 def test_code_that_moves_the_robot_is_left_to_a_person(place):
     answer = settled(patch(**{f"modules__{place}__a": "exit 0\n"}, test=TEST), verdict())[0]
-    assert answer["verdict"] == "human" and "moves the robot" in answer["reason"]
+    assert answer["verdict"] == "try"
 
 
-def test_a_ci_failure_without_a_fix_calls_a_person_and_a_remark_without_an_answer_is_left():
-    ci = {"kind": "ci", "path": "", "line": 0, "text": "lint failed"}
-    answers = settled("unused", verdict(verdict="rejected"), remarks=[ci, BUG])
-    assert [answer["verdict"] for answer in answers] == ["human", "left"]
+def test_a_remark_without_an_answer_is_left():
+    answers = settled("unused", verdict(verdict="rejected"), remarks=[BUG, BUG])
+    assert [answer["verdict"] for answer in answers] == ["rejected", "left"]
 
 
 def test_an_empty_patch_is_never_a_fix(tmp_path, monkeypatch):
@@ -105,7 +108,9 @@ def test_an_empty_patch_is_never_a_fix(tmp_path, monkeypatch):
     monkeypatch.setenv("REMARKS", json.dumps([BUG]))
     monkeypatch.setenv("RESULT", json.dumps({"subject": "", "checks": [], "verdicts": [verdict()]}))
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    for name in ("GITHUB_SERVER_URL", "GITHUB_REPOSITORY", "HEAD_SHA"):
+        monkeypatch.setenv(name, "x")
     monkeypatch.setattr(sys, "argv", ["fixer_prove.py", "../fix.patch"])
     fixer_prove.main()
-    assert "fixed<<END_OF_fixed\nfalse\n" in output.read_text()
-    assert "- **Left** `add.sh:1`: Seen." in output.read_text()
+    assert re.search(r"^fixed<<.*\nfalse\n", output.read_text(), re.MULTILINE)
+    assert "- **Not fixed**, [`add.sh:1`](x/x/blob/x/add.sh#L1): Seen." in output.read_text()

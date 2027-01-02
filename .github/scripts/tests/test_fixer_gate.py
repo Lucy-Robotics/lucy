@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -11,8 +12,8 @@ import fixer_gate
 from fixer_commit import FIXER
 from fixer_gate import MAX_TRIES, ci_remarks, coderabbit_remarks, is_candidate, outcome, tries_in_a_row
 
-BUG = {"kind": "bug", "path": "a.py", "line": 2, "text": "It breaks."}
-COPY = {"kind": "duplication", "path": "b.py", "line": 3, "text": "Twice."}
+BUG = {"kind": "bug", "path": "a.py", "line": 2, "title": "It breaks.", "text": "It breaks when empty."}
+COPY = {"kind": "duplication", "path": "b.py", "line": 3, "title": "Twice.", "text": "Twice."}
 
 
 def pull(**changes):
@@ -46,10 +47,12 @@ def test_ci_is_fixed_only_when_the_pull_request_broke_it():
     assert ci_remarks(set(), {"lint"}) == []
 
 
-def test_after_too_many_tries_a_person_is_called_for_what_is_serious():
+def test_after_too_many_tries_a_person_is_called_for_what_is_serious(monkeypatch):
+    for name in ("GITHUB_SERVER_URL", "GITHUB_REPOSITORY", "HEAD_SHA"):
+        monkeypatch.setenv(name, "x")
     assert json.loads(outcome([BUG, COPY], MAX_TRIES - 1)["remarks"]) == [BUG, COPY]
     asked = outcome([BUG, COPY], MAX_TRIES)["ask"]
-    assert "a.py It breaks." in asked and "b.py" not in asked
+    assert "- It breaks.\n" in asked and "b.py" not in asked
     assert outcome([COPY], MAX_TRIES) == {}
     assert outcome([], 0) == {}
 
@@ -63,8 +66,8 @@ def test_the_open_threads_of_one_coderabbit_review_become_remarks():
     body = "**Use another folder.**\n<details>prompt</details><!-- cr-indicator-types:potential_issue -->"
     threads = [thread("T1", 7, body), thread("T2", 7, "Shorter."), thread("T3", 8, body), thread("T4", 7, body, True)]
     assert coderabbit_remarks(threads, 7) == [
-        {"kind": "bug", "path": "a.py", "line": 4, "text": "**Use another folder.**", "thread": "T1"},
-        {"kind": "cleanup", "path": "a.py", "line": 4, "text": "Shorter.", "thread": "T2"},
+        {"kind": "bug", "path": "a.py", "line": 4, "title": "Use another folder.", "text": "**Use another folder.**", "thread": "T1"},
+        {"kind": "cleanup", "path": "a.py", "line": 4, "title": "Shorter.", "text": "Shorter.", "thread": "T2"},
     ]
 
 
@@ -78,8 +81,8 @@ def test_a_newer_commit_stops_the_fix_of_a_ci_run_but_not_of_a_coderabbit_review
     for name, value in {"PR_NUMBER": "1", "HEAD_SHA": "abc", "AUTHORS": "Arcod7, x", "REVIEW_ID": review, "GITHUB_OUTPUT": str(output)}.items():
         monkeypatch.setenv(name, value)
     fixer_gate.main()
-    assert ("run=true" in output.read_text()) == runs
-    assert ("sha=newer" in output.read_text()) == runs
+    assert bool(re.search("^run<<.*\ntrue\n", output.read_text())) == runs
+    assert bool(re.search("sha<<.*\nnewer\n", output.read_text())) == runs
 
 
 def test_the_gate_starts_on_a_machine_without_pygments():

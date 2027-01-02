@@ -60,7 +60,7 @@ jobs:
         [{"kind": "ci", "path": "", "line": 0, "text": "The end-to-end tests failed. Their logs are in `ci-failure.log`."}]
       situation: >-
         The end-to-end tests failed on dev, on one or more platforms. No pull request is open for it:
-        look in `git log` for the merge that broke it, and name it in your reason.
+        look in `git log` for the merge that broke it, and name it in `happens`.
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 

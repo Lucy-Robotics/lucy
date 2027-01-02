@@ -7,6 +7,8 @@ import json
 import os
 from pathlib import Path
 
+from fixer_message import one_line, place
+
 HISTORY = Path("reviews.json")
 MAX_REMARKS = 10
 
@@ -17,14 +19,14 @@ def escaped(text: str) -> str:
 
 
 def annotation(remark: dict) -> str:
-    path = escaped(remark["path"]).replace(":", "%3A").replace(",", "%2C")
-    return f"::warning file={path},line={remark['line']},title=Reviewer: {remark['kind']}::{escaped(remark['text'])}"
+    path, title = (escaped(remark[name]).replace(":", "%3A").replace(",", "%2C") for name in ("path", "title"))
+    return f"::warning file={path},line={remark['line']},title={title}::{escaped(remark['text'])}"
 
 
 def summary(remarks: list[dict]) -> str:
     if not remarks:
         return "Reviewer: nothing to report."
-    rows = [f"- `{r['path']}:{r['line']}` **{r['kind'].capitalize()}**: {r['text']}" for r in remarks]
+    rows = [f"- **{one_line(r['title'])}** {place(r)}\n  {one_line(r['text'])}" for r in remarks]
     return "\n".join([f"Reviewer: {len(remarks)} to look at. The label `no-claude-review` turns it off.", "", *rows])
 
 
