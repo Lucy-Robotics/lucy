@@ -275,15 +275,15 @@ def msvc_environment() -> Optional[dict]:
     vcvars = find_vcvars()
     if vcvars is None:
         return None
-    # vcvars must be its own argument: folded into one string, list2cmdline re-quotes
-    # the spaces in its path and cmd cannot find it.
-    result = run_quiet(["cmd", "/c", str(vcvars), "&&", "set"], timeout=120)
-    if result.returncode != 0:
-        return None
-    env = dict(
-        line.split("=", 1) for line in result.stdout.splitlines() if "=" in line
-    )
-    return env or None
+    # `call` first: when the command starts with a quote, cmd drops the quotes around a path
+    # holding parentheses, and the Build Tools live in "Program Files (x86)".
+    result = run_quiet(["cmd", "/c", "call", str(vcvars), "&&", "set"], timeout=120)
+    lines = result.stdout.splitlines()
+    env = {name.upper(): value for name, _, value in (line.partition("=") for line in lines if "=" in line)}
+    if result.returncode != 0 or not shutil.which("cl", path=env.get("PATH", "")):
+        printed = [line for line in lines if "=" not in line] + result.stderr.splitlines()
+        raise RuntimeError("\n".join([f"{vcvars} did not provide cl.exe (exit code {result.returncode}).", *printed]))
+    return env
 
 
 def msvc_available() -> bool:
