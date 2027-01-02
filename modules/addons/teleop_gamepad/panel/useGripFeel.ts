@@ -6,14 +6,21 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { vibrate } from './useBrowserGamepad.ts';
 
-const STEPS = 10;
+const LEVELS = 8;
+const LIGHTEST = 0.12;
+const OVERLAP = 0.25;
+
+const strengthOf = (level: number) => (level ? LIGHTEST ** ((LEVELS - level) / (LEVELS - 1)) : 0);
 
 export function useGripFeel(): (force: number) => void {
-    const vibrating = useRef(false);
+    const level = useRef(0);
 
     const feel = useCallback((force: number) => {
-        if (force || vibrating.current) vibrate(Math.ceil(force * STEPS) / STEPS);
-        vibrating.current = force > 0;
+        const wanted = force * LEVELS;
+        const isSame = force > 0 && wanted > level.current - 1 - OVERLAP && wanted < level.current + OVERLAP;
+        const next = isSame ? level.current : Math.ceil(wanted);
+        if (next || level.current) vibrate(strengthOf(next));
+        level.current = next;
     }, []);
 
     useEffect(() => {

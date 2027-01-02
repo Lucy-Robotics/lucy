@@ -14,8 +14,8 @@ export type TriggerEffect = keyof typeof TRIGGER_EFFECTS;
 
 export interface Effects {
     colour?: Rgb;
-    r2: TriggerEffect | number;
-    l2?: TriggerEffect;
+    r2?: TriggerEffect | number[];
+    l2?: TriggerEffect | number[];
     playerLights?: number;
 }
 
@@ -29,7 +29,6 @@ const LEFT_TRIGGER = 21;
 const TRIGGER_EFFECTS = {
     free: [],
     stiff: [0x01, 0, 255], // the same resistance over the whole travel
-    click: [0x25, 0x24, 0, 7],
 };
 const VALID_FLAG1 = 1;
 const LIGHTBAR_CONTROL_ENABLE = 0x04;
@@ -44,13 +43,17 @@ const BLUETOOTH_LENGTH = 77;
 const BLUETOOTH_TAG = 0x10;
 const BLUETOOTH_CRC_SEED = 0xa2;
 
+const triggerBytes = (effect: TriggerEffect | number[]) => (typeof effect === 'string' ? TRIGGER_EFFECTS[effect] : effect);
+
 function common({ colour, r2, l2, playerLights }: Effects): Uint8Array {
     const report = new Uint8Array(COMMON_LENGTH);
-    report[VALID_FLAG0] = RIGHT_TRIGGER_ENABLE;
-    report.set(typeof r2 === 'number' ? [0x01, 0, Math.round(r2 * 255)] : TRIGGER_EFFECTS[r2], RIGHT_TRIGGER);
+    if (r2) {
+        report[VALID_FLAG0] = RIGHT_TRIGGER_ENABLE;
+        report.set(triggerBytes(r2), RIGHT_TRIGGER);
+    }
     if (l2) {
         report[VALID_FLAG0] |= LEFT_TRIGGER_ENABLE;
-        report.set(TRIGGER_EFFECTS[l2], LEFT_TRIGGER);
+        report.set(triggerBytes(l2), LEFT_TRIGGER);
     }
     if (playerLights !== undefined) {
         report[VALID_FLAG1] = PLAYER_LIGHTS_ENABLE;

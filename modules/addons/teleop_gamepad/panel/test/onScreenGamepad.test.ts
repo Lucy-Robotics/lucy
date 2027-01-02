@@ -230,15 +230,15 @@ test('each drawn control names the actions of the robot', async (t) => {
     assert.match(document.querySelector('[aria-label^="B:"]')!.textContent!, /Boost/);
 });
 
-const sources = () => [...document.querySelectorAll('.lucy-movable-modal label')].map((label) => label.textContent);
+const sources = () => [...document.querySelectorAll<HTMLInputElement>('.lucy-movable-modal input[type="radio"]')].map(({ value }) => value);
 
 test('an arm, which does not read the panel gamepad, does not offer the on-screen one', async (t) => {
     const { actions, controller, controls, speed_scale } = STATUS;
     await openWindow(t, true, false, { actions, controller, controls, speed_scale });
-    assert.deepEqual(sources(), ['Robot (host)', 'Web browser (this device)']);
+    assert.deepEqual(sources(), ['car', 'browser']);
 });
 
 test('on the computer that runs Lucy, the on-screen gamepad is offered too', async (t) => {
     await openWindow(t, true, false, STATUS, 'ws://localhost:4173/api/ros');
-    assert.deepEqual(sources(), ['Robot (host)', 'Web browser (this device)', 'On-screen gamepad']);
+    assert.deepEqual(sources(), ['car', 'browser', 'screen']);
 });

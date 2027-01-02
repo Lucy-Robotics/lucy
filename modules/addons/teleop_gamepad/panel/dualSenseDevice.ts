@@ -85,7 +85,7 @@ export function useDualSenseDevice() {
 
 export function sendEffects(device: HidDevice, effects: Effects) {
     const { reportId, data } = effectsReport(effects, overBluetooth(device), sequence++);
-    device.sendReport(reportId, data).catch(() => setCurrent(null));
+    device.sendReport(reportId, data).catch(() => { if (current === device) setCurrent(null); });
 }
 
 export function useDualSenseSensors(device: HidDevice): DualSenseInput | null {
