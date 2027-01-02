@@ -6,6 +6,7 @@ import React from 'react';
 import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
 import { drawnLayout } from '../controllers.ts';
 import { GamepadSettings } from '../GamepadSettings.tsx';
+import { chosenSource, drivingSource } from '../gamepadSource.ts';
 import type { GamepadStatus } from '../gamepadNode.ts';
 
 globalThis.requestAnimationFrame = (frame) => setTimeout(() => frame(0), 0) as unknown as number;
@@ -35,9 +36,10 @@ async function openWindow(t: TestContext, { plugged = null as string | null, con
     const ros = fakeRosConnection({ services: { [SET_PARAMETERS]: { result: { successful: true, reason: '' } } } });
     await ros.setConnection('connected');
     Object.assign(ros.bridge, { url: `ws://${lucyOn}:4173/api/ros` });
+    localStorage.clear();
     if (plugged) await plug(plugged);
     const status = { controller, controls: CONTROLS, actions: [{ action: 'stop', input: 'button', label: 'Stop', hint: '' }] } as unknown as GamepadStatus;
-    const view = await render(React.createElement(GamepadSettings, { status }));
+    let view = await render(React.createElement(GamepadSettings, { status }));
     t.after(async () => {
         await view.unmount();
         await ros.setConnection('disconnected');
@@ -46,6 +48,10 @@ async function openWindow(t: TestContext, { plugged = null as string | null, con
     const click = (selector: string) => act(async () => view.container.querySelector<HTMLElement>(selector)!.click());
     return {
         ros, plug,
+        reopen: async () => {
+            await view.unmount();
+            view = await render(React.createElement(GamepadSettings, { status }));
+        },
         text: () => view.container.textContent!,
         source: () => view.container.querySelector<HTMLInputElement>('input[type="radio"]:checked')?.value,
         button: (label: string) => [...view.container.querySelectorAll('button')].find((button) => button.textContent === label),
@@ -86,6 +92,37 @@ test('the window never goes to the other gamepad by itself', async (t) => {
     await page.robotGamepad();
     assert.equal(page.source(), 'browser');
     assert.match(page.text(), /No gamepad yet/);
+});
+
+test('the choice applies at the click, without Save, and is still there when the window opens again', async (t) => {
+    const page = await openWindow(t, { plugged: DUALSENSE });
+    await page.choose('car');
+    assert.equal(chosenSource(), 'car');
+    await page.reopen();
+    await page.robotGamepad();
+    assert.equal(page.source(), 'car');
+    assert.equal(page.button('Save')!.disabled, true);
+});
+
+test('the chosen gamepad says when it is absent, and the other one does not take its place', async (t) => {
+    const page = await openWindow(t, { plugged: DUALSENSE });
+    await page.choose('car');
+    assert.match(page.text(), /Robot \(host\), no gamepad/);
+    await page.robotGamepad();
+    assert.doesNotMatch(page.text(), /no gamepad/);
+    await page.choose('browser');
+    await page.plug(null);
+    assert.match(page.text(), /Web browser \(this device\), press a button/);
+    assert.equal(drivingSource({ car: true, browser: false }), 'browser');
+});
+
+test('without a choice, the connected gamepad drives until it goes', () => {
+    localStorage.clear();
+    assert.equal(drivingSource({ car: true, browser: false }), 'car');
+    assert.equal(drivingSource({ car: true, browser: true }), 'car');
+    assert.equal(drivingSource({ car: false, browser: true }), 'browser');
+    assert.equal(drivingSource({ car: true, browser: true }), 'browser');
+    assert.equal(drivingSource({ car: false, browser: false }), 'browser');
 });
 
 for (const lucyOn of ['localhost', '127.0.0.1', '[::1]']) {

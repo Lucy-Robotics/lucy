@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { Button, Slider, Space, Tooltip, Typography } from 'antd';
+import { Button, Slider, Tooltip, Typography } from 'antd';
 import { TOOLTIP_Z_INDEX } from './tooltip.ts';
 import { vibrate } from './useBrowserGamepad.ts';
 import { usePageVisible } from './usePageVisible.ts';
@@ -37,13 +37,13 @@ export function VibrationTest({ ready }: { ready: boolean }) {
 
     return (
         <Tooltip title={ready ? undefined : 'Press a button on the gamepad first'} zIndex={TOOLTIP_Z_INDEX}>
-            <Space>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, maxWidth: 400 }}>
                 <Button type={isOn ? 'primary' : 'default'} style={{ width: 96 }} disabled={!ready} onClick={() => setIsOn(!isOn)}>
                     {isOn ? 'Stop' : 'Vibrate'}
                 </Button>
                 <Slider
                     ariaLabelForHandle="Vibration strength"
-                    style={{ width: 120, margin: '0 6px' }}
+                    style={{ flex: 1, margin: 0 }}
                     min={10}
                     step={10}
                     value={strength}
@@ -51,8 +51,8 @@ export function VibrationTest({ ready }: { ready: boolean }) {
                     onChange={setStrength}
                     tooltip={{ open: false }}
                 />
-                <Text type="secondary" style={{ display: 'inline-block', width: 48 }}>{strength} %</Text>
-            </Space>
+                <Text type="secondary" style={{ width: 48, textAlign: 'right' }}>{strength} %</Text>
+            </div>
         </Tooltip>
     );
 }
