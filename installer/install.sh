@@ -201,7 +201,7 @@ install_from_source() {
   if [ -f "$dir/installer/lucy_cli.py" ]; then
     echo "Lucy is already in $dir."
     if [ -e "$dir/.git" ]; then
-      git -C "$dir" pull --ff-only <"$input" || echo "Could not update $dir, installing it as it is."
+      (cd "$dir"; python3 installer/local_environment.py restore; git pull --ff-only) <"$input" || echo "Could not update $dir, installing it as it is."
     fi
   else
     git clone ${LUCY_BRANCH:+-b "$LUCY_BRANCH"} https://github.com/Lucy-Robotics/lucy "$dir" <"$input"

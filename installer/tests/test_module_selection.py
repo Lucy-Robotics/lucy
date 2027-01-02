@@ -104,6 +104,15 @@ def test_a_selection_saved_when_core_held_the_emulator_and_panel_keeps_them(tmp_
     assert not {"emulator", "control_panel"} & set(ms.selected(tmp_path, cat))
 
 
+def test_a_new_clone_gets_mujoco_and_a_saved_choice_without_it_keeps_its_modules(tmp_path):
+    cat = ms.catalog()
+    default = ms.profile("default", cat)
+    assert "mujoco" in default and "gazebo" not in default
+    ms.save(tmp_path, [mid for mid in default if mid != "mujoco"], cat)
+    assert "mujoco" not in ms.selected(tmp_path, cat)
+    assert ms.current_environment(tmp_path) == "default"
+
+
 @pytest.mark.parametrize("text", ['{"modules": "teleop_hand"}', '{"modules": ["teleop_hand",]}', "[]"])
 def test_a_hand_edited_config_that_is_not_a_module_list_is_refused(tmp_path, text):
     (tmp_path / ".lucy").mkdir()

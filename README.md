@@ -141,7 +141,7 @@ You can pick the backend in the **Backend** section of the Lucy TUI (`lucy`). He
 | **Emulator**: no physics, no hardware needed | ✓ | ✓ | ✓ | ✓ |
 | **Hardware**: the real robot | ✓ | ✓ | ✓ | ✓ SO-101 |
 | **Gazebo**: physics simulation | ✓ | ✓ | ✗ | ✗ |
-| **MuJoCo**: physics simulation, with the control chain of the real robot | ✓ | ✓ | not tested yet | ✗ |
+| **MuJoCo**: physics simulation, with the control chain of the real robot | ✓ | ✓ | not tested yet | not tested yet |
 
 ## Glossary
 

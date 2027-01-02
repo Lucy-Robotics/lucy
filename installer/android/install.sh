@@ -23,7 +23,7 @@ main() {
     apt update && apt install -y git curl python3
     export PATH=\$HOME/.local/bin:\$PATH
     if [ -d ~/lucy ]; then
-      git -C ~/lucy pull --ff-only || echo 'Could not update ~/lucy, installing it as it is.'
+      (cd ~/lucy; python3 installer/local_environment.py restore; git pull --ff-only) || echo 'Could not update ~/lucy, installing it as it is.'
     else
       git clone $branch https://github.com/Lucy-Robotics/lucy ~/lucy
     fi

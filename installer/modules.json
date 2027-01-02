@@ -961,6 +961,7 @@
       "features": [
         "core",
         "hardware",
+        "mujoco",
         "cli",
         "teleop_leader"
       ]
@@ -1007,7 +1008,8 @@
       "reset",
       "teleop_hand",
       "so_arm101_urdf",
-      "hardware"
+      "hardware",
+      "mujoco"
     ],
     "default_inmoov": [
       "core",
