@@ -34,6 +34,7 @@ class MainActivity : Activity() {
         panel = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            settings.userAgentString += " LucyAndroid"
             setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
             webViewClient = PanelClient()
         }

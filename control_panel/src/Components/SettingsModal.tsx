@@ -33,11 +33,10 @@ import { ToggleSwitch } from './ToggleSwitch';
 import { replayTour } from '../features/controlTour/tourCompletion.ts';
 import { MovableModal } from './MovableModal';
 import { PanelHostSetting } from './PanelHostSetting';
+import { AndroidAppLinks } from './AndroidAppLinks';
 import { PipelineDiagnostics } from './PipelineDiagnostics';
 import { refreshAllPipelines } from '../Services/pipelineProbes';
 import { usePaginatedCategories } from '../contexts/PaginatedCategoriesContext';
-
-const PRIVACY_URL = 'https://github.com/Lucy-Robotics/lucy/blob/master/apps/android/PRIVACY.md';
 
 const { Text } = Typography;
 
@@ -369,9 +368,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <PipelineDiagnostics pipeline="connection" title="Connection" />
                     <PipelineDiagnostics pipeline="command" title="Command" />
                 </Form.Item>
-                <a href={PRIVACY_URL} target="_blank" rel="noreferrer">
-                    Privacy policy
-                </a>
+                <AndroidAppLinks />
             </Form>
 
             <ThemeModal
