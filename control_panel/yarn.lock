@@ -596,55 +596,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@dnd-kit/accessibility@npm:^3.1.1":
-  version: 3.1.1
-  resolution: "@dnd-kit/accessibility@npm:3.1.1"
-  dependencies:
-    tslib: "npm:^2.0.0"
-  peerDependencies:
-    react: ">=16.8.0"
-  checksum: 10c0/be0bf41716dc58f9386bc36906ec1ce72b7b42b6d1d0e631d347afe9bd8714a829bd6f58a346dd089b1519e93918ae2f94497411a61a4f5e4d9247c6cfd1fef8
-  languageName: node
-  linkType: hard
-
-"@dnd-kit/core@npm:^6.3.1":
-  version: 6.3.1
-  resolution: "@dnd-kit/core@npm:6.3.1"
-  dependencies:
-    "@dnd-kit/accessibility": "npm:^3.1.1"
-    "@dnd-kit/utilities": "npm:^3.2.2"
-    tslib: "npm:^2.0.0"
-  peerDependencies:
-    react: ">=16.8.0"
-    react-dom: ">=16.8.0"
-  checksum: 10c0/196db95d81096d9dc248983533eab91ba83591770fa5c894b1ac776f42af0d99522b3fd5bb3923411470e4733fcfa103e6ee17adc17b9b7eb54c7fbec5ff7c52
-  languageName: node
-  linkType: hard
-
-"@dnd-kit/sortable@npm:^10.0.0":
-  version: 10.0.0
-  resolution: "@dnd-kit/sortable@npm:10.0.0"
-  dependencies:
-    "@dnd-kit/utilities": "npm:^3.2.2"
-    tslib: "npm:^2.0.0"
-  peerDependencies:
-    "@dnd-kit/core": ^6.3.0
-    react: ">=16.8.0"
-  checksum: 10c0/37ee48bc6789fb512dc0e4c374a96d19abe5b2b76dc34856a5883aaa96c3297891b94cc77bbc409e074dcce70967ebcb9feb40cd9abadb8716fc280b4c7f99af
-  languageName: node
-  linkType: hard
-
-"@dnd-kit/utilities@npm:^3.2.2":
-  version: 3.2.2
-  resolution: "@dnd-kit/utilities@npm:3.2.2"
-  dependencies:
-    tslib: "npm:^2.0.0"
-  peerDependencies:
-    react: ">=16.8.0"
-  checksum: 10c0/9aa90526f3e3fd567b5acc1b625a63177b9e8d00e7e50b2bd0e08fa2bf4dba7e19529777e001fdb8f89a7ce69f30b190c8364d390212634e0afdfa8c395e85a0
-  languageName: node
-  linkType: hard
-
 "@emotion/hash@npm:^0.8.0":
   version: 0.8.0
   resolution: "@emotion/hash@npm:0.8.0"
@@ -1049,13 +1000,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@mediapipe/camera_utils@npm:^0.3.1675466862":
-  version: 0.3.1675466862
-  resolution: "@mediapipe/camera_utils@npm:0.3.1675466862"
-  checksum: 10c0/beb200f14a942ccffcd6867b8877e2a74ae39af830b2e81eef14a5f9fb4ce04205aa10094ca0b1b4ded7b2475f777030f82993189864238b9c5ac743a53ccfce
-  languageName: node
-  linkType: hard
-
 "@mediapipe/drawing_utils@npm:^0.3.1675466124":
   version: 0.3.1675466124
   resolution: "@mediapipe/drawing_utils@npm:0.3.1675466124"
@@ -1074,13 +1018,6 @@ __metadata:
   version: 0.10.17
   resolution: "@mediapipe/tasks-vision@npm:0.10.17"
   checksum: 10c0/f2f5dd9ca39d562b902a6d964f8b786f17a143f42776d0d26b8c79632b10cf210e28d98ec92de757b7bb2e6595ed4f9bbf5e49f1709b09dc08709bd276ced442
-  languageName: node
-  linkType: hard
-
-"@mediapipe/tasks-vision@npm:^0.10.22-rc.20250304":
-  version: 0.10.35
-  resolution: "@mediapipe/tasks-vision@npm:0.10.35"
-  checksum: 10c0/82a7ce07f70811251f594aa9edfbb4c1a7491b7b31665d008c53076757ce901706b9fa71af31b14c8c0211a82056d2c11118b5114dc55856b479cae3a633a697
   languageName: node
   linkType: hard
 
@@ -3971,16 +3908,11 @@ __metadata:
   dependencies:
     "@ant-design/icons": "npm:^6.0.0"
     "@axe-core/playwright": "npm:4.14.1"
-    "@dnd-kit/core": "npm:^6.3.1"
-    "@dnd-kit/sortable": "npm:^10.0.0"
-    "@dnd-kit/utilities": "npm:^3.2.2"
     "@eslint/js": "npm:^10.0.1"
     "@fontsource/ibm-plex-mono": "npm:^6.0.1"
     "@fontsource/orbitron": "npm:^6.0.0"
-    "@mediapipe/camera_utils": "npm:^0.3.1675466862"
     "@mediapipe/drawing_utils": "npm:^0.3.1675466124"
     "@mediapipe/hands": "npm:^0.4.1675469240"
-    "@mediapipe/tasks-vision": "npm:^0.10.22-rc.20250304"
     "@playwright/test": "npm:1.66.1"
     "@react-three/drei": "npm:^10.1.2"
     "@react-three/fiber": "npm:^9.1.2"
@@ -4918,13 +4850,6 @@ __metadata:
   peerDependencies:
     typescript: ">=4.8.4"
   checksum: 10c0/767849383c114e7f1971fa976b20e73ac28fd0c70d8d65c0004790bf4d8f89888c7e4cf6d5949f9c1beae9bc3c64835bef77bbe27fddf45a3c7b60cebcf85c8c
-  languageName: node
-  linkType: hard
-
-"tslib@npm:^2.0.0":
-  version: 2.8.1
-  resolution: "tslib@npm:2.8.1"
-  checksum: 10c0/9c4759110a19c53f992d9aae23aac5ced636e99887b51b9e61def52611732872ff7668757d4e4c61f19691e36f4da981cd9485e869b4a7408d689f6bf1f14e62
   languageName: node
   linkType: hard
 
