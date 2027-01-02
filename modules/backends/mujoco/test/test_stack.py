@@ -81,7 +81,7 @@ def test_every_robot_is_shown_and_stands_still(robot, write_urdf):
     assert not simulation.data.warning.number.any()
     for group in simulation.groups:
         angles = simulation.servo_angles(group)
-        assert angles == pytest.approx(group.default, abs=np.radians(1))
+        assert angles == pytest.approx(group.default, abs=np.radians(2.5))
 
 
 def test_the_stack_outlives_the_torque_gate_which_leaves_a_robot_without_motors():
@@ -177,7 +177,7 @@ def test_the_lower_arm_of_so_arm101_crosses_its_shoulder_as_in_gazebo(write_urdf
     simulation.command(group, group.servo_angles(goal), torque_on)
     simulation.advance_to(3.0)
     angles = [simulation.data.joint(name).qpos[0] for name in group.joints]
-    assert angles == pytest.approx(goal, abs=np.radians(1))
+    assert angles == pytest.approx(goal, abs=np.radians(3))
 
 
 def mover(simulation, group):

@@ -39,10 +39,11 @@ def test_a_segment_is_attached_once_its_header_is_filled(hardware_interface):
 def test_a_half_written_command_is_skipped(hardware_interface):
     hardware_interface.initialise()
     table = SharedTable.attach(NODE, 1)
-    hardware_interface.command(0.5, torque_on=True)
-    goals, torque_on = table.read_command()
+    hardware_interface.command(0.5, torque_on=True, servo_speed=2.0)
+    goals, torque_on, speeds = table.read_command()
     assert goals == hardware_interface.table["commands"]
     assert torque_on.all()
+    assert speeds == [2.0]
     hardware_interface.table["command_seq"] += 1
     assert table.read_command() is None
     table.close()

@@ -101,7 +101,7 @@ modules/robots/my_robot_urdf/
    </joint>
    <lucy_tcp name="gripper" link="tcp"/>
    ```
-   Attach it to the part that stays still when the gripper opens. In MuJoCo, the joints that move beside it grip harder as their goal goes further past the contact.
+   Attach it to the part that stays still when the gripper opens.
 8. Optional: declare a box to grab, in meters from the root link and in kilograms. Only MuJoCo reads it:
    ```xml
    <lucy_object name="cube" xyz="0.2 0 0.025" rpy="0 0 0.785" size="0.05 0.05 0.05" mass="0.04" mesh="objects/hollow_cube.stl"/>

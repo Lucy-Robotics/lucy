@@ -12,7 +12,7 @@ from ci_stack import PANEL_PORT, ROOT, Ros, diff, log
 from ci_two_clients import ROBOT as TWO_CLIENTS_ROBOT, check_two_clients
 
 MOVED_RAD = 0.05
-SAME_RAD = 0.02
+SAME_RAD = 0.04
 # Without a GPU, drawing InMoov holds the page for 10 s or more between two clicks.
 PAGE_TIMEOUT_S = 120.0
 

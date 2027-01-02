@@ -8,6 +8,7 @@ import time
 
 from lucy_mujoco.bridge import run
 from lucy_mujoco.simulation import Simulation
+from one_joint_robot import sts3215
 from one_joint_robot import URDF
 import pytest
 
@@ -59,6 +60,49 @@ def test_a_servo_with_torque_reaches_its_goal_and_holds_it_against_gravity(linke
     time.sleep(0.5)
     assert linked.joint_angle() == pytest.approx(-0.8, abs=CLOSE_RAD)
     assert abs(linked.table["efforts"][0]) > 0.5
+
+
+def peak_speed(urdf: str, hardware_interface, stop, servo_speed: float) -> float:
+    simulation = Simulation(urdf)
+    hardware_interface.initialise()
+    hardware_interface.start_controller()
+    hardware_interface.command(-0.8, torque_on=True, servo_speed=servo_speed)
+    speeds = []
+
+    def record():
+        speeds.append(abs(simulation.data.qvel[0]))
+        if simulation.time_s > 1:
+            stop.set()
+
+    run(simulation, stop, record)
+    return max(speeds)
+
+
+@pytest.mark.parametrize("gain", [1, 0.5])
+def test_a_servo_moves_no_faster_than_the_speed_sent_with_its_goal(
+    declare_actuator_model, hardware_interface, stop, gain
+):
+    urdf = declare_actuator_model(**sts3215("12v_345")).replace(
+        '<param name="scale">1<', f'<param name="scale">{gain}<'
+    )
+    speed = peak_speed(urdf, hardware_interface, stop, servo_speed=1.0)
+    assert speed == pytest.approx(gain, rel=0.15)
+
+
+def test_a_servo_of_unknown_load_still_obeys_the_speed_sent_with_its_goal(
+    declare_actuator_model, hardware_interface, stop
+):
+    figures = sts3215("12v_345")
+    del figures["dynamics"]["load_per_rad"]
+    urdf = declare_actuator_model(**figures)
+    speed = peak_speed(urdf, hardware_interface, stop, servo_speed=1.0)
+    assert speed == pytest.approx(1.0, rel=0.15)
+
+
+def test_a_servo_of_unknown_firmware_ignores_the_speed_sent_with_its_goal(
+    hardware_interface, stop
+):
+    assert peak_speed(URDF, hardware_interface, stop, servo_speed=1.0) > 2
 
 
 def test_a_servo_without_torque_falls_whatever_its_goal(linked):
