@@ -56,7 +56,7 @@ A unit is named `<module>.<name>`, for example `core.rsp@`.
 | `restart_on` | Module types (`["addon"]`) the unit reads at startup: a `reload` restarts it when a module of that type was installed or removed |
 | `resources` | `tcp_ports = 1` allocates one port per unit and instance (`%p`; more than 1 is refused), kept until the whole instance is stopped, unless another program took it while the unit was down; `exclusive = [...]` values two instances may not share |
 | `stop_timeout` | Seconds between the terminate signal and the kill (default 10) |
-| `ready` | `{ tcp = <port> }` or `{ exec = [...] }`, plus `timeout` (default 30 s): the service stays `activating` until the probe passes |
+| `ready` | `{ tcp = <port> }` or `{ exec = [...] }`, plus `timeout` (default 30 s): the service stays `activating` until the probe passes. A service that exits 5 times in a row before that is `failed`, whatever its `restart` |
 | `description` | Shown by the clients |
 | `tags` | Labels clients group units by (`["robot"]`, `["tools"]`); an instance has its template's. `lucy-tui` lists `robot` units under Backend on its Launch page, the control panel under Control Interfaces and the others under Tools |
 | `slots` | Values at most one running unit per instance may hold, hidden from the clients: each backend's `stack@` holds `backend`, so a backend started directly is refused beside another one |
@@ -198,6 +198,7 @@ stateDiagram-v2
   Activating --> AutoRestart: exited, restart policy matches
   AutoRestart --> Activating: restart_sec elapsed
   AutoRestart --> Inactive: stop
+  Activating --> Failed: 5th exit before ready
   Failed --> Inactive: stop
 ```
 
@@ -208,7 +209,8 @@ On Unix every service runs in its own process group: stop sends `SIGTERM` to the
 `SIGKILL` after `stop_timeout`. On Windows each service gets a Job Object: stop sends
 `CTRL_BREAK`, then the whole job is terminated once the service exits or `stop_timeout` elapses.
 A bare program name such as `yarn` is looked up with `PATHEXT` there, so `yarn.cmd` runs.
-Output goes to `.lucy/run/logs/<unit>.log`; `get` returns the last lines.
+Output goes to `.lucy/run/logs/<unit>.log`; `get` returns the last lines. The logs that ROS writes go to
+`.lucy/run/logs/ros`, unless `ROS_LOG_DIR` is set; lucyd removes those older than 7 days when it starts.
 
 A shutdown has a deadline, the longest `stop_timeout` of the loaded units plus 5 s. Past it, lucyd
 logs the units still up, stops them whatever their ordering (a cycle would otherwise wait forever)

@@ -48,7 +48,7 @@ def test_a_config_dir_always_runs_on_the_cache(monkeypatch, hardware, tmp_path):
     inputs = stack_inputs(hardware, PACKAGE_CONTROLLERS, "robot_ros2_control.xacro")
     assert inputs.controllers_yaml == out / "controllers.yaml"
     assert inputs.xacro_mappings() == [
-        f"ros2_control_dir:={out}",
+        f"ros2_control_dir:={out.as_posix()}",
         "ros2_control_file:=arm_ros2_control.xacro",
     ]
 

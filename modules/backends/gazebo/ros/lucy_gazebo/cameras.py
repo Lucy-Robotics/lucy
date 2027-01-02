@@ -2,36 +2,11 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
-"""Cameras simulated in Gazebo: which topics they use, and their JPEG republishers."""
+"""JPEG republishers of the cameras simulated in Gazebo."""
 
 from __future__ import annotations
 
 from launch_ros.actions import Node
-
-
-def sim_camera_topics(active: dict) -> list[tuple[str, str]]:
-    """LCP-facing (compressed) topics for every camera simulated in Gazebo."""
-    cameras = active.get("cameras")
-    if not isinstance(cameras, list):
-        return []
-    topics: list[tuple[str, str]] = []
-    for cam in cameras:
-        if not isinstance(cam, dict):
-            continue
-        topic = cam.get("topic")
-        if not isinstance(topic, str) or not topic.strip():
-            continue
-        compressed_topic = cam.get("compressed_topic")
-        if not isinstance(compressed_topic, str) or not compressed_topic.strip():
-            continue
-        if cam.get("external"):
-            gz_topic = cam.get("sim_gz_topic")
-            if not isinstance(gz_topic, str) or not gz_topic.strip():
-                continue
-        elif not cam.get("link"):
-            continue
-        topics.append((topic.strip(), compressed_topic.strip()))
-    return topics
 
 
 def camera_compressor(ros_distro: str, topic: str, compressed_topic: str) -> Node:
