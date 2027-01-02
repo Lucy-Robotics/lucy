@@ -152,7 +152,6 @@ def _add_floor_and_light(spec: mujoco.MjSpec) -> None:
 
 
 def _gripper_joints(spec: mujoco.MjSpec, urdf_xml: str) -> set[str]:
-    """Return the joints that move beside each ``lucy_tcp``, which sits on the still part."""
     return {
         joint.name
         for tcp in ET.fromstring(urdf_xml).iterfind("lucy_tcp")

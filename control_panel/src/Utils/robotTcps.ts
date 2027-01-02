@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-/** A tool center point the robot declares in its URDF: `<lucy_tcp name="gripper" link="tcp"/>` under `<robot>`. */
 export interface RobotTcp {
     name: string;
     link: string;

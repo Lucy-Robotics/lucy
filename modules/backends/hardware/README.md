@@ -36,6 +36,13 @@ There is no Cargo workspace: each crate and firmware builds on its own. `lucy_co
 
 `lucy_config_generator` writes the per-board config from the robot's hardware YAML. For a manual RP2040 build, place `firmwares/rp2040/config.yaml`; `build.rs` calls `builder::build_config`.
 
+## Measured figures of the STS3215
+
+`drivers/feetech/actuators.yaml` cites the files its `dynamics` come from. For a gripper, with P the 16 of `PositionGains::SO101` in `gains.rs`:
+
+- `measured_stiffness`: 0.166 * error_gain_ratio * P * 12 V * kt / R
+- `measured_velocity_gain`: kt^2 / R
+
 ## Troubleshooting
 
 - `cargo not found`: run `pixi run firmware-setup`.

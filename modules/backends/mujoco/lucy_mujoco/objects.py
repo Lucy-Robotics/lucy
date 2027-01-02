@@ -18,7 +18,6 @@ SHORTEST_CONTACT_TIME_STEPS = 2
 FRICTION_TO_NORMAL_IMPEDANCE = 10
 NOSLIP_ITERATIONS = 5
 FLOOR_FRICTION = 0.4
-# The viewer of MuJoCo hides this group until its key, 3, is pressed.
 COLLISION_GROUP = 3
 HIDDEN_GROUP = 5
 PLANE_THICKNESS_M = 1e-6
@@ -55,7 +54,6 @@ def add_objects(spec: mujoco.MjSpec, urdf_xml: str) -> None:
 
 
 def _hold_without_slip(option: mujoco.MjOption) -> None:
-    """Without all three, a held object creeps out of the gripper, or drifts sideways."""
     option.cone = mujoco.mjtCone.mjCONE_ELLIPTIC
     option.impratio = FRICTION_TO_NORMAL_IMPEDANCE
     option.noslip_iterations = NOSLIP_ITERATIONS
@@ -68,7 +66,6 @@ def _shape_as_mesh(
     uri: str,
     size: np.ndarray,
 ) -> list[mujoco.MjsGeom]:
-    """Draw the mesh in place of the box, at its size, and return the solids that touch."""
     path = uri.removeprefix("file://")
     triangles = read_triangles(Path(path))
     lowest, highest = triangles.min(axis=(0, 1)), triangles.max(axis=(0, 1))
@@ -101,11 +98,6 @@ def _shape_as_mesh(
 
 
 def _octants(triangles: np.ndarray) -> Iterator[np.ndarray]:
-    """
-    Yield the points of the eight parts that the middle planes cut.
-
-    MuJoCo takes the convex hull of each, so tunnels that cross at the center stay open.
-    """
     points = [triangles.reshape(-1, 3)]
     ends = np.roll(triangles, 1, axis=1)
     for axis in range(3):

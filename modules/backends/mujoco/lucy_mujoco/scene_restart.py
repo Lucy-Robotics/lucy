@@ -15,13 +15,6 @@ STILL_RAD_PER_S = 0.1
 
 
 class SceneRestart:
-    """
-    Start the scene again when the robot is sent back to its start pose.
-
-    Once the joints are there, or an object blocks them, all stays in place until the goals
-    settle: a joint still a few degrees away would push the object.
-    """
-
     def __init__(
         self, data: mujoco.MjData, angle_index: np.ndarray, dofs: np.ndarray
     ) -> None:

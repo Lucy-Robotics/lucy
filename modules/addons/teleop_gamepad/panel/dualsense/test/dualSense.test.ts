@@ -7,13 +7,15 @@ import { MemoryRouter } from 'react-router-dom';
 import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
 import type { ControlPage } from '@panel/features/panelModules.ts';
 import { DualSensePanel } from '../DualSensePanel.tsx';
-import { isDualSenseId } from '../dualSenseDevice.ts';
+import { isDualSenseId, type HidDevice } from '../dualSenseDevice.ts';
 import { crc32, effectsReport } from '../dualsenseReport.ts';
 import { readSensors, tilt } from '../sensorsReport.ts';
+import { StiffR2 } from '../StiffR2.ts';
 import gamepad from '../../index.tsx';
 import { TEST_EFFECTS, withValue } from '../triggerEffects.ts';
 import { GamepadSettings } from '../../GamepadSettings.tsx';
 import type { GamepadStatus } from '../../gamepadNode.ts';
+import { usePauseDrive } from '../../settingsOpen.ts';
 
 const axis = { axis: 0, invert: false, deadzone: 0 };
 const CONTROLS = { deadman: 9, throttle: axis, steering: axis, reverse: null, boost: null, speed_up: null, speed_down: null, stop: null, navigation_toggle: null };
@@ -453,4 +455,18 @@ test('R2 resists over its whole travel during boost and is free otherwise', () =
     assert.deepEqual([...effectsReport({ colour: [0, 0, 0], r2: 'stiff' }, false).data.subarray(10, 13)], [0x01, 0, 255]);
     assert.deepEqual([...effectsReport({ colour: [0, 0, 0], r2: 'free' }, false).data.subarray(10, 13)], [0, 0, 0]);
     assert.deepEqual([...effectsReport({ colour: [0, 0, 0], r2: 'stiff' }, true).data.subarray(12, 15)], [0x01, 0, 255]);
+});
+
+test('opening GAMEPAD during a boost frees R2, and closing it makes R2 resist again', async (t) => {
+    const { sent, device } = plugDualSense(t);
+    const view = await render(React.createElement(StiffR2, { device: device as unknown as HidDevice, stiff: true }));
+    t.after(view.unmount);
+    const r2 = () => sent.splice(0).map((data) => data[10]);
+    await act(async () => {});
+    assert.deepEqual(r2(), [0x01]);
+    const Paused = () => (usePauseDrive(true), null);
+    const settings = await render(React.createElement(Paused));
+    assert.deepEqual(r2(), [0]);
+    await settings.unmount();
+    assert.deepEqual(r2(), [0x01]);
 });

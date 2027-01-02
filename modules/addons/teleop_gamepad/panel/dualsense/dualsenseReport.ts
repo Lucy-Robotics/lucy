@@ -16,7 +16,6 @@ export interface Effects {
     playerLights?: number;
 }
 
-// Byte offsets of the output report shared by USB and Bluetooth, as in Linux hid-playstation.
 const COMMON_LENGTH = 47;
 const VALID_FLAG0 = 0;
 const RIGHT_TRIGGER_ENABLE = 0x04;
@@ -25,7 +24,7 @@ const RIGHT_TRIGGER = 10;
 const LEFT_TRIGGER = 21;
 const TRIGGER_EFFECTS = {
     free: [],
-    stiff: [0x01, 0, 255], // the same resistance over the whole travel
+    stiff: [0x01, 0, 255],
 };
 const VALID_FLAG1 = 1;
 const LIGHTBAR_CONTROL_ENABLE = 0x04;
@@ -33,7 +32,7 @@ const PLAYER_LIGHTS_ENABLE = 0x10;
 const VALID_FLAG2 = 38;
 const LIGHTBAR_SETUP_CONTROL_ENABLE = 0x02;
 const LIGHTBAR_SETUP = 41;
-const LIGHTBAR_OUT = 0x02;
+const END_POWER_ON_ANIMATION = 0x02;
 const PLAYER_LIGHTS = 43;
 const LIGHTBAR_RED = 44;
 const BLUETOOTH_LENGTH = 77;
@@ -58,9 +57,8 @@ function common({ colour, r2, l2, playerLights }: Effects): Uint8Array {
     }
     if (!colour) return report;
     report[VALID_FLAG1] |= LIGHTBAR_CONTROL_ENABLE;
-    // Ends the power-on light animation, which otherwise keeps the bar blue.
     report[VALID_FLAG2] = LIGHTBAR_SETUP_CONTROL_ENABLE;
-    report[LIGHTBAR_SETUP] = LIGHTBAR_OUT;
+    report[LIGHTBAR_SETUP] = END_POWER_ON_ANIMATION;
     report.set(colour, LIGHTBAR_RED);
     return report;
 }
@@ -74,7 +72,6 @@ export function crc32(bytes: Uint8Array): number {
     return (crc ^ 0xffffffff) >>> 0;
 }
 
-/** The report body, without its id, that sets the lights and the triggers. */
 export function effectsReport(effects: Effects, bluetooth: boolean, sequence = 0): { reportId: number; data: Uint8Array } {
     if (!bluetooth) return { reportId: USB_REPORT_ID, data: common(effects) };
     const data = new Uint8Array(BLUETOOTH_LENGTH);

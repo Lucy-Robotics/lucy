@@ -23,9 +23,6 @@ sts3215:
       # friction, to start: friction_base / (1 - load_friction_external - load_friction_external_stribeck)
       # moving_friction, above moving_rad_s (dtheta_stribeck): friction_base / (1 - load_friction_external)
       # released_damping: friction_viscous
-      # measured_stiffness, used for a gripper: 0.166 * error_gain_ratio * P * 12 V * kt / R,
-      # where P is the 16 of PositionGains::SO101 (gains.rs)
-      # measured_velocity_gain: kt^2 / R
       dynamics:
         damping: 0.60
         released_damping: 0.038

@@ -27,7 +27,10 @@ A robot can declare boxes to grab with `lucy_object`, as the SO-ARM101 does with
 the window of MuJoCo and in the 3D view of the panel. With `lucy_start_pose`, its joints start at the
 angles it gives, such as around the cube.
 **Reset**, in the panel, sends the joints back there and puts the boxes back in place. An arm that a
-box blocks on the way jumps there.
+box blocks on the way jumps there. The boxes stay in place until the goals settle: a joint still a
+few degrees away would push them.
+
+In the window, the key 3 shows the shapes that collide.
 
 A robot needs nothing written for MuJoCo. At each start, the log of `mujoco.sim@` names what it lacks:
 meshes, collision shapes, masses or motors.
