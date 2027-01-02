@@ -22,6 +22,10 @@ start_robot() {
 running="$LUCY_WORKSPACE/.lucy/run/lucyd.addr"
 left_by_a_killed_app="$LUCY_WORKSPACE/.lucy/run/instances.json"
 rm -f "$running" "$left_by_a_killed_app"
+if [ "$2" = simulation-only ]; then
+  unit_of_the_real_arm='^\[units."hardware@"\]'
+  sed -i "/$unit_of_the_real_arm/,\$d" "$LUCY_WORKSPACE/modules/lucy/module.toml"
+fi
 start_robot "$1" &
 export MALLOC_MMAP_THRESHOLD_=131072
 export LUCYD_LISTEN=127.0.0.1:0 LUCYD_WS_LISTEN=127.0.0.1:0 LUCYD_LOG=warn

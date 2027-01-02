@@ -18,8 +18,8 @@ const EMULATOR = urdf('lucy_emulator_control/EmulatorSystem');
 const GAZEBO = urdf('gz_ros2_control/GazeboSimSystem');
 const REAL = urdf('lucy_ros2_control_hardware/LucySystemHardware');
 
-async function open(description: string, units: readonly string[], state?: { calibrate: string }) {
-    const lucyd = fakeLucyd(['emulator', 'hardware']);
+async function open(description: string, units: readonly string[], state?: { calibrate: string }, backends = ['emulator', 'hardware']) {
+    const lucyd = fakeLucyd(backends);
     const ros = fakeRosConnection();
     const page = await render(React.createElement(MemoryRouter, { initialEntries: [{ pathname: ROUTES.robotConfiguration, state }] },
         React.createElement(ActiveHardwareRosProvider, null, React.createElement(RobotInstancesProvider, null,
@@ -74,6 +74,12 @@ for (const [backend, description] of [['Gazebo', GAZEBO], ['real hardware', REAL
         await close();
     });
 }
+
+test('a Lucy with no hardware backend has no configuration button, whatever the simulation', async () => {
+    const { link, close } = await open(GAZEBO, [], undefined, ['emulator', 'gazebo']);
+    assert.ok(await waitFor(() => link() === null));
+    await close();
+});
 
 for (const [backend, description] of [['the emulator', EMULATOR], ['Gazebo', GAZEBO]]) {
     test(`Calibrate on ${backend} says how to get the wizard on a device lucyd does not answer`, async () => {

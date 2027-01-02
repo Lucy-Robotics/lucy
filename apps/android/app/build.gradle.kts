@@ -2,6 +2,8 @@ plugins {
     id("com.android.application")
 }
 
+val simulationOnly = providers.gradleProperty("simulationOnly").isPresent
+
 android {
     namespace = "com.lucyrobotics.lucy"
     compileSdk = 36
@@ -14,6 +16,7 @@ android {
         versionCode = providers.gradleProperty("versionCode").map(String::toInt).getOrElse(1)
         versionName = rootDir.resolve("../../version.txt").readText().trim().removePrefix("v")
         ndk { abiFilters += "arm64-v8a" }
+        buildConfigField("boolean", "SIMULATION_ONLY", "$simulationOnly")
     }
 
     externalNativeBuild {
@@ -29,6 +32,12 @@ android {
                 keyPassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
             }
         }
+    }
+
+    buildFeatures { buildConfig = true }
+
+    if (simulationOnly) {
+        listOf("debug", "release").forEach { sourceSets[it].manifest.srcFile("src/simulation/AndroidManifest.xml") }
     }
 
     buildTypes {

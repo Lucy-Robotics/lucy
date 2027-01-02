@@ -58,7 +58,7 @@ class LucyService : Service() {
     private fun follow() {
         try {
             image.install { publish(LucyStatus.Installing(it)) }
-            val adapter = arm.adapter()
+            val adapter = if (BuildConfig.SIMULATION_ONLY) null else arm.adapter()
             if (adapter != null && !arm.allowed(adapter) && !permissionAsked) {
                 permissionAsked = true
                 arm.askPermission(adapter, command(ACTION_START, PendingIntent.FLAG_MUTABLE))
