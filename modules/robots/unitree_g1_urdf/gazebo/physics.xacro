@@ -6,4 +6,13 @@
     <child link="base_link"/>
     <origin xyz="0 0 0.1" rpy="0 0 0"/>
   </joint>
+  <gazebo reference="pelvis_contour_link">
+    <self_collide>false</self_collide>
+  </gazebo>
+  <gazebo reference="left_hip_pitch_link">
+    <self_collide>false</self_collide>
+  </gazebo>
+  <gazebo reference="right_hip_pitch_link">
+    <self_collide>false</self_collide>
+  </gazebo>
 </robot>

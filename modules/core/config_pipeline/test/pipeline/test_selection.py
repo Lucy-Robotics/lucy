@@ -1,39 +1,46 @@
 from pathlib import Path
 
+from lucy_config_pipeline.core.pipeline.config_resolution import resolve_config
+from lucy_config_pipeline.core.pipeline.request import PipelineRequest
 from lucy_config_pipeline.core.pipeline.selection import all_selected_serials_empty
 from lucy_config_pipeline.core.pipeline.selection import board_build_plan
 from lucy_config_pipeline.core.pipeline.selection import is_mega_board
 from lucy_config_pipeline.core.pipeline.selection import resolve_firmware_paths
-from lucy_config_pipeline.core.pipeline.selection import resolve_mapping_input
 from lucy_config_pipeline.core.pipeline.selection import select_boards_to_process
 from lucy_config_store.store import ConfigStore
 import pytest
 
 
-def test_resolve_mapping_input_active_and_named(tmp_path: Path):
+def resolve(store: ConfigStore, mapping_file: str) -> tuple[str, str]:
+    request = PipelineRequest(mapping_file, dry_run=True)
+    config = resolve_config(request, store, store.config_dir.parent)
+    return config.name, config.text
+
+
+def test_resolve_config_active_and_named(tmp_path: Path):
     store = ConfigStore(tmp_path / "hardware")
     store.ensure_layout()
     store.write_named_yaml("default", "version: 1\nrobot_name: t\n")
     store.write_named_yaml("alt", "version: 1\nrobot_name: alt\n")
     store.activate("default")
 
-    name, txt = resolve_mapping_input(store, "")
+    name, txt = resolve(store, "")
     assert name == "default"
     assert "robot_name: t" in txt
 
-    name, txt = resolve_mapping_input(store, "alt")
+    name, txt = resolve(store, "alt")
     assert name == "alt"
     assert "robot_name: alt" in txt
 
 
-def test_resolve_mapping_input_from_yaml_path(tmp_path: Path):
+def test_resolve_config_from_yaml_path(tmp_path: Path):
     store = ConfigStore(tmp_path / "hardware")
     store.ensure_layout()
 
     p = tmp_path / "custom.yaml"
     p.write_text("version: 1\nrobot_name: custom\n", encoding="utf-8")
 
-    name, txt = resolve_mapping_input(store, str(p))
+    name, txt = resolve(store, str(p))
     assert name == "custom"
     assert "robot_name: custom" in txt
 

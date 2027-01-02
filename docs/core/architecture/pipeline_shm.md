@@ -18,13 +18,15 @@ flowchart LR
   linkStyle default stroke:#00FF41,stroke-width:2px
 ```
 
-| Phase | Always? | Output |
-|-------|---------|--------|
-| VALIDATE | yes | schema + URDF cross-check |
-| GENERATE | yes (incl. sim-only) | ros2_control xacro, `controllers.yaml`, per-board firmware YAML |
-| BUILD | skipped in sim-only | UF2 for Servo2040 and/or host `firmwares/host` when that package exists |
-| FLASH | skipped in sim-only / build_only | `picotool load` by `serial_id` (RP2040 only) |
-| RELOAD | yes | restart control so URDF + controllers reload |
+When each phase runs: [config pipeline README](../../../modules/core/config_pipeline/README.md#phases).
+
+| Phase | Output |
+|-------|--------|
+| VALIDATE | schema + URDF cross-check |
+| GENERATE | ros2_control xacro, `controllers.yaml`, per-board firmware YAML |
+| BUILD | UF2 for Servo2040 and/or host `firmwares/host` when that package exists |
+| FLASH | `picotool load` by `serial_id` (RP2040 only) |
+| RELOAD | restart control so URDF + controllers reload |
 
 ## Packages and data flow
 

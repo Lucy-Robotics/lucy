@@ -17,6 +17,7 @@ pytest.importorskip("lucy_msgs")
 from lucy_config_pipeline.ros.pipeline_msgs import feedback_publisher  # noqa: E402,I100
 from lucy_config_pipeline.ros.pipeline_msgs import request_from_goal  # noqa: E402
 from lucy_config_pipeline.ros.pipeline_msgs import result_to_msg  # noqa: E402
+from lucy_config_pipeline.ros.reload_client import make_lucyd_reload  # noqa: E402
 from lucy_config_pipeline.ros.reload_client import make_reload  # noqa: E402
 from lucy_msgs.action import ConfigurePipeline  # noqa: E402
 
@@ -52,6 +53,19 @@ def test_pipeline_result_becomes_the_result_message():
     assert msg.config_name == "default"
     assert list(msg.boards_flashed) == ["b1"]
     assert list(msg.errors) == ["e1"]
+
+
+def test_aborted_result_keeps_the_flashed_boards_and_the_errors():
+    msg = result_to_msg(
+        PipelineResult(
+            message="flash failed",
+            boards_flashed=["a"],
+            errors=["b failed", "c failed"],
+        )
+    )
+    assert (msg.success, msg.message) == (False, "flash failed")
+    assert list(msg.boards_flashed) == ["a"]
+    assert list(msg.errors) == ["b failed", "c failed"]
 
 
 def test_progress_is_published_as_clamped_feedback_with_json_detail():
@@ -112,7 +126,37 @@ def test_reload_failure_message_is_passed_through():
 
 
 def test_reload_cancel_request_wins_over_the_response():
-    assert _reload(_client(), cancelled=lambda: True)() == (
+    client = _client()
+    assert _reload(client, cancelled=lambda: client.call_async.called)() == (
         False,
         "reload cancelled",
     )
+    client.call_async.assert_called_once()
+
+
+def test_reload_announces_its_phase_before_finding_the_service_unavailable():
+    seen: list[dict] = []
+    _reload(_client(available=False), seen=seen)()
+    assert [s["phase"] for s in seen] == ["reload"]
+
+
+def test_reload_cancelled_before_the_request_restarts_nothing():
+    seen: list[dict] = []
+    client = _client()
+    assert _reload(client, cancelled=lambda: True, seen=seen)()[0] is False
+    client.call_async.assert_not_called()
+    assert [s["phase"] for s in seen] == ["reload"]
+
+
+def test_lucyd_reload_announces_its_phase_before_an_early_cancel():
+    seen: list[dict] = []
+    client = MagicMock()
+    reload = make_lucyd_reload(
+        client,
+        unit="x.stack@i",
+        progress=lambda **kw: seen.append(kw),
+        cancelled=lambda: True,
+    )
+    assert reload() == (False, "reload cancelled")
+    client.restart.assert_not_called()
+    assert [s["phase"] for s in seen] == ["reload"]

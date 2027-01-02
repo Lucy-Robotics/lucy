@@ -4,27 +4,20 @@
  */
 
 import type { JointControlState } from '../Constants/robotTypes';
-import { JointStateHandler } from '../Services/ros/handlers/JointState.handler.ts';
-import { DEFAULT_ACTUATOR_MAPPING, servoRadToJointRad, type ActuatorMapping } from './actuatorJointMapping.ts';
 import { TARGET_REACHED_TOLERANCE_RAD } from './robotModel.utils.ts';
 import type { JointMove } from '../hooks/useJointMove';
 import type { JointPositions } from './jointStateMessage';
 
-type MappingOf = (name: string) => ActuatorMapping;
-
-const handlerMapping: MappingOf = name =>
-    JointStateHandler.getInstance().getJointMeta(name)?.mapping ?? DEFAULT_ACTUATOR_MAPPING;
-
-export function targetPoseOf(joints: JointControlState[], move: JointMove | null, mappingOf = handlerMapping): JointPositions {
+export function targetPoseOf(joints: JointControlState[], move: JointMove | null): JointPositions {
     return Object.fromEntries(joints.map(joint => [
         joint.name,
-        servoRadToJointRad(joint.name === move?.name ? move.value : joint.currentValue, mappingOf(joint.name)),
+        joint.name === move?.name ? move.value : joint.currentValue,
     ]));
 }
 
-export function actualPoseOf(joints: JointControlState[], mappingOf = handlerMapping): JointPositions {
+export function actualPoseOf(joints: JointControlState[]): JointPositions {
     return Object.fromEntries(joints.flatMap(joint => (
-        joint.actualValue === undefined ? [] : [[joint.name, servoRadToJointRad(joint.actualValue, mappingOf(joint.name))]]
+        joint.actualValue === undefined ? [] : [[joint.name, joint.actualValue]]
     )));
 }
 

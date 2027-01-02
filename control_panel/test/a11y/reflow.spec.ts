@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { ownIssue, report, type Issue } from './results.ts';
-import { openState, PAGE_STATES } from './states.ts';
+import { DIALOG, openState, PAGE_STATES } from './states.ts';
 
 /*
  * Content survives a narrow window (1.4.10), 200 % zoom (1.4.4) and wider text
@@ -83,3 +83,14 @@ for (const state of PAGE_STATES) {
         });
     });
 }
+
+test('a phone shows the whole command that adds modules', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openState(page, { id: 'modules.phone.default', route: '/', connection: 'phone', theme: 'default' });
+    await page.getByRole('button', { name: 'Manage addons' }).click();
+    const dialog = page.locator(DIALOG);
+    for (const addon of ['navigation', 'oak_camera', 'teleop_leader']) await dialog.getByText(addon, { exact: true }).click();
+    const command = dialog.getByText('lucy add navigation oak_camera teleop_leader', { exact: true });
+    await expect(command).toBeVisible();
+    expect(await command.evaluate((code) => code.scrollWidth - code.clientWidth), 'px of the command cut off').toBeLessThanOrEqual(1);
+});

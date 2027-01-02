@@ -3,10 +3,10 @@
 <package format="3">
   <name>unitree_g1_urdf</name>
   <version>0.1.0</version>
-  <description>Unitree G1 29-DoF humanoid description and sim/visualization launches (URDF, Gazebo, RViz, ros2_control).</description>
+  <description>Unitree G1 29-DoF humanoid description, simulation only (URDF, Gazebo, RViz, ros2_control).</description>
   <maintainer email="contact@lucy-robotics.com">Lucy Robotics Team</maintainer>
   <license>GPL-3.0-or-later</license>
-  <license>BSD-3-Clause</license>
+  <license file="description/robot_description/LICENSE-ASSETS.md">BSD-3-Clause</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 

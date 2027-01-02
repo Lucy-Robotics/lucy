@@ -4,6 +4,7 @@
  */
 
 import { renderScene } from './r3f-harness.ts';
+import { fakeClipboard } from './fakeClipboard.ts';
 import assert from 'node:assert/strict';
 import React from 'react';
 import * as THREE from 'three';
@@ -145,6 +146,22 @@ function so101Shoulder() {
 
     await scene.update(model({ hoveredPartName: null, selectedPartName: 'upper_arm' }));
     assert.ok((motorMesh.material as THREE.MeshStandardMaterial).color.equals(new THREE.Color('#00ff00')), 'selecting the upper arm highlights the motor that drives it');
+    await scene.unmount();
+}
+
+{
+    const { robot, plasticMesh: board } = so101Shoulder();
+    (board.material as THREE.Material).name = 'board';
+    const copied = fakeClipboard();
+    const scene = await renderScene(React.createElement(RobotFKModel, {
+        robot, jointAngles: new Map(), focusColor: '#00ff00', arm: { serial: '5A7A016372', port: '/dev/cu.usbmodem1' },
+    }));
+    const robotNode = scene.scene.children[0].children[0];
+    const tap = () => scene.fireEvent(robotNode, 'onClick', { delta: 0, nativeEvent: { detail: 1 }, intersections: [{ object: board }] });
+    await tap();
+    assert.deepEqual(copied, [], 'a first tap on the board only shows its port');
+    await tap();
+    assert.deepEqual(copied, ['/dev/cu.usbmodem1'], 'a click on the board copies the port it shows');
     await scene.unmount();
 }
 

@@ -140,6 +140,10 @@ fn row_line(app: &App, row: &Row, current: bool, width: usize) -> Line<'static> 
                 None => {}
             }
         }
+        Row::Headless => {
+            line.lead("  ", PLAIN);
+            choice_row(app, row, &mut line);
+        }
         Row::Unit(_) | Row::Robot(_) => choice_row(app, row, &mut line),
     }
     Line::from(line.spans)
@@ -157,7 +161,7 @@ fn section_row(app: &App, section: Section, line: &mut Writer) {
     let on: Vec<&str> = app
         .section_items(section)
         .iter()
-        .filter(|row| app.is_checked(row))
+        .filter(|row| **row != Row::Headless && app.is_checked(row))
         .map(|row| label(app, row))
         .collect();
     if !on.is_empty() {
@@ -171,6 +175,7 @@ fn label<'a>(app: &'a App, row: &Row<'a>) -> &'a str {
         Row::Robot(robot) => app.robot_label(robot),
         Row::Section(section) => section.title(),
         Row::Link(link) => link.name,
+        Row::Headless => "Headless",
     }
 }
 

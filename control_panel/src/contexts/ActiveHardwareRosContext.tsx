@@ -21,7 +21,7 @@ import { parseActuatorModelChoices, type ActuatorModelChoices } from '../Utils/a
 import { parseActuatorSpecs, type ActuatorSpecs } from '../Utils/actuatorSpecs';
 import { controllerJointConfigsFromHardwareYaml } from '../Utils/hardwareControllersFromYaml.ts';
 import { useRobotDescription } from '../hooks/useUrdfJointLimits';
-import { isProductionModeEnabled, PRODUCTION_MODE_EVENT, toJointSpace } from '../Utils/productionMode';
+import { toJointSpace } from '../Utils/jointSpace';
 
 export type ActiveHardwareFetchOk = {
     ok: true;
@@ -47,13 +47,12 @@ interface ActiveHardwareRosContextValue {
     serverFlashedAt: string;
     /**
      * Derived joint/command routing when connected and fetch succeeded (possibly empty array).
-     * Servo angles by default; URDF joint angles with an identity mapping in production mode.
+     * In URDF joint angles, with an identity mapping.
      */
     controllerConfigsFromActive: ControllerJointConfig[] | null;
-    /** controllerConfigsFromActive is in URDF joint angles (production) rather than servo angles. */
-    productionMode: boolean;
-    /** False on mock hardware (no robot, no simulator): there is no servo to drive, so URDF only. */
-    servoControlAvailable: boolean;
+    /** A simulator runs, not a real robot. */
+    simulated: boolean;
+    emulated: boolean;
     activeHardwareLoading: boolean;
     activeHardwareError: string | null;
     /** Increments on each successful `config/get` active fetch — editors may gate hydration on this. */
@@ -84,23 +83,11 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
     const [epoch, setEpoch] = useState(0);
     const latestFetch = useRef(0);
     const [serverRobotPackage, setServerRobotPackage] = useState('');
-    const { jointLimits: urdfJointLimits, mockHardware } = useRobotDescription(isConnected);
-    const [productionModeSetting, setProductionMode] = useState(isProductionModeEnabled);
-    const servoControlAvailable = mockHardware !== true;
-    const productionMode = productionModeSetting || !servoControlAvailable;
-
-    useEffect(() => {
-        const onChange = () => setProductionMode(isProductionModeEnabled());
-        window.addEventListener(PRODUCTION_MODE_EVENT, onChange);
-        return () => window.removeEventListener(PRODUCTION_MODE_EVENT, onChange);
-    }, []);
+    const { jointLimits: urdfJointLimits, simulated, emulated } = useRobotDescription(isConnected);
 
     const controllerConfigs = useMemo(
-        () =>
-            controllerConfigsFromActive && productionMode
-                ? toJointSpace(controllerConfigsFromActive, urdfJointLimits)
-                : controllerConfigsFromActive,
-        [controllerConfigsFromActive, productionMode, urdfJointLimits],
+        () => controllerConfigsFromActive && toJointSpace(controllerConfigsFromActive, urdfJointLimits),
+        [controllerConfigsFromActive, urdfJointLimits],
     );
 
     const recordServerRobotPackage = useCallback((robotPackage: string) => {
@@ -196,8 +183,8 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
             serverFlashedConfigName,
             serverFlashedAt,
             controllerConfigsFromActive: controllerConfigs,
-            productionMode,
-            servoControlAvailable,
+            simulated,
+            emulated,
             activeHardwareLoading,
             activeHardwareError,
             activeHardwareFetchEpoch: epoch,
@@ -214,8 +201,8 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
             serverFlashedConfigName,
             serverFlashedAt,
             controllerConfigs,
-            productionMode,
-            servoControlAvailable,
+            simulated,
+            emulated,
             activeHardwareLoading,
             activeHardwareError,
             epoch,

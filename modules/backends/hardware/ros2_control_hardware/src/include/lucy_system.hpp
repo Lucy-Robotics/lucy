@@ -102,6 +102,7 @@ public:
 private:
   hardware_interface::CallbackReturn init_joint_limits();
   hardware_interface::CallbackReturn init_actuator_mappings();
+  bool create_shm();
   /// Last SHM write of torque off, then release the channel (error / deactivate).
   void drop_torque_and_release_shm();
   /// Read the firmware liveness fields and log state changes.

@@ -5,7 +5,7 @@
 This short getting-started guide will walk you through the basics of the control panel and help you get familiar with the main features.
 
 > You can skip this guide with the button below.
-> If you want to replay the guide, you can find it in the setting popup at the top right corner.
+> If you want to read it again, replay the tour from the setting popup at the top right corner: its last screen opens this guide.
 
 ---
 

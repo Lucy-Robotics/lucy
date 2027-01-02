@@ -42,7 +42,8 @@ async function overCanvas(page: Page, node: NodeResult): Promise<boolean> {
 for (const state of STATES) {
     test(`${state.id} meets WCAG 2.2 AA (axe)`, async ({ page }, testInfo) => {
         await openState(page, state);
-        const { violations, incomplete, passes } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+        const scan = new AxeBuilder({ page }).withTags(WCAG_TAGS);
+        const { violations, incomplete, passes } = await (state.scope ? scan.include(state.scope) : scan).analyze();
 
         // An undecided contrast fails like a violation, unless the text is over the 3D view or
         // a pseudo-element (the chamfer decorations) hides the background: a person decides those.

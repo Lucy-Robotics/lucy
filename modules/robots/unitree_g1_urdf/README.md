@@ -1,15 +1,15 @@
 # Unitree G1 URDF
 
 ROS 2 **Jazzy** description package for the **Unitree G1** 29-DoF humanoid,
-for the emulator and Gazebo.
+simulation only.
 
 ## Overview
 
 Add it to Lucy with `lucy add unitree_g1_urdf`. The package holds:
 
 - Kinematics, inertia and meshes from Unitree's official `g1_29dof_rev_1_0.urdf`
-- ros2_control + `EmulatorSystem` (emulator backend)
-- Gazebo Harmonic simulation (pelvis pinned to the world)
+- The mock backend, without physics
+- Gazebo and MuJoCo simulation, the pelvis held in place: no walking
 - One controller per limb: left/right leg, waist, left/right arm
 
 Real-robot control (Unitree SDK2 / DDS low-level bridge) is not part of this package yet.
@@ -31,7 +31,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Package code: GNU GPL v3, see [LICENSE](LICENSE).
 URDF and meshes: BSD-3-Clause, Unitree Robotics, see
-[description/robot_description/LICENSE-UNITREE](description/robot_description/LICENSE-UNITREE).
+[description/robot_description/LICENSE-ASSETS.md](description/robot_description/LICENSE-ASSETS.md).
 
 ## Acknowledgments
 

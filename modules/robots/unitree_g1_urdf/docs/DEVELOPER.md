@@ -16,8 +16,8 @@ variant only needs its URDF body and meshes swapped in.
 | Concern | Lives in |
 |---------|----------|
 | Description (xacro, 35 meshes as GLBs) | `description/robot_description/` |
-| ros2_control, controllers, Gazebo plugin (generated) | `~/.cache/lucy/robots/unitree_g1_urdf/generated/` |
-| Gazebo base joint and camera | `gazebo/` |
+| ros2_control, controllers, Gazebo plugin (generated) | `~/.cache/lucy/robots/unitree_g1_urdf/` |
+| Gazebo base joint and camera, links that do not collide | `gazebo/` |
 | Robot definition | `config/robot_definition.yaml` |
 | RViz layout | `config/g1_rviz.rviz` |
 
@@ -40,21 +40,24 @@ motors are driven by Unitree's onboard controller, not Lucy firmware. Boards use
 ros2 launch unitree_g1_urdf joint_preview.launch.py
 pixi run lucyctl -- start lucy.emulator@unitree_g1_urdf
 pixi run lucyctl -- start lucy.simulation@unitree_g1_urdf
+pixi run lucyctl -- start lucy.mujoco@unitree_g1_urdf
 ```
 
-The hardware backend is not supported: it needs a Unitree SDK2 (DDS `rt/lowcmd` / `rt/lowstate`)
-hardware bridge.
+Simulation only: the hardware backend needs a Unitree SDK2 (DDS `rt/lowcmd` / `rt/lowstate`) bridge.
 
 `robot.urdf.xacro` roots the model at `base_link` on the floor, with `pelvis` 0.793 m above it
 (feet on the ground in the zero pose). Gazebo fixes `base_link` 0.1 m above the floor: the
 robot does not fall without a balance controller, and the feet never jam on the floor.
+MuJoCo holds `base_link` on the floor: the joints hang without power until you take control, and a
+straight leg that swings or an ankle that bends pushes against the floor.
 
 ## 5. Generated files
 
 Nothing generated is committed. At launch, Lucy seeds
 `~/.local/share/lucy/robots/unitree_g1_urdf/hardware/active.yaml` from `config/robot_definition.yaml`
-and generates the ros2_control xacro, `controllers.yaml` and the Gazebo files into
-`~/.cache/lucy/robots/unitree_g1_urdf/generated/`.
+and generates the ros2_control xacro and `controllers.yaml` into
+`~/.cache/lucy/robots/unitree_g1_urdf/generated/`. The Gazebo backend writes its own files into
+`~/.cache/lucy/robots/unitree_g1_urdf/gazebo/`.
 
 ## 6. Build and test
 

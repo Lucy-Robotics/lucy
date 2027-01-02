@@ -28,3 +28,8 @@ export function hasEffortFeedback(robotNode: Element | null | undefined): boolea
 export function isMobileBase(robotNode: Element | null | undefined): boolean {
     return readFlag(robotNode, 'mobile');
 }
+
+/** Whether a simulator that runs the plugin of the real robot moves the joints. */
+export function declaresSimulated(robotNode: Element | null | undefined): boolean {
+    return readFlag(robotNode, 'simulated');
+}

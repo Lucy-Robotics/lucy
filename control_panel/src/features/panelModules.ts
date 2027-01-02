@@ -98,6 +98,15 @@ export function installedModules<T>(built: Record<string, T>, installed?: string
 
 const MODULES = installedModules(BUILT, (globalThis as { LUCY_MODULES?: string[] }).LUCY_MODULES);
 
+/** Whether `html`, the page Lucy serves now, shows other addons than this one, or was built since. */
+export function isAnotherPage(html: string): boolean {
+    const installed = /LUCY_MODULES=(\[[^\]]*\])/.exec(html)?.[1];
+    const served = installed ? installedModules(BUILT, JSON.parse(installed) as string[]) : MODULES;
+    if (served.length !== MODULES.length || served.some((module, i) => module !== MODULES[i])) return true;
+    const script = document.querySelector('script[src*="/assets/"]')?.getAttribute('src');
+    return !!script && html.includes('/assets/') && !html.includes(script);
+}
+
 const WINDOW_MODULES = MODULES.filter((module): module is Required<Pick<PanelModule, 'useWindow'>> => !!module.useWindow);
 
 export const MODULE_PAGES = MODULES.flatMap(({ page }) => page ?? []);

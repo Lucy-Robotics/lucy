@@ -8,8 +8,8 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import ROSLIB from 'roslib';
 
-// The settings modal fires window events: they must be jsdom's, not Node's own Event.
-globalThis.Event = window.Event;
+// Left by the servo sliders of an older panel: ignored.
+localStorage.setItem('productionModeEnabled', 'false');
 
 const SO101_YAML = `version: 1
 robot_name: so_arm101
@@ -36,10 +36,10 @@ actuators:
     default: 3.14159
     enabled: true
 `;
-const urdf = (realHardware: boolean) => `<robot name="so_arm101">
+const URDF = `<robot name="so_arm101">
   <joint name="Rotation" type="revolute"><limit lower="-1.5" upper="1.5" effort="1" velocity="1"/></joint>
   <ros2_control name="so_arm" type="system"><hardware>
-    <plugin>${realHardware ? 'lucy_ros2_control_hardware/LucySystemHardware' : 'lucy_emulator_control/EmulatorSystem'}</plugin>
+    <plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin>
   </hardware></ros2_control>
 </robot>`;
 
@@ -85,25 +85,20 @@ const { MemoryRouter } = await import('react-router-dom');
 const { PaginatedCategoriesProvider } = await import('../src/contexts/PaginatedCategoriesContext.tsx');
 const { ActiveHardwareRosProvider } = await import('../src/contexts/ActiveHardwareRosContext.tsx');
 const { RobotControlPanel } = await import('../src/Pages/RobotControlPanel.tsx');
-const { SettingsModal } = await import('../src/Components/SettingsModal.tsx');
-const { ThemeProvider } = await import('../src/contexts/ThemeContext.tsx');
 
-const page = await render(React.createElement(MemoryRouter, null, React.createElement(ThemeProvider, null,
+const page = await render(React.createElement(MemoryRouter, null,
     React.createElement(PaginatedCategoriesProvider, null,
         React.createElement(ActiveHardwareRosProvider, null,
-            React.createElement(RobotControlPanel),
-            React.createElement(SettingsModal, { visible: true, onClose: () => {} }))))));
+            React.createElement(RobotControlPanel)))));
 
-const describe = (realHardware: boolean) => act(async () => {
-    description.setUrdf(urdf(realHardware));
+const describeRobot = () => act(async () => {
+    description.setUrdf(URDF);
 });
 const rotationDegrees = () => {
     const input = document.querySelector('.joint-control-card .ant-input-number-input') as HTMLInputElement | null;
     return input ? Number(input.value) : NaN;
 };
 const near = (actual: number, expected: number) => Math.abs(actual - expected) < 0.05;
-const sliderUnitButton = (unit: 'SERVO' | 'URDF JOINTS') =>
-    document.querySelector(`button[aria-label="Sliders (production mode): ${unit}"]`) as HTMLButtonElement;
 const button = (text: string) =>
     [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === text) as HTMLButtonElement | undefined;
 const shownMessages = () => errorsShown;
@@ -154,25 +149,12 @@ try {
         assert.ok(await waitFor(() => near(rotationDegrees(), 0)), 'reset brings the joint back to rest');
     }
 
-    await describe(true);
+    await describeRobot();
     await act(() => wait(100));
-    assert.ok(near(rotationDegrees(), 0), 'production mode shows the rest pose as the URDF zero, not the servo angle');
-
-    await act(async () => sliderUnitButton('SERVO').click());
-    assert.equal(localStorage.getItem('productionModeEnabled'), 'false', 'the servo choice is remembered');
-    assert.ok(await waitFor(() => near(rotationDegrees(), 180)), 'switching to servo angles keeps the servo where it is (pi rad = 180 deg)');
-
-    await act(async () => sliderUnitButton('URDF JOINTS').click());
-    assert.ok(await waitFor(() => near(rotationDegrees(), 0)), 'switching back shows the same servo as joint angle 0');
-
-    await describe(false);
-    assert.ok(await waitFor(() => sliderUnitButton('SERVO').disabled), 'without hardware or simulator the servo switch is greyed out');
-    const hint = sliderUnitButton('SERVO').closest('span[title]')?.getAttribute('title') ?? '';
-    assert.equal(hint, 'No robot or simulator connected: no servo to drive', 'the hint names no ROS internals');
-    assert.doesNotMatch(hint, /ros/i);
+    assert.ok(near(rotationDegrees(), 0), 'the rest pose is the URDF zero, not the servo angle');
 } finally {
     await page.unmount();
 }
 
-console.log('production mode panel tests passed');
+console.log('joint space panel tests passed');
 process.exit(0);

@@ -176,10 +176,13 @@ impl Registry {
                 }
             }
             ArgKind::CatalogModule => {
-                if self.module(value).is_some() || self.absent.contains_key(value) {
-                    Ok(())
-                } else {
-                    Err(format!("argument `{value}` is not a module of the catalog"))
+                let unknown = value
+                    .split('+')
+                    .map(|id| id.strip_prefix('-').unwrap_or(id))
+                    .find(|id| self.module(id).is_none() && !self.absent.contains_key(*id));
+                match unknown {
+                    Some(id) => Err(format!("argument `{id}` is not a module of the catalog")),
+                    None => Ok(()),
                 }
             }
             ArgKind::File => {

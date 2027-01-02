@@ -64,39 +64,61 @@ export function pendingCorrections(corrections: Corrections): Corrections {
     return Object.fromEntries(Object.entries(corrections).filter(([, rad]) => rad !== 0));
 }
 
-function trimRow(row: Row, correctionRad: number): Row {
-    const offsetBefore = finiteOr(row.offset, 0);
-    const delta = offsetDeltaFor(
+function trimRow(row: Row, correctionRad: number, runningOffset: number): Row {
+    const savedOffset = finiteOr(row.offset, 0);
+    const offset = runningOffset + offsetDeltaFor(
         clampCorrection(correctionRad),
         nonZeroOr(row.direction, 1),
         nonZeroOr(row.scale, 1),
     );
-    const defaultBefore = finiteOr(row.default, offsetBefore);
+    const defaultBefore = finiteOr(row.default, savedOffset);
     const low = finiteOr(row.limit_min, -Infinity);
     const high = finiteOr(row.limit_max, Infinity);
     return {
         ...row,
-        offset: offsetBefore + delta,
-        default: Math.min(high, Math.max(low, defaultBefore + delta)),
+        offset,
+        default: Math.min(high, Math.max(low, defaultBefore + offset - savedOffset)),
     };
 }
 
-export function trimJointOffsets(doc: Row, corrections: Corrections): TrimResult {
-    const wanted = pendingCorrections(corrections);
+const ROUNDING_RAD = 1e-6;
+
+/** A failed APPLY leaves at most one correction between them: a larger gap is another calibration. */
+function sameCalibration(row: Row, runningOffset: number): boolean {
+    const largestTrim = MAX_CORRECTION_RAD / Math.abs(nonZeroOr(row.scale, 1));
+    return Math.abs(Number(row.offset) - runningOffset) <= largestTrim + ROUNDING_RAD;
+}
+
+/** A correction is relative to the offset the joint runs with, which the preset may no longer hold. */
+export function trimJointOffsets(
+    doc: Row,
+    corrections: Corrections,
+    runningOffsets: Map<string, number>,
+): TrimResult {
     const actuators = Array.isArray(doc.actuators) ? doc.actuators.slice() : [];
     const trimmed: TrimmedActuator[] = [];
     actuators.forEach((row, index) => {
-        if (!isTrimmable(row) || !(jointOf(row) in wanted)) return;
-        const next = trimRow(row, wanted[jointOf(row)]);
+        if (!isTrimmable(row) || !(jointOf(row) in corrections)) return;
+        const offsetBefore = runningOffsets.get(jointOf(row));
+        if (offsetBefore === undefined) {
+            throw new Error(`The running controllers give no offset for ${jointOf(row)}.`);
+        }
+        if (!sameCalibration(row, offsetBefore)) {
+            throw new Error(
+                `The controllers run ${jointOf(row)} with another calibration than the preset: activate the preset again first.`,
+            );
+        }
+        if (corrections[jointOf(row)] === 0 && row.offset === offsetBefore) return;
+        const next = trimRow(row, corrections[jointOf(row)], offsetBefore);
         actuators[index] = next;
         trimmed.push({
             id: String(row.id ?? jointOf(row)),
             joint: jointOf(row),
-            offsetBefore: Number(row.offset),
+            offsetBefore,
             offsetAfter: Number(next.offset),
         });
     });
-    const missing = Object.keys(wanted).filter((joint) => !trimmed.some((t) => t.joint === joint));
+    const missing = Object.keys(pendingCorrections(corrections)).filter((joint) => !trimmed.some((t) => t.joint === joint));
     if (missing.length > 0) {
         throw new Error(`No calibrated actuator drives ${missing.join(', ')}.`);
     }

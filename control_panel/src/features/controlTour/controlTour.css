@@ -1,0 +1,51 @@
+.control-tour-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 900;
+    background: rgb(0 0 0 / 45%);
+    backdrop-filter: blur(6px);
+}
+
+.control-tour {
+    position: fixed;
+    z-index: 901;
+}
+
+.control-tour-dialog {
+    --chamfer: var(--chamfer-modal);
+    --frame: var(--color-highlight);
+    padding: 22px 24px;
+    color: var(--color-text-primary);
+    font-family: var(--font-mono);
+    outline: none;
+}
+
+.control-tour-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--color-text-secondary);
+    font-size: 12px;
+}
+
+.control-tour-heading h2 {
+    margin: 0;
+    color: var(--color-text-primary);
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.control-tour-dialog p {
+    margin: 12px 0 0;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.control-tour-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 20px;
+}
