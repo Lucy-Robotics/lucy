@@ -96,4 +96,4 @@ The control panel moves the joints, as its sliders do, from a gamepad plugged in
 - Except for the jaw, the target stays within 10 degrees of the measured joint and within its limits, so an arm against an obstacle does not build up a jump.
 - Only the gamepad chosen in GAMEPAD drives; Stop works from both. The one of the robot also drives while the page is hidden behind another window. The one of this device then stops the arm, because a browser does not read it in a hidden page.
 - Releasing the deadman, Stop, and a gamepad that is unplugged or silent for 0.2 s stop the arm where it is. After the last three, and after taking control, release the deadman before moving again.
-- The sliders are locked meanwhile, and the gamepad waits while the leader arm moves the robot.
+- The sliders are locked meanwhile, and the gamepad waits while the leader arm moves the robot. The gamepad on the whole screen does not wait: nothing else in that panel moves the robot.

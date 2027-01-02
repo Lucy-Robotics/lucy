@@ -22,7 +22,6 @@ const LAID: Record<Turn, CSSProperties> = {
 };
 
 type Layout = 'landscape' | 'portrait';
-type Lockable = ScreenOrientation & { lock: (orientation: Layout) => Promise<void> };
 
 let filling: Promise<void> | null = null;
 
@@ -35,12 +34,6 @@ export function fillTheScreen() {
     return filling;
 }
 
-async function turnTheScreen(layout: Layout) {
-    await fillTheScreen();
-    await (screen.orientation as Lockable).lock(layout);
-    return window.matchMedia(PORTRAIT).matches === (layout === 'portrait');
-}
-
 function useLayout() {
     const isUpright = useMedia(PORTRAIT);
     const [drawnFor, setDrawnFor] = useState<boolean | null>(null);
@@ -51,8 +44,7 @@ function useLayout() {
 
     const turn = () => {
         setTurns((count) => count + 1);
-        if (isTurned) return setDrawnFor(null);
-        turnTheScreen(other).catch(() => false).then((done) => { if (!done) setDrawnFor(isUpright); });
+        setDrawnFor(isTurned ? null : isUpright);
     };
     useEffect(() => { setDrawnFor((upright) => (upright === isUpright ? upright : null)); }, [isUpright]);
     return { layout, other, turns, turn, turned: (isTurned ? (isUpright ? 90 : -90) : 0) as Turn };
