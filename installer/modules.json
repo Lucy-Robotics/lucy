@@ -295,7 +295,16 @@
       "panel": false,
       "pixi_feature": true,
       "e2e": null,
-      "api": {},
+      "api": {
+        "topic": [
+          {
+            "control": false,
+            "name": "/lucy/hardware/usb_arm",
+            "type": "std_msgs/msg/String",
+            "access": "subscribe"
+          }
+        ]
+      },
       "path": "modules/backends/hardware"
     },
     {

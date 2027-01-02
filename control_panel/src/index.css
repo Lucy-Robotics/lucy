@@ -1857,6 +1857,57 @@ h6 {
   visibility: hidden;
 }
 
+.toolbar-notice {
+  --frame: var(--tone);
+  --fill: color-mix(in srgb, var(--tone) 18%, var(--color-surface-1));
+  display: flex;
+  min-width: 0;
+  height: 34px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px 0 12px;
+  color: var(--color-text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+.toolbar-notice.is-offer {
+  --tone: var(--color-highlight-fill, var(--color-highlight));
+}
+
+.toolbar-notice.is-error {
+  --tone: var(--color-status-error);
+}
+
+.toolbar-notice.is-offer:not(:only-child) {
+  display: none;
+}
+
+.toolbar-notice .ant-btn {
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+.toolbar-notice-text {
+  margin-right: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.toolbar-notice-dismiss {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
 @media (max-width: 767px) {
   .viewer-toolbar {
     position: relative;

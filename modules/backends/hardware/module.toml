@@ -111,6 +111,22 @@ requires = ["core.zenohd@%i", "core.config@%i"]
 after = ["core.zenohd@%i", "core.config@%i"]
 restart = "on-failure"
 restart_sec = 2
+
+# Only beside a simulated robot: the hardware backend finds its arm itself.
+[units."usb_arm@"]
+type = "service"
+description = "Tells the control panel that a robot arm is plugged in by USB"
+exec = ["python", "%w/modules/backends/hardware/scripts/usb_arm.py", "%w/modules/robots/%1"]
+wanted_by = ["?emulator.robot@%i", "?gazebo.robot@%i"]
+requires = ["core.zenohd@%i"]
+after = ["core.zenohd@%i"]
+restart = "on-failure"
+restart_sec = 2
+
+[[api.topic]]
+name = "/lucy/hardware/usb_arm"
+type = "std_msgs/msg/String"
+access = "subscribe"
 # No boost-cpp here (conflicts with RoboStack libboost).
 
 [pixi.tasks]

@@ -79,12 +79,13 @@ import { JoystickOutlined } from '../Components/ControlPage/JoystickIcon.tsx';
 import { ControlToggleButton } from '../Components/ControlPage/ControlToggleButton.tsx';
 import { FailedStartNotice } from '../Components/ControlPage/FailedStartNotice.tsx';
 import { LaunchToolbar } from '../Components/ControlPage/LaunchToolbar.tsx';
+import { UsbArmNotice } from '../Components/ControlPage/UsbArmNotice.tsx';
 import { switchBlockedReason } from '../Utils/robotSwitchRules.ts';
 import { robotLabel } from '../Utils/robotPackages.ts';
 import { ChangeBackendModal } from '../Components/ControlPage/ChangeBackendModal.tsx';
 import { ManageModulesModal } from '../Components/ControlPage/ManageModulesModal.tsx';
 import { addonModules, backendModules, robotModules } from '../Utils/manageModules.ts';
-import { backendLabel } from '../Utils/backendSwitchMenu.ts';
+import { backendLabel, HARDWARE_BACKEND } from '../Utils/backendSwitchMenu.ts';
 import { JointPanelSkeleton } from '../Components/ControlPage/JointPanelSkeleton.tsx';
 import { RobotWaitNotice } from '../Components/ControlPage/RobotWaitNotice.tsx';
 import { useMeasuredHeight } from '../hooks/useMeasuredHeight';
@@ -687,6 +688,7 @@ export const RobotControlPanel: React.FC = () => {
     const robotSwitchBlocked = isStartLocked
         ? (isHeld ? switchReason : wait.reason)
         : switchBlockedReason(activeControllerId === '' || !isConnected || isAnotherLucy ? 'none' : isSending ? 'self' : 'other');
+    const canConnectHardware = menus.backend !== HARDWARE_BACKEND && !!menus.backends?.includes(HARDWARE_BACKEND) && !lucyd?.refusedBackends.includes(HARDWARE_BACKEND);
 
     const managingProps = {
         updater: lucyd || moduleUpdate.isUpdating ? moduleUpdate : undefined,
@@ -753,6 +755,13 @@ export const RobotControlPanel: React.FC = () => {
                 </div>
             )}
             {stateAlerts}
+            {isConnected && menus.robotPackage && canConnectHardware && (
+                <UsbArmNotice
+                    robotName={robotLabel(menus.robotPackage, menus.robots?.names)}
+                    blockedReason={robotSwitchBlocked}
+                    onConnect={() => selectBackend(HARDWARE_BACKEND)}
+                />
+            )}
         </>
     );
 

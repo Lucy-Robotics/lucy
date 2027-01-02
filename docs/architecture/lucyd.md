@@ -348,6 +348,8 @@ robot by themselves when they start; open them again after switching robots. Wit
   (`so_arm101_urdf.bridge_linux_so_arm@`, `inmoov_urdf.bridge_rp2040_*@`, `inmoov_i2_urdf.bridge_rp2040_*@`), which `bridge_exec.py` resolves (serial from the
   `source.yaml` that `hardware.urdf@` wrote in `%t/%i`) and execs, unless an actuator model has no installed driver. Start a robot through its own target, always with the robot argument:
   `lucyctl start so_arm101_urdf.robot@so1 --arg so_arm101_urdf`.
+- `hardware.usb_arm@` (`scripts/usb_arm.py`) joins `emulator.robot@` and `gazebo.robot@` when the hardware module is installed: it lists the
+  USB ports every second, never opening one, and publishes on `/lucy/hardware/usb_arm` the arm the control panel offers to connect.
 - Each backend generates its own files: `python -m lucy_<backend>.stack <robot folder> <run folder> [--config <yaml>]` renders the active configuration, or the
   given one, and replaces the files of the run folder only once all of them are written. An error is one message on stderr and exit code 1.
   `hardware.urdf@` also refuses generated limits that do not match the calibration.
