@@ -19,6 +19,7 @@ import { CalibrationBlockedNotice } from './CalibrationBlockedNotice.tsx';
 import { CalibrationHealthChecks } from './CalibrationHealthChecks.tsx';
 import { CalibrationRobotPreview } from './CalibrationRobotPreview.tsx';
 import { EnterKeyHint } from './EnterKeyHint.tsx';
+import { ExportCalibrationsButton } from './ExportCalibrationsButton.tsx';
 import { JointRangeBar } from './JointRangeBar.tsx';
 import { ReviewTable } from './ReviewTable.tsx';
 import { ServoModelRow } from './ServoModelRow.tsx';
@@ -224,6 +225,7 @@ export const CalibrationWizard: React.FC<CalibrationWizardProps> = ({ session })
                         </div>
                     </div>
                     <WizardFooter
+                        left={!leader && <ExportCalibrationsButton />}
                         right={(
                             <>
                                 {!leader && (

@@ -16,6 +16,7 @@ import {
     BUILTIN_THEMES,
     type ThemePreset,
 } from '../Constants/builtinThemes';
+import { downloadTextFile } from '../Utils/downloadTextFile';
 import { LUCY_THEME_TEMPLATE_CSS } from '../Constants/themeTemplate';
 import {
     cssSecurityService,
@@ -307,16 +308,7 @@ ${colors.ghost ? `  --color-ghost: ${colors.ghost};\n` : ''}}`;
     }
 
     public exportThemeTemplateFile(): void {
-        const css = this.getThemeTemplateCss();
-        const blob = new Blob([css], { type: 'text/css' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'lucy-theme.template.css';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
+        downloadTextFile('lucy-theme.template.css', 'text/css', this.getThemeTemplateCss());
     }
 }
 
