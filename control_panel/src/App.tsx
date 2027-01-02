@@ -4,7 +4,7 @@
  */
 
 /* Layout */
-import { ConfigProvider, Layout, Grid } from 'antd';
+import { ConfigProvider, Layout, Grid, message, notification } from 'antd';
 import { BrowserRouter as Router, useLocation } from 'react-router-dom';
 import { useBootRouting } from './features/hardwareConfiguration/calibration/useBootRouting.ts';
 import { useTourReplayRoute } from './features/controlTour/useTourReplayRoute.ts';
@@ -101,6 +101,11 @@ const RoutedPage = () => {
     );
 };
 
+function redrawOpenNotices() {
+    notification.config({});
+    message.config({});
+}
+
 function App() {
     const { antdThemeConfig } = useTheme();
     const localPassword: string | undefined = import.meta.env.VITE_LOCAL_PASSWORD;
@@ -110,6 +115,7 @@ function App() {
 
     useEffect(() => {
         ConfigProvider.config({ holderRender: (notice) => <ConfigProvider theme={antdThemeConfig}>{notice}</ConfigProvider> });
+        redrawOpenNotices();
     }, [antdThemeConfig]);
 
     useEffect(() => {
