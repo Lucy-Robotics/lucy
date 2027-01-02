@@ -72,13 +72,14 @@ const connect = () => openDualSense((api) => api.requestDevice({
 export function useDualSenseDevice() {
     const device = useSyncExternalStore(subscribe, () => current);
     useEffect(() => {
-        openGranted();
+        const follow = () => { openGranted(); };
+        follow();
         const api = hid();
-        api?.addEventListener('connect', openGranted);
-        api?.addEventListener('disconnect', openGranted);
+        api?.addEventListener('connect', follow);
+        api?.addEventListener('disconnect', follow);
         return () => {
-            api?.removeEventListener('connect', openGranted);
-            api?.removeEventListener('disconnect', openGranted);
+            api?.removeEventListener('connect', follow);
+            api?.removeEventListener('disconnect', follow);
         };
     }, []);
     return { supported: !!hid(), device, connect };
