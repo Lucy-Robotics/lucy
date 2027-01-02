@@ -34,7 +34,8 @@ It sets the light bar, the player lights, and how L2 and R2 push back: free, sti
 They change only when you pick a setting, and closing the window frees the triggers.
 This uses WebHID: Chrome or Edge, on `localhost` or `https`, not `http://<ip>`.
 
-Vibrate works with any gamepad the browser can vibrate, for half a second.
+Vibrate works with any gamepad the browser can vibrate, at the strength of its slider, until you click Stop, hide the page or close the window.
+After a reload it stays grey until you press a button on the gamepad: the browser hides the gamepad until then.
 A gamepad on a robot elsewhere gives only its buttons and axes: `game_controller_node` publishes nothing else.
 
 ## Driving from the control panel

@@ -14,12 +14,19 @@ export interface BrowserGamepad {
     joy: JoyState;
 }
 
-const VIBRATION = { duration: 500, strongMagnitude: 1, weakMagnitude: 1 };
-
 const firstGamepad = () => [...navigator.getGamepads()].find((gamepad) => gamepad?.connected) ?? null;
 
-export function vibrate() {
-    firstGamepad()?.vibrationActuator?.playEffect('dual-rumble', VIBRATION).catch(() => {});
+const EFFECT_MS = 5000;
+const RENEW_MS = 4000;
+let playing = { strength: 0, since: 0 };
+
+export function vibrate(strength: number) {
+    const now = performance.now();
+    if (strength === playing.strength && (!strength || now - playing.since < RENEW_MS)) return;
+    playing = { strength, since: now };
+    const actuator = firstGamepad()?.vibrationActuator;
+    actuator?.reset?.().catch(() => {});
+    if (strength) actuator?.playEffect('dual-rumble', { duration: EFFECT_MS, strongMagnitude: strength, weakMagnitude: strength }).catch(() => {});
 }
 
 const sameJoy = (a: JoyState, b: JoyState) =>
